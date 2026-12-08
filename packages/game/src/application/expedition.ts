@@ -543,8 +543,9 @@ function splitPeople(
       continue;
     }
     if (!person) continue;
+    // zajatec z cizí vsi číslo neblokuje – výprava rozlišuje ves a číslo (Úloha 4)
     const taken = journey?.members.some(
-      (m) => m.ref.personId === id && m.ref.villageId !== own.village.id,
+      (m) => m.ref.personId === id && m.ref.villageId !== own.village.id && !m.captive,
     );
     const recruit = taken ? 'clash' : recruitFor(command, state, person, day, own.village.id);
     if (typeof recruit === 'string') out.refusal ??= recruit;
@@ -579,9 +580,14 @@ function rejoining(picked: Picked, command: ExpeditionCommand): number[] {
     .map((m) => m.ref.personId);
 }
 
-/** Živí lidé výpravy podle id osoby. Padlý vojvoda skupině nevadí (groups.md – Rozhodnutí plánu 12). */
+/**
+ * Živí vlastní lidé výpravy podle id osoby – zajatce čísla v příkazu neadresují (Úloha 4 plánu
+ * 2026-12-08-captives-forest-herds). Padlý vojvoda skupině nevadí (groups.md – Rozhodnutí plánu 12).
+ */
 function commandable(s: JourneyState): Map<number, JourneyMember> {
-  return new Map(s.members.filter((m) => m.status === 'active').map((m) => [m.ref.personId, m]));
+  return new Map(
+    s.members.filter((m) => m.status === 'active' && !m.captive).map((m) => [m.ref.personId, m]),
+  );
 }
 
 /**

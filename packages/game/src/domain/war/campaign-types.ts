@@ -19,6 +19,7 @@ import type {
   CaravanPresence,
   JourneyCommand,
   JourneyRecruit,
+  MemberCaptive,
   PartyPresence,
 } from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
@@ -190,6 +191,13 @@ export interface AdoptedPerson {
    * dostane `captive-returns` místo `away-ends` (`JourneyMember.escapee`).
    */
   escapee?: string;
+  /**
+   * Zajatec – vzdal se lidem hráče výpravy (Úloha 4 plánu 2026-12-08-captives-forest-herds): přijde
+   * jako jeho zajatec (`JourneyMember.captive`), jeho ves se výpravě nepřidá. Chybí – vlastní člověk.
+   */
+  captive?: MemberCaptive;
+  /** Zdraví (po boji); chybí – plné. */
+  health?: number;
 }
 
 /**

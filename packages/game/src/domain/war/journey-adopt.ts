@@ -1,5 +1,5 @@
 import type { AdoptBody } from './campaign-types';
-import { addHome } from './journey-homes';
+import { addHome, memberKey } from './journey-homes';
 import { orderParty, recruitMember } from './journey-parties';
 import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './journey-types';
 
@@ -14,21 +14,27 @@ import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './
  * (id z `nextId`) s jedním hloučkem na místě `pos` mapy `cell` – paměť cesty je prázdná, cesta domů
  * se hledá odtud. S `then` „Domů“ jde každý hlouček do vsi svých lidí (`orderParty`), jinak skupina
  * stojí a čeká jako každá bez rozkazu (`JOURNEY.waitDays`). Totéž `adoptId` podruhé nic (doručení
- * po pádu). Člověk, který ve výpravě už je, nebo jehož číslo má člověk jiné vsi (čísla lidí jsou
- * ve výpravě jedinečná – Úloha B9), se přeskočí.
+ * po pádu). Člověk, který ve výpravě už je (ves a číslo – `memberKey`; Úloha 4), se přeskočí.
+ * Zajatec (`captive` – Úloha 4) přijde se značkou zajatce, bez síly a bez domova ve výpravě
+ * (`addHome` jen vlastním lidem); zdraví z předání (`health`).
  */
 export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void {
   if (s.adopted?.includes(body.adoptId) === true) return;
   s.adopted = [...(s.adopted ?? []), body.adoptId];
-  const known = new Set(s.members.map((m) => m.ref.personId));
+  const known = new Set(s.members.map(memberKey));
   const fresh: JourneyMember[] = [];
   for (const person of body.people) {
-    const id = person.recruit.ref.personId;
-    if (known.has(id)) continue;
-    known.add(id);
-    addHome(s, person.home);
+    const key = memberKey(person.recruit);
+    if (known.has(key)) continue;
+    known.add(key);
     const m = recruitMember(person.recruit, -1);
+    if (person.captive !== undefined) {
+      m.captive = structuredClone(person.captive);
+      m.strength = 0;
+      m.lord = false;
+    } else addHome(s, person.home);
     if (person.escapee !== undefined) m.escapee = person.escapee;
+    if (person.health !== undefined) m.health = person.health;
     fresh.push(m);
   }
   if (fresh.length === 0) return;

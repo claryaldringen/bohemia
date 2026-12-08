@@ -2,6 +2,7 @@ import { commandFighter, type BattleState } from './battle';
 import type { CampaignLoot, CampaignReturnReason, CampaignWorld } from './campaign-types';
 import type { TickContext } from './campaign-tick';
 import { journeyCarts } from './journey-carts';
+import { isCaptive } from './journey-homes';
 import { foodDaysLeft } from './journey-food';
 import { turnHome } from './journey-parties';
 import type {
@@ -39,7 +40,8 @@ function groupsOf(s: JourneyState, p: JourneyParty): Set<number> {
 /** Člověk NPC velitele skupiny `p` (i padlý); skupina bez `npcLead` – null. */
 function leadMember(s: JourneyState, p: JourneyParty): JourneyMember | null {
   const id = p.npcLead?.personId;
-  return id === undefined ? null : (s.members.find((m) => m.ref.personId === id) ?? null);
+  if (id === undefined) return null;
+  return s.members.find((m) => m.ref.personId === id && !isCaptive(m)) ?? null;
 }
 
 /** Živý NPC velitel skupiny `p` v ní; jinak null (skupina bez NPC velitele, padl, odešel). */
@@ -62,7 +64,9 @@ export function npcLedRefusal(
   for (const p of s.parties) {
     if (!p.npcLead) continue;
     const groups = groupsOf(s, p);
-    const own = s.members.filter((m) => m.status === 'active' && groups.has(m.group));
+    const own = s.members.filter(
+      (m) => m.status === 'active' && !isCaptive(m) && groups.has(m.group),
+    );
     const chosen = own.filter((m) => picked === null || picked.has(m.ref.personId));
     if (chosen.length === 0) continue;
     if (!NPC_ORDERS.has(kind) || chosen.length < own.length) return leadMember(s, p)?.name ?? '';
@@ -94,8 +98,10 @@ export function npcCommands(s: JourneyState, command: JourneyCommand): JourneyCo
     return [command];
   }
   const picked = command.people === undefined ? null : new Set(command.people);
+  // čísla platí jen vlastním lidem – zajatce rozkaz `order` adresuje zvlášť (Úloha 4)
   const chosen = s.members.filter(
-    (m) => m.status === 'active' && (picked === null || picked.has(m.ref.personId)),
+    (m) =>
+      m.status === 'active' && !isCaptive(m) && (picked === null || picked.has(m.ref.personId)),
   );
   const parts: number[][] = [];
   const led = new Set<number>();
@@ -115,7 +121,14 @@ export function npcCommands(s: JourneyState, command: JourneyCommand): JourneyCo
     return { ...command, people: ids };
   });
   const fresh = command.kind !== 'patrol' && (command.recruits?.length ?? 0) > 0;
-  if (rest.length > 0 || fresh) split.push({ ...command, people: rest });
+  // rozkaz všem platí i všem zajatcům – zbytek je dostane jmenovitě (Úloha 4)
+  const captives =
+    command.kind === 'order' && command.people === undefined && command.captives === undefined
+      ? s.members.filter((m) => m.status === 'active' && isCaptive(m)).map((m) => ({ ...m.ref }))
+      : [];
+  if (rest.length > 0 || fresh || captives.length > 0) {
+    split.push({ ...command, people: rest, ...(captives.length > 0 ? { captives } : {}) });
+  }
   return split;
 }
 

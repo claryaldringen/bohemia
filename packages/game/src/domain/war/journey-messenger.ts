@@ -18,7 +18,7 @@ import type {
   JourneyRecruit,
   JourneyState,
 } from './journey-types';
-import { addHome, homeOf } from './journey-homes';
+import { addHome, homeOf, memberKey } from './journey-homes';
 
 // Posel je skutečný člověk na mapě (groups.md, bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný
 // člověk se zprávou“ a „A musí být vidět ve scéně“; plán 2026-12-06-groups – Úloha B15): skupina
@@ -105,7 +105,8 @@ export function addMessenger(
   s: JourneyState,
   command: Extract<JourneyCommand, { kind: 'messenger' }>,
 ): void {
-  if (s.members.some((m) => m.ref.personId === command.recruit.ref.personId)) return;
+  const key = memberKey(command.recruit);
+  if (s.members.some((m) => memberKey(m) === key)) return;
   // posel jiné vsi než `home` vyjde od svého dvorce (Úloha B9)
   addHome(s, command.home);
   const home = homeOf(s, command.recruit.ref.villageId);

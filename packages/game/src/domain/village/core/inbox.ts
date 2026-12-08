@@ -32,7 +32,12 @@ import {
   type GuardLosses,
   type RaidResult,
 } from '../../war/raid-apply';
-import { applyCaptiveReturns, type CaptiveReturns } from '../../war/captives';
+import {
+  applyCaptiveReturns,
+  applyCaptivesTaken,
+  type CaptiveReturns,
+  type CaptivesTaken,
+} from '../../war/captives';
 import {
   applyMessengerBack,
   applyMessengerCaught,
@@ -221,6 +226,12 @@ export type VillageEventBody =
    * ho přestane živit. Událost jde do obou vsí, každá použije svou stranu.
    */
   | ({ kind: 'captive-returns' } & CaptiveReturns)
+  /**
+   * Lidé vsi se vzdali lidem výpravy a jsou zajatci jednotky věznitele (`applyCaptivesTaken` – plán
+   * 2026-12-08-captives-forest-herds, Úloha 4): osoba je pryč v zajetí, dokud nepřijde domů
+   * (`captive-returns`) nebo nezemře.
+   */
+  | ({ kind: 'captives-taken' } & CaptivesTaken)
   /** Muž rodu padl na tažení (war.md – Ztráty; `applyLineManFell`): smrt a nástupnictví. */
   | { kind: 'line-man-fell'; personId: number; campaignId: string }
   /**
@@ -594,6 +605,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyCampaignReturn(state, day, structuredClone(body.result));
     case 'captive-returns':
       return applyCaptiveReturns(state, day, body);
+    case 'captives-taken':
+      applyCaptivesTaken(state, day, body);
+      return [];
     case 'line-man-fell':
       return applyLineManFell(state, day, body);
     case 'guard-losses':

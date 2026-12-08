@@ -50,7 +50,13 @@ import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
-import { groupAtHome, groupHome, homeVillageIds, memberHomeId } from './journey-homes';
+import {
+  personVillageId,
+  releaseCaptives,
+  releaseIdleCaptives,
+  standingGroup,
+} from './journey-captives';
+import { groupAtHome, groupHome, homeVillageIds, isCaptive, memberHomeId } from './journey-homes';
 import { finishHorseWork, loseHorses } from './journey-horses';
 import {
   applyCommand,
@@ -359,7 +365,7 @@ function journeyTick(
   // svolaní: začátek služby na srazu, s jejím koncem domů (groups.md – 12k)
   serviceStep(s);
   const wait = waitTicks(ctx.world.clock);
-  for (const p of s.parties) {
+  for (const p of [...s.parties]) {
     // při práci s koňmi lhůta neběží – po ní začne znovu (`finishHorseWork`); při útoku na zvíře
     // taky – po lovu jde skupina domů s honci (`huntStep`); hlídka s blokováním stojí, dokud ji hráč
     // neodvolá (patrols.md – Pravidla 3); útočící skupina, skupina v boji ani napadená skupina
@@ -375,7 +381,11 @@ function journeyTick(
     }
     // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k)
     if (waitsForService(s, p)) continue;
-    if (p.phase === 'out' && p.arrivedTick !== null && tick - p.arrivedTick > wait) turnHome(s, p);
+    if (p.phase !== 'out' || p.arrivedTick === null || tick - p.arrivedTick <= wait) continue;
+    // zajatci ponechaní 3 dny jdou domů sami (groups.md, řádek 40 – Úloha 4 plánu
+    // 2026-12-08-captives-forest-herds); skupina jen ze zajatců tím zmizí
+    releaseIdleCaptives(s, p, tick, out);
+    if (s.parties.includes(p)) turnHome(s, p);
   }
   // NPC velitelé mimo nájezd – obrat domů (Úloha B7)
   npcStep(s, ctx.world);
@@ -465,6 +475,13 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
       // své lidi zpět (Úloha B9)
       delete s.hunt;
       abandonFights(s, out);
+      // zajatci jdou domů sami – nikdo je nedrží (Úloha 4, návrh Clauda)
+      releaseCaptives(
+        s,
+        s.members.filter((m) => m.status === 'active' && isCaptive(m)),
+        s.tick,
+        out,
+      );
       s.phase = 'done';
       everyoneHome(s, out, true);
       return;
@@ -473,7 +490,8 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
   if (missing.length > 0) throw new MissingData([], missing);
   for (const m of s.members) {
     const village = villages.get(memberHomeId(s, m));
-    if (m.status !== 'active' || village === undefined) continue;
+    // zajatec žije ve stavu své vsi, ne vsi věznitele (Úloha 4)
+    if (m.status !== 'active' || village === undefined || isCaptive(m)) continue;
     if (!village.people.some((p) => p.id === m.ref.personId)) m.status = 'fallen';
   }
   roadFoodDay(s, villages, ctx.world, out);
@@ -562,6 +580,22 @@ function everyoneHome(s: JourneyState, out: TickOut, othersOnly = false): void {
 }
 
 /**
+ * Zajatci hloučku `g`, který došel domů (do vsi věznitele – `finishGroup`), z výpravy neodejdou:
+ * stojí na jeho místě v nové skupině (id z `nextId`, `arrivedTick` = takt) – hráč je může vést dál,
+ * jinak po `JOURNEY.waitDays` jdou domů sami (`releaseIdleCaptives`; Úloha 4 plánu
+ * 2026-12-08-captives-forest-herds – do Úlohy 7, dům pro zajatce, jiná možnost není).
+ */
+function standCaptives(s: JourneyState, g: JourneyGroup): void {
+  const captives = s.members.filter((m) => m.group === g.id && isCaptive(m));
+  if (captives.length === 0) return;
+  const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: s.tick };
+  const group = standingGroup(s.nextId++, party.id, g.cell, g.pos);
+  s.parties.push(party);
+  s.groups.push(group);
+  for (const m of captives) m.group = group.id;
+}
+
+/**
  * Šelmy (lord-control.md – Nebezpečí, bod 3; expeditions.md – Co platí dál; Rozhodnutí 9): stojí-li
  * hlouček na začátku dne v hustém lese (`MARCH_FOREST` pod jeho místem), losuje se (`predatorDay`
  * – jen hlouček s nejvýš `predatorGroupMax` živými, proud podle id hloučku) podle zvěře mapy
@@ -594,8 +628,11 @@ function predators(s: JourneyState, ctx: TickContext, out: TickOut): void {
         m.wounded = true;
         m.woundedDay = s.day;
       }
+      // zajatec – jeho ves (kupec bez domova nic; Úloha 4)
+      const villageId = personVillageId(s, m);
+      if (villageId === null) continue;
       out.events.push({
-        villageId: memberHomeId(s, m),
+        villageId,
         day: s.day,
         ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
         body: {
@@ -822,6 +859,8 @@ function bringPlague(s: JourneyState, villageId: string, out: TickOut): void {
  * skončí s ním). Jen po dojetí domů – uvízlý návrat stojí (`moveGroups`).
  */
 function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out: TickOut): void {
+  // zajatci došli do vsi věznitele – stojí tu dál jako jeho jednotka (Úloha 4, Rozhodnutí plánu 2)
+  standCaptives(s, g);
   const living = s.members.filter((m) => m.group === g.id && m.status === 'active');
   shareKnowledge(s, g.cell, out);
   const cartLoot = journeyCarts(s)

@@ -2373,14 +2373,14 @@ a cizí stádo). Kdo předání vytvoří, pošle i událost do vsi – tady se 
 - **Tvar** (`campaign-types.ts`) – `UnitAdoption { playerId, villageId, tick, body }`: komu, ke
   které vsi výprava patří (`JourneyRepository.activeIn`; domov nové výpravy) a takt výpravy, která
   lidi předala. `AdoptBody { kind: 'adopt', adoptId, cell, pos, people, then? }` je zároveň příkaz
-  `JourneyCommand`; `AdoptedPerson { recruit, home, escapee? }` – `home` je dvorec vsi člověka.
+  `JourneyCommand`; `AdoptedPerson { recruit, home, escapee?, captive?, health? }` – `home` je
+  dvorec vsi člověka (zajatci se domov výpravě nepřidá – Zajatec jako jednotka).
   Výstup: `TickOut.adoptions`, `JourneyStep.adoptions`, `LoadedStep.adoptions`,
   `CampaignOutbox.adoptions`.
 - **Příjem** – `adoptUnits(s, body, tick)`: `adoptId` v `JourneyState.adopted` – nic (doručení po
   pádu); jinak domov každého (`addHome`), nová skupina s jedním hloučkem na `pos` mapy `cell`
   (paměť cesty prázdná), `then` „Domů“ přes `orderParty`, bez `then` skupina stojí od `tick`
-  (`JOURNEY.waitDays`). Kdo ve výpravě už je – nebo jehož číslo má člověk jiné vsi (čísla lidí jsou
-  ve výpravě jedinečná – Lidé z víc vsí) –, se přeskočí. Záměr `adopt` přijme `journeyTick` jen od
+  (`JOURNEY.waitDays`). Kdo ve výpravě už je (ves a číslo – `memberKey`), se přeskočí. Záměr `adopt` přijme `journeyTick` jen od
   hráče výpravy (doručení ho zapisuje za něj), z webu nejde. `newJourney` s `adopt` založí výpravu,
   jejíž jedinou skupinou jsou předaní (`recruits` se nečtou).
 - **Uprchlý zajatec** – `JourneyMember.escapee` (klíč zajetí): ves ho má pryč v zajetí, ne
@@ -2399,3 +2399,55 @@ a cizí stádo). Kdo předání vytvoří, pošle i událost do vsi – tady se 
   `application/__tests__/unit-adoption.test.ts` (záměr, bod za taktem, nová výprava, skončená,
   doručení podruhé, souběh, zaniklý rod), `step-journeys-fight.test.ts` (schránka bodu doručená
   dvakrát – jeden záměr).
+
+## Zajatec jako jednotka (plán 2026-12-08-captives-forest-herds – Úloha 4 – `domain/war/journey-captives.ts`)
+
+groups.md – řádky 39–40, 43, 51; Zajetí, les a dobytek – rozhodnutí plánu 1–7. Kdo se v boji skupin
+vzdá (`Fighter.surrendered` a `yieldedTo` – `war.md`, Vzdání), je člen výpravy toho, komu se vzdal,
+se značkou `JourneyMember.captive` (`MemberCaptive { prisonerId, home, captorVillageId, sinceDay,
+person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null – kupec bez domova).
+
+- **Ves a číslo** – čísla lidí se mezi vsemi opakují a zajatec z cizí vsi může mít číslo vlastního
+  člověka: člověka výpravy určuje `memberKey` (`journey-homes.ts`; `adoptUnits`, `freshMembers`,
+  `gatherParty`, `quitHunt`, `addMessenger`, `takeCaptives`, `killCaptive`). Kde se hledá podle
+  čísla (`villageOfPerson`, `armyLosses`, nájezd – `ownByPerson`, `leadMember`, koně, hlad, příkazy
+  webu – `commandable` v `expedition.ts`), se zajatci přeskočí – čísla v příkazech a ztrátách platí
+  jen vlastním lidem.
+- **Zajetí na konci boje** – `endFight` → `releaseTarget(…, ctx)`: vzdaní obránci (cíl i hosté
+  obránců) jsou zajatci této výpravy (`seizeYielded` → `takeCaptives` – osoba ze stavu jejich vsi,
+  dvorec z fakt `PartyPresence.home`; věznitel je ves prvního hloučku skupin boje; boj bez skupin
+  výpravy a fakt bez `home` nikoho nezajme), jejich výprava dostane `army-losses` s `captured`
+  (zmizí bez `journey-casualty`) a `released` bez nich. Vlastní lidé `a:` a hosté útočníků, kteří se
+  vzdali obráncům, přejdou k hráči cíle (`yieldOwn`, `giveToTarget` – jedno předání `yield:<výprava>:<boj>`
+  s `AdoptedPerson.captive`, věznitel ves cíle, stojí na místě prvního z nich); u sebe zmizí. Ves
+  každého zajatého dostane od výpravy, která boj vedla, `captives-taken { captorVillageId, taken }`
+  (`applyCaptivesTaken` v `captives.ts` – `away` zajetí s klíčem `journey:<výprava>:<ves>:<osoba>`
+  nahradí dřívější nepřítomnost; vojvoda – správce). `abandonFights` (konec výpravy) nezajme nikoho.
+- **Stojí na místě vzdání** – `takeCaptives` postaví zajaté v nové skupině (`arrivedTick` = takt)
+  v hloučcích podle místa; síla 0, jídlo 0 (zajatý útočník předáním nese své – `recruit.foodKg`);
+  jí z kořisti a vozů hloučku (`eatOnRoad`), z vesnic si nebere, hlad ho nevyžene, v čísle dnů jídla
+  se nepočítá.
+- **Nesmí** – `chosenMembers` zajatce vynechá vždy (Útok, Stráž, Osedlat, Sesednout, útok na zvíře,
+  Pobít / Odvést / Nechat); `attackersOf`, `fightingPeople`, `syncAttackers` ho do boje nedají;
+  fakta skupin (`presencesIn`) ho nemají v `members` – skupina jen ze zajatců na mapě není a nejde
+  napadnout. Hlídka (`journeyPatrolSpots`) ho nepočítá.
+- **Jdi a Domů** – rozkaz `order` s `captives?: PersonRef[]` (`chosenCaptives`): bez `people`
+  i `captives` všem zajatcům, jinak jen vybraným. „Domů“ zajatce vede do vsi věznitele –
+  `memberHomeId` zajatce je `captorVillageId` (`groupHome`, `splitByVillage`, `sendPartyHome`).
+  Došel-li hlouček do vsi věznitele, zajatci zůstanou stát v nové skupině (`standCaptives`
+  ve `finishGroup`; dům pro zajatce přidá Úloha 7). Odejdou-li vlastní lidé z hloučku se zajatci,
+  vozy a stádo jdou s nimi.
+- **3 dny bez rozkazu** – čekání skupin v `journeyTick`: před `turnHome` `releaseIdleCaptives` –
+  zajatci jdou domů sami předáním výpravě hráče své vsi (`releaseCaptives` – `escapee`, `then`
+  Domů, zdraví; lidé jedné vsi z jednoho hloučku v jednom předání `escape:<výprava>:<takt>:<ves>:<hlouček>`),
+  kupec bez domova odejde ze světa; skupina jen ze zajatců zmizí. Zánik domovské vsi věznitele
+  (`homeDay`) je pustí stejně.
+- **Útok na vlastního zajatce** – `attackPeople` s cílem vlastní výpravy a `personId` (ves cíle =
+  ves zajatce): `killCaptive` – padne bez boje, jeho ves dostane `journey-casualty` (`dead`,
+  `by: 'army'`).
+- **Události o osobě** – smrt a rány zajatce (šelmy) jdou jeho vsi (`personVillageId`), ne vsi
+  věznitele; kontrola „není ve stavu vsi“ v `homeDay` ho přeskočí.
+- **Testy** – `war/__tests__/journey-captives.test.ts` (vzdaný obránce zajatcem, `captured`
+  a `captives-taken`, vzdaný útočník předáním hráči cíle, ves zajatého, omezení příkazů, Jdi se
+  zajatci, Domů do vsi věznitele, 3 dny – útěk a kupec, Útok na zajatce, jídlo z vozu, vcelku = po
+  1 / 7 / 40 taktech).

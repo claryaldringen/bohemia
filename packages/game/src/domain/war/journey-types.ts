@@ -131,6 +131,35 @@ export interface JourneyMember {
    * (`finishGroup`), ne `away-ends`. Chybí – člověk výpravy jako jiní.
    */
   escapee?: string;
+  /**
+   * Zajatec – cizí člověk, který se vzdal lidem výpravy (`journey-captives.ts`; groups.md, řádky
+   * 39–40; plán 2026-12-08-captives-forest-herds, Úloha 4): poslouchá rozkazy Jdi a Domů (do vsi
+   * věznitele), ale neútočí, nehlídá, nesedlá a nebojuje. `ref` nese jeho ves – čísla lidí se mezi
+   * vsemi opakují, člověka výpravy proto určuje ves a číslo (`memberKey`). Chybí – vlastní člověk.
+   */
+  captive?: MemberCaptive;
+}
+
+/** Kam zajatec patří: jeho ves, její hráč a rod a dvorec vsi (`addHome`, až půjde domů sám). */
+export interface CaptiveHome {
+  villageId: string;
+  playerId: string;
+  houseId: string;
+  home: CampaignVillage;
+}
+
+/** Značka zajatce ve výpravě věznitele (`JourneyMember.captive`). */
+export interface MemberCaptive {
+  /** Klíč zajetí `journey:<id výpravy>:<ves>:<osoba>` (`prisonerKey`) – ves ho má pryč v zajetí. */
+  prisonerId: string;
+  /** Jeho ves; null – kupec karavany bez domova (odejde ze světa). */
+  home: CaptiveHome | null;
+  /** Ves skupiny, která ho zajala – „Domů“ zajatce vede sem (Rozhodnutí plánu 2). */
+  captorVillageId: string;
+  /** Den zajetí. */
+  sinceDay: number;
+  /** Snímek osoby ke dni zajetí (portrét, víra, věk). */
+  person: Person;
 }
 
 /** Hlouček – lidé jedné skupiny na jednom místě (tvar tažení, bariéra vsí čte `groups[].cell`). */
@@ -496,6 +525,12 @@ export interface PartyPresence {
   fight: FightSeat | null;
   joining?: FightSeat;
   groups: { cell: GridCell; pos: Pos; members: number[]; riders?: PartyRider[] }[];
+  /**
+   * Dvorec domovské vsi výpravy (`villageId`) – kam jde domů ten, koho z této skupiny zajmou, až půjde
+   * sám (Úloha 4 plánu 2026-12-08-captives-forest-herds). Chybí (fakta bez něj) – vzdaní se
+   * nezajmou, jen odejdou z boje.
+   */
+  home?: CampaignVillage;
 }
 
 /**
@@ -800,6 +835,12 @@ export type JourneyCommand =
       carts?: JourneyCartLoad[];
       /** Domov nových lidí `recruits`, jsou-li z jiné vsi než `home` výpravy (Úloha B9). */
       home?: CampaignVillage;
+      /**
+       * Zajatci, kterým rozkaz platí (ves a číslo – `JourneyMember.captive`; Úloha 4 plánu
+       * 2026-12-08-captives-forest-herds): čísla v `people` platí jen vlastním lidem. Chybí – bez
+       * `people` všem zajatcům, s `people` žádnému.
+       */
+      captives?: PersonRef[];
     }
   | { kind: 'recall'; cells: GridCell[] }
   | { kind: 'saddle'; people?: number[]; recruits?: JourneyRecruit[]; home?: CampaignVillage }
@@ -813,6 +854,12 @@ export type JourneyCommand =
       party: number;
       fallen: number[];
       wounded: number[];
+      /**
+       * Zajatí – vzdali se nepříteli a jsou teď jeho zajatci (Úloha 4 plánu
+       * 2026-12-08-captives-forest-herds): ze stavu zmizí bez `journey-casualty` (ves se to dozví od
+       * věznitele – `captives-taken`). Chybí – nikdo.
+       */
+      captured?: number[];
       turnHome: boolean;
       /** Boj skupin, ze kterého ztráty jsou – události do vsi mají `ref` podle něj; chybí – tažení. */
       by?: FightRef;

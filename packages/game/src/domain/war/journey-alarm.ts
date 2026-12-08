@@ -187,6 +187,6 @@ function takeBack(s: JourneyState, host: RaidHost): void {
   if (!loot.detail && !loot.people?.length && !loot.prisoners?.length) return;
   takeSpoils(s, loot, {
     parties: s.parties.map((p) => p.id),
-    people: s.members.map((m) => m.ref.personId),
+    people: s.members.filter((m) => m.captive === undefined).map((m) => m.ref.personId),
   });
 }

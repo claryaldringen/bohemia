@@ -20,7 +20,7 @@ import type {
   LootFood,
   VillageTarget,
 } from './journey-types';
-import { memberHomeId } from './journey-homes';
+import { isCaptive, memberHomeId } from './journey-homes';
 import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
 import type { RaidHooks, RaidHost } from './raid-host';
@@ -67,7 +67,7 @@ export function raidHostOf(
   const parties = new Set(raid.parties);
   const groups = s.groups.filter((g) => parties.has(g.party));
   const leading = new Set(groups.map((g) => g.id));
-  const byPerson = new Map(s.members.map((m) => [m.ref.personId, m]));
+  const byPerson = ownByPerson(s);
   const people = new Map((home?.people ?? []).map((p) => [p.id, p]));
   const members = raid.people.map((id): CampaignMember => {
     const m = byPerson.get(id);
@@ -198,7 +198,7 @@ function openRaid(
     houseId: t.houseId,
     parties: [p.id],
     people: s.members
-      .filter((m) => m.status === 'active' && groups.has(m.group))
+      .filter((m) => m.status === 'active' && groups.has(m.group) && !isCaptive(m))
       .map((m) => m.ref.personId),
     openedTick: tick,
     loot: { foodKg: 0, herd: 0 },
@@ -223,7 +223,8 @@ function joinRaid(s: JourneyState, raid: JourneyRaid, p: JourneyParty, out: Tick
   const known = new Set(raid.people);
   raid.parties.push(p.id);
   for (const m of s.members) {
-    if (m.status !== 'active' || !groups.has(m.group) || known.has(m.ref.personId)) continue;
+    if (m.status !== 'active' || !groups.has(m.group) || isCaptive(m)) continue;
+    if (known.has(m.ref.personId)) continue;
     raid.people.push(m.ref.personId);
   }
   stopRest(s, p, out);
@@ -400,7 +401,7 @@ function syncPeople(
   leading: ReadonlySet<number>,
   out: TickOut,
 ): boolean {
-  const byPerson = new Map(s.members.map((m) => [m.ref.personId, m]));
+  const byPerson = ownByPerson(s);
   let losses = false;
   host.members.forEach((h, i) => {
     const m = byPerson.get(h.ref.personId);
@@ -440,7 +441,7 @@ type Bearers = Pick<JourneyRaid, 'parties' | 'people'>;
 function carriers(s: JourneyState, raid: Bearers): JourneyMember[] {
   const parties = new Set(raid.parties);
   const groups = new Set(s.groups.filter((g) => parties.has(g.party)).map((g) => g.id));
-  const byPerson = new Map(s.members.map((m) => [m.ref.personId, m]));
+  const byPerson = ownByPerson(s);
   return raid.people.flatMap((id) => {
     const m = byPerson.get(id);
     return m && m.status === 'active' && !m.wounded && groups.has(m.group) ? [m] : [];
@@ -634,3 +635,11 @@ export function keepHerd(s: JourneyState): void {
 
 const samePos = (a: { x: number; z: number }, b: { x: number; z: number }): boolean =>
   a.x === b.x && a.z === b.z;
+
+/**
+ * Vlastní lidé výpravy podle čísla (čísla v nájezdu – `raid.people`): zajatci se stejným číslem
+ * z cizí vsi se nepočítají – nebojují ani nenesou (Úloha 4 plánu 2026-12-08-captives-forest-herds).
+ */
+function ownByPerson(s: JourneyState): Map<number, JourneyMember> {
+  return new Map(s.members.filter((m) => !isCaptive(m)).map((m) => [m.ref.personId, m]));
+}

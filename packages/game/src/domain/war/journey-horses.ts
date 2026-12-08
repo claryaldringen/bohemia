@@ -149,7 +149,8 @@ export function finishHorseWork(s: JourneyState, out: TickOut): void {
     const groups = new Set(s.groups.filter((g) => g.party === p.id).map((g) => g.id));
     const riders = new Set(work.riders);
     for (const m of s.members) {
-      if (m.status !== 'active' || !groups.has(m.group) || !riders.has(m.ref.personId)) continue;
+      if (m.status !== 'active' || !groups.has(m.group) || m.captive !== undefined) continue;
+      if (!riders.has(m.ref.personId)) continue;
       if (work.kind === 'saddle') {
         m.mounted = true;
         m.horse = 'ridden';
@@ -192,7 +193,9 @@ export function loseHorses(
     m.mounted = false;
     delete m.horse;
   }
-  const alive = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.ref.personId));
+  const alive = new Set(
+    s.members.filter((m) => m.status === 'active' && !m.captive).map((m) => m.ref.personId),
+  );
   for (const p of s.parties) {
     const work = p.horseWork;
     if (work === undefined) continue;

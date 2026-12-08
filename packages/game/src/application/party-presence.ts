@@ -40,7 +40,9 @@ export async function partiesOnCell(
 
 /**
  * Skupiny výpravy `s` s živými lidmi na mapě `cell`: jen hloučky na ní (`members` – id osob
- * domovské vsi; `riders` – kdo z nich sedí na koni, s id koně – groups.md, bod 25), `fight` – boj,
+ * domovské vsi bez zajatců, ti nebojují; skupina jen ze zajatců ve faktech není – Úloha 4 plánu
+ * 2026-12-08-captives-forest-herds; `riders` – kdo z nich sedí na koni, s id koně – groups.md,
+ * bod 25), `home` – dvorec domovské vsi (kam jde zajatý, až půjde sám), `fight` – boj,
  * ve kterém skupina je, a její strana (`fightSeat`), `joining` – boj, ke kterému se chce přidat
  * (groups.md, bod 30; Úloha A6).
  */
@@ -51,7 +53,10 @@ export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
     const groups = s.groups
       .filter((g) => g.party === p.id && sameCell(g.cell, cell))
       .map((g) => {
-        const men = s.members.filter((m) => m.group === g.id && m.status === 'active');
+        // zajatci nebojují – ve faktech nejsou (Úloha 4 plánu 2026-12-08-captives-forest-herds)
+        const men = s.members.filter(
+          (m) => m.group === g.id && m.status === 'active' && m.captive === undefined,
+        );
         const riders: PartyRider[] = men
           .filter((m) => m.mounted)
           .map((m) => ({
@@ -76,6 +81,7 @@ export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
       fight: fightSeat(s, p),
       ...(p.joining ? { joining: { ...p.joining } } : {}),
       groups,
+      home: structuredClone(s.home),
     });
   }
   return out;

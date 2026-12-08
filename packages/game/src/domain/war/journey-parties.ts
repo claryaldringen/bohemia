@@ -10,7 +10,16 @@ import type { CampaignPlace } from './campaign-types';
 import { dropHunters } from './hunt-fight';
 import { joinCarts, moveCarts } from './journey-carts';
 import { homeVillage, horseWorkTicks, pickGroom, riderHorse, sendHorse } from './journey-horses';
-import { addHome, homeOf, memberHomeId, sendPartyHome, villageOfPerson } from './journey-homes';
+import { killCaptive } from './journey-captives';
+import {
+  addHome,
+  homeOf,
+  isCaptive,
+  memberHomeId,
+  memberKey,
+  sendPartyHome,
+  villageOfPerson,
+} from './journey-homes';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
@@ -267,7 +276,8 @@ function leaveFight(
  * dá jeho jako cíl (`chooseFoe`). Stejně lidé, jejichž skupina už vede nájezd na cílovou ves: z něj
  * neodejdou a klik na vesničana v boji (`VillageTarget.personId`) jim dá jeho jako cíl (`strikeFoe`).
  * Útok na vlastní výpravu se zahodí – noví lidé ze vsi už odešli, stojí doma v nové skupině
- * (`standAtHome`).
+ * (`standAtHome`); klik na vlastního zajatce (`personId` a ves cíle) ho zabije (`killCaptive` –
+ * Úloha 4 plánu 2026-12-08-captives-forest-herds).
  */
 function attackPeople(
   s: JourneyState,
@@ -277,6 +287,8 @@ function attackPeople(
   const t = command.target;
   const fresh = freshMembers(s, command.recruits ?? []);
   if (t.kind === 'party' && t.journeyId === s.id) {
+    // Útok na vlastního zajatce ho zabije bez boje (groups.md, řádek 40 – návrh Clauda; Úloha 4)
+    if (t.personId !== undefined) killCaptive(s, t.personId, t.villageId, out);
     standAtHome(s, fresh, out);
     return;
   }
@@ -519,7 +531,9 @@ export function leaveFights(s: JourneyState, party: JourneyParty): void {
  * Ztráty skupiny v boji s vojskem (patrols.md – Vojsko proti hlídce, bod 4; plán 2026-12-05-patrols,
  * Úloha 12) či s jinou výpravou (groups.md – Rozhodnutí plánu 7; Úloha A2 – `by`): padlí jsou
  * `fallen`, ranění `wounded` (zpomalí návrat), domovská ves dostane `journey-casualty` s `by: 'army'`
- * (smrt s nástupnictvím, rány jako ve válce); s `turnHome` jde skupina `party` domů – i ranění se
+ * (smrt s nástupnictvím, rány jako ve válce), zajatí `captured` zmizí bez události (Úloha 4 plánu
+ * 2026-12-08-captives-forest-herds – ves se to dozví od věznitele); čísla platí jen vlastním lidem,
+ * ne zajatcům výpravy; s `turnHome` jde skupina `party` domů – i ranění se
  * zbytkem. Kdo už na výpravě není nebo nežije, se přeskočí; hloučky bez živých smaže krok
  * (`afterLosses`). Ztráty boje skupin mají `ref` podle boje a osoby
  * (`journey:<id>:fight:<výprava>:<boj>:<osoba>`) – doručené podruhé ves zahodí; domů pošlou jen
@@ -533,9 +547,16 @@ function armyLosses(
   const fallen = new Set(command.fallen);
   const wounded = new Set(command.wounded);
   const by = command.by;
+  // zajatí nepřítelem (Úloha 4) zmizí bez události – ves se to dozví od věznitele
+  const captured = new Set(command.captured ?? []);
+  if (captured.size > 0) {
+    s.members = s.members.filter(
+      (m) => m.status !== 'active' || isCaptive(m) || !captured.has(m.ref.personId),
+    );
+  }
   for (const m of s.members) {
     const id = m.ref.personId;
-    if (m.status !== 'active' || (!fallen.has(id) && !wounded.has(id))) continue;
+    if (m.status !== 'active' || isCaptive(m) || (!fallen.has(id) && !wounded.has(id))) continue;
     const dead = fallen.has(id);
     if (dead) m.status = 'fallen';
     else {
@@ -597,7 +618,8 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
  * Komu příkaz hráče platí: živí lidé výpravy z `people` (chybí = všichni), jejichž skupina hráče
  * poslouchá – nejsou to dezertéři (`deserter` – plán 2026-12-06-groups, Úloha B1) ani posel se zprávou
  * (`messenger` – Úloha B15) ani svolaní po konci služby (`serviceOver` – groups.md, 12k) a skupina není
- * napadená (bez `engaged`; rozkaz, Útok a lov jí dává hráč záměrem `defend` do výpravy boje). Příkazy,
+ * napadená (bez `engaged`; rozkaz, Útok a lov jí dává hráč záměrem `defend` do výpravy boje); zajatci
+ * nikdy – neútočí, nehlídají, nesedlají (Úloha 4 – Jdi a Domů jim dává `chosenCaptives`). Příkazy,
  * které boj neopouštějí (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat), platí i napadené
  * skupině (`engagedToo` – jako útočníkovi v boji; Úloha B6, návrh Clauda); v pořadí `members`.
  */
@@ -619,18 +641,49 @@ function chosenMembers(
   return s.members.filter(
     (m) =>
       m.status === 'active' &&
+      !isCaptive(m) &&
       !deaf.has(partyOfGroup.get(m.group)!) &&
       (wanted === null || wanted.has(m.ref.personId)),
   );
 }
 
-/** Noví lidé ze vsi – `recruits` s id, které ve výpravě není (každý jednou), zatím bez hloučku. */
+/**
+ * Zajatci, kterým platí rozkaz `order` (Úloha 4 plánu 2026-12-08-captives-forest-herds): živí zajatci
+ * skupin, které hráče poslouchají (jako `chosenMembers`) – vybraní ves a číslem `captives`; bez nich
+ * všichni, chybí-li i `people` (rozkaz všem), jinak žádný.
+ */
+function chosenCaptives(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'order' }>,
+): JourneyMember[] {
+  if (command.captives === undefined && command.people !== undefined) return [];
+  const wanted =
+    command.captives === undefined
+      ? null
+      : new Set(command.captives.map((ref) => memberKey({ ref })));
+  const deaf = new Set(
+    s.parties.filter((p) => p.engaged !== undefined || p.messenger).map((p) => p.id),
+  );
+  const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
+  return s.members.filter(
+    (m) =>
+      m.status === 'active' &&
+      isCaptive(m) &&
+      !deaf.has(partyOfGroup.get(m.group)!) &&
+      (wanted === null || wanted.has(memberKey(m))),
+  );
+}
+
+/**
+ * Noví lidé ze vsi – `recruits`, kteří ve výpravě nejsou (ves a číslo – `memberKey`; každý jednou),
+ * zatím bez hloučku.
+ */
 function freshMembers(s: JourneyState, recruits: readonly JourneyRecruit[]): JourneyMember[] {
-  const known = new Set(s.members.map((m) => m.ref.personId));
+  const known = new Set(s.members.map(memberKey));
   const fresh: JourneyMember[] = [];
   for (const recruit of recruits) {
-    if (known.has(recruit.ref.personId)) continue;
-    known.add(recruit.ref.personId);
+    if (known.has(memberKey(recruit))) continue;
+    known.add(memberKey(recruit));
     fresh.push(recruitMember(recruit, -1));
   }
   return fresh;
@@ -765,7 +818,7 @@ function orderPeople(
   command: Extract<JourneyCommand, { kind: 'order' }>,
   out: TickOut,
 ): void {
-  const chosen = chosenMembers(s, command.people);
+  const chosen = [...chosenMembers(s, command.people), ...chosenCaptives(s, command)];
   const fresh = freshMembers(s, command.recruits ?? []);
   if (chosen.length === 0 && fresh.length === 0) return;
   // místo vůdce výběru (nový člověk stojí doma) – k němu se měří „Jdi sem“ i „Přes okraj“
@@ -807,27 +860,29 @@ function gatherParty(
   const parties = new Map(s.parties.map((p) => [p.id, p]));
   const groups = new Map(s.groups.map((g) => [g.id, g]));
   const partyOf = (m: JourneyMember): JourneyParty => parties.get(groups.get(m.group)!.party)!;
-  const picked = new Set(chosen.map((m) => m.ref.personId));
+  // ves a číslo – zajatec může mít číslo vlastního člověka (Úloha 4)
+  const picked = new Set(chosen.map(memberKey));
   const touched = s.parties.filter((p) => chosen.some((m) => partyOf(m) === p));
   const only = touched.length === 1 ? touched[0]! : null;
   const whole =
     only !== null &&
     s.members.every(
-      (m) => m.status !== 'active' || partyOf(m) !== only || picked.has(m.ref.personId),
+      (m) => m.status !== 'active' || partyOf(m) !== only || picked.has(memberKey(m)),
     );
   const target: JourneyParty =
     whole && only ? only : { id: s.nextId++, phase: 'out', arrivedTick: null };
   if (target !== only) {
     s.parties.push(target);
-    carryHorseWork(s, touched, target, picked, out);
+    const riders = new Set(chosen.filter((m) => !isCaptive(m)).map((m) => m.ref.personId));
+    carryHorseWork(s, touched, target, riders, out);
   }
 
   for (const g of [...s.groups]) {
     if (g.party === target.id) continue;
     const inside = s.members.filter((m) => m.group === g.id);
-    const mine = inside.filter((m) => picked.has(m.ref.personId));
+    const mine = inside.filter((m) => picked.has(memberKey(m)));
     if (mine.length === 0) continue;
-    if (!inside.some((m) => m.status === 'active' && !picked.has(m.ref.personId))) {
+    if (!inside.some((m) => m.status === 'active' && !picked.has(memberKey(m)))) {
       // celý hlouček (i s padlými) přejde do skupiny výběru
       g.party = target.id;
       continue;
@@ -835,6 +890,10 @@ function gatherParty(
     const part: JourneyGroup = { ...cloneData(g), id: s.nextId++, party: target.id };
     s.groups.push(part);
     for (const m of mine) m.group = part.id;
+    // zůstali jen zajatci – vozy a stádo jdou s vlastními lidmi (Úloha 4, návrh Clauda)
+    if (inside.every((m) => m.status !== 'active' || picked.has(memberKey(m)) || isCaptive(m))) {
+      moveCarts(s, g.id, part.id);
+    }
   }
   if (fresh.length > 0) joinAtHome(s, target.id, fresh, out, carts);
   for (const p of touched) if (p !== target) stopRest(s, p, out);
@@ -854,14 +913,14 @@ function quitHunt(
   outbound: boolean,
   out: TickOut,
 ): void {
-  const picked = new Set(chosen.map((m) => m.ref.personId));
+  const picked = new Set(chosen.map(memberKey));
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   for (const p of [...s.parties]) {
     if (!p.hunting) continue;
     const inside = s.members.filter((m) => partyOfGroup.get(m.group) === p.id);
-    const mine = inside.filter((m) => picked.has(m.ref.personId)).map((m) => m.ref.personId);
+    const mine = inside.filter((m) => picked.has(memberKey(m))).map((m) => m.ref.personId);
     if (mine.length === 0) continue;
-    if (inside.every((m) => m.status !== 'active' || picked.has(m.ref.personId))) {
+    if (inside.every((m) => m.status !== 'active' || picked.has(memberKey(m)))) {
       leaveHunt(s, p.id);
     } else if (s.hunt?.fight.outcome === 'ongoing') {
       dropHunters(s.hunt.fight, mine);

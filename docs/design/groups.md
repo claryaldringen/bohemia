@@ -589,7 +589,9 @@ nerozhodl (návrh Clauda):
    jako o padlém.
 6. **Zajatec nesmí** útočit, hlídat (Stráž), sedlat, hnát dobytek (není pasák) ani hlídat jiného
    zajatce. Smí jít, kam ho hráč pošle, a vejít se skupinou do domu i do lesa.
-7. **Zajatec venku jí** jako ostatní lidé skupiny (řádek 4); ve vsi ze zásob (řádek 42).
+7. **Zajatec venku jí** jako ostatní lidé skupiny (řádek 4); ve vsi ze zásob (řádek 42). Jí, co
+   u sebe nese (zajatý útočník své jídlo, zajatý obránce nic), pak z kořisti a vozů skupiny; z vesnic
+   si nebere a hlad ho nevyžene (návrh Clauda).
 8. **Výkupné, mír a poprava zůstávají** (Martin zrušil jen Pobít / Odvést / Nechat / Propustit):
    jednání o výkupném a mír zajatce propustí jako dnes (cesta výpočtem dnů – bod 14 v Bodech
    k rozhodnutí); Popravit v panelu dvorce zůstává. Výkupné jen za zajatce v domě věznitele.

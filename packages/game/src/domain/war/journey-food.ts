@@ -17,7 +17,7 @@ import type {
   JourneyParty,
   JourneyState,
 } from './journey-types';
-import { homeOf, memberHomeId } from './journey-homes';
+import { homeOf, isCaptive, memberHomeId } from './journey-homes';
 import { GROUP, WAR } from './rules-war';
 
 // Jídlo skupiny na cestu (groups.md – body 4, 10, 21–23; plán 2026-12-06-groups – Úloha B1): kdo
@@ -113,7 +113,9 @@ function refillAtHome(
   if (atHome.size === 0) return;
   const given = refill(
     // lidé jiné vsi tu berou jako ve vsi rodu po cestě (`refillOnRoad` – Úloha B9)
-    s.members.filter((m) => atHome.has(m.group) && memberHomeId(s, m) === villageId),
+    s.members.filter(
+      (m) => atHome.has(m.group) && memberHomeId(s, m) === villageId && !isCaptive(m),
+    ),
     freeGrainKg(village),
     s.day,
   );
@@ -140,6 +142,7 @@ function refillOnRoad(s: JourneyState, world: CampaignWorld, out: TickOut): void
     const short = s.members.filter(
       (m) =>
         m.group === g.id &&
+        !isCaptive(m) &&
         shortOf(m, s.day) > EPS &&
         !sameCell(g.cell, homeOf(s, m.ref.villageId).cell),
     );
@@ -199,7 +202,9 @@ function refill(members: readonly JourneyMember[], availableKg: number, day: num
 /**
  * Den jídla na cestě: každý živý člověk se zásobou sní denní potřebu své věkové skupiny
  * (`foodNeedOf`) – napřed ze svého, co chybí, z vozů svého hloučku (Úloha B2 – `eatFromCarts`).
- * Vrací id lidí, kterým jídlo dnes nestačilo (hladoví).
+ * Vrací id lidí, kterým jídlo dnes nestačilo (hladoví). Zajatec vlastní jídlo nemá (jí z kořisti
+ * a vozů hloučku), z vesnic si nebere a hlad ho nevyžene (Úloha 4 plánu
+ * 2026-12-08-captives-forest-herds – groups.md, Zajetí, les a dobytek – rozhodnutí plánu 7).
  */
 function eatOnRoad(s: JourneyState, day: number): Set<number> {
   const hungry = new Set<number>();
@@ -223,7 +228,8 @@ function eatOnRoad(s: JourneyState, day: number): Set<number> {
     const mine = carts.filter((c) => c.group === m.group);
     const eaten = mine.length > 0 ? eatFromCarts(mine, need - own - loot) : 0;
     const spoils = mine.length > 0 ? eatCartLoot(s, mine, need - own - loot - eaten) : 0;
-    if (own + loot + eaten + spoils + EPS < need) hungry.add(m.ref.personId);
+    // zajatec hladoví bez následků – nedezertuje (Úloha 4)
+    if (own + loot + eaten + spoils + EPS < need && !isCaptive(m)) hungry.add(m.ref.personId);
   }
   return hungry;
 }
@@ -271,7 +277,9 @@ export function hungerDeserters(
   );
   const partyOf = new Map(s.groups.map((g) => [g.id, g.party]));
   return s.members.filter((m) => {
-    if (m.status !== 'active' || m.lord || !hungry.has(m.ref.personId)) return false;
+    if (m.status !== 'active' || m.lord || isCaptive(m) || !hungry.has(m.ref.personId)) {
+      return false;
+    }
     if (held.has(partyOf.get(m.group)!)) return false;
     const seed = deriveSeed(s.seed, `hunger:${day}:${m.ref.personId}`);
     return createRandom(seed).next() < WAR.hungerDesertPerDay;
@@ -317,7 +325,9 @@ export function foodDaysLeft(
   day: number,
   carts: readonly JourneyCart[] = [],
 ): number | null {
-  const fed = members.filter((m) => m.status === 'active' && m.foodKg !== undefined);
+  const fed = members.filter(
+    (m) => m.status === 'active' && m.foodKg !== undefined && !isCaptive(m),
+  );
   if (fed.length === 0) return null;
   const groups = new Set(fed.map((m) => m.group));
   const pool = new Map<number, number>();

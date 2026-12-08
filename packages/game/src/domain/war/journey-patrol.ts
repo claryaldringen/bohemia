@@ -48,7 +48,10 @@ export function journeyPatrolSpots(s: JourneyState, ctx: TickContext): JourneyPa
         target,
         settings: party.patrol!,
         ...(party.bySteward ? { bySteward: true as const } : {}),
-        members: active.filter((m) => m.group === g.id).map((m) => m.ref.personId),
+        // zajatci nehlídají (Úloha 4 plánu 2026-12-08-captives-forest-herds)
+        members: active
+          .filter((m) => m.group === g.id && m.captive === undefined)
+          .map((m) => m.ref.personId),
       });
     },
   );

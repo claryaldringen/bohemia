@@ -298,7 +298,7 @@ export function killCaptive(
 // village event: { kind: 'captives-taken'; taken: { prisonerId: string; personId: number }[] } → away { kind: 'captive', refId }
 ```
 
-- [ ] **Step 1: Failing testy** (`journey-captives.test.ts`, svět v paměti s dvěma výpravami):
+- [x] **Step 1: Failing testy** (`journey-captives.test.ts`, svět v paměti s dvěma výpravami):
 
 ```ts
 it('vzdaný obránce je člen výpravy útočníka se značkou captive v nové stojící skupině', …
@@ -313,12 +313,28 @@ it('Útok na vlastního zajatce – padne, ves dostane journey-casualty', …
 it('zajatec jí s hloučkem; vcelku = po kouscích přes JSON', …
 ```
 
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3: Zajetí z boje skupin** – `endFight` / `syncAttackers`: bojovníci napadené strany s `yieldedTo` = útočník → `takeCaptives` (snímek osoby ze stavu jeho vsi, `partyDefenders` ho čte), `army-losses.captured` výpravě napadených, `captives-taken` jejich vsi; vlastní lidé s `yieldedTo` = obránce → `out.adoptions` hráči napadené skupiny (`AdoptedPerson.captive`), u sebe zmizí, jejich vsi `captives-taken`. Zajatci stojí ve vlastní skupině na místě vzdání (`arrivedTick` = takt).
-- [ ] **Step 4: Omezení** – `chosenMembers` vynechá zajatce pro `attack`, `patrol`, `saddle`, `strike`; `attackersOf`, `partyDefenders` a síla skupiny je nepočítají; `homeOf` zajatce = dvorec `captorVillageId` (`sendPartyHome` ho pošle tam). `attackPeople` s cílem vlastní zajatec (`target.personId` člen výpravy s `captive`) → `killCaptive` místo boje.
-- [ ] **Step 5: 3 dny** – čekání skupiny (`JOURNEY.waitDays`): před `turnHome` `releaseIdleCaptives` – zajatci skupiny jdou `out.adoptions` hráči `home.playerId` s `escapee` a `then: home`; kupec (`home` null) zmizí bez událostí. Skupina, která má jen zajatce, tím zanikne.
-- [ ] **Step 6:** PASS; `journey-fight.test.ts` a `journey-parties.test.ts` zelené.
-- [ ] **Step 7:** `docs/code/journey.md` – nová sekce „Zajatec jako jednotka“; commit `feat(game): zajatec jako jednotka věznitele`.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3: Zajetí z boje skupin** – `endFight` / `syncAttackers`: bojovníci napadené strany s `yieldedTo` = útočník → `takeCaptives` (snímek osoby ze stavu jeho vsi, `partyDefenders` ho čte), `army-losses.captured` výpravě napadených, `captives-taken` jejich vsi; vlastní lidé s `yieldedTo` = obránce → `out.adoptions` hráči napadené skupiny (`AdoptedPerson.captive`), u sebe zmizí, jejich vsi `captives-taken`. Zajatci stojí ve vlastní skupině na místě vzdání (`arrivedTick` = takt).
+- [x] **Step 4: Omezení** – `chosenMembers` vynechá zajatce pro `attack`, `patrol`, `saddle`, `strike`; `attackersOf`, `partyDefenders` a síla skupiny je nepočítají; `homeOf` zajatce = dvorec `captorVillageId` (`sendPartyHome` ho pošle tam). `attackPeople` s cílem vlastní zajatec (`target.personId` člen výpravy s `captive`) → `killCaptive` místo boje.
+- [x] **Step 5: 3 dny** – čekání skupiny (`JOURNEY.waitDays`): před `turnHome` `releaseIdleCaptives` – zajatci skupiny jdou `out.adoptions` hráči `home.playerId` s `escapee` a `then: home`; kupec (`home` null) zmizí bez událostí. Skupina, která má jen zajatce, tím zanikne.
+- [x] **Step 6:** PASS; `journey-fight.test.ts` a `journey-parties.test.ts` zelené.
+- [x] **Step 7:** `docs/code/journey.md` – nová sekce „Zajatec jako jednotka“; commit `feat(game): zajatec jako jednotka věznitele`.
+
+Hotovo – odchylky: `CaptiveHome` a `MemberCaptive` jsou v `journey-types.ts` (sdílí je
+`AdoptedPerson.captive`); `TakenPerson` má navíc `health`, `takeCaptives(s, taken, captorVillageId,
+tick, out)` věznitele, `releaseIdleCaptives(s, party, tick, out)` skupinu (pouští je `releaseCaptives`
+– i zánik domovské vsi věznitele), `killCaptive` vrací, zda zajatce našel; `captives-taken` nese
+`captorVillageId` (`applyCaptivesTaken` v `captives.ts` nahradí dřívější `away`). Lidi výpravy
+rozlišuje ves a číslo (`memberKey`, `isCaptive` v `journey-homes.ts`); čísla v příkazech a ztrátách
+platí jen vlastním lidem, zajatce adresuje `order.captives?: PersonRef[]` (bez `people` i `captives`
+všem). Zajetí přijde až na konci boje (`releaseTarget` s `ctx`; `abandonFights` nikoho) – fakta mají
+`PartyPresence.home` (dvorec vsi skupiny; bez něj se vzdaní nezajmou); vzdaní obráncům jdou jedním
+předáním `yield:<výprava>:<boj>` na místo prvního z nich. Zajatec má jídlo 0 – jí z kořisti a vozů
+hloučku, z vesnic si nebere, hlad ho nevyžene a v čísle dnů jídla se nepočítá; zůstanou-li v hloučku
+jen zajatci, vozy a stádo jdou s vlastními lidmi. Skupina jen ze zajatců ve faktech není – nejde
+napadnout (otázka pro Martina). Zajatci ve skupině se Stráží stojí s ní (Stráž platí celé skupině)
+a 3 dny jim neběží – otázka pro Martina. Pohled a příkazy webu (`journey-view.ts`, `expedition.ts`)
+zajatce zatím neznají – Úloha 6.
 
 ---
 

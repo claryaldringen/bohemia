@@ -27,12 +27,20 @@ import type {
   PartyTarget,
   JourneyFight,
   JourneyGroup,
+  JourneyMember,
   JourneyParty,
   JourneyState,
   PartyPresence,
   PartyRider,
 } from './journey-types';
-import { memberHomeId } from './journey-homes';
+import {
+  captiveOf,
+  captiveRecruit,
+  reportCaptives,
+  takeCaptives,
+  type TakenPerson,
+} from './journey-captives';
+import { groupHome, homeOf, isCaptive, memberHomeId } from './journey-homes';
 import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
 import { dist2, inFight } from './orders';
@@ -421,15 +429,15 @@ function openFight(
     const people = new Set(attackers.map((a) => a.member));
     chooseFoe(
       s,
-      s.members.filter((m) => people.has(m.ref.personId)),
+      s.members.filter((m) => people.has(m.ref.personId) && !isCaptive(m)),
       { journeyId: t.journeyId, personId: t.personId },
     );
   }
 }
 
 /**
- * Útočníci skupiny `p` do boje na mapě `cell`: živí nezranění lidé, kteří jsou ve stavu domovské vsi
- * (`member` = id osoby), silou `fightStrength` (jezdec se svým koněm – `riderHorse`); šik po
+ * Útočníci skupiny `p` do boje na mapě `cell`: živí nezranění lidé bez zajatců (nebojují – Úloha 4
+ * plánu 2026-12-08-captives-forest-herds), kteří jsou ve stavu domovské vsi (`member` = id osoby), silou `fightStrength` (jezdec se svým koněm – `riderHorse`); šik po
  * hloučcích – pět v řadě po 2 m (`rankSpot` jako tažení).
  */
 export function attackersOf(
@@ -446,7 +454,7 @@ export function attackersOf(
   const out: BattleAttacker[] = [];
   for (const m of s.members) {
     const g = groups.get(m.group);
-    if (!g || g.party !== p.id || m.status !== 'active' || m.wounded) continue;
+    if (!g || g.party !== p.id || m.status !== 'active' || m.wounded || isCaptive(m)) continue;
     // člověk jiné vsi – síla a kůň z jeho vsi (Úloha B9)
     const villageId = memberHomeId(s, m);
     const own = villageId === s.home.villageId ? home : (villageOf?.(villageId) ?? null);
@@ -511,7 +519,7 @@ function battleStep(
     battleTick(b, field, tickRandom(s.seed, tick, `fight:${fight.id}`));
     losses = syncAttackers(s, fight, out);
   }
-  if (b.outcome !== 'ongoing') endFight(s, fight, ctx, out);
+  if (b.outcome !== 'ongoing' && endFight(s, fight, ctx, out)) losses = true;
   return losses;
 }
 
@@ -599,13 +607,16 @@ function admitGuests(
   }
 }
 
-/** Živí lidé výpravy ve skupinách boje – podle id bojovníka. */
+/** Živí lidé výpravy ve skupinách boje (bez zajatců) – podle id bojovníka. */
 function fightingPeople(s: JourneyState, fight: FightBody): Set<string> {
   const parties = new Set(fight.parties);
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   return new Set(
     s.members
-      .filter((m) => m.status === 'active' && parties.has(partyOfGroup.get(m.group) ?? -1))
+      .filter(
+        (m) =>
+          m.status === 'active' && !isCaptive(m) && parties.has(partyOfGroup.get(m.group) ?? -1),
+      )
       .map((m) => `a:${m.ref.personId}`),
   );
 }
@@ -659,7 +670,7 @@ export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): 
     const id = `a:${m.ref.personId}`;
     const f = fighters.get(id);
     const g = groups.get(m.group);
-    if (!f || !g || !on.has(id)) continue;
+    if (!f || !g || !on.has(id) || isCaptive(m)) continue;
     if (g.pos.x !== f.pos.x || g.pos.z !== f.pos.z) g.pos = { x: f.pos.x, z: f.pos.z };
     m.health = f.health;
     if (f.state !== 'down') continue;
@@ -687,13 +698,14 @@ export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): 
 
 /**
  * Konec boje (Rozhodnutí plánu 7): boj ze stavu zmizí a napadená výprava dostane ztráty a propuštění
- * (`releaseTarget`). Útočníci zlomení (`defenders`) – skupiny boje jdou domů (`turnHome`). Jinak
- * (vyhráli, nebo boj skončil bez nich) zaútočí na další skupinu rodu ve válce v dohledu
- * (`nextTarget`), nebo stojí a po `JOURNEY.waitDays` jdou domů.
+ * (`releaseTarget` – i se zajetím vzdaných, Úloha 4 plánu 2026-12-08-captives-forest-herds).
+ * Útočníci zlomení (`defenders`) – skupiny boje jdou domů (`turnHome`). Jinak (vyhráli, nebo boj
+ * skončil bez nich) zaútočí na další skupinu rodu ve válce v dohledu (`nextTarget`), nebo stojí
+ * a po `JOURNEY.waitDays` jdou domů. Vrátí, zda někdo z výpravy odešel do zajetí (`afterLosses`).
  */
-function endFight(s: JourneyState, fight: JourneyFight, ctx: TickContext, out: TickOut): void {
+function endFight(s: JourneyState, fight: JourneyFight, ctx: TickContext, out: TickOut): boolean {
   s.fights = (s.fights ?? []).filter((f) => f !== fight);
-  releaseTarget(s, fight, out);
+  const yielded = releaseTarget(s, fight, out, ctx);
   for (const p of s.parties.filter((x) => fight.parties.includes(x.id))) {
     if (fight.battle.outcome === 'defenders') {
       turnHome(s, p);
@@ -704,6 +716,7 @@ function endFight(s: JourneyState, fight: JourneyFight, ctx: TickContext, out: T
     if (next) p.attack = next;
     else endAttack(s, p, out);
   }
+  return yielded;
 }
 
 /**
@@ -714,7 +727,8 @@ function endFight(s: JourneyState, fight: JourneyFight, ctx: TickContext, out: T
 export function abandonFights(s: JourneyState, out: TickOut): void {
   for (const fight of s.fights ?? []) {
     if (fight.battle.outcome === 'ongoing') fight.battle.outcome = 'withdrawn';
-    releaseTarget(s, fight, out);
+    // výprava končí – nikoho nezajme, vzdaní odejdou se svými (Úloha 4, návrh Clauda)
+    releaseTarget(s, fight, out, null);
   }
   delete s.fights;
   // nájezd na ves bez výpravy (zaniklá domovská ves) skončí bez výsledku – kořist propadne (Úloha B4)
@@ -729,35 +743,70 @@ export function abandonFights(s: JourneyState, out: TickOut): void {
 
 /**
  * Záměry napadené výpravě po konci boje (groups.md – Rozhodnutí plánu 7; Úloha A2), oba v taktu
- * konce: ztráty obránců (`army-losses` – ležící zabití `fallen`, ostatní ležící `wounded`;
- * `turnHome`, vyhráli-li útočníci – obránci zlomení) a propuštění (`released`) s místem, kde obránci
- * stáli (`standingPlace`). Obojí nese boj (`by`) – ves ztráty použije jednou, propuštění platí jen
- * pro skupinu napadenou tímto bojem. Totéž dostane každý host boje (Úloha A6) za své bojovníky –
- * domů jde, prohrála-li jeho strana; cíl první, hosté v pořadí přijetí.
+ * konce: ztráty obránců (`army-losses` – ležící zabití `fallen`, ostatní ležící `wounded`, zajatí
+ * `captured`; `turnHome`, vyhráli-li útočníci – obránci zlomení) a propuštění (`released`) s místem,
+ * kde obránci stáli (`standingPlace`). Obojí nese boj (`by`) – ves ztráty použije jednou, propuštění
+ * platí jen pro skupinu napadenou tímto bojem. Totéž dostane každý host boje (Úloha A6) za své
+ * bojovníky – domů jde, prohrála-li jeho strana; cíl první, hosté v pořadí přijetí.
+ * Zajetí (groups.md, řádek 39; Úloha 4 plánu 2026-12-08-captives-forest-herds) – jen s `ctx` (konec
+ * boje, ne konec výpravy): kdo se vzdal útočníkům, je zajatec této výpravy (`takeCaptives` – ves
+ * věznitele je ves prvního hloučku skupin boje; boj bez skupin nikoho nezajme), kdo se vzdal
+ * obráncům (vlastní lidé `a:` i hosté útočníků), přejde zajatcem k hráči cíle (`out.adoptions`) –
+ * u sebe zmizí. Vrátí, zda z výpravy někdo odešel do zajetí.
  */
-function releaseTarget(s: JourneyState, fight: JourneyFight, out: TickOut): void {
+function releaseTarget(
+  s: JourneyState,
+  fight: JourneyFight,
+  out: TickOut,
+  ctx: TickContext | null,
+): boolean {
   const t = fight.target;
   const b = fight.battle;
+  const holder =
+    fight.parties.length === 0 ? undefined : s.groups.find((g) => fight.parties.includes(g.party));
+  const capture: Capture | null =
+    ctx === null
+      ? null
+      : { ctx, captorVillageId: holder ? groupHome(s, holder).villageId : null, given: [] };
   const targetMen = b.fighters.filter((f) => f.side === 'defend' && f.id.startsWith('d:'));
-  releaseParty(s, fight, t, targetMen, b.outcome === 'attackers', out);
+  releaseParty(s, fight, t, 'defend', targetMen, b.outcome === 'attackers', capture, out);
   for (const g of fight.guests ?? []) {
     const men = b.fighters.filter((f) => f.side === g.side && f.group === g.group);
     const lost = g.side === 'attack' ? b.outcome === 'defenders' : b.outcome === 'attackers';
-    releaseParty(s, fight, g, men, lost, out);
+    releaseParty(s, fight, g, g.side, men, lost, capture, out);
   }
+  if (capture === null) return false;
+  const own = yieldOwn(s, fight, capture.ctx, capture.given);
+  giveToTarget(s, fight, capture.given, out);
+  return own;
 }
 
-/** Ztráty a propuštění skupiny `party` jiné výpravy z bojovníků `men` (oba v taktu konce). */
+/** Zajetí na konci boje – svět taktu, ves věznitele (null – nikdo nezajme) a zajatí pro cíl. */
+interface Capture {
+  ctx: TickContext;
+  captorVillageId: string | null;
+  /** Kdo se vzdal obráncům – přejde k hráči cíle (`giveToTarget`); vlastní člověk s jídlem. */
+  given: (TakenPerson & { foodKg?: number })[];
+}
+
+/**
+ * Ztráty a propuštění skupiny `party` jiné výpravy (strana `side`) z bojovníků `men` (oba v taktu
+ * konce); vzdaní se zajmou (`capture` – `seizeYielded`) a jsou `captured`.
+ */
 function releaseParty(
   s: JourneyState,
   fight: JourneyFight,
-  party: Pick<FightGuest, 'journeyId' | 'partyId'>,
+  party: Pick<FightGuest, 'journeyId' | 'partyId' | 'playerId' | 'houseId' | 'villageId'>,
+  side: BattleSide,
   men: readonly Fighter[],
   turnHome: boolean,
+  capture: Capture | null,
   out: TickOut,
 ): void {
   const by = { journeyId: s.id, fightId: fight.id };
   const down = men.filter((f) => f.state === 'down');
+  const captured = capture === null ? [] : seizeYielded(s, fight, party, side, men, capture, out);
+  const taken = new Set(captured);
   (out.fightCommands ??= []).push(
     {
       journeyId: party.journeyId,
@@ -767,6 +816,7 @@ function releaseParty(
         party: party.partyId,
         fallen: down.filter((f) => f.killed).map((f) => f.ref),
         wounded: down.filter((f) => !f.killed).map((f) => f.ref),
+        ...(captured.length > 0 ? { captured } : {}),
         turnHome,
         by,
       },
@@ -778,12 +828,139 @@ function releaseParty(
         kind: 'released',
         party: party.partyId,
         by: { ...by },
-        at: standingPlace(men, fight.cell),
+        at: standingPlace(
+          men.filter((f) => !taken.has(f.ref)),
+          fight.cell,
+        ),
       },
     },
   );
 }
 
+/**
+ * Vzdaní bojovníci `men` skupiny `party` jiné výpravy na straně `side` (Úloha 4): osoba ze stavu
+ * jejich vsi ke dni boje, dvorec vsi z fakt (`PartyPresence.home`; bez něj ani bez vsi nikdo).
+ * Vzdaní útočníkům jsou zajatci této výpravy (`takeCaptives` na místě, kde stojí; boj bez skupin
+ * výpravy nikoho nezajme), vzdaní obráncům jdou k hráči cíle (`Capture.given`). Vrátí čísla zajatých.
+ */
+function seizeYielded(
+  s: JourneyState,
+  fight: JourneyFight,
+  party: Pick<FightGuest, 'journeyId' | 'partyId' | 'playerId' | 'houseId' | 'villageId'>,
+  side: BattleSide,
+  men: readonly Fighter[],
+  capture: Capture,
+  out: TickOut,
+): number[] {
+  const yielded = men.filter((f) => f.surrendered === true && f.state !== 'down');
+  if (yielded.length === 0) return [];
+  if (side === 'defend' && capture.captorVillageId === null) return [];
+  const facts = presencesOn(fight.cell, capture.ctx).find(
+    (x) => x.journeyId === party.journeyId && x.partyId === party.partyId,
+  );
+  const village = facts?.home === undefined ? null : homeVillage(s, capture.ctx, party.villageId);
+  if (facts?.home === undefined || village === null) return [];
+  const home = {
+    villageId: party.villageId,
+    playerId: party.playerId,
+    houseId: party.houseId,
+    home: structuredClone(facts.home),
+  };
+  const people = new Map(village.people.map((p) => [p.id, p]));
+  const taken: TakenPerson[] = [];
+  for (const f of yielded) {
+    const person = people.get(f.ref);
+    if (person === undefined) continue;
+    taken.push({
+      person,
+      home,
+      cell: { ...fight.cell },
+      pos: { x: f.pos.x, z: f.pos.z },
+      health: f.health,
+    });
+  }
+  if (side === 'defend') takeCaptives(s, taken, capture.captorVillageId!, s.tick, out);
+  else capture.given.push(...taken);
+  return taken.map((x) => x.person.id);
+}
+
+/**
+ * Vlastní lidé boje, kteří se vzdali obráncům (Úloha 4): přejdou k hráči cíle (`Capture.given`)
+ * s osobou ze stavu své vsi a u sebe zmizí bez události smrti. Vrátí, zda takový byl.
+ */
+function yieldOwn(
+  s: JourneyState,
+  fight: JourneyFight,
+  ctx: TickContext,
+  given: Capture['given'],
+): boolean {
+  const on = fightingPeople(s, fight);
+  const fighters = new Map(fight.battle.fighters.map((f) => [f.id, f]));
+  const groups = new Map(s.groups.map((g) => [g.id, g]));
+  const gone = new Set<JourneyMember>();
+  for (const m of s.members) {
+    const id = `a:${m.ref.personId}`;
+    const f = fighters.get(id);
+    const g = groups.get(m.group);
+    if (!f || !g || !on.has(id) || isCaptive(m)) continue;
+    if (f.surrendered !== true || f.state === 'down') continue;
+    const villageId = memberHomeId(s, m);
+    const person = homeVillage(s, ctx, villageId)?.people.find((p) => p.id === m.ref.personId);
+    if (person === undefined) continue;
+    given.push({
+      person,
+      home: {
+        villageId,
+        playerId: s.playerId,
+        houseId: s.houseId,
+        home: structuredClone(homeOf(s, villageId)),
+      },
+      cell: { ...g.cell },
+      pos: { x: f.pos.x, z: f.pos.z },
+      health: f.health,
+      ...(m.foodKg === undefined ? {} : { foodKg: m.foodKg }),
+    });
+    gone.add(m);
+  }
+  if (gone.size === 0) return false;
+  s.members = s.members.filter((m) => !gone.has(m));
+  return true;
+}
+
+/**
+ * Vzdaní obráncům `given` přejdou zajatci k hráči cíle boje (groups.md, řádek 39; Úloha 4): předání
+ * (`out.adoptions` – výprava hráče cíle a vsi cíle; stojí na místě prvního z nich, čekají jako každý
+ * bez rozkazu), věznitel je ves cíle; jejich vsi se to dozví hned od této výpravy (`captives-taken`).
+ */
+function giveToTarget(
+  s: JourneyState,
+  fight: JourneyFight,
+  given: Capture['given'],
+  out: TickOut,
+): void {
+  const first = given[0];
+  if (first === undefined) return;
+  const t = fight.target;
+  const captives = given.map((x) => captiveOf(s.id, x, t.villageId, s.day));
+  (out.adoptions ??= []).push({
+    playerId: t.playerId,
+    villageId: t.villageId,
+    tick: s.tick,
+    body: {
+      kind: 'adopt',
+      adoptId: `yield:${s.id}:${fight.id}`,
+      cell: { ...first.cell },
+      pos: { ...first.pos },
+      people: given.map((x, i) => ({
+        recruit: { ...captiveRecruit(x), ...(x.foodKg === undefined ? {} : { foodKg: x.foodKg }) },
+        home: structuredClone(x.home!.home),
+        captive: captives[i]!,
+        ...(x.health === undefined ? {} : { health: x.health }),
+      })),
+    },
+  });
+  reportCaptives(s, t.villageId, captives, out);
+}
 /**
  * Kde obránci stáli na konci boje: místo živého obránce (i raněného) nejbližšího průměru jejich poloh
  * – průměr sám může padnout do neprůchodné buňky (návrh Clauda); při shodě první. Nikdo živý – null.

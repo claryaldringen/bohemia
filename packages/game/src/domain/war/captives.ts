@@ -2,6 +2,7 @@ import type { ChronicleEvent, VillageState } from '../village/types';
 import { setStewardOn } from '../village/steward/steward-state';
 import { bringPlagueHome } from '../village/disasters/plague-carriers';
 import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
+import { markCaptive } from './raid-apply';
 
 // Konec zajetí (war.md – Vzdaní, zajetí a výkupné): propuštěný zajatec jde domů mapu po mapě
 // (příchod domů za 2 × vzdálenost dní), popravený umírá (`line-man-fell`). Tělo schránky
@@ -53,6 +54,30 @@ export function applyCaptiveReturns(
     { day, kind: 'people-back', away: 'captive', people: 1 },
     ...(body.plague ? bringPlagueHome(state, day, [p.id], 'captives') : []),
   ];
+}
+
+/**
+ * Tělo schránky `captives-taken` (plán 2026-12-08-captives-forest-herds – Úloha 4): lidé vsi `taken`
+ * se vzdali lidem výpravy a jsou zajatci jednotky věznitele (ves skupiny `captorVillageId`).
+ */
+export interface CaptivesTaken {
+  captorVillageId: string;
+  taken: { prisonerId: string; personId: number }[];
+}
+
+/**
+ * Lidé vsi jsou v zajetí jednotky věznitele (mutuje stav; groups.md – Zajetí, les a dobytek –
+ * rozhodnutí plánu 1): osoba zůstává ve vsi s `away` zajetí s klíčem `prisonerId` – dřívější
+ * nepřítomnost (výprava, dřívější zajetí) nahradí; zajatý vojvoda – ves řídí správce
+ * (`markCaptive`). Kdo ve vsi není, se přeskočí; opakování je neškodné.
+ */
+export function applyCaptivesTaken(state: VillageState, day: number, body: CaptivesTaken): void {
+  for (const t of body.taken) {
+    const p = state.people.find((x) => x.id === t.personId);
+    if (!p || (p.away?.kind === 'captive' && p.away.refId === t.prisonerId)) continue;
+    if (p.away?.kind === 'captive') delete p.away;
+    markCaptive(state, day, p, body.captorVillageId, t.prisonerId);
+  }
 }
 
 /** Zajatec z vsi věznitele pryč (zapsaný i jako host); neznámý se přeskočí. */
