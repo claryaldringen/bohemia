@@ -35,6 +35,8 @@ describe('CARAVANS', () => {
       // skladné zboží na přeprodej (markets.md – Rozhodnutí plánu kupecké ekonomiky, bod 16 – Martin
       // 7. 12. 2026: „Ať ho klidně nakoupí. Zrovna železo je skaldné“)
       resaleGoods: ['pottery', 'tools', 'woodTools', 'ironBars', 'hides'],
+      // síla kupce v boji při přepadení (groups.md – Doplnění při Úloze B14, návrh Clauda)
+      guardStrength: 0.6,
     });
   });
 
