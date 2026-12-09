@@ -108,6 +108,9 @@ Každá ves má seznam zpráv, které zná, a u každé den, odkdy ji zná.
 4. **Každá karavana zná jen, co se sama dozvěděla** – na zastávkách a na mapách, kterými projela (mor
    ve vsi vidí, i když v ní nezastaví, a vidí i to, že přešel – jako dnes). Společná paměť všech
    karavan na mor končí; karavana z ciziny o moru ve světě neví.
+5. **Zavřená ves zprávy slyší i dává** (návrh Clauda 9. 12. 2026): výprava na trh, která dojde
+   k zavřené bráně, předá zprávy své vsi přes bránu a domů odnese zprávy zavřené vsi – slovo projde
+   i tam, kam lidé nesmějí.
 
 ## Co hráč vidí
 
@@ -168,6 +171,7 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 | Bez objížďky se karavana otočí k jiné bráně                                                                                                                                | návrh Clauda                                                          |
 | Pošta zprávy o moru do 3 map končí, každá karavana zná mor jen sama                                                                                                        | návrh Clauda (z jedné kategorie)                                      |
 | Zprávy na pivo a vyprávění kupců o mapách beze změny                                                                                                                       | návrh Clauda                                                          |
+| Zavřená ves zprávy přes bránu slyší i dává                                                                                                                                 | návrh Clauda (9. 12. 2026)                                            |
 
 ## Otevřené otázky
 
