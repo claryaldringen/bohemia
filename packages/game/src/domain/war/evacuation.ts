@@ -156,7 +156,8 @@ export function refugeLeg(
  * Do lesa ves s hráčem ve výpravě (`forestAsUnits`; plán 2026-12-08-captives-forest-herds – Úloha 12)
  * jde jednotkami: předání hráči vsi (`out.adoptions` – `forestAdoption`) a záznam skupiny jen pro
  * `alarmTaken` (`units`, hned `hidden`); domů `refuge-depart` s `units` (stádo ukryté hned).
- * `unarmedOnly` – jen neozbrojení (správce se brání – groups.md, řádek 53), stádo zůstane doma.
+ * `unarmedOnly` – jen neozbrojení (správce se brání – groups.md, řádek 53), stádo jde s nimi
+ * (pasák je nejbližší člověk – řádky 46–48; návrh Clauda 9. 12. 2026).
  */
 export function departFlight(
   s: RaidHost,
@@ -214,7 +215,6 @@ export function departFlight(
   const who = opts.unarmedOnly ? unarmedOf(home, s.day) : undefined;
   const load = flightLoad(home, s.day, mode, who);
   if (load.people.length === 0) return false;
-  if (opts.unarmedOnly) load.herd = noHerd();
   const units = mode === 'forest' && forestAsUnits(s, av);
   const alarm = s.alarm!;
   const refId = `${s.id}:a${alarm.nextRef}`;

@@ -1281,11 +1281,17 @@ Plán 2026-11-03 – rozhodnutí 13, Úloha 6.7. Ves čeká jen na tažení u se
 
 ## Postoje vsi a včasný útěk (Ú6.9)
 
-Rozhodnutí: `VillageState.defense?: { stance }` (`DefenseStance` = `defend` | `flee`; starší `surrender` převádí `stance-surrender` na `flee`),
-bez nastavení `flee` (`stanceOf`, `WAR.flight.defaultStance`). Postoj mění akce `setDefenseStance`
-(`application/set-defense-stance.ts`, `ACTION_RIGHTS` → právo **`war`** – obrana vsi je válka, správce
-cizí vsi ani senior ji nemají; držitel vsi ano). Čísla útěku: `WAR.flight` (25 / 10 kg, děti od 7 let,
-návrat za 1 den), `WAR.surrenderRatio`, `WAR.pitFoundChance`.
+**Postoj vsi je zrušený** (groups.md, řádek 52 – Martin 8. 12. 2026: „Ves bude řídit hráč (správce)
+ten rozhodne, co se bude dít. Postoj vsi zrušíme“; plán 2026-12-08-captives-forest-herds – Úloha 12,
+krok 5): žádné `VillageState.defense`, akce nastavení postoje ani přepínač v panelu dvorce; starší
+vsi pole ztratí převodem `defense-stance-dropped` (`withoutDefenseStance`, konec `VILLAGE_MIGRATIONS`
+– nahrazuje i dřívější `stance-surrender`). `DefenseStance` (`defend` | `flee`, `stance.ts`) je teď
+rozhodnutí správce při otevření boje: `villageBattle` (`raid.ts`) volá `planDefense` se `stance`
+podle `stewardDefends` (ozbrojení obránci vsi i hosté proti útočníkům na mapě, jezdec za dva –
+aspoň `WAR.alarm.defendRatio` 1,5× → `defend`, jinak `flee`) – s varováním i bez něj (návrh Clauda 9. 12. 2026). `defend`: ozbrojení muži se brání u domů, neozbrojení jdou do nejbližšího lesa
+(bez lesa zůstanou bránit dům); dobytek jde do lesa s každým, kdo tam utekl (`forestCarry` – i při
+obraně, návrh Clauda 9. 12. 2026). Čísla útěku: `WAR.flight` (25 / 10 kg, děti od 7 let, návrat za
+1 den), `WAR.surrenderRatio`, `WAR.pitFoundChance`.
 
 - `domain/war/forest-doors.ts` – **dveře lesa** (plán 2026-11-16-dense-forest, Rozhodnutí 10; Martin 16. 11. 2026: vesničané utečou do hustého lesa a zmizí jako do budovy, vojsko je nenajde ani
   nepronásleduje): `nearestForestDoor(grid, from)` – střed nejbližší průchodné buňky, která v 8
@@ -1433,7 +1439,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   termínu kování (`isUnshod`); `RefugeOptionsInput.messengerId` = výběr hráče. `stewardAlarmChoice`
   (groups.md, řádek 53 – postoj vsi správce nečte, řádek 52): ves aspoň 1,5× silnější
   (`stewardDefends` – ozbrojení muži vsi proti nepříteli, jezdec za dva, `WAR.alarm.defendRatio`;
-  míra síly návrh Clauda) – bez posla, do lesa jen neozbrojení (`unarmedOnly`); slabší – posel,
+  míra síly návrh Clauda) – bez posla, do lesa jen neozbrojení s celým stádem (`unarmedOnly`, `flightLoad` s `who`); slabší – posel,
   jde-li, a bez vlastního útočiště `all` → `forest` → nic (`people` volí jen hráč); s vlastním
   útočištěm nikdo neutíká.
 - **Posel z vsi (Ú5).** Pohyb po mapách `domain/war/movement.ts` (`Mover`,
@@ -1687,7 +1693,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   vlastní útočiště `refugeHostOf` (hotové opevnění s plochou) → `stewardAlarmChoice` →
   `sendMessenger(…, { by: 'steward' })` (`messengerOf` bez volby – vesničan pěšky, bez vesničana muž
   rodu, na koni umí-li jezdit; Martin „Ano“), pak `departFlight(…, { by: 'steward', unarmedOnly? })`
-  (`all` → `forest`; posel ve skupině nejde; při obraně jen neozbrojení – `unarmedOf` – bez stáda). `decided = 'steward'` i když nic nešlo – správce
+  (`all` → `forest`; posel ve skupině nejde; při obraně jen neozbrojení – `unarmedOf` – s celým stádem, návrh Clauda 9. 12. 2026). `decided = 'steward'` i když nic nešlo – správce
   rozhoduje jednou. Ves varovaná poslem správce v témž taktu rozhodne v témž taktu (smyčka přes nové
   vsi). **Hradiště hráče** (NPC dál `hillfortHeard` při příchodu) rozešle posly do domény
   (`warnDomain(…, null)`) od příchodu prvního posla vsi (`heardTick` – z `messengers`) podle
@@ -2615,7 +2621,6 @@ hráč 700 taktů, nepřítomný v taktu dotazu + 2, odchod, volba hráče, pam�
   tažení – ves, na kterou vojsko netáhne, nemá co vzdát (vzdáním končí nájezd), vlajka chybí.
 - **Scéna:** vojvoda doma vidí celé vojsko (`warSceneFor` – `seesAll`) jen, když ho tažení dnes
   neodvedlo (`alarmTaken` – posel, uprchlíci, zajetí; `WarSceneDeps.world`).
-- **Postoj** `stanceOf` (`flight.ts`) čte neznámý postoj (nepřevedený `'surrender'`) jako výchozí.
 - **Dezerce:** raněný, který leží na bojišti (`down`), neuteče – los ho mine (`desert`).
 - **Vzdaný vojvoda v boji** je `BattleState.lordYielded` (dřív `yielded` – plete se s
   `CampaignState.yielded`, ves vzdaná Začít znovu); návrat `'yielded'` beze změny.

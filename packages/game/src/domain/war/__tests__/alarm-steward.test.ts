@@ -139,12 +139,13 @@ function worldOf(setup: Setup = {}): CampaignWorld {
  * Vojsko (30 mužů) stojí u západního okraje mapy A (`fromX`) a táhne k vsi A (nebo daleko na
  * západ – `away`); ves ho tam viděla a dozví se o něm v prvním počítaném taktu (`warnTick`).
  */
-function approaching(owner: AlarmOwner, fromX = -900, away = false): CampaignState {
+function approaching(owner: AlarmOwner, fromX = -900, away = false, few = false): CampaignState {
   const target = away
     ? { villageId: 'knezice', cell: { x: -3, y: 0 }, pos: { x: 0, z: 0 } }
     : { villageId: 'a', cell: { ...A }, pos: { x: 700, z: 0 } };
-  const members = [member(1, 0, true)];
-  for (let i = 2; i <= 30; i++) members.push(member(i, 1, false));
+  // `few` – jediný pěší útočník: dva muži A mají 1,5× jeho sílu (groups.md, řádek 53)
+  const members = [member(1, 0, few ? false : true)];
+  if (!few) for (let i = 2; i <= 30; i++) members.push(member(i, 1, false));
   const s = campaign({ liveCommand: false, foodKg: 400, members, target });
   s.phase = 'marching';
   for (const g of s.groups) {
@@ -527,16 +528,27 @@ describe('nastavení rozhoduje, jen dokud vojsko hrozí (Ruling 9)', () => {
   });
 });
 
-describe('pravidlo správce – postoj, útočiště, les (Úloha 11)', () => {
-  it('(c) postoj vsi správce nečte – slabší ves pošle posla a uteče (groups.md, řádky 52–53)', () => {
+describe('pravidlo správce – síla, útočiště, les (Úloha 11)', () => {
+  it('(c) slabší ves pošle posla a uteče (groups.md, řádky 52–53)', () => {
     const start = approaching(NPC);
-    const a = villageA({ defense: { stance: 'defend' } });
-    const step = stepCampaign(start, start.tick + 1, [], worldOf({ a, ownerA: NPC }));
-    const plain = stepCampaign(start, start.tick + 1, [], worldOf({ ownerA: NPC }));
+    const step = stepCampaign(start, start.tick + 1, [], worldOf({ ownerA: NPC }));
     expect(step.waiting).toBeNull();
-    expect(alarmOf(step, 'a')).toEqual(alarmOf(plain, 'a'));
     expect(alarmOf(step, 'a')).toMatchObject({ decided: 'steward', messenger: 'c1:a0' });
     expect(step.state.alarm!.flights).toHaveLength(1);
+  });
+
+  it('(c2) silná ves se brání – posla nepošle, neozbrojení jdou do lesa i s dobytkem (groups.md, řádky 46 a 53)', () => {
+    const start = approaching(NPC, -900, false, true);
+    const step = stepCampaign(start, start.tick + 1, [], worldOf({ ownerA: NPC }));
+    expect(step.waiting).toBeNull();
+    expect(alarmOf(step, 'a')).toMatchObject({ decided: 'steward' });
+    expect(alarmOf(step, 'a').messenger).toBeUndefined();
+    const [flight] = step.state.alarm!.flights;
+    expect(flight).toMatchObject({ mode: 'forest', hostVillageId: null });
+    expect(flight!.people.map((p) => p.id)).toEqual([3, 4, 5, 6]);
+    // celé stádo odešlo s nimi (co cestou snědí, ubývá z `herd`)
+    expect(flight!.carried!.herd).toEqual({ ...NO_HERD, sheep: 10, cow: 2 });
+    expect(of(step.villageEvents, 'a')).toContain('refuge-depart');
   });
 
   it('(d) vlastní opevnění s plochou – jen posel (útočiště má doma)', () => {
@@ -672,10 +684,11 @@ describe('zajatý vojvoda a vzdání (plán 2026-11-14 – Úloha 5b)', () => {
   });
 
   it('v boji: posel s vojvodou v taktu vzdání neprojde, vojvoda je zajatý (Ruling 6, 7)', () => {
-    // ves se brání (postoj) – boj trvá; hráč je u hry, takže ves sama nic nevolí
-    const a = villageA({ defense: { stance: 'defend' } });
+    // ves se brání (dva muži proti jedinému pěšímu – správce, groups.md, řádek 53) – boj trvá;
+    // hráč je u hry, takže ves sama nic nevolí
+    const a = villageA();
     const w = worldOf({ a, ownerA: LORD_HOME });
-    const start = approaching(LORD_HOME);
+    const start = approaching(LORD_HOME, -900, false, true);
     const here = Array.from({ length: 9 }, (_, k) => {
       const tick = start.tick + 2 + 300 * k;
       return presence(tick, tick);

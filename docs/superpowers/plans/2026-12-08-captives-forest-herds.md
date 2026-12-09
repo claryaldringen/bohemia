@@ -672,7 +672,7 @@ a `seen.test.ts`), fakta a pohled v `party-presence.test.ts`, šelmy v `journey-
 - [x] **Step 2:** FAIL → implementovat.
 - [x] **Step 3:** PASS; `npm run test && npm run test:slow && npm run test:e2e`.
 - [x] **Step 4:** `docs/code/war.md` (Varování – Les), `journey.md` (Varování vsí); commit `feat(game): útěk do lesa jako vstup do budovy`.
-- [ ] **Step 5:** Zrušení postoje vsi (groups.md, řádek 52; Odpovědi Martina – otázka 4): panel dvorce, `setDefenseStance`, `VillageState.defense` s převodem `defense-stance-dropped` na konci `VILLAGE_MIGRATIONS`, `stanceOf` v `planDefense` (`raid.ts`) nahradit `stewardDefends`, testy, které postoj nastavují (≈ 25 souborů); commit `feat(game): postoj vsi zrušen – ves řídí hráč, za nepřítomného správce`.
+- [x] **Step 5:** Zrušení postoje vsi (groups.md, řádek 52; Odpovědi Martina – otázka 4): panel dvorce, `setDefenseStance`, `VillageState.defense` s převodem `defense-stance-dropped` na konci `VILLAGE_MIGRATIONS`, `stanceOf` v `planDefense` (`raid.ts`) nahradit `stewardDefends`, testy, které postoj nastavují (≈ 25 souborů); commit `feat(game): postoj vsi zrušen – ves řídí hráč, za nepřítomného správce`.
 
 Hotovo – odchylky (kroky 1–4): záznam `AlarmFlight` pro les ves s hráčem vzniká dál – jen jako
 `units` (hned `hidden`, nejde, `catchFlights` ho nevidí) kvůli `alarmTaken` (kdo dnes odešel, v boji
@@ -686,6 +686,15 @@ správce podle groups.md, řádek 53 už teď (postoj nečte): `stewardDefends` 
 muži, jezdec nepřítele za dva – návrh Clauda; `WAR.alarm.defendRatio`), silnější ves bez posla a do
 lesa jen neozbrojení bez stáda, slabší posel a `all` → `forest` (`people` správce nevolí). Zrušení
 postoje (krok 5) se do běhu nevešlo – zbývá.
+
+Hotovo – odchylky (krok 5): `DefenseStance` zůstává v `stance.ts` jako rozhodnutí správce při
+otevření boje (`planDefense` ho dál bere parametrem, `villageBattle` ho počítá `stewardDefends` –
+ozbrojení obránci i hosté proti útočníkům na mapě). Rozhodnutí plánu (návrh Clauda 9. 12. 2026,
+groups.md – Zajetí, les a dobytek, body 16–17): boj bez varování podle téhož pravidla 1,5×;
+silná ves pošle neozbrojené do lesa i s dobytkem – při varování (`flightLoad` s `who` bere celé
+stádo) i při boji (`outsideGroups`, `forestCarry`). Převod `defense-stance-dropped` nahradil
+`stance-surrender`. Testy, které postoj nastavovaly, mají sílu vsi nebo útočníků nastavenou tak,
+aby pravidlo dalo totéž; e2e Řízení mužů v nájezdu dává vsi B druhého muže.
 
 ---
 

@@ -2,7 +2,7 @@ import { refugeAdmit, refugeCapacity } from '../village/fortification';
 import type { Arrival, RefugeResult } from '../village/fortification';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import { ageYears, isAway } from '../village/people/people';
-import type { DefenseStance, HerdSpecies, VillageState } from '../village/types';
+import type { HerdSpecies, VillageState } from '../village/types';
 import type { BattleField, BattleFort } from './battle';
 import { houseGroups, type Defender } from './defenders';
 import { fleeParty, isOverpowered, type FleeParty } from './flight';
@@ -13,11 +13,19 @@ import { TICKS_PER_SECOND } from './ticks';
 import { WAR } from './rules-war';
 import { crownAt, towerPosts, wallPosts } from './wall-defense';
 
-// Postoje vsi před bojem (war.md – Obránci – postoje a útěk; fortifications.md – Postoje vsi
-// s opevněním, Útočiště). Vesničané spatří vojsko dřív, než dojde k boji, a podle postoje se
-// rozdělí: do útočiště (opevnění je úkryt bližší než les – kdo stihne doběhnout před zavřením
-// brány a vejde se), do lesa (raději utéct), vzdá se (bílá vlajka, při přesile), nebo zůstanou
-// bránit dům. Kdo odešel, v boji nebojuje. Jen det-math.
+// Ves před bojem (war.md – Obránci – rozhodnutí správce a útěk; fortifications.md – Útočiště).
+// Vesničané spatří vojsko dřív, než dojde k boji, a podle rozhodnutí správce (groups.md, řádky
+// 52–53 – postoj vsi je zrušený) se rozdělí: do útočiště (opevnění je úkryt bližší než les – kdo
+// stihne doběhnout před zavřením brány a vejde se), do lesa (slabá ves utíká; silná pošle do lesa
+// neozbrojené s dobytkem), vzdá se (bez lesa při přesile), nebo zůstanou bránit dům. Kdo odešel,
+// v boji nebojuje. Jen det-math.
+
+/**
+ * Rozhodnutí správce před bojem (groups.md, řádek 53; `stewardDefends` – 1,5× síla): `defend` –
+ * ozbrojení muži bojují, neozbrojení jdou s dobytkem do lesa; `flee` – útočiště, les. Postoj vsi
+ * jako nastavení hráče je zrušený (řádek 52).
+ */
+export type DefenseStance = 'defend' | 'flee';
 
 /** Co ves odnesla a kam: útočiště a les, zásoby a dobytek. */
 export interface ShelterReport {
@@ -121,12 +129,14 @@ function gateCloseTick(bf: BattleFort, attackers: readonly Sighted[]): number {
 }
 
 /**
- * Rozdělení vsi podle postoje. Útočiště (je-li opevnění s plochou): všichni přítomní lidé a dobytek
- * se tam vydají; kdo stihne doběhnout před zavřením brány a vejde se, je uvnitř (muži obsadí
- * hradbu – `wallPosts`, zbytek je záloha ve středu; ostatní nebojují). Kdo zůstal venku, jedná
- * skupina domů podle postoje: bránit se u domů; vzdát se při přesile (útočníků víc než 1,5× mužů
- * skupiny, jezdec za dva), jinak bránit; raději utéct do nejbližšího lesa s dobytkem – bez lesa
- * jako „vzdát se při přesile“. Poslední muž rodu doma se nevzdá, vždy uteče.
+ * Rozdělení vsi podle rozhodnutí správce (`stance`). Útočiště (je-li opevnění s plochou): všichni
+ * přítomní lidé a dobytek se tam vydají; kdo stihne doběhnout před zavřením brány a vejde se, je
+ * uvnitř (muži obsadí hradbu – `wallPosts`, zbytek je záloha ve středu; ostatní nebojují). Kdo
+ * zůstal venku, jedná skupina domů: `defend` – ozbrojení muži se brání u domů, neozbrojení jdou do
+ * nejbližšího lesa (bez lesa zůstanou bránit dům); `flee` – do nejbližšího lesa, bez lesa vzdát se
+ * při přesile (útočníků víc než 1,5× mužů skupiny, jezdec za dva), jinak bránit. Dobytek jde do
+ * lesa s těmi, kdo tam utekli (groups.md, řádky 46 a 53). Poslední muž rodu doma se nevzdá, vždy
+ * uteče.
  */
 export function planDefense(input: StanceInput): StancePlan {
   const people = presentPeople(input);
@@ -387,7 +397,10 @@ function manWalls(
   }
 }
 
-/** Kdo zůstal venku: skupiny domů podle postoje – boj, les, nebo vzdání. Vrací, kdo utekl do lesa. */
+/**
+ * Kdo zůstal venku: skupiny domů podle rozhodnutí správce – boj, les, nebo vzdání. Vrací, kdo utekl
+ * do lesa.
+ */
 function outsideGroups(
   input: StanceInput,
   people: readonly StancePerson[],
@@ -414,7 +427,12 @@ function outsideGroups(
     for (const m of members) {
       const d = fighterOf.get(m.id);
       const last = d?.lastLine === true;
-      if (action === 'fight' || (last && forest === null)) {
+      // silná ves se brání: neozbrojení do lesa, je-li kam (groups.md, řádek 53)
+      const hides = stance === 'defend' && forest !== null && d?.armed !== true;
+      if (hides) {
+        shelter.forest.push(m.id);
+        fledSet.add(m.id);
+      } else if (action === 'fight' || (last && forest === null)) {
         if (d) fighters.push(d);
       } else if (action === 'forest' || last) {
         shelter.forest.push(m.id);
@@ -427,20 +445,21 @@ function outsideGroups(
   return fledSet;
 }
 
-/** Zásoby a dobytek těch, kdo utekli do lesa. */
+/**
+ * Zásoby a dobytek těch, kdo utekli do lesa: dobytek mimo útočiště jde s nimi (pasák je nejbližší
+ * člověk – groups.md, řádky 46–48; i neozbrojení silné vsi – návrh Clauda 9. 12. 2026).
+ */
 function forestCarry(
   input: StanceInput,
   shelter: ShelterReport,
   fledSet: ReadonlySet<number>,
 ): void {
-  const { state, day, stance } = input;
+  const { state, day } = input;
   const party: FleeParty = fleeParty(state, day, fledSet);
   shelter.carriedKg = Math.min(Math.max(0, state.storesKg), shelter.carriedKg + party.carriedKg);
-  if (stance === 'flee') {
-    for (const sp of SPECIES) {
-      const left = fleeParty(state, day).livestock[sp] - shelter.livestockRefuge[sp];
-      shelter.livestockForest[sp] = Math.max(0, left);
-    }
+  for (const sp of SPECIES) {
+    const left = fleeParty(state, day).livestock[sp] - shelter.livestockRefuge[sp];
+    shelter.livestockForest[sp] = Math.max(0, left);
   }
 }
 

@@ -111,7 +111,6 @@ describe('vylepšení vsi ve dvorci', () => {
             merchantsArrived: null,
             slaveSale: null,
           },
-          stance: 'flee',
           huntDenied: null,
         }}
       />,
@@ -138,7 +137,6 @@ describe('vylepšení vsi ve dvorci', () => {
         merchantsArrived: null,
         slaveSale: null,
       },
-      stance: 'flee' as const,
       huntDenied: null,
     };
     expect(button(renderToStaticMarkup(<ManorUpgrades manor={manor} />), 'manor-market')).toContain(
@@ -159,7 +157,6 @@ describe('cizí kupci ve dvorci (markets.md – Rozhodnutí plánu 4, bod 12)', 
       <ManorUpgrades
         manor={{
           dwellingId: 1,
-          stance: 'flee',
           huntDenied: null,
           market: {
             stock: {},
@@ -216,7 +213,6 @@ describe('tlačítko lovu ve dvorci', () => {
       <ManorUpgrades
         manor={{
           dwellingId: 1,
-          stance: 'flee',
           huntDenied,
           market: {
             stock: {},
@@ -297,7 +293,6 @@ describe('otroci ve dvorci (markets.md – Pravidla 7)', () => {
       <ManorUpgrades
         manor={{
           dwellingId: 1,
-          stance: 'flee',
           huntDenied: null,
           ...(slaves ? { slaves } : {}),
           market: {

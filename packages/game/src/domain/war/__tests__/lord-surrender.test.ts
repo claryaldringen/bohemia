@@ -32,7 +32,7 @@ import {
 // obránce `lord-surrender` jde jen pro cíl tažení, dokud nájezd není rozhodnutý (`raidDay`), se
 // skupinou na mapě cíle a s vojvodou doma. Vojvoda je vždy zajat, nájezd končí (`'yielded'`)
 // a vojsko odnese jen to, co už vzalo. Kněžice hráče p2 (políčko 1, 0): vojvoda je muž rodu 1,
-// dům u západního okraje mapy, ves se brání; vojsko hráče p1 vyjde z Lhoty na mapě (0, 0).
+// dům u západního okraje mapy, ves se brání (bez lesa a bez přesily); vojsko hráče p1 vyjde z Lhoty na mapě (0, 0).
 
 const TARGET: CampaignMap = { landscape: flat(), obstacles: null, villageIds: ['knezice'] };
 const KNEZICE = { x: 1, y: 0 };
@@ -56,7 +56,6 @@ function knezice(lordAway = false): VillageState {
   const v = village(people, undefined, {
     lastDay: SUMMER,
     storesKg: 1000,
-    defense: { stance: 'defend' },
   });
   v.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
   return v;
@@ -82,8 +81,9 @@ const BASE = {
   assembly: { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } },
   target: { villageId: 'knezice', name: 'Kněžice', cell: KNEZICE, pos: { x: -880, z: 30 } },
   ambush: true,
-  // přesila: osm útočníků proti třem mužům
-  members: [member(1, 0, true), ...[2, 11, 12, 13, 14, 15, 16].map((id) => member(id, 1, false))],
+  // jezdec a dva pěší (síla 4) proti třem mužům: ves nemá 1,5× sílu, bez lesa a bez přesily se
+  // ale brání (groups.md, řádek 53; `planDefense`)
+  members: [member(1, 0, true), ...[2, 11].map((id) => member(id, 1, false))],
 };
 const END = LAUNCH + 3000;
 
@@ -327,17 +327,15 @@ describe('vzdání vojvody v tažení', () => {
     expect(raidOf(out).captured).toEqual([1]);
     expect(out.state.captives).toEqual([LORD_REF]);
     expect(out.state.loot.prisoners).toHaveLength(1);
-    // v boji: vzdání v taktu, ve kterém by boj skončil, předběhne výsledek boje; muž rodu 1 do
-    // konce boje padne, vojvodou je proto muž rodu 4 – pod 50 zdraví se vzdal (groups.md, řádek
-    // 43), živý
+    // v boji: vzdání v taktu, ve kterém by boj skončil (útočníci ustoupí), předběhne výsledek
+    // boje; vojvodou je muž rodu 4, do konce boje stojí
     const w4 = worldOf(knezice(), { ...OWNER, lordId: 4 });
     const start = campaign({ ...BASE, liveCommand: false });
     const over = stepUntil(start, SET_OUT, w4, (s) => s.raidDay !== undefined);
     const fight = stepCampaign(start, over.tick - 1, SET_OUT, w4).state;
     expect(fight.battle?.outcome).toBe('ongoing');
     expect(fight.battle?.fighters.find((f) => f.side === 'defend' && f.ref === 4)).toMatchObject({
-      state: 'fled',
-      surrendered: true,
+      state: 'fight',
       killed: false,
     });
     const last = stepCampaign(
@@ -348,7 +346,7 @@ describe('vzdání vojvody v tažení', () => {
     );
     expect(last.state.returnReason).toBe('yielded');
     const raid = raidOf(last);
-    // raněný vojvoda je zajatý, ne raněný doma
+    // vojvoda je zajatý, ne raněný doma
     expect(raid.captured).toEqual([4]);
     expect(raid.wounded).not.toContain(4);
     expect(raid.led).toEqual([]);

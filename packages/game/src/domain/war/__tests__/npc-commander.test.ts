@@ -68,15 +68,17 @@ function inChunks(
 
 // --- Bránící se slabší ves na sousední mapě -----------------------------------------------------
 
-/** Kněžice: dva muži a žena u domu u cíle tažení, postoj „bránit se“. */
+/**
+ * Kněžice: tři muži a žena u domu u cíle tažení, bez lesa. Proti jezdci a dvěma pěším (síla 4)
+ * nemají 1,5× sílu, bez přesily se ale brání (groups.md, řádek 53).
+ */
 function knezice(): VillageState {
   const v = village(
-    [man(1, 1), man(2, 1), kin({ id: 3, age: 28, sex: 'female', home: 1 }, SUMMER)],
+    [man(1, 1), man(2, 1), kin({ id: 3, age: 28, sex: 'female', home: 1 }, SUMMER), man(4, 1)],
     [house(1, -860, 30)],
     {
       lastDay: SUMMER,
       storesKg: 400,
-      defense: { stance: 'defend' },
     },
   );
   return v;
@@ -146,7 +148,6 @@ function hradek(): VillageState {
       storesKg: 500,
       livestock,
       fortifications: [palisade(true)],
-      defense: { stance: 'defend' },
     },
   );
 }

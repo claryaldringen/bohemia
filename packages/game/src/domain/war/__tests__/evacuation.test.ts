@@ -634,20 +634,18 @@ describe('den odchodu (Review Focus 2)', () => {
   it('(e) skupina odešla dnes, boj téhož dne – odešlí v boji nejsou, kořist nebere jejich zásoby ani stádo', () => {
     // vojsko 300 m od domu – dojde týž den; ves zná jen stav ze včerejška (statický svět)
     const start = approaching(500);
-    // ves se brání (postoj) – bez útěku stojí lidé v boji
-    const defended: VillageState = { ...villageA(), defense: { stance: 'defend' } };
-    const defending = (): VillageState => defended;
-    const w = worldWith(defending);
+    // bez útěku jsou lidé při boji ve vsi – slabá ves uteče do lesa až před bojem (správce,
+    // groups.md, řádek 53)
+    const w = worldWith(sameA);
     const without = stepCampaign(start, start.tick + 340, [], w);
     expect(without.state.battle).toBeDefined();
-    expect(
-      without.state.battle!.fighters.filter((x) => x.side === 'defend').length,
-    ).toBeGreaterThan(0);
+    expect(without.state.battle!.shelter!.forest.length).toBeGreaterThan(0);
     const run = stepCampaign(start, start.tick + 340, [flee(start.tick + 1, 'forest')], w);
     expect(run.waiting).toBeNull();
     const b = run.state.battle!;
     expect(dayOfTick(b.openTick!, world)).toBe(start.day);
     expect(b.fighters.filter((x) => x.side === 'defend')).toEqual([]);
+    expect(b.shelter?.forest ?? []).toEqual([]);
     expect(run.state.raidDay).toBe(start.day);
     expect(run.state.loot.detail!.grainKg).toBeCloseTo(STORES - CARRIED, 6);
     expect(run.state.loot.detail!.livestock).toEqual(NO_HERD);

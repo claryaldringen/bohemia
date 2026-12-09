@@ -23,7 +23,7 @@ import {
   plagueCarriedUntil,
   villageHasPlague,
 } from '../village/disasters/plague-carriers';
-import { stanceOf } from './flight';
+import { stewardDefends } from './flight';
 import { refugeRout } from './rout';
 import { planDefense, type RefugeLoad } from './stance';
 import {
@@ -287,8 +287,8 @@ function villageBattle(s: RaidHost, ctx: TickContext, field: BattleField): Battl
   if (onMap && village === null) throw new MissingData([], [s.target.villageId]);
   const fighters = battleAttackers(s, field);
   // Ú6.10 / aplikace: muži rodu v jiných vsích hráče (`lineMenElsewhere`) – zatím jen tato ves.
-  // Ves se podle postoje rozdělí dřív, než dojde na boj (útěk, útočiště, vzdání – Ú6.9).
-  // hosté z ochrany pánem se brání se vsí podle jejího postoje (vassalage.md – Ochrana vojskem);
+  // Ves se podle rozhodnutí správce rozdělí dřív, než dojde na boj (útěk, útočiště, vzdání – Ú6.9).
+  // hosté z ochrany pánem se brání se vsí (vassalage.md – Ochrana vojskem);
   // muži uprchlíků v hradišti také (war.md – Varování – Místo v hradišti; plán 2026-11-09, Úloha 9)
   const { guests, refugees } = village
     ? guardGuestsOf(s, village, ctx)
@@ -308,7 +308,11 @@ function villageBattle(s: RaidHost, ctx: TickContext, field: BattleField): Battl
     ? planDefense({
         state: home,
         day: s.day,
-        stance: stanceOf(home),
+        // rozhodne správce (groups.md, řádky 52–53 – postoj vsi je zrušený): aspoň 1,5× síla
+        // nepřítele → bránit se, jinak utéct – i bez varování (návrh Clauda 9. 12. 2026)
+        stance: stewardDefends(fighters, defenders.filter((d) => d.armed).length)
+          ? 'defend'
+          : 'flee',
         defenders,
         attackers: fighters.map((a) => ({ pos: a.pos, mounted: a.mounted })),
         field,

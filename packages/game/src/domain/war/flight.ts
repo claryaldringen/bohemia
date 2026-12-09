@@ -1,6 +1,6 @@
 import { createRandom, deriveSeed } from '../landscape/random';
 import { ageYears, isAway } from '../village/people/people';
-import type { DefenseStance, HerdSpecies, VillageState } from '../village/types';
+import type { HerdSpecies, VillageState } from '../village/types';
 import { treeBelow, type VassalEdge } from '../vassalage/tree';
 import { nearestForestDoor } from './forest-doors';
 import type { MarchGrid, Pos } from './march-grid';
@@ -13,16 +13,6 @@ import { WAR } from './rules-war';
 /** Nejbližší dveře hustého lesa od bodu `from` (`nearestForestDoor`); bez lesa null. */
 export function nearestForest(grid: MarchGrid, from: Pos): Pos | null {
   return nearestForestDoor(grid, from);
-}
-
-/**
- * Postoj vsi, který platí – chybí-li, výchozí (evakuace). Stav vsi, kterou tažení čte bez převodu
- * (`migrateVillage` běží jen při dopočtu vsi), může nést zrušený postoj `'surrender'` – čte se jako
- * výchozí, stejně jako v převodu `stance-surrender` (závěrečná recenze, drobný 6).
- */
-export function stanceOf(state: Pick<VillageState, 'defense'>): DefenseStance {
-  const stance = state.defense?.stance;
-  return stance === 'defend' || stance === 'flee' ? stance : WAR.flight.defaultStance;
 }
 
 /** Co si skupina odnese: zásoby a dobytek (dobytek celý). */

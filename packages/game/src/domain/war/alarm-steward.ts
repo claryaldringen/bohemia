@@ -40,7 +40,7 @@ import { absentTicks } from './ticks';
 // dokud jí vojsko hrozí (`armyThreatens` – Ruling 9). Vzdáním vojvody varování vsi končí
 // (`alarmEnded`). Pravidlo
 // (`stewardAlarmChoice`; groups.md, řádek 53 – postoj vsi je zrušený, řádek 52): má-li ves aspoň
-// 1,5× sílu nepřítele, brání se a do lesa jdou jen neozbrojení; jinak posel do hradiště pána, jde-li
+// 1,5× sílu nepřítele, brání se a do lesa jdou jen neozbrojení s dobytkem; jinak posel do hradiště pána, jde-li
 // (vesničan pěšky, bez vesničana muž rodu – Martin 9. 11. 2026 „Ano“), a bez vlastního útočiště
 // lidé do hradiště „se vším“, stihnou-li to, jinak do lesa. Totéž hradiště pro posly do vsí své
 // domény (od příchodu posla vsi).

@@ -90,7 +90,6 @@ describe('Začít znovu během nájezdu – obrat vojska', () => {
       const v = village(people, undefined, {
         lastDay: SUMMER,
         storesKg: 1000,
-        defense: { stance: 'defend' },
       });
       v.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
       return v;

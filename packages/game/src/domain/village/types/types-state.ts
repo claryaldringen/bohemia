@@ -166,14 +166,6 @@ export interface Quarry {
   rock?: { x: number; z: number };
 }
 
-/** Postoj vsi: bránit se (stěna štítů), nebo evakuace (hradiště, les; výchozí). */
-export type DefenseStance = 'defend' | 'flee';
-
-/** Obrana vsi – postoj nastavený hráčem. */
-export interface VillageDefense {
-  stance: DefenseStance;
-}
-
 /**
  * Volba útěku (war.md – Varování, poslové a útěk do hradiště): „Ukrýt v lese“, „Do hradiště – jen
  * lidé“, „Do hradiště – se vším“.
@@ -962,11 +954,6 @@ export interface VillageState {
    * správce vypnutý (`withSteward` ji převede).
    */
   steward?: StewardState;
-  /**
-   * Obrana vsi před cizím vojskem (war.md – Obránci – postoje a útěk): postoj, který hráč nastavil
-   * dopředu. Chybí = výchozí `flee` (raději utéct).
-   */
-  defense?: VillageDefense;
   /**
    * Den nájezdu (war.md – Ves během nájezdu nepracuje): poslední den, kdy bylo na mapě vsi cizí
    * vojsko – lidé se ten den skrývají a ves nepracuje (`raidHiding`). Zapisuje ho schránka

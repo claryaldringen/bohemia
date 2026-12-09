@@ -24,7 +24,7 @@ import { captivePrisonerKey, type RaidHost } from '../raid-host';
 import { guardPrisonerKey } from '../raid-apply';
 import { dayOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
-import { campaign, intent, MEADOW, stepInChunks, SUMMER, world } from './campaign-fixtures';
+import { campaign, intent, MEADOW, member, stepInChunks, SUMMER, world } from './campaign-fixtures';
 
 // Posel z vsi do hradiště (war.md – Varování, poslové a útěk do hradiště; plán 2026-11-09 –
 // Úloha 5, Otevřené 4, Review Focus 2, 3, 4; Martin 9. 11. 2026: „Posel jde pěšky“, „Kdo je
@@ -55,7 +55,6 @@ function villageA(people?: Person[]): VillageState {
       looseHorses: [
         { id: 1, bornDay: SUMMER - 6 * 365, sex: 'male', training: 100, riderId: LORD },
       ],
-      defense: { stance: 'defend' },
     },
   );
 }
@@ -464,12 +463,16 @@ describe('chycení posla (Otevřené 4)', () => {
 
 describe('den odchodu (Review Focus 2)', () => {
   it('(h) posel, který dnes vyběhl, v boji téhož dne mezi obránci není', () => {
-    /** Vojsko stojí u A (cíl) – boj se otevře v prvním taktu nájezdu. */
+    /**
+     * Vojsko stojí u A (cíl) – boj se otevře v prvním taktu nájezdu. Jediný pěší útočník: oba muži
+     * A mají 1,5× jeho sílu – správce se brání (groups.md, řádek 53).
+     */
     const raid = (): CampaignState => {
       const s = campaign({
         liveCommand: false,
         foodKg: 200,
         target: { villageId: 'a', cell: { ...A }, pos: { x: 0, z: 0 } },
+        members: [member(1, 0, false)],
       });
       s.phase = 'raiding';
       for (const g of s.groups) {

@@ -63,9 +63,9 @@ describe('withContagion – kopie seedu nákaz a políčka mapy', () => {
 });
 
 describe('převod `contagion` v seznamu převodů', () => {
-  it('jen při načtení, za převodem kupců jen z karavan; za ním jen zavření tlačítkem, cesty ke stavbám, místa s cestou, cesty k polím, cesty ke kostelu, molu, lomu a mostu, trasy pryč, novinky jen ze zpráv, úseky z jediného bodu pryč a zajatci ve dvorci', () => {
+  it('jen při načtení, za převodem kupců jen z karavan; za ním jen zavření tlačítkem, cesty ke stavbám, místa s cestou, cesty k polím, cesty ke kostelu, molu, lomu a mostu, trasy pryč, novinky jen ze zpráv, úseky z jediného bodu pryč, zajatci ve dvorci a zrušený postoj vsi', () => {
     const ids = VILLAGE_MIGRATIONS.map((m) => m.id);
-    expect(ids.slice(-10)).toEqual([
+    expect(ids.slice(-11)).toEqual([
       'contagion',
       'button-closure',
       'building-paths',
@@ -76,9 +76,10 @@ describe('převod `contagion` v seznamu převodů', () => {
       'tidings-from-discoveries',
       'point-roads',
       'prisoner-dwelling',
+      'defense-stance-dropped',
     ]);
     expect(ids.indexOf('contagion')).toBeGreaterThan(ids.indexOf('merchant-caravans'));
-    expect(VILLAGE_MIGRATIONS.at(-10)?.loadOnly).toBe(true);
+    expect(VILLAGE_MIGRATIONS.at(-11)?.loadOnly).toBe(true);
   });
 
   it('načtení zapíše kopii, dopočet (bez načtení) ani načtení bez mapy ne', () => {

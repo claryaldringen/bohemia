@@ -1447,13 +1447,13 @@ Cizí mapa ze sledování tažení (oko, mapa tažení a jejich hook) zrušena
   otevře táž scéna (`ForeignJourneyScene` s `known`, `GET /api/journey?known=x,y`)
   bez jezdců; stav drží `useKnownMap`, e2e `expeditions.spec.ts`.
 
-## Postoj vsi ve dvorci (úloha 6.9, `hud/ManorPanel.tsx`)
+## Postoj vsi ve dvorci (úloha 6.9, `hud/ManorPanel.tsx`) – zrušeno
 
-`ManorUpgrades` má vedle stezky, lovu a obchodu dvě ikony postoje (stěna štítů = Obrana, stromy = Evakuace; vlastní SVG v `public/icons/war/`, CC0,
-`LICENSES.md`); zvolená má `aria-pressed` a zlatý proužek, popis je v `Tooltip`. `VillageManor.stance`
-plní `manorView` (`stanceOf`), volba jde přes server action `setDefenseStance` → `setDefenseStanceForPlayer`
-(`lib/village.ts`, právo `war` – bez něj tlačítka zašednou s důvodem). Upozornění `foreign-army` →
-„Cizí vojsko u vsi Kněžice!“ (`lib/player-notices.ts`, panel války). Test: `ManorStance.behavior.test.tsx`.
+Přepínač postoje (Obrana / Evakuace) z panelu dvorce zmizel 9. 12. 2026 i se server action
+akcí nastavení postoje – ves řídí hráč, za nepřítomného správce (groups.md, řádky 52–53; war.md v mapě
+kódu – Postoje vsi a včasný útěk). Ikony `war/shield-wall.png` a `war/forest.png` zůstávají
+v generátoru (`tools/blender/icons.py`). Upozornění `foreign-army` → „Cizí vojsko u vsi Kněžice!“
+(`lib/player-notices.ts`, panel války).
 Zavření vsi tlačítkem ve dvorci zaniklo – ves zavírají hlídky (village-contagion.md – Zavřená ves;
 plán 2026-12-05-patrols – Úloha 6).
 

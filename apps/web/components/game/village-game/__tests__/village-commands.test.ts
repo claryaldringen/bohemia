@@ -33,7 +33,6 @@ vi.mock('@/app/game/actions', () => ({
       'plantRoadApples',
       'renameVillage',
       'restoreStructure',
-      'setDefenseStance',
       'setSteward',
       'upgradeFortification',
       'upgradeFortificationGate',

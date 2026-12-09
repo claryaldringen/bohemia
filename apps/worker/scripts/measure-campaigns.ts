@@ -115,7 +115,6 @@ function settledVillage(cell: GridCell, id: string, fortified: boolean): void {
     ],
     ...(fortified
       ? {
-          defense: { stance: 'defend' as const },
           fortifications: [
             {
               id: 1,

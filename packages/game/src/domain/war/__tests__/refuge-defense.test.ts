@@ -164,15 +164,15 @@ function lhotka(): VillageState {
   return v;
 }
 
-/** Kněžice (hradiště bez opevnění – boj u dvorce): žena a dítě, tři uprchlíci z Lhotky. */
-function knezice(stance: 'defend' | 'flee'): VillageState {
+/** Kněžice (hradiště bez opevnění, bez lesa – boj u dvorce): žena a dítě, tři uprchlíci z Lhotky. */
+function knezice(): VillageState {
   const v = village(
     [
       kin({ id: 2, age: 28, sex: 'female' }, SUMMER),
       kin({ id: 3, age: 5, sex: 'male', mother: 2 }, SUMMER),
     ],
     undefined,
-    { lastDay: SUMMER, storesKg: 500, defense: { stance } },
+    { lastDay: SUMMER, storesKg: 500 },
   );
   v.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
   const home = lhotka();
@@ -212,8 +212,21 @@ const START = campaign({
 });
 const END = LAUNCH + 3000;
 
-const run = (stance: 'defend' | 'flee'): ReturnType<typeof stepCampaign> =>
-  stepCampaign(START, END, SET_OUT, raidWorld(knezice(stance), lhotka()));
+/**
+ * Tažení podle toho, co ves udělá (groups.md, řádek 53 – správce): `defend` – jezdec a pěší muž rodu
+ * (síla 3) proti dvěma mužům uprchlíků bez přesily, ves se brání; `flee` – šest jezdců, přesila
+ * bez lesa, ves se vzdá.
+ */
+const startOf = (side: 'defend' | 'flee'): typeof START =>
+  side === 'defend'
+    ? {
+        ...START,
+        members: [START.members[0]!, { ...member(2, 0, false), line: true, strength: 2 }],
+      }
+    : START;
+
+const run = (side: 'defend' | 'flee'): ReturnType<typeof stepCampaign> =>
+  stepCampaign(startOf(side), END, SET_OUT, raidWorld(knezice(), lhotka()));
 
 const bodiesOf = (
   step: ReturnType<typeof stepCampaign>,
@@ -303,8 +316,8 @@ describe('boj u hradiště s uprchlíky', () => {
   it('po kouscích taktů a přes JSON = vcelku', () => {
     for (const stance of ['defend', 'flee'] as const) {
       const whole = run(stance);
-      const w = raidWorld(knezice(stance), lhotka());
-      let s = START;
+      const w = raidWorld(knezice(), lhotka());
+      let s = startOf(stance);
       const events = [];
       while (s.tick < END && s.phase !== 'done') {
         const step = stepCampaign(s, Math.min(END, s.tick + 37), SET_OUT, w);

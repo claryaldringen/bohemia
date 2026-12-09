@@ -96,7 +96,6 @@ describe('lov a psi na dvorci', () => {
         merchantsArrived: null,
         slaveSale: null,
       },
-      stance: 'flee',
       huntDenied: null,
       hunt,
     };

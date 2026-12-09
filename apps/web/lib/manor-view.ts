@@ -24,9 +24,7 @@ import {
   type ArmsGood,
   type MarketTripCheck,
   type TradeGoods,
-  stanceOf,
   villageManor,
-  type DefenseStance,
   type VillageState,
 } from '@bohemia/game';
 import {
@@ -75,8 +73,6 @@ export interface PrisonerView {
 export interface VillageManor {
   /** Zajatci držení ve vsi; bez zajatců chybí. */
   prisoners?: PrisonerView[];
-  /** Postoj vsi před cizím vojskem (war.md – Obránci); bez nastavení `flee`. */
-  stance: DefenseStance;
   /** Lov: důvod odepření česky, nebo null (lze vyhlásit; hunting.md – Pravidla 2). */
   huntDenied: string | null;
   /** Lov rodu letos a psi dvorce (wildlife.md – Co hráč vidí); bez psů a úlovku chybí. */
@@ -246,7 +242,6 @@ export function manorView(
           })),
         }
       : {}),
-    stance: stanceOf(state),
     huntDenied: huntDeniedText(state, day, huntRunning),
     ...huntField(state, day),
     ...slavesField(state),

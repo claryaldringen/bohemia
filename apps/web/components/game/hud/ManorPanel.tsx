@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { MERCHANTS, type DefenseStance, type Direction8, type TrailOption } from '@bohemia/game';
+import { MERCHANTS, type Direction8, type TrailOption } from '@bohemia/game';
 import { usePanelOptions } from '@/hooks/use-panel-options';
 import { useDismiss } from '@/hooks/use-dismiss';
 import type { VillageManor } from '@/lib/manor-view';
@@ -19,27 +19,6 @@ const COMPASS: readonly (Direction8 | null)[] = ['NW', 'N', 'NE', 'W', null, 'E'
 
 const iconButton = (busy: boolean): string =>
   `hud-inset h-10 w-10 overflow-hidden rounded ${busy ? 'disabled:cursor-wait disabled:opacity-60' : 'disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale'}`;
-
-/** Postoje vsi před cizím vojskem (war.md – Obránci): ikona, název a krátký popis v bublině. */
-const STANCES: readonly {
-  stance: DefenseStance;
-  icon: string;
-  label: string;
-  hint: string;
-}[] = [
-  {
-    stance: 'defend',
-    icon: '/icons/war/shield-wall.png',
-    label: 'Obrana',
-    hint: 'Skupiny domů se brání do bodu zlomu.',
-  },
-  {
-    stance: 'flee',
-    icon: '/icons/war/forest.png',
-    label: 'Evakuace',
-    hint: 'Posel do hradiště pána, lidé do hradiště, stihnou-li to, jinak do lesa (výchozí).',
-  },
-];
 
 /** Ikona s číslem v popisku (práce, dřevo, dny cesty). */
 function Cost({ icon, children }: { icon: string; children: ReactNode }): ReactElement {
@@ -234,21 +213,18 @@ export function ManorUpgrades({
   manor,
   onBuildTrail,
   onDeclareHunt,
-  onSetStance,
   onDecidePrisoner,
   onOpenMarket,
 }: {
   manor: VillageManor;
   onBuildTrail?: (direction: Direction8) => Promise<void>;
   onDeclareHunt?: () => Promise<string | null | void>;
-  onSetStance?: (stance: DefenseStance) => Promise<string | null | void>;
   /** Rozhodnutí o zajatci (držet, propustit, popravit); vrací důvod odmítnutí. */
   onDecidePrisoner?: (id: string, action: PrisonerAction) => Promise<string | null | void>;
   /** Otevře panel Trh (markets.md – Pravidla 9); bez obsluhy je tlačítko zašedlé. */
   onOpenMarket?: () => void;
 }): ReactElement {
   const [open, setOpen] = useState<'trail' | null>(null);
-  const warDenied = useRightDenied('war');
   const [busy, setBusy] = useState(false);
   const huntDenied = useRightDenied('steward');
   const tradeDenied = useRightDenied('trade');
@@ -338,43 +314,6 @@ export function ManorUpgrades({
       </Tooltip>
       <MerchantsStat market={manor.market} />
       {manor.slaves && <SlavesStat slaves={manor.slaves} />}
-      <div data-testid="manor-stance" className="ml-1 flex items-center gap-1.5">
-        {STANCES.map((st) => (
-          <Tooltip
-            key={st.stance}
-            placement="above"
-            denied={warDenied}
-            content={
-              <span className="flex flex-col gap-0.5">
-                <span>{st.label}</span>
-                <span className="text-[#cdbf9f]">{st.hint}</span>
-              </span>
-            }
-          >
-            <button
-              type="button"
-              data-testid={`stance-${st.stance}`}
-              aria-label={st.label}
-              aria-pressed={manor.stance === st.stance}
-              disabled={!onSetStance || busy || warDenied !== null}
-              onClick={() => {
-                if (!onSetStance || busy || manor.stance === st.stance) return;
-                setBusy(true);
-                void onSetStance(st.stance).finally(() => setBusy(false));
-              }}
-              className={`${iconButton(busy)} ${manor.stance === st.stance ? 'ring-2 ring-[#c9a14a]' : ''}`}
-            >
-              <img
-                src={st.icon}
-                alt=""
-                width={40}
-                height={40}
-                className="h-full w-full object-contain p-1"
-              />
-            </button>
-          </Tooltip>
-        ))}
-      </div>
       {manor.prisoners && onDecidePrisoner && (
         <PrisonersPanel prisoners={manor.prisoners} onDecide={onDecidePrisoner} />
       )}

@@ -202,7 +202,6 @@ export const WAR = {
     childFromYears: 7,
     adultFromYears: 16,
     returnDays: 1,
-    defaultStance: 'flee' as const,
   },
   /**
    * war.md – Varování, poslové a útěk do hradiště (schváleno Martinem 9. 11. 2026; čísla návrh

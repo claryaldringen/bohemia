@@ -69,7 +69,6 @@ const manor: VillageManor = {
     merchantsArrived: null,
     slaveSale: null,
   },
-  stance: 'flee',
   huntDenied: null,
   // lov a psi dvorce (wildlife.md – Co hráč vidí)
   hunt: {

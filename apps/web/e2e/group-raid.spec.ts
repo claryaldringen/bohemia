@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import type { ExpeditionView, JourneyState, SeenCell } from '@bohemia/game';
+import type { ExpeditionView, JourneyState, Person, SeenCell } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
 import {
@@ -24,7 +24,8 @@ import {
 } from './village-helpers';
 
 // Útok skupiny na ves (groups.md – body 1, 2, 10 a 15; plán 2026-12-06-groups – Úloha B4b), hra
-// s workerem: skupina vojvody A stojí na mapě vsi B (B před vojskem utíká – výchozí postoj). A přejde
+// s workerem: skupina vojvody A stojí na mapě vsi B (B před vojskem utíká – správce nemá 1,5× sílu
+// nepřítele, groups.md, řádek 53). A přejde
 // na cizí mapu (portrét v liště), tlačítko Útok a klik na dům B – nájezd, válka prvním útokem.
 // Tlačítka Pobít / Odvést / Nechat nejsou (vzdaný je zajatec – groups.md, řádek 39), po boji kořist
 // v panelu, Domů a návrat.
@@ -383,7 +384,8 @@ test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do le
 
 // Řízení mužů v nájezdu (groups.md, bod 7 – Martin 7. 12. 2026: „Obránce by měl řídit svoje lidi
 // v boji stejně jako útočník a stejně jako je tomu v klasických realtimových strategiích, třeba
-// v 0AD.“): ves B se brání (postoj Bránit), skupina vojvody A na ni zaútočí. Za boje (worker stojí)
+// v 0AD.“): ves B se brání (dva muži proti samotnému vojvodovi – správce má 1,5× sílu, groups.md,
+// řádek 53), skupina vojvody A na ni zaútočí. Za boje (worker stojí)
 // A klikne na svého muže v boji na cizí mapě a pravým tlačítkem ho pošle na obránce (Útok na ves
 // s vesničanem); B ve scéně své vsi vybere vesničana v boji a pošle ho na útočníka (`defend-raid`).
 test('Řízení mužů v nájezdu: útočník i obránce posílají své muže na nepřítele', async ({
@@ -397,10 +399,19 @@ test('Řízení mužů v nájezdu: útočník i obránce posílají své muže n
   const { seat: seatB } = await newPlayer(b, 'ridib');
   const dwellingB = villageSpots(seatB.landscape).dwelling;
   await found(b, dwellingB, 'Vratislav');
-  await changeVillageState(seatB.settlementId, (st) => ({
-    ...withBuiltFirstDwelling(st),
-    defense: { stance: 'defend' },
-  }));
+  await changeVillageState(seatB.settlementId, (st) => {
+    const lord = st.people.find((p) => p.id === st.dynasty?.lordId)!;
+    const id = Math.max(...st.people.map((p) => p.id)) + 1;
+    const man: Person = {
+      id,
+      bornDay: st.lastDay - 22 * 366,
+      dwellingId: lord.dwellingId,
+      sex: 'male',
+      line: true,
+      name: 'Spytihněv',
+    };
+    return withBuiltFirstDwelling({ ...st, people: [...st.people, man] });
+  });
   await query(
     `UPDATE house SET created_at = now() - interval '60 days', placed_at = now() - interval '60 days'
      WHERE ended_at IS NULL AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,

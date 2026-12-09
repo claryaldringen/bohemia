@@ -41,7 +41,7 @@ const STATES: Record<string, VillageState> = {
       { ...kin({ id: 2, age: 30, sex: 'male' }, SUMMER), line: true },
     ],
     [dwelling(1)],
-    { lastDay: LAST, defense: { stance: 'defend' } },
+    { lastDay: LAST },
   ),
   b: village([kin({ id: 1, age: 40, sex: 'female' }, SUMMER)], [dwelling(1)], { lastDay: LAST }),
   c: village([kin({ id: 1, age: 25, sex: 'male' }, SUMMER)], [dwelling(1)], {

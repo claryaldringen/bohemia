@@ -136,8 +136,6 @@ export const ACTION_RIGHTS = {
   launchExpedition: 'war',
   // žádost o ochranu vsi u pána (vassalage.md – Ochrana vojskem) – jen držitel vsi
   requestProtection: 'war',
-  // postoj vsi před cizím vojskem (war.md – Obránci) – obrana je válka: jen držitel vsi
-  setDefenseStance: 'war',
   // varování, posel a útěk do hradiště, návrat (war.md – Varování, poslové a útěk do hradiště) –
   // obrana je válka: jen držitel vsi
   commandAlarm: 'war',

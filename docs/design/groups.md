@@ -616,6 +616,14 @@ nerozhodl (návrh Clauda):
 14. **Stádo bez pasáka** = kusy, u kterých není živý člověk, který by nebyl zajatec; vrací se do
     vsi, odkud kusy jsou; ze zaniklé vsi stojí, dokud si je někdo nevezme.
 15. **Útok na stádo** se nepřidává – stádo si cizí člověk vezme, když přijde (řádek 49).
+16. **Boj bez varování** (návrh Clauda 9. 12. 2026): při otevření boje u vsi platí totéž pravidlo
+    správce jako při varování (řádek 53) – ves s aspoň 1,5× sílou nepřítele se brání, slabší utíká
+    (do útočiště, jinak do lesa; bez lesa se při přesile vzdá). Výchozí postoj „útěk“ zmizel s postojem
+    vsi (řádek 52).
+17. **Silná ves, která se brání** (návrh Clauda 9. 12. 2026): ozbrojení muži zůstanou, neozbrojení
+    (ženy, děti, staří) jdou do nejbližšího hustého lesa **i s dobytkem** – pasák je nejbližší člověk
+    (řádky 47–48), dobytek do lesa smí (řádek 46); bez lesa zůstanou doma a brání svůj dům. Platí při
+    varování (útěk správce) i při otevření boje.
 
 Pobít / Odvést / Nechat u kořisti nájezdu (řádek 10) i karavany (Rozhodnutí plánu – Kupci se brání)
 nahrazuje řádek 40: vzdaní jsou zajatci.

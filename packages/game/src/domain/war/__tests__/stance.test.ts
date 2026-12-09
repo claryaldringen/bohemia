@@ -9,7 +9,6 @@ import {
   nearestForest,
   pitFound,
   returnDayAfter,
-  stanceOf,
 } from '../flight';
 import { dist2 } from '../orders';
 import { planDefense, type Sighted } from '../stance';
@@ -63,15 +62,7 @@ function plan(
   });
 }
 
-describe('výchozí postoj a pomocné funkce', () => {
-  it('bez nastavení platí útěk, jinak nastavený postoj', () => {
-    expect(stanceOf(eastVillage())).toBe('flee');
-    expect(stanceOf(eastVillage({ defense: { stance: 'defend' } }))).toBe('defend');
-    // nepřevedený stav (tažení čte vsi bez `migrateVillage`) – zrušený postoj jako výchozí
-    const old = { stance: 'surrender' } as unknown as VillageState['defense'];
-    expect(stanceOf(eastVillage({ defense: old }))).toBe('flee');
-  });
-
+describe('pomocné funkce', () => {
   it('nejbližší les; bez lesa null', () => {
     const f = field([], forestEast);
     const at = nearestForest(f.grid, { x: 300, z: 0 });
@@ -157,6 +148,24 @@ describe('postoje bez opevnění', () => {
     expect(r.fighters.map((f) => f.personId)).toEqual([1, 2, 3, 4, 5]);
     expect(r.shelter.forest).toEqual([]);
     expect(r.shelter.surrendered).toEqual([]);
+  });
+
+  it('bránit se: neozbrojení jdou do lesa i s dobytkem, muži bojují (groups.md, řádky 46 a 53)', () => {
+    const v = eastVillage();
+    v.people.push(
+      kin({ id: 6, age: 28, sex: 'female', home: 1 }, DAY),
+      kin({ id: 7, age: 9, sex: 'male', home: 1 }, DAY),
+    );
+    const r = plan(v, 'defend', foes(2));
+    expect(r.fighters.map((f) => f.personId)).toEqual([1, 2, 3, 4, 5]);
+    expect(r.shelter.forest).toEqual([6, 7]);
+    expect(r.shelter.carriedKg).toBe(35);
+    expect(r.shelter.livestockForest).toEqual({ sheep: 12, goat: 4, pig: 2, cow: 4 });
+    // bez lesa zůstanou doma a brání svůj dům
+    const open = plan(v, 'defend', foes(2), false, false);
+    expect(open.fighters.map((f) => f.personId)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(open.shelter.forest).toEqual([]);
+    expect(open.shelter.livestockForest).toEqual({ sheep: 0, goat: 0, pig: 0, cow: 0 });
   });
 
   it('bez lesa: 7 proti 5 se brání, 8 se vzdá (5 × 1,5 = 7,5)', () => {

@@ -1,6 +1,6 @@
 /** Panel výběru obydlí, dvorce vojvody a skupiny obydlí. */
 import { type ReactElement } from 'react';
-import { type DefenseStance, Direction8 } from '@bohemia/game';
+import { Direction8 } from '@bohemia/game';
 import { VillageTarget } from '@/lib/scene/village-picking';
 import { type SelectionDetails } from '@/lib/selection-details';
 import type { DwellingResident } from '@/lib/person-view';
@@ -38,8 +38,6 @@ export interface ManorActions {
   onBuildTrail?: (direction: Direction8) => Promise<void>;
   /** Vyhlásí lov s honci na zítřek (server action) – vrátí důvod odepření, nebo null. */
   onDeclareHunt?: () => Promise<string | null | void>;
-  /** Nastaví postoj vsi před cizím vojskem (war.md – Obránci) – vrátí důvod odepření, nebo null. */
-  onSetStance?: (stance: DefenseStance) => Promise<string | null | void>;
   onDecidePrisoner?: (id: string, action: PrisonerAction) => Promise<string | null | void>;
   /** Otevře panel Trh (markets.md – Pravidla 9) – otevření a data panelu řeší `usePanels`. */
   onOpenMarket?: () => void;
@@ -63,7 +61,6 @@ export function DwellingBody({
   onPreviewSon,
   onBuildTrail,
   onDeclareHunt,
-  onSetStance,
   onDecidePrisoner,
   onOpenMarket,
   alarm,
@@ -147,7 +144,6 @@ export function DwellingBody({
               manor={details.manor}
               onBuildTrail={onBuildTrail}
               onDeclareHunt={onDeclareHunt}
-              onSetStance={onSetStance}
               onDecidePrisoner={onDecidePrisoner}
               {...(onOpenMarket ? { onOpenMarket } : {})}
             />

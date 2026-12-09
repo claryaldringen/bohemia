@@ -39,11 +39,9 @@ import {
   type TradePeople,
   huntRunningIn,
   type DeclareHuntResult,
-  setDefenseStanceInVillage,
   forceBadYear,
   forceDisaster,
   type BadYearKind,
-  type DefenseStance,
   type ForcedDisasterKind,
   nameLineManInVillage,
   setSteward,
@@ -1127,20 +1125,6 @@ export function offerSlavesForPlayer(
     offerSlaves(
       { villages: villages() },
       { villageId: ctx.villageId, ...offer, today: ctx.day, landscape: ctx.landscape },
-    ),
-  );
-}
-
-/** Hráč nastaví postoj vsi před cizím vojskem (war.md – Obránci); právo `war`. */
-export function setDefenseStanceForPlayer(
-  playerId: string,
-  villageId: string,
-  stance: DefenseStance,
-): Promise<VillageActionResult> {
-  return actOn(playerId, villageId, 'setDefenseStance', (ctx) =>
-    setDefenseStanceInVillage(
-      { villages: villages() },
-      { villageId: ctx.villageId, stance, today: ctx.day, landscape: ctx.landscape },
     ),
   );
 }

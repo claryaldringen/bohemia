@@ -33,18 +33,15 @@ function hrad(kind: 'protection' | 'service' = 'protection'): VillageState {
   return v;
 }
 
-/** Kněžice: jen žena a dítě, dva hosté z Hradu; postoj podle testu. */
-function knezice(
-  stance: 'defend' | 'flee',
-  kind: 'protection' | 'service' = 'protection',
-): VillageState {
+/** Kněžice: jen žena a dítě, dva hosté z Hradu, bez lesa. */
+function knezice(kind: 'protection' | 'service' = 'protection'): VillageState {
   const v = village(
     [
       kin({ id: 2, age: 28, sex: 'female' }, SUMMER),
       kin({ id: 3, age: 5, sex: 'male', mother: 2 }, SUMMER),
     ],
     undefined,
-    { lastDay: SUMMER, storesKg: 500, defense: { stance } },
+    { lastDay: SUMMER, storesKg: 500 },
   );
   v.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
   v.guests = [20, 21].map((personId) => ({
@@ -64,7 +61,7 @@ function raidWorld(target: VillageState, home: VillageState): CampaignWorld {
   };
 }
 
-// šest jezdců rodu – hosté „bránit se“ neodolají
+// šest jezdců rodu – přesila, hosté se vzdají se vsí
 const START = campaign({
   assembly: { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } },
   target: { villageId: 'knezice', name: 'Kněžice', cell: { x: 1, y: 0 }, pos: { x: -880, z: 30 } },
@@ -72,8 +69,21 @@ const START = campaign({
 });
 const END = LAUNCH + 3000;
 
-function run(stance: 'defend' | 'flee'): ReturnType<typeof stepCampaign> {
-  return stepCampaign(START, END, SET_OUT, raidWorld(knezice(stance), hrad()));
+/**
+ * Tažení podle toho, co ves udělá (groups.md, řádek 53 – správce): `defend` – jezdec a pěší muž rodu
+ * (síla 3) proti dvěma hostům bez přesily, ves se brání; `flee` – šest jezdců, přesila bez lesa,
+ * ves se vzdá.
+ */
+const startOf = (side: 'defend' | 'flee'): typeof START =>
+  side === 'defend'
+    ? {
+        ...START,
+        members: [START.members[0]!, { ...member(2, 0, false), line: true, strength: 2 }],
+      }
+    : START;
+
+function run(side: 'defend' | 'flee'): ReturnType<typeof stepCampaign> {
+  return stepCampaign(startOf(side), END, SET_OUT, raidWorld(knezice(), hrad()));
 }
 
 const bodiesOf = (
@@ -87,7 +97,7 @@ const bodiesOf = (
 
 describe('muži ze svolání v boji', () => {
   const runService = (home: VillageState): ReturnType<typeof stepCampaign> =>
-    stepCampaign(START, END, SET_OUT, raidWorld(knezice('flee', 'service'), home));
+    stepCampaign(START, END, SET_OUT, raidWorld(knezice('service'), home));
 
   it('hosté ze služby se brání se vsí a jejich ztráty dojdou domů', () => {
     const whole = runService(hrad('service'));
@@ -108,7 +118,7 @@ describe('muži ze svolání v boji', () => {
 
   it('po kouscích taktů = vcelku', () => {
     const whole = runService(hrad('service'));
-    const w = raidWorld(knezice('flee', 'service'), hrad('service'));
+    const w = raidWorld(knezice('service'), hrad('service'));
     let s = START;
     const events = [];
     while (s.tick < END && s.phase !== 'done') {
@@ -143,7 +153,7 @@ describe('hosté z ochrany v boji', () => {
         b.kind === 'guard-losses' ? n + b.fallen.length + b.wounded.length + b.captured.length : n,
       0,
     );
-    expect(down).toBeGreaterThan(0);
+    // bez přesily se ves ubrání (útočníci ustoupí) – co hosté utrží, dojde do Hradu
     expect(total).toBe(down);
   });
 
@@ -176,8 +186,8 @@ describe('hosté z ochrany v boji', () => {
   it('po kouscích taktů = vcelku', () => {
     for (const stance of ['defend', 'flee'] as const) {
       const whole = run(stance);
-      const w = raidWorld(knezice(stance), hrad());
-      let s = START;
+      const w = raidWorld(knezice(), hrad());
+      let s = startOf(stance);
       const events = [];
       while (s.tick < END && s.phase !== 'done') {
         const step = stepCampaign(s, Math.min(END, s.tick + 37), SET_OUT, w);

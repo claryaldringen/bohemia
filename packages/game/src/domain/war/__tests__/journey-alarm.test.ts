@@ -56,7 +56,7 @@ function knezice(): VillageState {
       kin({ id: 4, age: 20, sex: 'male' }, SUMMER),
     ],
     [{ ...dwelling(1), position: { x: 800, z: 0, rotation: 0 } }],
-    { lastDay: SUMMER, storesKg: 300, defense: { stance: 'flee' } },
+    { lastDay: SUMMER, storesKg: 300 },
   );
   return v;
 }

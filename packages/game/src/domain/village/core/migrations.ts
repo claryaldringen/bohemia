@@ -262,8 +262,6 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   { id: 'fort-points', since: '2026-11-07', run: fortPoints },
   // lámání kostela s nošením v nůších (fortifications.md – Kámen, Nošení kamene a vůz)
   { id: 'church-quarry-carry', since: '2026-11-12', run: withChurchQuarryDistance },
-  // zrušený postoj „vzdát se při přesile“ (war.md – Obránci – postoje a útěk)
-  { id: 'stance-surrender', since: '2026-11-14', run: withoutSurrenderStance },
   // brány bez hradby po zboření úseků zmizí s opevněním (fortifications.md – Zboření)
   { id: 'orphan-gates', since: '2026-11-14', run: withoutOrphanGates },
   // starší lom na výchozu se přesune na plochu u skal (fortifications.md – Lom jako plocha u skal)
@@ -370,6 +368,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // starší zajatci (z tažení, bez výpravy) bydlí ve dvorci a zabírají v něm místo (groups.md –
   // Zajetí, les a dobytek – rozhodnutí plánu 11; plán 2026-12-08-captives-forest-herds – Úloha 7)
   { id: 'prisoner-dwelling', since: '2026-12-09', run: withPrisonerDwellings },
+  // postoj vsi zrušen – ves řídí hráč, za nepřítomného správce (groups.md, řádky 52–53; plán
+  // 2026-12-08-captives-forest-herds – Úloha 12); nahrazuje i převod zrušeného postoje 'surrender'
+  { id: 'defense-stance-dropped', since: '2026-12-09', run: withoutDefenseStance },
 ];
 
 /**
@@ -448,11 +449,14 @@ function smokedMeatStocks(state: VillageState): VillageState {
   return next;
 }
 
-/** Zrušený postoj `'surrender'` se čte jako výchozí `'flee'`; na kopii, jen když ho ves má. */
-function withoutSurrenderStance(state: VillageState): VillageState {
-  if ((state.defense?.stance as string | undefined) !== 'surrender') return state;
-  const next = cloneState(state);
-  next.defense = { ...next.defense, stance: 'flee' };
+/**
+ * Zrušený postoj vsi (`defense` – obrana / evakuace, i dřívější 'surrender') ze stavu pryč; na
+ * mělké kopii, jen když ho ves má (groups.md, řádek 52).
+ */
+export function withoutDefenseStance(state: VillageState): VillageState {
+  if (!('defense' in state)) return state;
+  const next: VillageState & { defense?: unknown } = { ...state };
+  delete next.defense;
   return next;
 }
 

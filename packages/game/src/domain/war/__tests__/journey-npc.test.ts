@@ -33,12 +33,15 @@ const house = (id: number, x: number, z = 0): Dwelling => ({
   position: { x, z, rotation: 0 },
 });
 
-/** Kněžice: dva muži a žena u domu u cíle, postoj „bránit se“ (jako test NPC velitele tažení). */
+/**
+ * Kněžice: dva muži a žena u domu u cíle, bez lesa – proti přesile (víc než 1,5× mužů) se vzdají,
+ * jinak se brání (groups.md, řádek 53).
+ */
 function knezice(): VillageState {
   return village(
     [man(1, 1), man(2, 1), kin({ id: 3, age: 28, sex: 'female', home: 1 }, SUMMER)],
     [house(1, -860, 30)],
-    { lastDay: SUMMER, storesKg: 400, defense: { stance: 'defend' } },
+    { lastDay: SUMMER, storesKg: 400 },
   );
 }
 
@@ -57,7 +60,6 @@ function hradek(): VillageState {
         young: { sheep: 2, goat: 0, pig: 0, cow: 1 },
       },
       fortifications: [palisade(true)],
-      defense: { stance: 'defend' },
     },
   );
 }
@@ -206,10 +208,23 @@ describe('NPC skupina útočí na ves jako tažení vedené NPC (groups.md, bod 
   });
 
   it('velitel nájezdu je člověk NPC velitele, NPC ho v boji řídí', () => {
-    const mid = run(start, [ATTACK_KNEZICE], w, END, (r) => !r.state.raids?.[0]?.battle);
+    // dva muži bez lesa proti třem: ves nemá 1,5× sílu, bez přesily se ale brání (groups.md,
+    // řádek 53); 3 × 0,4 ≥ 1,5 × 2 × 0,4 – NPC zaútočí
+    const two = village([man(1, 1), man(2, 1)], [house(1, -860, 30)], {
+      lastDay: SUMMER,
+      storesKg: 400,
+    });
+    const w3 = worldOf('knezice', KNEZICE_MAP, two, 3);
+    const mid = run(
+      journey(3, { x: -580, z: 30 }),
+      [ATTACK_KNEZICE],
+      w3,
+      END,
+      (r) => !r.state.raids?.[0]?.battle,
+    );
     const raid = mid.state.raids?.[0];
     expect(raid?.battle).toBeDefined();
-    const after = run(mid.state, [], w, mid.state.tick + 3);
+    const after = run(mid.state, [], w3, mid.state.tick + 3);
     const b = after.state.raids?.[0]?.battle;
     expect(b?.commander).toBe('a:0');
     expect(b?.fighters.find((f) => f.id === 'a:0')?.controlled).toBe(true);

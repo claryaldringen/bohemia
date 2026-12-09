@@ -149,7 +149,7 @@ function noHerd(): Record<HerdSpecies, number> {
  * „se vším“ navíc každý vůz se spřežením `WAR.carryKg.cart`. Odložené osivo a zapečetěné jámy zůstávají ve vsi. Tempo:
  * pěší, ranění zpomalí; dobytek nebo vozy na tempo stáda (vůz se počítá jako kus stáda).
  * `who` – jen tito lidé (správce při obraně pošle do lesa neozbrojené – groups.md, řádek 53); nesou
- * podle sebe a dobytek jde podílem (`fleeParty`).
+ * podle sebe a dobytek jde celý – muži zůstanou bránit ves (řádky 46–48; návrh Clauda 9. 12. 2026).
  */
 export function flightLoad(
   state: VillageState,
@@ -182,7 +182,7 @@ export function flightLoad(
     for (const pit of state.grainPits ?? []) if (pit.state === 'sealed') sealedKg += pit.grainKg;
     const availableKg = Math.max(0, state.storesKg - (state.reservedSeedKg ?? 0) - sealedKg);
     foodKg = Math.min(availableKg, capacityKg);
-    herd = { ...party.livestock };
+    herd = { ...(who === undefined ? party : fleeParty(state, day)).livestock };
   }
   let heads = carts;
   for (const sp of SPECIES) heads += herd[sp];
@@ -475,7 +475,7 @@ export interface StewardAlarmChoice {
 /**
  * Volba správce a NPC (groups.md, řádek 53 – Martin 8. 12. 2026 „Ano“; postoj vsi je zrušený –
  * řádek 52): má-li ves aspoň 1,5× sílu nepřítele (`strong` – `stewardDefends`), brání se – posla
- * nepošle a neozbrojení (ženy, děti, staří) jdou do lesa; je-li slabší, pošle posla k pánovi, jde-li,
+ * nepošle a neozbrojení (ženy, děti, staří) jdou s dobytkem do lesa; je-li slabší, pošle posla k pánovi, jde-li,
  * a odvede lidi, zásoby a dobytek do hradiště „se vším“, stihnou-li to, jinak do lesa. Vlastní
  * útočiště (`ownRefuge`) – nikdo neutíká, při boji jdou lidé do opevnění (`planDefense`).
  */

@@ -32,7 +32,6 @@ import {
   settleJourneyForPlayer,
   plantRoadApplesForPlayer,
   declareHuntForPlayer,
-  setDefenseStanceForPlayer,
   nameLineManForPlayer,
   baptizeLordForPlayer,
   ennobleVillagerForPlayer,
@@ -67,7 +66,6 @@ import {
   parseSettleJourneyInput,
   parsePlantRoadApplesInput,
   parseDeclareHuntInput,
-  parseSetDefenseStanceInput,
   parseNameLineManInput,
   parseBaptizeInput,
   parseInviteLodgeInput,
@@ -349,13 +347,6 @@ function huntRefusalText(reason: DeclareHuntRefusal): string {
       // ves nežije – use-case vrací rovnou text (jako ostatní akce vsi)
       return reason;
   }
-}
-
-/** Postoj vsi před cizím vojskem (war.md – Obránci): `{ villageId, stance }`. */
-export async function setDefenseStance(input: unknown): Promise<VillageActionResult> {
-  return villageAction(input, parseSetDefenseStanceInput, (id, villageId, parsed) =>
-    setDefenseStanceForPlayer(id, villageId, parsed.stance),
-  );
 }
 
 /** Přejmenování vsi: `{ villageId, name }`. */

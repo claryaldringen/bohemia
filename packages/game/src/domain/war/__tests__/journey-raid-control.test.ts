@@ -35,7 +35,6 @@ function knezice(): VillageState {
   const v = village([man(1), man(4, 25), man(5, 35)], undefined, {
     lastDay: SUMMER,
     storesKg: 1000,
-    defense: { stance: 'defend' },
   });
   v.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
   return v;

@@ -526,10 +526,13 @@ describe('boj v tažení (war.md – Pro implementaci – determinismus)', () =>
       kin({ id: 2, age: 25, sex: 'male', home: 1 }, SUMMER),
       kin({ id: 3, age: 28, sex: 'female', home: 2 }, SUMMER),
       kin({ id: 4, age: 20, sex: 'male', home: 2 }, SUMMER),
+      kin({ id: 5, age: 22, sex: 'male', home: 1 }, SUMMER),
+      kin({ id: 6, age: 24, sex: 'male', home: 2 }, SUMMER),
     ],
     [house(1, -860, 30), house(2, -850, 55)],
-    // boj za zeleným stolem – bránit se (výchozí útěk by vesnici vyklidil)
-    { lastDay: SUMMER, defense: { stance: 'defend' } },
+    // boj za zeleným stolem – pět mužů proti jezdci a pěti pěším (síla 7): bez lesa a bez přesily
+    // (víc než 1,5× mužů) se ves brání (groups.md, řádek 53; `planDefense`)
+    { lastDay: SUMMER },
   );
   const targetMap: CampaignMap = { landscape: flat(), obstacles: null, villageIds: ['knezice'] };
   const battleWorld: CampaignWorld = {
@@ -622,8 +625,14 @@ describe('boj v tažení (war.md – Pro implementaci – determinismus)', () =>
       surface: new Uint8Array(meadow.surface.length).fill(SURFACE_CODES.forest),
     };
     const layer = packObstacles([], forest.size, forest.cellSizeM);
+    // les je všude – slabá ves by do něj utekla; 56 mužů má 1,5× sílu 36 útočníků (jezdec za
+    // dva) a brání se (groups.md, řádek 53)
+    const extra = Array.from({ length: 51 }, (_, k) =>
+      kin({ id: 10 + k, age: 25, sex: 'male', home: 1 }, SUMMER),
+    );
     const home = {
       ...knezice,
+      people: [...knezice.people, ...extra],
       roads: {
         nextId: 3,
         roads: [lane(1, 30), lane(2, 36)],
@@ -642,9 +651,12 @@ describe('boj v tažení (war.md – Pro implementaci – determinismus)', () =>
     const start = raiding();
     start.members = [
       start.members[0]!,
+      // pěší muži rodu (síla 2) – NPC velitel na bránící se ves zaútočí (`WAR.npc.attackRatio`)
       ...Array.from({ length: 35 }, (_, k) => ({
         ...start.members[1]!,
         ref: { villageId: 'brod', personId: 100 + k },
+        line: true,
+        strength: 2,
       })),
     ];
     for (const x of start.groups) x.pos = { x: -930, z: 30 };
