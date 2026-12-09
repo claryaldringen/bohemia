@@ -2021,10 +2021,12 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `expedition-view.test.ts`
   (`raids` s hradbami, `herd`), `journey-scene.test.ts` (boj nájezdu, stádo u hloučku),
   `journey-riders.test.ts` (`journeyHerdFigures`), e2e
-  `e2e/group-raid.spec.ts` (projekt `worker`: Útok a klik na dům cizí vsi, Nechat a Odvést, válka,
-  kořist v panelu, Domů a návrat; `placeJourney` a `placeReturning` zapisují bod za běhu workeru jen
-  podmíněně – `tick` řádku stejný jako při čtení; uložil-li worker bod mezi čtením a zápisem testu,
-  zápis se vzdá a poll zkusí znovu – jinak by takt stavu nesouhlasil s taktem řádku a každé další
+  `e2e/group-raid.spec.ts` (projekt `worker`: Útok a klik na dům cizí vsi, tlačítka Pobít / Odvést
+  / Nechat nejsou, válka, kořist z plenění domu v panelu, Domů a návrat; na dům se kliká jen, dokud
+  záměr Útoku na dům neodešel – další klik před otevřením nájezdu může trefit vesničana na útěku
+  a Útok na ves dům neplení, kořist jídla pak není (9. 12. 2026 v celkové kontrole); `placeJourney`
+  a `placeReturning` zapisují bod za běhu workeru jen podmíněně – `tick` řádku stejný jako při
+  čtení; uložil-li worker bod mezi čtením a zápisem testu, zápis se vzdá a poll zkusí znovu – jinak by takt stavu nesouhlasil s taktem řádku a každé další
   uložení by bylo `stale` (8. 12. 2026 jednou z dvou běhů, pod zátěží i Řízení mužů v nájezdu);
   zápis při zastaveném workeru s taktem o jeden dál – `placeStopped` v `bridge-attack.spec.ts`),
   `application/__tests__/expedition-attack.test.ts` (Útok na ves, Pobít / Odvést / Nechat),

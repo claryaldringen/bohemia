@@ -30,9 +30,9 @@ import {
 // Útok skupiny na ves (groups.md – body 1, 2, 10 a 15; plán 2026-12-06-groups – Úloha B4b), hra
 // s workerem: skupina vojvody A stojí na mapě vsi B (B před vojskem utíká – správce nemá 1,5× sílu
 // nepřítele, groups.md, řádek 53; síla jako u NPC velitele – `stewardDefends`). A přejde
-// na cizí mapu (portrét v liště), tlačítko Útok a klik na dům B – nájezd, válka prvním útokem.
-// Tlačítka Pobít / Odvést / Nechat nejsou (vzdaný je zajatec – groups.md, řádek 39), po boji kořist
-// v panelu, Domů a návrat.
+// na cizí mapu (portrét v liště), tlačítko Útok a klik na dům B – Útok na dům je nájezd (groups.md,
+// řádek 58), válka prvním útokem. Tlačítka Pobít / Odvést / Nechat nejsou (vzdaný je zajatec –
+// groups.md, řádek 39), po boji muži dům vyplení – kořist v panelu, Domů a návrat.
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
 let worker: ChildProcess | null = null;
@@ -216,17 +216,24 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
     [dwellingB.x, dwellingB.z],
   );
 
-  // tlačítko Útok a klik na dům B (stavba vsi) – nájezd na ves
+  // tlačítko Útok a klik na dům B – Útok na dům: nájezd na ves, po vyhraném boji plenění domu. Kliká
+  // se jen, dokud záměr Útoku na dům neodešel: nájezd se otevře, až skupina k domu dojde, a další
+  // klik mezitím může trefit jinou věc vsi (vesničana B na útěku) – Útok na ves je nájezd bez plenění
+  // (jídlo jen z domů – plán 2026-12-09-house-plunder, Rozhodnutí plánu 2) a kořist jídla by nebyla
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
   await expect
     .poll(
       async () => {
+        const sent = (await intentsOf(A.seat.settlementId, 'attack')).some(
+          (i) => (i.body.target as { kind?: string } | undefined)?.kind === 'building',
+        );
         const s = await journeyOf(A.seat.settlementId);
-        if (s && (s.parties.some((p) => p.attack?.kind === 'village') || s.raids?.length)) {
+        if (sent && (s?.raids?.length || s?.burns?.length)) {
           await pauseWorker(A.seat.settlementId);
           return true;
         }
+        if (sent) return false;
         if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
         const at = await screenOf(a, dwellingB.x, dwellingB.z);
         await a.mouse.click(at.x, at.y - 10);
