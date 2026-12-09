@@ -142,6 +142,8 @@ test('přepadení karavany: kronika se směrem a ikona na mapě světa', async (
   await query('UPDATE "user" SET dev_mode = true WHERE email = $1', [email]);
   await page.goto('/game/world-map');
   await expect(page.getByTestId('world-map')).toBeVisible({ timeout: 120_000 });
+  // čtverce herních map jsou zapnuté od začátku
+  await expect(page.locator('[data-layer="grid"]')).toHaveCount(1);
   const raid = page.getByTestId('world-map-raid');
   await expect(raid).toHaveCount(1);
   await expect(raid).toHaveAttribute('data-cell', `${cell.x},${cell.y}`);

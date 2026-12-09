@@ -1020,7 +1020,7 @@ today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `toll
   stezky uvnitř hranice po rozích s tokem `caravanFlow`, uzly, brody (`trailFords`), brány
   (`borderGates`); mezipaměť po seedu (strop 4), první výpočet ≈ 1,4 s. `portPoint` sdílí
   `/dev/skeleton`.
-- `components/world-map/WorldMapSvg.tsx` – SVG, vrstvy zaškrtávátky (hranice, řeky, stezky, tok
+- `components/world-map/WorldMapSvg.tsx` – SVG, vrstvy zaškrtávátky (čtverce herních map – vzor `world-map-grid`, hranice, řeky, stezky, tok
   karavan, sídla, karavany, znalost rodu, přepadení), popisky v `title`. Přepadení karavan, o kterých
   rod ví (`knownRaidsOf` – docs/code/news.md, Rozhraní), jsou ikony nad SVG (`world-map-raid`,
   ikona kupců v červeném kruhu) s popiskem `Tooltip` – den přepadení.

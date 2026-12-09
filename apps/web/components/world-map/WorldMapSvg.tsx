@@ -12,9 +12,18 @@ import type { WorldMapDrawing } from '@/lib/world-map';
 // Co hráč vidí), jsou ikony nad mapou s popiskem `Tooltip` (den přepadení) jako v 0 A.D.
 
 type Layer =
-  'border' | 'rivers' | 'trails' | 'flow' | 'settlements' | 'caravans' | 'knowledge' | 'raids';
+  | 'grid'
+  | 'border'
+  | 'rivers'
+  | 'trails'
+  | 'flow'
+  | 'settlements'
+  | 'caravans'
+  | 'knowledge'
+  | 'raids';
 
 const LAYERS: readonly { key: Layer; label: string }[] = [
+  { key: 'grid', label: 'Mapy' },
   { key: 'border', label: 'Hranice' },
   { key: 'rivers', label: 'Řeky' },
   { key: 'trails', label: 'Stezky' },
@@ -55,7 +64,16 @@ export function WorldMapSvg({
   raids?: readonly HeardRaid[];
 }): ReactElement {
   const [on, setOn] = useState<ReadonlySet<Layer>>(
-    new Set<Layer>(['border', 'rivers', 'trails', 'settlements', 'caravans', 'knowledge', 'raids']),
+    new Set<Layer>([
+      'grid',
+      'border',
+      'rivers',
+      'trails',
+      'settlements',
+      'caravans',
+      'knowledge',
+      'raids',
+    ]),
   );
   const toggle = (layer: Layer): void =>
     setOn((prev) => {
@@ -114,6 +132,30 @@ export function WorldMapSvg({
                   </title>
                 </rect>
               ))}
+            </g>
+          ) : null}
+          {on.has('grid') ? (
+            // čtverce herních map – políčko (x, y) je čtverec x ± 0,5, y ± 0,5
+            <g data-layer="grid">
+              <defs>
+                <pattern
+                  id="world-map-grid"
+                  x={-0.5}
+                  y={-0.5}
+                  width={1}
+                  height={1}
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#a8a29e" strokeWidth={0.05} />
+                </pattern>
+              </defs>
+              <rect
+                x={view.x - half}
+                y={-view.y - half}
+                width={view.size}
+                height={view.size}
+                fill="url(#world-map-grid)"
+              />
             </g>
           ) : null}
           {on.has('border') ? (
