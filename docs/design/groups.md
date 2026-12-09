@@ -565,6 +565,11 @@ Doplnění při 31–35 (8. 12. 2026, návrh Clauda, kde Martin nerozhodl):
 - **Lidé a dobytek** (35) – zatím jako u náhodného požáru: obyvatelé jdou k příbuzným, nikdo
   neumírá; zajetí těch, kdo vyběhnou, a odehnání dobytka přijde se zajetím (body 39–43).
 
+Doplnění při 63–64 – jak dlouho plenění trvá (9. 12. 2026, návrh Clauda; Martin 9. 12. 2026 na
+otázku, zda smí jedna cesta do domu a ven trvat 5 minut: „Omg, proč je tohle důležité?“): žádné
+zvláštní číslo doby ani hledání v domě. Muž dojde ke dveřím, vezme, kolik unese (`WAR.carryKg` –
+muž 25 kg), vynese to před dům a jde znovu; plenění trvá, kolik trvá chůze tam a zpět.
+
 ## Zajetí, les a dobytek – rozhodnutí plánu
 
 Plán [`2026-12-08-captives-forest-herds.md`](../superpowers/plans/2026-12-08-captives-forest-herds.md)
