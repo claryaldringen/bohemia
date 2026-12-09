@@ -179,8 +179,9 @@ export interface DisasterState {
   /**
    * Obydlí, která dnes zapálil nepřítel (událost `building-fire`; groups.md – Rozhodnutí Martina
    * 34): požár dne `day` podle pravidel náhodného požáru (`fireDay`). Starší den `fireDay` smaže.
+   * `plundered` – z nich vypleněná (groups.md – řádky 59 a 64): shoří bez zásob; chybí = žádné.
    */
-  arson?: { day: number; dwellingIds: number[] };
+  arson?: { day: number; dwellingIds: number[]; plundered?: number[] };
   /** Ochrana dílů před počasím, jednou za rok 1. 4. (jen ves se `weatherSeed`). */
   protection?: PartProtections;
   /** Poslední krupobití (jen ves se `weatherSeed` nebo vynucené). */

@@ -989,6 +989,9 @@ export type ChronicleEvent = { day: number } & (
       lostMeatKg: number;
       lostCheeseKg: number;
       lostHayKg: number;
+      /** Shořelé luštěniny (kg) a víno (l) – od 9. 12. 2026 (zásoby domu); chybí = nic. */
+      lostLegumesKg?: number;
+      lostWineL?: number;
       /** Zásoby shořelých dílen (kg): uhlí a železo kovárny, keramika hrnčířství; starší zápisy chybí. */
       lostCharcoalKg?: number;
       lostIronKg?: number;

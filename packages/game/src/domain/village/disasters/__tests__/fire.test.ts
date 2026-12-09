@@ -17,6 +17,7 @@ import {
 import { occupyEmptyDwellings } from '../../people/households';
 import { withCharredRuins } from '../../buildings/ruins';
 import { advanceVillage } from '../../core/simulate';
+import { houseShares, type HouseStock } from '../../core/house-stores';
 import type { Dwelling, VillageState } from '../../types';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 
@@ -217,6 +218,7 @@ describe('šíření ohně', () => {
 
 describe('dopad požáru', () => {
   const DAY = OLD;
+  const share1 = (state: VillageState): HouseStock => houseShares(state, DAY).get(1)!;
 
   function twoHouses(): VillageState {
     const a = house(1, 0);
@@ -239,24 +241,26 @@ describe('dopad požáru', () => {
     return state;
   }
 
-  it('stavba shoří, zbytek jámy, zásoby domu ubydou o podíl, zrno v jámě přečká', () => {
+  it('stavba shoří, zbytek jámy, zásoby domu ubydou o podíl domu, zrno v jámě přečká', () => {
     const state = twoHouses();
+    const share = houseShares(state, DAY).get(1)!;
     const events = fireDay(state, DAY, null, null);
     expect(events).toHaveLength(1);
     expect(state.dwellings.map((d) => d.id)).toEqual([2]);
     expect(state.ruins?.map((r) => r.id)).toEqual([1]);
-    // volné zrno 6000 kg × ½ = 3000 kg pryč, zrno v jámě (4000 kg) zůstalo
-    expect(state.storesKg).toBeCloseTo(7000, 5);
+    // volné zrno 6000 kg × podíl domu pryč, zrno v jámě (4000 kg) zůstalo
+    expect(state.storesKg).toBeCloseTo(10_000 - 6000 * share.grainKg, 5);
     expect(state.grainPits?.[0]?.grainKg).toBe(4000);
-    expect(state.meatKg).toBeCloseTo(50, 5);
-    expect(state.cheeseKg).toBeCloseTo(20, 5);
+    expect(state.meatKg).toBeCloseTo(100 * (1 - share.meatKg), 5);
+    expect(state.cheeseKg).toBeCloseTo(40 * (1 - share.cheeseKg), 5);
+    // seno ve stozích u staveb – podíl shořelých staveb jako dřív
     expect(state.hay?.kg).toBeCloseTo(1000, 5);
     expect(events[0]).toMatchObject({
       kind: 'fire',
       startedDwellingId: 1,
       burnedDwellingIds: [1],
       collapsedDwellingIds: [1],
-      lostGrainKg: 3000,
+      lostGrainKg: Math.round(6000 * share.grainKg),
     });
   });
 
@@ -281,13 +285,119 @@ describe('dopad požáru', () => {
     fireDay(state, DAY, null, null, 1);
     expect(state.dwellings.map((d) => d.id)).toEqual([1, 2]);
     expect(state.dwellings[0]?.condition).toBeCloseTo(0.5, 5);
-    expect(state.storesKg).toBeCloseTo(10_000 - 6000 * 0.25, 5);
+    // poškození ½ – shoří polovina podílu domu
+    expect(state.storesKg).toBeCloseTo(10_000 - 6000 * share1(twoHouses()).grainKg * 0.5, 5);
   });
 
   it('s hašením dům ohoří, nezřítí se – kronika ho nepočítá mezi zřícené', () => {
     const state = twoHouses();
     const [event] = fireDay(state, DAY, null, null, 1);
     expect(event).toMatchObject({ burnedDwellingIds: [1], collapsedDwellingIds: [] });
+  });
+});
+
+describe('zásoby domu podle obyvatel (groups.md, řádek 61)', () => {
+  const DAY = OLD;
+
+  /** Dvorec (1) s vojvodou a ženou, dvě chalupy (2, 3) daleko – oheň nepřeskočí; sousedé 4 a 5. */
+  function manorVillage(): VillageState {
+    const manor = house(1, 0, 0, { type: 'dvorec' });
+    const state = village([manor, house(2, 300), house(3, 600)]);
+    state.foundedDay = FOUNDED;
+    state.manorId = 1;
+    state.storesKg = 6000;
+    state.grainPits = [];
+    delete state.reservedSeedKg;
+    // maso jen na příděl rodu (uzené se jí do konce masa), bez stád a zásoby z porážky 1. 11.
+    state.meatKg = 2;
+    delete state.livestock;
+    delete state.slaughterMeatKg;
+    state.cheeseKg = 40;
+    state.wineL = 30;
+    state.people = [
+      { id: 1, bornDay: DAY - 30 * 365, dwellingId: 1, sex: 'male', spouseId: 2 },
+      { id: 2, bornDay: DAY - 28 * 365, dwellingId: 1, sex: 'female', spouseId: 1 },
+      { id: 3, bornDay: DAY - 30 * 365, dwellingId: 2, sex: 'male' },
+      { id: 4, bornDay: DAY - 30 * 365, dwellingId: 2, sex: 'female' },
+      { id: 5, bornDay: DAY - 30 * 365, dwellingId: 3, sex: 'male' },
+      { id: 6, bornDay: DAY - 30 * 365, dwellingId: 3, sex: 'female' },
+    ];
+    return state;
+  }
+
+  it('požár dvorce bere maso podle obyvatel, ne ÷ počet obydlí; pálí i víno', () => {
+    const state = manorVillage();
+    const share = houseShares(state, DAY).get(1)!;
+    expect(share.meatKg).toBeGreaterThan(0.5);
+    state.disasters = { override: { fire: { [DAY]: 1 } } };
+    const [event] = fireDay(state, DAY, null, null, 0);
+    expect(event).toMatchObject({ burnedDwellingIds: [1] });
+    expect(state.meatKg).toBeCloseTo(2 * (1 - share.meatKg), 9);
+    // dřív ÷ počet obydlí: 2 × (1 − ⅓)
+    expect(state.meatKg).toBeLessThan(2 * (2 / 3));
+    expect(state.wineL).toBeCloseTo(30 * (1 - share.wineL), 9);
+    expect(state.storesKg).toBeCloseTo(6000 * (1 - share.grainKg), 6);
+  });
+
+  it('požár chalupy bere hlavně obilí – maso rodu zůstane', () => {
+    const state = manorVillage();
+    const share = houseShares(state, DAY).get(2)!;
+    state.disasters = { override: { fire: { [DAY]: 2 } } };
+    fireDay(state, DAY, null, null, 0);
+    expect(share.grainKg).toBeGreaterThan(share.meatKg);
+    expect(state.meatKg).toBeCloseTo(2 * (1 - share.meatKg), 9);
+    expect(state.storesKg).toBeCloseTo(6000 * (1 - share.grainKg), 6);
+  });
+
+  it('vypleněný dům shoří bez zásob, soused, na kterého oheň přeskočí, se svým podílem', () => {
+    const state = manorVillage();
+    // chalupa 4 těsně u chalupy 2 – přeskok s jistotou (rozestup 0 m, bez hašení)
+    const neighbour = beside(state.dwellings[1]!, 4, 0);
+    state.dwellings.push(neighbour);
+    state.people.push({ id: 7, bornDay: DAY - 30 * 365, dwellingId: 4, sex: 'male' });
+    const shares = houseShares(state, DAY);
+    // najde den, kdy oheň z 2 na 4 přeskočí (70 %)
+    let day = DAY;
+    while (
+      !spreadFire(state.dwellings, 2, state.seed, day, {
+        layer: null,
+        status: null,
+        orchards: [],
+      }).includes(4)
+    ) {
+      day++;
+    }
+    const withDay = houseShares(state, day);
+    igniteDwelling(state, day, 2, true);
+    const [event] = fireDay(state, day, null, null, 0);
+    expect(event).toMatchObject({ arson: true, burnedDwellingIds: [2, 4] });
+    expect(state.storesKg).toBeCloseTo(6000 * (1 - withDay.get(4)!.grainKg), 6);
+    expect(state.wineL).toBeCloseTo(30 * (1 - withDay.get(4)!.wineL), 9);
+    expect(shares.get(2)!.grainKg).toBeGreaterThan(0);
+  });
+
+  it('vypleněný dům bez souseda: zásoby vsi zůstanou celé', () => {
+    const state = manorVillage();
+    igniteDwelling(state, DAY, 2, true);
+    const [event] = fireDay(state, DAY, null, null, 0);
+    expect(event).toMatchObject({ arson: true, burnedDwellingIds: [2], lostGrainKg: 0 });
+    expect(state.storesKg).toBe(6000);
+    expect(state.meatKg).toBe(2);
+    expect(state.wineL).toBe(30);
+    expect(state.disasters?.arson).toEqual({ day: DAY, dwellingIds: [2], plundered: [2] });
+  });
+
+  it('událost building-fire s plundered dojde do požáru; idempotentní', () => {
+    const state = manorVillage();
+    const body: VillageEventBody = {
+      kind: 'building-fire',
+      journeyId: 'j1',
+      dwellingId: 3,
+      plundered: true,
+    };
+    const event = { id: 'e1', villageId: 'v', day: DAY, seq: 1, body };
+    applyInboxDay(state, DAY, [event, { ...event, id: 'e2', seq: 2 }]);
+    expect(state.disasters?.arson).toEqual({ day: DAY, dwellingIds: [3], plundered: [3] });
   });
 });
 

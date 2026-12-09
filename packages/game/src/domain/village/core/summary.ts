@@ -52,25 +52,17 @@ import {
 } from '../people/happiness';
 import { happinessParts, type HappinessParts } from '../people/happiness-parts';
 import { dailyMilk, dairyDams, villageCheeseKg, yearlyMilk } from '../livestock/dairy';
-import {
-  meatEnergy,
-  satiationParts,
-  villageMeal,
-  villageMeatKg,
-  villageSmokedMeal,
-  type SatiationParts,
-} from './diet';
+import { satiationParts, villageMeatKg, villageSmokedMeal, type SatiationParts } from './diet';
 import { mealMeatOrigin } from './meat-origin';
+import { mealOn } from './tier-meal-on';
 import { dietHappiness, tierMeal, type DietHappiness } from './tier-meal';
-import { hungerSplit, rationMinimum } from '../people/hunger-groups';
-import { communionTodayL, drinkWine, drunkL, type WineDrink } from '../people/wine-drink';
+import { communionTodayL, drunkL, type WineDrink } from '../people/wine-drink';
 import { candlesSummary, type CandlesSummary } from '../wares/candles';
 import { foodLastsDays } from './food-lasts';
 import { villageHayKg } from '../livestock/hay';
 import { horsesInPlaces, villageHorses } from '../livestock/horses';
 import { villageLegumesKg } from '../fields/legumes';
 import {
-  dailyEggsKg,
   grazingDemandHa,
   meatNeedPerYear,
   pastureHa,
@@ -78,11 +70,7 @@ import {
   villageChickens,
   villageDams,
   villageHerds,
-  winterSlaughterTodayKg,
-  type WinterInput,
 } from '../livestock/livestock';
-import { freshMeatAheadEnergy, summerSlaughterPlan } from '../livestock/summer-slaughter';
-import { fishAheadKg, smallGameOutlookKg } from '../wildlife/small-game';
 import {
   ableTeams,
   isTrained,
@@ -97,7 +85,7 @@ import {
   villagePens,
 } from '../livestock/oxen';
 import { cartTargets, oxenOverRoom, wantedOxen, wantedPloughPairs } from '../livestock/draft';
-import { herdPlaces, summerWinterInput, type HerdPlaces } from '../livestock/husbandry';
+import { herdPlaces, type HerdPlaces } from '../livestock/husbandry';
 import { oxenOf, penOccupancy, penPlaces, penSpecies } from '../livestock/pens';
 import {
   orchardAgeYears,
@@ -735,32 +723,7 @@ function nextDayDiet(
   day: number,
 ): { diet: DietDay; parts: SatiationParts; points: DietHappiness; drink: WineDrink | null } {
   const next = Math.min(day + 1, TOTAL_GAME_DAYS - 1);
-  const split = hungerSplit(state, next);
-  const drink = (state.wineL ?? 0) > 0 ? drinkWine(state, next, split) : null;
-  const wineL = drink ? drunkL(drink) : 0;
-  const winter = (): WinterInput => summerWinterInput(state, next);
-  // ryby od pozítří do sklizně, nejvýš do kvóty – jako simulace (diet.md – Výhled do sklizně);
-  // letní odhad masa rodu je bez nich
-  const fish = (daysToHarvest: number): number =>
-    meatEnergy(fishAheadKg(state, next, daysToHarvest));
-  // zítřejší porážka – v zimě díl čekajících kusů, v létě kus pro rod vojvody (diet.md – Strava
-  // po vrstvách a porážka celý rok); letní odhad masa rodu je i bez ní
-  const slaughterKg =
-    winterSlaughterTodayKg(state, next) + (summerSlaughterPlan(state, next, winter)?.kg ?? 0);
-  // zítřejší úlovek ryb a ok – odhad průměrem posledních 7 dní (jako dnešní úlovek v simulaci je
-  // v čerstvém mase dne)
-  const caught = smallGameOutlookKg(state, next);
-  const freshKg = slaughterKg + caught.fishKg + caught.gameKg;
-  const meal = villageMeal(state, next, craftCoverage(state, next).pottery, {
-    milk: dailyMilk(villageDams(state), next),
-    eggsKg: dailyEggsKg(state),
-    meatKg: freshKg,
-    meatAheadEnergy: (daysToHarvest) =>
-      freshMeatAheadEnergy(state, next, daysToHarvest, winter, fish(daysToHarvest), freshKg),
-    fishAheadEnergy: fish,
-    ...(wineL > 0 ? { wineL } : {}),
-  });
-  const minimum = rationMinimum(state, next, split.needs, split.groupOf, meal.daysToHarvest);
+  const { split, drink, meal, minimum, freshKg, caught } = mealOn(state, next);
   // maso po původu – čerstvé zítřka je z porážky a z odhadu úlovku (ryby, oka zvěřina), ryby
   // a zvěřina i z uzeného (diet.md – Co hráč vidí)
   const meat = mealMeatOrigin(

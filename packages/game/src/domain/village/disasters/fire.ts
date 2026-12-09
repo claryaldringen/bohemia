@@ -19,6 +19,7 @@ import { FIRE } from '../rules/rules-disasters';
 import { recordRuins } from '../buildings/ruins';
 import { abandonCamp } from '../crafts/burner-camp';
 import { looseGrainKg } from '../fields/grain-pits';
+import { HOUSE_FOODS, houseShares, type HouseStock } from '../core/house-stores';
 import { obstacleChangesAt, obstacleStatus, type ObstacleStatus } from '../core/obstacles';
 import { villageLandSquares } from '../placement/squares';
 import type { ChronicleEvent } from '../types/types-chronicle';
@@ -202,19 +203,31 @@ function arsonToday(state: VillageState, day: number): number[] {
 /**
  * Zapálení obydlí `dwellingId` nepřítelem (událost `building-fire` na začátku dne `day`; groups.md –
  * Rozhodnutí Martina 34): požár téhož dne (`fireDay`) jde jako náhodný – přeskok, zásoby, lidé
- * neumírají. Došky muži zapálí hned, nic ze vsi neberou. Idempotentní pro týž den a obydlí.
+ * neumírají. Došky muži zapálí hned, nic ze vsi neberou. `plundered` – dům napřed vyplenili
+ * (groups.md – řádky 59 a 64): shoří bez zásob, ty už ves ztratila plením; soused, na kterého oheň
+ * přeskočí, shoří se svými. Idempotentní pro týž den a obydlí.
  */
 export function igniteDwelling(
   state: VillageState,
   day: number,
   dwellingId: number,
+  plundered = false,
 ): ChronicleEvent[] {
   const disasters = (state.disasters ??= {});
   const arson =
     disasters.arson?.day === day ? disasters.arson : (disasters.arson = { day, dwellingIds: [] });
+  if (plundered && !arson.plundered?.includes(dwellingId)) {
+    (arson.plundered ??= []).push(dwellingId);
+  }
   if (arson.dwellingIds.includes(dwellingId)) return [];
   arson.dwellingIds.push(dwellingId);
   return [];
+}
+
+/** Obydlí, která dnes shoří vypleněná (`disasters.arson.plundered`) – jejich zásoby už nejsou. */
+function plunderedToday(state: VillageState, day: number): ReadonlySet<number> {
+  const arson = state.disasters?.arson;
+  return new Set(arson?.day === day ? (arson.plundered ?? []) : []);
 }
 
 /**
@@ -286,14 +299,15 @@ export function fireDay(
     const from = spreadFire(state.dwellings, id, state.seed, day, greenery, used);
     for (const b of from) if (!burning.includes(b)) burning.push(b);
   }
-  return [burnDown(state, day, startId, burning, used, lit.length > 0)];
+  return [burnDown(state, day, startId, burning, used, lit.length > 0, plunderedToday(state, day))];
 }
 
 /**
  * Dopad požáru: hořící stavby se zřítí (zbytek jámy, jako po rozpadu) a obyvatelé se nastěhují
- * k příbuzným; zásoby domu (zrno mimo jámy, maso, sýr) a seno ubudou o podíl shořelých staveb
- * (zásoby jsou rozdělené po obydlích, stohy stojí u nich – návrh Clauda) a shořelá dílna odnese
- * svou zásobu uhlí, hřiven a keramiky. Zrno v jamách přečká.
+ * k příbuzným; zásoby domu (zrno mimo jámy, luštěniny, maso, sýr a víno) ubudou o podíl hořících
+ * domů podle obyvatel (`houseShares` – groups.md, řádek 61; dřív ÷ počet obydlí), vypleněný dům
+ * (`plundered`) bez zásob; seno ubude o podíl shořelých staveb (stohy stojí u nich – návrh Clauda)
+ * a shořelá dílna odnese svou zásobu uhlí, hřiven a keramiky. Zrno v jamách přečká.
  * Při hašení (`efficiency` > 0) stavba klesne o `1 − 0,5 × účinnost` a zřítí se jen na nule.
  * Poslední stojící obydlí vsi se nezboří úplně (lidé by neměli kam) – zůstane poničené.
  */
@@ -304,24 +318,37 @@ function burnDown(
   burningIds: readonly number[],
   efficiency: number,
   arson = false,
+  plundered: ReadonlySet<number> = new Set(),
 ): ChronicleEvent {
   const damage = 1 - FIRE.firefighting.damageShare * efficiency;
   const total = state.dwellings.length;
   const burnt = state.dwellings.filter((d) => burningIds.includes(d.id));
+  // podíl hořících domů na zásobách – před zřícením (obyvatelé ještě bydlí doma)
+  const hit = Math.min(1, damage);
+  const withStores = burnt.filter((d) => !plundered.has(d.id));
+  const lost = houseLoss(
+    withStores.length > 0 ? houseShares(state, day) : new Map(),
+    withStores,
+    hit,
+  );
   const destroyed: Dwelling[] = [];
   for (const d of burnt) {
     d.condition = Math.max(0, d.condition - damage);
     if (d.condition <= 1e-9) destroyed.push(d);
   }
-  const share = (burnt.length / total) * Math.min(1, damage);
-  const lostGrain = looseGrainKg(state) * share;
+  const lostGrain = looseGrainKg(state) * lost.grainKg;
   state.storesKg -= lostGrain;
-  const lostMeat = (state.meatKg ?? 0) * share;
+  const lostLegumes = Math.max(0, state.legumesKg ?? 0) * lost.legumesKg;
+  if (state.legumesKg !== undefined) state.legumesKg -= lostLegumes;
+  const lostMeat = Math.max(0, state.meatKg ?? 0) * lost.meatKg;
   // i zásoba z porážky 1. 11. shoří stejným podílem (součet uzeného zůstává přesný)
   takeVillageMeatKg(state, lostMeat);
-  const lostCheese = (state.cheeseKg ?? 0) * share;
+  const lostCheese = Math.max(0, state.cheeseKg ?? 0) * lost.cheeseKg;
   if (state.cheeseKg !== undefined) state.cheeseKg -= lostCheese;
-  const lostHay = (state.hay?.kg ?? 0) * share;
+  const lostWine = Math.max(0, state.wineL ?? 0) * lost.wineL;
+  if (state.wineL !== undefined) state.wineL -= lostWine;
+  // stohy stojí u staveb – seno ubude o podíl shořelých staveb jako dřív
+  const lostHay = (state.hay?.kg ?? 0) * (burnt.length / total) * hit;
   if (state.hay) state.hay.kg -= lostHay;
   const lostCrafts = burnWorkshopStocks(state, burnt, damage);
   collapseDwellings(state, day, destroyed);
@@ -336,8 +363,28 @@ function burnDown(
     lostMeatKg: Math.round(lostMeat),
     lostCheeseKg: Math.round(lostCheese),
     lostHayKg: Math.round(lostHay),
+    ...(lostLegumes > 0 ? { lostLegumesKg: Math.round(lostLegumes) } : {}),
+    ...(lostWine > 0 ? { lostWineL: Math.round(lostWine) } : {}),
     ...lostCrafts,
   };
+}
+
+/**
+ * Podíl zásob vsi, který shoří (každá potravina zvlášť): součet podílů hořících domů
+ * (`houseShares`) × poškození `hit` (hašení – 0–1), nejvýš 1.
+ */
+function houseLoss(
+  shares: ReadonlyMap<number, HouseStock>,
+  burning: readonly Dwelling[],
+  hit: number,
+): HouseStock {
+  const lost: HouseStock = { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0, wineL: 0 };
+  for (const food of HOUSE_FOODS) {
+    let share = 0;
+    for (const d of burning) share += shares.get(d.id)?.[food] ?? 0;
+    lost[food] = Math.min(1, share) * hit;
+  }
+  return lost;
 }
 
 /**

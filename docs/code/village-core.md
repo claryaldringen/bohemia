@@ -291,6 +291,19 @@ minimum)` (životní minimum všem, pod ním všem stejně, zbytek po vrstvách 
   `eat` (`simulate-food.ts`) dělí energii dne
   a příděl do sklizně (`ration` = příděl zbytku vsi; `hungry` a nouzová porážka celé vsi), jen
   když ves šetří, nejí se dosyta nebo skupiny mají různý hlad – jinak výpočet jako dřív.
+  **Jídlo dne po vrstvách mimo simulaci** – `mealOn` / `tierMealOn` (`core/tier-meal-on.ts`):
+  totéž jídlo, které ukazuje panel jídla (`nextDayDiet` v `summary.ts` ho volá den po dnešku) –
+  `hungerSplit`, `drinkWine`, `villageMeal` s čerstvým masem z porážky a odhadem úlovku ryb a ok,
+  `rationMinimum` a `tierMeal`; nic nemění. **Zásoby domu** (groups.md, řádek 61; plán
+  2026-12-09-house-plunder, Rozhodnutí plánu 3) – `core/house-stores.ts`: `houseShares(state, day)`
+  dá podíl každého obydlí na každé potravině `HouseFood` (`grainKg`, `legumesKg`, `meatKg`,
+  `cheeseKg`, `wineL`; součet přes obydlí 1) – co z potraviny snědí obyvatelé domu
+  (`Person.dwellingId`) po vrstvách `tierMealOn` (člověk vrstvy díl 1 ÷ počet obyvatel domů ve
+  vrstvě) ÷ co snědí obyvatelé všech domů; potravinu, kterou dnes nikdo nejí, podle
+  `foodNeedPerDay`, jinak rovným dílem; hosté a lidé bez stojícího obydlí se nepočítají, nikdo
+  v domech – prázdná mapa. `houseStock(state, day, dwellingId, { withoutSeed, keptGrainKg })` =
+  zásoby vsi × podíl (zrno `looseGrainKg`, volitelně bez `reservedSeedKg` a bez zrna odneseného
+  při útěku). Čte je požár (`burnDown` – `docs/code/village-disasters.md`, Požár) a plenění domu.
   `peopleDay` posune hlad skupin, `populationDay(…, hunger)` bere hlad a energii skupiny člověka
   (úmrtí) a matky (porody), `lodgeLifeDay` energii skupiny mistrů; štěstí a `summary` celou vsi.
   **Stupně hladu** (population.md – Hlad a vymření, Martin 19. 10. 2026): `eat` zapíše příděl do

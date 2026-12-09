@@ -83,11 +83,18 @@ Volby, které Martin nerozhodl a které jsou technika nebo plynou z jeho řádk�
 - Modify: `docs/design/war.md` – „Kořist“ (jídlo z domů, hromada, šípy)
 - Modify: `docs/design/disasters.md` – Co shoří (odkaz na `houseStock`, vypleněný dům)
 
-- [ ] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–11 jako „návrh Clauda“ s odkazem na tento plán; Otázky 1–5 jako „čeká na Martina“ s doporučením.
-- [ ] **Step 2:** V `war.md` – Kořist: „Jídlo ze zásob… kolik unesou“ přeškrtnout s odkazem na řádky 58–64 (jídlo jen z domů, hromada před domem, ves ji vezme zpět); „domy… se zatím nepálí“ přeškrtnout.
-- [ ] **Step 3:** V `disasters.md` – Co shoří doplnit: vypleněný dům shoří bez zásob. V `groups.md` – Doplnění při 31–35, „Jak hráč zaútočí“ přepsat na nový stav (Útok na dům = nájezd i v míru, Rozhodnutí plánu 11).
-- [ ] **Step 4:** `npx prettier --write docs/design/groups.md docs/design/war.md docs/design/disasters.md && npm run check:docs` – bez chyb.
-- [ ] **Step 5:** Commit `docs(design): útok na dům – plenění, hromada a zápalné šípy`.
+- [x] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–11 jako „návrh Clauda“ s odkazem na tento plán; Otázky 1–5 jako „čeká na Martina“ s doporučením.
+- [x] **Step 2:** V `war.md` – Kořist: „Jídlo ze zásob… kolik unesou“ přeškrtnout s odkazem na řádky 58–64 (jídlo jen z domů, hromada před domem, ves ji vezme zpět); „domy… se zatím nepálí“ přeškrtnout.
+- [x] **Step 3:** V `disasters.md` – Co shoří doplnit: vypleněný dům shoří bez zásob. V `groups.md` – Doplnění při 31–35, „Jak hráč zaútočí“ přepsat na nový stav (Útok na dům = nájezd i v míru, Rozhodnutí plánu 11).
+- [x] **Step 4:** `npx prettier --write docs/design/groups.md docs/design/war.md docs/design/disasters.md && npm run check:docs` – bez chyb.
+- [x] **Step 5:** Commit `docs(design): útok na dům – plenění, hromada a zápalné šípy`.
+
+Hotovo – odchylky: Otázky 1–5 jsou v `groups.md` zapsané jako návrh Clauda (ne „čeká na Martina“) –
+podle sekce Otázky pro Martina (Martin 9. 12. 2026: „Omg, proč je tohle důležité?“); sekce se jmenuje
+„Útok na dům – rozhodnutí plánu“ a stojí za „Doplnění při 63–64“. V `disasters.md` navíc: zásoby
+domu jsou tytéž, které se vyplení, od 9. 12. 2026 i luštěniny a víno (Úloha 2). Bod 9 cituje
+Martina 9. 12. 2026 („Hodinové zapalování došků je píčovina“) – zapálení bez doby práce podle
+commitu `1e30ed685`.
 
 ---
 
@@ -126,18 +133,36 @@ export function houseStock(
 
 - inbox: `{ kind: 'building-fire'; journeyId; dwellingId; stackKg?; plundered?: true }`; `igniteDwelling(state, day, dwellingId, stackKg, plundered?: boolean)`.
 
-- [ ] **Step 1: Testy `house-stores.test.ts`**
+- [x] **Step 1: Testy `house-stores.test.ts`**
   - `dvorec s rodem pána má většinu masa`: ves s rodem pána ve dvorci (vrstva 0) a 3 chalupami (vrstva 3), maso jen na příděl rodu → `houseShares(...).get(dvorec).meatKg > 0.5`, chalupy obilí víc než dvorec poměrem počtu lidí.
   - `součet podílů je 1`: pro každou `HouseFood` součet přes obydlí `toBeCloseTo(1)`; prázdné obydlí 0.
   - `potravina, kterou dnes nikdo nejí, podle potřeby jídla`: sýr 0 snědený, `cheeseKg` 100 → podíly podle `foodNeedPerDay` obyvatel.
   - `houseStock bez osiva a bez odneseného`: `storesKg` 1000, `reservedSeedKg` 200, jáma zapečetěná 300, `keptGrainKg` 100 → zrno domu = (1000 − 300 − 200 − 100) × podíl.
   - `ves bez obyvatel v domech` → `houseShares` prázdná mapa, `houseStock` nuly.
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/core/__tests__/house-stores.test.ts` – FAIL (modul není).
-- [ ] **Step 3:** `tierMealOn` vytáhnout z `nextDayDiet` (bez změny výsledku panelu – stávající testy summary projdou); `houseShares` a `houseStock` podle Rozhodnutí plánu 3 (obyvatelé = `Person.dwellingId`, vrstva = `split.groupOf`, podíl člověka ve vrstvě = 1 ÷ počet obyvatel domů ve vrstvě).
-- [ ] **Step 4: Testy `fire.test.ts`** – `požár bere zásoby domu podle obyvatel`: hořící dvorec ubere maso podle `houseShares` (ne ÷ počet obydlí); `vypleněný dům shoří bez zásob`: `igniteDwelling(..., plundered true)` → `lostGrainKg` / `lostMeatKg` 0 z toho domu, přeskok na souseda ubere jeho podíl; `poškozený hašením` – podíl × `damage` jako dnes. Upravit dosavadní testy, které počítají s ÷ počet obydlí.
-- [ ] **Step 5:** `burnDown` – ztráta potraviny = Σ přes hořící obydlí (bez `plundered`) `houseShares × zásoba × min(1, damage)`; víno nově také (`wineL`); seno a dílny jako dnes. `plundered` z `building-fire` doručit přes `igniteDwelling` do nového volitelného `disasters.arson.plundered?: number[]` (vedle `dwellingIds`; `arsonToday` ho čte s nimi).
-- [ ] **Step 6:** `npx vitest run packages/game/src/domain/village` a `npm run test:slow` – PASS (zlatý otisk vsi přepsat, jen když ho změnil požár – v commitu uvést).
-- [ ] **Step 7:** `docs/code/village-disasters.md` (požár – zásoby domu), `docs/code/village-core.md` (`tierMealOn`, `houseStock`); commit `feat(game): zásoby domu podle obyvatel – požár i plenění`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/village/core/__tests__/house-stores.test.ts` – FAIL (modul není).
+- [x] **Step 3:** `tierMealOn` vytáhnout z `nextDayDiet` (bez změny výsledku panelu – stávající testy summary projdou); `houseShares` a `houseStock` podle Rozhodnutí plánu 3 (obyvatelé = `Person.dwellingId`, vrstva = `split.groupOf`, podíl člověka ve vrstvě = 1 ÷ počet obyvatel domů ve vrstvě).
+- [x] **Step 4: Testy `fire.test.ts`** – `požár bere zásoby domu podle obyvatel`: hořící dvorec ubere maso podle `houseShares` (ne ÷ počet obydlí); `vypleněný dům shoří bez zásob`: `igniteDwelling(..., plundered true)` → `lostGrainKg` / `lostMeatKg` 0 z toho domu, přeskok na souseda ubere jeho podíl; `poškozený hašením` – podíl × `damage` jako dnes. Upravit dosavadní testy, které počítají s ÷ počet obydlí.
+- [x] **Step 5:** `burnDown` – ztráta potraviny = Σ přes hořící obydlí (bez `plundered`) `houseShares × zásoba × min(1, damage)`; víno nově také (`wineL`); seno a dílny jako dnes. `plundered` z `building-fire` doručit přes `igniteDwelling` do nového volitelného `disasters.arson.plundered?: number[]` (vedle `dwellingIds`; `arsonToday` ho čte s nimi).
+- [x] **Step 6:** `npx vitest run packages/game/src/domain/village` a `npm run test:slow` – PASS (zlatý otisk vsi přepsat, jen když ho změnil požár – v commitu uvést).
+- [x] **Step 7:** `docs/code/village-disasters.md` (požár – zásoby domu), `docs/code/village-core.md` (`tierMealOn`, `houseStock`); commit `feat(game): zásoby domu podle obyvatel – požár i plenění`.
+
+Hotovo – odchylky:
+
+- **Zapálení podle `1e30ed685`** – `igniteDwelling(state, day, dwellingId, plundered = false)` bez
+  `stackKg` a `building-fire` je `{ kind, journeyId, dwellingId, plundered?: true }` (obkládání
+  palivem odebral commit `1e30ed685`; starší událost se slámou a senem dál nic nepoužije).
+- **`tier-meal-on.ts`** exportuje vedle `tierMealOn` i `mealOn` (`split`, `drink`, `meal`,
+  `minimum`, `freshKg`, `caught`) – `nextDayDiet` z něj staví i rozpis nasycení a štěstí, výsledek
+  panelu beze změny.
+- **Požár pálí i luštěniny** (zásoby domu jsou `HouseFood` včetně `legumesKg`; řádek 61 „každá
+  potravina“) – plán zmiňoval jen víno. Kronika `fire` má volitelné `lostLegumesKg` a `lostWineL`
+  (jen nad 0). Seno dál ubývá o podíl shořelých staveb (stohy stojí u staveb).
+- **Nikdo v domech nebydlí** (zakladatelé na staveništi) – požár nebere žádné potraviny (dřív
+  ÷ počet obydlí).
+- **Testy** – „potravina, kterou dnes nikdo nejí“ ověřuje víno vsi bez vína (sýr se jí podle ročního
+  období); vsi v testech jsou bez stád a zásoby z porážky 1. 11. a s 2 kg uzeného (uzené se jí do
+  konce masa – víc by dostali i ostatní). Navíc test události `building-fire` s `plundered`
+  a požáru chalupy (hlavně obilí).
 
 ---
 

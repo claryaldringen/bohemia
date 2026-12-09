@@ -325,9 +325,13 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
   s hašením klesne stav o 1 − 0,5 × účinnost a zřítí se jen na nule). Obyvatelé jdou k příbuzným
   (`evacuationTarget` v `population.ts` – jako rozpad domácnosti, nevejdou-li se, i do plného
   domu; návrh Clauda); každá stavba vázaná na shořelý dům (`Construction.dwellingId` – přestavba,
-  oprava) padá a klády se vrátí. Zásoby (návrh Clauda – zjednodušení): volné zrno
-  (`looseGrainKg`, zrno v jamách přečká), maso, sýr a seno ubydou o podíl shořelých staveb ze
-  všech obydlí; shořelá kovárna odnese podíl uhlí, hřiven a houby, hrnčířství podíl keramiky
+  oprava) padá a klády se vrátí. **Zásoby domu podle obyvatel** (groups.md, řádek 61; od 9. 12.
+  2026, dřív ÷ počet obydlí): volné zrno (`looseGrainKg`, zrno v jamách přečká), luštěniny, maso,
+  sýr a víno ubydou o součet podílů hořících domů (`houseShares` – `docs/code/village-core.md`,
+  zásoby domu; počítá se před zřícením, obyvatelé ještě bydlí doma) × min(1, poškození)
+  (`houseLoss`); vypleněný dům (`disasters.arson.plundered`) shoří bez zásob. Kronika `fire` nese
+  i `lostLegumesKg` a `lostWineL` (jen nad 0). Seno ubude o podíl shořelých staveb ze všech
+  obydlí jako dřív (stohy, níž); shořelá kovárna odnese podíl uhlí, hřiven a houby, hrnčířství podíl keramiky
   (`burnWorkshopStocks`, podíl = 1 ÷ počet dílen řemesla; milíř stojí venku, uhlíř o nic nepřijde).
   Poslední stojící obydlí vsi se nezboří (zůstane se stavem 0,1). Nikdo neumírá.
   **Žádná automatická přestavba** (Martin 27. 10. 2026: „dům musí postavit hráč“): vyhořelý dům
@@ -341,13 +345,17 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
 - **Testy** – `fire.test.ts`: násobky šance, četnost ≈ 6–9 % ročně u 15 domů, pásma přeskoku
   (5 m ≈ 70 %, 10 m ≈ 40 %, 15 m nic), řetěz, strom a sad půlí, hašení, zásoby a jámy, lidé,
   ochrana 5 let, ves bez počasí, dopočet po kouscích, zásoby dílen, ruina a nový dům hráče,
-  365 dní po požáru bez výjimky, nezávislý los dvojice.
+  365 dní po požáru bez výjimky, nezávislý los dvojice; zásoby domu podle obyvatel (dvorec maso
+  a víno, chalupa obilí), vypleněný dům bez zásob, přeskok na souseda s jeho podílem;
+  `house-stores.test.ts` – podíly a zásoby domu.
 
 ### Zapálení nepřítelem (groups.md – Rozhodnutí Martina 34)
 
 - **Událost** `building-fire` (`inbox.ts`; výprava – `journey-burn.ts`) → `igniteDwelling(state,
-day, dwellingId)`: zapíše `disasters.arson` (`{ day, dwellingIds }`); došky muži zapálí hned, nic
-  ze vsi neberou. Starší událost (do 9. 12. 2026) může nést slámu a seno nanesené ke srubu – nepoužije
+day, dwellingId, plundered)`: zapíše `disasters.arson` (`{ day, dwellingIds, plundered? }`); došky
+  muži zapálí hned, nic ze vsi neberou. `plundered: true` (dům napřed vyplenili – groups.md, řádky
+  59 a 64) přidá obydlí do `arson.plundered` – `burnDown` mu zásoby nepočítá (ves o ně přišla
+  plením), soused, na kterého oheň přeskočí, shoří se svým podílem. Starší událost (do 9. 12. 2026) může nést slámu a seno nanesené ke srubu – nepoužije
   se, stoh zůstane. Idempotentní pro týž den a obydlí.
 - **Požár** – `fireDay` téhož dne (`arsonToday`) jede jako vynucený: přebije los, ochranu nové vsi
   i ves bez počasí; další zapálená obydlí téhož dne šíří oheň také (`spreadFire` od každého).
