@@ -507,6 +507,12 @@ export interface JourneyBurn {
    * Úloha 7) – nikdo ho nevyplenil, shořel se zásobami. Chybí – zapálil ho muž u domu.
    */
   arrows?: true;
+  /**
+   * Kde dům stojí (mapa, střed a dveře – `houseDoor`; jen u vypleněného domu) – pohled ho dává scéně
+   * do vzplanutí domu (`plunderingAt`, `arrowsAt`; plán 2026-12-09-house-plunder, Úloha 9). Chybí –
+   * starší bod.
+   */
+  at?: { cell: GridCell; house: Pos; door?: Pos };
 }
 
 /**

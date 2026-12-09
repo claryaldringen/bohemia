@@ -3,6 +3,7 @@ import { sameCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { arrowStep } from './journey-arrows';
 import { endAttack, mannedGroups } from './journey-fight';
+import { houseDoor } from './journey-inside';
 import { houseFood, houseReachable, plunderersIn, plunderHouse } from './journey-plunder';
 import { approachVillage, villageTargetOf } from './journey-raid';
 import { atSite, menAtSite } from './journey-site';
@@ -81,7 +82,7 @@ export function approachBuilding(
     if (plunderersIn(s, at).length === 0) return;
     left = plunderHouse(s, t, at, ctx, out).left;
   }
-  light(s, t, job, out, left);
+  light(s, t, job, out, left, false, houseDoor(s, t.villageId, t.dwellingId, ctx, t.cell));
   endAttack(s, p, out);
 }
 
@@ -149,7 +150,8 @@ function buildingStands(s: JourneyState, t: BuildingTarget, ctx: TickContext): b
  * Zapálení stavby cíle `t` v den výpravy: `litDay` (rozdělaná práce ze staršího bodu `job` se jen
  * označí), jinak nový záznam; útok na rod vsi tu není – válku začal nájezd (`openRaidAt`) nebo
  * začátek staré práce. Ves dostane `building-fire` na následující den; `left` – dům je vypleněný,
- * shoří s tím, co v něm zůstalo, ne s podílem podle obyvatel (`igniteDwelling`).
+ * shoří s tím, co v něm zůstalo, ne s podílem podle obyvatel (`igniteDwelling`). Záznam si pamatuje,
+ * kde dům stojí (`at` – střed a dveře `door`; pohled do vzplanutí – Úloha 9).
  */
 function light(
   s: JourneyState,
@@ -158,14 +160,23 @@ function light(
   out: TickOut,
   left?: HouseStock,
   arrows = false,
+  door?: Pos | null,
 ): void {
-  if (job) job.litDay = s.day;
-  else {
+  const at = {
+    cell: { ...t.cell },
+    house: { x: t.pos.x, z: t.pos.z },
+    ...(door ? { door: { x: door.x, z: door.z } } : {}),
+  };
+  if (job) {
+    job.litDay = s.day;
+    job.at = at;
+  } else {
     (s.burns ??= []).push({
       villageId: t.villageId,
       dwellingId: t.dwellingId,
       litDay: s.day,
       ...(arrows ? { arrows: true as const } : {}),
+      at,
     });
   }
   out.events.push({

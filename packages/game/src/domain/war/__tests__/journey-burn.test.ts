@@ -155,7 +155,9 @@ describe('útok skupiny na dřevěnou stavbu', () => {
       left: NOTHING,
     });
     // žádná rozdělaná práce – jen záznam, kdy stavba chytla
-    expect(r.state.burns).toEqual([{ villageId: 'knezice', dwellingId: 7, litDay: fire!.day - 1 }]);
+    expect(r.state.burns).toMatchObject([
+      { villageId: 'knezice', dwellingId: 7, litDay: fire!.day - 1 },
+    ]);
     expect(r.attacks).toEqual([{ defenderHouseId: 'h2', day: expect.any(Number) }]);
     expect(fires(r)).toHaveLength(1);
     // útok skončil, skupina u stavby už nezapaluje
@@ -182,7 +184,9 @@ describe('útok skupiny na dřevěnou stavbu', () => {
         left: NOTHING,
       });
       expect(fire?.day).toBe(r.state.day + 1);
-      expect(r.state.burns).toEqual([{ villageId: 'knezice', dwellingId: 7, litDay: r.state.day }]);
+      expect(r.state.burns).toMatchObject([
+        { villageId: 'knezice', dwellingId: 7, litDay: r.state.day },
+      ]);
       // válku začal nájezd – zapálení útok nepočítá znovu
       expect(r.attacks).toEqual([]);
       expect(r.state.parties[0]!.attack).toBeUndefined();

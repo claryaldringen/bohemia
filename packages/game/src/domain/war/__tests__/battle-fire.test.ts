@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, Person, VillageState } from '../../village/types';
-import { shutInFort } from '../battle-fire';
+import { arrowRefusal, shutInFort } from '../battle-fire';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { BuildingTarget, JourneyState } from '../journey-types';
@@ -26,6 +26,19 @@ describe('dům za hradbou', () => {
     expect(shutInFort(gated, b, { x: 200, z: 0 })).toBe(false);
     expect(shutInFort(field([palisade(false)]), b, { x: 0, z: 0 })).toBe(true);
     expect(shutInFort(field([]), b, { x: 0, z: 0 })).toBe(false);
+  });
+
+  it('důvod u kurzoru bez střelce: dům uvnitř hradby a vůdce venku – za hradbou, jinak za vodou', () => {
+    const forts = field([palisade(false)]).forts;
+    expect(arrowRefusal(forts, { x: 200, z: 0 }, { x: 0, z: 0 })).toBe(
+      'Dům je za hradbou a nikdo nemá luk.',
+    );
+    expect(arrowRefusal(forts, { x: 2, z: 0 }, { x: 0, z: 0 })).toBe(
+      'Dům je za vodou a nikdo nemá luk.',
+    );
+    expect(arrowRefusal([], { x: 200, z: 0 }, { x: 0, z: 0 })).toBe(
+      'Dům je za vodou a nikdo nemá luk.',
+    );
   });
 
   it('střelec s cílem dům jde na místo střelby a na lidi nestřílí; bez cíle střílí', () => {
@@ -165,7 +178,13 @@ describe('zápalné šípy v boji nájezdu', () => {
     const r = untilFire([1], 3000);
     expect(r.inBattle).toBe(true);
     expect(r.state.burns).toEqual([
-      { villageId: 'knezice', dwellingId: 7, litDay: r.state.day, arrows: true },
+      {
+        villageId: 'knezice',
+        dwellingId: 7,
+        litDay: r.state.day,
+        arrows: true,
+        at: { cell: CELL, house: { x: 0, z: 0 } },
+      },
     ]);
     const [fire] = fires(r);
     expect(fire?.body).toMatchObject({ kind: 'building-fire', journeyId: 'j1', dwellingId: 7 });

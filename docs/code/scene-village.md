@@ -1052,6 +1052,9 @@ Kdo a kdy kuje, určuje jádro (`shoeingDay` → `SceneLabor.shoeing`); scéna j
 ## Požár a řetěz s vědry (disasters.md – Požár, Hašení – řetěz s vědry; P13)
 
 Data `SceneVillage.fire` jen v den požáru – [village-disasters.md – Scéna – požár](village-disasters.md).
+Dům zapálený nepřítelem hoří ve vsi až den po zapálení (událost `building-fire`); do té doby u něj
+útočníci nosí kořist ke dveřím a zpět nebo na něj střílí zápalné šípy – jen scéna výpravy
+([journey.md – Útok skupiny na stavbu](journey.md), `plunderRun`, `shootFireArrows`).
 
 - **Plameny** – oheň pálení paseky (`clearing-fire-renderer.ts`) s jiným druhem ohně (`FireKind`
   – rozvrh, tvar, kapacita, jméno správce, den světa): `houseFireKind` v `house-fire.ts`, druhá

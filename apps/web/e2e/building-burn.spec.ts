@@ -4,7 +4,14 @@ import { test, expect, type Page } from '@playwright/test';
 import type { ExpeditionView, JourneyState } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
-import { placeJourney, screenOf, sendLord, villageWithMen } from './journey-helpers';
+import {
+  addVillagers,
+  placeJourney,
+  screenOf,
+  selectPeople,
+  sendSelected,
+  villageWithMen,
+} from './journey-helpers';
 import {
   changeVillageStateById,
   found,
@@ -193,7 +200,13 @@ test('Útok na zemnici cizí vsi: muži ji zapálí, výprava ji vidí hořet, v
   );
   const cellB = await cellOf(seatB.settlementId);
 
-  await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
+  // Útok na dům je nájezd na ves (plán 2026-12-09-house-plunder – Úloha 4): vojvoda, jeho muži
+  // a dva vesničané – ves B (vojvoda a čtyři synové) před takovou skupinou uteče jako v
+  // group-raid.spec.ts, nájezd skončí vyhraný a dům se plení a zapaluje
+  const villagersA = await addVillagers(A.seat.settlementId, 2);
+  await pollVillage(a);
+  await selectPeople(a, [A.lordId, ...A.menIds, ...villagersA]);
+  await sendSelected(a, { x: A.dwelling.x + 45, z: A.dwelling.z });
   const start = { x: dwellingB.x + 40, z: dwellingB.z };
   await expect
     .poll(

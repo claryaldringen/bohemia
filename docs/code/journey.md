@@ -2170,11 +2170,34 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 - **Pohled** – `buildingBurnAt` (`PartyView.groups[].lighting`, `ExpeditionVisitor.groups[].lighting`):
   hlouček u stavby po vyhraném nájezdu (`raided`, nebo rozdělaná práce staršího bodu), kterou výprava
   ještě nezapálila (došel v tomto taktu, nebo bojuje); před nájezdem nic.
+- **Pohled – plenění a šípy** (plán 2026-12-09-house-plunder – Úloha 9) – záznam `burns` si při
+  zapálení pamatuje, kde dům stojí (`JourneyBurn.at` – mapa, střed, u vypleněného domu i dveře
+  `houseDoor` s mapou cíle); starší záznam bez `at` nic neukazuje. `plunderingAt`
+  (`journey-plunder.ts` → `groups[].plundering` – dveře a střed): záznam z dneška bez šípů, hlouček
+  do `WAR.burn.reachM` od domu a má nosiče (`plunderersIn`); `arrowsAt` (`journey-arrows.ts` →
+  `groups[].arrows` – střed domu a počet střelců): záznam z dneška s `arrows`, hlouček v dostřelu
+  (`inBowRange`) se střelcem (`archersOf`). Oboje do konce dne zapálení – ves dostane
+  `building-fire` druhý den a dům pak hoří ve scéně vsi; hra cesty dovnitř a ven ani výstřely
+  nepočítá, jsou jen animace. V obou pohledech (`expedition-view.ts`, `journey-view.ts` – i cizí
+  skupina u domu hráče). Šípy v boji nájezdu (dům za hradbou) scéna nekreslí – boj kreslí bojovníky,
+  ne hloučky.
 - **Web** – Útok na dům (`buildingAttackTarget` v `journey-orders.ts`): obydlí cizí vsi tlačítkem
   Útok kdykoli (v míru nájezd začne válku), pravým tlačítkem za války (plán 2026-12-09-house-plunder
   – Rozhodnutí plánu 11); vstup `parseAttack` s `dwellingId`.
   Scéna: podpalovači v kruhu kolem stavby (`lightFormation` v `journey-riders.ts`, klip `seed`,
-  `LIGHT_FRONT_MEN`); cizí mapa kreslí obydlí s `burning` jako požár (`seenVillageOf` –
+  `LIGHT_FRONT_MEN`); u vypleněného domu (`SceneJourney.plundering`, `plunderOf` v
+  `lib/journey-view.ts`) hlouček stojí čelem k domu a nejvýš `PLUNDER_RUNNERS` pěších nezraněných
+  mužů chodí ke dveřím, chvíli stojí ve dveřích a vrátí se s nákladem (`plunderRun` – klip `carry`,
+  každý v jiné fázi, poloha jen z času); střelci (`SceneJourney.arrows` – muži rodu `look: 'line'`,
+  doplnění dalšími muži do počtu z pohledu) natahují a pouští luk (`shootFireArrows` – `bow-draw`,
+  `bow-release`) a zápalné šípy letí obloukem na střechu (`fireArrowShots` v `battle-fx.ts`, druh
+  `fire-arrow`, `ROOF_LIFT_M`; army-renderer – dřík a svítící plamen na hrotu `FLAME_AHEAD_M`).
+  `JourneyGlide.at` vrací i `shots`; obojí bez stavu; při omezeném pohybu jeden snímek (nosiči
+  střídavě ve dveřích a s nákladem v půli cesty – `plunderRun` `still`, střelci s nataženým lukem,
+  šípy nelétají). Důvod u kurzoru bez
+  střelce: `verifyBuilding` – `arrowRefusal` (`battle-fire.ts`): dům uvnitř opevnění vsi a vůdce
+  venku „Dům je za hradbou a nikdo nemá luk.“, jinak „Dům je za vodou a nikdo nemá luk.“ (chyba
+  rozkazu u kurzoru – `showError`). Cizí mapa kreslí obydlí s `burning` jako požár (`seenVillageOf` –
   `SceneVillage.fire`, klíč `seenSceneKey` s `~burning`); ves vlastníka bere `wrecks` návštěvníků
   (`wrecksOf`, `withWrecks` v `lib/journey-wrecks.ts`, `LandscapeScene.setJourneyWrecks`) – most
   zbytky pilot, obydlí hoří ode dne zapálení (požár z kroniky vsi má přednost). Kronika
@@ -2188,7 +2211,12 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   (zapálení nepřítelem), web `journey-wrecks.test.ts`, `journey-riders.test.ts`,
   `journey-orders.test.ts`, `expedition-input.test.ts`, `village-notices.test.ts`; e2e
   `building-burn.spec.ts` (práci zrychlí zápisem `burns[].done` jako `bridge-attack.spec.ts` –
-  v e2e by vojvoda sám došky zapaloval 12 minut).
+  v e2e by vojvoda sám došky zapaloval 12 minut); pohled a scéna plenění a šípů –
+  `journey-plunder.test.ts` a `journey-arrows.test.ts` (`plunderingAt`, `arrowsAt`, `at`),
+  `battle-fire.test.ts` (`arrowRefusal`), `journey-view.test.ts` (hostitel vidí plenění i střelce),
+  web `journey-riders.test.ts` (nosiči, střelci), `battle-fx.test.ts` (`fireArrowShots`); e2e
+  `house-plunder.spec.ts` (projekt `worker` – po vyhraném nájezdu dům vypleněn a zapálen, kořist ve
+  výpravě, muži s nákladem ve scéně, kronika vsi „Nepřítel vyplenil dům.“ a požár).
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

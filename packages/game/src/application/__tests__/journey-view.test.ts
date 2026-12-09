@@ -147,6 +147,46 @@ describe('expeditionVisitorsOn', () => {
     ]);
   });
 
+  it('plenění a zápalné šípy (plán 2026-12-09-house-plunder – Úloha 9): hostitel vidí muže u dveří i střelce', async () => {
+    const w = await twoParties();
+    const cell = { x: 1, y: 0 };
+    patch(w.journeys, w.id, (s) => {
+      s.burns = [
+        {
+          villageId: w.hostId,
+          dwellingId: 1,
+          litDay: s.day,
+          at: { cell, house: { x: 45, z: 0 }, door: { x: 45, z: 8 } },
+        },
+      ];
+    });
+    const plunder = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    expect(plunder[0]!.groups).toEqual([
+      {
+        id: 0,
+        pos: { x: 40, z: 0 },
+        goal: null,
+        plundering: { door: { x: 45, z: 8 }, house: { x: 45, z: 0 } },
+      },
+    ]);
+    patch(w.journeys, w.id, (s) => {
+      s.burns = [
+        {
+          villageId: w.hostId,
+          dwellingId: 1,
+          litDay: s.day,
+          arrows: true,
+          at: { cell, house: { x: 80, z: 0 } },
+        },
+      ];
+      for (const m of s.members) m.line = true;
+    });
+    const shot = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    expect(shot[0]!.groups).toEqual([
+      { id: 0, pos: { x: 40, z: 0 }, goal: null, arrows: { house: { x: 80, z: 0 }, archers: 1 } },
+    ]);
+  });
+
   it('vlastní skupina je vidět vždy i s cílem; ve výsledku jen hloučky na této mapě', async () => {
     const w = await twoParties();
     patch(w.journeys, w.id, (s) => {

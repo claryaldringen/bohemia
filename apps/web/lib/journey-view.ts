@@ -344,6 +344,34 @@ function lookOf(m: { female: boolean; child: boolean }, line: boolean): JourneyL
   return line ? 'line' : 'man';
 }
 
+/**
+ * Plenění a zápalné šípy hloučku pro scénu (plán 2026-12-09-house-plunder – Úlohy 10–11): dveře
+ * a střed vypleněného domu, střed domu a počet střelců; jinak nic.
+ */
+function plunderOf(g: {
+  plundering?: { door: Pos; house: Pos };
+  arrows?: { house: Pos; archers: number };
+}): Pick<SceneJourney, 'plundering' | 'arrows'> {
+  return {
+    ...(g.plundering
+      ? {
+          plundering: {
+            door: { x: g.plundering.door.x, z: g.plundering.door.z },
+            house: { x: g.plundering.house.x, z: g.plundering.house.z },
+          },
+        }
+      : {}),
+    ...(g.arrows
+      ? {
+          arrows: {
+            house: { x: g.arrows.house.x, z: g.arrows.house.z },
+            archers: g.arrows.archers,
+          },
+        }
+      : {}),
+  };
+}
+
 /** Klíč hloučku ve scéně – jeden `SceneJourney` na hlouček. */
 export const sceneJourneyKey = (journeyId: string, groupId: number): string =>
   `${journeyId}:${groupId}`;
@@ -490,6 +518,8 @@ export function sceneJourneysOf(input: {
           ...(g.cutting ? { cutting: { pos: { x: g.cutting.x, z: g.cutting.z } } } : {}),
           // muži zapalují stavbu (groups.md – 31–35)
           ...(g.lighting ? { lighting: { x: g.lighting.x, z: g.lighting.z } } : {}),
+          // muži u vypleněného domu a zápalné šípy (plán 2026-12-09-house-plunder – Úlohy 10–11)
+          ...plunderOf(g),
           ...groupCarts(party, g.id),
           // stádo a odvedení výpravy za hloučkem prvního nosiče (Úloha B4c)
           ...(view.herd?.group === g.id
@@ -540,6 +570,7 @@ export function sceneJourneysOf(input: {
         ...(g.patrol ? { patrol: structuredClone(g.patrol) } : {}),
         ...(g.cutting ? { cutting: { pos: { x: g.cutting.x, z: g.cutting.z } } } : {}),
         ...(g.lighting ? { lighting: { x: g.lighting.x, z: g.lighting.z } } : {}),
+        ...plunderOf(g),
         ...(v.atWar ? { atWar: true as const } : {}),
         // kusy dobytka – i cizí stádo bez pasáka (groups.md, řádky 49 a 54); vybrat nejdou
         ...(g.animals ? { animals: g.animals.map((species) => ({ id: null, species })) } : {}),

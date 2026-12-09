@@ -1,6 +1,6 @@
 import { dwellingGatePoint } from '../village/paths/network-grid';
 import { isLineMan } from '../village/people/dynasty';
-import { sameCell } from '../village/people/world-grid';
+import { sameCell, type GridCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
 import { standingGroup } from './journey-captives';
@@ -86,20 +86,20 @@ export function sameInside(
  * Dveře domu `dwellingId` vsi `villageId` v den výpravy – brána obydlí, odkud vychází síť pěšin
  * (`dwellingGatePoint`: kus před koncem šíje, na pozemku před brankou), ne střed domu; ke dveřím se
  * při Vejít jde a na dveře se vyjde. Dům není (shořel, zbořen) nebo ves zanikla – null; ves či mapa
- * vsi ještě nenačtená – `MissingData`.
+ * vsi ještě nenačtená – `MissingData`. `cell` – mapa vsi (cizí ves; chybí – domov výpravy `homeOf`).
  */
 export function houseDoor(
   s: Pick<JourneyState, 'day' | 'home' | 'homes'>,
   villageId: string,
   dwellingId: number,
   ctx: TickContext,
+  cell: GridCell = homeOf(s, villageId).cell,
 ): Pos | null {
   if (ctx.world.villageGone?.(villageId) === true) return null;
   const village = ctx.world.villageAt(villageId, s.day);
   if (village === null) throw new MissingData([], [villageId]);
   const d = village.dwellings.find((x) => x.id === dwellingId);
   if (!d) return null;
-  const cell = homeOf(s, villageId).cell;
   const map = ctx.world.landscapeOf(cell);
   if (map === null) throw new MissingData([{ ...cell }], []);
   const gate = dwellingGatePoint(map.landscape, {

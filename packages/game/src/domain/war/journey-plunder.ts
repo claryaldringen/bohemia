@@ -4,9 +4,12 @@ import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { journeyCarts } from './journey-carts';
 import { isCaptive } from './journey-homes';
 import { roomOf } from './journey-raid';
-import type { BuildingTarget, JourneyMember, JourneyState } from './journey-types';
+import { sameCell } from '../village/people/world-grid';
+import type { BuildingTarget, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
 import { marchReachable } from './march';
 import type { MarchGrid, Pos } from './march-grid';
+import { dist2 } from './orders';
+import { WAR } from './rules-war';
 
 // Vyplenění domu (groups.md – řádky 61–64; plán 2026-12-09-house-plunder – Úloha 5). Martin
 // 9. 12. 2026: „Podle mě se tím vynášením z domu moc zabýváš a zbytečně za tím hledáš nějakou
@@ -141,4 +144,22 @@ export function loadFood(s: JourneyState, food: HouseStock, groups: readonly num
   }
   s.lootFood = mix;
   return loaded;
+}
+
+/**
+ * Dům, který lidé hloučku `g` dnes vyplenili a zapálili (pohled pro scénu – plán
+ * 2026-12-09-house-plunder, Úloha 9): záznam `burns` z dneška bez šípů se dveřmi (`at.door`),
+ * hlouček stojí u domu (do `WAR.burn.reachM` od středu) a má kdo nese (`plunderersIn`). Hra cesty
+ * dovnitř a ven nepočítá – scéna do vzplanutí domu (ves dostane `building-fire` druhý den) ukazuje, jak
+ * muži chodí ke dveřím a zpět. Jinak null.
+ */
+export function plunderingAt(s: JourneyState, g: JourneyGroup): { door: Pos; house: Pos } | null {
+  const reach2 = WAR.burn.reachM * WAR.burn.reachM;
+  for (const b of s.burns ?? []) {
+    const at = b.at;
+    if (b.litDay !== s.day || b.arrows || !at?.door || !sameCell(at.cell, g.cell)) continue;
+    if (dist2(g.pos, at.house) > reach2 || plunderersIn(s, [g.id]).length === 0) continue;
+    return { door: { ...at.door }, house: { ...at.house } };
+  }
+  return null;
 }

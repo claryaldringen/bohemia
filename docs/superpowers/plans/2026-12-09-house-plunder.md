@@ -519,9 +519,24 @@ export function arrowsAt(s: JourneyState, g: JourneyGroup): Pos | null;
 export function journeyPiles(s: JourneyState, villageId: string): PileView[];
 ```
 
-- [ ] **Step 1: Testy** – vlastní výprava vidí `piles` a `plundering`; vlastník vsi (`expeditionVisitorsOn`) vidí hromady u svých domů i bez dohledu (jako `wrecks`); cizí výprava hromady nevidí; střelci `arrows`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Rozkazy a pohled), commit `feat(game): pohled na plenění, hromady a šípy`.
+- [x] **Step 1: Testy** – vlastní výprava vidí `piles` a `plundering`; vlastník vsi (`expeditionVisitorsOn`) vidí hromady u svých domů i bez dohledu (jako `wrecks`); cizí výprava hromady nevidí; střelci `arrows`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Rozkazy a pohled), commit `feat(game): pohled na plenění, hromady a šípy`.
+
+Hotovo – odchylky (jeden commit s Úlohami 10–11 – `feat(web): plenění a zápalné šípy ve scéně`):
+
+- **Bez hromad** (Úloha 6 odpadla – Martin 9. 12. 2026): `PileView`, `journeyPiles` ani
+  `ExpeditionView.piles` nejsou. Plenění i zapálení je v jednom taktu a útok hned skončí – pohled
+  proto nečte cíl útoku, ale záznam `burns`: `JourneyBurn.at` (nová volitelná část – mapa, střed domu,
+  u vypleněného domu i dveře `houseDoor`, který dostal volitelnou mapu `cell`) zapíše zapálení.
+- **`plunderingAt(s, g)`** (`journey-plunder.ts`) – `{ door, house }`, když hlouček stojí do
+  `WAR.burn.reachM` od domu, který výprava dnes vyplenila a zapálila (bez `arrows`), a má nosiče;
+  **`arrowsAt(s, g)`** (`journey-arrows.ts`) – `{ house, archers }` (počet střelců hloučku), stojí-li
+  hlouček v dostřelu domu, který dnes zapálily šípy. Obojí jen do konce dne zapálení (pak dům hoří ve
+  vsi). Pohled `PartyView.groups[]` i `ExpeditionVisitor.groups[]` (`plundering`, `arrows`).
+- **Testy** – `journey-plunder.test.ts`, `journey-arrows.test.ts` (pohled), `journey-view.test.ts`
+  (hostitel vidí muže u dveří i střelce); dosavadní testy `burns` porovnávají s `at` (nebo
+  `toMatchObject`).
 
 ---
 
@@ -534,10 +549,31 @@ export function journeyPiles(s: JourneyState, villageId: string): PileView[];
 - Create: `apps/web/e2e/house-plunder.spec.ts` (projekt `worker`)
 - Test: `apps/web/lib/scene/__tests__/journey-riders.test.ts`, `journey-orders.test.ts`, `apps/web/lib/__tests__/expedition-input.test.ts`, `village-notices.test.ts`
 
-- [ ] **Step 1: Unit testy** – `plunderFormation`: polovina mužů jde ke dveřím, polovina zpět s nákladem, poloha podle času taktu (deterministicky ze `seed`); `pileClick` → `{ kind: 'load', pileId }`; `parseLoad`; kronika a upozornění.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (kreslit jen při změně – hromada se mění s pohledem, chůze nosičů v `animate()` taktem `WATER_FPS`).
-- [ ] **Step 4:** e2e `house-plunder.spec.ts` – Útok na dům cizí vsi bez obránců → muži nosí (hromada roste – zrychlit zápisem `plunders[].stock` jako `building-burn.spec.ts` zapisuje `burns[].done`), dům hoří, hromada leží; Naložit vozem – hromada menší; Domů – ves má hromadu zpět v zásobách. `npm run test:e2e` – PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Web, Scéna cizí mapy), `docs/code/scene-village.md`, `docs/code/web-ui.md`; snímek na konci menší; commit `feat(web): plenění domu ve scéně – nosiči a hromada`.
+- [x] **Step 1: Unit testy** – `plunderFormation`: polovina mužů jde ke dveřím, polovina zpět s nákladem, poloha podle času taktu (deterministicky ze `seed`); `pileClick` → `{ kind: 'load', pileId }`; `parseLoad`; kronika a upozornění.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (kreslit jen při změně – hromada se mění s pohledem, chůze nosičů v `animate()` taktem `WATER_FPS`).
+- [x] **Step 4:** e2e `house-plunder.spec.ts` – Útok na dům cizí vsi bez obránců → muži nosí (hromada roste – zrychlit zápisem `plunders[].stock` jako `building-burn.spec.ts` zapisuje `burns[].done`), dům hoří, hromada leží; Naložit vozem – hromada menší; Domů – ves má hromadu zpět v zásobách. `npm run test:e2e` – PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Web, Scéna cizí mapy), `docs/code/scene-village.md`, `docs/code/web-ui.md`; snímek na konci menší; commit `feat(web): plenění domu ve scéně – nosiči a hromada`.
+
+Hotovo – odchylky:
+
+- **Bez hromady a Naložit** (Martin 9. 12. 2026) – `loot-piles.ts`, `pileClick`, `parseLoad` ani
+  hromady návštěvníků nejsou; kronika „Nepřítel vyplenil dům.“ už byla z Úlohy 3.
+- **Nosiči jen jako animace** (Martin 9. 12. 2026: chození dovnitř a ven je jen animace) –
+  `plunderRun` (`journey-riders.ts`): hlouček u vypleněného domu stojí čelem k domu, nejvýš
+  `PLUNDER_RUNNERS` (3, návrh Clauda – „pár mužů“) pěších nezraněných mužů jde ke dveřím, chvíli
+  stojí ve dveřích, vrátí se s nákladem (klip `carry`) a chvíli stojí; každý v jiné fázi, poloha jen
+  z výkonového času (bez stavu, žádný `seed`). Hraje do vzplanutí domu (konec dne zapálení). Volá ho
+  `JourneyGlide.at` (scéna kreslí v taktu animací, dokud stojí postavy); při omezeném pohybu jeden
+  snímek – nosiči střídavě ve dveřích a s nákladem v půli cesty (`still`), střelci s nataženým lukem.
+- **e2e** `house-plunder.spec.ts` – Útok tlačítkem na dům B ve válce (zápisem, jako
+  `building-burn.spec.ts`), po vyhraném nájezdu `house-plunder` i `building-fire`; worker se zastaví
+  v den zapálení – výprava nese kořist (`lootKg`, `lootFood`), `burns[].at` s dveřmi, ve scéně muž
+  s nákladem (`journeyScene` – `work: 'carry'`); události se přesunou na poslední den vsi a ves B
+  má v kronice vyplenění i požár od nepřítele. Ves B má zrno nad osivo (`storesKg` zápisem – osivo
+  nové vsi je přes tunu a plenění ho nebere).
+- **`building-burn.spec.ts` opravený** – od Úlohy 4 je Útok na dům nájezd a vojvoda sám ho proti vsi
+  B (vojvoda a čtyři synové) prohrál (zajetí), útok na stavbu tak nikdy nezačal. Obě e2e teď vyšlou
+  vojvodu s muži a dvěma vesničany jako `group-raid.spec.ts` – ves B uteče, nájezd je vyhraný.
 
 ---
 
@@ -549,9 +585,26 @@ export function journeyPiles(s: JourneyState, villageId: string): PileView[];
 - Modify: `apps/web/e2e/house-plunder.spec.ts` (dům za řekou – šípy)
 - Test: `apps/web/lib/scene/__tests__/battle-fx.test.ts`, `journey-riders.test.ts`
 
-- [ ] **Step 1:** Unit testy – `fire-arrow` let jako `arrow`, s plamenem; střelci bez `arrows` nestřílí.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** unit + e2e (dům za řekou: Útok s mužem rodu → šípy a požár; bez něj důvod u kurzoru) – PASS.
-- [ ] **Step 5:** `docs/code/journey.md`, `docs/code/web-ui.md`; commit `feat(web): zápalné šípy ve scéně`.
+- [x] **Step 1:** Unit testy – `fire-arrow` let jako `arrow`, s plamenem; střelci bez `arrows` nestřílí.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** unit + e2e (dům za řekou: Útok s mužem rodu → šípy a požár; bez něj důvod u kurzoru) – PASS.
+- [x] **Step 5:** `docs/code/journey.md`, `docs/code/web-ui.md`; commit `feat(web): zápalné šípy ve scéně`.
+
+Hotovo – odchylky:
+
+- **Šípy bez stavu** – `fireArrowShots` (`battle-fx.ts`): každý střelec po `WAR.combat.bowSeconds`
+  (posun podle klíče), let rychlostí `ARROW_M_S` obloukem jako šíp na střechu (`ROOF_LIFT_M` 2,5 m,
+  rozptyl 1,5 m – návrh Clauda); `fireArrowReleased` – klip `bow-release` 0,6 s po výstřelu, jinak
+  `bow-draw`. `shootFireArrows` (`journey-riders.ts`) vybere střelce hloučku (muži rodu `look: 'line'`,
+  doplnění dalšími muži do počtu z pohledu – vzhled `line` je u cizích jen přibližný). army-renderer
+  kreslí dřík jako šíp a na hrotu svítící plamen (`FLAME_AHEAD_M`, bez světla scény).
+- **Šípy v boji nájezdu** (dům za hradbou, Úloha 8) scéna nekreslí – boj kreslí bojovníky, ne
+  hloučky; dům chytne podle hry.
+- **Důvod u kurzoru** – server (`verifyBuilding` – `arrowRefusal` v `battle-fire.ts`): dům uvnitř
+  opevnění vsi (`battleForts`, `withinWalls`) a vůdce venku – „Dům je za hradbou a nikdo nemá luk.“,
+  jinak „Dům je za vodou a nikdo nemá luk.“; chybu rozkazu ukáže kurzor (`showError`) – v
+  `use-expedition-orders.ts` změna netřeba.
+- **e2e bez šípů** – krajina e2e řeku bez brodu u vsi nemá (šípy a důvody hlídají unit testy:
+  `journey-arrows.test.ts`, `battle-fire.test.ts`, `expedition-bridge.test.ts`).
 
 ---
 

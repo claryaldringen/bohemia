@@ -79,8 +79,11 @@ export interface E2EHooks {
       look: 'line' | 'man' | 'woman' | 'child';
       led: boolean;
       speed: number;
-      /** Seká pilíř mostu (klip sekery). */
-      work?: 'fell' | 'seed';
+      /**
+       * Seká pilíř mostu (klip sekery), podpaluje stavbu, nese kořist z vypleněného domu (`carry`),
+       * střílí zápalné šípy (`bow-draw`, `bow-release`).
+       */
+      work?: 'fell' | 'seed' | 'carry' | 'bow-draw' | 'bow-release';
       /** Zajatec s pouty nad hlavou (`RiderPose.captive`); `villageId` – jeho ves. */
       captive?: true;
       villageId?: string;

@@ -113,3 +113,20 @@ export function arrowStep(
   }
   return going ? 'going' : 'none';
 }
+
+/**
+ * Dům, na který střelci hloučku `g` dnes vystřelili zápalné šípy (pohled pro scénu – plán
+ * 2026-12-09-house-plunder, Úloha 9): záznam `burns` z dneška s `arrows` na mapě hloučku, hlouček
+ * stojí v dostřelu (`inBowRange`) a má střelce (`archersOf`). Scéna do vzplanutí domu (druhý den) kreslí
+ * šípy s plamenem obloukem k domu. Střed domu a počet střelců; jinak null.
+ */
+export function arrowsAt(s: JourneyState, g: JourneyGroup): { house: Pos; archers: number } | null {
+  for (const b of s.burns ?? []) {
+    const at = b.at;
+    if (b.litDay !== s.day || !b.arrows || !at || !sameCell(at.cell, g.cell)) continue;
+    if (!inBowRange(g.pos, at.house)) continue;
+    const archers = archersOf(s, new Set([g.id])).length;
+    if (archers > 0) return { house: { ...at.house }, archers };
+  }
+  return null;
+}

@@ -1372,6 +1372,14 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   Osedlat, Stráž ani Útok zajatec nemá. Tlačítko Útok vlastních lidí a klik na vlastního zajatce ho
   zabije (cíl `{ captive }`; kurzor Útoku jako nad nepřítelem). Tlačítka Pobít / Odvést / Nechat
   zrušena – vzdaný je zajatec.
+- **Útok na dům – důvod u kurzoru a scéna** (plán 2026-12-09-house-plunder – Úlohy 10–11;
+  journey.md – Útok skupiny na stavbu): k domu, ke kterému vůdce výběru nedojde, bez střelce ve
+  výběru odmítne rozkaz server (`verifyBuilding` – `arrowRefusal`) a chyba rozkazu se ukáže
+  u kurzoru (`showError` v `use-expedition-orders.ts`): „Dům je za hradbou a nikdo nemá luk.“ (dům
+  uvnitř opevnění, vůdce venku), jinak „Dům je za vodou a nikdo nemá luk.“. Po zapálení do
+  vzplanutí domu nosí pár mužů kořist od dveří (`plunderRun`) a střelci střílí zápalné šípy
+  (`shootFireArrows`) – jen scéna, bez nového ovládání. e2e háček `journeyScene` nese u mužů `work`
+  i `carry`, `bow-draw`, `bow-release`; e2e `house-plunder.spec.ts` (projekt `worker`).
 - **Zajatci v domě** (groups.md, řádky 41–45 – garrison v 0 A.D.; journey.md – Budova – dům a les):
   s vybranými zajatci (i s vlastními lidmi) je pravé tlačítko na obydlí (i dílna a dvorec) Vejít –
   `houseClick` (`lib/scene/journey-orders.ts`) s domem vsi scény, patří-li výpravě zajatců

@@ -198,6 +198,8 @@ const CAPTIVE_ICON_LIFT_M = 0.5;
 /** Díly obléhání ze `siege.glb` (tools/blender/siege.py) – žebříky a otep. */
 const SIEGE_PARTS = ['ladder-5', 'ladder-7', 'fagot'] as const;
 type SiegePart = (typeof SIEGE_PARTS)[number];
+/** Plamen zápalného šípu sedí na hrotu – tolik m před středem dříku ve směru letu. */
+const FLAME_AHEAD_M = 0.45;
 /** Ohňů u hradeb nejvýš (sprity předem) a sprity jednoho ohně (clearing-fire.ts). */
 const MAX_BATTLE_FIRES = 6;
 const BATTLE_FIRE_SPRITES = 16;
@@ -248,6 +250,11 @@ export class ArmyRenderer {
   private readonly animals = new Map<AnimalSpecies, Animals>();
   private shadow: { mesh: Mesh; matrices: Float32Array } | null = null;
   private arrows: { mesh: Mesh; matrices: Float32Array } | null = null;
+  /** Zápalné šípy na dům (plán 2026-12-09-house-plunder – Úloha 11): dřík a plamen na hrotu. */
+  private fireArrows: { mesh: Mesh; matrices: Float32Array } | null = null;
+  private flames: { mesh: Mesh; matrices: Float32Array } | null = null;
+  /** Zápalné šípy v letu v posledním snímku (`JourneyGlide.at` – bez stavu, počítá je čas). */
+  private fireShots: Shot[] = [];
   private stones: { mesh: Mesh; matrices: Float32Array } | null = null;
   private javelins: { mesh: Mesh; matrices: Float32Array } | null = null;
   private pits: { mesh: Mesh; matrices: Float32Array } | null = null;
@@ -819,6 +826,8 @@ export class ArmyRenderer {
       this.arrows,
       this.stones,
       this.javelins,
+      this.fireArrows,
+      this.flames,
       this.pits,
       this.dust,
       ...this.icons.values(),
@@ -1005,6 +1014,7 @@ export class ArmyRenderer {
     // – z dvorce a do dvorce odjezdem a příjezdem (expedition-choreo.ts)
     const perf = performance.now();
     const glide = this.journeys.at(perf, frozen);
+    this.fireShots = glide.shots;
     const journey = this.leave.at(glide.poses, perf, frozen);
     this.riders = journey.poses;
     this.led = journey.led;
@@ -1154,6 +1164,12 @@ export class ArmyRenderer {
     ] as const) {
       if (holder) this.writeMissiles(holder, kind, t);
     }
+    // zápalné šípy (čas výkonový – jako `JourneyGlide`): dřík a plamen na hrotu
+    const fireS = performance.now() / 1000;
+    if (this.fireArrows) this.writeMissiles(this.fireArrows, 'fire-arrow', fireS, this.fireShots);
+    if (this.flames) {
+      this.writeMissiles(this.flames, 'fire-arrow', fireS, this.fireShots, FLAME_AHEAD_M);
+    }
     const dust = this.dust;
     if (dust) {
       if (dust.matrices.length < Math.max(1, this.clashes.length) * 16) {
@@ -1180,16 +1196,21 @@ export class ArmyRenderer {
       dust.mesh.setEnabled(n > 0);
       if (n > 0) dust.mesh.thinInstanceBufferUpdated('matrix');
     }
-    return this.shots.length > 0 || this.clashes.length > 0;
+    return this.shots.length > 0 || this.clashes.length > 0 || this.fireShots.length > 0;
   }
 
-  /** Šípy, kameny či oštěpy v letu (`kind`) do jejich meshe. */
+  /**
+   * Šípy, kameny či oštěpy v letu (`kind`, ze seznamu `list` – výchozí střely boje) do jejich meshe;
+   * `ahead` – posun ve směru letu (plamen na hrotu zápalného šípu).
+   */
   private writeMissiles(
     holder: { mesh: Mesh; matrices: Float32Array },
     kind: MissileKind,
     t: number,
+    list: readonly Shot[] = this.shots,
+    ahead = 0,
   ): void {
-    const mine = this.shots.filter((x) => (x.kind ?? 'arrow') === kind);
+    const mine = list.filter((x) => (x.kind ?? 'arrow') === kind);
     if (holder.matrices.length < Math.max(1, mine.length) * 16) {
       holder.matrices = new Float32Array(Math.max(1, mine.length) * 2 * 16);
       holder.mesh.thinInstanceSetBuffer('matrix', holder.matrices, 16, false);
@@ -1202,7 +1223,16 @@ export class ArmyRenderer {
       const ground =
         this.env.groundHeight(shot.from.x, shot.from.z) * (1 - p.u) +
         this.env.groundHeight(shot.to.x, shot.to.z) * p.u;
-      along(holder.matrices, n++, p.x, ground + p.y, p.z, p.dx, p.dy, p.dz);
+      along(
+        holder.matrices,
+        n++,
+        p.x + p.dx * ahead,
+        ground + p.y + p.dy * ahead,
+        p.z + p.dz * ahead,
+        p.dx,
+        p.dy,
+        p.dz,
+      );
     }
     holder.mesh.thinInstanceCount = n;
     holder.mesh.setEnabled(n > 0);
@@ -1418,6 +1448,8 @@ export class ArmyRenderer {
       this.arrows,
       this.stones,
       this.javelins,
+      this.fireArrows,
+      this.flames,
       this.pits,
       this.dust,
       ...this.icons.values(),
@@ -1579,6 +1611,30 @@ export class ArmyRenderer {
       }
       this.javelins = { mesh: javelin, matrices: new Float32Array(16) };
       this.stones = { mesh: stone, matrices: new Float32Array(16) };
+      // zápalný šíp: dřík jako šíp, na hrotu svítící plamen (bez světla scény – hoří i v noci)
+      const fireArrow = CreateBox(
+        'army-fire-arrow',
+        { width: 0.035, height: 0.035, depth: 0.9 },
+        this.scene,
+      );
+      fireArrow.material = wood;
+      const flame = CreateBox(
+        'army-fire-arrow-flame',
+        { width: 0.2, height: 0.2, depth: 0.32 },
+        this.scene,
+      );
+      const glow = new StandardMaterial('army-fire-arrow-flame-material', this.scene);
+      glow.diffuseColor = Color3.Black();
+      glow.specularColor = Color3.Black();
+      glow.emissiveColor = new Color3(1, 0.55, 0.12);
+      glow.disableLighting = true;
+      flame.material = glow;
+      for (const mesh of [fireArrow, flame]) {
+        mesh.isPickable = false;
+        mesh.alwaysSelectAsActiveMesh = true;
+      }
+      this.fireArrows = { mesh: fireArrow, matrices: new Float32Array(16) };
+      this.flames = { mesh: flame, matrices: new Float32Array(16) };
       const pit = createBlobShadow(this.scene, 'army-pit', 0.92);
       if (pit.mesh.material instanceof StandardMaterial) {
         pit.mesh.material.emissiveColor = new Color3(0.1, 0.07, 0.04);
@@ -1592,6 +1648,8 @@ export class ArmyRenderer {
         this.arrows,
         this.javelins,
         this.stones,
+        this.fireArrows,
+        this.flames,
         this.pits,
         ...this.icons.values(),
       ]) {

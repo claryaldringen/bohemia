@@ -49,6 +49,8 @@ import {
   type Pos,
   type SurrenderOrder,
 } from '../domain/war';
+import { battleForts } from '../domain/war/battle';
+import { arrowRefusal } from '../domain/war/battle-fire';
 import { isArcher } from '../domain/war/journey-arrows';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
 import { houseReachable } from '../domain/war/journey-plunder';
@@ -1270,8 +1272,9 @@ async function verifyBridge(
  * `no-target`. Ves a rod podle Útoku na ves (`verifyRaid`): za války i pravým tlačítkem, v míru
  * tlačítkem Útok (`force` – nájezd začne válku; chráněný rod `protected`). Cíl je střed stavby a jméno
  * vsi (kronika nájezdu); válku začne nájezd na ves domu (`journey-burn.ts` → `openRaidAt`). Dům, ke
- * kterému vůdce výběru po mapě nedojde (za vodou – `houseReachable`), zapálí jen střelci; nemá-li
- * nikdo z výběru luk (`isArcher`), `no-target` s důvodem „Dům je za vodou a nikdo nemá luk.“.
+ * kterému vůdce výběru po mapě nedojde (za vodou či za hradbou – `houseReachable`), zapálí jen
+ * střelci; nemá-li nikdo z výběru luk (`isArcher`), `no-target` s důvodem u kurzoru (`arrowRefusal` –
+ * „Dům je za hradbou a nikdo nemá luk.“, jinak „Dům je za vodou a nikdo nemá luk.“).
  */
 async function verifyBuilding(
   deps: ExpeditionDeps,
@@ -1293,7 +1296,10 @@ async function verifyBuilding(
     !houseReachable(await gridOn(deps, plan, from.cell), from.pos, at) &&
     !placesOf(plan).some(({ who }) => isArcher(who))
   ) {
-    return { ok: false, reason: 'no-target', text: 'Dům je za vodou a nikdo nemá luk.' };
+    // za hradbou, nebo za vodou (plán 2026-12-09-house-plunder – Úloha 11)
+    const geo = (await deps.cells.mapOf(from.cell)).landscape;
+    const forts = battleForts(geo, record?.state.fortifications ?? []);
+    return { ok: false, reason: 'no-target', text: arrowRefusal(forts, from.pos, at) };
   }
   return {
     ok: true,

@@ -1,4 +1,10 @@
-import { battleWalls, type BattleField, type BattleState, type Fighter } from './battle';
+import {
+  battleWalls,
+  type BattleField,
+  type BattleFort,
+  type BattleState,
+  type Fighter,
+} from './battle';
 import type { TickContext, TickOut } from './campaign-tick';
 import { arrowSpot, inBowRange } from './journey-arrows';
 import { lightBuilding } from './journey-burn';
@@ -85,4 +91,14 @@ export function fireInBattle(
 
 function clearFire(fighters: readonly Fighter[], dwellingId: number): void {
   for (const f of fighters) if (f.fireAt?.dwellingId === dwellingId) delete f.fireAt;
+}
+
+/**
+ * Důvod u kurzoru, když k domu `house` vůdce výběru z `from` nedojde a nikdo z výběru nemá luk
+ * (groups.md – řádky 60 a 62; plán 2026-12-09-house-plunder – Rozhodnutí plánu 9, Úloha 11): dům leží
+ * uvnitř opevnění vsi `forts` a vůdce venku – za hradbou; jinak za vodou.
+ */
+export function arrowRefusal(forts: readonly BattleFort[], from: Pos, house: Pos): string {
+  const walled = forts.some((bf) => withinWalls(bf, house) && !withinWalls(bf, from));
+  return walled ? 'Dům je za hradbou a nikdo nemá luk.' : 'Dům je za vodou a nikdo nemá luk.';
 }

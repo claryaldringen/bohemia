@@ -38,7 +38,9 @@ import {
 import { cellKey } from '../domain/war/campaign-tick';
 import { headsIn, herdOf } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
+import { arrowsAt } from '../domain/war/journey-arrows';
 import { buildingBurnAt } from '../domain/war/journey-burn';
+import { plunderingAt } from '../domain/war/journey-plunder';
 import { journeyWrecks, seenWithWrecks } from '../domain/war/journey-site';
 import { foodDaysLeft } from '../domain/war/journey-food';
 import {
@@ -123,6 +125,17 @@ export interface PartyView {
      * jinak chybí.
      */
     lighting?: Pos;
+    /**
+     * Lidé hloučku dnes vyplenili dům (`plunderingAt` – dveře a střed domu; plán
+     * 2026-12-09-house-plunder, Úloha 9): scéna do vzplanutí domu ukazuje, jak chodí ke dveřím a zpět;
+     * jinak chybí.
+     */
+    plundering?: { door: Pos; house: Pos };
+    /**
+     * Střelci hloučku dnes zapálili dům zápalnými šípy (`arrowsAt` – střed domu a počet střelců):
+     * scéna do vzplanutí domu kreslí šípy s plamenem; jinak chybí.
+     */
+    arrows?: { house: Pos; archers: number };
     /**
      * Hlouček je ukrytý v lese (`JourneyGroup.inside` – groups.md, řádky 44–45; Úloha 10 plánu
      * 2026-12-08-captives-forest-herds): id lesa (`ExpeditionView.forests`); scéna ho nekreslí.
@@ -643,6 +656,8 @@ function partyView(
       const patrol = spots?.get(patrolKey(state.id, g.id));
       const cutting = bridgeCutAt(state, g);
       const lighting = buildingBurnAt(state, g);
+      const plundering = plunderingAt(state, g);
+      const arrows = arrowsAt(state, g);
       return {
         id: g.id,
         cell: { ...g.cell },
@@ -653,6 +668,8 @@ function partyView(
         ...(patrol ? { patrol } : {}),
         ...(cutting ? { cutting } : {}),
         ...(lighting ? { lighting } : {}),
+        ...(plundering ? { plundering } : {}),
+        ...(arrows ? { arrows } : {}),
         ...(g.inside?.kind === 'forest' ? { forest: g.inside.forestId } : {}),
         ...animalsView(state, g.id),
       };

@@ -14,8 +14,8 @@ import {
   type SceneFighter,
 } from './army';
 
-/** Co letí: šíp, hozený kámen, oštěp. */
-export type MissileKind = 'arrow' | 'stone' | 'javelin';
+/** Co letí: šíp, hozený kámen, oštěp, zápalný šíp s plamenem (dům – plán 2026-12-09-house-plunder). */
+export type MissileKind = 'arrow' | 'stone' | 'javelin' | 'fire-arrow';
 
 /** Výstřel či hod: odkud, kam a kdy (s, čas scény); zvednutí konců nad terén (ochoz, žebřík). */
 export interface Shot {
@@ -46,7 +46,12 @@ export const ARROW_M_S = 45;
 /** Let hozeného kamene a oštěpu z ochozu (do 15 m) a kamene k patě (s, návrh Clauda). */
 export const THROW_FLIGHT_S = 0.5;
 /** Výška oblouku jako podíl vzdálenosti – šíp, hod (kámen a oštěp letí výš). */
-const ARC: Record<MissileKind, number> = { arrow: 0.12, stone: 0.25, javelin: 0.2 };
+const ARC: Record<MissileKind, number> = {
+  arrow: 0.12,
+  stone: 0.25,
+  javelin: 0.2,
+  'fire-arrow': 0.12,
+};
 /** Výška ramene střelce a cíle (m). */
 const SHOULDER_M = 1.5;
 /** Jak dlouho se prach srážky zvedá (s). */
@@ -214,6 +219,72 @@ export function strikesOf(
   }
   return { shots, clashes };
 }
+
+/** Zápalný šíp dopadne na došky domu tolik m nad terénem (návrh Clauda – střecha polozemnice a srubu). */
+export const ROOF_LIFT_M = 2.5;
+/** Dopady zápalných šípů po střeše nejvýš tolik m od středu domu (návrh Clauda). */
+const ROOF_SPREAD_M = 1.5;
+
+/** Číslo z klíče (det.) – posun výstřelů střelce a místo dopadu. */
+function hashOf(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/**
+ * Zápalné šípy střelců `archers` (klíč a místo) na dům `house` v letu v okamžiku `nowS` (plán
+ * 2026-12-09-house-plunder – Úloha 11): každý střelec střílí po `WAR.combat.bowSeconds` (posun podle
+ * klíče), šíp letí obloukem rychlostí `ARROW_M_S` na střechu (`ROOF_LIFT_M`, rozptyl podle čísla
+ * výstřelu). Dům chytne podle hry (druhý den) – šípy jsou jen zobrazení. Bez stavu – scéna je spočítá
+ * v každém snímku.
+ */
+export function fireArrowShots(
+  archers: readonly { key: string; from: Pos }[],
+  house: Pos,
+  nowS: number,
+): Shot[] {
+  const period = WAR.combat.bowSeconds;
+  const shots: Shot[] = [];
+  for (const a of archers) {
+    const offset = ((hashOf(a.key) % 1000) / 1000) * period;
+    const n = Math.floor((nowS - offset) / period);
+    // let (nejvýš 60 m ≈ 1,3 s) je kratší než interval – ve vzduchu nejvýš poslední dva výstřely
+    for (const k of [n - 1, n]) {
+      const startS = offset + k * period;
+      const h = hashOf(`${a.key}#${k}`);
+      const angle = ((h % 360) * Math.PI) / 180;
+      const r = (((h >>> 9) % 100) / 100) * ROOF_SPREAD_M;
+      const to = { x: house.x + Math.cos(angle) * r, z: house.z + Math.sin(angle) * r };
+      const flightS = Math.hypot(to.x - a.from.x, to.z - a.from.z) / ARROW_M_S;
+      if (nowS < startS || nowS - startS > flightS) continue;
+      shots.push({
+        key: `${a.key}#${k}`,
+        kind: 'fire-arrow',
+        from: { x: a.from.x, z: a.from.z },
+        to,
+        startS,
+        flightS,
+        toLift: ROOF_LIFT_M,
+      });
+    }
+  }
+  return shots;
+}
+
+/**
+ * Hraje střelec `key` zápalných šípů v okamžiku `nowS` ještě výstřel (`RELEASE_S` po výstřelu podle
+ * rozvrhu `fireArrowShots`)? Jinak natahuje luk.
+ */
+export function fireArrowReleased(key: string, nowS: number): boolean {
+  const period = WAR.combat.bowSeconds;
+  const offset = ((hashOf(key) % 1000) / 1000) * period;
+  const since = (((nowS - offset) % period) + period) % period;
+  return since < RELEASE_S;
+}
+
+/** Jak dlouho po výstřelu hraje střelec klip výstřelu (s, návrh Clauda). */
+const RELEASE_S = 0.6;
 
 /** Šíp, kámen či oštěp v letu: poloha (y nad terénem) a směr; po dopadu null. */
 export interface ArrowPose {

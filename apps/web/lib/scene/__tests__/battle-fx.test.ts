@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { THROW_TICKS, MELEE_TICKS, BOW_TICKS, type SceneBattle, type SceneFighter } from '../army';
-import { THROW_FLIGHT_S, arrowAt, strikeTicks, strikesOf } from '../battle-fx';
+import { WAR } from '@bohemia/game';
+import {
+  ARROW_M_S,
+  ROOF_LIFT_M,
+  THROW_FLIGHT_S,
+  arrowAt,
+  fireArrowShots,
+  strikeTicks,
+  strikesOf,
+} from '../battle-fx';
 import { WALKWAY } from '../fortification-layout';
 
 // Hody z ochozu a šípy k zasaženému (fortifications.md – Obrana bez násobku 3; plán hradeb Ú21).
@@ -183,5 +192,40 @@ describe('rány mezi dvěma dotazy scény', () => {
     // zásah zná server jen součtem – šípy letí k zasaženému, poslední v taktu 38 (9,25 s)
     expect(shots.every((s) => !s.miss)).toBe(true);
     expect(shots[0]!.startS).toBeCloseTo((40 - 1 - 2) / 4);
+  });
+});
+
+// Zápalné šípy (plán 2026-12-09-house-plunder – Úloha 11): letí jako šíp obloukem, na střechu domu.
+describe('zápalné šípy na dům', () => {
+  const HOUSE = { x: 40, z: 0 };
+  const archers = [{ key: 'a', from: { x: 0, z: 0 } }];
+
+  it('každý střelec po `bowSeconds`, let rychlostí šípu na střechu; bez stavu', () => {
+    const starts = new Set<number>();
+    for (let t = 0; t < 4 * WAR.combat.bowSeconds; t += 0.05) {
+      for (const s of fireArrowShots(archers, HOUSE, t)) {
+        expect(s.kind).toBe('fire-arrow');
+        expect(s.toLift).toBe(ROOF_LIFT_M);
+        expect(s.flightS).toBeCloseTo(Math.hypot(s.to.x, s.to.z) / ARROW_M_S, 9);
+        expect(t - s.startS).toBeGreaterThanOrEqual(0);
+        expect(t - s.startS).toBeLessThanOrEqual(s.flightS);
+        starts.add(Math.round(s.startS * 1000));
+      }
+    }
+    const list = [...starts].sort((a, b) => a - b);
+    expect(list.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < list.length; i++) {
+      expect(list[i]! - list[i - 1]!).toBe(WAR.combat.bowSeconds * 1000);
+    }
+    expect(fireArrowShots(archers, HOUSE, 7.7)).toEqual(fireArrowShots(archers, HOUSE, 7.7));
+  });
+
+  it('let obloukem jako šíp – nad spojnicí, dopadne na střechu', () => {
+    const t = 1 + WAR.combat.bowSeconds;
+    const shot = [0, 1, 2, 3].flatMap((k) => fireArrowShots(archers, HOUSE, t + k))[0]!;
+    const mid = arrowAt(shot, shot.startS + shot.flightS / 2)!;
+    expect(mid.y).toBeGreaterThan(ROOF_LIFT_M);
+    const end = arrowAt(shot, shot.startS + shot.flightS * 0.9999)!;
+    expect(end.y).toBeCloseTo(1.5 + ROOF_LIFT_M, 2);
   });
 });

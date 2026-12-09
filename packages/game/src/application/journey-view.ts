@@ -3,7 +3,9 @@ import type { GridCell } from '../domain/village/people/world-grid';
 import { ageGroupOf } from '../domain/village/people/people';
 import { sameCell } from '../domain/village/people/world-grid';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
+import { arrowsAt } from '../domain/war/journey-arrows';
 import { buildingBurnAt } from '../domain/war/journey-burn';
+import { plunderingAt } from '../domain/war/journey-plunder';
 import { journeyWrecks, type JourneyWrecks } from '../domain/war/journey-site';
 import { herdOf } from '../domain/war/journey-animals';
 import type { HerdSpecies } from '../domain/village/types';
@@ -216,6 +218,16 @@ export interface ExpeditionVisitor {
     /** Muži hloučku zapalují stavbu u tohoto místa (`buildingBurnAt` – pochodeň); jinak chybí. */
     lighting?: Pos;
     /**
+     * Lidé hloučku dnes vyplenili dům (`plunderingAt` – dveře a střed domu): scéna do vzplanutí domu
+     * ukazuje, jak chodí ke dveřím a zpět (plán 2026-12-09-house-plunder, Úloha 10); jinak chybí.
+     */
+    plundering?: { door: Pos; house: Pos };
+    /**
+     * Střelci hloučku dnes zapálili dům zápalnými šípy (`arrowsAt` – střed domu a počet střelců):
+     * scéna do vzplanutí domu kreslí šípy s plamenem (Úloha 11); jinak chybí.
+     */
+    arrows?: { house: Pos; archers: number };
+    /**
      * Kusy dobytka hloučku – druh každého kusu (plán 2026-12-08-captives-forest-herds, Úloha 15):
      * scéna je kreslí v šiku za hloučkem, i cizí stádo bez pasáka (hráč k němu pošle člověka –
      * groups.md, řádky 49 a 54). Bez kusů chybí.
@@ -424,6 +436,8 @@ async function visitorsOf(
           const patrol = spots?.get(patrolKey(state.id, g.id));
           const cutting = bridgeCutAt(state, g);
           const lighting = buildingBurnAt(state, g);
+          const plundering = plunderingAt(state, g);
+          const arrows = arrowsAt(state, g);
           const animals = herdOf(state, g.id).map((a) => a.species);
           return {
             id: g.id,
@@ -433,6 +447,8 @@ async function visitorsOf(
             ...(patrol ? { patrol } : {}),
             ...(cutting ? { cutting } : {}),
             ...(lighting ? { lighting } : {}),
+            ...(plundering ? { plundering } : {}),
+            ...(arrows ? { arrows } : {}),
             ...(animals.length > 0 ? { animals } : {}),
           };
         }),

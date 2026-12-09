@@ -6,7 +6,7 @@ import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, DwellingType, Person, VillageState } from '../../village/types';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
-import { arrowSpot } from '../journey-arrows';
+import { arrowsAt, arrowSpot } from '../journey-arrows';
 import { houseReachable } from '../journey-plunder';
 import type { BuildingTarget, JourneyState } from '../journey-types';
 import { marchGrid, MarchGridMemo } from '../march-grid';
@@ -199,9 +199,20 @@ describe('zápalné šípy – dům za vodou', () => {
       { kind: 'building-fire', journeyId: 'j1', dwellingId: 7, left: stock },
     ]);
     expect(r.state.burns).toEqual([
-      { villageId: 'knezice', dwellingId: 7, litDay: expect.any(Number), arrows: true },
+      {
+        villageId: 'knezice',
+        dwellingId: 7,
+        litDay: expect.any(Number),
+        arrows: true,
+        at: { cell: CELL, house: HOUSE_POS },
+      },
     ]);
     expect(r.state.parties[0]!.attack).toBeUndefined();
+    // pohled (Úloha 9): střelci hloučku střílí na dům, dokud dům nevzplane (druhý den)
+    const today = { ...r.state, day: r.state.burns![0]!.litDay! };
+    expect(arrowsAt(today, g)).toEqual({ house: HOUSE_POS, archers: 1 });
+    expect(arrowsAt({ ...today, day: today.day + 1 }, g)).toBeNull();
+    expect(arrowsAt(today, { ...g, pos: EAST })).toBeNull();
   });
 
   it('srub i dvorec mají došky – šípy je zapálí stejně', () => {

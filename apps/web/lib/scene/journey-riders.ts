@@ -28,6 +28,7 @@ import {
   type ArmyAnimal,
   type ArmyFigure,
 } from './army';
+import { fireArrowReleased, fireArrowShots, type Shot } from './battle-fx';
 import { CHILD_FIGURE_SCALE } from './refugee-march';
 import { DRIVEN_HERD_M, drivenHerd } from './villager-plan';
 import { FIGURE_HEIGHT_M, type Project } from './villager-pick';
@@ -135,6 +136,17 @@ export interface SceneJourney extends Pick<
    * Hlouček, který nezapaluje, – chybí.
    */
   lighting?: Pos;
+  /**
+   * Lidé hloučku dnes vyplenili dům (`PartyView.groups[].plundering`; plán 2026-12-09-house-plunder,
+   * Úloha 10): dveře a střed domu – do vzplanutí domu pár mužů chodí ke dveřím a zpět s nákladem
+   * (`plunderRun`). Jinak chybí.
+   */
+  plundering?: { door: Pos; house: Pos };
+  /**
+   * Střelci hloučku dnes zapálili dům zápalnými šípy (`PartyView.groups[].arrows`; Úloha 11): střed
+   * domu a počet střelců – do vzplanutí domu střílí šípy s plamenem (`shootFireArrows`). Jinak chybí.
+   */
+  arrows?: { house: Pos; archers: number };
 }
 
 /** Vůz s jídlem hloučku ve scéně (`SceneJourney.carts`). */
@@ -164,10 +176,11 @@ export interface RiderPose {
   /** Rychlost (m/s) – klip postavy a krok koně; 0 stojí. */
   speed: number;
   /**
-   * Seká pilíř mostu (klip sekery – `fell`, cestou `walk-axe`), nebo podpaluje stavbu (`seed` –
-   * pohyb paže jako u palisády ohněm ve fázi hoření); jinak chybí.
+   * Seká pilíř mostu (klip sekery – `fell`, cestou `walk-axe`), podpaluje stavbu (`seed` – pohyb paže
+   * jako u palisády ohněm ve fázi hoření), nese kořist z vypleněného domu (`carry`) nebo střílí
+   * zápalné šípy (`bow-draw`, po výstřelu `bow-release`); jinak chybí.
    */
-  work?: 'fell' | 'seed';
+  work?: 'fell' | 'seed' | 'carry' | 'bow-draw' | 'bow-release';
 }
 
 /**
@@ -200,13 +213,20 @@ function rank(m: SceneJourneyMan): number {
 }
 
 /**
- * Rozestavení mužů výjezdu kolem středu skupiny `j.pos` čelem ve směru `heading`: jezdci v hloučku
+ * Rozestavení mužů výjezdu kolem středu skupiny `j.pos` čelem ve směru `facing` (u vypleněného domu
+ * a při střelbě na dům čelem k domu): jezdci v hloučku
  * vpředu (vojvoda uprostřed), pěší za nimi, ranění vzadu – jako pochod vojska. Stejní muži = stejný
  * hlouček; stojí (`speed` 0) – pohyb dodá `ridersAt`.
  */
-export function journeyFormation(j: SceneJourney, heading: Pos): RiderPose[] {
-  if (j.cutting) return cutFormation(j, j.cutting, heading);
+export function journeyFormation(j: SceneJourney, facing: Pos): RiderPose[] {
+  if (j.cutting) return cutFormation(j, j.cutting, facing);
   if (j.lighting) return lightFormation(j, j.lighting);
+  // u vypleněného domu a při střelbě na dům stojí hlouček čelem k domu
+  const house = j.plundering?.house ?? j.arrows?.house;
+  const heading =
+    house && Math.hypot(house.x - j.pos.x, house.z - j.pos.z) > 0.5
+      ? unit(house.x - j.pos.x, house.z - j.pos.z)
+      : facing;
   const men = j.men
     .map((m, index) => ({ m, index }))
     .sort((a, b) => rank(a.m) - rank(b.m) || a.index - b.index);
@@ -332,6 +352,114 @@ function lightFormation(j: SceneJourney, at: Pos): RiderPose[] {
       ...(works ? { work: 'seed' as const } : {}),
     };
   });
+}
+
+/** Kolik mužů hloučku chodí ke dveřím vypleněného domu (návrh Clauda – „pár mužů“). */
+export const PLUNDER_RUNNERS = 3;
+/** Jak dlouho nosič stojí ve dveřích (bere zásoby) a u hloučku (skládá náklad) – s (návrh Clauda). */
+const PLUNDER_DOOR_S = 1.5;
+const PLUNDER_DROP_S = 1;
+
+/** Kdo chodí ke dveřím: pěší, nezranění, ne zajatci, ne děti – v pořadí hloučku, nejvýš `PLUNDER_RUNNERS`. */
+function plunderRunners(j: SceneJourney): string[] {
+  return j.men
+    .filter((m) => !m.mounted && !m.wounded && !m.captive && m.look !== 'child')
+    .slice(0, PLUNDER_RUNNERS)
+    .map((m) => m.key);
+}
+
+/**
+ * Muži hloučku `j` u vypleněného domu v okamžiku `nowS` (s; plán 2026-12-09-house-plunder – Úloha 10;
+ * Martin 9. 12. 2026 – hra dům vyplení naráz, chození dovnitř a ven je jen animace): nosiči
+ * (`plunderRunners`) jdou ze svého místa v hloučku `poses` ke dveřím (`plundering.door`), chvíli stojí
+ * ve dveřích, vrátí se s nákladem (`work` – `carry`) a chvíli stojí; každý v jiné fázi. Poloha jen
+ * z času – bez stavu. `still` – omezený pohyb: nosiči stojí střídavě ve dveřích a v půli cesty zpět
+ * s nákladem (jeden snímek). Hlouček bez plenění – beze změny.
+ */
+export function plunderRun(
+  poses: readonly RiderPose[],
+  j: SceneJourney,
+  nowS: number,
+  still = false,
+): RiderPose[] {
+  const at = j.plundering;
+  if (!at) return [...poses];
+  const runners = plunderRunners(j);
+  return poses.map((p) => {
+    const i = p.journeyId === j.journeyId ? runners.indexOf(p.key) : -1;
+    if (i < 0) return p;
+    const dx = at.door.x - p.x;
+    const dz = at.door.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.5) return p;
+    if (still) {
+      if (i % 2 === 0) {
+        const h = unit(at.house.x - at.door.x, at.house.z - at.door.z);
+        return { ...p, x: at.door.x, z: at.door.z, hx: h.x, hz: h.z, speed: 0 };
+      }
+      const half = { x: at.door.x - dx / 2, z: at.door.z - dz / 2 };
+      return { ...p, ...half, hx: -dx / d, hz: -dz / d, speed: 0, work: 'carry' as const };
+    }
+    const walkS = d / WALK_M_S;
+    const cycle = 2 * walkS + PLUNDER_DOOR_S + PLUNDER_DROP_S;
+    const phase = (((nowS + (i * cycle) / runners.length) % cycle) + cycle) % cycle;
+    if (phase < walkS) {
+      const u = phase / walkS;
+      return { ...p, x: p.x + dx * u, z: p.z + dz * u, hx: dx / d, hz: dz / d, speed: WALK_M_S };
+    }
+    if (phase < walkS + PLUNDER_DOOR_S) {
+      const h = unit(at.house.x - at.door.x, at.house.z - at.door.z);
+      return { ...p, x: at.door.x, z: at.door.z, hx: h.x, hz: h.z, speed: 0 };
+    }
+    if (phase < 2 * walkS + PLUNDER_DOOR_S) {
+      const u = (phase - walkS - PLUNDER_DOOR_S) / walkS;
+      return {
+        ...p,
+        x: at.door.x - dx * u,
+        z: at.door.z - dz * u,
+        hx: -dx / d,
+        hz: -dz / d,
+        speed: WALK_M_S,
+        work: 'carry' as const,
+      };
+    }
+    return p;
+  });
+}
+
+/**
+ * Střelci hloučku `j` střílí zápalné šípy na dům (`arrows`; plán 2026-12-09-house-plunder – Úloha 11)
+ * v okamžiku `nowS`: muži rodu (`look` – `line`), nezranění, ne zajatci, do počtu střelců z pohledu
+ * (chybí-li vzhled muže rodu, doplní je další muži) – pěší natahují luk a po výstřelu ho pouští
+ * (`bow-draw`, `bow-release`), šípy s plamenem letí obloukem na střechu (`fireArrowShots`). Bez stavu.
+ */
+export function shootFireArrows(
+  poses: readonly RiderPose[],
+  j: SceneJourney,
+  nowS: number,
+): { poses: RiderPose[]; shots: Shot[] } {
+  const at = j.arrows;
+  if (!at) return { poses: [...poses], shots: [] };
+  const able = j.men.filter(
+    (m) => !m.wounded && !m.captive && m.look !== 'child' && m.look !== 'woman',
+  );
+  const keys = new Set(
+    [...able.filter((m) => m.look === 'line'), ...able.filter((m) => m.look !== 'line')]
+      .slice(0, at.archers)
+      .map((m) => m.key),
+  );
+  const shooters: { key: string; from: Pos }[] = [];
+  const out = poses.map((p) => {
+    if (p.journeyId !== j.journeyId || !keys.has(p.key)) return p;
+    const key = `${p.journeyId}:${p.key}`;
+    shooters.push({ key, from: { x: p.x, z: p.z } });
+    if (p.mounted || p.speed > 0) return p;
+    return {
+      ...p,
+      work: fireArrowReleased(key, nowS) ? ('bow-release' as const) : ('bow-draw' as const),
+    };
+  });
+  return { poses: out, shots: fireArrowShots(shooters, at.house, nowS) };
 }
 
 /**
@@ -518,16 +646,32 @@ export class JourneyGlide {
     return changed;
   }
 
-  /** Muži všech výjezdů v čase `nowMs`; `moving` – někdo jde (scéna kreslí v taktu animací). */
-  at(nowMs: number, frozen: boolean): { poses: RiderPose[]; moving: boolean } {
+  /**
+   * Muži všech výjezdů v čase `nowMs`; `moving` – někdo jde nebo letí šíp (scéna kreslí v taktu
+   * animací); `shots` – zápalné šípy na dům v letu (`shootFireArrows`). Nosiči u vypleněného domu
+   * (`plunderRun`) a střelci jdou podle času; při omezeném pohybu stojí (nosiči ve dveřích a s nákladem
+   * v půli cesty, střelci s nataženým lukem) a šípy nelétají.
+   */
+  at(nowMs: number, frozen: boolean): { poses: RiderPose[]; moving: boolean; shots: Shot[] } {
     const poses: RiderPose[] = [];
+    const shots: Shot[] = [];
     let moving = false;
+    const nowS = nowMs / 1000;
     for (const g of this.glides.values()) {
-      const shown = frozen ? g.track[g.track.length - 1]!.poses : posesAt(g, nowMs);
+      let shown = frozen ? g.track[g.track.length - 1]!.poses : posesAt(g, nowMs);
+      if (g.journey.plundering) shown = plunderRun(shown, g.journey, nowS, frozen);
+      if (g.journey.arrows) {
+        // omezený pohyb: střelci s nataženým lukem, šípy nelétají
+        const fire = shootFireArrows(shown, g.journey, frozen ? 0 : nowS);
+        shown = frozen
+          ? fire.poses.map((p) => (p.work ? { ...p, work: 'bow-draw' as const } : p))
+          : fire.poses;
+        if (!frozen) shots.push(...fire.shots);
+      }
       poses.push(...shown);
       moving ||= shown.some((p) => p.speed > 0);
     }
-    return { poses, moving };
+    return { poses, moving: moving || shots.length > 0, shots };
   }
 
   /**
@@ -664,10 +808,14 @@ export function journeyFigures(
             : 'ride'
           : 'ride-idle'
         : moving
-          ? p.work
-            ? 'walk-axe'
-            : 'walk'
-          : (p.work ?? 'idle'),
+          ? p.work === 'carry'
+            ? 'carry'
+            : p.work === 'fell' || p.work === 'seed'
+              ? 'walk-axe'
+              : 'walk'
+          : p.work === 'carry'
+            ? 'idle'
+            : (p.work ?? 'idle'),
       pace: !p.mounted && moving ? Math.min(2, Math.max(0.5, p.speed / WALK_M_S)) : 1,
       lift: p.mounted ? RIDER_LIFT_M : 0,
       lying: false,

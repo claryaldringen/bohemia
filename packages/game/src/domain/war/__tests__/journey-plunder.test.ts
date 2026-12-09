@@ -6,6 +6,7 @@ import { CARTS } from '../../village/rules';
 import type { Dwelling, Person, VillageState } from '../../village/types';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
+import { plunderingAt } from '../journey-plunder';
 import type { BuildingTarget, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { WAR } from '../rules-war';
@@ -160,7 +161,9 @@ describe('vyplenění domu', () => {
         left: { ...NOTHING, grainKg: expect.closeTo(300 - loot, 9) },
       },
     ]);
-    expect(r.state.burns).toEqual([{ villageId: 'knezice', dwellingId: 7, litDay: r.state.day }]);
+    expect(r.state.burns).toMatchObject([
+      { villageId: 'knezice', dwellingId: 7, litDay: r.state.day },
+    ]);
     expect(r.state.parties[0]!.attack).toBeUndefined();
   });
 
@@ -257,5 +260,26 @@ describe('vyplenění domu', () => {
     expect(fireOf(r)).toEqual([]);
     expect(r.state.lootFood).toBeUndefined();
     expect(r.state.parties[0]!.attack).toBeUndefined();
+  });
+});
+
+// Pohled – plenění ve scéně (plán 2026-12-09-house-plunder – Úloha 9): hra cesty dovnitř a ven
+// nepočítá, scéna do vzplanutí domu (ves dostane `building-fire` druhý den) ukazuje, jak muži hloučku
+// chodí ke dveřím a zpět – pohled jí řekne, kde jsou dveře a střed domu.
+describe('pohled – muži u dveří vypleněného domu', () => {
+  it('hlouček, který dům dnes vyplenil, chodí ke dveřím; druhý den, daleko či bez nosičů – nic', () => {
+    const r = run(worldOf(knezice(300)), held(4), 1);
+    const g = r.state.groups[0]!;
+    const at = plunderingAt(r.state, g);
+    expect(at?.house).toEqual(T.pos);
+    // dveře – brána obydlí na pozemku, ne střed domu
+    expect(at!.door).not.toEqual(T.pos);
+    expect(Math.hypot(at!.door.x - T.pos.x, at!.door.z - T.pos.z)).toBeLessThan(30);
+    expect(r.state.burns?.[0]?.at).toEqual({ cell: CELL, house: T.pos, door: at!.door });
+    expect(plunderingAt({ ...r.state, day: r.state.day + 1 }, g)).toBeNull();
+    expect(plunderingAt(r.state, { ...g, pos: FAR })).toBeNull();
+    const hurt = structuredClone(r.state);
+    for (const m of hurt.members) m.wounded = true;
+    expect(plunderingAt(hurt, hurt.groups[0]!)).toBeNull();
   });
 });

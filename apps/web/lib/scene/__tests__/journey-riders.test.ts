@@ -15,6 +15,9 @@ import {
   withCutAxes,
   CUT_FRONT_MEN,
   LIGHT_FRONT_MEN,
+  PLUNDER_RUNNERS,
+  plunderRun,
+  shootFireArrows,
   type SceneJourney,
 } from '../journey-riders';
 
@@ -510,5 +513,112 @@ describe('zapalování stavby (groups.md – 31–35)', () => {
     expect(poses.find((p) => p.key === '7')?.work).toBeUndefined();
     const { figures } = journeyFigures(poses);
     expect(figures.filter((f) => f.clip === 'seed')).toHaveLength(LIGHT_FRONT_MEN);
+  });
+});
+
+// Plenění domu ve scéně (plán 2026-12-09-house-plunder – Úloha 10; Martin 9. 12. 2026: chození dovnitř
+// a ven je jen animace): hra dům vyplení naráz, scéna do vzplanutí ukazuje, jak pár mužů dojde ke
+// dveřím a zpět s nákladem.
+describe('plenění domu – muži ke dveřím a zpět', () => {
+  const HOUSE = { x: 200, z: 80 };
+  const DOOR = { x: 200, z: 72 };
+  const men = ['1', '2', '3', '4', '5', '6'].map((k) => man(k, k === '1', k === '1', k === '6'));
+  const j = journey({
+    pos: { x: 200, z: 62 },
+    arrived: true,
+    men,
+    plundering: { door: DOOR, house: HOUSE },
+  });
+
+  it('hlouček stojí čelem k domu; nosiči jsou pěší a nezranění, nejvýš PLUNDER_RUNNERS', () => {
+    const base = journeyFormation(j, { x: 1, z: 0 });
+    // čelem k domu (dům je na sever od hloučku)
+    expect(base.every((p) => p.hz > 0.9)).toBe(true);
+    const keys = new Set<string>();
+    for (let t = 0; t < 40; t += 0.25) {
+      for (const p of plunderRun(base, j, t)) {
+        const was = base.find((b) => b.key === p.key)!;
+        if (p.x !== was.x || p.z !== was.z) keys.add(p.key);
+      }
+    }
+    expect([...keys].sort()).toEqual(['2', '3', '4'].slice(0, PLUNDER_RUNNERS));
+  });
+
+  it('nosič dojde ke dveřím, chvíli stojí a vrátí se s nákladem (klip carry); poloha jen z času', () => {
+    const base = journeyFormation(j, { x: 1, z: 0 });
+    const runner = (t: number): ReturnType<typeof plunderRun>[number] =>
+      plunderRun(base, j, t).find((p) => p.key === '2')!;
+    const dists = Array.from({ length: 200 }, (_, i) => {
+      const p = runner(i * 0.1);
+      return Math.hypot(p.x - DOOR.x, p.z - DOOR.z);
+    });
+    expect(Math.min(...dists)).toBeLessThan(0.01);
+    // stejný čas – stejná poloha (deterministicky, bez stavu)
+    expect(runner(3.3)).toEqual(runner(3.3));
+    const clips = new Set<string>();
+    for (let t = 0; t < 20; t += 0.1) {
+      const { figures } = journeyFigures([runner(t)]);
+      clips.add(figures[0]!.clip);
+    }
+    expect([...clips].sort()).toEqual(['carry', 'idle', 'walk']);
+  });
+
+  it('omezený pohyb: nosiči stojí ve dveřích a s nákladem v půli cesty, nikdo nejde', () => {
+    const base = journeyFormation(j, { x: 1, z: 0 });
+    const still = plunderRun(base, j, 5, true);
+    expect(still.every((p) => p.speed === 0)).toBe(true);
+    const at = new Map(still.map((p) => [p.key, p]));
+    expect(Math.hypot(at.get('2')!.x - DOOR.x, at.get('2')!.z - DOOR.z)).toBeLessThan(1e-9);
+    expect(at.get('3')!.work).toBe('carry');
+    expect(plunderRun(base, j, 9, true)).toEqual(still);
+  });
+
+  it('bez plenění se nic nehýbe', () => {
+    const still = journey({ pos: { x: 200, z: 62 }, arrived: true, men });
+    const base = journeyFormation(still, { x: 1, z: 0 });
+    expect(plunderRun(base, still, 5)).toEqual(base);
+  });
+});
+
+// Zápalné šípy ve scéně (plán 2026-12-09-house-plunder – Úloha 11).
+describe('zápalné šípy – střelci hloučku', () => {
+  const HOUSE = { x: 240, z: 62 };
+  const men = [
+    man('1', false, true),
+    man('2', false),
+    man('3', false, false, false, { look: 'man' }),
+    man('4', false, false, true),
+  ];
+  const j = journey({
+    pos: { x: 200, z: 62 },
+    arrived: true,
+    men,
+    arrows: { house: HOUSE, archers: 2 },
+  });
+
+  it('střílí jen střelci (muži rodu, nezranění) – šípy s plamenem k domu, klip luku', () => {
+    const base = journeyFormation(j, { x: 0, z: 1 });
+    // čelem k domu (na východ)
+    expect(base.every((p) => p.hx > 0.9)).toBe(true);
+    const from = new Set<string>();
+    const clips = new Set<string>();
+    for (let t = 0; t < 12; t += 0.1) {
+      const r = shootFireArrows(base, j, t);
+      for (const s of r.shots) {
+        expect(s.kind).toBe('fire-arrow');
+        expect(Math.hypot(s.to.x - HOUSE.x, s.to.z - HOUSE.z)).toBeLessThan(2);
+        from.add(r.poses.find((p) => p.x === s.from.x && p.z === s.from.z)!.key);
+      }
+      for (const p of r.poses.filter((x) => x.key === '1'))
+        clips.add(journeyFigures([p]).figures[0]!.clip);
+    }
+    expect([...from].sort()).toEqual(['1', '2']);
+    expect([...clips].sort()).toEqual(['bow-draw', 'bow-release']);
+  });
+
+  it('bez šípů nestřílí nikdo', () => {
+    const still = journey({ pos: { x: 200, z: 62 }, arrived: true, men });
+    const base = journeyFormation(still, { x: 0, z: 1 });
+    expect(shootFireArrows(base, still, 3).shots).toEqual([]);
   });
 });
