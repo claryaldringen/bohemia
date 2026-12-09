@@ -1105,9 +1105,18 @@ today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `toll
   mimo D bez cíle), jména řek (`riverNames` – jedno na tok u prostřední mapy toku uvnitř hranice,
   `angle` podél toku z políček ± 3, nikdy vzhůru nohama),
   stezky uvnitř hranice po rozích s tokem `caravanFlow`, uzly, brody (`trailFords`), brány
-  (`borderGates`); mezipaměť po seedu (strop 4), první výpočet ≈ 1,4 s. `portPoint` sdílí
-  `/dev/skeleton`.
-- `components/world-map/WorldMapSvg.tsx` – SVG, kolečko přibližuje ke kurzoru a tažení posouvá výřez (čáry a značky drží tloušťku na obrazovce), vrstvy zaškrtávátky (čtverce herních map – vzor `world-map-grid`, hranice, řeky, stezky, tok
+  (`borderGates`), reliéf (`relief` – PNG v data URL a jeho obdélník v SVG); mezipaměť po seedu
+  (strop 4), první výpočet ≈ 1,4 s. `portPoint` sdílí `/dev/skeleton`.
+- `apps/web/lib/world-relief.ts` – reliéf (Martin 9. 12. 2026: „A nebo by stačilo jen barevné
+  odlišení, prostě aby ta mapa vypadala alespoň trochu plasticky“): `worldRelief(seed)` = RGBA
+  obdélníku `WorldMask.outer`, políčko = pixel, mimo vnitřek a hory průhledno. Výška vnitřku =
+  `WorldDrainage.height` (nejlevnější cesta k průlomu), hory od kraje kotliny ven o
+  `MOUNTAIN_RISE` na mapu (BFS); výška se vyhladí (`smooth` – okno ± 2 mapy, 2 průchody, jinak
+  pruhy podél os mřížky). Barva vnitřku podle kvantilu výšky (`LOWLAND_STOPS` – zelená, žlutá,
+  hnědá, ať je vidět i rozdíl v kotlině), hory `MOUNTAIN_RGB` podle vzdálenosti od kotliny
+  (tmavě hnědá → šedá). Stínování od severozápadu 45° ze sklonu sousedních výšek, jemné
+  (`SHADE_*`, násobek jasu 0,8–1,12). `encodePng` – PNG přes `node:zlib` (filtr Sub), jen server.
+- `components/world-map/WorldMapSvg.tsx` – SVG, kolečko přibližuje ke kurzoru a tažení posouvá výřez (čáry a značky drží tloušťku na obrazovce), vrstvy zaškrtávátky (reliéf – jeden `<image>` (`data-layer="relief"`) pod všemi ostatními vrstvami, zvětšený s vyhlazením, zapnutý od začátku; čtverce herních map – vzor `world-map-grid`, hranice, řeky, stezky, tok
   karavan, jména řek (`world-map-river-name`, kurzíva podél toku, písmo drží velikost na obrazovce), sídla s názvy vsí (`world-map-settlement-name`), karavany, znalost rodu, přepadení), popisky v `title`. Přepadení karavan, o kterých
   rod ví (`knownRaidsOf` – docs/code/news.md, Rozhraní), jsou ikony nad SVG (`world-map-raid`,
   ikona kupců v červeném kruhu) s popiskem `Tooltip` – den přepadení.

@@ -107,7 +107,18 @@ test('mapa světa: bez vývojového režimu 404, s ním SVG', async ({ page }) =
   ).toBeAttached();
   // řeky nesou jména (world-skeleton.md – Jména řek)
   expect(await page.getByTestId('world-map-river-name').count()).toBeGreaterThan(0);
+  // reliéf – výšková barva a stínování jedním obrázkem pod ostatními vrstvami, zapnutý od začátku
+  await expect(page.getByTestId('world-map-layer-relief')).toBeChecked();
+  const relief = page.getByTestId('world-map').locator(':scope > image[data-layer="relief"]');
+  await expect(relief).toHaveCount(1);
+  expect(await relief.getAttribute('href')).toMatch(/^data:image\/png;base64,/);
+  await expect(page.getByTestId('world-map').locator(':scope > *').first()).toHaveAttribute(
+    'data-layer',
+    'relief',
+  );
   await snap(page, 'mapa-sveta');
+  await page.getByTestId('world-map-layer-relief').uncheck();
+  await expect(relief).toHaveCount(0);
 });
 
 test('přepadení karavany: kronika se směrem a ikona na mapě světa', async ({ page }) => {

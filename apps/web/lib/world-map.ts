@@ -15,6 +15,7 @@ import {
   type GridCell,
   type TrailConnection,
 } from '@bohemia/game';
+import { encodePng, worldRelief } from './world-relief';
 
 // Výkres kostry celého světa pro vývojovou mapu (world-description.md – Rozhodnutí plánu 14; Martin
 // 4. 12. 2026: celý svět graficky vidí jen dev). Čistá funkce seedu světa; počítá se jednou na seed
@@ -68,6 +69,17 @@ export interface WorldMapDrawing {
     readonly at: [number, number];
     readonly angle: number;
   }[];
+  /**
+   * Reliéf (`worldRelief` – výšková barva a stínování) jako PNG v data URL; políčko = pixel,
+   * obdélník v souřadnicích SVG (x na východ, y = −sever), políčko (x, y) je čtverec x ± 0,5.
+   */
+  readonly relief: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly href: string;
+  };
 }
 
 const CACHE_LIMIT = 4;
@@ -162,6 +174,7 @@ function compute(seed: number): WorldMapDrawing {
     }
   }
   const gates = borderGates(seed).map((g) => ({ cell: g.cell, index: g.index }));
+  const relief = worldRelief(seed);
   return {
     radiusMaps: radius,
     rivers,
@@ -170,6 +183,13 @@ function compute(seed: number): WorldMapDrawing {
     fords,
     gates,
     riverNames: riverLabels(seed),
+    relief: {
+      x: relief.rect.minX - 0.5,
+      y: -relief.rect.maxY - 0.5,
+      width: relief.width,
+      height: relief.height,
+      href: `data:image/png;base64,${encodePng(relief.width, relief.height, relief.rgba).toString('base64')}`,
+    },
   };
 }
 

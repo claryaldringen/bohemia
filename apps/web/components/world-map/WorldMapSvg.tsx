@@ -12,6 +12,7 @@ import type { WorldMapDrawing } from '@/lib/world-map';
 // Co hráč vidí), jsou ikony nad mapou s popiskem `Tooltip` (den přepadení) jako v 0 A.D.
 
 type Layer =
+  | 'relief'
   | 'grid'
   | 'border'
   | 'rivers'
@@ -24,6 +25,7 @@ type Layer =
   | 'raids';
 
 const LAYERS: readonly { key: Layer; label: string }[] = [
+  { key: 'relief', label: 'Reliéf' },
   { key: 'grid', label: 'Mapy' },
   { key: 'border', label: 'Hranice' },
   { key: 'rivers', label: 'Řeky' },
@@ -74,6 +76,7 @@ export function WorldMapSvg({
 }): ReactElement {
   const [on, setOn] = useState<ReadonlySet<Layer>>(
     new Set<Layer>([
+      'relief',
       'grid',
       'border',
       'rivers',
@@ -180,6 +183,19 @@ export function WorldMapSvg({
           aria-label="Mapa světa"
           className="border border-gray-300 bg-stone-100"
         >
+          {on.has('relief') ? (
+            // výšková barva a stínování (world-relief.ts) – jeden obrázek pod ostatními vrstvami,
+            // políčko = pixel, prohlížeč ho zvětší s vyhlazením
+            <image
+              data-layer="relief"
+              href={drawing.relief.href}
+              x={drawing.relief.x}
+              y={drawing.relief.y}
+              width={drawing.relief.width}
+              height={drawing.relief.height}
+              preserveAspectRatio="none"
+            />
+          ) : null}
           {on.has('knowledge') && map.knowledge ? (
             <g data-layer="knowledge" opacity={0.55}>
               {map.knowledge.reports.map((r) => (

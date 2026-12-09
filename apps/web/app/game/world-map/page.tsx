@@ -51,7 +51,8 @@ export default async function WorldMapPage({ searchParams }: Props): Promise<Rea
         Mapa světa – seed {seed}, {drawing.radiusMaps * 2} × {drawing.radiusMaps * 2} map
       </h1>
       <p className="mb-2 text-sm text-gray-600">
-        Řeky modře, stezky hnědě, tok karavan oranžově, brány a hranice fialově; sídla červeně (NPC
+        Reliéf: nížiny zeleně, vrchoviny žlutě až hnědě, hory tmavě, stín od severozápadu. Řeky
+        modře, stezky hnědě, tok karavan oranžově, brány a hranice fialově; sídla červeně (NPC
         šedě), karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově (kupci);
         přepadení karavan, o kterých rod ví, ikonou kupců v červeném kruhu. Popisky v title.
       </p>
