@@ -1892,8 +1892,8 @@ rozhodnutí.
   stavu** s `away { kind: 'captive', hostVillageId, refId }` bez `untilDay`, `captureMen`; zajatý
   vojvoda zapne správce se značkou `StewardState.byCaptivity` = formální správce řídí ves) a
   `CampaignLoot.prisoners` → `CampaignReturn.prisoners` (ves shromaždiště: `VillageState.prisoners`
-  - host druhu `captive` s `untilDay = 1e9`, takže jí z jejích zásob – `villageFoodNeed` – a
-    `guestLaborToday` ho nepočítá; necvičí).
+  - host druhu `captive` s `untilDay = 1e9`, takže jí z jejích zásob – `villageFoodNeed` – a jeho
+    práce se jí připočte – `guestLaborToday`, groups.md, řádek 42 a rozhodnutí plánu 11; necvičí).
 - **Klíč zajetí** `<id tažení>:<číslo osoby>` (`prisonerKey`) – lidé napadené vsi; kdo je z jiné
   vsi (hosté z ochrany a ze svolání, muži uprchlíků v hradišti, dostižení uprchlíci, chycený posel),
   `<id tažení>:<ves>:<číslo osoby>` (`guardPrisonerKey` – číslo by se mohlo potkat s lidmi napadené

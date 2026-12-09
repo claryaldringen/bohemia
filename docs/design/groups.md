@@ -600,8 +600,10 @@ nerozhodl (návrh Clauda):
    otroci).
 10. **Smíření** počítá rok ode dne zajetí; zajatec venku se smíří až v domě. Pohan se usadí jako
     otrok, křesťan svobodný v domě, kde bydlí.
-11. **Starší zajatci** (z tažení, bez skupiny) bydlí ve dvorci, neutíkají a nesmíří se – dožijí po
-    staru (je jich jen pár v testovacím světě).
+11. **Starší zajatci** (z tažení, bez skupiny) bydlí ve dvorci, jedí ze zásob a pracují pro ves jako
+    každý zajatec ve vsi (řádek 42), neutíkají a nesmíří se – dožijí po staru (je jich jen pár
+    v testovacím světě). Práce i pro ně – návrh Clauda 9. 12. 2026: zajatec ve dvorci, který jí
+    a nepracuje, ve hře nedává smysl.
 12. **Les jako budova** – les je souvislá oblast hustého lesa mapy; skupina vejde na okraji lesa
     nejblíž místu kliknutí, kam dojde. Počet uvnitř vidí jen majitel lidí (řádek 45 – nikdo jiný je
     nevidí).

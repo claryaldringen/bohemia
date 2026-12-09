@@ -1081,9 +1081,10 @@ dům a les), je ve vsi věznitele `Prisoner` s domem `dwellingId` (`captive-hous
 s dnem narození – osoba zůstává ve stavu své vsi a ve scéně nechodí (není v `people`).
 
 - **Jídlo** – jako každý host ze zásob vsi (`guestFoodNeed`).
-- **Práce** – `guestLaborToday` počítá i hosty `captive`, jejichž zajatec je z výpravy
-  (`Prisoner.journeyId`; dospělý 14–44 let, dítě ne) – výkon se připočte k práci vsi (Martin 8. 12. 2026: „jeho výkon ať se připočte k výkonu vsi“). Starší zajatci z tažení dožijí po staru
-  a nepracují (groups.md – Zajetí, les a dobytek – rozhodnutí plánu 11).
+- **Práce** – `guestLaborToday` počítá každého hosta `captive` (dospělý 14–44 let, dítě ne; starší
+  zajatec z tažení bez dne narození jako dospělý) – výkon se připočte k práci vsi (Martin 8. 12. 2026:
+  „jeho výkon ať se připočte k výkonu vsi“). Od 9. 12. 2026 pracují i starší zajatci z tažení ve
+  dvorci (groups.md – Zajetí, les a dobytek – rozhodnutí plánu 11, návrh Clauda).
 - **Místo v domě** – `dwellingResidents` (`people.ts`, přes `households.ts`) = obyvatelé + zajatci
   s `dwellingId`: plnost domu (`isFull`, `isOvercrowded` – `crowding` v `buildings/dwellings.ts`),
   prázdné obydlí k osídlení (`occupyEmptyDwellings`, `availableSettlers`, `isEmptyLogHouse`) – dům

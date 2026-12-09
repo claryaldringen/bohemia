@@ -73,7 +73,7 @@ describe('captive-housed – zajatec vešel do domu vsi věznitele', () => {
 });
 
 describe('práce a místo zajatce', () => {
-  it('dospělý zajatec z výpravy pracuje pro ves, dítě ne (groups.md, řádek 42)', () => {
+  it('dospělý zajatec pracuje pro ves (z výpravy i z tažení), dítě ne (groups.md, řádek 42)', () => {
     const s = village([]);
     applyCaptiveHoused(s, DAY, housed());
     applyCaptiveHoused(
@@ -91,7 +91,7 @@ describe('práce a místo zajatce', () => {
       }),
     );
     expect(guestLaborToday(s, DAY)).toBe(2 * LABOR_PER_DAY.adult);
-    // starší zajatec z tažení (bez výpravy) dožije po staru – nepracuje
+    // starší zajatec z tažení (bez výpravy) pracuje taky – každý zajatec ve vsi (rozhodnutí plánu 11)
     s.prisoners!.push(prisoner(1));
     s.guests!.push({
       ref: { villageId: 'brod', personId: 7 },
@@ -99,7 +99,7 @@ describe('práce a místo zajatce', () => {
       untilDay: 1e9,
       adult: true,
     });
-    expect(guestLaborToday(s, DAY)).toBe(2 * LABOR_PER_DAY.adult);
+    expect(guestLaborToday(s, DAY)).toBe(3 * LABOR_PER_DAY.adult);
   });
 
   it('zajatec zabírá místo v domě – počítá se do obyvatel a plnosti', () => {

@@ -3,6 +3,7 @@ import type { VillageEventBody } from '../../village/core/inbox';
 import type { VillageState } from '../../village/types';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { guestLaborToday, villageFoodNeed } from '../../village';
+import { LABOR_PER_DAY } from '../../village/rules';
 import { stepCampaign } from '../campaign';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { applyCaptiveReturns } from '../captives';
@@ -84,7 +85,7 @@ describe('zajetí vzdaných mužů rodu', () => {
     expect(raid.result.led).toEqual([]);
   });
 
-  it('zajatý muž zůstane pryč ve své vsi, ves věznitele ho živí, ale nepracuje', () => {
+  it('zajatý muž zůstane pryč ve své vsi, ves věznitele ho živí a jeho práce se jí připočte', () => {
     const out = stepCampaign(campaign({ ...base, liveCommand: false }), END, SET_OUT, raidWorld);
     const [raid] = bodies(out, 'knezice', 'raid-result');
     const [ret] = bodies(out, 'lhota', 'campaign-return');
@@ -108,7 +109,8 @@ describe('zajetí vzdaných mužů rodu', () => {
     applyCampaignReturn(captor, SUMMER + 5, ret.result);
     expect(captor.prisoners).toHaveLength(3);
     expect(villageFoodNeed(captor, SUMMER + 5)).toBeGreaterThan(before);
-    expect(guestLaborToday(captor, SUMMER + 5)).toBe(0);
+    // každý zajatec ve vsi pracuje (groups.md, řádek 42; rozhodnutí plánu 11)
+    expect(guestLaborToday(captor, SUMMER + 5)).toBe(3 * LABOR_PER_DAY.adult);
 
     // propuštění: domů vrácený muž je zase doma a správce se vrátí do původního stavu
     const prisoner = captor.prisoners![0]!;

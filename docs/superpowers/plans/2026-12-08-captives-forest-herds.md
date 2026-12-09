@@ -50,7 +50,7 @@ Volby, které Martin nerozhodl a které jsou spíš technika nebo vyplývají z 
 8. **Výkupné, mír a poprava zůstávají** (Martin zrušil jen Pobít / Odvést / Nechat / Propustit): jednání o výkupném a mír zajatce propustí jako dnes (cesta výpočtem dnů – groups.md, bod 14); Popravit v panelu dvorce zůstává. Výkupné jen za zajatce v domě věznitele.
 9. **Prodej pohana** (bod 41): tlačítko Prodat u zajatce-pohana v panelu dvorce – zajatec odejde s kupci za cenu otroka (`TRADE_GOOD_VALUES.slaves`), jeho ves ho ztratí jako prodaného (manžel ovdoví – village-people.md, Otroci).
 10. **Smíření** počítá rok od dne zajetí; zajatec venku se smíří až v domě. Pohan se usadí jako otrok, křesťan svobodný (`settleLed` / `enslaveLed`) v domě, kde bydlí.
-11. **Starší zajatci** (`VillageState.prisoners` bez výpravy, z tažení) bydlí ve dvorci (převod vsi `prisoner-dwelling`), neutíkají a nesmíří se – dožijí po staru (je jich jen pár v testovacím světě).
+11. **Starší zajatci** (`VillageState.prisoners` bez výpravy, z tažení) bydlí ve dvorci (převod vsi `prisoner-dwelling`), jedí ze zásob a pracují pro ves jako každý zajatec ve vsi (řádek 42), neutíkají a nesmíří se – dožijí po staru (je jich jen pár v testovacím světě). Oprava 9. 12. 2026 (návrh Clauda): Úloha 7 je nechala bez práce – ve hře nedává smysl, aby zajatec ve dvorci jedl a nepracoval; `guestLaborToday` počítá každého hosta `captive`.
 12. **Les jako budova:** les = souvislá oblast hustého lesa mapy (buňky `MARCH_FOREST` mřížky pochodu), id oblasti = nejnižší index buňky; dveře = nejbližší dveře lesa (`nearestForestDoor`) k místu kliknutí dosažitelné od hloučku. Počet uvnitř vidí jen majitel lidí (bod 45 – nikdo jiný je nevidí).
 13. **Kusy dobytku nemají věk** – mimo ves jsou to dospělé kusy, ves je při návratu přičte jako dospělé (jako `refuge-back` dnes); kusy z kořisti nájezdu jdou za prvním nosičem jako dnes stádo (jeho hlouček je pasák).
 14. **Stádo bez pasáka** = hlouček s kusy bez živého člověka, který není zajatec; vrací se do vsi, odkud kusy jsou (`JourneyAnimal.villageId`); zaniklá ves – stádo stojí, dokud si ho někdo nevezme.
@@ -481,7 +481,7 @@ rozkazy neplatí (jen Vyjít) a skupině neběží čekání – zajatec v domě
 (útěk po 3 dnech a hlídka jsou Úloha 8). Uvnitř nejí z výpravy (`eatOnRoad`). `captive-housed` nese
 i `journeyId` a `pagan`; `Prisoner.dwellingId`, `journeyId`, `pagan`. `guestLaborToday` počítá dospělé
 zajatce z výprav (`Prisoner.journeyId`); starší zajatci z tažení dožijí po staru a nepracují
-(Rozhodnutí plánu 11).
+(Rozhodnutí plánu 11) – opraveno 9. 12. 2026, pracují všichni zajatci ve vsi (Rozhodnutí plánu 11).
 Převod `prisoner-dwelling` dá starším zajatcům dvorec (`villageManorId`); jeho test je
 v `captive-guests.test.ts`, ne v `migrations.test.ts`. Výprava se zajatci v domě se dál počítá po
 taktech – spánek po dnech nepřibyl (výkon, ne pravidlo). Web `enter` / `exit` zatím neposílá
