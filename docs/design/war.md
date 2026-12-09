@@ -662,10 +662,18 @@ je jednotkou toho, komu se vzdal; volba Pobít / Odvést / Nechat / Propustit za
 
 Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
 
-- **Jídlo ze zásob** (obilí, luštěniny, maso, sýr) kolik unesou – **25 kg na muže** spolu
+- ~~**Jídlo ze zásob** (obilí, luštěniny, maso, sýr) kolik unesou – **25 kg na muže** spolu
   s vlastními zásobami, s koňmi a vozy víc (Pohyb). Z dobyté, vzdané nebo opuštěné skupiny domů
   útočník bere podíl zásob vsi podle podílu lidí skupiny (18. 10.); po včasném útěku jen to, co
-  v domech zůstalo, a jámy, které najde.
+  v domech zůstalo, a jámy, které najde.~~ – od 9. 12. 2026 podle [skupin](groups.md), řádky 58–64
+  (Martin 8. 12. 2026: „Najezd na ves a útok na dům je to samé“): **jídlo je jen v domech** a bere
+  se plením domu, na který hráč klikne (Útok na dům). Muži nosí z domu po **25 kg na cestu**
+  (zrno mimo jámy bez osiva, luštěniny, maso, sýr a víno – zásoby domu podle obyvatel, řádek 61),
+  co neunesou, leží **na hromadě před domem** a neshoří; ves si hromadu vezme zpět, až útočníci
+  z mapy odejdou, dokud tam stojí, smí ji naložit (vozy). Dům, ke kterému nedojdou (za vodou, za
+  hradbou), zapálí muži rodu **zápalnými šípy** – shoří i se zásobami. Nalezené zapečetěné jámy
+  zatím jako dřív (do nosnosti na konci boje). Podrobnosti: [skupiny](groups.md) – Útok na dům –
+  rozhodnutí plánu (návrh Clauda).
 - **Nehlídaný dobytek a koně** mimo útočiště opevnění – stádo zpomalí návrat na polovinu
   (18. 10.). Zásoby, dobytek a jámy v útočišti, které útočník nedobyl, zůstanou obráncům
   ([fortifications.md](fortifications.md) – Útočiště). Mimo ves je dobytek po kusech a jde za
@@ -674,7 +682,9 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   [skupiny](groups.md), řádky 47–49 a 54).
 - ~~**Odvedení lidé** a **zajatí šlechtici**.~~ – od 8. 12. 2026 **zajatci** – každý vzdaný
   (Vzdaní, zajetí a výkupné).
-- Osivo, klády, nástroje a keramika zůstanou; **domy, pole a sady se zatím nepálí** (Později).
+- Osivo, klády, nástroje a keramika zůstanou; ~~**domy, pole a sady se zatím nepálí** (Později).~~
+  – domy (obydlí) se od 8. 12. 2026 zapalují ([skupiny](groups.md), řádky 31–35 a 58–64: dům se
+  napřed vyplení, pak zapálí); pole a sady se zatím nepálí.
 - Podrobnosti výpočtu (návrh Clauda, Ú6.10): když se jídlo nevejde do nosnosti, berou ze všech
   druhů ve stejném poměru; raněný kořist nenese; zapečetěné jámy jsou skryté při každém postoji;
   útočiště je dobyté, když v něm někdo bojoval, nebo se vzdal; ~~vzdané útočník bez rozkazu odvede~~

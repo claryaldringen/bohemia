@@ -555,12 +555,12 @@ Doplnění při 31–35 (8. 12. 2026, návrh Clauda, kde Martin nerozhodl):
   přeseknutý most zmizí hned); ves sama požár odpočítá následující den podle pravidel náhodného
   požáru (přeskok, zásoby, hašení řetězem). Zapálená stavba je napořád jako po náhodném požáru –
   dům postaví znovu hráč.
-- **Jak hráč zaútočí** (dnešní stav; mění se podle řádků 58 a 59 – nájezd a útok na dům je totéž,
-  dům se napřed vyplení, pak zapálí, nedostupný zápalnými šípy) – tlačítko Útok a klik na obydlí vsi
-  rodu, se kterým je rod ve válce. V míru
-  je Útok na obydlí dál Útok na ves (nájezd začne válku), pravé tlačítko na obydlí za války také –
-  jinak by na cizí mapě nešlo zahájit nájezd (lidé cizí vsi nejsou z dálky vidět). Most zůstává
-  jen tlačítkem Útok, i v míru (první sekání začne válku).
+- **Jak hráč zaútočí** (od 9. 12. 2026 podle řádků 58 a 59 – Útok na dům, rozhodnutí 11) – tlačítko
+  Útok a klik na obydlí cizí vsi je **Útok na dům**, v míru i za války (v míru nájezd začne válku),
+  pravé tlačítko na obydlí za války také. Útok na dům otevře nájezd na ves domu; dům se po boji
+  napřed vyplení, pak zapálí, nedostupný zapálí muži rodu zápalnými šípy (Útok na dům – rozhodnutí
+  plánu). Zvláštní zapálení obydlí za války bez boje se ruší (řádek 58). Most zůstává jen tlačítkem
+  Útok, i v míru (první sekání začne válku).
 - **Lidé a dobytek** (35) – zatím jako u náhodného požáru: obyvatelé jdou k příbuzným, nikdo
   neumírá; zajetí těch, kdo vyběhnou, a odehnání dobytka přijde se zajetím (body 39–43).
 
@@ -568,6 +568,71 @@ Doplnění při 63–64 – jak dlouho plenění trvá (9. 12. 2026, návrh Clau
 otázku, zda smí jedna cesta do domu a ven trvat 5 minut: „Omg, proč je tohle důležité?“): žádné
 zvláštní číslo doby ani hledání v domě. Muž dojde ke dveřím, vezme, kolik unese (`WAR.carryKg` –
 muž 25 kg), vynese to před dům a jde znovu; plenění trvá, kolik trvá chůze tam a zpět.
+
+## Útok na dům – rozhodnutí plánu
+
+Plán [`2026-12-09-house-plunder.md`](../superpowers/plans/2026-12-09-house-plunder.md)
+(9. 12. 2026) – jak se řádky 58–64 promítnou do hry. Pravidla jsou ve [válce](war.md) (Kořist)
+a v [pohromách](disasters.md) (Požár – Co shoří). Volby, které Martin nerozhodl (návrh Clauda, 9. 12. 2026):
+
+1. **Napřed boj, pak dům** – Útok na dům otevře nájezd na ves domu (běží-li, skupina se k němu
+   přidá). Dokud boj nájezdu běží, muži bojují (obránci brání bojem jako dnes); dům plení
+   a zapalují, až útočníci drží ves (boj rozhodnutý pro útok, nebo ves bez obránců). Výjimka: dům
+   za zavřenou hradbou zapalují střelci i během boje (bod 9). Kdo potom přijde bránit (skupina jiné
+   výpravy), útočí na plenící skupinu bojem skupin; kdo je v boji, nenosí ani nezapaluje.
+2. **Žádná kořist jídla „z vsi“** – nájezd z Útoku na dům bere po boji jen dobytek a zajatce jako
+   dnes; jídlo je jen v domech a bere se plením. Nalezené zapečetěné jámy se zatím berou jako dnes
+   (zrno do nosnosti na konci boje). Útok na jinou věc vsi než dům (člověk, ohrada, pole) je
+   nájezd bez plenění. Nájezd tažení a nájezd rozběhnutý před touto změnou zůstávají po staru.
+3. **Zásoby domu** (řádek 61) – potraviny domu jsou zrno mimo jámy (při plenění bez osiva – osivo
+   zůstane), luštěniny, maso, sýr a víno vsi × podíl domu; podíl domu u potraviny = co z ní dnes
+   snědí obyvatelé domu ÷ co snědí obyvatelé všech domů, po vrstvách stravy (vrstva sní své,
+   člověk vrstvy díl podle počtu lidí vrstvy). Potravinu, kterou dnes nikdo nejí (šetřený sýr,
+   víno), mají domy podle toho, kolik jídla obyvatelé potřebují. Hosté bez domu se nepočítají
+   (podíly všech domů dají dohromady celé zásoby). Jámy, stohy, dílny a dobytek nejsou zásoby domu.
+4. **Co odnesli při útěku, v domě není** – zrno, které lidé odnesli do lesa nebo do nedobytého
+   útočiště, si výprava zapamatuje na konci boje a zásoby domů se počítají bez něj.
+5. **Dostupný dům** (řádek 62) – z místa skupiny ke dveřím domu vede cesta po mapě (brody, mosty,
+   otevřené a prolomené brány); v běžícím boji nájezdu je dům za hradbou, leží-li uvnitř opevnění
+   bez otvoru (zavřené brány, žádný průlom).
+6. **Plenění po cestách** (Doplnění při 63–64) – nosí muži skupiny (živí, nezranění, ne zajatci –
+   jako zapalování) u dveří domu; každý muž chodí tam a zpět tempem skupiny a vynese 25 kg na
+   cestu. Bez losu a bez doby hledání. Vynáší se všechny potraviny v poměru zásob domu.
+7. **Hromada** (řádek 64) – leží u dveří domu a patří výpravě, která ji vynesla; ves o vynesené
+   přijde hned (kronika „Nepřítel vyplenil dům.“). Až je dům prázdný, muži u něj si z hromady
+   vezmou, kolik unesou, a vozy skupin u domu naloží, kolik se vejde; zbytek leží. Hromada nehoří.
+   Jiná výprava hromadu nevidí ani nebere.
+8. **Ves si hromadu vezme zpět** – den po tom, co z mapy vsi odejde poslední skupina výpravy,
+   která hromadu vynesla (odešli, padli, výprava skončila); dokud tam útočníci stojí, je jejich:
+   pravé tlačítko vybraných na hromadu = Naložit (skupina dojde, muži a vozy naloží do nosnosti).
+9. **Zápalné šípy** (řádky 59, 60, 62) – střílí muži rodu (živí a nezranění, ne zajatci) z místa,
+   ze kterého na dům dostřelí (dnešní luk 20–60 m – [válka](war.md), Souboj mužů) a kam dojdou;
+   doškový dům chytne hned, jak první střelec stojí na místě v dostřelu – stejně jako muž
+   u došků (Martin 9. 12. 2026: „Hodinové zapalování došků je píčovina“). Dům za vodou mimo boj – skupiny se
+   střelci jdou na místo střelby; dům za hradbou v boji – střelci skupiny střílí na dům, na lidi
+   mezitím ne. Bez střelce důvod u kurzoru „Dům je za vodou a nikdo nemá luk.“ (za hradbou
+   „Dům je za hradbou a nikdo nemá luk.“). Šípy nic nevynesou – dům shoří i se zásobami. Šindel se
+   rozhodne se šindelovou střechou (Martin 9. 12. 2026: „Šindelovou střechu přidáme později“).
+10. **Zapálení** – po plenění (dům prázdný) i šípy jde jako dnešní zapálení (ves požár odpočítá
+    následující den); vypleněný dům shoří bez zásob – ves je ztratila plením, soused, na kterého
+    oheň přeskočí, shoří se svými. Zapálení je okamžité (muž do 10 m, střelec v dostřelu) – útok
+    skončí, skupina stojí.
+11. **Útok na dům v míru** (řádek 58) – tlačítko Útok na obydlí je Útok na dům i v míru (nájezd
+    začne válku), pravé tlačítko na obydlí za války také; zvláštní zapálení obydlí za války se ruší.
+
+Drobnosti z otázek plánu (Martin 9. 12. 2026 k otázce o době plenění: „Omg, proč je tohle
+důležité?“ – drobnosti, které plynou z jeho řádků, se mu nepokládají), návrh Clauda:
+
+- **Obilné jámy při nájezdu** – zatím po staru: jámu, kterou útočník najde, vybere do nosnosti na
+  konci boje. Jáma jako dům (vyplenit po cestách, hromada u jámy, nezapaluje se) je pozdější
+  rozšíření.
+- **Zápalné šípy** – dostřel dnešního luku (20–60 m), doškový dům chytne hned, jak první střelec
+  stojí v dostřelu (bod 9); žádné nové číslo.
+- **Plení se až po boji** (bod 1) – plenění uprostřed boje by znamenalo vytahovat muže z boje muž
+  po muži.
+- **Útok na jinou věc vsi než dům** je nájezd bez plenění (bod 2); jídlo jen z domů, na které hráč
+  klikne.
+- **Kdy si ves hromadu vezme zpět** – den po odchodu poslední skupiny výpravy z mapy vsi (bod 8).
 
 ## Zajetí, les a dobytek – rozhodnutí plánu
 
