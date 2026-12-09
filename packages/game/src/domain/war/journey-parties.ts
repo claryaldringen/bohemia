@@ -866,6 +866,22 @@ function orderPeople(
 }
 
 /**
+ * Pasáci kusů `animals` bez lidí ve výběru (groups.md, řádek 48; Úloha 15 plánu
+ * 2026-12-08-captives-forest-herds): u každého hloučku s vybranými kusy nejbližší vlastní člověk,
+ * který rozkaz poslouchá, do `HERDS.herderM` (`addHerders`) – use-case jim pošle rozkaz s kusy, jako
+ * by je hráč vybral s nimi. Nikdo – [].
+ */
+export function herdersOf(s: JourneyState, animals: readonly number[]): JourneyMember[] {
+  return addHerders(
+    s,
+    animalDrive(s, { animals }, leadGroups(s)),
+    [],
+    [],
+    chosenMembers(s, undefined),
+  );
+}
+
+/**
  * Hloučky, jejichž kusy dobytka rozkaz vede (Úloha 13): venku (uvnitř budovy rozkazy neplatí) a jejich
  * skupina hráče poslouchá – jako u lidí (`chosenMembers`).
  */

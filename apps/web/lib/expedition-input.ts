@@ -2,6 +2,7 @@ import {
   cleanPatrolSettings,
   validPatrolSettings,
   type ExpeditionCommand,
+  type HerdSpecies,
   type PersonRef,
 } from '@bohemia/game';
 import { parseJourneyOrder } from './journey-input';
@@ -51,6 +52,37 @@ function parseRef(value: unknown): PersonRef | null {
   if (typeof villageId !== 'string' || villageId.length === 0 || villageId.length > 64) return null;
   if (!Number.isSafeInteger(personId) || (personId as number) < 0) return null;
   return { villageId, personId: personId as number };
+}
+
+/** Nejvíc kusů dobytka v jednom výběru – jako `MAX_ANIMALS` use-casu (ochrana vstupu). */
+const MAX_ANIMALS = 2000;
+
+/**
+ * Kusy dobytka výpravy (Úloha 15 plánu 2026-12-08-captives-forest-herds): 0–2000 nezáporných celých
+ * čísel bez duplicit (prázdné – lidé jdou bez kusů); jinak null.
+ */
+function parseAnimals(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length > MAX_ANIMALS) return null;
+  const ids: number[] = [];
+  for (const id of value) {
+    if (!Number.isSafeInteger(id) || (id as number) < 0) return null;
+    ids.push(id as number);
+  }
+  return new Set(ids).size === ids.length ? ids : null;
+}
+
+const HERD_SPECIES: ReadonlySet<string> = new Set(['sheep', 'goat', 'pig', 'cow']);
+
+/** Kusy dobytka vsi po druzích (Úloha 15): druh ovce, koza, prase či kráva, 1–2000 kusů; jinak null. */
+function parseVillageAnimals(value: unknown): Partial<Record<HerdSpecies, number>> | null {
+  if (!isRecord(value)) return null;
+  const out: Partial<Record<HerdSpecies, number>> = {};
+  for (const [sp, n] of Object.entries(value)) {
+    if (!HERD_SPECIES.has(sp) || !Number.isSafeInteger(n)) return null;
+    if ((n as number) < 1 || (n as number) > MAX_ANIMALS) return null;
+    out[sp as HerdSpecies] = n as number;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** Nejvíc vozů v jednom výběru – jako `MAX_CARTS` use-casu (ochrana vstupu). */
@@ -227,18 +259,27 @@ export function parseExpeditionInput(raw: unknown): {
   people: number[];
   carts?: number[];
   captives?: PersonRef[];
+  animals?: number[];
+  villageAnimals?: Partial<Record<HerdSpecies, number>>;
   command: ExpeditionCommand;
 } | null {
   if (!isRecord(raw)) return null;
   const withCarts = 'carts' in raw;
   const withCaptives = 'captives' in raw;
-  if (Object.keys(raw).length !== 3 + Number(withCarts) + Number(withCaptives)) return null;
+  const withAnimals = 'animals' in raw;
+  const withHerd = 'villageAnimals' in raw;
+  const extra = Number(withCarts) + Number(withCaptives) + Number(withAnimals) + Number(withHerd);
+  if (Object.keys(raw).length !== 3 + extra) return null;
   const villageId = villageIdOf(raw);
   const captives = withCaptives ? parseCaptives(raw.captives) : null;
+  const animals = withAnimals ? parseAnimals(raw.animals) : null;
+  const villageAnimals = withHerd ? parseVillageAnimals(raw.villageAnimals) : null;
+  if ((withAnimals && animals === null) || (withHerd && villageAnimals === null)) return null;
+  // bez lidí jen zajatci, nebo kusy výpravy (pasáka najde server); kusy vsi jdou jen s lidmi
+  const noPeople =
+    (withCaptives || (animals !== null && animals.length > 0)) && villageAnimals === null;
   const people =
-    withCaptives && Array.isArray(raw.people) && raw.people.length === 0
-      ? []
-      : parsePeople(raw.people);
+    noPeople && Array.isArray(raw.people) && raw.people.length === 0 ? [] : parsePeople(raw.people);
   const carts = withCarts ? parseCarts(raw.carts) : [];
   const command = parseCommand(raw.command);
   if (villageId === null || people === null || carts === null || command === null) return null;
@@ -248,6 +289,8 @@ export function parseExpeditionInput(raw: unknown): {
     people,
     ...(carts.length > 0 ? { carts } : {}),
     ...(captives === null ? {} : { captives }),
+    ...(animals === null ? {} : { animals }),
+    ...(villageAnimals === null ? {} : { villageAnimals }),
     command,
   };
 }

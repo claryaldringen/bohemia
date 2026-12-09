@@ -111,6 +111,8 @@ export class SceneWarView {
   private selectedVillage: string | undefined = undefined;
   /** Vybraní zajatci vlastní výpravy (ves a číslo) – kroužek pod nimi. */
   private selectedCaptives: readonly { villageId: string; personId: number }[] = [];
+  /** Vybrané kusy dobytka vlastní výpravy (Úloha 15) – kroužek jede s nimi. */
+  private selectedHerd: { journeyId: string; ids: readonly number[] } | null = null;
   /** Stopa rodu pro mlhu cizí mapy výjezdu; null – bez mlhy výjezdu (army-renderer.ts). */
   private trail: readonly (readonly [number, number])[] | null = null;
   /** Pásy cest nad závojem (mapa rodu nebo vazala – army-renderer.ts `setLitBands`). */
@@ -161,6 +163,7 @@ export class SceneWarView {
     this.army.setChoreoPeople(this.people);
     this.army.selectJourneyMen(this.selectedMen, this.selectedVillage);
     this.army.selectJourneyCaptives(this.selectedCaptives);
+    this.army.selectJourneyHerd(this.selectedHerd);
     this.army.setFightSeats(this.shownSeats());
     if (this.war) this.army.set(this.war, Date.now(), this.deps.reducedMotion(), null);
     if (this.journeys.length > 0) {
@@ -501,6 +504,30 @@ export class SceneWarView {
   selectJourneyCaptives(refs: readonly { villageId: string; personId: number }[]): void {
     this.selectedCaptives = refs;
     if (this.army?.selectJourneyCaptives(refs)) this.deps.requestRender();
+  }
+
+  /**
+   * Vybrané kusy dobytka vlastní výpravy `journeyId` (Úloha 15 plánu 2026-12-08-captives-forest-herds)
+   * – kroužek jede s nimi; null – žádné.
+   */
+  selectJourneyHerd(pick: { journeyId: string; ids: readonly number[] } | null): void {
+    this.selectedHerd = pick;
+    if (this.army?.selectJourneyHerd(pick)) this.deps.requestRender();
+  }
+
+  /** Vlastní kus dobytka výpravy pod kurzorem (`ArmyRenderer.herdHit`); žádný – null. */
+  herdHit(x: number, y: number, project: Project): ReturnType<ArmyRenderer['herdHit']> {
+    return this.army?.herdHit(x, y, project) ?? null;
+  }
+
+  /** Id vlastních kusů druhu v záběru (dvojklik – `ArmyRenderer.herdInView`). */
+  herdInView(...args: Parameters<ArmyRenderer['herdInView']>): number[] {
+    return this.army?.herdInView(...args) ?? [];
+  }
+
+  /** Kusy dobytka výprav, jak jsou nakreslené (e2e). */
+  journeyHerd(): ReturnType<ArmyRenderer['journeyHerd']> {
+    return this.army?.journeyHerd() ?? [];
   }
 
   selectJourneyMen(personIds: readonly number[], villageId?: string): void {

@@ -11,6 +11,7 @@ import {
 import { useOverflowScroll } from '@/hooks/use-overflow-scroll';
 import { VillageTarget } from '@/lib/scene/village-picking';
 import {
+  HERD_LABELS,
   fieldPartName,
   orchardSquareName,
   vineyardSquareName,
@@ -24,7 +25,7 @@ import { StructureUseButtons, type StructureUseActions } from './StructureUseBut
 import { CancelConstructionButton } from './RelocationControls';
 import type { ExpeditionCommand } from '@bohemia/game';
 import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
-import { CaptivesBody, GroupBody } from './selection/expedition';
+import { CaptivesBody, GroupBody, HerdBody } from './selection/expedition';
 import { Tooltip } from './Tooltip';
 import { StewardBuiltMark } from './StewardToggle';
 import {
@@ -459,6 +460,19 @@ export function SelectionPanel({
       <Portrait icon="captive" name={`Zajatci (${details.count})`} src="/icons/war/captive.png" />
     );
     body = <CaptivesBody details={details} expeditionCommand={expeditionCommand} />;
+  } else if (details.kind === 'herd') {
+    // kusy dobytka bez lidí (Úloha 15 plánu 2026-12-08-captives-forest-herds) – ikona prvního druhu
+    const first =
+      (['sheep', 'goat', 'pig', 'cow'] as const).find((sp) => details.herd[sp]) ?? 'cow';
+    const count = Object.values(details.herd).reduce((sum, n) => sum + (n ?? 0), 0);
+    portrait = (
+      <Portrait
+        icon={first}
+        name={`Dobytek (${count})`}
+        src={`/icons/resources/${HERD_LABELS[first].icon}.png`}
+      />
+    );
+    body = <HerdBody details={details} />;
   } else if (details.kind === 'dwellings') {
     portrait = <Portrait icon="zemnice" name={`Obydlí (${details.ids.length})`} />;
     body = <DwellingsBody details={details} onLeave={onLeave} />;

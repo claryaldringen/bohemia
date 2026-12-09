@@ -199,6 +199,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
       people: [5, 6],
+      animals: [],
       command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
     });
   });
@@ -212,6 +213,24 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
       villageId: 'v1',
       people: [5],
       carts: [7],
+      animals: [],
+      command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
+    });
+  });
+
+  it('lidé s kusy dobytka (Úloha 15) – jedno volání s kusy výpravy a kusy vsi po druzích', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const { mode } = mount(
+      { kind: 'people', ids: [5], herd: { journeyId: 'j1', ids: [3], village: { sheep: [0, 1] } } },
+      [person(5, 30)],
+    );
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      animals: [3],
+      villageAnimals: { sheep: 2 },
       command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
     });
   });
@@ -249,6 +268,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
       people: [8],
+      animals: [],
       command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
     });
     expect(latest?.note).toBeNull();
@@ -291,6 +311,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
       people: [5],
+      animals: [],
       command: { kind: 'cross', cell: { x: 2, y: 2 } },
     });
     expect(latest?.note).toMatchObject({ text: 'Tam nedojde.', tone: 'error' });
@@ -366,6 +387,7 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
       villageId: 'v1',
       people: [5],
       captives: [{ villageId: 'vk', personId: 5 }],
+      animals: [],
       command: { kind: 'go', pos: { x: 10, z: 20 }, cell: { x: 2, y: 3 } },
     });
     // tlačítka: vlastní člověk i zajatec (Útok jen s vlastními lidmi – `expeditionButtons`)
@@ -409,6 +431,7 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
       villageId: 'v1',
       people: [5],
       captives: [{ villageId: 'vk', personId: 5 }],
+      animals: [],
       command: enter,
     });
   });
@@ -586,6 +609,7 @@ describe('useExpeditionOrders – kurzor nad místem, kam se nedá dojít', () =
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
       people: [5],
+      animals: [],
       command: {
         kind: 'enter',
         target: { kind: 'forest', cell: { x: 2, y: 3 }, pos: { x: 10, z: 0 } },

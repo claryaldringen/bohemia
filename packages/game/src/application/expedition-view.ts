@@ -1,7 +1,7 @@
 import type { GridCell } from '../domain/village/people/world-grid';
 import { sameCell } from '../domain/village/people/world-grid';
 import { ageGroupOf } from '../domain/village/people/people';
-import type { QuarryKind } from '../domain/village/types';
+import type { HerdSpecies, QuarryKind } from '../domain/village/types';
 import {
   battleForts,
   commandOf,
@@ -36,7 +36,7 @@ import {
   type BattleFort,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
-import { headsIn } from '../domain/war/journey-animals';
+import { headsIn, herdOf } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { buildingBurnAt } from '../domain/war/journey-burn';
 import { journeyWrecks, seenWithWrecks } from '../domain/war/journey-site';
@@ -129,6 +129,12 @@ export interface PartyView {
      * Chybí – není v lese.
      */
     forest?: number;
+    /**
+     * Kusy dobytka hloučku (`JourneyAnimal` – id a druh; plán 2026-12-08-captives-forest-herds,
+     * Úloha 15): scéna je kreslí po kusech v šiku za hloučkem (`herdFormation`), klik vybere kus.
+     * Bez kusů chybí.
+     */
+    animals?: { id: number; species: HerdSpecies }[];
   }[];
   people: {
     personId: number;
@@ -494,15 +500,28 @@ async function raidForts(deps: JourneyReadDeps, raid: JourneyRaid): Promise<Batt
   return battleForts((await deps.cells.mapOf(raid.target.cell)).landscape, fortifications);
 }
 
-/** Stádo výpravy pro pohled (`ExpeditionView.herd`); prázdné stádo – nic. */
+/**
+ * Kusy dobytka hloučku `group` pro pohled (`PartyView.groups[].animals` – Úloha 15 plánu
+ * 2026-12-08-captives-forest-herds); bez kusů nic.
+ */
+function animalsView(
+  state: JourneyState,
+  group: number,
+): { animals?: { id: number; species: HerdSpecies }[] } {
+  const list = herdOf(state, group);
+  return list.length > 0 ? { animals: list.map((a) => ({ id: a.id, species: a.species })) } : {};
+}
+
+/**
+ * Stádo staršího bodu výpravy pro pohled (`ExpeditionView.herd` – `JourneyState.herd`: stádo počtů
+ * a odvedení); kusy dobytka nese hlouček (`animalsView`). Prázdné stádo – nic.
+ */
 function herdView(state: JourneyState): { herd?: HerdView } {
   const herd = state.herd;
-  // kusy dobytka (Úloha 13 plánu 2026-12-08-captives-forest-herds) – do Úlohy 15 (kusy ve scéně)
-  // jen stádo prvního hloučku s kusy
-  const group = herd?.group ?? state.animals?.[0]?.group;
-  if (group === undefined) return {};
-  const livestock = headsIn(state, new Set([group]));
-  const led = herd ? (herd.people?.length ?? 0) + (herd.prisoners?.length ?? 0) : 0;
+  if (!herd) return {};
+  const group = herd.group;
+  const livestock = headsIn({ herd }, new Set([group]));
+  const led = (herd.people?.length ?? 0) + (herd.prisoners?.length ?? 0);
   return livestock > 0 || led > 0 ? { herd: { group, livestock, led } } : {};
 }
 
@@ -635,6 +654,7 @@ function partyView(
         ...(cutting ? { cutting } : {}),
         ...(lighting ? { lighting } : {}),
         ...(g.inside?.kind === 'forest' ? { forest: g.inside.forestId } : {}),
+        ...animalsView(state, g.id),
       };
     }),
     people: people.map((m) => personView(m, state.day)),

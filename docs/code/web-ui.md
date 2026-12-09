@@ -412,7 +412,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   | Vstup                  | Nic se neumisťuje                                                | Obydlí (`village-placement.ts`) | Po čtvercích (`field-painting.ts`) |
   | ---------------------- | ---------------------------------------------------------------- | ------------------------------- | ---------------------------------- |
   | levé kliknutí          | vybere obydlí / díl pole / čtverec sadu / hřbitov, na zemi zruší | postaví, Shift + klik staví dál | přepne čtverec                     |
-  | dvojklik               | celé pole / celý sad (jinde jako klik)                           | jako dvě kliknutí               | jako dvě kliknutí                  |
+  | dvojklik               | celé pole / celý sad / kusy druhu v záběru (jinde jako klik)     | jako dvě kliknutí               | jako dvě kliknutí                  |
   | levé tažení            | posouvá krajinu (uchopená mapa)                                  | –                               | přidá obdélník, s Ctrl (Cmd) ubere |
   | Ctrl / Shift + klik    | přidá obydlí k výběru, vybrané ubere                             | Shift + klik staví dál          | Ctrl (Cmd) + klik čtverec ubere    |
   | Ctrl (Cmd) + A         | vybere všechna hotová obydlí vsi                                 | –                               | –                                  |
@@ -430,6 +430,12 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   skupinu. S vybranými lidmi dá **pravé tlačítko** rozkaz do krajiny místo zrušení výběru (doma se
   z nich stane skupina, venku se přesměruje; u okraje mapy přes okraj) – Esc a klik jinam výběr
   ruší jako dřív.
+
+  **Dobytek po kusech** (groups.md, řádek 47; plán 2026-12-08-captives-forest-herds – Úloha 15;
+  `docs/code/journey.md`, Ovládání – Kusy dobytka ve výběru): klik na kus dobytka výpravy nebo stáda
+  vsi vybere kus, Shift přidá či ubere (i k lidem), dvojklik vybere všechny vlastní kusy téhož druhu
+  v záběru kamery. Pravé tlačítko s lidmi a kusy pošle jeden rozkaz; samotné kusy výpravy vede
+  pasák (nejbližší vlastní člověk). Panel ukáže ikony druhů s počty.
 
   **Výběr z panelu přesune pohled** (Martin 6. 12. 2026: „Když označím někoho nebo něco
   tlačítkem v panelu, např. vojvodu nebo jednu z křižovatek cesty apod. chci aby se pohled

@@ -102,6 +102,8 @@ import {
   type SceneJourney,
 } from './journey-riders';
 import { travellerFigures, type SceneTraveller } from './travellers';
+import { herdPieces, herdPiecesInView, pickHerdPiece, type HerdPiece } from './journey-herd';
+import { strideOf } from './livestock-motion';
 import { barrierInstances, barriersKey, patrolBarriers, PATROL_BARRIER } from './patrol-barrier';
 import { PIER_WOOD } from './pier-layout';
 import { applySeasonRelief } from './season-materials';
@@ -113,7 +115,7 @@ import {
   type FighterSpot,
   type ScreenRect,
 } from './fight-pick';
-import type { SceneFightSeats, SceneFighterSeat } from '../journey-view';
+import { journeyOfKey, type SceneFightSeats, type SceneFighterSeat } from '../journey-view';
 import { FIGURE_HEIGHT_M, type Project } from './villager-pick';
 import { loadBakedModel } from './villagers';
 
@@ -172,9 +174,17 @@ const STILL_FPS = 1e-4;
 /** Měřítko koně jezdce (riders.ts – RIDE_HORSE_SCALE). */
 const HORSE_SCALE = 1.06;
 /** Délka kroku zvířete (m) – klíčové pózy nohou. */
-const STRIDE_M = { horse: 2.6, cow: 1.6 } as const;
+const STRIDE_M = {
+  horse: 2.6,
+  cow: 1.6,
+  sheep: strideOf('sheep'),
+  goat: strideOf('goat'),
+  pig: strideOf('pig'),
+} as const;
 /** Stín pod postavou a zvířetem (průměr m). */
-const SHADOW_M = { figure: 1.15, horse: 2.4, cow: 2.0 } as const;
+const SHADOW_M = { figure: 1.15, horse: 2.4, cow: 2.0, sheep: 1.2, goat: 1.2, pig: 1.1 } as const;
+/** Druhy zvířat vojska a dobytka výpravy (modely z /models/fauna/). */
+type AnimalSpecies = ArmyAnimal['species'];
 /** Výška závoje mlhy nad terénem (m) a buněk sítě na hranu. */
 const VEIL_LIFT_M = 2.0;
 const VEIL_CELLS = 160;
@@ -235,7 +245,7 @@ export class ArmyRenderer {
   private shots: Shot[] = [];
   private clashes: Clash[] = [];
   private readonly figures = new Map<FigureKind, BakedKind>();
-  private readonly animals = new Map<'horse' | 'cow', Animals>();
+  private readonly animals = new Map<AnimalSpecies, Animals>();
   private shadow: { mesh: Mesh; matrices: Float32Array } | null = null;
   private arrows: { mesh: Mesh; matrices: Float32Array } | null = null;
   private stones: { mesh: Mesh; matrices: Float32Array } | null = null;
@@ -283,6 +293,10 @@ export class ArmyRenderer {
   private led: ArmyAnimal[] = [];
   /** Muži výjezdů, jak jsou naposled nakreslení (výběr klikem, e2e). */
   private riders: RiderPose[] = [];
+  /** Kusy dobytka výprav, jak jsou naposled nakreslené (výběr klikem, e2e – Úloha 15). */
+  private herd: HerdPiece[] = [];
+  /** Vybrané kusy dobytka vlastní výpravy (`journeyId` bez hloučku) – kroužek pod nimi. */
+  private selectedHerd: { journeyId: string; ids: readonly number[] } | null = null;
   /** Vybraná osoba vsi – je-li mužem vlastního výjezdu, kroužek výběru jede s ním. */
   private selectedMen: readonly number[] = [];
   private selectedVillage: string | undefined = undefined;
@@ -588,6 +602,58 @@ export class ArmyRenderer {
     this.selectedCaptives = refs;
     this.writeRing();
     return true;
+  }
+
+  /**
+   * Vybrané kusy dobytka vlastní výpravy `journeyId` (Úloha 15 plánu 2026-12-08-captives-forest-herds):
+   * kroužek jede s nimi jako u lidí. True – změna (překreslit).
+   */
+  selectJourneyHerd(pick: { journeyId: string; ids: readonly number[] } | null): boolean {
+    const was = this.selectedHerd;
+    const same =
+      (was === null && pick === null) ||
+      (was !== null &&
+        pick !== null &&
+        was.journeyId === pick.journeyId &&
+        was.ids.length === pick.ids.length &&
+        was.ids.every((id, k) => id === pick.ids[k]));
+    if (same) return false;
+    this.selectedHerd = pick;
+    this.writeRing();
+    return true;
+  }
+
+  /** Vlastní kus dobytka výpravy pod kurzorem (CSS px – `pickHerdPiece`); žádný – null. */
+  herdHit(
+    x: number,
+    y: number,
+    project: Project,
+  ): { piece: HerdPiece & { id: number }; distance: number } | null {
+    return pickHerdPiece(this.herd, x, y, project, (wx, wz) => this.env.groundHeight(wx, wz));
+  }
+
+  /** Id vlastních kusů druhu `species` výpravy `journeyId` v záběru plátna `width` × `height` (dvojklik). */
+  herdInView(
+    species: HerdPiece['species'],
+    journeyId: string,
+    project: Project,
+    width: number,
+    height: number,
+  ): number[] {
+    return herdPiecesInView(
+      this.herd,
+      species,
+      journeyId,
+      project,
+      (wx, wz) => this.env.groundHeight(wx, wz),
+      width,
+      height,
+    );
+  }
+
+  /** Kusy dobytka výprav, jak jsou nakreslené (e2e – Úloha 15). */
+  journeyHerd(): readonly HerdPiece[] {
+    return this.herd;
   }
 
   /**
@@ -942,17 +1008,30 @@ export class ArmyRenderer {
     const journey = this.leave.at(glide.poses, perf, frozen);
     this.riders = journey.poses;
     this.led = journey.led;
-    this.writeRing();
     if (journey.poses.length > 0 || journey.led.length > 0) {
       const out = journeyFigures(journey.poses, journey.led);
       figures.push(...out.figures);
       animals.push(...out.animals);
-      // stádo a odvedení nájezdu za hloučkem (Úloha B4c)
+      // stádo a odvedení nájezdu staršího bodu za hloučkem (Úloha B4c)
       const herd = journeyHerdFigures(journey.poses, this.journeyList);
       figures.push(...herd.figures);
       animals.push(...herd.animals);
       moving ||= glide.moving || journey.moving;
     }
+    // kusy dobytka v šiku za hloučkem, stádo bez pasáka i bez lidí (Úloha 15)
+    this.herd = herdPieces(journey.poses, this.journeyList);
+    for (const p of this.herd) {
+      animals.push({
+        key: p.key,
+        species: p.species,
+        x: p.x,
+        z: p.z,
+        hx: p.hx,
+        hz: p.hz,
+        speed: p.speed,
+      });
+    }
+    this.writeRing();
     // karavany kupců a cesty mezi vsemi po ose (travellers.ts); po posledním ještě jeden snímek
     if (this.travellers.length > 0 || this.travellersShown) {
       const out = travellerFigures(this.travellers, nowMs);
@@ -970,8 +1049,10 @@ export class ArmyRenderer {
     this.writeShadows(figures, animals);
     const fxMoving = frozen ? false : this.writeFx(t);
     this.writeIcons(icons, camera);
-    // postavy hrají klipy (VAT) – dokud nějaké stojí ve scéně, kreslí se v taktu animací
-    return moving || fxMoving || figures.length + animals.length > 0;
+    // postavy hrají klipy (VAT) – dokud nějaké stojí ve scéně, kreslí se v taktu animací; stojící
+    // kusy dobytka (stádo bez pasáka) klip nemají – kvůli nim se nepřekresluje
+    const still = this.herd.filter((p) => p.speed === 0).length;
+    return moving || fxMoving || figures.length + animals.length - still > 0;
   }
 
   private writeFigures(list: readonly ArmyFigure[], t: number, frozen: boolean): void {
@@ -1263,6 +1344,19 @@ export class ArmyRenderer {
     }
   }
 
+  /** Vybrané kusy dobytka vlastní výpravy, jak jsou nakreslené (kroužek jako pod člověkem). */
+  private selectedPieces(): { x: number; z: number; hx: number; hz: number; mounted: boolean }[] {
+    const pick = this.selectedHerd;
+    if (!pick || pick.ids.length === 0) return [];
+    const ids = new Set(pick.ids);
+    return this.herd
+      .filter(
+        (p) =>
+          p.own && p.id !== null && ids.has(p.id) && journeyOfKey(p.journeyId) === pick.journeyId,
+      )
+      .map((p) => ({ x: p.x, z: p.z, hx: p.hx, hz: p.hz, mounted: p.species === 'cow' }));
+  }
+
   /** Kroužky výběru pod vybranými muži výpravy, jak jsou nakreslení; nikdo – schované. */
   private writeRing(): void {
     const poses = [
@@ -1272,8 +1366,8 @@ export class ArmyRenderer {
     this.ringAt = poses[0] ? { x: poses[0].x, z: poses[0].z } : null;
     const ground = this.env.groundHeight;
     const size = RING_SIZE_M * FIGURE_SCALE;
-    // vybraní bojovníci boje skupin mají kroužek jako jezdci (Úloha B6)
-    const marked = [...poses, ...this.selectedFighters()];
+    // vybraní bojovníci boje skupin mají kroužek jako jezdci (Úloha B6), kusy dobytka také
+    const marked = [...poses, ...this.selectedFighters(), ...this.selectedPieces()];
     marked.forEach((pose, k) => {
       const ring = (this.rings[k] ??= new SelectionRing(this.scene, `journey-ring-${k}`));
       // jezdec – elipsa podél koně
@@ -1392,12 +1486,16 @@ export class ArmyRenderer {
 
   private load(): Promise<void> {
     this.loading ??= (async (): Promise<void> => {
-      const [man, woman, horse, cow, siege] = await Promise.allSettled([
+      const [man, woman, horse, cow, siege, sheep, goat, pig] = await Promise.allSettled([
         loadBakedModel(this.scene, '/models/people/man.glb'),
         loadBakedModel(this.scene, '/models/people/woman.glb'),
         loadGeometry(this.scene, '/models/fauna/horse.glb'),
         loadGeometry(this.scene, '/models/fauna/cow.glb'),
         loadModelParts(this.scene, '/models/siege/siege.glb', 'army-', prepareSiege),
+        // kusy dobytka výprav (Úloha 15 plánu 2026-12-08-captives-forest-herds)
+        loadGeometry(this.scene, '/models/fauna/sheep.glb'),
+        loadGeometry(this.scene, '/models/fauna/goat.glb'),
+        loadGeometry(this.scene, '/models/fauna/pig.glb'),
       ]);
       if (this.disposed || this.scene.isDisposed) {
         if (siege.status === 'fulfilled') for (const m of siege.value?.values() ?? []) m.dispose();
@@ -1429,6 +1527,9 @@ export class ArmyRenderer {
       for (const [species, r] of [
         ['horse', horse],
         ['cow', cow],
+        ['sheep', sheep],
+        ['goat', goat],
+        ['pig', pig],
       ] as const) {
         if (r.status !== 'fulfilled' || !r.value) continue;
         const mesh = createAnimalMesh(this.scene, `army-${species}`, standOnGround(r.value));

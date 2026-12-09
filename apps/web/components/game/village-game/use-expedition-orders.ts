@@ -7,6 +7,7 @@ import {
   patrolBlocks,
   type ExpeditionCommand,
   type ExpeditionView,
+  type HerdSpecies,
   type GridCell,
   type PatrolSettings,
   type Pos,
@@ -46,10 +47,12 @@ import {
 } from '@/lib/scene/journey-orders';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { FORBIDDEN_CURSOR, marchCursor } from '@/lib/scene/march-cursor';
-import type { CaptiveRef, VillageTarget } from '@/lib/scene/village-picking';
+import type { CaptiveRef, HerdPick, VillageTarget } from '@/lib/scene/village-picking';
 import {
+  herdInput,
   peopleTarget,
   selectedCaptives,
+  selectedHerd,
   selectedPeopleCarts,
   selectedPeopleIds,
   selectedPeopleVillage,
@@ -194,6 +197,38 @@ function chosenCaptives(
   return pick && view ? { villageId: view.villageId, refs: pick.refs } : null;
 }
 
+/**
+ * Vybrané kusy dobytka (samotné i s lidmi – `selectedHerd`; Úloha 15 plánu
+ * 2026-12-08-captives-forest-herds) a ves výpravy kusů (`ExpeditionView.villageId` – rozkaz jen kusům
+ * jde jí; bez kusů výpravy null). Bez kusů null.
+ */
+function chosenHerd(
+  selection: VillageTarget | null,
+  views: readonly ExpeditionView[],
+): { pick: HerdPick; villageId: string | null } | null {
+  const pick = selectedHerd(selection);
+  if (!pick) return null;
+  const view = pick.journeyId ? views.find((v) => v.journeyId === pick.journeyId) : undefined;
+  return { pick, villageId: view?.villageId ?? null };
+}
+
+/**
+ * Kusy dobytka rozkazu (Úloha 15): lidem rozkaz a Vejít nesou vybrané kusy výpravy vždy (i žádné –
+ * kusy, které lidé opustí, zůstanou stát; groups.md, řádek 49) a kusy vsi scény, jdou-li lidé z ní;
+ * samotným kusům jen kusy výpravy (vede je pasák). Jiný příkaz – nic.
+ */
+function herdOfCommand(
+  c: ExpeditionCommand,
+  herd: HerdPick | null,
+  withPeople: boolean,
+  sceneVillage: boolean,
+): { animals?: number[]; villageAnimals?: Partial<Record<HerdSpecies, number>> } {
+  if (c.kind !== 'order' && c.kind !== 'enter') return {};
+  const { animals, villageAnimals } = herdInput(herd);
+  if (!withPeople) return animals ? { animals } : {};
+  return { animals: animals ?? [], ...(villageAnimals && sceneVillage ? { villageAnimals } : {}) };
+}
+
 /** Zajatci skupiny zajatce `ref` výpravy `journeyId` (ves a číslo); není – null. */
 function captivesOfParty(
   views: readonly ExpeditionView[],
@@ -325,6 +360,8 @@ export function useExpeditionOrders({
   );
   // vybraní zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds) – samotní, nebo s vlastními lidmi
   const captives = useMemo(() => chosenCaptives(selection, views), [selection, views]);
+  // vybrané kusy dobytka (Úloha 15) – samotné, nebo s lidmi
+  const herd = useMemo(() => chosenHerd(selection, views), [selection, views]);
 
   // Scéna za skupinou (expeditions.md – Scéna): klik na portrét vojvody v liště přepne scénu na
   // cizí mapu, kde je jeho skupina; scéna jde za hloučkem vůdce vybrané skupiny z mapy na mapu.
@@ -357,7 +394,9 @@ export function useExpeditionOrders({
   // vybraní lidé mají i na cizí mapě kroužek, který jede s nimi (journey.md – Výběr)
   useEffect(() => {
     foreignScene?.setSelection(
-      selection?.kind === 'person' || selection?.kind === 'people' ? selection : null,
+      selection?.kind === 'person' || selection?.kind === 'people' || selection?.kind === 'herd'
+        ? selection
+        : null,
     );
   }, [foreignScene, selection]);
 
@@ -394,11 +433,13 @@ export function useExpeditionOrders({
   const idsRef = useRef(ids);
   const cartsRef = useRef(carts);
   const captivesRef = useRef(captives);
+  const herdRef = useRef(herd);
   useEffect(() => {
     idsRef.current = ids;
     cartsRef.current = carts;
     captivesRef.current = captives;
-  }, [ids, carts, captives]);
+    herdRef.current = herd;
+  }, [ids, carts, captives, herd]);
   // `done` – rozkaz doběhl (true – server ho přijal); vrací, jestli se rozkaz poslal
   const send = useCallback(
     (
@@ -414,9 +455,30 @@ export function useExpeditionOrders({
       // s vlastními lidmi v témž záměru (skupina se nedělí), jiný rozkaz (Útok, Stráž, Osedlat) jen
       // lidem – zajatci stojí
       const refs = captured && CAPTIVE_COMMANDS.has(c.kind) ? [...captured.refs] : null;
-      // samotní zajatci – ves výpravy, která je vězní; s vlastními lidmi ves lidí
-      const village = people.length === 0 ? (captured?.villageId ?? null) : homeRef.current;
-      if ((people.length === 0 && !refs) || village === null || sending.current) return false;
+      // kusy dobytka (Úloha 15): s lidmi v jejich rozkazu, samotné – vede je pasák (ves výpravy kusů)
+      const herd = chosen ? null : herdRef.current;
+      const herdOnly = people.length === 0 && !refs && herd !== null;
+      // samotní zajatci – ves výpravy, která je vězní; samotné kusy – ves jejich výpravy; s vlastními
+      // lidmi ves lidí
+      const village = herdOnly
+        ? herd.villageId
+        : people.length === 0
+          ? (captured?.villageId ?? null)
+          : homeRef.current;
+      const animals = herdOfCommand(
+        c,
+        herd?.pick ?? null,
+        people.length > 0,
+        village === villageIdRef.current,
+      );
+      if (herdOnly && !animals.animals) {
+        // samotné kusy vsi – bez lidí ze vsi je nikdo nevyvede (groups.md, řádek 48)
+        showError('Bez pasáka.', screen);
+        return false;
+      }
+      if ((people.length === 0 && !refs && !herdOnly) || village === null || sending.current) {
+        return false;
+      }
       sending.current = true;
       let ok = false;
       const withCarts = cartsRef.current.length > 0 ? { carts: [...cartsRef.current] } : {};
@@ -426,6 +488,7 @@ export function useExpeditionOrders({
         people,
         ...withCarts,
         ...withCaptives,
+        ...animals,
         command: inputOf(c),
       };
       void commandExpedition(input)
@@ -523,7 +586,7 @@ export function useExpeditionOrders({
   useEffect(() => {
     modeRef.current = { watching, orderCell, orderMapSizeM, send, showError };
   }, [watching, orderCell, orderMapSizeM, send, showError]);
-  const active = ids.length > 0 || captives !== null;
+  const active = ids.length > 0 || captives !== null || herd !== null;
   // jen zajatci – poslouchají rozkaz, na zvíře ani na nepřítele nejdou (groups.md, řádek 39)
   const onlyCaptivesRef = useRef(false);
   // dům pro Vejít (groups.md, řádky 41–45): ves scény, patří-li výpravě vybraných zajatců; na cizí
@@ -534,14 +597,15 @@ export function useExpeditionOrders({
   } | null>(null);
   const withCaptivesRef = useRef(false);
   useEffect(() => {
-    onlyCaptivesRef.current = ids.length === 0 && captives !== null;
+    // jen zajatci či jen kusy dobytka – rozkaz Jdi, na zvíře lovu ani na nepřítele nejdou
+    onlyCaptivesRef.current = ids.length === 0 && (captives !== null || herd !== null);
     withCaptivesRef.current = captives !== null;
     const view = captives ? views.find((v) => v.villageId === captives.villageId) : undefined;
     houseRef.current =
       !watching && villageId !== null && view && viewOfVillage(view, villageId)
         ? { villageId, dwellings: dwellings ?? [] }
         : null;
-  }, [ids, captives, views, watching, villageId, dwellings]);
+  }, [ids, captives, herd, views, watching, villageId, dwellings]);
   // Zaměřování Útoku (tlačítko Útok) – režim rozkazu ho čte přes ref, ať se kvůli němu nezapíná
   // znovu; výprava vybraných není cíl (`attackTarget`)
   const [aiming, setAiming] = useState(false);

@@ -350,6 +350,25 @@ describe('boj skupin v pohledu (plán 2026-12-06-groups – Úloha A4)', () => {
   });
 });
 
+describe('kusy dobytka v pohledu (plán 2026-12-08-captives-forest-herds – Úloha 15)', () => {
+  it('hlouček nese své kusy s id a druhem; bez staršího stáda herd chybí', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1)]);
+    const g = state.groups[0]!;
+    state.animals = [
+      { id: 4, species: 'sheep', villageId: 'lhota', group: g.id },
+      { id: 7, species: 'pig', villageId: 'lhota', group: g.id },
+    ];
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.parties[0]!.groups[0]!.animals).toEqual([
+      { id: 4, species: 'sheep' },
+      { id: 7, species: 'pig' },
+    ]);
+    expect(view!.herd).toBeUndefined();
+  });
+});
+
 describe('nájezd a kořist skupiny v pohledu (plán 2026-12-06-groups – Úloha B4b)', () => {
   it('skupina vede nájezd – ves, volba ke vzdaným, kořist lidí a vozů, stádo za hloučkem', async () => {
     const journeys = new InMemoryJourneys();

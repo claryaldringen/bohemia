@@ -274,7 +274,8 @@ export interface ArmyFigure {
 /** Zvíře u vojska – kůň muže rodu, nebo kus odehnaného stáda. */
 export interface ArmyAnimal {
   key: string;
-  species: 'horse' | 'cow';
+  /** Kůň a kráva vojska; ovce, koza a prase jen kusy dobytka výpravy (journey-herd.ts). */
+  species: 'horse' | 'cow' | 'sheep' | 'goat' | 'pig';
   x: number;
   z: number;
   hx: number;

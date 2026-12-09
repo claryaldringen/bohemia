@@ -5,6 +5,8 @@ import { sameCell } from '../domain/village/people/world-grid';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { buildingBurnAt } from '../domain/war/journey-burn';
 import { journeyWrecks, type JourneyWrecks } from '../domain/war/journey-site';
+import { herdOf } from '../domain/war/journey-animals';
+import type { HerdSpecies } from '../domain/village/types';
 import {
   hoursPerTick,
   inSight,
@@ -213,6 +215,12 @@ export interface ExpeditionVisitor {
     cutting?: Pos;
     /** Muži hloučku zapalují stavbu u tohoto místa (`buildingBurnAt` – pochodeň); jinak chybí. */
     lighting?: Pos;
+    /**
+     * Kusy dobytka hloučku – druh každého kusu (plán 2026-12-08-captives-forest-herds, Úloha 15):
+     * scéna je kreslí v šiku za hloučkem, i cizí stádo bez pasáka (hráč k němu pošle člověka –
+     * groups.md, řádky 49 a 54). Bez kusů chybí.
+     */
+    animals?: HerdSpecies[];
   }[];
   people: {
     /** Id osoby v její vsi – jen u vlastní skupiny; cizí id hostitel nezná (null). */
@@ -416,6 +424,7 @@ async function visitorsOf(
           const patrol = spots?.get(patrolKey(state.id, g.id));
           const cutting = bridgeCutAt(state, g);
           const lighting = buildingBurnAt(state, g);
+          const animals = herdOf(state, g.id).map((a) => a.species);
           return {
             id: g.id,
             pos: { ...g.pos },
@@ -424,6 +433,7 @@ async function visitorsOf(
             ...(patrol ? { patrol } : {}),
             ...(cutting ? { cutting } : {}),
             ...(lighting ? { lighting } : {}),
+            ...(animals.length > 0 ? { animals } : {}),
           };
         }),
         people: active

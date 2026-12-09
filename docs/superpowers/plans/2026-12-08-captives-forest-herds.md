@@ -864,11 +864,31 @@ Martina (a změna simulace vsi s `test:slow` a e2e Útěk do lesa), ne technika 
 - Consumes: `JourneyAnimal`, příkazy s `animals` / `villageAnimals` (Úloha 13), `StrayHerd` (Úloha 14).
 - Produces: `VillageTarget` `{ kind: 'animals'; ids: number[]; species?: HerdSpecies; villageId? }` a `{ kind: 'village-animals'; species: HerdSpecies; count: number }`; `herdFormation(pos, heading, count): Pos[]` (čistá funkce, šik za pasákem).
 
-- [ ] **Step 1: Failing testy:** `herdFormation` – kusy za pasákem v řadách, deterministicky; klik na kus vybere kus, Shift přidá, dvojklik vybere všechny kusy téhož druhu v záběru kamery (ve vsi i venku – rozšířit `nextClick` / `double` z web-ui.md); lidé + kusy ve výběru → pravé tlačítko pošle jeden příkaz s `people` a `animals`; kusy vsi ve výběru → `villageAnimals`.
-- [ ] **Step 2:** FAIL → implementovat (kus = instance meshe `livestock-*`, animace kroku z `livestock-motion.ts` jen při pohybu hloučku; kreslit jen při změně).
-- [ ] **Step 3:** e2e `herd-pieces.spec.ts` (projekt `worker`): vybrat vesničana a dvojklikem ovce vsi, poslat na louku → ovce jdou za ním; vesničan sám zpět ke dvorci → ovce stojí; po 3 dnech (skok v čase dev módu) ovce doma a počet ve vsi sedí.
-- [ ] **Step 4:** `npm run test && npm run test:e2e`; malý snímek stáda v šiku.
-- [ ] **Step 5:** `docs/code/scene-village.md`, `web-ui.md`, `journey.md` (Ovládání); commit `feat(web): dobytek po kusech ve scéně`.
+- [x] **Step 1: Failing testy:** `herdFormation` – kusy za pasákem v řadách, deterministicky; klik na kus vybere kus, Shift přidá, dvojklik vybere všechny kusy téhož druhu v záběru kamery (ve vsi i venku – rozšířit `nextClick` / `double` z web-ui.md); lidé + kusy ve výběru → pravé tlačítko pošle jeden příkaz s `people` a `animals`; kusy vsi ve výběru → `villageAnimals`.
+- [x] **Step 2:** FAIL → implementovat (kus = instance meshe `livestock-*`, animace kroku z `livestock-motion.ts` jen při pohybu hloučku; kreslit jen při změně).
+- [x] **Step 3:** e2e `herd-pieces.spec.ts` (projekt `worker`): vybrat vesničana a dvojklikem ovce vsi, poslat na louku → ovce jdou za ním; vesničan sám zpět ke dvorci → ovce stojí; po 3 dnech (skok v čase dev módu) ovce doma a počet ve vsi sedí.
+- [x] **Step 4:** `npm run test && npm run test:e2e`; malý snímek stáda v šiku.
+- [x] **Step 5:** `docs/code/scene-village.md`, `web-ui.md`, `journey.md` (Ovládání); commit `feat(web): dobytek po kusech ve scéně`.
+
+Hotovo – odchylky: výběr kusů je `HerdPick` (kusy výpravy `journeyId` + `ids`, kusy vsi `village` –
+pořadí nakresleného kusu po druzích, ne počet: Shift + klik tak kus přidá i ubere) – výběr jen kusů
+`{ kind: 'herd'; herd }`, s lidmi `people.herd`; kliknuté cíle `animals { journeyId, ids, species }`
+a `village-animals { species, slots }` (místo `count`). Dvojklik rozšíří scéna před výběrem
+(`ScenePointer.herdOfDouble` – kusy druhu v záběru), `nextSelection` ho bere jako klik. Šik a výběr
+kusů výpravy jsou v novém `lib/scene/journey-herd.ts` (`herdFormation`, `herdPieces`,
+`pickHerdPiece`, `herdPiecesInView`), ne v `journey-riders.ts`; `journeyHerdFigures` kreslí už jen
+stádo staršího bodu. Pohled: kusy nese hlouček (`PartyView.groups[].animals`, cizí skupina
+`ExpeditionVisitor.groups[].animals` jen druhy) – `HerdView` zůstává jen pro starší bod. **Rozkaz jen
+kusům** zapojený v use-casu (`commandAnimals` – `herdersOf` najde pasáky, rozkaz dostanou jako výběr
+s kusy); samotné kusy vsi bez lidí nejdou („Bez pasáka.“ u kurzoru – kusy ze vsi jdou jen s lidmi ze
+vsi, Úloha 13). Web posílá s lidmi vždy `animals` (i prázdné), takže kusy jdou jen vybrané – kořist
+nájezdu jde s nosiči, jen když ji hráč označí s nimi (řádek 48). **Cizí stádo bez pasáka** je ve
+scéně vidět (minimum: pohled návštěvníka nese druhy kusů hloučku, scéna je kreslí; vybrat nejde –
+hráč k němu pošle člověka). Stádo bez lidí mezi stavy ze serveru neklouže (stojí na místě hloučku,
+při cestě domů poskočí po stavech) a stojící kusy překreslení neudrží. Kroužek pod vybranými kusy
+**vsi** zatím není (kusy výpravy ho mají) – výběr ukáže panel ikonou druhu s počtem. E2e: lhůtu
+3 dnů zapisuje test do bodu výpravy (`strayTick`) – skok v čase dev módu výpravy neposouvá (posouvá
+jen čas hráče a jeho vsi); modely dobytka test nechá načíst (stáda vsi se bez nich nerozmístí).
 
 ---
 

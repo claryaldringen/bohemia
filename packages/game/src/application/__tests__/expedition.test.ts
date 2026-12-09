@@ -608,6 +608,38 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     expect(only.villageAnimals).toBeUndefined();
   });
 
+  it('jen kusy výpravy (Úloha 15 plánu 2026-12-08): rozkaz dostane pasák u stáda, jinak nobody', async () => {
+    const w = await setup((s) => {
+      s.livestock = { ...s.livestock!, herds: { sheep: 3, goat: 0, pig: 0, cow: 0 } };
+    });
+    await musterExpedition(w.deps, { ...input(w.homeId, [20], GO), villageAnimals: { sheep: 3 } });
+    const n = w.journeys.intents.length;
+    // bez lidí ve výběru – nejbližší vlastní člověk u stáda (20) je pasák a jde s kusy
+    const r = await commandParty(w.deps, {
+      ...input(w.homeId, [], GO),
+      animals: [1, 2],
+      villageAnimals: { sheep: 1 },
+    });
+    expect(r.ok).toBe(true);
+    expect(w.journeys.intents).toHaveLength(n + 1);
+    const body = w.journeys.intents.at(-1)!.body as Extract<JourneyCommand, { kind: 'order' }>;
+    expect(body.people).toEqual([20]);
+    expect(body.animals).toEqual([1, 2]);
+    expect(body.villageAnimals).toBeUndefined();
+    // kusy, které výprava nemá, a jiný příkaz než rozkaz – nikdo
+    expect(await commandParty(w.deps, { ...input(w.homeId, [], GO), animals: [99] })).toEqual({
+      ok: false,
+      reason: 'nobody',
+    });
+    expect(
+      await commandParty(w.deps, {
+        ...input(w.homeId, [], { kind: 'saddle' }),
+        animals: [1],
+      }),
+    ).toEqual({ ok: false, reason: 'nobody' });
+    expect(w.journeys.intents).toHaveLength(n + 1);
+  });
+
   it('pád create → vůz zpět doma i s obilím', async () => {
     const w = await setup((s) => {
       s.storesKg = 2000;

@@ -221,6 +221,49 @@ describe('parseExpeditionInput', () => {
     }
   });
 
+  it('kusy dobytka (Úloha 15 plánu 2026-12-08): animals a villageAnimals; jen kusy s prázdnými lidmi', () => {
+    const order = { kind: 'order', order: { kind: 'go', pos: { x: 10, z: 20 } } };
+    expect(
+      parseExpeditionInput(input({ animals: [4, 7], villageAnimals: { sheep: 3, cow: 1 } })),
+    ).toEqual({
+      villageId: ID,
+      people: [1, 2, 3],
+      animals: [4, 7],
+      villageAnimals: { sheep: 3, cow: 1 },
+      command: order,
+    });
+    // bez lidí jen s kusy výpravy (pasáka najde server); prázdné kusy smí – lidé jdou bez nich
+    expect(parseExpeditionInput(input({ people: [], animals: [4] }))).toEqual({
+      villageId: ID,
+      people: [],
+      animals: [4],
+      command: order,
+    });
+    expect(parseExpeditionInput(input({ animals: [] }))).toMatchObject({ animals: [] });
+    expect(parseExpeditionInput(input({ people: [], animals: [] }))).toBeNull();
+    for (const animals of [
+      [1, 1],
+      [-1],
+      [1.5],
+      ['1'],
+      null,
+      Array.from({ length: 2001 }, (_, i) => i),
+    ]) {
+      expect(parseExpeditionInput(input({ animals }))).toBeNull();
+    }
+    for (const villageAnimals of [
+      { horse: 1 },
+      { sheep: -1 },
+      { sheep: 1.5 },
+      { sheep: 2001 },
+      [],
+      null,
+    ]) {
+      expect(parseExpeditionInput(input({ villageAnimals }))).toBeNull();
+    }
+    expect(parseExpeditionInput(input({ people: [], villageAnimals: { sheep: 1 } }))).toBeNull();
+  });
+
   it('zajatci (Úloha 6 plánu 2026-12-08-captives-forest-herds): rozkaz s prázdnými lidmi, Útok na zajatce', () => {
     const ref = { villageId: 'v-2', personId: 3 };
     expect(parseExpeditionInput(input({ people: [], captives: [ref] }))).toEqual({

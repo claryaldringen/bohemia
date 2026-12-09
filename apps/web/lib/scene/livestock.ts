@@ -295,6 +295,29 @@ export class VillageLivestock {
   }
 
   /**
+   * Kusy stád vsi v okamžiku `nowMs` (Úloha 15 plánu 2026-12-08-captives-forest-herds – výběr kusů
+   * vsi klikem): druh, pořadí kusu druhu mezi stády (`slot`) a poloha. Bez rozmístění (modely se
+   * ještě nenačetly) – nic.
+   */
+  herdAnimals(nowMs: number): { species: HerdSpecies; slot: number; x: number; z: number }[] {
+    const clock = this.clock(nowMs);
+    const counts: Record<HerdSpecies, number> = { sheep: 0, goat: 0, pig: 0, cow: 0 };
+    const out: { species: HerdSpecies; slot: number; x: number; z: number }[] = [];
+    for (const herd of this.herds) {
+      const state = herdState(herd, clock, createHerdState());
+      herd.animals.forEach((a, index) => {
+        const species = a.species;
+        if (species !== 'sheep' && species !== 'goat' && species !== 'pig' && species !== 'cow') {
+          return;
+        }
+        const pose = herdAnimalPose(herd, index, clock, state, this.pose);
+        out.push({ species, slot: counts[species]++, x: pose.x, z: pose.z });
+      });
+    }
+    return out;
+  }
+
+  /**
    * Schůdná země pro postavy přes celou krajinu (pole až 800 m od obydlí, voda daleko) – buňky
    * se počítají při prvním dotazu a pamatují (`lazyWalkable`). Bez obydlí null.
    */

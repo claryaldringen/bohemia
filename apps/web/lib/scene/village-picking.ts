@@ -7,6 +7,7 @@ import {
   bridgeFootprint,
   threshingFloorFootprint,
   churchFootprintWorld,
+  type HerdSpecies,
   type PremiumSiteKind,
   type TileCell,
 } from '@bohemia/game';
@@ -22,6 +23,18 @@ export interface CaptiveRef {
 export interface CaptivesPick {
   journeyId: string;
   refs: readonly CaptiveRef[];
+}
+
+/**
+ * Vybrané kusy dobytka (groups.md, řádek 47; Úloha 15 plánu 2026-12-08-captives-forest-herds):
+ * kusy výpravy `journeyId` (id – `JourneyAnimal`; bez kusů výpravy `ids` prázdné a `journeyId`
+ * chybí) a kusy vsi scény po druzích (`village` – pořadí nakresleného kusu druhu ve scéně; ves
+ * vydá tolik kusů, kolik jich je vybraných – `villageAnimals`).
+ */
+export interface HerdPick {
+  journeyId?: string;
+  ids: readonly number[];
+  village?: Partial<Record<HerdSpecies, readonly number[]>>;
 }
 import { isRotatedSquare, squareContains, type CellSquare } from './field-cells';
 import { insideOreSite, oreHeapRadius, oreSiteDiscs } from './ore-site-layout';
@@ -165,7 +178,21 @@ export type VillageTarget =
        * a Domů jdou jim i lidem jedním rozkazem, ostatní rozkazy jen lidem; chybí – žádní.
        */
       captives?: CaptivesPick;
+      /** Kusy dobytka vybrané s lidmi (Shift + klik) – jdou s nimi rozkazem; chybí – žádné. */
+      herd?: HerdPick;
     }
+  /**
+   * Kusy dobytka bez lidí (Úloha 15 plánu 2026-12-08-captives-forest-herds): pravé tlačítko jim dá
+   * rozkaz – vede je pasák, nejbližší vlastní člověk u stáda (groups.md, řádek 48).
+   */
+  | { kind: 'herd'; herd: HerdPick }
+  /**
+   * Kus dobytka výpravy pod kurzorem (klik – `kind: 'herd'` výběr; dvojklik doplní scéna všemi
+   * vlastními kusy téhož druhu v záběru): výprava (`journeyId` – bez hloučku), id kusů a druh.
+   */
+  | { kind: 'animals'; journeyId: string; ids: readonly number[]; species: HerdSpecies }
+  /** Kus dobytka vsi scény pod kurzorem – druh a pořadí nakresleného kusu (dvojklik – všechny v záběru). */
+  | { kind: 'village-animals'; species: HerdSpecies; slots: readonly number[] }
   /**
    * Zajatci vlastní výpravy `journeyId` (groups.md, řádky 39–40; Úloha 6 plánu
    * 2026-12-08-captives-forest-herds): ves a číslo každého – čísla lidí se mezi vsemi opakují. Klik
@@ -731,8 +758,11 @@ export function targetExists(village: SceneVillage, target: VillageTarget): bool
   if (target.kind === 'wildlife') return true;
   // návštěvníka hlídá panel – zmizí-li z mapy, výběr nemá co ukázat
   if (target.kind === 'visitor') return true;
-  // zajatce také – panel zmizí, když zajatci z výpravy zmizí (`captivesDetails`)
+  // zajatce také – panel zmizí, když zajatci z výpravy zmizí (`captivesDetails`); kusy dobytka také
   if (target.kind === 'captives') return true;
+  if (target.kind === 'herd' || target.kind === 'animals' || target.kind === 'village-animals') {
+    return true;
+  }
   // karavanu taky – panel karavany zmizí, když karavana z mapy odejde (caravan-panel.ts)
   if (target.kind === 'caravan') return true;
   // prvek prémiové krajiny je v krajině pořád

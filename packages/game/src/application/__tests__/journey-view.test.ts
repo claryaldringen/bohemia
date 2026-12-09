@@ -179,6 +179,24 @@ describe('expeditionVisitorsOn', () => {
     expect(mine.map((v) => v.partyId)).not.toContain(0);
   });
 
+  it('cizí stádo bez pasáka v dohledu – kusy po druzích bez lidí (Úloha 15 plánu 2026-12-08)', async () => {
+    const w = await twoParties();
+    patch(w.journeys, w.id, (s) => {
+      // stádo bez pasáka – hlouček 0 bez lidí, kusy v něm
+      s.members = s.members.filter((m) => m.group !== 0);
+      s.animals = [
+        { id: 1, species: 'sheep', villageId: w.homeId, group: 0 },
+        { id: 2, species: 'cow', villageId: w.homeId, group: 0 },
+      ];
+    });
+    const r = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    const herd = r.find((v) => v.partyId === 0);
+    expect(herd?.people).toEqual([]);
+    expect(herd?.groups).toEqual([
+      { id: 0, pos: { x: 40, z: 0 }, goal: null, animals: ['sheep', 'cow'] },
+    ]);
+  });
+
   it('cizí ves hráče a ves bez návštěvy – prázdno', async () => {
     const w = await twoParties();
     expect(await expeditionVisitorsOn(w.deps, { playerId: 'pa', villageId: w.hostId })).toEqual([]);

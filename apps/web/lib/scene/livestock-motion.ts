@@ -186,6 +186,11 @@ const HERD_TRAVEL_S: Record<HerdKind, number> = { flock: 28, cattle: 28, swine: 
 /** Rozejití a zastavení stáda (s). */
 const HERD_RAMP_S = 2;
 
+/** Délka kroku druhu (m) – krok nohou kusu dobytka výpravy (army-renderer.ts – Úloha 15). */
+export function strideOf(species: LivestockSpecies): number {
+  return GAIT[species].strideM;
+}
+
 export function createLivestockPose(): LivestockPose {
   return { x: 0, z: 0, forwardX: 0, forwardZ: 1, stride: 0, head: 0 };
 }

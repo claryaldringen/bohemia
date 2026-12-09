@@ -43,6 +43,14 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   Modely v `fauna.json` (ovce, koza, kráva, prase, slepice) jsou ve
   skutečné velikosti, ve scéně stylizovaně větší (`SCALE`). Terén pro zvířata je rastr 4 m
   kolem vsi (`livestockGround`) – přepočet jen při změně obydlí, polí nebo hřbitovů.
+  **Výběr kusů stáda vsi** (groups.md, řádek 47; plán 2026-12-08-captives-forest-herds – Úloha
+  15): `VillageLivestock.herdAnimals(nowMs)` – kusy ovcí, koz, prasat a krav stád vsi (ne slepice,
+  koně, psi ani dobytek karavan) s druhem, pořadím kusu druhu mezi stády (`slot`) a polohou v čase
+  (`herdAnimalPose` jako při kreslení). Klik na kus (`LandscapeScene.herdHit` – `pickHerdPiece`
+  v `journey-herd.ts`) dá cíl `village-animals { species, slots }`, dvojklik všechny kusy druhu
+  v záběru (`herdPiecesInView`). Stáda vsi zůstávají počty (řádek 47) – výběr nese pořadí kusů jen
+  kvůli Shift + klik (přidá / ubere) a jejich počet; kroužek pod vybranými kusy vsi zatím není
+  (panel ukáže ikonu druhu s počtem).
 
 - **Ves** (`village-renderer.ts`): obydlí stojí nad skutečnou jámou – terén a obtisky se v ní
   prořezávají (`pit-cut.ts`, discard ve fragment shaderu podle pole uniform, ne textury – terén
@@ -251,6 +259,23 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Dno obilné jámy** (issue #3): hrdlo `grain-pit-layout.ts` je vždy zakryté – zrno (hladina
   stoupá s plností o `GRAIN_RISE_M`), u prázdné jámy hliněné dno `FLOOR`; materiál má `zOffset`,
   aby louka neprosvítala. Bez nové textury, jen barvy vrcholů.
+
+## Dobytek výpravy po kusech ve scéně (groups.md, řádky 47–49; plán 2026-12-08-captives-forest-herds – Úloha 15, `lib/scene/journey-herd.ts`)
+
+- **Šik** – kusy nemají polohu (cesta je jedna pro hlouček – journey.md, Dobytek po kusech);
+  `herdFormation(pos, heading, count)` (čistá funkce) je staví v řadách nejméně po třech (√ kusů)
+  za pasákem: první řada `HERD_PIECE_M.behind` 3 m, rozestup 1,8 m (návrh Clauda). `herdPieces` – za
+  lidmi hloučku, jak jsou nakreslení (střed lidí posunutý o poloměr hloučku dozadu,
+  směr prvního člověka); krok jen, když hlouček jde (`speed` lidí nad `STAND_M_S`). Stádo bez lidí
+  (bez pasáka, i cizí) stojí na místě hloučku a hledí k cíli – mezi stavy ze serveru neklouže.
+- **Kreslení** – `ArmyRenderer` kus kreslí jako instanci meshe dobytka (`army-sheep`, `army-goat`,
+  `army-pig`, `army-cow` – modely `/models/fauna/*.glb`, `createAnimalMesh` z `livestock.ts`), krok
+  nohou podle délky kroku druhu (`strideOf` z `livestock-motion.ts`); `ArmyAnimal.species` umí i ovci,
+  kozu a prase. Stojící kusy překreslení neudrží (`write` – kreslí se jen při změně).
+- **Výběr** – `ArmyRenderer.herdHit` (vlastní kus s id – `pickHerdPiece`, 14 px od průmětu kopyt až
+  hřbetu), `herdInView` (dvojklik), kroužek pod vybranými kusy jako pod lidmi (`selectJourneyHerd`
+  ← `SceneWarView` ← `LandscapeScene.setSelection` – `selectedHerd`). Cizí kusy se nevybírají.
+  E2e háček `herdPieces` (kusy výprav a stád vsi).
 
 ## Nadzemní dům ve scéně (log-house.md – Scéna; plán 2026-11-12-log-house – Úloha 5)
 

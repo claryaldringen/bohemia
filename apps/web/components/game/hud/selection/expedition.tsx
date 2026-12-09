@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
-import { CART_NAMES, type ExpeditionCommand } from '@bohemia/game';
+import { CART_NAMES, type ExpeditionCommand, type HerdSpecies } from '@bohemia/game';
 import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
-import type { SelectionDetails } from '@/lib/selection-details';
+import { HERD_LABELS, type HerdCounts, type SelectionDetails } from '@/lib/selection-details';
 import { formatInteger } from '@/lib/village-format';
 import type { VillageTarget } from '@/lib/scene/village-picking';
 import { ExpeditionButtons } from '../ExpeditionButtons';
@@ -71,6 +71,7 @@ export function GroupBody({
             </span>
           </Tooltip>
         )}
+        {details.herd && <HerdIcons herd={details.herd} />}
         {details.foodDays !== null && (
           <Tooltip content="Jídlo na cestu – dny">
             <span className="flex items-center gap-1" tabIndex={0}>
@@ -119,6 +120,49 @@ export function CaptivesBody({
       {expeditionCommand && (
         <ExpeditionButtons people={details.states} command={expeditionCommand} />
       )}
+    </div>
+  );
+}
+
+/** Pořadí druhů dobytka v panelu (jako stáda vsi). */
+const HERD_ORDER: readonly HerdSpecies[] = ['sheep', 'goat', 'pig', 'cow'];
+
+/**
+ * Vybrané kusy dobytka (groups.md, řádek 47; Úloha 15 plánu 2026-12-08-captives-forest-herds):
+ * ikona druhu s počtem kusů, název jen v popisku – jako v 0 A.D.
+ */
+export function HerdIcons({ herd }: { herd: HerdCounts }): ReactElement {
+  return (
+    <>
+      {HERD_ORDER.filter((sp) => (herd[sp] ?? 0) > 0).map((sp) => (
+        <Tooltip key={sp} content={HERD_LABELS[sp].name}>
+          <span className="flex items-center gap-1" tabIndex={0}>
+            <img
+              src={`/icons/resources/${HERD_LABELS[sp].icon}.png`}
+              alt=""
+              width={20}
+              height={20}
+            />
+            <span data-testid={`selection-herd-${sp}`}>{formatInteger(herd[sp] ?? 0)}</span>
+          </span>
+        </Tooltip>
+      ))}
+    </>
+  );
+}
+
+/**
+ * Panel vybraných kusů dobytka bez lidí (Úloha 15): ikony druhů s počty; rozkaz pravým tlačítkem do
+ * krajiny – vede je pasák (groups.md, řádek 48).
+ */
+export function HerdBody({
+  details,
+}: {
+  details: Extract<SelectionDetails, { kind: 'herd' }>;
+}): ReactElement {
+  return (
+    <div className="flex items-center gap-3" data-testid="selection-herd">
+      <HerdIcons herd={details.herd} />
     </div>
   );
 }

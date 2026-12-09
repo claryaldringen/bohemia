@@ -5,6 +5,7 @@
 // zatáčce neotočí skokem. Bez Babylonu; kreslí army-renderer.ts.
 import { TICK_MS } from '@bohemia/game';
 import type {
+  HerdSpecies,
   HorseWork,
   JourneyCart,
   JourneyPhase,
@@ -116,6 +117,12 @@ export interface SceneJourney extends Pick<
    * dobytka a odvedení se zajatci – scéna je kreslí za ním (`journeyHerdFigures`). Bez stáda chybí.
    */
   herd?: { livestock: number; led: number };
+  /**
+   * Kusy dobytka hloučku (plán 2026-12-08-captives-forest-herds – Úloha 15; `PartyView.groups[].
+   * animals`, cizí `ExpeditionVisitor.groups[].animals`): id kusu (cizí výprava null) a druh – scéna
+   * je kreslí po kusech v šiku za hloučkem (journey-herd.ts). Bez kusů chybí.
+   */
+  animals?: { id: number | null; species: HerdSpecies }[];
   /**
    * Muži hloučku sekají pilíř mostu (bridges.md – Zničení ve válce; `PartyView.groups[].cutting`):
    * `pos` – konec mostu na břehu, u kterého pilíř stojí; `axis` – směr mostu od něj přes vodu

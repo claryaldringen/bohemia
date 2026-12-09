@@ -7,9 +7,11 @@ import {
   allDwellingsTarget,
   dwellingsTarget,
   followConstruction,
+  herdInput,
   nextSelection,
   peopleTarget,
   selectedCaptives,
+  selectedHerd,
   selectedPeopleCarts,
   selectedPeopleIds,
   selectedPeopleVillage,
@@ -602,5 +604,102 @@ describe('výběr zajatců (plán 2026-12-08-captives-forest-herds – Úloha 6)
       journeyId: 'j1',
       refs: [c],
     });
+  });
+});
+
+describe('výběr kusů dobytka (plán 2026-12-08-captives-forest-herds – Úloha 15)', () => {
+  const sheep = (ids: number[], journeyId = 'j1'): VillageTarget => ({
+    kind: 'animals',
+    journeyId,
+    ids,
+    species: 'sheep',
+  });
+  const village = (slots: number[], species: 'sheep' | 'cow' = 'sheep'): VillageTarget => ({
+    kind: 'village-animals',
+    species,
+    slots,
+  });
+
+  it('klik vybere kus, Shift přidá další a vybraný ubere; jiná výprava nahradí kusy výpravy', () => {
+    const one = nextSelection(null, sheep([4]), false);
+    expect(one).toEqual({ kind: 'herd', herd: { journeyId: 'j1', ids: [4] } });
+    const two = nextSelection(one, sheep([5]), true);
+    expect(selectedHerd(two)).toEqual({ journeyId: 'j1', ids: [4, 5] });
+    expect(selectedHerd(nextSelection(two, sheep([4]), true))).toEqual({
+      journeyId: 'j1',
+      ids: [5],
+    });
+    expect(selectedHerd(nextSelection(two, sheep([9], 'j2'), true))).toEqual({
+      journeyId: 'j2',
+      ids: [9],
+    });
+    // odebraný poslední kus – nic
+    expect(nextSelection(one, sheep([4]), true)).toBeNull();
+    // dvojklik (kusy téhož druhu v záběru doplní scéna) – výběr jako klik
+    expect(nextSelection(two, sheep([4, 5, 6]), false, true)).toEqual({
+      kind: 'herd',
+      herd: { journeyId: 'j1', ids: [4, 5, 6] },
+    });
+  });
+
+  it('kusy vsi: klik vybere kus druhu, Shift přidá a ubere; s kusy výpravy v jednom výběru', () => {
+    const one = nextSelection(null, village([2]), false);
+    expect(one).toEqual({ kind: 'herd', herd: { ids: [], village: { sheep: [2] } } });
+    const more = nextSelection(one, village([0], 'cow'), true);
+    expect(selectedHerd(more)).toEqual({ ids: [], village: { sheep: [2], cow: [0] } });
+    const less = nextSelection(more, village([2]), true);
+    expect(selectedHerd(less)).toEqual({ ids: [], village: { cow: [0] } });
+    const mixed = nextSelection(less, sheep([4]), true);
+    expect(selectedHerd(mixed)).toEqual({ journeyId: 'j1', ids: [4], village: { cow: [0] } });
+    expect(herdInput(selectedHerd(mixed))).toEqual({ animals: [4], villageAnimals: { cow: 1 } });
+  });
+
+  it('lidé a kusy v jednom výběru: Shift + klik přidá kus k lidem i lidi ke kusům', () => {
+    const partyOf = (id: number): readonly number[] | null => (id === 7 ? [7, 8] : null);
+    const one: VillageTarget = { kind: 'person', id: 3 };
+    const mixed = nextSelection(one, sheep([4]), true, false, partyOf);
+    expect(mixed).toEqual({ kind: 'people', ids: [3], herd: { journeyId: 'j1', ids: [4] } });
+    expect(selectedPeopleIds(mixed)).toEqual([3]);
+    const more = nextSelection(mixed, { kind: 'person', id: 7 }, true, false, partyOf);
+    expect(more).toEqual({ kind: 'people', ids: [3, 7, 8], herd: { journeyId: 'j1', ids: [4] } });
+    // člověk ke kusům
+    const back = nextSelection(sheep([4]), { kind: 'person', id: 3 }, false);
+    expect(back).toEqual({ kind: 'person', id: 3 });
+    const herdFirst = nextSelection(null, sheep([4]), false);
+    expect(nextSelection(herdFirst, { kind: 'person', id: 3 }, true)).toEqual({
+      kind: 'people',
+      ids: [3],
+      herd: { journeyId: 'j1', ids: [4] },
+    });
+    // klik bez Shiftu na kus – jen kus; klik do prázdna s Shiftem výběr nechá
+    expect(nextSelection(more, sheep([5]), false)).toEqual({
+      kind: 'herd',
+      herd: { journeyId: 'j1', ids: [5] },
+    });
+    expect(nextSelection(more, null, true)).toBe(more);
+    // ubraný poslední kus – zbudou lidé
+    expect(nextSelection(mixed, sheep([4]), true)).toEqual({ kind: 'person', id: 3 });
+  });
+
+  it('herdInput: kusy výpravy jako animals, kusy vsi jako villageAnimals po druzích', () => {
+    expect(herdInput(null)).toEqual({});
+    expect(herdInput({ journeyId: 'j1', ids: [1, 2] })).toEqual({ animals: [1, 2] });
+    expect(herdInput({ ids: [], village: { sheep: [0, 3], pig: [] } })).toEqual({
+      villageAnimals: { sheep: 2 },
+    });
+  });
+
+  it('presentTarget: kusy vsi nad počet stáda vypadnou, zmizelé kusy výpravy nechá', () => {
+    const v = { dwellings: [], fields: [], livestock: { sheep: 2, goat: 0, pig: 0, cow: 1 } };
+    const t: VillageTarget = {
+      kind: 'herd',
+      herd: { ids: [], village: { sheep: [0, 5], cow: [0] } },
+    };
+    expect(presentTarget(v as unknown as SceneVillage, t)).toEqual({
+      kind: 'herd',
+      herd: { ids: [], village: { sheep: [0], cow: [0] } },
+    });
+    const gone: VillageTarget = { kind: 'herd', herd: { ids: [], village: { goat: [1] } } };
+    expect(presentTarget(v as unknown as SceneVillage, gone)).toBeNull();
   });
 });

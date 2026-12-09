@@ -46,6 +46,7 @@ export function useSceneE2EHooks(scene: LandscapeScene | null): void {
     setE2EHook('projectToScreen', (x, z) => scene.projectToScreen(x, z));
     setE2EHook('slaughterMeshes', () => scene.slaughterMeshes());
     setE2EHook('wildAnimals', () => scene.wildAnimals());
+    setE2EHook('herdPieces', () => scene.herdStats());
     setE2EHook('moveCameraTo', (x, z) => scene.moveCameraTo(x, z));
     setE2EHook('armyStats', () => scene.armyStats());
     setE2EHook('huntStats', () => scene.huntStats());
@@ -55,6 +56,7 @@ export function useSceneE2EHooks(scene: LandscapeScene | null): void {
       setE2EHook('projectToScreen', undefined);
       setE2EHook('slaughterMeshes', undefined);
       setE2EHook('wildAnimals', undefined);
+      setE2EHook('herdPieces', undefined);
       setE2EHook('moveCameraTo', undefined);
     };
   }, [scene]);

@@ -55,6 +55,14 @@ export interface E2EHooks {
     /** Střed odznaku na obrazovce (CSS px), null – mimo záběr. */
     screen: { x: number; y: number } | null;
   }[];
+  /**
+   * Kusy dobytka ve scéně (Úloha 15 plánu 2026-12-08-captives-forest-herds): kusy výprav, jak jsou
+   * nakreslené (hlouček, id, druh, poloha), a kusy stád vsi (druh, pořadí, poloha) – kam kliknout.
+   */
+  herdPieces?: () => {
+    journey: { journeyId: string; id: number | null; species: string; x: number; z: number }[];
+    village: { species: string; slot: number; x: number; z: number }[];
+  };
   /** Lidé karavan na mapě vsi – klíč karavany a bod (klik na karavanu – panel karavany). */
   travellerSpots?: () => { key: string; x: number; z: number }[];
   journeyScene?: () => {

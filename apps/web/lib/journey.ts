@@ -16,6 +16,7 @@ import {
   type ExpeditionVisitor,
   type GridCell,
   type MarchGrid,
+  type HerdSpecies,
   type PersonRef,
   type SeenCell,
   type VisitorsDeps,
@@ -81,6 +82,9 @@ export async function commandExpeditionForPlayer(
     people: number[];
     carts?: number[];
     captives?: PersonRef[];
+    /** Kusy dobytka výpravy a vsi (Úloha 15 plánu 2026-12-08-captives-forest-herds). */
+    animals?: number[];
+    villageAnimals?: Partial<Record<HerdSpecies, number>>;
     command: ExpeditionCommand;
   },
 ): Promise<ExpeditionResult | { error: string }> {

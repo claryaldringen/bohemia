@@ -91,6 +91,25 @@ export interface PointerDeps {
     y: number,
     project: Project,
   ) => { target: VillageTarget; distance: number } | null;
+  /**
+   * Kus dobytka pod kurzorem (Úloha 15 plánu 2026-12-08-captives-forest-herds): vlastní výpravy
+   * (`animals`) nebo stáda vsi scény (`village-animals`); žádný – null.
+   */
+  herdHit: (
+    x: number,
+    y: number,
+    project: Project,
+  ) => { target: VillageTarget; distance: number } | null;
+  /**
+   * Dvojklik na kus – všechny vlastní kusy téhož druhu v záběru plátna `width` × `height` (CSS px;
+   * groups.md, řádek 47 – jako 0 A.D.).
+   */
+  herdInView: (
+    target: Extract<VillageTarget, { kind: 'animals' | 'village-animals' }>,
+    project: Project,
+    width: number,
+    height: number,
+  ) => VillageTarget;
   /** Karavana kupců nebo cesty mezi vsemi pod kurzorem (travellers.ts – `pickTraveller`). */
   travellerHit: (
     x: number,
@@ -342,7 +361,8 @@ export class ScenePointer {
     if (event.button === 0) {
       this.lastClick = nextClick(this.lastClick, { ...at, at: event.timeStamp });
       const additive = event.ctrlKey || event.metaKey || event.shiftKey;
-      this.emitSelect(this.pickTarget(at.x, at.y), additive, this.lastClick.count >= 2);
+      const double = this.lastClick.count >= 2;
+      this.emitSelect(this.herdOfDouble(this.pickTarget(at.x, at.y), double), additive, double);
     } else if (event.button === 2) this.emitSelect(null, false, false);
   };
 
@@ -364,6 +384,17 @@ export class ScenePointer {
       ...(found.villageId === undefined ? {} : { villageId: found.villageId }),
       ...(found.captives ? { captives: found.captives } : {}),
     };
+  }
+
+  /** Dvojklik na kus dobytka – všechny vlastní kusy téhož druhu v záběru (Úloha 15); jinak beze změny. */
+  private herdOfDouble(target: VillageTarget | null, double: boolean): VillageTarget | null {
+    const camera = this.deps.camera()?.camera;
+    if (!double || !camera || (target?.kind !== 'animals' && target?.kind !== 'village-animals')) {
+      return target;
+    }
+    const project = screenProjector(this.deps.engine, this.deps.canvas, camera);
+    const { clientWidth, clientHeight } = this.deps.canvas;
+    return this.deps.herdInView(target, project, clientWidth, clientHeight);
   }
 
   private emitSelect(target: VillageTarget | null, additive: boolean, double: boolean): void {
@@ -406,8 +437,18 @@ export class ScenePointer {
     ) {
       return { kind: 'wildlife', species: wild.species };
     }
+    // kus dobytka výpravy či stáda vsi (Úloha 15 plánu 2026-12-08-captives-forest-herds)
+    const herd = this.deps.herdHit(x, y, project);
     // muž výjezdu vojvody – vlastní vybere člověka vsi, cizí ukáže jméno vojvody a rod
     const rider = this.deps.riderHit(x, y, project);
+    if (
+      herd &&
+      (!person || herd.distance < person.distance) &&
+      (!draft || herd.distance < draft.distance) &&
+      (!rider || herd.distance < rider.distance)
+    ) {
+      return herd.target;
+    }
     if (
       rider &&
       (!person || rider.distance < person.distance) &&

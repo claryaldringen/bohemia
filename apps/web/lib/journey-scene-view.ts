@@ -68,8 +68,10 @@ export function foreignJourneySelection(
   const kind = clicked?.kind;
   return nextSelection(
     current,
-    // člověk, obdélník přes vlastní bojovníky v boji (Úloha B6), nebo zajatec
-    kind === 'person' || kind === 'people' || kind === 'captives' ? clicked : null,
+    // člověk, obdélník přes vlastní bojovníky v boji (Úloha B6), zajatec, nebo kus dobytka výpravy
+    kind === 'person' || kind === 'people' || kind === 'captives' || kind === 'animals'
+      ? clicked
+      : null,
     additive,
     double,
     partyOf,

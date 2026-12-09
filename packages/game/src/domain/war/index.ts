@@ -28,6 +28,7 @@ export { commandOf, upgradeJourney } from './journey-upgrade';
 export { herdClaimCells, strayHerdsIn } from './journey-herd-claim';
 export {
   applyCommand,
+  herdersOf,
   leavesLocalMap,
   partyLeader,
   sameTarget,

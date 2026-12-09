@@ -121,7 +121,15 @@ import { HoldingsOverlay, type HoldingsOverlaySector } from './holdings-overlay'
 import type { SceneWar } from './army-renderer';
 import { SelectionHighlight } from './selection-highlight';
 import type { VillageTarget } from './village-picking';
-import { selectedCaptives, selectedPeopleIds, selectedPeopleVillage } from './village-selection';
+import {
+  selectedCaptives,
+  selectedHerd,
+  selectedPeopleIds,
+  selectedPeopleVillage,
+} from './village-selection';
+import { herdPiecesInView, pickHerdPiece, type HerdPiece } from './journey-herd';
+import type { Project } from './villager-pick';
+import { journeyOfKey } from '../journey-view';
 import type { ActivePlacement } from './village-placement';
 import { ChurchPlacer } from './church-placer';
 import { createPlacement } from './placement-factory';
@@ -343,6 +351,9 @@ export class LandscapeScene {
       travellerHit: (x, y, project) =>
         this.groundHeight ? this.war.travellerHit(x, y, project, this.groundHeight) : null,
       forestHit: (x, y, project) => this.forestGarrison?.hit(x, y, project) ?? null,
+      herdHit: (x, y, project) => this.herdHit(x, y, project),
+      herdInView: (target, project, width, height) =>
+        this.herdInView(target, project, width, height),
     });
   }
 
@@ -1291,6 +1302,11 @@ export class LandscapeScene {
     this.war.selectJourneyMen(people, village);
     // zajatci vlastní výpravy – kroužek pod nimi (Úloha 6 plánu 2026-12-08-captives-forest-herds)
     this.war.selectJourneyCaptives(selectedCaptives(target)?.refs ?? []);
+    // kusy dobytka vlastní výpravy – kroužek pod nimi (Úloha 15 plánu 2026-12-08-captives-forest-herds)
+    const herd = selectedHerd(target);
+    this.war.selectJourneyHerd(
+      herd?.journeyId === undefined ? null : { journeyId: herd.journeyId, ids: herd.ids },
+    );
     // karavana – kroužky pod jejími lidmi (markets.md – Dálkové karavany, Panel karavany): kupce
     // a cesty kreslí vojsko, výpravu vsi scény ves
     const caravan = target?.kind === 'caravan' ? target.key : null;
@@ -1441,6 +1457,93 @@ export class LandscapeScene {
     return this.scene.meshes
       .filter((mesh) => mesh.name.startsWith('slaughter-'))
       .map((mesh) => ({ name: mesh.name, ready: mesh.isReady(true) }));
+  }
+
+  /**
+   * Kusy stád vsi scény jako kusy pro výběr (Úloha 15): id je pořadí kusu druhu (`slot`), výprava
+   * `village` – výběr je adresuje druhem a pořadím (`village-animals`).
+   */
+  private villagePieces(): HerdPiece[] {
+    return (this.livestock?.herdAnimals(Date.now()) ?? []).map((a) => ({
+      key: '',
+      journeyId: 'village:0',
+      id: a.slot,
+      species: a.species,
+      own: true,
+      x: a.x,
+      z: a.z,
+      hx: 0,
+      hz: 1,
+      speed: 0,
+    }));
+  }
+
+  /**
+   * Kus dobytka pod kurzorem (Úloha 15 plánu 2026-12-08-captives-forest-herds): vlastní kus výpravy
+   * (`animals`), nebo kus stáda vsi scény (`village-animals`) – bližší průmět vyhraje; žádný – null.
+   */
+  private herdHit(
+    x: number,
+    y: number,
+    project: Project,
+  ): { target: VillageTarget; distance: number } | null {
+    const ground = this.groundHeight;
+    if (!ground) return null;
+    const own = this.war.herdHit(x, y, project);
+    const home = pickHerdPiece(this.villagePieces(), x, y, project, ground);
+    if (home && (!own || home.distance < own.distance)) {
+      const { species, id } = home.piece;
+      return { target: { kind: 'village-animals', species, slots: [id] }, distance: home.distance };
+    }
+    if (!own) return null;
+    const { piece } = own;
+    return {
+      target: {
+        kind: 'animals',
+        journeyId: journeyOfKey(piece.journeyId),
+        ids: [piece.id],
+        species: piece.species,
+      },
+      distance: own.distance,
+    };
+  }
+
+  /** Dvojklik na kus – všechny vlastní kusy téhož druhu v záběru (výpravy, nebo vsi scény). */
+  private herdInView(
+    target: Extract<VillageTarget, { kind: 'animals' | 'village-animals' }>,
+    project: Project,
+    width: number,
+    height: number,
+  ): VillageTarget {
+    const ground = this.groundHeight;
+    if (!ground) return target;
+    if (target.kind === 'village-animals') {
+      const slots = herdPiecesInView(
+        this.villagePieces(),
+        target.species,
+        'village',
+        project,
+        ground,
+        width,
+        height,
+      );
+      return slots.length > 0 ? { ...target, slots } : target;
+    }
+    const ids = this.war.herdInView(target.species, target.journeyId, project, width, height);
+    return ids.length > 0 ? { ...target, ids } : target;
+  }
+
+  /** Kusy dobytka ve scéně – výprav a stád vsi (e2e – kam kliknout; Úloha 15). */
+  herdStats(): {
+    journey: { journeyId: string; id: number | null; species: string; x: number; z: number }[];
+    village: { species: string; slot: number; x: number; z: number }[];
+  } {
+    return {
+      journey: this.war
+        .journeyHerd()
+        .map((p) => ({ journeyId: p.journeyId, id: p.id, species: p.species, x: p.x, z: p.z })),
+      village: this.livestock?.herdAnimals(Date.now()) ?? [],
+    };
   }
 
   /** Meshe divoké zvěře (`wild-*`, připravené ke kreslení) a kusy, které jsou teď vidět. */

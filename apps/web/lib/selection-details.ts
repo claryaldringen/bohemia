@@ -95,6 +95,7 @@ import {
   selectedOrchardSquare,
   selectedVineyardSquare,
   type CaptiveRef,
+  type HerdPick,
   type VillageTarget,
 } from './scene/village-picking';
 import {
@@ -265,10 +266,23 @@ type SelectionKinds =
        */
       captives?: number;
       /**
+       * Kusy dobytka vybrané s lidmi (`people.herd` – Úloha 15 plánu
+       * 2026-12-08-captives-forest-herds): počet po druzích; chybí – žádné.
+       */
+      herd?: HerdCounts;
+      /**
        * Co o nich ví tlačítka Osedlat, Sesednout a Domů (`expeditionButtons`); za lidmi zajatci
        * (`captive` – Útok jen s vlastními lidmi).
        */
       states: ExpeditionPersonState[];
+    }
+  | {
+      /**
+       * Vybrané kusy dobytka bez lidí (Úloha 15 plánu 2026-12-08-captives-forest-herds): počet po
+       * druzích – ikony s čísly; rozkaz pravým tlačítkem (vede je pasák).
+       */
+      kind: 'herd';
+      herd: HerdCounts;
     }
   | {
       /**
@@ -1145,6 +1159,11 @@ function selectionKinds(
 ): SelectionKinds | null {
   if (!target) return null;
   if (target.kind === 'captives') return captivesDetails(target.refs, parties);
+  if (target.kind === 'herd') {
+    const herd = herdCounts(target.herd, parties);
+    return herd ? { kind: 'herd', herd } : null;
+  }
+  if (target.kind === 'animals' || target.kind === 'village-animals') return null;
   if (target.kind === 'caravan') {
     const panel = caravanPanel(target.key, travellers, view?.id ?? null, scene.expeditions ?? []);
     return panel ? { kind: 'caravan', ...panel } : null;
@@ -1177,7 +1196,16 @@ function selectionKinds(
   if (target.kind === 'dwellings') return dwellingsDetails(view, scene, target.ids);
   if (target.kind === 'people') {
     const captives = target.captives?.refs ?? [];
-    return peopleDetails(scene, target.ids, target.carts ?? [], parties, homeCell, captives);
+    const details = peopleDetails(
+      scene,
+      target.ids,
+      target.carts ?? [],
+      parties,
+      homeCell,
+      captives,
+    );
+    const herd = target.herd ? herdCounts(target.herd, parties) : null;
+    return details?.kind === 'people' && herd ? { ...details, herd } : details;
   }
   if (target.kind === 'fields') {
     const fields = (view?.fields ?? []).filter((f) => target.ids.includes(f.id));
@@ -1745,6 +1773,29 @@ function captivesDetails(
 ): SelectionDetails | null {
   const states = captiveStates(refs, parties);
   return states.length > 0 ? { kind: 'captives', count: states.length, states } : null;
+}
+
+/** Počet kusů dobytka po druzích (panel výběru – ikony s čísly). */
+export type HerdCounts = Partial<Record<HerdSpecies, number>>;
+
+/**
+ * Vybrané kusy dobytka po druzích (Úloha 15 plánu 2026-12-08-captives-forest-herds): kusy výpravy,
+ * které hloučky skupin ještě mají (`PartyView.groups[].animals`), a kusy vsi; nic – null.
+ */
+function herdCounts(pick: HerdPick, parties: readonly PartyView[]): HerdCounts | null {
+  const out: HerdCounts = {};
+  const ids = new Set(pick.ids);
+  for (const party of parties) {
+    for (const g of party.groups) {
+      for (const a of g.animals ?? []) {
+        if (ids.has(a.id)) out[a.species] = (out[a.species] ?? 0) + 1;
+      }
+    }
+  }
+  for (const [sp, slots] of Object.entries(pick.village ?? {}) as [HerdSpecies, number[]][]) {
+    if (slots.length > 0) out[sp] = (out[sp] ?? 0) + slots.length;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** Kolik zajatců je v domě `dwellingId` vsi `villageId` (groups.md, řádky 41–45). */

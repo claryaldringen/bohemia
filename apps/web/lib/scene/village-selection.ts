@@ -1,4 +1,4 @@
-import { roadChainIds } from '@bohemia/game';
+import { roadChainIds, type HerdSpecies } from '@bohemia/game';
 import type { SceneVillage, VillageRoad } from '../village-view';
 import {
   personExists,
@@ -9,6 +9,7 @@ import {
   wholeTarget,
   type CaptiveRef,
   type CaptivesPick,
+  type HerdPick,
   type VillageTarget,
 } from './village-picking';
 
@@ -173,6 +174,103 @@ function nextCaptivesSelection(
   return withCaptives(people, { journeyId: clicked.journeyId, refs });
 }
 
+/** Vybrané kusy dobytka – samotné (`herd`), nebo s lidmi (`people.herd`); jinak null. */
+export function selectedHerd(target: VillageTarget | null): HerdPick | null {
+  if (target?.kind === 'herd') return target.herd;
+  return target?.kind === 'people' ? (target.herd ?? null) : null;
+}
+
+/** Bez vybraného kusu – výprava bez kusů a žádný kus vsi. */
+function herdEmpty(pick: HerdPick): boolean {
+  return pick.ids.length === 0 && Object.values(pick.village ?? {}).every((s) => s.length === 0);
+}
+
+/**
+ * Výběr `target` (člověk, lidé, nebo nic) s kusy `pick`: bez kusů jen výběr; bez lidí kusy
+ * (`herd`); s lidmi lidé s kusy – i jeden člověk (`people`).
+ */
+function withHerd(target: VillageTarget | null, pick: HerdPick | null): VillageTarget | null {
+  if (pick === null || herdEmpty(pick)) return target;
+  if (target === null) return { kind: 'herd', herd: pick };
+  if (target.kind === 'person') {
+    return {
+      kind: 'people',
+      ids: [target.id],
+      ...(target.villageId === undefined ? {} : { villageId: target.villageId }),
+      herd: pick,
+    };
+  }
+  return target.kind === 'people' ? { ...target, herd: pick } : { kind: 'herd', herd: pick };
+}
+
+/** Výběr bez kusů dobytka – lidé (jeden člověk bez vozů a zajatců je `person`), jinak beze změny. */
+function withoutHerd(target: VillageTarget | null): VillageTarget | null {
+  if (target?.kind === 'herd') return null;
+  if (target?.kind !== 'people' || target.herd === undefined) return target;
+  if (target.captives) {
+    const people: VillageTarget = { ...target };
+    delete people.herd;
+    return people;
+  }
+  return peopleTarget(target.ids, target.villageId, target.carts ?? []);
+}
+
+/**
+ * Kusy `pick` po kliknutí na kus (Shift – jako jednotky v 0 A.D.): kusy výpravy přidá, nebo ubere,
+ * jsou-li všechny vybrané (jiná výprava kusy výpravy nahradí); kusy vsi přidá či ubere druhu.
+ * Bez výběru (`pick` null) jen kliknuté kusy.
+ */
+function toggleHerd(
+  pick: HerdPick | null,
+  clicked: Extract<VillageTarget, { kind: 'animals' | 'village-animals' }>,
+): HerdPick {
+  const village = pick?.village;
+  if (clicked.kind === 'animals') {
+    const same = pick?.journeyId === clicked.journeyId ? pick.ids : [];
+    const all = clicked.ids.every((id) => same.includes(id));
+    const ids = all
+      ? same.filter((id) => !clicked.ids.includes(id))
+      : [...same, ...clicked.ids.filter((id) => !same.includes(id))];
+    return {
+      ...(ids.length > 0 ? { journeyId: clicked.journeyId } : {}),
+      ids,
+      ...(village ? { village } : {}),
+    };
+  }
+  const had = village?.[clicked.species] ?? [];
+  const all = clicked.slots.every((k) => had.includes(k));
+  const slots = all
+    ? had.filter((k) => !clicked.slots.includes(k))
+    : [...had, ...clicked.slots.filter((k) => !had.includes(k))];
+  const next: Partial<Record<HerdSpecies, readonly number[]>> = { ...village };
+  if (slots.length > 0) next[clicked.species] = slots;
+  else delete next[clicked.species];
+  return {
+    ...(pick?.journeyId === undefined ? {} : { journeyId: pick.journeyId }),
+    ids: pick?.ids ?? [],
+    ...(Object.keys(next).length > 0 ? { village: next } : {}),
+  };
+}
+
+/**
+ * Kusy výběru jako vstup rozkazu (`ExpeditionInput` – `animals`, `villageAnimals`): kusy výpravy
+ * id, kusy vsi počtem po druzích; nic vybraného – {}.
+ */
+export function herdInput(pick: HerdPick | null): {
+  animals?: number[];
+  villageAnimals?: Partial<Record<HerdSpecies, number>>;
+} {
+  if (pick === null) return {};
+  const counts: Partial<Record<HerdSpecies, number>> = {};
+  for (const [sp, slots] of Object.entries(pick.village ?? {}) as [HerdSpecies, number[]][]) {
+    if (slots.length > 0) counts[sp] = slots.length;
+  }
+  return {
+    ...(pick.ids.length > 0 ? { animals: [...pick.ids] } : {}),
+    ...(Object.keys(counts).length > 0 ? { villageAnimals: counts } : {}),
+  };
+}
+
 /**
  * Klik na člověka (expeditions.md – Výběr a skupina; jako jednotky v 0 A.D.): bez modifikátoru
  * vybere člověka, člena skupiny venku celou skupinu; s Ctrl / Shift (`additive`) člověka přidá
@@ -235,6 +333,33 @@ export function nextSelection(
   double = false,
   partyOf?: PartyOf,
   captivesOf?: CaptivesOf,
+): VillageTarget | null {
+  const herd = selectedHerd(current);
+  if (clicked?.kind === 'animals' || clicked?.kind === 'village-animals') {
+    if (!additive) return withHerd(null, toggleHerd(null, clicked));
+    const people = withoutHerd(current);
+    const base = people?.kind === 'person' || people?.kind === 'people' ? people : null;
+    return withHerd(base, toggleHerd(herd, clicked));
+  }
+  const base = withoutHerd(current);
+  const next = nextOwnSelection(base, clicked, additive, double, partyOf, captivesOf);
+  if (next === base) return current;
+  if (!additive || herd === null) return next;
+  // kusy s Shiftem zůstanou u lidí; jiný cíl (stavba, prázdná zem) výběr kusů nezruší
+  if (next === null || next.kind === 'person' || next.kind === 'people') {
+    return withHerd(next, herd);
+  }
+  return current;
+}
+
+/** `nextSelection` bez kusů dobytka. */
+function nextOwnSelection(
+  current: VillageTarget | null,
+  clicked: VillageTarget | null,
+  additive: boolean,
+  double: boolean,
+  partyOf: PartyOf | undefined,
+  captivesOf: CaptivesOf | undefined,
 ): VillageTarget | null {
   if (clicked?.kind === 'captives') {
     return nextCaptivesSelection(current, clicked, additive, captivesOf);
@@ -370,6 +495,14 @@ export function presentTarget(
   target: VillageTarget | null,
 ): VillageTarget | null {
   if (target === null) return null;
+  // kusy dobytka (Úloha 15) – kusy vsi nad počet stáda vypadnou, lidé jako jinde
+  const herd = selectedHerd(target);
+  if (herd) {
+    const base = withoutHerd(target);
+    const rest = presentTarget(village, base);
+    const kept = presentHerd(village, herd);
+    return rest === base && kept === herd ? target : withHerd(rest, kept);
+  }
   const moved = followDemolition(village, target);
   if (moved) return moved;
   if (target.kind !== 'dwellings') {
@@ -415,6 +548,29 @@ export function presentTarget(
   }
   const ids = target.ids.filter((id) => village.dwellings.some((d) => d.id === id));
   return ids.length === target.ids.length ? target : dwellingsTarget(ids);
+}
+
+/**
+ * Vybrané kusy, jak je ves po obnovení stavu ještě má: kusy vsi s pořadím nad počet stáda druhu
+ * (`SceneVillage.livestock`) vypadnou; kusy výpravy zůstanou (zmizelý kus server přeskočí). Beze
+ * změny vrátí tentýž objekt.
+ */
+function presentHerd(village: SceneVillage, pick: HerdPick): HerdPick {
+  const herds = village.livestock;
+  if (!herds || !pick.village) return pick;
+  let changed = false;
+  const next: Partial<Record<HerdSpecies, readonly number[]>> = {};
+  for (const [sp, slots] of Object.entries(pick.village) as [HerdSpecies, readonly number[]][]) {
+    const kept = slots.filter((k) => k < herds[sp]);
+    if (kept.length !== slots.length) changed = true;
+    if (kept.length > 0) next[sp] = kept;
+  }
+  if (!changed) return pick;
+  return {
+    ...(pick.journeyId === undefined ? {} : { journeyId: pick.journeyId }),
+    ids: pick.ids,
+    ...(Object.keys(next).length > 0 ? { village: next } : {}),
+  };
 }
 
 /** Je klávesa výběr všech obydlí (Ctrl + A, na Macu i Cmd + A)? */

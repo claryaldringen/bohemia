@@ -856,6 +856,22 @@ villageId)` – jen ve výpravě jeho vsi), Shift / Ctrl + klik člověka přid�
   níž jde scéna (`followed`), tlačítka a důvod odmítnutí berou jen výpravu vsi výběru
   (`useExpeditionOrders`); tlačítka posílají místo kliknutí – důvod je u kurzoru.
   Panel výběru `people` (`SelectionDetails.kind: 'people'`): řada portrétů, síla a Osedlat / Sesednout / Domů (viz Rozhraní, Úloha 9).
+- **Kusy dobytka ve výběru** (Úloha 15 plánu 2026-12-08-captives-forest-herds): `HerdPick`
+  (`village-picking.ts`) – kusy výpravy (`journeyId` bez hloučku, `ids`) a kusy vsi scény
+  (`village` – pořadí kusů po druzích). Výběr `{ kind: 'herd'; herd }` (jen kusy), nebo
+  `people.herd` (lidé s kusy, i jeden člověk); klik na kus (`animals`, `village-animals`) –
+  `nextSelection`: bez Shiftu jen kus, se Shiftem přidá / ubere a lidé zůstanou, Shift + klik
+  na člověka ke kusům lidi přidá, jiný cíl s Shiftem kusy nezruší. Se zajatci bez lidí se kusy
+  nemíchají (klik je nahradí). Dvojklik doplní scéna (`ScenePointer.herdOfDouble` – všechny vlastní
+  kusy druhu v záběru), na cizí mapě jen kusy výpravy (`foreignJourneySelection`). `presentTarget`
+  ubere kusy vsi nad počet stáda. Rozkaz: `herdInput` (kusy výpravy `animals`, kusy vsi počtem
+  `villageAnimals`) – `useExpeditionOrders.send` (`herdOfCommand`): s lidmi rozkaz a Vejít nesou
+  `animals` vždy, `villageAnimals` jen jdou-li lidé ze vsi scény; samotné kusy výpravy jdou vsi jejich
+  výpravy (pasáka najde server), samotné kusy vsi – „Bez pasáka.“ u kurzoru. Jen kusy – pravé
+  tlačítko je Jdi (ne Útok ani lov, jako u samotných zajatců). Vstup `parseExpeditionInput`:
+  `animals` 0–2000 čísel bez duplicit (bez lidí jen neprázdné), `villageAnimals` druh → 1–2000, jen
+  s lidmi. Panel: `SelectionDetails` `herd` (počty po druzích – `herdCounts`) a `people.herd`,
+  ikony druhů s čísly (`HerdIcons`, `HerdBody` v `hud/selection/expedition.tsx`).
 - **Rozkaz z kliknutí** – `lib/scene/journey-orders.ts`: `orderFromClick({ selected, point,
 mapSizeM, cell })` (čistá funkce) – bez vybraných lidí nebo mimo terén null; v okrajovém pásu
   `EDGE_BAND_M` (20 m) `cross` na souseda políčka (8 směrů, v rohu úhlopříčně), jinak `go` na bod
@@ -2752,8 +2768,16 @@ Pravidla: `docs/design/groups.md` – řádky 47–49 a 54, Zajetí, les a dobyt
   (`groupHome` – ves lidí, hlouček jen se stádem ves prvního kusu), `herd-in { refId, livestock }`
   na další den; i cizí kusy se sečtou (řádek 47). Ves (`herdIn` v `refugees.ts`) je přičte jako
   dospělé. Starší bod s `herd.livestock` doručí stádo v `campaign-return` jako dřív.
-- **Pohled** – do Úlohy 15 `ExpeditionView.herd` počítá kusy prvního hloučku s kusy (`headsIn`),
-  `forestViews` a pohled nájezdu kusy hloučků.
+- **Pohled** (Úloha 15) – kusy nese hlouček: `PartyView.groups[].animals` (id a druh),
+  cizí skupina `ExpeditionVisitor.groups[].animals` (jen druhy – i cizí stádo bez pasáka v dohledu,
+  ať k němu hráč pošle člověka); `ExpeditionView.herd` už jen stádo staršího bodu (`state.herd` –
+  počty a odvedení). `forestViews` a pohled nájezdu počítají kusy hloučků (`headsIn`).
+- **Rozkaz jen kusům** (Úloha 15 – `commandAnimals` v `application/expedition.ts`): výběr bez lidí
+  s `animals` – `herdersOf` (`journey-parties.ts` – `addHerders` nad všemi lidmi, kteří rozkaz
+  poslouchají) najde pasáky; rozkaz dostanou pasáci jedné vsi (`commandParty` s jejich čísly
+  a kusy), kusy ze vsi bez lidí se nepoužijí; bez pasáka, jiný příkaz než rozkaz či Vejít do lesa –
+  `nobody`. Web posílá s lidmi vždy `animals` (i prázdné – kusy, které lidé opustí, zůstanou stát;
+  kořist nájezdu tedy jde s nosiči, jen když ji hráč vybere s nimi – řádek 48).
 - **Útěk do lesa při varování** (Úloha 12) nechává stádo dál v `refuge.hidden` vsi – kusy z něj
   nevznikají (předání kusy už nese – Cizí stádo –, převod útěku ale mění hru; plán, odchylky Úlohy 14).
 - **Testy** – `war/__tests__/journey-animals.test.ts` (kusy ze vsi tempem stáda, kusy ze vsi bez

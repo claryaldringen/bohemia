@@ -495,6 +495,10 @@ export function sceneJourneysOf(input: {
           ...(view.herd?.group === g.id
             ? { herd: { livestock: view.herd.livestock, led: view.herd.led } }
             : {}),
+          // kusy dobytka po kusech (Úloha 15 plánu 2026-12-08-captives-forest-herds)
+          ...(g.animals
+            ? { animals: g.animals.map((a) => ({ id: a.id, species: a.species })) }
+            : {}),
         });
       }
     }
@@ -537,6 +541,8 @@ export function sceneJourneysOf(input: {
         ...(g.cutting ? { cutting: { pos: { x: g.cutting.x, z: g.cutting.z } } } : {}),
         ...(g.lighting ? { lighting: { x: g.lighting.x, z: g.lighting.z } } : {}),
         ...(v.atWar ? { atWar: true as const } : {}),
+        // kusy dobytka – i cizí stádo bez pasáka (groups.md, řádky 49 a 54); vybrat nejdou
+        ...(g.animals ? { animals: g.animals.map((species) => ({ id: null, species })) } : {}),
       });
     }
   }

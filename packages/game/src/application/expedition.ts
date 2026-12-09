@@ -28,6 +28,7 @@ import {
   strikeRefusal,
   tickOfMs,
   upgradeJourney,
+  herdersOf,
   validPatrolSettings,
   type CampaignMap,
   type CampaignPlace,
@@ -274,6 +275,10 @@ export async function commandParty(
   if (input.captives !== undefined && input.people.length === 0) {
     return commandCaptives(deps, input);
   }
+  // jen kusy dobytka výpravy – rozkaz jim dá pasák (Úloha 15 plánu 2026-12-08-captives-forest-herds)
+  if (input.people.length === 0 && input.animals !== undefined) {
+    return commandAnimals(deps, input);
+  }
   // vesničané v boji nájezdu na ves hráče – rozkaz do výpravy útočníka (`defendRaid`); se zbytkem
   // výběru, který jde ze vsi, až v `musterExpedition` (jinak by šel záměr dvakrát)
   const raid = await raidDefenders(deps, input);
@@ -283,6 +288,34 @@ export async function commandParty(
   if (!result.ok && result.reason === 'recruits') return result;
   const defended = await defendRaid(deps, input, raid);
   return result.ok || !defended.ok ? result : defended;
+}
+
+/**
+ * Rozkaz jen kusům dobytka výpravy (groups.md, řádek 48 – pasák je člověk, který je u stáda
+ * nejblíž; Úloha 15 plánu 2026-12-08-captives-forest-herds): u každého hloučku s vybranými kusy
+ * nejbližší vlastní člověk do `HERDS.herderM` (`herdersOf`) – rozkaz dostanou pasáci jedné vsi
+ * (čísla lidí jsou jedinečná jen s vsí) s kusy, jako by je hráč vybral s nimi. Kusy ze vsi jdou
+ * jen s lidmi ze vsi – bez lidí se nepoužijí. Jen rozkaz a Vejít do lesa; jiný příkaz, kusy bez
+ * výpravy či bez pasáka – `nobody`.
+ */
+async function commandAnimals(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+): Promise<ExpeditionResult | { ok: false; reason: 'recruits' }> {
+  const ids = animalsOf(input, null).animals;
+  if (ids === undefined || ids.length === 0) return NOBODY;
+  const own = await findPlayerVillage(deps, input);
+  if (!own) return { ok: false, reason: 'no-village' };
+  const id = await deps.journeys.activeIn(input.playerId, own.village.id);
+  const point = id === null ? null : await deps.journeys.checkpoint(id);
+  if (!point) return NOBODY;
+  const herders = herdersOf(upgradeJourney(point.state), ids);
+  const village = herders[0]?.ref.villageId;
+  if (village === undefined) return NOBODY;
+  const people = herders.filter((m) => m.ref.villageId === village).map((m) => m.ref.personId);
+  const next: ExpeditionInput = { ...input, villageId: village, people };
+  delete next.villageAnimals;
+  return commandParty(deps, next);
 }
 
 /** `commandParty` bez vesničanů v boji nájezdu. */
