@@ -9,6 +9,11 @@ import type { MapSide, SkeletonSlice, SkeletonTrailPort } from './types';
 /** Strana okraje terénu u strany mapy – sever = +y = poslední řádek políček (`portTile`). */
 const EDGE_SIDE: Readonly<Record<MapSide, EdgeSide>> = { S: 0, N: 1, W: 2, E: 3 };
 
+/** Strana okraje terénu (`EdgeSide`) u strany mapy (`MapSide`). */
+export function edgeSideOf(side: MapSide): EdgeSide {
+  return EDGE_SIDE[side];
+}
+
 /**
  * Body stezky výřezu, kde smí být průlom průsmyku: na své straně mapy samy a aspoň `cornerGap`
  * políček od rohu (masiv po obou stranách průlomu).

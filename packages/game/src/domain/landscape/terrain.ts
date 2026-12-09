@@ -91,6 +91,31 @@ const MAX_SLOPE_M = 2.4;
 export interface TerrainOptions {
   /** Potok z průlomu horského průsmyku – terén k okraji průlomu stoupá a potok z něj teče. */
   readonly passStream?: PassStreamOptions;
+  /** Okrajová mapa u hor (mapa z kostry) – masiv podél stran k horám, potok i ves mimo něj. */
+  readonly mountainWall?: MountainWallOptions;
+}
+
+/**
+ * Stěna hor na okrajové mapě (`skeleton/mountain-wall.ts`, world-skeleton.md – Hranice po horách):
+ * potok nezačíná ani nekončí na straně k horám, neprůchozím pásem nevede a stopě masivu se vyhne
+ * (přirážka `footprintCost`), ves aspoň `villageEdgeCells` od stran k horám; masiv se postaví na
+ * hotový terén. Soutok potoků (přítok) se na mapě u hor nestaví.
+ */
+export interface MountainWallOptions {
+  /** Strany k horám (žádné dvě protější – maska světa je vylučuje). */
+  readonly sides: readonly EdgeSide[];
+  readonly villageEdgeCells: number;
+  /** Zóny stěny po políčkách – 0 nic, 1 stopa masivu, 2 neprůchozí pás (`mountainWallZones`). */
+  readonly zones: Uint8Array;
+  readonly footprintCost: number;
+  /** Postaví masiv na hotový terén (`sculptMountainWalls` – náhoda z vlastního seedu). */
+  readonly sculpt: (terrain: Pick<Terrain, 'size' | 'heights' | 'water' | 'villageSite'>) => void;
+}
+
+/** Přirážka kroku potoka okrajové mapy u hor: pás neprůchozí, stopa masivu dražší. */
+export function wallStreamCost(wall: MountainWallOptions | undefined, i: number): number {
+  const zone = wall?.zones[i] ?? 0;
+  return zone >= 2 ? Infinity : zone === 1 ? wall!.footprintCost : 0;
 }
 
 /** Strana okraje mapy: 0 nahoře (y = 0), 1 dole (y = size − 1), 2 vlevo (x = 0), 3 vpravo. */
@@ -218,13 +243,24 @@ function buildTerrain(
 ): Terrain | null {
   const size = LANDSCAPE_SIZE;
   const { random, relief, heights } = terrainStart(seed, size);
+  const wall = options.mountainWall;
   const pass = options.passStream
     ? passStreamRoute(seed, heights, size, relief, random, options.passStream)
     : null;
-  const path = pass ? pass.path : routeStream(heights, size, relief, random);
+  const path = pass
+    ? pass.path
+    : wall
+      ? mountainStreamRoute(heights, size, relief, random, wall)
+      : routeStream(heights, size, relief, random);
   const plan = planStream(path, heights, size, random);
   let { samples, water } = buildStream(plan, heights, size, null)!;
-  const villageSite = chooseVillageSite(heights, water, size, random, pass?.villageAllowed);
+  const villageSite = chooseVillageSite(
+    heights,
+    water,
+    size,
+    random,
+    wall ? clearOfMountains(wall, size, pass?.villageAllowed) : pass?.villageAllowed,
+  );
   const rocks = version === 2 ? createRandom(deriveSeed(seed, 'stream-rocks')) : null;
   let promontory: PromontoryPlan | null = null;
   if (rocks) {
@@ -240,7 +276,7 @@ function buildTerrain(
   // Soutok potoků (landscape.md – Místa pro hrad v průměrné krajině) – vlastní náhoda, nikdy se
   // smyčkou ani s průsmykem; ostatní losy se nepohnou.
   let tributary: TributaryPlan | null = null;
-  if (rocks && confluence && !promontory && !pass) {
+  if (rocks && confluence && !promontory && !pass && !wall) {
     const own = createRandom(deriveSeed(seed, 'stream-confluence'));
     if (own.next() < STREAM_CONFLUENCE.chance) {
       tributary = planTributary(samples, water, heights, size, villageSite, own, (goal) =>
@@ -359,6 +395,8 @@ function buildTerrain(
       : null;
   water = wet ? wet.water : allWater;
   if (wet) heights.set(wet.heights);
+  // Stěna hor na hotový terén – jen zvedá, nejnižší políčko zůstane.
+  wall?.sculpt({ size, heights, water, villageSite });
   for (let i = 0; i < heights.length; i++) heights[i] = heights[i]! - min;
   const terrain: Terrain = sculpted
     ? { size, heights, water, villageSite, stream, promontories: sculpted.promontories }
@@ -371,6 +409,56 @@ function buildTerrain(
     terrain.springs = wet.springs;
   }
   return terrain;
+}
+
+/**
+ * Trasa potoka okrajové mapy u hor (`MountainWallOptions`): losy směru a místa pramene jako
+ * `routeStream` (zbytek náhody terénu jde stejně). Potok teče mezi protějšími stranami mimo hory –
+ * vylosovaný směr, když ani jedna jeho strana není k horám, jinak druhý; v rohu kotliny (hory na
+ * dvou sousedních stranách) od volné strany vylosovaného směru k druhé volné straně. Neprůchozím
+ * pásem stěny nevede, stopě masivu se vyhne (`wallStreamCost`).
+ */
+function mountainStreamRoute(
+  heights: Float32Array,
+  size: number,
+  relief: number,
+  random: Random,
+  wall: MountainWallOptions,
+): number[] {
+  const horizontal = random.next() < 0.5;
+  const along = Math.floor(size * 0.3 + random.next() * size * 0.4);
+  const free = (side: EdgeSide): boolean => !wall.sides.includes(side);
+  const across = (h: boolean): readonly [EdgeSide, EdgeSide] => (h ? [2, 3] : [0, 1]);
+  let [from, to] = across(horizontal);
+  if (!free(from) || !free(to)) [from, to] = across(!horizontal);
+  if (!free(from) || !free(to)) {
+    from = across(horizontal).find(free)!;
+    to = across(!horizontal).find(free)!;
+  }
+  const goal = to;
+  return routeStream(heights, size, relief, random, {
+    start: edgeIndex(from, along, 0, size),
+    isGoal: (i) =>
+      edgeDepth(goal, i % size, Math.floor(i / size), size) === 0 && wall.zones[i]! < 2,
+    extraCost: (i) => wallStreamCost(wall, i),
+  });
+}
+
+/** Políčka pro ves aspoň `villageEdgeCells` od stran k horám (a v `allowed`, je-li). */
+export function clearOfMountains(
+  wall: Pick<MountainWallOptions, 'sides' | 'villageEdgeCells'>,
+  size: number,
+  allowed?: Uint8Array,
+): Uint8Array {
+  const result = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const far = wall.sides.every((side) => edgeDepth(side, x, y, size) >= wall.villageEdgeCells);
+      result[i] = far && (!allowed || allowed[i]) ? 1 : 0;
+    }
+  }
+  return result;
 }
 
 /**

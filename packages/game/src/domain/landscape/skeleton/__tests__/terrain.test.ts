@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { length2 } from '../../det-math';
-import { generateLandscape, generateLandscapeAttempt } from '../../generate';
+import {
+  generateAcceptedLandscape,
+  generateLandscape,
+  generateLandscapeAttempt,
+} from '../../generate';
 import { RIVER } from '../../premium/river';
 import { createRandom } from '../../random';
 import { terrainStart } from '../../terrain';
@@ -13,7 +17,9 @@ import {
 } from '../../types';
 import { portTile } from '../ports-map';
 import { planRiverCourses } from '../river-course';
-import type { SkeletonRiverPort, SkeletonSlice } from '../types';
+import { MOUNTAIN_WALL } from '../rules-map';
+import { generateSkeletonTerrain } from '../terrain';
+import type { MapSide, SkeletonRiverPort, SkeletonSlice } from '../types';
 
 const SIZE = LANDSCAPE_SIZE;
 const SKELETON: LayerVersions = { ...CURRENT_LAYER_VERSIONS, skeleton: 1 };
@@ -205,5 +211,78 @@ describe('soutok u rohu mapy', () => {
       expect(plans, `seed ${seed}`).not.toBeNull();
       expect(plans).toHaveLength(2);
     }
+  });
+});
+
+// Stěna hor na okrajové mapě (world-skeleton.md – Hranice po horách, Rozhodnutí plánu 9): masiv
+// podél strany k horám, v mezeře u bodu stezky a řeky údolí do úrovně okolí; ves i potok mimo stěnu.
+describe('stěna hor na okrajové mapě', () => {
+  const WALL_TRAIL: SkeletonSlice = {
+    world: 1,
+    rivers: [],
+    trails: [
+      { side: 'N', at: 64 },
+      { side: 'S', at: 60 },
+    ],
+    mountains: ['N'],
+  };
+  const heightAt = (heights: Float32Array, x: number, y: number): number => heights[y * SIZE + x]!;
+  /** Hloubka políčka od strany mapy (sever = poslední řádek, východ = poslední sloupec). */
+  const depthFrom = (side: MapSide, p: { x: number; y: number }): number =>
+    side === 'N' ? SIZE - 1 - p.y : side === 'S' ? p.y : side === 'E' ? SIZE - 1 - p.x : p.x;
+
+  it('strana N k horám: výška u okraje mimo mezeru o ≥ 60 m nad úpatím, v mezeře u stezky ne', () => {
+    const foot = SIZE - 1 - MOUNTAIN_WALL.footprintCells;
+    for (const seed of [1, 2, 3]) {
+      const { heights } = generateSkeletonTerrain(seed, 2, WALL_TRAIL);
+      for (const x of [12, 30, 100, 116]) {
+        const rise = heightAt(heights, x, SIZE - 1) - heightAt(heights, x, foot);
+        expect(rise, `seed ${seed}, x ${x}`).toBeGreaterThanOrEqual(60);
+      }
+      // Mezera u bodu stezky N64: dno údolí do úrovně okolí.
+      const gap = heightAt(heights, 64, SIZE - 1) - heightAt(heights, 64, foot);
+      expect(gap, `seed ${seed}, mezera`).toBeLessThan(30);
+    }
+  });
+
+  it('ves aspoň villageEdgeCells od strany k horám, potok nezačíná ani nekončí na ní', () => {
+    const cases: SkeletonSlice[] = [
+      { world: 1, rivers: [], trails: [], mountains: ['N'] },
+      { world: 1, rivers: [], trails: [], mountains: ['N', 'E'] },
+      { world: 1, rivers: [], trails: [], mountains: ['W'] },
+      { ...slice(port('N', 60, 35, 'in'), port('S', 70, 35, 'out')), mountains: ['S'] },
+    ];
+    for (const s of cases) {
+      for (const seed of [1, 2]) {
+        const { landscape: l } = generateAcceptedLandscape(seed, SKELETON, undefined, s);
+        const label = `${s.mountains!.join('')}, seed ${seed}`;
+        const first = l.stream[0]!;
+        const last = l.stream.at(-1)!;
+        for (const side of s.mountains!) {
+          expect(depthFrom(side, l.villageSite), label).toBeGreaterThanOrEqual(
+            MOUNTAIN_WALL.villageEdgeCells,
+          );
+          expect(depthFrom(side, first), label).toBeGreaterThan(1);
+          expect(depthFrom(side, last), label).toBeGreaterThan(1);
+        }
+      }
+    }
+  });
+
+  it('výřez bez mountains – terén bit po bitu jako dřív', () => {
+    const cases: SkeletonSlice[] = [TRAIL, RIVER_CASES.rovně!, RIVER_CASES.pramen!];
+    for (const s of cases) {
+      for (const seed of [1, 2]) {
+        const before = generateSkeletonTerrain(seed, 2, s);
+        const empty = generateSkeletonTerrain(seed, 2, { ...s, mountains: [] });
+        expect(empty.heights).toEqual(before.heights);
+        expect(empty.water).toEqual(before.water);
+        expect(empty.villageSite).toEqual(before.villageSite);
+      }
+    }
+    // Suchá mapa bez hor = terén průměrné krajiny.
+    const dry = generateLandscapeAttempt(4, CURRENT_LAYER_VERSIONS);
+    const trail = generateLandscapeAttempt(4, SKELETON, undefined, { ...TRAIL, mountains: [] });
+    expect(trail.heights).toEqual(dry.heights);
   });
 });

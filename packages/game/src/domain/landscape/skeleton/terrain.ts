@@ -11,12 +11,15 @@ import { planPromontory, sculptStreamRocks, type PromontoryPlan } from '../strea
 import {
   carveStream,
   chooseVillageSite,
+  clearOfMountains,
   flattenAround,
   generateTerrain,
   routeStream,
+  wallStreamCost,
   siteKeepsWater,
   terrainStart,
   WATER_DEPTH_M,
+  type MountainWallOptions,
   type PassStreamOptions,
   type Terrain,
 } from '../terrain';
@@ -25,14 +28,17 @@ import { portTile } from './ports-map';
 import { FLOODPLAIN_MEANDERS, INCISED_MEANDERS } from './meanders';
 import { planRiverCourses } from './river-course';
 import { carveRiverCourses } from './rivers';
-import { SKELETON_MAP } from './rules-map';
-import { passEntryTrails, passStreamStart } from './pass-entry';
+import { mountainWallZones, sculptMountainWalls } from './mountain-wall';
+import { MOUNTAIN_WALL, SKELETON_MAP } from './rules-map';
+import { edgeSideOf, passEntryTrails, passStreamStart } from './pass-entry';
 import type { SkeletonSlice } from './types';
 
 // Terén mapy s řekou kostry (world-skeleton.md – Mapa z kostry, „řeka první“): výšky a sesypání
 // svahů jako dnes, náklon k výtoku, koryta řek z bodů výřezu, potok mapy jako přítok od okraje do
 // řeky (u pramene do počátku řeky), místo pro vesnici dál od řek, koryto potoka a skály u něj.
-// Výřez bez řeky (jen stezka) dá terén suché mapy beze změny.
+// Výřez bez řeky (jen stezka) dá terén suché mapy beze změny. Okrajová mapa u hor (`mountains`):
+// potok a ves se stopě stěny vyhnou, masiv podél stran k horám (`sculptMountainWalls`) se postaví
+// na hotový terén s údolím kolem vody; výřez bez `mountains` (i uložený dřív) bit po bitu jako dřív.
 
 type Cell = { x: number; y: number };
 
@@ -74,6 +80,23 @@ export interface SkeletonTerrainOptions {
   };
 }
 
+/**
+ * Stěna hor okrajové mapy (`TerrainOptions.mountainWall`): strany k horám, zóny stěny z výřezu
+ * a masiv z vlastního seedu (`mountain-wall`). Výřez bez `mountains` – žádná.
+ */
+function mountainWall(seed: number, slice: SkeletonSlice): MountainWallOptions | undefined {
+  const mountains = slice.mountains ?? [];
+  if (mountains.length === 0) return undefined;
+  return {
+    sides: mountains.map(edgeSideOf),
+    villageEdgeCells: MOUNTAIN_WALL.villageEdgeCells,
+    zones: mountainWallZones(slice, LANDSCAPE_SIZE),
+    footprintCost: MOUNTAIN_WALL.streamFootprintCost,
+    sculpt: (terrain) =>
+      sculptMountainWalls(terrain, slice, createRandom(deriveSeed(seed, 'mountain-wall'))),
+  };
+}
+
 /** Terén suché mapy – s průsmykem potok z průlomu u bodu stezky (null = žádný bod se nehodí). */
 function dryTerrain(
   seed: number,
@@ -82,8 +105,13 @@ function dryTerrain(
   options: SkeletonTerrainOptions,
 ): Terrain {
   const pass = options.passStream;
+  const wall = mountainWall(seed, slice);
   const entries = pass ? passEntryTrails(slice, LANDSCAPE_SIZE, pass.cornerGapCells) : [];
-  if (!pass || entries.length === 0) return generateTerrain(seed, version);
+  if (!pass || entries.length === 0) {
+    return wall
+      ? generateTerrain(seed, version, { mountainWall: wall })
+      : generateTerrain(seed, version);
+  }
   const pick = createRandom(deriveSeed(seed, 'pass-entry')).next();
   const entry = entries[Math.min(entries.length - 1, Math.floor(pick * entries.length))]!;
   return generateTerrain(seed, version, {
@@ -91,6 +119,7 @@ function dryTerrain(
       ...pass.stream,
       start: passStreamStart(entry, LANDSCAPE_SIZE, pass.trailGapCells),
     },
+    ...(wall ? { mountainWall: wall } : {}),
   });
 }
 
@@ -110,7 +139,11 @@ export function generateSkeletonTerrain(
     throw new RangeError(`Neznámá verze vrstvy terénu: ${String(version)}`);
   }
   if (slice.rivers.length === 0) return dryTerrain(seed, version, slice, options);
-  return riverTerrain(seed, version, slice, options) ?? generateTerrain(seed, version);
+  const wall = mountainWall(seed, slice);
+  return (
+    riverTerrain(seed, version, slice, options, wall) ??
+    (wall ? generateTerrain(seed, version, { mountainWall: wall }) : generateTerrain(seed, version))
+  );
 }
 
 function riverTerrain(
@@ -118,6 +151,7 @@ function riverTerrain(
   version: 1 | 2,
   slice: SkeletonSlice,
   options: SkeletonTerrainOptions,
+  wall: MountainWallOptions | undefined,
 ): Terrain | null {
   const size = LANDSCAPE_SIZE;
   const { random, relief, heights } = terrainStart(seed, size);
@@ -162,11 +196,13 @@ function riverTerrain(
     random,
     mouth,
     options.tributary === true,
+    wall,
   );
   if (!stream) return null;
   let { samples, water } = stream.built;
 
-  const allowed = villageAllowed(rivers, size);
+  const riverClear = villageAllowed(rivers, size);
+  const allowed = wall ? clearOfMountains(wall, size, riverClear) : riverClear;
   const villageSite = chooseVillageSite(heights, water, size, random, allowed);
   if (!allowed[villageSite.y * size + villageSite.x]) return null;
   const rocks = version === 2 ? createRandom(deriveSeed(seed, 'stream-rocks')) : null;
@@ -266,6 +302,8 @@ function riverTerrain(
         )
       : null;
   if (wet) heights.set(wet.heights);
+  // Stěna hor na hotový terén (údolí kolem řek a potoka) – jen zvedá, nejnižší políčko zůstane.
+  wall?.sculpt({ size, heights, water: wet ? wet.water : allWater, villageSite });
   for (let i = 0; i < heights.length; i++) heights[i] = heights[i]! - min;
   const shiftedRivers = rivers.map((course) => course.map((p) => ({ ...p, level: p.level - min })));
   return {
@@ -363,23 +401,36 @@ function planMapStream(
   random: Random,
   mouth: ((i: number) => boolean) | null = null,
   tributary = false,
+  wall?: MountainWallOptions,
 ): MapStream | null {
   const ports = slice.rivers.map((p) => portTile(p.side, p.at, size));
+  // Okrajová mapa u hor: potok nezačíná na straně k horám a neprůchozím pásem stěny nevede.
+  const mountains = slice.mountains ?? [];
+  const band = (i: number): boolean => wallStreamCost(wall, i) === Infinity;
   const source = slice.rivers.some((p) => p.flow === 'in') ? null : rivers[0]![0]!;
   const minGap = SKELETON_MAP.streamMouthPortCells;
-  const candidates: { tile: number; score: number }[] = [];
+  // Okrajová mapa u hor: napřed starty dál od hor než místo pro ves (`villageEdgeCells`) – potok
+  // pak vede tam, kde ves smí stát.
+  const remote = wall ? clearOfMountains(wall, size) : null;
+  const remoteFrom = (t: Cell): number => (!remote || remote[t.y * size + t.x] ? 1 : 0);
+  const candidates: { tile: number; score: number; remote: number }[] = [];
   const low = 24;
   const high = size - 1 - 24;
   for (const side of ['N', 'E', 'S', 'W'] as const) {
+    if (mountains.includes(side)) continue;
     for (let at = low; at <= high; at++) {
       const t = portTile(side, at, size);
       const tile = t.y * size + t.x;
       const far = ports.every((p) => length2(p.x - t.x, p.y - t.y) >= minGap);
-      if (!far || riverDistance[tile]! < minGap) continue;
-      candidates.push({ tile, score: riverDistance[tile]! + random.next() * 16 });
+      if (!far || riverDistance[tile]! < minGap || band(tile)) continue;
+      candidates.push({
+        tile,
+        score: riverDistance[tile]! + random.next() * 16,
+        remote: remoteFrom(t),
+      });
     }
   }
-  candidates.sort((a, b) => b.score - a.score || a.tile - b.tile);
+  candidates.sort((a, b) => b.remote - a.remote || b.score - a.score || a.tile - b.tile);
   const gap = RIVER.streamGapCells;
   const isGoal = source
     ? (i: number): boolean =>
@@ -392,9 +443,13 @@ function planMapStream(
         borderDistance(i, size) > SKELETON_MAP.portLeadCells &&
         (mouth === null || mouth(i));
   const extraCost = (i: number): number => {
-    if (riverDistance[i] === 0) return Infinity;
+    if (riverDistance[i] === 0 || band(i)) return Infinity;
     if (isGoal(i)) return 0;
-    return (1.5 * Math.max(0, 2 * gap - riverDistance[i]!)) / gap + borderCost(i, size);
+    return (
+      (1.5 * Math.max(0, 2 * gap - riverDistance[i]!)) / gap +
+      borderCost(i, size) +
+      wallStreamCost(wall, i)
+    );
   };
   for (const { tile } of candidates.slice(0, SKELETON_MAP.streamStartTries)) {
     const path = routeStream(heights, size, relief, random, { start: tile, isGoal, extraCost });

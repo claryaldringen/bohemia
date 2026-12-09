@@ -76,6 +76,25 @@ export const MOUNTAIN_WALL = {
   depthCellsPerM: 0.42,
   /** …a vlna podél okraje (políčka). */
   waveCells: 30,
+  /** Úpatí masivu zvlní šum o ± tolik políček (vlna `warpWaveCells`), u okraje nic. */
+  warpCells: 3,
+  warpWaveCells: 32,
+  /** Drsnost svahů masivu (m, vlna `roughCells`), u okraje nic – jako u průsmyku. */
+  roughM: 3,
+  roughCells: 12,
+  /**
+   * Údolí v mezeře (kolmo k okraji přes celou stopu masivu): dno ± tolik políček od bodu řeky nebo
+   * stezky v úrovni okolí (u okraje → na konci stopy)…
+   */
+  valleyFloorCells: [5, 9],
+  /** …stěny údolí nejvýš tak strmé (m/m – jako stěny údolí průsmyku `wallSlope`) s vydutým úpatím. */
+  valleyWallSlope: 0.24,
+  valleyFootCells: 5,
   /** Místo pro vesnici aspoň tolik políček od strany k horám (jako u průsmyku). */
   villageEdgeCells: 76,
+  /**
+   * Potok mapy se stopě masivu vyhne: krok ve stopě přirážka tolik (cena kroku potoka –
+   * `routeStream`), neprůchozím pásem nevede vůbec.
+   */
+  streamFootprintCost: 8,
 } as const;

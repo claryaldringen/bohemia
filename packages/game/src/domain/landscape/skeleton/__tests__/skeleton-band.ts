@@ -35,6 +35,16 @@ export const SKELETON_BAND_CASES = {
     rivers: [port('N', 60, 35, 'in'), port('S', 70, 35, 'out')],
     trails: [trail('W', 40), trail('E', 90)],
   },
+  // Okrajové mapy u hor (Úloha 10 – world-skeleton.md, Hranice po horách): masiv na straně k horám,
+  // v rohu kotliny na dvou sousedních stranách, výtok řeky mezerou ve stěně.
+  'hory-strana': { world: 1, rivers: [], trails: [], mountains: ['N'] },
+  'hory-roh': { world: 1, rivers: [], trails: [], mountains: ['N', 'E'] },
+  'hory-řeka': {
+    world: 1,
+    rivers: [port('N', 60, 35, 'in'), port('S', 70, 35, 'out')],
+    trails: [],
+    mountains: ['S'],
+  },
 } as const satisfies Record<string, SkeletonSlice>;
 
 export type SkeletonBandCase = keyof typeof SKELETON_BAND_CASES;

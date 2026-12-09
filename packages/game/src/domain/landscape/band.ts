@@ -1,7 +1,9 @@
 import { distanceToMask, maxStep } from './grid';
 import { checkPremium } from './premium/check';
 import { checkSkeleton } from './skeleton/check';
+import { mountainWallZones } from './skeleton/mountain-wall';
 import { portTile } from './skeleton/ports-map';
+import type { MapSide } from './skeleton/types';
 import { SURFACE_CODES, type Landscape, type LayerVersions } from './types';
 
 // Pásmo srovnatelnosti startovních krajin (docs/design/landscape.md).
@@ -76,6 +78,11 @@ export interface LandscapeMetrics {
   nearMeadowCells: number;
   /** Louka do 600 m od místa pro vesnici s úrodností ≥ 60 (políčka). */
   nearGoodMeadowCells: number;
+  /**
+   * Podíl měřené mapy (bez koryta a nivy řeky) mimo stopu masivu stěny hor – okrajová mapa u hor
+   * má dolní mez úrodných políček zmenšenou tímto podílem; mapa bez hor 1.
+   */
+  usableShare: number;
 }
 
 /**
@@ -111,18 +118,26 @@ export function measureLandscape(l: Landscape): LandscapeMetrics {
   const { size } = l;
   const water = l.surface.map((v) => (v === SURFACE_CODES.water ? 1 : 0));
   // Mapa s řekou kostry: podíl lesa a úrodná políčka bez koryta a nivy řeky (návrh Clauda) – řeka
-  // úrodnou nivu přidá navíc, zbytek mapy má stejné meze jako suchá mapa.
+  // úrodnou nivu přidá navíc, zbytek mapy má stejné meze jako suchá mapa. Okrajová mapa u hor
+  // (world-skeleton.md – Hranice po horách, Rozhodnutí plánu 10): převýšení bez stopy masivu (zóna
+  // stěny ≥ 1 – `mountainWallZones`), podíl lesa i úrodná políčka celé mapy – dolní mez úrodných
+  // políček zmenší podíl mapy mimo stopu (`usableShare` – masiv je les, pole na něm nejsou).
   const corridor = riverCorridorMask(l);
+  const wall = mountainWallZones(l.skeleton, size);
   let forest = 0;
   let fertileCells = 0;
   let counted = 0;
+  let usable = 0;
   let min = Infinity;
   let max = -Infinity;
   for (let i = 0; i < l.surface.length; i++) {
-    min = Math.min(min, l.heights[i]!);
-    max = Math.max(max, l.heights[i]!);
+    if (!wall[i]) {
+      min = Math.min(min, l.heights[i]!);
+      max = Math.max(max, l.heights[i]!);
+    }
     if (corridor[i]) continue;
     counted++;
+    if (!wall[i]) usable++;
     if (l.surface[i] === SURFACE_CODES.forest) forest++;
     if (l.fertility[i]! >= VILLAGE_SITE_MIN_FERTILITY) fertileCells++;
   }
@@ -152,13 +167,14 @@ export function measureLandscape(l: Landscape): LandscapeMetrics {
   return {
     waterSpansEdges: l.rivers?.length
       ? streamReachesOutflow(l, water)
-      : spansOppositeEdges(water, size),
+      : spansOppositeEdges(water, size, l.skeleton?.mountains ?? []),
     forestShare: forest / Math.max(1, counted),
     villageSiteCells: largestComponent(site, size),
     reliefM: max - min,
     fertileCells,
     nearMeadowCells,
     nearGoodMeadowCells,
+    usableShare: usable / Math.max(1, counted),
   };
 }
 
@@ -185,7 +201,8 @@ export function checkBand(
     !within(m.forestShare, band.forestShare) && 'forest-share',
     !within(m.villageSiteCells, band.villageSiteCells) && 'village-site',
     !within(m.reliefM, band.reliefM) && 'relief',
-    !within(m.fertileCells, band.fertileCells) && 'fertile-cells',
+    !within(m.fertileCells, [band.fertileCells[0] * m.usableShare, band.fertileCells[1]]) &&
+      'fertile-cells',
     !within(m.nearMeadowCells, band.nearMeadowCells) && 'near-meadow',
     !within(m.nearGoodMeadowCells, band.nearGoodMeadowCells) && 'near-good-meadow',
   ].filter((failure): failure is string => failure !== false);
@@ -253,7 +270,15 @@ function streamReachesOutflow(l: Landscape, water: Uint8Array): boolean {
   return false;
 }
 
-function spansOppositeEdges(water: Uint8Array, size: number): boolean {
+/**
+ * Voda od okraje k protějšímu okraji. Okrajová mapa u hor (`mountains`): od strany mimo hory
+ * k jiné straně mimo hory – v rohu kotliny potok teče mezi dvěma sousedními volnými stranami.
+ */
+function spansOppositeEdges(
+  water: Uint8Array,
+  size: number,
+  mountains: readonly MapSide[],
+): boolean {
   const seen = new Uint8Array(water.length);
   for (let start = 0; start < water.length; start++) {
     if (!water[start] || seen[start]) continue;
@@ -278,7 +303,14 @@ function spansOppositeEdges(water: Uint8Array, size: number): boolean {
         }
       }
     }
-    if ((left && right) || (top && bottom)) return true;
+    if (mountains.length > 0) {
+      // Sever = poslední řádek, východ = poslední sloupec (`portTile`).
+      const touched = { S: top, N: bottom, W: left, E: right };
+      const free = (['N', 'E', 'S', 'W'] as const).filter(
+        (side) => touched[side] && !mountains.includes(side),
+      );
+      if (free.length >= 2) return true;
+    } else if ((left && right) || (top && bottom)) return true;
   }
   return false;
 }

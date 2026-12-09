@@ -445,6 +445,21 @@ Všech 300 seedů každého výřezu prošlo (nesplněno 0) do 16 pokusů; napop
 stezka 8,41 %, brod 0,55 % (1 z 182), suchá mapa 81,43 %; v prstencích 3–4 kolem 3000 středů řeka
 74,9 %, stezka 67,2 %, brod 23,1 %; čas výřezu ≈ 110–180 µs podle vytížení stroje.
 
+**Okrajové mapy u hor** (Úloha 10 plánu hranice po horách, 9. 12. 2026,
+`measure-landscapes.ts 30 --skeleton …`, 30 seedů, stroj vytížený souběžnými agenty): stěna na
+straně N (`hory-strana`), v rohu N + E (`hory-roh`), rovná řeka N 60 → S 70 s výtokem mezerou ve
+stěně na straně S (`hory-řeka`). Úrodná políčka celé mapy (bez koryta a nivy řeky).
+
+| Výřez         | 1. pokus | ms / pokus | Louka do 600 m (medián) | Úrodná (medián) |
+| ------------- | -------- | ---------- | ----------------------- | --------------- |
+| `hory-strana` | 70 %     | 246        | 60,5 ha                 | 3 182           |
+| `hory-roh`    | 87 %     | 196        | 60,4 ha                 | 2 231           |
+| `hory-řeka`   | 70 %     | 246        | 60,9 ha                 | 2 762           |
+
+Nesplněno 0 u všech tří; pásmo 300 seedů (`skeleton-band-mountains.test.ts`) projde u všech tří
+výřezů. Mapa u hor napoprvé nejčastěji padne na ves blíž než 76 políček ke straně k horám (potok
+vede tam, kde se ves nevejde) a na horní mez úrodné louky do 600 m.
+
 **Kontrola vývojové databáze** (`npm run skeleton-check`, jen čte, `bohemia`, `WORLD_SEED`
 500001): 4 aktivní sídla na mřížce, 1 se liší – sídlo na políčku [32, 0] má uloženu suchou mapu,
 kostra světa tam vede 2 řeky a 2 stezky (vzniklo před kostrou). Podle návrhu zůstává, jak je
@@ -584,10 +599,17 @@ Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
    každého bodu řeky a stezky na té straně. Terén jako masivy průsmyku (u okraje
    75–115 m, vlna podél okraje), v rohu dvou stran vyšší z obou; v mezeře údolí do úrovně okolí.
    Ves aspoň 76 políček od strany k horám jako u průsmyku; potok mapy nezačíná ani nekončí na
-   straně k horám. Vesničanů se stěna netýká – za okraj mapy nechodí.
-10. **Pásmo srovnatelnosti** měří mapu u hor bez svahu masivu (podíl lesa a úrodná políčka celé
-    mapy) – jako mapu s řekou bez koryta a nivy; okolí vsi beze změny (Otevřené otázky 5 –
-    doporučení).
+   straně k horám. Vesničanů se stěna netýká – za okraj mapy nechodí. Masiv se staví na hotový
+   terén jako masivy průsmyku (koryto potoka by ho jinak srovnalo svahy údolí): potok a ves se
+   stopě masivu vyhnou už při výběru, kolem vody (řeka, potok) je v masivu údolí jako v mezeře
+   a rovina vsi zůstane (Úloha 10, návrh Clauda). V rohu kotliny teče potok mezi dvěma
+   sousedními stranami mimo hory; soutok potoků se na mapě u hor nestaví.
+10. **Pásmo srovnatelnosti** měří mapu u hor tak, aby jí masiv neubral: převýšení bez stopy
+    masivu, podíl lesa celé mapy (masiv je les jako jinde) a úrodná políčka celé mapy s dolní
+    mezí zmenšenou podílem mapy mimo stopu (u jedné strany ≈ 0,6, v rohu ≈ 0,4 – pole na masivu
+    nejsou); okolí vsi beze změny (Otevřené otázky 5 – doporučení). Úloha 10 (návrh Clauda, 9. 12. 2026): měření bez stopy masivu i u lesa a úrodných políček (jako u řeky bez koryta
+    a nivy) by mapu v rohu kotliny vyřadilo skoro vždy – zbytek mapy je hlavně louka kolem vsi
+    (les 0,43–0,53, úrodná 1 600–2 400 políček na 30 seedech).
 11. **Brána** – masivy průsmyku stojí na straně k horám u bodu stezky, kde se vejdou; když takový
     bod není, los strany jako dosud. Na straně průsmyku stěnu nahradí masivy průsmyku.
 12. **Nákazy** – stav vsi nese jen seed nákaz, ne seed světa, proto vlny počítají s rámcem: kruhem

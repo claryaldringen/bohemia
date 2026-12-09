@@ -3,7 +3,8 @@
 // sídla do 20. 10. 2026 (bez skal u potoka), název typu prémiové krajiny (např. `mountain-pass`)
 // změří prémiovou krajinu typu, název assetu (např. `iron-ore`) průměrnou mapu s tím assetem
 // (premium-landscapes.md – Kalibrace). `--skeleton straight|corner|
-// junction|source|trail|ford` změří mapu z ukázkového výřezu kostry (world-skeleton.md – Výsledky
+// junction|source|trail|ford|hory-strana|hory-roh|hory-řeka` změří mapu z ukázkového výřezu kostry
+// (okrajové mapy u hor – stěna hor na straně N, v rohu N + E, výtok řeky mezerou) (world-skeleton.md – Výsledky
 // měření generátoru), s typem kostry na jeho místě (`200 confluence --skeleton straight`)
 // prémii na kostře (premium: 2).
 import {
@@ -59,6 +60,14 @@ const SKELETON_SAMPLES: Record<string, SkeletonSlice> = {
       { side: 'E', at: 40 },
       { side: 'W', at: 90 },
     ],
+  },
+  'hory-strana': { world: 1, rivers: [], trails: [], mountains: ['N'] },
+  'hory-roh': { world: 1, rivers: [], trails: [], mountains: ['N', 'E'] },
+  'hory-řeka': {
+    world: 1,
+    rivers: [river('N', 60, 35, 'in'), river('S', 70, 35, 'out')],
+    trails: [],
+    mountains: ['S'],
   },
 };
 

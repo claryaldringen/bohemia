@@ -638,9 +638,37 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   pásmo ji měřit nebude), jinak `WALL_NONE`; políčka do `gapCells` = 10 podél strany od bodu řeky
   nebo stezky na té straně jsou mezera (0); v rohu dvou stran větší zóna. Čísla v `MOUNTAIN_WALL`
   (`rules-map.ts`; výška a hloubka masivu jako u průsmyku a odstup vsi – pro terén stěny). Pás
-  čte mřížka pochodu jako sráz (war.md – Pohyb vojska – Mřížka); terén stěny zatím nevzniká –
-  mapa u hor má terén suché mapy. Testy `skeleton/__tests__/mountain-wall.test.ts`,
-  `war/__tests__/march-mountain-wall.test.ts`.
+  čte mřížka pochodu jako sráz (war.md – Pohyb vojska – Mřížka). Testy
+  `skeleton/__tests__/mountain-wall.test.ts`, `war/__tests__/march-mountain-wall.test.ts`.
+- **Stěna hor v terénu a pásmu** (plán 2026-12-09-mountain-border, Úloha 10; world-skeleton.md –
+  Hranice po horách, Rozhodnutí plánu 9–10): `generateSkeletonTerrain` u výřezu s `mountains`
+  předá terénu `TerrainOptions.mountainWall` (`MountainWallOptions` – strany jako `EdgeSide`
+  přes `edgeSideOf`, zóny `mountainWallZones`, `villageEdgeCells`, přirážka `footprintCost`
+  a `sculpt`); bez položky se volá jako dřív (bit po bitu). Suchá mapa: potok
+  `mountainStreamRoute` (`terrain.ts`) – losy jako `routeStream`, protější strany mimo hory
+  (vylosovaný směr, jinak druhý; v rohu kotliny od volné strany vylosovaného směru k druhé volné),
+  pásem neprojde, ve stopě přirážka `MOUNTAIN_WALL.streamFootprintCost` (`wallStreamCost`); soutok
+  potoků se nestaví. Mapa s řekou: start potoka (`planMapStream`) ne na straně k horám ani v pásu,
+  napřed starty dál od hor než ves, stejná přirážka. Ves `clearOfMountains` (aspoň
+  `villageEdgeCells` = 76 od stran k horám, u řeky i `villageAllowed`). **Masiv**
+  `sculptMountainWalls(terén, výřez, náhoda, skipSide?)` (`mountain-wall.ts`, det-math, seed
+  `mountain-wall`) až na hotový terén před posunem výšek o minimum (koryto potoka by ho jinak
+  srovnalo – `carveStream` drží svahy údolí 0,9 m na políčko): profil `massProfile`
+  (`premium/relief.ts`, sdílí i `waveNoise`, `smoothMin`, `footed`) – u okraje `edgeRiseM` 75–115 m
+  nad terénem (vlna `waveCells`), hloubka `depthCellsPerM` × výška (nejvýš `footprintCells`),
+  úpatí zvlní `warpCells`, drsnost `roughM`; v rohu vyšší z obou masivů. Údolí: v mezeře kolmo
+  k okraji přes celou stopu (osa zvlněná, u okraje přesně u bodu) a kolem vody – dno ± `valleyFloorCells`
+  (5 → 9) v úrovni okolí, stěny nejvýš `valleyWallSlope` 0,24 m/m (vyduté úpatí
+  `valleyFootCells`); vodu, okolí vody a rovinu vsi nemění (`reliefKeep`). `skipSide` (strana
+  průsmyku brány) masiv nestaví. **Pásmo** (`measureLandscape`): převýšení bez stopy (zóna ≥ 1),
+  podíl lesa a úrodná políčka celé mapy, `usableShare` = podíl měřené mapy mimo stopu –
+  `checkBand` jím násobí dolní mez úrodných políček (mapa bez hor 1, beze změny); voda od okraje
+  k okraji na mapě u hor = mezi dvěma stranami mimo hory (`spansOppositeEdges`). `checkSkeleton`
+  vrátí `mountains`, když ves leží blíž než `villageEdgeCells` ke straně k horám (místo se
+  nenašlo). Stezka krajiny (`skeletonRoute`) vede údolím mezery – v pásu do ± 5 políček od bodu.
+  Testy `skeleton/__tests__/terrain.test.ts` (stěna, ves a potok, bez hor bit po bitu),
+  `golden.test.ts` (`hory-strana`, `hory-roh`), pásmo `skeleton-band-mountains.test.ts`
+  (`hory-strana`, `hory-roh`, `hory-řeka`).
 - **Uložený výřez a krajina políčka** (Úloha 9 plánu kostry; world-skeleton.md – Uložení):
   sídlo nese výřez (`Settlement.skeleton`, sloupec `settlement.skeleton` jsonb, migrace
   `0041_settlement_skeleton`; chybí nebo null = suchá mapa) a krajina se generuje z něj, ne

@@ -1,5 +1,6 @@
 // Zlatý otisk map s řekou kostry (world-skeleton.md – Uložení, verze vrstev): po ostrém spuštění
-// se terén `skeleton: 1` nesmí změnit – jen nová verze vrstvy. Suché mapy hlídá `generate.test.ts`.
+// se terén `skeleton: 1` nesmí změnit – jen nová verze vrstvy. Suché mapy hlídá `generate.test.ts`,
+// okrajové mapy u hor (suché, masiv na straně k horám) tady.
 // Otisky přepočítané 8. 11. 2026 před ostrým spuštěním kostry (meandry, soutok po proudu, šířka
 // u pramene – oprava vad z náhledu scény); otisky krajiny 29. 11. 2026 – rokle a strže v terénu 2
 // (`gullies.ts`), pak mokřady v nivě a prameniště (`wetlands.ts` – ohyb seedu 42 přijat až
@@ -27,7 +28,7 @@ function riversHash(rivers: readonly (readonly StreamPoint[])[]): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-describe('mapa s řekou kostry – zlatý otisk (skeleton: 1)', () => {
+describe('mapa z kostry – zlatý otisk (skeleton: 1)', () => {
   it.each([
     ['rovně', 1, 1, 'a5a4a162', 'c52a34ce'],
     ['rovně', 42, 42, 'a513cd8f', '2957b71c'],
@@ -37,6 +38,11 @@ describe('mapa s řekou kostry – zlatý otisk (skeleton: 1)', () => {
     ['soutok', 42, 42, '0c4c27dd', 'a636a63e'],
     ['pramen', 1, 1, '1ddb799b', '208a368f'],
     ['pramen', 42, 42, '4fb34aa5', 'a268371e'],
+    // Okrajové mapy u hor (Úloha 10 – masiv na straně k horám, 9. 12. 2026).
+    ['hory-strana', 1, 1, '818ad89f', '811c9dc5'],
+    ['hory-strana', 42, 42, 'c980cef6', '811c9dc5'],
+    ['hory-roh', 1, 1, '532759bb', '811c9dc5'],
+    ['hory-roh', 42, 42, 'e947401f', '811c9dc5'],
   ] as const)('%s, seed %i (přijatý pokus %i)', (name, seed, acceptedSeed, land, rivers) => {
     const s = SKELETON_BAND_CASES[name as SkeletonBandCase];
     const accepted = generateAcceptedLandscape(seed, SKELETON, undefined, s);

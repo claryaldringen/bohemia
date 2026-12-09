@@ -576,7 +576,7 @@ export function sculptMountainWalls(
 ): void;
 ```
 
-- [ ] **Step 1: Failing testy:**
+- [x] **Step 1: Failing testy:**
 
 ```ts
 // terrain.test.ts
@@ -587,12 +587,45 @@ it('výřez bez mountains – terén bit po bitu jako dřív', …) // porovnat 
 
 `skeleton-band.ts`: `'hory-strana': { world: 1, rivers: [], trails: [], mountains: ['N'] }`, `'hory-roh': { world: 1, rivers: [], trails: [], mountains: ['N', 'E'] }`, `'hory-řeka'`: rovně + `mountains: ['S']` (výtok řeky v mezeře stěny); `skeleton-band-mountains.test.ts` = `describeSkeletonBands(['hory-strana', 'hory-roh', 'hory-řeka'])`. Zlatý otisk: `golden.test.ts` + výřezy `hory-strana`, `hory-roh` × 2 seedy.
 
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** Implementovat podle Rozhodnutí plánu 9–10: stěna se staví po výškách a sesypání svahů, před potokem a místem vsi (potok i ves se jí vyhnou), louky vsi beze změny (`reliefKeep`). Pásmo: `measureLandscape` vynechá zónu ≥ 1 u podílu lesa a úrodných políček (jako `riverCorridorMask`).
-- [ ] **Step 4:** `npm run test && npm run test:slow` – PASS; pásmo ≥ 95 % do `MAX_ATTEMPTS` pro tři nové výřezy.
-- [ ] **Step 5:** `measure-landscapes.ts 30 --skeleton hory-strana,hory-roh` – první pokus a ms / pokus do `world-skeleton.md` (Výsledky měření generátoru); vizuální kontrola jen jedním snímkem `/dev/landscape` na konci (menší).
-- [ ] **Step 6:** `docs/code/landscape.md` – Kostra světa na mapě: stěna hor v terénu a pásmu.
-- [ ] **Step 7:** Commit `feat(game): okrajová mapa má k horám horský masiv`.
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** Implementovat podle Rozhodnutí plánu 9–10: stěna se staví po výškách a sesypání svahů, před potokem a místem vsi (potok i ves se jí vyhnou), louky vsi beze změny (`reliefKeep`). Pásmo: `measureLandscape` vynechá zónu ≥ 1 u podílu lesa a úrodných políček (jako `riverCorridorMask`).
+- [x] **Step 4:** `npm run test && npm run test:slow` – PASS; pásmo ≥ 95 % do `MAX_ATTEMPTS` pro tři nové výřezy.
+- [x] **Step 5:** `measure-landscapes.ts 30 --skeleton hory-strana,hory-roh` – první pokus a ms / pokus do `world-skeleton.md` (Výsledky měření generátoru); vizuální kontrola jen jedním snímkem `/dev/landscape` na konci (menší).
+- [x] **Step 6:** `docs/code/landscape.md` – Kostra světa na mapě: stěna hor v terénu a pásmu.
+- [x] **Step 7:** Commit `feat(game): okrajová mapa má k horám horský masiv`.
+
+**Hotovo – odchylky:** (1) **Masiv se staví na hotový terén** (jako masivy průsmyku – po
+mokřadech, před posunem výšek o minimum), ne hned po sesypání svahů: koryto potoka (`carveStream`)
+drží svahy údolí nejvýš 0,9 m na políčko od vody přes celou mapu a masiv postavený před ním
+srazilo na ≈ 50 m. Potok a ves se stopě vyhnou už při výběru: `TerrainOptions.mountainWall`
+(`MountainWallOptions` – strany, zóny, `villageEdgeCells`, `footprintCost`, `sculpt`) místo
+`mountainSides`; potok pásem neprojde, ve stopě přirážka `streamFootprintCost` = 8. Kolem vody
+uvnitř stopy (řeka v mezeře, potok, který do stopy zabloudí) má masiv údolí jako v mezeře, vodu,
+okolí vody a rovinu vsi nemění (`reliefKeep`). (2) `sculptMountainWalls(terrain, slice, random,
+skipSide?: MapSide)` – terén jako `Pick<Terrain, 'size' | 'heights' | 'water' | 'villageSite'>`,
+`skipSide` je strana mapy (bod stezky průsmyku), ne `EdgeSide`. Údolí v mezeře je rovné kolmo
+k okraji přes celou stopu (dno ± 5 → 9 políček, stěny 0,24 m/m, osa zvlněná šumem, u okraje
+přesně u bodu); nová čísla `warpCells`, `warpWaveCells`, `roughM`, `roughCells`,
+`valleyFloorCells`, `valleyWallSlope`, `valleyFootCells`, `streamFootprintCost` v `MOUNTAIN_WALL`.
+Z `relief.ts` se exportují i `waveNoise`, `smoothMin`, `footed`; z `pass-entry.ts` `edgeSideOf`.
+(3) **Potok v rohu kotliny** (hory N + E) teče mezi dvěma sousedními volnými stranami (od volné
+strany vylosovaného směru k druhé) – „voda od okraje k okraji“ (`spansOppositeEdges`) na mapě
+u hor = voda mezi dvěma stranami mimo hory. Soutok potoků (přítok) se na mapě u hor nestaví.
+Potok mapy s řekou (`planMapStream`) nezačíná na straně k horám ani v pásu a napřed zkouší starty
+dál od hor než ves (napoprvé 23 → 70 % u `hory-řeka`). (4) **Pásmo** (Rozhodnutí plánu 10
+upraveno, návrh Clauda): bez stopy masivu jen převýšení; podíl lesa i úrodná políčka celé mapy,
+dolní mez úrodných políček × podíl mapy mimo stopu (`usableShare`). Měření bez stopy i u lesa
+a úrodných políček vyřadilo mapu v rohu kotliny 28 z 30 (les 0,43–0,53 – zbytek mapy je hlavně
+louka kolem vsi, úrodná 1 600–2 400) a mapu u jedné strany 11 z 30. `checkSkeleton` vrátí
+`mountains`, když ves leží blíž než 76 políček ke straně k horám (místo se nenašlo – suchá mapa
+pak dřív měla střed mapy). (5) Stezka krajiny vede mezerou sama (údolí je levnější): v pásu do
+± 5 políček od bodu stezky (seedy 1–5), dál se k vsi stáčí. (6) Měření `measure-landscapes.ts 30
+--skeleton hory-strana|hory-roh|hory-řeka` (napoprvé 70 / 87 / 70 %, 196–246 ms na pokus při
+vytíženém stroji) v world-skeleton.md – Výsledky měření generátoru; snímek scény místo
+`/dev/landscape` v závěrečné zprávě úlohy. Testy: `terrain.test.ts` (stěna N ≥ 60 m nad úpatím,
+mezera < 30 m; ves a potok u N, N + E, W a řeky se S; bez hor bit po bitu), `golden.test.ts`
+(`hory-strana`, `hory-roh` × seedy 1 a 42 – přijaté napoprvé), pásmo
+`skeleton-band-mountains.test.ts`; zlaté otisky krajin a překážek bez hor beze změny.
 
 ---
 

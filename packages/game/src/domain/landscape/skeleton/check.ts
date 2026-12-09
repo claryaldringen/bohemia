@@ -5,6 +5,7 @@ import { tileCenterWorld } from '../world';
 import { skeletonFeaturesOf } from './features';
 import { portTile } from './ports-map';
 import { riversOf } from './rivers';
+import { MOUNTAIN_WALL } from './rules-map';
 
 /** Řeka ani stezka kostry nevede blíž než tolik metrů od místa pro vesnici (návrh Clauda). */
 export const SKELETON_VILLAGE_CLEARANCE_M = 120;
@@ -14,13 +15,14 @@ const END_TOLERANCE_M = 15;
 const RIVER_END_CELLS = 2;
 
 /** Proč mapa neprošla kontrolou kostry. */
-export type SkeletonFailure = 'river' | 'route' | 'village';
+export type SkeletonFailure = 'river' | 'route' | 'village' | 'mountains';
 
 /**
  * Kontrola kostry (část pásma srovnatelnosti – `checkBand`, world-skeleton.md – Mapa z kostry):
  * řeky spojují body výřezu (každý bod řeky je u začátku nebo konce některé osy), stezka má trasu
- * ke všem bodům a přes řeku vede brodem, a nic z toho nevede do 120 m od vsi. Mapa bez výřezu
- * projde vždy.
+ * ke všem bodům a přes řeku vede brodem, a nic z toho nevede do 120 m od vsi; na okrajové mapě
+ * u hor leží ves aspoň `MOUNTAIN_WALL.villageEdgeCells` od stran k horám. Mapa bez výřezu projde
+ * vždy.
  */
 export function checkSkeleton(l: Landscape): SkeletonFailure | null {
   const slice = l.skeleton;
@@ -52,6 +54,14 @@ export function checkSkeleton(l: Landscape): SkeletonFailure | null {
       if (!onEdge || length2(end[0] - centre.x, end[1] - centre.z) > END_TOLERANCE_M)
         return 'route';
     }
+  }
+
+  // Okrajová mapa u hor: ves aspoň `villageEdgeCells` od stran k horám (terén ji tam staví; jinde
+  // jen když se místo nenašlo).
+  for (const side of slice.mountains ?? []) {
+    const { x, y } = l.villageSite;
+    const depth = side === 'N' ? size - 1 - y : side === 'S' ? y : side === 'E' ? size - 1 - x : x;
+    if (depth < MOUNTAIN_WALL.villageEdgeCells) return 'mountains';
   }
 
   const village = tileCenterWorld(l, l.villageSite.x, l.villageSite.y);

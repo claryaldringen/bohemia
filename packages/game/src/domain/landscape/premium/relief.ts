@@ -395,8 +395,11 @@ export function passPlan(input: PassInput): PassPlan | null {
   return null;
 }
 
-/** Hladký šum podél okraje (0–1): uzly po `step` políčkách s náhodnou hodnotou, mezi nimi smoothstep. */
-function waveNoise(random: Random, size: number, step: number): (u: number) => number {
+/**
+ * Hladký šum podél okraje (0–1): uzly po `step` políčkách s náhodnou hodnotou, mezi nimi smoothstep.
+ * Sdílí ho stěna hor na okrajové mapě (`skeleton/mountain-wall.ts`).
+ */
+export function waveNoise(random: Random, size: number, step: number): (u: number) => number {
   const nodes = Array.from({ length: Math.ceil(size / step) + 4 }, () => random.next());
   return (u) => {
     const f = Math.max(0, u + step) / step;
@@ -414,9 +417,9 @@ function domeProfile(r: number): number {
 /**
  * Profil masivu do mapy (s = 0 okraj, 1 úpatí): rovnoměrný svah se zaobleným hřbetem a úpatím
  * (`MOUNTAIN_PASS.massRound` hloubky na každém konci) – při stejné hloubce mírnější než kosinový
- * profil.
+ * profil. Sdílí ho stěna hor na okrajové mapě (`skeleton/mountain-wall.ts`).
  */
-function massProfile(s: number): number {
+export function massProfile(s: number): number {
   const a = MOUNTAIN_PASS.massRound;
   const k = 1 / (1 - a);
   if (s <= 0) return 1;
@@ -427,7 +430,7 @@ function massProfile(s: number): number {
 }
 
 /** Hladké minimum dvou výšek (měkkost `k` m) – strop bez ostré hrany. */
-function smoothMin(a: number, b: number, k: number): number {
+export function smoothMin(a: number, b: number, k: number): number {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.min(a, b) - h * h * k * 0.25;
 }
@@ -438,7 +441,7 @@ function smoothMax(a: number, b: number, k: number): number {
 }
 
 /** Vzdálenost za mezí (políčka) pro strop svahu: u meze mírně (vyduté úpatí `foot`), dál naplno. */
-function footed(d: number, foot: number): number {
+export function footed(d: number, foot: number): number {
   return d > 0 ? (d * d) / (d + foot) : 0;
 }
 
