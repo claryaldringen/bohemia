@@ -5,11 +5,8 @@ import {
   caravanDepartures,
   caravanGraph,
   caravanPlanCells,
-  dayOfTick,
   milliDayAt,
   planCaravanRoute,
-  resolveWorldClock,
-  tickOfMs,
   trailPath,
   type GridCell,
   type JourneyState,
@@ -26,19 +23,19 @@ import {
   villageWithMen,
 } from './journey-helpers';
 import {
+  changeVillageStateById,
   pollVillage,
   query,
   readyScene,
   villageIdOf,
   villageState,
-  writeVillageState,
 } from './village-helpers';
 
 // Přepadení karavany kupců ve scéně (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14, web),
 // hra s workerem: karavana kupců stojí na cizí mapě (pomalý svět e2e – mapu přejede za den), skupina
 // vojvody A se na ni postaví. A přejde na cizí mapu (portrét v liště), karavanu vidí, tlačítko Útok
 // a klik na ni – boj s kupci ve scéně, po vítězství kořist (vozy, voli, mince) ve stádu výpravy,
-// karavana zmizí z pohledu a ze scény; Domů a kořist je ve vsi.
+// karavana zmizí z pohledu a ze scény, sražení kupci jsou zajatci skupiny; Domů a kořist je ve vsi.
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
 /** Seed světa e2e (`DEFAULT_WORLD_SEED` – E2E_ENV nenastavuje `WORLD_SEED`). */
@@ -328,7 +325,7 @@ test('Přepadení karavany kupců: Útok ve scéně, boj, kořist domů, karavan
     )
     .toBe(true);
   // kořist jde do vsi schránkou (`campaign-return`) na další herní den – ve zpomaleném světě e2e
-  // za hodiny; worker se ukončí a ves dopočte dnešek znovu i s ní (jako multiplayer-war.spec.ts)
+  // za hodiny
   const villageId = await villageIdOf(A.seat.settlementId);
   type Goods = { coins?: number; fourWheelCarts?: number };
   await expect
@@ -344,18 +341,25 @@ test('Přepadení karavany kupců: Útok ve scéně, boj, kořist domů, karavan
       { timeout: 60_000 },
     )
     .toBe(true);
-  worker?.kill('SIGCONT');
-  worker?.kill('SIGTERM');
-  expect(await exited, output).toBe(0);
-  const clock = resolveWorldClock(E2E_ENV);
-  const today = dayOfTick(tickOfMs(Date.now(), clock), clock);
+  // Výprava po návratu vojvody běží dál: sražení kupci jsou zajatci skupiny a stojí na místě boje
+  // (groups.md, řádek 40 – bez rozkazu po 3 dnech odejdou; kupec nemá domov, odejde ze světa), takže
+  // ves A drží mez výpravy (`throughDay`) a dál, než ji worker spočte, nedopočte. Při zastaveném
+  // workeru se události schránky přesunou na poslední den, do kterého ves smí, a ves ten den
+  // dopočte znovu (napřed schránka, pak stav – jako bridge-attack.spec.ts); dopočte ji worker nebo
+  // dotaz otevřené hry
+  await pauseWorker(A.seat.settlementId);
+  const held = (await journeyOf(A.seat.settlementId))!;
+  expect(held.members.some((m) => m.captive !== undefined)).toBe(true);
+  const lastHeld = held.throughDay ?? held.day - 1;
   await query(`UPDATE village_inbox SET day = $2 WHERE village_id = $1 AND day > $2`, [
     villageId,
-    today,
+    lastHeld,
   ]);
-  const replay = await villageState(A.seat.settlementId);
-  replay.lastDay = Math.min(replay.lastDay, today - 1);
-  await writeVillageState(A.seat.settlementId, replay);
+  await changeVillageStateById(villageId, (st) => ({
+    ...st,
+    lastDay: Math.min(st.lastDay, lastHeld - 1),
+  }));
+  worker?.kill('SIGCONT');
   await expect
     .poll(
       async () => {

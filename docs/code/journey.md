@@ -2413,7 +2413,9 @@ groups.md – bod 24 (Martin 6. 12. 2026: „Ano smí“) a Doplnění při Úlo
   e2e `e2e/caravan-raid.spec.ts` (karavana zapsaná do `merchant_caravan` na cizí mapě, skupina u ní,
   Útok ve scéně, boj, kupci sražení zápisem do bodu – jen při zastaveném workeru a s taktem o jeden
   dál –, kořist ve stádu, karavana zmizí z pohledu – záznam světa smaže až další krok karavan –, Domů
-  – kořist ve schránce vsi, ves po konci workeru dopočte dnešek znovu: vozy a mince ve vsi).
+  – kořist ve schránce vsi; výprava běží dál (sražení kupci jsou zajatci a stojí na místě boje),
+  takže ves drží její mez – při zastaveném workeru se schránka přesune na mez (`throughDay`) a ves
+  ten den dopočte znovu: vozy a mince ve vsi).
 - **Uprchlí kupci** (news.md – Přepadení karavany, bod 1; plán zpráv 2026-12-08 – Úloha 4;
   docs/code/news.md – Přepadení): `finishCaravanRaid` zapíše `JourneyCaravanRaid.fled` (útěk z boje
   a ranění, které skupina nechala); uprchlík jde po mapách do nejbližší vsi jako karavana s klíčem
