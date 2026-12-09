@@ -1,4 +1,5 @@
 import type { AdoptBody } from './campaign-types';
+import { herderNear, receiveAnimals } from './journey-animals';
 import { addHome, memberKey } from './journey-homes';
 import { orderParty, recruitMember } from './journey-parties';
 import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './journey-types';
@@ -19,6 +20,9 @@ import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './
  * (`addHome` jen vlastním lidem); zdraví z předání (`health`). S `then` „Vejít do lesa“ (útěk při
  * varování – Úloha 12) jde skupina ke dveřím lesa (`target.pos`) a po dojití vejde (`entering`
  * s `byAlarm`); uprchlík nese klíč útěku (`refuge`) – výprava ho ohlásí vsi (`alarmForestStep`).
+ * Předané kusy (`animals` – cizí stádo, Úloha 14) jdou do hloučku pasáka `herder`, stojí-li do
+ * `HERDS.herderM` od místa předání, jinak s předanými lidmi, jinak stojí na místě jako stádo bez
+ * pasáka (`receiveAnimals`).
  */
 export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void {
   if (s.adopted?.includes(body.adoptId) === true) return;
@@ -40,7 +44,21 @@ export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void
     if (person.refuge !== undefined) m.refuge = person.refuge;
     fresh.push(m);
   }
-  if (fresh.length === 0) return;
+  const animals = body.animals ?? [];
+  const withPeople = fresh.length > 0 ? addParty(s, body, fresh, tick) : null;
+  if (animals.length === 0) return;
+  // kusy jdou k pasákovi, stojí-li u místa předání, jinak s předanými lidmi, jinak stojí (Úloha 14)
+  const herder = body.herder === undefined ? null : herderNear(s, body.herder, body);
+  receiveAnimals(s, animals, herder ?? withPeople, body, tick);
+}
+
+/** Nová skupina předaných lidí `fresh` na místě předání a rozkaz `then`; vrací její hlouček. */
+function addParty(
+  s: JourneyState,
+  body: AdoptBody,
+  fresh: JourneyMember[],
+  tick: number,
+): JourneyGroup {
   const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
   const g: JourneyGroup = {
     id: s.nextId++,
@@ -65,4 +83,5 @@ export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void
     orderParty(s, party, { kind: 'go', cell: { ...t.cell }, pos: { ...t.pos } }, from);
     g.entering = { ...structuredClone(t), byAlarm: { threat: then.threat } };
   }
+  return g;
 }

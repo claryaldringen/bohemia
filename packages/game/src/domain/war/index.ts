@@ -25,6 +25,7 @@ export * from './patrol-path';
 export * from './patrol-route';
 export * from './journey';
 export { commandOf, upgradeJourney } from './journey-upgrade';
+export { herdClaimCells, strayHerdsIn } from './journey-herd-claim';
 export {
   applyCommand,
   leavesLocalMap,

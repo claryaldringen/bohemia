@@ -2440,7 +2440,8 @@ a cizí stádo). Kdo předání vytvoří, pošle i událost do vsi – tady se 
 
 - **Tvar** (`campaign-types.ts`) – `UnitAdoption { playerId, villageId, tick, body }`: komu, ke
   které vsi výprava patří (`JourneyRepository.activeIn`; domov nové výpravy) a takt výpravy, která
-  lidi předala. `AdoptBody { kind: 'adopt', adoptId, cell, pos, people, then? }` je zároveň příkaz
+  lidi předala. `AdoptBody { kind: 'adopt', adoptId, cell, pos, people, then?, animals?, herder? }`
+  (kusy dobytka – Cizí stádo) je zároveň příkaz
   `JourneyCommand`; `AdoptedPerson { recruit, home, escapee?, captive?, health? }` – `home` je
   dvorec vsi člověka (zajatci se domov výpravě nepřidá – Zajatec jako jednotka).
   Výstup: `TickOut.adoptions`, `JourneyStep.adoptions`, `LoadedStep.adoptions`,
@@ -2754,10 +2755,53 @@ Pravidla: `docs/design/groups.md` – řádky 47–49 a 54, Zajetí, les a dobyt
 - **Pohled** – do Úlohy 15 `ExpeditionView.herd` počítá kusy prvního hloučku s kusy (`headsIn`),
   `forestViews` a pohled nájezdu kusy hloučků.
 - **Útěk do lesa při varování** (Úloha 12) nechává stádo dál v `refuge.hidden` vsi – kusy z něj
-  nevznikají (předání `AdoptBody` zatím kusy nenese – Úloha 14).
+  nevznikají (předání kusy už nese – Cizí stádo –, převod útěku ale mění hru; plán, odchylky Úlohy 14).
 - **Testy** – `war/__tests__/journey-animals.test.ts` (kusy ze vsi tempem stáda, kusy ze vsi bez
   pasáka zpět, výběr části stáda, pasák do 10 m, nikdo – stojí, stádo bez pasáka 3 dny a domů
   `herd-in`, vlastní člověk si stádo vezme, kořist z nájezdu, zaniklá ves – stojí, vcelku = po
   kouscích přes JSON, kusy v lese), `journey-raid.test.ts` (kořist kusy, domů `herd-in`),
   `journey-upgrade.test.ts` (starší bod se stádem počtů), `application/__tests__/expedition.test.ts`
   (ves vydá kusy s lidmi ze vsi, napřed dospělé).
+
+## Cizí stádo (plán 2026-12-08-captives-forest-herds – Úloha 14 – `domain/war/journey-herd-claim.ts`)
+
+Pravidla: `docs/design/groups.md` – řádky 49 a 54, Zajetí, les a dobytek – rozhodnutí plánu 15 a 19.
+Stádo bez pasáka si vezme i člověk jiné výpravy, který u něj stojí; stádo s pasákem ne (pasáka je
+třeba zahnat, zajmout nebo zabít).
+
+- **Fakta** – `strayHerdsIn(s, cell)`: hloučky výpravy na mapě, které jsou stádo bez pasáka
+  (`isStray`), stojí venku (`arrived`, bez cíle, ne `inside`) a jejich skupina se nevrací – stádo na
+  cestě domů ve faktech není. `StrayHerd { journeyId, group, cell, pos, animals }`. Ve workeru
+  `CampaignWorld.herdsOn` z `herdsOnCell` (`application/party-presence.ts` – body výprav na políčku
+  `onCell`, bez výpravy, která se počítá); `LoadingDeps.herds` přes `partyWorld`, mapy stojících
+  hloučků (`herdClaimCells`) se načtou předem (`herdCells`) – jinak by první takt kola čekal
+  a počítal se dvakrát. Výprava místní mřížky ani skončená výprava nic.
+- **Nárok** – `claimStrayHerds` v `journeyTick` po `animalsTick`: hloučky s pasákem, které stojí
+  venku (`arrived`, ne `inside`), se ptají `herdsOn` svých map (nenačtené – `MissingData`). U každého
+  cizího stáda do `HERDS.herderM` od nejbližšího takového hloučku jde do `TickOut.fightCommands`
+  záměr `HerdClaim { kind: 'herd-claim', group, by: { playerId, villageId, person, cell, pos } }`
+  výpravě stáda – `person` první pasák hloučku (pořadí `members`), `villageId` domov výpravy
+  (`activeIn` pro předání zpět), `cell`/`pos` místo hloučku. Jednou na stádo
+  (`JourneyState.herdClaims` – `<journeyId>:<hlouček>`), doručení `queueFightCommand` jako záměry
+  z boje (za hráče výpravy stáda, takt `max(tick, bod + 1)`).
+- **Předání** – `giveHerd(s, claim, tick, out)` (záměr `herd-claim` jen od hráče výpravy – zapisuje ho
+  doručení): hlouček `group` je pořád stádo bez pasáka, které stojí venku a nejde domů, do `herderM`
+  od místa nároku – kusy pryč (`takeHerd`, hlouček a prázdná skupina zmizí; výprava bez skupin končí
+  – `settleDone`) a `TickOut.adoptions` dostane předání hráči `by.playerId` / vsi `by.villageId`:
+  `adopt` s `people: []`, `animals` (druh a ves – ves člověka, který si stádo vzal, návrh Clauda)
+  a `herder` (ten člověk), `adoptId` `herd:<výprava>:<hlouček>:<takt>`. Dva nároky téhož taktu –
+  první v pořadí záměrů stádo vezme, druhý najde hlouček pryč. Stádo mezitím dostalo vlastního
+  pasáka, šlo domů (`strayHome` – nová skupina) nebo nárok přišel z místa dál než `herderM` – nic.
+- **Příjem kusů** – `adoptUnits` s `animals` (`receiveAnimals`, `herderNear` v `journey-animals.ts`):
+  kusy jdou do hloučku pasáka `herder`, je-li živý, není zajatec a jeho hlouček stojí venku do
+  `herderM` od místa předání; jinak s předanými lidmi; jinak stojí na místě jako nové stádo bez
+  pasáka (`strayTick` = takt předání) – po 3 dnech jde do vsi kusů. Ves kusu, jejíž místo výprava
+  nezná (`villagePlaceOf` – nová výprava jen s předáním), nahradí domov výpravy. Stejné `adoptId`
+  podruhé nic (`adopted`), doručení podruhé záměr nezapíše (`deliverAdoptions`) – kusy jednou.
+- **Testy** – `war/__tests__/journey-herd-claim.test.ts` (fakta, nárok → předání → kusy v hloučku
+  pasáka a doma `herd-in` do jeho vsi, předání dvakrát – kusy jednou, dva nároky téhož taktu, vlastní
+  pasák mezitím, stádo šlo domů, nárok zdaleka, stádo s pasákem si cizí nevezme, pasák odešel – stádo
+  stojí a jde do vsi nového majitele, vcelku = po 1 / 7 / 40 taktech přes JSON),
+  `application/__tests__/unit-adoption.test.ts` (předání kusů do běžící výpravy a nové výpravy,
+  podruhé nic), `step-journeys-fight.test.ts` (nárok a předání přes worker jednou),
+  `packages/db` `journey-repository.db.test.ts` (`herdsOnCell` z bodů výprav).

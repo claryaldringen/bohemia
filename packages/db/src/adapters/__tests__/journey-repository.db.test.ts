@@ -2,7 +2,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import type { JourneyState } from '@bohemia/game';
+import { herdsOnCell, type JourneyState } from '@bohemia/game';
 import { createDatabase } from '../../client';
 import { testDatabaseUrl } from '../../test-database';
 import { schema } from '../../index';
@@ -163,6 +163,66 @@ describe('journey repository', () => {
     expect(await journeys.onCell({ x: 4, y: 2 })).toEqual([]);
     expect(await journeys.activeIn('a', 'v')).toBe(ID);
     expect((await journeys.checkpoint(ID))!.state.localGrid).toBe(true);
+  });
+
+  it('fakta stád bez pasáka (herdsOnCell) z bodů výprav na políčku – stádo s pasákem ani vlastní ne', async () => {
+    // plán 2026-12-08-captives-forest-herds – Úloha 14: stádo, které stojí samo, vidí cizí výpravy
+    const standing = {
+      order: 'follow-leader' as const,
+      cell: { x: 4, y: 2 },
+      goal: null,
+      route: [],
+      leg: null,
+      arrived: true,
+      crossings: [],
+    };
+    await journeys.create(
+      state(100, {
+        groups: [{ ...standing, id: 0, party: 0, pos: { x: 10, z: 20 }, strayTick: 90 }],
+        animals: [1, 2, 3].map((id) => ({
+          id,
+          species: 'sheep' as const,
+          villageId: 'v',
+          group: 0,
+        })),
+        nextId: 4,
+      }),
+      NOW,
+    );
+    // výprava hráče b: kusy jdou za pasákem – stádo s pasákem ve faktech není
+    await journeys.create(
+      state(100, {
+        id: ID2,
+        playerId: 'b',
+        home: { villageId: 'w', cell: { x: 0, y: 0 }, pos: { x: 0, z: 0 } },
+        groups: [{ ...standing, id: 0, party: 0, pos: { x: 40, z: 20 } }],
+        members: [
+          {
+            ref: { villageId: 'w', personId: 1 },
+            group: 0,
+            status: 'active',
+            lord: false,
+            mounted: false,
+            strength: 0.4,
+            fight: 0,
+            health: 100,
+            wounded: false,
+          },
+        ],
+        animals: [{ id: 1, species: 'cow', villageId: 'w', group: 0 }],
+        nextId: 2,
+      }),
+      NOW,
+    );
+    const facts = await herdsOnCell({ journeys }, { x: 4, y: 2 }, ID2);
+    expect(facts).toEqual([
+      { journeyId: ID, group: 0, cell: { x: 4, y: 2 }, pos: { x: 10, z: 20 }, animals: 3 },
+    ]);
+    expect(await herdsOnCell({ journeys }, { x: 4, y: 2 }, ID)).toEqual([]);
+    expect(await herdsOnCell({ journeys }, { x: 2, y: 4 }, ID2)).toEqual([]);
+    // skončená výprava – stádo nikdo nevidí
+    await journeys.end(ID);
+    expect(await herdsOnCell({ journeys }, { x: 4, y: 2 }, ID2)).toEqual([]);
   });
 
   it('záměr s taktem nejvýš bodem odmítne, za bodem zapíše; seq roste', async () => {

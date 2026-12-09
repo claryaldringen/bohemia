@@ -637,6 +637,12 @@ nerozhodl (návrh Clauda):
 18. **Jedna míra síly** (návrh Clauda 9. 12. 2026): správce měří síly vsi a nepřítele stejně jako
     NPC velitel – součtem síly lidí v boji (muž rodu podle zkušenosti a koně, vesničan 0,4), ne
     počtem mužů.
+19. **Cizí stádo bez pasáka** (návrh Clauda 9. 12. 2026, řádky 49 a 54): člověk jiného hráče, který
+    u stáda bez pasáka stojí do 10 m, si ho vezme – kusy jdou za ním, jako by k němu přišel vlastní
+    člověk. Stádo u nového majitele je jeho: zůstane-li zase bez pasáka, vrací se po 3 dnech do vsi
+    toho, kdo si ho vzal, ne do vsi, odkud ho kdysi vyhnali. Stejně jako u vlastních lidí si ho vezme
+    jen ten, kdo u něj stojí; stádo, které už samo jde domů, si cizí nevezme (vidí ho jen stát).
+    Přijdou-li dva naráz, stádo vezme ten, kdo byl první.
 
 Pobít / Odvést / Nechat u kořisti nájezdu (řádek 10) i karavany (Rozhodnutí plánu – Kupci se brání)
 nahrazuje řádek 40: vzdaní jsou zajatci.

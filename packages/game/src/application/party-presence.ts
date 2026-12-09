@@ -1,11 +1,13 @@
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import {
+  strayHerdsIn,
   upgradeJourney,
   type FightSeat,
   type JourneyParty,
   type JourneyState,
   type PartyPresence,
   type PartyRider,
+  type StrayHerd,
 } from '../domain/war';
 import type { JourneyRepository } from './journeys';
 
@@ -34,6 +36,28 @@ export async function partiesOnCell(
     const point = await deps.journeys.checkpoint(journeyId);
     if (!point) continue;
     out.push(...presencesIn(upgradeJourney(point.state), cell));
+  }
+  return out;
+}
+
+/**
+ * Stáda bez pasáka výprav na políčku světa `cell` kromě výpravy `exceptJourneyId` (plán
+ * 2026-12-08-captives-forest-herds – Úloha 14; `CampaignWorld.herdsOn` ve workeru): fakta z bodů
+ * výprav na políčku (`onCell`, `strayHerdsIn`) v pořadí výprav a hloučků. Bod může být až
+ * `CHECKPOINT_TICKS` starý – stádo bez pasáka stojí, a zda je pořád na místě, ověří výprava stáda
+ * při nároku (`giveHerd`).
+ */
+export async function herdsOnCell(
+  deps: PresenceDeps,
+  cell: GridCell,
+  exceptJourneyId: string,
+): Promise<StrayHerd[]> {
+  const out: StrayHerd[] = [];
+  for (const journeyId of await deps.journeys.onCell(cell)) {
+    if (journeyId === exceptJourneyId) continue;
+    const point = await deps.journeys.checkpoint(journeyId);
+    if (!point) continue;
+    out.push(...strayHerdsIn(upgradeJourney(point.state), cell));
   }
   return out;
 }

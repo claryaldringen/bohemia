@@ -26,6 +26,7 @@ import {
   type KnowledgeOut,
   type CaravanPresence,
   type PartyPresence,
+  type StrayHerd,
 } from '../domain/war';
 import type {
   AlarmOwnerPort,
@@ -580,6 +581,14 @@ export type LoadingDeps = Pick<
    */
   parties?: (cell: GridCell) => Promise<PartyPresence[]>;
   /**
+   * Stáda bez pasáka jiných výprav na mapě – svět výjezdu (`CampaignWorld.herdsOn`; plán
+   * 2026-12-08-captives-forest-herds – Úloha 14): `herdsOnCell` bez výpravy, která se počítá. Bez
+   * něj žádná.
+   */
+  herds?: (cell: GridCell) => Promise<StrayHerd[]>;
+  /** Mapy, jejichž stáda (`herds`) se načtou předem – první takt kola na ně nečeká. */
+  herdCells?: readonly GridCell[];
+  /**
    * Karavany kupců na mapě – svět výjezdu (`CampaignWorld.caravansOn`; plán 2026-12-06-groups –
    * Úloha B14): `caravanPresencesOn` v okamžiku kroku. Bez něj žádné karavany.
    */
@@ -640,6 +649,7 @@ export async function computeWithLoads<
   const alarms = deps.alarmOwners ? alarmWorld(deps.alarmOwners, kept) : null;
   const patrols = deps.patrols ? patrolWorld(deps.patrols) : null;
   const parties = deps.parties ? partyWorld(deps.parties) : null;
+  const herds = deps.herds ? partyWorld(deps.herds) : null;
   const caravans = deps.caravans ? partyWorld(deps.caravans) : null;
   const key = (c: GridCell): string => `${c.x},${c.y}`;
   const world: CampaignWorld = {
@@ -686,6 +696,7 @@ export async function computeWithLoads<
     ...(alarms ? alarms.world : {}),
     ...(patrols ? { patrolsOn: patrols.on } : {}),
     ...(parties ? { partiesOn: parties.on } : {}),
+    ...(herds ? { herdsOn: herds.on } : {}),
     ...(caravans ? { caravansOn: caravans.on } : {}),
     ...(deps.enemyHouses ? { enemyHouses: deps.enemyHouses } : {}),
     ...(deps.foodHouses ? { foodHouses: deps.foodHouses } : {}),
@@ -745,6 +756,8 @@ export async function computeWithLoads<
   // dřív (výsledek je tentýž jako s daty předem), takže první krok nečeká na mapy a vsi
   const needs = deps.memory?.needs.get(state.id);
   if (needs) await load(needs.cells, needs.villageIds);
+  if (herds && deps.herdCells) for (const cell of deps.herdCells) herds.on(cell);
+  if (herds) await herds.load();
   const result: LoadedStep<S, C> = { state, villageEvents: [], notices: [], waiting: null };
   for (let round = 0; round <= MAX_LOADS; round++) {
     const next = step(result.state, world);
@@ -762,6 +775,7 @@ export async function computeWithLoads<
     if (alarms && (await alarms.load())) loaded = true;
     if (patrols && (await patrols.load())) loaded = true;
     if (parties && (await parties.load())) loaded = true;
+    if (herds && (await herds.load())) loaded = true;
     if (caravans && (await caravans.load())) loaded = true;
     if (!loaded) break;
   }

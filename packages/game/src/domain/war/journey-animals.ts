@@ -1,7 +1,7 @@
 import { cloneData } from '../village/core/clone';
 import type { HerdSpecies } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import type { CampaignVillage } from './campaign-types';
+import type { AdoptedAnimal, CampaignVillage } from './campaign-types';
 import type { TickContext, TickOut } from './campaign-tick';
 import { homeOf, villagePlaceOf } from './journey-homes';
 import type {
@@ -244,6 +244,73 @@ export function addAnimals(
     const n = Math.max(0, Math.floor(livestock[species] ?? 0));
     for (let i = 0; i < n; i++) list.push({ id: s.nextId++, species, villageId, group });
   }
+}
+
+/**
+ * Pasák předaných kusů (`AdoptBody.herder` – cizí stádo, Úloha 14): hlouček živého člověka `ref`
+ * (ne zajatce), který stojí venku do `HERDS.herderM` od místa předání `at`; jinak null.
+ */
+export function herderNear(
+  s: JourneyState,
+  ref: { villageId: string; personId: number },
+  at: { cell: GridCell; pos: Pos },
+): JourneyGroup | null {
+  const m = s.members.find(
+    (x) => x.ref.villageId === ref.villageId && x.ref.personId === ref.personId && herds(x),
+  );
+  const g = m === undefined ? undefined : s.groups.find((x) => x.id === m.group);
+  return g !== undefined && g.inside === undefined && near(g, at) ? g : null;
+}
+
+/**
+ * Předané kusy (`adoptUnits` – Úloha 14): přibudou do hloučku `to` (pasák nebo předaní lidé), bez
+ * něj stojí v nové skupině na místě `at` jako stádo bez pasáka od taktu `tick`. Ves kusu, jejíž
+ * místo výprava nezná (`villagePlaceOf`), nahradí domov výpravy – stádo bez pasáka by jinak nemělo
+ * kam jít.
+ */
+export function receiveAnimals(
+  s: JourneyState,
+  animals: readonly AdoptedAnimal[],
+  to: JourneyGroup | null,
+  at: { cell: GridCell; pos: Pos },
+  tick: number,
+): void {
+  if (animals.length === 0) return;
+  let group = to;
+  if (group === null) {
+    const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
+    group = {
+      id: s.nextId++,
+      party: party.id,
+      order: 'follow-leader',
+      cell: { ...at.cell },
+      pos: { ...at.pos },
+      goal: null,
+      route: [],
+      leg: null,
+      arrived: true,
+      crossings: [],
+      strayTick: tick,
+    };
+    s.parties.push(party);
+    s.groups.push(group);
+  }
+  const list = (s.animals ??= []);
+  for (const a of animals) {
+    const villageId = villagePlaceOf(s, a.villageId) === null ? s.home.villageId : a.villageId;
+    list.push({ id: s.nextId++, species: a.species, villageId, group: group.id });
+  }
+}
+
+/**
+ * Stádo bez pasáka hloučku `g` jde k cizímu člověku (`giveHerd` – Úloha 14): kusy z výpravy zmizí,
+ * hlouček bez živých lidí taky. Vrací odebrané kusy.
+ */
+export function takeHerd(s: JourneyState, g: JourneyGroup): JourneyAnimal[] {
+  const herd = herdOf(s, g.id);
+  dropAnimals(s, new Set(herd.map((a) => a.id)));
+  dropHerdless(s, new Set([g.id]));
+  return herd;
 }
 
 /** Kusy po druzích. */

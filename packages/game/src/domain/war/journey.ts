@@ -29,6 +29,7 @@ import type {
 } from './campaign-types';
 import type { HuntStart } from './hunt-beaters';
 import { adoptUnits } from './journey-adopt';
+import { claimStrayHerds, giveHerd } from './journey-herd-claim';
 import {
   journeyAlarmDay,
   journeyAlarmEnd,
@@ -347,6 +348,7 @@ function journeyTick(
   }
   finishHorseWork(s, out);
   let losses = false;
+  let given = false;
   for (const intent of intents) {
     const command = commandOf(intent.body);
     if (command.kind === 'alarm') {
@@ -377,6 +379,11 @@ function journeyTick(
       if (intent.byPlayer === s.playerId) captiveOut(s, command, out);
       continue;
     }
+    // nárok cizího člověka na stádo bez pasáka – jen z doručení pod jménem hráče výpravy (Úloha 14)
+    if (command.kind === 'herd-claim') {
+      if (intent.byPlayer === s.playerId && giveHerd(s, command, tick, out)) given = true;
+      continue;
+    }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)
     const commands = intent.byPlayer === s.playerId ? npcCommands(s, command) : [command];
     for (const c of commands) applyCommand(s, c, ctx, out, intent.byPlayer);
@@ -385,6 +392,8 @@ function journeyTick(
   // ztráty skupiny v boji s vojskem či jinou výpravou (Úloha 12, groups Úloha A2): hloučky bez
   // živých zmizí
   if (losses) afterLosses(s, out);
+  // výprava, které po předání stáda nic nezbylo, končí (Úloha 14)
+  if (given) settleDone(s, out);
   if (journeyFinished(s)) return s;
   // svolaní: začátek služby na srazu, s jejím koncem domů (groups.md – 12k)
   serviceStep(s);
@@ -435,6 +444,8 @@ function journeyTick(
   settleInside(s, tick, ctx, out);
   // stáda bez pasáka stojí, kdo k nim přijde, toho následují, po 3 dnech domů (Úloha 13)
   animalsTick(s, tick, ctx);
+  // kdo stojí u cizího stáda bez pasáka, pošle jeho výpravě nárok (Úloha 14)
+  claimStrayHerds(s, tick, ctx, out);
   // uprchlíci převzatí od varování ves ohlásí, ukrytí varováním jdou domů po odchodu nepřítele (Úloha 12)
   alarmForestStep(s, tick, ctx, out);
   deliverMessages(s, out);

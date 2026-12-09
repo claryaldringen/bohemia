@@ -621,6 +621,38 @@ export interface PartyPresence {
 }
 
 /**
+ * Stádo bez pasáka jiné výpravy na mapě – fakta světa kroku z jejího kontrolního bodu
+ * (`CampaignWorld.herdsOn`; plán 2026-12-08-captives-forest-herds – Úloha 14): hlouček `group`
+ * výpravy `journeyId`, který stojí venku na místě `pos` mapy `cell` s `animals` kusy (`strayHerdsIn`).
+ */
+export interface StrayHerd {
+  journeyId: string;
+  group: number;
+  cell: GridCell;
+  pos: Pos;
+  animals: number;
+}
+
+/**
+ * Nárok na stádo bez pasáka (groups.md, řádky 49 a 54; Úloha 14): člověk `by.person` výpravy hráče
+ * `by.playerId` (výprava ve vsi `by.villageId` – `JourneyRepository.activeIn`) stojí na místě `by.pos`
+ * mapy `by.cell` do `HERDS.herderM` u hloučku `group` výpravy, které záměr přijde. Je-li stádo
+ * pořád bez pasáka a na místě, výprava kusy předá (`giveHerd`). Zapíše ho jen doručení
+ * (`deliverFightOutbox`) pod jménem hráče výpravy stáda, z webu nejde.
+ */
+export interface HerdClaim {
+  kind: 'herd-claim';
+  group: number;
+  by: {
+    playerId: string;
+    villageId: string;
+    person: { villageId: string; personId: number };
+    cell: GridCell;
+    pos: Pos;
+  };
+}
+
+/**
  * Jezdec hloučku jiné výpravy na koni (`JourneyMember.mounted`): id osoby a jeho jezdeckého koně
  * (`horseId` – `riderHorse`; chybí – starší bod, ves o koni neví).
  */
@@ -839,6 +871,12 @@ export interface JourneyState {
    * Přijatá předání (`AdoptBody.adoptId` – `adoptUnits`): totéž předání podruhé nic. Chybí – žádné.
    */
   adopted?: string[];
+  /**
+   * Cizí stáda bez pasáka, na která výprava už poslala nárok (`<journeyId>:<hlouček>` –
+   * `claimStrayHerds`; plán 2026-12-08-captives-forest-herds – Úloha 14): stejné stádo podruhé nic.
+   * Chybí – žádná.
+   */
+  herdClaims?: string[];
 }
 
 /** Uloupené jídlo po druzích (kg) – část `RaidLoot` bez dobytka. */
@@ -1084,7 +1122,9 @@ export type JourneyCommand =
    * Zapíše ho jen pošta a rozhodnutí o zajatci pod jménem hráče výpravy (`queueCaptiveOut`), z webu
    * nejde.
    */
-  | { kind: 'captive-out'; prisonerId: string; why: CaptiveOutWhy };
+  | { kind: 'captive-out'; prisonerId: string; why: CaptiveOutWhy }
+  /** Nárok cizího člověka na stádo bez pasáka (Úloha 14) – zapíše ho jen doručení, z webu nejde. */
+  | HerdClaim;
 
 /** Proč zajatec z výpravy zmizel (`captive-out`). */
 export type CaptiveOutWhy = 'died' | 'executed' | 'sold' | 'released';

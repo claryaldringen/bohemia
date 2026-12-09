@@ -811,10 +811,35 @@ export interface StrayHerd {
 // majitel stáda, je-li ještě bez pasáka: kusy pryč a předání `adopt` s `animals` a adoptId `herd:<journeyId>:<group>:<tick>`
 ```
 
-- [ ] **Step 1: Failing testy:** člověk výpravy B dojde do `HERDS.herderM` ke stádu bez pasáka výpravy A → A dostane `herd-claim`; A v příštím taktu kusy odebere a předá B (`adopt` s `animals` v hloučku toho člověka); dva nároky téhož taktu – vyhraje první v pořadí záměrů, druhý nic; stádo mezitím dostalo vlastního pasáka nebo šlo domů → nárok nic; předání doručené dvakrát → kusy jednou (Review Focus 4); stádo s pasákem si cizí nevezme (otázka 5 – doporučení).
-- [ ] **Step 2:** FAIL → implementovat; doručení `herd-claim` jako `queueFightCommand`.
-- [ ] **Step 3:** PASS; `npm run test && npm run test:db`.
-- [ ] **Step 4:** `docs/code/journey.md` – „Cizí stádo“; commit `feat(game): cizí stádo bez pasáka si vezme, kdo přijde`.
+- [x] **Step 1: Failing testy:** člověk výpravy B dojde do `HERDS.herderM` ke stádu bez pasáka výpravy A → A dostane `herd-claim`; A v příštím taktu kusy odebere a předá B (`adopt` s `animals` v hloučku toho člověka); dva nároky téhož taktu – vyhraje první v pořadí záměrů, druhý nic; stádo mezitím dostalo vlastního pasáka nebo šlo domů → nárok nic; předání doručené dvakrát → kusy jednou (Review Focus 4); stádo s pasákem si cizí nevezme (otázka 5 – doporučení).
+- [x] **Step 2:** FAIL → implementovat; doručení `herd-claim` jako `queueFightCommand`.
+- [x] **Step 3:** PASS; `npm run test && npm run test:db`.
+- [x] **Step 4:** `docs/code/journey.md` – „Cizí stádo“; commit `feat(game): cizí stádo bez pasáka si vezme, kdo přijde`.
+
+Hotovo – odchylky: záměr `herd-claim` nese `by: { playerId, villageId, person: { villageId, personId },
+cell, pos }` – `villageId` je domov výpravy toho, kdo nárok poslal (`activeIn` pro předání zpět),
+`person` jeho člověk (čísla lidí jsou jedinečná jen s vsí), `cell`/`pos` místo jeho hloučku: výprava
+stáda nárok přijme, je-li stádo pořád bez pasáka, stojí venku, nejde domů a je do `herderM` od toho
+místa (`giveHerd`). Záměr nepotřebuje výjimku v `accepted` – doručení (`queueFightCommand`) ho zapisuje
+za hráče výpravy stáda, `journeyTick` ho přijme jen od něj (jako `adopt`). Nárok posílá hlouček
+s pasákem, který stojí venku (`claimStrayHerds` po `animalsTick`), jednou na stádo
+(`JourneyState.herdClaims`). Fakta `strayHerdsIn` nesou jen stáda, která stojí – stádo na cestě domů
+si cizí nevezme (poloha jdoucího stáda je v bodu jeho výpravy až `CHECKPOINT_TICKS` stará; vlastní
+člověk si ho dál vezme – návrh Clauda, groups.md – rozhodnutí plánu 19). Adaptér faktů je
+`herdsOnCell` v `application/party-presence.ts` nad `JourneyRepository.onCell` a `checkpoint`
+(jako `partiesOnCell` – v `packages/db` není nový dotaz, test je v `journey-repository.db.test.ts`);
+`application/journey-world.ts` neexistuje – svět skládá `computeWithLoads` (`LoadingDeps.herds`,
+`herdCells` – mapy stojících hloučků se načtou předem, jinak by první takt každého kola čekal
+a počítal se dvakrát). `AdoptBody` má `animals` a `herder`: kusy jdou k pasákovi, stojí-li do
+`herderM` od místa předání, jinak s předanými lidmi, jinak stojí jako nové stádo bez pasáka (u nové
+výpravy i u výpravy, jejíž pasák mezitím odešel); ves kusů je ves člověka, který si stádo vzal (návrh
+Clauda – bez pasáka se stádo vrací k novému majiteli), ves, kterou výprava nezná, nahradí její domov.
+Výprava, které po předání nezbyla skupina, končí (`settleDone`). Červené testy napřed: nový soubor
+testů importoval neexistující `journey-herd-claim.ts`. **Útěk do lesa při varování stádo na kusy dál
+nepřevádí**: převod by změnil hru – lidé se stádem jdou do lesa tempem stáda (`WAR.pace.herd`), útočník
+je před vstupem snáz dostihne a stádo vezme jako kořist, a stádo by se vracelo až s lidmi (ne
+tlačítkem Vrátit se ani `unitsHome` vsi, které dnes vrací `refuge.hidden`); to je volba pravidla pro
+Martina (a změna simulace vsi s `test:slow` a e2e Útěk do lesa), ne technika – zůstává otevřené.
 
 ---
 

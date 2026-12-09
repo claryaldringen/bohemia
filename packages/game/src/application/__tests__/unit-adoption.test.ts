@@ -25,6 +25,22 @@ const BODY: AdoptBody = {
 
 const ADOPTION = { playerId: 'p2', villageId: 'brod', tick: LAUNCH + 10, body: BODY };
 
+/** Cizí stádo bez pasáka předané člověku 12 Brodu (Úloha 14). */
+const HERD_BODY: AdoptBody = {
+  kind: 'adopt',
+  adoptId: 'herd:j1:7:110',
+  cell: { x: 1, y: 0 },
+  pos: { x: 40, z: 0 },
+  people: [],
+  animals: [
+    { species: 'sheep', villageId: 'brod' },
+    { species: 'cow', villageId: 'brod' },
+  ],
+  herder: { villageId: 'brod', personId: 12 },
+};
+
+const HERD_ADOPTION = { playerId: 'p2', villageId: 'brod', tick: LAUNCH + 10, body: HERD_BODY };
+
 function running(id: string, tick = LAUNCH): JourneyState {
   return newJourney(
     {
@@ -133,6 +149,34 @@ describe('doručení předání (deliverAdoptions)', () => {
     await deliverAdoptions(racing, [ADOPTION]);
     expect(journeys.rows.has('new-1')).toBe(false);
     expect(journeys.intents).toEqual([expect.objectContaining({ journeyId: 'j3', body: BODY })]);
+  });
+
+  it('předání kusů (cizí stádo – Úloha 14): do běžící výpravy záměr s kusy, podruhé nic', async () => {
+    const { journeys, deps, started } = setup();
+    await journeys.create(running('j2'));
+    await deliverAdoptions(deps, [HERD_ADOPTION]);
+    await deliverAdoptions(deps, [HERD_ADOPTION]);
+    expect(started).toEqual([]);
+    expect(journeys.intents).toEqual([
+      expect.objectContaining({ journeyId: 'j2', byPlayer: 'p2', body: HERD_BODY }),
+    ]);
+  });
+
+  it('předání kusů hráči bez výpravy – nová výprava, stádo bez pasáka stojí na místě předání', async () => {
+    const { journeys, deps, started } = setup();
+    await deliverAdoptions(deps, [HERD_ADOPTION]);
+    await deliverAdoptions(deps, [HERD_ADOPTION]);
+    expect(started).toEqual(['new-1']);
+    const state = (await journeys.checkpoint('new-1'))!.state;
+    expect(state.members).toEqual([]);
+    expect(state.animals?.map((a) => [a.species, a.villageId])).toEqual([
+      ['sheep', 'brod'],
+      ['cow', 'brod'],
+    ]);
+    const herd = state.groups.find((g) => g.id === state.animals![0]!.group)!;
+    expect(herd.pos).toEqual(HERD_BODY.pos);
+    expect(herd.strayTick).toBe(LAUNCH + 10);
+    expect(journeys.intents).toEqual([]);
   });
 
   it('rod zanikl (journeyStart null) – nic', async () => {

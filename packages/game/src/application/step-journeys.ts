@@ -9,6 +9,7 @@ import {
   patrolPoints,
   stepJourney,
   tickOfMs,
+  herdClaimCells,
   upgradeJourney,
   type CampaignOutbox,
   type JourneyHunt,
@@ -31,7 +32,7 @@ import type { JourneyRepository } from './journeys';
 import type { KnowledgeRepository } from './knowledge';
 import { houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
-import { partiesOnCell } from './party-presence';
+import { herdsOnCell, partiesOnCell } from './party-presence';
 import { caravanPresencesOn, type CaravanPresenceDeps } from './caravan-presence';
 import type { PatrolRepository } from './patrols';
 import type { PresenceRepository } from './presence';
@@ -213,6 +214,9 @@ async function stepOne(
   if (local) delete loading.patrols;
   else {
     loading.parties = (cell) => partiesOnCell(deps, cell, journeyId);
+    // stáda bez pasáka jiných výprav – nárok, kdo u nich stojí (Úloha 14); mapy stojících hloučků
+    // předem, jinak by první takt kola čekal a počítal se dvakrát
+    loading.herds = (cell) => herdsOnCell(deps, cell, journeyId);
     // karavany kupců na mapách (přepadení – plán 2026-12-06-groups, Úloha B14) v okamžiku kroku
     const caravanWorld = deps.caravanWorld;
     if (caravanWorld) {
@@ -227,6 +231,7 @@ async function stepOne(
     }
     // starší bod (bez skupin) převede `upgradeJourney` – stav z paměti workeru je už nový
     const current = upgradeJourney(start);
+    loading.herdCells = herdClaimCells(current);
     if (needsWars(current, intents)) loading.enemyHouses = await enemiesOf(deps, from.houseId);
     if (deps.vassalages && carriesFood(current)) {
       loading.foodHouses = await foodHousesOf(deps.vassalages, from.houseId);

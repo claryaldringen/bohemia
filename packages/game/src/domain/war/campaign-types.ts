@@ -11,7 +11,7 @@ import type {
   RoadPoint,
   VillageState,
 } from '../village/types';
-import type { FlightMode } from '../village/types';
+import type { FlightMode, HerdSpecies } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
@@ -21,6 +21,7 @@ import type {
   JourneyRecruit,
   MemberCaptive,
   PartyPresence,
+  StrayHerd,
 } from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
 import type { PatrolPoint } from './patrol-types';
@@ -151,7 +152,7 @@ export interface CampaignJourneyCommand {
 export interface FightCommand {
   journeyId: string;
   tick: number;
-  body: Extract<JourneyCommand, { kind: 'army-losses' | 'engaged' | 'released' }>;
+  body: Extract<JourneyCommand, { kind: 'army-losses' | 'engaged' | 'released' | 'herd-claim' }>;
 }
 
 /**
@@ -180,6 +181,23 @@ export interface AdoptBody {
   pos: Pos;
   people: AdoptedPerson[];
   then?: { kind: 'home' } | AdoptEnterForest;
+  /**
+   * Předané kusy dobytka (plán 2026-12-08-captives-forest-herds – Úloha 14): jdou v hloučku pasáka
+   * `herder` (člověk výpravy, která kusy dostává), stojí-li do `HERDS.herderM` od `pos`; jinak
+   * s předanými lidmi, a bez nich stojí na `pos` jako stádo bez pasáka. Chybí – žádné.
+   */
+  animals?: AdoptedAnimal[];
+  /** Člověk výpravy, ke kterému kusy `animals` přijdou (cizí stádo – `giveHerd`). Chybí – nikdo. */
+  herder?: { villageId: string; personId: number };
+}
+
+/**
+ * Předaný kus dobytka: druh a ves, kam se stádo bez pasáka vrací (`JourneyAnimal.villageId`) – u
+ * cizího stáda ves člověka, který si ho vzal (návrh Clauda – groups.md, Zajetí, les a dobytek).
+ */
+export interface AdoptedAnimal {
+  species: HerdSpecies;
+  villageId: string;
 }
 
 /**
@@ -611,6 +629,12 @@ export interface CampaignWorld {
    * nenačetl (takt čeká – `MissingData` s políčkem); bez dotazu žádné skupiny.
    */
   partiesOn?(cell: GridCell): readonly PartyPresence[] | null;
+  /**
+   * Stáda bez pasáka jiných výprav na mapě `cell` z jejich kontrolních bodů (`strayHerdsIn`; plán
+   * 2026-12-08-captives-forest-herds – Úloha 14): kdo u nich stojí, pošle nárok (`claimStrayHerds`).
+   * `null` = svět je ještě nenačetl (takt čeká – `MissingData` s políčkem); bez dotazu žádná.
+   */
+  herdsOn?(cell: GridCell): readonly StrayHerd[] | null;
   /**
    * Karavany kupců na mapě `cell` v okamžiku kroku (groups.md – bod 24; plán 2026-12-06-groups –
    * Úloha B14; `journey-caravan.ts` – cíl Útoku a kořist). `null` = svět je ještě nenačetl (takt
