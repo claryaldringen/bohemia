@@ -566,8 +566,10 @@ Doplnění při 31–35 (8. 12. 2026, návrh Clauda, kde Martin nerozhodl):
 
 Doplnění při 63–64 – jak dlouho plenění trvá (9. 12. 2026, návrh Clauda; Martin 9. 12. 2026 na
 otázku, zda smí jedna cesta do domu a ven trvat 5 minut: „Omg, proč je tohle důležité?“): žádné
-zvláštní číslo doby ani hledání v domě. Muž dojde ke dveřím, vezme, kolik unese (`WAR.carryKg` –
-muž 25 kg), vynese to před dům a jde znovu; plenění trvá, kolik trvá chůze tam a zpět.
+zvláštní číslo doby ani hledání v domě. **Zjednodušeno** (Martin 9. 12. 2026: „Podle mě se tím
+vynášením z domu moc zabýváš a zbytečně za tím hledáš nějakou složitou logiku“): plenění je naráz –
+jak k domu dojde první muž skupiny, jsou všechny zásoby domu venku na hromadě; chození dovnitř
+a ven je jen obraz ve scéně, hra cesty ani kilogramy nepočítá.
 
 ## Útok na dům – rozhodnutí plánu
 
@@ -595,12 +597,12 @@ a v [pohromách](disasters.md) (Požár – Co shoří). Volby, které Martin ne
 5. **Dostupný dům** (řádek 62) – z místa skupiny ke dveřím domu vede cesta po mapě (brody, mosty,
    otevřené a prolomené brány); v běžícím boji nájezdu je dům za hradbou, leží-li uvnitř opevnění
    bez otvoru (zavřené brány, žádný průlom).
-6. **Plenění po cestách** (Doplnění při 63–64) – nosí muži skupiny (živí, nezranění, ne zajatci –
-   jako zapalování) u dveří domu; každý muž chodí tam a zpět tempem skupiny a vynese 25 kg na
-   cestu. Bez losu a bez doby hledání. Vynáší se všechny potraviny v poměru zásob domu.
+6. **Plenění naráz** (Doplnění při 63–64, zjednodušeno 9. 12. 2026) – jak k domu po vyhraném boji
+   dojde první muž skupiny (živý, nezraněný, ne zajatec, nebojuje – jako zapalování), jsou všechny
+   zásoby domu venku na hromadě; muži a vozy skupiny u domu si hned naloží, kolik unesou, a dům
+   hned zapálí. Chození dovnitř a ven je jen obraz ve scéně.
 7. **Hromada** (řádek 64) – leží u dveří domu a patří výpravě, která ji vynesla; ves o vynesené
-   přijde hned (kronika „Nepřítel vyplenil dům.“). Až je dům prázdný, muži u něj si z hromady
-   vezmou, kolik unesou, a vozy skupin u domu naloží, kolik se vejde; zbytek leží. Hromada nehoří.
+   přijde hned (kronika „Nepřítel vyplenil dům.“). Co muži a vozy neunesou, leží. Hromada nehoří.
    Jiná výprava hromadu nevidí ani nebere.
 8. **Ves si hromadu vezme zpět** – den po tom, co z mapy vsi odejde poslední skupina výpravy,
    která hromadu vynesla (odešli, padli, výprava skončila); dokud tam útočníci stojí, je jejich:
