@@ -1951,6 +1951,9 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
       // požár založil nepřítel (groups.md – 31–35)
       return event.arson ? `Nepřítel zapálil dům. ${text}` : text;
     }
+    // útok na dům – vyplenění (groups.md – řádky 59 a 64)
+    case 'house-plundered':
+      return 'Nepřítel vyplenil dům.';
     case 'flood':
       return floodText(event);
     case 'bridge-lost':

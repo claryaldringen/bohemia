@@ -1851,9 +1851,27 @@ co se stalo, a pošle to do schránek vsí na **následující den** (rozhodnut�
   raněným dá 60 dní od `CampaignMember.woundedDay` a los smrti, padlí vesničané zemřou bez
   pohřbu, kořist do zásob a stád, odvedení přijdou s novými id (`rehomePeople`; rodina do
   `newcomerHome`, děti k rodičům).
+- **Vyplenění domu** (groups.md – řádky 59, 61 a 64, Útok na dům – rozhodnutí plánu 7 a 8; plán
+  2026-12-09-house-plunder – Úloha 3; `domain/war/plunder-apply.ts`): ves vidí jen události
+  schránky, hromada sama je ve stavu výpravy.
+  - **`house-plunder`** (`HousePlunder` – `journeyId`, `dwellingId`, `food: HouseStock`, `leader?`)
+    – výprava vynesla zásoby domu před dům; `applyHousePlunder` je odečte, nejvýš co ves má: zrno
+    jen mimo jámy (`looseGrainKg` – zapečetěné jámy plenění nebere; `drawGrainPits` jen srovná
+    rozdělané ukládání), maso i ze zásoby z porážky (`takeVillageMeatKg`), luštěniny, sýr a víno
+    (`wineL`). Kronika `house-plundered` s tím, co opravdu ubylo („Nepřítel vyplenil dům.“; nic –
+    bez zápisu); výprava posílá událost po taktech – `mergeHousePlunders` v `applyInboxDay` sečte
+    zápisy téhož dne a domu do jednoho.
+  - **`pile-back`** (`PileBack`) – hromadu, kterou útočníci neodnesli, si ves vezme zpět:
+    `applyPileBack` přičte zrno, luštěniny, maso, sýr a víno do zásob (bez kroniky).
+  - **Víno v kořisti**: `RaidLoot.wineL` a `LootFood.wineL` volitelné (starší kořist bez něj);
+    `lootTotals` ho počítá do kg (l = kg), `sumLoot` sečte (chybí v obou – chybí i v součtu),
+    `applyCampaignReturn` přičte do `wineL`; ve výpravě `takeSpoils`, `spendLoot` a `lootHome`
+    (`journey-raid.ts`) nesou víno v `lootFood` jako ostatní druhy.
 - Testy: `war/__tests__/raid-apply.test.ts` (bilance, útočiště, jámy, ztráty, nástupnictví, ranění,
   návrat, po kouscích), `raid-campaign.test.ts` (vzdaná ves přes `stepCampaign`, kronika obou rodů,
-  po kouscích taktů), průlom v `village/fortification/state/__tests__/fortification-decay.test.ts`.
+  po kouscích taktů), `plunder-apply.test.ts` (vyplenění domu, jámy, kronika za den a dům, hromada
+  zpět, víno v kořisti), průlom v
+  `village/fortification/state/__tests__/fortification-decay.test.ts`.
 
 ## Zajetí a výkupné (Ú6.11)
 

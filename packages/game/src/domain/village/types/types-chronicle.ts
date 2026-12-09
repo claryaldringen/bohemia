@@ -11,6 +11,7 @@ import type { AwayKind, DwellingType } from './types-people';
 import type { HuntKills, QuarryKind } from './types-wildlife';
 import type { FloodLevel, SummerWeather, TornadoStrength, WinterWeather } from './types-disasters';
 import type { PlagueSource } from './types-contagion';
+import type { HouseStock } from '../core/house-stores';
 import type { CartJob, CartKind, JunctionShape } from './types-roads';
 import type { Discovery } from '../../world/rules-discoveries';
 import type { TidingFact, TidingSource } from '../../world/tidings';
@@ -106,6 +107,11 @@ export interface RaidLoot {
   legumesKg: number;
   meatKg: number;
   cheeseKg: number;
+  /**
+   * Víno (l = kg) – z vypleněných domů (groups.md – řádek 61; plán 2026-12-09-house-plunder –
+   * Úloha 3). Chybí – žádné (starší kořist a nájezd bez plenění).
+   */
+  wineL?: number;
   livestock: Record<HerdSpecies, number>;
   /**
    * Zboží z přepadené karavany kupců (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14):
@@ -997,6 +1003,12 @@ export type ChronicleEvent = { day: number } & (
       lostIronKg?: number;
       lostPotteryKg?: number;
     }
+  /**
+   * Nepřítel vyplenil dům `dwellingId` (groups.md – řádky 59, 61 a 64; `applyHousePlunder`): co ze
+   * zásob vsi vynesl před dům (kg, víno l) – za den a dům jeden zápis (víc událostí téhož dne se
+   * sečte – `mergeHousePlunders`).
+   */
+  | { kind: 'house-plundered'; dwellingId: number; food: HouseStock }
   /**
    * Kroupy (disasters.md – Kroupy): pruh potloukl nesklizené díly `partIds` a střechy staveb
    * `dwellingIds`; `meadowShare` = podíl sena nesečené louky, který ubyl, `appleShare` = podíl

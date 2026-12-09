@@ -880,8 +880,11 @@ export interface JourneyState {
   herdClaims?: string[];
 }
 
-/** Uloupené jídlo po druzích (kg) – část `RaidLoot` bez dobytka. */
-export type LootFood = Pick<RaidLoot, 'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg'>;
+/**
+ * Uloupené jídlo po druzích (kg, víno l) – část `RaidLoot` bez dobytka. Víno (z vypleněných domů –
+ * plán 2026-12-09-house-plunder, Úloha 3) chybí v bodech uložených dřív – žádné.
+ */
+export type LootFood = Pick<RaidLoot, 'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg' | 'wineL'>;
 
 /**
  * Kontrolní bod výjezdu vojvody před výpravami (jedna skupina, fáze a čekání v celém stavu) –

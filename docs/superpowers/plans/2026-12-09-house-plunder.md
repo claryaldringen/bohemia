@@ -189,11 +189,26 @@ export function applyPileBack(state: VillageState, day: number, body: PileBackBo
 { kind: 'house-plundered'; day: number; dwellingId: number; food: HouseStock }
 ```
 
-- [ ] **Step 1: Testy** – `vynesené ubude ze zásob`: 120 kg zrna, 10 kg masa, 5 l vína → `storesKg`, `meatKg` (přes `takeVillageMeatKg`), `wineL` menší přesně o ně; `zrno nesáhne do jam`: odečte nejvýš `looseGrainKg`; `nic pod nulu`; `kronika house-plundered jednou za den a dům` (víc událostí téhož dne a domu se sečte do jedné); `pile-back přičte` (i víno); `campaign-return s vínem přičte wineL`; `lootTotals počítá víno do kg`.
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/plunder-apply.test.ts` – FAIL.
-- [ ] **Step 3:** Implementace; `RaidLoot.wineL` a `LootFood.wineL` volitelné (starší body bez nich).
-- [ ] **Step 4:** Testy war a village – PASS.
-- [ ] **Step 5:** `docs/code/war.md` (Výsledky nájezdu – vyplenění domu), commit `feat(game): ves přijde o vynesené z domu a hromadu dostane zpět`.
+- [x] **Step 1: Testy** – `vynesené ubude ze zásob`: 120 kg zrna, 10 kg masa, 5 l vína → `storesKg`, `meatKg` (přes `takeVillageMeatKg`), `wineL` menší přesně o ně; `zrno nesáhne do jam`: odečte nejvýš `looseGrainKg`; `nic pod nulu`; `kronika house-plundered jednou za den a dům` (víc událostí téhož dne a domu se sečte do jedné); `pile-back přičte` (i víno); `campaign-return s vínem přičte wineL`; `lootTotals počítá víno do kg`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/plunder-apply.test.ts` – FAIL.
+- [x] **Step 3:** Implementace; `RaidLoot.wineL` a `LootFood.wineL` volitelné (starší body bez nich).
+- [x] **Step 4:** Testy war a village – PASS.
+- [x] **Step 5:** `docs/code/war.md` (Výsledky nájezdu – vyplenění domu), commit `feat(game): ves přijde o vynesené z domu a hromadu dostane zpět`.
+
+Hotovo – odchylky:
+
+- **Těla událostí** jsou rozhraní `HousePlunder` a `PileBack` v `plunder-apply.ts` (inbox:
+  `({ kind: 'house-plunder' } & HousePlunder)` jako u zajatců); `applyPileBack` kroniku nepíše
+  (plán nic neříkal – ves si hromadu prostě vezme).
+- **Kronika za den a dům** – události téhož dne se v `applyInboxDay` skládají do jednoho seznamu,
+  než jdou do `state.chronicle`; sečte je `mergeHousePlunders` (z `plunder-apply.ts`) na konci
+  `applyInboxDay`. Kronika nese, co opravdu ubylo; nic neubylo – bez zápisu.
+- **Text kroniky** „Nepřítel vyplenil dům.“ v `apps/web/lib/village-view-chronicle.ts`
+  (`chronicleText` je vyčerpávající – bez větve by web neprošel typecheckem).
+- **Zrno** – odečte se nejvýš `looseGrainKg` a `drawGrainPits` jen srovná rozdělané ukládání do
+  jam se zbylým zrnem (jámy plenění nesáhne).
+- **`sumLoot`** dá `wineL` jen, když je víno v některé kořisti (součet dvou kořistí bez vína zůstane
+  bez něj – starší výsledky a testy beze změny).
 
 ---
 

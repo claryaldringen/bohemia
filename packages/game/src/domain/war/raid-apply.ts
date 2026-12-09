@@ -114,11 +114,15 @@ export function noLoot(): RaidLoot {
   };
 }
 
-/** Součty kořisti: jídlo (kg) a dobytek (kusy) – `CampaignLoot.foodKg`, `herd`. */
+/**
+ * Součty kořisti: jídlo (kg; víno z vypleněných domů l = kg) a dobytek (kusy) –
+ * `CampaignLoot.foodKg`, `herd`.
+ */
 export function lootTotals(loot: RaidLoot): { foodKg: number; herd: number } {
   let herd = 0;
   for (const sp of SPECIES) herd += loot.livestock[sp];
-  return { foodKg: loot.grainKg + loot.legumesKg + loot.meatKg + loot.cheeseKg, herd };
+  const foodKg = loot.grainKg + loot.legumesKg + loot.meatKg + loot.cheeseKg + (loot.wineL ?? 0);
+  return { foodKg, herd };
 }
 
 /**
@@ -131,6 +135,9 @@ export function sumLoot(a: RaidLoot, b: RaidLoot): RaidLoot {
   out.legumesKg = a.legumesKg + b.legumesKg;
   out.meatKg = a.meatKg + b.meatKg;
   out.cheeseKg = a.cheeseKg + b.cheeseKg;
+  // víno jen, když v některé je (kořist bez vína zůstane bez něj)
+  const wineL = (a.wineL ?? 0) + (b.wineL ?? 0);
+  if (wineL > 0) out.wineL = wineL;
   for (const sp of SPECIES) out.livestock[sp] = a.livestock[sp] + b.livestock[sp];
   return out;
 }
@@ -642,6 +649,7 @@ function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   if (loot.legumesKg > 0) state.legumesKg = (state.legumesKg ?? 0) + loot.legumesKg;
   if (loot.meatKg > 0) state.meatKg = (state.meatKg ?? 0) + loot.meatKg;
   if (loot.cheeseKg > 0) state.cheeseKg = (state.cheeseKg ?? 0) + loot.cheeseKg;
+  if ((loot.wineL ?? 0) > 0) state.wineL = (state.wineL ?? 0) + loot.wineL!;
   // zboží karavany kupců (Úloha B14) jako koupené – vozy nové, voli do ohrad, mince do měšce vsi
   for (const [good, amount] of Object.entries(loot.goods ?? {}) as [TradeGood, number][]) {
     if (amount > 0 && !isPeopleGood(good)) addGood(state, good, amount, day);

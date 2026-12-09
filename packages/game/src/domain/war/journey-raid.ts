@@ -592,7 +592,10 @@ export function takeSpoils(
   if (detail && totals.foodKg > EPS) {
     const kept = (totals.foodKg - Math.max(0, food)) / totals.foodKg;
     const mix = s.lootFood ?? { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0 };
-    for (const k of FOOD_KINDS) mix[k] += detail[k] * kept;
+    for (const k of FOOD_KINDS) {
+      const kg = (detail[k] ?? 0) * kept;
+      if (kg > 0 || mix[k] !== undefined) mix[k] = (mix[k] ?? 0) + kg;
+    }
     s.lootFood = mix;
   }
   const first = bearers[0]?.group ?? s.groups.find((g) => groups.has(g.id))?.id;
@@ -616,7 +619,8 @@ export function takeSpoils(
   s.herd = herd;
 }
 
-const FOOD_KINDS = ['grainKg', 'legumesKg', 'meatKg', 'cheeseKg'] as const;
+/** Druhy uloupeného jídla (víno v bodech uložených dřív chybí – `?? 0`). */
+const FOOD_KINDS = ['grainKg', 'legumesKg', 'meatKg', 'cheeseKg', 'wineL'] as const;
 const SPECIES = ['sheep', 'goat', 'pig', 'cow'] as const;
 
 /**
@@ -631,10 +635,11 @@ export function spendLoot(s: JourneyState, kg: number): void {
     return;
   }
   const keep = (total - kg) / total;
-  for (const k of FOOD_KINDS) mix[k] *= keep;
+  for (const k of FOOD_KINDS) if (mix[k] !== undefined) mix[k] = mix[k]! * keep;
 }
 
-const mixKg = (m: LootFood): number => m.grainKg + m.legumesKg + m.meatKg + m.cheeseKg;
+const mixKg = (m: LootFood): number =>
+  m.grainKg + m.legumesKg + m.meatKg + m.cheeseKg + (m.wineL ?? 0);
 
 /**
  * Kořist hloučku `g`, který došel domů (`finishGroup` – mutuje): uloupené jídlo jeho lidí `living`
@@ -660,8 +665,9 @@ export function lootHome(
     const share = Math.min(1, kg / total);
     loot = emptyLoot();
     for (const k of FOOD_KINDS) {
-      loot[k] = mix[k] * share;
-      mix[k] -= loot[k];
+      if (mix[k] === undefined) continue;
+      loot[k] = mix[k]! * share;
+      mix[k] = mix[k]! - loot[k]!;
     }
     if (share >= 1 - EPS) delete s.lootFood;
   }

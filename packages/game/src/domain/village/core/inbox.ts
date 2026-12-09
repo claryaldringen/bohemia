@@ -48,6 +48,13 @@ import {
   type CaptivesTaken,
 } from '../../war/captives';
 import {
+  applyHousePlunder,
+  applyPileBack,
+  mergeHousePlunders,
+  type HousePlunder,
+  type PileBack,
+} from '../../war/plunder-apply';
+import {
   applyMessengerBack,
   applyMessengerCaught,
   applyMessengerOut,
@@ -222,6 +229,17 @@ export type VillageEventBody =
    * zásobami domu podle obyvatel. Idempotentní.
    */
   | { kind: 'building-fire'; journeyId: string; dwellingId: number; plundered?: true }
+  /**
+   * Skupina výpravy `journeyId` vynesla z domu `dwellingId` zásoby `food` před dům (groups.md –
+   * řádky 59, 61 a 64; `applyHousePlunder`): ves o ně přijde hned, kronika „Nepřítel vyplenil
+   * dům.“ (za den a dům jeden zápis). Posílá se po každém taktu plenění.
+   */
+  | ({ kind: 'house-plunder' } & HousePlunder)
+  /**
+   * Hromada výpravy `journeyId` před domem `dwellingId`, kterou útočníci neodnesli, jde vsi zpět
+   * (groups.md – řádek 64; `applyPileBack`) – den po odchodu jejich posledního hloučku z mapy vsi.
+   */
+  | ({ kind: 'pile-back' } & PileBack)
   /**
    * Posel z jiné vsi rodu, kterou cizí vojsko tažení `campaignId` prošlo (war.md – Obránci, Kdy):
    * ves se podle postoje zachová dřív, než vojsko spatří (`VillageState.armySeen`). Signál hrozby
@@ -512,7 +530,8 @@ export function applyInboxDay(
   const chronicle: ChronicleEvent[] = [];
   const today = events.filter((e) => e.day === day).sort((a, b) => a.seq - b.seq);
   for (const event of today) chronicle.push(...applyEvent(state, day, event.body));
-  return chronicle;
+  // vyplenění téhož domu po taktech – v kronice jeden zápis za den a dům
+  return mergeHousePlunders(chronicle);
 }
 
 /** Nepřítomnosti, které končí událostí `away-ends` a k zavřené vsi čekají za vsí už v ní. */
@@ -641,6 +660,10 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return cutBridge(state, day, body.bridgeId);
     case 'building-fire':
       return igniteDwelling(state, day, body.dwellingId, body.plundered === true);
+    case 'house-plunder':
+      return applyHousePlunder(state, day, body);
+    case 'pile-back':
+      return applyPileBack(state, day, body);
     case 'army-seen':
       state.armySeen = { day, campaignId: body.campaignId, fromVillageId: body.fromVillageId };
       return [];
