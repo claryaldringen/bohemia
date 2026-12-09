@@ -10,6 +10,9 @@ import {
   type JourneyState,
 } from '../../domain/war';
 import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { takeCaptives } from '../../domain/war/journey-captives';
+import { JOURNEY } from '../../domain/war/rules-war';
+import { hoursPerTick } from '../../domain/war/ticks';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock } from './in-memory-campaigns';
 import { InMemoryDisputes } from './in-memory-disputes';
@@ -350,5 +353,59 @@ describe('stepJourneys – předání jednotek (plán 2026-12-08-captives-forest
     await stepJourneys(s.deps, { nowMs: msOfTick(LAUNCH + 3, world) });
     const adopts = s.journeys.intents.filter((i) => i.body.kind === 'adopt');
     expect(adopts).toEqual([expect.objectContaining({ journeyId: 'j2', byPlayer: 'pb', body })]);
+  });
+});
+
+describe('stepJourneys – Stráž u domu se zajatcem (plán 2026-12-08-captives-forest-herds, Úloha 8)', () => {
+  it('zajatec po 3 dnech v domě odejde, Stráž u domu ho za války dostihne – je zase zajatcem venku', async () => {
+    const s = await setup({ guard: true });
+    await declared(s);
+    s.deps.fightDelivery = {
+      ...s.deps.fightDelivery!,
+      adoption: { journeys: s.journeys, world, journeyStart: () => Promise.resolve(null) },
+    };
+    // Brod má ženu 13; dům 1 Lhoty stojí 15 m od Stráže (x = 5)
+    const door = { x: 20, z: 5 };
+    s.villages.records
+      .get('brod')!
+      .state.people.push(kin({ id: 13, age: 30, sex: 'female' }, SUMMER));
+    s.villages.records.get('lhota')!.state.dwellings[0]!.position = { ...door, rotation: 0 };
+    const row = s.journeys.rows.get('j1')!;
+    const j1 = JSON.parse(row.state) as JourneyState;
+    const brod = { villageId: 'brod', name: 'brod', cell: CELL, pos: { x: 85, z: 5 } };
+    takeCaptives(
+      j1,
+      [
+        {
+          person: kin({ id: 13, age: 30, sex: 'female' }, SUMMER),
+          home: { villageId: 'brod', playerId: 'pb', houseId: s.b, home: brod },
+          cell: CELL,
+          pos: door,
+        },
+      ],
+      'lhota',
+      j1.tick,
+      { events: [], notices: [] },
+    );
+    const house = j1.groups.at(-1)!;
+    house.inside = { kind: 'house', villageId: 'lhota', dwellingId: 1, door, enteredTick: j1.tick };
+    row.state = JSON.stringify(j1);
+    const wait = Math.round((JOURNEY.waitDays * 24) / hoursPerTick(world));
+    await rounds(s.deps, LAUNCH + 1, LAUNCH + wait + 120);
+    const after = await stored(s, 'j1');
+    const captive = after.members.find(
+      (m) => m.captive && m.ref.villageId === 'brod' && m.ref.personId === 13,
+    );
+    expect(captive?.status).toBe('active');
+    expect(after.groups.find((g) => g.id === captive?.group)?.inside).toBeUndefined();
+    expect(after.parties[0]!.patrol).toEqual(GUARD);
+    // útěk došel výpravě Brodu (předání escapee), Stráž ji tam dostihla a zajala
+    const adopted = s.journeys.intents.filter(
+      (i) => i.journeyId === 'j2' && i.body.kind === 'adopt',
+    );
+    expect(adopted).toHaveLength(1);
+    expect(toTarget(s)).toContain('engaged');
+    const j2 = await stored(s, 'j2');
+    expect(j2.members.some((m) => m.ref.villageId === 'brod' && m.ref.personId === 13)).toBe(false);
   });
 });

@@ -2559,15 +2559,40 @@ a dobytek – rozhodnutí plánu. Hustý les jako budova přibude s Úlohou 10.
   `captive-housed` za každého (klíč zajetí, výprava, dům, ves a číslo, jméno, `noble` – muž rodu,
   `pagan` – bez křtu, den narození, den zajetí). Hlouček uvnitř, jehož dům zanikl (shořel, zbořen,
   ves zanikla), vyjde (Review Focus 1).
-- **Uvnitř** – rozkazy neplatí (`chosenMembers`, `chosenCaptives` vynechají hloučky `inside`), skupině
-  neběží čekání (`partyInside` – zajatec v domě čeká, dokud ho hráč nepustí; útěk z domu po 3 dnech
-  je Úloha 8), z výpravy nejí (`eatOnRoad`) – jí ve vsi jako host. Skupina jen ze zajatců není ve
-  faktech skupin (`presencesIn`).
+- **Uvnitř** – rozkazy neplatí (`chosenMembers`, `chosenCaptives` vynechají hloučky `inside`), čekání
+  běží jako každé stojící skupině (od vejití) – po něm útěk (níž), z výpravy nejí (`eatOnRoad`) – jí
+  ve vsi jako host. Skupina jen ze zajatců není ve faktech skupin (`presencesIn`).
 - **Vyjít** – příkaz `exit { people?, captives? }` (`exitGroups`; výběr jako u `order`, bez výběru
   všichni): vybraní vyjdou na dveře v nové stojící skupině (celý hlouček ve své), čekání jim běží od
   tohoto taktu; ves domu dostane `captive-left` (`releasePrisoner`).
 - **Web** zatím `enter` / `exit` neposílá a pohled `inside` nezná (zajatci v domě stojí ve scéně na
   dveřích) – patří úloze webu.
-- **Testy** – `war/__tests__/journey-inside.test.ts` (vejít, vlastní lidé u dveří, uvnitř nečekají
-  a Jdi je nevyvede, cizí dům a dům, který nestojí, vcelku = po kouscích, Vyjít jen jednoho, zánik
-  domu), `village/people/__tests__/captive-guests.test.ts`.
+- **Testy** – `war/__tests__/journey-inside.test.ts` (vejít, vlastní lidé u dveří, Jdi je
+  nevyvede, cizí dům a dům, který nestojí, vcelku = po kouscích, Vyjít jen jednoho, zánik domu),
+  `village/people/__tests__/captive-guests.test.ts`.
+
+### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
+
+Spec: [groups.md](../design/groups.md) – Rozhodnutí Martina, řádky 40, 41, 50 a 51; Zajetí, les
+a dobytek – rozhodnutí plánu 10.
+
+- **Útěk** – zajatec v domě je ponechaný člověk (řádek 51): skupině v domě běží čekání
+  `JOURNEY.waitDays` od vejití jako každé stojící skupině; po něm (`journeyTick` – čekání skupin,
+  `partyInside` → `leaveHouse`) její zajatci vyjdou na dveře (`exitGroups` – `captive-left`) a jdou
+  domů sami (`releaseCaptives` – předání výpravě hráče své vsi s `escapee` a rozkazem Domů ze dveří;
+  kupec bez domova odejde ze světa). Zajatec ze zaniklé vsi (`villageGone`) zůstane uvnitř. Žádný
+  denní pokus ani los.
+- **Hlídka** (řádek 50) je obyčejná Stráž – bez zvláštního dosahu a čekání: blokující hlídka stojí,
+  dokud ji hráč neodvolá, a uprchlý zajatec je na cestě člověk cizího rodu jako každý – Stráž ho za
+  války sama napadne (`guard` v `journey-fight.ts`, `WAR.holdPlaceM`), neozbrojený se vzdá a je zase
+  zajatcem venku (3 dny běží znovu); blokující hlídka ho zastaví jako každého, kdo jde kolem.
+- **Smíření** (`reconcileHouseCaptives` v `homeDay` před `afterLosses`): zajatec v domě, od jehož
+  zajetí uplynulo `CAPTIVES.reconcileDays` (365) dní, z výpravy zmizí (`dropEmpty`); jeho živá ves
+  dostane `captive-reconciled` (`applyCaptiveReconciled` – odejde jako prodaný), ves domu
+  `captive-settled` se snímkem osoby a domem (`applyCaptiveSettled` – village-people.md, Zajatec
+  v domě). Zajatec venku se smíří až první den v domě.
+- **Testy** – `war/__tests__/journey-house.test.ts` (méně než 3 dny zůstane, po 3 dnech captive-left
+  a předání ze dveří, Stráž u dveří stojí, zaniklá ves neutíká, vcelku = po taktech přes JSON,
+  smíření v domě a ne venku, usazení pohana a křesťana, ves zajatce ho ztratí),
+  `application/__tests__/step-journeys-fight.test.ts` (Stráž u domu za války uprchlého zajatce
+  dostihne a zajme znovu).

@@ -1,9 +1,10 @@
-import type { ChronicleEvent, PersonRef, VillageState } from '../village/types';
+import type { ChronicleEvent, Person, PersonRef, VillageState } from '../village/types';
+import { removePeople } from '../village/people/kinship';
 import { setStewardOn } from '../village/steward/steward-state';
 import { hostGuests } from '../vassalage/guests';
 import { bringPlagueHome } from '../village/disasters/plague-carriers';
 import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
-import { CAPTIVITY_OPEN_END, markCaptive } from './raid-apply';
+import { CAPTIVITY_OPEN_END, markCaptive, settleCaptive } from './raid-apply';
 
 // Konec zajetí (war.md – Vzdaní, zajetí a výkupné): propuštěný zajatec jde domů mapu po mapě
 // (příchod domů za 2 × vzdálenost dní), popravený umírá (`line-man-fell`). Tělo schránky
@@ -149,4 +150,60 @@ export function applyCaptiveHoused(state: VillageState, day: number, body: Capti
       bornDay: body.bornDay,
     },
   ]);
+}
+
+/**
+ * Tělo schránky `captive-reconciled` (plán 2026-12-08-captives-forest-herds – Úloha 8; groups.md,
+ * řádek 41): zajatec `personId` (klíč zajetí `prisonerId`) se po roce v domě věznitele smířil.
+ */
+export interface CaptiveReconciled {
+  prisonerId: string;
+  personId: number;
+}
+
+/**
+ * Zajatec se smířil – jeho ves ho ztratí (mutuje stav): odejde jako prodaný (`removePeople` – manžel
+ * ovdoví, rodiče zůstanou v rodokmenu); muž rodu – nástupnictví jako po smrti (`dynastyDay`), správce
+ * zapnutý kvůli zajetí vypne jako při návratu. Jen osoba pryč v tomto zajetí – opakování je neškodné.
+ */
+export function applyCaptiveReconciled(
+  state: VillageState,
+  day: number,
+  body: CaptiveReconciled,
+): void {
+  const p = state.people.find((x) => x.id === body.personId);
+  if (p?.away?.kind !== 'captive' || p.away.refId !== body.prisonerId) return;
+  removePeople(state, new Set([p.id]));
+  if (state.steward?.byCaptivity === true) {
+    setStewardOn(state, day, false);
+    delete state.steward.byCaptivity;
+  }
+}
+
+/**
+ * Tělo schránky `captive-settled` (Úloha 8): smířený zajatec (snímek osoby z výpravy) se usadí ve vsi
+ * věznitele v domě `dwellingId`, kde jako zajatec bydlel.
+ */
+export interface CaptiveSettled {
+  prisonerId: string;
+  person: Person;
+  dwellingId: number;
+}
+
+/**
+ * Smířený zajatec se usadí ve vsi věznitele (mutuje stav; groups.md, řádek 41): zajatec i host zmizí
+ * (`releasePrisoner`) a je z něj vesničan s novým id v domě, kde bydlel (`settleCaptive` – pohan
+ * otrok, křesťan svobodný); kronika jako usazení odvedených (`led-settled`). Jen známý zajatec –
+ * opakování je neškodné.
+ */
+export function applyCaptiveSettled(
+  state: VillageState,
+  day: number,
+  body: CaptiveSettled,
+): ChronicleEvent[] {
+  if (!state.prisoners?.some((x) => x.id === body.prisonerId)) return [];
+  releasePrisoner(state, body.prisonerId);
+  const p = settleCaptive(state, body.person, body.dwellingId);
+  if (p === null) return [];
+  return [{ day, kind: 'led-settled', slaves: p.slave ? 1 : 0, free: p.slave ? 0 : 1 }];
 }

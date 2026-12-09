@@ -154,10 +154,10 @@ describe('Vejít do domu vlastní vsi', () => {
     });
   });
 
-  it('uvnitř nečekají a nejdou domů; rozkaz Jdi všem je nevyvede', () => {
+  it('rozkaz Jdi všem je nevyvede (útěk po 3 dnech – journey-house.test.ts)', () => {
     const { state, world } = housedRun();
     const go = intent(state.tick + 1, 2, { kind: 'order', order: { kind: 'go', pos: NEAR } });
-    const later = run(state, [go], world, (s) => s.tick < state.tick + WAIT + 20);
+    const later = run(state, [go], world, (s) => s.tick < state.tick + WAIT);
     const g = groupOf(later.state, 'brod:2');
     expect(g.inside?.kind).toBe('house');
     expect(g.pos).toEqual(DOOR);

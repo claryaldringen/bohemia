@@ -401,7 +401,7 @@ export function killCaptive(
  * Hloučky bez lidí a skupiny bez hloučků zmizí (zajatec odešel či padl); vozy a stádo hloučku, který
  * zmizel, jako po ztrátách (`dropLostCarts`, `keepHerd`).
  */
-function dropEmpty(s: JourneyState): void {
+export function dropEmpty(s: JourneyState): void {
   const used = new Set(s.members.map((m) => m.group));
   s.groups = s.groups.filter((g) => used.has(g.id));
   s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));

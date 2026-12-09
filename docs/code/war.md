@@ -1849,7 +1849,9 @@ rozhodnutí.
   jednotkou ve vsi věznitele až v domě (Úloha 7 – docs/code/journey.md, Budova – dům a les):
   `captive-housed` (`applyCaptiveHoused`) ho zapíše do `prisoners` s domem `dwellingId`, výpravou
   `journeyId` a `pagan` a hostí ho (`captive`, bez data odchodu, s dnem narození); `captive-left`
-  (`releasePrisoner`) ho smaže. Volba
+  (`releasePrisoner`) ho smaže. Po 3 dnech v domě zkusí odejít domů (hlídka je obyčejná Stráž), rok
+  ode dne zajetí v domě se smíří – `captive-reconciled` jeho vsi, `captive-settled` vsi věznitele
+  (Úloha 8 – docs/code/journey.md, Útěk z domu, hlídka a smíření). Volba
   Pobít / Odvést / Nechat (`surrendered`), níž popsané odvedení a zajetí ve vsi platí jen tažení
   a starším bodům výprav, které volbu nesou.
 

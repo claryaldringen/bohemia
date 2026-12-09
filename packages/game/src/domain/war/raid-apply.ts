@@ -1,5 +1,6 @@
 import { createRandom, deriveSeed } from '../landscape/random';
 import { bury } from '../village/buildings/cemetery';
+import { isDisused } from '../village/buildings/disused';
 import { drawGrainPits } from '../village/fields/grain-pits';
 import { takeVillageMeatKg } from '../village/core/meat-stocks';
 import { currentLord } from '../village/people/dynasty';
@@ -650,6 +651,38 @@ function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   for (const sp of SPECIES) herds[sp] += Math.max(0, loot.livestock[sp]);
 }
 
+/** Odvedený či smířený jako vesničan – kopie bez příznaků rodu a nepřítomnosti z původní vsi. */
+function ledCopy(p: Person): Person {
+  const copy = structuredClone(p);
+  delete copy.away;
+  delete copy.line;
+  delete copy.noble;
+  delete copy.mainWifeSon;
+  return copy;
+}
+
+/**
+ * Smířený zajatec se usadí ve vsi věznitele (groups.md, řádek 41; plán 2026-12-08-captives-forest-herds
+ * – Úloha 8; mutuje stav): jako odvedený (`ledCopy`, nové místní id – `rehomePeople`, bez vazeb na
+ * lidi své vsi) v domě `dwellingId`, kde jako zajatec bydlel; dům už nestojí – jako příchozí
+ * (`newcomerHome`), bez obydlí nepřijde. Pohan je otrok, křesťan svobodný (`enslaveLed`). Vrátí
+ * usazeného, nebo null.
+ */
+export function settleCaptive(
+  state: VillageState,
+  person: Person,
+  dwellingId: number,
+): Person | null {
+  const [p] = rehomePeople(state, [ledCopy(person)]).arrivals;
+  const stands = state.dwellings.some((d) => d.id === dwellingId && !isDisused(d));
+  const home = stands ? dwellingId : newcomerHome(state, false);
+  if (p === undefined || home === undefined) return null;
+  p.dwellingId = home;
+  enslaveLed(p);
+  state.people.push(p);
+  return p;
+}
+
 /**
  * Odvedení se usadí (war.md – Ztráty: „usadí se do volných míst, nebo založí domácnost, až bude
  * dům“): nová místní id (`rehomePeople`), vazby uvnitř skupiny zůstanou. Kdo nemá rodiče mezi
@@ -660,16 +693,7 @@ function settleLed(
   state: VillageState,
   people: readonly Person[],
 ): { slaves: number; free: number } {
-  // vesničané bez příznaků rodu a nepřítomnosti z napadené vsi
-  const clean = people.map((p): Person => {
-    const copy = structuredClone(p);
-    delete copy.away;
-    delete copy.line;
-    delete copy.noble;
-    delete copy.mainWifeSon;
-    return copy;
-  });
-  const { arrivals } = rehomePeople(state, clean);
+  const { arrivals } = rehomePeople(state, people.map(ledCopy));
   const ids = new Set(arrivals.map((p) => p.id));
   const homeOf = new Map<number, number>();
   const counts = { slaves: 0, free: 0 };

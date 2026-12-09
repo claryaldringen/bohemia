@@ -50,6 +50,7 @@ import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
+import { leaveHouse, reconcileHouseCaptives } from './journey-house';
 import { partyInside, settleInside } from './journey-inside';
 import {
   personVillageId,
@@ -380,10 +381,15 @@ function journeyTick(
     ) {
       continue;
     }
-    // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k); zajatci v domě čekají, dokud
-    // je hráč nepustí ven (Úloha 7 plánu 2026-12-08-captives-forest-herds)
-    if (waitsForService(s, p) || partyInside(s, p)) continue;
+    // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k)
+    if (waitsForService(s, p)) continue;
     if (p.phase !== 'out' || p.arrivedTick === null || tick - p.arrivedTick <= wait) continue;
+    // zajatec v domě je ponechaný člověk – po 3 dnech zkusí odejít domů (groups.md, řádky 40 a 51 –
+    // Úloha 8 plánu 2026-12-08-captives-forest-herds); hlídka je obyčejná Stráž (řádek 50)
+    if (partyInside(s, p)) {
+      leaveHouse(s, p, tick, ctx, out);
+      continue;
+    }
     // zajatci ponechaní 3 dny jdou domů sami (groups.md, řádek 40 – Úloha 4 plánu
     // 2026-12-08-captives-forest-herds); skupina jen ze zajatců tím zmizí
     releaseIdleCaptives(s, p, tick, out);
@@ -499,6 +505,8 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
     if (!village.people.some((p) => p.id === m.ref.personId)) m.status = 'fallen';
   }
   roadFoodDay(s, villages, ctx.world, out);
+  // zajatci v domě rok ode dne zajetí se smíří (groups.md, řádek 41 – Úloha 8)
+  reconcileHouseCaptives(s, ctx, out);
   afterLosses(s, out);
   for (const [villageId, village] of villages) {
     if (!journeyFinished(s)) loseHorses(s, village, out, villageId);

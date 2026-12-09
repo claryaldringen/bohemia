@@ -34,11 +34,15 @@ import {
 } from '../../war/raid-apply';
 import {
   applyCaptiveHoused,
+  applyCaptiveReconciled,
   applyCaptiveReturns,
+  applyCaptiveSettled,
   applyCaptivesTaken,
   releasePrisoner,
   type CaptiveHoused,
+  type CaptiveReconciled,
   type CaptiveReturns,
+  type CaptiveSettled,
   type CaptivesTaken,
 } from '../../war/captives';
 import {
@@ -240,8 +244,15 @@ export type VillageEventBody =
    * 2026-12-08-captives-forest-herds, Úloha 7): bydlí v něm, jí ze zásob, jeho práce se připočte.
    */
   | ({ kind: 'captive-housed' } & CaptiveHoused)
-  /** Zajatec vyšel z domu vsi věznitele (rozkaz, zánik domu) – ves ho přestane vést a živit. */
+  /** Zajatec vyšel z domu vsi věznitele (rozkaz, zánik domu, útěk) – ves ho přestane vést a živit. */
   | { kind: 'captive-left'; prisonerId: string }
+  /**
+   * Zajatec se po roce v domě věznitele smířil (`applyCaptiveReconciled` – Úloha 8 plánu
+   * 2026-12-08-captives-forest-herds): jeho ves ho ztratí jako prodaného.
+   */
+  | ({ kind: 'captive-reconciled' } & CaptiveReconciled)
+  /** Smířený zajatec se usadí ve vsi věznitele (`applyCaptiveSettled` – pohan otrok, křesťan svobodný). */
+  | ({ kind: 'captive-settled' } & CaptiveSettled)
   /** Muž rodu padl na tažení (war.md – Ztráty; `applyLineManFell`): smrt a nástupnictví. */
   | { kind: 'line-man-fell'; personId: number; campaignId: string }
   /**
@@ -624,6 +635,11 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'captive-left':
       releasePrisoner(state, body.prisonerId);
       return [];
+    case 'captive-reconciled':
+      applyCaptiveReconciled(state, day, body);
+      return [];
+    case 'captive-settled':
+      return applyCaptiveSettled(state, day, structuredClone(body));
     case 'line-man-fell':
       return applyLineManFell(state, day, body);
     case 'guard-losses':

@@ -1088,8 +1088,17 @@ s dnem narození – osoba zůstává ve stavu své vsi a ve scéně nechodí (n
   s `dwellingId`: plnost domu (`isFull`, `isOvercrowded` – `crowding` v `buildings/dwellings.ts`),
   prázdné obydlí k osídlení (`occupyEmptyDwellings`, `availableSettlers`, `isEmptyLogHouse`) – dům
   se zajatcem není prázdný.
-- **Odchod** – `captive-left` (Vyjít, zánik domu) a `captive-returns` smažou zajatce i hosta
-  (`releasePrisoner`).
+- **Odchod** – `captive-left` (Vyjít, zánik domu, útěk po 3 dnech – Úloha 8) a `captive-returns`
+  smažou zajatce i hosta (`releasePrisoner`).
+- **Smíření** (Úloha 8; groups.md, řádek 41) – rok ode dne zajetí v domě: ves věznitele dostane
+  `captive-settled` (`applyCaptiveSettled` v `war/captives.ts`) – zajatec i host zmizí a ze snímku
+  osoby je vesničan s novým id (`settleCaptive` v `war/raid-apply.ts` – jako odvedený, `ledCopy`,
+  `rehomePeople`) v domě, kde bydlel (dům, který nestojí – `newcomerHome`; bez obydlí nepřijde);
+  pohan otrok, křesťan svobodný (`enslaveLed`); kronika `led-settled`. Jeho ves dostane
+  `captive-reconciled` (`applyCaptiveReconciled`) – osoba pryč v tomto zajetí odejde jako prodaná
+  (`removePeople` – manžel ovdoví), muž rodu – nástupnictví (`dynastyDay`), správce zapnutý kvůli
+  zajetí vypne. Obojí idempotentní.
 - **Převod `prisoner-dwelling`** (`withPrisonerDwellings`, konec `VILLAGE_MIGRATIONS`) – starší
   zajatci bez domu bydlí ve dvorci (`villageManorId`); idempotentní, ves bez dvorce beze změny.
-- **Testy** – `people/__tests__/captive-guests.test.ts`.
+- **Testy** – `people/__tests__/captive-guests.test.ts`, `war/__tests__/journey-house.test.ts`
+  (Smíření ve vsích).

@@ -518,7 +518,7 @@ export function houseCaptivesDay(
 //                 { kind: 'captive-settled'; prisonerId; person: Person; dwellingId }  (ves věznitele – rehomePeople + enslaveLed)
 ```
 
-- [ ] **Step 1: Failing testy** (`journey-house.test.ts`):
+- [x] **Step 1: Failing testy** (`journey-house.test.ts`):
 
 ```ts
 it('v domě 2 dny bez hlídky – zůstane', …
@@ -531,9 +531,23 @@ it('ves zajatce zanikla – neutíká', …
 it('vcelku = po dnech i po taktech přes JSON', …
 ```
 
-- [ ] **Step 2:** FAIL → implementovat. Pokus o útěk každý den od `CAPTIVES.escapeAfterDays` dne v domě (otázka 3 – doporučení), bez losu; čekání skupiny (`waitTicks`) přeskočí skupinu, jejíž stojící hlouček hlídá dům se zajatcem (`guardsHouse`). Útěk: hlouček zajatce `exitGroups`, zajatec `out.adoptions` hráči `home.playerId` (`escapee`, `then: home`, `pos` = dveře), u věznitele zmizí. Smíření: `sinceDay + CAPTIVES.reconcileDays ≤ day` jen v domě; `captive-settled` použije `rehomePeople` do `dwellingId` (bez místa – `newcomerHome` jako dnes) a `enslaveLed`.
-- [ ] **Step 3:** PASS; `npm run test && npm run test:slow`.
-- [ ] **Step 4:** `docs/code/journey.md`, `village-people.md` (Otroci – smíření), `war.md`; commit `feat(game): útěk z domu, hlídka a smíření zajatce`.
+- [x] **Step 2:** FAIL → implementovat. Pokus o útěk každý den od `CAPTIVES.escapeAfterDays` dne v domě (otázka 3 – doporučení), bez losu; čekání skupiny (`waitTicks`) přeskočí skupinu, jejíž stojící hlouček hlídá dům se zajatcem (`guardsHouse`). Útěk: hlouček zajatce `exitGroups`, zajatec `out.adoptions` hráči `home.playerId` (`escapee`, `then: home`, `pos` = dveře), u věznitele zmizí. Smíření: `sinceDay + CAPTIVES.reconcileDays ≤ day` jen v domě; `captive-settled` použije `rehomePeople` do `dwellingId` (bez místa – `newcomerHome` jako dnes) a `enslaveLed`.
+- [x] **Step 3:** PASS; `npm run test && npm run test:slow`.
+- [x] **Step 4:** `docs/code/journey.md`, `village-people.md` (Otroci – smíření), `war.md`; commit `feat(game): útěk z domu, hlídka a smíření zajatce`.
+
+Hotovo – odchylky (podle Odpovědí Martina 8. 12. 2026): `guardsHouse` ani `CAPTIVES.guardM` nejsou –
+hlídka je obyčejná Stráž (řádek 50); `houseCaptivesDay` je rozdělené na `leaveHouse` (útěk) a
+`reconcileHouseCaptives` (smíření). Útěk není denní pokus: skupině v domě běží čekání
+`JOURNEY.waitDays` od vejití jako každé stojící (řádek 51) – po něm zajatci vyjdou
+(`exitGroups` – `captive-left`) a jdou domů předáním (`releaseCaptives`); `escapeAfterDays` nepřibylo.
+Čekání skupin v `journeyTick` přeskočí skupinu v domě jen do uplynutí lhůty. Smíření běží v `homeDay`
+před `afterLosses`. Test hlídky do 20 m a „skupina, která hlídá dům, nejde domů“ nahradily test „Stráž
+u dveří stojí i po 3 dnech, zajatec se přesto pokusí odejít“ a test aplikace (Stráž za války
+uprchlého zajatce dostihne a zajme znovu – `step-journeys-fight.test.ts`). Usazení je
+`settleCaptive` v `raid-apply.ts` (sdílí `ledCopy` se `settleLed`), ne úprava `settleLed`; kronika vsi
+věznitele `led-settled`, vsi zajatce žádná. Číslo `CAPTIVES.reconcileDays` 365. Test usazení je
+v `journey-house.test.ts` (Smíření ve vsích). Test `journey-inside.test.ts` „uvnitř nečekají“ je teď
+jen „Jdi je nevyvede“ (do 3 dnů).
 
 ---
 

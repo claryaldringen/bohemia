@@ -316,4 +316,9 @@ export const CAPTIVES = {
    * zdraví – pak se vzdá ozbrojenému nepříteli na dosah úderu.
    */
   yieldHealth: 50,
+  /**
+   * groups.md, řádek 41 (Martin 8. 12. 2026 – „Ano“): po roce v zajetí (dny ode dne zajetí) se zajatec
+   * v domě věznitele smíří a utíkat přestane – pohan zůstane otrokem, křesťan se usadí svobodný.
+   */
+  reconcileDays: 365,
 } as const;
