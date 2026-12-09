@@ -2,6 +2,7 @@ import { realTimeOfMilliDay, type WorldClock } from '../domain/calendar';
 import { sendAway } from '../domain/vassalage';
 import { isVillageAsleep } from '../domain/village';
 import type { VillageMail } from '../domain/village/types';
+import type { TidingFact } from '../domain/world/tidings';
 import {
   INTENT_LEAD_TICKS,
   tickOfMs,
@@ -56,12 +57,14 @@ export type MessengerSent = 'sent' | 'nobody' | 'unreachable';
  * záměrem `messenger` (nejdřív za jejím bodem), jinak vznikne nová výprava jen s poslem. Člověk je
  * pryč s výpravou (`away` `journey`), domů se vrátí s jejím `away-ends`. Nevyjde-li zápis výpravy,
  * vrátí se domů a zpráva jde po dnech cesty; skončí-li výprava dřív, než posel vyjde, je doma hned
- * a zprávu donese pošta v den `mail.day` (`strandedIntents`).
+ * a zprávu donese pošta v den `mail.day` (`strandedIntents`). Posel nese i zprávy vsi `tidings`
+ * (news.md – Pravidla 2; plán zpráv – Úloha 5) a doručí je se zprávou (`deliverMessages`).
  */
 export async function sendMessenger(
   deps: MessengerDeps,
   sender: VillageRecord,
   mail: VillageMail,
+  tidings: readonly TidingFact[] = [],
 ): Promise<MessengerSent> {
   const from = await placeOf(deps, sender);
   const target = await deps.villages.find(mail.villageId);
@@ -112,6 +115,7 @@ export async function sendMessenger(
   if (failed !== null) return failed;
   const recruit = picked.recruit!;
   const message: JourneyMail = { villageId: mail.villageId, ref: mail.ref, body: mail.body };
+  const carried = tidings.length > 0 ? { tidings: [...tidings] } : {};
   const startMs = realTimeOfMilliDay((picked.day! + 1) * 1000, deps.world);
   if (running && runningId !== null) {
     const tick = Math.max(tickOfMs(startMs, deps.world), running.tick) + INTENT_LEAD_TICKS;
@@ -120,6 +124,7 @@ export async function sendMessenger(
       recruit,
       to: toVillage,
       mail: message,
+      ...carried,
       // výprava skončí dřív, než posel vyjde – zprávu donese pošta (`strandedIntents`)
       postDay: mail.day,
       // posel jiné vsi než domov výpravy hráče (Úloha B9)
@@ -133,7 +138,7 @@ export async function sendMessenger(
       await deps.journeys.create(
         newMessengerJourney(
           { id: journeyId, seed: deps.seeds.nextSeed(), playerId, houseId, home, startMs },
-          { recruit, to: toVillage, mail: message },
+          { recruit, to: toVillage, mail: message, ...carried },
           deps.world,
         ),
         new Date(startMs),

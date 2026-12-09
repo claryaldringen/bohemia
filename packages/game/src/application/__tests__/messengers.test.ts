@@ -3,6 +3,7 @@ import { OFFICIAL_WORLD, realTimeOfMilliDay } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horseVillage } from '../../domain/village/__tests__/horse-fixtures';
 import type { VillageMail, VillageState } from '../../domain/village/types';
+import type { TidingFact } from '../../domain/world/tidings';
 import { newJourney, type CampaignMap, type JourneyState } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { tickOfMs } from '../../domain/war/ticks';
@@ -162,6 +163,44 @@ describe('posel pošty – skutečný člověk', () => {
     await deliverVillageMail(deps, w.lhota);
     expect(w.villages.inbox.events.filter((e) => e.villageId === w.brod)).toHaveLength(1);
     expect(await w.journeys.activeIn('pa', w.lhota)).toBeNull();
+  });
+});
+
+describe('posel nese zprávy vsi (news.md – Pravidla 2; plán zpráv – Úloha 5)', () => {
+  const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+
+  it('zprávy vsi a stopy přepadení na mapách cesty nese posel – doručí je se zprávou', async () => {
+    const w = await setup();
+    const day = w.villages.records.get(w.lhota)!.state.lastDay;
+    const mail: VillageMail = { ...readyMail(w), tidings: [vine], departDay: day };
+    outbox(w, mail);
+    const traces = [
+      { key: 'a', cell: { x: 1, y: 0 }, day: day - 10 },
+      { key: 'b', cell: { x: 3, y: 3 }, day: day - 10 },
+    ];
+    const deps = { ...w.deps, caravans: { raids: () => Promise.resolve(traces) } };
+    await deliverVillageMail(deps, w.lhota);
+    const party = (await messengerJourney(w)).parties[0]!;
+    expect(party.messenger?.tidings).toEqual([
+      vine,
+      { kind: 'raid', cell: { x: 1, y: 0 }, day: day - 10 },
+    ]);
+    // do schránky cílové vsi hned nic – zprávy jdou s poslem
+    expect(w.villages.inbox.events.filter((e) => e.villageId === w.brod)).toEqual([]);
+  });
+
+  it('posel jít nemůže – zprávy vsi jdou poštou se zprávou v týž den', async () => {
+    const w = await setup();
+    const day = w.villages.records.get(w.lhota)!.state.lastDay;
+    const mail: VillageMail = { ...readyMail(w), tidings: [vine], departDay: day };
+    outbox(w, mail);
+    const deps = { ...w.deps, messengers: { ...w.deps.messengers, settlements: noCell(w) } };
+    await deliverVillageMail(deps, w.lhota);
+    const events = w.villages.inbox.events.filter((e) => e.villageId === w.brod);
+    expect(events.map((e) => [e.day, e.body])).toEqual([
+      [mail.day, mail.body],
+      [mail.day, { kind: 'tidings', tidings: [vine], source: 'messenger' }],
+    ]);
   });
 });
 

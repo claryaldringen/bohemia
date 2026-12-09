@@ -19,6 +19,8 @@ import type {
   JourneyState,
 } from './journey-types';
 import { addHome, homeOf, memberKey } from './journey-homes';
+import type { NewVillageEvent } from '../village/core/inbox';
+import type { TidingFact } from '../world/tidings';
 
 // Posel je skutečný člověk na mapě (groups.md, bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný
 // člověk se zprávou“ a „A musí být vidět ve scéně“; plán 2026-12-06-groups – Úloha B15): skupina
@@ -33,6 +35,8 @@ export interface MessengerStart {
   recruit: JourneyRecruit;
   to: CampaignVillage;
   mail: JourneyMail;
+  /** Zprávy vsi, které posel nese (news.md – Pravidla 2); chybí – žádné. */
+  tidings?: TidingFact[];
 }
 
 /**
@@ -136,7 +140,34 @@ export function addMessenger(
 }
 
 function messengerOf(start: MessengerStart): NonNullable<JourneyParty['messenger']> {
-  return { to: structuredClone(start.to), mail: structuredClone(start.mail) };
+  return {
+    to: structuredClone(start.to),
+    mail: structuredClone(start.mail),
+    ...(start.tidings && start.tidings.length > 0
+      ? { tidings: structuredClone(start.tidings) }
+      : {}),
+  };
+}
+
+/**
+ * Zprávy vsi, které posel donesl se zprávou `mail` v den `day` (news.md – Pravidla 2; plán zpráv
+ * 2026-12-08 – Úloha 5): událost `tidings` se zdrojem `messenger` do schránky cílové vsi (`ref`
+ * `<ref zprávy>:tidings` – opakované doručení nic nezdvojí). Žádné – nic.
+ */
+export function messengerTidings(
+  mail: JourneyMail,
+  tidings: readonly TidingFact[] | undefined,
+  day: number,
+): NewVillageEvent[] {
+  if (!tidings || tidings.length === 0) return [];
+  return [
+    {
+      villageId: mail.villageId,
+      day,
+      ref: `${mail.ref}:tidings`,
+      body: { kind: 'tidings', tidings: structuredClone([...tidings]), source: 'messenger' },
+    },
+  ];
 }
 
 /** Tempo skupiny `party` vůči pochodu – posel se zprávou běží (travel.md – Pravidla 1). */
@@ -193,7 +224,7 @@ export function deliverMessages(s: JourneyState, out: TickOut): void {
     if (groups.length === 0 || !groups.every((g) => g.arrived && sameCell(g.cell, m.to.cell))) {
       continue;
     }
-    out.events.push({ ...m.mail, day: s.day });
+    out.events.push({ ...m.mail, day: s.day }, ...messengerTidings(m.mail, m.tidings, s.day));
     delete party.messenger;
     turnHome(s, party);
   }

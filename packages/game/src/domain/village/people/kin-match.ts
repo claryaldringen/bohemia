@@ -48,6 +48,7 @@ import type {
   Person,
   VillageState,
 } from '../types';
+import { carriedMail } from '../core/tidings';
 
 const DAYS_PER_YEAR = 365.25;
 
@@ -208,6 +209,8 @@ export function askKinDay(state: VillageState, day: number, storesFill: () => nu
       day: day + 1 + messengerDays(state, nearbyLeg(target), day + 1),
       ref: `${key}:ask`,
       body: { kind: 'kin-ask', ask },
+      // posel nese zprávy vsi (news.md – Pravidla 2)
+      ...carriedMail(state, day),
     });
   }
 }

@@ -2290,9 +2290,10 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   být vidět ve scéně“) – dotaz na kováře (`smith-ask`), dotaz na partnera (`kin-ask`) a ohlášení
   hotové zakázky (`order-ready`) nese člověk vsi po mapách; zpráva přijde, až dojde.
 - **Stav** – `JourneyParty.messenger` (`JourneyMessenger`): cílová ves `to` (`CampaignVillage` – dvorec
-  na její mapě), zpráva `mail` (`JourneyMail` = událost schránky bez dne), `caught` (napadený).
-  Příkaz `{ kind: 'messenger', recruit, to, mail }` – jen od majitele výpravy (pošta), hráč ho poslat
-  nemůže (`bodyOf` v `expedition.ts` ho nestaví).
+  na její mapě), zpráva `mail` (`JourneyMail` = událost schránky bez dne), `caught` (napadený),
+  zprávy vsi `tidings` (news.md – Pravidla 2; doručí je `messengerTidings` se zprávou – news.md
+  v docs/code – Posel). Příkaz `{ kind: 'messenger', recruit, to, mail, tidings? }` – jen od majitele
+  výpravy (pošta), hráč ho poslat nemůže (`bodyOf` v `expedition.ts` ho nestaví).
 - **Vznik** – `newMessengerJourney(input, start, clock)`: výprava se skupinou 0 o jednom člověku
   a rozkazem Jdi k dvorci cílové vsi; `addMessenger(s, command)` (krok – příkaz `messenger`): nová
   skupina a hlouček doma (id z `nextId`), týž rozkaz; člověk, který už ve výpravě je, nic.

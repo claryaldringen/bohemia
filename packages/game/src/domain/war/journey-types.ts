@@ -31,6 +31,7 @@ import type { HuntFight } from './hunt-fight';
 import type { Pos } from './march-grid';
 import type { JourneyPatrolSpot, PatrolSettings } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
+import type { TidingFact } from '../world/tidings';
 
 // Stav výpravy (expeditions.md; plán 2026-11-14 – Úloha 1; dřív výjezd vojvody – lord-control.md).
 // Výprava stojí vedle tažení – nemá válku ani cílovou ves – a sdílí s ním takty, pohyb po mapách
@@ -364,6 +365,11 @@ export interface JourneyParty {
 export interface JourneyMessenger {
   to: CampaignVillage;
   mail: JourneyMail;
+  /**
+   * Zprávy vsi, které posel nese (news.md – Pravidla 2; plán zpráv 2026-12-08 – Úloha 5) – doručí
+   * je se zprávou (`messengerTidings`). Chybí – žádné.
+   */
+  tidings?: TidingFact[];
   caught?: true;
 }
 
@@ -1027,6 +1033,8 @@ export type JourneyCommand =
       recruit: JourneyRecruit;
       to: CampaignVillage;
       mail: JourneyMail;
+      /** Zprávy vsi, které posel nese (`JourneyMessenger.tidings`); chybí – žádné. */
+      tidings?: TidingFact[];
       /** Ves posla, je-li jiná než `home` výpravy (Úloha B9). */
       home?: CampaignVillage;
       /**

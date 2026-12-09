@@ -15,6 +15,7 @@ import type {
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
 import { TRAVEL } from '../../world/rules-travel';
+import type { TidingFact } from '../../world/tidings';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
 
 // Posel je skutečný člověk na mapě (groups.md, bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný
@@ -264,6 +265,61 @@ describe('posel – skutečný člověk na mapě', () => {
     const foreign = { ...command(end + 40, 2, late), byPlayer: 'p2' };
     const other = stepJourney(start, end, [foreign], worldOf());
     expect(other.villageEvents.some((e) => e.ref === 'pozdě')).toBe(false);
+  });
+
+  it('posel donese i zprávy vsi – událost `tidings` se zprávou (news.md – Pravidla 2)', () => {
+    const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+    const start = newMessengerJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: HOME,
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      { recruit: recruit(2), to: BROD, mail: MAIL, tidings: [vine] },
+      clock,
+    );
+    const r = walk(start, LAUNCH + 3000);
+    const mail = r.events.find((e) => e.ref === MAIL.ref)!;
+    expect(r.events.filter((e) => e.ref === `${MAIL.ref}:tidings`)).toEqual([
+      {
+        villageId: 'brod',
+        day: mail.day,
+        ref: `${MAIL.ref}:tidings`,
+        body: { kind: 'tidings', tidings: [vine], source: 'messenger' },
+      },
+    ]);
+    // výprava skončí dřív, než posel vyjde – zprávy jdou poštou se zprávou
+    const empty = newJourney(
+      {
+        id: 'j2',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: HOME,
+        recruits: [],
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      clock,
+    );
+    const end = stepJourney(empty, LAUNCH + 5000, [], worldOf()).state.tick;
+    const late: JourneyCommand = {
+      kind: 'messenger',
+      recruit: recruit(3),
+      to: BROD,
+      mail: { ...MAIL, ref: 'pozdě' },
+      tidings: [vine],
+      postDay: 900,
+    };
+    const stranded = stepJourney(empty, end, [command(end + 40, 1, late)], worldOf());
+    expect(stranded.villageEvents).toContainEqual({
+      villageId: 'brod',
+      day: 900,
+      ref: 'pozdě:tidings',
+      body: { kind: 'tidings', tidings: [vine], source: 'messenger' },
+    });
   });
 
   it('vcelku = po kouscích', () => {

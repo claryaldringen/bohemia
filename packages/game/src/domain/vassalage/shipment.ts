@@ -60,6 +60,7 @@ import {
   landShipmentDays,
   landTransportLimit,
 } from './transport';
+import { hearTidings, tidingsToCarry } from '../village/core/tidings';
 
 // Zásilky mezi vsemi různých hráčů (vassalage.md – Doprava a cílová ves, Lidé a robota; plán
 // 2026-11-03 – rozhodnutí 10). Odesílatel: zboží a lidé ze vsi zmizí hned a ves pošle výpravu
@@ -477,6 +478,10 @@ export function dispatchShipment(
     cattle: { ...bundle.cattle },
     horses,
     groups: groups.map((g) => ({ kind: g.kind, people: structuredClone(g.people) })),
+    // nosiči nesou zprávy vsi tam a zpět (news.md – Pravidla 2)
+    ...(next.tidings === undefined
+      ? {}
+      : { tidings: tidingsToCarry(next, day), returnDays: roundTrip - arrive }),
   };
   // mýto hlídkám na cestě tam i zpět zaplatí ves při odeslání (patrols.md – Rozhodnutí plánu 7)
   payRouteTolls(next, body.key, day, toll?.tollPaid ?? []);
@@ -492,6 +497,31 @@ export function dispatchShipment(
     back: { people: porters, carts, cattle: 0, horses: 0 },
   };
   return { ok: true, state: next, body, arrivesDay: day + arrive, legs, party };
+}
+
+/**
+ * Zprávy nosičů zásilky (news.md – Pravidla 2; plán zpráv 2026-12-08 – Úloha 5; mutuje stav): ves
+ * slyší, co nosiči nesou (`shipment`), a nosičům domů dá, co sama zná v den příchodu – do odchozí
+ * schránky odesílateli na den příchodu + `returnDays` (`ref` `<klíč zásilky>:tidings`; pošta přidá
+ * stopy přepadení na cestě zpět). Vrácená zásilka nosiče domů nevede – nic zpět; ves mimo zprávy
+ * (testy) nic nedá.
+ */
+function shipmentTidings(state: VillageState, day: number, body: ShipmentBody): void {
+  if (
+    body.returnDays !== undefined &&
+    !body.returned &&
+    body.fromVillageId !== '' &&
+    state.tidings !== undefined
+  ) {
+    (state.outbox ??= []).push({
+      villageId: body.fromVillageId,
+      day: day + body.returnDays,
+      ref: `${body.key}:tidings`,
+      body: { kind: 'tidings', tidings: tidingsToCarry(state, day), source: 'shipment' },
+      departDay: day,
+    });
+  }
+  if (body.tidings !== undefined) hearTidings(state, body.tidings, day, 'shipment');
 }
 
 /** Skupina lidí zásilky → lidé jako zboží (`restorePeople` – dům podle `newcomerHome`). */
@@ -546,6 +576,7 @@ export function receiveShipment(
     for (const good of CATTLE_GOODS) addCattle(state, good, body.cattle[good], day);
   }
   addHorses(state, body.horses, day);
+  shipmentTidings(state, day, body);
   const events: ChronicleEvent[] = [];
   const taken = new Set(state.people.map((p) => p.id));
   for (const group of body.groups) {

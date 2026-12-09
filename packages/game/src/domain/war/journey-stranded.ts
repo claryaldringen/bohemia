@@ -1,6 +1,7 @@
 import type { TickOut } from './campaign-tick';
 import type { JourneyIntent, JourneyState } from './journey-types';
 import { commandOf } from './journey-upgrade';
+import { messengerTidings } from './journey-messenger';
 
 /**
  * Záměry posla (`messenger` – `sendMessenger`) a svolaných mužů (`muster` – `musterMen`), na které
@@ -46,7 +47,12 @@ export function strandedIntents(
       });
     }
     if (command.kind === 'messenger') {
-      out.events.push({ ...command.mail, day: Math.max(command.postDay ?? day, day) });
+      const postDay = Math.max(command.postDay ?? day, day);
+      // zprávy vsi jdou poštou se zprávou (news.md – Pravidla 2)
+      out.events.push(
+        { ...command.mail, day: postDay },
+        ...messengerTidings(command.mail, command.tidings, postDay),
+      );
     }
   }
 }

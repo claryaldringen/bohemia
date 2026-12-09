@@ -17,6 +17,10 @@ import type { TravelLegPlan } from '../domain/world/travel-legs';
 import { plagueNewsMail } from '../domain/village/disasters/plague-news';
 import { sameCell } from '../domain/village/people/world-grid';
 import { ringCells } from '../domain/world/placement';
+import { TIDINGS, type TidingFact, type TidingSource } from '../domain/world';
+import type { GridCell } from '../domain/village/people/world-grid';
+import { withRouteRaids, type CaravanRaidTrace } from './caravan-raids';
+import type { CaravanRepository } from './caravans';
 import type { SettledMail } from './inbox';
 import { isIsolated, type Settlement, type SettlementRepository } from './settlements';
 import { queueCaptiveOut } from './captive-out';
@@ -40,7 +44,10 @@ import type { VillageRecord, VillageRepository, VillageStamp } from './villages'
 // (`plague-news`, plán nákaz 2026-12-04, Rozhodnutí plánu 10) pošta rozešle do všech živých vsí do
 // `PLAGUE.newsMaps` map (`newsRecipients`); konec moru vsi, jejíž sídlo jde do archivu, rozešle
 // hned před archivem (`announcePlagueEnd`). Nohy cesty (`travel-leg` – plán 2026-12-05-travel-tempo,
-// Úloha 5) pošta zapíše do registru cest (`recordMailLegs`), do schránky cílové vsi nejdou.
+// Úloha 5) pošta zapíše do registru cest (`recordMailLegs`), do schránky cílové vsi nejdou. Zprávy
+// (news.md – Pravidla 1–2; plán zpráv 2026-12-08 – Úloha 5): výprava na trh a posel nesou zprávy
+// své vsi ze dne odchodu (`VillageMail.tidings`) – pošta je s přepadeními ze stop na cestě doručí
+// příjemci událostí `tidings` (`<ref>:tidings`), posel je nese s sebou (`sendMessenger`).
 
 /**
  * Kolikrát se zkusí smazat doručené z odchozí schránky při souběžné změně vsi – technická mez, ne
@@ -74,6 +81,11 @@ export interface VillageMailDeps {
    * (`isQuery`) nese posel ve výpravě vsi. Bez něj (testy, místa bez výprav) jdou po dnech cesty.
    */
   messengers?: MessengerDeps;
+  /**
+   * Stopy přepadení karavan (`raids` – news.md – Přepadení karavany, bod 2): nositel zpráv vidí stopy
+   * na mapách cesty. Bez nich (testy) zprávy bez stop.
+   */
+  caravans?: Partial<Pick<CaravanRepository, 'raids'>>;
 }
 
 /**
@@ -227,12 +239,119 @@ function withSender(mail: VillageMail, sender: string): VillageMail {
   return { ...mail, body: { ...body, from: sender } };
 }
 
-/** Zapíše zprávu do schránky cílové vsi; true = zapsaná (ne duplicita téhož `ref`). */
+/**
+ * Zapíše zprávu do schránky cílové vsi (bez zpráv nositele – ty jdou zvlášť, `postTidings`); true =
+ * zapsaná (ne duplicita téhož `ref`).
+ */
 async function post(
   deps: { villages: Pick<VillageRepository, 'inbox'> },
   mail: VillageMail,
 ): Promise<boolean> {
-  return (await deps.villages.inbox.post(mail)) !== null;
+  const { villageId, day, ref, body } = mail;
+  return (await deps.villages.inbox.post({ villageId, day, ref, body })) !== null;
+}
+
+/**
+ * Kdo zprávy nese – slovo v kronice (news.md – Pravidla 2): výprava na trh (i lidé zpět
+ * k hostiteli), posel s dotazem nebo ohlášením, u zprávy `tidings` její nositel. null – zpráva
+ * lidi nenese (mýto, nohy cest…).
+ */
+function carrierOf(mail: VillageMail): TidingSource | null {
+  switch (mail.body.kind) {
+    case 'market-arrive':
+    case 'market-result':
+    case 'stranded-people':
+      return 'trip';
+    case 'smith-ask':
+    case 'kin-ask':
+    case 'order-ready':
+      return 'messenger';
+    case 'tidings':
+      return mail.body.source;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Stopy přepadení a políčka vsí na mapě světa pro zprávy nositelů jednoho doručení – načtené
+ * nejvýš jednou (stopy od nejstaršího potřebného dne).
+ */
+interface RouteLookup {
+  traces(fromDay: number): Promise<readonly CaravanRaidTrace[]>;
+  /** Políčko vsi na mapě světa; odříznutá ves, ves bez sídla nebo bez políčka – null. */
+  cellOf(villageId: string): Promise<GridCell | null>;
+}
+
+function routeLookup(deps: VillageMailDeps): RouteLookup {
+  let traces: Promise<readonly CaravanRaidTrace[]> | null = null;
+  let tracesFrom = Infinity;
+  const cells = new Map<string, Promise<GridCell | null>>();
+  const cellOf = async (villageId: string): Promise<GridCell | null> => {
+    const [stamp] = await deps.villages.stampsOfVillages([villageId]);
+    const settlement = stamp ? await deps.settlements.find(stamp.settlementId) : null;
+    if (!settlement || isIsolated(settlement) || !settlement.worldCell) return null;
+    return { x: settlement.worldCell.x, y: settlement.worldCell.y };
+  };
+  return {
+    traces: (fromDay) => {
+      const caravans = deps.caravans;
+      if (!caravans?.raids) return Promise.resolve([]);
+      if (traces === null || fromDay < tracesFrom) {
+        tracesFrom = fromDay;
+        traces = caravans.raids(fromDay);
+      }
+      return traces;
+    },
+    cellOf: (villageId) => {
+      let cell = cells.get(villageId);
+      if (!cell) cells.set(villageId, (cell = cellOf(villageId)));
+      return cell;
+    },
+  };
+}
+
+/**
+ * Zprávy, které nositel zprávy `mail` nese ze vsi `fromId` do vsi `toId` (news.md – Pravidla 1–2;
+ * plán zpráv – Úloha 5): zprávy vsi ze dne odchodu (`VillageMail.tidings`, u zprávy `tidings` její
+ * tělo) a přepadení ze stop na mapách cesty platná v den odchodu (`departDay` – `withRouteRaids`).
+ * Ves bez místa na mapě světa – jen zprávy vsi. Zpráva bez zpráv (ves mimo zprávy, řádek z doby
+ * před změnou) – null.
+ */
+async function carriedFacts(
+  lookup: RouteLookup,
+  mail: VillageMail,
+  fromId: string,
+  toId: string,
+): Promise<TidingFact[] | null> {
+  const own = mail.body.kind === 'tidings' ? mail.body.tidings : mail.tidings;
+  if (own === undefined) return null;
+  const from = await lookup.cellOf(fromId);
+  const to = from ? await lookup.cellOf(toId) : null;
+  if (!from || !to) return [...own];
+  const day = mail.departDay ?? mail.day;
+  return withRouteRaids(own, await lookup.traces(day - TIDINGS.raidDays), from, to, day);
+}
+
+/**
+ * Zprávy nositele `facts` příjemci zprávy `mail` – událost `tidings` na den zprávy se zdrojem
+ * `source` (`ref` `<ref zprávy>:tidings`, zpráva `tidings` sama pod svým `ref` – opakované
+ * doručení nic nezdvojí). Nic – nic. true = zapsaná.
+ */
+async function postTidings(
+  deps: { villages: Pick<VillageRepository, 'inbox'> },
+  mail: VillageMail,
+  facts: readonly TidingFact[] | null,
+  source: TidingSource,
+): Promise<boolean> {
+  if (!facts || facts.length === 0) return false;
+  const event = {
+    villageId: mail.villageId,
+    day: mail.day,
+    ref: mail.body.kind === 'tidings' ? mail.ref : `${mail.ref}:tidings`,
+    body: { kind: 'tidings' as const, tidings: [...facts], source },
+  };
+  return (await deps.villages.inbox.post(event)) !== null;
 }
 
 /** Zpráva bez cíle (prázdné `villageId`) – zprávu o moru pošta rozešle (`newsRecipients`). */
@@ -398,6 +517,7 @@ export async function deliverVillageMail(
     const known = new Set(stamps.map((s) => s.id));
     const gone = await goneTargets(deps, outbox, stamps);
     let recipients: NewsRecipient[] | undefined;
+    const lookup = routeLookup(deps);
     for (const mail of outbox) {
       if (mail.body.kind === 'travel-leg') {
         const target = stamps.find((s) => s.id === mail.villageId);
@@ -426,7 +546,18 @@ export async function deliverVillageMail(
         const home = known.has(mail.villageId) ? await deps.villages.find(mail.villageId) : null;
         const used = home !== null && awaitedTrip(home.state, result.key) === null;
         const back = strandedMail(villageId, mail.ref, mail.day, result);
-        if (!used && !sleeps(village) && (await post(deps, back))) written++;
+        if (!used && !sleeps(village)) {
+          if (await post(deps, back)) written++;
+          // lidé zpět k hostiteli nesou, co nesli domů (news.md – Pravidla 1)
+          const facts = await carriedFacts(lookup, mail, villageId, mail.villageId);
+          await postTidings(deps, back, facts, 'trip');
+        }
+      } else if (mail.body.kind === 'tidings') {
+        // nosiči zásilky domů – zprávy vsi se stopami na cestě zpět (`receiveShipment`)
+        const facts = known.has(mail.villageId)
+          ? await carriedFacts(lookup, mail, villageId, mail.villageId)
+          : null;
+        if (await postTidings(deps, mail, facts, mail.body.source)) written++;
       } else if (!known.has(mail.villageId)) {
         if (mail.body.kind === 'market-arrive') {
           const { arrival } = mail.body;
@@ -437,21 +568,35 @@ export async function deliverVillageMail(
         }
         // výsledek bez lidí a mincí a ostatní zprávy do zmizelé vsi se zahodí
       } else if (deps.messengers && isQuery(mail) && !gone.has(mail.villageId)) {
-        // posel běží po mapách – zpráva přijde s ním; nemá-li ves koho poslat, nejde
-        const sent = await sendMessenger(deps.messengers, village, mail);
+        // posel běží po mapách – zpráva i zprávy vsi přijdou s ním; nemá-li ves koho poslat, nejde
+        const facts = await carriedFacts(lookup, mail, villageId, mail.villageId);
+        const sent = await sendMessenger(deps.messengers, village, mail, facts ?? []);
         if (sent === 'sent') written++;
-        else if (sent === 'unreachable' && (await post(deps, mail))) written++;
+        else if (sent === 'unreachable') {
+          if (await post(deps, mail)) written++;
+          await postTidings(deps, mail, facts, 'messenger');
+        }
       } else if (!(isQuery(mail) && gone.has(mail.villageId))) {
         if (await post(deps, withSender(mail, villageId))) written++;
+        const source = carrierOf(mail);
+        if (source !== null) {
+          const facts = await carriedFacts(lookup, mail, villageId, mail.villageId);
+          await postTidings(deps, mail, facts, source);
+        }
       }
     }
     const saved = await dropDelivered(deps, villageId, outbox);
     if (!saved) return written; // ves mezitím zmizela
     village = saved;
   }
+  const lookup = routeLookup(deps);
   for (const trip of overdueTrips(village.state)) {
     const mail = await overdueResult(deps, village, trip, outbox);
-    if (mail && (await post(deps, mail))) written++;
+    if (!mail) continue;
+    if (await post(deps, mail)) written++;
+    // výsledek z odchozí schránky hostitele nese jeho zprávy (vrácená výprava nic)
+    const facts = await carriedFacts(lookup, mail, trip.villageId, villageId);
+    await postTidings(deps, mail, facts, 'trip');
   }
   return written;
 }

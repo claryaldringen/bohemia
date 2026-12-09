@@ -5,6 +5,7 @@
 import type { RiverPath } from '../../world/skeleton/river-path';
 import type { RouteFord } from '../../world/route-floods';
 import type { TravelLegPlan } from '../../world/travel-legs';
+import type { TidingFact, TidingSource } from '../../world/tidings';
 import type { RoutePatrols } from '../../war/patrol-route';
 import type { GridCell } from '../people/world-grid';
 import type { PlagueNews } from './types-contagion';
@@ -722,7 +723,15 @@ export type MarketMailBody =
    * ves věznitele (`away.hostVillageId`, `ref` `captive-died:<klíč zajetí>`); ves věznitele ho přestane
    * vést a živit (`releasePrisoner`) a pošta ho odebere i z výpravy věznitele (`captive-out`).
    */
-  | { kind: 'captive-died'; prisonerId: string };
+  | { kind: 'captive-died'; prisonerId: string }
+  /**
+   * Nositel přinesl vsi zprávy (news.md – Pravidla; plán zpráv 2026-12-08 – Úloha 1): novinky,
+   * přepadení karavan a mor v cizích vsích, které zná `source` (kupci, výprava, posel, nosiči
+   * zásilky…); `ref` odvozený od nositele – opakované doručení nic nezdvojí (`hearTidings`).
+   * V odchozí schránce ji píše ves, která zásilku přijala – nosiči ponesou domů, co ves zná
+   * (`receiveShipment`, Úloha 5); pošta k ní přidá přepadení ze stop na cestě.
+   */
+  | { kind: 'tidings'; tidings: TidingFact[]; source: TidingSource };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`
@@ -734,6 +743,15 @@ export interface VillageMail {
   day: number;
   ref: string;
   body: MarketMailBody;
+  /**
+   * Zprávy vsi, které nositel zprávy nese (news.md – Pravidla 1–2; plán zpráv 2026-12-08 – Úloha 5):
+   * co ves znala v den odchodu `departDay` (`carriedMail`). Pošta je cílové vsi doručí zvláštní
+   * událostí `tidings` (`ref` `<ref zprávy>:tidings`) s přepadeními ze stop na cestě; posel je nese
+   * s sebou. Chybí – ves mimo zprávy (testy, kalibrace) nebo zpráva z doby před změnou: nic.
+   */
+  tidings?: TidingFact[];
+  /** Den odchodu nositele – stopy přepadení na cestě platné v ten den (jen se `tidings`). */
+  departDay?: number;
 }
 
 /**

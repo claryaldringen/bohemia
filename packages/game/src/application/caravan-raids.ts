@@ -10,6 +10,8 @@ import {
   type CaravanWorldView,
   type TidingFact,
 } from '../domain/world';
+import { cellsToward } from '../domain/world/description/report';
+import { tidingKey } from '../domain/world/tidings';
 import type { CaravanHold } from './caravan-presence';
 import type { CaravanMapRow, MerchantCaravan } from './caravans';
 
@@ -116,6 +118,29 @@ export function raidTracesOn(
       raidValid(t.day, day) &&
       (t.at === undefined || path === null || distanceToPath(path, t.at) <= TIDINGS.traceReachM),
   );
+}
+
+/**
+ * Zprávy nositele `known` a přepadení ze stop na mapách cesty z `from` do `to` (`cellsToward` – bez
+ * výchozí mapy, s cílovou), které ve dni odchodu `day` platí (news.md – Přepadení karavany, bod 2;
+ * plán zpráv – Úloha 5): výprava na trh, posel i zásilka jdou mezi vsemi bez cesty po mapě –
+ * `raidTracesOn` s `path` null (celá mapa, Úloha 4). Přepadení, které nositel už zná, se nepřidá.
+ */
+export function withRouteRaids(
+  known: readonly TidingFact[],
+  traces: readonly CaravanRaidTrace[],
+  from: GridCell,
+  to: GridCell,
+  day: number,
+): TidingFact[] {
+  const facts = new Map(known.map((f) => [tidingKey(f), f] as const));
+  for (const cell of cellsToward(from, to)) {
+    for (const trace of raidTracesOn(traces, cell, day)) {
+      const fact = raidFact(trace);
+      if (!facts.has(tidingKey(fact))) facts.set(tidingKey(fact), fact);
+    }
+  }
+  return [...facts.values()];
 }
 
 /** Mapy cesty od `from` do `to` po krocích mřížkou v 8 směrech (napřed šikmo) – obě včetně. */

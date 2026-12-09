@@ -10,7 +10,7 @@ import {
   type TidingSource,
 } from '../../world/tidings';
 import { DISCOVERIES } from '../../world/rules-discoveries';
-import type { VillageState } from '../types';
+import type { VillageMail, VillageState } from '../types';
 import { knowsDiscovery } from './discoveries';
 
 /**
@@ -48,4 +48,18 @@ export function hearTidings(
  */
 export function tidingsToCarry(state: Pick<VillageState, 'tidings'>, day: number): TidingFact[] {
   return carriedTidings(state.tidings, day);
+}
+
+/**
+ * Co nese nositel odchozí zprávy vsi (`VillageMail.tidings` – news.md – Pravidla 1–2; plán zpráv –
+ * Úloha 5): výprava na trh tam i zpět, posel s dotazem nebo ohlášením – zprávy, které ves zná
+ * v den odchodu `day` (`tidingsToCarry`), a ten den (stopy přepadení na cestě – pošta). Ves bez
+ * zpráv (testy, kalibrace) nic – zpráva je jako před změnou.
+ */
+export function carriedMail(
+  state: Pick<VillageState, 'tidings'>,
+  day: number,
+): Pick<VillageMail, 'tidings' | 'departDay'> {
+  if (state.tidings === undefined) return {};
+  return { tidings: tidingsToCarry(state, day), departDay: day };
 }

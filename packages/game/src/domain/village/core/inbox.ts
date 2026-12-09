@@ -67,7 +67,7 @@ import { caravanMerchantsArrive, caravanTurned, tollPaid, tollSpent } from '../t
 import { receiveStranded } from '../trade/market-people';
 import { applyMarketResult } from '../trade/market-trip';
 import { applyNearby } from '../trade/nearby';
-import type { TidingFact, TidingSource } from '../../world/tidings';
+import type { TidingFact } from '../../world/tidings';
 import { hearTidings } from './tidings';
 import { noteRaidTraces } from './raid-traces';
 import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
@@ -456,12 +456,6 @@ export type VillageEventBody =
    * nad pojistku (`grainForTravelKg`) – dvě výpravy v jednom dni tak dohromady nevezmou víc.
    */
   | { kind: 'journey-food'; journeyId: string; kg: number; spare?: true }
-  /**
-   * Nositel přinesl vsi zprávy (news.md – Pravidla; plán zpráv 2026-12-08 – Úloha 1): novinky,
-   * přepadení karavan a mor v cizích vsích, které zná `source` (kupci, výprava, posel…); `ref`
-   * odvozený od nositele – opakované doručení nic nezdvojí (`hearTidings`).
-   */
-  | { kind: 'tidings'; tidings: TidingFact[]; source: TidingSource }
   /**
    * Stopy přepadení karavany na mapě vsi (news.md – Přepadení karavany, bod 2; Martin 8. 12. 2026;
    * zapisuje svět karavan `stepCaravans` s `ref` `raid:<klíč>:<ves>` na den přepadení): zpráva

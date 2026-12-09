@@ -30,6 +30,7 @@ import type { PatrolRepository } from './patrols';
 import { crossesIsolation, placeOf, settlementCell, stepToward, sleeps } from './shipments';
 import { updateLivingVillage, VILLAGE_TRAVELLING } from './update-village';
 import { deliverVillageMailSafely, type VillageMailDeps } from './village-mail';
+import type { CaravanRepository } from './caravans';
 import { recordTripReports, type TravelReportDeps } from './world-reports';
 import type { VillageRecord } from './villages';
 
@@ -43,10 +44,11 @@ export const MARKET_GONE = 'Ta ves už nestojí.';
 /**
  * Co potřebuje přehled a odeslání – `MarketDeps` skládá web z `gameDeps()`. `worldSeed` – řeky
  * kostry k vsím přehledu (výprava člunem, `MarketTarget.river`); chybí (testy) – jen po zemi.
- * `caravans` – fakta map cesty (`crossingsOfRoutes` – travel.md, Pravidla 1); chybí (testy) –
- * typické mapy.
+ * `caravans` – fakta map cesty (`crossingsOfRoutes` – travel.md, Pravidla 1) a stopy přepadení
+ * pro zprávy pošty (`VillageMailDeps`); chybí (testy) – typické mapy, zprávy bez stop.
  */
 export interface MarketDeps extends VillageMailDeps, TravelReportDeps, RouteMapDeps {
+  caravans?: Pick<CaravanRepository, 'mapsOn'> & Partial<Pick<CaravanRepository, 'raids'>>;
   settlements: Pick<SettlementRepository, 'find' | 'listActive' | 'holderAt'>;
   houses: Pick<HouseRepository, 'activeOf'>;
   knowledge: Pick<KnowledgeRepository, 'knownCellsOf' | 'of'>;

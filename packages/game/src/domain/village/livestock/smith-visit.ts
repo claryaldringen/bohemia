@@ -24,6 +24,7 @@ import type {
 import { planShoeing } from './horse-shoeing';
 import { shoeingDue } from './horse-shoeing-term';
 import { ridingHorses } from './horses';
+import { carriedMail } from '../core/tidings';
 
 // Kovář souseda ke koním (markets.md – Rozhodnutí plánu 3, bod 9; Martin 26. 10. 2026: „kovář
 // z jiné vsi, ale bude to násobně dražší, protože musí přijít“ – „musí fyzicky dojít do té
@@ -110,6 +111,8 @@ export function askSmithDay(state: VillageState, day: number): void {
     day: askDay,
     ref: smithAskRef(key),
     body: { kind: 'smith-ask', ask },
+    // posel nese zprávy vsi (news.md – Pravidla 2)
+    ...carriedMail(state, day),
   });
   state.shoeing.asked = {
     key,

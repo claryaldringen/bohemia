@@ -41,6 +41,9 @@ import {
 } from './nearby';
 import type { PatrolRepository } from './patrols';
 import { deliverVillageMailSafely } from './village-mail';
+import { TIDINGS } from '../domain/world/rules-tidings';
+import { withRouteRaids } from './caravan-raids';
+import type { CaravanRepository } from './caravans';
 import type { PlayerLock } from './locks';
 import type { HouseRepository } from './houses';
 import { recordTripReports, type TravelReportDeps } from './world-reports';
@@ -117,6 +120,12 @@ export interface ShipmentRepository {
 
 export interface ShipmentDeps extends TravelReportDeps, RouteMapDeps {
   shipments: ShipmentRepository;
+  /**
+   * Fakta map cesty (`RouteMapDeps`) a stopy přepadení karavan (`raids` – nosiči zásilky vidí stopy
+   * na mapách cesty a nesou zprávu dál; news.md – Přepadení karavany, bod 2). Bez stop – zprávy
+   * odesílatele bez nich.
+   */
+  caravans?: Pick<CaravanRepository, 'mapsOn'> & Partial<Pick<CaravanRepository, 'raids'>>;
   /**
    * Rod odesílatele pro zprávy o mapách cesty (plán 2026-12-04 – Úloha 6); bez něj (a bez
    * `worldReports` a `worldDirectory`) se zprávy nepíšou.
@@ -398,7 +407,7 @@ export async function sendShipmentLocked(
     const { record } = await deps.shipments.reserve({
       fromVillageId: from!.id,
       toVillageId: to!.id,
-      body: sent.body,
+      body: await withShipmentRaids(deps, sent.body, fromPlace, toPlace, input.today),
       purpose: input.purpose,
       refId: input.refId,
       sentDay: input.today,
@@ -455,6 +464,24 @@ export async function sendShipmentLocked(
     };
   }
   return { ok: false, reason: SHIPMENT_RACE };
+}
+
+/**
+ * Nosiči zásilky nesou i přepadení ze stop na mapách cesty platná v den odeslání `day` (news.md –
+ * Přepadení karavany, bod 2; plán zpráv – Úloha 5; `withRouteRaids`). Zásilka bez zpráv
+ * (odesílatel mimo zprávy), odříznutý rod nebo bez stop – beze změny.
+ */
+async function withShipmentRaids(
+  deps: Pick<ShipmentDeps, 'caravans'>,
+  body: ShipmentBody,
+  from: ShipmentPlace,
+  to: ShipmentPlace,
+  day: number,
+): Promise<ShipmentBody> {
+  const raids = deps.caravans?.raids;
+  if (body.tidings === undefined || !raids || from.isolated || to.isolated) return body;
+  const traces = await raids.call(deps.caravans, day - TIDINGS.raidDays);
+  return { ...body, tidings: withRouteRaids(body.tidings, traces, from.cell, to.cell, day) };
 }
 
 function doneResult(record: ShipmentRecord): SendShipmentResult {

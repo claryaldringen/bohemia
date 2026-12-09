@@ -7,6 +7,7 @@ import type { MarketTrip } from './types-market';
 import type { Person, Sex } from './types-people';
 import type { Direction8 } from './types-state';
 import type { TravelLeg } from '../../world/travel-tempo';
+import type { TidingFact } from '../../world/tidings';
 
 /**
  * Dobytek v obchodu (trade.md – Dobytek ve třech druzích; Martin 20. 10. 2026: „s dobytkem by také
@@ -353,6 +354,17 @@ export interface ShipmentBody {
   horses: TradedHorse[];
   /** Skupiny lidí s původními údaji (id patří vsi odesílatele). */
   groups: ShipmentGroup[];
+  /**
+   * Zprávy, které nosiči nesou (news.md – Pravidla 2; plán zpráv 2026-12-08 – Úloha 5): co
+   * odesílatel znal v den odeslání a přepadení ze stop na cestě. Chybí – odesílatel mimo zprávy
+   * nebo zásilka z doby před změnou.
+   */
+  tidings?: TidingFact[];
+  /**
+   * Dny cesty nosičů zpět (`dispatchShipment`) – cílová ves jim dá své zprávy domů
+   * (`receiveShipment`); chybí – zprávy jdou jen tam.
+   */
+  returnDays?: number;
 }
 
 /** Skupina lidí v zásilce – rodina, nebo svobodný muž či žena. */

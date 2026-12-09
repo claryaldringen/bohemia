@@ -2,6 +2,7 @@ import { dateOfDayIndex, dayIndexOf } from '../domain/calendar';
 import { NEGOTIATION } from '../domain/negotiation';
 import { ABSENT_VASSAL } from '../domain/vassalage/rules-absence';
 import { messengerDays, type PersonRef } from '../domain/village';
+import { tidingsToCarry } from '../domain/village/core/tidings';
 import type { Person, VillageMail } from '../domain/village/types';
 import {
   countsRiders,
@@ -422,9 +423,19 @@ async function carry(
     ref: a.key,
     body: { kind: 'summons', vassalageId: a.vassalageId, key: a.key },
   };
-  const sent = await sendMessenger(deps.messengers, from, mail);
+  // posel nese zprávy vsi pána (news.md – Pravidla 2; plán zpráv – Úloha 5)
+  const tidings = tidingsToCarry(from.state, a.today);
+  const sent = await sendMessenger(deps.messengers, from, mail, tidings);
   if (sent === 'sent') return { kind: 'messenger' };
   if (sent === 'nobody') return { kind: 'nobody' };
+  if (tidings.length > 0) {
+    await deps.villages.inbox.post({
+      villageId: a.toVillageId,
+      day: arrivesDay,
+      ref: `${a.key}:tidings`,
+      body: { kind: 'tidings', tidings, source: 'messenger' },
+    });
+  }
   return { kind: 'days', arrivesDay };
 }
 

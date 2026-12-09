@@ -32,6 +32,7 @@ import { priceOf } from './market-prices';
 import { craftOffer } from './market-stance';
 import { messengerDays } from './market-trip';
 import { nearbyLeg } from './nearby';
+import { carriedMail } from '../core/tidings';
 
 /** Tolerance proti chybám desetinných čísel (kg, kusy). */
 const EPSILON = 1e-9;
@@ -283,6 +284,8 @@ export function fillOrders(state: VillageState, day: number): void {
       villageId: order.villageId,
       day: day + 1 + messengerDays(state, buyer ? nearbyLeg(buyer) : { cells: 1 }, day + 1),
       ref: orderReadyRef(nearby.self.villageId, order),
+      // posel nese zprávy vsi (news.md – Pravidla 2)
+      ...carriedMail(state, day),
       body: {
         kind: 'order-ready',
         ready: {

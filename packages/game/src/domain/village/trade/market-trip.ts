@@ -106,6 +106,7 @@ import { emigrantList } from './people-trade';
 import { addGood, addMarketCarts, expeditionLaborNeed, takeCarts, villageGoodStock } from './trade';
 import { boatLegDays, homeTravelStages } from './travel-stages';
 import { villageReport } from './village-report';
+import { carriedMail } from '../core/tidings';
 
 const EPSILON = 1e-9;
 
@@ -997,6 +998,8 @@ function departPlanned(
     villageId: target.villageId,
     day: plan.arriveDay,
     ref: marketArrivalRef(key),
+    // výprava nese zprávy vsi ze dne odjezdu (news.md – Pravidla 1–2)
+    ...carriedMail(next, plan.departDay),
     body: {
       kind: 'market-arrive',
       arrival: {

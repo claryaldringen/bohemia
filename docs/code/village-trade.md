@@ -633,6 +633,10 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     vsi (`sendMessenger`, `VillageMailDeps.messengers`) a do schránky cíle přijdou, až dojde; nemá-li
     ves koho poslat, zpráva nejde; ves bez místa na mapě světa jako dřív po dnech cesty. Podrobnosti
     journey.md – Posel.
+  - **Zprávy** (news.md – Pravidla 1–2; plán zpráv 2026-12-08 – Úloha 5): příjezd, výsledek trhu,
+    dotazy a ohlášení nesou zprávy vsi ze dne odchodu (`VillageMail.tidings`) – pošta je příjemci
+    doručí událostí `tidings` (`<ref>:tidings`) se stopami přepadení na cestě, posel je nese s sebou.
+    Podrobnosti [news.md](news.md) – Pošta, Posel.
   - **Nohy do registru cest** (`travel-leg` – plán 2026-12-05-travel-tempo, Úloha 5;
     world.md – Registr cest): výprava po zemi (ne člunem) dá při odjezdu do odchozí schránky zprávu
     na hostitele s `day` = den odjezdu, `ref` `<klíč výpravy>:travel` a dvěma plány nohou

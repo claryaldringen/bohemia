@@ -87,6 +87,7 @@ import { extendMerchants, merchantDemand, sellCaravanApples, withTripFood } from
 import { addTripFoodOwed, tripFoodEnergy } from './trip-food-owed';
 import { addGood, addMarketCarts, takeCarts, villageGoodStock } from './trade';
 import { villageReport } from './village-report';
+import { carriedMail } from '../core/tidings';
 
 /** Strana hostitelské vsi v zápočtu (výpravy mají klíč `market:…`). */
 const HOST = 'host';
@@ -293,6 +294,8 @@ function turnAway(state: VillageState, day: number, arrival: MarketArrival): voi
     villageId: arrival.fromVillageId,
     day: day + 1 + arrival.travelDays,
     ref: marketResultRef(arrival.key),
+    // i u brány zavřené vsi se lidé dozvědí, co ves ví (news.md – Pravidla 1)
+    ...carriedMail(state, day),
     body: {
       kind: 'market-result',
       result: marketResult(arrival, {
@@ -941,6 +944,8 @@ function departVisitors(
       villageId: visitor.fromVillageId,
       day: resultDay,
       ref: marketResultRef(visitor.key),
+      // výprava nese domů zprávy hostitele ze dne odjezdu (news.md – Pravidla 1)
+      ...carriedMail(state, day),
       body: {
         kind: 'market-result',
         result: marketResult(visitor, {

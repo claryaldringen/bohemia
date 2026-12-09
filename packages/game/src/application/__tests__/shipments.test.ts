@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { advanceVillage } from '../../domain/village/core/simulate';
-import { applyInboxDay } from '../../domain/village/core/inbox';
+import { applyInboxDay, type VillageEventBody } from '../../domain/village/core/inbox';
+import type { TidingFact } from '../../domain/world/tidings';
+import { deliverVillageMail } from '../village-mail';
 import type { Person, VillageState } from '../../domain/village';
 import {
   DAY,
@@ -788,5 +790,97 @@ describe('obnova zásilek s posunem času hráče', () => {
       (e) => e.body.kind === 'shipment',
     );
     expect(back.map((e) => e.day)).toEqual([DAY + 2 + ARRIVE]);
+  });
+});
+
+describe('zásilka nese zprávy tam i zpět (news.md – Pravidla 2; plán zpráv – Úloha 5)', () => {
+  const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+  const mint: TidingFact = { kind: 'discovery', discovery: 'mint' };
+
+  it('cílová ves zná zprávy odesílatele a stopy na cestě; nosiči domů nesou její zprávy', async () => {
+    const w = await world();
+    w.villages.edit(w.fromId, (s) => {
+      s.tidings = [{ fact: vine, since: DAY - 5 }];
+    });
+    w.villages.edit(w.toId, (s) => {
+      s.tidings = [{ fact: mint, since: DAY - 9 }];
+    });
+    const caravans = new InMemoryCaravans();
+    // cesta tam (0,0) → (3,1) jde přes (1,1) a (2,1); zpět přes (2,0) a (1,0)
+    for (const [key, cell] of [
+      ['tam', { x: 2, y: 1 }],
+      ['zpet', { x: 1, y: 0 }],
+      ['mimo', { x: 0, y: 3 }],
+    ] as const) {
+      caravans.traces.set(key, { key, cell, day: DAY - 3 });
+    }
+    const deps = { ...w.deps, caravans };
+    const result = await sendShipment(deps, {
+      fromVillageId: w.fromId,
+      toVillageId: w.toId,
+      bundle: SMALL,
+      purpose: 'levy',
+      refId: REF,
+      today: DAY,
+    });
+    expect(result.ok).toBe(true);
+    const arrives = (result as { arrivesDay: number }).arrivesDay;
+    const [event] = await w.villages.inbox.pending(w.toId, 0, DAY + 100);
+    const body = (event!.body as Extract<VillageEventBody, { kind: 'shipment' }>).shipment;
+    expect(body.tidings).toEqual([vine, { kind: 'raid', cell: { x: 2, y: 1 }, day: DAY - 3 }]);
+    expect(body.returnDays).toBeGreaterThan(0);
+
+    const state = await deliver(w, w.toId, arrives);
+    expect(state.tidings).toContainEqual({ fact: vine, since: arrives });
+    expect(state.chronicle).toContainEqual({
+      day: arrives,
+      kind: 'tiding',
+      fact: vine,
+      source: 'shipment',
+    });
+    // nosiči domů ponesou, co cílová ves znala v den příchodu
+    const home = {
+      villageId: w.fromId,
+      day: arrives + body.returnDays!,
+      ref: `${body.key}:tidings`,
+      body: { kind: 'tidings', tidings: [mint], source: 'shipment' },
+      departDay: arrives,
+    };
+    expect(state.outbox).toContainEqual(home);
+
+    // pošta cílové vsi je doručí odesílateli se stopami na cestě zpět
+    const record = (await w.villages.find(w.toId))!;
+    state.lastDay = arrives;
+    expect(await w.villages.save(w.toId, state, record.version)).not.toBeNull();
+    await deliverVillageMail(deps, w.toId);
+    const told = (await w.villages.inbox.pending(w.fromId, 0, DAY + 400)).filter(
+      (e) => e.body.kind === 'tidings',
+    );
+    expect(told.map((e) => [e.day, e.body])).toEqual([
+      [
+        home.day,
+        {
+          kind: 'tidings',
+          tidings: [mint, { kind: 'raid', cell: { x: 1, y: 0 }, day: DAY - 3 }],
+          source: 'shipment',
+        },
+      ],
+    ]);
+  });
+
+  it('odesílatel mimo zprávy – zásilka bez zpráv a bez cesty zpět', async () => {
+    const w = await world();
+    await sendShipment(w.deps, {
+      fromVillageId: w.fromId,
+      toVillageId: w.toId,
+      bundle: SMALL,
+      purpose: 'levy',
+      refId: REF,
+      today: DAY,
+    });
+    const [event] = await w.villages.inbox.pending(w.toId, 0, DAY + 100);
+    const body = (event!.body as Extract<VillageEventBody, { kind: 'shipment' }>).shipment;
+    expect(body).not.toHaveProperty('tidings');
+    expect(body).not.toHaveProperty('returnDays');
   });
 });

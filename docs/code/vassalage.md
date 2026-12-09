@@ -128,6 +128,10 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
   `recordPlaceLegs` – odříznutý rod ne) nohu tam `ship:<refId>:there` od začátku dne odeslání
   (`outboundLegPlan`) a nosičů zpět `ship:<refId>:back` končící na začátku dne návratu
   `arrivesDay + travelLegDays(legs.back)` (`returnLegPlan`). Člun nic (Návrh Clauda 8).
+- **Zprávy** (news.md – Pravidla 2; plán zpráv 2026-12-08 – Úloha 5): nosiči nesou zprávy
+  odesílatele ze dne odeslání se stopami přepadení na cestě (`ShipmentBody.tidings`) a cílová ves
+  jim domů dá své (`returnDays` – odchozí zpráva `tidings` odesílateli na den návratu nosičů).
+  Podrobnosti [news.md](news.md) – Zásilky.
 - **Za povodně** (plán mostů, mýta a karavan – Úloha 18): `sendShipment` dá do `dispatchShipment`
   vstup `fords` (`routeFloodFords` – brody řek kostry na mapách mezi vsemi bez mostu přes řeku;
   odříznutý rod a bez seedu světa žádné); po zemi zásilka počká na kraji mapy s brodem, kterou

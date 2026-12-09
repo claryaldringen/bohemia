@@ -3,7 +3,8 @@
 Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: [news.md](../design/news.md), postup
 po úlohách v [plánu](../superpowers/plans/2026-12-08-news.md). Sekce přibývají s úlohami plánu:
 stav a sloučení, příjem, kronika a souhrn (Úloha 1); karavany a novinky z ciziny (Úloha 2);
-převod a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a rozhraní.
+převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky (Úloha 5); mor jako zpráva,
+skupiny a rozhraní přibudou.
 
 ## Stav a sloučení
 
@@ -39,8 +40,8 @@ převod a osadníci, přepadení, výpravy a pošta, mor jako zpráva, skupiny a
   `source`) na den příchodu nositele; `ref` odvozený od nositele, opakované doručení nic nezdvojí.
   `applyInboxDay` volá `hearTidings` (`village/core/tidings.ts`) – sloučí zprávy do stavu
   (`mergeTidings`). Dopočet po kouscích i s uložením JSON po každém dni = vcelku.
-- `tidingsToCarry` – zprávy, které ves dá nositeli v den odchodu (`carriedTidings`). Nositele
-  připojují další úlohy plánu.
+- `tidingsToCarry` – zprávy, které ves dá nositeli v den odchodu (`carriedTidings`); odchozí
+  zpráva vsi je nese v `VillageMail.tidings` (`carriedMail` – Pošta).
 
 ## Kronika
 
@@ -167,8 +168,8 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
   vjezdu a nese ji dál (`mergeTidings`), vede-li její cesta po mapě kolem: osa stezky
   `caravanMapPath` od strany předchozí mapy ke straně další (`neighbours`, krajina `patrolLandscape`
   – jako mýto a scéna; krajina se načte jen pro stopy s místem). Ostatní nositelé (výpravy na trh,
-  posli, zásilky, skupiny) zprávy zatím nenesou vůbec – úlohy 5 a 7; až je ponesou, použijí
-  `raidTracesOn` s cestou po mapě.
+  posli, zásilky) jdou mezi vsemi bez cesty po mapě – stopy na mapách cesty vidí celé (Pošta,
+  `withRouteRaids`); skupiny – úloha 7.
 - **Ves na mapě přepadení** (Martin 8. 12. 2026: „ves se to dozví až když kolem místa přepadení
   někdo projde“): stopa s místem – vsi na mapě dostanou zápis `raid-traces` (zpráva a místo) na den
   přepadení (nejdřív první den kroku), ref `raid:<klíč>:<ves>`; stopa bez místa – `tidings` se
@@ -229,3 +230,62 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
   (`fled`, místo boje `at`, boj s uprchlíkem), `route.test.ts` (`avoidCells`),
   `apps/web/lib/scene/__tests__/travellers.test.ts` (uprchlí kupci pěšky),
   `caravan-repository.db.test.ts` (stopy s místem i bez).
+
+## Pošta
+
+news.md – Pravidla 1–2 (Martin 8. 12. 2026: „Ano“ – nositelé: výpravy na trh tam i zpět, posli,
+zásilky). Zprávy jen s lidmi – nese je jen ten, kdo jde ze vsi do vsi.
+
+- **Odchozí zpráva nese zprávy vsi** (`VillageMail.tidings`, `departDay`; `carriedMail` ve
+  `village/core/tidings.ts`): příjezd výpravy na trh (`market-arrive` – den odjezdu
+  `plan.departDay`), výsledek trhu domů (`market-result` – hostitel v den odjezdu výpravy, i od brány
+  zavřené vsi), dotaz na kováře (`smith-ask`), dotaz na partnera (`kin-ask`) a ohlášení hotové
+  zakázky (`order-ready`) – `tidingsToCarry` v den odchodu a ten den. Ves bez `tidings` (testy,
+  kalibrace, zlaté otisky) nic nepřidá – zpráva je jako před změnou.
+- **Doručení** (`deliverVillageMail` – `application/village-mail.ts`): k doručené zprávě zapíše
+  pošta tomuž příjemci událost `tidings` na týž den, `ref` `<ref zprávy>:tidings` (opakované
+  doručení nic nezdvojí), zdroj `trip` (výprava; lidé výsledku zpět k hostiteli – `stranded-people`
+  `<ref>:back:tidings`) nebo `messenger` (dotazy a ohlášení). Výsledek z odchozí schránky hostitele,
+  který doručí domovská ves výpravy po termínu (`overdueResult`), nese týž `ref`. Vrácená výprava
+  (zaniklý hostitel, otočení domů) zprávy nenese – nikoho nepotkala. Událost zpráv se do počtu
+  zapsaných zpráv nepočítá; do schránky jde zpráva bez `tidings` (`post`).
+- **Stopy na cestě** (news.md – Přepadení karavany, bod 2; `withRouteRaids` v `caravan-raids.ts`):
+  přepadení ze stop (`VillageMailDeps.caravans.raids` – jednou za doručení, `routeLookup`) na mapách
+  `cellsToward(odesílatel, příjemce)` (bez výchozí mapy, s cílovou) platná v den odchodu
+  (`departDay`), bez cesty po mapě – `raidTracesOn` s `path` null (celá mapa – Úloha 4). Přepadení,
+  které nositel už zná, se nepřidá. Ves bez políčka světa (odříznutý nováček, sídlo bez políčka) –
+  zprávy jdou, stopy ne. Bez portu (testy) zprávy bez stop.
+
+## Posel
+
+- Posel pošty (groups.md – bod 27; `sendMessenger` – `application/messengers.ts`) nese zprávy své
+  zprávy se stopami na cestě (`carriedFacts`): `JourneyMessenger.tidings` (nová výprava
+  `newMessengerJourney` – `MessengerStart.tidings`, běžící výprava záměrem `messenger` s `tidings`).
+  Až dojde, doručí je se zprávou (`deliverMessages` → `messengerTidings` – událost `tidings` se
+  zdrojem `messenger`, `<ref zprávy>:tidings`, týž den); výprava, která skončí dřív, než posel vyjde,
+  je pošle poštou se zprávou v `postDay` (`strandedIntents`). Chycený posel zprávy nedonese.
+  Posel jít nemůže (`unreachable`) – zpráva i zprávy jdou poštou po dnech cesty; nemá-li ves koho
+  poslat, nejde nic.
+- **Svolání** (`carry` v `application/summons.ts`): posel pána nese `tidingsToCarry` vsi pána v den
+  svolání (bez stop – svolání nemá port stop); posel jít nemůže – zprávy jdou do schránky vazalovy
+  vsi v den, kdy svolání dorazí (`<klíč>:tidings`).
+- Zpět posel zprávy nenese (jde domů bez zprávy – `deliverMessages`); výměna skupin výpravy s vsemi
+  je úloha 7.
+
+## Zásilky
+
+- **Tam** (`dispatchShipment` – `domain/vassalage/shipment.ts`): odesílatel se zprávami dá nosičům
+  `ShipmentBody.tidings` = `tidingsToCarry` v den odeslání a `returnDays` = dny cesty zpět
+  (`roundTrip − arrive`); `sendShipmentLocked` přidá přepadení ze stop na mapách cesty v den odeslání
+  (`withShipmentRaids` – `ShipmentDeps.caravans.raids`; odříznutý rod ne). Odesílatel bez zpráv –
+  tělo zásilky beze změny.
+- **Příchod** (`receiveShipment` → `shipmentTidings`): ves slyší zprávy nosičů (zdroj `shipment`)
+  a nosičům domů dá, co sama zná v den příchodu – do odchozí schránky odesílateli zprávu `tidings`
+  (`MarketMailBody`) na den příchodu + `returnDays`, `ref` `<klíč zásilky>:tidings`, `departDay` =
+  den příchodu; pošta k ní přidá stopy na cestě zpět a zapíše ji pod jejím `ref`. Vrácená zásilka
+  (`returned`) ani zásilka bez `returnDays` (z doby před změnou) nic zpět; ves bez zpráv nic nedá.
+- Testy: `application/__tests__/mail-tidings.test.ts` (výprava tam a zpět, den odjezdu, stopy na
+  cestě, ves bez políčka, opakované doručení, ves mimo zprávy), `messengers.test.ts` (posel nese
+  zprávy a stopy, posel jít nemůže), `domain/war/__tests__/journey-messenger.test.ts` (doručení se
+  zprávou, záměr po konci výpravy), `shipments.test.ts` (tam i zpět se stopami, odesílatel mimo
+  zprávy).
