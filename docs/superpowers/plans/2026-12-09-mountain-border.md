@@ -159,7 +159,7 @@ export function borderRadiusAt(worldSeed: number, angle: number): number;
 export function circleShape(radiusMaps: number): WorldShape;
 ```
 
-- [ ] **Step 1: Failing testy** (`world-mask.test.ts`, seedy `[1, 2, 3, 500_001, 20_270_101]`):
+- [x] **Step 1: Failing testy** (`world-mask.test.ts`, seedy `[1, 2, 3, 500_001, 20_270_101]`):
 
 ```ts
 it('uvnitř 29 000–33 000 map, (0, 0) uvnitř', …) // expect(m.insideCount).toBeGreaterThanOrEqual(29_000) a ≤ 33_000
@@ -171,11 +171,13 @@ it('pás hor široký 2–5: z každé hraniční mapy ven aspoň 2 horská pol�
 it('výsledek nezávisí na pořadí dotazů (čerstvý modul, jiné pořadí seedů)', …) // vi.resetModules
 ```
 
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/world/skeleton/__tests__/world-mask.test.ts` – FAIL (modul neexistuje).
-- [ ] **Step 3:** Implementovat `world-mask.ts` podle Rozhodnutí plánu 1–3. Šum po obvodu: `t = detAtan2(y, x) / 2π` posunuté do `[0, 1)`, uzel `k = ⌊t · K⌋`, hodnoty `cellUnit(base, salt, k mod K, 0)`, `fade` mezi uzly. Obdélník výpočtu `±(maxMaps + 6)`.
-- [ ] **Step 4:** Test PASS; `npm run lint` (det-math pravidla v `world/skeleton/**`).
-- [ ] **Step 5:** `docs/code/world.md` – Kostra světa: nová podsekce „Maska světa“ (API, mezipaměť, čísla).
-- [ ] **Step 6:** Commit `feat(game): maska světa – vnitřek a pás hor`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/world/skeleton/__tests__/world-mask.test.ts` – FAIL (modul neexistuje).
+- [x] **Step 3:** Implementovat `world-mask.ts` podle Rozhodnutí plánu 1–3. Šum po obvodu: `t = detAtan2(y, x) / 2π` posunuté do `[0, 1)`, uzel `k = ⌊t · K⌋`, hodnoty `cellUnit(base, salt, k mod K, 0)`, `fade` mezi uzly. Obdélník výpočtu `±(maxMaps + 6)`.
+- [x] **Step 4:** Test PASS; `npm run lint` (det-math pravidla v `world/skeleton/**`).
+- [x] **Step 5:** `docs/code/world.md` – Kostra světa: nová podsekce „Maska světa“ (API, mezipaměť, čísla).
+- [x] **Step 6:** Commit `feat(game): maska světa – vnitřek a pás hor`.
+
+**Hotovo – odchylky:** (1) Úklid tvaru dostal navíc **zaplnění zářezů hor jedné mapy** (`fillNotches` – políčko mimo vnitřek se 3–4 sousedy uvnitř): na 400 seedech se 4× objevila horská mapa s vnitřkem na protějších stranách a test „aspoň 2 horská políčka po sobě“ by na ní padl; Rozhodnutí plánu 1 doplněno. Ustálení má pojistku 64 kol (nad ní výjimka – chyba pravidla). (2) Šum poloměru `n = (1 − detailShare) · n₁ + detailShare · n₂` (vážený průměr, takže `r` je v 85–115 i bez oříznutí). (3) `insideWorld(worldSeed, cell)` zatím nevzniká – `insideWorld` v `border.ts` (kruh) zůstává do Úlohy 4, maska ho nenahrazuje dřív, než volající přejdou. (4) Navíc test obdélníků (`outer` obsahuje `bounds`, `worldShape` = maska) a `circleShape`. Změřeno: seed 500 001 – 31 401 map uvnitř, hraniční mapy 88–112 map od středu, pás hor v 72 výsečích 2/3/4/5 map = 38/24/4/6; seed 20 270 101 – 30 392 map, 89–109 map, pás 3/7/42/20; 400 seedů – 5–95 % uvnitř 29 600–33 600 (krajní 27 900–35 700, 12 % seedů mimo 29 000–33 000; testované seedy v mezích). Výpočet masky 10–40 ms.
 
 ---
 

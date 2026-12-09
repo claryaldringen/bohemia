@@ -19,6 +19,18 @@ export {
 export { isDry, isRiverBend, isTrailOnly, riverCrossings, type SeatSlot, seatSlot } from './sites';
 export { skeletonSlice } from './slice';
 export { type BorderGate, borderGates, insideWorld, isBorderGate } from './border';
+export {
+  borderRadiusAt,
+  type CellRect,
+  circleShape,
+  isMountain,
+  mountainSides,
+  worldBounds,
+  worldMask,
+  type WorldMask,
+  type WorldShape,
+  worldShape,
+} from './world-mask';
 export { trailFords } from './trail-fords';
 export {
   cellTrailDetour,

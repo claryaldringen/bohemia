@@ -24,6 +24,10 @@ export const SKELETON_SALT = {
   /** Bod stezky na hraně mezi políčky ve sloupci (sever–jih) a v řádku (východ–západ). */
   trailPortNS: 10,
   trailPortEW: 11,
+  /** Maska světa – šum poloměru hranice (hrubá vlna), druhá oktáva a šířka pásu hor. */
+  borderRadius: 12,
+  borderDetail: 13,
+  mountainWidth: 14,
 } as const;
 
 /** Základ hashů kostry – z hlavního seedu světa (jiné vrstvy mají vlastní `deriveSeed`). */

@@ -185,6 +185,29 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   (`application/world-seat.ts`) pro `placeSeat` a měřicí skript `measure-premium-value` při výběru
   map; `seatSlot` výřezu se nemění (kontrola typu v generátoru, zlatý otisk kostry, uložená sídla).
   Hustotu míst měří `measure-skeleton` (objížďky míst stezky a místa průsmyku v prstencích 3–4).
+- **Maska světa** (`world-mask.ts`; world-skeleton.md – Hranice po horách, Rozhodnutí plánu 1–3;
+  plán `docs/superpowers/plans/2026-12-09-mountain-border.md`, Úloha 2) – vnitřek kotliny, pás hor
+  a venku jako čistá funkce seedu světa; zatím ji nikdo nevolá (volající převádí plán, Úlohy 3–4).
+  `worldMask(worldSeed)` → `WorldMask` (`inside`, `mountain`, `bounds` – obdélník vnitřku `CellRect`,
+  `outer` – obdélník vnitřku i hor, `insideCount`); `WorldShape` (`bounds` + `inside`) je tvar
+  světa pro umístění, `worldShape`, `worldBounds`, `isMountain`, `mountainSides(worldSeed, cell)` –
+  strany mapy uvnitř (N, E, S, W), za kterými je hora; `borderRadiusAt(worldSeed, angle)` –
+  poloměr před převodem na políčka; `circleShape(r)` – kruh `x² + y² ≤ r²` pro malé světy v testech.
+  Výpočet (`computeMask`) ve čtverci ±(`radius.maxMaps` + největší šířka hor + 1): poloměr
+  `r(θ) = meanMaps + swingMaps · (2n − 1)` oříznutý na `minMaps`–`maxMaps`, `n` =
+  `(1 − detailShare) · n₁ + detailShare · n₂` – periodický hodnotový šum po obvodu (`ringNoise`:
+  uzly `cellUnit(base, sůl, k mod K, 0)`, mezi nimi `fade`; úhel `detAtan2`), soli `borderRadius`,
+  `borderDetail`; uvnitř `x² + y² ≤ r²`. Pak do ustálení (pojistka `SETTLE_ROUNDS` – nad ní chyba):
+  4-souvislá složka s (0, 0) (`keepCentralComponent`), díry (`fillHoles` – BFS od kraje), zářezy
+  hor jedné mapy (`fillNotches` – mimo vnitřek se 3–4 sousedy uvnitř) a výběžky jedné mapy
+  (`peelSpikes` – uvnitř s venkem N i S nebo E i W). Hory (`markMountains`): mimo vnitřek ve
+  4-vzdálenosti `d ≤ w(θ)` od vnitřku, `w = 2 + ⌊4m⌋` (`mountainMaps` [2, 5], `mountainKnots` 8,
+  sůl `mountainWidth`). Výsledek `Uint8Array` nad `outer` (0 venku, 1 hory, 2 uvnitř), mezipaměť
+  po seedu (strop 8, pak vyprázdnit). Čísla `WORLD_BORDER` (`world/rules-world.ts`; `radiusMaps`
+  zůstává, dokud volající čtou kruh). Změřeno: seed 500 001 – 31 401 map uvnitř, hraniční mapy
+  88–112 map od středu, pás hor většinou 2–3 mapy; seed 20 270 101 – 30 392 map, 89–109 map, pás
+  většinou 4–5; 400 seedů: 5–95 % uvnitř 29 600–33 600 (krajní 27 900–35 700). Test
+  `world-mask.test.ts`.
 - **Hranice a brány** (`border.ts`; world-skeleton.md – Hranice světa, Martin 4. 12. 2026: „Zatím
   a“; plán mostů – Rozhodnutí plánu 19–21): `insideWorld(cell, radiusMaps?)` – `x² + y² ≤ R²`
   celočíselně, `WORLD_BORDER.radiusMaps` = 100 (`world/rules-world.ts`; uvnitř ≈ 31 000 map,
