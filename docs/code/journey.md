@@ -2550,7 +2550,8 @@ a dobytek – rozhodnutí plánu. Hustý les jako budova přibude s Úlohou 10.
   starší body beze změny.
 - **Vejít** – příkaz `enter { people?, captives?, target }` (`enterHouse` v `journey-parties.ts`):
   jen dům vsi výpravy (`homeVillageIds` – dům cizí vsi či rodu se zahodí), který stojí (`houseDoor`
-  – místo obydlí na mapě vsi ze `villageAt`, ves nenačtená – `MissingData`). Vybraní jako u `order`
+  – brána obydlí ze stavu vsi `villageAt` a krajiny mapy vsi, `dwellingGatePoint` jako síť pěšin:
+  kus před koncem šíje, na pozemku před brankou – ne střed domu; ves či mapa nenačtená – `MissingData`). Vybraní jako u `order`
   (`orderPeople` teď vrací skupinu) jdou Jdi ke dveřím, hloučky skupiny nesou `entering`; nový
   rozkaz ho smaže (`orderParty`).
 - **Po pohybu** (`settleInside` za `moveGroups`): došlý hlouček s `entering` na mapě vsi domu –

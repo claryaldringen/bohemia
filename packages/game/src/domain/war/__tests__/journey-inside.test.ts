@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
+import { dwellingGatePoint } from '../../village/paths/network-grid';
 import type { Person, VillageState } from '../../village/types';
 import type { CampaignWorld } from '../campaign-types';
 import type { TickOut } from '../campaign-tick';
@@ -28,7 +29,10 @@ const HOME = { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x
 const BROD = { villageId: 'brod', name: 'Brod', cell: { x: 1, y: 0 }, pos: { x: 40, z: 40 } };
 const BROD_HOME: CaptiveHome = { villageId: 'brod', playerId: 'p2', houseId: 'h2', home: BROD };
 const NEAR: Pos = { x: 85, z: 5 };
-const DOOR: Pos = { x: 60, z: 5 };
+const HOUSE_AT = { x: 60, z: 5, rotation: 0 };
+// dveře = brána obydlí, odkud vychází síť pěšin (`dwellingGatePoint`), ne střed domu
+const GATE = dwellingGatePoint(MEADOW.landscape, { type: 'zemnice', position: HOUSE_AT });
+const DOOR: Pos = { x: GATE.x, z: GATE.z };
 const WAIT = Math.round((JOURNEY.waitDays * 24) / hoursPerTick(clock));
 const HOUSE = { kind: 'house', villageId: 'lhota', dwellingId: 5 } as const;
 
@@ -37,7 +41,7 @@ const woman = (id: number): Person => kin({ id, age: 30, sex: 'female' }, SUMMER
 
 function villages(): Record<string, VillageState> {
   const house = dwelling(5);
-  house.position = { ...DOOR, rotation: 0 };
+  house.position = { ...HOUSE_AT };
   return {
     lhota: village([man(1), man(2), man(3)], [dwelling(1), house]),
     brod: village([woman(2), woman(3)]),
@@ -127,6 +131,7 @@ function housedRun(vs = villages()): ReturnType<typeof run> & { world: CampaignW
 
 describe('Vejít do domu vlastní vsi', () => {
   it('zajatci dojdou ke dveřím a vejdou, vlastní lidé stojí u dveří; ves captive-housed', () => {
+    expect(Math.hypot(DOOR.x - HOUSE_AT.x, DOOR.z - HOUSE_AT.z)).toBeGreaterThan(2);
     const { state, events, world } = housedRun();
     const [g] = insideOf(state);
     expect(g?.inside).toEqual({ ...HOUSE, door: DOOR, enteredTick: state.tick });

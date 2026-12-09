@@ -486,6 +486,8 @@ Převod `prisoner-dwelling` dá starším zajatcům dvorec (`villageManorId`); j
 v `captive-guests.test.ts`, ne v `migrations.test.ts`. Výprava se zajatci v domě se dál počítá po
 taktech – spánek po dnech nepřibyl (výkon, ne pravidlo). Web `enter` / `exit` zatím neposílá
 a pohled `inside` nezná (zajatci v domě stojí ve scéně na dveřích) – patří úloze webu.
+Oprava 9. 12. 2026: dveře domu (`houseDoor`) byly střed domu, zajatci po Vyjít a útěku stáli ve scéně
+uprostřed domu – teď brána obydlí jako síť pěšin (`dwellingGatePoint`), ke dveřím se jde i při Vejít.
 
 ---
 
