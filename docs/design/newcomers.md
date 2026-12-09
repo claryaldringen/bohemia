@@ -165,7 +165,10 @@ odříznutý navždy.
 
 Martin 4. 12. 2026 na „a) brány jsou hranice světa (hráči uvnitř kruhu, ≈ 100 map od středu, za
 průsmyky cizí země), nebo b) svět pokračuje i za branami?“: „Zatím a“ – svět je zatím ohraničený
-([kostra světa](world-skeleton.md) – Hranice světa).
+([kostra světa](world-skeleton.md) – Hranice světa). ~~Kruh ≈ 100 map od středu~~ – od 9. 12. 2026
+vede hranice po horách (Martin: „Ano hranoci po horách“): uvnitř je kotlina 85–115 map od středu
+a **horskou mapu nikdo nedostane** (Martin 9. 12. 2026: „takovou mapu nesmí nikdo dostat“;
+[kostra světa](world-skeleton.md) – Hranice po horách).
 
 - **Všichni jen uvnitř** (návrh Clauda – plyne z „Zatím a“): pozvaný, nováček po výběru pána,
   svobodný nováček, přesunutý shluk odříznuté krajiny i ves syna nebo nová ves při stěhování

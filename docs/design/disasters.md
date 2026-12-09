@@ -425,7 +425,8 @@ každé jde něco udělat a vesničané reagují sami.
   nebyl, pak opakovaně do konce 15. století; izolace příchozích pomáhala jen zčásti.
 - **Sarančata** přilétají v době žní ze strany Uher a vracejí se 2–3 roky. V Evropě doložena
   i v 9. století; v Čechách písemně až od 1338 – starší české prameny jsou řídké (vlastní úsudek).
-- **Měřítko hry:** svět sahá do 100 map od středu, mapa má ≈ 1,9 km – svět je ≈ 380 km napříč,
+- **Měřítko hry:** svět sahá ~~do 100 map~~ 85–115 map od středu (hranice po horách od 9. 12. 2026 –
+  [kostra světa](world-skeleton.md)), mapa má ≈ 1,9 km – svět je ≈ 380 km napříč,
   zhruba jako Čechy. Skutečná vlna dobytčího moru nebo sarančat by ho přešla za měsíce, ne za
   roky (vlastní odhad: dobytčí mor 1315–1319 ze střední Evropy do Anglie ≈ 1–3 km denně,
   sarančata 1338 z Uher do Bavor za 2–3 týdny ≈ 20 km denně).
@@ -452,7 +453,9 @@ každé jde něco udělat a vesničané reagují sami.
 
 - **Jen skot** – krávy, telata a voli (Newfield: většinou skot; ovce jen 887, koně mají vlastní
   nákazy) – Otázka 7 – Martin 5. 12. 2026: „ano“.
-- **Vlna:** do světa vstoupí z náhodného místa na hranici a šíří se **mapu za den** všemi směry do
+- **Vlna:** do světa vstoupí z náhodného místa na hranici (od 9. 12. 2026 z bodu na kružnici rámce
+  115 map od středu – na hranici nebo za ní; [kostra světa](world-skeleton.md) – Hranice po horách,
+  Rozhodnutí plánu 12) a šíří se **mapu za den** všemi směry do
   vzdálenosti, kterou dá seed – některé vlny jsou místní, některé přejdou celý svět jako 809–810.
   **Cíl: mapa zažije dobytčí mor v průměru jednou za ≈ 40 let** (Martin 4. 12. 2026 – Otázka 4:
   „ok“; Newfield – v jádru franské říše 7–10 nákaz za 200 let, tedy jednou za 20–30 let, hra je
@@ -521,7 +524,8 @@ každé jde něco udělat a vesničané reagují sami.
 ### Sarančata
 
 - **Nálet:** od začátku světa (Martin 4. 12. 2026 – Otázka 5: „ok“) v průměru jednou za **≈ 50 let**
-  přiletí sarančata do světa z jedné strany hranice (ze seedu) a táhnou jím **≈ 10 map za den**; na mapu přiletí mezi polovinou července a polovinou září
+  přiletí sarančata do světa z jedné strany hranice (ze seedu; od 9. 12. 2026 strany rámce – kruhu
+  115 map od středu, [kostra světa](world-skeleton.md) – Hranice po horách) a táhnou jím **≈ 10 map za den**; na mapu přiletí mezi polovinou července a polovinou září
   (1338: Bavorsko 7. 8., Tyrolsko 24. 8.; 1340 září). Na každou mapu roj **sedne s šancí 1/3** (ze
   seedu – jinde přeletí), takže mapa zažije nálet v průměru jednou za ≈ 150 let. Kde sedne, pokryje
   celou mapu (roj až 12 km², mapa ≈ 3,7 km²) – stejně pro všechny vsi mapy.
@@ -645,7 +649,7 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
    (sídlo bez políčka světa) nákazy nemá, dokud se nepřipojí ke světu.
 3. **Vlna moru padá náhodně** s šancí 1 : 100 každý rok – mezery se liší, dvě vlny smějí přijít i pár
    let po sobě. Do světa ji přiveze nakažená karavana.
-4. **Dobytčí mor – vlna** vstoupí z bodu hranice, poloměr ze seedu; četnost se ladí tak, aby každá
+4. **Dobytčí mor – vlna** vstoupí z bodu hranice (od 9. 12. 2026 na kružnici rámce 115 map), poloměr ze seedu; četnost se ladí tak, aby každá
    mapa uvnitř hranice (střed i okraj) vyšla mezi 1 : 27 a 1 : 60 let (změřeno: střed ≈ 1 : 38,
    okraj ≈ 1 : 44, Vlkov 1 : 53).
 5. **Dobytčí mor ve vsi:** nakazí se ohrada, která se ten den pase; nakažená nakazí ohrady do 50 m;

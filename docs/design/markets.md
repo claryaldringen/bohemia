@@ -769,9 +769,10 @@ výš s datem; níž jsou jen doplňky, které plán potřeboval.
    jen pro dny před převodem. Ves na vedlejší stezce (kudy žádná nejlevnější cesta mezi branami
    nevede) kupce skoro neuvidí; nic se nevyrovnává. Změřeno: ves na hlavní stezce 14–16 příjezdů
    za rok (dřív 4).
-10. **Hranice je kruh** `x² + y² ≤ 100²` kolem políčka 0,0 (≈ 31 000 map, ≈ 20–30 bran); brána, která
+10. ~~**Hranice je kruh** `x² + y² ≤ 100²` kolem políčka 0,0~~ **Hranice vede po horách** – od 9. 12. 2026 kotlina 85–115 map kolem políčka 0,0 ([kostra světa](world-skeleton.md) – Hranice po
+    horách; ≈ 31 000 map, ≈ 20–30 bran); brána, která
     by padla na brod, se posune dovnitř na políčko bez řeky; spojení, které hranici přejde jen
-    ohybem, bránu nemá. Na bráně smí sídlo s průsmykem bez meze objížďky, **jinde průsmyk nestojí**
+    ohybem, bránu nemá (od 9. 12. 2026 se ruší – world-skeleton.md, Otevřené otázky 4). Na bráně smí sídlo s průsmykem bez meze objížďky, **jinde průsmyk nestojí**
     (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“) – hned první svobodní u hranice
     ho dostanou, protože se umisťují **co nejdál od ostatních** (Martin 4. 12. 2026: „Každý nový
     svobodný hráč se umístí co nejdál od ostatních“; [nováčci](newcomers.md)).

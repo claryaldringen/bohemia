@@ -55,17 +55,27 @@ přijíždějí karavany (Martin 4. 12. 2026: „Zatím a“ – Hranice světa 
   souřadnice políčka mřížky světa. Nic z databáze – prázdné políčko daleko od hráčů má kostru
   stejně jako obsazené.
 - **Dvě nezávislé sítě:** řeky (odvodnění po políčkách) a stezky (síť uzlů v blocích 20 × 20 map).
-  Obě jsou místní – kostra políčka se spočítá z omezeného okolí.
+  ~~Obě jsou místní – kostra políčka se spočítá z omezeného okolí.~~ Od 9. 12. 2026 je místní jen
+  síť stezek; odvodnění je strom nad vnitřkem a horami, spočítaný jednou na seed světa (Hranice po
+  horách – Rozhodnutí plánu 4).
 - **Proč ne oblasti N × N s vlastním výpočtem:** řeka z jedné oblasti musí pokračovat v sousední,
-  oblasti by se musely shodnout na bodech hranice a v nekonečném světě bez moře by řeka neměla kam
+  oblasti by se musely shodnout na bodech hranice ~~a v nekonečném světě bez moře by řeka neměla kam
   odtéct – každá oblast by potřebovala jezero, nebo by závisela na sousedech dál a dál.
   Odvodnění po políčkách se stálým spádem to řeší bez oblastí: každé políčko ví, kam odtéká,
-  a řeka nikdy neskončí. Bloky zůstávají jen pro stezky, kde nic neteče.
+  a řeka nikdy neskončí~~. Od 9. 12. 2026 je svět konečný – kotlina uzavřená horami (Hranice po
+  horách): každé políčko dál ví, kam odtéká, ale řeky tečou ke 1–3 průlomům horami ven a odvodnění
+  se počítá jednou pro celý svět (Rozhodnutí plánu 4). Bloky zůstávají jen pro stezky, kde nic
+  neteče.
 - **Výřez kostry** (`SkeletonSlice`) – co z kostry dostane jedna mapa: body na okraji, kudy řeky
   vtékají a kudy vytéká (strana, políčko podél strany, šířka), a body, kudy vedou stezky. Mapa bez
   řeky i stezky má výřez prázdný – **suchá mapa**.
 
 ### Řeky – odvodnění po políčkách
+
+**Stav do 9. 12. 2026** – body 1–5 a tabulka hustot popisují odvodnění světa bez hranic (řeky
+k jihu, povodí se stropem 12 000). Od hranice po horách tečou řeky v kotlině ke 1–3 průlomům ven
+(Hranice po horách – Rozhodnutí plánu 4); nové meze povodí a šířky řek doplní měření kostry
+([plán](../superpowers/plans/2026-12-09-mountain-border.md), Úloha 8).
 
 1. Každé políčko světa odtéká do jednoho ze sousedů: na jih, nebo bokem na východ či západ. Bokem
    jen k sousedovi s nižším „číslem klidu“ (hash políčka) – proto nevznikne kruh: každý krok vede
@@ -459,9 +469,10 @@ Martin 4. 12. 2026 na „a) brány jsou hranice světa (hráči uvnitř kruhu, �
 průsmyky cizí země), nebo b) svět pokračuje i za branami?“: „Zatím a“. Mění „svět bez hranic,
 roste s hráči“ (Martin 8. 11. 2026) – **zatím**; posunout hranici je nové rozhodnutí.
 
-- **Kde** (návrh Clauda): políčko je uvnitř, když `x² + y² ≤ 100²` (`WORLD_BORDER.radiusMaps`;
+- ~~**Kde** (návrh Clauda): políčko je uvnitř, když `x² + y² ≤ 100²` (`WORLD_BORDER.radiusMaps`;
   střed = políčko 0,0, u kterého začne první svobodný hráč prázdného světa) – kruh, počítaný
-  jen celými čísly. Uvnitř je ≈ 31 000 map.
+  jen celými čísly. Uvnitř je ≈ 31 000 map.~~ Od 9. 12. 2026 vede hranice po horách kolem
+  políčka 0,0, 85–115 map od něj (Hranice po horách).
 - **Brány – hraniční průsmyky** (Martin 4. 12. 2026: „ale prémiová krajina průsmyk je přesně
   o tomhle. Proto byla navržena“; na „průsmyk na hranici všude, kde stezka kostry hranici
   přechází (≈ 30 míst při hranici 100 map od středu); ≈ 100 karavan ročně vjede náhodným
@@ -470,18 +481,19 @@ roste s hráči“ (Martin 8. 11. 2026) – **zatím**; posunout hranici je nov�
   jako na jiném prémiovém průsmyku; na bráně průsmyk stojí a jinde na stezce sídlo hráče nejde. Padla-li by brána
   na brod, posune se po stezce dovnitř na první mapu bez řeky – průsmyk má jen stezku (návrh
   Clauda). Spojení s oběma uzly uvnitř, které hranici přejde jen ohybem, bránu nemá (návrh
-  Clauda). Průsmyky uvnitř světa (stezka s dlouhou objížďkou) se od 4. 12. 2026 ruší – průsmyk smí stát
+  Clauda) – od 9. 12. 2026 se takové spojení ruší (Otevřené otázky 4). Průsmyky uvnitř světa (stezka s dlouhou objížďkou) se od 4. 12. 2026 ruší – průsmyk smí stát
   jen na bráně (Martin 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“; `isPassSite` zrušeno). Kolik bran hranice skutečně protne, změří plán
   ([2026-12-04-bridges-toll-caravans.md](../superpowers/plans/2026-12-04-bridges-toll-caravans.md),
   Úloha 2a).
-- **Graf kostry se nemění:** hranice a brány jsou funkce seedu světa a souřadnic nad kostrou –
+- ~~**Graf kostry se nemění:** hranice a brány jsou funkce seedu světa a souřadnic nad kostrou –
   graf, výřezy map, místo v kostře (`seatSlot`) a zlatý otisk kostry zůstávají; mění se jen výběr
-  místa nového sídla.
+  místa nového sídla.~~ Od 9. 12. 2026 se graf kostry mění – nové odvodnění, tříděné stezky
+  a strany k horám ve výřezu (Hranice po horách – Mění se graf kostry).
 - **Za hranicí** (návrh Clauda): cizí země bez jmen (Martin 4. 12. 2026: „Nebudeme to
   pojmenovávat. Zbytečně by nám to zkomplikovalo mapu světa“). Nikdo tam nebydlí ani se tam
   neumístí; pochod, výjezd, výprava, zásilka, odchod syna ani stěhování tam nejdou („Tam
-  nedojde.“). Kostra za hranicí dál existuje jako funkce – řeky přitékají zvenku a výřez map
-  u hranice ji čte.
+  nedojde.“). ~~Kostra za hranicí dál existuje jako funkce – řeky přitékají zvenku a výřez map
+  u hranice ji čte.~~ Od 9. 12. 2026 řeky zpoza hor nepřitékají (Hranice po horách).
 - **Umístění jen uvnitř:** nováčci, vsi synů a odříznuté shluky ([newcomers.md](newcomers.md) –
   Umístění jen uvnitř hranice).
 - **Karavany:** ≈ 100 ročně vjede náhodnou branou a vyjede jinou, zastaví v každé vsi na trase
@@ -518,6 +530,73 @@ dostat“. Kruh v sekci Hranice světa výš tím neplatí.
   smí – Krajiny zpětně do spuštění). Uložená sídla si drží svůj výřez mapy; vývojový svět
   `bohemia_play` se naseeduje znovu.
 - **Mapa světa** (vývojový mód) kreslí hory, průlomy a novou hranici.
+
+### Rozhodnutí plánu (návrh Clauda, 9. 12. 2026)
+
+Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
+[2026-12-09-mountain-border.md](../superpowers/plans/2026-12-09-mountain-border.md).
+
+1. **Tvar hranice** – hvězdicovitý kolem políčka 0,0: vzdálenost hranice ve směru `θ` je
+   `r(θ) = 100 + 15 · (2n(θ) − 1)` map, oříznutá na 85–115; `n` je pomalý šum po obvodu (10 uzlů,
+   druhá oktáva 24 uzlů s podílem 0,3). Políčko je uvnitř, když `x² + y² ≤ r(θ)²`. Pak zůstane jen
+   souvislý kus s políčkem 0,0, díry se zaplní, zářezy hor široké jednu mapu (mapa mimo vnitřek
+   se třemi sousedy uvnitř) se zaplní a výběžky jedné mapy (mapa uvnitř s horami na protějších
+   stranách) se odeberou – opakovaně do ustálení. Okrajová mapa tak nikdy nemá hory naproti sobě
+   a brány se dál řadí kolem středu.
+2. **Pás hor** – horská je každá mapa mimo vnitřek nejvýš `w` map od něj (počítáno po stranách
+   map), `w` = 2–5 podle směru (vlastní pomalý šum, 8 uzlů). Za horami je venku – cizí země.
+3. **Maska jednou na seed** – vnitřek, hory a venku se spočítají jednou pro seed světa a drží
+   v paměti; kdo se ptá (umístění, pochod, výřez mapy), jen čte. Stejně na serveru i v prohlížeči.
+4. **Řeky v kotlině** – odvodnění nad vnitřkem a horami:
+   - **Průlomy:** 1–3 ze seedu, ve směrech rovnoměrně kolem středu s odchylkou; průlom je horská
+     mapa na vnějším kraji pásu nejblíž svému směru a voda jím odtéká ven.
+   - **Výška** = nejlevnější cesta k průlomu: vstup na mapu uvnitř stojí 1 a víc podle pomalého
+     šumu (údolí), na horskou mapu víc. Mapa odtéká k nejnižšímu sousedovi, takže kruh nevznikne;
+     hory odtékají dovnitř kotliny, kromě okolí průlomu.
+   - **Povodí** = přesně počet map, které do mapy odtékají, bez stropu. Mimo vnitřek a hory nic
+     neteče – řeky zpoza hor nepřitékají.
+   - Řeka smí téct do všech čtyř stran (i na sever); boční odtok, pomalý sklon a strop povodí
+     dosavadního odvodnění zaniknou. Počítá se jednou na seed světa.
+   - Prameny v horách smějí být, nejsou vynucené (Martin: „Mohou pramenit v horách“) – měření jen
+     vypíše, kde prameny leží.
+5. **Verze grafu `world: 1` zůstává** – do nasazení se graf mění na místě jako vrstvy krajiny;
+   podle verze se nic nevětví. Zlatý otisk kostry se přepíše a přibude okno přes hranici (průlom
+   i brána).
+6. **Stezky** – síť uzlů a spojení beze změny; spojení se roztřídí: **vnitřní** (oba uzly i celá
+   cesta uvnitř), **brána** (právě jeden uzel uvnitř – stezka vede od vnitřního uzlu přes poslední
+   mapu uvnitř o mapu dál do hor, do mezery ve stěně, a dál nic) a **zrušené** – ostatní, mezi
+   nimi vnitřní spojení, jehož ohyb vede horami (Otevřené otázky 4). Brány se hledají nad
+   netříděnou sítí.
+7. **Brány** se hledají jako dosud nad novým vnitřkem: spojení s právě jedním uzlem uvnitř,
+   přechod = poslední mapa uvnitř, z brodu posun dovnitř. Vzdálenost k sousední bráně = počet
+   hraničních map (uvnitř se sousedem v horách) mezi přechody.
+8. **Výřez mapy** dostane volitelné **strany k horám** (N, E, S, W – strany mapy uvnitř, za
+   kterými je horská mapa). Výřez uložený dřív je nemá a krajina z něj vyjde bit po bitu jako dřív.
+   Suchá mapa u hor má výřez jen se stranami k horám; místo v kostře dál jen podle řek a stezek –
+   okrajová mapa bez řeky a stezky je suchá.
+9. **Stěna k horám** – zóny z výřezu, stejně na serveru i v prohlížeči: neprůchozí pás od okraje
+   strany k horám (pochod vojska, výjezd, výprava i karavany ve scéně) a pod ním svah masivu;
+   mezera kolem každého bodu řeky a stezky na té straně. Terén jako masivy průsmyku (u okraje
+   75–115 m, vlna podél okraje), v rohu dvou stran vyšší z obou; v mezeře údolí do úrovně okolí.
+   Ves aspoň 76 políček od strany k horám jako u průsmyku; potok mapy nezačíná ani nekončí na
+   straně k horám. Vesničanů se stěna netýká – za okraj mapy nechodí.
+10. **Pásmo srovnatelnosti** měří mapu u hor bez svahu masivu (podíl lesa a úrodná políčka celé
+    mapy) – jako mapu s řekou bez koryta a nivy; okolí vsi beze změny (Otevřené otázky 5 –
+    doporučení).
+11. **Brána** – masivy průsmyku stojí na straně k horám u bodu stezky, kde se vejdou; když takový
+    bod není, los strany jako dosud. Na straně průsmyku stěnu nahradí masivy průsmyku.
+12. **Nákazy** – stav vsi nese jen seed nákaz, ne seed světa, proto vlny počítají s rámcem: kruhem
+    o největším poloměru vnitřku (115 map). Vlna dobytčího moru vstoupí z bodu na kružnici rámce
+    (na hranici nebo za ní), sarančata přiletí od strany rámce; vsi jsou jen uvnitř hranice. Stav
+    vsi se nemění, bez převodu.
+13. **Umístění** (nováčci, vsi synů, stěhování, odříznuté shluky) jen uvnitř nového vnitřku místo
+    kruhu.
+14. **Pochod a výpravy** – rozkaz zná seed světa (web i worker); horské políčko i venek jsou
+    nedosažitelné.
+15. **Popis světa** – jen převod na nový vnitřek; „hranice“ dál tam, kde řeka odtéká ven
+    (průlomem), stezka ven vede jen branou. Žádné nové texty.
+16. **Mapa světa (vývojový mód)** kreslí horské mapy, průlomy, obrys hranice a brány; velikost
+    výkresu z obdélníku hor. Kruh zanikne.
 
 ## Uložení, verze vrstev a vývojová sídla
 
@@ -573,28 +652,41 @@ mimo ni (zásilky) – vojsko a výjezd už jdou po druhu cesty ([mosty](bridges
    stezku (obchod hned), na řece řeku – bez prvků prémie. Hráč to získá volbou směru odchodu syna,
    ne náhodou. Druhá možnost: na průměrných mapách jen vyšlapaná cesta, kterou si ves sama
    dostaví. **Doporučení:** stejně pro všechny mapy (vlastnost světa).
+4. ~~**Vnitřní stezka přes hory.**~~ Rozhodnuto 9. 12. 2026 – **zrušit** (návrh Clauda, plyne
+   z Martinova „Platí to“ 9. 12. 2026 na „přes hory se ani nechodí – svět se opouští jen branami“).
+   Stezka mezi dvěma mapami uvnitř může ohybem spojení uhnout na pár map do hor a vrátit se.
+   Možnosti byly: zrušit (vsi zůstanou spojené jinudy, nebo budou na konci stezky), udělat z obou
+   míst brány, nebo ji nechat vést přes hory. Brána má vést do cizích zemí, ne zpátky do kotliny.
+5. **Okrajová mapa pod horami jako místo pro hráče** – čeká na Martina. U jedné strany zabere svah
+   masivu asi půl kilometru (≈ třetinu mapy, v rohu víc) – les, zvěř a kámen, pole ne. Dávat ji
+   nováčkům a synům jako každou jinou mapu, když louky a pole kolem vsi zůstanou jako jinde, nebo
+   ji přeskočit, dokud jsou jiné volné? **Doporučení:** jako jinou mapu – pásmo srovnatelnosti ji
+   změří bez masivu, jako mapu s řekou bez koryta a nivy (Hranice po horách – Rozhodnutí plánu 10).
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                                                                                  | Kdo                                                                                                                                                              |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Navazují jen řeky a stezky (kostra), zbytek terénu každá mapa vlastní                                                                                       | návrh Clauda, Martin („Ano, takhle bychom to mohli udělat“)                                                                                                      |
-| Vymyšlený svět bez hranic, roste s hráči – zatím ohraničený (níž)                                                                                           | Martin (8. 11. 2026)                                                                                                                                             |
-| Svět zatím ohraničený: hráči uvnitř kruhu ≈ 100 map od středu, za hranicí cizí země bez jmen                                                                | Martin (4. 12. 2026 – „Zatím a“, „Nebudeme to pojmenovávat“)                                                                                                     |
-| Průsmyk jen na hranici světa (uvnitř světa se ruší)                                                                                                         | Martin (4. 12. 2026 – „No ale průsmyky mají být jenom na hranici“)                                                                                               |
-| Hraniční průsmyk (brána) všude, kde stezka kostry hranici přechází (≈ 30), hráč se tam smí usadit; ≈ 100 karavan ročně vjede náhodnou branou a vyjede jinou | Martin (4. 12. 2026 – „prémiová krajina průsmyk je přesně o tomhle“, „Ano“)                                                                                      |
-| Hranice `x² + y² ≤ 100²`; brána na spojení s jedním uzlem venku, na brodu posunutá dovnitř; bez meze objížďky; za hranici nikdo nedojde, kostra pokračuje   | návrh Clauda (4. 12. 2026)                                                                                                                                       |
-| Stezka kostry nové vsi je vyšlapaná cesta, hráč ji smí vylepšit až na vozovou                                                                               | Martin (4. 12. 2026 – „vyšlapaná cesta“, „Žádné stávající vsi neexistují“)                                                                                       |
-| Bez jezer a moře na kostře – po spuštění už nepřibudou; samostatné jezero bez řeky jen na nových políčkách                                                  | Martin (28. 11. 2026), návrh Clauda (samostatné jezero)                                                                                                          |
-| Kostra = čistá funkce seedu světa a souřadnic; řeky odvodněním po políčkách, stezky sítí uzlů v blocích 20 × 20                                             | návrh Clauda                                                                                                                                                     |
-| Povodí ≥ 500 map = řeka, šířka 25–45 m podle povodí; body na okraji 24–103, stezka 16 políček od řeky                                                       | návrh Clauda                                                                                                                                                     |
-| Typy kostry jen na odpovídajícím místě, ostatní typy jen na suchých mapách; `placeSeat` o nejvýš jeden prstenec dál                                         | návrh Clauda                                                                                                                                                     |
-| Odříznutý shluk suchý a jen na suchá políčka; svobodný bez vsi dostane krajinu z políčka světa; typ kostry patří místu                                      | návrh Clauda                                                                                                                                                     |
-| Mapa s řekou: řeka první, potok přítokem, ves ≥ 300 m od řeky, celé pásmo bez koryta a nivy v celomapových mezích                                           | návrh Clauda                                                                                                                                                     |
-| Prémie na kostře `premium: 2`, vrstva `skeleton: 1`, výřez uložený u sídla; graf kostry se po spuštění nemění                                               | návrh Clauda                                                                                                                                                     |
-| Stezka kostry je hotová dálková cesta na každé mapě, kudy vede                                                                                              | návrh Clauda (Otevřené otázky 3)                                                                                                                                 |
-| Vývojová sídla před kostrou zůstávají beze změny; `skeleton-check` jen hlásí rozdíly, ostrý svět začíná prázdný                                             | návrh Clauda                                                                                                                                                     |
-| Průsmyk jen na stezce s dlouhou objížďkou                                                                                                                   | Martin (2. 12. 2026 – „Jo“, „ok“)                                                                                                                                |
-| Mez objížďky průsmyku 100 map, bez objížďky v okně = nekonečno; bez náhrady, když průsmyk v dosahu není                                                     | návrh Clauda (měření 2. 12. 2026)                                                                                                                                |
-| Niva a Skalní meandr i na řece bez stezky (brod jen pro vesničany), obchodní stezka je u nich asset; průsmyku nejméně, meandru zhruba jako soutoku          | Martin (2. 12. 2026 – „Nejméně by mělo být průsmyku. Skalního meandru by mělo být víceméně stejně jako soutoku“, „Ano, dejme u nich stezku jako jeden z assetů“) |
-| Řeka v ohybu jen soutok, brod v ohybu bez sídla hráče – jen při umístění nového sídla (`worldSeatSlot`), uložená sídla beze změny                           | návrh Clauda (3. 12. 2026 – oprava: tvar nivy a meandru se do ohybu často nevejde, vstup pozvaného 20–28 s)                                                      |
+| Rozhodnutí                                                                                                                                                                                   | Kdo                                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Navazují jen řeky a stezky (kostra), zbytek terénu každá mapa vlastní                                                                                                                        | návrh Clauda, Martin („Ano, takhle bychom to mohli udělat“)                                                                                                      |
+| Vymyšlený svět bez hranic, roste s hráči – zatím ohraničený (níž)                                                                                                                            | Martin (8. 11. 2026)                                                                                                                                             |
+| Svět zatím ohraničený: hráči uvnitř ~~kruhu ≈ 100 map od středu~~ hranice (od 9. 12. 2026 po horách), za hranicí cizí země bez jmen                                                          | Martin (4. 12. 2026 – „Zatím a“, „Nebudeme to pojmenovávat“)                                                                                                     |
+| Průsmyk jen na hranici světa (uvnitř světa se ruší)                                                                                                                                          | Martin (4. 12. 2026 – „No ale průsmyky mají být jenom na hranici“)                                                                                               |
+| Hraniční průsmyk (brána) všude, kde stezka kostry hranici přechází (≈ 30), hráč se tam smí usadit; ≈ 100 karavan ročně vjede náhodnou branou a vyjede jinou                                  | Martin (4. 12. 2026 – „prémiová krajina průsmyk je přesně o tomhle“, „Ano“)                                                                                      |
+| ~~Hranice `x² + y² ≤ 100²`~~ (od 9. 12. 2026 po horách); brána na spojení s jedním uzlem venku, na brodu posunutá dovnitř; bez meze objížďky; za hranici nikdo nedojde, ~~kostra pokračuje~~ | návrh Clauda (4. 12. 2026)                                                                                                                                       |
+| Hranice po horách – kotlina obklopená pásem horských map, brány v průsmycích; horskou mapu nikdo nedostane, přes hory se nechodí                                                             | Martin (9. 12. 2026 – „Ano hranoci po horách“, „takovou mapu nesmí nikdo dostat“, „Platí to“)                                                                    |
+| Okrajové mapy mají k horám neprůchozí stěnu s mezerou pro stezku brány a řeku průlomu                                                                                                        | Martin (9. 12. 2026), podoba stěny návrh Clauda                                                                                                                  |
+| Hranice 85–115 map od středu, pás hor 2–5 map, 1–3 průlomy, povodí bez stropu, stezka s ohybem přes hory zrušena (Hranice po horách – Rozhodnutí plánu 1–16)                                 | návrh Clauda (9. 12. 2026)                                                                                                                                       |
+| Stezka kostry nové vsi je vyšlapaná cesta, hráč ji smí vylepšit až na vozovou                                                                                                                | Martin (4. 12. 2026 – „vyšlapaná cesta“, „Žádné stávající vsi neexistují“)                                                                                       |
+| Bez jezer a moře na kostře – po spuštění už nepřibudou; samostatné jezero bez řeky jen na nových políčkách                                                                                   | Martin (28. 11. 2026), návrh Clauda (samostatné jezero)                                                                                                          |
+| Kostra = čistá funkce seedu světa a souřadnic; řeky odvodněním po políčkách, stezky sítí uzlů v blocích 20 × 20                                                                              | návrh Clauda                                                                                                                                                     |
+| Povodí ≥ 500 map = řeka, šířka 25–45 m podle povodí; body na okraji 24–103, stezka 16 políček od řeky                                                                                        | návrh Clauda                                                                                                                                                     |
+| Typy kostry jen na odpovídajícím místě, ostatní typy jen na suchých mapách; `placeSeat` o nejvýš jeden prstenec dál                                                                          | návrh Clauda                                                                                                                                                     |
+| Odříznutý shluk suchý a jen na suchá políčka; svobodný bez vsi dostane krajinu z políčka světa; typ kostry patří místu                                                                       | návrh Clauda                                                                                                                                                     |
+| Mapa s řekou: řeka první, potok přítokem, ves ≥ 300 m od řeky, celé pásmo bez koryta a nivy v celomapových mezích                                                                            | návrh Clauda                                                                                                                                                     |
+| Prémie na kostře `premium: 2`, vrstva `skeleton: 1`, výřez uložený u sídla; graf kostry se po spuštění nemění                                                                                | návrh Clauda                                                                                                                                                     |
+| Stezka kostry je hotová dálková cesta na každé mapě, kudy vede                                                                                                                               | návrh Clauda (Otevřené otázky 3)                                                                                                                                 |
+| Vývojová sídla před kostrou zůstávají beze změny; `skeleton-check` jen hlásí rozdíly, ostrý svět začíná prázdný                                                                              | návrh Clauda                                                                                                                                                     |
+| Průsmyk jen na stezce s dlouhou objížďkou                                                                                                                                                    | Martin (2. 12. 2026 – „Jo“, „ok“)                                                                                                                                |
+| Mez objížďky průsmyku 100 map, bez objížďky v okně = nekonečno; bez náhrady, když průsmyk v dosahu není                                                                                      | návrh Clauda (měření 2. 12. 2026)                                                                                                                                |
+| Niva a Skalní meandr i na řece bez stezky (brod jen pro vesničany), obchodní stezka je u nich asset; průsmyku nejméně, meandru zhruba jako soutoku                                           | Martin (2. 12. 2026 – „Nejméně by mělo být průsmyku. Skalního meandru by mělo být víceméně stejně jako soutoku“, „Ano, dejme u nich stezku jako jeden z assetů“) |
+| Řeka v ohybu jen soutok, brod v ohybu bez sídla hráče – jen při umístění nového sídla (`worldSeatSlot`), uložená sídla beze změny                                                            | návrh Clauda (3. 12. 2026 – oprava: tvar nivy a meandru se do ohybu často nevejde, vstup pozvaného 20–28 s)                                                      |
