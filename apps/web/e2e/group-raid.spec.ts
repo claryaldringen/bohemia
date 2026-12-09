@@ -5,17 +5,21 @@ import type { ExpeditionView, JourneyState, Person, SeenCell } from '@bohemia/ga
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
 import {
+  addVillagers,
   journeyScene,
   placedJourney,
   placeReturning,
   screenOf,
+  selectPeople,
   sendLord,
+  sendSelected,
   villageWithMen,
 } from './journey-helpers';
 import {
   changeVillageState,
   found,
   newPlayer,
+  pollVillage,
   query,
   readyScene,
   villageIdOf,
@@ -25,7 +29,7 @@ import {
 
 // Útok skupiny na ves (groups.md – body 1, 2, 10 a 15; plán 2026-12-06-groups – Úloha B4b), hra
 // s workerem: skupina vojvody A stojí na mapě vsi B (B před vojskem utíká – správce nemá 1,5× sílu
-// nepřítele, groups.md, řádek 53). A přejde
+// nepřítele, groups.md, řádek 53; síla jako u NPC velitele – `stewardDefends`). A přejde
 // na cizí mapu (portrét v liště), tlačítko Útok a klik na dům B – nájezd, válka prvním útokem.
 // Tlačítka Pobít / Odvést / Nechat nejsou (vzdaný je zajatec – groups.md, řádek 39), po boji kořist
 // v panelu, Domů a návrat.
@@ -158,8 +162,10 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
   const { seat: seatB } = await newPlayer(b, 'najezdb');
   const dwellingB = villageSpots(seatB.landscape).dwelling;
   await found(b, dwellingB, 'Vratislav');
-  // ves B před vojskem utíká (výchozí postoj – evakuace) – nájezd vyhraje skupina jednoho muže
+  // ves B (vojvoda a čtyři synové – síla 5) před skupinou A utíká: vojvoda s Ctiborem, Neklanem
+  // a dvěma vesničany (síla ≈ 3,8) – 1,5× síla nepřítele je víc, než B má (groups.md, řádek 53)
   await changeVillageState(seatB.settlementId, (st) => withBuiltFirstDwelling(st));
+  const villagersA = await addVillagers(A.seat.settlementId, 2);
   // ochrana nového rodu B skončila (war.md – Ochrana nového hráče) – jinak by Útok odmítla
   await query(
     `UPDATE house SET created_at = now() - interval '60 days', placed_at = now() - interval '60 days'
@@ -169,9 +175,12 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
   const cellA = await cellOf(A.seat.settlementId);
   const cellB = await cellOf(seatB.settlementId);
 
-  // vojvoda A vyrazí; skupina se (zápisem do bodu výjezdu) ocitne na mapě B 40 m od domu B – čeká
-  // se, až worker zápis převezme (krok rozběhnutý před zápisem by skupinu vrátil – `placedJourney`)
-  await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
+  // skupina vojvody A vyrazí; skupina se (zápisem do bodu výjezdu) ocitne na mapě B 40 m od domu B
+  // – čeká se, až worker zápis převezme (krok rozběhnutý před zápisem by skupinu vrátil –
+  // `placedJourney`)
+  await pollVillage(a);
+  await selectPeople(a, [A.lordId, ...A.menIds, ...villagersA]);
+  await sendSelected(a, { x: A.dwelling.x + 45, z: A.dwelling.z });
   const start = { x: dwellingB.x + 40, z: dwellingB.z };
   const placed = { tick: null as number | null };
   await expect
@@ -384,8 +393,8 @@ test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do le
 
 // Řízení mužů v nájezdu (groups.md, bod 7 – Martin 7. 12. 2026: „Obránce by měl řídit svoje lidi
 // v boji stejně jako útočník a stejně jako je tomu v klasických realtimových strategiích, třeba
-// v 0AD.“): ves B se brání (dva muži proti samotnému vojvodovi – správce má 1,5× sílu, groups.md,
-// řádek 53), skupina vojvody A na ni zaútočí. Za boje (worker stojí)
+// v 0AD.“): ves B se brání (vojvoda se syny a Spytihněvem proti samotnému vojvodovi – správce má
+// 1,5× sílu, groups.md, řádek 53), skupina vojvody A na ni zaútočí. Za boje (worker stojí)
 // A klikne na svého muže v boji na cizí mapě a pravým tlačítkem ho pošle na obránce (Útok na ves
 // s vesničanem); B ve scéně své vsi vybere vesničana v boji a pošle ho na útočníka (`defend-raid`).
 test('Řízení mužů v nájezdu: útočník i obránce posílají své muže na nepřítele', async ({
