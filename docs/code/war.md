@@ -1662,7 +1662,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   sloupci `refuge_ref_id` / `refuge_host_village_id` odvozenými z `VillageState.refuge`, spící vsi ne): ves se zapnutým správcem (`steward.on`) nebo se správou
   NPC rodu vrátí, když `stewardMayReturn` – vojsko na mapě nestojí, **na ves teprve netáhne** (cíl
   tažení ve shromáždění, na pochodu nebo v nájezdu – návrh Clauda nad plán, jinak by lidi vrátil
-  vstříc vojsku; u výpravy `groupApproaching` – skupina má Útok na ves, nebo na ni běží nájezd)
+  vstříc vojsku; u výpravy `groupApproaching` – skupina má Útok na ves či na dům, nebo na ni běží nájezd)
   a uplynul den po posledním dni nájezdu (`returnDayAfter` – `raidDay`, bez nájezdu
   den odchodu); tělo nese `steward: true` → kronika `people-back` se `steward` („Správce vrátil lidi
   domů.“). Hráčovu ves bez správce nevrací – jen jí dopíše návrat po pádu.
@@ -1820,6 +1820,10 @@ co se stalo, a pošle to do schránek vsí na **následující den** (rozhodnut�
     a zapečetěné jámy, které útočník
     nenajde (`pitFound(seed tažení, jáma, dny boje)` – dny = takty boje × `hoursPerTick` ÷ 24);
   - dobytek (ovce, kozy, prasata, krávy) celý kromě útočiště a lesa. Koně a voli zatím ne.
+  - hostitel s `housesOnly` (`RaidUnits` – nájezd výpravy `plunder`, plán 2026-12-09-house-plunder –
+    Úloha 4): jídlo ze zásob vsi jen zrno nalezených jam, ostatní se plení z domů (journey.md – Útok
+    skupiny na ves); odnesené zrno `keptGrainKg` (les a nedobyté útočiště) zapíše `reportRaid` do
+    `RaidUnits.keptGrainKg`.
 - **`applyRaidResult`**: padlí zemřou (`death`, `cause: 'war'`) a pohřbí se (`bury`), ranění
   `Person.woundedUntil` = den + 60 (`isInjured` – nepracují, necvičí, neloví, nebojují) a los
   `woundDeathDayOf(seed vsi, člověk, den zranění)` – 1 z 5 do 30 dní (`Person.woundDeathDay`),

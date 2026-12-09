@@ -110,7 +110,7 @@ export type ExpeditionCommand =
         | { caravanKey: string }
         /** Dřevěný most `bridgeId` vsi `villageId` – přeseknout pilíře (bridges.md – Zničení ve válce). */
         | { villageId: string; bridgeId: number }
-        /** Dřevěné obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) – zapálit (groups.md – 31–35). */
+        /** Obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) – Útok na dům (groups.md – 31–35, 58). */
         | { villageId: string; dwellingId: number }
         /**
          * Vlastní zajatec (ves a číslo) – padne bez boje (groups.md, řádek 40; Úloha 6 plánu
@@ -1263,9 +1263,11 @@ async function verifyBridge(
 }
 
 /**
- * Útok na dřevěnou stavbu (groups.md – Rozhodnutí Martina 31–35): obydlí `dwellingId` vsi
- * `villageId` (i dílna a dvorec) stojí v den výběru, jinak `no-target`. Ves a rod podle Útoku na ves
- * (`verifyRaid`). Cíl je střed stavby; válku začne až první práce na zapálení (`journey-burn.ts`).
+ * Útok na dům (groups.md – Rozhodnutí Martina 31–35, řádek 58 – nájezd na ves a útok na dům je
+ * totéž): obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) stojí v den výběru, jinak
+ * `no-target`. Ves a rod podle Útoku na ves (`verifyRaid`): za války i pravým tlačítkem, v míru
+ * tlačítkem Útok (`force` – nájezd začne válku; chráněný rod `protected`). Cíl je střed stavby a jméno
+ * vsi (kronika nájezdu); válku začne nájezd na ves domu (`journey-burn.ts` → `openRaidAt`).
  */
 async function verifyBuilding(
   deps: ExpeditionDeps,
@@ -1286,6 +1288,7 @@ async function verifyBuilding(
     target: {
       kind: 'building',
       villageId,
+      ...(verdict.target.name === undefined ? {} : { name: verdict.target.name }),
       dwellingId,
       houseId: verdict.target.houseId,
       cell: { ...from.cell },

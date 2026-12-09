@@ -209,18 +209,16 @@ describe('bridgeAttackTarget (bridges.md – Zničení ve válce)', () => {
   });
 });
 
-describe('buildingAttackTarget (groups.md – 31–35)', () => {
+describe('buildingAttackTarget (groups.md – 31–35, řádek 58)', () => {
   const VILLAGE = { villageId: 'knezice', atWar: true };
+  const HOUSE = { villageId: 'knezice', dwellingId: 3 };
 
-  it('obydlí vsi ve válce jen tlačítkem Útok – zapálit; v míru a pravým tlačítkem nájezd', () => {
-    expect(
-      buildingAttackTarget({ kind: 'dwelling', id: 3 }, { ...VILLAGE, atWar: false }, true),
-    ).toBeNull();
-    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, true)).toEqual({
-      villageId: 'knezice',
-      dwellingId: 3,
-    });
-    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, false)).toBeNull();
+  it('obydlí je Útok na dům – tlačítkem Útok i v míru, pravým tlačítkem za války', () => {
+    const peace = { ...VILLAGE, atWar: false };
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, peace, true)).toEqual(HOUSE);
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, true)).toEqual(HOUSE);
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, VILLAGE, false)).toEqual(HOUSE);
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, peace, false)).toBeNull();
     expect(buildingAttackTarget({ kind: 'bridge', id: 7 }, VILLAGE, true)).toBeNull();
     expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, null, true)).toBeNull();
   });

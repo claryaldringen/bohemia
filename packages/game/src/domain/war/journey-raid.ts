@@ -16,6 +16,7 @@ import type {
   JourneyMember,
   JourneyParty,
   JourneyRaid,
+  BuildingTarget,
   JourneyState,
   LootFood,
   VillageTarget,
@@ -131,6 +132,8 @@ export function raidHostOf(
     discovered: raid.discovered,
     ...(raid.battle ? { battle: raid.battle } : {}),
     ...(raid.guards ? { guards: raid.guards } : {}),
+    // jídlo jen z domů (Úloha 4 plánu 2026-12-09-house-plunder); starší nájezd po staru
+    ...(raid.plunder ? { housesOnly: true as const } : {}),
     // varování výpravy (Úloha B5): ves ví o skupině (`warned`), kdo dnes odešel, v boji nestojí
     ...(s.alarm ? { alarm: s.alarm } : {}),
     phase: 'raiding',
@@ -142,9 +145,10 @@ export function raidHostOf(
  * Přiblížení ke vsi (`fightTick` – skupina s cílem ves mimo nájezd): ves na mapě cíle už není
  * (zanikla, odešla) – útok skončí, skupina stojí a čeká. Jinak všechny její hloučky jdou k místu vsi
  * (`VillageTarget.pos` – branka dvorce jako cíl tažení); jakmile hlouček poslaný ke vsi stojí na
- * mapě cíle (došel, nebo dál nemůže), začne nájezd (`openRaid`). Nájezd výpravy na tutéž ves už
+ * mapě cíle (došel, nebo dál nemůže), začne nájezd (`openRaidAt`). Nájezd výpravy na tutéž ves už
  * běží – skupina se k němu přidá (`joinRaid` – groups.md, bod 30; Úloha B4b): útočníci obou skupin
- * na jedné straně.
+ * na jedné straně. Útok na dům (`approachBuilding`) sem jde s cílem `t` = ves domu
+ * (`villageTargetOf`) – cíl skupiny zůstává dům.
  */
 export function approachVillage(
   s: JourneyState,
@@ -152,8 +156,8 @@ export function approachVillage(
   tick: number,
   ctx: TickContext,
   out: TickOut,
+  t: VillageTarget = p.attack as VillageTarget,
 ): void {
-  const t = p.attack as VillageTarget;
   const alive = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
   const own = s.groups.filter((g) => g.party === p.id && alive.has(g.id));
   if (own.length === 0) return;
@@ -169,7 +173,7 @@ export function approachVillage(
   if (own.some((g) => sent(g) && g.arrived && sameCell(g.cell, t.cell))) {
     const running = (s.raids ?? []).find((r) => r.target.villageId === t.villageId);
     if (running) joinRaid(s, running, p, out);
-    else openRaid(s, p, t, tick, out);
+    else openRaidAt(s, p, t, tick, out);
     return;
   }
   for (const g of own) {
@@ -181,8 +185,10 @@ export function approachVillage(
  * Začátek nájezdu: útočníci jsou živí lidé skupiny (pořadí `members`), rod vsi dostane útok
  * (`attacks` – válka prvním útokem, Rozhodnutí plánu 11; vlastní rod válku nezačne – doručení).
  * Skupina stojí, čekání neběží (`arrivedTick` null). Boj otevře první takt nájezdu (`raidStep`).
+ * Nový nájezd bere jídlo jen z domů (`plunder` – groups.md, řádky 58–64; plán
+ * 2026-12-09-house-plunder – Úloha 4).
  */
-function openRaid(
+export function openRaidAt(
   s: JourneyState,
   p: JourneyParty,
   t: VillageTarget,
@@ -207,11 +213,28 @@ function openRaid(
     loot: { foodKg: 0, herd: 0 },
     captives: [],
     discovered: [],
+    plunder: true,
   };
   (s.raids ??= []).push(raid);
   (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
   stopRest(s, p, out);
   p.arrivedTick = null;
+}
+
+/**
+ * Ves domu cíle Útoku na dům jako cíl nájezdu (groups.md – řádek 58: nájezd na ves a útok na dům je
+ * totéž): ves a rod domu, místo = střed domu (`BuildingTarget.pos`), jméno vsi `name` (chybí – bez
+ * jména).
+ */
+export function villageTargetOf(t: BuildingTarget, name?: string): VillageTarget {
+  return {
+    kind: 'village',
+    villageId: t.villageId,
+    ...(name === undefined ? {} : { name }),
+    cell: { ...t.cell },
+    pos: { ...t.pos },
+    houseId: t.houseId,
+  };
 }
 
 /**
@@ -285,6 +308,10 @@ export function raidStep(
   if (host.battle) raid.battle = host.battle;
   if (host.guards) raid.guards = host.guards;
   if (host.raidDay !== undefined) raid.raidDay = host.raidDay;
+  // zrno odnesené při útěku – plenění domů ho v domech nehledá (Rozhodnutí plánu 4)
+  if (host.keptGrainKg !== undefined) {
+    s.keptGrain = { ...s.keptGrain, [raid.target.villageId]: host.keptGrainKg };
+  }
   if (host.plagueUntil !== undefined) s.plagueUntil = host.plagueUntil;
   let losses = syncPeople(s, host, leading, out);
   if (host.taken?.length) seizeTaken(s, host.taken, captorOf(s, raid), tick, ctx, out);
@@ -538,7 +565,9 @@ const roomOf = (m: JourneyMember): number =>
 
 /**
  * Konec nájezdu: zmizí ze stavu, kořist k lidem, vozům a stádu (`takeSpoils`), skupiny nájezdu bez
- * útoku – zlomené (`defenders`) jdou domů, ostatní stojí a čekají (Rozhodnutí plánu 7).
+ * útoku – zlomené (`defenders`) jdou domů, ostatní stojí a čekají (Rozhodnutí plánu 7). Skupina
+ * s cílem dům po vyhraném boji cíl nechá (`BuildingTarget.raided` – útočníci drží ves, dům se plení
+ * a zapaluje – `approachBuilding`; plán 2026-12-09-house-plunder, Rozhodnutí plánu 1).
  */
 function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
   takeSpoils(s, raid.loot, raid, raid.target);
@@ -546,10 +575,12 @@ function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
   if (rest.length > 0) s.raids = rest;
   else delete s.raids;
   const routed = raid.battle?.outcome === 'defenders';
+  const won = raid.battle?.outcome === 'attackers';
   for (const p of s.parties.filter((x) => raid.parties.includes(x.id))) {
     if (routed) turnHome(s, p);
     else {
-      delete p.attack;
+      if (won && p.attack?.kind === 'building') p.attack = { ...p.attack, raided: true };
+      else delete p.attack;
       stopRest(s, p, out);
     }
   }

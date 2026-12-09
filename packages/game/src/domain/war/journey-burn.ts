@@ -1,5 +1,6 @@
 import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { endAttack, mannedGroups } from './journey-fight';
+import { approachVillage, villageTargetOf } from './journey-raid';
 import { atSite, menAtSite } from './journey-site';
 import type {
   BuildingTarget,
@@ -11,24 +12,29 @@ import type {
 import type { Pos } from './march-grid';
 import { WAR } from './rules-war';
 
-// Útok skupiny na dřevěnou stavbu (groups.md – Rozhodnutí Martina 31–35, Doplnění – Došky, Kdy se
-// zapálí): skupina s cílem obydlí (`BuildingTarget` – i dílna a dvorec) dojde ke stavbě a zapálí ji.
-// Všechna obydlí mají zatím doškovou střechu, i srub (Martin 9. 12. 2026) – muž ji zapálí hned, jak
-// k ní dojde: stačí jeden muž hloučku do `WAR.burn.reachM` od středu stavby, živý a nezraněný; nic
-// nenosí, žádná doba práce. Kdo je v boji, nezapaluje (`fightTick` volá jen skupiny mimo boj).
-// Zapálení = útok na rod vsi (`attacks` – válka prvním útokem jako nájezd); ves dostane
-// `building-fire` na následující den: požár podle pravidel náhodného požáru (`fire.ts` – přeskok,
-// zásoby, lidé neumírají), útok skončí. Zapálené stavby si výprava pamatuje (`JourneyState.burns`).
+// Útok skupiny na dům (groups.md – Rozhodnutí Martina 31–35, Doplnění – Došky, Kdy se zapálí;
+// řádek 58 – nájezd na ves a útok na dům je totéž): skupina s cílem obydlí (`BuildingTarget` – i dílna
+// a dvorec) napřed jede nájezd na ves domu (`approachVillage` nad `villageTargetOf` – válku začne
+// nájezd), po vyhraném boji (`BuildingTarget.raided`) dojde k domu a zapálí ho (plenění vloží Úloha 5
+// plánu 2026-12-09-house-plunder). Všechna obydlí mají zatím doškovou střechu, i srub (Martin
+// 9. 12. 2026) – muž ji zapálí hned, jak k ní dojde: stačí jeden muž hloučku do `WAR.burn.reachM` od
+// středu stavby, živý a nezraněný; nic nenosí, žádná doba práce. Kdo je v boji, nezapaluje
+// (`fightTick` volá jen skupiny mimo boj). Ves dostane `building-fire` na následující den: požár
+// podle pravidel náhodného požáru (`fire.ts` – přeskok, zásoby, lidé neumírají), útok skončí.
+// Zapálené stavby si výprava pamatuje (`JourneyState.burns`).
 
 /**
- * Přiblížení ke stavbě a zapálení (`fightTick` – skupina s cílem stavba mimo boj): ves z mapy
- * zmizela, stavba nestojí, nebo ji výprava už zapálila – útok skončí. Hloučky mimo dosah jdou ke
- * stavbě (`menAtSite`); je-li u ní aspoň jeden muž schopný boje, stavbu hned zapálí a útok skončí.
- * Mění stav na místě.
+ * Útok na dům (`fightTick` – skupina s cílem stavba mimo boj): ves z mapy zmizela, stavba nestojí,
+ * nebo ji výprava už zapálila – útok skončí. Útočníci ves ještě nedrží – nájezd na ves domu
+ * (`approachVillage`: přiblížení, nový nájezd, nebo přidání k běžícímu); rozdělané zapalování ze
+ * staršího bodu (`JourneyBurn` bez `litDay`) jde po staru bez nájezdu. Po vyhraném boji
+ * (`raided`) hloučky mimo dosah jdou ke stavbě (`menAtSite`); je-li u ní aspoň jeden muž schopný
+ * boje, stavbu hned zapálí a útok skončí. Mění stav na místě.
  */
 export function approachBuilding(
   s: JourneyState,
   p: JourneyParty,
+  tick: number,
   ctx: TickContext,
   out: TickOut,
 ): void {
@@ -40,6 +46,10 @@ export function approachBuilding(
     endAttack(s, p, out);
     return;
   }
+  if (job === undefined && !t.raided) {
+    approachVillage(s, p, tick, ctx, out, villageTargetOf(t, t.name));
+    return;
+  }
   if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
   light(s, t, job, out);
   endAttack(s, p, out);
@@ -47,14 +57,17 @@ export function approachBuilding(
 
 /**
  * Stavba, kterou muži hloučku `g` zapalují (pohled pro scénu – muži v pozici práce, pochodeň):
- * skupina hloučku má za cíl Útoku stavbu, hlouček stojí u ní a výprava ji ještě nezapálila (došel
- * v tomto taktu, zapálí v příštím; nebo bojuje); jinak null. Zda ves a stavba stojí, ověří krok
+ * skupina hloučku má za cíl Útoku stavbu, nájezd na její ves vyhrála (`raided`; nebo rozdělané
+ * zapalování staršího bodu), hlouček stojí u ní a výprava ji ještě nezapálila (došel v tomto taktu,
+ * zapálí v příštím; nebo bojuje); jinak null. Zda ves a stavba stojí, ověří krok
  * (`approachBuilding`) – pohled jen kreslí.
  */
 export function buildingBurnAt(s: JourneyState, g: JourneyGroup): Pos | null {
   const t = s.parties.find((p) => p.id === g.party)?.attack;
   if (t?.kind !== 'building' || !atSite(g, t, WAR.burn.reachM)) return null;
-  return burnOf(s, t)?.litDay !== undefined ? null : { x: t.pos.x, z: t.pos.z };
+  const job = burnOf(s, t);
+  if (job?.litDay !== undefined || (job === undefined && !t.raided)) return null;
+  return { x: t.pos.x, z: t.pos.z };
 }
 
 function burnOf(s: JourneyState, t: BuildingTarget): JourneyBurn | undefined {
@@ -73,8 +86,8 @@ function buildingStands(s: JourneyState, t: BuildingTarget, ctx: TickContext): b
 
 /**
  * Zapálení stavby cíle `t` v den výpravy: `litDay` (rozdělaná práce ze staršího bodu `job` se jen
- * označí – útok na rod vsi byl při jejím začátku), jinak nový záznam a útok na rod vsi
- * (`attacks`); ves dostane `building-fire` na následující den.
+ * označí), jinak nový záznam; útok na rod vsi tu není – válku začal nájezd (`openRaidAt`) nebo
+ * začátek staré práce. Ves dostane `building-fire` na následující den.
  */
 function light(
   s: JourneyState,
@@ -83,10 +96,7 @@ function light(
   out: TickOut,
 ): void {
   if (job) job.litDay = s.day;
-  else {
-    (s.burns ??= []).push({ villageId: t.villageId, dwellingId: t.dwellingId, litDay: s.day });
-    (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
-  }
+  else (s.burns ??= []).push({ villageId: t.villageId, dwellingId: t.dwellingId, litDay: s.day });
   out.events.push({
     villageId: t.villageId,
     day: s.day + 1,

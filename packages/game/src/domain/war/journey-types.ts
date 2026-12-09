@@ -470,9 +470,10 @@ export interface JourneyBridgeCut {
 }
 
 /**
- * Cíl Útoku – dřevěná stavba vsi `villageId` (rod `houseId`): obydlí `dwellingId` – i dílna a dvorec
- * (groups.md – Rozhodnutí Martina 31–35; `journey-burn.ts`): skupina dojde ke stavbě `pos` a hned
- * zapálí doškovou střechu (všechna obydlí mají zatím došky).
+ * Cíl Útoku – dům vsi `villageId` (rod `houseId`): obydlí `dwellingId` – i dílna a dvorec
+ * (groups.md – Rozhodnutí Martina 31–35, řádek 58; `journey-burn.ts`): skupina napřed jede nájezd
+ * na ves domu, pak dojde ke stavbě `pos` a hned zapálí doškovou střechu (všechna obydlí mají zatím
+ * došky).
  */
 export interface BuildingTarget {
   kind: 'building';
@@ -481,6 +482,14 @@ export interface BuildingTarget {
   houseId: string;
   cell: GridCell;
   pos: Pos;
+  /** Jméno vsi – kronika nájezdu na ves domu (`villageTargetOf`); chybí – bez jména (starší bod). */
+  name?: string;
+  /**
+   * Nájezd na ves domu skupina vyhrála (groups.md – řádek 58; plán 2026-12-09-house-plunder –
+   * Rozhodnutí plánu 1, Úloha 4): útočníci drží ves, dům se plení a zapaluje. Chybí – napřed nájezd
+   * (`approachBuilding` → `approachVillage`).
+   */
+  raided?: true;
 }
 
 /**
@@ -575,6 +584,13 @@ export interface JourneyRaid {
   discovered: number[];
   raidDay?: number;
   raidDays?: number;
+  /**
+   * Nájezd z doby po 9. 12. 2026 (groups.md – řádky 58–64; plán 2026-12-09-house-plunder – Úloha 4):
+   * jídlo je jen v domech a bere se plením – po boji kořist jídla jen ze zapečetěných jam, které
+   * útočník našel (`housesOnly`); dobytek a zajatci jako dřív. Chybí – starší bod: kořist jídla ze
+   * zásob vsi naráz.
+   */
+  plunder?: true;
 }
 
 /**
@@ -863,6 +879,12 @@ export interface JourneyState {
   bridgeCuts?: JourneyBridgeCut[];
   /** Zapálené stavby (`journey-burn.ts`; groups.md – 31–35). Chybí – žádná. */
   burns?: JourneyBurn[];
+  /**
+   * Zrno, které lidé vsi odnesli při útěku do lesa či do nedobytého útočiště (kg podle vsi) – konec
+   * vyhraného nájezdu `plunder` (`keptGrainKg`; plán 2026-12-09-house-plunder – Rozhodnutí plánu 4):
+   * v domech není, plenění počítá zásoby domu bez něj. Chybí – nic.
+   */
+  keptGrain?: Record<string, number>;
   /**
    * Skladba uloupeného jídla, které nesou lidé a vozy (`lootKg`; kg po druzích – Úloha B4): po jídle
    * z kořisti se zmenší poměrně, domů jde podíl podle nesených kg. Chybí – žádné.

@@ -86,8 +86,8 @@ export function fightTick(s: JourneyState, tick: number, ctx: TickContext, out: 
     else if (p.attack.kind === 'caravan') approachCaravan(s, p, tick, ctx, out);
     // cíl most (bridges.md – Zničení ve válce): k pilíři a sekat (`journey-bridge.ts`)
     else if (p.attack.kind === 'bridge') approachBridge(s, p, ctx, out);
-    // cíl dřevěná stavba (groups.md – 31–35): ke stavbě a zapálit (`journey-burn.ts`)
-    else if (p.attack.kind === 'building') approachBuilding(s, p, ctx, out);
+    // cíl dům (groups.md – 31–35, 58): nájezd na jeho ves, pak zapálit (`journey-burn.ts`)
+    else if (p.attack.kind === 'building') approachBuilding(s, p, tick, ctx, out);
     else approach(s, p, tick, ctx, out);
   }
   let losses = false;

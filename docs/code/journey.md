@@ -1874,8 +1874,11 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
 - **Přiblížení** (`approachVillage` – z `fightTick` pro skupinu s cílem ves mimo nájezd) – ves na
   mapě cíle už není – útok skončí (`stopRest`). Jinak hloučky jdou na `pos` (`sendGroup`); hlouček
   poslaný ke vsi, který na mapě cíle stojí (`arrived` – došel, nebo dál nemůže), začne nájezd
-  (`openRaid`): `JourneyRaid` (`JourneyState.raids`) s lidmi skupiny (`people` – pořadí = číslo
-  útočníka v boji), útok rodu vsi (`attacks` – válka prvním útokem; vlastní rod válku nezačne).
+  (`openRaidAt`): `JourneyRaid` (`JourneyState.raids`) s lidmi skupiny (`people` – pořadí = číslo
+  útočníka v boji), `plunder` (jídlo jen z domů – Kořist níž), útok rodu vsi (`attacks` – válka
+  prvním útokem; vlastní rod válku nezačne). Útok na dům volá `approachVillage` s cílem
+  `villageTargetOf` (ves a rod domu, místo = střed domu, jméno vsi `BuildingTarget.name`) – cíl
+  skupiny zůstává dům (Útok skupiny na stavbu níž).
 - **Druhá skupina** (Úloha B4b – groups.md, bod 30) – jede-li už výprava nájezd na tutéž ves,
   skupina, která k ní dojde, se přidá (`joinRaid`): `raid.parties` + její živí lidé za dosavadní
   (`raid.people` – čísla v boji zůstanou), stojí bez čekání; válku už začal první útok. Do běžícího
@@ -1895,8 +1898,17 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   (`dropStrays`) a `raidTick` (`raid.ts`, tentýž boj u vsi jako tažení – opevnění, brány,
   prolomení, vzdání). Ves dostane `raid-day` na každý den boje (`raidDays`), konec boje
   `reportRaid` s nosností skupiny (`capacityOf`). Ztráty útočníků jdou domů jako `journey-casualty`
-  (`by: 'army'`; padlý muž rodu dostal `line-man-fell` od nájezdu). Konec: `takeSpoils`, skupiny bez
-  útoku – zlomené domů (`turnHome`), jinak stojí a čekají.
+  (`by: 'army'`; padlý muž rodu dostal `line-man-fell` od nájezdu). Konec (`finishRaid`):
+  `takeSpoils`, skupiny bez útoku – zlomené domů (`turnHome`), jinak stojí a čekají; skupina s cílem
+  dům po vyhraném boji (`outcome` `attackers`) cíl nechá s `BuildingTarget.raided` (útočníci drží
+  ves – dům se plení a zapaluje).
+- **Jídlo jen z domů** (plán 2026-12-09-house-plunder – Úloha 4; groups.md, řádky 58–64) – nájezd
+  `plunder` dá hostiteli `housesOnly` (`raidHostOf`): `raidLoot` bere ze zásob vsi jen zrno
+  zapečetěných jam, které útočník našel (do nosnosti – jako dřív), luštěniny, maso a sýr ne; dobytek
+  a zajatci jako dřív. Ostatní jídlo je v domech a bere se plením (Úloha 5). Na konci vyhraného boje
+  `reportRaid` spočte zrno odnesené při útěku (`keptGrainKg` – les a nedobyté útočiště) a `raidStep`
+  ho zapíše do `JourneyState.keptGrain[ves]` – zásoby domů se počítají bez něj. Starší nájezd bez
+  `plunder` (bod uložený dřív) bere jídlo ze zásob vsi naráz jako dřív; tažení také.
 - **Kořist** (`takeSpoils`) – jídlo lidem nájezdu v jeho pořadí do `WAR.carryKg.man` spolu s jejich
   jídlem (`JourneyMember.lootKg`), pak vozům hloučků nájezdu do `CARTS.loadKg` (`JourneyCart.lootKg`);
   skladba po druzích v `JourneyState.lootFood`. Dobytek (bez nosnosti) jsou kusy v hloučku prvního
@@ -2090,20 +2102,27 @@ dvorec (šindel přijde později), a muž je zapálí hned, jak k nim dojde – 
 dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda a kamenné stavby ne
 (groups.md – Doplnění při 31–35).
 
-- **Cíl** – `FightTarget` je i `BuildingTarget` (`kind: 'building'`, ves `villageId`, obydlí
-  `dwellingId`, rod `houseId`, mapa `cell`, střed stavby `pos`).
+- **Cíl** – `FightTarget` je i `BuildingTarget` (`kind: 'building'`, ves `villageId` a její jméno
+  `name`, obydlí `dwellingId`, rod `houseId`, mapa `cell`, střed stavby `pos`; `raided` – nájezd na
+  ves domu skupina vyhrála).
 - **Příkaz** (`application/expedition.ts` – `verifyBuilding`) – `ExpeditionCommand` `attack`
   s cílem `{ villageId, dwellingId }`: obydlí stojí ve stavu vsi, jinak `no-target`; ves a rod
-  podle Útoku na ves (`verifyRaid`). Válku začne až zapálení.
-- **Krok** (`approachBuilding` z `fightTick`, jen skupina mimo boj) – společné přiblížení s mostem
-  (`journey-site.ts` – `menAtSite`, `atSite`): hloučky jdou ke stavbě; je-li do `WAR.burn.reachM`
-  od středu aspoň jeden muž živý a nezraněný, stavbu v tomtéž taktu zapálí (`light`) – nic nenosí,
-  žádná doba práce. Hlouček, který došel pohybem taktu, zapálí v příštím taktu (útoky jdou před
-  pohybem). Zapálení = záznam v `JourneyState.burns` (`JourneyBurn` – `litDay`), `attacks`
-  (válka; ves stavby je napadená – `journey-alarm.ts`) a `building-fire` vsi na následující den;
-  útok skončí. Stavba, která nestojí, nebo už zapálená – útok skončí. Starší bod může nést
-  rozdělanou práci zapálení (bez `litDay`, s prací a slámou ze stohu z doby do 9. 12. 2026): první
-  muž u stavby ji zapálí, práce a sláma se nepoužijí, válka se znovu nepočítá.
+  podle Útoku na ves (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; groups.md,
+  řádek 58). Válku začne nájezd.
+- **Krok** (`approachBuilding` z `fightTick`, jen skupina mimo boj a mimo nájezd) – **napřed
+  nájezd** (groups.md, řádek 58 – nájezd na ves a útok na dům je totéž; plán 2026-12-09-house-plunder
+  – Úloha 4): dokud cíl nemá `raided`, jde skupina nájezdem na ves domu (`approachVillage` nad
+  `villageTargetOf` – přiblížení k domu, nový nájezd `openRaidAt`, nebo přidání k běžícímu
+  `joinRaid`); v nájezdu bojuje, po vyhraném boji cíl dům zůstane s `raided` (`finishRaid`), po
+  prohraném jde domů. Pak společné přiblížení s mostem (`journey-site.ts` – `menAtSite`, `atSite`):
+  hloučky jdou ke stavbě; je-li do `WAR.burn.reachM` od středu aspoň jeden muž živý a nezraněný,
+  stavbu v tomtéž taktu zapálí (`light`) – nic nenosí, žádná doba práce (plenění vloží Úloha 5).
+  Hlouček, který došel pohybem taktu, zapálí v příštím taktu (útoky jdou před pohybem). Zapálení =
+  záznam v `JourneyState.burns` (`JourneyBurn` – `litDay`) a `building-fire` vsi na následující den
+  (útok rodu vsi už nepočítá – válku začal nájezd); útok skončí. Stavba, která nestojí, nebo už
+  zapálená – útok skončí. Starší bod může nést rozdělanou práci zapálení (bez `litDay`, s prací
+  a slámou ze stohu z doby do 9. 12. 2026): první muž u stavby ji zapálí bez nájezdu, práce a sláma
+  se nepoužijí, válka se znovu nepočítá.
 - **Okamžitá viditelnost** (`journey-site.ts` – `journeyWrecks`, `seenWithWrecks`) – přeseknutý
   most (`bridgeCuts` `fell`) a zapálené obydlí (`burns` `litDay`, do dne po zapálení) se ve vsi
   projeví až událostí další den; pohled je bere hned: znalost mapy výpravy (`seenOnMaps`
@@ -2111,10 +2130,11 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   návštěvníci vsi vlastníka (`expeditionVisitorsOn`) nesou `wrecks` – i výprava mimo dohled (pak
   bez hloučků a lidí). Uložená znalost se nemění.
 - **Pohled** – `buildingBurnAt` (`PartyView.groups[].lighting`, `ExpeditionVisitor.groups[].lighting`):
-  hlouček u stavby, kterou výprava ještě nezapálila (došel v tomto taktu, nebo bojuje).
-- **Web** – cíl tlačítkem Útok na obydlí vsi rodu ve válce (`buildingAttackTarget` v
-  `journey-orders.ts`; v míru je to dál Útok na ves, pravé tlačítko za války také), vstup
-  `parseAttack` s `dwellingId`.
+  hlouček u stavby po vyhraném nájezdu (`raided`, nebo rozdělaná práce staršího bodu), kterou výprava
+  ještě nezapálila (došel v tomto taktu, nebo bojuje); před nájezdem nic.
+- **Web** – Útok na dům (`buildingAttackTarget` v `journey-orders.ts`): obydlí cizí vsi tlačítkem
+  Útok kdykoli (v míru nájezd začne válku), pravým tlačítkem za války (plán 2026-12-09-house-plunder
+  – Rozhodnutí plánu 11); vstup `parseAttack` s `dwellingId`.
   Scéna: podpalovači v kruhu kolem stavby (`lightFormation` v `journey-riders.ts`, klip `seed`,
   `LIGHT_FRONT_MEN`); cizí mapa kreslí obydlí s `burning` jako požár (`seenVillageOf` –
   `SceneVillage.fire`, klíč `seenSceneKey` s `~burning`); ves vlastníka bere `wrecks` návštěvníků

@@ -12,6 +12,7 @@ import { pitFound } from '../flight';
 import {
   applyCampaignReturn,
   applyRaidResult,
+  keptGrainKg,
   lootCapacity,
   lootTotals,
   noLoot,
@@ -198,6 +199,50 @@ describe('kořist – bilance a nosnost (war.md – Kořist)', () => {
     applyRaidResult(v, DAY + 1, result({ loot: found.loot, pitsFound: found.pitsFound }));
     expect(v.storesKg).toBeCloseTo(0, 9);
     expect(v.grainPits![0]).toMatchObject({ state: 'empty', grainKg: 0 });
+  });
+});
+
+describe('nájezd z Útoku na dům – jídlo jen z domů (plán 2026-12-09-house-plunder – Úloha 4)', () => {
+  const pit = (): GrainPit => ({
+    id: 50,
+    x: 0,
+    z: 0,
+    capacityKg: 500,
+    grainKg: 400,
+    state: 'sealed',
+    dugDay: 0,
+    filledDay: 0,
+  });
+  const housesOnly = (v: VillageState, seed: number, days: number): ReturnType<typeof raidLoot> =>
+    raidLoot({
+      village: v,
+      day: DAY,
+      shelter: undefined,
+      refugeTaken: false,
+      capacityKg: 1e9,
+      seed,
+      daysInVillage: days,
+      housesOnly: true,
+    });
+
+  it('ze zásob vsi jen zrno nalezených jam, dobytek jako dřív', () => {
+    const v = target({ legumesKg: 50, meatKg: 20, cheeseKg: 10, grainPits: [pit()] });
+    const none = housesOnly(v, 7, 0).loot;
+    expect([none.grainKg, none.legumesKg, none.meatKg, none.cheeseKg]).toEqual([0, 0, 0, 0]);
+    expect(none.livestock).toEqual(loot(v, {}).loot.livestock);
+    const seed = [...Array(100).keys()].find((s) => pitFound(s, 50, 2))!;
+    const found = housesOnly(v, seed, 2);
+    expect(found.pitsFound).toEqual([50]);
+    expect(found.loot.grainKg).toBeCloseTo(400, 9);
+    expect(found.loot.legumesKg + found.loot.meatKg + found.loot.cheeseKg).toBe(0);
+  });
+
+  it('odnesené zrno: les a nedobyté útočiště, nejvýš zásoby vsi', () => {
+    const v = target();
+    const sh = shelter({ refuge: [1, 2], carriedKg: 50 });
+    expect(keptGrainKg({ village: v, day: DAY, shelter: sh, refugeTaken: false })).toBe(50);
+    expect(keptGrainKg({ village: v, day: DAY, shelter: sh, refugeTaken: true })).toBe(0);
+    expect(keptGrainKg({ village: v, day: DAY, shelter: undefined, refugeTaken: false })).toBe(0);
   });
 });
 

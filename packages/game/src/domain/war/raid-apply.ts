@@ -157,6 +157,12 @@ export interface RaidLootInput {
   /** Seed tažení a herní dny ve vsi – nalezené jámy (`pitFound`). */
   seed: number;
   daysInVillage: number;
+  /**
+   * Jídlo jen z domů (nájezd výpravy z Útoku na dům – plán 2026-12-09-house-plunder, Úloha 4): ze
+   * zásob vsi jen zrno nalezených zapečetěných jam (do nosnosti – Otázka 1 plánu), luštěniny, maso
+   * a sýr ne; dobytek jako dřív. Chybí – jídlo ze zásob vsi.
+   */
+  housesOnly?: true;
 }
 
 /**
@@ -175,27 +181,28 @@ export function lootCapacity(fit: number, suppliesKg: number): number {
  * (`reservedSeedKg`) a zapečetěné jámy, které útočník nenajde (30 % za jámu po 1 dni ve vsi).
  */
 export function raidLoot(input: RaidLootInput): { loot: RaidLoot; pitsFound: number[] } {
-  const { village: v, day, shelter } = input;
+  const { village: v, shelter } = input;
   const stores = Math.max(0, v.storesKg);
-  // odneseno do lesa a do útočiště (`carriedKg` je obojí dohromady, les spočteme znovu)
-  const forest = new Set(shelter?.forest ?? []);
-  const forestKg = forest.size > 0 ? fleeParty(v, day, forest).carriedKg : 0;
-  const refugeKg = Math.max(0, (shelter?.carriedKg ?? 0) - forestKg);
-  const keptKg = Math.min(stores, forestKg + (input.refugeTaken ? 0 : refugeKg));
+  const keptKg = keptGrainKg(input);
   // zapečetěné jámy – skryté, dokud je útočník nenajde
   const pitsFound: number[] = [];
   let hiddenKg = 0;
+  let foundKg = 0;
   for (const pit of v.grainPits ?? []) {
     if (pit.state !== 'sealed' || pit.grainKg <= 0) continue;
-    if (pitFound(input.seed, pit.id, input.daysInVillage)) pitsFound.push(pit.id);
-    else hiddenKg += pit.grainKg;
+    if (pitFound(input.seed, pit.id, input.daysInVillage)) {
+      pitsFound.push(pit.id);
+      foundKg += pit.grainKg;
+    } else hiddenKg += pit.grainKg;
   }
-  const grain = Math.max(0, stores - Math.max(0, v.reservedSeedKg ?? 0) - hiddenKg - keptKg);
+  const free = Math.max(0, stores - Math.max(0, v.reservedSeedKg ?? 0) - hiddenKg - keptKg);
+  // jen domy: ze zásob vsi jen zrno nalezených jam (ostatní jídlo je v domech – plenění)
+  const houses = input.housesOnly === true;
   const food = {
-    grainKg: grain,
-    legumesKg: Math.max(0, v.legumesKg ?? 0),
-    meatKg: Math.max(0, v.meatKg ?? 0),
-    cheeseKg: Math.max(0, v.cheeseKg ?? 0),
+    grainKg: houses ? Math.min(foundKg, free) : free,
+    legumesKg: houses ? 0 : Math.max(0, v.legumesKg ?? 0),
+    meatKg: houses ? 0 : Math.max(0, v.meatKg ?? 0),
+    cheeseKg: houses ? 0 : Math.max(0, v.cheeseKg ?? 0),
   };
   const total = food.grainKg + food.legumesKg + food.meatKg + food.cheeseKg;
   const share = total > input.capacityKg ? input.capacityKg / total : 1;
@@ -212,6 +219,23 @@ export function raidLoot(input: RaidLootInput): { loot: RaidLoot; pitsFound: num
     loot.livestock[sp] = Math.max(0, heads - kept);
   }
   return { loot, pitsFound };
+}
+
+/**
+ * Zrno, které lidé vsi odnesli při útěku a útočník ho nevzal (kg; war.md – Kořist): co nesli do lesa
+ * (`fleeParty` lesních) a do útočiště, které útočník nedobyl (`refugeTaken` false), nejvýš zásoby
+ * vsi. Kořist nájezdu ho nebere (`raidLoot`) a plenění domů ho v domech nehledá (plán
+ * 2026-12-09-house-plunder – Rozhodnutí plánu 4).
+ */
+export function keptGrainKg(
+  input: Pick<RaidLootInput, 'village' | 'day' | 'shelter' | 'refugeTaken'>,
+): number {
+  const { village: v, day, shelter } = input;
+  // odneseno do lesa a do útočiště (`carriedKg` je obojí dohromady, les spočteme znovu)
+  const forest = new Set(shelter?.forest ?? []);
+  const forestKg = forest.size > 0 ? fleeParty(v, day, forest).carriedKg : 0;
+  const refugeKg = Math.max(0, (shelter?.carriedKg ?? 0) - forestKg);
+  return Math.min(Math.max(0, v.storesKg), forestKg + (input.refugeTaken ? 0 : refugeKg));
 }
 
 // --- Rány a smrt -------------------------------------------------------------------------------

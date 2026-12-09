@@ -5,8 +5,10 @@ import { CARTS } from '../../village/rules';
 import type { Person, VillageState } from '../../village/types';
 import type { CampaignAttack, CampaignMap, CampaignWorld } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
-import { raidHostOf } from '../journey-raid';
+import type { TickOut } from '../campaign-tick';
+import { openRaidAt, raidHostOf } from '../journey-raid';
 import type {
+  BuildingTarget,
   JourneyCommand,
   JourneyIntent,
   JourneyState,
@@ -149,6 +151,23 @@ function raid(intents: readonly JourneyIntent[], start = journey()): Run {
   return run;
 }
 
+/**
+ * Starší bod (Review Focus 5 plánu 2026-12-09-house-plunder): nájezd otevřený před Úlohou 4 – bez
+ * `plunder`, kořist jídla ze zásob vsi naráz. Skupina stojí u vsi a nájezd už běží.
+ */
+function legacyRaid(start = journey()): Run {
+  const s = structuredClone(start);
+  const p = s.parties[0]!;
+  p.attack = { ...T };
+  for (const g of s.groups) g.pos = { ...T.pos };
+  const out: TickOut = { events: [], notices: [] };
+  openRaidAt(s, p, T, s.tick, out);
+  delete s.raids![0]!.plunder;
+  const run = raid([], s);
+  run.attacks.unshift(...(out.attacks ?? []));
+  return run;
+}
+
 const bodies = (run: Run, villageId: string, kind: VillageEventBody['kind']): VillageEventBody[] =>
   run.events.filter((e) => e.villageId === villageId && e.body.kind === kind).map((e) => e.body);
 
@@ -164,6 +183,8 @@ const lootKg = (s: JourneyState): number =>
 
 describe('Útok skupiny na ves', () => {
   const won = raid([ATTACK]);
+  /** Starší nájezd bez `plunder` – kořist jídla ze zásob vsi. */
+  const old = legacyRaid();
 
   it('skupina dojde k vsi, nájezd jako u tažení: vzdaní jsou zajatci výpravy, válka prvním útokem', () => {
     expect(won.attacks[0]).toEqual({ defenderHouseId: 'h2', day: expect.any(Number) });
@@ -202,25 +223,38 @@ describe('Útok skupiny na ves', () => {
     expect(won.state.parties[0]!.attack).toBeUndefined();
   });
 
-  it('kořist do nosnosti lidí (25 kg − jídlo), dobytek jde po svých, odvedení nejsou', () => {
+  it('nový nájezd nebere jídlo ze zásob vsi – jídlo je v domech (groups.md, řádky 58–64)', () => {
     const r = resultOf(won);
+    expect([r.loot.grainKg, r.loot.legumesKg, r.loot.meatKg, r.loot.cheeseKg]).toEqual([
+      0, 0, 0, 0,
+    ]);
+    expect(r.loot.livestock.sheep).toBe(6);
+    expect(lootKg(won.state)).toBe(0);
+    expect(won.state.lootFood).toBeUndefined();
+    // co lidé odnesli při útěku, si výprava pamatuje (tady se vzdali – nic)
+    expect(won.state.keptGrain).toEqual({ knezice: 0 });
+  });
+
+  it('starší nájezd: kořist do nosnosti lidí (25 kg − jídlo), dobytek jde po svých, odvedení nejsou', () => {
+    const r = resultOf(old);
     const food = r.loot.grainKg + r.loot.legumesKg + r.loot.meatKg + r.loot.cheeseKg;
-    const eaten = won.state.members.reduce((sum, m) => sum + (m.foodKg ?? 0), 0);
+    const eaten = old.state.members.reduce((sum, m) => sum + (m.foodKg ?? 0), 0);
     expect(food).toBeLessThanOrEqual(3 * WAR.carryKg.man - eaten + 1e-6);
     expect(food).toBeGreaterThan(3 * (WAR.carryKg.man - FOOD) - 20);
-    expect(lootKg(won.state)).toBeCloseTo(food, 6);
-    for (const m of won.state.members) {
+    expect(lootKg(old.state)).toBeCloseTo(food, 6);
+    expect(old.state.keptGrain).toBeUndefined();
+    for (const m of old.state.members) {
       expect((m.foodKg ?? 0) + (m.lootKg ?? 0)).toBeLessThanOrEqual(WAR.carryKg.man + 1e-9);
     }
     // dobytek jsou kusy v hloučku prvního nosiče, ze vsi Kněžice (Úloha 13 plánu zajetí)
-    const sheep = won.state.animals ?? [];
+    const sheep = old.state.animals ?? [];
     expect(sheep).toHaveLength(6);
     expect(sheep.every((a) => a.species === 'sheep' && a.villageId === 'knezice')).toBe(true);
-    const first = won.state.members.find((m) => m.captive === undefined)!;
+    const first = old.state.members.find((m) => m.captive === undefined)!;
     expect(new Set(sheep.map((a) => a.group))).toEqual(new Set([first.group]));
-    expect(won.state.animalHomes?.knezice?.cell).toEqual(CELL);
-    expect(won.state.herd).toBeUndefined();
-    expect(won.state.lootFood?.grainKg).toBeCloseTo(r.loot.grainKg, 6);
+    expect(old.state.animalHomes?.knezice?.cell).toEqual(CELL);
+    expect(old.state.herd).toBeUndefined();
+    expect(old.state.lootFood?.grainKg).toBeCloseTo(r.loot.grainKg, 6);
   });
 
   it('raid-day napadené vsi v den nájezdu', () => {
@@ -229,10 +263,10 @@ describe('Útok skupiny na ves', () => {
     expect(days[0]!.body).toEqual({ kind: 'raid-day', campaignId: 'j1' });
   });
 
-  it('vůz přidá nosnost (CARTS.loadKg − jídlo na voze)', () => {
+  it('starší nájezd: vůz přidá nosnost (CARTS.loadKg − jídlo na voze)', () => {
     const start = journey();
     start.carts = [{ cartId: 9, kind: 'two-wheel', group: start.groups[0]!.id, foodKg: 100 }];
-    const run = raid([ATTACK], start);
+    const run = legacyRaid(start);
     const r = resultOf(run);
     const food = r.loot.grainKg + r.loot.legumesKg + r.loot.meatKg + r.loot.cheeseKg;
     const carried = run.state.members.reduce((sum, m) => sum + (m.foodKg ?? 0), 0);
@@ -252,7 +286,7 @@ describe('Útok skupiny na ves', () => {
   });
 
   it('uloupené jídlo se jí: napřed vlastní, pak kořist', () => {
-    const start = structuredClone(won.state);
+    const start = structuredClone(old.state);
     for (const m of start.members) m.foodKg = 0;
     const before = lootKg(start);
     const day = start.day;
@@ -265,9 +299,9 @@ describe('Útok skupiny na ves', () => {
   });
 
   it('domů: kořist a dobytek do domovské vsi (campaign-return), zajatci stojí ve vsi věznitele', () => {
-    const home = command(won.state.tick + 1, 1, { kind: 'order', order: { kind: 'home' } });
+    const home = command(old.state.tick + 1, 1, { kind: 'order', order: { kind: 'home' } });
     const returned = (s: JourneyState): boolean => !s.members.some((m) => m.captive === undefined);
-    const back = stepWhile(won.state, [home], (s) => !returned(s), 20000);
+    const back = stepWhile(old.state, [home], (s) => !returned(s), 20000);
     const [body] = bodies(back, 'lhota', 'campaign-return');
     if (body?.kind !== 'campaign-return') throw new Error('chybí návrat kořisti');
     expect(body.result.back).toEqual([]);
@@ -294,6 +328,62 @@ describe('Útok skupiny na ves', () => {
     expect(whole.waiting).toBeNull();
     expect(whole.state).toEqual(won.state);
     expect(whole.villageEvents).toEqual(won.events);
+  });
+});
+
+describe('Útok na dům je nájezd (groups.md – řádek 58; plán 2026-12-09-house-plunder – Úloha 4)', () => {
+  const HOUSE: BuildingTarget = {
+    kind: 'building',
+    villageId: 'knezice',
+    dwellingId: 1,
+    houseId: 'h2',
+    cell: CELL,
+    pos: { x: -860, z: 30 },
+  };
+  const BURN = command(LAUNCH + 1, 1, { kind: 'attack', target: HOUSE });
+  const won = raid([BURN]);
+
+  it('skupina dojde k domu a otevře nájezd na jeho ves – nic nezapaluje, válka jednou', () => {
+    // jeden muž proti vsi – ves se nevzdá hned, nájezd běží
+    const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: HOUSE });
+    const open = stepWhile(journey(), [alone], (s) => s.raids === undefined);
+    const [r] = open.state.raids!;
+    expect(r).toMatchObject({ plunder: true, target: { villageId: 'knezice', pos: HOUSE.pos } });
+    expect(open.state.parties.find((p) => p.attack)!.attack).toEqual(HOUSE);
+    expect(open.state.burns).toBeUndefined();
+    expect(won.attacks).toEqual([{ defenderHouseId: 'h2', day: expect.any(Number) }]);
+    expect(bodies(won, 'knezice', 'building-fire')).toEqual([]);
+  });
+
+  it('po vyhraném boji zůstane cíl dům, kořist bez jídla, odnesené zrno zapsané', () => {
+    expect(won.state.raids).toBeUndefined();
+    expect(won.state.parties[0]!.attack).toEqual({ ...HOUSE, raided: true });
+    const r = resultOf(won);
+    expect(r.loot.grainKg + r.loot.legumesKg + r.loot.meatKg + r.loot.cheeseKg).toBe(0);
+    expect(r.loot.livestock.sheep).toBe(6);
+    expect(won.state.keptGrain).toEqual({ knezice: 0 });
+  });
+
+  it('pak dům zapálí (zatím bez plenění) – útok skončí, válka se nepočítá znovu', () => {
+    const lit = stepWhile(won.state, [BURN], (s) => s.burns === undefined, 400);
+    expect(bodies(lit, 'knezice', 'building-fire')).toEqual([
+      { kind: 'building-fire', journeyId: 'j1', dwellingId: 1 },
+    ]);
+    expect(lit.attacks).toEqual([]);
+    expect(lit.state.parties[0]!.attack).toBeUndefined();
+  });
+
+  it('druhý Útok na dům téže vsi se přidá k nájezdu – jeden nájezd, obě skupiny pak u domu', () => {
+    const both = [
+      command(LAUNCH + 1, 1, { kind: 'attack', people: [1, 2], target: HOUSE }),
+      command(LAUNCH + 1, 2, { kind: 'attack', people: [3], target: HOUSE }),
+    ];
+    const run = raid(both);
+    expect(bodies(run, 'knezice', 'raid-result')).toHaveLength(1);
+    expect(run.attacks).toHaveLength(1);
+    const own = run.state.parties.filter((p) => p.attack !== undefined);
+    expect(own).toHaveLength(2);
+    expect(own.every((p) => p.attack?.kind === 'building' && p.attack.raided === true)).toBe(true);
   });
 });
 
@@ -474,11 +564,12 @@ describe('Druhá skupina téže výpravy se přidá k běžícímu nájezdu (gro
   it('obě skupiny dojdou naráz – jeden nájezd, útočníci obou skupin na jedné straně', () => {
     const both = [ATTACK_A, command(LAUNCH + 1, 2, { kind: 'attack', people: [3], target: T })];
     const run = raid(both);
-    // ves se přesile vzdá hned v prvním taktu – jeden nájezd, kořist nesou lidé obou skupin
+    // ves se přesile vzdá hned v prvním taktu – jeden nájezd; jídlo je v domech (Úloha 4 plánu
+    // 2026-12-09-house-plunder), dobytek jde za hloučkem prvního nosiče
     expect(bodies(run, 'knezice', 'raid-result')).toHaveLength(1);
     expect(run.attacks).toHaveLength(1);
-    const own = run.state.members.filter((m) => m.captive === undefined);
-    expect(own.every((m) => (m.lootKg ?? 0) > 0)).toBe(true);
+    expect(resultOf(run).loot.livestock.sheep).toBe(6);
+    expect(run.state.animals).toHaveLength(6);
     expect(run.state.parties.every((p) => p.attack === undefined)).toBe(true);
   });
 

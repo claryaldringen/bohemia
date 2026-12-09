@@ -226,6 +226,14 @@ describe('commandParty – Útok na stavbu', () => {
       ok: false,
       reason: 'not-at-war',
     });
+    // v míru tlačítkem Útok – Útok na dům je nájezd, válku začne (groups.md – řádek 58)
+    expect((await commandParty(w.deps, attackInput(w, [20], burnAt(id, house.id, true)))).ok).toBe(
+      true,
+    );
+    expect(intentBodies(w).at(-1)).toMatchObject({
+      kind: 'attack',
+      target: { kind: 'building', villageId: id, dwellingId: house.id, houseId: w.ids.b },
+    });
     await startWar(w, w.ids.b);
     expect((await commandParty(w.deps, attackInput(w, [20], burnAt(id, house.id)))).ok).toBe(true);
     expect(intentBodies(w).at(-1)).toEqual({
@@ -234,6 +242,7 @@ describe('commandParty – Útok na stavbu', () => {
       target: {
         kind: 'building',
         villageId: id,
+        name: 'Brod',
         dwellingId: house.id,
         houseId: w.ids.b,
         cell: ORIGIN,

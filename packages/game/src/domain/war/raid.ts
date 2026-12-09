@@ -33,6 +33,7 @@ import {
   noLoot,
   prisonerKey,
   raidChronicle,
+  keptGrainKg,
   raidLoot,
   sumLoot,
   type RaidResult,
@@ -498,6 +499,15 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
   // co tažení z vsi dnes odvedlo (posel, skupina uprchlíků – Úloha 8), stav vsi ještě nezná
   const home = withoutTaken(village, alarmTaken(s, s.target.villageId, s.day, ctx.world.clock));
   const full = raidResultOf(s, b, home, ctx, capacityKg);
+  // jídlo jen z domů (Úloha 4 plánu 2026-12-09-house-plunder): co lidé odnesli, v domech není
+  if (s.housesOnly && b.outcome === 'attackers') {
+    s.keptGrainKg = keptGrainKg({
+      village: home,
+      day: s.day,
+      shelter: b.shelter,
+      refugeTaken: refugeTakenOf(b),
+    });
+  }
   // hosté z ochrany: ztráty jdou do domovských vsí, napadená ves dostane jen své lidi
   const guards = new Map((s.guards ?? []).map((g) => [g.id, g]));
   const own = (ids: readonly number[]): number[] => ids.filter((id) => !guards.has(id));
@@ -745,7 +755,7 @@ function raidResultOf(
   if (!won) return { ...base, loot: noLoot(), pitsFound: [] };
   // útočiště je dobyté, až útočník stál uvnitř obvodu (fortifications.md – Bod zlomu a probíjení);
   // NPC velitel silné opevnění nenapadl – vzal jen, co je venku (`plunder`)
-  const refugeTaken = b.plundered !== true && (b.taken ?? []).length > 0;
+  const refugeTaken = refugeTakenOf(b);
   const fit = s.members.filter((m) => m.status === 'active' && !m.wounded).length;
   const { loot, pitsFound } = raidLoot({
     village,
@@ -756,8 +766,14 @@ function raidResultOf(
     capacityKg: capacityKg ?? Math.max(0, lootCapacity(fit, s.supplies.foodKg) - s.loot.foodKg),
     seed: s.seed,
     daysInVillage: (b.ticks * hoursPerTick(ctx.world.clock)) / 24,
+    ...(s.housesOnly ? { housesOnly: true as const } : {}),
   });
   return { ...base, loot, pitsFound };
+}
+
+/** Útočiště dobyté – útočník stál uvnitř obvodu a nejde o pouhé plenění NPC velitele. */
+function refugeTakenOf(b: BattleState): boolean {
+  return b.plundered !== true && (b.taken ?? []).length > 0;
 }
 
 /**

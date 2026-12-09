@@ -56,6 +56,14 @@ export interface RaidUnits {
   forestUnits?: { houseId: string };
   /** Vzdaní k zajetí jednotkou výpravy (jen s `captivesAsUnits`). */
   taken?: RaidTaken[];
+  /**
+   * Jídlo jen z domů (plán 2026-12-09-house-plunder – Úloha 4; groups.md – řádky 58–64): kořist
+   * jídla ze vsi jen ze zapečetěných jam, které útočník našel (`raidLoot` – `housesOnly`), zbytek
+   * výprava vyplení z domů. Tažení a starší nájezdy výprav ho nemají – po staru.
+   */
+  housesOnly?: true;
+  /** Zrno odnesené při útěku (kg) – zapíše `reportRaid` na konci vyhraného boje `housesOnly`. */
+  keptGrainKg?: number;
 }
 
 /** Vzdaný v nájezdu, chycený posel či dostižený uprchlík – snímek osoby ke dni zajetí. */

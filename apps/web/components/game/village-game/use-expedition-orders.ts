@@ -646,8 +646,8 @@ export function useExpeditionOrders({
     };
     // člověk skupiny pod kurzorem jako cíl Útoku (`force` – tlačítkem Útok na kohokoli živého),
     // jinak karavana kupců (jen tlačítkem Útok – Úloha B14), jinak most vsi (jen tlačítkem Útok –
-    // přeseknout pilíře, bridges.md – Zničení ve válce), jinak obydlí vsi (jen tlačítkem Útok –
-    // zapálit za války, groups.md – 31–35), jinak stavba, člověk nebo dobytek vsi cizí mapy – Útok na ves
+    // přeseknout pilíře, bridges.md – Zničení ve válce), jinak obydlí vsi (Útok na dům – nájezd, pak
+    // zapálit; groups.md – řádek 58), jinak stavba, člověk nebo dobytek vsi cizí mapy – Útok na ves
     const targetAt = (
       screen: { x: number; y: number },
       force: boolean,

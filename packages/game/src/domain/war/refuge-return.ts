@@ -41,12 +41,15 @@ export function armyApproaching(s: CampaignState, villageId: string): boolean {
 }
 
 /**
- * Jde skupina výpravy `s` teprve na ves `villageId` – má na ni Útok, nebo na ni běží nájezd (jako
- * `armyApproaching` u tažení)?
+ * Jde skupina výpravy `s` teprve na ves `villageId` – má na ni Útok (i Útok na dům – nájezd na ves
+ * domu, plán 2026-12-09-house-plunder, Úloha 4), nebo na ni běží nájezd (jako `armyApproaching`
+ * u tažení)?
  */
 export function groupApproaching(s: JourneyState, villageId: string): boolean {
   const attack = s.parties.some(
-    (p) => p.attack?.kind === 'village' && p.attack.villageId === villageId,
+    (p) =>
+      (p.attack?.kind === 'village' || p.attack?.kind === 'building') &&
+      p.attack.villageId === villageId,
   );
   return attack || (s.raids ?? []).some((r) => r.target.villageId === villageId);
 }

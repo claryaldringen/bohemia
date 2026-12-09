@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_WORLD } from '../../calendar';
-import { armyApproaching, armyOnCell, refugeReturnDays, stewardMayReturn } from '../refuge-return';
+import type { JourneyState } from '../journey-types';
+import {
+  armyApproaching,
+  armyOnCell,
+  groupApproaching,
+  refugeReturnDays,
+  stewardMayReturn,
+} from '../refuge-return';
 import { campaign } from './campaign-fixtures';
 
 // Návrat uprchlíků (plán 2026-11-09 – Úloha 10, Otevřené 11): vojsko na mapě, cesta zpět ve
@@ -26,6 +33,22 @@ describe('armyApproaching', () => {
     expect(armyApproaching(s, 'knezice')).toBe(true);
     expect(armyApproaching(s, 'lhota')).toBe(false);
     expect(armyApproaching({ ...s, phase: 'returning' }, 'knezice')).toBe(false);
+  });
+});
+
+describe('groupApproaching', () => {
+  it('Útok na ves i Útok na dům (nájezd na ves domu) – skupina jde na ves', () => {
+    const cell = { x: 1, y: 0 };
+    const pos = { x: 0, z: 0 };
+    const party = (attack: unknown): JourneyState =>
+      ({ parties: [{ id: 1, attack }] }) as unknown as JourneyState;
+    const house = { kind: 'building', villageId: 'v', dwellingId: 3, houseId: 'h', cell, pos };
+    expect(
+      groupApproaching(party({ kind: 'village', villageId: 'v', houseId: 'h', cell, pos }), 'v'),
+    ).toBe(true);
+    expect(groupApproaching(party(house), 'v')).toBe(true);
+    expect(groupApproaching(party(house), 'w')).toBe(false);
+    expect(groupApproaching(party(undefined), 'v')).toBe(false);
   });
 });
 

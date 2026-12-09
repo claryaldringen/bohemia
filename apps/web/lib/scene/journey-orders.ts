@@ -208,17 +208,18 @@ export function bridgeAttackTarget(
 }
 
 /**
- * Cíl Útoku z obydlí pod kurzorem (groups.md – Rozhodnutí Martina 31–35; i dílna a dvorec): obydlí
- * cizí vsi scény (`village`), s jejímž rodem je rod hráče ve válce, tlačítkem Útok (`force`) – muži
- * ho zapálí. V míru je tlačítko Útok na obydlí dál Útok na ves (nájezd začne válku), pravé tlačítko
- * za války také (návrh Clauda – Doplnění při 31–35). Zda stavba stojí, ověří server.
+ * Cíl Útoku z obydlí pod kurzorem (groups.md – řádek 58: nájezd na ves a útok na dům je totéž; i
+ * dílna a dvorec): obydlí cizí vsi scény (`village`) je Útok na dům – tlačítkem Útok (`force`)
+ * kdykoli (v míru nájezd začne válku), pravým tlačítkem za války (plán 2026-12-09-house-plunder –
+ * Rozhodnutí plánu 11). Zda stavba stojí a smí se na ni, ověří server.
  */
 export function buildingAttackTarget(
   hit: VillageTarget | null,
   village: { villageId: string; atWar: boolean } | null,
   force: boolean,
 ): AttackTarget | null {
-  if (hit?.kind !== 'dwelling' || !village?.atWar || !force) return null;
+  if (hit?.kind !== 'dwelling' || !village) return null;
+  if (!force && !village.atWar) return null;
   return { villageId: village.villageId, dwellingId: hit.id };
 }
 

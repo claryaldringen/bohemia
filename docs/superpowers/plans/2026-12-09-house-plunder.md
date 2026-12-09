@@ -241,11 +241,37 @@ export function openRaidAt(
 export function villageTargetOf(t: BuildingTarget, name?: string): VillageTarget; // pos = střed domu
 ```
 
-- [ ] **Step 1: Testy** – `Útok na dům otevře nájezd`: skupina s `BuildingTarget` dojde na mapu → `s.raids[0].plunder === true`, `attacks` jednou, `burns` prázdné; `druhý Útok na dům téže vsi se přidá k nájezdu` (`joinRaid`); `nový nájezd nebere jídlo`: vyhraný boj → `raid-result.loot` zrno jen z nalezených jam, luštěniny / maso / sýr 0, dobytek jako dnes; `keptGrain` zapsán ze `shelter`; `po vyhraném boji zůstane cíl dům` (`p.attack.kind === 'building'`), po prohraném domů (`turnHome`); `Útok na ves bez domu` – nájezd `plunder`, po boji cíl smazán (dnešní `stopRest`); **starší bod**: nájezd bez `plunder` dá kořist jídla naráz jako dnes; rozdělaný `burns[]` bez nájezdu dál zapaluje (bod uložený před změnou – `upgradeJourney` beze změny).
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/journey-raid.test.ts packages/game/src/domain/war/__tests__/journey-burn.test.ts` – FAIL.
-- [ ] **Step 3:** `approachBuilding`: nájezd na ves cíle běží – skupina se přidá (`joinRaid`); jinak bez rozdělané práce (`burns`) a bez rozhodnutého nájezdu `approachVillage` nad `villageTargetOf(t)`; po rozhodnutém boji pokračuje Úlohou 5 (zatím rovnou zapalování jako dnes – Úloha 5 sem vloží plenění). `finishRaid`: vyhraný a cíl `building` – cíl nechá, zapíše `keptGrain`.
-- [ ] **Step 4:** `verifyBuilding` – v míru s `force` (Útok) i bez války; ves a rod jako `verifyRaid`; `buildingAttackTarget(hit, village, force)` – `force` kdykoli, pravé tlačítko jen za války (`villageAttackTarget` na obydlí už nevolat).
-- [ ] **Step 5:** Testy game a web – PASS; `docs/code/journey.md` (Útok skupiny na ves – Kořist; Útok skupiny na stavbu – Cíl a Krok); commit `feat(game): útok na dům je nájezd, jídlo jen z domů`.
+- [x] **Step 1: Testy** – `Útok na dům otevře nájezd`: skupina s `BuildingTarget` dojde na mapu → `s.raids[0].plunder === true`, `attacks` jednou, `burns` prázdné; `druhý Útok na dům téže vsi se přidá k nájezdu` (`joinRaid`); `nový nájezd nebere jídlo`: vyhraný boj → `raid-result.loot` zrno jen z nalezených jam, luštěniny / maso / sýr 0, dobytek jako dnes; `keptGrain` zapsán ze `shelter`; `po vyhraném boji zůstane cíl dům` (`p.attack.kind === 'building'`), po prohraném domů (`turnHome`); `Útok na ves bez domu` – nájezd `plunder`, po boji cíl smazán (dnešní `stopRest`); **starší bod**: nájezd bez `plunder` dá kořist jídla naráz jako dnes; rozdělaný `burns[]` bez nájezdu dál zapaluje (bod uložený před změnou – `upgradeJourney` beze změny).
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/journey-raid.test.ts packages/game/src/domain/war/__tests__/journey-burn.test.ts` – FAIL.
+- [x] **Step 3:** `approachBuilding`: nájezd na ves cíle běží – skupina se přidá (`joinRaid`); jinak bez rozdělané práce (`burns`) a bez rozhodnutého nájezdu `approachVillage` nad `villageTargetOf(t)`; po rozhodnutém boji pokračuje Úlohou 5 (zatím rovnou zapalování jako dnes – Úloha 5 sem vloží plenění). `finishRaid`: vyhraný a cíl `building` – cíl nechá, zapíše `keptGrain`.
+- [x] **Step 4:** `verifyBuilding` – v míru s `force` (Útok) i bez války; ves a rod jako `verifyRaid`; `buildingAttackTarget(hit, village, force)` – `force` kdykoli, pravé tlačítko jen za války (`villageAttackTarget` na obydlí už nevolat).
+- [x] **Step 5:** Testy game a web – PASS; `docs/code/journey.md` (Útok skupiny na ves – Kořist; Útok skupiny na stavbu – Cíl a Krok); commit `feat(game): útok na dům je nájezd, jídlo jen z domů`.
+
+Hotovo – odchylky:
+
+- **Zapálení je okamžité** (`1e30ed685`) – „rozdělaná práce (`burns`)“ je dnes jen `JourneyBurn`
+  bez `litDay` ze staršího bodu; ta jde po staru bez nájezdu (`approachBuilding`). Zapálení (`light`)
+  už útok na rod nepočítá – válku začne nájezd (`openRaidAt`) nebo začátek staré práce.
+- **Cíl po boji** – vyhraný nájezd nechá skupině cíl dům s novým volitelným
+  `BuildingTarget.raided` (útočníci drží ves); bez něj `approachBuilding` jde nájezdem
+  (`approachVillage` dostal volitelný cíl `t` – cíl skupiny zůstává dům). Nový Útok na dům téže vsi
+  bez `raided` jede nový nájezd (ves bez obránců ho prohraje hned).
+- **`plunder` má každý nový nájezd výpravy** (i Útok na ves bez domu – Rozhodnutí plánu 2: jídlo jen
+  z domů); `openRaid` je přejmenovaný na exportovaný `openRaidAt`.
+- **`keptGrain`** – spočte `reportRaid` (stav vsi má jen on) do `RaidUnits.keptGrainKg`, `raidStep`
+  ho zapíše do `JourneyState.keptGrain` (plán: `finishRaid`); `refugeTakenOf` sdílí výpočet
+  dobytého útočiště s kořistí. Kořist `housesOnly` = zrno nalezených jam, nejvýš co dřív (bez osiva
+  a odneseného).
+- **`BuildingTarget.name`** (volitelné, z `verifyBuilding`) – jméno vsi pro kroniku nájezdu
+  (`villageTargetOf(t, t.name)`).
+- **`verifyBuilding`** už v míru s `force` prošel (`verifyRaid`) – změněn jen popis a test; web
+  `buildingAttackTarget` – Útok kdykoli, pravé tlačítko za války.
+- **Útočiště** – `groupApproaching` (`refuge-return.ts`) počítá i Útok na dům: uprchlíci se
+  nevrací, dokud na jejich ves jde skupina s cílem dům (jako s cílem ves).
+- **Testy** – dosavadní testy kořisti jídla ve `journey-raid.test.ts` běží nad starším nájezdem
+  (`legacyRaid` – `openRaidAt` a smazaný `plunder`); `journey-burn.test.ts` má Kněžice s mužem
+  a ženou (nájezd vyhraný) a zapálení v jednom taktu od cíle s `raided`. Prohraný nájezd s cílem dům
+  (`turnHome`) samostatný test nemá – větev `finishRaid` je beze změny.
 
 ---
 

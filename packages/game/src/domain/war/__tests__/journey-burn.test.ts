@@ -36,8 +36,10 @@ const house = (type: DwellingType): Dwelling => ({
   position: { x: -540, z: 60, rotation: 0 },
 });
 
+/** Kněžice: muž a žena – přesile útočníků se v nájezdu hned vzdají (nájezd vyhraný). */
 function knezice(type: DwellingType = 'polozemnice', hayKg = 0): VillageState {
-  const v = village([man(1), man(2)], [house(type)], { lastDay: SUMMER });
+  const wife = kin({ id: 2, age: 28, sex: 'female' }, SUMMER);
+  const v = village([man(1), wife], [house(type)], { lastDay: SUMMER });
   if (hayKg > 0) v.hay = { kg: hayKg, mowing: null } as VillageState['hay'];
   return v;
 }
@@ -131,10 +133,14 @@ const fires = (r: Run): NewVillageEvent[] =>
   r.events.filter((e) => e.body.kind === 'building-fire');
 
 describe('útok skupiny na dřevěnou stavbu', () => {
-  it('muž, který došel ke stavbě, ji zapálí hned – ves dostane požár další den, válka jednou', () => {
+  it('napřed nájezd na ves domu, po vyhraném boji muž u stavby zapálí – válka jednou', () => {
     const r = run(worldOf(knezice('polozemnice')), [ATTACK], 200);
     const [fire] = fires(r);
     expect(fire).toBeDefined();
+    // řádek 58: Útok na dům je nájezd – výsledek boje přijde dřív než požár
+    const kinds = r.events.filter((e) => e.villageId === 'knezice').map((e) => e.body.kind);
+    expect(kinds.indexOf('raid-result')).toBeGreaterThanOrEqual(0);
+    expect(kinds.indexOf('raid-result')).toBeLessThan(kinds.indexOf('building-fire'));
     expect(fire!.villageId).toBe('knezice');
     expect(fire!.body).toEqual({ kind: 'building-fire', journeyId: 'j1', dwellingId: 7 });
     // žádná rozdělaná práce – jen záznam, kdy stavba chytla
@@ -146,21 +152,29 @@ describe('útok skupiny na dřevěnou stavbu', () => {
     expect(buildingBurnAt(r.state, r.state.groups[0]!)).toBeNull();
   });
 
+  /** Výprava po vyhraném nájezdu na ves domu (`raided`) stojí u stavby. */
+  function held(): JourneyState {
+    const s = journey({ x: -545, z: 58 });
+    s.parties[0]!.attack = { ...T, raided: true };
+    return s;
+  }
+
   it.each(['zemnice', 'srub', 'dvorec-srub'] as const)(
-    '%s: muž do 10 m od stavby ji zapálí v tomtéž taktu – bez stohu i lesa',
+    '%s: po nájezdu muž do 10 m od stavby ji zapálí v tomtéž taktu – bez stohu i lesa',
     (type) => {
-      const r = run(worldOf(knezice(type)), [ATTACK], 1, journey({ x: -545, z: 58 }));
+      const r = run(worldOf(knezice(type)), [], 1, held());
       const [fire] = fires(r);
       expect(fire?.body).toEqual({ kind: 'building-fire', journeyId: 'j1', dwellingId: 7 });
       expect(fire?.day).toBe(r.state.day + 1);
       expect(r.state.burns).toEqual([{ villageId: 'knezice', dwellingId: 7, litDay: r.state.day }]);
-      expect(r.attacks).toEqual([{ defenderHouseId: 'h2', day: r.state.day }]);
+      // válku začal nájezd – zapálení útok nepočítá znovu
+      expect(r.attacks).toEqual([]);
       expect(r.state.parties[0]!.attack).toBeUndefined();
     },
   );
 
   it('srub ve vsi se stohem: nic se nenosí – událost bez slámy a sena', () => {
-    const r = run(worldOf(knezice('srub', 500)), [ATTACK], 1, journey({ x: -545, z: 58 }));
+    const r = run(worldOf(knezice('srub', 500)), [], 1, held());
     expect(fires(r).map((e) => e.body)).toEqual([
       { kind: 'building-fire', journeyId: 'j1', dwellingId: 7 },
     ]);
@@ -179,6 +193,15 @@ describe('útok skupiny na dřevěnou stavbu', () => {
     expect(r.state.burns).toHaveLength(1);
     expect(r.state.burns![0]!.litDay).toBe(r.state.day);
     expect(r.attacks).toEqual([]);
+  });
+
+  it('útok na dům bez vyhraného nájezdu nezapaluje – muži u stavby jdou napřed do nájezdu', () => {
+    const s = journey({ x: -545, z: 58 });
+    s.parties[0]!.attack = T;
+    const r = run(worldOf(knezice()), [], 1, s);
+    expect(fires(r)).toEqual([]);
+    expect(buildingBurnAt(r.state, r.state.groups[0]!)).toBeNull();
+    expect(r.state.parties[0]!.attack).toEqual(T);
   });
 
   it('stavba, která už nestojí – útok skončí bez požáru', () => {
