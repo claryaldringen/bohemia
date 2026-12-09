@@ -13,6 +13,7 @@ import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campai
 import { takeCaptives } from '../../domain/war/journey-captives';
 import { JOURNEY } from '../../domain/war/rules-war';
 import { hoursPerTick } from '../../domain/war/ticks';
+import { newCampaignMemory } from '../step-campaigns';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock } from './in-memory-campaigns';
 import { InMemoryDisputes } from './in-memory-disputes';
@@ -360,6 +361,9 @@ describe('stepJourneys – Stráž u domu se zajatcem (plán 2026-12-08-captives
   it('zajatec po 3 dnech v domě odejde, Stráž u domu ho za války dostihne – je zase zajatcem venku', async () => {
     const s = await setup({ guard: true });
     await declared(s);
+    // paměť kol jako worker (`apps/worker` – mřížky pochodu napříč koly): bez ní stavěla hlídka
+    // (`journeyPatrolSpots` → `marchGrid`) mřížku mapy v každém kole znovu – 15–23 s místo 0,2 s
+    s.deps.memory = newCampaignMemory<JourneyState>();
     s.deps.fightDelivery = {
       ...s.deps.fightDelivery!,
       adoption: { journeys: s.journeys, world, journeyStart: () => Promise.resolve(null) },
