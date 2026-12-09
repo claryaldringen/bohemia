@@ -415,7 +415,11 @@ export function journeyPiles(s: JourneyState, villageId: string): PileView[];
 - **Kořist nese i víno** (`wineL`).
 - Ve scéně nové hromady před domy, nosiči a zápalné šípy; pravé tlačítko na hromadu = Naložit.
 
-## Otázky pro Martina
+## Otázky pro Martina – rozhodnuto jako návrh Clauda (9. 12. 2026)
+
+Martin 9. 12. 2026 k otázce o době plenění: „Omg, proč je tohle důležité?“ – drobnosti, které plynou
+z jeho řádků, Martinovi nepokládat. Všech pět bodů platí podle doporučení jako návrh Clauda (Úloha 1 je
+zapíše do `groups.md`); bod 1 zatím po staru (jámy jako dnes), jáma jako dům je pozdější rozšíření.
 
 1. **Obilné jámy při nájezdu** (většina zrna vsi je v jamách – fields.md, Změna 8. 12. 2026). Dnes útočník jámu, kterou najde (30 % za den ve vsi), vybere celou do nosnosti na konci boje. Doporučení: **jáma jako dům** – nalezenou jámu muži vyplení po cestách (25 kg, hromada u jámy, ves si ji vezme zpět), nezapaluje se. Do odpovědi plán nechává jámy jako dnes.
 2. **Zápalné šípy – dostřel a kdy dům chytne.** Návrh Clauda: střelec střílí z dostřelu dnešního luku (20–60 m – war.md, Souboj mužů) a doškový dům chytne hned, jak první střelec stojí na místě v dostřelu – stejně jako muž u došků (Martin 9. 12. 2026: zapálení bez doby práce). Doporučení: ano (žádné nové číslo). Šindel se rozhodne se šindelovou střechou.
