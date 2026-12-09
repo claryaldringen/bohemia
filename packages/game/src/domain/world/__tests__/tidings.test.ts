@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { TIDINGS } from '../rules-tidings';
 import type { Discovery } from '../rules-discoveries';
-import { carriedTidings, mergeTidings, tidingKey, type Tiding, type TidingFact } from '../tidings';
+import {
+  carriedTidings,
+  mergeTidings,
+  ownPlague,
+  resolveTidings,
+  tidingKey,
+  type Tiding,
+  type TidingFact,
+} from '../tidings';
 
 const disc = (discovery: Discovery): TidingFact => ({ kind: 'discovery', discovery });
 const vine = disc('vineyard');
@@ -128,5 +136,46 @@ describe('zprávy – co nositel nese (news.md – Pravidla)', () => {
       expect.not.arrayContaining([raid(1, 1)]),
     );
     expect(carriedTidings(undefined, 50)).toEqual([]);
+  });
+});
+
+describe('resolveTidings – mor odesílatele a vzdálenost pro příjemce (plán zpráv – Úloha 6)', () => {
+  const brod = { villageId: 'brod', name: 'Brod', cell: { x: 2, y: 0 } };
+  const lhota = { villageId: 'lhota', cell: { x: 5, y: 1 } };
+  const far: TidingFact = {
+    kind: 'plague',
+    villageId: 'hradec',
+    name: 'Hradec',
+    cell: { x: 9, y: 9 },
+    seen: 30,
+    sick: true,
+    cells: 1,
+  };
+
+  it('mor vsi o sobě dostane odesílatele, každý mor vzdálenost od příjemce; jiné zprávy beze změny', () => {
+    const facts = [ownPlague(40, true), far, vine];
+    expect(resolveTidings(facts, brod, lhota)).toEqual([
+      {
+        kind: 'plague',
+        villageId: 'brod',
+        name: 'Brod',
+        cell: { x: 2, y: 0 },
+        seen: 40,
+        sick: true,
+        cells: 3,
+      },
+      { ...far, cells: 8 },
+      vine,
+    ]);
+    expect(facts[0]).toEqual(ownPlague(40, true));
+  });
+
+  it('bez odesílatele mor vsi o sobě zmizí; o příjemci samotném zmizí; bez políčka bez vzdálenosti', () => {
+    expect(resolveTidings([ownPlague(40, true), far], null, lhota)).toEqual([{ ...far, cells: 8 }]);
+    expect(resolveTidings([far], brod, { villageId: 'hradec', cell: null })).toEqual([]);
+    const bare = { ...far };
+    if (bare.kind === 'plague') delete bare.cells;
+    expect(resolveTidings([far], brod, null)).toEqual([bare]);
+    expect(resolveTidings([far], brod, { villageId: 'lhota', cell: null })).toEqual([bare]);
   });
 });

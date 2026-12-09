@@ -16,6 +16,7 @@ import {
 import type { CaravanRepository, MerchantCaravan } from './caravans';
 import { caravanMapMilliDays, caravanMapStops } from './step-caravans';
 import { caravanClock, cellCaravanHolds } from './caravan-presence';
+import { caravanKnownSick } from './caravan-tidings';
 import type { JourneyRepository } from './journeys';
 
 // Karavany kupců ve scéně vsi (docs/code/scene-village.md – Karavany kupců ve scéně; Martin
@@ -75,8 +76,7 @@ function cargoOf(c: MerchantCaravan): TradeGoods | null {
 
 export interface CaravansOnCellDeps {
   /** `raids` – uprchlí kupci (`travellersOnCell`); chybí – žádní. */
-  caravans: Pick<CaravanRepository, 'active' | 'maps' | 'knownPlague'> &
-    Partial<Pick<CaravanRepository, 'raids'>>;
+  caravans: Pick<CaravanRepository, 'active' | 'maps'> & Partial<Pick<CaravanRepository, 'raids'>>;
   worldSeed: number;
   /** Hodiny světa (jako worker) – ne posun času hráče. */
   world: WorldClock;
@@ -300,28 +300,27 @@ export async function caravansOnCell(
     caravanPlanCells(deps.worldSeed, c.plan).some((p) => sameCell(p, cell)),
   );
   if (near.length === 0) return [];
-  const [rows, plague, holds] = await Promise.all([
+  const [rows, holds] = await Promise.all([
     deps.caravans.maps(),
-    deps.caravans.knownPlague(),
     deps.journeys ? cellCaravanHolds(deps.journeys, cell) : Promise.resolve([]),
   ]);
   const speeds = new Map(rows.map((r) => [cellKey(r.cell), caravanMapMilliDays(r)]));
   const milliDays = (c: GridCell): number => speeds.get(cellKey(c)) ?? CARAVAN_MAP_MILLI_DAYS;
-  // den ve vsi – mapa, kde je ves se zastávkou, o jejímž moru kupci nevědí (jako krok – `tradesAt`);
-  // nejstarší taková ves mapy je cíl v panelu karavany
-  const stopVillage = new Map<string, string>();
-  for (const r of rows) {
-    const id = caravanMapStops(r).find((v) => !plague.has(v));
-    if (id !== undefined) stopVillage.set(cellKey(r.cell), id);
-  }
-  const trades = new Set(stopVillage.keys());
-  const stay = (c: GridCell): number => (trades.has(cellKey(c)) ? CARAVAN_STOP_MILLI_DAYS : 0);
+  const stops = new Map(rows.map((r) => [cellKey(r.cell), caravanMapStops(r)]));
   const t = milliDayAt(nowMs, deps.world);
   const out: CaravanOnCell[] = [];
   for (const c of near) {
     // zdržení bojem (Úloha B14): čas karavany stojí v boji, přepadená zmizela
     const tc = caravanClock(c, holds, t);
     if (tc === null) continue;
+    // den ve vsi – mapa, kde je ves se zastávkou, o jejímž moru karavana neví (jako krok –
+    // `tradesAt`; každá karavana jen sama – news.md – Mor, bod 4); nejstarší taková ves mapy je cíl
+    // v panelu karavany
+    const sick = caravanKnownSick(c);
+    const stopVillage = (m: GridCell): string | undefined =>
+      (stops.get(cellKey(m)) ?? []).find((v) => !sick.has(v));
+    const stay = (m: GridCell): number =>
+      stopVillage(m) !== undefined ? CARAVAN_STOP_MILLI_DAYS : 0;
     const place = caravanPlaceAt(c, tc, deps.worldSeed, milliDays, stay);
     const shift = t - tc;
     const held = holds.some((h) => h.key === c.key && h.to === null && t >= h.from);
@@ -338,8 +337,8 @@ export async function caravansOnCell(
       ...(place.stay > 0
         ? { stayMs: exitMs - realTimeOfMilliDay(place.exit + shift - place.stay, deps.world) }
         : {}),
-      ...(place.ahead && stopVillage.has(cellKey(place.ahead))
-        ? { toVillageId: stopVillage.get(cellKey(place.ahead))! }
+      ...(place.ahead && stopVillage(place.ahead) !== undefined
+        ? { toVillageId: stopVillage(place.ahead)! }
         : {}),
       ...(cargo ? { cargo } : {}),
       ...(held ? { held: true as const } : {}),

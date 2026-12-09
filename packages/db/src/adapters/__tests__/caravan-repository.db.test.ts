@@ -27,16 +27,14 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await db.execute(
-    sql`TRUNCATE "user", merchant_caravan, caravan_world, caravan_toll, caravan_plague, caravan_raid CASCADE`,
+    sql`TRUNCATE "user", merchant_caravan, caravan_world, caravan_toll, caravan_raid CASCADE`,
   );
 });
 
 afterAll(async () => {
   // svět karavan na dni 100–130 nenechávat – e2e worker na stejné databázi by ho dopočítával
   // do dneška (≈ 49 000 dní v jednom kroku – apps/web/e2e/global-setup.ts)
-  await db.execute(
-    sql`TRUNCATE merchant_caravan, caravan_world, caravan_toll, caravan_plague, caravan_raid`,
-  );
+  await db.execute(sql`TRUNCATE merchant_caravan, caravan_world, caravan_toll, caravan_raid`);
   await db.$client.end();
 });
 
@@ -65,7 +63,6 @@ function save(overrides: Partial<CaravanDaySave>): CaravanDaySave {
     caravans: [],
     gone: [],
     tolls: new Map(),
-    plague: new Map(),
     ...overrides,
   };
 }
@@ -224,6 +221,7 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(mapA.villages).toEqual([
       {
         id: a.villageIds[0],
+        name: expect.any(String),
         asleep: false,
         // délka stezky přes mapu (`trailM`) se přenáší – karavana jede tempem výprav
         caravanFacts: { milliDays: 591, fordBridges: true, trailM: 2_480 },
@@ -233,6 +231,7 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(maps.get(asleep.settlementId)!.villages).toEqual([
       {
         id: asleep.villageIds[0],
+        name: expect.any(String),
         asleep: true,
         caravanFacts: { milliDays: 722, fordBridges: false },
         plague: false,
@@ -413,37 +412,12 @@ describe('CaravanRepository (Drizzle)', () => {
     expect(on!.villages[0]!.tidings).toEqual([vine, raid, sick]);
   });
 
-  it('paměť moru: uloží se s krokem, zapomenutá se smaže, souběh nic nezapíše, zanikne se vsí', async () => {
-    const a = (await settled('k', { x: 1, y: 0 }, { villages: [{ digest: digest() }] }))
-      .villageIds[0]!;
-    const b = (await settled('l', { x: 2, y: 0 }, { villages: [{ digest: digest() }] }))
-      .villageIds[0]!;
-    expect(await repo.knownPlague()).toEqual(new Map());
-    expect(await repo.saveDay(save({ plague: new Map([[a, 97]]) }))).toBe(true);
-    expect(await repo.knownPlague()).toEqual(new Map([[a, 97]]));
-    // krok, který prohrál souběh, paměť nezmění
-    expect(await repo.saveDay(save({ fromDay: 90, day: 140, plague: new Map([[b, 120]]) }))).toBe(
-      false,
-    );
-    expect(await repo.knownPlague()).toEqual(new Map([[a, 97]]));
-    const next = save({
-      fromDay: 100,
-      day: 130,
-      plague: new Map<string, number | null>([
-        [a, null],
-        [b, 125],
-      ]),
-    });
-    expect(await repo.saveDay(next)).toBe(true);
-    expect(await repo.knownPlague()).toEqual(new Map([[b, 125]]));
-    // znovu nakažená ves – den se přepíše
-    expect(await repo.saveDay(save({ fromDay: 130, day: 140, plague: new Map([[b, 139]]) }))).toBe(
-      true,
-    );
-    expect(await repo.knownPlague()).toEqual(new Map([[b, 139]]));
-    await db.delete(schema.village).where(sql`${schema.village.id} = ${b}`);
-    expect(await repo.knownPlague()).toEqual(new Map());
+  it('fakta map nesou jméno vsi – do zprávy o moru (plán zpráv – Úloha 6)', async () => {
+    const a = await settled('k', { x: 1, y: 0 }, { villages: [{ digest: digest() }] });
+    const [map] = await repo.mapsOn([{ x: 1, y: 0 }]);
+    expect(map!.villages[0]).toMatchObject({ id: a.villageIds[0], name: 'Ves k 0' });
   });
+
   it('stopy přepadení: uloží se s krokem, uprchlík se přepíše, starší než rok se smažou (plán zpráv – Úloha 4)', async () => {
     const refugee = {
       villageId: 'v:1,1',

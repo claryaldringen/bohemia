@@ -711,15 +711,21 @@ function settlersFaith(state: Pick<VillageState, 'faith'>): { rodBaptizedDay?: n
 
 /**
  * Co si osadníci odnesou ze staré vsi v den `day` (news.md – Objevy z ciziny, bod 4): roky novinek
- * (`Settlers.discoveries`) a zprávy (`Settlers.tidings` – `tidingsToCarry`).
+ * (`Settlers.discoveries`) a zprávy (`Settlers.tidings` – `tidingsToCarry`) bez moru staré vsi
+ * o sobě samé – nová ves by ho měla za svůj (simulace nezná id vsi); mor s nimi jde jako nákaza
+ * (`VillageJourney.plagueUntil`).
  */
 function settlersKnowledge(
-  state: Pick<VillageState, 'discoveries' | 'tidings'>,
+  state: Pick<VillageState, 'discoveries' | 'tidings' | 'plague'>,
   day: number,
 ): Pick<Settlers, 'discoveries' | 'tidings'> {
+  const tidings =
+    state.tidings === undefined
+      ? undefined
+      : tidingsToCarry(state, day).filter((f) => f.kind !== 'plague' || f.villageId !== '');
   return {
     ...(state.discoveries === undefined ? {} : { discoveries: { ...state.discoveries } }),
-    ...(state.tidings === undefined ? {} : { tidings: tidingsToCarry(state, day) }),
+    ...(tidings === undefined ? {} : { tidings }),
   };
 }
 

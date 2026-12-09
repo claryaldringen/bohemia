@@ -217,7 +217,45 @@ describe('buildVillageView – zavřená ves a zpráva o moru (plán nákaz – 
     const s: VillageState = {
       ...state(),
       closed: { since: DAY - 3, by: 'steward', clearSince: DAY - 1 },
-      plagueNews: [{ villageId: 'secret-village-id', name: 'Lhota', cells: 2, since: DAY - 4 }],
+      // zprávy o moru (news.md – Mor): ves s morem 2 mapy daleko, ves, kde mor přešel, a vzdálená
+      // ves bez známé vzdálenosti – klient dostane jen první
+      tidings: [
+        {
+          fact: {
+            kind: 'plague',
+            villageId: 'secret-village-id',
+            name: 'Lhota',
+            cell: { x: 4, y: 4 },
+            seen: DAY - 4,
+            sick: true,
+            cells: 2,
+          },
+          since: DAY - 4,
+        },
+        {
+          fact: {
+            kind: 'plague',
+            villageId: 'b',
+            name: 'Brod',
+            cell: null,
+            seen: 1,
+            sick: false,
+            cells: 1,
+          },
+          since: DAY - 4,
+        },
+        {
+          fact: {
+            kind: 'plague',
+            villageId: 'c',
+            name: 'Dub',
+            cell: null,
+            seen: DAY - 9,
+            sick: true,
+          },
+          since: DAY - 4,
+        },
+      ],
     };
     const view = buildVillageView(record(s), landscape, DAY);
     expect(view.closed).toEqual({ by: 'steward' });

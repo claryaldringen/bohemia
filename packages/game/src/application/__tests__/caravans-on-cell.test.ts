@@ -88,9 +88,18 @@ describe('caravansOnCell', () => {
     expect(inVillage?.toVillageId).toBe(`v:${key(cells[k - 1]!)}`);
   });
 
-  it('ves s morem, o kterém kupci vědí – projede bez dne ve vsi', async () => {
-    const d = deps([caravan(M)], [caravanRow(cells[k - 1]!, { milliDays: 300 })]);
-    d.caravans.plague.set(`v:${key(cells[k - 1]!)}`, START);
+  it('ves s morem, o kterém karavana ví – projede bez dne ve vsi (každá karavana jen sama)', async () => {
+    const village = `v:${key(cells[k - 1]!)}`;
+    const fact = {
+      kind: 'plague' as const,
+      villageId: village,
+      name: 'X',
+      cell: cells[k - 1]!,
+      seen: START,
+      sick: true,
+    };
+    const knowing = { ...caravan(M), tidings: [{ fact, since: START }] };
+    const d = deps([knowing], [caravanRow(cells[k - 1]!, { milliDays: 300 })]);
     const fast = caravanCrossingMilliDays(TRAVEL.mapCrossM, 300);
     const [inVillage] = await caravansOnCell(d, cells[k - 1]!, at(M - 500));
     expect(inVillage?.enterMs).toBe(at(M - fast));

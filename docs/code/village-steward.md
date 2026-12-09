@@ -47,7 +47,8 @@ hráče správce započte“.
 
 **Simulace** – `steward/steward-plague.ts`: `plagueGateStep(state, day)` běží v `stewardDay` každý
 den (i mimo den správce) hned po kontrole, že je správce zapnutý. `plagueThreat` – zpráva o moru
-(`plagueNews`) do `PLAGUE.newsMaps` map, nebo mor ve vsi (`state.plague`). Ves sám nezavírá: hrozba →
+do `PLAGUE.newsMaps` map (`plagueNewsNear` – zprávy vsi, news.md – Mor, bod 3), nebo mor ve vsi
+(`state.plague`). Ves sám nezavírá: hrozba →
 `VillageState.stewardGuards = { wanted: true, since }` týž den; první den bez hrozby `clearSince`,
 nová hrozba ho smaže, po `PLAGUE.reopenDays` (30) dnech `{ wanted: false, since }` (návrh Clauda).
 Odvolání trvá, dokud ves zavírají hlídky správce (`closed.by === 'steward'` s `closed.patrol`),
@@ -69,6 +70,6 @@ a kotvy `edge:*` tras `roadAnchors`, jedna na směr, ne ke straně se stezkou; b
 – `musterExpedition` s „Jdi sem“ a `queuePatrol` (záměr `patrol` se `STEWARD_CLOSURE` – úplné
 uzavření s `ROAD_PATROL.stewardFeeCoins` – a `bySteward`, takt po rozkazu). Nechce-li: hlídačům
 venku `commandParty` Domů. Test `application/__tests__/steward-guards.test.ts`,
-`db/adapters/__tests__/steward-guard-villages.db.test.ts`. Sousední
-ves, jejíž sídlo jde uprostřed moru do archivu, pošle konec zprávy před archivem
-(`announcePlagueEnd` – village-contagion.md, Zpráva o moru).
+`db/adapters/__tests__/steward-guard-villages.db.test.ts`. Konec moru
+vsi, jejíž sídlo jde do archivu, nikdo neroznese – zpráva o něm bez novější po roce zastará
+(village-contagion.md, Zpráva o moru).

@@ -15,7 +15,6 @@ import {
 } from '@bohemia/game';
 import type { Database } from '../client';
 import {
-  caravanPlague,
   caravanRaid,
   caravanToll,
   caravanWorld,
@@ -147,6 +146,7 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
       gridY: settlement.gridY,
       weatherSeed: settlement.weatherSeed,
       villageId: village.id,
+      villageName: village.name,
       asleep: village.asleep,
       version: village.version,
       digestVersion: village.digestVersion,
@@ -186,6 +186,7 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
     const tidings = current ? tidingsOf(row.tidings) : null;
     map.villages.push({
       id: row.villageId,
+      name: row.villageName ?? '',
       asleep: row.asleep ?? false,
       caravanFacts: current ? factsOf(row.facts) : null,
       plague: current && row.plague === true,
@@ -198,8 +199,9 @@ async function mapRows(db: Database, onCells?: SQL): Promise<CaravanMapRow[]> {
 
 /**
  * Drizzle adaptér portu CaravanRepository (markets.md – Mýto a cesty karavan; plán mostů –
- * Úloha 5): karavany jako jsonb po klíči, jeden řádek stavu světa, paměť mýt po políčkách a paměť
- * moru po vsích (plán nákaz – Úloha 6). Fakta map jedním dotazem `settlement` ⋈ `village` – ze
+ * Úloha 5): karavany jako jsonb po klíči (o moru ví každá karavana ve svých zprávách – news.md –
+ * Mor, bod 4), jeden řádek stavu světa, paměť mýt po políčkách a stopy přepadení. Fakta map jedním
+ * dotazem `settlement` ⋈ `village` – ze
  * souhrnu jen verze tvaru a pole `caravanFacts`, `plague`, `caravanLedger` a `tidings` (plán
  * zpráv – Úloha 2; stav vsi se nepřenáší); souhrn starší verze stavu nebo jiného tvaru → fakta null, bez
  * moru, bez vyúčtování a bez zpráv.
@@ -225,11 +227,6 @@ export function createCaravanRepository(db: Database): CaravanRepository {
     async knownTolls(): Promise<Map<string, number>> {
       const rows = await db.select().from(caravanToll);
       return new Map(rows.map((r) => [`${r.x},${r.y}`, r.coins]));
-    },
-
-    async knownPlague(): Promise<Map<string, number>> {
-      const rows = await db.select().from(caravanPlague);
-      return new Map(rows.map((r) => [r.villageId, r.seenDay]));
     },
 
     maps(): Promise<CaravanMapRow[]> {
@@ -311,24 +308,6 @@ export function createCaravanRepository(db: Database): CaravanRepository {
             .where(
               or(...forgotten.map((c) => and(eq(caravanToll.x, c.x), eq(caravanToll.y, c.y)))),
             );
-        }
-        const sick: { villageId: string; seenDay: number }[] = [];
-        const healed: string[] = [];
-        for (const [villageId, seenDay] of save.plague) {
-          if (seenDay === null) healed.push(villageId);
-          else sick.push({ villageId, seenDay });
-        }
-        if (sick.length > 0) {
-          await tx
-            .insert(caravanPlague)
-            .values(sick)
-            .onConflictDoUpdate({
-              target: caravanPlague.villageId,
-              set: { seenDay: sql`excluded.seen_day` },
-            });
-        }
-        if (healed.length > 0) {
-          await tx.delete(caravanPlague).where(inArray(caravanPlague.villageId, healed));
         }
         // stopy přepadení (plán zpráv – Úloha 4): nové a změněné celé, starší než rok pryč
         const raids = save.raids ?? [];

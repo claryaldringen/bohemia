@@ -19,8 +19,6 @@ export class InMemoryCaravans implements CaravanRepository {
   worldRow: CaravanWorldRow | null = null;
   readonly caravans = new Map<string, MerchantCaravan>();
   readonly tolls = new Map<string, number>();
-  /** Paměť kupců o moru – id vsi → den, kdy ho karavana poznala. */
-  readonly plague = new Map<string, number>();
   rows: CaravanMapRow[] = [];
   /** Stopy přepadení podle klíče karavany (`caravan_raid`). */
   readonly traces = new Map<string, CaravanRaidTrace>();
@@ -38,10 +36,6 @@ export class InMemoryCaravans implements CaravanRepository {
 
   knownTolls(): Promise<Map<string, number>> {
     return Promise.resolve(new Map(this.tolls));
-  }
-
-  knownPlague(): Promise<Map<string, number>> {
-    return Promise.resolve(new Map(this.plague));
   }
 
   maps(): Promise<CaravanMapRow[]> {
@@ -66,10 +60,6 @@ export class InMemoryCaravans implements CaravanRepository {
     for (const [key, coins] of save.tolls) {
       if (coins === 0) this.tolls.delete(key);
       else this.tolls.set(key, coins);
-    }
-    for (const [villageId, seenDay] of save.plague) {
-      if (seenDay === null) this.plague.delete(villageId);
-      else this.plague.set(villageId, seenDay);
     }
     for (const t of save.raids ?? []) this.traces.set(t.key, structuredClone(t));
     for (const [k, t] of this.traces) {
@@ -131,6 +121,7 @@ export function caravanRow(
         : [
             {
               id: `v:${key}`,
+              name: `Ves ${key}`,
               asleep: options.asleep ?? false,
               caravanFacts: options.noFacts
                 ? null

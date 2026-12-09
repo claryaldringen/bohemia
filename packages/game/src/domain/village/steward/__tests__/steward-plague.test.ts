@@ -4,13 +4,27 @@ import { D, homeVillage } from '../../trade/__tests__/market-fixtures';
 import { closeVillage, patrolClosure } from '../../disasters/village-closed';
 import { newSteward } from '../steward-state';
 import { plagueGateStep, plagueThreat } from '../steward-plague';
-import type { PlagueNews, VillageState } from '../../types';
+import type { VillageState } from '../../types';
+import type { Tiding } from '../../../world/tidings';
 
 // Správce při moru chce hlídky (patrols.md – Pravidla 10, Rozhodnutí plánu 11; plán
 // 2026-12-05-patrols – Úloha 7): ves sám nezavře – `stewardGuards.wanted`, hlídky pošle úloha
 // světa (`stepStewardGuards`) a ves zavře teprve hlídka (`patrol-closure`).
 
-const NEWS: PlagueNews = { villageId: 'x', name: 'Morov', cells: 3, since: D - 2 };
+/** Zpráva o moru v Morově 3 mapy daleko, známá od D − 2 (news.md – Mor, bod 3). */
+const news = (cells = 3, since = D - 2): Tiding => ({
+  fact: {
+    kind: 'plague',
+    villageId: 'x',
+    name: 'Morov',
+    cell: null,
+    seen: since,
+    sick: true,
+    cells,
+  },
+  since,
+});
+const NEWS = news();
 
 function stewarded(on = true): VillageState {
   const s = homeVillage();
@@ -21,7 +35,7 @@ function stewarded(on = true): VillageState {
 describe('správce – hlídky při moru', () => {
   it('mor do newsMaps – správce chce hlídky, ves sám nezavře', () => {
     const s = stewarded();
-    s.plagueNews = [NEWS];
+    s.tidings = [NEWS];
     plagueGateStep(s, D);
     expect(s.stewardGuards).toEqual({ wanted: true, since: D });
     expect(s.closed).toBeUndefined();
@@ -37,21 +51,21 @@ describe('správce – hlídky při moru', () => {
 
   it('zpráva dál než 3 mapy nic, bez zpráv nic, vypnutý správce nic', () => {
     const s = stewarded();
-    s.plagueNews = [{ ...NEWS, cells: PLAGUE.newsMaps + 1 }];
+    s.tidings = [news(PLAGUE.newsMaps + 1)];
     plagueGateStep(s, D);
     expect(s.stewardGuards).toBeUndefined();
     expect(plagueThreat({})).toBe(false);
     const off = stewarded(false);
-    off.plagueNews = [NEWS];
+    off.tidings = [NEWS];
     plagueGateStep(off, D);
     expect(off.stewardGuards).toBeUndefined();
   });
 
   it('po reopenDays bez zprávy a bez moru nechce, dřív ano', () => {
     const s = stewarded();
-    s.plagueNews = [NEWS];
+    s.tidings = [NEWS];
     plagueGateStep(s, D);
-    delete s.plagueNews;
+    delete s.tidings;
     plagueGateStep(s, D + 1);
     expect(s.stewardGuards).toEqual({ wanted: true, since: D, clearSince: D + 1 });
     plagueGateStep(s, D + 1 + PLAGUE.reopenDays - 1);
@@ -62,14 +76,14 @@ describe('správce – hlídky při moru', () => {
 
   it('nová zpráva čekání vynuluje', () => {
     const s = stewarded();
-    s.plagueNews = [NEWS];
+    s.tidings = [NEWS];
     plagueGateStep(s, D);
-    delete s.plagueNews;
+    delete s.tidings;
     plagueGateStep(s, D + 10);
-    s.plagueNews = [{ ...NEWS, since: D + 20 }];
+    s.tidings = [news(3, D + 20)];
     plagueGateStep(s, D + 20);
     expect(s.stewardGuards).toEqual({ wanted: true, since: D });
-    delete s.plagueNews;
+    delete s.tidings;
     plagueGateStep(s, D + 21);
     plagueGateStep(s, D + 21 + PLAGUE.reopenDays - 1);
     expect(s.stewardGuards?.wanted).toBe(true);
@@ -77,10 +91,10 @@ describe('správce – hlídky při moru', () => {
 
   it('odvolané hlídky: stav zmizí, až ves nezavírají hlídky správce', () => {
     const s = stewarded();
-    s.plagueNews = [NEWS];
+    s.tidings = [NEWS];
     plagueGateStep(s, D);
     patrolClosure(s, D + 1, true, 'steward');
-    delete s.plagueNews;
+    delete s.tidings;
     plagueGateStep(s, D + 2);
     const off = D + 2 + PLAGUE.reopenDays;
     plagueGateStep(s, off);
@@ -98,11 +112,11 @@ describe('správce – hlídky při moru', () => {
   it('ves zavřenou hráčem správce nepřepíše ani neotevře – hlídky chce dál', () => {
     const s = stewarded();
     closeVillage(s, D - 1, 'lord');
-    s.plagueNews = [NEWS];
+    s.tidings = [NEWS];
     plagueGateStep(s, D);
     expect(s.closed).toEqual({ since: D - 1, by: 'lord' });
     expect(s.stewardGuards?.wanted).toBe(true);
-    delete s.plagueNews;
+    delete s.tidings;
     plagueGateStep(s, D + 1);
     plagueGateStep(s, D + 1 + PLAGUE.reopenDays);
     plagueGateStep(s, D + 2 + PLAGUE.reopenDays);

@@ -25,7 +25,6 @@ import type { SuccessionCreditRepository } from './succession-credits';
 import { enterGame, settlementLandscape, type EnterGameDeps } from './enter-game';
 import { loadVillage } from './load-village';
 import { updateVillage } from './update-village';
-import { announcePlagueEnd } from './village-mail';
 import type { LandscapeSource, Settlement, SettlementRepository } from './settlements';
 import { surrenderRaidedVillages, type SurrenderedMap } from './surrender-village';
 import type {
@@ -318,9 +317,9 @@ async function endJourneyAtHome(
  * znalosti): jeho domovská ves je v archivu a dál se nedopočítá, takže by na ni výjezd čekal
  * navždy, držel bariéru a nová hra by nesměla vyslat (návrh Clauda). Nájezd, který hráč vede,
  * skončí obratem vojska domů (`turnBackLedCampaigns` – war.md, Začít znovu během nájezdu); ves pod
- * nájezdem se před archivem vzdá a připadne vůdci nájezdu celá (`surrenderRaidedVillages`). Ves
- * s morem pošle sousedům před archivem konec moru (`announcePlagueEnd` – plán nákaz, Dluhy).
- * Volající drží zámek hráče.
+ * nájezdem se před archivem vzdá a připadne vůdci nájezdu celá (`surrenderRaidedVillages`). Konec
+ * moru archivované vsi sousedům nikdo neroznese – zprávu o něm po roce zapomenou (news.md – Mor,
+ * bod 2). Volající drží zámek hráče.
  */
 export async function restartGame(
   deps: RestartGameDeps,
@@ -342,12 +341,8 @@ export async function restartGame(
       settlements: status.settlements,
       villages: status.villages,
     });
-    // jen sídla, která hráč ještě drží – vsi odúmrti už patří pánovi, vzdané vůdci nájezdu; konec
-    // moru sousedům ještě před archivem – archivovaná ves už nic nerozešle (`announcePlagueEnd`)
+    // jen sídla, která hráč ještě drží – vsi odúmrti už patří pánovi, vzdané vůdci nájezdu
     for (const settlement of await deps.settlements.listActive(input.playerId)) {
-      for (const village of await deps.villages.listBySettlement(settlement.id)) {
-        await announcePlagueEnd(deps, village);
-      }
       await deps.settlements.archive(settlement.id);
     }
   }

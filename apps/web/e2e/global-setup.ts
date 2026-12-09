@@ -17,7 +17,7 @@ export default async function globalSetup(): Promise<void> {
   await client.connect();
   await client.query(
     `TRUNCATE "user", "session", "account", "verification",
-       merchant_caravan, caravan_world, caravan_toll, caravan_plague CASCADE`,
+       merchant_caravan, caravan_world, caravan_toll, caravan_raid CASCADE`,
   );
   await client.end();
   await rm(MAIL_OUTBOX_DIR, { recursive: true, force: true });

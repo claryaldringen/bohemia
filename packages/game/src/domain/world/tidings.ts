@@ -177,3 +177,56 @@ function cloneFact(fact: TidingFact, cells = true): TidingFact {
       };
   }
 }
+
+/** Ves jako odesílatel nebo příjemce zpráv – id, jméno a políčko mapy světa (null – neznámé). */
+export interface TidingPlace {
+  villageId: string;
+  name: string;
+  cell: GridCell | null;
+}
+
+/**
+ * Zprávy nositele pro příjemce `here` (news.md – Mor, body 1–2; plán zpráv – Rozhodnutí 2, Úloha 6):
+ * mor, který ves zapsala sama o sobě (prázdné `villageId`), dostane odesílatele `sender` (bez
+ * odesílatele zmizí – nikdo neví, o které vsi je); zpráva o moru příjemce samotného zmizí (ves ví
+ * o sobě nejlíp – jinak by se „mor u nás“ od cizích držel rok); každá zpráva o moru dostane
+ * vzdálenost `cells` – Čebyševova vzdálenost políčka příjemce od vsi s morem (chybí, je-li jedno
+ * neznámé nebo příjemce chybí – nositel). Pořadí zůstává, vstup nemění.
+ */
+export function resolveTidings(
+  facts: readonly TidingFact[],
+  sender: TidingPlace | null,
+  here: Pick<TidingPlace, 'villageId' | 'cell'> | null,
+): TidingFact[] {
+  const out: TidingFact[] = [];
+  for (const fact of facts) {
+    if (fact.kind !== 'plague') {
+      out.push(cloneFact(fact));
+      continue;
+    }
+    const own = fact.villageId === '';
+    if (own && sender === null) continue;
+    const villageId = own ? sender!.villageId : fact.villageId;
+    if (here !== null && villageId === here.villageId) continue;
+    const cell = own ? sender!.cell : fact.cell;
+    const cells =
+      here?.cell && cell
+        ? Math.max(Math.abs(here.cell.x - cell.x), Math.abs(here.cell.y - cell.y))
+        : undefined;
+    out.push({
+      kind: 'plague',
+      villageId,
+      name: own ? sender!.name : fact.name,
+      cell: cell === null ? null : { x: cell.x, y: cell.y },
+      seen: fact.seen,
+      sick: fact.sick,
+      ...(cells !== undefined ? { cells } : {}),
+    });
+  }
+  return out;
+}
+
+/** Mor, který ves zapíše sama o sobě k dni `seen` (`sick` – je, nebo přešel); odesílatele doplní doručovatel. */
+export function ownPlague(seen: number, sick: boolean): TidingFact {
+  return { kind: 'plague', villageId: '', name: '', cell: null, seen, sick };
+}

@@ -33,7 +33,6 @@ import { surrenderNoticeRef } from './surrender-village';
 import type { WarRepository } from './wars';
 import { updateVillage } from './update-village';
 import type { Vassalage, VassalageRepository } from './vassalages';
-import { announcePlagueEnd } from './village-mail';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
 
 // Konec rodu a odúmrť (vassalage.md – Vymření rodu – odúmrť; lord.md – Konec rodu). `endHouse` je
@@ -311,8 +310,7 @@ const FAITH_SAVE_ATTEMPTS = 5;
 /** Závislosti převzetí sídel (`acceptHolderTransfers`). */
 export interface AcceptTransfersDeps {
   /**
-   * `archive` – vzdaná mapa pro rod, který mezitím skončil (bez něj se převezme); `find`, `holderAt`,
-   * `listActive` a u vsí `stampsOf`, `inbox` – konec moru sousedům před archivem (`announcePlagueEnd`).
+   * `archive` – vzdaná mapa pro rod, který mezitím skončil (bez něj se převezme).
    */
   settlements: Pick<SettlementRepository, 'acceptTransfers' | 'find' | 'holderAt' | 'listActive'> &
     Partial<Pick<SettlementRepository, 'archive'>>;
@@ -332,7 +330,7 @@ export interface AcceptTransfersDeps {
  * místa zůstanou. Vzdaná ves (`VillageState.surrender` pro hráče) se dovzdá (`surrenderVillage` –
  * po pádu obránce po převodu) a vůdce dostane upozornění; mapa vzdaná rodu, který mezitím skončil
  * (vítěz dal Začít znovu), jde do archivu – nová hra ji nedostane (war.md – Začít znovu během
- * nájezdu); ves s morem před tím pošle sousedům konec moru (`announcePlagueEnd`). Zápis je
+ * nájezdu); konec moru v ní sousedům nikdo neroznese (news.md – Mor, bod 2). Zápis je
  * verzovaný. Vrací převzatá sídla (bez archivovaných).
  */
 export async function acceptHolderTransfers(
@@ -351,7 +349,6 @@ export async function acceptHolderTransfers(
       deps.settlements.archive &&
       villages.some((v) => surrenderedToEnded(v.state.surrender, playerId, house))
     ) {
-      for (const village of villages) await announcePlagueEnd(deps, village);
       await deps.settlements.archive(settlement.id);
       continue;
     }

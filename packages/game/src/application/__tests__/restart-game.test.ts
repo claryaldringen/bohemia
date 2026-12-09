@@ -447,7 +447,7 @@ describe('restartGame s abandon (nabídka hry)', () => {
     expect(after).toMatchObject({ villages: [], gameOver: false });
   }, 30_000);
 
-  it('ves s morem pošle před archivem sousedům konec moru (plán nákaz – Dluhy)', async () => {
+  it('ves s morem před archivem sousedům nic nerozesílá – zpráva o moru jde jen s lidmi (news.md – Mor)', async () => {
     const { settlements, villages, villageId } = await playerWithVillage(false);
     await dynastyStatus({ settlements, villages, landscapes }, { playerId: PLAYER, today: TODAY });
     const near = await settlements.createSeat({
@@ -477,14 +477,9 @@ describe('restartGame s abandon (nabídka hry)', () => {
     );
     expect(result.ok).toBe(true);
     const news = (await villages.inbox.pending(neighbour, -1, TOTAL_GAME_DAYS)).filter(
-      (e) => e.body.kind === 'plague-news',
+      (e) => e.body.kind === 'plague-news' || e.body.kind === 'tidings',
     );
-    expect(news).toHaveLength(1);
-    expect(news[0]!.body).toMatchObject({
-      kind: 'plague-news',
-      news: { villageId, name: 'Libice', cells: 1, since },
-      ended: true,
-    });
+    expect(news).toEqual([]);
   }, 30_000);
 
   it('bez abandon (i s abandon: false) se živou vsí dál odmítne', async () => {

@@ -648,11 +648,10 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
     hostitele ji nedá (do počtu zapsaných zpráv se nepočítá); schránka by ji přeskočila
     (`applyEvent`). V testech jádra `asEvents` nohy vynechá, `withoutLegs` je odfiltruje
     (`market-fixtures.ts`).
-  - **Zpráva o moru** (plán nákaz 2026-12-04, Rozhodnutí plánu 10; village-contagion.md – Zpráva
-    o moru): zprávu bez cíle (`villageId` prázdné, `plague-news`) pošta rozešle do živých vsí do
-    `PLAGUE.newsMaps` map (`newsRecipients`, `broadcastPlagueNews` – každé s odesílatelem a
-    vzdáleností, `ref` na příjemce), i zprávu spící vsi; port sídel proto potřebuje i `holderAt`
-    a `listActive` (`VillageMailDeps`).
+  - **Zpráva o moru** (news.md – Mor; village-contagion.md – Zpráva o moru): nese ji, kdo jde
+    ze vsi do vsi – zprávy nositelů (`carriedFacts` – `resolveTidings` doplní mor odesílatele
+    a vzdálenost pro příjemce). Pošta do 3 map skončila (plán zpráv – Úloha 6); zpráva bez cíle
+    z doby před převodem se zahodí.
   - **Zaniklé vsi a zprávy plánu 3** (markets.md – Rozhodnutí plánu 3, bod 13; krok 1
     `deliverVillageMail`): ves je zaniklá, když chybí, spí (`asleep` v otisku – vymřela, opuštěná)
     nebo má sídlo v archivu (Začít znovu – `archivedOf`; jako zaniklý hostitel výpravy po termínu,
@@ -1430,8 +1429,9 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - **Úložiště** (`packages/db/src/schema/merchant-caravan.ts`, migrace 0055, adaptér
     `createCaravanRepository`): `merchant_caravan` (klíč, celý stav jako jsonb), `caravan_world`
     (jeden řádek – `day`, `started_day` = den prvního kroku, od něj vsi kupce ze schránky –
-    Rozhodnutí plánu 11), `caravan_toll` (políčko, `coins`, `seen_day`), `caravan_plague` (ves
-    s morem, jak ji kupci znají – `village_id`, `seen_day`; migrace 0057, zanikne se vsí). `saveDay`
+    Rozhodnutí plánu 11), `caravan_toll` (políčko, `coins`, `seen_day`); `caravan_plague` (společná
+    paměť kupců o moru, migrace 0057) zrušila migrace 0065 – o moru ví každá karavana ve svých
+    zprávách (news.md – Mor, bod 4). `saveDay`
     v jedné transakci
     se zamčeným řádkem `caravan_world` – krok, který načetl jiný den (souběh dvou workerů), nic
     nezapíše (`raced`). Fakta map `maps()` jedním dotazem `settlement` ⋈ `village` (aktivní sídla
@@ -1456,9 +1456,11 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   - **Mor** (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6; village-contagion.md –
     Nositelé moru): v roce vlny nese čtvrtina karavan mor 30 dní od vjezdu
     (`MerchantCaravan.plagueUntil`, zápis `merchants-arrive` s `plague`); ve vsi s morem (souhrn
-    `VillageDigest.plague`, `CaravanMapVillage.plague`) se karavana nakazí a kupci si ves zapamatují
-    (`knownPlague`, `CaravanDaySave.plague`) – další karavany v ní tržní den nedělají (ani nevyprávějí)
-    a mýto platí dál; zapamatovanou ves bez moru první karavana zapomene a zastaví.
+    `VillageDigest.plague`, `CaravanMapVillage.plague`) se karavana nakazí. O moru ví každá karavana
+    jen sama (news.md – Mor, bod 4; plán zpráv – Úloha 6): vidí ho ve vsích mapy, kde zastavuje
+    (`caravanSeesPlague` – i konec moru, o kterém věděla), a říká ho v dalších vsích s tržním dnem
+    (`caravanAtStop` – zprávy karavany); ve vsi, o jejímž moru ví, tržní den nedělá (ani
+    nevypráví), mýto platí dál; po konci moru tam zastaví (village-contagion.md – Nositelé moru).
   - **Měření** 4. 12. 2026 (seed 500 001, rok po rozjezdu, prázdný svět, skript ve scratchpadu):
     rozjezd 70 ms; den bez krajiny medián 1,8 ms (p90 2,4, max 7,8); den s krajinou kvůli potoku
     60 dní v roce, medián 194 ms, max 703 ms (6 map); 111 krajin prázdných map za rok, ≈ 117 ms na

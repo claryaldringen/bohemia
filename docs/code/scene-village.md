@@ -1343,7 +1343,7 @@ Karavany kupců – svět) jde po zemské stezce přes mapu vsi, i když ve vsi 
   `domain/calendar.ts`). Plán (`plan.legs`) se rozloží na řadu map s předchozí a další mapou
   (na uzlu další spojení, na kraji spojení rovně dál) a časem přejezdu (`caravanMapMilliDays` –
   totéž jako krok) a dnem ve vsi (`CARAVAN_STOP_MILLI_DAYS` na mapě, kde je ves se zastávkou,
-  o jejímž moru kupci nevědí – `caravanMapStops`, `knownPlague()`; po otočení na mapu vjede bez
+  o jejímž moru karavana neví – `caravanMapStops`, `caravanKnownSick` ze zpráv karavany; po otočení na mapu vjede bez
   zastávky). Krok zpracuje vjezdy celého dne naráz, takže uložený `milliDay` bývá až zítra –
   `caravanPlaceAt` jde od `at` po plánu **zpět**, dokud vjezd není ≤ teď; zaostává-li krok (worker
   stál), **dopředu** bez rozhodnutí na mapách. Čeká-li u brodu (`waitUntil`), stojí na kraji mapy

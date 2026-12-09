@@ -654,8 +654,10 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
 8. **Šance nákazy vzdálených domácností** (`farChance` 0,1) vyšla z kalibrace beze změny: domy po
    15 m ≈ 15,1 mrtvých z 45, dvorce po 60 m ≈ 4,9; úmrtnost 35 % zůstala.
 9. **Karavany a mor:** karavana o moru ve vsi ví z doslechu (jako o mýtu) a tržní den tam nedělá;
-   nese-li mor, nakazí ves a sama se nakazí v nakažené vsi.
-10. **Zpráva o moru** dojde poštou do vsí do 3 map hned druhý den – zpráva na pivo mor nenese.
+   nese-li mor, nakazí ves a sama se nakazí v nakažené vsi. Od 8. 12. 2026 ví každá karavana jen
+   sama – společná paměť kupců skončila ([zprávy](news.md) – Mor, bod 4).
+10. **Zpráva o moru** dojde poštou do vsí do 3 map hned druhý den – zpráva na pivo mor nenese. Od 8. 12. 2026 platí [zprávy](news.md) – Mor: zprávu o moru nese, kdo jde ze vsi do vsi, pošta do
+    3 map skončila (Martin 8. 12. 2026: „Ano“ – jedna kategorie zpráv).
 11. **Zavřená ves:** žádní kupci ani cizí výpravy a hosté, vlastní výpravy nejedou; kdo se vrátí,
     čeká za vsí – jí, ale nepracuje (nákazu nepřinese). Mýto karavan platí dál. Od 5. 12. 2026 ves
     zavírají hlídky a čeká se do otevření, ne 30 dní ([hlídky](patrols.md) – Rozhodnutí plánu 10).

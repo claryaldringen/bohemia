@@ -65,6 +65,7 @@ import { gateRoadCrossings } from '../fortification/state/fortifications';
 import { isVillageDormant, isVillageTravelling } from '../people/departure';
 import { endVillage } from './extinction';
 import { applyInboxDay, inboxByDay, withJourneyInbox, type VillageEvent } from './inbox';
+import { forgetStaleTidings } from './tidings';
 import { raidTracesDay } from './raid-traces';
 import { woundDeathsDay } from '../../war/raid-apply';
 import { returnHome } from '../../vassalage/guests';
@@ -179,6 +180,8 @@ export function* advanceVillageSteps(
     // výprava na trh (markets.md – Rozhodnutí plánu 2, bod 2): od prvního dne doma jsou vozy se
     // spřežením zase ve vsi, i když výsledek trhu ještě nepřišel
     marketTripsDay(next, day);
+    // zastaralé zprávy (news.md – Rozhodnutí: zapomínání) – před zprávami dne
+    forgetStaleTidings(next, day);
     // události schránky dne – na začátku dne, před jeho simulací (village-core.md – Schránka vsi)
     const events = eventsByDay.get(day);
     const morning: ChronicleEvent[] = events ? applyInboxDay(next, day, events) : [];

@@ -519,7 +519,10 @@ export interface VillageState {
   cattlePlague?: CattlePlagueState;
   /** Mor ve vsi (Rozhodnutí plánu, bod 7); chybí – žádný. */
   plague?: PlagueState;
-  /** Zprávy o moru v cizích vsích do 3 map (Rozhodnutí plánu, bod 10); chybí – žádné. */
+  /**
+   * Zprávy o moru z doby pošty do 3 map (Rozhodnutí plánu, bod 10) – jen ve vsi uložené před
+   * 9. 12. 2026; převod `plague-news-tidings` je přesune do `tidings` (news.md – Mor). Chybí – žádné.
+   */
   plagueNews?: PlagueNews[];
   /** Zavřená ves (Rozhodnutí plánu, bod 11); chybí – otevřená. */
   closed?: VillageClosed;

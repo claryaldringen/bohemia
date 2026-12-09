@@ -13,7 +13,7 @@ import { ageGroup, ageYears, isAway } from '../people/people';
 import { inLuckyYears } from '../people/population';
 import { PLAGUE } from '../rules/rules-contagion';
 import { LUCKY_CHILD_DEATH_FACTOR } from '../rules/rules-people';
-import { sendPlagueNews } from './plague-news';
+import { hearOwnPlague } from './plague-news';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { PlagueSource, PlagueState } from '../types/types-contagion';
 import type { Person, Position, VillageState } from '../types';
@@ -36,8 +36,8 @@ function presentOccupants(state: VillageState, dwellingId: number, day: number):
 }
 
 /**
- * Nový mor ve vsi (stav bez nemocných – domácnosti přidá volající); zpráva o moru do odchozí
- * schránky (Rozhodnutí plánu, bod 10 – `sendPlagueNews`).
+ * Nový mor ve vsi (stav bez nemocných – domácnosti přidá volající); ves si mor zapíše sama o sobě
+ * (news.md – Mor, bod 1 – `hearOwnPlague`), zprávu dá každému, kdo od ní odejde.
  */
 function startPlague(
   state: VillageState,
@@ -54,7 +54,7 @@ function startPlague(
     dead: 0,
   };
   state.plague = plague;
-  sendPlagueNews(state, day, day, false);
+  hearOwnPlague(state, day, true);
   return {
     plague,
     event: { day, kind: 'plague', source, ...(fromName === undefined ? {} : { fromName }) },
@@ -127,7 +127,7 @@ export function plagueHostDwelling(state: VillageState, day: number): number | n
  * doma `plagueUntil`, den úmrtí `plagueDeathDay` s šancí `deathChance` – hájení: dospělí a starší
  * 0, děti × `LUCKY_CHILD_DEATH_FACTOR`; los nákazy každé zdravé domácnosti), úmrtí dne (pohřeb na
  * Hřbitov – `bury`, nástupnictví týž den – `dynastyDay`) a konec moru, když už žádná domácnost není
- * nemocná (zpráva o konci do odchozí schránky – `sendPlagueNews`). Ves bez moru a bez vynucení hned
+ * nemocná (ves si zapíše, že mor přešel – `hearOwnPlague`). Ves bez moru a bez vynucení hned
  * vrátí `[]` a stav nemění. Mutuje stav, vrátí kroniku.
  */
 export function plagueDay(state: VillageState, day: number): ChronicleEvent[] {
@@ -154,7 +154,7 @@ export function plagueDay(state: VillageState, day: number): ChronicleEvent[] {
   events.push(...plagueDeaths(state, plague, day));
   if (Object.keys(plague.sick).length === 0) {
     events.push({ day, kind: 'plague-ended', dead: plague.dead });
-    sendPlagueNews(state, day, plague.since, true);
+    hearOwnPlague(state, day, false);
     delete state.plague;
   }
   return events;

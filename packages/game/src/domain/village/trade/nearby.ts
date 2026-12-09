@@ -3,7 +3,7 @@
 // ho celý nahradí. Simulace nezná ostatní vsi ani své id – cíle výprav vesničanů a správce bere jen
 // odsud, takže rozhodnutí zůstane uvnitř dne a nezávisí na kouscích dopočtu. O řemeslech sousedů
 // ví ves jen ze zpráv na pivo (`news` – Rozhodnutí plánu 3, bod 2). Do vsí, o jejichž moru ves ví
-// (`plagueNews`), lidé sami nejdou – cíle berou z `travelNearby` (plán nákaz 2026-12-04,
+// (zprávy vsi – `plagueKnownIn`), lidé sami nejdou – cíle berou z `travelNearby` (plán nákaz 2026-12-04,
 // Rozhodnutí plánu 10).
 import { TRAVEL_MAP_MILLI_DAYS } from '../../world/travel-tempo';
 import { plagueKnownIn } from '../disasters/plague-news';
@@ -67,12 +67,13 @@ export function nearbyTarget(state: VillageState, villageId: string): MarketTarg
 /**
  * Vsi okolí, kam lidé vsi sami jdou (vesničané, kovář, sňatky, správce; plán nákaz 2026-12-04,
  * Rozhodnutí plánu 10; Martin 4. 12. 2026 – Otázka 2: „ok“ – vesničané sami jen nejezdí tam, kde
- * o moru vědí): okolí bez vsí ze zpráv o moru (`plagueNews`), v pořadí okolí. Ves bez zpráv – týž
+ * o moru vědí): okolí bez vsí, o jejichž moru ves ví (`plagueKnownIn` – zprávy vsi, news.md – Mor,
+ * bod 3), v pořadí okolí. Ves bez zpráv – týž
  * seznam okolí; bez okolí prázdný.
  */
 export function travelNearby(state: VillageState): readonly NearbyVillage[] {
   const villages = state.nearby?.villages ?? [];
-  if (!state.plagueNews) return villages;
+  if (!state.tidings) return villages;
   return villages.filter((v) => !plagueKnownIn(state, v.villageId));
 }
 

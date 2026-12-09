@@ -449,6 +449,13 @@
       "when": 1796748513087,
       "tag": "0064_caravan_raid_place",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796794373775,
+      "tag": "0065_drop_caravan_plague",
+      "breakpoints": true
     }
   ]
 }

@@ -650,11 +650,10 @@ export interface KinAsk {
  * `from` id vsi, která zprávu vydala (Rozhodnutí plánu 4, bod 10) – doplní ho pošta při zápisu do
  * schránky, v odchozí schránce a u starších řádků chybí; úklid schránky podle něj pozná, kdo by zprávu
  * mohl poslat znovu (`pruneSettledMail`).
- * `plague-news` – zpráva o moru (plán nákaz 2026-12-04, Rozhodnutí plánu 10): ves, ve které mor
- * vypukl, ji zapíše do odchozí schránky bez cíle (`VillageMail.villageId` prázdné – rozeslat)
- * při začátku a při konci moru (`ended`); v odchozí schránce zná jen `news.since`, odesílatele
- * (`villageId`, `name`) a vzdálenost (`cells`) doplní pošta každému příjemci do `PLAGUE.newsMaps`
- * map (`deliverVillageMail`). Příjemce si ji zapíše do `plagueNews`, konec ji smaže.
+ * `plague-news` – zpráva o moru z doby pošty do 3 map (plán nákaz 2026-12-04, Rozhodnutí plánu 10)
+ * – jen řádky schránky zapsané před 9. 12. 2026: začátek, nebo konec moru (`ended`) ve vsi
+ * `news.villageId`; příjemce ji slyší jako zprávu (`applyPlagueNews`). Nová se nepíše – zpráva
+ * o moru jde s lidmi (news.md – Mor).
  * `guests-plague` – hosté `personIds` z roboty, služby nebo ochrany odešli z vsi s morem a nesou ho
  * do dne `until` (první den bez moru; plán nákaz 2026-12-04 – Úloha 9): hostitel ji pošle domovské
  * vsi v den odchodu (`guestsLeavePlague`), domov ji zapíše k nepřítomnosti (`receiveGuestsPlague`).
@@ -735,8 +734,7 @@ export type MarketMailBody =
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`
- * s jedinečným `ref` (stejný tvar jako nová událost schránky, `NewVillageEvent`). Prázdné
- * `villageId` – rozeslat (zpráva o moru `plague-news` – pošta ji zapíše každému příjemci zvlášť).
+ * s jedinečným `ref` (stejný tvar jako nová událost schránky, `NewVillageEvent`).
  */
 export interface VillageMail {
   villageId: string;

@@ -193,7 +193,6 @@ async function main(): Promise<void> {
       return record.loaded;
     },
     knownTolls: () => base.knownTolls(),
-    knownPlague: () => base.knownPlague(),
     maps: () => base.maps(),
     mapsOn: (cells) => base.mapsOn(cells),
     raids: (fromDay) => base.raids(fromDay),

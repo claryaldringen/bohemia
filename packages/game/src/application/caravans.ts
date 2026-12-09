@@ -102,6 +102,11 @@ export interface CaravanHanded {
 /** Ves sídla pro karavany – živá či spící a fakta stezky ze souhrnu. */
 export interface CaravanMapVillage {
   readonly id: string;
+  /**
+   * Jméno vsi – do zprávy o moru, kterou karavana ve vsi uvidí (news.md – Mor, bod 4). Chybí (testy)
+   * – zpráva bez jména.
+   */
+  readonly name?: string;
   /** Ves spí – vymřela, nebo ji lidé opustili (`VillageStamp.asleep`). */
   readonly asleep: boolean;
   /**
@@ -165,11 +170,6 @@ export interface CaravanDaySave {
   /** Změněná mýta, jak je kupci znají – klíč `x,y`; 0 = zapomenout (mapa zdarma). */
   readonly tolls: ReadonlyMap<string, number>;
   /**
-   * Změněná paměť kupců o moru ve vsích – id vsi → den, kdy ho karavana ve vsi poznala; null =
-   * zapomenout (karavana tam mor už nenašla).
-   */
-  readonly plague: ReadonlyMap<string, number | null>;
-  /**
    * Nové a změněné stopy přepadení (news.md – Přepadení karavany; plán zpráv – Úloha 4) – nahradí
    * uložené podle klíče; stopy starší než `TIDINGS.raidDays` od dne kroku úložiště smaže. Chybí –
    * žádné.
@@ -179,7 +179,7 @@ export interface CaravanDaySave {
 
 /**
  * Port: úložiště světa karavan (`merchant_caravan`, `caravan_world`, `caravan_toll`,
- * `caravan_plague`, `caravan_raid`) a fakta map
+ * `caravan_raid`) a fakta map
  * se sídly (`settlement` ⋈ `village`).
  */
 export interface CaravanRepository {
@@ -192,11 +192,6 @@ export interface CaravanRepository {
    * `x,y` → mince; mapa bez záznamu 0.
    */
   knownTolls(): Promise<Map<string, number>>;
-  /**
-   * Vsi, o jejichž moru kupci vědí (plán nákaz, Rozhodnutí plánu 9 – vzor paměti mýt): id vsi → den,
-   * kdy ho karavana poznala. Ves bez záznamu – o moru nevědí.
-   */
-  knownPlague(): Promise<Map<string, number>>;
   /** Aktivní sídla na mapě světa (s políčkem) a jejich vsi v pořadí založení. */
   maps(): Promise<CaravanMapRow[]>;
   /**
@@ -205,7 +200,7 @@ export interface CaravanRepository {
    */
   mapsOn(cells: readonly GridCell[]): Promise<CaravanMapRow[]>;
   /**
-   * Uloží krok v jedné transakci – den světa, karavany, odjeté, mýta a paměť moru; řádek `caravan_world` je po
+   * Uloží krok v jedné transakci – den světa, karavany, odjeté, mýta a stopy přepadení; řádek `caravan_world` je po
    * dobu zápisu zamčený. false = den v úložišti není `fromDay` (krok uložil souběžně někdo jiný)
    * a nic se nezapsalo.
    */

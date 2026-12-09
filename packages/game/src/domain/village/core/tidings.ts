@@ -6,6 +6,8 @@
 import {
   carriedTidings,
   mergeTidings,
+  ownPlague,
+  tidingKey,
   type TidingFact,
   type TidingSource,
 } from '../../world/tidings';
@@ -17,7 +19,7 @@ import { knowsDiscovery } from './discoveries';
  * Ves v den `day` slyší zprávy `heard` od `source` (mutuje stav – volá se na kopii): sloučí je se
  * známými (`mergeTidings`) a zapíše do kroniky novinku, kterou ještě neznala (ani z roku mapy),
  * a nové přepadení karavany – novinky v pořadí `DISCOVERIES`, pak přepadení. Zpráva o moru do
- * kroniky nejde (jako dosud – plague-news). Ves se zprávami je drží i prázdné (plán zpráv –
+ * kroniky nejde (jako dřív). Ves se zprávami je drží i prázdné (plán zpráv –
  * Úloha 3).
  */
 export function hearTidings(
@@ -44,10 +46,33 @@ export function hearTidings(
 
 /**
  * Zprávy, které nositel (kupci, výprava, posel…) od vsi v den odchodu `day` dostane (news.md –
- * Pravidla): známé do toho dne, nezastaralé, bez vzdálenosti (`carriedTidings`).
+ * Pravidla): známé do toho dne, nezastaralé, bez vzdálenosti (`carriedTidings`). Ves s morem
+ * (`plague`) dává mor sama o sobě k dni odchodu (news.md – Mor, bod 1 – i dlouhý mor nezastará);
+ * odesílatele doplní doručovatel (`resolveTidings`).
  */
-export function tidingsToCarry(state: Pick<VillageState, 'tidings'>, day: number): TidingFact[] {
-  return carriedTidings(state.tidings, day);
+export function tidingsToCarry(
+  state: Pick<VillageState, 'tidings' | 'plague'>,
+  day: number,
+): TidingFact[] {
+  const facts = carriedTidings(state.tidings, day);
+  if (state.plague === undefined || state.tidings === undefined) return facts;
+  const own = ownPlague(day, true);
+  // pořadí podle klíče jako `carriedTidings`
+  return [...facts.filter((f) => tidingKey(f) !== tidingKey(own)), own].sort((a, b) =>
+    tidingKey(a) < tidingKey(b) ? -1 : tidingKey(a) > tidingKey(b) ? 1 : 0,
+  );
+}
+
+/**
+ * Zastaralé zprávy zmizí (news.md – Rozhodnutí: zapomínání – mor bez novější zprávy po
+ * `TIDINGS.plagueDays`, přepadení po `raidDays`; mutuje). Běží na začátku dne; ves bez zastaralých
+ * zpráv se nemění.
+ */
+export function forgetStaleTidings(state: VillageState, day: number): void {
+  const known = state.tidings;
+  if (known === undefined || known.length === 0) return;
+  const { next } = mergeTidings(known, [], day);
+  if (next.length !== known.length) state.tidings = next;
 }
 
 /**
@@ -57,7 +82,7 @@ export function tidingsToCarry(state: Pick<VillageState, 'tidings'>, day: number
  * zpráv (testy, kalibrace) nic – zpráva je jako před změnou.
  */
 export function carriedMail(
-  state: Pick<VillageState, 'tidings'>,
+  state: Pick<VillageState, 'tidings' | 'plague'>,
   day: number,
 ): Pick<VillageMail, 'tidings' | 'departDay'> {
   if (state.tidings === undefined) return {};

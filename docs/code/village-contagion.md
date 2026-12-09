@@ -84,7 +84,7 @@ ves bez nich simuluje bit po bitu jako dřív. Typy v `types/types-contagion.ts`
 - **`plague`** (`PlagueState`) – mor ve vsi: `since`, `source` (`PlagueSource` – karavana, trh,
   kovář, hosté, vojsko, výjezd, osadníci, zajatci, vynucený), `fromName`, `sick` (obydlí → den
   konce nemoci), `done` (obydlí, která mor prodělala), `dead`.
-- **`plagueNews`** (`PlagueNews[]`) – zprávy o moru v cizích vsích do 3 map; **`closed`**
+- **`plagueNews`** (`PlagueNews[]`) – zprávy o moru z doby pošty do 3 map, jen ve vsi uložené před 9. 12. 2026 (převod `plague-news-tidings` je přesune do `tidings` – Zpráva o moru); **`closed`**
   (`VillageClosed { since, by }`) – zavřená ves; **`locusts`** (`LocustState`) – sarančata na mapě
   (`firstYear`, `landedDay`, `share`, `hatch`).
 - **Člověk** – `Person.plagueUntil` (nemocný do dne bez něj), `Person.plagueDeathDay` (den úmrtí ze
@@ -229,17 +229,21 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
   vjezdu a `carryDays` (i v rozjezdu prvního kroku). Na zastávce, dokud je den před `plagueUntil`,
   má zápis `merchants-arrive` příznak `plague`. Ves s morem (souhrn `VillageDigest.plague` – nemocná nebo
   nakažená domácnost, verze souhrnu se nemění; adaptér čte jen souhrn uložené verze) karavanu nakazí
-  (`plagueUntil` = nejvýš z dosavadního a den + `carryDays`) a kupci si ji zapamatují
-  (`caravan_plague`, port `knownPlague`, změny `CaravanDaySave.plague` v transakci `saveDay`).
-  Zapamatovaná ves s morem tržní den nemá (žádný zápis ani vyprávění kupců), mýto platí dál;
-  zapamatovanou ves bez moru první karavana zapomene a zastaví. Jídlo na cestu (`foodDays`) shánějí
-  kupci jen do (druhé další) vsi, kde zastaví – zapamatovanou ves přeskočí (návrh Clauda).
+  (`plagueUntil` = nejvýš z dosavadního a den + `carryDays`). O moru ví **každá karavana jen sama**
+  (news.md – Mor, bod 4; plán zpráv – Úloha 6) ve svých zprávách (`MerchantCaravan.tidings`):
+  `caravanSeesPlague` na každé zastávce zapíše mor vsi mapy (pozorování k dnešku), a když mor, o kterém
+  věděla, přešel, i to; `caravanKnownSick` – vsi, o jejichž moru ví. Ves, o jejímž moru karavana ví
+  a mor v ní trvá, tržní den nemá (žádný zápis ani vyprávění kupců), mýto platí dál; po konci moru tam
+  zastaví. Jídlo na cestu (`foodDays`), zisk mapy, zastávky dál a ceny na přeprodej počítá každá
+  karavana se svými vsemi s morem (návrh Clauda). Karavana z ciziny o moru ve světě neví; zprávu
+  o moru říká v dalších vsích s tržním dnem (Zpráva o moru). Společná paměť kupců (`caravan_plague`)
+  skončila – migrace `0065_drop_caravan_plague`.
 - **Ve vsi** (`trade/merchants.ts` – `caravanMerchantsArrive`): zápis s `plague` nakazí domácnost,
   která tržní den hostila (`plagueHostDwelling`, `catchPlague` se zdrojem `caravan`) – jen když kupci
   na trh opravdu přijeli (ves po převodu `merchantsFromInbox`, klíč ještě na trhu nestojí); zavřená
   ves zápis přeskočí – bez tržního dne mor nechytí (Zavřená ves; `catchPlague` zavřenou ves taky
   vynechá).
-- Testy `application/__tests__/step-caravans-plague.test.ts` (rok vlny, paměť kupců, kroky po dnech
+- Testy `application/__tests__/step-caravans-plague.test.ts` (rok vlny, každá karavana zná mor sama, kroky po dnech
   = naráz, svět bez vlny), `trade/__tests__/merchants-plague.test.ts`, `core/__tests__/digest.test.ts`,
   db `caravan-repository.db.test.ts`.
 - **Vojsko, výjezd, zajatci a osadníci** (Úloha 11; `disasters/plague-carriers.ts`): skupina si
@@ -265,44 +269,49 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
 
 ## Zpráva o moru
 
-`disasters/plague-news.ts` (Rozhodnutí plánu, bod 10; Martin 4. 12. 2026 – Otázka 2: „ok“ –
-vesničané sami jen nejezdí tam, kde o moru vědí). Ves bez zpráv o moru – cesty bit po bitu jako dřív.
+`disasters/plague-news.ts` (news.md – Mor, body 1–5; plán zpráv 2026-12-08 – Úloha 6; dřív plán nákaz,
+Rozhodnutí plánu 10 – pošta do 3 map). Zpráva o moru je zpráva jako ostatní (`VillageState.tidings`,
+fakt `plague` – docs/code/news.md – Mor): nese ji, kdo jde ze vsi do vsi. Ves bez zpráv o moru –
+cesty bit po bitu jako dřív.
 
-- **Odeslání** (`sendPlagueNews`): nový mor (`startPlague` v `plague.ts` – nákaza i vynucení) zapíše
-  do odchozí schránky zprávu **bez cíle** (`VillageMail.villageId` prázdné) na den nákazy, `ref`
-  `plague-news:<začátek>:start`; konec moru (`plagueDay`) a konec vsi s morem (`endVillage` –
-  `plagueNewsOnEnd`, vymřelá nebo opuštěná ves by jinak zprávu u sousedů nechala navždy) zprávu
-  o konci (`ended`, `…:end`; `plagueNewsMail`). V odchozí schránce zná ves jen začátek moru
-  (`news.since`).
-- **Archiv** (Dluhy, návrh Clauda): sídlo, které jde do archivu (Začít znovu – `restartGame`, mapa
-  vzdaná skončenému rodu – `acceptHolderTransfers`), už nic nerozešle – sídlo v archivu příjemce
-  nemá. Každá jeho ves proto před archivem rozešle konec moru (`announcePlagueEnd` ve
-  `village-mail.ts`): ves s `plague` na svůj `lastDay`, nedoručené konce z odchozí schránky se svým
-  dnem, začátky ne; `ref` jako pošta. Pojistka vypršením zprávy není potřeba (mor nemá pevnou
-  nejdelší délku – nové domácnosti, další nákazy zvenku).
-- **Pošta** (`application/village-mail.ts` – `deliverVillageMail`, village-trade.md – Pošta mezi
-  vsemi): zprávu bez cíle rozešle do živých vsí sídel do `PLAGUE.newsMaps` (3) map – prstence
-  políček kolem sídla odesílatele (`newsRecipients` – `holderAt`, `listActive`, otisky `stampsOf`;
-  spící ves ani sídlo v archivu ne; i vsi téhož hráče) – každé s odesílatelem, jménem a vzdáleností
-  (`news.cells`), `ref` `plague-news:<ves>:<začátek>:<cíl>:start|end` (opakované doručení nic
-  nezdvojí). Odříznutý rod zprávu nikomu nedá. Zprávu na pivo (`news`) mor nenese.
-- **Příjem** (`applyPlagueNews` – událost schránky `plague-news`): začátek do `plagueNews` (táž ves
-  jednou, novější mor tétéž vsi nahradí starý), konec smaže zprávu téhož moru; prázdný seznam klíč
-  `delete`. Kronika nic. Úklid schránky ji maže jako zprávy bez nákladu (`PRUNED_INBOX_KINDS`).
-- **Kam lidé sami nejdou** (`trade/nearby.ts` – `travelNearby`, `plagueKnownIn`): okolí bez vsí ze
-  `plagueNews` – nejbližší ves (`nearestNearby` – osivo vesničanů) a ves s řemeslníkem (`nearestWith`
-  – výrobky a hřivny vesničanů, dotaz na kováře), hotová zakázka (`readyTrips` – počká), dotaz na
-  sňatek (`askKinDay`), cíl správce (`stewardGrainTarget`, `stewardMarketStep`). Kovář a partner na
-  dotaz do vsi s morem nejdou (`answerSmithAsk`, `answerKinAsk` – posel jen „zašel na pivo“).
-  Pojistka: výprava s `by` (vesničané, správce, kovář, partner) do vsi ze zpráv neodjede
-  (`departMarketInPlace` – `PLAGUE_NEWS_REASON`); výprava hráče jede.
+- **Ves o sobě** (`hearOwnPlague`): nový mor (`startPlague` v `plague.ts` – nákaza i vynucení)
+  a jeho konec (`plagueDay`) si ves zapíše sama o sobě – mor s prázdným `villageId` (`ownPlague`)
+  a zdrojem `self`. Ves mimo zprávy (bez `tidings` – testy, kalibrace) nic. Nositel dostane mor vsi
+  k dni odchodu (`tidingsToCarry` – dokud ves `plague` má, pozorování ke dni odchodu, takže dlouhý mor
+  nezastará); odesílatele, jméno, políčko a vzdálenost od příjemce doplní doručovatel
+  (`resolveTidings`). Osadníci mor staré vsi o sobě nenesou (nová ves by ho měla za svůj). Konec vsi
+  ani sídlo v archivu (Začít znovu, mapa vzdaná skončenému rodu) nic nerozesílají – sousedé zprávu
+  bez novější po `TIDINGS.plagueDays` zapomenou.
+- **Nositelé** – výprava na trh tam i zpět, posel, zásilka, svolání (docs/code/news.md – Pošta,
+  Posel, Zásilky), karavana (Karavany, Nositelé moru – Karavana). Pošta do 3 map skončila
+  (rozeslání po prstencích a konec před archivem pryč); zpráva bez cíle z doby před převodem se
+  při doručení zahodí.
+- **Příjem** – událost `tidings` (`hearTidings`); o téže vsi platí novější pozorování, „mor přešel“
+  ves pustí. Kronika nic. Zastaralé zprávy zmizí na začátku dne (`forgetStaleTidings`). Starší
+  událost `plague-news` ve schránce (`applyPlagueNews`) se slyší jako zpráva: začátek = mor od začátku
+  moru, konec = přešel v den události.
+- **Převod** `plague-news-tidings` (konec `VILLAGE_MIGRATIONS`): `plagueNews` → zprávy (`seen` =
+  `since` = začátek moru, `sick: true`, `cells` zůstává; novější zpráva o téže vsi vyhraje), odchozí
+  `plague-news` pryč; idempotentní.
+- **Kam lidé sami nejdou** (`trade/nearby.ts` – `travelNearby`, `plagueKnownIn` – poslední zpráva
+  o vsi říká „mor je“): okolí bez těch vsí – nejbližší ves (`nearestNearby` – osivo vesničanů) a ves
+  s řemeslníkem (`nearestWith` – výrobky a hřivny vesničanů, dotaz na kováře), hotová zakázka
+  (`readyTrips` – počká), dotaz na sňatek (`askKinDay`), cíl správce (`stewardGrainTarget`,
+  `stewardMarketStep`). Kovář a partner na dotaz do vsi s morem nejdou (`answerSmithAsk`,
+  `answerKinAsk` – posel jen „zašel na pivo“). Pojistka: výprava s `by` (vesničané, správce, kovář,
+  partner) do vsi ze zpráv neodjede (`departMarketInPlace` – `PLAGUE_NEWS_REASON`); výprava hráče jede.
+- **Správce** zavírá podle zprávy o moru do `PLAGUE.newsMaps` map (`plagueNewsNear` – fakt se
+  vzdáleností `cells`; bez vzdálenosti ne) – `plagueThreat` (village-steward.md).
 - **Dobytčí mor a osivo** (návrh Clauda – Rozhodnutí plánu, bod 6): s dobytčím morem nablízku
   (`cattlePlagueNearby`) platí vesničané osivo bez krav (`villager-trips.ts` – `seedTrip`).
-- Testy `disasters/__tests__/plague-news.test.ts` (odeslání, konec vsi, příjem, `travelNearby`,
-  vesničané, osivo bez krav, správce, pojistka, kovář, sňatky) a `application/__tests__/plague-news.test.ts`
-  (rozeslání do 3 map, i ves téhož hráče, ne do 4 map ani do spící vsi; opakované doručení; konec
-  moru zprávu smaže; konec před archivem – `announcePlagueEnd`; odříznutá ves), `restart-game.test.ts`
-  (Začít znovu s morem – soused dostane konec).
+- **Rozhraní** – `VillageView.plagueNews` ze zpráv (vsi s morem se známou vzdáleností, nejbližší
+  první – web-ui.md).
+- Testy `disasters/__tests__/plague-news.test.ts` (mor vsi o sobě, nositel, příjem, zapomenutí po
+  roce, správce do 3 map, starší událost, převod, `travelNearby`, vesničané, osivo bez krav, správce,
+  pojistka, kovář, sňatky), `application/__tests__/plague-news.test.ts` (výprava donese mor i nákazu,
+  soused bez styků nic, konec od dalšího nositele, o sobě ves nic), `world/__tests__/tidings.test.ts`
+  (`resolveTidings`), `step-caravans-plague.test.ts` (každá karavana sama), `restart-game.test.ts`
+  (archiv nic nerozesílá).
 
 ## Zavřená ves
 

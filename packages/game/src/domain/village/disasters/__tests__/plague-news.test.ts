@@ -29,20 +29,24 @@ import {
   target,
   villagersHome,
 } from '../../trade/__tests__/market-fixtures';
-import type { NearbyVillage, PlagueNews, VillageMail, VillageState } from '../../types';
+import type { NearbyVillage, PlagueNews, VillageState } from '../../types';
+import { tidingsToCarry } from '../../core/tidings';
+import { plagueThreat } from '../../steward/steward-plague';
+import { TIDINGS } from '../../../world/rules-tidings';
+import { ownPlague, type Tiding, type TidingFact } from '../../../world/tidings';
 import { catchPlague, plagueDay } from '../plague';
-import { applyPlagueNews, plagueKnownIn } from '../plague-news';
+import { plagueKnownIn, withPlagueNewsTidings } from '../plague-news';
 
-// Zpráva o moru (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 10; Martin 4. 12. 2026 – Otázka
-// 2: „ok“ – vesničané sami jen nejezdí tam, kde o moru vědí): ves s morem pošle zprávu bez cíle
-// při začátku a konci, příjemce si ji zapíše do `plagueNews` a lidé vsi tam sami nejdou – vesničané,
-// kovář, sňatky ani správce. Výprava hráče jede.
+// Zpráva o moru (news.md – Mor, body 1–5; plán zpráv 2026-12-08 – Úloha 6; Martin 4. 12. 2026 –
+// Otázka 2: „ok“ – vesničané sami jen nejezdí tam, kde o moru vědí): ves s morem si mor zapíše sama
+// o sobě a dává ho každému, kdo od ní odchází; pošta do 3 map skončila. Příjemce zná mor ze zpráv
+// (`tidings`) a lidé vsi tam sami nejdou – vesničané, kovář, sňatky ani správce. Výprava hráče jede.
 
 /** Lhota (m) a Hradec (x) v okolí Vlkova. */
 const LHOTA: NearbyVillage = { villageId: 'm', name: 'Lhota', cells: 1, firstStep: 'E' };
 const HRADEC: NearbyVillage = { villageId: 'x', name: 'Hradec', cells: 1, firstStep: 'N' };
 
-/** Zpráva o moru ve vsi `villageId` od dne `since`. */
+/** Zpráva o moru z doby pošty do 3 map – ves `villageId` od dne `since`. */
 const news = (villageId: string, since = D, name = 'Lhota'): PlagueNews => ({
   villageId,
   name,
@@ -50,13 +54,33 @@ const news = (villageId: string, since = D, name = 'Lhota'): PlagueNews => ({
   since,
 });
 
-/** Ves `s` ví o moru ve Lhotě (m). */
+/** Mor ve vsi `villageId` k dni `seen` (`sick`), vzdálenost `cells`. */
+const sickIn = (
+  villageId: string,
+  seen = D - 10,
+  sick = true,
+  cells: number | null = 1,
+  name = 'Lhota',
+): TidingFact => ({
+  kind: 'plague',
+  villageId,
+  name,
+  cell: null,
+  seen,
+  sick,
+  ...(cells !== null ? { cells } : {}),
+});
+
+/** Ves `s` ví o moru ve vsi `villageId` (Lhota) od D − 10. */
 function knowsPlague(s: VillageState, villageId = 'm'): VillageState {
-  s.plagueNews = [news(villageId, D - 10)];
+  const others = (s.tidings ?? []).filter(
+    (t) => t.fact.kind !== 'plague' || t.fact.villageId !== villageId,
+  );
+  s.tidings = [...others, { fact: sickIn(villageId), since: D - 10 }];
   return s;
 }
 
-/** Událost schránky `plague-news` pro ves h v den `day`. */
+/** Událost schránky `plague-news` z doby pošty do 3 map pro ves h v den `day`. */
 const newsEvent = (day: number, body: PlagueNews, ended = false): VillageEvent => ({
   id: `n-${day}-${ended ? 'e' : 's'}`,
   villageId: 'h',
@@ -65,87 +89,121 @@ const newsEvent = (day: number, body: PlagueNews, ended = false): VillageEvent =
   body: { kind: 'plague-news', news: body, ...(ended ? { ended: true as const } : {}) },
 });
 
-/** Zprávy o moru v odchozí schránce. */
-const newsMails = (s: VillageState): VillageMail[] =>
-  (s.outbox ?? []).filter((m) => m.body.kind === 'plague-news');
+/** Mor vsi o sobě samé ve zprávách. */
+const ownPlagueOf = (s: VillageState): Tiding[] =>
+  (s.tidings ?? []).filter((t) => t.fact.kind === 'plague' && t.fact.villageId === '');
 
-describe('zpráva o moru do odchozí schránky', () => {
-  it('začátek moru – zpráva bez cíle na den nákazy, konec moru – zpráva o konci', () => {
+describe('mor vsi o sobě samé', () => {
+  it('začátek a konec moru si ves zapíše sama o sobě – žádná odchozí zpráva', () => {
     const s = homeVillage();
+    s.tidings = [];
     const home = s.people[0]!.dwellingId;
     catchPlague(s, D, [home], 'caravan', 'Kupci');
-    expect(newsMails(s)).toEqual([
-      {
-        villageId: '',
-        day: D,
-        ref: `plague-news:${D}:start`,
-        body: { kind: 'plague-news', news: { villageId: '', name: '', cells: 0, since: D } },
-      },
-    ]);
-    // druhá nákaza v tomtéž moru nic nového nepošle
-    catchPlague(s, D + 1, [home], 'caravan', 'Kupci');
-    expect(newsMails(s)).toHaveLength(1);
+    expect(ownPlagueOf(s)).toEqual([{ fact: ownPlague(D, true), since: D }]);
+    expect(s.outbox).toBeUndefined();
+    // nositel dostane mor k dni odchodu (i dlouhý mor nezastará)
+    expect(tidingsToCarry(s, D + 400)).toEqual([ownPlague(D + 400, true)]);
     let end = -1;
     for (let day = D; day <= D + 200 && end < 0; day++) {
       if (plagueDay(s, day).some((e) => e.kind === 'plague-ended')) end = day;
     }
     expect(end).toBeGreaterThan(D);
-    expect(newsMails(s)[1]).toEqual({
-      villageId: '',
-      day: end,
-      ref: `plague-news:${D}:end`,
-      body: {
-        kind: 'plague-news',
-        news: { villageId: '', name: '', cells: 0, since: D },
-        ended: true,
-      },
-    });
+    expect(ownPlagueOf(s)).toEqual([{ fact: ownPlague(end, false), since: end }]);
+    expect(tidingsToCarry(s, end + 1)).toEqual([ownPlague(end, false)]);
+    expect(s.outbox).toBeUndefined();
   });
 
-  it('ves končí s morem – sousedům jde konec moru; bez moru nic', () => {
+  it('ves mimo zprávy (bez `tidings`) si nic nezapíše; ves končí s morem – nic nerozesílá', () => {
     const s = homeVillage();
     catchPlague(s, D, [s.people[0]!.dwellingId], 'caravan');
+    expect('tidings' in s).toBe(false);
     endVillage(s, 'extinctDay', D + 3);
-    expect(newsMails(s).map((m) => [m.day, m.ref])).toEqual([
-      [D, `plague-news:${D}:start`],
-      [D + 3, `plague-news:${D}:end`],
-    ]);
-    const calm = homeVillage();
-    endVillage(calm, 'abandonedDay', D);
-    expect(calm.outbox).toBeUndefined();
+    expect(s.outbox).toBeUndefined();
+  });
+
+  it('nositel dostane mor vsi o sobě i zprávy o moru jinde – bez vzdálenosti', () => {
+    const s = knowsPlague(homeVillage());
+    catchPlague(s, D, [s.people[0]!.dwellingId], 'caravan');
+    const lhota = sickIn('m');
+    if (lhota.kind === 'plague') delete lhota.cells;
+    expect(tidingsToCarry(s, D)).toEqual([ownPlague(D, true), lhota]);
   });
 });
 
-describe('zpráva o moru ve schránce vsi', () => {
-  it('začátek se zapíše jednou, konec ho smaže a klíč zmizí; jiný mor tétéž vsi nic', () => {
-    const s = homeVillage();
-    const after = advanceVillage(s, D + 2, null, null, [
-      newsEvent(D + 1, news('m')),
-      newsEvent(D + 2, news('m')),
+describe('zpráva o moru ve zprávách vsi', () => {
+  it('novější pozorování nahradí starší, „přešel“ ves pustí; po roce bez novější zprávy zmizí', () => {
+    const s = knowsPlague(homeVillage());
+    s.nearby = { day: D, self: { villageId: 'h', name: 'Vlkov' }, villages: [LHOTA, HRADEC] };
+    expect(plagueKnownIn(s, 'm')).toBe(true);
+    expect(plagueThreat(s)).toBe(true);
+    const healed = advanceVillage(s, D + 1, null, null, [
+      {
+        id: 't',
+        villageId: 'h',
+        day: D + 1,
+        seq: 1,
+        body: { kind: 'tidings', tidings: [sickIn('m', D, false)], source: 'trip' },
+      },
     ]);
-    expect(after.plagueNews).toEqual([news('m')]);
-    expect(plagueKnownIn(after, 'm')).toBe(true);
-    // konec jiného (staršího) moru nic, konec tohoto smaže
-    const kept = structuredClone(after);
-    applyPlagueNews(kept, news('m', D - 100), true);
-    expect(kept.plagueNews).toEqual([news('m')]);
-    const ended = advanceVillage(after, D + 3, null, null, [newsEvent(D + 3, news('m'), true)]);
-    expect(ended.plagueNews).toBeUndefined();
-    expect('plagueNews' in ended).toBe(false);
+    expect(plagueKnownIn(healed, 'm')).toBe(false);
+    expect(plagueThreat(healed)).toBe(false);
+    expect(travelNearby(healed)).toEqual([LHOTA, HRADEC]);
+    // zpráva bez novější zmizí po `TIDINGS.plagueDays` dnech od pozorování
+    const old = knowsPlague(homeVillage());
+    const lastDay = D - 10 + TIDINGS.plagueDays;
+    const kept = advanceVillage(old, lastDay, null, null, []);
+    expect(plagueKnownIn(kept, 'm')).toBe(true);
+    const gone = advanceVillage(kept, lastDay + 1, null, null, []);
+    expect(plagueKnownIn(gone, 'm')).toBe(false);
+    expect(gone.tidings).toEqual([]);
   });
 
-  it('novější mor tétéž vsi nahradí starý, starší nic; víc vsí vedle sebe', () => {
+  it('správce zavírá jen podle zprávy do 3 map – vzdálená nebo bez vzdálenosti ne', () => {
     const s = homeVillage();
-    applyPlagueNews(s, news('m', D), false);
-    applyPlagueNews(s, news('x', D, 'Hradec'), false);
-    applyPlagueNews(s, news('m', D - 50), false);
-    expect(s.plagueNews).toEqual([news('m', D), news('x', D, 'Hradec')]);
-    applyPlagueNews(s, news('m', D + 50), false);
-    expect(s.plagueNews).toEqual([news('x', D, 'Hradec'), news('m', D + 50)]);
-    // konec bez zprávy nic nezapíše
+    s.tidings = [{ fact: sickIn('m', D, true, 4), since: D }];
+    expect(plagueThreat(s)).toBe(false);
+    s.tidings = [{ fact: sickIn('m', D, true, null), since: D }];
+    expect(plagueThreat(s)).toBe(false);
+    s.tidings = [{ fact: sickIn('m', D, true, 3), since: D }];
+    expect(plagueThreat(s)).toBe(true);
+  });
+
+  it('starší událost `plague-news` ve schránce se slyší jako zpráva – začátek i konec', () => {
+    const s = homeVillage();
+    s.tidings = [];
+    const after = advanceVillage(s, D + 2, null, null, [newsEvent(D + 1, news('m', D))]);
+    expect(after.tidings).toEqual([{ fact: sickIn('m', D, true, 1), since: D + 1 }]);
+    expect(plagueKnownIn(after, 'm')).toBe(true);
+    const ended = advanceVillage(after, D + 3, null, null, [newsEvent(D + 3, news('m', D), true)]);
+    expect(ended.tidings).toEqual([{ fact: sickIn('m', D + 3, false, 1), since: D + 3 }]);
+    expect(plagueKnownIn(ended, 'm')).toBe(false);
+    expect(ended.chronicle.some((e) => e.kind === 'tiding')).toBe(false);
+  });
+
+  it('převod: `plagueNews` → zprávy, odchozí `plague-news` pryč; idempotentní', () => {
+    const s = homeVillage();
+    s.tidings = [{ fact: sickIn('x', D - 5, false, 2, 'Hradec'), since: D - 5 }];
+    s.plagueNews = [news('m', D - 20), news('x', D - 30, 'Hradec')];
+    s.outbox = [
+      {
+        villageId: '',
+        day: D - 20,
+        ref: `plague-news:${D - 20}:start`,
+        body: { kind: 'plague-news', news: { villageId: '', name: '', cells: 0, since: D - 20 } },
+      },
+    ];
+    const next = withPlagueNewsTidings(s);
+    expect('plagueNews' in next).toBe(false);
+    expect('outbox' in next).toBe(false);
+    // novější zpráva o Hradci („přešel“) zůstává, starší zpráva z pošty ji nepřebije
+    expect(next.tidings).toEqual([
+      { fact: sickIn('m', D - 20, true, 1), since: D - 20 },
+      { fact: sickIn('x', D - 5, false, 2, 'Hradec'), since: D - 5 },
+    ]);
+    expect(withPlagueNewsTidings(next)).toBe(next);
+    expect(s.plagueNews).toHaveLength(2);
     const calm = homeVillage();
-    applyPlagueNews(calm, news('m'), true);
-    expect('plagueNews' in calm).toBe(false);
+    expect(withPlagueNewsTidings(calm)).toBe(calm);
   });
 });
 
@@ -164,7 +222,7 @@ describe('kam lidé sami jdou – travelNearby', () => {
     ];
     expect(nearestWith(s, 'smith')).toEqual(HRADEC);
     knowsPlague(s, 'x');
-    s.plagueNews!.push(news('m'));
+    knowsPlague(s, 'm');
     expect(nearestWith(s, 'smith')).toBeNull();
     expect(travelNearby(homeVillage())).toEqual([]);
   });

@@ -3,6 +3,8 @@ import { NEGOTIATION } from '../domain/negotiation';
 import { ABSENT_VASSAL } from '../domain/vassalage/rules-absence';
 import { messengerDays, type PersonRef } from '../domain/village';
 import { tidingsToCarry } from '../domain/village/core/tidings';
+import type { GridCell } from '../domain/village/people/world-grid';
+import { resolveTidings } from '../domain/world/tidings';
 import type { Person, VillageMail } from '../domain/village/types';
 import {
   countsRiders,
@@ -416,15 +418,20 @@ async function carry(
   if (!deps.messengers || !from || a.fromVillageId === a.toVillageId) return { kind: 'now' };
   // den zprávy = den, kdy svolání donese pošta (`VillageMail.day`) – i když posel do výpravy, která
   // skončí dřív, než vyjde (`strandedIntents` → `summonsByPost`)
-  const arrivesDay = await postDay(deps, from, a.toVillageId, a.today);
+  const { arrivesDay, fromCell, toCell } = await postDay(deps, from, a.toVillageId, a.today);
   const mail: VillageMail = {
     villageId: a.toVillageId,
     day: arrivesDay,
     ref: a.key,
     body: { kind: 'summons', vassalageId: a.vassalageId, key: a.key },
   };
-  // posel nese zprávy vsi pána (news.md – Pravidla 2; plán zpráv – Úloha 5)
-  const tidings = tidingsToCarry(from.state, a.today);
+  // posel nese zprávy vsi pána (news.md – Pravidla 2; plán zpráv – Úloha 5) i s morem vsi pána
+  // a vzdáleností vsí s morem od vazala (news.md – Mor; Úloha 6)
+  const tidings = resolveTidings(
+    tidingsToCarry(from.state, a.today),
+    { villageId: from.id, name: from.name, cell: fromCell },
+    { villageId: a.toVillageId, cell: toCell },
+  );
   const sent = await sendMessenger(deps.messengers, from, mail, tidings);
   if (sent === 'sent') return { kind: 'messenger' };
   if (sent === 'nobody') return { kind: 'nobody' };
@@ -448,13 +455,19 @@ async function postDay(
   from: VillageRecord,
   toVillageId: string,
   today: number,
-): Promise<number> {
-  const cellOf = async (village: VillageRecord | null): Promise<{ x: number; y: number } | null> =>
-    village ? ((await deps.settlements.find(village.settlementId))?.worldCell ?? null) : null;
+): Promise<{ arrivesDay: number; fromCell: GridCell | null; toCell: GridCell | null }> {
+  const cellOf = async (village: VillageRecord | null): Promise<GridCell | null> => {
+    const cell = village ? (await deps.settlements.find(village.settlementId))?.worldCell : null;
+    return cell ? { x: cell.x, y: cell.y } : null;
+  };
   const a = await cellOf(from);
   const b = await cellOf(await deps.villages.find(toVillageId));
   const cells = a && b ? Math.max(1, cellDistance(a, b)) : 1;
-  return today + 1 + messengerDays(from.state, { cells }, today + 1);
+  return {
+    arrivesDay: today + 1 + messengerDays(from.state, { cells }, today + 1),
+    fromCell: a,
+    toCell: b,
+  };
 }
 
 /**

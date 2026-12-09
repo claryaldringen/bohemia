@@ -709,7 +709,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'stranded-people':
       return receiveStranded(state, day, body);
     case 'plague-news':
-      return applyPlagueNews(state, body.news, body.ended === true);
+      return applyPlagueNews(state, day, body.news, body.ended === true);
     case 'guests-plague':
       return receiveGuestsPlague(state, day, body.personIds, body.until);
     case 'nearby':

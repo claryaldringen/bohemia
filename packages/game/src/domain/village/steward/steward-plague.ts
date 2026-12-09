@@ -1,20 +1,24 @@
 // Správce při moru chce hlídky (disasters.md – Mor, Zavřená ves; patrols.md – Pravidla 10,
 // Rozhodnutí plánu 11; plán 2026-12-05-patrols – Úloha 7; Martin 4. 12. 2026 – Otázka 2: „ok“ – za
 // hráče zavírá správce, když ví o moru do `PLAGUE.newsMaps` map). Kontrola je levná, běží každý den
-// (i mimo den správce): zpráva o moru do 3 map (`plagueNews`) nebo mor ve vsi → správce týž den chce
+// (i mimo den správce): zpráva o moru do 3 map (`plagueNewsNear` – zprávy vsi) nebo mor ve vsi → správce týž den chce
 // hlídky (`stewardGuards.wanted`); po `PLAGUE.reopenDays` dnech bez zprávy a bez moru (první čistý
 // den `clearSince`; návrh Clauda) je odvolává. Hlídky posílá a odvolává úloha světa
 // (`stepStewardGuards`) a ves zavře a otevře teprve hlídka (`patrol-closure` – village-closed.ts).
 // Odvolání skončí, až ves nezavírají hlídky správce – pak `stewardGuards` zmizí.
 
 import { PLAGUE } from '../rules/rules-contagion';
+import { plagueNewsNear } from '../disasters/plague-news';
 import { openVillage } from '../disasters/village-closed';
 import type { VillageState } from '../types';
 
-/** Hrozí ves mor: zpráva o moru do `newsMaps` map, nebo mor ve vsi? */
-export function plagueThreat(state: Pick<VillageState, 'plague' | 'plagueNews'>): boolean {
+/**
+ * Hrozí ves mor: ves ví o moru do `PLAGUE.newsMaps` map (poslední zpráva o té vsi – news.md – Mor,
+ * bod 3), nebo mor ve vsi?
+ */
+export function plagueThreat(state: Pick<VillageState, 'plague' | 'tidings'>): boolean {
   if (state.plague) return true;
-  return state.plagueNews?.some((n) => n.cells <= PLAGUE.newsMaps) ?? false;
+  return plagueNewsNear(state);
 }
 
 /** Denní kontrola správce (mutuje stav, kroniku doplní); ves s vypnutým správcem se nemění. */

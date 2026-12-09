@@ -41,12 +41,19 @@ import {
   type CellReport,
   type CellSnapshot,
   type Tiding,
+  type TidingPlace,
   mapMilliDaysAt,
   villageCrossingMilliDays,
   mergeTidings,
   TIDINGS,
 } from '../domain/world';
-import { caravanAtStop, caravanEntryTidings, withCaravanTidings } from './caravan-tidings';
+import {
+  caravanAtStop,
+  caravanEntryTidings,
+  caravanKnownSick,
+  caravanSeesPlague,
+  withCaravanTidings,
+} from './caravan-tidings';
 import {
   applyRefugeeHolds,
   avoidKnownRaids,
@@ -178,6 +185,9 @@ interface MapInfo {
   readonly stops: readonly string[];
   /** Vsi ze `stops`, v nichž je mor (`plague` v souhrnu). */
   readonly sick: ReadonlySet<string>;
+  /** Mapa sídla a jména vsí `stops` – do zprávy o moru, kterou karavana ve vsi uvidí. */
+  readonly cell: GridCell;
+  readonly names: ReadonlyMap<string, string>;
   /**
    * Zisk zastávky vsí ze `stops` s vyúčtováním (`caravanStopGain` – markets.md – Zisk karavany);
    * ves bez zisku chybí.
@@ -263,6 +273,8 @@ function mapInfos(rows: readonly CaravanMapRow[]): Map<string, MapInfo> {
       },
       stops: caravanMapStops(row),
       sick: new Set(onTrail.filter((v) => v.plague).map((v) => v.id)),
+      cell: { x: row.cell.x, y: row.cell.y },
+      names: new Map(live.map((v) => [v.id, v.name ?? ''])),
       gains: stopGains(live),
       prices: knownPrices(live),
       tidings: new Map(
@@ -353,7 +365,6 @@ class CaravanRun {
   readonly posts: NewVillageEvent[] = [];
   readonly changedTolls = new Map<string, number>();
   /** Změny paměti moru – ves → den, kdy ho karavana poznala; null zapomenout. */
-  readonly changedPlague = new Map<string, number | null>();
   /** Vyprávění kupců po vsích (jen s úložištěm zpráv) – ves → co slyšela. */
   readonly tales = new Map<string, Tales>();
   /** Stopy přepadení podle klíče karavany (news.md – Přepadení karavany; plán zpráv – Úloha 4). */
@@ -374,20 +385,16 @@ class CaravanRun {
   private readonly contagion: number;
   /** Mapy plánů karavan v kroku (`planCellsOf`). */
   private readonly planCells = new WeakMap<CaravanPlan, PlanCells>();
-  /** Zastávky od mapy plánu po výstup (`stopsAfter`) a verze paměti moru, ze které jsou. */
+  /** Zastávky od mapy plánu po výstup (`stopsAfter`) a vsi s morem známé karavaně, ze kterých jsou. */
   private readonly planStops = new WeakMap<
     CaravanPlan,
-    { readonly version: number; readonly from: readonly number[] }
+    { readonly sick: ReadonlySet<string>; readonly from: readonly number[] }
   >();
-  /** Verze paměti moru – každá změna `plague` v kroku ji zvýší (zastávky plánů se přepočtou). */
-  private plagueVersion = 0;
 
   constructor(
     private readonly deps: StepCaravansDeps,
     caravans: readonly MerchantCaravan[],
     private readonly tolls: Map<string, number>,
-    /** Vsi, o jejichž moru kupci vědí – id vsi → den, kdy ho poznali. */
-    private readonly plague: Map<string, number>,
     private readonly maps: ReadonlyMap<string, MapInfo>,
     /** Hlídky s poplatkem podle mapy (`tollPatrols`). */
     private readonly patrols: ReadonlyMap<string, readonly PatrolPoint[]>,
@@ -402,7 +409,8 @@ class CaravanRun {
       dayCoins: CARAVAN_DAY_COINS,
       facts: (cell) => maps.get(cellKey(cell))?.facts ?? null,
       knownToll: (cell) => tolls.get(cellKey(cell)) ?? 0,
-      gain: (cell) => this.gainOn(cell, null),
+      // karavana z ciziny o moru ve světě neví (news.md – Mor, bod 4)
+      gain: (cell) => this.gainOn(cell, null, NO_SICK),
     };
     this.bare = { worldSeed, dayCoins: CARAVAN_DAY_COINS, facts: () => null, knownToll: () => 0 };
   }
@@ -717,9 +725,11 @@ class CaravanRun {
 
   /**
    * Zastávka (Martin 15.): tržní den ve všech vsích mapy se stezkou kostry. Mor (plán nákaz –
-   * Rozhodnutí plánu 9): ves, o jejímž moru kupci vědí a mor v ní trvá, tržní den nemá; zapamatovanou
-   * ves bez moru kupci zapomenou a zastaví. Nese-li karavana mor, zápis má `plague` (nakazí ves);
-   * ve vsi s morem se karavana nakazí (`PLAGUE.carryDays` dní od dneška) a kupci si ves zapamatují.
+   * Rozhodnutí plánu 9; news.md – Mor, bod 4): karavana vidí, ve které vsi mapy mor je
+   * (`caravanSeesPlague` – každá karavana jen sama); ves, o jejímž moru věděla a mor v ní trvá, tržní
+   * den nemá, ves, kde mor přešel, zase ano. Nese-li karavana mor, zápis má `plague` (nakazí ves);
+   * ve vsi s morem se karavana nakazí (`PLAGUE.carryDays` dní od dneška). Zprávu o moru pak řekne
+   * v dalších vsích s tržním dnem (`caravanAtStop`).
    * Každá ves s tržním dnem dostane díl měšce (`trade` – plán kupecké ekonomiky, Rozhodnutí plánu 5)
    * jako mez útraty kupců – mince zůstávají v měšci zavázané (oprava 7. 12. 2026): `stopShare`
    * z mincí v ruce (měšec bez zavázaných dílů) na zastávky před karavanou včetně této (vsi mapy
@@ -737,25 +747,19 @@ class CaravanRun {
   private stop(c: MerchantCaravan, cell: GridCell, day: number): boolean {
     const info = this.maps.get(cellKey(cell));
     if (info === undefined || info.stops.length === 0) return false;
-    const foodDays = this.foodDays(c);
     const carries = c.plagueUntil !== undefined && day < c.plagueUntil;
     const traded: string[] = [];
     let caught = false;
     for (const villageId of info.stops) {
       const sick = info.sick.has(villageId);
-      if (this.plague.has(villageId)) {
-        if (sick) continue;
-        this.plague.delete(villageId);
-        this.changedPlague.set(villageId, null);
-        this.plagueVersion++;
-      } else if (sick) {
-        this.plague.set(villageId, day);
-        this.changedPlague.set(villageId, day);
-        this.plagueVersion++;
-      }
+      const knew = caravanKnownSick(c).has(villageId);
+      c.tidings = caravanSeesPlague(c, this.placeOf(info, villageId), sick, day).tidings;
+      if (knew && sick) continue;
       if (sick) caught = true;
       traded.push(villageId);
     }
+    // jídlo na cestu po tom, co karavana na mapě viděla (ves s morem se dál nepočítá)
+    const foodDays = this.foodDays(c);
     let ahead = traded.length + this.stopsAfter(c);
     const parts = splitCargo(c.cargo ?? {}, traded.length);
     // otroci zůstávají karavaně (`splitCargo`) – jedlíci jsou pro všechny vsi mapy stejní
@@ -764,7 +768,8 @@ class CaravanRun {
     traded.forEach((villageId, i) => {
       // zprávy (plán zpráv – Úloha 2): dá, co zná, a vezme zprávy vsi do dne zastávky
       const known = info.tidings.get(villageId);
-      const met = caravanAtStop(c, known ? { tidings: known } : {}, day);
+      const place = this.placeOf(info, villageId);
+      const met = caravanAtStop(c, known ? { tidings: known } : {}, day, place);
       c.tidings = met.caravan.tidings ?? [];
       const capacityKg = freeLoadKg(c) / Math.max(1, ahead);
       const coins = stopShare(c.purse ?? 0, ahead--);
@@ -806,13 +811,14 @@ class CaravanRun {
    */
   private resaleAhead(c: MerchantCaravan): TradeGoods | null {
     const { keys } = this.planCellsOf(c.plan);
+    const sick = caravanKnownSick(c);
     let out: TradeGoods | null = null;
     for (let i = this.planPosition(c) + 1; i < keys.length; i++) {
       const info = this.maps.get(keys[i]!);
       if (info === undefined || info.prices.size === 0) continue;
       for (const id of info.stops) {
         const known = info.prices.get(id);
-        if (known === undefined || this.plague.has(id)) continue;
+        if (known === undefined || sick.has(id)) continue;
         for (const good of CARAVANS.resaleGoods) {
           const price = known[good] ?? 0;
           if (price > (out?.[good] ?? 0)) (out ??= {})[good] = price;
@@ -822,25 +828,34 @@ class CaravanRun {
     return out;
   }
 
+  /** Ves mapy `info` jako místo zprávy o moru – id, jméno a mapa sídla. */
+  private placeOf(info: MapInfo, villageId: string): TidingPlace {
+    return { villageId, name: info.names.get(villageId) ?? '', cell: info.cell };
+  }
+
   /**
    * Udělá karavana na mapě tržní den? Ano, je-li tu ves se stezkou kostry, o jejímž moru kupci
-   * nevědí (návrh Clauda – jídlo na cestu shánějí jen do vsi, kde zastaví).
+   * karavany `sick` nevědí (návrh Clauda – jídlo na cestu shánějí jen do vsi, kde zastaví).
    */
-  private tradesAt(key: string): boolean {
-    return this.stopsOn(key) > 0;
+  private tradesAt(key: string, sick: ReadonlySet<string>): boolean {
+    return this.stopsOn(key, sick) > 0;
   }
 
   /**
    * Zisk mapy (markets.md – Zisk karavany; Martin 7. 12. 2026): Σ zisk zastávky vsí mapy, kde
-   * karavana udělá tržní den (`stopsOn` – bez vsí, o jejichž moru kupci vědí), kromě vsí `visited`,
-   * kde už na této cestě nakoupila (návrh Clauda – otočení zpět přes ni ten zisk nemá).
+   * karavana udělá tržní den (`stopsOn` – bez vsí `sick`, o jejichž moru kupci vědí), kromě vsí
+   * `visited`, kde už na této cestě nakoupila (návrh Clauda – otočení zpět přes ni ten zisk nemá).
    */
-  private gainOn(cell: GridCell, visited: ReadonlySet<string> | null): number {
+  private gainOn(
+    cell: GridCell,
+    visited: ReadonlySet<string> | null,
+    sick: ReadonlySet<string>,
+  ): number {
     const info = this.maps.get(cellKey(cell));
     if (info === undefined || info.gains.size === 0) return 0;
     let coins = 0;
     for (const id of info.stops) {
-      if (this.plague.has(id) || visited?.has(id)) continue;
+      if (sick.has(id) || visited?.has(id)) continue;
       coins += info.gains.get(id) ?? 0;
     }
     return coins;
@@ -848,21 +863,25 @@ class CaravanRun {
 
   /**
    * Pohled karavany `c` na rozhodnutí na cestě – jako `live`, zisk bez vsí, kde už nakoupila (díly
-   * `handed` i vyúčtované `settled`).
+   * `handed` i vyúčtované `settled`), a bez vsí, o jejichž moru ví (`caravanKnownSick`).
    */
   private viewOf(c: MerchantCaravan): CaravanWorldView {
     const visited = new Set<string>(Object.keys(c.settled ?? {}));
     for (const h of c.handed ?? []) visited.add(h.villageId);
-    if (visited.size === 0) return this.live;
-    return { ...this.live, gain: (cell) => this.gainOn(cell, visited) };
+    const sick = caravanKnownSick(c);
+    if (visited.size === 0 && sick.size === 0) return this.live;
+    return { ...this.live, gain: (cell) => this.gainOn(cell, visited, sick) };
   }
 
-  /** Vsi mapy `key`, kde karavana udělá tržní den – se stezkou kostry, o jejichž moru kupci nevědí. */
-  private stopsOn(key: string): number {
+  /**
+   * Vsi mapy `key`, kde karavana udělá tržní den – se stezkou kostry, o jejichž moru kupci (`sick`)
+   * nevědí.
+   */
+  private stopsOn(key: string, sick: ReadonlySet<string>): number {
     const stops = this.maps.get(key)?.stops;
     if (stops === undefined || stops.length === 0) return 0;
     let n = 0;
-    for (const id of stops) if (!this.plague.has(id)) n++;
+    for (const id of stops) if (!sick.has(id)) n++;
     return n;
   }
 
@@ -871,13 +890,16 @@ class CaravanRun {
    * `stopsOn` na mapách plánu po výstupní bránu – jako `foodDays`, cesta za hranicí se nepočítá.
    */
   private stopsAfter(c: MerchantCaravan): number {
+    const sick = caravanKnownSick(c);
     let known = this.planStops.get(c.plan);
-    if (known === undefined || known.version !== this.plagueVersion) {
-      // zastávky od každé mapy plánu po výstup – jednou na plán a stav paměti moru
+    if (known === undefined || !sameSet(known.sick, sick)) {
+      // zastávky od každé mapy plánu po výstup – jednou na plán a vsi s morem známé karavaně
       const { keys } = this.planCellsOf(c.plan);
       const from = new Array<number>(keys.length + 1).fill(0);
-      for (let i = keys.length - 1; i >= 0; i--) from[i] = from[i + 1]! + this.stopsOn(keys[i]!);
-      known = { version: this.plagueVersion, from };
+      for (let i = keys.length - 1; i >= 0; i--) {
+        from[i] = from[i + 1]! + this.stopsOn(keys[i]!, sick);
+      }
+      known = { sick, from };
       this.planStops.set(c.plan, known);
     }
     return known.from[this.planPosition(c) + 1] ?? 0;
@@ -953,10 +975,11 @@ class CaravanRun {
       Math.min(CARAVANS.foodDaysMax, Math.max(1, Math.ceil(milli / 1000)));
     let milliDays = CARAVAN_STOP_MILLI_DAYS;
     let stops = 0;
+    const sick = caravanKnownSick(c);
     const { cells, keys } = this.planCellsOf(c.plan);
     const from = this.planPosition(c);
     for (let i = from; i < cells.length; i++) {
-      if (i > from && this.tradesAt(keys[i]!) && ++stops >= CARAVANS.foodStops) {
+      if (i > from && this.tradesAt(keys[i]!, sick) && ++stops >= CARAVANS.foodStops) {
         return days(milliDays);
       }
       // v zimě sněhem podle vjezdu na mapu (travel.md – Pravidla 1, sníh): na dnešní mapu vjela
@@ -1154,10 +1177,9 @@ export async function stepCaravans(
   }
   const startedDay = world?.startedDay ?? today;
   const from = world === null ? Math.max(0, today - CARAVAN_WARMUP_DAYS) : world.day + 1;
-  const [stored, tolls, plague, rows, patrols, traces] = await Promise.all([
+  const [stored, tolls, rows, patrols, traces] = await Promise.all([
     world === null ? Promise.resolve([]) : deps.caravans.active(),
     deps.caravans.knownTolls(),
-    deps.caravans.knownPlague(),
     deps.caravans.maps(),
     deps.patrols.onCells(caravanRoadCells(deps.worldSeed)),
     world === null ? Promise.resolve([]) : deps.caravans.raids(from - TIDINGS.raidDays),
@@ -1181,7 +1203,6 @@ export async function stepCaravans(
     deps,
     caravans,
     tolls,
-    plague,
     mapInfos(rows),
     tollPatrols(patrols),
     deps.streamFords ?? new Map<string, boolean>(),
@@ -1206,7 +1227,6 @@ export async function stepCaravans(
     caravans: [...run.active.values()],
     gone: run.goneKeys,
     tolls: run.changedTolls,
-    plague: run.changedPlague,
     raids: [...run.changedTraces].sort().map((k) => run.traces.get(k)!),
   });
   const reports = saved ? await recordMerchantTales(deps, run.tales, rows, today) : 0;
@@ -1323,3 +1343,14 @@ async function recordMerchantTales(
   if (failure !== null) throw failure;
   return written;
 }
+
+/** Vsi s morem, které karavana zná, v dřívější a teď – stejné? */
+function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const id of a) if (!b.has(id)) return false;
+  return true;
+}
+
+/** Karavana, která o moru nic neví. */
+const NO_SICK: ReadonlySet<string> = new Set();

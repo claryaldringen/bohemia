@@ -267,7 +267,8 @@ zásilky). Zprávy jen s lidmi – nese je jen ten, kdo jde ze vsi do vsi.
   Posel jít nemůže (`unreachable`) – zpráva i zprávy jdou poštou po dnech cesty; nemá-li ves koho
   poslat, nejde nic.
 - **Svolání** (`carry` v `application/summons.ts`): posel pána nese `tidingsToCarry` vsi pána v den
-  svolání (bez stop – svolání nemá port stop); posel jít nemůže – zprávy jdou do schránky vazalovy
+  svolání s morem vsi pána a vzdáleností od vazala (`resolveTidings` – políčka z `postDay`; bez stop –
+  svolání nemá port stop); posel jít nemůže – zprávy jdou do schránky vazalovy
   vsi v den, kdy svolání dorazí (`<klíč>:tidings`).
 - Zpět posel zprávy nenese (jde domů bez zprávy – `deliverMessages`); výměna skupin výpravy s vsemi
   je úloha 7.
@@ -276,8 +277,9 @@ zásilky). Zprávy jen s lidmi – nese je jen ten, kdo jde ze vsi do vsi.
 
 - **Tam** (`dispatchShipment` – `domain/vassalage/shipment.ts`): odesílatel se zprávami dá nosičům
   `ShipmentBody.tidings` = `tidingsToCarry` v den odeslání a `returnDays` = dny cesty zpět
-  (`roundTrip − arrive`); `sendShipmentLocked` přidá přepadení ze stop na mapách cesty v den odeslání
-  (`withShipmentRaids` – `ShipmentDeps.caravans.raids`; odříznutý rod ne). Odesílatel bez zpráv –
+  (`roundTrip − arrive`); `sendShipmentLocked` doplní mor odesílatele a vzdálenost od příjemce
+  (`resolveTidings`) a přidá přepadení ze stop na mapách cesty v den odeslání (`withShipmentTidings`
+  – `ShipmentDeps.caravans.raids`; odříznutý rod bez políčka a bez stop). Odesílatel bez zpráv –
   tělo zásilky beze změny.
 - **Příchod** (`receiveShipment` → `shipmentTidings`): ves slyší zprávy nosičů (zdroj `shipment`)
   a nosičům domů dá, co sama zná v den příchodu – do odchozí schránky odesílateli zprávu `tidings`
@@ -289,3 +291,35 @@ zásilky). Zprávy jen s lidmi – nese je jen ten, kdo jde ze vsi do vsi.
   zprávy a stopy, posel jít nemůže), `domain/war/__tests__/journey-messenger.test.ts` (doručení se
   zprávou, záměr po konci výpravy), `shipments.test.ts` (tam i zpět se stopami, odesílatel mimo
   zprávy).
+
+## Mor
+
+Plán zpráv – Úloha 6 (news.md – Mor, body 1–5). Zpráva o moru je fakt `plague` (`villageId`, `name`,
+`cell`, `seen`, `sick`, `cells` jen u příjemce); podrobnosti mechaniky village-contagion.md – Zpráva
+o moru.
+
+- **Ves o sobě** – `hearOwnPlague` (`disasters/plague-news.ts`): začátek a konec moru = mor
+  s prázdným `villageId` (`ownPlague`, zdroj `self`); ves mimo zprávy nic. `tidingsToCarry` dává
+  nositeli mor vsi o sobě k dni odchodu, dokud ves `plague` má. Osadníci ho nenesou
+  (`settlersKnowledge`).
+- **Doručovatelé** – `resolveTidings(facts, sender, here)` (`world/tidings.ts`): mor s prázdným
+  `villageId` dostane odesílatele (`TidingPlace` – id, jméno, políčko; bez odesílatele zmizí), zpráva
+  o moru příjemce samotného zmizí, `cells` = Čebyševova vzdálenost políčka příjemce od vsi s morem
+  (chybí, je-li jedno neznámé). Volají ho pošta (`carriedFacts` – `RouteLookup.placeOf`, i pro
+  posla; lidé zpět k hostiteli bez moru hostitele), zásilka (`withShipmentTidings`), svolání
+  (`carry`) a karavana (`caravanAtStop` – vezme s vsí jako odesílatelem, dá bez zpráv o vsi samotné).
+- **Karavana** (`caravan-tidings.ts`) – každá zná mor jen sama: `caravanSeesPlague` (mor ve vsi mapy
+  zastávky, i konec moru, o kterém věděla), `caravanKnownSick` (vsi s morem ze zpráv karavany, jednou
+  na pole zpráv); krok (`CaravanRun.stop`, `tradesAt`, `gainOn`, `stopsOn`, `stopsAfter`,
+  `resaleAhead`, `viewOf`) i poloha karavany (`caravansOnCell`, `caravanPresencesOn`) počítají
+  s vsemi s morem té karavany; vjíždějící karavana (`live`) o moru neví. `CaravanMapVillage.name`
+  (adaptér `village.name`) – jméno do zprávy. Úložiště `caravan_plague`, jeho port a paměť moru
+  v zápisu kroku zrušené (migrace `0065_drop_caravan_plague`).
+- **Čtení** – `plagueKnownIn` (poslední zpráva o vsi říká „mor je“), `plagueNewsNear` (správce – mor
+  do `PLAGUE.newsMaps` map se známou vzdáleností), web `contagionField`.
+- **Zapomínání** – `forgetStaleTidings` na začátku dne (`simulate.ts`, před událostmi schránky):
+  zastaralé zprávy (`TIDINGS.plagueDays`, `raidDays`) zmizí i bez nové zprávy.
+- **Převod** – `plague-news-tidings` (`withPlagueNewsTidings`, konec `VILLAGE_MIGRATIONS`) a starší
+  událost `plague-news` ve schránce (`applyPlagueNews` se dnem události).
+- Pošta do 3 map (rozeslání po prstencích, konec moru před archivem, konec vymřelé vsi) skončila;
+  `restartGame` a `acceptHolderTransfers` nic nerozesílají.

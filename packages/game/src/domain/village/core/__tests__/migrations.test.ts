@@ -388,8 +388,8 @@ describe('zastávky kupců (`merchant-stops` – markets.md, Rozhodnutí plánu 
   /** Ves po všech ostatních převodech, bez zastávek. */
   const loaded = (): VillageState => migrateVillage(founded(), load);
 
-  it('za ním jen kurz mince `coin-rate`, lužní les `oak-forest`, novinky `discoveries`, kupci z karavan `merchant-caravans` a seed nákaz `contagion` (jen při načtení), zavření tlačítkem `button-closure`, cesty ke stavbám `building-paths`, místa s cestou `village-places`, cesty k polím `field-roads` cesty ke kostelu, molu, lomu a mostu `structure-roads` (jen při načtení) a trasy pryč `walk-network`, pak novinky jen ze zpráv `tidings-from-discoveries` (jen při načtení) úseky z jediného bodu pryč `point-roads` zajatci ve dvorci `prisoner-dwelling` a zrušený postoj vsi `defense-stance-dropped`', () => {
-    expect(VILLAGE_MIGRATIONS.slice(-15, -4).map((m) => m.id)).toEqual([
+  it('za ním jen kurz mince `coin-rate`, lužní les `oak-forest`, novinky `discoveries`, kupci z karavan `merchant-caravans` a seed nákaz `contagion` (jen při načtení), zavření tlačítkem `button-closure`, cesty ke stavbám `building-paths`, místa s cestou `village-places`, cesty k polím `field-roads` cesty ke kostelu, molu, lomu a mostu `structure-roads` (jen při načtení) a trasy pryč `walk-network`, pak novinky jen ze zpráv `tidings-from-discoveries` (jen při načtení) úseky z jediného bodu pryč `point-roads` zajatci ve dvorci `prisoner-dwelling` zrušený postoj vsi `defense-stance-dropped` a zprávy o moru `plague-news-tidings`', () => {
+    expect(VILLAGE_MIGRATIONS.slice(-16, -5).map((m) => m.id)).toEqual([
       'coin-rate',
       'oak-forest',
       'discoveries',
@@ -402,31 +402,36 @@ describe('zastávky kupců (`merchant-stops` – markets.md, Rozhodnutí plánu 
       'structure-roads',
       'walk-network',
     ]);
-    expect(VILLAGE_MIGRATIONS.at(-11)).toMatchObject({ since: '2026-12-04', loadOnly: true });
-    expect(VILLAGE_MIGRATIONS.at(-10)).toMatchObject({ since: '2026-12-05' });
-    expect(VILLAGE_MIGRATIONS.at(-10)!.loadOnly).toBeFalsy();
+    expect(VILLAGE_MIGRATIONS.at(-12)).toMatchObject({ since: '2026-12-04', loadOnly: true });
+    expect(VILLAGE_MIGRATIONS.at(-11)).toMatchObject({ since: '2026-12-05' });
+    expect(VILLAGE_MIGRATIONS.at(-11)!.loadOnly).toBeFalsy();
+    expect(VILLAGE_MIGRATIONS.at(-10)).toMatchObject({ since: '2026-12-05', loadOnly: true });
     expect(VILLAGE_MIGRATIONS.at(-9)).toMatchObject({ since: '2026-12-05', loadOnly: true });
     expect(VILLAGE_MIGRATIONS.at(-8)).toMatchObject({ since: '2026-12-05', loadOnly: true });
-    expect(VILLAGE_MIGRATIONS.at(-7)).toMatchObject({ since: '2026-12-05', loadOnly: true });
-    expect(VILLAGE_MIGRATIONS.at(-6)).toMatchObject({ since: '2026-12-06', loadOnly: true });
-    expect(VILLAGE_MIGRATIONS.at(-5)).toMatchObject({ since: '2026-12-06' });
-    expect(VILLAGE_MIGRATIONS.at(-5)!.loadOnly).toBeFalsy();
-    const last = VILLAGE_MIGRATIONS.at(-16)!;
+    expect(VILLAGE_MIGRATIONS.at(-7)).toMatchObject({ since: '2026-12-06', loadOnly: true });
+    expect(VILLAGE_MIGRATIONS.at(-6)).toMatchObject({ since: '2026-12-06' });
+    expect(VILLAGE_MIGRATIONS.at(-6)!.loadOnly).toBeFalsy();
+    const last = VILLAGE_MIGRATIONS.at(-17)!;
     expect(last).toMatchObject({ id: 'merchant-stops', since: '2026-11-25', loadOnly: true });
-    expect(VILLAGE_MIGRATIONS.at(-4)).toMatchObject({
+    expect(VILLAGE_MIGRATIONS.at(-5)).toMatchObject({
       id: 'tidings-from-discoveries',
       since: '2026-12-08',
       loadOnly: true,
     });
-    expect(VILLAGE_MIGRATIONS.at(-3)).toMatchObject({ id: 'point-roads', since: '2026-12-08' });
+    expect(VILLAGE_MIGRATIONS.at(-4)).toMatchObject({ id: 'point-roads', since: '2026-12-08' });
+    expect(VILLAGE_MIGRATIONS.at(-4)!.loadOnly).toBeFalsy();
+    expect(VILLAGE_MIGRATIONS.at(-3)).toMatchObject({
+      id: 'prisoner-dwelling',
+      since: '2026-12-09',
+    });
     expect(VILLAGE_MIGRATIONS.at(-3)!.loadOnly).toBeFalsy();
     expect(VILLAGE_MIGRATIONS.at(-2)).toMatchObject({
-      id: 'prisoner-dwelling',
+      id: 'defense-stance-dropped',
       since: '2026-12-09',
     });
     expect(VILLAGE_MIGRATIONS.at(-2)!.loadOnly).toBeFalsy();
     expect(VILLAGE_MIGRATIONS.at(-1)).toMatchObject({
-      id: 'defense-stance-dropped',
+      id: 'plague-news-tidings',
       since: '2026-12-09',
     });
     expect(VILLAGE_MIGRATIONS.at(-1)!.loadOnly).toBeFalsy();

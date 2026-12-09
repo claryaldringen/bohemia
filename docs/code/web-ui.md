@@ -571,7 +571,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   by databázi nechal bez `settlement_grid_idx` – testy „obsazené políčko“ dalšího běhu by spadly.
   Stejně po sobě uklidí i sám test (`afterAll`); běh tak nezávisí na předchozím ani na pořadí souborů.
   globalSetup e2e vyprázdní i svět karavan kupců (`merchant_caravan`, `caravan_world`,
-  `caravan_toll`, `caravan_plague` – nepatří hráči, `TRUNCATE "user"` je nesmaže) a test adaptéru
+  `caravan_toll`, `caravan_raid` – nepatří hráči, `TRUNCATE "user"` je nesmaže) a test adaptéru
   karavan ho po sobě smaže (`afterAll`): `caravan_world` na dni 100–130 z `test:db` by první
   worker e2e (herní den ≈ 49 000) dopočítával v jednom kroku – minuty, kdy smyčka tažení stojí.
 
@@ -1497,7 +1497,8 @@ plán 2026-12-05-patrols – Úloha 6).
 Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a dobytčí mor, Sarančata).
 
 - **Pohled** – `VillageView.closed` (`{ by }`, kdo ves zavřel), `plagueNews` (`{ name, cells }` – jen
-  jméno a vzdálenost zprávy o moru, ne ID vsi ani den; `contagionField` v `village-view.ts`),
+  jméno a vzdálenost vsí, o jejichž moru ves ví ze zpráv `tidings` – poslední zpráva „mor je“, známá
+  vzdálenost, nejbližší první; ne ID vsi ani den; `contagionField` v `village-view.ts`),
   `cattlePlague` (vlna na mapě vsi). Seed nákaz a dny, které nenastaly, v JSONu nejsou (test
   `village-view.test.ts`). `VillageManor.market.closed` (`manorView`, `isVillageClosed`) jde do `marketPreview`
   → `checkMarketTrip`: výprava na trh zašedne s důvodem „Ves je zavřená.“ (`VILLAGE_CLOSED_REASON`).

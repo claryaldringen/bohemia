@@ -42,6 +42,7 @@ import {
 import type { PatrolRepository } from './patrols';
 import { deliverVillageMailSafely } from './village-mail';
 import { TIDINGS } from '../domain/world/rules-tidings';
+import { resolveTidings } from '../domain/world/tidings';
 import { withRouteRaids } from './caravan-raids';
 import type { CaravanRepository } from './caravans';
 import type { PlayerLock } from './locks';
@@ -407,7 +408,13 @@ export async function sendShipmentLocked(
     const { record } = await deps.shipments.reserve({
       fromVillageId: from!.id,
       toVillageId: to!.id,
-      body: await withShipmentRaids(deps, sent.body, fromPlace, toPlace, input.today),
+      body: await withShipmentTidings(
+        deps,
+        sent.body,
+        { village: from!, place: fromPlace },
+        { village: to!, place: toPlace },
+        input.today,
+      ),
       purpose: input.purpose,
       refId: input.refId,
       sentDay: input.today,
@@ -467,21 +474,34 @@ export async function sendShipmentLocked(
 }
 
 /**
- * Nosiči zásilky nesou i přepadení ze stop na mapách cesty platná v den odeslání `day` (news.md –
- * Přepadení karavany, bod 2; plán zpráv – Úloha 5; `withRouteRaids`). Zásilka bez zpráv
- * (odesílatel mimo zprávy), odříznutý rod nebo bez stop – beze změny.
+ * Zprávy nosičů zásilky tam (news.md – Pravidla 2, Mor; plán zpráv – Úlohy 5 a 6): mor odesílatele
+ * o sobě dostane odesílatele a zprávy o moru vzdálenost od příjemce (`resolveTidings`; odříznutý rod
+ * políčka mapy světa nemá); přepadení ze stop na mapách cesty platná v den odeslání `day`
+ * (`withRouteRaids`). Zásilka bez zpráv (odesílatel mimo zprávy) beze změny; odříznutý rod nebo bez
+ * stop – bez stop.
  */
-async function withShipmentRaids(
+async function withShipmentTidings(
   deps: Pick<ShipmentDeps, 'caravans'>,
   body: ShipmentBody,
-  from: ShipmentPlace,
-  to: ShipmentPlace,
+  from: { village: VillageRecord; place: ShipmentPlace },
+  to: { village: VillageRecord; place: ShipmentPlace },
   day: number,
 ): Promise<ShipmentBody> {
+  if (body.tidings === undefined) return body;
+  const cellOf = (p: ShipmentPlace): GridCell | null =>
+    p.isolated ? null : { x: p.cell.x, y: p.cell.y };
+  const tidings = resolveTidings(
+    body.tidings,
+    { villageId: from.village.id, name: from.village.name, cell: cellOf(from.place) },
+    { villageId: to.village.id, cell: cellOf(to.place) },
+  );
   const raids = deps.caravans?.raids;
-  if (body.tidings === undefined || !raids || from.isolated || to.isolated) return body;
+  if (!raids || from.place.isolated || to.place.isolated) return { ...body, tidings };
   const traces = await raids.call(deps.caravans, day - TIDINGS.raidDays);
-  return { ...body, tidings: withRouteRaids(body.tidings, traces, from.cell, to.cell, day) };
+  return {
+    ...body,
+    tidings: withRouteRaids(tidings, traces, from.place.cell, to.place.cell, day),
+  };
 }
 
 function doneResult(record: ShipmentRecord): SendShipmentResult {

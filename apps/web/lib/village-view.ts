@@ -955,16 +955,26 @@ function weatherField(state: VillageState, day: number): { weather?: WeatherView
 
 /**
  * Nákazy pro rozhraní (`closed`, `plagueNews`, `cattlePlague`): jen co hráč smí vědět – kdo ves
- * zavřel, jméno a vzdálenost vsi se zprávou o moru, vlna dobytčího moru na mapě. Žádný seed nákaz
- * ani den, který ještě nenastal.
+ * zavřel, jméno a vzdálenost vsí, o jejichž moru ves ví ze zpráv (news.md – Mor; poslední zpráva
+ * o vsi říká „mor je“, vzdálenost známá), nejbližší první, vlna dobytčího moru na mapě. Žádný seed
+ * nákaz ani den, který ještě nenastal.
  */
 function contagionField(
   state: VillageState,
 ): Pick<VillageView, 'closed' | 'plagueNews' | 'cattlePlague'> {
-  const news = state.plagueNews ?? [];
+  const news = (state.tidings ?? [])
+    .flatMap((t) =>
+      t.fact.kind === 'plague' &&
+      t.fact.sick &&
+      t.fact.villageId !== '' &&
+      t.fact.cells !== undefined
+        ? [{ name: t.fact.name, cells: t.fact.cells }]
+        : [],
+    )
+    .sort((a, b) => a.cells - b.cells);
   return {
     ...(isVillageClosed(state) && state.closed ? { closed: { by: state.closed.by } } : {}),
-    ...(news.length > 0 ? { plagueNews: news.map((n) => ({ name: n.name, cells: n.cells })) } : {}),
+    ...(news.length > 0 ? { plagueNews: news } : {}),
     ...(state.cattlePlague ? { cattlePlague: true as const } : {}),
   };
 }

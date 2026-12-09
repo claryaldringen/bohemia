@@ -27,8 +27,9 @@ import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 
 // Mor s karavanami (plán nákaz 2026-12-04 – Rozhodnutí plánu 3 a 9, Úloha 6; Martin 4. 12. 2026:
 // vlna moru do celého světa zhruba jednou za 100 let, vjede s karavanou): v roce vlny nese čtvrtina
-// karavan mor 30 dní od vjezdu, karavana se nakazí ve vsi s morem a kupci si ji pamatují – tržní den
-// v ní nedělají, mýto platí; první karavana po konci moru paměť smaže.
+// karavan mor 30 dní od vjezdu, karavana se nakazí ve vsi s morem. O moru ví každá karavana jen sama
+// (news.md – Mor, bod 4; plán zpráv – Úloha 6): ve vsi, o jejímž moru ví, tržní den nedělá (mýto
+// platí), po konci moru tam zastaví; zprávu o moru říká v dalších vsích.
 
 const YEAR = 600;
 const START = dayIndexOf({ year: YEAR, month: 1, day: 1 });
@@ -156,8 +157,10 @@ describe('stepCaravans – mor v roce vlny', () => {
     // nakažené karavany zastavily i s morem, i po něm
     expect(all.some(carries)).toBe(true);
     expect(all.some((e) => !carries(e) && sick.some((d) => d.key === keyOf(e)))).toBe(true);
-    // ve vsích mor nebyl – kupci si nic nepamatují
-    expect(w.caravans.plague.size).toBe(0);
+    // ve vsích mor nebyl – karavany o moru nic nevědí
+    for (const c of w.caravans.caravans.values()) {
+      expect((c.tidings ?? []).some((t) => t.fact.kind === 'plague')).toBe(false);
+    }
   });
 
   it('krok po dnech = jeden krok přes 40 dní; opakovaný krok ani pád před uložením nic nezdvojí', async () => {
@@ -181,16 +184,19 @@ describe('stepCaravans – mor v roce vlny', () => {
     expect((await stepCaravans(b.deps, t0 + 40)).days).toBeNull();
     const sorted = (events: NewVillageEvent[]): NewVillageEvent[] =>
       [...events].sort((x, y) => (x.ref < y.ref ? -1 : 1));
-    expect(a.caravans.plague.size).toBeGreaterThan(0);
+    const knows = (w: World): boolean =>
+      [...w.caravans.caravans.values()].some((c) =>
+        (c.tidings ?? []).some((t) => t.fact.kind === 'plague'),
+      );
+    expect(knows(a)).toBe(true);
     expect(a.inbox.events.some(carries)).toBe(true);
     expect(sorted(b.inbox.events)).toEqual(sorted(a.inbox.events));
     expect([...b.caravans.caravans]).toEqual([...a.caravans.caravans]);
-    expect([...b.caravans.plague].sort()).toEqual([...a.caravans.plague].sort());
     expect([...b.caravans.tolls]).toEqual([...a.caravans.tolls]);
   });
 });
 
-describe('stepCaravans – ves s morem a paměť kupců', () => {
+describe('stepCaravans – ves s morem a zprávy karavany', () => {
   /** Průjezd karavany mapou X podle plánu bez mýt a povodní – den vjezdu. */
   interface Pass {
     key: string;
@@ -266,64 +272,109 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     return { w, passes: sorted, food, cell, village: `v:${x}` };
   }
 
-  it('ves s morem nakazí zdravou karavanu, kupci si ji pamatují – další karavany tam tržní den nedělají, ale mýto zaplatí', async () => {
-    const { w, passes, food, village } = plagueCase(CALM_SEED, 1);
+  it('ves s morem nakazí každou karavanu, která o něm neví – každá zná mor jen sama a řekne ho dál', async () => {
+    const { w, passes, food, cell, village } = plagueCase(CALM_SEED, 1);
     await stepCaravans(w.deps, passes.at(-1)!.day + 1);
     const atX = arrivals(w, village);
-    // jen první karavana na mapě X udělala tržní den – nakazila se a kupci si ves zapamatovali
-    expect(atX).toHaveLength(1);
+    // společná paměť kupců skončila (news.md – Mor, bod 4): kdo o moru ve X nevěděl, tržní den
+    // udělal – každá karavana jednou
+    for (const p of passes) expect(atX.map(keyOf)).toContain(p.key);
+    expect(new Set(atX.map(keyOf)).size).toBe(atX.length);
     const first = atX[0]!;
     expect(keyOf(first)).toBe(passes[0]!.key);
     expect(carries(first)).toBe(false);
-    expect(w.caravans.plague).toEqual(new Map([[village, first.day]]));
-    // další karavany přes X: mýto ano, tržní den ne
-    const atXOther = w.inbox.events.filter(
-      (e) => e.villageId === village && e.body.kind !== 'merchants-arrive',
-    );
-    expect(atXOther.every((e) => e.body.kind === 'toll-paid')).toBe(true);
-    const paid = atXOther.filter((e) => keyOf(e) !== keyOf(first));
-    expect(paid.length).toBeGreaterThanOrEqual(3);
     // nakažená karavana nese mor dál 30 dní – zápisy za X s plague, potom bez
-    const infected = arrivals(w).filter((e) => keyOf(e) === keyOf(first) && e.day > first.day);
-    expect(infected.some(carries)).toBe(true);
-    for (const e of infected) expect(carries(e)).toBe(e.day < first.day + PLAGUE.carryDays);
-    // ostatní mor nenesou a jídlo shánějí přes X až do druhé další vsi (markets.md – Karavana jí,
-    // Jídlo na cestu): den ve vsi před X a přejezd mapy před X, mapy X a první vsi za X (tempem
-    // výprav CARAVAN_MAP_MILLI_DAYS každá, v zimě sněhem)
-    for (const toll of paid) {
-      const own = arrivals(w).filter((e) => keyOf(e) === keyOf(toll));
-      expect(own.some(carries)).toBe(false);
-      const before = own.filter((e) => e.day < toll.day).at(-1)!;
-      const expected = food.get(keyOf(toll))!;
-      // kdo byl ve vsi před X dřív, než se tam první karavana nakazila, o moru ve X nevěděl – jídlo
-      // jen do vsi za X (sníh posunul karavany tak, že jedna dojede k X v týž den jako první)
+    const after = arrivals(w).filter((e) => keyOf(e) === keyOf(first) && e.day > first.day);
+    expect(after.some(carries)).toBe(true);
+    for (const e of after) expect(carries(e)).toBe(e.day < first.day + PLAGUE.carryDays);
+    // zprávu o moru ve X řekne v dalších vsích s tržním dnem – se vzdáleností od nich
+    const told = after.flatMap((e) =>
+      e.body.kind === 'merchants-arrive' ? (e.body.tidings ?? []).map((f) => ({ e, f })) : [],
+    );
+    const news = told.filter(({ f }) => f.kind === 'plague');
+    expect(news.length).toBeGreaterThan(0);
+    for (const { e, f } of news) {
+      const here = w.caravans.rows.find((r) => `v:${key(r.cell)}` === e.villageId)!.cell;
+      expect(f).toEqual({
+        kind: 'plague',
+        villageId: village,
+        name: `Ves ${key(cell)}`,
+        cell,
+        seen: first.day,
+        sick: true,
+        cells: Math.max(Math.abs(here.x - cell.x), Math.abs(here.y - cell.y)),
+      });
+    }
+    // jídlo na cestu – o moru ve X žádná karavana předem nevěděla: jen do vsi za X
+    for (const p of passes) {
+      const before = arrivals(w)
+        .filter((e) => keyOf(e) === p.key && e.day < p.day)
+        .at(-1)!;
       expect(before.body.kind === 'merchants-arrive' && before.body.foodDays).toBe(
-        before.day < first.day ? expected.toX : expected.acrossX,
+        food.get(p.key)!.toX,
       );
     }
-    expect(w.inbox.events.some((e) => e.body.kind === 'caravan-turned')).toBe(false);
   });
 
-  it('po konci moru první karavana paměť smaže a zastaví', async () => {
-    const { w, passes, village } = plagueCase(CALM_SEED, 0);
+  /** Karavana `k` ví ode dne `day` o moru ve vsi X (`village` na mapě `cell`). */
+  function hears(w: World, k: string, village: string, cell: GridCell, day: number): void {
+    const c = w.caravans.caravans.get(k)!;
+    const fact = {
+      kind: 'plague' as const,
+      villageId: village,
+      name: 'X',
+      cell,
+      seen: day,
+      sick: true,
+    };
+    c.tidings = [...(c.tidings ?? []), { fact, since: day }];
+  }
+
+  it('karavana, která o moru ví, tržní den ve vsi nemá – mýto zaplatí', async () => {
+    const { w, passes, cell, village } = plagueCase(CALM_SEED, 1);
     const second = passes[1]!;
-    const third = passes.find((p) => p.day > second.day)!;
+    await stepCaravans(w.deps, second.day - 1);
+    hears(w, second.key, village, cell, second.day - 1);
     await stepCaravans(w.deps, second.day);
-    expect(w.caravans.plague.has(village)).toBe(true);
-    expect(arrivals(w, village)).toHaveLength(1);
+    expect(arrivals(w, village).map(keyOf)).not.toContain(second.key);
+    const paid = w.inbox.events.filter(
+      (e) => e.villageId === village && e.body.kind === 'toll-paid' && keyOf(e) === second.key,
+    );
+    expect(paid).toHaveLength(1);
+    expect('plagueUntil' in w.caravans.caravans.get(second.key)!).toBe(false);
+  });
+
+  it('po konci moru karavana, která o něm věděla, zastaví a ví, že přešel', async () => {
+    const { w, passes, cell, village } = plagueCase(CALM_SEED, 0);
+    const second = passes[1]!;
+    await stepCaravans(w.deps, second.day - 1);
+    hears(w, second.key, village, cell, second.day - 1);
     // mor ve vsi skončil (souhrn bez `plague`)
     w.caravans.rows = w.caravans.rows.map((r) => ({
       ...r,
       villages: r.villages.map((v) => ({ ...v, plague: false })),
     }));
-    await stepCaravans(w.deps, third.day);
-    const resumed = arrivals(w, village).filter((e) => e.day > second.day);
-    expect(resumed.map(keyOf)).toContain(third.key);
-    expect(resumed[0]!.day).toBe(third.day);
-    expect(w.caravans.plague.size).toBe(0);
-    expect(w.saves.at(-1)!.plague.get(village)).toBeNull();
+    await stepCaravans(w.deps, second.day);
+    const resumed = arrivals(w, village).filter((e) => keyOf(e) === second.key);
+    expect(resumed.map((e) => e.day)).toEqual([second.day]);
+    const known = w.caravans.caravans
+      .get(second.key)!
+      .tidings!.filter((t) => t.fact.kind === 'plague');
+    expect(known).toEqual([
+      {
+        fact: {
+          kind: 'plague',
+          villageId: village,
+          name: `Ves ${key(cell)}`,
+          cell,
+          seen: second.day,
+          sick: false,
+        },
+        since: second.day,
+      },
+    ]);
     // karavana, která po konci moru zastavila, se nenakazila
-    expect('plagueUntil' in w.caravans.caravans.get(third.key)!).toBe(false);
+    expect('plagueUntil' in w.caravans.caravans.get(second.key)!).toBe(false);
   });
 
   it('svět bez roku vlny a bez moru ve vsích – zápisy bez příznaku, karavany bez moru, paměť prázdná', async () => {
@@ -337,8 +388,9 @@ describe('stepCaravans – ves s morem a paměť kupců', () => {
     for (const e of all) {
       expect(Object.keys(e.body).sort()).toEqual(['foodDays', 'key', 'kind', 'trade']);
     }
-    for (const c of w.caravans.caravans.values()) expect('plagueUntil' in c).toBe(false);
-    expect(w.caravans.plague.size).toBe(0);
-    expect(w.saves.every((s) => s.plague.size === 0)).toBe(true);
+    for (const c of w.caravans.caravans.values()) {
+      expect('plagueUntil' in c).toBe(false);
+      expect((c.tidings ?? []).some((t) => t.fact.kind === 'plague')).toBe(false);
+    }
   });
 });

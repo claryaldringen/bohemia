@@ -60,6 +60,7 @@ import { needsPloughRate, setPloughRate, withSeason } from './year-plan';
 import { withPeopleNames } from '../people/people-names';
 import type { DiscoveryYears } from '../../world/discoveries';
 import { tidingsFromDiscoveries, withDiscoveries } from './discoveries';
+import { withPlagueNewsTidings } from '../disasters/plague-news';
 
 // Převody starších vsí (village-core.md – Převody starších vsí): jeden seřazený seznam, který
 // volá načtení vsi (`updateVillage`) i dopočet (`advanceVillage`) – každý převod jednou, vždy ve
@@ -371,6 +372,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // postoj vsi zrušen – ves řídí hráč, za nepřítomného správce (groups.md, řádky 52–53; plán
   // 2026-12-08-captives-forest-herds – Úloha 12); nahrazuje i převod zrušeného postoje 'surrender'
   { id: 'defense-stance-dropped', since: '2026-12-09', run: withoutDefenseStance },
+  // zpráva o moru jde s lidmi (news.md – Mor, body 1–2; plán zpráv – Úloha 6): zprávy z pošty do 3 map
+  // se stanou zprávami vsi, odchozí zprávy bez cíle zmizí
+  { id: 'plague-news-tidings', since: '2026-12-09', run: withPlagueNewsTidings },
 ];
 
 /**

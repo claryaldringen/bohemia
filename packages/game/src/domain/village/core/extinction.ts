@@ -1,5 +1,4 @@
 import { dateOfDayIndex } from '../../calendar';
-import { plagueNewsOnEnd } from '../disasters/plague-news';
 import { isDynastyTracked, isLineMan } from '../people/dynasty';
 import { merchantsLeave } from '../trade/merchants';
 import type { VillageState } from '../types';
@@ -24,8 +23,8 @@ export function isVillageExtinct(state: Pick<VillageState, 'extinctDay'>): boole
 /**
  * Ves zanikla dnem `day` – vymřela (`extinctDay`), nebo je opuštěná (`abandonedDay` – odešli
  * všichni, vymřel rod). Jediné místo, kde ves končí (mění jen horní úroveň stavu): cizí kupci,
- * kteří na jejím trhu stojí, odjedou se vším (`merchantsLeave`); končí-li ves s morem, jde sousedům
- * zpráva o konci moru (`plagueNewsOnEnd`).
+ * kteří na jejím trhu stojí, odjedou se vším (`merchantsLeave`). Konec moru zaniklé vsi nikdo
+ * neroznese – sousedé zprávu o něm po roce zapomenou (news.md – Mor, bod 2).
  */
 export function endVillage(
   state: VillageState,
@@ -34,7 +33,6 @@ export function endVillage(
 ): void {
   state[how] = day;
   merchantsLeave(state);
-  plagueNewsOnEnd(state, day);
 }
 
 /**

@@ -1,0 +1,1 @@
+DROP TABLE "caravan_plague" CASCADE;
