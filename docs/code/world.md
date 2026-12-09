@@ -145,7 +145,7 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
   – staročeská slova, přípony -ava, -ice, -nice, -ina, -ka, -ovka, -ná; přípona na stejné písmeno,
   jakým končí kořen, se nespojí, „r“ před -ice → „ř“; bez `RIVER_NAME_EXCLUDED` –
   `riverNameCandidates()`, 316 jmen) losované `cellHash(deriveSeed(worldSeed, 'river-names'),
-  pokus, pramen)`, obsazené zkusí 16× znovu, pak první volné po řadě; toky od největšího, takže
+pokus, pramen)`, obsazené zkusí 16× znovu, pak první volné po řadě; toky od největšího, takže
   velké řeky dostanou jméno prvního losu. V jednom světě se jméno neopakuje (kdyby jména došla,
   přívlastek Horní, Dolní…). `riverNameAt(worldSeed, cell)`; `riverNameForm(name, form)` – pád
   (`nom`, `gen`, `acc`, `ins`) podle koncovky: -a (Brodava – Brodavy – Brodavu – Brodavou), -e
