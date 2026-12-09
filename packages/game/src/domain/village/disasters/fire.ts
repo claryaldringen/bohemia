@@ -202,26 +202,18 @@ function arsonToday(state: VillageState, day: number): number[] {
 /**
  * Zapálení obydlí `dwellingId` nepřítelem (událost `building-fire` na začátku dne `day`; groups.md –
  * Rozhodnutí Martina 34): požár téhož dne (`fireDay`) jde jako náhodný – přeskok, zásoby, lidé
- * neumírají; sláma a seno `stackKg`, které muži nanesli ke stěnám, ubude ze stohu (napřed sláma).
- * Idempotentní pro týž den a obydlí (seno ubude jednou – událost je jedna).
+ * neumírají. Došky muži zapálí hned, nic ze vsi neberou. Idempotentní pro týž den a obydlí.
  */
 export function igniteDwelling(
   state: VillageState,
   day: number,
   dwellingId: number,
-  stackKg: number,
 ): ChronicleEvent[] {
   const disasters = (state.disasters ??= {});
   const arson =
     disasters.arson?.day === day ? disasters.arson : (disasters.arson = { day, dwellingIds: [] });
   if (arson.dwellingIds.includes(dwellingId)) return [];
   arson.dwellingIds.push(dwellingId);
-  const hay = state.hay;
-  if (hay && stackKg > 0) {
-    const straw = Math.min(hay.straw?.kg ?? 0, stackKg);
-    if (hay.straw) hay.straw.kg -= straw;
-    hay.kg = Math.max(0, hay.kg - (stackKg - straw));
-  }
   return [];
 }
 

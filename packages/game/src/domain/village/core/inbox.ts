@@ -216,10 +216,11 @@ export type VillageEventBody =
   | { kind: 'bridge-cut'; journeyId: string; bridgeId: number }
   /**
    * Skupina výpravy `journeyId` zapálila obydlí `dwellingId` vsi (groups.md – Rozhodnutí Martina
-   * 31–35; `journey-burn.ts`): ten den požár jako náhodný (`igniteDwelling` → `fireDay`); sláma
-   * a seno `stackKg` nanesené ke stěnám ubude ze stohu. Idempotentní.
+   * 31–35; `journey-burn.ts`): ten den požár jako náhodný (`igniteDwelling` → `fireDay`). Starší
+   * událost (do 9. 12. 2026) může nést slámu a seno nanesené ke srubu – nepoužije se, stoh zůstane.
+   * Idempotentní.
    */
-  | { kind: 'building-fire'; journeyId: string; dwellingId: number; stackKg?: number }
+  | { kind: 'building-fire'; journeyId: string; dwellingId: number }
   /**
    * Posel z jiné vsi rodu, kterou cizí vojsko tažení `campaignId` prošlo (war.md – Obránci, Kdy):
    * ves se podle postoje zachová dřív, než vojsko spatří (`VillageState.armySeen`). Signál hrozby
@@ -638,7 +639,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'bridge-cut':
       return cutBridge(state, day, body.bridgeId);
     case 'building-fire':
-      return igniteDwelling(state, day, body.dwellingId, body.stackKg ?? 0);
+      return igniteDwelling(state, day, body.dwellingId);
     case 'army-seen':
       state.armySeen = { day, campaignId: body.campaignId, fromVillageId: body.fromVillageId };
       return [];

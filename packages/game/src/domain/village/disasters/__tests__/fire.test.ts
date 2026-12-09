@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import { packObstacles, type ObstaclePlacement } from '../../../landscape';
 import { foundVillage } from '../../core/actions';
+import { applyInboxDay, type VillageEventBody } from '../../core/inbox';
 import { DWELLING_FOOTPRINT_M } from '../../rules';
 import { craftHouseholds } from '../../crafts/crafts';
 import { evacuationTarget } from '../../people/population';
@@ -523,7 +524,7 @@ describe('zapálení nepřítelem (groups.md – 31–35)', () => {
 
   it('požár téhož dne jako náhodný: přeskok, zásoby, nikdo neumírá; kronika „arson“', () => {
     const state = young();
-    igniteDwelling(state, DAY1, 1, 0);
+    igniteDwelling(state, DAY1, 1);
     const [event] = fireDay(state, DAY1, null, null, 0);
     expect(event).toMatchObject({ kind: 'fire', arson: true, startedDwellingId: 1 });
     expect(event?.kind === 'fire' && event.burnedDwellingIds).toContain(1);
@@ -532,18 +533,19 @@ describe('zapálení nepřítelem (groups.md – 31–35)', () => {
     expect(state.people).toHaveLength(1);
   });
 
-  it('nanesená sláma a seno ubudou ze stohu (napřed sláma), událost jednou', () => {
+  it('stoh zůstane – i starší událost se slámou a senem (do 9. 12. 2026); událost jednou', () => {
     const state = young();
-    igniteDwelling(state, DAY1, 3, 100);
-    igniteDwelling(state, DAY1, 3, 100);
-    expect(state.hay?.straw?.kg).toBe(0);
-    expect(state.hay?.kg).toBe(260);
+    const legacy = { kind: 'building-fire', journeyId: 'j1', dwellingId: 3, stackKg: 100 };
+    const event = { id: 'e1', villageId: 'v', day: DAY1, seq: 1, body: legacy as VillageEventBody };
+    applyInboxDay(state, DAY1, [event, { ...event, id: 'e2', seq: 2 }]);
+    expect(state.hay?.straw?.kg).toBe(60);
+    expect(state.hay?.kg).toBe(300);
     expect(state.disasters?.arson).toEqual({ day: DAY1, dwellingIds: [3] });
   });
 
   it('jiný den nic; starší záznam fireDay smaže', () => {
     const state = young();
-    igniteDwelling(state, DAY1, 1, 0);
+    igniteDwelling(state, DAY1, 1);
     expect(fireDay(state, DAY1 - 1, null, null)).toEqual([]);
     expect(fireDay(state, DAY1 + 1, null, null)).toEqual([]);
     expect(state.disasters?.arson).toBeUndefined();

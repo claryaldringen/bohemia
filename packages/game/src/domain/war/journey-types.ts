@@ -471,8 +471,8 @@ export interface JourneyBridgeCut {
 
 /**
  * Cíl Útoku – dřevěná stavba vsi `villageId` (rod `houseId`): obydlí `dwellingId` – i dílna a dvorec
- * (groups.md – Rozhodnutí Martina 31–35; `journey-burn.ts`): skupina dojde ke stavbě `pos` a zapálí
- * ji – doškovou střechu hned, srub se šindelem nanošenou slámou, senem či otepi.
+ * (groups.md – Rozhodnutí Martina 31–35; `journey-burn.ts`): skupina dojde ke stavbě `pos` a hned
+ * zapálí doškovou střechu (všechna obydlí mají zatím došky).
  */
 export interface BuildingTarget {
   kind: 'building';
@@ -484,17 +484,14 @@ export interface BuildingTarget {
 }
 
 /**
- * Zapalovaná stavba (`journey-burn.ts`): práce `need` v člověkohodinách (zapálení došků, nebo
- * nanošení paliva podle vzdálenosti zdroje) a odvedená `done` – zůstane, když skupina odejde;
- * `stackKg` – sláma a seno ze stohu vsi, které muži nanesou (ubude vsi); `litDay` – den výpravy, kdy stavba chytla (ves dostane
- * `building-fire` následující den, požár podle pravidel náhodného požáru).
+ * Stavba zapálená výpravou (`journey-burn.ts`): `litDay` – den výpravy, kdy stavba chytla (ves
+ * dostane `building-fire` následující den, požár podle pravidel náhodného požáru). Chybí – starší
+ * bod z doby, kdy se zapalovalo po člověkohodinách (do 9. 12. 2026; nese ještě práci a slámu ze
+ * stohu, které se nepoužijí): stavbu zapálí první muž, který k ní dojde.
  */
 export interface JourneyBurn {
   villageId: string;
   dwellingId: number;
-  need: number;
-  done: number;
-  stackKg?: number;
   litDay?: number;
 }
 
@@ -860,7 +857,7 @@ export interface JourneyState {
   caravanRaids?: JourneyCaravanRaid[];
   /** Přesekávané mosty (`journey-bridge.ts`; bridges.md – Zničení ve válce). Chybí – žádný. */
   bridgeCuts?: JourneyBridgeCut[];
-  /** Zapalované stavby (`journey-burn.ts`; groups.md – 31–35). Chybí – žádná. */
+  /** Zapálené stavby (`journey-burn.ts`; groups.md – 31–35). Chybí – žádná. */
   burns?: JourneyBurn[];
   /**
    * Skladba uloupeného jídla, které nesou lidé a vozy (`lootKg`; kg po druzích – Úloha B4): po jídle

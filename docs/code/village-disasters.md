@@ -346,8 +346,9 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
 ### Zapálení nepřítelem (groups.md – Rozhodnutí Martina 34)
 
 - **Událost** `building-fire` (`inbox.ts`; výprava – `journey-burn.ts`) → `igniteDwelling(state,
-day, dwellingId, stackKg)`: zapíše `disasters.arson` (`{ day, dwellingIds }`) a ubere ze stohu
-  nanesenou slámu a seno (napřed sláma). Idempotentní pro týž den a obydlí.
+day, dwellingId)`: zapíše `disasters.arson` (`{ day, dwellingIds }`); došky muži zapálí hned, nic
+  ze vsi neberou. Starší událost (do 9. 12. 2026) může nést slámu a seno nanesené ke srubu – nepoužije
+  se, stoh zůstane. Idempotentní pro týž den a obydlí.
 - **Požár** – `fireDay` téhož dne (`arsonToday`) jede jako vynucený: přebije los, ochranu nové vsi
   i ves bez počasí; další zapálená obydlí téhož dne šíří oheň také (`spreadFire` od každého).
   Dopad, hašení a lidé jako u náhodného požáru; zápis kroniky `fire` má `arson: true`. Záznam
