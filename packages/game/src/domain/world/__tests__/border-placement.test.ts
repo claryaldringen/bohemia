@@ -9,7 +9,7 @@ import {
   type OccupiedCell,
   type SeatWorld,
 } from '../placement';
-import { WORLD, WORLD_BORDER } from '../rules-world';
+import { WORLD } from '../rules-world';
 import { placeSeat } from '../seat-placement';
 import { borderGates, isBorderGate } from '../skeleton/border';
 import type { SeatSlot } from '../skeleton/sites';
@@ -24,8 +24,8 @@ import {
 
 // Umístění uvnitř hranice světa (plán mostů, Úloha 2b; Rozhodnutí 24, 25).
 
-const R = WORLD_BORDER.radiusMaps;
-/** Dřívější kruhová hranice o poloměru `R` – umístění u ní beze změny. */
+/** Dřívější kruhová hranice (100 map od středu) – umístění u ní beze změny. */
+const R = 100;
 const CIRCLE = circleShape(R);
 const everyDry = (): 'dry' => 'dry';
 

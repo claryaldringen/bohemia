@@ -14,6 +14,7 @@ import type { WorldMapDrawing } from '@/lib/world-map';
 type Layer =
   | 'relief'
   | 'grid'
+  | 'mountains'
   | 'border'
   | 'rivers'
   | 'riverNames'
@@ -27,6 +28,7 @@ type Layer =
 const LAYERS: readonly { key: Layer; label: string }[] = [
   { key: 'relief', label: 'Reliéf' },
   { key: 'grid', label: 'Mapy' },
+  { key: 'mountains', label: 'Hory' },
   { key: 'border', label: 'Hranice' },
   { key: 'rivers', label: 'Řeky' },
   { key: 'riverNames', label: 'Jména řek' },
@@ -52,7 +54,7 @@ export interface WorldMapView {
   readonly size: number;
 }
 
-const toPoints = (points: readonly [number, number][]): string =>
+const toPoints = (points: readonly (readonly [number, number])[]): string =>
   points.map(([x, y]) => `${x},${-y}`).join(' ');
 
 /** Nejmenší a největší výřez v mapách (přiblížení kolečkem). */
@@ -78,6 +80,7 @@ export function WorldMapSvg({
     new Set<Layer>([
       'relief',
       'grid',
+      'mountains',
       'border',
       'rivers',
       'riverNames',
@@ -241,15 +244,30 @@ export function WorldMapSvg({
               />
             </g>
           ) : null}
+          {on.has('mountains') ? (
+            // pás hor kolem kotliny (world-skeleton.md – Hranice po horách) – řádky horských map
+            <g data-layer="mountains" fill="#57534e" fillOpacity={0.35}>
+              {drawing.mountains.map(([y, fromX, toX]) => (
+                <rect
+                  key={`${y},${fromX}`}
+                  x={fromX - 0.5}
+                  y={-y - 0.5}
+                  width={toX - fromX + 1}
+                  height={1}
+                />
+              ))}
+            </g>
+          ) : null}
           {on.has('border') ? (
             <g data-layer="border">
-              <circle
-                cx={0}
-                cy={0}
-                r={drawing.radiusMaps}
+              {/* obrys kotliny – hranice světa po hranách map vnitřku */}
+              <polyline
+                data-testid="world-map-border"
+                points={toPoints(drawing.border)}
                 fill="none"
                 stroke="#7c3aed"
                 strokeWidth={0.4 * t}
+                strokeLinejoin="miter"
               />
               {drawing.gates.map((g) => (
                 <rect
@@ -261,6 +279,26 @@ export function WorldMapSvg({
                   fill="#7c3aed"
                 >
                   <title>{`brána ${g.index} (${g.cell.x}, ${g.cell.y})`}</title>
+                </rect>
+              ))}
+              {/* průlomy – kudy řeka odtéká z kotliny přes hory ven (kosočtverec) */}
+              {drawing.outlets.map((o) => (
+                <rect
+                  key={`o${o.cell.x},${o.cell.y}`}
+                  data-testid="world-map-outlet"
+                  x={o.cell.x - 1}
+                  y={-o.cell.y - 1}
+                  width={2}
+                  height={2}
+                  transform={`rotate(45 ${o.cell.x} ${-o.cell.y})`}
+                  fill="#1d4ed8"
+                  stroke="#f5f5f4"
+                  strokeWidth={0.25 * t}
+                >
+                  <title>
+                    {(o.river ? `Průlom – řeka ${o.river}` : 'Průlom') +
+                      ` (${o.cell.x}, ${o.cell.y})`}
+                  </title>
                 </rect>
               ))}
             </g>

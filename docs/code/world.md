@@ -299,8 +299,8 @@ connection)` – jeho políčka od uzlu bloku v pořadí cesty, `trailSidesRaw(w
   (`peelSpikes` – uvnitř s venkem N i S nebo E i W). Hory (`markMountains`): mimo vnitřek ve
   4-vzdálenosti `d ≤ w(θ)` od vnitřku, `w = 2 + ⌊4m⌋` (`mountainMaps` [2, 5], `mountainKnots` 8,
   sůl `mountainWidth`). Výsledek `Uint8Array` nad `outer` (0 venku, 1 hory, 2 uvnitř), mezipaměť
-  po seedu (strop 8, pak vyprázdnit). Čísla `WORLD_BORDER` (`world/rules-world.ts`; `radiusMaps`
-  zůstává jen pro kresbu kruhu na mapě světa – zanikne s Úlohou 12). Změřeno: seed 500 001 – 31 401 map uvnitř, hraniční mapy
+  po seedu (strop 8, pak vyprázdnit). Čísla `WORLD_BORDER` (`world/rules-world.ts`; dřívější kruh
+  `radiusMaps` zanikl i na mapě světa – ta kreslí obrys masky). Změřeno: seed 500 001 – 31 401 map uvnitř, hraniční mapy
   88–112 map od středu, pás hor většinou 2–3 mapy; seed 20 270 101 – 30 392 map, 89–109 map, pás
   většinou 4–5; 400 seedů: 5–95 % uvnitř 29 600–33 600 (krajní 27 900–35 700). Test
   `world-mask.test.ts`.
@@ -1151,15 +1151,21 @@ a rozpětí výšek suchých políček (voda se nepočítá). Meze jsou `WORLD_D
 Grafická mapa celého světa jen pro účet s `devMode` (Martin 4. 12. 2026: celý svět graficky vidí
 jen dev, hráči slovní popis). Stránka `/game/world-map` (`apps/web/app/game/world-map/page.tsx`) –
 bez `devMode` 404; odkaz „Mapa světa“ (`target="_blank"`) je ve Vývojářském menu (`DevMenuPanel`).
-`?x&y&size` = výřez v mapách, `?house=<id>` = znalost cizího rodu.
+`?x&y&size` = výřez v mapách (výchozí `fullWorldView` – čtverec kolem obdélníku vnitřku i hor s okrajem
+3 mapy), `?house=<id>` = znalost cizího rodu; nadpis nese rozměr obdélníku masky.
 
 - `application/dev-world-map.ts` – `devWorldMap(deps, { devMode, playerId, houseId?, worldSeed,
 today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `tollCoins`, jak ho znají
   kupci – `caravans.knownTolls()`, plán 2026-12-05-patrols – Úloha 4), karavany
   (`caravanPointCell`), zprávy rodu (`worldReports.ofHouse`; výchozí vlastní rod). Bez `devMode`
   `WORLD_MAP_DEV_ONLY`. Odchylka od plánu (návrh Clauda): vstup nese `worldSeed` a `today`.
-- `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: řeky (`upstreamSize` + `drainTarget`,
-  mimo D bez cíle), jména řek (`riverNames` – jedno na tok u prostřední mapy toku uvnitř hranice,
+- `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: `bounds` = `WorldMask.outer`, hory
+  (`mountains` – horská políčka po řádcích `[y, fromX, toX]`), průlomy (`outlets` –
+  `worldDrainage(seed).outlets` se jménem řeky `riverNameAt`), obrys hranice (`border` –
+  `borderOutline(mask)`: hrany mezi políčkem uvnitř a mimo spojené do jediné uzavřené čáry proti
+  směru hodinových ručiček, rohy x ± 0,5; v úhlopříčném dotyku zahne doprava), řeky uvnitř
+  i v horách (`upstreamSize` + `drainTarget` – soutěska průlomu a úsečka z průlomu ven, mimo D
+  voda neteče), jména řek (`riverNames` – jedno na tok u prostřední mapy toku uvnitř hranice,
   `angle` podél toku z políček ± 3, nikdy vzhůru nohama),
   stezky uvnitř hranice po rozích s tokem `caravanFlow`, uzly, brody (`trailFords`), brány
   (`borderGates`), reliéf (`relief` – PNG v data URL a jeho obdélník v SVG); mezipaměť po seedu
@@ -1173,7 +1179,7 @@ today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `toll
   hnědá, ať je vidět i rozdíl v kotlině), hory `MOUNTAIN_RGB` podle vzdálenosti od kotliny
   (tmavě hnědá → šedá). Stínování od severozápadu 45° ze sklonu sousedních výšek, jemné
   (`SHADE_*`, násobek jasu 0,8–1,12). `encodePng` – PNG přes `node:zlib` (filtr Sub), jen server.
-- `components/world-map/WorldMapSvg.tsx` – SVG, kolečko přibližuje ke kurzoru a tažení posouvá výřez (čáry a značky drží tloušťku na obrazovce), vrstvy zaškrtávátky (reliéf – jeden `<image>` (`data-layer="relief"`) pod všemi ostatními vrstvami, zvětšený s vyhlazením, zapnutý od začátku; čtverce herních map – vzor `world-map-grid`, hranice, řeky, stezky, tok
+- `components/world-map/WorldMapSvg.tsx` – SVG, kolečko přibližuje ke kurzoru a tažení posouvá výřez (čáry a značky drží tloušťku na obrazovce), vrstvy zaškrtávátky (reliéf – jeden `<image>` (`data-layer="relief"`) pod všemi ostatními vrstvami, zvětšený s vyhlazením, zapnutý od začátku; čtverce herních map – vzor `world-map-grid`, hory (`data-layer="mountains"` – řádky šedě, průsvitně), hranice (obrys `world-map-border` fialově – dřív kruh 100 map, brány, průlomy `world-map-outlet` – modrý kosočtverec, `title` „Průlom – řeka …“), řeky, stezky, tok
   karavan, jména řek (`world-map-river-name`, kurzíva podél toku, písmo drží velikost na obrazovce), sídla s názvy vsí (`world-map-settlement-name`), karavany, znalost rodu, přepadení), popisky v `title`. Přepadení karavan, o kterých
   rod ví (`knownRaidsOf` – docs/code/news.md, Rozhraní), jsou ikony nad SVG (`world-map-raid`,
   ikona kupců v červeném kruhu) s popiskem `Tooltip` – den přepadení.

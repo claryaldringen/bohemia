@@ -28,11 +28,6 @@ export const WORLD = {
  */
 export const WORLD_BORDER = {
   /**
-   * Poloměr dřívější kruhové hranice (`x² + y² ≤ radiusMaps²`) – platí, dokud volající nepřejdou
-   * na masku světa (`world-mask.ts`).
-   */
-  radiusMaps: 100,
-  /**
    * Vzdálenost hranice od středu podle směru: `r(θ) = meanMaps + swingMaps · (2n(θ) − 1)`,
    * oříznutá na `minMaps`–`maxMaps` (Rozhodnutí plánu 1 – uvnitř ≈ 31 000 map).
    */

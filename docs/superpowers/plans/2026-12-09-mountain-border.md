@@ -808,13 +808,30 @@ export interface WorldMapDrawing {
 }
 ```
 
-- [ ] **Step 1: Failing test** (`world-map.test.ts`): `it('výkres má hory, 1–3 průlomy a uzavřený obrys; řeky jen uvnitř a v horách', …)` – `border[0]` = `border.at(-1)`, každý průlom `isMountain`, žádná řeka mimo `D`.
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** Výkres: hory šedě (řádky jako `rect`), průlomy modrou značkou, obrys fialově (barva dnešního kruhu), brány beze změny; žádné popisky (vývojový mód – vrstvy se zapínají jako dnes).
-- [ ] **Step 4:** `grep -rn "radiusMaps" packages apps --include=*.ts --include=*.tsx | grep -v node_modules` – jen `CATTLE_PLAGUE.radiusMaps` (jiný význam); `npm run typecheck && npm run test`.
-- [ ] **Step 5:** `npm run test:e2e` (sériově) – PASS; jeden menší snímek `/game/world-map` pro Martina na konec zprávy.
-- [ ] **Step 6:** `docs/code/world.md` – Popis světa – Mapa světa (vývojový mód).
-- [ ] **Step 7:** Commit `feat(web): mapa světa kreslí hory, průlomy a hranici`.
+- [x] **Step 1: Failing test** (`world-map.test.ts`): `it('výkres má hory, 1–3 průlomy a uzavřený obrys; řeky jen uvnitř a v horách', …)` – `border[0]` = `border.at(-1)`, každý průlom `isMountain`, žádná řeka mimo `D`.
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** Výkres: hory šedě (řádky jako `rect`), průlomy modrou značkou, obrys fialově (barva dnešního kruhu), brány beze změny; žádné popisky (vývojový mód – vrstvy se zapínají jako dnes).
+- [x] **Step 4:** `grep -rn "radiusMaps" packages apps --include=*.ts --include=*.tsx | grep -v node_modules` – jen `CATTLE_PLAGUE.radiusMaps` (jiný význam); `npm run typecheck && npm run test`.
+- [x] **Step 5:** `npm run test:e2e` (sériově) – PASS; jeden menší snímek `/game/world-map` pro Martina na konec zprávy.
+- [x] **Step 6:** `docs/code/world.md` – Popis světa – Mapa světa (vývojový mód).
+- [x] **Step 7:** Commit `feat(web): mapa světa kreslí hory, průlomy a hranici`.
+
+**Hotovo – odchylky:** (1) `outlets` nese i jméno řeky – `{ cell, river }` (`riverNameAt`),
+popisek průlomu v `title` „Průlom – řeka …“ (modrý kosočtverec `world-map-outlet`). (2) Hory jsou
+**samostatná vrstva „Hory“** (`data-layer="mountains"`, zapnutá od začátku, šedě průsvitně nad
+reliéfem – jde vypnout zvlášť), obrys a průlomy ve vrstvě Hranice vedle bran. (3) Řeky ve výkresu
+i z horských políček (soutěska průlomu a úsečka z průlomu ven) – dřív jen z vnitřku. (4) Obrys
+počítá exportovaná `borderOutline(mask)` (hrany mezi políčkem uvnitř a mimo, jedna smyčka proti
+směru hodinových ručiček, v úhlopříčném dotyku zahne doprava); test jediné smyčky přes všechny
+hrany i pro seedy 1, 2, 3, 500 001. (5) Výchozí výřez `fullWorldView(bounds)` – střed obdélníku
+masky (ne políčko 0, 0) a strana o 6 map větší než delší strana obdélníku; nadpis stránky nese
+rozměr obdélníku. (6) `border-placement.test.ts` – dřívější kruh hranice jako `R = 100` (ne
+`WORLD_BORDER.radiusMaps`); `/dev/skeleton` kruh nekreslil – beze změny; zbylé `radiusMaps` jen
+`CATTLE_PLAGUE.radiusMaps` a parametr `circleShape`. (7) e2e `world-description.spec.ts` (mapa
+světa) navíc ověří obrys, žádný kruh ve vrstvě Hranice, řádky hor a popisek průlomu.
+(8) Mimo úlohu: `newcomers.test.ts` (svobodný nováček, seed 4242) padal už na 77b7b4bcc – sídlo
+teď stojí na políčku se stezkou a jeho výřez nese objížďku a tok karavan; očekávání bere
+`withTrailDetour` jako `seatAt` (jen test, výsledek umístění beze změny).
 
 ---
 

@@ -116,7 +116,17 @@ test('mapa světa: bez vývojového režimu 404, s ním SVG', async ({ page }) =
     'data-layer',
     'relief',
   );
-  await snap(page, 'mapa-sveta');
+  // hranice po horách (world-skeleton.md): obrys kotliny místo kruhu, pás hor a průlomy řek
+  await expect(page.getByTestId('world-map-border')).toHaveCount(1);
+  await expect(page.locator('[data-layer="border"] circle')).toHaveCount(0);
+  expect(await page.locator('[data-layer="mountains"] rect').count()).toBeGreaterThan(100);
+  const outlets = page.getByTestId('world-map-outlet');
+  expect(await outlets.count()).toBeGreaterThanOrEqual(1);
+  await expect(outlets.first().locator('title')).toHaveText(/^Průlom – řeka \p{Lu}/u);
+  // snímek celé mapy (výchozí výřez = celý svět i s horami), ne jen horní části okna
+  if (SNAPSHOT_DIR) {
+    await page.getByTestId('world-map').screenshot({ path: `${SNAPSHOT_DIR}/mapa-sveta.png` });
+  }
   await page.getByTestId('world-map-layer-relief').uncheck();
   await expect(relief).toHaveCount(0);
 });

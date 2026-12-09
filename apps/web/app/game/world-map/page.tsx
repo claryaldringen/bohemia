@@ -5,7 +5,7 @@ import { worldSeed } from '@bohemia/server';
 import { WorldMapSvg } from '@/components/world-map/WorldMapSvg';
 import { gameDeps, playerToday } from '@/lib/game';
 import { getSession } from '@/lib/session';
-import { worldMapDrawing } from '@/lib/world-map';
+import { fullWorldView, worldMapDrawing } from '@/lib/world-map';
 
 interface Props {
   searchParams: Promise<{ x?: string; y?: string; size?: string; house?: string }>;
@@ -40,20 +40,25 @@ export default async function WorldMapPage({ searchParams }: Props): Promise<Rea
   const raids = houseId
     ? await knownRaidsOf(gameDeps(), { houseId, day: today.ok ? today.day : 0 })
     : [];
+  // výchozí výřez = celý svět i s pásem hor (obdélník masky)
+  const full = fullWorldView(drawing.bounds);
   const view = {
-    x: intParam(params.x, 0, -100_000, 100_000),
-    y: intParam(params.y, 0, -100_000, 100_000),
-    size: intParam(params.size, drawing.radiusMaps * 2 + 6, 8, 1000),
+    x: intParam(params.x, full.x, -100_000, 100_000),
+    y: intParam(params.y, full.y, -100_000, 100_000),
+    size: intParam(params.size, full.size, 8, 1000),
   };
+  const width = drawing.bounds.maxX - drawing.bounds.minX + 1;
+  const height = drawing.bounds.maxY - drawing.bounds.minY + 1;
   return (
     <main className="p-4">
       <h1 className="mb-2 text-lg font-semibold">
-        Mapa světa – seed {seed}, {drawing.radiusMaps * 2} × {drawing.radiusMaps * 2} map
+        Mapa světa – seed {seed}, {width} × {height} map
       </h1>
       <p className="mb-2 text-sm text-gray-600">
-        Reliéf: nížiny zeleně, vrchoviny žlutě až hnědě, hory tmavě, stín od severozápadu. Řeky
-        modře, stezky hnědě, tok karavan oranžově, brány a hranice fialově; sídla červeně (NPC
-        šedě), karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově (kupci);
+        Reliéf: nížiny zeleně, vrchoviny žlutě až hnědě, hory tmavě, stín od severozápadu. Pás hor
+        kolem kotliny šedě, hranice (obrys kotliny) a brány fialově, průlomy řek přes hory modrým
+        kosočtvercem. Řeky modře, stezky hnědě, tok karavan oranžově; sídla červeně (NPC šedě),
+        karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově (kupci);
         přepadení karavan, o kterých rod ví, ikonou kupců v červeném kruhu. Popisky v title.
       </p>
       <WorldMapSvg drawing={drawing} map={result.map} view={view} raids={raids} />
