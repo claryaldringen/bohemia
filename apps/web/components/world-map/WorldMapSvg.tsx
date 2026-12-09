@@ -310,7 +310,7 @@ export function WorldMapSvg({
             <g data-layer="settlements">
               {map.settlements.map((s) => (
                 <circle
-                  key={`${s.cell.x},${s.cell.y}`}
+                  key={`dot-${s.cell.x},${s.cell.y}`}
                   cx={s.cell.x}
                   cy={-s.cell.y}
                   r={dot(s.tollCoins > 0 ? 1 : 0.7)}
@@ -325,6 +325,23 @@ export function WorldMapSvg({
                       (s.tollCoins > 0 ? `, mýto ${s.tollCoins}` : '')}
                   </title>
                 </circle>
+              ))}
+              {/* názvy vsí vedle tečky – písmo drží velikost na obrazovce (u = map na px) */}
+              {map.settlements.map((s) => (
+                <text
+                  key={`name-${s.cell.x},${s.cell.y}`}
+                  data-testid="world-map-settlement-name"
+                  x={s.cell.x + dot(1) + 3 * u}
+                  y={-s.cell.y + 4 * u}
+                  fontSize={11 * u}
+                  fill={s.npc ? '#374151' : '#7f1d1d'}
+                  stroke="#f5f5f4"
+                  strokeWidth={3 * u}
+                  paintOrder="stroke"
+                  className="pointer-events-none select-none"
+                >
+                  {s.villages.map((v) => v.name).join(', ')}
+                </text>
               ))}
             </g>
           ) : null}

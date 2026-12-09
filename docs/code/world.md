@@ -1079,7 +1079,7 @@ today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `toll
   (`borderGates`); mezipaměť po seedu (strop 4), první výpočet ≈ 1,4 s. `portPoint` sdílí
   `/dev/skeleton`.
 - `components/world-map/WorldMapSvg.tsx` – SVG, kolečko přibližuje ke kurzoru a tažení posouvá výřez (čáry a značky drží tloušťku na obrazovce), vrstvy zaškrtávátky (čtverce herních map – vzor `world-map-grid`, hranice, řeky, stezky, tok
-  karavan, sídla, karavany, znalost rodu, přepadení), popisky v `title`. Přepadení karavan, o kterých
+  karavan, sídla s názvy vsí (`world-map-settlement-name`), karavany, znalost rodu, přepadení), popisky v `title`. Přepadení karavan, o kterých
   rod ví (`knownRaidsOf` – docs/code/news.md, Rozhraní), jsou ikony nad SVG (`world-map-raid`,
   ikona kupců v červeném kruhu) s popiskem `Tooltip` – den přepadení.
 - Testy: `application/__tests__/dev-world-map.test.ts`, `apps/web/lib/__tests__/world-map.test.ts`,
