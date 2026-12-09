@@ -681,7 +681,7 @@ export function mountainPassEntries(
 ): SkeletonTrailPort[];
 ```
 
-- [ ] **Step 1: Failing testy:**
+- [x] **Step 1: Failing testy:**
 
 ```ts
 it('brána s horami na N: průlom průsmyku na straně N u bodu stezky N', …) // trailEdgePoint(entry).side === 1 (sever – `EDGE_SIDE` v pass-entry.ts)
@@ -689,11 +689,38 @@ it('bod stezky k horám u rohu (at < cornerGapCells): průsmyk losem jinde, meze
 it('výřez bez mountains – volba průlomu jako dřív', …) // stejný terén jako dnes pro výřez brány bez položky
 ```
 
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** `dryTerrain`: `mountainPassEntries` neprázdné → los jen z nich (stejný `pick` ze seedu), jinak dnešní los; strana zvoleného průlomu = `skipSide` pro `sculptMountainWalls`.
-- [ ] **Step 4:** `npm run test && npm run test:slow` – PASS (pásmo prémie `mountain-pass` s výřezem brány u hor ≥ 95 %).
-- [ ] **Step 5:** `docs/code/landscape.md` – Prémie na kostře (průsmyk na straně hor).
-- [ ] **Step 6:** Commit `feat(game): průsmyk brány stojí na straně hor`.
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** `dryTerrain`: `mountainPassEntries` neprázdné → los jen z nich (stejný `pick` ze seedu), jinak dnešní los; strana zvoleného průlomu = `skipSide` pro `sculptMountainWalls`.
+- [x] **Step 4:** `npm run test && npm run test:slow` – PASS (pásmo prémie `mountain-pass` s výřezem brány u hor ≥ 95 %).
+- [x] **Step 5:** `docs/code/landscape.md` – Prémie na kostře (průsmyk na straně hor).
+- [x] **Step 6:** Commit `feat(game): průsmyk brány stojí na straně hor`.
+
+**Hotovo – odchylky:** (1) **Voda od okraje k okraji** (`spansOppositeEdges` v `band.ts`) počítá
+stranu k horám, když se jí voda dotkne v mezeře stěny (zóna 0 u okraje) – potok z průlomu na straně
+hor jinak spojoval jen jednu volnou stranu (protější) a pásmo odmítlo každý pokus (`water-edges`;
+platilo i před úlohou – průsmyk na bráně u hor tak nevznikl nikdy). Výtok řeky mezerou se teď
+počítá také; mapy bez řek a stezek na straně k horám beze změny (zlaté otisky `hory-*` stejné).
+(2) **`passStreamRoute` zná stěnu** (`wall` z `buildTerrain`): pás neprojde, ve stopě přirážka
+`wallStreamCost`, cíl na protější straně mimo pás; je-li protější strana k horám (průlom losem
+naproti horám), cíl na bočních stranách mimo hory (`passStreamGoals`). Bez `mountains` bit po bitu
+(otisky terénu průsmyku `sever–jih`, `stezka` spočítané před změnou). (3) **Jeden masiv i v rohu
+kotliny:** stěnu na straně průlomu nahradí masivy průsmyku (`skipSide`); `skeletonPassPlan` dá do
+plánu `walls` (strany stěny mimo průlom) a předhůří průsmyku (`foothillAt`) k jejich stopě končí
+oblým svahem (`wallFootDistance`) – jinak se pahorky 10–45 m vršily na masiv stěny sousední strany.
+Masiv průsmyku a stěny v rohu se nesčítají (`sculptPass` míří k výšce nad dnem průlomu, nad
+vyšším terénem nic nepřidá). (4) **Brány** (seedy 1, 2, 3, 500 001, 20 270 101, i po Úloze 7):
+ze 155 bran 12 posunutých z brodu dovnitř (bez hor, průsmyk jako dřív), **119 s průsmykem na
+straně hor**, 18 jen s bodem stezky naproti horám (bod stezky k horám u rohu, < `cornerGapCells`)
+– ves se nevejde 76 políček od průlomu i od hor (`PASS_STREAM.villageEdgeCells` +
+`MOUNTAIN_WALL.villageEdgeCells` > 127), průsmyk tam nevznikne (`BandFailureError`, ověřeno), a 6
+bez bodu pro průlom (obě stezky u rohů – jako dřív); otázka pro Martina níž. (5) Testy:
+`terrain.test.ts` – průsmyk brány u hor (body průlomu, průlom na straně S a stěna tam nestojí,
+bod u rohu – průsmyk jinde a mezera zůstane, bez hor bit po bitu); `skeleton-trail-types.test.ts`
+– výřezy `brána-hory` a `brána-roh` (hory na S i E – stěna E zůstane; průlom u bodu stezky
+k horám, masivy ≥ 60 m, pásmo, kontrola typu);
+`golden.test.ts` – `brána-hory` bez prémie a s průsmykem × seedy 1 a 42; pásmo
+`skeleton-gate-band.test.ts` (`mountain-pass` × `brána-hory`) – ≥ 95 % z 300 seedů prošlo
+(569 s při vytíženém stroji).
 
 ---
 
@@ -748,3 +775,10 @@ export interface WorldMapDrawing {
 
 1. ~~**Vnitřní stezka přes hory.**~~ **Rozhodnuto 9. 12. 2026 – zrušit** (návrh Clauda, plyne z Martinova „Platí to“ na „přes hory se nechodí, ze světa jen branami“; `world-skeleton.md` – Otevřené otázky 4). Stezka mezi dvěma vsemi uvnitř může na pár map uhnout do hor a vrátit se (ohyb spojení). Má se taková stezka zrušit (vsi zůstanou spojené jinudy, nebo budou na konci stezky), udělat z obou míst brány, nebo ji nechat vést přes hory? **Doporučení: zrušit** – přes hory se nechodí a brána má vést do cizích zemí. Plán počítá s doporučením (Rozhodnutí plánu 6); jiná odpověď změní jen `trailConnectionKind`.
 2. ~~**Okrajová mapa pod horami jako místo pro hráče.**~~ **Rozhodnuto 9. 12. 2026 – přeskočit, dokud jsou jinde volné** (Martin: „Přeskočit, dokud jsou jinde volné“; `world-skeleton.md` – Otevřené otázky 5). `seatWorld` vrací `SeatWorld` s `lastResort` (okrajová mapa pod horami mimo bránu), umístění hledá napřed bez nich (`seatPasses`) – `placeCluster`, `placeSeat`, `nearestCellAround`; brána s průsmykem beze změny. Původní text: U jedné strany zabere svah masivu asi půl kilometru (≈ třetinu mapy, v rohu víc) – les, zvěř a kámen, pole ne. Dávat ji nováčkům a synům jako každou jinou mapu, když louky a pole kolem vsi zůstanou jako jinde, nebo ji přeskočit, dokud jsou jiné volné? **Doporučení: jako jinou mapu** – pásmo srovnatelnosti ji změří bez masivu, jako mapu s řekou bez koryta a nivy (Rozhodnutí plánu 10).
+3. **Brána, kde stezka vchází do hor u rohu mapy** (Úloha 11 – 18 ze 155 bran na 5 seedech,
+   dalších 6 má u rohu obě stezky). Průsmyk potřebuje masiv po obou stranách stezky – u rohu se
+   na straně hor nevejde, a naproti horám se nevejde ves (od průsmyku i od hor aspoň 1,1 km).
+   Na takové bráně průsmyk nevznikne (generátor vyčerpá pokusy). Posunout místo, kde stezka
+   brány vchází do hor, dál od rohu (mění jen stezku na hranici brány a první horské mapy – tu
+   nikdo nedostane), nebo nechat takovou bránu bez průsmyku? **Doporučení Clauda: posunout** –
+   brána je průsmyk (Hranice po horách).

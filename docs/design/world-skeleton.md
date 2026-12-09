@@ -539,7 +539,8 @@ dostat“. Kruh v sekci Hranice světa výš tím neplatí.
   podél okraje – návrh Clauda). Brána má ve stěně mezeru pro stezku, mapa u průlomu mezeru pro
   řeku.
 - **Brány = průsmyky** (jako dnes): kde stezka kostry přechází hory, je na poslední mapě pod
-  horami brána s prémiovým průsmykem; masivy průsmyku stojí na straně hor (dnes los strany).
+  horami brána s prémiovým průsmykem; masivy průsmyku stojí na straně hor (od 9. 12. 2026,
+  předtím los strany – Rozhodnutí plánu 11).
 - **Řeky** (Martin: „Mohou pramenit v horách“): prameny jsou pod hřebeny, řeky tečou dovnitř
   kotliny a slévají se. Ven odtékají 1–3 průlomy horami – návrh Clauda, plyne z dřívějšího „bez
   moře a jezer“ (Martin 8. 11. a 28. 11. 2026): voda musí odtéct ven. Mapy pramenů v horách
@@ -612,6 +613,16 @@ Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
     (les 0,43–0,53, úrodná 1 600–2 400 políček na 30 seedech).
 11. **Brána** – masivy průsmyku stojí na straně k horám u bodu stezky, kde se vejdou; když takový
     bod není, los strany jako dosud. Na straně průsmyku stěnu nahradí masivy průsmyku.
+    Úloha 11 (návrh Clauda, 9. 12. 2026): průsmyk je ta stěna s mezerou pro stezku – jeden
+    masiv; zóny stěny (pás, stopa) platí na jeho straně dál. Potok z průlomu teče jako dosud
+    k protější straně, pásem stěny jiné strany neprojde a její stopě se vyhne; voda od okraje
+    k okraji počítá stranu k horám jen mezerou ve stěně (potok z průlomu, výtok řeky). Předhůří
+    průsmyku se na masiv stěny jiné strany (roh kotliny) nevrší – k její stopě končí oblým
+    svahem. Brány 5 seedů světa (1, 2, 3, 500 001, 20 270 101): ze 155 bran 12 posunutých
+    z brodu dovnitř (bez hor, průsmyk jako dosud), **119 s průsmykem na straně hor**, 18 jen
+    s bodem stezky naproti horám (bod stezky k horám je u rohu – ves se nevejde 76 políček od
+    obou protějších stran, průsmyk tam nevznikne) a 6 bez bodu pro průlom (obě stezky u rohů –
+    jako dosud).
 12. **Nákazy** – stav vsi nese jen seed nákaz, ne seed světa, proto vlny počítají s rámcem: kruhem
     o největším poloměru vnitřku (115 map). Vlna dobytčího moru vstoupí z bodu na kružnici rámce
     (na hranici nebo za ní), sarančata přiletí od strany rámce; vsi jsou jen uvnitř hranice. Stav

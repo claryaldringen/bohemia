@@ -5,7 +5,8 @@ import { transferHeights } from '../quantize';
 import { createRandom, deriveSeed, type Random } from '../random';
 import { portTile } from '../skeleton/ports-map';
 import { skeletonRoute } from '../skeleton/route';
-import { passEntryTrails, trailEdgePoint } from '../skeleton/pass-entry';
+import { edgeSideOf, passEntryTrails, trailEdgePoint } from '../skeleton/pass-entry';
+import { MOUNTAIN_WALL } from '../skeleton/rules-map';
 import type { SkeletonSlice } from '../skeleton/types';
 import type { EdgeSide, PassStreamOptions, Terrain } from '../terrain';
 import {
@@ -326,6 +327,11 @@ export interface PassPlan {
   readonly source: number;
   /** Jiné body stezky kostry na okraji mapy (políčka) – masiv kolem nich ustoupí jako u průlomu. */
   readonly ports: readonly { readonly x: number; readonly y: number }[];
+  /**
+   * Strany stěny hor mimo stranu průlomu (brána u hor – `skeleton/mountain-wall.ts`): předhůří
+   * se do stopy jejich masivu (`MOUNTAIN_WALL.footprintCells`) nepřidá, k ní končí oblým svahem.
+   */
+  readonly walls?: readonly Side[];
 }
 
 /** Vstup plánu průsmyku: voda, místo vsi a pramen potoka (první bod osy po proudu). */
@@ -445,6 +451,15 @@ export function footed(d: number, foot: number): number {
   return d > 0 ? (d * d) / (d + foot) : 0;
 }
 
+/** Vzdálenost políčka za stopou stěny hor nejbližší ze stran `walls` (uvnitř stopy záporná). */
+function wallFootDistance(walls: readonly Side[], x: number, y: number, size: number): number {
+  let best = Infinity;
+  for (const side of walls) {
+    best = Math.min(best, edgeCoordinates(side, x, y, size).v - MOUNTAIN_WALL.footprintCells);
+  }
+  return best;
+}
+
 /**
  * Průsmyk (`MOUNTAIN_PASS`): dva masivy podél okraje průlomu, nejvyšší na okraji, mezi nimi údolí
  * potoka. Vodu, okolí vody a louky vsi nemění.
@@ -542,7 +557,11 @@ function sculptPass(terrain: Terrain, plan: PassPlan, random: Random, hillsRando
     );
     const fade = (d: number): number => F.fadeSlope * CELL_SIZE_M * footed(d, F.fadeFootCells);
     const cap = Math.min(fade(corner), fade(reach - w), fade(valley - F.waterCells));
-    return smoothMin(envelope * shape * (1 - gullyAt(u, s)), cap, 4);
+    // Stěna hor na jiné straně (brána u hor) – předhůří se na její masiv nevrší.
+    const walled = plan.walls
+      ? Math.min(cap, fade(wallFootDistance(plan.walls, hx, hy, size)))
+      : cap;
+    return smoothMin(envelope * shape * (1 - gullyAt(u, s)), walled, 4);
   };
   const original = heights.slice();
   for (let y = 0; y < size; y++) {
@@ -1282,12 +1301,15 @@ export function skeletonPassPlan(input: PassInput, slice: SkeletonSlice): PassPl
     return p.side === edge.side && Math.abs(p.along - edge.along) === MOUNTAIN_PASS.trailGapCells;
   });
   if (!entry) return null;
-  return {
+  const plan: PassPlan = {
     side: edge.side,
     t: trailEdgePoint(entry, size).along,
     source: edge.along,
     ports: slice.trails.filter((t) => t !== entry).map((t) => portTile(t.side, t.at, size)),
   };
+  // Brána u hor: na straně průlomu jsou masivy průsmyku místo stěny, ostatní strany stěnu mají.
+  const walls = (slice.mountains ?? []).map(edgeSideOf).filter((side) => side !== edge.side);
+  return walls.length > 0 ? { ...plan, walls } : plan;
 }
 
 /**

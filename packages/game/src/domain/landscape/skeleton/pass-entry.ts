@@ -31,6 +31,20 @@ export function passEntryTrails(
   );
 }
 
+/**
+ * Body stezky výřezu, kde smí být průlom průsmyku (`passEntryTrails`), na stranách k horám
+ * (`SkeletonSlice.mountains` – brána: masivy průsmyku na straně hor, world-skeleton.md – Hranice
+ * po horách); [] = žádný – průlom se losuje ze všech jako na mapě bez hor.
+ */
+export function mountainPassEntries(
+  slice: SkeletonSlice,
+  size: number,
+  cornerGap: number,
+): SkeletonTrailPort[] {
+  const mountains = slice.mountains ?? [];
+  return passEntryTrails(slice, size, cornerGap).filter((t) => mountains.includes(t.side));
+}
+
 /** Bod stezky na okraji terénu: strana a souřadnice podél okraje (políčka). */
 export function trailEdgePoint(
   trail: SkeletonTrailPort,

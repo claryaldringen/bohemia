@@ -30,8 +30,8 @@ import { planRiverCourses } from './river-course';
 import { carveRiverCourses } from './rivers';
 import { mountainWallZones, sculptMountainWalls } from './mountain-wall';
 import { MOUNTAIN_WALL, SKELETON_MAP } from './rules-map';
-import { edgeSideOf, passEntryTrails, passStreamStart } from './pass-entry';
-import type { SkeletonSlice } from './types';
+import { edgeSideOf, mountainPassEntries, passEntryTrails, passStreamStart } from './pass-entry';
+import type { MapSide, SkeletonSlice } from './types';
 
 // Terén mapy s řekou kostry (world-skeleton.md – Mapa z kostry, „řeka první“): výšky a sesypání
 // svahů jako dnes, náklon k výtoku, koryta řek z bodů výřezu, potok mapy jako přítok od okraje do
@@ -70,8 +70,8 @@ export interface SkeletonTerrainOptions {
   /**
    * Horský průsmyk na kostře (`premium/relief.ts`): potok z průlomu (`PassStreamOptions`) u bodu
    * stezky, který je na své straně mapy sám a aspoň `cornerGapCells` od rohu (`passEntryTrails`,
-   * los ze seedu terénu), pramen `trailGapCells` políček od bodu stezky ke středu strany. Jen
-   * výřez bez řeky.
+   * los ze seedu terénu; brána u hor jen na straně k horám – `mountainPassEntries`), pramen
+   * `trailGapCells` políček od bodu stezky ke středu strany. Jen výřez bez řeky.
    */
   readonly passStream?: {
     readonly stream: PassStreamOptions;
@@ -82,9 +82,15 @@ export interface SkeletonTerrainOptions {
 
 /**
  * Stěna hor okrajové mapy (`TerrainOptions.mountainWall`): strany k horám, zóny stěny z výřezu
- * a masiv z vlastního seedu (`mountain-wall`). Výřez bez `mountains` – žádná.
+ * a masiv z vlastního seedu (`mountain-wall`). Výřez bez `mountains` – žádná. Na straně průsmyku
+ * (`passSide`) se masiv stěny nestaví – tam jsou masivy průsmyku (`premium/relief.ts`), zóny stěny
+ * (pás, stopa) platí dál.
  */
-function mountainWall(seed: number, slice: SkeletonSlice): MountainWallOptions | undefined {
+function mountainWall(
+  seed: number,
+  slice: SkeletonSlice,
+  passSide?: MapSide,
+): MountainWallOptions | undefined {
   const mountains = slice.mountains ?? [];
   if (mountains.length === 0) return undefined;
   return {
@@ -93,11 +99,21 @@ function mountainWall(seed: number, slice: SkeletonSlice): MountainWallOptions |
     zones: mountainWallZones(slice, LANDSCAPE_SIZE),
     footprintCost: MOUNTAIN_WALL.streamFootprintCost,
     sculpt: (terrain) =>
-      sculptMountainWalls(terrain, slice, createRandom(deriveSeed(seed, 'mountain-wall'))),
+      sculptMountainWalls(
+        terrain,
+        slice,
+        createRandom(deriveSeed(seed, 'mountain-wall')),
+        passSide,
+      ),
   };
 }
 
-/** Terén suché mapy – s průsmykem potok z průlomu u bodu stezky (null = žádný bod se nehodí). */
+/**
+ * Terén suché mapy – s průsmykem potok z průlomu u bodu stezky (žádný bod se nehodí = terén bez
+ * průlomu). Brána u hor (world-skeleton.md – Hranice po horách): průlom jen u bodu stezky na
+ * straně k horám (`mountainPassEntries`), masivy průsmyku tam nahradí stěnu; když se tam nevejde,
+ * los ze všech bodů jako na mapě bez hor (mezera ve stěně u stezky k horám zůstane).
+ */
 function dryTerrain(
   seed: number,
   version: 1 | 2,
@@ -105,15 +121,22 @@ function dryTerrain(
   options: SkeletonTerrainOptions,
 ): Terrain {
   const pass = options.passStream;
-  const wall = mountainWall(seed, slice);
-  const entries = pass ? passEntryTrails(slice, LANDSCAPE_SIZE, pass.cornerGapCells) : [];
+  const toMountains = pass ? mountainPassEntries(slice, LANDSCAPE_SIZE, pass.cornerGapCells) : [];
+  const entries =
+    toMountains.length > 0
+      ? toMountains
+      : pass
+        ? passEntryTrails(slice, LANDSCAPE_SIZE, pass.cornerGapCells)
+        : [];
   if (!pass || entries.length === 0) {
+    const wall = mountainWall(seed, slice);
     return wall
       ? generateTerrain(seed, version, { mountainWall: wall })
       : generateTerrain(seed, version);
   }
   const pick = createRandom(deriveSeed(seed, 'pass-entry')).next();
   const entry = entries[Math.min(entries.length - 1, Math.floor(pick * entries.length))]!;
+  const wall = mountainWall(seed, slice, entry.side);
   return generateTerrain(seed, version, {
     passStream: {
       ...pass.stream,

@@ -1,7 +1,7 @@
 import { distanceToMask, maxStep } from './grid';
 import { checkPremium } from './premium/check';
 import { checkSkeleton } from './skeleton/check';
-import { mountainWallZones } from './skeleton/mountain-wall';
+import { mountainWallZones, WALL_NONE } from './skeleton/mountain-wall';
 import { portTile } from './skeleton/ports-map';
 import type { MapSide } from './skeleton/types';
 import { SURFACE_CODES, type Landscape, type LayerVersions } from './types';
@@ -167,7 +167,7 @@ export function measureLandscape(l: Landscape): LandscapeMetrics {
   return {
     waterSpansEdges: l.rivers?.length
       ? streamReachesOutflow(l, water)
-      : spansOppositeEdges(water, size, l.skeleton?.mountains ?? []),
+      : spansOppositeEdges(water, size, l.skeleton?.mountains ?? [], wall),
     forestShare: forest / Math.max(1, counted),
     villageSiteCells: largestComponent(site, size),
     reliefM: max - min,
@@ -271,13 +271,15 @@ function streamReachesOutflow(l: Landscape, water: Uint8Array): boolean {
 }
 
 /**
- * Voda od okraje k protějšímu okraji. Okrajová mapa u hor (`mountains`): od strany mimo hory
- * k jiné straně mimo hory – v rohu kotliny potok teče mezi dvěma sousedními volnými stranami.
+ * Voda od okraje k protějšímu okraji. Okrajová mapa u hor (`mountains`): mezi dvěma stranami, strana
+ * k horám se počítá jen mezerou ve stěně (zóna 0 u okraje – `mountainWallZones`, potok z průlomu
+ * průsmyku brány); v rohu kotliny potok teče mezi dvěma sousedními volnými stranami.
  */
 function spansOppositeEdges(
   water: Uint8Array,
   size: number,
   mountains: readonly MapSide[],
+  zones: Uint8Array,
 ): boolean {
   const seen = new Uint8Array(water.length);
   for (let start = 0; start < water.length; start++) {
@@ -286,6 +288,11 @@ function spansOppositeEdges(
     let right = false;
     let top = false;
     let bottom = false;
+    // Okraj strany k horám jen v mezeře stěny.
+    let gapS = false;
+    let gapN = false;
+    let gapW = false;
+    let gapE = false;
     const queue = [start];
     seen[start] = 1;
     for (let k = 0; k < queue.length; k++) {
@@ -296,6 +303,12 @@ function spansOppositeEdges(
       right ||= x === size - 1;
       top ||= y === 0;
       bottom ||= y === size - 1;
+      if (mountains.length > 0 && zones[i] === WALL_NONE) {
+        gapW ||= x === 0;
+        gapE ||= x === size - 1;
+        gapS ||= y === 0;
+        gapN ||= y === size - 1;
+      }
       for (const n of neighbours8(i, size)) {
         if (water[n] && !seen[n]) {
           seen[n] = 1;
@@ -306,10 +319,11 @@ function spansOppositeEdges(
     if (mountains.length > 0) {
       // Sever = poslední řádek, východ = poslední sloupec (`portTile`).
       const touched = { S: top, N: bottom, W: left, E: right };
-      const free = (['N', 'E', 'S', 'W'] as const).filter(
-        (side) => touched[side] && !mountains.includes(side),
+      const gap = { S: gapS, N: gapN, W: gapW, E: gapE };
+      const open = (['N', 'E', 'S', 'W'] as const).filter((side) =>
+        mountains.includes(side) ? gap[side] : touched[side],
       );
-      if (free.length >= 2) return true;
+      if (open.length >= 2) return true;
     } else if ((left && right) || (top && bottom)) return true;
   }
   return false;

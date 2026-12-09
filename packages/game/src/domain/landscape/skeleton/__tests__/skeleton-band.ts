@@ -45,6 +45,14 @@ export const SKELETON_BAND_CASES = {
     trails: [],
     mountains: ['S'],
   },
+  // Brána u hor (Úloha 11): stezka zevnitř (N) k horám (S) – průsmyk brány stojí na straně hor
+  // (pořadí bodů stezky jako `trailPorts` – N, E, S, W).
+  'brána-hory': {
+    world: 1,
+    rivers: [],
+    trails: [trail('N', 58), trail('S', 70)],
+    mountains: ['S'],
+  },
 } as const satisfies Record<string, SkeletonSlice>;
 
 export type SkeletonBandCase = keyof typeof SKELETON_BAND_CASES;

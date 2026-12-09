@@ -1,6 +1,6 @@
 // Zlatý otisk map s řekou kostry (world-skeleton.md – Uložení, verze vrstev): po ostrém spuštění
 // se terén `skeleton: 1` nesmí změnit – jen nová verze vrstvy. Suché mapy hlídá `generate.test.ts`,
-// okrajové mapy u hor (suché, masiv na straně k horám) tady.
+// okrajové mapy u hor (suché, masiv na straně k horám) a průsmyk brány u hor tady.
 // Otisky přepočítané 8. 11. 2026 před ostrým spuštěním kostry (meandry, soutok po proudu, šířka
 // u pramene – oprava vad z náhledu scény); otisky krajiny 29. 11. 2026 – rokle a strže v terénu 2
 // (`gullies.ts`), pak mokřady v nivě a prameniště (`wetlands.ts` – ohyb seedu 42 přijat až
@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateAcceptedLandscape, generateLandscapeAttempt } from '../../generate';
 import { landscapeHash } from '../../__tests__/landscape-checks';
+import { PREMIUM_LAYER_VERSION } from '../../premium/generate';
 import { CURRENT_LAYER_VERSIONS, type LayerVersions, type StreamPoint } from '../../types';
 import { SKELETON_BAND_CASES, type SkeletonBandCase } from './skeleton-band';
 
@@ -43,6 +44,9 @@ describe('mapa z kostry – zlatý otisk (skeleton: 1)', () => {
     ['hory-strana', 42, 42, 'c980cef6', '811c9dc5'],
     ['hory-roh', 1, 1, '532759bb', '811c9dc5'],
     ['hory-roh', 42, 42, 'e947401f', '811c9dc5'],
+    // Brána u hor (Úloha 11 – stezka k horám mezerou ve stěně, 9. 12. 2026).
+    ['brána-hory', 1, 1, 'e98c9343', '811c9dc5'],
+    ['brána-hory', 42, 42, 'c7b91824', '811c9dc5'],
   ] as const)('%s, seed %i (přijatý pokus %i)', (name, seed, acceptedSeed, land, rivers) => {
     const s = SKELETON_BAND_CASES[name as SkeletonBandCase];
     const accepted = generateAcceptedLandscape(seed, SKELETON, undefined, s);
@@ -51,6 +55,24 @@ describe('mapa z kostry – zlatý otisk (skeleton: 1)', () => {
     expect(riversHash(accepted.landscape.rivers ?? [])).toBe(rivers);
     // Uložené sídlo (jen pokus) dá stejnou krajinu.
     expect(generateLandscapeAttempt(accepted.seed, SKELETON, undefined, s)).toEqual(
+      accepted.landscape,
+    );
+  });
+});
+
+describe('průsmyk brány u hor – zlatý otisk (skeleton: 1, premium: 2)', () => {
+  const PREMIUM: LayerVersions = { ...SKELETON, premium: PREMIUM_LAYER_VERSION };
+  // Masivy průsmyku na straně hor místo stěny (Úloha 11, 9. 12. 2026).
+  it.each([
+    [1, 1, '80498a80'],
+    [42, 42, 'ae1474f2'],
+  ] as const)('brána-hory, seed %i (přijatý pokus %i)', (seed, acceptedSeed, land) => {
+    const s = SKELETON_BAND_CASES['brána-hory'];
+    const accepted = generateAcceptedLandscape(seed, PREMIUM, 'mountain-pass', s);
+    expect(accepted.seed).toBe(acceptedSeed);
+    expect(accepted.landscape.premium).toBe('mountain-pass');
+    expect(landscapeHash(accepted.landscape)).toBe(land);
+    expect(generateLandscapeAttempt(accepted.seed, PREMIUM, 'mountain-pass', s)).toEqual(
       accepted.landscape,
     );
   });

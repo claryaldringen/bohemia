@@ -5,6 +5,7 @@ import {
   generateLandscape,
   generateLandscapeAttempt,
 } from '../../generate';
+import { MOUNTAIN_PASS, PASS_STREAM } from '../../premium/relief';
 import { RIVER } from '../../premium/river';
 import { createRandom } from '../../random';
 import { terrainStart } from '../../terrain';
@@ -17,8 +18,10 @@ import {
 } from '../../types';
 import { portTile } from '../ports-map';
 import { planRiverCourses } from '../river-course';
+import { mountainWallZones, WALL_NONE } from '../mountain-wall';
+import { mountainPassEntries } from '../pass-entry';
 import { MOUNTAIN_WALL } from '../rules-map';
-import { generateSkeletonTerrain } from '../terrain';
+import { generateSkeletonTerrain, type SkeletonTerrainOptions } from '../terrain';
 import type { MapSide, SkeletonRiverPort, SkeletonSlice } from '../types';
 
 const SIZE = LANDSCAPE_SIZE;
@@ -284,5 +287,119 @@ describe('stěna hor na okrajové mapě', () => {
     const dry = generateLandscapeAttempt(4, CURRENT_LAYER_VERSIONS);
     const trail = generateLandscapeAttempt(4, SKELETON, undefined, { ...TRAIL, mountains: [] });
     expect(trail.heights).toEqual(dry.heights);
+  });
+});
+
+describe('průsmyk brány u hor', () => {
+  /** Volby terénu průsmyku na kostře (`premium/mountain-pass.ts` – `skeletonTerrainOptions`). */
+  const PASS: SkeletonTerrainOptions = {
+    passStream: {
+      stream: PASS_STREAM,
+      trailGapCells: MOUNTAIN_PASS.trailGapCells,
+      cornerGapCells: MOUNTAIN_PASS.cornerGapCells,
+    },
+  };
+  // Stezka zevnitř (N58) k horám (S70) – jako `brána-hory` v pásmu.
+  const GATE: SkeletonSlice = {
+    world: 1,
+    rivers: [],
+    trails: [
+      { side: 'N', at: 58 },
+      { side: 'S', at: 70 },
+    ],
+    mountains: ['S'],
+  };
+  // Bod stezky k horám u rohu (S20 < cornerGapCells) – průsmyk jen u W64.
+  const CORNER: SkeletonSlice = {
+    world: 1,
+    rivers: [],
+    trails: [
+      { side: 'S', at: 20 },
+      { side: 'W', at: 64 },
+    ],
+    mountains: ['S'],
+  };
+  const heightAt = (heights: Float32Array, x: number, y: number): number => heights[y * SIZE + x]!;
+  /** Převýšení okraje S nad úpatím stěny (y = footprintCells) ve sloupci x. */
+  const southRise = (heights: Float32Array, x: number): number =>
+    heightAt(heights, x, 0) - heightAt(heights, x, MOUNTAIN_WALL.footprintCells);
+  /** FNV otisk výšek, vody a místa vsi. */
+  const terrainHash = (t: ReturnType<typeof generateSkeletonTerrain>): string => {
+    let h = 0x811c9dc5;
+    for (const a of [t.heights, t.water, [t.villageSite.x, t.villageSite.y]]) {
+      const bytes = new Uint8Array(Float64Array.from(a).buffer);
+      for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i]!, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  };
+
+  it('body průlomu na straně hor – jen samotný bod stezky na straně z mountains, dost daleko od rohu', () => {
+    expect(mountainPassEntries(GATE, SIZE, MOUNTAIN_PASS.cornerGapCells)).toEqual([
+      { side: 'S', at: 70 },
+    ]);
+    expect(mountainPassEntries(CORNER, SIZE, MOUNTAIN_PASS.cornerGapCells)).toEqual([]);
+    expect(
+      mountainPassEntries(
+        { world: 1, rivers: [], trails: GATE.trails },
+        SIZE,
+        MOUNTAIN_PASS.cornerGapCells,
+      ),
+    ).toEqual([]);
+  });
+
+  it('brána s horami na S: průlom průsmyku na straně S u bodu stezky S, stěna tam nestojí', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const t = generateSkeletonTerrain(seed, 2, GATE, PASS);
+      // Pramen `trailGapCells` od bodu stezky S70 ke středu strany.
+      const source = t.stream[0]!;
+      expect(Math.round(source.y), `seed ${seed}`).toBe(0);
+      expect(Math.round(source.x), `seed ${seed}`).toBe(70 - MOUNTAIN_PASS.trailGapCells);
+      // Jeden masiv – průsmyku (staví ho typ na hotový terén); stěna hor na straně průlomu
+      // nevyroste, okraj S jen s náběhem terénu k průlomu.
+      for (const x of [12, 30, 110]) {
+        expect(southRise(t.heights, x), `seed ${seed}, x ${x}`).toBeLessThan(
+          PASS_STREAM.riseM[1] + 20,
+        );
+      }
+    }
+  });
+
+  it('bod stezky k horám u rohu: průsmyk losem jinde, mezera u stezky k horám zůstane', () => {
+    const zones = mountainWallZones(CORNER, SIZE);
+    for (const x of [10, 20, 30]) expect(zones[x]).toBe(WALL_NONE);
+    for (const seed of [1, 2, 3]) {
+      const t = generateSkeletonTerrain(seed, 2, CORNER, PASS);
+      // Průlom u W64 – pramen na okraji W.
+      expect(Math.round(t.stream[0]!.x), `seed ${seed}`).toBe(0);
+      // Stěna na straně S stojí, v mezeře u bodu stezky S20 údolí.
+      for (const x of [60, 100]) {
+        expect(southRise(t.heights, x), `seed ${seed}, x ${x}`).toBeGreaterThanOrEqual(60);
+      }
+      expect(southRise(t.heights, 20), `seed ${seed}, mezera`).toBeLessThan(30);
+    }
+  });
+
+  it('výřez bez mountains – volba průlomu a terén průsmyku bit po bitu jako dřív', () => {
+    const severJih: SkeletonSlice = {
+      world: 1,
+      rivers: [],
+      trails: [
+        { side: 'N', at: 80 },
+        { side: 'S', at: 50 },
+      ],
+    };
+    // Otisky spočítané před Úlohou 11 (9. 12. 2026).
+    const cases: [SkeletonSlice, number, string][] = [
+      [severJih, 1, '0e887159'],
+      [severJih, 2, '74684192'],
+      [TRAIL, 1, '114b7b52'],
+      [TRAIL, 2, '55d98728'],
+    ];
+    for (const [s, seed, hash] of cases) {
+      expect(terrainHash(generateSkeletonTerrain(seed, 2, s, PASS))).toBe(hash);
+      expect(terrainHash(generateSkeletonTerrain(seed, 2, { ...s, mountains: [] }, PASS))).toBe(
+        hash,
+      );
+    }
   });
 });

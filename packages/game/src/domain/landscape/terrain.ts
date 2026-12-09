@@ -165,7 +165,10 @@ function passRamp(s: number): number {
 /**
  * Trasa potoka z průlomu (`PassStreamOptions`): losy strany a místa pramene jako `routeStream`
  * (zbytek náhody terénu jde stejně), náběh terénu k okraji, kolmý úsek od okraje a dál nejlevnější
- * cesta k protější straně. Vrací trasu a políčka, kde smí ležet vesnice.
+ * cesta k protější straně. Na okrajové mapě u hor (`wall` – brána) neprůchozím pásem stěny nevede,
+ * stopě masivu se vyhne (`wallStreamCost`) a nekončí na straně k horám – je-li protější strana
+ * k horám (průlom se na stranu hor nevešel), teče k bočním stranám mimo hory. Vrací trasu
+ * a políčka, kde smí ležet vesnice.
  */
 function passStreamRoute(
   seed: number,
@@ -174,6 +177,7 @@ function passStreamRoute(
   relief: number,
   random: Random,
   options: PassStreamOptions,
+  wall?: MountainWallOptions,
 ): { path: number[]; villageAllowed: Uint8Array; tilt: Float32Array } {
   const horizontal = random.next() < 0.5;
   const drawn = Math.floor(size * 0.3 + random.next() * size * 0.4);
@@ -199,12 +203,28 @@ function passStreamRoute(
   const opposite = (side ^ 1) as EdgeSide;
   const depthOf = (i: number, s: EdgeSide): number =>
     edgeDepth(s, i % size, Math.floor(i / size), size);
+  const goals = wall ? passStreamGoals(side, wall) : [opposite];
   const rest = routeStream(heights, size, relief, random, {
     start: head.at(-1)!,
-    isGoal: (i) => depthOf(i, opposite) === 0,
-    extraCost: (i) => (depthOf(i, side) < options.straightCells ? Infinity : 0),
+    isGoal: wall
+      ? (i) => wall.zones[i]! < 2 && goals.some((g) => depthOf(i, g) === 0)
+      : (i) => depthOf(i, opposite) === 0,
+    extraCost: (i) =>
+      depthOf(i, side) < options.straightCells ? Infinity : wallStreamCost(wall, i),
   });
   return { path: [...head.slice(0, -1), ...rest], villageAllowed, tilt };
+}
+
+/**
+ * Strany, kde smí končit potok z průlomu na okrajové mapě u hor: protější strana, není-li k horám,
+ * jinak boční strany mimo hory (aspoň jedna – hory nikdy na dvou protějších stranách).
+ */
+function passStreamGoals(side: EdgeSide, wall: MountainWallOptions): EdgeSide[] {
+  const opposite = (side ^ 1) as EdgeSide;
+  if (!wall.sides.includes(opposite)) return [opposite];
+  return ([0, 1, 2, 3] as const).filter(
+    (s) => s !== side && s !== opposite && !wall.sides.includes(s),
+  );
 }
 
 /**
@@ -245,7 +265,7 @@ function buildTerrain(
   const { random, relief, heights } = terrainStart(seed, size);
   const wall = options.mountainWall;
   const pass = options.passStream
-    ? passStreamRoute(seed, heights, size, relief, random, options.passStream)
+    ? passStreamRoute(seed, heights, size, relief, random, options.passStream, wall)
     : null;
   const path = pass
     ? pass.path

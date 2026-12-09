@@ -663,12 +663,31 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   průsmyku brány) masiv nestaví. **Pásmo** (`measureLandscape`): převýšení bez stopy (zóna ≥ 1),
   podíl lesa a úrodná políčka celé mapy, `usableShare` = podíl měřené mapy mimo stopu –
   `checkBand` jím násobí dolní mez úrodných políček (mapa bez hor 1, beze změny); voda od okraje
-  k okraji na mapě u hor = mezi dvěma stranami mimo hory (`spansOppositeEdges`). `checkSkeleton`
+  k okraji na mapě u hor = mezi dvěma stranami, strana k horám jen mezerou ve stěně (zóna 0
+  u okraje – potok z průlomu brány, výtok řeky; `spansOppositeEdges`). `checkSkeleton`
   vrátí `mountains`, když ves leží blíž než `villageEdgeCells` ke straně k horám (místo se
   nenašlo). Stezka krajiny (`skeletonRoute`) vede údolím mezery – v pásu do ± 5 políček od bodu.
   Testy `skeleton/__tests__/terrain.test.ts` (stěna, ves a potok, bez hor bit po bitu),
   `golden.test.ts` (`hory-strana`, `hory-roh`), pásmo `skeleton-band-mountains.test.ts`
   (`hory-strana`, `hory-roh`, `hory-řeka`).
+- **Brána – průsmyk na straně hor** (plán 2026-12-09-mountain-border, Úloha 11; world-skeleton.md –
+  Hranice po horách, Rozhodnutí plánu 11): `dryTerrain` (`skeleton/terrain.ts`) losuje průlom
+  (`pass-entry` – stejný los) jen z `mountainPassEntries(slice, size, cornerGap)` – body
+  `passEntryTrails` na stranách z `mountains`; když žádný není, ze všech jako dřív (mezera ve
+  stěně u stezky k horám zůstane). Strana zvoleného bodu jde do `mountainWall(seed, slice,
+passSide)` → `sculptMountainWalls(…, skipSide)`: stěnu tam nahradí masivy průsmyku
+  (`sculptPass`), zóny stěny platí dál. `passStreamRoute` (`terrain.ts`) s `mountainWall`: pásem
+  neprojde, ve stopě přirážka (`wallStreamCost`), končí na protější straně mimo pás – je-li
+  protější strana k horám, na bočních stranách mimo hory (`passStreamGoals`). `skeletonPassPlan`
+  dá do plánu `walls` (strany stěny mimo průlom) a předhůří průsmyku (`foothillAt`) končí
+  k jejich stopě oblým svahem (`wallFootDistance` – `MOUNTAIN_WALL.footprintCells`), na masiv
+  stěny v rohu kotliny se nevrší. Výřez bez `mountains` bit po bitu jako dřív. Brány 5 seedů
+  světa: ze 155 bran 119 s průsmykem na straně hor, 12 posunutých dovnitř bez hor, 18 jen
+  s bodem naproti horám (ves se nevejde 76 políček od obou protějších stran – průsmyk tam
+  nevznikne) a 6 bez bodu pro průlom. Testy `skeleton/__tests__/terrain.test.ts` (průsmyk
+  brány u hor), `premium/__tests__/skeleton-trail-types.test.ts` (výřezy `brána-hory`, `brána-roh`),
+  `golden.test.ts` (`brána-hory` bez prémie i s průsmykem), pásmo
+  `premium/__tests__/skeleton-gate-band.test.ts`.
 - **Uložený výřez a krajina políčka** (Úloha 9 plánu kostry; world-skeleton.md – Uložení):
   sídlo nese výřez (`Settlement.skeleton`, sloupec `settlement.skeleton` jsonb, migrace
   `0041_settlement_skeleton`; chybí nebo null = suchá mapa) a krajina se generuje z něj, ne
@@ -898,7 +917,7 @@ true }`. `carveRiverCourses` s `incised` dá hlavnímu toku bez přítoků zakle
   (Úloha 11; průlom s potokem 29. 11. 2026): terén typu `skeletonTerrainOptions.passStream`
   (`generateSkeletonTerrain` → `dryTerrain`): průlom u bodu stezky, který je na své straně mapy
   sám a aspoň `cornerGapCells` od rohu (`skeleton/pass-entry.ts` – `passEntryTrails`, los ze
-  seedu terénu), pramen `trailGapCells` od bodu stezky ke středu strany (`passStreamStart`),
+  seedu terénu; brána u hor jen na straně k horám – `mountainPassEntries`), pramen `trailGapCells` od bodu stezky ke středu strany (`passStreamStart`),
   dál jako průchod 1 (`PassStreamOptions` se `start`). `skeletonPassPlan(input, slice)` najde bod
   stezky podle pramene (`trailEdgePoint`), ostatní body stezky jsou `ports` (masiv kolem nich
   ustoupí údolím); null = výřez s řekou, pramen jinde nebo ves u okraje (pokus neprojde). Terén

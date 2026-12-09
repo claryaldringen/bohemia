@@ -18,7 +18,7 @@ import type { PremiumSite, PremiumSiteKind, PremiumType } from '../types';
 import { expectBreach, expectPassHill } from './site-checks';
 import { SKELETON_PREMIUM_VERSIONS as PREMIUM2 } from './skeleton-type-band';
 
-const { stezka } = SKELETON_BAND_CASES;
+const { stezka, 'brána-hory': bránaHory } = SKELETON_BAND_CASES;
 /** Stezka od jihu k severu – průsmyk u strany N nebo S (`stezka` má jen E a W). */
 const severJih: SkeletonSlice = {
   world: 1,
@@ -28,6 +28,8 @@ const severJih: SkeletonSlice = {
     { side: 'S', at: 50 },
   ],
 };
+/** Brána v rohu kotliny – hory na S i E, průlom u bodu stezky S70 (stěna zůstane na E). */
+const bránaRoh: SkeletonSlice = { ...bránaHory, mountains: ['E', 'S'] };
 const TIMEOUT_MS = 180_000;
 const SAMPLE = 6;
 
@@ -84,7 +86,10 @@ describe('horský průsmyk na kostře (premium: 2)', () => {
   for (const [name, slice] of [
     ['stezka', stezka],
     ['sever–jih', severJih],
-  ] as const) {
+    // Brána u hor (world-skeleton.md – Hranice po horách): průlom na straně hor (S70).
+    ['brána-hory', bránaHory],
+    ['brána-roh', bránaRoh],
+  ] as [string, SkeletonSlice][]) {
     it(
       `${name}: průlom u bodu stezky kostry, oba masivy ≥ 60 m nad dnem, okraj nejvyšší`,
       () => {
@@ -111,6 +116,12 @@ describe('horský průsmyk na kostře (premium: 2)', () => {
             );
           const entry = tiles.reduce((a, b) => (at(b) < at(a) ? b : a));
           expect(at(entry)).toBeLessThanOrEqual(3 * l.cellSizeM);
+          // Brána u hor: průlom u bodu stezky na straně k horám.
+          const mountains = slice.mountains ?? [];
+          if (mountains.length > 0) {
+            const toMountains = slice.trails.filter((t) => mountains.includes(t.side));
+            expect(toMountains.map((t) => portTile(t.side, t.at, l.size))).toContainEqual(entry);
+          }
           const source = l.stream[0]!;
           expect(Math.hypot(source.x - entry.x, source.y - entry.y)).toBeLessThanOrEqual(
             MOUNTAIN_PASS.trailGapCells + 0.5,
