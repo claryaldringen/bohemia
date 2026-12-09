@@ -37,10 +37,15 @@ export function inBowRange(p: Pos, house: Pos): boolean {
 /**
  * Místo střelby na dům `house` pro hlouček v bodě `from`: střed průchodné buňky mřížky, ze kterého
  * je střed domu v dostřelu (`inBowRange`) a kam z `from` dojdou (souvislá oblast, kam skupina
- * vyráží – po úniku z neprůchodné buňky jako `reachableGoal`); z takových nejblíž k `from` (remíza –
- * nižší index buňky). Žádné – null.
+ * vyráží – po úniku z neprůchodné buňky jako `reachableGoal`) a které přijme `accept` (v boji – venku
+ * před hradbou); z takových nejblíž k `from` (remíza – nižší index buňky). Žádné – null.
  */
-export function arrowSpot(grid: MarchGrid, from: Pos, house: Pos): Pos | null {
+export function arrowSpot(
+  grid: MarchGrid,
+  from: Pos,
+  house: Pos,
+  accept: (p: Pos) => boolean = () => true,
+): Pos | null {
   let area = marchArea(grid, marchCellAt(grid, from));
   if (area === 0) {
     const out = reachableGoal(grid, from, house);
@@ -60,7 +65,7 @@ export function arrowSpot(grid: MarchGrid, from: Pos, house: Pos): Pos | null {
       const c = j * w + i;
       if (grid.pace[c]! <= 0 || marchArea(grid, c) !== area) continue;
       const p = marchCellCenter(grid, c);
-      if (!inBowRange(p, house)) continue;
+      if (!inBowRange(p, house) || !accept(p)) continue;
       const d = dist2(p, from);
       if (d < bestD) {
         bestD = d;

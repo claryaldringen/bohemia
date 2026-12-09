@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest';
+import type { NewVillageEvent } from '../../village/core/inbox';
+import { kin, village } from '../../village/__tests__/kin-fixtures';
+import type { Dwelling, Person, VillageState } from '../../village/types';
+import { shutInFort } from '../battle-fire';
+import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import { journeyFinished, newJourney, stepJourney } from '../journey';
+import type { BuildingTarget, JourneyState } from '../journey-types';
+import { MarchGridMemo } from '../march-grid';
+import { msOfTick } from '../ticks';
+import { attacker, battle, defender, field, fighter, palisade, run } from './battle-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+
+// Zápalné šípy v boji nájezdu – dům za hradbou (groups.md – řádky 59, 60, 62; Útok na dům –
+// rozhodnutí plánu 9; plán 2026-12-09-house-plunder – Úloha 8): dům uvnitř opevnění bez otvoru
+// (zavřené brány, žádný průlom) zapálí střelci skupiny už během boje – jdou na místo střelby, na lidi
+// mezitím nestřílí; dům chytne hned, jak první z nich stojí v dostřelu.
+
+describe('dům za hradbou', () => {
+  it('shutInFort: uvnitř palisády bez otvoru ano; otevřená brána, venku nebo bez hradby ne', () => {
+    const gated = field([palisade(true)]);
+    const b = battle({ attackers: [attacker(0, { x: 200, z: 0 })], defenders: [] });
+    expect(shutInFort(gated, b, { x: 0, z: 0 })).toBe(false);
+    b.closedGates.push(`0:${palisade(true).gates[0]!.segment}`);
+    expect(shutInFort(gated, b, { x: 0, z: 0 })).toBe(true);
+    expect(shutInFort(gated, b, { x: 200, z: 0 })).toBe(false);
+    expect(shutInFort(field([palisade(false)]), b, { x: 0, z: 0 })).toBe(true);
+    expect(shutInFort(field([]), b, { x: 0, z: 0 })).toBe(false);
+  });
+
+  it('střelec s cílem dům jde na místo střelby a na lidi nestřílí; bez cíle střílí', () => {
+    const f = field([]);
+    const open = (): ReturnType<typeof battle> =>
+      battle({
+        attackers: [attacker(0, { x: 100, z: 0 }, { line: true })],
+        defenders: [defender(1, { x: 50, z: 0 })],
+      });
+    const b = open();
+    const archer = fighter(b, 'a:0');
+    archer.fireAt = { dwellingId: 7, pos: { x: 160, z: 0 } };
+    run(b, f, 200, () => expect(archer.aim).toBeNull());
+    expect(fighter(b, 'd:1').hits).toBeUndefined();
+    expect(archer.pos.x).toBeGreaterThan(150);
+    const free = open();
+    run(free, f, 200);
+    expect(fighter(free, 'd:1').hits ?? 0).toBeGreaterThan(0);
+  });
+});
+
+const HOME = { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } };
+const CELL = { x: 1, y: 0 };
+const TARGET_MAP: CampaignMap = { landscape: flat(), obstacles: null, villageIds: ['knezice'] };
+const MEADOW: CampaignMap = { landscape: flat(), obstacles: null, villageIds: [] };
+const HOUSE: Dwelling = {
+  id: 7,
+  type: 'polozemnice',
+  builtDay: SUMMER - 400,
+  condition: 1,
+  position: { x: 0, z: 0, rotation: 0 },
+};
+
+/** Kněžice za palisádou bez brány: čtyři muži a žena v domě 7 uprostřed, zrno v domě. */
+function knezice(): VillageState {
+  const people: Person[] = [
+    ...[1, 3, 4, 5].map((id) => kin({ id, age: 30, sex: 'male', home: 7 }, SUMMER)),
+    kin({ id: 2, age: 28, sex: 'female', home: 7 }, SUMMER),
+  ];
+  return village(people, [structuredClone(HOUSE)], {
+    lastDay: SUMMER,
+    storesKg: 500,
+    grainPits: [],
+    fortifications: [palisade(false)],
+  });
+}
+
+/** Lhota: muži 1–3, `line` – muži rodu (luk mají jen oni). */
+function worldOf(line: readonly number[]): CampaignWorld {
+  const people = [1, 2, 3].map((id) => {
+    const p = kin({ id, age: 30, sex: 'male' }, SUMMER);
+    if (line.includes(id)) p.line = true;
+    return p;
+  });
+  const lhota = village(people, undefined, { lastDay: SUMMER });
+  const target = knezice();
+  return {
+    clock,
+    landscapeOf: (cell) => (cell.x === 1 && cell.y === 0 ? TARGET_MAP : MEADOW),
+    villageAt: (id) => (id === 'lhota' ? lhota : id === 'knezice' ? target : null),
+    villageGone: (id) => id !== 'lhota' && id !== 'knezice',
+    grids: new MarchGridMemo(),
+  };
+}
+
+const T: BuildingTarget = {
+  kind: 'building',
+  villageId: 'knezice',
+  name: 'Kněžice',
+  dwellingId: 7,
+  houseId: 'h2',
+  cell: CELL,
+  pos: { x: 0, z: 0 },
+};
+
+/** Výprava `j1` (muži 1–3 Lhoty) ≈ 150 m od palisády s cílem Útoku dům 7 za ní. */
+function journey(line: readonly number[]): JourneyState {
+  const s = newJourney(
+    {
+      id: 'j1',
+      seed: 42,
+      playerId: 'p1',
+      houseId: 'h1',
+      home: HOME,
+      recruits: [1, 2, 3].map((id) => ({
+        ref: { villageId: 'lhota', personId: id },
+        lord: id === 1,
+        strength: 1,
+        fight: 50,
+        foodKg: 5,
+        bornDay: SUMMER - 30 * 365,
+        ...(line.includes(id) ? { line: true as const } : {}),
+      })),
+      startMs: msOfTick(LAUNCH, clock),
+    },
+    clock,
+  );
+  for (const g of s.groups) {
+    g.cell = { ...CELL };
+    g.pos = { x: -180, z: 0 };
+    g.goal = null;
+    g.arrived = true;
+  }
+  s.parties[0]!.attack = { ...T };
+  return s;
+}
+
+interface Fired {
+  state: JourneyState;
+  events: NewVillageEvent[];
+  /** Běžel nájezd v taktu, kdy dům chytl? */
+  inBattle: boolean;
+}
+
+/** Po krocích `chunk` taktů, dokud dům nechytne (nejvýš `max` taktů). */
+function untilFire(line: readonly number[], max: number, chunk = 1): Fired {
+  const world = worldOf(line);
+  let state = journey(line);
+  const events: NewVillageEvent[] = [];
+  const end = state.tick + max;
+  let inBattle = false;
+  while (state.tick < end && state.burns === undefined && !journeyFinished(state)) {
+    const step = stepJourney(state, Math.min(end, state.tick + chunk), [], world);
+    expect(step.waiting).toBeNull();
+    events.push(...step.villageEvents);
+    state = step.state;
+    inBattle = state.raids?.[0]?.battle?.outcome === 'ongoing';
+  }
+  return { state, events, inBattle };
+}
+
+const fires = (r: Fired): NewVillageEvent[] =>
+  r.events.filter((e) => e.body.kind === 'building-fire');
+
+describe('zápalné šípy v boji nájezdu', () => {
+  it('dům za palisádou bez brány zapálí střelec skupiny ještě v boji – se zásobami', () => {
+    const r = untilFire([1], 3000);
+    expect(r.inBattle).toBe(true);
+    expect(r.state.burns).toEqual([
+      { villageId: 'knezice', dwellingId: 7, litDay: r.state.day, arrows: true },
+    ]);
+    const [fire] = fires(r);
+    expect(fire?.body).toMatchObject({ kind: 'building-fire', journeyId: 'j1', dwellingId: 7 });
+    expect(fire?.body.kind === 'building-fire' && fire.body.left!.grainKg).toBeGreaterThan(0);
+    expect(r.events.filter((e) => e.body.kind === 'house-plunder')).toEqual([]);
+    // střelcům cíl zmizí – zpět do boje
+    expect(r.state.raids![0]!.battle!.fighters.some((f) => f.fireAt)).toBe(false);
+  });
+
+  it('bez muže rodu v boji nikdo na dům nestřílí', () => {
+    const r = untilFire([], 600);
+    expect(fires(r)).toEqual([]);
+    expect(r.state.raids?.[0]?.battle?.fighters.some((f) => f.fireAt) ?? false).toBe(false);
+  });
+
+  it('vcelku = po kouscích: týž takt zapálení (po 1 a po 7 taktech)', () => {
+    const one = untilFire([1], 3000, 1);
+    const seven = untilFire([1], 3000, 7);
+    expect(fires(seven)).toEqual(fires(one));
+    expect(seven.state.burns).toEqual(one.state.burns);
+  });
+});

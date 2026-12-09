@@ -209,6 +209,11 @@ export interface Fighter {
    */
   underground?: true;
   /**
+   * Útočník-střelec zapaluje dům za hradbou (`battle-fire.ts` – `fireInBattle`; plán
+   * 2026-12-09-house-plunder, Úloha 8): jde na místo střelby `pos` a na lidi nestřílí; jinak chybí.
+   */
+  fireAt?: { dwellingId: number; pos: Pos };
+  /**
    * Kolikrát byl zasažen (`takeHit`) – scéna pozná ránu cizího muže bez přesného zdraví (war.md –
    * Ve scéně – napojení na hru); dokud nebyl, chybí.
    */
@@ -689,6 +694,14 @@ function moatFills(b: BattleState): MoatFill[] {
     if (br.moat && br.progress.done >= br.need.fill - 1e-9) out.push(br.moat);
   }
   return out;
+}
+
+/**
+ * Stěny a průchody opevnění bojiště v tomto stavu boje – s průlomy (`breachedForts`), zavřenými
+ * branami a zasypaným příkopem (jako takt boje). Stav nemění.
+ */
+export function battleWalls(field: BattleField, b: BattleState): Walls {
+  return wallsOf(breachedForts(field, b), new Set(b.closedGates), field.day, moatFills(b));
 }
 
 function wallsOf(
@@ -1668,6 +1681,12 @@ function enterRefuge(f: Fighter, w: TickWorld): void {
 
 /** Bojující muž: plán podle rozkazu (útočník) nebo postoje (obránce), pak krok k cíli. */
 function fightStep(f: Fighter, w: TickWorld, ctx: PlanContext): void {
+  // střelec zapaluje dům za hradbou – jde na místo střelby, na lidi nestřílí (`battle-fire.ts`)
+  if (f.side === 'attack' && f.fireAt) {
+    f.aim = null;
+    approach(f, f.fireAt.pos, 'fire', w, null);
+    return;
+  }
   const group = w.b.groups.find((g) => g.side === f.side && g.id === f.group);
   // nikdo už nebojuje, útočiště nedobyté – neřízený útočník jde dovnitř (útočiště je dobyté, až je
   // útočník uvnitř – fortifications.md, Bod zlomu a probíjení); skupina „držet místo“ stojí

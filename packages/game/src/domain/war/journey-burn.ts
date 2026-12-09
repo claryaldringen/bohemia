@@ -68,7 +68,7 @@ export function approachBuilding(
     if (p.engaged !== undefined) return;
     const shot = arrowStep(s, own, t, gridOf(t.cell, s.day, ctx));
     if (shot === 'going') return;
-    if (shot === 'lit') light(s, t, undefined, out, houseFood(s, t, ctx), true);
+    if (shot === 'lit') lightBuilding(s, t, out, houseFood(s, t, ctx), true);
     endAttack(s, p, out);
     return;
   }
@@ -114,6 +114,21 @@ function reachable(
   if (here.length === 0) return true;
   const grid = gridOf(t.cell, s.day, ctx);
   return here.some((g) => houseReachable(grid, g.pos, t.pos));
+}
+
+/**
+ * Dům cíle `t` chytl od zápalných šípů (dům za vodou – `arrowStep`, za hradbou v boji –
+ * `fireInBattle`): nový záznam `burns` s `arrows` a `building-fire` vsi na následující den s `left` –
+ * dům shoří se vším, co v něm je.
+ */
+export function lightBuilding(
+  s: JourneyState,
+  t: BuildingTarget,
+  out: TickOut,
+  left: HouseStock,
+  arrows: true,
+): void {
+  light(s, t, undefined, out, left, arrows);
 }
 
 function burnOf(s: JourneyState, t: BuildingTarget): JourneyBurn | undefined {

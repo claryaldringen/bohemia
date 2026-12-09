@@ -470,9 +470,31 @@ export function fireInBattle(
 ): void;
 ```
 
-- [ ] **Step 1: Testy** – `zavřená palisáda`: dům uvnitř, brány zavřené → `shutInFort` true; po prolomení false (pak se dům plení až po boji); `střelec s fireAt nestřílí na obránce` (žádná rána od něj); `první střelec v dostřelu zapálí` → `building-fire` následující den; `střelec padl cestou` – jde další střelec skupiny; `boj skončil` – `fireAt` zmizí; `vcelku = po kouscích`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS (`npx vitest run packages/game/src/domain/war`).
-- [ ] **Step 5:** `docs/code/war.md` (boj – šípy na dům), `docs/code/journey.md`; commit `feat(game): dům za hradbou zapálí střelci i během boje`.
+- [x] **Step 1: Testy** – `zavřená palisáda`: dům uvnitř, brány zavřené → `shutInFort` true; po prolomení false (pak se dům plení až po boji); `střelec s fireAt nestřílí na obránce` (žádná rána od něj); `první střelec v dostřelu zapálí` → `building-fire` následující den; `střelec padl cestou` – jde další střelec skupiny; `boj skončil` – `fireAt` zmizí; `vcelku = po kouscích`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS (`npx vitest run packages/game/src/domain/war`).
+- [x] **Step 5:** `docs/code/war.md` (boj – šípy na dům), `docs/code/journey.md`; commit `feat(game): dům za hradbou zapálí střelci i během boje`.
+
+Hotovo – odchylky:
+
+- **Střelci v boji** – útočníci s lukem (`Fighter.bow` – v boji ho mají muži rodu podle vsi),
+  stav `fight`, z hloučků skupiny s cílem dům. Všichni dostanou `fireAt` naráz (ne jeden po
+  druhém) – padne-li jeden cestou, ostatní jdou dál; dům chytne, jak první stojí v dostřelu
+  (`inBowRange`). Zapálení přes `lightBuilding` (`journey-burn.ts` – `burns[].arrows`,
+  `building-fire.left` = zásoby domu `houseFood`), sdílená práce `JourneyBurn` jako mimo boj.
+- **Místo střelby** – `arrowSpot` dostal `accept` (v boji jen buňky mimo `withinWalls` všech
+  opevnění bojiště); mřížka bojiště `field.grid`. Chůzi řeší `fightStep` (`approach` s klíčem `fire`),
+  `commandFighter` se nemění.
+- **`battleWalls`** – nový export `battle.ts` (stěny taktu: `breachedForts`, `closedGates`,
+  `moatFills`) pro `shutInFort`.
+- **Bez střelce v boji** se nic neděje (útok nekončí) – dům po vyhraném boji vyplení, nebo
+  nedojdou-li, zápalné šípy mimo boj (Úloha 7). Důvod „Dům je za hradbou a nikdo nemá luk.“
+  use-case zatím nevrací (`verifyBuilding` by potřeboval stav boje nájezdu) – patří ke kurzoru
+  (Úloha 11).
+- **Testy** – `battle-fire.test.ts`: `shutInFort` (brána otevřená a zavřená, venku, bez hradby –
+  průlom pokrývá `battleWalls` jako takt boje), střelec s `fireAt` nestřílí a jde na místo (bez
+  něj týž střelec obránce zasáhne), dům za palisádou bez brány zapálí střelec ještě v boji
+  se zásobami a `fireAt` pak zmizí, bez muže rodu nikdo nestřílí, vcelku = po kouscích (po 1 a po 7
+  taktech).
 
 ---
 

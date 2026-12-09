@@ -3,6 +3,7 @@ import { sameCell } from '../village/people/world-grid';
 import type { RaidLoot, VillageState } from '../village/types';
 import { deriveSeed } from '../landscape/random';
 import { commandFighter, type BattleState } from './battle';
+import { fireInBattle } from './battle-fire';
 import type { CampaignLoot, CampaignMember, CampaignVillage } from './campaign-types';
 import { MissingData, villageEvent, type TickContext, type TickOut } from './campaign-tick';
 import { fightStrength } from './fight-strength';
@@ -296,7 +297,11 @@ export function raidStep(
     if (npcHome) {
       ended = true;
       leaveBattle(host);
-    } else raidTick(host, tick, ctx, out, hooks);
+    } else {
+      raidTick(host, tick, ctx, out, hooks);
+      // dům za hradbou zapalují střelci už v boji (plán 2026-12-09-house-plunder – Úloha 8)
+      fireInBattle(s, raid, host, ctx, out);
+    }
   }
   if (host.battle?.outcome === 'ongoing' || (host.battle && raid.raidDays === undefined)) {
     raidDay(s, raid, host, out);

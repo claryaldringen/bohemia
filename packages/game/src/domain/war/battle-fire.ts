@@ -1,0 +1,88 @@
+import { battleWalls, type BattleField, type BattleState, type Fighter } from './battle';
+import type { TickContext, TickOut } from './campaign-tick';
+import { arrowSpot, inBowRange } from './journey-arrows';
+import { lightBuilding } from './journey-burn';
+import { houseFood } from './journey-plunder';
+import type { BuildingTarget, JourneyRaid, JourneyState } from './journey-types';
+import type { Pos } from './march-grid';
+import { battleFieldOf } from './raid';
+import type { RaidHost } from './raid-host';
+import { withinWalls } from './wall-defense';
+
+// Zápalné šípy v boji nájezdu – dům za hradbou (groups.md – řádky 59, 60, 62; Útok na dům –
+// rozhodnutí plánu 1 a 9; plán 2026-12-09-house-plunder – Úloha 8). Dům uvnitř opevnění, které
+// v boji nemá otvor (zavřené brány, žádná mezera ani průlom), muži nevyplení – střelci skupiny
+// (útočníci s lukem – muži rodu) střílí na dům už během boje: dostanou cíl `Fighter.fireAt` a místo
+// střelby venku před hradbou (`arrowSpot`), jdou tam a na lidi mezitím nestřílí (`battle.ts` –
+// `fightStep`). Doškový dům chytne hned, jak první z nich stojí v dostřelu – bez doby a bez nového
+// čísla; shoří se vším, co v něm je (`building-fire.left`). Opevnění se otevře (průlom, brána) –
+// `fireAt` zmizí, dům se plení po boji. Jen det-math.
+
+/** Leží `pos` uvnitř obvodu opevnění bojiště, které v boji nemá otvor (`battleWalls` – `openings`)? */
+export function shutInFort(field: BattleField, b: BattleState, pos: Pos): boolean {
+  if (field.forts.length === 0) return false;
+  const walls = battleWalls(field, b);
+  return field.forts.some(
+    (bf, fi) => withinWalls(bf, pos) && (walls.openings[fi]?.length ?? 0) === 0,
+  );
+}
+
+/**
+ * Takt šípů v boji nájezdu `raid` (po taktu boje – `raidStep`): skupiny nájezdu s cílem dům vsi
+ * nájezdu, který výprava ještě nezapálila a který leží za hradbou bez otvoru (`shutInFort`). Stojí-li
+ * střelec skupiny (útočník s lukem v boji) v dostřelu domu (`inBowRange`), dům chytne
+ * (`lightBuilding` s `arrows`, `left` = zásoby domu – `houseFood`) a `fireAt` zmizí; jinak střelci
+ * bez cíle dostanou `fireAt` s místem střelby venku před hradbou (`arrowSpot` – nejblíž střelci,
+ * kam po mřížce dojde). Boj skončil, nebo dům už není za hradbou – `fireAt` zmizí. Mění stav na
+ * místě.
+ */
+export function fireInBattle(
+  s: JourneyState,
+  raid: JourneyRaid,
+  host: RaidHost,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const b = host.battle;
+  if (!b) return;
+  const targets = s.parties.filter(
+    (p) =>
+      raid.parties.includes(p.id) &&
+      p.attack?.kind === 'building' &&
+      p.attack.villageId === raid.target.villageId,
+  );
+  if (b.outcome !== 'ongoing' || targets.length === 0) {
+    for (const f of b.fighters) delete f.fireAt;
+    return;
+  }
+  const field = battleFieldOf(host, ctx);
+  const outside = (q: Pos): boolean => !field.forts.some((bf) => withinWalls(bf, q));
+  for (const p of targets) {
+    const t = p.attack as BuildingTarget;
+    const groups = new Set(s.groups.filter((g) => g.party === p.id).map((g) => g.id));
+    const archers = b.fighters.filter(
+      (f) => f.side === 'attack' && f.bow && f.state === 'fight' && groups.has(f.group),
+    );
+    const lit = (s.burns ?? []).some(
+      (x) => x.villageId === t.villageId && x.dwellingId === t.dwellingId,
+    );
+    if (lit || archers.length === 0 || !shutInFort(field, b, t.pos)) {
+      clearFire(b.fighters, t.dwellingId);
+      continue;
+    }
+    if (archers.some((f) => inBowRange(f.pos, t.pos))) {
+      lightBuilding(s, t, out, houseFood(s, t, ctx), true);
+      clearFire(b.fighters, t.dwellingId);
+      continue;
+    }
+    for (const f of archers) {
+      if (f.fireAt?.dwellingId === t.dwellingId) continue;
+      const spot = arrowSpot(field.grid, f.pos, t.pos, outside);
+      if (spot !== null) f.fireAt = { dwellingId: t.dwellingId, pos: spot };
+    }
+  }
+}
+
+function clearFire(fighters: readonly Fighter[], dwellingId: number): void {
+  for (const f of fighters) if (f.fireAt?.dwellingId === dwellingId) delete f.fireAt;
+}

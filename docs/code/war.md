@@ -789,6 +789,32 @@ clock, people?, others?)` →
   `convert-campaigns.test.ts` (druhé kolo nic, schránka a nájezd počkají, `taken`),
   `campaign-conversion.db.test.ts`, e2e `multiplayer-war.spec.ts` (worker převede tažení na pochodu).
 
+## Zápalné šípy na dům za hradbou (plán 2026-12-09-house-plunder – Úloha 8 – `battle-fire.ts`)
+
+- **Proč** (groups.md – řádky 59, 60, 62; Útok na dům – rozhodnutí plánu 1 a 9) – dům uvnitř
+  opevnění, které v boji nemá otvor, muži nevyplení; střelci skupiny ho zapálí už během boje
+  nájezdu. Doškový dům chytne hned, jak první střelec stojí v dostřelu (Martin 9. 12. 2026:
+  „Hodinové zapalování došků je píčovina“) – žádná doba ani nové číslo.
+- **Za hradbou** – `shutInFort(field, b, pos)`: bod leží uvnitř obvodu opevnění bojiště
+  (`withinWalls`) a to opevnění nemá v tomto stavu boje otvor – `battleWalls(field, b)` (`battle.ts`
+  – stěny taktu s průlomy `breachedForts`, zavřenými branami `closedGates` a zasypaným příkopem)
+  nemá `openings`. Otevřená brána, mezera nebo průlom – dům se plení až po boji.
+- **Takt** – `fireInBattle(s, raid, host, ctx, out)` v `raidStep` po `raidTick`: skupiny nájezdu
+  s cílem dům vsi nájezdu (`BuildingTarget`), který výprava ještě nezapálila (`burns`) a který je za
+  hradbou; střelci jsou útočníci s lukem v boji (`Fighter.bow` – muži rodu, stav `fight`) z hloučků
+  skupiny. Stojí-li některý v dostřelu domu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`), dům
+  chytne (`lightBuilding` – `JourneyBurn.arrows`, `building-fire` s `left` = zásoby domu
+  `houseFood`) a `fireAt` všem zmizí; jinak střelci bez cíle dostanou `Fighter.fireAt`
+  (`{ dwellingId, pos }`) s místem střelby `arrowSpot` venku před hradbou (`accept` – mimo
+  `withinWalls`). Boj skončil, dům už za hradbou není, nebo je zapálený – `fireAt` zmizí. Bez
+  střelce se nic neděje (po vyhraném boji dům vyplení, nebo – nedojdou-li – zápalné šípy mimo boj,
+  `journey-arrows.ts`).
+- **Boj** – `fightStep` (`battle.ts`): útočník s `fireAt` nemá cíl (`aim` null – na lidi nestřílí)
+  a jde na místo střelby (`approach` s klíčem `fire` – průchody a objížďky jako jinam).
+- **Testy** – `battle-fire.test.ts` (`shutInFort` – brána otevřená a zavřená, venku, bez hradby;
+  střelec s `fireAt` nestřílí a jde na místo, bez něj střílí; dům za palisádou bez brány zapálí
+  střelec ještě v boji se zásobami, bez muže rodu nikdo, vcelku = po kouscích).
+
 ## Přechod hradby v boji (hradby Ú9)
 
 fortifications.md – Obrana bez násobku 1, 4, 5; Přechod hradby. Logika v `domain/war/ladders.ts`,

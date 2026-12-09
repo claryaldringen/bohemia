@@ -2157,6 +2157,10 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   `house-plunder`. Příkaz: `verifyBuilding` – vůdce výběru k domu nedojde (`houseReachable` na
   `gridOn`) a nikdo z výběru není střelec (`isArcher`) – `no-target` s textem „Dům je za vodou
   a nikdo nemá luk.“ (kurzor – Úloha 11).
+- **Zápalné šípy – dům za hradbou v boji** (plán 2026-12-09-house-plunder – Úloha 8) – dokud boj
+  nájezdu běží, dům uvnitř opevnění bez otvoru zapalují střelci skupiny už v boji (`fireInBattle`
+  v `raidStep`, `Fighter.fireAt` – `docs/code/war.md`, Zápalné šípy na dům za hradbou); zapálený dům
+  po boji útok jen ukončí (`litDay`).
 - **Okamžitá viditelnost** (`journey-site.ts` – `journeyWrecks`, `seenWithWrecks`) – přeseknutý
   most (`bridgeCuts` `fell`) a zapálené obydlí (`burns` `litDay`, do dne po zapálení) se ve vsi
   projeví až událostí další den; pohled je bere hned: znalost mapy výpravy (`seenOnMaps`
