@@ -487,6 +487,33 @@ roste s hráči“ (Martin 8. 11. 2026) – **zatím**; posunout hranici je nov�
 - **Karavany:** ≈ 100 ročně vjede náhodnou branou a vyjede jinou, zastaví v každé vsi na trase
   ([obchod](markets.md) – Dálkové karavany).
 
+## Hranice po horách (Martin 9. 12. 2026)
+
+Martin 9. 12. 2026 se nad mapou světa zeptal „Proč je do kruhu?“ – kruh byl jen představa Clauda
+z otázky 4. 12., nikdo ho nerozhodl. Na návrh hranice po horských hřebenech jako u Čech (kotlina
+obklopená horami, brány v průsmycích): „Ano hranoci po horách“. K řekám (prameny v horách a odtok
+ven průlomy, nebo k jihu jako dnes): „Mohou pramenit v horách, ale takovou mapu nesmí nikdo
+dostat“. Kruh v sekci Hranice světa výš tím neplatí.
+
+- **Hory** (návrh Clauda): svět uzavírá pás horských map podél nepravidelné hranice. Pás je
+  široký 2–5 map (4–10 km), šířka se podél hranice mění pomalu. Tvar: vzdálenost hranice od středu
+  se se směrem mění pomalým šumem (zhruba 85–115 map), aby uvnitř zůstalo ≈ 31 000 map; bez děr
+  a ostrovů.
+- **Horskou mapu nikdo nedostane** (Martin) – žádné umístění, ves syna ani stěhování. Návrh
+  Clauda: přes hory se ani nechodí – svět se opouští jen branami jako dnes („Tam nedojde.“), takže
+  se horské mapy nemusí generovat ani kreslit.
+- **Brány = průsmyky** (jako dnes): kde stezka kostry přechází hory, je na poslední mapě pod
+  horami brána s prémiovým průsmykem; masivy průsmyku stojí na straně hor (dnes los strany).
+- **Řeky** (Martin: „Mohou pramenit v horách“): prameny jsou pod hřebeny, řeky tečou dovnitř
+  kotliny a slévají se. Ven odtékají 1–3 průlomy horami – návrh Clauda, plyne z dřívějšího „bez
+  moře a jezer“ (Martin 8. 11. a 28. 11. 2026): voda musí odtéct ven. Mapy pramenů v horách
+  i průlomy jsou horské mapy – nikdo je nedostane. Podíl map s řekou uvnitř zůstane ≈ 10–12 %
+  (přeladí se meze povodí a šířky řek). Řeky zpoza hor nepřitékají.
+- **Mění se graf kostry** – nové odvodnění; zlatý otisk kostry se přepíše (do nasazení pro testery
+  smí – Krajiny zpětně do spuštění). Uložená sídla si drží svůj výřez mapy; vývojový svět
+  `bohemia_play` se naseeduje znovu.
+- **Mapa světa** (vývojový mód) kreslí hory, průlomy a novou hranici.
+
 ## Uložení, verze vrstev a vývojová sídla
 
 - **Sídlo si pamatuje svůj výřez** (`settlement.skeleton`, JSON; null = suchá mapa) tak, jako si
