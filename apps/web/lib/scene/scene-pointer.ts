@@ -82,6 +82,15 @@ export interface PointerDeps {
   wildlife: () => VillageWildlife | null;
   /** Půdorysy hromad klád ve scéně (výběr klikem – `LogPile.pickable`). */
   logPiles: () => readonly { id: number; corners: readonly (readonly [number, number])[] }[];
+  /**
+   * Odznak lesa s ukrytými lidmi pod kurzorem (forest-garrison.ts – `badgeHit`): výběr lidí uvnitř;
+   * odznak je nad vším, má přednost.
+   */
+  forestHit: (
+    x: number,
+    y: number,
+    project: Project,
+  ) => { target: VillageTarget; distance: number } | null;
   /** Karavana kupců nebo cesty mezi vsemi pod kurzorem (travellers.ts – `pickTraveller`). */
   travellerHit: (
     x: number,
@@ -378,8 +387,12 @@ export class ScenePointer {
     const landscape = this.deps.landscape();
     const groundHeight = this.deps.groundHeight();
     const villageState = this.deps.village();
-    if (!camera || !landscape || !groundHeight || !villageState) return null;
+    if (!camera) return null;
     const project = screenProjector(this.deps.engine, this.deps.canvas, camera);
+    // odznak lesa s ukrytými lidmi (Úloha 11 plánu 2026-12-08-captives-forest-herds) – nad vším
+    const badge = this.deps.forestHit(x, y, project);
+    if (badge) return badge.target;
+    if (!landscape || !groundHeight || !villageState) return null;
     const villagers = this.deps.villagers();
     // postava, nebo spřežení a vůz (i oráč, honák a vozka u nich) – bližší průmět vyhraje
     const person = villagers?.pickHit(x, y, project) ?? null;

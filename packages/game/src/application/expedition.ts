@@ -48,6 +48,7 @@ import {
   type SurrenderOrder,
 } from '../domain/war';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
+import { forestDoorFor, forestRegionAt } from '../domain/war/forest-regions';
 import { marchBridgesOf } from '../domain/war/march-grid';
 import { takeTravelCarts } from '../domain/war/journey-carts';
 import { takeTravelFood } from '../domain/war/journey-food';
@@ -122,11 +123,28 @@ export type ExpeditionCommand =
    * Vejít do domu `dwellingId` vsi `villageId` (groups.md, řádky 41–45 – jako garrison v 0 A.D.):
    * vybraní (členové výpravy a zajatci) jdou ke dveřím, zajatci vejdou, vlastní lidé stojí venku;
    * dům musí být ve vsi výpravy a stát (`verifyHouse` – jinak `no-house`). Lidé ze vsi ve výběru
-   * zůstanou doma (návrh Clauda – do domu nejdou).
+   * zůstanou doma (návrh Clauda – do domu nejdou). Hustý les (`kind: 'forest'` – místo kliknutí
+   * `pos` na mapě `cell`; groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
+   * vybraní i s lidmi ze vsi jdou ke dveřím lesa a vejdou (`verifyForest`).
    */
-  | { kind: 'enter'; target: { villageId: string; dwellingId: number } }
-  /** Vyjít – vybraní (zajatci) vyjdou z domu na dveře (groups.md, řádky 44–45 – ungarrison). */
+  | {
+      kind: 'enter';
+      target: { villageId: string; dwellingId: number } | ForestEnterTarget;
+    }
+  /** Vyjít – vybraní vyjdou z domu (zajatci) či z lesa na dveře (groups.md, řádky 44–45 – ungarrison). */
   | { kind: 'exit' };
+
+/** Vejít do hustého lesa pod místem kliknutí `pos` na mapě `cell` (`ExpeditionCommand` – `enter`). */
+export interface ForestEnterTarget {
+  kind: 'forest';
+  cell: GridCell;
+  pos: Pos;
+}
+
+/** Cíl Vejít je les (jinak dům). */
+const isForest = (
+  target: Extract<ExpeditionCommand, { kind: 'enter' }>['target'],
+): target is ForestEnterTarget => 'kind' in target && target.kind === 'forest';
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
@@ -159,7 +177,9 @@ export type ExpeditionRefusal =
   | 'npc-led'
   | 'clash'
   /** Vejít: dům není ve vsi výpravy, nebo nestojí (shořel, zbořen). */
-  | 'no-house';
+  | 'no-house'
+  /** Vejít: pod místem kliknutí není hustý les (vykácen, jiná mřížka). */
+  | 'no-forest';
 
 /** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
 export interface ExpeditionRefused {
@@ -835,7 +855,11 @@ function chooseFor(
   }
   const busy = new Set(journey?.parties.filter((p) => p.horseWork).map((p) => p.id) ?? []);
   const partyOf = new Map(journey?.groups.map((g) => [g.id, g.party]) ?? []);
-  // Vejít a Vyjít – jen lidé výpravy, lidé ze vsi zůstanou doma (návrh Clauda)
+  // do lesa i lidé ze vsi (Úloha 10 plánu 2026-12-08-captives-forest-herds)
+  if (command.kind === 'enter' && isForest(command.target)) {
+    return { members: split.members, recruits: split.recruits };
+  }
+  // Vejít do domu a Vyjít – jen lidé výpravy, lidé ze vsi zůstanou doma (návrh Clauda)
   if (command.kind === 'enter' || command.kind === 'exit') {
     return { members: split.members, recruits: [] };
   }
@@ -892,8 +916,10 @@ async function verifyOther(
       return SURRENDER_ORDERS.includes(input.command.order) && chosen.members.length > 0
         ? null
         : 'nobody';
-    case 'enter':
-      return verifyHouse(deps, plan, input.command.target);
+    case 'enter': {
+      const { target } = input.command;
+      return isForest(target) ? verifyForest(deps, plan, target) : verifyHouse(deps, plan, target);
+    }
     case 'exit':
       return null;
     default:
@@ -944,6 +970,44 @@ async function verifyHouse(
   const state =
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
   return state?.dwellings.some((d) => d.id === target.dwellingId) ? null : 'no-house';
+}
+
+/**
+ * Vejít do hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
+ * jako „Jdi sem“ s mapou (`verifyOrder`) – někdo z výběru stojí na mapě lesa `cell` (rekruti doma,
+ * jinak `unreachable`), výprava místní mřížky ji neopustí; pod kliknutím je hustý les mřížky
+ * pochodu (`forestRegionAt` – jinak `no-forest`) a jeho dveře nejblíž kliknutí jsou dosažitelné od
+ * vůdce těch, kdo na mapě stojí (`forestDoorFor` – jinak `unreachable`). Dveře spočte znovu krok
+ * výpravy (`enterForest`).
+ */
+async function verifyForest(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  target: ForestEnterTarget,
+): Promise<ExpeditionRefusal | null> {
+  if (!validForestTarget(target)) return 'no-forest';
+  const journey = plan.situation.journey;
+  const go: JourneyOrder = { kind: 'go', pos: target.pos, cell: target.cell };
+  if (journey && leavesLocalMap(journey, go)) return 'unreachable';
+  const places = placesOf(plan).filter((p) => sameCell(p.at.cell, target.cell));
+  const leader = partyLeader(places.map((p) => p.who));
+  const from = places.find((p) => p.who === leader)?.at;
+  if (!from) return 'unreachable';
+  const grid = await gridOn(deps, plan, target.cell);
+  const forestId = forestRegionAt(grid, target.pos);
+  if (forestId === null) return 'no-forest';
+  return forestDoorFor(grid, forestId, from.pos, target.pos) === null ? 'unreachable' : null;
+}
+
+/** Mapa celá čísla a místo konečná čísla (vstup od klienta). */
+function validForestTarget(target: ForestEnterTarget): boolean {
+  const { cell, pos } = target;
+  return (
+    Number.isSafeInteger(cell?.x) &&
+    Number.isSafeInteger(cell?.y) &&
+    Number.isFinite(pos?.x) &&
+    Number.isFinite(pos?.z)
+  );
 }
 
 /** Kde stojí lidé výběru: členové u svého hloučku, rekruti doma (domov výpravy). */
@@ -1512,6 +1576,16 @@ function bodyOf(
     case 'surrender':
       return { kind: 'surrender', people, order: command.order };
     case 'enter': {
+      if (isForest(command.target)) {
+        const { cell, pos } = command.target;
+        return {
+          kind: 'enter',
+          people,
+          ...fresh,
+          ...(captives === undefined ? {} : { captives }),
+          target: { kind: 'forest', cell: { x: cell.x, y: cell.y }, pos: { x: pos.x, z: pos.z } },
+        };
+      }
       const { villageId, dwellingId } = command.target;
       return {
         kind: 'enter',

@@ -38,13 +38,14 @@ import {
   caravanAttackTarget,
   villageAttackTarget,
   edgeDirection,
+  forestEnter,
   houseClick,
   houseExits,
   orderClick,
   orderFromClick,
 } from '@/lib/scene/journey-orders';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
-import { FORBIDDEN_CURSOR, cursorBlocked } from '@/lib/scene/march-cursor';
+import { FORBIDDEN_CURSOR, marchCursor } from '@/lib/scene/march-cursor';
 import type { CaptiveRef, VillageTarget } from '@/lib/scene/village-picking';
 import {
   peopleTarget,
@@ -85,6 +86,12 @@ export const HOME_CURSOR = "url('/icons/war/alarm-return-cursor.png') 16 16, poi
  * garrison v 0 A.D.): pouta, bez popisku.
  */
 export const ENTER_CURSOR = "url('/icons/war/captive-cursor.png') 16 16, pointer";
+
+/**
+ * Kurzor Vejít do hustého lesa – nad lesem s vybranými lidmi (groups.md, řádky 44–46; Úloha 11
+ * plánu 2026-12-08-captives-forest-herds): smrky s lidmi, bez popisku.
+ */
+export const FOREST_CURSOR = "url('/icons/war/forest-cursor.png') 16 16, pointer";
 
 /**
  * Kurzor Útoku – nad člověkem skupiny rodu ve válce a při zaměřování tlačítkem Útok (plán
@@ -634,6 +641,20 @@ export function useExpeditionOrders({
         if (house?.kind === 'refuse') showError(house.text, screen);
         if (house?.kind === 'enter' && !sending.current) send(house.command, screen);
         if (house) return;
+        // vybraní lidé a pravé tlačítko na hustý les = Vejít (groups.md, řádky 44–46 – garrison
+        // v 0 A.D.); samotní zajatci jdou jako dosud
+        const forest = forestEnter({
+          people: !captivesOnly,
+          point,
+          mapSizeM: orderMapSizeM,
+          cell: orderCell,
+          grid: orderScene.marchGrid(),
+        });
+        if (forest) {
+          if (refusalRef.current !== null) showError(refusalRef.current, screen);
+          else if (!sending.current) send(forest, screen);
+          return;
+        }
         const order = orderFromClick({
           selected: true,
           point,
@@ -682,13 +703,17 @@ export function useExpeditionOrders({
           setNote((prev) => (prev?.tone === 'info' ? null : prev));
           return HOME_CURSOR;
         }
-        // místo, kam skupina nedojde (hustý les, voda, odříznutá oblast, okraj bez průchodu):
-        // kurzor zákazu, bez popisku (jen vizuální nápověda – rozkaz ověří server)
+        // vybraní lidé nad hustým lesem: kurzor Vejít; místo, kam skupina nedojde (hustý les bez
+        // lidí, voda, odříznutá oblast, okraj bez průchodu): kurzor zákazu, bez popisku (jen
+        // vizuální nápověda – rozkaz ověří server)
         const from = point ? originRef.current() : null;
         const grid = from ? orderScene.marchGrid() : null;
-        if (point && from && grid && cursorBlocked(grid, from, point, orderMapSizeM)) {
+        const people = !onlyCaptivesRef.current;
+        const cursor =
+          point && from && grid ? marchCursor(grid, from, point, orderMapSizeM, people) : null;
+        if (cursor !== null) {
           setNote((prev) => (prev?.tone === 'info' ? null : prev));
-          return FORBIDDEN_CURSOR;
+          return cursor === 'enter' ? FOREST_CURSOR : FORBIDDEN_CURSOR;
         }
         const direction = point ? edgeDirection(point, orderMapSizeM) : null;
         setNote((prev) => {

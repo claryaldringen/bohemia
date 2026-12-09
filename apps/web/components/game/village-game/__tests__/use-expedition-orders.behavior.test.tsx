@@ -17,6 +17,7 @@ vi.mock('@/app/game/actions/journey', () => ({
 
 import {
   ENTER_CURSOR,
+  FOREST_CURSOR,
   HOME_CURSOR,
   useExpeditionOrders,
   type ExpeditionOrders,
@@ -566,14 +567,30 @@ describe('useExpeditionOrders – kurzor nad místem, kam se nedá dojít', () =
     return { width, height: width, originX: -100, originZ: -100, cellM: 2.5, pace, flags };
   };
 
-  it('hustý les i louka za ním (bez spojení) mají kurzor zákazu, průchozí místo ne', () => {
+  it('louka za hustým lesem (bez spojení) má kurzor zákazu, průchozí místo ne', () => {
     const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)], {}, grid());
     // les x = 0 .. 20; start (-50, 0) u domu
-    expect(mode()?.hover({ x: 10, z: 0 }, { x: 1, y: 1 })).toBe('not-allowed');
+    expect(mode()?.hover({ x: 40, z: 0 }, { x: 1, y: 1 })).toBe('not-allowed');
     expect(mode()?.hover({ x: -20, z: 30 }, { x: 1, y: 1 })).toBe('');
     // okraj mapy: západní okraj je dosažitelný (šipka přechodu), východní za lesem ne
     expect(mode()?.hover({ x: -950, z: 0 }, { x: 1, y: 1 })).toBe('w-resize');
     expect(mode()?.hover({ x: 950, z: 0 }, { x: 1, y: 1 })).toBe('not-allowed');
+  });
+
+  it('hustý les s vybranými lidmi – kurzor Vejít, pravé tlačítko pošle enter s lesem (Úloha 11)', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)], {}, grid());
+    expect(mode()?.hover({ x: 10, z: 0 }, { x: 1, y: 1 })).toBe(FOREST_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 0 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      command: {
+        kind: 'enter',
+        target: { kind: 'forest', cell: { x: 2, y: 3 }, pos: { x: 10, z: 0 } },
+      },
+    });
   });
 
   it('nad dvorcem je s člověkem výpravy kurzor Domů, s lidmi doma ne (Martin 18. 11. 2026)', () => {

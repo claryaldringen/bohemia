@@ -671,4 +671,11 @@ describe('zajatci ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 
     const outside = sceneJourneysOf({ own: [own], visitors: [], cell: HOME, villageId: 'v1' });
     expect(outside).toHaveLength(2);
   });
+  it('hlouček ukrytý v hustém lese (Úloha 11 plánu) – ve scéně není', () => {
+    const own = view();
+    const party = own.parties[0]!;
+    party.groups.push({ ...structuredClone(party.groups[0]!), id: 1, forest: 5 });
+    const scene = sceneJourneysOf({ own: [own], visitors: [], cell: HOME, villageId: 'v1' });
+    expect(scene.map((j) => j.journeyId)).toEqual([sceneJourneyKey(own.journeyId, 0)]);
+  });
 });

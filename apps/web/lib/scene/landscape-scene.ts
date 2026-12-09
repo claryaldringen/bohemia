@@ -85,6 +85,7 @@ import {
 } from './scene-projection';
 import { SceneSelection, type DraftListener, type PersonListener } from './scene-selection';
 import { SceneWarView, type JourneyHit } from './scene-war';
+import { ForestGarrison, type ForestBadge, type ForestBadgeStat } from './forest-garrison';
 import { withoutMen } from './expedition-choreo';
 import { journeyHorseIds, withCutAxes, type SceneJourney } from './journey-riders';
 import { withWrecks, wrecksKey, type SceneWrecks } from '../journey-wrecks';
@@ -148,6 +149,9 @@ export type { ViewFootprint } from './scene-projection';
 export class LandscapeScene {
   /** Kurzor, kliknutí a výběr, pick terénu (scene-pointer.ts). */
   private readonly pointer: ScenePointer;
+  /** Odznaky lesů s ukrytými lidmi (forest-garrison.ts) – vzniknou se zemí scény. */
+  private forestGarrison: ForestGarrison | null = null;
+  private forestBadges: readonly ForestBadge[] = [];
   private readonly viewListeners = new Set<ViewListener>();
   private readonly clearedListeners = new Set<ClearedListener>();
   /** Výběr rozhraní – vybraný člověk, spřežení a vůz (scene-selection.ts). */
@@ -338,6 +342,7 @@ export class LandscapeScene {
       fightersIn: (rect, project) => this.war.fightersIn(rect, project),
       travellerHit: (x, y, project) =>
         this.groundHeight ? this.war.travellerHit(x, y, project, this.groundHeight) : null,
+      forestHit: (x, y, project) => this.forestGarrison?.hit(x, y, project) ?? null,
     });
   }
 
@@ -390,6 +395,11 @@ export class LandscapeScene {
     const ground = sceneGround(landscape);
     this.surface = ground.surface;
     this.groundHeight = ground.groundHeight;
+    this.forestGarrison?.dispose();
+    this.forestGarrison = new ForestGarrison(this.scene, ground.groundHeight, () =>
+      this.loop.requestRender(),
+    );
+    this.forestGarrison.set(this.forestBadges);
     const village = this.buildVillageRenderer(landscape, ground);
     this.buildOverlays(ground);
     await report('forest', 0.4);
@@ -790,6 +800,22 @@ export class LandscapeScene {
     this.journeyHorses = journeyHorseIds(this.villageState, list);
     // sekáči u pilíře hledí přes vodu ve směru mostu vsi scény (bridges.md – Zničení ve válce)
     this.war.setJourneys(withCutAxes(list, this.villageState?.bridges));
+  }
+
+  /**
+   * Lesy s ukrytými lidmi vlastních výprav na mapě scény (groups.md, řádky 44–46; Úloha 11 plánu
+   * 2026-12-08-captives-forest-herds): odznak s počtem u dveří, klik vybere lidi uvnitř.
+   */
+  setForestBadges(badges: readonly ForestBadge[]): void {
+    this.forestBadges = badges;
+    this.forestGarrison?.set(badges);
+  }
+
+  /** Odznaky lesů ve scéně – klíč, počet, dveře a střed na obrazovce (testovací háček). */
+  forestBadgeStats(): ForestBadgeStat[] {
+    const camera = this.rtsCamera?.camera;
+    const project = camera ? screenProjector(this.engine, this.canvas, camera) : null;
+    return this.forestGarrison?.stats(project) ?? [];
   }
 
   /**
@@ -1463,6 +1489,7 @@ export class LandscapeScene {
     this.ambient?.dispose();
     this.atmosphere.dispose();
     this.war.dispose();
+    this.forestGarrison?.dispose();
     this.rtsCamera?.dispose();
     this.perf?.dispose();
     this.scene.dispose();

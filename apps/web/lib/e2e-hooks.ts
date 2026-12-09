@@ -43,6 +43,18 @@ export interface E2EHooks {
    * Výjezdy vojvody ve scéně vsi (journey.md – Scéna vsi): muži, jak jsou nakreslení (výjezd, klíč,
    * poloha, na koni, rychlost), praporek cíle a počet dní na přesýpacích hodinách.
    */
+  /**
+   * Odznaky lesů s ukrytými lidmi ve scéně (forest-garrison.ts): klíč, počet lidí, dveře lesa
+   * a střed odznaku na obrazovce – kam kliknout.
+   */
+  forestBadges?: () => {
+    key: string;
+    people: number;
+    x: number;
+    z: number;
+    /** Střed odznaku na obrazovce (CSS px), null – mimo záběr. */
+    screen: { x: number; y: number } | null;
+  }[];
   /** Lidé karavan na mapě vsi – klíč karavany a bod (klik na karavanu – panel karavany). */
   travellerSpots?: () => { key: string; x: number; z: number }[];
   journeyScene?: () => {

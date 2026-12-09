@@ -648,11 +648,27 @@ a `seen.test.ts`), fakta a pohled v `party-presence.test.ts`, šelmy v `journey-
 - Consumes: `JourneyView.forests`, příkazy `enter` / `exit` (Úlohy 7, 10).
 - Produces: `ForestGarrisonBadge` (klik vybere lidi uvnitř), tlačítko `expedition-exit` (ikona 0 A.D. „ungarrison“ – zdroj a licence do `LICENSES.md`).
 
-- [ ] **Step 1: Failing testy:** pravé tlačítko nad hustým lesem s vybranými lidmi → `{ kind: 'enter', target: { kind: 'forest', cell, pos } }`; kurzor nad hustým lesem s lidmi = Vejít, bez lidí zákaz jako dřív; `exit` z tlačítka; odznak ukazuje součet lidí lesa; `travellers` ani cizí mapa (`ExpeditionVisitor`) ukryté nevrací.
-- [ ] **Step 2:** FAIL → implementovat (pick terénu jen přes `terrain-pick.ts`, hustý les z `LandscapeScene.marchGrid()`).
-- [ ] **Step 3:** e2e `forest-hide.spec.ts` (projekt `worker`): vybrat 3 vesničany, pravé tlačítko na hustý les → dojdou a zmizí, u lesa číslo 3, klik na číslo a Vyjít → stojí u okraje, kde vešli.
-- [ ] **Step 4:** `npm run test && npm run test:e2e`; malý snímek odznaku.
-- [ ] **Step 5:** `docs/code/web-ui.md`, `journey.md` (Ovládání); commit `feat(web): vejít do hustého lesa a vyjít`.
+- [x] **Step 1: Failing testy:** pravé tlačítko nad hustým lesem s vybranými lidmi → `{ kind: 'enter', target: { kind: 'forest', cell, pos } }`; kurzor nad hustým lesem s lidmi = Vejít, bez lidí zákaz jako dřív; `exit` z tlačítka; odznak ukazuje součet lidí lesa; `travellers` ani cizí mapa (`ExpeditionVisitor`) ukryté nevrací.
+- [x] **Step 2:** FAIL → implementovat (pick terénu jen přes `terrain-pick.ts`, hustý les z `LandscapeScene.marchGrid()`).
+- [x] **Step 3:** e2e `forest-hide.spec.ts` (projekt `worker`): vybrat 3 vesničany, pravé tlačítko na hustý les → dojdou a zmizí, u lesa číslo 3, klik na číslo a Vyjít → stojí u okraje, kde vešli.
+- [x] **Step 4:** `npm run test && npm run test:e2e`; malý snímek odznaku.
+- [x] **Step 5:** `docs/code/web-ui.md`, `journey.md` (Ovládání); commit `feat(web): vejít do hustého lesa a vyjít`.
+
+Hotovo – odchylky: pohled je `ExpeditionView.forests` a `PartyView.groups[].forest` (ne
+`JourneyView.forests`). Use-case: `ExpeditionCommand.enter` má cíl `{ kind: 'forest', cell, pos }`
+(`ForestEnterTarget`), dostanou ho i lidé ze vsi (`chooseFor`, zámek `musterExpedition`; bez výpravy
+nová výprava), `verifyForest` jako „Jdi sem“ s mapou – nový důvod `no-forest` („Tady není hustý
+les.“), nedosažitelné dveře `unreachable`. Rozkaz z kliknutí je zvláštní `forestEnter`
+(`orderFromClick` dál vrací jen `JourneyOrder`), kurzor `marchCursor` vedle `cursorBlocked`; kurzor
+Vejít je `war/forest-cursor.png` (zmenšená `war/alarm-forest.png`). Odznak `ForestGarrison`
+(`forest-garrison.ts` – obdélník s `DynamicTexture`, nad vším) místo `ForestGarrisonBadge`; klik ho
+hledá v `ScenePointer.pickTarget` (`forestHit`) a vybere vlastní lidi lesa (les jen se zajatci odznak
+nemá). Vyjít je v `ExpeditionButtons` (`expedition-exit`) s ikonou Vyjít z domu
+(`house/gate-open.png`) – nová ikona 0 A.D. nepřibyla; lidem v lese zbude jen Vyjít. `GET
+/api/travellers` výpravy nevrací vůbec (karavany, registr cest, uprchlí kupci) – test jen pro cizí
+mapu (`journey-view.test.ts`, `visitorsOf` vynechá hloučky `inside` už od Úlohy 7). Unit test
+use-casu je v `expedition-attack.test.ts` (vedle Vejít do domu), ne v novém souboru. Snímek odznaku
+se nedělal (Martin si ho prohlédne ve hře).
 
 ---
 

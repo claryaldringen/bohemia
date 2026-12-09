@@ -1,5 +1,7 @@
 import {
   firstRouteStep,
+  forestDoorFor,
+  forestRegionAt,
   GRID_STEPS,
   MARCH_FOREST,
   forestInterior,
@@ -151,4 +153,24 @@ export function cursorBlocked(grid: MarchGrid, from: Pos, point: Pos, mapSizeM: 
   return direction === null
     ? !marchReachable(grid, from, point)
     : !edgeReachable(grid, from, direction);
+}
+
+/**
+ * Kurzor vybraných lidí nad místem `point` (groups.md, řádky 44–46; Úloha 11 plánu
+ * 2026-12-08-captives-forest-herds): hustý les mimo okrajový pás s vybranými lidmi (`people`) je
+ * Vejít (`enter`), vedou-li k němu dveře dosažitelné z `from` (`forestDoorFor`), jinak zákaz;
+ * bez lidí a jinde zákaz, kam nedojdou (`cursorBlocked` – `blocked`), jinak null.
+ */
+export function marchCursor(
+  grid: MarchGrid,
+  from: Pos,
+  point: Pos,
+  mapSizeM: number,
+  people: boolean,
+): 'enter' | 'blocked' | null {
+  const forest = edgeDirection(point, mapSizeM) === null ? forestRegionAt(grid, point) : null;
+  if (people && forest !== null) {
+    return forestDoorFor(grid, forest, from, point) === null ? 'blocked' : 'enter';
+  }
+  return cursorBlocked(grid, from, point, mapSizeM) ? 'blocked' : null;
 }

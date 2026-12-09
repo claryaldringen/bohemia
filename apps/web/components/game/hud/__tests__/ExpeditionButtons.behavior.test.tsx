@@ -89,6 +89,7 @@ describe('expeditionButtons', () => {
       dismount: 'hidden',
       home: 'hidden',
       attack: 'enabled',
+      exit: 'hidden',
       loot: null,
     });
   });
@@ -100,6 +101,7 @@ describe('expeditionButtons', () => {
       dismount: 'enabled',
       home: 'enabled',
       attack: 'enabled',
+      exit: 'hidden',
       loot: null,
     });
   });
@@ -459,5 +461,58 @@ describe('Útok na ves – kořist (plán 2026-12-06-groups – Úloha B4b; Pob�
       livestock: 0,
       led: 1,
     });
+  });
+});
+
+describe('Vyjít z hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds)', () => {
+  it('lidé v lese – jen Vyjít (rozkazy uvnitř neplatí); venku Vyjít není', () => {
+    const inside = person({ rider: false, inParty: true, inForest: true });
+    expect(expeditionButtons([inside])).toMatchObject({
+      saddle: 'hidden',
+      home: 'hidden',
+      attack: 'hidden',
+      exit: 'enabled',
+    });
+    expect(expeditionButtons([person({ inParty: true })]).exit).toBe('hidden');
+  });
+
+  it('ikona brány bez slov, název v popisku; klik pošle exit', async () => {
+    const command = vi.fn();
+    await mount([person({ rider: false, inParty: true, inForest: true })], command);
+    expect(q('expedition-home')).toBeNull();
+    expect(q('expedition-exit')?.textContent).toBe('');
+    expect(q('expedition-exit')?.getAttribute('aria-label')).toBe('Vyjít');
+    act(() => q('expedition-exit')?.click());
+    expect(command).toHaveBeenCalledWith({ kind: 'exit' }, expect.objectContaining({ x: 0 }));
+  });
+
+  it('člen hloučku v lese (`PartyView.groups[].forest`) – inForest', () => {
+    const party = {
+      id: 0,
+      phase: 'out',
+      controllable: true,
+      leaderId: 7,
+      waitDaysLeft: null,
+      horseWork: null,
+      groups: [
+        { id: 3, cell: { x: 0, y: 0 }, pos: { x: 1, z: 1 }, goal: null, arrived: true, forest: 5 },
+      ],
+      people: [
+        {
+          personId: 7,
+          group: 3,
+          lord: false,
+          rider: false,
+          mounted: false,
+          horse: null,
+          horseId: null,
+          wounded: false,
+          strength: 1,
+          female: false,
+          child: false,
+        },
+      ],
+    } as Parameters<typeof expeditionPersonState>[2][number];
+    expect(expeditionPersonState(undefined, 7, [party], null)).toMatchObject({ inForest: true });
   });
 });

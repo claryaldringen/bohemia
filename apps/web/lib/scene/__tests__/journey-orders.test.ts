@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MARCH_FOREST, type MarchGrid } from '@bohemia/game';
 import {
   attackTarget,
   caravanAttackTarget,
@@ -7,6 +8,7 @@ import {
   buildingAttackTarget,
   EDGE_BAND_M,
   edgeDirection,
+  forestEnter,
   houseClick,
   houseExits,
   orderClick,
@@ -300,5 +302,42 @@ describe('Vejít a Vyjít (groups.md, řádky 41–45 – garrison v 0 A.D.)', (
       { villageId: 'v2', captives: [{ villageId: 'vk', personId: 5 }] },
     ]);
     expect(houseExits(views, 'v1', 9)).toEqual([]);
+  });
+});
+
+describe('Vejít do hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds)', () => {
+  /** Mapa 200 × 200 m, buňka 2,5 m; sloupce 30–40 (x −25 až 0 m) jsou hustý les. */
+  function woods(): MarchGrid {
+    const width = 80;
+    const pace = new Float32Array(width * width).fill(1);
+    const flags = new Uint16Array(width * width);
+    for (let j = 0; j < width; j++) {
+      for (let i = 30; i <= 40; i++) {
+        pace[j * width + i] = 0;
+        flags[j * width + i] = MARCH_FOREST;
+      }
+    }
+    return { width, height: width, originX: -100, originZ: -100, cellM: 2.5, pace, flags };
+  }
+  const grid = woods();
+  const enter = (
+    point: { x: number; z: number } | null,
+    people = true,
+    g: MarchGrid | null = grid,
+  ) => forestEnter({ people, point, mapSizeM: 200, cell, grid: g });
+
+  it('pravé tlačítko vybraných lidí nad hustým lesem – Vejít s mapou a místem kliknutí', () => {
+    expect(enter({ x: -12, z: 3 })).toEqual({
+      kind: 'enter',
+      target: { kind: 'forest', cell: { x: 3, y: -2 }, pos: { x: -12, z: 3 } },
+    });
+  });
+
+  it('bez lidí, mimo les, mimo terén, v okrajovém pásu a bez mřížky – null (rozkaz jako dosud)', () => {
+    expect(enter({ x: -12, z: 3 }, false)).toBeNull();
+    expect(enter({ x: 40, z: 3 })).toBeNull();
+    expect(enter(null)).toBeNull();
+    expect(enter({ x: -12, z: 95 })).toBeNull();
+    expect(enter({ x: -12, z: 3 }, true, null)).toBeNull();
   });
 });

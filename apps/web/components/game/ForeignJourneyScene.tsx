@@ -16,6 +16,7 @@ import {
 } from '@/lib/journey-view';
 import { decodeLandscape, type LandscapeTransfer } from '@/lib/landscape-transfer';
 import type { ForeignMap } from '@/lib/foreign-map';
+import { forestBadgesOf } from '@/lib/scene/forest-garrison';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { axesKey, withTrailContinuations } from '@/lib/trail-view';
 import { useForeignTrails } from '@/hooks/use-foreign-trails';
@@ -173,6 +174,15 @@ export function ForeignJourneyScene({
   useEffect(() => {
     scene?.setJourneys(journeys);
   }, [scene, journeys]);
+  // lidé ukrytí v hustém lese na této mapě – odznak s počtem u dveří (Úloha 11 plánu
+  // 2026-12-08-captives-forest-herds)
+  const badges = useMemo(
+    () => forestBadgesOf(expeditions, cell, villageId),
+    [expeditions, cell, villageId],
+  );
+  useEffect(() => {
+    scene?.setForestBadges(badges);
+  }, [scene, badges]);
   useEffect(() => {
     scene?.setFriendlyMap(friendly);
   }, [scene, friendly]);

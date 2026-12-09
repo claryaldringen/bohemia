@@ -18,6 +18,7 @@ import {
   type Pos,
 } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
+import { WOODS_CLICK, woodsMap } from '../../domain/war/__tests__/forest-fixtures';
 import {
   commandParty,
   musterExpedition,
@@ -770,5 +771,105 @@ describe('zajatci v domě – Vejít a Vyjít (groups.md, řádky 41–45)', () 
     expect(intentBodies(w).slice(before)).toEqual([
       { kind: 'exit', people: [], captives: [BROD_20] },
     ]);
+  });
+});
+
+describe('hustý les – Vejít (groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds)', () => {
+  /** Mapa výpravy s hustým lesem západně od vsi (`woodsMap` – klik `WOODS_CLICK`). */
+  function withWoods(w: World, map: CampaignMap = woodsMap()): void {
+    w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
+  }
+  const forest = (pos: Pos): ExpeditionCommand => ({
+    kind: 'enter',
+    target: { kind: 'forest', cell: { ...ORIGIN }, pos },
+  });
+
+  it('členové výpravy – záměr enter s lesem', async () => {
+    const w = await setup();
+    withWoods(w);
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], forest(WOODS_CLICK)))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    expect(intentBodies(w).slice(before)).toEqual([
+      {
+        kind: 'enter',
+        people: [20, 22],
+        target: { kind: 'forest', cell: ORIGIN, pos: WOODS_CLICK },
+      },
+    ]);
+  });
+
+  it('s lidmi ze vsi – commandParty chce zámek, musterExpedition pošle i je', async () => {
+    const w = await setup();
+    withWoods(w);
+    const before = w.journeys.intents.length;
+    const input = attackInput(w, [12, 20, 22], forest(WOODS_CLICK));
+    expect(await commandParty(w.deps, input)).toEqual({ ok: false, reason: 'recruits' });
+    expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    const [body] = intentBodies(w).slice(before) as Record<string, unknown>[];
+    expect(body).toMatchObject({
+      kind: 'enter',
+      people: [20, 22],
+      target: { kind: 'forest', cell: ORIGIN, pos: WOODS_CLICK },
+    });
+    expect((body!.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId)).toEqual([
+      12,
+    ]);
+    expect(body).not.toHaveProperty('home');
+  });
+
+  it('jen lidé ze vsi bez výpravy – nová výprava a záměr enter jejích lidí', async () => {
+    const w = await setup();
+    withWoods(w);
+    // výprava jny-1 skončila – lidé 20 a 22 jsou doma
+    w.journeys.rows.delete('jny-1');
+    w.villages.edit(w.homeId, (state) => {
+      for (const p of state.people) delete p.away;
+    });
+    const result = await musterExpedition(w.deps, attackInput(w, [20, 22], forest(WOODS_CLICK)));
+    expect(result).toEqual({ ok: true, journeyId: 'jny-2' });
+    const last = intentBodies(w).at(-1);
+    expect(last).toEqual({
+      kind: 'enter',
+      people: [20, 22],
+      target: { kind: 'forest', cell: ORIGIN, pos: WOODS_CLICK },
+    });
+  });
+
+  it('klik mimo hustý les – no-forest, nic se nezapíše', async () => {
+    const w = await setup();
+    withWoods(w);
+    const before = w.journeys.intents.length;
+    const meadow = forest({ x: 200, z: 200 });
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], meadow))).toEqual({
+      ok: false,
+      reason: 'no-forest',
+    });
+    expect(w.journeys.intents.length).toBe(before);
+  });
+
+  it('les na mapě, kde nikdo z výběru nestojí – unreachable', async () => {
+    const w = await setup();
+    withWoods(w);
+    const far: ExpeditionCommand = {
+      kind: 'enter',
+      target: { kind: 'forest', cell: { x: 3, y: 0 }, pos: WOODS_CLICK },
+    };
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], far))).toEqual({
+      ok: false,
+      reason: 'unreachable',
+    });
+  });
+
+  it('Vyjít – záměr exit vybraným lidem', async () => {
+    const w = await setup();
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], { kind: 'exit' }))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    expect(intentBodies(w).slice(before)).toEqual([{ kind: 'exit', people: [20, 22] }]);
   });
 });

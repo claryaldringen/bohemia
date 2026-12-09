@@ -271,4 +271,22 @@ describe('parseExpeditionInput', () => {
       expect(parseExpeditionInput(input({ command }))).toBeNull();
     }
   });
+  it('Vejít do hustého lesa (Úloha 11 plánu 2026-12-08-captives-forest-herds): mapa a místo; jinak null', () => {
+    const enter = {
+      kind: 'enter',
+      target: { kind: 'forest', cell: { x: 2, y: -1 }, pos: { x: -40.5, z: 12 } },
+    };
+    expect(parseExpeditionInput(input({ command: enter }))?.command).toEqual(enter);
+    for (const target of [
+      { kind: 'forest', cell: { x: 2, y: -1 } },
+      { kind: 'forest', cell: { x: 2.5, y: -1 }, pos: { x: 0, z: 0 } },
+      { kind: 'forest', cell: { x: 2, y: -1 }, pos: { x: Number.NaN, z: 0 } },
+      { kind: 'forest', cell: { x: 2, y: -1 }, pos: { x: 0, z: 0, y: 1 } },
+      { kind: 'forest', cell: { x: 2, y: -1, z: 0 }, pos: { x: 0, z: 0 } },
+      { kind: 'forest', cell: { x: 2, y: -1 }, pos: { x: 0, z: 0 }, villageId: 'v-1' },
+      { kind: 'lake', cell: { x: 2, y: -1 }, pos: { x: 0, z: 0 } },
+    ]) {
+      expect(parseExpeditionInput(input({ command: { kind: 'enter', target } }))).toBeNull();
+    }
+  });
 });

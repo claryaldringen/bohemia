@@ -273,6 +273,24 @@ describe('expeditionVisitorsOnCell (plán 2026-12-06-groups – Úloha A4)', () 
     expect(await expeditionVisitorsOnCell(near.deps, { playerId: 'pc', cell: EMPTY })).toEqual([]);
   });
 
+  it('skupina ukrytá v hustém lese (Úloha 11 plánu 2026-12-08-captives-forest-herds) – cizí mapa ji nevrací', async () => {
+    const w = await onEmptyMap({ x: 100, z: 0 });
+    patch(w.journeys, w.id, (s) => {
+      s.groups[0]!.inside = {
+        kind: 'forest',
+        cell: { ...EMPTY },
+        forestId: 7,
+        door: { x: 40, z: 0 },
+        enteredTick: 0,
+      };
+    });
+    const seen = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });
+    expect(foreign(seen)).toEqual([]);
+    // ani hráč ji jako skupinu nedostane – ukrytou ukazuje odznak lesa (`ExpeditionView.forests`)
+    const mine = await expeditionVisitorsOnCell(w.deps, { playerId: 'pa', cell: EMPTY });
+    expect(mine.filter((v) => v.own)).toEqual([]);
+  });
+
   it('atWar – rod skupiny je ve válce s rodem hráče; v míru false', async () => {
     const w = await onEmptyMap({ x: 100, z: 0 });
     const peace = await expeditionVisitorsOnCell(w.deps, { playerId: 'pb', cell: EMPTY });

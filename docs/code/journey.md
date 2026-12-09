@@ -881,6 +881,13 @@ mapSizeM, cell })` (čistá funkce) – bez vybraných lidí nebo mimo terén nu
   na druhé straně ověří server). Odkud skupina vyráží: vybraná skupina na mapě scény (`group.pos`),
   jinak obydlí prvního z vybraných doma (`dwellingPoint`); jinde nápověda není. Jen vizuální
   nápověda – rozkaz dál ověřuje server.
+- **Hustý les – Vejít** (Úloha 11 plánu 2026-12-08-captives-forest-herds): s vybranými lidmi (ne
+  samotnými zajatci) je nad hustým lesem mřížky kurzoru mimo okrajový pás kurzor Vejít
+  (`marchCursor` → `enter`, `FOREST_CURSOR` – `war/forest-cursor.png`, 32 px), vedou-li k lesu dveře
+  dosažitelné z místa výběru (`forestDoorFor`), jinak zákaz; bez lidí zákaz jako dřív (`blocked` –
+  `cursorBlocked`). Pravé tlačítko tam pošle `enter` s lesem (`forestEnter` v `journey-orders.ts`
+  – `forestRegionAt` na `LandscapeScene.marchGrid()`); důvod lidí (`refusal`) u kurzoru jako
+  u rozkazu. Odznak lesa a Vyjít – `web-ui.md` – Hustý les ve scéně.
 - **Kurzor Domů** – nad dvorcem vsi scény (`SceneVillage.manorArea` z `manorArea`,
   `LandscapeScene.manorArea()`) s někým z vybraných ve výpravě jejich vsi je kurzor `HOME_CURSOR`
   (ikona Domů `war/alarm-return-cursor.png`, 32 px) – jen ve scéně vsi, ne na cizí mapě; přednost
@@ -2638,13 +2645,24 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   a pošle domů den po odchodu nepřítele – Varování vsí před skupinou.
 - **Pohled** – `ExpeditionView.forests` (`forestViews`; jen hráči výpravy): mapa, les, dveře
   prvního hloučku, živí lidé uvnitř (i zajatci) a kusy stáda; `PartyView.groups[].forest` – id
-  lesa hloučku (scéna ho nekreslí). Use-case (`ExpeditionCommand.enter` s lesem) a web patří
-  Úloze 11.
+  lesa hloučku (scéna ho nekreslí).
+- **Use-case** (Úloha 11) – `ExpeditionCommand` `enter { target: { kind: 'forest', cell, pos } }`
+  (`ForestEnterTarget`, `isForest` v `expedition.ts`): dostanou ho členové výpravy i lidé ze vsi
+  (`chooseFor` – s nimi přes zámek `musterExpedition`, bez výpravy nová výprava a záměr jejím lidem;
+  zajatci jako u domu). `verifyForest` – jako „Jdi sem“ s mapou: někdo z výběru stojí na mapě
+  lesa (rekruti doma; jinak `unreachable`), místní mřížku neopustí (`leavesLocalMap`), pod kliknutím
+  je hustý les mřížky dne vsi (`gridOn` – `forestRegionAt`; jinak `no-forest` – „Tady není hustý
+  les.“), dveře nejblíž kliknutí dosažitelné od vůdce těch na mapě (`forestDoorFor`; jinak
+  `unreachable`); špatný vstup `no-forest`. Záměr `enter` s `recruits` (a `home` lidí jiné vsi)
+  a `target: { kind: 'forest', cell, pos }`; dveře spočte znovu krok výpravy. `exit` vybraným lidem
+  beze změny. Web – `web-ui.md` – Hustý les ve scéně.
 - **Testy** – `war/__tests__/forest-regions.test.ts` (oblasti, dveře, řeka, výstup),
   `journey-inside.test.ts` (Vejít do lesa a Vyjít – i se zásobami, nečekají, 200 lidí, klik mimo
   les, nevidí ven, vcelku = po kouscích, vykácený les, cíl odjinud, zajatci bez svých lidí),
   `journey-predators.test.ts` (ukryté šelmy nenapadnou), `application/__tests__/party-presence.test.ts`
-  (fakta a `forestViews`); fixtury `war/__tests__/forest-fixtures.ts`.
+  (fakta a `forestViews`); fixtury `war/__tests__/forest-fixtures.ts`; use-case
+  `expedition-attack.test.ts` (hustý les – členové, lidé ze vsi, nová výprava, klik mimo les, mapa
+  bez lidí výběru, Vyjít), `journey-view.test.ts` (ukrytou skupinu cizí mapa nevrací).
 
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 

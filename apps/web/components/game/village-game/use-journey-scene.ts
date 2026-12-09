@@ -15,6 +15,7 @@ import {
 } from '@/lib/journey-view';
 import { fightWarOf } from '@/lib/war-scene-view';
 import { wrecksOf } from '@/lib/journey-wrecks';
+import { forestBadgesOf } from '@/lib/scene/forest-garrison';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import type { SceneJourney } from '@/lib/scene/journey-riders';
 
@@ -44,6 +45,13 @@ export function useJourneyScene({
   useEffect(() => {
     scene?.setJourneys(journeys);
   }, [scene, journeys]);
+  // lidé ukrytí v hustém lese – odznak s počtem u dveří (Úloha 11 plánu
+  // 2026-12-08-captives-forest-herds)
+  const badges = useMemo(() => forestBadgesOf(own, cell, villageId), [own, cell, villageId]);
+  useEffect(() => {
+    scene?.setForestBadges(badges);
+  }, [scene, badges]);
+  useEffect(() => () => scene?.setForestBadges([]), [scene]);
   // most padl, obydlí hoří – hned z výprav, ne až ves dostane událost (groups.md 31–35)
   useEffect(() => {
     scene?.setJourneyWrecks(villageId === null ? null : wrecksOf(visitors));
@@ -88,9 +96,11 @@ export function useJourneyScene({
     if (!scene) return;
     setE2EHook('journeyScene', journeySceneHook(scene));
     setE2EHook('travellerSpots', () => scene.travellerSpots());
+    setE2EHook('forestBadges', () => scene.forestBadgeStats());
     return () => {
       setE2EHook('journeyScene', undefined);
       setE2EHook('travellerSpots', undefined);
+      setE2EHook('forestBadges', undefined);
     };
   }, [scene]);
 

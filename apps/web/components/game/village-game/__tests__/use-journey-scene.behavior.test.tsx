@@ -22,6 +22,7 @@ const scene = {
   setHunt,
   setJourneyFight: vi.fn(),
   setTravellers: vi.fn(),
+  setForestBadges: vi.fn(),
   journeyStats: vi.fn(),
 } as unknown as LandscapeScene;
 let root: Root;

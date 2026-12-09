@@ -4,10 +4,11 @@ import type {
   ExpeditionCommand,
   GridCell,
   JourneyOrder,
+  MarchGrid,
   PersonRef,
   Pos,
 } from '@bohemia/game';
-import { GRID_STEPS } from '@bohemia/game';
+import { GRID_STEPS, forestRegionAt } from '@bohemia/game';
 import { HOUSE_FOREIGN, HOUSE_GONE } from '../journey-view';
 import type { JourneyHit } from './scene-war';
 import type { VillageTarget } from './village-picking';
@@ -53,6 +54,35 @@ export function orderFromClick(input: {
   }
   const step = GRID_STEPS[direction];
   return { kind: 'cross', cell: { x: input.cell.x + step.x, y: input.cell.y + step.y } };
+}
+
+/**
+ * Pravé tlačítko vybraných lidí nad hustým lesem (groups.md, řádky 44–46 – garrison v 0 A.D.;
+ * Úloha 11 plánu 2026-12-08-captives-forest-herds): bod v hustém lese mřížky pochodu scény `grid`
+ * (`forestRegionAt` – `LandscapeScene.marchGrid()`) mimo okrajový pás je Vejít do lesa na mapě
+ * `cell` s místem kliknutí (dveře nejblíž kliknutí vybere server). Bez vybraných lidí (`people`),
+ * mimo terén, mimo les nebo bez mřížky null – rozkaz jako dosud.
+ */
+export function forestEnter(input: {
+  people: boolean;
+  point: Pos | null;
+  mapSizeM: number;
+  cell: GridCell;
+  grid: MarchGrid | null;
+}): Extract<ExpeditionCommand, { kind: 'enter' }> | null {
+  const { point, grid } = input;
+  if (!input.people || point === null || grid === null) return null;
+  if (edgeDirection(point, input.mapSizeM) !== null || forestRegionAt(grid, point) === null) {
+    return null;
+  }
+  return {
+    kind: 'enter',
+    target: {
+      kind: 'forest',
+      cell: { x: input.cell.x, y: input.cell.y },
+      pos: { x: point.x, z: point.z },
+    },
+  };
 }
 
 /** Co udělat s pravým kliknutím vybraných lidí. */

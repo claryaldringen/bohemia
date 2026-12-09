@@ -137,12 +137,14 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
 
 /**
  * Vejít do domu (groups.md, řádky 41–45): `{ kind: 'enter', target: { villageId, dwellingId } }` –
- * id vsi neprázdný řetězec (nejvýš 64 znaků), obydlí nezáporné celé číslo, nic navíc; jinak null.
- * Zda dům patří vsi výpravy a stojí, ověří use-case (`no-house`).
+ * id vsi neprázdný řetězec (nejvýš 64 znaků), obydlí nezáporné celé číslo, nic navíc; nebo do
+ * hustého lesa (`parseForest`); jinak null. Zda dům patří vsi výpravy a stojí, ověří use-case
+ * (`no-house`), les také (`no-forest`).
  */
 function parseEnter(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target } = value;
   if (Object.keys(value).length !== 2 || !isRecord(target)) return null;
+  if ('kind' in target) return parseForest(target);
   const { villageId, dwellingId } = target;
   if (Object.keys(target).length !== 2 || typeof villageId !== 'string') return null;
   if (villageId.length === 0 || villageId.length > 64) return null;
@@ -151,9 +153,32 @@ function parseEnter(value: Record<string, unknown>): ExpeditionCommand | null {
 }
 
 /**
+ * Vejít do hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
+ * `{ kind: 'forest', cell: { x, y }, pos: { x, z } }` – mapa celá čísla, místo kliknutí konečná
+ * čísla, nic navíc; jinak null.
+ */
+function parseForest(target: Record<string, unknown>): ExpeditionCommand | null {
+  const { kind, cell, pos } = target;
+  if (kind !== 'forest' || Object.keys(target).length !== 3) return null;
+  if (!isRecord(cell) || Object.keys(cell).length !== 2) return null;
+  if (!isRecord(pos) || Object.keys(pos).length !== 2) return null;
+  if (!Number.isSafeInteger(cell.x) || !Number.isSafeInteger(cell.y)) return null;
+  if (typeof pos.x !== 'number' || typeof pos.z !== 'number') return null;
+  if (!Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return null;
+  return {
+    kind: 'enter',
+    target: {
+      kind: 'forest',
+      cell: { x: cell.x as number, y: cell.y as number },
+      pos: { x: pos.x, z: pos.z },
+    },
+  };
+}
+
+/**
  * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
  * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
- * skupinu nebo ves (`parseAttack`), Vejít do domu (`parseEnter`) a Vyjít; jinak null. Pobít / Odvést / Nechat zrušeno (groups.md,
+ * skupinu nebo ves (`parseAttack`), Vejít do domu či lesa (`parseEnter`) a Vyjít; jinak null. Pobít / Odvést / Nechat zrušeno (groups.md,
  * řádek 39 – vzdaný je zajatec).
  */
 function parseCommand(value: unknown): ExpeditionCommand | null {

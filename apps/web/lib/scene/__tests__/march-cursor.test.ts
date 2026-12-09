@@ -19,6 +19,7 @@ import {
   cursorRoads,
   cursorWater,
   edgeReachable,
+  marchCursor,
   roadsKey,
   waterKey,
 } from '../march-cursor';
@@ -197,5 +198,26 @@ describe('most a povodeň v mřížce kurzoru (plán mostů – Úloha 17)', () 
     const mid = marchCellAt(flooded, { x: 10, z: 0 });
     expect(flooded.flags[mid]! & MARCH_BRIDGE).toBe(MARCH_BRIDGE);
     expect(flooded.pace[mid]).toBeGreaterThan(0);
+  });
+});
+
+describe('marchCursor – Vejít do hustého lesa (Úloha 11 plánu 2026-12-08-captives-forest-herds)', () => {
+  it('nad hustým lesem s vybranými lidmi Vejít, bez lidí zákaz jako dřív', () => {
+    const grid = gridWith([30, 31, 32]);
+    const from = { x: 50, z: 0 };
+    expect(marchCursor(grid, from, { x: -22, z: 0 }, 200, true)).toBe('enter');
+    expect(marchCursor(grid, from, { x: -22, z: 0 }, 200, false)).toBe('blocked');
+  });
+
+  it('les, ke kterému nevedou dosažitelné dveře, je zákaz; louka bez zákazu', () => {
+    // lesy ve sloupcích 30–32, 50–52 a 70–72; skupina stojí mezi prvními dvěma – ke třetímu
+    // (za druhým) nedojde
+    const grid = gridWith([30, 31, 32, 50, 51, 52, 70, 71, 72]);
+    const from = { x: 0, z: 0 };
+    expect(marchCursor(grid, from, { x: -22, z: 0 }, 200, true)).toBe('enter');
+    expect(marchCursor(grid, from, { x: 28, z: 0 }, 200, true)).toBe('enter');
+    expect(marchCursor(grid, from, { x: 77, z: 0 }, 200, true)).toBe('blocked');
+    expect(marchCursor(grid, from, { x: 10, z: 0 }, 200, true)).toBeNull();
+    expect(marchCursor(grid, from, { x: 60, z: 0 }, 200, true)).toBe('blocked');
   });
 });

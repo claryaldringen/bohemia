@@ -112,6 +112,8 @@ export function nextKnownCell(
 /** Důvody u kurzoru při Vejít do domu (groups.md, řádky 41–45): dům nestojí, cizí dům. */
 export const HOUSE_GONE = 'Dům nestojí.';
 export const HOUSE_FOREIGN = 'Cizí dům.';
+/** Důvod u kurzoru při Vejít do lesa: pod kliknutím už hustý les není (vykácen). */
+export const FOREST_GONE = 'Tady není hustý les.';
 
 /** Důvod odmítnutí příkazu výpravě (`refused` = rozkaz, který nedává smysl). */
 export type ExpeditionReason = ExpeditionRefusal | 'refused';
@@ -159,6 +161,9 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
     // Vejít do domu (groups.md, řádky 41–45) – dům mezitím shořel, nebo není ve vsi výpravy
     case 'no-house':
       return HOUSE_GONE;
+    // Vejít do hustého lesa (Úloha 11 plánu 2026-12-08-captives-forest-herds) – les mezitím vykácen
+    case 'no-forest':
+      return FOREST_GONE;
     case 'no-village':
     case 'nobody':
     case 'refused':
@@ -440,6 +445,9 @@ export function sceneJourneysOf(input: {
         done.add(key);
         // hlouček zajatců v domě (groups.md, řádky 41–45) – ve scéně není, ukáže ho panel domu
         if (party.captives?.some((c) => c.group === g.id && c.inside !== undefined)) continue;
+        // hlouček ukrytý v hustém lese (groups.md, řádky 44–46) – ve scéně není, u dveří lesa je
+        // odznak s počtem (`forest-garrison.ts`)
+        if (g.forest !== undefined) continue;
         const goal = g.goal;
         out.push({
           journeyId: key,

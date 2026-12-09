@@ -45,6 +45,11 @@ export interface ExpeditionPersonState {
    * jen Jdi a Domů – Osedlat, Stráž ani Útok nemá; chybí – vlastní člověk.
    */
   captive?: true;
+  /**
+   * Je ukrytý v hustém lese (`PartyView.groups[].forest` – groups.md, řádky 44–46; Úloha 11 plánu
+   * 2026-12-08-captives-forest-herds): uvnitř rozkazy neplatí, jen Vyjít; chybí – venku.
+   */
+  inForest?: true;
 }
 
 /** Důvod zašedlého Osedlat a Sesednout u útočníka v souboji se zvěří. */
@@ -59,6 +64,8 @@ export interface ExpeditionButtonStates {
   home: ButtonState;
   /** Útok (plán 2026-12-06-groups – Úloha A4); jen zajatci – skrytý. */
   attack: ButtonState;
+  /** Vyjít z hustého lesa – je-li někdo z vybraných v lese (`inForest`); jinak skryté. */
+  exit: ButtonState;
   /** Kořist skupin vybraných – součet za skupiny (`PartyRaidView`); null – nic nenesou. */
   loot: RaidLoot | null;
 }
@@ -99,11 +106,15 @@ export interface AttackAim {
  * Stavy tlačítek pro vybrané lidi. Osedlat – je-li vybraný jezdec, který nesedí na koni (zašedlé,
  * když všichni takoví jsou mimo domovskou mapu a kůň je v ohradě, nebo jejich skupina právě sedlá);
  * Sesednout – sedí-li někdo na koni; Domů – je-li někdo ve skupině; Útok u každého člověka (doma,
- * ve skupině i v cizím boji – obránce řídí své lidi jako útočník, Úloha B6).
+ * ve skupině i v cizím boji – obránce řídí své lidi jako útočník, Úloha B6). Lidé v hustém lese
+ * mají jen Vyjít (`exit`).
  */
 export function expeditionButtons(
-  people: readonly ExpeditionPersonState[],
+  chosen: readonly ExpeditionPersonState[],
 ): ExpeditionButtonStates {
+  // lidé v hustém lese mají jen Vyjít – ostatní tlačítka podle lidí venku
+  const people = chosen.filter((p) => p.inForest !== true);
+  const exit: ButtonState = people.length < chosen.length ? 'enabled' : 'hidden';
   const unmounted = people.filter((p) => p.rider && !p.mounted);
   let saddle: ButtonState = 'hidden';
   if (unmounted.length > 0) {
@@ -125,6 +136,7 @@ export function expeditionButtons(
     dismount,
     home: people.some((p) => p.inParty) ? 'enabled' : 'hidden',
     attack,
+    exit,
     ...raidStates(people),
   };
 }
@@ -158,6 +170,7 @@ export function expeditionPersonState(
       striking: strikers.includes(id),
       ...(party.engaged ? { engaged: true } : {}),
       ...(party.raid ? { raid: { ...party.raid, party: party.id } } : {}),
+      ...(group?.forest === undefined ? {} : { inForest: true as const }),
     };
   }
   if (!person?.expedition || person.expedition.inParty) return null;

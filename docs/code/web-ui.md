@@ -1384,6 +1384,41 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   dál Útok na ves (nájezd začne válku); pravé tlačítko na obydlí za války také, na most „Jdi sem“. Ostatní stavby vsi (ohrada, palisáda, kostel…) zůstávají Útokem na ves.
   Upozornění vsi „Nepřítel přesekal most“ a „Nepřítel zapálil dům“ (`village-notices.ts`).
 
+## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)
+
+Spec: groups.md, řádky 44–46 (les jako budova – garrison v 0 A.D.); jádro – journey.md – Budova –
+dům a les, Hustý les.
+
+- **Vejít** – vybraní lidé (i lidé ze vsi) a pravé tlačítko nad hustým lesem: `forestEnter`
+  (`journey-orders.ts`) → záměr `enter` s `target: { kind: 'forest', cell, pos }` (`inputOf`
+  v `use-expedition-orders.ts` ho předá beze změny; `parseExpeditionInput` – `parseForest`: mapa
+  celá čísla, místo konečná čísla, nic navíc). Kurzor Vejít `FOREST_CURSOR` (`marchCursor`
+  v `march-cursor.ts`, journey.md – Ovládání). Odmítnutí `no-forest` – „Tady není hustý les.“
+  (`FOREST_GONE`, `expeditionReason`).
+- **Ukrytí ve scéně nejsou** – `sceneJourneysOf` vynechá hlouček s `PartyView.groups[].forest`.
+  U dveří lesa (`ExpeditionView.forests`) stojí odznak: `forestBadgesOf(views, cell,
+sceneVillageId)` – jeden na les výpravy na mapě scény, počet `ForestView.people`, výběr vlastních
+  lidí hloučků v tom lese (`peopleTarget` – lidé jiné vsi s její vsí; les jen se zajatci odznak
+  nemá). `ForestGarrison` (Babylon, moduly po jednom): obdélník natočený ke kameře (`CreatePlane`,
+  `BILLBOARDMODE_ALL`) 8 × 4 m, 6 m nad zemí u dveří, `DynamicTexture` s ikonou lesa
+  (`war/forest.png`) a číslem na tmavém štítku, bez světla a mlhy, skupina kreslení 2 s čistou
+  hloubkou (stromy ho nezakryjí); změna počtu překreslí texturu, každá změna `requestRender`.
+  `LandscapeScene.setForestBadges` (vznikne se zemí scény), volá ho `useJourneyScene` (ves)
+  i `ForeignJourneyScene` (cizí mapa).
+- **Klik na odznak** – `ScenePointer.pickTarget` napřed `forestHit` (`badgeHit`: střed odznaku
+  v průmětu, poloměr podle jeho výšky na obrazovce, nejméně 16 px) – výběr lidí uvnitř.
+- **Vyjít** – `ExpeditionPersonState.inForest` (`expeditionPersonState` – hlouček s `forest`):
+  lidé v lese mají v `ExpeditionButtons` jen Vyjít (`expedition-exit`, ikona otevřené brány
+  `house/gate-open.png` jako Vyjít z domu, slovo jen v popisku) → `exit` vybraným; ostatní tlačítka
+  podle lidí venku (`expeditionButtons`).
+- **Kdo ukryté nevidí** – cizí mapa (`ExpeditionVisitor` – `visitorsOf` vynechá hloučky `inside`,
+  test v `journey-view.test.ts`); `GET /api/travellers` výpravy nevrací vůbec (karavany, nohy
+  registru cest a uprchlí kupci).
+- **Testy** – `journey-orders.test.ts`, `march-cursor.test.ts`, `expedition-input.test.ts`,
+  `forest-garrison.test.ts`, `journey-scene.test.ts`, `ExpeditionButtons.behavior.test.tsx`; e2e
+  `forest-hide.spec.ts` (projekt `worker`; háček `forestBadges` – klíč, počet, dveře a střed na
+  obrazovce).
+
 ## Kdo jde mapou vsi – `GET /api/travellers` (`hooks/use-travellers.ts`)
 
 `GET /api/travellers?village=<id>` → `{ travellers: TravellerOnCell[] }`

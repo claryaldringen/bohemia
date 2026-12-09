@@ -21,14 +21,17 @@ const ICONS = {
   saddle: '/icons/expedition/saddle.png',
   dismount: '/icons/expedition/dismount.png',
   home: '/icons/war/alarm-return.png',
+  // Vyjít z hustého lesa – otevřená brána jako Vyjít z domu (groups.md, řádky 44–45 – ungarrison)
+  exit: '/icons/house/gate-open.png',
 } as const;
 
-const LABELS = { saddle: 'Osedlat', dismount: 'Sesednout', home: 'Domů' } as const;
+const LABELS = { saddle: 'Osedlat', dismount: 'Sesednout', home: 'Domů', exit: 'Vyjít' } as const;
 
 const COMMANDS: Record<keyof typeof ICONS, ExpeditionCommand> = {
   saddle: { kind: 'saddle' },
   dismount: { kind: 'dismount' },
   home: { kind: 'order', order: { kind: 'home' } },
+  exit: { kind: 'exit' },
 };
 
 /** Útok (Martin 6. 12. 2026: „Dalším tláčítkem u každého člověka by měl být útok“). */
@@ -183,7 +186,8 @@ function PatrolGuide({
 }
 
 /**
- * Osedlat, Sesednout a Domů pro vybrané lidi (expeditions.md – Co hráč vidí), hned vedle Domů
+ * Osedlat, Sesednout a Domů pro vybrané lidi (expeditions.md – Co hráč vidí), Vyjít lidem
+ * v hustém lese (Úloha 11 plánu 2026-12-08-captives-forest-herds), hned vedle Domů
  * rozcestník Stráž, stojí-li jejich skupina (`patrol` – patrols.md, Rozhraní hlídky), a Útok
  * (`attack` – zaměřování, plán 2026-12-06-groups – Úloha A4). Jako v 0 A.D.
  * jen ikony – název a důvod zašedlí v popisku; rozkaz posílá `command` (`useExpeditionOrders`)
@@ -205,7 +209,9 @@ export function ExpeditionButtons({
   placement?: 'above' | 'below';
 }): ReactElement | null {
   const states = expeditionButtons(people);
-  const kinds = (['saddle', 'dismount', 'home'] as const).filter((k) => states[k] !== 'hidden');
+  const kinds = (['saddle', 'dismount', 'home', 'exit'] as const).filter(
+    (k) => states[k] !== 'hidden',
+  );
   const attacks = attack !== null && states.attack !== 'hidden';
   const { loot } = states;
   if (kinds.length === 0 && !patrol && !attacks && loot === null) return null;
