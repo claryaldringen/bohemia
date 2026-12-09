@@ -15,10 +15,13 @@ import {
   skeletonContext,
   upstreamOf,
 } from './drainage';
-import { riverPortAtBase, sideTowards, trailPortAt } from './ports';
+import { SIDE_ENDS } from '../../landscape/skeleton/pass-entry';
+import { MOUNTAIN_WALL } from '../../landscape/skeleton/rules-map';
+import { LANDSCAPE_SIZE } from '../../landscape/types';
+import { type PortRange, riverPortAtBase, sideTowards, trailPortAt } from './ports';
 import { SKELETON } from './rules-skeleton';
 import { trailSides } from './trail-mask';
-import { mountainSides } from './world-mask';
+import { insideWorld, mountainSides } from './world-mask';
 
 // Výřez kostry políčka (world-skeleton.md – Kostra jako čistá funkce světa): body řek (a od
 // Úlohy 2 stezek) na okraji mapy. Spočítá se z okolí políčka, bez ohledu na to, co už ve světě je.
@@ -74,7 +77,35 @@ const SIDE_STEP: Readonly<Record<MapSide, readonly [number, number]>> = {
   W: [-1, 0],
 };
 
-/** Body stezky na okraji mapy – na hraně s řekou aspoň `trailGap` od bodu řeky. */
+/**
+ * Rozsah bodu stezky na hraně `cell`–`neighbour` na hranici světa (jedno políčko uvnitř, druhé ne
+ * – přechod brány a první hora); jinde undefined (běžný rozsah). Průlom průsmyku brány stojí na
+ * straně hor (plán 2026-12-09-mountain-border, otázka 3 – návrh Clauda, technika): bod aspoň
+ * `gateMargin` od rohu (masiv po obou stranách průlomu) a v rohu kotliny – přechod má hory i na
+ * sousední straně – aspoň stopu stěny (`MOUNTAIN_WALL.footprintCells`) od toho rohu, jinak potok
+ * z průlomu pramení pod masivem stěny. Počítá se z políčka uvnitř – z obou stran hrany stejně.
+ */
+function gatePortRange(
+  worldSeed: number,
+  cell: GridCell,
+  neighbour: GridCell,
+): PortRange | undefined {
+  const cellInside = insideWorld(worldSeed, cell);
+  if (insideWorld(worldSeed, neighbour) === cellInside) return undefined;
+  const [inside, outside] = cellInside ? [cell, neighbour] : [neighbour, cell];
+  const mountains = mountainSides(worldSeed, inside);
+  const [low, high] = SIDE_ENDS[sideTowards(inside, outside)];
+  const gap = (end: MapSide): number =>
+    mountains.includes(end)
+      ? Math.max(SKELETON.port.gateMargin, MOUNTAIN_WALL.footprintCells)
+      : SKELETON.port.gateMargin;
+  return [gap(low), LANDSCAPE_SIZE - 1 - gap(high)];
+}
+
+/**
+ * Body stezky na okraji mapy – na hraně s řekou aspoň `trailGap` od bodu řeky, na hranici světa
+ * v rozsahu `gatePortRange`.
+ */
 function trailPorts(
   worldSeed: number,
   cell: GridCell,
@@ -83,11 +114,10 @@ function trailPorts(
   const ports: SkeletonTrailPort[] = [];
   for (const side of trailSides(worldSeed, cell)) {
     const [dx, dy] = SIDE_STEP[side];
+    const neighbour = { x: cell.x + dx, y: cell.y + dy };
     const riverAt = rivers.find((p) => p.side === side)?.at ?? null;
-    ports.push({
-      side,
-      at: trailPortAt(worldSeed, cell, { x: cell.x + dx, y: cell.y + dy }, riverAt),
-    });
+    const range = gatePortRange(worldSeed, cell, neighbour);
+    ports.push({ side, at: trailPortAt(worldSeed, cell, neighbour, riverAt, range) });
   }
   return ports.sort(comparePorts);
 }

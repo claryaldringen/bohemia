@@ -40,6 +40,9 @@ export function portFromUnit(unit: number): number {
   return margin + Math.floor(unit * (LANDSCAPE_SIZE - 2 * margin));
 }
 
+/** Rozsah políček podél strany, kam smí bod padnout (`first` … `last`). */
+export type PortRange = readonly [first: number, last: number];
+
 const RIVER_PORT_SALTS = { ns: SKELETON_SALT.riverPortNS, ew: SKELETON_SALT.riverPortEW };
 
 /** Bod řeky na hraně mezi políčky – základ hashů už spočítaný (`skeletonBase`). */
@@ -55,26 +58,40 @@ export function riverPortAt(worldSeed: number, a: GridCell, b: GridCell): number
 const TRAIL_PORT_SALTS = { ns: SKELETON_SALT.trailPortNS, ew: SKELETON_SALT.trailPortEW };
 
 /**
+ * Políčko z čísla v [0, 1) v rozsahu `first` … `last`; na hraně s řekou (`riverAt`) jen z políček
+ * aspoň `trailGap` od bodu řeky – undefined, když tam žádné není.
+ */
+function portInRange(
+  unit: number,
+  [first, last]: PortRange,
+  riverAt: number | null,
+): number | undefined {
+  if (riverAt === null) return first + Math.floor(unit * (last - first + 1));
+  const allowed: number[] = [];
+  for (let at = first; at <= last; at++) {
+    if (Math.abs(at - riverAt) >= SKELETON.port.trailGap) allowed.push(at);
+  }
+  return allowed[Math.floor(unit * allowed.length)];
+}
+
+/**
  * Bod stezky na hraně mezi sousedními políčky a a b (24–103), stejný z obou stran. Na hraně
  * s řekou (`riverAt` = bod řeky) leží aspoň `trailGap` políček od něj (world-skeleton.md – Body
- * na okraji): los vybírá jen z dovolených políček.
+ * na okraji): los vybírá jen z dovolených políček. `range` – užší rozsah hrany na hranici světa
+ * (`gatePortRange` v `slice.ts` – přechod brány a první hora): bod, který v něm už leží, zůstane;
+ * jinak los z rozsahu stejným číslem hrany (když v něm u řeky místo není, bod zůstane).
  */
 export function trailPortAt(
   worldSeed: number,
   a: GridCell,
   b: GridCell,
   riverAt: number | null,
+  range?: PortRange,
 ): number {
   const unit = edgeUnit(skeletonBase(worldSeed), TRAIL_PORT_SALTS, a, b);
-  if (riverAt === null) return portFromUnit(unit);
-  const { margin, trailGap } = SKELETON.port;
-  const first = margin;
-  const last = LANDSCAPE_SIZE - 1 - margin;
-  const allowed: number[] = [];
-  for (let at = first; at <= last; at++) {
-    if (Math.abs(at - riverAt) >= trailGap) allowed.push(at);
-  }
-  const picked = allowed[Math.floor(unit * allowed.length)];
-  if (picked === undefined) throw new RangeError('Bod stezky nemá kam na hranu s řekou.');
-  return picked;
+  const { margin } = SKELETON.port;
+  const at = portInRange(unit, [margin, LANDSCAPE_SIZE - 1 - margin], riverAt);
+  if (at === undefined) throw new RangeError('Bod stezky nemá kam na hranu s řekou.');
+  if (!range || (at >= range[0] && at <= range[1])) return at;
+  return portInRange(unit, range, riverAt) ?? at;
 }

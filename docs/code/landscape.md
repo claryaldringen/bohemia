@@ -672,22 +672,35 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`hory-strana`, `hory-roh`, `hory-řeka`).
 - **Brána – průsmyk na straně hor** (plán 2026-12-09-mountain-border, Úloha 11; world-skeleton.md –
   Hranice po horách, Rozhodnutí plánu 11): `dryTerrain` (`skeleton/terrain.ts`) losuje průlom
-  (`pass-entry` – stejný los) jen z `mountainPassEntries(slice, size, cornerGap)` – body
-  `passEntryTrails` na stranách z `mountains`; když žádný není, ze všech jako dřív (mezera ve
-  stěně u stezky k horám zůstane). Strana zvoleného bodu jde do `mountainWall(seed, slice,
+  (`pass-entry` – stejný los) z `passEntryCandidates(slice, size, cornerGap)` – body
+  `mountainPassEntries` (`passEntryTrails` na stranách z `mountains`); když žádný není, ze všech
+  jako dřív (mezera ve stěně u stezky k horám zůstane). `passFits(slice, size, cornerGap)` – průlom
+  se vejde: bod pro něj je a žádný z losovaných neleží naproti horám (ves 76 políček od průlomu
+  i od hor se na 128 nevejde) ani ve stopě stěny sousední strany k horám (roh kotliny – potok
+  z průlomu pramení pod masivem a okraje se v mezeře nedotkne, pásmo `water-edges`); brána, kde
+  ne, průsmyk nenabízí (`worldSeatSlot`). Strana zvoleného bodu jde do `mountainWall(seed, slice,
 passSide)` → `sculptMountainWalls(…, skipSide)`: stěnu tam nahradí masivy průsmyku
   (`sculptPass`), zóny stěny platí dál. `passStreamRoute` (`terrain.ts`) s `mountainWall`: pásem
   neprojde, ve stopě přirážka (`wallStreamCost`), končí na protější straně mimo pás – je-li
   protější strana k horám, na bočních stranách mimo hory (`passStreamGoals`). `skeletonPassPlan`
   dá do plánu `walls` (strany stěny mimo průlom) a předhůří průsmyku (`foothillAt`) končí
   k jejich stopě oblým svahem (`wallFootDistance` – `MOUNTAIN_WALL.footprintCells`), na masiv
-  stěny v rohu kotliny se nevrší. Výřez bez `mountains` bit po bitu jako dřív. Brány 5 seedů
-  světa: ze 155 bran 119 s průsmykem na straně hor, 12 posunutých dovnitř bez hor, 18 jen
-  s bodem naproti horám (ves se nevejde 76 políček od obou protějších stran – průsmyk tam
-  nevznikne) a 6 bez bodu pro průlom. Testy `skeleton/__tests__/terrain.test.ts` (průsmyk
-  brány u hor), `premium/__tests__/skeleton-trail-types.test.ts` (výřezy `brána-hory`, `brána-roh`),
-  `golden.test.ts` (`brána-hory` bez prémie i s průsmykem), pásmo
-  `premium/__tests__/skeleton-gate-band.test.ts`.
+  stěny v rohu kotliny se nevrší. Výřez bez `mountains` bit po bitu jako dřív. **Bod stezky
+  brány k horám** leží aspoň `SKELETON.port.gateMargin` (= `cornerGapCells`) od rohu, v rohu
+  kotliny aspoň `MOUNTAIN_WALL.footprintCells` od rohu se sousední stranou k horám
+  (`gatePortRange` – docs/code/world.md, Tříděná síť stezek; plán 2026-12-09-mountain-border,
+  otázka 3 – návrh Clauda, technika) – dřív u rohu průlom padl naproti horám a v rohu kotliny
+  do stopy stěny (do 45 políček od rohu na 20 branách – měřeno před doladěním kostry) a průsmyk
+  nevznikl (`BandFailureError`). Brány 5 seedů světa (1, 2, 3, 500 001, 20 270 101; kostra
+  po doladění): ze 155 bran **137 s průsmykem na straně hor**, 12 posunutých z brodu dovnitř bez
+  hor, 1 posunutá dovnitř bez bodu pro průlom (obě stezky u rohů – seed 1 (−88, −6); průsmyk
+  nenabízí) a 5 bez místa sídla (brána zůstala na mapě s řekou 1, na křižovatce 3, na konci
+  stezky 1 – `seatSlot` není stezka, jako dřív). Průsmyk se vygeneroval na všech 149 branách,
+  které ho nabízejí. Testy `skeleton/__tests__/terrain.test.ts` (průsmyk brány u hor),
+  `premium/__tests__/skeleton-trail-types.test.ts` (výřezy `brána-hory`, `brána-roh`),
+  `premium/__tests__/skeleton-gate-corner.test.ts` (brány seedů 1 a 2 u rohu a v rohu kotliny),
+  `world/skeleton/__tests__/gate-port.test.ts`, `golden.test.ts` (`brána-hory` bez
+  prémie i s průsmykem), pásmo `premium/__tests__/skeleton-gate-band.test.ts`.
 - **Uložený výřez a krajina políčka** (Úloha 9 plánu kostry; world-skeleton.md – Uložení):
   sídlo nese výřez (`Settlement.skeleton`, sloupec `settlement.skeleton` jsonb, migrace
   `0041_settlement_skeleton`; chybí nebo null = suchá mapa) a krajina se generuje z něj, ne

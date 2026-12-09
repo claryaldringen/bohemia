@@ -52,6 +52,16 @@ export const SKELETON = {
     margin: 24,
     /** Bod stezky je na hraně s řekou aspoň tolik políček od bodu řeky. */
     trailGap: 16,
+    /**
+     * Bod stezky na hranici světa (hrana přechodu brány a první hory) leží na políčku
+     * `gateMargin` … 127 − `gateMargin` podél strany – průlom průsmyku brány stojí na straně hor
+     * a potřebuje masiv po obou stranách (`MOUNTAIN_PASS.cornerGapCells`, hlídá test); v rohu
+     * kotliny (hory i na sousední straně přechodu) od toho rohu aspoň stopu stěny
+     * (`MOUNTAIN_WALL.footprintCells` – `gatePortRange` v `slice.ts`). Návrh Clauda 9. 12. 2026
+     * (technika; world-skeleton.md – Body na okraji, plán 2026-12-09-mountain-border, otázka 3):
+     * u rohu se průlom na straně hor nevešel a naproti horám ves.
+     */
+    gateMargin: 30,
   },
   /** Místo sídla hráče (world-skeleton.md – Hustota a stejné podmínky). */
   seat: {

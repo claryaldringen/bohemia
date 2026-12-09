@@ -30,7 +30,7 @@ import { planRiverCourses } from './river-course';
 import { carveRiverCourses } from './rivers';
 import { mountainWallZones, sculptMountainWalls } from './mountain-wall';
 import { MOUNTAIN_WALL, SKELETON_MAP } from './rules-map';
-import { edgeSideOf, mountainPassEntries, passEntryTrails, passStreamStart } from './pass-entry';
+import { edgeSideOf, passEntryCandidates, passStreamStart } from './pass-entry';
 import type { MapSide, SkeletonSlice } from './types';
 
 // Terén mapy s řekou kostry (world-skeleton.md – Mapa z kostry, „řeka první“): výšky a sesypání
@@ -121,13 +121,7 @@ function dryTerrain(
   options: SkeletonTerrainOptions,
 ): Terrain {
   const pass = options.passStream;
-  const toMountains = pass ? mountainPassEntries(slice, LANDSCAPE_SIZE, pass.cornerGapCells) : [];
-  const entries =
-    toMountains.length > 0
-      ? toMountains
-      : pass
-        ? passEntryTrails(slice, LANDSCAPE_SIZE, pass.cornerGapCells)
-        : [];
+  const entries = pass ? passEntryCandidates(slice, LANDSCAPE_SIZE, pass.cornerGapCells) : [];
   if (!pass || entries.length === 0) {
     const wall = mountainWall(seed, slice);
     return wall

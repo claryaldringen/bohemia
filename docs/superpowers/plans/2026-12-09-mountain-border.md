@@ -759,6 +759,27 @@ k horám, masivy ≥ 60 m, pásmo, kontrola typu);
 `golden.test.ts` – `brána-hory` bez prémie a s průsmykem × seedy 1 a 42; pásmo
 `skeleton-gate-band.test.ts` (`mountain-pass` × `brána-hory`) – ≥ 95 % z 300 seedů prošlo
 (569 s při vytíženém stroji).
+(6) **Oprava – brána u rohu** (otázka 3, návrh Clauda – technika): bod stezky na hranici světa
+(hrana přechodu brány a první hory – `insideWorld` jen na jedné straně, z obou stran stejně) leží
+na políčku `SKELETON.port.gateMargin` … 127 − `gateMargin` (30 = `MOUNTAIN_PASS.cornerGapCells`,
+hlídá test) a v rohu kotliny (přechod má hory i na sousední straně) aspoň
+`MOUNTAIN_WALL.footprintCells` (50) od toho rohu (`gatePortRange` v `slice.ts`, `trailPortAt(…,
+range)` – bod v rozsahu zůstane, jinak los z rozsahu stejným číslem hrany); ostatní body bit po
+bitu, zlatý otisk kostry (i okno přes hranici z Úlohy 8) beze změny. Generování průsmyku na všech
+branách (kostra před doladěním z Úlohy 8) ukázalo, že kromě 18 + 6 bran u rohu nevzniklo ani 20 z 119 „na straně hor“ – všechny
+v rohu kotliny s průlomem 30–45 políček od rohu se sousední stranou k horám (`water-edges`:
+pramen potoka průlomu, `trailGapCells` od bodu, leží ve stopě stěny sousední strany a voda se
+okraje v mezeře nedotkne); od 46 políček prošly všechny. Brána, kde se průlom přesto nevejde
+(žádný bod pro průlom, průlom naproti horám nebo ve stopě stěny sousední strany – `passFits`
+v `pass-entry.ts`, losuje se z `passEntryCandidates` jako v `dryTerrain`), průsmyk nenabízí
+(`worldSeatSlot` → null). Po opravě (kostra po Úloze 8) ze 155 bran 137 s průsmykem na straně
+hor, 12 posunutých dovnitř bez hor, 1 posunutá dovnitř bez bodu pro průlom (seed 1 (−88, −6) –
+obě stezky u rohů, průsmyk nenabízí) a 5 bez místa sídla (mapa s řekou 1, křižovatka 3, konec
+stezky 1 – jako dřív); průsmyk se vygeneroval na všech 149 branách, které ho nabízejí
+(`generateAcceptedLandscape`, seed krajiny z políčka). Testy `world/skeleton/__tests__/gate-port.test.ts`
+(odstup bodu brány na 5 seedech, brána seedu 2 (97, 34), každá brána průsmyk nabízí jen tam, kde
+se vejde) a `premium/__tests__/skeleton-gate-corner.test.ts` (brány seedu 1 (49, 79) a seedu 2
+(76, 71, roh kotliny) – dřív `BandFailureError`, teď průsmyk u bodu stezky k horám).
 
 ---
 
@@ -813,7 +834,10 @@ export interface WorldMapDrawing {
 
 1. ~~**Vnitřní stezka přes hory.**~~ **Rozhodnuto 9. 12. 2026 – zrušit** (návrh Clauda, plyne z Martinova „Platí to“ na „přes hory se nechodí, ze světa jen branami“; `world-skeleton.md` – Otevřené otázky 4). Stezka mezi dvěma vsemi uvnitř může na pár map uhnout do hor a vrátit se (ohyb spojení). Má se taková stezka zrušit (vsi zůstanou spojené jinudy, nebo budou na konci stezky), udělat z obou míst brány, nebo ji nechat vést přes hory? **Doporučení: zrušit** – přes hory se nechodí a brána má vést do cizích zemí. Plán počítá s doporučením (Rozhodnutí plánu 6); jiná odpověď změní jen `trailConnectionKind`.
 2. ~~**Okrajová mapa pod horami jako místo pro hráče.**~~ **Rozhodnuto 9. 12. 2026 – přeskočit, dokud jsou jinde volné** (Martin: „Přeskočit, dokud jsou jinde volné“; `world-skeleton.md` – Otevřené otázky 5). `seatWorld` vrací `SeatWorld` s `lastResort` (okrajová mapa pod horami mimo bránu), umístění hledá napřed bez nich (`seatPasses`) – `placeCluster`, `placeSeat`, `nearestCellAround`; brána s průsmykem beze změny. Původní text: U jedné strany zabere svah masivu asi půl kilometru (≈ třetinu mapy, v rohu víc) – les, zvěř a kámen, pole ne. Dávat ji nováčkům a synům jako každou jinou mapu, když louky a pole kolem vsi zůstanou jako jinde, nebo ji přeskočit, dokud jsou jiné volné? **Doporučení: jako jinou mapu** – pásmo srovnatelnosti ji změří bez masivu, jako mapu s řekou bez koryta a nivy (Rozhodnutí plánu 10).
-3. **Brána, kde stezka vchází do hor u rohu mapy** (Úloha 11 – 18 ze 155 bran na 5 seedech,
+3. ~~**Brána, kde stezka vchází do hor u rohu mapy**~~ **Rozhodnuto 9. 12. 2026 – posunout** (návrh
+   Clauda, technika – brána nabízela průsmyk, který nevznikl, a hráč by dostal chybu): bod stezky
+   na hranici světa aspoň 30 políček od rohu, v rohu kotliny aspoň 50 od rohu se sousední stranou
+   k horám; brána bez místa pro průlom průsmyk nenabízí (Úloha 11, odchylka 6). Původní text: **Brána, kde stezka vchází do hor u rohu mapy** (Úloha 11 – 18 ze 155 bran na 5 seedech,
    dalších 6 má u rohu obě stezky). Průsmyk potřebuje masiv po obou stranách stezky – u rohu se
    na straně hor nevejde, a naproti horám se nevejde ves (od průsmyku i od hor aspoň 1,1 km).
    Na takové bráně průsmyk nevznikne (generátor vyčerpá pokusy). Posunout místo, kde stezka

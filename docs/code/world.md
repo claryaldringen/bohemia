@@ -191,9 +191,9 @@ mountains }` místo null); ostatní mapy položku nemají (landscape.md – Stra
 connection)` – jeho políčka od uzlu bloku v pořadí cesty, `trailSidesRaw(worldSeed, cell)` najde
   v 3 × 3 blocích úseky, které políčko obsahují, a vrátí strany, kde leží soused na tomtéž úseku
   (2 strany, v uzlu 1–4). Syrovou síť čte jen hledání bran (`border.ts`) a třídění (`trail-mask.ts`);
-  hra čte tříděnou síť. `trailPortAt(worldSeed, a, b, riverAt)` (`ports.ts`) – hash hrany jako
-  u řeky (soli `trailPortNS/EW`); na hraně s řekou los vybírá jen z políček ≥ `trailGap` od bodu
-  řeky. `skeletonSlice` plní `trails` z `trailSides` (tříděná síť) a bodu řeky na téže straně.
+  hra čte tříděnou síť. `trailPortAt(worldSeed, a, b, riverAt, range?)` (`ports.ts`) – hash hrany
+  jako u řeky (soli `trailPortNS/EW`); na hraně s řekou los vybírá jen z políček ≥ `trailGap` od
+  bodu řeky; na hranici světa jen z užšího rozsahu `range` (`gatePortRange` – Tříděná síť níž). `skeletonSlice` plní `trails` z `trailSides` (tříděná síť) a bodu řeky na téže straně.
 - **Tříděná síť stezek** (`trail-mask.ts`; world-skeleton.md – Hranice po horách, Rozhodnutí plánu
   6; Martin 9. 12. 2026: „Platí to“ na „přes hory se ani nechodí – svět se opouští jen branami“):
   `trailConnectionKind(worldSeed, connection)` – `inner` (oba uzly i celá cesta uvnitř masky),
@@ -213,6 +213,17 @@ connection)` – jeho políčka od uzlu bloku v pořadí cesty, `trailSidesRaw(w
   uvnitř, kam se cesta brány za první horou vrátí (13, 11, 12, 0, 12), a mapy uvnitř na spojení
   s oběma uzly venku (seed 1: 3). Map uvnitř se stezkou 2 536, 2 607, 2 685, 2 608, 2 614;
   bez stezky zůstalo 35, 11, 31, 0, 12, jinou stranu mají jen uzly zrušeného spojení (2, 0, 2, 0, 0).
+  **Bod stezky brány k horám** (hrana přechodu a první hory; plán 2026-12-09-mountain-border,
+  otázka 3 – návrh Clauda, technika): `gatePortRange(worldSeed, cell, neighbour)` (`slice.ts`)
+  pozná hranici světa (`insideWorld` jen na jedné straně hrany) a z políčka uvnitř – z obou stran
+  stejně – dá rozsah `SKELETON.port.gateMargin` … 127 − `gateMargin` (30 =
+  `MOUNTAIN_PASS.cornerGapCells`, hlídá test); v rohu kotliny (přechod má hory i na sousední
+  straně, `mountainSides`) od toho rohu aspoň `MOUNTAIN_WALL.footprintCells` (50 – mimo stopu
+  stěny). `trailPortAt(…, range)`: bod, který v rozsahu už leží, zůstane; jinak los z rozsahu
+  stejným číslem hrany (u řeky, když v něm místo není, bod zůstane). Průlom průsmyku brány se
+  tak vejde na stranu hor (docs/code/landscape.md – Brána – průsmyk na straně hor). Mění se jen
+  bod u rohu na hraně brány a první hory (stezka uvnitř hor dál nevede), ostatní body bit po
+  bitu; zlatý otisk kostry (i okno přes hranici) beze změny. Test `gate-port.test.ts`.
 - **Objížďka úseku stezky** (`trail-detour.ts`; premium-landscapes.md – Kalibrace, Obchod;
   markets.md – Mýto a cesty karavan): `trailDetour(worldSeed, connection)` – o kolik map je cesta
   sítí stezek mezi uzly spojení delší, když se spojení zavře (Dijkstra po spojeních v okně
@@ -258,7 +269,10 @@ connection)` – jeho políčka od uzlu bloku v pořadí cesty, `trailSidesRaw(w
   průsmyky mají být jenom na hranici“): `worldSeatSlot(worldSeed, cell, slice)` = `seatSlot(slice)`,
   jen stezka mimo bránu světa vrátí null – sídlo hráče tam nejde (průsmyk je jediný typ stezky; dřívější
   pravidlo s mezí objížďky 100 map zrušeno); na bráně světa (`isBorderGate`)
-  `'trail'`, za hranicí (`insideWorld` ne) vždy null (Hranice a brány níž). Řeka v ohybu (`isRiverBend` v
+  `'trail'`, jen když se tam průlom průsmyku vejde (`passFits` v `landscape/skeleton/pass-entry.ts`
+  – bod pro průlom je, neleží naproti horám ani ve stopě stěny sousední strany; jinak null,
+  průsmyk by nevznikl – plán
+  2026-12-09-mountain-border, otázka 3), za hranicí (`insideWorld` ne) vždy null (Hranice a brány níž). Řeka v ohybu (`isRiverBend` v
   `sites.ts` – dva body řeky ne na protějších stranách) vrátí `'bend'` (jen soutok), brod v ohybu
   null – tvar nivy a meandru se do ohybu často nevejde a `seatOnWorld` by políčko vyřadil až po
   všech oknech seedů (world-skeleton.md – Řeka v ohybu jen soutok). Volá ji `seatSkeleton.slotOf`

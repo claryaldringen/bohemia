@@ -1,7 +1,10 @@
+import { passFits } from '../../landscape/skeleton/pass-entry';
 import type { SkeletonSlice } from '../../landscape/skeleton/types';
+import { LANDSCAPE_SIZE } from '../../landscape/types';
 import type { GridCell } from '../../village/people/world-grid';
 import { cellCaravanFlow } from '../caravans/flow';
 import { isBorderGate } from './border';
+import { SKELETON } from './rules-skeleton';
 import { isRiverBend, seatSlot, type SeatSlot } from './sites';
 import { trailPath, trailStops, type TrailConnection } from './trail-stops';
 import { trailEdgeExists } from './trail-mask';
@@ -139,8 +142,10 @@ export function cellTrailDetour(
  * map). Řeka v ohybu
  * (`isRiverBend`) je ohyb (`'bend'` – jen soutok) a brod v ohybu sídlo nedostane: tvar nivy
  * a Skalního meandru se do ohybu často nevejde a hra by to zjistila až po všech oknech seedů
- * (`seatOnWorld`, návrh Clauda 3. 12. 2026). Jen pro umístění nového sídla – uložená sídla
- * a výřez (`seatSlot`) beze změny.
+ * (`seatOnWorld`, návrh Clauda 3. 12. 2026). Brána, kde se průlom průsmyku nevejde (`passFits` –
+ * žádný bod stezky pro průlom, průlom naproti horám nebo ve stopě stěny sousední strany), místo nemá – průsmyk by nevznikl (plán
+ * 2026-12-09-mountain-border, otázka 3; rohový odstup `gateMargin` = `cornerGapCells` průsmyku).
+ * Jen pro umístění nového sídla – uložená sídla a výřez (`seatSlot`) beze změny.
  */
 export function worldSeatSlot(
   worldSeed: number,
@@ -150,7 +155,8 @@ export function worldSeatSlot(
   if (!insideWorld(worldSeed, cell)) return null;
   const slot = seatSlot(slice);
   if (slot === 'trail') {
-    return isBorderGate(worldSeed, cell) ? slot : null;
+    const fits = slice !== null && passFits(slice, LANDSCAPE_SIZE, SKELETON.port.gateMargin);
+    return fits && isBorderGate(worldSeed, cell) ? slot : null;
   }
   if (!isRiverBend(slice)) return slot;
   if (slot === 'river') return 'bend';

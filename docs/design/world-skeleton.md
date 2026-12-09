@@ -133,6 +133,10 @@ Hustoty z rychlé simulace (okno 200 × 200 map, dva seedy; přesná čísla dá
   strany 24–103 ze 128 (aspoň 360 m od rohu mapy), z hashe hrany – obě mapy počítají stejnou
   hranu, proto stejný bod.
 - Bod stezky na hraně s řekou je aspoň 16 políček (240 m) od bodu řeky.
+- Bod stezky na hranici světa (brána → první hora) leží na políčku 30–97 (aspoň 450 m od rohu),
+  v rohu kotliny (hory i na sousední straně brány) aspoň 50 políček (750 m – stopa stěny hor) od
+  toho rohu, ať se průlom průsmyku brány vejde na stranu hor (návrh Clauda 9. 12. 2026, technika
+  – Hranice po horách, Rozhodnutí plánu 11).
 - Strany podle světa: sever = +y mřížky světa = +z mapy (`neighbourCell`, `DIRECTION_VECTORS`).
   Políčko podél strany se počítá od západu (severní a jižní strana) a od jihu (východní
   a západní) – sousedé tak čtou stejné číslo.
@@ -628,11 +632,19 @@ Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
     k protější straně, pásem stěny jiné strany neprojde a její stopě se vyhne; voda od okraje
     k okraji počítá stranu k horám jen mezerou ve stěně (potok z průlomu, výtok řeky). Předhůří
     průsmyku se na masiv stěny jiné strany (roh kotliny) nevrší – k její stopě končí oblým
-    svahem. Brány 5 seedů světa (1, 2, 3, 500 001, 20 270 101): ze 155 bran 12 posunutých
-    z brodu dovnitř (bez hor, průsmyk jako dosud), **119 s průsmykem na straně hor**, 18 jen
-    s bodem stezky naproti horám (bod stezky k horám je u rohu – ves se nevejde 76 políček od
-    obou protějších stran, průsmyk tam nevznikne) a 6 bez bodu pro průlom (obě stezky u rohů –
-    jako dosud).
+    svahem. Bod stezky k horám u rohu mapy (do 30 políček) by průlom poslal naproti horám, kde
+    se ves nevejde 76 políček od obou protějších stran, a v rohu kotliny do 45 políček od rohu se
+    sousední stranou k horám by potok z průlomu pramenil pod masivem stěny – průsmyk by nevznikl.
+    Proto bod stezky na hranici světa leží aspoň 30 políček od rohu, v rohu kotliny aspoň 50 od
+    toho rohu (Body na okraji; návrh Clauda 9. 12. 2026,
+    technika – mění jen bod na hraně brány a první hory, tu mapu nikdo nedostane) a brána, kde
+    se průlom přesto nevejde, průsmyk nenabízí. Brány 5 seedů světa (1, 2, 3, 500 001,
+    20 270 101; kostra po doladění): ze 155 bran **137 s průsmykem na straně hor**, 12
+    posunutých z brodu dovnitř (bez hor, průsmyk jako dosud), 1 posunutá dovnitř bez bodu pro
+    průlom (průsmyk nenabízí) a 5 bez místa sídla (brána na mapě s řekou, na křižovatce, na konci
+    stezky – jako dosud); průsmyk vznikl na všech 149 branách, které ho nabízejí. Před opravou
+    (kostra před doladěním) 119 „na straně hor“, z toho 20 v rohu kotliny ve stopě stěny
+    (nevznikly), 18 jen s bodem naproti horám a 6 bez bodu pro průlom.
 12. **Nákazy** – stav vsi nese jen seed nákaz, ne seed světa, proto vlny počítají s rámcem: kruhem
     o největším poloměru vnitřku (115 map). Vlna dobytčího moru vstoupí z bodu na kružnici rámce
     (na hranici nebo za ní), sarančata přiletí od strany rámce; vsi jsou jen uvnitř hranice. Stav
