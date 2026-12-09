@@ -46,8 +46,8 @@ import { coinsOfWorld } from './market-world';
 // −3,0,E) a její hlídka na stezce vybírá mýto 15 mincí (patrols.md – Rozhodnutí plánu 6), po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
 // vsi – `trailFordsBridged` hlídá bridge-build.test.ts); ves S stojí na témže spojení bez mýta; ves V
 // na vedlejší stezce, kudy žádná nejlevnější cesta mezi branami nevede (tok 0). Seed počasí mapy T
-// (ves i svět karavan) 151 má povodeň 13.–15. 7. 523 a 2.–4. 7. 524 – vynucená voda v prvním roce
-// i zkouška mostu ve druhém. Kontrolní běhy jen světa karavan: bez mostu, bez povodně, bez mýta,
+// (ves i svět karavan) `FLOOD_SEED` má povodeň v obou rocích – vynucená voda v prvním roce i zkouška
+// mostu ve druhém. Kontrolní běhy jen světa karavan: bez mostu, bez povodně, bez mýta,
 // po kouscích a se ziskem zastávek bez vyúčtování. Pomalý test (`packages/game/slow-tests.ts`).
 
 const WORLD_SEED = 1;
@@ -70,8 +70,11 @@ const TOLL = 15;
 // Martin 7. 12. 2026) karavany v zimě zdrží a u brodu T za povodní 245 už žádná nečekala – 192
 // (hledání skriptem mimo repo, 7. 12. 2026; vyhoví i 184, jeho první povodeň je ale v březnu); na
 // novém místě T (výš, 9. 12. 2026) 151 – povodně padnou na příjezdy karavan k T v obou rocích
-// (vyhoví i 160 a 270; hledání skriptem mimo repo)
-const FLOOD_SEED = 151;
+// (vyhoví i 160 a 270; hledání skriptem mimo repo); s branami podle masky hor (9. 12. 2026) přijíždějí
+// karavany k T jindy – za povodní 151 (13.–15. 7. 523, 2.–4. 7. 524) žádná nejede, karavany bez
+// povodně dojedou k T 27. 6. a 4. 8. 523, 28. 6. a 6. 8. 524 – 270 (ze 151, 160 a 270 jediný, jehož
+// povodně v obou rocích padnou na příjezd karavany k T; ověřeno skriptem mimo repo)
+const FLOOD_SEED = 270;
 const DAYS = 730;
 const CHUNK = 90;
 /** Šum plovoucí čárky u zboží v kg. */
@@ -223,13 +226,14 @@ function tDays(run: CaravanRun): Map<string, number> {
 }
 
 /**
- * Pohled kupců bez mýt (`knownToll` 0) – cena objížďky mapy T bez ohledu na paměť kupců; se ziskem
- * zastávek z vyúčtování vsí (`caravanStopGain`; markets.md – Zisk karavany) kromě vsí `visited`,
- * kde karavana na této cestě už nakoupila – jako krok (`CaravanRun.viewOf`).
+ * Pohled kupců, kteří znají jen mýto `tToll` mapy T (jinde 0) – cena objížďky mapy T bez ohledu na
+ * paměť kupců; se ziskem zastávek z vyúčtování vsí (`caravanStopGain`; markets.md – Zisk karavany)
+ * kromě vsí `visited`, kde karavana na této cestě už nakoupila – jako krok (`CaravanRun.viewOf`).
  */
 function freeView(
   rows: readonly CaravanMapRow[],
   visited: ReadonlySet<string> = new Set(),
+  tToll = 0,
 ): CaravanWorldView {
   const facts = new Map<string, CaravanMapFacts>(
     rows.map((r) => [
@@ -255,16 +259,22 @@ function freeView(
     worldSeed: WORLD_SEED,
     dayCoins: CARAVAN_DAY_COINS,
     facts: (c) => facts.get(cellKey(c)) ?? null,
-    knownToll: () => 0,
+    knownToll: (c) => (cellKey(c) === T_KEY ? tToll : 0),
     gain: (c) => gains.get(cellKey(c)) ?? 0,
   };
 }
 
 /**
- * Kolik by karavaně `c` (vjíždí na mapu T) stálo otočit se a objet proti cestě dál bez mýta – mýto,
- * nad kterým se otočí (markets.md – Mýto a cesty karavan; Rozhodnutí plánu 5) – čistou cenou se
- * ziskem zastávek (`caravanPlanNet`; Zisk karavany, 7. 12. 2026): objížďka, která vynechá T a S,
- * ztratí jejich zisk. null – karavana právě nevjíždí na mapu T.
+ * Mýto mapy T, nad kterým se karavana `c` (vjíždí na mapu T) otočí a objede proti cestě dál
+ * (markets.md – Mýto a cesty karavan; Rozhodnutí plánu 5) – čistou cenou se ziskem zastávek
+ * (`caravanPlanNet`; Zisk karavany, 7. 12. 2026): objížďka, která vynechá T a S, ztratí jejich zisk.
+ * Cesta dál s mýtem `TOLL` na mapě T jako v kroku (`decideAtToll`) – hlídka ho vybere při každém
+ * průjezdu: nejlevnější cesta bez mýta smí vést přes T dvakrát (dojede k uzlu za T a vrátí se přes
+ * T – karavana caravan:521:14 po hranici podle masky hor, 9. 12. 2026), s mýtem by platila dvakrát
+ * a pojede jinudy – rozdíl objížďky a cesty bez mýta tak mez není. Mez z cesty s mýtem: `TOLL` +
+ * (objížďka − cesta dál) / počet průjezdů T na ní – nad `TOLL` zaplatí, pod ním se otočí (znaménko
+ * vždy jako krok, hodnota přesně, dokud se s jiným mýtem nezmění nejlevnější cesta dál). null –
+ * karavana právě nevjíždí na mapu T.
  */
 function turnLimit(c: MerchantCaravan, rows: readonly CaravanMapRow[]): number | null {
   const cell = caravanPointCell(WORLD_SEED, c.at);
@@ -273,11 +283,15 @@ function turnLimit(c: MerchantCaravan, rows: readonly CaravanMapRow[]): number |
     ...Object.keys(c.settled ?? {}),
     ...(c.handed ?? []).map((h) => h.villageId),
   ]);
-  const view = freeView(rows, visited);
-  const on = planCaravanRoute(view, c.at, c.toGate);
-  const turn = planCaravanRoute(view, c.at, c.toGate, { cell: T_CELL, turnBack: true });
+  const on = planCaravanRoute(freeView(rows, visited, TOLL), c.at, c.toGate);
+  const turn = planCaravanRoute(freeView(rows, visited), c.at, c.toGate, {
+    cell: T_CELL,
+    turnBack: true,
+  });
   if (on === null) return null;
-  return turn === null ? Infinity : caravanPlanNet(turn) - caravanPlanNet(on);
+  if (turn === null) return Infinity;
+  const passes = Math.max(1, Math.round(on.tollCoins / TOLL));
+  return TOLL + (caravanPlanNet(turn) - caravanPlanNet(on)) / passes;
 }
 
 function nonFinite(value: unknown, path = 'stav'): string | null {
@@ -669,6 +683,13 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // zaplacených, 1 + 1 + 0 otočení (523 + 524 + 525); za povodně 13.–15. 7. 523 čekají u brodu T
     // dvě karavany 2 a 3 dny, bez mostu i jedna 5. 7. 524 den, s mostem 4. 7. 524 projede; mince
     // na konci T 952, S 153, svět 1 105.
+    // Hranice podle masky hor (plán hranice po horách – Úloha 4, 9. 12. 2026): brány jinde, tok T
+    // 32,2 karavany ročně a seed počasí 270 místo 151 (výš `FLOOD_SEED`) – povodně 8.–10. 8. 523
+    // (u brodu T čeká jedna karavana 3 dny) a 19.–21. 6. 524 (s mostem 19. 6. projede, bez mostu
+    // čeká 3 dny). Příjezdy kupců T 53, S 55 (bez mýta T 66, S 67); mýta 25 + 22 + 6 zaplacených,
+    // 9 + 2 + 1 otočení (523 + 524 + 525); mez mýta z cesty dál s mýtem (`turnLimit`) – caravan:521:14
+    // 19. den 6,2 (cesta dál bez mýta vede přes T dvakrát, dřívější výpočet dal 19,3); mince na konci
+    // T 950, S 146, svět 1 096.
     console.log(
       'caravans-years',
       JSON.stringify({

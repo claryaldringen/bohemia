@@ -247,8 +247,11 @@ describe('trh s cizími kupci a mincemi po tři roky (markets.md – Co se ově�
     // výprav (markets.md – Tempo výprav) přijíždějí jindy – 9 (i s výpravou S tempem výprav); sníh
     // (travel.md – Sníh, Martin 7. 12. 2026) posune zimní karavany i výpravy S (v zimě 7 dní tam
     // i zpět, jinak 6) – 10: 3 + 3 + 3 a v roce 526 karavana 8. 1., kterou výprava odeslaná
-    // 31. 12. 525 stihne a je doma před koncem
-    expect(departures.size).toBe(10);
+    // 31. 12. 525 stihne a je doma před koncem. Hranice podle masky hor (plán hranice po horách –
+    // Úloha 4, 9. 12. 2026): karavany jezdí z jiných bran a políčkem projede za tři roky 61 karavan
+    // místo 33 – 11: 3 + 3 + 3 a v roce 526 dvě (karavany 15. 1. a 1. 2., výpravy odeslané 7. 1.
+    // a 24. 1. 526 jsou doma před koncem)
+    expect(departures.size).toBe(11);
 
     const t: Side = {
       id: 't',
