@@ -531,6 +531,12 @@ obklopená horami, brány v průsmycích): „Ano hranoci po horách“. K řek�
 ven průlomy, nebo k jihu jako dnes): „Mohou pramenit v horách, ale takovou mapu nesmí nikdo
 dostat“. Kruh v sekci Hranice světa výš tím neplatí.
 
+**Hotovo 9. 12. 2026** ([plán](../superpowers/plans/2026-12-09-mountain-border.md), Úlohy 1–13):
+hory, průlomy řek, brány s průsmykem na straně hor, okrajové mapy neprůchozí k horám a mapa světa
+s horami a hranicí; čísla ve Výsledcích měření hranice níž. Vývojový svět `bohemia_play` je
+naseedovaný znovu na novou kostru (svět karavan založený znovu); sídla v DB `bohemia` drží
+uložený výřez (8 ze 14 se liší od nové kostry).
+
 - **Hory** (návrh Clauda): svět uzavírá pás horských map podél nepravidelné hranice. Pás je
   široký 2–5 map (4–10 km), šířka se podél hranice mění pomalu. Tvar: vzdálenost hranice od středu
   se se směrem mění pomalým šumem (zhruba 85–115 map), aby uvnitř zůstalo ≈ 31 000 map; bez děr
