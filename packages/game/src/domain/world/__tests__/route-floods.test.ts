@@ -9,9 +9,9 @@ import { skeletonSlice } from '../skeleton/slice';
 
 // Brody na cestě výpravy mezi mapami za povodně (plán mostů, mýta a karavan – Úloha 18).
 
-/** Svět 106: mapou (−1, 0) teče řeka kostry od východu na západ. */
+/** Svět 106: mapou (0, 3) teče řeka kostry mezi východem a západem. */
 const WORLD = 106;
-const RIVER = { x: -1, y: 0 };
+const RIVER = { x: 0, y: 3 };
 
 /**
  * Seed počasí 1 má v roce 601 povodeň (26. 7.) – cesty k brodu v létě, bez sněhu (sníh – travel.md,
@@ -22,7 +22,7 @@ const flood = yearWeather(WEATHER, 601).flood!;
 const FLOOD_DAY = dayIndexOf({ year: 601, month: flood.month, day: flood.day });
 
 describe('routeRiverSteps – mapy cesty, kde trasa přechází řeku kostry', () => {
-  it('řeka od východu na západ: cesta od jihu na sever ji na prostřední mapě přejde', () => {
+  it('řeka mezi východem a západem: cesta od jihu na sever ji na prostřední mapě přejde', () => {
     const slice = skeletonSlice(WORLD, RIVER)!;
     expect(slice.rivers.map((r) => r.side).sort()).toEqual(['E', 'W']);
     const north = { x: RIVER.x, y: RIVER.y + 1 };

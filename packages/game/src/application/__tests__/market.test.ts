@@ -387,12 +387,12 @@ describe('sendMarketExpedition', () => {
   });
 
   it('cíl na řece kostry, molo a člun doma – výprava člunem (boats.md – Vozí všechno, co vůz)', async () => {
-    // svět 106: z Vlkova (0,0) teče řeka kostry na západ do Lhoty (−1,0)
+    // svět 13: z Vlkova (0,0) teče řeka kostry na západ do Lhoty (−1,0)
     const home = homeVillage();
     home.piers = [{ id: 1, position: { x: 10, z: 10, rotation: 0 }, builtDay: D - 100 }];
     home.boats = [{ id: 1, builtDay: D - 50 }];
     const w = await world({ home });
-    const deps = { ...w.deps, worldSeed: 106 };
+    const deps = { ...w.deps, worldSeed: 13 };
     const overview = (await marketOverview(deps, { playerId: 'pa', villageId: w.ids.h }))!;
     const lhota = overview.find((v) => v.villageId === w.ids.m)!;
     expect(lhota.river).toEqual({ direction: 'down', cells: 1 });
@@ -446,7 +446,7 @@ describe('sendMarketExpedition', () => {
     });
   });
 
-  it('výprava člunem po řece zapíše mapy řeky (světa 106: Lhota po proudu)', async () => {
+  it('výprava člunem po řece zapíše mapy řeky (světa 13: Lhota po proudu)', async () => {
     const home = homeVillage();
     home.piers = [{ id: 1, position: { x: 10, z: 10, rotation: 0 }, builtDay: D - 100 }];
     home.boats = [{ id: 1, builtDay: D - 50 }];
@@ -454,7 +454,7 @@ describe('sendMarketExpedition', () => {
     const reports = new InMemoryWorldReports();
     const deps = {
       ...w.deps,
-      worldSeed: 106,
+      worldSeed: 13,
       worldReports: reports,
       worldDirectory: { entriesOf: () => Promise.resolve([]) },
     };
@@ -654,7 +654,7 @@ describe('výprava přes mapu s povodní (plán mostů, mýta a karavan – Úlo
     today: DEPART,
   });
 
-  // svět 106: cesta z Vlkova (0,0) do Brodku (−4,0) přechází řeku kostry na mapě Zátoky (−2,0);
+  // svět 117: cesta z Vlkova (0,0) do Brodku (−4,0) přechází řeku kostry na mapě Zátoky (−2,0);
   // počasí Zátoky (seed 105) tam pustí povodeň D + 2 … D + 4. Cesta 4 mapy tempem výprav: 2,584 +
   // 3 × 5,167 + 2,584 dne → 21 dní; mapou Zátoky (routeMaps 2) jde výprava 10. den – Vlkov ji pošle
   // D − 9 (vyrazí D − 8, Zátokou D + 2)
@@ -688,33 +688,33 @@ describe('výprava přes mapu s povodní (plán mostů, mýta a karavan – Úlo
 
   it('brod Zátoky leží na cestě, sousední mapa brod nemá', async () => {
     const { w } = await floodWorld();
-    expect(routeRiverSteps(106, { x: 0, y: 0 }, { x: -4, y: 0 })).toEqual([
+    expect(routeRiverSteps(117, { x: 0, y: 0 }, { x: -4, y: 0 })).toEqual([
       { step: 2, cell: { x: -2, y: 0 } },
     ]);
-    expect(await routeFloodFords(w.deps, 106, { x: 0, y: 0 }, { x: -4, y: 0 })).toEqual([
+    expect(await routeFloodFords(w.deps, 117, { x: 0, y: 0 }, { x: -4, y: 0 })).toEqual([
       { step: 2, weatherSeed: 105 },
     ]);
-    expect(await routeFloodFords(w.deps, 106, { x: 0, y: 0 }, { x: -1, y: 0 })).toEqual([]);
+    expect(await routeFloodFords(w.deps, 117, { x: 0, y: 0 }, { x: -1, y: 0 })).toEqual([]);
   });
 
   it('mapa bez sídla bere počasí políčka, sídlo bez počasí povodeň nemá', async () => {
     const { w } = await floodWorld();
     const from = { x: -12, y: 9 };
     const to = { x: 12, y: 9 };
-    const steps = routeRiverSteps(106, from, to);
+    const steps = routeRiverSteps(117, from, to);
     expect(steps.length).toBeGreaterThan(0);
-    expect(await routeFloodFords(w.deps, 106, from, to)).toEqual(
-      steps.map((s) => ({ step: s.step, weatherSeed: cellWeatherSeed(106, s.cell) })),
+    expect(await routeFloodFords(w.deps, 117, from, to)).toEqual(
+      steps.map((s) => ({ step: s.step, weatherSeed: cellWeatherSeed(117, s.cell) })),
     );
     // Lhota (−1,0) leží na cestě z jihu na sever přes řeku, souhrn bez seedu počasí – brod bez povodně
-    const lhota = routeRiverSteps(106, { x: -1, y: -1 }, { x: -1, y: 1 });
+    const lhota = routeRiverSteps(117, { x: -1, y: -1 }, { x: -1, y: 1 });
     expect(lhota).toEqual([{ step: 1, cell: { x: -1, y: 0 } }]);
-    expect(await routeFloodFords(w.deps, 106, { x: -1, y: -1 }, { x: -1, y: 1 })).toEqual([]);
+    expect(await routeFloodFords(w.deps, 117, { x: -1, y: -1 }, { x: -1, y: 1 })).toEqual([]);
   });
 
   it('za povodně počká u brodu a vrátí se později; bez seedu světa jako dřív', async () => {
     const { w, target } = await floodWorld();
-    const sent = await sendMarketExpedition({ ...w.deps, worldSeed: 106 }, floodInput(w, target));
+    const sent = await sendMarketExpedition({ ...w.deps, worldSeed: 117 }, floodInput(w, target));
     // brod mapy Zátoky v den D + 2 – čeká, než voda opadne
     expect(sent).toEqual({
       ok: true,
@@ -733,14 +733,14 @@ describe('výprava přes mapu s povodní (plán mostů, mýta a karavan – Úlo
     const river = await floodWorld('river');
     expect(
       await sendMarketExpedition(
-        { ...river.w.deps, worldSeed: 106 },
+        { ...river.w.deps, worldSeed: 117 },
         floodInput(river.w, river.target),
       ),
     ).toEqual({ ok: true, arriveDay: ARRIVE, returnDay: RETURN });
     const stream = await floodWorld('stream');
     expect(
       await sendMarketExpedition(
-        { ...stream.w.deps, worldSeed: 106 },
+        { ...stream.w.deps, worldSeed: 117 },
         floodInput(stream.w, stream.target),
       ),
     ).toMatchObject({ ok: true, returnDay: RETURN + FLOOD.standDays });

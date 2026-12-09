@@ -114,15 +114,26 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
 - **Hash** (`hash.ts`): `cellHash(base, salt, x, y)` (uint32, `Math.imul`, posuny, xor, sčítání),
   `cellUnit` v [0, 1). Základ `skeletonBase(worldSeed)` = `deriveSeed(worldSeed, 'skeleton')`,
   každá veličina má vlastní sůl (`SKELETON_SALT` – nové soli jen přidávat).
-- **Odvodnění** (`drainage.ts`): `drainTarget` – na jih, nebo bokem (E/W) jen k sousedovi
-  s nižším číslem klidu (sůl `calm`), takže nevznikne kruh. Bokem `lateralShare · (1 ± b)`, sklon
-  `b` z hodnotového šumu s vlnou `biasWavelength` (bilineárně se smoothstep). `upstreamSize` –
-  povodí procházením proti proudu zásobníkem, stop na `upstreamCap`; políčko se známým povodím
-  přičte celé (povodí sousedů se nepřekrývají), takže výsledek je min(povodí, strop) bez ohledu
-  na mezipaměť. `riverWidthM` – šířka podle `widths`, null pod `minUpstream`.
-- **Mezipaměť** `createSkeletonCache(worldSeed)` – odtoky a povodí podle číselného klíče políčka
-  (souřadnice v ±2^24), jen zrychluje; nese seed a dotaz s jiným seedem světa skončí `RangeError`.
-  Po 2 milionech položek se vyprázdní. Bez předané mezipaměti si dotaz udělá vlastní.
+- **Odvodnění nad maskou** (`drainage.ts`; world-skeleton.md – Hranice po horách, Rozhodnutí
+  plánu 4; plán hranice, Úloha 6): oblast D = vnitřek ∪ hory masky. `worldDrainage(worldSeed)` →
+  `WorldDrainage` (`outlets`, `drain(cell)`, `upstream(cell)`, `height(cell)`), počítá se jednou na
+  seed (`computeDrainage`, mezipaměť modulu po seedu, strop 8 jako maska). **Průlomy**:
+  `1 + ⌊3u⌋` (`SKELETON.river.outlets`) směrů `start + j/k ± 1/(6k)` (podíl obvodu, sůl `outlets`);
+  průlom = horské políčko se sousedem venku s nejmenší úhlovou odchylkou (`detAtan2`), remíza nižší
+  index – odtéká ven do prvního souseda venku v pořadí N, E, S, W. **Výška** = Dijkstra od průlomů
+  (binární halda celočíselných klíčů `výška · počet + index` nad obdélníkem `outer`), cena vstupu
+  uvnitř `1 + ⌊valleyNoise · costSpread⌋` (`valleyNoise` – hodnotový šum s vlnou
+  `valleyWavelength`, sůl `valley`), v horách `mountainCost`. **Odtok** k sousedovi v D s nejnižší
+  (výškou, klíčem) – klíč = `cellHash` se solí `drain`, aby remízy na rovině nevedly všude stejným
+  směrem; `Drain` má `S`, `E`, `W`, `N`. **Povodí** = přesně velikost podstromu (sčítá se od
+  nejvyšších políček), bez stropu. Mimo D `drain` null, povodí 0, výška −1 – řeky zpoza hor
+  nepřitékají. `drainOf`, `drainTargetOf` / `drainTarget` (null mimo D), `upstreamOf` /
+  `upstreamSize` čtou z něj; `riverWidthM` – šířka podle `widths`, null pod `minUpstream`. Soli
+  `calm` a `bias` se nepoužívají (odvodnění do 9. 12. 2026). Výpočet maska + odvodnění na seed
+  ≈ 20–70 ms (5 seedů), výřez pak ≈ 2 µs.
+- **Mezipaměť** `createSkeletonCache(worldSeed)` – jen držák seedu (`worldSeed`, `base`); dotaz
+  s jiným seedem světa skončí `RangeError`. Bez předané mezipaměti si dotaz udělá vlastní.
+  Odvodnění drží mezipaměť modulu po seedu.
 - **Body na okraji** (`ports.ts`): `sideTowards(from, to)` (sever = +y), `riverPortAt(worldSeed, a, b)`
   – hash hrany (`edgeUnit`, symetrický v a, b, hrana ve sloupci a v řádku má vlastní sůl) →
   `portFromUnit` 24–103.
@@ -132,7 +143,8 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
   (stejná mapa s řekou `down` 0). Suchá mapa, cesta dolů a nahoru jiným přítokem nebo dál než
   `maxCells` → null.
 - **Výřez** (`slice.ts`): `skeletonSlice(worldSeed, cell, cache?)` – vtok od souseda s řekou, který
-  sem odtéká (sever, východ, západ), výtok do `drainTarget`, když políčkem teče řeka; šířka bodu =
+  sem odtéká (sever, východ, západ i jih – řeka smí téct na sever), výtok do `drainTarget`, když
+  políčkem teče řeka (z průlomu ven – i mapa venku za průlomem má vtok); šířka bodu =
   šířka horního políčka hrany (obě mapy se shodnou, po proudu řeka jen sílí).
 - **Stezky** (`trails.ts`): bloky 20 × 20, `trailNode(worldSeed, block)` = políčko aspoň 5 od kraje
   bloku (soli `trailNodeX/Y`), `trailEdgeExists(worldSeed, block, 'E' | 'N')` s pravděpodobností
@@ -197,7 +209,7 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
 - **Maska světa** (`world-mask.ts`; world-skeleton.md – Hranice po horách, Rozhodnutí plánu 1–3;
   plán `docs/superpowers/plans/2026-12-09-mountain-border.md`, Úloha 2) – vnitřek kotliny, pás hor
   a venku jako čistá funkce seedu světa; umístění hráčů nad ní (`seatWorld` – Mřížka a umístění),
-  ostatní volající hranice převádí plán (Úloha 4).
+  čte ji odvodnění (Úloha 6), ostatní volající hranice převádí plán (Úloha 4).
   `worldMask(worldSeed)` → `WorldMask` (`inside`, `mountain`, `bounds` – obdélník vnitřku `CellRect`,
   `outer` – obdélník vnitřku i hor, `insideCount`); `WorldShape` (`bounds` + `inside`) je tvar
   světa pro umístění, `worldShape`, `worldBounds`, `isMountain`, `mountainSides(worldSeed, cell)` –
@@ -877,8 +889,9 @@ podle něj řekne, kde je pramen nebo kam až cestu známe).
   rod nezná), `junction` (rozcestí – větve v pořadí N, E, S, W; návrh Clauda – plán konec rozcestí
   neměl), `joined` (políčko už popsané – kruh stezek), `gate` (průsmyk), `border` (za hranici jinudy),
   `trail-end`.
-- `worldRiverRoutes` – proti proudu hlavním přítokem (`upstreamSize` největší, remíza N, E, W;
-  konec `source` – pramen) a po proudu (`drainTarget`; konec `border`, kde řeka odtéká za hranici).
+- `worldRiverRoutes` – proti proudu hlavním přítokem (`upstreamSize` největší, remíza N, E, S, W;
+  konec `source` – pramen) a po proudu (`drainTarget`; konec `border`, kde řeka opouští vnitřek
+  masky – do hor k průlomu; `CellFeatures.river.downstream` je tam null).
   Mapa vsi bez řeky – []; mapa vsi je pramenem – jen po proudu. Políčko už popsané stezkou (brod)
   řeka přejde bez kroku a dny počítá dál (návrh Clauda – řeka se nezacyklí, popis za brodem
   pokračuje).
@@ -1049,7 +1062,8 @@ today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `toll
   kupci – `caravans.knownTolls()`, plán 2026-12-05-patrols – Úloha 4), karavany
   (`caravanPointCell`), zprávy rodu (`worldReports.ofHouse`; výchozí vlastní rod). Bez `devMode`
   `WORLD_MAP_DEV_ONLY`. Odchylka od plánu (návrh Clauda): vstup nese `worldSeed` a `today`.
-- `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: řeky (`upstreamSize` + `drainTarget`),
+- `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: řeky (`upstreamSize` + `drainTarget`,
+  mimo D bez cíle),
   stezky uvnitř hranice po rozích s tokem `caravanFlow`, uzly, brody (`trailFords`), brány
   (`borderGates`); mezipaměť po seedu (strop 4), první výpočet ≈ 1,4 s. `portPoint` sdílí
   `/dev/skeleton`.

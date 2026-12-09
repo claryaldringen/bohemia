@@ -1,3 +1,3 @@
 import { describeSkeletonBands } from './skeleton-band';
 
-describeSkeletonBands(['rovně', 'ohyb']);
+describeSkeletonBands(['rovně', 'ohyb', 'sever']);

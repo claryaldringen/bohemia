@@ -7,8 +7,8 @@ import {
   insideWorld,
   type SkeletonCache,
   trailPath,
+  worldMask,
 } from '../../skeleton';
-import { WORLD_BORDER } from '../../rules-world';
 import {
   type DescriptionItem,
   type DescriptionPath,
@@ -343,18 +343,18 @@ describe('describeWorld – řeka', () => {
 
   it.each(SEEDS)('řeka odtékající za hranici – místo border (seed %i)', (seed) => {
     const cache = createSkeletonCache(seed);
-    // mapa na jižním okraji, z níž řeka odtéká ven, a mapa nad ní, odkud do ní řeka teče
-    const r = WORLD_BORDER.radiusMaps;
+    // mapa u hor, z níž řeka odtéká k průlomu, a mapa nad ní, odkud do ní řeka teče
+    const mask = worldMask(seed);
     let found: { home: GridCell; exit: GridCell } | null = null;
-    for (let x = -r; x <= r && found === null; x++) {
-      for (let y = -r; y <= 0 && found === null; y++) {
+    for (let x = mask.bounds.minX; x <= mask.bounds.maxX && found === null; x++) {
+      for (let y = mask.bounds.minY; y <= mask.bounds.maxY && found === null; y++) {
         const exit = { x, y };
-        if (!insideWorld(exit) || insideWorld({ x, y: y - 1 })) continue;
+        if (!mask.inside(exit)) continue;
         if (cellFeatures(seed, exit, cache).river?.downstream !== null) continue;
-        const home = (['N', 'E', 'W'] as const)
+        const home = (['N', 'E', 'S', 'W'] as const)
           .map((s) => add(exit, s))
           .find((c) => {
-            const down = insideWorld(c) ? cellFeatures(seed, c, cache).river?.downstream : null;
+            const down = mask.inside(c) ? cellFeatures(seed, c, cache).river?.downstream : null;
             return down !== null && down !== undefined && key(down) === key(exit);
           });
         if (home !== undefined) found = { home, exit };

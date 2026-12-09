@@ -37,7 +37,8 @@ describe('trailStreamFords', () => {
   it('mapa se stezkou přes potok vrátí políčko přechodu ve vodě', () => {
     const connection = { block: { x: -3, y: 2 }, dir: 'N' } as const;
     const path = trailPath(WORLD, connection)!;
-    expect(trailFords(WORLD, connection)).toEqual([]);
+    // mapa path[1] nemá brod přes řeku kostry – jen přes potok své krajiny
+    expect(trailFords(WORLD, connection)).not.toContain(1);
     const l = mapOf(path[1]!);
     const fords = trailStreamFords(l);
     expect(fords.length).toBeGreaterThan(0);

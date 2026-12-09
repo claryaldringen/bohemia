@@ -196,7 +196,9 @@ export function cellsAlongRiver(
   const chain: GridCell[] = [{ x: origin.x, y: origin.y }];
   for (let i = 0; i < river.cells; i++) {
     const last = chain[chain.length - 1]!;
-    chain.push(drainTargetOf(cache, last.x, last.y));
+    const next = drainTargetOf(cache, last.x, last.y);
+    if (next === null) break;
+    chain.push(next);
   }
   const path = river.direction === 'down' ? chain.slice(1) : chain.slice(0, -1).reverse();
   return path.filter((c) => insideWorld(c));

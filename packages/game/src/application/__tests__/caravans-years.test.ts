@@ -43,16 +43,24 @@ import { coinsOfWorld } from './market-world';
 // Dva roky karavan, mýta a mostu (plán mostů, mýta a karavan 2026-12-04 – Úloha 21; markets.md – Co
 // se ověří): svět 1, tři vsi zlatého otisku po dnech se světem dálkových karavan v paměti a poštou
 // po každém dni (svět karavan zapíše den dřív než vsi). Ves T stojí na brodu řeky kostry (spojení
-// 2,−1,E) a její hlídka na stezce vybírá mýto 15 mincí (patrols.md – Rozhodnutí plánu 6), po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
+// −3,0,E) a její hlídka na stezce vybírá mýto 15 mincí (patrols.md – Rozhodnutí plánu 6), po roce má most přes brod (fakta mapy `fordBridges` jako souhrn
 // vsi – `trailFordsBridged` hlídá bridge-build.test.ts); ves S stojí na témže spojení bez mýta; ves V
 // na vedlejší stezce, kudy žádná nejlevnější cesta mezi branami nevede (tok 0). Seed počasí mapy T
-// (ves i svět karavan) 192 má povodeň 9.–11. 7. 523 a 18.–20. 7. 524 – vynucená voda v prvním roce
-// i zkouška mostu ve druhém. Kontrolní běhy jen světa karavan: bez mostu, bez povodně, bez mýta
-// a po kouscích. Pomalý test (`packages/game/slow-tests.ts`).
+// (ves i svět karavan) 151 má povodeň 13.–15. 7. 523 a 2.–4. 7. 524 – vynucená voda v prvním roce
+// i zkouška mostu ve druhém. Kontrolní běhy jen světa karavan: bez mostu, bez povodně, bez mýta,
+// po kouscích a se ziskem zastávek bez vyúčtování. Pomalý test (`packages/game/slow-tests.ts`).
 
 const WORLD_SEED = 1;
-const T_CELL: GridCell = { x: 54, y: -13 };
-const S_CELL: GridCell = { x: 52, y: -13 };
+// místa po odvodnění kotlinou k průlomům v horách (plán hranice po horách, 9. 12. 2026): dřív
+// T (54, −13), S (52, −13), V (67, −13) – řeky kostry tekly na jih a T stála na brodu spojení
+// 2,−1,E; nové řeky ho nepřechází, T je teď na brodu spojení −3,0,E (tok ≈ 29,7 karavany ročně –
+// dřív ≈ 19,1), S o mapu dál na témže spojení (bez brodu), V beze změny (tok 0 i po odvodnění).
+// Zisk zastávek T a S (`caravanStopGain`) zdraží objížďku karavaně, která T a S ještě nenavštívila
+// – v prvních týdnech až o ≈ 20 mincí, po ≈ 100 dnech o méně než 6 – a rozhodnutí u mýta se se ziskem
+// mění (karavana počítá náklady i zisky); kontrola měšce níž proto porovnává se světem se stejným
+// ziskem zastávek (`foreignLedgers`), ne se světem bez vyúčtování
+const T_CELL: GridCell = { x: -51, y: 6 };
+const S_CELL: GridCell = { x: -50, y: 6 };
 const V_CELL: GridCell = { x: 67, y: -13 };
 // mýto ≈ dřívější 3 mince × tempo výprav (mapa ≈ 5,2 dne místo dne – markets.md, Tempo výprav):
 // objížďka je ≈ 5× dražší, s 3 mincemi by se neotočil nikdo
@@ -60,8 +68,10 @@ const TOLL = 15;
 // seed, jehož povodně padnou na příjezdy karavan k T i tempem výprav (dřív 9 – karavany tehdy
 // přijížděly jindy; hledání v obou rocích – skript mimo repo, 5. 12. 2026); sníh (travel.md – Sníh,
 // Martin 7. 12. 2026) karavany v zimě zdrží a u brodu T za povodní 245 už žádná nečekala – 192
-// (hledání skriptem mimo repo, 7. 12. 2026; vyhoví i 184, jeho první povodeň je ale v březnu)
-const FLOOD_SEED = 192;
+// (hledání skriptem mimo repo, 7. 12. 2026; vyhoví i 184, jeho první povodeň je ale v březnu); na
+// novém místě T (výš, 9. 12. 2026) 151 – povodně padnou na příjezdy karavan k T v obou rocích
+// (vyhoví i 160 a 270; hledání skriptem mimo repo)
+const FLOOD_SEED = 151;
 const DAYS = 730;
 const CHUNK = 90;
 /** Šum plovoucí čárky u zboží v kg. */
@@ -163,14 +173,35 @@ function caravanRun(c: CaravanCase): CaravanRun {
   return { caravans, inbox, deps };
 }
 
-/** Svět karavan bez vsí – kroky v dny `steps` (fakta mapy podle dne kroku). */
-async function caravansOnly(c: CaravanCase, steps: readonly number[]): Promise<CaravanRun> {
+/**
+ * Svět karavan bez vsí – kroky v dny `steps`; mapy se sídly dne `rowsOf` (výchozí fakta mapy podle
+ * dne kroku bez vyúčtování kupců).
+ */
+async function caravansOnly(
+  c: CaravanCase,
+  steps: readonly number[],
+  rowsOf: (day: number) => CaravanMapRow[] = (day) => rowsOn(c, day),
+): Promise<CaravanRun> {
   const run = caravanRun(c);
   for (const day of steps) {
-    run.caravans.rows = rowsOn(c, day);
+    run.caravans.rows = rowsOf(day);
     await stepCaravans(run.deps, day);
   }
   return run;
+}
+
+/**
+ * Mapy `rows` s vyúčtováním přepsaným na cizí kupce (klíč, který žádná karavana nemá): zisk zastávek
+ * (`caravanStopGain`) i ceny ve vsích (`CaravanLedgerEntry.prices`) beze změny, ale žádná karavana
+ * nic nevyúčtuje (`settleHanded`) – mince ani náklad se jí do měšce nevrátí.
+ */
+function foreignLedgers(rows: readonly CaravanMapRow[]): CaravanMapRow[] {
+  return rows.map((r) => ({
+    ...r,
+    villages: r.villages.map((v) =>
+      v.ledger ? { ...v, ledger: v.ledger.map((e) => ({ ...e, key: `cizí-${e.key}` })) } : v,
+    ),
+  }));
 }
 
 /** Zápisy vsi `id` druhu `kind`. */
@@ -390,12 +421,15 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // vyúčtováním při odjezdu kupců
     const handedTo = new Map<Id, number>(sides.map((x) => [x.id, 0]));
     const returnedBy = new Map<Id, number>(sides.map((x) => [x.id, 0]));
+    // mapy dne s vyúčtováním cizích kupců – kontrolní svět se stejným ziskem zastávek (níž)
+    const foreignRows = new Map<number, CaravanMapRow[]>();
 
     for (let day = start + 1; day <= end; day++) {
       // svět karavan – den dřív než vsi (zápisy do schránek vsí na mapách s fakty dne; vyúčtování
       // kupců ze stavu vsí po včerejšku – jako souhrn)
       const rows = rowsOn(main, day, (id) => sides.find((x) => x.id === id)!.state.caravanLedger);
       run.caravans.rows = rows;
+      foreignRows.set(day, foreignLedgers(rows));
       const before = new Map(
         (await run.caravans.active()).map((c): [string, MerchantCaravan] => [c.key, c]),
       );
@@ -526,9 +560,13 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     expect(await chunked.caravans.knownTolls()).toEqual(await plain.caravans.knownTolls());
     expect(chunked.caravans.worldRow).toEqual(plain.caravans.worldRow);
     // vyúčtování vrací mince do měšců a náklad s nákupními cenami (Úloha 3b), cesty karavan ani mýto
-    // ale nemění (měšec je vždy nad mýtem T) – svět se vsemi = bez nich až na díly, měšce, náklad
-    // a zisk zastávek v plánu (`gainCoins` – Zisk karavany, 7. 12. 2026: zisk T a S je na cestě
-    // i na objížďce stejný, cestu ani rozhodnutí u mýta T tu nemění)
+    // ale nemění (měšec je vždy nad mýtem T) – svět se vsemi = svět bez vsí se stejným ziskem
+    // zastávek a cenami, kde vyúčtovali cizí kupci (`foreignLedgers`), až na díly, měšce a náklad.
+    // Ne svět bez vyúčtování (`plain`): zisk zastávek T a S zdraží objížďku karavaně, která T a S
+    // ještě nenavštívila (objížďka je vynechá), a karavana se u mýta smí rozhodnout jinak – počítá
+    // náklady i zisky (markets.md – Zisk karavany, 7. 12. 2026); taková kontrola dřív prošla jen díky
+    // rezervě otočené karavany (návrh Clauda, 9. 12. 2026 – technika testu, ne pravidlo hry)
+    const sameGain = await caravansOnly(main, daily, (day) => foreignRows.get(day)!);
     const withoutPurse = (r: CaravanRun, list: MerchantCaravan[]): unknown => {
       const posts = json([...r.inbox.events].sort((a, b) => (a.ref < b.ref ? -1 : 1))) as {
         body: Record<string, unknown>;
@@ -537,13 +575,12 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
       const caravans = json(list) as Record<string, unknown>[];
       for (const c of caravans) {
         for (const k of ['purse', 'cargo', 'costs', 'handed', 'settled']) delete c[k];
-        delete (c.plan as Record<string, unknown>).gainCoins;
       }
       return { posts, caravans };
     };
     expect(
       firstDifference(
-        withoutPurse(plain, await plain.caravans.active()),
+        withoutPurse(sameGain, await sameGain.caravans.active()),
         withoutPurse(run, await run.caravans.active()),
       ),
     ).toBeNull();
@@ -626,6 +663,12 @@ describe('dva roky karavan, mýta a mostu (markets.md – Co se ověří; plán 
     // 1 767 → 1 768 kg (523) a 1 141 → 1 237 kg (524), S 1 913 → 2 040 a 1 837 → 2 088 kg; mince na
     // konci T 535 → 580, S 112 → 116, svět 647 → 696; zásoby obilí T 29 201 → 27 667 kg, S 28 249 →
     // 28 111 kg.
+    // Odvodnění kotlinou k průlomům v horách (plán hranice po horách – Úloha 6, 9. 12. 2026): T na
+    // novém místě (−51, 6) s tokem 29,7 karavany ročně místo 19,1 a seedem počasí 151 – výpis se
+    // s dřívějším srovnat nedá. Příjezdy kupců T 53, S 53 (bez mýta T 56, S 56); mýta 25 + 23 + 5
+    // zaplacených, 1 + 1 + 0 otočení (523 + 524 + 525); za povodně 13.–15. 7. 523 čekají u brodu T
+    // dvě karavany 2 a 3 dny, bez mostu i jedna 5. 7. 524 den, s mostem 4. 7. 524 projede; mince
+    // na konci T 952, S 153, svět 1 105.
     console.log(
       'caravans-years',
       JSON.stringify({

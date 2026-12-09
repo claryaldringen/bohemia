@@ -415,12 +415,12 @@ describe('sendDomainFood s posunem času hráče', () => {
 });
 
 describe('sendDomainFood – čluny po řece (boats.md – Vozí všechno, co vůz)', () => {
-  // svět 4242: z políčka 1,1 teče řeka kostry na východ do 2,1 (nearby.test.ts) – dárce na 1,1
+  // svět 4242: z políčka 1,−1 teče řeka kostry na jih do 1,−2 (nearby.test.ts) – dárce na 1,−1
   const RIVER = {
     worldSeed: 4242,
     cells: [
-      { x: 1, y: 1 },
-      { x: 2, y: 1 },
+      { x: 1, y: -1 },
+      { x: 1, y: -2 },
     ],
   };
 

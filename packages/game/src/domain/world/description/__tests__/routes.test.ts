@@ -13,8 +13,8 @@ import {
   trailPath,
   trailStops,
   upstreamSize,
+  worldMask,
 } from '../../skeleton';
-import { WORLD_BORDER } from '../../rules-world';
 import { cellFeatures } from '../features';
 import { type Route, type RouteStep, worldRiverRoutes, worldTrailRoutes } from '../routes';
 import { typicalTravelDays } from '../../travel-tempo';
@@ -128,12 +128,12 @@ function checkTrail(seed: number, route: Route, from: GridCell, fromMaps: number
   return joinedTo;
 }
 
-/** Hlavní přítok podle výřezu – vtok s největším povodím, remíza N, E, W; null = pramen. */
+/** Hlavní přítok podle výřezu – vtok s největším povodím, remíza N, E, S, W; null = pramen. */
 function expectedInflow(seed: number, cell: GridCell, cache: SkeletonCache): GridCell | null {
   const inflows = (skeletonSlice(seed, cell, cache)?.rivers ?? []).filter((p) => p.flow === 'in');
   let best: GridCell | null = null;
   let bestSize = -1;
-  for (const side of ['N', 'E', 'W'] as const) {
+  for (const side of SIDES) {
     if (!inflows.some((p) => p.side === side)) continue;
     const n = add(cell, side);
     const size = upstreamSize(seed, n, cache);
@@ -147,20 +147,20 @@ function expectedInflow(seed: number, cell: GridCell, cache: SkeletonCache): Gri
 
 /** Soutoky uvnitř hranice nalezené skenem světa (řídké – kolem středu žádný není). */
 const CONFLUENCES: Readonly<Record<number, GridCell>> = {
-  20270101: { x: -22, y: 32 },
-  1: { x: -9, y: 38 },
+  20270101: { x: -18, y: -1 },
+  1: { x: -5, y: -24 },
 };
 
-/** Mapa na jižním okraji hranice, z níž řeka odtéká za hranici. */
-function southernExit(seed: number, cache: SkeletonCache): GridCell {
-  const r = WORLD_BORDER.radiusMaps;
-  for (let x = -r; x <= r; x++) {
-    for (let y = -r; y <= 0; y++) {
-      if (!insideWorld({ x, y }) || insideWorld({ x, y: y - 1 })) continue;
+/** Mapa uvnitř u hor, z níž řeka odtéká k průlomu (do hor). */
+function riverExit(seed: number, cache: SkeletonCache): GridCell {
+  const mask = worldMask(seed);
+  for (let x = mask.bounds.minX; x <= mask.bounds.maxX; x++) {
+    for (let y = mask.bounds.minY; y <= mask.bounds.maxY; y++) {
+      if (!mask.inside({ x, y })) continue;
       if (cellFeatures(seed, { x, y }, cache).river?.downstream === null) return { x, y };
     }
   }
-  throw new Error('Řeka za hranici neodtéká.');
+  throw new Error('Řeka z kotliny neodtéká.');
 }
 
 describe('worldTrailRoutes', () => {
@@ -277,12 +277,12 @@ describe('worldRiverRoutes', () => {
 
     let cell = home;
     down.steps.forEach((step, i) => {
-      cell = drainTarget(seed, cell);
+      cell = drainTarget(seed, cell)!;
       expect(step.cell).toEqual(cell);
       expect(step.days).toBe(days(i + 1));
     });
     expect(down.end).toBe('unknown');
-    expect(known.has(key(drainTarget(seed, cell)))).toBe(false);
+    expect(known.has(key(drainTarget(seed, cell)!))).toBe(false);
 
     cell = home;
     up.steps.forEach((step, i) => {
@@ -303,15 +303,30 @@ describe('worldRiverRoutes', () => {
       if (cellFeatures(seed, c, cache).river === null || expectedInflow(seed, c, cache) !== null) {
         return false;
       }
-      const below = drainTarget(seed, c);
+      const below = drainTarget(seed, c)!;
       return key(expectedInflow(seed, below, cache) ?? below) === key(c);
     });
-    const home = drainTarget(seed, source);
+    const home = drainTarget(seed, source)!;
     const [up] = worldRiverRoutes(seed, home, square(home, 3), new Set(), cache);
     expect(up!.via).toBe('river-up');
     expect(up!.steps.map((s) => s.cell)).toEqual([source]);
     expect(up!.end).toBe('source');
     expect(up!.reach).toBe(days(1));
+  });
+
+  it.each(SEEDS)('cesta proti proudu jde i přítokem od jihu (seed %i)', (seed) => {
+    const cache = createSkeletonCache(seed);
+    // mapa s řekou, jejíž hlavní přítok přitéká od jihu – řeka tam teče na sever
+    const home = findCell((c) => {
+      if (cellFeatures(seed, c, cache).river === null) return false;
+      const inflow = expectedInflow(seed, c, cache);
+      return inflow !== null && key(inflow) === key(add(c, 'S'));
+    });
+    const [up] = worldRiverRoutes(seed, home, square(home, 3), new Set(), cache);
+    expect(up!.via).toBe('river-up');
+    expect(up!.leaves).toBe('S');
+    expect(up!.steps[0]!.cell).toEqual(add(home, 'S'));
+    expect(drainTarget(seed, add(home, 'S'))).toEqual(home);
   });
 
   it.each(SEEDS)('mapa vsi je pramenem – cesta proti proudu chybí (seed %i)', (seed) => {
@@ -328,28 +343,24 @@ describe('worldRiverRoutes', () => {
     // soutok – mapa se dvěma přítoky; ves na jednom z nich
     const confluence = CONFLUENCES[seed]!;
     expect(cellFeatures(seed, confluence, cache).confluence).toBe(true);
-    const tributary = (['N', 'E', 'W'] as const)
-      .map((s) => add(confluence, s))
-      .find((c) => {
-        const downstream = cellFeatures(seed, c, cache).river?.downstream;
-        return (
-          downstream !== undefined && downstream !== null && key(downstream) === key(confluence)
-        );
-      })!;
+    const tributary = SIDES.map((s) => add(confluence, s)).find((c) => {
+      const downstream = cellFeatures(seed, c, cache).river?.downstream;
+      return downstream !== undefined && downstream !== null && key(downstream) === key(confluence);
+    })!;
     const [down] = worldRiverRoutes(seed, tributary, square(tributary, 2), new Set(), cache).filter(
       (route) => route.via === 'river-down',
     );
     expect(down!.steps[0]!.cell).toEqual(confluence);
     expect(down!.steps[0]!.features.confluence).toBe(true);
 
-    // řeka z mapy na jižním okraji hranice odtéká ven
-    const exit = southernExit(seed, cache);
+    // řeka z mapy uvnitř u hor odtéká k průlomu – za hranici kotliny
+    const exit = riverExit(seed, cache);
     const atBorder = worldRiverRoutes(seed, exit, square(exit, 2), new Set(), cache).at(-1)!;
     expect(atBorder.via).toBe('river-down');
     expect(atBorder.steps).toEqual([]);
     expect(atBorder.end).toBe('border');
     const above = expectedInflow(seed, exit, cache);
-    if (above !== null && insideWorld(above)) {
+    if (above !== null && worldMask(seed).inside(above)) {
       const fromAbove = worldRiverRoutes(seed, above, square(exit, 2), new Set(), cache).at(-1)!;
       expect(fromAbove.steps.map((s) => s.cell)).toEqual([exit]);
       expect(fromAbove.end).toBe('border');
@@ -360,7 +371,11 @@ describe('worldRiverRoutes', () => {
     const cache = createSkeletonCache(seed);
     const downChain = (home: GridCell, known: ReadonlySet<string>): string[] => {
       const chain: string[] = [];
-      for (let c = drainTarget(seed, home); known.has(key(c)); c = drainTarget(seed, c)) {
+      for (
+        let c = drainTarget(seed, home);
+        c !== null && known.has(key(c));
+        c = drainTarget(seed, c)
+      ) {
         chain.push(key(c));
       }
       return chain;

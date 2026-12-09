@@ -34,9 +34,9 @@ describe('krajina políčka světa', () => {
     expect(grid.pace.some((p) => p > 0)).toBe(true);
   });
 
-  // seed světa 1: políčkem (−4, −2) teče řeka kostry, (−3, −2) vedle je suché (world.md – Kostra)
+  // seed světa 1: políčkem (−3, 9) teče řeka kostry, (−3, 8) vedle je suché (world.md – Kostra)
   const RIVER_WORLD = 1;
-  const riverCell = { x: -4, y: -2 };
+  const riverCell = { x: -3, y: 9 };
 
   it('verze vrstev podle výřezu: s kostrou `skeleton: 1`, suchá mapa bez ní', () => {
     const slice = skeletonSlice(RIVER_WORLD, riverCell);

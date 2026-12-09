@@ -75,7 +75,11 @@ přijíždějí karavany (Martin 4. 12. 2026: „Zatím a“ – Hranice světa 
 **Stav do 9. 12. 2026** – body 1–5 a tabulka hustot popisují odvodnění světa bez hranic (řeky
 k jihu, povodí se stropem 12 000). Od hranice po horách tečou řeky v kotlině ke 1–3 průlomům ven
 (Hranice po horách – Rozhodnutí plánu 4); nové meze povodí a šířky řek doplní měření kostry
-([plán](../superpowers/plans/2026-12-09-mountain-border.md), Úloha 8).
+([plán](../superpowers/plans/2026-12-09-mountain-border.md), Úloha 8). Do té doby platí výchozí čísla
+odvodnění nad maskou (Úloha 6, návrh Clauda): řeka teče mapou s povodím aspoň 60 map, šířka
+60 → 25 m, 85 → 30 m, 120 → 35 m, 210 → 40 m, 500 → 45 m – řeka teče ≈ 11 % map uvnitř
+(10,6–11,3 % na seedech 1, 2, 3, 500 001, 20 270 101), šířky 25–40 m po 14–21 % map s řekou,
+45 m 26–34 %.
 
 1. Každé políčko světa odtéká do jednoho ze sousedů: na jih, nebo bokem na východ či západ. Bokem
    jen k sousedovi s nižším „číslem klidu“ (hash políčka) – proto nevznikne kruh: každý krok vede

@@ -3,31 +3,35 @@
 // (`world`) se po ostrém spuštění nesmí změnit – změna čísel řek nebo stezek pak znamená novou verzi.
 
 export const SKELETON = {
-  /** Řeky – odvodnění po políčkách (world-skeleton.md – Řeky – odvodnění po políčkách). */
+  /**
+   * Řeky – odvodnění nad maskou světa (world-skeleton.md – Hranice po horách, Rozhodnutí plánu 4;
+   * Řeky – odvodnění po políčkách). Výchozí odhad – doladí měření kostry (plán hranice, Úloha 8).
+   */
   river: {
-    /** Povodí (počet map, které do políčka odtékají, i ono samo), od kterého políčkem teče řeka. */
-    minUpstream: 500,
+    /** Počet průlomů, kudy voda odtéká z kotliny ven: [nejméně, nejvíc]. */
+    outlets: [1, 3],
+    /** Vlna pomalého šumu údolí v mapách – řeky na desítky map sledují levná údolí. */
+    valleyWavelength: 12,
+    /** Cena vstupu na mapu uvnitř je 1 až `costSpread` podle šumu údolí. */
+    costSpread: 6,
+    /** Cena vstupu na horskou mapu – hory odtékají dovnitř kotliny, kromě okolí průlomu. */
+    mountainCost: 30,
     /**
-     * Na tomto povodí se počítání proti proudu zastaví – víc nepotřebuje ani šířka řeky. Povodí
-     * řek má dlouhý chvost (víc než pětina políček s řekou má přes 100 000 map), strop 12 000
-     * drží výpočet výřezu levný a nejširší řeka 45 m vyjde na ≈ 3 z 10 map s řekou.
+     * Povodí (počet map, které do políčka odtékají, i ono samo), od kterého políčkem teče řeka –
+     * řeka teče ≈ 11 % map uvnitř (seedy 1, 2, 3, 500 001, 20 270 101: 10,6–11,3 %).
      */
-    upstreamCap: 12000,
-    /** Podíl odtoku bokem na každou stranu při nulovém sklonu (jen k sousedovi s nižším klidem). */
-    lateralShare: 0.25,
-    /** Vlna pomalého sklonu východ/západ v mapách – řeky na desítky map uhýbají. */
-    biasWavelength: 16,
+    minUpstream: 60,
     /**
      * Šířka řeky v metrech podle povodí: [od povodí, šířka] (landscape.md – Typy vody, 25–45 m).
-     * Prahy podle změřeného rozdělení povodí – šířky 25–40 m po ≈ 17 % map s řekou, 45 m ≈ 31 %
-     * (world-skeleton.md – Řeky – odvodnění po políčkách).
+     * Povodí je přesné, bez stropu; prahy podle změřeného rozdělení – šířky 25–40 m po ≈ 17 % map
+     * s řekou, 45 m ≈ 30 % (world-skeleton.md – Řeky – odvodnění po políčkách).
      */
     widths: [
-      [500, 25],
-      [850, 30],
-      [1600, 35],
-      [3800, 40],
-      [12000, 45],
+      [60, 25],
+      [85, 30],
+      [120, 35],
+      [210, 40],
+      [500, 45],
     ],
   },
   /** Stezky – síť uzlů v blocích (world-skeleton.md – Stezky – síť uzlů). */

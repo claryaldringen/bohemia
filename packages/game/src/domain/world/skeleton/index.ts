@@ -6,6 +6,8 @@ export {
   riverWidthM,
   type SkeletonCache,
   upstreamSize,
+  worldDrainage,
+  type WorldDrainage,
 } from './drainage';
 export { riverPortAt, sideTowards, trailPortAt } from './ports';
 export { riverPath, type RiverPath } from './river-path';

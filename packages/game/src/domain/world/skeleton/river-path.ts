@@ -27,8 +27,8 @@ function hasRiver(ctx: SkeletonCache, cell: GridCell): boolean {
 
 /**
  * Kolik kroků sledu odtoků vede z `from` do `to` (nejvýš `maxCells`); null = `from` je bez řeky
- * nebo `to` na jeho sledu do `maxCells` kroků neleží. Povodí po proudu jen roste, takže řeka
- * z `from` teče celým sledem.
+ * nebo `to` na jeho sledu do `maxCells` kroků neleží (sled končí venku za průlomem). Povodí po
+ * proudu jen roste, takže řeka z `from` teče celým sledem.
  */
 function downstreamSteps(
   ctx: SkeletonCache,
@@ -37,12 +37,14 @@ function downstreamSteps(
   maxCells: number,
 ): number | null {
   if (!hasRiver(ctx, from)) return null;
-  let cell = from;
-  for (let steps = 0; ; steps++) {
+  let cell: GridCell | null = from;
+  for (let steps = 0; cell !== null; steps++) {
     if (cell.x === to.x && cell.y === to.y) return steps;
     if (steps >= maxCells) return null;
     cell = drainTargetOf(ctx, cell.x, cell.y);
   }
+  // za průlomem (venku) řeka kostry nepokračuje
+  return null;
 }
 
 /**

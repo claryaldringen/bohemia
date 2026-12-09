@@ -543,7 +543,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   překážek bit po bitu), `march.test.ts` (řeky kostry jen přes brod), `wildlife-land.test.ts`.
 - **Kostra světa na mapě** ([world-skeleton.md](docs/design/world-skeleton.md) – Mapa z kostry;
   `landscape/skeleton/`, deterministická vrstva v ESLint): výřez kostry (`SkeletonSlice`, body
-  řek a stezek na okraji) je vstup generátoru mapy. Čísla mapy v `SKELETON_MAP`
+  řek a stezek na okraji) je vstup generátoru mapy; řeka smí téct do všech stran, i na sever
+  (vtok z jihu, výtok na severu – odvodnění nad maskou, výřez `sever` v pásmu
+  `skeleton-band-river.test.ts`). Čísla mapy v `SKELETON_MAP`
   (`rules-map.ts` – soutok ≥ 20 políček od okraje, ústí potoka ≥ 20 od bodu řeky, pramen 40
   políček od výtoku, rovný úsek 6 políček kolmo od bodu okraje), tvar řeky z `RIVER`.
   `portTile(side, at, size)` (`ports-map.ts`) dá políčko bodu – sever = poslední řádek (+z),

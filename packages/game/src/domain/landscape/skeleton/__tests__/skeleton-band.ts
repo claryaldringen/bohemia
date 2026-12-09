@@ -22,6 +22,8 @@ const trail = (side: SkeletonTrailPort['side'], at: number): SkeletonTrailPort =
 export const SKELETON_BAND_CASES = {
   rovně: slice(port('N', 60, 35, 'in'), port('S', 70, 35, 'out')),
   ohyb: slice(port('S', 90, 30, 'out'), port('W', 40, 30, 'in')),
+  // Řeka tekoucí na sever (odvodnění nad maskou – vtok z jihu, výtok na severu).
+  sever: slice(port('S', 60, 35, 'in'), port('N', 70, 35, 'out')),
   soutok: slice(port('N', 50, 40, 'in'), port('E', 64, 25, 'in'), port('S', 80, 45, 'out')),
   pramen: slice(port('S', 64, 25, 'out')),
   // Stezky (Úloha 6): kolem vsi, křižovatka, konec a brod přes řeku.

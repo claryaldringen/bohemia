@@ -5,8 +5,8 @@ import {
   borderGates,
   createSkeletonCache,
   drainTarget,
-  insideWorld,
   riverCrossings,
+  worldMask,
   riverWidthM,
   seatSlot,
   skeletonSlice,
@@ -31,8 +31,8 @@ function windowCells(): GridCell[] {
 
 /** Soutoky uvnitř hranice nalezené skenem světa (řídké – v okně žádný není). */
 const CONFLUENCES: Readonly<Record<number, GridCell>> = {
-  20270101: { x: -22, y: 32 },
-  1: { x: -9, y: 38 },
+  20270101: { x: -18, y: -1 },
+  1: { x: -5, y: -24 },
 };
 
 describe('cellFeatures', () => {
@@ -106,17 +106,21 @@ describe('cellFeatures', () => {
       const outside = cellFeatures(seed, { x: r + 1, y: 0 }, cache);
       expect(outside.inside).toBe(false);
       expect(outside.gate).toBe(false);
-      // řeky tečou k jihu – z jižního okraje hranice některá odtéká ven
+      // řeky tečou kotlinou k průlomům – u každého průlomu řeka z vnitřku odtéká do hor
+      const mask = worldMask(seed);
       let leaving = 0;
-      for (let x = -r; x <= r; x++) {
-        for (let y = -r; y <= 0; y++) {
+      for (let x = mask.bounds.minX; x <= mask.bounds.maxX; x++) {
+        for (let y = mask.bounds.minY; y <= mask.bounds.maxY; y++) {
           const cell = { x, y };
-          if (!insideWorld(cell) || insideWorld({ x, y: y - 1 })) continue;
+          if (!mask.inside(cell)) continue;
           const river = cellFeatures(seed, cell, cache).river;
           if (river === null) continue;
-          const target = drainTarget(seed, cell);
-          expect(river.downstream).toEqual(insideWorld(target) ? target : null);
-          if (!insideWorld(target)) leaving++;
+          const target = drainTarget(seed, cell)!;
+          expect(river.downstream).toEqual(mask.inside(target) ? target : null);
+          if (!mask.inside(target)) {
+            expect(mask.mountain(target)).toBe(true);
+            leaving++;
+          }
         }
       }
       expect(leaving).toBeGreaterThan(0);

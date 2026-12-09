@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GridCell } from '../../../village/people/world-grid';
-import { createSkeletonCache, drainTarget, riverPath, riverWidthM, upstreamSize } from '..';
+import {
+  createSkeletonCache,
+  drainTarget,
+  riverPath,
+  riverWidthM,
+  upstreamSize,
+  worldDrainage,
+} from '..';
 
 // Cesta člunu mezi mapami po kostře (plán Monoxyly a molo, Úloha 2): po proudu sledem odtoků,
 // proti proudu opačně, jinak nic.
@@ -24,14 +31,14 @@ const dryCell = cells().find((c) => !hasRiver(c))!;
 /** Sled odtoků z `from` – `steps` kroků. */
 function downstream(from: GridCell, steps: number): GridCell[] {
   const chain = [from];
-  for (let k = 0; k < steps; k++) chain.push(drainTarget(SEED, chain.at(-1)!));
+  for (let k = 0; k < steps; k++) chain.push(drainTarget(SEED, chain.at(-1)!)!);
   return chain;
 }
 
 describe('riverPath – cesta člunu mezi mapami', () => {
   it('soused po proudu je krok dolů, opačně krok nahoru', () => {
     expect(riverCell).toBeDefined();
-    const next = drainTarget(SEED, riverCell);
+    const next = drainTarget(SEED, riverCell)!;
     expect(riverPath(SEED, riverCell, next, 5)).toEqual({ direction: 'down', cells: 1 });
     expect(riverPath(SEED, next, riverCell, 5)).toEqual({ direction: 'up', cells: 1 });
     expect(riverPath(SEED, riverCell, riverCell, 5)).toEqual({ direction: 'down', cells: 0 });
@@ -48,7 +55,7 @@ describe('riverPath – cesta člunu mezi mapami', () => {
 
   it('suchou mapou člun nejede – ani z ní, ani do ní proti proudu', () => {
     expect(dryCell).toBeDefined();
-    const next = drainTarget(SEED, dryCell);
+    const next = drainTarget(SEED, dryCell)!;
     expect(riverPath(SEED, dryCell, next, 5)).toBeNull();
     expect(riverPath(SEED, next, dryCell, 5)).toBeNull();
     expect(riverPath(SEED, dryCell, dryCell, 5)).toBeNull();
@@ -80,5 +87,15 @@ describe('riverPath – cesta člunu mezi mapami', () => {
     expect(backward).toEqual(
       chain.map((_, k) => ({ direction: k === 0 ? 'down' : 'up', cells: k })),
     );
+  });
+});
+
+describe('riverPath – za průlomem', () => {
+  it('sled odtoků končí venku za průlomem – dál člun nejede', () => {
+    const outlet = worldDrainage(SEED).outlets[0]!;
+    const beyond = drainTarget(SEED, outlet)!;
+    expect(drainTarget(SEED, beyond)).toBeNull();
+    expect(riverPath(SEED, outlet, beyond, 5)).toEqual({ direction: 'down', cells: 1 });
+    expect(riverPath(SEED, outlet, { x: beyond.x + 1, y: beyond.y }, 50)).toBeNull();
   });
 });

@@ -89,6 +89,7 @@ function compute(seed: number): WorldMapDrawing {
       const widthM = riverWidthM(upstreamSize(seed, cell, skeleton));
       if (widthM === null) continue;
       const target = drainTarget(seed, cell);
+      if (target === null) continue;
       rivers.push({ from: [x, y], to: [target.x, target.y], widthM });
     }
   }

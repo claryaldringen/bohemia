@@ -309,7 +309,7 @@ export function upstreamOf(ctx: SkeletonCache, x: number, y: number): number; //
 //   – výchozí odhad, doladí Úloha 8
 ```
 
-- [ ] **Step 1: Failing testy** (`drainage.test.ts`, seedy `[1, 2, 500_001]`):
+- [x] **Step 1: Failing testy** (`drainage.test.ts`, seedy `[1, 2, 500_001]`):
 
 ```ts
 it('každé políčko D odtéká do souseda v D, jen průlom ven (soused venku)', …)
@@ -323,12 +323,48 @@ it('výsledek nezávisí na pořadí dotazů (čerstvý modul)', …)
 
 `slice.test.ts`: `it('sousedé v D mají na společné hraně stejný bod řeky – i vtok z jihu a výtok na sever', …)`. `routes.test.ts`: `it('cesta proti proudu jde i přítokem od jihu', …)`. `skeleton-band.ts`: výřez `sever: slice(port('S', 60, 35, 'in'), port('N', 70, 35, 'out'))` do `describeSkeletonBands(['rovně', 'ohyb', 'sever'])`.
 
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** Přepsat odvodnění podle Rozhodnutí plánu 4 (Dijkstra s binární haldou nad indexy obdélníku `outer`, celočíselné ceny, remíza podle indexu; povodí sčítáním v pořadí sestupné výšky). `valleyNoise` jako dnešní `biasNoise` se solí `valley`.
-- [ ] **Step 4:** Přepsat zlatý otisk kostry (`golden.test.ts`, okno 32 × 32 beze změny rozměru) – jen po zelených testech výš; v commitu napsat proč.
-- [ ] **Step 5:** `npm run test` a `npm run test:slow` (pásmo `sever` ≥ 95 % do `MAX_ATTEMPTS`) – PASS. Když `sever` neprojde, oprava v generátoru (`tiltTowardOutflow`, `planRiverCourses`) patří sem.
-- [ ] **Step 6:** `docs/code/world.md` – Kostra světa: odvodnění nad maskou; `docs/code/landscape.md` – Kostra světa na mapě: řeka může téct na sever.
-- [ ] **Step 7:** Commit `feat(game): řeky tečou kotlinou k průlomům v horách`.
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** Přepsat odvodnění podle Rozhodnutí plánu 4 (Dijkstra s binární haldou nad indexy obdélníku `outer`, celočíselné ceny, remíza podle indexu; povodí sčítáním v pořadí sestupné výšky). `valleyNoise` jako dnešní `biasNoise` se solí `valley`.
+- [x] **Step 4:** Přepsat zlatý otisk kostry (`golden.test.ts`, okno 32 × 32 beze změny rozměru) – jen po zelených testech výš; v commitu napsat proč.
+- [x] **Step 5:** `npm run test` a `npm run test:slow` (pásmo `sever` ≥ 95 % do `MAX_ATTEMPTS`) – PASS. Když `sever` neprojde, oprava v generátoru (`tiltTowardOutflow`, `planRiverCourses`) patří sem.
+- [x] **Step 6:** `docs/code/world.md` – Kostra světa: odvodnění nad maskou; `docs/code/landscape.md` – Kostra světa na mapě: řeka může téct na sever.
+- [x] **Step 7:** Commit `feat(game): řeky tečou kotlinou k průlomům v horách`.
+
+**Hotovo – odchylky:** (1) Remíza odtoku (stejná výška sousedů) podle **hashe políčka** (sůl
+`drain`, volná po dosavadním odvodnění) místo indexu – remíza indexem by na rovinách se stejnou
+cenou vedla všechny řeky napřed na jih a pak na západ; halda Dijkstry má remízu indexem (výšky na
+ní nezávisí). Soli `calm` a `bias` zůstávají nepoužité. (2) Výchozí `minUpstream` **60** a `widths`
+60/85/120/210/500 → 25–45 m místo 150/…: se 150 tekla řeka jen ≈ 6 % map uvnitř; s 60 teče
+10,6–11,3 % (seedy 1, 2, 3, 500 001, 20 270 101), šířky 25–40 m po 14–21 % map s řekou, 45 m
+26–34 % – Úloha 8 doladí; čísla i v `world-skeleton.md` (Řeky – stav). (3) Test „hory odtékají
+dovnitř“ bere okolí průlomu **12 map** (2 · největší šířka pásu + 2) místo 6 – hřebenem k průlomu je
+levněji než přes kotlinu, dokud je průlom blíž než cesta dovnitř a zpět ven (seed 1: dvě horská
+políčka 7–8 map od průlomu). (4) `features.ts` – `downstream` přes `worldMask(seed).inside`
+a `routes.ts` – cesta po řece končí `border` na kraji vnitřku masky (řeka odtéká do hor
+k průlomu); `inside`, stezky a ostatní `insideWorld` zůstávají na kruhu do Úlohy 4. (5) Mapa venku
+za průlomem má ve výřezu vtok řeky (hrana s průlomem shodná z obou stran), jinak mimo D žádná řeka.
+(6) Fixtury testů se seedy přepsané na nová políčka: soutoky (`features`, `routes`), řeka do hor
+(`describe`, `routes`, `features`), `sonCellNear` (`dry-cell` – řeka (−1, 11) se stezkami (0, 11)
+a (0, 10), řeka se stezkou (9, 17)), svět 106 – řeka (0, 3) (`route-floods`, `report`);
+`stream-fords` – stezka smí řeku kostry přejít jinde, jen ne na mapě path[1]. Aplikační testy: `new-village`, `cell-landscape` (seed 1 – řeka u domova (−3, 9), domov (−3, 8), skupina stezek jako v `dry-cell`), `leave-village`, `settle-steward-departures`, `dynasty-for-village` (seed 4242 – ves syna na jih (0, −1), na sever i západ teď teče řeka), `nearby`, `domain-food` (seed 4242 – řeka (1, −1) → (1, −2)), `market` (svět 106 → 13 pro člun, 117 pro povodeň na cestě), `caravans-years` (T (−51, 6) na brodu
+spojení −3,0,E, S (−50, 6), V beze změny, seed povodní 151). **Kontrola měšce v `caravans-years`**
+porovnávala svět se vsemi se světem karavan bez vyúčtování (bez zisku zastávek v plánu) – to platí
+jen náhodou: zisk zastávek T a S (`caravanStopGain`, v prvních týdnech ≈ 20 mincí) zdraží objížďku
+karavaně, která T a S ještě nenavštívila, a karavana se u mýta smí rozhodnout jinak (počítá náklady
+i zisky – markets.md, Zisk karavany); se starou T prošla díky rezervě otočené karavany, s novou
+spadla. Kontrolní svět teď dostává po dnech tytéž mapy jako hlavní běh, jen vyúčtování přepsané na
+cizí kupce (`foreignLedgers` – zisk zastávek i ceny stejné, žádná karavana nic nevyúčtuje) a porovnává
+se bez měšců, nákladu a dílů – včetně zisku v plánu (návrh Clauda, technika testu, ne pravidlo
+hry). Hustota řek
+v `slice.test.ts` – podíl uvnitř masky 10–12 % (dřív okno 200 × 200). Navíc test `riverPath` za
+průlomem (sled končí venku). Změřeno (5 seedů): průlomy 3, 3, 1, 3, 3 (povodí průlomů 7 500–34 600),
+prameny 171–193, všechny uvnitř (v horách 0), horských map s řekou (soutěska průlomu) 8–15; rovně
+tekoucí řeka 64–69 % map s řekou (nad ≈ 60 % – podnět pro Úlohu 8; `costSpread` 6–12
+a `valleyWavelength` 6–24 dávají 64–73 %). Čas: maska 8–45 ms, odvodnění 13–68 ms na seed (jednou,
+mezipaměť), výřez pak ≈ 2 µs (31 000 výřezů vnitřku 50–100 ms). Zlatý otisk: v okně 32 × 32 změnilo
+řeky 166 z 1024 map (100 → 76 map s řekou); proti starému výřezu se strany stezek nezměnily, body
+stezek jen na stranách s bodem řeky a místo sídla jen na mapách se změněnou řekou. Pásmo `sever`
+prošlo (≥ 95 % z 300 seedů).
 
 ---
 

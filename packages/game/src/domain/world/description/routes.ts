@@ -12,6 +12,7 @@ import {
   upstreamOf,
 } from '../skeleton/drainage';
 import { sideTowards } from '../skeleton/ports';
+import { worldMask } from '../skeleton/world-mask';
 import { type CellFeatures, cellFeatures } from './features';
 
 // Cesty popisu světa (world-description.md – Rozhodnutí plánu 8, 10): z mapy vsi po stezkách
@@ -159,15 +160,16 @@ export function worldTrailRoutes(
   return roots.map(finish);
 }
 
-/** Sousedé, kteří do políčka mohou odtékat, v pořadí remízy N, E, W (`skeleton/slice.ts`). */
+/** Sousedé, kteří do políčka mohou odtékat, v pořadí remízy N, E, S, W (`skeleton/slice.ts`). */
 const UPSTREAM: readonly (readonly [MapSide, Drain])[] = [
   ['N', Drain.S],
   ['E', Drain.W],
+  ['S', Drain.N],
   ['W', Drain.E],
 ];
 
 /**
- * Přítok políčka s největším povodím – soused s řekou, který sem odtéká (remíza N, E, W); null =
+ * Přítok políčka s největším povodím – soused s řekou, který sem odtéká (remíza N, E, S, W); null =
  * žádná řeka sem nepřitéká (pramen).
  */
 function mainInflow(ctx: SkeletonCache, cell: GridCell): MapSide | null {
@@ -202,7 +204,8 @@ function riverRoute(
   for (;;) {
     days += 1;
     const key = keyOf(cell);
-    if (!insideWorld(cell)) {
+    // řeka opouští kotlinu do hor k průlomu (Hranice po horách) – tam končí
+    if (!worldMask(worldSeed).inside(cell)) {
       end = 'border';
       break;
     }
@@ -246,7 +249,7 @@ function riverRoute(
 
 /**
  * Cesty po řece kostry z mapy `home` známými políčky: proti proudu (hlavním přítokem – soused
- * s řekou a největším povodím, remíza N, E, W; končí pramenem `source`) a po proudu (`drainTarget`;
+ * s řekou a největším povodím, remíza N, E, S, W; končí pramenem `source`) a po proudu (`drainTarget`;
  * končí tam, kde řeka odtéká za hranici – `border`). Bez řeky na mapě vsi []; je-li mapa vsi
  * pramenem, cesta proti proudu chybí. Políčko, které popis už prošel (brod na stezce), řeka přejde
  * bez kroku a dny cesty počítá dál. `visited` se doplní o mapu vsi a políčka cest.
@@ -269,6 +272,8 @@ export function worldRiverRoutes(
     routes.push(riverRoute(worldSeed, ctx, home, 'river-up', first, known, visited));
   }
   const target = river.downstream ?? drainTargetOf(ctx, home.x, home.y);
-  routes.push(riverRoute(worldSeed, ctx, home, 'river-down', target, known, visited));
+  if (target !== null) {
+    routes.push(riverRoute(worldSeed, ctx, home, 'river-down', target, known, visited));
+  }
   return routes;
 }

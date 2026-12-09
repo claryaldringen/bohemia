@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../../landscape/random';
 import type { MapSide, SkeletonRiverPort, SkeletonSlice } from '../../../landscape/skeleton/types';
 import { skeletonKey } from '../../../landscape/skeleton/types';
-import { createSkeletonCache, riverPortAt, sideTowards, skeletonSlice } from '..';
+import { createSkeletonCache, riverPortAt, sideTowards, skeletonSlice, worldMask } from '..';
 
 const SEED = 7;
 const OPPOSITE: Record<MapSide, MapSide> = { N: 'S', E: 'W', S: 'N', W: 'E' };
@@ -136,14 +136,67 @@ describe('skeletonSlice – řeky', () => {
   });
 });
 
+describe('skeletonSlice – řeky nad maskou světa', () => {
+  it('sousedé v D mají na společné hraně stejný bod řeky – i vtok z jihu a výtok na sever', () => {
+    const mask = worldMask(1);
+    const cache = createSkeletonCache(1);
+    const inD = (c: { x: number; y: number }): boolean => mask.inside(c) || mask.mountain(c);
+    const { minX, maxX, minY, maxY } = mask.outer;
+    let edges = 0;
+    let north = 0;
+    const fails: string[] = [];
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        const a = { x, y };
+        if (!inD(a)) continue;
+        for (const b of [
+          { x: x + 1, y },
+          { x, y: y + 1 },
+        ]) {
+          if (!inD(b)) continue;
+          const side = sideTowards(a, b);
+          const fromA = portOn(skeletonSlice(1, a, cache), side);
+          const fromB = portOn(skeletonSlice(1, b, cache), OPPOSITE[side]);
+          if (fromA === undefined && fromB === undefined) continue;
+          if (
+            fromA === undefined ||
+            fromB === undefined ||
+            fromA.flow === fromB.flow ||
+            fromA.at !== fromB.at ||
+            fromA.widthM !== fromB.widthM
+          ) {
+            fails.push(`${x},${y} ${side}`);
+            continue;
+          }
+          edges++;
+          if (side === 'N' && fromA.flow === 'out') north++;
+        }
+      }
+    }
+    expect(fails.slice(0, 5)).toEqual([]);
+    expect(edges).toBeGreaterThan(1000);
+    // řeka tekoucí na sever – dřív (odtok jen na J, V, Z) neexistovala
+    expect(north).toBeGreaterThan(50);
+  });
+});
+
 describe('hustota řek', () => {
-  it('v okně 200 × 200 teče řeka 8–14 % map (seedy 1–3)', () => {
+  it('uvnitř světa teče řeka 10–12 % map (seedy 1–3)', () => {
     for (const seed of [1, 2, 3]) {
-      const slices = windowSlices(seed, 200);
-      const withRiver = slices.flat().filter((s) => s !== null && s.rivers.length > 0).length;
-      const share = withRiver / (200 * 200);
-      expect(share).toBeGreaterThanOrEqual(0.08);
-      expect(share).toBeLessThanOrEqual(0.14);
+      const mask = worldMask(seed);
+      const cache = createSkeletonCache(seed);
+      let inside = 0;
+      let withRiver = 0;
+      for (let y = mask.bounds.minY; y <= mask.bounds.maxY; y++) {
+        for (let x = mask.bounds.minX; x <= mask.bounds.maxX; x++) {
+          if (!mask.inside({ x, y })) continue;
+          inside++;
+          const slice = skeletonSlice(seed, { x, y }, cache);
+          if (slice !== null && slice.rivers.length > 0) withRiver++;
+        }
+      }
+      expect(withRiver / inside).toBeGreaterThanOrEqual(0.1);
+      expect(withRiver / inside).toBeLessThanOrEqual(0.12);
     }
   });
 });

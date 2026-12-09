@@ -243,15 +243,15 @@ describe('cellsToward', () => {
 
 describe('cellsAlongRiver', () => {
   it('po proudu a proti proudu tytéž mapy opačně; bez výchozí mapy, s cílem', () => {
-    // svět 106: z (0,0) teče řeka kostry po proudu přes (−1,0)
+    // svět 106: z (0,3) teče řeka kostry po proudu přes (1,3)
     const down = cellsAlongRiver(
       106,
-      { x: 0, y: 0 },
-      { x: -1, y: 0 },
+      { x: 0, y: 3 },
+      { x: 1, y: 3 },
       { direction: 'down', cells: 1 },
     );
-    expect(down).toEqual([{ x: -1, y: 0 }]);
-    const up = cellsAlongRiver(106, { x: -1, y: 0 }, { x: 0, y: 0 }, { direction: 'up', cells: 1 });
-    expect(up).toEqual([{ x: 0, y: 0 }]);
+    expect(down).toEqual([{ x: 1, y: 3 }]);
+    const up = cellsAlongRiver(106, { x: 1, y: 3 }, { x: 0, y: 3 }, { direction: 'up', cells: 1 });
+    expect(up).toEqual([{ x: 0, y: 3 }]);
   });
 });

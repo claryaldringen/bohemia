@@ -22,11 +22,15 @@ import { trailSides } from './trails';
 // Výřez kostry políčka (world-skeleton.md – Kostra jako čistá funkce světa): body řek (a od
 // Úlohy 2 stezek) na okraji mapy. Spočítá se z okolí políčka, bez ohledu na to, co už ve světě je.
 
-/** Sousedé, kteří do políčka mohou odtékat: sever (odtéká na jih), východ (na západ), západ (na východ). */
+/**
+ * Sousedé, kteří do políčka mohou odtékat: sever (odtéká na jih), východ (na západ), západ (na
+ * východ) a jih (na sever – odtok nad maskou míří do všech čtyř stran).
+ */
 const UPSTREAM_NEIGHBOURS: readonly (readonly [dx: number, dy: number, into: Drain])[] = [
   [0, 1, Drain.S],
   [1, 0, Drain.W],
   [-1, 0, Drain.E],
+  [0, -1, Drain.N],
 ];
 
 /**
@@ -50,8 +54,8 @@ export function riverPorts(ctx: SkeletonCache, cell: GridCell): SkeletonRiverPor
     });
   }
   const widthM = riverWidthM(upstreamOf(ctx, cell.x, cell.y));
-  if (widthM !== null) {
-    const target = drainTargetOf(ctx, cell.x, cell.y);
+  const target = widthM === null ? null : drainTargetOf(ctx, cell.x, cell.y);
+  if (widthM !== null && target !== null) {
     ports.push({
       side: sideTowards(cell, target),
       at: riverPortAtBase(ctx.base, cell, target),

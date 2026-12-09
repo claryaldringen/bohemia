@@ -189,18 +189,18 @@ describe('nearbyVillages – vsi na 8 sousedních mapách bez načtení stavů',
 });
 
 describe('nearbyVillages – řeka kostry k sousedům (boats.md – Vozí všechno, co vůz)', () => {
-  // svět 4242 (`w.deps.worldSeed`): z políčka 1,1 teče řeka kostry na východ do 2,1; na 0,0 a 1,0 ne
+  // svět 4242 (`w.deps.worldSeed`): z políčka 1,−1 teče řeka kostry na jih do 1,−2; na 0,0 a 1,0 ne
   it('soused na téže řece má `river` – po proudu odtud, proti proudu odtamtud; ostatní ne', async () => {
     const w = await marketWorld();
     expect(w.deps.worldSeed).toBe(4242);
-    const brod = await addVillage(w, 'hrac-x', 'Brod', { x: 1, y: 1 });
-    const usti = await addVillage(w, 'hrac-y', 'Ústí', { x: 2, y: 1 });
+    const brod = await addVillage(w, 'hrac-x', 'Brod', { x: 1, y: -1 });
+    const usti = await addVillage(w, 'hrac-y', 'Ústí', { x: 1, y: -2 });
     const fromBrod = await around(w, brod);
     expect(fromBrod.find((v) => v.villageId === usti)).toEqual({
       villageId: usti,
       name: 'Ústí',
       cells: 1,
-      firstStep: 'E',
+      firstStep: 'S',
       crossing: TRAVEL_MAP_MILLI_DAYS,
       river: { direction: 'down', cells: 1 },
     });
@@ -213,7 +213,7 @@ describe('nearbyVillages – řeka kostry k sousedům (boats.md – Vozí všech
     // H (0,0) na řece neleží – okolí beze změny
     expect(await around(w, w.h)).toEqual([
       LHOTA,
-      { villageId: brod, name: 'Brod', cells: 1, firstStep: 'NE', crossing: TRAVEL_MAP_MILLI_DAYS },
+      { villageId: brod, name: 'Brod', cells: 1, firstStep: 'SE', crossing: TRAVEL_MAP_MILLI_DAYS },
     ]);
   });
 

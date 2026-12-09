@@ -55,8 +55,8 @@ describe('nearestCellAround', () => {
 });
 
 describe('sonCellNear', () => {
-  // seed světa 1 (world.md – Kostra světa): řeka (8, −5) vedle stezky (7, −5) a (7, −6), řeka se
-  // stezkou (7, −4), křižovatka (9, 13) a konec stezky (−10, 26)
+  // seed světa 1 (world.md – Kostra světa): řeka (−1, 11) vedle stezky (0, 11) a (0, 10), řeka se
+  // stezkou (9, 17), křižovatka (9, 13) a konec stezky (−10, 26)
   const SEED = 1;
   const cache = createSkeletonCache(SEED);
   const sliceAt = (cell: GridCell): SkeletonSlice | null => skeletonSlice(SEED, cell, cache);
@@ -68,17 +68,17 @@ describe('sonCellNear', () => {
   };
 
   it('políčko s řekou nahradí nejbližší bez řeky – stezka má přednost před vzdálenějším suchým', () => {
-    const from = { x: 8, y: -6 };
-    const target = { x: 8, y: -5 };
+    const from = { x: -1, y: 10 };
+    const target = { x: -1, y: 11 };
     expect(isDry(sliceAt(from))).toBe(true);
     expect(rivers(target)).toBeGreaterThan(0);
-    expect(onTrail({ x: 7, y: -5 })).toBe(true);
-    expect(onTrail({ x: 7, y: -6 })).toBe(true);
-    expect(sonCellNear(SEED, from, target)).toEqual({ x: 7, y: -5 });
+    expect(onTrail({ x: 0, y: 11 })).toBe(true);
+    expect(onTrail({ x: 0, y: 10 })).toBe(true);
+    expect(sonCellNear(SEED, from, target)).toEqual({ x: 0, y: 11 });
     // stezka, kterou `allowed` odmítne (cizí mapa) – další stezka vedle, bez stezek až suché políčko
-    expect(sonCellNear(SEED, from, target, (c) => key(c) !== '7,-5')).toEqual({ x: 7, y: -6 });
+    expect(sonCellNear(SEED, from, target, (c) => key(c) !== '0,11')).toEqual({ x: 0, y: 10 });
     const dry = sonCellNear(SEED, from, target, (c) => !onTrail(c));
-    expect(dry).toEqual({ x: 9, y: -4 });
+    expect(dry).toEqual({ x: -2, y: 12 });
     expect(isDry(sliceAt(dry!))).toBe(true);
   });
 
@@ -98,10 +98,10 @@ describe('sonCellNear', () => {
   });
 
   it('řeka se stezkou nezůstane', () => {
-    const target = { x: 7, y: -4 };
+    const target = { x: 9, y: 17 };
     expect(sliceAt(target)?.trails.length).toBe(2);
     expect(rivers(target)).toBeGreaterThan(0);
-    expect(sonCellNear(SEED, { x: 8, y: -3 }, target)).toEqual({ x: 7, y: -3 });
+    expect(sonCellNear(SEED, { x: 10, y: 18 }, target)).toEqual({ x: 9, y: 18 });
   });
 
   it('pořadí prstenců beze změny: první bez řeky v pořadí `nearestCellAround`', () => {

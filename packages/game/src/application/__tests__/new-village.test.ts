@@ -18,9 +18,9 @@ import { InMemorySettlements } from './in-memory-settlements';
 // otázky 3 (Martin 8. 11. 2026: „NPC budou mít normální mapy. Prémiové jen lidští hráči.“)
 // a markets.md – Rozhodnutí plánu 4, bod 11 (Martin 22. 11. 2026: „ok“).
 
-// seed světa 1: políčky (−4, −1), (−4, −2), (−4, −3) a (−3, −3) teče řeka kostry, (−3, −2) je
-// suché; stezka bez řeky vede např. políčky (7, −1), (7, −3), (7, −5) a (7, −6), řeka se stezkou
-// políčkem (7, −4) (world.md – Kostra světa)
+// seed světa 1: políčky (−3, 9) a (−1, 11) teče řeka kostry, (−3, 8) a (−3, 7) jsou suché; stezka
+// bez řeky vede např. políčky (7, −1), (0, 11) a (0, 10), řeka se stezkou políčkem (9, 17)
+// (world.md – Kostra světa)
 const WORLD_SEED = 1;
 const PLAYER = 'hrac';
 /** Test generuje krajiny s překážkami (CPU) – pod zátěží stroje to přesáhne výchozí mez. */
@@ -81,31 +81,31 @@ const deps = (settlements: InMemorySettlements): Parameters<typeof targetSettlem
 });
 
 describe('targetSettlement – ves syna k políčku s řekou a na suché mapě', () => {
-  const home = { x: -3, y: -2 };
+  const home = { x: -3, y: 8 };
 
   it('k políčku s řekou kostry: ves na nejbližším suchém vedle, bez výřezu a bez `skeleton`', async () => {
-    expect(isDry(skeletonSlice(WORLD_SEED, { x: -4, y: -2 }))).toBe(false);
+    expect(isDry(skeletonSlice(WORLD_SEED, { x: -3, y: 9 }))).toBe(false);
     const { settlements, from } = await setup(home);
-    const result = await targetSettlement(deps(settlements), from, PLAYER, 'W');
+    const result = await targetSettlement(deps(settlements), from, PLAYER, 'N');
     if (!result.ok) throw new Error(result.reason);
     const cell = result.settlement.worldCell!;
-    expect(cell).not.toEqual({ x: -4, y: -2 });
+    expect(cell).not.toEqual({ x: -3, y: 9 });
     expect(isDry(skeletonSlice(WORLD_SEED, cell))).toBe(true);
     expect(cellDistance(cell, home)).toBe(1);
     expect(result.settlement.skeleton ?? null).toBeNull();
     expect(result.settlement.layerVersions).toEqual(CURRENT_LAYER_VERSIONS);
     expect(result.settlement.layerVersions.skeleton).toBeUndefined();
     // opakovaný odchod týmž směrem najde totéž vlastní sídlo
-    const again = await targetSettlement(deps(settlements), from, PLAYER, 'W');
+    const again = await targetSettlement(deps(settlements), from, PLAYER, 'N');
     expect(again.ok && again.settlement.id).toBe(result.settlement.id);
   });
 
   it('k suchému políčku jako dřív – sousední políčko ve směru', async () => {
-    expect(isDry(skeletonSlice(WORLD_SEED, { x: -2, y: -2 }))).toBe(true);
+    expect(isDry(skeletonSlice(WORLD_SEED, { x: -3, y: 7 }))).toBe(true);
     const { settlements, from } = await setup(home);
-    const result = await targetSettlement(deps(settlements), from, PLAYER, 'E');
+    const result = await targetSettlement(deps(settlements), from, PLAYER, 'S');
     if (!result.ok) throw new Error(result.reason);
-    const cell = { x: -2, y: -2 };
+    const cell = { x: -3, y: 7 };
     expect(result.settlement.worldCell).toEqual(cell);
     // suchá mapa jako dřív – bez výřezu, bez verze `skeleton` a se seedem průměrné krajiny políčka
     expect(result.settlement).not.toHaveProperty('skeleton');
@@ -116,20 +116,20 @@ describe('targetSettlement – ves syna k políčku s řekou a na suché mapě',
 
   it('cizí mapa na nejbližším suchém se přeskočí; cizí mapa přímo ve směru jako dřív', async () => {
     const first = await setup(home);
-    const placed = await targetSettlement(deps(first.settlements), first.from, PLAYER, 'W');
+    const placed = await targetSettlement(deps(first.settlements), first.from, PLAYER, 'N');
     if (!placed.ok) throw new Error(placed.reason);
     const taken = placed.settlement.worldCell!;
     // totéž, ale nejbližší suché políčko drží cizí mapa – ves vznikne na dalším suchém
     const other = await setup(home);
     await foreignMap(other.settlements, taken);
-    const second = await targetSettlement(deps(other.settlements), other.from, PLAYER, 'W');
+    const second = await targetSettlement(deps(other.settlements), other.from, PLAYER, 'N');
     if (!second.ok) throw new Error(second.reason);
     expect(second.settlement.worldCell).not.toEqual(taken);
     expect(isDry(skeletonSlice(WORLD_SEED, second.settlement.worldCell!))).toBe(true);
     // cizí mapa přímo ve směru – důvod beze změny, i na políčku s kostrou
     const third = await setup(home);
-    await foreignMap(third.settlements, { x: -4, y: -2 });
-    expect(await targetSettlement(deps(third.settlements), third.from, PLAYER, 'W')).toEqual({
+    await foreignMap(third.settlements, { x: -3, y: 9 });
+    expect(await targetSettlement(deps(third.settlements), third.from, PLAYER, 'N')).toEqual({
       ok: false,
       reason: FOREIGN_MAP_THERE,
     });
@@ -137,8 +137,8 @@ describe('targetSettlement – ves syna k políčku s řekou a na suché mapě',
 
   it('v dosahu žádné políčko bez řeky a bez cizí mapy – NO_DRY_MAP_THERE', async () => {
     const { settlements, from } = await setup(home);
-    await surround(settlements, home, { x: -4, y: -2 });
-    const refused = await targetSettlement(deps(settlements), from, PLAYER, 'W');
+    await surround(settlements, home, { x: -3, y: 9 });
+    const refused = await targetSettlement(deps(settlements), from, PLAYER, 'N');
     expect(refused).toEqual({ ok: false, reason: NO_DRY_MAP_THERE });
     expect(NO_DRY_MAP_THERE).toBe('Tím směrem není volná krajina bez řeky.');
   });
@@ -211,19 +211,19 @@ describe('targetSettlement – ves syna na stezce bez řeky (markets.md, Rozhodn
   it(
     'řeka vedle stezky: nejbližší políčko bez řeky je stezka; cizí mapa na ní se přeskočí',
     async () => {
-      const home = { x: 8, y: -6 };
-      expect(skeletonSlice(WORLD_SEED, { x: 8, y: -5 })?.rivers.length).toBeGreaterThan(0);
+      const home = { x: -1, y: 10 };
+      expect(skeletonSlice(WORLD_SEED, { x: -1, y: 11 })?.rivers.length).toBeGreaterThan(0);
       const first = await leave(home, 'N');
-      expect(first.settlement.worldCell).toEqual({ x: 7, y: -5 });
-      expect(first.settlement.skeleton).toEqual(skeletonSlice(WORLD_SEED, { x: 7, y: -5 }));
-      const next = await leave(home, 'N', (s) => foreignMap(s, { x: 7, y: -5 }));
-      expect(next.settlement.worldCell).toEqual({ x: 7, y: -6 });
-      expect(next.settlement.skeleton).toEqual(skeletonSlice(WORLD_SEED, { x: 7, y: -6 }));
+      expect(first.settlement.worldCell).toEqual({ x: 0, y: 11 });
+      expect(first.settlement.skeleton).toEqual(skeletonSlice(WORLD_SEED, { x: 0, y: 11 }));
+      const next = await leave(home, 'N', (s) => foreignMap(s, { x: 0, y: 11 }));
+      expect(next.settlement.worldCell).toEqual({ x: 0, y: 10 });
+      expect(next.settlement.skeleton).toEqual(skeletonSlice(WORLD_SEED, { x: 0, y: 10 }));
       // všechny stezky v dosahu cizí – ves na suchém políčku jako dřív, bez výřezu
       const dry = await leave(home, 'N', (s) =>
-        surround(s, home, { x: 8, y: -5 }, [{ x: 9, y: -4 }]),
+        surround(s, home, { x: -1, y: 11 }, [{ x: -2, y: 12 }]),
       );
-      expect(dry.settlement.worldCell).toEqual({ x: 9, y: -4 });
+      expect(dry.settlement.worldCell).toEqual({ x: -2, y: 12 });
       expect(dry.settlement).not.toHaveProperty('skeleton');
       expect(dry.settlement.layerVersions).toBe(CURRENT_LAYER_VERSIONS);
     },
@@ -233,14 +233,14 @@ describe('targetSettlement – ves syna na stezce bez řeky (markets.md, Rozhodn
   it(
     'řeka se stezkou (brod) ne – nejbližší jiné políčko bez řeky',
     async () => {
-      const ford = skeletonSlice(WORLD_SEED, { x: 7, y: -4 })!;
+      const ford = skeletonSlice(WORLD_SEED, { x: 9, y: 17 })!;
       expect([ford.trails.length, ford.rivers.length]).toEqual([2, 2]);
-      const { settlement } = await leave({ x: 8, y: -3 }, 'SW');
-      expect(settlement.worldCell).toEqual({ x: 7, y: -3 });
-      expect(settlement.skeleton).toEqual(skeletonSlice(WORLD_SEED, { x: 7, y: -3 }));
+      const { settlement } = await leave({ x: 10, y: 18 }, 'SW');
+      expect(settlement.worldCell).toEqual({ x: 9, y: 18 });
+      expect(settlement.skeleton).toEqual(skeletonSlice(WORLD_SEED, { x: 9, y: 18 }));
       // v dosahu jen políčko s řekou a stezkou – není kam
-      const { settlements, from } = await setup({ x: 8, y: -3 });
-      await surround(settlements, { x: 8, y: -3 }, { x: 7, y: -4 });
+      const { settlements, from } = await setup({ x: 10, y: 18 });
+      await surround(settlements, { x: 10, y: 18 }, { x: 9, y: 17 });
       const refused = await targetSettlement(deps(settlements), from, PLAYER, 'SW');
       expect(refused).toEqual({ ok: false, reason: NO_DRY_MAP_THERE });
     },
@@ -269,7 +269,7 @@ describe('targetSettlement – ves syna na stezce bez řeky (markets.md, Rozhodn
       // přímo ve směru i jako náhrada za řeku vedle
       for (const [home, direction, cell] of [
         [{ x: 8, y: -1 }, 'W', { x: 7, y: -1 }],
-        [{ x: 8, y: -6 }, 'N', { x: 7, y: -5 }],
+        [{ x: -1, y: 10 }, 'N', { x: 0, y: 11 }],
       ] as const) {
         const { settlements, from } = await setup(home);
         const old = await settlements.create({

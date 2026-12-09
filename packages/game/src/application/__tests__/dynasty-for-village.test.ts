@@ -276,7 +276,8 @@ describe('dynastyForVillage – web dopočítá jen zobrazenou ves', () => {
       sonId: 30,
       seed: 99,
       name: 'Kouřim',
-      directions: [{ direction: 'N', travelDays: 2 }],
+      // svět 4242: na jihu (0, −1) suché políčko – (0, 1) na severu leží na řece
+      directions: [{ direction: 'S', travelDays: 2 }],
       settlers: departed.settlers,
     };
     const shown: VillageState = {

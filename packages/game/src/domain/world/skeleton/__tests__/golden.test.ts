@@ -4,7 +4,8 @@ import { skeletonKey, type SkeletonSlice } from '../../../landscape/skeleton/typ
 import { createSkeletonCache, seatSlot, skeletonSlice } from '..';
 
 // Zlatý otisk kostry světa – po ostrém spuštění se nesmí změnit (world-skeleton.md – Uložení).
-// Změna odvodnění, bodů na okraji nebo čísel SKELETON = nová verze grafu kostry (`world`).
+// Změna odvodnění, bodů na okraji nebo čísel SKELETON = nová verze grafu kostry (`world`); do
+// nasazení se graf mění na místě a otisk přepíše (Hranice po horách – Rozhodnutí plánu 5).
 
 const WORLD_SEED = 20270101;
 const HALF = 16;
@@ -29,16 +30,18 @@ function riverKey(slice: SkeletonSlice | null): string {
 
 describe('zlatý otisk kostry', () => {
   it('řeky (okno 32 × 32, seed 20270101)', () => {
-    // v okně je 100 map s řekou; 8. 11. 2026 (před spuštěním) nový otisk – strop povodí 12 000
-    // a nové prahy šířek (rovnoměrnější šířky 25–45 m, Martin: „doladit do spuštění“)
-    expect(fingerprint(riverKey)).toBe(2978999827);
+    // v okně je 76 map s řekou; 9. 12. 2026 (před spuštěním) nový otisk – odvodnění nad maskou
+    // světa (řeky tečou kotlinou k průlomům v horách, povodí bez stropu, nové prahy šířek;
+    // world-skeleton.md – Hranice po horách, Rozhodnutí plánu 4)
+    expect(fingerprint(riverKey)).toBe(2469234230);
   });
 
   it('celá kostra – řeky, stezky a místa (okno 32 × 32, seed 20270101)', () => {
     // klíč výřezu (řeky i stezky) a místo sídla; po ostrém spuštění se nesmí změnit
-    // (8. 11. 2026 nový otisk se šířkami řek z kostry Ú4 – klíč nese šířku výtoku)
+    // (9. 12. 2026 nový otisk s odvodněním nad maskou – proti dřívějšímu otisku se změnily jen
+    // body řek, body stezek na stranách s řekou a místa sídel map, kde se změnily řeky)
     const keyOf = (slice: SkeletonSlice | null): string =>
       `${skeletonKey(slice)}#${seatSlot(slice)}`;
-    expect(fingerprint(keyOf)).toBe(4065472257);
+    expect(fingerprint(keyOf)).toBe(1556340813);
   });
 });

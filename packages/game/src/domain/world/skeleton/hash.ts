@@ -5,11 +5,11 @@ import { deriveSeed } from '../../landscape/random';
 
 /** Soli hashů kostry – každá veličina má vlastní, aby spolu nesouvisely. Nové soli jen přidávat. */
 export const SKELETON_SALT = {
-  /** Číslo klidu políčka – bokem se odtéká jen k nižšímu. */
+  /** Číslo klidu políčka – odvodnění do 9. 12. 2026, nepoužívá se. */
   calm: 1,
-  /** Los směru odtoku. */
+  /** Klíč remízy odtoku – při stejné výšce sousedů odtéká políčko k sousedovi s nižším. */
   drain: 2,
-  /** Mřížka pomalého sklonu východ/západ. */
+  /** Mřížka pomalého sklonu východ/západ – odvodnění do 9. 12. 2026, nepoužívá se. */
   bias: 3,
   /** Bod řeky na hraně mezi políčky ve sloupci (sever–jih). */
   riverPortNS: 4,
@@ -28,6 +28,9 @@ export const SKELETON_SALT = {
   borderRadius: 12,
   borderDetail: 13,
   mountainWidth: 14,
+  /** Odvodnění – počet a směry průlomů, mřížka šumu údolí (cena vstupu na políčko). */
+  outlets: 15,
+  valley: 16,
 } as const;
 
 /** Základ hashů kostry – z hlavního seedu světa (jiné vrstvy mají vlastní `deriveSeed`). */
