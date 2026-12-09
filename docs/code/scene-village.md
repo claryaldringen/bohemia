@@ -46,10 +46,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   **Výběr kusů stáda vsi** (groups.md, řádek 47; plán 2026-12-08-captives-forest-herds – Úloha
   15): `VillageLivestock.herdAnimals(nowMs)` – kusy ovcí, koz, prasat a krav stád vsi (ne slepice,
   koně, psi ani dobytek karavan) s druhem, pořadím kusu druhu mezi stády (`slot`) a polohou v čase
-  (`herdAnimalPose` jako při kreslení). Klik na kus (`LandscapeScene.herdHit` – `pickHerdPiece`
-  v `journey-herd.ts`) dá cíl `village-animals { species, slots }`, dvojklik všechny kusy druhu
-  v záběru (`herdPiecesInView`). Stáda vsi zůstávají počty (řádek 47) – výběr nese pořadí kusů jen
-  kvůli Shift + klik (přidá / ubere) a jejich počet. **Kroužek pod vybranými kusy vsi** (Martin 9. 12. 2026: „Když označím dobytek, také pod ním chci vidět žluté kolečko jako u lidí“):
+  (`herdAnimalPose` jako při kreslení) – jen kusy, které scéna kreslí (druh bez načteného modelu
+  chybí, jinak by klik vybral neviditelné zvíře místo stavby pod kurzorem). Klik na kus
+  (`LandscapeScene.herdHit` – `pickHerdPiece` v `journey-herd.ts`) dá cíl
+  `village-animals { species, slots }`, dvojklik všechny kusy druhu v záběru (`herdPiecesInView`).
+  Stáda vsi zůstávají počty (řádek 47) – výběr nese pořadí kusů jen kvůli Shift + klik (přidá / ubere) a jejich počet. **Kroužek pod vybranými kusy vsi** (Martin 9. 12. 2026: „Když označím dobytek, také pod ním chci vidět žluté kolečko jako u lidí“):
   `LandscapeScene.setSelection` předá `HerdPick.village` do `VillageLivestock.select`, ta položí
   žlutý kroužek (`SelectionRing`, velikost jako pod kusem výpravy – pod krávou elipsa podél těla,
   `LONG_RING_LENGTH`) pod každý vybraný kus – kde je, říká čistá funkce `selectedVillageAnimals`

@@ -344,8 +344,9 @@ export class VillageLivestock {
 
   /**
    * Kusy stád vsi v okamžiku `nowMs` (Úloha 15 plánu 2026-12-08-captives-forest-herds – výběr kusů
-   * vsi klikem): druh, pořadí kusu druhu mezi stády (`slot`), poloha a směr. Bez rozmístění
-   * (modely se ještě nenačetly) – nic.
+   * vsi klikem): druh, pořadí kusu druhu mezi stády (`slot`), poloha a směr. Jen kusy, které scéna
+   * kreslí – bez rozmístění (modely se ještě nenačetly) nic a druh, jehož model se nenačetl, chybí
+   * (jinak by klik vybral neviditelné zvíře).
    */
   herdAnimals(nowMs: number): HerdAnimal[] {
     const clock = this.clock(nowMs);
@@ -358,6 +359,7 @@ export class VillageLivestock {
         if (species !== 'sheep' && species !== 'goat' && species !== 'pig' && species !== 'cow') {
           return;
         }
+        if (!this.kinds.get(species)?.mesh.isEnabled()) return;
         const pose = herdAnimalPose(herd, index, clock, state, this.pose);
         out.push({
           species,
