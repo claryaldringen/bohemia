@@ -602,6 +602,19 @@ Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
 16. **Mapa světa (vývojový mód)** kreslí horské mapy, průlomy, obrys hranice a brány; velikost
     výkresu z obdélníku hor. Kruh zanikne.
 
+## Jména řek (Martin 9. 12. 2026)
+
+Martin 9. 12. 2026: „Také by pomohlo, kdyby řeky ve světě měly svoje názvy“; na otázku, zda skutečná
+jména českých řek, nebo vymyšlená ve stejném duchu: „Vymyšlená“.
+
+- **Jedno jméno na tok** (návrh Clauda): řeka má jméno od pramene; na soutoku pokračuje jméno
+  většího toku (větší povodí), menší tok tam končí – jako u skutečných řek.
+- **Jména** (návrh Clauda): vymyšlená ze staročeských kořenů a obvyklých přípon říčních jmen
+  (-ava, -ice, -nice, -ka, -ná…), deterministicky ze seedu světa a pramene; v jednom světě se
+  neopakují.
+- **Kde je hráč uvidí** (návrh Clauda): v popisu světa všude, kde dnes padne „řeka“, a ve
+  vývojové mapě světa u toku.
+
 ## Uložení, verze vrstev a vývojová sídla
 
 - **Sídlo si pamatuje svůj výřez** (`settlement.skeleton`, JSON; null = suchá mapa) tak, jako si
