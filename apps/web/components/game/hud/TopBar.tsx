@@ -1087,7 +1087,6 @@ export function TopBar({
   onSelectVillage,
   onSetSteward,
   devTime,
-  house = null,
   war = null,
   lordAway = null,
   book = null,
@@ -1106,8 +1105,6 @@ export function TopBar({
   onSetSteward?: (villageId: string, on: boolean) => Promise<unknown>;
   /** Vývojový režim – po kliku na datum panel s tlačítky přeskoku času; bez něj null. */
   devTime: { pending: TimeSkip | null; onSkip: (skip: TimeSkip) => void } | null;
-  /** Prapor panelu „Rod a vazalové“: počet vazalů, čekající věci (pečeť) a otevření panelu. */
-  house?: { vassals: number; waiting: number; open: boolean; onToggle: () => void } | null;
   /** Zkřížené oštěpy (počet válek). */
   war?: {
     wars: number;
@@ -1116,8 +1113,11 @@ export function TopBar({
   } | null;
   /** Vojvoda na výjezdu (lord-control.md): portrét s podkovou v liště; klik ho vybere. */
   lordAway?: { name: string | null; selected: boolean; onSelect: () => void } | null;
-  /** Kniha (web-ui.md – Kniha) – Kronika, Svět a Upozornění: počet nových upozornění a otevření. */
-  book?: { open: boolean; unread: number; onToggle: () => void } | null;
+  /**
+   * Kniha (web-ui.md – Kniha) – Upozornění, Kronika, Svět a Rod a vazalové: počet nových
+   * upozornění, čekající věci rodu (pečeť) a otevření.
+   */
+  book?: { open: boolean; unread: number; waiting: number; onToggle: () => void } | null;
 }): ReactElement {
   const [nowMs, setNowMs] = useState(initialNowMs);
   // Datum se obnoví na začátku dalšího herního dne (ostrý svět ≈ 86 s), ne každou sekundu –
@@ -1249,35 +1249,14 @@ export function TopBar({
                   {book.unread}
                 </span>
               )}
-            </span>
-          </IconButton>
-        )}
-        {house && (
-          <IconButton
-            label="Rod a vazalové"
-            tooltip="Rod a vazalové"
-            testId="house-toggle"
-            expanded={house.open}
-            onClick={house.onToggle}
-          >
-            <span className="relative flex h-6 items-center gap-0.5">
-              <img
-                src="/icons/house/banner.png"
-                alt=""
-                width={22}
-                height={22}
-                className="h-[22px] w-[22px]"
-              />
-              <span data-testid="house-vassal-count" className="text-xs font-semibold tabular-nums">
-                {house.vassals}
-              </span>
-              {house.waiting > 0 && (
+              {/* čekající věci rodu (jednání na tahu, odvody, spory) – dřív u praporu rodu */}
+              {book.waiting > 0 && (
                 <span
                   data-testid="house-waiting"
-                  className="absolute -top-2 -right-3 flex items-center"
+                  className="absolute -right-3 -bottom-2 flex items-center"
                 >
                   <img src="/icons/house/seal.png" alt="" width={14} height={14} />
-                  <span className="text-[10px] font-bold tabular-nums">{house.waiting}</span>
+                  <span className="text-[10px] font-bold tabular-nums">{book.waiting}</span>
                 </span>
               )}
             </span>

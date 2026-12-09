@@ -459,7 +459,7 @@ describe('TopBar – kniha (web-ui.md – Kniha)', () => {
     );
 
   it('jedna ikona knihy místo Kroniky, Světa a Upozornění', () => {
-    const html = bar({ open: false, unread: 0, onToggle: () => {} });
+    const html = bar({ open: false, unread: 0, waiting: 0, onToggle: () => {} });
     expect(html).toContain('data-testid="book-toggle"');
     expect(html).toContain('/icons/resources/chronicle.png');
     expect(html).toContain('Kniha');
@@ -467,10 +467,21 @@ describe('TopBar – kniha (web-ui.md – Kniha)', () => {
     expect(html).not.toContain('/icons/resources/bell.png');
     expect(html).not.toMatch(/chronicle-toggle|world-toggle|notices-toggle/);
     expect(html).not.toContain('notices-unread');
+    // prapor rodu v liště už není – Rod a vazalové je záložka knihy (Martin 9. 12. 2026)
+    expect(html).not.toContain('house-toggle');
+    expect(html).not.toContain('/icons/house/banner.png');
+    expect(html).not.toContain('house-waiting');
+  });
+
+  it('u knihy pečeť s počtem čekajících věcí rodu, jen když něco čeká', () => {
+    const html = bar({ open: false, unread: 0, waiting: 2, onToggle: () => {} });
+    expect(html).toMatch(/data-testid="house-waiting"/);
+    expect(html).toContain('/icons/house/seal.png');
+    expect(html).toMatch(/tabular-nums">2</);
   });
 
   it('u knihy číslo nepřečtených upozornění', () => {
-    const html = bar({ open: false, unread: 3, onToggle: () => {} });
+    const html = bar({ open: false, unread: 3, waiting: 0, onToggle: () => {} });
     expect(html).toMatch(/data-testid="notices-unread"[^>]*>3</);
   });
 

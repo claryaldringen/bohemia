@@ -1,22 +1,25 @@
-// Kniha (web-ui.md – Kniha): Kronika, Svět a Upozornění v jednom panelu se záložkami. Martin
-// 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit do jedné knihy
-// se záložkami“. Výběr záložky po kliku na knihu je návrh Clauda.
+// Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět a Rod a vazalové v jednom panelu se
+// záložkami. Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit
+// do jedné knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej
+// na 1. místo“. Výběr záložky po kliku na knihu je návrh Clauda.
 
 /** Záložka knihy v pořadí zleva. */
-export type BookTab = 'chronicle' | 'world' | 'notices';
+export type BookTab = 'notices' | 'chronicle' | 'world' | 'house';
 
-export const BOOK_TABS: readonly BookTab[] = ['chronicle', 'world', 'notices'];
+export const BOOK_TABS: readonly BookTab[] = ['notices', 'chronicle', 'world', 'house'];
 
 /** Název záložky do popisku a titulku knihy. */
 export const BOOK_TAB_NAMES: Readonly<Record<BookTab, string>> = {
+  notices: 'Upozornění',
   chronicle: 'Kronika',
   world: 'Svět',
-  notices: 'Upozornění',
+  house: 'Rod a vazalové',
 };
 
 /**
  * Které záložky kniha má: kronika jen u živé vsi; svět u živé vsi hráče (ne u správce) a
- * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění má kniha vždy.
+ * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění a Rod a vazalové má kniha
+ * vždy (prapor rodu byl v liště vždy, i před založením vsi).
  */
 export interface BookTabs {
   chronicle: boolean;
@@ -31,19 +34,25 @@ export function bookTabUsable(tab: BookTab, tabs: BookTabs): boolean {
 }
 
 /**
- * Záložka po kliku na knihu: nepřečtená upozornění, jinak naposledy otevřená; nejde-li otevřít
- * (svět zašedl, ves vymřela), první otevíratelná zleva.
+ * Záložka po kliku na knihu: nepřečtená upozornění; jinak čekající věci rodu (pečeť – jednání,
+ * odvody, spory na tahu hráče); jinak naposledy otevřená; nejde-li otevřít (svět zašedl, ves
+ * vymřela) nebo kniha ještě otevřená nebyla, první otevíratelná zleva.
  */
 export function bookTabOnOpen({
   unread,
+  waiting,
   last,
   tabs,
 }: {
   unread: number;
-  last: BookTab;
+  /** Čekající věci rodu (`HouseView.waiting`). */
+  waiting: number;
+  /** Naposledy otevřená záložka; null – kniha ještě otevřená nebyla. */
+  last: BookTab | null;
   tabs: BookTabs;
 }): BookTab {
   if (unread > 0) return 'notices';
-  if (bookTabUsable(last, tabs)) return last;
+  if (waiting > 0) return 'house';
+  if (last !== null && bookTabUsable(last, tabs)) return last;
   return BOOK_TABS.find((tab) => bookTabUsable(tab, tabs)) ?? 'notices';
 }

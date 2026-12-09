@@ -34,9 +34,10 @@ export interface House {
 }
 
 /**
- * Rod hráče (web-ui.md – Panel „Rod a vazalové“): pohled se načte po otevření hry (počet vazalů
- * v liště) a obnoví po otevření panelu, po akci a po novém upozornění mezi hráči. U odříznutého
- * rodu i stav nováčka (newcomers.md) – bez vsi se po umístění na mapu světa stránka načte znovu.
+ * Rod hráče (web-ui.md – Panel „Rod a vazalové“): pohled se načte po otevření hry (pečeť čekajících
+ * věcí u knihy v liště) a obnoví po otevření záložky rodu, po akci a po novém upozornění mezi
+ * hráči. U odříznutého rodu i stav nováčka (newcomers.md) – bez vsi se po umístění na mapu světa
+ * stránka načte znovu.
  */
 export function useHouse({ villageMissing }: { villageMissing: boolean }): House {
   const [house, setHouse] = useState<HouseView | null>(null);

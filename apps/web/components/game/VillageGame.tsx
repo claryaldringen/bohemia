@@ -206,6 +206,13 @@ export function VillageGame({
     othersOpen: panels.houseOpen || panels.warOpen || menuShown,
     closeOthers: panels.closeAll,
     hotkeys: !menuShown && !gameOver,
+    // záložka Rod a vazalové – panel rodu (otevření načte rod a odúmrti znovu)
+    house: {
+      open: panels.houseOpen,
+      toggle: () => (panels.houseOpen ? panels.closeHouse() : panels.openHouse()),
+      close: panels.closeHouse,
+    },
+    waiting: house.view?.waiting ?? 0,
     // kronika jen u živé vsi; svět u živé vsi hráče (ne u správce), v odříznuté krajině zašedlý
     tabs: {
       chronicle: view !== null && !view.extinct,
@@ -432,19 +439,18 @@ export function VillageGame({
             onRename={commands.rename}
             onSelectVillage={switchVillage}
             onSetSteward={commands.toggleSteward}
-            house={{
-              vassals: house.view?.vassals.length ?? 0,
-              waiting: house.view?.waiting ?? 0,
-              open: panels.houseOpen,
-              onToggle: () => (panels.houseOpen ? panels.closeHouse() : panels.openHouse()),
-            }}
             war={{
               wars: house.view?.wars.length ?? 0,
               open: panels.warOpen,
               onToggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
             }}
             lordAway={orders.away}
-            book={{ open: book.open, unread: noticeHistory.unread, onToggle: book.toggle }}
+            book={{
+              open: book.open,
+              unread: noticeHistory.unread,
+              waiting: house.view?.waiting ?? 0,
+              onToggle: book.toggle,
+            }}
             devTime={devMode ? { pending: dev.skipping, onSkip: dev.skipTimeBy } : null}
           />
           <Minimap

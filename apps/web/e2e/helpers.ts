@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { linkFromLastMail } from './mail';
 import { placeIsolatedPlayer } from './placement';
 
@@ -98,14 +98,44 @@ export async function sceneSettled(page: Page): Promise<void> {
 }
 
 /**
- * Otevře knihu v liště (web-ui.md – Kniha) na záložce Kronika, Svět nebo Upozornění: klik na
- * knihu (je-li zavřená), pak na záložku.
+ * Otevře knihu v liště (web-ui.md – Kniha) na záložce Upozornění, Kronika, Svět nebo Rod
+ * a vazalové: klik na knihu (je-li zavřená), pak na záložku.
  */
-export async function openBook(page: Page, tab: 'chronicle' | 'world' | 'notices'): Promise<void> {
+export async function openBook(
+  page: Page,
+  tab: 'notices' | 'chronicle' | 'world' | 'house',
+): Promise<void> {
   const book = page.getByTestId('book-panel');
   if (!(await book.isVisible())) await page.getByTestId('book-toggle').click();
   await expect(book).toBeVisible();
   const tabButton = page.getByTestId(`book-tab-${tab}`);
   await tabButton.click();
   await expect(tabButton).toHaveAttribute('aria-selected', 'true');
+}
+
+/**
+ * Otevře knihu na záložce Rod a vazalové (data rodu se načtou při otevření záložky) a vrátí knihu
+ * – dialog nese název otevřené záložky.
+ */
+export async function openHousePanel(page: Page): Promise<Locator> {
+  await openBook(page, 'house');
+  const panel = page.getByRole('dialog', { name: 'Rod a vazalové' });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/**
+ * Zavře knihu, je-li otevřená – kniha je modální, řádky upozornění nahoře ani lišta pod jejím
+ * závojem kliknout nejdou.
+ */
+export async function closeBook(page: Page): Promise<void> {
+  const book = page.getByTestId('book-panel');
+  if (await book.isVisible()) await page.getByTestId('book-close').click();
+  await expect(book).toHaveCount(0);
+}
+
+/** Obnoví rod (data se načítají při otevření): zavře knihu a otevře ji znovu na záložce rodu. */
+export async function reopenHousePanel(page: Page): Promise<Locator> {
+  await closeBook(page);
+  return openHousePanel(page);
 }

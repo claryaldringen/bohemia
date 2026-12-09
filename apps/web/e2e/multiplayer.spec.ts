@@ -1,5 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
-import { registerAndEnterGame, sceneSettled, uniqueEmail, useUniqueClientIp } from './helpers';
+import {
+  closeBook,
+  openHousePanel,
+  registerAndEnterGame,
+  reopenHousePanel,
+  sceneSettled,
+  uniqueEmail,
+  useUniqueClientIp,
+} from './helpers';
 import { linkFromLastMail } from './mail';
 import {
   changeVillageState,
@@ -25,14 +33,6 @@ type VillageStateJson = Awaited<ReturnType<typeof villageState>>;
 const SCREENSHOT = process.env.HOUSE_PANEL_SCREENSHOT;
 const NEGOTIATION_SCREENSHOT = process.env.NEGOTIATION_SCREENSHOT;
 const LEVY_SCREENSHOT = process.env.LEVY_SCREENSHOT;
-
-async function openHousePanel(page: Page): Promise<ReturnType<Page['getByRole']>> {
-  const panel = page.getByRole('dialog', { name: 'Rod a vazalové' });
-  if (!(await panel.isVisible()))
-    await page.getByRole('button', { name: 'Rod a vazalové' }).click();
-  await expect(panel).toBeVisible();
-  return panel;
-}
 
 test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hráč vidí oba', async ({
   browser,
@@ -87,8 +87,9 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   await expect(a.getByTestId('village-notice').filter({ hasText: 'přijal pozvánku' })).toBeVisible({
     timeout: 60_000,
   });
-  await expect(a.getByTestId('house-vassal-count')).toHaveText('1');
+  // počet vazalů je u praporu záložky Rod a vazalové v knize
   const panelA2 = await openHousePanel(a);
+  await expect(a.getByTestId('house-vassal-count')).toHaveText('1');
   await expect(panelA2.getByTestId('house-vassal')).toHaveCount(1);
   await expect(panelA2.getByTestId('house-invite-used')).toHaveCount(1);
 
@@ -99,8 +100,7 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   await expect(panelC.getByTestId('house-other')).toHaveCount(2);
 
   // A po znovuotevření vidí i C; snímek panelu pro kontrolu vzhledu
-  await a.getByRole('button', { name: 'Rod a vazalové' }).click();
-  const panelA3 = await openHousePanel(a);
+  const panelA3 = await reopenHousePanel(a);
   await expect(panelA3.getByTestId('house-other')).toHaveCount(1);
   await a.mouse.move(0, 400);
   if (SCREENSHOT) await a.screenshot({ path: SCREENSHOT });
@@ -125,6 +125,8 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
  */
 async function noticeAfterPoll(page: Page, text: string, click = false): Promise<void> {
   const notice = page.getByTestId('village-notice').filter({ hasText: text }).first();
+  // kniha je modální – řádek upozornění pod jejím závojem kliknout nejde
+  if (click) await closeBook(page);
   const deadline = Date.now() + 90_000;
   for (;;) {
     await pollVillage(page);
@@ -136,13 +138,6 @@ async function noticeAfterPoll(page: Page, text: string, click = false): Promise
       if (Date.now() > deadline) throw error;
     }
   }
-}
-
-/** Obnoví panel (data se načítají při otevření): zavře ho a otevře znovu. */
-async function reopenHousePanel(page: Page): Promise<ReturnType<Page['getByRole']>> {
-  const panel = page.getByRole('dialog', { name: 'Rod a vazalové' });
-  if (await panel.isVisible()) await page.getByRole('button', { name: 'Rod a vazalové' }).click();
-  return openHousePanel(page);
 }
 
 async function houseIdOf(email: string): Promise<string> {
@@ -494,6 +489,7 @@ test('pomoc na žádost: B požádá A o obilí, A dá půjčku, B přijme → z
      VALUES ($1, 'levy-pending', '{"lordName":"Pán","years":1,"loan":true}'::jsonb, 0)`,
     [owner!.player_id],
   );
+  await closeBook(b);
   await pollVillage(b);
   await b.getByTestId('village-notice').filter({ hasText: 'splátky' }).click();
   const dialog = b.getByRole('dialog', { name: 'Odvody' });
@@ -639,6 +635,8 @@ test('správa cizí vsi: A svěří B ves, B v ní postaví pole, A ho odvolá �
   await panelA.getByTestId('terms-add-stewardship').click();
   await expect(panelA.getByTestId('term-stewardship-select')).toHaveValue(villageA!.id);
   await panelA.getByTestId('terms-submit').click();
+  // nabídka je uložená – jinak by B rod otevřel dřív a jednání v něm nebylo
+  await expect(panelA.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'false');
 
   // B přijme → správa vsi A je živá
   const panelB = await reopenHousePanel(b);
@@ -813,6 +811,7 @@ test('válka: nový rod je pod ochranou, po jejím vypršení A opoví válku C 
 
   // A má v liště jednu válku a panel války s řádkem
   await expect(a.getByTestId('war-count')).toHaveAttribute('data-wars', '1', { timeout: 30_000 });
+  await closeBook(a); // kniha je modální – lišta pod jejím závojem kliknout nejde
   await a.getByTestId('war-toggle').click();
   await expect(a.getByTestId('war-row')).toHaveCount(1);
 
@@ -869,6 +868,7 @@ test('mír: A a C jsou ve válce, C nabídne mír s poplatkem, A přijme → vá
       { timeout: 90_000 },
     )
     .toBe('1');
+  await closeBook(c); // kniha je modální – lišta pod jejím závojem kliknout nejde
   await c.getByTestId('war-toggle').click();
   await c.getByTestId('war-offer-peace').click();
   // jedinou vsi rodu postoupit nejde (poslední mapa) – volba je zašedlá
@@ -1135,6 +1135,7 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
 
   // B dostane upozornění „Bořivoj svolává 1 muže do vsi …“, otevře z něj dialog s předvybraným
   // mužem a odešle
+  await closeBook(b);
   await pollVillage(b);
   const notice = b.getByTestId('village-notice').filter({ hasText: 'svolává' });
   await expect(notice).toBeVisible({ timeout: 60_000 });
@@ -1176,6 +1177,7 @@ test('ochrana: vazal požádá pána o ochranu, pán pošle muže rodu, vazal je
 
   // B v panelu války sepjatýma rukama požádá pána o ochranu zobrazené vsi
   await pollVillage(b);
+  await closeBook(b); // kniha je modální – lišta pod jejím závojem kliknout nejde
   await b.getByTestId('war-toggle').click();
   const warB = b.getByTestId('war-panel');
   await expect(warB.getByTestId('war-guards')).toHaveText('0', { timeout: 30_000 });
@@ -1189,6 +1191,7 @@ test('ochrana: vazal požádá pána o ochranu, pán pošle muže rodu, vazal je
   await expect(a.getByTestId('village-notice').filter({ hasText: 'žádá o ochranu' })).toBeVisible({
     timeout: 60_000,
   });
+  await closeBook(a); // kniha je modální – lišta pod jejím závojem kliknout nejde
   await a.getByTestId('war-toggle').click();
   const warA = a.getByTestId('war-panel');
   const row = warA.getByTestId('war-guard-village').first();

@@ -347,7 +347,7 @@ corveeHands, coinPrices? }[]`);
   (`parseAnswerLevyInput`), texty `lib/levy-labels.ts`, `lib/player-notices.ts`.
 - **Rozhraní:** dialog `hud/LevyDialog.tsx`, popis v [web-ui.md](web-ui.md) – Dialog Odvody. `housePanel` nese u každé
   dohody `PanelAgreement.levyYears` (otevřený dialog Odvody k vazalství – `dialogs.openFor(vazalství, 'levy')`; null =
-  nečeká), z toho přesýpací hodiny u vazala v panelu pána a pečeť v liště.
+  nečeká), z toho přesýpací hodiny u vazala v panelu pána a pečeť u knihy v liště.
 
 ## Správce za nepřítomného hráče (absence.md – Povinnosti vazala, když hráč nehraje)
 

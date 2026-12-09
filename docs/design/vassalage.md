@@ -920,6 +920,8 @@ pozvaný vazal):
 - **Rozhraní:** panel „Rod a vazalové“ z ikony praporu v horní liště – strom nad i pod hráčem
   (páni, vazalové, vazalové vazalů, počet mužů rodu schopných služby), podmínky ikonami s čísly,
   jednání / žádosti / dávky / svolání jako upozornění s dialogem; jako 0 A.D. – „Ano“ (Martin 2. 11. 2026).
+  Od 9. 12. 2026 je panel záložkou knihy v liště místo vlastní ikony praporu (Martin: „Do té knihy
+  přidej i rod a vazaly a upozornění dej na 1. místo“).
 
 - **Odúmrť rodu s víc pány:** „Ať spravují odúmrť všichni. Sice si polezou do zelí, ale alespoň
   budou mít důvod ten spor nějak řešit – buď se dohodnout, válčit nebo jít se sporem k vyšší

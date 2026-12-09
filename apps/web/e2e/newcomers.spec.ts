@@ -1,20 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 import { VILLAGE_STATE_SQL_COLUMNS } from '@bohemia/db/village-state';
-import { register, uniqueEmail, useUniqueClientIp } from './helpers';
+import { register, reopenHousePanel, uniqueEmail, useUniqueClientIp } from './helpers';
 import { linkFromLastMail } from './mail';
 import { found, newPlayer, query, readyScene, seat, villageSpots } from './village-helpers';
 
 // Vstup nováčka (newcomers.md – Rozhraní): nováček bez pozvánky volí „Vybrat pána“ (nabídka rodů
 // s aspoň 2 vsemi, žádost, čekání v odříznuté krajině; pán jen přijme / odmítne), nebo
 // „Svobodný“ – pak je hned na mapě světa.
-
-async function openHousePanel(page: Page): Promise<ReturnType<Page['getByRole']>> {
-  const panel = page.getByRole('dialog', { name: 'Rod a vazalové' });
-  if (await panel.isVisible()) await page.getByRole('button', { name: 'Rod a vazalové' }).click();
-  await page.getByRole('button', { name: 'Rod a vazalové' }).click();
-  await expect(panel).toBeVisible();
-  return panel;
-}
 
 async function enterAsNewcomer(page: Page, prefix: string, language?: string): Promise<string> {
   const email = uniqueEmail(prefix);
@@ -112,7 +104,7 @@ test('nováček vybere pána, staví v odříznuté krajině, pán přijme; svob
   await found(b, villageSpots(seatB.landscape).dwelling, 'Ulrich');
   expect(await worldCellOf(emailB)).toBeNull();
   await expect(b.getByTestId('minimap-panel')).toHaveAttribute('data-isolated', 'true');
-  const panelB = await openHousePanel(b);
+  const panelB = await reopenHousePanel(b);
   await expect(panelB.getByTestId('house-newcomer')).toBeVisible();
   await expect(panelB.getByTestId(`newcomer-request-${houseA.id}`)).toHaveAttribute(
     'data-state',
@@ -127,7 +119,7 @@ test('nováček vybere pána, staví v odříznuté krajině, pán přijme; svob
   await expect(panelB.getByTestId('house-own-man')).not.toHaveCount(0);
 
   // A: žádost nováčka jen Přijmout / Odmítnout, bez protinávrhu
-  const panelA = await openHousePanel(a);
+  const panelA = await reopenHousePanel(a);
   const request = panelA.getByTestId('house-negotiation');
   await expect(request.getByTestId('newcomer-accept')).toBeVisible({ timeout: 30_000 });
   await expect(request.getByTestId('newcomer-reject')).toBeVisible();
@@ -147,7 +139,7 @@ test('nováček vybere pána, staví v odříznuté krajině, pán přijme; svob
   expect(
     Math.max(Math.abs(cellB!.x - cellA!.x), Math.abs(cellB!.y - cellA!.y)),
   ).toBeLessThanOrEqual(4);
-  const panelB2 = await openHousePanel(b);
+  const panelB2 = await reopenHousePanel(b);
   await expect(panelB2.getByTestId('house-lord')).toHaveCount(1);
   await expect(panelB2.getByTestId('house-newcomer')).toHaveCount(0);
   await expect(b.getByTestId('minimap-panel')).not.toHaveAttribute('data-isolated', 'true');

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookTab, BookTabs } from '@/lib/book';
 import { BookPanel } from '../BookPanel';
 
-// Kniha (web-ui.md – Kniha): záložky Kronika, Svět a Upozornění jako ikony, slova jen v popiscích;
-// standardní dialog (křížek, Esc, klik mimo).
+// Kniha (web-ui.md – Kniha): záložky Upozornění, Kronika, Svět a Rod a vazalové jako ikony, slova
+// jen v popiscích; standardní dialog (křížek, Esc, klik mimo).
 
 let host: HTMLDivElement;
 let root: Root;
@@ -29,7 +29,9 @@ function render({
   tab = 'chronicle',
   tabs = ALL,
   unread = 0,
-}: { tab?: BookTab; tabs?: BookTabs; unread?: number } = {}): {
+  vassals = 0,
+  waiting = 0,
+}: { tab?: BookTab; tabs?: BookTabs; unread?: number; vassals?: number; waiting?: number } = {}): {
   onSelect: ReturnType<typeof vi.fn>;
   onClose: ReturnType<typeof vi.fn>;
 } {
@@ -37,7 +39,15 @@ function render({
   const onClose = vi.fn();
   act(() =>
     root.render(
-      <BookPanel tab={tab} tabs={tabs} unread={unread} onSelect={onSelect} onClose={onClose}>
+      <BookPanel
+        tab={tab}
+        tabs={tabs}
+        unread={unread}
+        vassals={vassals}
+        waiting={waiting}
+        onSelect={onSelect}
+        onClose={onClose}
+      >
         <p data-testid="book-content">obsah</p>
       </BookPanel>,
     ),
@@ -49,8 +59,11 @@ const tabEl = (tab: BookTab): HTMLButtonElement | null =>
   host.querySelector<HTMLButtonElement>(`[data-testid="book-tab-${tab}"]`);
 
 describe('BookPanel', () => {
-  it('tři záložky jako ikony, vybraná zvýrazněná, obsah záložky pod nimi', () => {
+  it('čtyři záložky jako ikony, Upozornění první, vybraná zvýrazněná, obsah pod nimi', () => {
     render({ tab: 'world' });
+    expect(
+      [...host.querySelectorAll('[role="tab"]')].map((el) => el.getAttribute('data-testid')),
+    ).toEqual(['book-tab-notices', 'book-tab-chronicle', 'book-tab-world', 'book-tab-house']);
     expect(host.querySelector('[data-testid="book-panel"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="book-content"]')?.textContent).toBe('obsah');
     expect(tabEl('chronicle')?.querySelector('img')?.getAttribute('src')).toBe(
@@ -62,6 +75,10 @@ describe('BookPanel', () => {
     expect(tabEl('notices')?.querySelector('img')?.getAttribute('src')).toBe(
       '/icons/resources/bell.png',
     );
+    expect(tabEl('house')?.querySelector('img')?.getAttribute('src')).toBe(
+      '/icons/house/banner.png',
+    );
+    expect(tabEl('house')?.getAttribute('aria-label')).toBe('Rod a vazalové');
     expect(tabEl('world')?.getAttribute('aria-selected')).toBe('true');
     expect(tabEl('chronicle')?.getAttribute('aria-selected')).toBe('false');
     // slova jen v popiscích: v záložce není text, jen ikona
@@ -72,6 +89,23 @@ describe('BookPanel', () => {
       tabEl(tab)?.closest('.tooltip-host')?.querySelector('[role="tooltip"]');
     expect(tip('world')).toBeNull();
     expect(tip('chronicle')?.textContent).toBe('Kronika [J]');
+    expect(tip('notices')?.textContent).toBe('Upozornění [U]');
+    expect(tip('house')?.textContent).toBe('Rod a vazalové');
+  });
+
+  it('Rod a vazalové: počet vazalů u praporu, pečeť jen když něco čeká', () => {
+    render({ tab: 'house', vassals: 2 });
+    expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+      'Rod a vazalové',
+    );
+    expect(tabEl('house')?.querySelector('[data-testid="house-vassal-count"]')?.textContent).toBe(
+      '2',
+    );
+    expect(host.querySelector('[data-testid="book-tab-waiting"]')).toBeNull();
+    render({ tab: 'house', vassals: 2, waiting: 3 });
+    expect(tabEl('house')?.querySelector('[data-testid="book-tab-waiting"]')?.textContent).toBe(
+      '3',
+    );
   });
 
   it('klik na záložku ji vybere', () => {
@@ -99,6 +133,7 @@ describe('BookPanel', () => {
     expect(tabEl('chronicle')).toBeNull();
     expect(tabEl('world')).toBeNull();
     expect(tabEl('notices')).not.toBeNull();
+    expect(tabEl('house')).not.toBeNull();
   });
 
   it('křížek, Esc i klik mimo knihu zavřou', () => {
@@ -107,5 +142,27 @@ describe('BookPanel', () => {
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })));
     act(() => host.querySelector<HTMLElement>('[data-testid="book-backdrop"]')!.click());
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('s dialogem z rodu nad knihou (Odvody, Odúmrť) Esc knihu nezavře – patří tomu dialogu', () => {
+    const onClose = vi.fn();
+    act(() =>
+      root.render(
+        <BookPanel
+          tab="house"
+          tabs={ALL}
+          unread={0}
+          vassals={0}
+          waiting={0}
+          onSelect={() => {}}
+          onClose={onClose}
+          closeOnEscape={false}
+        >
+          <p>obsah</p>
+        </BookPanel>,
+      ),
+    );
+    act(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })));
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

@@ -1875,11 +1875,13 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
   await found(page, villageSpots(s.landscape).dwelling);
   const name = suggestVillageName(s.seed);
 
-  // kniha v liště (web-ui.md – Kniha) – bez nepřečtených upozornění otevře Kroniku
+  // kniha v liště (web-ui.md – Kniha) – bez nepřečtených upozornění a čekajících věcí rodu otevře
+  // první záložku zleva, Upozornění; Kronika je hned za ní
   const toggle = page.getByTestId('book-toggle');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByTestId('book-tab-chronicle')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('book-tab-notices')).toHaveAttribute('aria-selected', 'true');
+  await openBook(page, 'chronicle');
   const book = page.getByTestId('book-panel');
   const panel = page.getByTestId('chronicle-panel');
   const founded = panel.locator('[data-testid="chronicle-entry"][data-kind="village-founded"]');
@@ -1918,14 +1920,15 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
   await expect(panel).toHaveCount(0);
   await page.keyboard.press('u');
   await expect(book).toHaveCount(0);
-  // s vybraným pánem ve scéně Esc napřed zavře knihu a výběr zůstane; druhé Esc výběr zruší
+  // s vybraným pánem ve scéně Esc napřed zavře knihu (i na záložce Rod a vazalové) a výběr
+  // zůstane; druhé Esc výběr zruší
   const lordId = (await villageState(s.settlementId)).dynasty!.lordId!;
   await page.waitForFunction(() => typeof window.__bohemiaE2E?.selectPerson === 'function');
   await page.evaluate((id) => window.__bohemiaE2E!.selectPerson!(id), lordId);
   const selection = page.getByTestId('selection-panel');
   await expect(selection).toHaveAttribute('data-kind', 'person', { timeout: 30_000 });
-  await toggle.click();
-  await expect(book).toBeVisible();
+  await openBook(page, 'house');
+  await expect(page.getByTestId('house-panel')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(book).toHaveCount(0);
   await expect(selection).toHaveAttribute('data-kind', 'person');

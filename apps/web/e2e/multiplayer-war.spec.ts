@@ -19,7 +19,7 @@ import {
   type JourneyState,
 } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
-import { useUniqueClientIp } from './helpers';
+import { reopenHousePanel, useUniqueClientIp } from './helpers';
 import { placeJourney, sendLord, villageWithMen } from './journey-helpers';
 import {
   crossesTo,
@@ -266,12 +266,7 @@ test('válka dvou hráčů: A nabídne mír s ročním tributem, B přijme, kron
   await expect
     .poll(
       async () => {
-        if (!(await panelB.isVisible())) {
-          await b.getByRole('button', { name: 'Rod a vazalové' }).click();
-        } else {
-          await b.getByRole('button', { name: 'Rod a vazalové' }).click();
-          await b.getByRole('button', { name: 'Rod a vazalové' }).click();
-        }
+        await reopenHousePanel(b);
         return panelB.getByTestId('house-negotiation').getAttribute('data-my-turn');
       },
       { timeout: 30_000 },

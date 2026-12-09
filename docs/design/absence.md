@@ -71,7 +71,7 @@ Martin 9. 11. 2026 potvrdil: „Sedí, nech je tak“:
 Žádné zvláštní shrnutí – Martin 8. 11. 2026: „Ne, může si přece sám zobrazit panel s notifikacemi
 a kroniku.“
 
-- **Panel Kronika** (implementováno, návrh Clauda): kniha v liště vedle praporu rodu otevře
+- **Panel Kronika** (implementováno, návrh Clauda): kniha v liště otevře
   zápisy kroniky zobrazené vsi od nejnovějších, po herních letech; starší roky se načítají po
   stránkách ze serveru. Kód: `docs/code/web-ui.md` – Panel Kronika.
 - **Panel Upozornění** (implementováno, návrh Clauda): zvonek vedle knihy kroniky otevře uložená

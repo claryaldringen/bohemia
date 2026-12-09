@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
+import { Fragment, useState, type ReactElement } from 'react';
 import type { MacroSpare, TermItem, Verdict } from '@bohemia/game';
 import { houseLinkOf, orderTree, type HouseLinkView, type HouseView } from '@/lib/house-view';
 import { openingTerms, openingTrade, termRows, type NegotiationView } from '@/lib/negotiation-view';
@@ -44,9 +44,10 @@ interface Draft {
 }
 
 /**
- * Panel „Rod a vazalové“. `view` je null, dokud se načítá; `error` je důvod selhání česky (u
- * kurzoru jako text pod řadou pozvánek). `onIssue` vydá kód (vrací kód, nebo chybu), `onRevoke`
- * zruší kód; po obou si rodič obnoví `view`.
+ * Panel „Rod a vazalové“ – obsah záložky knihy (web-ui.md – Kniha; okno, Esc a zavření dává
+ * kniha). `view` je null, dokud se načítá; `error` je důvod selhání česky (u kurzoru jako text pod
+ * řadou pozvánek). `onIssue` vydá kód (vrací kód, nebo chybu), `onRevoke` zruší kód; po obou si
+ * rodič obnoví `view`.
  */
 export function HousePanel({
   view,
@@ -54,7 +55,6 @@ export function HousePanel({
   origin,
   onIssue,
   onRevoke,
-  onClose,
   onSelectVillage,
   onOpenNegotiation,
   onReply,
@@ -80,7 +80,6 @@ export function HousePanel({
   origin: string | null;
   onIssue: () => Promise<unknown>;
   onRevoke: (code: string) => Promise<unknown>;
-  onClose: () => void;
   /** Klik na portrét muže rodu přepne pohled na jeho ves. */
   onSelectVillage?: (villageId: string) => void;
   /** Odešle nabídku jednání (id rodu, podmínky, vzkaz); po ní si rodič obnoví `view`. */
@@ -118,7 +117,6 @@ export function HousePanel({
   onStartFree?: () => Promise<unknown>;
 }): ReactElement {
   useKnownMapList();
-  const ref = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   // vybraný cizí hráč (tlačítka akcí) a rozpracovaná nabídka (formulář podmínek)
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -138,13 +136,6 @@ export function HousePanel({
     ...(gameYear !== undefined ? { gameYear } : {}),
     ...(onSpare ? { loadSpare: (target) => onSpare(houseId, target) } : {}),
   });
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.code === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   const run = (task: () => Promise<unknown>): void => {
     setBusy(true);
     void task().finally(() => setBusy(false));
@@ -154,14 +145,7 @@ export function HousePanel({
     (n) => !(view?.isolated && n.newcomer && !n.myTurn),
   );
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-label="Rod a vazalové"
-      data-testid="house-panel"
-      data-hud-block
-      className="hud-panel fixed top-12 right-2 z-40 w-[22rem] max-w-[calc(100vw-1rem)] p-3"
-    >
+    <div data-testid="house-panel">
       {!view ? (
         <div className="py-4 text-center text-sm opacity-70" aria-busy>
           …

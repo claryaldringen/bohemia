@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanelAgreement, PanelTreeNode, PublicHouse, VassalTerms } from '@bohemia/game';
 import type { HouseLinkView, HouseView } from '@/lib/house-view';
 import { emptyBundle, withBundleValue } from '@/lib/terms-view';
 import { HousePanel, inviteLink } from '../HousePanel';
-import { TopBar } from '../TopBar';
 
 // Panel „Rod a vazalové“ (vassalage.md – Co hráč vidí): řady ikon s popisky, pozvánky s kódem,
 // odkazem a křížkem.
@@ -107,7 +105,6 @@ const render = (over: Partial<Parameters<typeof HousePanel>[0]> = {}): void => {
         origin="http://localhost:3011"
         onIssue={async () => undefined}
         onRevoke={async () => undefined}
-        onClose={() => {}}
         {...over}
       />,
     ),
@@ -181,21 +178,16 @@ describe('HousePanel', () => {
     expect(inviteLink('https://x.cz', 'ABC')).toBe('https://x.cz/register?pozvanka=ABC');
   });
 
-  it('bez volných míst vydání zašedne, chyba je vidět, Esc zavře', () => {
-    const onClose = vi.fn();
+  it('bez volných míst vydání zašedne, chyba je vidět', () => {
+    // Esc a zavření dává panelu kniha (BookPanel.behavior.test.tsx)
     render({
       view: { ...VIEW, freeInviteSlots: 0 },
       error: 'Nevyužité pozvánky mohou být nejvýš 3.',
-      onClose,
     });
     expect(
       host.querySelector<HTMLButtonElement>('[data-testid="house-invite-issue"]')!.disabled,
     ).toBe(true);
     expect(host.querySelector('[data-testid="house-error"]')?.textContent).toContain('nejvýš 3');
-    act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-    });
-    expect(onClose).toHaveBeenCalledOnce();
   });
 });
 
@@ -248,27 +240,6 @@ describe('odblokování rodu', () => {
     });
     expect(onUnblock).toHaveBeenCalledWith('h-o');
     expect(onBlock).not.toHaveBeenCalled();
-  });
-});
-
-describe('prapor v liště', () => {
-  const bar = (waiting: number): string =>
-    renderToStaticMarkup(
-      <TopBar
-        view={null}
-        world={{ startMs: 0, endMs: 1e12 }}
-        initialNowMs={1}
-        menuOpen={false}
-        onToggleMenu={() => {}}
-        onRename={async () => null}
-        devTime={null}
-        house={{ vassals: 2, waiting, open: false, onToggle: () => {} }}
-      />,
-    );
-  it('ukáže počet vazalů a pečeť jen když něco čeká', () => {
-    expect(bar(0)).toContain('data-testid="house-vassal-count"');
-    expect(bar(0)).not.toContain('house-waiting');
-    expect(bar(3)).toContain('data-testid="house-waiting"');
   });
 });
 

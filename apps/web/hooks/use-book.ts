@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { BOOK_TABS, bookTabOnOpen, bookTabUsable, type BookTab, type BookTabs } from '@/lib/book';
 
-/** Panel záložky knihy – Kronika, Svět, Upozornění (`useChronicle`, …); otevření zavře ostatní. */
-interface BookPage {
+/**
+ * Panel záložky knihy – Upozornění, Kronika, Svět (`useNotices`, …), Rod a vazalové (`usePanels`);
+ * otevření zavře ostatní.
+ */
+export interface BookPage {
   open: boolean;
   toggle: () => void;
   close: () => void;
@@ -23,22 +26,25 @@ export interface BookControl {
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Kronika, Svět a Upozornění v jednom panelu. Záložka = otevřený
- * panel; panely se střídají samy (otevření jednoho zavře ostatní), kniha si pamatuje naposledy
- * otevřenou záložku.
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět a Rod a vazalové v jednom panelu. Záložka
+ * = otevřený panel; panely se střídají samy (otevření jednoho zavře ostatní), kniha si pamatuje
+ * naposledy otevřenou záložku.
  */
 export function useBook({
   panels,
   tabs,
   unread,
+  waiting,
 }: {
   panels: Readonly<Record<BookTab, BookPage>>;
   tabs: BookTabs;
   /** Nepřečtená upozornění – klik na knihu pak otevře jejich záložku. */
   unread: number;
+  /** Čekající věci rodu – bez nepřečtených upozornění otevře klik na knihu Rod a vazalové. */
+  waiting: number;
 }): BookControl {
   const tab = BOOK_TABS.find((candidate) => panels[candidate].open) ?? null;
-  const [last, setLast] = useState<BookTab>('chronicle');
+  const [last, setLast] = useState<BookTab | null>(null);
   if (tab !== null && tab !== last) setLast(tab);
 
   const select = (next: BookTab): void => {
@@ -51,7 +57,7 @@ export function useBook({
   };
   const toggle = (): void => {
     if (tab !== null) close();
-    else select(bookTabOnOpen({ unread, last, tabs }));
+    else select(bookTabOnOpen({ unread, waiting, last, tabs }));
   };
   const toggleTab = (next: BookTab): void => {
     if (tab === next) close();

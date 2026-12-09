@@ -922,11 +922,17 @@ Návrh: [disasters.md – Co hráč vidí](../design/disasters.md). Jádro a č�
   `Portrait`, `Row`, `Man`, `HouseLink`, `PlayerAction`, `StatusMarks`), `agreements.tsx`
   (`AgreementEntry`, `LevyMark`, `AgreementActions`), `FellowComplaint.tsx` a `invites.tsx`
   (`InviteRow`, `inviteLink` – reexport z `HousePanel.tsx` kvůli testům).
-- **Lišta:** tlačítko praporu (`TopBar` prop `house`, `data-testid="house-toggle"`) s počtem vazalů;
-  pečeť s počtem čekajících věcí (`house-waiting`) se ukáže, až když něco čeká (první verze: nikdy,
-  jednání přijdou ve fázi 3). Otevřený panel zavře nabídku hry a naopak; Esc panel zavře.
-- **Panel** (`hud-panel` vpravo pod lištou, `role="dialog"` „Rod a vazalové“): řady se značkou
-  s popiskem – **Rod** (portréty mužů od 16 let, popisek „Jan, 34 let“), **Páni** (bez pánů praporec
+- **Kniha** (od 9. 12. 2026; Martin: „Do té knihy přidej i rod a vazaly a upozornění dej na 1.
+  místo“): panel je záložka **Rod a vazalové** knihy (`book-tab-house`, prapor `banner.png`, viz
+  Kniha níž) – vlastní ikona praporu v liště (`house-toggle`) zmizela. Počet vazalů je číslo
+  u praporu záložky (`house-vassal-count`), čekající věci (jednání a spory na tahu hráče, Odvody
+  pánům – `HouseView.waiting`) pečeť s číslem u knihy v liště (`house-waiting`) i u záložky
+  (`book-tab-waiting`). Okno, Esc a zavření dává kniha; záložka se střídá s ostatními záložkami
+  knihy, s panelem války i s nabídkou (`usePanels` – `houseOpen`, `openHouse`, `closeHouse`, předané
+  `useHistoryPanels` jako stránka knihy `house`).
+- **Panel** (`HousePanel`, `data-testid="house-panel"` – obsah knihy, dialog nese název „Rod
+  a vazalové“): řady se značkou s popiskem (pod značkou doprava – vlevo by ho posuvný obsah knihy
+  ořízl) – **Rod** (portréty mužů od 16 let, popisek „Jan, 34 let“), **Páni** (bez pánů praporec
   s popiskem „Nezávislý“), **Vazalové**, **Hráči** podle vzdálenosti (portrét hlavy rodu, štít
   s počtem mužů; popisek s jménem a vzdáleností), **Pozvánky** (pečeť s volnými místy – klik vydá
   kód; kód po čtveřicích je text, tlačítko kopírovat dá do schránky `…/register?pozvanka=KOD`
@@ -934,14 +940,15 @@ Návrh: [disasters.md – Co hráč vidí](../design/disasters.md). Jádro a č�
   portrét pozvaného a ikona nástupnictví, když se rozehrál). Důvod odmítnutí (limit kódů) je
   v popisku tlačítka a pod ním. Tlačítka Vypovědět, Nabídnout vazalství, Obchod, Blokovat a jednání
   zatím nejsou.
-- **Data:** `useHouse` načte `HouseView` při otevření hry (počet vazalů v liště), při otevření
-  panelu, po vydání a zrušení kódu a po každém novém upozornění mezi hráči. Klik na upozornění
-  `invite-accepted` / `invitee-played` (`noticePanel` = `'house'`) panel otevře.
+- **Data:** `useHouse` načte `HouseView` při otevření hry (pečeť u knihy), při otevření záložky,
+  po vydání a zrušení kódu a po každém novém upozornění mezi hráči. Klik na upozornění
+  `invite-accepted` / `invitee-played` (`noticePanel` = `'house'`) otevře knihu na záložce rodu.
 - **Ikony** `public/icons/house/` (banner, seal, shield, hourglass, cross, succession, copy, hands, handshake, pen, gate – vlastní
   kresba, CC0, zdroj v `public/icons/LICENSES.md`).
 - Testy: `hud/__tests__/HousePanel.behavior.test.tsx`, `lib/__tests__/house-view.test.ts`;
   e2e `e2e/multiplayer.spec.ts` (A vydá kód → B se zaregistruje s kódem → vazalství a upozornění →
-  C vidí oba v seznamu hráčů).
+  C vidí oba v seznamu hráčů). E2e otevírají rod pomocníky `openHousePanel` / `reopenHousePanel`
+  (`e2e/helpers.ts` – kniha na záložce rodu, `reopen` knihu napřed zavře, ať se data načtou znovu).
 
 ## Jednání v panelu Rod a vazalové (úloha 3.4)
 
@@ -952,7 +959,7 @@ zašednutí) jsou v `packages/game` ([world.md](world.md) – Panel, Jednání);
   `message`, `rounds`) a `actions[houseId]` (`PanelPlayerActions`: `offer` / `request` = důvod z
   `canOpen` nebo `null`, `blockedByMe`) pro rody v `others`. `lib/house-view.ts` z nich složí
   `HouseView.negotiations` (na tahu první), `ownHouseId`, `HouseLinkView.actions` a `waiting`
-  (počet jednání na tahu – pečeť v liště).
+  (počet jednání na tahu – pečeť u knihy v liště).
 - **`lib/negotiation-view.ts`:** `negotiationView`, `termRows` / `termRowLabel` (popisek řádku z
   pohledu hráče: „Ctibor se stane tvým vazalem“ / „Staneš se vazalem rodu …“), `openingTerms`
   (nabídka = hráč pán, žádost = hráč vazal).
@@ -1042,7 +1049,7 @@ action `levyDialogs()` (rozdělení po vsích se počítá až tehdy, ne s dotaz
   Pošle `lines` (součet po zboží) a `split` – shodu hlídá server i konstrukce klienta. Po odeslání se tlačítko nahradí
   vozem s dnem příjezdu v popisku; chyba serveru (např. nad mez dopravy) se ukáže v řádku a dialog zůstane otevřený.
 - **Pán:** `PanelAgreement.levyYears` (jádro `housePanel`, port `dialogs`) → u vazala v panelu přesýpací hodiny
-  (`house-levy-wait`); `HouseView.waiting` (pečeť v liště) počítá i vlastní čekající Odvody.
+  (`house-levy-wait`); `HouseView.waiting` (pečeť u knihy v liště) počítá i vlastní čekající Odvody.
 - Testy: `hud/__tests__/LevyDialog.behavior.test.tsx` (posuvník, součet, Odeslat), `HousePanel.behavior.test.tsx`
   (hodiny a pečeť), `house-panel.test.ts` (`levyYears`); e2e `e2e/multiplayer.spec.ts` – „Odvody 1. 11.“ (dialog se zapíše
   přímo do `bohemia_test`, vsi se dopřeje `commonLaborYearly`, snímek do `LEVY_SCREENSHOT`).
@@ -2010,14 +2017,17 @@ Jádro a akce: `village-masonry.md` – Geometrie a cena kostela, Stavba kostela
   (data pohledu, výběr), `lib/scene/__tests__/church-placer.test.ts` (umisťování), `church-renderer.test.ts`
   (natočení modelu = obrys), `hud/__tests__/ChurchPanel.behavior.test.tsx` (panel rozměrů, panel a potvrzení).
 
-## Kniha – Kronika, Svět a Upozornění (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
+## Kniha – Upozornění, Kronika, Svět a Rod a vazalové (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
 
 Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit do jedné
-knihy se záložkami“. Podoba knihy a výběr záložky jsou návrhy Clauda.
+knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej na 1. místo“.
+Podoba knihy a výběr záložky jsou návrhy Clauda.
 
 - **Lišta:** jedna ikona knihy `icons/resources/chronicle.png` (`book-toggle`, popisek „Kniha“)
-  vlevo od praporu rodu; u ní číslo nepřečtených upozornění (`notices-unread`). Bez vsi i u
-  vymřelé vsi tam je (upozornění má hráč vždy).
+  vlevo od zkřížených oštěpů války; vpravo nahoře číslo nepřečtených upozornění (`notices-unread`),
+  vpravo dole pečeť s počtem čekajících věcí rodu (`house-waiting`, jen když něco čeká – dřív
+  u praporu rodu, který z lišty zmizel). Bez vsi i u vymřelé vsi tam je (upozornění a rod má hráč
+  vždy).
 - **Panel** (`book-panel`, závoj `book-backdrop`, křížek `book-close`): standardní `Dialog`
   uprostřed obrazovky, stálá velikost (`h-[40rem] w-[48rem]`, nikdy větší než obrazovka) – Esc,
   křížek a klik mimo knihu zavřou. Esc chytá `Dialog` na okně v zachytávací fázi a zastaví ho –
@@ -2025,31 +2035,41 @@ knihy se záložkami“. Podoba knihy a výběr záložky jsou návrhy Clauda.
   zavře Esc napřed knihu a výběr zůstane (druhé Esc ho zruší). Obsluhu zavření čte posluchač přes
   ref: kniha ji dává novou s každým vykreslením a posluchač odebraný a přidaný uprostřed stisku
   (vykreslení po dřívějším posluchači téhož stisku) by Esc nedostal. Zamčený dialog Esc nezavře,
-  ale taky ho dál nepustí. V záhlaví **záložky jako ikony** (`role="tab"`): Kronika
-  (`book-tab-chronicle`, `chronicle.png`), Svět (`book-tab-world`, `world.png`) a Upozornění
-  (`book-tab-notices`, `bell.png`, číslo nepřečtených `book-tab-unread`); slova jen v popiscích
-  („Kronika [J]“, „Svět“, „Upozornění [U]“; vybraná záložka popisek nemá – po kliknutí má fokus
-  a popisek by zakryl text), za záložkami titulek vybrané. Vybraná záložka má
+  ale taky ho dál nepustí. S dialogem Odvody nebo Odúmrť (otevřené z rodu, leží nad knihou) kniha
+  Esc nechytá (`closeOnEscape`) – zavře napřed ten dialog, další Esc knihu. V záhlaví **záložky jako ikony** (`role="tab"`) v pořadí `BOOK_TABS`:
+  Upozornění (`book-tab-notices`, `bell.png`, číslo nepřečtených `book-tab-unread`), Kronika
+  (`book-tab-chronicle`, `chronicle.png`), Svět (`book-tab-world`, `world.png`) a Rod a vazalové
+  (`book-tab-house`, `house/banner.png`, vedle praporu počet vazalů `house-vassal-count`, vpravo
+  nahoře pečeť čekajících věcí `book-tab-waiting`); slova jen v popiscích („Upozornění [U]“,
+  „Kronika [J]“, „Svět“, „Rod a vazalové“; vybraná záložka popisek nemá – po kliknutí má fokus
+  a popisek by zakryl text), za záložkami titulek vybrané (i název dialogu pro čtečky). Vybraná záložka má
   `aria-selected` a zvýraznění jako zapnutý přepínač (`.hud-icon-button[aria-selected='true']`
-  v `globals.css`). Obsah záložky jsou panely `ChroniclePanel`, `WorldPanel` a `NoticesPanel`
-  (testid `chronicle-panel`, `world-panel`, `notices-panel`) – okno jim dává kniha.
+  v `globals.css`). Obsah záložky jsou panely `NoticesPanel`, `ChroniclePanel`, `WorldPanel`
+  a `HousePanel` (testid `notices-panel`, `chronicle-panel`, `world-panel`, `house-panel`) – okno
+  jim dává kniha.
 - **Záložky** (`BookTabs`): Kronika jen u živé vsi; Svět u živé vsi hráče, ne u správce cizí vsi
   (`STEWARD_ONLY`), v odříznuté krajině zašedlý s důvodem `WORLD_ISOLATED` v popisku
-  (`bookTabUsable`); Upozornění vždy. `VillageGame` je skládá a předá `useHistoryPanels`.
-- **Výběr záložky** (`bookTabOnOpen`): klik na knihu otevře Upozornění, jsou-li nepřečtená, jinak
-  naposledy otevřenou záložku (výchozí Kronika); nejde-li otevřít, první otevíratelnou zleva.
-  Klávesy J a U otevřou knihu rovnou na své záložce, opakovaný stisk na otevřené záložce knihu
-  zavře (`BookControl.toggleTab`).
-- **Stav:** záložka = otevřený panel (`useChronicle`, `useWorldDescription`, `useNotices`), které
-  se dál střídají samy (`closeOthers`, `othersOpen`); `useBook` z nich odvodí `tab`, pamatuje si
+  (`bookTabUsable`); Upozornění a Rod a vazalové vždy (prapor rodu byl v liště vždy, i před
+  založením vsi). `VillageGame` je skládá a předá `useHistoryPanels`.
+- **Výběr záložky** (`bookTabOnOpen`): klik na knihu otevře Upozornění, jsou-li nepřečtená; jinak
+  Rod a vazalové, čeká-li něco v rodu (pečeť); jinak naposledy otevřenou záložku; nejde-li otevřít
+  nebo kniha ještě otevřená nebyla, první otevíratelnou zleva (Upozornění). Klávesy J a U otevřou
+  knihu rovnou na své záložce, opakovaný stisk na otevřené záložce knihu zavře
+  (`BookControl.toggleTab`); rod ani svět zkratku nemají (prapor v liště ji neměl).
+- **Stav:** záložka = otevřený panel (`useNotices`, `useChronicle`, `useWorldDescription` a rod
+  z `usePanels` – `houseOpen`), které se dál střídají samy (`closeOthers`, `othersOpen` – otevřený
+  rod je v `othersOpen`, otevření jiné záložky ho zavře přes `closeAll`); `useBook` z nich odvodí
+  `tab`, pamatuje si
   naposledy otevřenou záložku a otevírá přes jejich `toggle`. Zavření knihy zavře všechny panely
   bez ohledu na `open` – posluchač Esc v `Dialog` může držet zavření z dřívějšího vykreslení.
   **Otevřené:** v e2e „křest rodu“ (po křtu, s vybraným vojvodou) Esc knihu nezavřel, ač výběr
   vojvody zrušil; jinde Esc knihu zavírá. Příčina nenalezena – test zavírá křížkem. Data se načítají jako dřív – kronika
   a svět při otevření záložky, upozornění i se zavřenou knihou (kvůli číslu).
 - **Testy:** `lib/__tests__/book.test.ts`, `hooks/__tests__/use-book.behavior.test.tsx`,
-  `hud/__tests__/BookPanel.behavior.test.tsx`, `TopBar.test.tsx` (ikona knihy); e2e otevírají
-  knihu pomocníkem `openBook(page, záložka)` (`e2e/helpers.ts`).
+  `hud/__tests__/BookPanel.behavior.test.tsx`, `TopBar.test.tsx` (ikona knihy, pečeť, prapor
+  v liště není); e2e otevírají knihu pomocníkem `openBook(page, záložka)` (`e2e/helpers.ts`),
+  `village.spec.ts` – „panel Kronika“ (první záložka Upozornění, Esc na záložce rodu s vybraným
+  pánem).
 
 ## Panel Kronika (absence.md – Návrat, `hud/ChroniclePanel.tsx`, `lib/chronicle-view.ts`)
 
@@ -2059,7 +2079,7 @@ nová pravidla (návrh Clauda).
 
 - **Kniha:** záložka Kronika knihy (viz Kniha výš); bez vsi nebo u vymřelé vsi chybí. Klávesa
   **J** (popisek záložky „Kronika [J]“) – viz Zkratky panelů Kronika a Upozornění níž. Kronika se
-  střídá s ostatními záložkami, panely rodu a války i s nabídkou: otevření kroniky je zavře
+  střídá s ostatními záložkami (i rodem), panelem války i s nabídkou: otevření kroniky je zavře
   (`closeOthers`), otevření jiného zavře kroniku (`othersOpen` – úprava stavu při vykreslení
   v `hooks/use-chronicle.ts`).
 - **Označení textu:** roky a zápisy (`chronicle-years`) mají `select-text` – jdou označit

@@ -173,7 +173,7 @@ export interface HouseView {
   fellows: FellowView[];
   /** Jídlo domény; null – řada se neukáže. */
   domainFood: DomainFoodView | null;
-  /** Čekající věci (jednání, kde je hráč na tahu, a Odvody pánům) – pečeť v liště. */
+  /** Čekající věci (jednání a spory na tahu hráče, Odvody pánům) – pečeť u knihy v liště. */
   waiting: number;
   /** Rod je odříznutý nováček – ještě není na mapě světa (newcomers.md). */
   isolated: boolean;

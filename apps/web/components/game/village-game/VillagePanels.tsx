@@ -48,9 +48,9 @@ import type { Panels } from './use-panels';
 import { CONNECTION_FAILED } from './village-data';
 
 /**
- * Panely z lišty v pořadí, v jakém leží přes scénu: nabídka hry, válka, kronika, upozornění,
- * rod a vazalové, odúmrť a odvody. Otevřená nabídka ostatní panely skryje. Akce panelů rodu
- * a války jdou na server přímo (`negotiate`, `warAction`), ne přes frontu akcí vsi.
+ * Panely z lišty v pořadí, v jakém leží přes scénu: nabídka hry, válka, kniha (upozornění,
+ * kronika, svět, rod a vazalové), odúmrť a odvody. Otevřená nabídka ostatní panely skryje. Akce
+ * rodu a války jdou na server přímo (`negotiate`, `warAction`), ne přes frontu akcí vsi.
  */
 export function VillagePanels({
   view,
@@ -92,7 +92,7 @@ export function VillagePanels({
   chronicle: ChronicleControl;
   noticeHistory: NoticesControl;
   world: WorldDescriptionControl;
-  /** Kniha – záložka Kronika, Svět nebo Upozornění (web-ui.md – Kniha). */
+  /** Kniha – záložka Upozornění, Kronika, Svět nebo Rod a vazalové (web-ui.md – Kniha). */
   book: BookControl;
   onSelectVillage: (village: VillageListItem) => void;
   /** Pošle výpravu na trh; vrátí důvod odmítnutí, nebo null. */
@@ -173,8 +173,12 @@ export function VillagePanels({
           tab={book.tab}
           tabs={book.tabs}
           unread={noticeHistory.unread}
+          vassals={house.view?.vassals.length ?? 0}
+          waiting={house.view?.waiting ?? 0}
           onSelect={book.select}
           onClose={book.close}
+          // Odvody a Odúmrť (otevřené z rodu) leží nad knihou a Esc je zavře napřed
+          closeOnEscape={!panels.levy.open && !house.escheats}
         >
           {book.tab === 'chronicle' && (
             <ChroniclePanel
@@ -194,64 +198,63 @@ export function VillagePanels({
               onOlder={noticeHistory.loadOlder}
             />
           )}
+          {book.tab === 'house' && (
+            <HousePanel
+              view={house.view}
+              error={house.error}
+              origin={typeof window === 'undefined' ? null : window.location.origin}
+              onIssue={house.issueInvite}
+              onRevoke={house.revokeInvite}
+              newcomer={house.newcomer}
+              onStartFree={() => negotiate(() => startFreeAction())}
+              onOpenNegotiation={(to, items, message) =>
+                negotiate(() => openNegotiation({ to, items, message }))
+              }
+              onReply={(negotiationId, reply) =>
+                negotiate(() => answerNegotiation({ negotiationId, ...reply }))
+              }
+              onBlock={(target) => negotiate(() => blockHouse({ target }))}
+              onUnblock={(target) => negotiate(() => unblockHouse({ target }))}
+              onDeclareWar={(target, items, message) =>
+                negotiate(() => declareWarOnHouse({ target, items, message }))
+              }
+              onFileComplaint={(against, message) =>
+                negotiate(() => fileComplaintAction({ against, message }))
+              }
+              onAnswerComplaint={(disputeId, statement) =>
+                negotiate(() => answerComplaintAction({ disputeId, statement }))
+              }
+              onJudge={(disputeId, verdict) =>
+                negotiate(() => judgeDisputeAction({ disputeId, verdict }))
+              }
+              villages={(view?.villages ?? [])
+                .filter((v) => !v.stewarded)
+                .map((v) => ({ id: v.id, name: v.name }))}
+              captives={view?.manor?.prisoners ?? []}
+              gameYear={view ? dateOfDayIndex(view.dayIndex).year : undefined}
+              onSpare={async (toHouseId, targetVillageId) => {
+                try {
+                  const result = await houseSpare({
+                    toHouseId,
+                    ...(targetVillageId !== null ? { targetVillageId } : {}),
+                  });
+                  return 'spare' in result ? result.spare : null;
+                } catch {
+                  return null;
+                }
+              }}
+              onRenounce={(vassalageId, message) =>
+                negotiate(() => renounceVassalage({ vassalageId, message }))
+              }
+              onDismissSteward={(villageId) => negotiate(() => dismissSteward({ villageId }))}
+              onOpenLevy={() => void panels.openLevy()}
+              onSelectVillage={(villageId) => {
+                const target = view?.villages.find((v) => v.id === villageId);
+                if (target) onSelectVillage(target);
+              }}
+            />
+          )}
         </BookPanel>
-      )}
-      {panels.houseOpen && !menuShown && (
-        <HousePanel
-          view={house.view}
-          error={house.error}
-          origin={typeof window === 'undefined' ? null : window.location.origin}
-          onIssue={house.issueInvite}
-          onRevoke={house.revokeInvite}
-          newcomer={house.newcomer}
-          onStartFree={() => negotiate(() => startFreeAction())}
-          onOpenNegotiation={(to, items, message) =>
-            negotiate(() => openNegotiation({ to, items, message }))
-          }
-          onReply={(negotiationId, reply) =>
-            negotiate(() => answerNegotiation({ negotiationId, ...reply }))
-          }
-          onBlock={(target) => negotiate(() => blockHouse({ target }))}
-          onUnblock={(target) => negotiate(() => unblockHouse({ target }))}
-          onDeclareWar={(target, items, message) =>
-            negotiate(() => declareWarOnHouse({ target, items, message }))
-          }
-          onFileComplaint={(against, message) =>
-            negotiate(() => fileComplaintAction({ against, message }))
-          }
-          onAnswerComplaint={(disputeId, statement) =>
-            negotiate(() => answerComplaintAction({ disputeId, statement }))
-          }
-          onJudge={(disputeId, verdict) =>
-            negotiate(() => judgeDisputeAction({ disputeId, verdict }))
-          }
-          villages={(view?.villages ?? [])
-            .filter((v) => !v.stewarded)
-            .map((v) => ({ id: v.id, name: v.name }))}
-          captives={view?.manor?.prisoners ?? []}
-          gameYear={view ? dateOfDayIndex(view.dayIndex).year : undefined}
-          onSpare={async (toHouseId, targetVillageId) => {
-            try {
-              const result = await houseSpare({
-                toHouseId,
-                ...(targetVillageId !== null ? { targetVillageId } : {}),
-              });
-              return 'spare' in result ? result.spare : null;
-            } catch {
-              return null;
-            }
-          }}
-          onRenounce={(vassalageId, message) =>
-            negotiate(() => renounceVassalage({ vassalageId, message }))
-          }
-          onDismissSteward={(villageId) => negotiate(() => dismissSteward({ villageId }))}
-          onOpenLevy={() => void panels.openLevy()}
-          onClose={panels.closeHouse}
-          onSelectVillage={(villageId) => {
-            const target = view?.villages.find((v) => v.id === villageId);
-            if (target) onSelectVillage(target);
-          }}
-        />
       )}
       {house.escheats && !menuShown && (
         <EscheatDialog

@@ -7,14 +7,15 @@ import { Dialog } from './Dialog';
 import { Tooltip } from './Tooltip';
 
 const TAB_ICONS: Readonly<Record<BookTab, string>> = {
+  notices: '/icons/resources/bell.png',
   chronicle: '/icons/resources/chronicle.png',
   world: '/icons/resources/world.png',
-  notices: '/icons/resources/bell.png',
+  house: '/icons/house/banner.png',
 };
 
 /** Popisek záložky – u Kroniky a Upozornění se zkratkou (J, U). */
 function tabTooltip(tab: BookTab): ReactNode {
-  const hotkey = tab === 'world' ? null : PANEL_HOTKEYS[tab].label;
+  const hotkey = tab === 'chronicle' || tab === 'notices' ? PANEL_HOTKEYS[tab].label : null;
   return (
     <span className="whitespace-nowrap">
       {BOOK_TAB_NAMES[tab]}
@@ -24,29 +25,41 @@ function tabTooltip(tab: BookTab): ReactNode {
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Kronika, Svět a Upozornění v jednom standardním dialogu. Záložky
- * jsou ikony v záhlaví (slova jen v popiscích), vybraná je zvýrazněná jako zapnutý přepínač;
- * Svět v odříznuté krajině zašedne s důvodem. Obsah záložky dodá volající (`ChronicleContent`, …).
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět a Rod a vazalové v jednom standardním
+ * dialogu. Záložky jsou ikony v záhlaví (slova jen v popiscích), vybraná je zvýrazněná jako zapnutý
+ * přepínač; Svět v odříznuté krajině zašedne s důvodem. U Upozornění číslo nepřečtených, u rodu
+ * počet vazalů a pečeť s čekajícími věcmi. Obsah záložky dodá volající (`NoticesPanel`, …).
  */
 export function BookPanel({
   tab,
   tabs,
   unread,
+  vassals,
+  waiting,
   onSelect,
   onClose,
+  closeOnEscape = true,
   children,
 }: {
   tab: BookTab;
   tabs: BookTabs;
   /** Nepřečtená upozornění – číslo u záložky Upozornění. */
   unread: number;
+  /** Počet vazalů – číslo u praporu záložky Rod a vazalové. */
+  vassals: number;
+  /** Čekající věci rodu – pečeť s číslem u záložky Rod a vazalové. */
+  waiting: number;
   onSelect: (tab: BookTab) => void;
   onClose: () => void;
+  /**
+   * Esc zavře knihu; false – nad knihou leží dialog z rodu (Odvody, Odúmrť), Esc patří napřed jemu.
+   */
+  closeOnEscape?: boolean;
   children: ReactNode;
 }): ReactElement {
-  const shown = BOOK_TABS.filter(
-    (candidate) =>
-      candidate === 'notices' || (candidate === 'chronicle' ? tabs.chronicle : tabs.world !== null),
+  // chybějící záložky (kronika bez živé vsi, svět u správce) se nekreslí; upozornění a rod vždy
+  const shown = BOOK_TABS.filter((candidate) =>
+    candidate === 'chronicle' ? tabs.chronicle : candidate !== 'world' || tabs.world !== null,
   );
   return (
     <Dialog
@@ -69,7 +82,7 @@ export function BookPanel({
                   aria-selected={candidate === tab}
                   data-testid={`book-tab-${candidate}`}
                   disabled={blocked !== null}
-                  className="hud-icon-button flex h-8 w-9 items-center justify-center"
+                  className={`hud-icon-button flex h-8 items-center justify-center ${candidate === 'house' ? 'gap-0.5 px-1.5' : 'w-9'}`}
                   onClick={() => onSelect(candidate)}
                 >
                   <img
@@ -80,6 +93,23 @@ export function BookPanel({
                     draggable={false}
                     className="h-[22px] w-[22px]"
                   />
+                  {candidate === 'house' && (
+                    <span
+                      data-testid="house-vassal-count"
+                      className="self-end pb-px text-[11px] leading-none font-semibold tabular-nums"
+                    >
+                      {vassals}
+                    </span>
+                  )}
+                  {candidate === 'house' && waiting > 0 && (
+                    <span
+                      data-testid="book-tab-waiting"
+                      className="absolute top-0 right-0 flex items-center"
+                    >
+                      <img src="/icons/house/seal.png" alt="" width={11} height={11} />
+                      <span className="text-[9px] font-bold tabular-nums">{waiting}</span>
+                    </span>
+                  )}
                   {candidate === 'notices' && unread > 0 && (
                     <span
                       data-testid="book-tab-unread"
@@ -95,6 +125,7 @@ export function BookPanel({
         </div>
       }
       onClose={onClose}
+      closeOnEscape={closeOnEscape}
       widthClass="h-[40rem] w-[48rem]"
       testId="book-panel"
       backdropTestId="book-backdrop"

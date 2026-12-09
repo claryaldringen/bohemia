@@ -18,12 +18,14 @@ import { CONNECTION_FAILED } from './village-data';
 export interface Panels {
   /** Nabídka hry (F10) – po konci hry se neukáže (`menuShown` ve `VillageGame`). */
   menuOpen: boolean;
-  /** Otevře nabídku a zavře panely rodu a války (umisťování a výběr zruší `VillageGame`). */
+  /** Otevře nabídku a zavře rod a panel války (umisťování a výběr zruší `VillageGame`). */
   showMenu: () => void;
   closeMenu: () => void;
-  /** Zavře nabídku i panely rodu a války – otevřela se kronika nebo upozornění. */
+  /** Zavře nabídku, rod i panel války – otevřela se jiná záložka knihy (kronika, upozornění, svět). */
   closeAll: () => void;
+  /** Záložka Rod a vazalové v knize je otevřená (`useHistoryPanels` – `house`). */
   houseOpen: boolean;
+  /** Otevře rod (zavře nabídku a panel války) a načte rod a odúmrti znovu. */
   openHouse: () => void;
   closeHouse: () => void;
   warOpen: boolean;
@@ -66,10 +68,10 @@ export interface Panels {
 
 /**
  * Panely z lišty, které se střídají (web-ui.md – Panel „Rod a vazalové“, Panel války, Dialog
- * Odvody): nabídka hry, rod, válka a odvody. Otevření jednoho zavře nabídku (a rod s válkou
- * jeden druhý); data panelu války a odvodů se načítají až při otevření, ochrana v panelu války
- * pak ještě s každými novými daty vsi. Kronika a upozornění se s nimi střídají přes `closeAll`
- * (`useHistoryPanels`).
+ * Odvody): nabídka hry, rod (záložka knihy), válka a odvody. Otevření jednoho zavře nabídku (a rod
+ * s válkou jeden druhý); data panelu války a odvodů se načítají až při otevření, ochrana v panelu
+ * války pak ještě s každými novými daty vsi. Ostatní záložky knihy (kronika, upozornění, svět) se
+ * s nimi střídají přes `closeAll` (`useHistoryPanels`).
  */
 export function usePanels({
   refreshHouse,

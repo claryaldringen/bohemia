@@ -27,7 +27,10 @@ export function Portrait({ icon, size = 36 }: { icon: string; size?: number }): 
   );
 }
 
-/** Řádek panelu: značka vlevo (popisek řádku) a ikony vpravo. */
+/**
+ * Řádek panelu: značka vlevo (popisek řádku) a ikony vpravo. Popisek značky pod ní doprava – řádek
+ * leží u levého okraje knihy a popisek vlevo by posuvný obsah knihy ořízl.
+ */
 export function Row({
   label,
   marker,
@@ -44,7 +47,7 @@ export function Row({
       data-testid={testId}
       className="flex items-center gap-2 border-t border-[#5c4526] py-2 first:border-t-0"
     >
-      <Tooltip content={label} placement="left">
+      <Tooltip content={label} placement="below-right">
         <span
           tabIndex={0}
           aria-label={label}
