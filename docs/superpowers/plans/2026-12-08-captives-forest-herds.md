@@ -743,7 +743,7 @@ export function isStray(s: JourneyState, g: JourneyGroup): boolean; // kusy bez 
 export function animalsDay(s: JourneyState, tick: number, ctx: TickContext, out: TickOut): void; // bez pasáka 3 dny → domů
 ```
 
-- [ ] **Step 1: Failing testy** (`journey-animals.test.ts`):
+- [x] **Step 1: Failing testy** (`journey-animals.test.ts`):
 
 ```ts
 it('rozkaz lidem s villageAnimals: ves dostane herd-out, kusy jdou v hloučku pasáka tempem stáda', …
@@ -758,9 +758,30 @@ it('starý bod s herd.livestock doručí stádo jako dřív (upgradeJourney)', �
 it('vcelku = po kouscích přes JSON', …
 ```
 
-- [ ] **Step 2:** FAIL → implementovat. Cesta jednou pro hlouček (kusy nemají vlastní polohu – šik kreslí scéna); `paceOf` započte kusy jako dnes `herdHead`; hlouček doma (`finishGroup`) pošle `herd-in` vsi hloučku – kusy cizí vsi se sečtou do vsi, kam došly (bod 47 – po návratu domů se sečtou). Pasák uvnitř skupiny se nevolí – kusy jsou v hloučku člověka; mezi hloučky téže výpravy na stejném místě se stádo připojí k nejbližšímu.
-- [ ] **Step 3:** PASS; `npm run test && npm run test:slow` (`herd-out` / `herd-in` jsou změna simulace vsi).
-- [ ] **Step 4:** `docs/code/journey.md` – „Dobytek po kusech“, `village-livestock.md`; commit `feat(game): dobytek mimo ves po kusech za pasákem`.
+- [x] **Step 2:** FAIL → implementovat. Cesta jednou pro hlouček (kusy nemají vlastní polohu – šik kreslí scéna); `paceOf` započte kusy jako dnes `herdHead`; hlouček doma (`finishGroup`) pošle `herd-in` vsi hloučku – kusy cizí vsi se sečtou do vsi, kam došly (bod 47 – po návratu domů se sečtou). Pasák uvnitř skupiny se nevolí – kusy jsou v hloučku člověka; mezi hloučky téže výpravy na stejném místě se stádo připojí k nejbližšímu.
+- [x] **Step 3:** PASS; `npm run test && npm run test:slow` (`herd-out` / `herd-in` jsou změna simulace vsi).
+- [x] **Step 4:** `docs/code/journey.md` – „Dobytek po kusech“, `village-livestock.md`; commit `feat(game): dobytek mimo ves po kusech za pasákem`.
+
+Hotovo – odchylky: `herd-out` není událost schránky – ves kusy vydá hned v zápisu rozkazu pod zámkem
+hráče (`takeAnimals` v `carryOut`, jako lidi ze vsi – `sendAway`), jinak by kusy den existovaly ve vsi
+i ve výpravě a ves by mohla vydat víc, než má; záměr nese skutečné počty (`villageAnimals`), skončená
+výprava je vrátí (`release`). Kusy ze vsi jdou jen s lidmi ze vsi (rozkaz a Vejít do lesa); nikdo
+z výběru u dvorce do `herderM` – ves je dostane zpět `herd-in`. Příkaz bez `animals` nechá kusy v jejich
+hloučcích jako dřív (web kusy pošle až v Úloze 15 – kořist nájezdu zatím jde s nosiči); `animals` na
+`exit` nepřibylo – kusy vyjdou se svým hloučkem (zbytek ve vsi, když vyjde jen část). Rozkaz jen
+kusům bez lidí use-case zatím odmítne (`nobody` – výběr bez lidí; doména pasáka najde – web Úloha 15).
+Stádo si vezme jen vlastní hlouček, který u něj **stojí** (`arrived`) – kdo jde kolem, ne, jinak by
+pasák, který právě odchází, stádo hned vzal zpět (návrh Clauda, `groups.md` – rozhodnutí plánu 15).
+Stádo bez pasáka má vlastní skupinu (`standAlone` – odejde od zajatců a padlých), `herdParty` jí
+vypne čekání lidí; jde domů každá ves zvlášť (`strayHome`) k místu z `villagePlaceOf` (domov, další
+domovská ves, `animalHomes` – místo napadené vsi z `raid.target`); kořist z dostižených uprchlíků nese
+ves výpravy (původ se v kořisti neeviduje). Hlouček jen se stádem nevidí a nevaruje (`herdOnly`
+v `discover` a `journeyAlarmHost`). Starý bod s `herd.livestock` se nepřevádí – doběhne po staru
+(`headsIn` započte i jeho stádo do tempa); `herdHead` zmizel. Útěk do lesa při varování (Úloha 12)
+stádo na kusy **nepřevádí** – zůstává v `refuge.hidden` vsi: hra se tím nemění (ukryté stádo nikdo
+nevidí ani nevezme, vrátí se s lidmi) a převod by potřeboval kusy v předání (`AdoptBody.animals`)
+a nový návrat stáda z lesa – přirozeně s Úlohou 14, která předání kusů zavádí. Pohled do Úlohy 15
+jen počty (`ExpeditionView.herd` – první hlouček s kusy).
 
 ---
 

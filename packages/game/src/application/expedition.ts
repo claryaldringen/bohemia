@@ -5,7 +5,8 @@ import { villageManor, villageManorId } from '../domain/village/people/manor';
 import { isJourneyAway } from '../domain/village/people/people';
 import { homeOf as homeOfVillage, homeVillageIds, memberKey } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
-import type { Person, PersonRef, VillageState } from '../domain/village/types';
+import type { HerdSpecies, Person, PersonRef, VillageState } from '../domain/village/types';
+import { herdIn, takeHerd } from '../domain/village/fortification/state/refugees';
 import { moveHuntAway, reserveBeaters } from '../domain/village/wildlife/hunt';
 import { sendAway } from '../domain/vassalage';
 import {
@@ -208,6 +209,17 @@ export interface ExpeditionInput {
    * pak prázdné. Chybí – žádní.
    */
   captives?: PersonRef[];
+  /**
+   * Vybrané kusy dobytka výpravy (id – `JourneyAnimal`; plán 2026-12-08-captives-forest-herds,
+   * Úloha 13): jdou s vybranými při rozkazu a Vejít do lesa, kusy mimo výběr zůstanou stát. Chybí –
+   * kusy jdou se svými hloučky.
+   */
+  animals?: number[];
+  /**
+   * Kusy dobytka vsi po druzích (Úloha 13): s rozkazem či Vejít do lesa a s lidmi ze vsi je ves vydá
+   * (napřed dospělé – `takeHerd`) a jdou s nimi. Chybí – žádné.
+   */
+  villageAnimals?: Partial<Record<HerdSpecies, number>>;
   now: Date;
 }
 
@@ -304,6 +316,7 @@ async function commandMembers(
     [],
     undefined,
     captives,
+    animalsOf(asked, null),
   );
   return queued || defended?.ok === true ? journeyOk(journeyId!) : NOBODY;
 }
@@ -1382,7 +1395,20 @@ async function carryOut(
     const since = situation.journey!.tick;
     const captives = captiveRefs(chosen);
     const people = memberIds(chosen);
-    const queued = await queue(deps, input, id, since, people, [], target, [], undefined, captives);
+    const animals = animalsOf(input, null);
+    const queued = await queue(
+      deps,
+      input,
+      id,
+      since,
+      people,
+      [],
+      target,
+      [],
+      undefined,
+      captives,
+      animals,
+    );
     return queued ? journeyOk(id) : 'ended';
   }
   const villageId = situation.own.village.id;
@@ -1391,6 +1417,7 @@ async function carryOut(
   const huntId = input.command.kind === 'strike' ? situation.journey?.hunt?.id : undefined;
   let sent: JourneyRecruit[] = [];
   let carts: JourneyCartLoad[] = [];
+  let herd: Record<HerdSpecies, number> | null = null;
   const failed = await editVillage<ExpeditionRefusal>(
     deps.villages,
     villageId,
@@ -1412,6 +1439,8 @@ async function carryOut(
         input.command.kind === 'order' && again.length > 0
           ? takeTravelCarts(fresh, cartIds(input.carts), journeyId, fresh.lastDay)
           : [];
+      // kusy dobytka vsi jdou s lidmi ze vsi při rozkazu a do lesa (Úloha 13 – ves je vydá hned)
+      herd = again.length > 0 && drivesHerd(input.command) ? takeAnimals(fresh, input) : null;
       if (huntId !== undefined) {
         // útočník lovu zaplatí jeden den práce jako honec – noví ze vsi i ti, kdo jdou z předchozího
         // lovu (plán 2026-11-22-hunting – Rozhodnutí 3; Martin 22. 11. 2026)
@@ -1427,7 +1456,8 @@ async function carryOut(
   const ids = sent.map((r) => r.ref.personId);
   const foodKg =
     sent.reduce((sum, r) => sum + (r.foodKg ?? 0), 0) + carts.reduce((sum, c) => sum + c.foodKg, 0);
-  const back = { ids, carts: carts.map((c) => c.cartId), foodKg };
+  const back = { ids, carts: carts.map((c) => c.cartId), foodKg, ...(herd ? { herd } : {}) };
+  const animals = animalsOf(input, herd);
 
   if (situation.journeyId === null) {
     const first = input.command.kind === 'order' ? cleanOrder(input.command.order) : undefined;
@@ -1442,6 +1472,7 @@ async function carryOut(
             home: plan.home,
             recruits: sent,
             ...(carts.length > 0 ? { carts } : {}),
+            ...(herd ? { animals: herd } : {}),
             startMs: input.now.getTime(),
             ...(first ? { order: first } : {}),
           },
@@ -1462,7 +1493,9 @@ async function carryOut(
   const from = plan.own;
   const people = memberIds(chosen);
   const captives = captiveRefs(chosen);
-  if (await queue(deps, input, journeyId, since, people, sent, target, carts, from, captives)) {
+  if (
+    await queue(deps, input, journeyId, since, people, sent, target, carts, from, captives, animals)
+  ) {
     return journeyOk(journeyId);
   }
   await release(deps.villages, villageId, journeyId, back);
@@ -1525,9 +1558,10 @@ async function queue(
   carts: JourneyCartLoad[] = [],
   home?: CampaignVillage,
   captives?: PersonRef[],
+  animals: Animals = {},
 ): Promise<boolean> {
   const tick = Math.max(tickOfMs(input.now.getTime(), deps.world), since) + INTENT_LEAD_TICKS;
-  const body = bodyOf(input.command, people, recruits, target, carts, home, captives);
+  const body = bodyOf(input.command, people, recruits, target, carts, home, captives, animals);
   return (
     (await deps.journeys.addIntent(journeyId, { tick, byPlayer: input.playerId, body })) !== null
   );
@@ -1546,6 +1580,7 @@ function bodyOf(
   carts: JourneyCartLoad[] = [],
   home?: CampaignVillage,
   captives?: PersonRef[],
+  animals: Animals = {},
 ): JourneyCommand {
   // noví lidé z jiné vsi než domov výpravy nesou domov své vsi (Úloha B9)
   const fresh = recruits.length > 0 ? { recruits, ...(home === undefined ? {} : { home }) } : {};
@@ -1558,6 +1593,7 @@ function bodyOf(
         ...fresh,
         ...(recruits.length > 0 && carts.length > 0 ? { carts } : {}),
         ...(captives === undefined ? {} : { captives }),
+        ...animals,
       };
     case 'saddle':
       return { kind: 'saddle', people, ...fresh };
@@ -1583,6 +1619,7 @@ function bodyOf(
           people,
           ...fresh,
           ...(captives === undefined ? {} : { captives }),
+          ...animals,
           target: { kind: 'forest', cell: { x: cell.x, y: cell.y }, pos: { x: pos.x, z: pos.z } },
         };
       }
@@ -1624,7 +1661,12 @@ async function release(
   villages: VillageRepository,
   villageId: string,
   journeyId: string,
-  sent: { ids: readonly number[]; carts: readonly number[]; foodKg: number },
+  sent: {
+    ids: readonly number[];
+    carts: readonly number[];
+    foodKg: number;
+    herd?: Record<HerdSpecies, number>;
+  },
 ): Promise<void> {
   const back = new Set(sent.ids);
   const carts = new Set(sent.carts);
@@ -1642,10 +1684,65 @@ async function release(
         if (carts.has(c.id) && c.journeyId === journeyId) delete c.journeyId;
       }
       state.storesKg += foodKg;
+      // kusy dobytka zpět do stád (Úloha 13)
+      if (sent.herd) herdIn(state, sent.herd);
       return null;
     },
     'gone',
   );
+}
+
+/** Kusy dobytka v záměru (`order`, Vejít do lesa – Úloha 13). */
+type Animals = Pick<Extract<JourneyCommand, { kind: 'order' }>, 'animals' | 'villageAnimals'>;
+
+const HERD_SPECIES: readonly HerdSpecies[] = ['sheep', 'goat', 'pig', 'cow'];
+
+/** Nejvíc kusů v jednom výběru – ochrana vstupu (návrh Clauda), ne pravidlo hry. */
+const MAX_ANIMALS = 2000;
+
+/** Příkaz, se kterým jdou kusy dobytka – rozkaz a Vejít do lesa (Úloha 13). */
+const drivesHerd = (command: ExpeditionCommand): boolean =>
+  command.kind === 'order' || (command.kind === 'enter' && isForest(command.target));
+
+/**
+ * Kusy dobytka záměru: vybrané kusy výpravy (celá čísla bez duplicit, nejvýš `MAX_ANIMALS`; jiný
+ * vstup – příkaz bez kusů) a kusy, které ves vydala (`herd`).
+ */
+function animalsOf(input: ExpeditionInput, herd: Record<HerdSpecies, number> | null): Animals {
+  if (!drivesHerd(input.command)) return {};
+  const ids = input.animals;
+  const valid =
+    Array.isArray(ids) &&
+    ids.length <= MAX_ANIMALS &&
+    ids.every((id) => Number.isInteger(id)) &&
+    new Set(ids).size === ids.length;
+  return {
+    ...(valid ? { animals: [...ids] } : {}),
+    ...(herd ? { villageAnimals: { ...herd } } : {}),
+  };
+}
+
+/**
+ * Kusy dobytka vsi, které jdou s lidmi ze vsi (`villageAnimals` – celá čísla ≥ 0 po druzích; Úloha
+ * 13): ves vydá nejvýš co má, napřed dospělé (`takeHerd`, mutuje). Nic – null.
+ */
+function takeAnimals(
+  state: VillageState,
+  input: ExpeditionInput,
+): Record<HerdSpecies, number> | null {
+  const wanted = input.villageAnimals;
+  if (typeof wanted !== 'object' || wanted === null) return null;
+  const herds = state.livestock;
+  const out = { sheep: 0, goat: 0, pig: 0, cow: 0 };
+  for (const sp of HERD_SPECIES) {
+    const n = wanted[sp];
+    if (n === undefined || !Number.isInteger(n) || n <= 0 || !herds) continue;
+    const have = Math.floor(herds.herds[sp] + 1e-9) + Math.floor(herds.young[sp] + 1e-9);
+    out[sp] = Math.min(n, MAX_ANIMALS, have);
+  }
+  if (!HERD_SPECIES.some((sp) => out[sp] > 0)) return null;
+  takeHerd(state, out);
+  return out;
 }
 
 /**

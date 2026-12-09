@@ -67,12 +67,27 @@ export function addHome(s: JourneyState, home: CampaignVillage | undefined): voi
 
 /**
  * Domov hloučku – ves jeho prvního živého člověka (po `splitByVillage` jsou v hloučku lidé jedné
- * vsi), bez živých prvního člověka vůbec, prázdný hlouček `home`.
+ * vsi), bez živých prvního člověka vůbec, hlouček jen se stádem ves prvního kusu, prázdný `home`.
  */
 export function groupHome(s: JourneyState, g: Pick<JourneyGroup, 'id'>): CampaignVillage {
   const people = s.members.filter((m) => m.group === g.id);
   const first = people.find((m) => m.status === 'active') ?? people[0];
-  return first === undefined ? s.home : homeOf(s, memberHomeId(s, first));
+  if (first !== undefined) return homeOf(s, memberHomeId(s, first));
+  // hlouček jen se stádem – ves, odkud jsou kusy (Úloha 13 plánu 2026-12-08-captives-forest-herds)
+  const herd = s.animals?.find((a) => a.group === g.id);
+  return (herd && villagePlaceOf(s, herd.villageId)) ?? s.home;
+}
+
+/**
+ * Místo vsi `villageId` kusů dobytka (Úloha 13 plánu 2026-12-08-captives-forest-herds): domov výpravy,
+ * další domovská ves, nebo ves, odkud je kořist (`animalHomes`); neznámá ves – null.
+ */
+export function villagePlaceOf(
+  s: Pick<JourneyState, 'home' | 'homes' | 'animalHomes'>,
+  villageId: string,
+): CampaignVillage | null {
+  if (villageId === s.home.villageId) return s.home;
+  return s.homes?.[villageId] ?? s.animalHomes?.[villageId] ?? null;
 }
 
 /** Stojí hlouček na mapě své domovské vsi? */

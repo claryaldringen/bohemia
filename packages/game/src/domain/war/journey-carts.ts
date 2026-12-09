@@ -68,8 +68,10 @@ export function joinCarts(s: JourneyState, loads: readonly JourneyCartLoad[], gr
 /** Vozy hloučku `from` přejdou k hloučku `to` (spojení hloučků, odchod celého hloučku – mutuje). */
 export function moveCarts(s: JourneyState, from: number, to: number): void {
   for (const c of journeyCarts(s)) if (c.group === from) c.group = to;
-  // stádo kořisti jde za hloučkem jako vůz (Úloha B4)
+  // stádo kořisti jde za hloučkem jako vůz (Úloha B4), kusy dobytka taky (Úloha 13 plánu
+  // 2026-12-08-captives-forest-herds)
   if (s.herd?.group === from) s.herd.group = to;
+  for (const a of s.animals ?? []) if (a.group === from) a.group = to;
 }
 
 /**

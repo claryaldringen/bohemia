@@ -195,6 +195,25 @@ export interface JourneyGroup extends CampaignGroup {
    * nebo cíl, který dostal (návrat domů, dezerce) – vyjde na `door`. Chybí – venku.
    */
   inside?: GroupInside;
+  /**
+   * Takt, od kterého hlouček stojí jako stádo bez pasáka (kusy bez živého člověka, který není zajatec –
+   * `isStray`; groups.md, řádek 49; plán 2026-12-08-captives-forest-herds – Úloha 13): po
+   * `HERDS.strayHomeDays` jde do vsi, odkud kusy jsou. Chybí – má pasáka (nebo kusy nemá).
+   */
+  strayTick?: number;
+}
+
+/**
+ * Kus dobytka mimo ves (groups.md, řádky 47–49; plán 2026-12-08-captives-forest-herds – Úloha 13):
+ * nemá věk ani vlastní polohu – jde v hloučku `group` za jeho lidmi (pasák), tempem stáda. `villageId`
+ * – ves, odkud kus je: stádo bez pasáka se vrací sem. Doma se kusy sečtou do stád vsi jako dospělé
+ * (`herd-in`).
+ */
+export interface JourneyAnimal {
+  id: number;
+  species: HerdSpecies;
+  villageId: string;
+  group: number;
 }
 
 /**
@@ -784,8 +803,21 @@ export interface JourneyState {
   alarm?: CampaignAlarm;
   /** Nájezdy skupin na vsi (`journey-raid.ts`; Úloha B4). Chybí – žádný. */
   raids?: JourneyRaid[];
-  /** Dobytek, odvedení a zajatci z nájezdů – jdou za hloučkem (Úloha B4). Chybí – nic. */
+  /**
+   * Dobytek (jen starší body – nový dobytek jsou kusy `animals`), odvedení a zboží z nájezdů a karavan
+   * – jdou za hloučkem (Úloha B4). Chybí – nic.
+   */
   herd?: JourneyHerd;
+  /**
+   * Kusy dobytka mimo ves (`journey-animals.ts`; plán 2026-12-08-captives-forest-herds – Úloha 13) –
+   * id z `nextId`. Chybí – žádné.
+   */
+  animals?: JourneyAnimal[];
+  /**
+   * Místa vsí, odkud jsou kusy `animals` a které nejsou domovem výpravy (kořist nájezdu) – sem jde
+   * stádo bez pasáka (`HERDS.strayHomeDays`). Chybí – žádné.
+   */
+  animalHomes?: Record<string, CampaignVillage>;
   /** Přepadení karavan kupců (`journey-caravan.ts`; Úloha B14). Chybí – žádné. */
   caravanRaids?: JourneyCaravanRaid[];
   /** Přesekávané mosty (`journey-bridge.ts`; bridges.md – Zničení ve válce). Chybí – žádný. */
@@ -903,6 +935,18 @@ export type JourneyCommand =
        * `people` všem zajatcům, s `people` žádnému.
        */
       captives?: PersonRef[];
+      /**
+       * Kusy dobytka výpravy, které jdou s vybranými (id – `JourneyAnimal`; plán
+       * 2026-12-08-captives-forest-herds, Úloha 13): ostatní kusy hloučků, které vybraní celé opustí,
+       * zůstanou stát bez pasáka. Chybí – kusy jdou se svými hloučky jako dřív.
+       */
+      animals?: number[];
+      /**
+       * Kusy ze vsi nových lidí (`home`, jinak domov výpravy) po druzích – ves je už vydala
+       * (`musterExpedition`); jdou za nejbližším vybraným u dvorce do `HERDS.herderM`, jinak zpět
+       * (`herd-in`).
+       */
+      villageAnimals?: Partial<Record<HerdSpecies, number>>;
     }
   | { kind: 'recall'; cells: GridCell[] }
   | { kind: 'saddle'; people?: number[]; recruits?: JourneyRecruit[]; home?: CampaignVillage }
@@ -1018,6 +1062,9 @@ export type JourneyCommand =
       /** Domov nových lidí `recruits`, jsou-li z jiné vsi než `home` výpravy (jako u `order`). */
       home?: CampaignVillage;
       target: EnterTarget;
+      /** Kusy dobytka výpravy a ze vsi – jako u `order` (Úloha 13; jen do lesa). */
+      animals?: number[];
+      villageAnimals?: Partial<Record<HerdSpecies, number>>;
     }
   | { kind: 'exit'; people?: number[]; captives?: PersonRef[] }
   /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */

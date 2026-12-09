@@ -36,6 +36,7 @@ import {
   type BattleFort,
 } from '../domain/war';
 import { cellKey } from '../domain/war/campaign-tick';
+import { headsIn } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { buildingBurnAt } from '../domain/war/journey-burn';
 import { journeyWrecks, seenWithWrecks } from '../domain/war/journey-site';
@@ -418,13 +419,11 @@ export async function expeditionViewsFor(
  */
 export function forestViews(state: JourneyState): { forests?: ForestView[] } {
   const forests = new Map<string, ForestView>();
-  const herd = state.herd;
   for (const g of state.groups) {
     const inside = g.inside;
     if (inside?.kind !== 'forest') continue;
     const people = state.members.filter((m) => m.group === g.id && m.status === 'active').length;
-    const animals =
-      herd?.group === g.id ? Object.values(herd.livestock).reduce((a, b) => a + b, 0) : 0;
+    const animals = headsIn(state, new Set([g.id]));
     if (people === 0) continue;
     const key = `${inside.cell.x},${inside.cell.y}:${inside.forestId}`;
     const known = forests.get(key);
@@ -498,10 +497,13 @@ async function raidForts(deps: JourneyReadDeps, raid: JourneyRaid): Promise<Batt
 /** Stádo výpravy pro pohled (`ExpeditionView.herd`); prázdné stádo – nic. */
 function herdView(state: JourneyState): { herd?: HerdView } {
   const herd = state.herd;
-  if (!herd) return {};
-  const livestock = Object.values(herd.livestock).reduce((a, b) => a + b, 0);
-  const led = (herd.people?.length ?? 0) + (herd.prisoners?.length ?? 0);
-  return livestock > 0 || led > 0 ? { herd: { group: herd.group, livestock, led } } : {};
+  // kusy dobytka (Úloha 13 plánu 2026-12-08-captives-forest-herds) – do Úlohy 15 (kusy ve scéně)
+  // jen stádo prvního hloučku s kusy
+  const group = herd?.group ?? state.animals?.[0]?.group;
+  if (group === undefined) return {};
+  const livestock = headsIn(state, new Set([group]));
+  const led = herd ? (herd.people?.length ?? 0) + (herd.prisoners?.length ?? 0) : 0;
+  return livestock > 0 || led > 0 ? { herd: { group, livestock, led } } : {};
 }
 
 /** Běžící boje výpravy `state` pro jejího hráče – strana útočníka. */
@@ -573,7 +575,7 @@ function partyRaid(
     people.reduce((sum, m) => sum + (m.lootKg ?? 0), 0) +
     carts.reduce((sum, c) => sum + (c.lootKg ?? 0), 0);
   const herd = state.herd && groupIds.has(state.herd.group) ? state.herd : null;
-  const livestock = herd ? Object.values(herd.livestock).reduce((a, b) => a + b, 0) : 0;
+  const livestock = headsIn(state, groupIds);
   const led = herd ? (herd.people?.length ?? 0) + (herd.prisoners?.length ?? 0) : 0;
   const foodKg = Math.round(kg);
   const attacking = party.attack?.kind === 'village' || raiding !== undefined;

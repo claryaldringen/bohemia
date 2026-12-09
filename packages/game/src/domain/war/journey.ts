@@ -6,7 +6,7 @@ import {
   villageHasPlague,
 } from '../village/disasters/plague-carriers';
 import type { NewVillageEvent } from '../village/core/inbox';
-import type { VillageState } from '../village/types';
+import type { HerdSpecies, VillageState } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import {
   cellKey,
@@ -47,7 +47,15 @@ import {
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep } from './journey-npc';
 import { serviceStep, waitsForService } from './journey-service';
-import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
+import { defendRaid, keepHerd, lootHome } from './journey-raid';
+import {
+  addAnimals,
+  animalsHome,
+  animalsTick,
+  headsIn,
+  herdOnly,
+  herdParty,
+} from './journey-animals';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
@@ -123,6 +131,11 @@ export interface NewJourney {
   recruits: JourneyRecruit[];
   /** Vozy s jídlem ze vsi (Úloha B2) – jedou s hloučkem 0; chybí – žádné. */
   carts?: JourneyCartLoad[];
+  /**
+   * Kusy dobytka ze vsi `home` po druzích (Úloha 13 plánu 2026-12-08-captives-forest-herds) – jdou
+   * s hloučkem 0 (jen s lidmi); chybí – žádné.
+   */
+  animals?: Partial<Record<HerdSpecies, number>>;
   /** První rozkaz (lord-control.md – Rozkazy); chybí – skupina stojí doma a čeká. */
   order?: JourneyOrder;
   /**
@@ -183,6 +196,9 @@ export function newJourney(input: NewJourney, clock: WorldClock): JourneyState {
     nextId: 1,
   };
   if (people) joinCarts(state, input.carts ?? [], 0);
+  if (people && input.recruits.length > 0 && input.animals) {
+    addAnimals(state, input.home.villageId, input.animals, 0);
+  }
   if (input.order && people) orderParty(state, state.parties[0]!, input.order, state.groups[0]!);
   if (input.hunt) startHunt(state, input.hunt, tick);
   if (input.adopt) adoptUnits(state, input.adopt, tick);
@@ -390,6 +406,8 @@ function journeyTick(
     // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k); skupina ukrytá v lese stojí,
     // dokud ji hráč nevyvede (Úloha 10 plánu 2026-12-08-captives-forest-herds – vejít je rozkaz)
     if (waitsForService(s, p) || partyHidden(s, p)) continue;
+    // stádo bez pasáka řídí `animalsTick` (groups.md, řádek 49 – Úloha 13)
+    if (herdParty(s, p)) continue;
     if (p.phase !== 'out' || p.arrivedTick === null || tick - p.arrivedTick <= wait) continue;
     // zajatec v domě je ponechaný člověk – po 3 dnech zkusí odejít domů (groups.md, řádky 40 a 51 –
     // Úloha 8 plánu 2026-12-08-captives-forest-herds); hlídka je obyčejná Stráž (řádek 50)
@@ -415,6 +433,8 @@ function journeyTick(
   moveGroups(s, ctx, out);
   // došlí ke dveřím vejdou, z domu, který zanikl, a z vykáceného lesa vyjdou (Úlohy 7 a 10)
   settleInside(s, tick, ctx, out);
+  // stáda bez pasáka stojí, kdo k nim přijde, toho následují, po 3 dnech domů (Úloha 13)
+  animalsTick(s, tick, ctx);
   // uprchlíci převzatí od varování ves ohlásí, ukrytí varováním jdou domů po odchodu nepřítele (Úloha 12)
   alarmForestStep(s, tick, ctx, out);
   deliverMessages(s, out);
@@ -544,6 +564,8 @@ function goneHome(s: JourneyState, villageId: string): void {
  */
 function afterLosses(s: JourneyState, out: TickOut): void {
   const alive = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
+  // hlouček se stádem nezmizí – stojí bez pasáka (Úloha 13 plánu 2026-12-08-captives-forest-herds)
+  for (const a of s.animals ?? []) alive.add(a.group);
   const dead = s.groups.filter((g) => !alive.has(g.id));
   if (dead.length > 0) {
     const shared = new Set<string>();
@@ -682,12 +704,11 @@ function predators(s: JourneyState, ctx: TickContext, out: TickOut): void {
  */
 function paceOf(s: JourneyState, party: number): GroupPace {
   const groups = new Set(s.groups.filter((g) => g.party === party).map((g) => g.id));
-  const herd = s.herd && groups.has(s.herd.group) ? herdHead(s) : 0;
   const pace: GroupPace = {
     onFoot: 0,
     riders: 0,
     woundedOnFoot: 0,
-    herd: cartOxen(s, groups) + herd,
+    herd: cartOxen(s, groups) + headsIn(s, groups),
   };
   for (const m of s.members) {
     if (m.status !== 'active' || !groups.has(m.group)) continue;
@@ -832,6 +853,8 @@ function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
     // z budovy (dům, hustý les) ven nevidí a ves na mapě nenavštěvuje (Úloha 10 plánu
     // 2026-12-08-captives-forest-herds – návrh Clauda)
     if (sameCell(g.cell, s.home.cell) || groupAtHome(s, g) || g.inside !== undefined) continue;
+    // stádo bez lidí nevidí ani nepobývá (Úloha 13 plánu 2026-12-08-captives-forest-herds)
+    if (herdOnly(s, g)) continue;
     const key = cellKey(g.cell);
     const map = maps.get(key) ?? { cell: g.cell, eyes: [], stays: false };
     map.eyes.push(g.pos);
@@ -902,6 +925,8 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
   const day = s.day + 1;
   // kořist z nájezdů (Úloha B4) – jídlo lidí a vozů hloučku, stádo, odvedení a zajatci
   lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out, home);
+  // kusy dobytka do stád vsi, kam došly – i cizí (groups.md, řádek 47; Úloha 13)
+  animalsHome(s, g, home, out);
   // poslední hlouček bez lovu ohlásí konec výpravy (`settleDone` níž)
   const last = s.hunt === undefined && s.groups.every((x) => x === g);
   // uprchlý zajatec (předání – Úloha 2 plánu 2026-12-08) je doma v zajetí, ne s výpravou

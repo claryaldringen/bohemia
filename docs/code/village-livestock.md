@@ -626,6 +626,17 @@ Návrh: `docs/design/expeditions.md` – Kůň. Kód: `livestock/horses-out.ts`.
 - Chov a porážka koně venku přeskočí: `horseBirths` (1. 5.) bere za hřebce jen koně doma, `retireHorses` (1. 11.) koně venku nevybírá (ani stářím, ani jako přebytek – `kept` je bez něj).
 - Krmení, péče (`horseCareLabor`) a místa v ohradě beze změny.
 
+## Dobytek mimo ves – kusy výpravy
+
+Návrh: `docs/design/groups.md` – řádky 47–49 (plán 2026-12-08-captives-forest-herds – Úloha 13);
+kód: `domain/war/journey-animals.ts`, mapa `docs/code/journey.md` – Dobytek po kusech.
+
+- Ve vsi dobytek zůstává počty (`livestock.herds`, `young`). S rozkazem a lidmi ze vsi ho ves vydá
+  hned při vyslání (`takeAnimals` v `application/expedition.ts` – `takeHerd`, napřed dospělé, nejvýš
+  co má); mimo ves jsou to kusy výpravy bez věku.
+- Návrat: událost schránky `herd-in { refId, livestock }` → `herdIn`
+  (`fortification/state/refugees.ts`) přičte kusy do stád jako dospělé – i cizí (kořist).
+
 ## Kusy poražené dnes (hlášení pro scénu)
 
 `LivestockState.slaughtered?: { day, heads }` – kolik kusů kterého druhu (i zlomky) se dnes

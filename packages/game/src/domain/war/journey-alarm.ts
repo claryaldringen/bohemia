@@ -8,6 +8,7 @@ import { seizeTaken } from './journey-captives';
 import { insideGroupIds } from './journey-inside';
 import { takeSpoils } from './journey-raid';
 import type { JourneyAlarmBody, JourneyMember, JourneyState } from './journey-types';
+import { herdOnly } from './journey-animals';
 import { catchMessengers, moveMessengers, recallMessengers } from './messenger';
 import type { RaidHost } from './raid-host';
 
@@ -56,7 +57,8 @@ export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost 
     members: s.members
       .filter((m) => m.captive === undefined && !inside.has(m.group))
       .map((m) => memberOf(s, m)),
-    groups: s.groups.filter((g) => !inside.has(g.id)),
+    // stádo bez lidí nikoho nevaruje (Úloha 13 – kusy nemají oči)
+    groups: s.groups.filter((g) => !inside.has(g.id) && !herdOnly(s, g)),
     supplies: { foodKg: 0 },
     loot: { foodKg: 0, herd: 0 },
     captives: (s.raids ?? []).flatMap((r) => r.captives),

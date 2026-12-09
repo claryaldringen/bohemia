@@ -616,6 +616,11 @@ nerozhodl (návrh Clauda):
 14. **Stádo bez pasáka** = kusy, u kterých není živý člověk, který by nebyl zajatec; vrací se do
     vsi, odkud kusy jsou; ze zaniklé vsi stojí, dokud si je někdo nevezme.
 15. **Útok na stádo** se nepřidává – stádo si cizí člověk vezme, když přijde (řádek 49).
+    Při stavbě (Úloha 13, návrh Clauda): „nejblíž“ a „přijde k němu“ znamená do **10 m** (`HERDS.herderM`);
+    stádo si vezme jen člověk, který u něj stojí (kdo jde kolem, ne – jinak by pasák, který právě
+    odešel, stádo hned vzal zpět); stádo bez pasáka se vrací po **3 dnech** (`HERDS.strayHomeDays`,
+    řádek 49). Kusy ze vsi jdou jen s lidmi ze vsi – ves je vydá hned při rozkazu (napřed dospělé),
+    nikdo z výběru u dvorce do 10 m – ves je dostane zpět.
 16. **Boj bez varování** (návrh Clauda 9. 12. 2026): při otevření boje u vsi platí totéž pravidlo
     správce jako při varování (řádek 53) – ves s aspoň 1,5× sílou nepřítele se brání, slabší utíká
     (do útočiště, jinak do lesa; bez lesa se při přesile vzdá). Výchozí postoj „útěk“ zmizel s postojem

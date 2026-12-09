@@ -3,7 +3,7 @@ import { sameCell } from '../village/people/world-grid';
 import type { RaidLoot, VillageState } from '../village/types';
 import { deriveSeed } from '../landscape/random';
 import { commandFighter, type BattleState } from './battle';
-import type { CampaignLoot, CampaignMember } from './campaign-types';
+import type { CampaignLoot, CampaignMember, CampaignVillage } from './campaign-types';
 import { MissingData, villageEvent, type TickContext, type TickOut } from './campaign-tick';
 import { fightStrength } from './fight-strength';
 import { journeyCarts } from './journey-carts';
@@ -21,7 +21,8 @@ import type {
   VillageTarget,
 } from './journey-types';
 import { giveCaptives, seizeTaken, type TakenPerson } from './journey-captives';
-import { groupHome, homeOf, isCaptive, memberHomeId } from './journey-homes';
+import { groupHome, homeOf, isCaptive, memberHomeId, villagePlaceOf } from './journey-homes';
+import { addAnimals } from './journey-animals';
 import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
 import type { RaidHooks, RaidHost } from './raid-host';
@@ -540,7 +541,7 @@ const roomOf = (m: JourneyMember): number =>
  * útoku – zlomené (`defenders`) jdou domů, ostatní stojí a čekají (Rozhodnutí plánu 7).
  */
 function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
-  takeSpoils(s, raid.loot, raid);
+  takeSpoils(s, raid.loot, raid, raid.target);
   const rest = (s.raids ?? []).filter((r) => r !== raid);
   if (rest.length > 0) s.raids = rest;
   else delete s.raids;
@@ -556,11 +557,19 @@ function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
 
 /**
  * Kořist nájezdu do výpravy (groups.md – bod 10): jídlo lidem nájezdu v jeho pořadí do nosnosti,
- * zbytek vozům hloučků nájezdu (do `CARTS.loadKg`); skladba po druzích do `lootFood`. Dobytek,
- * odvedení a zajatci jdou za hloučkem prvního nosiče (stádo výpravy je jedno – přibude k němu).
- * Tak i kořist z dostižených uprchlíků a chycených poslů (`journey-alarm.ts` – nesou všichni).
+ * zbytek vozům hloučků nájezdu (do `CARTS.loadKg`); skladba po druzích do `lootFood`. Dobytek jsou
+ * kusy v hloučku prvního nosiče (groups.md, řádky 47–48; plán 2026-12-08-captives-forest-herds –
+ * Úloha 13) – kusy jsou ze vsi `from` (napadená ves; bez ní domov výpravy), jejíž místo si výprava
+ * pamatuje (`animalHomes` – stádo bez pasáka se tam vrací). Odvedení a zajatci starších bodů jdou za
+ * hloučkem prvního nosiče (stádo výpravy je jedno – přibude k němu). Tak i kořist z dostižených
+ * uprchlíků a chycených poslů (`journey-alarm.ts` – nesou všichni).
  */
-export function takeSpoils(s: JourneyState, loot: CampaignLoot, raid: Bearers): void {
+export function takeSpoils(
+  s: JourneyState,
+  loot: CampaignLoot,
+  raid: Bearers,
+  from?: CampaignVillage,
+): void {
   const detail = loot.detail;
   const people = loot.people ?? [];
   const prisoners = loot.prisoners ?? [];
@@ -586,11 +595,20 @@ export function takeSpoils(s: JourneyState, loot: CampaignLoot, raid: Bearers): 
     for (const k of FOOD_KINDS) mix[k] += detail[k] * kept;
     s.lootFood = mix;
   }
-  if (totals.herd === 0 && people.length === 0 && prisoners.length === 0) return;
-  const group = s.herd?.group ?? bearers[0]?.group ?? s.groups.find((g) => groups.has(g.id))?.id;
+  const first = bearers[0]?.group ?? s.groups.find((g) => groups.has(g.id))?.id;
+  if (detail && totals.herd > 0 && first !== undefined) {
+    const villageId = from?.villageId ?? s.home.villageId;
+    if (from && villagePlaceOf(s, villageId) === null) {
+      const { villageId: id, cell, pos, name } = from;
+      const place = { villageId: id, cell: { ...cell }, pos: { ...pos } };
+      s.animalHomes = { ...s.animalHomes, [id]: name === undefined ? place : { ...place, name } };
+    }
+    addAnimals(s, villageId, detail.livestock, first);
+  }
+  if (people.length === 0 && prisoners.length === 0) return;
+  const group = s.herd?.group ?? first;
   if (group === undefined) return;
   const herd = s.herd ?? { group, livestock: { sheep: 0, goat: 0, pig: 0, cow: 0 } };
-  if (detail) for (const sp of SPECIES) herd.livestock[sp] += detail.livestock[sp];
   if (people.length > 0) herd.people = [...(herd.people ?? []), ...structuredClone(people)];
   if (prisoners.length > 0) {
     herd.prisoners = [...(herd.prisoners ?? []), ...structuredClone(prisoners)];
@@ -600,12 +618,6 @@ export function takeSpoils(s: JourneyState, loot: CampaignLoot, raid: Bearers): 
 
 const FOOD_KINDS = ['grainKg', 'legumesKg', 'meatKg', 'cheeseKg'] as const;
 const SPECIES = ['sheep', 'goat', 'pig', 'cow'] as const;
-
-/** Kusů dobytka ve stádu výpravy (tempo hloučku – jako stádo kořisti tažení). */
-export function herdHead(s: Pick<JourneyState, 'herd'>): number {
-  const h = s.herd?.livestock;
-  return h ? h.sheep + h.goat + h.pig + h.cow : 0;
-}
 
 /**
  * Snědená kořist `kg` (`eatOnRoad`): skladba `lootFood` se zmenší poměrně (mutuje).

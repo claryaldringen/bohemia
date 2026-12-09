@@ -212,9 +212,14 @@ describe('Útok skupiny na ves', () => {
     for (const m of won.state.members) {
       expect((m.foodKg ?? 0) + (m.lootKg ?? 0)).toBeLessThanOrEqual(WAR.carryKg.man + 1e-9);
     }
-    expect(won.state.herd?.livestock.sheep).toBe(6);
-    expect(won.state.herd?.people).toBeUndefined();
-    expect(won.state.herd?.prisoners).toBeUndefined();
+    // dobytek jsou kusy v hloučku prvního nosiče, ze vsi Kněžice (Úloha 13 plánu zajetí)
+    const sheep = won.state.animals ?? [];
+    expect(sheep).toHaveLength(6);
+    expect(sheep.every((a) => a.species === 'sheep' && a.villageId === 'knezice')).toBe(true);
+    const first = won.state.members.find((m) => m.captive === undefined)!;
+    expect(new Set(sheep.map((a) => a.group))).toEqual(new Set([first.group]));
+    expect(won.state.animalHomes?.knezice?.cell).toEqual(CELL);
+    expect(won.state.herd).toBeUndefined();
     expect(won.state.lootFood?.grainKg).toBeCloseTo(r.loot.grainKg, 6);
   });
 
@@ -273,7 +278,12 @@ describe('Útok skupiny na ves', () => {
     for (const m of captives) {
       expect(back.state.groups.find((g) => g.id === m.group)!.cell).toEqual(HOME.cell);
     }
-    expect(body.result.loot?.livestock.sheep).toBe(6);
+    // kusy se sečtou do stád vsi, kam došly (groups.md, řádek 47 – herd-in)
+    expect(body.result.loot?.livestock.sheep).toBe(0);
+    expect(bodies(back, 'lhota', 'herd-in')).toEqual([
+      { kind: 'herd-in', refId: 'j1', livestock: { sheep: 6, goat: 0, pig: 0, cow: 0 } },
+    ]);
+    expect(back.state.animals).toBeUndefined();
     const food = body.result.loot!;
     expect(food.grainKg + food.legumesKg + food.meatKg + food.cheeseKg).toBeGreaterThan(0);
   });
@@ -321,7 +331,9 @@ describe('Starší bod s volbou Pobít / Odvést / Nechat (Review Focus 5 plánu
     const [body] = bodies(back, 'lhota', 'campaign-return');
     if (body?.kind !== 'campaign-return') throw new Error('chybí návrat kořisti');
     expect(body.result.people?.map((p) => p.id)).toEqual([1, 2, 3]);
-    expect(body.result.loot?.livestock.sheep).toBe(6);
+    expect(bodies(back, 'lhota', 'herd-in')).toEqual([
+      { kind: 'herd-in', refId: 'j1', livestock: { sheep: 6, goat: 0, pig: 0, cow: 0 } },
+    ]);
   });
 });
 

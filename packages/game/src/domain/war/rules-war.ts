@@ -326,3 +326,18 @@ export const CAPTIVES = {
    */
   reconcileDays: 365,
 } as const;
+
+/**
+ * Čísla dobytka mimo ves (docs/design/groups.md – Rozhodnutí Martina, řádky 47–49 a 54; Zajetí, les
+ * a dobytek – rozhodnutí plánu 13–15). Změna čísla = i text v návrhu.
+ */
+export const HERDS = {
+  /**
+   * groups.md – řádek 48 (Martin 8. 12. 2026: „člověk, který je u skupiny dobytka nejblíž je považován
+   * za pasáčka“): pasákem kusů bez lidí ve výběru je nejbližší vlastní člověk do tolika metrů; stádo
+   * bez pasáka si vezme, kdo k němu přijde na tolik metrů (řádek 49).
+   */
+  herderM: 10,
+  /** groups.md – řádek 49 (Martin 8. 12. 2026 – „Ano“): stádo bez pasáka se po tolika dnech vrátí domů. */
+  strayHomeDays: 3,
+} as const;

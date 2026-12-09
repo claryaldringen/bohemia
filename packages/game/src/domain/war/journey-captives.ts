@@ -403,6 +403,8 @@ export function killCaptive(
  */
 export function dropEmpty(s: JourneyState): void {
   const used = new Set(s.members.map((m) => m.group));
+  // hlouček se stádem zůstává – stojí bez pasáka (Úloha 13)
+  for (const a of s.animals ?? []) used.add(a.group);
   s.groups = s.groups.filter((g) => used.has(g.id));
   s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
   dropLostCarts(s);

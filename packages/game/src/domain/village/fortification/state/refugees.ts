@@ -253,6 +253,19 @@ export function takeHerd(state: VillageState, herd: Record<HerdSpecies, number>)
   }
 }
 
+/**
+ * Kusy dobytka výpravy došly do vsi (`herd-in` – plán 2026-12-08-captives-forest-herds, Úloha 13):
+ * přibudou do stád jako dospělé (mutuje).
+ */
+export function herdIn(state: VillageState, livestock: Partial<Record<HerdSpecies, number>>): void {
+  addHerd(state, {
+    sheep: livestock.sheep ?? 0,
+    goat: livestock.goat ?? 0,
+    pig: livestock.pig ?? 0,
+    cow: livestock.cow ?? 0,
+  });
+}
+
 /** Kusy zpět do stád jako dospělé (za útěku dorostly). */
 function addHerd(state: VillageState, herd: Record<HerdSpecies, number>): void {
   if (!SPECIES.some((sp) => herd[sp] > 0)) return;

@@ -57,6 +57,7 @@ import {
   applyRefugeDepart,
   applyRefugeHidden,
   applyRefugeJoined,
+  herdIn,
   unitsHome,
   takeGrain,
 } from '../fortification/state/refugees';
@@ -381,6 +382,11 @@ export type VillageEventBody =
       herd: Record<HerdSpecies, number>;
     }
   /**
+   * Kusy dobytka výpravy `refId` došly do vsi (groups.md, řádek 47 – po návratu domů se sečtou; plán
+   * 2026-12-08-captives-forest-herds, Úloha 13): přibudou do stád jako dospělé (`herdIn`), i cizí.
+   */
+  | { kind: 'herd-in'; refId: string; livestock: Partial<Record<HerdSpecies, number>> }
+  /**
    * Uprchlíci se vrátili domů (domov) se zbylými zásobami a stádem z hradiště (`leaveRefuge`);
    * z lesa jen s tím, co ukryli (`refuge.hidden`).
    */
@@ -689,6 +695,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyRefugeCaught(state, day, body);
     case 'refuge-arrive':
       return applyRefugeArrive(state, day, body);
+    case 'herd-in':
+      herdIn(state, body.livestock);
+      return [];
     case 'refuge-back':
       return outsideIfClosed(state, day, () => applyRefugeBack(state, day, body));
     case 'rod-baptized':

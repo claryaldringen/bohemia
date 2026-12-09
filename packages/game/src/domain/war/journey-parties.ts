@@ -42,6 +42,7 @@ import type {
   JourneyState,
 } from './journey-types';
 import type { Pos } from './march-grid';
+import { addHerders, animalDrive, driveAnimals } from './journey-animals';
 import { sendGroup } from './movement';
 import { inFight } from './orders';
 import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol-types';
@@ -825,9 +826,21 @@ function orderPeople(
   command: Extract<JourneyCommand, { kind: 'order' }>,
   out: TickOut,
 ): JourneyParty | null {
-  const chosen = [...chosenMembers(s, command.people), ...chosenCaptives(s, command)];
+  // kusy dobytka (Úloha 13 plánu 2026-12-08-captives-forest-herds): vybrané kusy bez lidí ve výběru
+  // vede nejbližší vlastní člověk do `HERDS.herderM` (groups.md, řádek 48)
+  const drive = animalDrive(s, command, leadGroups(s));
   const fresh = freshMembers(s, command.recruits ?? []);
-  if (chosen.length === 0 && fresh.length === 0) return null;
+  const chosen = addHerders(
+    s,
+    drive,
+    [...chosenMembers(s, command.people), ...chosenCaptives(s, command)],
+    fresh,
+    chosenMembers(s, undefined),
+  );
+  if (chosen.length === 0 && fresh.length === 0) {
+    driveAnimals(s, drive, null, out);
+    return null;
+  }
   // místo vůdce výběru (nový člověk stojí doma) – k němu se měří „Jdi sem“ i „Přes okraj“
   const leader = partyLeader([...chosen, ...fresh])!;
   const at =
@@ -841,13 +854,28 @@ function orderPeople(
     leavesLocalMap(s, order)
   ) {
     standAtHome(s, fresh, out, command.carts);
+    driveAnimals(s, drive, null, out);
     return null;
   }
   quitHunt(s, chosen, order.kind !== 'home', out);
   const target = gatherParty(s, chosen, fresh, out, command.carts);
   mergeGroups(s, target.id, (a, b) => a.arrived && b.arrived && samePlace(a, b));
+  driveAnimals(s, drive, target, out);
   orderParty(s, target, order, from);
   return target;
+}
+
+/**
+ * Hloučky, jejichž kusy dobytka rozkaz vede (Úloha 13): venku (uvnitř budovy rozkazy neplatí) a jejich
+ * skupina hráče poslouchá – jako u lidí (`chosenMembers`).
+ */
+function leadGroups(s: JourneyState): Set<number> {
+  const deaf = new Set(
+    s.parties
+      .filter((p) => p.engaged !== undefined || p.deserter || p.serviceOver || p.messenger)
+      .map((p) => p.id),
+  );
+  return new Set(s.groups.filter((g) => !g.inside && !deaf.has(g.party)).map((g) => g.id));
 }
 
 /**
@@ -897,21 +925,23 @@ function enterForest(
 ): void {
   const grid = gridOf(t.cell, s.day, ctx);
   const forestId = forestRegionAt(grid, t.pos);
-  if (forestId === null) return;
+  // kusy ze vsi, které nikdo nevede, jdou zpět (Úloha 13)
+  const back = (): void => driveAnimals(s, animalDrive(s, command, new Set()), null, out);
+  if (forestId === null) return back();
   const chosen = [
     ...chosenMembers(s, command.people),
     ...chosenCaptives(s, { kind: 'order', order: { kind: 'home' }, ...pick(command) }),
   ];
   const fresh = freshMembers(s, command.recruits ?? []);
   const leader = partyLeader([...chosen, ...fresh]);
-  if (leader === undefined) return;
+  if (leader === undefined) return back();
   const at =
     leader.group < 0
       ? homeOf(s, leader.ref.villageId)
       : s.groups.find((g) => g.id === leader.group)!;
   const from = sameCell(at.cell, t.cell) ? at.pos : t.pos;
   const door = forestDoorFor(grid, forestId, from, t.pos);
-  if (door === null) return;
+  if (door === null) return back();
   const party = orderPeople(
     s,
     {
@@ -919,6 +949,9 @@ function enterForest(
       order: { kind: 'go', pos: door, cell: { ...t.cell } },
       ...pick(command),
       ...(command.recruits === undefined ? {} : { recruits: command.recruits }),
+      ...(command.home === undefined ? {} : { home: command.home }),
+      ...(command.animals === undefined ? {} : { animals: command.animals }),
+      ...(command.villageAnimals === undefined ? {} : { villageAnimals: command.villageAnimals }),
     },
     out,
   );

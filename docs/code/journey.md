@@ -1883,15 +1883,17 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   útoku – zlomené domů (`turnHome`), jinak stojí a čekají.
 - **Kořist** (`takeSpoils`) – jídlo lidem nájezdu v jeho pořadí do `WAR.carryKg.man` spolu s jejich
   jídlem (`JourneyMember.lootKg`), pak vozům hloučků nájezdu do `CARTS.loadKg` (`JourneyCart.lootKg`);
-  skladba po druzích v `JourneyState.lootFood`. Dobytek (bez nosnosti), u staršího bodu odvedení
-  a zajatci (`JourneyState.herd` – `JourneyHerd`) jdou za hloučkem prvního nosiče; stádo zpomalí skupinu jako
-  stádo tažení (`paceOf` – `herdHead`), jde s hloučkem při spojení a dezerci (`moveCarts`), hlouček
-  bez živých ho předá prvnímu hloučku výpravy (`keepHerd`).
+  skladba po druzích v `JourneyState.lootFood`. Dobytek (bez nosnosti) jsou kusy v hloučku prvního
+  nosiče (`addAnimals`, ves kusů napadená ves – `animalHomes`; viz Dobytek po kusech), u staršího
+  bodu odvedení a zajatci a zboží karavany (`JourneyState.herd` – `JourneyHerd`) jdou za hloučkem
+  prvního nosiče; stádo zpomalí skupinu jako stádo tažení (`paceOf` – `headsIn`), jde s hloučkem při
+  spojení a dezerci (`moveCarts`), hlouček bez živých ho předá prvnímu hloučku výpravy (`keepHerd`).
 - **Jídlo z kořisti** (`eatOnRoad`) – napřed vlastní jídlo, pak vlastní kořist, pak vůz hloučku
   (obilí, pak kořist – `eatCartLoot`); snědená kořist zmenší `lootFood` poměrně (`spendLoot`).
 - **Domů** (`lootHome` z `finishGroup`) – hlouček doma odevzdá kořist svých lidí a vozů (podíl
-  `lootFood` podle kg) a stádo, je-li s ním: `campaign-return` bez lidí (`back: []` – lidi vrací
-  `away-ends`), s `loot`, `people`, `prisoners` a morem výpravy. Zajatci jsou pak ve vsi jako po
+  `lootFood` podle kg) a stádo staršího bodu, je-li s ním: `campaign-return` bez lidí (`back: []` –
+  lidi vrací `away-ends`), s `loot`, `people`, `prisoners` a morem výpravy; kusy dobytka hloučku
+  `herd-in` (`animalsHome`). Zajatci jsou pak ve vsi jako po
   tažení – výkupné beze změny (`application/prisoners.ts`, `negotiation/ransom.ts`).
 - **Zajetí v nájezdu** (plán 2026-12-08-captives-forest-herds – Úloha 5; groups.md, řádky 39, 40
   a 43) – hostitel s `captivesAsUnits` (`RaidUnits` v `raid-host.ts`): vyhraje-li útočník,
@@ -2701,3 +2703,60 @@ a dobytek – rozhodnutí plánu 10.
   dostihne a zajme znovu), `application/__tests__/captive-death.test.ts` (pošta – schránka vsi
   věznitele a záměr výpravě; zajatce nevede – záměr nejde); smrt zajatce v domě i venku a záměr
   cizího hráče v `journey-house.test.ts`.
+
+## Dobytek po kusech (plán 2026-12-08-captives-forest-herds – Úloha 13 – `domain/war/journey-animals.ts`)
+
+Pravidla: `docs/design/groups.md` – řádky 47–49 a 54, Zajetí, les a dobytek – rozhodnutí plánu 13–15.
+Čísla `HERDS` v `rules-war.ts` (`herderM` 10 m, `strayHomeDays` 3).
+
+- **Stav** – `JourneyState.animals?: JourneyAnimal[]` (`id` z `nextId`, `species`, `villageId` – ves,
+  odkud kus je, `group` – hlouček). Kus nemá věk ani vlastní polohu, jde v hloučku za jeho lidmi
+  (šik kreslí scéna – Úloha 15). `JourneyState.animalHomes?` – místa vsí kusů, které nejsou domovem
+  výpravy (kořist nájezdu – `takeSpoils(s, loot, raid, raid.target)`); `villagePlaceOf`
+  (`journey-homes.ts`) hledá domov, další domovskou ves a `animalHomes`. Kořist z dostižených uprchlíků
+  (`journey-alarm.ts`) nese ves výpravy (původ se v kořisti neeviduje – návrh Clauda).
+- **Pasák** – každý živý člověk hloučku, který není zajatec (rozhodnutí plánu 6 a 14). Tempo:
+  `paceOf` počítá kusy hloučků skupiny jako stádo (`headsIn` – i `herd.livestock` staršího bodu).
+  Kusy jdou s hloučkem při spojení, dezerci a rozdělení, kde zůstali jen zajatci (`moveCarts`), do
+  budovy a z ní (`inside` hloučku); `afterLosses` a `dropEmpty` hlouček s kusy nesmažou.
+- **Rozkaz s kusy** (`order`, Vejít do lesa – `animals`, `villageAnimals`; `orderPeople` v
+  `journey-parties.ts`): `animalDrive` vezme z `animals` jen kusy hloučků, které rozkaz poslouchají
+  (`leadGroups` – venku, skupina hráče poslouchá); příkaz bez `animals` nechá kusy v jejich hloučcích
+  jako dřív (web do Úlohy 15 kusy neposílá – kořist jde s nosiči). `addHerders` – u hloučku
+  s vybranými kusy, u kterého do `HERDS.herderM` nestojí nikdo z výběru (ani nový člověk u dvorce),
+  přibude do výběru nejbližší vlastní člověk (kdo rozkaz poslouchá; shodná vzdálenost – pořadí
+  `members`); nikdo – kusy toho hloučku stojí. Po `gatherParty` `driveAnimals`: kusy mimo výběr
+  v hloučcích skupiny výběru zůstanou stát (`strayGroup` – nová skupina na místě hloučku,
+  `strayTick`), vybrané kusy přejdou k nejbližšímu hloučku skupiny do `herderM`, kusy ze vsi
+  (`villageAnimals`, ves `home` příkazu) k nejbližšímu hloučku u dvorce své vsi (`addAnimals`) –
+  nikdo tam není (nebo příkaz neplatí), ves je dostane zpět (`herd-in`). Hlouček, kterému nic
+  nezbylo, zmizí (`dropHerdless`).
+- **Kusy ze vsi** (`application/expedition.ts`) – `ExpeditionInput.animals`, `villageAnimals`; ves
+  je vydá v zápisu `carryOut` spolu s lidmi ze vsi (jen s nimi, jen rozkaz a Vejít do lesa –
+  `drivesHerd`): `takeAnimals` nejvýš co má, napřed dospělé (`takeHerd`), záměr nese skutečné počty;
+  nová výprava je má v hloučku 0 (`NewJourney.animals`), skončená výprava je vrátí (`release` –
+  `herdIn`). `animals` jen celá čísla bez duplicit (nejvýš `MAX_ANIMALS` – ochrana vstupu).
+- **Stádo bez pasáka** (`animalsTick` po `settleInside`): `isStray` – hlouček s kusy bez živého
+  člověka, který není zajatec. Stádo dostane vlastní skupinu, která stojí (`standAlone` – zajatci
+  a padlí zůstanou v původním hloučku; hlouček jen s kusy, který šel, zastaví); `herdParty` – skupině
+  jen se stádem neběží čekání ani `turnHome` lidí. Vlastní hlouček s pasákem, který venku stojí
+  (`arrived`) do `herderM` na téže mapě, si ho vezme (`claim` – nejbližší; kdo jde kolem, ne – jinak
+  by pasák, který právě odchází, stádo hned vzal zpět; návrh Clauda). Po `HERDS.strayHomeDays`
+  (`strayTick`) `strayHome` – kusy každé vsi v nové skupině `returning` k místu vsi kusů; zaniklá ves
+  (`villageGone`) či ves neznámého místa – stojí dál. Stádo na cestě domů si vlastní taky vezme.
+  Hlouček jen se stádem (`herdOnly`) nemá oči – `discover` ho přeskočí a varování vsí ho nevidí
+  (`journeyAlarmHost`); fakta `presencesIn` ho nenesou (bez lidí) – cizí stádo je Úloha 14.
+- **Domů** (`finishGroup` → `animalsHome`) – hlouček, který došel domů, pošle vsi, kam došel
+  (`groupHome` – ves lidí, hlouček jen se stádem ves prvního kusu), `herd-in { refId, livestock }`
+  na další den; i cizí kusy se sečtou (řádek 47). Ves (`herdIn` v `refugees.ts`) je přičte jako
+  dospělé. Starší bod s `herd.livestock` doručí stádo v `campaign-return` jako dřív.
+- **Pohled** – do Úlohy 15 `ExpeditionView.herd` počítá kusy prvního hloučku s kusy (`headsIn`),
+  `forestViews` a pohled nájezdu kusy hloučků.
+- **Útěk do lesa při varování** (Úloha 12) nechává stádo dál v `refuge.hidden` vsi – kusy z něj
+  nevznikají (předání `AdoptBody` zatím kusy nenese – Úloha 14).
+- **Testy** – `war/__tests__/journey-animals.test.ts` (kusy ze vsi tempem stáda, kusy ze vsi bez
+  pasáka zpět, výběr části stáda, pasák do 10 m, nikdo – stojí, stádo bez pasáka 3 dny a domů
+  `herd-in`, vlastní člověk si stádo vezme, kořist z nájezdu, zaniklá ves – stojí, vcelku = po
+  kouscích přes JSON, kusy v lese), `journey-raid.test.ts` (kořist kusy, domů `herd-in`),
+  `journey-upgrade.test.ts` (starší bod se stádem počtů), `application/__tests__/expedition.test.ts`
+  (ves vydá kusy s lidmi ze vsi, napřed dospělé).

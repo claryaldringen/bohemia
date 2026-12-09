@@ -281,6 +281,28 @@ describe('upgradeJourney', () => {
   });
 });
 
+describe('Starší bod se stádem počtů (Review Focus 5 plánu 2026-12-08 – Úloha 13)', () => {
+  it('starý bod s herd.livestock doručí stádo jako dřív (upgradeJourney) – tempem stáda, campaign-return', () => {
+    const herd = { group: 0, livestock: { sheep: 5, goat: 0, pig: 1, cow: 0 } };
+    const end = 4000;
+    const withHerd = stepJourney(legacyPoint({ herd }), end, [], worldOf());
+    const without = stepJourney(legacyPoint(), end, [], worldOf());
+    expect(withHerd.state.phase).toBe('done');
+    const returns = withHerd.villageEvents.filter((e) => e.body.kind === 'campaign-return');
+    expect(returns.map((e) => e.villageId)).toEqual(['lhota']);
+    const body = returns[0]!.body;
+    if (body.kind !== 'campaign-return') throw new Error('chybí návrat stáda');
+    expect(body.result.loot?.livestock).toEqual(herd.livestock);
+    expect(withHerd.villageEvents.some((e) => e.body.kind === 'herd-in')).toBe(false);
+    expect(withHerd.state.animals).toBeUndefined();
+    // stádo zpomalí návrat (WAR.pace.herd) – doma později než bez něj
+    const homeDay = (r: typeof withHerd): number =>
+      r.villageEvents.find((e) => e.body.kind === 'away-ends')!.day;
+    expect(homeDay(withHerd)).toBeGreaterThanOrEqual(homeDay(without));
+    expect(withHerd.state.tick).toBeGreaterThan(without.state.tick);
+  });
+});
+
 describe('commandOf', () => {
   it('starý záměr je rozkaz všem; příkaz zůstane', () => {
     expect(commandOf({ kind: 'home' })).toEqual({ kind: 'order', order: { kind: 'home' } });
