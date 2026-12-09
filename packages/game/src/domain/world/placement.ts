@@ -1,8 +1,18 @@
 import type { GridCell } from '../village/people/world-grid';
 import { SEAT_CELL } from '../village/people/world-grid';
-import { WORLD, WORLD_BORDER } from './rules-world';
+import { WORLD } from './rules-world';
 import { cellHash } from './skeleton/hash';
-import { insideWorld } from './skeleton/border';
+import { type CellRect, type WorldShape, worldShape } from './skeleton/world-mask';
+
+/**
+ * Tvar světa, ve kterém dostávají místo sídla a vsi hráčů (nováček, odříznutý shluk): vnitřek masky
+ * světa i s okrajovými mapami pod horami. Zda okrajovou mapu dávat jako každou jinou, čeká na
+ * Martina (world-skeleton.md – Otevřené otázky 5); plán počítá s doporučením „jako jinou mapu“ –
+ * jiná odpověď změní jen tuto funkci.
+ */
+export function seatWorld(worldSeed: number): WorldShape {
+  return worldShape(worldSeed);
+}
 
 /** Obsazené políčko mřížky světa a hráč, jemuž patří. */
 export interface OccupiedCell {
@@ -71,12 +81,20 @@ function searchLimit(
 
 /**
  * Prstenec, od kterého už je kolem každého cíle jen svět za hranicí (nebo všechno, co je uvnitř,
- * už prošlo) – strop hledání, aby cíl u hranice (i za ní) našel políčka na druhé straně kruhu.
+ * už prošlo) – strop hledání, aby cíl u hranice (i za ní) našel políčka na druhé straně světa:
+ * Čebyševova vzdálenost cíle k nejvzdálenějšímu rohu obdélníku vnitřku (`bounds`).
  */
-function coveringRadius(targets: readonly GridCell[], radiusMaps: number): number {
+function coveringRadius(targets: readonly GridCell[], bounds: CellRect): number {
   let radius = 0;
-  for (const t of targets) radius = Math.max(radius, Math.max(Math.abs(t.x), Math.abs(t.y)));
-  return radius + radiusMaps;
+  for (const t of targets)
+    radius = Math.max(
+      radius,
+      t.x - bounds.minX,
+      bounds.maxX - t.x,
+      t.y - bounds.minY,
+      bounds.maxY - t.y,
+    );
+  return radius;
 }
 
 /** Podmínka políčka s pamětí – každé políčko se ověří nejvýš jednou. */
@@ -118,15 +136,15 @@ function isBlocked(keys: ReadonlySet<number>, x: number, y: number, gap: number)
  * odstup aspoň `gap` od cizích políček. Hledá po prstencích kolem cílů (víc cílů = nejblíž
  * kterémukoli) a zachovává vzájemnou polohu buněk (newcomers.md – Odříznutá krajina). S `cellOk`
  * musí podmínku splnit každá buňka shluku (odříznutý shluk jen na suchá políčka kostry). Všechny
- * buňky shluku musí být uvnitř hranice světa (`radiusMaps`, world-skeleton.md – Hranice světa);
- * plný svět = chyba.
+ * buňky shluku musí být uvnitř světa (`world` – ve hře `seatWorld`, world-skeleton.md – Hranice
+ * po horách); plný svět = chyba.
  */
 export function placeCluster(
   occupied: readonly OccupiedCell[],
   cluster: readonly GridCell[],
   request: PlacementRequest,
-  cellOk?: (cell: GridCell) => boolean,
-  radiusMaps: number = WORLD_BORDER.radiusMaps,
+  cellOk: ((cell: GridCell) => boolean) | undefined,
+  world: WorldShape,
 ): { offset: GridCell; cells: GridCell[] } {
   const first = cluster[0];
   if (!first) throw new Error('Prázdný shluk vsí');
@@ -135,7 +153,7 @@ export function placeCluster(
   if (request.kind === 'independent' && searchesFarthest(request, occupied)) {
     // Svobodný: posun s největší vzdáleností shluku k ostatním, podmínka políčka až v tomto pořadí.
     const ok = cellOk ? memoized(cellOk) : null;
-    for (const { cell: seat } of farthestOffsets(occupied, local, gap, radiusMaps, request.seed)) {
+    for (const { cell: seat } of farthestOffsets(occupied, local, gap, world, request.seed)) {
       if (ok && !local.every((l) => ok(seat.x + l.x, seat.y + l.y))) continue;
       return { offset: seat, cells: local.map((l) => ({ x: seat.x + l.x, y: seat.y + l.y })) };
     }
@@ -149,7 +167,7 @@ export function placeCluster(
   const ok = cellOk ? memoized(cellOk) : null;
   const maxRadius = Math.max(
     ok ? limit + WORLD.searchRings : limit,
-    coveringRadius(targets, radiusMaps) + extent,
+    coveringRadius(targets, world.bounds) + extent,
   );
   // Obsazená políčka v množině; zakázané je to do `gap - 1` kroků od obsazeného.
   const keys = occupiedKeys(occupied);
@@ -158,7 +176,7 @@ export function placeCluster(
       for (const seat of ringCells(target, radius)) {
         let fits = true;
         for (const l of local) {
-          if (!insideWorld({ x: seat.x + l.x, y: seat.y + l.y }, radiusMaps)) {
+          if (!world.inside({ x: seat.x + l.x, y: seat.y + l.y })) {
             fits = false;
             break;
           }
@@ -195,25 +213,25 @@ export function* freeCellsByRing(
   occupied: readonly OccupiedCell[],
   request: PlacementRequest,
   extraRings: number,
-  radiusMaps: number = WORLD_BORDER.radiusMaps,
+  world: WorldShape,
 ): Generator<{ cell: GridCell; radius: number }> {
   if (request.kind === 'independent' && searchesFarthest(request, occupied)) {
     const origin = [{ x: 0, y: 0 }];
-    yield* farthestOffsets(occupied, origin, WORLD.independentGap, radiusMaps, request.seed);
+    yield* farthestOffsets(occupied, origin, WORLD.independentGap, world, request.seed);
     return;
   }
   const targets = placementTargets(request);
   const gap = placementGap(request);
   const maxRadius = Math.max(
     searchLimit(occupied, targets, gap) + extraRings,
-    coveringRadius(targets, radiusMaps),
+    coveringRadius(targets, world.bounds),
   );
   const keys = occupiedKeys(occupied);
   const seen = new Set<number>();
   for (let radius = 0; radius <= maxRadius; radius++) {
     for (const target of targets) {
       for (const cell of ringCells(target, radius)) {
-        if (!insideWorld(cell, radiusMaps)) continue;
+        if (!world.inside(cell)) continue;
         if (isBlocked(keys, cell.x, cell.y, gap)) continue;
         const key = cellKey(cell.x, cell.y);
         // Políčko blíž jinému cíli už prošlo na menším prstenci.
@@ -229,9 +247,9 @@ export function* freeCellsByRing(
 export function placeNewPlayer(
   occupied: readonly OccupiedCell[],
   request: PlacementRequest,
-  radiusMaps: number = WORLD_BORDER.radiusMaps,
+  world: WorldShape,
 ): GridCell {
-  return placeCluster(occupied, [{ x: 0, y: 0 }], request, undefined, radiusMaps).offset;
+  return placeCluster(occupied, [{ x: 0, y: 0 }], request, undefined, world).offset;
 }
 
 /** Sůl hashe, který mezi políčky stejně daleko od ostatních rozhodne podle seedu hráče. */
@@ -242,133 +260,139 @@ export function farTieKey(seed: number, cell: GridCell): number {
   return cellHash(seed | 0, FAR_TIE_SALT, cell.x, cell.y);
 }
 
-/** Vzdálenost ke vsím po políčkách čtverce `|x|, |y| ≤ radius`. */
+/** Vzdálenost ke vsím po políčkách obdélníku (obdélník vnitřku světa). */
 interface DistanceField {
   /** Vzdálenost políčka k nejbližšímu obsazenému (u čtverce vzdálenosti jeho čtverec). */
   at(x: number, y: number): number;
 }
 
+/** Je políčko v obdélníku? */
+function inRect(rect: CellRect, cell: GridCell): boolean {
+  return cell.x >= rect.minX && cell.x <= rect.maxX && cell.y >= rect.minY && cell.y <= rect.maxY;
+}
+
 /**
- * Vzdálenost po prstencích (Čebyševova – v krocích mřížkou v 8 směrech) každého políčka čtverce
- * kolem středu k nejbližší vsi – jen pro odstup (`gap`). Dva průchody (Rosenfeld–Pfaltz) – pro
- * šachovnicovou vzdálenost přesné; vsi za čtvercem vstoupí hodnotami na jeho okraji (každá
- * nejkratší cesta zvenku okrajem projde). ≈ 40 000 políček při poloměru 100 – pár milisekund.
+ * Vzdálenost po prstencích (Čebyševova – v krocích mřížkou v 8 směrech) každého políčka obdélníku
+ * k nejbližší vsi – jen pro odstup (`gap`). Dva průchody (Rosenfeld–Pfaltz) – pro šachovnicovou
+ * vzdálenost přesné; vsi za obdélníkem vstoupí hodnotami na jeho okraji (každá nejkratší cesta
+ * zvenku okrajem projde). ≈ 50 000 políček obdélníku vnitřku světa – pár milisekund.
  */
-function ringDistanceField(occupied: readonly OccupiedCell[], radius: number): DistanceField {
-  const side = 2 * radius + 1;
+function ringDistanceField(occupied: readonly OccupiedCell[], rect: CellRect): DistanceField {
+  const width = rect.maxX - rect.minX + 1;
+  const height = rect.maxY - rect.minY + 1;
   const far = 2 ** 30;
-  const dist = new Int32Array(side * side).fill(far);
+  const dist = new Int32Array(width * height).fill(far);
   const outside: GridCell[] = [];
   for (const { cell } of occupied) {
-    if (Math.abs(cell.x) <= radius && Math.abs(cell.y) <= radius)
-      dist[(cell.y + radius) * side + cell.x + radius] = 0;
+    if (inRect(rect, cell)) dist[(cell.y - rect.minY) * width + cell.x - rect.minX] = 0;
     else outside.push(cell);
   }
   if (outside.length > 0)
-    for (let j = 0; j < side; j++)
-      for (let i = 0; i < side; i++) {
-        if (j !== 0 && j !== side - 1 && i !== 0 && i !== side - 1) continue;
-        const here = { x: i - radius, y: j - radius };
-        let d = dist[j * side + i] as number;
+    for (let j = 0; j < height; j++)
+      for (let i = 0; i < width; i++) {
+        if (j !== 0 && j !== height - 1 && i !== 0 && i !== width - 1) continue;
+        const here = { x: i + rect.minX, y: j + rect.minY };
+        let d = dist[j * width + i] as number;
         for (const o of outside) d = Math.min(d, cellDistance(here, o));
-        dist[j * side + i] = d;
+        dist[j * width + i] = d;
       }
   const relax = (k: number, i: number, j: number): void => {
-    if (i < 0 || i >= side || j < 0 || j >= side) return;
-    const d = (dist[j * side + i] as number) + 1;
+    if (i < 0 || i >= width || j < 0 || j >= height) return;
+    const d = (dist[j * width + i] as number) + 1;
     if (d < (dist[k] as number)) dist[k] = d;
   };
-  for (let j = 0; j < side; j++)
-    for (let i = 0; i < side; i++) {
-      const k = j * side + i;
+  for (let j = 0; j < height; j++)
+    for (let i = 0; i < width; i++) {
+      const k = j * width + i;
       relax(k, i - 1, j);
       relax(k, i - 1, j - 1);
       relax(k, i, j - 1);
       relax(k, i + 1, j - 1);
     }
-  for (let j = side - 1; j >= 0; j--)
-    for (let i = side - 1; i >= 0; i--) {
-      const k = j * side + i;
+  for (let j = height - 1; j >= 0; j--)
+    for (let i = width - 1; i >= 0; i--) {
+      const k = j * width + i;
       relax(k, i + 1, j);
       relax(k, i + 1, j + 1);
       relax(k, i, j + 1);
       relax(k, i - 1, j + 1);
     }
-  return { at: (x, y) => dist[(y + radius) * side + x + radius] as number };
+  return { at: (x, y) => dist[(y - rect.minY) * width + x - rect.minX] as number };
 }
 
 /**
- * Čtverec skutečné (eukleidovské) vzdálenosti každého políčka čtverce kolem středu k nejbližší vsi
- * – jen celá čísla, bez odmocniny (Meijster, Roerdink, Hesselink 2000: sloupce, pak řádky s dolní
- * obálkou parabol; dělení jen celočíselné). Vsi za čtvercem se dopočtou přímo (bývá jich nula).
+ * Čtverec skutečné (eukleidovské) vzdálenosti každého políčka obdélníku k nejbližší vsi – jen celá
+ * čísla, bez odmocniny (Meijster, Roerdink, Hesselink 2000: sloupce, pak řádky s dolní obálkou
+ * parabol; dělení jen celočíselné). Vsi za obdélníkem se dopočtou přímo (bývá jich nula).
  */
-function squaredDistanceField(occupied: readonly OccupiedCell[], radius: number): DistanceField {
-  const side = 2 * radius + 1;
-  const none = 2 * side; // víc než jakákoli vzdálenost ve sloupci
-  const g = new Float64Array(side * side).fill(none);
+function squaredDistanceField(occupied: readonly OccupiedCell[], rect: CellRect): DistanceField {
+  const width = rect.maxX - rect.minX + 1;
+  const height = rect.maxY - rect.minY + 1;
+  const none = 2 * Math.max(width, height); // víc než jakákoli vzdálenost ve sloupci
+  const g = new Float64Array(width * height).fill(none);
   const outside: GridCell[] = [];
   let inside = 0;
   for (const { cell } of occupied) {
-    if (Math.abs(cell.x) <= radius && Math.abs(cell.y) <= radius) {
-      g[(cell.x + radius) * side + cell.y + radius] = 0;
+    if (inRect(rect, cell)) {
+      g[(cell.x - rect.minX) * height + cell.y - rect.minY] = 0;
       inside++;
     } else outside.push(cell);
   }
-  const d2 = new Float64Array(side * side).fill(Infinity);
+  const d2 = new Float64Array(width * height).fill(Infinity);
   if (inside > 0) {
-    // sloupce: vzdálenost k nejbližší vsi ve stejném sloupci (g[i * side + j], i = x, j = y)
-    for (let i = 0; i < side; i++) {
-      const c = i * side;
-      for (let j = 1; j < side; j++)
+    // sloupce: vzdálenost k nejbližší vsi ve stejném sloupci (g[i * height + j], i = x, j = y)
+    for (let i = 0; i < width; i++) {
+      const c = i * height;
+      for (let j = 1; j < height; j++)
         if ((g[c + j] as number) > (g[c + j - 1] as number) + 1)
           g[c + j] = (g[c + j - 1] as number) + 1;
-      for (let j = side - 2; j >= 0; j--)
+      for (let j = height - 2; j >= 0; j--)
         if ((g[c + j] as number) > (g[c + j + 1] as number) + 1)
           g[c + j] = (g[c + j + 1] as number) + 1;
     }
     // řádky: min přes sloupce i z (x − i)² + g(i)²
-    const s = new Int32Array(side);
-    const t = new Int32Array(side);
-    for (let j = 0; j < side; j++) {
-      const gi = (i: number): number => g[i * side + j] as number;
+    const s = new Int32Array(width);
+    const t = new Int32Array(width);
+    for (let j = 0; j < height; j++) {
+      const gi = (i: number): number => g[i * height + j] as number;
       const f = (x: number, i: number): number => (x - i) * (x - i) + gi(i) * gi(i);
       const sep = (i: number, u: number): number =>
         Math.floor((u * u - i * i + gi(u) * gi(u) - gi(i) * gi(i)) / (2 * (u - i)));
       let q = 0;
       s[0] = 0;
       t[0] = 0;
-      for (let u = 1; u < side; u++) {
+      for (let u = 1; u < width; u++) {
         while (q >= 0 && f(t[q] as number, s[q] as number) > f(t[q] as number, u)) q--;
         if (q < 0) {
           q = 0;
           s[0] = u;
         } else {
           const w = 1 + sep(s[q] as number, u);
-          if (w < side) {
+          if (w < width) {
             q++;
             s[q] = u;
             t[q] = w;
           }
         }
       }
-      for (let u = side - 1; u >= 0; u--) {
-        d2[j * side + u] = f(u, s[q] as number);
+      for (let u = width - 1; u >= 0; u--) {
+        d2[j * width + u] = f(u, s[q] as number);
         if (u === t[q]) q--;
       }
     }
   }
   if (outside.length > 0)
-    for (let j = 0; j < side; j++)
-      for (let u = 0; u < side; u++) {
-        let best = d2[j * side + u] as number;
+    for (let j = 0; j < height; j++)
+      for (let u = 0; u < width; u++) {
+        let best = d2[j * width + u] as number;
         for (const o of outside) {
-          const dx = u - radius - o.x;
-          const dy = j - radius - o.y;
+          const dx = u + rect.minX - o.x;
+          const dy = j + rect.minY - o.y;
           best = Math.min(best, dx * dx + dy * dy);
         }
-        d2[j * side + u] = best;
+        d2[j * width + u] = best;
       }
-  return { at: (x, y) => d2[(y + radius) * side + x + radius] as number };
+  return { at: (x, y) => d2[(y - rect.minY) * width + x - rect.minX] as number };
 }
 
 /**
@@ -391,8 +415,8 @@ export function mapsCloser(best2: number, d2: number): number {
 /**
  * Posuny shluku (místní souřadnice, první = (0, 0)) od nejvzdálenějšího od ostatních: vzdálenost
  * posunu = nejmenší skutečná vzdálenost jeho buněk k nejbližší vsi (čtverec v celých číslech –
- * `squaredDistanceField`). Jen posuny, kde jsou všechny buňky uvnitř hranice (`radiusMaps`)
- * a aspoň `gap` od cizích políček po prstencích (odstup jako u hledání po prstencích –
+ * `squaredDistanceField`). Jen posuny, kde jsou všechny buňky uvnitř světa (`world`, pole
+ * vzdáleností nad jeho obdélníkem `bounds`) a aspoň `gap` od cizích políček po prstencích (odstup jako u hledání po prstencích –
  * `ringDistanceField`). Shodu rozhodne `farTieKey` (seed hráče), pak souřadnice. `radius` =
  * o kolik celých map je posun blíž ostatním než nejvzdálenější (`mapsCloser`, 0 = nejdál) – jako
  * prstenec u `freeCellsByRing`. Svět bez vsí nemá „nejdál“ – volající hledá od středu.
@@ -401,19 +425,21 @@ export function* farthestOffsets(
   occupied: readonly OccupiedCell[],
   local: readonly GridCell[],
   gap: number,
-  radiusMaps: number = WORLD_BORDER.radiusMaps,
+  world: WorldShape,
   seed = 0,
 ): Generator<{ cell: GridCell; radius: number }> {
-  const rings = ringDistanceField(occupied, radiusMaps);
-  const squares = squaredDistanceField(occupied, radiusMaps);
+  const { bounds } = world;
+  const rings = ringDistanceField(occupied, bounds);
+  const squares = squaredDistanceField(occupied, bounds);
   const buckets = new Map<number, GridCell[]>();
-  for (let y = -radiusMaps; y <= radiusMaps; y++)
-    for (let x = -radiusMaps; x <= radiusMaps; x++) {
+  for (let y = bounds.minY; y <= bounds.maxY; y++)
+    for (let x = bounds.minX; x <= bounds.maxX; x++) {
       let d2 = Infinity;
       let free = true;
       for (const l of local) {
         const c = { x: x + l.x, y: y + l.y };
-        if (!insideWorld(c, radiusMaps) || rings.at(c.x, c.y) < gap) {
+        // vnitřek leží v obdélníku `bounds` – pole vzdáleností se čtou jen v něm
+        if (!world.inside(c) || rings.at(c.x, c.y) < gap) {
           free = false;
           break;
         }

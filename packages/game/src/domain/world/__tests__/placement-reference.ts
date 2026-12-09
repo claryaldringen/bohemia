@@ -4,7 +4,7 @@ import { SEAT_CELL, sameCell } from '../../village/people/world-grid';
 import type { OccupiedCell, PlacementRequest } from '../placement';
 import { cellDistance, farTieKey, ringCells } from '../placement';
 import { WORLD } from '../rules-world';
-import { insideWorld } from '../skeleton/border';
+import type { WorldShape } from '../skeleton/world-mask';
 
 /** Cílová políčka, od nichž se hledá po prstencích (pán; svobodný v prázdném světě střed). */
 function placementTargets(request: PlacementRequest): readonly GridCell[] {
@@ -49,24 +49,25 @@ export function placeClusterReference(
 }
 
 /**
- * Svobodný co nejdál od ostatních hrubou silou: každý posun uvnitř hranice s odstupem po prstencích,
+ * Svobodný co nejdál od ostatních hrubou silou: každý posun uvnitř světa s odstupem po prstencích,
  * vzdálenost = nejmenší čtverec skutečné vzdálenosti buněk shluku ke kterékoli vsi; největší
  * vyhrává, shoda `farTieKey`, pak x a y.
  */
 export function placeClusterFarthestReference(
   occupied: readonly OccupiedCell[],
   cluster: readonly GridCell[],
-  radiusMaps: number,
+  world: WorldShape,
   seed = 0,
 ): { offset: GridCell; cells: GridCell[] } {
   const first = cluster[0];
   if (!first) throw new Error('Prázdný shluk vsí');
   const local = cluster.map((c) => ({ x: c.x - first.x, y: c.y - first.y }));
   let best: { offset: GridCell; d: number; key: number } | null = null;
-  for (let y = -radiusMaps; y <= radiusMaps; y++)
-    for (let x = -radiusMaps; x <= radiusMaps; x++) {
+  const { minX, maxX, minY, maxY } = world.bounds;
+  for (let y = minY; y <= maxY; y++)
+    for (let x = minX; x <= maxX; x++) {
       const cells = local.map((l) => ({ x: x + l.x, y: y + l.y }));
-      if (!cells.every((c) => insideWorld(c, radiusMaps))) continue;
+      if (!cells.every((c) => world.inside(c))) continue;
       let d = Infinity;
       let free = true;
       for (const c of cells)

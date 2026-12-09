@@ -195,12 +195,14 @@ it('výsledek nezávisí na pořadí dotazů (čerstvý modul, jiné pořadí se
 - Consumes: `WorldShape`, `worldShape`, `circleShape` (Úloha 2).
 - Produces: poslední parametr `radiusMaps: number = WORLD_BORDER.radiusMaps` se mění na povinný `world: WorldShape` v `placeCluster`, `freeCellsByRing`, `placeNewPlayer`, `farthestOffsets`; `SeatPlacementInput.world: WorldShape` (povinné). Pole vzdáleností a hledání „nejdál“ běží přes `world.bounds` místo `±radiusMaps`.
 
-- [ ] **Step 1: Failing test** – `placement.test.ts`: `it('nezávislý nováček na nepravidelném světě jen uvnitř – farthestOffsets nevrátí horu', …)` s `worldShape(1)`: každý vrácený posun `worldMask(1).inside(c)` a žádný `isMountain(1, c)`.
-- [ ] **Step 2:** Spustit – FAIL (typ parametru).
-- [ ] **Step 3:** Převést signatury a volající; stávající testy přepsat z `radiusMaps` na `circleShape(r)` – výsledky se nesmí změnit (kruh dává stejné buňky).
-- [ ] **Step 4:** `npx vitest run packages/game/src/domain/world packages/game/src/application` – PASS; `npm run typecheck`.
-- [ ] **Step 5:** `docs/code/world.md` – Mřížka a umístění: `WorldShape` místo poloměru.
-- [ ] **Step 6:** Commit `refactor(game): umístění nad tvarem světa místo poloměru`.
+- [x] **Step 1: Failing test** – `placement.test.ts`: `it('nezávislý nováček na nepravidelném světě jen uvnitř – farthestOffsets nevrátí horu', …)` s `worldShape(1)`: každý vrácený posun `worldMask(1).inside(c)` a žádný `isMountain(1, c)`.
+- [x] **Step 2:** Spustit – FAIL (typ parametru).
+- [x] **Step 3:** Převést signatury a volající; stávající testy přepsat z `radiusMaps` na `circleShape(r)` – výsledky se nesmí změnit (kruh dává stejné buňky).
+- [x] **Step 4:** `npx vitest run packages/game/src/domain/world packages/game/src/application` – PASS; `npm run typecheck`.
+- [x] **Step 5:** `docs/code/world.md` – Mřížka a umístění: `WorldShape` místo poloměru.
+- [x] **Step 6:** Commit `refactor(game): umístění nad tvarem světa místo poloměru`.
+
+**Hotovo – odchylky:** (1) Tvar světa pro sídla a vsi hráčů dává jediná funkce **`seatWorld(worldSeed)`** (`placement.ts`, dnes `= worldShape(worldSeed)` – okrajová mapa pod horami jako každá jiná podle doporučení otázky 5); jiná Martinova odpověď změní jen ji. Do `placeSeat` a `placeCluster` ji nese `SeatSkeleton.world` (`seatSkeleton` ve `world-seat.ts`), takže `newcomers.ts` i `world-seat.ts` volají `worldShape` nepřímo. (2) `placeCluster(…, cellOk, world)` – `cellOk` je `… | undefined` místo volitelného (povinný parametr za ním). (3) `placeNewcomer` bez seedu světa (testy jednání bez kostry) bere `circleShape(WORLD_BORDER.frameMaps)` – nezávisle na `radiusMaps`, který zanikne v Úloze 12. (4) Pole vzdáleností (`ringDistanceField`, `squaredDistanceField`) běží nad obecným obdélníkem `bounds` (nesouměrný kolem středu), `coveringRadius` = Čebyšev od cíle k nejvzdálenějšímu rohu `bounds` (pro kruh totéž co dřív). Navíc testy: shoda svobodného s hrubou silou i na masce seedu 1 (vsi i za hranicí; `placeClusterFarthestReference` bere `WorldShape`), pozvaný k pánovi na hraniční mapě dostane mapu uvnitř, druhý svobodný jde na okrajovou mapu pod horami (`mountainSides` neprázdné), `seatWorld(1) = worldShape(1)`. Stávající testy přepsané na `circleShape(100)` / `circleShape(r)` – výsledky beze změny (i `newcomers.test.ts` se seedem 4242); `measure-placement.ts` převedený.
 
 ---
 

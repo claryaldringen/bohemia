@@ -5,35 +5,53 @@ import { placeCluster, placeNewPlayer, type OccupiedCell } from '../placement';
 import { WORLD_BORDER } from '../rules-world';
 import { placeSeat } from '../seat-placement';
 import { insideWorld } from '../skeleton/border';
+import { circleShape, isMountain, worldMask, worldShape } from '../skeleton/world-mask';
 
 // Umístění uvnitř hranice světa (plán mostů, Úloha 2b; Rozhodnutí 24, 25).
 
 const R = WORLD_BORDER.radiusMaps;
+/** Dřívější kruhová hranice o poloměru `R` – umístění u ní beze změny. */
+const CIRCLE = circleShape(R);
 const everyDry = (): 'dry' => 'dry';
 
 describe('umístění uvnitř hranice světa', () => {
   it('pozvaný k pánovi u hranice dostane políčko uvnitř', () => {
     const lord: GridCell = { x: R, y: 0 };
     const occupied: OccupiedCell[] = [{ cell: lord, ownerId: 'lord' }];
-    const cell = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord });
+    const cell = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, CIRCLE);
     expect(insideWorld(cell)).toBe(true);
+  });
+
+  it('pozvaný k pánovi u hor dostane mapu uvnitř, ne horu', () => {
+    const mask = worldMask(1);
+    // pán na hraniční mapě východně od středu – za ní hory
+    let x = 0;
+    while (mask.inside({ x: x + 1, y: 0 })) x++;
+    const lord: GridCell = { x, y: 0 };
+    const occupied: OccupiedCell[] = [{ cell: lord, ownerId: 'lord' }];
+    for (let i = 0; i < 6; i++) {
+      const cell = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, worldShape(1));
+      expect(mask.inside(cell)).toBe(true);
+      expect(isMountain(1, cell)).toBe(false);
+      occupied.push({ cell, ownerId: `p${i}` });
+    }
   });
 
   it('pozvaný k pánovi u hranice: i v malém světě jen uvnitř', () => {
     const lord: GridCell = { x: 3, y: 0 };
     const occupied: OccupiedCell[] = [{ cell: lord, ownerId: 'lord' }];
     for (let i = 0; i < 6; i++) {
-      const cell = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, 3);
+      const cell = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, circleShape(3));
       expect(insideWorld(cell, 3)).toBe(true);
       occupied.push({ cell, ownerId: `p${i}` });
     }
   });
 
   it('svobodný: v prázdném světě střed, jinak co nejdál – ale uvnitř hranice', () => {
-    expect(placeNewPlayer([], { kind: 'independent' })).toEqual({ x: 0, y: 0 });
+    expect(placeNewPlayer([], { kind: 'independent' }, CIRCLE)).toEqual({ x: 0, y: 0 });
     const occupied: OccupiedCell[] = [{ cell: { x: 0, y: 0 }, ownerId: 'a' }];
     for (const radius of [5, 12, R]) {
-      const cell = placeNewPlayer(occupied, { kind: 'independent' }, radius);
+      const cell = placeNewPlayer(occupied, { kind: 'independent' }, circleShape(radius));
       expect(insideWorld(cell, radius)).toBe(true);
       expect(cell.x * cell.x + cell.y * cell.y).toBe(radius * radius);
     }
@@ -46,10 +64,13 @@ describe('umístění uvnitř hranice světa', () => {
       { x: 0, y: 1 },
     ];
     const lord: GridCell = { x: R, y: 0 };
-    const { cells } = placeCluster([{ cell: lord, ownerId: 'lord' }], cluster, {
-      kind: 'invited',
-      lordSeat: lord,
-    });
+    const { cells } = placeCluster(
+      [{ cell: lord, ownerId: 'lord' }],
+      cluster,
+      { kind: 'invited', lordSeat: lord },
+      undefined,
+      CIRCLE,
+    );
     for (const c of cells) expect(insideWorld(c)).toBe(true);
     const [a, b, c] = cells;
     expect(b!.x - a!.x).toBe(1);
@@ -60,7 +81,7 @@ describe('umístění uvnitř hranice světa', () => {
     const occupied: OccupiedCell[] = [];
     for (let x = -1; x <= 1; x++)
       for (let y = -1; y <= 1; y++) occupied.push({ cell: { x, y }, ownerId: `${x},${y}` });
-    expect(() => placeNewPlayer(occupied, { kind: 'independent' }, 1)).toThrow();
+    expect(() => placeNewPlayer(occupied, { kind: 'independent' }, circleShape(1))).toThrow();
     expect(() =>
       placeSeat({
         occupied,
@@ -68,7 +89,7 @@ describe('umístění uvnitř hranice světa', () => {
         slotOf: everyDry,
         counts: {},
         seed: 1,
-        radiusMaps: 1,
+        world: circleShape(1),
       }),
     ).toThrow();
   });
@@ -76,8 +97,8 @@ describe('umístění uvnitř hranice světa', () => {
   it('umístění daleko od hranice beze změny', () => {
     const lord: GridCell = { x: 10, y: 10 };
     const occupied: OccupiedCell[] = [{ cell: lord, ownerId: 'lord' }];
-    const a = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord });
-    const b = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, 1_000_000);
+    const a = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, CIRCLE);
+    const b = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, circleShape(1_000_000));
     expect(a).toEqual(b);
   });
 });

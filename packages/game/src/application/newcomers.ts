@@ -1,7 +1,9 @@
 import { deriveSeed } from '../domain/landscape/random';
 import type { LayerVersions, PremiumType, SkeletonSlice } from '../domain/landscape';
 import {
+  circleShape,
   NEWCOMERS,
+  WORLD_BORDER,
   isolatedLandscapeSeed,
   lordOffer,
   placeCluster,
@@ -398,8 +400,9 @@ export async function placeNewcomer(
 
 /**
  * Přesune odříznutý shluk na mapu světa (`placeCluster`, se seedem světa jen na suchá políčka
- * kostry). Pozvaný a odchod ve světě zapisují do mřížky bez zámku umisťování – obsazené políčko →
- * znovu s čerstvou mapou obsazení.
+ * kostry uvnitř hranice po horách – `seatWorld`; bez seedu – testy jednání bez kostry – v kruhu
+ * rámce `WORLD_BORDER.frameMaps`). Pozvaný a odchod ve světě zapisují do mřížky bez zámku
+ * umisťování – obsazené políčko → znovu s čerstvou mapou obsazení.
  */
 async function moveCluster(
   placement: PlacementTx,
@@ -416,6 +419,7 @@ async function moveCluster(
       cluster,
       request,
       skeleton?.isDryCell,
+      skeleton?.world ?? circleShape(WORLD_BORDER.frameMaps),
     );
     const shift = { x: offset.x - first.x, y: offset.y - first.y };
     if (await placement.moveIsolated(playerId, shift)) return;

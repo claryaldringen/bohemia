@@ -16,6 +16,7 @@ import {
   isDry,
   placeSeat,
   possibleSeatTypes,
+  seatWorld,
   skeletonSlice,
   withSeatDiscoveries,
   withTrailDetour,
@@ -24,6 +25,7 @@ import {
   type OccupiedCell,
   type PlacementRequest,
   type SeatSlot,
+  type WorldShape,
 } from '../domain/world';
 import type { GridCell } from '../domain/village/people/world-grid';
 import { cellSkeletonVersions } from './cell-landscape';
@@ -85,6 +87,8 @@ export const acceptedPremiumLandscape: SeatGenerator = (seed, versions, premium,
  */
 export interface SeatSkeleton {
   readonly worldSeed: number;
+  /** Tvar světa, ve kterém sídla a vsi hráčů dostávají místo (`seatWorld`). */
+  readonly world: WorldShape;
   sliceOf(cell: GridCell): SkeletonSlice | null;
   /** Místo sídla hráče (`worldSeatSlot` – stezka s krátkou objížďkou průsmyk nedostane). */
   slotOf(cell: GridCell): SeatSlot | null;
@@ -108,6 +112,7 @@ export function seatSkeleton(worldSeed: number): SeatSkeleton {
   };
   return {
     worldSeed,
+    world: seatWorld(worldSeed),
     sliceOf,
     slotOf: (cell) => worldSeatSlot(worldSeed, cell, sliceOf(cell)),
     isDryCell: (cell) => isDry(sliceOf(cell)),
@@ -159,6 +164,7 @@ export function seatOnWorld(
       seed: input.playerSeed,
       owned: input.owned ?? null,
       exclude,
+      world: input.skeleton.world,
     });
     try {
       return seatAt(input.skeleton, cell, type, generate);

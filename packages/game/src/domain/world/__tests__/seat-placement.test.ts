@@ -5,6 +5,7 @@ import type { GridCell } from '../../village/people/world-grid';
 import { cellDistance, type OccupiedCell, placeCluster, ringCells } from '../placement';
 import { placeSeat, SLOT_TYPES } from '../seat-placement';
 import { SKELETON } from '../skeleton/rules-skeleton';
+import { circleShape } from '../skeleton/world-mask';
 import type { SeatSlot } from '../skeleton';
 
 const key = (cell: GridCell): string => `${cell.x},${cell.y}`;
@@ -32,6 +33,8 @@ function counts(
 
 const LORD: GridCell = { x: 10, y: 10 };
 const LORD_WORLD: readonly OccupiedCell[] = [{ cell: LORD, ownerId: 'lord' }];
+/** Kruhový svět o poloměru 100 map. */
+const CIRCLE = circleShape(100);
 
 describe('SLOT_TYPES', () => {
   it('typy kostry jen na svých místech, suchá mapa žádný typ', () => {
@@ -59,6 +62,7 @@ describe('placeSeat', () => {
       slotOf: () => 'ford',
       counts: counts(1, { 'meander-spur': 0, confluence: 0 }),
       seed: 7,
+      world: CIRCLE,
     });
     expect(seat).toEqual({ cell: { x: 0, y: 0 }, type: 'meander-spur' });
   });
@@ -71,6 +75,7 @@ describe('placeSeat', () => {
       slotOf: slotsOf({ [key(ford)]: 'ford' }),
       counts: counts(1, { 'meander-spur': 0 }),
       seed: 3,
+      world: CIRCLE,
     });
     expect(seat).toEqual({ cell: ford, type: 'meander-spur' });
   });
@@ -85,6 +90,7 @@ describe('placeSeat', () => {
       slotOf: slotsOf({ [key(ford)]: 'ford' }),
       counts: counts(1, { 'river-floodplain': 0 }),
       seed: 3,
+      world: CIRCLE,
     });
     expect(SKELETON.seat.slackRings).toBe(1);
     expect(cellDistance(seat.cell, LORD)).toBe(4);
@@ -97,6 +103,7 @@ describe('placeSeat', () => {
         slotOf: slotsOf({ '0,2': 'trail' }),
         counts: {},
         seed: 1,
+        world: CIRCLE,
       }),
     ).toEqual({ cell: { x: 0, y: 2 }, type: 'mountain-pass' });
   });
@@ -109,6 +116,7 @@ describe('placeSeat', () => {
         slotOf: () => 'dry',
         counts: {},
         seed: 1,
+        world: CIRCLE,
       }),
     ).toThrow(RangeError);
   });
@@ -119,6 +127,7 @@ describe('placeSeat', () => {
       request: { kind: 'independent' } as const,
       counts: counts(1, { 'mountain-pass': 0, 'meander-spur': 0 }),
       seed: 11,
+      world: CIRCLE,
       owned: 'mountain-pass' as const,
     };
     expect(placeSeat({ ...base, slotOf: slotsOf({ '1,1': 'trail' }) })).toEqual({
@@ -146,6 +155,7 @@ describe('placeSeat', () => {
       request: { kind: 'independent' } as const,
       counts: counts(1, { 'meander-spur': 0 }),
       seed: 5,
+      world: CIRCLE,
     };
     expect(placeSeat({ ...base, slotOf: () => 'ford', exclude: [{ x: 0, y: 0 }] }).cell).toEqual({
       x: 0,
@@ -166,7 +176,13 @@ describe('placeSeat', () => {
         : cell.x === 3 && cell.y === 0
           ? 'trail'
           : 'river';
-    const base = { occupied: [], request: { kind: 'independent' } as const, slotOf, seed: 1 };
+    const base = {
+      occupied: [],
+      request: { kind: 'independent' } as const,
+      slotOf,
+      seed: 1,
+      world: CIRCLE,
+    };
     expect(placeSeat({ ...base, counts: { 'meander-spur': 5, 'river-floodplain': 5 } })).toEqual({
       cell: ringCells({ x: 0, y: 0 }, 3)[0],
       type: 'confluence',
@@ -192,6 +208,7 @@ describe('placeSeat', () => {
       slotOf: () => 'river',
       counts: {},
       seed: 2,
+      world: CIRCLE,
     });
     for (const o of occupied) expect(cellDistance(seat.cell, o.cell)).toBeGreaterThanOrEqual(3);
   });
@@ -202,7 +219,7 @@ describe('placeSeat', () => {
       occupied: [{ cell: { x: 0, y: 0 }, ownerId: 'a' }],
       request: { kind: 'independent' } as const,
       seed: 1,
-      radiusMaps: 10,
+      world: circleShape(10),
     };
     const counts1 = counts(1, { 'mountain-pass': 0 });
     // stezka 9 map daleko je v okně – průsmyk (nejméně zastoupený) přednost před řekou o mapu dál
@@ -249,7 +266,7 @@ describe('placeSeat', () => {
         request,
         counts: counts(w % 4, { 'mountain-pass': w % 3 }),
         seed: w,
-        radiusMaps: 10,
+        world: circleShape(10),
       };
       let plain = 0;
       let fast = 0;
@@ -268,6 +285,7 @@ describe('placeSeat', () => {
         slotOf: () => null,
         counts: {},
         seed: 1,
+        world: CIRCLE,
       }),
     ).toThrow(RangeError);
   });
@@ -281,17 +299,35 @@ describe('placeCluster s podmínkou políčka', () => {
       { x: 1, y: 0 },
       { x: 0, y: 1 },
     ];
-    const placed = placeCluster(LORD_WORLD, cluster, { kind: 'invited', lordSeat: LORD }, cellOk);
+    const placed = placeCluster(
+      LORD_WORLD,
+      cluster,
+      { kind: 'invited', lordSeat: LORD },
+      cellOk,
+      CIRCLE,
+    );
     expect(cellDistance(placed.offset, LORD)).toBeGreaterThanOrEqual(4);
     for (const cell of placed.cells) expect(cellOk(cell)).toBe(true);
     // Bez podmínky na nejbližším prstenci s odstupem.
-    const plain = placeCluster(LORD_WORLD, cluster, { kind: 'invited', lordSeat: LORD });
+    const plain = placeCluster(
+      LORD_WORLD,
+      cluster,
+      { kind: 'invited', lordSeat: LORD },
+      undefined,
+      CIRCLE,
+    );
     expect(cellDistance(plain.offset, LORD)).toBe(2);
   });
 
   it('podmínka nikde nesplněná → skončí výjimkou, nezacyklí se', () => {
     expect(() =>
-      placeCluster(LORD_WORLD, [{ x: 0, y: 0 }], { kind: 'invited', lordSeat: LORD }, () => false),
+      placeCluster(
+        LORD_WORLD,
+        [{ x: 0, y: 0 }],
+        { kind: 'invited', lordSeat: LORD },
+        () => false,
+        CIRCLE,
+      ),
     ).toThrow();
   });
 });

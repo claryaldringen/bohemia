@@ -11,12 +11,20 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
 - `packages/game/src/domain/world/` – `cellDistance` (Čebyšev: `max(|dx|, |dy|)`), `GridCell`,
   umístění nového hráče (`placement.ts`), seed krajiny políčka (`cell-seed.ts`), čísla v `rules-world.ts`.
 - **Jen uvnitř hranice světa** (plán mostů, Úloha 2b; Rozhodnutí 24 a 25 – Martin 4. 12. 2026:
-  „Zatím a“): `freeCellsByRing` (a tím `placeSeat`, `placeNewPlayer`) i `placeCluster` vynechají
-  políčka za hranicí (`insideWorld`; shluk jen s _všemi_ buňkami uvnitř, polohy se zachovají);
-  strop hledání `coveringRadius` (vzdálenost cíle od středu + poloměr hranice) – pán u hranice
-  dostane políčka dál po prstencích uvnitř, i na druhé straně kruhu; plný svět uvnitř = chyba
-  `Nenalezeno volné políčko…` / `Nenalezeno místo pro sídlo…`. Poslední parametr `radiusMaps`
-  (výchozí `WORLD_BORDER.radiusMaps`) je jen pro test plného světa. `nearestCellAround` (ves syna,
+  „Zatím a“; hranice po horách – plán 2026-12-09-mountain-border, Úloha 3, Rozhodnutí plánu 13):
+  `freeCellsByRing` (a tím `placeSeat`, `placeNewPlayer`) i `placeCluster` berou povinný tvar
+  světa `world: WorldShape` (obdélník vnitřku `bounds` + `inside` – Maska světa níž) a vynechají
+  políčka mimo vnitřek (`world.inside`; hory ani venku nikdo nedostane; shluk jen s _všemi_
+  buňkami uvnitř, polohy se zachovají); strop hledání `coveringRadius` (Čebyšev od cíle
+  k nejvzdálenějšímu rohu `bounds`) – pán u hranice dostane políčka dál po prstencích uvnitř,
+  i na druhé straně světa; plný svět uvnitř = chyba `Nenalezeno volné políčko…` / `Nenalezeno
+místo pro sídlo…`. Ve hře tvar dává `seatWorld(worldSeed)` (`placement.ts`; dnes =
+  `worldShape(worldSeed)` – vnitřek i s okrajovými mapami pod horami; zda je dávat jako každou
+  jinou, čeká na Martina – world-skeleton.md, Otevřené otázky 5; jiná odpověď změní jen
+  `seatWorld`) přes `SeatSkeleton.world` (`application/world-seat.ts` – `seatOnWorld`,
+  `placeNewcomer`); `placeNewcomer` bez seedu světa (testy jednání bez kostry) bere kruh rámce
+  `circleShape(WORLD_BORDER.frameMaps)`. Testy malého plného světa a kruhu o poloměru 100:
+  `circleShape(r)`. `nearestCellAround` (ves syna,
   stěhování – `sonCellNear`) políčko za hranicí nevybere: ves ve směru za hranici vznikne na
   nejbližším políčku uvnitř do `WORLD.sonDryRings`, jinak null (tím směrem odejít nejde). Uložená
   sídla venku (vývojová DB) zůstávají. Cíl za hranicí: `sendShipment` – „Tam nedojde.“
@@ -33,19 +41,20 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   buňkou. Čísla: `WORLD`, `NEWCOMERS` (`rules-world.ts`).
 - **Svobodný co nejdál od ostatních** (Martin 4. 12. 2026, newcomers.md – Svobodný nováček):
   `independent` ve světě s aspoň jednou vsí (`searchesFarthest`) nehledá po prstencích, ale
-  `farthestOffsets(occupied, local, gap, radiusMaps, seed)` – posuny shluku od nejvzdálenějšího:
-  `squaredDistanceField` spočte čtverec skutečné (eukleidovské) vzdálenosti každého políčka čtverce
-  `|x|, |y| ≤ radiusMaps` k nejbližší vsi (Meijster 2000 – sloupce, pak dolní obálka parabol
-  v řádcích, jen celá čísla; vsi za čtvercem přímo), odstup hlídá `ringDistanceField` (Čebyšev,
-  dva průchody Rosenfeld–Pfaltz; vsi za čtvercem přes okraj). Posun má vzdálenost = minimum přes
+  `farthestOffsets(occupied, local, gap, world, seed)` – posuny shluku od nejvzdálenějšího:
+  `squaredDistanceField` spočte čtverec skutečné (eukleidovské) vzdálenosti každého políčka
+  obdélníku `world.bounds` k nejbližší vsi (Meijster 2000 – sloupce, pak dolní obálka parabol
+  v řádcích, jen celá čísla; vsi za obdélníkem přímo), odstup hlídá `ringDistanceField` (Čebyšev,
+  dva průchody Rosenfeld–Pfaltz; vsi za obdélníkem přes okraj). Posun má vzdálenost = minimum přes
   buňky shluku, jen posuny se všemi buňkami uvnitř hranice a po prstencích ≥ gap; po čtvercích
   vzdálenosti dolů, shoda `farTieKey(seed, buňka)` (`cellHash`), pak x, y. Poloměr = o kolik celých
   map blíž než nejvzdálenější, nahoru (`mapsCloser(best2, d2)` – nejmenší k s √d2 + k ≥ √best2,
   ověřené celými čísly; okno `placeSeat` k ≤ 1); 0 = nejdál. `placeCluster`
   vezme první posun, který splní `cellOk`; `freeCellsByRing` pro svobodného vydá totéž pořadí (jedna
   buňka) a `placeSeat` nad ním počítá okno a typ beze změny. Prázdný svět = střed jako dřív. Cena:
-  pole 201 × 201 a třídění jen navštívených vzdáleností – pár ms; test proti hrubé síle
-  `placeClusterFarthestReference` (`placement-equivalence.test.ts`, i vsi za hranicí).
+  pole nad obdélníkem vnitřku (≈ 210 × 220) a třídění jen navštívených vzdáleností – pár ms; test
+  proti hrubé síle `placeClusterFarthestReference` (`placement-equivalence.test.ts`, kruh i maska
+  seedu 1 s nesouměrným obdélníkem, i vsi za hranicí).
   Volitelná **podmínka políčka** `placeCluster(…, cellOk)` (odříznutý shluk jen na suchá políčka
   kostry – `isDry(skeletonSlice(…))`, Úloha 13): ověří se až po odstupu všech buněk, s pamětí na
   políčko; vhodné může být až za obsazenými políčky, proto se hledá dál – nejvýš
@@ -58,7 +67,7 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   řídký / hustý svět): 1 000 buněk 149 → 29 / 173 → 42 ms; 5 000 buněk 309 → 44 / 2 360 → 153 ms;
   20 000 buněk 799 → 173 / 35 019 → 656 ms (8. 11. 2026, vytížený stroj, jen relativně).
 - **Místo a typ sídla** (`domain/world/seat-placement.ts` – `placeSeat`, world-skeleton.md –
-  Hustota a stejné podmínky): `placeSeat({ occupied, request, slotOf, counts, seed, owned?, exclude? })`
+  Hustota a stejné podmínky): `placeSeat({ occupied, request, slotOf, counts, seed, world, owned?, exclude? })`
   vrátí `{ cell, type }`. Volná políčka dává `freeCellsByRing` (`placement.ts` – pořadí prstenců
   a cílů jako `placeCluster`, každé políčko jednou s poloměrem k nejbližšímu cíli; svobodný
   `farthestOffsets` – poloměr = `mapsCloser`, o kolik celých map blíž ostatním než nejvzdálenější). R0 = první
@@ -187,7 +196,8 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   Hustotu míst měří `measure-skeleton` (objížďky míst stezky a místa průsmyku v prstencích 3–4).
 - **Maska světa** (`world-mask.ts`; world-skeleton.md – Hranice po horách, Rozhodnutí plánu 1–3;
   plán `docs/superpowers/plans/2026-12-09-mountain-border.md`, Úloha 2) – vnitřek kotliny, pás hor
-  a venku jako čistá funkce seedu světa; zatím ji nikdo nevolá (volající převádí plán, Úlohy 3–4).
+  a venku jako čistá funkce seedu světa; umístění hráčů nad ní (`seatWorld` – Mřížka a umístění),
+  ostatní volající hranice převádí plán (Úloha 4).
   `worldMask(worldSeed)` → `WorldMask` (`inside`, `mountain`, `bounds` – obdélník vnitřku `CellRect`,
   `outer` – obdélník vnitřku i hor, `insideCount`); `WorldShape` (`bounds` + `inside`) je tvar
   světa pro umístění, `worldShape`, `worldBounds`, `isMountain`, `mountainSides(worldSeed, cell)` –

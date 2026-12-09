@@ -7,6 +7,7 @@ import { WORLD } from './rules-world';
 import { isBorderGate } from './skeleton/border';
 import { SKELETON } from './skeleton/rules-skeleton';
 import type { SeatSlot } from './skeleton/sites';
+import type { WorldShape } from './skeleton/world-mask';
 
 // Místo a typ sídla hráče podle kostry světa (world-skeleton.md – Hustota a stejné podmínky).
 
@@ -41,8 +42,8 @@ export interface SeatPlacementInput {
   readonly owned?: PremiumType | null;
   /** Políčka vyřazená předem (typ na nich neprošel pásmem). */
   readonly exclude?: readonly GridCell[];
-  /** Poloměr hranice světa v mapách (výchozí `WORLD_BORDER.radiusMaps`; test plného světa). */
-  readonly radiusMaps?: number;
+  /** Tvar světa – sídlo jen uvnitř (ve hře `seatWorld`; testy malého plného světa `circleShape`). */
+  readonly world: WorldShape;
   /**
    * Typy, které políčko může nabídnout nejvýš – levný odhad bez výřezu kostry (`possibleSeatTypes`).
    * Políčko, jehož všechny možné typy už kandidáti nabízejí, se přeskočí bez `slotOf`: typ ani
@@ -92,7 +93,7 @@ export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: Pr
     input.occupied,
     input.request,
     WORLD.searchRings,
-    input.radiusMaps,
+    input.world,
   )) {
     first ??= radius;
     if (radius > last) break;

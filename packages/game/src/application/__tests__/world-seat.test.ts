@@ -55,6 +55,7 @@ describe('seatOnWorld', () => {
       request: REQUEST,
       slotOf: input.skeleton.slotOf,
       seed: 7,
+      world: input.skeleton.world,
     });
     expect({ cell: seat.cell, type: seat.type }).toEqual(expected);
     const slice = skeletonSlice(WORLD_SEED, seat.cell);
@@ -86,6 +87,7 @@ describe('seatOnWorld', () => {
         slotOf: input.skeleton.slotOf,
         seed: 7,
         exclude: [first.cell],
+        world: input.skeleton.world,
       }),
     );
     expect(calls.map((c) => c.seed)).toEqual([
