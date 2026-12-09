@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LANDSCAPE_SIZE } from '../../../landscape/types';
-import { SKELETON, trailEdgeExists, trailNode, trailPortAt, trailSides } from '..';
+import { SKELETON, trailEdgeRaw, trailNode, trailPortAt, trailSides, trailSidesRaw } from '..';
 import { createSkeletonCache, skeletonSlice } from '..';
 
 const SEAT = 20270101;
@@ -69,9 +69,9 @@ describe('stezky kostry', () => {
     }
   });
 
-  it('spojení existuje s určitou pravděpodobností kolem edgeShare', () => {
+  it('spojení syrové sítě existuje s určitou pravděpodobností kolem edgeShare', () => {
     let yes = 0;
-    for (let i = 0; i < 400; i++) if (trailEdgeExists(SEAT, { x: i, y: -i }, 'E')) yes++;
+    for (let i = 0; i < 400; i++) if (trailEdgeRaw(SEAT, { x: i, y: -i }, 'E')) yes++;
     expect(yes / 400).toBeGreaterThan(0.6);
     expect(yes / 400).toBeLessThan(0.8);
   });
@@ -91,11 +91,12 @@ describe('stezky kostry', () => {
     }
   });
 
-  it('podíl políček se stezkou je 6–11 % (seedy 1–3)', () => {
+  it('podíl políček se stezkou syrové sítě je 6–11 % (seedy 1–3)', () => {
+    // okno 200 × 200 sahá daleko za hory – tříděná síť tam stezky nemá (trail-mask.test.ts)
     for (const seed of [1, 2, 3]) {
       let n = 0;
       for (let x = 0; x < 200; x++) {
-        for (let y = 0; y < 200; y++) if (trailSides(seed, { x, y }).length > 0) n++;
+        for (let y = 0; y < 200; y++) if (trailSidesRaw(seed, { x, y }).length > 0) n++;
       }
       expect(n / 40000).toBeGreaterThan(0.06);
       expect(n / 40000).toBeLessThan(0.11);

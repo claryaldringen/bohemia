@@ -4,6 +4,7 @@ import {
   caravanFlow,
   createSkeletonCache,
   insideWorld,
+  isMountain,
   riverCrossings,
   riverNameAt,
   riverNames,
@@ -53,11 +54,17 @@ describe('worldMapDrawing', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('stezky leží uvnitř hranice a nesou tok z caravanFlow', () => {
+  it('stezky leží uvnitř hranice (brána o mapu dál do hor) a nesou tok z caravanFlow', () => {
     expect(drawing.trails.length).toBeGreaterThan(20);
     for (const t of drawing.trails) {
       expect(t.points.length).toBeGreaterThanOrEqual(2);
-      for (const [x, y] of t.points) expect(insideWorld(SEED, { x, y })).toBe(true);
+      // tříděná síť: stezka brány končí na první hoře (mezera ve stěně), jinak jen uvnitř
+      const ends = [t.points[0]!, t.points[t.points.length - 1]!];
+      for (const [x, y] of t.points) {
+        if (insideWorld(SEED, { x, y })) continue;
+        expect(isMountain(SEED, { x, y })).toBe(true);
+        expect(ends.some(([ex, ey]) => ex === x && ey === y)).toBe(true);
+      }
     }
     const total = drawing.trails.reduce((sum, t) => sum + t.caravansPerYear, 0);
     expect(total).toBeGreaterThan(0);

@@ -915,7 +915,9 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
 - **Cizí kupci – plán** (markets.md – Rozhodnutí plánu 4, bod 5; `trade/merchant-plan.ts`, čísla
   `MERCHANTS` v `rules-merchants.ts`): kupec je tržní den ve vsi u stezky, ne karavana posouvaná
   světem – příjezdy jsou čistá funkce zastávek vsi (`MerchantStop` – seed světa a spojení, místo na
-  cestě; `trailStops`, world.md – Zastávky stezky) a roku, nic se neukládá a výsledek nezávisí na
+  cestě; `trailStops`, world.md – Zastávky stezky – jen po ponechaných stezkách tříděné sítě: mapa
+  na zrušeném spojení i mapa uvnitř, kam se cesta brány za první horou vrátí, zastávku nemá) a roku,
+  nic se neukládá a výsledek nezávisí na
   kouscích dopočtu. `merchantVisits(stops, fromDay, toDay)` vrátí příjezdy dnů včetně
   (`MerchantVisit`: `key` `merchants:<zastávka>:<rok>:<průjezd>`, `day` – první tržní den kupců)
   seřazené podle dne, pak `key`. Spojení má `passesPerYear` = 4 průjezdy za rok; průjezd 0–3
@@ -1221,8 +1223,9 @@ den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kol
   (`borderGates` – world.md, Hranice a brány – nad maskou světa: přechod je hraniční mapa pod
   horami) a jede po spojeních stezek kostry uvnitř hranice k jiné bráně a ven.
   - **Graf** (`graph.ts`): `caravanGraph(worldSeed)` – uzly stezek uvnitř hranice (vnitřek masky
-    `worldMask(seed).inside`; bloky kolem obdélníku vnitřku `bounds`), vnitřní spojení (i s ohybem
-    přes hory – zruší ho Úloha 7 plánu hranice) a pro každou bránu kus jejího spojení od přechodu hranice
+    `worldMask(seed).inside`; bloky kolem obdélníku vnitřku `bounds`), jen tříděná síť stezek
+    (`trailEdgeExists`, world.md – Tříděná síť stezek): vnitřní spojení (s ohybem přes hory se ruší –
+    v grafu není) a pro každou bránu kus jejího spojení od přechodu hranice
     k vnitřnímu uzlu (`CaravanGateEdge` – `crossingIndex`, `outsideIndex`, `innerIndex`); `gatePairs`
     – dvojice bran ve stejné souvislé části sítě (brána do odříznuté kapsy dvojici s ostatními
     nemá). Jednou na seed světa (mezipaměť, strop 16 seedů).

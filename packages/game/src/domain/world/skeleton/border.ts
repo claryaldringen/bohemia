@@ -3,17 +3,16 @@ import { createSkeletonCache, type SkeletonCache } from './drainage';
 import { SKELETON } from './rules-skeleton';
 import { seatSlot } from './sites';
 import { skeletonSlice } from './slice';
-import { trailPath, type TrailConnection } from './trail-stops';
-import { trailEdgeExists } from './trails';
+import { trailEdgeRaw, trailPathRaw, type TrailConnection } from './trails';
 import { worldMask, type WorldMask } from './world-mask';
 
 // Hranice světa a brány (world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „Zatím a“;
 // Hranice po horách, Martin 9. 12. 2026): hráči bydlí ve vnitřku masky světa (`insideWorld`),
 // za ním jsou hory a za nimi cizí země. Brána (hraniční průsmyk) je na každém spojení stezek
 // kostry s jedním uzlem uvnitř a druhým mimo vnitřek; přechod je hraniční mapa pod horami
-// (Rozhodnutí plánu 7). Čisté funkce seedu světa a souřadnic nad grafem kostry a maskou – graf,
-// výřezy ani `seatSlot` se nemění. Jen celá čísla (bez odmocniny a úhlů), výsledek nezávisí na
-// pořadí dotazů.
+// (Rozhodnutí plánu 7). Čisté funkce seedu světa a souřadnic nad syrovou sítí stezek
+// (`trailEdgeRaw`, `trailPathRaw` – tříděná síť `trail-mask.ts` brány nepotřebuje) a maskou. Jen
+// celá čísla (bez odmocniny a úhlů), výsledek nezávisí na pořadí dotazů.
 
 /** Brána světa – hraniční průsmyk na spojení stezky, které hranici přechází. */
 export interface BorderGate {
@@ -117,8 +116,8 @@ interface Found {
 }
 
 /**
- * Brána spojení: spojení s právě jedním uzlem uvnitř hranice, jinak null (spojení vnitřní – i když
- * hranici přejde jen ohybem – nebo vnější). Cesta se čte od vnitřního uzlu k prvnímu políčku mimo
+ * Brána spojení: spojení s právě jedním uzlem uvnitř hranice, jinak null (spojení vnitřní – i to,
+ * které hranici přejde jen ohybem, se ruší – nebo vnější). Cesta se čte od vnitřního uzlu k prvnímu políčku mimo
  * vnitřek – to je hora (každý soused vnitřku mimo něj je v pásu hor), přechod před ní hraniční mapa.
  */
 function gateOf(
@@ -128,7 +127,7 @@ function gateOf(
   ring: BorderRing,
   cache: SkeletonCache,
 ): Found | null {
-  const path = trailPath(worldSeed, connection);
+  const path = trailPathRaw(worldSeed, connection);
   if (path === null) return null;
   const firstInside = mask.inside(path[0]!);
   if (firstInside === mask.inside(path[path.length - 1]!)) return null;
@@ -172,7 +171,7 @@ function computeGates(worldSeed: number): Gates {
     for (let y = Math.floor(minY / size) - 1; y <= Math.floor(maxY / size); y++) {
       for (const dir of ['E', 'N'] as const) {
         const block = { x, y };
-        if (!trailEdgeExists(worldSeed, block, dir)) continue;
+        if (!trailEdgeRaw(worldSeed, block, dir)) continue;
         const gate = gateOf(worldSeed, { block, dir }, mask, ring, cache);
         if (gate !== null) found.push(gate);
       }

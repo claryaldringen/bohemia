@@ -166,14 +166,35 @@ pokus, pramen)`, obsazené zkusí 16× znovu, pak první volné po řadě; toky 
   šířka horního políčka hrany (obě mapy se shodnou, po proudu řeka jen sílí). Mapa uvnitř hranice
   u hor nese `mountains` (`mountainSides` – strany k horám), i suchá (`{ rivers: [], trails: [],
 mountains }` místo null); ostatní mapy položku nemají (landscape.md – Strany k horám a stěna hor).
-- **Stezky** (`trails.ts`): bloky 20 × 20, `trailNode(worldSeed, block)` = políčko aspoň 5 od kraje
-  bloku (soli `trailNodeX/Y`), `trailEdgeExists(worldSeed, block, 'E' | 'N')` s pravděpodobností
-  `edgeShare` (soli `trailEdgeE/N`). Spojení je tři úseky (rovně k hranici bloků, ohyb, rovně do
-  druhého uzlu), `trailSides(worldSeed, cell)` najde v 3 × 3 blocích úseky, které políčko obsahují,
-  a vrátí strany, kde leží soused na tomtéž úseku (2 strany, v uzlu 1–4). `trailPortAt(worldSeed,
-a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`); na hraně s řekou
-  los vybírá jen z políček ≥ `trailGap` od bodu řeky. `skeletonSlice` plní `trails` z `trailSides`
-  a bodu řeky na téže straně.
+- **Stezky – syrová síť** (`trails.ts`): bloky 20 × 20, `trailNode(worldSeed, block)` = políčko
+  aspoň 5 od kraje bloku (soli `trailNodeX/Y`), `trailEdgeRaw(worldSeed, block, 'E' | 'N')`
+  s pravděpodobností `edgeShare` (soli `trailEdgeE/N`). Spojení (`TrailConnection` – uzel bloku
+  a směr) je tři úseky (rovně k hranici bloků, ohyb, rovně do druhého uzlu); `trailPathRaw(worldSeed,
+connection)` – jeho políčka od uzlu bloku v pořadí cesty, `trailSidesRaw(worldSeed, cell)` najde
+  v 3 × 3 blocích úseky, které políčko obsahují, a vrátí strany, kde leží soused na tomtéž úseku
+  (2 strany, v uzlu 1–4). Syrovou síť čte jen hledání bran (`border.ts`) a třídění (`trail-mask.ts`);
+  hra čte tříděnou síť. `trailPortAt(worldSeed, a, b, riverAt)` (`ports.ts`) – hash hrany jako
+  u řeky (soli `trailPortNS/EW`); na hraně s řekou los vybírá jen z políček ≥ `trailGap` od bodu
+  řeky. `skeletonSlice` plní `trails` z `trailSides` (tříděná síť) a bodu řeky na téže straně.
+- **Tříděná síť stezek** (`trail-mask.ts`; world-skeleton.md – Hranice po horách, Rozhodnutí plánu
+  6; Martin 9. 12. 2026: „Platí to“ na „přes hory se ani nechodí – svět se opouští jen branami“):
+  `trailConnectionKind(worldSeed, connection)` – `inner` (oba uzly i celá cesta uvnitř masky),
+  `gate` (právě jeden uzel uvnitř – brána), `cut` (ostatní: spojení venku, vnitřní spojení, jehož
+  ohyb vede horami – návrh Clauda, Otevřené otázky 4 –, i spojení, které syrová síť nemá).
+  `keptTrailPath(worldSeed, connection)` – kudy stezka vede, v pořadí syrové cesty: vnitřní celá,
+  brána od vnitřního uzlu přes přechod po první horu (mezera ve stěně) a dál nic, zrušené `[]`.
+  `trailEdgeExists` = syrové spojení, které není `cut`; `trailSides(worldSeed, cell)` – strany
+  k předchozí a další mapě ponechané části spojení ve 3 × 3 blocích (u vnitřního spojení stejné
+  jako syrová síť; přechod brány má stranu k hoře, první hora jen stranu k přechodu; venku za horami
+  stezka není). Ponechaná spojení se počítají jednou na seed (bloky kolem obdélníku vnitřku a o blok
+  na západ a jih – jako brány; dál žádné spojení uzel uvnitř nemá) s mezipamětí po seedu (strop
+  64); výsledek nezávisí na pořadí dotazů. Zlatý otisk kostry (okno 32 × 32 u středu) se nemění.
+  **Změřeno 9. 12. 2026** (seedy 1, 2, 3, 500 001, 20 270 101): vnitřních spojení 95, 99, 101, 97,
+  95, bran 33, 27, 33, 29, 33; zrušené vnitřní spojení s ohybem přes hory jen seedy 1 (`4,-1,N`,
+  5 map v horách) a 3 (`1,4,E`, 1 mapa) – po 19 mapách uvnitř bez stezky; stezku dál ztratí mapy
+  uvnitř, kam se cesta brány za první horou vrátí (13, 11, 12, 0, 12), a mapy uvnitř na spojení
+  s oběma uzly venku (seed 1: 3). Map uvnitř se stezkou 2 536, 2 607, 2 685, 2 608, 2 614;
+  bez stezky zůstalo 35, 11, 31, 0, 12, jinou stranu mají jen uzly zrušeného spojení (2, 0, 2, 0, 0).
 - **Objížďka úseku stezky** (`trail-detour.ts`; premium-landscapes.md – Kalibrace, Obchod;
   markets.md – Mýto a cesty karavan): `trailDetour(worldSeed, connection)` – o kolik map je cesta
   sítí stezek mezi uzly spojení delší, když se spojení zavře (Dijkstra po spojeních v okně
@@ -258,7 +279,8 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   – bez seedu světa (testy jádra – `ShipmentDeps.worldSeed`, `MarketDeps.worldSeed` chybí) kruh rámce
   `WORLD_BORDER.frameMaps` jako `placeNewcomer`. `borderGates(worldSeed)` – brány (`BorderGate`):
   spojení stezky (bloky kolem obdélníku vnitřku `worldBounds` a o blok na západ a jih, na východ
-  a sever) s právě jedním uzlem uvnitř; cesta (`trailPath`) od vnitřního uzlu (`inner`) k prvnímu
+  a sever) s právě jedním uzlem uvnitř – nad syrovou sítí (`trailEdgeRaw`); cesta (`trailPathRaw`)
+  od vnitřního uzlu (`inner`) k prvnímu
   políčku mimo vnitřek – to je vždy hora (každý soused vnitřku mimo něj je v pásu hor) –, `crossing`
   = poslední políčko uvnitř (hraniční mapa pod horami), `cell` = brána – na přechodu, a když má
   přechod řeku kostry, první průchod (`seatSlot` `'trail'` – jen stezka) dovnitř po spojení; bez
@@ -269,8 +291,8 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   `crossing` na obvodu, `mapsToNext` = hraniční mapy k přechodu další brány (součet = obvod, 561–598
   map) – cesta za hranicí k sousední bráně, den na mapu (karavana, které je mýto brány drahé, vjede
   sousední branou – Martin 4. 12. 2026: „Ano“; Otázka 1 plánu mostů). Spojení s oběma uzly uvnitř,
-  které vnitřek opustí jen ohybem (přes hory), bránu nemá – stezka v něm zatím zůstává (zruší ji
-  Úloha 7 plánu hranice). `isBorderGate(worldSeed, cell)` – políčko je brána. Mezipaměť po seedech
+  které vnitřek opustí jen ohybem (přes hory), bránu nemá a ruší se (Tříděná síť stezek výš).
+  `isBorderGate(worldSeed, cell)` – políčko je brána. Mezipaměť po seedech
   světa (strop 64), pole i brány zmrazené; výsledek nezávisí na pořadí dotazů. Graf kostry, výřezy,
   `seatSlot` ani zlatý otisk se nemění – brána mění jen `worldSeatSlot` (Místo průsmyku výš).
   **Změřeno 9. 12. 2026** (maska; seedy 1, 2, 3, 500 001): bran 33, 27, 33, 29 (20 270 101: 33,
@@ -281,10 +303,13 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
 - **Zastávky stezky** (`trail-stops.ts`; markets.md – Rozhodnutí plánu 4, bod 5):
   `trailPath(worldSeed, connection)` – políčka spojení (`TrailConnection` – uzel bloku a směr `E` nebo
   `N`) od uzlu bloku k druhému uzlu v pořadí cesty, každé jednou (12–39 políček, tvar jako úseky
-  v `trails.ts`), null = spojení není. `trailStops(worldSeed, cell)` – zastávky políčka `MerchantStop`
+  v `trails.ts`) – celá syrová cesta, i u brány za první horou (karavany jedou po jejích indexech),
+  null = spojení v tříděné síti není (`cut`). `trailStops(worldSeed, cell)` – zastávky políčka `MerchantStop`
   (`types-market.ts`: `key` `<blok x>,<blok y>,<E|N>`, `seed` = `deriveSeed(worldSeed, 'merchants:' + key)`,
   pořadí `index` na cestě od prvního uzlu a její délka `length`) ze spojení 3 × 3 bloků kolem, seřazené
-  podle `key`: mimo uzel jedna, uzel za každé spojení, které v něm končí, bez stezky `[]`. Jen čte graf
+  podle `key`: mimo uzel jedna, uzel za každé spojení, které v něm končí, bez stezky `[]`; jen
+  z ponechané části spojení (`keptTrailPath` – u brány po první horu), `index` a `length` na celé
+  cestě `trailPath`. Jen čte graf
   kostry – žádná nová sůl ani verze. Plán kupců ze zastávek: village-trade.md – Cizí kupci – plán.
   **Ves je dostane jen z výřezu svého sídla** (`VillageRepository.merchantStopsOf`, adaptér
   `village-repository.ts` jen načte řádek sídla a zavolá čistou funkci

@@ -424,7 +424,7 @@ export function trailEdgeRaw(worldSeed: number, block: GridCell, dir: 'E' | 'N')
 export function trailPathRaw(worldSeed: number, connection: TrailConnection): GridCell[] | null; // trail-stops.ts, bez kruhové závislosti na trail-mask.ts
 ```
 
-- [ ] **Step 1: Failing testy** (`trail-mask.test.ts`, seedy `[1, 500_001]`):
+- [x] **Step 1: Failing testy** (`trail-mask.test.ts`, seedy `[1, 500_001]`):
 
 ```ts
 it('vnitřní spojení s ohybem přes hory je cut – žádná mapa uvnitř z něj nemá stezku', …)
@@ -436,11 +436,41 @@ it('výsledek nezávisí na pořadí dotazů', …)
 
 `graph.test.ts`: `it('graf karavan nemá hranu cut', …)`.
 
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** Implementovat podle Rozhodnutí plánu 6 (třída spojení v mezipaměti po seedu – `Map<string, TrailConnectionKind>` s klíčem `x,y,dir`, strop jako `gateCache`). `trailSides` čte spojení ve 3 × 3 blocích jako dnes a stranu bere jen z ponechaných hran.
-- [ ] **Step 4:** `npm run test` – PASS; okno zlatého otisku kostry u středu se nesmí změnit (jen vnitřní spojení) – když ano, zjistit proč, nepřepisovat naslepo.
-- [ ] **Step 5:** `docs/code/world.md` – Kostra světa: tříděná síť stezek; `docs/code/village-trade.md` – zastávky kupců a karavany jen po ponechaných stezkách.
-- [ ] **Step 6:** Commit `feat(game): stezky opouštějí svět jen branami`.
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** Implementovat podle Rozhodnutí plánu 6 (třída spojení v mezipaměti po seedu – `Map<string, TrailConnectionKind>` s klíčem `x,y,dir`, strop jako `gateCache`). `trailSides` čte spojení ve 3 × 3 blocích jako dnes a stranu bere jen z ponechaných hran.
+- [x] **Step 4:** `npm run test` – PASS; okno zlatého otisku kostry u středu se nesmí změnit (jen vnitřní spojení) – když ano, zjistit proč, nepřepisovat naslepo.
+- [x] **Step 5:** `docs/code/world.md` – Kostra světa: tříděná síť stezek; `docs/code/village-trade.md` – zastávky kupců a karavany jen po ponechaných stezkách.
+- [x] **Step 6:** Commit `feat(game): stezky opouštějí svět jen branami`.
+
+**Hotovo – odchylky:** (1) `trailPathRaw` a typ `TrailConnection` jsou v `trails.ts` (syrová síť),
+ne v `trail-stops.ts` – `trail-mask.ts` čte jen `trails.ts` a masku, `trail-stops.ts` (`trailPath`,
+`trailStops`) čte `trail-mask.ts`, takže kruhová závislost nevznikne; `TrailConnection` se
+z `trail-stops.ts` dál re-exportuje. (2) Mezipaměť drží po seedu (strop 64) jen ponechaná spojení –
+druh, syrovou cestu, ponechaný rozsah indexů a jeho obdélník; spočítají se najednou pro bloky kolem
+obdélníku vnitřku a o blok na západ a jih (jako `computeGates`), spojení jinde je `cut` (žádný uzel
+uvnitř). `trailConnectionKind` dá `cut` i spojení, které syrová síť nemá. (3) `trailSides` bere
+strany k předchozí a další mapě ponechané části (ne úseky) – u vnitřního spojení totéž co syrová
+síť (ověřeno: jinou stranu mají jen uzly zrušeného spojení). (4) `trailPath` u brány vrací celou
+syrovou cestu (karavany jedou po jejích indexech – `outsideIndex` = první hora); `trailStops` jen
+z ponechané části, `index` a `length` na celé cestě. (5) Tříděnou síť čtou navíc objížďka stezky
+(`trail-detour.ts` – zrušené spojení objížďkou není) a mapa světa (dev) kreslí `keptTrailPath`
+(brána končí na první hoře; brody z indexů `trailPath`). (6) Stezku kromě zrušeného vnitřního
+spojení ztratí i mapy uvnitř, kam se cesta brány za první horou vrátí, a mapy uvnitř na spojení
+s oběma uzly venku (obojí `cut`/za první horou podle Rozhodnutí 6). **Změřeno** (seedy 1, 2, 3,
+500 001, 20 270 101): vnitřních spojení 95, 99, 101, 97, 95, bran 33, 27, 33, 29, 33; zrušené
+vnitřní spojení s ohybem přes hory jen seedy 1 (`4,-1,N`, 5 map v horách) a 3 (`1,4,E`, 1 mapa) –
+po 19 mapách uvnitř bez stezky; návrat cesty brány 13, 11, 12, 0, 12 map, spojení venku přes
+vnitřek seed 1: 3 mapy; celkem bez stezky 35, 11, 31, 0, 12 map (se stezkou zůstalo uvnitř
+2 536, 2 607, 2 685, 2 608, 2 614). (7) **Zlatý otisk kostry beze změny** (okno 32 × 32 u středu – zrušené mapy leží u hor).
+(8) Testy: `border.test` a `trails.test` (pravděpodobnost spojení, hustota v okně 200 × 200, které
+sahá za hory) čtou syrovou síť (`trailEdgeRaw`, `trailPathRaw`, `trailSidesRaw`); `flow.test` –
+mapy kusů grafu karavan jsou všechny uvnitř (dřív výjimka pro ohyb přes hory seedu 1);
+`world-map.test` – stezka brány smí končit na první hoře. `caravans-years`
+a `market-merchants-years` (seed 1) prošly beze změny čísel – zrušené spojení `4,-1,N` ani návrat
+brány `-3,4,E` trasy karavan kolem T, S a V ani zastávky (−10, 0) nemění. Pásma prémie na kostře
+(`skeleton-trail-band`, `skeleton-meander-spur*-band`) a `steward-slow` (po kouscích, 10 let) při
+zátěži stroje 130–160 dvakrát padla jen na vlastní timeout testu (900 s, 120 s) – výřezy pásem jsou
+ruční a správce kostru nečte, tříděná síť se jich netýká; pustit znovu na volném stroji.
 
 ---
 

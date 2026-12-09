@@ -10,8 +10,8 @@ import {
   SKELETON,
   skeletonSlice,
   type TrailConnection,
-  trailEdgeExists,
-  trailPath,
+  trailEdgeRaw,
+  trailPathRaw,
   worldBounds,
   worldMask,
 } from '..';
@@ -25,7 +25,7 @@ const SEEDS = [1, 2, 3, 500_001] as const;
 const same = (a: GridCell, b: GridCell): boolean => a.x === b.x && a.y === b.y;
 const key = (c: TrailConnection): string => `${c.block.x},${c.block.y},${c.dir}`;
 
-/** Spojení stezek, která mohou mít uzel uvnitř hranice (i o blok dál). */
+/** Spojení syrové sítě (brány se hledají nad ní), která mohou mít uzel uvnitř (i o blok dál). */
 function connectionsAround(worldSeed: number): TrailConnection[] {
   const { minX, maxX, minY, maxY } = worldBounds(worldSeed);
   const block = SKELETON.trail.block;
@@ -33,7 +33,7 @@ function connectionsAround(worldSeed: number): TrailConnection[] {
   for (let x = Math.floor(minX / block) - 2; x <= Math.floor(maxX / block) + 2; x++) {
     for (let y = Math.floor(minY / block) - 2; y <= Math.floor(maxY / block) + 2; y++) {
       for (const dir of ['E', 'N'] as const) {
-        if (trailEdgeExists(worldSeed, { x, y }, dir)) out.push({ block: { x, y }, dir });
+        if (trailEdgeRaw(worldSeed, { x, y }, dir)) out.push({ block: { x, y }, dir });
       }
     }
   }
@@ -66,7 +66,7 @@ function pathFromInner(
   connection: TrailConnection,
   inner: GridCell,
 ): GridCell[] {
-  const path = trailPath(worldSeed, connection)!;
+  const path = trailPathRaw(worldSeed, connection)!;
   return same(path[0]!, inner) ? path : [...path].reverse();
 }
 
@@ -106,7 +106,7 @@ describe('borderGates', () => {
       const byConnection = new Map(gates.map((g) => [key(g.connection), g]));
       expect(byConnection.size).toBe(gates.length);
       for (const connection of connectionsAround(seed)) {
-        const path = trailPath(seed, connection)!;
+        const path = trailPathRaw(seed, connection)!;
         const first = insideWorld(seed, path[0]!);
         const last = insideWorld(seed, path[path.length - 1]!);
         const gate = byConnection.get(key(connection));
@@ -168,7 +168,7 @@ describe('borderGates', () => {
     for (const seed of [1, 3]) {
       const gated = new Set(borderGates(seed).map((g) => key(g.connection)));
       for (const connection of connectionsAround(seed)) {
-        const path = trailPath(seed, connection)!;
+        const path = trailPathRaw(seed, connection)!;
         const inside = (c: GridCell): boolean => insideWorld(seed, c);
         const ends = inside(path[0]!) && inside(path[path.length - 1]!);
         if (!ends || path.every(inside)) continue;

@@ -4,6 +4,7 @@ import {
   createSkeletonCache,
   drainTarget,
   insideWorld,
+  keptTrailPath,
   riverNames,
   riverWidthM,
   trailFords,
@@ -154,14 +155,15 @@ function compute(seed: number): WorldMapDrawing {
       if (inside(node)) nodes.push(node);
       for (const dir of ['E', 'N'] as const) {
         const connection: TrailConnection = { block: { x: bx, y: by }, dir };
-        const path = trailPath(seed, connection);
-        if (path === null) continue;
-        const within = path.filter(inside);
-        if (within.length < 2) continue;
+        // tříděná síť – vnitřní spojení celé, brána po první horu, zrušené nic
+        const kept = keptTrailPath(seed, connection);
+        if (kept.length < 2) continue;
         trails.push({
-          points: corners(within),
+          points: corners(kept),
           caravansPerYear: flow.get(`${bx},${by},${dir}`)?.caravansPerYear ?? 0,
         });
+        // brody jsou indexy celé cesty spojení (`trailPath`); za první horou brod není (bez stezky)
+        const path = trailPath(seed, connection)!;
         for (const i of trailFords(seed, connection)) {
           const c = path[i];
           if (c === undefined || !inside(c)) continue;

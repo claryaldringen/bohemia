@@ -4,7 +4,15 @@ import { cellUnit, SKELETON_SALT, skeletonBase } from './hash';
 import { SKELETON } from './rules-skeleton';
 
 // Stezky – síť uzlů v blocích (world-skeleton.md – Stezky – síť uzlů). Uzel bloku, existence
-// spojení na východ a na sever a tvar spojení jsou čisté funkce seedu světa a souřadnic.
+// spojení na východ a na sever a tvar spojení jsou čisté funkce seedu světa a souřadnic. Tady je
+// **syrová síť** – bez ohledu na hranici světa; hra čte tříděnou síť (`trail-mask.ts` – stezky jen
+// uvnitř a branami), syrovou jen hledání bran (`border.ts`) a třídění samo.
+
+/** Spojení uzlu bloku `block` se sousedním uzlem na východě (`E`) či severu (`N`). */
+export interface TrailConnection {
+  readonly block: GridCell;
+  readonly dir: 'E' | 'N';
+}
 
 /** Blok, do kterého políčko patří (dělení k −∞). */
 function blockOf(v: number): number {
@@ -24,8 +32,11 @@ function trailNodeAtBase(base: number, block: GridCell, size: number, margin: nu
   return { x: block.x * size + dx, y: block.y * size + dy };
 }
 
-/** Existuje spojení uzlu bloku `block` se sousedním uzlem na východě (`E`) či severu (`N`)? */
-export function trailEdgeExists(worldSeed: number, block: GridCell, dir: 'E' | 'N'): boolean {
+/**
+ * Existuje spojení uzlu bloku `block` se sousedním uzlem na východě (`E`) či severu (`N`)
+ * v syrové síti? Hra čte `trailEdgeExists` (`trail-mask.ts`) – bez zrušených spojení.
+ */
+export function trailEdgeRaw(worldSeed: number, block: GridCell, dir: 'E' | 'N'): boolean {
   return trailEdgeAtBase(skeletonBase(worldSeed), block, dir);
 }
 
@@ -88,11 +99,11 @@ const SIDE_VECTORS: readonly (readonly [MapSide, number, number])[] = [
 ];
 
 /**
- * Strany políčka, kterými vede stezka (pořadí N, E, S, W): soused leží na stejném úseku
- * některého existujícího spojení. Prázdné pole = políčko stezku nemá. Hledá spojení v 3 × 3
- * blocích kolem políčka.
+ * Strany políčka, kterými vede stezka syrové sítě (pořadí N, E, S, W): soused leží na stejném
+ * úseku některého existujícího spojení. Prázdné pole = políčko stezku nemá. Hledá spojení v 3 × 3
+ * blocích kolem políčka. Hra čte `trailSides` (`trail-mask.ts`) – jen ponechané stezky.
  */
-export function trailSides(worldSeed: number, cell: GridCell): MapSide[] {
+export function trailSidesRaw(worldSeed: number, cell: GridCell): MapSide[] {
   const base = skeletonBase(worldSeed);
   const bx = blockOf(cell.x);
   const by = blockOf(cell.y);
@@ -112,4 +123,43 @@ export function trailSides(worldSeed: number, cell: GridCell): MapSide[] {
     }
   }
   return SIDE_VECTORS.map(([side]) => side).filter((side) => found.has(side));
+}
+
+/**
+ * Kudy cesta spojení zahne a kde končí – tvar jako `edgeSegments` (world-skeleton.md – Stezky – síť
+ * uzlů): z uzlu `from` rovně k hranici bloků, po ní do řádku (u spojení na sever do sloupce)
+ * druhého uzlu a rovně do něj.
+ */
+function pathCorners(base: number, from: GridCell, { block, dir }: TrailConnection): GridCell[] {
+  const { block: size, nodeMargin } = SKELETON.trail;
+  if (dir === 'E') {
+    const to = trailNodeAtBase(base, { x: block.x + 1, y: block.y }, size, nodeMargin);
+    const border = (block.x + 1) * size;
+    return [{ x: border, y: from.y }, { x: border, y: to.y }, to];
+  }
+  const to = trailNodeAtBase(base, { x: block.x, y: block.y + 1 }, size, nodeMargin);
+  const border = (block.y + 1) * size;
+  return [{ x: from.x, y: border }, { x: to.x, y: border }, to];
+}
+
+/**
+ * Políčka spojení syrové sítě od uzlu bloku k druhému uzlu v pořadí cesty, každé jednou; null =
+ * spojení v syrové síti není. Hra čte `trailPath` (`trail-stops.ts`) – zrušené spojení tam cestu
+ * nemá.
+ */
+export function trailPathRaw(worldSeed: number, connection: TrailConnection): GridCell[] | null {
+  const base = skeletonBase(worldSeed);
+  if (!trailEdgeAtBase(base, connection.block, connection.dir)) return null;
+  const { block: size, nodeMargin } = SKELETON.trail;
+  const from = trailNodeAtBase(base, connection.block, size, nodeMargin);
+  const path = [from];
+  let { x, y } = from;
+  for (const corner of pathCorners(base, from, connection)) {
+    while (x !== corner.x || y !== corner.y) {
+      x += Math.sign(corner.x - x);
+      y += Math.sign(corner.y - y);
+      path.push({ x, y });
+    }
+  }
+  return path;
 }

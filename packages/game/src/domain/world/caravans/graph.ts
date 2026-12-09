@@ -2,13 +2,15 @@ import type { GridCell } from '../../village/people/world-grid';
 import { borderGates, type BorderGate } from '../skeleton/border';
 import { SKELETON } from '../skeleton/rules-skeleton';
 import { trailPath, type TrailConnection } from '../skeleton/trail-stops';
-import { trailEdgeExists, trailNode } from '../skeleton/trails';
+import { trailEdgeExists } from '../skeleton/trail-mask';
+import { trailNode } from '../skeleton/trails';
 import { worldMask } from '../skeleton/world-mask';
 
 // Graf karavan (plán mostů – Rozhodnutí plánu 1, 10, 21): uzly stezek kostry uvnitř hranice
-// světa, spojení mezi nimi (i to, které hranici přejde jen ohybem – vnitřní spojení) a pro každou
-// bránu (`borderGates`) kus jejího spojení od přechodu hranice k vnitřnímu uzlu. Graf kostry se
-// jen čte – jednou na seed světa, s mezipamětí.
+// světa, vnitřní spojení mezi nimi a pro každou bránu (`borderGates`) kus jejího spojení od
+// přechodu hranice k vnitřnímu uzlu – jen tříděná síť (`trailEdgeExists`; vnitřní spojení, jehož
+// ohyb vede horami, se ruší – world-skeleton.md – Hranice po horách, Rozhodnutí plánu 6). Graf
+// kostry se jen čte – jednou na seed světa, s mezipamětí.
 
 /** Spojení stezky v grafu karavan. */
 export interface CaravanEdge {

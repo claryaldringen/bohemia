@@ -21,13 +21,21 @@ export {
   type WorldRiverNames,
 } from './river-names';
 export { RIVER_NAME_EXCLUDED, RIVER_NAME_ROOTS, RIVER_NAME_SUFFIXES } from './river-names-data';
-export { trailEdgeExists, trailNode, trailSides } from './trails';
 export {
-  settlementMerchantStops,
   type TrailConnection,
-  trailPath,
-  trailStops,
-} from './trail-stops';
+  trailEdgeRaw,
+  trailNode,
+  trailPathRaw,
+  trailSidesRaw,
+} from './trails';
+export {
+  keptTrailPath,
+  trailConnectionKind,
+  type TrailConnectionKind,
+  trailEdgeExists,
+  trailSides,
+} from './trail-mask';
+export { settlementMerchantStops, trailPath, trailStops } from './trail-stops';
 export { isDry, isRiverBend, isTrailOnly, riverCrossings, type SeatSlot, seatSlot } from './sites';
 export { skeletonSlice } from './slice';
 export { type BorderGate, borderGates, isBorderGate } from './border';

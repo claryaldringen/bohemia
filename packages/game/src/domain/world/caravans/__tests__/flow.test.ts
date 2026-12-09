@@ -138,11 +138,8 @@ describe('caravanFlow proti trase karavany', () => {
       const weight = CARAVANS.perYear / pairs.length;
       for (const k of cells.keys()) {
         const [x, y] = k.split(',').map(Number) as [number, number];
-        // vnitřní spojení s ohybem přes hory (seed 1) – na horách tok není (`cellCaravanFlow`)
-        if (!insideWorld(seed, { x, y })) {
-          expect(cellCaravanFlow(seed, { x, y })).toBeNull();
-          continue;
-        }
+        // karavany jezdí jen uvnitř – vnitřní spojení s ohybem přes hory se ruší (trail-mask.ts)
+        expect(insideWorld(seed, { x, y })).toBe(true);
         expect(cellCaravanFlow(seed, { x, y })!.caravansPerYear).toBeCloseTo(
           (counts.get(k) ?? 0) * weight,
           9,

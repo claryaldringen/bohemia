@@ -17,7 +17,7 @@ import {
 } from './drainage';
 import { riverPortAtBase, sideTowards, trailPortAt } from './ports';
 import { SKELETON } from './rules-skeleton';
-import { trailSides } from './trails';
+import { trailSides } from './trail-mask';
 import { mountainSides } from './world-mask';
 
 // Výřez kostry políčka (world-skeleton.md – Kostra jako čistá funkce světa): body řek (a od

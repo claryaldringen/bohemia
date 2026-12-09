@@ -4,13 +4,14 @@ import { cellCaravanFlow } from '../caravans/flow';
 import { isBorderGate } from './border';
 import { isRiverBend, seatSlot, type SeatSlot } from './sites';
 import { trailPath, trailStops, type TrailConnection } from './trail-stops';
-import { trailEdgeExists } from './trails';
+import { trailEdgeExists } from './trail-mask';
 import { insideWorld } from './world-mask';
 
 // Objížďka úseku stezky (premium-landscapes.md – Kalibrace, Obchod; markets.md – Mýto a cesty
 // karavan, Martin 2. 12. 2026: karavana zaplatí nejvýš cenu objížďky): o kolik map je nejkratší
 // cesta sítí stezek kostry mezi uzly spojení delší, když se spojení zavře. Čistá funkce seedu
-// světa a spojení – graf kostry se jen čte (`trails.ts`, `trail-stops.ts`), s mezipamětí.
+// světa a spojení – graf kostry se jen čte (tříděná síť – `trail-mask.ts`, `trail-stops.ts`:
+// zrušené spojení objížďkou není), s mezipamětí.
 
 /**
  * Okno sítě kolem zavřeného spojení (bloky na každou stranu) – objížďka delší než okno se
