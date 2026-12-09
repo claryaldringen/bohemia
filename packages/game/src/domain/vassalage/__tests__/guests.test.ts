@@ -12,6 +12,7 @@ import type { VillageEvent } from '../../village/core/inbox';
 import { guestLaborToday, laborPerDay } from '../../village/people/people';
 import { advanceVillage } from '../../village/core/simulate';
 import type { Guest, VillageState } from '../../village/types';
+import type { TidingFact } from '../../world/tidings';
 import {
   CORVEE_NO_HANDS,
   corveeGuests,
@@ -287,5 +288,59 @@ describe('robota (dispatchCorvee, returnHome, hostGuests)', () => {
     expect(fortDone(withGuests) - fortDone(without)).toBeCloseTo(3 * light, 2);
     // hosté jedí ze zásob hostitele
     expect(withGuests.storesKg).toBeLessThan(without.storesKg);
+  });
+});
+
+describe('hosté nesou zprávy (news.md – Pravidla 2; plán zpráv – Úloha 7)', () => {
+  const mint: TidingFact = { kind: 'discovery', discovery: 'mint' };
+  const guest = (personId: number, returnDays?: number): Guest => ({
+    ref: { villageId: 'v', personId },
+    kind: 'labor',
+    untilDay: DAY + 9,
+    adult: true,
+    ...(returnDays === undefined ? {} : { returnDays }),
+  });
+
+  it('robota v cíli – hosté odnesou zprávy hostitele, domov je slyší v den návratu', () => {
+    const host = receiver();
+    host.tidings = [{ fact: mint, since: DAY - 3 }];
+    hostGuests(host, DAY, [guest(1, 4), guest(2, 4), guest(3)]);
+    returnHome(host, DAY + 9);
+    expect(host.guests).toBeUndefined();
+    // host 3 bez dnů cesty domů (z doby před zprávami) – nic
+    expect(host.outbox).toEqual([
+      {
+        villageId: 'v',
+        day: DAY + 13,
+        ref: `guests-tidings:${DAY + 9}:v:1,2`,
+        body: { kind: 'tidings', tidings: [mint], source: 'guests' },
+        departDay: DAY + 9,
+      },
+    ]);
+  });
+
+  it('hostitel mimo zprávy nic', () => {
+    const host = receiver();
+    hostGuests(host, DAY, [guest(1, 4)]);
+    returnHome(host, DAY + 9);
+    expect(host.outbox).toBeUndefined();
+  });
+
+  it('robota z vsi – hosté dostanou dny cesty domů', () => {
+    const input: CorveeInput = {
+      laborDays: 20,
+      travelDays: 3,
+      returnDays: () => 5,
+      homeVillageId: 'v',
+      hostVillageId: 'pan',
+      hostName: 'Pán',
+      refId: 'corvee:1',
+    };
+    const sent = dispatchCorvee(sender(), DAY, input);
+    expect(sent.ok).toBe(true);
+    if (!sent.ok) return;
+    expect(sent.guests.length).toBeGreaterThan(0);
+    expect(sent.guests.every((g) => g.returnDays === 5)).toBe(true);
+    expect(corveeGuests(sent.state, input).every((g) => g.returnDays === 5)).toBe(true);
   });
 });

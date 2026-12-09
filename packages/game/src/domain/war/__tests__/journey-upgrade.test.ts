@@ -271,8 +271,11 @@ describe('upgradeJourney', () => {
       for (const to of [at + 150, end]) {
         const fresh = stepJourney(half.state, to, trip, worldOf());
         const legacy = stepJourney(toLegacy(half.state), to, trip, worldOf());
-        // starší bod paměť cesty nemá (Úloha 8c – `crossings`), jinak týž výsledek
-        expect({ ...legacy.state, leaderName: undefined }).toEqual(withoutCrossings(fresh.state));
+        // starší bod paměť cesty nemá (Úloha 8c – `crossings`) ani zprávy (plán zpráv – Úloha 7:
+        // výprava z doby před zprávami nic nenese), jinak týž výsledek
+        const rest = withoutCrossings(fresh.state);
+        delete rest.tidings;
+        expect({ ...legacy.state, leaderName: undefined }).toEqual(rest);
         expect(legacy.villageEvents).toEqual(fresh.villageEvents);
         expect(legacy.notices).toEqual(fresh.notices);
         expect(legacy.knowledge).toEqual(fresh.knowledge);

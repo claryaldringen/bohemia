@@ -34,6 +34,9 @@ import { houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { herdsOnCell, partiesOnCell } from './party-presence';
 import { caravanPresencesOn, type CaravanPresenceDeps } from './caravan-presence';
+import type { CaravanRaidTrace } from './caravan-raids';
+import { sameCell } from '../domain/village/people/world-grid';
+import { TIDINGS } from '../domain/world/rules-tidings';
 import type { PatrolRepository } from './patrols';
 import type { PresenceRepository } from './presence';
 import { gistOf, type TravelReportDeps } from './world-reports';
@@ -228,6 +231,16 @@ async function stepOne(
           nowMs,
           journeyId,
         );
+    }
+    // stopy přepadení karavan (news.md – Přepadení karavany, bod 2; plán zpráv – Úloha 7) – jednou
+    // za kolo, jen výprava se zprávami
+    const raids = caravanWorld?.caravans.raids;
+    if (raids && upgradeJourney(start).tidings !== undefined) {
+      let traces: Promise<CaravanRaidTrace[]> | null = null;
+      loading.raidTraces = async (cell) => {
+        traces ??= raids.call(caravanWorld.caravans, from.day - TIDINGS.raidDays);
+        return (await traces).filter((t) => sameCell(t.cell, cell));
+      };
     }
     // starší bod (bez skupin) převede `upgradeJourney` – stav z paměti workeru je už nový
     const current = upgradeJourney(start);

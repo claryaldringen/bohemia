@@ -144,6 +144,11 @@ export type VillageEventBody =
       fromName: string;
       guests: Guest[];
       plague?: true;
+      /**
+       * Zprávy domovské vsi hostů v den odchodu (news.md – Pravidla 2; plán zpráv – Úloha 7) – ves
+       * je slyší (zdroj `guests`), i když hosty nepřijme. Chybí – žádné.
+       */
+      tidings?: TidingFact[];
     }
   /**
    * Ochrana odvolána (vassalage.md – Ochrana vojskem): hosté `guests` druhu `away` ves opustí
@@ -804,6 +809,8 @@ function arriveGuests(
     villageName: body.fromName,
   }));
   if (body.plague && added.length > 0) events.push(...guestsBringPlague(state, day, body.fromName));
+  // zprávy domova hostů – i zavřená ves je slyší u brány (jako výpravu na trh – plán zpráv, Úloha 5)
+  if (body.tidings !== undefined) hearTidings(state, body.tidings, day, 'guests');
   return events;
 }
 

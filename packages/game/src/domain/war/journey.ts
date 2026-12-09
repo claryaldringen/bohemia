@@ -47,6 +47,7 @@ import {
 } from './journey-carts';
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep } from './journey-npc';
+import { journeyTidings, tidingsHome } from './journey-tidings';
 import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, keepHerd, lootHome } from './journey-raid';
 import {
@@ -195,6 +196,8 @@ export function newJourney(input: NewJourney, clock: WorldClock): JourneyState {
     marchGridVersion: MARCH_GRID_VERSION,
     parties: people ? [{ id: 0, phase: 'out', arrivedTick: tick }] : [],
     nextId: 1,
+    // zprávy výprava vezme v prvním taktu doma (`journeyTidings` – plán zpráv, Úloha 7)
+    tidings: [],
   };
   if (people) joinCarts(state, input.carts ?? [], 0);
   if (people && input.recruits.length > 0 && input.animals) {
@@ -843,6 +846,7 @@ function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
     }
   }
   discover(s, ctx, out);
+  journeyTidings(s, ctx, out);
   const shared = new Set<string>();
   // i hlouček, který při dojetí splynul s jiným – stojí na téže mapě
   for (const g of stopped) {
@@ -945,9 +949,12 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
     .reduce((sum, c) => sum + (c.lootKg ?? 0), 0);
   const carts = cartsHome(s, g.id);
   // do vsi lidí hloučku (Úloha B9 – po `splitByVillage` jedné)
-  const home = groupHome(s, g).villageId;
+  const place = groupHome(s, g);
+  const home = place.villageId;
   bringFoodHome(s, living, out, carts.foodKg, home);
   const day = s.day + 1;
+  // zprávy výpravy domů s lidmi (news.md – Pravidla 1: i návrat je cesta ze vsi do vsi)
+  if (living.length > 0) tidingsHome(s, place, day, out);
   // kořist z nájezdů (Úloha B4) – jídlo lidí a vozů hloučku, stádo, odvedení a zajatci
   lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out, home);
   // kusy dobytka do stád vsi, kam došly – i cizí (groups.md, řádek 47; Úloha 13)

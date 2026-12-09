@@ -719,6 +719,8 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   dne krok zastaví (`MissingData`) – i když skupina stojí; mapu sousedního políčka proto krok čte už
   v taktu přechodu okraje. Jiná ves na mapě než dřív (stará zanikla) – stavby staré vsi se zahodí,
   stopa i `since` zůstanou (`lookOnMap` – totéž bere pohled tažení).
+- **Zprávy** – za `discover` výprava vymění zprávy s vsí na každé mapě, kde stojí hlouček, a zná
+  přepadení ze stop, kolem kterých prošla (`journeyTidings` – [zprávy](news.md), Skupiny).
 - **`lookAround(prev, { village, eyes, grid, day })`** – stavby v dohledu (`inSight`: 150 m, z lesa
   a do lesa 50 m – hustým lesem vede jen stezka, její buňka nese `MARCH_FOREST`, takže dohled na ní je 50 m, v okrajovém pruhu bez `MARCH_FOREST` 150 m; `forest-doors.test.ts`) zapíše s dnešním stavem a dnem; známou stavbu, která ve vsi už není a její místo
   je v dohledu, zapomene; co je mimo dohled, zůstane („stará zpráva“). Co muži dnes už viděli, se

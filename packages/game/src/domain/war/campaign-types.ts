@@ -642,6 +642,12 @@ export interface CampaignWorld {
    */
   caravansOn?(cell: GridCell): readonly CaravanPresence[] | null;
   /**
+   * Stopy přepadení karavan na mapě `cell` (news.md – Přepadení karavany, bod 2; plán zpráv –
+   * Úloha 7): kdo z výpravy projde do `TIDINGS.traceReachM` od místa boje, zprávu zná
+   * (`journeyTidings`). `null` = svět je ještě nenačetl (takt čeká); bez dotazu žádné stopy.
+   */
+  raidTracesOn?(cell: GridCell): readonly RaidTraceSpot[] | null;
+  /**
    * Rody ve válce s rodem výpravy v okamžiku kroku (groups.md – Rozhodnutí plánu 7: po vyhraném
    * boji další skupina rodu ve válce v dohledu); chybí – žádné.
    */
@@ -743,4 +749,14 @@ export interface CampaignStep {
    * (`pauseOnAsk`); null = spočteno do `toTick`.
    */
   waiting: { cells: GridCell[]; villageIds: string[]; presence?: true } | null;
+}
+
+/**
+ * Stopa přepadení karavany na mapě – fakta kroku výpravy (`CampaignWorld.raidTracesOn`): políčko
+ * a den přepadení, místo boje `at` (m; chybí u stop z doby před 8. 12. 2026 – platí pro celou mapu).
+ */
+export interface RaidTraceSpot {
+  cell: GridCell;
+  day: number;
+  at?: { x: number; z: number };
 }

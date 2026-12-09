@@ -4,7 +4,7 @@ Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: [news.md](../des
 po úlohách v [plánu](../superpowers/plans/2026-12-08-news.md). Sekce přibývají s úlohami plánu:
 stav a sloučení, příjem, kronika a souhrn (Úloha 1); karavany a novinky z ciziny (Úloha 2);
 převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky (Úloha 5); mor jako zpráva
-(Úloha 6); rozhraní (Úloha 8); skupiny přibudou.
+(Úloha 6); skupiny a hosté (Úloha 7); rozhraní (Úloha 8).
 
 ## Stav a sloučení
 
@@ -318,8 +318,8 @@ zásilky). Zprávy jen s lidmi – nese je jen ten, kdo jde ze vsi do vsi.
   svolání s morem vsi pána a vzdáleností od vazala (`resolveTidings` – políčka z `postDay`; bez stop –
   svolání nemá port stop); posel jít nemůže – zprávy jdou do schránky vazalovy
   vsi v den, kdy svolání dorazí (`<klíč>:tidings`).
-- Zpět posel zprávy nenese (jde domů bez zprávy – `deliverMessages`); výměna skupin výpravy s vsemi
-  je úloha 7.
+- Zpět posel nese zprávy výpravy (Skupiny níž): je skupinou výpravy, takže na mapě cílové vsi s ní
+  zprávy vymění a domů přinese, co znala.
 
 ## Zásilky
 
@@ -371,3 +371,58 @@ o moru.
   událost `plague-news` ve schránce (`applyPlagueNews` se dnem události).
 - Pošta do 3 map (rozeslání po prstencích, konec moru před archivem, konec vymřelé vsi) skončila;
   `restartGame` a `acceptHolderTransfers` nic nerozesílají.
+
+## Skupiny
+
+Plán zpráv – Úloha 7 (news.md – Pravidla 1–2: skupiny, Přepadení karavany, bod 2; Rozhodnutí plánu
+3). `domain/war/journey-tidings.ts`.
+
+- **Stav** – `JourneyState.tidings` (`Tiding[]`): zprávy drží celá výprava, ne každá skupina zvlášť;
+  `talked` – vsi, se kterými už v den `day` zprávy vyměnila. Nová výprava (`newJourney`) začíná
+  s `tidings: []`; výprava bez `tidings` (bod z doby před změnou) nic nenese ani stopy nečte.
+- **Výměna** (`journeyTidings` – takt po pohybu, za `discover`): na každé mapě, kde stojí hlouček
+  s lidmi (ne v budově, ne stádo bez lidí), výprava s vsí na mapě (`landscapeOf(cell).villageIds[0]`)
+  vymění zprávy nejvýš jednou za den a ves: vezme `tidingsToCarry` vsi v den taktu (mor vsi o sobě
+  s vsí jako odesílatelem – `resolveTidings`, jméno z `home`/`homes`, jinak `villageNameOf`) a vsi
+  pošle událost `tidings` (zdroj `group`, `ref` `journey:<id>:<ves>:<den>`) jen s tím, co ves do
+  toho dne nezná nebo zná starší (`mergeTidings(...).learned`, bez zprávy o moru vsi samotné).
+  Domovská mapa není výjimka – výprava tak v prvním taktu vezme zprávy domova a nováčci jiné vsi
+  zprávy svého domova (stojí u svého dvorce). Ves mimo zprávy (bez `tidings` – testy, kalibrace) nic
+  nedá ani neslyší; ves bez spočteného dne krok zastaví (`MissingData`), zaniklá se přeskočí.
+- **Návrat** (`tidingsHome` z `finishGroup`): hlouček s živými, který došel domů, přinese své vsi
+  všechny zprávy výpravy (bez moru vsi samotné, se vzdáleností) – událost `tidings` na den návratu
+  lidí (den po dojetí jako `away-ends`), `ref` `journey:<id>:<takt>:<pořadí>`; ves je sloučí.
+- **Stopy přepadení** (`learnTraces`): hlouček do `TIDINGS.traceReachM` od místa boje (stopa bez
+  místa – kdekoli na mapě), platné v den taktu, přepadení zná – fakta kroku
+  `CampaignWorld.raidTracesOn` (`RaidTraceSpot`); nenačtené – `MissingData` s mapou. Worker
+  (`stepJourneys`) je čte z `caravanWorld.caravans.raids` jednou za kolo (od dne bodu −
+  `raidDays`) a jen výpravě se zprávami (`LoadingDeps.raidTraces` – `computeWithLoads`); výprava
+  místní mřížky ne.
+- **Posel** je skupina výpravy (`newMessengerJourney`) – zprávy vymění i s cílovou vsí a domů je
+  přinese; zprávy, které nese se zprávou (`JourneyMessenger.tidings`), doručí dál `messengerTidings`.
+- Testy: `domain/war/__tests__/journey-tidings.test.ts` (výměna jednou za den, ves mimo zprávy,
+  výprava bez zpráv, stopy do 150 m a platné, nenačtené stopy, po kouscích = vcelku, posel zpět se
+  zprávami cílové vsi), `application/__tests__/step-journeys-tidings.test.ts` (worker – stopy
+  z úložiště karavan, starší výprava stopy nečte).
+
+## Hosté
+
+news.md – Pravidla 2 (hosté na robotě či službě).
+
+- **Příchod** – `guests-arrive` nese `tidings` domova hostů v den odeslání (`postGuests` v
+  `application/shipments.ts` – `tidingsToCarry` odesílatele, `routeTidings`: mor odesílatele
+  a vzdálenost od hostitele, stopy přepadení na mapách cesty – sdílené se zásilkou); hostitel je
+  slyší se zdrojem `guests` (`arriveGuests` v `core/inbox.ts`), i když hosty nepřijme (zavřená ves –
+  u brány jako výprava na trh). Domov mimo zprávy – bez `tidings`.
+- **Odchod** – `Guest.returnDays` (dny cesty domů od odchodu od hostitele): robota
+  (`dispatchCorvee`, `corveeGuests`) a služba (`menGuests`); ochrana do odvolání a hosté z doby před
+  změnou ho nemají. Hosté, kteří odcházejí (`returnHome`, odvolaná ochrana `dismissGuests` se dnem),
+  odnesou zprávy hostitele (`guestsLeaveTidings` v `vassalage/guests.ts`): do odchozí schránky
+  domovské vsi zpráva `tidings` (zdroj `guests`) na den odchodu + `returnDays`, `departDay` = den
+  odchodu, `ref` `guests-tidings:<den>:<ves>:<id lidí>`; pošta k ní přidá mor hostitele a stopy na
+  cestě (Pošta). Host bez `returnDays` ani hostitel mimo zprávy nic.
+- **Sňatek se sousedem** – partner se stěhuje výpravou na trh (`departMarketInPlace`, `by: 'kin'`),
+  takže zprávy nese příjezd výpravy (Pošta); stěhování do nové vsi jsou osadníci (Založení).
+- Testy: `domain/vassalage/__tests__/guests.test.ts` (odchod se zprávami, hostitel mimo zprávy, dny
+  cesty domů z roboty), `application/__tests__/shipments.test.ts` (robota nese zprávy se stopami,
+  domov mimo zprávy).

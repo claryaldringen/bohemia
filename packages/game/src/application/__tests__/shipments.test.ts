@@ -903,3 +903,57 @@ describe('zásilka nese zprávy tam i zpět (news.md – Pravidla 2; plán zprá
     expect(body).not.toHaveProperty('returnDays');
   });
 });
+
+describe('hosté na robotě nesou zprávy (news.md – Pravidla 2; plán zpráv – Úloha 7)', () => {
+  const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+
+  it('hostitel slyší zprávy domova hostů se stopami na cestě; hosté mají dny cesty domů', async () => {
+    const w = await world();
+    w.villages.edit(w.fromId, (s) => {
+      s.tidings = [{ fact: vine, since: DAY - 5 }];
+    });
+    w.villages.edit(w.toId, (s) => {
+      s.tidings = [];
+    });
+    const caravans = new InMemoryCaravans();
+    caravans.traces.set('tam', { key: 'tam', cell: { x: 2, y: 1 }, day: DAY - 3 });
+    const result = await sendCorvee(
+      { ...w.deps, caravans },
+      {
+        fromVillageId: w.fromId,
+        toVillageId: w.toId,
+        laborDays: 10,
+        refId: 'corvee:1',
+        today: DAY,
+      },
+    );
+    expect(result.ok).toBe(true);
+    const arrives = (result as { arrivesDay: number }).arrivesDay;
+    const [event] = await w.villages.inbox.pending(w.toId, 0, DAY + 100);
+    const body = event!.body as Extract<VillageEventBody, { kind: 'guests-arrive' }>;
+    const raid: TidingFact = { kind: 'raid', cell: { x: 2, y: 1 }, day: DAY - 3 };
+    expect(body.tidings).toEqual([vine, raid]);
+    expect(body.guests.every((g) => g.returnDays !== undefined && g.returnDays > 0)).toBe(true);
+    const state = await deliver(w, w.toId, arrives);
+    expect(state.tidings?.map((t) => t.fact)).toEqual([vine, raid]);
+    expect(state.chronicle).toContainEqual({
+      day: arrives,
+      kind: 'tiding',
+      fact: vine,
+      source: 'guests',
+    });
+  });
+
+  it('domov mimo zprávy – hosté bez zpráv', async () => {
+    const w = await world();
+    await sendCorvee(w.deps, {
+      fromVillageId: w.fromId,
+      toVillageId: w.toId,
+      laborDays: 10,
+      refId: 'corvee:1',
+      today: DAY,
+    });
+    const [event] = await w.villages.inbox.pending(w.toId, 0, DAY + 100);
+    expect(event!.body).not.toHaveProperty('tidings');
+  });
+});

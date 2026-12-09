@@ -15,6 +15,7 @@ import type {
   PersonAway,
   VillageState,
 } from '../village/types';
+import { tidingsToCarry } from '../village/core/tidings';
 import { VASSALAGE } from './rules-vassalage';
 
 // Lidé pryč na čas a hosté (plán 2026-11-03 – rozhodnutí 11; vassalage.md – Lidé a robota). Kdo je
@@ -78,11 +79,9 @@ export function sendAway(
  */
 export function returnHome(state: VillageState, day: number): ChronicleEvent[] {
   if (state.guests !== undefined) {
-    guestsLeavePlague(
-      state,
-      day,
-      state.guests.filter((g) => g.untilDay <= day),
-    );
+    const leaving = state.guests.filter((g) => g.untilDay <= day);
+    guestsLeavePlague(state, day, leaving);
+    guestsLeaveTidings(state, day, leaving);
     const staying = state.guests.filter((g) => g.untilDay > day);
     if (staying.length === 0) delete state.guests;
     else if (staying.length !== state.guests.length) state.guests = staying;
@@ -169,10 +168,51 @@ export function dismissGuests(
   const gone = new Set(refs.map((r) => `${r.villageId}:${r.personId}`));
   const leaves = (g: Guest): boolean =>
     g.kind === kind && gone.has(`${g.ref.villageId}:${g.ref.personId}`);
-  if (day !== undefined) guestsLeavePlague(state, day, state.guests.filter(leaves));
+  if (day !== undefined) {
+    guestsLeavePlague(state, day, state.guests.filter(leaves));
+    guestsLeaveTidings(state, day, state.guests.filter(leaves));
+  }
   const staying = state.guests.filter((g) => !leaves(g));
   if (staying.length === 0) delete state.guests;
   else state.guests = staying;
+}
+
+/**
+ * Hosté `leaving` dnes odcházejí (mutuje stav – `returnHome`, odvolaná ochrana; news.md – Pravidla 2,
+ * hosté na robotě či službě): odnesou zprávy hostitele (`tidingsToCarry` v den odchodu) – do
+ * odchozí schránky domovské vsi zpráva `tidings` (zdroj `guests`) na den jejich návratu (`day` +
+ * `Guest.returnDays`; po domovských vsích a dnech návratu, `ref` `guests-tidings:<den>:<ves>:<id
+ * lidí>`). Pošta k nim přidá mor hostitele a stopy přepadení na cestě. Host bez `returnDays` ani
+ * hostitel mimo zprávy nic.
+ */
+export function guestsLeaveTidings(
+  state: VillageState,
+  day: number,
+  leaving: readonly Guest[],
+): void {
+  if (state.tidings === undefined) return;
+  const groups = new Map<string, { villageId: string; back: number; ids: number[] }>();
+  for (const guest of leaving) {
+    if (guest.returnDays === undefined) continue;
+    const back = day + guest.returnDays;
+    const key = `${guest.ref.villageId}:${back}`;
+    const group = groups.get(key) ?? { villageId: guest.ref.villageId, back, ids: [] };
+    group.ids.push(guest.ref.personId);
+    groups.set(key, group);
+  }
+  if (groups.size === 0) return;
+  const tidings = tidingsToCarry(state, day);
+  const outbox = (state.outbox ??= []);
+  for (const { villageId, back, ids } of groups.values()) {
+    const personIds = [...new Set(ids)].sort((a, b) => a - b);
+    outbox.push({
+      villageId,
+      day: back,
+      ref: `guests-tidings:${day}:${villageId}:${personIds.join(',')}`,
+      body: { kind: 'tidings', tidings: structuredClone(tidings), source: 'guests' },
+      departDay: day,
+    });
+  }
 }
 
 /**
@@ -289,12 +329,16 @@ export interface CorveeInput {
 export function corveeGuests(state: VillageState, input: CorveeInput): Guest[] {
   return state.people
     .filter((p) => p.away?.refId === input.refId && p.away.untilDay !== undefined)
-    .map((p) => ({
-      ref: { villageId: input.homeVillageId, personId: p.id },
-      kind: p.away!.kind,
-      untilDay: p.away!.atHostUntil ?? p.away!.untilDay! - input.travelDays,
-      adult: true as const,
-    }));
+    .map((p) => {
+      const untilDay = p.away!.atHostUntil ?? p.away!.untilDay! - input.travelDays;
+      return {
+        ref: { villageId: input.homeVillageId, personId: p.id },
+        kind: p.away!.kind,
+        untilDay,
+        adult: true as const,
+        returnDays: p.away!.untilDay! - untilDay,
+      };
+    });
 }
 
 /**
@@ -341,6 +385,7 @@ export function dispatchCorvee(
       kind: 'labor',
       untilDay: hostUntil,
       adult: true,
+      returnDays: homeUntil - hostUntil,
     });
   });
   next.chronicle.push({

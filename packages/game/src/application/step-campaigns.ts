@@ -26,6 +26,7 @@ import {
   type KnowledgeOut,
   type CaravanPresence,
   type PartyPresence,
+  type RaidTraceSpot,
   type StrayHerd,
 } from '../domain/war';
 import type {
@@ -593,6 +594,11 @@ export type LoadingDeps = Pick<
    * Úloha B14): `caravanPresencesOn` v okamžiku kroku. Bez něj žádné karavany.
    */
   caravans?: (cell: GridCell) => Promise<CaravanPresence[]>;
+  /**
+   * Stopy přepadení karavan na mapě – svět výjezdu (`CampaignWorld.raidTracesOn`; plán zpráv –
+   * Úloha 7): kdo z výpravy projde kolem místa, zprávu zná. Bez něj žádné stopy.
+   */
+  raidTraces?: (cell: GridCell) => Promise<RaidTraceSpot[]>;
   /** Rody ve válce s rodem výpravy (`CampaignWorld.enemyHouses`); bez něj žádné. */
   enemyHouses?: ReadonlySet<string>;
   /**
@@ -651,6 +657,7 @@ export async function computeWithLoads<
   const parties = deps.parties ? partyWorld(deps.parties) : null;
   const herds = deps.herds ? partyWorld(deps.herds) : null;
   const caravans = deps.caravans ? partyWorld(deps.caravans) : null;
+  const raidTraces = deps.raidTraces ? partyWorld(deps.raidTraces) : null;
   const key = (c: GridCell): string => `${c.x},${c.y}`;
   const world: CampaignWorld = {
     clock: deps.world,
@@ -698,6 +705,7 @@ export async function computeWithLoads<
     ...(parties ? { partiesOn: parties.on } : {}),
     ...(herds ? { herdsOn: herds.on } : {}),
     ...(caravans ? { caravansOn: caravans.on } : {}),
+    ...(raidTraces ? { raidTracesOn: raidTraces.on } : {}),
     ...(deps.enemyHouses ? { enemyHouses: deps.enemyHouses } : {}),
     ...(deps.foodHouses ? { foodHouses: deps.foodHouses } : {}),
     ...(deps.memory ? { grids: deps.memory.grids } : {}),
@@ -777,6 +785,7 @@ export async function computeWithLoads<
     if (parties && (await parties.load())) loaded = true;
     if (herds && (await herds.load())) loaded = true;
     if (caravans && (await caravans.load())) loaded = true;
+    if (raidTraces && (await raidTraces.load())) loaded = true;
     if (!loaded) break;
   }
   // co takty četly (i ves, která neexistuje) – mapa nebo ves, na kterou se už neptají, vypadne

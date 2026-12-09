@@ -42,7 +42,8 @@ import {
 import type { PatrolRepository } from './patrols';
 import { deliverVillageMailSafely } from './village-mail';
 import { TIDINGS } from '../domain/world/rules-tidings';
-import { resolveTidings } from '../domain/world/tidings';
+import { resolveTidings, type TidingFact } from '../domain/world/tidings';
+import { tidingsToCarry } from '../domain/village/core/tidings';
 import { withRouteRaids } from './caravan-raids';
 import type { CaravanRepository } from './caravans';
 import type { PlayerLock } from './locks';
@@ -491,20 +492,33 @@ async function withShipmentTidings(
   day: number,
 ): Promise<ShipmentBody> {
   if (body.tidings === undefined) return body;
+  return { ...body, tidings: await routeTidings(deps, body.tidings, from, to, day) };
+}
+
+/**
+ * Zprávy nositelů z `from` do `to` (zásilka, hosté – plán zpráv, Úlohy 5–7): mor odesílatele o sobě
+ * dostane odesílatele, zprávy o moru vzdálenost od příjemce (`resolveTidings`), přepadení ze stop
+ * na mapách cesty platná v den odchodu `day` (`withRouteRaids`; odříznutý rod nebo bez stop – bez
+ * stop).
+ */
+async function routeTidings(
+  deps: Pick<ShipmentDeps, 'caravans'>,
+  facts: readonly TidingFact[],
+  from: { village: VillageRecord; place: ShipmentPlace },
+  to: { village: VillageRecord; place: ShipmentPlace },
+  day: number,
+): Promise<TidingFact[]> {
   const cellOf = (p: ShipmentPlace): GridCell | null =>
     p.isolated ? null : { x: p.cell.x, y: p.cell.y };
   const tidings = resolveTidings(
-    body.tidings,
+    facts,
     { villageId: from.village.id, name: from.village.name, cell: cellOf(from.place) },
     { villageId: to.village.id, cell: cellOf(to.place) },
   );
   const raids = deps.caravans?.raids;
-  if (!raids || from.place.isolated || to.place.isolated) return { ...body, tidings };
+  if (!raids || from.place.isolated || to.place.isolated) return tidings;
   const traces = await raids.call(deps.caravans, day - TIDINGS.raidDays);
-  return {
-    ...body,
-    tidings: withRouteRaids(tidings, traces, from.place.cell, to.place.cell, day),
-  };
+  return withRouteRaids(tidings, traces, from.place.cell, to.place.cell, day);
 }
 
 function doneResult(record: ShipmentRecord): SendShipmentResult {
@@ -792,7 +806,15 @@ async function sendCorveeLocked(
       );
     const already = corveeGuests(from!.state, corvee);
     if (already.length > 0) {
-      await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already, input.today);
+      await postGuests(
+        deps,
+        { village: to!, place: toPlace },
+        arrivesDay,
+        { village: from!, place: fromPlace },
+        input.refId,
+        already,
+        input.today,
+      );
       await legs(from!.state);
       return { ok: true, arrivesDay };
     }
@@ -800,7 +822,15 @@ async function sendCorveeLocked(
     if (!sent.ok) return sent;
     if (sent.guests.length === 0) return { ok: true, arrivesDay };
     if (!(await deps.villages.save(from!.id, sent.state, from!.version))) continue;
-    await postGuests(deps, to!.id, arrivesDay, from!, input.refId, sent.guests, input.today);
+    await postGuests(
+      deps,
+      { village: to!, place: toPlace },
+      arrivesDay,
+      { village: from!, place: fromPlace },
+      input.refId,
+      sent.guests,
+      input.today,
+    );
     await legs(sent.state);
     return { ok: true, arrivesDay };
   }
@@ -849,6 +879,8 @@ function menGuests(
       kind: p.away!.kind,
       untilDay: guestUntil,
       adult: true as const,
+      // služba – dny cesty domů (zprávy hostitele domů – `guestsLeaveTidings`); ochrana do odvolání ne
+      ...(p.away!.untilDay === undefined ? {} : { returnDays: p.away!.untilDay - guestUntil }),
     }));
 }
 
@@ -895,7 +927,15 @@ async function sendMenLocked(
       );
     const already = menGuests(from!.state, from!.id, input.refId, guestUntil);
     if (already.length > 0) {
-      await postGuests(deps, to!.id, arrivesDay, from!, input.refId, already, input.today);
+      await postGuests(
+        deps,
+        { village: to!, place: toPlace },
+        arrivesDay,
+        { village: from!, place: fromPlace },
+        input.refId,
+        already,
+        input.today,
+      );
       await legs(from!.state);
       return { ok: true, arrivesDay };
     }
@@ -927,7 +967,15 @@ async function sendMenLocked(
     }
     if (!(await deps.villages.save(from!.id, next, from!.version))) continue;
     const guests = menGuests(next, from!.id, input.refId, guestUntil);
-    await postGuests(deps, to!.id, arrivesDay, from!, input.refId, guests, input.today);
+    await postGuests(
+      deps,
+      { village: to!, place: toPlace },
+      arrivesDay,
+      { village: from!, place: fromPlace },
+      input.refId,
+      guests,
+      input.today,
+    );
     await legs(next);
     return { ok: true, arrivesDay };
   }
@@ -937,27 +985,35 @@ async function sendMenLocked(
 /**
  * Událost `guests-arrive` do schránky hostitele (druhý zápis téhož `ref` se zahodí). Hosté z vsi
  * s morem v den odeslání `today`, kteří dojdou dřív, než ho přestanou nést, mají `plague`
- * (`departsWithPlague` – plán nákaz 2026-12-04, Úloha 9).
+ * (`departsWithPlague` – plán nákaz 2026-12-04, Úloha 9). Hosté nesou zprávy domova z dne odeslání
+ * se stopami na cestě (`routeTidings` – news.md, Pravidla 2; plán zpráv – Úloha 7); ves mimo zprávy
+ * nic.
  */
 async function postGuests(
   deps: ShipmentDeps,
-  hostVillageId: string,
+  to: { village: VillageRecord; place: ShipmentPlace },
   day: number,
-  from: VillageRecord,
+  from: { village: VillageRecord; place: ShipmentPlace },
   refId: string,
   guests: CorveeGuests,
   today: number,
 ): Promise<void> {
+  const home = from.village;
+  const tidings =
+    home.state.tidings === undefined
+      ? undefined
+      : await routeTidings(deps, tidingsToCarry(home.state, today), from, to, today);
   await deps.villages.inbox.post({
-    villageId: hostVillageId,
+    villageId: to.village.id,
     day,
     ref: `guests:${refId}`,
     body: {
       kind: 'guests-arrive',
-      fromVillageId: from.id,
-      fromName: from.name,
+      fromVillageId: home.id,
+      fromName: home.name,
       guests: [...guests],
-      ...(departsWithPlague(from.state, today, day) ? { plague: true as const } : {}),
+      ...(departsWithPlague(home.state, today, day) ? { plague: true as const } : {}),
+      ...(tidings === undefined ? {} : { tidings }),
     },
   });
 }

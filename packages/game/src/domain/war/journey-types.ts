@@ -31,7 +31,7 @@ import type { HuntFight } from './hunt-fight';
 import type { Pos } from './march-grid';
 import type { JourneyPatrolSpot, PatrolSettings } from './patrol-types';
 import type { KnowledgeOut, SeenCell } from './seen';
-import type { TidingFact } from '../world/tidings';
+import type { Tiding, TidingFact } from '../world/tidings';
 
 // Stav výpravy (expeditions.md; plán 2026-11-14 – Úloha 1; dřív výjezd vojvody – lord-control.md).
 // Výprava stojí vedle tažení – nemá válku ani cílovou ves – a sdílí s ním takty, pohyb po mapách
@@ -848,6 +848,16 @@ export interface JourneyState {
    * každé jednou za výjezd. Chybí – žádné.
    */
   plagueTo?: string[];
+  /**
+   * Zprávy, které výprava nese (news.md – Pravidla 1–2: skupiny; plán zpráv – Úloha 7, Rozhodnutí
+   * plánu 3): drží je celá výprava, ne každá skupina zvlášť – vymění je s každou vsí, na jejíž mapě
+   * stojí některý hlouček (`journeyTidings`, i s domovem – tak je výprava při vzniku vezme), a domů
+   * je přinese každý hlouček, který došel (`tidingsHome`). Chybí – výprava z doby před zprávami
+   * nic nenese.
+   */
+  tidings?: Tiding[];
+  /** Vsi, se kterými výprava v den `day` zprávy už vyměnila (nejvýš jednou za den a ves). */
+  talked?: { day: number; villageIds: string[] };
   /**
    * Mýto zaplacené hlídkám v den `day` (`patrolStep` – patrols.md, Rozhodnutí plánu 8): stav
    * domovské vsi téhož dne ho ještě nezná (`toll-spent` platí od dne zápisu), takže se odečte od

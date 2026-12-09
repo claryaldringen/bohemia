@@ -254,6 +254,13 @@ export interface Guest {
    * bez moru – při odchodu ho hostitel ohlásí domovské vsi (`guests-plague`). Chybí – nenese.
    */
   plagueUntil?: number;
+  /**
+   * Dny cesty domů od odchodu od hostitele (news.md – Pravidla 2: hosté na robotě či službě; plán
+   * zpráv – Úloha 7): hostitel dá hostům při odchodu své zprávy a domov je slyší v den jejich
+   * návratu (`guestsLeaveTidings`). Chybí – host z doby před zprávami nebo ochrana do odvolání
+   * (den návratu není předem známý) – zprávy zpět nenese.
+   */
+  returnDays?: number;
 }
 /** Luk, boj a jízda 0–100; `best` je nejvyšší dosažená hodnota (spodní hranice úbytku). */
 export interface ArmsSkills {
