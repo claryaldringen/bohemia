@@ -18,15 +18,25 @@ začátku svého dne, zápis zvedá verzi vsi) – `docs/code/village-core.md`, 
   buňkami uvnitř, polohy se zachovají); strop hledání `coveringRadius` (Čebyšev od cíle
   k nejvzdálenějšímu rohu `bounds`) – pán u hranice dostane políčka dál po prstencích uvnitř,
   i na druhé straně světa; plný svět uvnitř = chyba `Nenalezeno volné políčko…` / `Nenalezeno
-místo pro sídlo…`. Ve hře tvar dává `seatWorld(worldSeed)` (`placement.ts`; dnes =
-  `worldShape(worldSeed)` – vnitřek i s okrajovými mapami pod horami; zda je dávat jako každou
-  jinou, čeká na Martina – world-skeleton.md, Otevřené otázky 5; jiná odpověď změní jen
-  `seatWorld`) přes `SeatSkeleton.world` (`application/world-seat.ts` – `seatOnWorld`,
-  `placeNewcomer`); `placeNewcomer` bez seedu světa (testy jednání bez kostry) bere kruh rámce
+místo pro sídlo…`. Ve hře tvar dává `seatWorld(worldSeed)` (`placement.ts`) přes
+  `SeatSkeleton.world` (`application/world-seat.ts` – `seatOnWorld`, `placeNewcomer`);
+  `placeNewcomer` bez seedu světa (testy jednání bez kostry) bere kruh rámce
   `circleShape(WORLD_BORDER.frameMaps)`. Testy malého plného světa a kruhu o poloměru 100:
   `circleShape(r)`. `nearestCellAround` (ves syna,
   stěhování – `sonCellNear`) políčko za hranicí nevybere: ves ve směru za hranici vznikne na
-  nejbližším políčku uvnitř do `WORLD.sonDryRings`, jinak null (tím směrem odejít nejde). Uložená
+  nejbližším políčku uvnitř do `WORLD.sonDryRings`, jinak null (tím směrem odejít nejde).
+- **Okrajové mapy pod horami až nakonec** (Martin 9. 12. 2026: „Přeskočit, dokud jsou jinde
+  volné“; world-skeleton.md – Otevřené otázky 5): `seatWorld` vrací `SeatWorld` – vnitřek masky
+  (`bounds`, `inside`) a `lastResort(cell)` = mapa uvnitř se stranou k horám (`mountainSides`
+  neprázdné), která není brána (`isBorderGate` – průsmyk beze změny). `seatPasses(world)` dá
+  tvary hledání v pořadí: vnitřek bez `lastResort`, pak celý vnitřek (bez `lastResort` jen
+  jeden). Průchody dělají `placeCluster` (pozvaný, svobodný, odříznutý shluk; paměť `cellOk`
+  společná), `placeSeat` (`seatIn` – okno a typ v jednom tvaru; druhý průchod, jen když první
+  nemá kandidáta) a `nearestCellAround` (ves syna, stěhování – všechny prstence do
+  `WORLD.sonDryRings` napřed bez okrajových map). V každém průchodu pořadí hledání beze změny;
+  svobodný jde co nejdál na mapu, která pod horami není. `freeCellsByRing` a `farthestOffsets`
+  berou jeden tvar (`WorldShape`). Testy: `border-placement.test.ts` – okrajové mapy pod horami
+  až po ostatních. Uložená
   sídla venku (vývojová DB) zůstávají. Cíl za hranicí: `sendShipment` – „Tam nedojde.“
   (`NEWCOMER_REASONS.beyondBorder`), `collect` přehledu trhu (`market.ts`) mapu za hranicí
   vynechá, tažení se zrušilo (groups.md, bod 1).

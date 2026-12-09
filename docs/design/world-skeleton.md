@@ -697,11 +697,16 @@ mimo ni (zásilky) – vojsko a výjezd už jdou po druhu cesty ([mosty](bridges
    Stezka mezi dvěma mapami uvnitř může ohybem spojení uhnout na pár map do hor a vrátit se.
    Možnosti byly: zrušit (vsi zůstanou spojené jinudy, nebo budou na konci stezky), udělat z obou
    míst brány, nebo ji nechat vést přes hory. Brána má vést do cizích zemí, ne zpátky do kotliny.
-5. **Okrajová mapa pod horami jako místo pro hráče** – čeká na Martina. U jedné strany zabere svah
-   masivu asi půl kilometru (≈ třetinu mapy, v rohu víc) – les, zvěř a kámen, pole ne. Dávat ji
-   nováčkům a synům jako každou jinou mapu, když louky a pole kolem vsi zůstanou jako jinde, nebo
-   ji přeskočit, dokud jsou jiné volné? **Doporučení:** jako jinou mapu – pásmo srovnatelnosti ji
-   změří bez masivu, jako mapu s řekou bez koryta a nivy (Hranice po horách – Rozhodnutí plánu 10).
+5. ~~**Okrajová mapa pod horami jako místo pro hráče.**~~ Rozhodnuto 9. 12. 2026 – Martin:
+   „Přeskočit, dokud jsou jinde volné“. Mapu uvnitř se stranou k horám (masiv) dostane nováček,
+   svobodný, pozvaný, odříznutý shluk, ves syna i stěhování, jen když jinde podle pravidel hledání
+   (prstence, odstupy, co nejdál) volné místo není; svobodný jde co nejdál na mapu, která pod
+   horami není. Brána s průsmykem se nepřeskakuje – průsmyk dostane, kdo ho dostával dřív (návrh
+   Clauda). Původní text otázky: U jedné strany zabere svah masivu asi půl kilometru (≈ třetinu
+   mapy, v rohu víc) – les, zvěř a kámen, pole ne. Dávat ji nováčkům a synům jako každou jinou
+   mapu, když louky a pole kolem vsi zůstanou jako jinde, nebo ji přeskočit, dokud jsou jiné
+   volné? Doporučení bylo: jako jinou mapu – pásmo srovnatelnosti ji změří bez masivu, jako mapu
+   s řekou bez koryta a nivy (Hranice po horách – Rozhodnutí plánu 10).
 
 ## Rozhodnutí
 
@@ -716,6 +721,7 @@ mimo ni (zásilky) – vojsko a výjezd už jdou po druhu cesty ([mosty](bridges
 | Hranice po horách – kotlina obklopená pásem horských map, brány v průsmycích; horskou mapu nikdo nedostane, přes hory se nechodí                                                             | Martin (9. 12. 2026 – „Ano hranoci po horách“, „takovou mapu nesmí nikdo dostat“, „Platí to“)                                                                    |
 | Okrajové mapy mají k horám neprůchozí stěnu s mezerou pro stezku brány a řeku průlomu                                                                                                        | Martin (9. 12. 2026), podoba stěny návrh Clauda                                                                                                                  |
 | Hranice 85–115 map od středu, pás hor 2–5 map, 1–3 průlomy, povodí bez stropu, stezka s ohybem přes hory zrušena (Hranice po horách – Rozhodnutí plánu 1–16)                                 | návrh Clauda (9. 12. 2026)                                                                                                                                       |
+| Okrajovou mapu pod horami hráč dostane, jen když jinde volné místo není; brána s průsmykem beze změny (Otevřené otázky 5)                                                                    | Martin (9. 12. 2026 – „Přeskočit, dokud jsou jinde volné“), brána návrh Clauda                                                                                   |
 | Stezka kostry nové vsi je vyšlapaná cesta, hráč ji smí vylepšit až na vozovou                                                                                                                | Martin (4. 12. 2026 – „vyšlapaná cesta“, „Žádné stávající vsi neexistují“)                                                                                       |
 | Bez jezer a moře na kostře – po spuštění už nepřibudou; samostatné jezero bez řeky jen na nových políčkách                                                                                   | Martin (28. 11. 2026), návrh Clauda (samostatné jezero)                                                                                                          |
 | Kostra = čistá funkce seedu světa a souřadnic; řeky odvodněním po políčkách, stezky sítí uzlů v blocích 20 × 20                                                                              | návrh Clauda                                                                                                                                                     |

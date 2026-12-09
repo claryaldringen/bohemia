@@ -115,13 +115,18 @@ describe('umístění na nepravidelném světě (maska hor)', () => {
     for (const seed of [0, 1, 2]) {
       const cell = placeNewPlayer([at(0, 0, 'a')], { kind: 'independent', seed }, worldShape(1));
       expect(worldMask(1).inside(cell)).toBe(true);
-      // okrajová mapa pod horami se dává jako každá jiná (world-skeleton.md – Otevřené otázky 5)
+      // samotný vnitřek masky okrajové mapy nepřeskakuje – to dělá tvar pro sídla `seatWorld`
+      // (border-placement.test.ts – okrajové mapy pod horami až po ostatních)
       expect(mountainSides(1, cell).length).toBeGreaterThan(0);
     }
   });
 
-  it('tvar světa pro sídla = vnitřek masky', () => {
-    expect(seatWorld(1)).toBe(worldShape(1));
+  it('ve hře svobodný co nejdál, ale ne pod horami (`seatWorld`)', () => {
+    for (const seed of [0, 1, 2]) {
+      const cell = placeNewPlayer([at(0, 0, 'a')], { kind: 'independent', seed }, seatWorld(1));
+      expect(worldMask(1).inside(cell)).toBe(true);
+      expect(mountainSides(1, cell)).toEqual([]);
+    }
   });
 });
 

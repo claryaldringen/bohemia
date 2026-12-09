@@ -1,10 +1,9 @@
 import type { GridCell } from '../village/people/world-grid';
-import { cellDistance, ringCells } from './placement';
+import { cellDistance, ringCells, seatPasses, seatWorld } from './placement';
 import { WORLD } from './rules-world';
 import { skeletonContext, type SkeletonCache } from './skeleton/drainage';
 import { isDry, isTrailOnly } from './skeleton/sites';
 import { skeletonSlice } from './skeleton/slice';
-import { insideWorld } from './skeleton/world-mask';
 
 // Ves syna (NPC vojvody) jen na suché mapě (world-skeleton.md – Otevřené otázky 3, Martin 8. 11.
 // 2026: „NPC budou mít normální mapy. Prémiové jen lidští hráči.“), nebo na stezce bez řeky
@@ -22,7 +21,9 @@ function squaredDistance(a: GridCell, b: GridCell): number {
  * Nejbližší políčko k `target` (ve směru odchodu z mapy `from`), které splní `ok`: `target` samo,
  * jinak po prstencích kolem něj nejvýš `WORLD.sonDryRings`. V prstenci mají přednost sousedé
  * výchozí mapy (ves zůstane vedle), pak políčka blíž `target`, pak pořadí `ringCells` (od severu
- * po směru hodinových ručiček) – návrh Clauda. `from` se nevybere nikdy. Null – v dosahu žádné.
+ * po směru hodinových ručiček) – návrh Clauda. `from` se nevybere nikdy. Jen uvnitř hranice
+ * (`seatWorld`); okrajová mapa pod horami jen, když v dosahu jiné políčko není (`seatPasses` –
+ * Martin 9. 12. 2026: „Přeskočit, dokud jsou jinde volné“). Null – v dosahu žádné.
  */
 export function nearestCellAround(
   worldSeed: number,
@@ -30,17 +31,19 @@ export function nearestCellAround(
   target: GridCell,
   ok: (cell: GridCell) => boolean,
 ): GridCell | null {
-  for (let radius = 0; radius <= WORLD.sonDryRings; radius++) {
-    const ring = ringCells(target, radius)
-      .map((cell, order) => ({
-        cell,
-        order,
-        home: cellDistance(cell, from),
-        near: squaredDistance(cell, target),
-      }))
-      .filter((c) => c.home > 0 && insideWorld(worldSeed, c.cell))
-      .sort((a, b) => a.home - b.home || a.near - b.near || a.order - b.order);
-    for (const { cell } of ring) if (ok(cell)) return cell;
+  for (const world of seatPasses(seatWorld(worldSeed))) {
+    for (let radius = 0; radius <= WORLD.sonDryRings; radius++) {
+      const ring = ringCells(target, radius)
+        .map((cell, order) => ({
+          cell,
+          order,
+          home: cellDistance(cell, from),
+          near: squaredDistance(cell, target),
+        }))
+        .filter((c) => c.home > 0 && world.inside(c.cell))
+        .sort((a, b) => a.home - b.home || a.near - b.near || a.order - b.order);
+      for (const { cell } of ring) if (ok(cell)) return cell;
+    }
   }
   return null;
 }

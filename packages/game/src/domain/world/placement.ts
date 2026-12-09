@@ -1,17 +1,48 @@
 import type { GridCell } from '../village/people/world-grid';
 import { SEAT_CELL } from '../village/people/world-grid';
 import { WORLD } from './rules-world';
+import { isBorderGate } from './skeleton/border';
 import { cellHash } from './skeleton/hash';
-import { type CellRect, type WorldShape, worldShape } from './skeleton/world-mask';
+import { type CellRect, mountainSides, type WorldShape, worldMask } from './skeleton/world-mask';
 
 /**
- * Tvar světa, ve kterém dostávají místo sídla a vsi hráčů (nováček, odříznutý shluk): vnitřek masky
- * světa i s okrajovými mapami pod horami. Zda okrajovou mapu dávat jako každou jinou, čeká na
- * Martina (world-skeleton.md – Otevřené otázky 5); plán počítá s doporučením „jako jinou mapu“ –
- * jiná odpověď změní jen tuto funkci.
+ * Tvar světa pro sídla a vsi hráčů: vnitřek a políčka, která dostane hráč jen tehdy, když jinde
+ * (podle pravidel hledání – prstence, odstupy, „co nejdál“) volné místo není.
  */
-export function seatWorld(worldSeed: number): WorldShape {
-  return worldShape(worldSeed);
+export interface SeatWorld extends WorldShape {
+  /** Políčko vnitřku až nakonec – okrajová mapa pod horami (`seatWorld`); bez funkce žádné. */
+  readonly lastResort?: (cell: GridCell) => boolean;
+}
+
+/**
+ * Tvar světa, ve kterém dostávají místo sídla a vsi hráčů (nováček, svobodný, pozvaný, odříznutý
+ * shluk, ves syna, stěhování): vnitřek masky světa; okrajová mapa pod horami (strana k horám –
+ * `mountainSides`) až nakonec – Martin 9. 12. 2026: „Přeskočit, dokud jsou jinde volné“
+ * (world-skeleton.md – Otevřené otázky 5). Brána světa (průsmyk) se nepřeskakuje – průsmyk
+ * dostane, kdo ho dostával dřív.
+ */
+export function seatWorld(worldSeed: number): SeatWorld {
+  const mask = worldMask(worldSeed);
+  return {
+    bounds: mask.bounds,
+    inside: mask.inside,
+    lastResort: (cell) =>
+      mountainSides(worldSeed, cell).length > 0 && !isBorderGate(worldSeed, cell),
+  };
+}
+
+/**
+ * Tvary hledání v pořadí: napřed vnitřek bez políček až nakonec (`lastResort`), pak celý vnitřek
+ * – v něm hledání jako dřív. Bez `lastResort` jen celý vnitřek.
+ */
+export function seatPasses(world: SeatWorld): readonly WorldShape[] {
+  const later = world.lastResort;
+  if (!later) return [world];
+  const first: WorldShape = {
+    bounds: world.bounds,
+    inside: (cell) => world.inside(cell) && !later(cell),
+  };
+  return [first, world];
 }
 
 /** Obsazené políčko mřížky světa a hráč, jemuž patří. */
@@ -137,34 +168,52 @@ function isBlocked(keys: ReadonlySet<number>, x: number, y: number, gap: number)
  * kterémukoli) a zachovává vzájemnou polohu buněk (newcomers.md – Odříznutá krajina). S `cellOk`
  * musí podmínku splnit každá buňka shluku (odříznutý shluk jen na suchá políčka kostry). Všechny
  * buňky shluku musí být uvnitř světa (`world` – ve hře `seatWorld`, world-skeleton.md – Hranice
- * po horách); plný svět = chyba.
+ * po horách); políčka až nakonec (`lastResort`) jen, když bez nich místo není (`seatPasses`).
+ * Plný svět = chyba.
  */
 export function placeCluster(
   occupied: readonly OccupiedCell[],
   cluster: readonly GridCell[],
   request: PlacementRequest,
   cellOk: ((cell: GridCell) => boolean) | undefined,
-  world: WorldShape,
+  world: SeatWorld,
 ): { offset: GridCell; cells: GridCell[] } {
   const first = cluster[0];
   if (!first) throw new Error('Prázdný shluk vsí');
-  const gap = placementGap(request);
   const local = cluster.map((c) => ({ x: c.x - first.x, y: c.y - first.y }));
+  // podmínka políčka s pamětí společnou pro oba průchody
+  const ok = cellOk ? memoized(cellOk) : null;
+  for (const shape of seatPasses(world)) {
+    const seat = clusterOffset(occupied, local, request, ok, shape);
+    if (seat)
+      return { offset: seat, cells: local.map((l) => ({ x: seat.x + l.x, y: seat.y + l.y })) };
+  }
+  // Bez hranice by na prstenci `limit` bylo vždy volno; uvnitř hranice může být svět plný.
+  throw new Error('Nenalezeno volné políčko mřížky světa');
+}
+
+/** Posun shluku `placeCluster` v jednom tvaru světa; null – v něm místo není. */
+function clusterOffset(
+  occupied: readonly OccupiedCell[],
+  local: readonly GridCell[],
+  request: PlacementRequest,
+  ok: ((x: number, y: number) => boolean) | null,
+  world: WorldShape,
+): GridCell | null {
+  const gap = placementGap(request);
   if (request.kind === 'independent' && searchesFarthest(request, occupied)) {
     // Svobodný: posun s největší vzdáleností shluku k ostatním, podmínka políčka až v tomto pořadí.
-    const ok = cellOk ? memoized(cellOk) : null;
     for (const { cell: seat } of farthestOffsets(occupied, local, gap, world, request.seed)) {
       if (ok && !local.every((l) => ok(seat.x + l.x, seat.y + l.y))) continue;
-      return { offset: seat, cells: local.map((l) => ({ x: seat.x + l.x, y: seat.y + l.y })) };
+      return seat;
     }
-    throw new Error('Nenalezeno volné políčko mřížky světa');
+    return null;
   }
   const targets = placementTargets(request);
   const extent = local.reduce((m, l) => Math.max(m, cellDistance(l, { x: 0, y: 0 })), 0);
   const limit = searchLimit(occupied, targets, gap) + extent;
   // S podmínkou políčka (jen suchá políčka kostry – world-skeleton.md – Hustota a stejné podmínky)
   // může být vhodné až za obsazenými políčky: hledá se dál, nejvýš `WORLD.searchRings` prstenců.
-  const ok = cellOk ? memoized(cellOk) : null;
   const maxRadius = Math.max(
     ok ? limit + WORLD.searchRings : limit,
     coveringRadius(targets, world.bounds) + extent,
@@ -193,13 +242,11 @@ export function placeCluster(
               break;
             }
           }
-        if (fits)
-          return { offset: seat, cells: local.map((l) => ({ x: seat.x + l.x, y: seat.y + l.y })) };
+        if (fits) return seat;
       }
     }
   }
-  // Bez hranice by na prstenci `limit` bylo vždy volno; uvnitř hranice může být svět plný.
-  throw new Error('Nenalezeno volné políčko mřížky světa');
+  return null;
 }
 
 /**
@@ -208,6 +255,7 @@ export function placeCluster(
  * cílů – poloměr = vzdálenost k nejbližšímu cíli, za prstencem, na kterém je vždy volno, ještě
  * `extraRings` prstenců (`placeSeat` – políčko musí mít i místo kostry); svobodný od nejvzdálenějších
  * (`farthestOffsets`) – poloměr = o kolik map je políčko blíž ostatním než nejvzdálenější volné.
+ * Jeden tvar světa – políčka až nakonec (`SeatWorld.lastResort`) řeší volající průchody `seatPasses`.
  */
 export function* freeCellsByRing(
   occupied: readonly OccupiedCell[],
@@ -247,7 +295,7 @@ export function* freeCellsByRing(
 export function placeNewPlayer(
   occupied: readonly OccupiedCell[],
   request: PlacementRequest,
-  world: WorldShape,
+  world: SeatWorld,
 ): GridCell {
   return placeCluster(occupied, [{ x: 0, y: 0 }], request, undefined, world).offset;
 }

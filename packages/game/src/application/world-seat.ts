@@ -25,7 +25,7 @@ import {
   type OccupiedCell,
   type PlacementRequest,
   type SeatSlot,
-  type WorldShape,
+  type SeatWorld,
 } from '../domain/world';
 import type { GridCell } from '../domain/village/people/world-grid';
 import { cellSkeletonVersions } from './cell-landscape';
@@ -87,8 +87,11 @@ export const acceptedPremiumLandscape: SeatGenerator = (seed, versions, premium,
  */
 export interface SeatSkeleton {
   readonly worldSeed: number;
-  /** Tvar světa, ve kterém sídla a vsi hráčů dostávají místo (`seatWorld`). */
-  readonly world: WorldShape;
+  /**
+   * Tvar světa, ve kterém sídla a vsi hráčů dostávají místo (`seatWorld` – okrajové mapy pod horami
+   * až nakonec).
+   */
+  readonly world: SeatWorld;
   sliceOf(cell: GridCell): SkeletonSlice | null;
   /** Místo sídla hráče (`worldSeatSlot` – stezka s krátkou objížďkou průsmyk nedostane). */
   slotOf(cell: GridCell): SeatSlot | null;

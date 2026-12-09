@@ -2,7 +2,13 @@ import { choosePremiumType } from '../landscape/premium/assign';
 import { PREMIUM_TYPES } from '../landscape/premium/catalog';
 import { SKELETON_PREMIUM_SLOTS, type PremiumType } from '../landscape/premium/types';
 import type { GridCell } from '../village/people/world-grid';
-import { freeCellsByRing, type OccupiedCell, type PlacementRequest } from './placement';
+import {
+  freeCellsByRing,
+  type OccupiedCell,
+  type PlacementRequest,
+  seatPasses,
+  type SeatWorld,
+} from './placement';
 import { WORLD } from './rules-world';
 import { isBorderGate } from './skeleton/border';
 import { SKELETON } from './skeleton/rules-skeleton';
@@ -42,8 +48,11 @@ export interface SeatPlacementInput {
   readonly owned?: PremiumType | null;
   /** Políčka vyřazená předem (typ na nich neprošel pásmem). */
   readonly exclude?: readonly GridCell[];
-  /** Tvar světa – sídlo jen uvnitř (ve hře `seatWorld`; testy malého plného světa `circleShape`). */
-  readonly world: WorldShape;
+  /**
+   * Tvar světa – sídlo jen uvnitř (ve hře `seatWorld` – okrajové mapy pod horami až nakonec; testy
+   * malého plného světa `circleShape`).
+   */
+  readonly world: SeatWorld;
   /**
    * Typy, které políčko může nabídnout nejvýš – levný odhad bez výřezu kostry (`possibleSeatTypes`).
    * Políčko, jehož všechny možné typy už kandidáti nabízejí, se přeskočí bez `slotOf`: typ ani
@@ -80,9 +89,23 @@ export function possibleSeatTypes(worldSeed: number, cell: GridCell): readonly P
  * místo kostry sídlo hráče připouští a nabízí aspoň jeden typ (suchá mapa ne; žádný → okno až po
  * poloměr prvního kandidáta). Typ = `owned`, když ho kandidáti nabízejí, jinak nejméně zastoupený
  * z nabízených (`choosePremiumType`); políčko = první kandidát s tímto typem v pořadí
- * `freeCellsByRing` (svobodný: nejdál od ostatních, shoda podle seedu žádosti).
+ * `freeCellsByRing` (svobodný: nejdál od ostatních, shoda podle seedu žádosti). Napřed bez políček
+ * až nakonec (okrajové mapy pod horami – `seatPasses`); teprve když tam kandidát není, znovu celý
+ * vnitřek jako dřív.
  */
 export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: PremiumType } {
+  for (const world of seatPasses(input.world)) {
+    const seat = seatIn(input, world);
+    if (seat) return seat;
+  }
+  throw new RangeError('Nenalezeno místo pro sídlo v mřížce světa');
+}
+
+/** Místo a typ sídla `placeSeat` v jednom tvaru světa; null – žádný kandidát. */
+function seatIn(
+  input: SeatPlacementInput,
+  world: WorldShape,
+): { cell: GridCell; type: PremiumType } | null {
   const excluded = new Set((input.exclude ?? []).map((c) => `${c.x},${c.y}`));
   const candidates: { cell: GridCell; slot: SeatSlot }[] = [];
   const offered = new Set<PremiumType>();
@@ -93,7 +116,7 @@ export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: Pr
     input.occupied,
     input.request,
     WORLD.searchRings,
-    input.world,
+    world,
   )) {
     first ??= radius;
     if (radius > last) break;
@@ -106,7 +129,7 @@ export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: Pr
     candidates.push({ cell, slot });
     for (const type of SLOT_TYPES[slot]) offered.add(type);
   }
-  if (candidates.length === 0) throw new RangeError('Nenalezeno místo pro sídlo v mřížce světa');
+  if (candidates.length === 0) return null;
   const type =
     input.owned && offered.has(input.owned)
       ? input.owned

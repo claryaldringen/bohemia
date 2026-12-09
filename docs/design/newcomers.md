@@ -178,6 +178,9 @@ a **horskou mapu nikdo nedostane** (Martin 9. 12. 2026: „takovou mapu nesmí n
   prstencích jen uvnitř – nováček tak může být o kus dál od pána, za hranici ne. Ves syna ve
   směru za hranici vznikne na nejbližším políčku uvnitř (do 2 prstenců jako dnes), jinak tím
   směrem odejít nejde.
+- **Okrajová mapa pod horami až nakonec** (Martin 9. 12. 2026: „Přeskočit, dokud jsou jinde
+  volné“): mapu se stranou k horám dostane kdokoli z výše jmenovaných, jen když jinde volné místo
+  není; brána s průsmykem beze změny ([kostra světa](world-skeleton.md) – Otevřené otázky 5).
 - **Hraniční průsmyk:** nováček smí dostat průsmyk na hranici jako jiný prémiový průsmyk (Martin 4. 12. 2026: „ale prémiová krajina průsmyk je přesně o tomhle. Proto byla navržena“) – typ
   vybírá umístění jako dnes podle zastoupení ve světě.
 - **Plný svět** (návrh Clauda): uvnitř je ≈ 31 000 map; kdyby se nováček nevešel, umístění
