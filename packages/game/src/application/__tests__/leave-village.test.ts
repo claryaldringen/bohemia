@@ -329,31 +329,31 @@ describe('leaveVillage – tempo výprav', () => {
 describe('leaveVillage – na novou mapu', () => {
   it('sídelní sídlo dostane (0, 0), nové sídlo vedle, lidé jsou na cestě', async () => {
     const { deps, settlementId, villageId, sonHome } = await player();
-    // svět 4242: políčko (0, −1) na jihu je suché – ves syna stojí přímo ve směru odchodu
+    // svět 4242: políčko (0, 1) na severu je suché – ves syna stojí přímo ve směru odchodu
     const result = await leaveVillage(deps, {
       playerId: PLAYER,
       villageId,
       today: TODAY + 1,
       dwellingIds: [sonHome],
-      destination: { kind: 'map', direction: 'S' },
+      destination: { kind: 'map', direction: 'N' },
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const seat = deps.settlements.settlements.find((s) => s.id === settlementId)!;
     expect(seat.worldCell).toEqual({ x: 0, y: 0 });
-    expect(result.settlement).toMatchObject({ isSeat: false, worldCell: { x: 0, y: -1 } });
+    expect(result.settlement).toMatchObject({ isSeat: false, worldCell: { x: 0, y: 1 } });
     // prémie patří první mapě – nová mapa na mapě světa je průměrná
     expect(seat.premiumType).toBe('confluence');
     expect(result.settlement.premiumType ?? null).toBeNull();
     expect(result.settlement.layerVersions).toEqual(CURRENT_LAYER_VERSIONS);
     const journey = result.to.state.journey!;
-    expect(journey.direction).toBe('S');
+    expect(journey.direction).toBe('N');
     // dny tempem výprav – test „příjezd za dny migrationTravel“
     expect(journey.arrivalDay - journey.departedDay).toBeGreaterThanOrEqual(1);
     expect(result.to.state.people).toHaveLength(2);
     // stará ves si pamatuje, kam odešli (war.md)
-    expect(result.from.state.emigrants?.map((e) => e.direction)).toContain('S');
-    expect(result.from.state.emigrants?.every((e) => e.direction === 'S')).toBe(true);
+    expect(result.from.state.emigrants?.map((e) => e.direction)).toContain('N');
+    expect(result.from.state.emigrants?.every((e) => e.direction === 'N')).toBe(true);
 
     // na cestě se ves nesimuluje a nestaví
     const travelling = result.to.id;
@@ -559,18 +559,18 @@ describe('leaveVillage – na novou mapu', () => {
     });
     expect(again).toEqual({ ok: false, reason: OWN_MAP_THERE });
     expect((await deps.villages.find(villageId))!.state.people).toHaveLength(9);
-    // svět 4242: políčko (0, −1) na jihu je suché – ves stojí přímo ve směru odchodu
-    const south = await leaveVillage(deps, {
+    // svět 4242: políčko (0, 1) na severu je suché – ves stojí přímo ve směru odchodu
+    const north = await leaveVillage(deps, {
       playerId: PLAYER,
       villageId,
       today: TODAY + 1,
       dwellingIds: [1],
-      destination: { kind: 'map', direction: 'S' },
+      destination: { kind: 'map', direction: 'N' },
     });
-    expect(south.ok).toBe(true);
-    if (!south.ok) return;
-    expect(south.settlement.worldCell).toEqual({ x: 0, y: -1 });
-    expect(south.from.state.abandonedDay).toBe(TODAY + 1);
+    expect(north.ok).toBe(true);
+    if (!north.ok) return;
+    expect(north.settlement.worldCell).toEqual({ x: 0, y: 1 });
+    expect(north.from.state.abandonedDay).toBe(TODAY + 1);
   });
 
   it('na políčku leží mapa jiného hráče – odmítne a nic nezmění', async () => {

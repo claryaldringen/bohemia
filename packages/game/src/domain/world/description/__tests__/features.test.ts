@@ -32,8 +32,8 @@ function windowCells(): GridCell[] {
 
 /** Soutoky uvnitř hranice nalezené skenem světa (řídké – v okně žádný není). */
 const CONFLUENCES: Readonly<Record<number, GridCell>> = {
-  20270101: { x: -18, y: -1 },
-  1: { x: -5, y: -24 },
+  20270101: { x: -4, y: -12 },
+  1: { x: 8, y: 9 },
 };
 
 describe('cellFeatures', () => {

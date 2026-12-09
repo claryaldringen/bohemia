@@ -130,17 +130,25 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
   seed (`computeDrainage`, mezipaměť modulu po seedu, strop 8 jako maska). **Průlomy**:
   `1 + ⌊3u⌋` (`SKELETON.river.outlets`) směrů `start + j/k ± 1/(6k)` (podíl obvodu, sůl `outlets`);
   průlom = horské políčko se sousedem venku s nejmenší úhlovou odchylkou (`detAtan2`), remíza nižší
-  index – odtéká ven do prvního souseda venku v pořadí N, E, S, W. **Výška** = Dijkstra od průlomů
-  (binární halda celočíselných klíčů `výška · počet + index` nad obdélníkem `outer`), cena vstupu
-  uvnitř `1 + ⌊valleyNoise · costSpread⌋` (`valleyNoise` – hodnotový šum s vlnou
-  `valleyWavelength`, sůl `valley`), v horách `mountainCost`. **Odtok** k sousedovi v D s nejnižší
-  (výškou, klíčem) – klíč = `cellHash` se solí `drain`, aby remízy na rovině nevedly všude stejným
-  směrem; `Drain` má `S`, `E`, `W`, `N`. **Povodí** = přesně velikost podstromu (sčítá se od
-  nejvyšších políček), bez stropu. Mimo D `drain` null, povodí 0, výška −1 – řeky zpoza hor
-  nepřitékají. `drainOf`, `drainTargetOf` / `drainTarget` (null mimo D), `upstreamOf` /
-  `upstreamSize` čtou z něj; `riverWidthM` – šířka podle `widths`, null pod `minUpstream`. Soli
-  `calm` a `bias` se nepoužívají (odvodnění do 9. 12. 2026). Výpočet maska + odvodnění na seed
-  ≈ 20–70 ms (5 seedů), výřez pak ≈ 2 µs.
+  index – odtéká ven do prvního souseda venku v pořadí N, E, S, W. **Výška** = rychlý pochod
+  (fast marching) od průlomů nad obdélníkem `outer` (`HeightHeap` – binární halda dvojic (výška,
+  index), remíza nižší index): výška políčka splní `(T − Tx)² + (T − Ty)² = cena²` z nižšího
+  hotového souseda v řádku a ve sloupci, je-li jeden o celou cenu níž, `T = nižší + cena` – vzdálenost
+  vzdušnou čarou, ne po řádcích a sloupcích (Dijkstra na mřížce 4 sousedů táhl řeky desítky map rovně
+  po řádku či sloupci). Cena vstupu uvnitř `1 + ⌊valleyNoise · costSpread⌋` (`valleyNoise` –
+  hodnotový šum s vlnou `valleyWavelength`, sůl `valley`, mřížka otočená 3-4-5 o ≈ 37°, aby údolí
+  nevedla po čarách mřížky map), v horách `mountainCost`. **Odtok** uvnitř k nižšímu sousedovi
+  v řádku (nejnižší z E, W), nebo ve sloupci (z N, S) – los `cellUnit` se solí `drain` s vahou podle
+  spádu (`výška − výška souseda`), takže řeka v průměru teče po spádu; horské políčko k nižšímu
+  sousedovi blíž vnitřku (`depth` – 4-vzdálenost od vnitřku přes hory), jinak (soutěska k průlomu)
+  k nejnižšímu; remíza výšky dřívější v pořadí N, E, S, W. Odtok vede vždy níž. `Drain` má `S`,
+  `E`, `W`, `N`. **Povodí** = přesně velikost podstromu (sčítá se od nejvyšších políček), bez
+  stropu. Mimo D `drain` null, povodí 0, výška −1 – řeky zpoza hor nepřitékají. `drainOf`,
+  `drainTargetOf` / `drainTarget` (null mimo D), `upstreamOf` / `upstreamSize` čtou z něj;
+  `riverWidthM` – šířka podle `widths`, null pod `minUpstream`. Soli `calm` a `bias` se nepoužívají
+  (odvodnění do 9. 12. 2026). Čísla a měření: `measure-skeleton.ts --world` (world-skeleton.md –
+  Výsledky měření hranice); výpočet jednou na seed – maska 8–50 ms, odvodnění 45–170 ms (5 seedů,
+  dřívější Dijkstra 13–68 ms), výřez pak ≈ 2 µs.
 - **Mezipaměť** `createSkeletonCache(worldSeed)` – jen držák seedu (`worldSeed`, `base`); dotaz
   s jiným seedem světa skončí `RangeError`. Bez předané mezipaměti si dotaz udělá vlastní.
   Odvodnění drží mezipaměť modulu po seedu.

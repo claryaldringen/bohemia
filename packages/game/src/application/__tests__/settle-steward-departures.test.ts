@@ -269,22 +269,22 @@ describe('settleStewardDepartures – vybavení schránky', () => {
 
   it('nová mapa: lidé na cestě, po příjezdu se ves založí sama', async () => {
     const { deps, villageId } = await world();
-    // svět 4242: políčko (0, −1) na jihu je suché – ves syna stojí přímo ve směru odchodu
+    // svět 4242: políčko (0, 1) na severu je suché – ves syna stojí přímo ve směru odchodu
     deps.villages.edit(villageId, (state: VillageState) => {
-      state.steward!.departures![0]!.directions = [{ direction: 'S', travelDays: 2 }];
+      state.steward!.departures![0]!.directions = [{ direction: 'N', travelDays: 2 }];
     });
     const [village] = await settleStewardDepartures(deps, { playerId: PLAYER, villageId });
     expect(village).toBeDefined();
     expect(isVillageTravelling(village!.state)).toBe(true);
     expect(village!.state.journey).toMatchObject({
-      direction: 'S',
+      direction: 'N',
       arrivalDay: DAY + 2,
       stewarded: true,
     });
     const target = (await deps.settlements.listActive(PLAYER)).find(
       (s) => s.id === village!.settlementId,
     );
-    expect(target?.worldCell).toEqual({ x: 0, y: -1 });
+    expect(target?.worldCell).toEqual({ x: 0, y: 1 });
     const loaded = await loadVillage(deps, { villageId: village!.id, today: DAY + 4, landscape });
     expect(isVillageTravelling(loaded!.state)).toBe(false);
     expect(loaded!.state.dynasty?.lordId).toBe(30);

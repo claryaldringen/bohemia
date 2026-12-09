@@ -25,8 +25,11 @@ const MOUNTAIN_RGB: readonly (readonly [number, number, number])[] = [
 ];
 /** O kolik stoupnou hory na každou mapu od kraje kotliny (v jednotkách výšky odvodnění). */
 const MOUNTAIN_RISE = 30;
-/** Převýšení pro stínování – výška odvodnění na sklon (cena mapy 1–6 = mírný svah). */
-const SHADE_EXAGGERATION = 0.12;
+/**
+ * Převýšení pro stínování – výška odvodnění na sklon (cena mapy 1–16 = mírný svah; 0,12 · 6/16
+ * od doladění kostry – dřív cena 1–6).
+ */
+const SHADE_EXAGGERATION = 0.045;
 /** Síla stínování (0 = žádné) a meze násobku jasu – jemné, ať barvy zůstanou čitelné. */
 const SHADE_STRENGTH = 0.4;
 const SHADE_MIN = 0.8;

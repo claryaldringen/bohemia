@@ -55,12 +55,14 @@ const WORLD_SEED = 1;
 // T (54, −13), S (52, −13), V (67, −13) – řeky kostry tekly na jih a T stála na brodu spojení
 // 2,−1,E; nové řeky ho nepřechází, T je teď na brodu spojení −3,0,E (tok ≈ 29,7 karavany ročně –
 // dřív ≈ 19,1), S o mapu dál na témže spojení (bez brodu), V beze změny (tok 0 i po odvodnění).
+// Po doladění řek (Úloha 8, 9. 12. 2026) mapa (−51, 6) řeku nemá – T je zase na spojení 2,−1,E, na
+// brodu (57, −13) (tok ≈ 18,8 karavany ročně), S vedle (56, −13) bez brodu, V beze změny.
 // Zisk zastávek T a S (`caravanStopGain`) zdraží objížďku karavaně, která T a S ještě nenavštívila
 // – v prvních týdnech až o ≈ 20 mincí, po ≈ 100 dnech o méně než 6 – a rozhodnutí u mýta se se ziskem
 // mění (karavana počítá náklady i zisky); kontrola měšce níž proto porovnává se světem se stejným
 // ziskem zastávek (`foreignLedgers`), ne se světem bez vyúčtování
-const T_CELL: GridCell = { x: -51, y: 6 };
-const S_CELL: GridCell = { x: -50, y: 6 };
+const T_CELL: GridCell = { x: 57, y: -13 };
+const S_CELL: GridCell = { x: 56, y: -13 };
 const V_CELL: GridCell = { x: 67, y: -13 };
 // mýto ≈ dřívější 3 mince × tempo výprav (mapa ≈ 5,2 dne místo dne – markets.md, Tempo výprav):
 // objížďka je ≈ 5× dražší, s 3 mincemi by se neotočil nikdo
@@ -73,8 +75,10 @@ const TOLL = 15;
 // (vyhoví i 160 a 270; hledání skriptem mimo repo); s branami podle masky hor (9. 12. 2026) přijíždějí
 // karavany k T jindy – za povodní 151 (13.–15. 7. 523, 2.–4. 7. 524) žádná nejede, karavany bez
 // povodně dojedou k T 27. 6. a 4. 8. 523, 28. 6. a 6. 8. 524 – 270 (ze 151, 160 a 270 jediný, jehož
-// povodně v obou rocích padnou na příjezd karavany k T; ověřeno skriptem mimo repo)
-const FLOOD_SEED = 270;
+// povodně v obou rocích padnou na příjezd karavany k T; ověřeno skriptem mimo repo); na T (57, −13)
+// po doladění řek 136 – karavany bez povodně a mýta dojedou k T i 6. 8. 523 a 7. 3. 524 (dny 8618
+// a 8832), oba za povodně 136 (hledání skriptem mimo repo; vyhoví i 23 – ale druhý rok jen bez mýta)
+const FLOOD_SEED = 136;
 const DAYS = 730;
 const CHUNK = 90;
 /** Šum plovoucí čárky u zboží v kg. */

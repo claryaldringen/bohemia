@@ -124,8 +124,8 @@ describe('worldSeatSlot – průsmyk jen na bráně světa', () => {
   function sites(): { cell: { x: number; y: number }; slice: SkeletonSlice | null }[] {
     const cache = createSkeletonCache(WORLD);
     const out: { cell: { x: number; y: number }; slice: SkeletonSlice | null }[] = [];
-    for (let x = -30; x < 30; x++) {
-      for (let y = -30; y < 30; y++)
+    for (let x = -40; x < 40; x++) {
+      for (let y = -40; y < 40; y++)
         out.push({ cell: { x, y }, slice: skeletonSlice(WORLD, { x, y }, cache) });
     }
     return out;

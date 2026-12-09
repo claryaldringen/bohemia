@@ -5,32 +5,35 @@
 export const SKELETON = {
   /**
    * Řeky – odvodnění nad maskou světa (world-skeleton.md – Hranice po horách, Rozhodnutí plánu 4;
-   * Řeky – odvodnění po políčkách). Výchozí odhad – doladí měření kostry (plán hranice, Úloha 8).
+   * Výsledky měření hranice). Doladěno měřením kostry (plán hranice, Úloha 8 – návrh Clauda).
    */
   river: {
     /** Počet průlomů, kudy voda odtéká z kotliny ven: [nejméně, nejvíc]. */
     outlets: [1, 3],
     /** Vlna pomalého šumu údolí v mapách – řeky na desítky map sledují levná údolí. */
     valleyWavelength: 12,
-    /** Cena vstupu na mapu uvnitř je 1 až `costSpread` podle šumu údolí. */
-    costSpread: 6,
+    /**
+     * Cena vstupu na mapu uvnitř je 1 až `costSpread` podle šumu údolí – velký rozdíl ceny stahuje
+     * řeky do údolí, takže se slévají a netečou souběžně vedle sebe.
+     */
+    costSpread: 16,
     /** Cena vstupu na horskou mapu – hory odtékají dovnitř kotliny, kromě okolí průlomu. */
     mountainCost: 30,
     /**
      * Povodí (počet map, které do políčka odtékají, i ono samo), od kterého políčkem teče řeka –
-     * řeka teče ≈ 11 % map uvnitř (seedy 1, 2, 3, 500 001, 20 270 101: 10,6–11,3 %).
+     * řeka teče ≈ 11 % map uvnitř (seedy 1, 2, 3, 500 001, 20 270 101: 10,4–11,7 %).
      */
-    minUpstream: 60,
+    minUpstream: 75,
     /**
      * Šířka řeky v metrech podle povodí: [od povodí, šířka] (landscape.md – Typy vody, 25–45 m).
      * Povodí je přesné, bez stropu; prahy podle změřeného rozdělení – šířky 25–40 m po ≈ 17 % map
-     * s řekou, 45 m ≈ 30 % (world-skeleton.md – Řeky – odvodnění po políčkách).
+     * s řekou, 45 m ≈ 30 % (world-skeleton.md – Výsledky měření hranice).
      */
     widths: [
-      [60, 25],
-      [85, 30],
-      [120, 35],
-      [210, 40],
+      [75, 25],
+      [97, 30],
+      [137, 35],
+      [230, 40],
       [500, 45],
     ],
   },

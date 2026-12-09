@@ -7,7 +7,7 @@ import { deriveSeed } from '../../landscape/random';
 export const SKELETON_SALT = {
   /** Číslo klidu políčka – odvodnění do 9. 12. 2026, nepoužívá se. */
   calm: 1,
-  /** Klíč remízy odtoku – při stejné výšce sousedů odtéká políčko k sousedovi s nižším. */
+  /** Los odtoku – k nižšímu sousedovi v řádku, nebo ve sloupci (váha podle spádu). */
   drain: 2,
   /** Mřížka pomalého sklonu východ/západ – odvodnění do 9. 12. 2026, nepoužívá se. */
   bias: 3,

@@ -234,13 +234,13 @@ describe('worldDrainage', () => {
 describe('riverWidthM', () => {
   it('pod minUpstream null, pak 25–45 m podle prahů', () => {
     expect(riverWidthM(0)).toBeNull();
-    expect(riverWidthM(59)).toBeNull();
-    expect(riverWidthM(60)).toBe(25);
-    expect(riverWidthM(84)).toBe(25);
-    expect(riverWidthM(85)).toBe(30);
-    expect(riverWidthM(120)).toBe(35);
-    expect(riverWidthM(209)).toBe(35);
-    expect(riverWidthM(210)).toBe(40);
+    expect(riverWidthM(74)).toBeNull();
+    expect(riverWidthM(75)).toBe(25);
+    expect(riverWidthM(96)).toBe(25);
+    expect(riverWidthM(97)).toBe(30);
+    expect(riverWidthM(137)).toBe(35);
+    expect(riverWidthM(229)).toBe(35);
+    expect(riverWidthM(230)).toBe(40);
     expect(riverWidthM(499)).toBe(40);
     expect(riverWidthM(500)).toBe(45);
     expect(riverWidthM(30_000)).toBe(45);

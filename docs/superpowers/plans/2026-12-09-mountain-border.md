@@ -483,13 +483,51 @@ ruční a správce kostru nečte, tříděná síť se jich netýká; pustit zno
 - Modify: `skeleton/__tests__/golden.test.ts` (přepsat otisk po doladění + nový otisk okna přes hranici)
 - Modify: `docs/design/world-skeleton.md` – nová podsekce „Výsledky měření hranice“ pod Hranice po horách; čísla řek v sekci Řeky
 
-- [ ] **Step 1:** `measure-skeleton.ts --world --seeds 1,2,3,500001,20270101` vypíše na seed: počet map uvnitř a hor, nejmenší a největší poloměr vnitřku, počet průlomů, podíl map s řekou **uvnitř**, rozdělení šířek 25–45 m (podíl z map s řekou), počet pramenů uvnitř / v horách a jejich vzdálenost od hor (medián), počet bran a min / max `mapsToNext`, počet spojení `cut`, podíl map uvnitř se stezkou, čas `worldMask` + `worldDrainage` (ms).
-- [ ] **Step 2:** Doladit `SKELETON.river`: podíl map s řekou uvnitř **10–12 %** na všech pěti seedech; šířky 25–40 m po ≈ 17 % a 45 m ≈ 30 % map s řekou (rozdělení jako dnes); průlomů 1–3. Řeky mají vypadat jako dnes – `costSpread`/`valleyWavelength` měnit jen, když řeky vedou rovně k průlomu (podíl map, kde řeka teče rovně ze S na J nebo z V na Z, nad ≈ 60 %).
-- [ ] **Step 3:** `measure-caravans.ts` – karavan ročně ≈ 100 a počet bran; jen zapsat (kalibrace karavan se nemění, pokud nevypadne z mezí `markets.md`).
-- [ ] **Step 4:** Zlatý otisk kostry: přepsat okno u středu; přidat `it('okno přes hranici – průlom a brána (seed 20270101)', …)` – okno 32 × 32 kolem průlomu seedu 20 270 101 (souřadnice napsat do testu napevno), otisk z `skeletonKey` jako dnešní test.
-- [ ] **Step 5:** Výsledky do `world-skeleton.md` (tabulka jako „Výsledky měření generátoru“), nová čísla v sekci Řeky (body 3–4) s odkazem.
-- [ ] **Step 6:** `npm run test && npm run test:slow` – PASS.
-- [ ] **Step 7:** Commit `feat(game): kostra světa doladěná na hranici po horách`.
+- [x] **Step 1:** `measure-skeleton.ts --world --seeds 1,2,3,500001,20270101` vypíše na seed: počet map uvnitř a hor, nejmenší a největší poloměr vnitřku, počet průlomů, podíl map s řekou **uvnitř**, rozdělení šířek 25–45 m (podíl z map s řekou), počet pramenů uvnitř / v horách a jejich vzdálenost od hor (medián), počet bran a min / max `mapsToNext`, počet spojení `cut`, podíl map uvnitř se stezkou, čas `worldMask` + `worldDrainage` (ms).
+- [x] **Step 2:** Doladit `SKELETON.river`: podíl map s řekou uvnitř **10–12 %** na všech pěti seedech; šířky 25–40 m po ≈ 17 % a 45 m ≈ 30 % map s řekou (rozdělení jako dnes); průlomů 1–3. Řeky mají vypadat jako dnes – `costSpread`/`valleyWavelength` měnit jen, když řeky vedou rovně k průlomu (podíl map, kde řeka teče rovně ze S na J nebo z V na Z, nad ≈ 60 %).
+- [x] **Step 3:** `measure-caravans.ts` – karavan ročně ≈ 100 a počet bran; jen zapsat (kalibrace karavan se nemění, pokud nevypadne z mezí `markets.md`).
+- [x] **Step 4:** Zlatý otisk kostry: přepsat okno u středu; přidat `it('okno přes hranici – průlom a brána (seed 20270101)', …)` – okno 32 × 32 kolem průlomu seedu 20 270 101 (souřadnice napsat do testu napevno), otisk z `skeletonKey` jako dnešní test.
+- [x] **Step 5:** Výsledky do `world-skeleton.md` (tabulka jako „Výsledky měření generátoru“), nová čísla v sekci Řeky (body 3–4) s odkazem.
+- [x] **Step 6:** `npm run test && npm run test:slow` – PASS.
+- [x] **Step 7:** Commit `feat(game): kostra světa doladěná na hranici po horách`.
+
+**Hotovo – odchylky:** (1) `--world` vypíše navíc **rovně tekoucí řeku** (vtok a výtok na
+protějších stranách bez přítoku, i s přítokem) a **rovné úseky** (kolik map za sebou teče řeka
+stejným směrem – medián, 90. p., nejdelší, počet ≥ 10 map); zrušená spojení = syrová spojení
+`cut`, jejichž cesta sahá dovnitř (z toho vnitřní – oba uzly uvnitř). Režim okna je beze změny
+(funkce `measureWindow`). (2) **Řeky tekly uměle rovně** – rovně 64,6–68,5 % map s řekou,
+nejdelší rovný úsek 64–95 map (dlouhé svislé a vodorovné čáry na mapě světa). Příčiny: výška
+Dijkstrou po 4 sousedech (vzdálenost po řádcích a sloupcích – nejlevnější sloupec vede rovně)
+a údolí hodnotového šumu po čarách jeho mřížky (dlouhé úseky ležely ± 2 mapy od čar mřížky šumu).
+Zkoušeno a nestačilo: drobný šum ceny (rovně 65–70 %), otočení či zkřivení šumu s Dijkstrou
+(67–72 %), odtok losem mezi nižšími sousedy s Dijkstrou (61–65 %, úseky dál 65–94). **Změna
+(návrh Clauda):** výška rychlým pochodem (fast marching – `HeightHeap`, `Math.sqrt`), odtok
+uvnitř losem (sůl `drain`) k nižšímu sousedovi v řádku, nebo ve sloupci s vahou podle spádu,
+mřížka šumu údolí otočená 3-4-5, `costSpread` 6 → 16 (s 6 tekly řeky souběžně vedle sebe ke
+stejnému průlomu – obrázky mapy řek), horské políčko k nižšímu sousedovi blíž vnitřku (jinak
+k nejnižšímu – s rychlým pochodem by hory jinak tekly i podél pásu; test „hory odtékají
+dovnitř“). `minUpstream` 60 → 75, `widths` 75/97/137/230/500. Po změně rovně 55,2–57,7 %,
+nejdelší rovný úsek 23–35 map, řeka uvnitř 10,4–11,7 %, šířky 25–40 m 14–20 %, 45 m 28–34 %,
+prameny 154–178 (všechny uvnitř), průlomy beze změny, brány a stezky beze změny. Soli
+`calm` a `bias` dál nepoužité, nová sůl nepřibyla. Čas odvodnění 45–170 ms na seed (dřív
+13–68 ms). (3) Stínování reliéfu mapy světa (`world-relief.ts`, `SHADE_EXAGGERATION` 0,12 →
+0,045) přepočtené na cenu 1–16. (4) **Karavany** (`measure-caravans.ts 1,20270101 --no-floods`):
+100 karavan ročně (`CARAVANS.perYear`), brány 33 a 33, brodů řeky na stezce 134 a 122, výnos
+mýta ÷ `mapValue.trade` 3,7–3,9 (strop 5,2) – kalibrace karavan beze změny. (5) Zlatý otisk:
+okno u středu přepsané (jiné řeky), nové okno přes hranici se středem (76, −76) – průlom
+(76, −80), brány s přechodem (69, −78) a (82, −68); test ověří i polohu průlomu a bran.
+(6) Fixtury testů přepsané na nová políčka řek: `dry-cell` a `new-village` (seed 1 – řeka (−1, 9)
+se stezkami (0, 9) a (0, 8), suché (−2, 8); řeka se stezkou (9, 14); domov (2, −1) s řekou
+(2, 0) na severu a suchým (2, −2) na jihu), `trail-detour` (okno 80 × 80 – v 60 × 60 už nebyl
+brod v ohybu), soutoky `features`/`routes` (seed 20 270 101 (−4, −12), seed 1 (8, 9)),
+`route-floods` (svět 106 – řeka (−1, 2)), `riverWidthM`, svět 4242 – ves syna na sever (0, 1)
+(`leave-village`, `settle-steward-departures`; (0, −1) má teď řeku), řeka (−1, 0) → (−2, 0)
+(`nearby`, `domain-food`), `market` (svět 13 → 153 pro člun – ve 13 teď Vlkov (1, 0) leží na téže
+řece, 117 → 144 pro povodeň na cestě), `caravans-years` (mapa T (−51, 6) řeku nemá – T zase na
+spojení 2,−1,E na brodu (57, −13), S (56, −13), V beze změny; seed povodní 270 → 136, jehož povodně
+padnou na příjezd karavany k T v obou rocích). `market-merchants-years`, `cell-landscape`
+a `dynasty-for-village` prošly beze změny; `npm run test:slow` – pásma krajin, kostra, správce
+i zlatý otisk vsi prošly.
 
 ---
 

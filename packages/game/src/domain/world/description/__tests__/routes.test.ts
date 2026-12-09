@@ -147,8 +147,8 @@ function expectedInflow(seed: number, cell: GridCell, cache: SkeletonCache): Gri
 
 /** Soutoky uvnitř hranice nalezené skenem světa (řídké – kolem středu žádný není). */
 const CONFLUENCES: Readonly<Record<number, GridCell>> = {
-  20270101: { x: -18, y: -1 },
-  1: { x: -5, y: -24 },
+  20270101: { x: -4, y: -12 },
+  1: { x: 8, y: 9 },
 };
 
 /** Mapa uvnitř u hor, z níž řeka odtéká k průlomu (do hor). */

@@ -9,9 +9,9 @@ import { skeletonSlice } from '../skeleton/slice';
 
 // Brody na cestě výpravy mezi mapami za povodně (plán mostů, mýta a karavan – Úloha 18).
 
-/** Svět 106: mapou (0, 3) teče řeka kostry mezi východem a západem. */
+/** Svět 106: mapou (−1, 2) teče řeka kostry mezi východem a západem. */
 const WORLD = 106;
-const RIVER = { x: 0, y: 3 };
+const RIVER = { x: -1, y: 2 };
 
 /**
  * Seed počasí 1 má v roce 601 povodeň (26. 7.) – cesty k brodu v létě, bez sněhu (sníh – travel.md,

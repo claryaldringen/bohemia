@@ -74,12 +74,13 @@ přijíždějí karavany (Martin 4. 12. 2026: „Zatím a“ – Hranice světa 
 
 **Stav do 9. 12. 2026** – body 1–5 a tabulka hustot popisují odvodnění světa bez hranic (řeky
 k jihu, povodí se stropem 12 000). Od hranice po horách tečou řeky v kotlině ke 1–3 průlomům ven
-(Hranice po horách – Rozhodnutí plánu 4); nové meze povodí a šířky řek doplní měření kostry
-([plán](../superpowers/plans/2026-12-09-mountain-border.md), Úloha 8). Do té doby platí výchozí čísla
-odvodnění nad maskou (Úloha 6, návrh Clauda): řeka teče mapou s povodím aspoň 60 map, šířka
-60 → 25 m, 85 → 30 m, 120 → 35 m, 210 → 40 m, 500 → 45 m – řeka teče ≈ 11 % map uvnitř
-(10,6–11,3 % na seedech 1, 2, 3, 500 001, 20 270 101), šířky 25–40 m po 14–21 % map s řekou,
-45 m 26–34 %.
+(Hranice po horách – Rozhodnutí plánu 4). Čísla po měření kostry
+([plán](../superpowers/plans/2026-12-09-mountain-border.md), Úloha 8 – návrh Clauda; Výsledky
+měření hranice): řeka teče mapou s povodím aspoň 75 map, šířka 75 → 25 m, 97 → 30 m, 137 → 35 m,
+230 → 40 m, 500 → 45 m – řeka teče ≈ 11 % map uvnitř (10,4–11,7 % na seedech 1, 2, 3, 500 001,
+20 270 101), šířky 25–40 m po 14–20 % map s řekou, 45 m 28–34 %; rovně (vtok a výtok na protějších
+stranách) teče řeka 55–58 % map s řekou. (Výchozí čísla Úlohy 6 byla povodí 60, šířky
+60/85/120/210/500 – řeky ale tekly rovně 65–69 % map a desítky map po řádku či sloupci.)
 
 1. Každé políčko světa odtéká do jednoho ze sousedů: na jih, nebo bokem na východ či západ. Bokem
    jen k sousedovi s nižším „číslem klidu“ (hash políčka) – proto nevznikne kruh: každý krok vede
@@ -573,6 +574,15 @@ Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
    - **Výška** = nejlevnější cesta k průlomu: vstup na mapu uvnitř stojí 1 a víc podle pomalého
      šumu (údolí), na horskou mapu víc. Mapa odtéká k nejnižšímu sousedovi, takže kruh nevznikne;
      hory odtékají dovnitř kotliny, kromě okolí průlomu.
+   - **Doladění měřením** (Úloha 8, návrh Clauda 9. 12. 2026): cesta po řádcích a sloupcích map
+     táhla řeky desítky map rovně (nejdelší rovný úsek 64–95 map, rovně 65–69 % map s řekou) –
+     na mapě světa dlouhé svislé a vodorovné čáry. Proto: výška se počítá jako vzdálenost
+     vzdušnou čarou (rychlý pochod – fast marching), mapa uvnitř odtéká k nižšímu sousedovi
+     v řádku, nebo ve sloupci losem s vahou podle spádu (řeka v průměru teče po spádu a střídá
+     směry), šum údolí má mřížku otočenou o ≈ 37° (údolí nevedou po řádcích map) a cena vstupu
+     uvnitř je 1–16 (`costSpread` 16 místo 6 – řeky se v údolích slévají a netečou souběžně vedle
+     sebe). Horská mapa odtéká k nižšímu sousedovi blíž vnitřku, v soutěsce k průlomu
+     k nejnižšímu. Řeka pak teče rovně 55–58 % map s řekou, nejdelší rovný úsek 23–35 map.
    - **Povodí** = přesně počet map, které do mapy odtékají, bez stropu. Mimo vnitřek a hory nic
      neteče – řeky zpoza hor nepřitékají.
    - Řeka smí téct do všech čtyř stran (i na sever); boční odtok, pomalý sklon a strop povodí
@@ -635,6 +645,26 @@ Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
     (průlomem), stezka ven vede jen branou. Žádné nové texty.
 16. **Mapa světa (vývojový mód)** kreslí horské mapy, průlomy, obrys hranice a brány; velikost
     výkresu z obdélníku hor. Kruh zanikne.
+
+### Výsledky měření hranice
+
+`npx tsx packages/game/scripts/measure-skeleton.ts --world` (plán hranice, Úloha 8 – návrh Clauda, 9. 12. 2026). Čísla řek: povodí od 75 map, šířky 75/97/137/230/500 → 25–45 m, `costSpread` 16,
+`valleyWavelength` 12, `mountainCost` 30 (Řeky – odvodnění po políčkách; Rozhodnutí plánu 4).
+„Rovně“ = mapa, kterou řeka teče z jedné strany na protější bez přítoku; „rovný úsek“ = kolik map
+za sebou teče řeka stejným směrem. Před doladěním (Úloha 6) v závorce.
+
+| Seed       | Uvnitř / hory  | Poloměr vnitřku | Průlomy | Řeka uvnitř     | 45 m        | Rovně       | Nejdelší rovný úsek | Prameny (od hor, medián) | Brány (`mapsToNext`) | Zrušená spojení |
+| ---------- | -------------- | --------------- | ------- | --------------- | ----------- | ----------- | ------------------- | ------------------------ | -------------------- | --------------- |
+| 1          | 29 704 / 1 877 | 86–109          | 3       | 11,5 % (11,1 %) | 28 % (26 %) | 57 % (68 %) | 23 (78)             | 154 (27 map)             | 33 (1–42)            | 2 (vnitřní 1)   |
+| 2          | 31 276 / 2 042 | 86–108          | 3       | 10,4 % (11,3 %) | 34 % (31 %) | 58 % (69 %) | 28 (77)             | 164 (32 map)             | 27 (4–62)            | 0               |
+| 3          | 32 574 / 2 066 | 90–113          | 1       | 11,7 % (10,7 %) | 32 % (34 %) | 56 % (65 %) | 35 (95)             | 178 (30 map)             | 33 (0–45)            | 1 (vnitřní 1)   |
+| 500 001    | 31 401 / 1 500 | 88–112          | 3       | 10,9 % (11,3 %) | 32 % (29 %) | 55 % (68 %) | 28 (65)             | 166 (29 map)             | 29 (1–42)            | 0               |
+| 20 270 101 | 30 392 / 2 396 | 89–109          | 3       | 10,9 % (10,6 %) | 33 % (32 %) | 57 % (68 %) | 26 (64)             | 160 (26 map)             | 33 (1–40)            | 0               |
+
+Šířky 25–40 m po 14–20 % map s řekou. Prameny jsou všechny uvnitř (v horách 0 – smějí být, nejsou
+vynucené); horských map s řekou (soutěska k průlomu) 5–18. Stezka vede 8,2–8,6 % map uvnitř.
+Výpočet jednou na seed: maska 8–50 ms, odvodnění 45–170 ms (dřívější Dijkstra 13–68 ms) na
+vytíženém stroji; výřez pak ≈ 2 µs.
 
 ## Jména řek (Martin 9. 12. 2026)
 
