@@ -52,7 +52,7 @@ import {
   type TickContext,
   type TickOut,
 } from './campaign-tick';
-import type { RaidHooks, RaidHost } from './raid-host';
+import { memberStrength, type RaidHooks, type RaidHost } from './raid-host';
 
 // Nájezd – boj u vsi či s hlídkou, výsledek, kořist a zajetí (plán 2026-12-06-groups – Úloha B3:
 // přesun z `campaign.ts` beze změny chování). Funkce čtou jen `RaidHost` – část stavu tažení, kterou
@@ -206,7 +206,7 @@ function battleAttackers(s: RaidHost, field: BattleField): BattleAttacker[] {
       group,
       line: m.line,
       mounted: m.mounted,
-      strength: m.strength * m.vigor,
+      strength: memberStrength(m),
       ...(m.bowSkill !== undefined ? { bowSkill: m.bowSkill } : {}),
       health: m.health,
       pos: rankSpot(field.grid, g.pos, k),
@@ -310,7 +310,10 @@ function villageBattle(s: RaidHost, ctx: TickContext, field: BattleField): Battl
         day: s.day,
         // rozhodne správce (groups.md, řádky 52–53 – postoj vsi je zrušený): aspoň 1,5× síla
         // nepřítele → bránit se, jinak utéct – i bez varování (návrh Clauda 9. 12. 2026)
-        stance: stewardDefends(fighters, defenders.filter((d) => d.armed).length)
+        stance: stewardDefends(
+          fighters,
+          defenders.filter((d) => d.armed),
+        )
           ? 'defend'
           : 'flee',
         defenders,

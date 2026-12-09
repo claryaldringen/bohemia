@@ -78,7 +78,10 @@ export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost 
   };
 }
 
-/** Člověk výpravy pro varování – jen kde je, zda žije a zda jede na koni. */
+/**
+ * Člověk výpravy pro varování – kde je, zda žije, zda jede na koni a jeho síla do meče (na koni se
+ * svým koněm – `strengthMounted`), se kterou s ním správce vsi měří síly (`stewardDefends`).
+ */
 function memberOf(s: JourneyState, m: JourneyMember): CampaignMember {
   return {
     ref: { ...m.ref },
@@ -86,7 +89,7 @@ function memberOf(s: JourneyState, m: JourneyMember): CampaignMember {
     line: m.lord,
     mounted: m.mounted,
     forced: false,
-    strength: 0,
+    strength: m.mounted ? (m.strengthMounted ?? m.strength) : m.strength,
     health: m.health,
     vigor: 1,
     wounded: m.wounded,

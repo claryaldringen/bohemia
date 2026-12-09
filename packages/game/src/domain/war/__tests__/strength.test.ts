@@ -3,7 +3,14 @@ import { HORSES } from '../../village/rules';
 import { armsCap, trainArms, trainingCap } from '../../village/people/lord';
 import { withArmsCaps } from '../../village/people/arms-caps';
 import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
-import { armyStrength, lineManStrength, militaryExperience, villagerStrength } from '../strength';
+import {
+  armyStrength,
+  forceOf,
+  lineManStrength,
+  militaryExperience,
+  outmatches,
+  villagerStrength,
+} from '../strength';
 
 const arms = (
   bow: number,
@@ -51,6 +58,22 @@ describe('síla vesničana a vojska', () => {
     expect(armyStrength([2, 2], 0)).toBeCloseTo(4);
     expect(armyStrength([2, 2], 1)).toBeCloseTo(6);
     expect(armyStrength([2, 2], 5)).toBeCloseTo(6);
+  });
+});
+
+describe('míra síly pro rozhodnutí NPC velitele i správce (návrh Clauda 9. 12. 2026)', () => {
+  const men = (...s: number[]): { strength: number }[] => s.map((strength) => ({ strength }));
+
+  it('síla = součet sil lidí', () => {
+    expect(forceOf(men(1, 0.4, 0.4))).toBeCloseTo(1.8);
+    expect(forceOf([])).toBe(0);
+  });
+
+  it('převaha aspoň `ratio` × síla druhé strany, rovnost stačí', () => {
+    expect(outmatches(men(1.5, 1.5), men(2), 1.5)).toBe(true);
+    expect(outmatches(men(1.5, 1.4), men(2), 1.5)).toBe(false);
+    expect(outmatches(men(), men(), 1.5)).toBe(true);
+    expect(outmatches(men(), men(0.4), 1.5)).toBe(false);
   });
 });
 

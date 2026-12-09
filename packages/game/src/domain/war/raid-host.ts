@@ -1,6 +1,6 @@
 import type { Person, PersonRef } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
-import type { CampaignState } from './campaign-types';
+import type { CampaignMember, CampaignState } from './campaign-types';
 import type { Pos } from './march-grid';
 
 // Hostitel nájezdu (plán 2026-12-06-groups – Úloha B3): část stavu, nad kterou běží nájezd (`raid.ts`),
@@ -77,6 +77,11 @@ export interface RaidTaken {
 }
 
 /** Klíč zajetí jednotkou výpravy `journeyId` – `journey:<výprava>:<ves>:<osoba>`. */
+/** Síla muže hostitele v boji: síla při vyslání × čilost (mráz) – útočník v boji i pro správce vsi. */
+export function memberStrength(m: Pick<CampaignMember, 'strength' | 'vigor'>): number {
+  return m.strength * m.vigor;
+}
+
 export function captivePrisonerKey(journeyId: string, ref: PersonRef): string {
   return `journey:${journeyId}:${ref.villageId}:${ref.personId}`;
 }

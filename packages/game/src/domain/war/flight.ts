@@ -5,6 +5,7 @@ import { treeBelow, type VassalEdge } from '../vassalage/tree';
 import { nearestForestDoor } from './forest-doors';
 import type { MarchGrid, Pos } from './march-grid';
 import { WAR } from './rules-war';
+import { outmatches } from './strength';
 
 // Včasný útěk a skryté jámy (war.md – Obránci – postoje a útěk): kam, s čím a kdy se lidé vrátí,
 // kdy se skupina vzdá při přesile a s jakou pravděpodobností útočník najde zapečetěnou jámu. Čisté
@@ -96,14 +97,15 @@ export function isOverpowered(
 
 /**
  * Brání se ves (groups.md, řádek 53 – správce za nepřítomného hráče; řádek 52 – postoj vsi je
- * zrušený)? Má-li aspoň `WAR.alarm.defendRatio` × sílu nepřítele: ozbrojení muži vsi `armedMen`
- * proti útočníkům `attackers` (jezdec za dva – `attackerWeight`). Bez útočníků ano.
+ * zrušený)? Mají-li ozbrojení obránci vsi `defenders` aspoň `WAR.alarm.defendRatio` × sílu
+ * útočníků `attackers` – stejnou mírou jako NPC velitel (`outmatches`, síla v boji; návrh Clauda
+ * 9. 12. 2026). Bez útočníků ano.
  */
 export function stewardDefends(
-  attackers: readonly { mounted: boolean }[],
-  armedMen: number,
+  attackers: readonly { strength: number }[],
+  defenders: readonly { strength: number }[],
 ): boolean {
-  return armedMen + 1e-9 >= WAR.alarm.defendRatio * attackerWeight(attackers);
+  return outmatches(defenders, attackers, WAR.alarm.defendRatio);
 }
 
 /**

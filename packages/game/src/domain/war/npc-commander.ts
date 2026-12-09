@@ -14,6 +14,7 @@ import { approachStep, fastestApproach, passageOpen } from './npc-assault';
 import { dist2, inFight, nearest, orderHeard } from './orders';
 import { lootCapacity } from './raid-apply';
 import { WAR } from './rules-war';
+import { forceOf, outmatches } from './strength';
 import { hoursPerTick, TICKS_PER_SECOND } from './ticks';
 
 // NPC velitel (war.md – Velení a příprava tažení; plán 2026-11-03 – Úloha 6.12): vede tažení, když
@@ -235,18 +236,20 @@ function leaderIntents(
     if (goal && dist2(goal, near.pos) <= REGOAL_M * REGOAL_M) return [];
     return [{ kind: 'march', to: { cell: { ...s.target.cell }, pos: { ...near.pos } } }];
   }
-  const power = new Map<number, number>();
-  for (const f of foes) power.set(f.group, (power.get(f.group) ?? 0) + f.strength);
+  const groupOf = (g: number): Fighter[] => foes.filter((f) => f.group === g);
   let weakest: number | null = null;
+  let weakestForce = 0;
   for (const g of [...new Set(seen.map((f) => f.group))].sort((x, y) => x - y)) {
-    if (weakest === null || power.get(g)! < power.get(weakest)! - 1e-9) weakest = g;
+    const force = forceOf(groupOf(g));
+    if (weakest === null || force < weakestForce - 1e-9) {
+      weakest = g;
+      weakestForce = force;
+    }
   }
-  const ours = army.reduce((sum, f) => sum + f.strength, 0);
-  const strong = ours >= WAR.npc.attackRatio * power.get(weakest!)! - 1e-9;
-  const target = nearest(
-    leader.pos,
-    foes.filter((f) => f.group === weakest),
-  )!;
+  const defenders = groupOf(weakest!);
+  // stejná míra jako správce vsi (`stewardDefends`) – síla v boji (návrh Clauda 9. 12. 2026)
+  const strong = outmatches(army, defenders, WAR.npc.attackRatio);
+  const target = nearest(leader.pos, defenders)!;
   if (!field || !behindWalls(field, leader, foes)) {
     return strong
       ? [{ kind: 'strike', target: target.id }]

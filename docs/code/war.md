@@ -22,6 +22,12 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
 - `domain/war/strength.ts` – `militaryExperience` ((boj + luk) ÷ 2), `lineManStrength` (muž rodu,
   kůň přes `riderPower`), `villagerStrength` (0,4, nucený × 0,5, štěstí přes `happinessLaborFactor`),
   `armyStrength` (součet × výzbroj, pokrytí nástroji z `craftCoverage(...).tools`).
+- **Jedna míra síly pro rozhodnutí** (návrh Clauda 9. 12. 2026) – `strength.ts`: `forceOf` (součet
+  sil lidí v boji) a `outmatches(ours, theirs, ratio)` (aspoň `ratio` × síla druhé strany). Měří jí
+  NPC velitel (napadne nejslabší skupinu – `WAR.npc.attackRatio`) i správce vsi (`stewardDefends` –
+  `WAR.alarm.defendRatio`); síla útočníka je `memberStrength` (`raid-host.ts` – síla × čilost),
+  u výpravy ve varování síla do meče člena (`strengthMounted` na koni – `memberOf` v
+  `journey-alarm.ts`).
 - Soubory ve `domain/war/**` jsou v `eslint.config.mjs` mezi deterministickými (jen `det-math`).
 
 ## Válka mezi rody, ochrana, opověď (Ú6.2)
@@ -1287,8 +1293,8 @@ krok 5): žádné `VillageState.defense`, akce nastavení postoje ani přepína�
 vsi pole ztratí převodem `defense-stance-dropped` (`withoutDefenseStance`, konec `VILLAGE_MIGRATIONS`
 – nahrazuje i dřívější `stance-surrender`). `DefenseStance` (`defend` | `flee`, `stance.ts`) je teď
 rozhodnutí správce při otevření boje: `villageBattle` (`raid.ts`) volá `planDefense` se `stance`
-podle `stewardDefends` (ozbrojení obránci vsi i hosté proti útočníkům na mapě, jezdec za dva –
-aspoň `WAR.alarm.defendRatio` 1,5× → `defend`, jinak `flee`) – s varováním i bez něj (návrh Clauda 9. 12. 2026). `defend`: ozbrojení muži se brání u domů, neozbrojení jdou do nejbližšího lesa
+podle `stewardDefends` (síla ozbrojených obránců vsi i hostů proti síle útočníků na mapě – míra NPC
+velitele `outmatches`; aspoň `WAR.alarm.defendRatio` 1,5× → `defend`, jinak `flee`) – s varováním i bez něj (návrh Clauda 9. 12. 2026). `defend`: ozbrojení muži se brání u domů, neozbrojení jdou do nejbližšího lesa
 (bez lesa zůstanou bránit dům); dobytek jde do lesa s každým, kdo tam utekl (`forestCarry` – i při
 obraně, návrh Clauda 9. 12. 2026). Čísla útěku: `WAR.flight` (25 / 10 kg, děti od 7 let, návrat za
 1 den), `WAR.surrenderRatio`, `WAR.pitFoundChance`.
@@ -1438,8 +1444,8 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   který umí jezdit a má jezdeckého koně – jeho kůň (`Horse.riderId`), samec od 3 let, ves ne po
   termínu kování (`isUnshod`); `RefugeOptionsInput.messengerId` = výběr hráče. `stewardAlarmChoice`
   (groups.md, řádek 53 – postoj vsi správce nečte, řádek 52): ves aspoň 1,5× silnější
-  (`stewardDefends` – ozbrojení muži vsi proti nepříteli, jezdec za dva, `WAR.alarm.defendRatio`;
-  míra síly návrh Clauda) – bez posla, do lesa jen neozbrojení s celým stádem (`unarmedOnly`, `flightLoad` s `who`); slabší – posel,
+  (`stewardDefends` – síla ozbrojených mužů vsi proti síle nepřítele, `WAR.alarm.defendRatio`;
+  míra NPC velitele `outmatches` – Síla) – bez posla, do lesa jen neozbrojení s celým stádem (`unarmedOnly`, `flightLoad` s `who`); slabší – posel,
   jde-li, a bez vlastního útočiště `all` → `forest` → nic (`people` volí jen hráč); s vlastním
   útočištěm nikdo neutíká.
 - **Posel z vsi (Ú5).** Pohyb po mapách `domain/war/movement.ts` (`Mover`,
@@ -1689,7 +1695,8 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   pak `decided = 'steward'` (správce na volbu jen naváže – posla ani skupinu podruhé nepošle; worker
   proto obnovuje přítomnost i po volbě hráče – Úloha 6). Pravidlo
   správce: `refugeOptions` ze stavu bez toho, co tažení dnes odvedlo, síla (`stewardDefends` –
-  ozbrojení muži `defenderRoster` proti živým lidem nepřítele na mapě vsi, nikdo tam – všem; `enemyOf`),
+  ozbrojení muži `defenderRoster` proti živým lidem nepřítele na mapě vsi, nikdo tam – všem; `enemyOf`
+  – `memberStrength`),
   vlastní útočiště `refugeHostOf` (hotové opevnění s plochou) → `stewardAlarmChoice` →
   `sendMessenger(…, { by: 'steward' })` (`messengerOf` bez volby – vesničan pěšky, bez vesničana muž
   rodu, na koni umí-li jezdit; Martin „Ano“), pak `departFlight(…, { by: 'steward', unarmedOnly? })`
@@ -2019,8 +2026,9 @@ Rozpad). Čísla `WAR.npc` (`attackRatio` 1,5, `lostShare` 0,5) a `WAR.absentLea
   Pochod: skupiny, které hráč poslal jinam, pošle k cíli (`march`); trasa je pochod Ú6.4
   (nejkratší průchozí cesta, potoky po brodech). Nájezd: `npcLeader` (velitel, dokud bojuje i prolamuje,
   jinak zástupce) – drží napadeného, dokud bojuje; jinak skupiny domů obránců v dohledu (150 m od
-  kteréhokoli útočníka) poměří součtem sil obránců (bez násobku – 8. 11. 2026); nejslabší napadne
-  (`strike` na nejbližšího jejího muže), má-li vojsko aspoň 1,5 × její sílu, jinak se obrátí
+  kteréhokoli útočníka) poměří součtem sil obránců (bez násobku – 8. 11. 2026; `forceOf`); nejslabší
+  napadne (`strike` na nejbližšího jejího muže), má-li vojsko aspoň 1,5 × její sílu (`outmatches` –
+  stejná míra jako správce vsi), jinak se obrátí
   (`turn-back { reason: 'order' }`). Stojí-li všichni obránci uvnitř obvodu opevnění, ve kterém
   velitel není (`behindWalls` – `fortsContaining` nad opevněním bojiště), napadne jen se silou
   a postupem přes hradbu nejvýš `WAR.npc.maxAssaultHours` (24 h – NPC velitel u hradby níž),

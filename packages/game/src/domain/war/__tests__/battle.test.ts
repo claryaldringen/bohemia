@@ -625,13 +625,17 @@ describe('boj v tažení (war.md – Pro implementaci – determinismus)', () =>
       surface: new Uint8Array(meadow.surface.length).fill(SURFACE_CODES.forest),
     };
     const layer = packObstacles([], forest.size, forest.cellSizeM);
-    // les je všude – slabá ves by do něj utekla; 56 mužů má 1,5× sílu 36 útočníků (jezdec za
-    // dva) a brání se (groups.md, řádek 53)
-    const extra = Array.from({ length: 51 }, (_, k) =>
-      kin({ id: 10 + k, age: 25, sex: 'male', home: 1 }, SUMMER),
-    );
+    // les je všude – slabá ves by do něj utekla; s 51 muži rodu (síla 3) v domě 3 daleko od cesty
+    // má aspoň 1,5× sílu 36 útočníků (72) a brání se (groups.md, řádek 53; `stewardDefends` – míra
+    // NPC velitele); NPC velitel napadne domy 1 a 2 u cesty – jejich muže přesílí
+    const extra = Array.from({ length: 51 }, (_, k) => ({
+      ...kin({ id: 10 + k, age: 25, sex: 'male', home: 3 }, SUMMER),
+      line: true as const,
+      arms: { bow: 100, combat: 100, riding: 0 },
+    }));
     const home = {
       ...knezice,
+      dwellings: [...knezice.dwellings, house(3, -600, 30)],
       people: [...knezice.people, ...extra],
       roads: {
         nextId: 3,

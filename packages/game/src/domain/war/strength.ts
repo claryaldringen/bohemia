@@ -48,3 +48,26 @@ export function armyStrength(members: readonly number[], smithCoverage: number):
   const sum = members.reduce((a, b) => a + b, 0);
   return sum * (1 + (WAR.strength.smithMax - 1) * coverage);
 }
+
+/**
+ * Síla lidí v boji – součet jejich sil (`fightStrength`, `lineManStrength` s koněm, útočník
+ * × čilost – `Fighter.strength`). Jedna míra pro rozhodnutí NPC velitele i správce vsi (`outmatches`).
+ */
+export function forceOf(men: readonly { strength: number }[]): number {
+  let sum = 0;
+  for (const m of men) sum += m.strength;
+  return sum;
+}
+
+/**
+ * Má strana `ours` aspoň `ratio` × sílu strany `theirs` (`forceOf`)? Měří tak NPC velitel (napadne
+ * nejslabší skupinu – `WAR.npc.attackRatio`) i správce vsi (brání se – `WAR.alarm.defendRatio`;
+ * návrh Clauda 9. 12. 2026: dřív správce počítal muže, ve hře to nedává smysl).
+ */
+export function outmatches(
+  ours: readonly { strength: number }[],
+  theirs: readonly { strength: number }[],
+  ratio: number,
+): boolean {
+  return forceOf(ours) >= ratio * forceOf(theirs) - 1e-9;
+}

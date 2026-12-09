@@ -624,6 +624,9 @@ nerozhodl (návrh Clauda):
     (ženy, děti, staří) jdou do nejbližšího hustého lesa **i s dobytkem** – pasák je nejbližší člověk
     (řádky 47–48), dobytek do lesa smí (řádek 46); bez lesa zůstanou doma a brání svůj dům. Platí při
     varování (útěk správce) i při otevření boje.
+18. **Jedna míra síly** (návrh Clauda 9. 12. 2026): správce měří síly vsi a nepřítele stejně jako
+    NPC velitel – součtem síly lidí v boji (muž rodu podle zkušenosti a koně, vesničan 0,4), ne
+    počtem mužů.
 
 Pobít / Odvést / Nechat u kořisti nájezdu (řádek 10) i karavany (Rozhodnutí plánu – Kupci se brání)
 nahrazuje řádek 40: vzdaní jsou zajatci.

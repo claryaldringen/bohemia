@@ -14,7 +14,7 @@ import type { AlarmVillage } from './alarm-types';
 import { gridOf, MissingData, sameCell } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
 import type { CampaignPlace } from './campaign-types';
-import type { RaidHost } from './raid-host';
+import { memberStrength, type RaidHost } from './raid-host';
 import { alarmTaken, departFlight, withoutTaken } from './evacuation';
 import { defenderRoster } from './defenders';
 import { stewardDefends } from './flight';
@@ -199,7 +199,7 @@ function stateOf(s: RaidHost, villageId: string, ctx: TickContext): VillageState
 /**
  * Pravidlo správce za ves (groups.md, řádek 53), rozhoduje-li za ni správce (`deciderOf`; ves, kde
  * už volil hráč, jen dokud jsou lidé doma – `playerLeft`): co ves může (`refugeOptions` – stav bez
- * toho, co tažení dnes odvedlo), síla (ozbrojení muži vsi proti nepříteli – `stewardDefends`)
+ * toho, co tažení dnes odvedlo), síla (ozbrojení obránci vsi proti nepříteli – `stewardDefends`)
  * a vlastní útočiště (`refugeHostOf` – hotové opevnění s plochou) → `stewardAlarmChoice`; posel vyběhne první, skupina odejde bez něj (`departFlight` volbu ověří
  * znovu). Na volbu hráče jen naváže – posla ani skupinu podruhé nepošle. `decided` = správce,
  * i když nic nešlo. 'ask' – dotaz na přítomnost (`askedTick`).
@@ -217,7 +217,7 @@ function decideVillage(
   if (waitedForPlayer(v) && !armyThreatens(s, v)) return;
   const { options, home, village, landscape } = alarmChoices(s, v, tick, ctx);
   const ownRefuge = refugeHostOf(v.villageId, home, landscape, village.cell, s.day) !== null;
-  const armed = defenderRoster(home, s.day).filter((d) => d.armed).length;
+  const armed = defenderRoster(home, s.day).filter((d) => d.armed);
   const strong = stewardDefends(enemyOf(s, v), armed);
   const choice = stewardAlarmChoice(options, strong, ownRefuge);
   if (choice.messenger) sendMessenger(s, v.villageId, ctx, out, { by: 'steward' });
@@ -232,14 +232,15 @@ function decideVillage(
 
 /**
  * Nepřítel, se kterým správce vsi `v` měří síly (groups.md, řádek 53): živí lidé hostitele na mapě
- * vsi; nikdo tam nestojí (ves varoval posel) – všichni živí (návrh Clauda).
+ * vsi; nikdo tam nestojí (ves varoval posel) – všichni živí (návrh Clauda). Síla jako v boji
+ * (`memberStrength`).
  */
-function enemyOf(s: RaidHost, v: AlarmVillage): { mounted: boolean }[] {
+function enemyOf(s: RaidHost, v: AlarmVillage): { strength: number }[] {
   const cell = alarmCellOf(v);
   const active = s.members.filter((m) => m.status === 'active');
   const onMap = new Set(s.groups.filter((g) => sameCell(g.cell, cell)).map((g) => g.id));
   const here = active.filter((m) => onMap.has(m.group));
-  return here.length > 0 ? here : active;
+  return (here.length > 0 ? here : active).map((m) => ({ strength: memberStrength(m) }));
 }
 
 /**
