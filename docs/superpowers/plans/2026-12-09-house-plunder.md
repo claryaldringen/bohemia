@@ -320,7 +320,7 @@ export function loadPile(s: JourneyState, pile: JourneyPile, groups: readonly nu
 export function reportPlunder(s: JourneyState, job: JourneyPlunder, out: TickOut): void;
 ```
 
-- [ ] **Step 1: Testy `journey-plunder.test.ts`**
+- [x] **Step 1: Testy `journey-plunder.test.ts`**
   - `muži nosí po cestách`: 4 muži u dveří, dům 400 kg zrna, cesta 10 m, krok 0,35 m/takt → za takt vynesou `4 × 25 × 0,35 ÷ 20` kg; `stock` ubývá, `pile.food` roste.
   - `vcelku = po kouscích`: 1 × 40 taktů = 40 × 1 = 8 × 5 – stejné `out`, `piles`, události.
   - `ranění, zajatci a muži v boji nenosí`; `ženy nenosí` (jen `line` nebo muž vesničan – `female` ne).
@@ -329,14 +329,48 @@ export function reportPlunder(s: JourneyState, job: JourneyPlunder, out: TickOut
   - `dům mezitím shořel / zbořen`: plenění skončí, hromada zůstane, útok skončí (`endAttack`).
   - `nedostupný dům` (řeka bez brodu mezi hloučkem a dveřmi): `plunderStep` se nevolá – Úloha 7 (zatím útok skončí).
   - `keptGrain` sníží zrno domu.
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/journey-plunder.test.ts` – FAIL.
-- [ ] **Step 3:** Implementace podle Rozhodnutí plánu 6–7; podíl potravin ve vynášeném = poměr `stock`; kg taktu omezit zbytkem.
-- [ ] **Step 4:** Testy `domain/war` – PASS (i `journey-burn.test.ts` – dosavadní zapálení bez plenění v testech postavit s prázdným domem nebo starým bodem).
-- [ ] **Step 5:** `docs/code/journey.md` – nová sekce „Plenění domu (plán 2026-12-09-house-plunder – Úloha 5 – `journey-plunder.ts`)“; commit `feat(game): muži vyplení dům a pak ho zapálí`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/journey-plunder.test.ts` – FAIL.
+- [x] **Step 3:** Implementace podle Rozhodnutí plánu 6–7; podíl potravin ve vynášeném = poměr `stock`; kg taktu omezit zbytkem.
+- [x] **Step 4:** Testy `domain/war` – PASS (i `journey-burn.test.ts` – dosavadní zapálení bez plenění v testech postavit s prázdným domem nebo starým bodem).
+- [x] **Step 5:** `docs/code/journey.md` – nová sekce „Plenění domu (plán 2026-12-09-house-plunder – Úloha 5 – `journey-plunder.ts`)“; commit `feat(game): muži vyplení dům a pak ho zapálí`.
+
+Hotovo – odchylky:
+
+- **Bez nošení po cestách** – Martin 9. 12. 2026: „Podle mě se tím vynášením z domu moc zabýváš
+  a zbytečně za tím hledáš nějakou složitou logiku“. Rozhodnutí plánu 6 v té podobě neplatí: žádné
+  kg za takt ani doba chůze, chození dovnitř a ven bude jen animace scény (Úloha 10). Vypleněno je
+  v taktu, kdy u domu stojí první muž skupiny (do `WAR.burn.reachM` od středu, živý, nezraněný, ne
+  zajatec, skupina nebojuje – ani napadená `engaged`).
+- **Bez hromady** – Martin 9. 12. 2026: „Ať nedělají hromadu před domem, ale pokud mají vozy
+  s místem, ať to nosí rovnou na vozy a 25kg ať si každý nechá u sebe. Co nepoberou, nechají
+  v domě.“ `JourneyPlunder`, `JourneyPile`, `JourneyState.plunders` / `piles`, `reportPlunder`
+  ani `loadPile` nejsou; událost `pile-back` a `applyPileBack` (Úloha 3) smazané. `plunderHouse`
+  (`journey-plunder.ts`): lidé hloučků u domu (`plunderersIn`) a jejich vozy naloží ze zásob domu
+  (`houseStock` bez osiva a bez `keptGrain`) jako kořist nájezdu (`loadFood` – `roomOf`, pak
+  `CARTS.loadKg`, skladba do `lootFood`); `house-plunder` nese jen odnesené (nic – bez události).
+- **Požár se zbytkem místo `plundered`** – `building-fire.left` (co v domě zůstalo: zásoby domu
+  i s osivem − odnesené) místo `plundered: true`; `igniteDwelling(state, day, dwellingId, left?)`,
+  stav `disasters.arson.left?: { dwellingId, food }[]` místo `arson.plundered`; `burnDown` spálí
+  u vypleněného domu přesně zbytek × min(1, poškození) (`leftLoss`), nejvýš co ves má, a podíl
+  podle obyvatel u něj nepočítá. Prázdný dům má `left` nulové. Starší zapalování bez nájezdu dál
+  bez `left` (podíl podle obyvatel). `plundered` ani `arson.plundered` nikdo dřív neposílal –
+  převod netřeba.
+- **`partyStepM` / `journey-pace.ts`, export `carriers`** – nepotřeba (bez cest); z `journey-raid.ts`
+  je exportovaný jen `roomOf`. `houseReachable` (`marchReachable`) je připravený pro Úlohy 7–8,
+  zatím ho nic nevolá – nedostupný dům dnes ukončí útok (`menAtSite`).
+- **Testy** – `journey-plunder.test.ts` podle nového pravidla (naložit, kolik unesou – muži, vůz,
+  osivo a odnesené při útěku zůstanou a shoří, prázdný dům, ranění, zajatci a napadená skupina,
+  dojití k domu a vcelku = po kouscích 1 × 80 = 80 × 1 = 16 × 5, zaniklý dům); `journey-burn.test.ts`
+  (prázdný dům – `left` nulové), `journey-raid.test.ts` (dům vyplení a zapálí se zbytkem),
+  `fire.test.ts` (zbytek shoří přesně, nejvýš co ves má; událost s `left` idempotentní),
+  `plunder-apply.test.ts` bez hromady. Design `disasters.md` (Co shoří)
+  upravený na nové pravidlo; `war.md` a `groups.md` upravené zvlášť.
 
 ---
 
 ### Úloha 6: Hromada – naložit později a návrat vsi
+
+**Odpadá – Martin 9. 12. 2026 (bez hromady).**
 
 **Files:**
 

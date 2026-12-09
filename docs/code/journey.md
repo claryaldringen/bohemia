@@ -2115,14 +2115,33 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   `villageTargetOf` – přiblížení k domu, nový nájezd `openRaidAt`, nebo přidání k běžícímu
   `joinRaid`); v nájezdu bojuje, po vyhraném boji cíl dům zůstane s `raided` (`finishRaid`), po
   prohraném jde domů. Pak společné přiblížení s mostem (`journey-site.ts` – `menAtSite`, `atSite`):
-  hloučky jdou ke stavbě; je-li do `WAR.burn.reachM` od středu aspoň jeden muž živý a nezraněný,
-  stavbu v tomtéž taktu zapálí (`light`) – nic nenosí, žádná doba práce (plenění vloží Úloha 5).
-  Hlouček, který došel pohybem taktu, zapálí v příštím taktu (útoky jdou před pohybem). Zapálení =
+  hloučky jdou ke stavbě; je-li do `WAR.burn.reachM` od středu aspoň jeden muž živý a nezraněný
+  (po nájezdu ne zajatec a skupina nebojuje – `engaged`), v tomtéž taktu dům vyplení (Plenění domu
+  níž) a zapálí (`light`) – žádná doba práce. Hlouček, který došel pohybem taktu, plení a zapálí
+  v příštím taktu (útoky jdou před pohybem). Zapálení =
   záznam v `JourneyState.burns` (`JourneyBurn` – `litDay`) a `building-fire` vsi na následující den
-  (útok rodu vsi už nepočítá – válku začal nájezd); útok skončí. Stavba, která nestojí, nebo už
+  s `left` – co v domě zůstalo (útok rodu vsi už nepočítá – válku začal nájezd); útok skončí. Stavba, která nestojí, nebo už
   zapálená – útok skončí. Starší bod může nést rozdělanou práci zapálení (bez `litDay`, s prací
-  a slámou ze stohu z doby do 9. 12. 2026): první muž u stavby ji zapálí bez nájezdu, práce a sláma
-  se nepoužijí, válka se znovu nepočítá.
+  a slámou ze stohu z doby do 9. 12. 2026): první muž u stavby ji zapálí bez nájezdu a bez plenění
+  (`building-fire` bez `left` – požár podle obyvatel), práce a sláma se nepoužijí, válka se znovu
+  nepočítá.
+- **Plenění domu** (plán 2026-12-09-house-plunder – Úloha 5 – `journey-plunder.ts`; groups.md,
+  řádky 61–64; Martin 9. 12. 2026: „Podle mě se tím vynášením z domu moc zabýváš a zbytečně za tím
+  hledáš nějakou složitou logiku“ a „Ať nedělají hromadu před domem, ale pokud mají vozy s místem, ať
+  to nosí rovnou na vozy a 25kg ať si každý nechá u sebe. Co nepoberou, nechají v domě.“) – žádné
+  nošení po cestách, hromada ani doba práce; chození dovnitř a ven bude jen animace scény.
+  `plunderHouse` v taktu, kdy muž po nájezdu stojí u domu: zásoby domu `houseStock` (ke dni
+  výpravy, bez zrna odneseného při útěku – `JourneyState.keptGrain`; k naložení i bez osiva
+  `withoutSeed`) naloží lidé hloučků u domu (`plunderersIn` – živí, nezranění, ne zajatci) a vozy
+  těch hloučků – `loadFood` jako kořist nájezdu (`takeSpoils`): každý do `roomOf` (`WAR.carryKg.man`
+  bez jídla a kořisti, kterou nese) u sebe, zbytek na vozy do `CARTS.loadKg` bez jídla a kořisti,
+  všechny potraviny poměrně, skladba do `lootFood` (domů jde jako kořist – `lootHome`). Ves dostane
+  `house-plunder` s odneseným na následující den (nic – žádná událost; `plunder-apply.ts` – war.md,
+  Výsledky nájezdu); `building-fire.left` = zásoby domu i s osivem − odnesené – požár spálí přesně
+  to, ne podíl podle obyvatel znovu (`igniteDwelling`, `village-disasters.md`). Prázdný dům (nikdo
+  v něm nebydlí, ves bez zásob) – nic se nenaloží, `left` nulové. `houseReachable` (`marchReachable`
+  ke dveřím) zatím nic nevolá – dům za vodou a za hradbou řeší zápalné šípy (Úlohy 7 a 8); dnes
+  skupina, která k domu nedojde, útok skončí (`menAtSite`).
 - **Okamžitá viditelnost** (`journey-site.ts` – `journeyWrecks`, `seenWithWrecks`) – přeseknutý
   most (`bridgeCuts` `fell`) a zapálené obydlí (`burns` `litDay`, do dne po zapálení) se ve vsi
   projeví až událostí další den; pohled je bere hned: znalost mapy výpravy (`seenOnMaps`
@@ -2142,7 +2161,9 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   zbytky pilot, obydlí hoří ode dne zapálení (požár z kroniky vsi má přednost). Kronika
   „Nepřítel zapálil dům. Požár – …“ a upozornění `arson` „Nepřítel zapálil dům“.
 - **Testy** – `journey-burn.test.ts` (došky, stoh, bez paliva, nestojící stavba, střechy, palivo
-  podle lesa, okamžitá viditelnost), `expedition-bridge.test.ts` (Útok na stavbu), `fire.test.ts`
+  podle lesa, okamžitá viditelnost), `journey-plunder.test.ts` (naložit kolik unesou – muži, vůz,
+  osivo a odnesené při útěku zůstanou, prázdný dům, ranění, zajatci a napadená skupina, vcelku = po
+  kouscích, zaniklý dům), `expedition-bridge.test.ts` (Útok na stavbu), `fire.test.ts`
   (zapálení nepřítelem), web `journey-wrecks.test.ts`, `journey-riders.test.ts`,
   `journey-orders.test.ts`, `expedition-input.test.ts`, `village-notices.test.ts`; e2e
   `building-burn.spec.ts` (práci zrychlí zápisem `burns[].done` jako `bridge-attack.spec.ts` –

@@ -329,7 +329,8 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
   2026, dřív ÷ počet obydlí): volné zrno (`looseGrainKg`, zrno v jamách přečká), luštěniny, maso,
   sýr a víno ubydou o součet podílů hořících domů (`houseShares` – `docs/code/village-core.md`,
   zásoby domu; počítá se před zřícením, obyvatelé ještě bydlí doma) × min(1, poškození)
-  (`houseLoss`); vypleněný dům (`disasters.arson.plundered`) shoří bez zásob. Kronika `fire` nese
+  (`houseLoss`); vypleněný dům (`disasters.arson.left`) shoří s tím, co v něm zůstalo (`leftLoss`
+  – přesně zbytek × min(1, poškození), ne podíl podle obyvatel; nejvýš co ves má). Kronika `fire` nese
   i `lostLegumesKg` a `lostWineL` (jen nad 0). Seno ubude o podíl shořelých staveb ze všech
   obydlí jako dřív (stohy, níž); shořelá kovárna odnese podíl uhlí, hřiven a houby, hrnčířství podíl keramiky
   (`burnWorkshopStocks`, podíl = 1 ÷ počet dílen řemesla; milíř stojí venku, uhlíř o nic nepřijde).
@@ -346,16 +347,19 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
   (5 m ≈ 70 %, 10 m ≈ 40 %, 15 m nic), řetěz, strom a sad půlí, hašení, zásoby a jámy, lidé,
   ochrana 5 let, ves bez počasí, dopočet po kouscích, zásoby dílen, ruina a nový dům hráče,
   365 dní po požáru bez výjimky, nezávislý los dvojice; zásoby domu podle obyvatel (dvorec maso
-  a víno, chalupa obilí), vypleněný dům bez zásob, přeskok na souseda s jeho podílem;
+  a víno, chalupa obilí), vypleněný dům se zbytkem (prázdný – nic, zbytek přesně, nejvýš co ves
+  má), přeskok na souseda s jeho podílem;
   `house-stores.test.ts` – podíly a zásoby domu.
 
 ### Zapálení nepřítelem (groups.md – Rozhodnutí Martina 34)
 
 - **Událost** `building-fire` (`inbox.ts`; výprava – `journey-burn.ts`) → `igniteDwelling(state,
-day, dwellingId, plundered)`: zapíše `disasters.arson` (`{ day, dwellingIds, plundered? }`); došky
-  muži zapálí hned, nic ze vsi neberou. `plundered: true` (dům napřed vyplenili – groups.md, řádky
-  59 a 64) přidá obydlí do `arson.plundered` – `burnDown` mu zásoby nepočítá (ves o ně přišla
-  plením), soused, na kterého oheň přeskočí, shoří se svým podílem. Starší událost (do 9. 12. 2026) může nést slámu a seno nanesené ke srubu – nepoužije
+day, dwellingId, left)`: zapíše `disasters.arson` (`{ day, dwellingIds, left? }`); došky muži
+  zapálí hned. `left` (dům napřed vyplenili – groups.md, řádky 59 a 64; plán
+  2026-12-09-house-plunder – Úloha 5; Martin 9. 12. 2026: „Co nepoberou, nechají v domě.“) – co
+  v domě po plenění zůstalo (kg, víno l, i osivo domu) – přidá `{ dwellingId, food }` do
+  `arson.left`: `burnDown` mu spálí přesně to (`leftLoss`), ne podíl podle obyvatel (odnesené ves
+  ztratila událostí `house-plunder`), soused, na kterého oheň přeskočí, shoří se svým podílem. Starší událost (do 9. 12. 2026) může nést slámu a seno nanesené ke srubu – nepoužije
   se, stoh zůstane. Idempotentní pro týž den a obydlí.
 - **Požár** – `fireDay` téhož dne (`arsonToday`) jede jako vynucený: přebije los, ochranu nové vsi
   i ves bez počasí; další zapálená obydlí téhož dne šíří oheň také (`spreadFire` od každého).

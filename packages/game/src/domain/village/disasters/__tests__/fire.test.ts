@@ -71,6 +71,9 @@ function jumpRate(dwellings: Dwelling[]): number {
   return hits / runs;
 }
 
+/** Vypleněný dům, ve kterém nic nezůstalo. */
+const NOTHING = { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0, wineL: 0 };
+
 describe('šance stavby', () => {
   const MID_JAN = 1;
   it('kovárna, milíř a pec ×3, zemnice ×½, zima ×1,5', () => {
@@ -349,7 +352,7 @@ describe('zásoby domu podle obyvatel (groups.md, řádek 61)', () => {
     expect(state.storesKg).toBeCloseTo(6000 * (1 - share.grainKg), 6);
   });
 
-  it('vypleněný dům shoří bez zásob, soused, na kterého oheň přeskočí, se svým podílem', () => {
+  it('vypleněný prázdný dům shoří bez zásob, soused, na kterého oheň přeskočí, se svým podílem', () => {
     const state = manorVillage();
     // chalupa 4 těsně u chalupy 2 – přeskok s jistotou (rozestup 0 m, bez hašení)
     const neighbour = beside(state.dwellings[1]!, 4, 0);
@@ -368,7 +371,7 @@ describe('zásoby domu podle obyvatel (groups.md, řádek 61)', () => {
       day++;
     }
     const withDay = houseShares(state, day);
-    igniteDwelling(state, day, 2, true);
+    igniteDwelling(state, day, 2, NOTHING);
     const [event] = fireDay(state, day, null, null, 0);
     expect(event).toMatchObject({ arson: true, burnedDwellingIds: [2, 4] });
     expect(state.storesKg).toBeCloseTo(6000 * (1 - withDay.get(4)!.grainKg), 6);
@@ -376,28 +379,47 @@ describe('zásoby domu podle obyvatel (groups.md, řádek 61)', () => {
     expect(shares.get(2)!.grainKg).toBeGreaterThan(0);
   });
 
-  it('vypleněný dům bez souseda: zásoby vsi zůstanou celé', () => {
+  it('vypleněný prázdný dům bez souseda: zásoby vsi zůstanou celé', () => {
     const state = manorVillage();
-    igniteDwelling(state, DAY, 2, true);
+    igniteDwelling(state, DAY, 2, NOTHING);
     const [event] = fireDay(state, DAY, null, null, 0);
     expect(event).toMatchObject({ arson: true, burnedDwellingIds: [2], lostGrainKg: 0 });
     expect(state.storesKg).toBe(6000);
     expect(state.meatKg).toBe(2);
     expect(state.wineL).toBe(30);
-    expect(state.disasters?.arson).toEqual({ day: DAY, dwellingIds: [2], plundered: [2] });
+    expect(state.disasters?.arson).toEqual({
+      day: DAY,
+      dwellingIds: [2],
+      left: [{ dwellingId: 2, food: NOTHING }],
+    });
   });
 
-  it('událost building-fire s plundered dojde do požáru; idempotentní', () => {
+  it('co ve vypleněném domě zůstalo, shoří přesně – ne podíl podle obyvatel', () => {
     const state = manorVillage();
-    const body: VillageEventBody = {
-      kind: 'building-fire',
-      journeyId: 'j1',
-      dwellingId: 3,
-      plundered: true,
-    };
+    igniteDwelling(state, DAY, 2, { ...NOTHING, grainKg: 120, meatKg: 1.5, wineL: 4 });
+    const [event] = fireDay(state, DAY, null, null, 0);
+    expect(event).toMatchObject({ arson: true, burnedDwellingIds: [2], lostGrainKg: 120 });
+    expect(state.storesKg).toBeCloseTo(6000 - 120, 9);
+    expect(state.meatKg).toBeCloseTo(0.5, 9);
+    expect(state.wineL).toBeCloseTo(26, 9);
+    // víc, než ves má, neshoří
+    const poor = manorVillage();
+    igniteDwelling(poor, DAY, 2, { ...NOTHING, grainKg: 1e6 });
+    fireDay(poor, DAY, null, null, 0);
+    expect(poor.storesKg).toBe(0);
+  });
+
+  it('událost building-fire se zbytkem (left) dojde do požáru; idempotentní', () => {
+    const state = manorVillage();
+    const left = { ...NOTHING, grainKg: 40 };
+    const body: VillageEventBody = { kind: 'building-fire', journeyId: 'j1', dwellingId: 3, left };
     const event = { id: 'e1', villageId: 'v', day: DAY, seq: 1, body };
     applyInboxDay(state, DAY, [event, { ...event, id: 'e2', seq: 2 }]);
-    expect(state.disasters?.arson).toEqual({ day: DAY, dwellingIds: [3], plundered: [3] });
+    expect(state.disasters?.arson).toEqual({
+      day: DAY,
+      dwellingIds: [3],
+      left: [{ dwellingId: 3, food: left }],
+    });
   });
 });
 

@@ -3,7 +3,7 @@ import type { HouseStock } from '../../village/core/house-stores';
 import { applyInboxDay, type VillageEvent } from '../../village/core/inbox';
 import type { GrainPit, VillageState } from '../../village/types';
 import { DAY, dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
-import { applyHousePlunder, applyPileBack } from '../plunder-apply';
+import { applyHousePlunder } from '../plunder-apply';
 import { applyCampaignReturn, lootTotals, noLoot, sumLoot } from '../raid-apply';
 
 // Vyplenění domu a hromada zpět ve vsi (groups.md – řádky 61 a 64, Útok na dům – rozhodnutí plánu
@@ -123,32 +123,6 @@ describe('vyplenění domu (applyHousePlunder)', () => {
     expect(
       applyHousePlunder(v, DAY + 1, { journeyId: 'j1', dwellingId: 1, food: food({}) }),
     ).toEqual([]);
-  });
-});
-
-describe('hromada zpět (applyPileBack)', () => {
-  it('pile-back přičte i víno', () => {
-    const v = village([kin({ id: 1, age: 30, sex: 'male', home: 1 })], [dwelling(1)], {
-      storesKg: 100,
-    });
-    const chronicle = applyInboxDay(v, DAY + 1, [
-      event(1, {
-        kind: 'pile-back',
-        journeyId: 'j1',
-        dwellingId: 1,
-        food: food({ grainKg: 50, legumesKg: 3, meatKg: 4, cheeseKg: 2, wineL: 6 }),
-      }),
-    ]);
-    expect(chronicle).toEqual([]);
-    expect(v.storesKg).toBeCloseTo(150, 9);
-    expect([v.legumesKg, v.meatKg, v.cheeseKg, v.wineL]).toEqual([3, 4, 2, 6]);
-  });
-
-  it('záporné ani prázdné nic nezmění', () => {
-    const v = stocked();
-    applyPileBack(v, DAY + 1, { journeyId: 'j1', dwellingId: 1, food: food({ grainKg: -5 }) });
-    expect(v.storesKg).toBe(500);
-    expect(v.wineL).toBe(12);
   });
 });
 

@@ -364,11 +364,21 @@ describe('Útok na dům je nájezd (groups.md – řádek 58; plán 2026-12-09-h
     expect(won.state.keptGrain).toEqual({ knezice: 0 });
   });
 
-  it('pak dům zapálí (zatím bez plenění) – útok skončí, válka se nepočítá znovu', () => {
+  it('pak dům vyplení a zapálí – útok skončí, válka se nepočítá znovu', () => {
     const lit = stepWhile(won.state, [BURN], (s) => s.burns === undefined, 400);
-    expect(bodies(lit, 'knezice', 'building-fire')).toEqual([
-      { kind: 'building-fire', journeyId: 'j1', dwellingId: 1 },
+    // co muži unesli ze zásob domu (Úloha 5), ves ztratí
+    expect(bodies(lit, 'knezice', 'house-plunder')).toEqual([
+      expect.objectContaining({ kind: 'house-plunder', journeyId: 'j1', dwellingId: 1 }),
     ]);
+    // co nepobrali, zůstalo v domě a shoří s ním
+    const [fire] = bodies(lit, 'knezice', 'building-fire');
+    expect(fire).toEqual({
+      kind: 'building-fire',
+      journeyId: 'j1',
+      dwellingId: 1,
+      left: expect.objectContaining({ grainKg: expect.any(Number) }),
+    });
+    expect(fire!.kind === 'building-fire' && fire!.left!.grainKg).toBeGreaterThan(0);
     expect(lit.attacks).toEqual([]);
     expect(lit.state.parties[0]!.attack).toBeUndefined();
   });

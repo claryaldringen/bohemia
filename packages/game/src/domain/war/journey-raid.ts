@@ -560,7 +560,8 @@ function capacityOf(s: JourneyState, raid: JourneyRaid): number {
   return kg;
 }
 
-const roomOf = (m: JourneyMember): number =>
+/** Kolik kořisti člověk `m` ještě unese (`WAR.carryKg.man` bez jídla a kořisti, kterou nese). */
+export const roomOf = (m: JourneyMember): number =>
   Math.max(0, WAR.carryKg.man - (m.foodKg ?? 0) - (m.lootKg ?? 0));
 
 /**

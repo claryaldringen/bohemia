@@ -26,6 +26,8 @@ const HOME = { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x
 const CELL = { x: 1, y: 0 };
 const TARGET_MAP: CampaignMap = { landscape: flat(), obstacles: null, villageIds: ['knezice'] };
 const MEADOW: CampaignMap = { landscape: flat(), obstacles: null, villageIds: [] };
+/** Vypleněný dům, ve kterém nic nezůstalo. */
+const NOTHING = { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0, wineL: 0 };
 const man = (id: number, age = 30): Person => kin({ id, age, sex: 'male' }, SUMMER);
 
 const house = (type: DwellingType): Dwelling => ({
@@ -36,7 +38,11 @@ const house = (type: DwellingType): Dwelling => ({
   position: { x: -540, z: 60, rotation: 0 },
 });
 
-/** Kněžice: muž a žena – přesile útočníků se v nájezdu hned vzdají (nájezd vyhraný). */
+/**
+ * Kněžice: muž a žena – přesile útočníků se v nájezdu hned vzdají (nájezd vyhraný). V domě 7 nikdo
+ * nebydlí (bydlí v obydlí 1, které ves nemá) – dům je bez zásob: po nájezdu není co naložit, muž ho
+ * hned zapálí a nic v něm nezůstalo (`left`; plenění – `journey-plunder.test.ts`).
+ */
 function knezice(type: DwellingType = 'polozemnice', hayKg = 0): VillageState {
   const wife = kin({ id: 2, age: 28, sex: 'female' }, SUMMER);
   const v = village([man(1), wife], [house(type)], { lastDay: SUMMER });
@@ -142,7 +148,12 @@ describe('útok skupiny na dřevěnou stavbu', () => {
     expect(kinds.indexOf('raid-result')).toBeGreaterThanOrEqual(0);
     expect(kinds.indexOf('raid-result')).toBeLessThan(kinds.indexOf('building-fire'));
     expect(fire!.villageId).toBe('knezice');
-    expect(fire!.body).toEqual({ kind: 'building-fire', journeyId: 'j1', dwellingId: 7 });
+    expect(fire!.body).toEqual({
+      kind: 'building-fire',
+      journeyId: 'j1',
+      dwellingId: 7,
+      left: NOTHING,
+    });
     // žádná rozdělaná práce – jen záznam, kdy stavba chytla
     expect(r.state.burns).toEqual([{ villageId: 'knezice', dwellingId: 7, litDay: fire!.day - 1 }]);
     expect(r.attacks).toEqual([{ defenderHouseId: 'h2', day: expect.any(Number) }]);
@@ -164,7 +175,12 @@ describe('útok skupiny na dřevěnou stavbu', () => {
     (type) => {
       const r = run(worldOf(knezice(type)), [], 1, held());
       const [fire] = fires(r);
-      expect(fire?.body).toEqual({ kind: 'building-fire', journeyId: 'j1', dwellingId: 7 });
+      expect(fire?.body).toEqual({
+        kind: 'building-fire',
+        journeyId: 'j1',
+        dwellingId: 7,
+        left: NOTHING,
+      });
       expect(fire?.day).toBe(r.state.day + 1);
       expect(r.state.burns).toEqual([{ villageId: 'knezice', dwellingId: 7, litDay: r.state.day }]);
       // válku začal nájezd – zapálení útok nepočítá znovu
@@ -176,7 +192,7 @@ describe('útok skupiny na dřevěnou stavbu', () => {
   it('srub ve vsi se stohem: nic se nenosí – událost bez slámy a sena', () => {
     const r = run(worldOf(knezice('srub', 500)), [], 1, held());
     expect(fires(r).map((e) => e.body)).toEqual([
-      { kind: 'building-fire', journeyId: 'j1', dwellingId: 7 },
+      { kind: 'building-fire', journeyId: 'j1', dwellingId: 7, left: NOTHING },
     ]);
   });
 

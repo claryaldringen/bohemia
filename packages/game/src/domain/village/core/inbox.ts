@@ -7,6 +7,7 @@ import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cutBridge } from '../bridges/bridge';
 import { igniteDwelling } from '../disasters/fire';
+import type { HouseStock } from './house-stores';
 import { cloneState } from './clone';
 import { applyPlagueNews } from '../disasters/plague-news';
 import { bringPlagueHome, journeyBringsPlague } from '../disasters/plague-carriers';
@@ -47,13 +48,7 @@ import {
   type CaptiveSold,
   type CaptivesTaken,
 } from '../../war/captives';
-import {
-  applyHousePlunder,
-  applyPileBack,
-  mergeHousePlunders,
-  type HousePlunder,
-  type PileBack,
-} from '../../war/plunder-apply';
+import { applyHousePlunder, mergeHousePlunders, type HousePlunder } from '../../war/plunder-apply';
 import {
   applyMessengerBack,
   applyMessengerCaught,
@@ -225,21 +220,17 @@ export type VillageEventBody =
    * Skupina výpravy `journeyId` zapálila obydlí `dwellingId` vsi (groups.md – Rozhodnutí Martina
    * 31–35; `journey-burn.ts`): ten den požár jako náhodný (`igniteDwelling` → `fireDay`). Starší
    * událost (do 9. 12. 2026) může nést slámu a seno nanesené ke srubu – nepoužije se, stoh zůstane.
-   * `plundered` – dům napřed vyplenili (groups.md – řádky 59 a 64): shoří bez zásob; chybí – se
-   * zásobami domu podle obyvatel. Idempotentní.
+   * `left` – dům napřed vyplenili (groups.md – řádky 59 a 64; plán 2026-12-09-house-plunder – Úloha
+   * 5): shoří s tím, co v něm zůstalo (kg, víno l), ne s podílem podle obyvatel; chybí – se zásobami
+   * domu podle obyvatel. Idempotentní.
    */
-  | { kind: 'building-fire'; journeyId: string; dwellingId: number; plundered?: true }
+  | { kind: 'building-fire'; journeyId: string; dwellingId: number; left?: HouseStock }
   /**
-   * Skupina výpravy `journeyId` vynesla z domu `dwellingId` zásoby `food` před dům (groups.md –
-   * řádky 59, 61 a 64; `applyHousePlunder`): ves o ně přijde hned, kronika „Nepřítel vyplenil
-   * dům.“ (za den a dům jeden zápis). Posílá se po každém taktu plenění.
+   * Skupina výpravy `journeyId` odnesla z domu `dwellingId` zásoby `food` (groups.md – řádky 59, 61
+   * a 64; `applyHousePlunder`): ves o ně přijde hned, kronika „Nepřítel vyplenil dům.“ (za den
+   * a dům jeden zápis).
    */
   | ({ kind: 'house-plunder' } & HousePlunder)
-  /**
-   * Hromada výpravy `journeyId` před domem `dwellingId`, kterou útočníci neodnesli, jde vsi zpět
-   * (groups.md – řádek 64; `applyPileBack`) – den po odchodu jejich posledního hloučku z mapy vsi.
-   */
-  | ({ kind: 'pile-back' } & PileBack)
   /**
    * Posel z jiné vsi rodu, kterou cizí vojsko tažení `campaignId` prošlo (war.md – Obránci, Kdy):
    * ves se podle postoje zachová dřív, než vojsko spatří (`VillageState.armySeen`). Signál hrozby
@@ -659,11 +650,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'bridge-cut':
       return cutBridge(state, day, body.bridgeId);
     case 'building-fire':
-      return igniteDwelling(state, day, body.dwellingId, body.plundered === true);
+      return igniteDwelling(state, day, body.dwellingId, body.left);
     case 'house-plunder':
       return applyHousePlunder(state, day, body);
-    case 'pile-back':
-      return applyPileBack(state, day, body);
     case 'army-seen':
       state.armySeen = { day, campaignId: body.campaignId, fromVillageId: body.fromVillageId };
       return [];

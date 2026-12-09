@@ -1,0 +1,125 @@
+import { HOUSE_FOODS, houseStock, type HouseStock } from '../village/core/house-stores';
+import { CARTS } from '../village/rules';
+import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { journeyCarts } from './journey-carts';
+import { isCaptive } from './journey-homes';
+import { roomOf } from './journey-raid';
+import type { BuildingTarget, JourneyMember, JourneyState } from './journey-types';
+import { marchReachable } from './march';
+import type { MarchGrid, Pos } from './march-grid';
+
+// Vyplenění domu (groups.md – řádky 61–64; plán 2026-12-09-house-plunder – Úloha 5). Martin
+// 9. 12. 2026: „Podle mě se tím vynášením z domu moc zabýváš a zbytečně za tím hledáš nějakou
+// složitou logiku“ a „Ať nedělají hromadu před domem, ale pokud mají vozy s místem, ať to nosí
+// rovnou na vozy a 25kg ať si každý nechá u sebe. Co nepoberou, nechají v domě.“ Když po vyhraném
+// nájezdu (cíl dům s `raided`) dojde k domu muž skupiny (`approachBuilding`), v tom taktu lidé
+// hloučků u domu naloží ze zásob domu (`houseStock` – bez osiva a bez zrna odneseného při útěku,
+// `JourneyState.keptGrain`), kolik unesou – každý do `WAR.carryKg.man` u sebe, zbytek vozy s volným
+// místem (nosnost kořisti jako u nájezdu – `roomOf`, `CARTS.loadKg`); ves o odnesené přijde
+// (`house-plunder` na následující den) a dům se hned zapálí – shoří s tím, co v něm zůstalo
+// (`building-fire.left`). Žádná hromada ani doba práce; chození dovnitř a ven je jen animace scény.
+// Jen det-math.
+
+const EPS = 1e-9;
+
+const empty = (): HouseStock => ({ grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0, wineL: 0 });
+
+/** Součet zásob (kg, víno l počítané jako kg). */
+function totalOf(food: HouseStock): number {
+  return HOUSE_FOODS.reduce((sum, f) => sum + Math.max(0, food[f]), 0);
+}
+
+/** Dojdou muži z místa `from` ke dveřím `door` po mřížce mapy (`marchReachable` – brody, mosty, brány)? */
+export function houseReachable(grid: MarchGrid, from: Pos, door: Pos): boolean {
+  return marchReachable(grid, from, door);
+}
+
+/** Kdo z hloučků `groups` plení a nese: živí, nezranění, ne zajatci (v pořadí `members`). */
+export function plunderersIn(s: JourneyState, groups: readonly number[]): JourneyMember[] {
+  const set = new Set(groups);
+  return s.members.filter(
+    (m) => m.status === 'active' && !m.wounded && !isCaptive(m) && set.has(m.group),
+  );
+}
+
+/** Co z domu výprava odnesla a co v něm zůstalo (kg, víno l). */
+export interface Plundered {
+  taken: HouseStock;
+  left: HouseStock;
+}
+
+/**
+ * Vyplenění domu cíle `t` v den výpravy: lidé a vozy hloučků `groups` u domu naloží ze zásob domu
+ * (`houseStock` bez osiva a bez zrna odneseného při útěku), kolik unesou (`loadFood`); ves dostane
+ * `house-plunder` s odneseným na následující den (nic neodnesli – žádná událost). Zůstane, co
+ * nepobrali, a osivo (to dům má, plenění ho nebere – war.md, Kořist) – shoří s domem. Mutuje stav.
+ */
+export function plunderHouse(
+  s: JourneyState,
+  t: BuildingTarget,
+  groups: readonly number[],
+  ctx: TickContext,
+  out: TickOut,
+): Plundered {
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  const kept = s.keptGrain?.[t.villageId];
+  const opts = kept !== undefined ? { keptGrainKg: kept } : {};
+  const inHouse = houseStock(village, s.day, t.dwellingId, opts);
+  const loot = houseStock(village, s.day, t.dwellingId, { ...opts, withoutSeed: true });
+  const taken = loadFood(s, loot, groups);
+  const left = empty();
+  for (const f of HOUSE_FOODS) left[f] = Math.max(0, inHouse[f] - taken[f]);
+  if (totalOf(taken) > EPS) {
+    out.events.push({
+      villageId: t.villageId,
+      day: s.day + 1,
+      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      body: {
+        kind: 'house-plunder',
+        journeyId: s.id,
+        dwellingId: t.dwellingId,
+        food: taken,
+        ...(s.leaderName ? { leader: s.leaderName } : {}),
+      },
+    });
+  }
+  return { taken, left };
+}
+
+/**
+ * Lidé (`plunderersIn`) a vozy hloučků `groups` naloží z `food`, kolik unesou – jako kořist nájezdu
+ * (`takeSpoils`): lidé v pořadí `members` do `roomOf` (`WAR.carryKg.man` bez jídla a kořisti, kterou
+ * nesou), zbytek vozy do `CARTS.loadKg` bez jídla a kořisti na nich. Bere se ze všech potravin
+ * poměrně, skladba do `lootFood`. Vrátí naložené (kg, víno l). Mutuje stav (ne `food`).
+ */
+export function loadFood(s: JourneyState, food: HouseStock, groups: readonly number[]): HouseStock {
+  const all = totalOf(food);
+  const loaded = empty();
+  if (all <= EPS) return loaded;
+  const set = new Set(groups);
+  let taken = 0;
+  for (const m of plunderersIn(s, groups)) {
+    const take = Math.min(roomOf(m), all - taken);
+    if (take <= EPS) continue;
+    m.lootKg = (m.lootKg ?? 0) + take;
+    taken += take;
+  }
+  for (const c of journeyCarts(s)) {
+    if (all - taken <= EPS || !set.has(c.group)) continue;
+    const room = Math.max(0, CARTS.loadKg[c.kind] - c.foodKg - (c.lootKg ?? 0));
+    const take = Math.min(room, all - taken);
+    if (take <= EPS) continue;
+    c.lootKg = (c.lootKg ?? 0) + take;
+    taken += take;
+  }
+  if (taken <= EPS) return loaded;
+  const part = taken >= all - EPS ? 1 : taken / all;
+  const mix = s.lootFood ?? { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0 };
+  for (const f of HOUSE_FOODS) {
+    loaded[f] = Math.max(0, food[f]) * part;
+    if (loaded[f] > 0 || mix[f] !== undefined) mix[f] = (mix[f] ?? 0) + loaded[f];
+  }
+  s.lootFood = mix;
+  return loaded;
+}

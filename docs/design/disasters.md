@@ -298,8 +298,9 @@ Martin, 27. 10. 2026: „Pojďme na požár“.
   obyvatelé domu ve vsi spotřebují (Martin 8. 12. 2026: „ono spíš bude záležet na tom, kdo v domě
   bydlel“; „Ano“ k návrhu Clauda – [skupiny](groups.md), řádek 61; dřív ÷ počet obydlí). Zásoby
   domu jsou tytéž, které útočníci vyplení – od 9. 12. 2026 i luštěniny a víno (návrh Clauda –
-  [skupiny](groups.md), Útok na dům – rozhodnutí plánu 3). **Vypleněný dům shoří bez zásob** – ves
-  o ně přišla plením; soused, na kterého oheň přeskočí, shoří se svými (rozhodnutí plánu 10).
+  [skupiny](groups.md), Útok na dům – rozhodnutí plánu 3). **Vypleněný dům shoří s tím, co v něm
+  zůstalo** (Martin 9. 12. 2026: „Co nepoberou, nechají v domě.“) – odnesené ves ztratila plením,
+  podíl podle obyvatel se znovu nepočítá; soused, na kterého oheň přeskočí, shoří se svými.
   **Zrno v zapečetěné jámě přečká.** **Stoh do 12 m** od hořící
   stavby shoří (seno ÷ počet stohů). **Shořelá dílna** odnese svou zásobu (kovárna uhlí, hřivny
   a houbu, hrnčířství keramiku). Obyvatelé bydlí u příbuzných (Rozpad domácnosti; návrh Clauda).

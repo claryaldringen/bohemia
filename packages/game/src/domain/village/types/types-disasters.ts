@@ -1,5 +1,7 @@
 // Počasí kraje a přírodní pohromy (disasters.md) – JSON-serializovatelné typy.
 
+import type { HouseStock } from '../core/house-stores';
+
 /** Léto roku (disasters.md – Léto). */
 export type SummerWeather = 'good' | 'normal' | 'dry' | 'drought' | 'wet' | 'wetHarvest';
 
@@ -179,9 +181,14 @@ export interface DisasterState {
   /**
    * Obydlí, která dnes zapálil nepřítel (událost `building-fire`; groups.md – Rozhodnutí Martina
    * 34): požár dne `day` podle pravidel náhodného požáru (`fireDay`). Starší den `fireDay` smaže.
-   * `plundered` – z nich vypleněná (groups.md – řádky 59 a 64): shoří bez zásob; chybí = žádné.
+   * `left` – z nich vypleněná (groups.md – řádky 59 a 64): shoří s tím, co v nich zůstalo (kg,
+   * víno l), ne s podílem podle obyvatel; chybí = žádné.
    */
-  arson?: { day: number; dwellingIds: number[]; plundered?: number[] };
+  arson?: {
+    day: number;
+    dwellingIds: number[];
+    left?: { dwellingId: number; food: HouseStock }[];
+  };
   /** Ochrana dílů před počasím, jednou za rok 1. 4. (jen ves se `weatherSeed`). */
   protection?: PartProtections;
   /** Poslední krupobití (jen ves se `weatherSeed` nebo vynucené). */
