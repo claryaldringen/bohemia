@@ -1307,6 +1307,8 @@ export class LandscapeScene {
     this.war.selectJourneyHerd(
       herd?.journeyId === undefined ? null : { journeyId: herd.journeyId, ids: herd.ids },
     );
+    // kusy stád vsi scény – žluté kolečko jako u lidí, jede s kusem (Martin 9. 12. 2026)
+    this.livestock?.select(herd?.village ?? null, Date.now());
     // karavana – kroužky pod jejími lidmi (markets.md – Dálkové karavany, Panel karavany): kupce
     // a cesty kreslí vojsko, výpravu vsi scény ves
     const caravan = target?.kind === 'caravan' ? target.key : null;

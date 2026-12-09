@@ -12,6 +12,7 @@ import {
   peopleTarget,
   selectedCaptives,
   selectedHerd,
+  selectedVillageAnimals,
   selectedPeopleCarts,
   selectedPeopleIds,
   selectedPeopleVillage,
@@ -701,5 +702,35 @@ describe('výběr kusů dobytka (plán 2026-12-08-captives-forest-herds – Úlo
     });
     const gone: VillageTarget = { kind: 'herd', herd: { ids: [], village: { goat: [1] } } };
     expect(presentTarget(v as unknown as SceneVillage, gone)).toBeNull();
+  });
+});
+
+describe('kroužek pod vybranými kusy stáda vsi (Martin 9. 12. 2026)', () => {
+  // kusy stád vsi, jak je scéna nakreslila (VillageLivestock.herdAnimals) – druh, pořadí a poloha
+  const animals = [
+    { species: 'sheep' as const, slot: 0, x: 10, z: 20, hx: 1, hz: 0 },
+    { species: 'sheep' as const, slot: 1, x: 12, z: 21, hx: 0, hz: 1 },
+    { species: 'goat' as const, slot: 0, x: 14, z: 22, hx: 0, hz: -1 },
+    { species: 'cow' as const, slot: 0, x: 30, z: 40, hx: -1, hz: 0 },
+  ];
+
+  it('vybrané kusy dostanou kroužek na své poloze a ve svém směru, nevybrané ne', () => {
+    const rings = selectedVillageAnimals(animals, { sheep: [1], cow: [0] });
+    expect(rings).toEqual([
+      { species: 'sheep', x: 12, z: 21, hx: 0, hz: 1 },
+      { species: 'cow', x: 30, z: 40, hx: -1, hz: 0 },
+    ]);
+  });
+
+  it('bez výběru kusů vsi žádný kroužek', () => {
+    expect(selectedVillageAnimals(animals, null)).toEqual([]);
+    expect(selectedVillageAnimals(animals, {})).toEqual([]);
+    expect(selectedVillageAnimals(animals, { goat: [] })).toEqual([]);
+  });
+
+  it('kus, který ve stádu už není (pořadí nad počet), kroužek nemá', () => {
+    expect(selectedVillageAnimals(animals, { goat: [0, 3] })).toEqual([
+      { species: 'goat', x: 14, z: 22, hx: 0, hz: -1 },
+    ]);
   });
 });

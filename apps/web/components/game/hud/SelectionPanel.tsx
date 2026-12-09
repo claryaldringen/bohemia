@@ -461,14 +461,16 @@ export function SelectionPanel({
     );
     body = <CaptivesBody details={details} expeditionCommand={expeditionCommand} />;
   } else if (details.kind === 'herd') {
-    // kusy dobytka bez lidí (Úloha 15 plánu 2026-12-08-captives-forest-herds) – ikona prvního druhu
-    const first =
-      (['sheep', 'goat', 'pig', 'cow'] as const).find((sp) => details.herd[sp]) ?? 'cow';
+    // kusy dobytka bez lidí (Úloha 15 plánu 2026-12-08-captives-forest-herds) – ikona prvního druhu;
+    // jediný druh i jeho jméno (Martin 9. 12. 2026: „A zároveň chci vidět druh dobytka“)
+    const kinds = (['sheep', 'goat', 'pig', 'cow'] as const).filter((sp) => details.herd[sp]);
+    const first = kinds[0] ?? 'cow';
     const count = Object.values(details.herd).reduce((sum, n) => sum + (n ?? 0), 0);
+    const title = kinds.length === 1 ? HERD_LABELS[first].name : 'Dobytek';
     portrait = (
       <Portrait
         icon={first}
-        name={`Dobytek (${count})`}
+        name={`${title} (${count})`}
         src={`/icons/resources/${HERD_LABELS[first].icon}.png`}
       />
     );

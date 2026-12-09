@@ -17,6 +17,8 @@ export const RING_COLOR: readonly [number, number, number] = [1, 0.85, 0.25];
 export const RING_LIFT_M = 0.05;
 /** Kroužek pod postavou (m při měřítku 1). */
 export const RING_SIZE_M = 1.6;
+/** Elipsa pod jezdcem na koni a pod krávou – délka jako násobek šířky kroužku. */
+export const LONG_RING_LENGTH = 1.8;
 
 const TMP_F = new Vector3();
 const TMP_R = new Vector3();

@@ -253,6 +253,21 @@ function toggleHerd(
 }
 
 /**
+ * Vybrané kusy stád vsi, jak je scéna nakreslila (`VillageLivestock.herdAnimals` – druh, pořadí
+ * kusu druhu a poloha): kde má být kroužek výběru (Martin 9. 12. 2026 – žluté kolečko jako
+ * u lidí). Kus s pořadím, které stádo už nemá, kroužek nedostane; nic vybraného – [].
+ */
+export function selectedVillageAnimals<S extends HerdSpecies>(
+  animals: readonly { species: S; slot: number; x: number; z: number; hx: number; hz: number }[],
+  village: HerdPick['village'] | null,
+): { species: S; x: number; z: number; hx: number; hz: number }[] {
+  if (!village) return [];
+  return animals
+    .filter((a) => village[a.species]?.includes(a.slot) ?? false)
+    .map(({ species, x, z, hx, hz }) => ({ species, x, z, hx, hz }));
+}
+
+/**
  * Kusy výběru jako vstup rozkazu (`ExpeditionInput` – `animals`, `villageAnimals`): kusy výpravy
  * id, kusy vsi počtem po druzích; nic vybraného – {}.
  */

@@ -49,8 +49,14 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`herdAnimalPose` jako při kreslení). Klik na kus (`LandscapeScene.herdHit` – `pickHerdPiece`
   v `journey-herd.ts`) dá cíl `village-animals { species, slots }`, dvojklik všechny kusy druhu
   v záběru (`herdPiecesInView`). Stáda vsi zůstávají počty (řádek 47) – výběr nese pořadí kusů jen
-  kvůli Shift + klik (přidá / ubere) a jejich počet; kroužek pod vybranými kusy vsi zatím není
-  (panel ukáže ikonu druhu s počtem).
+  kvůli Shift + klik (přidá / ubere) a jejich počet. **Kroužek pod vybranými kusy vsi** (Martin 9. 12. 2026: „Když označím dobytek, také pod ním chci vidět žluté kolečko jako u lidí“):
+  `LandscapeScene.setSelection` předá `HerdPick.village` do `VillageLivestock.select`, ta položí
+  žlutý kroužek (`SelectionRing`, velikost jako pod kusem výpravy – pod krávou elipsa podél těla,
+  `LONG_RING_LENGTH`) pod každý vybraný kus – kde je, říká čistá funkce `selectedVillageAnimals`
+  (`village-selection.ts`) nad `herdAnimals` (poloha i směr kusu). Kroužky se přepíšou v `animate`,
+  jen když se stáda pohnula (překreslení spouští pohyb zvířat), a při změně výběru; kus nad počet
+  stáda kroužek nemá. Panel ukáže ikonu druhu s počtem a jménem v popisku, portrét jediného druhu
+  jeho jméno (`Ovce (3)`), víc druhů `Dobytek`.
 
 - **Ves** (`village-renderer.ts`): obydlí stojí nad skutečnou jámou – terén a obtisky se v ní
   prořezávají (`pit-cut.ts`, discard ve fragment shaderu podle pole uniform, ne textury – terén

@@ -107,7 +107,7 @@ import { strideOf } from './livestock-motion';
 import { barrierInstances, barriersKey, patrolBarriers, PATROL_BARRIER } from './patrol-barrier';
 import { PIER_WOOD } from './pier-layout';
 import { applySeasonRelief } from './season-materials';
-import { RING_SIZE_M, SelectionRing } from './selection-ring';
+import { LONG_RING_LENGTH, RING_SIZE_M, SelectionRing } from './selection-ring';
 import {
   fightersInRect,
   pickFighter,
@@ -144,7 +144,7 @@ export interface SceneWar {
 }
 
 /** Kroužek výběru jezdce je podél koně tolikrát delší než u pěšího (návrh Clauda). */
-const RIDER_RING_LENGTH = 1.8;
+const RIDER_RING_LENGTH = LONG_RING_LENGTH;
 
 /** Válka bez ničeho – jen výjezdy vojvody ve scéně (journey-riders.ts). */
 const NO_WAR: SceneWar = {

@@ -73,6 +73,9 @@ import {
   threshingSquaresOf,
 } from './livestock-placement';
 import type { StreamCenterline } from './stream-geometry';
+import { LONG_RING_LENGTH, RING_SIZE_M, SelectionRing } from './selection-ring';
+import { FIGURE_SCALE } from './villager-plan-types';
+import { selectedVillageAnimals } from './village-selection';
 
 const SPECIES: readonly LivestockSpecies[] = [
   'sheep',
@@ -113,6 +116,32 @@ export interface LivestockEnvironment {
    * (caravan.ts); bez hodin null, bez funkce stojí na postupu dne dat.
    */
   dayWindow?(day: number): { startMs: number; endMs: number } | null;
+}
+
+/** Kus stáda vsi ve scéně – druh, pořadí kusu druhu mezi stády (`slot`), poloha a směr. */
+export interface HerdAnimal {
+  species: HerdSpecies;
+  slot: number;
+  x: number;
+  z: number;
+  hx: number;
+  hz: number;
+}
+
+/** Stejné vybrané kusy vsi (druhy i pořadí)? */
+function sameVillagePick(
+  a: Partial<Record<HerdSpecies, readonly number[]>> | null,
+  b: Partial<Record<HerdSpecies, readonly number[]>> | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a) as HerdSpecies[];
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((sp) => {
+    const x = a[sp] ?? [];
+    const y = b[sp];
+    return y !== undefined && x.length === y.length && x.every((v, k) => v === y[k]);
+  });
 }
 
 /** Co ze scény potřebuje dobytek karavan výprav (trade.md – Dobytek ve třech druzích). */
@@ -186,6 +215,10 @@ export class VillageLivestock {
   private dogGeometry: FaunaGeometry | null = null;
   private readonly pose = createLivestockPose();
   private disposed = false;
+  /** Vybrané kusy stád vsi (druh → pořadí kusů – `HerdPick.village`); nic – null. */
+  private selected: Partial<Record<HerdSpecies, readonly number[]>> | null = null;
+  /** Žluté kroužky pod vybranými kusy (jako pod lidmi – selection-ring.ts). */
+  private rings: SelectionRing[] = [];
 
   constructor(
     private readonly scene: Scene,
@@ -274,7 +307,22 @@ export class VillageLivestock {
       kind.mesh.thinInstanceBufferUpdated('livestockState');
       kind.dirty = false;
     }
+    // kroužky jedou s vybranými kusy – překreslení spustí pohyb jejich stáda
+    if (moved && this.selected) this.writeRings(nowMs);
     return moved;
+  }
+
+  /**
+   * Vybrané kusy stád vsi (`HerdPick.village` – druh → pořadí kusů; Martin 9. 12. 2026: „Když
+   * označím dobytek, také pod ním chci vidět žluté kolečko jako u lidí“): žlutý kroužek pod každým,
+   * jede s ním. Vrátí true, když se výběr změnil (překreslit).
+   */
+  select(village: Partial<Record<HerdSpecies, readonly number[]>> | null, nowMs: number): boolean {
+    const next = village && Object.values(village).some((s) => s.length > 0) ? village : null;
+    if (sameVillagePick(this.selected, next)) return false;
+    this.selected = next;
+    this.writeRings(nowMs);
+    return true;
   }
 
   /** Střed, poloměr a stěhování stád v okamžiku `nowMs` – pasáčci (villagers.ts). */
@@ -296,13 +344,13 @@ export class VillageLivestock {
 
   /**
    * Kusy stád vsi v okamžiku `nowMs` (Úloha 15 plánu 2026-12-08-captives-forest-herds – výběr kusů
-   * vsi klikem): druh, pořadí kusu druhu mezi stády (`slot`) a poloha. Bez rozmístění (modely se
-   * ještě nenačetly) – nic.
+   * vsi klikem): druh, pořadí kusu druhu mezi stády (`slot`), poloha a směr. Bez rozmístění
+   * (modely se ještě nenačetly) – nic.
    */
-  herdAnimals(nowMs: number): { species: HerdSpecies; slot: number; x: number; z: number }[] {
+  herdAnimals(nowMs: number): HerdAnimal[] {
     const clock = this.clock(nowMs);
     const counts: Record<HerdSpecies, number> = { sheep: 0, goat: 0, pig: 0, cow: 0 };
-    const out: { species: HerdSpecies; slot: number; x: number; z: number }[] = [];
+    const out: HerdAnimal[] = [];
     for (const herd of this.herds) {
       const state = herdState(herd, clock, createHerdState());
       herd.animals.forEach((a, index) => {
@@ -311,7 +359,14 @@ export class VillageLivestock {
           return;
         }
         const pose = herdAnimalPose(herd, index, clock, state, this.pose);
-        out.push({ species, slot: counts[species]++, x: pose.x, z: pose.z });
+        out.push({
+          species,
+          slot: counts[species]++,
+          x: pose.x,
+          z: pose.z,
+          hx: pose.forwardX,
+          hz: pose.forwardZ,
+        });
       });
     }
     return out;
@@ -345,12 +400,32 @@ export class VillageLivestock {
 
   dispose(): void {
     this.disposed = true;
+    for (const ring of this.rings) ring.dispose();
+    this.rings = [];
     for (const kind of this.kinds.values()) {
       kind.mesh.material?.dispose();
       kind.mesh.dispose();
     }
     this.kinds.clear();
     this.groups = [];
+  }
+
+  /**
+   * Kroužky pod vybranými kusy, jak jsou v okamžiku `nowMs` (velikost jako u kusů dobytka výpravy –
+   * army-renderer.ts: kroužek postavy, pod krávou elipsa podél těla); nic vybraného – schované.
+   */
+  private writeRings(nowMs: number): void {
+    const spots = this.selected
+      ? selectedVillageAnimals(this.herdAnimals(nowMs), this.selected)
+      : [];
+    const ground = this.env.groundHeight;
+    const width = RING_SIZE_M * FIGURE_SCALE;
+    spots.forEach((a, k) => {
+      const ring = (this.rings[k] ??= new SelectionRing(this.scene, `livestock-ring-${k}`));
+      const length = a.species === 'cow' ? width * LONG_RING_LENGTH : width;
+      ring.show(ground, a.x, ground(a.x, a.z), a.z, length, width, a.hx, a.hz);
+    });
+    for (let k = spots.length; k < this.rings.length; k++) this.rings[k]!.hide();
   }
 
   /** Skutečný čas, ne herní – ve zrychleném světě se zvířata hýbou stejně klidně. */
