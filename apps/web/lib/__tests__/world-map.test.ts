@@ -42,6 +42,11 @@ describe('worldMapDrawing', () => {
     for (const f of typed) expect(keys.has(`${f.x},${f.y}`)).toBe(true);
   });
 
+  it('brod na políčku je jen jednou, i když přes něj vedou dvě stezky', () => {
+    const keys = drawing.fords.map((f) => `${f.x},${f.y}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
   it('stezky leží uvnitř hranice a nesou tok z caravanFlow', () => {
     expect(drawing.trails.length).toBeGreaterThan(20);
     for (const t of drawing.trails) {

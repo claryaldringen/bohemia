@@ -96,6 +96,8 @@ function compute(seed: number): WorldMapDrawing {
   const trails: WorldMapDrawing['trails'][number][] = [];
   const nodes: GridCell[] = [];
   const fords: GridCell[] = [];
+  // brod je políčko – přes jedno políčko s brodem smí vést dvě stezky, kreslí se jednou
+  const fordKeys = new Set<string>();
   const blocks = Math.ceil(radius / 20) + 1;
   for (let bx = -blocks; bx <= blocks; bx++) {
     for (let by = -blocks; by <= blocks; by++) {
@@ -113,7 +115,11 @@ function compute(seed: number): WorldMapDrawing {
         });
         for (const i of trailFords(seed, connection)) {
           const c = path[i];
-          if (c !== undefined && insideWorld(c)) fords.push(c);
+          if (c === undefined || !insideWorld(c)) continue;
+          const key = `${c.x},${c.y}`;
+          if (fordKeys.has(key)) continue;
+          fordKeys.add(key);
+          fords.push(c);
         }
       }
     }
