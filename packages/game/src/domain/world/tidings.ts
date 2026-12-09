@@ -36,7 +36,8 @@ export interface Tiding {
 /**
  * Kdo zprávu přinesl (news.md – Pravidla, Co hráč vidí) – jen slovo v kronice: kupci karavany,
  * výprava na trh, posel, zásilka, skupina výpravy, osadníci, hosté, uprchlý kupec, stopy
- * přepadení, cizina (nový rod), ves sama (přepadení na její mapě).
+ * přepadení, cizina (nový rod), ves sama (přepadení na její mapě), přistěhovalí (vojvoda nebo
+ * povýšený s rodinou z jiné vsi rodu – `lord-arrives`, `noble-arrives`).
  */
 export type TidingSource =
   | 'merchants'
@@ -45,6 +46,7 @@ export type TidingSource =
   | 'shipment'
   | 'group'
   | 'settlers'
+  | 'movers'
   | 'guests'
   | 'refugee'
   | 'traces'

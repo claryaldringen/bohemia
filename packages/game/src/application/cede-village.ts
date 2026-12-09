@@ -15,6 +15,7 @@ import { cellDistance } from '../domain/world/placement';
 import { acceptHolderTransfers, transferVillages } from './escheat';
 import type { HouseRepository } from './houses';
 import type { PlayerLock } from './locks';
+import { movingTidings } from './moving-tidings';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
 
@@ -154,6 +155,8 @@ async function sendMenAway(
     if (!source) return;
     let state = source.state;
     let sent = 0;
+    // zprávy zdroje ke dni odchodu (news.md – Pravidla 2: stěhování) – odchod mužů je nemění
+    const carried = await movingTidings(deps, source, input.destination, state.lastDay);
     for (;;) {
       const man = state.people.find(isLineMan);
       if (!man) break;
@@ -167,6 +170,7 @@ async function sendMenAway(
           party: departure.party,
           fromVillageId: source.id,
           ...holderStamp(input.destination.state),
+          ...carried,
         },
       });
       state = departure.state;

@@ -108,6 +108,12 @@ export type VillageEventBody =
       fromVillageId: string;
       /** Epocha držitele cílové vsi při odeslání (`holderStamp`; chybí – 0). */
       holderEpoch?: number;
+      /**
+       * Zprávy vsi `fromVillageId` v den odchodu (news.md – Pravidla 2: stěhování; `movingTidings`)
+       * – ves je slyší v den příjezdu (zdroj `movers`). Chybí – žádné (ves mimo zprávy, příjezd
+       * z doby před změnou).
+       */
+      tidings?: TidingFact[];
     }
   /**
    * Povýšený vesničan z jiné vsi rodu dorazil s rodinou do vsi bez vojvody (vassalage.md –
@@ -120,6 +126,8 @@ export type VillageEventBody =
       fromVillageId: string;
       /** Epocha držitele cílové vsi při odeslání (`holderStamp`; chybí – 0). */
       holderEpoch?: number;
+      /** Zprávy vsi `fromVillageId` v den odchodu – jako `lord-arrives`. Chybí – žádné. */
+      tidings?: TidingFact[];
     }
   /**
    * Zásilka od jiného hráče dorazila (vassalage.md – Doprava a cílová ves; `receiveShipment`) –
@@ -615,15 +623,25 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'chronicle':
       return [{ ...structuredClone(body.event), day }];
     case 'lord-arrives':
-      return settleAppointee(
+      return withMoverTidings(
         state,
         day,
-        structuredClone(body.party),
-        body.fromVillageId,
-        body.holderEpoch,
+        body.tidings,
+        settleAppointee(
+          state,
+          day,
+          structuredClone(body.party),
+          body.fromVillageId,
+          body.holderEpoch,
+        ),
       );
     case 'noble-arrives':
-      return settleNoble(state, day, structuredClone(body.party), body.houseId, body.holderEpoch);
+      return withMoverTidings(
+        state,
+        day,
+        body.tidings,
+        settleNoble(state, day, structuredClone(body.party), body.houseId, body.holderEpoch),
+      );
     case 'shipment':
       return receiveShipment(state, day, structuredClone(body.shipment));
     case 'threat-signal':
@@ -792,6 +810,21 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
  * s morem (`plague` – plán nákaz 2026-12-04, Úloha 9) nakazí domácnost, která je hostí
  * (`guestsBringPlague`); zavřená ves hosty nepřijme (`admitsGuests`).
  */
+/**
+ * Přistěhovalí (vojvoda nebo povýšený s rodinou z jiné vsi rodu) přinesli zprávy své vsi (news.md –
+ * Pravidla 2: stěhování) – ves je slyší v den příjezdu se zdrojem `movers` (mutuje stav), i když
+ * přijdou jako obyčejní lidé. Bez zpráv nic. Vrací zápisy příjezdu beze změny.
+ */
+function withMoverTidings(
+  state: VillageState,
+  day: number,
+  tidings: readonly TidingFact[] | undefined,
+  events: ChronicleEvent[],
+): ChronicleEvent[] {
+  if (tidings !== undefined) hearTidings(state, tidings, day, 'movers');
+  return events;
+}
+
 function arriveGuests(
   state: VillageState,
   day: number,

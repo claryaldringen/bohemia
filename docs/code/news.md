@@ -4,7 +4,7 @@ Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: [news.md](../des
 po úlohách v [plánu](../superpowers/plans/2026-12-08-news.md). Sekce přibývají s úlohami plánu:
 stav a sloučení, příjem, kronika a souhrn (Úloha 1); karavany a novinky z ciziny (Úloha 2);
 převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky (Úloha 5); mor jako zpráva
-(Úloha 6); skupiny a hosté (Úloha 7); rozhraní (Úloha 8).
+(Úloha 6); skupiny, hosté a stěhování (Úloha 7); rozhraní (Úloha 8).
 
 ## Stav a sloučení
 
@@ -422,7 +422,31 @@ news.md – Pravidla 2 (hosté na robotě či službě).
   odchodu, `ref` `guests-tidings:<den>:<ves>:<id lidí>`; pošta k ní přidá mor hostitele a stopy na
   cestě (Pošta). Host bez `returnDays` ani hostitel mimo zprávy nic.
 - **Sňatek se sousedem** – partner se stěhuje výpravou na trh (`departMarketInPlace`, `by: 'kin'`),
-  takže zprávy nese příjezd výpravy (Pošta); stěhování do nové vsi jsou osadníci (Založení).
+  takže zprávy nese příjezd výpravy (Pošta); stěhování do nové vsi jsou osadníci (Založení),
+  do jiné vsi rodu Stěhování.
 - Testy: `domain/vassalage/__tests__/guests.test.ts` (odchod se zprávami, hostitel mimo zprávy, dny
   cesty domů z roboty), `application/__tests__/shipments.test.ts` (robota nese zprávy se stopami,
   domov mimo zprávy).
+
+## Stěhování
+
+news.md – Pravidla 2 (lidé, kteří se stěhují). Kdo se stěhuje mezi vsemi rodu, nese zprávy vsi,
+odkud odchází, ke dni odchodu – jako ostatní nositelé.
+
+- **Vojvoda nebo povýšený s rodinou do jiné vsi rodu** – `lord-arrives` (dosazení vojvody –
+  `appointLords`; postoupení vsi – muži rodu odejdou do jiné vsi, `sendMenAway` v
+  `application/cede-village.ts`) a `noble-arrives` (povýšení – `ennobleVillager`) nesou `tidings`:
+  `movingTidings` (`application/moving-tidings.ts`) – `tidingsToCarry` vsi v den odchodu (její
+  `lastDay`), `resolveTidings`: mor odesílatele o sobě se jménem, vzdálenost zpráv o moru od cílové
+  vsi (`worldCell` sídel; odříznuté sídlo – bez vzdálenosti). Stopy přepadení na cestě nečte (deps
+  nemají úložiště karavan).
+- **Příjem** – `withMoverTidings` (`core/inbox.ts`): cílová ves zprávy slyší v den příjezdu se
+  zdrojem `movers` (kronika „– přinesli přistěhovalí“), i když družina přijde jako obyčejní lidé
+  (rod ves už nedrží). Ves odesílatele mimo zprávy a příjezd z doby před změnou – bez `tidings`, nic.
+- **Ostatní přesuny lidí** – osadníci nové vsi (syn, správce, stěhování vsi – Založení; mor staré
+  vsi o sobě nenesou), sňatek se sousedem a lidé z trhu (Pošta), lidé v zásilce (Zásilky), hosté
+  (Hosté).
+- Testy: `domain/village/people/__tests__/appoint-lord.test.ts` (příjezd vojvody a povýšeného se
+  zprávami, starší příjezd bez zpráv), `application/__tests__/appoint-lord.test.ts` (zprávy a mor
+  domova se vzdáleností, ves mimo zprávy), `application/__tests__/ennoble.test.ts`,
+  `application/__tests__/peace.test.ts` (postoupení).

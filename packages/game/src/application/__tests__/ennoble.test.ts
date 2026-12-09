@@ -75,6 +75,19 @@ async function world() {
 }
 
 describe('ennobleVillager', () => {
+  it('povýšený s rodinou nese zprávy své vsi (news.md – Pravidla 2: stěhování)', async () => {
+    const w = await world();
+    w.villages.edit(w.from.id, (s) => {
+      s.tidings = [{ fact: { kind: 'discovery', discovery: 'vineyard' }, since: DAY - 5 }];
+    });
+    expect((await ennobleVillager(w.deps, w.input)).ok).toBe(true);
+    const [event] = await w.villages.inbox.pending(w.target.id, 0, DAY + 100);
+    expect(event!.body).toMatchObject({
+      kind: 'noble-arrives',
+      tidings: [{ kind: 'discovery', discovery: 'vineyard' }],
+    });
+  });
+
   it('založí NPC rod, holou přísahu a správu; rodina přijede za 2 dny na políčko', async () => {
     const w = await world();
     const res = await ennobleVillager(w.deps, w.input);

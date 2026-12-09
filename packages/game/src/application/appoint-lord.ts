@@ -11,7 +11,9 @@ import {
   type AppointeeParty,
   type VillageState,
 } from '../domain/village';
+import type { TidingFact } from '../domain/world/tidings';
 import type { HouseRepository } from './houses';
+import { movingTidings } from './moving-tidings';
 import type { SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
 
@@ -173,17 +175,23 @@ async function finishDeparture(
       personId,
       target.record.name,
     );
-    await post(deps, target.record, appointee, departure.party);
+    // zprávy domova ke dni odchodu (news.md – Pravidla 2: stěhování)
+    const carried = await movingTidings(deps, source, target.record, source.state.lastDay);
+    await post(deps, target.record, appointee, departure.party, carried);
     if (await deps.villages.save(source.id, departure.state, source.version)) return;
   }
 }
 
-/** Pošle družinu do schránky cílové vsi na den příjezdu (jedinečný `ref` – opakování nic nezdvojí). */
+/**
+ * Pošle družinu se zprávami domova `carried` do schránky cílové vsi na den příjezdu (jedinečný
+ * `ref` – opakování nic nezdvojí).
+ */
 async function post(
   deps: AppointLordDeps,
   target: VillageRecord,
   appointee: { fromVillageId: string; arrivesDay: number },
   party: AppointeeParty,
+  carried: { tidings?: TidingFact[] },
 ): Promise<void> {
   const since = target.state.awaitingLord?.sinceDay ?? 0;
   await deps.villages.inbox.post({
@@ -195,6 +203,7 @@ async function post(
       party,
       fromVillageId: appointee.fromVillageId,
       ...holderStamp(target.state),
+      ...carried,
     },
   });
 }

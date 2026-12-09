@@ -139,6 +139,10 @@ const TIDING_SOURCES: Record<TidingSource, { brought: string; told: string }> = 
   },
   group: { brought: ' – přinesla výprava', told: 'Výprava vypráví o přepadení karavany' },
   settlers: { brought: ' – přinesli osadníci', told: 'Osadníci vyprávějí o přepadení karavany' },
+  movers: {
+    brought: ' – přinesli přistěhovalí',
+    told: 'Přistěhovalí vyprávějí o přepadení karavany',
+  },
   guests: { brought: ' – přinesli hosté', told: 'Hosté vyprávějí o přepadení karavany' },
   refugee: {
     brought: ' – přinesl uprchlý kupec',

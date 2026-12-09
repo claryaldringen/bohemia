@@ -492,6 +492,20 @@ describe('mírové jednání', () => {
       expect(left.steward?.on).toBe(true);
     });
 
+    it('muž rodu nese zprávy postoupené vsi (news.md – Pravidla 2: stěhování)', async () => {
+      const w = await world();
+      (w.villages as InMemoryVillages).edit(w.extraA, (s) => {
+        s.tidings = [{ fact: { kind: 'discovery', discovery: 'vineyard' }, since: 0 }];
+      });
+      await agree(w, 'a', peace({ cede: [w.extraA] }));
+      const event = (w.villages as InMemoryVillages).inbox.events.find(
+        (e) => e.villageId === w.villageA && e.body.kind === 'lord-arrives',
+      )!;
+      expect(event.body).toMatchObject({
+        tidings: [{ kind: 'discovery', discovery: 'vineyard' }],
+      });
+    });
+
     it('příchozí muž si zapamatuje, odkud přišel (rod ho podle toho najde)', async () => {
       const w = await world();
       await agree(w, 'a', peace({ cede: [w.extraA] }));

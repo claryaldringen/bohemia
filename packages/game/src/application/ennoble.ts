@@ -17,6 +17,7 @@ import {
   type VillageState,
 } from '../domain/village';
 import type { HouseRepository } from './houses';
+import { movingTidings } from './moving-tidings';
 import { NO_HOUSE } from './negotiate';
 import { findPlayerVillage, NOT_PLAYER_VILLAGE, type PlayerVillage } from './player-villages';
 import type { SettlementRepository } from './settlements';
@@ -136,9 +137,12 @@ async function claimTarget(
   return null;
 }
 
-/** Muž s rodinou odejde ze své vsi a družina se pošle schránkou cílové vsi na den příjezdu. */
+/**
+ * Muž s rodinou odejde ze své vsi a družina se zprávami své vsi ke dni odchodu (`movingTidings`)
+ * se pošle schránkou cílové vsi na den příjezdu.
+ */
 async function sendParty(
-  deps: Pick<EnnobleDeps, 'villages'>,
+  deps: Pick<EnnobleDeps, 'villages' | 'settlements'>,
   target: VillageRecord,
   source: VillageRecord,
   personId: number,
@@ -149,6 +153,7 @@ async function sendParty(
     const current = await deps.villages.find(source.id);
     if (!current || !current.state.people.some((p) => p.id === personId)) return;
     const departure = departNoble(current.state, current.state.lastDay, personId, target.name);
+    const carried = await movingTidings(deps, current, target, current.state.lastDay);
     await deps.villages.inbox.post({
       villageId: target.id,
       day: arrivesDay,
@@ -159,6 +164,7 @@ async function sendParty(
         houseId,
         fromVillageId: source.id,
         ...holderStamp(target.state),
+        ...carried,
       },
     });
     if (await deps.villages.save(current.id, departure.state, current.version)) return;

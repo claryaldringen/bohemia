@@ -13,9 +13,10 @@ import {
 } from '../appoint-lord';
 import { succeedLord } from '../succession';
 import { rehomePeople } from '../transfer-people';
-import type { VillageEvent } from '../../core/inbox';
+import { applyInboxDay, type VillageEvent } from '../../core/inbox';
 import { advanceVillage } from '../../core/simulate';
 import type { Person, VillageState } from '../../types';
+import type { TidingFact } from '../../../world/tidings';
 import {
   DAY,
   dwelling,
@@ -367,5 +368,73 @@ describe('příjezd ve schránce – dopočet po kouscích', () => {
       );
     }
     expect(JSON.stringify(chunked)).toBe(JSON.stringify(whole));
+  });
+});
+
+describe('stěhování nese zprávy (news.md – Pravidla 2; plán zpráv – Úloha 7)', () => {
+  const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+  const ARRIVE = DAY + 6;
+
+  function party(): AppointeeParty {
+    const man: Person = { ...kin({ id: 3, age: 30, sex: 'male' }, DAY), line: true };
+    return {
+      manId: 3,
+      people: [man],
+      food: { grainKg: 0, meatKg: 0, cheeseKg: 0, legumesKg: 0, applesKg: 0 },
+    };
+  }
+
+  /** Ves ve světě (se zprávami) bez muže rodu – čeká na vojvodu. */
+  function waiting(): VillageState {
+    return village([], [dwelling(1)], {
+      manorId: 1,
+      nextId: 500,
+      dynasty: { lordId: null, lords: [{ id: 1, fromDay: 0, toDay: DAY - 3 }], endedDay: DAY - 3 },
+      awaitingLord: { sinceDay: DAY - 3 },
+      tidings: [],
+    });
+  }
+
+  function arrive(state: VillageState, body: VillageEvent['body']): void {
+    applyInboxDay(state, ARRIVE, [{ id: 'e1', villageId: 'v1', day: ARRIVE, seq: 1, body }]);
+  }
+
+  it('vojvoda přinese zprávy vsi, odkud odešel – ves je zná ode dne příjezdu', () => {
+    const state = waiting();
+    arrive(state, {
+      kind: 'lord-arrives',
+      party: party(),
+      fromVillageId: 'x',
+      tidings: [vine],
+    });
+    expect(state.dynasty?.lordId).not.toBeNull();
+    expect(state.tidings).toEqual([{ fact: vine, since: ARRIVE }]);
+    expect(state.chronicle).toContainEqual({
+      day: ARRIVE,
+      kind: 'tiding',
+      fact: vine,
+      source: 'movers',
+    });
+  });
+
+  it('povýšený šlechtic s rodinou také', () => {
+    const state = waiting();
+    arrive(state, {
+      kind: 'noble-arrives',
+      party: party(),
+      houseId: 'npc-1',
+      fromVillageId: 'x',
+      tidings: [vine],
+    });
+    expect(state.nobles?.houseId).toBe('npc-1');
+    expect(state.tidings).toEqual([{ fact: vine, since: ARRIVE }]);
+  });
+
+  it('příjezd z doby před změnou (bez zpráv) nic nepřinese', () => {
+    const state = waiting();
+    arrive(state, { kind: 'lord-arrives', party: party(), fromVillageId: 'x' });
+    expect(state.dynasty?.lordId).not.toBeNull();
+    expect(state.tidings).toEqual([]);
+    expect(state.chronicle.some((e) => e.kind === 'tiding')).toBe(false);
   });
 });

@@ -9,6 +9,7 @@ import {
 } from '../../domain/village/__tests__/kin-fixtures';
 import type { VillageState } from '../../domain/village';
 import { settleAppointee } from '../../domain/village';
+import type { TidingFact } from '../../domain/world/tidings';
 import { appointLords } from '../appoint-lord';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -162,5 +163,39 @@ describe('appointLords', () => {
       target.version,
     );
     expect(await appointLords(w.deps, { playerId: PLAYER, today: DAY })).toBe(0);
+  });
+});
+
+describe('appointLords – zprávy (news.md – Pravidla 2: stěhování)', () => {
+  const vine: TidingFact = { kind: 'discovery', discovery: 'vineyard' };
+
+  it('vojvoda nese zprávy své vsi ke dni odchodu – mor domova se jménem a vzdáleností', async () => {
+    const source = lordVillage([ELDER, WIFE]);
+    source.tidings = [{ fact: vine, since: DAY - 5 }];
+    source.plague = { since: DAY - 3, source: 'forced', sick: {}, done: [], dead: 0 };
+    const w = await world(source);
+    await appointLords(w.deps, { playerId: PLAYER, today: DAY });
+    const [event] = await w.villages.inbox.pending(w.waitingId, 0, DAY + 100);
+    const body = event!.body;
+    if (body.kind !== 'lord-arrives') throw new Error('čekal se příjezd');
+    expect(body.tidings).toHaveLength(2);
+    expect(body.tidings).toContainEqual(vine);
+    // Dub na [3,1], Lhota na [0,0] – tři mapy
+    expect(body.tidings).toContainEqual({
+      kind: 'plague',
+      villageId: w.sourceId,
+      name: 'Dub',
+      cell: { x: 3, y: 1 },
+      seen: source.lastDay,
+      sick: true,
+      cells: 3,
+    });
+  });
+
+  it('ves mimo zprávy (bez `tidings`) – příjezd bez zpráv', async () => {
+    const w = await world(lordVillage([ELDER, WIFE]));
+    await appointLords(w.deps, { playerId: PLAYER, today: DAY });
+    const [event] = await w.villages.inbox.pending(w.waitingId, 0, DAY + 100);
+    expect(event!.body).not.toHaveProperty('tidings');
   });
 });
