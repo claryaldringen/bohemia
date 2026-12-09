@@ -144,6 +144,22 @@ test('přepadení karavany: kronika se směrem a ikona na mapě světa', async (
   await expect(page.getByTestId('world-map')).toBeVisible({ timeout: 120_000 });
   // čtverce herních map jsou zapnuté od začátku
   await expect(page.locator('[data-layer="grid"]')).toHaveCount(1);
+  // kolečko přiblíží (menší výřez), tažení posune
+  const viewBox = async (): Promise<number[]> =>
+    ((await page.getByTestId('world-map').getAttribute('viewBox')) ?? '').split(' ').map(Number);
+  const [, , size0] = await viewBox();
+  const mapBox = (await page.getByTestId('world-map-box').boundingBox())!;
+  await page.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => (await viewBox())[2]).toBeLessThan(size0!);
+  const [x1] = await viewBox();
+  await page.mouse.down();
+  await page.mouse.move(mapBox.x + mapBox.width / 2 + 100, mapBox.y + mapBox.height / 2);
+  await page.mouse.up();
+  await expect.poll(async () => (await viewBox())[0]).toBeLessThan(x1!);
+  // zpět na celý svět, ať je ikona přepadení v záběru
+  await page.reload();
+  await expect(page.getByTestId('world-map')).toBeVisible({ timeout: 120_000 });
   const raid = page.getByTestId('world-map-raid');
   await expect(raid).toHaveCount(1);
   await expect(raid).toHaveAttribute('data-cell', `${cell.x},${cell.y}`);

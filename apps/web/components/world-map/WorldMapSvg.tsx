@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { dateOfDayIndex, type DevWorldMap, type HeardRaid } from '@bohemia/game';
 import { Tooltip } from '@/components/game/hud/Tooltip';
 import { formatGameDate } from '@/lib/game-date';
@@ -51,14 +51,21 @@ export interface WorldMapView {
 const toPoints = (points: readonly [number, number][]): string =>
   points.map(([x, y]) => `${x},${-y}`).join(' ');
 
+/** Nejmenší a největší výřez v mapách (přiblížení kolečkem). */
+const MIN_SIZE = 8;
+const MAX_SIZE = 1000;
+/** Jeden krok kolečka přiblíží nebo oddálí o tolik. */
+const ZOOM_STEP = 1.25;
+
 export function WorldMapSvg({
   drawing,
   map,
-  view,
+  view: initialView,
   raids = [],
 }: {
   drawing: WorldMapDrawing;
   map: DevWorldMap;
+  /** Výchozí výřez (z adresy) – kolečko přibližuje ke kurzoru, tažení posouvá. */
   view: WorldMapView;
   /** Přepadení karavan, o kterých rod ví (`knownRaidsOf`) – jen platná. */
   raids?: readonly HeardRaid[];
@@ -82,9 +89,41 @@ export function WorldMapSvg({
       else next.add(layer);
       return next;
     });
+  const [view, setView] = useState<WorldMapView>(initialView);
+  // plátno má stálou velikost, přiblížení mění jen výřez
+  const [px] = useState(() => Math.min(1100, Math.max(400, initialView.size * 6)));
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; view: WorldMapView } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // kolečko přiblíží ke kurzoru: bod pod kurzorem zůstane na místě (posluchač není pasivní,
+    // aby kolečko neposouvalo stránku)
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = (e.clientX - rect.left) / px;
+      const my = (e.clientY - rect.top) / px;
+      setView((v) => {
+        const size = Math.min(
+          MAX_SIZE,
+          Math.max(MIN_SIZE, e.deltaY < 0 ? v.size / ZOOM_STEP : v.size * ZOOM_STEP),
+        );
+        const wx = v.x - v.size / 2 + mx * v.size;
+        const top = -v.y - v.size / 2 + my * v.size;
+        return { x: wx - mx * size + size / 2, y: -(top - my * size + size / 2), size };
+      });
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [px]);
   const half = view.size / 2;
-  const maxFlow = Math.max(1, ...drawing.trails.map((t) => t.caravansPerYear));
-  const px = Math.min(1100, Math.max(400, view.size * 6));
+  // čáry a značky drží na obrazovce stejnou tloušťku jako ve výchozím výřezu (t), mřížka má
+  // stálou tloušťku v px (u = map na px); značky bodů při přiblížení nejméně 0,2 mapy
+  const t = view.size / initialView.size;
+  const u = view.size / px;
+  const dot = (r: number): number => Math.max(r * t, 0.2);
+  const maxFlow = Math.max(1, ...drawing.trails.map((trail) => trail.caravansPerYear));
   return (
     <div>
       <div className="mb-2 flex flex-wrap gap-4 text-sm">
@@ -100,7 +139,32 @@ export function WorldMapSvg({
           </label>
         ))}
       </div>
-      <div className="relative" style={{ width: px, height: px }}>
+      <div
+        ref={box}
+        data-testid="world-map-box"
+        className="relative cursor-grab touch-none overflow-hidden active:cursor-grabbing"
+        style={{ width: px, height: px }}
+        onPointerDown={(e) => {
+          drag.current = { x: e.clientX, y: e.clientY, view };
+          e.currentTarget.setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          const k = d.view.size / px;
+          setView({
+            x: d.view.x - (e.clientX - d.x) * k,
+            y: d.view.y + (e.clientY - d.y) * k,
+            size: d.view.size,
+          });
+        }}
+        onPointerUp={() => {
+          drag.current = null;
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+        }}
+      >
         <svg
           data-testid="world-map"
           data-rivers={drawing.rivers.length}
@@ -146,7 +210,7 @@ export function WorldMapSvg({
                   height={1}
                   patternUnits="userSpaceOnUse"
                 >
-                  <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#a8a29e" strokeWidth={0.05} />
+                  <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#a8a29e" strokeWidth={0.8 * u} />
                 </pattern>
               </defs>
               <rect
@@ -166,7 +230,7 @@ export function WorldMapSvg({
                 r={drawing.radiusMaps}
                 fill="none"
                 stroke="#7c3aed"
-                strokeWidth={0.4}
+                strokeWidth={0.4 * t}
               />
               {drawing.gates.map((g) => (
                 <rect
@@ -191,30 +255,30 @@ export function WorldMapSvg({
                   y1={-r.from[1]}
                   x2={r.to[0]}
                   y2={-r.to[1]}
-                  strokeWidth={r.widthM / 80}
+                  strokeWidth={(r.widthM / 80) * t}
                 />
               ))}
             </g>
           ) : null}
           {on.has('trails') ? (
             <g data-layer="trails">
-              <g fill="none" stroke="#92400e" strokeWidth={0.3} strokeLinejoin="round">
-                {drawing.trails.map((t, i) => (
-                  <polyline key={i} points={toPoints(t.points)} />
+              <g fill="none" stroke="#92400e" strokeWidth={0.3 * t} strokeLinejoin="round">
+                {drawing.trails.map((trail, i) => (
+                  <polyline key={i} points={toPoints(trail.points)} />
                 ))}
               </g>
               {drawing.nodes.map((n) => (
-                <circle key={`${n.x},${n.y}`} cx={n.x} cy={-n.y} r={0.7} fill="#78350f" />
+                <circle key={`${n.x},${n.y}`} cx={n.x} cy={-n.y} r={dot(0.7)} fill="#78350f" />
               ))}
               {drawing.fords.map((f) => (
                 <circle
                   key={`f${f.x},${f.y}`}
                   cx={f.x}
                   cy={-f.y}
-                  r={0.5}
+                  r={dot(0.5)}
                   fill="#fbbf24"
                   stroke="#78350f"
-                  strokeWidth={0.1}
+                  strokeWidth={0.1 * t}
                 >
                   <title>{`brod (${f.x}, ${f.y})`}</title>
                 </circle>
@@ -229,14 +293,14 @@ export function WorldMapSvg({
               strokeOpacity={0.6}
               strokeLinejoin="round"
             >
-              {drawing.trails.map((t, i) =>
-                t.caravansPerYear > 0 ? (
+              {drawing.trails.map((trail, i) =>
+                trail.caravansPerYear > 0 ? (
                   <polyline
                     key={i}
-                    points={toPoints(t.points)}
-                    strokeWidth={0.3 + (t.caravansPerYear / maxFlow) * 2}
+                    points={toPoints(trail.points)}
+                    strokeWidth={(0.3 + (trail.caravansPerYear / maxFlow) * 2) * t}
                   >
-                    <title>{`${t.caravansPerYear.toFixed(1)} karavan za rok`}</title>
+                    <title>{`${trail.caravansPerYear.toFixed(1)} karavan za rok`}</title>
                   </polyline>
                 ) : null,
               )}
@@ -249,10 +313,10 @@ export function WorldMapSvg({
                   key={`${s.cell.x},${s.cell.y}`}
                   cx={s.cell.x}
                   cy={-s.cell.y}
-                  r={s.tollCoins > 0 ? 1 : 0.7}
+                  r={dot(s.tollCoins > 0 ? 1 : 0.7)}
                   fill={s.npc ? '#6b7280' : '#dc2626'}
                   stroke="#111827"
-                  strokeWidth={0.15}
+                  strokeWidth={0.15 * t}
                 >
                   <title>
                     {`(${s.cell.x}, ${s.cell.y}) ${s.villages.map((v) => v.name).join(', ')}` +
@@ -276,7 +340,7 @@ export function WorldMapSvg({
                     height={1}
                     fill="#facc15"
                     stroke="#111827"
-                    strokeWidth={0.12}
+                    strokeWidth={0.12 * t}
                   >
                     <title>{`${c.key} (${c.cell.x}, ${c.cell.y})`}</title>
                   </rect>
