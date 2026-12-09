@@ -88,6 +88,8 @@ export function acceptanceDeps(deps: GameDeps): AcceptanceDeps {
       caravans: deps.caravans,
       locks: deps.locks,
       now: deps.now,
+      // zajatec v domě z výpravy věznitele zmizí (`captive-out`)
+      ...(deps.messengers ? { captiveOut: deps.messengers } : {}),
       houses: deps.houses,
       shipments,
       prepareVillage,

@@ -37,12 +37,14 @@ import {
   applyCaptiveReconciled,
   applyCaptiveReturns,
   applyCaptiveSettled,
+  applyCaptiveSold,
   applyCaptivesTaken,
   releasePrisoner,
   type CaptiveHoused,
   type CaptiveReconciled,
   type CaptiveReturns,
   type CaptiveSettled,
+  type CaptiveSold,
   type CaptivesTaken,
 } from '../../war/captives';
 import {
@@ -253,6 +255,11 @@ export type VillageEventBody =
   | ({ kind: 'captive-reconciled' } & CaptiveReconciled)
   /** Smířený zajatec se usadí ve vsi věznitele (`applyCaptiveSettled` – pohan otrok, křesťan svobodný). */
   | ({ kind: 'captive-settled' } & CaptiveSettled)
+  /**
+   * Věznitel prodal pohana kupcům (`applyCaptiveSold` – Úloha 9 plánu 2026-12-08-captives-forest-herds):
+   * ves ho přestane vést a dostane mince za otroka.
+   */
+  | ({ kind: 'captive-sold' } & CaptiveSold)
   /** Muž rodu padl na tažení (war.md – Ztráty; `applyLineManFell`): smrt a nástupnictví. */
   | { kind: 'line-man-fell'; personId: number; campaignId: string }
   /**
@@ -641,6 +648,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return [];
     case 'captive-settled':
       return applyCaptiveSettled(state, day, structuredClone(body));
+    case 'captive-sold':
+      applyCaptiveSold(state, day, body);
+      return [];
     case 'line-man-fell':
       return applyLineManFell(state, day, body);
     case 'guard-losses':

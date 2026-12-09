@@ -63,6 +63,8 @@ export interface PrisonerView {
   id: string;
   name: string | null;
   noble: boolean;
+  /** Pohan – smí se prodat kupcům jako otrok (groups.md, řádek 41; tlačítko Prodat). */
+  pagan: boolean;
   /** Ves, odkud zajatec pochází (war.md – výkupné); rod z ní doplní server (`houseId`). */
   homeVillageId: string;
   /** Rod zajatce (výkupné se nabízí jen zajatcům protistrany); chybí, nezná-li ho server. */
@@ -239,6 +241,7 @@ export function manorView(
             id: p.id,
             name: p.name ?? null,
             noble: p.noble === true,
+            pagan: p.pagan === true,
             homeVillageId: p.ref.villageId,
           })),
         }

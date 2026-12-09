@@ -1008,13 +1008,15 @@ export type JourneyCommand =
   | AdoptBody
   /**
    * Zajatec `prisonerId` z výpravy zmizí (`captiveOut` – `journey-house.ts`): zemřel ve své vsi
-   * (`died` – oprava 9. 12. 2026, plán 2026-12-08-captives-forest-herds, Úloha 8). Zapíše ho jen
-   * pošta pod jménem hráče výpravy (`queueCaptiveOut`), z webu nejde.
+   * (`died` – oprava 9. 12. 2026, plán 2026-12-08-captives-forest-herds, Úloha 8), popravený
+   * (`executed`), prodaný kupcům (`sold`) nebo propuštěný výkupným či mírem (`released` – Úloha 9).
+   * Zapíše ho jen pošta a rozhodnutí o zajatci pod jménem hráče výpravy (`queueCaptiveOut`), z webu
+   * nejde.
    */
   | { kind: 'captive-out'; prisonerId: string; why: CaptiveOutWhy };
 
 /** Proč zajatec z výpravy zmizel (`captive-out`). */
-export type CaptiveOutWhy = 'died';
+export type CaptiveOutWhy = 'died' | 'executed' | 'sold' | 'released';
 
 /**
  * Záměr obránce varované vsi do výpravy útočníka (groups.md – Rozhodnutí plánu 14; Úloha B5): posel,

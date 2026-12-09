@@ -1372,6 +1372,12 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   domu po výpravách (`houseExits`). Testy: `journey-orders.test.ts`, `selection-details.test.ts`,
   `journey-scene.test.ts`, `use-expedition-orders.behavior.test.tsx`,
   `HouseCaptives.behavior.test.tsx`, `expedition-input.test.ts`, e2e `captives.spec.ts`.
+- **Zajatci v panelu dvorce** (Úloha 9 plánu 2026-12-08-captives-forest-herds; groups.md, řádky 40–41;
+  docs/code/war.md – Zajetí a výkupné): `PrisonersPanel` – držet, popravit (druhým stiskem) a jen
+  u pohana (`PrisonerView.pagan`) Prodat (`prisoner-sell`, ikona otroka z trhu, slovo jen v popisku)
+  → `decidePrisonerAction` `{ prisonerId, action: 'hold' | 'execute' | 'sell' }`; Propustit není.
+  Zajatce v domě panel ukazuje taky – rozhodnutí ho odebere i z výpravy věznitele (`captive-out`).
+  Testy: `PrisonersPanel.behavior.test.tsx`, `house-input.test.ts`, e2e `multiplayer.spec.ts`.
 - **Útok na stavbu** (groups.md – Rozhodnutí Martina 31–35; journey.md – Útok skupiny na stavbu):
   tlačítko Útok a klik na most vsi (`bridgeAttackTarget`) – přeseknout; na obydlí, dílnu nebo dvorec
   vsi rodu, se kterým je rod ve válce (`buildingAttackTarget`), – zapálit. V míru je Útok na obydlí

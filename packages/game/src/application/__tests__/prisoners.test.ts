@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { OFFICIAL_WORLD } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { applyInboxDay } from '../../domain/village/core/inbox';
 import type { VillageState } from '../../domain/village';
 import { DAY, bundle, sender } from '../../domain/vassalage/__tests__/shipment-fixtures';
 import { homeTravelStages } from '../../domain/village/trade/travel-stages';
 import { TRAVEL_MAP_MILLI_DAYS, travelLegDays } from '../../domain/world/travel-tempo';
+import { newJourney } from '../../domain/war';
+import type { TickOut } from '../../domain/war/campaign-tick';
+import { takeCaptives } from '../../domain/war/journey-captives';
+import { captiveSaleCoins } from '../../domain/war/captives';
 import {
   decidePrisoner,
   ransomHooks,
@@ -13,6 +18,7 @@ import {
   type RansomDeps,
 } from '../prisoners';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryPlayerLock } from './in-memory-locks';
 import { InMemoryPrisoners } from './in-memory-prisoners';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -131,13 +137,24 @@ async function atDay(
   return state;
 }
 
-const decision = (deps: PrisonerDeps, action: 'hold' | 'release' | 'execute') =>
+const decision = (deps: PrisonerDeps, action: 'hold' | 'execute' | 'sell') =>
   decidePrisoner(deps, { playerId: 'player-a', prisonerId: PRISONER, action, today: TODAY });
+
+/** Mír propustí zajatce `PRISONER` (Propustit v panelu není – groups.md, řádek 40). */
+const freed = (w: Awaited<ReturnType<typeof world>>, deps: RansomDeps = w.deps): Promise<void> =>
+  ransomHooks(deps).release({
+    prisonerIds: [PRISONER],
+    parties: [w.houseA, w.houseC],
+    negotiationId: 'n0',
+    now: NOW,
+    today: TODAY,
+  });
 
 describe('rozhodnutí o zajatci', () => {
   it('propuštěný zajatec domů za dny tempa výprav', async () => {
     const w = await world();
-    expect(await decision(w.deps, 'release')).toEqual({ ok: true });
+    await freed(w);
+    expect(w.prisoners.records.get(PRISONER)?.decision).toBe('released');
     // věznitel ho přestane živit hned
     expect((await atDay(w, w.captorId, TODAY + 1)).prisoners).toBeUndefined();
     // 3 mapy bez faktů (typické): z dvorce věznitele ke kraji, 2 mapy mezi, ke dvorci domova
@@ -172,7 +189,7 @@ describe('rozhodnutí o zajatci', () => {
         },
       },
     };
-    expect(await decision(deps, 'release')).toEqual({ ok: true });
+    await freed(w, deps);
     // mapy za domovem věznitele (0,0) až k domovu zajatce (3,1)
     expect(asked).toEqual([
       { x: 1, y: 1 },
@@ -190,7 +207,7 @@ describe('rozhodnutí o zajatci', () => {
       done: [],
       dead: 0,
     };
-    expect(await decision(w.deps, 'release')).toEqual({ ok: true });
+    await freed(w);
     const home = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     const man = home.people.find((p) => p.id === 38)!;
     expect(man.away).toBeUndefined();
@@ -211,7 +228,7 @@ describe('rozhodnutí o zajatci', () => {
     const w = await world();
     expect(await decision(w.deps, 'hold')).toEqual({ ok: true });
     expect(w.prisoners.records.size).toBe(0);
-    const results = await Promise.all([decision(w.deps, 'release'), decision(w.deps, 'execute')]);
+    const results = await Promise.all([decision(w.deps, 'execute'), decision(w.deps, 'execute')]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(w.prisoners.records.size).toBe(1);
   });
@@ -221,7 +238,7 @@ describe('rozhodnutí o zajatci', () => {
     const res = await decidePrisoner(w.deps, {
       playerId: 'player-c',
       prisonerId: PRISONER,
-      action: 'release',
+      action: 'execute',
       today: TODAY,
     });
     expect(res.ok).toBe(false);
@@ -478,5 +495,168 @@ describe('výkupné a mír po pádu (A2)', () => {
     expect(w.prisoners.records.get(PRISONER)?.decision).toBe('released');
     const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
     expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
+  });
+});
+
+// Zajatec v domě věznitele (plán 2026-12-08-captives-forest-herds – Úloha 9; groups.md, řádky 40 a 41):
+// je jednotkou výpravy věznitele (`Prisoner.journeyId`) – poprava, prodej i výkupné ho z ní odeberou
+// záměrem `captive-out`. Prodat jde jen pohana (za cenu otroka na trhu vsi věznitele).
+
+/** Svět výše; zajatec 38 je jednotkou výpravy hráče a (`jx`) a bydlí v domě 1 Dubu. */
+async function housedWorld(
+  pagan = true,
+): Promise<Awaited<ReturnType<typeof world>> & { journeys: InMemoryJourneys; key: string }> {
+  const w = await world();
+  const journeys = new InMemoryJourneys();
+  const captor = w.villages.records.get(w.captorId)!;
+  const home = w.villages.records.get(w.homeId)!;
+  const place = (villageId: string, x: number) => ({
+    villageId,
+    name: villageId,
+    cell: { x, y: 0 },
+    pos: { x: 5, z: 5 },
+  });
+  const s = newJourney(
+    {
+      id: 'jx',
+      seed: 7,
+      playerId: 'player-a',
+      houseId: w.houseA,
+      home: place(w.captorId, 0),
+      recruits: [
+        { ref: { villageId: w.captorId, personId: 900 }, lord: true, strength: 1, fight: 50 },
+      ],
+      startMs: OFFICIAL_WORLD.startMs + TODAY * 86_400_000,
+    },
+    OFFICIAL_WORLD,
+  );
+  const out: TickOut = { events: [], notices: [] };
+  const man = structuredClone(home.state.people.find((p) => p.id === 38)!);
+  if (!pagan) man.faith = 'christian';
+  takeCaptives(
+    s,
+    [
+      {
+        person: man,
+        home: {
+          villageId: w.homeId,
+          playerId: 'player-c',
+          houseId: w.houseC,
+          home: place(w.homeId, 3),
+        },
+        cell: { x: 0, y: 0 },
+        pos: { x: 20, z: 20 },
+      },
+    ],
+    w.captorId,
+    s.tick,
+    out,
+  );
+  await journeys.create(s);
+  const key = s.members.find((m) => m.captive)!.captive!.prisonerId;
+  captor.state.prisoners = [
+    {
+      id: key,
+      ref: { villageId: w.homeId, personId: 38 },
+      name: 'Ctibor',
+      sinceDay: DAY + 10,
+      dwellingId: 1,
+      journeyId: 'jx',
+      ...(pagan ? { pagan: true as const } : {}),
+    },
+  ];
+  home.state.people.find((p) => p.id === 38)!.away = {
+    kind: 'captive',
+    hostVillageId: w.captorId,
+    refId: key,
+  };
+  w.deps.captiveOut = { journeys, world: OFFICIAL_WORLD };
+  return { ...w, journeys, key };
+}
+
+const decide = (
+  w: { deps: PrisonerDeps; key: string },
+  action: 'hold' | 'execute' | 'sell',
+): Promise<PrisonerResult> =>
+  decidePrisoner(w.deps, { playerId: 'player-a', prisonerId: w.key, action, today: TODAY });
+
+const outs = (j: InMemoryJourneys): unknown[] =>
+  j.intents.map((i) => [i.journeyId, i.byPlayer, i.body]);
+
+describe('zajatec v domě – rozhodnutí ho odebere z výpravy věznitele', () => {
+  it('poprava: výprava captive-out executed, doma smrt, věznitel ho přestane vést', async () => {
+    const w = await housedWorld();
+    expect(await decide(w, 'execute')).toEqual({ ok: true });
+    expect(outs(w.journeys)).toEqual([
+      ['jx', 'player-a', { kind: 'captive-out', prisonerId: w.key, why: 'executed' }],
+    ]);
+    const home = await atDay(w, w.homeId, TODAY + 1);
+    expect(home.people.some((p) => p.id === 38)).toBe(false);
+    expect((await atDay(w, w.captorId, TODAY + 1)).prisoners).toBeUndefined();
+  });
+
+  it('prodej pohana: jeho ves ho ztratí jako prodaného, věznitel mince za otroka, výprava sold', async () => {
+    const w = await housedWorld();
+    const coins = captiveSaleCoins(w.villages.records.get(w.captorId)!.state);
+    expect(coins).toBeGreaterThan(0);
+    const before = w.villages.records.get(w.captorId)!.state.coins ?? 0;
+    expect(await decide(w, 'sell')).toEqual({ ok: true });
+    expect(w.prisoners.records.get(w.key)?.decision).toBe('sold');
+    expect(outs(w.journeys)).toEqual([
+      ['jx', 'player-a', { kind: 'captive-out', prisonerId: w.key, why: 'sold' }],
+    ]);
+    const home = await atDay(w, w.homeId, TODAY + 1);
+    expect(home.people.some((p) => p.id === 38)).toBe(false);
+    // odešel jako prodaný, ne zemřel
+    expect(home.chronicle.some((e) => e.kind === 'death')).toBe(false);
+    const captor = await atDay(w, w.captorId, TODAY + 1);
+    expect(captor.prisoners).toBeUndefined();
+    expect(captor.guests ?? []).toEqual([]);
+    expect(captor.coins).toBe(before + coins);
+    // druhé rozhodnutí neprojde
+    expect((await decide(w, 'sell')).ok).toBe(false);
+  });
+
+  it('křesťana prodat nejde; starý zajatec bez výpravy taky ne', async () => {
+    const w = await housedWorld(false);
+    expect(await decide(w, 'sell')).toEqual({
+      ok: false,
+      reason: 'Prodat kupcům jde jen pohana.',
+    });
+    expect(w.prisoners.records.size).toBe(0);
+    const old = await world();
+    expect((await decision(old.deps, 'sell')).ok).toBe(false);
+  });
+
+  it('výkupné: výprava captive-out released, doma za dny cesty', async () => {
+    const w = await housedWorld();
+    const hooks = ransomHooks(w.deps);
+    const line = { kind: 'ransom' as const, prisonerIds: [w.key], price: bundle({ grainKg: 300 }) };
+    expect(await hooks.check([w.houseA, w.houseC], line)).toEqual({
+      ok: true,
+      captorHouseId: w.houseA,
+    });
+    const failed = await hooks.apply({
+      line,
+      captorHouseId: w.houseA,
+      payerHouseId: w.houseC,
+      negotiationId: 'n9',
+      now: NOW,
+      today: TODAY,
+    });
+    expect(failed).toBeNull();
+    expect(outs(w.journeys)).toEqual([
+      ['jx', 'player-a', { kind: 'captive-out', prisonerId: w.key, why: 'released' }],
+    ]);
+    const after = await atDay(w, w.homeId, TODAY + HOME_DAYS);
+    expect(after.people.find((p) => p.id === 38)?.away).toBeUndefined();
+  });
+
+  it('starý zajatec bez výpravy: poprava jako dřív, žádný záměr', async () => {
+    const w = await housedWorld();
+    const old = await world();
+    old.deps.captiveOut = { journeys: w.journeys, world: OFFICIAL_WORLD };
+    expect(await decision(old.deps, 'execute')).toEqual({ ok: true });
+    expect(w.journeys.intents).toEqual([]);
   });
 });

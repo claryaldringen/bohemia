@@ -1,10 +1,13 @@
 import type { Prisoner } from '../domain/village';
+import { captiveSaleCoins } from '../domain/war/captives';
+import type { CaptiveOutWhy } from '../domain/war';
 import { travelLegDays } from '../domain/world/travel-tempo';
 import {
   carriesPlague,
   plagueCarriedUntil,
   villageHasPlague,
 } from '../domain/village/disasters/plague-carriers';
+import { queueCaptiveOut, type CaptiveOutDeps } from './captive-out';
 import type { RansomHooks } from './negotiate';
 import type { HouseRepository } from './houses';
 import { runUnderLocks, type PlayerLock } from './locks';
@@ -22,13 +25,16 @@ import type { VillageRecord, VillageRepository } from './villages';
 
 // Zajatci (war.md – Vzdaní, zajetí a výkupné). Zajetí žije ve stavu vsí (`VillageState.prisoners`
 // ve vsi věznitele, `Person.away` druhu `captive` ve vsi domova); věznitel o zajatci rozhoduje
-// (`decidePrisoner`), nebo se zajatec vykoupí jednáním (`ransom`) či mírem (`releasePrisoners`).
+// (`decidePrisoner` – držet, popravit, prodat pohana; Propustit zrušil Martin 8. 12. 2026 – groups.md,
+// řádek 40), nebo se zajatec vykoupí jednáním (`ransom`) či mírem (`releasePrisoners`).
 // Rozhodnutí zapíše řádek `prisoner` (primární klíč = klíč zajetí) – souběžná druhá rozhodnutí
 // narazí na existující klíč a neprojdou. Propuštění pošle zajatce domů tempem výprav (travel.md
 // – Pravidla 1; Martin 6. 12. 2026: „zajatec ano“), poprava ho zabije (nástupnictví hráče, je-li
-// to jeho muž).
+// to jeho muž), prodej ho odvede s kupci (groups.md, řádek 41). Zajatec v domě je jednotkou výpravy
+// věznitele (`Prisoner.journeyId` – plán 2026-12-08-captives-forest-herds, Úloha 9): každé
+// rozhodnutí ho z ní odebere záměrem `captive-out`.
 
-export type PrisonerDecision = 'released' | 'executed' | 'ransomed';
+export type PrisonerDecision = 'released' | 'executed' | 'ransomed' | 'sold';
 
 /** Zapsané rozhodnutí o zajatci. */
 export interface PrisonerRecord {
@@ -52,6 +58,7 @@ const PRISONER_REASONS = {
   notFound: 'Takový zajatec tu není.',
   decided: 'O tomhle zajatci už je rozhodnuto.',
   noHome: 'Domovská ves zajatce zanikla.',
+  notPagan: 'Prodat kupcům jde jen pohana.',
 } as const;
 
 /** `caravans` – fakta map cesty propuštěného domů (chybí – typické mapy). */
@@ -61,6 +68,11 @@ export interface PrisonerDeps extends RouteMapDeps {
   settlements: Pick<SettlementRepository, 'find' | 'listActive'>;
   locks: PlayerLock;
   now: () => Date;
+  /**
+   * Výprava věznitele zajatce v domě (`Prisoner.journeyId`): rozhodnutí ho z ní odebere (záměr
+   * `captive-out`). Chybí (testy bez výprav) – výprava se to nedozví.
+   */
+  captiveOut?: CaptiveOutDeps;
 }
 
 export type PrisonerResult = { ok: true } | { ok: false; reason: string };
@@ -111,12 +123,22 @@ async function travelDays(
   return travelLegDays({ stages }, today * 1000);
 }
 
+/** Proč zajatec z výpravy věznitele zmizí (`captive-out`) po rozhodnutí `decision`. */
+const OUT_WHY: Record<PrisonerDecision, CaptiveOutWhy> = {
+  executed: 'executed',
+  sold: 'sold',
+  released: 'released',
+  ransomed: 'released',
+};
+
 /**
  * Provede rozhodnutí o zajatci `held` (zápis rozhodnutí, události do obou vsí). Propuštění:
  * věznitelova ves ho přestane živit hned, domov ho uvidí za `travelDays`. Poprava: domov ho
- * pohřbí jako padlého muže rodu. Vrací false, když už je o zajatci rozhodnuto. `resume` (schránka
- * jednání po pádu – audit A2): zapsané stejné rozhodnutí neselže, události se dopíšou (jedinečné
- * `ref` – co už je ve schránce vsi, se nezdvojí).
+ * pohřbí jako padlého muže rodu. Prodej: domov ho ztratí jako prodaného (`captive-reconciled`),
+ * věznitel dostane mince za otroka (`captive-sold`). Zajatce v domě odebere i z výpravy věznitele
+ * (`captive-out` – před událostí věznitele). Vrací false, když už je o zajatci rozhodnuto. `resume`
+ * (schránka jednání po pádu – audit A2): zapsané stejné rozhodnutí neselže, události se dopíšou
+ * (jedinečné `ref` – co už je ve schránce vsi, se nezdvojí; záměr výpravě podruhé nic neudělá).
  */
 async function conclude(
   deps: PrisonerDeps,
@@ -142,21 +164,42 @@ async function conclude(
   }
   const personId = prisoner.ref.personId;
   // událost věznitele jde až poslední (audit A2, M1): dokud není zapsaná, zajatec zůstává ve stavu
-  // věznitele a opakování ho najde; po jejím použití dopočtem by už událost domova nikdo nedopsal
-  const captorEvent = (): Promise<unknown> =>
-    deps.villages.inbox.post({
+  // věznitele a opakování ho najde; po jejím použití dopočtem by už událost domova nikdo nedopsal.
+  // Před ní zajatec v domě zmizí z výpravy věznitele (`captive-out`)
+  const captorEvent = async (): Promise<void> => {
+    if (prisoner.journeyId !== undefined && deps.captiveOut) {
+      await queueCaptiveOut(deps.captiveOut, prisoner.journeyId, {
+        prisonerId: prisoner.id,
+        why: OUT_WHY[decision],
+        day: today,
+      });
+    }
+    await deps.villages.inbox.post({
       villageId: captor.id,
       day: today,
       ref: `captive:${prisoner.id}:captor`,
-      body: { kind: 'captive-returns', role: 'captor', prisonerId: prisoner.id, personId },
+      body:
+        decision === 'sold'
+          ? { kind: 'captive-sold', prisonerId: prisoner.id, coins: captiveSaleCoins(captor.state) }
+          : { kind: 'captive-returns', role: 'captor', prisonerId: prisoner.id, personId },
     });
-  if (decision === 'executed') {
-    await deps.villages.inbox.post({
-      villageId: home.id,
-      day: today,
-      ref: `captive:${prisoner.id}:fell`,
-      body: { kind: 'line-man-fell', personId, campaignId: prisoner.id },
-    });
+  };
+  if (decision === 'executed' || decision === 'sold') {
+    await deps.villages.inbox.post(
+      decision === 'executed'
+        ? {
+            villageId: home.id,
+            day: today,
+            ref: `captive:${prisoner.id}:fell`,
+            body: { kind: 'line-man-fell', personId, campaignId: prisoner.id },
+          }
+        : {
+            villageId: home.id,
+            day: today,
+            ref: `captive:${prisoner.id}:sold`,
+            body: { kind: 'captive-reconciled', prisonerId: prisoner.id, personId },
+          },
+    );
     await captorEvent();
     return { ok: true };
   }
@@ -182,16 +225,17 @@ async function conclude(
 }
 
 /**
- * Věznitel rozhodne o zajatci: `hold` (nic se nemění), `release` (jde domů tempem výprav),
- * `execute` (poprava – smrt a nástupnictví). Zajatec musí být v některé vsi hráče; druhé rozhodnutí
- * o témž zajatci neprojde. Pod zámkem hráče.
+ * Věznitel rozhodne o zajatci: `hold` (nic se nemění), `execute` (poprava – smrt a nástupnictví),
+ * `sell` (pohana prodá kupcům jako otroka – groups.md, řádek 41; křesťan a starý zajatec bez víry
+ * ne). Propustit není (groups.md, řádek 40) – domů ho pustí jen výkupné a mír (`ransomHooks`).
+ * Zajatec musí být v některé vsi hráče; druhé rozhodnutí o témž zajatci neprojde. Pod zámkem hráče.
  */
 export async function decidePrisoner(
   deps: PrisonerDeps,
   input: {
     playerId: string;
     prisonerId: string;
-    action: 'hold' | 'release' | 'execute';
+    action: 'hold' | 'execute' | 'sell';
     today: number;
   },
 ): Promise<PrisonerResult> {
@@ -201,7 +245,10 @@ export async function decidePrisoner(
     );
     if (!held) return { ok: false, reason: PRISONER_REASONS.notFound };
     if (input.action === 'hold') return { ok: true };
-    return conclude(deps, held, input.action === 'release' ? 'released' : 'executed', input.today);
+    if (input.action === 'sell' && held.prisoner.pagan !== true) {
+      return { ok: false, reason: PRISONER_REASONS.notPagan };
+    }
+    return conclude(deps, held, input.action === 'sell' ? 'sold' : 'executed', input.today);
   });
 }
 

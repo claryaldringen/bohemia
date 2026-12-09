@@ -10,10 +10,10 @@ export function ransom(): NonNullable<NegotiateDeps['ransom']> {
   return acceptanceDeps(gameDeps()).ransom;
 }
 
-/** Věznitel rozhodne o zajatci: držet, propustit, popravit. */
+/** Věznitel rozhodne o zajatci: držet, popravit, prodat pohana. */
 export async function decidePrisonerForPlayer(
   playerId: string,
-  input: { prisonerId: string; action: 'hold' | 'release' | 'execute' },
+  input: { prisonerId: string; action: 'hold' | 'execute' | 'sell' },
 ): Promise<PrisonerResult> {
   const today = await playerToday(playerId);
   if (!today.ok) return { ok: false, reason: today.error };
@@ -27,6 +27,8 @@ export async function decidePrisonerForPlayer(
       caravans: deps.caravans,
       locks: deps.locks,
       now: deps.now,
+      // zajatec v domě z výpravy věznitele zmizí (`captive-out`)
+      ...(deps.messengers ? { captiveOut: deps.messengers } : {}),
     },
     { playerId, ...input, today: today.day },
   );

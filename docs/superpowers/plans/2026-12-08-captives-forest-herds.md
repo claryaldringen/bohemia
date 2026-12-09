@@ -568,10 +568,23 @@ věznitele usadila vesničana, kterého jeho ves už nemá) – úmrtí zajatce 
 - Consumes: `Prisoner.journeyId`, `Prisoner.pagan` (Úloha 7).
 - Produces: `decidePrisoner(deps, { playerId, prisonerId, action: 'hold' | 'execute' | 'sell', today })`; záměr výpravy věznitele `{ kind: 'captive-out'; prisonerId; why: 'released' | 'executed' | 'sold' }` (doručí `addIntent` jako `queueFightCommand`) – zajatec z výpravy zmizí, ves věznitele `captive-left`; `sell` – ves zajatce `captive-reconciled` (zmizí jako prodaný), ves věznitele mince `TRADE_GOOD_VALUES.slaves` převedené na mince stejně jako trh (`captive-sold { coins }`).
 
-- [ ] **Step 1: Failing testy:** výkupné za zajatce s `journeyId` – po zaplacení výprava dostane `captive-out released` a doma `captive-returns` za dny cesty (jako dnes); poprava – `captive-out executed` + `line-man-fell` / smrt; prodej pohana – mince vězniteli, ves zajatce ho ztratí; prodej křesťana a `release` → odmítnuto; starý zajatec bez `journeyId` – výkupné a poprava jako dřív.
-- [ ] **Step 2:** FAIL → implementovat; panel – tlačítko Propustit pryč, Prodat (ikona otroka z trhu) jen u pohana, slova jen v `Tooltip`.
-- [ ] **Step 3:** PASS; `npm run test && npm run test:db` (zámky a `prisoner` řádek).
-- [ ] **Step 4:** `docs/code/war.md` (Zajetí a výkupné), `web-ui.md`; commit `feat: výkupné, poprava a prodej zajatce z domu`.
+- [x] **Step 1: Failing testy:** výkupné za zajatce s `journeyId` – po zaplacení výprava dostane `captive-out released` a doma `captive-returns` za dny cesty (jako dnes); poprava – `captive-out executed` + `line-man-fell` / smrt; prodej pohana – mince vězniteli, ves zajatce ho ztratí; prodej křesťana a `release` → odmítnuto; starý zajatec bez `journeyId` – výkupné a poprava jako dřív.
+- [x] **Step 2:** FAIL → implementovat; panel – tlačítko Propustit pryč, Prodat (ikona otroka z trhu) jen u pohana, slova jen v `Tooltip`.
+- [x] **Step 3:** PASS; `npm run test && npm run test:db` (zámky a `prisoner` řádek).
+- [x] **Step 4:** `docs/code/war.md` (Zajetí a výkupné), `web-ui.md`; commit `feat: výkupné, poprava a prodej zajatce z domu`.
+
+Hotovo – odchylky: záměr `captive-out` zapíše `queueCaptiveOut` (`application/captive-out.ts` – jako
+`queueFightCommand`, jen do výpravy `Prisoner.journeyId`, která zajatce podle bodu vede) a sdílí ho
+oprava Úlohy 8 (`why: 'died'` z pošty); `PrisonerDeps.captiveOut` je volitelné, v produkci
+`GameDeps.messengers` (web `decidePrisonerForPlayer`, hlásiče výkupného `acceptanceDeps`). Události
+vsím posílá dál rozhodnutí (`conclude`), výprava zajatce jen odebere a z domu pošle `captive-left`.
+Prodej: rozhodnutí `sold`, ves zajatce `captive-reconciled` (odejde jako prodaný, bez kroniky jako
+smíření), ves věznitele `captive-sold { prisonerId, coins }` – mince `captiveSaleCoins` (cena otroka
+na trhu vsi věznitele × hladina, `coinPriceOf`, celé mince dolů; bez trhu 360 ÷ 90 = 4) přibudou vždy, jednou
+díky `ref`. Starý zajatec bez `pagan` (z tažení, víra neznámá) se neprodává – návrh Clauda. Testy
+propuštění tlačítkem (dny cesty, mapy, mor) teď propouštějí mírem. Vstup webu `parsePrisonerInput`
+klíč zajatce jednotky (`journey:<výprava>:<ves>:<osoba>`) dřív odmítal – o zajatci v domě panel
+rozhodnout nešel; opraveno. `test:db` neběžel – adaptér `prisoner` se nemění (`decision` je text).
 
 ---
 

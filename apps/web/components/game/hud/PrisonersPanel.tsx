@@ -2,11 +2,13 @@ import { useState, type ReactElement } from 'react';
 import type { PrisonerView } from '@/lib/manor-view';
 import { Tooltip } from './Tooltip';
 
-// Zajatci ve dvorci (war.md – Vzdaní, zajetí a výkupné): portrét s pouty a tři rozhodnutí věznitele –
-// držet, propustit, popravit. Jako v 0 A.D. bez popisků: ikony, slova jen v popiscích. Poprava
-// vyžaduje potvrzení druhým stiskem téhož tlačítka (ne dialog prohlížeče).
+// Zajatci ve vsi (war.md – Vzdaní, zajetí a výkupné): portrét s pouty a rozhodnutí věznitele –
+// držet, popravit, u pohana prodat kupcům jako otroka (groups.md, řádek 41). Propustit není (Martin
+// 8. 12. 2026: „Tlačítko propustit zrušíme také“ – řádek 40). Jako v 0 A.D. bez popisků: ikony,
+// slova jen v popiscích. Poprava vyžaduje potvrzení druhým stiskem téhož tlačítka (ne dialog
+// prohlížeče).
 
-export type PrisonerAction = 'hold' | 'release' | 'execute';
+export type PrisonerAction = 'hold' | 'execute' | 'sell';
 
 const button = 'hud-inset h-9 w-9 overflow-hidden rounded disabled:cursor-wait disabled:opacity-60';
 
@@ -55,18 +57,20 @@ function PrisonerRow({
           <img src="/icons/war/hold.png" alt="" width={36} height={36} />
         </button>
       </Tooltip>
-      <Tooltip placement="above" content="Propustit domů">
-        <button
-          type="button"
-          data-testid="prisoner-release"
-          aria-label="Propustit domů"
-          disabled={busy}
-          onClick={() => run('release')}
-          className={button}
-        >
-          <img src="/icons/war/release.png" alt="" width={36} height={36} />
-        </button>
-      </Tooltip>
+      {prisoner.pagan && (
+        <Tooltip placement="above" content="Prodat kupcům jako otroka">
+          <button
+            type="button"
+            data-testid="prisoner-sell"
+            aria-label="Prodat kupcům jako otroka"
+            disabled={busy}
+            onClick={() => run('sell')}
+            className={button}
+          >
+            <img src="/icons/resources/slave.png" alt="" width={36} height={36} />
+          </button>
+        </Tooltip>
+      )}
       <Tooltip
         placement="above"
         content={confirm ? 'Stiskni znovu: popravit nevratně' : 'Popravit'}

@@ -153,7 +153,7 @@ export async function blockHouse(input: unknown): Promise<NegotiationActionResul
   return blockHouseForPlayer(id, parsed.target);
 }
 
-/** Věznitel rozhodne o zajatci: `{ prisonerId, action: 'hold' | 'release' | 'execute' }`. */
+/** Věznitel rozhodne o zajatci: `{ prisonerId, action: 'hold' | 'execute' | 'sell' }`. */
 export async function decidePrisonerAction(input: unknown): Promise<NegotiationActionResult> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };

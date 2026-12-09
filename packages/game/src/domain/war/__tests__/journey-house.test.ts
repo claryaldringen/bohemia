@@ -362,3 +362,24 @@ describe('Zajatec zemřel ve své vsi (captive-out – oprava 9. 12. 2026)', () 
     expect(has(r.state, 'brod:2')).toBe(true);
   });
 });
+
+describe('captive-out – poprava, prodej, výkupné (Úloha 9)', () => {
+  it.each(['executed', 'sold', 'released'] as const)(
+    '%s: zajatec v domě zmizí, ves domu captive-left',
+    (why) => {
+      const h = housed();
+      const t = h.state.tick + 1;
+      const body = { kind: 'captive-out', prisonerId: 'journey:j1:brod:3', why } as const;
+      const r = run(
+        h.state,
+        [{ tick: t, seq: 1, byPlayer: 'p1', body }],
+        h.world,
+        (s) => s.tick < t,
+      );
+      expect(r.state.members.some((m) => memberKey(m) === 'brod:3')).toBe(false);
+      expect(kinds(r.events, 'captive-left').map((e) => e.body)).toEqual([
+        { kind: 'captive-left', prisonerId: 'journey:j1:brod:3' },
+      ]);
+    },
+  );
+});

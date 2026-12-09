@@ -1860,6 +1860,21 @@ rozhodnutí.
   (Úloha 8 – docs/code/journey.md, Útěk z domu, hlídka a smíření). Volba
   Pobít / Odvést / Nechat (`surrendered`), níž popsané odvedení a zajetí ve vsi platí jen tažení
   a starším bodům výprav, které volbu nesou.
+- **Výkupné, poprava a prodej zajatce v domě** (Úloha 9; groups.md, řádky 40–41; Zajetí, les a dobytek
+  – rozhodnutí plánu 8–9): panel dvorce (`heldPrisoners` = `prisoners` vsí hráče – zajatci v domě
+  i starší z tažení) nabízí držet, popravit a u pohana (`Prisoner.pagan`) prodat; Propustit není
+  (Martin 8. 12. 2026: „Tlačítko propustit zrušíme také“). Zajatce s výpravou (`Prisoner.journeyId`)
+  každé rozhodnutí (poprava, prodej, výkupné, mír) odebere i z výpravy věznitele – záměr
+  `captive-out { prisonerId, why: 'executed' | 'sold' | 'released' }` (`queueCaptiveOut`
+  v `application/captive-out.ts`, `PrisonerDeps.captiveOut` – v produkci `GameDeps.messengers`;
+  docs/code/journey.md – Smrt ve své vsi) ještě před událostí věznitele; výprava ho odebere
+  (`captiveOut`, z domu `captive-left`). **Prodej** (`decidePrisoner` – `sell`, rozhodnutí `sold`,
+  jen pohan, jinak „Prodat kupcům jde jen pohana.“): ves zajatce `captive-reconciled` (odejde jako
+  prodaný – manžel ovdoví, muž rodu nástupnictví), ves věznitele `captive-sold { prisonerId, coins }`
+  (`applyCaptiveSold` – zajatec i host pryč, `coins` mincí přibude; ref jako ostatní události věznitele,
+  takže mince jen jednou). Mince `captiveSaleCoins` – cena otroka na trhu vsi věznitele v mincích
+  jako trh (`coinPriceOf` s cenou a hladinou trhu vsi, bez trhu výchozí `TRADE_GOOD_VALUES.slaves`
+  ÷ `MARKET.grainKgPerCoin`), celé mince dolů. Poprava a výkupné jako u starších zajatců (níž).
 
 - **Vzdání** – `domain/war/surrender.ts`: `surrenders(member, situation, rng)` – bezvýchodná situace
   (`hopeless`) → `WAR.lineSurrenderChance` (80 %, los ze seedu); jezdec s volnou cestou uteče.
@@ -1912,8 +1927,8 @@ rozhodnutí.
   `claim` = INSERT … ON CONFLICT DO NOTHING (primární klíč = klíč zajetí) – druhé souběžné
   rozhodnutí neprojde (`prisoner-repository.db.test.ts`).
 - **Use-casy** (`application/prisoners.ts`): `decidePrisoner(deps, { playerId, prisonerId, action,
-today })` (`hold` / `release` / `execute`, zajatec se hledá ve vsích hráče, pod zámkem hráče;
-  propuštění pošle `captive-returns` home za dny tempa výprav – `travelLegDays` z `shipmentStages`
+today })` (`hold` / `execute` / `sell` – Úloha 9, `release` zrušené, zajatec se hledá ve vsích
+  hráče, pod zámkem hráče; propuštění výkupným a mírem pošle `captive-returns` home za dny tempa výprav – `travelLegDays` z `shipmentStages`
   od dvorce věznitele k domovu, fakta map z `PrisonerDeps.caravans`, travel.md – Pravidla 2) a `ransomHooks(deps)`
   (`NegotiateDeps.ransom`): `check` (zajatce drží jedna strana jednání), `apply` (zásilka výkupného
   z vsi platícího do vsi věznitele, pak propuštění), `release` (mír). **Výkupné je nedělitelné:**
@@ -1933,13 +1948,17 @@ today })` (`hold` / `release` / `execute`, zajatec se hledá ve vsích hráče, 
   `negotiate.ts`); vazalství z výkupného vznikne účinkem řádku. `peace.releasePrisoners` po přijetí
   míru volá `ransom.release`. Kdo platí, je strana, která zajatce nedrží.
 - **Web**: `lib/prisoners.ts` (`decidePrisonerForPlayer`, `ransom()`), akce `decidePrisonerAction`,
-  `VillageManor.prisoners` (`manor-view.ts`), `PrisonersPanel.tsx` (portrét s pouty, držet /
-  propustit / popravit; poprava druhým stiskem), formulář výkupného: `TermsContext.captives` (zajatci vsi z
+  `VillageManor.prisoners` (`manor-view.ts` – i `pagan`), `PrisonersPanel.tsx` (portrét s pouty,
+  držet / popravit / u pohana prodat – ikona otroka z trhu `icons/resources/slave.png`; poprava druhým
+  stiskem; Propustit od Úlohy 9 není), vstup `parsePrisonerInput` (`house-input.ts` – i klíč
+  `journey:<výprava>:<ves>:<osoba>`), formulář výkupného: `TermsContext.captives` (zajatci vsi z
   `VillageManor.prisoners`, jen rodu protistrany – `houseId` doplní `viewOf` ve `lib/village.ts` z vsi původu), v `TermsForm` řádek `RansomRow` (výběr zajatců, cena jako zboží) a v `HousePanel`
   tlačítko `house-ransom` (směr `ransom`; zda zajatec patří protistraně, ověří server), ikony `public/icons/war/{captive,hold,release,execute}.svg`.
 - Nevykonáno (později): zajetí **útočníků** obráncem (raněné na bojišti), zajatý hráčův muž nevede tažení díky `away` (`launch-campaign`).
 - Testy: `war/__tests__/surrender.test.ts`, `captives-campaign.test.ts` (zajetí přes `stepCampaign`),
-  `application/__tests__/prisoners.test.ts`, `ransom-negotiation.test.ts`, db test výše.
+  `application/__tests__/prisoners.test.ts` (i zajatec v domě – poprava, prodej, výkupné a záměr
+  výpravě), `ransom-negotiation.test.ts`, db test výše, web `PrisonersPanel.behavior.test.tsx`,
+  `house-input.test.ts`, e2e `multiplayer.spec.ts` (poprava ve dvorci).
 
 ## Mor s vojskem a zajatci (plán nákaz 2026-12-04 – Úloha 11)
 

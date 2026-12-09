@@ -1003,7 +1003,7 @@ test('rozsudek pána: spoluvazal žaluje druhého, ten se vyjádří, pán rozho
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });
 
-test('zajatec: věznitel ho vidí ve dvorci a propustí → rozhodnutí je zapsané a zajatec domů', async ({
+test('zajatec: věznitel ho vidí ve dvorci a popraví (druhým stiskem) → rozhodnutí je zapsané', async ({
   browser,
 }) => {
   test.setTimeout(240_000);
@@ -1052,8 +1052,12 @@ test('zajatec: věznitel ho vidí ve dvorci a propustí → rozhodnutí je zapsa
     )
     .toBe(1);
 
-  // propuštění: rozhodnutí se zapíše jednou (klíč zajetí)
-  await panel.getByTestId('prisoner-release').click();
+  // Propustit není (groups.md, řádek 40) a starý zajatec bez výpravy se neprodává; poprava druhým
+  // stiskem – rozhodnutí se zapíše jednou (klíč zajetí)
+  await expect(panel.getByTestId('prisoner-release')).toHaveCount(0);
+  await expect(panel.getByTestId('prisoner-sell')).toHaveCount(0);
+  await panel.getByTestId('prisoner-execute').click();
+  await panel.getByTestId('prisoner-execute').click();
   await expect
     .poll(
       async () =>
@@ -1062,7 +1066,7 @@ test('zajatec: věznitel ho vidí ve dvorci a propustí → rozhodnutí je zapsa
         )[0]?.decision,
       { timeout: 30_000 },
     )
-    .toBe('released');
+    .toBe('executed');
   await ctx.close();
 });
 

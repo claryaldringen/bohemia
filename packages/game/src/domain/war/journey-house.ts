@@ -92,7 +92,9 @@ export function reconcileHouseCaptives(s: JourneyState, ctx: TickContext, out: T
 
 /**
  * Zajatec `prisonerId` z výpravy zmizí (`captive-out`; mutuje stav): zemřel ve své vsi (oprava
- * 9. 12. 2026 – osoba zajatce žije ve vsi zajatce, výprava o jeho smrti ví jen ze zprávy pošty).
+ * 9. 12. 2026 – osoba zajatce žije ve vsi zajatce, výprava o jeho smrti ví jen ze zprávy pošty),
+ * nebo o něm věznitel rozhodl – poprava, prodej, výkupné či mír (Úloha 9; události vsím posílá
+ * rozhodnutí, `application/prisoners.ts`).
  * Byl-li v domě, ves domu dostane `captive-left` (přestane ho vést a živit). Neznámý klíč (utekl,
  * smířil se, už zmizel) – nic.
  */

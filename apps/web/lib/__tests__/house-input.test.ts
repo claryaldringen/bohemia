@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAnswerLevyInput, parseTermItems } from '../house-input';
+import { parseAnswerLevyInput, parsePrisonerInput, parseTermItems } from '../house-input';
 
 const goods = {
   grainKg: 10,
@@ -56,5 +56,26 @@ describe('parseAnswerLevyInput – rozdělení po vsích', () => {
     // nic zděděného – data klienta se nestanou prototypem objektu
     expect('grainKg' in parsed!.split).toBe(false);
     expect('toString' in parsed!.split).toBe(false);
+  });
+});
+
+describe('parsePrisonerInput – rozhodnutí o zajatci (groups.md, řádky 40 a 41)', () => {
+  it('držet, popravit, prodat; klíč tažení i zajatce jednotky výpravy', () => {
+    expect(parsePrisonerInput({ prisonerId: 'c1:38', action: 'hold' })).toEqual({
+      prisonerId: 'c1:38',
+      action: 'hold',
+    });
+    const key = 'journey:3f2a-9b:7c1d-4e:12';
+    expect(parsePrisonerInput({ prisonerId: key, action: 'sell' })).toEqual({
+      prisonerId: key,
+      action: 'sell',
+    });
+    expect(parsePrisonerInput({ prisonerId: key, action: 'execute' })?.action).toBe('execute');
+  });
+
+  it('Propustit už není; špatný klíč se odmítne', () => {
+    expect(parsePrisonerInput({ prisonerId: 'c1:38', action: 'release' })).toBeNull();
+    expect(parsePrisonerInput({ prisonerId: 'c1:x', action: 'hold' })).toBeNull();
+    expect(parsePrisonerInput({ prisonerId: 'journey:a:b:c:1', action: 'hold' })).toBeNull();
   });
 });

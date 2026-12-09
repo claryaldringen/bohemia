@@ -4,6 +4,8 @@ import { setStewardOn } from '../village/steward/steward-state';
 import { hostGuests } from '../vassalage/guests';
 import { bringPlagueHome } from '../village/disasters/plague-carriers';
 import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
+import { coinPriceOf } from '../village/trade/market-prices';
+import { addGood } from '../village/trade/trade';
 import { CAPTIVITY_OPEN_END, markCaptive, settleCaptive } from './raid-apply';
 
 // Konec zajetí (war.md – Vzdaní, zajetí a výkupné): propuštěný zajatec jde domů mapu po mapě
@@ -206,4 +208,32 @@ export function applyCaptiveSettled(
   const p = settleCaptive(state, body.person, body.dwellingId);
   if (p === null) return [];
   return [{ day, kind: 'led-settled', slaves: p.slave ? 1 : 0, free: p.slave ? 0 : 1 }];
+}
+
+/**
+ * Tělo schránky `captive-sold` (plán 2026-12-08-captives-forest-herds – Úloha 9; groups.md, řádek 41):
+ * pohana `prisonerId` věznitel prodal kupcům jako otroka za `coins` mincí.
+ */
+export interface CaptiveSold {
+  prisonerId: string;
+  coins: number;
+}
+
+/**
+ * Kolik mincí ves věznitele dostane za prodaného zajatce (groups.md, řádek 41; Zajetí, les a dobytek –
+ * rozhodnutí plánu 9 – „za cenu otroka“): cena otroka na trhu vsi v mincích jako trh (`coinPriceOf`
+ * s cenou a hladinou trhu vsi; bez trhu výchozí cena), celé mince dolů.
+ */
+export function captiveSaleCoins(state: Pick<VillageState, 'market'>): number {
+  const market = state.market;
+  return Math.floor(coinPriceOf(market?.prices, market?.level ?? 1, 'slaves'));
+}
+
+/**
+ * Zajatec prodán kupcům (mutuje stav): ves ho přestane vést a živit (`releasePrisoner`) a dostane
+ * `coins` mincí. Jednou za prodej – schránka zápis téhož `ref` zahodí.
+ */
+export function applyCaptiveSold(state: VillageState, day: number, body: CaptiveSold): void {
+  releasePrisoner(state, body.prisonerId);
+  if (body.coins > 0) addGood(state, 'coins', body.coins, day);
 }
