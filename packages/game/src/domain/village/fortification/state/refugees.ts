@@ -46,7 +46,9 @@ export function applyRefugeDepart(
   const going = state.people.filter((p) => ids.has(p.id) && !isAway(p, day));
   if (going.length === 0) return [];
   const host = body.hostVillageId === null ? {} : { hostVillageId: body.hostVillageId };
-  const away: PersonAway = { kind: 'refuge', ...host, refId: body.refId };
+  // jednotky hráče nesou jídlo na cestu – doma nejedí (`fed`, `hidesInForest`)
+  const fed = body.units ? { fed: true as const } : {};
+  const away: PersonAway = { kind: 'refuge', ...host, refId: body.refId, ...fed };
   for (const p of going) p.away = { ...away };
   takeGrain(state, body.carriedKg);
   takeHerd(state, body.herd);
@@ -56,10 +58,60 @@ export function applyRefugeDepart(
     mode: body.mode,
     ...host,
     departedDay: day,
+    // jednotky do lesa: stádo je ukryté hned, lidé jdou s výpravou hráče (Úloha 12)
+    ...(body.units
+      ? { hidden: { foodKg: 0, herd: { ...body.herd } }, units: { people: going.map((p) => p.id) } }
+      : {}),
   };
   if (body.hostVillageId === null) return [];
   const name = body.hostName === undefined ? {} : { villageName: body.hostName };
   return [{ day, kind: 'refuge-left', people: going.length, ...name }];
+}
+
+/**
+ * Výprava hráče převzala lidi útěku do lesa (`refuge-joined`; mutuje stav; Úloha 12 plánu
+ * 2026-12-08-captives-forest-herds): kdo z `personIds` je pryč na útěku `refId`, je pryč s výpravou
+ * `journeyId` (jí, co nese) – vrátí se s ní (`away-ends`); útěk si výpravu zapamatuje. Podruhé nic.
+ */
+export function applyRefugeJoined(
+  state: VillageState,
+  body: Body<'refuge-joined'>,
+): ChronicleEvent[] {
+  const ids = new Set(body.personIds);
+  for (const p of state.people) {
+    if (p.away?.kind !== 'refuge' || p.away.refId !== body.refId || !ids.has(p.id)) continue;
+    p.away = { kind: 'journey', refId: body.journeyId, fed: true };
+  }
+  const units = state.refuge?.refId === body.refId ? state.refuge.units : undefined;
+  if (units) units.journeyId = body.journeyId;
+  unitsHome(state);
+  return [];
+}
+
+/**
+ * Lidé útěku do lesa jako jednotky (`VillageRefuge.units`) jsou doma nebo na cestě domů (nikdo z nich
+ * není pryč na útěku ani s výpravou bez dne návratu – padlí a zajatí se nečekají): ukryté stádo
+ * a zásoby se vrátí do vsi a ves už na útěku není (mutuje stav; Úloha 12 plánu
+ * 2026-12-08-captives-forest-herds).
+ */
+export function unitsHome(state: VillageState): void {
+  const refuge = state.refuge;
+  const units = refuge?.units;
+  if (!refuge || !units) return;
+  const ids = new Set(units.people);
+  const away = state.people.some(
+    (p) =>
+      ids.has(p.id) &&
+      p.away?.untilDay === undefined &&
+      ((p.away?.kind === 'refuge' && p.away.refId === refuge.refId) ||
+        (p.away?.kind === 'journey' && p.away.refId === units.journeyId)),
+  );
+  if (away) return;
+  if (refuge.hidden) {
+    state.storesKg += Math.max(0, refuge.hidden.foodKg);
+    addHerd(state, refuge.hidden.herd);
+  }
+  delete state.refuge;
 }
 
 /**

@@ -1431,8 +1431,11 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   16–44 let, nebo muž rodu od 16 let), jinak null. Na koni (`MessengerPick.mounted`) jen muž rodu,
   který umí jezdit a má jezdeckého koně – jeho kůň (`Horse.riderId`), samec od 3 let, ves ne po
   termínu kování (`isUnshod`); `RefugeOptionsInput.messengerId` = výběr hráče. `stewardAlarmChoice`
-  – posel, jde-li; útěk jen s postojem `flee` a bez vlastního útočiště: `all` → `people` → `forest`
-  → nic.
+  (groups.md, řádek 53 – postoj vsi správce nečte, řádek 52): ves aspoň 1,5× silnější
+  (`stewardDefends` – ozbrojení muži vsi proti nepříteli, jezdec za dva, `WAR.alarm.defendRatio`;
+  míra síly návrh Clauda) – bez posla, do lesa jen neozbrojení (`unarmedOnly`); slabší – posel,
+  jde-li, a bez vlastního útočiště `all` → `forest` → nic (`people` volí jen hráč); s vlastním
+  útočištěm nikdo neutíká.
 - **Posel z vsi (Ú5).** Pohyb po mapách `domain/war/movement.ts` (`Mover`,
   `stepMover(m, goal, stepM, day, ctx)` → `moved` | `crossed` | `arrived` | `stuck`, `planMoverLeg`)
   – vytažený z `moveGroups` / `planLeg`, skupiny vojska bit po bitu stejně.
@@ -1679,11 +1682,12 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   doma (`flight` chybí – skupina uprchlíků bere všechny přítomné, po ní správce nemá co rozhodnout),
   pak `decided = 'steward'` (správce na volbu jen naváže – posla ani skupinu podruhé nepošle; worker
   proto obnovuje přítomnost i po volbě hráče – Úloha 6). Pravidlo
-  správce: `refugeOptions` ze stavu bez toho, co tažení dnes odvedlo, postoj `stanceOf`, vlastní
-  útočiště `refugeHostOf` (hotové opevnění s plochou) → `stewardAlarmChoice` →
+  správce: `refugeOptions` ze stavu bez toho, co tažení dnes odvedlo, síla (`stewardDefends` –
+  ozbrojení muži `defenderRoster` proti živým lidem nepřítele na mapě vsi, nikdo tam – všem; `enemyOf`),
+  vlastní útočiště `refugeHostOf` (hotové opevnění s plochou) → `stewardAlarmChoice` →
   `sendMessenger(…, { by: 'steward' })` (`messengerOf` bez volby – vesničan pěšky, bez vesničana muž
-  rodu, na koni umí-li jezdit; Martin „Ano“), pak `departFlight(…, { by: 'steward' })` (`all` →
-  `people` → `forest`; posel ve skupině nejde). `decided = 'steward'` i když nic nešlo – správce
+  rodu, na koni umí-li jezdit; Martin „Ano“), pak `departFlight(…, { by: 'steward', unarmedOnly? })`
+  (`all` → `forest`; posel ve skupině nejde; při obraně jen neozbrojení – `unarmedOf` – bez stáda). `decided = 'steward'` i když nic nešlo – správce
   rozhoduje jednou. Ves varovaná poslem správce v témž taktu rozhodne v témž taktu (smyčka přes nové
   vsi). **Hradiště hráče** (NPC dál `hillfortHeard` při příchodu) rozešle posly do domény
   (`warnDomain(…, null)`) od příchodu prvního posla vsi (`heardTick` – z `messengers`) podle

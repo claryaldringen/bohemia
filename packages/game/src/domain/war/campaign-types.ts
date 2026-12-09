@@ -179,7 +179,19 @@ export interface AdoptBody {
   cell: GridCell;
   pos: Pos;
   people: AdoptedPerson[];
-  then?: { kind: 'home' };
+  then?: { kind: 'home' } | AdoptEnterForest;
+}
+
+/**
+ * Rozkaz předaným: vejít do hustého lesa dveřmi `target.pos` mapy `target.cell` – útěk při varování
+ * (plán 2026-12-08-captives-forest-herds – Úloha 12; groups.md, řádek 44). `threat` – rod nepřítele;
+ * den po jeho odchodu z mapy skupina vyjde a jde domů sama (Odpovědi Martina 8. 12. 2026 – otázka 4).
+ */
+export interface AdoptEnterForest {
+  kind: 'enter';
+  target: { kind: 'forest'; cell: GridCell; pos: Pos };
+  byAlarm: true;
+  threat: string;
 }
 
 /** Předaný člověk – ves nese `recruit.ref`, `home` je dvorec jeho vsi (`addHome`). */
@@ -198,6 +210,11 @@ export interface AdoptedPerson {
   captive?: MemberCaptive;
   /** Zdraví (po boji); chybí – plné. */
   health?: number;
+  /**
+   * Utekl do lesa při varování (Úloha 12): klíč útěku (`refuge-depart`) – výprava ves požádá, ať ho
+   * vede jako člena výpravy (`refuge-joined`). Chybí – nic.
+   */
+  refuge?: string;
 }
 
 /**

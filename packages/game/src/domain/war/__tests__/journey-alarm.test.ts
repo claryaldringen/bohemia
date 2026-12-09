@@ -3,7 +3,7 @@ import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import type { Person, VillageState } from '../../village/types';
 import type { AlarmOwner } from '../alarm-types';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { AdoptBody, CampaignMap, CampaignWorld, UnitAdoption } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { journeyAlarmHost } from '../journey-alarm';
 import { raidHostOf } from '../journey-raid';
@@ -15,7 +15,7 @@ import type {
   VillageTarget,
 } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
-import { msOfTick } from '../ticks';
+import { hoursPerTick, msOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
 
@@ -147,18 +147,25 @@ function inChunks(
   every: number,
   intents: readonly JourneyIntent[],
   w: CampaignWorld,
-): { state: JourneyState; events: NewVillageEvent[]; notices: JourneyStep['notices'] } {
+): {
+  state: JourneyState;
+  events: NewVillageEvent[];
+  notices: JourneyStep['notices'];
+  adoptions: UnitAdoption[];
+} {
   let state = start;
   const events: NewVillageEvent[] = [];
   const notices: JourneyStep['notices'] = [];
+  const adoptions: UnitAdoption[] = [];
   while (state.tick < toTick && !journeyFinished(state)) {
     const step = stepJourney(state, Math.min(toTick, state.tick + every), intents, w);
     expect(step.waiting).toBeNull();
     events.push(...step.villageEvents);
     notices.push(...step.notices);
+    adoptions.push(...(step.adoptions ?? []));
     state = JSON.parse(JSON.stringify(step.state)) as JourneyState;
   }
-  return { state, events, notices };
+  return { state, events, notices, adoptions };
 }
 
 describe('varování vsi před skupinou (groups.md – bod 9, Rozhodnutí plánu 14)', () => {
@@ -194,16 +201,106 @@ describe('varování vsi před skupinou (groups.md – bod 9, Rozhodnutí plánu
     expect(warned(step)).toHaveLength(1);
   });
 
-  it('obránce zvolí Ukrýt v lese – lidé odejdou do lesa (události jako u tažení)', () => {
+  it('obránce zvolí Ukrýt v lese – ves s hráčem jde do lesa jednotkami své výpravy (Úloha 12)', () => {
     const run = inChunks(journey(), LAUNCH + 400, 400, [flee(LAUNCH + 5)], worldOf(['h2']));
+    // záznam skupiny jen pro to, co dnes odešlo – nejde, nikdo ji nedostihne
     expect(run.state.alarm?.flights).toMatchObject([
-      { villageId: 'knezice', mode: 'forest', status: 'hidden' },
+      { villageId: 'knezice', mode: 'forest', status: 'hidden', units: true },
     ]);
-    expect(kinds(run.events)).toEqual(expect.arrayContaining(['refuge-depart', 'refuge-hidden']));
+    expect(kinds(run.events)).toContain('refuge-depart');
+    expect(kinds(run.events)).not.toContain('refuge-hidden');
+    const depart = run.events.find((e) => e.body.kind === 'refuge-depart')!.body;
+    expect(depart).toMatchObject({ units: true, people: [1, 2, 3, 4], mode: 'forest' });
+    const carried = (depart as { carriedKg: number }).carriedKg;
+    expect(carried).toBeGreaterThan(0);
+    // předání hráči Kněžic: lidé jdou ke dveřím hájku a vejdou, každý nese díl zásob
+    expect(run.adoptions).toHaveLength(1);
+    const a = run.adoptions[0]!;
+    expect(a).toMatchObject({ playerId: 'p2', villageId: 'knezice' });
+    expect(a.body.then).toMatchObject({ kind: 'enter', byAlarm: true, threat: 'h1' });
+    expect(a.body.people.map((p) => p.recruit.ref.personId)).toEqual([1, 2, 3, 4]);
+    expect(a.body.people.every((p) => p.refuge === a.body.adoptId)).toBe(true);
+    const food = a.body.people.reduce((sum, p) => sum + (p.recruit.foodKg ?? 0), 0);
+    expect(food).toBeCloseTo(carried, 6);
     // po kouscích přes kontrolní bod = vcelku
     const chunks = inChunks(journey(), LAUNCH + 400, 7, [flee(LAUNCH + 5)], worldOf(['h2']));
     expect(chunks.state.alarm).toEqual(run.state.alarm);
     expect(chunks.events).toEqual(run.events);
+    expect(chunks.adoptions).toEqual(run.adoptions);
+  });
+
+  it('ukrytí varováním vejdou do hájku, ves převezme výprava; den po odchodu nepřítele jdou domů', () => {
+    const run = inChunks(journey(), LAUNCH + 400, 400, [flee(LAUNCH + 5)], worldOf(['h2']));
+    const adopt: AdoptBody = run.adoptions[0]!.body;
+    const defender = (): JourneyState =>
+      newJourney(
+        {
+          id: 'j2',
+          seed: 7,
+          playerId: 'p2',
+          houseId: 'h2',
+          home: { villageId: 'knezice', name: 'Kněžice', cell: CELL, pos: { x: 800, z: -20 } },
+          recruits: [],
+          startMs: msOfTick(LAUNCH + 10, clock),
+          adopt,
+        },
+        clock,
+      );
+    // nepřítel (výprava j1 rodu h1) stojí na mapě Kněžic, dokud `enemyUntil`
+    const presence = (enemyUntil: number) => (w: CampaignWorld, tick: () => number) => ({
+      ...w,
+      partiesOn: () =>
+        tick() < enemyUntil
+          ? [
+              {
+                journeyId: 'j1',
+                partyId: 0,
+                playerId: 'p1',
+                houseId: 'h1',
+                villageId: 'lhota',
+                fight: null,
+                groups: [{ cell: CELL, pos: { x: 700, z: 0 }, members: [1] }],
+              },
+            ]
+          : [],
+    });
+    const dayTicks = Math.round(24 / hoursPerTick(clock));
+    const steps = (enemyUntil: number, toTick: number, every: number) => {
+      let state = defender();
+      const events: NewVillageEvent[] = [];
+      while (state.tick < toTick && !journeyFinished(state)) {
+        const at = state.tick;
+        const step = stepJourney(
+          state,
+          Math.min(toTick, at + every),
+          [],
+          presence(enemyUntil)(worldOf(['h1']), () => at),
+        );
+        expect(step.waiting).toBeNull();
+        events.push(...step.villageEvents);
+        state = JSON.parse(JSON.stringify(step.state)) as JourneyState;
+      }
+      return { state, events };
+    };
+    const early = steps(Infinity, LAUNCH + 400, 400);
+    // ves se dozví, že lidi vede výprava (den nato)
+    const joined = early.events.filter((e) => e.body.kind === 'refuge-joined');
+    expect(joined).toMatchObject([
+      {
+        villageId: 'knezice',
+        body: { refId: adopt.adoptId, journeyId: 'j2', personIds: [1, 2, 3, 4] },
+      },
+    ]);
+    // došli k hájku a vešli – v lese s varováním, nikdo je nevidí
+    const g = early.state.groups[0]!;
+    expect(g.inside).toMatchObject({ kind: 'forest', byAlarm: { threat: 'h1' } });
+    // nepřítel na mapě zůstává – v lese stojí dál
+    const stay = steps(Infinity, LAUNCH + 3 * dayTicks, 400);
+    expect(stay.state.groups[0]?.inside?.kind).toBe('forest');
+    // nepřítel odtáhl – den nato vyjdou a jdou domů, doma `away-ends`
+    const home = steps(LAUNCH + 400, LAUNCH + 6 * dayTicks, 400);
+    expect(home.events.some((e) => e.body.kind === 'away-ends')).toBe(true);
+    expect(journeyFinished(home.state)).toBe(true);
   });
 
   it('záměr varování od jiného než majitele vsi a rozkaz cizího hráče se zahodí', () => {

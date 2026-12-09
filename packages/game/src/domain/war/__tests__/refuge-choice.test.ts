@@ -432,29 +432,43 @@ describe('posel (Otevřené 4)', () => {
   });
 });
 
-describe('volba správce (Otevřené 6)', () => {
+describe('volba správce (groups.md, řádek 53)', () => {
   const opts = (o: Partial<RefugeOptionsInput> = {}): ReturnType<typeof refugeOptions> =>
     refugeOptions(input(o));
 
-  it('(f) útěk + stihnou se vším → posel a „se vším“', () => {
-    expect(stewardAlarmChoice(opts(), 'flee', false)).toEqual({ messenger: true, flee: 'all' });
+  it('slabší + stihnou se vším → posel a „se vším“', () => {
+    expect(stewardAlarmChoice(opts(), false, false)).toEqual({ messenger: true, flee: 'all' });
   });
 
-  it('nestihnou se vším → jen lidé; nestihnou vůbec → les', () => {
-    const near = opts({ seenAt: { cell: HOME, pos: { x: 460, z: 0 } } });
-    expect(stewardAlarmChoice(near, 'flee', false)).toEqual({ messenger: true, flee: 'people' });
+  it('nestihnou se vším → les (jen lidé správce nevolí); bez lesa nic', () => {
     const woods = field([], (tx) => tx >= 85 && tx < 100).grid;
-    const here = opts({ seenAt: at, grid: woods });
-    expect(stewardAlarmChoice(here, 'flee', false)).toEqual({ messenger: true, flee: 'forest' });
+    const near = opts({ seenAt: { cell: HOME, pos: { x: 460, z: 0 } }, grid: woods });
+    expect(stewardAlarmChoice(near, false, false)).toEqual({ messenger: true, flee: 'forest' });
+    const bare = opts({ seenAt: { cell: HOME, pos: { x: 460, z: 0 } } });
+    expect(stewardAlarmChoice(bare, false, false)).toEqual({ messenger: true, flee: null });
   });
 
-  it('bránit se → jen posel; vlastní útočiště → jen posel', () => {
-    expect(stewardAlarmChoice(opts(), 'defend', false)).toEqual({ messenger: true, flee: null });
-    expect(stewardAlarmChoice(opts(), 'flee', true)).toEqual({ messenger: true, flee: null });
+  it('silnější → bez posla, do lesa jen neozbrojení; bez lesa nic', () => {
+    const woods = field([], (tx) => tx >= 85 && tx < 100).grid;
+    expect(stewardAlarmChoice(opts({ grid: woods }), true, false)).toEqual({
+      messenger: false,
+      flee: 'forest',
+      unarmedOnly: true,
+    });
+    expect(stewardAlarmChoice(opts(), true, false)).toEqual({ messenger: false, flee: null });
+  });
+
+  it('vlastní útočiště → nikdo neutíká (slabší jen posel)', () => {
+    expect(stewardAlarmChoice(opts(), false, true)).toEqual({ messenger: true, flee: null });
+    const woods = field([], (tx) => tx >= 85 && tx < 100).grid;
+    expect(stewardAlarmChoice(opts({ grid: woods }), true, true)).toEqual({
+      messenger: false,
+      flee: null,
+    });
   });
 
   it('bez lesa a bez hradiště → nic', () => {
-    expect(stewardAlarmChoice(opts({ hosts: [] }), 'flee', false)).toEqual({
+    expect(stewardAlarmChoice(opts({ hosts: [] }), false, false)).toEqual({
       messenger: false,
       flee: null,
     });

@@ -31,7 +31,8 @@ const NO_COMMANDER = { villageId: '', personId: -1 } as const;
  * jednotkami (`captivesAsUnits` – Úloha 5 plánu 2026-12-08-captives-forest-herds: chycený posel
  * i dostižení uprchlíci jsou zajatci výpravy – `takeBack`). Zajatci výpravy v hostiteli nejsou –
  * nevidí, nechytají a nenesou; hloučky v budově (dům, hustý les – Úloha 10 téhož plánu) ani jejich
- * lidé také ne – nikdo je nevidí (groups.md, řádek 45). S `villageId` je cílem nájezd na tu ves (scéna obránce – boj nájezdu
+ * lidé také ne – nikdo je nevidí (groups.md, řádek 45). Ves s hráčem utíká do lesa jednotkami
+ * své výpravy (`forestUnits` – Úloha 12). S `villageId` je cílem nájezd na tu ves (scéna obránce – boj nájezdu
  * v jeho vsi), jinak první.
  */
 export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost {
@@ -60,6 +61,8 @@ export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost 
     loot: { foodKg: 0, herd: 0 },
     captives: (s.raids ?? []).flatMap((r) => r.captives),
     ...(surrendered ? { surrendered } : { captivesAsUnits: true as const }),
+    // útěk do lesa ves s hráčem jednotkami jeho výpravy (Úloha 12 plánu 2026-12-08)
+    forestUnits: { houseId: s.houseId },
     liveCommand: true,
     ...(s.plagueUntil !== undefined ? { plagueUntil: s.plagueUntil } : {}),
     ...(raid?.raidDay !== undefined ? { raidDay: raid.raidDay } : {}),

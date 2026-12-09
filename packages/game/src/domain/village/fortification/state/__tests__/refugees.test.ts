@@ -622,3 +622,56 @@ describe('Ú7 – dopočet po kouscích', () => {
     }
   });
 });
+
+describe('útěk do lesa jednotkami hráče (plán 2026-12-08-captives-forest-herds – Úloha 12)', () => {
+  const depart = (people: number[]): VillageEventBody => ({
+    kind: 'refuge-depart',
+    campaignId: 'j1',
+    refId: 'j1:a0',
+    mode: 'forest',
+    hostVillageId: null,
+    people,
+    carriedKg: 75,
+    herd: { sheep: 6, goat: 0, pig: 0, cow: 0 },
+    units: true,
+  });
+  const joined: VillageEventBody = {
+    kind: 'refuge-joined',
+    refId: 'j1:a0',
+    journeyId: 'j2',
+    personIds: [1, 2, 3],
+  };
+
+  it('lidé pryč a doma nejedí, stádo ukryté hned; výprava je převezme; doma se stádo vrátí', () => {
+    const s = home();
+    applyInboxDay(s, DAY, [event(DAY, 1, depart([1, 2, 3]))]);
+    expect(s.storesKg).toBe(925);
+    expect(s.refuge).toMatchObject({
+      hidden: { foodKg: 0, herd: { sheep: 6 } },
+      units: { people: [1, 2, 3] },
+    });
+    const gone = s.people.filter((p) => isAway(p, DAY));
+    expect(gone.map((p) => p.id)).toEqual([1, 2, 3]);
+    expect(gone.every((p) => foodNeedPerDay(p, DAY) === 0)).toBe(true);
+    // převzetí výpravou – pryč s ní, podruhé nic
+    applyInboxDay(s, DAY + 1, [event(DAY + 1, 1, joined)]);
+    applyInboxDay(s, DAY + 1, [event(DAY + 1, 2, joined)]);
+    expect(s.people.filter((p) => p.away?.kind === 'journey').map((p) => p.away!.refId)).toEqual([
+      'j2',
+      'j2',
+      'j2',
+    ]);
+    expect(s.refuge?.units?.journeyId).toBe('j2');
+    // domů došla jen část – stádo čeká; pak všichni – stádo zpět a útěk končí
+    const sheep = s.livestock!.herds.sheep + s.livestock!.young.sheep;
+    applyInboxDay(s, DAY + 5, [
+      event(DAY + 5, 1, { kind: 'away-ends', refId: 'j2', untilDay: DAY + 6, personIds: [1] }),
+    ]);
+    expect(s.refuge).toBeDefined();
+    applyInboxDay(s, DAY + 6, [
+      event(DAY + 6, 1, { kind: 'away-ends', refId: 'j2', untilDay: DAY + 7, personIds: [2, 3] }),
+    ]);
+    expect(s.refuge).toBeUndefined();
+    expect(s.livestock!.herds.sheep + s.livestock!.young.sheep).toBe(sheep + 6);
+  });
+});

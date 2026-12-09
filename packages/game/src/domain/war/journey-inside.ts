@@ -201,6 +201,7 @@ function enterForest(
     forestId,
     door: { ...g.pos },
     enteredTick: tick,
+    ...(t.byAlarm ? { byAlarm: { threat: t.byAlarm.threat, threatDay: s.day } } : {}),
   };
 }
 
@@ -259,6 +260,17 @@ export function exitGroups(
       if (g.inside.kind === 'forest' && rest && !partyHidden(s, rest)) rest.arrivedTick = tick;
     } else leave(s, g, tick, ctx, out);
   }
+}
+
+/** Hlouček `g` vyjde z budovy (`leave`) – útěk při varování jde pak domů (`alarmForestStep`). */
+export function leaveBuilding(
+  s: JourneyState,
+  g: JourneyGroup,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  leave(s, g, tick, ctx, out);
 }
 
 /**

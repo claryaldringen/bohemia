@@ -90,7 +90,9 @@ export function isJourneyAway(away: Pick<PersonAway, 'kind'> | undefined): boole
  * (`away` druhu `refuge`) bez hradiště. Je pryč – nepracuje –, ale jí doma (`refugeFoodDay`).
  */
 export function hidesInForest(person: Pick<Person, 'away'>): boolean {
-  return person.away?.kind === 'refuge' && person.away.hostVillageId === undefined;
+  // jednotky hráče v lese (`fed` – Úloha 12 plánu 2026-12-08-captives-forest-herds) jedí, co nesou
+  const away = person.away;
+  return away?.kind === 'refuge' && away.hostVillageId === undefined && away.fed !== true;
 }
 
 /**

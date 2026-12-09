@@ -51,6 +51,7 @@ import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
+import { alarmForestStep } from './journey-hide';
 import { leaveWhenSent, partyHidden, partyInside, settleInside } from './journey-inside';
 import {
   personVillageId,
@@ -414,6 +415,8 @@ function journeyTick(
   moveGroups(s, ctx, out);
   // došlí ke dveřím vejdou, z domu, který zanikl, a z vykáceného lesa vyjdou (Úlohy 7 a 10)
   settleInside(s, tick, ctx, out);
+  // uprchlíci převzatí od varování ves ohlásí, ukrytí varováním jdou domů po odchodu nepřítele (Úloha 12)
+  alarmForestStep(s, tick, ctx, out);
   deliverMessages(s, out);
   leaveHome(s, atHome, ctx);
   // po pohybu: ves rodu ve válce či napadená ves skupinu spatří, posli, útěk (Úloha B5)

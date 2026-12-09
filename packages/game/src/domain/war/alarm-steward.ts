@@ -16,7 +16,8 @@ import type { TickContext, TickOut } from './campaign-tick';
 import type { CampaignPlace } from './campaign-types';
 import type { RaidHost } from './raid-host';
 import { alarmTaken, departFlight, withoutTaken } from './evacuation';
-import { stanceOf } from './flight';
+import { defenderRoster } from './defenders';
+import { stewardDefends } from './flight';
 import { lordHomeAt } from './lord-home';
 import { sendMessenger, warnDomain } from './messenger';
 import {
@@ -38,10 +39,11 @@ import { absentTicks } from './ticks';
 // 1 herní den (`absentTicks`) rozhodne správce. Ves, která na hráče čekala, rozhodne nastavení jen,
 // dokud jí vojsko hrozí (`armyThreatens` – Ruling 9). Vzdáním vojvody varování vsi končí
 // (`alarmEnded`). Pravidlo
-// (`stewardAlarmChoice`): posel do hradiště pána vždy, jde-li (vesničan pěšky, bez vesničana muž
-// rodu – Martin 9. 11. 2026 „Ano“); s postojem evakuace a bez vlastního útočiště lidé do hradiště,
-// stihnou-li to – „se vším“, jinak „jen lidé“ –, jinak do lesa. Totéž hradiště pro posly do vsí
-// své domény (od příchodu posla vsi).
+// (`stewardAlarmChoice`; groups.md, řádek 53 – postoj vsi je zrušený, řádek 52): má-li ves aspoň
+// 1,5× sílu nepřítele, brání se a do lesa jdou jen neozbrojení; jinak posel do hradiště pána, jde-li
+// (vesničan pěšky, bez vesničana muž rodu – Martin 9. 11. 2026 „Ano“), a bez vlastního útočiště
+// lidé do hradiště „se vším“, stihnou-li to, jinak do lesa. Totéž hradiště pro posly do vsí své
+// domény (od příchodu posla vsi).
 
 /**
  * Rozhodnutí za vsi ve varování v taktu `tick` (po spatření a poslech – `campaignTick`): ves, která
@@ -195,10 +197,10 @@ function stateOf(s: RaidHost, villageId: string, ctx: TickContext): VillageState
 }
 
 /**
- * Pravidlo správce za ves (Otevřené 6), rozhoduje-li za ni správce (`deciderOf`; ves, kde už volil
- * hráč, jen dokud jsou lidé doma – `playerLeft`): co ves může (`refugeOptions` – stav bez toho, co
- * tažení dnes odvedlo), postoj a vlastní útočiště (`refugeHostOf` – hotové opevnění s plochou) →
- * `stewardAlarmChoice`; posel vyběhne první, skupina odejde bez něj (`departFlight` volbu ověří
+ * Pravidlo správce za ves (groups.md, řádek 53), rozhoduje-li za ni správce (`deciderOf`; ves, kde
+ * už volil hráč, jen dokud jsou lidé doma – `playerLeft`): co ves může (`refugeOptions` – stav bez
+ * toho, co tažení dnes odvedlo), síla (ozbrojení muži vsi proti nepříteli – `stewardDefends`)
+ * a vlastní útočiště (`refugeHostOf` – hotové opevnění s plochou) → `stewardAlarmChoice`; posel vyběhne první, skupina odejde bez něj (`departFlight` volbu ověří
  * znovu). Na volbu hráče jen naváže – posla ani skupinu podruhé nepošle. `decided` = správce,
  * i když nic nešlo. 'ask' – dotaz na přítomnost (`askedTick`).
  */
@@ -215,10 +217,29 @@ function decideVillage(
   if (waitedForPlayer(v) && !armyThreatens(s, v)) return;
   const { options, home, village, landscape } = alarmChoices(s, v, tick, ctx);
   const ownRefuge = refugeHostOf(v.villageId, home, landscape, village.cell, s.day) !== null;
-  const choice = stewardAlarmChoice(options, stanceOf(home), ownRefuge);
+  const armed = defenderRoster(home, s.day).filter((d) => d.armed).length;
+  const strong = stewardDefends(enemyOf(s, v), armed);
+  const choice = stewardAlarmChoice(options, strong, ownRefuge);
   if (choice.messenger) sendMessenger(s, v.villageId, ctx, out, { by: 'steward' });
-  if (choice.flee !== null) departFlight(s, v.villageId, choice.flee, ctx, out, { by: 'steward' });
+  if (choice.flee !== null) {
+    departFlight(s, v.villageId, choice.flee, ctx, out, {
+      by: 'steward',
+      ...(choice.unarmedOnly ? { unarmedOnly: true as const } : {}),
+    });
+  }
   v.decided = 'steward';
+}
+
+/**
+ * Nepřítel, se kterým správce vsi `v` měří síly (groups.md, řádek 53): živí lidé hostitele na mapě
+ * vsi; nikdo tam nestojí (ves varoval posel) – všichni živí (návrh Clauda).
+ */
+function enemyOf(s: RaidHost, v: AlarmVillage): { mounted: boolean }[] {
+  const cell = alarmCellOf(v);
+  const active = s.members.filter((m) => m.status === 'active');
+  const onMap = new Set(s.groups.filter((g) => sameCell(g.cell, cell)).map((g) => g.id));
+  const here = active.filter((m) => onMap.has(m.group));
+  return here.length > 0 ? here : active;
 }
 
 /**

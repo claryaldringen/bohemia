@@ -132,6 +132,11 @@ export interface JourneyMember {
    */
   escapee?: string;
   /**
+   * Utekl do lesa při varování (předání – Úloha 12 plánu 2026-12-08-captives-forest-herds): klíč
+   * útěku, o jehož převzetí ves ještě neví – výprava jí pošle `refuge-joined` a značku smaže.
+   */
+  refuge?: string;
+  /**
    * Zajatec – cizí člověk, který se vzdal lidem výpravy (`journey-captives.ts`; groups.md, řádky
    * 39–40; plán 2026-12-08-captives-forest-herds, Úloha 4): poslouchá rozkazy Jdi a Domů (do vsi
    * věznitele), ale neútočí, nehlídá, nesedlá a nebojuje. `ref` nese jeho ves – čísla lidí se mezi
@@ -200,7 +205,13 @@ export interface JourneyGroup extends CampaignGroup {
  */
 export type EnterTarget =
   | { kind: 'house'; villageId: string; dwellingId: number }
-  | { kind: 'forest'; cell: GridCell; pos: Pos };
+  | {
+      kind: 'forest';
+      cell: GridCell;
+      pos: Pos;
+      /** Útěk při varování (Úloha 12) – rod nepřítele, před kterým se lidé ukryli; z webu nejde. */
+      byAlarm?: { threat: string };
+    };
 
 /**
  * Kde hlouček uvnitř je: dům a jeho dveře, nebo les `forestId` (`forestRegionAt`) na mapě `cell`
@@ -221,7 +232,12 @@ export type GroupInside =
       forestId: number;
       door: Pos;
       enteredTick: number;
-      byAlarm?: true;
+      /**
+       * Do lesa ho poslalo varování (Úloha 12 plánu): rod nepřítele `threat` a poslední den, kdy
+       * nepřítel stál na mapě (`threatDay`) – den nato skupina vyjde a jde domů sama
+       * (`alarmForestStep`); hráč ji smí vyvést dřív.
+       */
+      byAlarm?: { threat: string; threatDay: number };
     };
 
 /**

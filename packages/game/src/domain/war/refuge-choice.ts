@@ -12,7 +12,6 @@ import { DRAFT_OXEN } from '../village/rules';
 import type { GridGeometry } from '../village/placement/square-grid';
 import type {
   Cart,
-  DefenseStance,
   FlightMode,
   HerdSpecies,
   Person,
@@ -149,9 +148,18 @@ function noHerd(): Record<HerdSpecies, number> {
  * bez zásob a dobytka; „Ukrýt v lese“ = `fleeParty` (dospělý 25 kg, dítě 10 kg, dobytek celý);
  * „se vším“ navíc každý vůz se spřežením `WAR.carryKg.cart`. Odložené osivo a zapečetěné jámy zůstávají ve vsi. Tempo:
  * pěší, ranění zpomalí; dobytek nebo vozy na tempo stáda (vůz se počítá jako kus stáda).
+ * `who` – jen tito lidé (správce při obraně pošle do lesa neozbrojené – groups.md, řádek 53); nesou
+ * podle sebe a dobytek jde podílem (`fleeParty`).
  */
-export function flightLoad(state: VillageState, day: number, mode: FlightMode): FlightLoad {
-  const present = state.people.filter((p) => !isAway(p, day)).sort((a, b) => a.id - b.id);
+export function flightLoad(
+  state: VillageState,
+  day: number,
+  mode: FlightMode,
+  who?: ReadonlySet<number>,
+): FlightLoad {
+  const present = state.people
+    .filter((p) => !isAway(p, day) && (who === undefined || who.has(p.id)))
+    .sort((a, b) => a.id - b.id);
   const people: RefugeePerson[] = present.map((p) => ({
     id: p.id,
     bornDay: p.bornDay,
@@ -163,7 +171,7 @@ export function flightLoad(state: VillageState, day: number, mode: FlightMode): 
   let herd = noHerd();
   let carts = 0;
   if (mode !== 'people' && present.length > 0) {
-    const party = fleeParty(state, day);
+    const party = fleeParty(state, day, who);
     carts = mode === 'all' ? teamedCarts(state, day).length : 0;
     const capacityKg =
       party.adults * WAR.flight.adultKg +
@@ -456,20 +464,33 @@ export function refugeOptions(input: RefugeOptionsInput): RefugeOptions {
   return { messenger, forest, people: toHost('people'), all: toHost('all'), host, route };
 }
 
+/** Volba správce za nepřítomného hráče (`stewardAlarmChoice`). */
+export interface StewardAlarmChoice {
+  messenger: boolean;
+  flee: FlightMode | null;
+  /** Do lesa jen neozbrojení – muži zůstanou bránit ves (groups.md, řádek 53). */
+  unarmedOnly?: true;
+}
+
 /**
- * Volba správce a NPC (Otevřené 6; war.md – Správce za nepřítomného hráče): posel vždy, jde-li;
- * útěk jen s postojem „evakuace“ a bez vlastního útočiště – „se vším“, stihnou-li to, jinak
- * „jen lidé“, jinak les; bez lesa nic (platí postoj při boji). `defend` je hráčova
- * volba dopředu a platí.
+ * Volba správce a NPC (groups.md, řádek 53 – Martin 8. 12. 2026 „Ano“; postoj vsi je zrušený –
+ * řádek 52): má-li ves aspoň 1,5× sílu nepřítele (`strong` – `stewardDefends`), brání se – posla
+ * nepošle a neozbrojení (ženy, děti, staří) jdou do lesa; je-li slabší, pošle posla k pánovi, jde-li,
+ * a odvede lidi, zásoby a dobytek do hradiště „se vším“, stihnou-li to, jinak do lesa. Vlastní
+ * útočiště (`ownRefuge`) – nikdo neutíká, při boji jdou lidé do opevnění (`planDefense`).
  */
 export function stewardAlarmChoice(
   options: Pick<RefugeOptions, 'messenger' | FlightMode>,
-  stance: DefenseStance,
+  strong: boolean,
   ownRefuge: boolean,
-): { messenger: boolean; flee: FlightMode | null } {
+): StewardAlarmChoice {
+  if (strong) {
+    if (ownRefuge || options.forest.blocked !== null) return { messenger: false, flee: null };
+    return { messenger: false, flee: 'forest', unarmedOnly: true };
+  }
   const messenger = options.messenger.blocked === null;
-  if (stance !== 'flee' || ownRefuge) return { messenger, flee: null };
-  const order: readonly FlightMode[] = ['all', 'people', 'forest'];
+  if (ownRefuge) return { messenger, flee: null };
+  const order: readonly FlightMode[] = ['all', 'forest'];
   const flee = order.find((mode) => options[mode].blocked === null) ?? null;
   return { messenger, flee };
 }

@@ -275,7 +275,8 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
 // Varování vsi před skupinou (groups.md – body 9 a 14; plán 2026-12-06-groups – Úloha B5): rody A
 // a B ve válce, skupina vojvody A stojí na mapě B v dohledu domu B. Vojvoda B doma ji spatří, ves
 // ví (`army-warned`), panel dvorce B nabídne volby varování a „Ukrýt v lese“ pošle záměr do
-// výpravy A – lidé B odejdou do lesa (skupina uprchlíků ve výpravě A, `refuge-depart`).
+// výpravy A – lidé B odejdou do lesa jako skupina výpravy hráče B (předání – plán
+// 2026-12-08-captives-forest-herds, Úloha 12): dojdou ke dveřím hájku a vejdou.
 test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do lesa', async ({
   browser,
 }) => {
@@ -367,6 +368,15 @@ test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do le
       { timeout: 120_000, intervals: [2000], message: output },
     )
     .toBe('forest');
+  // … jako jednotky hráče B: jeho výprava je vede do hustého lesa a uvnitř stojí
+  await expect
+    .poll(
+      async () =>
+        (await journeyOf(seatB.settlementId))?.groups.some((g) => g.inside?.kind === 'forest') ??
+        false,
+      { timeout: 180_000, intervals: [2000], message: output },
+    )
+    .toBe(true);
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });

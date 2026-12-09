@@ -48,6 +48,12 @@ export type RaidHost = RaidUnits &
  */
 export interface RaidUnits {
   captivesAsUnits?: true;
+  /**
+   * Útěk do lesa jednotkami (Úloha 12 téhož plánu; groups.md, řádek 44): ves s hráčem jde do lesa
+   * jako skupina výpravy svého hráče (`departFlight` – předání), ne skupinou uprchlíků. Rod hostitele
+   * (`houseId`) – nepřítel, před kterým se lidé ukryli. Tažení nemá – po staru.
+   */
+  forestUnits?: { houseId: string };
   /** Vzdaní k zajetí jednotkou výpravy (jen s `captivesAsUnits`). */
   taken?: RaidTaken[];
 }

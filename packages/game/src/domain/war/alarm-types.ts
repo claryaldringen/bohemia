@@ -139,6 +139,12 @@ export interface AlarmFlight extends AlarmMover {
    * `caught` – dostižena a nikdo nejde dál.
    */
   status: 'marching' | 'arrived' | 'hidden' | 'caught';
+  /**
+   * Lidé šli do lesa jako jednotky hráče vsi (předání – plán 2026-12-08-captives-forest-herds,
+   * Úloha 12): záznam drží jen, kdo a co dnes odešel (`alarmTaken`) – skupina nejde, nikdo ji
+   * nedostihne, je hned `hidden`. Chybí – skupina uprchlíků tažení.
+   */
+  units?: true;
   departTick: number;
   /** Takt příchodu, ukrytí nebo dostižení; chybí – jde. */
   doneTick?: number;

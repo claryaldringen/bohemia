@@ -13,6 +13,7 @@ import type {
   VillageState,
 } from '../village/types';
 import { alarmCellOf, alarmVillage, isWarned, refugeHosts } from './alarm';
+import { forestAdoption, forestAsUnits, unarmedOf } from './alarm-forest';
 import type { AlarmFlight, AlarmMessenger, CampaignAlarm } from './alarm-types';
 import { gridOf, MissingData, sameCell, villageEvent, villageStart } from './campaign-tick';
 import type { TickContext, TickOut } from './campaign-tick';
@@ -152,6 +153,10 @@ export function refugeLeg(
  * i s dobytkem); první úsek si skupina vezme rovnou. Domů `refuge-depart` na týž den (ves drží
  * bariéra – je ve varování). Skupina do hradiště sní hned jídlo dne odchodu (doma už nejí). Vrací,
  * zda skupina odešla.
+ * Do lesa ves s hráčem ve výpravě (`forestAsUnits`; plán 2026-12-08-captives-forest-herds – Úloha 12)
+ * jde jednotkami: předání hráči vsi (`out.adoptions` – `forestAdoption`) a záznam skupiny jen pro
+ * `alarmTaken` (`units`, hned `hidden`); domů `refuge-depart` s `units` (stádo ukryté hned).
+ * `unarmedOnly` – jen neozbrojení (správce se brání – groups.md, řádek 53), stádo zůstane doma.
  */
 export function departFlight(
   s: RaidHost,
@@ -159,7 +164,7 @@ export function departFlight(
   mode: FlightMode,
   ctx: TickContext,
   out: TickOut,
-  opts: { by: 'player' | 'steward' },
+  opts: { by: 'player' | 'steward'; unarmedOnly?: true },
 ): boolean {
   if (mode !== 'forest' && mode !== 'people' && mode !== 'all') return false;
   const av = alarmVillage(s, villageId);
@@ -206,7 +211,11 @@ export function departFlight(
     hostVillageId = host.villageId;
     av.hosts = ids;
   }
-  const load = flightLoad(home, s.day, mode);
+  const who = opts.unarmedOnly ? unarmedOf(home, s.day) : undefined;
+  const load = flightLoad(home, s.day, mode, who);
+  if (load.people.length === 0) return false;
+  if (opts.unarmedOnly) load.herd = noHerd();
+  const units = mode === 'forest' && forestAsUnits(s, av);
   const alarm = s.alarm!;
   const refId = `${s.id}:a${alarm.nextRef}`;
   alarm.nextRef++;
@@ -221,7 +230,8 @@ export function departFlight(
     carts: load.carts,
     carried: { foodKg: load.foodKg, herd: { ...load.herd } },
     ...(load.pace.woundedOnFoot > 0 ? { wounded: load.pace.woundedOnFoot } : {}),
-    status: 'marching',
+    status: units ? 'hidden' : 'marching',
+    ...(units ? { units: true as const, doneTick: s.tick } : {}),
     departTick: s.tick,
     cell: { ...cell },
     pos: { ...centre },
@@ -244,7 +254,20 @@ export function departFlight(
     carriedKg: load.foodKg,
     herd: { ...load.herd },
     ...(hostName === null ? {} : { hostName }),
+    ...(units ? { units: true as const } : {}),
   });
+  if (units) {
+    (out.adoptions ??= []).push(
+      forestAdoption(s, av, home, {
+        refId,
+        from: { cell, pos: centre },
+        door: target.pos,
+        people: f.people,
+        foodKg: load.foodKg,
+        name: ctx.world.villageNameOf?.(villageId) ?? null,
+      }),
+    );
+  }
   eatOnTheWay(f, s.day);
   return true;
 }

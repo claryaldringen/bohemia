@@ -528,17 +528,15 @@ describe('nastavení rozhoduje, jen dokud vojsko hrozí (Ruling 9)', () => {
 });
 
 describe('pravidlo správce – postoj, útočiště, les (Úloha 11)', () => {
-  it('(c) postoj „bránit“ – jen posel, lidé zůstanou a brání ves jako dnes', () => {
+  it('(c) postoj vsi správce nečte – slabší ves pošle posla a uteče (groups.md, řádky 52–53)', () => {
     const start = approaching(NPC);
     const a = villageA({ defense: { stance: 'defend' } });
-    const step = stepCampaign(start, start.tick + 3200, [], worldOf({ a, ownerA: NPC }));
+    const step = stepCampaign(start, start.tick + 1, [], worldOf({ a, ownerA: NPC }));
+    const plain = stepCampaign(start, start.tick + 1, [], worldOf({ ownerA: NPC }));
     expect(step.waiting).toBeNull();
+    expect(alarmOf(step, 'a')).toEqual(alarmOf(plain, 'a'));
     expect(alarmOf(step, 'a')).toMatchObject({ decided: 'steward', messenger: 'c1:a0' });
-    expect(step.state.alarm!.flights).toEqual([]);
-    const defenders = step.state.battle!.fighters.filter((x) => x.side === 'defend');
-    expect(defenders.length).toBeGreaterThan(0);
-    // muž rodu zůstal doma a brání (posel se mezitím vrátil – běžel tam i zpět dřív, než vojsko došlo)
-    expect(defenders.some((x) => x.ref === 2)).toBe(true);
+    expect(step.state.alarm!.flights).toHaveLength(1);
   });
 
   it('(d) vlastní opevnění s plochou – jen posel (útočiště má doma)', () => {

@@ -668,10 +668,24 @@ a `seen.test.ts`), fakta a pohled v `party-presence.test.ts`, šelmy v `journey-
 - Consumes: `UnitAdoption` s `then: { kind: 'enter', target: forest, byAlarm: true }` (Úlohy 2, 10).
 - Produces: `AlarmFlight` pro les ve výpravě, jejíž ves má hráče, nevzniká – útěk je předání hráči vsi (lidé `recruits` se zásobami `fleeParty`, dobytek – do Úlohy 13 jako dnes `refuge.hidden.herd`, pak kusy); ves bez hráče (NPC) po staru.
 
-- [ ] **Step 1: Failing testy:** varovaná ves s postojem `flee` bez hradiště → `step.adoptions` hráči vsi s lidmi a `then enter forest` k `nearestReachableForest`; lidé jsou `recruits` – nepřítomnost a návrat (`away-ends`) mají jako při vyslání, `refuge-depart` nese jen zásoby a dobytek; útočník uprchlíky nevidí, jakmile vešli; před vstupem je smí napadnout Útokem (boj skupin, neozbrojení se vzdají – bod 43), samočinné dostižení `catchFlights` pro ně odpadá (návrh Clauda – uprchlíci jsou jednotky); NPC ves jako dřív; návrat podle otázky 4 (doporučení – den po odchodu nepřítele z mapy skupina s `byAlarm` vyjde a jde domů sama, hráč smí kdykoli dřív).
-- [ ] **Step 2:** FAIL → implementovat.
-- [ ] **Step 3:** PASS; `npm run test && npm run test:slow && npm run test:e2e`.
-- [ ] **Step 4:** `docs/code/war.md` (Varování – Les), `journey.md` (Varování vsí); commit `feat(game): útěk do lesa jako vstup do budovy`.
+- [x] **Step 1: Failing testy:** varovaná ves s postojem `flee` bez hradiště → `step.adoptions` hráči vsi s lidmi a `then enter forest` k `nearestReachableForest`; lidé jsou `recruits` – nepřítomnost a návrat (`away-ends`) mají jako při vyslání, `refuge-depart` nese jen zásoby a dobytek; útočník uprchlíky nevidí, jakmile vešli; před vstupem je smí napadnout Útokem (boj skupin, neozbrojení se vzdají – bod 43), samočinné dostižení `catchFlights` pro ně odpadá (návrh Clauda – uprchlíci jsou jednotky); NPC ves jako dřív; návrat podle otázky 4 (doporučení – den po odchodu nepřítele z mapy skupina s `byAlarm` vyjde a jde domů sama, hráč smí kdykoli dřív).
+- [x] **Step 2:** FAIL → implementovat.
+- [x] **Step 3:** PASS; `npm run test && npm run test:slow && npm run test:e2e`.
+- [x] **Step 4:** `docs/code/war.md` (Varování – Les), `journey.md` (Varování vsí); commit `feat(game): útěk do lesa jako vstup do budovy`.
+- [ ] **Step 5:** Zrušení postoje vsi (groups.md, řádek 52; Odpovědi Martina – otázka 4): panel dvorce, `setDefenseStance`, `VillageState.defense` s převodem `defense-stance-dropped` na konci `VILLAGE_MIGRATIONS`, `stanceOf` v `planDefense` (`raid.ts`) nahradit `stewardDefends`, testy, které postoj nastavují (≈ 25 souborů); commit `feat(game): postoj vsi zrušen – ves řídí hráč, za nepřítomného správce`.
+
+Hotovo – odchylky (kroky 1–4): záznam `AlarmFlight` pro les ves s hráčem vzniká dál – jen jako
+`units` (hned `hidden`, nejde, `catchFlights` ho nevidí) kvůli `alarmTaken` (kdo dnes odešel, v boji
+nestojí) a `decided` / `flight` vsi; lidé jsou skupina výpravy hráče přes předání (`forestAdoption`,
+`then` – `AdoptEnterForest` s `threat`). Ves je má napřed `away` útěku s `fed` a teprve výprava hráče
+je převezme (`refuge-joined` den nato – výprava se id dozví až po doručení předání), návrat
+`away-ends`; stádo je hned v `refuge.hidden` a vrátí se, až jsou všichni lidé útěku doma (`unitsHome`)
+nebo tlačítkem Vrátit se / správcem jako dřív. Návrat z lesa: `alarmForestStep` (`journey-hide.ts`) –
+den po odchodu nepřítele z mapy (rod `threat` nebo rod ve válce, fakta `partiesOn`). Pravidlo
+správce podle groups.md, řádek 53 už teď (postoj nečte): `stewardDefends` – 1,5× síla (síla = ozbrojení
+muži, jezdec nepřítele za dva – návrh Clauda; `WAR.alarm.defendRatio`), silnější ves bez posla a do
+lesa jen neozbrojení bez stáda, slabší posel a `all` → `forest` (`people` správce nevolí). Zrušení
+postoje (krok 5) se do běhu nevešlo – zbývá.
 
 ---
 

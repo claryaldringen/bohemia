@@ -200,6 +200,14 @@ export interface VillageRefuge {
   hostVillageId?: string;
   departedDay: number;
   hidden?: { foodKg: number; herd: Record<HerdSpecies, number> };
+  /**
+   * Útěk do lesa jako jednotky hráče vsi (groups.md, řádky 44 a 53; plán
+   * 2026-12-08-captives-forest-herds – Úloha 12): lidé `people` jdou do lesa jako skupina výpravy
+   * hráče – ukryté je jen stádo (`hidden`), lidé jedí, co nesou. Ves je vrátí, až jsou všichni doma
+   * (`away-ends`). `journeyId` – výprava, která je převzala (`refuge-joined`). Chybí – skupina
+   * uprchlíků tažení (lidé `away` druhu `refuge`).
+   */
+  units?: { people: number[]; journeyId?: string };
 }
 
 /**

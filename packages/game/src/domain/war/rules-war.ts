@@ -225,6 +225,11 @@ export const WAR = {
     domainRadiusCells: 3,
     hillfortMessengers: 4,
     openUntilDay: 999_999_999,
+    /**
+     * groups.md, řádek 53 (Martin 8. 12. 2026 „Ano“): správce se brání, má-li ves aspoň 1,5× sílu
+     * nepřítele – síla = ozbrojení muži, jezdec nepřítele za dva (jako Přesila; návrh Clauda).
+     */
+    defendRatio: 1.5,
   },
   /** war.md – Ztráty: ranění 60 dní bez práce a výcviku, 1 z 5 do 30 dní zemře (Martin 2. 11.). */
   wounded: { days: 60, deathShare: 0.2, deathWithinDays: 30 },

@@ -56,6 +56,8 @@ import {
   applyRefugeCaught,
   applyRefugeDepart,
   applyRefugeHidden,
+  applyRefugeJoined,
+  unitsHome,
   takeGrain,
 } from '../fortification/state/refugees';
 import { markOrderReady } from '../trade/craft-orders';
@@ -330,7 +332,18 @@ export type VillageEventBody =
       herd: Record<HerdSpecies, number>;
       /** Jméno hradiště do kroniky (Úloha 7); chybí – kronika bez jména. */
       hostName?: string;
+      /**
+       * Do lesa jako jednotky hráče vsi (plán 2026-12-08-captives-forest-herds – Úloha 12): stádo
+       * je hned ukryté (`VillageRefuge.hidden`), lidé převezme výprava hráče (`refuge-joined`).
+       */
+      units?: true;
     }
+  /**
+   * Výprava `journeyId` hráče vsi převzala lidi útěku `refId` do lesa (Úloha 12 plánu
+   * 2026-12-08-captives-forest-herds): kdo z `personIds` je pryč na útěku `refId`, je pryč s výpravou
+   * (jí, co nese – `fed`) a vrátí se s ní (`away-ends`).
+   */
+  | { kind: 'refuge-joined'; refId: string; journeyId: string; personIds: number[] }
   /** Skupina došla do lesa a ukryla se se zásobami a stádem (`VillageRefuge.hidden`). */
   | {
       kind: 'refuge-hidden';
@@ -549,6 +562,8 @@ function awayEnds(
   }
   // den události = den propuštění ochrany – od něj jí cestou domů z domova (Otázka 3 plánu cest)
   endAway(state, body.refId, Math.max(day, body.untilDay), body.personIds, body.deserted, day);
+  // útěk do lesa jako jednotky – stádo se vrátí, až jsou lidé doma (Úloha 12 plánu 2026-12-08)
+  if (state.refuge?.units?.journeyId === body.refId) unitsHome(state);
   if (!body.plague) return [];
   return bringPlagueHome(
     state,
@@ -668,6 +683,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyRefugeDepart(state, day, body);
     case 'refuge-hidden':
       return applyRefugeHidden(state, day, body);
+    case 'refuge-joined':
+      return applyRefugeJoined(state, body);
     case 'refuge-caught':
       return applyRefugeCaught(state, day, body);
     case 'refuge-arrive':

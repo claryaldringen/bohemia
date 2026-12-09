@@ -10,6 +10,11 @@ import { WAR } from './rules-war';
 // kdy se skupina vzdá při přesile a s jakou pravděpodobností útočník najde zapečetěnou jámu. Čisté
 // funkce, jen det-math; náhoda ze seedu tažení a jámy.
 
+/** Nejbližší dveře hustého lesa od bodu `from` (`nearestForestDoor`); bez lesa null. */
+export function nearestForest(grid: MarchGrid, from: Pos): Pos | null {
+  return nearestForestDoor(grid, from);
+}
+
 /**
  * Postoj vsi, který platí – chybí-li, výchozí (evakuace). Stav vsi, kterou tažení čte bez převodu
  * (`migrateVillage` běží jen při dopočtu vsi), může nést zrušený postoj `'surrender'` – čte se jako
@@ -18,11 +23,6 @@ import { WAR } from './rules-war';
 export function stanceOf(state: Pick<VillageState, 'defense'>): DefenseStance {
   const stance = state.defense?.stance;
   return stance === 'defend' || stance === 'flee' ? stance : WAR.flight.defaultStance;
-}
-
-/** Nejbližší dveře hustého lesa od bodu `from` (`nearestForestDoor`); bez lesa null. */
-export function nearestForest(grid: MarchGrid, from: Pos): Pos | null {
-  return nearestForestDoor(grid, from);
 }
 
 /** Co si skupina odnese: zásoby a dobytek (dobytek celý). */
@@ -102,6 +102,18 @@ export function isOverpowered(
 ): boolean {
   const weight = attackerWeight(attackers);
   return weight > 0 && weight > threshold + 1e-9;
+}
+
+/**
+ * Brání se ves (groups.md, řádek 53 – správce za nepřítomného hráče; řádek 52 – postoj vsi je
+ * zrušený)? Má-li aspoň `WAR.alarm.defendRatio` × sílu nepřítele: ozbrojení muži vsi `armedMen`
+ * proti útočníkům `attackers` (jezdec za dva – `attackerWeight`). Bez útočníků ano.
+ */
+export function stewardDefends(
+  attackers: readonly { mounted: boolean }[],
+  armedMen: number,
+): boolean {
+  return armedMen + 1e-9 >= WAR.alarm.defendRatio * attackerWeight(attackers);
 }
 
 /**

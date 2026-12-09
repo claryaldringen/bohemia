@@ -16,7 +16,9 @@ import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './
  * stojí a čeká jako každá bez rozkazu (`JOURNEY.waitDays`). Totéž `adoptId` podruhé nic (doručení
  * po pádu). Člověk, který ve výpravě už je (ves a číslo – `memberKey`; Úloha 4), se přeskočí.
  * Zajatec (`captive` – Úloha 4) přijde se značkou zajatce, bez síly a bez domova ve výpravě
- * (`addHome` jen vlastním lidem); zdraví z předání (`health`).
+ * (`addHome` jen vlastním lidem); zdraví z předání (`health`). S `then` „Vejít do lesa“ (útěk při
+ * varování – Úloha 12) jde skupina ke dveřím lesa (`target.pos`) a po dojití vejde (`entering`
+ * s `byAlarm`); uprchlík nese klíč útěku (`refuge`) – výprava ho ohlásí vsi (`alarmForestStep`).
  */
 export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void {
   if (s.adopted?.includes(body.adoptId) === true) return;
@@ -35,6 +37,7 @@ export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void
     } else addHome(s, person.home);
     if (person.escapee !== undefined) m.escapee = person.escapee;
     if (person.health !== undefined) m.health = person.health;
+    if (person.refuge !== undefined) m.refuge = person.refuge;
     fresh.push(m);
   }
   if (fresh.length === 0) return;
@@ -54,7 +57,12 @@ export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void
   s.parties.push(party);
   s.groups.push(g);
   for (const m of fresh) s.members.push({ ...m, group: g.id });
-  if (body.then?.kind === 'home') {
-    orderParty(s, party, body.then, { cell: { ...body.cell }, pos: { ...body.pos } });
+  const from = { cell: { ...body.cell }, pos: { ...body.pos } };
+  const then = body.then;
+  if (then?.kind === 'home') orderParty(s, party, then, from);
+  if (then?.kind === 'enter') {
+    const t = then.target;
+    orderParty(s, party, { kind: 'go', cell: { ...t.cell }, pos: { ...t.pos } }, from);
+    g.entering = { ...structuredClone(t), byAlarm: { threat: then.threat } };
   }
 }

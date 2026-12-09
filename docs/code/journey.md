@@ -2135,6 +2135,21 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   zrušila nepřítomnost posla či uprchlíka dřív, než ji jejich událost najde). `takeBack` je předá
   `seizeTaken` (domov z varování výpravy). Zajatci výpravy v hostiteli varování nejsou – nevidí,
   nechytají a nenesou.
+- **Útěk do lesa jednotkami** (plán 2026-12-08-captives-forest-herds – Úloha 12; groups.md, řádky
+  44 a 53) – hostitel výpravy má `forestUnits` (rod výpravy): ves s hráčem (`forestAsUnits` – ne NPC)
+  jde do lesa předáním hráči vsi (`alarm-forest.ts` – `forestAdoption`, `out.adoptions`): lidé jsou
+  `recruits` s dílem zásob (`fleeParty` – dospělý 25 kg, dítě 10 kg), nová skupina stojí u branky
+  dvorce s rozkazem `then` „Vejít do lesa“ (`AdoptEnterForest` – dveře `nearestReachableForest`,
+  `byAlarm`, `threat` = rod nepřítele) a uprchlík nese klíč útěku (`AdoptedPerson.refuge`). Záznam
+  `AlarmFlight` vzniká jen pro `alarmTaken` (`units`, hned `hidden` – nejde, `catchFlights` ho
+  nedostihne; před vstupem je nepřítel smí napadnout Útokem jako každou skupinu – návrh Clauda); domů
+  `refuge-depart` s `units` (stádo hned ukryté v `refuge.hidden`, lidé `away` útěku s `fed`).
+  Výprava hráče vsi (`journey-hide.ts` – `alarmForestStep` po `settleInside`) pošle vsi
+  `refuge-joined` den nato (lidé pak `away` výpravy s `fed`, vrátí se `away-ends`; ves vrátí stádo,
+  až jsou všichni lidé útěku doma – `unitsHome`) a skupinu v lese s `byAlarm` vyvede den po odchodu
+  nepřítele z mapy (`returnDayAfter`; nepřítel = skupina rodu `threat` či rodu ve válce –
+  `partiesOn`, `enemyHouses`) a pošle domů (Odpovědi Martina 8. 12. 2026 – otázka 4; hráč smí
+  dřív – Vyjít). NPC ves a tažení po staru (skupina uprchlíků).
 - **Nájezd** – `raidHostOf` nese `alarm` výpravy: boj u vsi ví o varování (`warned`), kdo dnes
   odešel (posel, uprchlíci), v boji nestojí (`alarmTaken`).
 - **Záměry obránce** – příkaz `{ kind: 'alarm', alarm: JourneyAlarmBody }` (`alarm-messenger`,
@@ -2149,7 +2164,9 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   a záměr ne-majitele zahozen, NPC ves – posel a les, `raidHostOf` s varováním, chycený posel
   zajatcem vcelku = po kouscích), `messenger.test.ts` a `evacuation.test.ts` (`captivesAsUnits` –
   `taken`, klíč jednotky),
-  `journey.test.ts` (řetěz místo `foreign-army`), `application/__tests__/alarm-view.test.ts`
+  `journey.test.ts` (řetěz místo `foreign-army`), `journey-alarm.test.ts` (útěk jednotkami – předání,
+  vstup do hájku, `refuge-joined`, návrat po odchodu nepřítele), `alarm-forest.test.ts` (síla
+  a neozbrojení), village `refugees.test.ts` (`units`, `refuge-joined`, stádo zpět), `application/__tests__/alarm-view.test.ts`
   (pohled a příkaz do výpravy), `packages/db` `village-holds.db.test.ts` (varování výpravy drží
   ves, `activeAlarming`), web `routing.test.ts`, e2e `group-raid.spec.ts` (ves B za války uteče do
   lesa).
@@ -2616,6 +2633,9 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   uvnitř pod novým id. Hlouček v budově, který dostal cíl jinak než rozkazem (konec služby,
   dezerce, rozdělení podle vsí), napřed vyjde (`leaveWhenSent` před `moveGroups`; návrh Clauda –
   nikdo nechodí po mapě skrytý).
+- **Útěk při varování** (Úloha 12) – `entering` lesa s `byAlarm` (`EnterTarget` – z webu nejde)
+  dá hloučku `inside.byAlarm` (`threat`, `threatDay`); `alarmForestStep` ho vyvede (`leaveBuilding`)
+  a pošle domů den po odchodu nepřítele – Varování vsí před skupinou.
 - **Pohled** – `ExpeditionView.forests` (`forestViews`; jen hráči výpravy): mapa, les, dveře
   prvního hloučku, živí lidé uvnitř (i zajatci) a kusy stáda; `PartyView.groups[].forest` – id
   lesa hloučku (scéna ho nekreslí). Use-case (`ExpeditionCommand.enter` s lesem) a web patří
