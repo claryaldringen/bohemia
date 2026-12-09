@@ -499,9 +499,14 @@ dostat“. Kruh v sekci Hranice světa výš tím neplatí.
   široký 2–5 map (4–10 km), šířka se podél hranice mění pomalu. Tvar: vzdálenost hranice od středu
   se se směrem mění pomalým šumem (zhruba 85–115 map), aby uvnitř zůstalo ≈ 31 000 map; bez děr
   a ostrovů.
-- **Horskou mapu nikdo nedostane** (Martin) – žádné umístění, ves syna ani stěhování. Návrh
-  Clauda: přes hory se ani nechodí – svět se opouští jen branami jako dnes („Tam nedojde.“), takže
-  se horské mapy nemusí generovat ani kreslit.
+- **Horskou mapu nikdo nedostane** (Martin) – žádné umístění, ves syna ani stěhování. Přes hory se
+  ani nechodí – svět se opouští jen branami jako dnes („Tam nedojde.“), takže se horské mapy
+  nemusí generovat ani kreslit (návrh Clauda, Martin 9. 12. 2026: „Platí to“).
+- **Okrajové mapy mají k horám stěnu** (Martin 9. 12. 2026: „A můžeš teda okrajové mapy udělat
+  tak, aby byly směrem k horám neprůchozí?“): mapa uvnitř, která sousedí s horskou mapou, má na
+  každém okraji k horám horský masiv, přes který se nedá projít (jako masivy dnešního průsmyku
+  podél okraje – návrh Clauda). Brána má ve stěně mezeru pro stezku, mapa u průlomu mezeru pro
+  řeku.
 - **Brány = průsmyky** (jako dnes): kde stezka kostry přechází hory, je na poslední mapě pod
   horami brána s prémiovým průsmykem; masivy průsmyku stojí na straně hor (dnes los strany).
 - **Řeky** (Martin: „Mohou pramenit v horách“): prameny jsou pod hřebeny, řeky tečou dovnitř
