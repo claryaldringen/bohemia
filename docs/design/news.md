@@ -118,10 +118,13 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 
 - **Novinka**: stavba se v nabídce objeví v den, kdy ji ves pozná (neznámá v nabídce není – Martin 5. 12. 2026). Kronika vsi: „Ves poznala … – přinesli kupci“ / „… – přinesla výprava z Lipnice“
   (návrh Clauda).
-- **Přepadení**: zápis do kroniky vsi „Kupci vyprávějí o přepadení u …“ (návrh Clauda); hráč vsi, kam
-  zpráva dorazí, dostane **upozornění** (Martin 8. 12. 2026: „Chci upozornění - to že někdo přepadl
-  karavanu je důležitá věc, která se musí řešit“) – jednou za přepadení na hráče, v první jeho vsi,
-  kam zpráva dojde (návrh Clauda); značka na mapě světa, dokud zpráva platí (návrh Clauda).
+- **Přepadení**: zápis do kroniky vsi „Kupci vyprávějí o přepadení karavany – 3 mapy na západ“
+  (návrh Clauda); hráč vsi, kam zpráva dorazí, dostane **upozornění** (Martin 8. 12. 2026: „Chci
+  upozornění - to že někdo přepadl karavanu je důležitá věc, která se musí řešit“) – jednou za
+  přepadení na hráče, v první jeho vsi, kam zpráva dojde (návrh Clauda): „Přepadení karavany – 3 mapy
+  na západ“, z jiné jeho vsi „Lipnice: přepadení karavany – …“; značka na mapě světa, dokud zpráva
+  platí (návrh Clauda) – mapa světa je zatím jen pro vývojový režim ([popis
+  světa](world-description.md) – Rozhodnutí plánu 14), hráč má kroniku a upozornění.
 - **Mor**: jako dnes – jen zpráva přichází s lidmi.
 
 ## Co se nemění
@@ -172,6 +175,30 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
 | Pošta zprávy o moru do 3 map končí, každá karavana zná mor jen sama                                                                                                        | návrh Clauda (z jedné kategorie)                                      |
 | Zprávy na pivo a vyprávění kupců o mapách beze změny                                                                                                                       | návrh Clauda                                                          |
 | Zavřená ves zprávy přes bránu slyší i dává                                                                                                                                 | návrh Clauda (9. 12. 2026)                                            |
+
+## Rozhodnutí plánu
+
+Z [plánu zpráv](../superpowers/plans/2026-12-08-news.md) a z implementace – vše návrh Clauda.
+
+1. **Název ve stavu `tidings`** – `VillageState.news` už nesou zprávy na pivo ([trhy](markets.md) –
+   Pravidla 8) a ty se nemění.
+2. **Zpráva o moru je pozorování** – „k danému dni v té vsi mor je / není“; novější pozorování
+   vyhrává (při shodě dne nemoc). Ves sama o sobě zapisuje zprávu bez jména – doplní ho ten, kdo ji
+   doručí; vzdálenost doplní příjemci doručovatel a dál se nenese.
+3. **Skupina** – zprávy drží celá výprava, ne každá skupina zvlášť; s vsí je vymění jednou za den,
+   když na její mapě stojí aspoň jeden hlouček.
+4. **Odříznutá ves** – dál roky ciziny ([novinky](discoveries.md)); po umístění do světa se převedou
+   na zprávy.
+5. **Kalibrace krajin** – odhad roku novinek po mapách beze změny (Objevy z ciziny, bod 7).
+6. **Kde přepadení bylo** – kronika a upozornění říkají směr od vsi v osmi stranách světa a počet
+   map (jako cesta uprchlého kupce – i šikmo je to jedna mapa): „3 mapy na západ“; na mapě vsi „na
+   mapě vsi“; odříznutá ves bez místa.
+7. **Upozornění** – krátký mizející řádek nahoře jako zpráva o moru nebo zapálený dům (rozhraní
+   jako v 0 A.D.), zápis zůstává v kronice. Ves, kam zpráva došla první, je ta, která ji poznala
+   nejdřív (při shodě dne dřívější ves v přepínači); když ji pak uslyší další vsi hráče, upozornění
+   už nepřijde.
+8. **Značka na mapě světa** – ikona kupců v červeném kruhu, popisek s dnem přepadení; přepadení ze
+   zpráv všech vsí rodu, jen platná (rok). Mapa světa je zatím jen pro vývojový režim.
 
 ## Otevřené otázky
 

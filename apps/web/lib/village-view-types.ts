@@ -76,6 +76,7 @@ import { type VillageJunction } from './junction-view';
 import { type VillageRoadEnd } from './road-end-view';
 
 import type { VillageListItem } from './village-list';
+import type { RaidNewsItem } from './raid-news';
 
 import type { LineEndView } from './line-end-view';
 
@@ -868,6 +869,11 @@ export interface VillageView {
    * v mapách, nikdy seed ani den začátku); bez zpráv chybí.
    */
   plagueNews?: { name: string; cells: number }[];
+  /**
+   * Přepadení karavan, o kterých vsi hráče vědí (news.md – Co hráč vidí): každé jednou – ves, kam
+   * zpráva došla první, a kde to bylo od ní; upozornění, když přibude. Bez zpráv chybí.
+   */
+  raidNews?: RaidNewsItem[];
   /** Na mapě vsi zuří vlna dobytčího moru (skot zůstává na seně); jinak chybí. */
   cattlePlague?: true;
   /**

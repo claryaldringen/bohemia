@@ -230,3 +230,45 @@ export function resolveTidings(
 export function ownPlague(seen: number, sick: boolean): TidingFact {
   return { kind: 'plague', villageId: '', name: '', cell: null, seen, sick };
 }
+
+/** Přepadení karavany, o kterém hráč ví (`heardRaids`): fakt, den poznání a ves, kam zpráva došla první. */
+export interface HeardRaid {
+  /** `tidingKey` přepadení. */
+  key: string;
+  cell: GridCell;
+  /** Den přepadení. */
+  day: number;
+  /** Den, kdy zprávu poznala ves `villageId` – nejdřív ze všech vsí hráče. */
+  since: number;
+  villageId: string;
+}
+
+/**
+ * Přepadení, o kterých v den `day` vědí vsi hráče (news.md – Co hráč vidí – upozornění a značka na
+ * mapě): každé jednou, s vsí, kam zpráva došla první (nejmenší `since`, při shodě dřívější ves
+ * v pořadí `villages` – návrh Clauda); jen platná (`TIDINGS.raidDays`) a známá do toho dne
+ * (`since ≤ day`). Seřazené podle klíče.
+ */
+export function heardRaids(
+  villages: readonly { id: string; tidings?: readonly Tiding[] }[],
+  day: number,
+): HeardRaid[] {
+  const first = new Map<string, HeardRaid>();
+  for (const village of villages) {
+    for (const t of village.tidings ?? []) {
+      const fact = t.fact;
+      if (fact.kind !== 'raid' || t.since > day || isStale(fact, day)) continue;
+      const key = tidingKey(fact);
+      const known = first.get(key);
+      if (known !== undefined && known.since <= t.since) continue;
+      first.set(key, {
+        key,
+        cell: { ...fact.cell },
+        day: fact.day,
+        since: t.since,
+        villageId: village.id,
+      });
+    }
+  }
+  return [...first.values()].sort((a, b) => compare(a.key, b.key));
+}

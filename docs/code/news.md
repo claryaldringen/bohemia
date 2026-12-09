@@ -3,8 +3,8 @@
 Mapa kódu – podrobnosti k mechanice. Pravidla a rozhodnutí: [news.md](../design/news.md), postup
 po úlohách v [plánu](../superpowers/plans/2026-12-08-news.md). Sekce přibývají s úlohami plánu:
 stav a sloučení, příjem, kronika a souhrn (Úloha 1); karavany a novinky z ciziny (Úloha 2);
-převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky (Úloha 5); mor jako zpráva,
-skupiny a rozhraní přibudou.
+převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky (Úloha 5); mor jako zpráva
+(Úloha 6); rozhraní (Úloha 8); skupiny přibudou.
 
 ## Stav a sloučení
 
@@ -51,8 +51,8 @@ skupiny a rozhraní přibudou.
 - `discoveriesDay` 1. 1. roku poznání z mapy nezapíše novinku, kterou ves zná dřív ze zprávy
   (`discoveryDayOf` < den).
 - Text (`apps/web/lib/village-view-chronicle.ts` – `tidingText`, `TIDING_SOURCES`): „Ves poznala
-  ražbu mincí – přinesli kupci.“, přepadení „Kupci vyprávějí o přepadení karavany.“ (podle zdroje;
-  místo doplní úloha rozhraní).
+  ražbu mincí – přinesli kupci.“, přepadení „Kupci vyprávějí o přepadení karavany – 3 mapy na
+  západ.“ (vypravěč podle zdroje, místo od vsi – Rozhraní).
 
 ## Souhrn
 
@@ -218,7 +218,7 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
   (`turnAway` – jako před mýtem; `replan`). Zpráva starší než rok se neobjíždí.
 - **Upozornění** (otázka 2 – Martin 8. 12. 2026: ano): příjem zprávy (`hearTidings`) zapíše do
   kroniky `tiding` s přepadením a zdrojem (`refugee`, `traces`, `merchants`…); upozornění hráče
-  (jednou za přepadení na hráče, v první jeho vsi – návrh Clauda) a značka na mapě – úloha 8.
+  (jednou za přepadení na hráče, v první jeho vsi – návrh Clauda) a značka na mapě – Rozhraní.
 - Testy: `application/__tests__/caravan-raids.test.ts` (nejbližší ves a los, cesta uprchlíka, stopy
   a jejich rok, stopy a příchod uprchlíka v kroku, přepadení na mapě vsi, Odvést – jen stopy,
   chycený uprchlík, krok po dnech = naráz a opakovaný krok, karavana se vyhne a po roce ne,
@@ -230,6 +230,42 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
   (`fled`, místo boje `at`, boj s uprchlíkem), `route.test.ts` (`avoidCells`),
   `apps/web/lib/scene/__tests__/travellers.test.ts` (uprchlí kupci pěšky),
   `caravan-repository.db.test.ts` (stopy s místem i bez).
+
+## Rozhraní
+
+news.md – Co hráč vidí (plán zpráv – Úloha 8). Jádro: `heardRaids` (`domain/world/tidings.ts`),
+use-case `knownRaidsOf` (`application/known-map.ts`), web `apps/web/lib/raid-news.ts`.
+
+- **Kde to bylo** (`raidWhere`, `cellDirection`): od políčka vsi ve světě k políčku přepadení –
+  osm stran (sever +y; šikmo, když je kratší složka aspoň tan 22,5° delší) a mapy Čebyševovou
+  vzdáleností jako cesta uprchlého kupce: „ – 3 mapy na západ“ (1 mapa / 2–4 mapy / 5 map), na mapě
+  vsi „ – na mapě vsi“, ves bez polohy ve světě (odříznutá) bez místa. Políčko vsi jako pohled
+  (`worldCellOf` v `lib/village.ts` – `Settlement.worldCell`, sídlo bez mřížky střed světa).
+- **Kronika** – `chronicleText(event, jméno, seed, cell)`: přepadení „Kupci vyprávějí o přepadení
+  karavany – 3 mapy na západ.“ (vypravěč podle zdroje `TIDING_SOURCES`); `cell` předá pohled
+  (`chronicle(state, name, cell)` – `VillageViewContext.cell`) i panel Kronika (`chroniclePage(…,
+cell)` v `chronicleForPlayer`). Bez `cell` bez místa jako dřív.
+- **Přepadení, o kterých hráč ví** (`heardRaids(villages, den)`): ze zpráv všech vsí hráče každé
+  jednou, s vsí, kam zpráva došla první (nejmenší `since`, při shodě dřívější ves v pořadí přepínače
+  – návrh Clauda); jen platná (`TIDINGS.raidDays`) a se `since ≤ den`.
+- **Upozornění** (Martin 8. 12. 2026: „Chci upozornění“): pohled nese `VillageView.raidNews`
+  (`RaidNewsItem` – klíč, ves, kam zpráva došla první, a místo od ní; `raidNewsOf` v `lib/village.ts`
+  z celých vsí a souhrnů `VillageDigest.tidings`, správce cizí vsi ho nedostane). `newNotices`
+  (`raidNotices` v `lib/village-notices.ts`) ohlásí přepadení, které mezi dvěma pohledy přibylo –
+  zobrazená ves „Přepadení karavany – 3 mapy na západ“ (`caravan-raid`), jiná ves hráče „Lipnice:
+  přepadení karavany – …“ (`other-caravan-raid`). Každé přepadení je v `raidNews` jednou za hráče,
+  takže ho neohlásí ani další ves, kam zpráva dojde; první načtení a přepnutí vsi jako ostatní
+  upozornění (bez něj). Řádek mizí jako ostatní upozornění vsi, zápis zůstává v kronice.
+- **Mapa světa** (jen vývojový režim – world-description.md, Rozhodnutí plánu 14; docs/code/world.md
+  – Mapa světa): `knownRaidsOf(deps, { houseId, day })` – platná přepadení ze zpráv vsí hráče rodu
+  (souhrny `digestsOf`, ves bez souhrnu celá; rod bez hráče nic); stránka `/game/world-map` je
+  předá `WorldMapSvg` (`raids`) – vrstva „Přepadení“, ikona kupců (`icons/resources/merchants.png`)
+  v červeném kruhu nad políčkem s popiskem `Tooltip` „Přepadení karavany – <den>“.
+- Testy: `domain/world/__tests__/tidings.test.ts` (`heardRaids` – první ves, shoda dne, zastaralé),
+  `application/__tests__/known-map.test.ts` (`knownRaidsOf`), `apps/web/lib/__tests__/raid-news.test.ts`
+  (směr, místo, text kroniky, `raidNews`), `village-notices.test.ts` (upozornění jednou za
+  přepadení, z jiné vsi, první načtení), e2e `world-description.spec.ts` (kronika se směrem, ikona
+  na mapě světa s popiskem, vrstva).
 
 ## Pošta
 

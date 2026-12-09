@@ -1,10 +1,19 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openBook, useUniqueClientIp } from './helpers';
-import { found, newPlayer, query, readyScene, villageSpots } from './village-helpers';
+import {
+  changeVillageStateById,
+  found,
+  newPlayer,
+  query,
+  readyScene,
+  villageIdOf,
+  villageSpots,
+} from './village-helpers';
 
 // Popis světa a mapa světa (world-description.md; plán 2026-12-04 – Úloha 13): ikona Svět v liště
 // otevře panel s větami po stranách světa, Esc a Kronika ho zavřou, otevření zapíše okolí vsi
-// do zpráv rodu a `/game/world-map` ukáže mapu jen účtu s vývojovým režimem (jinak 404).
+// do zpráv rodu a `/game/world-map` ukáže mapu jen účtu s vývojovým režimem (jinak 404). Zpráva
+// o přepadení karavany (news.md – Co hráč vidí): kronika se směrem od vsi a ikona na mapě světa.
 
 test.beforeEach(async ({ context, page }) => {
   await useUniqueClientIp(context);
@@ -95,4 +104,58 @@ test('mapa světa: bez vývojového režimu 404, s ním SVG', async ({ page }) =
     page.getByTestId('world-map').locator('line, path, polyline').first(),
   ).toBeAttached();
   await snap(page, 'mapa-sveta');
+});
+
+test('přepadení karavany: kronika se směrem a ikona na mapě světa', async ({ page }) => {
+  const { email, seat: s } = await newPlayer(page, 'prepad');
+  await found(page, villageSpots(s.landscape).dwelling);
+  const villageId = await villageIdOf(s.settlementId);
+  const [row] = await query<{ x: number | null; y: number | null; local: number | null }>(
+    'SELECT grid_x AS x, grid_y AS y, local_x AS local FROM settlement WHERE id = $1',
+    [s.settlementId],
+  );
+  // poloha vsi ve světě jako v pohledu (sídlo bez mřížky je střed světa)
+  expect(row?.local ?? null).toBeNull();
+  const home = { x: row?.x ?? 0, y: row?.y ?? 0 };
+  const cell = { x: home.x - 3, y: home.y };
+  // kupci přinesli zprávu o přepadení 3 mapy na západ (stav vsi jako po příjmu zprávy)
+  await changeVillageStateById(villageId, (state) => {
+    const fact = { kind: 'raid' as const, cell, day: Math.max(0, state.lastDay - 10) };
+    return {
+      ...state,
+      tidings: [...(state.tidings ?? []), { fact, since: state.lastDay }],
+      chronicle: [
+        ...state.chronicle,
+        { day: state.lastDay, kind: 'tiding', fact, source: 'merchants' },
+      ],
+    };
+  });
+
+  await openBook(page, 'chronicle');
+  await expect(
+    page
+      .getByTestId('chronicle-entry')
+      .filter({ hasText: 'Kupci vyprávějí o přepadení karavany – 3 mapy na západ.' }),
+  ).toHaveCount(1, { timeout: 60_000 });
+  await page.keyboard.press('Escape');
+
+  await query('UPDATE "user" SET dev_mode = true WHERE email = $1', [email]);
+  await page.goto('/game/world-map');
+  await expect(page.getByTestId('world-map')).toBeVisible({ timeout: 120_000 });
+  const raid = page.getByTestId('world-map-raid');
+  await expect(raid).toHaveCount(1);
+  await expect(raid).toHaveAttribute('data-cell', `${cell.x},${cell.y}`);
+  await raid.hover();
+  await expect(raid.getByRole('tooltip')).toBeVisible();
+  await expect(raid.getByRole('tooltip')).toHaveText(/^Přepadení karavany – \d+\. \S+ \d+$/);
+  if (SNAPSHOT_DIR) {
+    const box = (await raid.boundingBox())!;
+    await page.screenshot({
+      path: `${SNAPSHOT_DIR}/mapa-prepadeni.png`,
+      clip: { x: Math.max(0, box.x - 90), y: Math.max(0, box.y - 60), width: 220, height: 110 },
+    });
+  }
+  // vrstva jde vypnout
+  await page.getByTestId('world-map-layer-raids').uncheck();
+  await expect(raid).toHaveCount(0);
 });

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
-import { devWorldMap } from '@bohemia/game';
+import { devWorldMap, knownRaidsOf } from '@bohemia/game';
 import { worldSeed } from '@bohemia/server';
 import { WorldMapSvg } from '@/components/world-map/WorldMapSvg';
 import { gameDeps, playerToday } from '@/lib/game';
@@ -35,6 +35,11 @@ export default async function WorldMapPage({ searchParams }: Props): Promise<Rea
     today: today.ok ? today.day : 0,
   });
   if (!result.ok) notFound();
+  // přepadení karavan, o kterých rod ví (news.md – Co hráč vidí – značka na mapě světa)
+  const houseId = result.map.knowledge?.houseId;
+  const raids = houseId
+    ? await knownRaidsOf(gameDeps(), { houseId, day: today.ok ? today.day : 0 })
+    : [];
   const view = {
     x: intParam(params.x, 0, -100_000, 100_000),
     y: intParam(params.y, 0, -100_000, 100_000),
@@ -47,10 +52,10 @@ export default async function WorldMapPage({ searchParams }: Props): Promise<Rea
       </h1>
       <p className="mb-2 text-sm text-gray-600">
         Řeky modře, stezky hnědě, tok karavan oranžově, brány a hranice fialově; sídla červeně (NPC
-        šedě), karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově (kupci).
-        Popisky v title.
+        šedě), karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově (kupci);
+        přepadení karavan, o kterých rod ví, ikonou kupců v červeném kruhu. Popisky v title.
       </p>
-      <WorldMapSvg drawing={drawing} map={result.map} view={view} />
+      <WorldMapSvg drawing={drawing} map={result.map} view={view} raids={raids} />
     </main>
   );
 }

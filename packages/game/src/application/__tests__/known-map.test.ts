@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { foundVillage } from '../../domain/village';
 import type { SeenCell, SeenPart } from '../../domain/war';
-import { knownMapFor, knownVillagesOf, type KnownMapDeps } from '../known-map';
+import { knownMapFor, knownRaidsOf, knownVillagesOf, type KnownMapDeps } from '../known-map';
+import { TIDINGS, type TidingFact } from '../../domain/world';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -133,5 +134,64 @@ describe('knownVillagesOf', () => {
     await deps.knowledge.merge(theirs, { x: 0, y: 0 }, seenOf('v-a', 1));
     expect(await knownVillagesOf(deps, { playerId: 'pa' })).toEqual([]);
     expect(await knownVillagesOf(deps, { playerId: 'nikdo' })).toEqual([]);
+  });
+});
+
+describe('knownRaidsOf (news.md – Co hráč vidí – značka na mapě světa)', () => {
+  async function raidSetup(): Promise<{
+    houseId: string;
+    villages: InMemoryVillages;
+    deps: Parameters<typeof knownRaidsOf>[0];
+    ids: string[];
+  }> {
+    const houses = new InMemoryHouses();
+    const settlements = new InMemorySettlements();
+    const villages = new InMemoryVillages();
+    const house = await houses.create({ playerId: 'pa', kind: 'player', createdAt: NOW });
+    const ids: string[] = [];
+    for (const x of [0, 4]) {
+      const seat = await settlements.create({
+        ownerId: 'pa',
+        landscapeSeed: 10 + x,
+        layerVersions: CURRENT_LAYER_VERSIONS,
+        worldCell: { x, y: 0 },
+      });
+      const state = foundVillage({
+        seed: x,
+        day: 0,
+        dwellingPosition: { x: 0, z: 0, rotation: 0 },
+      });
+      ids.push((await villages.add(seat?.id ?? '', `Ves ${x}`, state)).id);
+    }
+    return { houseId: house.id, villages, deps: { houses, settlements, villages }, ids };
+  }
+  const raid = (x: number, day: number): TidingFact => ({ kind: 'raid', cell: { x, y: 3 }, day });
+
+  it('platná přepadení ze zpráv vsí rodu – každé jednou, zastaralá ne', async () => {
+    const { deps, houseId, villages, ids } = await raidSetup();
+    villages.edit(ids[0]!, (s) => {
+      s.lastDay = 400;
+      s.tidings = [
+        { fact: raid(1, 100), since: 130 },
+        { fact: raid(2, 300), since: 310 },
+      ];
+    });
+    villages.edit(ids[1]!, (s) => {
+      s.lastDay = 400;
+      s.tidings = [{ fact: raid(1, 100), since: 120 }];
+    });
+    villages.withoutDigest.add(ids[1]!); // ves bez souhrnu se načte celá
+    const known = await knownRaidsOf(deps, { houseId, day: 400 });
+    expect(known.map((r) => [r.cell, r.day, r.villageId])).toEqual([
+      [{ x: 1, y: 3 }, 100, ids[1]],
+      [{ x: 2, y: 3 }, 300, ids[0]],
+    ]);
+    const later = await knownRaidsOf(deps, { houseId, day: 101 + TIDINGS.raidDays });
+    expect(later.map((r) => r.day)).toEqual([300]);
+  });
+
+  it('neznámý rod a rod bez hráče nic', async () => {
+    const { deps } = await raidSetup();
+    expect(await knownRaidsOf(deps, { houseId: 'nikdo', day: 400 })).toEqual([]);
   });
 });

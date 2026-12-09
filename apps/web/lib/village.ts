@@ -99,6 +99,8 @@ import {
   type DynastyVillage,
   mapTrailContinuations,
   SEAT_CELL,
+  type GridCell,
+  type Settlement,
   type VillageRecord,
   type VillageState,
   type VillageRepository,
@@ -140,6 +142,7 @@ import { panelOptionsOf, type PanelAsk, type PanelOptions } from './panel-option
 import { chroniclePage, type ChronicleAsk, type ChroniclePage } from './chronicle-view';
 import { maskVillageNames } from './mask-village-names';
 import { villageListItem, type VillageListItem } from './village-list';
+import { raidNews, type RaidNewsItem } from './raid-news';
 import { buildVillageView, type VillageView } from './village-view';
 
 // Composition root vsi: dnešní herní den hráče (světové hodiny + jeho posun času), Drizzle
@@ -295,7 +298,7 @@ async function viewOf(
   // pokračování zemských stezek sousedních vsí na mapě této vsi (trade.md) – bez polohy v mřížce
   // světa žádné (odříznuté sídlo v místní mřížce nemá sousedy ve světě – jako mapa lovu,
   // `villageMapOf`); do pohledu jde jako osy, scéna z nich kreslí hotovou cestu s průsekem
-  const mapCell = from?.worldCell ?? (from?.isSeat && !from.localCell ? SEAT_CELL : null);
+  const mapCell = worldCellOf(from);
   const trailContinuations = mapCell
     ? await mapTrailContinuations(
         { cells: campaignCells(), villages: gameDeps().villages },
@@ -312,6 +315,8 @@ async function viewOf(
     gameOver: stewarding ? false : status.gameOver,
     lineEnded: !stewarding && status.gameOver ? lineEndView(status.villages) : null,
     villages: await switcherItems(ctx, status, access?.senior?.villageId),
+    // přepadení karavan, o kterých vsi hráče vědí (news.md – Co hráč vidí) – správce je nedostane
+    ...(stewarding ? {} : { raidNews: raidNewsOf(status, ctx.day) }),
     ...(access
       ? { rights: { allowed: [...access.rights.allowed], reason: access.rights.reason } }
       : {}),
@@ -360,6 +365,29 @@ async function viewOf(
   }
   const stamp = await currentStewardViewStampOfPlayer(ctx.actorId, ctx.villageId);
   return stamp === null ? view : { ...view, stamp };
+}
+
+/** Políčko sídla ve světě – odříznuté sídlo v místní mřížce ho nemá (sídlo bez mřížky je střed). */
+function worldCellOf(settlement: Settlement | undefined): GridCell | null {
+  return settlement?.worldCell ?? (settlement?.isSeat && !settlement.localCell ? SEAT_CELL : null);
+}
+
+/**
+ * Přepadení karavan, o kterých vsi hráče vědí (`raidNews` – news.md, Co hráč vidí): vsi v pořadí
+ * přepínače, celé ze stavu, ostatní ze souhrnu.
+ */
+function raidNewsOf(
+  status: Awaited<ReturnType<typeof dynastyOfPlayer>>,
+  day: number,
+): RaidNewsItem[] {
+  return raidNews(
+    (status.villages as readonly DynastyVillage[]).map((v) => ({
+      id: v.id,
+      cell: worldCellOf(status.settlements.find((s) => s.id === v.settlementId)),
+      tidings: isFullVillage(v) ? v.state.tidings : v.digest.tidings,
+    })),
+    day,
+  );
 }
 
 /**
@@ -440,7 +468,8 @@ export function chronicleForPlayer(
     const current = full.find((v) => v.id === ctx.villageId);
     if (!current) return { error: NO_VILLAGE };
     const shown = await shownToActor(ctx, current);
-    return chroniclePage(shown.state.chronicle, shown.name, ask, shown.state.seed);
+    const cell = worldCellOf(status.settlements.find((s) => s.id === current.settlementId));
+    return chroniclePage(shown.state.chronicle, shown.name, ask, shown.state.seed, cell);
   });
 }
 

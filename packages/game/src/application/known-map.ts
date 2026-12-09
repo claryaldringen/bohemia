@@ -1,7 +1,11 @@
+import { villageDigest } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { SeenCell } from '../domain/war';
+import { heardRaids, type HeardRaid } from '../domain/world';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository, KnownCell } from './knowledge';
+import type { SettlementRepository } from './settlements';
+import type { VillageRepository } from './villages';
 
 // Známá mapa z domova (lord-control.md – Co vojvoda vidí: „Známou mapu jde otevřít kdykoli
 // z domova“; plán 2026-11-13 – Úloha 12a): hráč si prohlédne, co jeho rod o cizí mapě ví. Čte se
@@ -47,4 +51,37 @@ export async function knownVillagesOf(
 function seenHolder(known: KnownCell): string | null {
   if (known.seenParts === 0 || known.seenVillageId === null) return null;
   return known.villageIds.includes(known.seenVillageId) ? known.holderHouseId : null;
+}
+
+export interface KnownRaidsDeps {
+  houses: Pick<HouseRepository, 'byId'>;
+  settlements: Pick<SettlementRepository, 'listActive'>;
+  villages: Pick<VillageRepository, 'stampsOf' | 'digestsOf' | 'find'>;
+}
+
+/**
+ * Přepadení karavan, o kterých rod `houseId` ví v den `day` – značky na mapě světa (news.md – Co
+ * hráč vidí; plán zpráv – Úloha 8): jen platná přepadení ze zpráv vsí hráče rodu (`heardRaids` –
+ * každé jednou, s vsí, kam zpráva došla první). Vsi čte souhrnem (`digestsOf`), ves bez souhrnu
+ * současné verze celou. Rod bez hráče (NPC) nebo neznámý – nic.
+ */
+export async function knownRaidsOf(
+  deps: KnownRaidsDeps,
+  input: { houseId: string; day: number },
+): Promise<HeardRaid[]> {
+  const house = await deps.houses.byId(input.houseId);
+  if (!house?.playerId) return [];
+  const settlements = await deps.settlements.listActive(house.playerId);
+  const stamps = await deps.villages.stampsOf(settlements.map((s) => s.id));
+  const ids = stamps.map((s) => s.id);
+  const digests = new Map((await deps.villages.digestsOf(ids)).map((d) => [d.id, d.digest]));
+  const villages = await Promise.all(
+    ids.map(async (id) => {
+      const digest = digests.get(id);
+      if (digest) return { id, tidings: digest.tidings };
+      const record = await deps.villages.find(id);
+      return { id, tidings: record ? villageDigest(record.state).tidings : undefined };
+    }),
+  );
+  return heardRaids(villages, input.day);
 }

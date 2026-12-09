@@ -1437,3 +1437,45 @@ describe('divoká zvěř (wildlife.md – Co hráč vidí)', () => {
     expect(newNotices(same, same)).toEqual([]);
   });
 });
+
+describe('zpráva o přepadení karavany (news.md – Co hráč vidí)', () => {
+  const raid = (key: string, villageId: string, where = ' – 3 mapy na západ') => ({
+    key,
+    villageId,
+    where,
+  });
+  const lipnice = { id: 'v-2', name: 'Lipnice' } as VillageListItem;
+
+  it('upozornění jednou za přepadení – v první vsi, z jiné vsi se jménem', () => {
+    const before = view({ villages: [lipnice] });
+    const heard = view({ villages: [lipnice], raidNews: [raid('raid:1,0:5', 'v-1')] });
+    expect(newNotices(before, heard)).toContainEqual({
+      kind: 'caravan-raid',
+      tone: 'warn',
+      text: 'Přepadení karavany – 3 mapy na západ',
+    });
+    // další pohled se stejným přepadením (i když ho mezitím uslyšela další ves) – nic
+    expect(
+      newNotices(heard, view({ villages: [lipnice], raidNews: [raid('raid:1,0:5', 'v-2')] })).map(
+        (n) => n.kind,
+      ),
+    ).not.toContain('other-caravan-raid');
+    const other = view({
+      villages: [lipnice],
+      raidNews: [raid('raid:1,0:5', 'v-1'), raid('raid:4,4:9', 'v-2', ' – 1 mapa na jih')],
+    });
+    expect(newNotices(heard, other).filter((n) => n.kind.endsWith('caravan-raid'))).toEqual([
+      {
+        kind: 'other-caravan-raid',
+        tone: 'warn',
+        text: 'Lipnice: přepadení karavany – 1 mapa na jih',
+      },
+    ]);
+  });
+
+  it('první načtení a přepnutí vsi bez upozornění', () => {
+    const heard = view({ raidNews: [raid('raid:1,0:5', 'v-1')] });
+    expect(newNotices(null, heard).map((n) => n.kind)).not.toContain('caravan-raid');
+    expect(newNotices(view({ id: 'v-2' }), heard).map((n) => n.kind)).not.toContain('caravan-raid');
+  });
+});

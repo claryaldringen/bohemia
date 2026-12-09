@@ -2,7 +2,12 @@
 // s notifikacemi a kroniku“): záznamy kroniky vsi od nejnovějších, po herních letech, po stránkách.
 // Čisté funkce – server z nich skládá stránku (`chronicleForPlayer`), prohlížeč stránky spojuje.
 
-import { CHRONICLE_MAX_EVENTS, dateOfDayIndex, type ChronicleEvent } from '@bohemia/game';
+import {
+  CHRONICLE_MAX_EVENTS,
+  dateOfDayIndex,
+  type ChronicleEvent,
+  type GridCell,
+} from '@bohemia/game';
 import { monthGenitive } from './game-date';
 import { chronicleText, orchardRenewalText } from './village-view-chronicle';
 
@@ -56,13 +61,14 @@ function entryView(
   event: ChronicleEvent,
   villageName: string,
   seed: number | undefined,
+  cell: GridCell | null | undefined,
 ): ChronicleEntryView {
   const date = dateOfDayIndex(event.day);
   return {
     day: event.day,
     kind: event.kind,
     dateLabel: `${date.day}. ${monthGenitive(date.month)}`,
-    text: chronicleText(event, villageName, seed),
+    text: chronicleText(event, villageName, seed, cell),
   };
 }
 
@@ -102,13 +108,15 @@ export function shownInChronicle(event: ChronicleEvent): boolean {
  * Stránka kroniky vsi `villageName`: roky před `ask.before`, od nejnovějšího, celé roky, dokud
  * stránka nemá aspoň CHRONICLE_PAGE_ENTRIES záznamů. Zápisy ze schránky a začátky trvalých stavů
  * mohou mít dřívější den než poslední zápis – řadí se podle dne (stejný den v pořadí zápisu).
- * `seed` – seed vsi pro jména sousedů v textech (`chronicleText`).
+ * `seed` – seed vsi pro jména sousedů v textech (`chronicleText`), `cell` – políčko vsi ve světě
+ * (místo přepadení karavany od vsi).
  */
 export function chroniclePage(
   chronicle: readonly ChronicleEvent[],
   villageName: string,
   ask: ChronicleAsk,
   seed?: number,
+  cell?: GridCell | null,
 ): ChroniclePage {
   // obnovy sadů téhož dne jedním zápisem (Martin 15. 11. 2026): čtverce a sady dne dohromady
   const renewals = new Map<number, { squares: number; orchards: Set<number> }>();
@@ -142,7 +150,7 @@ export function chroniclePage(
     const entries: ChronicleEntryView[] = [];
     while (next < ordered.length && ordered[next]!.year === year) {
       const { event } = ordered[next]!;
-      const entry = entryView(event, villageName, seed);
+      const entry = entryView(event, villageName, seed, cell);
       const renewal =
         event.kind === 'orchard-renewal-started' ? renewals.get(event.day) : undefined;
       entries.push(

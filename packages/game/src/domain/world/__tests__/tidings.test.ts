@@ -3,6 +3,7 @@ import { TIDINGS } from '../rules-tidings';
 import type { Discovery } from '../rules-discoveries';
 import {
   carriedTidings,
+  heardRaids,
   mergeTidings,
   ownPlague,
   resolveTidings,
@@ -177,5 +178,42 @@ describe('resolveTidings – mor odesílatele a vzdálenost pro příjemce (plá
     if (bare.kind === 'plague') delete bare.cells;
     expect(resolveTidings([far], brod, null)).toEqual([bare]);
     expect(resolveTidings([far], brod, { villageId: 'lhota', cell: null })).toEqual([bare]);
+  });
+});
+
+describe('přepadení, o kterých ví hráč (news.md – Co hráč vidí)', () => {
+  const heard = (fact: TidingFact, since: number): Tiding => ({ fact, since });
+
+  it('každé přepadení jednou – s vsí, kam zpráva došla první', () => {
+    const villages = [
+      { id: 'a', tidings: [heard(raid(3, 100), 120), heard(vine, 50)] },
+      { id: 'b', tidings: [heard(raid(3, 100), 110), heard(raid(5, 200), 210)] },
+    ];
+    expect(heardRaids(villages, 300)).toEqual([
+      { key: 'raid:3,0:100', cell: { x: 3, y: 0 }, day: 100, since: 110, villageId: 'b' },
+      { key: 'raid:5,0:200', cell: { x: 5, y: 0 }, day: 200, since: 210, villageId: 'b' },
+    ]);
+  });
+
+  it('při shodě dne první ves v pořadí', () => {
+    const villages = [
+      { id: 'a', tidings: [heard(raid(3, 100), 110)] },
+      { id: 'b', tidings: [heard(raid(3, 100), 110)] },
+    ];
+    expect(heardRaids(villages, 300).map((r) => r.villageId)).toEqual(['a']);
+    expect(heardRaids([...villages].reverse(), 300).map((r) => r.villageId)).toEqual(['b']);
+  });
+
+  it('jen platná – zastaralé (po roce) a zatím neslyšené ne', () => {
+    const villages = [{ id: 'a', tidings: [heard(raid(3, 100), 110), heard(raid(4, 300), 320)] }];
+    expect(heardRaids(villages, 100 + TIDINGS.raidDays).map((r) => r.key)).toEqual([
+      'raid:3,0:100',
+      'raid:4,0:300',
+    ]);
+    expect(heardRaids(villages, 101 + TIDINGS.raidDays).map((r) => r.key)).toEqual([
+      'raid:4,0:300',
+    ]);
+    expect(heardRaids(villages, 319).map((r) => r.key)).toEqual(['raid:3,0:100']);
+    expect(heardRaids([{ id: 'a' }], 300)).toEqual([]);
   });
 });

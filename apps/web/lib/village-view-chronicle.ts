@@ -1,6 +1,7 @@
 // Texty kroniky a pojmenování staveb pro panel.
 
-import { Crop, type Discovery, type TidingSource } from '@bohemia/game';
+import { Crop, type Discovery, type GridCell, type TidingSource } from '@bohemia/game';
+import { raidWhere } from './raid-news';
 import { accusativeOf } from './player-notices';
 import { LEVY_UNITS } from './levy-labels';
 import {
@@ -122,39 +123,46 @@ const DISCOVERY_NAMES: Record<Discovery, string> = {
 /**
  * Kdo zprávu přinesl – slovo jen v kronice (news.md – Co hráč vidí; plán zpráv – Úloha 1): přípona
  * novinky „Ves poznala … – přinesli kupci.“ a vypravěč přepadení „Kupci vyprávějí o přepadení
- * karavany.“ (místo doplní úloha 8). Ves sama a stopy novinku nepřinášejí – bez přípony.
+ * karavany“ (místo od vsi doplní `raidWhere` – plán zpráv, Úloha 8). Ves sama a stopy novinku
+ * nepřinášejí – bez přípony.
  */
 const TIDING_SOURCES: Record<TidingSource, { brought: string; told: string }> = {
-  merchants: { brought: ' – přinesli kupci', told: 'Kupci vyprávějí o přepadení karavany.' },
+  merchants: { brought: ' – přinesli kupci', told: 'Kupci vyprávějí o přepadení karavany' },
   trip: {
     brought: ' – přinesla výprava z trhu',
-    told: 'Výprava z trhu vypráví o přepadení karavany.',
+    told: 'Výprava z trhu vypráví o přepadení karavany',
   },
-  messenger: { brought: ' – přinesl posel', told: 'Posel vypráví o přepadení karavany.' },
+  messenger: { brought: ' – přinesl posel', told: 'Posel vypráví o přepadení karavany' },
   shipment: {
     brought: ' – přinesli vozkové se zásilkou',
-    told: 'Vozkové se zásilkou vyprávějí o přepadení karavany.',
+    told: 'Vozkové se zásilkou vyprávějí o přepadení karavany',
   },
-  group: { brought: ' – přinesla výprava', told: 'Výprava vypráví o přepadení karavany.' },
-  settlers: { brought: ' – přinesli osadníci', told: 'Osadníci vyprávějí o přepadení karavany.' },
-  guests: { brought: ' – přinesli hosté', told: 'Hosté vyprávějí o přepadení karavany.' },
+  group: { brought: ' – přinesla výprava', told: 'Výprava vypráví o přepadení karavany' },
+  settlers: { brought: ' – přinesli osadníci', told: 'Osadníci vyprávějí o přepadení karavany' },
+  guests: { brought: ' – přinesli hosté', told: 'Hosté vyprávějí o přepadení karavany' },
   refugee: {
     brought: ' – přinesl uprchlý kupec',
-    told: 'Uprchlý kupec vypráví o přepadení karavany.',
+    told: 'Uprchlý kupec vypráví o přepadení karavany',
   },
-  traces: { brought: '', told: 'Lidé našli stopy přepadené karavany.' },
-  abroad: { brought: ' z ciziny', told: 'Z ciziny přišla zpráva o přepadení karavany.' },
-  self: { brought: '', told: 'Lidé ze vsi viděli přepadení karavany.' },
+  traces: { brought: '', told: 'Lidé našli stopy přepadené karavany' },
+  abroad: { brought: ' z ciziny', told: 'Z ciziny přišla zpráva o přepadení karavany' },
+  self: { brought: '', told: 'Lidé ze vsi viděli přepadení karavany' },
 };
 
-/** Zpráva v kronice – novinka, nebo přepadení karavany (mor do kroniky nejde – text jen pro úplnost). */
-function tidingText(event: Extract<ChronicleEvent, { kind: 'tiding' }>): string {
+/**
+ * Zpráva v kronice – novinka, nebo přepadení karavany s místem od vsi na políčku `cell` („– 3 mapy
+ * na západ“; bez polohy vsi bez místa). Mor do kroniky nejde – text jen pro úplnost.
+ */
+function tidingText(
+  event: Extract<ChronicleEvent, { kind: 'tiding' }>,
+  cell: GridCell | null | undefined,
+): string {
   const source = TIDING_SOURCES[event.source];
   switch (event.fact.kind) {
     case 'discovery':
       return `Ves poznala ${DISCOVERY_NAMES[event.fact.discovery]}${source.brought}.`;
     case 'raid':
-      return source.told;
+      return `${source.told}${raidWhere(cell, event.fact.cell)}.`;
     case 'plague':
       return event.fact.sick
         ? `Lidé vyprávějí o moru ve vsi ${event.fact.name}.`
@@ -1408,9 +1416,15 @@ function horsesShodText(
 
 /**
  * Text události kroniky česky. `seed` – seed vsi pro jména sousedů (`legacyNeighbourName` – kovář
- * a směna se sousedem jménem vsi); bez něj se soused jménem nepíše.
+ * a směna se sousedem jménem vsi); bez něj se soused jménem nepíše. `cell` – políčko vsi ve světě
+ * (kde bylo přepadení karavany od vsi); bez něj bez místa.
  */
-export function chronicleText(event: ChronicleEvent, villageName: string, seed?: number): string {
+export function chronicleText(
+  event: ChronicleEvent,
+  villageName: string,
+  seed?: number,
+  cell?: GridCell | null,
+): string {
   switch (event.kind) {
     case 'village-founded':
       return `Osadníci založili ves ${villageName}.`;
@@ -1557,7 +1571,7 @@ export function chronicleText(event: ChronicleEvent, villageName: string, seed?:
     case 'discovery':
       return `Ves poznala ${DISCOVERY_NAMES[event.discovery]}.`;
     case 'tiding':
-      return tidingText(event);
+      return tidingText(event, cell);
     case 'lord-baptized':
       return `${lordLine(event)} se dal pokřtít.`;
     case 'converted':
