@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import { deriveSeed } from '../../../landscape/random';
 import { WORLD_BORDER } from '../../../world/rules-world';
+import { worldMask } from '../../../world/skeleton/world-mask';
 import type { GridCell } from '../../people/world-grid';
 import { CATTLE_PLAGUE, LOCUSTS, PLAGUE } from '../../rules/rules-contagion';
 import type { CattlePlagueWave } from '../../types/types-contagion';
@@ -20,7 +21,10 @@ import {
 // Rozhodnutí plánu, body 3, 4 a 13). Svět běží 1000 let (500–1499), proto „10⁴ let“ = víc seedů
 // nákaz po 1000 letech.
 
-const R = WORLD_BORDER.radiusMaps;
+/** Rámec vln – kruh, ve kterém leží vnitřek každého světa (world-skeleton.md – Hranice po horách). */
+const R = WORLD_BORDER.frameMaps;
+/** Polovina rámce (celé políčko). */
+const H = Math.floor(R / 2);
 const FIRST_YEAR = 500;
 const LAST_YEAR = 1499;
 const seeds = (count: number, label: string): number[] =>
@@ -33,34 +37,45 @@ function isqrt(n: number): number {
   return r;
 }
 
-/** Políček uvnitř hranice. */
-const WORLD_CELLS = (() => {
-  let n = 0;
-  for (let x = -R; x <= R; x++) n += 2 * isqrt(R * R - x * x) + 1;
-  return n;
-})();
-
-/** Kolik políček uvnitř hranice vlna zamoří – po sloupcích (průnik kruhu vlny a světa). */
-function coveredCells(wave: CattlePlagueWave): number {
-  const { entry, radius } = wave;
-  let count = 0;
-  for (let x = Math.max(-R, entry.x - radius); x <= Math.min(R, entry.x + radius); x++) {
-    const world = isqrt(R * R - x * x);
-    const reach = isqrt(radius * radius - (x - entry.x) * (x - entry.x));
-    const lo = Math.max(-world, entry.y - reach);
-    const hi = Math.min(world, entry.y + reach);
-    if (hi >= lo) count += hi - lo + 1;
+/**
+ * Kolik map uvnitř hranice světa `worldSeed` (maska hor) vlna zamoří – po sloupcích (průnik kruhu
+ * vlny se sloupcem, mapy uvnitř ze součtů po sloupcích).
+ */
+function maskCoverage(worldSeed: number): {
+  cells: number;
+  covered: (wave: CattlePlagueWave) => number;
+} {
+  const mask = worldMask(worldSeed);
+  const { minX, maxX, minY, maxY } = mask.bounds;
+  const height = maxY - minY + 1;
+  const columns: Int32Array[] = [];
+  for (let x = minX; x <= maxX; x++) {
+    const prefix = new Int32Array(height + 1);
+    for (let k = 0; k < height; k++)
+      prefix[k + 1] = prefix[k]! + (mask.inside({ x, y: minY + k }) ? 1 : 0);
+    columns.push(prefix);
   }
-  return count;
+  const covered = ({ entry, radius }: CattlePlagueWave): number => {
+    let count = 0;
+    for (let x = Math.max(minX, entry.x - radius); x <= Math.min(maxX, entry.x + radius); x++) {
+      const reach = isqrt(radius * radius - (x - entry.x) * (x - entry.x));
+      const lo = Math.max(minY, entry.y - reach);
+      const hi = Math.min(maxY, entry.y + reach);
+      const prefix = columns[x - minX]!;
+      if (hi >= lo) count += prefix[hi - minY + 1]! - prefix[lo - minY]!;
+    }
+    return count;
+  };
+  return { cells: mask.insideCount, covered };
 }
 
-/** Střed, polovina a okraj ve 4 směrech. */
+/** Střed, polovina a okraj rámce ve 4 směrech. */
 const SAMPLE_CELLS: GridCell[] = [
   { x: 0, y: 0 },
-  { x: R / 2, y: 0 },
-  { x: -R / 2, y: 0 },
-  { x: 0, y: R / 2 },
-  { x: 0, y: -R / 2 },
+  { x: H, y: 0 },
+  { x: -H, y: 0 },
+  { x: 0, y: H },
+  { x: 0, y: -H },
   { x: R, y: 0 },
   { x: -R, y: 0 },
   { x: 0, y: R },
@@ -78,11 +93,15 @@ describe('dobytčí mor – četnost', () => {
   const years = cattleSeeds.length * (LAST_YEAR - FIRST_YEAR + 1);
   const waves = cattleSeeds.flatMap(allWaves);
 
-  it('průměr přes všechna políčka uvnitř hranice 1 : 40 let ± 10 %', () => {
-    const cells = waves.reduce((sum, wave) => sum + coveredCells(wave), 0);
-    const mapYears = (years * WORLD_CELLS) / cells;
-    expect(mapYears).toBeGreaterThan(CATTLE_PLAGUE.mapYears * 0.9);
-    expect(mapYears).toBeLessThan(CATTLE_PLAGUE.mapYears * 1.1);
+  it('průměr přes všechna políčka uvnitř hranice po horách 1 : 40 let ± 10 %', () => {
+    // vsi leží jen uvnitř hranice světa – průměr přes vnitřek masky několika světů
+    for (const worldSeed of [1, 500_001, 20_270_101]) {
+      const { cells, covered } = maskCoverage(worldSeed);
+      const hits = waves.reduce((sum, wave) => sum + covered(wave), 0);
+      const mapYears = (years * cells) / hits;
+      expect(mapYears, `svět ${worldSeed}`).toBeGreaterThan(CATTLE_PLAGUE.mapYears * 0.9);
+      expect(mapYears, `svět ${worldSeed}`).toBeLessThan(CATTLE_PLAGUE.mapYears * 1.1);
+    }
   });
 
   it('každé vzorové políčko (střed, polovina, okraj) mezi 1 : 27 a 1 : 60 let', () => {
@@ -94,9 +113,10 @@ describe('dobytčí mor – četnost', () => {
     }
   });
 
-  it('jsou vlny místní i přes celý svět; vstup leží u hranice', () => {
+  it('jsou vlny místní i přes celý svět; vstup leží na kružnici rámce', () => {
     expect(waves.some((wave) => wave.radius < 40)).toBe(true);
-    expect(waves.some((wave) => wave.radius >= 2 * R)).toBe(true);
+    // z rámce přes střed až k hranici na druhé straně (průměrný poloměr hranice)
+    expect(waves.some((wave) => wave.radius >= R + WORLD_BORDER.radius.meanMaps)).toBe(true);
     for (const wave of waves) {
       const d2 = wave.entry.x ** 2 + wave.entry.y ** 2;
       expect(d2).toBeLessThanOrEqual(R * R);
@@ -168,7 +188,7 @@ describe('dobytčí mor – vlna přes mapy', () => {
     expect(cattlePlagueNear(seed, outside, neighbour.from)).not.toBeNull();
   });
 
-  it('políčko za hranicí nic nedostane', () => {
+  it('políčko za rámcem nic nedostane', () => {
     const beyond = { x: R, y: 1 };
     const big: CattlePlagueWave = { start: 1000, entry: { x: R, y: 0 }, radius: 50 };
     expect(cattleWaveWindow(big, beyond)).toBeNull();
@@ -266,7 +286,22 @@ describe('sarančata – nálety', () => {
     expect(checked).toBeGreaterThan(1000);
   });
 
-  it('roj ze strany hranice – mapa o 10 dál od strany sedne o den později', () => {
+  it('vesnice 112 map od středu na severu – sarančata k ní doletí po startu, ne před ním', () => {
+    // hranice po horách sahá až 115 map od středu (world-skeleton.md – Hranice po horách)
+    const cell = { x: 0, y: 112 };
+    let landed = 0;
+    for (const { seed, year } of swarms) {
+      const swarm = locustSwarm(seed, year)!;
+      if (swarm.side !== 'N') continue;
+      const day = locustLanding(seed, cell, year);
+      if (day === null) continue;
+      landed++;
+      expect(day).toBeGreaterThanOrEqual(swarm.start);
+    }
+    expect(landed).toBeGreaterThan(0);
+  });
+
+  it('roj ze strany rámce – mapa o 10 dál od strany sedne o den později', () => {
     const { seed, year } = swarms[0]!;
     const swarm = locustSwarm(seed, year)!;
     const step: GridCell = {

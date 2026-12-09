@@ -29,22 +29,25 @@ export const CATTLE_PLAGUE = {
   /** Vesničané nechají skot na seně o tolik dní dřív, než vlna dorazí (Rozhodnutí plánu, bod 6). */
   warnDays: 1,
   /**
-   * Poloměr vlny v mapách od vstupu na hranici (Rozhodnutí plánu, bod 4): některé vlny místní,
-   * některé přejdou celý svět (průměr světa 200 map). Doladěno testem četnosti – návrh Clauda.
+   * Poloměr vlny v mapách od vstupu na kružnici rámce (Rozhodnutí plánu, bod 4; od 9. 12. 2026
+   * rámec 115 map – disasters.md, Rozhodnutí plánu nákaz bod 4): některé vlny místní, některé
+   * přejdou celý svět (průměr světa ≈ 200 map). Doladěno testem četnosti – návrh Clauda.
    */
   radiusMaps: { min: 20, max: 220 },
   /**
    * Poloměr = min + (max − min) × los^radiusSkew – malé vlny častěji, takže okraj světa (kam
    * dosáhnou i malé vlny od blízké hranice) a střed (jen velké vlny) zažijí mor stejně často
-   * (střed 1 : 38, okraj 1 : 44 let). Doladěno testem četnosti – návrh Clauda.
+   * (od 9. 12. 2026 střed 1 : 38, hranice 100 map od středu 1 : 41, okraj rámce 1 : 44 let).
+   * Doladěno testem četnosti – návrh Clauda.
    */
   radiusSkew: 2,
   /**
    * Vln do světa za rok v průměru (celá část jistě, zbytek s tou šancí): mapa uvnitř hranice
    * pak zažije dobytčí mor v průměru jednou za `mapYears` let. Doladěno testem četnosti – návrh
-   * Clauda (≈ jedna vlna za 14 let, průměrná vlna zamoří ≈ 35 % map uvnitř hranice).
+   * Clauda (≈ jedna vlna za 11,5 roku, průměrná vlna zamoří ≈ 29 % map uvnitř hranice; do 9. 12.
+   * 2026 0,0711 – vlny vstupovaly z kruhu 100 map, z rámce 115 map jich do vnitřku dosáhne méně).
    */
-  wavesPerYear: 0.0711,
+  wavesPerYear: 0.0868,
 } as const;
 
 /** Mor (disasters.md – Mor). */

@@ -266,12 +266,14 @@ a v testu `orderAim`: `it('přejít na horské políčko = unreachable', …)` (
 - Consumes: `WORLD_BORDER.frameMaps` (Úloha 2).
 - Produces: žádné nové API; `contagionMapAt`, vlny a nálety beze změny signatur.
 
-- [ ] **Step 1: Failing test** – `it('vesnice 112 map od středu na severu – sarančata k ní doletí po startu, ne před ním', …)`: pro roj ze strany `N` a buňku `{ x: 0, y: 112 }` den příletu ≥ `swarm.start` (dnes `R − y` < 0).
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** Rámec podle Rozhodnutí plánu 12 (`WORLD_SPAN_MAPS = 2 · frameMaps`, `borderCell` na kružnici rámce).
-- [ ] **Step 4:** `npx vitest run packages/game/src/domain/village/disasters` a `npm run test:slow` (testy `contagion-years`, `locusts-years`) – PASS. Když test četnosti moru vypadne z 1 : 27 – 1 : 60 (disasters.md, bod 4), upravit četnost v `rules-contagion.ts` a text v návrhu.
-- [ ] **Step 5:** `docs/code/village-contagion.md` – Vlny: rámec hranice.
-- [ ] **Step 6:** Commit `fix(game): vlny nákaz v rámci nepravidelné hranice`.
+- [x] **Step 1: Failing test** – `it('vesnice 112 map od středu na severu – sarančata k ní doletí po startu, ne před ním', …)`: pro roj ze strany `N` a buňku `{ x: 0, y: 112 }` den příletu ≥ `swarm.start` (dnes `R − y` < 0).
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** Rámec podle Rozhodnutí plánu 12 (`WORLD_SPAN_MAPS = 2 · frameMaps`, `borderCell` na kružnici rámce).
+- [x] **Step 4:** `npx vitest run packages/game/src/domain/village/disasters` a `npm run test:slow` (testy `contagion-years`, `locusts-years`) – PASS. Když test četnosti moru vypadne z 1 : 27 – 1 : 60 (disasters.md, bod 4), upravit četnost v `rules-contagion.ts` a text v návrhu.
+- [x] **Step 5:** `docs/code/village-contagion.md` – Vlny: rámec hranice.
+- [x] **Step 6:** Commit `fix(game): vlny nákaz v rámci nepravidelné hranice`.
+
+**Hotovo – odchylky:** (1) Step 1 dnes neselhal na `R − y` < 0, ale tím, že políčko 112 map od středu bylo za kruhem 100 a roj na něj nikdy nesedl – test proto chce aspoň jedno sednutí a každé ≥ `swarm.start`. (2) Vzorová políčka testu četnosti z 1 : 27 – 1 : 60 nevypadla, ale **průměr 1 : 40 ± 10 %** (Martinův cíl `mapYears`) vyšel s rámcem 115 map ≈ 1 : 50 – z kružnice rámce do vnitřku dosáhne méně vln. Průměr se nově počítá přes vnitřek hranice po horách tří světů (`maskCoverage` – maska seedů 1, 500 001, 20 270 101; dřív kruh 100) a `wavesPerYear` 0,0711 → **0,0868** (návrh Clauda, doladěno testem; vychází 1 : 40,0–40,2, střed ≈ 1 : 38, hranice 100 map ≈ 1 : 41, okraj rámce ≈ 1 : 44); text v `rules-contagion.ts`, disasters.md (Rozhodnutí plánu nákaz, bod 4) a village-contagion.md. (3) Test „vlny místní i přes celý svět“ – největší poloměr 220 nedosáhne `2 · frameMaps` = 230, proto `radius ≥ frameMaps + radius.meanMaps` (z rámce přes střed k průměrné hranici naproti); vzorová polovina rámce `⌊115/2⌋` = 57. (4) Stav vsi beze změny a bez převodu, zlatý otisk vsi (`village-golden-long`, bez mapy nákaz) beze změny; vlny pro konkrétní vsi se ale mění (jiný vstup, víc vln za rok).
 
 ---
 

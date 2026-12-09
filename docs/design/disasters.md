@@ -651,7 +651,10 @@ Doplňky, které Martin neřekl a plán je potřeboval (číslování podle plá
    let po sobě. Do světa ji přiveze nakažená karavana.
 4. **Dobytčí mor – vlna** vstoupí z bodu hranice (od 9. 12. 2026 na kružnici rámce 115 map), poloměr ze seedu; četnost se ladí tak, aby každá
    mapa uvnitř hranice (střed i okraj) vyšla mezi 1 : 27 a 1 : 60 let (změřeno: střed ≈ 1 : 38,
-   okraj ≈ 1 : 44, Vlkov 1 : 53).
+   okraj ≈ 1 : 44, Vlkov 1 : 53). Od 9. 12. 2026 (rámec 115 map) do vnitřku dosáhne méně vln –
+   vln za rok víc (0,0711 → 0,0868, ≈ vlna za 11,5 roku; návrh Clauda, doladěno testem četnosti):
+   průměr přes vnitřek hranice po horách 1 : 40, střed ≈ 1 : 38, hranice 100 map od středu
+   ≈ 1 : 41, okraj rámce ≈ 1 : 44.
 5. **Dobytčí mor ve vsi:** nakazí se ohrada, která se ten den pase; nakažená nakazí ohrady do 50 m;
    kus se zahrabe (Otázka 8 – Martin 5. 12. 2026: „ano“), maso ani kůže se nepoužijí.
 6. **Skot na seně:** od příchodu vlny (den předem varování) drží ves ohrady, dokud seno stačí;

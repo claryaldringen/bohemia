@@ -2,6 +2,11 @@
 // plánu, body 3, 4 a 13): čisté funkce seedu nákaz světa a políčka mapy – vzor `yearWeather`
 // a `yearTornadoes`. Seed nákaz zná jen server, takže vlny se počítají jen tam; ves nese kopii
 // seedu se svým políčkem a spočítá vlny na své mapě sama.
+//
+// Rámec vln (world-skeleton.md – Hranice po horách, Rozhodnutí plánu 12): ves nese jen seed nákaz,
+// ne seed světa, takže tvar hranice po horách nezná – vlny běží v kruhu `WORLD_BORDER.frameMaps`
+// (největší poloměr vnitřku), který celý vnitřek každého světa obsahuje. Mor vstoupí z bodu na
+// kružnici rámce (na hranici nebo za ní), sarančata letí od strany rámce.
 
 import { dateOfDayIndex, dayIndexOf, isLeapYear, TOTAL_GAME_DAYS } from '../../calendar';
 import { detCos, detSin } from '../../landscape/det-math';
@@ -39,11 +44,12 @@ export function contagionMapAt(worldSeed: number, cell: GridCell | null): Contag
   return cell === null ? null : { seed: contagionSeed(worldSeed), x: cell.x, y: cell.y };
 }
 
-const R = WORLD_BORDER.radiusMaps;
+/** Poloměr rámce vln v mapách – kruh, ve kterém leží vnitřek každého světa. */
+const R = WORLD_BORDER.frameMaps;
 /** Roky běhu světa (1. 1. 500 – 31. 12. 1499) – mimo ně vlny nejsou. */
 const FIRST_YEAR = dateOfDayIndex(0).year;
 const LAST_YEAR = dateOfDayIndex(TOTAL_GAME_DAYS - 1).year;
-/** Nejdelší vzdálenost dvou políček uvnitř hranice – průměr světa v mapách. */
+/** Nejdelší vzdálenost dvou políček uvnitř rámce – průměr rámce v mapách. */
 const WORLD_SPAN_MAPS = 2 * R;
 /**
  * Kolik let zpět může zasahovat vlna dobytčího moru: přejde svět nejvýš za `WORLD_SPAN_MAPS ÷
@@ -52,7 +58,7 @@ const WORLD_SPAN_MAPS = 2 * R;
 const CATTLE_LOOKBACK_YEARS = Math.ceil(
   (Math.floor(WORLD_SPAN_MAPS / CATTLE_PLAGUE.mapsPerDay) + CATTLE_PLAGUE.infestedDays) / 365,
 );
-/** Čelo roje přeletí svět za tolik dní (od strany hranice k protější). */
+/** Čelo roje přeletí rámec za tolik dní (od strany rámce k protější). */
 const LOCUST_CROSS_DAYS = Math.floor(WORLD_SPAN_MAPS / LOCUSTS.mapsPerDay);
 /** Pevné pořadí stran – mění se jen s novou verzí pravidel (jinak se změní nálety všech světů). */
 const LOCUST_SIDES: readonly LocustSide[] = ['N', 'E', 'S', 'W'];
@@ -67,8 +73,11 @@ function inWorldYears(year: number): boolean {
   return Number.isInteger(year) && year >= FIRST_YEAR && year <= LAST_YEAR;
 }
 
-/** Políčko uvnitř hranice světa (`WORLD_BORDER`) – za hranicí vlny nejsou. */
-function insideWorld(cell: GridCell): boolean {
+/**
+ * Políčko v rámci vln (kruh `WORLD_BORDER.frameMaps`) – za ním vlny nejsou. Vsi leží jen uvnitř
+ * hranice světa, a ta je celá v rámci.
+ */
+function insideFrame(cell: GridCell): boolean {
   return cell.x * cell.x + cell.y * cell.y <= R * R;
 }
 
@@ -87,7 +96,7 @@ function powInt(u: number, exponent: number): number {
   return p;
 }
 
-/** Políčko hranice pod úhlem `angle` od středu – oříznuté k nule, takže leží uvnitř hranice. */
+/** Políčko kružnice rámce pod úhlem `angle` od středu – oříznuté k nule, takže leží v rámci. */
 function borderCell(angle: number): GridCell {
   let x = Math.trunc(R * detCos(angle)) + 0;
   let y = Math.trunc(R * detSin(angle)) + 0;
@@ -116,7 +125,7 @@ function drawCattleWave(random: Random, firstDay: number, days: number): CattleP
 
 /**
  * Vlny dobytčího moru, které vjedou do světa v roce `year` (Rozhodnutí plánu, bod 4): počet
- * v průměru `wavesPerYear`, každá v den roku, na políčku hranice pod úhlem a s poloměrem
+ * v průměru `wavesPerYear`, každá v den roku, na políčku kružnice rámce pod úhlem a s poloměrem
  * `radiusMaps` (malé vlny častěji – `radiusSkew`), vše ze seedu nákaz; seřazené podle dne
  * vjezdu. Mimo roky běhu světa nic. Vrácené pole je sdílené a zmrazené.
  */
@@ -141,7 +150,7 @@ export function cattlePlagueWaves(seed: number, year: number): readonly CattlePl
  * vstupu v mapách celočíselně) a mapa je zamořená `infestedDays`. Mimo poloměr vlny null.
  */
 export function cattleWaveWindow(wave: CattlePlagueWave, cell: GridCell): InfestedWindow | null {
-  if (!insideWorld(cell)) return null;
+  if (!insideFrame(cell)) return null;
   const dx = cell.x - wave.entry.x;
   const dy = cell.y - wave.entry.y;
   const d2 = dx * dx + dy * dy;
@@ -174,7 +183,7 @@ function windowOn(
  * zamoření, nebo null. Projde vlny letošní a loňské (vlna přejde svět za méně než rok).
  */
 export function cattlePlagueAt(seed: number, cell: GridCell, day: number): InfestedWindow | null {
-  if (!insideWorld(cell)) return null;
+  if (!insideFrame(cell)) return null;
   return windowOn(seed, day, 0, (wave) => cattleWaveWindow(wave, cell));
 }
 
@@ -184,7 +193,7 @@ export function cattlePlagueAt(seed: number, cell: GridCell, day: number): Infes
  * mapu (okraj vlny), po dobu zamoření sousedních map. Jinak null.
  */
 export function cattlePlagueNear(seed: number, cell: GridCell, day: number): InfestedWindow | null {
-  if (!insideWorld(cell)) return null;
+  if (!insideFrame(cell)) return null;
   return windowOn(seed, day, 1, (wave) => {
     const own = cattleWaveWindow(wave, cell);
     if (own) return { from: own.from - CATTLE_PLAGUE.warnDays, until: own.until };
@@ -219,7 +228,7 @@ export function isPlagueCaravan(seed: number, key: string, year: number): boolea
 
 /**
  * Nálet sarančat roku (Rozhodnutí plánu, bod 13), nebo null: rok s šancí `worldChance`, strana
- * hranice a den, kdy čelo vjede do světa – tak, aby přílet na každou mapu padl do okna `arrival`.
+ * rámce a den, kdy čelo vjede do světa – tak, aby přílet na každou mapu padl do okna `arrival`.
  * Pevné pořadí losů (nálet, strana, den). Mimo roky běhu světa null.
  */
 export function locustSwarm(seed: number, year: number): LocustSwarm | null {
@@ -239,7 +248,7 @@ export function locustSwarm(seed: number, year: number): LocustSwarm | null {
   return remember(locustMemo, key, Object.freeze({ year, side, start }));
 }
 
-/** Vzdálenost políčka od strany hranice, ze které roj letí (v mapách). */
+/** Vzdálenost políčka od strany rámce, ze které roj letí (v mapách). */
 function sideDistance(side: LocustSide, cell: GridCell): number {
   switch (side) {
     case 'N':
@@ -256,11 +265,11 @@ function sideDistance(side: LocustSide, cell: GridCell): number {
 /**
  * Den, kdy roj na mapě sedne (Rozhodnutí plánu, bod 13): přílet `start + vzdálenost od strany ÷
  * mapsPerDay`, sedne s šancí `landChance` (los podle roku a políčka). Null, když letos nálet
- * není, roj přeletí, nebo je políčko za hranicí.
+ * není, roj přeletí, nebo je políčko za rámcem.
  */
 export function locustLanding(seed: number, cell: GridCell, year: number): number | null {
   const swarm = locustSwarm(seed, year);
-  if (!swarm || !insideWorld(cell)) return null;
+  if (!swarm || !insideFrame(cell)) return null;
   const draw = createRandom(deriveSeed(seed, `locust-land:${year}:${cell.x},${cell.y}`)).next();
   if (draw >= LOCUSTS.landChance) return null;
   return swarm.start + Math.floor(sideDistance(swarm.side, cell) / LOCUSTS.mapsPerDay);
