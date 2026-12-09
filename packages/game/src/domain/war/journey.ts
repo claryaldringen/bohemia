@@ -51,7 +51,7 @@ import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { leaveHouse, reconcileHouseCaptives } from './journey-house';
-import { partyInside, settleInside } from './journey-inside';
+import { leaveWhenSent, partyHidden, partyInside, settleInside } from './journey-inside';
 import {
   personVillageId,
   releaseCaptives,
@@ -381,8 +381,9 @@ function journeyTick(
     ) {
       continue;
     }
-    // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k)
-    if (waitsForService(s, p)) continue;
+    // svolaní čekají na rozkazy pána do konce služby (groups.md – 12k); skupina ukrytá v lese stojí,
+    // dokud ji hráč nevyvede (Úloha 10 plánu 2026-12-08-captives-forest-herds – vejít je rozkaz)
+    if (waitsForService(s, p) || partyHidden(s, p)) continue;
     if (p.phase !== 'out' || p.arrivedTick === null || tick - p.arrivedTick <= wait) continue;
     // zajatec v domě je ponechaný člověk – po 3 dnech zkusí odejít domů (groups.md, řádky 40 a 51 –
     // Úloha 8 plánu 2026-12-08-captives-forest-herds); hlídka je obyčejná Stráž (řádek 50)
@@ -403,8 +404,10 @@ function journeyTick(
   const atHome = s.groups.filter((g) => groupAtHome(s, g)).map((g) => g.id);
   // posel nasedne, napadený zprávu ztratí; po pohybu ten, kdo došel, zprávu doručí (Úloha B15)
   messengerTick(s, out);
+  // hlouček v budově, který dostal cíl (návrat, dezerce), napřed vyjde (Úloha 10)
+  leaveWhenSent(s, ctx, out);
   moveGroups(s, ctx, out);
-  // došlí ke dveřím vejdou, z domu, který zanikl, vyjdou (Úloha 7)
+  // došlí ke dveřím vejdou, z domu, který zanikl, a z vykáceného lesa vyjdou (Úlohy 7 a 10)
   settleInside(s, tick, ctx, out);
   deliverMessages(s, out);
   leaveHome(s, atHome, ctx);
@@ -616,48 +619,52 @@ function standCaptives(s: JourneyState, g: JourneyGroup): void {
  */
 function predators(s: JourneyState, ctx: TickContext, out: TickOut): void {
   let hit = false;
-  gatherMissing([...s.groups], (g) => {
-    const grid = gridOf(g.cell, s.day, ctx);
-    if ((grid.flags[marchCellAt(grid, g.pos)]! & MARCH_FOREST) === 0) return;
-    const map = ctx.world.landscapeOf(g.cell);
-    if (map === null) throw new MissingData([{ ...g.cell }], []);
-    const villageId = map.villageIds[0];
-    const village = villageId === undefined ? null : ctx.world.villageAt(villageId, s.day);
-    if (villageId !== undefined && village === null) throw new MissingData([], [villageId]);
-    const members = s.members.filter((m) => m.group === g.id);
-    const hits = predatorDay({
-      members,
-      inForest: true,
-      wildlife: wildlifeOfMap(map, village),
-      seed: s.seed,
-      day: s.day,
-      group: g.id,
-    });
-    for (const h of hits) {
-      const m = members[h.index]!;
-      if (h.outcome === 'dead') m.status = 'fallen';
-      else {
-        m.wounded = true;
-        m.woundedDay = s.day;
-      }
-      // zajatec – jeho ves (kupec bez domova nic; Úloha 4)
-      const villageId = personVillageId(s, m);
-      if (villageId === null) continue;
-      out.events.push({
-        villageId,
+  // ukryté v budově šelmy nenapadnou (groups.md, řádek 45 – „nikdo je neuvidí ani nenapadne“)
+  gatherMissing(
+    s.groups.filter((g) => g.inside === undefined),
+    (g) => {
+      const grid = gridOf(g.cell, s.day, ctx);
+      if ((grid.flags[marchCellAt(grid, g.pos)]! & MARCH_FOREST) === 0) return;
+      const map = ctx.world.landscapeOf(g.cell);
+      if (map === null) throw new MissingData([{ ...g.cell }], []);
+      const villageId = map.villageIds[0];
+      const village = villageId === undefined ? null : ctx.world.villageAt(villageId, s.day);
+      if (villageId !== undefined && village === null) throw new MissingData([], [villageId]);
+      const members = s.members.filter((m) => m.group === g.id);
+      const hits = predatorDay({
+        members,
+        inForest: true,
+        wildlife: wildlifeOfMap(map, village),
+        seed: s.seed,
         day: s.day,
-        ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
-        body: {
-          kind: 'journey-casualty',
-          journeyId: s.id,
-          personId: m.ref.personId,
-          outcome: h.outcome,
-          by: h.by,
-        },
+        group: g.id,
       });
-    }
-    if (hits.length > 0) hit = true;
-  });
+      for (const h of hits) {
+        const m = members[h.index]!;
+        if (h.outcome === 'dead') m.status = 'fallen';
+        else {
+          m.wounded = true;
+          m.woundedDay = s.day;
+        }
+        // zajatec – jeho ves (kupec bez domova nic; Úloha 4)
+        const villageId = personVillageId(s, m);
+        if (villageId === null) continue;
+        out.events.push({
+          villageId,
+          day: s.day,
+          ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+          body: {
+            kind: 'journey-casualty',
+            journeyId: s.id,
+            personId: m.ref.personId,
+            outcome: h.outcome,
+            by: h.by,
+          },
+        });
+      }
+      if (hits.length > 0) hit = true;
+    },
+  );
   if (hit) afterLosses(s, out);
 }
 
@@ -814,7 +821,9 @@ function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
   const parties = new Map(s.parties.map((p) => [p.id, p]));
   const maps = new Map<string, { cell: GridCell; eyes: Pos[]; stays: boolean }>();
   for (const g of s.groups) {
-    if (sameCell(g.cell, s.home.cell) || groupAtHome(s, g)) continue;
+    // z budovy (dům, hustý les) ven nevidí a ves na mapě nenavštěvuje (Úloha 10 plánu
+    // 2026-12-08-captives-forest-herds – návrh Clauda)
+    if (sameCell(g.cell, s.home.cell) || groupAtHome(s, g) || g.inside !== undefined) continue;
     const key = cellKey(g.cell);
     const map = maps.get(key) ?? { cell: g.cell, eyes: [], stays: false };
     map.eyes.push(g.pos);

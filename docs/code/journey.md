@@ -2540,14 +2540,15 @@ person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null –
   zajatců, s novými lidmi), web `village-selection.test.ts`, `use-expedition-orders.behavior.test.tsx`,
   `selection-details.test.ts`, e2e `captives.spec.ts` (Shift + klik, Jdi sem – jedna skupina).
 
-## Budova – dům a les (plán 2026-12-08-captives-forest-herds – Úloha 7 – `domain/war/journey-inside.ts`)
+## Budova – dům a les (plán 2026-12-08-captives-forest-herds – Úlohy 7 a 10 – `domain/war/journey-inside.ts`)
 
-Spec: [groups.md](../design/groups.md) – Rozhodnutí Martina, řádky 40, 42 a 44; Zajetí, les
-a dobytek – rozhodnutí plánu. Hustý les jako budova přibude s Úlohou 10.
+Spec: [groups.md](../design/groups.md) – Rozhodnutí Martina, řádky 40, 42 a 44–46; Zajetí, les
+a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý les.
 
-- **Stav** – `JourneyGroup.entering` (`EnterTarget` – dům `dwellingId` vsi `villageId`; hlouček jde ke
-  dveřím) a `JourneyGroup.inside` (`GroupInside` – dům, dveře `door`, `enteredTick`). Obojí volitelné,
-  starší body beze změny.
+- **Stav** – `JourneyGroup.entering` (`EnterTarget` – dům `dwellingId` vsi `villageId`, nebo les –
+  místo kliknutí `pos` na mapě `cell`; hlouček jde ke dveřím) a `JourneyGroup.inside` (`GroupInside`
+  – dům, nebo les `forestId` na mapě `cell`; dveře `door`, `enteredTick`, u lesa `byAlarm` pro
+  Úlohu 12). Obojí volitelné, starší body beze změny.
 - **Vejít** – příkaz `enter { people?, captives?, target }` (`enterHouse` v `journey-parties.ts`):
   jen dům vsi výpravy (`homeVillageIds` – dům cizí vsi či rodu se zahodí), který stojí (`houseDoor`
   – brána obydlí ze stavu vsi `villageAt` a krajiny mapy vsi, `dwellingGatePoint` jako síť pěšin:
@@ -2580,6 +2581,50 @@ a dobytek – rozhodnutí plánu. Hustý les jako budova přibude s Úlohou 10.
   `village/people/__tests__/captive-guests.test.ts`, `expedition-attack.test.ts` (Vejít a Vyjít –
   záměr, cizí a chybějící dům), `expedition-view.test.ts` (`inside`), `journey-view.test.ts`
   (hlouček v domě nikdo nevidí).
+
+### Hustý les (Úloha 10 – `domain/war/forest-regions.ts`, `journey-inside.ts`)
+
+- **Les a dveře** (`forest-regions.ts`, jen det-math): les je souvislá oblast buněk hustého lesa
+  mřížky pochodu (`MARCH_FOREST` s tempem 0 – pevná cesta lesem je průsek a les dělí), sousedé
+  v 8 směrech (dotyk rohem = týž les, návrh Clauda); id = nejnižší index buňky oblasti
+  (`forestRegionAt`; oblasti jednou na mřížku – WeakMap, zaplavení vzestupně). `forestDoorFor`
+  – dveře lesa (průchodná buňka u něj, `nearestForestOf`) nejblíž kliknutí, dosažitelné z místa
+  vůdce (`reachableFrom` z `forest-doors.ts` – vytaženo z `nearestReachableForest` beze změny
+  výsledku). `doorForest` – do kterého lesa vedou dveře (přednost žádanému), `forestExit` – kam
+  se z lesa vyjde (dveře, nejsou-li průchodné, nejbližší průchodná buňka).
+- **Vejít** – `enter { people?, captives?, recruits?, home?, target: { kind: 'forest', cell, pos } }`
+  (`enterForest` v `journey-parties.ts`): klik mimo hustý les se zahodí; dveře se měří od vůdce
+  výběru na mapě cíle (jinde – bez dosažitelnosti), nedosažitelný les se zahodí. Vybraní (i lidé
+  ze vsi `recruits`) jdou Jdi ke dveřím s `entering`. Po dojití (`settleInside` – `enterForest`)
+  vejde celý hlouček, stojí-li u lesa (`doorForest`, přednost les pod kliknutím) a jsou v něm živí
+  vlastní lidé – zajatci sami u dveří zůstanou; vejde i stádo, které jde za hloučkem (`herd.group`).
+  Les nemá mez.
+- **Uvnitř nikdo nevidí ani nenapadne** (řádek 45; Review Focus 3): hloučky `inside` nejsou ve
+  faktech `presencesIn` (cizí Útok, Stráž, tažení), v hostiteli varování (`journeyAlarmHost` –
+  spatření vsí, chytání poslů a uprchlíků), mezi očima objevování a pobytu na mapě s morem
+  (`discover` – z budovy ven nevidí, návrh Clauda), šelmy je nenapadnou (`predators`); návštěvníci
+  mapy je nemají (`expeditionVisitorsOn`). Hloučky splynou jen v téže budově (`mergeGroups` –
+  `sameInside`).
+- **Jídlo a čekání** – v lese jedí, co nesou (`eatOnRoad` vynechá jen dům – `houseGroupIds`);
+  skupina celá v lese s živými vlastními lidmi nečeká (`partyHidden` – vejít je rozkaz, stojí,
+  dokud ji hráč nevyvede; návrh Clauda). Zajatci, kteří v lese zůstali bez svých lidí (Vyjít jen
+  vlastním lidem), jsou ponechaní – čekání jim běží od toho taktu a po něm vyjdou a jdou domů
+  (`leaveHouse` pro každou budovu).
+- **Vyjít** – `exit` jako u domu (`exitGroups` s `ctx`): z lesa na dveře (`forestExit`). Les zmizí
+  pod ukrytými (klučení – dveře už do lesa nevedou, `doorForest` null) – vyjdou na dveře, či
+  nejbližší průchodnou buňku (Review Focus 2); změní-li se jen id lesa (vykácena část), zůstanou
+  uvnitř pod novým id. Hlouček v budově, který dostal cíl jinak než rozkazem (konec služby,
+  dezerce, rozdělení podle vsí), napřed vyjde (`leaveWhenSent` před `moveGroups`; návrh Clauda –
+  nikdo nechodí po mapě skrytý).
+- **Pohled** – `ExpeditionView.forests` (`forestViews`; jen hráči výpravy): mapa, les, dveře
+  prvního hloučku, živí lidé uvnitř (i zajatci) a kusy stáda; `PartyView.groups[].forest` – id
+  lesa hloučku (scéna ho nekreslí). Use-case (`ExpeditionCommand.enter` s lesem) a web patří
+  Úloze 11.
+- **Testy** – `war/__tests__/forest-regions.test.ts` (oblasti, dveře, řeka, výstup),
+  `journey-inside.test.ts` (Vejít do lesa a Vyjít – i se zásobami, nečekají, 200 lidí, klik mimo
+  les, nevidí ven, vcelku = po kouscích, vykácený les, cíl odjinud, zajatci bez svých lidí),
+  `journey-predators.test.ts` (ukryté šelmy nenapadnou), `application/__tests__/party-presence.test.ts`
+  (fakta a `forestViews`); fixtury `war/__tests__/forest-fixtures.ts`.
 
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 

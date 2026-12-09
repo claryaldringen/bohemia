@@ -5,7 +5,7 @@ import { directionBetween, sameCell, type GridCell } from '../village/people/wor
 import { HUNT } from '../village/rules/rules-wildlife';
 import type { Pen, VillageState } from '../village/types';
 import { commandFighter, type BattleSide, type Fighter } from './battle';
-import { cellKey, type TickContext, type TickOut } from './campaign-tick';
+import { cellKey, gridOf, type TickContext, type TickOut } from './campaign-tick';
 import type { CampaignPlace } from './campaign-types';
 import { dropHunters } from './hunt-fight';
 import { joinCarts, moveCarts } from './journey-carts';
@@ -21,10 +21,12 @@ import {
   sendPartyHome,
   villageOfPerson,
 } from './journey-homes';
-import { exitGroups, houseDoor, insideGroupIds } from './journey-inside';
+import { forestDoorFor, forestRegionAt } from './forest-regions';
+import { exitGroups, houseDoor, insideGroupIds, sameInside } from './journey-inside';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
+  EnterTarget,
   FightRef,
   FightTarget,
   JourneyCartLoad,
@@ -136,10 +138,14 @@ export function applyCommand(
       defendPeople(s, command, byPlayer, out);
       break;
     case 'enter':
-      enterHouse(s, command, ctx, out);
+      if (command.target.kind === 'house') enterHouse(s, command, command.target, ctx, out);
+      else {
+        addHome(s, command.home);
+        enterForest(s, command, command.target, ctx, out);
+      }
       break;
     case 'exit':
-      exitGroups(s, command, s.tick, out);
+      exitGroups(s, command, s.tick, ctx, out);
       break;
     case 'surrender':
       // Pobít / Odvést / Nechat zaniká (groups.md, řádek 40 – vzdaní jsou zajatci; plán
@@ -853,10 +859,10 @@ function orderPeople(
 function enterHouse(
   s: JourneyState,
   command: Extract<JourneyCommand, { kind: 'enter' }>,
+  t: Extract<EnterTarget, { kind: 'house' }>,
   ctx: TickContext,
   out: TickOut,
 ): void {
-  const t = command.target;
   if (!homeVillageIds(s).includes(t.villageId)) return;
   const door = houseDoor(s, t.villageId, t.dwellingId, ctx);
   if (door === null) return;
@@ -872,6 +878,63 @@ function enterHouse(
   );
   if (party === null) return;
   for (const g of s.groups) if (g.party === party.id) g.entering = { ...t };
+}
+
+/**
+ * Vejít do hustého lesa (groups.md, řádky 44–46; Úloha 10 plánu 2026-12-08-captives-forest-herds):
+ * les je oblast hustého lesa pod kliknutím (`forestRegionAt`; jinde se příkaz zahodí). Vybraní (jako
+ * `order`, i lidé ze vsi `recruits`) jdou rozkazem Jdi ke dveřím lesa nejblíž kliknutí, dosažitelným
+ * z místa vůdce výběru (`forestDoorFor`; vůdce na jiné mapě – dveře nejblíž kliknutí bez ohledu na
+ * dosažitelnost; nedosažitelný les – zahodí se) a hloučky jejich skupiny nesou `entering` – po
+ * dojití vejdou (`settleInside`).
+ */
+function enterForest(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'enter' }>,
+  t: Extract<EnterTarget, { kind: 'forest' }>,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const grid = gridOf(t.cell, s.day, ctx);
+  const forestId = forestRegionAt(grid, t.pos);
+  if (forestId === null) return;
+  const chosen = [
+    ...chosenMembers(s, command.people),
+    ...chosenCaptives(s, { kind: 'order', order: { kind: 'home' }, ...pick(command) }),
+  ];
+  const fresh = freshMembers(s, command.recruits ?? []);
+  const leader = partyLeader([...chosen, ...fresh]);
+  if (leader === undefined) return;
+  const at =
+    leader.group < 0
+      ? homeOf(s, leader.ref.villageId)
+      : s.groups.find((g) => g.id === leader.group)!;
+  const from = sameCell(at.cell, t.cell) ? at.pos : t.pos;
+  const door = forestDoorFor(grid, forestId, from, t.pos);
+  if (door === null) return;
+  const party = orderPeople(
+    s,
+    {
+      kind: 'order',
+      order: { kind: 'go', pos: door, cell: { ...t.cell } },
+      ...pick(command),
+      ...(command.recruits === undefined ? {} : { recruits: command.recruits }),
+    },
+    out,
+  );
+  if (party === null) return;
+  const target: EnterTarget = { kind: 'forest', cell: { ...t.cell }, pos: { ...t.pos } };
+  for (const g of s.groups) if (g.party === party.id) g.entering = { ...target };
+}
+
+/** Výběr lidí a zajatců příkazu Vejít jako u `order`. */
+function pick(
+  command: Extract<JourneyCommand, { kind: 'enter' }>,
+): Pick<Extract<JourneyCommand, { kind: 'order' }>, 'people' | 'captives'> {
+  return {
+    ...(command.people === undefined ? {} : { people: command.people }),
+    ...(command.captives === undefined ? {} : { captives: command.captives }),
+  };
 }
 
 /**
@@ -1422,7 +1485,8 @@ export function mergeGroups(
     if (gone.has(a)) continue;
     for (let j = i + 1; j < groups.length; j++) {
       const b = groups[j]!;
-      if (gone.has(b) || !same(a, b)) continue;
+      // hlouček v budově splyne jen s hloučkem v téže budově (Úloha 10)
+      if (gone.has(b) || !sameInside(a, b) || !same(a, b)) continue;
       gone.add(b);
       // stojí na stejném místě – paměť cesty druhého vede sem také
       if (!a.crossings && b.crossings) a.crossings = b.crossings;

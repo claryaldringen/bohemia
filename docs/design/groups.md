@@ -606,7 +606,10 @@ nerozhodl (návrh Clauda):
     a nepracuje, ve hře nedává smysl.
 12. **Les jako budova** – les je souvislá oblast hustého lesa mapy; skupina vejde na okraji lesa
     nejblíž místu kliknutí, kam dojde. Počet uvnitř vidí jen majitel lidí (řádek 45 – nikdo jiný je
-    nevidí).
+    nevidí). Při stavbě (Úloha 10, návrh Clauda): vejít je rozkaz – skupina v lese nečeká 3 dny
+    a stojí, dokud ji hráč nevyvede; zajatci vejdou jen se svými strážci (sami u lesa zůstanou)
+    a zajatci, které strážci v lese nechají, jsou ponechaní lidé (řádek 51); z lesa ven nikdo
+    nevidí; komu hra dá cíl jinak než rozkazem (dezerce, konec služby), napřed z lesa vyjde.
 13. **Kusy dobytka nemají věk** – mimo ves jsou to dospělé kusy, ves je při návratu přičte jako
     dospělé; kusy z kořisti nájezdu jdou za prvním, kdo kořist nese, jako dnes stádo (jeho skupina
     je pasák).

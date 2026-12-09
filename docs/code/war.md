@@ -1299,7 +1299,13 @@ from)` totéž jen mezi dveřmi ve stejné souvislé oblasti (`marchAreas`, O(1)
   `group-raid` – útěk do lesa).
   Použití: `refugeOptions` (les → `no-forest`), `Evakuace – Ukrýt v lese`, postoj `planDefense` (null
   → při přesile vzdání, jinak obrana); bod zlomu v bitvě (`rout.ts`) míří k nejbližším dveřím bez
-  ohledu na dosažitelnost (levný dotaz po tiku).
+  ohledu na dosažitelnost (levný dotaz po tiku). `reachableFrom(grid, from)` – dosažitelnost
+  z místa `from` jako filtr buněk (sdílí ji `nearestReachableForest` a dveře lesa jako budovy).
+- `domain/war/forest-regions.ts` – **les jako budova** (plán 2026-12-08-captives-forest-herds –
+  Úloha 10; groups.md, řádky 44–46): oblasti hustého lesa (`forestRegionAt` – id nejnižší index
+  buňky, 8 sousedů), dveře lesa nejblíž kliknutí dosažitelné z místa vůdce (`forestDoorFor`), les za
+  dveřmi (`doorForest`) a místo výstupu (`forestExit`). Vejít, uvnitř a vyjít: `journey.md` – Budova
+  – dům a les.
 - `domain/war/flight.ts` – `nearestForest(grid, from)` (jen `nearestForestDoor`; používá i útěk při
   bodu zlomu v `battle.ts`), `fleeParty(state, day, who?)` (dospělý 25 kg, dítě 7–15 let 10 kg, mladší
   nic, dobytek celý, zásoby nejvýš do výše zásob), `pitFound(seed, pitId, daysInGroup)` (30 % ze

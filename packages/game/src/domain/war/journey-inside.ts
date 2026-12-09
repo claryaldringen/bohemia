@@ -1,10 +1,12 @@
 import { dwellingGatePoint } from '../village/paths/network-grid';
 import { isLineMan } from '../village/people/dynasty';
 import { sameCell } from '../village/people/world-grid';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { doorForest, forestExit, forestRegionAt } from './forest-regions';
 import { standingGroup } from './journey-captives';
 import { homeOf, isCaptive, memberKey } from './journey-homes';
 import type {
+  EnterTarget,
   GroupInside,
   JourneyCommand,
   JourneyGroup,
@@ -20,7 +22,15 @@ import type { Pos } from './march-grid';
 // skupině, ves dostane `captive-housed`), ostatní lidé stojí u dveří (do domu věznitele nevcházejí).
 // Uvnitř hlouček nejde, nejí z výpravy (jí ve vsi jako host), rozkazy mu neplatí a čekání mu neběží;
 // ven ho pustí rozkaz Vyjít (`exitGroups`) nebo zánik domu (shořel, zbořen – Review Focus 1): vyjde na
-// dveře a stojí, ves dostane `captive-left`. Hustý les jako budova přibude s Úlohou 10. Jen det-math.
+// dveře a stojí, ves dostane `captive-left`.
+// Hustý les jako budova (groups.md, řádky 44–46; Úloha 10 plánu): hráč pošle lidi do lesa (`enter`
+// s cílem `forest` – ke dveřím lesa nejblíž kliknutí, `forestDoorFor`); po dojití vejde celý hlouček
+// – vlastní lidé, zajatci jen se svými lidmi (sami zůstanou u dveří), i stádo, které za ním jde. Les
+// nemá mez. Uvnitř je nikdo nevidí ani nenapadne (fakta `partiesOn`, varování, objevování, šelmy),
+// jedí, co nesou, a skupina s vlastními lidmi nečeká – stojí, dokud ji hráč nevyvede (vejít je
+// rozkaz – návrh Clauda). Les zmizí pod ukrytými (klučení – dveře už do lesa nevedou): vyjdou na
+// dveře, nebo na nejbližší průchodnou buňku (Review Focus 2). Hlouček uvnitř budovy, který dostal
+// cíl jinak než rozkazem hráče (návrat domů, dezerce), napřed vyjde (`leaveWhenSent`). Jen det-math.
 
 /** Je hlouček uvnitř budovy? */
 export function isInside(g: Pick<JourneyGroup, 'inside'>): boolean {
@@ -36,6 +46,40 @@ export function insideGroupIds(s: Pick<JourneyState, 'groups'>): Set<number> {
 export function partyInside(s: Pick<JourneyState, 'groups'>, p: Pick<JourneyParty, 'id'>): boolean {
   const own = s.groups.filter((g) => g.party === p.id);
   return own.length > 0 && own.every(isInside);
+}
+
+/** Hloučky v domech (id) – jedí ve vsi jako hosté, ne z výpravy (`eatOnRoad`). */
+export function houseGroupIds(s: Pick<JourneyState, 'groups'>): Set<number> {
+  return new Set(s.groups.filter((g) => g.inside?.kind === 'house').map((g) => g.id));
+}
+
+/**
+ * Skupina `p` je celá v lese a jsou s ní živí vlastní lidé (ne jen zajatci) – stojí, dokud ji hráč
+ * nevyvede, čekání jí neběží (Úloha 10 plánu – vejít je rozkaz).
+ */
+export function partyHidden(
+  s: Pick<JourneyState, 'groups' | 'members'>,
+  p: Pick<JourneyParty, 'id'>,
+): boolean {
+  const own = s.groups.filter((g) => g.party === p.id);
+  if (own.length === 0 || !own.every((g) => g.inside?.kind === 'forest')) return false;
+  const ids = new Set(own.map((g) => g.id));
+  return s.members.some((m) => ids.has(m.group) && m.status === 'active' && !isCaptive(m));
+}
+
+/** Mají hloučky `a` a `b` totéž „uvnitř“ (oba venku, nebo v téže budově týmiž dveřmi)? */
+export function sameInside(
+  a: Pick<JourneyGroup, 'inside'>,
+  b: Pick<JourneyGroup, 'inside'>,
+): boolean {
+  const x = a.inside;
+  const y = b.inside;
+  if (x === undefined || y === undefined) return x === y;
+  if (x.door.x !== y.door.x || x.door.z !== y.door.z) return false;
+  if (x.kind === 'house') {
+    return y.kind === 'house' && x.villageId === y.villageId && x.dwellingId === y.dwellingId;
+  }
+  return y.kind === 'forest' && x.forestId === y.forestId;
 }
 
 /**
@@ -69,42 +113,110 @@ export function houseDoor(
 }
 
 /**
- * Po pohybu: hlouček s `entering`, který stojí na mapě vsi domu, vejde – jeho živí zajatci jdou do
- * domu v nové skupině (`inside`, stojí na dveřích; `captive-housed` vsi domu za každého), ostatní
- * stojí u dveří; dům není – nikdo nevejde. Hlouček uvnitř, jehož dům zanikl, vyjde (`leave`).
+ * Po pohybu: hlouček s `entering`, který došel, vejde (`enterHouse`, `enterForest`). Hlouček uvnitř,
+ * jehož budova zanikla (dům není, dveře už do lesa nevedou – les vykácen), vyjde (`leave`); les pod
+ * dveřmi změnil id (část vykácena) – hlouček je dál v lese pod novým id.
  */
 export function settleInside(s: JourneyState, tick: number, ctx: TickContext, out: TickOut): void {
   for (const g of [...s.groups]) {
-    if (g.inside) {
-      if (houseDoor(s, g.inside.villageId, g.inside.dwellingId, ctx) === null) {
-        leave(s, g, tick, out);
+    const inside = g.inside;
+    if (inside?.kind === 'house') {
+      if (houseDoor(s, inside.villageId, inside.dwellingId, ctx) === null) {
+        leave(s, g, tick, ctx, out);
       }
+      continue;
+    }
+    if (inside?.kind === 'forest') {
+      const id = doorForest(gridOf(inside.cell, s.day, ctx), inside.door, inside.forestId);
+      if (id === null) leave(s, g, tick, ctx, out);
+      else inside.forestId = id;
       continue;
     }
     const t = g.entering;
     if (t === undefined || !g.arrived) continue;
     delete g.entering;
-    if (!sameCell(g.cell, homeOf(s, t.villageId).cell)) continue;
-    const door = houseDoor(s, t.villageId, t.dwellingId, ctx);
-    if (door === null) continue;
-    const alive = s.members.filter((m) => m.group === g.id && m.status === 'active');
-    const captives = alive.filter(isCaptive);
-    if (captives.length === 0) continue;
-    const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
-    s.parties.push(party);
-    let into = g;
-    if (captives.length < alive.length) {
-      into = standingGroup(s.nextId++, party.id, g.cell, door);
-      s.groups.push(into);
-      for (const m of captives) m.group = into.id;
-    } else {
-      g.party = party.id;
-      stand(g, door);
-    }
-    into.inside = { ...t, door: { ...door }, enteredTick: tick };
-    for (const m of captives) housed(s, m, into.inside, out);
+    if (t.kind === 'house') enterHouse(s, g, t, tick, ctx, out);
+    else enterForest(s, g, t, tick, ctx);
   }
   s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
+}
+
+/**
+ * Hlouček `g` došel ke dveřím domu `t` (Úloha 7): stojí-li na mapě vsi domu a dům stojí, jeho živí
+ * zajatci jdou do domu v nové skupině (`inside`, stojí na dveřích; `captive-housed` vsi domu za
+ * každého), ostatní stojí u dveří.
+ */
+function enterHouse(
+  s: JourneyState,
+  g: JourneyGroup,
+  t: Extract<EnterTarget, { kind: 'house' }>,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (!sameCell(g.cell, homeOf(s, t.villageId).cell)) return;
+  const door = houseDoor(s, t.villageId, t.dwellingId, ctx);
+  if (door === null) return;
+  const alive = s.members.filter((m) => m.group === g.id && m.status === 'active');
+  const captives = alive.filter(isCaptive);
+  if (captives.length === 0) return;
+  const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
+  s.parties.push(party);
+  let into = g;
+  if (captives.length < alive.length) {
+    into = standingGroup(s.nextId++, party.id, g.cell, door);
+    s.groups.push(into);
+    for (const m of captives) m.group = into.id;
+  } else {
+    g.party = party.id;
+    stand(g, door);
+  }
+  const inside: GroupInside = { ...t, door: { ...door }, enteredTick: tick };
+  into.inside = inside;
+  for (const m of captives) housed(s, m, inside, out);
+}
+
+/**
+ * Hlouček `g` došel ke dveřím lesa (Úloha 10): stojí-li na mapě cíle u hustého lesa (`doorForest` –
+ * přednost les pod kliknutím) a jsou v něm živí vlastní lidé, vejde celý – lidé, zajatci i stádo,
+ * které za ním jde; dveře jsou místo, kde stojí. Zajatci bez svých lidí zůstanou venku.
+ */
+function enterForest(
+  s: JourneyState,
+  g: JourneyGroup,
+  t: Extract<EnterTarget, { kind: 'forest' }>,
+  tick: number,
+  ctx: TickContext,
+): void {
+  if (!sameCell(g.cell, t.cell)) return;
+  const grid = gridOf(t.cell, s.day, ctx);
+  const forestId = doorForest(grid, g.pos, forestRegionAt(grid, t.pos) ?? undefined);
+  if (forestId === null) return;
+  const own = s.members.some((m) => m.group === g.id && m.status === 'active' && !isCaptive(m));
+  if (!own) return;
+  stand(g, g.pos);
+  g.inside = {
+    kind: 'forest',
+    cell: { ...t.cell },
+    forestId,
+    door: { ...g.pos },
+    enteredTick: tick,
+  };
+}
+
+/**
+ * Hlouček uvnitř budovy dostal cíl jinak než rozkazem hráče (rozkazy uvnitř neplatí – návrat domů po
+ * konci služby, dezerce, rozdělení podle vsí): napřed vyjde na dveře (`captive-left` za zajatce
+ * domu) a jde dál po cíli – nikdo nechodí po mapě skrytý (návrh Clauda). Před pohybem.
+ */
+export function leaveWhenSent(s: JourneyState, ctx: TickContext, out: TickOut): void {
+  for (const g of s.groups) {
+    const inside = g.inside;
+    if (inside === undefined || g.arrived || g.goal === null) continue;
+    delete g.inside;
+    g.pos = exitPos(s, inside, ctx);
+    if (inside.kind === 'house') captivesLeft(s, g, inside, out);
+  }
 }
 
 /**
@@ -116,6 +228,7 @@ export function exitGroups(
   s: JourneyState,
   command: Extract<JourneyCommand, { kind: 'exit' }>,
   tick: number,
+  ctx: TickContext,
   out: TickOut,
 ): void {
   const people = command.people === undefined ? null : new Set(command.people);
@@ -140,25 +253,51 @@ export function exitGroups(
       s.parties.push(party);
       s.groups.push(part);
       for (const m of going) m.group = part.id;
-      leave(s, part, tick, out);
-    } else leave(s, g, tick, out);
+      leave(s, part, tick, ctx, out);
+      // v lese zůstali jen zajatci – jsou ponechaní, čekání jim běží od teď (groups.md, řádek 51)
+      const rest = s.parties.find((p) => p.id === g.party);
+      if (g.inside.kind === 'forest' && rest && !partyHidden(s, rest)) rest.arrivedTick = tick;
+    } else leave(s, g, tick, ctx, out);
   }
 }
 
 /**
- * Hlouček `g` vyjde z budovy: stojí na dveřích, jeho skupina stojí a čeká od taktu `tick`; ves domu
- * dostane `captive-left` za každého zajatce (přestane ho živit a vést).
+ * Hlouček `g` vyjde z budovy: stojí na dveřích (z lesa, jehož dveře už nejsou průchodné, na nejbližší
+ * průchodné buňce – `forestExit`), jeho skupina stojí a čeká od taktu `tick`; ves domu dostane
+ * `captive-left` za každého zajatce (přestane ho živit a vést).
  */
-function leave(s: JourneyState, g: JourneyGroup, tick: number, out: TickOut): void {
+function leave(
+  s: JourneyState,
+  g: JourneyGroup,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
   const inside = g.inside;
   if (!inside) return;
   delete g.inside;
-  stand(g, inside.door);
+  stand(g, exitPos(s, inside, ctx));
   const party = s.parties.find((p) => p.id === g.party);
   if (party) {
     party.phase = 'out';
     party.arrivedTick = tick;
   }
+  if (inside.kind === 'house') captivesLeft(s, g, inside, out);
+}
+
+/** Kam hlouček z budovy `inside` vyjde: dveře domu, u lesa `forestExit`. */
+function exitPos(s: JourneyState, inside: GroupInside, ctx: TickContext): Pos {
+  if (inside.kind === 'house') return { ...inside.door };
+  return forestExit(gridOf(inside.cell, s.day, ctx), inside.door);
+}
+
+/** Ves domu `inside` se dozví, že zajatci hloučku `g` vyšli (`captive-left`). */
+function captivesLeft(
+  s: JourneyState,
+  g: JourneyGroup,
+  inside: Extract<GroupInside, { kind: 'house' }>,
+  out: TickOut,
+): void {
   for (const m of s.members) {
     if (m.group !== g.id || m.status !== 'active' || !m.captive) continue;
     out.events.push({
@@ -181,7 +320,12 @@ function stand(g: JourneyGroup, pos: Pos): void {
 }
 
 /** Ves domu se dozví, že zajatec `m` vešel (`captive-housed` – Úloha 7). */
-function housed(s: JourneyState, m: JourneyMember, inside: GroupInside, out: TickOut): void {
+function housed(
+  s: JourneyState,
+  m: JourneyMember,
+  inside: Extract<GroupInside, { kind: 'house' }>,
+  out: TickOut,
+): void {
   const c = m.captive!;
   const p = c.person;
   out.events.push({

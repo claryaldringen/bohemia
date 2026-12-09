@@ -25,7 +25,8 @@ function canLeave(m: JourneyMember, ctx: TickContext): boolean {
 /**
  * Skupina `p` v domě stála `JOURNEY.waitDays` (mutuje stav; groups.md, řádek 51 – „zkouší odejít po
  * třech dnech“): její zajatci vyjdou na dveře (`exitGroups` – `captive-left`) a jdou domů sami
- * (`releaseCaptives`); zajatci ze zaniklé vsi zůstanou uvnitř.
+ * (`releaseCaptives`); zajatci ze zaniklé vsi zůstanou uvnitř. Stejně zajatci, kteří zůstali v lese
+ * bez svých lidí (Úloha 10).
  */
 export function leaveHouse(
   s: JourneyState,
@@ -35,13 +36,13 @@ export function leaveHouse(
   out: TickOut,
 ): void {
   const groups = new Set(
-    s.groups.filter((g) => g.party === p.id && g.inside?.kind === 'house').map((g) => g.id),
+    s.groups.filter((g) => g.party === p.id && g.inside !== undefined).map((g) => g.id),
   );
   const leaving = s.members.filter(
     (m) => m.status === 'active' && isCaptive(m) && groups.has(m.group) && canLeave(m, ctx),
   );
   if (leaving.length === 0) return;
-  exitGroups(s, { kind: 'exit', people: [], captives: leaving.map((m) => m.ref) }, tick, out);
+  exitGroups(s, { kind: 'exit', people: [], captives: leaving.map((m) => m.ref) }, tick, ctx, out);
   releaseCaptives(s, leaving, tick, out);
 }
 

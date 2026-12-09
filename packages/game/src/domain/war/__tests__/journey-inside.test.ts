@@ -4,10 +4,13 @@ import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import { dwellingGatePoint } from '../../village/paths/network-grid';
 import type { Person, VillageState } from '../../village/types';
 import type { CampaignWorld } from '../campaign-types';
-import type { TickOut } from '../campaign-tick';
+import { gridOf, tickContext, type TickOut } from '../campaign-tick';
+import { doorForest, forestRegionAt } from '../forest-regions';
 import { newJourney, stepJourney } from '../journey';
+import { journeyAlarmHost } from '../journey-alarm';
 import { takeCaptives, type TakenPerson } from '../journey-captives';
 import { memberKey } from '../journey-homes';
+import { turnHome } from '../journey-parties';
 import type {
   CaptiveHome,
   JourneyCommand,
@@ -15,10 +18,20 @@ import type {
   JourneyIntent,
   JourneyState,
 } from '../journey-types';
-import { MarchGridMemo, type Pos } from '../march-grid';
+import { MarchGridMemo, type MarchGrid, type Pos } from '../march-grid';
 import { JOURNEY } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import {
+  WOODS_CLICK,
+  WOODS_HOME,
+  enterWoods,
+  hiddenJourney,
+  runWoods,
+  woodsIntent,
+  woodsJourney,
+  woodsWorld,
+} from './forest-fixtures';
 
 // Budova – vejít a vyjít; zajatec v domě (plán 2026-12-08-captives-forest-herds – Úloha 7;
 // groups.md, řádky 40 a 42): zajatci, které hráč pošle do domu vlastní vsi, vejdou (`inside`) a ves
@@ -234,5 +247,150 @@ describe('Vyjít z domu', () => {
       { kind: 'captive-left', prisonerId: 'journey:j1:brod:2' },
       { kind: 'captive-left', prisonerId: 'journey:j1:brod:3' },
     ]);
+  });
+});
+
+// Hustý les jako budova (Úloha 10; groups.md, řádky 44–46): lidé dojdou ke dveřím lesa nejblíž
+// kliknutí a zmizí v něm; nikdo je nevidí ani nenapadne, jedí, co nesou, a stojí, dokud je hráč
+// nevyvede. Fakta `partiesOn` a pohled hráče – `party-presence.test.ts`.
+
+const WOODS_GRID = (s: JourneyState, world: CampaignWorld): MarchGrid =>
+  gridOf(WOODS_HOME.cell, s.day, tickContext(world));
+
+describe('Vejít do hustého lesa', () => {
+  it('dojdou ke dveřím lesa nejblíž kliknutí a vejdou celí; i se zásobami', () => {
+    const { state, world } = hiddenJourney();
+    const grid = WOODS_GRID(state, world);
+    const forestId = forestRegionAt(grid, WOODS_CLICK)!;
+    expect(forestId).not.toBeNull();
+    expect(state.groups).toHaveLength(1);
+    const [g] = state.groups;
+    expect(g!.inside).toEqual({
+      kind: 'forest',
+      cell: WOODS_HOME.cell,
+      forestId,
+      door: g!.pos,
+      enteredTick: expect.any(Number) as number,
+    });
+    expect(doorForest(grid, g!.pos)).toBe(forestId);
+    expect(g!.entering).toBeUndefined();
+    expect(state.members.every((m) => (m.foodKg ?? 0) > 0)).toBe(true);
+    // nikdo je nevidí – varování ani objevování (hostitel varování je bez nich)
+    const host = journeyAlarmHost(state);
+    expect(host.groups).toEqual([]);
+    expect(host.members).toEqual([]);
+  });
+
+  it('uvnitř stojí i po 3 dnech (čekání neběží) a jedí, co nesou; rozkaz Jdi neplatí', () => {
+    const { state, world } = hiddenJourney();
+    const food = state.members[0]!.foodKg!;
+    const go = woodsIntent(state.tick + 1, 2, {
+      kind: 'order',
+      order: { kind: 'go', pos: { x: 100, z: 100 } },
+    });
+    const later = runWoods(state, [go], world, (s) => s.tick < state.tick + 2 * WAIT);
+    expect(later.state.groups.map((g) => g.inside?.kind)).toEqual(['forest']);
+    expect(later.state.groups[0]!.pos).toEqual(state.groups[0]!.pos);
+    expect(later.state.members[0]!.foodKg).toBeLessThan(food);
+  });
+
+  it('les nemá mez – 200 lidí vejde', () => {
+    const { state } = hiddenJourney(200);
+    expect(state.members.filter((m) => m.status === 'active')).toHaveLength(200);
+    expect(state.groups.every((g) => g.inside?.kind === 'forest')).toBe(true);
+  });
+
+  it('klik mimo hustý les – příkaz se zahodí', () => {
+    const world = woodsWorld();
+    const enter = woodsIntent(LAUNCH + 1, 1, enterWoods({ x: 200, z: 200 }));
+    const r = runWoods(woodsJourney(), [enter], world, (s) => s.tick < LAUNCH + 30);
+    expect(r.state.groups.some((g) => g.entering !== undefined || g.inside !== undefined)).toBe(
+      false,
+    );
+    expect(r.state.groups[0]!.pos).toEqual(WOODS_HOME.pos);
+  });
+
+  it('z lesa ven nevidí – na cizí mapě si výprava nezapamatuje stopu', () => {
+    const { state, world } = hiddenJourney();
+    // domov jinde – mapa lesa je cizí
+    const away = { ...state, home: { ...state.home, cell: { x: 9, y: 9 } } };
+    const hidden = stepJourney(away, away.tick + 1, [], world).state;
+    expect(hidden.seen).toBeUndefined();
+    const exit = woodsIntent(away.tick + 1, 2, { kind: 'exit' });
+    const seen = stepJourney(away, away.tick + 1, [exit], world).state;
+    expect(seen.seen?.['0,0']).toBeDefined();
+  });
+
+  it('vcelku = po kouscích', () => {
+    const enter = woodsIntent(LAUNCH + 1, 1, enterWoods());
+    const { state } = hiddenJourney();
+    const end = state.tick + 7;
+    const whole = stepJourney(woodsJourney(), end, [enter], woodsWorld());
+    const parts = runWoods(woodsJourney(), [enter], woodsWorld(), (s) => s.tick < end);
+    expect(whole.state).toEqual(parts.state);
+    expect(whole.villageEvents).toEqual(parts.events);
+  });
+});
+
+describe('Vyjít z hustého lesa', () => {
+  it('Vyjít – vyjdou na dveře, kterými vešli, a čekají od teď', () => {
+    const { state, world } = hiddenJourney();
+    const door = state.groups[0]!.inside!.door;
+    const exit = woodsIntent(state.tick + 1, 2, { kind: 'exit', people: [2] });
+    const r = runWoods(state, [exit], world, (s) => s.tick < state.tick + 1);
+    const out = r.state.groups.find((g) => g.inside === undefined)!;
+    expect(out.pos).toEqual(door);
+    expect(r.state.members.filter((m) => m.group === out.id).map((m) => m.ref.personId)).toEqual([
+      2,
+    ]);
+    expect(r.state.parties.find((p) => p.id === out.party)?.arrivedTick).toBe(r.state.tick);
+    expect(r.state.groups.filter((g) => g.inside?.kind === 'forest')).toHaveLength(1);
+  });
+
+  it('les vykácen (mapa bez lesa) – vyjdou na dveře, nikdo se neztratí (Review Focus 2)', () => {
+    const { state } = hiddenJourney();
+    const door = state.groups[0]!.inside!.door;
+    const r = runWoods(
+      state,
+      [],
+      woodsWorld(() => MEADOW),
+      (s) => s.tick < state.tick + 1,
+    );
+    expect(r.state.groups.map((g) => g.inside)).toEqual([undefined]);
+    expect(r.state.groups[0]!.pos).toEqual(door);
+    expect(r.state.members.filter((m) => m.status === 'active')).toHaveLength(3);
+  });
+
+  it('skupina v lese, která dostane cíl jinak (návrat domů), napřed vyjde', () => {
+    const { state, world } = hiddenJourney();
+    const door = state.groups[0]!.inside!.door;
+    const s = structuredClone(state);
+    turnHome(s, s.parties[0]!);
+    const r = runWoods(s, [], world, (x) => x.tick < s.tick + 2);
+    const [g] = r.state.groups;
+    expect(g!.inside).toBeUndefined();
+    expect(g!.pos).not.toEqual(door);
+  });
+
+  it('zajatci v lese bez svých lidí jsou ponechaní – po 3 dnech vyjdou', () => {
+    const world = woodsWorld();
+    const s = woodsJourney();
+    const taken: TakenPerson[] = [woman(2)].map((person) => ({
+      person,
+      home: BROD_HOME,
+      cell: { ...WOODS_HOME.cell },
+      pos: WOODS_HOME.pos,
+    }));
+    takeCaptives(s, taken, 'lhota', s.tick, { events: [], notices: [] });
+    const enter = woodsIntent(LAUNCH + 1, 1, enterWoods());
+    const hidden = runWoods(s, [enter], world, (x) =>
+      x.groups.some((g) => g.inside === undefined),
+    ).state;
+    expect(hidden.members.find((m) => m.captive)).toBeDefined();
+    const exit = woodsIntent(hidden.tick + 1, 2, { kind: 'exit', people: [1, 2, 3] });
+    const left = runWoods(hidden, [exit], world, (x) => x.tick < hidden.tick + 1).state;
+    expect(groupOf(left, 'brod:2').inside?.kind).toBe('forest');
+    const later = runWoods(left, [], world, (x) => x.tick < left.tick + WAIT + 2).state;
+    expect(later.members.some((m) => m.captive && groupOf(later, memberKey(m)).inside)).toBe(false);
   });
 });

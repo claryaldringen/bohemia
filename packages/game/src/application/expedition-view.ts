@@ -122,6 +122,12 @@ export interface PartyView {
      * jinak chybí.
      */
     lighting?: Pos;
+    /**
+     * Hlouček je ukrytý v lese (`JourneyGroup.inside` – groups.md, řádky 44–45; Úloha 10 plánu
+     * 2026-12-08-captives-forest-herds): id lesa (`ExpeditionView.forests`); scéna ho nekreslí.
+     * Chybí – není v lese.
+     */
+    forest?: number;
   }[];
   people: {
     personId: number;
@@ -222,6 +228,22 @@ export interface ExpeditionView {
    * se zajatci. Chybí – výprava nic nežene ani nevede.
    */
   herd?: HerdView;
+  /**
+   * Lesy, ve kterých jsou ukrytí lidé výpravy (groups.md, řádky 44–46; Úloha 10 plánu
+   * 2026-12-08-captives-forest-herds) – vidí je jen jejich hráč: mapa, les (`forestRegionAt`),
+   * dveře prvního hloučku (kde stojí číslo), živí lidé uvnitř (i zajatci) a kusy stáda, které jde
+   * za hloučkem uvnitř. Chybí – nikdo v lese není.
+   */
+  forests?: ForestView[];
+}
+
+/** Les s ukrytými lidmi výpravy (`ExpeditionView.forests`). */
+export interface ForestView {
+  cell: GridCell;
+  forestId: number;
+  door: Pos;
+  people: number;
+  animals: number;
 }
 
 /**
@@ -385,9 +407,41 @@ export async function expeditionViewsFor(
       raids: await raidViews(deps, state),
       caravanRaids: caravanRaidViews(state),
       ...herdView(state),
+      ...forestViews(state),
     });
   }
   return views;
+}
+
+/**
+ * Lesy s ukrytými lidmi výpravy (`ExpeditionView.forests`) v pořadí hloučků; les bez živých – nic.
+ */
+export function forestViews(state: JourneyState): { forests?: ForestView[] } {
+  const forests = new Map<string, ForestView>();
+  const herd = state.herd;
+  for (const g of state.groups) {
+    const inside = g.inside;
+    if (inside?.kind !== 'forest') continue;
+    const people = state.members.filter((m) => m.group === g.id && m.status === 'active').length;
+    const animals =
+      herd?.group === g.id ? Object.values(herd.livestock).reduce((a, b) => a + b, 0) : 0;
+    if (people === 0) continue;
+    const key = `${inside.cell.x},${inside.cell.y}:${inside.forestId}`;
+    const known = forests.get(key);
+    if (known) {
+      known.people += people;
+      known.animals += animals;
+    } else {
+      forests.set(key, {
+        cell: { ...inside.cell },
+        forestId: inside.forestId,
+        door: { ...inside.door },
+        people,
+        animals,
+      });
+    }
+  }
+  return forests.size > 0 ? { forests: [...forests.values()] } : {};
 }
 
 /**
@@ -578,6 +632,7 @@ function partyView(
         ...(patrol ? { patrol } : {}),
         ...(cutting ? { cutting } : {}),
         ...(lighting ? { lighting } : {}),
+        ...(g.inside?.kind === 'forest' ? { forest: g.inside.forestId } : {}),
       };
     }),
     people: people.map((m) => personView(m, state.day)),
@@ -603,7 +658,9 @@ function captiveView(
     wounded: m.wounded,
     homeVillageId: captive?.home?.villageId ?? null,
     sinceDay: captive?.sinceDay ?? day,
-    ...(inside ? { inside: { villageId: inside.villageId, dwellingId: inside.dwellingId } } : {}),
+    ...(inside?.kind === 'house'
+      ? { inside: { villageId: inside.villageId, dwellingId: inside.dwellingId } }
+      : {}),
   };
 }
 

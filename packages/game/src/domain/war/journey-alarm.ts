@@ -5,6 +5,7 @@ import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import type { CampaignMember, CampaignTarget } from './campaign-types';
 import { catchFlights, flightFoodDay, moveFlights, settleFlights } from './evacuation';
 import { seizeTaken } from './journey-captives';
+import { insideGroupIds } from './journey-inside';
 import { takeSpoils } from './journey-raid';
 import type { JourneyAlarmBody, JourneyMember, JourneyState } from './journey-types';
 import { catchMessengers, moveMessengers, recallMessengers } from './messenger';
@@ -29,12 +30,14 @@ const NO_COMMANDER = { villageId: '', personId: -1 } as const;
  * Volba ke vzdaným je z první skupiny, která ji má (starší bod, výchozí odvést); bez ní zajetí
  * jednotkami (`captivesAsUnits` – Úloha 5 plánu 2026-12-08-captives-forest-herds: chycený posel
  * i dostižení uprchlíci jsou zajatci výpravy – `takeBack`). Zajatci výpravy v hostiteli nejsou –
- * nevidí, nechytají a nenesou. S `villageId` je cílem nájezd na tu ves (scéna obránce – boj nájezdu
+ * nevidí, nechytají a nenesou; hloučky v budově (dům, hustý les – Úloha 10 téhož plánu) ani jejich
+ * lidé také ne – nikdo je nevidí (groups.md, řádek 45). S `villageId` je cílem nájezd na tu ves (scéna obránce – boj nájezdu
  * v jeho vsi), jinak první.
  */
 export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost {
   const raid = s.raids?.find((r) => r.target.villageId === villageId) ?? s.raids?.[0];
   const surrendered = s.parties.find((p) => p.surrendered)?.surrendered;
+  const inside = insideGroupIds(s);
   const target: CampaignTarget = raid
     ? raid.target
     : { villageId: '', cell: { ...s.home.cell }, pos: { ...s.home.pos } };
@@ -49,8 +52,10 @@ export function journeyAlarmHost(s: JourneyState, villageId?: string): RaidHost 
     deputy: null,
     assembly: s.home,
     target,
-    members: s.members.filter((m) => m.captive === undefined).map((m) => memberOf(s, m)),
-    groups: s.groups,
+    members: s.members
+      .filter((m) => m.captive === undefined && !inside.has(m.group))
+      .map((m) => memberOf(s, m)),
+    groups: s.groups.filter((g) => !inside.has(g.id)),
     supplies: { foodKg: 0 },
     loot: { foodKg: 0, herd: 0 },
     captives: (s.raids ?? []).flatMap((r) => r.captives),
@@ -197,8 +202,12 @@ function takeBack(
   if (host.taken?.length) seizeTaken(s, host.taken, s.home.villageId, tick, ctx, out);
   const loot = host.loot;
   if (!loot.detail && !loot.people?.length && !loot.prisoners?.length) return;
+  // kořist nesou jen ti, kdo chytali – ukrytí v budově ne (Úloha 10)
+  const inside = insideGroupIds(s);
   takeSpoils(s, loot, {
     parties: s.parties.map((p) => p.id),
-    people: s.members.filter((m) => m.captive === undefined).map((m) => m.ref.personId),
+    people: s.members
+      .filter((m) => m.captive === undefined && !inside.has(m.group))
+      .map((m) => m.ref.personId),
   });
 }

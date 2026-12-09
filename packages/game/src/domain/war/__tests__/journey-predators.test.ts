@@ -28,6 +28,8 @@ import {
 } from '../march-grid';
 import { newJourney, stepJourney } from '../journey';
 import { predatorDay, wildlifeOfMap } from '../journey-predators';
+import { doorForest } from '../forest-regions';
+import { nearestForestOf } from '../ladders';
 import type { JourneyMember, JourneyState } from '../journey-types';
 import { msOfTick } from '../ticks';
 import { flat, LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
@@ -393,6 +395,54 @@ describe('výjezd a šelmy', { timeout: 180_000 }, () => {
       return;
     }
     throw new Error('vojvoda nepadl ani při 3000 seedech');
+  });
+});
+
+// Hustý les jako budova (plán 2026-12-08-captives-forest-herds – Úloha 10; groups.md, řádek 45 –
+// „nikdo je neuvidí ani nenapadne“): hlouček ukrytý v lese na dveřích u stezky (buňka průseku
+// s `MARCH_FOREST`) šelmy nenapadnou; stejný hlouček venku ano.
+describe('ukrytí v hustém lese a šelmy', { timeout: 180_000 }, () => {
+  it('ukryté šelmy nenapadnou, stejné místo venku ano', () => {
+    const grid = marchGrid(FOREST.landscape, null, null);
+    const door = nearestForestOf(grid, TRAIL.from, (c) => (grid.flags[c]! & MARCH_FOREST) !== 0)!;
+    const forestId = doorForest(grid, door)!;
+    expect(forestId).not.toBeNull();
+    const standing = (seed: number, hidden: boolean): JourneyState => {
+      const s = newJourney(
+        {
+          id: 'j' + seed,
+          seed,
+          playerId: 'p1',
+          houseId: 'h1',
+          home: { ...HOME, pos: door },
+          recruits: [man(0, { fight: 0 }), man(1, { fight: 0 })].map((m) => ({
+            ref: m.ref,
+            lord: m.lord,
+            strength: m.strength,
+            fight: m.fight,
+          })),
+          startMs: msOfTick(LAUNCH, clock),
+        },
+        clock,
+      );
+      if (hidden) {
+        const cell = { ...HOME.cell };
+        s.groups[0]!.inside = { kind: 'forest', cell, forestId, door, enteredTick: s.tick };
+      }
+      return s;
+    };
+    const hits = (hidden: boolean, ticks: number): number => {
+      let n = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const step = stepJourney(standing(seed, hidden), LAUNCH + ticks, [], worldOf(FOREST));
+        n += step.villageEvents.filter((e) => e.body.kind === 'journey-casualty').length;
+        if (hidden) expect(step.state.groups[0]?.inside?.kind).toBe('forest');
+      }
+      return n;
+    };
+    expect(hits(true, DAYS)).toBe(0);
+    // venku stojí do 3 dnů (pak jde domů)
+    expect(hits(false, Math.floor((DAYS * 2) / 8))).toBeGreaterThan(0);
   });
 });
 

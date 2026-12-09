@@ -596,10 +596,27 @@ export function forestDoorFor(
 // JourneyView: forests?: { cell: GridCell; forestId: number; door: Pos; people: number; animals: number }[] – jen majiteli
 ```
 
-- [ ] **Step 1: Failing testy:** `forestRegionAt` – dvě oddělené oblasti mají různá id, buňka mimo les null, stejné id po přestavbě mřížky; `forestDoorFor` – dveře blízko kliknutí, za řekou bez brodu null; vejít do lesa (lidé i se zásobami – `foodKg` člena zůstává) – hlouček `inside`, z `partiesOn`, `seen`, `sightAlarms` a cílů Útoku zmizí (Review Focus 3); `exit` – vyjdou na svých dveřích; les zmizel (klučení – `forestRegionAt(door)` jiné, mřížka bez lesa) → vyjdou na dveřích či nejbližší průchodné buňce (Review Focus 2); šelmy ukryté nenapadnou; les nemá mez – 200 lidí vejde.
-- [ ] **Step 2:** FAIL → implementovat; index oblastí jednou na mřížku (vzor `nearestForestOf` v `ladders.ts`), jen deterministická matematika. Hlouček uvnitř jí, co nese (Jídlo skupiny), čekání 3 dny pro skupinu celou uvnitř neběží (vejít je rozkaz – stojí, dokud ji hráč nevyvede; návrh Clauda – jinak by „budova“ lidi po 3 dnech vyhodila).
-- [ ] **Step 3:** PASS; `npm run test && npm run test:db` (adaptér `partiesOn`).
-- [ ] **Step 4:** `docs/code/journey.md` (Budova – les), `war.md` (dveře lesa); commit `feat(game): hustý les jako úkryt pro lidi`.
+- [x] **Step 1: Failing testy:** `forestRegionAt` – dvě oddělené oblasti mají různá id, buňka mimo les null, stejné id po přestavbě mřížky; `forestDoorFor` – dveře blízko kliknutí, za řekou bez brodu null; vejít do lesa (lidé i se zásobami – `foodKg` člena zůstává) – hlouček `inside`, z `partiesOn`, `seen`, `sightAlarms` a cílů Útoku zmizí (Review Focus 3); `exit` – vyjdou na svých dveřích; les zmizel (klučení – `forestRegionAt(door)` jiné, mřížka bez lesa) → vyjdou na dveřích či nejbližší průchodné buňce (Review Focus 2); šelmy ukryté nenapadnou; les nemá mez – 200 lidí vejde.
+- [x] **Step 2:** FAIL → implementovat; index oblastí jednou na mřížku (vzor `nearestForestOf` v `ladders.ts`), jen deterministická matematika. Hlouček uvnitř jí, co nese (Jídlo skupiny), čekání 3 dny pro skupinu celou uvnitř neběží (vejít je rozkaz – stojí, dokud ji hráč nevyvede; návrh Clauda – jinak by „budova“ lidi po 3 dnech vyhodila).
+- [x] **Step 3:** PASS; `npm run test && npm run test:db` (adaptér `partiesOn`).
+- [x] **Step 4:** `docs/code/journey.md` (Budova – les), `war.md` (dveře lesa); commit `feat(game): hustý les jako úkryt pro lidi`.
+
+Hotovo – odchylky: pohled je `ExpeditionView.forests` (`forestViews` v `expedition-view.ts` – pohled
+výpravy hráče; `JourneyView` je starý pohled výjezdu) a navíc `PartyView.groups[].forest` (id lesa
+hloučku – scéna ho nekreslí). Use-case (`ExpeditionCommand.enter` s lesem a lidmi ze vsi, ověření
+lesa) nepřibyl – patří Úloze 11 jako u domu (`d5f3fb0d4`). Příkaz `enter` má navíc `recruits`
+a `home` (jen les – do domu vchází jen zajatec); dveře se měří od vůdce výběru na mapě cíle, vůdce
+jinde – dveře nejblíž kliknutí bez dosažitelnosti. Do lesa vejde celý hlouček jen s živými vlastními
+lidmi (zajatci sami zůstanou u dveří); zajatci, které vlastní lidé v lese nechají (Vyjít jen jim), jsou
+ponechaní – čekání od toho taktu, pak `leaveHouse` (teď pro každou budovu). Navíc `leaveWhenSent`
+(hlouček v budově, který dostal cíl jinak než rozkazem – konec služby, dezerce – napřed vyjde),
+`sameInside` v `mergeGroups`, `houseGroupIds` (`eatOnRoad`), `exitGroups` s `ctx`; `reachableFrom`
+vytažené z `nearestReachableForest` beze změny výsledku. Objevování: hlouček v budově není mezi očima
+ani pobytem na mapě s morem (návrh Clauda). `journey-fight.ts` a `journey-patrol-pass.ts` beze změny
+– cíle Útoku a Stráže jsou jen z fakt `presencesIn` a hlídky na cestě potká jen hlouček, který jde.
+Testy varování a objevování jsou v `journey-inside.test.ts` (ne `journey-alarm.test.ts`
+a `seen.test.ts`), fakta a pohled v `party-presence.test.ts`, šelmy v `journey-predators.test.ts`.
+`test:db` neběžel – adaptér se nemění (fakta počítá `presencesIn` z kontrolních bodů).
 
 ---
 

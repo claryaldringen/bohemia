@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { msOfTick, newJourney } from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import {
+  WOODS_HOME,
+  hiddenJourney,
+  runWoods,
+  woodsIntent,
+} from '../../domain/war/__tests__/forest-fixtures';
+import { forestViews } from '../expedition-view';
 import { presencesIn } from '../party-presence';
 
 // Fakta o skupinách výprav na mapě (groups.md – bod 25; Martin 6. 12. 2026: „Kdo se přidá do
@@ -56,5 +63,27 @@ describe('presencesIn – jezdci hloučku', () => {
     );
     const [p] = presencesIn(s, CELL);
     expect(p!.groups.every((g) => !('riders' in g))).toBe(true);
+  });
+});
+
+// Hustý les jako budova (plán 2026-12-08-captives-forest-herds – Úloha 10; groups.md, řádek 45 –
+// „nikdo je neuvidí ani nenapadne“): hloučky v lese ve faktech nejsou – cizí Útok, Stráž ani
+// tažení je nenajdou; číslo u lesa vidí jen jejich hráč (`forestViews` – pohled vlastní výpravy).
+describe('presencesIn – ukrytí v hustém lese', () => {
+  it('hlouček v lese ve faktech není, po Vyjít zase je; les s počtem lidí jen v pohledu hráče', () => {
+    const { state, world: woods } = hiddenJourney();
+    expect(presencesIn(state, WOODS_HOME.cell)).toEqual([]);
+    const [forest] = forestViews(state).forests ?? [];
+    expect(forest).toEqual({
+      cell: WOODS_HOME.cell,
+      forestId: state.groups[0]!.inside?.kind === 'forest' ? state.groups[0]!.inside.forestId : -1,
+      door: state.groups[0]!.pos,
+      people: 3,
+      animals: 0,
+    });
+    const exit = woodsIntent(state.tick + 1, 2, { kind: 'exit' });
+    const out = runWoods(state, [exit], woods, (s) => s.tick < state.tick + 1).state;
+    expect(presencesIn(out, WOODS_HOME.cell).flatMap((p) => p.groups)).toHaveLength(1);
+    expect(forestViews(out)).toEqual({});
   });
 });

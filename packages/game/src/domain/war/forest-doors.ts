@@ -27,12 +27,20 @@ export function nearestForestDoor(grid: MarchGrid, from: Pos): Pos | null {
  * (`departureOf` v `march.ts`, Rozhodnutí 7).
  */
 export function nearestReachableForest(grid: MarchGrid, from: Pos): Pos | null {
+  const reach = reachableFrom(grid, from);
+  return reach === null ? null : nearestForestOf(grid, from, reach);
+}
+
+/**
+ * Které buňky jsou dosažitelné z buňky pod `from` (číslo souvislé oblasti – `marchAreas`, dotaz
+ * O(1)); start v neprůchodné buňce jako v `nearestReachableForest`. Nic dosažitelného – null.
+ */
+export function reachableFrom(grid: MarchGrid, from: Pos): ((cell: number) => boolean) | null {
   const start = marchCellAt(grid, from);
   const areas = marchAreas(grid);
-  const own = marchAreaOf(areas, grid.width, start);
-  if (own !== 0)
-    return nearestForestOf(grid, from, (c) => marchAreaOf(areas, grid.width, c) === own);
   const w = grid.width;
+  const own = marchAreaOf(areas, w, start);
+  if (own !== 0) return (c) => marchAreaOf(areas, w, c) === own;
   const i = start % w;
   const j = (start - i) / w;
   const passable = (ii: number, jj: number): boolean =>
@@ -50,5 +58,5 @@ export function nearestReachableForest(grid: MarchGrid, from: Pos): Pos | null {
     if (plain >= 0) open.add(marchAreaOf(areas, w, plain));
   }
   if (open.size === 0) return null;
-  return nearestForestOf(grid, from, (c) => open.has(marchAreaOf(areas, w, c)));
+  return (c) => open.has(marchAreaOf(areas, w, c));
 }
