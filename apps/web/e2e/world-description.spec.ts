@@ -49,7 +49,9 @@ test('panel Svět: otevření, okolí ve větách, zavření Esc a Kronikou', as
   const headings = await page.getByTestId('world-heading').allTextContents();
   expect(headings.length).toBeGreaterThan(0);
   expect(
-    headings.every((h) => /^(Na (sever|východ|jih|západ)|(Proti|Po) proudu řeky):$/.test(h)),
+    headings.every((h) =>
+      /^(Na (sever|východ|jih|západ)|(Proti|Po) proudu řeky \p{Lu}\p{Ll}+):$/u.test(h),
+    ),
   ).toBe(true);
   const text = (await page.getByTestId('world-text').allTextContents()).join(' ');
   expect(text).toMatch(
@@ -103,6 +105,8 @@ test('mapa světa: bez vývojového režimu 404, s ním SVG', async ({ page }) =
   await expect(
     page.getByTestId('world-map').locator('line, path, polyline').first(),
   ).toBeAttached();
+  // řeky nesou jména (world-skeleton.md – Jména řek)
+  expect(await page.getByTestId('world-map-river-name').count()).toBeGreaterThan(0);
   await snap(page, 'mapa-sveta');
 });
 

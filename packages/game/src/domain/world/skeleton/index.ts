@@ -11,6 +11,16 @@ export {
 } from './drainage';
 export { riverPortAt, sideTowards, trailPortAt } from './ports';
 export { riverPath, type RiverPath } from './river-path';
+export {
+  type RiverCourse,
+  riverNameAt,
+  riverNameCandidates,
+  riverNameForm,
+  type RiverNameForm,
+  riverNames,
+  type WorldRiverNames,
+} from './river-names';
+export { RIVER_NAME_EXCLUDED, RIVER_NAME_ROOTS, RIVER_NAME_SUFFIXES } from './river-names-data';
 export { trailEdgeExists, trailNode, trailSides } from './trails';
 export {
   settlementMerchantStops,

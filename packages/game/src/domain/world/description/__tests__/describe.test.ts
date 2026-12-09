@@ -4,7 +4,10 @@ import type { GridCell } from '../../../village/people/world-grid';
 import {
   borderGates,
   createSkeletonCache,
+  drainTarget,
   insideWorld,
+  riverNameAt,
+  riverNames,
   type SkeletonCache,
   trailPath,
   worldMask,
@@ -339,9 +342,20 @@ describe('describeWorld – řeka', () => {
     const up = description.sections.find(
       (s) => s.heading.kind === 'river' && s.heading.way === 'up',
     );
+    const name = riverNameAt(seed, source)!;
     expect(up).toEqual({
-      heading: { kind: 'river', way: 'up' },
-      paths: [{ via: 'river', items: [], branches: [], end: 'source', reach: 0, toward: null }],
+      heading: { kind: 'river', way: 'up', name },
+      paths: [
+        {
+          via: 'river',
+          items: [],
+          branches: [],
+          end: 'source',
+          reach: 0,
+          toward: null,
+          river: name,
+        },
+      ],
       unknown: false,
     });
   });
@@ -378,6 +392,72 @@ describe('describeWorld – řeka', () => {
     // mapa je popsaná jednou – po řece, nebo už po stezce, která do ní z mapy vsi vede
     const borders = allItems(description).filter((i) => i.place.kind === 'border');
     expect(borders.map((i) => i.days)).toEqual([days(1)]);
+  });
+
+  it.each(SEEDS)('řeka má jméno – nadpis, soutok s větším tokem, konec cesty (seed %i)', (seed) => {
+    // ves na konci menšího toku, který se o mapu dál vlévá do většího (bez stezky – soutok
+    // nepopíše cesta po stezce)
+    const cache = createSkeletonCache(seed);
+    const course = riverNames(seed).courses.find((c) => {
+      const last = c.cells[c.cells.length - 1]!;
+      const after = drainTarget(seed, last);
+      return (
+        after !== null &&
+        insideWorld(seed, last) &&
+        insideWorld(seed, after) &&
+        riverNameAt(seed, after) !== null &&
+        cellFeatures(seed, last, cache).trailSides.length === 0 &&
+        cellFeatures(seed, after, cache).trailSides.length === 0
+      );
+    })!;
+    const home = course.cells[course.cells.length - 1]!;
+    const confluence = drainTarget(seed, home)!;
+    const reports = squareReports(seed, home, 2);
+    const description = describeWorld({ worldSeed: seed, home, today: TODAY, reports });
+    const up = description.sections.find(
+      (s) => s.heading.kind === 'river' && s.heading.way === 'up',
+    );
+    const down = description.sections.find(
+      (s) => s.heading.kind === 'river' && s.heading.way === 'down',
+    )!;
+    expect(up?.heading).toEqual({ kind: 'river', way: 'up', name: course.name });
+    expect(down.heading).toEqual({ kind: 'river', way: 'down', name: course.name });
+    const path = down.paths[0]!;
+    const meeting = path.items.find((i) => i.place.kind === 'confluence');
+    expect(meeting?.place).toEqual({
+      kind: 'confluence',
+      river: riverNameAt(seed, confluence),
+      tributaries: riverNames(seed).endingAt(confluence),
+    });
+    expect(riverNames(seed).endingAt(confluence)).toContain(course.name);
+    // konec cesty po proudu nese jméno řeky na poslední známé mapě
+    const known = new Set(reports.map((r) => key(r.cell)));
+    let last = home;
+    for (let next = drainTarget(seed, home); next !== null && known.has(key(next));) {
+      if (!insideWorld(seed, next)) break;
+      last = next;
+      next = drainTarget(seed, next);
+    }
+    expect(path.river).toBe(riverNameAt(seed, last));
+    expect(path.river).not.toBe(course.name);
+    // brody a soutoky všude v popisu nesou jméno řeky
+    const many = describeWorld({
+      worldSeed: seed,
+      home,
+      today: TODAY,
+      reports: squareReports(seed, home, 12),
+    });
+    const named = allItems(many).filter(
+      (i) => i.place.kind === 'ford' || i.place.kind === 'confluence',
+    );
+    expect(named.length).toBeGreaterThan(0);
+    for (const item of named) {
+      if (item.place.kind !== 'ford' && item.place.kind !== 'confluence') continue;
+      expect(typeof item.place.river).toBe('string');
+      if (item.place.kind === 'confluence') {
+        expect(item.place.tributaries?.length ?? 0).toBeGreaterThan(0);
+      }
+    }
   });
 
   it.each(SEEDS)('mapa bez řeky nemá úseky řeky (seed %i)', (seed) => {

@@ -5,6 +5,8 @@ import {
   createSkeletonCache,
   drainTarget,
   riverCrossings,
+  riverNameAt,
+  riverNames,
   worldMask,
   riverWidthM,
   seatSlot,
@@ -48,8 +50,11 @@ describe('cellFeatures', () => {
       expect(features.trailSides).toEqual(trailSides(seed, cell));
       expect(features.junction).toBe(features.trailSides.length >= 3);
       expect(features.river).toEqual(
-        widthM === null ? null : { widthM, downstream: drainTarget(seed, cell) },
+        widthM === null
+          ? null
+          : { widthM, downstream: drainTarget(seed, cell), name: riverNameAt(seed, cell) },
       );
+      expect(features.tributaries).toEqual(riverNames(seed).endingAt(cell));
       expect(features.ford).toBe(slice !== null && riverCrossings(slice) >= 1);
       expect(features.confluence).toBe(inflows >= 2);
       expect(features.gate).toBe(false);
@@ -81,7 +86,11 @@ describe('cellFeatures', () => {
     const cell = CONFLUENCES[seed]!;
     const slice = skeletonSlice(seed, cell);
     expect(slice?.rivers.filter((p) => p.flow === 'in').length).toBeGreaterThanOrEqual(2);
-    expect(cellFeatures(seed, cell, createSkeletonCache(seed)).confluence).toBe(true);
+    const features = cellFeatures(seed, cell, createSkeletonCache(seed));
+    expect(features.confluence).toBe(true);
+    // přítok, který tu končí, má jiné jméno než řeka, která mapou teče dál
+    expect(features.tributaries.length).toBeGreaterThan(0);
+    expect(features.tributaries).not.toContain(features.river?.name);
   });
 
   it.each(SEEDS)('brána světa je průsmyk uvnitř hranice (seed %i)', (seed) => {

@@ -2338,9 +2338,16 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
 ## Panel Svět – věty popisu (world-description.md, plán 2026-12-04-world-description – úloha 9, `lib/world-description-text.ts`)
 
 - `worldDescriptionText(description, world)` – z `WorldDescription` (`describeWorld`, `docs/code/world.md` –
-  Popis světa) skládá `WorldTextSection[]` (`heading` „Na sever:“ … „Proti proudu řeky:“ / „Po proudu
-  řeky:“, `text` věty). Čistá funkce bez I/O; rok zastaralé zprávy bere z jejího herního dne
-  (`dateOfDayIndex`), parametr `world` je jen pro volající.
+  Popis světa) skládá `WorldTextSection[]` (`heading` „Na sever:“ … „Proti proudu řeky Brodavy:“ /
+  „Po proudu řeky Brodavy:“, `text` věty). Čistá funkce bez I/O; rok zastaralé zprávy bere z jejího
+  herního dne (`dateOfDayIndex`), parametr `world` je jen pro volající.
+- Jména řek (world-skeleton.md – Jména řek): kde padne „řeka“, stojí jméno v pádu
+  (`riverNameForm`, `riverIn`) – „Hned za námi teče Brodava …“, „přechází stezka Lipici brodem“,
+  „je brod přes Jasennou“, „se u stezky stékají Brodava a Dubka“, proti proudu „se do Brodavy
+  vlévá Lipice“, po proudu naše řeka „se … vlévá do Jasenné“ (dál se cesta jmenuje po větší – jméno
+  místa `river`, na konci `DescriptionPath.river`), „Brodava pramení u nás.“, „odtéká Jasenná za
+  hranici světa“. Bez podmětu (`riverPlaceBody`, `subject`) zájmeno – „se do ní vlévá …“, „ji
+  přechází stezka brodem“. Struktura bez jmen dá obecné „řeka“ jako dřív.
 - Vyprávění (návrh Clauda – oprava úlohy 9/10, holé výčty „Háje a kopce. Lesy a roviny.“ nebyly
   poznat jako další mapy): každá věta o další mapě řekne, jak je daleko – první místo cesty od nás
   („Den cesty po stezce leží ves …“, „Dva dny cesty od nás se stezka dělí“, u větve „po ní“ / „od

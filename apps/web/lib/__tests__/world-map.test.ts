@@ -5,6 +5,8 @@ import {
   createSkeletonCache,
   insideWorld,
   riverCrossings,
+  riverNameAt,
+  riverNames,
   seatSlot,
   skeletonSlice,
   WORLD_BORDER,
@@ -67,6 +69,21 @@ describe('worldMapDrawing', () => {
       expect(r.widthM).toBeGreaterThanOrEqual(25);
       expect(r.widthM).toBeLessThanOrEqual(45);
       expect(insideWorld(SEED, { x: r.from[0], y: r.from[1] })).toBe(true);
+    }
+  });
+  it('jména řek – každý tok uvnitř hranice jednou, u políčka své řeky, písmo nikdy vzhůru nohama', () => {
+    const expected = riverNames(SEED)
+      .courses.filter((c) => c.cells.some((cell) => insideWorld(SEED, cell)))
+      .map((c) => c.name)
+      .sort();
+    expect(drawing.riverNames.map((r) => r.name).sort()).toEqual(expected);
+    expect(expected.length).toBeGreaterThan(100);
+    for (const label of drawing.riverNames) {
+      const cell = { x: label.at[0], y: label.at[1] };
+      expect(insideWorld(SEED, cell)).toBe(true);
+      expect(riverNameAt(SEED, cell)).toBe(label.name);
+      expect(label.angle).toBeGreaterThan(-90);
+      expect(label.angle).toBeLessThanOrEqual(90);
     }
   });
 });

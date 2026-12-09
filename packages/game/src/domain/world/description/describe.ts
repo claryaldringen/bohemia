@@ -21,19 +21,27 @@ import { WORLD_DESCRIPTION } from './rules-description';
 // výsledek nezávisí na pořadí zpráv. Nese jen to, co rod zjistil (vsi a pána v den zprávy)
 // a kostru známých políček – nikdy seed světa, id rodu, lidi, zásoby ani mýto.
 
-/** Nadpis úseku – strana světa („Na sever:“), nebo řeka proti proudu či po proudu. */
+/**
+ * Nadpis úseku – strana světa („Na sever:“), nebo řeka proti proudu či po proudu; `name` – jméno
+ * řeky na mapě vsi (world-skeleton.md – Jména řek), bez jména věty říkají jen „řeka“.
+ */
 export type DescriptionHeading =
   | { readonly kind: 'side'; readonly side: MapSide }
-  | { readonly kind: 'river'; readonly way: 'up' | 'down' };
+  | { readonly kind: 'river'; readonly way: 'up' | 'down'; readonly name?: string };
 
 /**
  * Co popis jmenuje (Rozhodnutí plánu 9): ves (jméno, pán v den zprávy, opuštěná), brod, rozcestí,
  * průsmyk na hranici, soutok, místo, kde řeka nebo stezka odchází za hranici světa, a ráz krajiny
- * map okolí vsi.
+ * map okolí vsi. Místo na mapě s řekou nese její jméno (`river`), soutok i jména toků, které se
+ * do ní vlévají a končí (`tributaries`); bez jmen věty říkají jen „řeka“.
  */
 export type DescriptionPlace =
   | { readonly kind: 'village'; readonly village: ReportVillage; readonly lordName: string | null }
-  | { readonly kind: 'ford' | 'junction' | 'gate' | 'confluence' | 'border' }
+  | {
+      readonly kind: 'ford' | 'junction' | 'gate' | 'confluence' | 'border';
+      readonly river?: string;
+      readonly tributaries?: readonly string[];
+    }
   | { readonly kind: 'gist'; readonly gist: CellGist };
 
 /** Kudy se k místu jde – po stezce, po řece, nebo krajem. */
@@ -67,6 +75,11 @@ export interface DescriptionPath {
   readonly reach: number;
   /** Kam cesta z mapy vsi (větev z rozcestí) vede; krajem a u pramene na mapě vsi null. */
   readonly toward: MapSide | null;
+  /**
+   * Jen cesta po řece: jméno řeky na poslední známé mapě cesty – po proudu se mění na soutoku
+   * s větším tokem (`Route.river`).
+   */
+  readonly river?: string;
 }
 
 export interface DescriptionSection {
@@ -125,11 +138,15 @@ function placesOf(
   for (const village of settlement?.villages ?? []) {
     places.push({ kind: 'village', village, lordName: settlement?.lordName ?? null });
   }
-  if (features.ford) places.push({ kind: 'ford' });
-  if (features.confluence) places.push({ kind: 'confluence' });
-  if (features.junction) places.push({ kind: 'junction' });
-  if (features.gate) places.push({ kind: 'gate' });
-  if (leavesWorld(worldSeed, cell, features)) places.push({ kind: 'border' });
+  // jméno řeky mapy – brod, soutok i rozcestí, průsmyk a hranice u řeky (world-skeleton.md – Jména řek)
+  const river = features.river === null ? {} : { river: features.river.name };
+  if (features.ford) places.push({ kind: 'ford', ...river });
+  if (features.confluence) {
+    places.push({ kind: 'confluence', ...river, tributaries: features.tributaries });
+  }
+  if (features.junction) places.push({ kind: 'junction', ...river });
+  if (features.gate) places.push({ kind: 'gate', ...river });
+  if (leavesWorld(worldSeed, cell, features)) places.push({ kind: 'border', ...river });
   // ráz krajiny jen u map okolí vsi (vzdálenost 1)
   if (nearHome && report.gist !== undefined) places.push({ kind: 'gist', gist: report.gist });
   return places;
@@ -196,6 +213,7 @@ function routePath(d: Describer, route: Route): DescriptionPath {
     end: route.end,
     reach: route.reach,
     toward: route.leaves,
+    ...(route.river === undefined ? {} : { river: route.river }),
   });
 }
 
@@ -226,10 +244,14 @@ function landPath(
   });
 }
 
-/** Úsek řeky; `route` chybí jen proti proudu, když mapa vsi je pramenem (konec `source`). */
+/**
+ * Úsek řeky `name` (jméno na mapě vsi); `route` chybí jen proti proudu, když mapa vsi je pramenem
+ * (konec `source`).
+ */
 function riverSection(
   d: Describer,
   way: 'up' | 'down',
+  name: string,
   route: Route | undefined,
   first: GridCell | null,
 ): DescriptionSection {
@@ -242,10 +264,11 @@ function riverSection(
           end: 'source',
           reach: 0,
           toward: null,
+          river: name,
         })
       : routePath(d, route);
   return Object.freeze({
-    heading: Object.freeze({ kind: 'river', way }),
+    heading: Object.freeze({ kind: 'river', way, name }),
     paths: Object.freeze([path]),
     // první mapu proti proudu či po proudu rod nezná (za hranicí nikdo nebyl, ale není co znát)
     unknown: first !== null && insideWorld(d.worldSeed, first) && !d.reports.has(keyOf(first)),
@@ -298,10 +321,11 @@ export function describeWorld(input: {
   const river = cellFeatures(worldSeed, home, d.cache).river;
   if (river !== null) {
     const up = rivers.find((r) => r.via === 'river-up');
-    sections.push(riverSection(d, 'up', up, up === undefined ? null : neighbour(home, up.leaves)));
+    const first = up === undefined ? null : neighbour(home, up.leaves);
+    sections.push(riverSection(d, 'up', river.name, up, first));
     // po proudu cesta vede vždy – do dalšího políčka, nebo hned za hranici
     const down = rivers.find((r) => r.via === 'river-down')!;
-    sections.push(riverSection(d, 'down', down, river.downstream));
+    sections.push(riverSection(d, 'down', river.name, down, river.downstream));
   }
   for (const side of SIDES) if (!trailSides.includes(side)) sections.push(sideSection(side));
   return Object.freeze({ today, sections: Object.freeze(sections) });

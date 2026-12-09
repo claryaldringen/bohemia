@@ -404,6 +404,118 @@ describe('worldDescriptionText', () => {
     );
   });
 
+  it('řeky se jménem – nadpis, brod, soutok, pramen, hranice ve správném pádu', () => {
+    const named = (way: 'up' | 'down', p: DescriptionPath, name = 'Brodava'): string[] => {
+      const [section] = texts({
+        heading: { kind: 'river', way, name },
+        paths: [p],
+        unknown: false,
+      });
+      return [section!.heading, section!.text];
+    };
+    const brodava = { river: 'Brodava' };
+    // proti proudu: přítok se vlévá do řeky, řeka pramení
+    expect(
+      named(
+        'up',
+        river(
+          [
+            item({ kind: 'confluence', river: 'Brodava', tributaries: ['Lipice'] }, 2, rv),
+            item({ kind: 'ford', ...brodava }, 3, rv),
+          ],
+          'source',
+          { reach: 4, river: 'Brodava' },
+        ),
+      ),
+    ).toEqual([
+      'Proti proudu řeky Brodavy:',
+      'Dva dny cesty od nás se do Brodavy vlévá Lipice. O den dál přechází Brodavu stezka brodem. ' +
+        'Ještě o den dál Brodava pramení.',
+    ]);
+    // po proudu: naše řeka se vlévá do větší a dál se jmenuje po ní
+    expect(
+      named(
+        'down',
+        river(
+          [
+            item(gist('open', 'flat'), 1, rv),
+            item(
+              { kind: 'confluence', river: 'Jasenná', tributaries: ['Lipka', 'Brodava'] },
+              1,
+              rv,
+            ),
+            item({ kind: 'junction', river: 'Jasenná' }, 2, rv),
+            item({ kind: 'border', river: 'Jasenná' }, 4, rv),
+          ],
+          'border',
+          { river: 'Jasenná' },
+        ),
+        'Brodava',
+      ),
+    ).toEqual([
+      'Po proudu řeky Brodavy:',
+      'Hned za námi teče Brodava krajem luk a rovin. Den cesty od nás se vlévá do Jasenné. ' +
+        'O den dál se u Jasenné rozbíhají stezky. O dva dny dál odtéká Jasenná za hranici světa.',
+    ]);
+    // po proudu: do naší řeky se vlévá menší, dál ji známe
+    expect(
+      named(
+        'down',
+        river(
+          [item({ kind: 'confluence', river: 'Brodava', tributaries: ['Dubka', 'Lipná'] }, 1, rv)],
+          'unknown',
+          { reach: 3, river: 'Brodava' },
+        ),
+      )[1],
+    ).toBe(
+      'Den cesty od nás se do Brodavy vlévají Dubka a Lipná. ' +
+        'Brodavu pak známe ještě dva dny cesty, dál po proudu jsme nebyli.',
+    );
+    // druhý soutok, kde naše řeka končí, se řekne celý
+    expect(
+      named(
+        'down',
+        river(
+          [
+            item({ kind: 'confluence', river: 'Brodava', tributaries: ['Dubka'] }, 1, rv),
+            item({ kind: 'confluence', river: 'Jasenná', tributaries: ['Brodava'] }, 2, rv),
+          ],
+          'unknown',
+          { river: 'Jasenná' },
+        ),
+      )[1],
+    ).toBe(
+      'Den cesty od nás se do Brodavy vlévá Dubka. O den dál se Brodava vlévá do Jasenné. ' +
+        'Dál po proudu jsme nebyli.',
+    );
+    expect(named('up', river([], 'source', { reach: 0, river: 'Lipná' }), 'Lipná')).toEqual([
+      'Proti proudu řeky Lipné:',
+      'Lipná pramení u nás.',
+    ]);
+    // stezka a kraj: brod přes řeku, soutok dvou jmenovaných řek
+    const trail = one(
+      side('N', [
+        path([
+          item({ kind: 'ford', river: 'Lipice' }, 1),
+          item({ kind: 'confluence', river: 'Brodava', tributaries: ['Dubka'] }, 2),
+        ]),
+        land([
+          item({ kind: 'ford', river: 'Jasenná' }, 3, ld('NE')),
+          item(
+            { kind: 'confluence', river: 'Brodava', tributaries: ['Lipice', 'Dubka'] },
+            4,
+            ld('N'),
+          ),
+        ]),
+      ]),
+    );
+    expect(trail).toContain('Den cesty od nás přechází stezka Lipici brodem.');
+    expect(trail).toContain('O den dál se u stezky stékají Brodava a Dubka.');
+    expect(trail).toContain('je brod přes Jasennou.');
+    expect(trail).toContain('se stékají Brodava, Lipice a Dubka.');
+    expect(trail).not.toContain('řek');
+  });
+
   it('žádná dlouhá pomlčka ani „odtud“, nikde dvě dvojtečky', () => {
     const all = texts(...sampleVillage().sections)
       .map((s) => s.text)

@@ -7,6 +7,8 @@ import {
   type DescriptionPath,
   type DescriptionSection,
   type ReportSource,
+  riverNameForm,
+  type RiverNameForm,
   type WorldClock,
   type WorldDescription,
 } from '@bohemia/game';
@@ -16,13 +18,15 @@ import {
 // o další mapě řekne, jak je daleko – první od nás („Den cesty po stezce …“), další od předchozího
 // místa („O dva dny dál …“), totéž místo „Tam …“ / „Hned za vsí …“. Ráz krajiny okolí („Hned za
 // námi je kraj hájů a kopců, k severu se terén srovnává …“), rozcestí s větvemi po stranách,
-// zastaralá zpráva o vsi s rokem, zprávy kupců „Kupci vyprávějí, že …“ a dál „prý“. Čistá funkce.
+// zastaralá zpráva o vsi s rokem, zprávy kupců „Kupci vyprávějí, že …“ a dál „prý“. Řeky jmenuje
+// jménem v pádu (world-skeleton.md – Jména řek: „se do Brodavy vlévá Lipice“); struktura bez jmen
+// dá obecné „řeka“. Čistá funkce.
 
 /** Ves v odříznuté krajině nemá políčko světa, ze kterého by se dalo popisovat okolí. */
 export const WORLD_ISOLATED = 'Kolem je jen odříznutá krajina.';
 
 export interface WorldTextSection {
-  readonly heading: string; // „Na sever:“, „Proti proudu řeky:“, „Po proudu řeky:“
+  readonly heading: string; // „Na sever:“, „Proti proudu řeky Brodavy:“, „Po proudu řeky:“
   readonly text: string;
 }
 
@@ -63,6 +67,25 @@ const daysWord = (days: number): string => DAY_WORDS[days] ?? `${days} dní`;
 
 const upperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
+// --- jména řek -------------------------------------------------------------------------------
+
+const RIVER_WORD: Readonly<Record<RiverNameForm, string>> = {
+  nom: 'řeka',
+  gen: 'řeky',
+  acc: 'řeku',
+  ins: 'řekou',
+};
+
+/** Řeka ve větě – jméno v pádu („Brodavy“), bez jména obecně „řeka“ v témž pádu. */
+const riverIn = (name: string | undefined, form: RiverNameForm): string =>
+  name === undefined ? RIVER_WORD[form] : riverNameForm(name, form);
+
+/** „Lipice“, „Dubka a Lipná“, „Brodava, Lipice a Dubka“. */
+function nameList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} a ${names[names.length - 1]}`;
+}
 
 // --- ráz krajiny -----------------------------------------------------------------------------
 
@@ -168,19 +191,11 @@ function stepLead(n: Narrator, days: number): string {
 }
 
 /**
- * Hned po větě „Hned za námi vede stezka …“ je stezka (řeka) podmětem – věta ji neopakuje
- * („Den cesty od nás přechází řeku brodem.“).
+ * Hned po větě „Hned za námi vede stezka …“ je stezka podmětem – věta ji neopakuje („Den cesty od
+ * nás přechází řeku brodem.“); řeku místo podmětu zastoupí zájmeno (`riverPlaceBody`).
  */
-function withoutSubject(body: string, kind: RouteKind): string {
-  if (kind === 'trail') return body.replace(' stezka ', ' ');
-  const river: Readonly<Record<string, string>> = {
-    'přechází řeku stezka brodem': 'ji přechází stezka brodem',
-    'se do řeky vlévá přítok': 'se do ní vlévá přítok',
-    'se řeka stéká s jinou řekou': 'se stéká s jinou řekou',
-    'se u řeky rozbíhají stezky': 'se u ní rozbíhají stezky',
-    'odtéká řeka za hranici světa': 'odtéká za hranici světa',
-  };
-  return river[body] ?? body.replace('u řeky', 'u ní');
+function withoutSubject(body: string): string {
+  return body.replace(' stezka ', ' ');
 }
 
 /** Věta „{odkud} {co}“; zpráva kupců „Kupci vyprávějí, že …“, další za sebou „… prý …“. */
@@ -235,29 +250,82 @@ interface RouteCtx {
   /** Dny cesty začátku cesty – 0 od nás, u větve dny rozcestí. */
   readonly base: number;
   readonly branch: boolean;
+  /** Cesta po řece: jméno řeky na mapě vsi (nadpis úseku); bez jména „řeka“. */
+  readonly river?: string;
 }
 
 type Place = Exclude<DescriptionItem['place']['kind'], 'village' | 'gist'>;
+type NamedPlace = Extract<DescriptionItem['place'], { kind: Place }>;
 
-/** Místo bez vsi na cestě – část věty za „odkud“ („O den dál přechází stezka řeku brodem“). */
-function routePlaceBody(kind: Place, ctx: RouteCtx, leaves: boolean): string {
-  const trail = ctx.kind === 'trail';
-  switch (kind) {
+/** Soutok dvou a víc jmenovaných řek („Brodava a Lipice“); bez jmen null. */
+function meetingNames(place: NamedPlace): string | null {
+  const tributaries = place.tributaries ?? [];
+  if (place.river === undefined || tributaries.length === 0) return null;
+  return nameList([place.river, ...tributaries]);
+}
+
+/** Místo bez vsi na cestě po stezce – část věty za „odkud“ („O den dál přechází stezka řeku brodem“). */
+function trailPlaceBody(place: NamedPlace, leaves: boolean): string {
+  switch (place.kind) {
     case 'ford':
-      return trail ? 'přechází stezka řeku brodem' : 'přechází řeku stezka brodem';
-    case 'confluence':
-      if (trail) return 'se u stezky stékají dvě řeky';
-      return ctx.kind === 'river-up' ? 'se do řeky vlévá přítok' : 'se řeka stéká s jinou řekou';
+      return `přechází stezka ${riverIn(place.river, 'acc')} brodem`;
+    case 'confluence': {
+      const names = meetingNames(place);
+      return names === null ? 'se u stezky stékají dvě řeky' : `se u stezky stékají ${names}`;
+    }
     case 'junction':
-      return trail ? 'se stezka dělí' : 'se u řeky rozbíhají stezky';
+      return 'se stezka dělí';
     case 'gate':
-      return trail
-        ? 'vede stezka k průsmyku na hranici – za ním jsou cizí země'
-        : 'je u řeky průsmyk na hranici – za ním jsou cizí země';
+      return 'vede stezka k průsmyku na hranici – za ním jsou cizí země';
+    case 'border':
+      // jen konec cesty `border` říká, kdo odchází; jinak je to jen místo u hranice
+      return leaves ? 'odchází stezka za hranici světa' : 'je hranice světa';
+  }
+}
+
+/**
+ * Místo bez vsi na cestě po řece `current` (jméno řeky v tom místě cesty). Bez podmětu (hned po
+ * větě „Hned za námi teče …“) řeku zastoupí zájmeno („se do ní vlévá Lipice“). Po proudu se naše
+ * řeka na soutoku s větší vlévá do ní („se Lipice vlévá do Brodavy“), jinak se do ní vlévají menší.
+ */
+function riverPlaceBody(
+  place: NamedPlace,
+  ctx: RouteCtx,
+  leaves: boolean,
+  current: string | undefined,
+  subject: boolean,
+): string {
+  const river = place.river ?? current;
+  switch (place.kind) {
+    case 'ford':
+      return subject
+        ? `přechází ${riverIn(river, 'acc')} stezka brodem`
+        : 'ji přechází stezka brodem';
+    case 'confluence': {
+      const into = subject ? riverIn(current, 'gen') : 'ní';
+      const tributaries = (place.tributaries ?? []).filter((t) => t !== current);
+      if (current !== undefined && place.river !== undefined && place.river !== current) {
+        // naše řeka tu končí – vlévá se do větší
+        const who = subject ? `${current} ` : '';
+        return `se ${who}vlévá do ${riverNameForm(place.river, 'gen')}`;
+      }
+      if (current !== undefined && tributaries.length > 0) {
+        const verb = tributaries.length > 1 ? 'vlévají' : 'vlévá';
+        return `se do ${into} ${verb} ${nameList(tributaries)}`;
+      }
+      if (ctx.kind === 'river-up') return `se do ${into} vlévá přítok`;
+      return subject ? 'se řeka stéká s jinou řekou' : 'se stéká s jinou řekou';
+    }
+    case 'junction':
+      return `se u ${subject ? riverIn(river, 'gen') : 'ní'} rozbíhají stezky`;
+    case 'gate':
+      return `je u ${subject ? riverIn(river, 'gen') : 'ní'} průsmyk na hranici – za ním jsou cizí země`;
     case 'border':
       // jen konec cesty `border` říká, kdo odchází; jinak je to jen místo u hranice
       if (!leaves || ctx.kind === 'river-up') return 'je hranice světa';
-      return trail ? 'odchází stezka za hranici světa' : 'odtéká řeka za hranici světa';
+      return subject
+        ? `odtéká ${riverIn(river, 'nom')} za hranici světa`
+        : 'odtéká za hranici světa';
   }
 }
 
@@ -276,12 +344,14 @@ function routeSentences(path: DescriptionPath, ctx: RouteCtx, n: Narrator): stri
   // ráz krajiny – u větve ho říká už úvod větve („Jedna větev vede k severu krajem …“)
   const gist = path.items.find((i) => i.place.kind === 'gist');
   if (gist !== undefined && gist.place.kind === 'gist' && !ctx.branch) {
-    const what = ctx.kind === 'trail' ? 'vede stezka' : 'teče řeka';
+    const what = ctx.kind === 'trail' ? 'vede stezka' : `teče ${riverIn(ctx.river, 'nom')}`;
     out.push(`Hned za námi ${what} krajem ${gistGen(gist.place.gist)}.`);
   }
   const items = path.items.filter((i) => i.place.kind !== 'gist');
   const seen = new Set<Place>();
   let prev: DescriptionItem | undefined;
+  // jméno řeky v místě cesty – po proudu se na soutoku s větším tokem mění
+  let current = ctx.river;
   items.forEach((item, index) => {
     const sameMap = prev !== undefined && prev.days === item.days;
     const afterVillage = prev?.place.kind === 'village';
@@ -295,18 +365,30 @@ function routeSentences(path: DescriptionPath, ctx: RouteCtx, n: Narrator): stri
       const also = sameMap && afterVillage;
       if (also) lead = 'Hned vedle';
       body = villageBody(n, item, also);
-    } else if (kind !== 'gist') {
+    } else if (item.place.kind !== 'gist') {
+      const place = item.place;
       const leaves = index === items.length - 1 && path.end === 'border';
-      body = repeatedBody(kind, seen) ?? routePlaceBody(kind, ctx, leaves);
       // u zprávy kupců („Kupci vyprávějí, že …“) podmět zůstane – jinak by nebylo jasné, co
-      if (index === 0 && gist !== undefined && item.source !== 'merchants') {
-        body = withoutSubject(body, ctx.kind);
+      const subject = !(index === 0 && gist !== undefined && item.source !== 'merchants');
+      const repeated = repeatedBody(place.kind, seen);
+      if (ctx.kind === 'trail') {
+        body = repeated ?? trailPlaceBody(place, leaves);
+        if (!subject) body = withoutSubject(body);
+      } else {
+        // soutok, kde naše řeka končí, se řekne vždy – ne jen „je další soutok“
+        const ends =
+          place.kind === 'confluence' && place.river !== undefined && place.river !== current;
+        body =
+          (ends && current !== undefined ? null : repeated) ??
+          riverPlaceBody(place, ctx, leaves, current, subject);
+        current = place.river ?? current;
       }
     }
     out.push(tell(n, item.source, lead, body));
     prev = item;
   });
-  out.push(...routeEnd(path, ctx, n, items[items.length - 1], gist));
+  const end: RouteCtx = ctx.kind === 'trail' ? ctx : { ...ctx, river: path.river ?? current };
+  out.push(...routeEnd(path, end, n, items[items.length - 1], gist));
   return out;
 }
 
@@ -338,7 +420,9 @@ function routeEndSentence(
   const said = last !== undefined || gist !== undefined;
   const at =
     extra > 0 ? stepLead(n, extra) : last?.place.kind === 'village' ? 'Kousek za vsí' : 'Tam';
-  const what = trail ? 'Stezku' : 'Řeku';
+  // řeka na konci cesty – jméno na poslední známé mapě (`DescriptionPath.river`)
+  const river = upperFirst(riverIn(ctx.river, 'nom'));
+  const what = trail ? 'Stezku' : upperFirst(riverIn(ctx.river, 'acc'));
   switch (path.end) {
     case 'unknown':
     case 'land':
@@ -353,7 +437,7 @@ function routeEndSentence(
       if (extra > 0 && trail) return `Stezku pak známe ještě ${daysWord(extra)} cesty.`;
       if (extra > 0) {
         const way = ctx.kind === 'river-up' ? 'proti proudu' : 'po proudu';
-        return `Řeku pak známe ještě ${daysWord(extra)} cesty, dál ${way} jsme nebyli.`;
+        return `${what} pak známe ještě ${daysWord(extra)} cesty, dál ${way} jsme nebyli.`;
       }
       if (ctx.branch) return 'Dál po ní jsme nebyli.';
       if (ctx.kind === 'river-up') return 'Dál proti proudu jsme nebyli.';
@@ -364,19 +448,19 @@ function routeEndSentence(
     case 'source':
       if (said) {
         // proti proudu je „za vsí“ nad ní
-        return `${at === 'Kousek za vsí' ? 'Kousek nad vsí' : at} řeka pramení.`;
+        return `${at === 'Kousek za vsí' ? 'Kousek nad vsí' : at} ${riverIn(ctx.river, 'nom')} pramení.`;
       }
       return path.reach === 0
-        ? 'Řeka pramení u nás.'
-        : `Řeka pramení ${daysWord(path.reach)} cesty od nás.`;
+        ? `${river} pramení u nás.`
+        : `${river} pramení ${daysWord(path.reach)} cesty od nás.`;
     case 'joined': {
       const join = trail
         ? 'se napojí na cestu, o které už byla řeč'
         : 'se stéká s cestou, o které už byla řeč';
       if (extra > 0) {
-        return `${trail ? 'Stezka' : 'Řeka'} vede ještě ${daysWord(extra)} cesty a pak ${join}.`;
+        return `${trail ? 'Stezka' : river} vede ještě ${daysWord(extra)} cesty a pak ${join}.`;
       }
-      return `Pak ${trail ? 'se stezka' : 'se řeka'} ${join.slice('se '.length)}.`;
+      return `Pak se ${trail ? 'stezka' : riverIn(ctx.river, 'nom')} ${join.slice('se '.length)}.`;
     }
     case 'gate':
       if (last?.place.kind === 'gate') return null;
@@ -386,9 +470,9 @@ function routeEndSentence(
       if (!said) {
         return trail
           ? 'Stezka odchází za hranici světa hned od nás.'
-          : 'Řeka od nás odtéká rovnou za hranici světa.';
+          : `${river} od nás odtéká rovnou za hranici světa.`;
       }
-      return `${at} ${trail ? 'odchází stezka' : 'odtéká řeka'} za hranici světa.`;
+      return `${at} ${trail ? 'odchází stezka' : `odtéká ${riverIn(ctx.river, 'nom')}`} za hranici světa.`;
     case 'junction':
       if (last?.place.kind === 'junction') return null;
       return `${at} se stezka dělí.`;
@@ -443,12 +527,14 @@ function emptyBranch(branch: DescriptionPath, intro: string, extra: number): str
 // --- místa krajem ----------------------------------------------------------------------------
 
 /** Místo bez vsi krajem – část věty za „odkud“ („Tři dny cesty k severu je brod přes řeku“). */
-function landPlaceBody(kind: Place): string {
-  switch (kind) {
+function landPlaceBody(place: NamedPlace): string {
+  switch (place.kind) {
     case 'ford':
-      return 'je brod přes řeku';
-    case 'confluence':
-      return 'se stékají dvě řeky';
+      return `je brod přes ${riverIn(place.river, 'acc')}`;
+    case 'confluence': {
+      const names = meetingNames(place);
+      return names === null ? 'se stékají dvě řeky' : `se stékají ${names}`;
+    }
     case 'junction':
       return 'se kříží stezky';
     case 'gate':
@@ -491,7 +577,7 @@ function landSentences(
       if (also) lead = 'Hned vedle';
       body = villageBody(n, item, also);
     } else {
-      body = repeatedBody(item.place.kind, seen) ?? landPlaceBody(item.place.kind);
+      body = repeatedBody(item.place.kind, seen) ?? landPlaceBody(item.place);
     }
     out.push(tell(n, item.source, lead, body));
     prev = item;
@@ -504,7 +590,8 @@ function landSentences(
 
 function headingText(heading: DescriptionHeading): string {
   if (heading.kind === 'side') return SIDE_HEADING[heading.side];
-  return heading.way === 'up' ? 'Proti proudu řeky:' : 'Po proudu řeky:';
+  const name = heading.name === undefined ? '' : ` ${riverNameForm(heading.name, 'gen')}`;
+  return heading.way === 'up' ? `Proti proudu řeky${name}:` : `Po proudu řeky${name}:`;
 }
 
 function sectionText(section: DescriptionSection): string {
@@ -527,7 +614,12 @@ function sectionText(section: DescriptionSection): string {
         : heading.kind === 'river' && heading.way === 'up'
           ? 'river-up'
           : 'river-down';
-    const route = trailSentences(path, { kind, base: 0, branch: false }, n);
+    const river = heading.kind === 'river' ? heading.name : undefined;
+    const ctx: RouteCtx =
+      river === undefined
+        ? { kind, base: 0, branch: false }
+        : { kind, base: 0, branch: false, river };
+    const route = trailSentences(path, ctx, n);
     if (route.length > 0 && kind === 'trail') afterTrail = true;
     sentences.push(...route);
   }

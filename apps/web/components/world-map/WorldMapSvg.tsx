@@ -15,6 +15,7 @@ type Layer =
   | 'grid'
   | 'border'
   | 'rivers'
+  | 'riverNames'
   | 'trails'
   | 'flow'
   | 'settlements'
@@ -26,6 +27,7 @@ const LAYERS: readonly { key: Layer; label: string }[] = [
   { key: 'grid', label: 'Mapy' },
   { key: 'border', label: 'Hranice' },
   { key: 'rivers', label: 'Řeky' },
+  { key: 'riverNames', label: 'Jména řek' },
   { key: 'trails', label: 'Stezky' },
   { key: 'flow', label: 'Tok karavan' },
   { key: 'settlements', label: 'Sídla' },
@@ -75,6 +77,7 @@ export function WorldMapSvg({
       'grid',
       'border',
       'rivers',
+      'riverNames',
       'trails',
       'settlements',
       'caravans',
@@ -304,6 +307,28 @@ export function WorldMapSvg({
                   </polyline>
                 ) : null,
               )}
+            </g>
+          ) : null}
+          {on.has('riverNames') ? (
+            <g data-layer="riverNames" className="pointer-events-none select-none">
+              {/* jméno podél toku – písmo drží velikost na obrazovce (u = map na px) */}
+              {drawing.riverNames.map((r) => (
+                <text
+                  key={r.name}
+                  data-testid="world-map-river-name"
+                  transform={`translate(${r.at[0]} ${-r.at[1]}) rotate(${r.angle})`}
+                  y={-3 * u}
+                  textAnchor="middle"
+                  fontSize={10 * u}
+                  fontStyle="italic"
+                  fill="#1e3a8a"
+                  stroke="#f5f5f4"
+                  strokeWidth={2.5 * u}
+                  paintOrder="stroke"
+                >
+                  {r.name}
+                </text>
+              ))}
             </g>
           ) : null}
           {on.has('settlements') ? (

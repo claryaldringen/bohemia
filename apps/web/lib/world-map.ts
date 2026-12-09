@@ -4,6 +4,7 @@ import {
   createSkeletonCache,
   drainTarget,
   insideWorld,
+  riverNames,
   riverWidthM,
   trailFords,
   trailNode,
@@ -58,10 +59,41 @@ export interface WorldMapDrawing {
   readonly nodes: readonly GridCell[];
   readonly fords: readonly GridCell[];
   readonly gates: readonly { readonly cell: GridCell; readonly index: number }[];
+  /**
+   * Jména řek (world-skeleton.md – Jména řek): jedno na tok, u prostřední mapy toku uvnitř hranice;
+   * `angle` – natočení písma podél toku ve stupních SVG (sever nahoře), nikdy vzhůru nohama.
+   */
+  readonly riverNames: readonly {
+    readonly name: string;
+    readonly at: [number, number];
+    readonly angle: number;
+  }[];
 }
 
 const CACHE_LIMIT = 4;
 const cache = new Map<number, WorldMapDrawing>();
+
+/** Políčka toku na každou stranu od prostředního, podle kterých se natočí písmo jména. */
+const LABEL_SPAN = 3;
+
+/** Jméno toku u jeho prostřední mapy uvnitř hranice, natočené podél toku (sever nahoře). */
+function riverLabels(seed: number): WorldMapDrawing['riverNames'][number][] {
+  const labels: WorldMapDrawing['riverNames'][number][] = [];
+  for (const course of riverNames(seed).courses) {
+    const cells = course.cells.filter((c) => insideWorld(seed, c));
+    const mid = Math.floor(cells.length / 2);
+    const at = cells[mid];
+    if (at === undefined) continue;
+    const a = cells[Math.max(0, mid - LABEL_SPAN)]!;
+    const b = cells[Math.min(cells.length - 1, mid + LABEL_SPAN)]!;
+    // osa y v SVG míří dolů (−y); písmo nikdy vzhůru nohama – úhel v (−90°, 90°]
+    let angle = Math.round((Math.atan2(-(b.y - a.y), b.x - a.x) * 180) / Math.PI);
+    if (angle > 90) angle -= 180;
+    if (angle <= -90) angle += 180;
+    labels.push({ name: course.name, at: [at.x, at.y], angle });
+  }
+  return labels;
+}
 
 /** Rohy cesty (zalomení a konce), ať SVG nenese každé políčko zvlášť. */
 function corners(path: readonly GridCell[]): [number, number][] {
@@ -130,7 +162,15 @@ function compute(seed: number): WorldMapDrawing {
     }
   }
   const gates = borderGates(seed).map((g) => ({ cell: g.cell, index: g.index }));
-  return { radiusMaps: radius, rivers, trails, nodes, fords, gates };
+  return {
+    radiusMaps: radius,
+    rivers,
+    trails,
+    nodes,
+    fords,
+    gates,
+    riverNames: riverLabels(seed),
+  };
 }
 
 /** Výkres kostry světa seedu `worldSeed` – mezipaměť po seedu (strop 4). */

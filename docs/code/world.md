@@ -134,6 +134,24 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
 - **Mezipaměť** `createSkeletonCache(worldSeed)` – jen držák seedu (`worldSeed`, `base`); dotaz
   s jiným seedem světa skončí `RangeError`. Bez předané mezipaměti si dotaz udělá vlastní.
   Odvodnění drží mezipaměť modulu po seedu.
+- **Jména řek** (`river-names.ts`, data `river-names-data.ts`; world-skeleton.md – Jména řek,
+  Martin 9. 12. 2026): `riverNames(worldSeed)` (`WorldRiverNames`, mezipaměť po seedu, strop 8) –
+  `courses` (`RiverCourse` – jméno a políčka toku od pramene po proudu, od největšího povodí na
+  konci toku), `nameAt(cell)` (jméno řeky, která políčkem odtéká; bez řeky null) a `endingAt(cell)`
+  (toky, které na políčku končí, od největšího). Tok jde od pramene (políčko s řekou, do kterého
+  žádná řeka nepřitéká) po proudu, dokud je hlavním přítokem dalšího políčka (největší povodí,
+  remíza N, E, S, W – stejně jako proti proudu v popisu světa); končí soutokem s větším tokem nebo
+  výtokem z oblasti D (průlom). Jméno = kořen × přípona (`RIVER_NAME_ROOTS`, `RIVER_NAME_SUFFIXES`
+  – staročeská slova, přípony -ava, -ice, -nice, -ina, -ka, -ovka, -ná; přípona na stejné písmeno,
+  jakým končí kořen, se nespojí, „r“ před -ice → „ř“; bez `RIVER_NAME_EXCLUDED` –
+  `riverNameCandidates()`, 316 jmen) losované `cellHash(deriveSeed(worldSeed, 'river-names'),
+  pokus, pramen)`, obsazené zkusí 16× znovu, pak první volné po řadě; toky od největšího, takže
+  velké řeky dostanou jméno prvního losu. V jednom světě se jméno neopakuje (kdyby jména došla,
+  přívlastek Horní, Dolní…). `riverNameAt(worldSeed, cell)`; `riverNameForm(name, form)` – pád
+  (`nom`, `gen`, `acc`, `ins`) podle koncovky: -a (Brodava – Brodavy – Brodavu – Brodavou), -e
+  (Lipice – Lipice – Lipici – Lipicí), -á (Lipná – Lipné – Lipnou – Lipnou). Seznamy jen doplňovat
+  na konec – změna pořadí přejmenuje řeky. Seed 20270101: 178 toků (seedy 1, 2, 3: 171–193).
+  Testy `__tests__/river-names.test.ts`.
 - **Body na okraji** (`ports.ts`): `sideTowards(from, to)` (sever = +y), `riverPortAt(worldSeed, a, b)`
   – hash hrany (`edgeUnit`, symetrický v a, b, hrana ve sloupci a v řádku má vlastní sůl) →
   `portFromUnit` 24–103.
@@ -887,14 +905,17 @@ dopočítají ze seedu světa a políčka.
 
 `features.ts` – `cellFeatures(worldSeed, cell, cache)` (`CellFeatures`): co se na políčku dá
 jmenovat – uvnitř hranice (`insideWorld`), strany stezky (`trailSides` – z výřezu), řeka kostry
-(šířka a kam odtéká; `downstream` null = za hranici), brod (`riverCrossings` výřezu ≥ 1), rozcestí
-(≥ 3 strany stezky), průsmyk (`isBorderGate`) a soutok (≥ 2 vtoky řek). Kostru jen čte.
+(šířka, kam odtéká – `downstream` null = za hranici – a jméno `riverNameAt`), brod
+(`riverCrossings` výřezu ≥ 1), rozcestí (≥ 3 strany stezky), průsmyk (`isBorderGate`), soutok
+(≥ 2 vtoky řek) a `tributaries` – jména toků, které na mapě končí (`endingAt`). Kostru jen čte.
 
 `routes.ts` – cesty z mapy vsi známými políčky (`known` – klíč `x,y`); `visited` sdílí celý popis
 vsi, takže každé políčko se popíše jednou. `Route` – `via` (`RouteVia`), strana mapy vsi či
 rozcestí (`leaves`), kroky (`RouteStep` – políčko, dny = `typicalTravelDays(mapy)`, rysy),
 větve, konec (`RouteEnd`) a `reach` – dny cesty k poslední známé mapě cesty (i bez kroku; text
-podle něj řekne, kde je pramen nebo kam až cestu známe).
+podle něj řekne, kde je pramen nebo kam až cestu známe). Cesta po řece nese `river` – jméno řeky
+na poslední známé mapě (proti proudu se nemění, po proudu se na soutoku s větším tokem mění; bez
+známé mapy jméno řeky mapy vsi).
 
 - `worldTrailRoutes` – cesta na každou stranu stezky mapy vsi (N, E, S, W). Postupuje se po kolech
   (všechny cesty o mapu naráz – návrh Clauda: políčko dostane cesta, která k němu po stezce dojde
@@ -941,6 +962,10 @@ kostra jednou na popis (`createSkeletonCache`).
   odtéká za hranici, nebo stezka vede ven jinudy než průsmykem – i jako krok cesty s koncem
   `border`, aby text znal dny), ráz krajiny jen u map okolí (vzdálenost 1). Mapy bez místa se jen
   započítají do dní cesty.
+- Jména řek (world-skeleton.md – Jména řek): nadpis úseku řeky nese `name` (řeka na mapě vsi),
+  místa bez vsi na mapě s řekou `river` (brod, soutok, rozcestí, průsmyk, hranice), soutok
+  i `tributaries` (toky, které tu končí), cesta po řece `river` (z `Route.river`). Pole jsou
+  volitelná – struktura bez jmen dá v textu obecné „řeka“.
 - Soukromí: popis nenese seed světa, id rodu (`houseId` snímku), souřadnice ani nic ze stavu vsí –
   jen vsi (id, jméno, opuštěná) a pána ze dne zprávy; ves založená po dni zprávy chybí, zaniklá
   zůstane.
@@ -1077,12 +1102,13 @@ today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `toll
   (`caravanPointCell`), zprávy rodu (`worldReports.ofHouse`; výchozí vlastní rod). Bez `devMode`
   `WORLD_MAP_DEV_ONLY`. Odchylka od plánu (návrh Clauda): vstup nese `worldSeed` a `today`.
 - `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: řeky (`upstreamSize` + `drainTarget`,
-  mimo D bez cíle),
+  mimo D bez cíle), jména řek (`riverNames` – jedno na tok u prostřední mapy toku uvnitř hranice,
+  `angle` podél toku z políček ± 3, nikdy vzhůru nohama),
   stezky uvnitř hranice po rozích s tokem `caravanFlow`, uzly, brody (`trailFords`), brány
   (`borderGates`); mezipaměť po seedu (strop 4), první výpočet ≈ 1,4 s. `portPoint` sdílí
   `/dev/skeleton`.
 - `components/world-map/WorldMapSvg.tsx` – SVG, kolečko přibližuje ke kurzoru a tažení posouvá výřez (čáry a značky drží tloušťku na obrazovce), vrstvy zaškrtávátky (čtverce herních map – vzor `world-map-grid`, hranice, řeky, stezky, tok
-  karavan, sídla s názvy vsí (`world-map-settlement-name`), karavany, znalost rodu, přepadení), popisky v `title`. Přepadení karavan, o kterých
+  karavan, jména řek (`world-map-river-name`, kurzíva podél toku, písmo drží velikost na obrazovce), sídla s názvy vsí (`world-map-settlement-name`), karavany, znalost rodu, přepadení), popisky v `title`. Přepadení karavan, o kterých
   rod ví (`knownRaidsOf` – docs/code/news.md, Rozhraní), jsou ikony nad SVG (`world-map-raid`,
   ikona kupců v červeném kruhu) s popiskem `Tooltip` – den přepadení.
 - Testy: `application/__tests__/dev-world-map.test.ts`, `apps/web/lib/__tests__/world-map.test.ts`,

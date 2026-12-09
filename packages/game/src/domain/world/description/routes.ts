@@ -51,6 +51,12 @@ export interface Route {
    * i když na ní není krok (políčko popsané jinou cestou); bez známé mapy dny začátku cesty.
    */
   readonly reach: number;
+  /**
+   * Jen cesta po řece: jméno řeky na poslední známé mapě cesty (world-skeleton.md – Jména řek) –
+   * proti proudu se nemění, po proudu se mění na soutoku s větším tokem; bez známé mapy jméno řeky
+   * na mapě vsi.
+   */
+  readonly river?: string;
 }
 
 const STEP: Readonly<Record<MapSide, readonly [number, number]>> = {
@@ -194,12 +200,14 @@ function riverRoute(
   first: GridCell,
   known: ReadonlySet<string>,
   visited: Set<string>,
+  homeRiver: string,
 ): Route {
   const steps: RouteStep[] = [];
   let end: RouteEnd;
   let cell = first;
   let days = 0;
   let reach = 0;
+  let river = homeRiver;
   for (;;) {
     days += 1;
     const key = keyOf(cell);
@@ -214,6 +222,7 @@ function riverRoute(
     }
     reach = typicalTravelDays(days);
     const features = cellFeatures(worldSeed, cell, ctx);
+    river = features.river?.name ?? river;
     // políčko popsané jinou cestou (brod stezky) řeka přejde bez kroku – sama se nezacyklí
     if (!visited.has(key)) {
       visited.add(key);
@@ -243,6 +252,7 @@ function riverRoute(
     branches: Object.freeze([]),
     end,
     reach,
+    river,
   });
 }
 
@@ -268,11 +278,11 @@ export function worldRiverRoutes(
   const inflow = mainInflow(ctx, home);
   if (inflow !== null) {
     const first = neighbour(home, inflow);
-    routes.push(riverRoute(worldSeed, ctx, home, 'river-up', first, known, visited));
+    routes.push(riverRoute(worldSeed, ctx, home, 'river-up', first, known, visited, river.name));
   }
   const target = river.downstream ?? drainTargetOf(ctx, home.x, home.y);
   if (target !== null) {
-    routes.push(riverRoute(worldSeed, ctx, home, 'river-down', target, known, visited));
+    routes.push(riverRoute(worldSeed, ctx, home, 'river-down', target, known, visited, river.name));
   }
   return routes;
 }
