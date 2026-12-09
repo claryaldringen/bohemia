@@ -101,12 +101,14 @@ export function NoticeLines({
   away?: (() => void) | null;
   onExpire: (id: number) => void;
 }): ReactElement {
-  // Oblast aria-live existuje pořád – čtečka pak ohlásí i první oznámení.
+  // Oblast aria-live existuje pořád – čtečka pak ohlásí i první oznámení. Řádky leží nad závojem
+  // i oknem dialogu (kniha, Odvody – z-30 a z-40): upozornění doručené za otevřené knihy by jinak
+  // zmizelo pod ní a hráč by ho neviděl (web-ui.md – Řádky upozornění).
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed top-14 left-1/2 z-20 w-max max-w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 text-center"
+      className="pointer-events-none fixed top-14 left-1/2 z-50 w-max max-w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 text-center"
     >
       {status && (
         <p

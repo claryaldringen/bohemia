@@ -605,8 +605,9 @@ NOTICE_BATCH = 20)`, tedy nepřečtená od nejstaršího, která se tím zárove
   se nečte (`wantsPlayerNotices`). `after` a `markRead` v portu zůstávají pro panel s historií.
 - **Id řádku:** řádek hráčského upozornění má id `-id` upozornění, vesnické řádky kladné id z
   čítače – řady se nesrazí.
-- **Klik:** `noticePanel(kind)` vrací panel, který řádek otevírá; `openNoticePanel` (`usePlayerNotices`) zatím
-  nic neotevře (panel „Rod a vazalové“ vznikne v úloze 1.10).
+- **Klik:** `noticePanel(kind)` vrací panel, který řádek otevírá (rod – záložka knihy, válka,
+  odvody); varování a útěk otevřou dvorec vsi (`alarmNoticeVillage`) a napřed zavřou knihu, pod
+  kterou dvorec leží (`usePlayerNotices`, web-ui.md – Řádky upozornění).
 
 ## Schránka vsi
 

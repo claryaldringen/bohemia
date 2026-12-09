@@ -74,6 +74,13 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   await b.getByLabel('Heslo').fill('pozvany-heslo-1');
   await b.getByRole('button', { name: 'Zaregistrovat se' }).click();
   await expect(b.getByText('Zkontroluj e-mail')).toBeVisible();
+  // A: upozornění „přijal pozvánku“ doručí událost ze serveru hned, jak B vstoupí do hry – řádek
+  // nahoře zmizí po pár sekundách, kroky B (scéna, kniha) trvají déle, a tak se na něj čeká
+  // souběžně (dotaz na ves níž je jen záloha, kdyby událost nedošla)
+  const invitedNotice = expect(
+    a.getByTestId('village-notice').filter({ hasText: 'přijal pozvánku' }),
+  ).toBeVisible({ timeout: 90_000 });
+  invitedNotice.catch(() => undefined); // selhání ohlásí `await` níž
   await b.goto(await linkFromLastMail(emailB, /potvrď svůj e-mail/));
   await expect(b).toHaveURL(/\/game$/);
 
@@ -82,11 +89,10 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   await expect(panelB.getByTestId('house-lord')).toHaveCount(1);
   await expect(panelB.getByTestId('house-independent')).toHaveCount(0);
 
-  // A má B ve vazalech a upozornění; použitá pozvánka je vidět
+  // A má B ve vazalech a upozornění (řádek je vidět i nad otevřenou knihou); použitá pozvánka je
+  // vidět
   await pollVillage(a);
-  await expect(a.getByTestId('village-notice').filter({ hasText: 'přijal pozvánku' })).toBeVisible({
-    timeout: 60_000,
-  });
+  await invitedNotice;
   // počet vazalů je u praporu záložky Rod a vazalové v knize
   const panelA2 = await openHousePanel(a);
   await expect(a.getByTestId('house-vassal-count')).toHaveText('1');

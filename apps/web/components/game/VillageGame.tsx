@@ -174,12 +174,15 @@ export function VillageGame({
   // Klik na upozornění varování otevře panel dvorce té vsi (plán 2026-11-09 – Úloha 13); funkce
   // vzniká až u přepínání vsí níž, upozornění ji volají přes ref
   const openAlarmRef = useRef<(villageId: string) => void>(() => undefined);
+  // dvorec leží pod knihou – klik na varování ji napřed zavře; kniha vzniká až níž
+  const closeBookRef = useRef<() => void>(() => undefined);
   const playerNotices = usePlayerNotices({
     refreshHouse: house.refresh,
     openHouse: panels.openHouse,
     openWar: panels.openWar,
     openLevy: panels.openLevy,
     openVillage: openAlarmRef,
+    closeBook: closeBookRef,
     mergeNotices,
   });
   const showPlayerNotices = playerNotices.show;
@@ -221,6 +224,10 @@ export function VillageGame({
           ? { blocked: worldIsolated ? WORLD_ISOLATED : null }
           : null,
     },
+  });
+  // zavření knihy pro klik na varování (`usePlayerNotices`) – kniha zavře všechny své záložky
+  useEffect(() => {
+    closeBookRef.current = book.close;
   });
   const naming = useLineNaming({
     village,

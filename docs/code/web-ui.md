@@ -2221,12 +2221,20 @@ Mizející řádky nahoře uprostřed (upozornění vsi, upozornění mezi hrá�
   (`takeUnread`, world.md – Upozornění mezi hráči) – dřív je cizí mapa nekreslila a řádek mezitím
   vytlačily novější, takže ho hráč neviděl nikde (kromě panelu Upozornění). Doručené upozornění
   je teď vždy na obrazovce; víc než 4 naráz vytlačí starší jako ve vsi (zůstanou v panelu).
+- **Nad dialogy** (`z-50`): řádky leží nad závojem i oknem `Dialog` (kniha, Odvody – `z-30`
+  a `z-40`). Dřív byly pod nimi: upozornění doručené za otevřené knihy (událost `notices` ho
+  dočte hned, server ho tím označí za přečtené) zmizelo pod knihou a po 6 s nadobro, hráč ho
+  viděl jen jako číslo u záložky Upozornění (e2e „pozvánka“ – pozvatel s otevřeným rodem).
+  Klik na řádek s otevřenou knihou: rod přepne záložku knihy, válka knihu zavře (`othersOpen`),
+  Odvody leží nad ní; varování otevírá dvorec, který leží pod knihou – `usePlayerNotices` ji
+  napřed zavře (`closeBook`, ref z `VillageGame`).
 - **Klik mimo ves** (návrh Clauda): panely vsi tam nejsou, a tak klik na řádek s cílem (`onOpen`)
   nebo na trvalé upozornění napřed vrátí scénu domů jako ⌂ (`away` – zpět ze sledování skupiny,
   známé mapy nebo tažení), pak otevře, kam upozornění vede (rod, válka, odvody, dvorec vsi
   s varováním – i jiné vsi rodu, `openAlarm`). Ve vsi je `away` null a klik jen otevře. Upozornění
   z jiné vsi rodu (`otherVillageNotices`) zůstávají jen textem.
 - **Testy:** `hud/__tests__/NoticeLines.behavior.test.tsx` (klik mimo ves – napřed domů, pak panel),
+  `village-game/__tests__/use-player-notices.behavior.test.tsx` (varování napřed zavře knihu),
   e2e `group-attack.spec.ts` („Bořivoj napadl naše lidi!“ na cizí mapě, kde hráč sleduje skupinu).
 
 ## Panel Upozornění (absence.md – Návrat, `hud/NoticesPanel.tsx`, `lib/notice-page.ts`)
