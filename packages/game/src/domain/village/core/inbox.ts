@@ -633,6 +633,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       applyCaptiveHoused(state, day, body);
       return [];
     case 'captive-left':
+    case 'captive-died':
       releasePrisoner(state, body.prisonerId);
       return [];
     case 'captive-reconciled':

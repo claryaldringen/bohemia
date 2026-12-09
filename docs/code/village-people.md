@@ -1099,7 +1099,15 @@ s dnem narození – osoba zůstává ve stavu své vsi a ve scéně nechodí (n
   `captive-reconciled` (`applyCaptiveReconciled`) – osoba pryč v tomto zajetí odejde jako prodaná
   (`removePeople` – manžel ovdoví), muž rodu – nástupnictví (`dynastyDay`), správce zapnutý kvůli
   zajetí vypne. Obojí idempotentní.
+- **Smrt ve své vsi** (oprava 9. 12. 2026) – osoba zajatce (`away` druhu `captive` s vsí věznitele
+  `hostVillageId` a klíčem `refId`) zůstává ve své vsi a tam stárne a umírá. Úmrtí (hlad a stáří
+  `populationDay`, mor, pohromy, rány – `removeDead` v `kinship.ts` místo `removePeople`) za každého
+  zajatce dá do odchozí schránky `captive-died` pro ves věznitele (`ref` `captive-died:<klíč>`);
+  ves věznitele ho přestane vést a živit (`releasePrisoner` – i starší zajatec z tažení) a pošta ho
+  odebere z výpravy věznitele (docs/code/journey.md – Smrt ve své vsi). Jinak by po roce v domě ves
+  věznitele usadila vesničana, kterého jeho ves už nemá.
 - **Převod `prisoner-dwelling`** (`withPrisonerDwellings`, konec `VILLAGE_MIGRATIONS`) – starší
   zajatci bez domu bydlí ve dvorci (`villageManorId`); idempotentní, ves bez dvorce beze změny.
 - **Testy** – `people/__tests__/captive-guests.test.ts`, `war/__tests__/journey-house.test.ts`
-  (Smíření ve vsích).
+  (Smíření ve vsích), `people/__tests__/captive-death.test.ts` (hlad a rány – zpráva vsi
+  věznitele, výjezd ne; `captive-died` ve vsi věznitele).

@@ -323,3 +323,42 @@ describe('Smíření ve vsích', () => {
     expect(brod.people).toHaveLength(2);
   });
 });
+
+describe('Zajatec zemřel ve své vsi (captive-out – oprava 9. 12. 2026)', () => {
+  const died = (tick: number, seq: number, key = 2, byPlayer = 'p1'): JourneyIntent => ({
+    tick,
+    seq,
+    byPlayer,
+    body: { kind: 'captive-out', prisonerId: `journey:j1:brod:${key}`, why: 'died' },
+  });
+  const has = (s: JourneyState, key: string): boolean =>
+    s.members.some((m) => memberKey(m) === key);
+
+  it('zajatec v domě zmizí z výpravy, ves domu captive-left; neznámý klíč a opakování nic', () => {
+    const h = housed();
+    const t = h.state.tick + 1;
+    const r = run(h.state, [died(t, 1), died(t, 2), died(t, 3, 9)], h.world, (s) => s.tick < t);
+    expect(has(r.state, 'brod:2')).toBe(false);
+    expect(groupOf(r.state, 'brod:3')?.inside?.kind).toBe('house');
+    expect(kinds(r.events, 'captive-left').map((e) => e.body)).toEqual([
+      { kind: 'captive-left', prisonerId: 'journey:j1:brod:2' },
+    ]);
+  });
+
+  it('zajatec venku zmizí bez události; ostatní stojí dál', () => {
+    const world = worldOf(villages());
+    const s = withCaptives();
+    const t = s.tick + 1;
+    const r = run(s, [died(t, 1)], world, (x) => x.tick < t);
+    expect(has(r.state, 'brod:2')).toBe(false);
+    expect(has(r.state, 'brod:3')).toBe(true);
+    expect(r.events).toEqual([]);
+  });
+
+  it('od cizího hráče se zahodí', () => {
+    const h = housed();
+    const t = h.state.tick + 1;
+    const r = run(h.state, [died(t, 1, 2, 'p2')], h.world, (s) => s.tick < t);
+    expect(has(r.state, 'brod:2')).toBe(true);
+  });
+});

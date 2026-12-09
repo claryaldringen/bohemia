@@ -5,7 +5,7 @@ import { drawGrainPits } from '../village/fields/grain-pits';
 import { takeVillageMeatKg } from '../village/core/meat-stocks';
 import { currentLord } from '../village/people/dynasty';
 import { chroniclePerson, deathWho } from '../village/people/estate';
-import { removePeople } from '../village/people/kinship';
+import { removeDead, removePeople } from '../village/people/kinship';
 import { ensureLivestock } from '../village/livestock/livestock';
 import { ageGroup, ageYears, isAway } from '../village/people/people';
 import { newcomerHome } from '../village/trade/people-trade';
@@ -272,7 +272,7 @@ export function woundDeathsDay(state: VillageState, day: number): ChronicleEvent
     events.push(...warDeath(state, day, p, 'wounds', !isAway(p, day), dead));
     dead.add(p.id);
   }
-  removePeople(state, dead);
+  removeDead(state, day, dead);
   return events;
 }
 

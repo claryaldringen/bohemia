@@ -19,6 +19,7 @@ import { sameCell } from '../domain/village/people/world-grid';
 import { ringCells } from '../domain/world/placement';
 import type { SettledMail } from './inbox';
 import { isIsolated, type Settlement, type SettlementRepository } from './settlements';
+import { queueCaptiveOut } from './captive-out';
 import { sendMessenger, type MessengerDeps } from './messengers';
 import { placeOf, settlementCell, sleeps } from './shipments';
 import { recordTravelLegs, type TravelRepository } from './travel-legs';
@@ -403,6 +404,14 @@ export async function deliverVillageMail(
         if (target) await recordMailLegs(deps, village, target, mail.body.plans);
       } else if (mail.body.kind === 'market-turn') {
         if (await turnTrip(deps, villageId, mail, mail.body)) written++;
+      } else if (mail.body.kind === 'captive-died') {
+        // zajatec zemřel ve své vsi: ves věznitele ho přestane vést (schránka), výprava věznitele
+        // ho odebere (`captive-out`); do zmizelé vsi se zahodí
+        const captor = stamps.find((s) => s.id === mail.villageId);
+        if (captor && (await post(deps, mail))) written++;
+        if (captor && deps.messengers) {
+          await captiveDied(deps, deps.messengers, captor, mail.body.prisonerId, mail.day);
+        }
       } else if (isBroadcast(mail)) {
         recipients ??= await newsRecipients(deps, village);
         written += await broadcastPlagueNews(deps, village, mail, recipients);
@@ -445,6 +454,26 @@ export async function deliverVillageMail(
     if (mail && (await post(deps, mail))) written++;
   }
   return written;
+}
+
+/**
+ * Zajatec `prisonerId` zemřel ve své vsi v den `day` (`captive-died`): výprava hráče vsi věznitele
+ * `captor` (`activeIn` – výprava hráče, jedna na hráče), vede-li ho, dostane záměr `captive-out`.
+ * Opakované doručení (pád před smazáním odchozí schránky) zapíše záměr znovu – výprava ho podruhé
+ * nenajde a nic neudělá.
+ */
+async function captiveDied(
+  deps: VillageMailDeps,
+  journeys: MessengerDeps,
+  captor: VillageStamp,
+  prisonerId: string,
+  day: number,
+): Promise<void> {
+  const settlement = await deps.settlements.find(captor.settlementId);
+  if (!settlement) return;
+  const journeyId = await journeys.journeys.activeIn(settlement.ownerId, captor.id);
+  if (journeyId !== null)
+    await queueCaptiveOut(journeys, journeyId, { prisonerId, why: 'died', day });
 }
 
 /**

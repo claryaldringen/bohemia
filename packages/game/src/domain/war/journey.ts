@@ -50,7 +50,7 @@ import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, herdHead, keepHerd, lootHome } from './journey-raid';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
-import { leaveHouse, reconcileHouseCaptives } from './journey-house';
+import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
 import { leaveWhenSent, partyHidden, partyInside, settleInside } from './journey-inside';
 import {
   personVillageId,
@@ -353,6 +353,11 @@ function journeyTick(
     // předání lidí od jiné výpravy – jen z doručení pod jménem hráče výpravy, z webu nejde
     if (command.kind === 'adopt') {
       if (intent.byPlayer === s.playerId) adoptUnits(s, command, tick);
+      continue;
+    }
+    // zajatec z výpravy pryč – jen z pošty pod jménem hráče výpravy, z webu nejde
+    if (command.kind === 'captive-out') {
+      if (intent.byPlayer === s.playerId) captiveOut(s, command, out);
       continue;
     }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)

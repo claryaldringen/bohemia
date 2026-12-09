@@ -715,7 +715,14 @@ export type MarketMailBody =
       groom?: true;
       fromVillageId: string;
       fromName: string;
-    };
+    }
+  /**
+   * Zajatec `prisonerId` zemřel ve své vsi (stářím, hladem, na rány – `reportCaptiveDeaths`; oprava
+   * 9. 12. 2026, plán 2026-12-08-captives-forest-herds – Úloha 8): v odchozí schránce vsi zajatce na
+   * ves věznitele (`away.hostVillageId`, `ref` `captive-died:<klíč zajetí>`); ves věznitele ho přestane
+   * vést a živit (`releasePrisoner`) a pošta ho odebere i z výpravy věznitele (`captive-out`).
+   */
+  | { kind: 'captive-died'; prisonerId: string };
 
 /**
  * Zpráva v odchozí schránce vsi (`VillageState.outbox`) – do schránky vsi `villageId` na den `day`

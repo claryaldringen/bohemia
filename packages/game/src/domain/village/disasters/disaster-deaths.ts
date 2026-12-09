@@ -4,7 +4,7 @@
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { bury } from '../buildings/cemetery';
 import { deathWho } from '../people/estate';
-import { removePeople } from '../people/kinship';
+import { removeDead } from '../people/kinship';
 import { ageGroup, ageYears, occupants } from '../people/people';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { VillageState } from '../types';
@@ -43,6 +43,6 @@ export function disasterDeaths(
       if (full) events.push(full);
     }
   }
-  if (dead.size > 0) removePeople(state, dead);
+  if (dead.size > 0) removeDead(state, day, dead);
   return events;
 }

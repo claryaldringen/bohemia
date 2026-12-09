@@ -550,6 +550,9 @@ uprchlého zajatce dostihne a zajme znovu – `step-journeys-fight.test.ts`). Us
 věznitele `led-settled`, vsi zajatce žádná. Číslo `CAPTIVES.reconcileDays` 365. Test usazení je
 v `journey-house.test.ts` (Smíření ve vsích). Test `journey-inside.test.ts` „uvnitř nečekají“ je teď
 jen „Jdi je nevyvede“ (do 3 dnů).
+Oprava 9. 12. 2026: výprava nevěděla, že zajatec mezitím zemřel ve své vsi (po roce v domě by ves
+věznitele usadila vesničana, kterého jeho ves už nemá) – úmrtí zajatce ve vsi zajatce teď pošle
+`captive-died` vsi věznitele a pošta výpravě věznitele záměr `captive-out` (`why: 'died'`).
 
 ---
 

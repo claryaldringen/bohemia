@@ -4,7 +4,7 @@ import { needsPersonName, personName } from './people-names';
 import { bury, hygieneDeathFactor, villageHygiene } from '../buildings/cemetery';
 import { isOvercrowded } from '../buildings/dwellings';
 import { isDynastyTracked, isLineMan, markNewborn } from './dynasty';
-import { removePeople } from './kinship';
+import { removeDead } from './kinship';
 import {
   ageGroup,
   ageYears,
@@ -417,7 +417,7 @@ export function populationDay(
     }
   }
   // zemřelí – manželé ovdoví, rodiče žijících zůstanou v rodokmenu (kinship.md)
-  removePeople(state, dead);
+  removeDead(state, day, dead);
 
   // porody – po domácnostech podle id (i zakladatelé na staveništi první zemnice), v domácnosti
   // po manželských párech podle id ženy: žena 16–44 s manželem od 16 let v témže domě

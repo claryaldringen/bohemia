@@ -8,7 +8,7 @@
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { bury } from '../buildings/cemetery';
 import { deathWho } from '../people/estate';
-import { removePeople } from '../people/kinship';
+import { removeDead } from '../people/kinship';
 import { ageGroup, ageYears, isAway } from '../people/people';
 import { inLuckyYears } from '../people/population';
 import { PLAGUE } from '../rules/rules-contagion';
@@ -258,6 +258,6 @@ function plagueDeaths(state: VillageState, plague: PlagueState, day: number): Ch
     }
   }
   plague.dead += dead.size;
-  removePeople(state, dead);
+  removeDead(state, day, dead);
   return events;
 }

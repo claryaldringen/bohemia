@@ -2,7 +2,7 @@ import type { TickContext, TickOut } from './campaign-tick';
 import { dropEmpty, releaseCaptives } from './journey-captives';
 import { isCaptive } from './journey-homes';
 import { exitGroups } from './journey-inside';
-import type { JourneyMember, JourneyParty, JourneyState } from './journey-types';
+import type { JourneyCommand, JourneyMember, JourneyParty, JourneyState } from './journey-types';
 import { CAPTIVES } from './rules-war';
 
 // Zajatec v domě věznitele – útěk a smíření (groups.md, řádky 40, 41, 50 a 51; plán
@@ -87,5 +87,33 @@ export function reconcileHouseCaptives(s: JourneyState, ctx: TickContext, out: T
   }
   if (done.size === 0) return;
   s.members = s.members.filter((m) => !done.has(m));
+  dropEmpty(s);
+}
+
+/**
+ * Zajatec `prisonerId` z výpravy zmizí (`captive-out`; mutuje stav): zemřel ve své vsi (oprava
+ * 9. 12. 2026 – osoba zajatce žije ve vsi zajatce, výprava o jeho smrti ví jen ze zprávy pošty).
+ * Byl-li v domě, ves domu dostane `captive-left` (přestane ho vést a živit). Neznámý klíč (utekl,
+ * smířil se, už zmizel) – nic.
+ */
+export function captiveOut(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'captive-out' }>,
+  out: TickOut,
+): void {
+  const m = s.members.find(
+    (x) => x.status === 'active' && x.captive?.prisonerId === command.prisonerId,
+  );
+  if (m === undefined) return;
+  const inside = s.groups.find((g) => g.id === m.group)?.inside;
+  if (inside?.kind === 'house') {
+    out.events.push({
+      villageId: inside.villageId,
+      day: s.day,
+      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      body: { kind: 'captive-left', prisonerId: command.prisonerId },
+    });
+  }
+  s.members = s.members.filter((x) => x !== m);
   dropEmpty(s);
 }

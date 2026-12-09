@@ -2646,8 +2646,18 @@ a dobytek – rozhodnutí plánu 10.
   dostane `captive-reconciled` (`applyCaptiveReconciled` – odejde jako prodaný), ves domu
   `captive-settled` se snímkem osoby a domem (`applyCaptiveSettled` – village-people.md, Zajatec
   v domě). Zajatec venku se smíří až první den v domě.
+- **Smrt ve své vsi** (oprava 9. 12. 2026): osoba zajatce žije ve vsi zajatce a jen tam stárne
+  a umírá (village-people.md – Zajatec v domě, Smrt ve své vsi). Výprava cizí vsi nečte – o smrti se
+  dozví záměrem `{ kind: 'captive-out', prisonerId, why: 'died' }` (`CaptiveOutWhy`), který zapíše
+  pošta (`deliverVillageMail` – `captive-died` → `queueCaptiveOut` v `application/captive-out.ts`:
+  výprava hráče vsi věznitele `activeIn`, jen vede-li zajatce podle bodu, takt rána dne smrti nejdřív
+  za bodem) pod jménem hráče výpravy; z webu nejde a od cizího hráče se zahodí (`stepJourney` jako
+  `adopt`). `captiveOut` (`journey-house.ts`) zajatce odebere (`dropEmpty`), v domě ves domu dostane
+  `captive-left`; neznámý klíč (utekl, smířil se) nic.
 - **Testy** – `war/__tests__/journey-house.test.ts` (méně než 3 dny zůstane, po 3 dnech captive-left
   a předání ze dveří, Stráž u dveří stojí, zaniklá ves neutíká, vcelku = po taktech přes JSON,
   smíření v domě a ne venku, usazení pohana a křesťana, ves zajatce ho ztratí),
   `application/__tests__/step-journeys-fight.test.ts` (Stráž u domu za války uprchlého zajatce
-  dostihne a zajme znovu).
+  dostihne a zajme znovu), `application/__tests__/captive-death.test.ts` (pošta – schránka vsi
+  věznitele a záměr výpravě; zajatce nevede – záměr nejde); smrt zajatce v domě i venku a záměr
+  cizího hráče v `journey-house.test.ts`.

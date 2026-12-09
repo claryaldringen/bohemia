@@ -66,6 +66,27 @@ function rememberLineName(state: VillageState, p: Person): void {
 }
 
 /**
+ * Lidé `dead` zemřeli (mutuje stav): odejdou ze vsi (`removePeople`); kdo z nich byl pryč v zajetí
+ * (`away` druhu `captive` s vsí věznitele), za toho ves pošle zprávu vsi věznitele (`captive-died`
+ * v odchozí schránce – oprava 9. 12. 2026, plán 2026-12-08-captives-forest-herds, Úloha 8): osoba
+ * zajatce žije ve své vsi a jen tady stárne a umírá, věznitel by ho jinak vedl dál.
+ */
+export function removeDead(state: VillageState, day: number, dead: ReadonlySet<number>): void {
+  for (const p of state.people) {
+    const away = p.away;
+    if (!dead.has(p.id) || away?.kind !== 'captive') continue;
+    if (away.hostVillageId === undefined || away.refId === undefined) continue;
+    (state.outbox ??= []).push({
+      villageId: away.hostVillageId,
+      day,
+      ref: `captive-died:${away.refId}`,
+      body: { kind: 'captive-died', prisonerId: away.refId },
+    });
+  }
+  removePeople(state, dead);
+}
+
+/**
  * Lidé odešli ze vsi – zemřeli, nebo se vdali pryč (mutuje stav): jejich manželé ovdověli,
  * a kdo z nich je rodičem někoho žijícího, zůstane v rodokmenu (`ancestors` – id a rodiče). Předci,
  * kteří už nejsou rodičem nikoho žijícího, se zapomenou – rodokmen tak drží jen rodiče a prarodiče
