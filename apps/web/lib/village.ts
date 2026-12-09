@@ -142,7 +142,6 @@ import { panelOptionsOf, type PanelAsk, type PanelOptions } from './panel-option
 import { chroniclePage, type ChronicleAsk, type ChroniclePage } from './chronicle-view';
 import { maskVillageNames } from './mask-village-names';
 import { villageListItem, type VillageListItem } from './village-list';
-import { raidNews, type RaidNewsItem } from './raid-news';
 import { buildVillageView, type VillageView } from './village-view';
 
 // Composition root vsi: dnešní herní den hráče (světové hodiny + jeho posun času), Drizzle
@@ -315,8 +314,6 @@ async function viewOf(
     gameOver: stewarding ? false : status.gameOver,
     lineEnded: !stewarding && status.gameOver ? lineEndView(status.villages) : null,
     villages: await switcherItems(ctx, status, access?.senior?.villageId),
-    // přepadení karavan, o kterých vsi hráče vědí (news.md – Co hráč vidí) – správce je nedostane
-    ...(stewarding ? {} : { raidNews: raidNewsOf(status, ctx.day) }),
     ...(access
       ? { rights: { allowed: [...access.rights.allowed], reason: access.rights.reason } }
       : {}),
@@ -370,24 +367,6 @@ async function viewOf(
 /** Políčko sídla ve světě – odříznuté sídlo v místní mřížce ho nemá (sídlo bez mřížky je střed). */
 function worldCellOf(settlement: Settlement | undefined): GridCell | null {
   return settlement?.worldCell ?? (settlement?.isSeat && !settlement.localCell ? SEAT_CELL : null);
-}
-
-/**
- * Přepadení karavan, o kterých vsi hráče vědí (`raidNews` – news.md, Co hráč vidí): vsi v pořadí
- * přepínače, celé ze stavu, ostatní ze souhrnu.
- */
-function raidNewsOf(
-  status: Awaited<ReturnType<typeof dynastyOfPlayer>>,
-  day: number,
-): RaidNewsItem[] {
-  return raidNews(
-    (status.villages as readonly DynastyVillage[]).map((v) => ({
-      id: v.id,
-      cell: worldCellOf(status.settlements.find((s) => s.id === v.settlementId)),
-      tidings: isFullVillage(v) ? v.state.tidings : v.digest.tidings,
-    })),
-    day,
-  );
 }
 
 /**

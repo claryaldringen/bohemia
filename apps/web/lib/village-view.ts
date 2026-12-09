@@ -132,7 +132,6 @@ import { sceneExpeditions } from './caravan-view';
 import { sceneWalkNet } from './scene-routes';
 
 import type { VillageListItem } from './village-list';
-import type { RaidNewsItem } from './raid-news';
 import type { LineEndView } from './line-end-view';
 
 import {
@@ -574,11 +573,6 @@ export interface VillageViewContext {
   lineEnded?: LineEndView | null;
   /** Všechny vsi hráče pro přepínač; bez nich jen tahle ves. */
   villages?: VillageListItem[];
-  /**
-   * Přepadení karavan, o kterých vsi hráče vědí (`raidNews` – news.md, Co hráč vidí): upozornění
-   * jednou za přepadení; bez údaje žádná (správce cizí vsi, testy).
-   */
-  raidNews?: RaidNewsItem[];
   /** Vlastní vsi na sousedních mapách po směrech – tam se neodchází. */
   ownMaps?: Partial<Record<Direction8, string>>;
   /** Mapa vsi v mřížce světa – mýto hlídek na jejích cestách (`roadTolls`); bez polohy null. */
@@ -879,7 +873,6 @@ export function buildVillageView(
       ...(context.walkNet ? walkNetField(state, landscape, day) : {}),
     },
     chronicle: chronicle(state, name, context.cell),
-    ...(context.raidNews && context.raidNews.length > 0 ? { raidNews: context.raidNews } : {}),
     purchases: purchaseViews(state),
     lastMarriageDay: lastMarriageDay(state),
     manor: manorView(state, day, context.huntRunning ?? false),

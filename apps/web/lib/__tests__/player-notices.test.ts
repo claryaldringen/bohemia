@@ -165,6 +165,23 @@ describe('playerNoticeLine', () => {
     expect(noticePanel('patrol-stopped')).toBeNull();
   });
 
+  it('přepadení karavany – ves a místo od ní, varování, panel žádný (news.md – Co hráč vidí)', () => {
+    const raid = (payload: Record<string, unknown>): ReturnType<typeof playerNoticeLine> =>
+      playerNoticeLine(notice({ kind: 'caravan-raid', payload }));
+    const payload = { villageId: 'v-1', name: 'Lipnice', cell: { x: 7, y: 10 }, day: 380 };
+    expect(raid({ ...payload, home: { x: 10, y: 10 } })).toMatchObject({
+      tone: 'warn',
+      text: 'Lipnice: přepadení karavany – 3 mapy na západ.',
+    });
+    expect(raid({ ...payload, home: { x: 7, y: 10 } }).text).toBe(
+      'Lipnice: přepadení karavany – na mapě vsi.',
+    );
+    // odříznutá ves bez polohy ve světě – bez místa
+    expect(raid(payload).text).toBe('Lipnice: přepadení karavany.');
+    expect(raid({ cell: { x: 7, y: 10 } }).text).toBe('Přepadení karavany.');
+    expect(noticePanel('caravan-raid')).toBeNull();
+  });
+
   it('x, panel války', () => {
     const alert = notice({ kind: 'foreign-army', payload: { villageId: 'v-1', name: 'Kněžice' } });
     expect(playerNoticeLine(alert).text).toBe('Cizí vojsko u vsi Kněžice!');

@@ -21,6 +21,7 @@ import {
 import type { DiscoveryYears } from '../domain/world/discoveries';
 import { needsDiscoveries } from '../domain/village/core/discoveries';
 import { heldDay } from './village-holds';
+import { announceHeardRaids } from './raid-notices';
 import type { Pause, VillageRecord, VillageRepository, VillageResult } from './villages';
 
 /** Kolikrát se akce zkusí znovu, když ves mezitím uložil jiný požadavek. */
@@ -146,6 +147,8 @@ async function advancedWithYearLog(
  * tažení, se dopočítá nejvýš do meze bariéry (`villages.holds` – village-holds.ts; ves dál už
  * spočítaná počká) a akce `change` dostane ves k tomu dni. Před dopočtem přes den obnovy okolí
  * zapíše do schránky snímek sousedních vsí (`villages.nearby` – nearby.ts) a pokus zopakuje.
+ * Přepadení karavany, o kterém ves při dopočtu poprvé uslyšela, zapíše před uložením držiteli do
+ * Upozornění (`villages.raidNotices` – raid-notices.ts).
  */
 export async function updateVillage(
   villages: VillageRepository,
@@ -249,6 +252,12 @@ export async function updateVillage(
     const untouched =
       changed.state === migrated && migrated === record.state && next === changed.state;
     if (next === record.state || untouched) return { ok: true, village: record };
+    // ves poprvé uslyšela o přepadení karavany – trvalé upozornění držiteli (raid-notices.ts);
+    // před uložením: pokus po konfliktu verze ho zopakuje a `ref` nic nezdvojí, upozornění se
+    // neztratí ani při pádu mezi uložením a zápisem
+    if (villages.raidNotices) {
+      await announceHeardRaids(villages.raidNotices, record, record.state, next);
+    }
     const saved: VillageRecord | null = await villages.save(
       villageId,
       next,

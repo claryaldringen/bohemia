@@ -152,5 +152,7 @@ export function cachedVillages(inner: VillageRepository): VillageRepository {
     ...(inner.holds ? { holds: inner.holds } : {}),
     // okolí vsi (nearby.ts) zapisuje do schránky – jde přímo do úložiště jako ona
     ...(inner.nearby ? { nearby: inner.nearby } : {}),
+    // upozornění o přepadení karavany (raid-notices.ts) – zápis do upozornění hráče, paměť nic
+    ...(inner.raidNotices ? { raidNotices: inner.raidNotices } : {}),
   };
 }

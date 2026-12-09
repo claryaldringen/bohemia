@@ -115,6 +115,7 @@ export * from './journeys';
 export * from './patrols';
 export * from './knowledge';
 export * from './known-map';
+export * from './raid-notices';
 export * from './journey-war';
 export * from './fight-delivery';
 export * from './unit-adoption';

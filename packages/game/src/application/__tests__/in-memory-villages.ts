@@ -14,6 +14,7 @@ import type {
 } from '../villages';
 import { InMemoryVillageInbox } from './in-memory-inbox';
 import type { VillageHolds } from '../village-holds';
+import type { RaidNotices } from '../raid-notices';
 import { nearbyRefresh, type NearbyDeps, type NearbyRefresh } from '../nearby';
 
 /**
@@ -48,6 +49,8 @@ export class InMemoryVillages implements VillageRepository {
    */
   readonly holdLimits = new Map<string, number>();
   holds?: VillageHolds;
+  /** Upozornění o přepadení karavany (raid-notices.ts) – test je zapne; bez nich se nepíší. */
+  raidNotices?: RaidNotices;
   /**
    * Sídla v archivu (Začít znovu) – `archivedOf` podle nich; test je doplní, nebo sem dá množinu
    * `InMemorySettlements.archived`.

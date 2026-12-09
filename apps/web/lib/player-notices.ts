@@ -6,6 +6,7 @@ import {
 } from '@bohemia/game';
 import { formatGameDate } from './game-date';
 import { LEVY_UNITS } from './levy-labels';
+import { raidWhere } from './raid-news';
 import type { NoticeLine } from '@/components/game/hud/NoticeLines';
 
 // Upozornění mezi hráči (`docs/code/world.md` – Upozornění mezi hráči): server je drží v tabulce
@@ -70,6 +71,8 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     // výprava (expeditions.md) – panel výpravy zatím není
     case 'journey-returned':
     case 'patrol-stopped':
+    // zpráva o přepadení karavany – žádný panel (místo ukáže mapa světa)
+    case 'caravan-raid':
       return null;
   }
 }
@@ -135,6 +138,13 @@ export function accusativeOf(name: string): string {
 
 function stringOf(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
+}
+
+/** Políčko mřížky světa z payloadu (`{ x, y }` celá čísla); jinak null. */
+function cellOf(value: unknown): { x: number; y: number } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { x, y } = value as { x?: unknown; y?: unknown };
+  return Number.isInteger(x) && Number.isInteger(y) ? { x: x as number, y: y as number } : null;
 }
 
 /** Věta o rozsudku pána podle druhu a strany sporu (obžalovaný / žalobce). */
@@ -341,6 +351,14 @@ function textOf(n: PlayerNotice): string {
     }
     case 'christianity-known':
       return 'Rod se dozvěděl o novém Bohu.';
+    case 'caravan-raid': {
+      // news.md – Co hráč vidí: ves, kam zpráva došla první, a místo od ní („3 mapy na západ“);
+      // jméno vsi vždy – upozornění rodu nezná, na kterou ves se hráč dívá (návrh Clauda)
+      const cell = cellOf(n.payload.cell);
+      const where = cell === null ? '' : raidWhere(cellOf(n.payload.home), cell);
+      const name = stringOf(n.payload.name);
+      return name === null ? `Přepadení karavany${where}.` : `${name}: přepadení karavany${where}.`;
+    }
     case 'player-succession': {
       const dead = stringOf(n.payload.deadName) ?? 'Tvůj muž';
       const next = stringOf(n.payload.newName);
@@ -359,7 +377,9 @@ export function playerNoticeText(n: PlayerNotice): string {
  * kladná id z čítače v `useNoticeLines` (`village-game/`), takže se obě řady nikdy nesrazí.
  */
 export function playerNoticeLine(n: PlayerNotice): NoticeLine {
-  return { id: -n.id, kind: n.kind, tone: 'info', text: textOf(n) };
+  // přepadení karavany je varování jako upozornění vsi (Martin 8. 12. 2026: „musí se řešit“)
+  const tone = n.kind === 'caravan-raid' ? 'warn' : 'info';
+  return { id: -n.id, kind: n.kind, tone, text: textOf(n) };
 }
 
 /**

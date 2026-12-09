@@ -120,9 +120,9 @@ Jako v 0 A.D. – bez průvodce a vysvětlování.
   (návrh Clauda).
 - **Přepadení**: zápis do kroniky vsi „Kupci vyprávějí o přepadení karavany – 3 mapy na západ“
   (návrh Clauda); hráč vsi, kam zpráva dorazí, dostane **upozornění** (Martin 8. 12. 2026: „Chci
-  upozornění - to že někdo přepadl karavanu je důležitá věc, která se musí řešit“) – jednou za
-  přepadení na hráče, v první jeho vsi, kam zpráva dojde (návrh Clauda): „Přepadení karavany – 3 mapy
-  na západ“, z jiné jeho vsi „Lipnice: přepadení karavany – …“; značka na mapě světa, dokud zpráva
+  upozornění - to že někdo přepadl karavanu je důležitá věc, která se musí řešit“) – trvalé
+  v Upozorněních, jednou za přepadení na hráče, z první jeho vsi, kam zpráva dojde (návrh Clauda):
+  „Lipnice: přepadení karavany – 3 mapy na západ.“; značka na mapě světa, dokud zpráva
   platí (návrh Clauda) – mapa světa je zatím jen pro vývojový režim ([popis
   světa](world-description.md) – Rozhodnutí plánu 14), hráč má kroniku a upozornění.
 - **Mor**: jako dnes – jen zpráva přichází s lidmi.
@@ -193,10 +193,11 @@ Z [plánu zpráv](../superpowers/plans/2026-12-08-news.md) a z implementace – 
 6. **Kde přepadení bylo** – kronika a upozornění říkají směr od vsi v osmi stranách světa a počet
    map (jako cesta uprchlého kupce – i šikmo je to jedna mapa): „3 mapy na západ“; na mapě vsi „na
    mapě vsi“; odříznutá ves bez místa.
-7. **Upozornění** – krátký mizející řádek nahoře jako zpráva o moru nebo zapálený dům (rozhraní
-   jako v 0 A.D.), zápis zůstává v kronice. Ves, kam zpráva došla první, je ta, která ji poznala
-   nejdřív (při shodě dne dřívější ves v přepínači); když ji pak uslyší další vsi hráče, upozornění
-   už nepřijde.
+7. **Upozornění** – trvalé v panelu Upozornění (jako opověď války nebo odvody) a řádek nahoře, když
+   přijde; zápis zůstává i v kronice. Mizející řádek vsi nestačil – hráč, který nebyl ve hře, by
+   o přepadení nevěděl, a to se musí řešit (Martin 8. 12. 2026). Ves, kam zpráva došla první, je ta,
+   která ji poznala nejdřív; když ji pak uslyší další vsi hráče, upozornění už nepřijde. Text vždy
+   se jménem vsi – „Lipnice: přepadení karavany – 3 mapy na západ.“ (místo je od té vsi).
 8. **Značka na mapě světa** – ikona kupců v červeném kruhu, popisek s dnem přepadení; přepadení ze
    zpráv všech vsí rodu, jen platná (rok). Mapa světa je zatím jen pro vývojový režim.
 

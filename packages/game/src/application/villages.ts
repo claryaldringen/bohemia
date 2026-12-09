@@ -8,6 +8,7 @@ import type {
 } from '../domain/village';
 import type { VillageInbox } from './inbox';
 import type { NearbyRefresh } from './nearby';
+import type { RaidNotices } from './raid-notices';
 import type { DiscoveryYears } from '../domain/world/discoveries';
 
 /** Uložená ves – stav simulace s verzí pro optimistické zamykání. */
@@ -166,6 +167,12 @@ export interface VillageRepository {
    * nezapisuje.
    */
   readonly nearby?: NearbyRefresh;
+  /**
+   * Upozornění o přepadení karavany (raid-notices.ts – news.md, Co hráč vidí) – dopočet
+   * (`updateVillage`) zapíše držiteli vsi trvalé upozornění, když ves poprvé uslyší o přepadení.
+   * Chybí (testy jádra, kalibrace) – upozornění se nepíší.
+   */
+  readonly raidNotices?: RaidNotices;
 }
 
 /**

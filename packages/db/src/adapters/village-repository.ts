@@ -16,6 +16,7 @@ import {
 } from '@bohemia/game';
 import type { Database } from '../client';
 import { createInboxRepository } from './inbox-repository';
+import { createNoticeRepository } from './notice-repository';
 import { createSettlementRepository } from './settlement-repository';
 import { createVillageHolds } from './village-holds';
 import { encodeVillageState, type EncodedVillageState } from './village-state-codec';
@@ -149,7 +150,8 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
  * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky ciziny odříznutého nováčka
  * (`discoveriesOf`), seed nákaz s políčkem mapy (`contagionOf`) a řeky kostry k sousedům v okolí vsi;
  * den prvního kroku světa karavan (`caravanStartDay`) z `caravan_world`
- * (`nearbyRefresh`) – povinný na všech místech, kde se úložiště zakládá.
+ * (`nearbyRefresh`) – povinný na všech místech, kde se úložiště zakládá. Upozornění o přepadení
+ * karavany (`raidNotices`) zapisuje do `player_notice`.
  */
 export function createVillageRepository(db: Database, worldSeed: number): VillageRepository {
   // Hledání podle klíče založení jde přes unikátní index `village_origin_uq` (sloupec `origin`).
@@ -164,6 +166,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
   };
   // schránka vsí nad tabulkou `village_inbox` (docs/code/world.md – Schránka vsi)
   const inbox = createInboxRepository(db);
+  const settlements = createSettlementRepository(db);
   const repository: VillageRepository = {
     inbox,
     // bariéra ves × tažení (village-holds.ts) – dopočet vsi nepředběhne tažení u ní
@@ -180,8 +183,12 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
         stampsOfVillages: (ids) => repository.stampsOfVillages(ids),
         digestsOf: (ids) => repository.digestsOf(ids),
       },
-      settlements: createSettlementRepository(db),
+      settlements,
     }),
+    // upozornění o přepadení karavany (raid-notices.ts) – dopočet vsi je zapíše držiteli, když ves
+    // poprvé uslyší o přepadení; každé úložiště v DB ho má, ať upozornění dostane i hráč, jehož
+    // ves dopočítal worker
+    raidNotices: { settlements, notices: createNoticeRepository(db) },
 
     async find(villageId): Promise<VillageRecord | null> {
       // id vsi přichází i zvenku (cookie, vstup akce) – jiný řetězec než UUID by dotaz shodil

@@ -100,6 +100,12 @@ export type PlayerNoticeKind =
    */
   | 'christianity-known'
   /**
+   * Ves hráče poprvé uslyšela o přepadení karavany (news.md – Co hráč vidí; Martin 8. 12. 2026:
+   * „Chci upozornění“; `announceHeardRaids`) – jednou za přepadení na hráče, payload `{ villageId,
+   * name, cell, day, home? }` (ves, kam zpráva došla první, políčko a den přepadení, políčko vsi).
+   */
+  | 'caravan-raid'
+  /**
    * Tažení (`stepCampaigns`): `campaign-returned` – vojsko se vrátilo domů, payload
    * `{ campaignId, reason }` (`CampaignReturnReason`). Výjezd vojvody (`stepJourney`):
    * `journey-returned` – vojvoda se vrátil domů, payload `{ journeyId, leader }` (jméno vojvody);

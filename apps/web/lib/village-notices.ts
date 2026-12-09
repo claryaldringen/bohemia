@@ -159,12 +159,6 @@ export type NoticeKind =
   | 'bridge-cut'
   /** Nepřítel zapálil stavbu vsi (groups.md – Rozhodnutí Martina 31–35). */
   | 'arson'
-  /**
-   * Zpráva o přepadení karavany (news.md – Co hráč vidí; Martin 8. 12. 2026: „Chci upozornění“) –
-   * jednou za přepadení na hráče, v jeho vsi, kam zpráva došla první; z jiné vsi se jménem vsi.
-   */
-  | 'caravan-raid'
-  | 'other-caravan-raid'
   /** Upozornění z jiné vsi hráče (migration.md – Víc vsí jednoho hráče). */
   | 'other-rationing'
   | 'other-hungry'
@@ -389,37 +383,7 @@ export function newNotices(previous: VillageView | null, next: VillageView): Vil
   if (previous === null || previous.id !== next.id) {
     return villageNotices(next).filter((n) => FIRST_LOOK_NOTICES.has(n.kind));
   }
-  return [
-    ...ownNotices(previous, next),
-    ...otherVillageNotices(previous, next),
-    ...raidNotices(previous, next),
-  ];
-}
-
-/**
- * Zpráva o přepadení karavany (news.md – Co hráč vidí; Martin 8. 12. 2026: „Chci upozornění - to že
- * někdo přepadl karavanu je důležitá věc, která se musí řešit“): přepadení, které mezi pohledy
- * přibylo do `raidNews` (vsi hráče o něm vědí) – jednou za přepadení na hráče (`raidNews` drží
- * každé jednou), v jeho vsi, kam zpráva došla první (návrh Clauda): zobrazená ves „Přepadení
- * karavany – 3 mapy na západ“, jiná ves se jménem.
- */
-function raidNotices(previous: VillageView, next: VillageView): VillageNotice[] {
-  const known = new Set((previous.raidNews ?? []).map((r) => r.key));
-  const notices: VillageNotice[] = [];
-  for (const raid of next.raidNews ?? []) {
-    if (known.has(raid.key)) continue;
-    if (raid.villageId === next.id) {
-      notices.push({ kind: 'caravan-raid', tone: 'warn', text: `Přepadení karavany${raid.where}` });
-      continue;
-    }
-    const village = next.villages.find((v) => v.id === raid.villageId);
-    notices.push({
-      kind: 'other-caravan-raid',
-      tone: 'warn',
-      text: `${village?.name ?? 'Ves'}: přepadení karavany${raid.where}`,
-    });
-  }
-  return notices;
+  return [...ownNotices(previous, next), ...otherVillageNotices(previous, next)];
 }
 
 /** Humno z jiné vsi – krátký řádek se jménem vsi (production-chains.md – Humno). */

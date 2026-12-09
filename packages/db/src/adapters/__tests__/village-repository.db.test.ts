@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import {
   CURRENT_LAYER_VERSIONS,
   advanceVillage,
+  announceHeardRaids,
   contagionSeed,
   dayIndexOf,
   discoveryYearsAt,
@@ -706,6 +707,25 @@ describe('createVillageRepository', () => {
     await villageOnMap(1, 'Budeč', state());
     await db.execute(sql`DELETE FROM "user" WHERE id = 'hrac-1'`);
     expect(await db.select().from(schema.village)).toHaveLength(0);
+  });
+
+  it('raidNotices: přepadení, o kterém ves poprvé uslyšela, jde držiteli do upozornění jednou', async () => {
+    // news.md – Co hráč vidí (Martin 8. 12. 2026: „Chci upozornění“) – port zakládá adaptér, ať
+    // upozornění zapíše i dopočet workeru
+    const record = await villageOnMap(2, 'Budeč', state());
+    const fact = { kind: 'raid' as const, cell: { x: -1, y: 0 }, day: DAY - 2 };
+    const heard: VillageState = { ...record.state, tidings: [{ fact, since: DAY + 1 }] };
+    await announceHeardRaids(villages.raidNotices!, record, record.state, heard);
+    // další dopočet (jiná ves téhož hráče, pokus po konfliktu verze) – týž `ref`, nic nového
+    await announceHeardRaids(villages.raidNotices!, record, record.state, heard);
+    const rows = await db.select().from(schema.playerNotice);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      playerId: 'hrac-1',
+      kind: 'caravan-raid',
+      gameDay: DAY + 1,
+      payload: { villageId: record.id, name: 'Budeč', cell: { x: -1, y: 0 }, home: { x: 2, y: 0 } },
+    });
   });
 
   describe('deník vsí', () => {

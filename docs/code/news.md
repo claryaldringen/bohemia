@@ -217,8 +217,8 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
   karavany se dojede a jede se dál podle nového plánu); bez cesty se otočí a vyjede jinou branou
   (`turnAway` – jako před mýtem; `replan`). Zpráva starší než rok se neobjíždí.
 - **Upozornění** (otázka 2 – Martin 8. 12. 2026: ano): příjem zprávy (`hearTidings`) zapíše do
-  kroniky `tiding` s přepadením a zdrojem (`refugee`, `traces`, `merchants`…); upozornění hráče
-  (jednou za přepadení na hráče, v první jeho vsi – návrh Clauda) a značka na mapě – Rozhraní.
+  kroniky `tiding` s přepadením a zdrojem (`refugee`, `traces`, `merchants`…); trvalé upozornění
+  hráče (jednou za přepadení na hráče, z první jeho vsi – návrh Clauda) a značka na mapě – Rozhraní.
 - Testy: `application/__tests__/caravan-raids.test.ts` (nejbližší ves a los, cesta uprchlíka, stopy
   a jejich rok, stopy a příchod uprchlíka v kroku, přepadení na mapě vsi, Odvést – jen stopy,
   chycený uprchlík, krok po dnech = naráz a opakovaný krok, karavana se vyhne a po roce ne,
@@ -234,7 +234,8 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
 ## Rozhraní
 
 news.md – Co hráč vidí (plán zpráv – Úloha 8). Jádro: `heardRaids` (`domain/world/tidings.ts`),
-use-case `knownRaidsOf` (`application/known-map.ts`), web `apps/web/lib/raid-news.ts`.
+use-casy `knownRaidsOf` (`application/known-map.ts`) a `announceHeardRaids`
+(`application/raid-notices.ts`), web `apps/web/lib/raid-news.ts` a `lib/player-notices.ts`.
 
 - **Kde to bylo** (`raidWhere`, `cellDirection`): od políčka vsi ve světě k políčku přepadení –
   osm stran (sever +y; šikmo, když je kratší složka aspoň tan 22,5° delší) a mapy Čebyševovou
@@ -248,24 +249,35 @@ cell)` v `chronicleForPlayer`). Bez `cell` bez místa jako dřív.
 - **Přepadení, o kterých hráč ví** (`heardRaids(villages, den)`): ze zpráv všech vsí hráče každé
   jednou, s vsí, kam zpráva došla první (nejmenší `since`, při shodě dřívější ves v pořadí přepínače
   – návrh Clauda); jen platná (`TIDINGS.raidDays`) a se `since ≤ den`.
-- **Upozornění** (Martin 8. 12. 2026: „Chci upozornění“): pohled nese `VillageView.raidNews`
-  (`RaidNewsItem` – klíč, ves, kam zpráva došla první, a místo od ní; `raidNewsOf` v `lib/village.ts`
-  z celých vsí a souhrnů `VillageDigest.tidings`, správce cizí vsi ho nedostane). `newNotices`
-  (`raidNotices` v `lib/village-notices.ts`) ohlásí přepadení, které mezi dvěma pohledy přibylo –
-  zobrazená ves „Přepadení karavany – 3 mapy na západ“ (`caravan-raid`), jiná ves hráče „Lipnice:
-  přepadení karavany – …“ (`other-caravan-raid`). Každé přepadení je v `raidNews` jednou za hráče,
-  takže ho neohlásí ani další ves, kam zpráva dojde; první načtení a přepnutí vsi jako ostatní
-  upozornění (bez něj). Řádek mizí jako ostatní upozornění vsi, zápis zůstává v kronice.
+- **Upozornění** (Martin 8. 12. 2026: „Chci upozornění - to že někdo přepadl karavanu je důležitá
+  věc, která se musí řešit“) – trvalé v panelu Upozornění (`player_notice`), ne mizející řádek vsi:
+  dopočet vsi (`updateVillage`) před uložením porovná zprávy uloženého a nového stavu
+  (`newlyHeardRaids` – přepadení, o kterých ves dřív nevěděla) a pošle držiteli sídla
+  (`Settlement.ownerId`) upozornění `caravan-raid` (`announceHeardRaids`) – payload `{ villageId,
+name, cell, day, home? }` (ves, políčko a den přepadení, políčko vsi jako `worldCellOf`; odříznutá
+  ves bez `home`), herní den = `since` (kdy zprávu ves poznala). `ref`
+  `caravan-raid:<x>,<y>:<den přepadení>` – jednou za přepadení na hráče: další ves téhož hráče,
+  další den ani pokus po konfliktu verze nic nezdvojí; ves, kam zpráva došla první, je ta, jejíž
+  dopočet ji první zapsal (návrh Clauda – s workerem den po dni totéž). Port
+  `VillageRepository.raidNotices` (`RaidNotices` – `settlements.find`, `notices.post`) zakládá DB
+  adaptér (`createVillageRepository`), paměť vsí (`cachedVillages`) ho předá – píše ho web i worker,
+  takže na hráče, který nebyl ve hře, upozornění čeká nepřečtené. Bez portu (testy jádra,
+  kalibrace) nic. Správce cizí vsi upozornění nedostane (jen držitel).
+- **Text upozornění** (`playerNoticeText` / `playerNoticeLine` v `lib/player-notices.ts`): „Lipnice:
+  přepadení karavany – 3 mapy na západ.“ (`raidWhere` z `home` a `cell`; bez `home` bez místa) –
+  jméno vsi vždy, upozornění rodu neví, na kterou ves se hráč dívá (návrh Clauda); řádek nahoře má
+  tón varování (`warn`), panel žádný (`noticePanel` null).
 - **Mapa světa** (jen vývojový režim – world-description.md, Rozhodnutí plánu 14; docs/code/world.md
   – Mapa světa): `knownRaidsOf(deps, { houseId, day })` – platná přepadení ze zpráv vsí hráče rodu
   (souhrny `digestsOf`, ves bez souhrnu celá; rod bez hráče nic); stránka `/game/world-map` je
   předá `WorldMapSvg` (`raids`) – vrstva „Přepadení“, ikona kupců (`icons/resources/merchants.png`)
   v červeném kruhu nad políčkem s popiskem `Tooltip` „Přepadení karavany – <den>“.
 - Testy: `domain/world/__tests__/tidings.test.ts` (`heardRaids` – první ves, shoda dne, zastaralé),
-  `application/__tests__/known-map.test.ts` (`knownRaidsOf`), `apps/web/lib/__tests__/raid-news.test.ts`
-  (směr, místo, text kroniky, `raidNews`), `village-notices.test.ts` (upozornění jednou za
-  přepadení, z jiné vsi, první načtení), e2e `world-description.spec.ts` (kronika se směrem, ikona
-  na mapě světa s popiskem, vrstva).
+  `application/__tests__/known-map.test.ts` (`knownRaidsOf`), `application/__tests__/raid-notices.test.ts`
+  (první slyšení jedno upozornění, další den a jiná ves téhož hráče nic, dva hráči každý jedno, bez
+  portu nic, hráč offline – krok workeru `advanceWorldStep`), `apps/web/lib/__tests__/raid-news.test.ts`
+  (směr, místo, text kroniky), `player-notices.test.ts` (text upozornění, tón, panel), e2e
+  `world-description.spec.ts` (kronika se směrem, ikona na mapě světa s popiskem, vrstva).
 
 ## Pošta
 

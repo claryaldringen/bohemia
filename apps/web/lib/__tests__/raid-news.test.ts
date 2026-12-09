@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ChronicleEvent, Tiding } from '@bohemia/game';
-import { cellDirection, raidNews, raidWhere } from '../raid-news';
+import type { ChronicleEvent } from '@bohemia/game';
+import { cellDirection, raidWhere } from '../raid-news';
 import { chronicleText } from '../village-view-chronicle';
 
 // Přepadení karavany v rozhraní (news.md – Co hráč vidí; plán zpráv – Úloha 8).
@@ -48,23 +48,5 @@ describe('kronika přepadení se směrem', () => {
 
   it('bez polohy vsi jako dřív', () => {
     expect(chronicleText(told('merchants'), 'Lhota')).toBe('Kupci vyprávějí o přepadení karavany.');
-  });
-});
-
-describe('přepadení, o kterých hráč ví – pro upozornění', () => {
-  const raid = (since: number): Tiding => ({
-    fact: { kind: 'raid', cell: { x: 7, y: 5 }, day: 380 },
-    since,
-  });
-
-  it('jednou za přepadení – ves, kam zpráva došla první, a místo od ní', () => {
-    const news = raidNews(
-      [
-        { id: 'a', cell: HOME, tidings: [raid(395)] },
-        { id: 'b', cell: { x: 7, y: 8 }, tidings: [raid(390)] },
-      ],
-      400,
-    );
-    expect(news).toEqual([{ key: 'raid:7,5:380', villageId: 'b', where: ' – 3 mapy na jih' }]);
   });
 });
