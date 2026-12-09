@@ -453,4 +453,46 @@ describe('stepJourneys – cizí stádo bez pasáka (plán 2026-12-08-captives-f
     const herder = j2.members.find((m) => m.group === j2.animals![0]!.group);
     expect(herder?.ref.villageId).toBe('brod');
   });
+
+  it('stádo bez pasáka na cestě domů jde kolem lidí Brodu – nárok i předání jednou', async () => {
+    const s = await setup({ guard: true });
+    s.deps.fightDelivery = {
+      ...s.deps.fightDelivery!,
+      adoption: { journeys: s.journeys, world, journeyStart: () => Promise.resolve(null) },
+    };
+    // výprava j1 (Lhota, x = 5): 6 ovcí bez pasáka jde od x = 130 domů – kolem lidí Brodu (j2 u x = 85)
+    const j1 = await stored(s, 'j1');
+    const id = j1.nextId;
+    j1.parties.push({ id, phase: 'returning', arrivedTick: null });
+    j1.groups.push({
+      ...j1.groups[0]!,
+      id: id + 1,
+      party: id,
+      pos: { x: 130, z: 5 },
+      goal: { cell: CELL, pos: { x: 5, z: 5 } },
+      route: [],
+      leg: null,
+      arrived: false,
+    });
+    j1.animals = Array.from({ length: 6 }, (_, i) => ({
+      id: id + 2 + i,
+      species: 'sheep' as const,
+      villageId: 'lhota',
+      group: id + 1,
+    }));
+    j1.nextId = id + 8;
+    s.journeys.rows.get('j1')!.state = JSON.stringify(j1);
+
+    await rounds(s.deps, LAUNCH + 1, LAUNCH + 240);
+    const kinds = s.journeys.intents.map((i) => [i.journeyId, i.byPlayer, i.body.kind]);
+    expect(kinds.filter(([, , k]) => k === 'herd-claim')).toEqual([['j1', 'pa', 'herd-claim']]);
+    expect(kinds.filter(([, , k]) => k === 'adopt')).toEqual([['j2', 'pb', 'adopt']]);
+    expect((await stored(s, 'j1')).animals ?? []).toEqual([]);
+    const j2 = await stored(s, 'j2');
+    expect(j2.animals?.map((a) => [a.species, a.villageId])).toEqual(
+      Array.from({ length: 6 }, () => ['sheep', 'brod']),
+    );
+    const herder = j2.members.find((m) => m.group === j2.animals![0]!.group);
+    expect(herder?.ref.villageId).toBe('brod');
+  });
 });

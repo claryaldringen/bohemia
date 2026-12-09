@@ -823,9 +823,18 @@ stáda nárok přijme, je-li stádo pořád bez pasáka, stojí venku, nejde dom
 místa (`giveHerd`). Záměr nepotřebuje výjimku v `accepted` – doručení (`queueFightCommand`) ho zapisuje
 za hráče výpravy stáda, `journeyTick` ho přijme jen od něj (jako `adopt`). Nárok posílá hlouček
 s pasákem, který stojí venku (`claimStrayHerds` po `animalsTick`), jednou na stádo
-(`JourneyState.herdClaims`). Fakta `strayHerdsIn` nesou jen stáda, která stojí – stádo na cestě domů
-si cizí nevezme (poloha jdoucího stáda je v bodu jeho výpravy až `CHECKPOINT_TICKS` stará; vlastní
-člověk si ho dál vezme – návrh Clauda, groups.md – rozhodnutí plánu 19). Adaptér faktů je
+(`JourneyState.herdClaims`). ~~Fakta `strayHerdsIn` nesou jen stáda, která stojí – stádo na cestě
+domů si cizí nevezme (poloha jdoucího stáda je v bodu jeho výpravy až `CHECKPOINT_TICKS` stará).~~
+**Omezení na stojící stáda je pryč** (oprava 9. 12. 2026 – byla to berlička kódu: groups.md, řádky
+47–49 a 54 – stádo bez pasáka si vezme kdokoli, kdo k němu přijde, i když jde domů). Úvaha
+o zastaralé poloze neplatila: jdoucí hlouček mění polohu, takže se bod jeho výpravy ukládá každé kolo
+(`playerSeesChange`) – stejně čerstvá je poloha jdoucí skupiny, kterou napadá jiná výprava
+(`presencesIn`). Fakta nesou i stádo na cestě domů a takt bodu (`StrayHerd.tick`), nárok ho nese dál
+(`HerdClaim.tick`) a výprava stáda ověří vzdálenost k místu nároku v tom taktu – polohu spočte ze
+své cesty (`groupPosAt` v `journey.ts`, stejný výpočet jako `groupSetOut` pro scénu: zpět po úseku
+o kroky skupiny). Nárok i ověření tak posuzují totéž místo a nárok na kraji `herderM` se neztratí,
+i když se stádo mezitím posunulo; předání je na tom místě. Bez nových čísel; starší záměr bez `tick`
+– poloha stáda teď. Adaptér faktů je
 `herdsOnCell` v `application/party-presence.ts` nad `JourneyRepository.onCell` a `checkpoint`
 (jako `partiesOnCell` – v `packages/db` není nový dotaz, test je v `journey-repository.db.test.ts`);
 `application/journey-world.ts` neexistuje – svět skládá `computeWithLoads` (`LoadingDeps.herds`,

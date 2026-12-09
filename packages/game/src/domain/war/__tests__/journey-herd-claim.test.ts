@@ -6,22 +6,27 @@ import type { CampaignWorld, FightCommand, UnitAdoption } from '../campaign-type
 import { addAnimals, herdOf, isStray } from '../journey-animals';
 import { strayHerdsIn } from '../journey-herd-claim';
 import { newJourney, stepJourney } from '../journey';
-import type { HerdClaim, JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';
+import type {
+  HerdClaim,
+  JourneyCommand,
+  JourneyGroup,
+  JourneyIntent,
+  JourneyState,
+} from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
-import { HERDS } from '../rules-war';
-import { hoursPerTick, msOfTick } from '../ticks';
+import { msOfTick } from '../ticks';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
 
 // Cizí stádo bez pasáka (plán 2026-12-08-captives-forest-herds – Úloha 14; groups.md, řádky 49
 // a 54): člověk jiné výpravy, který u stáda bez pasáka stojí, si ho vezme – výprava stáda dostane
 // nárok (`herd-claim`), v příštím taktu kusy odebere a předá jeho výpravě (`adopt` s `animals`).
+// I stádo, které po 3 dnech jde samo domů – poloha v taktu faktů podle cesty stáda.
 
 const CELL = { x: 0, y: 0 };
 const LHOTA = { villageId: 'lhota', name: 'Lhota', cell: CELL, pos: { x: 5, z: 5 } };
 const BROD = { villageId: 'brod', name: 'Brod', cell: CELL, pos: { x: -300, z: 5 } };
 const FIELD: Pos = { x: 205, z: 5 };
 const BY_FIELD: Pos = { x: 208, z: 5 };
-const HOME_TICKS = Math.round((HERDS.strayHomeDays * 24) / hoursPerTick(clock));
 
 const man = (id: number): Person => kin({ id, age: 30, sex: 'male' }, SUMMER);
 
@@ -152,6 +157,24 @@ function herdLeftNearby(): JourneyState {
 
 const strayGroup = (s: JourneyState): number => s.groups.find((g) => isStray(s, g))!.id;
 
+/** Hlouček stáda bez pasáka, které jde domů. */
+const walkingGroup = (s: JourneyState): JourneyGroup =>
+  s.groups.find((g) => isStray(s, g) && g.goal !== null)!;
+
+/**
+ * Výprava A, jejíž lidé stojí o 50 m dál (`herdLeftNearby`) a jejíž stádo bez pasáka po 3 dnech
+ * vyrazilo domů do Lhoty a je u x = `x` (louka je u x = 205, Lhota u x = 5).
+ */
+function herdWalking(x = 185): JourneyState {
+  const a = herdLeftNearby();
+  return run(
+    a,
+    [],
+    worldOf(),
+    (s) => !s.groups.some((g) => isStray(s, g) && g.goal !== null && g.pos.x <= x),
+  ).state;
+}
+
 /** Muž 1 Brodu (výprava B, p2) dojde ke stádu na louce a stojí u něj. */
 function claimant(herds: JourneyState, to: Pos = BY_FIELD): Run {
   const b = journey('j2', 'p2', BROD, [1]);
@@ -173,12 +196,27 @@ describe('Cizí stádo bez pasáka (Úloha 14)', () => {
   it('fakta: stádo bez pasáka na mapě vidět je, stádo s pasákem ne', () => {
     const left = herdLeft();
     expect(strayHerdsIn(left, CELL)).toEqual([
-      { journeyId: 'j1', group: strayGroup(left), cell: CELL, pos: FIELD, animals: 6 },
+      {
+        journeyId: 'j1',
+        group: strayGroup(left),
+        cell: CELL,
+        pos: FIELD,
+        animals: 6,
+        tick: left.tick,
+      },
     ]);
     expect(strayHerdsIn(left, { x: 1, y: 0 })).toEqual([]);
     const herded = journey('j1', 'p1', LHOTA, [1]);
     addAnimals(herded, 'lhota', { sheep: 2 }, 0);
     expect(strayHerdsIn(herded, CELL)).toEqual([]);
+  });
+
+  it('fakta: stádo bez pasáka na cestě domů vidět je – kde je v taktu bodu', () => {
+    const w = herdWalking();
+    const g = walkingGroup(w);
+    expect(strayHerdsIn(w, CELL)).toEqual([
+      { journeyId: 'j1', group: g.id, cell: CELL, pos: g.pos, animals: 6, tick: w.tick },
+    ]);
   });
 
   it('člověk výpravy B dojde ke stádu A → A dostane herd-claim, v příštím taktu předá kusy B', () => {
@@ -192,6 +230,7 @@ describe('Cizí stádo bez pasáka (Úloha 14)', () => {
         body: {
           kind: 'herd-claim',
           group,
+          tick: a.tick,
           by: {
             playerId: 'p2',
             villageId: 'brod',
@@ -281,13 +320,102 @@ describe('Cizí stádo bez pasáka (Úloha 14)', () => {
     expect(herdOf(r.state, herder)).toHaveLength(6);
   });
 
-  it('stádo mezitím šlo domů – nárok nic', () => {
-    const a = herdLeft();
-    const group = strayGroup(a);
-    const claim = intent(a.tick + HOME_TICKS + 5, 1, 'p1', claimBy('p2', 'brod', group));
-    const r = run(a, [claim], worldOf(), (x) => x.tick < a.tick + HOME_TICKS + 5);
+  it('stádo na cestě domů: nárok od místa, kde ho člověk viděl → předání (poloha z cesty stáda)', () => {
+    const w = herdWalking();
+    const g = walkingGroup(w);
+    const seen = { ...g.pos };
+    // člověk Brodu stál 9 m stranou od místa stáda ve faktech; nárok dorazí o 20 taktů později –
+    // stádo je mezitím o ≈ 9 m dál, od člověka přes herderM
+    const by = { x: seen.x, z: seen.z + 9 };
+    const t = w.tick + 21;
+    const claim: HerdClaim = { ...claimBy('p2', 'brod', g.id, by), tick: w.tick };
+    const r = run(w, [intent(t, 1, 'p1', claim)], worldOf(), (x) => x.tick < t);
+    expect(r.adoptions).toHaveLength(1);
+    const body = r.adoptions[0]!.body;
+    expect(body.adoptId).toBe(`herd:j1:${g.id}:${t}`);
+    expect(body.pos.x).toBeCloseTo(seen.x, 6);
+    expect(body.pos.z).toBeCloseTo(seen.z, 6);
+    expect(body.animals).toHaveLength(6);
+    expect(body.herder).toEqual({ villageId: 'brod', personId: 1 });
+    expect(r.state.animals ?? []).toEqual([]);
+    expect(r.events.filter((e) => e.body.kind === 'herd-in')).toEqual([]);
+    // starší záměr bez taktu faktů – stádo, kde je teď, je od člověka přes herderM
+    const old = run(
+      w,
+      [intent(t, 1, 'p1', claimBy('p2', 'brod', g.id, by))],
+      worldOf(),
+      (x) => x.tick < t,
+    );
+    expect(old.adoptions).toEqual([]);
+  });
+
+  it('stádo na cestě domů: nárok z místa, kde stádo v taktu faktů nebylo – nic', () => {
+    const w = herdWalking();
+    const g = walkingGroup(w);
+    // o 40 taktů později stojí člověk tam, kde stádo je teď – v taktu faktů bylo ≈ 17 m zpátky
+    const later = run(w, [], worldOf(), (x) => x.tick < w.tick + 40).state;
+    const now = walkingGroup(later).pos;
+    const claim: HerdClaim = { ...claimBy('p2', 'brod', g.id, now), tick: w.tick };
+    const t = later.tick + 1;
+    const r = run(later, [intent(t, 1, 'p1', claim)], worldOf(), (x) => x.tick < t);
     expect(r.adoptions).toEqual([]);
     expect(r.state.animals).toHaveLength(6);
+  });
+
+  it('stádo mezitím došlo domů – nárok nic, kusy jsou ve Lhotě', () => {
+    const w = herdWalking();
+    const g = walkingGroup(w);
+    const home = run(w, [], worldOf(), (x) => x.groups.some((y) => y.id === g.id)).state;
+    const t = home.tick + 1;
+    const claim: HerdClaim = { ...claimBy('p2', 'brod', g.id, g.pos), tick: w.tick };
+    const r = run(w, [intent(t, 1, 'p1', claim)], worldOf(), (x) => x.tick < t);
+    expect(r.adoptions).toEqual([]);
+    expect(r.events.filter((e) => e.body.kind === 'herd-in').map((e) => e.villageId)).toEqual([
+      'lhota',
+    ]);
+  });
+
+  it('stádo jde domů kolem člověka Brodu – po kolech nárok i předání jednou', () => {
+    let a = herdWalking(200);
+    // muž Brodu stojí 6 m stranou od cesty stáda, před ním (fakta stáda u x = 200 – daleko)
+    let b = claimant(a, { x: 150, z: 11 }).state;
+    // o metr dál, ať muž do příchodu stáda nečeká přes lhůtu a nejde domů
+    expect(b.tick).toBeLessThan(a.tick - 300);
+    b = run(
+      b,
+      [intent(a.tick - 300, 1, 'p2', go({ x: 151, z: 11 }))],
+      worldOf(a),
+      (x) => x.tick < a.tick,
+    ).state;
+    const toA: JourneyIntent[] = [];
+    const toB: JourneyIntent[] = [];
+    const commands: FightCommand[] = [];
+    const adoptions: UnitAdoption[] = [];
+    const events: NewVillageEvent[] = [];
+    // kolo workeru: výprava stáda napřed, pak B s fakty z jejího bodu; záměry na takt za bodem
+    for (let i = 0; i < 150; i++) {
+      const to = a.tick + 4;
+      const sa = stepJourney(a, to, toA, worldOf());
+      a = sa.state;
+      events.push(...sa.villageEvents);
+      for (const x of sa.adoptions ?? []) {
+        adoptions.push(x);
+        toB.push(intent(Math.max(x.tick, b.tick + 1), toB.length + 1, 'p2', x.body));
+      }
+      const sb = stepJourney(b, to, toB, worldOf(a));
+      b = sb.state;
+      for (const c of sb.journeyCommands ?? []) {
+        commands.push(c);
+        toA.push(intent(Math.max(c.tick, a.tick + 1), toA.length + 1, 'p1', c.body));
+      }
+    }
+    expect(commands.map((c) => c.body.kind)).toEqual(['herd-claim']);
+    expect(adoptions).toHaveLength(1);
+    expect(a.animals ?? []).toEqual([]);
+    expect(events.filter((e) => e.body.kind === 'herd-in')).toEqual([]);
+    const herder = b.members.find((m) => m.ref.personId === 1)!.group;
+    expect(herdOf(b, herder)).toHaveLength(6);
+    expect(b.animals!.every((x) => x.villageId === 'brod')).toBe(true);
   });
 
   it('nárok z místa dál než herderM od stáda – nic', () => {
@@ -366,5 +494,28 @@ describe('Cizí stádo bez pasáka (Úloha 14)', () => {
       expect(commands).toEqual(whole.journeyCommands ?? []);
     }
     expect(whole.journeyCommands).toHaveLength(1);
+  });
+
+  it('vcelku = po 1 / 7 / 40 taktech přes JSON (předání stáda na cestě domů)', () => {
+    const w = herdWalking();
+    const g = walkingGroup(w);
+    const by = { x: g.pos.x, z: g.pos.z + 9 };
+    const intents = [
+      intent(w.tick + 21, 1, 'p1', { ...claimBy('p2', 'brod', g.id, by), tick: w.tick }),
+    ];
+    const to = w.tick + 100;
+    const whole = stepJourney(w, to, intents, worldOf());
+    for (const chunk of [1, 7, 40]) {
+      let s = JSON.parse(JSON.stringify(w)) as JourneyState;
+      const adoptions: UnitAdoption[] = [];
+      while (s.tick < to) {
+        const step = stepJourney(s, Math.min(to, s.tick + chunk), intents, worldOf());
+        adoptions.push(...(step.adoptions ?? []));
+        s = JSON.parse(JSON.stringify(step.state)) as JourneyState;
+      }
+      expect(s).toEqual(JSON.parse(JSON.stringify(whole.state)));
+      expect(adoptions).toEqual(whole.adoptions ?? []);
+    }
+    expect(whole.adoptions).toHaveLength(1);
   });
 });

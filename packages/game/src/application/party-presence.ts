@@ -43,9 +43,10 @@ export async function partiesOnCell(
 /**
  * Stáda bez pasáka výprav na políčku světa `cell` kromě výpravy `exceptJourneyId` (plán
  * 2026-12-08-captives-forest-herds – Úloha 14; `CampaignWorld.herdsOn` ve workeru): fakta z bodů
- * výprav na políčku (`onCell`, `strayHerdsIn`) v pořadí výprav a hloučků. Bod může být až
- * `CHECKPOINT_TICKS` starý – stádo bez pasáka stojí, a zda je pořád na místě, ověří výprava stáda
- * při nároku (`giveHerd`).
+ * výprav na políčku (`onCell`, `strayHerdsIn`) v pořadí výprav a hloučků, s taktem bodu – jako
+ * skupiny (`partiesOnCell`): stojící stádo může být až `CHECKPOINT_TICKS` staré, stádo na cestě domů
+ * se ukládá každé kolo (`playerSeesChange`). Kde stádo v taktu bodu bylo a zda je pořád bez pasáka,
+ * ověří výprava stáda při nároku ze své cesty (`giveHerd`).
  */
 export async function herdsOnCell(
   deps: PresenceDeps,

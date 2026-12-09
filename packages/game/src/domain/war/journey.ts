@@ -97,7 +97,7 @@ import { journeyPatrolSpots } from './journey-patrol';
 import { strandedIntents } from './journey-stranded';
 import { patrolStep, stepStart } from './journey-patrol-pass';
 import { predatorDay, wildlifeOfMap } from './journey-predators';
-import { marchSpeed, type GroupPace } from './march';
+import { marchProgress, marchSpeed, type GroupPace } from './march';
 import { MARCH_FOREST, MARCH_GRID_VERSION, marchCellAt, type Pos } from './march-grid';
 import { missingMaps, retraceCrossings, settleGoal, stepMover } from './movement';
 import { patrolBlocks } from './patrol-types';
@@ -750,6 +750,20 @@ export function groupSetOut(s: JourneyState, g: JourneyGroup): { tick: number; p
   if (!(stepM > 0)) return null;
   const start = leg.points[0]!;
   return { tick: s.tick - Math.round(leg.walkedM / stepM), pos: { x: start.x, z: start.z } };
+}
+
+/**
+ * Kde hlouček `g` byl na konci taktu `at`, když jeho poloha `pos` je z konce taktu `now` ≥ `at` –
+ * stejně jako `groupSetOut`: zpět po současném úseku mapy o kroky skupiny (`partyStepM`). Stojí,
+ * úsek nemá, nebo `at` není dřív – kde je; v taktu `at` ještě před současným úsekem (přešel okraj,
+ * úsek se spočetl znovu) – začátek úseku. Nárok na cizí stádo bez pasáka podle polohy z fakt
+ * (`giveHerd` – plán 2026-12-08-captives-forest-herds, Úloha 14).
+ */
+export function groupPosAt(s: JourneyState, g: JourneyGroup, now: number, at: number): Pos {
+  const leg = g.leg;
+  const stepM = partyStepM(s, g.party);
+  if (g.arrived || leg === null || !(now > at) || !(stepM > 0)) return { x: g.pos.x, z: g.pos.z };
+  return marchProgress(leg, leg.walkedM - (now - at) * stepM);
 }
 
 /**

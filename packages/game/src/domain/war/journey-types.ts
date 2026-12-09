@@ -620,7 +620,8 @@ export interface PartyPresence {
 /**
  * Stádo bez pasáka jiné výpravy na mapě – fakta světa kroku z jejího kontrolního bodu
  * (`CampaignWorld.herdsOn`; plán 2026-12-08-captives-forest-herds – Úloha 14): hlouček `group`
- * výpravy `journeyId`, který stojí venku na místě `pos` mapy `cell` s `animals` kusy (`strayHerdsIn`).
+ * výpravy `journeyId` venku (stojí, nebo jde domů) na místě `pos` mapy `cell` na konci taktu `tick`
+ * (takt bodu) s `animals` kusy (`strayHerdsIn`).
  */
 export interface StrayHerd {
   journeyId: string;
@@ -628,18 +629,21 @@ export interface StrayHerd {
   cell: GridCell;
   pos: Pos;
   animals: number;
+  tick: number;
 }
 
 /**
  * Nárok na stádo bez pasáka (groups.md, řádky 49 a 54; Úloha 14): člověk `by.person` výpravy hráče
  * `by.playerId` (výprava ve vsi `by.villageId` – `JourneyRepository.activeIn`) stojí na místě `by.pos`
- * mapy `by.cell` do `HERDS.herderM` u hloučku `group` výpravy, které záměr přijde. Je-li stádo
- * pořád bez pasáka a na místě, výprava kusy předá (`giveHerd`). Zapíše ho jen doručení
- * (`deliverFightOutbox`) pod jménem hráče výpravy stáda, z webu nejde.
+ * mapy `by.cell` do `HERDS.herderM` od místa hloučku `group` výpravy, které záměr přijde, na konci
+ * taktu `tick` (takt fakt – `StrayHerd.tick`; chybí – starší záměr, stádo teď). Je-li stádo pořád bez
+ * pasáka a bylo-li tehdy u něj (jdoucí stádo – zpět po své cestě), výprava kusy předá (`giveHerd`).
+ * Zapíše ho jen doručení (`deliverFightOutbox`) pod jménem hráče výpravy stáda, z webu nejde.
  */
 export interface HerdClaim {
   kind: 'herd-claim';
   group: number;
+  tick?: number;
   by: {
     playerId: string;
     villageId: string;

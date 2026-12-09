@@ -216,7 +216,14 @@ describe('journey repository', () => {
     );
     const facts = await herdsOnCell({ journeys }, { x: 4, y: 2 }, ID2);
     expect(facts).toEqual([
-      { journeyId: ID, group: 0, cell: { x: 4, y: 2 }, pos: { x: 10, z: 20 }, animals: 3 },
+      {
+        journeyId: ID,
+        group: 0,
+        cell: { x: 4, y: 2 },
+        pos: { x: 10, z: 20 },
+        animals: 3,
+        tick: 100,
+      },
     ]);
     expect(await herdsOnCell({ journeys }, { x: 4, y: 2 }, ID)).toEqual([]);
     expect(await herdsOnCell({ journeys }, { x: 2, y: 4 }, ID2)).toEqual([]);
