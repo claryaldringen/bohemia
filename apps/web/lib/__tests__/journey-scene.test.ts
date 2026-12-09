@@ -14,6 +14,7 @@ import {
   sceneFightSeatsOf,
   fightSeatsOf,
   sceneHuntOf,
+  sceneJourneyKey,
   sceneJourneysOf,
 } from '../journey-view';
 import { selectedPartyKeys } from '../scene/journey-marker';
@@ -646,5 +647,28 @@ describe('zajatci ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 
     expect(selectedRider(poses, 9)?.captive).toBeUndefined();
     expect(selectedCaptive(poses, { villageId: 'vk', personId: 9 })?.captive).toBe(true);
     expect(selectedCaptive(poses, { villageId: 'v1', personId: 9 })).toBeNull();
+  });
+
+  it('zajatci v domě (groups.md, řádky 41–45) – jejich hlouček ve scéně není', () => {
+    const own = view();
+    const party = own.parties[0]!;
+    party.groups.push({ ...structuredClone(party.groups[0]!), id: 1 });
+    const captive = {
+      villageId: 'vk',
+      personId: 9,
+      group: 1,
+      female: true,
+      child: false,
+      wounded: false,
+      homeVillageId: 'vk',
+      sinceDay: 3,
+    };
+    party.captives = [{ ...captive, inside: { villageId: 'v1', dwellingId: 4 } }];
+    const scene = sceneJourneysOf({ own: [own], visitors: [], cell: HOME, villageId: 'v1' });
+    expect(scene.map((j) => j.journeyId)).toEqual([sceneJourneyKey(own.journeyId, 0)]);
+    expect(scene[0]!.men.some((m) => m.captive)).toBe(false);
+    party.captives = [captive];
+    const outside = sceneJourneysOf({ own: [own], visitors: [], cell: HOME, villageId: 'v1' });
+    expect(outside).toHaveLength(2);
   });
 });

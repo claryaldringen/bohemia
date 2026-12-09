@@ -69,8 +69,14 @@ export function DwellingBody({
   alarm,
   steward,
   onSetSteward,
+  onExitHouse,
 }: {
   details: Extract<SelectionDetails, { kind: 'dwelling' }>;
+  /**
+   * Vyjít (groups.md, řádky 44–45 – ungarrison v 0 A.D.): zajatci domu vyjdou na dveře; důvod
+   * odmítnutí u `screen`. Chybí – tlačítko není.
+   */
+  onExitHouse?: ((dwellingId: number, screen: { x: number; y: number }) => void) | undefined;
   /** Přepínač správce (jen dvorec vojvody); jinak undefined. */
   steward?: { on: boolean } | undefined;
   onSetSteward?: ((on: boolean) => Promise<unknown>) | undefined;
@@ -79,7 +85,9 @@ export function DwellingBody({
 } & RelocationActions &
   ManorActions): ReactElement {
   const tone = details.overcrowded ? 'text-red-400' : details.full ? 'text-[#f3cf86]' : '';
-  const commands = details.manor !== null || details.leave !== null || steward !== undefined;
+  const exit = details.captives !== undefined && onExitHouse !== undefined;
+  const commands =
+    details.manor !== null || details.leave !== null || steward !== undefined || exit;
   return (
     <div className="hud-split">
       <div className="flex min-w-0 flex-col justify-center gap-1.5">
@@ -108,6 +116,11 @@ export function DwellingBody({
           {details.use?.lodgers !== undefined && (
             <Stat icon="family" name={lodgersLabel(details.use.lodgers)} testId="selection-lodgers">
               {details.use.lodgers}
+            </Stat>
+          )}
+          {details.captives !== undefined && (
+            <Stat src="/icons/war/captive.png" name="Zajatci" testId="selection-house-captives">
+              {details.captives}
             </Stat>
           )}
         </div>
@@ -141,9 +154,45 @@ export function DwellingBody({
           )}
           {details.manor && alarm && <AlarmButtons {...alarm} />}
           {details.leave && <LeaveControls leave={details.leave} onLeave={onLeave} />}
+          {exit && <HouseExit onExit={(screen) => onExitHouse(details.id, screen)} />}
         </Commands>
       )}
     </div>
+  );
+}
+
+/**
+ * Vyjít (groups.md, řádky 44–45 – ungarrison v 0 A.D.): zajatci domu vyjdou na dveře – ikona
+ * otevřené brány, slovo jen v popisku.
+ */
+function HouseExit({
+  onExit,
+}: {
+  onExit: (screen: { x: number; y: number }) => void;
+}): ReactElement {
+  return (
+    <Tooltip content="Vyjít" placement="above">
+      <button
+        type="button"
+        data-testid="house-exit"
+        aria-label="Vyjít"
+        className="hud-icon-button h-9 w-9"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onExit({ x: r.left + r.width / 2, y: r.top });
+          // fokus po kliknutí by držel popisek otevřený
+          e.currentTarget.blur();
+        }}
+      >
+        <img
+          src="/icons/house/gate-open.png"
+          alt=""
+          width={64}
+          height={64}
+          className="h-full w-full"
+        />
+      </button>
+    </Tooltip>
   );
 }
 

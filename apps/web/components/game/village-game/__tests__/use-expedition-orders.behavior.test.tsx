@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExpeditionView, MarchGrid } from '@bohemia/game';
 import type { ScenePerson } from '@/lib/person-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
+import { FORBIDDEN_CURSOR } from '@/lib/scene/march-cursor';
 import type { OrderMode } from '@/lib/scene/scene-pointer';
 import type { JourneyHit } from '@/lib/scene/scene-war';
 import type { VillageTarget } from '@/lib/scene/village-picking';
@@ -15,6 +16,7 @@ vi.mock('@/app/game/actions/journey', () => ({
 }));
 
 import {
+  ENTER_CURSOR,
   HOME_CURSOR,
   useExpeditionOrders,
   type ExpeditionOrders,
@@ -30,6 +32,7 @@ beforeEach(() => {
   quarryUnderCursor = false;
   hitUnderCursor = null;
   caravanUnderCursor = null;
+  villageUnderCursor = null;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -62,6 +65,8 @@ let quarryUnderCursor = false;
 let hitUnderCursor: JourneyHit | null = null;
 /** Karavana kupců pod kurzorem – klíč (zkušební scéna). */
 let caravanUnderCursor: string | null = null;
+/** Cíl vsi scény pod kurzorem – obydlí, pole… (zkušební scéna). */
+let villageUnderCursor: VillageTarget | null = null;
 
 function fakeScene(grid: MarchGrid | null = null): {
   scene: LandscapeScene;
@@ -76,6 +81,7 @@ function fakeScene(grid: MarchGrid | null = null): {
     quarryAt: (): boolean => quarryUnderCursor,
     journeyAt: (): JourneyHit | null => hitUnderCursor,
     caravanAt: (): string | null => caravanUnderCursor,
+    villageTargetAt: (): VillageTarget | null => villageUnderCursor,
     manorArea: () => MANOR,
     dwellingPoint: (): { x: number; z: number } => ({ x: -50, z: 0 }),
     setOrderMode: (m: OrderMode | null): void => {
@@ -90,6 +96,11 @@ function fakeScene(grid: MarchGrid | null = null): {
 
 let latest: ExpeditionOrders | null = null;
 const NO_VIEWS: readonly ExpeditionView[] = [];
+/** Obydlí vsi scény: dům 4 stojí, 7 je staveniště. */
+const DWELLINGS = [
+  { id: 4, built: true },
+  { id: 7, built: false },
+];
 function Probe(props: {
   selection: VillageTarget | null;
   persons: readonly ScenePerson[];
@@ -109,6 +120,7 @@ function Probe(props: {
     lord: props.lord ?? null,
     homeCell: { x: 2, y: 3 },
     mapSizeM: 1920,
+    dwellings: DWELLINGS,
     refresh: () => undefined,
     // jako VillageGame – nová funkce při každém vykreslení
     onCommanded: () => undefined,
@@ -370,6 +382,67 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
       villageId: 'v1',
       people: [5],
       command: { kind: 'attack', target: { journeyId: 'jb', partyId: 2 }, force: false },
+    });
+  });
+
+  // Vejít a Vyjít (groups.md, řádky 41–45 – garrison v 0 A.D.)
+  const enter = { kind: 'enter', target: { villageId: 'v1', dwellingId: 4 } };
+
+  it('pravé tlačítko na vlastní stojící dům – Vejít (kurzor vejití); s lidmi jedním záměrem', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    const { mode } = mount(captives, [person(5, 30)], { views: [withCaptive()] });
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(ENTER_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith({
+      villageId: 'v1',
+      people: [],
+      captives: [{ villageId: 'vk', personId: 5 }],
+      command: enter,
+    });
+    const both = mount(mixed, [person(5, 30)], { views: [withCaptive()] });
+    await act(async () => both.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith({
+      villageId: 'v1',
+      people: [5],
+      captives: [{ villageId: 'vk', personId: 5 }],
+      command: enter,
+    });
+  });
+
+  it('staveniště – důvod u kurzoru a nic se nepošle; bez zajatců je dům rozkaz Jdi sem', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    villageUnderCursor = { kind: 'dwelling', id: 7 };
+    const { mode } = mount(captives, [person(5, 30)], { views: [withCaptive()] });
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(FORBIDDEN_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).not.toHaveBeenCalled();
+    expect(latest!.note?.text).toBe('Dům nestojí.');
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    const people = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
+    await act(async () => people.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith(
+      expect.objectContaining({ people: [5], command: expect.objectContaining({ kind: 'go' }) }),
+    );
+  });
+
+  it('Vyjít z panelu domu pošle exit se zajatci domu; zajatci v domě už nejsou ve výběru', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const view = withCaptive();
+    view.parties[0]!.captives![0]!.inside = { villageId: 'v1', dwellingId: 4 };
+    mount(captives, [person(5, 30)], { views: [view] });
+    expect(latest!.buttons).toEqual([]);
+    await act(async () => latest!.exitHouse(4, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [],
+      captives: [{ villageId: 'vk', personId: 5 }],
+      command: { kind: 'exit' },
     });
   });
 });

@@ -1359,6 +1359,19 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   Osedlat, Stráž ani Útok zajatec nemá. Tlačítko Útok vlastních lidí a klik na vlastního zajatce ho
   zabije (cíl `{ captive }`; kurzor Útoku jako nad nepřítelem). Tlačítka Pobít / Odvést / Nechat
   zrušena – vzdaný je zajatec.
+- **Zajatci v domě** (groups.md, řádky 41–45 – garrison v 0 A.D.; journey.md – Budova – dům a les):
+  s vybranými zajatci (i s vlastními lidmi) je pravé tlačítko na obydlí (i dílna a dvorec) Vejít –
+  `houseClick` (`lib/scene/journey-orders.ts`) s domem vsi scény, patří-li výpravě zajatců
+  (`useExpeditionOrders` – `houseRef`, obydlí `dwellings` ze scény vsi): stojící dům – záměr
+  `enter` (kurzor vejití `ENTER_CURSOR` – pouta `war/captive-cursor.png`), staveniště či bouraný
+  dům „Dům nestojí.“, cizí mapa „Cizí dům.“ (kurzor zákazu, důvod u kurzoru po kliknutí). Zajatci
+  v domě (`CaptiveView.inside`) ve scéně nejsou (`sceneJourneysOf` hlouček vynechá), z výběru
+  zajatců vypadnou (`captiveStates`, tlačítka hooku). Panel vybraného domu (`DwellingBody`) ukáže
+  pouta s počtem (`selection-house-captives` – `SelectionDetails` dwelling `captives`) a Vyjít
+  (`house-exit`, ikona otevřené brány, slovo jen v popisku) → `exitHouse` – záměr `exit` se zajatci
+  domu po výpravách (`houseExits`). Testy: `journey-orders.test.ts`, `selection-details.test.ts`,
+  `journey-scene.test.ts`, `use-expedition-orders.behavior.test.tsx`,
+  `HouseCaptives.behavior.test.tsx`, `expedition-input.test.ts`, e2e `captives.spec.ts`.
 - **Útok na stavbu** (groups.md – Rozhodnutí Martina 31–35; journey.md – Útok skupiny na stavbu):
   tlačítko Útok a klik na most vsi (`bridgeAttackTarget`) – přeseknout; na obydlí, dílnu nebo dvorec
   vsi rodu, se kterým je rod ve válce (`buildingAttackTarget`), – zapálit. V míru je Útok na obydlí

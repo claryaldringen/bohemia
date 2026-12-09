@@ -1,5 +1,14 @@
-import type { Direction8, ExpeditionCommand, GridCell, JourneyOrder, Pos } from '@bohemia/game';
+import type {
+  CaptiveView,
+  Direction8,
+  ExpeditionCommand,
+  GridCell,
+  JourneyOrder,
+  PersonRef,
+  Pos,
+} from '@bohemia/game';
 import { GRID_STEPS } from '@bohemia/game';
+import { HOUSE_FOREIGN, HOUSE_GONE } from '../journey-view';
 import type { JourneyHit } from './scene-war';
 import type { VillageTarget } from './village-picking';
 
@@ -181,4 +190,52 @@ export function buildingAttackTarget(
 ): AttackTarget | null {
   if (hit?.kind !== 'dwelling' || !village?.atWar || !force) return null;
   return { villageId: village.villageId, dwellingId: hit.id };
+}
+
+/**
+ * Pravé tlačítko vybraných se zajatci na obydlí `hit` (groups.md, řádky 41–42 a 44–45 – garrison
+ * v 0 A.D.; i dílna a dvorec): dům vsi `house` (ves scény, patří-li výpravě zajatců), který stojí –
+ * Vejít; staveniště či bouraný dům – „Dům nestojí.“; dům bez `house` (cizí mapa, jiná ves) – „Cizí
+ * dům.“ Jiný cíl – null (rozkaz jako dosud).
+ */
+export function houseClick(
+  hit: VillageTarget | null,
+  house: { villageId: string; dwellings: readonly { id: number; built: boolean }[] } | null,
+):
+  | { kind: 'enter'; command: Extract<ExpeditionCommand, { kind: 'enter' }> }
+  | { kind: 'refuse'; text: string }
+  | null {
+  if (hit?.kind !== 'dwelling') return null;
+  if (!house) return { kind: 'refuse', text: HOUSE_FOREIGN };
+  if (!house.dwellings.some((d) => d.id === hit.id && d.built)) {
+    return { kind: 'refuse', text: HOUSE_GONE };
+  }
+  return {
+    kind: 'enter',
+    command: { kind: 'enter', target: { villageId: house.villageId, dwellingId: hit.id } },
+  };
+}
+
+/**
+ * Vyjít z panelu domu (groups.md, řádky 44–45 – ungarrison): zajatci v domě `dwellingId` vsi
+ * `villageId` (`CaptiveView.inside`) po výpravách – ves výpravy (vstup příkazu) a jejich ves
+ * a číslo; v domě nikdo – [].
+ */
+export function houseExits(
+  views: readonly {
+    villageId: string;
+    parties: readonly { captives?: readonly CaptiveView[] }[];
+  }[],
+  villageId: string,
+  dwellingId: number,
+): { villageId: string; captives: PersonRef[] }[] {
+  const out: { villageId: string; captives: PersonRef[] }[] = [];
+  for (const view of views) {
+    const captives = view.parties
+      .flatMap((p) => p.captives ?? [])
+      .filter((c) => c.inside?.villageId === villageId && c.inside.dwellingId === dwellingId)
+      .map((c) => ({ villageId: c.villageId, personId: c.personId }));
+    if (captives.length > 0) out.push({ villageId: view.villageId, captives });
+  }
+  return out;
 }

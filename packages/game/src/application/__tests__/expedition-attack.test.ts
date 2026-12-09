@@ -687,3 +687,88 @@ describe('zajatci – rozkaz a Útok (plán 2026-12-08-captives-forest-herds –
     expect((body!.recruits as unknown[]).length).toBe(1);
   });
 });
+
+describe('zajatci v domě – Vejít a Vyjít (groups.md, řádky 41–45)', () => {
+  const BROD_20 = { villageId: 'v-brod', personId: 20 };
+  /** Zajatá žena Brodu s číslem 20 v hloučku vlastních lidí 20 a 22 (skupina 0). */
+  function withCaptive(w: World): void {
+    rewrite(w, 'jny-1', (s) => {
+      s.members.push({
+        ...structuredClone(s.members[0]!),
+        ref: BROD_20,
+        female: true,
+        captive: {
+          prisonerId: 'journey:jny-1:v-brod:20',
+          home: null,
+          captorVillageId: w.homeId,
+          sinceDay: 1,
+          person: structuredClone(lhota().people[0]!),
+        },
+      });
+    });
+  }
+  const enter = (villageId: string, dwellingId: number): ExpeditionCommand => ({
+    kind: 'enter',
+    target: { villageId, dwellingId },
+  });
+  async function house(w: World): Promise<number> {
+    return (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
+  }
+
+  it('Vejít – samotní zajatci: záměr enter s people [] a captives do domu vlastní vsi', async () => {
+    const w = await setup();
+    withCaptive(w);
+    const id = await house(w);
+    const before = w.journeys.intents.length;
+    const input = { ...attackInput(w, [], enter(w.homeId, id)), captives: [BROD_20] };
+    expect(await commandParty(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    expect(intentBodies(w).slice(before)).toEqual([
+      {
+        kind: 'enter',
+        people: [],
+        captives: [BROD_20],
+        target: { kind: 'house', villageId: w.homeId, dwellingId: id },
+      },
+    ]);
+  });
+
+  it('Vejít s vlastními lidmi – jeden záměr; lidé ze vsi zůstanou doma', async () => {
+    const w = await setup();
+    withCaptive(w);
+    const id = await house(w);
+    const before = w.journeys.intents.length;
+    const input = { ...attackInput(w, [10, 20, 22], enter(w.homeId, id)), captives: [BROD_20] };
+    expect(await commandParty(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    expect(intentBodies(w).slice(before)).toEqual([
+      {
+        kind: 'enter',
+        people: [20, 22],
+        captives: [BROD_20],
+        target: { kind: 'house', villageId: w.homeId, dwellingId: id },
+      },
+    ]);
+  });
+
+  it('Vejít do cizího nebo nestojícího domu – no-house, nic se nezapíše', async () => {
+    const w = await setup();
+    withCaptive(w);
+    const before = w.journeys.intents.length;
+    const foreign = { ...attackInput(w, [], enter('v-brod', 1)), captives: [BROD_20] };
+    const missing = { ...attackInput(w, [], enter(w.homeId, 999)), captives: [BROD_20] };
+    const refused = { ok: false, reason: 'no-house' };
+    expect(await commandParty(w.deps, foreign)).toEqual(refused);
+    expect(await commandParty(w.deps, missing)).toEqual(refused);
+    expect(w.journeys.intents.length).toBe(before);
+  });
+
+  it('Vyjít – záměr exit se zajatci domu', async () => {
+    const w = await setup();
+    withCaptive(w);
+    const before = w.journeys.intents.length;
+    const input = { ...attackInput(w, [], { kind: 'exit' }), captives: [BROD_20] };
+    expect(await commandParty(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    expect(intentBodies(w).slice(before)).toEqual([
+      { kind: 'exit', people: [], captives: [BROD_20] },
+    ]);
+  });
+});

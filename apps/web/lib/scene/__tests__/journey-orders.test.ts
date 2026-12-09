@@ -7,6 +7,8 @@ import {
   buildingAttackTarget,
   EDGE_BAND_M,
   edgeDirection,
+  houseClick,
+  houseExits,
   orderClick,
   orderFromClick,
 } from '../journey-orders';
@@ -238,5 +240,65 @@ describe('attackTarget – vlastní zajatec (plán 2026-12-08-captives-forest-he
     });
     expect(attackTarget(captive, ['j1'], false)).toBeNull();
     expect(attackTarget({ ...captive, own: false, personId: null }, ['j1'], true)).toBeNull();
+  });
+});
+
+describe('Vejít a Vyjít (groups.md, řádky 41–45 – garrison v 0 A.D.)', () => {
+  const house = {
+    villageId: 'v1',
+    dwellings: [
+      { id: 4, built: true },
+      { id: 7, built: false },
+    ],
+  };
+
+  it('pravé tlačítko na vlastní stojící dům – Vejít; cizí a nestojící – důvod; jinde null', () => {
+    expect(houseClick({ kind: 'dwelling', id: 4 }, house)).toEqual({
+      kind: 'enter',
+      command: { kind: 'enter', target: { villageId: 'v1', dwellingId: 4 } },
+    });
+    expect(houseClick({ kind: 'dwelling', id: 7 }, house)).toEqual({
+      kind: 'refuse',
+      text: 'Dům nestojí.',
+    });
+    expect(houseClick({ kind: 'dwelling', id: 4 }, null)).toEqual({
+      kind: 'refuse',
+      text: 'Cizí dům.',
+    });
+    expect(houseClick({ kind: 'field', id: 4 }, house)).toBeNull();
+    expect(houseClick(null, house)).toBeNull();
+  });
+
+  it('Vyjít – zajatci domu po výpravách (ves výpravy, ves a číslo); jiný dům a venku ne', () => {
+    const captive = (personId: number, inside?: { villageId: string; dwellingId: number }) => ({
+      villageId: 'vk',
+      personId,
+      group: 0,
+      female: false,
+      child: false,
+      wounded: false,
+      homeVillageId: 'vk',
+      sinceDay: 1,
+      ...(inside ? { inside } : {}),
+    });
+    const views = [
+      {
+        villageId: 'v1',
+        parties: [
+          { captives: [captive(1, { villageId: 'v1', dwellingId: 4 }), captive(2)] },
+          { captives: [captive(3, { villageId: 'v1', dwellingId: 5 })] },
+          {},
+        ],
+      },
+      {
+        villageId: 'v2',
+        parties: [{ captives: [captive(5, { villageId: 'v1', dwellingId: 4 })] }],
+      },
+    ];
+    expect(houseExits(views, 'v1', 4)).toEqual([
+      { villageId: 'v1', captives: [{ villageId: 'vk', personId: 1 }] },
+      { villageId: 'v2', captives: [{ villageId: 'vk', personId: 5 }] },
+    ]);
+    expect(houseExits(views, 'v1', 9)).toEqual([]);
   });
 });

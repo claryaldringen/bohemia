@@ -21,7 +21,9 @@ import { query, villageIdOf, villageState } from './village-helpers';
 // („Jdi sem“ – záměr se zajatci vsí a číslem) a Domů je dovede ke dvorci vsi A, kde zůstanou stát.
 // Jako v 0 A.D. jdou vybrat vlastní lidé i zajatci dohromady: klik na muže A a Shift + klik na
 // zajatou ženu – panel lidí s pouty a počtem, pravé tlačítko je pošle jedním záměrem (lidé i zajatci)
-// a skupina se nerozdělí – lidé A i ženy jdou v jedné skupině.
+// a skupina se nerozdělí – lidé A i ženy jdou v jedné skupině. Jako garrison v 0 A.D. (groups.md,
+// řádky 41–45): vybrané ženy pravým tlačítkem na dvorec A vejdou do domu a ze scény zmizí, panel
+// domu ukáže pouta s počtem a Vyjít je vrátí ke dveřím.
 // Snímek zajatců: `E2E_SHOTS_DIR` (scéna pak načte modely; jinak se snímek nepořizuje).
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
@@ -30,7 +32,7 @@ let worker: ChildProcess | null = null;
 let output = '';
 let exited: Promise<number | null> = Promise.resolve(null);
 
-test.describe.configure({ mode: 'serial', timeout: 600_000 });
+test.describe.configure({ mode: 'serial', timeout: 900_000 });
 
 test.beforeAll(async () => {
   await query('TRUNCATE "user" CASCADE', []);
@@ -355,6 +357,82 @@ test('Zajatci jako jednotky: pouta, výběr, Jdi sem, s vlastními lidmi a Domů
       { timeout: 300_000, intervals: [2000] },
     )
     .toBe('2:true');
+
+  // Vejít: ženy jsou vybrané, pravé tlačítko na dvorec A – záměr enter a ženy vejdou do domu
+  const captivesInside = async (): Promise<boolean | null> => {
+    const s = await journeyOf(A.seat.settlementId);
+    const held = s?.members.filter((m) => m.captive && m.status === 'active') ?? [];
+    const group = s?.groups.find((g) => g.id === held[0]?.group);
+    return group ? group.inside !== undefined : null;
+  };
+  await a.evaluate(
+    ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!),
+    [A.dwelling.x, A.dwelling.z],
+  );
+  const house = await screenOf(a, A.dwelling.x, A.dwelling.z);
+  await a.mouse.click(house.x, house.y, { button: 'right' });
+  await expect
+    .poll(
+      async () => {
+        const rows = await query<{ body: { captives?: unknown[]; target?: { kind: string } } }>(
+          `SELECT i.body FROM journey_intent i
+             JOIN journey j ON j.id = i.journey_id
+             JOIN settlement s ON s.owner_id = j.player_id
+           WHERE s.id = $1 AND i.body->>'kind' = 'enter'`,
+          [A.seat.settlementId],
+        );
+        return rows.map((r) => [r.body.target?.kind, r.body.captives?.length]);
+      },
+      { timeout: 30_000 },
+    )
+    .toContainEqual(['house', 2]);
+  await expect.poll(captivesInside, { timeout: 120_000, intervals: [2000] }).toBe(true);
+  // ve scéně ženy nejsou
+  await expect
+    .poll(async () => (await journeyScene(a)).riders.filter((r) => r.captive).length, {
+      timeout: 60_000,
+      intervals: [1000],
+    })
+    .toBe(0);
+
+  // klik na dům: panel domu s pouty a počtem
+  const housed = a.getByTestId('selection-house-captives');
+  await expect
+    .poll(
+      async () => {
+        if (await housed.isVisible()) return housed.textContent();
+        await a.mouse.click(house.x, house.y);
+        return null;
+      },
+      { timeout: 60_000, intervals: [1000] },
+    )
+    .toBe('2');
+  await expect(a.getByTestId('selection-panel')).toHaveAttribute('data-kind', 'dwelling');
+
+  // Vyjít: ženy stojí zase venku u dveří a scéna je ukáže
+  await a.getByTestId('house-exit').click();
+  await expect.poll(captivesInside, { timeout: 120_000, intervals: [2000] }).toBe(false);
+  await expect
+    .poll(async () => far((await captivesAt(A.seat.settlementId))?.pos ?? stand, A.dwelling), {
+      timeout: 30_000,
+    })
+    .toBeLessThan(12);
+  await expect
+    .poll(async () => (await journeyScene(a)).riders.filter((r) => r.captive).length, {
+      timeout: 60_000,
+      intervals: [1000],
+    })
+    .toBe(2);
+  await expect(housed).toHaveCount(0);
+
+  if (SHOTS) {
+    await a.evaluate(
+      ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!),
+      [A.dwelling.x, A.dwelling.z],
+    );
+    await a.waitForTimeout(1500);
+    await a.screenshot({ path: path.join(SHOTS, 'captives-house.png'), scale: 'css' });
+  }
 
   await ctx.close();
 });

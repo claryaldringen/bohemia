@@ -160,6 +160,11 @@ export interface CaptiveView {
   homeVillageId: string | null;
   /** Den zajetí. */
   sinceDay: number;
+  /**
+   * Je v domě `dwellingId` vsi `villageId` (`JourneyGroup.inside` jeho hloučku – groups.md,
+   * řádky 41–45): scéna ho nekreslí, panel domu ukáže pouta a Vyjít. Chybí – venku.
+   */
+  inside?: { villageId: string; dwellingId: number };
 }
 
 /** Útok skupiny na ves a její kořist (`PartyView.raid`). */
@@ -576,12 +581,19 @@ function partyView(
       };
     }),
     people: people.map((m) => personView(m, state.day)),
-    ...(captives.length > 0 ? { captives: captives.map((m) => captiveView(m, state.day)) } : {}),
+    ...(captives.length > 0
+      ? { captives: captives.map((m) => captiveView(m, state.day, groups)) }
+      : {}),
   };
 }
 
-function captiveView(m: JourneyMember, day: number): CaptiveView {
+function captiveView(
+  m: JourneyMember,
+  day: number,
+  groups: readonly JourneyState['groups'][number][],
+): CaptiveView {
   const { captive } = m;
+  const inside = groups.find((g) => g.id === m.group)?.inside;
   return {
     villageId: m.ref.villageId,
     personId: m.ref.personId,
@@ -591,6 +603,7 @@ function captiveView(m: JourneyMember, day: number): CaptiveView {
     wounded: m.wounded,
     homeVillageId: captive?.home?.villageId ?? null,
     sinceDay: captive?.sinceDay ?? day,
+    ...(inside ? { inside: { villageId: inside.villageId, dwellingId: inside.dwellingId } } : {}),
   };
 }
 

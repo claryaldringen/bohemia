@@ -136,15 +136,36 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
 }
 
 /**
+ * Vejít do domu (groups.md, řádky 41–45): `{ kind: 'enter', target: { villageId, dwellingId } }` –
+ * id vsi neprázdný řetězec (nejvýš 64 znaků), obydlí nezáporné celé číslo, nic navíc; jinak null.
+ * Zda dům patří vsi výpravy a stojí, ověří use-case (`no-house`).
+ */
+function parseEnter(value: Record<string, unknown>): ExpeditionCommand | null {
+  const { target } = value;
+  if (Object.keys(value).length !== 2 || !isRecord(target)) return null;
+  const { villageId, dwellingId } = target;
+  if (Object.keys(target).length !== 2 || typeof villageId !== 'string') return null;
+  if (villageId.length === 0 || villageId.length > 64) return null;
+  if (!Number.isSafeInteger(dwellingId) || (dwellingId as number) < 0) return null;
+  return { kind: 'enter', target: { villageId, dwellingId: dwellingId as number } };
+}
+
+/**
  * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
  * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
- * skupinu nebo ves (`parseAttack`); jinak null. Pobít / Odvést / Nechat zrušeno (groups.md,
+ * skupinu nebo ves (`parseAttack`), Vejít do domu (`parseEnter`) a Vyjít; jinak null. Pobít / Odvést / Nechat zrušeno (groups.md,
  * řádek 39 – vzdaný je zajatec).
  */
 function parseCommand(value: unknown): ExpeditionCommand | null {
   if (!isRecord(value)) return null;
   if (value.kind === 'attack') return parseAttack(value);
-  if (value.kind === 'saddle' || value.kind === 'dismount' || value.kind === 'strike') {
+  if (value.kind === 'enter') return parseEnter(value);
+  if (
+    value.kind === 'saddle' ||
+    value.kind === 'dismount' ||
+    value.kind === 'strike' ||
+    value.kind === 'exit'
+  ) {
     return Object.keys(value).length === 1 ? { kind: value.kind } : null;
   }
   if (value.kind === 'patrol') {

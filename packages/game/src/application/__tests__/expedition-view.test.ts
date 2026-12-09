@@ -557,6 +557,33 @@ describe('zajatci v pohledu (plán 2026-12-08-captives-forest-herds – Úloha 6
     ]);
   });
 
+  it('zajatec v domě – inside s vsí a domem (groups.md, řádky 41–45)', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1)]);
+    const captive = structuredClone(state.members[0]!);
+    captive.ref = { villageId: 'knezice', personId: 2 };
+    captive.lord = false;
+    captive.captive = {
+      prisonerId: 'journey:j1:knezice:2',
+      home: null,
+      captorVillageId: 'lhota',
+      sinceDay: 17,
+      person: {} as Person,
+    };
+    state.members.push(captive);
+    state.groups[0]!.inside = {
+      kind: 'house',
+      villageId: 'lhota',
+      dwellingId: 4,
+      door: { x: 1, z: 2 },
+      enteredTick: 0,
+    };
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    const [held] = view!.parties[0]!.captives!;
+    expect(held!.inside).toEqual({ villageId: 'lhota', dwellingId: 4 });
+  });
+
   it('skupina bez zajatců – captives chybí', async () => {
     const journeys = new InMemoryJourneys();
     await journeys.create(expedition('j1', 'lhota', [person(1)]));

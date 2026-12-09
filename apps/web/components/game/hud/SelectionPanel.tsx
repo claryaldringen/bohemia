@@ -138,8 +138,11 @@ export function SelectionPanel({
   patrol,
   attack,
   onTurnCaravanHome,
+  onExitHouse,
 }: {
   details: SelectionDetails | null;
+  /** Vyjít – zajatci vybraného domu vyjdou (`useExpeditionOrders`; groups.md, řádky 44–45). */
+  onExitHouse?: ((dwellingId: number, screen: { x: number; y: number }) => void) | undefined;
   /** Příkaz vybraným lidem – Osedlat, Sesednout, Domů (`useExpeditionOrders`); jinak chybí. */
   expeditionCommand?:
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
@@ -489,6 +492,7 @@ export function SelectionPanel({
         alarm={alarm}
         steward={details.steward}
         onSetSteward={onSetSteward}
+        onExitHouse={onExitHouse}
       />
     );
   }

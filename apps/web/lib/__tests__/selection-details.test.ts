@@ -1163,6 +1163,41 @@ describe('selectionDetails – víc vybraných lidí', () => {
       [5, true],
     ]);
   });
+
+  it('dům se zajatci (groups.md, řádky 41–45): pouta s počtem těch uvnitř; vybraní zajatci v domě ne', () => {
+    const captive = { group: 2, female: true, child: false, wounded: false, homeVillageId: 'vk' };
+    const inside = { villageId: view.id, dwellingId: 1 };
+    const parties = [
+      {
+        id: 1,
+        phase: 'out',
+        groups: [{ id: 2, cell: { x: 2, y: 2 }, pos: { x: 0, z: 0 }, goal: null, arrived: true }],
+        people: [],
+        captives: [
+          { ...captive, villageId: 'vk', personId: 5, sinceDay: 1, inside },
+          { ...captive, villageId: 'vk', personId: 6, sinceDay: 1, inside },
+          {
+            ...captive,
+            villageId: 'vk',
+            personId: 7,
+            sinceDay: 1,
+            inside: { ...inside, dwellingId: 2 },
+          },
+        ],
+      },
+    ] as unknown as Parameters<typeof selectionDetails>[5];
+    const house = (id: number) =>
+      selectionDetails(view, scene, { kind: 'dwelling', id }, null, null, parties);
+    expect(house(1)).toMatchObject({ kind: 'dwelling', captives: 2 });
+    expect(house(2)).toMatchObject({ kind: 'dwelling', captives: 1 });
+    expect(selectionDetails(view, scene, { kind: 'dwelling', id: 1 })).not.toHaveProperty(
+      'captives',
+    );
+    // zajatci v domě ve scéně nejsou – výběr zajatců je už nemá
+    const refs = [{ villageId: 'vk', personId: 5 }];
+    const target = { kind: 'captives', journeyId: 'j1', refs } as const;
+    expect(selectionDetails(view, scene, target, null, null, parties)).toBeNull();
+  });
 });
 
 describe('selectionDetails – vinice', () => {

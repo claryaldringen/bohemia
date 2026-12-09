@@ -390,9 +390,11 @@ async function visitorsOf(
       const seat = fightSeat(state, party);
       const fought = seat ? sides.get(`${seat.journeyId}:${seat.fightId}`) : undefined;
       const fight = fought ? warSceneBattleOf(fought.battle, fought.day, fought.side) : null;
+      // hlouček v domě nevidí nikdo – ani hráč, ukáže ho panel domu (groups.md, řádky 41–45)
       const seen = state.groups.filter(
         (g) =>
           g.party === party.id &&
+          g.inside === undefined &&
           sameCell(g.cell, cell) &&
           (mine || fight !== null || eyes.some((e) => inSight(grid, e, g.pos))),
       );

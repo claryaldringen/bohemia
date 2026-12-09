@@ -163,6 +163,22 @@ describe('expeditionVisitorsOn', () => {
     expect(mine[0]!.people.map((p) => [p.personId, p.led])).toEqual([[12, true]]);
   });
 
+  it('hlouček v domě (groups.md, řádky 41–45) nevidí nikdo – hostitel ani hráč', async () => {
+    const w = await twoParties();
+    patch(w.journeys, w.id, (s) => {
+      s.groups[0]!.inside = {
+        kind: 'house',
+        villageId: w.hostId,
+        dwellingId: 1,
+        door: { x: 40, z: 0 },
+        enteredTick: 0,
+      };
+    });
+    expect(await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId })).toEqual([]);
+    const mine = await expeditionVisitorsOn(w.deps, { playerId: 'pa', villageId: w.hostId });
+    expect(mine.map((v) => v.partyId)).not.toContain(0);
+  });
+
   it('cizí ves hráče a ves bez návštěvy – prázdno', async () => {
     const w = await twoParties();
     expect(await expeditionVisitorsOn(w.deps, { playerId: 'pa', villageId: w.hostId })).toEqual([]);

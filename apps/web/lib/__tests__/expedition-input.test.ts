@@ -243,4 +243,32 @@ describe('parseExpeditionInput', () => {
     const attack = { kind: 'attack', target: { captive: ref }, force: true };
     expect(parseExpeditionInput(input({ command: attack }))?.command).toEqual(attack);
   });
+
+  it('Vejít do domu a Vyjít (groups.md, řádky 41–45): ves a id obydlí; jinak null', () => {
+    const ref = { villageId: 'v-2', personId: 3 };
+    const enter = { kind: 'enter', target: { villageId: 'v-1', dwellingId: 4 } };
+    expect(parseExpeditionInput(input({ people: [], captives: [ref], command: enter }))).toEqual({
+      villageId: ID,
+      people: [],
+      captives: [ref],
+      command: enter,
+    });
+    const exit = { kind: 'exit' };
+    expect(parseExpeditionInput(input({ people: [], captives: [ref], command: exit }))).toEqual({
+      villageId: ID,
+      people: [],
+      captives: [ref],
+      command: exit,
+    });
+    for (const command of [
+      { kind: 'enter', target: { villageId: 'v-1' } },
+      { kind: 'enter', target: { villageId: '', dwellingId: 4 } },
+      { kind: 'enter', target: { villageId: 'v-1', dwellingId: -1 } },
+      { kind: 'enter', target: { villageId: 'v-1', dwellingId: 4, x: 1 } },
+      { kind: 'enter', target: { villageId: 'v-1', dwellingId: 4 }, x: 1 },
+      { kind: 'exit', x: 1 },
+    ]) {
+      expect(parseExpeditionInput(input({ command }))).toBeNull();
+    }
+  });
 });

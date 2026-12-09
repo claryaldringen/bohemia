@@ -109,6 +109,10 @@ export function nextKnownCell(
   return cells[(at + 1) % cells.length] ?? null;
 }
 
+/** Důvody u kurzoru při Vejít do domu (groups.md, řádky 41–45): dům nestojí, cizí dům. */
+export const HOUSE_GONE = 'Dům nestojí.';
+export const HOUSE_FOREIGN = 'Cizí dům.';
+
 /** Důvod odmítnutí příkazu výpravě (`refused` = rozkaz, který nedává smysl). */
 export type ExpeditionReason = ExpeditionRefusal | 'refused';
 
@@ -152,6 +156,9 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
     // skupina s NPC velitelem (groups.md, bod 12d) – jméno velitele nese text odpovědi serveru
     case 'npc-led':
       return 'Vede je jiný.';
+    // Vejít do domu (groups.md, řádky 41–45) – dům mezitím shořel, nebo není ve vsi výpravy
+    case 'no-house':
+      return HOUSE_GONE;
     case 'no-village':
     case 'nobody':
     case 'refused':
@@ -353,7 +360,7 @@ export const sceneCaptiveKey = (journeyId: string, villageId: string, personId: 
 /** Zajatci skupiny `party` v hloučku `group` jako postavy scény (pouta, ves a číslo). */
 function captiveMen(journeyId: string, party: PartyView, group: number): SceneJourneyMan[] {
   return (party.captives ?? [])
-    .filter((c) => c.group === group)
+    .filter((c) => c.group === group && c.inside === undefined)
     .map((c) => ({
       key: sceneCaptiveKey(journeyId, c.villageId, c.personId),
       personId: c.personId,
@@ -431,6 +438,8 @@ export function sceneJourneysOf(input: {
         if (!sameCell(g.cell, cell)) continue;
         const key = sceneJourneyKey(view.journeyId, g.id);
         done.add(key);
+        // hlouček zajatců v domě (groups.md, řádky 41–45) – ve scéně není, ukáže ho panel domu
+        if (party.captives?.some((c) => c.group === g.id && c.inside !== undefined)) continue;
         const goal = g.goal;
         out.push({
           journeyId: key,

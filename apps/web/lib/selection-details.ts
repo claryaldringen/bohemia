@@ -235,6 +235,11 @@ type SelectionKinds =
       sons?: SelectionSon[];
       /** Opustit, zbourat, vrátit (demolition.md – Rozhraní); dvorec údaj nemá. */
       use?: StructureUseView;
+      /**
+       * Zajatci v domě (groups.md, řádky 41–45 – `CaptiveView.inside`): pouta s počtem a Vyjít;
+       * nikdo – chybí.
+       */
+      captives?: number;
     }
   | {
       /** Víc vybraných lidí (Shift + klik, klik na člena skupiny – expeditions.md, Výběr). */
@@ -1205,6 +1210,7 @@ function selectionKinds(
     const rebuild = view?.constructions.find(
       (c) => c.kind === 'rebuild' && c.dwellingId === target.id,
     );
+    const housed = view ? housedCaptives(parties, view.id, household.dwellingId) : 0;
     return {
       kind: 'dwelling',
       id: household.dwellingId,
@@ -1241,6 +1247,7 @@ function selectionKinds(
         ? { sons: sonDetails(view) }
         : {}),
       ...(household.use ? { use: household.use } : {}),
+      ...(housed > 0 ? { captives: housed } : {}),
     };
   }
   if (target.kind === 'cemetery') {
@@ -1740,7 +1747,21 @@ function captivesDetails(
   return states.length > 0 ? { kind: 'captives', count: states.length, states } : null;
 }
 
-/** Stavy tlačítek zajatců `refs`, kteří ve skupinách výpravy ještě jsou (jen Domů). */
+/** Kolik zajatců je v domě `dwellingId` vsi `villageId` (groups.md, řádky 41–45). */
+function housedCaptives(
+  parties: readonly PartyView[],
+  villageId: string,
+  dwellingId: number,
+): number {
+  return parties
+    .flatMap((p) => p.captives ?? [])
+    .filter((c) => c.inside?.villageId === villageId && c.inside.dwellingId === dwellingId).length;
+}
+
+/**
+ * Stavy tlačítek zajatců `refs`, kteří ve skupinách výpravy ještě jsou (jen Domů); zajatci v domě
+ * ne – ve scéně nejsou (groups.md, řádky 41–45).
+ */
 function captiveStates(
   refs: readonly CaptiveRef[],
   parties: readonly PartyView[],
@@ -1748,7 +1769,10 @@ function captiveStates(
   const states: ExpeditionPersonState[] = [];
   for (const ref of refs) {
     const party = parties.find((p) =>
-      (p.captives ?? []).some((c) => c.villageId === ref.villageId && c.personId === ref.personId),
+      (p.captives ?? []).some(
+        (c) =>
+          c.villageId === ref.villageId && c.personId === ref.personId && c.inside === undefined,
+      ),
     );
     if (!party) continue;
     states.push({

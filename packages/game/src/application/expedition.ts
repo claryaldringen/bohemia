@@ -3,7 +3,7 @@ import type { Landscape } from '../domain/landscape';
 import { villageGate } from '../domain/village/people/departure';
 import { villageManor, villageManorId } from '../domain/village/people/manor';
 import { isJourneyAway } from '../domain/village/people/people';
-import { homeOf as homeOfVillage, memberKey } from '../domain/war/journey-homes';
+import { homeOf as homeOfVillage, homeVillageIds, memberKey } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type { Person, PersonRef, VillageState } from '../domain/village/types';
 import { moveHuntAway, reserveBeaters } from '../domain/village/wildlife/hunt';
@@ -117,7 +117,16 @@ export type ExpeditionCommand =
       force: boolean;
     }
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
-  | { kind: 'surrender'; order: SurrenderOrder };
+  | { kind: 'surrender'; order: SurrenderOrder }
+  /**
+   * Vejít do domu `dwellingId` vsi `villageId` (groups.md, řádky 41–45 – jako garrison v 0 A.D.):
+   * vybraní (členové výpravy a zajatci) jdou ke dveřím, zajatci vejdou, vlastní lidé stojí venku;
+   * dům musí být ve vsi výpravy a stát (`verifyHouse` – jinak `no-house`). Lidé ze vsi ve výběru
+   * zůstanou doma (návrh Clauda – do domu nejdou).
+   */
+  | { kind: 'enter'; target: { villageId: string; dwellingId: number } }
+  /** Vyjít – vybraní (zajatci) vyjdou z domu na dveře (groups.md, řádky 44–45 – ungarrison). */
+  | { kind: 'exit' };
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
@@ -148,7 +157,9 @@ export type ExpeditionRefusal =
   | 'protected'
   | 'engaged'
   | 'npc-led'
-  | 'clash';
+  | 'clash'
+  /** Vejít: dům není ve vsi výpravy, nebo nestojí (shořel, zbořen). */
+  | 'no-house';
 
 /** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
 export interface ExpeditionRefused {
@@ -290,7 +301,9 @@ async function commandCaptives(
   input: ExpeditionInput,
 ): Promise<ExpeditionResult> {
   const refs = validCaptives(input.captives);
-  if (refs === null || input.people.length > 0 || input.command.kind !== 'order') return NOBODY;
+  if (refs === null || input.people.length > 0 || !CAPTIVE_COMMANDS.has(input.command.kind)) {
+    return NOBODY;
+  }
   const own = await findPlayerVillage(deps, input);
   if (!own) return { ok: false, reason: 'no-village' };
   const id = await deps.journeys.activeIn(input.playerId, own.village.id);
@@ -314,6 +327,13 @@ async function commandCaptives(
   const queued = await queue(deps, asked, id, journey.tick, [], [], null, [], undefined, captives);
   return queued ? journeyOk(id) : NOBODY;
 }
+
+/** Příkazy, které poslouchají zajatci: rozkaz, Vejít a Vyjít (groups.md, řádky 39–45). */
+const CAPTIVE_COMMANDS: ReadonlySet<ExpeditionCommand['kind']> = new Set([
+  'order',
+  'enter',
+  'exit',
+]);
 
 /** Živí zajatci výpravy z `refs` (ves a číslo – `memberKey`) mimo cizí boj (`engaged`). */
 function heldCaptives(journey: JourneyState, refs: readonly PersonRef[]): JourneyMember[] {
@@ -541,8 +561,9 @@ async function select(
   }
   const split = splitPeople(situation, input.people, input.command);
   const chosen = chooseFor(input.command, split, journey);
-  // zajatci s vlastními lidmi – jen rozkaz, v témž záměru (Jdi sem, Domů)
-  const held = journey && refs && input.command.kind === 'order' ? heldCaptives(journey, refs) : [];
+  // zajatci s vlastními lidmi – jen rozkaz, Vejít a Vyjít, v témž záměru (Jdi sem, Domů)
+  const held =
+    journey && refs && CAPTIVE_COMMANDS.has(input.command.kind) ? heldCaptives(journey, refs) : [];
   if (held.length > 0) chosen.captives = held;
   const { defenders } = split;
   if (
@@ -814,6 +835,10 @@ function chooseFor(
   }
   const busy = new Set(journey?.parties.filter((p) => p.horseWork).map((p) => p.id) ?? []);
   const partyOf = new Map(journey?.groups.map((g) => [g.id, g.party]) ?? []);
+  // Vejít a Vyjít – jen lidé výpravy, lidé ze vsi zůstanou doma (návrh Clauda)
+  if (command.kind === 'enter' || command.kind === 'exit') {
+    return { members: split.members, recruits: [] };
+  }
   const members = split.members.filter((m) => !busy.has(partyOf.get(m.group)!));
   if (command.kind === 'dismount' || command.kind === 'surrender') return { members, recruits: [] };
   return { members, recruits: split.recruits.filter((r) => r.horseId !== undefined) };
@@ -867,6 +892,10 @@ async function verifyOther(
       return SURRENDER_ORDERS.includes(input.command.order) && chosen.members.length > 0
         ? null
         : 'nobody';
+    case 'enter':
+      return verifyHouse(deps, plan, input.command.target);
+    case 'exit':
+      return null;
     default:
       // typy druh vyčerpaly, za běhu přijde cokoli od klienta
       input.command satisfies never;
@@ -898,6 +927,23 @@ async function verifyOrder(
   const grid = order.kind === 'go' ? await gridOn(deps, plan, from.cell) : null;
   const aim = orderAim(order, from.cell, from.pos, () => grid!);
   return aim === 'invalid' || aim === 'unreachable' ? 'unreachable' : null;
+}
+
+/**
+ * Vejít (groups.md, řádky 41–42): dům `dwellingId` je ve vsi výpravy (`homeVillageIds`) a stojí
+ * v jejím stavu (obydlí, dílna i dvorec – jako `houseDoor` jádra); jinak `no-house`.
+ */
+async function verifyHouse(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  target: { villageId: string; dwellingId: number },
+): Promise<ExpeditionRefusal | null> {
+  const journey = plan.situation.journey;
+  if (!journey || !homeVillageIds(journey).includes(target.villageId)) return 'no-house';
+  const own = plan.situation.own.village;
+  const state =
+    own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
+  return state?.dwellings.some((d) => d.id === target.dwellingId) ? null : 'no-house';
 }
 
 /** Kde stojí lidé výběru: členové u svého hloučku, rekruti doma (domov výpravy). */
@@ -1425,7 +1471,8 @@ async function queue(
 
 /**
  * Tělo záměru – rozkaz lidem `people` (nikdy bez nich – chybí = všem), noví lidé jen s nimi, vozy
- * ze vsi `carts` jen s rozkazem a novými lidmi, zajatci `captives` jen s rozkazem (`commandCaptives`).
+ * ze vsi `carts` jen s rozkazem a novými lidmi, zajatci `captives` jen s rozkazem, Vejít a Vyjít
+ * (`commandCaptives`, `CAPTIVE_COMMANDS`).
  */
 function bodyOf(
   command: ExpeditionCommand,
@@ -1464,6 +1511,17 @@ function bodyOf(
       return { kind: 'attack', people, ...fresh, target };
     case 'surrender':
       return { kind: 'surrender', people, order: command.order };
+    case 'enter': {
+      const { villageId, dwellingId } = command.target;
+      return {
+        kind: 'enter',
+        people,
+        ...(captives === undefined ? {} : { captives }),
+        target: { kind: 'house', villageId, dwellingId },
+      };
+    }
+    case 'exit':
+      return { kind: 'exit', people, ...(captives === undefined ? {} : { captives }) };
   }
 }
 

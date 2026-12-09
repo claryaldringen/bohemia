@@ -2565,11 +2565,20 @@ a dobytek – rozhodnutí plánu. Hustý les jako budova přibude s Úlohou 10.
 - **Vyjít** – příkaz `exit { people?, captives? }` (`exitGroups`; výběr jako u `order`, bez výběru
   všichni): vybraní vyjdou na dveře v nové stojící skupině (celý hlouček ve své), čekání jim běží od
   tohoto taktu; ves domu dostane `captive-left` (`releasePrisoner`).
-- **Web** zatím `enter` / `exit` neposílá a pohled `inside` nezná (zajatci v domě stojí ve scéně na
-  dveřích) – patří úloze webu.
+- **Use-case a pohled** – `ExpeditionCommand` `enter { target: { villageId, dwellingId } }`
+  a `exit` (`expedition.ts`): poslouchají je i zajatci (`CAPTIVE_COMMANDS` – `commandCaptives`,
+  `select`), lidé ze vsi ve výběru zůstanou doma (`chooseFor`); Vejít ověří `verifyHouse` (dům ve
+  vsi výpravy – `homeVillageIds` – a ve stavu vsi, jinak `no-house` – „Dům nestojí.“), záměr
+  `enter` s `target: { kind: 'house', … }`, `exit` s vybranými. Pohled: `CaptiveView.inside`
+  (ves a dům z `JourneyGroup.inside` hloučku); hlouček v domě mezi návštěvníky mapy není
+  (`expeditionVisitorsOn` – nevidí ho nikdo, ani hráč).
+- **Web** (`web-ui.md` – Útok v rozhraní, Zajatci v domě): pravé tlačítko se zajatci na vlastní dům
+  – Vejít, zajatci v domě ve scéně nejsou, panel domu ukáže pouta a Vyjít.
 - **Testy** – `war/__tests__/journey-inside.test.ts` (vejít, vlastní lidé u dveří, Jdi je
   nevyvede, cizí dům a dům, který nestojí, vcelku = po kouscích, Vyjít jen jednoho, zánik domu),
-  `village/people/__tests__/captive-guests.test.ts`.
+  `village/people/__tests__/captive-guests.test.ts`, `expedition-attack.test.ts` (Vejít a Vyjít –
+  záměr, cizí a chybějící dům), `expedition-view.test.ts` (`inside`), `journey-view.test.ts`
+  (hlouček v domě nikdo nevidí).
 
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 
