@@ -41,8 +41,8 @@ import {
   borderGates,
   createSkeletonCache,
   skeletonSlice,
-  WORLD_BORDER,
   withTrailDetour,
+  worldBounds,
   worldSeatSlot,
   type SeatSlot,
 } from '../src/domain/world';
@@ -95,13 +95,16 @@ function samplePlaces(perSlot: number): Record<SeatSlot, Place[]> {
     }
   }
   const seen = new Set<string>();
-  const span = 2 * WORLD_BORDER.radiusMaps + 1;
-  for (let i = 0; i < span * span; i++) {
-    // rozházené pořadí (multiplikativní hash), ať vzorek není z jednoho kraje
-    const k = (i * 2654435761) % (span * span);
+  // obdélník vnitřku světa (hranice po horách – maska seedu)
+  const bounds = worldBounds(WORLD_SEED);
+  const width = bounds.maxX - bounds.minX + 1;
+  const area = width * (bounds.maxY - bounds.minY + 1);
+  for (let i = 0; i < area; i++) {
+    // rozházené pořadí (multiplikativní hash – prvočíslo, tedy permutace), ať vzorek není z jednoho kraje
+    const k = (i * 2654435761) % area;
     const cell = {
-      x: (k % span) - WORLD_BORDER.radiusMaps,
-      y: Math.floor(k / span) - WORLD_BORDER.radiusMaps,
+      x: bounds.minX + (k % width),
+      y: bounds.minY + Math.floor(k / width),
     };
     const slice = skeletonSlice(WORLD_SEED, cell, cache);
     // jako hra: jen uvnitř hranice, řeka v ohybu jen soutok (`worldSeatSlot`)

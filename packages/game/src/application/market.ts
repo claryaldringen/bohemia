@@ -10,7 +10,7 @@ import {
   type VillageNews,
 } from '../domain/village';
 import { cellDistance, ringCells } from '../domain/world/placement';
-import { insideWorld } from '../domain/world/skeleton/border';
+import { insideWorldOrFrame } from '../domain/world/skeleton/world-mask';
 import { createSkeletonCache, type RiverPath } from '../domain/world/skeleton';
 import { travelLegDays } from '../domain/world/travel-tempo';
 import type { GridCell } from '../domain/village/people/world-grid';
@@ -43,7 +43,8 @@ export const MARKET_GONE = 'Ta ves už nestojí.';
 
 /**
  * Co potřebuje přehled a odeslání – `MarketDeps` skládá web z `gameDeps()`. `worldSeed` – řeky
- * kostry k vsím přehledu (výprava člunem, `MarketTarget.river`); chybí (testy) – jen po zemi.
+ * kostry k vsím přehledu (výprava člunem, `MarketTarget.river`) a hranice světa (maska); chybí
+ * (testy) – jen po zemi a hranice je kruh rámce (`insideWorldOrFrame`).
  * `caravans` – fakta map cesty (`crossingsOfRoutes` – travel.md, Pravidla 1) a stopy přepadení
  * pro zprávy pošty (`VillageMailDeps`); chybí (testy) – typické mapy, zprávy bez stop.
  */
@@ -203,7 +204,13 @@ async function collect(
     if (!record) continue;
     const place = await placeOf(deps, record); // archivované sídlo – bez polohy, v přehledu není
     // mapa za hranicí světa v přehledu není – tam nikdo nedojde (plán mostů, Rozhodnutí 24)
-    if (!place || crossesIsolation(homePlace, place) || !insideWorld(place.cell)) continue;
+    if (
+      !place ||
+      crossesIsolation(homePlace, place) ||
+      !insideWorldOrFrame(deps.worldSeed, place.cell)
+    ) {
+      continue;
+    }
     const own = place.ownerId === input.playerId;
     // správce: ani zpráva nesmí prozradit druhou ves držitele
     if (steward && own) continue;

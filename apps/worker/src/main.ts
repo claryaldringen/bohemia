@@ -188,6 +188,8 @@ async function main(): Promise<void> {
       trailExits: createTrailExitSource(db),
     }),
     seeds: gameDeps.seeds,
+    // hranice světa pro rozkaz přejít – za hory nikdo nedojde (docs/code/journey.md – Rozkazy)
+    worldSeed: gameDeps.worldSeed,
     newId: randomUUID,
     wars: gameDeps.wars,
     guardVillages: createStewardGuardVillages(db),

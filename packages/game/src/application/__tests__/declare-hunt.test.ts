@@ -254,6 +254,7 @@ describe('declareHuntInVillage – vyhlášení lovu (plán 2026-11-22-hunting, 
     const w = await setup(state, FOREST, { unplaced: true, local: true });
     const deps: ExpeditionDeps = {
       ...w.deps,
+      worldSeed: 1,
       houses: w.houses,
       journeys: w.journeys,
       campaigns: new InMemoryCampaigns(),

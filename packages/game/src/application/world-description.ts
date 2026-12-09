@@ -58,7 +58,10 @@ export async function describeWorldFor(
   const own = (await deps.settlements.listActive(input.playerId)).flatMap((s) =>
     s.worldCell === null ? [] : [{ x: s.worldCell.x, y: s.worldCell.y }],
   );
-  const cells = surroundingCells([...own, { x: home.worldCell.x, y: home.worldCell.y }]);
+  const cells = surroundingCells(deps.worldSeed, [
+    ...own,
+    { x: home.worldCell.x, y: home.worldCell.y },
+  ]);
   const rows = await deps.reports.settlementsOn(cells);
   const snapshots = await snapshotsOfRows(deps, rows, cells, input.today);
   const gists = await missingGists(deps, house.id, cells, own, rows);

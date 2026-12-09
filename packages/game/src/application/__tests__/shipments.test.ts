@@ -24,6 +24,8 @@ import { routeStages } from '../nearby';
 import { sendGuardsHome } from '../protection';
 import { legEndMilli, legStartMilli, type TravelLegRecord } from '../travel-legs';
 import { routeMaps } from '../../domain/war/patrol-route';
+import { WORLD_BORDER } from '../../domain/world/rules-world';
+import { insideWorld, isMountain } from '../../domain/world/skeleton/world-mask';
 import { InMemoryTravel } from './in-memory-travel';
 import { homeTravelStages } from '../../domain/village/trade/travel-stages';
 import {
@@ -191,7 +193,24 @@ describe('sendShipment', () => {
   });
 
   it('cíl za hranicí světa: Tam nedojde, nic se nezapíše', async () => {
-    const w = await world(receiver(), { x: 101, y: 0 });
+    // horská mapa východně od středu (hranice po horách) – a bez seedu světa kruh rámce
+    let x = 0;
+    while (insideWorld(1, { x: x + 1, y: 0 })) x++;
+    expect(isMountain(1, { x: x + 1, y: 0 })).toBe(true);
+    const mountain = await world(receiver(), { x: x + 1, y: 0 });
+    const toMountain = await sendShipment(
+      { ...mountain.deps, worldSeed: 1 },
+      {
+        fromVillageId: mountain.fromId,
+        toVillageId: mountain.toId,
+        bundle: SMALL,
+        purpose: 'levy',
+        refId: REF,
+        today: DAY,
+      },
+    );
+    expect(toMountain).toEqual({ ok: false, reason: 'Tam nedojde.' });
+    const w = await world(receiver(), { x: WORLD_BORDER.frameMaps + 1, y: 0 });
     const result = await sendShipment(w.deps, {
       fromVillageId: w.fromId,
       toVillageId: w.toId,

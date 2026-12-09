@@ -667,9 +667,13 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   míří (pro dotaz na válku; `home` = null), nebo `invalid` (neznámý druh rozkazu za běhu, bod mimo mapu, nekonečné číslo,
   `cross` na nesousední políčko) / `unreachable` (`reachableGoal` – skupina tam nedojde). Vyslání
   obojí hlásí jako `unreachable`, pozdější rozkaz `invalid` jako `refused`.
-- **Za hranicí světa** (plán mostů, Úloha 2b; Rozhodnutí 24): `cross` na políčko mimo `insideWorld`
-  je `unreachable` (ne `invalid`; nesousední políčko zůstává `invalid`); tažení se plánem
-  a živým vedením zrušilo (groups.md, bod 1), cíl za hranicí tak řeší výprava (`unreachable`).
+- **Za hranicí světa** (plán mostů, Úloha 2b; Rozhodnutí 24; world-skeleton.md – Hranice po horách,
+  Martin 9. 12. 2026): `cross` na políčko mimo `insideWorld(worldSeed, ·)` – horskou mapu i venku
+  za horami (maska světa – world.md, Hranice a brány) – je `unreachable` (ne `invalid`; nesousední
+  políčko zůstává `invalid`); za hory nikdo nedojde. Seed světa dostane `orderAim` posledním
+  parametrem z `ExpeditionDeps.worldSeed` (povinné – web `apps/web/lib/journey.ts`, worker
+  `stewardGuardDeps` v `apps/worker/src/main.ts`). Tažení se plánem a živým vedením zrušilo
+  (groups.md, bod 1), cíl za hranicí tak řeší výprava (`unreachable`).
 - **Most a povodeň** (plán mostů – Úloha 17) – výjezd jde stejnou mřížkou jako vojsko (`gridOf`,
   `gridOn` v `expedition.ts`, `declare-hunt.ts`): po mostě přes řeku × 1,7, za povodně mapy
   (`mapFordsClosed`) brodem ne – objede jiným brodem nebo mostem, jinak hlouček stojí; po cestě

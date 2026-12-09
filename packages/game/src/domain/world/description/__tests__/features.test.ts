@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { GridCell } from '../../../village/people/world-grid';
-import { WORLD_BORDER } from '../../rules-world';
 import {
   borderGates,
   createSkeletonCache,
@@ -102,12 +101,19 @@ describe('cellFeatures', () => {
     'za hranicí inside: false, řeka odtékající za hranici bez cíle (seed %i)',
     (seed) => {
       const cache = createSkeletonCache(seed);
-      const r = WORLD_BORDER.radiusMaps;
-      const outside = cellFeatures(seed, { x: r + 1, y: 0 }, cache);
-      expect(outside.inside).toBe(false);
-      expect(outside.gate).toBe(false);
-      // řeky tečou kotlinou k průlomům – u každého průlomu řeka z vnitřku odtéká do hor
+      // první hora východně od středu a mapa venku za pásem hor
       const mask = worldMask(seed);
+      let x = 0;
+      while (mask.inside({ x: x + 1, y: 0 })) x++;
+      for (const cell of [
+        { x: x + 1, y: 0 },
+        { x: mask.outer.maxX + 1, y: 0 },
+      ]) {
+        const outside = cellFeatures(seed, cell, cache);
+        expect(outside.inside).toBe(false);
+        expect(outside.gate).toBe(false);
+      }
+      // řeky tečou kotlinou k průlomům – u každého průlomu řeka z vnitřku odtéká do hor
       let leaving = 0;
       for (let x = mask.bounds.minX; x <= mask.bounds.maxX; x++) {
         for (let y = mask.bounds.minY; y <= mask.bounds.maxY; y++) {

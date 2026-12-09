@@ -10,6 +10,7 @@ import {
   trailPath,
   upstreamSize,
   WORLD_BORDER,
+  worldBounds,
   type GridCell,
   type TrailConnection,
 } from '@bohemia/game';
@@ -41,7 +42,7 @@ export function portPoint(
 }
 
 export interface WorldMapDrawing {
-  /** Poloměr hranice světa v mapách. */
+  /** Poloměr kruhu kresleného jako hranice (do kresby hor a obrysu masky – plán hranice, Úloha 12). */
   readonly radiusMaps: number;
   /** Úsečky řek mezi středy map (po proudu), šířka v metrech. */
   readonly rivers: readonly {
@@ -80,12 +81,14 @@ function corners(path: readonly GridCell[]): [number, number][] {
 
 function compute(seed: number): WorldMapDrawing {
   const radius = WORLD_BORDER.radiusMaps;
+  const bounds = worldBounds(seed);
+  const inside = (cell: GridCell): boolean => insideWorld(seed, cell);
   const skeleton = createSkeletonCache(seed);
   const rivers: WorldMapDrawing['rivers'][number][] = [];
-  for (let x = -radius; x <= radius; x++) {
-    for (let y = -radius; y <= radius; y++) {
+  for (let x = bounds.minX; x <= bounds.maxX; x++) {
+    for (let y = bounds.minY; y <= bounds.maxY; y++) {
       const cell = { x, y };
-      if (!insideWorld(cell)) continue;
+      if (!inside(cell)) continue;
       const widthM = riverWidthM(upstreamSize(seed, cell, skeleton));
       if (widthM === null) continue;
       const target = drainTarget(seed, cell);
@@ -99,24 +102,25 @@ function compute(seed: number): WorldMapDrawing {
   const fords: GridCell[] = [];
   // brod je políčko – přes jedno políčko s brodem smí vést dvě stezky, kreslí se jednou
   const fordKeys = new Set<string>();
-  const blocks = Math.ceil(radius / 20) + 1;
-  for (let bx = -blocks; bx <= blocks; bx++) {
-    for (let by = -blocks; by <= blocks; by++) {
+  // bloky stezek kolem obdélníku vnitřku (o blok dál – spojení k sousednímu uzlu)
+  const block = (c: number): number => Math.floor(c / 20);
+  for (let bx = block(bounds.minX) - 1; bx <= block(bounds.maxX) + 1; bx++) {
+    for (let by = block(bounds.minY) - 1; by <= block(bounds.maxY) + 1; by++) {
       const node = trailNode(seed, { x: bx, y: by });
-      if (insideWorld(node)) nodes.push(node);
+      if (inside(node)) nodes.push(node);
       for (const dir of ['E', 'N'] as const) {
         const connection: TrailConnection = { block: { x: bx, y: by }, dir };
         const path = trailPath(seed, connection);
         if (path === null) continue;
-        const inside = path.filter((c) => insideWorld(c));
-        if (inside.length < 2) continue;
+        const within = path.filter(inside);
+        if (within.length < 2) continue;
         trails.push({
-          points: corners(inside),
+          points: corners(within),
           caravansPerYear: flow.get(`${bx},${by},${dir}`)?.caravansPerYear ?? 0,
         });
         for (const i of trailFords(seed, connection)) {
           const c = path[i];
-          if (c === undefined || !insideWorld(c)) continue;
+          if (c === undefined || !inside(c)) continue;
           const key = `${c.x},${c.y}`;
           if (fordKeys.has(key)) continue;
           fordKeys.add(key);

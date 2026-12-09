@@ -209,7 +209,7 @@ function createArea(
   return {
     skeleton,
     usable: (cell) =>
-      insideWorld(cell) &&
+      insideWorld(skeleton.worldSeed, cell) &&
       !taken.has(cellKey(cell)) &&
       !exclude.has(cellKey(cell)) &&
       occupied.every((o) => cellDistance(o.cell, cell) >= CLEARANCE),

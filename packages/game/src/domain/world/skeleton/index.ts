@@ -20,11 +20,13 @@ export {
 } from './trail-stops';
 export { isDry, isRiverBend, isTrailOnly, riverCrossings, type SeatSlot, seatSlot } from './sites';
 export { skeletonSlice } from './slice';
-export { type BorderGate, borderGates, insideWorld, isBorderGate } from './border';
+export { type BorderGate, borderGates, isBorderGate } from './border';
 export {
   borderRadiusAt,
   type CellRect,
   circleShape,
+  insideWorld,
+  insideWorldOrFrame,
   isMountain,
   mountainSides,
   worldBounds,

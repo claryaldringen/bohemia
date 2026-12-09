@@ -1,10 +1,10 @@
 import type { GridCell } from '../village/people/world-grid';
 import { cellDistance, ringCells } from './placement';
 import { WORLD } from './rules-world';
-import { insideWorld } from './skeleton/border';
 import { skeletonContext, type SkeletonCache } from './skeleton/drainage';
 import { isDry, isTrailOnly } from './skeleton/sites';
 import { skeletonSlice } from './skeleton/slice';
+import { insideWorld } from './skeleton/world-mask';
 
 // Ves syna (NPC vojvody) jen na suché mapě (world-skeleton.md – Otevřené otázky 3, Martin 8. 11.
 // 2026: „NPC budou mít normální mapy. Prémiové jen lidští hráči.“), nebo na stezce bez řeky
@@ -25,6 +25,7 @@ function squaredDistance(a: GridCell, b: GridCell): number {
  * po směru hodinových ručiček) – návrh Clauda. `from` se nevybere nikdy. Null – v dosahu žádné.
  */
 export function nearestCellAround(
+  worldSeed: number,
   from: GridCell,
   target: GridCell,
   ok: (cell: GridCell) => boolean,
@@ -37,7 +38,7 @@ export function nearestCellAround(
         home: cellDistance(cell, from),
         near: squaredDistance(cell, target),
       }))
-      .filter((c) => c.home > 0 && insideWorld(c.cell))
+      .filter((c) => c.home > 0 && insideWorld(worldSeed, c.cell))
       .sort((a, b) => a.home - b.home || a.near - b.near || a.order - b.order);
     for (const { cell } of ring) if (ok(cell)) return cell;
   }
@@ -57,7 +58,7 @@ export function sonCellNear(
   cache?: SkeletonCache,
 ): GridCell | null {
   const ctx = skeletonContext(worldSeed, cache);
-  return nearestCellAround(from, target, (cell) => {
+  return nearestCellAround(worldSeed, from, target, (cell) => {
     if (!allowed(cell)) return false;
     const slice = skeletonSlice(worldSeed, cell, ctx);
     return isDry(slice) || isTrailOnly(slice);

@@ -88,12 +88,13 @@ export interface TollTurnCase {
 /**
  * První karavana z `departures` (plán od brány v pohledu `view`) a mapa uprostřed spojení její
  * cesty (`middleStops`), kde se za vysoké mýto otočí a objede k téže bráně a nejmenší mýto, za
- * které se otočí, je aspoň `minTurnAt`.
+ * které se otočí, je aspoň `minTurnAt` a nejvýš `maxTurnAt`.
  */
 export function tollTurnCase(
   view: CaravanWorldView,
   departures: readonly CaravanDeparture[],
   minTurnAt = 2,
+  maxTurnAt = Number.POSITIVE_INFINITY,
 ): TollTurnCase {
   for (const d of departures) {
     const plan = planCaravanRoute(view, { kind: 'gate', gate: d.fromGate }, d.toGate);
@@ -109,7 +110,9 @@ export function tollTurnCase(
         if (!decideAtToll(view, stop.at, d.toGate, mid).pay) hi = mid;
         else lo = mid + 1;
       }
-      if (lo >= minTurnAt) return { d, plan, at: stop.at, cell: stop.cell, turnAt: lo };
+      if (lo >= minTurnAt && lo <= maxTurnAt) {
+        return { d, plan, at: stop.at, cell: stop.cell, turnAt: lo };
+      }
     }
   }
   throw new Error('Žádná mapa s objížďkou.');

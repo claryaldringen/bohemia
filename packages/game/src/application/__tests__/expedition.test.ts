@@ -99,6 +99,7 @@ async function setup(change?: (s: VillageState) => void): Promise<World> {
     cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
     world: OFFICIAL_WORLD,
     seeds: { nextSeed: () => 77 },
+    worldSeed: 1,
     newId: () => `jny-${++n}`,
     wars: new InMemoryWars(),
   };

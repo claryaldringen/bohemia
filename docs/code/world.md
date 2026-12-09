@@ -209,7 +209,8 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
 - **Maska světa** (`world-mask.ts`; world-skeleton.md – Hranice po horách, Rozhodnutí plánu 1–3;
   plán `docs/superpowers/plans/2026-12-09-mountain-border.md`, Úloha 2) – vnitřek kotliny, pás hor
   a venku jako čistá funkce seedu světa; umístění hráčů nad ní (`seatWorld` – Mřížka a umístění),
-  čte ji odvodnění (Úloha 6), ostatní volající hranice převádí plán (Úloha 4).
+  čte ji odvodnění (Úloha 6), hranice a brány (`insideWorld`, `borderGates` – Hranice a brány níž,
+  Úloha 4).
   `worldMask(worldSeed)` → `WorldMask` (`inside`, `mountain`, `bounds` – obdélník vnitřku `CellRect`,
   `outer` – obdélník vnitřku i hor, `insideCount`); `WorldShape` (`bounds` + `inside`) je tvar
   světa pro umístění, `worldShape`, `worldBounds`, `isMountain`, `mountainSides(worldSeed, cell)` –
@@ -226,32 +227,37 @@ a, b, riverAt)` (`ports.ts`) – hash hrany jako u řeky (soli `trailPortNS/EW`)
   4-vzdálenosti `d ≤ w(θ)` od vnitřku, `w = 2 + ⌊4m⌋` (`mountainMaps` [2, 5], `mountainKnots` 8,
   sůl `mountainWidth`). Výsledek `Uint8Array` nad `outer` (0 venku, 1 hory, 2 uvnitř), mezipaměť
   po seedu (strop 8, pak vyprázdnit). Čísla `WORLD_BORDER` (`world/rules-world.ts`; `radiusMaps`
-  zůstává, dokud volající čtou kruh). Změřeno: seed 500 001 – 31 401 map uvnitř, hraniční mapy
+  zůstává jen pro kresbu kruhu na mapě světa – zanikne s Úlohou 12). Změřeno: seed 500 001 – 31 401 map uvnitř, hraniční mapy
   88–112 map od středu, pás hor většinou 2–3 mapy; seed 20 270 101 – 30 392 map, 89–109 map, pás
   většinou 4–5; 400 seedů: 5–95 % uvnitř 29 600–33 600 (krajní 27 900–35 700). Test
   `world-mask.test.ts`.
-- **Hranice a brány** (`border.ts`; world-skeleton.md – Hranice světa, Martin 4. 12. 2026: „Zatím
-  a“; plán mostů – Rozhodnutí plánu 19–21): `insideWorld(cell, radiusMaps?)` – `x² + y² ≤ R²`
-  celočíselně, `WORLD_BORDER.radiusMaps` = 100 (`world/rules-world.ts`; uvnitř ≈ 31 000 map,
-  obvod 564 hraničních políček – uvnitř se sousedem N, E, S, W venku). `borderGates(worldSeed)` –
-  brány (`BorderGate`): spojení stezky (bloky do `⌈R ÷ 20⌉ + 1` od středu, na východ a sever)
-  s právě jedním uzlem uvnitř; cesta (`trailPath`) od vnitřního uzlu (`inner`) k prvnímu políčku
-  venku, `crossing` = poslední políčko uvnitř (hraniční), `cell` = brána – na přechodu, a když
-  má přechod řeku kostry, první průchod (`seatSlot` `'trail'` – jen stezka) dovnitř po spojení;
-  bez průchodu až k uzlu zůstane na přechodu (místo průsmyku tam pak není, jako na uzlu –
-  křižovatce – u hranice). Pořadí `index` kolem hranice proti směru hodin od východu podle
-  polohy `crossing` na obvodu (hraniční políčka seřazená celočíselně – polorovina a vektorový
-  součin, bez úhlů), `mapsToNext` = hraniční políčka k přechodu další brány (součet = obvod) –
-  cesta za hranicí k sousední bráně, den na mapu (karavana, které je mýto brány drahé, vjede
-  sousední branou – Martin 4. 12. 2026: „Ano“; Otázka 1 plánu mostů). Spojení s oběma uzly uvnitř, které hranici přejde jen ohybem,
-  bránu nemá. `isBorderGate(worldSeed, cell)` – políčko je brána. Mezipaměť po seedech světa
-  (strop 64), pole i brány zmrazené; výsledek nezávisí na pořadí dotazů. Graf kostry, výřezy,
+- **Hranice a brány** (`border.ts`, `world-mask.ts`; world-skeleton.md – Hranice světa, Martin 4. 12. 2026: „Zatím a“; Hranice po horách, Martin 9. 12. 2026 – Rozhodnutí plánu 7; plán mostů –
+  Rozhodnutí plánu 19–21): `insideWorld(worldSeed, cell)` (`world-mask.ts`) = vnitřek masky světa
+  (`worldMask(seed).inside`) – hory ani venku uvnitř nejsou; tam nikdo nedojde (rozkaz přejít,
+  zásilka, trh, ves syna, místo sídla, popis světa, zprávy). `insideWorldOrFrame(worldSeed?, cell)`
+  – bez seedu světa (testy jádra – `ShipmentDeps.worldSeed`, `MarketDeps.worldSeed` chybí) kruh rámce
+  `WORLD_BORDER.frameMaps` jako `placeNewcomer`. `borderGates(worldSeed)` – brány (`BorderGate`):
+  spojení stezky (bloky kolem obdélníku vnitřku `worldBounds` a o blok na západ a jih, na východ
+  a sever) s právě jedním uzlem uvnitř; cesta (`trailPath`) od vnitřního uzlu (`inner`) k prvnímu
+  políčku mimo vnitřek – to je vždy hora (každý soused vnitřku mimo něj je v pásu hor) –, `crossing`
+  = poslední políčko uvnitř (hraniční mapa pod horami), `cell` = brána – na přechodu, a když má
+  přechod řeku kostry, první průchod (`seatSlot` `'trail'` – jen stezka) dovnitř po spojení; bez
+  průchodu až k uzlu zůstane na přechodu (místo průsmyku tam pak není, jako na uzlu – křižovatce –
+  u hranice). Obvod (`borderRing` – hraniční mapy masky: uvnitř se sousedem N, E, S, W mimo vnitřek)
+  se řadí kolem středu celočíselně (polorovina a vektorový součin, bez úhlů; vnitřek je hvězdicovitý
+  kolem (0, 0) – Rozhodnutí plánu 1); pořadí `index` proti směru hodin od východu podle polohy
+  `crossing` na obvodu, `mapsToNext` = hraniční mapy k přechodu další brány (součet = obvod, 561–598
+  map) – cesta za hranicí k sousední bráně, den na mapu (karavana, které je mýto brány drahé, vjede
+  sousední branou – Martin 4. 12. 2026: „Ano“; Otázka 1 plánu mostů). Spojení s oběma uzly uvnitř,
+  které vnitřek opustí jen ohybem (přes hory), bránu nemá – stezka v něm zatím zůstává (zruší ji
+  Úloha 7 plánu hranice). `isBorderGate(worldSeed, cell)` – políčko je brána. Mezipaměť po seedech
+  světa (strop 64), pole i brány zmrazené; výsledek nezávisí na pořadí dotazů. Graf kostry, výřezy,
   `seatSlot` ani zlatý otisk se nemění – brána mění jen `worldSeatSlot` (Místo průsmyku výš).
-  **Změřeno 4. 12. 2026** (seedy 1, 2, 3, 500 001): bran 30, 28, 32, 25 (20270101: 29, 4242: 33);
-  `mapsToNext` medián 18–19, nejvýš 46–78, nejméně 0–2 (0 = dvě brány na jednom uzlu); posunuto
-  kvůli řece 4, 3, 2, 1 (nejvýš o 5 map); bez místa průsmyku 3, 1, 0, 3 (křižovatka na uzlu
-  u hranice nebo řeka až k uzlu); vnitřní spojení s ohybem venku 0, 0, 0, 1 (1 mapa; 4242: 1 – 5
-  map), vnější spojení přes vnitřek žádné. Výpočet ≈ 10 ms na seed.
+  **Změřeno 9. 12. 2026** (maska; seedy 1, 2, 3, 500 001): bran 33, 27, 33, 29 (20 270 101: 33,
+  4242: 34; s kruhem 4. 12. 2026 30, 28, 32, 25); `mapsToNext` medián 16–21, nejvýš 40–62, nejméně
+  0–4 (0 = dvě brány na jedné mapě – seed 3, brány 3 a 4); posunuto kvůli řece 3, 1, 1, 4 (nejvýš
+  o 6 map); bez místa průsmyku 0, 1, 4, 1; vnitřní spojení s ohybem přes hory 1, 0, 1, 0. Výpočet
+  40–95 ms na seed včetně masky a odvodnění.
 - **Zastávky stezky** (`trail-stops.ts`; markets.md – Rozhodnutí plánu 4, bod 5):
   `trailPath(worldSeed, connection)` – políčka spojení (`TrailConnection` – uzel bloku a směr `E` nebo
   `N`) od uzlu bloku k druhému uzlu v pořadí cesty, každé jednou (12–39 políček, tvar jako úseky
@@ -865,8 +871,12 @@ dopočítají ze seedu světa a políčka.
   a idempotentní, výsledek zmrazená kopie; zprávy o různých mapách vyhodí chybu.
 - `mergeCellReports(old, fresh)` – sloučení po políčkách, výsledek seřazený podle (x, y),
   zmrazený; nezávisí na pořadí ani na rozdělení vstupu.
-- `surroundingCells(cells)` – okolí: mapy vsí a jejich 8 sousedů (`ringCells`) bez opakování,
-  seřazené podle (x, y), bez políček za hranicí světa (`insideWorld`).
+- `surroundingCells(worldSeed, cells)` – okolí: mapy vsí a jejich 8 sousedů (`ringCells`) bez
+  opakování, seřazené podle (x, y), bez políček za hranicí světa (`insideWorld` – hory ne).
+- `cellsToward(from, to)` – mapy cesty po zemi krok za krokem, souvislá úsečka i přes horu
+  v zálivu hranice (vnitřek hranice po horách není konvexní; s kruhem úsečka mezi mapami uvnitř
+  ven nevedla) – mapy cesty (`routeMaps` – mýta, hlídky) se nevynechávají; zprávy o mapách za
+  hranicí vynechá zápis (`recordTripReports` se seedem světa).
 - Čísla v `rules-description.ts` (`WORLD_DESCRIPTION` – `staleDays`, meze rázu `gist`).
 - Testy: `domain/world/description/__tests__/report.test.ts`.
 
@@ -985,7 +995,8 @@ Zpráva `travel` (plán 2026-12-04 – Úloha 6; `recordTravelReports`, `recordT
   idempotentní). Výjezd místní mřížky (odříznutý nováček) znalost ani zprávy nepíše.
 - **Výprava na trh a zásilka:** `sendMarketExpedition` a `sendShipment` po úspěšném odeslání zapíšou
   rodu odesílatele zprávy o mapách cesty se dnem odeslání: po zemi `cellsToward(from, to)` (krok =
-  znaménko rozdílu jako `stepToward`, bez výchozí mapy, s cílem, jen uvnitř hranice), člunem
+  znaménko rozdílu jako `stepToward`, bez výchozí mapy, s cílem; `recordTripReports` nechá jen
+  mapy uvnitř hranice – `insideWorld(worldSeed, ·)`, bez seedu všechny), člunem
   `cellsAlongRiver(worldSeed, from, to, river)` (sled odtoků `drainTargetOf`). Člun se pozná podle
   člunů výpravy (`expedition.boats`). Chyba zápisu odeslání nerozbije (stav vsi už je uložený).
   Zásilky z Odvodů, výkupného a domény jdou stejnou cestou (`shipmentDepsOf`, `shipmentDeps`).

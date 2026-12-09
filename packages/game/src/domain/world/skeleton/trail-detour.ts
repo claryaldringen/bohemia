@@ -1,10 +1,11 @@
 import type { SkeletonSlice } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
 import { cellCaravanFlow } from '../caravans/flow';
-import { insideWorld, isBorderGate } from './border';
+import { isBorderGate } from './border';
 import { isRiverBend, seatSlot, type SeatSlot } from './sites';
 import { trailPath, trailStops, type TrailConnection } from './trail-stops';
 import { trailEdgeExists } from './trails';
+import { insideWorld } from './world-mask';
 
 // Objížďka úseku stezky (premium-landscapes.md – Kalibrace, Obchod; markets.md – Mýto a cesty
 // karavan, Martin 2. 12. 2026: karavana zaplatí nejvýš cenu objížďky): o kolik map je nejkratší
@@ -132,7 +133,7 @@ export function cellTrailDetour(
 /**
  * Místo sídla hráče na políčku světa: `seatSlot` výřezu, jen stezka mimo bránu světa
  * (`isBorderGate`) sídlo hráče nedostane – průsmyk je její jediný typ a smí stát jen na bráně;
- * za hranicí světa (`insideWorld`) místo není (world-skeleton.md – Hranice světa; Martin
+ * za hranicí světa (`insideWorld` – mimo vnitřek masky, i v horách) místo není (world-skeleton.md – Hranice světa; Martin
  * 4. 12. 2026: „No ale průsmyky mají být jenom na hranici“, dřív na stezce s objížďkou ≥ 100
  * map). Řeka v ohybu
  * (`isRiverBend`) je ohyb (`'bend'` – jen soutok) a brod v ohybu sídlo nedostane: tvar nivy
@@ -145,7 +146,7 @@ export function worldSeatSlot(
   cell: GridCell,
   slice: SkeletonSlice | null,
 ): SeatSlot | null {
-  if (!insideWorld(cell)) return null;
+  if (!insideWorld(worldSeed, cell)) return null;
   const slot = seatSlot(slice);
   if (slot === 'trail') {
     return isBorderGate(worldSeed, cell) ? slot : null;

@@ -247,6 +247,8 @@ export interface ExpeditionDeps extends PlayerVillagesDeps {
   cells: JourneyCells;
   world: WorldClock;
   seeds: SeedSource;
+  /** Seed světa – hranice světa (maska) pro rozkaz přejít (`orderAim`): za hory nikdo nedojde. */
+  worldSeed: number;
   /** Nové id výpravy (uuid). */
   newId: () => string;
   /** Války a ochrana rodu cíle Útoku (`activeBetween`, `ownAttackAt` – `protectionReason`). */
@@ -1001,7 +1003,7 @@ async function verifyOrder(
   const from = candidates.find((p) => p.who === leader)?.at;
   if (!from) return 'unreachable';
   const grid = order.kind === 'go' ? await gridOn(deps, plan, from.cell) : null;
-  const aim = orderAim(order, from.cell, from.pos, () => grid!);
+  const aim = orderAim(order, from.cell, from.pos, () => grid!, deps.worldSeed);
   return aim === 'invalid' || aim === 'unreachable' ? 'unreachable' : null;
 }
 

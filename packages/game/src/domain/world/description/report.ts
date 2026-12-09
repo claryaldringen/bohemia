@@ -1,6 +1,6 @@
 import type { GridCell } from '../../village/people/world-grid';
 import { ringCells } from '../placement';
-import { insideWorld } from '../skeleton/border';
+import { insideWorld } from '../skeleton/world-mask';
 import { createSkeletonCache, drainTargetOf, type SkeletonCache } from '../skeleton/drainage';
 import type { RiverPath } from '../skeleton/river-path';
 
@@ -154,13 +154,13 @@ export function mergeCellReports(
 
 /**
  * Mapy vsí a jejich 8 sousedů, bez opakování, seřazené podle (x, y) – okolí (Rozhodnutí plánu 4).
- * Políčka za hranicí světa vynechá – tam nikdo nebyl.
+ * Políčka za hranicí světa (hory a cizí země masky seedu `worldSeed`) vynechá – tam nikdo nebyl.
  */
-export function surroundingCells(cells: readonly GridCell[]): GridCell[] {
+export function surroundingCells(worldSeed: number, cells: readonly GridCell[]): GridCell[] {
   const around = new Map<string, GridCell>();
   for (const cell of cells) {
     for (const near of [{ x: cell.x, y: cell.y }, ...ringCells(cell, 1)]) {
-      if (insideWorld(near)) around.set(cellKeyOf(near), near);
+      if (insideWorld(worldSeed, near)) around.set(cellKeyOf(near), near);
     }
   }
   return [...around.values()].sort(byCell);
@@ -168,7 +168,9 @@ export function surroundingCells(cells: readonly GridCell[]): GridCell[] {
 
 /**
  * Mapy cesty po zemi z `from` do `to` krok za krokem (osm směrů, krok = znaménko rozdílu jako
- * `stepToward`), bez výchozí mapy a s cílem; stejná mapa – nic. Políčka za hranicí světa vynechá.
+ * `stepToward`), bez výchozí mapy a s cílem; stejná mapa – nic. Souvislá úsečka i přes horu
+ * v zálivu hranice (vnitřek hranice po horách není konvexní) – mapy cesty (`routeMaps`) se
+ * nevynechávají; zprávy o mapách za hranicí vynechá zápis zpráv (`recordTripReports`).
  * Zprávy z vlastní cesty (Rozhodnutí plánu 3): rod zná mapy, kterými výprava nebo zásilka šla.
  */
 export function cellsToward(from: GridCell, to: GridCell): GridCell[] {
@@ -176,7 +178,7 @@ export function cellsToward(from: GridCell, to: GridCell): GridCell[] {
   let at = { x: from.x, y: from.y };
   while (at.x !== to.x || at.y !== to.y) {
     at = { x: at.x + Math.sign(to.x - at.x), y: at.y + Math.sign(to.y - at.y) };
-    if (insideWorld(at)) cells.push(at);
+    cells.push(at);
   }
   return cells;
 }
@@ -201,5 +203,5 @@ export function cellsAlongRiver(
     chain.push(next);
   }
   const path = river.direction === 'down' ? chain.slice(1) : chain.slice(0, -1).reverse();
-  return path.filter((c) => insideWorld(c));
+  return path.filter((c) => insideWorld(worldSeed, c));
 }

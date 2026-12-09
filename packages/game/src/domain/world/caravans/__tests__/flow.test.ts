@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CARAVANS } from '../../../village/rules/rules-merchants';
-import { borderGates, insideWorld } from '../../skeleton/border';
+import { borderGates } from '../../skeleton/border';
+import { insideWorld } from '../../skeleton/world-mask';
 import { trailStops } from '../../skeleton/trail-stops';
 import { caravanFlow, caravanPairFlows, cellCaravanFlow } from '../flow';
 import { caravanGraph, type CaravanGraph } from '../graph';
@@ -137,6 +138,11 @@ describe('caravanFlow proti trase karavany', () => {
       const weight = CARAVANS.perYear / pairs.length;
       for (const k of cells.keys()) {
         const [x, y] = k.split(',').map(Number) as [number, number];
+        // vnitřní spojení s ohybem přes hory (seed 1) – na horách tok není (`cellCaravanFlow`)
+        if (!insideWorld(seed, { x, y })) {
+          expect(cellCaravanFlow(seed, { x, y })).toBeNull();
+          continue;
+        }
         expect(cellCaravanFlow(seed, { x, y })!.caravansPerYear).toBeCloseTo(
           (counts.get(k) ?? 0) * weight,
           9,
@@ -296,7 +302,7 @@ describe('cellCaravanFlow', () => {
       if (trailStops(seed, { x, y: 3 }).length === 0) dry = { x, y: 3 };
     }
     expect(dry).not.toBeNull();
-    expect(insideWorld(dry!)).toBe(true);
+    expect(insideWorld(seed, dry!)).toBe(true);
     expect(cellCaravanFlow(seed, dry!)).toBeNull();
   });
 

@@ -90,6 +90,7 @@ async function setup(): Promise<World> {
     cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
     world: OFFICIAL_WORLD,
     seeds: { nextSeed: () => 77 },
+    worldSeed: 1,
     newId: () => `jny-${++n}`,
     wars,
   };

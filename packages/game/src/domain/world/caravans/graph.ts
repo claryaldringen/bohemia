@@ -1,9 +1,9 @@
 import type { GridCell } from '../../village/people/world-grid';
-import { WORLD_BORDER } from '../rules-world';
-import { borderGates, insideWorld, type BorderGate } from '../skeleton/border';
+import { borderGates, type BorderGate } from '../skeleton/border';
 import { SKELETON } from '../skeleton/rules-skeleton';
 import { trailPath, type TrailConnection } from '../skeleton/trail-stops';
 import { trailEdgeExists, trailNode } from '../skeleton/trails';
+import { worldMask } from '../skeleton/world-mask';
 
 // Graf karavan (plán mostů – Rozhodnutí plánu 1, 10, 21): uzly stezek kostry uvnitř hranice
 // světa, spojení mezi nimi (i to, které hranici přejde jen ohybem – vnitřní spojení) a pro každou
@@ -75,11 +75,11 @@ function computeGraph(worldSeed: number): CaravanGraph {
   const gateKeys = new Map<string, BorderGate>(
     gates.map((g) => [`${g.connection.block.x},${g.connection.block.y},${g.connection.dir}`, g]),
   );
-  const reach = Math.ceil(WORLD_BORDER.radiusMaps / SKELETON.trail.block) + 1;
+  const mask = worldMask(worldSeed);
   const nodes = new Map<string, GridCell>();
   const inside = (block: GridCell): boolean => {
     const cell = trailNode(worldSeed, block);
-    if (!insideWorld(cell)) return false;
+    if (!mask.inside(cell)) return false;
     nodes.set(nodeKey(block), cell);
     return true;
   };
@@ -91,8 +91,12 @@ function computeGraph(worldSeed: number): CaravanGraph {
     if (list) list.push(entry);
     else links.set(node, [entry]);
   };
-  for (let x = -reach - 1; x <= reach; x++) {
-    for (let y = -reach - 1; y <= reach; y++) {
+  // bloky, jejichž uzel může ležet uvnitř (obdélník vnitřku masky), a jejich sousedé na západě
+  // a jihu (spojení vede z bloku na východ či sever)
+  const size = SKELETON.trail.block;
+  const { minX, maxX, minY, maxY } = mask.bounds;
+  for (let x = Math.floor(minX / size) - 1; x <= Math.floor(maxX / size); x++) {
+    for (let y = Math.floor(minY / size) - 1; y <= Math.floor(maxY / size); y++) {
       for (const dir of ['E', 'N'] as const) {
         const block = { x, y };
         if (!trailEdgeExists(worldSeed, block, dir)) continue;

@@ -65,18 +65,23 @@ function report(
 }
 
 /** Prázdné zprávy (nikdo tu nebydlí) o čtverci 2·half + 1 kolem `center` uvnitř hranice. */
-function squareReports(center: GridCell, half: number, day = TODAY - 10): CellReport[] {
+function squareReports(
+  seed: number,
+  center: GridCell,
+  half: number,
+  day = TODAY - 10,
+): CellReport[] {
   const reports: CellReport[] = [];
   for (let x = center.x - half; x <= center.x + half; x++) {
     for (let y = center.y - half; y <= center.y + half; y++) {
-      if (insideWorld({ x, y })) reports.push(report({ x, y }, day, 'travel'));
+      if (insideWorld(seed, { x, y })) reports.push(report({ x, y }, day, 'travel'));
     }
   }
   return reports;
 }
 
-function square(center: GridCell, half: number): Set<string> {
-  return new Set(squareReports(center, half).map((r) => key(r.cell)));
+function square(seed: number, center: GridCell, half: number): Set<string> {
+  return new Set(squareReports(seed, center, half).map((r) => key(r.cell)));
 }
 
 /** Zprávy, v nichž `fresh` nahradí zprávy o týchž políčkách. */
@@ -145,11 +150,11 @@ function bareHome(seed: number, cache: SkeletonCache): GridCell {
 function gateTrail(seed: number, cache: SkeletonCache): { home: GridCell; route: Route } {
   for (const gate of borderGates(seed)) {
     const path = trailPath(seed, gate.connection)!;
-    const inner = insideWorld(path[0]!) ? path : [...path].reverse();
+    const inner = insideWorld(seed, path[0]!) ? path : [...path].reverse();
     const at = inner.findIndex((c) => c.x === gate.cell.x && c.y === gate.cell.y);
     for (let m = 3; m <= 8 && at - m >= 0; m++) {
       const home = inner[at - m]!;
-      const known = square(gate.cell, 12);
+      const known = square(seed, gate.cell, 12);
       const route = worldTrailRoutes(seed, home, known, new Set(), cache).find(
         (r) =>
           r.end === 'gate' &&
@@ -174,7 +179,7 @@ describe('describeWorld – úseky', () => {
       return worldRiverRoutes(seed, c, new Set(), new Set(), cache).length === 2;
     });
     // rod zná jen mapy od řádku vsi na sever – na jihu nikdo nebyl
-    const reports = squareReports(home, 5).filter((r) => r.cell.y >= home.y);
+    const reports = squareReports(seed, home, 5).filter((r) => r.cell.y >= home.y);
     const description = describeWorld({ worldSeed: seed, home, today: TODAY, reports });
     const trailSides = cellFeatures(seed, home, cache).trailSides;
     const headings = description.sections.map((s) =>
@@ -203,7 +208,7 @@ describe('describeWorld – úseky', () => {
     const cache = createSkeletonCache(seed);
     const { home, route } = gateTrail(seed, cache);
     const first = route.steps[0]!.cell;
-    const reports = withReports(squareReports(route.steps.at(-1)!.cell, 12), [
+    const reports = withReports(squareReports(seed, route.steps.at(-1)!.cell, 12), [
       report(first, TODAY - 30, 'travel', [village('hrusov')], { lordName: 'Bořivoj' }),
     ]);
     const description = describeWorld({ worldSeed: seed, home, today: TODAY, reports });
@@ -329,7 +334,7 @@ describe('describeWorld – řeka', () => {
       worldSeed: seed,
       home: source,
       today: TODAY,
-      reports: squareReports(source, 3),
+      reports: squareReports(seed, source, 3),
     });
     const up = description.sections.find(
       (s) => s.heading.kind === 'river' && s.heading.way === 'up',
@@ -385,7 +390,7 @@ describe('describeWorld – řeka', () => {
       worldSeed: seed,
       home,
       today: TODAY,
-      reports: squareReports(home, 4),
+      reports: squareReports(seed, home, 4),
     });
     expect(description.sections.every((s) => s.heading.kind === 'side')).toBe(true);
     expect(description.sections).toHaveLength(4);
@@ -399,7 +404,7 @@ describe('describeWorld – čistá funkce a soukromí', () => {
       const f = cellFeatures(seed, c, cache);
       return f.river !== null && f.trailSides.length >= 2;
     });
-    const base = squareReports(home, 20);
+    const base = squareReports(seed, home, 20);
     const villages = base
       .filter((_, i) => i % 37 === 0)
       .map((r, i) =>
@@ -423,7 +428,7 @@ describe('describeWorld – čistá funkce a soukromí', () => {
     (seed) => {
       const cache = createSkeletonCache(seed);
       const { home, route } = gateTrail(seed, cache);
-      const reports = withReports(squareReports(home, 15), [
+      const reports = withReports(squareReports(seed, home, 15), [
         report(route.steps[0]!.cell, TODAY - 30, 'merchants', [village('a')], { gist: GIST }),
       ]);
       const description = describeWorld({ worldSeed: seed, home, today: TODAY, reports });
@@ -453,7 +458,7 @@ describe('describeWorld – čistá funkce a soukromí', () => {
       return f.river !== null && f.trailSides.length >= 2;
     });
     // ves na každé známé mapě – počet vsí v popisu = počet známých map kromě mapy vsi
-    const reports = squareReports(home, 8).map((r, i) =>
+    const reports = squareReports(seed, home, 8).map((r, i) =>
       report(r.cell, r.day, 'travel', [village(`v${i}`)]),
     );
     const description = describeWorld({ worldSeed: seed, home, today: TODAY, reports });

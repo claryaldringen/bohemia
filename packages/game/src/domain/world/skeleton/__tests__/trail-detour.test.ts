@@ -4,6 +4,7 @@ import {
   cellTrailDetour,
   createSkeletonCache,
   insideWorld,
+  isMountain,
   isRiverBend,
   seatSlot,
   skeletonSlice,
@@ -75,7 +76,7 @@ describe('cellTrailDetour a withTrailDetour', () => {
     );
     expect(cellTrailDetour(WORLD, cell)).toBe(expected);
     // uvnitř hranice nese výřez i tok dálkových karavan mapy (plán mostů – Rozhodnutí plánu 22)
-    expect(insideWorld(cell)).toBe(true);
+    expect(insideWorld(WORLD, cell)).toBe(true);
     const flow = cellCaravanFlow(WORLD, cell)!;
     expect(flow).not.toBeNull();
     const slice: SkeletonSlice = { world: 1, rivers: [], trails: [{ side: 'N', at: 60 }] };
@@ -98,7 +99,7 @@ describe('cellTrailDetour a withTrailDetour', () => {
   it('za hranicí světa výřez nese jen objížďku – tok karavan tam není', () => {
     const outside = borderGates(WORLD)[0]!;
     const path = trailPath(WORLD, outside.connection)!;
-    const cell = path.find((c) => !insideWorld(c))!;
+    const cell = path.find((c) => !insideWorld(WORLD, c))!;
     expect(cellCaravanFlow(WORLD, cell)).toBeNull();
     const slice: SkeletonSlice = { world: 1, rivers: [], trails: [{ side: 'N', at: 60 }] };
     expect(withTrailDetour(slice, WORLD, cell)).toEqual({
@@ -183,14 +184,18 @@ describe('worldSeatSlot – průsmyk jen na bráně světa', () => {
       gates++;
       // za přechodem je spojení venku – tam místo sídla není, ani na stezce
       const path = trailPath(WORLD, gate.connection)!;
-      for (const cell of path.filter((c) => !insideWorld(c))) {
+      for (const cell of path.filter((c) => !insideWorld(WORLD, c))) {
         expect(worldSeatSlot(WORLD, cell, skeletonSlice(WORLD, cell, cache))).toBeNull();
       }
     }
     expect(gates).toBeGreaterThan(0);
-    expect(worldSeatSlot(WORLD, { x: 100, y: 0 }, null)).toBe('dry');
-    expect(worldSeatSlot(WORLD, { x: 101, y: 0 }, null)).toBeNull();
-    expect(worldSeatSlot(WORLD, { x: -71, y: -71 }, null)).toBeNull();
+    // hraniční mapa východně od středu je místo, hora za ní ani mapa venku ne
+    let x = 0;
+    while (insideWorld(WORLD, { x: x + 1, y: 0 })) x++;
+    expect(worldSeatSlot(WORLD, { x, y: 0 }, null)).toBe('dry');
+    expect(isMountain(WORLD, { x: x + 1, y: 0 })).toBe(true);
+    expect(worldSeatSlot(WORLD, { x: x + 1, y: 0 }, null)).toBeNull();
+    expect(worldSeatSlot(WORLD, { x: 0, y: 300 }, null)).toBeNull();
   });
 
   it('políčko bez stezky průsmyk nedostane', () => {

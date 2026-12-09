@@ -1,7 +1,7 @@
 import type { MapSide } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
 import { cellDistance } from '../placement';
-import { insideWorld } from '../skeleton/border';
+import { insideWorld } from '../skeleton/world-mask';
 import { typicalTravelDays } from '../travel-tempo';
 import { createSkeletonCache, type SkeletonCache } from '../skeleton/drainage';
 import { type CellFeatures, cellFeatures } from './features';
@@ -106,14 +106,15 @@ function quadrantOf(home: GridCell, cell: GridCell): MapSide {
 }
 
 /** Řeka odtud odtéká za hranici světa, nebo stezka vede za hranici jinudy než průsmykem. */
-function leavesWorld(cell: GridCell, features: CellFeatures): boolean {
+function leavesWorld(worldSeed: number, cell: GridCell, features: CellFeatures): boolean {
   if (features.river !== null && features.river.downstream === null) return true;
   if (features.gate) return false;
-  return features.trailSides.some((side) => !insideWorld(neighbour(cell, side)));
+  return features.trailSides.some((side) => !insideWorld(worldSeed, neighbour(cell, side)));
 }
 
 /** Místa jednoho políčka v pevném pořadí: vsi (v pořadí založení), kostra, ráz krajiny. */
 function placesOf(
+  worldSeed: number,
   report: CellReport,
   features: CellFeatures,
   cell: GridCell,
@@ -128,7 +129,7 @@ function placesOf(
   if (features.confluence) places.push({ kind: 'confluence' });
   if (features.junction) places.push({ kind: 'junction' });
   if (features.gate) places.push({ kind: 'gate' });
-  if (leavesWorld(cell, features)) places.push({ kind: 'border' });
+  if (leavesWorld(worldSeed, cell, features)) places.push({ kind: 'border' });
   // ráz krajiny jen u map okolí vsi (vzdálenost 1)
   if (nearHome && report.gist !== undefined) places.push({ kind: 'gist', gist: report.gist });
   return places;
@@ -171,7 +172,7 @@ function itemsAt(
   const stale = d.today - report.day > WORLD_DESCRIPTION.staleDays;
   const nearHome = cellDistance(d.home, cell) === 1;
   const bearing = via === 'land' ? { bearing: bearingOf(d.home, cell) } : {};
-  return placesOf(report, features, cell, nearHome).map((place) =>
+  return placesOf(d.worldSeed, report, features, cell, nearHome).map((place) =>
     Object.freeze({
       place: Object.freeze(place),
       days,
@@ -247,7 +248,7 @@ function riverSection(
     heading: Object.freeze({ kind: 'river', way }),
     paths: Object.freeze([path]),
     // první mapu proti proudu či po proudu rod nezná (za hranicí nikdo nebyl, ale není co znát)
-    unknown: first !== null && insideWorld(first) && !d.reports.has(keyOf(first)),
+    unknown: first !== null && insideWorld(d.worldSeed, first) && !d.reports.has(keyOf(first)),
   });
 }
 
@@ -268,7 +269,7 @@ export function describeWorld(input: {
   const reports = new Map<string, CellReport>();
   // sloučení po políčkách – seřazené podle (x, y), nezávislé na pořadí zpráv
   for (const report of mergeCellReports([], input.reports)) {
-    if (insideWorld(report.cell)) reports.set(keyOf(report.cell), report);
+    if (insideWorld(worldSeed, report.cell)) reports.set(keyOf(report.cell), report);
   }
   const d: Describer = { worldSeed, home, today, cache: createSkeletonCache(worldSeed), reports };
   const known = new Set(reports.keys());

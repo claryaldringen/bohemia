@@ -73,6 +73,7 @@ async function setup(map: CampaignMap = MAP): Promise<{
     cells: { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) },
     world: OFFICIAL_WORLD,
     seeds: { nextSeed: () => 77 },
+    worldSeed: 1,
     newId: () => 'jny-1',
     wars: new InMemoryWars(),
   };

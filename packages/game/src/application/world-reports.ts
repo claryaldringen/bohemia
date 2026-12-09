@@ -4,6 +4,7 @@ import {
   type CellGist,
   type CellReport,
   type CellSnapshot,
+  insideWorld,
   type ReportVillage,
   type RiverPath,
 } from '../domain/world';
@@ -139,10 +140,12 @@ export async function recordTripReports(
   trip: { from: GridCell; to: GridCell; day: number; river?: RiverPath | null },
 ): Promise<void> {
   if (houseId === undefined || !deps.worldReports || !deps.worldDirectory) return;
+  const seed = deps.worldSeed;
+  // mapy za hranicí světa (hory v zálivu hranice) rod nepozná – tam nikdo nebyl
   const cells =
-    trip.river && deps.worldSeed !== undefined
-      ? cellsAlongRiver(deps.worldSeed, trip.from, trip.to, trip.river)
-      : cellsToward(trip.from, trip.to);
+    trip.river && seed !== undefined
+      ? cellsAlongRiver(seed, trip.from, trip.to, trip.river)
+      : cellsToward(trip.from, trip.to).filter((c) => seed === undefined || insideWorld(seed, c));
   try {
     await recordTravelReports(deps, houseId, cells, trip.day);
   } catch {

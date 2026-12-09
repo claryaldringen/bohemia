@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GridCell } from '../../../village/people/world-grid';
-import { WORLD_BORDER } from '../../rules-world';
+import { insideWorld, isMountain } from '../../skeleton/world-mask';
 import {
   cellsAlongRiver,
   cellsToward,
@@ -14,6 +14,8 @@ import {
 } from '../report';
 
 const CELL: GridCell = { x: 3, y: -2 };
+/** Seed světa – hranice světa (maska) okolí vsí. */
+const SEED = 1;
 
 const hrusov = (lordName: string, asleep = false): CellSnapshot => ({
   villages: [{ id: 'v1', name: 'Hrušov', asleep }],
@@ -194,7 +196,7 @@ describe('mergeCellReports', () => {
 
 describe('surroundingCells', () => {
   it('jedna ves – její mapa a 8 sousedů', () => {
-    const cells = surroundingCells([{ x: 0, y: 0 }]);
+    const cells = surroundingCells(SEED, [{ x: 0, y: 0 }]);
     expect(cells).toHaveLength(9);
     expect(cells[0]).toEqual({ x: -1, y: -1 });
     expect(cells[8]).toEqual({ x: 1, y: 1 });
@@ -203,20 +205,23 @@ describe('surroundingCells', () => {
   it('dvě sousední vsi bez opakování, pořadí pevné', () => {
     const a = { x: 0, y: 0 };
     const b = { x: 1, y: 0 };
-    const cells = surroundingCells([a, b]);
+    const cells = surroundingCells(SEED, [a, b]);
     expect(cells).toHaveLength(12);
     expect(new Set(cells.map((c) => `${c.x},${c.y}`)).size).toBe(12);
-    expect(surroundingCells([b, a])).toEqual(cells);
+    expect(surroundingCells(SEED, [b, a])).toEqual(cells);
     const sorted = [...cells].sort((p, q) => p.x - q.x || p.y - q.y);
     expect(cells).toEqual(sorted);
   });
 
-  it('políčka za hranicí světa se nezapisují', () => {
-    const edge = { x: WORLD_BORDER.radiusMaps, y: 0 };
-    const cells = surroundingCells([edge]);
-    expect(cells.every((c) => c.x <= WORLD_BORDER.radiusMaps)).toBe(true);
+  it('políčka za hranicí světa (hory) se nezapisují', () => {
+    let x = 0;
+    while (insideWorld(SEED, { x: x + 1, y: 0 })) x++;
+    const edge = { x, y: 0 };
+    const cells = surroundingCells(SEED, [edge]);
+    expect(cells.every((c) => insideWorld(SEED, c))).toBe(true);
     expect(cells).toContainEqual(edge);
-    expect(cells).not.toContainEqual({ x: WORLD_BORDER.radiusMaps + 1, y: 0 });
+    expect(isMountain(SEED, { x: x + 1, y: 0 })).toBe(true);
+    expect(cells).not.toContainEqual({ x: x + 1, y: 0 });
   });
 });
 
@@ -234,10 +239,12 @@ describe('cellsToward', () => {
     ]);
   });
 
-  it('stejná mapa nic; mapy za hranicí světa se nezapisují', () => {
+  it('stejná mapa nic; souvislá úsečka i za hranicí (zprávy o ní vynechá zápis zpráv)', () => {
     expect(cellsToward({ x: 1, y: 1 }, { x: 1, y: 1 })).toEqual([]);
-    const edge = WORLD_BORDER.radiusMaps;
-    expect(cellsToward({ x: edge, y: 0 }, { x: edge + 2, y: 0 })).toEqual([]);
+    expect(cellsToward({ x: 200, y: 0 }, { x: 202, y: 0 })).toEqual([
+      { x: 201, y: 0 },
+      { x: 202, y: 0 },
+    ]);
   });
 });
 

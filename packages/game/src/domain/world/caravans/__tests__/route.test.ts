@@ -148,6 +148,12 @@ describe('planCaravanRoute – vozová cesta (milliDays)', () => {
   });
 });
 
+/** Stojí na mapě brány `index` i jiná brána? */
+function sharesCell(gates: ReturnType<typeof borderGates>, index: number): boolean {
+  const at = key(gates[index]!.cell);
+  return gates.some((g) => g.index !== index && key(g.cell) === at);
+}
+
 describe('planCaravanRoute – mýto na bráně', () => {
   it('drahé mýto vstupní brány – sousední branou, cesta za hranicí mapsToNext dní', () => {
     let checked = 0;
@@ -155,6 +161,9 @@ describe('planCaravanRoute – mýto na bráně', () => {
       const gates = borderGates(seed);
       const n = gates.length;
       for (const d of caravanDepartures(seed, YEAR).slice(0, 10)) {
+        // brána na mapě jiné brány (dvě stezky přejdou hranici týmž průsmykem – seed 3, brány
+        // 3 a 4) – mýto platí i ta druhá
+        if (sharesCell(gates, d.fromGate)) continue;
         const tolls = new Map([[key(gates[d.fromGate]!.cell), 1_000_000]]);
         const view = caravanView(seed, { tolls });
         const plan = planCaravanRoute(view, { kind: 'gate', gate: d.fromGate }, d.toGate);
@@ -186,6 +195,7 @@ describe('planCaravanRoute – mýto na bráně', () => {
       const gates = borderGates(seed);
       const n = gates.length;
       for (const d of caravanDepartures(seed, YEAR).slice(0, 10)) {
+        if (sharesCell(gates, d.toGate)) continue;
         const tolls = new Map([[key(gates[d.toGate]!.cell), 1_000_000]]);
         const plan = planCaravanRoute(
           caravanView(seed, { tolls }),

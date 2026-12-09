@@ -235,7 +235,7 @@ export function orderAim(
 // BorderGate beze změny tvaru; borderGates(worldSeed) / isBorderGate beze změny signatur
 ```
 
-- [ ] **Step 1: Failing testy** (`border.test.ts` – přepsat sekci `insideWorld` a doplnit):
+- [x] **Step 1: Failing testy** (`border.test.ts` – přepsat sekci `insideWorld` a doplnit):
 
 ```ts
 it('insideWorld(seed, cell) = worldMask(seed).inside(cell); hora ani venku uvnitř nejsou', …)
@@ -245,12 +245,40 @@ it('pořadí kolem hranice proti směru hodin, Σ mapsToNext = počet hraniční
 
 a v testu `orderAim`: `it('přejít na horské políčko = unreachable', …)` (najít `c` s `isMountain(seed, c)` a soused uvnitř).
 
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** Převést `border.ts` (obvod = vnitřek se 4-sousedem mimo vnitřek, řazení `compareAround`, mezipaměť po seedu) a všechny volající. `step-caravans.ts` a `flow.ts` mají `worldSeed` po ruce; popis bere `worldSeed` z parametrů funkcí.
-- [ ] **Step 4:** `npm run typecheck && npm run test` – PASS (testy popisu, karavan a umístění přepsat jen tam, kde čekaly kruh; vypsat v commitu, které).
-- [ ] **Step 5:** `grep -rn "insideWorld(" packages apps --include=*.ts --include=*.tsx | grep -v node_modules` – každé volání má seed (kromě kopie v `contagion-waves.ts` – Úloha 5).
-- [ ] **Step 6:** `docs/code/world.md` (Kostra světa – hranice a brány), `docs/code/journey.md` (rozkazy – za hory nikdo), `docs/code/village-trade.md` (karavany – brány nad maskou).
-- [ ] **Step 7:** Commit `feat(game): hranice světa podle masky hor`.
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** Převést `border.ts` (obvod = vnitřek se 4-sousedem mimo vnitřek, řazení `compareAround`, mezipaměť po seedu) a všechny volající. `step-caravans.ts` a `flow.ts` mají `worldSeed` po ruce; popis bere `worldSeed` z parametrů funkcí.
+- [x] **Step 4:** `npm run typecheck && npm run test` – PASS (testy popisu, karavan a umístění přepsat jen tam, kde čekaly kruh; vypsat v commitu, které).
+- [x] **Step 5:** `grep -rn "insideWorld(" packages apps --include=*.ts --include=*.tsx | grep -v node_modules` – každé volání má seed (kromě kopie v `contagion-waves.ts` – Úloha 5).
+- [x] **Step 6:** `docs/code/world.md` (Kostra světa – hranice a brány), `docs/code/journey.md` (rozkazy – za hory nikdo), `docs/code/village-trade.md` (karavany – brány nad maskou).
+- [x] **Step 7:** Commit `feat(game): hranice světa podle masky hor`.
+
+**Hotovo – odchylky:** (1) `insideWorld(worldSeed, cell)` je v `world-mask.ts` (re-export
+ze `skeleton/index.ts`); navíc `insideWorldOrFrame(worldSeed?, cell)` – zásilky (`ShipmentDeps`) a trh
+(`MarketDeps`) mají seed světa volitelný (testy jádra), bez něj kruh rámce `frameMaps` jako
+`placeNewcomer` (Úloha 3). `gateOf` a `borderRing` berou masku, obvod se už neukládá zvlášť (jen
+s branami). (2) Seed navíc dostaly `nearestCellAround(worldSeed, …)` (`dry-cell.ts`),
+`surroundingCells(worldSeed, cells)` (`report.ts`) a `placesOf`/`leavesWorld` v `describe.ts`.
+(3) **`cellsToward(from, to)` seed nedostal a nic nevynechává** – vnitřek hranice po horách není
+konvexní, úsečka mezi dvěma vsemi může vést přes horu v zálivu a vynechání by roztrhlo mapy cesty
+(`routeMaps` – mýta, hlídky, objížďky po indexech); s kruhem filtr mezi mapami uvnitř nic neubral.
+Zprávy o mapách za hranicí vynechá `recordTripReports` (`insideWorld` se seedem, bez seedu nic).
+(4) **Oprava ztráty dílu karavany:** otočená karavana projede ves cestou tam i zpět a zastaví v ní
+podruhé, ale zápis `merchants-arrive` měl stejný `ref` – druhý díl se ve schránce zahodil, měšec ho
+odečetl (test „víc vsí a opakovaný krok“ na nových branách seedu 2). `ref` příjezdu kupců nese
+i den (návrh Clauda; mýto a otočení beze změny). (5) Testy kolem bran přepsané na nová políčka:
+`route.test` – brána na mapě jiné brány (seed 3, brány 3 a 4 na (86, 73)) se v testu mýta brány
+přeskočí; `step-caravans` „mýto 15“ – `tollTurnCase` dostal `maxTurnAt` (první případ seedu 1 se
+teď otáčí až za 35); `flow.test` – vnitřní spojení s ohybem přes hory (seed 1) má na horách tok
+null; `trail-detour`, `features`, `report`, `shipments`, `border-placement` – hora východně od
+středu místo (101, 0). `ExpeditionDeps.worldSeed` v testech výprav (seed 1) včetně
+`journey-view.test.ts` (jeden řádek; souběžná větev plenění rebasovaná). (6) Brány (maska): seed
+500 001 – 29, 20 270 101 – 33 (1, 2, 3: 33, 27, 33; s kruhem 25, 29 a 30, 28, 32); obvod 561–598
+hraničních map, `mapsToNext` medián 16–21; vnitřní spojení s ohybem přes hory jen seedy 1 a 3 (po
+jednom – zruší Úloha 7). (7) **Nedořešeno – `caravans-years` (test:slow) padá:** karavana
+`caravan:521:14` se 19. den u mýta T (15) otočí, ačkoli test spočítá objížďku dražší o 19,25 –
+měšec 3 358 mincí, mor nezná, navštívená jen S; rozdíl mezi rozhodnutím kroku (`decideAtToll`
+s pohledem `viewOf`) a výpočtem testu (`turnLimit` – `freeView`) je potřeba dohledat (nové brány
+seedu 1 změnily cesty karavan kolem T).
 
 ---
 

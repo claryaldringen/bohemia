@@ -16,19 +16,19 @@ describe('nearestCellAround', () => {
   const north = { x: 0, y: 1 };
 
   it('vhodné políčko ve směru zůstane', () => {
-    expect(nearestCellAround(from, north, () => true)).toEqual(north);
+    expect(nearestCellAround(1, from, north, () => true)).toEqual(north);
   });
 
   it('jinak soused výchozí mapy nejblíž směru, pak dál od ní', () => {
     const order: string[] = [];
-    nearestCellAround(from, north, (c) => {
+    nearestCellAround(1, from, north, (c) => {
       order.push(key(c));
       return false;
     });
     // prstenec 1 kolem (0, 1): sousedé (0, 0) blíž směru (NE, NW), pak bokem (E, W), pak dál
     expect(order.slice(0, 8)).toEqual(['0,1', '1,1', '-1,1', '1,0', '-1,0', '0,2', '1,2', '-1,2']);
     expect(order).not.toContain('0,0');
-    expect(nearestCellAround(from, north, (c) => c.x === -1 && c.y === 0)).toEqual({
+    expect(nearestCellAround(1, from, north, (c) => c.x === -1 && c.y === 0)).toEqual({
       x: -1,
       y: 0,
     });
@@ -36,7 +36,7 @@ describe('nearestCellAround', () => {
 
   it('úhlopříčný směr: nejdřív sousedé obou map', () => {
     const order: string[] = [];
-    nearestCellAround(from, { x: 1, y: 1 }, (c) => {
+    nearestCellAround(1, from, { x: 1, y: 1 }, (c) => {
       order.push(key(c));
       return false;
     });
@@ -45,7 +45,7 @@ describe('nearestCellAround', () => {
 
   it('v dosahu nic – null; dosah je `sonDryRings` prstenců', () => {
     let farthest = 0;
-    const found = nearestCellAround(from, north, (c) => {
+    const found = nearestCellAround(1, from, north, (c) => {
       farthest = Math.max(farthest, cellDistance(c, north));
       return false;
     });
@@ -116,7 +116,7 @@ describe('sonCellNear', () => {
           { x: x - 1, y: y - 1 },
         ]) {
           const cell = sonCellNear(SEED, from, target, () => true, cache);
-          expect(cell).toEqual(nearestCellAround(from, target, (c) => rivers(c) === 0));
+          expect(cell).toEqual(nearestCellAround(SEED, from, target, (c) => rivers(c) === 0));
           expect(cell).not.toBeNull();
           expect(rivers(cell!)).toBe(0);
           expect(cell).not.toEqual(from);

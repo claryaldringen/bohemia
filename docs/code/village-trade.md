@@ -1218,10 +1218,11 @@ den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kol
 - **Karavany kupců – trasa** (markets.md – Mýto a cesty karavan, Dálkové karavany; plán mostů
   2026-12-04 – Rozhodnutí plánu 1–6, 21; `world/caravans/`, čistá doména – svět karavan, který je
   posouvá a píše vsím do schránky, je Úloha 5 plánu). Karavana vjede do světa hraniční branou
-  (`borderGates` – world.md, Hranice světa) a jede po spojeních stezek kostry uvnitř hranice
-  k jiné bráně a ven.
-  - **Graf** (`graph.ts`): `caravanGraph(worldSeed)` – uzly stezek uvnitř hranice (`insideWorld`),
-    vnitřní spojení (i s ohybem venku) a pro každou bránu kus jejího spojení od přechodu hranice
+  (`borderGates` – world.md, Hranice a brány – nad maskou světa: přechod je hraniční mapa pod
+  horami) a jede po spojeních stezek kostry uvnitř hranice k jiné bráně a ven.
+  - **Graf** (`graph.ts`): `caravanGraph(worldSeed)` – uzly stezek uvnitř hranice (vnitřek masky
+    `worldMask(seed).inside`; bloky kolem obdélníku vnitřku `bounds`), vnitřní spojení (i s ohybem
+    přes hory – zruší ho Úloha 7 plánu hranice) a pro každou bránu kus jejího spojení od přechodu hranice
     k vnitřnímu uzlu (`CaravanGateEdge` – `crossingIndex`, `outsideIndex`, `innerIndex`); `gatePairs`
     – dvojice bran ve stejné souvislé části sítě (brána do odříznuté kapsy dvojici s ostatními
     nemá). Jednou na seed světa (mezipaměť, strop 16 seedů).

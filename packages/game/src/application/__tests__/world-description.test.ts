@@ -56,7 +56,7 @@ describe('describeWorldFor', () => {
     const result = await describeWorldFor(deps, input);
     expect(result.ok).toBe(true);
     const stored = await reports.ofHouse('h1');
-    expect(stored).toHaveLength(surroundingCells([HOME]).length);
+    expect(stored).toHaveLength(surroundingCells(SEED, [HOME]).length);
     expect(stored.every((r) => r.source === 'near' && r.day === TODAY)).toBe(true);
     if (result.ok) {
       expect(result.description).toEqual(
@@ -79,7 +79,7 @@ describe('describeWorldFor', () => {
     await reports.merge('h1', [gist]);
     await describeWorldFor(deps, input);
     const stored = await reports.ofHouse('h1');
-    expect(stored).toHaveLength(surroundingCells([HOME, { x: 10, y: 10 }]).length);
+    expect(stored).toHaveLength(surroundingCells(SEED, [HOME, { x: 10, y: 10 }]).length);
     // novější zpráva okolí vyhrála den, ráz zůstal ze starší zprávy
     const east = stored.find((r) => r.cell.x === 1 && r.cell.y === 0);
     expect(east?.day).toBe(TODAY);

@@ -1,34 +1,37 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GridCell } from '../../../village/people/world-grid';
-import { WORLD_BORDER } from '../../rules-world';
 import {
   borderGates,
   createSkeletonCache,
   insideWorld,
   isBorderGate,
+  isMountain,
   seatSlot,
   SKELETON,
   skeletonSlice,
   type TrailConnection,
   trailEdgeExists,
   trailPath,
+  worldBounds,
+  worldMask,
 } from '..';
 
-// Hranice světa a brány (world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „Zatím a“) –
-// čisté funkce seedu světa a souřadnic nad grafem kostry.
+// Hranice světa a brány (world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „Zatím a“;
+// Hranice po horách, Martin 9. 12. 2026) – čisté funkce seedu světa a souřadnic nad grafem kostry
+// a maskou světa.
 
 const SEEDS = [1, 2, 3, 500_001] as const;
-const R = WORLD_BORDER.radiusMaps;
 
 const same = (a: GridCell, b: GridCell): boolean => a.x === b.x && a.y === b.y;
 const key = (c: TrailConnection): string => `${c.block.x},${c.block.y},${c.dir}`;
 
 /** Spojení stezek, která mohou mít uzel uvnitř hranice (i o blok dál). */
 function connectionsAround(worldSeed: number): TrailConnection[] {
-  const reach = Math.ceil(R / SKELETON.trail.block) + 2;
+  const { minX, maxX, minY, maxY } = worldBounds(worldSeed);
+  const block = SKELETON.trail.block;
   const out: TrailConnection[] = [];
-  for (let x = -reach; x <= reach; x++) {
-    for (let y = -reach; y <= reach; y++) {
+  for (let x = Math.floor(minX / block) - 2; x <= Math.floor(maxX / block) + 2; x++) {
+    for (let y = Math.floor(minY / block) - 2; y <= Math.floor(maxY / block) + 2; y++) {
       for (const dir of ['E', 'N'] as const) {
         if (trailEdgeExists(worldSeed, { x, y }, dir)) out.push({ block: { x, y }, dir });
       }
@@ -37,19 +40,21 @@ function connectionsAround(worldSeed: number): TrailConnection[] {
   return out;
 }
 
-/** Obvod – políčka uvnitř se sousedem venku. */
-function perimeter(): number {
+/** Obvod – hraniční mapy (uvnitř se sousedem mimo vnitřek – v horách). */
+function perimeter(seed: number): number {
+  const { minX, maxX, minY, maxY } = worldBounds(seed);
+  const inside = (c: GridCell): boolean => insideWorld(seed, c);
   let n = 0;
-  for (let x = -R; x <= R; x++) {
-    for (let y = -R; y <= R; y++) {
-      if (!insideWorld({ x, y })) continue;
+  for (let x = minX; x <= maxX; x++) {
+    for (let y = minY; y <= maxY; y++) {
+      if (!inside({ x, y })) continue;
       const near = [
         { x: x + 1, y },
         { x: x - 1, y },
         { x, y: y + 1 },
         { x, y: y - 1 },
       ];
-      if (near.some((c) => !insideWorld(c))) n++;
+      if (near.some((c) => !inside(c))) n++;
     }
   }
   return n;
@@ -66,27 +71,28 @@ function pathFromInner(
 }
 
 describe('insideWorld', () => {
-  it('kruh x² + y² ≤ R² celočíselně', () => {
-    expect(R).toBe(100);
-    for (const c of [
-      { x: 0, y: 0 },
-      { x: 100, y: 0 },
-      { x: 0, y: -100 },
-      { x: 70, y: 70 },
-      { x: -60, y: 80 },
-    ]) {
-      expect(insideWorld(c)).toBe(true);
+  it('insideWorld(seed, cell) = worldMask(seed).inside(cell); hora ani venku uvnitř nejsou', () => {
+    for (const seed of [1, 500_001]) {
+      const mask = worldMask(seed);
+      const { minX, maxX, minY, maxY } = mask.outer;
+      let inside = 0;
+      let mountains = 0;
+      for (let x = minX - 2; x <= maxX + 2; x++) {
+        for (let y = minY - 2; y <= maxY + 2; y++) {
+          const c = { x, y };
+          expect(insideWorld(seed, c)).toBe(mask.inside(c));
+          if (insideWorld(seed, c)) inside++;
+          if (isMountain(seed, c)) {
+            mountains++;
+            expect(insideWorld(seed, c)).toBe(false);
+          }
+        }
+      }
+      expect(inside).toBe(mask.insideCount);
+      expect(mountains).toBeGreaterThan(0);
+      expect(insideWorld(seed, { x: 0, y: 0 })).toBe(true);
+      expect(insideWorld(seed, { x: 0, y: 1000 })).toBe(false);
     }
-    for (const c of [
-      { x: 100, y: 1 },
-      { x: 71, y: 71 },
-      { x: -101, y: 0 },
-      { x: 0, y: 1000 },
-    ]) {
-      expect(insideWorld(c)).toBe(false);
-    }
-    expect(insideWorld({ x: 3, y: 4 }, 5)).toBe(true);
-    expect(insideWorld({ x: 4, y: 4 }, 5)).toBe(false);
   });
 });
 
@@ -94,15 +100,15 @@ describe('borderGates', () => {
   it('brána na každém spojení s jedním uzlem uvnitř – přechod uvnitř, další políčko venku', () => {
     for (const seed of SEEDS) {
       const gates = borderGates(seed);
-      // Martin čekal ≈ 30 bran (měření 4. 12. 2026: 25–32)
+      // Martin čekal ≈ 30 bran (měření 4. 12. 2026: 25–32; s maskou 9. 12. 2026: 27–34)
       expect(gates.length).toBeGreaterThanOrEqual(20);
       expect(gates.length).toBeLessThanOrEqual(40);
       const byConnection = new Map(gates.map((g) => [key(g.connection), g]));
       expect(byConnection.size).toBe(gates.length);
       for (const connection of connectionsAround(seed)) {
         const path = trailPath(seed, connection)!;
-        const first = insideWorld(path[0]!);
-        const last = insideWorld(path[path.length - 1]!);
+        const first = insideWorld(seed, path[0]!);
+        const last = insideWorld(seed, path[path.length - 1]!);
         const gate = byConnection.get(key(connection));
         if (first === last) {
           expect(gate).toBeUndefined();
@@ -110,13 +116,13 @@ describe('borderGates', () => {
         }
         expect(gate).toBeDefined();
         const fromInner = pathFromInner(seed, connection, gate!.inner);
-        expect(insideWorld(gate!.inner)).toBe(true);
-        expect(insideWorld(fromInner[fromInner.length - 1]!)).toBe(false);
+        expect(insideWorld(seed, gate!.inner)).toBe(true);
+        expect(insideWorld(seed, fromInner[fromInner.length - 1]!)).toBe(false);
         const cross = fromInner.findIndex((c) => same(c, gate!.crossing));
         expect(cross).toBeGreaterThanOrEqual(0);
         // od vnitřního uzlu až po přechod uvnitř, další políčko spojení směrem ven venku
-        expect(fromInner.slice(0, cross + 1).every((c) => insideWorld(c))).toBe(true);
-        expect(insideWorld(fromInner[cross + 1]!)).toBe(false);
+        expect(fromInner.slice(0, cross + 1).every((c) => insideWorld(seed, c))).toBe(true);
+        expect(insideWorld(seed, fromInner[cross + 1]!)).toBe(false);
         const at = fromInner.findIndex((c) => same(c, gate!.cell));
         expect(at).toBeGreaterThanOrEqual(0);
         expect(at).toBeLessThanOrEqual(cross);
@@ -159,24 +165,37 @@ describe('borderGates', () => {
 
   it('vnitřní spojení, které hranici přejde jen ohybem, bránu nemá', () => {
     let bent = 0;
-    for (const seed of [500_001, 4242]) {
+    for (const seed of [1, 3]) {
       const gated = new Set(borderGates(seed).map((g) => key(g.connection)));
       for (const connection of connectionsAround(seed)) {
         const path = trailPath(seed, connection)!;
-        const ends = insideWorld(path[0]!) && insideWorld(path[path.length - 1]!);
-        if (!ends || path.every((c) => insideWorld(c))) continue;
+        const inside = (c: GridCell): boolean => insideWorld(seed, c);
+        const ends = inside(path[0]!) && inside(path[path.length - 1]!);
+        if (!ends || path.every(inside)) continue;
         bent++;
         expect(gated.has(key(connection))).toBe(false);
-        for (const c of path) if (!insideWorld(c)) expect(isBorderGate(seed, c)).toBe(false);
+        for (const c of path) if (!inside(c)) expect(isBorderGate(seed, c)).toBe(false);
       }
     }
-    // měření 4. 12. 2026: seed 500 001 jedno spojení (1 mapa venku), seed 4242 jedno (5 map)
+    // měření 9. 12. 2026 (maska světa): seedy 1 a 3 po jednom spojení; 2, 500 001, 4242 žádné
     expect(bent).toBeGreaterThan(0);
   });
 
-  it('pořadí kolem hranice proti směru hodin, mapy k další bráně dají obvod', () => {
-    const around = perimeter();
+  it('přechod brány je hraniční mapa – soused ve směru stezky je hora', () => {
     for (const seed of SEEDS) {
+      for (const gate of borderGates(seed)) {
+        const fromInner = pathFromInner(seed, gate.connection, gate.inner);
+        const cross = fromInner.findIndex((c) => same(c, gate.crossing));
+        expect(insideWorld(seed, gate.crossing)).toBe(true);
+        expect(isMountain(seed, fromInner[cross + 1]!)).toBe(true);
+        expect(insideWorld(seed, gate.cell)).toBe(true);
+      }
+    }
+  });
+
+  it('pořadí kolem hranice proti směru hodin, Σ mapsToNext = počet hraničních map', () => {
+    for (const seed of SEEDS) {
+      const around = perimeter(seed);
       const gates = borderGates(seed);
       let previous = -Infinity;
       let sum = 0;

@@ -31,7 +31,7 @@ describe('worldMapDrawing', () => {
     expect(drawing.fords.length).toBeGreaterThan(0);
     const cache = createSkeletonCache(SEED);
     for (const f of drawing.fords) {
-      expect(insideWorld(f)).toBe(true);
+      expect(insideWorld(SEED, f)).toBe(true);
       const slice = skeletonSlice(SEED, f, cache);
       expect(slice === null ? 0 : riverCrossings(slice)).toBeGreaterThanOrEqual(1);
     }
@@ -51,7 +51,7 @@ describe('worldMapDrawing', () => {
     expect(drawing.trails.length).toBeGreaterThan(20);
     for (const t of drawing.trails) {
       expect(t.points.length).toBeGreaterThanOrEqual(2);
-      for (const [x, y] of t.points) expect(insideWorld({ x, y })).toBe(true);
+      for (const [x, y] of t.points) expect(insideWorld(SEED, { x, y })).toBe(true);
     }
     const total = drawing.trails.reduce((sum, t) => sum + t.caravansPerYear, 0);
     expect(total).toBeGreaterThan(0);
@@ -66,7 +66,7 @@ describe('worldMapDrawing', () => {
     for (const r of drawing.rivers) {
       expect(r.widthM).toBeGreaterThanOrEqual(25);
       expect(r.widthM).toBeLessThanOrEqual(45);
-      expect(insideWorld({ x: r.from[0], y: r.from[1] })).toBe(true);
+      expect(insideWorld(SEED, { x: r.from[0], y: r.from[1] })).toBe(true);
     }
   });
 });

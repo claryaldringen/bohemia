@@ -26,7 +26,7 @@ import type { Direction8 } from '../domain/village';
 import { GRID_STEPS, OPPOSITE } from '../domain/village/people/world-grid';
 import { TOTAL_GAME_DAYS } from '../domain/calendar';
 import { cellDistance } from '../domain/world/placement';
-import { insideWorld } from '../domain/world/skeleton/border';
+import { insideWorldOrFrame } from '../domain/world/skeleton/world-mask';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { RiverPath } from '../domain/world/skeleton';
 import type { RouteFord } from '../domain/world/route-floods';
@@ -134,7 +134,8 @@ export interface ShipmentDeps extends TravelReportDeps, RouteMapDeps {
   houses?: Pick<HouseRepository, 'activeOf'>;
   /**
    * Seed světa – řeka kostry k cílové vsi (`shipmentRiver`), po které ves s čluny pošle zásilku
-   * člunem. Chybí (testy jádra) – zásilky jdou po zemi jako dosud.
+   * člunem, a hranice světa (maska – do hor zásilka nedojde). Chybí (testy jádra) – zásilky jdou
+   * po zemi jako dosud a hranice je kruh rámce (`insideWorldOrFrame`).
    */
   worldSeed?: number;
   /**
@@ -372,7 +373,9 @@ export async function sendShipmentLocked(
   if (sleeps(to)) return { ok: false, reason: 'Cílová ves zanikla.' };
   const toPlace = await placeOf(deps, to!);
   if (!toPlace) return { ok: false, reason: 'Cílová ves nemá sídlo.' };
-  if (!insideWorld(toPlace.cell)) return { ok: false, reason: NEWCOMER_REASONS.beyondBorder };
+  if (!insideWorldOrFrame(deps.worldSeed, toPlace.cell)) {
+    return { ok: false, reason: NEWCOMER_REASONS.beyondBorder };
+  }
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
     const from = await deps.villages.find(input.fromVillageId);
     if (sleeps(from)) return { ok: false, reason: 'Odesílající ves nevysílá.' };
@@ -749,7 +752,9 @@ async function sendCorveeLocked(
   if (sleeps(to)) return { ok: false, reason: 'Cílová ves zanikla.' };
   const toPlace = await placeOf(deps, to!);
   if (!toPlace) return { ok: false, reason: 'Cílová ves nemá sídlo.' };
-  if (!insideWorld(toPlace.cell)) return { ok: false, reason: NEWCOMER_REASONS.beyondBorder };
+  if (!insideWorldOrFrame(deps.worldSeed, toPlace.cell)) {
+    return { ok: false, reason: NEWCOMER_REASONS.beyondBorder };
+  }
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
     const from = await deps.villages.find(input.fromVillageId);
     if (sleeps(from)) return { ok: false, reason: 'Odesílající ves nevysílá.' };
@@ -858,7 +863,9 @@ async function sendMenLocked(
   if (sleeps(to)) return { ok: false, reason: 'Cílová ves zanikla.' };
   const toPlace = await placeOf(deps, to!);
   if (!toPlace) return { ok: false, reason: 'Cílová ves nemá sídlo.' };
-  if (!insideWorld(toPlace.cell)) return { ok: false, reason: NEWCOMER_REASONS.beyondBorder };
+  if (!insideWorldOrFrame(deps.worldSeed, toPlace.cell)) {
+    return { ok: false, reason: NEWCOMER_REASONS.beyondBorder };
+  }
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
     const from = await deps.villages.find(input.fromVillageId);
     if (sleeps(from)) return { ok: false, reason: 'Odesílající ves nevysílá.' };

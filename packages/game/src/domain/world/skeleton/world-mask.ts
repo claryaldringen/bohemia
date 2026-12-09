@@ -367,6 +367,24 @@ export function worldShape(worldSeed: number): WorldShape {
   return worldMask(worldSeed);
 }
 
+/**
+ * Je políčko uvnitř hranice světa – ve vnitřku masky (world-skeleton.md – Hranice po horách)? Hory
+ * ani venku (cizí země) uvnitř nejsou – tam nikdo nedojde.
+ */
+export function insideWorld(worldSeed: number, cell: GridCell): boolean {
+  return worldMask(worldSeed).inside(cell);
+}
+
+/**
+ * `insideWorld` se seedem světa; bez něj (testy jádra bez kostry) kruh rámce
+ * `WORLD_BORDER.frameMaps` – jako nováček bez kostry (`placeNewcomer`).
+ */
+export function insideWorldOrFrame(worldSeed: number | undefined, cell: GridCell): boolean {
+  if (worldSeed !== undefined) return insideWorld(worldSeed, cell);
+  const r = WORLD_BORDER.frameMaps;
+  return cell.x * cell.x + cell.y * cell.y <= r * r;
+}
+
 /** Je políčko horská mapa (pás hor kolem vnitřku)? */
 export function isMountain(worldSeed: number, cell: GridCell): boolean {
   return worldMask(worldSeed).mountain(cell);

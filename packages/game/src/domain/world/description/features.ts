@@ -1,6 +1,6 @@
 import type { MapSide } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
-import { insideWorld, isBorderGate } from '../skeleton/border';
+import { isBorderGate } from '../skeleton/border';
 import { drainTargetOf, type SkeletonCache, skeletonContext } from '../skeleton/drainage';
 import { riverCrossings } from '../skeleton/sites';
 import { skeletonSlice } from '../skeleton/slice';
@@ -13,7 +13,7 @@ import { worldMask } from '../skeleton/world-mask';
 
 /** Rysy kostry políčka světa. */
 export interface CellFeatures {
-  /** Políčko leží uvnitř hranice světa (`insideWorld`). */
+  /** Políčko leží uvnitř hranice světa (`insideWorld` – vnitřek masky, hory ne). */
   readonly inside: boolean;
   /** Strany, kudy stezka mapu opouští (N, E, S, W – `trailSides`); [] = mapou stezka nevede. */
   readonly trailSides: readonly MapSide[];
@@ -39,6 +39,7 @@ export function cellFeatures(
   cache: SkeletonCache,
 ): CellFeatures {
   const ctx = skeletonContext(worldSeed, cache);
+  const mask = worldMask(worldSeed);
   const slice = skeletonSlice(worldSeed, cell, ctx);
   const rivers = slice?.rivers ?? [];
   // body stezky jsou ve výřezu po jednom na stranu, seřazené N, E, S, W (`trailSides`)
@@ -50,12 +51,11 @@ export function cellFeatures(
     const target = drainTargetOf(ctx, cell.x, cell.y);
     river = Object.freeze({
       widthM: outflow.widthM,
-      downstream:
-        target !== null && worldMask(worldSeed).inside(target) ? Object.freeze(target) : null,
+      downstream: target !== null && mask.inside(target) ? Object.freeze(target) : null,
     });
   }
   return Object.freeze({
-    inside: insideWorld(cell),
+    inside: mask.inside(cell),
     trailSides,
     river,
     ford: slice !== null && riverCrossings(slice) >= 1,

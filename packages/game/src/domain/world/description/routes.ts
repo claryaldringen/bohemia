@@ -1,6 +1,5 @@
 import type { MapSide } from '../../landscape/skeleton/types';
 import type { GridCell } from '../../village/people/world-grid';
-import { insideWorld } from '../skeleton/border';
 import { typicalTravelDays } from '../travel-tempo';
 import {
   Drain,
@@ -12,7 +11,7 @@ import {
   upstreamOf,
 } from '../skeleton/drainage';
 import { sideTowards } from '../skeleton/ports';
-import { worldMask } from '../skeleton/world-mask';
+import { insideWorld } from '../skeleton/world-mask';
 import { type CellFeatures, cellFeatures } from './features';
 
 // Cesty popisu světa (world-description.md – Rozhodnutí plánu 8, 10): z mapy vsi po stezkách
@@ -126,7 +125,7 @@ export function worldTrailRoutes(
     for (const w of active) {
       const target = neighbour(w.at, w.heading);
       const key = keyOf(target);
-      if (!insideWorld(target)) w.end = 'border';
+      if (!insideWorld(worldSeed, target)) w.end = 'border';
       else if (visited.has(key)) w.end = 'joined';
       else if (!known.has(key)) w.end = 'unknown';
       if (w.end !== null) continue;
@@ -205,7 +204,7 @@ function riverRoute(
     days += 1;
     const key = keyOf(cell);
     // řeka opouští kotlinu do hor k průlomu (Hranice po horách) – tam končí
-    if (!worldMask(worldSeed).inside(cell)) {
+    if (!insideWorld(worldSeed, cell)) {
       end = 'border';
       break;
     }

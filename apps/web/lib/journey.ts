@@ -47,6 +47,8 @@ function launchDeps(): ExpeditionDeps {
     cells: campaignCells(),
     world: currentWorld(),
     seeds: deps.seeds,
+    // hranice světa pro rozkaz přejít – za hory nikdo nedojde (docs/code/journey.md – Rozkazy)
+    worldSeed: deps.worldSeed,
     newId: randomUUID,
     wars: deps.wars,
     // Útok na karavanu kupců (docs/code/journey.md – Přepadení karavany)

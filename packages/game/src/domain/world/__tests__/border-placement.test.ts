@@ -4,8 +4,13 @@ import { nearestCellAround, sonCellNear } from '../dry-cell';
 import { placeCluster, placeNewPlayer, type OccupiedCell } from '../placement';
 import { WORLD_BORDER } from '../rules-world';
 import { placeSeat } from '../seat-placement';
-import { insideWorld } from '../skeleton/border';
-import { circleShape, isMountain, worldMask, worldShape } from '../skeleton/world-mask';
+import {
+  circleShape,
+  insideWorld,
+  isMountain,
+  worldMask,
+  worldShape,
+} from '../skeleton/world-mask';
 
 // Umístění uvnitř hranice světa (plán mostů, Úloha 2b; Rozhodnutí 24, 25).
 
@@ -19,7 +24,7 @@ describe('umístění uvnitř hranice světa', () => {
     const lord: GridCell = { x: R, y: 0 };
     const occupied: OccupiedCell[] = [{ cell: lord, ownerId: 'lord' }];
     const cell = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, CIRCLE);
-    expect(insideWorld(cell)).toBe(true);
+    expect(CIRCLE.inside(cell)).toBe(true);
   });
 
   it('pozvaný k pánovi u hor dostane mapu uvnitř, ne horu', () => {
@@ -42,7 +47,7 @@ describe('umístění uvnitř hranice světa', () => {
     const occupied: OccupiedCell[] = [{ cell: lord, ownerId: 'lord' }];
     for (let i = 0; i < 6; i++) {
       const cell = placeNewPlayer(occupied, { kind: 'invited', lordSeat: lord }, circleShape(3));
-      expect(insideWorld(cell, 3)).toBe(true);
+      expect(circleShape(3).inside(cell)).toBe(true);
       occupied.push({ cell, ownerId: `p${i}` });
     }
   });
@@ -52,7 +57,7 @@ describe('umístění uvnitř hranice světa', () => {
     const occupied: OccupiedCell[] = [{ cell: { x: 0, y: 0 }, ownerId: 'a' }];
     for (const radius of [5, 12, R]) {
       const cell = placeNewPlayer(occupied, { kind: 'independent' }, circleShape(radius));
-      expect(insideWorld(cell, radius)).toBe(true);
+      expect(circleShape(radius).inside(cell)).toBe(true);
       expect(cell.x * cell.x + cell.y * cell.y).toBe(radius * radius);
     }
   });
@@ -71,7 +76,7 @@ describe('umístění uvnitř hranice světa', () => {
       undefined,
       CIRCLE,
     );
-    for (const c of cells) expect(insideWorld(c)).toBe(true);
+    for (const c of cells) expect(CIRCLE.inside(c)).toBe(true);
     const [a, b, c] = cells;
     expect(b!.x - a!.x).toBe(1);
     expect(c!.y - a!.y).toBe(1);
@@ -104,22 +109,32 @@ describe('umístění uvnitř hranice světa', () => {
 });
 
 describe('ves syna a stěhování uvnitř hranice', () => {
-  it('políčko za hranicí se nevybere, nejbližší uvnitř ano', () => {
-    const from: GridCell = { x: R, y: 0 };
-    const target: GridCell = { x: R + 1, y: 0 };
-    const cell = nearestCellAround(from, target, () => true);
+  const SEED = 1;
+  /** Hraniční mapa východně od středu – za ní hora. */
+  const edge = (): GridCell => {
+    let x = 0;
+    while (insideWorld(SEED, { x: x + 1, y: 0 })) x++;
+    return { x, y: 0 };
+  };
+
+  it('hora za hranicí se nevybere, nejbližší mapa uvnitř ano', () => {
+    const from = edge();
+    const target: GridCell = { x: from.x + 1, y: 0 };
+    expect(isMountain(SEED, target)).toBe(true);
+    const cell = nearestCellAround(SEED, from, target, () => true);
     expect(cell).not.toBeNull();
-    expect(insideWorld(cell!)).toBe(true);
+    expect(insideWorld(SEED, cell!)).toBe(true);
   });
 
   it('daleko za hranicí – tím směrem odejít nejde', () => {
-    const from: GridCell = { x: R, y: 0 };
-    expect(nearestCellAround(from, { x: R + 50, y: 0 }, () => true)).toBeNull();
-    expect(sonCellNear(1, from, { x: R + 50, y: 0 })).toBeNull();
+    const from = edge();
+    const far = { x: from.x + 50, y: 0 };
+    expect(nearestCellAround(SEED, from, far, () => true)).toBeNull();
+    expect(sonCellNear(SEED, from, far)).toBeNull();
   });
 
   it('uvnitř beze změny', () => {
     const from: GridCell = { x: 0, y: 0 };
-    expect(nearestCellAround(from, { x: 1, y: 0 }, () => true)).toEqual({ x: 1, y: 0 });
+    expect(nearestCellAround(SEED, from, { x: 1, y: 0 }, () => true)).toEqual({ x: 1, y: 0 });
   });
 });

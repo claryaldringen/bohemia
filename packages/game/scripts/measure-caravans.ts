@@ -252,14 +252,16 @@ function measureSeed(worldSeed: number): { sites: SiteRow[]; summary: Record<str
   // 1. mapy stezky uvnitř a spojení
   const trailCells = new Map<string, GridCell>();
   for (const edge of graph.edges.values()) {
-    for (const c of edge.path) if (insideWorld(c)) trailCells.set(cellKey(c), c);
+    for (const c of edge.path) if (insideWorld(worldSeed, c)) trailCells.set(cellKey(c), c);
   }
   const perMap = [...trailCells.values()].map(
     (c) => cellCaravanFlow(worldSeed, c)?.caravansPerYear ?? 0,
   );
   const perEdge: number[] = [];
   for (const edge of graph.edges.values()) {
-    const inner = edge.path.find((c, i) => i > 0 && i < edge.path.length - 1 && insideWorld(c));
+    const inner = edge.path.find(
+      (c, i) => i > 0 && i < edge.path.length - 1 && insideWorld(worldSeed, c),
+    );
     if (inner) perEdge.push(cellCaravanFlow(worldSeed, inner)?.caravansPerYear ?? 0);
   }
 
@@ -287,7 +289,7 @@ function measureSeed(worldSeed: number): { sites: SiteRow[]; summary: Record<str
     }
   }
 
-  const wagonWorld = viewOf(worldSeed, (c) => (insideWorld(c) ? WAGON_FACTS : null));
+  const wagonWorld = viewOf(worldSeed, (c) => (insideWorld(worldSeed, c) ? WAGON_FACTS : null));
   const rows: SiteRow[] = [];
   for (const site of sites) {
     const key = cellKey(site.cell);

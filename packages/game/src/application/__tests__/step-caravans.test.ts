@@ -765,7 +765,7 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     expect(w.inbox.events.filter((e) => e.body.kind === 'merchants-arrive')).toHaveLength(1);
     const reports = await w.reports.ofHouse('h1');
     // Martin 5. 12. 2026: „Ať vypráví o všem, čím prošli“ – od vstupní brány po mapu zastávky
-    const inside = c.route.slice(0, c.at + 1).filter((x) => insideWorld(x));
+    const inside = c.route.slice(0, c.at + 1).filter((x) => insideWorld(seed, x));
     expect(reports.map((r) => key(r.cell)).sort()).toEqual([...new Set(inside.map(key))].sort());
     expect(result.reports).toBe(reports.length);
     expect(reports.every((r) => r.day === arrival && r.source === 'merchants')).toBe(true);
@@ -853,14 +853,14 @@ describe('stepCaravans – vyprávění kupců (popis světa, Úloha 7)', () => 
     const stops = w.inbox.events.filter((e) => e.body.kind === 'merchants-arrive');
     expect(stops.map((e) => 'key' in e.body && e.body.key)).toEqual([d.key]);
     const reports = await w.reports.ofHouse('h1');
-    expect(reports.every((r) => insideWorld(r.cell))).toBe(true);
+    expect(reports.every((r) => insideWorld(seed, r.cell))).toBe(true);
     // jen cesta od otočení po zastávku (route[10]) – kam jede dál, ne
     expect(reports.map((r) => key(r.cell)).sort()).toEqual(
       [
         ...new Set(
           route
             .slice(0, 11)
-            .filter((x) => insideWorld(x))
+            .filter((x) => insideWorld(seed, x))
             .map(key),
         ),
       ].sort(),
@@ -1360,7 +1360,7 @@ describe('stepCaravans – zisk zastávek (markets.md – Zisk karavany; Martin 
   }
 
   it('mýto 15: bez vyúčtování se otočí, s vsí za mýtem, kde karavany nakoupily za 300 mincí, zaplatí', async () => {
-    const c = tollTurnCase(bareView(SEED), caravanDepartures(SEED, YEAR));
+    const c = tollTurnCase(bareView(SEED), caravanDepartures(SEED, YEAR), 2, TOLL);
     expect(c.turnAt).toBeLessThanOrEqual(TOLL);
     const ahead = besideToll(c, 1);
     // bez vyúčtování (ves ještě nenavštívená) – zisk 0, otočí se jako dřív
@@ -1378,7 +1378,7 @@ describe('stepCaravans – zisk zastávek (markets.md – Zisk karavany; Martin 
   });
 
   it('ves, kde karavana na této cestě už nakoupila, se v objížďce zpět znovu nepočítá', async () => {
-    const c = tollTurnCase(bareView(SEED), caravanDepartures(SEED, YEAR));
+    const c = tollTurnCase(bareView(SEED), caravanDepartures(SEED, YEAR), 2, TOLL);
     const ahead = besideToll(c, 1);
     const behind = besideToll(c, -1);
     const w = await run(

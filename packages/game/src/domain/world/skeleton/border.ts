@@ -1,22 +1,19 @@
 import type { GridCell } from '../../village/people/world-grid';
-import { WORLD_BORDER } from '../rules-world';
 import { createSkeletonCache, type SkeletonCache } from './drainage';
 import { SKELETON } from './rules-skeleton';
 import { seatSlot } from './sites';
 import { skeletonSlice } from './slice';
 import { trailPath, type TrailConnection } from './trail-stops';
 import { trailEdgeExists } from './trails';
+import { worldMask, type WorldMask } from './world-mask';
 
-// Hranice světa a brány (world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „Zatím a“):
-// hráči bydlí uvnitř kruhu kolem políčka (0, 0), za hranicí jsou cizí země. Brána (hraniční
-// průsmyk) je na každém spojení stezek kostry s jedním uzlem uvnitř a druhým venku. Čisté funkce
-// seedu světa a souřadnic nad grafem kostry – graf, výřezy ani `seatSlot` se nemění. Jen celá
-// čísla (bez odmocniny a úhlů), výsledek nezávisí na pořadí dotazů.
-
-/** Je políčko uvnitř hranice světa (`x² + y² ≤ R²`, celočíselně – plán mostů, Rozhodnutí 19)? */
-export function insideWorld(cell: GridCell, radiusMaps: number = WORLD_BORDER.radiusMaps): boolean {
-  return cell.x * cell.x + cell.y * cell.y <= radiusMaps * radiusMaps;
-}
+// Hranice světa a brány (world-skeleton.md – Hranice světa; Martin 4. 12. 2026: „Zatím a“;
+// Hranice po horách, Martin 9. 12. 2026): hráči bydlí ve vnitřku masky světa (`insideWorld`),
+// za ním jsou hory a za nimi cizí země. Brána (hraniční průsmyk) je na každém spojení stezek
+// kostry s jedním uzlem uvnitř a druhým mimo vnitřek; přechod je hraniční mapa pod horami
+// (Rozhodnutí plánu 7). Čisté funkce seedu světa a souřadnic nad grafem kostry a maskou – graf,
+// výřezy ani `seatSlot` se nemění. Jen celá čísla (bez odmocniny a úhlů), výsledek nezávisí na
+// pořadí dotazů.
 
 /** Brána světa – hraniční průsmyk na spojení stezky, které hranici přechází. */
 export interface BorderGate {
@@ -44,7 +41,7 @@ export interface BorderGate {
   readonly mapsToNext: number;
 }
 
-/** Hraniční políčka – uvnitř se sousedem (N, E, S, W) venku – v pořadí kolem hranice. */
+/** Hraniční mapy – uvnitř se sousedem (N, E, S, W) mimo vnitřek (v horách) – v pořadí kolem hranice. */
 interface BorderRing {
   /** Poloha hraničního políčka na obvodu podle klíče `x,y`. */
   readonly position: ReadonlyMap<string, number>;
@@ -71,28 +68,27 @@ function compareAround(a: GridCell, b: GridCell): number {
   return a.x * a.x + a.y * a.y - (b.x * b.x + b.y * b.y);
 }
 
-const ringCache = new Map<number, BorderRing>();
-
-/** Obvod hranice – hraniční políčka seřazená kolem středu (obchůzka hranice). */
-function borderRing(radiusMaps: number): BorderRing {
-  const cached = ringCache.get(radiusMaps);
-  if (cached !== undefined) return cached;
-  const inside = (x: number, y: number): boolean => insideWorld({ x, y }, radiusMaps);
+/**
+ * Obvod hranice – hraniční mapy masky seřazené kolem středu (obchůzka hranice; vnitřek je
+ * hvězdicovitý kolem (0, 0) – Rozhodnutí plánu 1). Počítá se jen s branami (`computeGates`), ty
+ * mají vlastní mezipaměť.
+ */
+function borderRing(mask: WorldMask): BorderRing {
+  const inside = (x: number, y: number): boolean => mask.inside({ x, y });
+  const { minX, maxX, minY, maxY } = mask.bounds;
   const cells: GridCell[] = [];
-  for (let x = -radiusMaps; x <= radiusMaps; x++) {
-    for (let y = -radiusMaps; y <= radiusMaps; y++) {
+  for (let x = minX; x <= maxX; x++) {
+    for (let y = minY; y <= maxY; y++) {
       if (!inside(x, y)) continue;
       if (inside(x + 1, y) && inside(x - 1, y) && inside(x, y + 1) && inside(x, y - 1)) continue;
       cells.push({ x, y });
     }
   }
   cells.sort(compareAround);
-  const ring: BorderRing = {
+  return {
     position: new Map(cells.map((c, i) => [cellKey(c), i])),
     length: cells.length,
   };
-  ringCache.set(radiusMaps, ring);
-  return ring;
 }
 
 /** Brány světa a jejich políčka (`isBorderGate`). */
@@ -122,20 +118,22 @@ interface Found {
 
 /**
  * Brána spojení: spojení s právě jedním uzlem uvnitř hranice, jinak null (spojení vnitřní – i když
- * hranici přejde jen ohybem – nebo vnější). Cesta se čte od vnitřního uzlu k prvnímu políčku venku.
+ * hranici přejde jen ohybem – nebo vnější). Cesta se čte od vnitřního uzlu k prvnímu políčku mimo
+ * vnitřek – to je hora (každý soused vnitřku mimo něj je v pásu hor), přechod před ní hraniční mapa.
  */
 function gateOf(
   worldSeed: number,
   connection: TrailConnection,
+  mask: WorldMask,
   ring: BorderRing,
   cache: SkeletonCache,
 ): Found | null {
   const path = trailPath(worldSeed, connection);
   if (path === null) return null;
-  const firstInside = insideWorld(path[0]!);
-  if (firstInside === insideWorld(path[path.length - 1]!)) return null;
+  const firstInside = mask.inside(path[0]!);
+  if (firstInside === mask.inside(path[path.length - 1]!)) return null;
   const fromInner = firstInside ? path : [...path].reverse();
-  const exit = fromInner.findIndex((c) => !insideWorld(c));
+  const exit = fromInner.findIndex((c) => !mask.inside(c));
   const crossing = fromInner[exit - 1]!;
   const position = ring.position.get(cellKey(crossing));
   if (position === undefined) {
@@ -162,18 +160,20 @@ function gateOf(
 }
 
 function computeGates(worldSeed: number): Gates {
-  const radius = WORLD_BORDER.radiusMaps;
-  const ring = borderRing(radius);
+  const mask = worldMask(worldSeed);
+  const ring = borderRing(mask);
   const cache = createSkeletonCache(worldSeed);
-  // bloky, jejichž uzel může ležet uvnitř, a jejich sousedé na východě a severu
-  const reach = Math.ceil(radius / SKELETON.trail.block) + 1;
+  // bloky, jejichž uzel může ležet uvnitř (obdélník vnitřku), a jejich sousedé na západě a jihu
+  // (spojení vede z bloku na východ či sever)
+  const size = SKELETON.trail.block;
+  const { minX, maxX, minY, maxY } = mask.bounds;
   const found: Found[] = [];
-  for (let x = -reach; x <= reach; x++) {
-    for (let y = -reach; y <= reach; y++) {
+  for (let x = Math.floor(minX / size) - 1; x <= Math.floor(maxX / size); x++) {
+    for (let y = Math.floor(minY / size) - 1; y <= Math.floor(maxY / size); y++) {
       for (const dir of ['E', 'N'] as const) {
         const block = { x, y };
         if (!trailEdgeExists(worldSeed, block, dir)) continue;
-        const gate = gateOf(worldSeed, { block, dir }, ring, cache);
+        const gate = gateOf(worldSeed, { block, dir }, mask, ring, cache);
         if (gate !== null) found.push(gate);
       }
     }

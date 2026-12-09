@@ -1,8 +1,8 @@
 import type { GridCell } from '../../village/people/world-grid';
 import { CARAVANS } from '../../village/rules/rules-merchants';
-import { insideWorld } from '../skeleton/border';
 import { TRAIL_DETOUR_NONE } from '../skeleton/trail-detour';
 import { trailStops } from '../skeleton/trail-stops';
+import { insideWorld } from '../skeleton/world-mask';
 import { caravanGraph, type CaravanGraph } from './graph';
 
 // Tok karavan (plán mostů – Rozhodnutí plánu 22; markets.md – Mýto a cesty karavan, Dálkové
@@ -460,7 +460,7 @@ export function caravanPairFlows(worldSeed: number): readonly CaravanPairFlow[] 
  * tok 0; mapa mimo stezku nebo za hranicí null.
  */
 export function cellCaravanFlow(worldSeed: number, cell: GridCell): CaravanFlowAt | null {
-  if (!insideWorld(cell)) return null;
+  if (!insideWorld(worldSeed, cell)) return null;
   const computed = computedOf(worldSeed);
   const at = computed.cells.get(cellKey(cell));
   if (at === undefined) return trailStops(worldSeed, cell).length > 0 ? ZERO_FLOW : null;

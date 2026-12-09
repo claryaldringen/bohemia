@@ -40,11 +40,11 @@ const add = (c: GridCell, side: MapSide): GridCell => ({
 const days = typicalTravelDays;
 
 /** Známá políčka – čtverec 2·half + 1 kolem `center`, jen uvnitř hranice. */
-function square(center: GridCell, half: number): Set<string> {
+function square(seed: number, center: GridCell, half: number): Set<string> {
   const known = new Set<string>();
   for (let x = center.x - half; x <= center.x + half; x++) {
     for (let y = center.y - half; y <= center.y + half; y++) {
-      if (insideWorld({ x, y })) known.add(key({ x, y }));
+      if (insideWorld(seed, { x, y })) known.add(key({ x, y }));
     }
   }
   return known;
@@ -122,7 +122,7 @@ function checkTrail(seed: number, route: Route, from: GridCell, fromMaps: number
   expect(route.reach).toBe(days(fromMaps + route.steps.length));
   const next = add(at, heading);
   if (route.end === 'joined') joinedTo.push(next);
-  if (route.end === 'border') expect(insideWorld(next)).toBe(false);
+  if (route.end === 'border') expect(insideWorld(seed, next)).toBe(false);
   const atMaps = fromMaps + route.steps.length;
   for (const branch of route.branches) joinedTo.push(...checkTrail(seed, branch, at, atMaps));
   return joinedTo;
@@ -169,14 +169,14 @@ describe('worldTrailRoutes', () => {
     // mapa vsi se stezkou na sever, za ní aspoň čtyři mapy stezky bez rozcestí a průsmyku
     const home = findCell((cell) => {
       if (!cellFeatures(seed, cell, cache).trailSides.includes('N')) return false;
-      const route = worldTrailRoutes(seed, cell, square(cell, 6), new Set(), cache)[0]!;
+      const route = worldTrailRoutes(seed, cell, square(seed, cell, 6), new Set(), cache)[0]!;
       return (
         route.leaves === 'N' &&
         route.steps.length >= 4 &&
         route.steps.slice(0, 4).every((s) => s.features.trailSides.length === 2)
       );
     });
-    const full = worldTrailRoutes(seed, home, square(home, 6), new Set(), cache);
+    const full = worldTrailRoutes(seed, home, square(seed, home, 6), new Set(), cache);
     const north = full.find((r) => r.leaves === 'N')!;
     checkTrail(seed, north, home, 0);
     expect(north.steps[0]!.cell).toEqual(add(home, 'N'));
@@ -195,7 +195,7 @@ describe('worldTrailRoutes', () => {
   it.each(SEEDS)('na rozcestí se větví a žádné políčko se neopakuje (seed %i)', (seed) => {
     const cache = createSkeletonCache(seed);
     const home = findCell((c) => cellFeatures(seed, c, cache).trailSides.length >= 2);
-    const known = square(home, 30);
+    const known = square(seed, home, 30);
     const { trails, rivers, visited } = describeRoutes(seed, home, known, cache);
     const sides = cellFeatures(seed, home, cache).trailSides;
     expect(trails.map((r) => r.leaves)).toEqual(sides);
@@ -243,15 +243,15 @@ describe('worldTrailRoutes', () => {
   it.each(SEEDS)('průsmyk na hranici cestu ukončí, za hranici nevede (seed %i)', (seed) => {
     const gate = borderGates(seed)[0]!;
     const path = trailPath(seed, gate.connection)!;
-    const fromInner = insideWorld(path[0]!) ? path : [...path].reverse();
+    const fromInner = insideWorld(seed, path[0]!) ? path : [...path].reverse();
     const at = fromInner.findIndex((c) => c.x === gate.cell.x && c.y === gate.cell.y);
     const home = fromInner[Math.max(0, at - 3)]!;
-    const known = square(gate.cell, 25);
+    const known = square(seed, gate.cell, 25);
     const { trails } = describeRoutes(seed, home, known);
     for (const route of trails) checkTrail(seed, route, home, 0);
     const ending = flatten(trails).filter((r) => r.end === 'gate');
     expect(ending.map((r) => r.steps.at(-1)?.cell)).toContainEqual(gate.cell);
-    expect(allSteps(trails).every((s) => insideWorld(s.cell))).toBe(true);
+    expect(allSteps(trails).every((s) => insideWorld(seed, s.cell))).toBe(true);
     const beyond = new Set(fromInner.slice(at + 1).map(key));
     expect(allSteps(trails).some((s) => beyond.has(key(s.cell)))).toBe(false);
   });
@@ -260,7 +260,7 @@ describe('worldTrailRoutes', () => {
     const [seed] = SEEDS as [number];
     const cache = createSkeletonCache(seed);
     const home = findCell((c) => cellFeatures(seed, c, cache).trailSides.length === 0);
-    expect(worldTrailRoutes(seed, home, square(home, 5), new Set(), cache)).toEqual([]);
+    expect(worldTrailRoutes(seed, home, square(seed, home, 5), new Set(), cache)).toEqual([]);
   });
 });
 
@@ -270,7 +270,7 @@ describe('worldRiverRoutes', () => {
     const home = findCell(
       (c) => cellFeatures(seed, c, cache).river !== null && expectedInflow(seed, c, cache) !== null,
     );
-    const known = square(home, 15);
+    const known = square(seed, home, 15);
     const rivers = worldRiverRoutes(seed, home, known, new Set(), cache);
     expect(rivers.map((r) => r.via)).toEqual(['river-up', 'river-down']);
     const [up, down] = rivers as [Route, Route];
@@ -307,7 +307,7 @@ describe('worldRiverRoutes', () => {
       return key(expectedInflow(seed, below, cache) ?? below) === key(c);
     });
     const home = drainTarget(seed, source)!;
-    const [up] = worldRiverRoutes(seed, home, square(home, 3), new Set(), cache);
+    const [up] = worldRiverRoutes(seed, home, square(seed, home, 3), new Set(), cache);
     expect(up!.via).toBe('river-up');
     expect(up!.steps.map((s) => s.cell)).toEqual([source]);
     expect(up!.end).toBe('source');
@@ -322,7 +322,7 @@ describe('worldRiverRoutes', () => {
       const inflow = expectedInflow(seed, c, cache);
       return inflow !== null && key(inflow) === key(add(c, 'S'));
     });
-    const [up] = worldRiverRoutes(seed, home, square(home, 3), new Set(), cache);
+    const [up] = worldRiverRoutes(seed, home, square(seed, home, 3), new Set(), cache);
     expect(up!.via).toBe('river-up');
     expect(up!.leaves).toBe('S');
     expect(up!.steps[0]!.cell).toEqual(add(home, 'S'));
@@ -334,7 +334,7 @@ describe('worldRiverRoutes', () => {
     const source = findCell(
       (c) => cellFeatures(seed, c, cache).river !== null && expectedInflow(seed, c, cache) === null,
     );
-    const rivers = worldRiverRoutes(seed, source, square(source, 3), new Set(), cache);
+    const rivers = worldRiverRoutes(seed, source, square(seed, source, 3), new Set(), cache);
     expect(rivers.map((r) => r.via)).toEqual(['river-down']);
   });
 
@@ -347,21 +347,27 @@ describe('worldRiverRoutes', () => {
       const downstream = cellFeatures(seed, c, cache).river?.downstream;
       return downstream !== undefined && downstream !== null && key(downstream) === key(confluence);
     })!;
-    const [down] = worldRiverRoutes(seed, tributary, square(tributary, 2), new Set(), cache).filter(
-      (route) => route.via === 'river-down',
-    );
+    const [down] = worldRiverRoutes(
+      seed,
+      tributary,
+      square(seed, tributary, 2),
+      new Set(),
+      cache,
+    ).filter((route) => route.via === 'river-down');
     expect(down!.steps[0]!.cell).toEqual(confluence);
     expect(down!.steps[0]!.features.confluence).toBe(true);
 
     // řeka z mapy uvnitř u hor odtéká k průlomu – za hranici kotliny
     const exit = riverExit(seed, cache);
-    const atBorder = worldRiverRoutes(seed, exit, square(exit, 2), new Set(), cache).at(-1)!;
+    const atBorder = worldRiverRoutes(seed, exit, square(seed, exit, 2), new Set(), cache).at(-1)!;
     expect(atBorder.via).toBe('river-down');
     expect(atBorder.steps).toEqual([]);
     expect(atBorder.end).toBe('border');
     const above = expectedInflow(seed, exit, cache);
     if (above !== null && worldMask(seed).inside(above)) {
-      const fromAbove = worldRiverRoutes(seed, above, square(exit, 2), new Set(), cache).at(-1)!;
+      const fromAbove = worldRiverRoutes(seed, above, square(seed, exit, 2), new Set(), cache).at(
+        -1,
+      )!;
       expect(fromAbove.steps.map((s) => s.cell)).toEqual([exit]);
       expect(fromAbove.end).toBe('border');
     }
@@ -384,12 +390,12 @@ describe('worldRiverRoutes', () => {
     const home = findCell((c) => {
       const f = cellFeatures(seed, c, cache);
       if (f.river === null || f.trailSides.length === 0) return false;
-      const known = square(c, 12);
+      const known = square(seed, c, 12);
       const trails = worldTrailRoutes(seed, c, known, new Set(), cache);
       const trailKeys = new Set(allSteps(trails).map((s) => key(s.cell)));
       return downChain(c, known).some((k) => trailKeys.has(k));
     });
-    const known = square(home, 12);
+    const known = square(seed, home, 12);
     const { trails, rivers } = describeRoutes(seed, home, known, cache);
     const trailKeys = new Set(allSteps(trails).map((s) => key(s.cell)));
     const down = rivers.find((route) => route.via === 'river-down')!;
@@ -407,7 +413,7 @@ describe('cesty nezávisí na pořadí', () => {
       const f = cellFeatures(seed, c, cache);
       return f.river !== null && f.trailSides.length >= 2;
     });
-    const known = [...square(home, 30)];
+    const known = [...square(seed, home, 30)];
     const expected = describeRoutes(seed, home, new Set(known), createSkeletonCache(seed));
     // použitá mezipaměť – předchozí dotazy jinde a v jiném pořadí
     const used = createSkeletonCache(seed);

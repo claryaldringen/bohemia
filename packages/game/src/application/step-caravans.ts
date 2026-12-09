@@ -944,8 +944,9 @@ class CaravanRun {
   private narrate(c: MerchantCaravan, villageIds: readonly string[], day: number): void {
     const at = c.at;
     if (at.kind !== 'trail') return;
-    const cells = caravanTraversedCells(this.deps.worldSeed, c.plan, c.leg, at.index).filter((x) =>
-      insideWorld(x),
+    const seed = this.deps.worldSeed;
+    const cells = caravanTraversedCells(seed, c.plan, c.leg, at.index).filter((x) =>
+      insideWorld(seed, x),
     );
     for (const villageId of villageIds) {
       let tales = this.tales.get(villageId);
@@ -1128,7 +1129,8 @@ class CaravanRun {
 
   /**
    * Zápis do schránky vsi `villageId`; `ref` = klíč karavany, mapa, `by` (klíč hlídky – mýto a
-   * otočení; jinak id vsi) a druh.
+   * otočení; jinak id vsi) a druh, u příjezdu kupců i den – otočená karavana projede ves cestou
+   * tam i zpět a zastaví v ní podruhé (dva díly; stejný `ref` by druhý zahodil).
    */
   private post(
     villageId: string,
@@ -1141,7 +1143,7 @@ class CaravanRun {
       villageId,
       day,
       body,
-      ref: `${body.key}:${cellKey(cell)}:${by}:${body.kind}`,
+      ref: `${body.key}:${cellKey(cell)}:${by}:${body.kind}${body.kind === 'merchants-arrive' ? `:${day}` : ''}`,
     });
   }
 }
