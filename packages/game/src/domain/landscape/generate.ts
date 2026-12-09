@@ -26,7 +26,7 @@ import type { PremiumType } from './premium/types';
 import { deriveSeed } from './random';
 import { generateSkeletonTerrain } from './skeleton/terrain';
 import { withTrailFords } from './skeleton/trail-fords';
-import type { SkeletonSlice } from './skeleton/types';
+import { isEmptySlice, type SkeletonSlice } from './skeleton/types';
 import { generateTerrain, type Terrain } from './terrain';
 import { keepWetlands } from './wetlands';
 import { rampFords } from './premium/ford-ramp';
@@ -60,7 +60,8 @@ const KNOWN_VERSIONS: { readonly [K in keyof LayerVersions]-?: readonly LayerVer
 };
 
 /**
- * Výřez kostry mapy – prázdný výřez je suchá mapa (null). Verze `skeleton` patří jen k neprázdnému
+ * Výřez kostry mapy – prázdný výřez (`isEmptySlice` – bez řek, stezek i hor) je suchá mapa (null);
+ * suchá mapa u hor má výřez se stranami k horám. Verze `skeleton` patří jen k neprázdnému
  * výřezu a naopak; prémiový typ musí výřezu odpovídat (`assertPremiumSlot` – na kostře jen
  * `premium: 2` a typ kostry na svém místě), jinak `RangeError`.
  */
@@ -69,8 +70,7 @@ function skeletonOf(
   skeleton: SkeletonSlice | null | undefined,
   premium: PremiumType | undefined,
 ): SkeletonSlice | null {
-  const slice =
-    skeleton && (skeleton.rivers.length > 0 || skeleton.trails.length > 0) ? skeleton : null;
+  const slice = skeleton && !isEmptySlice(skeleton) ? skeleton : null;
   if (slice && versions.skeleton === undefined) {
     throw new RangeError('Výřez kostry bez verze vrstvy skeleton.');
   }
@@ -153,7 +153,9 @@ function requestedAssets(
   slice: SkeletonSlice | null,
 ): readonly PlacedPremiumAsset[] | null {
   if (assets) return assets;
-  if (premium === undefined) return versions.premium === 2 && slice === null ? null : [];
+  // suchá mapa – i u hor (výřez jen se stranami k horám)
+  const dry = slice === null || (slice.rivers.length === 0 && slice.trails.length === 0);
+  if (premium === undefined) return versions.premium === 2 && dry ? null : [];
   return premiumVersionOf(versions) === 2 ? null : PROVISIONAL_ASSETS[premium];
 }
 

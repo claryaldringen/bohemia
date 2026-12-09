@@ -3,7 +3,6 @@ import {
   cellLandscapeSeed,
   createSkeletonCache,
   isolatedLandscapeSeed,
-  isTrailOnly,
   skeletonSlice,
   sonCellNear,
   type OccupiedCell,
@@ -111,8 +110,9 @@ function sonCell(
 }
 
 /**
- * Krajina nové mapy na políčku světa `cell`: se stezkou kostry výřez políčka a krajina z něj – tatáž,
- * jakou mělo prázdné políčko (`emptyCellLandscape` – pochod vojska); suchá mapa jako dřív, bez výřezu.
+ * Krajina nové mapy na políčku světa `cell`: se stezkou kostry nebo u hor (suchá mapa se stranami
+ * k horám – world-skeleton.md – Hranice po horách) výřez políčka a krajina z něj – tatáž, jakou
+ * mělo prázdné políčko (`emptyCellLandscape` – pochod vojska); suchá mapa jako dřív, bez výřezu.
  */
 function newMap(
   skeleton: SkeletonCache,
@@ -120,7 +120,7 @@ function newMap(
 ): Pick<NewSettlement, 'landscapeSeed' | 'layerVersions' | 'skeleton'> {
   const { worldSeed } = skeleton;
   const slice = skeletonSlice(worldSeed, cell, skeleton);
-  if (!isTrailOnly(slice)) {
+  if (slice === null || slice.rivers.length > 0) {
     const accepted = generateAcceptedLandscape(cellLandscapeSeed(worldSeed, cell));
     return { landscapeSeed: accepted.seed, layerVersions: CURRENT_LAYER_VERSIONS };
   }

@@ -56,3 +56,26 @@ export const SKELETON_MAP = {
   /** Potok mapy: kolik nejlepších startů na okraji se zkusí, než pokus vzdá. */
   streamStartTries: 6,
 } as const;
+
+/**
+ * Stěna hor na okrajové mapě (world-skeleton.md – Hranice po horách, Rozhodnutí plánu 9; návrh
+ * Clauda): na každé straně mapy k horám (`SkeletonSlice.mountains`) neprůchozí horský masiv,
+ * mezera u každého bodu řeky a stezky na té straně. Zóny po políčkách (`mountainWallZones`) počítá
+ * server i prohlížeč.
+ */
+export const MOUNTAIN_WALL = {
+  /** Neprůchozí pás od okraje strany k horám (políčka – 180 m): mřížka pochodu ho nepřejde. */
+  bandCells: 12,
+  /** Stopa masivu od okraje (políčka) – pásmo srovnatelnosti ji neměří. */
+  footprintCells: 50,
+  /** Mezera ve stěně ± tolik políček kolem bodu řeky a stezky na straně k horám. */
+  gapCells: 10,
+  /** Masiv jako u horského průsmyku (`MOUNTAIN_PASS`): výška u okraje (m)… */
+  edgeRiseM: [75, 115],
+  /** …hloubka do mapy na metr výšky (políčka)… */
+  depthCellsPerM: 0.42,
+  /** …a vlna podél okraje (políčka). */
+  waveCells: 30,
+  /** Místo pro vesnici aspoň tolik políček od strany k horám (jako u průsmyku). */
+  villageEdgeCells: 76,
+} as const;

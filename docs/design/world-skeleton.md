@@ -579,8 +579,9 @@ Technické volby a doplňky, které Martin nerozhodl. Plán implementace:
    Suchá mapa u hor má výřez jen se stranami k horám; místo v kostře dál jen podle řek a stezek –
    okrajová mapa bez řeky a stezky je suchá.
 9. **Stěna k horám** – zóny z výřezu, stejně na serveru i v prohlížeči: neprůchozí pás od okraje
-   strany k horám (pochod vojska, výjezd, výprava i karavany ve scéně) a pod ním svah masivu;
-   mezera kolem každého bodu řeky a stezky na té straně. Terén jako masivy průsmyku (u okraje
+   strany k horám (12 políček – 180 m; pochod vojska, výjezd, výprava i karavany ve scéně) a pod
+   ním svah masivu (stopa do 50 políček – 750 m od okraje); mezera ± 10 políček (150 m) kolem
+   každého bodu řeky a stezky na té straně. Terén jako masivy průsmyku (u okraje
    75–115 m, vlna podél okraje), v rohu dvou stran vyšší z obou; v mezeře údolí do úrovně okolí.
    Ves aspoň 76 políček od strany k horám jako u průsmyku; potok mapy nezačíná ani nekončí na
    straně k horám. Vesničanů se stěna netýká – za okraj mapy nechodí.

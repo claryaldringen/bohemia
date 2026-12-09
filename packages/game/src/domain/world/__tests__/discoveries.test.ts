@@ -85,7 +85,7 @@ describe('šíření po mapách (discoveries.md – Šíření)', () => {
 
 describe('výřez sídla s roky novinek (discoveries.md – Kalibrace krajiny)', () => {
   it('hlubinné zlato a roštová hradba podle políčka; suchá mapa beze změny', () => {
-    const slice = { world: 1 as const, rivers: [], trails: [] };
+    const slice = { world: 1 as const, rivers: [], trails: [{ side: 'N' as const, at: 40 }] };
     const cell = { x: -5, y: 9 };
     const years = discoveryYearsAt(11, cell);
     expect(withSeatDiscoveries(slice, 11, cell)?.discoveryYears).toEqual({
@@ -93,6 +93,9 @@ describe('výřez sídla s roky novinek (discoveries.md – Kalibrace krajiny)',
       cribWall: years.cribWall,
     });
     expect(withSeatDiscoveries(null, 11, cell)).toBeNull();
+    // suchá mapa u hor (výřez jen se stranami k horám – world-skeleton.md, Hranice po horách)
+    const mountains = { world: 1 as const, rivers: [], trails: [], mountains: ['N' as const] };
+    expect(withSeatDiscoveries(mountains, 11, cell)).toBe(mountains);
   });
 });
 

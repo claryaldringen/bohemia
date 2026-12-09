@@ -3,6 +3,7 @@ import {
   CURRENT_LAYER_VERSIONS,
   generateAcceptedLandscape,
   generateLandscapeAttempt,
+  isEmptySlice,
   MAX_ATTEMPTS,
   obstaclesOf,
   SKELETON_LAYER_VERSION,
@@ -13,7 +14,7 @@ import {
   type SkeletonSlice,
 } from '../domain/landscape';
 import { marchGrid, type MarchGrid } from '../domain/war';
-import { cellLandscapeSeed, isDry, skeletonSlice, type SkeletonCache } from '../domain/world';
+import { cellLandscapeSeed, skeletonSlice, type SkeletonCache } from '../domain/world';
 import type { GridCell } from '../domain/village/people/world-grid';
 
 // Krajina políčka mřížky světa pro tažení (war.md – Pohyb – mapu po mapě): vojsko jde každou
@@ -29,14 +30,15 @@ export interface CellLandscape {
 }
 
 /**
- * Verze vrstev mapy s výřezem `slice`: s řekou nebo stezkou `versions` s vrstvou `skeleton`, suchá
- * mapa bez ní (verze bez `skeleton` se vrátí beze změny – suchá mapa bit po bitu jako dřív).
+ * Verze vrstev mapy s výřezem `slice`: s řekou, stezkou nebo stranou k horám `versions` s vrstvou
+ * `skeleton`, prázdný výřez (`isEmptySlice`) bez ní (verze bez `skeleton` se vrátí beze změny –
+ * suchá mapa bit po bitu jako dřív).
  */
 export function cellSkeletonVersions(
   slice: SkeletonSlice | null,
   versions: LayerVersions = CURRENT_LAYER_VERSIONS,
 ): LayerVersions {
-  if (!isDry(slice)) return { ...versions, skeleton: SKELETON_LAYER_VERSION };
+  if (!isEmptySlice(slice)) return { ...versions, skeleton: SKELETON_LAYER_VERSION };
   if (versions.skeleton === undefined) return versions;
   const dry = { ...versions };
   delete dry.skeleton;

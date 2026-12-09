@@ -145,7 +145,9 @@ i prohlížeč). Řeky (Úloha 1), stezky a místa kostry (Úloha 2).
 - **Výřez** (`slice.ts`): `skeletonSlice(worldSeed, cell, cache?)` – vtok od souseda s řekou, který
   sem odtéká (sever, východ, západ i jih – řeka smí téct na sever), výtok do `drainTarget`, když
   políčkem teče řeka (z průlomu ven – i mapa venku za průlomem má vtok); šířka bodu =
-  šířka horního políčka hrany (obě mapy se shodnou, po proudu řeka jen sílí).
+  šířka horního políčka hrany (obě mapy se shodnou, po proudu řeka jen sílí). Mapa uvnitř hranice
+  u hor nese `mountains` (`mountainSides` – strany k horám), i suchá (`{ rivers: [], trails: [],
+mountains }` místo null); ostatní mapy položku nemají (landscape.md – Strany k horám a stěna hor).
 - **Stezky** (`trails.ts`): bloky 20 × 20, `trailNode(worldSeed, block)` = políčko aspoň 5 od kraje
   bloku (soli `trailNodeX/Y`), `trailEdgeExists(worldSeed, block, 'E' | 'N')` s pravděpodobností
   `edgeShare` (soli `trailEdgeE/N`). Spojení je tři úseky (rovně k hranici bloků, ohyb, rovně do
@@ -315,8 +317,9 @@ from, to)` – mapy cesty krokem k cíli (jako `cellsToward`) mezi domovem a cí
   a kostra tudy stezku vede. Žádné v dosahu → `NO_DRY_MAP_THERE` (odchod syna po pohřbu i schránka
   správce zkusí další směr). **Nové sídlo** (`newMap` v `new-village.ts`, jedna mezipaměť kostry na
   odchod): suché je bez výřezu a bez verze `skeleton` (krajina z `cellLandscapeSeed` jako dřív), na
-  stezce nese výřez políčka (`skeletonSlice`), verze `cellSkeletonVersions` a seed
-  `emptyCellLandscape` – tatáž krajina i překážky, jako měla prázdná mapa, kudy šla vojska a výpravy.
+  stezce bez řeky a na suché mapě u hor nese výřez políčka (`skeletonSlice`), verze
+  `cellSkeletonVersions` a seed `emptyCellLandscape` – tatáž krajina i překážky, jako měla prázdná
+  mapa, kudy šla vojska a výpravy.
   Ves na stezce má od založení hotovou zemskou stezku do všech jejích směrů (`withSkeletonRoute`)
   a zastávky kupců z uloženého výřezu (Zastávky stezky). Odříznutý rod je suchý vždy; sídla hráčů
   (`placeSeat`, `seatSlot`) beze změny.

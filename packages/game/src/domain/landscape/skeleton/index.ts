@@ -7,3 +7,5 @@ export { generateSkeletonTerrain, type SkeletonTerrainOptions } from './terrain'
 export { skeletonRoute, SKELETON_ROUTE, type SkeletonRoute } from './route';
 export { skeletonFeaturesOf, type SkeletonFeatures } from './features';
 export { checkSkeleton, SKELETON_VILLAGE_CLEARANCE_M, type SkeletonFailure } from './check';
+export { MOUNTAIN_WALL } from './rules-map';
+export { mountainWallZones, WALL_BAND, WALL_FOOTPRINT, WALL_NONE } from './mountain-wall';

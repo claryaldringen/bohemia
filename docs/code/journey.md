@@ -670,7 +670,9 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
 - **Za hranicí světa** (plán mostů, Úloha 2b; Rozhodnutí 24; world-skeleton.md – Hranice po horách,
   Martin 9. 12. 2026): `cross` na políčko mimo `insideWorld(worldSeed, ·)` – horskou mapu i venku
   za horami (maska světa – world.md, Hranice a brány) – je `unreachable` (ne `invalid`; nesousední
-  políčko zůstává `invalid`); za hory nikdo nedojde. Seed světa dostane `orderAim` posledním
+  políčko zůstává `invalid`); za hory nikdo nedojde. Na okrajové mapě stěna hor v mřížce pochodu
+  (war.md – Pohyb vojska – Mřížka): na straně k horám hlouček k okraji nedojde, jen mezerou
+  u bodu řeky či stezky. Seed světa dostane `orderAim` posledním
   parametrem z `ExpeditionDeps.worldSeed` (povinné – web `apps/web/lib/journey.ts`, worker
   `stewardGuardDeps` v `apps/worker/src/main.ts`). Tažení se plánem a živým vedením zrušilo
   (groups.md, bod 1), cíl za hranicí tak řeší výprava (`unreachable`).

@@ -3,8 +3,10 @@ import {
   CLIMB_SLOPE,
   heightAtWorld,
   length2,
+  mountainWallZones,
   obstacleKind,
   riversOf,
+  WALL_BAND,
   watersCenterline,
   type Landscape,
   type ObstacleLayer,
@@ -27,7 +29,8 @@ export const BASE_WATER = 1;
 export const BASE_FORD = 2;
 /**
  * Neprůchodný svah nad `CLIMB_SLOPE` (paths.md – Cena chůze; landscape.md – Sráz je skála): skála
- * i mírnější svah, na který se nevyleze – mez jako pěšiny.
+ * i mírnější svah, na který se nevyleze – mez jako pěšiny. Také pás stěny hor u strany mapy k horám
+ * (`mountainWallZones` – world-skeleton.md – Hranice po horách).
  */
 export const BASE_STEEP = 4;
 /** Pás průseku stezky krajiny (do `ROAD_SWATH.halfM` od osy). */
@@ -54,8 +57,9 @@ const terrainCache = new WeakMap<Landscape, MarchTerrain>();
  * Terén pochodu krajiny (jednou na krajinu – `WeakMap`): buňka do půl úhlopříčky od vody (potok
  * a všechny řeky – `watersCenterline`) je voda – krok mezi sousedními středy (i úhlopříčný) ji tak
  * nepřeskočí; brod je mělčina (`StreamSample.shallow ≥ WAR.march.fordShallow`). Neprůchodný svah
- * jako u pěšin (`CLIMB_SLOPE`). Průsek stezky krajiny (`landscapeTrailLines`): pás
- * `ROAD_SWATH.halfM` kolem osy (`BASE_TRAIL`) a buňky osy (`BASE_AXIS`, supercover).
+ * jako u pěšin (`CLIMB_SLOPE`) a pás stěny hor (`markMountainWall`). Průsek stezky krajiny
+ * (`landscapeTrailLines`): pás `ROAD_SWATH.halfM` kolem osy (`BASE_TRAIL`) a buňky osy
+ * (`BASE_AXIS`, supercover).
  *
  * Předběžná síta výsledek nemění (test „terén se sítem = terén bez síta“): voda se přesně počítá
  * jen u buněk, jejichž bod hrubé sítě po 10 m je blízko břehu; sráz jen tam, kde ho dovolí mez
@@ -74,6 +78,7 @@ export function marchTerrain(l: Landscape, exact = false): MarchTerrain {
   const base = new Uint8Array(width * width);
   const geo: MarchGeometry = { width, height: width, originX, originZ: originX, cellM };
   markWater(l, geo, base, exact);
+  markMountainWall(l, geo, base);
   markSteep(l, geo, base, exact);
   for (const line of landscapeTrailLines(l)) {
     for (let k = 0; k + 1 < line.length; k++) {
@@ -138,6 +143,28 @@ function markWater(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: bo
     for (let i = 0; i < width; i++) {
       const x = originX + i * cellM;
       if (near[row + Math.round((x + extent / 2) / sieve)] === 1) mark(j * width + i, x, z);
+    }
+  }
+}
+
+/**
+ * Stěna hor (world-skeleton.md – Hranice po horách, Rozhodnutí plánu 9): buňky, jejichž políčko
+ * mapy leží v neprůchozím pásu (`WALL_BAND` – `mountainWallZones` z výřezu krajiny), jsou sráz –
+ * i voda a brod potoka v pásu. Vojsko, výjezd, výprava ani karavana tak mapu na straně k horám
+ * neopustí, jen mezerou u bodu řeky a stezky. Výřez bez stran k horám nic.
+ */
+function markMountainWall(l: Landscape, geo: MarchGeometry, base: Uint8Array): void {
+  if (!l.skeleton?.mountains?.length) return;
+  const zones = mountainWallZones(l.skeleton, l.size);
+  const { width, cellM } = geo;
+  const last = l.size - 1;
+  // políčko mapy pod středem buňky (buňky pochodu začínají na okraji mapy)
+  const tileOf = (k: number): number =>
+    Math.min(last, Math.floor(((k + 0.5) * cellM) / l.cellSizeM));
+  for (let j = 0; j < width; j++) {
+    const row = tileOf(j) * l.size;
+    for (let i = 0; i < width; i++) {
+      if (zones[row + tileOf(i)] === WALL_BAND) base[j * width + i] = BASE_STEEP;
     }
   }
 }

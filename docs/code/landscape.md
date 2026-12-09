@@ -588,8 +588,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   rovnou hladině řeky → skály u potoka (voda řeky se netesá) → výšky od nejnižšího políčka (i
   hladiny řek). Když trasa řeky či potoka nevede, vrátí terén suché mapy bez `rivers` – pokus
   neprojde (`skeleton-rivers`). **Generátor:** čtvrtý parametr `skeleton?: SkeletonSlice | null`
-  u `generateAcceptedLandscape`, `generateLandscape`, `generateLandscapeAttempt`; prázdný výřez =
-  null; verze `LayerVersions.skeleton?: 1` (`SKELETON_LAYER_VERSION`) jen s neprázdným výřezem –
+  u `generateAcceptedLandscape`, `generateLandscape`, `generateLandscapeAttempt`; prázdný výřez
+  (`isEmptySlice` – bez řek, stezek i stran k horám) = null; verze `LayerVersions.skeleton?: 1`
+  (`SKELETON_LAYER_VERSION`) jen s neprázdným výřezem –
   výřez bez verze, verze bez výřezu i typ prémie, který výřezu neodpovídá (`assertPremiumSlot` –
   Prémie na kostře níž), = `RangeError`. Krajina
   nese `skeleton` (výřez) a `rivers`; suchá mapa bit po bitu jako dřív. **Pásmo** (`band.ts`):
@@ -623,6 +624,23 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   okraji, řeka ani stezka nevedou do 120 m od vsi. `checkBand` ji volá až u pokusu, který jinak
   prošel (selhání `skeleton-<důvod>`). Testy `skeleton/__tests__/route.test.ts`,
   `skeleton-band-trail.test.ts` (stezka, křižovatka, konec, brod; 300 seedů).
+- **Strany k horám a stěna hor** (plán 2026-12-09-mountain-border, Úloha 9; world-skeleton.md –
+  Hranice po horách, Rozhodnutí plánu 8–9): výřez mapy uvnitř hranice nese
+  `mountains?: MapSide[]` – strany (N, E, S, W), za kterými je horské políčko (`mountainSides`);
+  chybí = žádné (výřezy uložené dřív, krajina bit po bitu jako dřív). Suchá mapa u hor má výřez
+  `{ world: 1, rivers: [], trails: [], mountains }` (ne null) a verzi `skeleton: 1`; `isDry`
+  a `seatSlot` dál jen podle řek a stezek (místo `dry`), roky novinek (`withSeatDiscoveries`)
+  ani assety suché mapy (`requestedAssets` – dorovnání průměrné mapy `premium: 2`) se jí nemění.
+  `skeletonKey` přidá `;m` + strany (řazené N, E, S, W) jen s neprázdnou položkou. **Zóny stěny**
+  (`skeleton/mountain-wall.ts`, celočíselně): `mountainWallZones(slice, size)` → `Uint8Array`
+  (size × size, řádek = y) – `WALL_BAND` (2) do hloubky `MOUNTAIN_WALL.bandCells` = 12 políček
+  (180 m) od okraje strany k horám, `WALL_FOOTPRINT` (1) do `footprintCells` = 50 (stopa masivu –
+  pásmo ji měřit nebude), jinak `WALL_NONE`; políčka do `gapCells` = 10 podél strany od bodu řeky
+  nebo stezky na té straně jsou mezera (0); v rohu dvou stran větší zóna. Čísla v `MOUNTAIN_WALL`
+  (`rules-map.ts`; výška a hloubka masivu jako u průsmyku a odstup vsi – pro terén stěny). Pás
+  čte mřížka pochodu jako sráz (war.md – Pohyb vojska – Mřížka); terén stěny zatím nevzniká –
+  mapa u hor má terén suché mapy. Testy `skeleton/__tests__/mountain-wall.test.ts`,
+  `war/__tests__/march-mountain-wall.test.ts`.
 - **Uložený výřez a krajina políčka** (Úloha 9 plánu kostry; world-skeleton.md – Uložení):
   sídlo nese výřez (`Settlement.skeleton`, sloupec `settlement.skeleton` jsonb, migrace
   `0041_settlement_skeleton`; chybí nebo null = suchá mapa) a krajina se generuje z něj, ne
@@ -634,13 +652,13 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   kostra vede, má krajinu bit po bitu jako dřív. **Prázdné políčko** (pochod vojska –
   `emptyCellLandscape(worldSeed, cell, versions?, cache?)`, `cell-landscape.ts`) bere výřez
   z kostry světa (`skeletonSlice`) a verze `cellSkeletonVersions(slice, versions?)` (s kostrou
-  `skeleton: 1`, suchá mapa bez ní – tytéž verze beze změny); mapa z kostry, která pásmem
-  neprojde ani ve 4 oknech po `MAX_ATTEMPTS` seedech, má první pokus bez pásma (pochod krajinu
-  potřebuje vždy). `createCampaignCells` drží mezipaměť kostry pro seed světa.
+  i se stranou k horám `skeleton: 1`, prázdný výřez bez ní – tytéž verze beze změny); mapa
+  z kostry, která pásmem neprojde ani ve 4 oknech po `MAX_ATTEMPTS` seedech, má první pokus bez
+  pásma (pochod krajinu potřebuje vždy). `createCampaignCells` drží mezipaměť kostry pro seed světa.
   `settledCellLandscape(seed, verze, typ?, výřez?)`. **Ves syna** (a nová ves hráče při odchodu) je na
-  suché mapě bez výřezu, nebo na stezce bez řeky (`isTrailOnly`): sídlo dostane výřez políčka, verze
-  `cellSkeletonVersions` a seed `emptyCellLandscape`, takže jeho krajina i překážky jsou bit po bitu
-  tytéž jako na prázdném políčku (test `new-village.test.ts`) – world.md – Ves syna na suché mapě
+  suché mapě bez výřezu, nebo na stezce bez řeky či suché mapě u hor: sídlo dostane výřez
+  políčka, verze `cellSkeletonVersions` a seed `emptyCellLandscape`, takže jeho krajina i překážky
+  jsou bit po bitu tytéž jako na prázdném políčku (test `new-village.test.ts`) – world.md – Ves syna na suché mapě
   nebo na stezce.
 - **Prémie na kostře** (`premium: 2`, Úloha 10 plánu kostry; world-skeleton.md – Mapa z kostry):
   průchod 2 bere řeku a stezku z výřezu, vlastní nepřidává. `SKELETON_PREMIUM_SLOTS`

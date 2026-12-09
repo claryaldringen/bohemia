@@ -15,6 +15,7 @@ import {
   DISCOVERY_YEARS,
   type Discovery,
 } from './rules-discoveries';
+import { isDry } from './skeleton/sites';
 
 /** Rok, od kterého ves novinku zná – pro každou novinku (`VillageState.discoveries`). */
 export type DiscoveryYears = Readonly<Record<Discovery, number>>;
@@ -84,14 +85,16 @@ export function discoveryYearsAt(worldSeed: number, cell: GridCell | null): Disc
 /**
  * Výřez sídla s roky novinek, které mění hodnotu assetů (`SkeletonSlice.discoveryYears` –
  * discoveries.md, Kalibrace krajiny): hlubinné zlato a roštová hradba na políčku `cell`. Ukládá se
- * s výřezem sídla, takže krajina uloženého sídla vyjde stejně. Suchá mapa (null) beze změny.
+ * s výřezem sídla, takže krajina uloženého sídla vyjde stejně. Suchá mapa (null i jen se stranami
+ * k horám) beze změny.
  */
 export function withSeatDiscoveries(
   slice: SkeletonSlice | null,
   worldSeed: number,
   cell: GridCell,
 ): SkeletonSlice | null {
-  if (slice === null) return null;
+  // suchá mapa – i u hor (výřez jen se stranami k horám) – beze změny
+  if (slice === null || isDry(slice)) return slice;
   const years = discoveryYearsAt(worldSeed, cell);
   return {
     ...slice,

@@ -26,13 +26,19 @@ export interface SkeletonTrailPort {
 
 /**
  * Výřez kostry jedné mapy – body řek a stezek na okraji, seřazené podle strany (N, E, S, W)
- * a podle `at`. Mapa bez řeky i stezky má výřez null (suchá mapa).
+ * a podle `at`, a strany k horám. Mapa bez řeky, stezky i hor má výřez null (suchá mapa).
  */
 export interface SkeletonSlice {
   /** Verze grafu kostry – po ostrém spuštění se nesmí změnit (world-skeleton.md – Uložení). */
   readonly world: 1;
   readonly rivers: readonly SkeletonRiverPort[];
   readonly trails: readonly SkeletonTrailPort[];
+  /**
+   * Strany mapy uvnitř hranice, za kterými je horské políčko (pořadí N, E, S, W –
+   * world-skeleton.md – Hranice po horách, Rozhodnutí plánu 8): stěna hor (`mountainWallZones`).
+   * Chybí = žádné (výřezy uložené dřív – krajina bit po bitu jako dřív).
+   */
+  readonly mountains?: readonly MapSide[];
   /**
    * Objížďka stezky místa v mapách (`withTrailDetour` ve `world/skeleton` – jen výřez sídla se
    * stezkou): generátor z ní odhadne mýto v hodnotě mapy (premium-landscapes.md – Kalibrace).
@@ -70,8 +76,20 @@ export function comparePorts(
 }
 
 /**
+ * Prázdný výřez – null, nebo bez řek, stezek i stran k horám. Prázdný výřez je suchá mapa
+ * (generátor ho bere jako null, mapa nemá vrstvu `skeleton`); suchá mapa u hor prázdná není.
+ */
+export function isEmptySlice(slice: SkeletonSlice | null | undefined): boolean {
+  return (
+    slice === null ||
+    slice === undefined ||
+    (slice.rivers.length === 0 && slice.trails.length === 0 && (slice.mountains?.length ?? 0) === 0)
+  );
+}
+
+/**
  * Stabilní řetězec výřezu – klíč mezipamětí krajin a zlatého otisku kostry. Stejný výřez dá vždy
- * stejný řetězec (body se řadí znovu), suchá mapa (null) dá ''.
+ * stejný řetězec (body i strany k horám se řadí znovu), suchá mapa (null) dá ''.
  */
 export function skeletonKey(slice: SkeletonSlice | null): string {
   if (slice === null) return '';
@@ -83,6 +101,10 @@ export function skeletonKey(slice: SkeletonSlice | null): string {
     .sort(comparePorts)
     .map((p) => `${p.side}${p.at}`)
     .join(',');
+  // strany k horám jen s položkou – bez ní řetězec jako dřív (uložená sídla, zlatý otisk kostry)
+  const mountains = slice.mountains?.length
+    ? `;m${MAP_SIDES.filter((side) => slice.mountains!.includes(side)).join('')}`
+    : '';
   // objížďka jen u výřezu sídla – bez ní řetězec jako dřív (zlatý otisk kostry)
   const detour = slice.trailDetourMaps === undefined ? '' : `;d${slice.trailDetourMaps}`;
   // tok karavan jen u výřezu sídla – bez něj řetězec jako dřív
@@ -93,5 +115,5 @@ export function skeletonKey(slice: SkeletonSlice | null): string {
   // roky novinek jen u výřezu sídla – bez nich řetězec jako dřív
   const years = slice.discoveryYears;
   const known = years === undefined ? '' : `;y${years.deepGold},${years.cribWall}`;
-  return `w${slice.world};r${rivers};t${trails}${detour}${caravans}${known}`;
+  return `w${slice.world};r${rivers};t${trails}${mountains}${detour}${caravans}${known}`;
 }

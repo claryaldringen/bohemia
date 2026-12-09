@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { createRandom } from '../../../landscape/random';
 import type { MapSide, SkeletonRiverPort, SkeletonSlice } from '../../../landscape/skeleton/types';
 import { skeletonKey } from '../../../landscape/skeleton/types';
-import { createSkeletonCache, riverPortAt, sideTowards, skeletonSlice, worldMask } from '..';
+import {
+  createSkeletonCache,
+  isDry,
+  mountainSides,
+  riverPortAt,
+  seatSlot,
+  sideTowards,
+  skeletonSlice,
+  worldMask,
+} from '..';
 
 const SEED = 7;
 const OPPOSITE: Record<MapSide, MapSide> = { N: 'S', E: 'W', S: 'N', W: 'E' };
@@ -177,6 +186,49 @@ describe('skeletonSlice – řeky nad maskou světa', () => {
     expect(edges).toBeGreaterThan(1000);
     // řeka tekoucí na sever – dřív (odtok jen na J, V, Z) neexistovala
     expect(north).toBeGreaterThan(50);
+  });
+});
+
+describe('skeletonSlice – strany k horám (world-skeleton.md – Hranice po horách)', () => {
+  const seed = 1;
+  const mask = worldMask(seed);
+  const cache = createSkeletonCache(seed);
+  /** Políčka obdélníku masky (vnitřek, hory i venku). */
+  function* outerCells(): Generator<{ x: number; y: number }> {
+    const { minX, maxX, minY, maxY } = mask.outer;
+    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) yield { x, y };
+  }
+
+  it('suchá mapa u hor má výřez s mountains a prázdnými řekami i stezkami; isDry = true, seatSlot = dry', () => {
+    let dry = 0;
+    for (const cell of outerCells()) {
+      const sides = mountainSides(seed, cell);
+      if (sides.length === 0) continue;
+      const slice = skeletonSlice(seed, cell, cache);
+      expect(slice).not.toBeNull();
+      expect(slice!.mountains).toEqual(sides);
+      if (slice!.rivers.length > 0 || slice!.trails.length > 0) continue;
+      dry++;
+      expect(slice).toEqual({ world: 1, rivers: [], trails: [], mountains: sides });
+      expect(isDry(slice)).toBe(true);
+      expect(seatSlot(slice)).toBe('dry');
+      expect(skeletonKey(slice)).toBe(`w1;r;t;m${sides.join('')}`);
+    }
+    expect(dry).toBeGreaterThan(200);
+  });
+
+  it('mapa uvnitř bez hor v sousedství výřez bez položky mountains (skeletonKey jako dřív)', () => {
+    let inner = 0;
+    for (const cell of outerCells()) {
+      if (mountainSides(seed, cell).length > 0) continue;
+      const slice = skeletonSlice(seed, cell, cache);
+      // hory a venku: mapa bez stran k horám (nikdo ji nedostane) – jen řeky průlomu
+      if (slice === null) continue;
+      if (mask.inside(cell)) inner++;
+      expect('mountains' in slice).toBe(false);
+      expect(skeletonKey(slice)).not.toContain(';m');
+    }
+    expect(inner).toBeGreaterThan(1000);
   });
 });
 

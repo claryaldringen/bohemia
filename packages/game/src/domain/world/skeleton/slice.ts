@@ -18,6 +18,7 @@ import {
 import { riverPortAtBase, sideTowards, trailPortAt } from './ports';
 import { SKELETON } from './rules-skeleton';
 import { trailSides } from './trails';
+import { mountainSides } from './world-mask';
 
 // Výřez kostry políčka (world-skeleton.md – Kostra jako čistá funkce světa): body řek (a od
 // Úlohy 2 stezek) na okraji mapy. Spočítá se z okolí políčka, bez ohledu na to, co už ve světě je.
@@ -92,8 +93,11 @@ function trailPorts(
 }
 
 /**
- * Výřez kostry mapy na políčku `cell` – null, když mapou nevede řeka ani stezka (suchá mapa).
- * Mezipaměť smí patřit jen stejnému seedu světa (jinak `RangeError`).
+ * Výřez kostry mapy na políčku `cell` – null, když mapou nevede řeka ani stezka a mapa nemá
+ * stranu k horám (suchá mapa). Mapa uvnitř hranice u hor nese `mountains` (`mountainSides` –
+ * world-skeleton.md – Hranice po horách, Rozhodnutí plánu 8), i suchá: `{ rivers: [], trails: [],
+ * mountains }`; ostatní mapy položku nemají (výřez jako dřív). Mezipaměť smí patřit jen stejnému
+ * seedu světa (jinak `RangeError`).
  */
 export function skeletonSlice(
   worldSeed: number,
@@ -103,6 +107,9 @@ export function skeletonSlice(
   const ctx = skeletonContext(worldSeed, cache);
   const rivers = riverPorts(ctx, cell);
   const trails = trailPorts(worldSeed, cell, rivers);
-  if (rivers.length === 0 && trails.length === 0) return null;
-  return { world: SKELETON.world, rivers, trails };
+  const mountains = mountainSides(worldSeed, cell);
+  if (rivers.length === 0 && trails.length === 0 && mountains.length === 0) return null;
+  return mountains.length === 0
+    ? { world: SKELETON.world, rivers, trails }
+    : { world: SKELETON.world, rivers, trails, mountains };
 }

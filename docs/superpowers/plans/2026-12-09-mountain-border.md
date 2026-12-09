@@ -497,7 +497,7 @@ export const WALL_NONE = 0, WALL_FOOTPRINT = 1, WALL_BAND = 2;
 export function mountainWallZones(slice: SkeletonSlice | null | undefined, size: number): Uint8Array;
 ```
 
-- [ ] **Step 1: Failing testy:**
+- [x] **Step 1: Failing testy:**
 
 ```ts
 // mountain-wall.test.ts
@@ -513,11 +513,33 @@ it('buňky pochodu v pásu stěny neprůchozí, v mezeře u stezky průchozí', 
 it('výřez bez mountains – mřížka pochodu bit po bitu jako dřív', …)
 ```
 
-- [ ] **Step 2:** Spustit – FAIL.
-- [ ] **Step 3:** Implementovat; `mountain-wall.ts` jen celočíselně (soubor je v `landscape/skeleton/**` – det-math). `marchTerrain` čte `l.skeleton`. Výřez jen s horami není prázdný: nová `isEmptySlice(slice)` (`types.ts` – null, nebo bez řek, stezek i hor) místo `isDry` v `cellSkeletonVersions` (`application/cell-landscape.ts:39`) a všude, kde generátor či ukládání sídla bere prázdný výřez jako null (`grep -rn "isDry(\|skeleton === null"`); `isDry`, `seatSlot` a `dry-cell.ts` beze změny.
-- [ ] **Step 4:** `npm run test` – PASS; zlaté otisky krajiny a překážek beze změny.
-- [ ] **Step 5:** `docs/code/landscape.md` – Kostra světa na mapě (výřez `mountains`, zóny), `docs/code/war.md` – Pohyb vojska – Mřížka (stěna hor = sráz).
-- [ ] **Step 6:** Commit `feat(game): výřez mapy zná hory a jejich stěna je neprůchozí`.
+- [x] **Step 2:** Spustit – FAIL.
+- [x] **Step 3:** Implementovat; `mountain-wall.ts` jen celočíselně (soubor je v `landscape/skeleton/**` – det-math). `marchTerrain` čte `l.skeleton`. Výřez jen s horami není prázdný: nová `isEmptySlice(slice)` (`types.ts` – null, nebo bez řek, stezek i hor) místo `isDry` v `cellSkeletonVersions` (`application/cell-landscape.ts:39`) a všude, kde generátor či ukládání sídla bere prázdný výřez jako null (`grep -rn "isDry(\|skeleton === null"`); `isDry`, `seatSlot` a `dry-cell.ts` beze změny.
+- [x] **Step 4:** `npm run test` – PASS; zlaté otisky krajiny a překážek beze změny.
+- [x] **Step 5:** `docs/code/landscape.md` – Kostra světa na mapě (výřez `mountains`, zóny), `docs/code/war.md` – Pohyb vojska – Mřížka (stěna hor = sráz).
+- [x] **Step 6:** Commit `feat(game): výřez mapy zná hory a jejich stěna je neprůchozí`.
+
+**Hotovo – odchylky:** (1) Test pochodu je v novém `war/__tests__/march-mountain-wall.test.ts`
+(soubor `march-grid*.test.ts` neexistuje): rovná mapa s bodem řeky a krajina z `generateLandscape`
+(seed 5, stezka N64 → S60, `mountains: ['N']`); „bit po bitu jako dřív“ hlídá otisk FNV terénu
+pochodu výřezu bez hor spočítaný před změnou (`19e2284f`) a shoda s `mountains: []`. (2) **Průsek
+stezky krajiny pás otevře, kudy vede:** trasa stezky od bodu v mezeře vede šikmo do mapy a pás
+opouští až ≈ 13 políček od bodu (mimo ± 10) – osa stezky ruší sráz jako všude (`openAxis`), k okraji
+se tak dál dojde jen bodem v mezeře; test chce tempo 0 jen u buněk pásu mimo průsek. Terén stěny
+(Úloha 10) může trasu stezky stočit do mezery. (3) Pás stěny přepíše i vodu a brod potoka
+(`markMountainWall` před `markSteep`) – potok mapy dnes smí začít na straně k horám a brodem by
+pásem prošel (Úloha 10 potok ze strany k horám vyloučí). (4) Výřez jen se stranami k horám se
+v generátoru bere jako suchá mapa i tam, kde dosud stálo `slice === null`: `requestedAssets`
+(sídlo svobodného `premium: 2` bez typu na okrajové mapě dál průměrná mapa dorovnaná assety)
+a `withSeatDiscoveries` (roky novinek jen s řekou či stezkou, jako dosud – test
+`discoveries.test.ts` dával roky i prázdnému výřezu, který `skeletonSlice` nikdy nevrátí; teď
+výřez se stezkou a suchý u hor beze změny). (5) Ves syna (`newMap`) na suché mapě u hor nese výřez
+políčka a krajinu prázdného políčka (jako na stezce) – stěna pak platí i pro pochod k její vsi. (6) `emptyCellTerrain` beze změny – `skeletonSlice` vrací null právě
+pro prázdný výřez. (7) Čísla stěny (12 / 50 / ± 10 políček) doplněna do world-skeleton.md
+(Rozhodnutí plánu 9). Testy: `mountain-wall.test.ts` (zóny, `isEmptySlice`, `skeletonKey`),
+`slice.test.ts` (suchá mapa u hor ≥ 200 map seedu 1, ostatní bez položky), `cell-landscape.test.ts`
+(prázdné políčko u hor s verzí `skeleton: 1` a stěnou v mřížce, uložené sídlo bez `mountains`
+s krajinou jako dřív).
 
 ---
 
