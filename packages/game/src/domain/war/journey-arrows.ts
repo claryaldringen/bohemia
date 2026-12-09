@@ -1,0 +1,110 @@
+import { sameCell } from '../village/people/world-grid';
+import { isCaptive } from './journey-homes';
+import type { BuildingTarget, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
+import { reachableGoal } from './march';
+import { marchCellAt, marchCellCenter, type MarchGrid, type Pos } from './march-grid';
+import { marchArea } from './march-search';
+import { sendGroup } from './movement';
+import { dist2 } from './orders';
+import { WAR } from './rules-war';
+
+// Zápalné šípy – dům za vodou (groups.md – řádky 59, 60, 62; Útok na dům – rozhodnutí plánu 9; plán
+// 2026-12-09-house-plunder – Úloha 7). Dům, ke kterému muži skupiny po vyhraném nájezdu nedojdou
+// (`houseReachable` – za řekou bez brodu a mostu), zapalují střelci: muži rodu (`line` – luk mají
+// jen oni), živí, nezranění, ne zajatci. Hloučky se střelcem jdou na místo, odkud střed domu
+// dostřelí (`arrowSpot` – dnešní luk `WAR.combat.bowMinM`–`bowMaxM`) a kam dojdou; doškový dům
+// chytne hned, jak první střelec stojí v dostřelu (Martin 9. 12. 2026: „Hodinové zapalování došků je
+// píčovina“) – žádná doba ani nové číslo. Šípy nic nevynesou – dům shoří i se zásobami. Jen
+// det-math.
+
+/** Střílí člověk `m` zápalné šípy: živý nezraněný muž rodu (`line` – luk mají jen oni), ne zajatec? */
+export function isArcher(m: JourneyMember): boolean {
+  return m.status === 'active' && m.line === true && !m.wounded && !isCaptive(m);
+}
+
+/** Střelci hloučků `groups` (`isArcher`, v pořadí `members`). */
+export function archersOf(s: JourneyState, groups: ReadonlySet<number>): JourneyMember[] {
+  return s.members.filter((m) => isArcher(m) && groups.has(m.group));
+}
+
+/** Leží bod `p` v dostřelu luku od středu domu `house` (`WAR.combat.bowMinM`–`bowMaxM`)? */
+export function inBowRange(p: Pos, house: Pos): boolean {
+  const { bowMinM, bowMaxM } = WAR.combat;
+  const d2 = dist2(p, house);
+  return d2 >= bowMinM * bowMinM && d2 <= bowMaxM * bowMaxM;
+}
+
+/**
+ * Místo střelby na dům `house` pro hlouček v bodě `from`: střed průchodné buňky mřížky, ze kterého
+ * je střed domu v dostřelu (`inBowRange`) a kam z `from` dojdou (souvislá oblast, kam skupina
+ * vyráží – po úniku z neprůchodné buňky jako `reachableGoal`); z takových nejblíž k `from` (remíza –
+ * nižší index buňky). Žádné – null.
+ */
+export function arrowSpot(grid: MarchGrid, from: Pos, house: Pos): Pos | null {
+  let area = marchArea(grid, marchCellAt(grid, from));
+  if (area === 0) {
+    const out = reachableGoal(grid, from, house);
+    if (out === null) return null;
+    area = marchArea(grid, marchCellAt(grid, out));
+    if (area === 0) return null;
+  }
+  const w = grid.width;
+  const center = marchCellAt(grid, house);
+  const ci = center % w;
+  const cj = (center - ci) / w;
+  const r = Math.ceil(WAR.combat.bowMaxM / grid.cellM) + 1;
+  let best: Pos | null = null;
+  let bestD = Infinity;
+  for (let j = Math.max(0, cj - r); j <= Math.min(grid.height - 1, cj + r); j++) {
+    for (let i = Math.max(0, ci - r); i <= Math.min(w - 1, ci + r); i++) {
+      const c = j * w + i;
+      if (grid.pace[c]! <= 0 || marchArea(grid, c) !== area) continue;
+      const p = marchCellCenter(grid, c);
+      if (!inBowRange(p, house)) continue;
+      const d = dist2(p, from);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+  }
+  return best;
+}
+
+/** Co se v taktu šípů stalo: dům chytl, hloučky jdou na místo střelby, nebo střílet nejde. */
+export type ArrowOutcome = 'lit' | 'going' | 'none';
+
+/**
+ * Takt šípů skupiny `p` na dům cíle `t` za vodou (hloučky `own` – živé hloučky skupiny; mřížka
+ * mapy cíle `grid`): stojí-li hlouček se střelcem (`archersOf`) v dostřelu domu – `lit` (dům chytne,
+ * zapálí volající). Jinak hloučky se střelcem na mapě cíle, které ještě nejdou na místo střelby,
+ * vyrazí na své `arrowSpot` – `going`. Střelec žádný, místo žádné, nebo všechny hloučky se střelcem
+ * stojí v cíli mimo dostřel – `none` (útok skončí). Hloučky bez střelce stojí. Mění stav na místě.
+ */
+export function arrowStep(
+  s: JourneyState,
+  own: readonly JourneyGroup[],
+  t: BuildingTarget,
+  grid: MarchGrid,
+): ArrowOutcome {
+  const shooters = new Set(archersOf(s, new Set(own.map((g) => g.id))).map((m) => m.group));
+  const bowmen = own.filter((g) => shooters.has(g.id) && sameCell(g.cell, t.cell));
+  if (bowmen.length === 0) return 'none';
+  if (bowmen.some((g) => inBowRange(g.pos, t.pos))) return 'lit';
+  const sent = (g: JourneyGroup): boolean =>
+    g.goal !== null &&
+    sameCell(g.goal.cell, t.cell) &&
+    inBowRange(g.orderedPos ?? g.goal.pos, t.pos);
+  let going = false;
+  for (const g of bowmen) {
+    if (sent(g)) {
+      if (!g.arrived) going = true;
+      continue;
+    }
+    const spot = arrowSpot(grid, g.pos, t.pos);
+    if (spot === null) continue;
+    sendGroup(g, { cell: { ...t.cell }, pos: spot });
+    going = true;
+  }
+  return going ? 'going' : 'none';
+}

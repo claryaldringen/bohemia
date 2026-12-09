@@ -29,9 +29,12 @@ function totalOf(food: HouseStock): number {
   return HOUSE_FOODS.reduce((sum, f) => sum + Math.max(0, food[f]), 0);
 }
 
-/** Dojdou muži z místa `from` ke dveřím `door` po mřížce mapy (`marchReachable` – brody, mosty, brány)? */
-export function houseReachable(grid: MarchGrid, from: Pos, door: Pos): boolean {
-  return marchReachable(grid, from, door);
+/**
+ * Dojdou muži z místa `from` k domu `house` po mřížce mapy (`marchReachable` – brody, mosty, brány;
+ * cíl ve stavbě se posune vedle ní)? Nedojdou – dům zapalují zápalné šípy (`journey-arrows.ts`).
+ */
+export function houseReachable(grid: MarchGrid, from: Pos, house: Pos): boolean {
+  return marchReachable(grid, from, house);
 }
 
 /** Kdo z hloučků `groups` plení a nese: živí, nezranění, ne zajatci (v pořadí `members`). */
@@ -40,6 +43,26 @@ export function plunderersIn(s: JourneyState, groups: readonly number[]): Journe
   return s.members.filter(
     (m) => m.status === 'active' && !m.wounded && !isCaptive(m) && set.has(m.group),
   );
+}
+
+/**
+ * Zásoby domu cíle `t` v den výpravy (`houseStock`) bez zrna, které lidé odnesli při útěku
+ * (`JourneyState.keptGrain`); `withoutSeed` – bez osiva (co plenění bere). S osivem je to, s čím dům
+ * shoří, když ho nikdo nevyplenil (zápalné šípy – `building-fire.left`).
+ */
+export function houseFood(
+  s: JourneyState,
+  t: BuildingTarget,
+  ctx: TickContext,
+  withoutSeed = false,
+): HouseStock {
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  const kept = s.keptGrain?.[t.villageId];
+  return houseStock(village, s.day, t.dwellingId, {
+    ...(kept !== undefined ? { keptGrainKg: kept } : {}),
+    ...(withoutSeed ? { withoutSeed: true as const } : {}),
+  });
 }
 
 /** Co z domu výprava odnesla a co v něm zůstalo (kg, víno l). */
@@ -61,12 +84,8 @@ export function plunderHouse(
   ctx: TickContext,
   out: TickOut,
 ): Plundered {
-  const village = ctx.world.villageAt(t.villageId, s.day);
-  if (village === null) throw new MissingData([], [t.villageId]);
-  const kept = s.keptGrain?.[t.villageId];
-  const opts = kept !== undefined ? { keptGrainKg: kept } : {};
-  const inHouse = houseStock(village, s.day, t.dwellingId, opts);
-  const loot = houseStock(village, s.day, t.dwellingId, { ...opts, withoutSeed: true });
+  const inHouse = houseFood(s, t, ctx);
+  const loot = houseFood(s, t, ctx, true);
   const taken = loadFood(s, loot, groups);
   const left = empty();
   for (const f of HOUSE_FOODS) left[f] = Math.max(0, inHouse[f] - taken[f]);

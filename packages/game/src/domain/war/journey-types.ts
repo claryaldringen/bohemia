@@ -502,6 +502,11 @@ export interface JourneyBurn {
   villageId: string;
   dwellingId: number;
   litDay?: number;
+  /**
+   * Zapálily ho zápalné šípy (dům za vodou – `journey-arrows.ts`; plán 2026-12-09-house-plunder,
+   * Úloha 7) – nikdo ho nevyplenil, shořel se zásobami. Chybí – zapálil ho muž u domu.
+   */
+  arrows?: true;
 }
 
 /**

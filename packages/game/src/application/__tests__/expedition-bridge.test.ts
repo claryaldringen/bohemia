@@ -3,7 +3,7 @@ import { OFFICIAL_WORLD } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horse, horseVillage } from '../../domain/village/__tests__/horse-fixtures';
 import type { Bridge, VillageState } from '../../domain/village/types';
-import type { CampaignMap, JourneyCommand, Pos } from '../../domain/war';
+import type { CampaignMap, JourneyCommand, JourneyState, Pos } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import {
   commandParty,
@@ -252,6 +252,52 @@ describe('commandParty – Útok na stavbu', () => {
     expect(await commandParty(w.deps, attackInput(w, [20], burnAt(id, 999)))).toEqual({
       ok: false,
       reason: 'no-target',
+    });
+  });
+
+  // Zápalné šípy (groups.md – řádky 60 a 62; plán 2026-12-09-house-plunder – Úloha 7): dům, ke
+  // kterému vůdce výběru nedojde (za řekou bez brodu), zapálí jen muži rodu – luk mají jen oni.
+  it('dům za vodou: bez muže rodu ve výběru důvod u kurzoru, s ním záměr útoku', async () => {
+    const w = await setup();
+    const id = await brod(w);
+    const v = (await w.villages.find(id))!;
+    const house = v.state.dwellings[0]!;
+    house.position = { x: 400, z: 0, rotation: 0 };
+    await w.villages.save(id, v.state, v.version);
+    // řeka kostry od jihu k severu ve sloupci políček 84 (svět x ≈ 290–325 m), bez brodu
+    const river = Array.from({ length: 128 }, (_, k) => ({
+      x: 84,
+      y: 127 - k,
+      halfWidthLeft: 1,
+      halfWidthRight: 1,
+      level: 5 - k / 127,
+      shallow: false,
+      bankLeft: 0,
+      bankRight: 0,
+    }));
+    const map: CampaignMap = {
+      landscape: { ...land(), rivers: [river] },
+      obstacles: null,
+      villageIds: [w.homeId, id],
+    };
+    w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
+    await startWar(w, w.ids.b);
+    expect(await commandParty(w.deps, attackInput(w, [20], burnAt(id, house.id)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+      text: 'Dům je za vodou a nikdo nemá luk.',
+    });
+    // vesničan 22 výpravy je muž rodu (luk má) – výběr se střelcem smí
+    const row = w.journeys.rows.get('jny-1')!;
+    const st = JSON.parse(row.state) as JourneyState;
+    st.members.find((m) => m.ref.personId === 22)!.line = true;
+    row.state = JSON.stringify(st);
+    expect((await commandParty(w.deps, attackInput(w, [20, 22], burnAt(id, house.id)))).ok).toBe(
+      true,
+    );
+    expect(intentBodies(w).at(-1)).toMatchObject({
+      kind: 'attack',
+      target: { kind: 'building', dwellingId: house.id, pos: { x: 400, z: 0 } },
     });
   });
 });

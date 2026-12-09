@@ -49,7 +49,9 @@ import {
   type Pos,
   type SurrenderOrder,
 } from '../domain/war';
+import { isArcher } from '../domain/war/journey-arrows';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
+import { houseReachable } from '../domain/war/journey-plunder';
 import { forestDoorFor, forestRegionAt } from '../domain/war/forest-regions';
 import { marchBridgesOf } from '../domain/war/march-grid';
 import { takeTravelCarts } from '../domain/war/journey-carts';
@@ -1267,7 +1269,9 @@ async function verifyBridge(
  * totéž): obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) stojí v den výběru, jinak
  * `no-target`. Ves a rod podle Útoku na ves (`verifyRaid`): za války i pravým tlačítkem, v míru
  * tlačítkem Útok (`force` – nájezd začne válku; chráněný rod `protected`). Cíl je střed stavby a jméno
- * vsi (kronika nájezdu); válku začne nájezd na ves domu (`journey-burn.ts` → `openRaidAt`).
+ * vsi (kronika nájezdu); válku začne nájezd na ves domu (`journey-burn.ts` → `openRaidAt`). Dům, ke
+ * kterému vůdce výběru po mapě nedojde (za vodou – `houseReachable`), zapálí jen střelci; nemá-li
+ * nikdo z výběru luk (`isArcher`), `no-target` s důvodem „Dům je za vodou a nikdo nemá luk.“.
  */
 async function verifyBuilding(
   deps: ExpeditionDeps,
@@ -1283,6 +1287,14 @@ async function verifyBuilding(
   if (!dwelling) return refused('no-target');
   const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
   if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
+  const at = { x: dwelling.position.x, z: dwelling.position.z };
+  // dům za vodou zapálí jen střelci (groups.md – řádky 60 a 62; plán 2026-12-09-house-plunder – Úloha 7)
+  if (
+    !houseReachable(await gridOn(deps, plan, from.cell), from.pos, at) &&
+    !placesOf(plan).some(({ who }) => isArcher(who))
+  ) {
+    return { ok: false, reason: 'no-target', text: 'Dům je za vodou a nikdo nemá luk.' };
+  }
   return {
     ok: true,
     target: {
@@ -1292,7 +1304,7 @@ async function verifyBuilding(
       dwellingId,
       houseId: verdict.target.houseId,
       cell: { ...from.cell },
-      pos: { x: dwelling.position.x, z: dwelling.position.z },
+      pos: at,
     },
   };
 }

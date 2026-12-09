@@ -1,7 +1,9 @@
 import type { HouseStock } from '../village/core/house-stores';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { sameCell } from '../village/people/world-grid';
+import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { arrowStep } from './journey-arrows';
 import { endAttack, mannedGroups } from './journey-fight';
-import { plunderersIn, plunderHouse } from './journey-plunder';
+import { houseFood, houseReachable, plunderersIn, plunderHouse } from './journey-plunder';
 import { approachVillage, villageTargetOf } from './journey-raid';
 import { atSite, menAtSite } from './journey-site';
 import type {
@@ -25,7 +27,9 @@ import { WAR } from './rules-war';
 // ani nezapaluje (`fightTick` volá jen skupiny mimo boj, napadená skupina – `engaged` – stojí). Ves
 // dostane `building-fire` na následující den: požár podle pravidel náhodného požáru (`fire.ts` –
 // přeskok, zásoby, lidé neumírají; vypleněný dům shoří s tím, co v něm zůstalo – `left`), útok
-// skončí. Zapálené stavby si výprava pamatuje (`JourneyState.burns`).
+// skončí. Dům, ke kterému muži po nájezdu nedojdou (za vodou – `houseReachable`), zapálí střelci
+// zápalnými šípy (`journey-arrows.ts`; Úloha 7) – shoří se vším, co v něm je. Zapálené stavby si
+// výprava pamatuje (`JourneyState.burns`).
 
 /**
  * Útok na dům (`fightTick` – skupina s cílem stavba mimo boj): ves z mapy zmizela, stavba nestojí,
@@ -35,8 +39,10 @@ import { WAR } from './rules-war';
  * dosah jdou ke stavbě (`menAtSite`), je-li u ní aspoň jeden muž schopný boje, stavbu hned zapálí.
  * Po vyhraném boji (`raided`) totéž přiblížení; je-li u stavby muž, který není zajatec, a skupina
  * nebojuje (`engaged`), v tom taktu dům vyplení (`plunderHouse` – hloučky u stavby naloží, kolik
- * unesou) a zapálí – shoří s tím, co v něm zůstalo (`left`). Po zapálení útok skončí. Mění stav na
- * místě.
+ * unesou) a zapálí – shoří s tím, co v něm zůstalo (`left`). Nedojdou-li k domu (`reachable`),
+ * střílí zápalné šípy (`arrowStep`; skupina nebojuje): první střelec v dostřelu dům zapálí
+ * (`arrows`, `left` = celé zásoby domu), bez střelce útok skončí. Po zapálení útok skončí. Mění
+ * stav na místě.
  */
 export function approachBuilding(
   s: JourneyState,
@@ -55,6 +61,15 @@ export function approachBuilding(
   }
   if (job === undefined && !t.raided) {
     approachVillage(s, p, tick, ctx, out, villageTargetOf(t, t.name));
+    return;
+  }
+  if (job === undefined && !reachable(s, own, t, ctx)) {
+    // dům za vodou: zápalné šípy (Úloha 7) – dům shoří se vším, co v něm je
+    if (p.engaged !== undefined) return;
+    const shot = arrowStep(s, own, t, gridOf(t.cell, s.day, ctx));
+    if (shot === 'going') return;
+    if (shot === 'lit') light(s, t, undefined, out, houseFood(s, t, ctx), true);
+    endAttack(s, p, out);
     return;
   }
   if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
@@ -85,6 +100,22 @@ export function buildingBurnAt(s: JourneyState, g: JourneyGroup): Pos | null {
   return { x: t.pos.x, z: t.pos.z };
 }
 
+/**
+ * Dojdou muži skupiny k domu cíle `t` (`houseReachable` z místa některého hloučku `own` na mapě
+ * cíle)? Žádný hlouček na mapě cíle – ano (napřed k ní dojdou, `menAtSite`).
+ */
+function reachable(
+  s: JourneyState,
+  own: readonly JourneyGroup[],
+  t: BuildingTarget,
+  ctx: TickContext,
+): boolean {
+  const here = own.filter((g) => sameCell(g.cell, t.cell));
+  if (here.length === 0) return true;
+  const grid = gridOf(t.cell, s.day, ctx);
+  return here.some((g) => houseReachable(grid, g.pos, t.pos));
+}
+
 function burnOf(s: JourneyState, t: BuildingTarget): JourneyBurn | undefined {
   return (s.burns ?? []).find((b) => b.villageId === t.villageId && b.dwellingId === t.dwellingId);
 }
@@ -111,9 +142,17 @@ function light(
   job: JourneyBurn | undefined,
   out: TickOut,
   left?: HouseStock,
+  arrows = false,
 ): void {
   if (job) job.litDay = s.day;
-  else (s.burns ??= []).push({ villageId: t.villageId, dwellingId: t.dwellingId, litDay: s.day });
+  else {
+    (s.burns ??= []).push({
+      villageId: t.villageId,
+      dwellingId: t.dwellingId,
+      litDay: s.day,
+      ...(arrows ? { arrows: true as const } : {}),
+    });
+  }
   out.events.push({
     villageId: t.villageId,
     day: s.day + 1,

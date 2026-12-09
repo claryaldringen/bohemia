@@ -2139,9 +2139,24 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   `house-plunder` s odneseným na následující den (nic – žádná událost; `plunder-apply.ts` – war.md,
   Výsledky nájezdu); `building-fire.left` = zásoby domu i s osivem − odnesené – požár spálí přesně
   to, ne podíl podle obyvatel znovu (`igniteDwelling`, `village-disasters.md`). Prázdný dům (nikdo
-  v něm nebydlí, ves bez zásob) – nic se nenaloží, `left` nulové. `houseReachable` (`marchReachable`
-  ke dveřím) zatím nic nevolá – dům za vodou a za hradbou řeší zápalné šípy (Úlohy 7 a 8); dnes
-  skupina, která k domu nedojde, útok skončí (`menAtSite`).
+  v něm nebydlí, ves bez zásob) – nic se nenaloží, `left` nulové. Dům, ke kterému muži nedojdou,
+  zapalují zápalné šípy (níž).
+- **Zápalné šípy – dům za vodou** (plán 2026-12-09-house-plunder – Úloha 7 – `journey-arrows.ts`;
+  groups.md, řádky 59, 60, 62 a Útok na dům – rozhodnutí plánu 9) – po vyhraném nájezdu
+  `approachBuilding` napřed zjistí, zda k domu dojdou (`reachable`: `houseReachable` –
+  `marchReachable` po mřížce mapy `gridOf` k středu domu – brody, mosty; z místa některého hloučku
+  skupiny na mapě cíle). Nedojdou (za řekou bez brodu a mostu) a skupina nebojuje (`engaged`) –
+  `arrowStep`: střelci jsou muži rodu (`isArcher` – `line`, živí, nezranění, ne zajatci; luk mají
+  jen oni). Stojí-li hlouček se střelcem v dostřelu (`inBowRange` – dnešní luk
+  `WAR.combat.bowMinM`–`bowMaxM` od středu domu), dům hned chytne (`light` s `arrows` –
+  `JourneyBurn.arrows`); jinak hloučky se střelcem jdou na místo střelby `arrowSpot` (střed
+  průchodné buňky v dostřelu ve stejné souvislé oblasti mřížky, kam hlouček dojde, nejblíž
+  hloučku; remíza – nižší index buňky), hloučky bez střelce stojí. Bez střelce, bez místa, nebo
+  všichni střelci stojí v cíli mimo dostřel – útok skončí. Žádná doba ani nové číslo (Martin 9. 12. 2026: „Hodinové zapalování došků je píčovina“). Šípy nic nevynesou – `building-fire.left`
+  = celé zásoby domu i s osivem (`houseFood` – bez zrna odneseného při útěku), žádné
+  `house-plunder`. Příkaz: `verifyBuilding` – vůdce výběru k domu nedojde (`houseReachable` na
+  `gridOn`) a nikdo z výběru není střelec (`isArcher`) – `no-target` s textem „Dům je za vodou
+  a nikdo nemá luk.“ (kurzor – Úloha 11).
 - **Okamžitá viditelnost** (`journey-site.ts` – `journeyWrecks`, `seenWithWrecks`) – přeseknutý
   most (`bridgeCuts` `fell`) a zapálené obydlí (`burns` `litDay`, do dne po zapálení) se ve vsi
   projeví až událostí další den; pohled je bere hned: znalost mapy výpravy (`seenOnMaps`
@@ -2163,7 +2178,9 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 - **Testy** – `journey-burn.test.ts` (došky, stoh, bez paliva, nestojící stavba, střechy, palivo
   podle lesa, okamžitá viditelnost), `journey-plunder.test.ts` (naložit kolik unesou – muži, vůz,
   osivo a odnesené při útěku zůstanou, prázdný dům, ranění, zajatci a napadená skupina, vcelku = po
-  kouscích, zaniklý dům), `expedition-bridge.test.ts` (Útok na stavbu), `fire.test.ts`
+  kouscích, zaniklý dům), `journey-arrows.test.ts` (místo střelby, dům za řekou zapálí první
+  střelec v dostřelu se zásobami, srub i dvorec, bez střelce a raněný, vcelku = po kouscích),
+  `expedition-bridge.test.ts` (Útok na stavbu, dům za vodou bez luku), `fire.test.ts`
   (zapálení nepřítelem), web `journey-wrecks.test.ts`, `journey-riders.test.ts`,
   `journey-orders.test.ts`, `expedition-input.test.ts`, `village-notices.test.ts`; e2e
   `building-burn.spec.ts` (práci zrychlí zápisem `burns[].done` jako `bridge-attack.spec.ts` –

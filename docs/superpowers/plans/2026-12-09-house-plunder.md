@@ -415,9 +415,35 @@ export function arrowSpot(grid: MarchGrid, from: Pos, house: Pos): Pos | null;
 export function arrowStep(s: JourneyState, p: JourneyParty, ctx: TickContext, out: TickOut): void;
 ```
 
-- [ ] **Step 1: Testy** – `dům za řekou bez brodu`: hloučky se střelcem jdou na `arrowSpot`, v taktu, kdy první střelec stojí v dostřelu, dům chytne → `building-fire` bez `plundered`, `burns[].arrows`; `bez střelce útok skončí`; `srub i dvorec (došky) zapálí šípy stejně`; `vcelku = po kouscích` (týž takt zapálení); `arrowSpot` v pásmu 20–60 m a dosažitelný; `verifyBuilding` – nedostupný dům bez muže rodu → `no-target` s textem „Dům je za vodou a nikdo nemá luk.“.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Útok skupiny na stavbu – zápalné šípy), commit `feat(game): dům za vodou zapálí muži rodu zápalnými šípy`.
+- [x] **Step 1: Testy** – `dům za řekou bez brodu`: hloučky se střelcem jdou na `arrowSpot`, v taktu, kdy první střelec stojí v dostřelu, dům chytne → `building-fire` bez `plundered`, `burns[].arrows`; `bez střelce útok skončí`; `srub i dvorec (došky) zapálí šípy stejně`; `vcelku = po kouscích` (týž takt zapálení); `arrowSpot` v pásmu 20–60 m a dosažitelný; `verifyBuilding` – nedostupný dům bez muže rodu → `no-target` s textem „Dům je za vodou a nikdo nemá luk.“.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Útok skupiny na stavbu – zápalné šípy), commit `feat(game): dům za vodou zapálí muži rodu zápalnými šípy`.
+
+Hotovo – odchylky:
+
+- **`arrowStep` jen rozhodne, zapálí volající** – `arrowStep(s, own, t, grid): 'lit' | 'going' | 'none'`
+  (bez `ctx` a `out`): `lit` – hlouček se střelcem stojí v dostřelu (`inBowRange`); `going` – hloučky
+  se střelcem jdou na své `arrowSpot`; `none` – střelec ani místo není, nebo střelci stojí v cíli mimo
+  dostřel. Zapálení (`light` s `arrows`) a konec útoku (`endAttack`) dělá `approachBuilding` – jedno
+  místo zapálení, bez kruhového importu. Napadená skupina (`engaged`) nestřílí (jako u plenění).
+- **Požár se zásobami přes `left`** – místo „`building-fire` bez `plundered`“ nese událost `left` =
+  celé zásoby domu i s osivem (`houseFood` v `journey-plunder.ts` – `houseStock` bez zrna odneseného
+  při útěku; sdílí ho i `plunderHouse`), takže dům shoří přesně s tím, co v něm je, ne s podílem
+  podle obyvatel spočteným až další den.
+- **Dostupnost k středu domu** – `houseReachable(grid, from, house)` k středu domu (cíl ve stavbě
+  posune `marchReachable` vedle ní – tam jde i `menAtSite`), ne ke dveřím; dům je dostupný, dojde-li
+  k němu některý hlouček skupiny na mapě cíle (`reachable` v `journey-burn.ts`). Skupina mimo mapu
+  cíle jde po staru (`menAtSite`).
+- **Místo střelby** – `arrowSpot`: střed průchodné buňky v dostřelu ve stejné souvislé oblasti
+  mřížky, nejblíž hloučku (ne domu) – střelci ujdou co nejméně; remíza nižší index. Stojí-li
+  hlouček už v dostřelu, střílí hned odtud. Nová pomocná `isArcher`, `inBowRange`.
+- **Příkaz** – `verifyBuilding`: vůdce výběru k domu nedojde (`houseReachable` na `gridOn`) a nikdo
+  z výběru (lidé, rekruti, zajatci – `placesOf`) není střelec → `no-target` s textem. Test
+  v `expedition-bridge.test.ts` (řeka kostry mezi brankou a domem).
+- **Testy** – `journey-arrows.test.ts`: místo střelby (pásmo, dosažitelné, z dostřelu zůstane, dům
+  daleko za řekou – null), dům za řekou zapálí první střelec v dostřelu (`left` = zásoby i s osivem,
+  bez `house-plunder` a kořisti, `burns[].arrows`), srub a dvorec, bez střelce (vesničan, raněný muž
+  rodu) útok skončí, vcelku = po kouscích 1 × 400 = 400 × 1 = 80 × 5.
 
 ---
 
