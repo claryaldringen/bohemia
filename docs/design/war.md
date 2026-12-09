@@ -667,10 +667,10 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   útočník bere podíl zásob vsi podle podílu lidí skupiny (18. 10.); po včasném útěku jen to, co
   v domech zůstalo, a jámy, které najde.~~ – od 9. 12. 2026 podle [skupin](groups.md), řádky 58–64
   (Martin 8. 12. 2026: „Najezd na ves a útok na dům je to samé“): **jídlo je jen v domech** a bere
-  se plením domu, na který hráč klikne (Útok na dům). Muži nosí z domu po **25 kg na cestu**
-  (zrno mimo jámy bez osiva, luštěniny, maso, sýr a víno – zásoby domu podle obyvatel, řádek 61),
-  co neunesou, leží **na hromadě před domem** a neshoří; ves si hromadu vezme zpět, až útočníci
-  z mapy odejdou, dokud tam stojí, smí ji naložit (vozy). Dům, ke kterému nedojdou (za vodou, za
+  se plením domu, na který hráč klikne (Útok na dům). Muži odnesou z domu naráz, co poberou
+  (zrno mimo jámy bez osiva, luštěniny, maso, sýr a víno – zásoby domu podle obyvatel, řádek 61):
+  každý **25 kg u sebe**, zbytek rovnou na vozy s místem; co nepoberou, zůstane v domě a shoří
+  s ním (Martin 9. 12. 2026 – bez hromady před domem). Dům, ke kterému nedojdou (za vodou, za
   hradbou), zapálí muži rodu **zápalnými šípy** – shoří i se zásobami. Nalezené zapečetěné jámy
   zatím jako dřív (do nosnosti na konci boje). Podrobnosti: [skupiny](groups.md) – Útok na dům –
   rozhodnutí plánu (návrh Clauda).

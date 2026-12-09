@@ -111,7 +111,7 @@ na cestě závora a mýto, jinde držet místo), **Útok** (klik na cíl), **Ose
 | 61  | Zásoby domu (co se vyplení a co při požáru shoří) podle toho, kdo v něm bydlí: každá potravina v poměru, v jakém ji obyvatelé domu ve vsi spotřebují (vrstvy stravy – rod pána, mistři huti, řemeslníci, ostatní); dvorec a domy rodu pána mají většinu masa, sýra a vína, chalupy hlavně obilí; platí i pro náhodný požár (mění „÷ počet obydlí“ v pohromách); muži vynesou všechno (řádek 64) | Martin 8. 12. 2026: „ono spíš bude záležet na tom, kdo v domě bydlel“, „I to druhé“ (i kdo to je), „Ano“ (k návrhu Clauda podle spotřeby)                                                                                                                                                                                                                                     |
 | 62  | Dům je dostupný (bod 59), když k němu muži na té mapě dojdou pěšky – i brodem, po mostě, otevřenou nebo prolomenou branou; jinak (za řekou bez brodu a mostu, za hradbou se zavřenou neprolomenou branou) zapalují zápalnými šípy                                                                                                                                                               | Martin 8. 12. 2026: „Ano“ (k návrhu Clauda)                                                                                                                                                                                                                                                                                                                                   |
 | 63  | Plenění ve scéně: muži chodí do domu a vynášejí věci, pak dům normálně zapálí (bez ubývajícího zdraví domu jako v AoE)                                                                                                                                                                                                                                                                          | Martin 8. 12. 2026: „Ne. Během plenění ať chodí dovnitř a vynášejí věci a pak ať dům normálně zapálí“                                                                                                                                                                                                                                                                         |
-| 64  | Muži vynesou z domu všechno; co neunesou, zůstane ležet před domem a neshoří – ves si to po odchodu útočníků vezme zpět, nebo si to útočníci odvezou později vozy                                                                                                                                                                                                                               | Martin 8. 12. 2026: „2“ (z možností Clauda)                                                                                                                                                                                                                                                                                                                                   |
+| 64  | ~~Muži vynesou z domu všechno; co neunesou, zůstane ležet před domem a neshoří – ves si to po odchodu útočníků vezme zpět, nebo si to útočníci odvezou později vozy~~ – od 9. 12. 2026 bez hromady: každý muž si nechá 25 kg u sebe, zbytek rovnou na vozy s místem; co nepoberou, zůstane v domě a shoří s ním                                                                                 | Martin 8. 12. 2026: „2“ (z možností Clauda)                                                                                                                                                                                                                                                                                                                                   |
 
 ## Rozhodnutí plánu (návrh Clauda)
 
@@ -568,8 +568,10 @@ Doplnění při 63–64 – jak dlouho plenění trvá (9. 12. 2026, návrh Clau
 otázku, zda smí jedna cesta do domu a ven trvat 5 minut: „Omg, proč je tohle důležité?“): žádné
 zvláštní číslo doby ani hledání v domě. **Zjednodušeno** (Martin 9. 12. 2026: „Podle mě se tím
 vynášením z domu moc zabýváš a zbytečně za tím hledáš nějakou složitou logiku“): plenění je naráz –
-jak k domu dojde první muž skupiny, jsou všechny zásoby domu venku na hromadě; chození dovnitř
-a ven je jen obraz ve scéně, hra cesty ani kilogramy nepočítá.
+jak k domu dojde první muž skupiny, odnesou naráz, co poberou; chození dovnitř a ven je jen obraz
+ve scéně, hra cesty ani kilogramy nepočítá. **Bez hromady** (Martin 9. 12. 2026: „Ať nedělají hromadu před domem, ale pokud mají vozy s místem, ať to nosí rovnou na vozy a 25kg ať si každý nechá u sebe. Co nepoberou, nechají v domě.“): každý muž
+si nechá 25 kg u sebe (`WAR.carryKg.man`), zbytek jde rovnou na vozy s volným místem; co nepoberou,
+zůstane v domě a shoří s ním.
 
 ## Útok na dům – rozhodnutí plánu
 
@@ -598,15 +600,13 @@ a v [pohromách](disasters.md) (Požár – Co shoří). Volby, které Martin ne
    otevřené a prolomené brány); v běžícím boji nájezdu je dům za hradbou, leží-li uvnitř opevnění
    bez otvoru (zavřené brány, žádný průlom).
 6. **Plenění naráz** (Doplnění při 63–64, zjednodušeno 9. 12. 2026) – jak k domu po vyhraném boji
-   dojde první muž skupiny (živý, nezraněný, ne zajatec, nebojuje – jako zapalování), jsou všechny
-   zásoby domu venku na hromadě; muži a vozy skupiny u domu si hned naloží, kolik unesou, a dům
-   hned zapálí. Chození dovnitř a ven je jen obraz ve scéně.
-7. **Hromada** (řádek 64) – leží u dveří domu a patří výpravě, která ji vynesla; ves o vynesené
-   přijde hned (kronika „Nepřítel vyplenil dům.“). Co muži a vozy neunesou, leží. Hromada nehoří.
-   Jiná výprava hromadu nevidí ani nebere.
-8. **Ves si hromadu vezme zpět** – den po tom, co z mapy vsi odejde poslední skupina výpravy,
-   která hromadu vynesla (odešli, padli, výprava skončila); dokud tam útočníci stojí, je jejich:
-   pravé tlačítko vybraných na hromadu = Naložit (skupina dojde, muži a vozy naloží do nosnosti).
+   dojde první muž skupiny (živý, nezraněný, ne zajatec, nebojuje – jako zapalování), muži a vozy
+   skupiny u domu odnesou naráz, co poberou, a dům hned zapálí. Chození dovnitř a ven je jen obraz
+   ve scéně.
+7. **Bez hromady** (Martin 9. 12. 2026: „Ať nedělají hromadu před domem, ale pokud mají vozy s místem, ať to nosí rovnou na vozy a 25kg ať si každý nechá u sebe. Co nepoberou, nechají v domě.“) – každý muž si nechá 25 kg u sebe, zbytek jde rovnou
+   na vozy s volným místem; ves o odnesené přijde hned (kronika „Nepřítel vyplenil dům.“). Co
+   nepoberou, zůstane v domě a shoří s ním.
+8. ~~Ves si hromadu vezme zpět~~ – odpadá (bez hromady).
 9. **Zápalné šípy** (řádky 59, 60, 62) – střílí muži rodu (živí a nezranění, ne zajatci) z místa,
    ze kterého na dům dostřelí (dnešní luk 20–60 m – [válka](war.md), Souboj mužů) a kam dojdou;
    doškový dům chytne hned, jak první střelec stojí na místě v dostřelu – stejně jako muž
@@ -626,7 +626,7 @@ Drobnosti z otázek plánu (Martin 9. 12. 2026 k otázce o době plenění: „O
 důležité?“ – drobnosti, které plynou z jeho řádků, se mu nepokládají), návrh Clauda:
 
 - **Obilné jámy při nájezdu** – zatím po staru: jámu, kterou útočník najde, vybere do nosnosti na
-  konci boje. Jáma jako dům (vyplenit po cestách, hromada u jámy, nezapaluje se) je pozdější
+  konci boje. Jáma jako dům (vyplenit naráz, nezapaluje se) je pozdější
   rozšíření.
 - **Zápalné šípy** – dostřel dnešního luku (20–60 m), doškový dům chytne hned, jak první střelec
   stojí v dostřelu (bod 9); žádné nové číslo.
@@ -634,7 +634,7 @@ důležité?“ – drobnosti, které plynou z jeho řádků, se mu nepokládaj�
   po muži.
 - **Útok na jinou věc vsi než dům** je nájezd bez plenění (bod 2); jídlo jen z domů, na které hráč
   klikne.
-- **Kdy si ves hromadu vezme zpět** – den po odchodu poslední skupiny výpravy z mapy vsi (bod 8).
+- ~~Kdy si ves hromadu vezme zpět~~ – odpadá, hromada není (bod 7).
 
 ## Zajetí, les a dobytek – rozhodnutí plánu
 
