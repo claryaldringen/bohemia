@@ -232,9 +232,28 @@ export function lightChurch(
 
 Pole `JourneyChurch` s poznámkou „Úloha N“ přidá až ta úloha (Úloha 4 je nezakládá).
 
-- [ ] **Step 1: Testy** – `Útok na kostel otevře nájezd na ves` (jako dům, válka prvním útokem, cíl zůstává kostel); `po vyhraném boji prázdný kostel: muž u dveří naráz odnese svíčky a víno` (25 kg u sebe, zbytek vozy, `church-plunder`, `JourneyState.lootFood` s `waxKg` a `wineL`); `pak střelec v dostřelu zapálí` (`church-fire` s `left` – po plenění nulové, bez kořisti celé zásoby kostela; `churches[].litDay`, `arrows`, útok skončí); `bez střelce útok zatím skončí` (Úloha 5 to nahradí žebříkem); `kostel vyhořel / ves zanikla / kostel nestojí → útok skončí bez události`; `vcelku = po kouscích`; `starší bod bez churches a Útok na dům beze změny`; use-case – `verifyChurch` (cizí ves – cíl s `roof` = střed lodi a `pos` = dveře; vyhořelý → `no-target` „Kostel už vyhořel.“; bez střelce zatím `no-target` „Není les na žebřík a nikdo nemá luk.“; mír jen s `force` jako ves).
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (`approachChurch` podle `approachBuilding`; šípy přes `arrowStep` nad `t.roof`, pokud je dnes vázaný na `BuildingTarget`, zobecnit na bod) → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (nová sekce „Útok skupiny na kostel“), commit `feat(game): útok na kostel – nájezd, svíčky a víno, zápalné šípy`.
+- [x] **Step 1: Testy** – `Útok na kostel otevře nájezd na ves` (jako dům, válka prvním útokem, cíl zůstává kostel); `po vyhraném boji prázdný kostel: muž u dveří naráz odnese svíčky a víno` (25 kg u sebe, zbytek vozy, `church-plunder`, `JourneyState.lootFood` s `waxKg` a `wineL`); `pak střelec v dostřelu zapálí` (`church-fire` s `left` – po plenění nulové, bez kořisti celé zásoby kostela; `churches[].litDay`, `arrows`, útok skončí); `bez střelce útok zatím skončí` (Úloha 5 to nahradí žebříkem); `kostel vyhořel / ves zanikla / kostel nestojí → útok skončí bez události`; `vcelku = po kouscích`; `starší bod bez churches a Útok na dům beze změny`; use-case – `verifyChurch` (cizí ves – cíl s `roof` = střed lodi a `pos` = dveře; vyhořelý → `no-target` „Kostel už vyhořel.“; bez střelce zatím `no-target` „Není les na žebřík a nikdo nemá luk.“; mír jen s `force` jako ves).
+- [x] **Step 2:** FAIL → **Step 3:** implementace (`approachChurch` podle `approachBuilding`; šípy přes `arrowStep` nad `t.roof`, pokud je dnes vázaný na `BuildingTarget`, zobecnit na bod) → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (nová sekce „Útok skupiny na kostel“), commit `feat(game): útok na kostel – nájezd, svíčky a víno, zápalné šípy`.
+
+Hotovo (commit cd95dcb45) – odchylky:
+
+- **`JourneyChurch.left`** navíc – co v kostele po plenění zůstalo (nepobrali); šípy střechu zapálí
+  až v pozdějším taktu, kdy ves už plenění odečetla a `churchStock` by dal nový díl zbylého vosku
+  a vína – `church-fire.left` je proto zapsaný zbytek z plenění (Review Focus 1).
+- **`loadGoods`** (`journey-plunder.ts`) – `loadFood` zobecněný na libovolné druhy kořisti (svíčky
+  a víno kostela – `ChurchStock`), `loadFood` ho volá; `arrowStep` bere cíl jako bod
+  (`Pick<BuildingTarget, 'cell' | 'pos'>` – střed lodi `roof`).
+- **Vosk se nejí** – `edibleLootKg` (`journey-raid.ts` – díl jídla ve skladbě `lootFood`) v `eatOnRoad`
+  i `eatCartLoot`, `spendLoot` vosk nechá; `lootHome` pošle domů i `waxKg`; útočníci, kteří se
+  v nájezdu vzdali, odejdou i s dílem vosku (`dropLoot` – celá skladba poměrně).
+- **Bez střelce** útok kostel vyplení a pak zatím skončí (žebřík – Úloha 5); kostel bez kněze nic
+  nedrží – zapíše se vyplenění s nulovým `left`, žádné `church-plunder`.
+- `way` se zatím jen nese – dokud nikdo nesmí do kostela, je každý kostel prázdný a napřed se plení
+  (Rozhodnutí plánu 7).
+- Kostel jako dům i ve `threatContext` a `journeyAlarmStep` (varování – ves je napadená),
+  `groupApproaching` (návrat z útočiště) a `attackPeople` (všichni vybraní jdou).
+- Web až Úloha 11 (klik na kostel je dál Útok na ves); e2e se nepouštělo.
 
 ---
 
