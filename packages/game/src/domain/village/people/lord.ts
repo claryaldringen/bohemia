@@ -5,12 +5,14 @@ import { isUnshod } from '../livestock/horse-shoeing-term';
 import { horsePens, isGrainHorse, penHorses } from '../livestock/horses';
 import { currentLord, isDynastyTracked, isElite, isLineMan, lineMen } from './dynasty';
 import { harvestHandsDay } from '../fields/harvest-hands';
+import { bowyerTrainees } from '../crafts/bowyer';
+import { isBowyerMan } from './archers';
 import { householdHead } from './households';
 import { adultDailyMin, householdMinimum, SUMMER_CHORES, type DayChores } from '../core/labor';
 import { villageManorId } from './manor';
 import { ageGroup, ageYears, isAway, isInjured, laborPerDay } from './people';
 import { dailyMinPerHousehold } from '../core/productivity';
-import { AGE, ARMS_CAPS, HORSES, LORD, type ArmsSource } from '../rules';
+import { AGE, ARMS_CAPS, BOWYER, HORSES, LORD, type ArmsSource } from '../rules';
 import { HARVEST_HELP_WINDOWS, lordHelpShare, lordSowingShare } from '../fields/sowing';
 import type {
   ArmsSkills,
@@ -596,6 +598,17 @@ export function withoutSowingHelp(state: VillageState): VillageState {
 export const NO_ARMS: ArmsSkills = { bow: 0, combat: 0, riding: 0 };
 
 /**
+ * Dovednosti, od kterých `person` začíná výcvik: její `arms`; nový lukař (a syn v dílně lukaře)
+ * bez dovedností začíná na luku `BOWYER.startBow` (archery.md – Lukař, bod 13), ostatní na nule.
+ */
+export function startArms(state: VillageState, person: Person, day: number): ArmsSkills {
+  if (person.arms) return person.arms;
+  if (!isBowyerMan(state, person, day)) return NO_ARMS;
+  const bow = BOWYER.startBow;
+  return { bow, combat: 0, riding: 0, best: { bow, combat: 0, riding: 0 } };
+}
+
+/**
  * Výcvik dne (lord.md – Výcvik a zkušenost; mutuje lidi a koně): cvičící rodiny dostanou
  * `trainArms` podle hodin dne – jízdu jen jezdec s koněm (horses.md – Výcvik koně a jezdec, páry
  * `assignRiders` drží i mimo výcvik); muži na poli jen `1 −` svůj podíl dne na poli (`field` –
@@ -626,12 +639,20 @@ export function trainLordDay(
       ? new Set([...paired].filter((id) => !onField.has(id)))
       : paired;
   const riding = new Map<number, number>();
+  // lukař a synové v dílně, která dnes cvičí (`training`), cvičí luk (archery.md – Lukař, bod 11–13)
+  const bowyers = new Map(bowyerTrainees(state, day).map((t) => [t.person.id, t.hours]));
   for (const p of state.people) {
     // zraněný necvičí (wildlife.md – Nebezpečí pro lidi) a nezapomíná
     if (isInjured(p, day)) continue;
     // kdo je pryč (výprava, tažení, robota…), necvičí a zapomíná; pár s koněm drží dál
     if (isAway(p, day)) {
       if (p.arms) p.arms = decayArms(p.arms);
+      continue;
+    }
+    const bowHours = bowyers.get(p.id);
+    if (bowHours !== undefined && !trainees.has(p.id)) {
+      const hours = { bow: bowHours, combat: 0, riding: 0 };
+      p.arms = trainArms(startArms(state, p, day), hours, trainingCap(p, day, 'home'));
       continue;
     }
     if (family && trainees.has(p.id)) {

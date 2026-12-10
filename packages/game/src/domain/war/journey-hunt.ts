@@ -161,6 +161,7 @@ function newHunterOf(m: JourneyMember, pos: { x: number; z: number }): NewHunter
     // luk a toulec člověka výpravy – jen co se liší od výchozího (luk má muž rodu, toulec plný)
     ...(memberHasBow(m) !== (m.line === true) ? { hasBow: memberHasBow(m) } : {}),
     ...(memberHasBow(m) && m.quiver !== undefined ? { quiver: m.quiver } : {}),
+    ...(m.bowStrength !== undefined ? { bowStrength: m.bowStrength } : {}),
   };
 }
 

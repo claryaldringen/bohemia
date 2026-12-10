@@ -105,6 +105,7 @@ export function raidHostOf(
       strength: power?.strength ?? 0,
       ...(power?.armed ? {} : { unarmed: true as const }),
       ...(power?.bowSkill !== undefined ? { bowSkill: power.bowSkill } : {}),
+      ...(power?.bowStrength !== undefined ? { bowStrength: power.bowStrength } : {}),
       ...(m ? hostBow(m) : {}),
       health: m?.health ?? 0,
       vigor: 1,

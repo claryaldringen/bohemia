@@ -108,7 +108,12 @@ export function partyDefenders(
       taken.add(id);
       const mounted = horses.has(id);
       const horse = mounted ? (riderHorse(home, id, horses.get(id), day)?.horse ?? null) : null;
-      const { strength, line, bowSkill, armed, ...kit } = fightStrength(home, p, day, horse);
+      const { strength, line, bowSkill, bowStrength, armed, ...kit } = fightStrength(
+        home,
+        p,
+        day,
+        horse,
+      );
       // luk a toulec nese člověk výpravy – z fakt hloučku, jinak z domovské vsi (plán luku, Úloha 5a)
       const archer = spot.archers?.find((a) => a.personId === id);
       const bow = spot.archers === undefined ? kit.bow === true : archer !== undefined;
@@ -122,6 +127,7 @@ export function partyDefenders(
         bow,
         ...(bow && quiver !== undefined && quiver < WAR.archery.quiver ? { quiver } : {}),
         ...(bowSkill !== undefined ? { bowSkill } : {}),
+        ...(bowStrength !== undefined ? { bowStrength } : {}),
         ...(mounted ? { mounted: true as const } : {}),
         atHouseOnly: false,
         lastLine: false,

@@ -12,7 +12,7 @@ import { butcher } from '../livestock/livestock';
 import { addMeatOrigin } from '../core/meat-stocks';
 import { deathWho } from '../people/estate';
 import { removePeople } from '../people/kinship';
-import { NO_ARMS, trainArms, trainingCap } from '../people/lord';
+import { startArms, trainArms, trainingCap } from '../people/lord';
 import { ageGroup, ageYears, isJourneyAway } from '../people/people';
 import { LABOR_PER_DAY } from '../rules/rules-people';
 import { HUNT, PREDATOR_RISK } from '../rules/rules-wildlife';
@@ -256,7 +256,7 @@ export function applyHuntResult(state: VillageState, day: number, r: HuntResult)
   const people = new Map(state.people.map((p) => [p.id, p]));
   for (const t of r.trained) {
     const p = people.get(t.personId);
-    if (p) p.arms = trainArms(p.arms ?? NO_ARMS, t.hours, trainingCap(p, day, 'hunt'));
+    if (p) p.arms = trainArms(startArms(state, p, day), t.hours, trainingCap(p, day, 'hunt'));
   }
   for (const l of r.arrowsLost ?? []) {
     const p = people.get(l.personId);

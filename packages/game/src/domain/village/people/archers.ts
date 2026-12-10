@@ -28,7 +28,7 @@ export function isVillageArcher(state: VillageState, person: Person, day: number
  * i mladší (chlapec, který se v dílně učí – `bowyerTargets` mu chystá luk předem).
  */
 export function isBowyerHand(
-  state: VillageState,
+  state: Pick<VillageState, 'dwellings' | 'people'>,
   person: Person,
   day: number,
   young = false,
@@ -39,6 +39,19 @@ export function isBowyerHand(
   if (home?.workshop?.craft !== 'bowyer') return false;
   const members = state.people.filter((p) => p.dwellingId === home.id);
   return craftHands(members, day).some((p) => p.id === person.id);
+}
+
+/**
+ * Lukař se synem v dílně, který nepatří k rodu (archery.md – Lukař, bod 11–15): cvičí luk
+ * (`bowyerTrainees`) a nese `bowStrength`; od 14 let s lukem střílí, mladší (od 10 let) cvičí
+ * cvičným lukem. Ženy ne.
+ */
+export function isBowyerMan(
+  state: Pick<VillageState, 'dwellings' | 'people'>,
+  person: Person,
+  day: number,
+): boolean {
+  return !isLineMan(person) && isBowyerHand(state, person, day, true);
 }
 
 /** Zásoba vsi (zapíše prázdnou, chybí-li). */

@@ -526,8 +526,21 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   - **Odpočinek a výcvik:** `restingCrafters` – nic k výrobě = `training` (mimo žňový den a okno
     setí, kdy `resting` a lukař pracuje se vsí jako řemeslníci na žních); chybí hroty a není co
     dělat = `no-heads` (pracuje se vsí). V `dayPeople` (`simulate-work-people.ts`) zůstává
-    `training` mezi `craftHouseholds` – jeho práce do práce vsi nejde (výcvik luku samotný a
-    dovednost `bowSkill` přijde v úloze 10 plánu).
+    `training` mezi `craftHouseholds` – jeho práce do práce vsi nejde.
+  - **Výcvik luku** ([archery.md](../design/archery.md) – Výcvik a boj lukaře, plán luku – Úloha 10;
+    crafts/bowyer.ts): `bowyerTrainees(state, day)` = lukař a synové od 10 let (`isBowyerMan` –
+    ne muži rodu, ne ženy) z dílen s `activity === 'training'`; hodiny podle věku `LORD.hours`
+    (`youth` 4, `man` 6, `older` od 45 let 3), celé do luku. `trainLordDay` jim dá `trainArms` se
+    stropem `trainingCap(…, 'home')` (doma 50, do 13 let 40); kdo dnes necvičí (výroba, žně, pryč),
+    zapomíná jako muž rodu (`decayArms`). `startArms` (lord.ts) – člověk z dílny lukaře bez `arms`
+    začíná na luku `BOWYER.startBow` (20); platí i pro lov (`applyHuntResult`, strop 70). Syn do
+    13 let cvičí cvičným lukem (`hasBow` mu nepřibývá, luk od 14 let z `bowsDay`).
+  - **Boj lukaře:** `bowyerKit` (`war/fight-strength.ts`) – muž z dílny lukaře od 14 let s lukem,
+    ne rod: `bowSkill` = `arms.bow` (bez výcviku chybí = vesničan 20), `bowStrength` =
+    `1 + luk ÷ 100` (nový 1,2, doma vycvičený 1,5); zblízka dál síla vesničana. Dostane ho
+    `fightStrength` (hlídka, výprava, nájezd), `defenderRoster` (obrana vsi, ochoz), `recruitOf`
+    (`JourneyRecruit` / `JourneyMember.bowStrength` a `bow` – výprava a lov z výpravy) a `hunterOf`
+    (lov správce). Tažení (`CampaignMember`) lukaře při vyslání nevyplňuje (starší stav).
   - **Hroty** ([archery.md](../design/archery.md) – Hroty, plán luku – Úloha 9; `ARROWHEAD`
     8 g železa a 20 hrotů na člověkoden, hřivny `FORGE.barsKgPerKg` a uhlí `FORGE.charcoalKgPerKg`
     jako kování nástrojů; crafts/arrowheads.ts): `arrowheadsWanted` = šípy, které lukař potřebuje

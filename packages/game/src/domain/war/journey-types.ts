@@ -89,7 +89,7 @@ export interface JourneyMember {
   female?: true;
   /** Den narození – vůdce skupiny je nejstarší (`partyLeader`); chybí = nejmladší. */
   bornDay?: number;
-  /** Dovednost luku 0–100 (`ArmsSkills.bow` – jen muž rodu, `line`); chybí = 0. Boj je `fight`. */
+  /** Dovednost luku 0–100 (`ArmsSkills.bow` – muž rodu a lukař); chybí = 0. Boj je `fight`. */
   bow?: number;
   /** Jízda 0–100 (`ArmsSkills.riding`); chybí = 0. */
   riding?: number;
@@ -100,6 +100,8 @@ export interface JourneyMember {
    * toulcem: luk má muž rodu (`line`; `memberHasBow`). Zapisuje se jen, liší-li se od toho.
    */
   hasBow?: boolean;
+  /** Síla šípu lukaře (`bowyerKit`; archery.md – Lukař, bod 15); chybí – střílí svou silou. */
+  bowStrength?: number;
   /**
    * Šípy v toulci (archery.md – Pravidla 1.1 a 5; 0–24): ubývají výstřelem, přibývají sbíráním
    * a po boji; ves je po dobu pryč nemění, domů je vrátí `away-ends.quivers`. Chybí – plný toulec.
@@ -1188,6 +1190,7 @@ export type JourneyRecruit = Pick<
   | 'riding'
   | 'line'
   | 'hasBow'
+  | 'bowStrength'
   | 'quiver'
 > & {
   horseId?: number;

@@ -544,11 +544,14 @@ export const MORNING_WATER = { maxTeamShare: 0.25, windowReserve: 0.5 } as const
 // `CRAFT_SKILL`) dvakrát déle. Do potřeby vsi: luk pro každého střelce a pro syny rodu, kterým
 // do `bowAheadDays` bude 14 let („do zásoby na rok“); šípy plné toulce všech střelců a zásoba na
 // doplnění po boji – jeden toulec na střelce (`reserveQuivers`; návrh Clauda – Rozhodnutí 12).
+// Výcvik (bod 11–13): nový lukař i syn bez dovedností začíná při prvním výcviku na luku `startBow`
+// (jako vesničan, který hází z ochozu – `WAR.combat.aim.villagerSkill`; návrh Clauda).
 export const BOWYER = {
   bowManDays: 1,
   arrowManDays: 0.05,
   bowAheadDays: 365,
   reserveQuivers: 1,
+  startBow: 20,
 } as const;
 // archery.md – Lukař, Hroty (bod 10; Rozhodnutí plánu 12; čísla z dřívějšího návrhu a z rešerše,
 // oddíl 1): hrot ≈ 8 g železa (`ironG`), kovář jich z hřiven vykove ≈ 20 za člověkoden vyučeného

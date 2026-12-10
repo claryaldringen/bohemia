@@ -10,7 +10,7 @@ import {
   type HuntField,
   type NewHunter,
 } from '../../war/hunt-fight';
-import { personHasBow, personQuiver } from '../../war/fight-strength';
+import { bowyerKit, personHasBow, personQuiver, type BowyerKit } from '../../war/fight-strength';
 import { WAR } from '../../war/rules-war';
 import { lineManStrength, villagerStrength } from '../../war/strength';
 import { hoursPerTick } from '../../war/ticks';
@@ -21,6 +21,7 @@ import { isLineMan } from '../people/dynasty';
 import { villageHappiness } from '../people/happiness';
 import { lordFamily, trainingFamily } from '../people/lord';
 import { ageYears, isAway, isInjured } from '../people/people';
+import { BOWYER } from '../rules/rules-crafts';
 import { HUNT } from '../rules/rules-wildlife';
 import type { ChronicleEvent, Horse, Person, QuarryKind, VillageState } from '../types';
 import { applyHuntResult, countDeclaredHunt, emptyHunt, pickQuarry, reserveBeaters } from './hunt';
@@ -82,7 +83,8 @@ function npcHunterPicks(state: VillageState, day: number, quarry: QuarryKind): N
   for (const p of state.people) {
     if (p.sex !== 'male' || ageYears(p.bornDay, day) < HUNT.minAge) continue;
     if (isAway(p, day) || isInjured(p, day)) continue;
-    const pick = hunterOf(p, horses.get(p.id) ?? null, villager, quarry);
+    const kit = bowyerKit(state, p, day);
+    const pick = hunterOf(p, horses.get(p.id) ?? null, villager, quarry, kit);
     if (!pick) continue;
     const { skills, mounted } = pick.hunter;
     picks.push({ pick, score: skills.combat + (mounted ? skills.riding : 0) });
@@ -100,9 +102,12 @@ function hunterOf(
   horse: Horse | null,
   villager: number,
   quarry: QuarryKind,
+  kit: BowyerKit | null,
 ): NpcHunter | null {
   const line = isLineMan(p);
   const skills = armsSkills(p);
+  // lukař střílí svou dovedností (nový 20) a silou šípu (archery.md – Lukař, bod 14–15)
+  if (kit !== null) skills.bow = p.arms?.bow ?? BOWYER.startBow;
   const footStrength = line ? lineManStrength(p, null) : villager;
   // luk a toulec z člověka – jen co se liší od výchozího (luk má muž rodu, toulec plný)
   const bow = personHasBow(p);
@@ -115,6 +120,7 @@ function hunterOf(
     lineMan: line,
     ...(bow !== line ? { hasBow: bow } : {}),
     ...(bow && quiver < WAR.archery.quiver ? { quiver } : {}),
+    ...(kit !== null ? { bowStrength: kit.bowStrength } : {}),
   };
   const onFoot: NpcHunter = {
     hunter: { ...base, mounted: false, strength: footStrength, health: 100 },

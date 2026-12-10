@@ -4,7 +4,7 @@ import { ageYears, isAway, isInjured } from '../village/people/people';
 import { AGE } from '../village/rules';
 import type { Dwelling, Person, VillageState } from '../village/types';
 import { canShoot } from './arrows';
-import { personHasBow, personQuiver } from './fight-strength';
+import { bowyerKit, personHasBow, personQuiver } from './fight-strength';
 import type { Fighter } from './battle';
 import type { Pos } from './march-grid';
 import {
@@ -159,6 +159,8 @@ export function defenderRoster(
     const line = isLineMan(p);
     const bow = personHasBow(p);
     const quiver = personQuiver(p);
+    // lukař střílí svou dovedností a silou šípu (archery.md – Lukař, bod 14–15)
+    const kit = bowyerKit(state, p, day);
     const man = p.sex === 'male' && age >= manFrom && age < AGE.elder;
     const strength = line ? lineManStrength(p, null) : man ? villager : WAR.strength.defenderOther;
     roster.push({
@@ -170,6 +172,7 @@ export function defenderRoster(
       bow,
       ...(bow && quiver < WAR.archery.quiver ? { quiver } : {}),
       ...(line ? { bowSkill: bowSkillOf(p) } : {}),
+      ...(kit ?? {}),
       atHouseOnly: !line && !man,
       lastLine: line && lastLine,
       ...(line || man ? { armed: true as const } : {}),

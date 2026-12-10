@@ -5,11 +5,12 @@ import { currentLord, isLineMan } from '../village/people/dynasty';
 import { villageHappiness } from '../village/people/happiness';
 import { villageManor } from '../village/people/manor';
 import { ageYears, isAway, isInjured } from '../village/people/people';
+import { BOWYER } from '../village/rules';
 import { HUNT } from '../village/rules/rules-wildlife';
 import type { Horse, Person, VillageState } from '../village/types';
 import type { JourneyRecruit } from './journey-types';
 import type { Pos } from './march-grid';
-import { personHasBow, personQuiver } from './fight-strength';
+import { bowyerKit, personHasBow, personQuiver } from './fight-strength';
 import { JOURNEY, WAR } from './rules-war';
 import { bowSkillOf, lineManStrength, villagerStrength } from './strength';
 
@@ -98,6 +99,7 @@ export function recruitOf(
     ...(person.arms ? { riding: person.arms.riding } : {}),
     ...(isLineMan(person) ? { line: true as const, bow: bowSkillOf(person) } : {}),
     ...recruitBow(person),
+    ...recruitBowyer(state, person, day),
   };
 }
 
@@ -112,6 +114,20 @@ function recruitBow(person: Person): Pick<JourneyRecruit, 'hasBow' | 'quiver'> {
     ...(bow !== isLineMan(person) ? { hasBow: bow } : {}),
     ...(bow && quiver < WAR.archery.quiver ? { quiver } : {}),
   };
+}
+
+/**
+ * Lukař (archery.md – Lukař, bod 14–15) jde na výpravu a na lov s dovedností luku (chybí-li výcvik,
+ * 20 jako vesničan) a se silou šípu – `bow` a `bowStrength` (muž rodu má `bow` z `recruitOf`).
+ */
+function recruitBowyer(
+  state: VillageState,
+  person: Person,
+  day: number,
+): Pick<JourneyRecruit, 'bow' | 'bowStrength'> {
+  const kit = bowyerKit(state, person, day);
+  if (kit === null) return {};
+  return { bow: person.arms?.bow ?? BOWYER.startBow, bowStrength: kit.bowStrength };
 }
 
 /**

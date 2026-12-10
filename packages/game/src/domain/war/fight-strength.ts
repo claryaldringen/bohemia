@@ -1,7 +1,8 @@
+import { isBowyerMan } from '../village/people/archers';
 import { isLineMan } from '../village/people/dynasty';
 import { villageHappiness } from '../village/people/happiness';
 import { ageYears } from '../village/people/people';
-import { AGE } from '../village/rules';
+import { AGE, BOWYER } from '../village/rules';
 import type { Horse, Person, VillageState } from '../village/types';
 import { WAR } from './rules-war';
 import { bowSkillOf, lineManStrength, villagerStrength } from './strength';
@@ -24,6 +25,37 @@ export interface FightStrength {
   bow?: true;
   /** Šípy v toulci doma (`personQuiver`), jen s lukem a neplným toulcem; chybí – plný. */
   quiver?: number;
+  /** Síla šípu lukaře (`bowyerKit`); u mužů rodu a vesničanů chybí (střílí svou silou). */
+  bowStrength?: number;
+}
+
+/** Luk lukaře v boji: dovednost (chybí – nový lukař střílí jako vesničan 20) a síla šípu. */
+export interface BowyerKit {
+  bowSkill?: number;
+  bowStrength: number;
+}
+
+/**
+ * Dovednost a síla šípu lukaře (archery.md – Lukař, bod 14–15; Rozhodnutí plánu 14): muž domácnosti
+ * dílny lukaře od 14 let s lukem, který nepatří k rodu. Dovednost je `ArmsSkills.bow` (chybí – nový
+ * lukař 20, jako vesničan v `aim.ts`), síla šípu `1 + luk ÷ 100` (nový 1,2, vycvičený doma 1,5 –
+ * jako muž rodu bez boje); zblízka dál síla vesničana. Ostatní (i vesničan s lukem mimo dílnu) null.
+ * Stav bez obydlí a lidí (`home` jen se štěstím) lukaře nezná.
+ */
+export function bowyerKit(
+  home: Partial<Pick<VillageState, 'dwellings' | 'people'>>,
+  person: Person,
+  day: number,
+): BowyerKit | null {
+  if (!personHasBow(person) || !home.dwellings || !home.people) return null;
+  if (ageYears(person.bornDay, day) < AGE.adult) return null;
+  if (!isBowyerMan({ dwellings: home.dwellings, people: home.people }, person, day)) return null;
+  const bow = person.arms?.bow ?? BOWYER.startBow;
+  const { lineBase, linePerExperience } = WAR.strength;
+  return {
+    ...(person.arms ? { bowSkill: bow } : {}),
+    bowStrength: lineBase + (linePerExperience * (bow / 2)) / 100,
+  };
 }
 
 /**
@@ -53,7 +85,7 @@ function bowOf(person: Person): Pick<FightStrength, 'bow' | 'quiver'> {
  * ostatní (ženy, chlapci, starci) `WAR.strength.defenderOther`.
  */
 export function fightStrength(
-  home: Pick<VillageState, 'happiness'>,
+  home: Pick<VillageState, 'happiness'> & Partial<Pick<VillageState, 'dwellings' | 'people'>>,
   person: Person,
   day: number,
   horse: Horse | null,
@@ -68,11 +100,12 @@ export function fightStrength(
     };
   }
   const bow = bowOf(person);
+  const kit = bowyerKit(home, person, day);
   const age = ageYears(person.bornDay, day);
   const man = person.sex === 'male' && age >= WAR.defenderAges.manFrom && age < AGE.elder;
   if (man) {
     const strength = villagerStrength(false, villageHappiness(home));
-    return { strength, line: false, armed: true, ...bow };
+    return { strength, line: false, armed: true, ...bow, ...(kit ?? {}) };
   }
-  return { strength: WAR.strength.defenderOther, line: false, ...bow };
+  return { strength: WAR.strength.defenderOther, line: false, ...bow, ...(kit ?? {}) };
 }

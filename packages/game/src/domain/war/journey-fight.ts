@@ -563,7 +563,12 @@ export function attackersOf(
       own === home ? people.get(m.ref.personId) : own?.people.find((x) => x.id === m.ref.personId);
     if (!own || !person || !sameCell(g.cell, cell)) continue;
     const horse = m.mounted ? (riderHorse(own, person.id, m.horseId, s.day)?.horse ?? null) : null;
-    const { strength, line, bowSkill, armed } = fightStrength(own, person, s.day, horse);
+    const { strength, line, bowSkill, bowStrength, armed } = fightStrength(
+      own,
+      person,
+      s.day,
+      horse,
+    );
     // luk a toulec nese člověk výpravy (archery.md – Pravidla 1; plán luku – Úloha 5a)
     const kit = attackerBow(m);
     const bow = kit.bow ?? line;
@@ -577,6 +582,7 @@ export function attackersOf(
       mounted: m.mounted,
       strength,
       ...(bowSkill !== undefined ? { bowSkill } : {}),
+      ...(bowStrength !== undefined ? { bowStrength } : {}),
       ...kit,
       health: m.health,
       pos,
@@ -678,6 +684,7 @@ function admitGuests(
               mounted: d.mounted === true,
               strength: d.strength,
               ...(d.bowSkill !== undefined ? { bowSkill: d.bowSkill } : {}),
+              ...(d.bowStrength !== undefined ? { bowStrength: d.bowStrength } : {}),
               health: WAR.combat.health,
               pos: d.pos,
               ...(d.armed ? { armed: d.armed } : {}),

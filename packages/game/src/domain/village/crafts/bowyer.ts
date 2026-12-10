@@ -1,8 +1,8 @@
 import { WAR } from '../../war/rules-war';
-import { isBowyerHand, isVillageArcher } from '../people/archers';
-import { ageYears } from '../people/people';
+import { isBowyerHand, isBowyerMan, isVillageArcher } from '../people/archers';
 import { isLineMan } from '../people/dynasty';
-import { AGE, BOWYER } from '../rules';
+import { ageYears, isAway, isInjured } from '../people/people';
+import { AGE, BOWYER, LORD } from '../rules';
 import type { Dwelling, Person, VillageState, WorkshopActivity } from '../types';
 import type { WorkshopLabor } from './crafts';
 
@@ -111,4 +111,33 @@ export function workBowyer(
   if ((bowsLeft || arrowsLeft) && carry > 0) workshop.bowyerWork = carry;
   else delete workshop.bowyerWork;
   return 'producing';
+}
+
+/** Kdo z dílny lukaře dnes cvičí luk a kolik hodin (`bowyerTrainees`). */
+export interface BowyerTrainee {
+  person: Person;
+  /** Hodiny luku dne (`LORD.hours` – syn 10–13 let `youth`, muž 14–44 let `man`, od 45 let `older`). */
+  hours: number;
+}
+
+/**
+ * Lidé z dílen lukaře, kteří dnes cvičí luk (archery.md – Lukař, bod 11–13; Rozhodnutí plánu 13):
+ * dílna s aktivitou `training` (nic k výrobě a rod nepomáhá na poli – `restingCrafters`), v ní
+ * lukař a jeho synové od 10 let (`isBowyerMan`; muži rodu cvičí s rodinou, ženy ne). Hodiny podle věku
+ * jako u rodu, ale celé do luku – boj ani jízdu lukař necvičí. Zraněný a pryč necvičí (výcvik dne
+ * je zapomíná sám). Jen čte stav.
+ */
+export function bowyerTrainees(state: VillageState, day: number): BowyerTrainee[] {
+  const out: BowyerTrainee[] = [];
+  for (const d of state.dwellings) {
+    if (d.workshop?.craft !== 'bowyer' || d.workshop.activity !== 'training') continue;
+    for (const p of state.people) {
+      if (p.dwellingId !== d.id || isInjured(p, day) || isAway(p, day)) continue;
+      const age = ageYears(p.bornDay, day);
+      if (age < LORD.youthFrom || !isBowyerMan(state, p, day)) continue;
+      const kind = age >= AGE.elder ? 'older' : age < AGE.adult ? 'youth' : 'man';
+      out.push({ person: p, hours: LORD.hours[kind] });
+    }
+  }
+  return out.sort((a, b) => a.person.id - b.person.id);
 }

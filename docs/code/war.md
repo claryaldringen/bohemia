@@ -28,6 +28,11 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
   `WAR.alarm.defendRatio`); síla útočníka je `memberStrength` (`raid-host.ts` – síla × čilost),
   u výpravy ve varování síla do meče člena (`strengthMounted` na koni – `memberOf` v
   `journey-alarm.ts`).
+- **Lukař** (archery.md – Výcvik a boj lukaře, bod 14–15) – `fight-strength.ts` `bowyerKit`: muž
+  z dílny lukaře od 14 let s lukem nese `bowStrength` = `1 + luk ÷ 100` (šíp ubere
+  `hitPerStrength × bowStrength × bowFactor`: nový lukař 6, doma vycvičený 7,5) a `bowSkill`
+  z `arms.bow` (bez výcviku chybí = 20 jako vesničan); zblízka dál `villagerStrength`. U mužů rodu
+  `bowStrength` chybí. Plní ho `fightStrength`, `defenderRoster`, `recruitOf` a `hunterOf`.
 - Soubory ve `domain/war/**` jsou v `eslint.config.mjs` mezi deterministickými (jen `det-math`).
 
 ## Válka mezi rody, ochrana, opověď (Ú6.2)
@@ -688,7 +693,7 @@ minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true,
   `Fighter.quiver?` (šípy v toulci; chybí = plný, `quiverOf`), `Fighter.bowStrength?` (síla šípu
   lukaře `1 + luk ÷ 100`; chybí = síla muže), `BattleState.arrows?` (`Record<"i:j", počet>`, čtverce
   5 × 5 m od počátku mapy – `arrowSquare`, jen nenulové); `BattleAttacker` a `Defender` nesou
-  `quiver?` a `bowStrength?` (zatím je nikdo nevyplní – plný toulec). `canShoot` = luk a aspoň jeden
+  `quiver?` a `bowStrength?` (`bowStrength` plní lukař – `bowyerKit`, Úloha 10). `canShoot` = luk a aspoň jeden
   šíp (`strikeReach` a `reachable` ho berou místo `f.bow`: s prázdným toulcem muž bojuje zblízka,
   na ochozu hází). V `battleTick` stojí každý výstřel lukem jeden šíp a mez je
   `archerMinChance(quiverOf(f))`; šíp, který trefil, zmizí, minutý `dropArrow` položí do čtverce

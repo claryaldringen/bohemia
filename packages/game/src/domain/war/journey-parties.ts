@@ -1626,6 +1626,7 @@ export function recruitMember(recruit: JourneyRecruit, group: number): JourneyMe
     ...(recruit.riding === undefined ? {} : { riding: recruit.riding }),
     ...(recruit.line ? { line: true as const } : {}),
     ...(recruit.hasBow === undefined ? {} : { hasBow: recruit.hasBow }),
+    ...(recruit.bowStrength === undefined ? {} : { bowStrength: recruit.bowStrength }),
     ...(recruit.quiver === undefined ? {} : { quiver: recruit.quiver }),
     ...(recruit.foodKg === undefined ? {} : { foodKg: recruit.foodKg }),
   };
