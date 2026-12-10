@@ -468,9 +468,34 @@ export interface DoorSeat {
 export function doorQueue(b: BattleState, door: DoorSeat): void;
 ```
 
-- [ ] **Step 1: Testy** – `u dveří bojuje 1 útočník proti 2 obráncům, ostatní čekají a nikdo na ně neútočí`; `padlý, vzdaný či utíkající nahradí další v pořadí (obránci napřed muži rodu)`; `20 útočníků proti 4 obráncům – v žádném taktu víc než 1 a 2 u dveří`; `obránci padnou či se vzdají → kořist a zapálení`; `útočníci prohrají → domů`; `jiná skupina zapálí střechu během boje → fronta zmizí, zbytek vyjde a bojuje venku`; `vcelku = po kouscích přes JSON`; `boj skupin bez door beze změny`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Útok a boj skupin – boj u dveří), `docs/code/war.md` (`Fighter.waiting`), commit `feat(game): boj u úzkých dveří kostela`.
+- [x] **Step 1: Testy** – `u dveří bojuje 1 útočník proti 2 obráncům, ostatní čekají a nikdo na ně neútočí`; `padlý, vzdaný či utíkající nahradí další v pořadí (obránci napřed muži rodu)`; `20 útočníků proti 4 obráncům – v žádném taktu víc než 1 a 2 u dveří`; `obránci padnou či se vzdají → kořist a zapálení`; `útočníci prohrají → domů`; `jiná skupina zapálí střechu během boje → fronta zmizí, zbytek vyjde a bojuje venku`; `vcelku = po kouscích přes JSON`; `boj skupin bez door beze změny`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Útok a boj skupin – boj u dveří), `docs/code/war.md` (`Fighter.waiting`), commit `feat(game): boj u úzkých dveří kostela`.
+
+Hotovo (commit dff86ecd1) – odchylky:
+
+- **`doorQueue(b)` bez dveří** – pořadí fronty místo dveří nepotřebuje; `DoorSeat` (v
+  `journey-types.ts`) je `{ villageId, churchId, at }` bez `out` – nikoho nepřesouvá, útočníci čekají,
+  kde stojí, obránci na dveřích. Fronta: z bojovníků na nohou (`inFight`) u dveří první
+  `WAR.churchDoor.attackers` (1) útočníci v pořadí boje a první `gateMen` (2) obránci – muži rodu
+  napřed; nastoupí se v dalším taktu.
+- **Čekající navíc** – kromě pohybu, úderu, střelby a `canAttack` ho nezasáhne ani šíp
+  (`shotCandidates`) a nevzdá se ani k vzdání nikoho nepřiměje (`yieldsNow`) – jinak by se neozbrojení
+  čekající za dveřmi vzdali útočníkovi, který u dveří bojuje.
+- **Otevření** – `openDoorFight` (`journey-fight.ts`; `openFight` rozdělen na `targetDefenders`,
+  `joinOwnFight`, `newFight` beze změny chování) z `fightAtDoor` (`journey-church.ts`): boj s první
+  skupinou v kostele, další až po vyhraném boji (nový boj u týchž dveří); bojuje-li skupina v boji jiné
+  výpravy, útočníci u dveří čekají. `p.attack` zůstává kostel.
+- **Poražení u dveří** – nové volitelné `JourneyChurch.beaten` (`beatAtDoor` v `endFight`): kostel se
+  pak plení a zapálí, i když podle faktů v něm někdo zůstal (ranění, fakta zatím starší) – ten dostane
+  `smoke-out` a útok po zapálení počká, až vyjde (Úloha 7). Nikdo z lidí v kostele nemůže bojovat
+  (ranění) – poražená bez boje; útočníci bez nikoho k boji – útok skončí.
+- **Zajetí u dveří** – `seizeYielded` hledá dvorec cíle i ve faktech kostela (`allPresencesOn`),
+  jinak by se vzdaní za dveřmi nezajali.
+- **Vykouření uprostřed boje** – `doorHeld` podle faktů (skupina cíle už není v kostele) → `leaveDoor`;
+  boj pak končí jako boj skupin (`nextTarget` / `endAttack`), kostel tahle skupina neplení.
+- `test:slow` se nepouštěl celý – změna je jen v boji (`waiting` nastaví jen boj u dveří); zlatý
+  otisk vsi (`village-golden-long`) beze změny. e2e až Úloha 14.
 
 ---
 
