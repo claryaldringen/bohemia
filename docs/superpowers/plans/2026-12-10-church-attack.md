@@ -142,9 +142,30 @@ export function igniteChurch(state: VillageState, day: number, churchId: number,
 | { kind: 'church-fire'; journeyId: string; churchId: number; left?: ChurchStock }
 ```
 
-- [ ] **Step 1: Testy** – `svíčky podle spotřeby` (kostel s knězem 2 kg ročně, dvorec 1 kg, ves má 3 kg vosku → v kostele 2 kg; bazilika 4 kg); `víno podle přijímání` (10 l ročně proti pití rodu → podíl přijímání ÷ (přijímání + pití)); `víno domů + kostelů = víno vsi` (součet 1 pro každou ves s kostelem i bez); `kostel bez kněze – nic`; `church-plunder` – ves přijde o vosk a víno (nejvýš co má), kronika „Nepřítel vyplenil kostel.“; `church-fire` – `roofBurnedDay`, svíčky a víno kostela ubudou, s `left` jen left, dům do 6 m chytne losem jako u `spreadFire`, druhá událost téhož dne nic, kronika „Nepřítel zapálil kostel.“; `kostel bez střechy neslouží` – `churchCoverage` 0, svíčky nepálí, přijímání 0, pohřeb po staru na starém hřbitově; `vosk z kořisti doma` – `campaign-return` s `waxKg` přidá do `wares.waxKg`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS, `npm run test:slow`.
-- [ ] **Step 5:** `docs/code/village-masonry.md` (Kostel ve vsi – bez střechy), `village-disasters.md` (požár kostela), commit `feat(game): ves – svíčky a víno v kostele, vyplenění a požár kostela`.
+- [x] **Step 1: Testy** – `svíčky podle spotřeby` (kostel s knězem 2 kg ročně, dvorec 1 kg, ves má 3 kg vosku → v kostele 2 kg; bazilika 4 kg); `víno podle přijímání` (10 l ročně proti pití rodu → podíl přijímání ÷ (přijímání + pití)); `víno domů + kostelů = víno vsi` (součet 1 pro každou ves s kostelem i bez); `kostel bez kněze – nic`; `church-plunder` – ves přijde o vosk a víno (nejvýš co má), kronika „Nepřítel vyplenil kostel.“; `church-fire` – `roofBurnedDay`, svíčky a víno kostela ubudou, s `left` jen left, dům do 6 m chytne losem jako u `spreadFire`, druhá událost téhož dne nic, kronika „Nepřítel zapálil kostel.“; `kostel bez střechy neslouží` – `churchCoverage` 0, svíčky nepálí, přijímání 0, pohřeb po staru na starém hřbitově; `vosk z kořisti doma` – `campaign-return` s `waxKg` přidá do `wares.waxKg`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS, `npm run test:slow`.
+- [x] **Step 5:** `docs/code/village-masonry.md` (Kostel ve vsi – bez střechy), `village-disasters.md` (požár kostela), commit `feat(game): ves – svíčky a víno v kostele, vyplenění a požár kostela`.
+
+Hotovo (commit 9b49dbed9) – odchylky:
+
+- **`churchRoofed` a nové `churchServes`** (střecha a živý kněz) jsou v `village/buildings/church-roof.ts`,
+  ne v `church-stores.ts` – čtou je svíčky (`candles.ts`), přijímání a church-life a `church-stores.ts`
+  svíčky a přijímání sám čte (bez kruhu importů). Přijímání bez střechy hlídá `communionChurches`
+  v `trade/wine-need.ts` – `communionTodayL` i roční potřeba vína pro trh. `candles.ts` exportuje
+  `churchCandleKgPerYear` (svíčky jednoho kostela).
+- **`spreadFrom(state, day, footprint, seed)`** – přeskok z obrysu kostela bez zeleně na spojnici
+  a bez hašení (schránka nemá vrstvu překážek); domy, které chytly, dostanou `igniteDwelling` a hoří
+  týž den ve `fireDay` (další šíření, hašení a zásoby domu jako dnes) – kronika `fire` s `arson`
+  („Nepřítel zapálil dům.“). Upozornění „Nepřítel zapálil kostel“ (druh `arson`) navíc.
+- **`ChurchPlunder`** bez `leader`; `church-plundered` se neslučuje (plenění kostela je naráz).
+- **Vosk z kořisti** – `RaidLoot.waxKg` (typ je v `types-chronicle.ts`), `sumLoot` a `addLoot`
+  (`addGood('wax')`); `lootTotals` beze změny – nosnost a jedení vosku na cestě patří do Úlohy 4.
+- **Kněz** – do vyhořelého kostela nový nepřijde (`priestDay`), kněz, který v něm je, zůstává.
+- **NPC rod** – vyhořelý kostel nepočítá do pokrytí, takže při pokrytí pod
+  `CHURCH.npc.coverageBelow` začne stavět další kostel (jako dnes po smrti kněze); opravu střechy NPC
+  řeší až Úloha 13.
+- Zlaté otisky vsí (`village-golden`, `-long`) beze změny (ves bez sloužícího kostela má víno domů
+  × 1).
 
 ---
 
