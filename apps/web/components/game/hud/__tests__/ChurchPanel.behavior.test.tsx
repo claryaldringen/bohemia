@@ -59,6 +59,24 @@ it('dostavěný kostel: bez postupu, s knězem', () => {
   expect(q('selection-church-graves')?.textContent).toContain('0 / 60');
 });
 
+it('lidé v kostele (plán 2026-12-10-church-attack – Úloha 11): ikona s počtem a Vyjít', () => {
+  const onExit = vi.fn();
+  const built = { ...site, built: true, site: undefined, priest: true };
+  act(() => root.render(<ChurchBody details={{ ...built, inside: 12 }} onExitChurch={onExit} />));
+  expect(q('selection-church-inside')?.textContent).toContain('12');
+  const exit = q('church-exit') as HTMLButtonElement;
+  expect(exit.getAttribute('aria-label')).toBe('Vyjít');
+  act(() => exit.click());
+  expect(onExit).toHaveBeenCalledWith(40, expect.objectContaining({ x: expect.any(Number) }));
+  // nikdo uvnitř, nebo bez akce – ani počet, ani Vyjít
+  act(() => root.render(<ChurchBody details={built} onExitChurch={onExit} />));
+  expect(q('selection-church-inside')).toBeNull();
+  expect(q('church-exit')).toBeNull();
+  act(() => root.render(<ChurchBody details={{ ...built, inside: 3 }} />));
+  expect(q('selection-church-inside')?.textContent).toContain('3');
+  expect(q('church-exit')).toBeNull();
+});
+
 it('panel u potvrzení: +/− mění míry v mezích, kladivo zašedlé s důvodem', () => {
   const onDims = vi.fn();
   const onConfirm = vi.fn();

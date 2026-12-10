@@ -294,6 +294,7 @@ export function VillageGame({
     homeCell,
     mapSizeM: decoded.size * decoded.cellSizeM,
     dwellings: sceneVillage.dwellings,
+    churches: sceneVillage.churches,
     refresh: expeditions.refresh,
     onCommanded: () => {
       markSent();
@@ -480,6 +481,7 @@ export function VillageGame({
             )}
             expeditionCommand={orders.command}
             onExitHouse={orders.exitHouse}
+            onExitChurch={orders.exitChurch}
             patrol={orders.patrol}
             attack={orders.attack}
             alarm={alarmActions}

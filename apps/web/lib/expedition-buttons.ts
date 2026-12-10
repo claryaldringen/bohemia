@@ -47,7 +47,8 @@ export interface ExpeditionPersonState {
   captive?: true;
   /**
    * Je ukrytý v hustém lese (`PartyView.groups[].forest` – groups.md, řádky 44–46; Úloha 11 plánu
-   * 2026-12-08-captives-forest-herds): uvnitř rozkazy neplatí, jen Vyjít; chybí – venku.
+   * 2026-12-08-captives-forest-herds) či v kostele (`groups[].church` – řádek 55; Úloha 11 plánu
+   * 2026-12-10-church-attack): uvnitř rozkazy neplatí, jen Vyjít; chybí – venku.
    */
   inForest?: true;
 }
@@ -170,7 +171,9 @@ export function expeditionPersonState(
       striking: strikers.includes(id),
       ...(party.engaged ? { engaged: true } : {}),
       ...(party.raid ? { raid: { ...party.raid, party: party.id } } : {}),
-      ...(group?.forest === undefined ? {} : { inForest: true as const }),
+      ...(group?.forest === undefined && group?.church === undefined
+        ? {}
+        : { inForest: true as const }),
     };
   }
   if (!person?.expedition || person.expedition.inParty) return null;

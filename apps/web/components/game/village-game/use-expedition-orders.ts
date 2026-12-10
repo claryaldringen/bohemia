@@ -37,6 +37,9 @@ import {
   bridgeAttackTarget,
   buildingAttackTarget,
   caravanAttackTarget,
+  churchAttackTarget,
+  churchClick,
+  churchExits,
   villageAttackTarget,
   edgeDirection,
   forestEnter,
@@ -97,6 +100,12 @@ export const ENTER_CURSOR = "url('/icons/war/captive-cursor.png') 16 16, pointer
 export const FOREST_CURSOR = "url('/icons/war/forest-cursor.png') 16 16, pointer";
 
 /**
+ * Kurzor Vejít do kostela – nad vlastním kostelem se střechou s vybranými lidmi (groups.md, řádek
+ * 55; plán 2026-12-10-church-attack, Úloha 11): rotunda, bez popisku.
+ */
+export const CHURCH_CURSOR = "url('/icons/war/church-cursor.png') 16 16, pointer";
+
+/**
  * Kurzor Útoku – nad člověkem skupiny rodu ve válce a při zaměřování tlačítkem Útok (plán
  * 2026-12-06-groups – Úloha A4; bez nového obrázku).
  */
@@ -148,6 +157,11 @@ export interface ExpeditionOrders {
    * dveře; důvod odmítnutí u `screen`.
    */
   exitHouse: (dwellingId: number, screen: { x: number; y: number }) => void;
+  /**
+   * Vyjít z panelu kostela `churchId` vsi scény (groups.md, řádek 55; plán 2026-12-10-church-attack,
+   * Úloha 11): lidé výprav v kostele vyjdou na dveře; důvod odmítnutí u `screen`.
+   */
+  exitChurch: (churchId: number, screen: { x: number; y: number }) => void;
   /** Nastavení hlídky stojící skupiny (rozcestník Stráž – patrols.md); jinak null. */
   patrol: PatrolPanel | null;
   /**
@@ -287,6 +301,7 @@ export function useExpeditionOrders({
   homeCell,
   mapSizeM,
   dwellings,
+  churches,
   refresh,
   onCommanded,
   raidFighters,
@@ -313,6 +328,11 @@ export function useExpeditionOrders({
    * (groups.md, řádky 41–45). Chybí – žádný dům nestojí.
    */
   dwellings?: readonly { id: number; built: boolean }[];
+  /**
+   * Kostely vsi scény (`built` – dostavěný, `roofBurned` – vyhořelý) – pravé tlačítko vybraných lidí
+   * na kostel je Vejít (groups.md, řádek 55). Chybí – žádný kostel nestojí.
+   */
+  churches?: readonly { id: number; built: boolean; roofBurned?: true }[] | undefined;
   /** Zeptá se hned na výpravy (po rozkazu). */
   refresh: () => void;
   /** Rozkaz vyšel – ves se obnoví (lidé odešli ze vsi). */
@@ -446,11 +466,16 @@ export function useExpeditionOrders({
       c: ExpeditionCommand,
       screen: { x: number; y: number },
       done?: (ok: boolean) => void,
-      // jiný výběr než vybraní ve scéně (Vyjít z panelu domu – zajatci v domě)
-      chosen?: { villageId: string; refs: readonly CaptiveRef[] },
+      // jiný výběr než vybraní ve scéně (Vyjít z panelu domu – zajatci v domě, z panelu kostela –
+      // lidé v kostele)
+      chosen?: { villageId: string; refs?: readonly CaptiveRef[]; people?: readonly number[] },
     ): boolean => {
-      const people = chosen ? [] : idsRef.current;
-      const captured = chosen ?? captivesRef.current;
+      const people = chosen ? [...(chosen.people ?? [])] : idsRef.current;
+      const captured = chosen
+        ? chosen.refs
+          ? { villageId: chosen.villageId, refs: chosen.refs }
+          : null
+        : captivesRef.current;
       // zajatcům jde jen rozkaz (Jdi sem, Domů), Vejít a Vyjít s jejich vsí a číslem (Úloha 6);
       // s vlastními lidmi v témž záměru (skupina se nedělí), jiný rozkaz (Útok, Stráž, Osedlat) jen
       // lidem – zajatci stojí
@@ -460,11 +485,13 @@ export function useExpeditionOrders({
       const herdOnly = people.length === 0 && !refs && herd !== null;
       // samotní zajatci – ves výpravy, která je vězní; samotné kusy – ves jejich výpravy; s vlastními
       // lidmi ves lidí
-      const village = herdOnly
-        ? herd.villageId
-        : people.length === 0
-          ? (captured?.villageId ?? null)
-          : homeRef.current;
+      const village = chosen
+        ? chosen.villageId
+        : herdOnly
+          ? herd.villageId
+          : people.length === 0
+            ? (captured?.villageId ?? null)
+            : homeRef.current;
       const animals = herdOfCommand(
         c,
         herd?.pick ?? null,
@@ -526,6 +553,17 @@ export function useExpeditionOrders({
           villageId: exit.villageId,
           refs: exit.captives,
         });
+      }
+    },
+    [send],
+  );
+  // Vyjít z panelu kostela (groups.md, řádek 55): lidé v kostele vsi scény po výpravách
+  const exitChurch = useCallback(
+    (churchId: number, screen: { x: number; y: number }): void => {
+      const village = villageIdRef.current;
+      if (village === null) return;
+      for (const exit of churchExits(viewsRef.current, village, churchId)) {
+        send({ kind: 'exit' }, screen, undefined, exit);
       }
     },
     [send],
@@ -596,6 +634,16 @@ export function useExpeditionOrders({
     dwellings: readonly { id: number; built: boolean }[];
   } | null>(null);
   const withCaptivesRef = useRef(false);
+  // kostely pro Vejít (groups.md, řádek 55): jen kostely vsi scény (na cizí mapě je pravé tlačítko
+  // na kostel jako dosud) – zda kostel patří vsi výpravy vybraných, rozhodne server
+  const churchRef = useRef<{
+    villageId: string;
+    churches: readonly { id: number; built: boolean; roofBurned?: true }[];
+  } | null>(null);
+  useEffect(() => {
+    churchRef.current =
+      !watching && villageId !== null ? { villageId, churches: churches ?? [] } : null;
+  }, [watching, villageId, churches]);
   useEffect(() => {
     // jen zajatci či jen kusy dobytka – rozkaz Jdi, na zvíře lovu ani na nepřítele nejdou
     onlyCaptivesRef.current = ids.length === 0 && (captives !== null || herd !== null);
@@ -667,8 +715,11 @@ export function useExpeditionOrders({
       if (!village && bridgeVillageId === null) return null;
       const hit = orderScene.villageTargetAt(screen.x, screen.y);
       const bridge = bridgeVillageId === null ? null : { villageId: bridgeVillageId };
+      // kostel cizí vsi – střecha, nebo zeď a dveře (plán 2026-12-10-church-attack, Úloha 11)
+      const aim = village ? orderScene.churchAt(screen.x, screen.y) : null;
       return (
         bridgeAttackTarget(hit, bridge, force) ??
+        churchAttackTarget(hit, aim, village, force) ??
         buildingAttackTarget(hit, village, force) ??
         villageAttackTarget(hit, village, force)
       );
@@ -678,6 +729,15 @@ export function useExpeditionOrders({
       withCaptivesRef.current
         ? houseClick(orderScene.villageTargetAt(screen.x, screen.y), houseRef.current)
         : null;
+    // kostel vsi scény pod kurzorem pro Vejít – jen s vlastními lidmi ve výběru (`churchClick`);
+    // výběr pod kurzorem (člověk či dům před kostelem) jen nad kostelem
+    const churchAt = (screen: { x: number; y: number }): ReturnType<typeof churchClick> => {
+      const own = churchRef.current;
+      if (own === null || onlyCaptivesRef.current) return null;
+      const aim = orderScene.churchAt(screen.x, screen.y);
+      if (aim === null) return null;
+      return churchClick(orderScene.villageTargetAt(screen.x, screen.y), aim, own);
+    };
     orderScene.setOrderMode({
       order: (point, screen) => {
         const { watching, orderCell, orderMapSizeM, send, showError } = modeRef.current;
@@ -705,6 +765,15 @@ export function useExpeditionOrders({
         if (house?.kind === 'refuse') showError(house.text, screen);
         if (house?.kind === 'enter' && !sending.current) send(house.command, screen);
         if (house) return;
+        // vybraní lidé a pravé tlačítko na vlastní kostel = Vejít (groups.md, řádek 55 – garrison
+        // v 0 A.D.); vyhořelý – důvod u kurzoru
+        const church = churchAt(screen);
+        if (church?.kind === 'refuse') showError(church.text, screen);
+        if (church?.kind === 'enter') {
+          if (refusalRef.current !== null) showError(refusalRef.current, screen);
+          else if (!sending.current) send(church.command, screen);
+        }
+        if (church) return;
         // vybraní lidé a pravé tlačítko na hustý les = Vejít (groups.md, řádky 44–46 – garrison
         // v 0 A.D.); samotní zajatci jdou jako dosud
         const forest = forestEnter({
@@ -760,6 +829,12 @@ export function useExpeditionOrders({
         if (house) {
           setNote((prev) => (prev?.tone === 'info' ? null : prev));
           return house.kind === 'enter' ? ENTER_CURSOR : FORBIDDEN_CURSOR;
+        }
+        // s lidmi nad vlastním kostelem: kurzor kostela, nad vyhořelým zákaz (důvod po kliknutí)
+        const church = screen === null ? null : churchAt(screen);
+        if (church) {
+          setNote((prev) => (prev?.tone === 'info' ? null : prev));
+          return church.kind === 'enter' ? CHURCH_CURSOR : FORBIDDEN_CURSOR;
         }
         // dvorec vsi: rozkaz je Domů
         const manor = point ? manorRef.current() : null;
@@ -921,6 +996,7 @@ export function useExpeditionOrders({
     buttons,
     command,
     exitHouse,
+    exitChurch,
     patrol,
     attack,
     partyOf,

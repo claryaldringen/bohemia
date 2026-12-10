@@ -6,6 +6,9 @@ import {
   villageAttackTarget,
   bridgeAttackTarget,
   buildingAttackTarget,
+  churchAttackTarget,
+  churchClick,
+  churchExits,
   EDGE_BAND_M,
   edgeDirection,
   forestEnter,
@@ -221,6 +224,123 @@ describe('buildingAttackTarget (groups.md – 31–35, řádek 58)', () => {
     expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, peace, false)).toBeNull();
     expect(buildingAttackTarget({ kind: 'bridge', id: 7 }, VILLAGE, true)).toBeNull();
     expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, null, true)).toBeNull();
+  });
+});
+
+describe('Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka 2)', () => {
+  const WAR = { villageId: 'knezice', atWar: true };
+  const PEACE = { villageId: 'knezice', atWar: false };
+  const ROOF = { id: 2, way: 'roof' } as const;
+  const WALL = { id: 2, way: 'door' } as const;
+
+  it('klik na střechu = rovnou zapálit, na zeď či dveře = vyrazit dveře', () => {
+    const church = { kind: 'church', id: 2 } as const;
+    expect(churchAttackTarget(church, ROOF, WAR, false)).toEqual({
+      villageId: 'knezice',
+      churchId: 2,
+      way: 'roof',
+    });
+    expect(churchAttackTarget(null, WALL, WAR, true)).toEqual({
+      villageId: 'knezice',
+      churchId: 2,
+      way: 'door',
+    });
+    // pod paprskem je i zem (pole, hřbitov) – kostel nad ní vyhraje
+    expect(churchAttackTarget({ kind: 'cemetery', id: 1 }, ROOF, WAR, false)).toEqual({
+      villageId: 'knezice',
+      churchId: 2,
+      way: 'roof',
+    });
+  });
+
+  it('pravým tlačítkem jen za války, tlačítkem Útok i v míru (nájezd začne válku)', () => {
+    expect(churchAttackTarget(null, ROOF, PEACE, false)).toBeNull();
+    expect(churchAttackTarget(null, ROOF, PEACE, true)).toEqual({
+      villageId: 'knezice',
+      churchId: 2,
+      way: 'roof',
+    });
+  });
+
+  it('bez kostela pod kurzorem, mimo cizí ves a s člověkem či domem před kostelem nic', () => {
+    expect(churchAttackTarget({ kind: 'church', id: 2 }, null, WAR, true)).toBeNull();
+    expect(churchAttackTarget(null, ROOF, null, true)).toBeNull();
+    expect(churchAttackTarget({ kind: 'person', id: 4 }, ROOF, WAR, true)).toBeNull();
+    expect(churchAttackTarget({ kind: 'dwelling', id: 3 }, ROOF, WAR, true)).toBeNull();
+  });
+
+  it('staveniště kostela zůstává Útokem na ves', () => {
+    expect(villageAttackTarget({ kind: 'church', id: 9 }, WAR, false)).toEqual({
+      villageId: 'knezice',
+    });
+  });
+});
+
+describe('Vejít do kostela a Vyjít (groups.md, řádek 55; plán 2026-12-10-church-attack – Úloha 11)', () => {
+  const own = {
+    villageId: 'v1',
+    churches: [
+      { id: 2, built: true },
+      { id: 3, built: true, roofBurned: true as const },
+      { id: 4, built: false },
+    ],
+  };
+  const enter = (churchId: number) => ({
+    kind: 'enter',
+    command: { kind: 'enter', target: { kind: 'church', villageId: 'v1', churchId } },
+  });
+
+  it('pravé tlačítko na vlastní kostel se střechou – Vejít (střecha i zeď)', () => {
+    expect(churchClick(null, { id: 2, way: 'roof' }, own)).toEqual(enter(2));
+    expect(churchClick({ kind: 'church', id: 2 }, { id: 2, way: 'door' }, own)).toEqual(enter(2));
+  });
+
+  it('vyhořelý kostel – „Kostel nestojí.“; staveniště (pod kurzorem jen výběr) – rozkaz jako dosud', () => {
+    const gone = { kind: 'refuse', text: 'Kostel nestojí.' };
+    expect(churchClick(null, { id: 3, way: 'door' }, own)).toEqual(gone);
+    expect(churchClick({ kind: 'church', id: 4 }, null, own)).toBeNull();
+  });
+
+  it('cizí kostel (cizí mapa), jiný cíl a člověk před kostelem – null (rozkaz jako dosud)', () => {
+    expect(churchClick({ kind: 'church', id: 2 }, { id: 2, way: 'roof' }, null)).toBeNull();
+    expect(churchClick({ kind: 'field', id: 2 }, null, own)).toBeNull();
+    expect(churchClick(null, null, own)).toBeNull();
+    expect(churchClick({ kind: 'person', id: 7 }, { id: 2, way: 'door' }, own)).toBeNull();
+  });
+
+  it('Vyjít – lidé hloučků v kostele po výpravách (ves výpravy a čísla); jiný kostel a venku ne', () => {
+    const party = (
+      groups: { id: number; church?: { villageId: string; churchId: number } }[],
+      people: [number, number][],
+    ) => ({
+      groups,
+      people: people.map(([personId, group]) => ({ personId, group })),
+    });
+    const views = [
+      {
+        villageId: 'v1',
+        parties: [
+          party(
+            [{ id: 0, church: { villageId: 'v1', churchId: 2 } }, { id: 1 }],
+            [
+              [5, 0],
+              [6, 1],
+              [7, 0],
+            ],
+          ),
+          party([{ id: 2, church: { villageId: 'v1', churchId: 8 } }], [[9, 2]]),
+        ],
+      },
+      {
+        villageId: 'v2',
+        parties: [party([{ id: 0, church: { villageId: 'v1', churchId: 2 } }], [[5, 0]])],
+      },
+    ];
+    expect(churchExits(views, 'v1', 2)).toEqual([
+      { villageId: 'v1', people: [5, 7] },
+      { villageId: 'v2', people: [5] },
+    ]);
+    expect(churchExits(views, 'v1', 99)).toEqual([]);
   });
 });
 

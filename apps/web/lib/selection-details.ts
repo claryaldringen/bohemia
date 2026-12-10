@@ -823,6 +823,11 @@ type SelectionKinds =
        * kapacita, hroby a kněz.
        */
       kind: 'church';
+      /**
+       * Lidé výprav hráče v kostele (`PartyView.groups[].church` – groups.md, řádek 55; plán
+       * 2026-12-10-church-attack, Úloha 11): ikona s počtem a Vyjít; chybí – nikdo uvnitř.
+       */
+      inside?: number;
     } & VillageChurch)
   | ({
       /**
@@ -1366,7 +1371,9 @@ function selectionKinds(
   if (target.kind === 'church') {
     if (!scene.churches?.some((c) => c.id === target.id)) return null;
     const church = view?.churches?.find((c) => c.id === target.id);
-    return church ? { kind: 'church', ...church } : null;
+    if (!church || !view) return null;
+    const inside = churchPeople(parties, view.id, church.id);
+    return { kind: 'church', ...church, ...(inside > 0 ? { inside } : {}) };
   }
   if (target.kind === 'log-pile') {
     // jen hromada, která ve scéně leží (prázdná zmizí)
@@ -1796,6 +1803,28 @@ function herdCounts(pick: HerdPick, parties: readonly PartyView[]): HerdCounts |
     if (slots.length > 0) out[sp] = (out[sp] ?? 0) + slots.length;
   }
   return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * Kolik lidí výprav je v kostele `churchId` vsi `villageId` (groups.md, řádek 55; plán
+ * 2026-12-10-church-attack, Úloha 11): lidé hloučků s `church` (zajatci zůstávají u dveří venku).
+ */
+function churchPeople(parties: readonly PartyView[], villageId: string, churchId: number): number {
+  let count = 0;
+  for (const party of parties) {
+    const inside = new Set(
+      party.groups
+        .filter(
+          (g) =>
+            g.church !== undefined &&
+            g.church.villageId === villageId &&
+            g.church.churchId === churchId,
+        )
+        .map((g) => g.id),
+    );
+    count += party.people.filter((p) => inside.has(p.group)).length;
+  }
+  return count;
 }
 
 /** Kolik zajatců je v domě `dwellingId` vsi `villageId` (groups.md, řádky 41–45). */

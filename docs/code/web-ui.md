@@ -1402,8 +1402,43 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
 - **Útok na stavbu** (groups.md – Rozhodnutí Martina 31–35; journey.md – Útok skupiny na stavbu):
   tlačítko Útok a klik na most vsi (`bridgeAttackTarget`) – přeseknout; na obydlí, dílnu nebo dvorec
   vsi rodu, se kterým je rod ve válce (`buildingAttackTarget`), – zapálit. V míru je Útok na obydlí
-  dál Útok na ves (nájezd začne válku); pravé tlačítko na obydlí za války také, na most „Jdi sem“. Ostatní stavby vsi (ohrada, palisáda, kostel…) zůstávají Útokem na ves.
+  dál Útok na ves (nájezd začne válku); pravé tlačítko na obydlí za války také, na most „Jdi sem“. Ostatní stavby vsi (ohrada, palisáda, staveniště kostela…) zůstávají Útokem na ves.
   Upozornění vsi „Nepřítel přesekal most“ a „Nepřítel zapálil dům“ (`village-notices.ts`).
+- **Kostel – Útok, Vejít a Vyjít** (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Úloha 11,
+  Otázka 2; jádro journey.md – Útok skupiny na kostel, Budova – dům, les a kostel):
+  - _Kam míří kurzor_ – `LandscapeScene.churchAt` (`ScenePointer.churchAt` – paprsek z kamery)
+    → `churchAim` (`lib/scene/church-aim.ts`, čistá geometrie): dostavěný kostel vsi scény (i
+    vyhořelý – zdi stojí; staveniště ne), který paprsek trefí nejblíž kameře. Části kostela
+    (`churchParts`, vnější obrys `churchFootprintWorld`) jsou svislé hranoly od nejnižší země pod
+    půdorysem po hřeben (`roofRise` – půl vnější šířky, u kužele vnější poloměr; sklon 45° jako
+    `church-mesh.ts`); vstup paprsku do hranolu (Cyrus–Beck – i vodorovný paprsek) nad korunou zdi
+    části (pata na nejvyšší zemi pod půdorysem jako `ChurchRenderer` + `FOUNDATION_LIFT_M` + výška
+    části) je střecha (`way: 'roof'`), níž zeď či dveře (`door`).
+  - _Útok_ – `churchAttackTarget(hit, aim, village, force)` (`journey-orders.ts`) v `targetAt`
+    `useExpeditionOrders` (za mostem, před domem): kostel cizí vsi cizí mapy – tlačítkem Útok
+    kdykoli (v míru nájezd začne válku), pravým tlačítkem za války (kurzor Útoku); cíl `{ villageId,
+churchId, way }` (`parseAttack` – `way` jen `door` / `roof`, nic navíc). Člověk, spřežení, vůz či
+    obydlí pod kurzorem (`BEFORE_CHURCH`) má přednost. Vyhořelý kostel, chybějící luk a les na
+    žebřík odmítne server s důvodem u kurzoru („Kostel už vyhořel.“, „Není les na žebřík a nikdo
+    nemá luk.“, „Kostel je za vodou a nikdo nemá luk.“ – `verifyChurch`). Staveniště kostela je dál
+    Útok na ves (`VILLAGE_KINDS`).
+  - _Vejít_ – s vybranými vlastními lidmi (ne samotnými zajatci) je pravé tlačítko na kostel vsi
+    scény (ne na cizí mapě – tam je kostel jako dosud) Vejít: `churchClick(hit, aim, own)` – kostel
+    se střechou → záměr `enter` s `{ kind: 'church', villageId, churchId }` (`parseChurch`; kurzor
+    `CHURCH_CURSOR` – rotunda `war/church-cursor.png`, 32 px), vyhořelý → „Kostel nestojí.“ (kurzor
+    zákazu, důvod po kliknutí); důvod lidí (`refusal`) u kurzoru jako u lesa. Kostely ze scény vsi
+    (`churches` hooku – `SceneVillage.churches`). Kolik se vejde a zda kostel patří vsi výpravy,
+    rozhodne server (`verifyChurchEnter`).
+  - _Panel kostela_ – `SelectionDetails` church `inside` (lidé hloučků s `PartyView.groups[].church`
+    v tom kostele – `churchPeople`): `ChurchBody` ukáže ikonu lidí (`war/alarm-people.png`) s počtem
+    (`selection-church-inside`) a Vyjít (`church-exit` – `ExitButton` z `selection/parts.tsx`, týž jako
+    `house-exit`) → `exitChurch` – záměr `exit` lidem v kostele po výpravách (`churchExits` – ves
+    výpravy a čísla; `send` s vlastním výběrem `chosen.people`). Lidé v kostele ve scéně nejsou;
+    vybraní přes portrét vojvody mají jako v lese jen Vyjít (`expeditionPersonState` – `inForest`
+    i s `church`). Opravu střechy panel zatím nemá (Úloha 13).
+  - _Testy_ – `church-aim.test.ts`, `journey-orders.test.ts`, `expedition-input.test.ts`,
+    `selection-details.test.ts`, `ChurchPanel.behavior.test.tsx`, `ExpeditionButtons.behavior.test.tsx`,
+    `use-expedition-orders.behavior.test.tsx`; e2e Úloha 14.
 
 ## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)
 

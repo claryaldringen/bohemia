@@ -9,6 +9,7 @@ import { FORBIDDEN_CURSOR } from '@/lib/scene/march-cursor';
 import type { OrderMode } from '@/lib/scene/scene-pointer';
 import type { JourneyHit } from '@/lib/scene/scene-war';
 import type { VillageTarget } from '@/lib/scene/village-picking';
+import type { ChurchAim } from '@/lib/scene/church-aim';
 
 const commandExpedition = vi.fn();
 vi.mock('@/app/game/actions/journey', () => ({
@@ -16,6 +17,7 @@ vi.mock('@/app/game/actions/journey', () => ({
 }));
 
 import {
+  CHURCH_CURSOR,
   ENTER_CURSOR,
   FOREST_CURSOR,
   HOME_CURSOR,
@@ -34,6 +36,7 @@ beforeEach(() => {
   hitUnderCursor = null;
   caravanUnderCursor = null;
   villageUnderCursor = null;
+  churchUnderCursor = null;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -68,6 +71,8 @@ let hitUnderCursor: JourneyHit | null = null;
 let caravanUnderCursor: string | null = null;
 /** Cíl vsi scény pod kurzorem – obydlí, pole… (zkušební scéna). */
 let villageUnderCursor: VillageTarget | null = null;
+/** Kostel pod kurzorem – id a kudy (zkušební scéna; `LandscapeScene.churchAt`). */
+let churchUnderCursor: ChurchAim | null = null;
 
 function fakeScene(grid: MarchGrid | null = null): {
   scene: LandscapeScene;
@@ -83,6 +88,7 @@ function fakeScene(grid: MarchGrid | null = null): {
     journeyAt: (): JourneyHit | null => hitUnderCursor,
     caravanAt: (): string | null => caravanUnderCursor,
     villageTargetAt: (): VillageTarget | null => villageUnderCursor,
+    churchAt: (): ChurchAim | null => churchUnderCursor,
     manorArea: () => MANOR,
     dwellingPoint: (): { x: number; z: number } => ({ x: -50, z: 0 }),
     setOrderMode: (m: OrderMode | null): void => {
@@ -101,6 +107,11 @@ const NO_VIEWS: readonly ExpeditionView[] = [];
 const DWELLINGS = [
   { id: 4, built: true },
   { id: 7, built: false },
+];
+/** Kostely vsi scény: 2 stojí, 3 vyhořel. */
+const CHURCHES = [
+  { id: 2, built: true },
+  { id: 3, built: true, roofBurned: true as const },
 ];
 function Probe(props: {
   selection: VillageTarget | null;
@@ -122,6 +133,7 @@ function Probe(props: {
     homeCell: { x: 2, y: 3 },
     mapSizeM: 1920,
     dwellings: DWELLINGS,
+    churches: CHURCHES,
     refresh: () => undefined,
     // jako VillageGame – nová funkce při každém vykreslení
     onCommanded: () => undefined,
@@ -820,5 +832,84 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     act(() => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest!.attack.active).toBe(false);
+  });
+});
+
+describe('useExpeditionOrders – kostel (plán 2026-12-10-church-attack – Úloha 11)', () => {
+  const enter = { kind: 'enter', target: { kind: 'church', villageId: 'v1', churchId: 2 } };
+
+  it('pravé tlačítko na vlastní kostel – Vejít (kurzor kostela); střecha i zeď', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    villageUnderCursor = { kind: 'church', id: 2 };
+    churchUnderCursor = { id: 2, way: 'roof' };
+    const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)]);
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(CHURCH_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5],
+      animals: [],
+      command: enter,
+    });
+  });
+
+  it('vyhořelý kostel – kurzor zákazu a „Kostel nestojí.“ bez volání; dítě – důvod člověka', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    churchUnderCursor = { id: 3, way: 'door' };
+    const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)]);
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(FORBIDDEN_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).not.toHaveBeenCalled();
+    expect(latest!.note?.text).toBe('Kostel nestojí.');
+    churchUnderCursor = { id: 2, way: 'door' };
+    const child = mount({ kind: 'person', id: 6 }, [person(6, 8, 'young')]);
+    await act(async () => child.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).not.toHaveBeenCalled();
+    expect(latest!.note?.text).not.toBe('Kostel nestojí.');
+  });
+
+  it('samotní zajatci jdou ke kostelu jako dosud (Jdi sem) – do kostela nevejdou', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    churchUnderCursor = { id: 2, way: 'door' };
+    const captive = { kind: 'captives', journeyId: 'j1', refs: [{ villageId: 'vk', personId: 5 }] };
+    const view = expedition('v1', 'j1', []);
+    view.parties[0]!.captives = [
+      {
+        villageId: 'vk',
+        personId: 5,
+        group: 0,
+        female: false,
+        child: false,
+        wounded: false,
+        homeVillageId: 'vk',
+        sinceDay: 1,
+      },
+    ];
+    const { mode } = mount(captive as VillageTarget, [], { views: [view] });
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await flush();
+    const sent = commandExpedition.mock.calls[0]![0] as { command: { kind: string } };
+    expect(sent.command.kind).toBe('go');
+  });
+
+  it('Vyjít z panelu kostela pošle exit lidem hloučků v kostele (ves výpravy)', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const view = expedition('v1', 'j1', [5, 6]);
+    view.parties[0]!.groups[0]!.church = { villageId: 'v1', churchId: 2 };
+    mount(null, [], { views: [view] });
+    await act(async () => latest!.exitChurch(2, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5, 6],
+      command: { kind: 'exit' },
+    });
+    commandExpedition.mockClear();
+    await act(async () => latest!.exitChurch(9, { x: 1, y: 1 }));
+    await flush();
+    expect(commandExpedition).not.toHaveBeenCalled();
   });
 });

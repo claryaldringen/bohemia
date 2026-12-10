@@ -332,4 +332,40 @@ describe('parseExpeditionInput', () => {
       expect(parseExpeditionInput(input({ command: { kind: 'enter', target } }))).toBeNull();
     }
   });
+
+  it('Útok na kostel (Úloha 11 plánu 2026-12-10-church-attack): ves, kostel a kudy; jinak null', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    for (const way of ['door', 'roof']) {
+      const target = { villageId: 'v7', churchId: 2, way };
+      expect(command({ kind: 'attack', target, force: false })).toEqual({
+        kind: 'attack',
+        target,
+        force: false,
+      });
+    }
+    for (const target of [
+      { villageId: 'v7', churchId: 2 },
+      { villageId: 'v7', churchId: 2, way: 'window' },
+      { villageId: 'v7', churchId: -1, way: 'roof' },
+      { villageId: 'v7', churchId: 1.5, way: 'roof' },
+      { villageId: '', churchId: 2, way: 'roof' },
+      { villageId: 'v7', churchId: 2, way: 'roof', dwellingId: 1 },
+    ]) {
+      expect(command({ kind: 'attack', target, force: true })).toBeUndefined();
+    }
+  });
+
+  it('Vejít do kostela (Úloha 11 plánu 2026-12-10-church-attack): ves a kostel; jinak null', () => {
+    const enter = { kind: 'enter', target: { kind: 'church', villageId: 'v-1', churchId: 3 } };
+    expect(parseExpeditionInput(input({ command: enter }))?.command).toEqual(enter);
+    for (const target of [
+      { kind: 'church', villageId: 'v-1' },
+      { kind: 'church', villageId: '', churchId: 3 },
+      { kind: 'church', villageId: 'v-1', churchId: -3 },
+      { kind: 'church', villageId: 'v-1', churchId: 3, pos: { x: 0, z: 0 } },
+      { kind: 'church', villageId: 'x'.repeat(65), churchId: 3 },
+    ]) {
+      expect(parseExpeditionInput(input({ command: { kind: 'enter', target } }))).toBeNull();
+    }
+  });
 });

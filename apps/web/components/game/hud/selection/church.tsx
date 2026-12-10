@@ -5,7 +5,7 @@ import type { ChurchWork, MasonCraft } from '@bohemia/game';
 import type { SelectionDetails } from '@/lib/selection-details';
 import { formatInteger } from '@/lib/village-format';
 import { Tooltip } from '../Tooltip';
-import { ROW, Stat } from './parts';
+import { Commands, ExitButton, ROW, Stat } from './parts';
 
 /** Druhy práce na kostele v pořadí stavby – ikona a popisek (churches.md – Stavba). */
 export const CHURCH_WORK_LABELS: readonly { work: ChurchWork; src: string; name: string }[] = [
@@ -30,16 +30,22 @@ const MASTER: Record<MasonCraft, { src: string; name: string }> = {
 /**
  * Kostel a staveniště kostela (churches.md – Stavba, Co kostel dává): u staveniště postup po
  * druzích práce (ikona a %) a stojí-li, ikona chybějícího mistra červeně; vždy kapacita lodí
- * a hroby na hřbitůvku, u dostavěného kostela kněz. Rozestavěný kostel jde zrušit (panel).
+ * a hroby na hřbitůvku, u dostavěného kostela kněz. Rozestavěný kostel jde zrušit (panel). Lidé
+ * výprav hráče v kostele (groups.md, řádek 55 – garrison v 0 A.D.; plán 2026-12-10-church-attack,
+ * Úloha 11): ikona s počtem a Vyjít (`onExitChurch` – důvod odmítnutí u tlačítka).
  */
 export function ChurchBody({
   details,
+  onExitChurch,
 }: {
   details: Extract<SelectionDetails, { kind: 'church' }>;
+  /** Vyjít – lidé v kostele vyjdou na dveře (`useExpeditionOrders`); chybí – tlačítko není. */
+  onExitChurch?: ((churchId: number, screen: { x: number; y: number }) => void) | undefined;
 }): ReactElement {
   const { site } = details;
   const missing = site?.blocked ? MASTER[site.blocked] : null;
-  return (
+  const exit = details.inside !== undefined && onExitChurch !== undefined;
+  const body = (
     <div className="flex min-w-0 flex-col justify-center gap-1.5">
       {site && (
         <div className={ROW} data-testid="selection-church-work">
@@ -94,7 +100,25 @@ export function ChurchBody({
             {details.priest ? 1 : 0}
           </Stat>
         )}
+        {details.inside !== undefined && (
+          <Stat
+            src="/icons/war/alarm-people.png"
+            name="Lidé v kostele"
+            testId="selection-church-inside"
+          >
+            {formatInteger(details.inside)}
+          </Stat>
+        )}
       </div>
+    </div>
+  );
+  if (!exit) return body;
+  return (
+    <div className="hud-split">
+      {body}
+      <Commands>
+        <ExitButton testId="church-exit" onExit={(screen) => onExitChurch(details.id, screen)} />
+      </Commands>
     </div>
   );
 }

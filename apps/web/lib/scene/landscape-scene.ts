@@ -123,6 +123,7 @@ import { HoldingsOverlay, type HoldingsOverlaySector } from './holdings-overlay'
 import type { SceneWar } from './army-renderer';
 import { SelectionHighlight } from './selection-highlight';
 import type { VillageTarget } from './village-picking';
+import type { ChurchAim } from './church-aim';
 import {
   selectedCaptives,
   selectedHerd,
@@ -937,6 +938,14 @@ export class LandscapeScene {
    */
   villageTargetAt(x: number, y: number): VillageTarget | null {
     return this.pointer.targetAt(x, y);
+  }
+
+  /**
+   * Dostavěný kostel vsi scény pod kurzorem a kudy – střecha, nebo zeď a dveře (Útok na kostel
+   * a Vejít; plán 2026-12-10-church-attack, Úloha 11); jinak null.
+   */
+  churchAt(x: number, y: number): ChurchAim | null {
+    return this.pointer.churchAt(x, y);
   }
 
   /** Lov ve scéně pro e2e – zvíře (i na tyči), honci, psi a tyč. */

@@ -514,5 +514,20 @@ describe('Vyjít z hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2
       ],
     } as Parameters<typeof expeditionPersonState>[2][number];
     expect(expeditionPersonState(undefined, 7, [party], null)).toMatchObject({ inForest: true });
+    // v kostele jako v lese – jen Vyjít (plán 2026-12-10-church-attack – Úloha 11)
+    const inChurch = {
+      ...party,
+      groups: party.groups.map((g) => ({
+        id: g.id,
+        cell: g.cell,
+        pos: g.pos,
+        goal: g.goal,
+        arrived: g.arrived,
+        church: { villageId: 'v1', churchId: 2 },
+      })),
+    };
+    expect(expeditionPersonState(undefined, 7, [inChurch], null)).toMatchObject({
+      inForest: true,
+    });
   });
 });

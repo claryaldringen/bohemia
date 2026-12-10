@@ -9,7 +9,8 @@ import type {
   Pos,
 } from '@bohemia/game';
 import { GRID_STEPS, forestRegionAt } from '@bohemia/game';
-import { HOUSE_FOREIGN, HOUSE_GONE } from '../journey-view';
+import { CHURCH_GONE, HOUSE_FOREIGN, HOUSE_GONE } from '../journey-view';
+import type { ChurchAim } from './church-aim';
 import type { JourneyHit } from './scene-war';
 import type { VillageTarget } from './village-picking';
 
@@ -148,7 +149,11 @@ export function attackTarget(
   };
 }
 
-/** Co ve scéně patří vsi – stavby, lidé a dobytek (klik na ně je Útok na ves – Úloha B4b). */
+/**
+ * Co ve scéně patří vsi – stavby, lidé a dobytek (klik na ně je Útok na ves – Úloha B4b). Kostel
+ * tu zůstává kvůli staveništi: dostavěný kostel pod kurzorem je Útok na kostel (`churchAttackTarget`
+ * dřív – plán 2026-12-10-church-attack, Úloha 11).
+ */
 const VILLAGE_KINDS: ReadonlySet<VillageTarget['kind']> = new Set<VillageTarget['kind']>([
   'dwelling',
   'pen',
@@ -221,6 +226,101 @@ export function buildingAttackTarget(
   if (hit?.kind !== 'dwelling' || !village) return null;
   if (!force && !village.atWar) return null;
   return { villageId: village.villageId, dwellingId: hit.id };
+}
+
+/**
+ * Co stojí před kostelem a má přednost (scéna ho vybere dřív než kostel – postava, spřežení, vůz,
+ * obydlí paprskem): klik na ně Útokem ani Vejít na kostel není.
+ */
+const BEFORE_CHURCH: ReadonlySet<VillageTarget['kind']> = new Set<VillageTarget['kind']>([
+  'person',
+  'plough-team',
+  'cart',
+  'dwelling',
+]);
+
+/**
+ * Cíl Útoku z kostela pod kurzorem (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Úloha
+ * 11, Otázka 2): dostavěný kostel cizí vsi scény (`aim` – `LandscapeScene.churchAt`, paprsek
+ * z kamery) – klik na střechu (`way: 'roof'`) rovnou zapálit, na zeď či dveře (`door`) vyrazit dveře.
+ * Tlačítkem Útok (`force`) kdykoli (v míru nájezd začne válku), pravým tlačítkem za války – jako
+ * Útok na dům. Člověk či dům před kostelem (`hit` – `BEFORE_CHURCH`) má přednost. Zda kostel stojí,
+ * má střechu a jak se dá zapálit, ověří server (`verifyChurch` – důvod u kurzoru).
+ */
+export function churchAttackTarget(
+  hit: VillageTarget | null,
+  aim: ChurchAim | null,
+  village: { villageId: string; atWar: boolean } | null,
+  force: boolean,
+): AttackTarget | null {
+  if (!aim || !village || (hit !== null && BEFORE_CHURCH.has(hit.kind))) return null;
+  if (!force && !village.atWar) return null;
+  return { villageId: village.villageId, churchId: aim.id, way: aim.way };
+}
+
+/**
+ * Pravé tlačítko vybraných lidí na kostel (groups.md, řádek 55 – garrison v 0 A.D.; plán
+ * 2026-12-10-church-attack – Úloha 11): dostavěný kostel pod kurzorem (`aim`) vsi scény `own`
+ * (null – cizí mapa: pravé tlačítko na cizí kostel je jako dosud) – se střechou Vejít (záměr `enter`
+ * s `{ kind: 'church' }`), vyhořelý „Kostel nestojí.“. Bez kostela pod kurzorem (i staveniště – jde
+ * se k němu jako dosud) či s člověkem nebo domem před ním (`BEFORE_CHURCH`) null.
+ * Kolik lidí se vejde a zda kostel patří vsi výpravy, rozhodne server (`verifyChurchEnter`).
+ */
+export function churchClick(
+  hit: VillageTarget | null,
+  aim: ChurchAim | null,
+  own: {
+    villageId: string;
+    churches: readonly { id: number; built: boolean; roofBurned?: true }[];
+  } | null,
+):
+  | { kind: 'enter'; command: Extract<ExpeditionCommand, { kind: 'enter' }> }
+  | { kind: 'refuse'; text: string }
+  | null {
+  if (!aim || !own || (hit !== null && BEFORE_CHURCH.has(hit.kind))) return null;
+  const churchId = aim.id;
+  const church = own.churches.find((c) => c.id === churchId);
+  if (!church?.built || church.roofBurned) return { kind: 'refuse', text: CHURCH_GONE };
+  return {
+    kind: 'enter',
+    command: { kind: 'enter', target: { kind: 'church', villageId: own.villageId, churchId } },
+  };
+}
+
+/**
+ * Vyjít z panelu kostela (groups.md, řádek 55 – ungarrison; plán 2026-12-10-church-attack – Úloha
+ * 11): lidé hloučků v kostele `churchId` vsi `villageId` (`PartyView.groups[].church`) po výpravách –
+ * ves výpravy (vstup příkazu; čísla lidí jsou ve výpravě jedinečná) a čísla; nikdo uvnitř – [].
+ */
+export function churchExits(
+  views: readonly {
+    villageId: string;
+    parties: readonly {
+      groups: readonly { id: number; church?: { villageId: string; churchId: number } }[];
+      people: readonly { personId: number; group: number }[];
+    }[];
+  }[],
+  villageId: string,
+  churchId: number,
+): { villageId: string; people: number[] }[] {
+  const out: { villageId: string; people: number[] }[] = [];
+  for (const view of views) {
+    const people = view.parties.flatMap((party) => {
+      const inside = new Set(
+        party.groups
+          .filter(
+            (g) =>
+              g.church !== undefined &&
+              g.church.villageId === villageId &&
+              g.church.churchId === churchId,
+          )
+          .map((g) => g.id),
+      );
+      return party.people.filter((p) => inside.has(p.group)).map((p) => p.personId);
+    });
+    if (people.length > 0) out.push({ villageId: view.villageId, people });
+  }
+  return out;
 }
 
 /**

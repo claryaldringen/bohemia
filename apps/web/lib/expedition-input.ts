@@ -100,8 +100,9 @@ function parseCarts(value: unknown): number[] | null {
  * Útok na skupinu (groups.md – Rozhodnutí plánu 2 a 3): `{ kind: 'attack', target: { journeyId,
  * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
  * nezáporná celá čísla, `force` boolean; nebo Útok na ves `target: { villageId, personId? }`, na
- * karavanu kupců `target: { caravanKey }`, na most vsi `target: { villageId, bridgeId }`, nebo na
- * dřevěnou stavbu `target: { villageId, dwellingId }`; jinak null.
+ * karavanu kupců `target: { caravanKey }`, na most vsi `target: { villageId, bridgeId }`, na
+ * dřevěnou stavbu `target: { villageId, dwellingId }`, nebo na kostel `target: { villageId,
+ * churchId, way }`; jinak null.
  */
 function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target, force } = value;
@@ -131,6 +132,17 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     }
     if (villageId.length === 0 || villageId.length > 64) return null;
     return { kind: 'attack', target: { villageId, bridgeId }, force };
+  }
+  // Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka 2): `{ villageId, churchId, way }`
+  // – jako most, kostel nezáporné celé číslo, `way` střecha (`roof`) či dveře (`door`), nic navíc
+  if ('churchId' in target) {
+    const { villageId, churchId, way } = target;
+    if (Object.keys(target).length !== 3 || typeof villageId !== 'string' || !id(churchId)) {
+      return null;
+    }
+    if (villageId.length === 0 || villageId.length > 64) return null;
+    if (way !== 'door' && way !== 'roof') return null;
+    return { kind: 'attack', target: { villageId, churchId, way }, force };
   }
   // Útok na stavbu (groups.md – 31–35): `{ villageId, dwellingId }` – jako most, obydlí nezáporné
   // celé číslo, nic navíc
@@ -170,18 +182,32 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
 /**
  * Vejít do domu (groups.md, řádky 41–45): `{ kind: 'enter', target: { villageId, dwellingId } }` –
  * id vsi neprázdný řetězec (nejvýš 64 znaků), obydlí nezáporné celé číslo, nic navíc; nebo do
- * hustého lesa (`parseForest`); jinak null. Zda dům patří vsi výpravy a stojí, ověří use-case
- * (`no-house`), les také (`no-forest`).
+ * hustého lesa (`parseForest`) či do kostela (`parseChurch`); jinak null. Zda dům patří vsi výpravy
+ * a stojí, ověří use-case (`no-house`), les (`no-forest`) i kostel (`no-church`) také.
  */
 function parseEnter(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target } = value;
   if (Object.keys(value).length !== 2 || !isRecord(target)) return null;
+  if (target.kind === 'church') return parseChurch(target);
   if ('kind' in target) return parseForest(target);
   const { villageId, dwellingId } = target;
   if (Object.keys(target).length !== 2 || typeof villageId !== 'string') return null;
   if (villageId.length === 0 || villageId.length > 64) return null;
   if (!Number.isSafeInteger(dwellingId) || (dwellingId as number) < 0) return null;
   return { kind: 'enter', target: { villageId, dwellingId: dwellingId as number } };
+}
+
+/**
+ * Vejít do kostela vlastní vsi (groups.md, řádek 55; Úloha 11 plánu 2026-12-10-church-attack):
+ * `{ kind: 'church', villageId, churchId }` – id vsi neprázdný řetězec (nejvýš 64 znaků), kostel
+ * nezáporné celé číslo, nic navíc; jinak null.
+ */
+function parseChurch(target: Record<string, unknown>): ExpeditionCommand | null {
+  const { villageId, churchId } = target;
+  if (Object.keys(target).length !== 3 || typeof villageId !== 'string') return null;
+  if (villageId.length === 0 || villageId.length > 64) return null;
+  if (!Number.isSafeInteger(churchId) || (churchId as number) < 0) return null;
+  return { kind: 'enter', target: { kind: 'church', villageId, churchId: churchId as number } };
 }
 
 /**
@@ -210,8 +236,8 @@ function parseForest(target: Record<string, unknown>): ExpeditionCommand | null 
 /**
  * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
  * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
- * skupinu nebo ves (`parseAttack`), Vejít do domu či lesa (`parseEnter`) a Vyjít; jinak null. Pobít / Odvést / Nechat zrušeno (groups.md,
- * řádek 39 – vzdaný je zajatec).
+ * skupinu, ves či stavbu (`parseAttack`), Vejít do domu, lesa či kostela (`parseEnter`) a Vyjít;
+ * jinak null. Pobít / Odvést / Nechat zrušeno (groups.md, řádek 39 – vzdaný je zajatec).
  */
 function parseCommand(value: unknown): ExpeditionCommand | null {
   if (!isRecord(value)) return null;

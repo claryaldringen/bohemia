@@ -301,3 +301,41 @@ export function formatSpeedGain(gain: number): string {
 export function formatTons(kg: number): string {
   return `${formatDecimal(Math.max(0, kg) / 1000, 1)} t`;
 }
+
+/**
+ * Vyjít (groups.md, řádky 44–45 – ungarrison v 0 A.D.): zajatci domu či lidé z kostela vyjdou na
+ * dveře – ikona otevřené brány, slovo jen v popisku; `onExit` dostane místo tlačítka (důvod
+ * odmítnutí u něj).
+ */
+export function ExitButton({
+  testId,
+  onExit,
+}: {
+  testId: string;
+  onExit: (screen: { x: number; y: number }) => void;
+}): ReactElement {
+  return (
+    <Tooltip content="Vyjít" placement="above">
+      <button
+        type="button"
+        data-testid={testId}
+        aria-label="Vyjít"
+        className="hud-icon-button h-9 w-9"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onExit({ x: r.left + r.width / 2, y: r.top });
+          // fokus po kliknutí by držel popisek otevřený
+          e.currentTarget.blur();
+        }}
+      >
+        <img
+          src="/icons/house/gate-open.png"
+          alt=""
+          width={64}
+          height={64}
+          className="h-full w-full"
+        />
+      </button>
+    </Tooltip>
+  );
+}

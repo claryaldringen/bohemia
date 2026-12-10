@@ -11,6 +11,7 @@ import type { RtsCamera } from './camera';
 import { isDrag, nextClick, type ClickRecord } from './camera-input';
 import { ownCaravanKey } from '../caravan-panel';
 import { expeditionOfFigure } from './caravan';
+import { churchAim, type ChurchAim } from './church-aim';
 import { draftHitTarget } from './draft-pick';
 import { pickPremiumSite } from './premium-picking';
 import type { ScenePerf } from './scene-perf';
@@ -407,6 +408,26 @@ export class ScenePointer {
    */
   targetAt(x: number, y: number): VillageTarget | null {
     return this.pickTarget(x, y);
+  }
+
+  /**
+   * Dostavěný kostel vsi scény pod pixelem plátna (CSS px) a kudy – střecha, nebo zeď a dveře
+   * (`churchAim`; Útok na kostel a Vejít – plán 2026-12-10-church-attack, Úloha 11); jinak null.
+   */
+  churchAt(x: number, y: number): ChurchAim | null {
+    const camera = this.deps.camera()?.camera;
+    const groundHeight = this.deps.groundHeight();
+    const churches = this.deps.village()?.churches;
+    if (!camera || !groundHeight || !churches?.length) return null;
+    const pick = this.deps.scene.createPickingRay(x, y, Matrix.Identity(), camera, false);
+    return churchAim(
+      churches,
+      {
+        origin: { x: pick.origin.x, y: pick.origin.y, z: pick.origin.z },
+        direction: { x: pick.direction.x, y: pick.direction.y, z: pick.direction.z },
+      },
+      groundHeight,
+    );
   }
 
   /**

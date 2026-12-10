@@ -10,7 +10,7 @@ import { ManorUpgrades } from '../ManorPanel';
 import { AlarmButtons, type AlarmActions } from '../AlarmButtons';
 import type { PrisonerAction } from '../PrisonersPanel';
 import { LeaveControls } from '../RelocationControls';
-import { Stat, Bar, ROW, Commands, WoodToFell } from './parts';
+import { Stat, Bar, ROW, Commands, ExitButton, WoodToFell } from './parts';
 import { ManorHunt } from './wildlife';
 import { WaresStock } from './wares';
 import { WorkshopRow, BuyingRow } from './crafts';
@@ -150,45 +150,12 @@ export function DwellingBody({
           )}
           {details.manor && alarm && <AlarmButtons {...alarm} />}
           {details.leave && <LeaveControls leave={details.leave} onLeave={onLeave} />}
-          {exit && <HouseExit onExit={(screen) => onExitHouse(details.id, screen)} />}
+          {exit && (
+            <ExitButton testId="house-exit" onExit={(screen) => onExitHouse(details.id, screen)} />
+          )}
         </Commands>
       )}
     </div>
-  );
-}
-
-/**
- * Vyjít (groups.md, řádky 44–45 – ungarrison v 0 A.D.): zajatci domu vyjdou na dveře – ikona
- * otevřené brány, slovo jen v popisku.
- */
-function HouseExit({
-  onExit,
-}: {
-  onExit: (screen: { x: number; y: number }) => void;
-}): ReactElement {
-  return (
-    <Tooltip content="Vyjít" placement="above">
-      <button
-        type="button"
-        data-testid="house-exit"
-        aria-label="Vyjít"
-        className="hud-icon-button h-9 w-9"
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect();
-          onExit({ x: r.left + r.width / 2, y: r.top });
-          // fokus po kliknutí by držel popisek otevřený
-          e.currentTarget.blur();
-        }}
-      >
-        <img
-          src="/icons/house/gate-open.png"
-          alt=""
-          width={64}
-          height={64}
-          className="h-full w-full"
-        />
-      </button>
-    </Tooltip>
   );
 }
 

@@ -1164,6 +1164,57 @@ describe('selectionDetails – víc vybraných lidí', () => {
     ]);
   });
 
+  it('kostel s lidmi výpravy (plán 2026-12-10-church-attack – Úloha 11): počet lidí v hloučcích v kostele', () => {
+    const church = {
+      id: 7,
+      type: 'chancel',
+      dims: { kind: 'long', width: 5, length: 8, height: 7 },
+      position: { x: 60, z: 0, rotation: 0 },
+      progress: { foundation: 1, walls: 1, roof: 1, decor: 1 },
+      decorated: false,
+      built: true,
+      priest: true,
+      graves: 0,
+    } as const;
+    const villageChurch = {
+      id: 7,
+      type: 'chancel',
+      dims: church.dims,
+      built: true,
+      decorated: false,
+      capacity: 30,
+      coverage: 1,
+      graves: { used: 0, total: 20 },
+      priest: true,
+    } as const;
+    const withChurch = { ...scene, churches: [church] } as SceneVillage;
+    const churchView = {
+      ...view,
+      id: 'v-church',
+      churches: [villageChurch],
+    } as unknown as VillageView;
+    const member = (personId: number, group: number) => ({ personId, group });
+    const inChurch = { villageId: churchView.id, churchId: 7 };
+    const parties = [
+      {
+        id: 1,
+        groups: [
+          { id: 0, church: inChurch },
+          { id: 1, church: { ...inChurch, churchId: 8 } },
+          { id: 2 },
+        ],
+        people: [member(5, 0), member(6, 0), member(7, 1), member(8, 2)],
+      },
+      { id: 2, groups: [{ id: 0, church: inChurch }], people: [member(9, 0)] },
+    ] as unknown as Parameters<typeof selectionDetails>[5];
+    const target = { kind: 'church', id: 7 } as const;
+    expect(selectionDetails(churchView, withChurch, target, null, null, parties)).toMatchObject({
+      kind: 'church',
+      inside: 3,
+    });
+    expect(selectionDetails(churchView, withChurch, target)).not.toHaveProperty('inside');
+  });
+
   it('dům se zajatci (groups.md, řádky 41–45): pouta s počtem těch uvnitř; vybraní zajatci v domě ne', () => {
     const captive = { group: 2, female: true, child: false, wounded: false, homeVillageId: 'vk' };
     const inside = { villageId: view.id, dwellingId: 1 };
