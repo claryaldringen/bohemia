@@ -616,6 +616,12 @@ plán ověřil: střed políčka, jeden čtverec bez mřížky.
   jedna, k nejbližšímu kraji, od `trailPeople` (30) lidí. Vozová cesta i stezka jen s celou cenou
   (práce všech úseků) v rozpočtu práce, jako ostatní stavby. Co nešlo (blokovaná cesta, směr), správce zkusí znovu za
   `retryDays` (120) dní (`steward.skips`).
+- **Přeseknutý most** (Martin 8. 12. 2026 – [skupiny](groups.md), řádek 36: „bude jednodušší
+  postavit ho pak znovu než riskovat životy při jeho obraně“; řádek 38: „Ano“): dřevěný most, který
+  přesekali nepřátelé (i ten, který se uhájit nepodařilo), správce postaví znovu na témže místě –
+  cena předem jako u každé jeho stavby, až ves není na útěku, jednou za most; zruší-li hráč stavbu,
+  správce ji neopakuje. Most stržený povodní nebo obráncem ne (návrh Clauda – [skupiny](groups.md),
+  Obrana mostu, rozhodnutí plánu).
 
 ### Mladá ves (návrh Clauda, 1. 11. 2026)
 

@@ -809,6 +809,62 @@ nahrazuje řádek 40: vzdaní jsou zajatci.
 - **Stádo s pasákem** – cizí se stane pasákem jen u stáda bez pasáka, pasáka je třeba napřed zahnat,
   zajmout nebo zabít – „Ano“ (řádek 54).
 
+## Obrana mostu – rozhodnutí plánu
+
+Plán [`2026-12-10-bridge-defence.md`](../superpowers/plans/2026-12-10-bridge-defence.md)
+(10. 12. 2026) – jak se řádky 36–38 (obrana mostu, když hráč nehraje) promítnou do hry. Martin 8. 12. 2026: „To je na uvážení správce - jestli most nemá taktickou nebo strategickou hodnotu, tak
+bude jednodušší postavit ho pak znovu než riskovat životy při jeho obraně“ (řádek 36); „No v boji
+má most hodnotu podle toho, jestli se očekává, že po něm přijdou posily nebo je důležitý pro útěk“
+(řádek 37); „Ano“ k návrhu Clauda, že správce most s hodnotou brání, jen když má aspoň 1,5× sílu
+sekáčů, jinak ho nechá padnout a postaví znovu (řádek 38). Pravidla jsou v [mostech](bridges.md)
+(Zničení ve válce), ve [výjezdu vojvody](lord-control.md) (Nebezpečí 1 – výpad od 1,5× síly, jen
+po své mapě), ve [vazalství](vassalage.md) (Svolání, Ochrana vojskem) a u [správce](steward.md)
+(Ostatní stavby – Přeseknutý most). Volby, které Martin nerozhodl a které plynou obdobou z řádků
+36–38, 52–53 a z výpadu obránců (návrh Clauda, 10. 12. 2026):
+
+1. **Kdy správce rozhoduje** – jakmile ves o cizí skupině ví (varování – řádek 9: na skupinu,
+   která na ni útočí, ves reaguje vždy) a skupina má Útok na její dřevěný most, i když muži k pilíři
+   teprve jdou – rozhodnutí až u sekání by obránce poslalo pozdě. Jednou za výpravu útočníka a most.
+   Rozhoduje ten, kdo za ves rozhoduje při varování: hráč u hry nic (pošle muže sám rozkazem
+   Útok), bez hráče správce; odejde-li hráč během sekání, rozhodne správce hned.
+2. **Hodnota – útěk** (řádek 37 „důležitý pro útěk“): most má hodnotu, vede-li přes něj nejkratší
+   cesta pochodu (most stojí) od branky dvorce k okraji mapy ve směru hradiště, kam by správce lidi
+   odvedl, nebo k nejbližšímu dosažitelnému hustému lesu (řádek 53). Vede-li kratší cesta brodem,
+   přes most nevede. Ves s vlastním útočištěm (nikdo z ní neutíká) a ves bez dvorce hodnotu útěku
+   nemá.
+3. **Hodnota – posily** (řádek 37 „očekává, že po něm přijdou posily“ – svolaní vazalové, pomoc
+   pána): posily se čekají, když (a) do vsi běží Svolání, na které vazal ještě neodpověděl (nese
+   ho posel, nebo ho vazal už má), (b) svolaní muži jsou na cestě do vsi – poslaní i vedení
+   vazalem, kteří ještě nedošli, (c) muži Ochrany vojskem od pána jsou na cestě do vsi. Přijdou po
+   mostě, vede-li cesta od branky dvorce k okraji mapy ve směru, odkud jdou (sídlo vazala, ves,
+   ze které muži vyšli, místo skupiny na mapě světa), přes most; u skupiny, která už stojí na mapě
+   vsi, cesta od jejího místa k brance.
+4. **Riziko** (řádek 38) – sekáči jsou živí lidé skupin útočníka s Útokem na ten most (i ti, kdo
+   k němu teprve jdou); obránci jsou ozbrojení muži vsi, kteří jsou doma – hosté z Ochrany vojskem
+   a služby brání dál ves. Obě strany mají sílu v boji jako při varování (řádek 53); správce brání,
+   mají-li obránci aspoň 1,5× sílu sekáčů – týž poměr jako výpad obránců a řádek 53.
+5. **Kdo jde** – právě ti obránci, jejichž sílu správce měřil; ženy, děti a staří ne. Kdo dnes
+   odešel s útěkem nebo jako posel, padl nebo bojuje u vsi, mezi obránce nepatří. Ves, která utíká
+   celá (slabší než nepřítel – řádek 53), muže doma nemá – most nebrání.
+6. **Jak brání** – správce předá obránce hráči vsi jako novou skupinu (jako útěk do lesa – lidé
+   jsou na mapě skupinou hráče): vyjdou od branky dvorce s Útokem na skupinu sekáčů s nejvíc živými
+   lidmi. Boj skupin jako při ruční obraně (řádek 7); po boji jdou na další cíl jako každá útočící
+   skupina, za okraj mapy nepronásledují (výpad – jen po své mapě). Hráč je smí kdykoli převzít
+   rozkazem – pak jsou jako každá jeho skupina.
+7. **Jídlo** – obránci jsou na své mapě: nic nenesou, ves je živí doma.
+8. **Návrat** – den po odchodu nepřítele z mapy jdou domů (řádek 53); dřív jen při bodu zlomu
+   nebo po 3 dnech bez rozkazu jako každá skupina (řádek 6). Odejdou-li sekáči nebo padne-li most
+   dřív, než obránci dojdou, jejich útok skončí a stojí.
+9. **NPC ves** most nebrání – její muži nemají na mapě vlastní skupiny (jako útěk do lesa, kde
+   NPC ves jde po staru); stavba znovu (bod 10) platí i pro ni, má-li zapnutého správce.
+10. **Nechá padnout a postaví znovu** (řádek 36 „bude jednodušší postavit ho pak znovu“, řádek 38)
+    – zapnutý správce postaví přeseknutý dřevěný most znovu na témže místě (tytéž konce) jako
+    každou svou stavbu: cena předem, ve svůj den, až ves není na útěku; jednou za most – zruší-li
+    hráč stavbu, správce ji neopakuje. Platí i pro most, který se uhájit nepodařilo. Most stržený
+    povodní nebo obráncem (Strhnout) ne.
+11. **Tažení** most sekat neumí (rozkaz Zapálit most zanikl, tažení zaniká – řádek 1); rozhoduje
+    se jen o skupinách na výpravě.
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |
