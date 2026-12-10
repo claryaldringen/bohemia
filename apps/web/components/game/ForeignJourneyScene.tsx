@@ -54,6 +54,7 @@ const E2E_KEYS = [
   'journeyScene',
   'journeyFog',
   'foreignVillage',
+  'churchAt',
   'travellerSpots',
 ] as const;
 
@@ -248,6 +249,7 @@ export function ForeignJourneyScene({
     setE2EHook('journeyScene', journeySceneHook(scene));
     setE2EHook('journeyFog', (x, z) => scene.fogAt(x, z));
     setE2EHook('travellerSpots', () => scene.travellerSpots());
+    setE2EHook('churchAt', (x, y) => scene.churchAt(x, y));
     setE2EHook('foreignVillage', () => ({
       dwellings: (shown.current?.village.dwellings ?? []).map((d) => ({
         id: d.id,
@@ -259,6 +261,9 @@ export function ForeignJourneyScene({
         id: b.id,
         gone: b.gone ?? null,
       })),
+      churches: (shown.current?.village.churches ?? [])
+        .filter((c) => c.built)
+        .map((c) => ({ id: c.id, fire: c.roofFire !== undefined, burned: c.roofBurned === true })),
     }));
     return () => {
       for (const key of E2E_KEYS) setE2EHook(key, undefined);

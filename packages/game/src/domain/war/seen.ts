@@ -164,6 +164,16 @@ export interface SeenChurch {
   decorated: boolean;
   /** Průběh po druzích práce 0–1 (`churchProgress`). */
   progress: { foundation: number; walls: number; roof: number; decor: number };
+  /**
+   * Den, kdy střecha shořela a zřítila se (`Church.roofBurnedDay`; plán 2026-12-10-church-attack):
+   * stojí jen zdi, i když se staví nová střecha. Chybí – střecha je.
+   */
+  roofBurnedDay?: number;
+  /**
+   * Výprava střechu zapálila v tento den a ves se to dozví až následující den (`seenWithWrecks`,
+   * groups.md – řádky 34 a 55); scéna kreslí plameny na střeše. Chybí – nehoří.
+   */
+  roofFire?: number;
 }
 
 /** Humno hotové i rozestavěné (scéna: `SceneVillage.threshingFloors`) – bez slámy a zrna. */
@@ -705,8 +715,9 @@ function buildSightings(village: VillageState, day: number): Sighting[] {
         built: false,
         progress: buildProgress(c),
       });
-    } else if (c.kind === 'church' && c.church) {
-      // po střeše má kostel id staveniště výzdoby – kreslí se jednou, podle staveniště
+    } else if (c.kind === 'church' && c.church && !c.church.roofOnly) {
+      // po střeše má kostel id staveniště výzdoby – kreslí se jednou, podle staveniště; nová střecha
+      // vyhořelého kostela (`roofOnly`, týž id) ne – kostel stojí vyhořelý, dokud není hotová
       churchSites.add(c.id);
       add(`church:${c.id}`, [at(c.position)], {
         kind: 'church',
@@ -732,6 +743,7 @@ function buildSightings(village: VillageState, day: number): Sighting[] {
       built: true,
       decorated,
       progress: { foundation: 1, walls: 1, roof: 1, decor: decorated ? 1 : 0 },
+      ...(ch.roofBurnedDay === undefined ? {} : { roofBurnedDay: ch.roofBurnedDay }),
     });
   }
   for (const p of village.pens ?? []) {

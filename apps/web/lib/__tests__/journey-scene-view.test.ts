@@ -291,6 +291,32 @@ describe('seenVillageOf – tvary scény', () => {
     ]);
     expect(scene.sacred?.oaks).toEqual([]);
   });
+
+  it('kostel se zapálenou střechou hoří, vyhořelý stojí bez střechy (plameny v den zřícení)', () => {
+    const pos = { x: 5, z: 6, rotation: 0.2 };
+    const church = (extra: { roofFire?: number; roofBurnedDay?: number }): SeenPart =>
+      part('church:3', {
+        kind: 'church',
+        id: 3,
+        type: 'rotunda',
+        dims: { kind: 'round', diameter: 8, height: 6 },
+        position: pos,
+        built: true,
+        decorated: false,
+        progress: { foundation: 1, walls: 1, roof: 1, decor: 0 },
+        ...extra,
+      });
+    const of = (p: SeenPart): unknown =>
+      seenVillageOf({ villageId: 'v1', trail: [], parts: [p] }, landscape)!.churches![0];
+    expect(of(church({ roofFire: DAY }))).toMatchObject({ built: true, roofFire: DAY });
+    expect(of(church({ roofBurnedDay: DAY }))).toMatchObject({
+      built: true,
+      roofBurned: true,
+      roofBurnedDay: DAY,
+    });
+    expect(of(church({}))).not.toHaveProperty('roofFire');
+    expect(of(church({}))).not.toHaveProperty('roofBurned');
+  });
 });
 
 describe('journeyCellOf', () => {
@@ -362,6 +388,19 @@ describe('seenSceneKey – kdy přestavět cizí ves', () => {
         },
       }) as SeenPart;
     expect(seenSceneKey(cell([bridge('cut')]))).not.toBe(seenSceneKey(cell([bridge()])));
+  });
+
+  it('kostel, jehož střecha týž den chytla nebo se zřítila, klíč změní', () => {
+    const church = (extra: { roofFire?: number; roofBurnedDay?: number } = {}): SeenPart =>
+      ({
+        key: 'church:4',
+        pos: { x: 0, z: 0 },
+        day: 5,
+        data: { kind: 'church', id: 4, built: true, ...extra },
+      }) as unknown as SeenPart;
+    const base = seenSceneKey(cell([church()]));
+    expect(seenSceneKey(cell([church({ roofFire: 5 })]))).not.toBe(base);
+    expect(seenSceneKey(cell([church({ roofBurnedDay: 5 })]))).not.toBe(base);
   });
 });
 

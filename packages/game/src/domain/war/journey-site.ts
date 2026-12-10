@@ -85,10 +85,15 @@ export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks
 
 /**
  * Znalost mapy `seen` se zničeným od výpravy (`journeyWrecks`): přeseknutý most má `gone: 'cut'`,
- * zapálené obydlí `burning`. Mění jen viděné stavby; nezměnilo-li se nic, vrátí `seen` (týž objekt).
+ * zapálené obydlí `burning`, dostavěný kostel se zapálenou střechou `roofFire` (den zapálení; plán
+ * 2026-12-10-church-attack – vyhořelý, o kterém ves už ví, ne). Mění jen viděné stavby; nezměnilo-li
+ * se nic, vrátí `seen` (týž objekt).
  */
 export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell {
-  if (wrecks.bridges.length === 0 && wrecks.burning.length === 0) return seen;
+  const churches = wrecks.churches ?? [];
+  if (wrecks.bridges.length === 0 && wrecks.burning.length === 0 && churches.length === 0) {
+    return seen;
+  }
   let changed = false;
   const parts = seen.parts.map((p): SeenPart => {
     const d = p.data;
@@ -101,6 +106,17 @@ export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell 
       changed = true;
       // den záznamu = den zapálení (scéna podle něj kreslí požár)
       return { ...p, day: Math.max(p.day, lit.day), data: { ...d, burning: true } };
+    }
+    const roof = d.kind === 'church' ? churches.find((c) => c.id === d.id) : undefined;
+    if (
+      d.kind === 'church' &&
+      roof &&
+      d.built &&
+      d.roofBurnedDay === undefined &&
+      d.roofFire === undefined
+    ) {
+      changed = true;
+      return { ...p, day: Math.max(p.day, roof.day), data: { ...d, roofFire: roof.day } };
     }
     return p;
   });

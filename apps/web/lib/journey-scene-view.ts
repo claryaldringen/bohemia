@@ -87,12 +87,17 @@ export function seenSceneKey(seen: SeenCell | null): string {
   if (!seen) return '';
   // most, který týž den padl, má týž den záznamu – klíč nese i zánik (scéna nakreslí zbytky pilot)
   // týž den chycené obydlí (zapálila ho výprava – groups.md 31–35) také
+  // týž den zapálená či zřícená střecha kostela také (plán 2026-12-10-church-attack)
   const part = (p: SeenPart): string =>
     p.data.kind === 'bridge' && p.data.gone
       ? `${p.key}@${p.day}~${p.data.gone}`
       : p.data.kind === 'dwelling' && p.data.burning
         ? `${p.key}@${p.day}~burning`
-        : `${p.key}@${p.day}`;
+        : p.data.kind === 'church' && p.data.roofBurnedDay !== undefined
+          ? `${p.key}@${p.day}~burned`
+          : p.data.kind === 'church' && p.data.roofFire !== undefined
+            ? `${p.key}@${p.day}~fire`
+            : `${p.key}@${p.day}`;
   return `${seen.villageId ?? ''}|${seen.parts.map(part).join(',')}`;
 }
 
@@ -224,6 +229,13 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
           built: d.built,
           priest: false,
           graves: 0,
+          // vyhořelá střecha (v den zřícení dohořívá mezi zdmi), zapálená výpravou hoří hned
+          ...(d.roofBurnedDay === undefined
+            ? {}
+            : { roofBurned: true as const, roofBurnedDay: d.roofBurnedDay }),
+          ...(d.roofFire === undefined || d.roofBurnedDay !== undefined
+            ? {}
+            : { roofFire: d.roofFire }),
         });
         break;
       case 'threshing':

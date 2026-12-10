@@ -116,7 +116,15 @@ export interface E2EHooks {
     dwellings: { id: number; built: boolean; x: number; z: number }[];
     /** Mosty vsi, jak je rod viděl – zaniklý nese důvod (`gone`). */
     bridges: { id: number; gone: string | null }[];
+    /** Dostavěné kostely – `fire` střecha hoří (zapálila ji výprava), `burned` vyhořelý. */
+    churches: { id: number; fire: boolean; burned: boolean }[];
   };
+  /**
+   * Kostel pod bodem obrazovky (CSS px jako `projectToScreen`) a kam by mířil Útok
+   * (`LandscapeScene.churchAt`): střecha `roof`, nebo zeď či dveře `door`; mimo kostel null. Klik na
+   * střed lodi při náklonu kamery hry vejde zdí – střechu e2e hledá nad ním (church-attack.spec.ts).
+   */
+  churchAt?: (x: number, y: number) => { id: number; way: 'door' | 'roof' } | null;
   /**
    * Posune kameru nad bod krajiny (x, z) – zvěř bývá u lesa mimo výchozí záběr; `radiusM` – vzdálenost
    * kamery (scéna cizí mapy výjezdu – snímek mlhy), `alpha` – natočení (snímek sekání mostu).

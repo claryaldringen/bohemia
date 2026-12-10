@@ -273,4 +273,39 @@ describe('útok skupiny na dřevěnou stavbu', () => {
     expect(shown.parts[1]!.data).toMatchObject({ kind: 'bridge', gone: 'cut' });
     expect(seenWithWrecks(seen, { bridges: [], burning: [] })).toBe(seen);
   });
+
+  it('kostel se zapálenou střechou hoří ve znalosti hned (den záznamu = den zapálení)', () => {
+    // útočník vidí hořící střechu dřív, než ves dostane `church-fire` (plán 2026-12-10-church-attack)
+    const church = (extra: { roofBurnedDay?: number } = {}): SeenCell =>
+      ({
+        villageId: 'knezice',
+        trail: [],
+        parts: [
+          {
+            key: 'church:9',
+            pos: { x: 0, z: 0 },
+            day: 40,
+            data: {
+              kind: 'church',
+              id: 9,
+              type: 'rotunda',
+              dims: { kind: 'round', diameter: 8, height: 6 },
+              position: { x: 0, z: 0, rotation: 0 },
+              built: true,
+              decorated: false,
+              progress: { foundation: 1, walls: 1, roof: 1, decor: 0 },
+              ...extra,
+            },
+          },
+        ],
+      }) as SeenCell;
+    const wrecks = { bridges: [], burning: [], churches: [{ id: 9, day: 42 }] };
+    const shown = seenWithWrecks(church(), wrecks);
+    expect(shown.parts[0]).toMatchObject({ day: 42, data: { kind: 'church', roofFire: 42 } });
+    // vyhořelý (ves už ví) ani jiný kostel se nemění
+    const burned = church({ roofBurnedDay: 43 });
+    expect(seenWithWrecks(burned, wrecks)).toBe(burned);
+    const other = church();
+    expect(seenWithWrecks(other, { ...wrecks, churches: [{ id: 8, day: 42 }] })).toBe(other);
+  });
 });

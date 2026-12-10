@@ -1337,7 +1337,9 @@ Model se skládá **jen z `churchParts`** jádra (`church-geometry.ts`, viz `doc
 - **Kostel v útoku** (plán 2026-12-10-church-attack – Úloha 12; groups.md, řádky 55–56):
   zapálenou střechu (`journeyWrecks` → `SceneWrecks.churches` – `wrecksOf`, `withWrecks` v
   `lib/journey-wrecks.ts`) dostane kostel jako `SceneChurch.roofFire` (den zapálení – jen dokud ves
-  neví, že vyhořel; `LandscapeScene.setVillage` pak předá kostely s ním do `setChurches`).
+  neví, že vyhořel; `LandscapeScene.setVillage` pak předá kostely s ním do `setChurches`). Na cizí
+  mapě útočníka přijde zapálení ze znalosti výpravy (`SeenChurch.roofFire` – `seenWithWrecks`,
+  `seenVillageOf`; journey.md – Okamžitá viditelnost) a vyhořelý kostel z `SeenChurch.roofBurnedDay`.
   `churchFires` (`church-fire.ts`) – plameny tvaru požáru domu (`houseFireShape`) na střechách
   částí: sedlová po ose v polovině výšky střechy (jeden oheň na 4 m, nejvýš 4 na část), kuželová
   a koncha u vrcholu; `HeapFire.lift` – výška nad terénem (pata kostela `churchBaseHeight` jako

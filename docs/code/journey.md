@@ -757,7 +757,8 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   pozemek, řemeslo dílny, `plainShape`, průběh bourání), `SeenSite` (typ, poloha, průběh
   `buildProgress`, pozemek, řemeslo), `SeenPen` (druh, čtverce a mřížka, hotová, průběh, stav
   opuštěné ohrady, bourání), `SeenSacred`, `SeenChurch` (typ, rozměry, poloha, střecha, výzdoba,
-  průběh `churchProgress`) a `SeenFortification` (celé opevnění a stavby na něm `SeenFortWork` –
+  průběh `churchProgress`, vyhořelá střecha `roofBurnedDay` – staveniště nové střechy `roofOnly`
+  kostel nezakryje, stojí vyhořelý jako ve scéně vlastní vsi) a `SeenFortification` (celé opevnění a stavby na něm `SeenFortWork` –
   `done` bez kácení dřeva, takže `fortSegmentProgress` vyjde jako ze stavby). Nikdy lidi,
   domácnosti, zvířata, kněze, hroby ani zásoby (`storesKg`, dříví dílny, zahrada) – hlídá test.
   Od Úlohy 9a i `SeenThreshing` (humno hotové či rozestavěné, bourání – klíč `threshing:id`),
@@ -1139,8 +1140,9 @@ na mapu jako za vojskem (web-ui.md – Cizí mapa ve scéně, zrušeno pro taže
   v dohledu (jasno) je okolí vlastních jezdců (`SceneJourney.pos` – oko skupiny jako v jádru) z
   posledního stavu; s mlhou války (scéna tažení, Úloha 12b) stopa jen přidá odkryté a dohled dává
   vojsko (`updateFog` – jedna mlha). Bez jezdců závoj zůstává.
-- **e2e** – háčky `journeyFog` (stav mlhy v bodě), `foreignVillage` (obydlí, která scéna kreslí),
-  `journeyScene`, `projectToScreen`, `moveCameraTo` a `armyStats` míří na scénu cizí mapy;
+- **e2e** – háčky `journeyFog` (stav mlhy v bodě), `foreignVillage` (obydlí, mosty a kostely – hořící
+  střecha `fire`, vyhořelý `burned` –, která scéna kreslí),
+  `churchAt` (kostel pod bodem obrazovky a kam míří Útok – `roof` / `door`), `journeyScene`, `projectToScreen`, `moveCameraTo` a `armyStats` míří na scénu cizí mapy;
   `e2e/journey-worker.spec.ts` (projekt `worker`): ves B na políčku vedle A, skupina A přesunutá
   v kontrolním bodu na mapu B, klik na portrét → `foreign-scene` s políčkem B, jasno u jezdců,
   vzdálený dům B neobjevený a nenakreslený, dům u skupiny ano, klik do prázdna zruší výběr
@@ -2211,7 +2213,10 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 - **Okamžitá viditelnost** (`journey-site.ts` – `journeyWrecks`, `seenWithWrecks`) – přeseknutý
   most (`bridgeCuts` `fell`) a zapálené obydlí (`burns` `litDay`, do dne po zapálení) se ve vsi
   projeví až událostí další den; pohled je bere hned: znalost mapy výpravy (`seenOnMaps`
-  v `expedition-view.ts`) má most `gone: 'cut'` a obydlí `burning` (den záznamu = den zapálení),
+  v `expedition-view.ts`) má most `gone: 'cut'`, obydlí `burning` a dostavěný kostel se zapálenou
+  střechou `roofFire` (den zapálení; vyhořelý, o kterém ves už ví, ne – plán
+  2026-12-10-church-attack, e2e Úlohy 14: útočník dřív hořící střechu neviděl) – den záznamu = den
+  zapálení,
   návštěvníci vsi vlastníka (`expeditionVisitorsOn`) nesou `wrecks` – i výprava mimo dohled (pak
   bez hloučků a lidí). Uložená znalost se nemění.
 - **Pohled** – `buildingBurnAt` (`PartyView.groups[].lighting`, `ExpeditionVisitor.groups[].lighting`):
@@ -2245,7 +2250,9 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   střelce: `verifyBuilding` – `arrowRefusal` (`battle-fire.ts`): dům uvnitř opevnění vsi a vůdce
   venku „Dům je za hradbou a nikdo nemá luk.“, jinak „Dům je za vodou a nikdo nemá luk.“ (chyba
   rozkazu u kurzoru – `showError`). Cizí mapa kreslí obydlí s `burning` jako požár (`seenVillageOf` –
-  `SceneVillage.fire`, klíč `seenSceneKey` s `~burning`); ves vlastníka bere `wrecks` návštěvníků
+  `SceneVillage.fire`, klíč `seenSceneKey` s `~burning`), kostel s `roofFire` s plameny na střeše
+  a s `roofBurnedDay` vyhořelý (`SceneChurch.roofFire`, `roofBurned` a `roofBurnedDay`; klíč s `~fire`
+  a `~burned`); ves vlastníka bere `wrecks` návštěvníků
   (`wrecksOf`, `withWrecks` v `lib/journey-wrecks.ts`, `LandscapeScene.setJourneyWrecks`) – most
   zbytky pilot, obydlí hoří ode dne zapálení (požár z kroniky vsi má přednost). Kronika
   „Nepřítel zapálil dům. Požár – …“ a upozornění `arson` „Nepřítel zapálil dům“.

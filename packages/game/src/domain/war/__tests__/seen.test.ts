@@ -503,6 +503,34 @@ describe('sightingsOf – co je ve vsi vidět', () => {
     expect(data['sacred:80']).toMatchObject({ kind: 'sacred', type: 'idol', built: true });
   });
 
+  it('vyhořelý kostel nese den zřícení střechy, i když se na něm staví nová střecha', () => {
+    const v = richVillage();
+    const burned = {
+      ...v,
+      churches: v.churches!.map((c) => ({ ...c, roofBurnedDay: DAY - 3 })),
+    };
+    const shown = (state: typeof v): unknown =>
+      sightingsOf(state, DAY).find((s) => s.key === 'church:90')?.data;
+    expect(shown(burned)).toMatchObject({ kind: 'church', built: true, roofBurnedDay: DAY - 3 });
+    expect(shown(v)).not.toHaveProperty('roofBurnedDay');
+    // staveniště nové střechy má id kostela (plán 2026-12-10-church-attack – Úloha 13): kostel stojí
+    // vyhořelý, dokud střecha není hotová – jako ve scéně vlastní vsi (`sceneChurches`)
+    const roofSite = {
+      id: 90,
+      kind: 'church',
+      startedDay: DAY - 1,
+      cost: 10,
+      done: 0,
+      dwellingType: null,
+      position: burned.churches[0]!.position,
+      dwellingId: null,
+      fieldId: null,
+      church: { type: 'rotunda', dims: burned.churches[0]!.dims, roofOnly: true },
+    } as unknown as Construction;
+    const rebuilding = { ...burned, constructions: [...burned.constructions, roofSite] };
+    expect(shown(rebuilding)).toEqual(shown(burned));
+  });
+
   it('pro tutéž ves a den z paměti; výsledek jako bez paměti', () => {
     const v = richVillage();
     const a = sightingsOf(v, DAY);

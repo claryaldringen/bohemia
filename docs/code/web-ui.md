@@ -1435,10 +1435,29 @@ churchId, way }` (`parseAttack` – `way` jen `door` / `roof`, nic navíc). Člo
     `house-exit`) → `exitChurch` – záměr `exit` lidem v kostele po výpravách (`churchExits` – ves
     výpravy a čísla; `send` s vlastním výběrem `chosen.people`). Lidé v kostele ve scéně nejsou;
     vybraní přes portrét vojvody mají jako v lese jen Vyjít (`expeditionPersonState` – `inForest`
-    i s `church`). Opravu střechy panel zatím nemá (Úloha 13).
+    i s `church`). Vyhořelý kostel má v panelu Postavit střechu (`church-new-roof` – Kostel
+    v rozhraní, Výběr a panel; Úloha 13).
   - _Testy_ – `church-aim.test.ts`, `journey-orders.test.ts`, `expedition-input.test.ts`,
     `selection-details.test.ts`, `ChurchPanel.behavior.test.tsx`, `ExpeditionButtons.behavior.test.tsx`,
-    `use-expedition-orders.behavior.test.tsx`; e2e Úloha 14.
+    `use-expedition-orders.behavior.test.tsx`; e2e `e2e/church-attack.spec.ts` (projekt `worker`;
+    Úloha 14). Ves má zápisem dostavěnou rotundu (místo ověří `checkChurchPlacement` a mřížka
+    pochodu – od branky vsi i od místa útočníka 30 m před dveřmi se ke dveřím dojde) a tři ženy
+    navíc. Test 1: vybrané ženy a pravé tlačítko na kostel (kurzor `church-cursor`) – vejdou, ve
+    scéně nejsou, panel kostela ukáže 3 (`selection-church-inside`), Vyjít je postaví u dveří;
+    pak kostel zápisem vyhoří – Postavit střechu zašedlé bez stavbyvedoucího huti, se zapsanou
+    hutí a stavbyvedoucím aktivní a klik založí staveniště `roofOnly` s id kostela. Test 2: ženy B
+    v kostele, skupina A (muži rodu – luky) zápisem před dveřmi, rody ve válce zápisem; tlačítko
+    Útok a klik na střechu – bod nad korunou zdi najde háček `churchAt` (`LandscapeScene.churchAt`
+    cizí mapy; klik na střed lodi při náklonu kamery hry vejde zdí – `door`), kliká se jen, dokud
+    poslední záměr Útoku není Útok na střechu. Po vyhraném nájezdu šípy zapálí střechu
+    (`JourneyChurch.arrows`, bez plenění), ženy dostanou `smoke-out`, v kostele nezůstane nikdo a po
+    dostižení se vzdají (zajatkyně ve výpravě A – aspoň jedna: která na útěku nikomu nepadne do
+    rány, uteče – po boji útok skončí a skupina jde domů; 10. 12. 2026 ve dvou z pěti běhů zajali
+    dvě ze tří); `church-fire` se přesune na poslední den, do kterého ves smí
+    (jako `house-plunder.spec.ts`), ves B pak má v kronice „Nepřítel zapálil kostel.“ a kostel
+    `roofBurnedDay`; scéna A ukáže hořící střechu hned po zapálení (`foreignVillage().churches`;
+    vyhořelý by A uviděl až další herní den – záznam stavby se týž den nepřepisuje). Snímek žen u dveří hořícího kostela (worker stojí) do
+    `E2E_SHOTS_DIR`. Dveře a boj u dveří hlídají unit testy (Úlohy 8 a 9).
 
 ## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)
 
