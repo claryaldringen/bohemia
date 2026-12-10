@@ -64,6 +64,7 @@ const CRAFT_WORK: Record<Craft, string> = {
   panner: 'rýžuje zlato',
   jeweller: 'dělá šperky',
   minter: 'razí mince',
+  bowyer: 'dělá luky a šípy',
 };
 
 const CRAFT_SITES: Record<Craft, string> = {
@@ -74,6 +75,7 @@ const CRAFT_SITES: Record<Craft, string> = {
   panner: 'staví rýžovníkovu zemnici',
   jeweller: 'staví šperkařskou dílnu',
   minter: 'staví mincovnu',
+  bowyer: 'staví lukařskou dílnu',
 };
 
 const KILN_WORK: Record<KilnStage, string> = {

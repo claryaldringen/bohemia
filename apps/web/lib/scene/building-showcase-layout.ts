@@ -218,6 +218,7 @@ const CRAFT_LABELS: Readonly<Record<Craft, string>> = {
   panner: 'Rýžovník',
   jeweller: 'Šperkař',
   minter: 'Mincíř',
+  bowyer: 'Lukař',
 };
 
 /** Vypletená nebo roubená dílna řemesla: dům toho typu a vedle přístřešek (nahoře `shed`). */

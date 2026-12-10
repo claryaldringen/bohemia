@@ -53,6 +53,8 @@ const CRAFT_ICONS: Record<Craft, { name: string; icon: string }> = {
   panner: { name: 'Rýžovník', icon: 'ryzovnik' },
   jeweller: { name: 'Šperkař', icon: 'sperkar' },
   minter: { name: 'Mincíř', icon: 'mincovna' },
+  // ikona lukaře přibude s ikonami luku (plán luku – Úloha 13), zatím jako tesař
+  bowyer: { name: 'Lukař', icon: 'tesar' },
 };
 
 /** Fáze výpravy: popisek a ikona. */

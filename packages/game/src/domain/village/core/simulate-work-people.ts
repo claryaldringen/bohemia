@@ -119,7 +119,11 @@ export function dayPeople(ctx: WorkDay): DayPeople {
     burners.clear();
     for (const d of state.dwellings) if (d.workshop) resting.set(d.id, 'resting');
   }
-  const crafts = craftHouseholds(state, resting);
+  // lukař, který cvičí luk (`training` – archery.md – Lukař, bod 11), zůstává domácností dílny:
+  // jeho práce do práce vsi nejde (jako cvičící rodina vojvody)
+  const crafts = craftHouseholds(state, {
+    has: (id: number) => resting.has(id) && resting.get(id) !== 'training',
+  });
   // kdo jde pro kování k vozu, ve vsi ani v dílně nepracuje (wagons.md – Kování vozů)
   const travelling = ironTravellers(state);
   // vojvodova rodina (lord.md – Den rodiny): když cvičí, je mimo práci vsi jako dílny – vojvoda,

@@ -94,6 +94,8 @@ export const CRAFT_LOOKS: Record<
   panner: { icon: 'ryzovnik' },
   jeweller: { icon: 'sperkar' },
   minter: { icon: 'mincovna' },
+  // archery.md – Lukař: luky a šípy jsou ve vsi (`arms`), ne v `CraftStocks`; ikona luku přibude v Úloze 13
+  bowyer: { icon: 'tesar' },
 };
 
 /** Názvy obydlí v 1. a 4. pádě. */
@@ -191,6 +193,7 @@ const ESTATE_TITLES: Record<
   panner: { man: 'rýžovník', wife: 'rýžovníkova žena', genitive: 'rýžovníka' },
   jeweller: { man: 'šperkař', wife: 'šperkařova žena', genitive: 'šperkaře' },
   minter: { man: 'mincíř', wife: 'mincířova žena', genitive: 'mincíře' },
+  bowyer: { man: 'lukař', wife: 'lukařova žena', genitive: 'lukaře' },
   priest: { man: 'kněz', wife: 'žena kněze', genitive: 'kněze' },
   builder: { man: 'stavbyvedoucí', wife: 'žena stavbyvedoucího', genitive: 'stavbyvedoucího' },
   limeBurner: { man: 'vápeník', wife: 'žena vápeníka', genitive: 'vápeníka' },
@@ -594,6 +597,7 @@ const WORKSHOP_FINISHED: Record<Craft, string> = {
   panner: 'Dostavěli rýžovníkovu zemnici.',
   jeweller: 'Dostavěli šperkařskou dílnu.',
   minter: 'Dostavěli mincovnu.',
+  bowyer: 'Dostavěli lukařskou dílnu s přístřeškem.',
 };
 
 /** Druh ohrady ve 4. pádě množného čísla – „ohrada pro ovce“ (Martin 14. 11. 2026). */
@@ -881,6 +885,7 @@ const WORKSHOP_INSTRUMENTAL: Record<Craft, RoadEndForms> = {
   panner: { word: 'rýžovníkovou zemnicí', feminine: true, from: 'od rýžovníkovy zemnice' },
   jeweller: { word: 'šperkařskou dílnou', feminine: true, from: 'od šperkařské dílny' },
   minter: { word: 'mincovnou', feminine: true, from: 'od mincovny' },
+  bowyer: { word: 'lukařskou dílnou', feminine: true, from: 'od lukařské dílny' },
 };
 
 /** Konec cesty: 7. pád a rod („mezi dvorcem a kovárnou“), odkud („od kovárny“, „z rozcestí“). */

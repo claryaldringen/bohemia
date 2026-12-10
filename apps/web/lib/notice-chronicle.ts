@@ -23,6 +23,7 @@ export const NOTICE_CHRONICLE_TEXTS: Record<LastingNotice, NoticeChronicleText> 
   'no-clay': { began: 'Hrnčíř nemá hlínu.', ended: 'Hrnčíř má zase hlínu.' },
   'no-wood': { began: 'Dílna nemá co kácet.', ended: 'Dílna má zase co kácet.' },
   'carpenter-no-wood': { began: 'Tesař nemá klády.', ended: 'Tesař má zase klády.' },
+  'bowyer-no-heads': { began: 'Lukař čeká na hroty.', ended: 'Lukař má zase hroty.' },
   'pen-short': {
     began: 'Stáda se nevejdou do ohrad.',
     ended: 'Stáda se zase vejdou do ohrad.',

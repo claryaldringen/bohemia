@@ -19,6 +19,8 @@ export const CRAFT_BASE: Readonly<Record<Craft, DwellingType>> = {
   panner: 'zemnice',
   jeweller: 'polozemnice',
   minter: 'polozemnice',
+  // archery.md – Lukař, bod 1: jako tesař – polozemnice s přístřeškem a pracovištěm (bez pece)
+  bowyer: 'polozemnice',
 };
 const WORKSHOP_EXTRA = 0.3;
 /** Přirážka dílny řemesla k základnímu obydlí (uhlíř bez přirážky – milíř staví u dávky). */
@@ -37,6 +39,7 @@ export const CRAFTS: readonly Craft[] = [
   'jeweller',
   'minter',
   'carpenter',
+  'bowyer',
 ];
 // crafts.md – Výroba: uhlíř 10 kg uhlí za člověkoden, ze stromu 120 kg; kovář 1 kg nástrojů za
 // 10 člověkodní a 50 kg uhlí; hrnčíř 1 kg keramiky za člověkoden a 1 strom paliva na 500 kg.
@@ -290,6 +293,8 @@ export const WORKSHOP_PORCH_M: Readonly<Record<Craft, number>> = {
   panner: 0,
   jeweller: 3.2,
   minter: 3.2,
+  // archery.md – Lukař, bod 1: přístřešek jako tesař (kozlík, polena, svazky šípů; vedle terč)
+  bowyer: 3.2,
 };
 // crafts.md – Účinek, orchard.md: jablka v nádobách vydrží do 1. 5. místo 1. 3. – s plným pokrytím
 // nádobami; při částečném se den zkažení posouvá poměrně (pokrytí × dny od 1. 3. do 1. 5.)
@@ -306,6 +311,7 @@ export const WORKSHOP_SIDE_M: Readonly<Record<Craft, number>> = {
   panner: 2,
   jeweller: 3.2,
   minter: 3.2,
+  bowyer: 3.2,
 };
 
 /** Je typ obydlí nadzemní dům dílny (vypletený nebo roubený)? Pravidla sem nemohou z buildings. */
@@ -532,3 +538,15 @@ export const CART_JOBS = {
 // `windowReserve` orby, kterou rádla do konce okna zvládnou svým skutečným tempem; nad tím roste
 // (r − rezerva) ÷ (1 − r) a při r ≥ 1 je nekonečné.
 export const MORNING_WATER = { maxTeamShare: 0.25, windowReserve: 0.5 } as const;
+
+// archery.md – Lukař, Výroba (bod 6, 7 a 9; čísla odhad podle rešerše, oddíl 6): u vyučeného lukaře
+// luk 1 člověkoden a šíp 0,05 člověkodne (hrot hotový od kováře); nový lukař (výkon dílny 50 %,
+// `CRAFT_SKILL`) dvakrát déle. Do potřeby vsi: luk pro každého střelce a pro syny rodu, kterým
+// do `bowAheadDays` bude 14 let („do zásoby na rok“); šípy plné toulce všech střelců a zásoba na
+// doplnění po boji – jeden toulec na střelce (`reserveQuivers`; návrh Clauda – Rozhodnutí 12).
+export const BOWYER = {
+  bowManDays: 1,
+  arrowManDays: 0.05,
+  bowAheadDays: 365,
+  reserveQuivers: 1,
+} as const;

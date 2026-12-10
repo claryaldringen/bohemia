@@ -151,6 +151,7 @@ import type {
 } from '../types';
 import { copyGrid } from '../placement/square-grid';
 import { jewelleryMaterialG, jewelleryOf } from '../trade/jewellery';
+import { bowyerTargets, type BowyerTargets } from '../crafts/bowyer';
 import { placerLeftG, placerWorthPanning } from '../crafts/gold-crafts';
 import { JEWELLER, PANNING } from '../rules/rules-gold';
 import { goldPlacers } from './premium-effects';
@@ -297,6 +298,17 @@ export interface KilnSummary {
   startDay?: number;
 }
 
+/** Lukař v panelu dílny (archery.md – Lukař). */
+export interface BowyerSummary {
+  /** Kolik luků a šípů ves ještě chce (potřeba mínus zásoba). */
+  wanted: BowyerTargets;
+  /** Luky a šípy v zásobě vsi (kusy). */
+  bows: number;
+  arrows: number;
+  /** Hroty na šípy v dílně (kusy). */
+  arrowheads: number;
+}
+
 /** Řemeslná dílna pro panel výběru (crafts.md – Co hráč vidí). */
 export interface WorkshopSummary {
   dwellingId: number;
@@ -324,6 +336,11 @@ export interface WorkshopSummary {
    * ostatní dílny null.
    */
   gold: GoldWorkshopSummary | null;
+  /**
+   * Lukař (archery.md – Lukař, Co hráč vidí): co ves ještě chce (`bowyerTargets`), luky a šípy
+   * v zásobě vsi a hroty v dílně; ostatní dílny null.
+   */
+  bowyer: BowyerSummary | null;
   /**
    * Uhlíř: jeho milíře (crafts.md – Milíř u skácených buků, Rovnováha uhlíř – kovář) v pořadí, jak
    * je začal; ostatní dílny prázdné.
@@ -1189,6 +1206,15 @@ function craftsSummary(
               ? potterClaySummary(d, haulCartsToday(state, day, false) > 0)
               : null,
           gold: goldWorkshopSummary(state, workshop, landscape),
+          bowyer:
+            workshop.craft === 'bowyer'
+              ? {
+                  wanted: bowyerTargets(state, day),
+                  bows: state.arms?.bows ?? 0,
+                  arrows: state.arms?.arrows ?? 0,
+                  arrowheads: state.crafts?.arrowheads ?? 0,
+                }
+              : null,
           kilns: workshopKilns(workshop).map((k) => kilnSummary(d, k)),
           toPlant: workshop.toPlant?.length ?? 0,
           skill: craftSkillSummary(state, d.id, day),

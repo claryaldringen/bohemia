@@ -179,6 +179,7 @@ const view = (overrides: Partial<VillageView> = {}): VillageView => ({
     panner: workshop(78),
     jeweller: workshop(286),
     minter: workshop(286),
+    bowyer: workshop(286),
     pen: {
       laborManDays: 40,
       perHa: false,

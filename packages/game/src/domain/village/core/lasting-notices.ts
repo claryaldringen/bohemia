@@ -27,6 +27,7 @@ export const LASTING_NOTICES: readonly LastingNotice[] = [
   'no-clay',
   'no-wood',
   'carpenter-no-wood',
+  'bowyer-no-heads',
   'pen-short',
   'oxen-short',
   'horses-short',
@@ -78,6 +79,8 @@ function workshopNotices(state: VillageState): LastingNotice[] {
     const activity = workshopActivity(d.workshop, occupants(state, d.id).length);
     if (activity === 'no-charcoal' || activity === 'no-ore' || activity === 'no-clay') {
       out.add(activity);
+    } else if (activity === 'no-heads') {
+      out.add('bowyer-no-heads');
     } else if (activity === 'no-wood') {
       out.add(d.workshop.craft === 'carpenter' ? 'carpenter-no-wood' : 'no-wood');
     }

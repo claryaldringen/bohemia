@@ -576,6 +576,7 @@ describe('souhrn řemesel pro panel (crafts.md – Co hráč vidí)', () => {
         carpenter: null,
         // kovárna není dílna zlata (gold.md – Pravidla 1, 4 a 5)
         gold: null,
+        bowyer: null,
       },
     ]);
     expect(crafts.carts).toEqual([]);

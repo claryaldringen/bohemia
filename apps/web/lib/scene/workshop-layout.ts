@@ -32,6 +32,8 @@ export const CRAFT_MODEL: Readonly<Record<Craft, WorkshopModel>> = {
   panner: 'uhlir',
   jeweller: 'kovar',
   minter: 'kovar',
+  // archery.md – Lukař: vlastní model dílny přibude v plánu luku – Úloha 14, zatím jako tesař
+  bowyer: 'tesar',
 };
 
 /** Model přístřešku nadzemní dílny (workshops.md – Ve scéně): „pristresek-<model dílny>“. */

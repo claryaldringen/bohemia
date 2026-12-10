@@ -505,3 +505,30 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     a překování.
   - **Dokumentace:** crafts.md – Kovář – houba, hřivny a vybavení; trade.md – Hřivny místo nástrojů;
     production-chains.md – Kovář (Jak to běží); rešerše – Kovář.
+
+- **Lukař** ([archery.md](../design/archery.md) – Pravidla 6, plán luku – Úloha 8; čísla `BOWYER`
+  v `rules/rules-crafts.ts`): řemeslo `bowyer` (`crafts/bowyer.ts`), dílna jako tesař – `CRAFT_BASE`
+  polozemnice, `WORKSHOP_PORCH_M` 3,2 m, cena jako ostatní dílny (`workshopBuildCost`), nadzemní
+  od 750/800; v `CRAFTS` na konci. **Správce ji nestaví** (`STEWARD_CRAFTS` beze změny,
+  `workshopValue` 0). Učení řemesla, výkon a praxe syna od 10 let jdou obecně přes
+  `workshopSkill` / `gainPractice`.
+  - **Kdo je střelec:** `isVillageArcher` (`people/archers.ts`) = muž rodu od 14 let, nebo muž
+    domácnosti dílny lukaře, který dělá řemeslo (`isBowyerHand` přes `craftHands`, ne žena),
+    od 14 let; luk dostanou ráno ze zásoby (`bowsDay`).
+  - **Co se vyrábí:** `bowyerTargets(state, day)` – luky = střelci bez luku + chlapci rodu
+    a dílny, kterým do `BOWYER.bowAheadDays` (365) dní bude 14, − `arms.bows`; šípy = chybějící
+    šípy v toulcích + `BOWYER.reserveQuivers` toulec na střelce − `arms.arrows`.
+  - **Den:** `workBowyer` – práce dne (`labor.craft × labor.skill`) napřed na všechny chybějící
+    luky (1 čd), pak na šípy (0,05 čd, jen s hrotem z `CraftStocks.arrowheads`); rozdělaný kus drží
+    `Workshop.bowyerWork` (nejde na šípy, dokud nejsou luky). Bez hrotů jen luky, pak `no-heads`.
+    Hotové jde do `arms` (zásoba vsi). Zakázky jiných vsí a hroty od kováře přibudou s úlohami
+    9 a 11 plánu.
+  - **Odpočinek a výcvik:** `restingCrafters` – nic k výrobě = `training` (mimo žňový den a okno
+    setí, kdy `resting` a lukař pracuje se vsí jako řemeslníci na žních); chybí hroty a není co
+    dělat = `no-heads` (pracuje se vsí). V `dayPeople` (`simulate-work-people.ts`) zůstává
+    `training` mezi `craftHouseholds` – jeho práce do práce vsi nejde (výcvik luku samotný a
+    dovednost `bowSkill` přijde v úloze 10 plánu).
+  - **Pohled a kronika:** `WorkshopSummary.bowyer` (`BowyerSummary` – co ves ještě chce, zásoba
+    luků a šípů, hroty), trvalý stav `bowyer-no-heads` („Lukař čeká na hroty“), zpráva o vsi
+    (`REPORT_CRAFTS`) zná lukaře. Web zatím jen názvy a dočasné ikony a model jako tesař (ikony
+    a panel Úloha 13, model Úloha 14).

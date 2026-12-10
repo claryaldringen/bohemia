@@ -78,6 +78,7 @@ const CRAFT_FORMS: Record<Craft, { wife: string; son: string; daughter: string }
   panner: { wife: 'Rýžovníkova žena', son: 'Rýžovníkův syn', daughter: 'Rýžovníkova dcera' },
   jeweller: { wife: 'Šperkařova žena', son: 'Šperkařův syn', daughter: 'Šperkařova dcera' },
   minter: { wife: 'Mincířova žena', son: 'Mincířův syn', daughter: 'Mincířova dcera' },
+  bowyer: { wife: 'Lukařova žena', son: 'Lukařův syn', daughter: 'Lukařova dcera' },
 };
 
 /** Mistr huti a kněz ve 2. pádě (žena kameníka, syn kněze) – názvy oborů ze `MASON_CRAFT_LABELS`. */
@@ -139,6 +140,10 @@ export const ROLE_NAMES: Record<PersonRole, string> = {
   'minter-wife': CRAFT_FORMS.minter.wife,
   'minter-son': CRAFT_FORMS.minter.son,
   'minter-daughter': CRAFT_FORMS.minter.daughter,
+  bowyer: CRAFT_NAMES.bowyer,
+  'bowyer-wife': CRAFT_FORMS.bowyer.wife,
+  'bowyer-son': CRAFT_FORMS.bowyer.son,
+  'bowyer-daughter': CRAFT_FORMS.bowyer.daughter,
   builder: MASON_CRAFT_LABELS.builder.name,
   'builder-wife': MASTER_FORMS.builder.wife,
   'builder-son': MASTER_FORMS.builder.son,

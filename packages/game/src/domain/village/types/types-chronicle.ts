@@ -161,6 +161,8 @@ export type LastingNotice =
   | 'no-clay'
   | 'no-wood'
   | 'carpenter-no-wood'
+  /** Lukař čeká na hroty od kováře (archery.md – Lukař, bod 8). */
+  | 'bowyer-no-heads'
   | 'pen-short'
   | 'oxen-short'
   | 'horses-short'

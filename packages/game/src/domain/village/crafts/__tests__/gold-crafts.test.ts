@@ -103,12 +103,15 @@ describe('dílny zlata – cena a výčty', () => {
       'jeweller',
       'minter',
       'carpenter',
+      // lukař (archery.md – Lukař) je na konci
+      'bowyer',
     ]);
     expect(CRAFTS.filter((c) => !GOLD_CRAFTS.includes(c))).toEqual([
       'burner',
       'potter',
       'smith',
       'carpenter',
+      'bowyer',
     ]);
   });
 });

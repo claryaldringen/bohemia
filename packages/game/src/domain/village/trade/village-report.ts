@@ -7,7 +7,7 @@ import { nextScheduledMerchants } from './merchants';
 import type { Craft, VillageReport, VillageState } from '../types';
 
 /** Řemesla ve zprávě v pevném pořadí. */
-const REPORT_CRAFTS: readonly Craft[] = ['potter', 'smith', 'burner', 'carpenter'];
+const REPORT_CRAFTS: readonly Craft[] = ['potter', 'smith', 'burner', 'carpenter', 'bowyer'];
 
 /** Na násobek `MARKET.report.round`, nejméně `round`, je-li n ≥ 1; 0 → 0. */
 export function roughCount(n: number): number {

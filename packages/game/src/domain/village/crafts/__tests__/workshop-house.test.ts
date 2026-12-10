@@ -116,8 +116,9 @@ describe('ceny nadzemní dílny (workshops.md – Rozhodnutí 2)', () => {
       panner: 2,
       jeweller: 3.2,
       minter: 3.2,
+      bowyer: 3.2,
     });
-    expect(CRAFTS).toHaveLength(7);
+    expect(CRAFTS).toHaveLength(8);
   });
 });
 

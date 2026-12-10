@@ -52,6 +52,7 @@ export const ENOUGH: Record<Craft, string> = {
   panner: 'Zlata',
   jeweller: 'Šperků',
   minter: 'Mincí',
+  bowyer: 'Luků a šípů',
 };
 
 export function activityLook(workshop: SelectionWorkshop): {
@@ -151,6 +152,9 @@ export function activityLook(workshop: SelectionWorkshop): {
       value: formatDecimal(workshop.iron?.barsKg ?? 0, 1),
     },
     'no-charcoal': { icon: 'charcoal', name: 'Čeká na uhlí – zatím pomáhá vsi', value: '0' },
+    // lukař (archery.md – Lukař, bod 8 a 11); ikony luku a hrotů přibudou v plánu luku – Úloha 13
+    'no-heads': { icon: 'iron-bars', name: 'Čeká na hroty – zatím pomáhá vsi', value: '0' },
+    training: { icon: 'labor', name: 'Cvičí luk', value: '–' },
     // plán 6: rýžovník nemá náplav, šperkař a mincíř zlato
     'no-placer': {
       icon: 'gold',
@@ -497,6 +501,7 @@ export const CRAFTSMAN: Record<Craft, string> = {
   panner: 'rýžovník',
   jeweller: 'šperkař',
   minter: 'mincíř',
+  bowyer: 'lukař',
 };
 
 /** Roky praxe česky – „1,4 roku“, „5 let“. */

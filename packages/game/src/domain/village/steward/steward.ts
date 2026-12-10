@@ -864,6 +864,8 @@ export function workshopValue(
     case 'panner':
     case 'jeweller':
     case 'minter':
+    // dílnu lukaře správce nestaví (archery.md – Rozhodnutí 17)
+    case 'bowyer':
       return 0;
   }
 }

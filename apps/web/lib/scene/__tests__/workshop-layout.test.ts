@@ -46,6 +46,7 @@ describe('dílny ve scéně (crafts.md)', () => {
       panner: 'uhlir',
       jeweller: 'kovar',
       minter: 'kovar',
+      bowyer: 'tesar',
     });
     for (const model of Object.values(CRAFT_MODEL)) {
       expect(CONSTRUCTION_PHASES[model].length).toBeGreaterThan(0);

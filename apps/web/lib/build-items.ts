@@ -636,6 +636,8 @@ const WORKSHOP_ICONS: Readonly<Record<Craft, string>> = {
   panner: 'ryzovnik',
   jeweller: 'sperkar',
   minter: 'mincovna',
+  // ikona lukaře přibude s ikonami luku (plán luku – Úloha 13), zatím jako tesař
+  bowyer: 'tesar',
 };
 
 const workshop = (

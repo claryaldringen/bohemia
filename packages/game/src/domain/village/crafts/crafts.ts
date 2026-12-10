@@ -61,8 +61,10 @@ import type {
   WorkshopFelling,
 } from '../types';
 import { harvestHandsDay } from '../fields/harvest-hands';
+import { lordSowingShare } from '../fields/sowing';
 import { orderTargets } from '../trade/craft-orders';
 import { jewelleryMaterialG } from '../trade/jewellery';
+import { bowyerTargets, workBowyer } from './bowyer';
 import { GOLD } from '../rules/rules-gold';
 import {
   basketManDaysPerKg,
@@ -157,6 +159,7 @@ export const CRAFT_NAMES: Readonly<Record<Craft, string>> = {
   panner: 'Rýžovník',
   jeweller: 'Šperkař',
   minter: 'Mincíř',
+  bowyer: 'Lukař',
 };
 
 /** Zásoby výrobků řemeslníků (vsi uložené před řemesly 0). */
@@ -585,6 +588,19 @@ export function restingCrafters(
   // mincíř (gold.md – Pravidla 3; Mince 2,4 g, bod 5): méně zlata než na minci – `no-gold`
   for (const d of occupiedWorkshops(state, 'minter')) {
     if ((state.gold ?? 0) + EPSILON < GOLD.coinGrams) resting.set(d.id, 'no-gold');
+  }
+  // lukař (archery.md – Lukař, bod 8 a 11): nic k výrobě = cvičí luk (`training` – jeho práce
+  // do práce vsi nejde, viz `dayPeople`), mimo žně a okna setí, kdy jde na pole i rod; bez hrotů
+  // a bez luků k dělání `no-heads` a pracuje se vsí
+  const bowyers = occupiedWorkshops(state, 'bowyer');
+  if (bowyers.length > 0) {
+    const need = bowyerTargets(state, day);
+    const heads = stocks.arrowheads ?? 0;
+    const onField = harvestHandsDay(state, day) || lordSowingShare(state.season, day) > 0;
+    for (const d of bowyers) {
+      if (need.bows <= 0 && need.arrows <= 0) resting.set(d.id, onField ? 'resting' : 'training');
+      else if (need.bows <= 0 && heads < 1) resting.set(d.id, 'no-heads');
+    }
   }
   for (const d of occupiedWorkshops(state, 'potter')) {
     const workshop = d.workshop!;
@@ -1475,6 +1491,21 @@ export function workCrafts(
         workshop.craft === 'jeweller'
           ? workJeweller(state, labor).activity
           : workMinter(state, labor, day).activity;
+      workshop.activity = activity;
+      days.push({
+        dwellingId: dwelling.id,
+        craft: workshop.craft,
+        domestic: labor.dailyMin,
+        felling: 0,
+        fellingTrees: [],
+        making: activity === 'producing' ? labor.craft : 0,
+        producedKg: 0,
+      });
+      continue;
+    }
+    if (workshop.craft === 'bowyer') {
+      // lukař (archery.md – Lukař) – nikdy větev hrnčíře
+      const activity = workBowyer(state, day, dwelling, labor);
       workshop.activity = activity;
       days.push({
         dwellingId: dwelling.id,

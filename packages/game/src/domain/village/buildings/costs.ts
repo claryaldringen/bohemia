@@ -130,6 +130,7 @@ export const BUILD_COSTS: Record<BuildKind, BuildCost> = {
   panner: workshopBuildCost('panner'),
   jeweller: workshopBuildCost('jeweller'),
   minter: workshopBuildCost('minter'),
+  bowyer: workshopBuildCost('bowyer'),
   field: { laborManDays: foundingCostPerHa('meadow', NO_CRAFTS.tools), perHa: true, upfront: {} },
   cemetery: { laborManDays: CEMETERY.costPerSquare, perHa: false, perSquare: true, upfront: {} },
   orchard: { laborManDays: ORCHARD.plantingPerHa, perHa: true, upfront: {} },

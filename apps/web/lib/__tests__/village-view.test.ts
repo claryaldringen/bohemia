@@ -887,6 +887,29 @@ describe('buildVillageView', () => {
           },
         },
       },
+      // lukař – polozemnice s přístřeškem jako tesař (archery.md – Lukař)
+      bowyer: {
+        laborManDays: 286,
+        perHa: false,
+        perSquare: false,
+        upfront: [{ resource: 'wood', amount: 23, missing: 23 }],
+        blocked: null,
+        affordable: false,
+        variants: {
+          vypleteny: {
+            laborManDays: 326,
+            upfront: [{ resource: 'wood', amount: 19, missing: 19 }],
+            blocked: 'Zatím neznámé',
+            affordable: false,
+          },
+          srub: {
+            laborManDays: 366,
+            upfront: [{ resource: 'wood', amount: 33, missing: 33 }],
+            blocked: 'Zatím neznámé',
+            affordable: false,
+          },
+        },
+      },
       // ohrada s přístřeškem (oxen.md) – 40 čd a 6 stromů předem, osadníci ne
       pen: {
         laborManDays: 40,

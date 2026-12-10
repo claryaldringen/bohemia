@@ -2,6 +2,7 @@ import { WAR } from '../../war/rules-war';
 import { cloneState } from '../core/clone';
 import { AGE } from '../rules';
 import type { Person, VillageState } from '../types';
+import { craftHands } from '../crafts/craft-hands';
 import { isLineMan } from './dynasty';
 import { ageYears, isAway } from './people';
 
@@ -14,12 +15,30 @@ import { ageYears, isAway } from './people';
 const FULL = WAR.archery.quiver;
 
 /**
- * Střelec vsi (archery.md – Pravidla 6.16): muž rodu od 14 let. Dílna lukaře a její muži se přidají
- * s řemeslem lukaře (plán luku – Úloha 8). Ostatní vesničané luk nemají, ani když ho ves má.
+ * Střelec vsi (archery.md – Pravidla 6.16): muž rodu od 14 let, nebo muž domácnosti dílny lukaře,
+ * který dělá řemeslo (`craftHands`), od 14 let. Ostatní vesničané luk nemají, ani když ho ves má.
  */
 export function isVillageArcher(state: VillageState, person: Person, day: number): boolean {
-  void state;
-  return isLineMan(person) && ageYears(person.bornDay, day) >= AGE.adult;
+  if (isLineMan(person) && ageYears(person.bornDay, day) >= AGE.adult) return true;
+  return isBowyerHand(state, person, day);
+}
+
+/**
+ * Muž domácnosti dílny lukaře, který dělá řemeslo (`craftHands` – ne žena), od 14 let; s `young`
+ * i mladší (chlapec, který se v dílně učí – `bowyerTargets` mu chystá luk předem).
+ */
+export function isBowyerHand(
+  state: VillageState,
+  person: Person,
+  day: number,
+  young = false,
+): boolean {
+  if (person.sex === 'female') return false;
+  if (!young && ageYears(person.bornDay, day) < AGE.adult) return false;
+  const home = state.dwellings.find((d) => d.id === person.dwellingId);
+  if (home?.workshop?.craft !== 'bowyer') return false;
+  const members = state.people.filter((p) => p.dwellingId === home.id);
+  return craftHands(members, day).some((p) => p.id === person.id);
 }
 
 /** Zásoba vsi (zapíše prázdnou, chybí-li). */

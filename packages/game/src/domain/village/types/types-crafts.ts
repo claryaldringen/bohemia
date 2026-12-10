@@ -9,7 +9,16 @@ import type { Direction8 } from './types-state';
  * Řemeslo dílny (crafts.md): hrnčíř, kovář, uhlíř, tesař (wagons.md – Tesař); dílny zlata (plán 6):
  * rýžovník, šperkař a mincíř.
  */
-export type Craft = 'potter' | 'smith' | 'burner' | 'carpenter' | 'panner' | 'jeweller' | 'minter';
+export type Craft =
+  | 'potter'
+  | 'smith'
+  | 'burner'
+  | 'carpenter'
+  | 'panner'
+  | 'jeweller'
+  | 'minter'
+  /** Lukař (archery.md – Lukař): dělá luky a šípy a cvičí luk. */
+  | 'bowyer';
 /**
  * Co dílna dělala poslední odsimulovaný den (crafts.md – Co hráč vidí): vyrábí, kácí dřevo na
  * uhlí nebo palivo, čeká na uhlí (kovář), čeká na dřevo (uhlíř a hrnčíř – není co kácet), nemá
@@ -49,6 +58,10 @@ export type WorkshopActivity =
   /** Hrnčíř nemá hlínu a není kde ji kopat (crafts.md – Hlína hrnčíře). */
   | 'no-clay'
   | 'no-wood'
+  /** Lukař nemá hroty od kováře – dělá jen luky (archery.md – Lukař, bod 8). */
+  | 'no-heads'
+  /** Lukař s plnou zásobou cvičí luk (archery.md – Lukař, bod 11). */
+  | 'training'
   | 'idle'
   | 'empty'
   /**
@@ -355,6 +368,11 @@ export interface Workshop {
    * jako vyučená.
    */
   skillTracked?: true;
+  /**
+   * Lukař (archery.md – Lukař, Výroba): rozdělaná práce na dalším luku nebo šípu (člověkodny) –
+   * den práce nemusí dát celý kus. Chybí = 0.
+   */
+  bowyerWork?: number;
 }
 /**
  * Kam jde tesař pro kování (wagons.md – Kování vozů): k sousedovi za krajem mapy (směr, hotová
@@ -498,4 +516,9 @@ export interface CraftStocks {
   cartIronKg?: number;
   /** Dřevěné nářadí od tesaře (wagons.md – Tesař); u vsí uložených dřív chybí (= 0). */
   woodToolsKg?: number;
+  /**
+   * Hroty na šípy v dílně lukaře (ks – archery.md – Hroty): kovář vlastní vsi je kove, nebo je
+   * přinesla výprava z trhu; lukař z nich dělá šípy. Chybí = 0.
+   */
+  arrowheads?: number;
 }
