@@ -1,5 +1,6 @@
 import { deriveSeed } from '../landscape/random';
 import { sightAlarms } from './alarm';
+import { decideBridges } from './alarm-bridge';
 import { applyDefenderAlarm, decideAlarms } from './alarm-steward';
 import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import type { CampaignMember, CampaignTarget } from './campaign-types';
@@ -135,8 +136,8 @@ function threatContext(s: JourneyState, ctx: TickContext): TickContext {
 
 /**
  * Po pohybu taktu (jako `campaignTick`): spatření vsí, posli (pohyb, chycení), rozhodnutí správce
- * a NPC, skupiny uprchlíků (pohyb, dostižení). Bez varování a bez vsi, které skupina škodí, nic
- * dalšího. Skončená výprava nic.
+ * a NPC, správce o sekaném mostu (`decideBridges`), skupiny uprchlíků (pohyb, dostižení). Bez
+ * varování a bez vsi, které skupina škodí, nic dalšího. Skončená výprava nic.
  */
 export function journeyAlarmStep(
   s: JourneyState,
@@ -161,6 +162,8 @@ export function journeyAlarmStep(
   moveMessengers(host, actx, out);
   catchMessengers(host, actx, out);
   decideAlarms(host, tick, actx, out);
+  // správce o mostu, který skupina seká – brání, nebo nechá padnout (plán 2026-12-10-bridge-defence)
+  decideBridges(s, host, tick, actx, out);
   moveFlights(host, actx, out);
   catchFlights(host, actx, out);
   takeBack(s, host, tick, ctx, out);

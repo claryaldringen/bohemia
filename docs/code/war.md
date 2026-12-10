@@ -743,6 +743,11 @@ capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení j
   a posel (hostitel `journeyAlarmHost(s, ves)`; `warSceneView` a `shownBattle` berou `RaidHost`).
   Události ze serveru: změna bodu výpravy (`j`) s políčkem vsi spočte cizímu hráči `war-home`
   (server-events.md – Válka); panel varování obnoví změna vsi (`threat-signal`).
+- **Správce u mostu** (plán 2026-12-10-bridge-defence – Úloha 5) – po `decideAlarms` rozhodne
+  `decideBridges` (`alarm-bridge.ts`) o každém dřevěném mostu varované vsi, který skupina výpravy
+  seká: kdo rozhoduje, určí `deciderOf` jako u vsi; správce most s hodnotou a 1,5× silou brání –
+  předání hráči vsi (`out.adoptions`), záznam `AlarmVillage.bridges` jednou za most. Obránce, které
+  dnes poslal, počítá `alarmTaken` jako odvedené (journey.md – Obrana mostu správcem).
 - **Worker** – `StepJourneysDeps.watchers` (upozornění `army-warned`) a `presence`
   (`answerJourneyPresence`).
 
@@ -881,7 +886,10 @@ Dřívější rozkaz tažení „Zapálit most“ (záměr tažení, modul zapá
 zanikl – Martin 8. 12. 2026: „U mostu ať přesekají pilíře“. Dřevěný most zničí skupina výpravy
 rozkazem Útok na most (journey.md – Útok skupiny na most; `journey-bridge.ts`), ves ho ztratí
 událostí `bridge-cut` (`cutBridge`, `gone: 'cut'`). Starší stav může nést `gone: 'burned'` (scéna –
-ohořelé piloty). Obránce most strhne jen předem příkazem Strhnout, v boji ho brání.
+ohořelé piloty). Obránce most strhne jen předem příkazem Strhnout, v boji ho brání. Bez hráče
+rozhodne správce (groups.md, řádky 36–38; `alarm-bridge.ts` – `decideBridges`, journey.md – Obrana
+mostu správcem): most s hodnotou (útěk či posily přes něj) brání ozbrojenými muži vsi jako skupinou
+hráče vsi, mají-li aspoň 1,5× sílu sekáčů (`stewardDefends`); jinak ho nechá padnout.
 
 ## Prolomení v boji – oheň, sekání, kopání, podkop, zasypání (hradby Ú14)
 
@@ -1632,7 +1640,8 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   2): `alarmTaken(s, ves, den)` vrací i lidi, nesené obilí a sehnané stádo skupin, které odešly v
   den `den` (`carried`; stav vsi ode dne nato odchod zná), a zajatce a odvedené tažení z té vsi
   (`s.captives` bez ohledu na den – jdou s vojskem do konce tažení, ves o nich ví až po zprávě;
-  plán 2026-11-14, Úloha 5b), `withoutTaken` je odečte stejně jako
+  plán 2026-11-14, Úloha 5b) a obránce mostu, které správce poslal v den `den`
+  (`AlarmVillage.bridges[].people` – journey.md, Obrana mostu správcem), `withoutTaken` je odečte stejně jako
   `applyRefugeDepart` (`takeGrain`, `takeHerd` – exportované z `village/fortification/state/refugees.ts`);
   `villageBattle` i `reportRaid` (kořist, odvedení, zajatí) počítají se stavem bez nich. **Prázdná
   ves**: odešli-li všichni, v boji nikdo nestojí a útočník vezme, co zůstalo (zásoby mimo nesené,

@@ -74,6 +74,13 @@ export interface AlarmVillage {
    * spatření (`seenAt.cell` – vesničan vojsko viděl na mapě vsi).
    */
   cell?: GridCell;
+  /**
+   * Rozhodnutí správce o mostech vsi v této výpravě (plán 2026-12-10-bridge-defence – Úloha 5;
+   * `decideBridges` – jednou za most), seřazené podle `bridgeId`: takt rozhodnutí, zda brání,
+   * a s obranou poslaní muži (`people` – id vzestupně; v den rozhodnutí je tažení odvedlo –
+   * `alarmTaken`). Chybí – žádné.
+   */
+  bridges?: { bridgeId: number; tick: number; defend: boolean; people?: number[] }[];
 }
 
 /** Kdo se hýbe po mapách jako skupina vojska: políčko, poloha, zbývající políčka, úsek a cíl. */

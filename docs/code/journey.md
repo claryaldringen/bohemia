@@ -2070,9 +2070,10 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   most nic (doručení podruhé nic). Mřížka pochodu mapy pak most nemá – přes vodu jen brodem.
 - **Varování** – ves, jejíž most skupina seká, ji spatří vždy jako napadenou ves (`threatContext`
   v `journey-alarm.ts` – i bez války; postoj, posel, útěk).
-- **Obrana** – obránce brání most vlastní skupinou (Útok na skupinu u pilíře – boj skupin); bez
-  hráče pošle muže vsi správce jako skupinu hráče vsi – Obrana mostu správcem (rozhodnutí správce
-  přijde s Úlohou 5 plánu `2026-12-10-bridge-defence.md`).
+- **Obrana** – hráč u hry brání most vlastní skupinou (Útok na skupinu u pilíře – boj skupin); bez
+  hráče rozhodne správce (`decideBridges` – groups.md, řádky 36–38): most s hodnotou brání, mají-li
+  ozbrojení muži vsi doma aspoň 1,5× sílu sekáčů – pošle je jako skupinu hráče vsi; jinak most nechá
+  padnout. Obrana mostu správcem.
 - **Hodnota mostu** (`domain/war/bridge-value.ts`; groups.md, řádek 37 a Obrana mostu – rozhodnutí
   plánu 2 a 3) – `bridgeValue` nad mřížkou pochodu mapy vsi, v níž most stojí. `escape`: trasa od
   branky dvorce (`gate`) k okraji mapy ve směru hradiště (`marchPathToEdge`, směr ze znamének
@@ -2086,8 +2087,8 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   řez uprostřed mostu (`bridgeCut` – úsečka kolmá k ose přes šířku mostovky a buňku navíc na každou
   stranu): trasa z břehu na břeh po pásu mostovky řezem projít musí, cesta podél břehu kolem konce
   mostu (buňky pásu na suchém břehu) ho mine – jinak by most dostal hodnotu, přes který nikdo nejde
-  (návrh Clauda; plán chtěl kteroukoli buňku pásu). Zatím ji nic nevolá – rozhodnutí správce přijde
-  s dalšími úlohami plánu `2026-12-10-bridge-defence.md`. Testy `bridge-value.test.ts`.
+  (návrh Clauda; plán chtěl kteroukoli buňku pásu). Volá ji rozhodnutí správce (`decideBridges` –
+  Obrana mostu správcem). Testy `bridge-value.test.ts`.
 - **Testy** – `domain/war/__tests__/journey-bridge.test.ts` (místo u pilíře, sekání a pád jednou,
   válka jednou, délka práce v taktech, kamenný a zaniklý most, napadená skupina neseká, po kouscích
   = vcelku, `cutBridge`, pohled `bridgeCutAt`), `application/__tests__/expedition-bridge.test.ts`
@@ -2358,7 +2359,8 @@ s dalšími úlohami plánu.
   z `alarmOf`, nenačtený – `MissingData`). Domovská ves, mír a ves bez rodu ne – návštěva v míru se
   neohlašuje. Totéž platí pro vsi, které cestou varuje posel.
 - **Takt** (`journeyAlarmStep` po `moveGroups`, jako `campaignTick`): `sightAlarms` →
-  `moveMessengers` → `catchMessengers` → `decideAlarms` → `moveFlights` → `catchFlights`; denně
+  `moveMessengers` → `catchMessengers` → `decideAlarms` → `decideBridges` (správce o mostu – Obrana
+  mostu správcem) → `moveFlights` → `catchFlights`; denně
   `journeyAlarmDay` (`flightFoodDay`), konec výpravy `journeyAlarmEnd` (`recallMessengers`,
   `settleFlights`). Upozornění `army-warned` (`campaignId` = id výpravy) jde přes
   `CampaignWorld.watcherOf` – worker dá výpravě `watchers` jako tažení. Kořist z chycených poslů
@@ -2419,9 +2421,35 @@ s dalšími úlohami plánu.
 
 ## Obrana mostu správcem (plán 2026-12-10-bridge-defence – `domain/war/journey-defence.ts`)
 
-groups.md, řádky 36–38 a 53; Rozhodnutí plánu 6–8. Správce pošle ozbrojené muže vsi bránit dřevěný
-most jako skupinu hráče vsi (Úloha 4 – skupina, předání, návrat; kdy a koho pošle – Úloha 5).
+groups.md, řádky 36–38 a 53; Rozhodnutí plánu 1–9. Správce pošle ozbrojené muže vsi bránit dřevěný
+most jako skupinu hráče vsi (rozhodnutí – `domain/war/alarm-bridge.ts`; skupina, předání a návrat –
+`journey-defence.ts`).
 
+- **Kdy** (`decideBridges` v `journeyAlarmStep` hned po `decideAlarms`) – ves ve varování výpravy
+  útočníka (`warnTick` ≤ takt, ne `alarmEnded`), jejíž stojící dřevěný most (`marchBridgesOf`,
+  `kind: 'wood'`, výprava ho nepřesekala – `bridgeCuts[].fell`) má některá skupina výpravy pod
+  Útokem – i když k pilíři teprve jde. Jednou za výpravu a most: `AlarmVillage.bridges`
+  (`{ bridgeId, tick, defend, people? }`, podle `bridgeId`). Bez živých sekáčů nic.
+- **Kdo rozhoduje** – `deciderOf` jako při varování: hráč – nic se nezapíše (pošle muže sám
+  tlačítkem Útok; až přítomnost propadne nebo vojvoda odejde, rozhodne správce v tom taktu);
+  'ask' – ves se zeptá (`askedTick`, jako `decideDomain`); správce – NPC ves a ves bez hráče
+  (`owner.playerId` null) most nebrání (`defend: false` – nemají skupiny na mapě).
+- **Hodnota** – `bridgeValue` (Útok skupiny na most – Hodnota mostu) nad mřížkou mapy vsi
+  (`gridOf`) a stavem `alarmChoices(...).home`: branka dvorce (`villageGate`; ves bez dvorce –
+  `villageManor` null – bez hodnoty), směr do hradiště `options.route[1]`, vlastní útočiště
+  (`refugeHostOf`) a posily (`CampaignWorld.reinforcementsOf` – nenačtené `MissingData`, svět bez
+  portu prázdný seznam). Bez hodnoty – `defend: false` (most nechá padnout).
+- **Síla** – `stewardDefends` (`WAR.alarm.defendRatio` – 1,5×): sekáči = `bridgeCutters` (živí lidé
+  hostitele `journeyAlarmHost` ze skupin s Útokem na ten most, síla `memberStrength`); obránci =
+  ozbrojení lidé vsi doma (`defenderRoster(home, den)` s `armed`, bez hostů; bez těch, které dnes
+  odvedl útěk, posel či jiná obrana mostu – `alarmTaken`, a bez obránců v boji nájezdu výpravy na
+  tu ves – `raidDefenders`). Slabší, nebo doma nikdo ozbrojený (ves utíká celá) – `defend: false`.
+- **Předání** (`defenceAdoption`) – obrana: `out.adoptions` hráči vsi, právě ti obránci, jejichž
+  sílu správce měřil (`recruitOf`, bez `foodKg`), stojí u branky dvorce s Útokem na skupinu sekáčů
+  s nejvíc živými lidmi (shoda – menší id; `PartyTarget` výpravy útočníka, `villageId` = její
+  domov); záznam `defend: true` s `people`. V den rozhodnutí je `alarmTaken` počítá jako odvedené
+  (útěk, posel, nájezd ani druhý most je nevezmou podruhé), ode dne nato je ves zná z
+  `defence-joined`.
 - **Předání** – `UnitAdoption` hráči vsi s `then` `AdoptDefendBridge` (`campaign-types.ts`):
   `kind: 'attack'`, `target` – skupina sekáčů (`PartyTarget`), `defends` – ves, most a `threat`
   (rod útočníka); lidé nesou klíč předání `AdoptedPerson.defence` (`adoptId` –
@@ -2443,6 +2471,13 @@ most jako skupinu hráče vsi (Úloha 4 – skupina, předání, návrat; kdy a 
 - **Hráč převezme** – Jdi, Přes okraj, Domů (`orderParty`), Útok (`aimAt`) i Stráž (`setPatrol`)
   smažou `defends`; návrat domů (`turnHome`) taky. Skupina je obyčejná skupina hráče (pohled
   `PartyView.attack`, `controllable`, čekání neběží).
+- **Testy rozhodnutí** – `domain/war/__tests__/alarm-bridge.test.ts` (les za mostem → předání,
+  obránci v `alarmTaken` jen ten den, bez hodnoty, posily za mostem a z našeho břehu, posily
+  nenačtené – takt čeká, slabší a přesně 1,5×, ves utíká celá, NPC ves a ves bez hráče, kamenný
+  a přeseknutý most, hráč u hry a odchod hráče, jednou – vcelku = po 1 / 7 / 40 taktech, dva mosty
+  – muži jen k prvnímu, `bridgeCutters`, `raidDefenders`), `application/__tests__/
+step-journeys-bridge-defence.test.ts` (worker: nová výprava hráče vsi s obránci, `defence-joined`,
+  další kola nic nezdvojí, posily z portu).
 - **Testy** – `domain/war/__tests__/journey-defence.test.ts` (`defence-joined` jednou, boj se sekáči,
   odchod sekáčů a návrat druhý den, nepřítel na mapě posouvá den, rozkaz hráče převezme, záměr
   do běžící výpravy, vcelku = po 1 / 7 / 40 taktech), `journey-adopt.test.ts` (předání s Útokem),

@@ -70,7 +70,8 @@ export function messengerBackTick(m: AlarmMessenger): number {
  * `refuge-depart` přistane na týž den; stav vsi ode dne nato ho už zná), a zajatí a odvedení
  * tažení z té vsi (`s.captives` – plán 2026-11-14, Úloha 5b: zajatý vojvoda není doma hned
  * v taktu zajetí, ne až po zprávě do vsi den nato; s vojskem jdou do konce tažení, proto bez
- * ohledu na den).
+ * ohledu na den) a obránci mostu, které správce poslal v den `day` (`AlarmVillage.bridges` – plán
+ * 2026-12-10-bridge-defence, Úloha 5; ode dne nato je ves zná z `defence-joined`).
  */
 export function alarmTaken(
   s: RaidHost,
@@ -96,6 +97,12 @@ export function alarmTaken(
     for (const sp of SPECIES) herd[sp] += carried.herd[sp];
   }
   for (const c of s.captives) if (c.villageId === villageId) people.add(c.personId);
+  // obránci mostu, které správce dnes poslal (plán 2026-12-10-bridge-defence – Úloha 5): ves se to
+  // dozví z `defence-joined` výpravy svého hráče – do té doby by je odvedl útěk či nájezd podruhé
+  for (const b of alarmVillage(s, villageId)?.bridges ?? []) {
+    if (b.people === undefined || dayOfTick(b.tick, clock) !== day) continue;
+    for (const id of b.people) people.add(id);
+  }
   return { people, foodKg, herd };
 }
 
