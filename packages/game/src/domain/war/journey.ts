@@ -985,7 +985,7 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
       villageId: home,
       day,
       ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
-      body: { kind: 'cart-won', kinds: carts.won },
+      body: { kind: 'cart-won', kinds: carts.won, builtDays: carts.wonBuiltDays },
     });
   }
   // zprávy výpravy domů s lidmi (news.md – Pravidla 1: i návrat je cesta ze vsi do vsi)

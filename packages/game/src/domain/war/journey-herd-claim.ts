@@ -3,7 +3,7 @@ import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { groupPosAt } from './journey';
 import { herdOf, isStray, takeHerd } from './journey-animals';
 import { takeCarts } from './journey-carts';
-import { cartOnly } from './journey-cart-stand';
+import { cartOnly, unyoked } from './journey-cart-stand';
 import type {
   HerdClaim,
   JourneyGroup,
@@ -42,7 +42,7 @@ const herds = (m: JourneyMember): boolean => m.status === 'active' && m.captive 
  * nebo po `HERDS.strayHomeDays` jde do své vsi (`animalsTick`) –, nebo vůz bez vozky (`cartOnly`).
  */
 function strayOutside(s: JourneyState, g: JourneyGroup): boolean {
-  return g.inside === undefined && (isStray(s, g) || cartOnly(s, g));
+  return g.inside === undefined && (isStray(s, g) || (cartOnly(s, g) && !unyoked(s, g)));
 }
 
 /** Počet vozů bez vozky hloučku `g` (`StrayHerd.carts`); bez vozů nic. */
@@ -203,6 +203,7 @@ export function giveHerd(s: JourneyState, claim: HerdClaim, tick: number, out: T
             carts: taken.map((c) => ({
               kind: c.kind,
               foodKg: c.foodKg,
+              ...(c.builtDay === undefined ? {} : { builtDay: c.builtDay }),
               ...(c.lootKg === undefined ? {} : { lootKg: c.lootKg }),
             })),
           }

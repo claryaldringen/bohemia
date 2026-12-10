@@ -3066,10 +3066,19 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   Les nemá mez.
 - **Vozy u lesa** (groups.md – doplnění 10. 12. 2026 – `journey-cart-stand.ts`) – hlouček s vozy
   (`cartGridOf` je k hustému lesu nepustí – dojde na nejbližší místo mimo les) po dojití do
-  `enterForest` nejdřív zavolá `leaveCartsAtForest`: každý živý vlastní člověk a nezraněný si z vozů
-  vezme jídlo a kořist do `roomOf` (nosnost `WAR.carryKg.man`), zbytek zůstane na voze; vozy přejdou
-  do nové skupiny bez lidí (vlastní skupina `JourneyParty`, `cartDoor` = dveře lesa), lidé
-  (a stádo) jdou po svých k nejbližším dveřím (`forestDoorFor`, `entering` znovu) a vejdou jako vždy.
+  `enterForest` nejdřív zavolá `leaveCartsAtForest`: vozy přejdou do nové skupiny bez lidí (vlastní
+  skupina `JourneyParty`, `cartDoor` = dveře lesa, `haul`), spřežení se vypřáhne (`JourneyCart.unyoked`
+  – ne kusy dobytka, ves o voly ví přes vůz, takže se nezdvojí), lidé (a stádo) jdou po svých
+  k nejbližším dveřím (`forestDoorFor`, `entering` znovu). U dveří `enterForest` zavolá `haulAtDoor`:
+  lidé vůz vynášejí – každý nezraněný člověk 25 kg (`WAR.carryKg.man`, jídlo pak kořist) na cestu,
+  první donesli cestou ke dveřím, každá další trvá chůzi od dveří k vozu a zpět (`marchSpeed` pěšky,
+  `haul.nextTick`), cest tolik, než je vůz prázdný; vynesené patří lidem (`foodKg`, `lootKg`, jedí
+  z něj). Dokud se nosí, hlouček stojí venku u dveří (`entering` se nastaví znovu v každém taktu,
+  `arrivedTick` null – nečeká, nejde domů) – vidět a napadnutelný; boj (`engaged`, `attack`) nebo
+  rozkaz (smaže `entering` – `claimStandingCarts` pak smaže `haul`) vynášení přeruší, zbytek zůstane
+  na voze. **Scéna vynášení je zjednodušená:** hlouček celou dobu stojí u dveří, chůzi mezi vozem
+  a dveřmi nekreslí. Vypřažený vůz cizí výprava neodvede (`unyoked` v `strayOutside`); vlastní lidé
+  ho po výstupu z lesa zapřáhnou (`claimStandingCarts` smaže `unyoked`).
   Vůz bez vozky (`cartOnly`) je `herdOnly` – nevidí, nevaruje, nepobývá, skupina nečeká
   (`herdParty`), `afterLosses` ho nezahodí; domů nejde. `claimStandingCarts` (po `claimStrayHerds`)
   ho dá nejbližšímu vlastnímu hloučku, který stojí venku s živým člověkem (ne zajatcem) do
@@ -3315,7 +3324,7 @@ claim.tick)` v `journey.ts`, stejně jako `groupSetOut` pro scénu: zpět po sou
   bez lidí (`standGroup` – vůz bez vozky na místě předání). Odvedený vůz je `JourneyCart.won` se
   záporným číslem ve výpravě (patří žádné vsi): jídlo a kořist domů jako u vlastních vozů
   (`bringFoodHome`, `lootHome`), vůz samotný doma ohlásí událost `cart-won { kinds }` – ves ho dostane
-  (`addCart`, jako nový ke dni události; návrh Clauda) a vůz do `away-ends.cartIds` nejde.
+  (`addCart` se stářím `builtDays` z `JourneyCart.builtDay` – vůz se odvedením neomladí, oprava 10. 12. 2026; starší událost bez `builtDays` – jako nový) a vůz do `away-ends.cartIds` nejde.
   Odvedený vůz lze odvést znovu (druhá výprava dostane `cart-won`, ves `cart-lost` nedostane).
   Test `war/__tests__/journey-cart-claim.test.ts`.
 - **Testy** – `war/__tests__/journey-herd-claim.test.ts` (fakta, nárok → předání → kusy v hloučku

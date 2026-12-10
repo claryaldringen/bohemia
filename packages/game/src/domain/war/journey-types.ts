@@ -227,6 +227,12 @@ export interface JourneyGroup extends CampaignGroup {
    * kteří z lesa vyjdou, vůz vezmou, i když stojí dál než `HERDS.herderM`). Chybí – jiný hlouček.
    */
   cartDoor?: Pos;
+  /**
+   * Lidé vozy u lesa vynášejí (`haulAtDoor`; groups.md, doplnění 10. 12. 2026 – Vynášení): `by` je
+   * hlouček, který nosí, `nextTick` takt, kdy donese další cestu (null – první cesta ještě nedošla ke
+   * dveřím). Chybí – nikdo nenosí.
+   */
+  haul?: { by: number; nextTick: number | null };
 }
 
 /**
@@ -1148,6 +1154,13 @@ export interface JourneyCart {
   foodKg: number;
   /** Uloupené jídlo na voze (kg; Úloha B4) – do nosnosti `CARTS.loadKg` spolu s `foodKg`. */
   lootKg?: number;
+  /** Den dostavění vozu (`Cart.builtDay`) – vůz nese stáří, i když ho odvede cizí výprava. */
+  builtDay?: number;
+  /**
+   * Spřežení je vypřažené a odvedené do lesa s lidmi (`leaveCartsAtForest`): vůz bez tažných zvířat
+   * nikdo cizí neodtáhne, vlastní lidé ho po výstupu z lesa znovu zapřáhnou (`claimStandingCarts`).
+   */
+  unyoked?: true;
   /**
    * Vůz odvedený cizí výpravě (`giveHerd` – groups.md, Doplnění 10. 12. 2026): `cartId` je jen číslo
    * ve výpravě (záporné), vůz nepatří žádné vsi výpravy – doma se z něj stane kořist (`cart-won`).

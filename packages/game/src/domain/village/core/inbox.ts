@@ -450,9 +450,10 @@ export type VillageEventBody =
   | { kind: 'cart-lost'; refId: string; cartIds: number[] }
   /**
    * Výprava přivedla domů cizí vozy (kořist – `cart-lost` jiné vsi; návrh Clauda 10. 12. 2026): ves
-   * dostane vozy druhů `kinds` (`addCart`, jako nové ke dni události).
+   * dostane vozy druhů `kinds` (`addCart`) se stářím `builtDays` (den dostavění – vůz se odvedením
+   * neomladí; chybí-li, jako nový ke dni události).
    */
-  | { kind: 'cart-won'; kinds: CartKind[] }
+  | { kind: 'cart-won'; kinds: CartKind[]; builtDays?: number[] }
   /**
    * Uprchlíci se vrátili domů (domov) se zbylými zásobami a stádem z hradiště (`leaveRefuge`);
    * z lesa jen s tím, co ukryli (`refuge.hidden`).
@@ -806,7 +807,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       if (state.carts.length === 0) delete state.carts;
       return [];
     case 'cart-won':
-      for (const kind of body.kinds) addCart(state, kind, day);
+      body.kinds.forEach((kind, i) => addCart(state, kind, body.builtDays?.[i] ?? day));
       return [];
     case 'refuge-back':
       return outsideIfClosed(state, day, () => applyRefugeBack(state, day, body));

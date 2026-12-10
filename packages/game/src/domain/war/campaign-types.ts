@@ -215,6 +215,8 @@ export interface AdoptedCart {
   kind: CartKind;
   foodKg: number;
   lootKg?: number;
+  /** Den dostavění vozu (`JourneyCart.builtDay`). */
+  builtDay?: number;
 }
 
 /**

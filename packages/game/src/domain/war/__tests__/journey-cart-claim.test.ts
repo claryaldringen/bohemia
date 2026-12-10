@@ -123,7 +123,9 @@ function cartLeft(): JourneyState {
   field.nextId += 2;
   field.parties.push({ id: stand.party, phase: 'out', arrivedTick: field.tick });
   field.groups.push(stand);
-  field.carts = [{ cartId: 7, kind: 'two-wheel', group: stand.id, foodKg: 30, lootKg: 5 }];
+  field.carts = [
+    { cartId: 7, kind: 'two-wheel', group: stand.id, foodKg: 30, lootKg: 5, builtDay: 40 },
+  ];
   const home = intent(field.tick + 1, 1, 'p1', {
     kind: 'order',
     order: { kind: 'home' },
@@ -195,7 +197,7 @@ describe('Cizí vůz bez vozky (groups.md – Doplnění 10. 12. 2026)', () => {
           pos: FIELD,
           people: [],
           animals: [],
-          carts: [{ kind: 'two-wheel', foodKg: 30, lootKg: 5 }],
+          carts: [{ kind: 'two-wheel', foodKg: 30, lootKg: 5, builtDay: 40 }],
           herder: { villageId: 'brod', personId: 1 },
         },
       },
@@ -212,7 +214,12 @@ describe('Cizí vůz bez vozky (groups.md – Doplnění 10. 12. 2026)', () => {
     ).state;
     const herder = took.members.find((m) => m.ref.personId === 1)!.group;
     expect(journeyCarts(took)).toHaveLength(1);
-    expect(journeyCarts(took)[0]).toMatchObject({ group: herder, kind: 'two-wheel', won: true });
+    expect(journeyCarts(took)[0]).toMatchObject({
+      group: herder,
+      kind: 'two-wheel',
+      won: true,
+      builtDay: 40,
+    });
 
     // domů do Brodu: jídlo i kořist s ním, vůz je kořist vsi (cart-won) – ne vrácený vůz
     const home = run(
@@ -223,11 +230,20 @@ describe('Cizí vůz bez vozky (groups.md – Doplnění 10. 12. 2026)', () => {
     );
     const won = home.events.filter((e) => e.body.kind === 'cart-won');
     expect(won).toHaveLength(1);
-    expect(won[0]).toMatchObject({ villageId: 'brod', body: { kinds: ['two-wheel'] } });
+    expect(won[0]).toMatchObject({
+      villageId: 'brod',
+      body: { kinds: ['two-wheel'], builtDays: [40] },
+    });
     const away = home.events.filter((e) => e.body.kind === 'away-ends');
     expect(away.every((e) => e.body.kind === 'away-ends' && e.body.cartIds === undefined)).toBe(
       true,
     );
+  });
+
+  it('vypřažený vůz (spřežení v lese) cizí výprava neodvede', () => {
+    const a = cartLeft();
+    for (const c of journeyCarts(a)) c.unyoked = true;
+    expect(strayHerdsIn(a, CELL)).toEqual([]);
   });
 
   it('nárok podruhé (vůz už je pryč) nic, jen první vezme', () => {
@@ -286,7 +302,12 @@ describe('Cizí vůz bez vozky (groups.md – Doplnění 10. 12. 2026)', () => {
     apply(lhota, { kind: 'cart-lost', refId: 'j1', cartIds: [7] });
     expect(lhota.carts.map((c) => c.id)).toEqual([8]);
     const brod = vs.brod!;
-    apply(brod, { kind: 'cart-won', kinds: ['two-wheel'] });
-    expect(brod.carts).toEqual([expect.objectContaining({ kind: 'two-wheel', builtDay: 100 })]);
+    apply(brod, { kind: 'cart-won', kinds: ['two-wheel'], builtDays: [40] });
+    // vůz se odvedením neomladí – nese své stáří (oprava 10. 12. 2026)
+    expect(brod.carts).toEqual([expect.objectContaining({ kind: 'two-wheel', builtDay: 40 })]);
+    // starší událost bez stáří: jako nový ke dni události
+    lhota.carts = [];
+    apply(lhota, { kind: 'cart-won', kinds: ['two-wheel'] });
+    expect(lhota.carts).toEqual([expect.objectContaining({ builtDay: 100 })]);
   });
 });

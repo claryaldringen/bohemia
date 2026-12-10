@@ -131,7 +131,15 @@ describe('takeTravelCarts – vůz se spřežením a obilím ze vsi', () => {
     const v = lhota([1], 1000, 2, ['two-wheel']);
     expect(oxenHome(v, DAY)).toBe(2);
     const loads = takeTravelCarts(v, [1], 'j1', DAY);
-    expect(loads).toEqual([{ cartId: 1, kind: 'two-wheel', foodKg: CARTS.loadKg['two-wheel'] }]);
+    // vůz nese své stáří do výpravy (odvedený se pak neomladí)
+    expect(loads).toEqual([
+      {
+        cartId: 1,
+        kind: 'two-wheel',
+        foodKg: CARTS.loadKg['two-wheel'],
+        builtDay: v.carts![0]!.builtDay,
+      },
+    ]);
     expect(v.storesKg).toBeCloseTo(1000 - 400, 9);
     expect(v.carts![0]!.journeyId).toBe('j1');
     expect(cartsAway(v).has(1)).toBe(true);
@@ -449,20 +457,62 @@ describe('vozy u hustého lesa – lidé vejdou, vůz zůstane (groups.md – do
       target: { kind: 'forest', cell: { ...HOME.cell }, pos: click },
     });
 
-  it('lidé vejdou do lesa, vůz zůstane stát bez vozky; lidé si vezmou zásoby, co unesou', () => {
-    const state = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
-    const people = state.groups.filter((g) => g.inside?.kind === 'forest');
+  it('lidé vynesou celý vůz (25 kg na člověka a cestu), pak vejdou; vůz zůstane prázdný a vypřažený', () => {
+    const quick = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    const people = quick.groups.filter((g) => g.inside?.kind === 'forest');
     expect(people).toHaveLength(1);
-    expect(state.members.every((m) => m.group === people[0]!.id)).toBe(true);
-    const stand = state.groups.find((g) => !g.inside)!;
+    expect(quick.members.every((m) => m.group === people[0]!.id)).toBe(true);
+    const stand = quick.groups.find((g) => !g.inside)!;
     expect(stand.arrived).toBe(true);
     // na místě, kam vůz smí (mimo les, kam nesmí)
-    const cartGrid = cartGridOf(HOME.cell, state.day, tickContext(world));
+    const cartGrid = cartGridOf(HOME.cell, quick.day, tickContext(world));
     expect(cartGrid.pace[marchCellAt(cartGrid, stand.pos)]).toBeGreaterThan(0);
-    expect(state.carts).toEqual([{ ...CART, group: stand.id, foodKg: 400 - 2 * 25 }]);
-    expect(state.members.map((m) => m.foodKg)).toEqual([25, 25]);
+    // všech 400 kg je v lese u lidí, vůz prázdný a bez spřežení
+    expect(quick.carts).toEqual([{ ...CART, group: stand.id, foodKg: 0, unyoked: true }]);
+    expect(quick.members.map((m) => m.foodKg)).toEqual([200, 200]);
+    expect(stand.haul).toBeUndefined();
     // skupina vozu je zvláštní skupina bez lidí
     expect(stand.party).not.toBe(people[0]!.party);
+  });
+
+  it('vynášení trvá: 8 cest, dokud se nosí, jsou lidé venku u dveří a vidět', () => {
+    const state = start([CART]);
+    const midway = run(state, [enterWoods()], (s) => {
+      const stand = s.groups.find((g) => g.haul !== undefined);
+      return !s.groups.some((g) => g.inside) && (stand === undefined || s.carts![0]!.foodKg > 250);
+    });
+    // uprostřed: část nesena, lidé venku
+    expect(midway.groups.some((g) => g.inside)).toBe(false);
+    expect(midway.carts![0]!.foodKg).toBeLessThan(400);
+    expect(midway.carts![0]!.foodKg).toBeGreaterThan(0);
+    expect(midway.groups.find((g) => g.haul !== undefined)).toBeDefined();
+    const own = midway.groups.find((g) => g.entering !== undefined)!;
+    expect(own.inside).toBeUndefined();
+    // do konce: vejdou až po prázdném voze
+    const done = run(midway, [], (s) => !s.groups.some((g) => g.inside));
+    expect(done.carts![0]!.foodKg).toBe(0);
+    expect(done.tick).toBeGreaterThan(midway.tick);
+  });
+
+  it('boj nebo rozkaz vynášení přeruší – co zbylo, zůstane na voze', () => {
+    const midway = run(start([CART]), [enterWoods()], (s) => {
+      const c = s.carts![0]!;
+      return c.foodKg > 300 || s.groups.every((g) => g.haul === undefined);
+    });
+    expect(midway.groups.some((g) => g.haul !== undefined)).toBe(true);
+    const left = midway.carts![0]!.foodKg;
+    const stop = intent(midway.tick + 1, 2, {
+      kind: 'order',
+      order: { kind: 'go', pos: { x: edgeX - 40, z: 5 }, cell: { ...HOME.cell } },
+    });
+    const after = run(midway, [stop], (s) => s.tick < midway.tick + 40);
+    expect(after.groups.some((g) => g.haul !== undefined)).toBe(false);
+    expect(after.groups.some((g) => g.inside)).toBe(false);
+    // ostatek na voze (nejvýš jedna cesta po rozkazu už nedoputuje)
+    expect(after.carts![0]!.foodKg).toBeGreaterThan(0);
+    expect(after.carts![0]!.foodKg).toBeLessThanOrEqual(left);
+    // vůz je vypřažený – cizí ho neodvede
+    expect(after.carts![0]!.unyoked).toBe(true);
   });
 
   it('vůz bez vozky stojí – ani po týdnu nejde sám domů', () => {
@@ -481,6 +531,8 @@ describe('vozy u hustého lesa – lidé vejdou, vůz zůstane (groups.md – do
     expect(out.groups).toHaveLength(1);
     expect(out.carts!.every((c) => c.group === out.groups[0]!.id)).toBe(true);
     expect(out.groups[0]!.inside).toBeUndefined();
+    // spřežení je zase zapřažené
+    expect(out.carts!.every((c) => c.unyoked === undefined)).toBe(true);
   });
 
   it('bez vozu vejdou lidé jako dřív a skupina je jen jedna', () => {

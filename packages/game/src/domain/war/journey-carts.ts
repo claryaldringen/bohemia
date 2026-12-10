@@ -42,7 +42,7 @@ export function takeTravelCarts(
     const foodKg = Math.min(CARTS.loadKg[cart.kind], freeGrainKg(state));
     takeGrain(state, foodKg);
     cart.journeyId = journeyId;
-    out.push({ cartId: cart.id, kind: cart.kind, foodKg });
+    out.push({ cartId: cart.id, kind: cart.kind, foodKg, builtDay: cart.builtDay });
   }
   return out;
 }
@@ -62,7 +62,13 @@ export function joinCarts(s: JourneyState, loads: readonly JourneyCartLoad[], gr
   const known = new Set(carts.map((c) => c.cartId));
   const fresh = loads
     .filter((l) => !known.has(l.cartId))
-    .map((l) => ({ cartId: l.cartId, kind: l.kind, group, foodKg: l.foodKg }));
+    .map((l) => ({
+      cartId: l.cartId,
+      kind: l.kind,
+      group,
+      foodKg: l.foodKg,
+      ...(l.builtDay === undefined ? {} : { builtDay: l.builtDay }),
+    }));
   if (fresh.length > 0) s.carts = [...carts, ...fresh];
 }
 
@@ -82,6 +88,7 @@ export function receiveCarts(
     group: group.id,
     foodKg: c.foodKg,
     ...(c.lootKg === undefined ? {} : { lootKg: c.lootKg }),
+    ...(c.builtDay === undefined ? {} : { builtDay: c.builtDay }),
     won: true,
   }));
   s.carts = [...journeyCarts(s), ...won];
@@ -134,9 +141,9 @@ export function dropLostCarts(s: JourneyState): void {
 export function cartsHome(
   s: JourneyState,
   group: number,
-): { cartIds: number[]; foodKg: number; won: CartKind[] } {
+): { cartIds: number[]; foodKg: number; won: CartKind[]; wonBuiltDays: number[] } {
   const mine = journeyCarts(s).filter((c) => c.group === group);
-  if (mine.length === 0) return { cartIds: [], foodKg: 0, won: [] };
+  if (mine.length === 0) return { cartIds: [], foodKg: 0, won: [], wonBuiltDays: [] };
   const rest = journeyCarts(s).filter((c) => c.group !== group);
   if (rest.length > 0) s.carts = rest;
   else delete s.carts;
@@ -145,13 +152,17 @@ export function cartsHome(
     foodKg: mine.reduce((sum, c) => sum + c.foodKg, 0),
     // odvedené cizí vozy: ves je dostane jako kořist (`cart-won`)
     won: mine.filter((c) => c.won === true).map((c) => c.kind),
+    // stáří odvedeného vozu (chybí-li u starého stavu: dnes, jako nový)
+    wonBuiltDays: mine.filter((c) => c.won === true).map((c) => c.builtDay ?? s.day + 1),
   };
 }
 
 /** Volů, kteří táhnou vozy hloučků `groups` (tempo skupiny – `paceOf`). */
 export function cartOxen(s: Pick<JourneyState, 'carts'>, groups: ReadonlySet<number>): number {
   let n = 0;
-  for (const c of journeyCarts(s)) if (groups.has(c.group)) n += DRAFT_OXEN[c.kind];
+  for (const c of journeyCarts(s)) {
+    if (groups.has(c.group) && c.unyoked !== true) n += DRAFT_OXEN[c.kind];
+  }
   return n;
 }
 

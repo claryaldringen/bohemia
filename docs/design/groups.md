@@ -910,6 +910,8 @@ nikdo – ani lidé.
   nákladu zůstane na voze.~~ **Lidé vůz vynosí** (Martin 10. 12. 2026: „Ať odnosí do lesa z vozu
   všechno co jde“): chodí mezi vozem a lesem, dokud vůz není prázdný; spřežení (voly, koně) vypřáhnou
   a odvedou do lesa jako dobytek (bod 46 – návrh Clauda). Na kraji zůstane prázdný vůz.
+  **Vůz bez tažných zvířat nikdo cizí neodvede** (návrh Clauda 10. 12. 2026) – dokud k němu někdo
+  nepřivede spřežení, stojí; vlastní lidé ho po výstupu z lesa znovu zapřáhnou.
 - **Vůz bez vozky** stojí, kde zůstal (spřežení se samo domů nevrátí); kdokoli k němu přijde, stane se
   jeho vozkou a smí ho odvést – jako stádo bez pasáka (bod 49). Vlastní lidé, kteří z lesa vyjdou,
   vůz zase vezmou.

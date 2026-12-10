@@ -5,19 +5,27 @@ import { forestDoorFor, forestRegionAt } from './forest-regions';
 import { journeyCarts, moveCarts } from './journey-carts';
 import { isCaptive } from './journey-homes';
 import { plunderersIn } from './journey-plunder';
-import { roomOf } from './journey-raid';
-import type { EnterTarget, JourneyGroup, JourneyParty, JourneyState } from './journey-types';
+import type {
+  EnterTarget,
+  JourneyCart,
+  JourneyGroup,
+  JourneyParty,
+  JourneyState,
+} from './journey-types';
 import type { Pos } from './march-grid';
-import { HERDS } from './rules-war';
+import { marchSpeed } from './march';
+import { HERDS, WAR } from './rules-war';
+import { TICKS_PER_SECOND } from './ticks';
 
 // Vozy u hustého lesa (groups.md – doplnění 10. 12. 2026, body 44, 46 a 49; návrh Clauda): hlouček
 // s vozem dojde k okraji lesa, kam vůz nesmí (`cartGridOf`) – lidé (i dobytek s pastevci) vejdou do
 // lesa (jdou po svých ke dveřím lesa a vejdou jako vždy), vozy se spřežením zůstanou stát, kde
-// zůstaly, v nové skupině bez lidí – vůz bez vozky. Každý člověk si z vozů vezme zásoby (jídlo
-// a kořist), kolik unese (`roomOf`), zbytek zůstane na voze. Vůz bez vozky stojí a sám domů nejde;
+// zůstaly, v nové skupině bez lidí – vůz bez vozky. Lidé vozy vynášejí (`haulAtDoor`): každý
+// nezraněný 25 kg na cestu od vozu ke dveřím lesa a zpět, dokud není vůz prázdný; spřežení se vypřáhne
+// (`unyoked`) a jde do lesa s lidmi. Vůz bez vozky stojí a sám domů nejde;
 // kdokoli vlastní, kdo k němu přijde (do `HERDS.herderM` od vozu, nebo od dveří lesa, kam jeho lidé
 // vešli), ho vezme – jako stádo bez pasáka (`journey-animals.ts`). Cizí výprava si vůz zatím nevezme
-// (vůz patří vsi výpravy). Jen det-math.
+// (vůz patří vsi výpravy), a to ani vypřažený – bez tažných zvířat ho nikdo cizí neodtáhne. Jen det-math.
 
 const R2 = HERDS.herderM * HERDS.herderM;
 
@@ -35,10 +43,16 @@ export function cartOnly(s: Pick<JourneyState, 'carts' | 'members'>, g: JourneyG
   );
 }
 
+/** Vozy hloučku `g` jsou vypřažené (bez spřežení je cizí neodtáhne – `giveHerd`). */
+export function unyoked(s: Pick<JourneyState, 'carts'>, g: JourneyGroup): boolean {
+  const mine = (s.carts ?? []).filter((c) => c.group === g.id);
+  return mine.length > 0 && mine.every((c) => c.unyoked === true);
+}
+
 /**
  * Hlouček `g` došel ke dveřím lesa `t` s vozy, kam vozy nesmí: lidé jdou po svých k nejbližším
  * dveřím lesa a vejdou tam (`entering` se nastaví znovu), vozy zůstanou na místě v nové skupině
- * (vůz bez vozky) – napřed si lidé vezmou zásoby. Vrací `true`, když se hlouček rozdělil (vstup do
+ * (vůz bez vozky) – lidé je pak u dveří vynášejí (`haulAtDoor`). Vrací `true`, když se hlouček rozdělil (vstup do
  * lesa se zkusí, až lidé dojdou ke dveřím), `false`, když nebylo co dělat (bez vozů, bez vlastních
  * lidí, les bez dosažitelných dveří).
  */
@@ -58,22 +72,8 @@ export function leaveCartsAtForest(
   if (forestId === null) return false;
   const door = forestDoorFor(grid, forestId, g.pos, t.pos);
   if (door === null) return false;
-  // lidé si vezmou zásoby z vozů, kolik unesou
-  for (const m of plunderersIn(s, [g.id])) {
-    for (const c of mine) {
-      const food = Math.min(c.foodKg, Math.max(0, roomOf(m)));
-      if (food > 0) {
-        c.foodKg -= food;
-        m.foodKg = (m.foodKg ?? 0) + food;
-      }
-      const loot = Math.min(c.lootKg ?? 0, Math.max(0, roomOf(m)));
-      if (loot > 0) {
-        c.lootKg = (c.lootKg ?? 0) - loot;
-        m.lootKg = (m.lootKg ?? 0) + loot;
-      }
-    }
-  }
-  for (const c of mine) if (c.lootKg !== undefined && c.lootKg <= 0) delete c.lootKg;
+  // spřežení se vypřáhne a jde do lesa s lidmi (nejde o kusy dobytka – ves o voly ví přes vůz)
+  for (const c of mine) c.unyoked = true;
   // vozy v nové skupině bez lidí na místě hlučku
   const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: s.tick };
   const stand: JourneyGroup = {
@@ -85,6 +85,7 @@ export function leaveCartsAtForest(
     leg: null,
     arrived: true,
     cartDoor: { ...door },
+    haul: { by: g.id, nextTick: null },
   };
   delete stand.entering;
   delete stand.patrolHeld;
@@ -110,6 +111,81 @@ export function leaveCartsAtForest(
   return true;
 }
 
+/** Zbývá na vozech `carts` náklad (jídlo nebo kořist)? */
+function loaded(carts: readonly JourneyCart[]): boolean {
+  return carts.some((c) => c.foodKg > 0 || (c.lootKg ?? 0) > 0);
+}
+
+/**
+ * Jedna cesta: každý nezraněný člověk hloučku `group` donese z vozů `carts` nejvýš `WAR.carryKg.man`
+ * (jídlo, pak kořist) do lesa – patří mu, jedí z něj (`eatOnRoad`). Mutuje vozy a členy.
+ */
+function carryTrip(s: JourneyState, group: number, carts: readonly JourneyCart[]): void {
+  for (const m of plunderersIn(s, [group])) {
+    let room: number = WAR.carryKg.man;
+    for (const c of carts) {
+      const food = Math.min(c.foodKg, room);
+      if (food > 0) {
+        c.foodKg -= food;
+        m.foodKg = (m.foodKg ?? 0) + food;
+        room -= food;
+      }
+      const loot = Math.min(c.lootKg ?? 0, room);
+      if (loot > 0) {
+        c.lootKg = (c.lootKg ?? 0) - loot;
+        m.lootKg = (m.lootKg ?? 0) + loot;
+        room -= loot;
+      }
+    }
+  }
+  for (const c of carts) if (c.lootKg !== undefined && c.lootKg <= 0) delete c.lootKg;
+}
+
+/**
+ * Hlouček `g` stojí u dveří lesa `t` a u kraje stojí jeho vozy (`leaveCartsAtForest`) – lidé vynášejí
+ * (groups.md, doplnění 10. 12. 2026 – Vynášení; návrh Clauda): první cestu donesli po cestě ke dveřím,
+ * každá další je chůze od dveří k vozu a zpět (`marchSpeed` pěšky, vzdálenost vozu ke dveřím), cest je
+ * tolik, než je vůz prázdný. Dokud se nosí, hlouček je venku u dveří (`entering` se nastaví znovu –
+ * vidí ho a smí ho napadnout; scéna ukazuje jen, že stojí u dveří); přijde-li boj (`engaged`, `attack`)
+ * nebo rozkaz (smaže `entering`), nosit se přestane a co zbylo, zůstane na voze. Vrací `true`, když
+ * hlouček zůstává venku (nevejde), `false` – vejde.
+ */
+export function haulAtDoor(
+  s: JourneyState,
+  g: JourneyGroup,
+  t: Extract<EnterTarget, { kind: 'forest' }>,
+  tick: number,
+): boolean {
+  const stand = s.groups.find((x) => x.haul?.by === g.id);
+  const haul = stand?.haul;
+  if (stand === undefined || haul === undefined) return false;
+  const carts = journeyCarts(s).filter((c) => c.group === stand.id);
+  const party = s.parties.find((p) => p.id === g.party);
+  const fighting = party?.engaged !== undefined || party?.attack !== undefined;
+  if (fighting || !s.members.some((m) => m.group === g.id && m.status === 'active')) {
+    delete stand.haul;
+    return false;
+  }
+  if (haul.nextTick === null || tick >= haul.nextTick) {
+    carryTrip(s, g.id, carts);
+    const carriers = plunderersIn(s, [g.id]).length;
+    const door = stand.cartDoor ?? g.pos;
+    const walkM = Math.sqrt(dist2(stand.pos, door)) * 2;
+    const mPerTick =
+      marchSpeed({ onFoot: Math.max(1, carriers), riders: 0, woundedOnFoot: 0, herd: 0 }, s.day) /
+      TICKS_PER_SECOND;
+    haul.nextTick = tick + Math.max(1, Math.ceil(walkM / mPerTick));
+  }
+  if (!loaded(carts)) {
+    delete stand.haul;
+    return false;
+  }
+  // ještě se nosí – hlouček zůstává venku a nečeká (jako cesta po mapě)
+  g.entering = { ...t };
+  if (party) party.arrivedTick = null;
+  return true;
+}
+
 /**
  * Vozy bez vozky po pohybu taktu: vlastní hlouček, který stojí venku do `HERDS.herderM` od vozu
  * (nebo od dveří lesa, kde lidé vozu vešli) a má živého člověka, který není zajatec, vozy vezme
@@ -119,7 +195,12 @@ export function claimStandingCarts(s: JourneyState): void {
   if (!s.carts?.length) return;
   const emptied = new Set<number>();
   for (const c of s.groups) {
-    if (c.inside !== undefined || !cartOnly(s, c)) continue;
+    // nosící hlouček, kterému přišel rozkaz (nemá `entering`) nebo zmizel, nosit přestal
+    if (c.haul !== undefined) {
+      const by = s.groups.find((x) => x.id === c.haul?.by);
+      if (by?.entering === undefined) delete c.haul;
+    }
+    if (c.haul !== undefined || c.inside !== undefined || !cartOnly(s, c)) continue;
     let best: JourneyGroup | undefined;
     let bestD = Infinity;
     for (const g of s.groups) {
@@ -137,6 +218,8 @@ export function claimStandingCarts(s: JourneyState): void {
     }
     if (best === undefined) continue;
     moveCarts(s, c.id, best.id);
+    // vlastní lidé vůz znovu zapřáhnou
+    for (const cart of journeyCarts(s)) if (cart.group === best.id) delete cart.unyoked;
     emptied.add(c.id);
   }
   if (emptied.size === 0) return;
