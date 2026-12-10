@@ -37,13 +37,26 @@ a smysl přebytkům (obilí, sýr, maso, klády po mýcení) – jen se surovina
 
 ## Dvorec vojvody
 
-- **Kde se vezme** (návrh Clauda): v nové vsi se dvorcem stane první zemnice zakladatelů (bydlí
-  v ní vojvodova rodina – s [příbuzenstvím](kinship.md) rodina hlavy rodu); ve stávající vsi
-  nejstarší obydlí. Když dvorec dožije, obyvatelé ho přestaví na **dvorec** (nový typ obydlí).
+- **Dvůr od prvního dne** (Martin 10. 12. 2026: „první obytná stavba ať je dvorec vojvody. I když
+  to bude zemnice, tak celý ten dvorec musí být obehnaný polským plotem tak, aby se jeho plocha už
+  neměnila“; „Ano“ k výkladu Clauda a „ano“ k jedné stavbě se zemnicí napřed): první obydlí, které
+  hráč v nové vsi postaví, je **dvorec** – umístí ho rovnou jako celý dvůr (2 políčka, 30 × 15 m,
+  jako dnešní dvorec). Je to **jedna stavba s cenou předem**: zakladatelé napřed postaví zemnici
+  (ať mají kde spát) a hned po ní **polský plot s branou kolem celého dvora**. Cena (návrh Clauda):
+  zemnice + plot 90 m za cenu polského plotu ([opevnění](fortifications.md) – 20 čd + 15 klád na
+  100 m, tj. 18 čd + 14 klád). Nestačí-li práce a dřevo na obojí, nepostaví se ani zemnice – blokuje
+  jen cena předem. Uvnitř plotu stojí zemnice, cvičiště a záhony jako dnes u dvorce.
+- **Plocha se už nemění:** přestavba dvorce (polozemnicový dvorec, od roku 800 srubový –
+  [nadzemní dům](log-house.md)) stojí uvnitř téhož plotu; dvůr se neposouvá ani nezvětšuje, pěšiny,
+  pole a ostatní stavby se plotu drží od začátku. Plot dvora stárne a opravuje se jako plot pozemku
+  (návrh Clauda).
+- **Kde se vezme ve starší vsi** (návrh Clauda): ve vsi založené před touto změnou zůstává dvorcem
+  nejstarší obydlí (původně první zemnice zakladatelů); dvůr s plotem dostane, až dvorec dožije a
+  obyvatelé ho přestaví na **dvorec** (nový typ obydlí) – jako dosud.
 - **Dvorec** (nový typ obydlí – návrh Clauda): delší a vyšší polozemnice / dům se zdobenými
   štíty (vyřezávané konce střešních trámů – koňské hlavy), větší pozemek (2 políčka) s plotem
   a branou, kapacita 10 lidí. Cena a dřevo jako polozemnice × 1,5. Jeden na ves.
-- Vojvoda může v dvorci bydlet i ve zemnici (na začátku) – vylepšení vsi jdou odtud vždy.
+- Vojvoda bydlí v dvorci i ve zemnici (na začátku – zemnice uvnitř dvora) – vylepšení vsi jdou odtud vždy.
 - Panel výběru dvorce: obyvatelé jako u obydlí + **vylepšení vsi** (ikony, cena v popisku,
   zašedlé s důvodem – jako v 0 A.D.).
 

@@ -116,6 +116,8 @@ společenského postavení“; čísla níž (návrh Clauda): „Ano“.
   roku, kdy ves pozná roubení ([novinky](discoveries.md) – od 4. 12. 2026).
   Dnešní dvorce zůstávají, dokud nedoslouží – pak se přestaví na nadzemní (návrh Clauda).
 - Ves založená od roku 800 (ves, která roubení zná) staví dvorec rovnou nadzemní (návrh Clauda).
+- Přestavěný dvorec stojí uvnitř plotu dvora, který dvorec má od prvního dne – plocha dvora se
+  nemění ([dvorec vojvody](trade.md) – Dvůr od prvního dne; Martin 10. 12. 2026).
 
 ### Správce
 
