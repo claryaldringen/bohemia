@@ -478,6 +478,55 @@ Zodpovězené Martinem jsou přeškrtnuté s citátem; ostatní platí jako náv
     Doporučení: **zatím jen hráč** – kdy rod potřebuje lukaře, je volba hráče; správce lukaře,
     který už ve vsi je, nechá pracovat a cvičit.
 
+## Rozhodnutí plánu (návrh Clauda)
+
+Volby, které návrh nechával stavbě nebo které jsou technika; plán
+[2026-12-10-archery](../superpowers/plans/2026-12-10-archery.md) (10. 12. 2026). Žádné nové herní
+číslo – jen to, co už stojí v Pravidlech a Rozhodnutích výš.
+
+1. **Dosah luku 3–60 m** (Rozhodnutí 3): `WAR.combat.bowMinM` = dosah zblízka (3 m); posune se i dostřel
+   zápalných šípů a scéna. Do 3 m má přednost rána zblízka.
+2. **Mez** (Pravidla 2): `min(½, 4 ÷ šípy v toulci)`; s prázdným toulcem střelec nestřílí a bojuje
+   jako muž bez luku. Mez platí jen pro luk, hod z ochozu a rána zblízka beze změny. Rozhoduje šance
+   proti nepřátelům v kruhu, los zásahu pak jako dnes nad všemi v kruhu.
+3. **Na koho střílí se nemění** – cíl vybírá plán jako dnes; mez rozhoduje jen o výstřelu a o tom,
+   zda Útok ještě popojde. Šance se počítá jednou za takt a střelce.
+4. **Pohyb** (Pravidla 3) – střelec s šípy na cíl nejde; Útok jde k cíli, dokud šance nedosáhne meze.
+   Stráž, šik a Jdi dávají střelci místo od velitele, obránce vsi stojí u domu nebo na stanovišti.
+5. **Ochoz** – střelec na ochozu pod mezí hází kameny a oštěpy jako vesničan, nad mezí střílí.
+6. **Čtverce šípů** – čtverce 5 × 5 m od počátku mapy, ve stavu boje jen nenulové; místo dopadu
+   minutého šípu se odvodí z už vytažených losů (žádný nový los); ve vodě šíp zmizí (brod není voda).
+7. **Sbírání v boji** (Pravidla 5.3) – stojící muž s lukem a neplným toulcem, bez odstupu a bez
+   výstřelu v taktu, sebere jeden šíp ze svého čtverce a dostane odstup jedné rány.
+8. **Po boji** (Pravidla 5.4) – bojiště udrží strana útočníků, nebo obrany (obránci a ti, kdo
+   ustoupili); její střelci na nohou si doplní toulce, zbytek šípů a luky padlých obou stran je
+   kořist. Padlým poražené strany luk domů nevrací.
+9. **Luk na člověku** – luk a toulec (0–24) má člověk; na výpravě drží toulec výpravní člen a domů
+   ho vrací konec pobytu pryč. Doma ráno napřed luky ze zásoby střelcům bez luku (nejstarší první),
+   pak toulce ze zásoby. Luk zemřelého doma jde do zásoby vsi.
+10. **Lukař** – řemeslo `bowyer`, dílna jako tesař, zkratka **0** v rozcestníku Řemesla. Střelci vsi
+    jsou muži rodu od 14 let a muži domácnosti dílny lukaře od 14 let; synové 10–13 let cvičí cvičným
+    lukem, který se nepočítá. Nový lukař i syn bez dovedností dostane při prvním výcviku luk 20.
+11. **Výroba do potřeby** (Pravidla 6.7) – luky pro střelce bez luku a syny, kterým do roku bude 14,
+    šípy do plných toulců a toulec zásoby na střelce, potom zakázky jiných vsí. Luk 1 člověkoden,
+    šíp 0,05 × výkon dílny; hrot na šíp ubude ze zásoby hrotů, bez hrotu jen luky („Čeká na hroty“).
+12. **Hroty** (Pravidla 6.10) – kovář vlastní vsi kove hroty jako zakázku před nástroji (20 za den,
+    8 g železa, uhlí jako u nástrojů); ves bez kováře je koupí výpravou u kováře okolí.
+13. **Výcvik lukaře** (Pravidla 6.11–6.13) – v den, kdy by dílna jinak pracovala se vsí, cvičí
+    6 h luku do stropu 50; na pole jde jen jako rod; ve dny výroby necvičí a zapomíná jako muži rodu.
+14. **Síla lukaře** (Rozhodnutí 8) – při střelbě síla podle luku (1 + luk ÷ 100), zblízka dál jako
+    vesničan; u mužů rodu se nemění.
+15. **Zboží** – luky a svazky šípů (24 šípů) jsou kusové zboží; objednávka u kupců jako zbroj; ves
+    s lukařem nabízí luky a svazky nad svou potřebu a lukař je dělá na zakázku.
+16. **Zápalný šíp** – zapálení domu či kostela stojí jeden šíp prvního střelce v dostřelu; střelec
+    má luk a aspoň jeden šíp. Důvod u kurzoru: bez luku „… a nikdo nemá luk.“, s luky bez šípů
+    „… a nikdo nemá šípy.“.
+17. **Lov** – lovec s lukem střílí od meze, podmínka „dovednost luku nad nulou“ padá (nováček na
+    jelena z ≈ 21 m); po lovu se vrátí šípy, které minuly – lovec ztratí jen zásahy.
+
+Otázky pro Martina (Rozhodnutí 8, 10, 11, 12, 14, 15, 17) zůstávají **čekají na Martina** podle
+svých doporučení.
+
 ## Navazuje
 
 - [Válka](war.md) – Boj, Souboj mužů (luk 20–60 m, poloviční zásah, rána ≈ 4 s), Síla (vesničan

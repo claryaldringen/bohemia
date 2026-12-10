@@ -254,6 +254,8 @@ přítomný hráč velí obraně sám; mřížka map s přechodem okrajem.
 
 ## Síla
 
+> Lukař při střelbě má sílu podle svého luku, zblízka zůstává vesničanem – [luk a šípy](archery.md), Rozhodnutí plánu 14.
+
 - **Výcvik a zkušenost** – Martin 2. 11. 2026: „**Muž se cvičením doma může dostat max na 50 %
   tréninku, pokud loví tak na 70 % a zbytek zkušeností může získat jedině válkou. To, že zkušenost
   klesá, když muž necvičí, neloví nebo neválčí je dobré. Je však potřeba zohlednit, že musí být
@@ -443,7 +445,7 @@ a 12 vesničanů (8 dobrovolníků po 0,4, 4 nucení po 0,2 = 4,0), s kovárnou 
     je píčovina. Ta mechanika musí fungovat jinak.“; u domu „a“); výhodu za hradbou nese
     [fortifications.md](fortifications.md#hradby-a-obrana-8-11-2026) – menší viditelná plocha za
     předprsní, lezec × 0,5, únava po valu, obsazení;
-  - **luk na dálku** (20–60 m) – poloviční zásah ≈ každé 4 s; luk mají jen muži rodu, vesničané
+  - **luk na dálku** (3–60 m, střelec šetří šípy z toulce a střílí od své meze – [luk a šípy](archery.md), Rozhodnutí plánu 1–3) – poloviční zásah ≈ každé 4 s; luk mají jen muži rodu, vesničané
     bojují zblízka, z ochozu hradby házejí kameny a oštěpy do ≈ 15 m (Martin 8. 11. 2026); **zblízka oštěp nebo sekera** – plný zásah ≈ každé 2 s;
   - **šance na zásah na dálku** podle dovednosti střelce a viditelné plochy cílů v kruhu rozptylu
     (Martin 8. 11. 2026 – [fortifications.md](fortifications.md), Střelba a viditelná plocha;

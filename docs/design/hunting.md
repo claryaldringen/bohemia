@@ -50,6 +50,8 @@ zabije, honci ho odnesou do dvorce na tyči mezi sebou a jeho maso a kožešina 
 
 ## Pravidla
 
+> Luk a šípy (10. 12. 2026): lovec s lukem střílí od své meze podle toulce a šípy, které minuly, se po lovu vrátí – [luk a šípy](archery.md), Pravidla 7 a Rozhodnutí plánu 17.
+
 1. **Konec dnešního lovu:** kalendářní lov rodu (listopad–únor každý 7. den) a lov navíc se ruší (Martin); ruší se i to, že
    den lovu je výcvik rodu (6 h) – boj a jízdu cvičí lov sám (bod 5). Letní hlídka a obrana polí (psi, hlídky) zůstávají.
 2. **Tlačítko lovu** na panelu dvorce (ikona oštěpu jako dnes, bez popisku, důvod u kurzoru – UI jako 0 A.D.):

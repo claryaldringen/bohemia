@@ -48,6 +48,8 @@ nějaké meze. Bez řemeslníků ber tu nejhorší hranici, s řemeslníky tu ne
 
 ## Budovy
 
+> Lukař (řemeslo `bowyer`, dílna jako tesař, zkratka 0): pravidla v [luk a šípy](archery.md), Pravidla 6 a Rozhodnutí plánu 10–13.
+
 Vzhled podle Martina (modely se připravují v `tools/blender/`):
 
 | Budova | Základ      | Navíc                                                     |

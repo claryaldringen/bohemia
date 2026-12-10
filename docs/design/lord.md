@@ -235,6 +235,8 @@ z vojvodovy rodiny, samotný vojvoda až úplně nakonec“.
 
 ## Výcvik a zkušenost (návrh Clauda)
 
+> Lukař a synové v jeho dílně cvičí luk do stropu 50 – [luk a šípy](archery.md), Rozhodnutí plánu 13.
+
 - **Tři dovednosti** u každého muže rodiny: **luk, boj, jízda**, každá 0–100. Uloží se u člověka
   (nová volitelná část stavu – starší vsi začnou na nule, převod jednou a idempotentně).
 - **Růst:** každý den přibude **0,047 % toho, co chybí do stropu, za každou hodinu** výcviku dané

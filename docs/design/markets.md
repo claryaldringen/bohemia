@@ -183,6 +183,8 @@ Plán 3 vrátil to, co plán 1 vzal – nákupy vesničanů, výpravy správce, 
 
 ## Rozhodnutí plánu 4 (návrh Clauda, 25. 11. 2026)
 
+> Luky a svazky šípů (24 šípů) jsou od 10. 12. 2026 kusové zboží objednávané u kupců jako zbroj – [luk a šípy](archery.md), Rozhodnutí plánu 15.
+
 Plán 4 přivedl na trh mince a cizí kupce na dálkových stezkách: mince jako zboží, mincovní fázi tržního dne vedle zápočtu, cenovou hladinu, kupce jako tržní den ve vsi u stezky, zbroj jako zboží, objednávku zbroje hráče, vsi synů na stezkách a úklid pošty. Rozhodnutí níž jsou **návrh Clauda**, kromě odpovědí Martina; co hráč pocítí a mění dřívější pravidla, je Martinovi oznámené (konec oddílu).
 
 **Martinova rozhodnutí k plánu 4** (otázka je Claudova, popis možnosti je text Clauda, Martinovo slovo je jen název zvolené možnosti):

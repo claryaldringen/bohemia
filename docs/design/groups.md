@@ -610,7 +610,7 @@ a v [pohromách](disasters.md) (Požár – Co shoří). Volby, které Martin ne
    nepoberou, zůstane v domě a shoří s ním.
 8. ~~Ves si hromadu vezme zpět~~ – odpadá (bez hromady).
 9. **Zápalné šípy** (řádky 59, 60, 62) – střílí muži rodu (živí a nezranění, ne zajatci) z místa,
-   ze kterého na dům dostřelí (dnešní luk 20–60 m – [válka](war.md), Souboj mužů) a kam dojdou;
+   ze kterého na dům dostřelí (luk 3–60 m – [válka](war.md), Souboj mužů; [luk a šípy](archery.md), Rozhodnutí plánu 1) a kam dojdou;
    doškový dům chytne hned, jak první střelec stojí na místě v dostřelu – stejně jako muž
    u došků (Martin 9. 12. 2026: „Hodinové zapalování došků je píčovina“). Dům za vodou mimo boj – skupiny se
    střelci jdou na místo střelby; dům za hradbou v boji – střelci skupiny střílí na dům, na lidi
@@ -630,7 +630,7 @@ důležité?“ – drobnosti, které plynou z jeho řádků, se mu nepokládaj�
 - **Obilné jámy při nájezdu** – zatím po staru: jámu, kterou útočník najde, vybere do nosnosti na
   konci boje. Jáma jako dům (vyplenit naráz, nezapaluje se) je pozdější
   rozšíření.
-- **Zápalné šípy** – dostřel dnešního luku (20–60 m), doškový dům chytne hned, jak první střelec
+- **Zápalné šípy** (stojí šíp z toulce – [luk a šípy](archery.md), Rozhodnutí plánu 16) – dostřel luku (3–60 m), doškový dům chytne hned, jak první střelec
   stojí v dostřelu (bod 9); žádné nové číslo.
 - **Plení se až po boji** (bod 1) – plenění uprostřed boje by znamenalo vytahovat muže z boje muž
   po muži.
