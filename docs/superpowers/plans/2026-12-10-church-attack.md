@@ -674,10 +674,43 @@ Hotovo (commit 46874e4e2) – odchylky:
 
 - Create: `apps/web/e2e/church-attack.spec.ts` (projekt `worker`, vzor `house-plunder.spec.ts` a `forest-hide.spec.ts`)
 
-- [ ] **Step 1:** Test 1 – hráč B: výběr lidí, pravé tlačítko na vlastní kostel → vejdou, panel kostela ukáže počet, Vyjít je vyvede.
-- [ ] **Step 2:** Test 2 – hráč A (vojvoda s lukem, rody ve válce zápisem), v kostele B lidé zápisem stavu výpravy B: Útok kliknutím na střechu → nájezd, střecha chytne, lidé B vyjdou a vzdají se; ves B: kronika „Nepřítel zapálil kostel.“, kostel bez střechy. Snímek do `E2E_SHOTS_DIR`.
-- [ ] **Step 3:** `npm run test:e2e` sériově – PASS.
-- [ ] **Step 4:** `docs/code/web-ui.md` (e2e), commit `test(web): e2e útoku na kostel`. Dveře a boj u dveří hlídají unit testy (Úlohy 8 a 9).
+- [x] **Step 1:** Test 1 – hráč B: výběr lidí, pravé tlačítko na vlastní kostel → vejdou, panel kostela ukáže počet, Vyjít je vyvede.
+- [x] **Step 2:** Test 2 – hráč A (vojvoda s lukem, rody ve válce zápisem), v kostele B lidé zápisem stavu výpravy B: Útok kliknutím na střechu → nájezd, střecha chytne, lidé B vyjdou a vzdají se; ves B: kronika „Nepřítel zapálil kostel.“, kostel bez střechy. Snímek do `E2E_SHOTS_DIR`.
+- [x] **Step 3:** `npm run test:e2e` sériově – PASS.
+- [x] **Step 4:** `docs/code/web-ui.md` (e2e), commit `test(web): e2e útoku na kostel`. Dveře a boj u dveří hlídají unit testy (Úlohy 8 a 9).
+
+Hotovo (commit d647b8292) – odchylky:
+
+- **Chyba hry, kterou e2e odhalilo** – na cizí mapě útočníka stál zapálený kostel celý: znalost mapy
+  (`SeenChurch`) neznala zapálení ani vyhořelou střechu (plameny měla jen scéna vsi hostitele přes
+  `wrecks` návštěvníků – Úloha 12). Teď `SeenChurch.roofBurnedDay` (`sightingsOf`; staveniště nové
+  střechy `roofOnly` kostel nezakryje – stojí vyhořelý jako ve scéně vlastní vsi) a `roofFire` ze
+  zapálení v pohledu výpravy (`seenWithWrecks` nad `journeyWrecks.churches`, jako hořící obydlí);
+  `seenVillageOf` z nich dá `SceneChurch.roofFire` / `roofBurned` a `roofBurnedDay`, klíč
+  `seenSceneKey` s `~fire` a `~burned`. Napřed unit testy (`seen.test.ts`, `journey-burn.test.ts`,
+  `journey-scene-view.test.ts`). Vyhořelý kostel útočník uvidí až další herní den (záznam stavby se
+  týž den nepřepisuje – `refreshParts`); e2e to proto nehlídá.
+- **Lidé v kostele B ne zápisem stavu výpravy** – oba testy je tam pošlou pravým tlačítkem
+  (`enterChurch`; skutečná výprava B, žádný ručně skládaný bod). Do kostela jdou tři ženy navíc
+  (zápisem do vsi) – neozbrojené se po dostižení vzdají (`yield.ts`); vesničan je ozbrojený
+  a bránil by se.
+- **Kostel do vsi zápisem** – rotunda 50–200 m od domu na místě z `checkChurchPlacement`, ke kterému
+  se po mřížce pochodu dojde od branky vsi i od místa útočníka 30 m před dveřmi (`marchPath`).
+- **Klik na střechu** – při náklonu kamery hry klik na střed lodi vejde zdí (`door`); bod nad
+  korunou zdi najde nový háček `churchAt` (`LandscapeScene.churchAt` cizí mapy). Kliká se jen,
+  dokud poslední záměr Útoku není Útok na střechu (poučení z `group-raid.spec.ts`).
+- **Navíc** – háček `foreignVillage().churches` (hořící / vyhořelý), test 2 hlídá hořící střechu ve
+  scéně A; krátká varianta Postavit střechu je na konci testu 1 (kostel vyhoří zápisem: zašedlé
+  bez stavbyvedoucího huti, se zapsanou hutí a stavbyvedoucím aktivní, klik založí staveniště
+  `roofOnly`). Spec patří do projektu `worker` (`playwright.config.ts`).
+- **Vzdání** – e2e chce aspoň jednu zajatkyni a nikoho v kostele: žena, která na útěku nikomu
+  nepadne do rány, uteče – po boji útok skončí (`army-losses` s `turnHome`) a skupina B jde domů
+  (ve dvou z pěti běhů zajali dvě ze tří; boj skupin hlídají unit testy).
+- **Umisťování ze založení vsi** běží dál (jako v `masonry.spec.ts`) – test ho napřed zruší
+  Escapem, jinak kurzor kostela nepřijde a klik by stavěl.
+- `npm run test:e2e` celé se nepouštělo (souběžní agenti) – jen `church-attack.spec.ts`, dvakrát
+  po sobě zeleně; `test:slow` ne (pravidla vsi, krajina ani kostra světa beze změny – změna je ve
+  znalosti mapy výpravy a ve scéně).
 
 ---
 
