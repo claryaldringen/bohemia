@@ -897,3 +897,18 @@ a panel Vojsko zrušit.
 
 [Výjezd vojvody](lord-control.md), [výpravy](expeditions.md), [válka](war.md),
 [hlídky](patrols.md), [lov](hunting.md), [cesty mezi vsemi](travel.md).
+
+## Doplnění 10. 12. 2026 – vozy u hustého lesa (návrh Clauda)
+
+Podle bodů 44, 46 a 49 (lidský smysl – Martin 7. 12. 2026: berlička kódu, která ve hře nedává smysl,
+je chyba). Dnes skupina s vozem na rozkaz do hustého lesa zastaví celá na louce a do lesa nevejde
+nikdo – ani lidé.
+
+- **Lidé vejdou, vozy zůstanou na kraji:** skupina s vozy (vůz, dvoukolák, spřežení) dojde k okraji
+  hustého lesa; lidé (i dobytek s pastevci, bod 46) do lesa vejdou, vozy se spřežením zůstanou stát
+  na nejbližším místě mimo hustý les. Lidé si z vozů vezmou zásoby, co unesou (bod 46), zbytek
+  nákladu zůstane na voze.
+- **Vůz bez vozky** stojí, kde zůstal (spřežení se samo domů nevrátí); kdokoli k němu přijde, stane se
+  jeho vozkou a smí ho odvést – jako stádo bez pasáka (bod 49). Vlastní lidé, kteří z lesa vyjdou,
+  vůz zase vezmou.
+- Útěk vsi do lesa při varování vozy neveze (vozy zůstanou doma) – beze změny.
