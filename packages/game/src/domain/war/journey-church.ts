@@ -30,11 +30,11 @@ import { hoursPerTick } from './ticks';
 // Dveře, ke kterým muži nedojdou (kostel za vodou), – šípy bez plenění, kostel shoří se vším. Bez
 // střelce donese jeden hlouček žebřík z nejbližšího dosažitelného hustého lesa ke zdi kostela a v taktu
 // příchodu střecha chytne (`ladderStep` – Úloha 5); bez lesa i bez střelce útok skončí. Ves dostane
-// `church-fire` na následující den s tím, co v kostele zůstalo (`left`). Lidé zavření v kostele
-// (dveře, boj u dveří, vykouření)
-// přijdou s Úlohami 6–9; do té doby je každý kostel prázdný a `way` nerozhoduje (Rozhodnutí plánu 7 –
-// prázdný kostel vždy napřed vyplení). Napadené kostely si výprava pamatuje (`JourneyState.churches`).
-// Jen det-math.
+// `church-fire` na následující den s tím, co v kostele zůstalo (`left`). Lidé smí do kostela vejít
+// (Úloha 6 – `journey-inside.ts`), útok je zatím přehlíží – vykouření, dveře a boj u dveří přijdou
+// s Úlohami 7–9; do té doby se každý kostel plení jako prázdný a `way` nerozhoduje (Rozhodnutí plánu 7
+// – prázdný kostel vždy napřed vyplení), lidé uvnitř vyjdou, až kostel vyhoří (`settleInside`).
+// Napadené kostely si výprava pamatuje (`JourneyState.churches`). Jen det-math.
 
 /** Technická mez, ne pravidlo: šum plovoucí čárky – „nic“ se neodnáší ani nehlásí. */
 const EPS = 1e-9;

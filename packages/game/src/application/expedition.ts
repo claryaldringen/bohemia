@@ -22,6 +22,7 @@ import {
   leavesLocalMap,
   manorArea,
   mapFordsClosed,
+  outsidePresences,
   marchGrid,
   newJourney,
   partyLeader,
@@ -140,11 +141,13 @@ export type ExpeditionCommand =
    * dům musí být ve vsi výpravy a stát (`verifyHouse` – jinak `no-house`). Lidé ze vsi ve výběru
    * zůstanou doma (návrh Clauda – do domu nejdou). Hustý les (`kind: 'forest'` – místo kliknutí
    * `pos` na mapě `cell`; groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
-   * vybraní i s lidmi ze vsi jdou ke dveřím lesa a vejdou (`verifyForest`).
+   * vybraní i s lidmi ze vsi jdou ke dveřím lesa a vejdou (`verifyForest`). Kostel vlastní vsi
+   * (`kind: 'church'`; groups.md, řádek 55; Úloha 6 plánu 2026-12-10-church-attack): vybraní i s lidmi
+   * ze vsi jdou ke dveřím a vejdou, kolik se vejde (`verifyChurchEnter`).
    */
   | {
       kind: 'enter';
-      target: { villageId: string; dwellingId: number } | ForestEnterTarget;
+      target: { villageId: string; dwellingId: number } | ForestEnterTarget | ChurchEnterTarget;
     }
   /** Vyjít – vybraní vyjdou z domu (zajatci) či z lesa na dveře (groups.md, řádky 44–45 – ungarrison). */
   | { kind: 'exit' };
@@ -156,10 +159,22 @@ export interface ForestEnterTarget {
   pos: Pos;
 }
 
-/** Cíl Vejít je les (jinak dům). */
+/** Vejít do kostela `churchId` vlastní vsi `villageId` (`ExpeditionCommand` – `enter`). */
+export interface ChurchEnterTarget {
+  kind: 'church';
+  villageId: string;
+  churchId: number;
+}
+
+/** Cíl Vejít je les (jinak dům či kostel). */
 const isForest = (
   target: Extract<ExpeditionCommand, { kind: 'enter' }>['target'],
 ): target is ForestEnterTarget => 'kind' in target && target.kind === 'forest';
+
+/** Cíl Vejít je kostel (jinak dům či les). */
+const isChurch = (
+  target: Extract<ExpeditionCommand, { kind: 'enter' }>['target'],
+): target is ChurchEnterTarget => 'kind' in target && target.kind === 'church';
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
@@ -194,7 +209,9 @@ export type ExpeditionRefusal =
   /** Vejít: dům není ve vsi výpravy, nebo nestojí (shořel, zbořen). */
   | 'no-house'
   /** Vejít: pod místem kliknutí není hustý les (vykácen, jiná mřížka). */
-  | 'no-forest';
+  | 'no-forest'
+  /** Vejít: kostel není ve vsi výpravy, nestojí (staveniště) nebo vyhořel. */
+  | 'no-church';
 
 /** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
 export interface ExpeditionRefused {
@@ -916,8 +933,9 @@ function chooseFor(
   }
   const busy = new Set(journey?.parties.filter((p) => p.horseWork).map((p) => p.id) ?? []);
   const partyOf = new Map(journey?.groups.map((g) => [g.id, g.party]) ?? []);
-  // do lesa i lidé ze vsi (Úloha 10 plánu 2026-12-08-captives-forest-herds)
-  if (command.kind === 'enter' && isForest(command.target)) {
+  // do lesa a do kostela i lidé ze vsi (Úloha 10 plánu 2026-12-08-captives-forest-herds, Úloha 6
+  // plánu 2026-12-10-church-attack)
+  if (command.kind === 'enter' && (isForest(command.target) || isChurch(command.target))) {
     return { members: split.members, recruits: split.recruits };
   }
   // Vejít do domu a Vyjít – jen lidé výpravy, lidé ze vsi zůstanou doma (návrh Clauda)
@@ -979,7 +997,10 @@ async function verifyOther(
         : 'nobody';
     case 'enter': {
       const { target } = input.command;
-      return isForest(target) ? verifyForest(deps, plan, target) : verifyHouse(deps, plan, target);
+      if (isForest(target)) return verifyForest(deps, plan, target);
+      return isChurch(target)
+        ? verifyChurchEnter(deps, plan, target)
+        : verifyHouse(deps, plan, target);
     }
     case 'exit':
       return null;
@@ -1031,6 +1052,30 @@ async function verifyHouse(
   const state =
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
   return state?.dwellings.some((d) => d.id === target.dwellingId) ? null : 'no-house';
+}
+
+/**
+ * Vejít do kostela (groups.md, řádek 55; Úloha 6 plánu 2026-12-10-church-attack): kostel `churchId`
+ * je ve vsi výpravy (`homeVillageIds`; bez výpravy – ves výběru) a stojí se střechou (`churchRoofed`
+ * – jako `churchDoorOf` jádra); cizí, neznámý (staveniště) či vyhořelý kostel a špatný vstup
+ * `no-church`.
+ */
+async function verifyChurchEnter(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  target: ChurchEnterTarget,
+): Promise<ExpeditionRefusal | null> {
+  if (typeof target.villageId !== 'string' || !Number.isSafeInteger(target.churchId)) {
+    return 'no-church';
+  }
+  const journey = plan.situation.journey;
+  const own = plan.situation.own.village;
+  const villages = journey ? homeVillageIds(journey) : [own.id];
+  if (!villages.includes(target.villageId)) return 'no-church';
+  const state =
+    own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
+  const church = state?.churches?.find((c) => c.id === target.churchId);
+  return church !== undefined && churchRoofed(church) ? null : 'no-church';
 }
 
 /**
@@ -1138,7 +1183,8 @@ async function verifyAttack(
     return { ok: true, target: { ...verdict.target, personId } };
   }
   const wanted = command.target;
-  const presence = (await partiesOnCell(deps, cell, journeyId ?? '')).find(
+  // lidé zavření v kostele nejsou cílem Útoku na skupinu (Úloha 6 plánu 2026-12-10-church-attack)
+  const presence = outsidePresences(await partiesOnCell(deps, cell, journeyId ?? '')).find(
     (x) => x.journeyId === wanted.journeyId && x.partyId === wanted.partyId,
   );
   if (!presence || !(await seen(deps, plan, cell, presence, places))) return refused('no-target');
@@ -1746,6 +1792,16 @@ function bodyOf(
           ...(captives === undefined ? {} : { captives }),
           ...animals,
           target: { kind: 'forest', cell: { x: cell.x, y: cell.y }, pos: { x: pos.x, z: pos.z } },
+        };
+      }
+      if (isChurch(command.target)) {
+        const { villageId, churchId } = command.target;
+        return {
+          kind: 'enter',
+          people,
+          ...fresh,
+          ...(captives === undefined ? {} : { captives }),
+          target: { kind: 'church', villageId, churchId },
         };
       }
       const { villageId, dwellingId } = command.target;

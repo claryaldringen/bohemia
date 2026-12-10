@@ -114,6 +114,11 @@ export const HOUSE_GONE = 'Dům nestojí.';
 export const HOUSE_FOREIGN = 'Cizí dům.';
 /** Důvod u kurzoru při Vejít do lesa: pod kliknutím už hustý les není (vykácen). */
 export const FOREST_GONE = 'Tady není hustý les.';
+/**
+ * Důvod u kurzoru při Vejít do kostela (plán 2026-12-10-church-attack – Rozhodnutí plánu 12): kostel
+ * není ve vsi výpravy, je staveniště, nebo vyhořel.
+ */
+export const CHURCH_GONE = 'Kostel nestojí.';
 
 /** Důvod odmítnutí příkazu výpravě (`refused` = rozkaz, který nedává smysl). */
 export type ExpeditionReason = ExpeditionRefusal | 'refused';
@@ -164,6 +169,9 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
     // Vejít do hustého lesa (Úloha 11 plánu 2026-12-08-captives-forest-herds) – les mezitím vykácen
     case 'no-forest':
       return FOREST_GONE;
+    // Vejít do kostela (Úloha 6 plánu 2026-12-10-church-attack) – kostel mezitím vyhořel
+    case 'no-church':
+      return CHURCH_GONE;
     case 'no-village':
     case 'nobody':
     case 'refused':

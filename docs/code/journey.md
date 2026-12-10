@@ -2253,14 +2253,15 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 Martin 8. 12. 2026: kostel má šindelovou střechu, lze ji zapálit po žebříku nebo zápalnými šípy;
 hráč smí stáhnout lidi do kostela a bránit ho (řádky 55–56). Jak to jde do hry – groups.md, Útok na
 kostel – rozhodnutí plánu (plán 2026-12-10-church-attack). Úloha 4: cíl, nájezd, kořist a zápalné
-šípy; Úloha 5: žebřík z lesa (`journey-church-ladder.ts`); lidé v kostele, dveře a boj u dveří
-přijdou s dalšími úlohami plánu.
+šípy; Úloha 5: žebřík z lesa (`journey-church-ladder.ts`); Úloha 6: lidé smí do kostela vejít
+(Budova – Kostel) – útok je zatím přehlíží a vyjdou, až kostel vyhoří; vykouření, dveře a boj
+u dveří přijdou s dalšími úlohami plánu.
 
 - **Cíl** – `FightTarget` je i `ChurchTarget` (`kind: 'church'`, ves `villageId` a její jméno
   `name`, kostel `churchId`, rod `houseId`, mapa `cell`, dveře `pos` – `churchDoor`, střed hlavní
   lodi `roof` – cíl šípů, kudy `way` – `door` / `roof` podle kliku, Otázka 2; `raided` – nájezd na ves
-  kostela skupina vyhrála). Dokud v kostele nikdo není, `way` nerozhoduje – prázdný kostel se vždy
-  napřed vyplení (Rozhodnutí plánu 7).
+  kostela skupina vyhrála). Do Úloh 7–9 `way` nerozhoduje – kostel se vždy napřed vyplení jako
+  prázdný (Rozhodnutí plánu 7).
 - **Příkaz** (`application/expedition.ts` – `verifyChurch`) – `ExpeditionCommand` `attack` s cílem
   `{ villageId, churchId, way }`: kostel stojí ve stavu vsi (`VillageState.churches`), jinak
   `no-target`; vyhořelý (`churchRoofed`) `no-target` „Kostel už vyhořel.“. Ves a rod podle Útoku na
@@ -2818,7 +2819,7 @@ person }`; `CaptiveHome { villageId, playerId, houseId, home }`, `home` null –
   zajatců, s novými lidmi), web `village-selection.test.ts`, `use-expedition-orders.behavior.test.tsx`,
   `selection-details.test.ts`, e2e `captives.spec.ts` (Shift + klik, Jdi sem – jedna skupina).
 
-## Budova – dům a les (plán 2026-12-08-captives-forest-herds – Úlohy 7 a 10 – `domain/war/journey-inside.ts`)
+## Budova – dům, les a kostel (plán 2026-12-08-captives-forest-herds – Úlohy 7 a 10; plán 2026-12-10-church-attack – Úloha 6 – `domain/war/journey-inside.ts`)
 
 Spec: [groups.md](../design/groups.md) – Rozhodnutí Martina, řádky 40, 42 a 44–46; Zajetí, les
 a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý les.
@@ -2917,6 +2918,46 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   (fakta a `forestViews`); fixtury `war/__tests__/forest-fixtures.ts`; use-case
   `expedition-attack.test.ts` (hustý les – členové, lidé ze vsi, nová výprava, klik mimo les, mapa
   bez lidí výběru, Vyjít), `journey-view.test.ts` (ukrytou skupinu cizí mapa nevrací).
+
+### Kostel (plán 2026-12-10-church-attack – Úloha 6 – `domain/war/journey-inside.ts`)
+
+Spec: [groups.md](../design/groups.md) – řádek 55, Útok na kostel – rozhodnutí plánu 4 a 12,
+Otázka 4 (návrh Clauda 10. 12. 2026 – jen tolik lidí, kolik má kostel míst).
+
+- **Stav** – `EnterTarget` a `GroupInside` druhu `church` (`villageId`, `churchId`; uvnitř `door`
+  a `enteredTick`), fakta `PartyPresence.church`. Vše volitelné, starší body beze změny.
+- **Vejít** – `enter` s cílem `{ kind: 'church', villageId, churchId }` (výběr `people`, `captives`,
+  lidé ze vsi `recruits` a `home`; `enterChurch` v `journey-parties.ts`): jen kostel vsi výpravy
+  (`homeVillageIds`), který stojí se střechou (`churchDoorOf` – kostel ve stavu vsi, `churchRoofed`,
+  ves nezanikla; dveře `churchDoor` jako scéna a cesta ke kostelu); jinak se příkaz zahodí. Vybraní
+  (i lidé ze vsi) jdou Jdi ke dveřím s `entering`.
+- **Po dojití** (`settleInside` – `enterChurch`): na mapě vsi kostela vejdou živí vlastní lidé
+  hloučku v pořadí výpravy, kolik se vejde – `churchCapacity` bez těch, kdo už uvnitř jsou
+  (`churchOccupants`: lidé této výpravy v kostele a lidé jiných výprav z faktů `churchGroupsIn`);
+  stojí na dveřích. Zajatci, lidé nad kapacitu a kusy dobytka zůstanou venku, kde hlouček stál, v nové
+  stojící skupině (čekání jim běží od teď – zajatci bez svých lidí po něm jdou domů, ostatní se obrátí
+  domů); nevejde-li nikdo, hlouček z části skupiny, která už v kostele je, stojí venku ve své skupině
+  (aby čekání venku nevyvedlo ty uvnitř).
+- **Uvnitř** jako v lese: nikdo je nevidí ani nenapadne – generické `inside` (varování, objevování,
+  šelmy, návštěvníci mapy) a fakta: `presencesIn` dá hloučky v kostele zvlášť s `church` (za každý
+  kostel jedna položka, na dveřích) a Útok na skupinu, Stráž (`presencesOn` v `journey-fight.ts`),
+  `enemyOn` a ověření Útoku (`verifyAttack`) je vynechají (`outsidePresences`); najde je jen Útok na
+  kostel (`churchGroupsIn` – Úloha 7). Jedí, co nesou (`eatOnRoad` vynechá jen dům), skupina celá
+  v kostele nečeká (`partyHidden`), rozkazy uvnitř neplatí, hloučky splynou jen v témže kostele
+  (`sameInside`).
+- **Vyjít** – `exit` jako u domu a lesa (`exitGroups`): na dveře kostela. Kostel zanikne, vyhoří
+  (`roofBurnedDay`) či ves zanikne – hloučky vyjdou na dveře (`settleInside`); cíl odjinud (návrat
+  domů, dezerce) – napřed vyjdou (`leaveWhenSent`).
+- **Use-case** – `ExpeditionCommand` `enter { target: { kind: 'church', villageId, churchId } }`
+  (`ChurchEnterTarget`, `isChurch` v `expedition.ts`): členové výpravy i lidé ze vsi (`chooseFor` – jako
+  les, s lidmi ze vsi přes `musterExpedition`), zajatci jako u domu. `verifyChurchEnter` – kostel ve
+  vsi výpravy (bez výpravy ves výběru) se střechou, jinak `no-church` (web „Kostel nestojí.“ –
+  `CHURCH_GONE`). Pohled a rozhraní – Úlohy 10 a 11 plánu.
+- **Testy** – `war/__tests__/journey-church-inside.test.ts` (členové i lidé ze vsi vejdou, zajatci
+  u dveří, rotunda 44 z 50, cizí, neznámý a vyhořelý kostel, jedí a nečekají, Stráž ani Útok na
+  skupinu je nenajde, `churchGroupsIn`, varování a objevování, Vyjít, vyhořelý kostel a zaniklá ves,
+  vcelku = po kouscích), `application/__tests__/party-presence.test.ts` (fakta s `church`),
+  `expedition-church.test.ts` (Vejít – záměr, lidé ze vsi, `no-church`).
 
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 

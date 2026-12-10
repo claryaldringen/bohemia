@@ -22,7 +22,7 @@ import {
   villageOfPerson,
 } from './journey-homes';
 import { forestDoorFor, forestRegionAt } from './forest-regions';
-import { exitGroups, houseDoor, insideGroupIds, sameInside } from './journey-inside';
+import { churchDoorOf, exitGroups, houseDoor, insideGroupIds, sameInside } from './journey-inside';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
@@ -140,7 +140,10 @@ export function applyCommand(
       break;
     case 'enter':
       if (command.target.kind === 'house') enterHouse(s, command, command.target, ctx, out);
-      else {
+      else if (command.target.kind === 'church') {
+        addHome(s, command.home);
+        enterChurch(s, command, command.target, ctx, out);
+      } else {
         addHome(s, command.home);
         enterForest(s, command, command.target, ctx, out);
       }
@@ -927,6 +930,39 @@ function enterHouse(
   );
   if (party === null) return;
   for (const g of s.groups) if (g.party === party.id) g.entering = { ...t };
+}
+
+/**
+ * Vejít do kostela (groups.md, řádek 55; plán 2026-12-10-church-attack – Rozhodnutí plánu 4, Úloha 6):
+ * jen kostel vsi výpravy (`homeVillageIds` – kostel cizí vsi se zahodí), který stojí se střechou
+ * (`churchDoorOf`). Vybraní (jako `order`, i lidé ze vsi `recruits`) jdou ke dveřím rozkazem Jdi
+ * a hloučky jejich skupiny nesou `entering` – po dojití vejdou vlastní lidé, kolik se vejde, zajatci
+ * stojí u dveří (`settleInside`).
+ */
+function enterChurch(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'enter' }>,
+  t: Extract<EnterTarget, { kind: 'church' }>,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (!homeVillageIds(s).includes(t.villageId)) return;
+  const door = churchDoorOf(s, t.villageId, t.churchId, ctx);
+  if (door === null) return;
+  const party = orderPeople(
+    s,
+    {
+      kind: 'order',
+      order: { kind: 'go', pos: door, cell: { ...homeOf(s, t.villageId).cell } },
+      ...pick(command),
+      ...(command.recruits === undefined ? {} : { recruits: command.recruits }),
+      ...(command.home === undefined ? {} : { home: command.home }),
+    },
+    out,
+  );
+  if (party === null) return;
+  const target: EnterTarget = { kind: 'church', villageId: t.villageId, churchId: t.churchId };
+  for (const g of s.groups) if (g.party === party.id) g.entering = { ...target };
 }
 
 /**

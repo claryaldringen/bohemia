@@ -5,6 +5,7 @@ export * from './protection';
 export * from './march-grid';
 export { forestInterior, withoutClearings } from './dense-forest';
 export { forestDoorFor, forestRegionAt } from './forest-regions';
+export { churchGroupsIn, outsidePresences } from './journey-inside';
 export * from './march';
 export * from './march-search';
 export * from './march-smooth';

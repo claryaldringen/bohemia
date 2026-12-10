@@ -1380,7 +1380,7 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   vzplanutí domu nosí pár mužů kořist od dveří (`plunderRun`) a střelci střílí zápalné šípy
   (`shootFireArrows`) – jen scéna, bez nového ovládání. e2e háček `journeyScene` nese u mužů `work`
   i `carry`, `bow-draw`, `bow-release`; e2e `house-plunder.spec.ts` (projekt `worker`).
-- **Zajatci v domě** (groups.md, řádky 41–45 – garrison v 0 A.D.; journey.md – Budova – dům a les):
+- **Zajatci v domě** (groups.md, řádky 41–45 – garrison v 0 A.D.; journey.md – Budova – dům, les a kostel):
   s vybranými zajatci (i s vlastními lidmi) je pravé tlačítko na obydlí (i dílna a dvorec) Vejít –
   `houseClick` (`lib/scene/journey-orders.ts`) s domem vsi scény, patří-li výpravě zajatců
   (`useExpeditionOrders` – `houseRef`, obydlí `dwellings` ze scény vsi): stojící dům – záměr

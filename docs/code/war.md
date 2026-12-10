@@ -1920,7 +1920,7 @@ rozhodnutí.
   (`journey:<výprava>:<ves>:<osoba>`); ves ho dostane z `captives-taken` (nájezd), nebo
   z `messenger-caught` / `refuge-caught` s věznitelem a klíčem (posel, uprchlíci). `raid-result`
   bez `captorVillageId` = zajatci jednotkou (`captureMen` je jen nechá ve vsi a počítá). Zajatec
-  jednotkou ve vsi věznitele až v domě (Úloha 7 – docs/code/journey.md, Budova – dům a les):
+  jednotkou ve vsi věznitele až v domě (Úloha 7 – docs/code/journey.md, Budova – dům, les a kostel):
   `captive-housed` (`applyCaptiveHoused`) ho zapíše do `prisoners` s domem `dwellingId`, výpravou
   `journeyId` a `pagan` a hostí ho (`captive`, bez data odchodu, s dnem narození); `captive-left`
   (`releasePrisoner`) ho smaže. Po 3 dnech v domě zkusí odejít domů (hlídka je obyčejná Stráž), rok

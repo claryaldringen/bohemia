@@ -3,6 +3,7 @@ import {
   strayHerdsIn,
   upgradeJourney,
   type FightSeat,
+  type JourneyGroup,
   type JourneyParty,
   type JourneyState,
   type PartyPresence,
@@ -70,48 +71,83 @@ export async function herdsOnCell(
  * `riders` – kdo z nich sedí na koni, s id koně – groups.md,
  * bod 25), `home` – dvorec domovské vsi (kam jde zajatý, až půjde sám), `fight` – boj,
  * ve kterém skupina je, a její strana (`fightSeat`), `joining` – boj, ke kterému se chce přidat
- * (groups.md, bod 30; Úloha A6).
+ * (groups.md, bod 30; Úloha A6). Hloučky skupiny v kostele jsou ve faktech zvlášť – za každý kostel
+ * jedna položka s `church` (plán 2026-12-10-church-attack – Úloha 6; jen pro Útok na kostel,
+ * ostatní je vynechají – `outsidePresences`).
  */
 export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
   if (s.phase === 'done' || s.localGrid) return [];
   const out: PartyPresence[] = [];
   for (const p of s.parties) {
-    // hlouček v budově (dům, hustý les) nikdo nevidí ani nenapadne (groups.md, řádek 45)
-    const groups = s.groups
-      .filter((g) => g.party === p.id && g.inside === undefined && sameCell(g.cell, cell))
-      .map((g) => {
-        // zajatci nebojují – ve faktech nejsou (Úloha 4 plánu 2026-12-08-captives-forest-herds)
-        const men = s.members.filter(
-          (m) => m.group === g.id && m.status === 'active' && m.captive === undefined,
-        );
-        const riders: PartyRider[] = men
-          .filter((m) => m.mounted)
-          .map((m) => ({
-            personId: m.ref.personId,
-            ...(m.horseId !== undefined ? { horseId: m.horseId } : {}),
-          }));
-        return {
-          cell: { x: g.cell.x, y: g.cell.y },
-          pos: { x: g.pos.x, z: g.pos.z },
-          members: men.map((m) => m.ref.personId),
-          ...(riders.length > 0 ? { riders } : {}),
-        };
-      })
-      .filter((g) => g.members.length > 0);
-    if (groups.length === 0) continue;
-    out.push({
-      journeyId: s.id,
-      partyId: p.id,
-      playerId: s.playerId,
-      houseId: s.houseId,
-      villageId: s.home.villageId,
-      fight: fightSeat(s, p),
-      ...(p.joining ? { joining: { ...p.joining } } : {}),
-      groups,
-      home: structuredClone(s.home),
-    });
+    const here = s.groups.filter((g) => g.party === p.id && sameCell(g.cell, cell));
+    // hlouček v budově (dům, hustý les, kostel) nikdo nevidí ani nenapadne (groups.md, řádek 45)
+    const groups = factsOf(
+      s,
+      here.filter((g) => g.inside === undefined),
+    );
+    if (groups.length > 0) out.push(presenceOf(s, p, groups));
+    // lidé v kostele – fakta pro Útok na kostel, po kostelech v pořadí hloučků
+    const churches = new Map<string, { villageId: string; churchId: number }>();
+    for (const g of here) {
+      if (g.inside?.kind !== 'church') continue;
+      const { villageId, churchId } = g.inside;
+      churches.set(`${villageId}:${churchId}`, { villageId, churchId });
+    }
+    for (const church of churches.values()) {
+      const inside = factsOf(
+        s,
+        here.filter(
+          (g) =>
+            g.inside?.kind === 'church' &&
+            g.inside.villageId === church.villageId &&
+            g.inside.churchId === church.churchId,
+        ),
+      );
+      if (inside.length > 0) out.push({ ...presenceOf(s, p, inside), church });
+    }
   }
   return out;
+}
+
+type PresenceGroup = PartyPresence['groups'][number];
+
+/** Fakta hloučků `groups` s živými lidmi (bez zajatců) a jezdci na koni. */
+function factsOf(s: JourneyState, groups: readonly JourneyGroup[]): PresenceGroup[] {
+  return groups
+    .map((g) => {
+      // zajatci nebojují – ve faktech nejsou (Úloha 4 plánu 2026-12-08-captives-forest-herds)
+      const men = s.members.filter(
+        (m) => m.group === g.id && m.status === 'active' && m.captive === undefined,
+      );
+      const riders: PartyRider[] = men
+        .filter((m) => m.mounted)
+        .map((m) => ({
+          personId: m.ref.personId,
+          ...(m.horseId !== undefined ? { horseId: m.horseId } : {}),
+        }));
+      return {
+        cell: { x: g.cell.x, y: g.cell.y },
+        pos: { x: g.pos.x, z: g.pos.z },
+        members: men.map((m) => m.ref.personId),
+        ...(riders.length > 0 ? { riders } : {}),
+      };
+    })
+    .filter((g) => g.members.length > 0);
+}
+
+/** Fakta skupiny `p` výpravy `s` s hloučky `groups`. */
+function presenceOf(s: JourneyState, p: JourneyParty, groups: PresenceGroup[]): PartyPresence {
+  return {
+    journeyId: s.id,
+    partyId: p.id,
+    playerId: s.playerId,
+    houseId: s.houseId,
+    villageId: s.home.villageId,
+    fight: fightSeat(s, p),
+    ...(p.joining ? { joining: { ...p.joining } } : {}),
+    groups,
+    home: structuredClone(s.home),
+  };
 }
 
 /**

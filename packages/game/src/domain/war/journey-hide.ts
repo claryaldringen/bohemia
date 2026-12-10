@@ -1,7 +1,7 @@
 import type { GridCell } from '../village/people/world-grid';
 import { MissingData, sameCell, type TickContext, type TickOut } from './campaign-tick';
 import { returnDayAfter } from './flight';
-import { leaveBuilding } from './journey-inside';
+import { leaveBuilding, outsidePresences } from './journey-inside';
 import { orderParty } from './journey-parties';
 import type { JourneyState, PartyPresence } from './journey-types';
 
@@ -81,7 +81,8 @@ export function enemyOn(
   const found: readonly PartyPresence[] | null = on(cell);
   if (found === null) throw new MissingData([{ ...cell }], []);
   const enemies = ctx.world.enemyHouses;
-  return found.some(
+  // lidé zavření v kostele nejsou vidět (Úloha 6 plánu 2026-12-10-church-attack)
+  return outsidePresences(found).some(
     (p) =>
       p.houseId !== s.houseId &&
       (p.houseId === threat || enemies?.has(p.houseId) === true) &&

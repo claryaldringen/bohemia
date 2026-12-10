@@ -1,6 +1,9 @@
+import { churchCapacity, churchDoor } from '../village/buildings/church-geometry';
+import { churchRoofed } from '../village/buildings/church-roof';
 import { dwellingGatePoint } from '../village/paths/network-grid';
 import { isLineMan } from '../village/people/dynasty';
 import { sameCell, type GridCell } from '../village/people/world-grid';
+import type { Church } from '../village/types';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
 import { standingGroup } from './journey-captives';
@@ -13,6 +16,7 @@ import type {
   JourneyMember,
   JourneyParty,
   JourneyState,
+  PartyPresence,
 } from './journey-types';
 import type { Pos } from './march-grid';
 
@@ -30,7 +34,13 @@ import type { Pos } from './march-grid';
 // jedí, co nesou, a skupina s vlastními lidmi nečeká – stojí, dokud ji hráč nevyvede (vejít je
 // rozkaz – návrh Clauda). Les zmizí pod ukrytými (klučení – dveře už do lesa nevedou): vyjdou na
 // dveře, nebo na nejbližší průchodnou buňku (Review Focus 2). Hlouček uvnitř budovy, který dostal
-// cíl jinak než rozkazem hráče (návrat domů, dezerce), napřed vyjde (`leaveWhenSent`). Jen det-math.
+// cíl jinak než rozkazem hráče (návrat domů, dezerce), napřed vyjde (`leaveWhenSent`).
+// Kostel vlastní vsi (groups.md, řádek 55; plán 2026-12-10-church-attack – Rozhodnutí plánu 4, Úloha
+// 6): hráč pošle lidi (i lidi ze vsi) ke dveřím kostela se střechou (`churchDoor`); po dojití vejdou
+// vlastní lidé, kolik se vejde (`churchCapacity` – Otázka 4, návrh Clauda 10. 12. 2026), zajatci,
+// lidé nad kapacitu a dobytek stojí venku u dveří v nové skupině. Uvnitř jako v lese – nikdo je
+// nevidí ani nenapadne (ve faktech jen s `church` pro Útok na kostel – `churchGroupsIn`), jedí, co
+// nesou, nečekají. Kostel zanikne nebo vyhoří – vyjdou na dveře. Jen det-math.
 
 /** Je hlouček uvnitř budovy? */
 export function isInside(g: Pick<JourneyGroup, 'inside'>): boolean {
@@ -54,15 +64,18 @@ export function houseGroupIds(s: Pick<JourneyState, 'groups'>): Set<number> {
 }
 
 /**
- * Skupina `p` je celá v lese a jsou s ní živí vlastní lidé (ne jen zajatci) – stojí, dokud ji hráč
- * nevyvede, čekání jí neběží (Úloha 10 plánu – vejít je rozkaz).
+ * Skupina `p` je celá v lese či v kostele a jsou s ní živí vlastní lidé (ne jen zajatci) – stojí,
+ * dokud ji hráč nevyvede, čekání jí neběží (Úloha 10 plánu – vejít je rozkaz; kostel – Úloha 6 plánu
+ * 2026-12-10-church-attack).
  */
 export function partyHidden(
   s: Pick<JourneyState, 'groups' | 'members'>,
   p: Pick<JourneyParty, 'id'>,
 ): boolean {
   const own = s.groups.filter((g) => g.party === p.id);
-  if (own.length === 0 || !own.every((g) => g.inside?.kind === 'forest')) return false;
+  const hides = (g: JourneyGroup): boolean =>
+    g.inside?.kind === 'forest' || g.inside?.kind === 'church';
+  if (own.length === 0 || !own.every(hides)) return false;
   const ids = new Set(own.map((g) => g.id));
   return s.members.some((m) => ids.has(m.group) && m.status === 'active' && !isCaptive(m));
 }
@@ -78,6 +91,9 @@ export function sameInside(
   if (x.door.x !== y.door.x || x.door.z !== y.door.z) return false;
   if (x.kind === 'house') {
     return y.kind === 'house' && x.villageId === y.villageId && x.dwellingId === y.dwellingId;
+  }
+  if (x.kind === 'church') {
+    return y.kind === 'church' && x.villageId === y.villageId && x.churchId === y.churchId;
   }
   return y.kind === 'forest' && x.forestId === y.forestId;
 }
@@ -113,15 +129,81 @@ export function houseDoor(
 }
 
 /**
- * Po pohybu: hlouček s `entering`, který došel, vejde (`enterHouse`, `enterForest`). Hlouček uvnitř,
- * jehož budova zanikla (dům není, dveře už do lesa nevedou – les vykácen), vyjde (`leave`); les pod
- * dveřmi změnil id (část vykácena) – hlouček je dál v lese pod novým id.
+ * Kostel `churchId` vsi `villageId` v den výpravy, stojí-li se střechou (Úloha 6 plánu
+ * 2026-12-10-church-attack): kostel ve stavu vsi není (staveniště, jiná ves), vyhořel (`churchRoofed`)
+ * nebo ves zanikla – null; ves ještě nenačtená – `MissingData`.
+ */
+function standingChurch(
+  s: Pick<JourneyState, 'day'>,
+  villageId: string,
+  churchId: number,
+  ctx: TickContext,
+): Church | null {
+  if (ctx.world.villageGone?.(villageId) === true) return null;
+  const village = ctx.world.villageAt(villageId, s.day);
+  if (village === null) throw new MissingData([], [villageId]);
+  const church = village.churches?.find((c) => c.id === churchId);
+  return church !== undefined && churchRoofed(church) ? church : null;
+}
+
+/**
+ * Dveře kostela `churchId` vsi `villageId` v den výpravy (`churchDoor` – vchod v západní stěně, jako
+ * scéna a cesta ke kostelu): ke dveřím se při Vejít jde a na dveře se vyjde. Kostel nestojí či nemá
+ * střechu – null (`standingChurch`).
+ */
+export function churchDoorOf(
+  s: Pick<JourneyState, 'day'>,
+  villageId: string,
+  churchId: number,
+  ctx: TickContext,
+): Pos | null {
+  const church = standingChurch(s, villageId, churchId, ctx);
+  return church === null ? null : doorOf(church);
+}
+
+/** Dveře kostela `church` (`churchDoor`). */
+function doorOf(church: Church): Pos {
+  const d = churchDoor(church.type, church.dims, church.position);
+  return { x: d.x, z: d.z };
+}
+
+/**
+ * Fakta skupin venku – bez hloučků v kostele (`PartyPresence.church`): ty nikdo nevidí ani nenapadne
+ * (Útok na skupinu, Stráž, varování; groups.md, řádek 45 – jako les; Úloha 6 plánu
+ * 2026-12-10-church-attack).
+ */
+export function outsidePresences(presences: readonly PartyPresence[]): PartyPresence[] {
+  return presences.filter((p) => p.church === undefined);
+}
+
+/** Hloučky výprav v kostele `churchId` vsi `villageId` z faktů mapy (jen pro Útok na kostel). */
+export function churchGroupsIn(
+  presences: readonly PartyPresence[],
+  villageId: string,
+  churchId: number,
+): PartyPresence[] {
+  return presences.filter(
+    (p) => p.church?.villageId === villageId && p.church.churchId === churchId,
+  );
+}
+
+/**
+ * Po pohybu: hlouček s `entering`, který došel, vejde (`enterHouse`, `enterChurch`, `enterForest`).
+ * Hlouček uvnitř, jehož budova zanikla (dům není, kostel vyhořel či zanikl, dveře už do lesa nevedou –
+ * les vykácen), vyjde (`leave`); les pod dveřmi změnil id (část vykácena) – hlouček je dál v lese pod
+ * novým id.
  */
 export function settleInside(s: JourneyState, tick: number, ctx: TickContext, out: TickOut): void {
   for (const g of [...s.groups]) {
     const inside = g.inside;
     if (inside?.kind === 'house') {
       if (houseDoor(s, inside.villageId, inside.dwellingId, ctx) === null) {
+        leave(s, g, tick, ctx, out);
+      }
+      continue;
+    }
+    if (inside?.kind === 'church') {
+      if (standingChurch(s, inside.villageId, inside.churchId, ctx) === null) {
         leave(s, g, tick, ctx, out);
       }
       continue;
@@ -136,6 +218,7 @@ export function settleInside(s: JourneyState, tick: number, ctx: TickContext, ou
     if (t === undefined || !g.arrived) continue;
     delete g.entering;
     if (t.kind === 'house') enterHouse(s, g, t, tick, ctx, out);
+    else if (t.kind === 'church') enterChurch(s, g, t, tick, ctx);
     else enterForest(s, g, t, tick, ctx);
   }
   s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
@@ -174,6 +257,82 @@ function enterHouse(
   const inside: GroupInside = { ...t, door: { ...door }, enteredTick: tick };
   into.inside = inside;
   for (const m of captives) housed(s, m, inside, out);
+}
+
+/**
+ * Hlouček `g` došel ke dveřím kostela `t` (Úloha 6 plánu 2026-12-10-church-attack): stojí-li na mapě
+ * vsi kostela a kostel stojí se střechou, vejdou jeho živí vlastní lidé v pořadí výpravy, kolik se
+ * vejde (`churchCapacity` bez těch, kdo už uvnitř jsou – `churchOccupants`; Otázka 4), a stojí na
+ * dveřích. Zajatci, lidé nad kapacitu a kusy dobytka zůstanou venku, kde hlouček stojí, v nové stojící
+ * skupině (čekání jim běží od teď – skupina v kostele nečeká, `partyHidden`); nevejde-li nikdo,
+ * hlouček z části skupiny, která už v kostele je či do něj jde, stojí venku ve své skupině.
+ */
+function enterChurch(
+  s: JourneyState,
+  g: JourneyGroup,
+  t: Extract<EnterTarget, { kind: 'church' }>,
+  tick: number,
+  ctx: TickContext,
+): void {
+  const cell = homeOf(s, t.villageId).cell;
+  if (!sameCell(g.cell, cell)) return;
+  const church = standingChurch(s, t.villageId, t.churchId, ctx);
+  if (church === null) return;
+  const alive = s.members.filter((m) => m.group === g.id && m.status === 'active');
+  const free = churchCapacity(church.type, church.dims) - churchOccupants(s, t, cell, ctx);
+  const going = alive.filter((m) => !isCaptive(m)).slice(0, Math.max(0, free));
+  const staying = alive.filter((m) => !going.includes(m));
+  const herd = (s.animals ?? []).filter((a) => a.group === g.id);
+  if (going.length === 0) {
+    if (s.groups.some((x) => x !== g && x.party === g.party)) g.party = newParty(s, tick).id;
+    return;
+  }
+  if (staying.length > 0 || herd.length > 0) {
+    const rest = standingGroup(s.nextId++, newParty(s, tick).id, g.cell, g.pos);
+    s.groups.push(rest);
+    for (const m of staying) m.group = rest.id;
+    for (const a of herd) a.group = rest.id;
+  }
+  const door = doorOf(church);
+  stand(g, door);
+  g.inside = { ...t, door: { ...door }, enteredTick: tick };
+}
+
+/** Nová stojící skupina hráče (čeká od taktu `tick`). */
+function newParty(s: JourneyState, tick: number): JourneyParty {
+  const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
+  s.parties.push(party);
+  return party;
+}
+
+/**
+ * Kolik lidí už je v kostele cíle `t` na mapě `cell`: živí lidé hloučků této výpravy v něm a lidé
+ * jiných výprav v něm podle faktů mapy (`churchGroupsIn`; svět bez dotazu – žádní, nenačtené –
+ * `MissingData`).
+ */
+function churchOccupants(
+  s: JourneyState,
+  t: Extract<EnterTarget, { kind: 'church' }>,
+  cell: GridCell,
+  ctx: TickContext,
+): number {
+  const ids = new Set(
+    s.groups
+      .filter(
+        (g) =>
+          g.inside?.kind === 'church' &&
+          g.inside.villageId === t.villageId &&
+          g.inside.churchId === t.churchId,
+      )
+      .map((g) => g.id),
+  );
+  const own = s.members.filter((m) => ids.has(m.group) && m.status === 'active').length;
+  const on = ctx.world.partiesOn;
+  if (on === undefined) return own;
+  const found = on(cell);
+  if (found === null) throw new MissingData([{ ...cell }], []);
+  const others = churchGroupsIn(found, t.villageId, t.churchId).flatMap((p) => p.groups);
+  return others.reduce((n, x) => n + x.members.length, own);
 }
 
 /**
@@ -297,9 +456,9 @@ function leave(
   if (inside.kind === 'house') captivesLeft(s, g, inside, out);
 }
 
-/** Kam hlouček z budovy `inside` vyjde: dveře domu, u lesa `forestExit`. */
+/** Kam hlouček z budovy `inside` vyjde: dveře domu či kostela, u lesa `forestExit`. */
 function exitPos(s: JourneyState, inside: GroupInside, ctx: TickContext): Pos {
-  if (inside.kind === 'house') return { ...inside.door };
+  if (inside.kind !== 'forest') return { ...inside.door };
   return forestExit(gridOf(inside.cell, s.day, ctx), inside.door);
 }
 

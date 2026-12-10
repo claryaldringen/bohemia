@@ -19,6 +19,7 @@ import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey
 import { approachBridge } from './journey-bridge';
 import { approachBuilding } from './journey-burn';
 import { approachChurch } from './journey-church';
+import { outsidePresences } from './journey-inside';
 import { approachCaravan, caravanRaidStep, inCaravanRaid } from './journey-caravan';
 import { approachVillage, inRaid, raidStep } from './journey-raid';
 import type {
@@ -119,13 +120,16 @@ export function mannedGroups(s: JourneyState, p: JourneyParty): JourneyGroup[] {
   return s.groups.filter((g) => g.party === p.id && alive.has(g.id));
 }
 
-/** Skupiny výprav na mapě (`partiesOn`); svět bez dotazu – žádné, nenačtené – `MissingData`. */
+/**
+ * Skupiny výprav venku na mapě (`partiesOn` bez hloučků v kostele – `outsidePresences`); svět bez
+ * dotazu – žádné, nenačtené – `MissingData`.
+ */
 function presencesOn(cell: GridCell, ctx: TickContext): readonly PartyPresence[] {
   const on = ctx.world.partiesOn;
   if (on === undefined) return [];
   const found = on(cell);
   if (found === null) throw new MissingData([{ ...cell }], []);
-  return found;
+  return outsidePresences(found);
 }
 
 /** Hloučky cíle s lidmi na mapě `cell` (pořadí z fakt) a jezdci na koni v nich. */

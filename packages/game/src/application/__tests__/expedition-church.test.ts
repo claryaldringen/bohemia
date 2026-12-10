@@ -254,6 +254,77 @@ describe('commandParty – Útok na kostel', () => {
   });
 });
 
+// Lidé do kostela – Vejít (groups.md, řádek 55; plán 2026-12-10-church-attack – Rozhodnutí plánu 4,
+// Úloha 6): kostel vlastní vsi se střechou – členové výpravy i lidé ze vsi; cizí, neznámý (staveniště)
+// či vyhořelý kostel „Kostel nestojí.“ (`no-church`).
+describe('commandParty – Vejít do kostela', () => {
+  /** Kostel 50 ve Lhotě (vlastní ves výpravy). */
+  function ownChurch(w: World, extra: Partial<Church> = {}): void {
+    w.villages.edit(w.homeId, (state) => {
+      state.churches = [church(w, extra)];
+    });
+  }
+  const enterChurch = (villageId: string, churchId = 50): ExpeditionCommand => ({
+    kind: 'enter',
+    target: { kind: 'church', villageId, churchId },
+  });
+
+  it('členové výpravy – záměr enter s kostelem', async () => {
+    const w = await setup();
+    ownChurch(w);
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], enterChurch(w.homeId)))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    expect(intentBodies(w).slice(before)).toEqual([
+      {
+        kind: 'enter',
+        people: [20, 22],
+        target: { kind: 'church', villageId: w.homeId, churchId: 50 },
+      },
+    ]);
+  });
+
+  it('s lidmi ze vsi – musterExpedition pošle i je', async () => {
+    const w = await setup();
+    ownChurch(w);
+    const before = w.journeys.intents.length;
+    const input = attackInput(w, [12, 20, 22], enterChurch(w.homeId));
+    expect(await commandParty(w.deps, input)).toEqual({ ok: false, reason: 'recruits' });
+    expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    const [body] = intentBodies(w).slice(before) as Record<string, unknown>[];
+    expect(body).toMatchObject({
+      kind: 'enter',
+      people: [20, 22],
+      target: { kind: 'church', villageId: w.homeId, churchId: 50 },
+    });
+    expect((body!.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId)).toEqual([
+      12,
+    ]);
+  });
+
+  it('kostel cizí vsi, neznámý či vyhořelý – no-church, nic se nezapíše', async () => {
+    const w = await setup();
+    ownChurch(w);
+    const foreign = await brod(w, church(w));
+    const burned = await setup();
+    ownChurch(burned, { roofBurnedDay: 1 });
+    const refused = { ok: false, reason: 'no-church' };
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], enterChurch(foreign)))).toEqual(
+      refused,
+    );
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], enterChurch(w.homeId, 51)))).toEqual(
+      refused,
+    );
+    expect(w.journeys.intents.length).toBe(before);
+    expect(
+      await commandParty(burned.deps, attackInput(burned, [20, 22], enterChurch(burned.homeId))),
+    ).toEqual(refused);
+  });
+});
+
 /** Řeka kostry od jihu k severu ve sloupci políček u bodu `x` (m světa mapy), bez brodu. */
 function riverAt(x: number): StreamPoint[] {
   const column = Math.round((x + 960 - 7.5) / 15);

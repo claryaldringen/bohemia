@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { msOfTick, newJourney } from '../../domain/war';
+import { churchGroupsIn, msOfTick, newJourney, outsidePresences } from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
 import {
   WOODS_HOME,
@@ -85,5 +85,58 @@ describe('presencesIn – ukrytí v hustém lese', () => {
     const out = runWoods(state, [exit], woods, (s) => s.tick < state.tick + 1).state;
     expect(presencesIn(out, WOODS_HOME.cell).flatMap((p) => p.groups)).toHaveLength(1);
     expect(forestViews(out)).toEqual({});
+  });
+});
+
+// Lidé v kostele (plán 2026-12-10-church-attack – Úloha 6): hloučky v kostele jsou ve faktech jen
+// s `church` (dveře, lidé) – pro Útok na kostel; Útok na skupinu, Stráž a varování je vynechají
+// (`outsidePresences`).
+describe('presencesIn – lidé v kostele', () => {
+  it('hloučky v kostele mají fakta s `church` na dveřích, ostatní venku beze změny', () => {
+    const s = newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: { villageId: 'lhota', name: 'Lhota', cell: CELL, pos: { x: 5, z: 5 } },
+        recruits: [1, 2, 3].map((personId) => ({
+          ref: { villageId: 'lhota', personId },
+          lord: personId === 1,
+          strength: 1,
+          fight: 50,
+        })),
+        startMs: msOfTick(LAUNCH, world),
+      },
+      world,
+    );
+    const door = { x: -548, z: 60 };
+    const [g] = s.groups;
+    s.parties.push({ id: 99, phase: 'out', arrivedTick: s.tick });
+    s.groups.push({
+      ...structuredClone(g!),
+      id: 98,
+      party: 99,
+      pos: { ...door },
+      inside: { kind: 'church', villageId: 'lhota', churchId: 50, door, enteredTick: s.tick },
+    });
+    s.members[1]!.group = 98;
+    s.members[2]!.group = 98;
+    const facts = presencesIn(s, CELL);
+    expect(outsidePresences(facts).flatMap((p) => p.groups.flatMap((x) => x.members))).toEqual([1]);
+    expect(churchGroupsIn(facts, 'lhota', 50)).toEqual([
+      {
+        journeyId: 'j1',
+        partyId: 99,
+        playerId: 'p1',
+        houseId: 'h1',
+        villageId: 'lhota',
+        fight: null,
+        groups: [{ cell: CELL, pos: door, members: [2, 3] }],
+        church: { villageId: 'lhota', churchId: 50 },
+        home: s.home,
+      },
+    ]);
+    expect(presencesIn(s, { x: 1, y: 0 })).toEqual([]);
   });
 });

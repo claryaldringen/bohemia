@@ -193,14 +193,16 @@ export interface JourneyGroup extends CampaignGroup {
   /**
    * Hlouček jde vejít do budovy (`journey-inside.ts`; groups.md, řádky 40 a 44; plán
    * 2026-12-08-captives-forest-herds – Úlohy 7 a 10): až dojde ke dveřím, do domu zajatci vejdou
-   * (`inside`) a ostatní stojí u dveří, do lesa vejde celý hlouček. Smaže ho nový rozkaz
-   * (`orderParty`). Chybí – nikam nevchází.
+   * (`inside`) a ostatní stojí u dveří, do lesa vejde celý hlouček, do kostela vlastní lidé, kolik
+   * se vejde (plán 2026-12-10-church-attack – Úloha 6). Smaže ho nový rozkaz (`orderParty`). Chybí –
+   * nikam nevchází.
    */
   entering?: EnterTarget;
   /**
    * Hlouček je uvnitř budovy (`journey-inside.ts`): nejde a nikdo ho nevidí; v domě nejí z výpravy,
-   * v lese jí, co nese. Ven ho pustí rozkaz Vyjít (`exit`), zánik budovy (dům shořel, les vykácen)
-   * nebo cíl, který dostal (návrat domů, dezerce) – vyjde na `door`. Chybí – venku.
+   * v lese a v kostele jí, co nese. Ven ho pustí rozkaz Vyjít (`exit`), zánik budovy (dům shořel, les
+   * vykácen, kostel vyhořel) nebo cíl, který dostal (návrat domů, dezerce) – vyjde na `door`. Chybí –
+   * venku.
    */
   inside?: GroupInside;
   /**
@@ -228,10 +230,12 @@ export interface JourneyAnimal {
  * Budova, do které hráč pošle lidi (groups.md, řádky 40 a 44): dům `dwellingId` vsi `villageId`
  * (pravé tlačítko na dům vlastní vsi), nebo hustý les – místo kliknutí `pos` na mapě `cell` (les je
  * oblast hustého lesa pod ním, vchází se dveřmi nejblíž kliknutí – `forest-regions.ts`; plán
- * 2026-12-08-captives-forest-herds – Úloha 10).
+ * 2026-12-08-captives-forest-herds – Úloha 10), nebo kostel `churchId` vlastní vsi `villageId`
+ * (groups.md, řádek 55; plán 2026-12-10-church-attack – Úloha 6).
  */
 export type EnterTarget =
   | { kind: 'house'; villageId: string; dwellingId: number }
+  | { kind: 'church'; villageId: string; churchId: number }
   | {
       kind: 'forest';
       cell: GridCell;
@@ -241,15 +245,23 @@ export type EnterTarget =
     };
 
 /**
- * Kde hlouček uvnitř je: dům a jeho dveře, nebo les `forestId` (`forestRegionAt`) na mapě `cell`
- * a dveře, kterými vešel (`door` – kam vyjde), takt, kdy vešel. `byAlarm` – do lesa ho poslalo
- * varování (Úloha 12 plánu).
+ * Kde hlouček uvnitř je: dům a jeho dveře, kostel vlastní vsi a jeho dveře (`churchDoor`; plán
+ * 2026-12-10-church-attack – Úloha 6), nebo les `forestId` (`forestRegionAt`) na mapě `cell` a dveře,
+ * kterými vešel (`door` – kam vyjde), takt, kdy vešel. `byAlarm` – do lesa ho poslalo varování
+ * (Úloha 12 plánu).
  */
 export type GroupInside =
   | {
       kind: 'house';
       villageId: string;
       dwellingId: number;
+      door: Pos;
+      enteredTick: number;
+    }
+  | {
+      kind: 'church';
+      villageId: string;
+      churchId: number;
       door: Pos;
       enteredTick: number;
     }
@@ -709,6 +721,13 @@ export interface PartyPresence {
   fight: FightSeat | null;
   joining?: FightSeat;
   groups: { cell: GridCell; pos: Pos; members: number[]; riders?: PartyRider[] }[];
+  /**
+   * Hloučky skupiny v kostele `churchId` vsi `villageId` (plán 2026-12-10-church-attack – Úloha 6):
+   * fakta jen pro Útok na kostel (dveře, boj u dveří, vykouření – `churchGroupsIn`); nikdo jiný je
+   * nevidí ani nenapadne (`outsidePresences` – Útok na skupinu, Stráž, varování). `groups` stojí na
+   * dveřích kostela. Chybí – skupina venku.
+   */
+  church?: { villageId: string; churchId: number };
   /**
    * Dvorec domovské vsi výpravy (`villageId`) – kam jde domů ten, koho z této skupiny zajmou, až půjde
    * sám (Úloha 4 plánu 2026-12-08-captives-forest-herds). Chybí (fakta bez něj) – vzdaní se
@@ -1223,14 +1242,15 @@ export type JourneyCommand =
   /**
    * Vejít do budovy `target` (`journey-inside.ts` – Úloha 7 plánu
    * 2026-12-08-captives-forest-herds): vybraní (`people`, zajatci `captives` – jako u `order`) jdou
-   * ke dveřím, do domu zajatci vejdou, do lesa celý hlouček (Úloha 10). Vyjít (`exit`) pustí vybrané
-   * z budov ven (bez výběru všechny).
+   * ke dveřím, do domu zajatci vejdou, do lesa celý hlouček (Úloha 10), do kostela vlastní lidé, kolik
+   * se vejde (plán 2026-12-10-church-attack – Úloha 6). Vyjít (`exit`) pustí vybrané z budov ven (bez
+   * výběru všechny).
    */
   | {
       kind: 'enter';
       people?: number[];
       captives?: PersonRef[];
-      /** Lidé ze vsi – jen do lesa (do domu vchází jen zajatec; Úloha 10 plánu). */
+      /** Lidé ze vsi – jen do lesa a do kostela (do domu vchází jen zajatec; Úloha 10 plánu). */
       recruits?: JourneyRecruit[];
       /** Domov nových lidí `recruits`, jsou-li z jiné vsi než `home` výpravy (jako u `order`). */
       home?: CampaignVillage;
