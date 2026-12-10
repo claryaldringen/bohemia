@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import { OFFICIAL_WORLD } from '../../domain/calendar';
+import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
+import { horse, horseVillage } from '../../domain/village/__tests__/horse-fixtures';
+import { churchDoor, defaultChurchDims } from '../../domain/village/buildings/church-geometry';
+import type { Church, VillageState } from '../../domain/village/types';
+import type { CampaignMap, JourneyState, Pos } from '../../domain/war';
+import { land } from '../../domain/war/__tests__/battle-fixtures';
+import {
+  commandParty,
+  musterExpedition,
+  type ExpeditionCommand,
+  type ExpeditionDeps,
+} from '../expedition';
+import { InMemoryCampaigns } from './in-memory-campaigns';
+import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryJourneys } from './in-memory-journeys';
+import { InMemorySettlements } from './in-memory-settlements';
+import { InMemoryVillages } from './in-memory-villages';
+import { InMemoryWars } from './in-memory-wars';
+
+// Útok na kostel (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 1, 3, 7
+// a 12; Úloha 4): kostel cizí vsi na mapě vůdce výběru – ves a rod podle Útoku na ves (za války
+// i pravým tlačítkem, v míru tlačítkem Útok); cíl jsou dveře kostela a střed hlavní lodi (střecha).
+// Vyhořelý kostel „Kostel už vyhořel.“; bez střelce (žebřík z lesa až Úloha 5) „Není les na žebřík
+// a nikdo nemá luk.“.
+
+const DAY_MS = 86_400_000;
+const NOW = new Date(OFFICIAL_WORLD.startMs + 400 * DAY_MS);
+const OLD = new Date(NOW.getTime() - 400 * DAY_MS);
+const MAP: CampaignMap = { landscape: land(), obstacles: null, villageIds: [] };
+const ORIGIN = { x: 0, y: 0 };
+
+/** Lhota: vojvoda 10, syn 12 (jezdec), vesničané 20 a 22 (muži); dvorec v počátku. */
+function lhota(): VillageState {
+  const s = horseVillage([{ ...horse(1, 6), riderId: 12 }], 1, 4);
+  for (const p of s.people) if (p.id === 10 || p.id === 12) p.line = true;
+  s.dynasty = { lordId: 10, lords: [] };
+  return s;
+}
+
+interface World {
+  deps: ExpeditionDeps;
+  journeys: InMemoryJourneys;
+  wars: InMemoryWars;
+  villages: InMemoryVillages;
+  homeId: string;
+  ids: { a: string; b: string };
+  gate: Pos;
+}
+
+async function setup(): Promise<World> {
+  const settlements = new InMemorySettlements();
+  const villages = new InMemoryVillages();
+  const houses = new InMemoryHouses();
+  const a = await houses.create({ playerId: 'pa', kind: 'player', createdAt: OLD });
+  const b = await houses.create({ playerId: 'pb', kind: 'player', createdAt: OLD });
+  const seat = await settlements.seatAtOrigin({
+    ownerId: 'pa',
+    landscapeSeed: 1,
+    layerVersions: CURRENT_LAYER_VERSIONS,
+  });
+  const home = await villages.add(seat.id, 'Lhota', lhota());
+  const journeys = new InMemoryJourneys();
+  const wars = new InMemoryWars();
+  let n = 0;
+  const deps: ExpeditionDeps = {
+    houses,
+    villages,
+    settlements,
+    campaigns: new InMemoryCampaigns(),
+    journeys,
+    cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
+    world: OFFICIAL_WORLD,
+    seeds: { nextSeed: () => 77 },
+    worldSeed: 1,
+    newId: () => `jny-${++n}`,
+    wars,
+  };
+  const w = { deps, journeys, wars, villages, homeId: home.id };
+  // výprava Lhoty: vesničané 20 a 22 stojí u branky (bod bez kroku workeru)
+  const go = await musterExpedition(
+    deps,
+    attackInput(w, [20, 22], { kind: 'order', order: { kind: 'go', pos: { x: 100, z: 100 } } }),
+  );
+  if (!go.ok) throw new Error(go.reason);
+  const gate = (await journeys.checkpoint('jny-1'))!.state.home.pos;
+  return { ...w, ids: { a: a.id, b: b.id }, gate };
+}
+
+function attackInput(
+  w: Pick<World, 'homeId'>,
+  people: number[],
+  command: ExpeditionCommand,
+): Parameters<typeof commandParty>[1] {
+  return { playerId: 'pa', villageId: w.homeId, people, command, now: NOW };
+}
+
+const intentBodies = (w: World): unknown[] => w.journeys.intents.map((i) => i.body);
+
+/** Kostel 50 Brodu 80 m východně od branky Lhoty. */
+function church(w: World, extra: Partial<Church> = {}): Church {
+  return {
+    id: 50,
+    type: 'chancel',
+    dims: defaultChurchDims('chancel'),
+    position: { x: w.gate.x + 80, z: w.gate.z, rotation: 0 },
+    finishedDay: 1,
+    priestId: 20,
+    ...extra,
+  };
+}
+
+/** Brod hráče pb na mapě výpravy Lhoty s kostelem `c`. */
+async function brod(w: World, c: Church): Promise<string> {
+  const seat = await w.deps.settlements.createSeat({
+    ownerId: 'pb',
+    landscapeSeed: 2,
+    layerVersions: CURRENT_LAYER_VERSIONS,
+    worldCell: { x: 1, y: 0 },
+  });
+  const state = lhota();
+  state.churches = [c];
+  const v = await w.villages.add(seat!.id, 'Brod', state);
+  const map: CampaignMap = { ...MAP, villageIds: [w.homeId, v.id] };
+  w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
+  return v.id;
+}
+
+/** Vesničan 22 výpravy je muž rodu – má luk. */
+function archer22(w: World): void {
+  const row = w.journeys.rows.get('jny-1')!;
+  const st = JSON.parse(row.state) as JourneyState;
+  st.members.find((m) => m.ref.personId === 22)!.line = true;
+  row.state = JSON.stringify(st);
+}
+
+const churchAt = (
+  villageId: string,
+  churchId = 50,
+  way: 'door' | 'roof' = 'door',
+  force = false,
+): ExpeditionCommand => ({ kind: 'attack', target: { villageId, churchId, way }, force });
+
+describe('commandParty – Útok na kostel', () => {
+  it('kostel rodu ve válce: cíl dveře a střed lodi, kudy podle kliku; v míru jen tlačítkem Útok', async () => {
+    const w = await setup();
+    const c = church(w);
+    const id = await brod(w, c);
+    archer22(w);
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).toEqual({
+      ok: false,
+      reason: 'not-at-war',
+    });
+    // v míru tlačítkem Útok – Útok na kostel je nájezd, válku začne (Rozhodnutí plánu 1)
+    expect(
+      (await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 50, 'roof', true)))).ok,
+    ).toBe(true);
+    const door = churchDoor(c.type, c.dims, c.position);
+    expect(intentBodies(w).at(-1)).toEqual({
+      kind: 'attack',
+      people: [20, 22],
+      target: {
+        kind: 'church',
+        villageId: id,
+        name: 'Brod',
+        churchId: 50,
+        houseId: w.ids.b,
+        cell: ORIGIN,
+        pos: { x: door.x, z: door.z },
+        roof: { x: c.position.x, z: c.position.z },
+        way: 'roof',
+      },
+    });
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    expect((await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toMatchObject({ target: { kind: 'church', way: 'door' } });
+  });
+
+  it('neznámý kostel – no-target; vyhořelý – „Kostel už vyhořel.“', async () => {
+    const w = await setup();
+    const id = await brod(w, church(w, { roofBurnedDay: 3 }));
+    archer22(w);
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 99)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+    });
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+      text: 'Kostel už vyhořel.',
+    });
+  });
+
+  it('nikdo z výběru nemá luk – „Není les na žebřík a nikdo nemá luk.“', async () => {
+    const w = await setup();
+    const id = await brod(w, church(w));
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+      text: 'Není les na žebřík a nikdo nemá luk.',
+    });
+  });
+});

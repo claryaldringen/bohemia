@@ -85,11 +85,13 @@ export type ArrowOutcome = 'lit' | 'going' | 'none';
  * zapálí volající). Jinak hloučky se střelcem na mapě cíle, které ještě nejdou na místo střelby,
  * vyrazí na své `arrowSpot` – `going`. Střelec žádný, místo žádné, nebo všechny hloučky se střelcem
  * stojí v cíli mimo dostřel – `none` (útok skončí). Hloučky bez střelce stojí. Mění stav na místě.
+ * Cíl je bod na mapě – střed domu, nebo střed hlavní lodi kostela (střecha kostela – plán
+ * 2026-12-10-church-attack, Rozhodnutí plánu 3).
  */
 export function arrowStep(
   s: JourneyState,
   own: readonly JourneyGroup[],
-  t: BuildingTarget,
+  t: Pick<BuildingTarget, 'cell' | 'pos'>,
   grid: MarchGrid,
 ): ArrowOutcome {
   const shooters = new Set(archersOf(s, new Set(own.map((g) => g.id))).map((m) => m.group));

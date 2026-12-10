@@ -1,5 +1,7 @@
 import type { WorldClock } from '../domain/calendar';
 import type { Landscape } from '../domain/landscape';
+import { churchDoor } from '../domain/village/buildings/church-geometry';
+import { churchRoofed } from '../domain/village/buildings/church-roof';
 import { villageGate } from '../domain/village/people/departure';
 import { villageManor, villageManorId } from '../domain/village/people/manor';
 import { isJourneyAway } from '../domain/village/people/people';
@@ -116,6 +118,12 @@ export type ExpeditionCommand =
         | { villageId: string; bridgeId: number }
         /** Obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) – Útok na dům (groups.md – 31–35, 58). */
         | { villageId: string; dwellingId: number }
+        /**
+         * Kostel `churchId` vsi `villageId` – Útok na kostel (groups.md – 55–56); `way` – klik na
+         * střechu (`roof` – rovnou zapálit), nebo na zeď či dveře (`door`; plán
+         * 2026-12-10-church-attack – Otázka 2).
+         */
+        | { villageId: string; churchId: number; way: 'door' | 'roof' }
         /**
          * Vlastní zajatec (ves a číslo) – padne bez boje (groups.md, řádek 40; Úloha 6 plánu
          * 2026-12-08-captives-forest-herds – `verifyCaptive`).
@@ -1109,6 +1117,9 @@ async function verifyAttack(
     const { villageId, dwellingId } = command.target;
     return verifyBuilding(deps, input, plan, at!, villageId, dwellingId, command.force);
   }
+  if ('churchId' in command.target) {
+    return verifyChurch(deps, input, plan, at!, command.target, command.force);
+  }
   if ('caravanKey' in command.target) {
     return verifyCaravan(deps, input, cell, command.target.caravanKey, command.force, journeyId);
   }
@@ -1314,6 +1325,50 @@ async function verifyBuilding(
       houseId: verdict.target.houseId,
       cell: { ...from.cell },
       pos: at,
+    },
+  };
+}
+
+/**
+ * Útok na kostel (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 1, 3, 7
+ * a 12): kostel `churchId` vsi `villageId` stojí v den výběru, jinak `no-target`; vyhořelý
+ * (`churchRoofed`) `no-target` s textem „Kostel už vyhořel.“. Ves a rod podle Útoku na ves
+ * (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; válku začne nájezd na ves
+ * kostela). Střechu zapálí střelci (`isArcher`) – nemá-li nikdo z výběru luk, `no-target` s textem
+ * „Není les na žebřík a nikdo nemá luk.“ (žebřík z lesa – Úloha 5). Cíl jsou dveře kostela
+ * (`churchDoor`), střed hlavní lodi (střecha – cíl šípů) a kudy podle kliku (`way`).
+ */
+async function verifyChurch(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  plan: Plan,
+  from: CampaignPlace,
+  target: { villageId: string; churchId: number; way: 'door' | 'roof' },
+  force: boolean,
+): Promise<Verdict> {
+  const { villageId, churchId, way } = target;
+  const record = await deps.villages.find(villageId);
+  const church = record?.state.churches?.find((c) => c.id === churchId);
+  if (!church) return refused('no-target');
+  if (!churchRoofed(church)) return { ok: false, reason: 'no-target', text: 'Kostel už vyhořel.' };
+  const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
+  if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
+  if (!placesOf(plan).some(({ who }) => isArcher(who))) {
+    return { ok: false, reason: 'no-target', text: 'Není les na žebřík a nikdo nemá luk.' };
+  }
+  const door = churchDoor(church.type, church.dims, church.position);
+  return {
+    ok: true,
+    target: {
+      kind: 'church',
+      villageId,
+      ...(verdict.target.name === undefined ? {} : { name: verdict.target.name }),
+      churchId,
+      houseId: verdict.target.houseId,
+      cell: { ...from.cell },
+      pos: { x: door.x, z: door.z },
+      roof: { x: church.position.x, z: church.position.z },
+      way,
     },
   };
 }

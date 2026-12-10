@@ -1,3 +1,4 @@
+import type { ChurchStock } from '../village/core/church-stores';
 import type { NewVillageEvent } from '../village/core/inbox';
 import type { GridCell } from '../village/people/world-grid';
 import type {
@@ -123,7 +124,8 @@ export interface JourneyMember {
   /**
    * Uloupené jídlo, které nese (kg; groups.md – body 4 a 10; plán 2026-12-06-groups – Úloha B4):
    * kořist z nájezdu do nosnosti `WAR.carryKg.man` spolu s `foodKg` (`takeSpoils`). Jí z něj, když
-   * vlastní dojde (`eatOnRoad`); po návratu jde do zásob vsi. Chybí – nic.
+   * vlastní dojde (`eatOnRoad`); po návratu jde do zásob vsi. Vosk z kostela (plán
+   * 2026-12-10-church-attack – Rozhodnutí plánu 10) v něm váží, ale nejí se. Chybí – nic.
    */
   lootKg?: number;
   /**
@@ -516,11 +518,53 @@ export interface JourneyBurn {
 }
 
 /**
+ * Cíl Útoku – kostel `churchId` vsi `villageId` (rod `houseId`) na mapě `cell` (groups.md – řádky
+ * 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 1–3; `journey-church.ts`): skupina napřed
+ * jede nájezd na ves kostela, pak u dveří `pos` odnese svíčky a víno a zapálí šindelovou střechu
+ * nad středem hlavní lodi `roof`.
+ */
+export interface ChurchTarget {
+  kind: 'church';
+  villageId: string;
+  churchId: number;
+  houseId: string;
+  cell: GridCell;
+  /** Dveře kostela (`churchDoor` – střed vchodu v průčelí). */
+  pos: Pos;
+  /** Střed hlavní lodi – cíl zápalných šípů a žebříku. */
+  roof: Pos;
+  /**
+   * Kudy (plán 2026-12-10-church-attack – Otázka 2, návrh Clauda 10. 12. 2026): `door` – napřed
+   * dveře a kořist, `roof` – rovnou zapálit. Prázdný kostel vždy napřed vyplení (Rozhodnutí plánu 7).
+   */
+  way: 'door' | 'roof';
+  /** Jméno vsi – kronika nájezdu na ves kostela (`villageTargetOf`). */
+  name?: string;
+  /** Nájezd na ves kostela skupina vyhrála – kostel se plení a zapaluje (jako u domu). */
+  raided?: true;
+}
+
+/**
+ * Kostel napadený výpravou (`journey-church.ts`; plán 2026-12-10-church-attack): `plundered` –
+ * výprava z něj odnesla svíčky a víno, `left` – co v něm zůstalo (nepobrali; shoří se střechou);
+ * `litDay` – den výpravy, kdy střecha chytla (ves dostane `church-fire` následující den), `arrows` –
+ * zapálily ji zápalné šípy.
+ */
+export interface JourneyChurch {
+  villageId: string;
+  churchId: number;
+  plundered?: true;
+  left?: ChurchStock;
+  litDay?: number;
+  arrows?: true;
+}
+
+/**
  * Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), karavana kupců (Úloha B14), nebo dřevěný
- * most (`BridgeTarget`), nebo dřevěná stavba (`BuildingTarget`).
+ * most (`BridgeTarget`), dřevěná stavba (`BuildingTarget`), nebo kostel (`ChurchTarget`).
  */
 export type FightTarget =
-  PartyTarget | VillageTarget | CaravanTarget | BridgeTarget | BuildingTarget;
+  PartyTarget | VillageTarget | CaravanTarget | BridgeTarget | BuildingTarget | ChurchTarget;
 
 /**
  * Karavana kupců na mapě – fakta světa kroku (`CampaignWorld.caravansOn`; Úloha B14): kudy jede
@@ -900,6 +944,8 @@ export interface JourneyState {
   bridgeCuts?: JourneyBridgeCut[];
   /** Zapálené stavby (`journey-burn.ts`; groups.md – 31–35). Chybí – žádná. */
   burns?: JourneyBurn[];
+  /** Vypleněné a zapálené kostely (`journey-church.ts`; groups.md – 55–56). Chybí – žádný. */
+  churches?: JourneyChurch[];
   /**
    * Zrno, které lidé vsi odnesli při útěku do lesa či do nedobytého útočiště (kg podle vsi) – konec
    * vyhraného nájezdu `plunder` (`keptGrainKg`; plán 2026-12-09-house-plunder – Rozhodnutí plánu 4):
@@ -925,9 +971,14 @@ export interface JourneyState {
 
 /**
  * Uloupené jídlo po druzích (kg, víno l) – část `RaidLoot` bez dobytka. Víno (z vypleněných domů –
- * plán 2026-12-09-house-plunder, Úloha 3) chybí v bodech uložených dřív – žádné.
+ * plán 2026-12-09-house-plunder, Úloha 3) chybí v bodech uložených dřív – žádné. Vosk (svíčky
+ * z kostela – plán 2026-12-10-church-attack, Rozhodnutí plánu 10) váží v nosnosti, ale nejí se
+ * (`spendLoot`); chybí – žádný.
  */
-export type LootFood = Pick<RaidLoot, 'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg' | 'wineL'>;
+export type LootFood = Pick<
+  RaidLoot,
+  'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg' | 'wineL' | 'waxKg'
+>;
 
 /**
  * Kontrolní bod výjezdu vojvody před výpravami (jedna skupina, fáze a čekání v celém stavu) –

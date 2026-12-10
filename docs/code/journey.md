@@ -1925,11 +1925,13 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   prvního nosiče; stádo zpomalí skupinu jako stádo tažení (`paceOf` – `headsIn`), jde s hloučkem při
   spojení a dezerci (`moveCarts`), hlouček bez živých ho předá prvnímu hloučku výpravy (`keepHerd`).
 - **Jídlo z kořisti** (`eatOnRoad`) – napřed vlastní jídlo, pak vlastní kořist, pak vůz hloučku
-  (obilí, pak kořist – `eatCartLoot`); snědená kořist zmenší `lootFood` poměrně (`spendLoot`).
+  (obilí, pak kořist – `eatCartLoot`); snědená kořist zmenší `lootFood` poměrně (`spendLoot`). Vosk
+  ze svíček vypleněného kostela (`LootFood.waxKg`; plán 2026-12-10-church-attack – Rozhodnutí plánu 10) váží v nosnosti, ale nejí se: člověk či vůz sní z kořisti jen díl jídla ve skladbě
+  (`edibleLootKg`) a `spendLoot` vosk nechá.
 - **Domů** (`lootHome` z `finishGroup`) – hlouček doma odevzdá kořist svých lidí a vozů (podíl
-  `lootFood` podle kg) a stádo staršího bodu, je-li s ním: `campaign-return` bez lidí (`back: []` –
-  lidi vrací `away-ends`), s `loot`, `people`, `prisoners` a morem výpravy; kusy dobytka hloučku
-  `herd-in` (`animalsHome`). Zajatci jsou pak ve vsi jako po
+  `lootFood` podle kg, i vosk – `RaidLoot.waxKg`) a stádo staršího bodu, je-li s ním:
+  `campaign-return` bez lidí (`back: []` – lidi vrací `away-ends`), s `loot`, `people`, `prisoners`
+  a morem výpravy; kusy dobytka hloučku `herd-in` (`animalsHome`). Zajatci jsou pak ve vsi jako po
   tažení – výkupné beze změny (`application/prisoners.ts`, `negotiation/ransom.ts`).
 - **Zajetí v nájezdu** (plán 2026-12-08-captives-forest-herds – Úloha 5; groups.md, řádky 39, 40
   a 43) – hostitel s `captivesAsUnits` (`RaidUnits` v `raid-host.ts`): vyhraje-li útočník,
@@ -1948,7 +1950,8 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   (návrh Clauda; `yieldRaiders` – `raidOwner`, nikdo – zůstanou; jen kdo nájezd na začátku taktu
   vedl, takže předaný podruhé nepřejde): předání `yield:<výprava>:raid:<nájezd>:<takt>`
   (`giveCaptives` – společné s bojem skupin, věznitel napadená ves, vlastní jídlo s sebou), jejich
-  vsi `captives-taken`; u sebe zmizí i s kořistí (`spendLoot`).
+  vsi `captives-taken`; u sebe zmizí i s kořistí (`dropLoot` – celá skladba `lootFood` poměrně,
+  i vosk).
   Starší bod s volbou `surrendered` jde po staru (odvedení a zajatci do `herd`, domů
   v `campaign-return`).
 - **Bariéra vsí** – adaptér `village-holds` drží cílové vsi nájezdů (`state->'raids'`) jako domov
@@ -2243,6 +2246,53 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   web `journey-riders.test.ts` (nosiči, střelci), `battle-fx.test.ts` (`fireArrowShots`); e2e
   `house-plunder.spec.ts` (projekt `worker` – po vyhraném nájezdu dům vypleněn a zapálen, kořist ve
   výpravě, muži s nákladem ve scéně, kronika vsi „Nepřítel vyplenil dům.“ a požár).
+
+## Útok skupiny na kostel (groups.md – řádky 55–56 – `domain/war/journey-church.ts`)
+
+Martin 8. 12. 2026: kostel má šindelovou střechu, lze ji zapálit po žebříku nebo zápalnými šípy;
+hráč smí stáhnout lidi do kostela a bránit ho (řádky 55–56). Jak to jde do hry – groups.md, Útok na
+kostel – rozhodnutí plánu (plán 2026-12-10-church-attack). Úloha 4: cíl, nájezd, kořist a zápalné
+šípy; žebřík, lidé v kostele, dveře a boj u dveří přijdou s dalšími úlohami plánu.
+
+- **Cíl** – `FightTarget` je i `ChurchTarget` (`kind: 'church'`, ves `villageId` a její jméno
+  `name`, kostel `churchId`, rod `houseId`, mapa `cell`, dveře `pos` – `churchDoor`, střed hlavní
+  lodi `roof` – cíl šípů, kudy `way` – `door` / `roof` podle kliku, Otázka 2; `raided` – nájezd na ves
+  kostela skupina vyhrála). Dokud v kostele nikdo není, `way` nerozhoduje – prázdný kostel se vždy
+  napřed vyplení (Rozhodnutí plánu 7).
+- **Příkaz** (`application/expedition.ts` – `verifyChurch`) – `ExpeditionCommand` `attack` s cílem
+  `{ villageId, churchId, way }`: kostel stojí ve stavu vsi (`VillageState.churches`), jinak
+  `no-target`; vyhořelý (`churchRoofed`) `no-target` „Kostel už vyhořel.“. Ves a rod podle Útoku na
+  ves (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; válku začne nájezd).
+  Nemá-li nikdo z výběru luk (`isArcher`), `no-target` „Není les na žebřík a nikdo nemá luk.“
+  (žebřík z lesa – Úloha 5).
+- **Krok** (`approachChurch` z `fightTick`, jen skupina mimo boj a mimo nájezd) – ves z mapy
+  zmizela, kostel nestojí nebo vyhořel, nebo ho výprava už zapálila (`JourneyChurch.litDay`) – útok
+  skončí bez události. Dokud cíl nemá `raided`, jde skupina nájezdem na ves kostela
+  (`approachVillage` nad `villageTargetOf` – místo nájezdu jsou dveře); po vyhraném boji cíl
+  zůstane s `raided` (`finishRaid`), po prohraném jde domů. Napadená skupina (`engaged`) stojí.
+- **Plenění** (`plunderChurch`; Rozhodnutí plánu 2) – kostel nevypleněný a ke dveřím se dá dojít
+  (`houseReachable` z některého hloučku na mapě cíle): hloučky jdou ke dveřím (`menAtSite`,
+  `WAR.burn.reachM`); v taktu, kdy u nich stojí muž, který plení (`plunderersIn`), lidé a vozy hloučků
+  u dveří naloží svíčky a víno kostela (`churchStock` ke dni výpravy) – `loadGoods` jako plenění domu
+  (každý do `roomOf`, zbytek vozy do `CARTS.loadKg`, poměrně, skladba do `lootFood` s `waxKg`
+  a `wineL`). Ves dostane `church-plunder` s odneseným na následující den (nic – žádná událost);
+  výprava si zapíše `JourneyState.churches` (`JourneyChurch` – `plundered`, `left` = co nepobrali).
+  Kostel bez kněze nedrží nic – zapíše se jen vyplenění s nulovým `left`.
+- **Zápalné šípy** (Rozhodnutí plánu 3) – po plenění (a hned, nedojdou-li ke dveřím – kostel za
+  vodou) `arrowStep` nad středem lodi (`{ cell, pos: roof }`): hloučky se střelcem jdou na místo
+  střelby (`arrowSpot`), první střelec v dostřelu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`)
+  střechu hned zapálí (`lightChurch` – `litDay`, `arrows`); šindel bez doby práce (Martin 9. 12. 2026). Ves dostane `church-fire` na následující den s `left` – po plenění to, co nepobrali
+  (obvykle nic), nevypleněný kostel celé zásoby `churchStock` dne zapálení; útok skončí. Bez
+  střelce (nebo bez místa střelby) útok po plenění zatím skončí – žebřík nahradí Úloha 5.
+- **Kořist vosku** – vosk váží v nosnosti (`lootKg`), nejí se (`edibleLootKg`, `spendLoot`) a doma
+  jde do `campaign-return` (`lootHome` – `RaidLoot.waxKg` → `addGood('wax')`).
+- **Ves napadená** – kostel zapalující skupina dělá ves napadenou pro varování (`threatContext`,
+  `journeyAlarmStep`) a pro návrat z útočiště (`groupApproaching`) jako Útok na dům.
+- **Testy** – `journey-church.test.ts` (nájezd s cílem kostel a válka jednou, plenění – kolik unesou,
+  vůz, co zůstane, bez kněze, ranění a zajatci, napadená skupina; šípy po plenění a kostel za vodou
+  se všemi zásobami; bez střelce; vyhořelý, nestojící kostel a zaniklá ves; vcelku = po kouscích
+  1 / 7 / 40; vosk se nejí a jde domů; Útok na dům beze změny), `expedition-church.test.ts`
+  (`verifyChurch` – cíl, mír a tlačítko Útok, vyhořelý, bez luku).
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

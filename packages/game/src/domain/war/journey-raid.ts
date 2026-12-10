@@ -18,6 +18,7 @@ import type {
   JourneyParty,
   JourneyRaid,
   BuildingTarget,
+  ChurchTarget,
   JourneyState,
   LootFood,
   VillageTarget,
@@ -148,8 +149,8 @@ export function raidHostOf(
  * (`VillageTarget.pos` – branka dvorce jako cíl tažení); jakmile hlouček poslaný ke vsi stojí na
  * mapě cíle (došel, nebo dál nemůže), začne nájezd (`openRaidAt`). Nájezd výpravy na tutéž ves už
  * běží – skupina se k němu přidá (`joinRaid` – groups.md, bod 30; Úloha B4b): útočníci obou skupin
- * na jedné straně. Útok na dům (`approachBuilding`) sem jde s cílem `t` = ves domu
- * (`villageTargetOf`) – cíl skupiny zůstává dům.
+ * na jedné straně. Útok na dům (`approachBuilding`) a na kostel (`approachChurch`) sem jde s cílem
+ * `t` = ves domu či kostela (`villageTargetOf`) – cíl skupiny zůstává dům či kostel.
  */
 export function approachVillage(
   s: JourneyState,
@@ -225,9 +226,10 @@ export function openRaidAt(
 /**
  * Ves domu cíle Útoku na dům jako cíl nájezdu (groups.md – řádek 58: nájezd na ves a útok na dům je
  * totéž): ves a rod domu, místo = střed domu (`BuildingTarget.pos`), jméno vsi `name` (chybí – bez
- * jména).
+ * jména). Útok na kostel totéž – místo jsou dveře kostela (`ChurchTarget.pos`; plán
+ * 2026-12-10-church-attack – Rozhodnutí plánu 1).
  */
-export function villageTargetOf(t: BuildingTarget, name?: string): VillageTarget {
+export function villageTargetOf(t: BuildingTarget | ChurchTarget, name?: string): VillageTarget {
   return {
     kind: 'village',
     villageId: t.villageId,
@@ -337,7 +339,7 @@ function captorOf(s: JourneyState, raid: JourneyRaid): string {
  * k hráči napadené vsi (`raidOwner`; nikdo – zůstanou) jako jeho zajatci hned v taktu vzdání,
  * ne až na konci nájezdu – jinak by je hráč mezitím odvedl rozkazem z boje (návrh Clauda): předání
  * `yield:<výprava>:raid:<nájezd>:<takt>` (`giveCaptives`, věznitel napadená ves) s osobou ze stavu
- * své vsi a s jídlem, které nesou; u sebe zmizí (jejich kořist s nimi – `spendLoot`). Jen ti, kdo
+ * své vsi a s jídlem, které nesou; u sebe zmizí (jejich kořist s nimi – `dropLoot`). Jen ti, kdo
  * nájezd vedli na začátku taktu (`leading` – předaný už nájezd nevede, podruhé nepřejde), a jen
  * zajetí jednotkami. Vrátí, zda někdo odešel.
  */
@@ -386,7 +388,7 @@ function yieldRaiders(
   if (gone.size === 0) return false;
   const to = { playerId: owner, villageId: raid.target.villageId };
   giveCaptives(s, given, to, `yield:${s.id}:raid:${raid.id}:${tick}`, out);
-  for (const m of gone) spendLoot(s, m.lootKg ?? 0);
+  for (const m of gone) dropLoot(s, m.lootKg ?? 0);
   s.members = s.members.filter((m) => !gone.has(m));
   return true;
 }
@@ -572,8 +574,9 @@ export const roomOf = (m: JourneyMember): number =>
 /**
  * Konec nájezdu: zmizí ze stavu, kořist k lidem, vozům a stádu (`takeSpoils`), skupiny nájezdu bez
  * útoku – zlomené (`defenders`) jdou domů, ostatní stojí a čekají (Rozhodnutí plánu 7). Skupina
- * s cílem dům po vyhraném boji cíl nechá (`BuildingTarget.raided` – útočníci drží ves, dům se plení
- * a zapaluje – `approachBuilding`; plán 2026-12-09-house-plunder, Rozhodnutí plánu 1).
+ * s cílem dům či kostel po vyhraném boji cíl nechá (`raided` – útočníci drží ves, dům či kostel se
+ * plení a zapaluje – `approachBuilding`, `approachChurch`; plán 2026-12-09-house-plunder, Rozhodnutí
+ * plánu 1; plán 2026-12-10-church-attack, Rozhodnutí plánu 1).
  */
 function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
   takeSpoils(s, raid.loot, raid, raid.target);
@@ -585,8 +588,9 @@ function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
   for (const p of s.parties.filter((x) => raid.parties.includes(x.id))) {
     if (routed) turnHome(s, p);
     else {
-      if (won && p.attack?.kind === 'building') p.attack = { ...p.attack, raided: true };
-      else delete p.attack;
+      if (won && (p.attack?.kind === 'building' || p.attack?.kind === 'church')) {
+        p.attack = { ...p.attack, raided: true };
+      } else delete p.attack;
       stopRest(s, p, out);
     }
   }
@@ -660,10 +664,32 @@ export function takeSpoils(
 const FOOD_KINDS = ['grainKg', 'legumesKg', 'meatKg', 'cheeseKg', 'wineL'] as const;
 const SPECIES = ['sheep', 'goat', 'pig', 'cow'] as const;
 
+/** Druhy kořisti, které jdou domů – jídlo a vosk ze svíček kostela (nejí se). */
+const LOOT_KINDS = [...FOOD_KINDS, 'waxKg'] as const;
+
 /**
- * Snědená kořist `kg` (`eatOnRoad`): skladba `lootFood` se zmenší poměrně (mutuje).
+ * Snědená kořist `kg` (`eatOnRoad`): jídlo ve skladbě `lootFood` se zmenší poměrně (mutuje). Vosk
+ * (svíčky z kostela – plán 2026-12-10-church-attack, Rozhodnutí plánu 10) se nejí a zůstane.
  */
 export function spendLoot(s: JourneyState, kg: number): void {
+  const mix = s.lootFood;
+  if (!mix || kg <= EPS) return;
+  const total = foodKgOf(mix);
+  if (total <= kg + EPS) {
+    if ((mix.waxKg ?? 0) > EPS) {
+      for (const k of FOOD_KINDS) if (mix[k] !== undefined) mix[k] = 0;
+    } else delete s.lootFood;
+    return;
+  }
+  const keep = (total - kg) / total;
+  for (const k of FOOD_KINDS) if (mix[k] !== undefined) mix[k] = mix[k]! * keep;
+}
+
+/**
+ * Kořist `kg`, která z výpravy odešla s lidmi (vzdaní útočníci – `yieldRaiders`): celá skladba
+ * `lootFood` se zmenší poměrně, i vosk (mutuje).
+ */
+function dropLoot(s: JourneyState, kg: number): void {
   const mix = s.lootFood;
   if (!mix || kg <= EPS) return;
   const total = mixKg(mix);
@@ -672,11 +698,26 @@ export function spendLoot(s: JourneyState, kg: number): void {
     return;
   }
   const keep = (total - kg) / total;
-  for (const k of FOOD_KINDS) if (mix[k] !== undefined) mix[k] = mix[k]! * keep;
+  for (const k of LOOT_KINDS) if (mix[k] !== undefined) mix[k] = mix[k]! * keep;
 }
 
-const mixKg = (m: LootFood): number =>
+/**
+ * Kolik z kořisti `kg`, kterou člověk či vůz nese, se dá sníst (`eatOnRoad`): bez vosku vše, jinak
+ * podíl jídla ve skladbě `lootFood` (vosk se nejí).
+ */
+export function edibleLootKg(s: JourneyState, kg: number): number {
+  const mix = s.lootFood;
+  if (!mix || !((mix.waxKg ?? 0) > 0)) return kg;
+  const total = mixKg(mix);
+  return total > EPS ? (kg * foodKgOf(mix)) / total : 0;
+}
+
+/** Jídlo ve skladbě kořisti (kg, víno l). */
+const foodKgOf = (m: LootFood): number =>
   m.grainKg + m.legumesKg + m.meatKg + m.cheeseKg + (m.wineL ?? 0);
+
+/** Celá kořist ve skladbě (jídlo a vosk – nosnost). */
+const mixKg = (m: LootFood): number => foodKgOf(m) + (m.waxKg ?? 0);
 
 /**
  * Kořist hloučku `g`, který došel domů (`finishGroup` – mutuje): uloupené jídlo jeho lidí `living`
@@ -701,7 +742,7 @@ export function lootHome(
     const total = mixKg(mix);
     const share = Math.min(1, kg / total);
     loot = emptyLoot();
-    for (const k of FOOD_KINDS) {
+    for (const k of LOOT_KINDS) {
       if (mix[k] === undefined) continue;
       loot[k] = mix[k]! * share;
       mix[k] = mix[k]! - loot[k]!;

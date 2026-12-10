@@ -306,8 +306,9 @@ function attackPeople(
     if (t.personId !== undefined)
       chooseFoe(s, busy, { journeyId: t.journeyId, personId: t.personId });
     rest = chosen.filter((m) => !busy.includes(m));
-  } else if (t.kind === 'bridge' || t.kind === 'building') {
-    // most (bridges.md – Zničení ve válce) a stavba (groups.md – 31–35): všichni vybraní jdou
+  } else if (t.kind === 'bridge' || t.kind === 'building' || t.kind === 'church') {
+    // most (bridges.md – Zničení ve válce), stavba (groups.md – 31–35) a kostel (55–56): všichni
+    // vybraní jdou
   } else if (t.kind === 'caravan') {
     // lidé, jejichž skupina už karavanu přepadla, z boje neodejdou (Úloha B14)
     const raid = (s.caravanRaids ?? []).find((r) => r.key === t.key && r.battle !== undefined);

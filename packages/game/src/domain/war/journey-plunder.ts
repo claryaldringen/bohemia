@@ -5,7 +5,13 @@ import { journeyCarts } from './journey-carts';
 import { isCaptive } from './journey-homes';
 import { roomOf } from './journey-raid';
 import { sameCell } from '../village/people/world-grid';
-import type { BuildingTarget, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
+import type {
+  BuildingTarget,
+  JourneyGroup,
+  JourneyMember,
+  JourneyState,
+  LootFood,
+} from './journey-types';
 import { marchReachable } from './march';
 import type { MarchGrid, Pos } from './march-grid';
 import { dist2 } from './orders';
@@ -109,6 +115,10 @@ export function plunderHouse(
   return { taken, left };
 }
 
+/** Druhy kořisti, které lidé a vozy nesou (kg, víno l) – pořadí skladby `lootFood`. */
+const LOOT_GOODS = ['grainKg', 'legumesKg', 'meatKg', 'cheeseKg', 'wineL', 'waxKg'] as const;
+type LootGood = (typeof LOOT_GOODS)[number];
+
 /**
  * Lidé (`plunderersIn`) a vozy hloučků `groups` naloží z `food`, kolik unesou – jako kořist nájezdu
  * (`takeSpoils`): lidé v pořadí `members` do `roomOf` (`WAR.carryKg.man` bez jídla a kořisti, kterou
@@ -116,9 +126,24 @@ export function plunderHouse(
  * poměrně, skladba do `lootFood`. Vrátí naložené (kg, víno l). Mutuje stav (ne `food`).
  */
 export function loadFood(s: JourneyState, food: HouseStock, groups: readonly number[]): HouseStock {
-  const all = totalOf(food);
-  const loaded = empty();
-  if (all <= EPS) return loaded;
+  return loadGoods(s, food, groups);
+}
+
+/**
+ * Jako `loadFood` pro libovolné druhy kořisti `goods` (zásoby domu; svíčky a víno kostela –
+ * `ChurchStock`, plán 2026-12-10-church-attack – Rozhodnutí plánu 2): bere se ze všech druhů
+ * poměrně, vosk váží v nosnosti jako jídlo (Rozhodnutí plánu 10). Vrátí naložené po týchž druzích.
+ */
+export function loadGoods<T extends Partial<Record<LootGood, number>>>(
+  s: JourneyState,
+  goods: T,
+  groups: readonly number[],
+): T {
+  const kinds = LOOT_GOODS.filter((k) => goods[k] !== undefined);
+  const all = kinds.reduce((sum, k) => sum + Math.max(0, goods[k]!), 0);
+  const loaded: Partial<Record<LootGood, number>> = {};
+  for (const k of kinds) loaded[k] = 0;
+  if (all <= EPS) return loaded as T;
   const set = new Set(groups);
   let taken = 0;
   for (const m of plunderersIn(s, groups)) {
@@ -135,15 +160,16 @@ export function loadFood(s: JourneyState, food: HouseStock, groups: readonly num
     c.lootKg = (c.lootKg ?? 0) + take;
     taken += take;
   }
-  if (taken <= EPS) return loaded;
+  if (taken <= EPS) return loaded as T;
   const part = taken >= all - EPS ? 1 : taken / all;
-  const mix = s.lootFood ?? { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0 };
-  for (const f of HOUSE_FOODS) {
-    loaded[f] = Math.max(0, food[f]) * part;
-    if (loaded[f] > 0 || mix[f] !== undefined) mix[f] = (mix[f] ?? 0) + loaded[f];
+  const mix: LootFood = s.lootFood ?? { grainKg: 0, legumesKg: 0, meatKg: 0, cheeseKg: 0 };
+  for (const k of kinds) {
+    const kg = Math.max(0, goods[k]!) * part;
+    loaded[k] = kg;
+    if (kg > 0 || mix[k] !== undefined) mix[k] = (mix[k] ?? 0) + kg;
   }
   s.lootFood = mix;
-  return loaded;
+  return loaded as T;
 }
 
 /**
