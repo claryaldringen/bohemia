@@ -234,7 +234,9 @@ export function createGameDeps(
   const seed = worldSeed();
   const settlements = createSettlementRepository(db);
   const villages = cachedVillages(createVillageRepository(db, seed));
-  const cedeDeps = { houses, settlements, villages, locks: options.locks };
+  const caravans = createCaravanRepository(db);
+  // muži rodu postoupené vsi nesou stopy přepadení z map cesty (news.md – Přepadení karavany, bod 2)
+  const cedeDeps = { houses, settlements, villages, locks: options.locks, caravans };
   const journeys = createJourneyRepository(db);
   const seedSource = seeds();
   return {
@@ -260,7 +262,7 @@ export function createGameDeps(
     campaigns: createCampaignRepository(db),
     journeys,
     patrols: createPatrolRepository(db),
-    caravans: createCaravanRepository(db),
+    caravans,
     travel: createTravelRepository(db),
     knowledge: createKnowledgeRepository(db),
     worldReports: createWorldReportRepository(db),

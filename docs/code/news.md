@@ -168,8 +168,8 @@ v `application/step-caravans.ts`, úložiště `caravan_raid` (migrace `0063_car
   vjezdu a nese ji dál (`mergeTidings`), vede-li její cesta po mapě kolem: osa stezky
   `caravanMapPath` od strany předchozí mapy ke straně další (`neighbours`, krajina `patrolLandscape`
   – jako mýto a scéna; krajina se načte jen pro stopy s místem). Ostatní nositelé (výpravy na trh,
-  posli, zásilky) jdou mezi vsemi bez cesty po mapě – stopy na mapách cesty vidí celé (Pošta,
-  `withRouteRaids`); skupiny – úloha 7.
+  posli, zásilky, hosté, stěhování) jdou mezi vsemi bez cesty po mapě – stopy na mapách cesty vidí
+  celé (Pošta, `withRouteRaids`); skupiny – úloha 7.
 - **Ves na mapě přepadení** (Martin 8. 12. 2026: „ves se to dozví až když kolem místa přepadení
   někdo projde“): stopa s místem – vsi na mapě dostanou zápis `raid-traces` (zpráva a místo) na den
   přepadení (nejdřív první den kroku), ref `raid:<klíč>:<ves>`; stopa bez místa – `tidings` se
@@ -438,8 +438,14 @@ odkud odchází, ke dni odchodu – jako ostatní nositelé.
   `application/cede-village.ts`) a `noble-arrives` (povýšení – `ennobleVillager`) nesou `tidings`:
   `movingTidings` (`application/moving-tidings.ts`) – `tidingsToCarry` vsi v den odchodu (její
   `lastDay`), `resolveTidings`: mor odesílatele o sobě se jménem, vzdálenost zpráv o moru od cílové
-  vsi (`worldCell` sídel; odříznuté sídlo – bez vzdálenosti). Stopy přepadení na cestě nečte (deps
-  nemají úložiště karavan).
+  vsi (`worldCell` sídel; odříznuté sídlo – bez vzdálenosti).
+- **Stopy na cestě** (news.md – Přepadení karavany, bod 2): přepadení ze stop na mapách
+  `cellsToward(odkud, kam)` (bez výchozí mapy, s cílovou) platná v den odchodu – `withRouteRaids`
+  jako Pošta a zásilky (družina jde mezi vsemi bez cesty po mapě – stopy vidí na celé mapě). Port
+  `caravans.raids` (`MovingRaids`) v deps use-casů: `AppointLordDeps` (z `DynastyDeps.caravans` –
+  `settleSuccessionOf`, web i worker z `createGameDeps`), `CedeDeps` (`cedeDeps` v `createGameDeps`)
+  a `EnnobleDeps` (`ennobleVillagerForPlayer` ve webu). Odříznuté sídlo, stejná mapa nebo bez portu
+  (testy) – bez stop.
 - **Příjem** – `withMoverTidings` (`core/inbox.ts`): cílová ves zprávy slyší v den příjezdu se
   zdrojem `movers` (kronika „– přinesli přistěhovalí“), i když družina přijde jako obyčejní lidé
   (rod ves už nedrží). Ves odesílatele mimo zprávy a příjezd z doby před změnou – bez `tidings`, nic.
@@ -448,5 +454,7 @@ odkud odchází, ke dni odchodu – jako ostatní nositelé.
   (Hosté).
 - Testy: `domain/village/people/__tests__/appoint-lord.test.ts` (příjezd vojvody a povýšeného se
   zprávami, starší příjezd bez zpráv), `application/__tests__/appoint-lord.test.ts` (zprávy a mor
-  domova se vzdáleností, ves mimo zprávy), `application/__tests__/ennoble.test.ts`,
-  `application/__tests__/peace.test.ts` (postoupení).
+  domova se vzdáleností, ves mimo zprávy, stopy na cestě – ves je slyší v den příjezdu, výchozí
+  mapa, mimo cestu, po odchodu a starší než rok nic, předání přes `settleSuccessionOf`),
+  `application/__tests__/ennoble.test.ts`, `application/__tests__/peace.test.ts` (postoupení; obojí
+  i se stopami na cestě).

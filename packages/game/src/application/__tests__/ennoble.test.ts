@@ -75,6 +75,25 @@ async function world() {
 }
 
 describe('ennobleVillager', () => {
+  it('povýšený nese i stopy přepadení na mapách cesty (news.md – Přepadení karavany, bod 2)', async () => {
+    const w = await world();
+    w.villages.edit(w.from.id, (s) => {
+      s.tidings = [];
+    });
+    // Dub [0,0] → Lhota [2,0]: mapy cesty [1,0], [2,0]
+    const traces = [
+      { key: 'k1', cell: { x: 1, y: 0 }, day: DAY - 30 },
+      { key: 'k2', cell: { x: 0, y: 1 }, day: DAY - 30 },
+    ];
+    const deps = { ...w.deps, caravans: { raids: () => Promise.resolve(traces) } };
+    expect((await ennobleVillager(deps, w.input)).ok).toBe(true);
+    const [event] = await w.villages.inbox.pending(w.target.id, 0, DAY + 100);
+    expect(event!.body).toMatchObject({
+      kind: 'noble-arrives',
+      tidings: [{ kind: 'raid', cell: { x: 1, y: 0 }, day: DAY - 30 }],
+    });
+  });
+
   it('povýšený s rodinou nese zprávy své vsi (news.md – Pravidla 2: stěhování)', async () => {
     const w = await world();
     w.villages.edit(w.from.id, (s) => {

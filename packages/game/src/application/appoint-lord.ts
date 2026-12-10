@@ -13,7 +13,7 @@ import {
 } from '../domain/village';
 import type { TidingFact } from '../domain/world/tidings';
 import type { HouseRepository } from './houses';
-import { movingTidings } from './moving-tidings';
+import { movingTidings, type MovingRaids } from './moving-tidings';
 import type { SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
 
@@ -28,6 +28,8 @@ export interface AppointLordDeps {
   settlements: SettlementRepository;
   villages: VillageRepository;
   houses: Pick<HouseRepository, 'activeOf'>;
+  /** Stopy přepadení na mapách cesty družiny (`movingTidings`) – chybí, nese jen zprávy vsi. */
+  caravans?: MovingRaids;
 }
 
 /** Kolikrát se zkusí verzovaný zápis vsi při souběžné změně. */

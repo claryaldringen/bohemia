@@ -167,7 +167,12 @@ export async function settleSuccessionOf(
     );
     // ves, která zůstala bez muže rodu, dostane vojvodu z jiné vsi rodu (seniorate.md)
     await appointLords(
-      { settlements: deps.settlements, villages: deps.villages, houses: deps.houses },
+      {
+        settlements: deps.settlements,
+        villages: deps.villages,
+        houses: deps.houses,
+        ...(deps.caravans ? { caravans: deps.caravans } : {}),
+      },
       input,
     );
   }

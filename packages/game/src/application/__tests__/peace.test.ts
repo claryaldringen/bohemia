@@ -506,6 +506,43 @@ describe('mírové jednání', () => {
       });
     });
 
+    it('muž rodu nese i stopy přepadení na mapách cesty (news.md – Přepadení karavany, bod 2)', async () => {
+      const w = await world();
+      const vx = w.villages as InMemoryVillages;
+      vx.edit(w.extraA, (s) => {
+        s.tidings = [];
+      });
+      const day = (await vx.find(w.extraA))!.state.lastDay;
+      // Důl [0,3] → Dub [0,0]: mapy cesty [0,2], [0,1], [0,0]
+      const traces = [
+        { key: 'k1', cell: { x: 0, y: 2 }, day: day - 30 },
+        { key: 'k2', cell: { x: 3, y: 1 }, day: day - 30 },
+      ];
+      await cedeVillages(
+        {
+          houses: (w.deps as NegotiateDeps).houses,
+          settlements: w.settlements,
+          villages: w.villages,
+          locks: new InMemoryPlayerLock(),
+          caravans: { raids: () => Promise.resolve(traces) },
+        },
+        {
+          fromHouseId: w.a,
+          toHouseId: w.c,
+          villageIds: [w.extraA],
+          negotiationId: 'x',
+          now: NOW,
+          today: DAY_NOW,
+        },
+      );
+      const event = vx.inbox.events.find(
+        (e) => e.villageId === w.villageA && e.body.kind === 'lord-arrives',
+      )!;
+      expect(event.body).toMatchObject({
+        tidings: [{ kind: 'raid', cell: { x: 0, y: 2 }, day: day - 30 }],
+      });
+    });
+
     it('příchozí muž si zapamatuje, odkud přišel (rod ho podle toho najde)', async () => {
       const w = await world();
       await agree(w, 'a', peace({ cede: [w.extraA] }));

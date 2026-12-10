@@ -19,6 +19,8 @@ import {
 } from './escheat';
 import type { HouseRepository } from './houses';
 import type { JourneyRepository } from './journeys';
+import type { MovingRaids } from './moving-tidings';
+import type { RouteMapDeps } from './nearby';
 import type { NegotiationRepository } from './negotiations';
 import type { NoticeRepository } from './notices';
 import type { SuccessionCreditRepository } from './succession-credits';
@@ -57,6 +59,12 @@ export interface DynastyDeps {
   successionCredits?: Pick<SuccessionCreditRepository, 'unused' | 'consumeOne'>;
   /** Jednání mezi rody – konec rodu ukončí jeho otevřená jednání (stav `ended`). */
   negotiations?: NegotiationRepository;
+  /**
+   * Svět karavan: fakta map cesty (`mapsOn` – vsi synů, stráže domů) a stopy přepadení – vojvoda
+   * dosazený z jiné vsi rodu je nese z map cesty (`appointLords` – news.md, Přepadení karavany,
+   * bod 2). Chybí – typické mapy a vojvoda nese jen zprávy vsi.
+   */
+  caravans?: NonNullable<RouteMapDeps['caravans']> & MovingRaids;
   /**
    * Konec rodu přes `endHouse` (vassalage.md – Vymření rodu – odúmrť): rod s pánem nechá vsi pánovi
    * (nezaniknou), vazalové a dluhy podle pravidel, konec NPC rodů ve vsích. Bez něj jako dřív – vsi

@@ -15,7 +15,7 @@ import { cellDistance } from '../domain/world/placement';
 import { acceptHolderTransfers, transferVillages } from './escheat';
 import type { HouseRepository } from './houses';
 import type { PlayerLock } from './locks';
-import { movingTidings } from './moving-tidings';
+import { movingTidings, type MovingRaids } from './moving-tidings';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
 
@@ -33,6 +33,8 @@ export interface CedeDeps {
   >;
   villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'save' | 'inbox' | 'stampsOf'>;
   locks: PlayerLock;
+  /** Stopy přepadení na mapách cesty mužů rodu (`movingTidings`) – chybí, nesou jen zprávy vsi. */
+  caravans?: MovingRaids;
 }
 
 /** Strany postoupení: kdo ves postupuje a kdo ji dostane. */

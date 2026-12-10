@@ -957,6 +957,8 @@ export function ennobleVillagerForPlayer(
         houses: createHouseRepository(db),
         vassalages: createVassalageRepository(db),
         stewardships: createStewardshipRepository(db),
+        // stopy přepadení na mapách cesty družiny (news.md – Přepadení karavany, bod 2)
+        caravans: gameDeps().caravans,
       },
       {
         playerId: ctx.playerId,

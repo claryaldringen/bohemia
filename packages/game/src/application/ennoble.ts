@@ -17,7 +17,7 @@ import {
   type VillageState,
 } from '../domain/village';
 import type { HouseRepository } from './houses';
-import { movingTidings } from './moving-tidings';
+import { movingTidings, type MovingRaids } from './moving-tidings';
 import { NO_HOUSE } from './negotiate';
 import { findPlayerVillage, NOT_PLAYER_VILLAGE, type PlayerVillage } from './player-villages';
 import type { SettlementRepository } from './settlements';
@@ -37,6 +37,8 @@ export interface EnnobleDeps {
   houses: Pick<HouseRepository, 'activeOf' | 'create' | 'claimEnnoble'>;
   vassalages: Pick<VassalageRepository, 'create'>;
   stewardships: Pick<StewardshipRepository, 'start' | 'of'>;
+  /** Stopy přepadení na mapách cesty družiny (`movingTidings`) – chybí, nese jen zprávy vsi. */
+  caravans?: MovingRaids;
 }
 
 export type EnnobleResult = { ok: true; houseId: string } | { ok: false; reason: string };
@@ -138,11 +140,11 @@ async function claimTarget(
 }
 
 /**
- * Muž s rodinou odejde ze své vsi a družina se zprávami své vsi ke dni odchodu (`movingTidings`)
- * se pošle schránkou cílové vsi na den příjezdu.
+ * Muž s rodinou odejde ze své vsi a družina se zprávami své vsi ke dni odchodu a stopami přepadení
+ * na cestě (`movingTidings`) se pošle schránkou cílové vsi na den příjezdu.
  */
 async function sendParty(
-  deps: Pick<EnnobleDeps, 'villages' | 'settlements'>,
+  deps: Pick<EnnobleDeps, 'villages' | 'settlements' | 'caravans'>,
   target: VillageRecord,
   source: VillageRecord,
   personId: number,

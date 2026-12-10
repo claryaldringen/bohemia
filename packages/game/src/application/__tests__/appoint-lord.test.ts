@@ -8,9 +8,11 @@ import {
   type KinSpec,
 } from '../../domain/village/__tests__/kin-fixtures';
 import type { VillageState } from '../../domain/village';
-import { settleAppointee } from '../../domain/village';
+import { applyInboxDay, settleAppointee } from '../../domain/village';
 import type { TidingFact } from '../../domain/world/tidings';
 import { appointLords } from '../appoint-lord';
+import type { CaravanRaidTrace } from '../caravan-raids';
+import { settleSuccessionOf } from '../player-departure';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
@@ -197,5 +199,71 @@ describe('appointLords – zprávy (news.md – Pravidla 2: stěhování)', () =
     await appointLords(w.deps, { playerId: PLAYER, today: DAY });
     const [event] = await w.villages.inbox.pending(w.waitingId, 0, DAY + 100);
     expect(event!.body).not.toHaveProperty('tidings');
+  });
+
+  describe('stopy přepadení na cestě (news.md – Přepadení karavany, bod 2)', () => {
+    // Dub [3,1] → Lhota [0,0]: mapy cesty [2,0], [1,0], [0,0]
+    const onRoute: CaravanRaidTrace = {
+      key: 'k1',
+      cell: { x: 2, y: 0 },
+      day: DAY - 30,
+      at: { x: 900, z: 900 },
+    };
+    const raid: TidingFact = { kind: 'raid', cell: { x: 2, y: 0 }, day: DAY - 30 };
+
+    async function arrival(traces: CaravanRaidTrace[]): Promise<{
+      tidings: TidingFact[] | undefined;
+      heard: VillageState;
+      day: number;
+    }> {
+      const source = lordVillage([ELDER, WIFE]);
+      source.tidings = [];
+      const w = await world(source);
+      w.villages.edit(w.waitingId, (s) => {
+        s.tidings = [];
+      });
+      const deps = { ...w.deps, caravans: { raids: () => Promise.resolve(traces) } };
+      await appointLords(deps, { playerId: PLAYER, today: DAY });
+      const [event] = await w.villages.inbox.pending(w.waitingId, 0, DAY + 100);
+      const body = event!.body;
+      if (body.kind !== 'lord-arrives') throw new Error('čekal se příjezd');
+      const heard = structuredClone((await w.villages.find(w.waitingId))!.state);
+      applyInboxDay(heard, event!.day, [event!]);
+      return { tidings: body.tidings, heard, day: event!.day };
+    }
+
+    it('družina projde mapou se stopou (nositel bez cesty po mapě – celá mapa) – ves ji slyší v den příjezdu', async () => {
+      const { tidings, heard, day } = await arrival([onRoute]);
+      expect(tidings).toEqual([raid]);
+      expect(heard.tidings).toEqual([{ fact: raid, since: day }]);
+      expect(heard.chronicle).toContainEqual({ day, kind: 'tiding', fact: raid, source: 'movers' });
+    });
+
+    it('nástupnictví rodu (web i worker – `settleSuccessionOf`) předá stopy dosazení vojvody', async () => {
+      const source = lordVillage([ELDER, WIFE]);
+      source.tidings = [];
+      const w = await world(source);
+      const caravans = {
+        mapsOn: () => Promise.resolve([]),
+        raids: () => Promise.resolve([onRoute]),
+      };
+      await settleSuccessionOf(
+        { ...w.deps, worldSeed: 1, caravans },
+        { playerId: PLAYER, today: DAY },
+      );
+      const [event] = await w.villages.inbox.pending(w.waitingId, 0, DAY + 100);
+      expect(event!.body).toMatchObject({ kind: 'lord-arrives', tidings: [raid] });
+    });
+
+    it('stopa na výchozí mapě, mimo cestu, po odchodu nebo starší než rok – nic', async () => {
+      const { tidings, heard } = await arrival([
+        { key: 'a', cell: { x: 3, y: 1 }, day: DAY - 30 },
+        { key: 'b', cell: { x: 5, y: 5 }, day: DAY - 30 },
+        { key: 'c', cell: { x: 2, y: 0 }, day: DAY + 1 },
+        { key: 'd', cell: { x: 2, y: 0 }, day: DAY - 400 },
+      ]);
+      expect(tidings).toEqual([]);
+      expect(heard.tidings).toEqual([]);
+    });
   });
 });
