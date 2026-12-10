@@ -318,6 +318,35 @@ export function churchCost(type: ChurchType, dims: ChurchDims): ChurchCost {
   return { masonryM3, stoneM3: masonryM3, limeT, limestoneT, sandM3, woodKg, work };
 }
 
+/**
+ * Cena nové střechy vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5 – návrh Clauda
+ * 10. 12. 2026: „za práci a dřevo střechy jako při stavbě kostela“): díl `churchCost` – krov
+ * a střecha (`work.roof`) a dřevo na krov; zdivo, vápno, písek ani výzdoba se znovu nedělají.
+ */
+export function churchRoofCost(type: ChurchType, dims: ChurchDims): ChurchCost {
+  const w = CHURCH.work;
+  let roofM2 = 0;
+  for (const part of churchParts(type, dims)) roofM2 += roofArea(part, wallThickness(part.height));
+  const work: Record<ChurchWork, number> = {
+    foundation: 0,
+    quarry: 0,
+    lime: 0,
+    sand: 0,
+    walls: 0,
+    roof: roofM2 * w.roofManDaysPerM2,
+    decor: 0,
+  };
+  return {
+    masonryM3: 0,
+    stoneM3: 0,
+    limeT: 0,
+    limestoneT: 0,
+    sandM3: 0,
+    woodKg: roofM2 * w.roofWoodKgPerM2,
+    work,
+  };
+}
+
 /** Kapacita = plocha lodí (hlavní a boční) ÷ 0,75 m² na člověka, dolů (churches.md – Co kostel dává). */
 export function churchCapacity(type: ChurchType, dims: ChurchDims): number {
   const area = churchParts(type, dims)

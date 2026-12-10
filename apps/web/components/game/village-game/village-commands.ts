@@ -25,6 +25,7 @@ import {
   plantRoadApples,
   renameVillage,
   restoreStructure,
+  roofChurch,
   setSteward,
   turnTripHome,
   upgradeFortification,
@@ -65,6 +66,7 @@ export type SelectionCommands = Required<
     | 'onInviteLodge'
     | 'onInviteMaster'
     | 'onOrderQuarrying'
+    | 'onRoofChurch'
     | 'onAbandonPart'
     | 'onStructureUse'
     | 'onCancelConstruction'
@@ -240,6 +242,7 @@ export function villageCommands({
     },
     onOrderQuarrying: (outcropId, m3) =>
       build((villageId) => orderStoneQuarrying({ villageId, outcropId, m3 })),
+    onRoofChurch: (churchId) => build((villageId) => roofChurch({ villageId, churchId })),
     onAbandonPart: (partId, abandon) =>
       build((villageId) => abandonFieldParts({ villageId, partIds: [partId], abandon })),
     onStructureUse: (action, structure, id) => {

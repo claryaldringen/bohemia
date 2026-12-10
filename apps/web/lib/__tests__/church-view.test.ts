@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHURCH,
   CHURCH_NO_LODGE,
+  churchRoofCost,
   CHURCH_NO_QUARRY,
   churchCapacity,
   churchyardGraves,
@@ -118,6 +120,42 @@ describe('kostely v pohledu vsi', () => {
       churches: [{ ...church, roofBurnedDay: 30 }],
     });
     expect(sceneChurches(decor)[0]!.roofBurned).toBe(true);
+  });
+
+  it('nová střecha (plán 2026-12-10-church-attack, Úloha 13): cena v panelu, staveniště jen střechou, ve scéně kostel jednou', () => {
+    const church = {
+      id: 40,
+      type: 'rotunda',
+      dims: site.dims,
+      position,
+      finishedDay: 5,
+      priestId: 9,
+      roofBurnedDay: 30,
+    };
+    const burned = village({ churches: [church] });
+    const roof = churchRoofCost('rotunda', site.dims);
+    expect(churchesOf(burned).churches![0]!.newRoof).toEqual({
+      manDays: roof.work.roof,
+      logs: Math.ceil(roof.woodKg / CHURCH.woodKgPerLog - 1e-9),
+      blocked: null,
+    });
+    // bez stavbyvedoucího důvod jako na serveru; kostel se střechou tlačítko nemá
+    const noBuilder = village({ churches: [church], people: [people[1]] });
+    expect(churchesOf(noBuilder).churches![0]!.newRoof?.blocked).toBe(CHURCH_NO_LODGE);
+    const { roofBurnedDay: _b, ...roofed } = church;
+    void _b;
+    expect(churchesOf(village({ churches: [roofed] })).churches![0]!.newRoof).toBeUndefined();
+    // střecha se staví – v panelu postup střechy, ve scéně vyhořelý kostel bez staveniště
+    const roofSite = { ...construction, church: { ...site, done: { roof: 1 }, roofOnly: true } };
+    const building = village({ constructions: [roofSite], churches: [church] });
+    const panel = churchesOf(building).churches![0]!;
+    expect(panel.newRoof).toBeUndefined();
+    expect(panel.site?.roofOnly).toBe(true);
+    expect(panel.site!.work.roof).toBeGreaterThan(0);
+    const scene = sceneChurches(building);
+    expect(scene).toHaveLength(1);
+    expect(scene[0]).toMatchObject({ id: 40, built: true, roofBurned: true });
+    expect(scene[0]!.site).toBeUndefined();
   });
 
   it('nabídka kostelů je prázdná, dokud rod nepřijal křesťanství, po křtu je vidět', () => {

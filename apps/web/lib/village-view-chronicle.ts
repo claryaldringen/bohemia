@@ -660,7 +660,10 @@ function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finis
   if (kind === 'bridge') return 'Most je dostavěný.';
   if (kind === 'fortification') return 'Opevnění je dostavěné.';
   if (kind === 'quarry') return 'Lom je otevřený – dá se v něm lámat kámen.';
-  if (kind === 'church') return 'Kostel je dostavěný.';
+  if (kind === 'church') {
+    // nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5)
+    return event.churchRoof ? 'Kostel má novou střechu.' : 'Kostel je dostavěný.';
+  }
   if (kind === 'quarrying') return 'Kámen je nalámaný a leží na hromadě u cesty.';
   return 'Pole je založené – dá se osévat.';
 }

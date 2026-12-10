@@ -153,6 +153,25 @@ day, villagers)`: učni (synové mistra od `LODGE.apprenticeFromAge` v jeho dom�
   průčelím (`churchEntrance` – `churchDoor`), stopa staveniště dostane klíč `church:<id>` hned po
   střeše. Zrušení vrátí nezazděný kámen (`returnChurchStone`). Ves bez kostela nic z toho
   nespouští (zlatý otisk beze změny).
+- **Nová střecha vyhořelého kostela** (plán 2026-12-10-church-attack, Otázka 5 a Úloha 13 – návrh
+  Clauda 10. 12. 2026: „za práci a dřevo střechy jako při stavbě kostela“): `startChurchRoof(state,
+day, obstacles, churchId, walk?)` (záměr `church-roof` v `applyBuildIntent`) založí staveniště
+  `ChurchSite.roofOnly` s **id kostela** (jako výzdoba po střeše – panel a scéna ho spárují
+  s kostelem). Cena je díl ceny kostela `churchRoofCost(type, dims)` (`church-geometry.ts`):
+  `work.roof` a dřevo na krov (`roofWoodKgPerM2` × plocha střechy), ostatní práce, zdivo, vápno
+  a písek nulové – `churchJob` ji vezme místo `churchCost`, takže `allocate` dá práci jen střeše
+  (pec se bez vápna nestaví – `work.lime > 0`). Klády `churchRoofLogs` z hromady, zbytek se vyhradí
+  ke kácení (`planWoodFrom`, `prepManDays` = kácení). Lom, pec ani písník staveniště nepoužívá
+  (`quarryId` −1, pec a písník na místě kostela); cesta ke kostelu vede (`siteRoadDone`). Bez ceny
+  předem; odmítne jen `churchRoofProblem`: kostel nestojí (`CHURCH_MISSING`), má střechu
+  (`CHURCH_ROOFED`), na kostele běží staveniště – střecha či výzdoba (`CHURCH_ROOF_BUSY`), ves bez
+  stavbyvedoucího (`CHURCH_NO_LODGE` – jako kostel; střechu staví stavbyvedoucí). Po střeše
+  `finishChurchRoof` → `putRoofOn`: `roofBurnedDay` zmizí, kostel zase slouží (kněz, hroby, výzdoba
+  a `finishedDay` zůstanou; zemřel-li kněz, nový přijde podle `priestArrivalDay`), kronika
+  `construction-finished` s `churchRoof` („Kostel má novou střechu.“); staveniště končí hned
+  (`isChurchFinished`), `finishChurch` výzdobu nezapíše. Use-case `roofChurchForVillage`
+  (`application/place-church.ts`, právo `roofChurch` = `build`). Testy `church-build.test.ts`
+  (oprava vyhořelé střechy), `place-church.test.ts`.
 - **Web:** `placeChurchForPlayer` (`apps/web/lib/village.ts`, právo `placeChurch` = `build`),
   server action `placeChurch`, vstup `parsePlaceChurchInput` / `parseChurchDims`
   (`lib/village-input.ts`). Kalibrace testu: rotunda Ø 6,5 × 6 v zakládající vsi s hutí a lomem
@@ -189,6 +208,12 @@ návrh churches.md – NPC rod staví kostel, stone-masonry.md – Stavební hu�
   `sacredStep`) do `CHURCH.npc.searchTiles`, nejvýš `checks` × `checkChurchPlacement` s
   `CHURCH_EAST_ROTATION`, napřed bez `takenLand`; stavba záměrem `church` přes `startStewardBuild`
   (značka správce). Bez místa (nebo odmítnutá stavba) → `Lodge.npcRetryDay` = den + `retryDays`.
+- **Nová střecha** (`roofStep`, plán 2026-12-10-church-attack, Úloha 13 – návrh Clauda 10. 12. 2026):
+  bez staveniště `church`, při pokrytí pod `CHURCH.npc.coverageBelow` (kdy by stavěl další kostel)
+  napřed vyhořelé kostely – pokrytí po opravě všech (`churchCoverage` bez `roofBurnedDay`) aspoň
+  `coverageBelow` → záměr `church-roof` pro vyhořelý kostel
+  s nejnižším id přes `startStewardBuild` (stačí stavbyvedoucí, lom ani `npcRetryDay` se
+  nekontrolují); nestačí-li ani oprava, nový kostel jako dosud.
 - `startStewardBuild` bere jen `Pick<StewardContext, 'day' | 'landscape' | 'obstacles'>`.
 
 ## Kostel ve vsi
@@ -233,8 +258,8 @@ pozemek), ale **neslouží**: `churchCoverage` ho nepočítá (štěstí, obrác
 dalšího kostela NPC), nepálí svíčky (`churchWaxKgPerYear` – `wares/candles.ts`), nechce víno na
 přijímání (`communionChurches` – `trade/wine-need.ts`, tedy ani `communionTodayL`) a nepohřbívá
 (`buryAtChurch` – pohřeb po staru na starém hřbitově). Kněz zůstává ve vsi, nový do vyhořelého
-kostela nepřijde. Opravu střechy přidá Úloha 13 plánu; do té doby NPC rod při pokrytí pod
-`CHURCH.npc.coverageBelow` začne stavět další kostel jako dosud.
+kostela nepřijde. Hráč dá postavit novou střechu (Stavba kostela – Nová střecha vyhořelého
+kostela); NPC rod ji postaví napřed, stačí-li oprava na pokrytí (NPC rod – Nová střecha).
 
 ### Svíčky a víno v kostele
 

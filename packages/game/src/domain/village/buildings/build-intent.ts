@@ -54,7 +54,12 @@ import {
 import { checkPierPlacement } from '../placement/placement-pier';
 import { forestEdgeDistanceM, waterDistanceM } from '../placement/placement-squares';
 import { startQuarry } from '../fortification/state/quarry';
-import { churchStartProblem, snapChurchRotation, startChurch } from './church-build';
+import {
+  churchStartProblem,
+  snapChurchRotation,
+  startChurch,
+  startChurchRoof,
+} from './church-build';
 import { clampChurchDims } from './church-geometry';
 import { checkChurchPlacement } from '../placement/placement-church';
 import type { DwellingPlacementCheck } from '../placement/placement-types';
@@ -255,6 +260,15 @@ export interface ChurchIntent {
   position: Position;
 }
 
+/**
+ * Nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5 – návrh Clauda
+ * 10. 12. 2026): za práci a dřevo střechy jako při stavbě kostela.
+ */
+export interface ChurchRoofIntent {
+  kind: 'church-roof';
+  churchId: number;
+}
+
 /** Nové pole ze čtverců (fields.md). */
 export interface FieldIntent {
   kind: 'field';
@@ -342,6 +356,7 @@ export type BuildIntent =
   | BridgeIntent
   | QuarryIntent
   | ChurchIntent
+  | ChurchRoofIntent
   | FieldIntent
   | OrchardIntent
   | VineyardIntent
@@ -480,6 +495,14 @@ function applyIntent(
       return startQuarry(state, day, landscape, obstacles, intent.position, place());
     case 'church':
       return buildChurch(state, day, landscape, obstacles, intent, place);
+    case 'church-roof':
+      return startChurchRoof(
+        state,
+        day,
+        obstacles,
+        intent.churchId,
+        villageNetWalk(state, day, landscape, obstacles),
+      );
     case 'field':
       return buildField(state, day, landscape, obstacles, intent, place);
     case 'orchard':

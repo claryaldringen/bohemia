@@ -1,9 +1,11 @@
 'use client';
 
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { ChurchWork, MasonCraft } from '@bohemia/game';
 import type { SelectionDetails } from '@/lib/selection-details';
 import { formatInteger } from '@/lib/village-format';
+import { useRightDenied } from '../rights';
+import { logsText } from '../StructureUseButtons';
 import { Tooltip } from '../Tooltip';
 import { Commands, ExitButton, ROW, Stat } from './parts';
 
@@ -27,29 +29,83 @@ const MASTER: Record<MasonCraft, { src: string; name: string }> = {
   plasterer: { src: '/icons/house/mason-plasterer.png', name: 'Štukatér' },
 };
 
+/** Ikona tlačítka Postavit střechu – krov a střecha (jako druh práce `roof`). */
+const ROOF_ICON = '/icons/build/tesar.png';
+
+/** Popisek Postavit střechu: „Postavit střechu – 74 čd a 25 klád“. */
+export function newRoofLabel(roof: { manDays: number; logs: number }): string {
+  return `Postavit střechu – ${formatInteger(Math.ceil(roof.manDays))} čd a ${logsText(roof.logs)}`;
+}
+
+/**
+ * Postavit střechu vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5): ikona, cena
+ * v popisku, důvod, proč nejde (`blocked`, chybějící právo `build`), u kurzoru. Dokud akce běží,
+ * stojí (dvojklik by poslal dva pokyny).
+ */
+function NewRoofButton({
+  churchId,
+  roof,
+  onRoof,
+}: {
+  churchId: number;
+  roof: { manDays: number; logs: number; blocked: string | null };
+  onRoof: (churchId: number) => Promise<void>;
+}): ReactElement {
+  const [busy, setBusy] = useState(false);
+  const denied = useRightDenied('build') ?? roof.blocked;
+  return (
+    <Tooltip content={newRoofLabel(roof)} denied={denied} placement="above">
+      <button
+        type="button"
+        data-testid="church-new-roof"
+        aria-label="Postavit střechu"
+        disabled={busy || denied !== null}
+        aria-busy={busy}
+        onClick={() => {
+          if (busy) return;
+          setBusy(true);
+          void onRoof(churchId).finally(() => setBusy(false));
+        }}
+        className="hud-icon-button h-9 w-9 disabled:opacity-40"
+      >
+        <img src={ROOF_ICON} alt="" width={64} height={64} className="h-full w-full" />
+      </button>
+    </Tooltip>
+  );
+}
+
 /**
  * Kostel a staveniště kostela (churches.md – Stavba, Co kostel dává): u staveniště postup po
- * druzích práce (ikona a %) a stojí-li, ikona chybějícího mistra červeně; vždy kapacita lodí
- * a hroby na hřbitůvku, u dostavěného kostela kněz. Rozestavěný kostel jde zrušit (panel). Lidé
- * výprav hráče v kostele (groups.md, řádek 55 – garrison v 0 A.D.; plán 2026-12-10-church-attack,
- * Úloha 11): ikona s počtem a Vyjít (`onExitChurch` – důvod odmítnutí u tlačítka).
+ * druzích práce (ikona a %; u nové střechy jen krov a střecha) a stojí-li, ikona chybějícího mistra
+ * červeně; vždy kapacita lodí a hroby na hřbitůvku, u dostavěného kostela kněz. Rozestavěný kostel
+ * jde zrušit (panel). Lidé výprav hráče v kostele (groups.md, řádek 55 – garrison v 0 A.D.; plán
+ * 2026-12-10-church-attack, Úloha 11): ikona s počtem a Vyjít (`onExitChurch` – důvod odmítnutí
+ * u tlačítka). Vyhořelý kostel: Postavit střechu (Úloha 13 – `onRoofChurch`).
  */
 export function ChurchBody({
   details,
   onExitChurch,
+  onRoofChurch,
 }: {
   details: Extract<SelectionDetails, { kind: 'church' }>;
   /** Vyjít – lidé v kostele vyjdou na dveře (`useExpeditionOrders`); chybí – tlačítko není. */
   onExitChurch?: ((churchId: number, screen: { x: number; y: number }) => void) | undefined;
+  /** Postavit střechu vyhořelého kostela (server action); chybí – tlačítko není. */
+  onRoofChurch?: ((churchId: number) => Promise<void>) | undefined;
 }): ReactElement {
   const { site } = details;
   const missing = site?.blocked ? MASTER[site.blocked] : null;
   const exit = details.inside !== undefined && onExitChurch !== undefined;
+  const roof = details.newRoof !== undefined && onRoofChurch !== undefined;
+  // nová střecha vyhořelého kostela – jiná práce není
+  const works = site?.roofOnly
+    ? CHURCH_WORK_LABELS.filter(({ work }) => work === 'roof')
+    : CHURCH_WORK_LABELS;
   const body = (
     <div className="flex min-w-0 flex-col justify-center gap-1.5">
       {site && (
         <div className={ROW} data-testid="selection-church-work">
-          {CHURCH_WORK_LABELS.map(({ work, src, name }) => (
+          {works.map(({ work, src, name }) => (
             <Stat key={work} src={src} name={name} testId={`selection-church-work-${work}`}>
               {Math.floor(site.work[work] * 100)} %
             </Stat>
@@ -112,12 +168,17 @@ export function ChurchBody({
       </div>
     </div>
   );
-  if (!exit) return body;
+  if (!exit && !roof) return body;
   return (
     <div className="hud-split">
       {body}
       <Commands>
-        <ExitButton testId="church-exit" onExit={(screen) => onExitChurch(details.id, screen)} />
+        {roof && (
+          <NewRoofButton churchId={details.id} roof={details.newRoof!} onRoof={onRoofChurch!} />
+        )}
+        {exit && (
+          <ExitButton testId="church-exit" onExit={(screen) => onExitChurch!(details.id, screen)} />
+        )}
       </Commands>
     </div>
   );

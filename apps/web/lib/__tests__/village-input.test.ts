@@ -17,6 +17,7 @@ import {
   parseAbandonFieldPartsInput,
   parseStructureUseInput,
   parseCancelConstructionInput,
+  parseRoofChurchInput,
   parseNameLineManInput,
   parseVillageId,
   villageIdOf,
@@ -230,6 +231,11 @@ describe('vstupy víc vsí a přestěhování (migration.md)', () => {
     expect(parseCancelConstructionInput({ constructionId: -1 })).toBeNull();
     expect(parseCancelConstructionInput({ constructionId: '12' })).toBeNull();
     expect(parseCancelConstructionInput(undefined)).toBeNull();
+    // nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Úloha 13)
+    expect(parseRoofChurchInput({ churchId: 40 })).toEqual({ churchId: 40 });
+    expect(parseRoofChurchInput({ churchId: -1 })).toBeNull();
+    expect(parseRoofChurchInput({ churchId: '40' })).toBeNull();
+    expect(parseRoofChurchInput(null)).toBeNull();
   });
 
   it('opuštění dílů pole – neprázdný seznam kladných id bez opakování a abandon', () => {

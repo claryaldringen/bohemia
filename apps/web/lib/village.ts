@@ -69,6 +69,7 @@ import {
   placeThreshingFloor,
   placeQuarry,
   placeChurchForVillage,
+  roofChurchForVillage,
   orderStoneQuarrying,
   inviteLodgeForVillage,
   inviteMasterForVillage,
@@ -846,6 +847,23 @@ export function placeChurchForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'placeChurch', (ctx) =>
     placeChurchForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/**
+ * Nová střecha vyhořelého kostela `churchId` (plán 2026-12-10-church-attack, Otázka 5) – bez ceny
+ * předem; kostel a huť ověří use-case.
+ */
+export function roofChurchForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { churchId: number },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'roofChurch', (ctx) =>
+    roofChurchForVillage(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
     ),

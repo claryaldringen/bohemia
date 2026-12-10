@@ -2055,7 +2055,14 @@ Jádro a akce: `village-masonry.md` – Geometrie a cena kostela, Stavba kostela
   – `ChurchBody`, portrét typu): staveniště – postup po druzích práce (`CHURCH_WORK_LABELS`: lámání,
   písek, vápno, základy, zdi, střecha, výzdoba – ikona a %), stojí-li, ikona chybějícího mistra
   červeně s „!“; vždy kapacita a hroby (obsazené / celkem), dostavěný kostel kněz. Zrušit jde jen
-  stavba před střechou (`cancellableConstruction`).
+  stavba před střechou (`cancellableConstruction`). Vyhořelý kostel (plán 2026-12-10-church-attack,
+  Úloha 13): `VillageChurch.newRoof` (`churchesOf` – práce `churchRoofCost.work.roof`, klády
+  `churchRoofLogs`, důvod `churchRoofProblem`) → tlačítko Postavit střechu (`church-new-roof`,
+  ikona `build/tesar.png`, cena v popisku `newRoofLabel` – „Postavit střechu – 74 čd a 25 klád“,
+  důvod a chybějící právo `build` zašední) → `onRoofChurch` → server action `roofChurch`
+  (`{ villageId, churchId }`, `parseRoofChurchInput`, `roofChurchForPlayer`). Stavěná střecha
+  (`site.roofOnly`) ukáže jen postup krovu a střechy; scéna kreslí kostel vyhořelý, dokud není
+  hotová (`sceneChurches` staveniště `roofOnly` vynechá).
 - **Testy:** `lib/__tests__/church-placement.test.ts` (tah, +/−, cena, katalog), `church-view.test.ts`
   (data pohledu, výběr), `lib/scene/__tests__/church-placer.test.ts` (umisťování), `church-renderer.test.ts`
   (natočení modelu = obrys), `hud/__tests__/ChurchPanel.behavior.test.tsx` (panel rozměrů, panel a potvrzení).

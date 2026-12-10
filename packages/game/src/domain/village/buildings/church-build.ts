@@ -57,10 +57,12 @@ import type {
 import {
   churchCost,
   churchLocalToWorld,
+  churchRoofCost,
   churchTypesFor,
   churchyardRect,
   clampChurchDims,
 } from './church-geometry';
+import { churchRoofed } from './church-roof';
 import { giveWayToBuilding, type TakenLand } from './land-taken';
 
 const EPS = 1e-9;
@@ -144,7 +146,11 @@ export function masonryJobOf(
 }
 
 function churchJob(site: ChurchSite): MasonryJob {
-  return { site, cost: churchCost(site.type, site.dims) };
+  // nová střecha vyhořelého kostela – jen díl střechy (Otázka 5 plánu útoku na kostel)
+  const cost = site.roofOnly
+    ? churchRoofCost(site.type, site.dims)
+    : churchCost(site.type, site.dims);
+  return { site, cost };
 }
 
 // --- součty stavby --------------------------------------------------------------------------
@@ -360,7 +366,8 @@ function allocate(
   if (masters.has(CHURCH_WORK_CRAFT.sand)) take('sand', remaining('sand'));
   // 3. pec, 4. nakládání další dávky vápna (vápenec musí být vylámaný)
   let burn: { t: number; until: number } | null = null;
-  if (masters.has(CHURCH_WORK_CRAFT.lime)) {
+  // stavba bez vápna (nová střecha kostela) pec nestaví
+  if (masters.has(CHURCH_WORK_CRAFT.lime) && work.lime > EPS) {
     const kiln = Math.min(left, Math.max(0, LIME.kilnBuildManDays - kilnDone));
     if (kiln > 0) {
       kilnDone += kiln;
@@ -528,11 +535,13 @@ function roofDone(site: ChurchSite): boolean {
 
 /**
  * Po střeše (mutuje): kostel přibude do `VillageState.churches` (id = id stavby) s dnem dostavění;
- * vrátí true, když dnes vznikl.
+ * vrátí true, když dnes vznikl. Nová střecha vyhořelého kostela (`roofOnly`) ho vrátí do služby
+ * (`roofBurnedDay` zmizí) – true, když dnes.
  */
 export function finishChurchRoof(state: VillageState, c: Construction, day: number): boolean {
   const site = c.church;
   if (!site || c.position === null || !roofDone(site)) return false;
+  if (site.roofOnly) return putRoofOn(state, c.id);
   if ((state.churches ?? []).some((k) => k.id === c.id)) return false;
   const church: Church = {
     id: c.id,
@@ -545,18 +554,36 @@ export function finishChurchRoof(state: VillageState, c: Construction, day: numb
   return true;
 }
 
-/** Skončí staveniště? Po výzdobě, nebo hned po střeše, když ve vsi není štukatér. */
+/**
+ * Nová střecha vyhořelého kostela (mutuje; Otázka 5 plánu útoku na kostel): kostel `churchId` má
+ * zase střechu a slouží – zdi, výzdoba, kněz i hroby zůstaly. Kostel, který mezitím zanikl nebo
+ * střechu má, nic.
+ */
+function putRoofOn(state: VillageState, churchId: number): boolean {
+  const church = (state.churches ?? []).find((k) => k.id === churchId);
+  if (!church || churchRoofed(church)) return false;
+  const { roofBurnedDay: _burned, ...roofed } = church;
+  void _burned;
+  state.churches = state.churches!.map((k) => (k.id === churchId ? roofed : k));
+  return true;
+}
+
+/**
+ * Skončí staveniště? Po výzdobě, nebo hned po střeše, když ve vsi není štukatér; nová střecha
+ * vyhořelého kostela hned po střeše (výzdoba požár přečkala).
+ */
 export function isChurchFinished(state: VillageState, c: Construction): boolean {
   const site = c.church;
   if (!site) return true;
   if (!roofDone(site)) return false;
+  if (site.roofOnly) return true;
   return churchProgress(site).decor >= 1 - EPS || !mastersPresent(state).has('plasterer');
 }
 
 /** Konec staveniště (mutuje): vyzdobený kostel dostane `decoratedDay`. */
 export function finishChurch(state: VillageState, c: Construction, day: number): void {
   const site = c.church;
-  if (!site || churchProgress(site).decor < 1 - EPS) return;
+  if (!site || site.roofOnly || churchProgress(site).decor < 1 - EPS) return;
   state.churches = (state.churches ?? []).map((k) =>
     k.id === c.id && k.decoratedDay === undefined ? { ...k, decoratedDay: day } : k,
   );
@@ -692,6 +719,100 @@ export function startChurch(
     church,
   });
   giveWayToBuilding(next, day, site.takenLand ?? [], 'church');
+  return { ok: true, state: next };
+}
+
+// --- nová střecha vyhořelého kostela ----------------------------------------------------------
+
+export const CHURCH_MISSING = 'Kostel nestojí.';
+export const CHURCH_ROOFED = 'Kostel má střechu.';
+export const CHURCH_ROOF_BUSY = 'Na kostele se už staví.';
+
+/**
+ * Proč nejde stavět novou střechu kostela `churchId` (plán 2026-12-10-church-attack, Otázka 5):
+ * kostel nestojí (`CHURCH_MISSING`), má střechu (`CHURCH_ROOFED`), na kostele běží staveniště –
+ * střecha, nebo výzdoba (`CHURCH_ROOF_BUSY`), ves nemá stavbyvedoucího huti (`CHURCH_NO_LODGE` – jako
+ * kostel); jinak null. Platí pro tlačítko panelu, akci hráče i NPC rod.
+ */
+export function churchRoofProblem(
+  state: Pick<VillageState, 'churches' | 'constructions' | 'people' | 'lodge'>,
+  churchId: number,
+): string | null {
+  const church = (state.churches ?? []).find((k) => k.id === churchId);
+  if (!church) return CHURCH_MISSING;
+  if (churchRoofed(church)) return CHURCH_ROOFED;
+  if (state.constructions.some((c) => c.id === churchId)) return CHURCH_ROOF_BUSY;
+  if (!state.lodge || !mastersPresent(state).has('builder')) return CHURCH_NO_LODGE;
+  return null;
+}
+
+/** Klády na krov nové střechy kostela (`churchRoofCost` ÷ `CHURCH.woodKgPerLog`, nahoru). */
+export function churchRoofLogs(type: ChurchType, dims: ChurchDims): number {
+  return Math.ceil(churchRoofCost(type, dims).woodKg / CHURCH.woodKgPerLog - EPS);
+}
+
+/**
+ * Zahájí novou střechu vyhořelého kostela (vstupní stav nemění; plán 2026-12-10-church-attack,
+ * Otázka 5 – návrh Clauda 10. 12. 2026: „za práci a dřevo střechy jako při stavbě kostela“):
+ * staveniště `roofOnly` s id kostela – zdi stojí, zbývá krov a střecha (`churchRoofCost`). Dřevo na
+ * krov z hromady, zbytek se vyhradí ke kácení jako u kostela (když stromy nestačí, kácí se, co je).
+ * Bez platby předem; zablokovat smí jen `churchRoofProblem`. Cesta ke kostelu už vede.
+ */
+export function startChurchRoof(
+  state: VillageState,
+  day: number,
+  obstacles: ObstacleLayer | null,
+  churchId: number,
+  walk?: Walk,
+): { ok: true; state: VillageState } | { ok: false; reason: string } {
+  validateActionDay(state, day);
+  const problem = churchRoofProblem(state, churchId);
+  if (problem) return { ok: false, reason: problem };
+  const church = state.churches!.find((k) => k.id === churchId)!;
+  const position = { ...church.position };
+  const plan = planWoodFrom(
+    churchRoofLogs(church.type, church.dims),
+    position,
+    {
+      logs: woodLogs(state),
+      changes: () => obstacleChangesAt(state, day),
+      claimed: () => claimedObstacles(state),
+    },
+    { obstacles, clearedTrees: 0, clearedIds: [], ...(walk ? { walk } : {}) },
+  );
+  const next = cloneState(state);
+  const wood = takeWood(next, plan, position);
+  const at = { x: position.x, z: position.z };
+  const site: ChurchSite = {
+    type: church.type,
+    dims: church.dims,
+    roofOnly: true,
+    done: {},
+    limeT: 0,
+    kilnDone: 0,
+    // střecha nepotřebuje lom, pec ani písník (práce na nich je nulová) – místa jsou místo kostela
+    kiln: at,
+    sandPit: { ...at },
+    quarryId: -1,
+    quarryDistanceM: 0,
+    stoneFromPileM3: 0,
+    prepManDays: woodFellingCost(wood),
+  };
+  next.constructions.push({
+    id: church.id,
+    kind: 'church',
+    startedDay: day,
+    cost: site.prepManDays + masonryStagesTotal(churchJob(site)),
+    done: 0,
+    dwellingType: null,
+    position,
+    dwellingId: null,
+    fieldId: null,
+    // ke kostelu cesta už vede (building-paths.md – Pravidlo 1)
+    siteRoadDone: true,
+    ...(wood.trees > 0 ? { wood } : {}),
+    church: site,
+  });
   return { ok: true, state: next };
 }
 

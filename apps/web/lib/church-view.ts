@@ -5,6 +5,9 @@ import {
   churchCapacity,
   churchCoverage,
   churchProgress,
+  churchRoofCost,
+  churchRoofLogs,
+  churchRoofProblem,
   churchRoofed,
   churchTypesFor,
   churchWorkProgress,
@@ -154,7 +157,7 @@ export function sceneChurchSiteOf(id: number, site: ChurchSite, position: Positi
   };
 }
 
-/** Staveniště kostelů vsi (stavba i výzdoba po střeše). */
+/** Staveniště kostelů vsi (stavba, výzdoba po střeše i nová střecha vyhořelého kostela). */
 function churchSites(
   state: Pick<VillageState, 'constructions'>,
 ): { id: number; site: ChurchSite; position: Position }[] {
@@ -172,7 +175,9 @@ function churchSites(
 export function sceneChurches(
   state: Pick<VillageState, 'churches' | 'constructions'>,
 ): SceneChurch[] {
-  const sites = churchSites(state);
+  // nová střecha vyhořelého kostela se kreslí jako kostel (vyhořelý, dokud není hotová) – zdi
+  // stojí a pec, jáma ani písník u ní nejsou
+  const sites = churchSites(state).filter((s) => !s.site.roofOnly);
   const siteIds = new Set(sites.map((s) => s.id));
   return [
     ...(state.churches ?? []).filter((c) => !siteIds.has(c.id)).map(sceneChurchOf),
@@ -205,12 +210,14 @@ export interface VillageChurch {
   built: boolean;
   /** Výzdoba hotová. */
   decorated: boolean;
-  /** Staveniště ještě běží (stavba, nebo výzdoba po střeše). */
+  /** Staveniště ještě běží (stavba, výzdoba po střeše, nebo nová střecha vyhořelého kostela). */
   site?: {
     /** Postup po druzích práce 0–1 (`churchWorkProgress`, po tisícinách). */
     work: Record<ChurchWork, number>;
     /** Obor, jehož mistr chybí – práce stojí (`churchBlocked`); bez údaje se staví. */
     blocked?: MasonCraft;
+    /** Staví se jen nová střecha vyhořelého kostela (`ChurchSite.roofOnly`) – jiná práce není. */
+    roofOnly?: true;
   };
   /** Kolik lidí se do lodí vejde (`churchCapacity`). */
   capacity: number;
@@ -222,6 +229,29 @@ export interface VillageChurch {
   priest?: boolean;
   /** Střecha vyhořela – kostel neslouží (`roofBurnedDay`); chybí – střecha je. */
   roofBurned?: true;
+  /**
+   * Tlačítko Postavit střechu (plán 2026-12-10-church-attack, Otázka 5): vyhořelý kostel, na kterém
+   * se nová střecha ještě nestaví – práce krovu a střechy (čd, bez kácení), klády na krov
+   * (`churchRoofCost`) a proč nejde začít (`churchRoofProblem` jako na serveru; null = jde).
+   */
+  newRoof?: { manDays: number; logs: number; blocked: string | null };
+}
+
+/** Cena a důvod nové střechy vyhořelého kostela pro panel; kostel se střechou či stavěnou střechou nic. */
+function newRoofOf(
+  state: VillageState,
+  church: Church,
+  site: ChurchSite | undefined,
+): Pick<VillageChurch, 'newRoof'> {
+  if (churchRoofed(church) || site?.roofOnly) return {};
+  const cost = churchRoofCost(church.type, church.dims);
+  return {
+    newRoof: {
+      manDays: cost.work.roof,
+      logs: churchRoofLogs(church.type, church.dims),
+      blocked: churchRoofProblem(state, church.id),
+    },
+  };
 }
 
 /** Kostely a staveniště kostelů pro panel výběru; ves bez kostela bez údaje. */
@@ -251,6 +281,7 @@ export function churchesOf(state: VillageState): { churches?: VillageChurch[] } 
                 Object.entries(work).map(([k, v]) => [k, thousandths(v)]),
               ) as Record<ChurchWork, number>,
               ...(blocked ? { blocked } : {}),
+              ...(site.roofOnly ? { roofOnly: true as const } : {}),
             },
           }
         : {}),
@@ -259,6 +290,7 @@ export function churchesOf(state: VillageState): { churches?: VillageChurch[] } 
       graves: { used: church?.graves?.length ?? 0, total: churchyardGraves(type, dims) },
       ...(church ? { priest: church.priestId !== undefined } : {}),
       ...(church ? roofBurnedOf(church) : {}),
+      ...(church ? newRoofOf(state, church, site) : {}),
     };
   });
   return { churches };

@@ -472,6 +472,13 @@ export function parsePlaceChurchInput(
   return { type: type as ChurchType, dims, position };
 }
 
+/** Vstup nové střechy vyhořelého kostela `{ churchId }` (id kostela – celé kladné), jinak null. */
+export function parseRoofChurchInput(value: unknown): { churchId: number } | null {
+  if (!isRecord(value)) return null;
+  const churchId = parsePositiveInt(value.churchId);
+  return churchId !== null ? { churchId } : null;
+}
+
 /** Vstup lámání do zásoby `{ outcropId, m3 }` (celá čísla, m³ kladné), jinak null. */
 export function parseOrderQuarryingInput(value: unknown): { outcropId: number; m3: number } | null {
   if (!isRecord(value)) return null;

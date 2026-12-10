@@ -22,6 +22,21 @@ describe('kronika – útok na kostel', () => {
     );
   });
 
+  it('nová střecha vyhořelého kostela (Úloha 13) – ne „dostavěný“', () => {
+    const roof: ChronicleEvent = {
+      day: 90,
+      kind: 'construction-finished',
+      constructionKind: 'church',
+      dwellingId: null,
+      fieldId: null,
+      churchRoof: true,
+    };
+    expect(chronicleText(roof, 'Ves')).toBe('Kostel má novou střechu.');
+    const { churchRoof: _r, ...built } = roof;
+    void _r;
+    expect(chronicleText(built, 'Ves')).toBe('Kostel je dostavěný.');
+  });
+
   it('nájezd s kořistí z kostela – víno a vosk ze svíček ve výčtu', () => {
     const raid: ChronicleEvent = {
       day: 3,

@@ -74,6 +74,8 @@ export const ACTION_RIGHTS = {
   placeQuarry: 'build',
   // stavba kostela (churches.md – Stavba)
   placeChurch: 'build',
+  // nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5)
+  roofChurch: 'build',
   // pozvání stavební huti a mistra (stone-masonry.md) – rozhodnutí rodu jako křest vojvody
   inviteLodge: 'ennoble',
   inviteMaster: 'ennoble',

@@ -516,6 +516,11 @@ export type ChronicleEvent = { day: number } & (
       penSpecies?: PenSpecies;
       /** Ohrada rozšířená o čtverce (oxen.md – Ohrady podle druhu), ne nová. */
       penExtended?: true;
+      /**
+       * Nová střecha vyhořelého kostela (`ChurchSite.roofOnly` – plán 2026-12-10-church-attack,
+       * Otázka 5), ne nový kostel; u ostatních staveb chybí.
+       */
+      churchRoof?: true;
     }
   /**
    * Zbořený úsek opevnění (demolition.md – Opevnění): plot, palisáda či nástavba valu, nebo

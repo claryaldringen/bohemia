@@ -107,6 +107,13 @@ export interface MasonrySite {
 export interface ChurchSite extends MasonrySite {
   readonly type: ChurchType;
   readonly dims: ChurchDims;
+  /**
+   * Nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5 – návrh Clauda
+   * 10. 12. 2026): zdi stojí, staví se jen krov a střecha za práci a dřevo `churchRoofCost`; id
+   * stavby = id kostela (jako výzdoba po střeše). Lom, pec ani písník staveniště nepoužívá. Chybí =
+   * stavba celého kostela.
+   */
+  readonly roofOnly?: true;
 }
 
 /** Cena kostela z objemu zdiva (churches.md – Velikost a cena). */

@@ -230,6 +230,35 @@ describe('kostel NPC rodu', () => {
     expect(sites(run({ ...base, churches: [church(4)] }))).toHaveLength(1);
   });
 
+  it('vyhořelý kostel napřed opraví, stačí-li oprava na pokrytí; jinak staví nový', () => {
+    const base = withLodgeAndQuarry(npc(village(40, MASON_CRAFTS)));
+    const priest = base.people[base.people.length - 1]!;
+    const burned = (diameter: number): Church => ({
+      id: 999,
+      type: 'rotunda',
+      dims: { kind: 'round', diameter, height: 6 },
+      position: { x: 5000, z: 5000, rotation: 0 },
+      finishedDay: DAY - YEAR,
+      priestId: priest.id,
+      graves: [],
+      roofBurnedDay: DAY - 10,
+    });
+    // Ø 6,5 m pojme po opravě 44 lidí z 40 – střecha, ne nový kostel
+    const repaired = sites(run({ ...base, churches: [burned(6.5)] }));
+    expect(repaired).toHaveLength(1);
+    expect(repaired[0]?.id).toBe(999);
+    expect(repaired[0]?.church?.roofOnly).toBe(true);
+    // Ø 4 m pojme jen 16 lidí – oprava nestačí, nový kostel
+    const fresh = sites(run({ ...base, churches: [burned(4)] }));
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0]?.id).not.toBe(999);
+    expect(fresh[0]?.church?.roofOnly).toBeUndefined();
+    // pokrytí stačí i bez vyhořelého kostela – nestaví nic (ani střechu)
+    const whole: Church = { ...burned(6.5), id: 998, position: { x: -5000, z: 5000, rotation: 0 } };
+    delete (whole as { roofBurnedDay?: number }).roofBurnedDay;
+    expect(sites(run({ ...base, churches: [whole, burned(6.5)] }))).toHaveLength(0);
+  });
+
   it('místo se nenajde – zkusí to znovu za rok', () => {
     const base = withLodgeAndQuarry(npc(village(40, MASON_CRAFTS)));
     // samý les – žádné louky blízko středu vsi, kam by kostel šel

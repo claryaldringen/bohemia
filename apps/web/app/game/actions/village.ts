@@ -23,6 +23,7 @@ import {
   placeThreshingFloorForPlayer,
   placeQuarryForPlayer,
   placeChurchForPlayer,
+  roofChurchForPlayer,
   inviteLodgeForPlayer,
   inviteMasterForPlayer,
   orderStoneQuarryingForPlayer,
@@ -59,6 +60,7 @@ import {
   parsePlaceBridgeInput,
   parsePlaceThreshingFloorInput,
   parsePlaceChurchInput,
+  parseRoofChurchInput,
   parseOrderQuarryingInput,
   parsePlaceWorkshopInput,
   parseLeaveVillageInput,
@@ -225,6 +227,13 @@ export async function placeQuarry(input: unknown): Promise<VillageActionResult> 
  */
 export async function placeChurch(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parsePlaceChurchInput, placeChurchForPlayer);
+}
+
+/**
+ * Nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5): `{ villageId, churchId }`.
+ */
+export async function roofChurch(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parseRoofChurchInput, roofChurchForPlayer);
 }
 
 /** Hráč zadá v lomu „nalámat do zásoby“ (fortifications.md – Kámen). */

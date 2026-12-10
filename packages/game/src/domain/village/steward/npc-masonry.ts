@@ -1,6 +1,6 @@
 import { tileCenterWorld, type Landscape, type ObstacleLayer } from '../../landscape';
 import { createRandom, deriveSeed } from '../../landscape/random';
-import { CHURCH_EAST_ROTATION } from '../buildings/church-build';
+import { CHURCH_EAST_ROTATION, churchRoofProblem } from '../buildings/church-build';
 import { churchDimsForCapacity, churchTypesFor } from '../buildings/church-geometry';
 import { quarryNear } from '../fortification/state/stone';
 import { quarrySiteNear, villageQuarries } from '../fortification/state/quarry';
@@ -10,7 +10,14 @@ import { checkChurchPlacement } from '../placement/placement-church';
 import { placementVillageOf } from '../placement/placement-village';
 import { CHURCH, LODGE, MASON_CRAFTS } from '../rules/rules-masonry';
 import { STEWARD } from '../rules/rules-steward';
-import type { ChurchDims, ChurchType, MasonryCircle, Position, VillageState } from '../types';
+import type {
+  Church,
+  ChurchDims,
+  ChurchType,
+  MasonryCircle,
+  Position,
+  VillageState,
+} from '../types';
 import { startStewardBuild, tileCell, type StewardContext } from './steward';
 import { meadowTilesNearCentre, planCentre } from './steward-land';
 
@@ -79,17 +86,20 @@ function quarryStep(state: VillageState, ctx: NpcContext): void {
 }
 
 /**
- * Kostel (churches.md – Stavba, NPC rod): se všemi mistry ve vsi, s lomem a bez staveniště kostela
- * postaví kostel malého typu okruhu – první vždy, další při pokrytí pod `CHURCH.npc.coverageBelow`.
- * Loď na dnešní lidi × `capacityPerPerson` (`churchDimsForCapacity`), kněžištěm na východ, na louce
- * co nejblíž středu vsi (napřed místo, které nezabere pole); bez místa znovu za `retryDays`.
+ * Kostel (churches.md – Stavba, NPC rod): bez staveniště kostela napřed nová střecha vyhořelého
+ * kostela (`roofStep`); jinak se všemi mistry ve vsi a s lomem postaví kostel malého typu okruhu –
+ * první vždy, další při pokrytí pod `CHURCH.npc.coverageBelow`. Loď na dnešní lidi ×
+ * `capacityPerPerson` (`churchDimsForCapacity`), kněžištěm na východ, na louce co nejblíž středu vsi
+ * (napřed místo, které nezabere pole); bez místa znovu za `retryDays`.
  */
 function churchStep(state: VillageState, ctx: NpcContext): void {
   const lodge = state.lodge;
-  if (lodge === undefined || villageQuarries(state).length === 0) return;
+  if (lodge === undefined) return;
+  if (state.constructions.some((c) => c.kind === 'church')) return;
+  if (roofStep(state, ctx)) return;
+  if (villageQuarries(state).length === 0) return;
   if (lodge.npcRetryDay !== undefined && ctx.day < lodge.npcRetryDay) return;
   if (!MASON_CRAFTS.every((craft) => state.people.some((p) => p.mason === craft))) return;
-  if (state.constructions.some((c) => c.kind === 'church')) return;
   const built = (state.churches ?? []).length > 0;
   if (built && churchCoverage(state).coverage >= CHURCH.npc.coverageBelow) return;
   const type = churchTypesFor(lodge.circle)[0];
@@ -100,6 +110,31 @@ function churchStep(state: VillageState, ctx: NpcContext): void {
   if (position && startStewardBuild(state, ctx, { kind: 'church', type, dims, position }).ok)
     return;
   state.lodge = { ...lodge, npcRetryDay: ctx.day + CHURCH.npc.retryDays };
+}
+
+/**
+ * Nová střecha (plán 2026-12-10-church-attack, Otázka 5 a Úloha 13 – návrh Clauda 10. 12. 2026):
+ * kdy by NPC rod stavěl další kostel (pokrytí pod `CHURCH.npc.coverageBelow`) a vyhořelé kostely po
+ * opravě na pokrytí stačí, opraví napřed střechu vyhořelého kostela s nejnižším id (za práci a dřevo
+ * střechy – `churchRoofProblem`, `church-roof`), ne staví nový. Nestačí-li ani oprava, staví se
+ * nový kostel jako dosud. Vrátí true, když dnes začal stavět střechu.
+ */
+function roofStep(state: VillageState, ctx: NpcContext): boolean {
+  const churches = state.churches ?? [];
+  const burned = churches.filter((c) => c.roofBurnedDay !== undefined).sort((a, b) => a.id - b.id);
+  const first = burned[0];
+  if (first === undefined) return false;
+  if (churchCoverage(state).coverage >= CHURCH.npc.coverageBelow) return false;
+  const roofed = churches.map((c): Church => {
+    if (c.roofBurnedDay === undefined) return c;
+    const { roofBurnedDay: _burned, ...rest } = c;
+    void _burned;
+    return rest;
+  });
+  const after = churchCoverage({ churches: roofed, people: state.people }).coverage;
+  if (after < CHURCH.npc.coverageBelow) return false;
+  if (churchRoofProblem(state, first.id) !== null) return false;
+  return startStewardBuild(state, ctx, { kind: 'church-roof', churchId: first.id }).ok;
 }
 
 /**

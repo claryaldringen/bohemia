@@ -3,7 +3,7 @@ import { dayIndexOf } from '../../../calendar';
 import { foundVillage } from '../../core/actions';
 import { advanceVillage } from '../../core/simulate';
 import { LIME, MASON_CRAFTS } from '../../rules';
-import type { Construction, MasonCraft, Person, VillageState } from '../../types';
+import type { Church, Construction, MasonCraft, Person, VillageState } from '../../types';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 import {
   CHURCH_EAST_ROTATION,
@@ -22,8 +22,13 @@ import {
   gainMasonryXp,
   snapChurchRotation,
   startChurch,
+  startChurchRoof,
+  CHURCH_MISSING,
+  CHURCH_ROOFED,
+  CHURCH_ROOF_BUSY,
 } from '../church-build';
-import { defaultChurchDims } from '../church-geometry';
+import { churchCost, churchRoofCost, defaultChurchDims } from '../church-geometry';
+import { churchServes } from '../church-roof';
 
 // Stavba kostela (churches.md – Stavba; stone-masonry.md – Vápno a malta, Zkušenost a noví mistři).
 
@@ -242,5 +247,103 @@ describe('gainMasonryXp', () => {
     expect(helpers[2]!.masonryXp).toBeUndefined();
     expect(master.masonryXp).toBeUndefined();
     expect(son.masonryXp).toEqual({ mason: 1 });
+  });
+});
+
+describe('oprava vyhořelé střechy (plán 2026-12-10-church-attack, Otázka 5)', () => {
+  const CHURCH_ID = 900;
+  const AT = { x: 0, z: 0, rotation: 0 };
+
+  /** Ves s dostavěnou rotundou s knězem; `burned` – střechu zapálil nepřítel. */
+  function withChurch(burned: boolean, crafts: readonly MasonCraft[] = MASON_CRAFTS): VillageState {
+    const base = churchVillage(crafts, 1);
+    const priest = base.people[base.people.length - 1]!;
+    const church: Church = {
+      id: CHURCH_ID,
+      ...ROTUNDA,
+      position: AT,
+      finishedDay: DAY - YEAR,
+      priestId: priest.id,
+      graves: [],
+      ...(burned ? { roofBurnedDay: DAY - 5 } : {}),
+    };
+    return { ...base, churches: [church] };
+  }
+
+  function roofSite(state: VillageState): VillageState {
+    const r = startChurchRoof(state, state.lastDay, null, CHURCH_ID);
+    if (!r.ok) throw new Error(r.reason);
+    return r.state;
+  }
+
+  it('cena střechy je díl ceny kostela – práce a dřevo krovu, bez zdiva a vápna', () => {
+    const full = churchCost(ROTUNDA.type, ROTUNDA.dims);
+    const roof = churchRoofCost(ROTUNDA.type, ROTUNDA.dims);
+    expect(roof.work.roof).toBe(full.work.roof);
+    expect(roof.woodKg).toBeCloseTo(full.woodKg - full.limeT * LIME.woodKgPerLimeT, 6);
+    expect(roof.woodKg).toBeGreaterThan(0);
+    expect([roof.masonryM3, roof.stoneM3, roof.limeT, roof.limestoneT, roof.sandM3]).toEqual([
+      0, 0, 0, 0, 0,
+    ]);
+    const { roof: _roof, ...rest } = roof.work;
+    void _roof;
+    expect(Object.values(rest).every((w) => w === 0)).toBe(true);
+  });
+
+  it('oprava stojí jen práci a dřevo střechy – staveniště s id kostela, bez ceny předem', () => {
+    const state = withChurch(true);
+    const next = roofSite(state);
+    expect(next.storesKg).toBe(state.storesKg);
+    const c = site(next)!;
+    expect(c.id).toBe(CHURCH_ID);
+    expect(c.position).toEqual(AT);
+    expect(c.church?.roofOnly).toBe(true);
+    const roof = churchRoofCost(ROTUNDA.type, ROTUNDA.dims);
+    // dřevo jen na krov (100 kg kláda)
+    expect(c.wood?.trees).toBe(Math.ceil(roof.woodKg / 100 - 1e-9));
+    expect(c.cost - c.church!.prepManDays).toBeCloseTo(roof.work.roof, 9);
+    const m = churchMaterials(c.church!);
+    expect([m.stoneM3, m.limestoneT, m.sandM3, m.limeT]).toEqual([0, 0, 0, 0]);
+    expect(churchProgress(c.church!)).toEqual({ foundation: 1, walls: 1, roof: 0, decor: 1 });
+    expect(state.constructions).toHaveLength(0);
+  });
+
+  it('po dokončení má kostel střechu a slouží; výzdoba ani nic jiného se nestaví', () => {
+    let s = roofSite(withChurch(true));
+    for (let d = 0; d < YEAR && site(s); d += 10) s = advanceVillage(s, s.lastDay + 10, null, null);
+    expect(site(s)).toBeUndefined();
+    const church = s.churches!.find((k) => k.id === CHURCH_ID)!;
+    expect(church.roofBurnedDay).toBeUndefined();
+    expect(church.decoratedDay).toBeUndefined();
+    expect(church.finishedDay).toBe(DAY - YEAR);
+    expect(churchServes(church, s)).toBe(true);
+    expect(s.churches).toHaveLength(1);
+    const finished = s.chronicle.filter(
+      (e) => e.kind === 'construction-finished' && e.constructionKind === 'church',
+    );
+    expect(finished).toEqual([expect.objectContaining({ churchRoof: true })]);
+  });
+
+  it('kostel se střechou, nestojící kostel a rozestavěná střecha opravu odmítnou', () => {
+    expect(startChurchRoof(withChurch(false), DAY, null, CHURCH_ID)).toEqual({
+      ok: false,
+      reason: CHURCH_ROOFED,
+    });
+    expect(startChurchRoof(withChurch(true), DAY, null, CHURCH_ID + 1)).toEqual({
+      ok: false,
+      reason: CHURCH_MISSING,
+    });
+    const busy = roofSite(withChurch(true));
+    expect(startChurchRoof(busy, DAY, null, CHURCH_ID)).toEqual({
+      ok: false,
+      reason: CHURCH_ROOF_BUSY,
+    });
+  });
+
+  it('bez stavbyvedoucího huti se střecha stavět nedá (jako kostel)', () => {
+    expect(startChurchRoof(withChurch(true, ['mason']), DAY, null, CHURCH_ID)).toEqual({
+      ok: false,
+      reason: CHURCH_NO_LODGE,
+    });
   });
 });

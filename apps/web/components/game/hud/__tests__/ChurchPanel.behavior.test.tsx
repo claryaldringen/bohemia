@@ -6,7 +6,7 @@ import { CHURCH, churchCost, defaultChurchDims, type ChurchDims } from '@bohemia
 import type { SelectionDetails } from '@/lib/selection-details';
 import { ChurchConfirm } from '../ChurchConfirm';
 import { ChurchDimsPanel } from '../ChurchDimsPanel';
-import { ChurchBody } from '../selection/church';
+import { ChurchBody, newRoofLabel } from '../selection/church';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,6 +75,42 @@ it('lidé v kostele (plán 2026-12-10-church-attack – Úloha 11): ikona s poč
   act(() => root.render(<ChurchBody details={{ ...built, inside: 3 }} />));
   expect(q('selection-church-inside')?.textContent).toContain('3');
   expect(q('church-exit')).toBeNull();
+});
+
+it('vyhořelý kostel (plán 2026-12-10-church-attack – Úloha 13): Postavit střechu s cenou, zašedlé s důvodem', () => {
+  const onRoof = vi.fn(() => Promise.resolve());
+  const burned = {
+    ...site,
+    built: true,
+    site: undefined,
+    priest: true,
+    roofBurned: true as const,
+    newRoof: { manDays: 73.5, logs: 25, blocked: null },
+  };
+  act(() => root.render(<ChurchBody details={burned} onRoofChurch={onRoof} />));
+  const roof = q('church-new-roof') as HTMLButtonElement;
+  expect(roof.getAttribute('aria-label')).toBe('Postavit střechu');
+  expect(roof.disabled).toBe(false);
+  act(() => roof.click());
+  expect(onRoof).toHaveBeenCalledWith(40);
+  expect(newRoofLabel(burned.newRoof)).toBe('Postavit střechu – 74 čd a 25 klád');
+  // bez stavbyvedoucího zašedlé; bez akce ani tlačítko
+  const blocked = { ...burned, newRoof: { ...burned.newRoof, blocked: 'Bez huti.' } };
+  act(() => root.render(<ChurchBody details={blocked} onRoofChurch={onRoof} />));
+  expect((q('church-new-roof') as HTMLButtonElement).disabled).toBe(true);
+  act(() => root.render(<ChurchBody details={burned} />));
+  expect(q('church-new-roof')).toBeNull();
+  // střecha se staví – postup jen krovu a střechy
+  const building = {
+    ...burned,
+    newRoof: undefined,
+    site: { work: { ...work, roof: 0.5, decor: 1 }, roofOnly: true as const },
+  };
+  act(() => root.render(<ChurchBody details={building} onRoofChurch={onRoof} />));
+  expect(q('church-new-roof')).toBeNull();
+  expect(q('selection-church-work-roof')?.textContent).toContain('50 %');
+  expect(q('selection-church-work-lime')).toBeNull();
+  expect(q('selection-church-work-decor')).toBeNull();
 });
 
 it('panel u potvrzení: +/− mění míry v mezích, kladivo zašedlé s důvodem', () => {

@@ -51,3 +51,35 @@ export function placeChurchForVillage(
     },
   );
 }
+
+export interface RoofChurchInput {
+  /** Ves (id), ve které hráč jedná – její sídlo dává krajinu `landscape`. */
+  villageId: string;
+  landscape: Landscape;
+  /** Dnešní herní den (index dne). */
+  today: number;
+  /** Vyhořelý kostel (id) – dostane novou střechu. */
+  churchId: number;
+}
+
+/**
+ * Hráč dá postavit novou střechu vyhořelého kostela (ves se nejdřív dopočítá do dneška; plán
+ * 2026-12-10-church-attack, Otázka 5 – návrh Clauda 10. 12. 2026): za práci a dřevo střechy jako
+ * při stavbě kostela, bez ceny předem; server ověří kostel a huť (`churchRoofProblem`).
+ */
+export function roofChurchForVillage(
+  deps: { villages: VillageRepository },
+  input: RoofChurchInput,
+): Promise<VillageResult> {
+  return updateLivingVillage(
+    deps.villages,
+    input.villageId,
+    input.today,
+    input.landscape,
+    (state) =>
+      applyBuildIntent(state, state.lastDay, input.landscape, obstaclesOf(input.landscape), {
+        kind: 'church-roof',
+        churchId: input.churchId,
+      }),
+  );
+}

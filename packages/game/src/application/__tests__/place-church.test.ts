@@ -5,13 +5,14 @@ import {
   CHURCH_EAST_ROTATION,
   CHURCH_NOT_BAPTIZED,
   CHURCH_NO_LODGE,
+  CHURCH_ROOFED,
   CHURCH_WRONG_TYPE,
   MASON_CRAFTS,
   defaultChurchDims,
   type Person,
 } from '../../domain/village';
 import { foundVillageForSettlement } from '../found-village';
-import { placeChurchForVillage } from '../place-church';
+import { placeChurchForVillage, roofChurchForVillage } from '../place-church';
 import type { SeedSource } from '../settlements';
 import { InMemoryVillages } from './in-memory-villages';
 
@@ -113,5 +114,32 @@ describe('placeChurchForVillage', () => {
     expect(site?.position?.rotation).toBe(CHURCH_EAST_ROTATION);
     const second = await placeChurchForVillage({ villages }, { ...input, today: FOUNDED + 2 });
     expect(second).toEqual({ ok: false, reason: 'Překrývá se s kostelem.' });
+  });
+});
+
+describe('roofChurchForVillage', () => {
+  it('vyhořelému kostelu postaví novou střechu (staveniště s id kostela), kostel se střechou ne', async () => {
+    const { villages, villageId } = await setup(true);
+    const record = villages.records.get(villageId)!;
+    const church = { id: 777, ...rotunda, position: AT, finishedDay: FOUNDED - 400 };
+    villages.records.set(villageId, {
+      ...record,
+      state: { ...record.state, churches: [{ ...church, roofBurnedDay: FOUNDED - 1 }] },
+    });
+    const input = { villageId, landscape, today: FOUNDED + 1, churchId: 777 };
+    const r = await roofChurchForVillage({ villages }, input);
+    if (!r.ok) throw new Error(r.reason);
+    const site = r.village.state.constructions.find((c) => c.kind === 'church');
+    expect(site?.id).toBe(777);
+    expect(site?.church?.roofOnly).toBe(true);
+    const roofed = villages.records.get(villageId)!;
+    villages.records.set(villageId, {
+      ...roofed,
+      state: { ...roofed.state, constructions: [], churches: [church] },
+    });
+    expect(await roofChurchForVillage({ villages }, { ...input, today: FOUNDED + 2 })).toEqual({
+      ok: false,
+      reason: CHURCH_ROOFED,
+    });
   });
 });
