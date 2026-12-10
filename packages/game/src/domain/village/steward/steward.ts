@@ -32,6 +32,7 @@ import { STEWARD, type StewardMonthDay, type StewardWindow } from '../rules/rule
 import { fieldStoresOutlook } from '../core/simulate-plan';
 import { fieldCells, planCentre, takenTiles, villageTerritory } from './steward-land';
 import { abandonStep } from './steward-abandon';
+import { bridgeRebuildStep } from './steward-bridge';
 import { extraSteps } from './steward-extras';
 import { HOUSE_TYPES_BEST_FIRST, dwellingYearReason, type HouseType } from '../buildings/log-house';
 import { logHouseCovered, logHouseStep } from './steward-log-house';
@@ -161,6 +162,8 @@ function decideDay(
   // výměna špatných vlastních dílů pole za lepší místo plánu – jednou za rok v září
   // (steward-abandon.ts)
   abandonStep(state, ctx);
+  // přeseknutý most znovu – obnova toho, co ves měla, před novou stavbou (steward-bridge.ts)
+  bridgeRebuildStep(state, ctx);
   // nadzemní dům před obydlím – rodina z pořadí, pro kterou srub čeká, polozemnici nedostane
   logHouseStep(state, ctx);
   dwellingStep(state, ctx);

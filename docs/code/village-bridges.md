@@ -78,6 +78,16 @@ zničení mostu bridges.md – Zničení ve válce, Martin 8. 12. 2026).
   Útok skupiny na most – Web).
 - **Obránce** most strhne jen předem příkazem Strhnout (Stavba), v boji ho brání – vlastní skupinou
   napadne skupinu u pilíře (kdo je v boji, neseká).
+- **Stavba znovu** (groups.md – Rozhodnutí Martina, řádek 38: „jinak ho nechá padnout a postaví
+  znovu“; Rozhodnutí plánu 10 – návrh Clauda): zapnutý správce postaví přeseknutý dřevěný most
+  (`gone: 'cut'`) znovu na témže místě – `bridgeRebuildStep` (`steward/steward-bridge.ts`) v den
+  správce; klik a natočení, ze kterých `bridgeSpanAt` dá tytéž konce, vrátí `bridgeClickOf`
+  (`placement-bridge.ts` – střed konců, úhel osy od kolmice k toku). Cena předem a místo jako
+  u hráče (`startStewardBuild`); nevyjdou-li, zkusí to za `STEWARD.everyDays`. Ves na útěku
+  (`refuge`) nestaví. Jednou za most: `Bridge.rebuilt` se zapíše se zahájením stavby (zruší-li ji
+  hráč, správce ji neopakuje); stojí-li nebo staví-li se na místě jiný most, zapíše se bez stavby.
+  Most stržený povodní (`flood`), hráčem (`torn`) ani zchátralý ne. Test
+  `steward/__tests__/steward-bridge.test.ts`.
 - **Testy:** `war/__tests__/march-bridges.test.ts`, `war/__tests__/journey-bridge.test.ts`,
   `application/__tests__/expedition-bridge.test.ts`.
 

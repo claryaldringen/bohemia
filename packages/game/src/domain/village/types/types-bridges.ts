@@ -43,6 +43,12 @@ export interface Bridge {
   /** Den zániku; chybí = stojí. */
   goneDay?: number;
   gone?: BridgeLoss;
+  /**
+   * Přeseknutý most už správce postavil znovu nebo na jeho místě stojí či se staví jiný
+   * (`bridgeRebuildStep` – groups.md, řádek 38; jednou za most – zruší-li hráč stavbu, správce ji
+   * neopakuje). Chybí = ještě ne.
+   */
+  rebuilt?: true;
 }
 
 /** Co se staví: druh a konce mostu (`Construction.bridge`). */

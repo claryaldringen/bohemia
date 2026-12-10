@@ -901,7 +901,8 @@ událostí `bridge-cut` (`cutBridge`, `gone: 'cut'`). Starší stav může nést
 ohořelé piloty). Obránce most strhne jen předem příkazem Strhnout, v boji ho brání. Bez hráče
 rozhodne správce (groups.md, řádky 36–38; `alarm-bridge.ts` – `decideBridges`, journey.md – Obrana
 mostu správcem): most s hodnotou (útěk či posily přes něj) brání ozbrojenými muži vsi jako skupinou
-hráče vsi, mají-li aspoň 1,5× sílu sekáčů (`stewardDefends`); jinak ho nechá padnout.
+hráče vsi, mají-li aspoň 1,5× sílu sekáčů (`stewardDefends`); jinak ho nechá padnout a postaví ho
+znovu (`bridgeRebuildStep` – village-bridges.md, Válka a výjezd – Stavba znovu).
 
 ## Prolomení v boji – oheň, sekání, kopání, podkop, zasypání (hradby Ú14)
 

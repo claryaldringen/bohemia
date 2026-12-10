@@ -9,6 +9,7 @@ import {
   CLIMB_SLOPE,
   SLOPE_GRID_PER_TILE,
   SURFACE_CODES,
+  detAtan2,
   detCos,
   detSin,
   length2,
@@ -139,6 +140,32 @@ export function bridgeSpanAt(
   if (!left || !right) return null;
   const ends: [Point, Point] = [left, right];
   return { ends, lengthM: bridgeLengthM(ends), over: watercourses(l)[at.course]!.kind };
+}
+
+/**
+ * Klik a natočení, ze kterých `bridgeSpanAt` dá konce `ends` znovu (správce staví přeseknutý most
+ * na témže místě – `steward-bridge.ts`): bod kliku je střed konců, natočení je úhel osy (od druhého
+ * konce k prvnímu – první konec leží vlevo po proudu) od kolmice k toku v tom bodě. Střed mimo
+ * vodní tok → null.
+ */
+export function bridgeClickOf(
+  l: Landscape,
+  ends: readonly [Point, Point],
+): { x: number; z: number; turnDeg: number } | null {
+  const [a, b] = ends;
+  const x = (a[0] + b[0]) / 2;
+  const z = (a[1] + b[1]) / 2;
+  const at = courseAt(l, x, z);
+  if (!at.sample) return null;
+  const flow = length2(at.sample.flowX, at.sample.flowZ);
+  if (flow === 0) return null;
+  // kolmice doleva od proudu jako v `bridgeSpanAt`, osa od druhého konce k prvnímu
+  const px = -at.sample.flowZ / flow;
+  const pz = at.sample.flowX / flow;
+  const ux = a[0] - b[0];
+  const uz = a[1] - b[1];
+  const turn = detAtan2(px * uz - pz * ux, px * ux + pz * uz);
+  return { x, z, turnDeg: (turn * 180) / Math.PI };
 }
 
 /**
