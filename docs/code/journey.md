@@ -2069,6 +2069,21 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   v `journey-alarm.ts` – i bez války; postoj, posel, útěk).
 - **Obrana** – obránce brání most vlastní skupinou (Útok na skupinu u pilíře – boj skupin); samy
   od sebe (postoj vsi jako v nájezdu) muži vsi k mostu nejdou – zatím chybí.
+- **Hodnota mostu** (`domain/war/bridge-value.ts`; groups.md, řádek 37 a Obrana mostu – rozhodnutí
+  plánu 2 a 3) – `bridgeValue` nad mřížkou pochodu mapy vsi, v níž most stojí. `escape`: trasa od
+  branky dvorce (`gate`) k okraji mapy ve směru hradiště (`marchPathToEdge`, směr ze znamének
+  `hillfortToward − cell` jako `leaveMapTicks`) nebo k nejbližšímu dosažitelnému hustému lesu
+  (`nearestReachableForest`, `marchPath`) vede přes most; ves s vlastním útočištěm (`ownRefuge`)
+  false. `reinforcements`: aspoň jedny posily (`ReinforcementOrigin` v `campaign-types.ts`) – bez
+  `pos` trasa od branky k okraji ve směru prvního kroku `refugeRoute(cell, origin.cell)`, s `pos`
+  (skupina už na mapě vsi) trasa od jejího místa k brance; políčko vsi bez `pos` false. Trasa
+  k okraji téhož směru se hledá jednou. Ves bez dvorce (`gate` null) – obojí false; nedosažitelný
+  cíl (trasa null) false. `routeCrossesBridge` – úseky trasy po buňkách (`supercover`) narazí na
+  řez uprostřed mostu (`bridgeCut` – úsečka kolmá k ose přes šířku mostovky a buňku navíc na každou
+  stranu): trasa z břehu na břeh po pásu mostovky řezem projít musí, cesta podél břehu kolem konce
+  mostu (buňky pásu na suchém břehu) ho mine – jinak by most dostal hodnotu, přes který nikdo nejde
+  (návrh Clauda; plán chtěl kteroukoli buňku pásu). Zatím ji nic nevolá – rozhodnutí správce přijde
+  s dalšími úlohami plánu `2026-12-10-bridge-defence.md`. Testy `bridge-value.test.ts`.
 - **Testy** – `domain/war/__tests__/journey-bridge.test.ts` (místo u pilíře, sekání a pád jednou,
   válka jednou, délka práce v taktech, kamenný a zaniklý most, napadená skupina neseká, po kouscích
   = vcelku, `cutBridge`, pohled `bridgeCutAt`), `application/__tests__/expedition-bridge.test.ts`

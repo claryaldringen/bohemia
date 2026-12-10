@@ -565,6 +565,17 @@ export interface TrailEntry {
 }
 
 /**
+ * Odkud přijdou posily do vsi (plán 2026-12-10-bridge-defence – Rozhodnutí plánu 3; groups.md,
+ * řádek 37 – svolaní vazalové, pomoc pána): políčko světa, odkud jdou (sídlo vazala, ves odesílatele
+ * zásilky mužů, políčko skupiny).
+ */
+export interface ReinforcementOrigin {
+  cell: GridCell;
+  /** Místo skupiny, stojí-li už na mapě vsi; chybí – přijdou přes okraj od `cell`. */
+  pos?: Pos;
+}
+
+/**
  * Svět tažení – čte ho čistá `stepCampaign`, proto synchronní. `null` = data ještě nejsou
  * (nenačtená mapa, ves bez potřebného dne – bariéra Ú6.7): takt se zastaví a volající je načte
  * a pokračuje; výsledek se tím nezmění.

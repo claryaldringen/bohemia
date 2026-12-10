@@ -76,6 +76,7 @@ export * from './view';
 export * from './scene-view';
 export * from './alarm-types';
 export * from './refuge-choice';
+export * from './bridge-value';
 export { villageLookouts, runTicks, type Lookout, type LookoutKind } from './lookouts';
 export {
   alarmEnded,
