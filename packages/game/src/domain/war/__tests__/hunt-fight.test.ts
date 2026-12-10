@@ -380,12 +380,14 @@ describe('souboj se zvěří – honba a uštvání jelena (plán 2026-11-22-hun
     }
   });
 
-  it('kapsa kolem kance a bachyně, lovec s lukem 50 uvízne v pásmu luku: šíp prase srazí na zdraví 1, pak míření není činnost → po idleS uteče jako bez luku', () => {
+  it('kapsa kolem kance a bachyně, lovec s lukem 100 uvízne v pásmu luku: šíp prase srazí na zdraví 1, pak míření není činnost → po idleS uteče jako bez luku', () => {
     // šíp prase nezabije, jen zraní – lovec, který k němu nedojde, by mířením lov držel navždy
     // (Martin 22. 11. 2026: „Když se dlouho nebude nic dít … zvíře uteče zpět do lesa“)
     const field: HuntField = { grid: pocketGrid(), hoursPerTick: MEADOW.hoursPerTick };
+    // luk 100: šetření šípů (archery.md – Pravidla 2) – nováček by po 12 šípech přestal střílet a
+    // prase by na 1 nesrazil; mistr střílí s každým šípem
     for (const kind of ['boar', 'sow'] as const) {
-      const f = hunt([veteran(1, { skills: { bow: 50, combat: 70, riding: 0 } })], kind);
+      const f = hunt([veteran(1, { skills: { bow: 100, combat: 70, riding: 0 } })], kind);
       Object.assign(f.quarry, { pos: { ...OUT }, goal: null, state: 'stand' });
       let down = 0;
       let escape = 0;
@@ -507,7 +509,8 @@ function killSeeds(kind: QuarryKind, hunters: () => readonly NewHunter[]): numbe
 describe('souboj se zvěří – kanec, vlk, medvěd, rány lovců, kůň a luk (plán 2026-11-22-hunting, Úloha 5)', () => {
   it('nováček (boj 20) kance pěšky nezabije – v 20 seedech kanec vždy žije a lovec je down nebo zraněný', () => {
     for (const seed of SEEDS) {
-      const f = hunt([footman(1, 20)], 'boar');
+      // bez luku – šíp by kance zranil, tady se zkouší jen rána zblízka pod branou umu
+      const f = hunt([footman(1, 20, { hasBow: false })], 'boar');
       const seen = new Set<string>();
       runHunt(f, LONG, MEADOW, seed, () => {
         seen.add(f.quarry.state);
@@ -758,13 +761,14 @@ describe('souboj se zvěří – kanec, vlk, medvěd, rány lovců, kůň a luk 
     const struck: number[] = [];
     for (let seed = 1; seed <= 100; seed++) {
       const f = hunt([], 'stag');
-      // uštvaný jelen stojí na výběhu, u něj slabý vesničan; lukostřelec 55 m od něj
+      // uštvaný jelen stojí na výběhu, u něj slabý vesničan (bez luku); lukostřelec 40 m od něj –
+      // střílí od meze (šance na jelena ≥ 1 ze 6), a tak musí být kruh rozptylu malý: luk 80
       Object.assign(f.quarry, { pos: { ...OUT }, goal: null, state: 'spent', stamina: 0 });
       addHunters(
         f,
         [
-          walker(1, { pos: { x: OUT.x + 55, z: 0 }, skills: { bow: 10, combat: 50, riding: 0 } }),
-          footman(2, 30, { pos: { x: OUT.x + 2, z: 0 }, lineMan: false, strength: 0.1 }),
+          walker(1, { pos: { x: OUT.x + 40, z: 0 }, skills: { bow: 80, combat: 50, riding: 0 } }),
+          footman(2, 30, { pos: { x: OUT.x + 1, z: 0 }, lineMan: false, strength: 0.1 }),
         ],
         0,
       );

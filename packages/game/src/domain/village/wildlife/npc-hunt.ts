@@ -10,6 +10,8 @@ import {
   type HuntField,
   type NewHunter,
 } from '../../war/hunt-fight';
+import { personHasBow, personQuiver } from '../../war/fight-strength';
+import { WAR } from '../../war/rules-war';
 import { lineManStrength, villagerStrength } from '../../war/strength';
 import { hoursPerTick } from '../../war/ticks';
 import { assignRiders, NO_RIDERS } from '../livestock/horse-riders';
@@ -102,7 +104,18 @@ function hunterOf(
   const line = isLineMan(p);
   const skills = armsSkills(p);
   const footStrength = line ? lineManStrength(p, null) : villager;
-  const base = { personId: p.id, pos: { ...HUNTERS_AT }, footStrength, skills, lineMan: line };
+  // luk a toulec z člověka – jen co se liší od výchozího (luk má muž rodu, toulec plný)
+  const bow = personHasBow(p);
+  const quiver = personQuiver(p);
+  const base = {
+    personId: p.id,
+    pos: { ...HUNTERS_AT },
+    footStrength,
+    skills,
+    lineMan: line,
+    ...(bow !== line ? { hasBow: bow } : {}),
+    ...(bow && quiver < WAR.archery.quiver ? { quiver } : {}),
+  };
   const onFoot: NpcHunter = {
     hunter: { ...base, mounted: false, strength: footStrength, health: 100 },
   };

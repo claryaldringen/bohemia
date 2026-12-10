@@ -153,6 +153,19 @@ describe('lovci správce (`npcHunters`)', () => {
     expect(villagers.some((h) => h.personId === YOUTH_ID)).toBe(false);
   });
 
+  it('toulec a luk lovce jdou z člověka: neplný toulec se přenese, vesničan s lukem (lukař) jde s lukem', () => {
+    const s = village({ deer: { stags: 5, hinds: 0, calves: 0 } });
+    s.people.find((p) => p.id === LORD_ID)!.quiver = 10;
+    s.people.find((p) => p.id === SON_ID)!.injuredUntilDay = DAY + 5;
+    s.people.find((p) => p.id === 20)!.hasBow = true;
+    const hunters = npcHunters(s, DAY, 'stag');
+    expect(hunters.map((h) => h.personId)).toEqual([LORD_ID, 20]);
+    expect(hunters[0]).toMatchObject({ quiver: 10 });
+    expect(hunters[0]!.hasBow).toBeUndefined();
+    expect(hunters[1]).toMatchObject({ lineMan: false, hasBow: true });
+    expect(hunters[1]!.quiver).toBeUndefined();
+  });
+
   it('nepodkutý kůň → správce pošle pěší', () => {
     const s = village({ deer: { stags: 5, hinds: 0, calves: 0 } });
     s.shoeing = { lastDay: DAY - HORSE_SHOEING.everyDays - 1 };

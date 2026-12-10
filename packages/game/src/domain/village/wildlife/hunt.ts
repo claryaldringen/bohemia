@@ -25,6 +25,7 @@ import type {
   VillageState,
   WildlifeState,
 } from '../types';
+import { personHasBow, personQuiver } from '../../war/fight-strength';
 import { addHides, addSmallHides } from '../wares/wares';
 import { bearBackDay } from './wildlife';
 
@@ -256,6 +257,11 @@ export function applyHuntResult(state: VillageState, day: number, r: HuntResult)
   for (const t of r.trained) {
     const p = people.get(t.personId);
     if (p) p.arms = trainArms(p.arms ?? NO_ARMS, t.hours, trainingCap(p, day, 'hunt'));
+  }
+  for (const l of r.arrowsLost ?? []) {
+    const p = people.get(l.personId);
+    // toulec po lovu = před lovem − zásahy (minuté lovci sebrali); bez luku nic
+    if (p && l.arrows > 0 && personHasBow(p)) p.quiver = Math.max(0, personQuiver(p) - l.arrows);
   }
   events.push(...huntCasualties(state, day, r));
   for (const horseId of r.horsesLost) loseHorse(state, horseId);

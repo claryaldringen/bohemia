@@ -179,6 +179,11 @@ export interface HuntResult {
   casualties: { personId: number; outcome: 'wounded' | 'dead' }[];
   /** Id koní, kteří v boji padli – z vsi se ztratí (`loseHorse`). */
   horsesLost: number[];
+  /**
+   * Šípy, o které lovci přišli (zásahy – archery.md – Pravidla 5.5; minuté sebrali): toulec po lovu
+   * = toulec před lovem − tolik. Chybí – nikdo nic neztratil.
+   */
+  arrowsLost?: { personId: number; arrows: number }[];
 }
 
 /** Škody šelem na dobytku (wildlife.md – Vlci na dobytku): akumulátory celých kusů do kroniky. */

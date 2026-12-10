@@ -46,6 +46,45 @@ function result(quarry: QuarryKind, killed: boolean, extra: Partial<HuntResult> 
 
 const NO_KILLS = { boar: 0, deer: 0, wolves: 0, bear: 0 };
 
+describe('šípy lovců (archery.md – Pravidla 5.5)', () => {
+  it('toulec po lovu = před lovem − zásahy; neklesne pod 0 a plný toulec chybí-li, počítá se z plného', () => {
+    const s = village();
+    const lord = s.people.find((p) => p.id === LORD_ID)!;
+    const son = s.people.find((p) => p.id === SON_ID)!;
+    lord.line = true;
+    son.line = true;
+    son.quiver = 3;
+    applyHuntResult(
+      s,
+      DAY,
+      result('stag', true, {
+        arrowsLost: [
+          { personId: LORD_ID, arrows: 2 },
+          { personId: SON_ID, arrows: 5 },
+        ],
+      }),
+    );
+    expect(lord.quiver).toBe(22);
+    expect(son.quiver).toBe(0);
+  });
+
+  it('člověk bez luku šípy neztratí a chybějící osoba se přeskočí', () => {
+    const s = village();
+    const p = s.people.find((x) => x.id === VILLAGER_ID)!;
+    applyHuntResult(
+      s,
+      DAY,
+      result('stag', false, {
+        arrowsLost: [
+          { personId: VILLAGER_ID, arrows: 4 },
+          { personId: 9999, arrows: 1 },
+        ],
+      }),
+    );
+    expect(p.quiver).toBeUndefined();
+  });
+});
+
 describe('úlovek (hunting.md – Pravidla 7; wildlife.md – Kolik)', () => {
   it('jelen: −1 jelen, 90 kg masa do zásoby, kůže, úlovek roku a kronika se jmény', () => {
     const s = village();

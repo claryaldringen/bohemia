@@ -15,6 +15,7 @@ import {
 } from './hunt-fight';
 import type { JourneyHunt, JourneyMember, JourneyState } from './journey-types';
 import { homeOf } from './journey-homes';
+import { memberHasBow, memberQuiver, setMemberQuiver } from './journey-quiver';
 import { dayOfTick, hoursPerTick, tickRandom } from './ticks';
 
 // Lov ve výpravě (hunting.md – Pravidla 3, 7; plán 2026-11-22-hunting – Rozhodnutí 1, 4, 6): lov
@@ -100,6 +101,7 @@ export function huntTick(s: JourneyState, tick: number, ctx: TickContext): HuntT
   }
   if (f.outcome !== 'ongoing' && !hunt.reported) {
     hunt.reported = true;
+    spendArrows(s, f);
     out.events.push(resultEvent(s, hunt, tick, ctx));
   }
   const home = hunt.beaters.homeTick;
@@ -156,7 +158,22 @@ function newHunterOf(m: JourneyMember, pos: { x: number; z: number }): NewHunter
     skills: { bow: m.bow ?? 0, combat: m.fight, riding: m.riding ?? 0 },
     lineMan: m.line === true,
     health: m.health,
+    // luk a toulec člověka výpravy – jen co se liší od výchozího (luk má muž rodu, toulec plný)
+    ...(memberHasBow(m) !== (m.line === true) ? { hasBow: memberHasBow(m) } : {}),
+    ...(memberHasBow(m) && m.quiver !== undefined ? { quiver: m.quiver } : {}),
   };
+}
+
+/**
+ * Konec lovu: toulec člověka výpravy = před lovem − zásahy šípem (minuté lovci sebrali – archery.md
+ * – Pravidla 5.5). Toulec drží výprava, ne ves – proto `resultEvent` nese `arrowsLost` pryč.
+ */
+function spendArrows(s: JourneyState, f: HuntFight): void {
+  for (const h of f.hunters) {
+    if (!h.arrowsHit) continue;
+    const m = s.members.find((x) => x.ref.personId === h.personId);
+    if (m !== undefined && memberHasBow(m)) setMemberQuiver(m, memberQuiver(m) - h.arrowsHit);
+  }
 }
 
 /** Jméno a jezdecký kůň útočníka pro výsledek – jen poprvé (padlému koni se `horseId` maže). */
@@ -265,6 +282,8 @@ function resultEvent(
     if (m.name !== undefined) names.set(id, m.name);
     if (m.horseId !== undefined) horses.set(id, m.horseId);
   }
+  const result = fightResult(hunt.fight, names, horses);
+  delete result.arrowsLost;
   return {
     villageId: huntHome(s).villageId,
     day: dayOfTick(tick, ctx.world.clock),
@@ -273,7 +292,7 @@ function resultEvent(
       kind: 'hunt-result',
       journeyId: s.id,
       huntId: hunt.id,
-      result: fightResult(hunt.fight, names, horses),
+      result,
     },
   };
 }

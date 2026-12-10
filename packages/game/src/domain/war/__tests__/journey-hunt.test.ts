@@ -610,6 +610,18 @@ describe('útok na zvíře – povel strike (plán 2026-11-22-hunting, Úloha 7)
     expect(done.state).toMatchObject({ phase: 'done', tick: home });
   });
 
+  it('šípy: toulec člena po lovu = před lovem − zásahy, výsledek lovu arrowsLost nenese (toulec drží výprava)', () => {
+    const world = worldOf();
+    const s0 = withHunt([hunter(1, { bow: 100, quiver: 20 })]);
+    const intents = [strikeOf(ARRIVE + 1, 1, [1])];
+    const end = fightEnd(s0, intents, world);
+    const atEnd = stepJourney(s0, end, intents, world);
+    const fighter = atEnd.state.hunt!.fight.hunters[0]!;
+    expect(fighter.arrowsHit).toBeGreaterThan(0);
+    expect(member(atEnd.state, 1)!.quiver).toBe(20 - fighter.arrowsHit!);
+    expect(resultOf(atEnd.villageEvents).arrowsLost).toBeUndefined();
+  });
+
   it('kanec srazí nováčka: člen padl nebo je raněný, casualties ve výsledku i se jménem', () => {
     const world = worldOf();
     const s0 = withHunt([hunter(2, { fight: 10, strength: 1, name: 'Kojata' })], 'boar');

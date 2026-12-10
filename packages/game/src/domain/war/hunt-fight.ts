@@ -2,7 +2,15 @@ import { length2 } from '../landscape/det-math';
 import type { Random } from '../landscape/random';
 import { HUNT_FIGHT, HUNT_QUARRY } from '../village/rules/rules-wildlife';
 import type { HuntResult, QuarryKind } from '../village/types';
-import { shotHit, spreadRadiusM, type ShotCandidate } from './aim';
+import { canShoot } from './arrows';
+import {
+  archerMinChance,
+  meetsMin,
+  shotChance,
+  shotHit,
+  spreadRadiusM,
+  type ShotCandidate,
+} from './aim';
 import { alongEdge, hitDamage, NO_WALLS, paceAt } from './battle';
 import { marchPath, marchReachable } from './march';
 import { marchCellCenter, type MarchGrid, type Pos } from './march-grid';
@@ -65,9 +73,18 @@ export interface NewHunter {
   strength: number;
   footStrength: number;
   skills: HuntSkills;
-  /** Muž rodu – nosí luk; padlý z něj zemře 1 : 3 (jako v boji), vesničan 1 : 1. */
+  /** Muž rodu – padlý z něj zemře 1 : 3 (jako v boji), vesničan 1 : 1. */
   lineMan: boolean;
   health: number;
+  /**
+   * Nese luk (archery.md – Pravidla 6.17): chybí – muž rodu (`lineMan`); vesničan s lukem
+   * (lukař) ho má `true`, muž rodu bez luku `false`.
+   */
+  hasBow?: boolean;
+  /** Šípy v toulci 0–24; chybí – plný toulec (`WAR.archery.quiver`). */
+  quiver?: number;
+  /** Síla šípu lukaře (`BattleAttacker.bowStrength`); chybí – síla muže. */
+  bowStrength?: number;
 }
 
 /** Útočník v souboji. */
@@ -77,6 +94,11 @@ export interface HuntFighter extends NewHunter {
   killed: boolean;
   cooldown: number;
   hits: number;
+  /**
+   * Zásahy šípem (zvíře i druhý lovec) – ty šípy nejsou k nalezení; minuté lovec po lovu sebere
+   * (archery.md – Pravidla 5.5). Do výsledku jde jako `arrowsLost`; chybí – žádný.
+   */
+  arrowsHit?: number;
   /**
    * Herní hodiny výcviku z honby z koně, boje zblízka a střelby (Rozhodnutí 7) – syrové za celý
    * lov; strop `HUNT_FIGHT.maxHours` až ve výsledku (`fightResult`).
@@ -219,6 +241,12 @@ export function addHunters(f: HuntFight, hunters: readonly NewHunter[], tick: nu
         state: 'chase',
       };
       delete back.left;
+      // minuté šípy se mezitím sebraly: toulec = z jakého lovec přišel − zásahy
+      if (hasBowOf(back)) {
+        const q = Math.max(0, quiverLeft(h) - (back.arrowsHit ?? 0));
+        if (q >= WAR.archery.quiver) delete back.quiver;
+        else back.quiver = q;
+      }
       if (back.horseLost) unhorse(back);
       f.hunters[i] = back;
     } else {
@@ -265,6 +293,7 @@ export function fightResult(
     casualties: [],
     horsesLost: [],
   };
+  const arrowsLost: { personId: number; arrows: number }[] = [];
   for (const h of order) {
     const name = names.get(h.personId);
     if (name !== undefined) result.names.push(name);
@@ -277,7 +306,9 @@ export function fightResult(
     }
     const horse = h.horseLost ? horses.get(h.personId) : undefined;
     if (horse !== undefined) result.horsesLost.push(horse);
+    if (h.arrowsHit) arrowsLost.push({ personId: h.personId, arrows: h.arrowsHit });
   }
+  if (arrowsLost.length > 0) result.arrowsLost = arrowsLost;
   return result;
 }
 
@@ -511,7 +542,7 @@ function huntersStep(
     }
     const d2 = dist2(h.pos, q.pos);
     const reach = d2 <= MELEE_M2;
-    const aiming = !reach && bowReady(h, d2);
+    const aiming = !reach && bowReady(h, d2, q);
     h.state = reach ? 'fight' : 'chase';
     if (progress || reach || (aiming && arrowCounts)) f.activeTick = f.tick;
     if (reach) train(h, 'combat', field.hoursPerTick);
@@ -528,7 +559,7 @@ function huntersStep(
       if (lands && aboveGate(h, q.kind)) {
         blows.push({ personId: h.personId, damage: hitDamage(h.strength, false) });
       }
-    } else if (bowReady(h, d2)) {
+    } else if (bowReady(h, d2, q)) {
       h.cooldown = BOW_TICKS;
       shoot(h, q, hunters, d2, rng, blows, wounds);
     }
@@ -547,12 +578,32 @@ export function aboveGate(h: Pick<NewHunter, 'mounted' | 'skills'>, kind: Quarry
   return h.skills.combat >= g.mounted.combat && h.skills.riding >= g.mounted.riding;
 }
 
+/** Nese lovec luk: chybí `hasBow` – muž rodu (archery.md – Pravidla 6.17). */
+function hasBowOf(h: Pick<NewHunter, 'hasBow' | 'lineMan'>): boolean {
+  return h.hasBow ?? h.lineMan;
+}
+
+/** Šípy v toulci lovce: bez luku 0, chybí `quiver` – plný toulec. */
+function quiverLeft(h: Pick<NewHunter, 'hasBow' | 'lineMan' | 'quiver'>): number {
+  return hasBowOf(h) ? (h.quiver ?? WAR.archery.quiver) : 0;
+}
+
 /**
- * Míří lukem: muž rodu (nosí luk) s dovedností luku nad nulou a zvíře v pásmu luku
- * (`bowMinM`–`bowMaxM`), mimo dosah rány zblízka.
+ * Míří lukem (archery.md – Pravidla 2 a 7): pěší lovec s lukem a aspoň jedním šípem (z koně se
+ * nestřílí – Martin 10. 12. 2026), zvíře v pásmu luku (`bowMinM`–`bowMaxM`) mimo dosah rány zblízka
+ * a šance na zvíře (`shotChance`, kruh rozptylu podle dovednosti) dosáhne meze lovce
+ * (`archerMinChance`). Dovednost luku nad nulou se nežádá – nováček střílí od své meze. Pod mezí
+ * lovec šíp neutratí a jde dál ke zvířeti.
  */
-function bowReady(h: HuntFighter, d2: number): boolean {
-  return h.lineMan && h.skills.bow > 0 && d2 > MELEE_M2 && d2 >= BOW_MIN_M2 && d2 <= BOW_MAX_M2;
+function bowReady(h: HuntFighter, d2: number, q: Quarry): boolean {
+  if (d2 <= MELEE_M2 || d2 < BOW_MIN_M2 || d2 > BOW_MAX_M2) return false;
+  if (!canShoot({ bow: hasBowOf(h), quiver: h.quiver, mounted: h.mounted })) return false;
+  const radius = spreadRadiusM(h.skills.bow, Math.sqrt(d2));
+  const chance = shotChance(
+    [{ id: QUARRY_ID, side: 'defend', areaM2: HUNT_QUARRY[q.kind].areaM2 }],
+    radius,
+  );
+  return meetsMin(chance, archerMinChance(quiverLeft(h)));
 }
 
 /**
@@ -579,11 +630,14 @@ function shoot(
     if (o === h || dist2(o.pos, q.pos) > r2 + 1e-9) continue;
     candidates.push({ id: String(o.personId), side: 'attack', areaM2: HUNTER_AREA_M2 });
   }
+  // šíp z toulce ubude vždy; trefený už k nalezení není, minutý lovec po lovu sebere
+  h.quiver = quiverLeft(h) - 1;
   const roll = rng.next();
   const pick = rng.next();
   const hit = shotHit(candidates, radius, roll, pick);
   if (hit === null) return;
-  const damage = hitDamage(h.strength, true);
+  h.arrowsHit = (h.arrowsHit ?? 0) + 1;
+  const damage = hitDamage(h.bowStrength ?? h.strength, true);
   if (hit === QUARRY_ID) blows.push({ personId: h.personId, damage, arrow: true });
   else wound(wounds, Number(hit), damage, false);
 }
@@ -784,5 +838,8 @@ function newHunter(h: NewHunter): NewHunter {
     skills: { bow: h.skills.bow, combat: h.skills.combat, riding: h.skills.riding },
     lineMan: h.lineMan,
     health: h.health,
+    ...(h.hasBow !== undefined ? { hasBow: h.hasBow } : {}),
+    ...(h.quiver !== undefined ? { quiver: h.quiver } : {}),
+    ...(h.bowStrength !== undefined ? { bowStrength: h.bowStrength } : {}),
   };
 }

@@ -186,6 +186,18 @@ Návrh: [hunting.md](../design/hunting.md) – Pravidla 2, 3, 5–7, 11; stavba 
   `loseHorse` (horse-riders.ts – z ohrady i z koní bez ohrady, jezdci zmizí `away.horseId`).
   Chybějící osoba či kůň se přeskočí. `prey` (kronika `death` a `hunt-injury`) je `QuarryKind` –
   i jelen a laň, když lovce zasáhl šíp druhého lovce; web má texty `PREY_GENITIVE`.
+- **Šípy na lovu** (`war/hunt-fight.ts`, `arrows.ts`; archery.md – Pravidla 7, plán luku – Úloha 6):
+  `NewHunter.hasBow?` (chybí – muž rodu), `quiver?` (chybí – plný 24), `bowStrength?`.
+  `bowReady` – pěší lovec s lukem a šípem (`canShoot`: z koně se nestřílí, jezdec loví zblízka a
+  cvičí jízdu a boj), zvíře v pásmu `bowMinM`–`bowMaxM` mimo dosah rány a šance na zvíře
+  (`shotChance`) ≥ mez (`archerMinChance(šípy v toulci)`); podmínka „dovednost luku nad nulou“
+  padla – nováček střílí na jelena z ≈ 20 m, mistr z ≈ 60 m, na kance nováček z ≈ 14 m. Pod mezí
+  jde dál se zvířetem a šíp neutratí. Výstřel ubere šíp z `HuntFighter.quiver`; zásah (zvíře i druhý
+  lovec) se počítá do `arrowsHit` – minuté lovci po lovu sebrali. `fightResult` dá
+  `HuntResult.arrowsLost` (`{ personId, arrows }[]`, jen nenulové); `applyHuntResult` sníží
+  `Person.quiver` (nejníž 0, jen s lukem). Správce: `npcHunters` bere luk a toulec z člověka.
+  Výprava (`journey-hunt.ts`): toulec drží člen výpravy (`JourneyMember.quiver`), po lovu se sníží
+  o zásahy (`spendArrows`) a výsledek lovu `arrowsLost` nenese (ves toulec dostane z `away-ends`).
 - **Schránka:** událost `hunt-result` (`journeyId`, `huntId`, `result`) – výprava ji vydá jednou při
   zabití nebo útěku zvířete; `applyInboxDay` volá `applyHuntResult` s kopií těla. Událost
   `hunt-leave` (`journeyId`, `huntId`, `personIds`) → `endHuntAway`. Opačný směr bez schránky:
