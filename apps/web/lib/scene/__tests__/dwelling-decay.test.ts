@@ -71,6 +71,18 @@ describe('stupně rozpadu obydlí', () => {
     expect(dwellingDecayStage({ inhabited: false })).toBe(0);
   });
 
+  it('zemnice ve dvoře dvorce se nerozpadá jako volná zemnice (jako dvorec)', () => {
+    expect(dwellingDecayStage({ condition: 0.1, inhabited: false, type: 'zemnice' })).toBe(3);
+    expect(
+      dwellingDecayStage({
+        condition: 0.1,
+        inhabited: false,
+        type: 'zemnice',
+        plot: { yard: { cell: { x: 0, y: -1 } } },
+      }),
+    ).toBe(0);
+  });
+
   it('celý dům je hotový model; díly rozpadu a zbytku jámy jsou v decay.glb', () => {
     const { nodes, materials } = glb('dwellings/decay.glb');
     for (const type of TYPES) {

@@ -85,6 +85,11 @@ export interface ShowcaseModel {
     variant: PlotVariant;
     yard?: { x: number; z: number };
   };
+  /**
+   * Zemnice ve dvoře dvorce (trade.md – Dvůr od prvního dne): plot dvora se staví po zemnici –
+   * ukázka ho ve druhé půlce průběhu postaví podle `manorFencePlot` (první půlka je zemnice).
+   */
+  yardFence?: true;
   /** Přístřešek nadzemní dílny u boční stěny domu (workshops.md) – hotový model a jeho počátek. */
   shed?: { url: string; x: number; z: number };
 }
@@ -174,7 +179,7 @@ function plotModel(
 function manorModel(
   x: number,
   z: number,
-  kind: 'dvorec' | 'dvorec-srub' = 'dvorec',
+  kind: 'dvorec' | 'dvorec-srub' | 'zemnice' = 'dvorec',
 ): ShowcaseModel {
   const plot = { x, z, size: 15, variant: 'center' as const, yard: { x, z: z - 15 } };
   const house = plotHouse(plot, 'center');
@@ -185,9 +190,12 @@ function manorModel(
     z: house.z,
     rotation: house.rotation,
     plot,
+    ...(kind === 'zemnice' ? { yardFence: true as const } : {}),
   };
 }
 export const MANOR_AT = { x: -82, z: -4 };
+/** Zemnice ve dvoře dvorce s plotem po ní vedle srubového dvorce. */
+export const MANOR_HUT_AT = { x: -126, z: -4 };
 /**
  * Srub na pozemku (zadní roh – střecha nesmí přečnívat přes plot) a srubový dvorec od
  * roku 800 vedle dvorce (log-house.md – Scéna).
@@ -293,6 +301,12 @@ export const SHOWCASE_BUILDINGS: readonly ShowcaseBuilding[] = [
     label: 'Dvorec od roku 800',
     models: [manorModel(LOG_MANOR_AT.x, LOG_MANOR_AT.z, 'dvorec-srub')],
     focus: { x: LOG_MANOR_AT.x, z: LOG_MANOR_AT.z - 7.5, radius: 34 },
+  },
+  {
+    id: 'dvorec-zemnice',
+    label: 'Dvorec – zemnice ve dvoře',
+    models: [manorModel(MANOR_HUT_AT.x, MANOR_HUT_AT.z, 'zemnice')],
+    focus: { x: MANOR_HUT_AT.x, z: MANOR_HUT_AT.z - 7.5, radius: 34 },
   },
   // tesař (wagons.md) – vpravo vzadu u vozů, které vyrábí (v řadě dílen už není místo)
   {

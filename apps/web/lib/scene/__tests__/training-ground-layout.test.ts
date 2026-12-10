@@ -141,4 +141,24 @@ describe('trainingGroundOf – kde cvičiště stojí', () => {
     // rodina necvičí a dvorec nemá dvůr – žádné cvičiště
     expect(trainingGroundOf({ dwellings: hut.dwellings } as SceneVillage)).toBeNull();
   });
+
+  it('dvorec s plotem po zemnici – cvičiště až s hotovým plotem (trade.md – Dvůr od prvního dne)', () => {
+    const plot = {
+      cell: { x: 0, y: 0 },
+      x: 7.5,
+      z: 7.5,
+      size: 15,
+      variant: 'center' as const,
+      yard: { cell: { x: 0, y: -1 }, x: 7.5, z: -7.5 },
+    };
+    const village = (fence?: number) =>
+      ({
+        dwellings: [dwelling(1, 7.5, 7.5, { plot, ...(fence === undefined ? {} : { fence }) })],
+      }) as unknown as SceneVillage;
+    expect(trainingGroundOf(village(0.6))).toBeNull();
+    expect(trainingGroundOf(village(0))).toBeNull();
+    expect(trainingGroundOf(village(1))?.home).toBe(1);
+    // bez údaje (starší dvorec, hotový plot) cvičiště stojí
+    expect(trainingGroundOf(village())?.home).toBe(1);
+  });
 });

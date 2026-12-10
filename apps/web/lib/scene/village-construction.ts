@@ -496,6 +496,19 @@ export interface PlotProgress {
 export const PLOT_BUILT: PlotProgress = { posts: 1, rails: 1, beds: 1 };
 const PLOT_NONE: PlotProgress = { posts: 0, rails: 0, beds: 0 };
 
+/**
+ * Plot dvora dvorce po zemnici podle postupu stavby `manor-fence` 0–1 (trade.md – Dvůr od prvního
+ * dne): kůly 0–0,45, výplet 0,45–0,9, záhony kolem domu 0,9–1. Podíly jsou jen kreslení
+ * (návrh Clauda), ne pravidlo.
+ */
+export function manorFencePlot(fence: number): PlotProgress {
+  return {
+    posts: ramp(fence, 0, 0.45),
+    rails: ramp(fence, 0.45, 0.9),
+    beds: ramp(fence, 0.9, 1),
+  };
+}
+
 /** 0 před `from`, 1 po `to`, mezi tím lineárně. */
 export function ramp(p: number, from: number, to: number): number {
   return Math.min(1, Math.max(0, (p - from) / (to - from)));

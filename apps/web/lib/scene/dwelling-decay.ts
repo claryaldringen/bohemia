@@ -51,9 +51,13 @@ export function dwellingDecayStage(d: {
   inhabited?: boolean;
   craft?: string;
   type?: DwellingType;
+  /** Pozemek – zemnice ve dvoře dvorce (`yard`) je dvorec jako každý jiný. */
+  plot?: { yard?: unknown };
 }): DecayStage {
-  // dvorec vojvody zatím díly rozpadu nemá – zůstane celý (jako dílny)
-  if (d.craft || (d.type && isManorType(d.type)) || d.inhabited !== false) return 0;
+  // dvorec vojvody (i zemnice na jeho dvoře) zatím díly rozpadu nemá – zůstane celý (jako dílny)
+  if (d.craft || (d.type && isManorType(d.type)) || d.plot?.yard || d.inhabited !== false) {
+    return 0;
+  }
   return decayStage(d.condition);
 }
 

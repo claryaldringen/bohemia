@@ -104,3 +104,24 @@ describe('dvorec – jáma, staveniště a rozpad', () => {
     expect(decayModelType('zemnice')).toBe('zemnice');
   });
 });
+
+describe('zemnice ve dvoře dvorce (trade.md – Dvůr od prvního dne)', () => {
+  it('zemnice stojí uprostřed políčka domu vchodem ke dvoru, záhony kolem domu dvorce', () => {
+    const house = plotHouse(square, 'center');
+    const hut = homesteadLayout(square, 'center', 3, house, false, 'zemnice');
+    expect(house).toEqual({ x: 7.5, z: 7.5, rotation: Math.PI });
+    expect(hut.gate).not.toBeNull();
+    expect(hut.beds.length).toBeGreaterThan(0);
+  });
+
+  it('přestavba na dvorec nehne plotem, bránou ani záhony', () => {
+    const house = plotHouse(square, 'center');
+    const hut = homesteadLayout(square, 'center', 3, house, false, 'zemnice');
+    const manor = homesteadLayout(square, 'center', 3, house, false, 'dvorec');
+    expect(manor.fence).toEqual(hut.fence);
+    expect(manor.gate).toEqual(hut.gate);
+    expect(manor.beds).toEqual(hut.beds);
+    expect(manor.plants).toEqual(hut.plants);
+    expect(manor.path).toEqual(hut.path);
+  });
+});

@@ -243,13 +243,13 @@ export function hutTrainingGround(
 const HUT_CLEAR_M = 4;
 
 /**
- * Cvičiště vsi: stojí, kdykoli má vojvoda dvorec (obydlí s dvorem – lord.md, „s dvorcem chátrají
- * a zmizí“); bez dvorce jen u obydlí rodiny, která dnes cvičí (`labor.lord.home`). Jinak null.
+ * Cvičiště vsi: stojí, kdykoli má vojvoda dvorec s hotovým plotem (obydlí s dvorem – lord.md,
+ * „s dvorcem chátrají a zmizí“; dvůr s plotem po zemnici cvičiště nemá, dokud plot nestojí); bez dvorce jen u obydlí rodiny, která dnes cvičí (`labor.lord.home`). Jinak null.
  */
 export function trainingGroundOf(
   village: Pick<SceneVillage, 'dwellings' | 'labor'>,
 ): TrainingGround | null {
-  const manor = village.dwellings.find((d) => d.built && d.plot?.yard);
+  const manor = village.dwellings.find((d) => d.built && d.plot?.yard && (d.fence ?? 1) >= 1);
   if (manor?.plot?.yard) {
     const { x, z, size, yard } = manor.plot;
     return manorTrainingGround({ x, z, size, yard: { x: yard.x, z: yard.z } }, manor.id);

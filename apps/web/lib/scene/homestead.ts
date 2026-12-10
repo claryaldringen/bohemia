@@ -317,7 +317,8 @@ export class HomesteadRenderer {
     const data: number[] = [];
     for (const { layout, view } of this.entries.values()) {
       const gate = layout.gate;
-      if (!gate || view.progress.posts < 1) continue;
+      // brána se osadí, až je plot dopletený (trade.md – Dvůr od prvního dne)
+      if (!gate || view.progress.rails < 1) continue;
       compose(
         matrix,
         gate.x,

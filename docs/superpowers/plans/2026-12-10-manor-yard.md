@@ -256,7 +256,9 @@ Hotovo – odchylky: nová položka katalogu `manor` (WebBuildKind, `placement: 
 - [ ] Implementace; kreslit jen při změně postupu plotu (`needsRender`).
 - [ ] Na konci jeden menší snímek `/dev/buildings` (ukázka) pro Martinovu vizuální kontrolu.
 - [ ] Docs: `docs/code/scene-village.md` (pletený plot – plot dvora po zemnici, cvičiště na dvorku), `docs/code/village-trade.md` (scéna dvorce).
-- [ ] Kontroly, e2e `log-house.spec.ts` (dvorec ve scéně), commit `feat(scene): zemnice ve dvoře dvorce a plot po ní`.
+- [x] Kontroly, e2e `village.spec.ts` + `log-house.spec.ts`, commit `feat(scene): zemnice ve dvoře dvorce a plot po ní`.
+
+Hotovo – odchylky: (1) Zemnice na místě domu uprostřed políčka, vchodem ke dvoru, i záhony kolem `MANOR_HOUSE_RECT_M` už z Úlohy 3 fungovaly (`houseRectOf` bere dvůr) – přibyl jen test, že přestavba na dvorec nehne plotem, bránou, záhony ani cestičkou. (2) Postup plotu nejde přes `ScenePlot`, ale přes `SceneDwelling.fence` (čistá funkce `manorFenceProgress`, `lib/manor-fence-scene.ts`; údaj jen dokud plot není hotový) a `manorFencePlot` ve `village-construction.ts` (kůly 0–0,45, výplet 0,45–0,9, záhony 0,9–1); `plotViews` je použije místo `PLOT_BUILT`. (3) Vytyčení obou políček při stavbě zemnice kreslí stávající staveniště (`stakingLine` z `d.plot`), nic nového. (4) Brána dvorce se osadí až s hotovým výpletem (`rails ≥ 1`, dřív po posledním kůlu) – týká se i staveniště dvorce. (5) Ukázka `/dev/buildings` „Dvorec – zemnice ve dvoře“: zemnice se staví v první půlce průběhu, plot v druhé (`ShowcaseModel.yardFence`). Změněné staré testy žádné – jen přidané.
 
 ### Úloha 9: e2e
 

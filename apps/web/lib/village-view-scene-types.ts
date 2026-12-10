@@ -105,6 +105,11 @@ export interface SceneVillage {
      */
     plot?: ScenePlot;
     /**
+     * Postup plotu dvora po zemnici 0–1 (trade.md – Dvůr od prvního dne) – jen u hotového obydlí
+     * s dvorem, kterému se plot ještě staví (stavba `manor-fence`); bez údaje je plot hotový.
+     */
+    fence?: number;
+    /**
      * Herní den, od kdy obydlí stojí (hotové – dostavění, staveniště – zahájení stavby): pěšiny
      * domácnosti se vyšlapávají postupně (paths.md). Bez údaje = odjakživa.
      */

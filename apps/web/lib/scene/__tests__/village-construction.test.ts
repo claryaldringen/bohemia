@@ -8,6 +8,7 @@ import {
   workshopSiteParts,
   CONSTRUCTION_PHASES,
   PLOT_BUILT,
+  manorFencePlot,
   SITE_PROPS,
   SITE_PROP_PLACES,
   THATCH_COURSES,
@@ -409,5 +410,21 @@ describe('vypletený dům (log-house.md – Dům s vypletenými stěnami)', () =
         expect(Math.abs(x) > 2.75 || Math.abs(z) > 3.6, prop).toBe(true);
       }
     }
+  });
+});
+
+describe('plot dvora po zemnici (trade.md – Dvůr od prvního dne)', () => {
+  it('kůly napřed, pak výplet, nakonec záhony; podíly jen pro kreslení', () => {
+    expect(manorFencePlot(0)).toEqual({ posts: 0, rails: 0, beds: 0 });
+    expect(manorFencePlot(0.45)).toEqual({ posts: 1, rails: 0, beds: 0 });
+    const half = manorFencePlot(0.675);
+    expect(half.posts).toBe(1);
+    expect(half.rails).toBeCloseTo(0.5);
+    expect(half.beds).toBe(0);
+    expect(manorFencePlot(0.9)).toEqual({ posts: 1, rails: 1, beds: 0 });
+    expect(manorFencePlot(0.95).beds).toBeCloseTo(0.5);
+    expect(manorFencePlot(1)).toEqual(PLOT_BUILT);
+    expect(manorFencePlot(2)).toEqual(PLOT_BUILT);
+    expect(manorFencePlot(-1)).toEqual({ posts: 0, rails: 0, beds: 0 });
   });
 });

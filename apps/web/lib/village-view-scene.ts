@@ -1,6 +1,7 @@
 // Sestavení dat scény vsi, rozdělení práce dne a data pro kontrolu umístění.
 
 import { sceneChurches } from './church-view';
+import { manorFenceProgress } from './manor-fence-scene';
 import { sceneVineyards } from './village-view-scene-vineyards';
 import { pileCorners, stoneStackSite } from './scene/log-pile-layout';
 import { stackRadius } from './scene/stone-pile-layout';
@@ -165,6 +166,7 @@ export function sceneVillage(
       };
     }
     const yard = yardOf(d);
+    const fence = d.plot?.yard ? manorFenceProgress(state, d.id) : undefined;
     return {
       id: d.id,
       type: d.type,
@@ -173,6 +175,7 @@ export function sceneVillage(
       progress: 1,
       inhabited: occupied.has(d.id),
       ...(d.plot ? { plot: scenePlot(landscape, d.plot) } : {}),
+      ...(fence !== undefined && fence < 1 ? { fence } : {}),
       since: d.builtDay,
       // stav po tisícinách – rozpad ve scéně jde po stupních (dwelling-decay.ts)
       ...(d.condition < 1 ? { condition: Math.round(d.condition * 1000) / 1000 } : {}),

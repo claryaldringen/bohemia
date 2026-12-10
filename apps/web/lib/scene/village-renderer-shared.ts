@@ -24,6 +24,7 @@ import { type PitCuts } from './pit-cut';
 import {
   CONSTRUCTION_BASE,
   PLOT_BUILT,
+  manorFencePlot,
   constructionState,
   type ConstructionKind as SiteKind,
   type SiteProp,
@@ -242,7 +243,12 @@ export function kilnDwelling(kiln: SceneKiln): SceneDwelling {
 export function plotViews(dwellings: readonly SceneDwelling[]): PlotView[] {
   return dwellings.flatMap((d) => {
     if (!d.plot) return [];
-    const progress = d.built ? PLOT_BUILT : constructionState(d.type, d.progress).plot;
+    // plot dvora po zemnici roste podle stavby `manor-fence` (`fence`), bez údaje je hotový
+    const progress = d.built
+      ? d.fence === undefined
+        ? PLOT_BUILT
+        : manorFencePlot(d.fence)
+      : constructionState(d.type, d.progress).plot;
     // pozemek rozpadajícího se obydlí: plot padá, záhony zarůstají (dwelling-decay.ts)
     const look = DECAY_LOOKS[d.built ? dwellingDecay(d) : 0];
     const decay =
@@ -266,7 +272,7 @@ export function plotViews(dwellings: readonly SceneDwelling[]): PlotView[] {
 
 /** Stupeň rozpadu hotového obydlí – jen prázdné se rozpadá (dwelling-decay.ts). */
 export function dwellingDecay(
-  d: Pick<SceneDwelling, 'condition' | 'craft' | 'inhabited' | 'type'>,
+  d: Pick<SceneDwelling, 'condition' | 'craft' | 'inhabited' | 'type' | 'plot'>,
 ): DecayStage {
   return dwellingDecayStage(d);
 }

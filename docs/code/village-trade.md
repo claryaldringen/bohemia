@@ -20,7 +20,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   staveniště se načtou až s prvním dvorcem (`loadLazyDwelling`, `LAZY_DWELLING_TYPES` – i nadzemní dům a srubový dvorec, log-house.md), `ScenePlot.yard` /
   `PlotSquare.yard` – plot přes obě políčka (`plotFenceRect`), brána `MANOR_FENCE` a model brány
   (`HomesteadLayout.gate`, `HomesteadRenderer`), výběr a zvýraznění celého pozemku; dvorec se
-  zatím nerozpadá (`dwellingDecayStage`), zbytek jámy jako po polozemnici (`decayModelType`).
+  zatím nerozpadá (`dwellingDecayStage` – i zemnice na dvoře, `plot.yard`), zbytek jámy jako po
+  polozemnici (`decayModelType`). Zemnice ve dvoře a plot po ní ve scéně: `docs/code/scene-village.md`
+  (Zemnice ve dvoře a plot po ní).
   **Plocha se už nemění (přestavba):** zemnice na dvoře se po dožití přestaví na `dvorec` (od roku
   800 `dvorec-srub`, `manorTypeOn`) na místě – `needsSite` je u dvorce s `plot.yard` false, stavba
   `rebuild` nenese `plot` ani polohu, `plot.cell`, `plot.yard` i poloha domu zůstanou. Dokud běží

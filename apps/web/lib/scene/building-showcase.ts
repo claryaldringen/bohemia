@@ -81,6 +81,7 @@ import { prepareTreeMaterial } from './trees';
 import {
   CONSTRUCTION_BASE,
   PLOT_BUILT,
+  manorFencePlot,
   constructionState,
   type ConstructionKind,
 } from './village-construction';
@@ -954,8 +955,11 @@ export class BuildingShowcase {
   private plotViews(): PlotView[] {
     return SHOWCASE_BUILDINGS.flatMap((b) => b.models).flatMap((m, i) => {
       if (!m.plot) return [];
-      const progress =
-        this.progress >= 1 ? PLOT_BUILT : constructionState(m.kind, this.progress).plot;
+      const progress = m.yardFence
+        ? manorFencePlot(Math.max(0, (this.progress - 0.5) * 2))
+        : this.progress >= 1
+          ? PLOT_BUILT
+          : constructionState(m.kind, this.progress).plot;
       return [{ id: i + 1, square: m.plot, variant: m.plot.variant, progress }];
     });
   }

@@ -202,6 +202,17 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   opravy – `showcaseRepair`). Opravovaná svatyně (`SceneSacred.buildings[].repairing`) má ohniště
   studená až do konce opravy (`sacredDecayParts(…, cold)`, bez dýmu).
 
+- **Zemnice ve dvoře a plot po ní** (trade.md – Dvůr od prvního dne): nová ves začíná zemnicí
+  uprostřed políčka domu vchodem ke dvoru (`plotHouse` s dvorem; záhony kolem `MANOR_HOUSE_RECT_M`,
+  takže se při přestavbě na dvorec nehnou plot, brána, záhony ani cvičiště). Během stavby zemnice
+  je jen vytyčení obou políček (`plotStakingLine`, plot ve fázích zemnice není). Po jejím dostavění
+  plot roste podle stavby `manor-fence`: `manorFenceProgress` (`manor-fence-scene.ts`, práce ku
+  ceně) → `SceneDwelling.fence` (jen dokud plot není hotový) → `manorFencePlot` (kůly 0–0,45,
+  výplet 0,45–0,9, záhony 0,9–1 – podíly jsou jen kreslení, návrh Clauda) → `plotViews`; brána
+  s modelem `dvorec-gate.glb` se osadí, až je výplet hotový (`rails ≥ 1`). Cvičiště na dvorku
+  (`trainingGroundOf`) stojí až s hotovým plotem (`fence` chybí / 1); zemnice na dvoře se nerozpadá
+  jako volná (`dwellingDecayStage`, `plot.yard`). Ukázka „Dvorec – zemnice ve dvoře“ na
+  `/dev/buildings` (`ShowcaseModel.yardFence` – první půlka průběhu zemnice, druhá plot).
 - **Cvičiště na dvorku dvorce** (lord.md – Terče a cvičiště na dvorku; Martin 22. 10. 2026: „Na
   dvorku vojvodova dvorce tak musí být terče na lukostřelbu.“; podoba návrh Clauda): jen scéna –
   není stavba ani překážka, nemá stav, síť pěšin ani vrstvu překážek nemění.
