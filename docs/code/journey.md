@@ -2563,6 +2563,18 @@ step-journeys-bridge-defence.test.ts` (worker: nová výprava hráče vsi s obr�
   do běžící výpravy, vcelku = po 1 / 7 / 40 taktech), `journey-adopt.test.ts` (předání s Útokem),
   village `core/__tests__/inbox.test.ts` (`defence-joined`), `application/__tests__/expedition-view.test.ts`
   (obránci v pohledu).
+- **E2e** – `apps/web/e2e/bridge-defence.spec.ts` (projekt worker): ves B na mapě s řekou
+  (`riverMap`), dřevěný most, 6 ozbrojených mužů doma a vojvoda pryč zápisem `away` (rozhoduje
+  správce hned); skupina A (3 muži) dostane tlačítkem Útok most. **S posilami** – událost
+  `guests-arrive` s Ochranou (příjezd za 30 dní) ze vsi na políčku za mostem (`farSideCell`,
+  `villageOnCell` v `e2e/bridge-helpers.ts`): rozhodnutí `defend` s 6 muži, výprava B se skupinou
+  6 mužů s Útokem na skupinu A, A v boji výpravy B (`engaged` – worker se pak zastaví): ve scéně A
+  bojovníci obou stran a skupina B mezi cizími (`?visitors=`); napadená skupina Útok na most ztratí
+  (`engage`), most nepadne (`fell` ani `gone`, žádné `bridge-cut`). **Bez posil** (útěk přes most
+  nevede – test hodnotu ověří `bridgeValue` nad `marchGrid`): rozhodnutí `defend: false`, sekání
+  zrychlené zápisem jako v `bridge-attack.spec.ts`, most padne, obránci mostu žádní (výprava B
+  vznikne i tak – ženy utečou do lesa jednotkami). Rozhodnutí a napadení přijdou v témže taktu jako
+  Útok (pár taktů po něm) – test čeká na zpracování záměru (takt bodu), ne na uložený Útok na most.
 
 ## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – `domain/war/campaign-to-journey.ts`)
 

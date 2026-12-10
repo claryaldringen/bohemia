@@ -220,8 +220,10 @@ export async function seat(email: string): Promise<Seat> {
 }
 
 /**
- * Druhá ves hráče na mapě vedle – sídlo na políčku o sloupec východně od sídla `settlementId` se stejnou krajinou a stav zkopírovaný
- * z vsi sídla `settlementId` (jedna ves, jedna mapa – migration.md). Pro přepínač vsí bez odchodu.
+ * Druhá ves hráče na mapě vedle – sídlo na políčku o sloupec východně od sídla `settlementId` (nebo
+ * na políčku `options.cell`) se stejnou krajinou (seed, verze vrstev i výřez kostry – verze `skeleton`
+ * bez výřezu by krajinu nevygenerovala) a stav zkopírovaný z vsi sídla `settlementId` (jedna ves,
+ * jedna mapa – migration.md). Pro přepínač vsí bez odchodu.
  */
 export async function villageOnNextMap(
   settlementId: string,
@@ -231,13 +233,15 @@ export async function villageOnNextMap(
    * s vojvodou) hráč, který není senior, jen se dívá (seniorate.md – Seniorát). Bez toho je nová
    * ves cizí ves rodu.
    */
-  options: { own?: boolean } = {},
+  options: { own?: boolean; cell?: { x: number; y: number } } = {},
 ): Promise<{ id: string; name: string }> {
   const [map] = await query<{ id: string }>(
-    `INSERT INTO settlement (owner_id, landscape_seed, layer_versions, grid_x, grid_y)
-       SELECT owner_id, landscape_seed, layer_versions, grid_x + 1, grid_y FROM settlement WHERE id = $1
+    `INSERT INTO settlement (owner_id, landscape_seed, layer_versions, skeleton, grid_x, grid_y)
+       SELECT owner_id, landscape_seed, layer_versions, skeleton, COALESCE($2::int, grid_x + 1),
+              COALESCE($3::int, grid_y)
+         FROM settlement WHERE id = $1
      RETURNING id`,
-    [settlementId],
+    [settlementId, options.cell?.x ?? null, options.cell?.y ?? null],
   );
   const [village] = await query<{ id: string; name: string }>(
     `INSERT INTO village (settlement_id, name, ${VILLAGE_STATE_SQL_COLUMNS})

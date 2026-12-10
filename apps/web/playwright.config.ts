@@ -38,14 +38,14 @@ export default defineConfig({
     {
       name: 'chromium',
       testIgnore:
-        /\/(worker|expeditions|journey-worker|patrol|group-attack|group-raid|group-muster|caravan-raid|bridge-attack|building-burn|house-plunder|captives|forest-hide|herd-pieces)\.spec\.ts$/,
+        /\/(worker|expeditions|journey-worker|patrol|group-attack|group-raid|group-muster|caravan-raid|bridge-attack|building-burn|house-plunder|captives|forest-hide|herd-pieces|bridge-defence)\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Hra s workerem: spec ho pustí vedle `next start` se stejným prostředím a na konci čistě ukončí.
     {
       name: 'worker',
       testMatch:
-        /\/(worker|expeditions|journey-worker|patrol|group-attack|group-raid|group-muster|caravan-raid|bridge-attack|building-burn|house-plunder|captives|forest-hide|herd-pieces)\.spec\.ts$/,
+        /\/(worker|expeditions|journey-worker|patrol|group-attack|group-raid|group-muster|caravan-raid|bridge-attack|building-burn|house-plunder|captives|forest-hide|herd-pieces|bridge-defence)\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'] },
     },
   ],
