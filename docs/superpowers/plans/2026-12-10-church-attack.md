@@ -567,9 +567,35 @@ Hotovo (commit 8fe111d8c) – odchylky:
 - Modify: `church-renderer.ts` (vyhořelý kostel – zdi bez střechy, ohořelé), `journey-riders.ts` (muži u dveří při vyrážení klipem sekání jako u pilíře, nosič se žebříkem, žebřík u zdi a muž na střeše), `battle-fx.ts` (šípy na `roof`), lidé vycházejí ze dveří
 - Test: `apps/web/lib/scene/__tests__/church-fire.test.ts`, snímek v e2e
 
-- [ ] **Step 1: Testy** – čisté funkce plánu scény: plameny jen u zapáleného kostela, vyhořelý bez střechy, žebřík u zdi nejblíž nosiči, `needsRender` jen při změně.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (Babylon z konkrétních modulů, model žebříku z `army-renderer.ts`) → **Step 4:** PASS, `npm run test:e2e`.
-- [ ] **Step 5:** `docs/code/scene-village.md` (Kostel ve scéně – v útoku), commit `feat(web): kostel v útoku ve scéně`.
+- [x] **Step 1: Testy** – čisté funkce plánu scény: plameny jen u zapáleného kostela, vyhořelý bez střechy, žebřík u zdi nejblíž nosiči, `needsRender` jen při změně.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (Babylon z konkrétních modulů, model žebříku z `army-renderer.ts`) → **Step 4:** PASS, `npm run test:e2e`.
+- [x] **Step 5:** `docs/code/scene-village.md` (Kostel ve scéně – v útoku), commit `feat(web): kostel v útoku ve scéně`.
+
+Hotovo (commit f92ac0fc8) – odchylky:
+
+- **Plameny** – `churchFires` (`church-fire.ts`) jsou oheň tvaru požáru domu (`houseFireShape`)
+  vlastním `ClearingFireRenderer` s druhem `church-fire` (`LandscapeScene.updateChurchFires` jen při
+  změně `churchFireKey`); oheň nad terénem nese nové `HeapFire.lift`. Zapálení přijde z
+  `journeyWrecks` (`SceneWrecks.churches` → `withWrecks` → `SceneChurch.roofFire`, den zapálení –
+  jen dokud ves neví, že vyhořel; `setVillage` předává kostely až po `withWrecks`). Navíc (návrh
+  Clauda, jen scéna): v den zřícení (`SceneChurch.roofBurnedDay`) střecha dohořívá mezi zdmi podle
+  `houseFireState` – jako domy, na které oheň přeskočil; dým nad hořící střechou scéna nepřidává.
+- **Vyhořelý kostel** – `burnedChurchMesh`: bez střech, kamenné štíty stojí, zdi ohořelé (čím výš,
+  tím víc sazí); `churchBaseHeight` společné pro model i plameny.
+- **Muži u kostela** – nový `scene/church-attack.ts` (`withChurchShapes` z kostelů vsi scény doplní
+  `churchWork` o výšku střechy lodi a žebřík u zdi nejblíž hloučku; `churchLadders`, `roofClimber`);
+  `journey-riders.ts` jen zapojení: dveře `cutFormation` s `DOOR_FRONT_MEN` (=
+  `FORTIFICATIONS.assault.maxMen`), nosič žebříku `ladderMen` (u lesa `fell`, nese `carry`, na
+  střeše `seed` s `RiderPose.lift`). Žebřík je díl `ladder-7` ze `siege.glb` (natažený –
+  `LadderPose.stretch`), kreslí ho `writeSiege` s žebříky boje (volání přesunuto za výjezdy).
+- **Šípy na střechu** – `fireArrowShots(…, aim)`: výška středu střechy lodi (`churchRoofLift`),
+  rozptyl 3 m po lodi (návrh Clauda); `battle-fx.ts` jinak beze změny.
+- **Lidé vycházejí ze dveří** – hlouček do 1 m od dveří hotového kostela dostane `doorOut`: stojí
+  venku čelem od dveří (`doorOutCenter`), nově ukázaný vyjde ze dveří (`outOfDoor` – stopa začne se
+  všemi ve dveřích).
+- e2e: celé `npm run test:e2e` až s Úlohou 14 – pustil se `house-plunder.spec.ts` (zápalné šípy a
+  plenění, beze změny zelený) a dočasný spec se snímkem vyhořelého kostela v den zřícení (do repa
+  nepatří).
 
 ---
 
