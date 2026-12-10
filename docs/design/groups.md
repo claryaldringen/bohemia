@@ -912,3 +912,16 @@ nikdo – ani lidé.
   jeho vozkou a smí ho odvést – jako stádo bez pasáka (bod 49). Vlastní lidé, kteří z lesa vyjdou,
   vůz zase vezmou.
 - Útěk vsi do lesa při varování vozy neveze (vozy zůstanou doma) – beze změny.
+
+Podrobnosti (návrh Clauda 10. 12. 2026):
+
+- Lidé jdou po svých k nejbližším dveřím lesa a vejdou jako vždy; vůz stojí tam, kam dojel (kraj
+  hustého lesa, kam smí). Z vozu si každý nezraněný vlastní člověk vezme jídlo a kořist do své nosnosti
+  (muž 25 kg společně s tím, co už nese), zbytek zůstane na voze.
+- Vlastní lidé vůz vezmou, když vyjdou z lesa a stojí do 10 m od vozu nebo od dveří lesa, kam vešli
+  (jako pasák u stáda); kdokoli vlastní, kdo k vozu přijde na 10 m, ho vezme taky.
+- Vůz bez vozky nevidí, nevaruje a výprava kvůli němu nečeká ani se nevrací; sám domů nejde ani po
+  dnech (na rozdíl od stáda, bod 49 – spřežení se samo nevrátí). Výprava, jejíž lidé jsou doma, ale vůz
+  stojí venku, trvá, dokud si vůz někdo nevezme.
+- Cizí hráč vůz zatím neodvede (vůz patří vsi výpravy, předání vlastnictví mezi výpravami zatím
+  neexistuje) – otevřená otázka na Martina.

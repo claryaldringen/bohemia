@@ -6,6 +6,7 @@ import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { Church } from '../village/types';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
+import { leaveCartsAtForest } from './journey-cart-stand';
 import { standingGroup } from './journey-captives';
 import { homeOf, isCaptive, memberKey } from './journey-homes';
 import type {
@@ -349,6 +350,8 @@ function enterForest(
   ctx: TickContext,
 ): void {
   if (!sameCell(g.cell, t.cell)) return;
+  // vozy do lesa nevejdou – zůstanou stát, lidé jdou ke dveřím a vejdou (journey-cart-stand.ts)
+  if (leaveCartsAtForest(s, g, t, ctx)) return;
   const grid = gridOf(t.cell, s.day, ctx);
   const forestId = doorForest(grid, g.pos, forestRegionAt(grid, t.pos) ?? undefined);
   if (forestId === null) return;

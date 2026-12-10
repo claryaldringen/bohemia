@@ -360,7 +360,7 @@ describe('cartGridOf – kudy vůz nesmí (groups.md – bod 26)', () => {
     expect(cartGridOf(HOME.cell, DAY, ctx)).toBe(cart);
   });
 
-  it('hlouček s vozem do lesa nevjede – stojí na louce; pěší vejdou na okraj', () => {
+  it('rozkaz Jdi na okraj lesa: hlouček s vozem stojí na louce; pěší dojdou na okraj', () => {
     const map: CampaignMap = { landscape: forested(), obstacles: null, villageIds: [] };
     const world = worldOf({ lhota: lhota([1], 0) }, map);
     const extent = map.landscape.size * map.landscape.cellSizeM;
@@ -388,5 +388,104 @@ describe('cartGridOf – kudy vůz nesmí (groups.md – bod 26)', () => {
     expect(walk.pos.x).toBeGreaterThan(edgeX);
     expect(drive.arrived).toBe(true);
     expect(drive.pos.x).toBeLessThan(edgeX);
+  });
+});
+
+describe('vozy u hustého lesa – lidé vejdou, vůz zůstane (groups.md – doplnění 10. 12. 2026)', () => {
+  function forested(): Landscape {
+    const l = flat();
+    for (let y = 0; y < l.size; y++) {
+      for (let x = 70; x < l.size; x++) l.surface[y * l.size + x] = SURFACE_CODES.forest;
+    }
+    return l;
+  }
+  const map: CampaignMap = { landscape: forested(), obstacles: null, villageIds: [] };
+  const extent = map.landscape.size * map.landscape.cellSizeM;
+  const edgeX = -extent / 2 + 70 * map.landscape.cellSizeM;
+  const home = { ...HOME, pos: { x: edgeX - 60, z: 5 } };
+  const world = worldOf({ lhota: lhota([1, 2], 0) }, map);
+  const click = { x: edgeX + 60, z: 5 };
+  const intent = (tick: number, seq: number, body: JourneyIntent['body']): JourneyIntent => ({
+    tick,
+    seq,
+    byPlayer: 'p1',
+    body,
+  });
+
+  function start(carts: JourneyCartLoad[]): JourneyState {
+    return newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home,
+        recruits: [recruit(1, 0), recruit(2, 0)],
+        ...(carts.length > 0 ? { carts } : {}),
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      clock,
+    );
+  }
+
+  /** Po taktu, dokud platí `going` (nejvýš 3000 taktů). */
+  function run(
+    state: JourneyState,
+    intents: JourneyIntent[],
+    going: (s: JourneyState) => boolean,
+  ): JourneyState {
+    let current = state;
+    for (let i = 0; i < 3000 && going(current); i++) {
+      const step = stepJourney(current, current.tick + 1, intents, world);
+      expect(step.waiting).toBeNull();
+      current = step.state;
+    }
+    return current;
+  }
+
+  const enterWoods = (): JourneyIntent =>
+    intent(LAUNCH + 1, 1, {
+      kind: 'enter',
+      target: { kind: 'forest', cell: { ...HOME.cell }, pos: click },
+    });
+
+  it('lidé vejdou do lesa, vůz zůstane stát bez vozky; lidé si vezmou zásoby, co unesou', () => {
+    const state = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    const people = state.groups.filter((g) => g.inside?.kind === 'forest');
+    expect(people).toHaveLength(1);
+    expect(state.members.every((m) => m.group === people[0]!.id)).toBe(true);
+    const stand = state.groups.find((g) => !g.inside)!;
+    expect(stand.arrived).toBe(true);
+    // na místě, kam vůz smí (mimo les, kam nesmí)
+    const cartGrid = cartGridOf(HOME.cell, state.day, tickContext(world));
+    expect(cartGrid.pace[marchCellAt(cartGrid, stand.pos)]).toBeGreaterThan(0);
+    expect(state.carts).toEqual([{ ...CART, group: stand.id, foodKg: 400 - 2 * 25 }]);
+    expect(state.members.map((m) => m.foodKg)).toEqual([25, 25]);
+    // skupina vozu je zvláštní skupina bez lidí
+    expect(stand.party).not.toBe(people[0]!.party);
+  });
+
+  it('vůz bez vozky stojí – ani po týdnu nejde sám domů', () => {
+    const inForest = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    const later = run(inForest, [], (s) => s.tick < inForest.tick + 3 * 24 * 60);
+    const stand = later.groups.find((g) => !g.inside)!;
+    expect(stand.goal).toBeNull();
+    expect(stand.pos).toEqual(inForest.groups.find((g) => !g.inside)!.pos);
+    expect(journeyFinished(later)).toBe(false);
+  });
+
+  it('vlastní lidé, kteří z lesa vyjdou, vůz zase vezmou', () => {
+    const inForest = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    const exit = intent(inForest.tick + 1, 2, { kind: 'exit' });
+    const out = run(inForest, [exit], (s) => s.groups.some((g) => g.inside || s.groups.length > 1));
+    expect(out.groups).toHaveLength(1);
+    expect(out.carts!.every((c) => c.group === out.groups[0]!.id)).toBe(true);
+    expect(out.groups[0]!.inside).toBeUndefined();
+  });
+
+  it('bez vozu vejdou lidé jako dřív a skupina je jen jedna', () => {
+    const state = run(start([]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    expect(state.groups).toHaveLength(1);
+    expect(state.groups[0]!.inside?.kind).toBe('forest');
   });
 });

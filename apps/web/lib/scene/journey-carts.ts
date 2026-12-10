@@ -136,7 +136,9 @@ export class JourneyCartTrails {
         const key = `${j.journeyId}:${cart.cartId}`;
         live.add(key);
         gap += TEAM_AHEAD_M;
-        plans.push(this.plan(key, j.journeyId, cart, gap, riders));
+        // vůz bez vozky (hlouček bez mužů – groups.md, doplnění 10. 12. 2026) stojí na místě hloučku
+        const stand = j.men.length === 0 ? { x: j.pos.x, z: j.pos.z } : null;
+        plans.push(this.plan(key, j.journeyId, cart, gap, riders, stand));
         gap += cartLength(cart.kind) + CART_SPACING_M;
       }
     }
@@ -151,6 +153,7 @@ export class JourneyCartTrails {
     cart: SceneJourneyCart,
     gap: number,
     riders: () => readonly RiderPose[],
+    stand: Point | null,
   ): CartCaravan {
     const route = this.trails.get(key)?.route ?? NO_ROUTE;
     const plan: CartCaravan = {
@@ -158,7 +161,7 @@ export class JourneyCartTrails {
       cargo: cart.foodKg > 0 ? 'goods' : 'empty',
       routes: { out: route, back: route },
       at: () => {
-        const c = centerOf(riders(), group);
+        const c = stand ? { ...stand, hx: 0, hz: 1, speed: 0 } : centerOf(riders(), group);
         if (!c) return HIDDEN;
         const trail = this.follow(key, cart.kind, c, gap);
         plan.routes.out = trail.route;

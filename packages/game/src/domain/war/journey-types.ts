@@ -221,6 +221,12 @@ export interface JourneyGroup extends CampaignGroup {
    * `HERDS.strayHomeDays` jde do vsi, odkud kusy jsou. Chybí – má pasáka (nebo kusy nemá).
    */
   strayTick?: number;
+  /**
+   * Hlouček je vůz bez vozky u hustého lesa (`journey-cart-stand.ts`; groups.md, doplnění 10. 12. 2026):
+   * vozy zůstaly na kraji lesa, lidé vešli – `cartDoor` jsou dveře lesa, kam vešli (vlastní lidé,
+   * kteří z lesa vyjdou, vůz vezmou, i když stojí dál než `HERDS.herderM`). Chybí – jiný hlouček.
+   */
+  cartDoor?: Pos;
 }
 
 /**

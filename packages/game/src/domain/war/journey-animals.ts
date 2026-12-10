@@ -55,10 +55,17 @@ export function isStray(s: Pick<JourneyState, 'animals' | 'members'>, g: Journey
   );
 }
 
-/** Hlouček jen se stádem – kusy bez živých lidí (ani zajatců): nevidí, nevaruje, nepobývá. */
-export function herdOnly(s: Pick<JourneyState, 'animals' | 'members'>, g: JourneyGroup): boolean {
+/**
+ * Hlouček jen se stádem nebo s vozy – kusy a vozy bez živých lidí (ani zajatců): nevidí, nevaruje,
+ * nepobývá (vůz bez vozky – `journey-cart-stand.ts`).
+ */
+export function herdOnly(
+  s: Pick<JourneyState, 'animals' | 'members' | 'carts'>,
+  g: JourneyGroup,
+): boolean {
   return (
-    (s.animals ?? []).some((a) => a.group === g.id) &&
+    ((s.animals ?? []).some((a) => a.group === g.id) ||
+      (s.carts ?? []).some((c) => c.group === g.id)) &&
     !s.members.some((m) => m.group === g.id && m.status === 'active')
   );
 }

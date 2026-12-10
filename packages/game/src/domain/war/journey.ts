@@ -58,6 +58,7 @@ import {
   herdOnly,
   herdParty,
 } from './journey-animals';
+import { claimStandingCarts } from './journey-cart-stand';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
@@ -459,6 +460,8 @@ function journeyTick(
   animalsTick(s, tick, ctx);
   // kdo stojí u cizího stáda bez pasáka, pošle jeho výpravě nárok (Úloha 14)
   claimStrayHerds(s, tick, ctx, out);
+  // vlastní lidé, kteří stojí u vozu bez vozky, ho vezmou (doplnění 10. 12. 2026)
+  claimStandingCarts(s);
   // uprchlíci převzatí od varování ves ohlásí, ukrytí varováním jdou domů po odchodu nepřítele (Úloha 12)
   alarmForestStep(s, tick, ctx, out);
   // obránce mostu od správce ves ohlásí, den po odchodu nepřítele jdou domů (bridge-defence, Úloha 4)
@@ -592,6 +595,8 @@ function afterLosses(s: JourneyState, out: TickOut): void {
   const alive = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
   // hlouček se stádem nezmizí – stojí bez pasáka (Úloha 13 plánu 2026-12-08-captives-forest-herds)
   for (const a of s.animals ?? []) alive.add(a.group);
+  // vůz bez vozky stojí, kde zůstal (groups.md – doplnění 10. 12. 2026)
+  for (const c of s.carts ?? []) alive.add(c.group);
   const dead = s.groups.filter((g) => !alive.has(g.id));
   if (dead.length > 0) {
     const shared = new Set<string>();

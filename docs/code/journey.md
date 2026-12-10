@@ -3064,6 +3064,18 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   vejde celý hlouček, stojí-li u lesa (`doorForest`, přednost les pod kliknutím) a jsou v něm živí
   vlastní lidé – zajatci sami u dveří zůstanou; vejde i stádo, které jde za hloučkem (`herd.group`).
   Les nemá mez.
+- **Vozy u lesa** (groups.md – doplnění 10. 12. 2026 – `journey-cart-stand.ts`) – hlouček s vozy
+  (`cartGridOf` je k hustému lesu nepustí – dojde na nejbližší místo mimo les) po dojití do
+  `enterForest` nejdřív zavolá `leaveCartsAtForest`: každý živý vlastní člověk a nezraněný si z vozů
+  vezme jídlo a kořist do `roomOf` (nosnost `WAR.carryKg.man`), zbytek zůstane na voze; vozy přejdou
+  do nové skupiny bez lidí (vlastní skupina `JourneyParty`, `cartDoor` = dveře lesa), lidé
+  (a stádo) jdou po svých k nejbližším dveřím (`forestDoorFor`, `entering` znovu) a vejdou jako vždy.
+  Vůz bez vozky (`cartOnly`) je `herdOnly` – nevidí, nevaruje, nepobývá, skupina nečeká
+  (`herdParty`), `afterLosses` ho nezahodí; domů nejde. `claimStandingCarts` (po `claimStrayHerds`)
+  ho dá nejbližšímu vlastnímu hloučku, který stojí venku s živým člověkem (ne zajatcem) do
+  `HERDS.herderM` od vozu nebo od `cartDoor` (lidé vycházející z lesa); skupina vozu zmizí. Cizí
+  výprava si vůz zatím neodvede (vůz patří vsi výpravy – bez předání vlastnictví). Scéna:
+  `JourneyCartTrails.plans` kreslí vůz hloučku bez mužů na jeho místě (stojí, `speed` 0).
 - **Uvnitř nikdo nevidí ani nenapadne** (řádek 45; Review Focus 3): hloučky `inside` nejsou ve
   faktech `presencesIn` (cizí Útok, Stráž, tažení), v hostiteli varování (`journeyAlarmHost` –
   spatření vsí, chytání poslů a uprchlíků), mezi očima objevování a pobytu na mapě s morem

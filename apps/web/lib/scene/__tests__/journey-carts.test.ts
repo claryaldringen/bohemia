@@ -124,3 +124,15 @@ describe('JourneyCartTrails – vůz za hloučkem', () => {
     expect(trails.plans([journey({ carts: undefined })], () => shown)).toEqual([]);
   });
 });
+
+describe('vůz bez vozky (groups.md – doplnění 10. 12. 2026)', () => {
+  it('hlouček bez mužů: vůz stojí viditelně na místě hloučku, ne skrytý', () => {
+    const j = journey({ men: [], pos: { x: 40, z: 25 } });
+    const [plan] = new JourneyCartTrails().plans([j], () => []);
+    const at = plan!.at(0);
+    expect(at.visible).toBe(true);
+    expect(at.speed).toBe(0);
+    const p = routeAt(plan!.routes[at.leg], at.s, { x: 0, z: 0, hx: 0, hz: 1, heading: 0 });
+    expect(Math.hypot(p.x - 40, p.z - 25)).toBeLessThan(15);
+  });
+});
