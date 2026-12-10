@@ -840,7 +840,7 @@ teď stojí na políčku se stezkou a jeho výřez nese objížďku a tok karava
 **Files:** jen ověření a dokumentace (`docs/code/world.md`, `docs/design/world-skeleton.md` – stav).
 
 - [x] **Step 1:** `npm run typecheck && npm run lint && npm run test && npm run format:check && npm run check:docs` – vše zelené.
-- [ ] **Step 2:** `npm run test:slow` a `npm run test:e2e` (sériově) – PASS.
+- [x] **Step 2:** `npm run test:slow` a `npm run test:e2e` (sériově) – PASS.
 - [x] **Step 3:** `npm run skeleton-check` (jen čte, `bohemia`) – vypsat, kolik sídel se liší od nové kostry; sídla zůstávají (Uložení – výřez drží sídlo).
 - [x] **Step 4 (koordinátor, ne subagent):** záloha a `npm run db:seed-test-world -- --reset` do `bohemia_play`; worker a dev server z čistého worktree (paměť „Worker a dev server z čistého worktree“); Martinovi celou URL mapy světa.
 - [x] **Step 5:** `world-skeleton.md` – Hranice po horách: „hotovo 2026-12-xx“, odkaz na výsledky měření; commit `docs: hranice po horách hotová`.
