@@ -46,6 +46,25 @@ a smysl přebytkům (obilí, sýr, maso, klády po mýcení) – jen se surovina
   zemnice + plot 90 m za cenu polského plotu ([opevnění](fortifications.md) – 20 čd + 15 klád na
   100 m, tj. 18 čd + 14 klád). Nestačí-li práce a dřevo na obojí, nepostaví se ani zemnice – blokuje
   jen cena předem. Uvnitř plotu stojí zemnice, cvičiště a záhony jako dnes u dvorce.
+  Podrobnosti stavby (návrh Clauda, plán 2026-12-10-manor-yard):
+  - **Kde stojí zemnice:** uprostřed políčka domu, vchodem ke dvoru; přestavba na dvorec pak jde na
+    místě a domácnost bydlí v zemnici, dokud se dvorec nedostaví. Záhony se kreslí kolem budoucího
+    domu, takže se při přestavbě nepřesouvají.
+  - **Kde smí dvorec stát:** musí tam projít dvorec i srubový dvorec (přísnější vyhrává) – rovina
+    pod oběma domy, volná obě políčka, místo pro bránu. Vyklučení políček platí zakladatelé jako
+    u pozemku; les smí vyklučit jen hráč, správce a vesničané ne.
+  - **Strana dvora:** hráč ji volí při umisťování (4 strany, napřed ta ke kameře); bez volby
+    (správce, testovací svět) se bere první volná v pořadí vpředu, vpravo, vlevo, vzadu.
+  - **Cena plotu:** z ceny polského plotu na 90 m (18 čd, 13,5 klády nahoru na 14); kácení dřeva
+    na plot se platí jako u dřeva obydlí a plánuje se spolu se zemnicí.
+  - **Zemnice napřed:** zakladatelé se nastěhují hned po dostavění zemnice, plot se staví až potom.
+    Zanikne-li dvorec dřív (vymře, rozpadne se), stavba plotu zanikne s ním.
+  - **Plot nemá vlastní stav:** stárne, chátrá a opravuje se s obydlím jako plot každého pozemku;
+    pěšiny se ho drží od dostavění zemnice, stavby a pole od založení.
+  - **Všechny nové vsi:** první ves hráče, příjezd výpravy osadníků, ves syna i odchod domácností
+    zakládají dvorec stejně; bez dvou volných políček správce ves nezaloží (čeká na hráče),
+    hráči kurzor ukáže důvod.
+  - **Cvičiště** se objeví až s hotovým plotem.
 - **Plocha se už nemění:** přestavba dvorce (polozemnicový dvorec, od roku 800 srubový –
   [nadzemní dům](log-house.md)) stojí uvnitř téhož plotu; dvůr se neposouvá ani nezvětšuje, pěšiny,
   pole a ostatní stavby se plotu drží od začátku. Plot dvora stárne a opravuje se jako plot pozemku

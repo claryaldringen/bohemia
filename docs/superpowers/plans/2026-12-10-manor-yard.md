@@ -94,7 +94,9 @@ Volby, které návrh nechává stavbě nebo které jsou technika – Úloha 1 je
 - Modify: `docs/design/log-house.md` – Dvorec od roku 800: u věty „Ves založená od roku 800 … staví dvorec rovnou nadzemní“ poznámka „(upřesní Otázka 1 plánu dvora – zatím napřed zemnice s plotem, srubový dvorec první přestavbou)“.
 
 - [ ] Zapsat, `npm run format:check`, `npm run check:docs`.
-- [ ] Commit `docs: rozhodnutí plánu dvora dvorce`.
+- [x] Commit `docs: rozhodnutí plánu dvora dvorce`.
+
+Hotovo – odchylky: žádné (věta v `log-house.md` už byla škrtnutá s upřesněním, přidána jen poznámka podle plánu).
 
 ### Úloha 2: Cena dvorce a místo pro dvůr
 
