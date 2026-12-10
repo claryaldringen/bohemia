@@ -17,7 +17,9 @@ import type { CaravanLeg, CaravanPlan, CaravanPoint, CaravanWorldView } from './
 // dne a mýta v celých mincích – cena z nich vyjde stejně v jakémkoli pořadí sčítání.
 // Zisk zastávek (markets.md – Zisk karavany; Martin 7. 12. 2026: „karavana by měla počítat svoje
 // náklady a zisky“): cesty se porovnávají po odečtení zisku vsí na nich (`caravanPlanNet`); Dijkstra
-// záporné hrany neumí, hledání proto odečte zisk úseku nejvýš do jeho ceny (návrh Clauda).
+// záporné hrany neumí, hledání proto odečte zisk úseku nejvýš do jeho ceny (návrh Clauda). Zisk
+// každé mapy (vsí na ní) se na cestě počítá nejvýš jednou – vrátí-li se karavana po stejném spojení
+// nebo projede mapou podruhé, tam už nakoupila (markets.md – Zisk karavany).
 
 /**
  * Tisíciny dne přejezdu mapy karavanou (markets.md – Dálkové karavany, Tempo výprav; travel.md –
@@ -46,8 +48,9 @@ export const CARAVAN_STOP_MILLI_DAYS = 1000 * CARAVANS.stopDays;
 export const CARAVAN_COST_EPSILON = 1e-9;
 
 /**
- * Čas a mýto kusu cesty – celá čísla – a zisk zastávek na něm (mince). `off` – sleva hledání: Σ přes
- * úseky zisku úseku nejvýš do ceny úseku (`spanCost`), cena hledání `searchOf` tak neklesne pod 0.
+ * Čas a mýto kusu cesty – celá čísla – a zisk zastávek na něm (mince; mapa, kterou cesta už má,
+ * znovu nic – `extend`). `off` – sleva hledání: Σ přes úseky zisku úseku nejvýš do ceny úseku
+ * (`spanCost`, `extend`), cena hledání `searchOf` tak neklesne pod 0.
  */
 interface Cost {
   readonly md: number;
@@ -65,11 +68,30 @@ const add = (p: Cost, q: Cost): Cost => ({
 });
 const cellKey = (c: GridCell): string => `${c.x},${c.y}`;
 
-/** Rozpracovaná cesta – úseky a jejich cena. */
-interface Route {
-  readonly legs: readonly CaravanLeg[];
-  readonly cost: Cost;
+/** Mapa se ziskem zastávek – klíč `x,y` a zisk (mince). */
+interface GainCell {
+  readonly key: string;
+  readonly coins: number;
 }
+
+/** Kus spojení – cena (zisk každé jeho mapy jednou) a jeho mapy se ziskem v pořadí jízdy. */
+interface Span {
+  readonly cost: Cost;
+  readonly gains: readonly GainCell[];
+}
+
+/** Cena cesty a klíče map se ziskem, které už má (zisk každé mapy jen jednou). */
+interface Costed {
+  readonly cost: Cost;
+  readonly seen: readonly string[];
+}
+
+/** Rozpracovaná cesta – úseky, jejich cena a mapy se ziskem na nich. */
+interface Route extends Costed {
+  readonly legs: readonly CaravanLeg[];
+}
+
+const EMPTY: Route = { legs: [], cost: ZERO, seen: [] };
 
 /** Výpočet jednoho plánu – pohled, graf, zakázaná mapa a mezipaměť cen map a spojení. */
 interface Context {
@@ -77,7 +99,7 @@ interface Context {
   readonly graph: CaravanGraph;
   readonly avoid: string | null;
   readonly cells: Map<string, Cost>;
-  readonly spans: Map<string, Cost | null>;
+  readonly spans: Map<string, Span | null>;
 }
 
 /** Náklady – dny × cena dne + mýta. */
@@ -109,50 +131,80 @@ function cellCost(ctx: Context, cell: GridCell): Cost {
   return cost;
 }
 
+/** Sleva hledání úseku – zisk `gain` nejvýš do ceny úseku `cost` (dny i mýta). */
+function offOf(ctx: Context, cost: Cost, gain: number): number {
+  return gain > 0 ? Math.min(gain, valueOf(ctx, cost)) : 0;
+}
+
 /**
  * Cena map `path` za `from` až po `to` (včetně) ve směru od `from` k `to`; null = kus vede přes
  * zakázanou mapu. Prázdný kus (`from === to`) nic nestojí. Sleva hledání úseku = zisk jeho map
  * nejvýš do jeho ceny (dny i mýta) – úsek pro Dijkstru nestojí méně než 0 (návrh Clauda: úsek
  * spojení je jednotka volby trasy, zisk vsi tak pokryje i mýto hlídky na sousední mapě spojení).
+ * Zisk mapy, kterou cesta před úsekem už má, odečte až `extend`.
  */
-function spanCost(ctx: Context, edge: CaravanEdge, from: number, to: number): Cost | null {
+function spanCost(ctx: Context, edge: CaravanEdge, from: number, to: number): Span | null {
   const key = `${edge.key}:${from}:${to}`;
   const cached = ctx.spans.get(key);
   if (cached !== undefined) return cached;
   const step = to >= from ? 1 : -1;
-  let cost: Cost | null = ZERO;
+  let cost: Cost = ZERO;
+  const gains: GainCell[] = [];
   for (let i = from + step; step > 0 ? i <= to : i >= to; i += step) {
     const cell = edge.path[i]!;
     const k = cellKey(cell);
     if ((ctx.avoid !== null && k === ctx.avoid) || ctx.view.avoidCells?.has(k) === true) {
-      cost = null;
-      break;
+      ctx.spans.set(key, null);
+      return null;
     }
-    cost = add(cost, cellCost(ctx, cell));
+    const c = cellCost(ctx, cell);
+    if (c.gain > 0 && !gains.some((g) => g.key === k)) {
+      gains.push({ key: k, coins: c.gain });
+      cost = add(cost, c);
+    } else {
+      cost = add(cost, { ...c, gain: 0 });
+    }
   }
-  if (cost !== null && cost.gain > 0) {
-    cost = { ...cost, off: Math.min(cost.gain, valueOf(ctx, cost)) };
-  }
-  ctx.spans.set(key, cost);
-  return cost;
+  const span: Span = { cost: { ...cost, off: offOf(ctx, cost, cost.gain) }, gains };
+  ctx.spans.set(key, span);
+  return span;
+}
+
+/**
+ * Cesta `from` prodloužená o úsek `span` (markets.md – Zisk karavany): zisk mapy, kterou cesta už
+ * má (`seen` – karavana se vrací po stejném spojení nebo jede mapou podruhé), se nepočítá znovu –
+ * ani v zisku, ani ve slevě hledání; dny a mýto úseku celé.
+ */
+function extend(ctx: Context, from: Costed, span: Span): Costed {
+  if (span.gains.length === 0) return { cost: add(from.cost, span.cost), seen: from.seen };
+  const fresh = span.gains.filter((g) => !from.seen.includes(g.key));
+  const seen = [...from.seen, ...fresh.map((g) => g.key)];
+  if (fresh.length === span.gains.length) return { cost: add(from.cost, span.cost), seen };
+  let gain = 0;
+  for (const g of fresh) gain += g.coins;
+  const part: Cost = { ...span.cost, gain, off: offOf(ctx, span.cost, gain) };
+  return { cost: add(from.cost, part), seen };
 }
 
 function trailLeg(edge: CaravanEdge, from: number, to: number): CaravanLeg {
   return { kind: 'trail', block: edge.connection.block, dir: edge.connection.dir, from, to };
 }
 
-/** Úsek s cenou, nebo null přes zakázanou mapu; prázdný úsek bez úseku. */
-function span(ctx: Context, edge: CaravanEdge, from: number, to: number): Route | null {
-  if (from === to) return { legs: [], cost: ZERO };
-  const cost = spanCost(ctx, edge, from, to);
-  return cost === null ? null : { legs: [trailLeg(edge, from, to)], cost };
-}
-
-function join(...parts: Route[]): Route {
-  return {
-    legs: parts.flatMap((p) => p.legs),
-    cost: parts.reduce((sum, p) => add(sum, p.cost), ZERO),
-  };
+/**
+ * Cesta `route` dál po spojení `edge` od `from` (bez) po `to`, nebo null přes zakázanou mapu;
+ * prázdný úsek cestu nezmění.
+ */
+function along(
+  ctx: Context,
+  route: Route,
+  edge: CaravanEdge,
+  from: number,
+  to: number,
+): Route | null {
+  if (from === to) return route;
+  const span = spanCost(ctx, edge, from, to);
+  if (span === null) return null;
+  return { ...extend(ctx, route, span), legs: [...route.legs, trailLeg(edge, from, to)] };
 }
 
 /** Mapy za hranicí mezi sousedními branami (`mapsToNext`); jiné brány null. */
@@ -167,11 +219,13 @@ function outsideMaps(graph: CaravanGraph, from: number, to: number): number | nu
   return maps;
 }
 
-function outsideLeg(graph: CaravanGraph, from: number, to: number): Route {
+/** Cesta `route` dál za hranicí od brány `from` k sousední bráně `to`. */
+function outside(graph: CaravanGraph, route: Route, from: number, to: number): Route {
   const maps = outsideMaps(graph, from, to)!;
   return {
-    legs: [{ kind: 'outside', fromGate: from, toGate: to }],
-    cost: { md: maps * CARAVAN_MAP_MILLI_DAYS, toll: 0, gain: 0, off: 0 },
+    legs: [...route.legs, { kind: 'outside', fromGate: from, toGate: to }],
+    cost: add(route.cost, { md: maps * CARAVAN_MAP_MILLI_DAYS, toll: 0, gain: 0, off: 0 }),
+    seen: route.seen,
   };
 }
 
@@ -186,22 +240,24 @@ function withNeighbours(n: number, gate: number): number[] {
  * Bez mýta jede karavana branou, kterou si vylosovala, a za hranicí nejede.
  */
 function gateDetourAllowed(ctx: Context, gate: CaravanGateEdge): boolean {
-  const cost = spanCost(ctx, gate.edge, gate.outsideIndex, gate.innerIndex);
-  return cost === null || cost.toll > 0;
+  const span = spanCost(ctx, gate.edge, gate.outsideIndex, gate.innerIndex);
+  return span === null || span.cost.toll > 0;
 }
 
-interface Reached {
-  readonly cost: Cost;
+interface Reached extends Costed {
   readonly prev: string | null;
   readonly via: { readonly edge: CaravanEdge; readonly forward: boolean } | null;
 }
 
 /**
- * Dijkstra po vnitřních spojeních z uzlu `source` s počáteční cenou `start` – podle ceny hledání
- * (`searchOf` – úsek se slevou za zisk, nejvýš do jeho ceny).
+ * Dijkstra po vnitřních spojeních z uzlu `source` s počáteční cenou `start` (i mapy se ziskem cesty
+ * k němu) – podle ceny hledání (`searchOf` – úsek se slevou za zisk map, které cesta ještě nemá,
+ * nejvýš do jeho ceny).
  */
-function dijkstra(ctx: Context, source: string, start: Cost): Map<string, Reached> {
-  const reached = new Map<string, Reached>([[source, { cost: start, prev: null, via: null }]]);
+function dijkstra(ctx: Context, source: string, start: Costed): Map<string, Reached> {
+  const reached = new Map<string, Reached>([
+    [source, { cost: start.cost, seen: start.seen, prev: null, via: null }],
+  ]);
   const done = new Set<string>();
   for (;;) {
     let u: string | null = null;
@@ -225,17 +281,17 @@ function dijkstra(ctx: Context, source: string, start: Cost): Map<string, Reache
       const to = forward ? edge.b : edge.a;
       if (done.has(to)) continue;
       const last = edge.path.length - 1;
-      const cost = spanCost(ctx, edge, forward ? 0 : last, forward ? last : 0);
-      if (cost === null) continue;
-      const next = add(from.cost, cost);
+      const span = spanCost(ctx, edge, forward ? 0 : last, forward ? last : 0);
+      if (span === null) continue;
+      const next = extend(ctx, from, span);
       const old = reached.get(to);
       if (
         old !== undefined &&
-        searchOf(ctx, next) >= searchOf(ctx, old.cost) - CARAVAN_COST_EPSILON
+        searchOf(ctx, next.cost) >= searchOf(ctx, old.cost) - CARAVAN_COST_EPSILON
       ) {
         continue;
       }
-      reached.set(to, { cost: next, prev: u, via: { edge, forward } });
+      reached.set(to, { ...next, prev: u, via: { edge, forward } });
     }
   }
 }
@@ -272,7 +328,7 @@ function fromNode(
   toGate: number,
   entry: number | null,
 ): Route | null {
-  const reached = dijkstra(ctx, node, prefix.cost);
+  const reached = dijkstra(ctx, node, prefix);
   const n = ctx.graph.gates.length;
   const exits = gateDetourAllowed(ctx, ctx.graph.gates[toGate]!)
     ? withNeighbours(n, toGate)
@@ -283,15 +339,16 @@ function fromNode(
     const gate = ctx.graph.gates[exit]!;
     const at = reached.get(gate.inner);
     if (at === undefined) continue;
-    const out = span(ctx, gate.edge, gate.innerIndex, gate.crossingIndex);
+    const legs = [...prefix.legs, ...legsTo(reached, gate.inner)];
+    const out = along(
+      ctx,
+      { legs, cost: at.cost, seen: at.seen },
+      gate.edge,
+      gate.innerIndex,
+      gate.crossingIndex,
+    );
     if (out === null) continue;
-    const parts = [
-      { legs: prefix.legs, cost: at.cost },
-      { legs: legsTo(reached, gate.inner), cost: ZERO },
-      out,
-    ];
-    if (exit !== toGate) parts.push(outsideLeg(ctx.graph, exit, toGate));
-    const route = join(...parts);
+    const route = exit !== toGate ? outside(ctx.graph, out, exit, toGate) : out;
     if (cheaper(ctx, route, best)) best = route;
   }
   return best;
@@ -307,12 +364,10 @@ function fromOutside(ctx: Context, gate: number, toGate: number, prefix: Route):
   let best: Route | null = null;
   for (const entry of entries) {
     const g = ctx.graph.gates[entry]!;
-    const into = span(ctx, g.edge, g.outsideIndex, g.innerIndex);
+    const via = entry !== gate ? outside(ctx.graph, prefix, gate, entry) : prefix;
+    const into = along(ctx, via, g.edge, g.outsideIndex, g.innerIndex);
     if (into === null) continue;
-    const parts = [prefix];
-    if (entry !== gate) parts.push(outsideLeg(ctx.graph, gate, entry));
-    parts.push(into);
-    const route = fromNode(ctx, g.inner, join(...parts), toGate, entry);
+    const route = fromNode(ctx, g.inner, into, toGate, entry);
     if (route !== null && cheaper(ctx, route, best)) best = route;
   }
   return best;
@@ -332,28 +387,27 @@ function fromTrail(
   const gate = ctx.graph.gateByEdge.get(edge.key);
   if (gate === undefined) {
     const end = forward ? edge.path.length - 1 : 0;
-    const leg = span(ctx, edge, index - step, end);
+    const leg = along(ctx, prefix, edge, index - step, end);
     if (leg === null) return null;
-    return fromNode(ctx, forward ? edge.b : edge.a, join(prefix, leg), toGate, null);
+    return fromNode(ctx, forward ? edge.b : edge.a, leg, toGate, null);
   }
   const inward = (gate.innerIndex - gate.outsideIndex) * step > 0;
   if (inward) {
-    const leg = span(ctx, edge, index - step, gate.innerIndex);
+    const leg = along(ctx, prefix, edge, index - step, gate.innerIndex);
     if (leg === null) return null;
-    return fromNode(ctx, gate.inner, join(prefix, leg), toGate, gate.gate.index);
+    return fromNode(ctx, gate.inner, leg, toGate, gate.gate.index);
   }
   // ven branou: mapy až po přechod (za ním už žádné)
   const beyond = (index - gate.crossingIndex) * step > 0;
-  const leg = beyond ? { legs: [], cost: ZERO } : span(ctx, edge, index - step, gate.crossingIndex);
-  if (leg === null) return null;
-  const out = join(prefix, leg);
+  const out = beyond ? prefix : along(ctx, prefix, edge, index - step, gate.crossingIndex);
+  if (out === null) return null;
   // ven výstupní branou – i brána, kterou vjela, když je cílem otočené karavany (markets.md –
   // Mýto a cesty karavan, Martin 5. 12. 2026: „Ano, ať se otočí a vyjede jinou branou“)
   if (gate.gate.index === toGate) return out;
   // otočila se na kusu brány, kterou vjela – ještě je na začátku cesty, smí jinou branou
   if (entering) return fromOutside(ctx, gate.gate.index, toGate, out);
   if (outsideMaps(ctx.graph, gate.gate.index, toGate) === null) return null;
-  return join(out, outsideLeg(ctx.graph, gate.gate.index, toGate));
+  return outside(ctx.graph, out, gate.gate.index, toGate);
 }
 
 function finish(ctx: Context, route: Route | null): CaravanPlan | null {
@@ -379,8 +433,8 @@ export function caravanPlanNet(plan: CaravanPlan): number {
  * Nejlevnější cesta karavany z bodu `at` (před branou, nebo vjezd na mapu spojení – i ta mapa je
  * v ceně) k výstupní bráně `toGate` (Rozhodnutí plánu 4): po spojeních uvnitř hranice, cena =
  * Σ dny map (`facts.milliDays`, prázdná mapa den) × `dayCoins` + Σ známá mýta − Σ zisk zastávek
- * (`view.gain`; hledání se slevou úseku nejvýš do jeho ceny, výstup a vjezd branou čistou cenou –
- * markets.md – Zisk karavany). Za hranicí jen ke
+ * (`view.gain`, každá mapa nejvýš jednou; hledání se slevou úseku nejvýš do jeho ceny, výstup
+ * a vjezd branou čistou cenou – markets.md – Zisk karavany). Za hranicí jen ke
  * sousední bráně a jen na začátku a na konci cesty, když je kus vlastní brány drahý (Rozhodnutí
  * plánu 21). `avoid` – mapu karavana objede; s `turnBack` se otočí (na mapu `at` nevjede a jede
  * zpět – i cesta zpět je v ceně). Na spojení karavana sama nezatáčí zpět. null = cesta není.
@@ -402,22 +456,21 @@ export function planCaravanRoute(
     cells: new Map(),
     spans: new Map(),
   };
-  const empty: Route = { legs: [], cost: ZERO };
   const point = at.kind === 'gate' ? gateEntryPoint(graph, at.gate) : at;
   if (point === null) return null;
   const edge = graph.edges.get(`${point.block.x},${point.block.y},${point.dir}`);
   if (edge === undefined || point.index < 0 || point.index >= edge.path.length) return null;
   if (at.kind === 'gate' && !avoid?.turnBack)
-    return finish(ctx, fromOutside(ctx, at.gate, toGate, empty));
+    return finish(ctx, fromOutside(ctx, at.gate, toGate, EMPTY));
   if (!avoid?.turnBack)
-    return finish(ctx, fromTrail(ctx, edge, point.index, point.forward, toGate, empty, false));
+    return finish(ctx, fromTrail(ctx, edge, point.index, point.forward, toGate, EMPTY, false));
   // otočení: vjede zpět na mapu, ze které přijela, a jede opačně
   const gate = graph.gateByEdge.get(edge.key);
   const step = point.forward ? 1 : -1;
   const inward = gate !== undefined && (gate.innerIndex - gate.outsideIndex) * step > 0;
   const back = point.index - step;
   if (back < 0 || back >= edge.path.length) return null;
-  return finish(ctx, fromTrail(ctx, edge, back, !point.forward, toGate, empty, inward));
+  return finish(ctx, fromTrail(ctx, edge, back, !point.forward, toGate, EMPTY, inward));
 }
 
 /** Bod vjezdu branou – přechod hranice na spojení brány, směr dovnitř. */

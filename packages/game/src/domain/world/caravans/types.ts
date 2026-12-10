@@ -98,8 +98,9 @@ export interface CaravanPlan {
   /** Cena cesty v mincích = dny × cena dne + mýta (Rozhodnutí plánu 4). */
   readonly cost: number;
   /**
-   * Σ zisk zastávek na cestě (`CaravanWorldView.gain`) v mincích; chybí – 0. Cesty se porovnávají
-   * čistou cenou `cost − gainCoins` (`caravanPlanNet`).
+   * Σ zisk zastávek na cestě (`CaravanWorldView.gain`) v mincích – každá mapa nejvýš jednou (vrátí-li
+   * se karavana po stejném spojení, tam už nakoupila); chybí – 0. Cesty se porovnávají čistou cenou
+   * `cost − gainCoins` (`caravanPlanNet`).
    */
   readonly gainCoins?: number;
 }

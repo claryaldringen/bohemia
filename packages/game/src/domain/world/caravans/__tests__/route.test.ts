@@ -355,6 +355,67 @@ describe('planCaravanRoute – zisk zastávek (markets.md – Zisk karavany; Mar
     expect(huge.cost).toBeGreaterThan(0);
     expect(huge.gainCoins).toBe(1e9);
   });
+
+  // Obrat po stejném spojení: karavana uprostřed spojení dojede k uzlu a vrátí se tudy, kudy
+  // přijela – ve vsi na tom spojení už nakoupila, druhá návštěva zisk nemá (markets.md – Zisk
+  // karavany: ves, kde karavana na této cestě už nakoupila, se znovu nepočítá).
+  /** Body uprostřed spojení cest prvních odjezdů a všechny cílové brány. */
+  function turnCases(seed: number): { stop: MiddleStop; toGate: number }[] {
+    const gates = caravanGraph(seed).gates.length;
+    const out: { stop: MiddleStop; toGate: number }[] = [];
+    for (const d of caravanDepartures(seed, YEAR).slice(0, 4)) {
+      const at = { kind: 'gate', gate: d.fromGate } as const;
+      const plan = planCaravanRoute(caravanView(seed, { dayCoins }), at, d.toGate)!;
+      for (const stop of middleStops(seed, plan).slice(0, 3)) {
+        for (let toGate = 0; toGate < gates; toGate++) out.push({ stop, toGate });
+      }
+    }
+    return out;
+  }
+
+  it.each(SEEDS)(
+    'seed %i: ves na spojení, kudy se karavana vrací – zisk jednou, trasa jako bez zisku',
+    (seed) => {
+      let turned = 0;
+      for (const { stop, toGate } of turnCases(seed)) {
+        const plain = planCaravanRoute(caravanView(seed, { dayCoins }), stop.at, toGate);
+        if (plain === null) continue;
+        const cells = caravanPlanCells(seed, plain).map(key);
+        // mapu bodu projede karavana tak jako tak (k uzlu, ke kterému jede)
+        expect(cells[0]).toBe(key(stop.cell));
+        if (cells.filter((k) => k === key(stop.cell)).length > 1) turned++;
+        const gains = new Map([[key(stop.cell), 300]]);
+        const gained = planCaravanRoute(caravanView(seed, { dayCoins, gains }), stop.at, toGate)!;
+        // zisk mapy, kterou projede tak jako tak, trasu za uzlem nezmění a počítá se jednou
+        expect(gained.legs).toEqual(plain.legs);
+        expect(gained.cost).toBe(plain.cost);
+        expect(gained.gainCoins).toBe(300);
+      }
+      // aspoň jedna cesta se po stejném spojení vrací
+      expect(turned).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(SEEDS)('seed %i: zisk plánu = Σ zisk různých map cesty (každá nejvýš jednou)', (seed) => {
+    // zisk na každé mapě cest prvních odjezdů – i na mapách, kudy se karavana vrací
+    const gains = new Map<string, number>();
+    for (const d of caravanDepartures(seed, YEAR).slice(0, 4)) {
+      const at = { kind: 'gate', gate: d.fromGate } as const;
+      const plan = planCaravanRoute(caravanView(seed, { dayCoins }), at, d.toGate)!;
+      for (const cell of caravanPlanCells(seed, plan)) {
+        gains.set(key(cell), 1 + (Math.abs(cell.x * 7 + cell.y * 13) % 5));
+      }
+    }
+    const view = caravanView(seed, { dayCoins, gains });
+    for (const { stop, toGate } of turnCases(seed)) {
+      const plan = planCaravanRoute(view, stop.at, toGate);
+      if (plan === null) continue;
+      const distinct = new Set(caravanPlanCells(seed, plan).map(key));
+      let sum = 0;
+      for (const k of distinct) sum += gains.get(k) ?? 0;
+      expect(plan.gainCoins ?? 0).toBe(sum);
+    }
+  });
 });
 
 // Sníh (travel.md – Pravidla 1, sníh; Martin 7. 12. 2026: „Ano“): karavana za hranicí jde mapu po

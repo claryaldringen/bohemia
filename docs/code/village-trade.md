@@ -1243,7 +1243,10 @@ den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kol
     chybí) a cesty se porovnávají čistou cenou `caravanPlanNet` = `cost` − `gainCoins` (`cheaper` –
     výstup a vjezd branou); Dijkstra záporné hrany neumí – hledá podle `searchOf`: zisk úseku
     (`spanCost` – kus spojení) odečte nejvýš do ceny úseku (`Cost.off`), cena hledání neklesne
-    pod 0. Bez zisku přesně dřívější čísla. Bod `CaravanPoint`: před branou (`gate`), nebo vjezd na mapu
+    pod 0. Zisk každé mapy na cestě nejvýš jednou – v `gainCoins` i ve slevě hledání (`extend`
+    – cesta si nese mapy se ziskem, které už má, `seen`): vrátí-li se karavana po stejném spojení
+    (dojede k uzlu a jede zpět) nebo projede mapou podruhé, tam už nakoupila (oprava 10. 12. 2026
+    – dřív se zisk takové vsi započetl dvakrát). Bez zisku přesně dřívější čísla. Bod `CaravanPoint`: před branou (`gate`), nebo vjezd na mapu
     `trailPath(spojení)[index]` ve směru `forward` (i ta mapa je v ceně). Úsek `CaravanLeg`: kus
     spojení `from` (bez něj) … `to`, nebo `outside` – za hranicí ke sousední bráně (`mapsToNext` map
     po `CARAVAN_MAP_MILLI_DAYS`), jen na začátku a na konci cesty a jen když na kusu vlastní brány (od přechodu po
