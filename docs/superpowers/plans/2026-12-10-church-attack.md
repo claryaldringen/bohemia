@@ -628,9 +628,43 @@ Hotovo (commit f92ac0fc8) – odchylky:
 - Modify: `village/buildings/church-build.ts` (`ChurchSite.roofOnly?: true` – staveniště s hotovými zdmi, zbývá práce `roof` a dřevo střechy z `churchCost`; po dokončení zmizí `roofBurnedDay`), `application/place-church.ts` (příkaz opravy), `apps/web/components/game/hud/selection/church.tsx` (tlačítko s ikonou, cena v `Tooltip`)
 - Test: `village/buildings/__tests__/church-build.test.ts`
 
-- [ ] **Step 1: Testy** – oprava vyhořelého kostela stojí jen práci a dřevo střechy; po dokončení kostel slouží; kostel se střechou opravu odmítne.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/village-masonry.md` (Stavba kostela – oprava střechy), commit `feat: oprava vyhořelé střechy kostela`.
+- [x] **Step 1: Testy** – oprava vyhořelého kostela stojí jen práci a dřevo střechy; po dokončení kostel slouží; kostel se střechou opravu odmítne.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/village-masonry.md` (Stavba kostela – oprava střechy), commit `feat: oprava vyhořelé střechy kostela`.
+
+Hotovo (commit 46874e4e2) – odchylky:
+
+- **Staveniště má id kostela** – `ChurchSite.roofOnly` s id stavby = id kostela (jako výzdoba po
+  střeše): panel a scéna ho spárují s kostelem bez nového pole; `finishChurchRoof` pak jen smaže
+  `roofBurnedDay` (`putRoofOn`), `isChurchFinished` skončí hned po střeše a `finishChurch` výzdobu
+  nezapíše. Kostel, na kterém ještě běží výzdoba, střechu nezačne („Na kostele se už staví.“ –
+  stavby by měly stejné id).
+- **Cena** – `churchRoofCost(type, dims)` (`church-geometry.ts`, díl `churchCost`: `work.roof`
+  a dřevo krovu, nic víc) a `churchRoofLogs`; `churchJob` ji vezme místo `churchCost`, takže
+  `allocate`, `churchMorning` a lámání dají práci jen střeše. Navíc pojistka `work.lime > 0` – stavba
+  bez vápna nestaví pec (kostel i kamenný most mají vápno vždy, beze změny). Lom, pec a písník
+  staveniště nepoužívá (`quarryId` −1, místa na kostele), cesta ke kostelu vede (`siteRoadDone`).
+- **Kdy nejde** – `churchRoofProblem`: kostel nestojí, má střechu, na kostele se staví, ves bez
+  stavbyvedoucího (`CHURCH_NO_LODGE` – jako stavba kostela; střechu staví stavbyvedoucí). Křest se
+  nevyžaduje (kostel už stojí).
+- **Příkaz** – záměr `church-roof` v `applyBuildIntent` (hráč i NPC rod stejnou cestou), use-case
+  `roofChurchForVillage` v `place-church.ts`, právo `roofChurch` = `build`; web: server action
+  `roofChurch`, `parseRoofChurchInput`, `roofChurchForPlayer`, `onRoofChurch` v příkazech panelu.
+- **Panel** – `VillageChurch.newRoof` (čd, klády, důvod) → tlačítko `church-new-roof` (ikona krovu
+  `build/tesar.png`, cena v popisku „Postavit střechu – 74 čd a 25 klád“ – čd bez kácení, to se ví až
+  z plánu dřeva); stavěná střecha (`site.roofOnly`) ukáže jen postup krovu a střechy.
+- **Scéna** – staveniště střechy se nekreslí (`sceneChurches` ho vynechá), kostel zůstane vyhořelý,
+  dokud střecha není hotová (rostoucí krov by chtěl úpravu `church-renderer.ts` – návrh Clauda: zatím
+  ne); mistr stavbyvedoucí jde ke kostelu jako u výzdoby.
+- **Kronika** – `construction-finished` s `churchRoof` → „Kostel má novou střechu.“
+- **NPC rod** (`roofStep` v `npc-masonry.ts`) – kdy by stavěl další kostel (pokrytí pod
+  `CHURCH.npc.coverageBelow`) a vyhořelé kostely po opravě na pokrytí stačí, opraví napřed ten
+  s nejnižším id; jinak staví nový kostel jako dosud. Stačí-li pokrytí i bez vyhořelého kostela,
+  nestaví nic (ani střechu).
+  Oprava potřebuje jen stavbyvedoucího (ne všechny mistry, lom ani `npcRetryDay`). **Hráčův správce
+  střechu nestaví** – kostel nestaví vůbec (Martin 12. 11. 2026: „NPC rody ano, správce zatím ne“),
+  takže ani nestaví nový místo opravy.
+- Zlaté otisky vsí beze změny (`test:slow`).
 
 ---
 
