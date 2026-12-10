@@ -112,16 +112,12 @@ export interface ReinforcementOrigin {
 
 // bridge-value.ts
 /** Prochází některý úsek trasy pásem mostu `ends` (`bridgeCells` – osa a pás do půl šířky)? */
-export function routeCrossesBridge(
-  grid: MarchGrid,
-  path: MarchPath,
-  ends: Bridge["ends"],
-): boolean;
+export function routeCrossesBridge(grid: MarchGrid, path: MarchPath, ends: Bridge['ends']): boolean;
 
 export interface BridgeValueInput {
   /** Mřížka pochodu mapy vsi v den rozhodnutí – most v ní stojí (`gridOf`). */
   grid: MarchGrid;
-  ends: Bridge["ends"];
+  ends: Bridge['ends'];
   /** Políčko vsi a branka dvorce (`villageGate`); null – ves bez dvorce, útěk bez hodnoty. */
   cell: GridCell;
   gate: Pos | null;
@@ -370,10 +366,7 @@ založí napřed útěk ženy do lesa jednotkami (správce se brání), obránci
  * Den správce (řádek 38): první přeseknutý dřevěný most (`gone: 'cut'`, bez `rebuilt`) postaví
  * znovu na témže místě – `startStewardBuild` s `BridgeIntent`, jehož `bridgeSpanAt` dá tytéž konce.
  */
-export function bridgeRebuildStep(
-  state: VillageState,
-  ctx: StewardContext,
-): void;
+export function bridgeRebuildStep(state: VillageState, ctx: StewardContext): void;
 ```
 
 - [x] **Step 1: Testy `steward-bridge.test.ts`**
@@ -414,10 +407,30 @@ nad vrstvou bez překážek – jinak by ves klády nakácela (`woodSupply` poč
 
 - Consumes: celé Úlohy 2–5; vzory `bridge-attack.spec.ts` (mapa s řekou `riverMap`, místo mostu `bridgeSite`, skupina A u cizího mostu, zápis jen při zastaveném workeru) a `forest-hide.spec.ts` (ves B bez hráče u hry – rozhoduje správce).
 
-- [ ] **Step 1:** `farSideCell(bridge, gate, cell)` v `bridge-helpers.ts` – sousední políčko ve směru od branky dvorce ke vzdálenějšímu konci mostu (osa x / z podle většího rozdílu).
-- [ ] **Step 2:** e2e `bridge-defence.spec.ts`: ves B s dřevěným mostem a 6 muži (vojvoda B pryč zápisem `away` – rozhoduje správce hned), hodnota posilami – zápis zásilky mužů Ochrany na cestě do B z vsi hráče C na políčku `farSideCell` (vzor řádku `sendMen`, příjezd za 30 dní); skupina A (3 muži) stojí na mapě B a dostane tlačítkem Útok most. Očekávání: v DB výprava hráče B se skupinou 6 mužů s Útokem na skupinu A (`state.parties[].attack.kind === 'party'`); ve scéně A je u mostu boj (skupina B ve `ExpeditionVisitor.groups`); most B nepadne (`bridgeCuts[].fell` chybí, `bridges[].gone` chybí).
-- [ ] **Step 3:** `npm run test:e2e -- bridge-defence` – PASS (sériově); bez zásilky (bez hodnoty) varianta stejného testu: výprava B nevznikne a most padne jako v `bridge-attack.spec.ts` (zrychlit zápisem práce jako tam).
-- [ ] **Step 4:** `docs/code/journey.md` – Obrana mostu správcem: odrážka E2e; commit `test(e2e): správce brání most`.
+- [x] **Step 1:** `farSideCell(bridge, gate, cell)` v `bridge-helpers.ts` – sousední políčko ve směru od branky dvorce ke vzdálenějšímu konci mostu (osa x / z podle většího rozdílu).
+- [x] **Step 2:** e2e `bridge-defence.spec.ts`: ves B s dřevěným mostem a 6 muži (vojvoda B pryč zápisem `away` – rozhoduje správce hned), hodnota posilami – zápis zásilky mužů Ochrany na cestě do B z vsi hráče C na políčku `farSideCell` (vzor řádku `sendMen`, příjezd za 30 dní); skupina A (3 muži) stojí na mapě B a dostane tlačítkem Útok most. Očekávání: v DB výprava hráče B se skupinou 6 mužů s Útokem na skupinu A (`state.parties[].attack.kind === 'party'`); ve scéně A je u mostu boj (skupina B ve `ExpeditionVisitor.groups`); most B nepadne (`bridgeCuts[].fell` chybí, `bridges[].gone` chybí).
+- [x] **Step 3:** `npm run test:e2e -- bridge-defence` – PASS (sériově); bez zásilky (bez hodnoty) varianta stejného testu: výprava B nevznikne a most padne jako v `bridge-attack.spec.ts` (zrychlit zápisem práce jako tam).
+- [x] **Step 4:** `docs/code/journey.md` – Obrana mostu správcem: odrážka E2e; commit `test(e2e): správce brání most`.
+
+Hotovo (commit 91371c7a6). Odchylky: posily nejsou zásilka (poslaní muži Ochrany jsou podle Úlohy 3
+událost `guests-arrive` po dnešku ve schránce vsi) – test zapíše `guests-arrive` s hostem `protection`
+(příjezd za 30 dní) ze vsi na políčku `farSideCell`; tu dá nové `villageOnCell` v `bridge-helpers.ts`
+(sídlo na políčku, jinak kopie vsi B – `villageOnNextMap` s novou volbou `cell`), ne hráč C. Kopie
+vsi nese nově i výřez kostry (`skeleton`) – sídlo s verzí vrstvy `skeleton` bez výřezu krajinu
+nevygenerovalo a výprava na sousední mapě v každém kroku padala (chyba testu, ne hry). 6 mužů =
+čtyři synové zakladatele a dva muži rodu zápisem, vojvoda pryč `away: craft`. Test si předem ověří
+hodnotu mostu (`bridgeValue` nad `marchGrid` – bez posil nic, s posilami za mostem jen posily),
+takže varianta je zároveň „bez cesty útěku přes most“. Na uložený Útok na most se čekat nedá:
+správce rozhodne v témže taktu a obránci sekáče napadnou za pár taktů – napadená skupina vlastní
+útok ukončí (`engage`); test proto čeká, až výprava A zpracuje záměr Útoku (takt bodu), a pak
+rozhodnutí (`AlarmVillage.bridges` – `defend` a 6 lidí). Boj: až je A v boji výpravy B
+(`engaged`), worker se zastaví a test čte scénu (bojovníci obou stran – `journeyScene().fighters`)
+a cizí skupiny (`/api/journey?visitors=`). „Most nepadne“ = skupina A Útok na most už nemá, `fell`
+ani `gone` chybí a schránka B nemá `bridge-cut`; konec boje test nečeká – muži rodu s lukem
+(dovednost 0) se ostřelují na 60 m a boj trvá minuty skutečného času. Varianta bez posil: výprava B
+vznikne i tak (ženy před skupinou utečou do lesa jednotkami – ves se brání, varování), test proto
+hlídá, že ve výpravách B není nikdo s `defence`. Chyba hry nenalezena. Celé `npm run test:e2e`
+neběželo – jen spec `bridge-defence` (projekt worker), 2× po sobě na BASE i na novém HEAD, vše PASS.
 
 ---
 
