@@ -169,6 +169,11 @@ Hotovo – odchylky: `checkManorPlacement` testuje `dvorec` a pak `dvorec-srub` 
 
 Hotovo – odchylky: (1) **`NO_WOOD` při založení se neimplementoval** – plán chce, aby se ves bez dřeva na zemnici i plot nezaložila, ale `makeLandscape` ve ~35 testových souborech nemá dost dospělých stromů (213 testů padlo) a založení dřevo dosud neblokovalo („zemnice vezme, co je“); plot teď vezme, co na krajině je. Na skutečných mapách stromů je dost; k rozhodnutí (blokovat, nebo ne) viz otázka pro Martina. (2) `stewardArrival` a `seed-test-world.ts` přepnuty na `freeManorSite` už tady (jinak by ves bez dvora nešla založit; Úloha 6 je doladí). (3) Staré testy: `villages.test.ts` (zemnice stojí na středu políčka -52,5; důvod „Pozemek nemůže ležet ve vodě“; položení zemnice přes zakladatelskou zemnici na nové místo; překážky obou políček dvorce; test starší vsi maže i `plot` a `manorFence`), `leave-village.test.ts` (poloha na políčku domu; klády hromady i s plotem dvora), `place-bridge` a `place-pier` (ves založena na `freeManorSite`, jinak dvorec na svahu 0,7 m). Zlatý otisk vsi se nezměnil (`foundVillage` bez `manorPlot`).
 
+**Rozhodnuto (návrh Clauda, 10. 12. 2026) – `NO_WOOD` při založení vsi:** založení vsi dřevem neblokuje
+(jako dosud). Kraj bez dospělých stromů na zemnici a plot generátor nedělá; kdyby dřevo chybělo,
+zemnice a plot čekají na dřevo jako každá jiná stavba. Blokovat by znamenalo přepsat ≈ 200 testů
+s krajinou bez lesa (`makeLandscape`) bez přínosu pro hru.
+
 ### Úloha 4: Plot dvora po zemnici
 
 **Files:**
