@@ -286,9 +286,28 @@ export function ladderStep(
 ): 'lit' | 'going' | 'none';
 ```
 
-- [ ] **Step 1: Testy** – `bez střelce hlouček dojde k lesu, za 4 h vyrobí žebřík, donese ho ke kostelu a v taktu příchodu střecha chytne` (`church-fire`, `how: 'ladder'`); `se střelcem šípy, žebřík se nedělá`; `bez lesa a bez střelce útok skončí`; `kostel za řekou bez brodu – žebřík ne (jen šípy)`; `napadená skupina (engaged) nevyrábí ani nenese`; `nosič padne – žebřík nese další muž hloučku`; `vcelku = po kouscích 1 / 7 / 40`; use-case – bez lesa i luku `no-target` „Není les na žebřík a nikdo nemá luk.“, s lesem bez luku ok.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (výroba jako v `ladders.ts` – `ladderMakeTicks(hoursPerTick)`) → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Útok skupiny na kostel – žebřík), commit `feat(game): střechu kostela zapálí muž po žebříku z lesa`.
+- [x] **Step 1: Testy** – `bez střelce hlouček dojde k lesu, za 4 h vyrobí žebřík, donese ho ke kostelu a v taktu příchodu střecha chytne` (`church-fire`, `how: 'ladder'`); `se střelcem šípy, žebřík se nedělá`; `bez lesa a bez střelce útok skončí`; `kostel za řekou bez brodu – žebřík ne (jen šípy)`; `napadená skupina (engaged) nevyrábí ani nenese`; `nosič padne – žebřík nese další muž hloučku`; `vcelku = po kouscích 1 / 7 / 40`; use-case – bez lesa i luku `no-target` „Není les na žebřík a nikdo nemá luk.“, s lesem bez luku ok.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (výroba jako v `ladders.ts` – `ladderMakeTicks(hoursPerTick)`) → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Útok skupiny na kostel – žebřík), commit `feat(game): střechu kostela zapálí muž po žebříku z lesa`.
+
+Hotovo (commit c632ffe35) – odchylky:
+
+- **Kde nosič zapálí** – „u zdi kostela“ jsou dveře do `WAR.burn.reachM` (jako plenění); střecha chytne
+  v taktu, kdy k nim nosič došel na dosah (ještě před zastavením – hlouček tak nesplyne s hloučky,
+  které u dveří stojí). U lesa vyrábí hlouček, který došel a stojí do `WAR.burn.reachM` od okraje;
+  první takt u lesa se počítá (výroba trvá právě `ladderMakeTicks` taktů).
+- **Kdo jde** – hlouček na mapě cíle se schopným mužem (`plunderersIn`), který dojde ke dveřím
+  i k lesu, z nich ten s lesem nejblíž. Nezbude-li v hloučku nosiče nikdo schopný (nebo zmizí
+  z mapy), žebřík zůstane ležet a vybere se hlouček znovu (od lesa). Napadená skupina stojí už
+  v `approachChurch`. Záznam `ladder` zůstává i po zapálení (pohled – Úloha 10).
+- **Žebřík i bez místa střelby** – `ladderStep` běží, kdykoli `arrowStep` vrátí `none` (střelec bez
+  místa, odkud by dostřelil).
+- **Důvod u kurzoru** – bez luku a ke dveřím kostela se nedá dojít `arrowRefusal(…, 'Kostel')`
+  („Kostel je za vodou a nikdo nemá luk.“, za hradbou obdobně – jako u domu; „Není les na žebřík“
+  by tam neplatilo); „Není les na žebřík a nikdo nemá luk.“ jen bez dosažitelného lesa.
+  `arrowRefusal` dostal parametr `what` (`'Dům'` výchozí).
+- **Fixtury** – společné části testů kostela jsou v `war/__tests__/church-fixtures.ts`
+  (`journey-church.test.ts` je importuje; mapa s lesem `FOREST_MAP`).
 
 ---
 
