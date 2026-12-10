@@ -156,6 +156,11 @@ Martin 10. 12. 2026:
 
 ### 3. Pohyb – rozhoduje velitel
 
+0. **Střelci jsou vždy pěší** (Martin 10. 12. 2026: „Střelci z luků budou vždy pěší“): kdo sedí na
+   koni, z luku nestřílí – v boji, na výpravě, v tažení ani na lovu; luk a toulec mu zůstanou,
+   bojuje jako jezdec zblízka. Na lovu z koně loví oštěpem a cvičí jízdu a boj, luk cvičí jen pěší
+   lovec ([lov](hunting.md) – Výcvik a strop).
+
 Martin: „o pohybu lukostřelce rozhoduje jeho velitel“. Na koho střelec smí střílet, se nemění;
 mění se jen to, že **kvůli cíli sám nikam nejde** a vystřelí až od své meze. Blíž jde jen
 rozkazem (návrh Clauda podle Martina):

@@ -89,7 +89,7 @@ zabije, honci ho odnesou do dvorce na tyči mezi sebou a jeho maso a kožešina 
    chodí on.“). Když hráč vyhlásí lov a nikoho na zvíře nepošle, zvíře po čase uteče (bod 7).
 9. **Ves bez hráče a bez správce** velkou zvěř neloví – vesničané loví jen drobnou zvěř a ryby pro vlastní potřebu jako
    dnes (Martin).
-10. **Výcvik a strop:** lov cvičí, co lovec používá – boj, z koně jízdu, luk jen při střelbě; platí strop dovedností jako
+10. **Výcvik a strop:** lov cvičí, co lovec používá – boj, z koně jízdu, luk jen při střelbě (z koně se nestřílí – Martin 10. 12. 2026: „Střelci z luků budou vždy pěší“, [luk a šípy](archery.md)); platí strop dovedností jako
     u výcviku rodu (lord.md). Šelmy na výjezdu (`journey-predators.ts`) zůstávají denním losem s dnešními čísly (návrh
     Clauda).
 11. **Bez meze „jednou za 3 dny“:** Martin dal jen dva důvody zašednutí tlačítka (sezóna, honci). Lovit tak jde i každý
