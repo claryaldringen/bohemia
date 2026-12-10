@@ -6,7 +6,7 @@ import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { Church } from '../village/types';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
-import { haulAtDoor, leaveCartsAtForest } from './journey-cart-stand';
+import { haulAtDoor, leaveCartsAtForest, unloadOnExit } from './journey-cart-stand';
 import { standingGroup } from './journey-captives';
 import { homeOf, isCaptive, memberKey } from './journey-homes';
 import type {
@@ -381,6 +381,7 @@ export function leaveWhenSent(s: JourneyState, ctx: TickContext, out: TickOut): 
     if (inside === undefined || g.arrived || g.goal === null) continue;
     delete g.inside;
     g.pos = exitPos(s, inside, ctx);
+    if (inside.kind === 'forest') unloadOnExit(s, g, g.pos);
     if (inside.kind === 'house') captivesLeft(s, g, inside, out);
   }
 }
@@ -475,7 +476,9 @@ function leave(
   const inside = g.inside;
   if (!inside) return;
   delete g.inside;
-  stand(g, exitPos(s, inside, ctx));
+  const door = exitPos(s, inside, ctx);
+  stand(g, door);
+  if (inside.kind === 'forest') unloadOnExit(s, g, door);
   const party = s.parties.find((p) => p.id === g.party);
   if (party) {
     party.phase = 'out';

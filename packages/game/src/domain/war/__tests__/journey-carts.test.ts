@@ -531,8 +531,20 @@ describe('vozy u hustého lesa – lidé vejdou, vůz zůstane (groups.md – do
     expect(out.groups).toHaveLength(1);
     expect(out.carts!.every((c) => c.group === out.groups[0]!.id)).toBe(true);
     expect(out.groups[0]!.inside).toBeUndefined();
+    // nad nosnost (25 kg) lidé naložili zpět na vůz, zbytek se vešel (vůz unese 400 kg)
+    expect(out.members.map((m) => m.foodKg)).toEqual([25, 25]);
+    expect(out.carts![0]!.foodKg).toBe(350);
     // spřežení je zase zapřažené
     expect(out.carts!.every((c) => c.unyoked === undefined)).toBe(true);
+  });
+
+  it('vůz mezitím odvedl cizí – lidé si z lesa odnesou jen 25 kg, zbytek zůstane v lese', () => {
+    const inForest = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    inForest.groups = inForest.groups.filter((g) => g.inside);
+    delete inForest.carts;
+    const exit = intent(inForest.tick + 1, 2, { kind: 'exit' });
+    const out = run(inForest, [exit], (s) => s.groups.some((g) => g.inside));
+    expect(out.members.map((m) => m.foodKg)).toEqual([25, 25]);
   });
 
   it('bez vozu vejdou lidé jako dřív a skupina je jen jedna', () => {

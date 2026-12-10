@@ -547,7 +547,9 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     expect(after.carts!.map((c) => c.journeyId)).toEqual([undefined, 'jny-1']);
     expect(after.storesKg).toBeCloseTo(2000 - food - 800, 9);
     const j = await journeyOf(w, 'jny-1');
-    expect(j.carts).toEqual([{ cartId: 2, kind: 'four-wheel', group: 0, foodKg: 800 }]);
+    expect(j.carts).toEqual([
+      { cartId: 2, kind: 'four-wheel', group: 0, foodKg: 800, builtDay: expect.any(Number) },
+    ]);
 
     // s výpravou: vůz jde záměrem s novými lidmi; bez lidí ze vsi vůz nejede
     const w2 = await setup((s) => {
@@ -562,7 +564,9 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
     await musterExpedition(w2.deps, { ...input(w2.homeId, [22], GO), carts: [1] });
     expect((await villageOf(w2)).carts![0]!.journeyId).toBe('jny-1');
     const body = w2.journeys.intents.at(-1)!.body as Extract<JourneyCommand, { kind: 'order' }>;
-    expect(body.carts).toEqual([{ cartId: 1, kind: 'two-wheel', foodKg: 400 }]);
+    expect(body.carts).toEqual([
+      { cartId: 1, kind: 'two-wheel', foodKg: 400, builtDay: expect.any(Number) },
+    ]);
   });
 
   it('kusy dobytka vsi (Úloha 13 plánu 2026-12-08): ves je vydá s lidmi ze vsi, napřed dospělé', async () => {

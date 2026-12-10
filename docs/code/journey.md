@@ -3078,7 +3078,10 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   rozkaz (smaže `entering` – `claimStandingCarts` pak smaže `haul`) vynášení přeruší, zbytek zůstane
   na voze. **Scéna vynášení je zjednodušená:** hlouček celou dobu stojí u dveří, chůzi mezi vozem
   a dveřmi nekreslí. Vypřažený vůz cizí výprava neodvede (`unyoked` v `strayOutside`); vlastní lidé
-  ho po výstupu z lesa zapřáhnou (`claimStandingCarts` smaže `unyoked`).
+  ho po výstupu z lesa zapřáhnou (`claimStandingCarts` smaže `unyoked`). Po výstupu z lesa (`leave`,
+  `leaveWhenSent`) `unloadOnExit` srovná náklad na nosnost: co je nad 25 kg na člověka, naloží na vlastní
+  vůz u dveří (`cartDoor`, do `CARTS.loadKg`, kořist napřed) okamžitě – bez chůze (přetížení kód jinak
+  nemodeluje); bez vozu či na plný vůz zbytek zůstane v lese (ztráta).
   Vůz bez vozky (`cartOnly`) je `herdOnly` – nevidí, nevaruje, nepobývá, skupina nečeká
   (`herdParty`), `afterLosses` ho nezahodí; domů nejde. `claimStandingCarts` (po `claimStrayHerds`)
   ho dá nejbližšímu vlastnímu hloučku, který stojí venku s živým člověkem (ne zajatcem) do

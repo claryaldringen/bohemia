@@ -14,6 +14,7 @@ import type {
 } from './journey-types';
 import type { Pos } from './march-grid';
 import { marchSpeed } from './march';
+import { CARTS } from '../village/rules';
 import { HERDS, WAR } from './rules-war';
 import { TICKS_PER_SECOND } from './ticks';
 
@@ -184,6 +185,51 @@ export function haulAtDoor(
   g.entering = { ...t };
   if (party) party.arrivedTick = null;
   return true;
+}
+
+/**
+ * Hlouček `g` vyšel z lesa na `door` (`leave`, `leaveWhenSent`; groups.md, doplnění 10. 12. 2026 –
+ * Vynášení; návrh Clauda): nikdo nenese víc než svou nosnost (`WAR.carryKg.man`). Co je nad ní, naloží
+ * na vlastní vůz bez vozky u dveří (`cartDoor`, nejvýš do nosnosti vozu, kořist před jídlem); není-li
+ * tam vůz (odvedl ho cizí) nebo je plný, zbytek zůstane v lese – ztráta. Naložení je okamžité (chůzi
+ * mezi dveřmi a vozem jako při vynášení nekreslíme ani nepočítáme); vůz si lidé vezmou
+ * (`claimStandingCarts`).
+ */
+export function unloadOnExit(s: JourneyState, g: JourneyGroup, door: Pos): void {
+  const carriers = plunderersIn(s, [g.id]).filter(
+    (m) => (m.foodKg ?? 0) + (m.lootKg ?? 0) > WAR.carryKg.man,
+  );
+  if (carriers.length === 0) return;
+  const stand = s.groups.find(
+    (c) =>
+      c !== g &&
+      c.inside === undefined &&
+      c.haul === undefined &&
+      cartOnly(s, c) &&
+      sameCell(c.cell, g.cell) &&
+      Math.min(dist2(door, c.pos), c.cartDoor === undefined ? Infinity : dist2(door, c.cartDoor)) <=
+        R2,
+  );
+  const carts = stand === undefined ? [] : journeyCarts(s).filter((c) => c.group === stand.id);
+  const space = (c: JourneyCart): number =>
+    Math.max(0, CARTS.loadKg[c.kind] - c.foodKg - (c.lootKg ?? 0));
+  for (const m of carriers) {
+    let over = (m.foodKg ?? 0) + (m.lootKg ?? 0) - WAR.carryKg.man;
+    for (const kind of ['lootKg', 'foodKg'] as const) {
+      const have = m[kind] ?? 0;
+      let cut = Math.min(over, have);
+      over -= cut;
+      m[kind] = have - cut;
+      for (const c of carts) {
+        const put = Math.min(cut, space(c));
+        if (put <= 0) continue;
+        c[kind] = (c[kind] ?? 0) + put;
+        cut -= put;
+      }
+      // co se na vůz nevešlo, zůstalo v lese
+      if (m[kind] === 0) delete m[kind];
+    }
+  }
 }
 
 /**

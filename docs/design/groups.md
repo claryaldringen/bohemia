@@ -927,7 +927,10 @@ Podrobnosti (návrh Clauda 10. 12. 2026):
   všechen náklad (jídlo i kořist). Kdo už je v lese, náklad nese dovnitř; dokud se nosí, lidé u vozu a
   u dveří jsou venku – vidí je a smí je napadnout. Přijde-li nepřítel a lidé zalezou, co nevynesli,
   zůstane na voze (a vůz s tím odvede, kdo k němu dojde). Spřežení vypřáhnou na první cestě a vejdou
-  s nimi. Vynesené jídlo jedí lidé v lese (jako zásoby, které si nesli).
+  s nimi. Vynesené jídlo jedí lidé v lese (jako zásoby, které si nesli). **Po výstupu z lesa** (návrh
+  Clauda 10. 12. 2026): nikdo nenese víc než svou nosnost (25 kg); co je nad ni, naloží na vlastní vůz
+  u dveří (do nosnosti vozu, kořist před jídlem) – okamžitě, bez chůze; vůz mezitím odvedl cizí nebo
+  je plný – zbytek zůstane v lese (ztráta). Vůz s nevynesenou částí po přerušení zůstává vypřažený.
 - Vlastní lidé vůz vezmou, když vyjdou z lesa a stojí do 10 m od vozu nebo od dveří lesa, kam vešli
   (jako pasák u stáda); kdokoli vlastní, kdo k vozu přijde na 10 m, ho vezme taky.
 - Vůz bez vozky nevidí, nevaruje a výprava kvůli němu nečeká ani se nevrací; sám domů nejde ani po
