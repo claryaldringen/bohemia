@@ -329,9 +329,33 @@ church?: { villageId: string; churchId: number };
 export function churchGroupsIn(presences: readonly PartyPresence[], villageId: string, churchId: number): PartyPresence[];
 ```
 
-- [ ] **Step 1: Testy** – `vejít do kostela` (členové i lidé ze vsi jdou ke dveřím – `churchDoor` – a vejdou; zajatci zůstanou u dveří); `kolik se vejde` (Otázka 4 – nad `churchCapacity` zůstanou stát u dveří; rotunda 44); `cizí kostel, staveniště, vyhořelý → no-church „Kostel nestojí.“`; `uvnitř je nikdo nevidí ani nenapadne` (Útok na skupinu, Stráž, šelmy, objevování), `fakta church pro útočníka`; `jedí, co nesou, nečekají`; `Vyjít`; `kostel zanikl či vyhořel → vyjdou na dveře`; `vcelku = po kouscích`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace podle domu a lesa → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Budova – dům, les a kostel), commit `feat(game): lidé se smí zavřít do kostela`.
+- [x] **Step 1: Testy** – `vejít do kostela` (členové i lidé ze vsi jdou ke dveřím – `churchDoor` – a vejdou; zajatci zůstanou u dveří); `kolik se vejde` (Otázka 4 – nad `churchCapacity` zůstanou stát u dveří; rotunda 44); `cizí kostel, staveniště, vyhořelý → no-church „Kostel nestojí.“`; `uvnitř je nikdo nevidí ani nenapadne` (Útok na skupinu, Stráž, šelmy, objevování), `fakta church pro útočníka`; `jedí, co nesou, nečekají`; `Vyjít`; `kostel zanikl či vyhořel → vyjdou na dveře`; `vcelku = po kouscích`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace podle domu a lesa → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Budova – dům, les a kostel), commit `feat(game): lidé se smí zavřít do kostela`.
+
+Hotovo (commit b5438a285) – odchylky:
+
+- **Testy** v novém `war/__tests__/journey-church-inside.test.ts` (ne v dlouhém `journey-inside.test.ts`),
+  use-case v `expedition-church.test.ts` (fixtury kostela) místo `expedition-attack.test.ts`.
+- **Fakta** – `presencesIn` dá hloučky v kostele zvlášť s `church` (za každý kostel jedna položka na
+  dveřích). `churchGroupsIn` a `outsidePresences` jsou v doméně (`journey-inside.ts`, export z
+  `domain/war` – Úloha 7 je čte z kroku výpravy); `outsidePresences` vynechá lidi v kostele v
+  `presencesOn` (`journey-fight.ts` – Útok na skupinu, Stráž), v `enemyOn` (`journey-hide.ts` –
+  návrat ukrytých a obránců mostu) a v ověření Útoku na skupinu (`verifyAttack`). Varování,
+  objevování, šelmy a návštěvníci mapy je vynechají obecně (`inside`).
+- **Kolik se vejde** (`churchOccupants`) – lidé této výpravy v kostele a lidé jiných výprav z faktů
+  mapy; vejdou v pořadí výpravy. Kdo nevejde (zajatci, lidé nad kapacitu, kusy dobytka), stojí, kde
+  hlouček stál, v nové stojící skupině (čekání od vejití); nevejde-li z hloučku nikdo a skupina má jiné
+  hloučky, dostane hlouček vlastní skupinu – čekání venku tak nevyvede ty uvnitř. Dobytek do kostela
+  nejde (návrh Clauda – „vejdou vlastní lidé“).
+- **Kostel stojí** (`churchDoorOf`) – kostel ve stavu vsi se střechou, ves nezanikla; dveře
+  `churchDoor`. `verifyChurchEnter` bez dosažitelnosti (jako dům), bez výpravy ves výběru.
+- **Web** – jen `no-church` → „Kostel nestojí.“ (`CHURCH_GONE` v `apps/web/lib/journey-view.ts`, úplný
+  switch); parsování příkazu (`expedition-input.ts`), pravé tlačítko a panel – Úloha 11.
+- **Útok na kostel** lidi uvnitř zatím přehlíží (plení a zapálí jako prázdný kostel) – vyjdou, až
+  kostel vyhoří (`roofBurnedDay` → `settleInside`); vykouření Úloha 7.
+- `test:slow` se nepouštěl – změna nesahá na pravidla vsi, krajinu ani kostru světa (zlaté otisky
+  beze změny); e2e až Úloha 14.
 
 ---
 
