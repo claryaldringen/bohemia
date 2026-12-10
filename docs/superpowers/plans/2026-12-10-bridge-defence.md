@@ -322,7 +322,7 @@ export function decideBridges(
 ): void;
 ```
 
-- [ ] **Step 1: Testy `alarm-bridge.test.ts`** (výprava A se skupinou s Útokem na dřevěný most vsi B, B varovaná, vojvoda B pryč – rozhoduje správce; svět s `reinforcementsOf`)
+- [x] **Step 1: Testy `alarm-bridge.test.ts`** (výprava A se skupinou s Útokem na dřevěný most vsi B, B varovaná, vojvoda B pryč – rozhoduje správce; svět s `reinforcementsOf`)
   - `hodnota a síla → obrana`: les za mostem, B má 6 ozbrojených mužů proti 3 sekáčům → jedno `out.adoptions` hráči B: lidé = ozbrojení muži doma, `then` `AdoptDefendBridge` na skupinu sekáčů, místo u branky dvorce, `adoptId` `bridge-defence:<A>:<B>:<most>`; `AlarmVillage.bridges` `{ defend: true }`.
   - `bez hodnoty`: les i posily na straně vsi → žádné předání, `defend: false`.
   - `slabší`: hodnota ano, síla < 1,5× sekáčů → `defend: false`; přesně 1,5× → obrana (`stewardDefends`).
@@ -332,11 +332,24 @@ export function decideBridges(
   - `ves utíká celá`: správce při varování poslal lidi do hradiště → doma nikdo ozbrojený → bez předání.
   - `jednou`: další takty ani výprava po kouscích (1 / 7 / 40 taktů) nedají druhé předání; dva mosty B → dvě rozhodnutí.
   - `kamenný most`, most už přeseknutý (`bridgeCuts[].fell`) → nic.
-- [ ] **Step 2: Test `step-journeys-bridge-defence.test.ts`** (worker – in-memory repozitáře jako `step-journeys-fight.test.ts`): kolo s výpravou A sekající most B → hráč B má novou výpravu se skupinou s Útokem na skupinu A (`deliverAdoptions`), ves B má ve schránce `defence-joined`; druhé kolo nic nezdvojí; ves s posilami z portu (zásilka Ochrany za mostem) brání i bez lesa.
-- [ ] **Step 3:** Testy – FAIL.
-- [ ] **Step 4:** `decideBridges` podle Rozhodnutí plánu 1–6: pro každou ves `v` ve varování (`warnTick ≤ tick`, ne `alarmEnded`) a každý dřevěný stojící most s Útokem skupin `s` bez záznamu v `v.bridges`: `deciderOf` ≠ `steward` → pokračovat; NPC nebo `owner.playerId` null → záznam `defend: false`; jinak `alarmChoices` (domov, volby, krajina), mřížka `gridOf`, `bridgeValue`, `stewardDefends`; obrana → `UnitAdoption` (vzor `forestAdoption`, lidé bez `foodKg`, `AdoptedPerson.defence` = `adoptId`). Volat v `journeyAlarmStep` hned po `decideAlarms`.
-- [ ] **Step 5:** Testy – PASS; `npm run test` – PASS.
-- [ ] **Step 6:** `docs/code/journey.md` (Útok skupiny na most – „Obrana“ přepsat: bez hráče rozhodne správce; sekce „Obrana mostu správcem“), `docs/code/war.md` (Varování – správce u mostu; Most ve válce); commit `feat(game): správce brání most s hodnotou od 1,5× síly`.
+- [x] **Step 2: Test `step-journeys-bridge-defence.test.ts`** (worker – in-memory repozitáře jako `step-journeys-fight.test.ts`): kolo s výpravou A sekající most B → hráč B má novou výpravu se skupinou s Útokem na skupinu A (`deliverAdoptions`), ves B má ve schránce `defence-joined`; druhé kolo nic nezdvojí; ves s posilami z portu (zásilka Ochrany za mostem) brání i bez lesa.
+- [x] **Step 3:** Testy – FAIL.
+- [x] **Step 4:** `decideBridges` podle Rozhodnutí plánu 1–6: pro každou ves `v` ve varování (`warnTick ≤ tick`, ne `alarmEnded`) a každý dřevěný stojící most s Útokem skupin `s` bez záznamu v `v.bridges`: `deciderOf` ≠ `steward` → pokračovat; NPC nebo `owner.playerId` null → záznam `defend: false`; jinak `alarmChoices` (domov, volby, krajina), mřížka `gridOf`, `bridgeValue`, `stewardDefends`; obrana → `UnitAdoption` (vzor `forestAdoption`, lidé bez `foodKg`, `AdoptedPerson.defence` = `adoptId`). Volat v `journeyAlarmStep` hned po `decideAlarms`.
+- [x] **Step 5:** Testy – PASS; `npm run test` – PASS.
+- [x] **Step 6:** `docs/code/journey.md` (Útok skupiny na most – „Obrana“ přepsat: bez hráče rozhodne správce; sekce „Obrana mostu správcem“), `docs/code/war.md` (Varování – správce u mostu; Most ve válce); commit `feat(game): správce brání most s hodnotou od 1,5× síly`.
+
+Hotovo (commit d657793e9). Odchylky: záznam rozhodnutí nese u obrany i poslané muže
+(`AlarmVillage.bridges[].people`) a `alarmTaken` je v den rozhodnutí počítá jako odvedené – ves
+se o nich dozví až z `defence-joined` výpravy svého hráče, do té doby by je útěk, posel, nájezd nebo
+rozhodnutí o druhém mostu téže vsi vzali podruhé (Review Focus 1; test „dva mosty“ – muži jen
+k prvnímu). Lidé vsi v boji nájezdu výpravy na tu ves na most nejdou (`raidDefenders` – obránci
+`d:<id>` boje). 'ask' z `deciderOf` zapíše dotaz na přítomnost (`askedTick`, jako `decideDomain`) –
+ves, za kterou správce rozhodl dřív, by se jinak hráče nikdy nezeptala. Kamenný, stržený či výpravou
+přeseknutý most a most bez živých sekáčů – nic se nezapíše. Ves bez dvorce (`villageManor` null) –
+`gate` null, most bez hodnoty. Test workeru: posily z portu dává přímo `reinforcementsOf` (políčko
+za mostem), ne zásilka Ochrany – `reinforcementOrigins` kryje Úloha 3; výpravu hráče vsi v testu
+založí napřed útěk ženy do lesa jednotkami (správce se brání), obránci do ní přijdou záměrem
+`adopt`.
 
 ---
 
