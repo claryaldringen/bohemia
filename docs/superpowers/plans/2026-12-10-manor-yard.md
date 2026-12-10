@@ -262,7 +262,11 @@ export function freeManorSite(landscape: Landscape, obstacles?: ObstacleLayer): 
 - Ves se správcem (ves syna) i výprava osadníků zakládá dvorec stejně; bez dvou volných políček správce ves nezaloží.
 - Starší vsi beze změny – dvůr dostanou, až dvorec přestaví.
 
-## Otázky pro Martina
+## Rozhodnuté otázky (návrh Clauda, 10. 12. 2026)
 
-1. **Ves založená od roku 800 – napřed zemnice, nebo rovnou srubový dvorec?** Příklad: syn odejde v roce 820 založit Lhotu, jeho rod už zná roubení. Dnes v `log-house.md` stojí (návrh Clauda) „ves založená od roku 800 staví dvorec rovnou nadzemní“. S dvorem od prvního dne to jde dvojím způsobem: (a) i Lhota si napřed postaví zemnici s plotem (78 čd, 21 stromů – pár dní a mají střechu) a srubový dvorec postaví, až zemnice doslouží (≈ 18 let); (b) Lhota staví hned srubový dvorec s plotem (450 + 18 čd, 54 stromů) – rodina syna týdny bydlí na staveništi. **Doporučení: (a)** – sedí na „I když to bude zemnice“ (Martin 10. 12. 2026) a plán ho tak staví; při (b) se změní jen typ první stavby v `foundedState` (`manorTypeOn`).
-2. **Kácení dřeva na plot dvora** (drobnost): plot stojí 18 čd a 14 klád jako polský plot opevnění. Stromy na klády se kácejí spolu se zemnicí jako dřevo obydlí – za strom ≈ 2 čd (+ za vzdálenost), tedy plot komplet ≈ 46 čd. U opevnění se počítá 1 čd za kládu (plot komplet 31,5 čd). **Doporučení: jako dřevo obydlí** – je to jedno staveniště a jeden plán dřeva; plán tak staví (Rozhodnutí plánu 4). Kdybys chtěl cenu přesně jako u opevnění, změní se jen výpočet `manorFence.cost` v Úloze 3.
+1. **Ves založená od roku 800 staví napřed zemnici s plotem** (možnost a) – zakladatelé mají za pár
+   dní střechu a dvůr; srubový dvorec postaví přestavbou uvnitř téhož plotu (Úloha 5). Opírá se
+   o Martinovo „I když to bude zemnice“ (10. 12. 2026). Věta v `log-house.md` „staví dvorec rovnou
+   nadzemní“ se v Úloze 1 nahradí.
+2. **Kácení dřeva na plot dvora jako dřevo obydlí** (≈ 2 čd za strom + vzdálenost) – jedno
+   staveniště a jeden plán dřeva (Rozhodnutí plánu 4).
