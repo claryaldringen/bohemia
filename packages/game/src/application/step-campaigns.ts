@@ -27,6 +27,7 @@ import {
   type CaravanPresence,
   type PartyPresence,
   type RaidTraceSpot,
+  type ReinforcementOrigin,
   type StrayHerd,
 } from '../domain/war';
 import type {
@@ -862,7 +863,9 @@ function partyWorld<T>(read: (cell: GridCell) => Promise<T[]>): {
 
 /** Odpovědi portu varování pro synchronní svět tažení a jejich dočtení, když na ně takt čeká. */
 interface AlarmWorld {
-  world: Required<Pick<CampaignWorld, 'alarmOf' | 'refugeHostsOf' | 'domainOf'>>;
+  world: Required<
+    Pick<CampaignWorld, 'alarmOf' | 'refugeHostsOf' | 'domainOf' | 'reinforcementsOf'>
+  >;
   /** Načte, na co se takt ptal a svět ještě neznal; true, když něco načetl. */
   load(): Promise<boolean>;
 }
@@ -881,7 +884,14 @@ function alarmWorld(
   const owners = new Map<string, AlarmOwner>();
   const hosts = new Map<string, VillageCell[]>();
   const domains = new Map<string, VillageCell[]>();
-  const asked = { owners: new Set<string>(), hosts: new Set<string>(), domains: new Set<string>() };
+  /** Odkud vsi čekají posily (`reinforcementsOf` – plán 2026-12-10-bridge-defence, Úloha 3). */
+  const reinforcements = new Map<string, ReinforcementOrigin[]>();
+  const asked = {
+    owners: new Set<string>(),
+    hosts: new Set<string>(),
+    domains: new Set<string>(),
+    reinforcements: new Set<string>(),
+  };
   const lookup =
     <T>(known: Map<string, T>, want: Set<string>) =>
     (villageId: string): T | null => {
@@ -913,6 +923,10 @@ function alarmWorld(
       alarmOf: ownerOf,
       refugeHostsOf: lookup(hosts, asked.hosts),
       domainOf: lookup(domains, asked.domains),
+      // port bez posil – svět bez posil (nic nečeká)
+      reinforcementsOf: port.reinforcementsOf
+        ? lookup(reinforcements, asked.reinforcements)
+        : () => [],
     },
     load: async () => {
       // vlastník a kandidáti hradišť každý zvlášť: vlastníka se takt ptá u každé nevarované vsi
@@ -924,7 +938,9 @@ function alarmWorld(
       });
       const b = await fill(hosts, asked.hosts, (id) => port.refugeHostsOf(id));
       const c = await fill(domains, asked.domains, (id) => port.domainOf(id));
-      return a || b || c;
+      const read = port.reinforcementsOf?.bind(port);
+      const d = read ? await fill(reinforcements, asked.reinforcements, read) : false;
+      return a || b || c || d;
     },
   };
 }

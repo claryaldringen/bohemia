@@ -2293,6 +2293,14 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   dřív – Vyjít). NPC ves a tažení po staru (skupina uprchlíků).
 - **Nájezd** – `raidHostOf` nese `alarm` výpravy: boj u vsi ví o varování (`warned`), kdo dnes
   odešel (posel, uprchlíci), v boji nestojí (`alarmTaken`).
+- **Posily** (plán 2026-12-10-bridge-defence – Úloha 3, Rozhodnutí plánu 3) – fakt světa
+  `CampaignWorld.reinforcementsOf(ves)`: odkud ves čeká posily (`ReinforcementOrigin` – políčko,
+  skupina na mapě vsi i bod) pro hodnotu mostu (`bridgeValue`). Načte se líně jako
+  `refugeHostsOf`: `alarmWorld` (`step-campaigns.ts`) vrátí nenačtené null (takt čeká –
+  `MissingData`) a `load` je přečte přes `AlarmOwnerPort.reinforcementsOf`; port bez posil – prázdný
+  seznam. Worker skládá port varování `createAlarmOwners(db)` s `reinforcementOrigins`
+  (`application/reinforcements.ts` – war.md, Průchod, svolání a ochrana – Odkud ves čeká posily)
+  ke dni hodin světa. Testy `alarm-world.test.ts` (posily ve světě varování).
 - **Záměry obránce** – příkaz `{ kind: 'alarm', alarm: JourneyAlarmBody }` (`alarm-messenger`,
   `alarm-flee`, `alarm-domain`, `alarm-presence`); `stepJourney` ho jako jediný přijme od cizího
   hráče (`accepted`), `journeyAlarmIntent` → `applyDefenderAlarm` (`alarm-steward.ts` – společné

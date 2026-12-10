@@ -2238,6 +2238,16 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   pohřbu (muž rodu – nástupnictví jako `line-man-fell`), ranění `wound`, zajatí `markCaptive` s
   klíčem `guardPrisonerKey` (`<tažení>:<ves>:<osoba>` – číslo osoby by se mohlo potkat s lidmi
   napadené vsi); vězeň u útočníka `guardPrisoner`. Kronika útočníka počítá i hosty.
+- **Odkud ves čeká posily** (plán 2026-12-10-bridge-defence – Úloha 3, Rozhodnutí plánu 3 – hodnota
+  mostu) – `reinforcementOrigins(deps, { villageId, today })` (`application/reinforcements.ts`):
+  Svolání do vsi od rodu držitele vsi a od vazalů svolaných do téže vsi (svolání vazala vazala –
+  `listFor` po vazalstvích, `summonsTo`) – otevřené nebo nesené: políčko sídla vazala (`seatOf`);
+  zodpovězené s `lead`: výpravy hráče, který dialog drží (vazal, u NPC vazala svolávající), hloučky
+  se svolanými, jejichž služba ještě nezačala (`serviceDays`) a jdou na mapu vsi (`goal`) – místo
+  hloučku, na mapě vsi i bod. Poslaní muži služby a Ochrany (`sendMen` nedělá řádek `shipment`, jen
+  `guests-arrive`) na cestě – události `guests-arrive` ve schránce vsi po dnešku s hosty `service`
+  či `protection`: políčko vsi odesílatele; robota a uprchlíci ne. Seřazené podle políčka (x, y),
+  pak bodu, stejný původ jednou. Testy `reinforcements.test.ts`.
 - **NPC vazal na svolání** – `summonVassals` otevře dialog i NPC rodu (drží ho svolávající – u NPC
   pána hráč, jehož svolání předává; tělo stejné). Po doručení ho splní `stepSummons` →
   `answerNpcSummons`; svolání, které dorazilo hned, vrátí `npcDialogIds` a web je po zámku vsi

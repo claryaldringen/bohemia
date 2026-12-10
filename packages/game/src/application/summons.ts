@@ -382,7 +382,7 @@ async function summonFrom(deps: SummonsDeps, call: SummonsCall): Promise<SummonR
  * Ves rodu, kam dojde posel se svoláním (dvorec vojvody – `House.lord`); rod bez hlavy první ves
  * hráče, NPC rod první ves, kterou spravuje. Žádná – null.
  */
-async function seatOf(
+export async function seatOf(
   deps: Pick<SummonsDeps, 'settlements' | 'villages' | 'stewardships'>,
   house: House,
 ): Promise<string | null> {

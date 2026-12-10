@@ -23,6 +23,7 @@ import {
   cellsInNeed,
   convertCampaigns,
   loadVillage,
+  reinforcementOrigins,
   runWorldTasks,
   settlementLandscape,
   type ChristianityMemory,
@@ -315,6 +316,16 @@ async function main(): Promise<void> {
   // tažení: vlastní zámek (dva workery – tažení počítá jen jeden) a vsi bez paměti dávky
   const campaignLockPool = createLockPool(config.databaseUrl, CAMPAIGN_LOCK_POOL_SIZE);
   const campaignVillages = createVillageRepository(db, gameDeps.worldSeed);
+  // odkud do vsi míří svolaní a Ochrana od pána (docs/code/vassalage.md – Svolání)
+  const reinforcementDeps = {
+    dialogs: gameDeps.dialogs,
+    vassalages: gameDeps.vassalages,
+    houses: gameDeps.houses,
+    villages: gameDeps.villages,
+    settlements: gameDeps.settlements,
+    stewardships: gameDeps.stewardships,
+    journeys: gameDeps.journeys,
+  };
   const campaignDeps = {
     campaigns: createCampaignRepository(db),
     campaignLock: createCampaignLock(campaignLockPool),
@@ -342,8 +353,13 @@ async function main(): Promise<void> {
       vassalages: gameDeps.vassalages,
       passages: gameDeps.passages,
     }),
-    // kdo za varovanou ves rozhoduje, kandidáti hradišť a doména hradiště (war.md – Varování)
-    alarmOwners: createAlarmOwners(db),
+    // kdo za varovanou ves rozhoduje, kandidáti hradišť a doména hradiště (war.md – Varování) a odkud
+    // ves čeká posily – hodnota mostu (docs/code/journey.md – Varování vsí před skupinou)
+    alarmOwners: {
+      ...createAlarmOwners(db),
+      reinforcementsOf: (villageId: string) =>
+        reinforcementOrigins(reinforcementDeps, { villageId, today: dayOfAt(new Date()) }),
+    },
     // přítomnost hráčů u hry – odpověď varované vsi s vojvodou doma (war.md – Hráč ve vsi a mimo ni)
     presence: createPresenceRepository(db),
     // poslední spočtený stav tažení napříč koly (docs/code/worker.md – Výkon – Tažení)

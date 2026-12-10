@@ -7,6 +7,7 @@ import type {
   CampaignVillage,
   IntentBody,
   JourneyState,
+  ReinforcementOrigin,
 } from '../domain/war';
 import {
   campaignFinished,
@@ -177,6 +178,11 @@ export interface AlarmOwnerPort {
    * ne; od nejbližší (shoda – menší id).
    */
   domainOf(villageId: string): Promise<VillageCell[]>;
+  /**
+   * Odkud do vsi míří posily (plán 2026-12-10-bridge-defence – Rozhodnutí plánu 3;
+   * `reinforcementOrigins`). Chybí – svět bez posil (most hodnotu posil nemá).
+   */
+  reinforcementsOf?(villageId: string): Promise<ReinforcementOrigin[]>;
 }
 
 /**

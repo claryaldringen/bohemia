@@ -13,11 +13,18 @@ import {
   type CampaignMap,
   type CampaignState,
   type CampaignWorld,
+  type ReinforcementOrigin,
 } from '../../domain/war';
 import { land, palisade } from '../../domain/war/__tests__/battle-fixtures';
 import { campaign, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
 import type { AlarmOwnerPort, CampaignCells, VillageCell } from '../campaigns';
-import { newCampaignMemory, stepCampaigns, type StepCampaignsDeps } from '../step-campaigns';
+import {
+  computeWithLoads,
+  newCampaignMemory,
+  stepCampaigns,
+  type LoadedStep,
+  type StepCampaignsDeps,
+} from '../step-campaigns';
 import { InMemoryCampaignLock, InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemoryPresence } from './in-memory-presence';
@@ -470,5 +477,50 @@ describe('vlastníci vsí v kole smyčky (závěrečná recenze D1)', () => {
     }
     expect((await campaigns.checkpoint('c1'))!.state.tick).toBe(start.tick + 80);
     expect(alarms.asks.filter((a) => a === 'owner:a')).toEqual([]);
+  });
+});
+
+describe('posily ve světě varování (plán 2026-12-10-bridge-defence – Úloha 3)', () => {
+  /** Krok, který se ptá na posily vsi A – nenačtené čekají (`MissingData`). */
+  const asking =
+    (seen: (readonly ReinforcementOrigin[] | null)[]) =>
+    (s: CampaignState, w: CampaignWorld): LoadedStep<CampaignState> => {
+      const origins = w.reinforcementsOf!('a');
+      seen.push(origins);
+      return {
+        state: s,
+        villageEvents: [],
+        notices: [],
+        waiting: origins === null ? { cells: [], villageIds: [] } : null,
+      };
+    };
+
+  it('nenačtené posily – takt čeká, načtou se přes port a podruhé jsou známé', async () => {
+    const origins: ReinforcementOrigin[] = [
+      { cell: { ...C } },
+      { cell: { ...A }, pos: { x: 30, z: -10 } },
+    ];
+    const alarms = port();
+    const { deps } = setup({
+      ...alarms,
+      reinforcementsOf: (id) => {
+        alarms.asks.push(`reinforcements:${id}`);
+        return Promise.resolve(id === 'a' ? origins : []);
+      },
+    });
+    const seen: (readonly ReinforcementOrigin[] | null)[] = [];
+    await computeWithLoads(deps, passing(), asking(seen));
+    expect(seen).toEqual([null, origins]);
+    expect(alarms.asks).toEqual(['reinforcements:a']);
+  });
+
+  it('port bez posil – svět bez posil (prázdný seznam), nic nečeká', async () => {
+    const alarms = port();
+    const { deps } = setup(alarms);
+    const seen: (readonly ReinforcementOrigin[] | null)[] = [];
+    const step = await computeWithLoads(deps, passing(), asking(seen));
+    expect(seen).toEqual([[]]);
+    expect(step.waiting).toBeNull();
+    expect(alarms.asks).toEqual([]);
   });
 });

@@ -623,6 +623,12 @@ export interface CampaignWorld {
    */
   domainOf?(villageId: string): { villageId: string; cell: GridCell }[] | null;
   /**
+   * Odkud ves čeká posily – svolaní vazalové a Ochrana od pána na cestě (plán
+   * 2026-12-10-bridge-defence – Rozhodnutí plánu 3; hodnota mostu – `bridgeValue`). `null` = svět je
+   * ještě nenačetl (takt čeká – `MissingData`); port bez posil – prázdný seznam.
+   */
+  reinforcementsOf?(villageId: string): readonly ReinforcementOrigin[] | null;
+  /**
    * Jméno vsi (kronika a upozornění – „Lidé odešli do hradiště {jméno}.“; Úloha 8). Svět ho zná
    * s načteným stavem vsi; neví-li, null – text bez jména.
    */
