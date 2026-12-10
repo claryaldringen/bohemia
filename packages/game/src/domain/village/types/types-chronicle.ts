@@ -112,6 +112,11 @@ export interface RaidLoot {
    * Úloha 3). Chybí – žádné (starší kořist a nájezd bez plenění).
    */
   wineL?: number;
+  /**
+   * Vosk (kg) – svíčky z vypleněného kostela (plán 2026-12-10-church-attack – Rozhodnutí plánu 10):
+   * nejí se, doma přibude do zásoby vosku. Chybí – žádný.
+   */
+  waxKg?: number;
   livestock: Record<HerdSpecies, number>;
   /**
    * Zboží z přepadené karavany kupců (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14):
@@ -1009,6 +1014,17 @@ export type ChronicleEvent = { day: number } & (
    * sečte – `mergeHousePlunders`).
    */
   | { kind: 'house-plundered'; dwellingId: number; food: HouseStock }
+  /**
+   * Nepřítel vyplenil kostel `churchId` (groups.md – řádky 55–56; plán 2026-12-10-church-attack –
+   * Rozhodnutí plánu 2; `applyChurchPlunder`): kolik svíček (kg vosku) a vína (l) ves ztratila.
+   */
+  | { kind: 'church-plundered'; churchId: number; waxKg: number; wineL: number }
+  /**
+   * Nepřítel zapálil kostel `churchId` (groups.md – řádky 34 a 55; plán 2026-12-10-church-attack –
+   * Rozhodnutí plánu 9; `igniteChurch`): střecha shořela a zřítila se, s ní svíčky (kg vosku) a víno
+   * (l) kostela; chybí = nic. Domy, na které oheň přeskočil, zapíše požár téhož dne (`fire`).
+   */
+  | { kind: 'church-burned'; churchId: number; lostWaxKg?: number; lostWineL?: number }
   /**
    * Kroupy (disasters.md – Kroupy): pruh potloukl nesklizené díly `partIds` a střechy staveb
    * `dwellingIds`; `meadowShare` = podíl sena nesečené louky, který ubyl, `appleShare` = podíl

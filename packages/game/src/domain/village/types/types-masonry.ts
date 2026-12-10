@@ -145,4 +145,10 @@ export interface Church {
   readonly priestArrivalDay?: number;
   /** Hroby na hřbitůvku (nejstarší první); hrob starší než `CHURCH.graveReuseYears` se uvolní. */
   readonly graves?: readonly ChurchGrave[];
+  /**
+   * Den, kdy shořela a zřítila se střecha (zapálil ji nepřítel – událost `church-fire`; plán
+   * 2026-12-10-church-attack, Rozhodnutí plánu 9, Otázka 5 – návrh Clauda 10. 12. 2026): zdi stojí,
+   * kněz zůstává, ale kostel neslouží (`churchServes`). Chybí = kostel má střechu.
+   */
+  readonly roofBurnedDay?: number;
 }

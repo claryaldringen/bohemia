@@ -366,6 +366,33 @@ day, dwellingId, left)`: zapíše `disasters.arson` (`{ day, dwellingIds, left? 
   Dopad, hašení a lidé jako u náhodného požáru; zápis kroniky `fire` má `arson: true`. Záznam
   staršího dne `fireDay` smaže.
 
+### Požár kostela (groups.md – Rozhodnutí Martina 34 a 55–56)
+
+Plán 2026-12-10-church-attack – Úloha 3 (Rozhodnutí plánu 2 a 9, Otázky 1 a 5 – návrh Clauda 10. 12. 2026); `disasters/church-fire.ts`. Ves vidí jen události schránky (`inbox.ts`); náhodný
+požár kostel nebere.
+
+- **Vyplenění** – `church-plunder` (`{ journeyId, churchId, waxKg, wineL }` – `ChurchPlunder`) →
+  `applyChurchPlunder`: vosk ubude z `wares.waxKg`, víno z `wineL`, nejvýš co ves má; kronika
+  `church-plundered` (co opravdu ubylo – „Nepřítel vyplenil kostel.“), nic – žádný zápis.
+- **Zapálení** – `church-fire` (`{ journeyId, churchId, left? }`) → `igniteChurch(state, day,
+churchId, left)`: střecha se zřítí vždy (`Church.roofBurnedDay` = den; hašení chrání jen domy),
+  svíčky a víno kostela (`churchStock` před zřícením; s `left` – kostel napřed vyplenili – jen
+  zbytek, nejvýš co ves má) ubudou ze zásob vsi; kronika `church-burned` s `lostWaxKg`,
+  `lostWineL` (jen nad 0) – „Nepřítel zapálil kostel.“, upozornění „Nepřítel zapálil kostel“
+  (druh `arson`). Kostel, který nestojí nebo už vyhořel, nehoří – idempotentní pro týž den
+  a kostel. Kostel bez střechy neslouží (village-masonry.md – Kostel bez střechy).
+- **Přeskok na domy** – `spreadFrom(state, day, footprint, seed)` (`fire.ts`): každé obydlí zkusí
+  jednou podle vzdálenosti obrysu domu od obrysů kostela (`churchFootprintWorld`) jako od hořícího
+  domu (`jumpChance` – do 6 m 70 %, do 12 m 40 %); los `fire-spread:<den>:<obydlí>` ze seedu
+  `church-fire:<kostel>`. Zeleň na spojnici ani hašení přeskok z kostela nemění (schránka nemá
+  vrstvu překážek). Zasažená obydlí dostanou `igniteDwelling` (bez `left`) – `fireDay` téhož dne
+  je spálí jako zapálená nepřítelem: další šíření, hašení a zásoby domu jako dnes, kronika `fire`
+  s `arson`.
+- **Testy** – `disasters/__tests__/church-fire.test.ts`: vyplenění (nejvýš co ves má), zapálení
+  (střecha, svíčky a víno kostela, se zbytkem `left`, idempotence, kostel nestojí či vyhořel),
+  pásma přeskoku, dům hoří týž den, kostel bez střechy neslouží (pokrytí, svíčky, přijímání,
+  pohřeb, kněz), vosk z kořisti doma (`RaidLoot.waxKg` → `addGood('wax')` v `applyCampaignReturn`).
+
 ## Hašení řetězem (P8)
 
 `firefighting.ts`, čísla `FIRE.firefighting` (`spreadCut` 0,7, `damageShare` 0,5, `handoverM` 2,5).

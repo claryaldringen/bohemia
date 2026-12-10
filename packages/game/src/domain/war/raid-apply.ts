@@ -138,6 +138,9 @@ export function sumLoot(a: RaidLoot, b: RaidLoot): RaidLoot {
   // víno jen, když v některé je (kořist bez vína zůstane bez něj)
   const wineL = (a.wineL ?? 0) + (b.wineL ?? 0);
   if (wineL > 0) out.wineL = wineL;
+  // vosk z kostela jen, když v některé je
+  const waxKg = (a.waxKg ?? 0) + (b.waxKg ?? 0);
+  if (waxKg > 0) out.waxKg = waxKg;
   for (const sp of SPECIES) out.livestock[sp] = a.livestock[sp] + b.livestock[sp];
   return out;
 }
@@ -674,6 +677,8 @@ function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   if (loot.meatKg > 0) state.meatKg = (state.meatKg ?? 0) + loot.meatKg;
   if (loot.cheeseKg > 0) state.cheeseKg = (state.cheeseKg ?? 0) + loot.cheeseKg;
   if ((loot.wineL ?? 0) > 0) state.wineL = (state.wineL ?? 0) + loot.wineL!;
+  // svíčky z vypleněného kostela do zásoby vosku (plán 2026-12-10-church-attack – Rozhodnutí 10)
+  if ((loot.waxKg ?? 0) > 0) addGood(state, 'wax', loot.waxKg!, day);
   // zboží karavany kupců (Úloha B14) jako koupené – vozy nové, voli do ohrad, mince do měšce vsi
   for (const [good, amount] of Object.entries(loot.goods ?? {}) as [TradeGood, number][]) {
     if (amount > 0 && !isPeopleGood(good)) addGood(state, good, amount, day);

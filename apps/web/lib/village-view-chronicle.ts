@@ -1972,6 +1972,11 @@ export function chronicleText(
     // útok na dům – vyplenění (groups.md – řádky 59 a 64)
     case 'house-plundered':
       return 'Nepřítel vyplenil dům.';
+    // útok na kostel – vyplenění a zapálení střechy (groups.md – řádky 34 a 55–56)
+    case 'church-plundered':
+      return 'Nepřítel vyplenil kostel.';
+    case 'church-burned':
+      return 'Nepřítel zapálil kostel.';
     case 'flood':
       return floodText(event);
     case 'bridge-lost':

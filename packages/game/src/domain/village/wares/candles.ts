@@ -6,6 +6,7 @@
 // vosk nad roční potřebu kostelů, bez něj nic nechybí; kostel bez svíček neslouží
 // (`churchCandlesLit`). Vesničané svítí lojem a loučemi – vosk nepálí.
 import { TOTAL_GAME_DAYS, dateOfDayIndex, monthLength } from '../../calendar';
+import { churchServes } from '../buildings/church-roof';
 import { villageManorId } from '../people/manor';
 import { CANDLES } from '../rules/rules-wares';
 import type { Church, VillageState } from '../types';
@@ -44,17 +45,20 @@ type CandleState = Pick<
 /** Kostely, vosk a lidé – kostely mají svíčky (`churchCandlesLit`). */
 type ChurchCandleState = Pick<VillageState, 'churches' | 'people' | 'wares'>;
 
-/** Kostel s živým knězem pálí svíčky – bez kněze se mše nekoná (jako přijímání – `wine-need.ts`). */
-function hasPriest(church: Church, state: Pick<VillageState, 'people'>): boolean {
-  return church.priestId !== undefined && state.people.some((p) => p.id === church.priestId);
+/** Roční svíčky kostela (kg vosku): kostel `churchKgPerYear`, bazilika `basilicaKgPerYear`. */
+export function churchCandleKgPerYear(church: Pick<Church, 'type'>): number {
+  return church.type === 'basilica' ? CANDLES.basilicaKgPerYear : CANDLES.churchKgPerYear;
 }
 
-/** Roční potřeba vosku kostelů s knězem (kg): kostel `churchKgPerYear`, bazilika `basilicaKgPerYear`. */
+/**
+ * Roční potřeba vosku kostelů, které slouží (kg – `churchServes`): kostel s živým knězem a se
+ * střechou pálí svíčky – bez kněze se mše nekoná (jako přijímání – `wine-need.ts`), vyhořelý
+ * kostel neslouží (plán 2026-12-10-church-attack – Otázka 5, návrh Clauda 10. 12. 2026).
+ */
 function churchWaxKgPerYear(state: Pick<VillageState, 'churches' | 'people'>): number {
   let kg = 0;
   for (const church of state.churches ?? []) {
-    if (!hasPriest(church, state)) continue;
-    kg += church.type === 'basilica' ? CANDLES.basilicaKgPerYear : CANDLES.churchKgPerYear;
+    if (churchServes(church, state)) kg += churchCandleKgPerYear(church);
   }
   return kg;
 }

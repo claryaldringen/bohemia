@@ -4,6 +4,7 @@ import { reservedSeedKg } from '../fields/seed';
 import { villageCheeseKg } from '../livestock/dairy';
 import { foodNeedPerDay } from '../people/people';
 import type { VillageState } from '../types';
+import { churchWineShare } from './church-stores';
 import type { Eaten } from './diet';
 import { tierMealOn } from './tier-meal-on';
 
@@ -13,7 +14,9 @@ import { tierMealOn } from './tier-meal-on';
 // z nich drží díl podle toho, co z té potraviny dnes snědí jeho obyvatelé – po vrstvách stravy
 // (`tierMeal`: rod vojvody, mistři huti, řemeslníci, ostatní), člověk vrstvy podíl vrstvy rovným
 // dílem. Dvorec s rodem tak má většinu masa, sýra a vína, chalupy hlavně obilí. Jámy, stohy, dílny
-// a dobytek nejsou zásoby domu. Požár i plenění berou zásoby domu odsud.
+// a dobytek nejsou zásoby domu. Požár i plenění berou zásoby domu odsud. Víno přijímání je
+// v kostele (`churchWineShare` – plán 2026-12-10-church-attack, Otázka 1): domy mají víno bez dílu
+// kostelů – domům ho shoří i vyplení o ten díl méně, i při náhodném požáru.
 
 /** Potraviny domu: zrno mimo jámy, luštěniny, maso, sýr (kg) a víno (l). */
 export type HouseFood = 'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg' | 'wineL';
@@ -35,7 +38,8 @@ function eatenOf(eaten: Eaten, food: HouseFood): number {
 }
 
 /**
- * Podíl každého obydlí na každé potravině (0–1, součet přes obydlí 1) ke dni `day`: co z potraviny
+ * Podíl každého obydlí na každé potravině (0–1, součet přes obydlí 1, u vína 1 − díl kostelů
+ * `churchWineShare`) ke dni `day`: co z potraviny
  * snědí obyvatelé domu (`Person.dwellingId`) ÷ co snědí obyvatelé všech domů. Vrstva sní své
  * (`tierMealOn` – totéž jídlo jako panel jídla), člověk vrstvy díl 1 ÷ počet obyvatel domů ve
  * vrstvě. Potravinu, kterou dnes nikdo z obyvatel domů nejí (šetřený sýr, víno bez pijáků), mají
@@ -57,6 +61,8 @@ export function houseShares(state: VillageState, day: number): Map<number, House
   for (const p of residents) inTier.set(tierOf(p.id), (inTier.get(tierOf(p.id)) ?? 0) + 1);
   const needs = residents.map((p) => Math.max(0, foodNeedPerDay(p, day)));
   const needTotal = needs.reduce((sum, need) => sum + need, 0);
+  // víno přijímání drží kostely – domům zbude zbytek (bez sloužícího kostela celé)
+  const houseWine = 1 - churchWineShare(state, day);
   for (const food of HOUSE_FOODS) {
     // díl každého obyvatele – po vrstvách, jinak podle potřeby jídla, jinak rovným dílem
     const eaten = residents.map((p) => {
@@ -66,8 +72,9 @@ export function houseShares(state: VillageState, day: number): Map<number, House
     const eatenTotal = eaten.reduce((sum, kg) => sum + kg, 0);
     const parts = eatenTotal > 0 ? eaten : needTotal > 0 ? needs : residents.map(() => 1);
     const total = eatenTotal > 0 ? eatenTotal : needTotal > 0 ? needTotal : residents.length;
+    const scale = food === 'wineL' ? houseWine : 1;
     residents.forEach((p, i) => {
-      shares.get(p.dwellingId)![food] += parts[i]! / total;
+      shares.get(p.dwellingId)![food] += (parts[i]! / total) * scale;
     });
   }
   return shares;

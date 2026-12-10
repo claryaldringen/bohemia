@@ -1,6 +1,7 @@
 // Roční potřeba vína vsi pro trh (wine.md – Obchod; Rozhodnutí plánu, bod 8): příděly dnešních lidí
 // na rok a přijímání v kostelech s knězem. Čisté funkce, stav nemění. Nabídka na trhu je zásoba
 // nad touto potřebou, shánění jen chybějící víno na rok přijímání.
+import { churchServes } from '../buildings/church-roof';
 import { isSlave } from '../people/slaves';
 import { ageGroup } from '../people/people';
 import { lordFamily } from '../people/lord';
@@ -10,14 +11,16 @@ import type { VillageState } from '../types';
 /** Dní v roce pro roční příděl (jako `DAYS_PER_YEAR` u kostela). */
 const DAYS_PER_YEAR = 365.25;
 
-/** Kostely ve vsi s živým knězem (každý chce na přijímání `WINE.communionLPerYear`). */
+/**
+ * Kostely ve vsi, které slouží – s živým knězem a se střechou (`churchServes`; vyhořelý kostel
+ * neslouží – plán 2026-12-10-church-attack, Otázka 5); každý chce na přijímání
+ * `WINE.communionLPerYear`.
+ */
 function communionChurches(state: Pick<VillageState, 'churches' | 'people'>): number {
-  return (state.churches ?? []).filter(
-    (c) => c.priestId !== undefined && state.people.some((p) => p.id === c.priestId),
-  ).length;
+  return (state.churches ?? []).filter((c) => churchServes(c, state)).length;
 }
 
-/** Víno na rok přijímání (l): kostely s knězem × `communionLPerYear`; bez kostela 0. */
+/** Víno na rok přijímání (l): sloužící kostely × `communionLPerYear`; bez kostela 0. */
 export function communionNeedL(state: Pick<VillageState, 'churches' | 'people'>): number {
   return communionChurches(state) * WINE.communionLPerYear;
 }

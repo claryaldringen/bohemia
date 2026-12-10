@@ -515,6 +515,8 @@ const CHRONICLE_NOTICES: Partial<
   // požár založil nepřítel (groups.md – 31–35); náhodný požár bez upozornění
   fire: (entry) =>
     entry.arson ? { kind: 'arson', tone: 'warn', text: 'Nepřítel zapálil dům' } : null,
+  // kostel zapálil nepřítel (groups.md – řádky 34 a 55)
+  'church-burned': () => ({ kind: 'arson', tone: 'warn', text: 'Nepřítel zapálil kostel' }),
   slaughter: (entry) => ({
     kind: 'slaughter',
     tone: 'info',

@@ -197,14 +197,15 @@ Kostel s knězem dává křesťanům štěstí, zrychluje obrácení a má hřbi
 ([churches.md](../design/churches.md) – Co kostel dává). Vše v `domain/village/people/church-life.ts`;
 ves bez `VillageState.churches` se nemění (zlatý otisk beze změny).
 
-- `churchCoverage(state)` – `{ coverage, decorated }`: kostely s živým knězem (`Church.priestId`),
+- `churchCoverage(state)` – `{ coverage, decorated }`: kostely, které slouží (`churchServes` – živý
+  kněz `Church.priestId` a střecha, níž Kostel bez střechy),
   kapacity (`churchCapacity`) ÷ `state.people.length`, nejvýš 1; `decorated` jen z kostelů
   s `decoratedDay` – kapacita kostelů s knězem (panel kostela, stavba dalšího kostela NPC).
   **Kostel slouží jen s knězem a svíčkami** (churches.md – Co kostel dává; Martin 7. 12. 2026: „Bez
   svící se nedá provozovat kostel“): `servingCoverage(state, day)` = `churchCoverage`, když
   `churchCandlesLit(state, day)` (`wares/candles.ts` – village-livestock.md, Svíčky), jinak 0.
   `churchHappiness(state, day)` = `CHURCH.happinessPerCoverage × coverage +
-  decorHappinessPerCoverage × decorated` ze `servingCoverage` (jde do `HappinessFactors.church`
+decorHappinessPerCoverage × decorated` ze `servingCoverage` (jde do `HappinessFactors.church`
   v `faithFactors(state, day)`, `happiness.ts`, jen pro křesťany přes `christianShare`).
   `conversionBase(state, day)` = `CHURCH.conversion.base + perCoverage × coverage` ze
   `servingCoverage` (`conversionDay`, `conversion.ts`).
@@ -212,11 +213,42 @@ ves bez `VillageState.churches` se nemění (zlatý otisk beze změny).
   `Church.priestArrivalDay` = `finishedDay + priestAfterDays` (0, hned); mrtvý kněz (`priestId`
   není mezi lidmi) → `priestId` zmizí a nový přijde za `newPriestAfterDays` (60). V den příchodu
   `settleArrival` (`lodge.ts`, exportovaná) usadí osobu s `priest: true`, id se zapíše do
-  `Church.priestId`; bez obydlí čeká dál. Los `priest:<kostel>:<den příchodu>`. Kněz se nežení
+  `Church.priestId`; bez obydlí čeká dál. Do vyhořelého kostela (`churchRoofed`) nový kněz
+  nepřijde, kněz, který v něm je, zůstává. Los `priest:<kostel>:<den příchodu>`. Kněz se nežení
   (`isSingle` v `marriage.ts`) a nepracuje (`isLodgeIdle`).
 - `buryAtChurch(state, day, person)` (volá ho `bury` v `cemetery.ts` pro křesťany): bez svíček
   (`churchCandlesLit`) nic; jinak nejbližší kostel
-  (od domu zemřelého) s knězem a volným hrobem (`churchyardGraves` − hroby) → `Church.graves`;
+  (od domu zemřelého), který slouží (`churchServes` – s knězem a se střechou), s volným hrobem (`churchyardGraves` − hroby) → `Church.graves`;
   hroby starší než `CHURCH.graveReuseYears` (30 let) se přitom uvolní (zahodí ze seznamu). Jinak
   `bury` pokračuje po staru (starý hřbitov kostrově). Pozice hrobu ve scéně dopočítá web z indexu
   v `graves`.
+
+### Kostel bez střechy
+
+Plán 2026-12-10-church-attack – Úloha 3 (Otázka 5, návrh Clauda 10. 12. 2026): zdi jsou z kamene,
+střecha shoří a zřítí se. `Church.roofBurnedDay` (den požáru – `igniteChurch`, village-disasters.md
+– Požár kostela); chybí = střecha je. `buildings/church-roof.ts`: `churchRoofed(church)` a
+`churchServes(church, state)` = střecha a živý kněz. Kostel bez střechy stojí (scéna, hřbitůvek,
+pozemek), ale **neslouží**: `churchCoverage` ho nepočítá (štěstí, obrácení, panel kostela, stavba
+dalšího kostela NPC), nepálí svíčky (`churchWaxKgPerYear` – `wares/candles.ts`), nechce víno na
+přijímání (`communionChurches` – `trade/wine-need.ts`, tedy ani `communionTodayL`) a nepohřbívá
+(`buryAtChurch` – pohřeb po staru na starém hřbitově). Kněz zůstává ve vsi, nový do vyhořelého
+kostela nepřijde. Opravu střechy přidá Úloha 13 plánu; do té doby NPC rod při pokrytí pod
+`CHURCH.npc.coverageBelow` začne stavět další kostel jako dosud.
+
+### Svíčky a víno v kostele
+
+`core/church-stores.ts` (plán 2026-12-10-church-attack – Otázka 1, návrh Clauda 10. 12. 2026:
+jako zásoby domu podle toho, kdo co spotřebuje). Zásoba vosku (`wares.waxKg`) a vína (`wineL`)
+je jedno číslo vsi; kostel z ní drží díl podle roční spotřeby:
+
+- `churchStock(state, day, churchId)` – `{ waxKg, wineL }`: vosk × svíčky kostela
+  (`churchCandleKgPerYear` – kostel 2 kg, bazilika 4 kg) ÷ všechny svíčky vsi (`waxNeedKg` –
+  sloužící kostely a obydlený dvorec); víno × `WINE.communionLPerYear` ÷ (`communionNeedL` +
+  `drinkingNeedL`). Kostel, který neslouží, nic.
+- `churchWineShare(state, day)` – podíl vína ve všech kostelech (`communionNeedL` ÷ (přijímání +
+  pití); bez sloužícího kostela 0). `houseShares` (village-core.md – zásoby domu) dá domům víno
+  × (1 − `churchWineShare`), takže víno kostelů a domů je víno vsi a domům ho shoří i vyplení
+  o díl kostelů méně – i při náhodném požáru. Ves bez sloužícího kostela beze změny.
+- Testy – `core/__tests__/church-stores.test.ts` (svíčky podle spotřeby, víno podle přijímání,
+  součet 1, kostel bez kněze či bez střechy nic).

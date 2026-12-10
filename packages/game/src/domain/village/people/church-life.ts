@@ -2,6 +2,7 @@
 // kroky dne; ves bez kostelů (`state.churches` chybí) nezmění nic.
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { churchCapacity, churchyardGraves } from '../buildings/church-geometry';
+import { churchRoofed, churchServes } from '../buildings/church-roof';
 import { CHURCH } from '../rules';
 import type { Church, Person, VillageState } from '../types';
 import { churchCandlesLit } from '../wares/candles';
@@ -16,8 +17,9 @@ export interface ChurchCoverage {
 }
 
 /**
- * Pokrytí vsi (churches.md – Co kostel dává): jen kostely s živým knězem; kapacity se sčítají,
- * dělí počtem lidí ve vsi a oříznou na 1. Bez kostelů nebo bez lidí 0.
+ * Pokrytí vsi (churches.md – Co kostel dává): jen kostely, které slouží – s živým knězem a se
+ * střechou (`churchServes`; vyhořelý kostel neslouží – plán 2026-12-10-church-attack, Otázka 5);
+ * kapacity se sčítají, dělí počtem lidí ve vsi a oříznou na 1. Bez kostelů nebo bez lidí 0.
  */
 export function churchCoverage(state: Pick<VillageState, 'churches' | 'people'>): ChurchCoverage {
   const churches = state.churches;
@@ -28,7 +30,7 @@ export function churchCoverage(state: Pick<VillageState, 'churches' | 'people'>)
   let all = 0;
   let decorated = 0;
   for (const c of churches) {
-    if (c.priestId === undefined || !state.people.some((p) => p.id === c.priestId)) continue;
+    if (!churchServes(c, state)) continue;
     const capacity = churchCapacity(c.type, c.dims);
     all += capacity;
     if (c.decoratedDay !== undefined) decorated += capacity;
@@ -77,7 +79,9 @@ function replaceChurch(state: VillageState, id: number, change: Partial<Church>)
  * `CHURCH.newPriestAfterDays`; kostel bez kněze a bez dne příchodu ho dostane na `finishedDay +
  * priestAfterDays` (hned). V den příchodu se kněz usadí (`settleArrival`, bez obydlí čeká dál)
  * a zapíše do `Church.priestId`. Příchod nezávisí na huti – den nese kostel (návrh Clauda: huť
- * mohla odejít). Los ze seedu vsi, kostela a dne – nezávisí na kouscích dopočtu.
+ * mohla odejít). Los ze seedu vsi, kostela a dne – nezávisí na kouscích dopočtu. Do vyhořelého
+ * kostela (`churchRoofed`) nový kněz nepřijde, kněz, který v něm je, zůstává (plán
+ * 2026-12-10-church-attack – Otázka 5, návrh Clauda 10. 12. 2026).
  */
 export function priestDay(state: VillageState, day: number): void {
   const churches = state.churches;
@@ -91,6 +95,8 @@ export function priestDay(state: VillageState, day: number): void {
       state.churches = state.churches!.map((k) => (k.id === c.id ? c : k));
     }
     if (c.priestId !== undefined) continue;
+    // do vyhořelého kostela nový kněz nepřijde – přijde, až bude zase střecha
+    if (!churchRoofed(c)) continue;
     if (c.priestArrivalDay === undefined) {
       replaceChurch(state, c.id, { priestArrivalDay: c.finishedDay + CHURCH.priestAfterDays });
       c = state.churches!.find((k) => k.id === c.id)!;
@@ -113,7 +119,8 @@ function distance(a: { x: number; z: number }, b: { x: number; z: number }): num
 }
 
 /**
- * Pohřeb křesťana na hřbitůvku (mutuje): nejbližší kostel s knězem a volným hrobem (podle domu
+ * Pohřeb křesťana na hřbitůvku (mutuje): nejbližší sloužící kostel (`churchServes` – s knězem a se
+ * střechou) s volným hrobem (podle domu
  * zemřelého; při shodě nižší id); kostely bez svíček (`churchCandlesLit`) nepohřbívají. Hroby starší než `CHURCH.graveReuseYears` se uvolní (odstraní
  * ze seznamu). Vrací `true`, když byl pohřben; jinak se nic nezapíše a platí starý hřbitov.
  */
@@ -123,11 +130,9 @@ export function buryAtChurch(state: VillageState, day: number, person: Person): 
     return false;
   }
   const home = state.dwellings.find((d) => d.id === person.dwellingId)?.position;
-  const alive = (c: Church): boolean =>
-    c.priestId !== undefined && state.people.some((p) => p.id === c.priestId);
   const limit = CHURCH.graveReuseYears * DAYS_PER_YEAR;
   const options = churches
-    .filter(alive)
+    .filter((c) => churchServes(c, state))
     .map((c) => {
       const graves = (c.graves ?? []).filter((g) => day - g.day <= limit);
       return { c, graves, free: churchyardGraves(c.type, c.dims) - graves.length };

@@ -297,7 +297,8 @@ minimum)` (životní minimum všem, pod ním všem stejně, zbytek po vrstvách 
   `rationMinimum` a `tierMeal`; nic nemění. **Zásoby domu** (groups.md, řádek 61; plán
   2026-12-09-house-plunder, Rozhodnutí plánu 3) – `core/house-stores.ts`: `houseShares(state, day)`
   dá podíl každého obydlí na každé potravině `HouseFood` (`grainKg`, `legumesKg`, `meatKg`,
-  `cheeseKg`, `wineL`; součet přes obydlí 1) – co z potraviny snědí obyvatelé domu
+  `cheeseKg`, `wineL`; součet přes obydlí 1, u vína 1 − díl kostelů `churchWineShare` – víno
+  přijímání je v kostele, village-masonry.md – Svíčky a víno v kostele) – co z potraviny snědí obyvatelé domu
   (`Person.dwellingId`) po vrstvách `tierMealOn` (člověk vrstvy díl 1 ÷ počet obyvatel domů ve
   vrstvě) ÷ co snědí obyvatelé všech domů; potravinu, kterou dnes nikdo nejí, podle
   `foodNeedPerDay`, jinak rovným dílem; hosté a lidé bez stojícího obydlí se nepočítají, nikdo

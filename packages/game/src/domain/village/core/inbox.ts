@@ -7,7 +7,9 @@ import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cutBridge } from '../bridges/bridge';
 import { igniteDwelling } from '../disasters/fire';
+import { applyChurchPlunder, igniteChurch, type ChurchPlunder } from '../disasters/church-fire';
 import type { HouseStock } from './house-stores';
+import type { ChurchStock } from './church-stores';
 import { cloneState } from './clone';
 import { applyPlagueNews } from '../disasters/plague-news';
 import { bringPlagueHome, journeyBringsPlague } from '../disasters/plague-carriers';
@@ -244,6 +246,19 @@ export type VillageEventBody =
    * a dům jeden zápis).
    */
   | ({ kind: 'house-plunder' } & HousePlunder)
+  /**
+   * Skupina výpravy `journeyId` odnesla z kostela `churchId` svíčky a víno (groups.md – řádky
+   * 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 2; `applyChurchPlunder`): ves o ně
+   * přijde hned, kronika „Nepřítel vyplenil kostel.“.
+   */
+  | ({ kind: 'church-plunder' } & ChurchPlunder)
+  /**
+   * Skupina výpravy `journeyId` zapálila střechu kostela `churchId` (groups.md – řádky 34 a 55; plán
+   * 2026-12-10-church-attack – Rozhodnutí plánu 9; `igniteChurch`): střecha se zřítí, svíčky a víno
+   * kostela shoří (s `left` – kostel napřed vyplenili – jen to, co v něm zůstalo), oheň přeskočí na
+   * domy. Idempotentní.
+   */
+  | { kind: 'church-fire'; journeyId: string; churchId: number; left?: ChurchStock }
   /**
    * Posel z jiné vsi rodu, kterou cizí vojsko tažení `campaignId` prošlo (war.md – Obránci, Kdy):
    * ves se podle postoje zachová dřív, než vojsko spatří (`VillageState.armySeen`). Signál hrozby
@@ -676,6 +691,10 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return igniteDwelling(state, day, body.dwellingId, body.left);
     case 'house-plunder':
       return applyHousePlunder(state, day, body);
+    case 'church-plunder':
+      return applyChurchPlunder(state, day, body);
+    case 'church-fire':
+      return igniteChurch(state, day, body.churchId, body.left);
     case 'army-seen':
       state.armySeen = { day, campaignId: body.campaignId, fromVillageId: body.fromVillageId };
       return [];

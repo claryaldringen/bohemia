@@ -180,6 +180,30 @@ export function spreadFire(
   return burning;
 }
 
+/**
+ * Přeskok ohně z hořící stavby, která není obydlím, s obrysy `footprint` (hořící kostel – plán
+ * 2026-12-10-church-attack, Rozhodnutí plánu 9): každé stojící obydlí zkusí jednou podle
+ * vzdálenosti obrysů jako od hořícího domu (`jumpChance` – do 6 m 70 %, do 12 m 40 %); los dvojice
+ * ze `seed`, dne a obydlí (`fire-spread:` + den + `:` + obydlí). Zeleň na spojnici ani hašení
+ * přeskok ze zdroje nemění (vrstva překážek tu není; hašení chrání domy, až hoří – `fireDay`).
+ * Vrátí id obydlí, která chytla (vzestupně); dál se oheň šíří jako požár dne. Stav nemění.
+ */
+export function spreadFrom(
+  state: Pick<VillageState, 'dwellings'>,
+  day: number,
+  footprint: readonly Point[][],
+  seed: number,
+): number[] {
+  const caught: number[] = [];
+  for (const to of [...state.dwellings].sort((a, b) => a.id - b.id)) {
+    const chance = jumpChance(buildingDistance(footprint, footprints(to)));
+    if (chance === 0) continue;
+    const roll = createRandom(deriveSeed(seed, `fire-spread:${day}:${to.id}`)).next();
+    if (roll < chance) caught.push(to.id);
+  }
+  return caught;
+}
+
 /** Jede dnes vsi požár? Ochrana nové vsi platí, vynucený požár ji přebije. */
 function forcedFire(state: VillageState, day: number): number | undefined {
   return state.disasters?.override?.fire?.[day];
