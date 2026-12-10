@@ -50,7 +50,7 @@ const man = (id: number, age = 30, extra: Partial<Person> = {}): Person => ({
 const woman = (id: number): Person => kin({ id, age: 30, sex: 'female' }, SUMMER);
 /** Muž rodu s plnou zkušeností. */
 const knight = (id: number): Person =>
-  man(id, 30, { line: true, arms: { combat: 100, bow: 100, riding: 0 } });
+  man(id, 30, { line: true, hasBow: true, arms: { combat: 100, bow: 100, riding: 0 } });
 
 /** Lhota – vojvoda 1 a vesničané 2–4; Brod – vesničané 11 a 12. */
 function villages(over: Record<string, VillageState> = {}): Record<string, VillageState> {

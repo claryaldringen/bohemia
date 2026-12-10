@@ -1,4 +1,5 @@
 import { withArmsCaps } from '../people/arms-caps';
+import { withArcheryBows } from '../people/archers';
 import { cloneState } from './clone';
 import { TOTAL_GAME_DAYS } from '../../calendar';
 import { knowsDiscovery, NOT_YET_KNOWN } from './discoveries';
@@ -620,7 +621,11 @@ export function foundVillage(input: VillageFounding): VillageState {
   nameUnnamed(state);
   // strop dovedností (war.md – Síla) platí od založení – dřív ho nové vsi dal až první dopočet
   // (převod `arms-caps`): dovednosti osadníků nad strop se srazí jako tehdy, ves dostane příznak
-  return withArmsCaps(state);
+  const capped = withArmsCaps(state);
+  // luk a plný toulec mají vojvoda a synové od 14 let (archery.md – Pravidla 9; návrh Clauda, Otázka 3);
+  // osadníci z cesty (`settlers`) také – dopočet cestující vsi je převedl dřív, než se ves založila,
+  // a výsledek nesmí záviset na kouscích dopočtu; toulec si nesou (`quiver`)
+  return withArcheryBows(capped);
 }
 
 /** Ověří vstup založení vsi (den, poloha, překážky, stromy, les, pole, posvátná místa, osadníci, jméno vojvody). */

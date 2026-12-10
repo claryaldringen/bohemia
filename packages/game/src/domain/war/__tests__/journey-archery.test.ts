@@ -49,9 +49,9 @@ const man = (id: number, extra: Partial<Person> = {}): Person => ({
   ...extra,
 });
 const knight = (id: number): Person =>
-  man(id, { line: true, arms: { combat: 100, bow: 100, riding: 0 } });
+  man(id, { line: true, hasBow: true, arms: { combat: 100, bow: 100, riding: 0 } });
 /** Muž rodu bez výcviku – luk má, střílí špatně. */
-const squire = (id: number): Person => man(id, { line: true });
+const squire = (id: number): Person => man(id, { line: true, hasBow: true });
 
 function presence(members: number[], extra: Partial<PartyPresence['groups'][number]> = {}) {
   return {
@@ -155,8 +155,8 @@ const lossesOf = (commands: readonly FightCommand[]) =>
 
 describe('Vyslání nese luk a toulec (archery.md – Pravidla 1)', () => {
   it('muž rodu 24 šípů, se šípy z domova méně, vesničan bez luku, i když ves luky má', () => {
-    const lord = man(1, { line: true });
-    const short = man(3, { line: true, quiver: 10 });
+    const lord = man(1, { line: true, hasBow: true });
+    const short = man(3, { line: true, hasBow: true, quiver: 10 });
     const v = village([lord, man(2), short]);
     v.arms = { bows: 3, arrows: 48 };
     const m1 = recruitMember(recruitOf(v, lord, SUMMER, 'lhota'), 0);
@@ -401,8 +401,8 @@ describe('Návrat domů – toulce a kořist (archery.md – Pravidla 5.4, 6.19)
   it('away-ends.quivers zapíše toulce vráceným lidem s lukem; kdo v mapě není, má plný', () => {
     const away = { kind: 'journey' as const, refId: 'j1' };
     const v = village([
-      man(1, { line: true, quiver: 3, away }),
-      man(2, { line: true, quiver: 9, away }),
+      man(1, { line: true, hasBow: true, quiver: 3, away }),
+      man(2, { line: true, hasBow: true, quiver: 9, away }),
       man(3, { away }),
     ]);
     applyInboxDay(v, SUMMER, [

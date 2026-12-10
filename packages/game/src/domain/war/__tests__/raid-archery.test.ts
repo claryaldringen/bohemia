@@ -8,7 +8,13 @@ import { defenderRoster } from '../defenders';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { JourneyIntent, JourneyState, VillageTarget } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
-import { applyCampaignReturn, applyRaidResult, noLoot, type RaidResult } from '../raid-apply';
+import {
+  applyCampaignReturn,
+  applyGuardLosses,
+  applyRaidResult,
+  noLoot,
+  type RaidResult,
+} from '../raid-apply';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
 import {
@@ -49,8 +55,8 @@ describe('obránce vsi střílí jen s lukem a svým toulcem', () => {
     const roster = defenderRoster(
       village(
         [
-          lineMan(1),
-          lineMan(2, { quiver: 5 }),
+          lineMan(1, { hasBow: true }),
+          lineMan(2, { hasBow: true, quiver: 5 }),
           kin({ id: 3, age: 30, sex: 'male', home: 1 }),
           { ...kin({ id: 4, age: 30, sex: 'male', home: 1 }), hasBow: true, quiver: 7 },
         ],
@@ -66,10 +72,14 @@ describe('obránce vsi střílí jen s lukem a svým toulcem', () => {
     expect(by(4)).toMatchObject({ bow: true, quiver: 7 });
   });
 
-  it('muž rodu před převodem (bez hasBow) bojuje s plným toulcem', () => {
-    const [d] = defenderRoster(village([lineMan(1)], dwellings), DAY);
-    expect(d).toMatchObject({ line: true, bow: true });
-    expect(d!.quiver).toBeUndefined();
+  it('muž rodu bez luku (Person.hasBow chybí) bojuje zblízka, s hasBow s plným toulcem', () => {
+    const [plain, armed] = defenderRoster(
+      village([lineMan(1), lineMan(2, { hasBow: true })], dwellings),
+      DAY,
+    );
+    expect(plain).toMatchObject({ line: true, bow: false });
+    expect(armed).toMatchObject({ line: true, bow: true });
+    expect(armed!.quiver).toBeUndefined();
   });
 });
 
@@ -87,9 +97,9 @@ describe('výsledek nájezdu: toulce, kořist obrany a návrat do vsi', () => {
   });
   const home = (): VillageState => {
     return village([
-      { ...kin({ id: 1, age: 30, sex: 'male' }), line: true, quiver: 3 },
-      { ...kin({ id: 2, age: 30, sex: 'male' }), line: true, quiver: 5 },
-      { ...kin({ id: 3, age: 30, sex: 'male' }), line: true },
+      { ...kin({ id: 1, age: 30, sex: 'male' }), line: true, hasBow: true, quiver: 3 },
+      { ...kin({ id: 2, age: 30, sex: 'male' }), line: true, hasBow: true, quiver: 5 },
+      { ...kin({ id: 3, age: 30, sex: 'male' }), line: true, hasBow: true },
     ]);
   };
 
@@ -110,6 +120,48 @@ describe('výsledek nájezdu: toulce, kořist obrany a návrat do vsi', () => {
     applyRaidResult(w, DAY, base({ fallen: [3], bowsTaken: [3] }));
     expect(w.arms?.bows ?? 0).toBe(0);
     expect(w.arms?.arrows ?? 0).toBe(0);
+  });
+
+  it('padlý obránce luk do zásoby nenese – ani když mu ho útočník nevzal, ani když zásoba už luky má', () => {
+    const v = home();
+    v.arms = { bows: 2, arrows: 10 };
+    applyRaidResult(v, DAY, base({ fallen: [3], bowsTaken: [3] }));
+    expect(v.arms).toEqual({ bows: 2, arrows: 10 });
+    applyRaidResult(v, DAY, base({ fallen: [2] }));
+    expect(v.arms).toEqual({ bows: 2, arrows: 10 });
+  });
+
+  it('zajatý muž rodu o luk i toulec přijde (vezme mu je ten, kdo ho zajal), raněný si je nechá', () => {
+    const v = home();
+    applyRaidResult(
+      v,
+      DAY,
+      base({ captured: [1], wounded: [2], captorVillageId: 'lhota', campaignId: 'c1' }),
+    );
+    const p = (id: number): Person => v.people.find((x) => x.id === id)!;
+    expect(p(1).away?.kind).toBe('captive');
+    expect(p(1).hasBow).toBeUndefined();
+    expect(p(1).quiver).toBeUndefined();
+    expect(p(2)).toMatchObject({ hasBow: true, quiver: 5 });
+  });
+
+  it('hosté z ochrany: přeživší vrátí toulec domů, zajatý o luk přijde', () => {
+    const v = home();
+    applyGuardLosses(v, DAY, {
+      campaignId: 'c1',
+      villageId: 'hrad',
+      fallen: [],
+      wounded: [],
+      captured: [3],
+      captorVillageId: 'lhota',
+      quivers: { 1: 9, 2: FULL, 3: 4 },
+    });
+    const p = (id: number): Person => v.people.find((x) => x.id === id)!;
+    expect(p(1).quiver).toBe(9);
+    expect(p(2).quiver).toBeUndefined();
+    expect(p(3)).toMatchObject({ away: { kind: 'captive' } });
+    expect(p(3).hasBow).toBeUndefined();
+    expect(p(3).quiver).toBeUndefined();
   });
 
   it('návrat tažení: vrácený muž dostane toulec z tažení, kdo v něm není, plný', () => {
@@ -134,6 +186,7 @@ describe('nájezd tažení: obrana střílí z vlastního toulce a ten se vrací
       {
         ...kin({ id: 1, age: 30, sex: 'male', spouse: 2 }, SUMMER),
         line: true,
+        hasBow: true,
         quiver: 5,
         arms: { combat: 50, bow: 50, riding: 0 },
       },

@@ -3,6 +3,7 @@
 // strýcové a bratranci se odvodí přes rodiče. Zemřelí a odešlí rodiče žijících zůstávají
 // v rodokmenu jen jako id a jejich rodiče (`VillageState.ancestors`). Čisté funkce bez I/O.
 import { cloneState } from '../core/clone';
+import { stowBows } from './archers';
 import { ageGroup, ageYears } from './people';
 import { AGE, DECEASED_NAMES_MAX, MARRIAGE } from '../rules';
 import type { Ancestor, Emigrant, NeighborDirection, Person, Sex, VillageState } from '../types';
@@ -83,6 +84,8 @@ export function removeDead(state: VillageState, day: number, dead: ReadonlySet<n
       body: { kind: 'captive-died', prisonerId: away.refId },
     });
   }
+  // luk a šípy zemřelých doma zůstanou ve vsi (archery.md – Pravidla 6.20)
+  stowBows(state, day, dead);
   removePeople(state, dead);
 }
 

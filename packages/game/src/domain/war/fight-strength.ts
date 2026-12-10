@@ -27,11 +27,11 @@ export interface FightStrength {
 }
 
 /**
- * Má člověk luk (archery.md – Pravidla 6.17)? `Person.hasBow`; do převodu `archery-bows` (plán luku,
- * Úloha 7) luk má každý muž rodu jako dřív.
+ * Má člověk luk (archery.md – Pravidla 6.17)? Jen `Person.hasBow` – luk je věc: muž rodu ho dostane
+ * převodem `archery-bows` nebo ze zásoby vsi (`bowsDay`), ostatní vesničané ho nemají (Pravidla 6.16).
  */
 export function personHasBow(person: Person): boolean {
-  return person.hasBow === true || isLineMan(person);
+  return person.hasBow === true;
 }
 
 /** Šípy v toulci člověka (archery.md – Pravidla 1.1): bez luku 0, chybí `Person.quiver` – plný. */

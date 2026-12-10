@@ -746,6 +746,7 @@ describe('pojistka zásob – nic ve vsi nezůstane bez rozhodnutí', () => {
       'felledTrees',
       'manorId',
       'armsCapped',
+      'archeryBows',
     ];
     // řeší departure.ts jinde – lidé, jídlo, osivo, stáda, zvířata, vozy; klády a kámen bez hromad
     // (`takeHeaps` v belongings.ts – Martin 26. 11. 2026)

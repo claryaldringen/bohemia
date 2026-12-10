@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { WAR } from '../rules-war';
 import { refugeCapacity } from '../../village/fortification';
 import type { Fortification } from '../../village/fortification/types';
 import { applyInboxDay, type VillageEventBody } from '../../village/core/inbox';
@@ -105,6 +106,7 @@ describe('muži uprchlíků na hradbě', () => {
   it('muž rodu mezi uprchlíky bojuje jako muž rodu s lukem', () => {
     const [guest] = refugeeMen(1);
     guest!.person.line = true;
+    guest!.person.hasBow = true;
     const [d] = defenderRoster(village([], [house(1, 70)], { lastDay: DAY }), DAY, {
       guests: [guest!],
     });
@@ -152,7 +154,13 @@ function lhotka(): VillageState {
   const away = { kind: 'refuge' as const, hostVillageId: 'knezice', refId: REF };
   const v = village(
     [
-      { ...kin({ id: 20, age: 25, sex: 'male' }, SUMMER), line: true, name: 'Vlk', away },
+      {
+        ...kin({ id: 20, age: 25, sex: 'male' }, SUMMER),
+        line: true,
+        hasBow: true,
+        name: 'Vlk',
+        away,
+      },
       { ...kin({ id: 21, age: 30, sex: 'male' }, SUMMER), away: { ...away } },
       { ...kin({ id: 22, age: 28, sex: 'female' }, SUMMER), away: { ...away } },
       kin({ id: 23, age: 60, sex: 'female' }, SUMMER),
@@ -271,8 +279,16 @@ describe('boj u hradiště s uprchlíky', () => {
     expect(vlk.health).toBeLessThan(100);
     expect(vlk.quiver).toBeUndefined();
     expect(vlk.pos).toEqual(vlk.home);
-    // vzdaný vesničan uprchlíků zůstane v hradišti – uprchlíci nemají ztráty ani nikdo neodejde
-    expect(bodiesOf(whole, 'lhotka', 'guard-losses')).toEqual([]);
+    // vzdaný vesničan uprchlíků zůstane v hradišti – uprchlíci nemají ztráty ani nikdo neodejde;
+    // Vlk s lukem se vrátí domů s toulcem z boje (plán luku – Úloha 7)
+    expect(bodiesOf(whole, 'lhotka', 'guard-losses')).toEqual([
+      expect.objectContaining({
+        fallen: [],
+        wounded: [],
+        captured: [],
+        quivers: { '20': WAR.archery.quiver },
+      }),
+    ]);
     expect(bodiesOf(whole, 'knezice', 'guests-leave')).toEqual([]);
     // napadená ves dostane jen své lidi
     const [raid] = bodiesOf(whole, 'knezice', 'raid-result');

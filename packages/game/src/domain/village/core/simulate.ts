@@ -53,6 +53,7 @@ import { advanceGroupStarvation } from '../people/hunger-groups';
 import { keepManor } from '../people/manor';
 import { fillOrders } from '../trade/craft-orders';
 import { marketDay } from '../trade/market';
+import { bowsDay } from '../people/archers';
 import { marketTripsDay } from '../trade/market-trip';
 import { merchantsArrive } from '../trade/merchants';
 import { finishExpeditions } from '../trade/trade';
@@ -194,6 +195,9 @@ export function* advanceVillageSteps(
     // trh ve vsi (markets.md – Pravidla 3) hned po událostech schránky – výprava, která dnes
     // přijela, obchoduje už dnes; v kronice po zápisu o příjezdu
     morning.push(...marketDay(next, day));
+    // luk a toulec ze zásoby vsi střelcům doma (archery.md – Pravidla 6.18 a 6.19) – po schránce a trhu,
+    // ať dnešní příjem luků a šípů už dnes dostane střelec
+    bowsDay(next, day);
     // úmrtí na rány z nájezdu (war.md – Ztráty) – nástupnictví po nich ještě týž den (`dynastyDay`)
     morning.push(...woundDeathsDay(next, day));
     // mor (disasters.md – Mor): onemocnění, šíření mezi domácnostmi a úmrtí dne – za tržním dnem,

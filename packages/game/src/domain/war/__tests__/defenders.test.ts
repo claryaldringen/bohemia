@@ -17,6 +17,7 @@ const house = (id: number, x: number): Dwelling => ({
 const lineMan = (id: number, age: number, home = 1): Person => ({
   ...kin({ id, age, sex: 'male', home }),
   line: true,
+  hasBow: true,
   arms: { combat: 50, bow: 50, riding: 0 },
 });
 

@@ -207,7 +207,10 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // zemi podle zrna, které ves čeká – zlatá ves v roce otisku vykope v březnu 3 jámy (7,4 čd) a na
 // konci roku má 14,3 t obilí celé v jamách (dřív 10,2 t v jamách a 4,2 t mimo, bez práce na
 // jamách – do listopadu na ně nezbyly ruce); jiná práce, zásoby a id; dřív e26153f654febbde
-const EXPECTED_YEAR_1 = '81490f7b96d17840';
+// 10. 12. 2026 – luk jako věc (archery.md – Pravidla 6.17–6.20, 9; plán luku – Úloha 7): stav vsi nese
+// příznak převodu `archery-bows` (`VillageState.archeryBows`), zlatá ves bez rodu nemá žádného muže
+// s lukem – simulace se nezměnila, stav bez příznaku má týž otisk jako dřív (81490f7b96d17840)
+const EXPECTED_YEAR_1 = '384aa1a3e1d13be5';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo

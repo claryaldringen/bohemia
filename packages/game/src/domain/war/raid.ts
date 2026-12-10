@@ -554,7 +554,7 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
   if (carriesPlague(s.plagueUntil, s.day)) result.plague = true;
   if (villageHasPlague(village)) s.plagueUntil = plagueCarriedUntil(s.plagueUntil, s.day);
   post(s, out, s.target.villageId, { kind: 'raid-result', result });
-  const guardCaptured = reportGuards(s, out, full, guards);
+  const guardCaptured = reportGuards(s, out, full, guards, guestQuivers(b, guards));
   for (const [fortificationId, report] of breachesOf(b, village)) {
     post(s, out, s.target.villageId, { kind: 'fortification-breach', fortificationId, ...report });
   }
@@ -633,6 +633,25 @@ function takeUnits(
 }
 
 /**
+ * Toulce hostů z ochrany, kteří po boji stojí na nohou (`quiverOf`; plán luku – Úloha 7): domovská ves
+ * → id osoby → šípy. Hosté se vracejí domů s tím, co jim zbylo, jako výprava. Bojovník bez luku nic.
+ */
+function guestQuivers(
+  b: BattleState,
+  guards: ReadonlyMap<number, CampaignGuard>,
+): Map<string, Record<string, number>> {
+  const out = new Map<string, Record<string, number>>();
+  for (const f of b.fighters) {
+    const g = f.side === 'defend' && f.ref < 0 ? guards.get(f.ref) : undefined;
+    if (!g || !f.bow || (f.state === 'down' && f.killed)) continue;
+    const home = out.get(g.ref.villageId) ?? {};
+    home[String(g.ref.personId)] = quiverOf(f);
+    out.set(g.ref.villageId, home);
+  }
+  return out;
+}
+
+/**
  * Ztráty hostů z ochrany (vassalage.md – Ochrana vojskem): domovská ves dostane `guard-losses`
  * (padlý muž rodu = smrt s nástupnictvím, ranění, zajatí), chráněná ves `guests-leave` za padlé
  * a zajaté. Vrací zajaté hosty (pořadí podle čísla v boji).
@@ -642,6 +661,7 @@ function reportGuards(
   out: TickOut,
   full: RaidResult,
   guards: ReadonlyMap<number, CampaignGuard>,
+  quivers: ReadonlyMap<string, Record<string, number>>,
 ): CampaignGuard[] {
   if (guards.size === 0) return [];
   const pick = (ids: readonly number[] | undefined): CampaignGuard[] =>
@@ -652,7 +672,12 @@ function reportGuards(
   const fallen = pick(full.fallen);
   const wounded = pick(full.wounded);
   const captured = pick(full.captured);
-  const homes = [...new Set([...fallen, ...wounded, ...captured].map((g) => g.ref.villageId))];
+  const homes = [
+    ...new Set([
+      ...[...fallen, ...wounded, ...captured].map((g) => g.ref.villageId),
+      ...quivers.keys(),
+    ]),
+  ];
   const idsAt = (list: readonly CampaignGuard[], villageId: string): number[] =>
     list.filter((g) => g.ref.villageId === villageId).map((g) => g.ref.personId);
   for (const villageId of homes.sort()) {
@@ -664,6 +689,7 @@ function reportGuards(
       wounded: idsAt(wounded, villageId),
       captured: idsAt(captured, villageId),
       captorVillageId: s.assembly.villageId,
+      ...(quivers.has(villageId) ? { quivers: quivers.get(villageId) } : {}),
     });
   }
   for (const away of ['protection', 'service', 'refuge'] as const) {

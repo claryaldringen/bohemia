@@ -52,6 +52,7 @@ function village(game: Game, arms: ArmsSkills = ARMS): VillageState {
   for (const p of s.people) {
     if (p.id === LORD_ID || p.id === SON_ID || p.id === YOUTH_ID) {
       p.line = true;
+      p.hasBow = true;
       p.arms = { ...arms };
     }
   }

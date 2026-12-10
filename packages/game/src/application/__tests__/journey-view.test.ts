@@ -180,7 +180,7 @@ describe('expeditionVisitorsOn', () => {
           at: { cell, house: { x: 80, z: 0 } },
         },
       ];
-      for (const m of s.members) m.line = true;
+      for (const m of s.members) Object.assign(m, { line: true, hasBow: true });
     });
     const shot = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
     expect(shot[0]!.groups).toEqual([

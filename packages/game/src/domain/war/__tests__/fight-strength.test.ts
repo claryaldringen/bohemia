@@ -20,7 +20,11 @@ const HOME = village([], undefined, { happiness: { value: 90, deaths: [], toil: 
 
 describe('fightStrength', () => {
   it('muž rodu – 1 + zkušenost, s lukem a dovedností luku', () => {
-    const p = person(30, 'male', { line: true, arms: { combat: 60, bow: 40, riding: 0 } });
+    const p = person(30, 'male', {
+      line: true,
+      hasBow: true,
+      arms: { combat: 60, bow: 40, riding: 0 },
+    });
     const s = fightStrength(HOME, p, SUMMER, null);
     // zkušenost (60 + 40) ÷ 2 = 50 → 1 + 2 × 0,5 = 2
     // luk nese (`bow` – archery.md, Pravidla 1; plán luku, Úloha 5a), toulec plný – `quiver` chybí
@@ -29,8 +33,11 @@ describe('fightStrength', () => {
   });
 
   it('luk a toulec z domova – muž rodu s neplným toulcem, vesničan s lukem (Person.hasBow)', () => {
-    const lord = person(30, 'male', { line: true, quiver: 5 });
+    const lord = person(30, 'male', { line: true, hasBow: true, quiver: 5 });
     expect(fightStrength(HOME, lord, SUMMER, null)).toMatchObject({ bow: true, quiver: 5 });
+    // muž rodu bez luku (chlapec po 14. narozeninách, zajatec) bojuje zblízka
+    const unarmed = fightStrength(HOME, person(30, 'male', { line: true }), SUMMER, null);
+    expect(unarmed.bow).toBeUndefined();
     const bowyer = fightStrength(HOME, person(30, 'male', { hasBow: true }), SUMMER, null);
     expect(bowyer).toMatchObject({ line: false, bow: true });
     expect(bowyer.quiver).toBeUndefined();

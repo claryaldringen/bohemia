@@ -34,6 +34,7 @@ import type {
 } from '../village/types';
 import { hostGuests } from '../vassalage/guests';
 import { fleeParty, pitFound } from './flight';
+import { loseBow } from '../village/people/archers';
 import { personHasBow } from './fight-strength';
 import { WAR } from './rules-war';
 import type { ShelterReport } from './stance';
@@ -406,6 +407,9 @@ export function markCaptive(
   refId: string,
 ): boolean {
   if (p.away?.kind === 'captive') return false;
+  // zajatec luk ani toulec nenese – vezme mu je ten, kdo ho zajal (archery.md – Pravidla 5.4; Martin
+  // 10. 12. 2026: „Ano“); vítěz je dostal z bojiště (`sweepField`), ves o ně přišla
+  loseBow(p);
   p.away = { kind: 'captive', hostVillageId: captorVillageId, refId };
   if (p.id === currentLord(state)?.id && state.steward?.on !== true) {
     setStewardOn(state, day, true);
@@ -444,6 +448,12 @@ export interface GuardLosses {
   wounded: number[];
   captured: number[];
   captorVillageId: string;
+  /**
+   * Toulce přeživších hostů s lukem po boji (id osoby domovské vsi → šípy; plný toulec zruší
+   * `Person.quiver`) – hosté se vracejí domů s tím, co jim zbylo, jako výprava (plán luku – Úloha 7).
+   * Chybí – nikdo s lukem nebojoval.
+   */
+  quivers?: Record<string, number>;
 }
 
 /**
@@ -469,6 +479,12 @@ export function applyGuardLosses(
   for (const id of new Set(body.wounded)) {
     const p = byId.get(id);
     if (p && !dead.has(id)) wound(p, state.seed, day, day);
+  }
+  for (const p of state.people) {
+    const q = body.quivers?.[String(p.id)];
+    if (q === undefined || dead.has(p.id) || !personHasBow(p)) continue;
+    if (q >= WAR.archery.quiver) delete p.quiver;
+    else p.quiver = Math.max(0, q);
   }
   removePeople(state, dead);
   for (const personId of new Set(body.captured)) {

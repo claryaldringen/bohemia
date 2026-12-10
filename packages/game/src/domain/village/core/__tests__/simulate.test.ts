@@ -227,8 +227,13 @@ describe('advanceVillage – dopočítání', () => {
     expect(start).toEqual(before);
     const same = advanceVillage(start, start.lastDay, null);
     // jediný rozdíl: ves z doby před zvěří dostala zvěř na stropu (wildlife.md – převod) a příznak
-    // převodu stropů výcviku (war.md – Síla)
-    expect(same).toEqual({ ...start, wildlife: same.wildlife, armsCapped: true });
+    // převodu stropů výcviku (war.md – Síla) a luků mužů rodu (archery.md – Pravidla 9)
+    expect(same).toEqual({
+      ...start,
+      wildlife: same.wildlife,
+      armsCapped: true,
+      archeryBows: true,
+    });
     expect(same.wildlife).toBeDefined();
     expect(same).not.toBe(start);
   });

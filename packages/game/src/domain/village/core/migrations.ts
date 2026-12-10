@@ -1,6 +1,7 @@
 import { dateOfDayIndex } from '../../calendar';
 import { hasOakForest, type Landscape, type ObstacleLayer } from '../../landscape';
 import { withArmsCaps } from '../people/arms-caps';
+import { withArcheryBows } from '../people/archers';
 import { withAwaitingLord } from '../people/appoint-lord';
 import { withoutTrampledParts } from '../crafts/cart-jobs';
 import { withoutSameMapVillages } from '../crafts/cart-iron';
@@ -375,6 +376,8 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // zpráva o moru jde s lidmi (news.md – Mor, body 1–2; plán zpráv – Úloha 6): zprávy z pošty do 3 map
   // se stanou zprávami vsi, odchozí zprávy bez cíle zmizí
   { id: 'plague-news-tidings', since: '2026-12-09', run: withPlagueNewsTidings },
+  // luk je věc (archery.md – Pravidla 9): muži rodu od 14 let si luk nechají a mají plný toulec
+  { id: 'archery-bows', since: '2026-12-10', run: withArcheryBows },
 ];
 
 /**

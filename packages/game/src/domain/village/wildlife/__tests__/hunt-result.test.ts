@@ -53,6 +53,8 @@ describe('šípy lovců (archery.md – Pravidla 5.5)', () => {
     const son = s.people.find((p) => p.id === SON_ID)!;
     lord.line = true;
     son.line = true;
+    lord.hasBow = true;
+    son.hasBow = true;
     son.quiver = 3;
     applyHuntResult(
       s,

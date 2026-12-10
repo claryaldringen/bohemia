@@ -1120,3 +1120,27 @@ s dnem narození – osoba zůstává ve stavu své vsi a ve scéně nechodí (n
 - **Testy** – `people/__tests__/captive-guests.test.ts`, `war/__tests__/journey-house.test.ts`
   (Smíření ve vsích), `people/__tests__/captive-death.test.ts` (hlad a rány – zpráva vsi
   věznitele, výjezd ne; `captive-died` ve vsi věznitele).
+
+## Luk a toulec u člověka (archery.md – Pravidla 6.16–6.20, 9; plán luku – Úloha 7)
+
+Luk je věc: `Person.hasBow` (`true` – má luk) a `Person.quiver` (0–24, chybí = plný toulec, jen u toho,
+kdo luk má); u vsi zásoba `VillageState.arms.bows` a `arms.arrows`. `personHasBow` (`war/fight-strength.ts`)
+je jen `Person.hasBow` – muž rodu bez luku (chlapec, kterému bylo 14 let a ves nemá luk; zajatec) bojuje
+zblízka jako vesničan, ostatní vesničané luk nemají, ani když ves luky má (Martin 10. 12. 2026: „Zatím jen
+rod a lukař“). Lukař se přidá s řemeslem (Úloha 8 a 10) do `isVillageArcher`.
+
+- **`people/archers.ts`** – `isVillageArcher` (muž rodu od 14 let), `bowsDay` (ráno ve `advanceVillageSteps`
+  po schránce a trhu: napřed luky ze zásoby střelcům doma bez luku, nejstarší první, pak toulce ze zásoby
+  šípů v pořadí `id`; kdo je pryč, nedostane nic), `stowBows` (volá `removeDead`: luk a šípy zemřelého doma
+  jdou do zásoby; kdo byl pryč, ne), `loseBow` (`markCaptive` – zajatec luk i toulec nenese, vzal mu je
+  ten, kdo ho zajal), `withArcheryBows`.
+- **Převod `archery-bows`** (`withArcheryBows`, konec `VILLAGE_MIGRATIONS`) – muž rodu od 14 let dostane
+  `hasBow` (toulec plný), zásoba zůstane prázdná; příznak `VillageState.archeryBows` zaručí, že se jen
+  jednou (chlapec, který dorostl později, luk nedostane sám – vezme si ho ze zásoby). Ves bez příznaku
+  vrací týž objekt. `foundVillage` dá luk a plný toulec vojvodovi a synům od 14 let (návrh Clauda, Otázka 3)
+  a zapíše příznak; osadníci z cesty též (toulec si nesou).
+- **Padlí v boji** luk do zásoby nenesou – luk padlého na bojišti bere strana, která bojiště drží
+  (`sweepField` – `RaidResult.field`, `bowsTaken`, kořist útočníka); `bowsTaken` proto nic neodečítá.
+- **Hosté z ochrany** se vrací domů s toulcem z boje (`GuardLosses.quivers`, `guard-losses` i bez ztrát).
+- **Odchod celé vsi** nese `arms` (luky a šípy) i lidi s lukem – `CARRIED_STOCKS`.
+- **Testy** – `people/__tests__/archers.test.ts`, `war/__tests__/raid-archery.test.ts`.
