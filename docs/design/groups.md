@@ -906,8 +906,10 @@ nikdo – ani lidé.
 
 - **Lidé vejdou, vozy zůstanou na kraji:** skupina s vozy (vůz, dvoukolák, spřežení) dojde k okraji
   hustého lesa; lidé (i dobytek s pastevci, bod 46) do lesa vejdou, vozy se spřežením zůstanou stát
-  na nejbližším místě mimo hustý les. Lidé si z vozů vezmou zásoby, co unesou (bod 46), zbytek
-  nákladu zůstane na voze.
+  na nejbližším místě mimo hustý les. ~~Lidé si z vozů vezmou zásoby, co unesou (bod 46), zbytek
+  nákladu zůstane na voze.~~ **Lidé vůz vynosí** (Martin 10. 12. 2026: „Ať odnosí do lesa z vozu
+  všechno co jde“): chodí mezi vozem a lesem, dokud vůz není prázdný; spřežení (voly, koně) vypřáhnou
+  a odvedou do lesa jako dobytek (bod 46 – návrh Clauda). Na kraji zůstane prázdný vůz.
 - **Vůz bez vozky** stojí, kde zůstal (spřežení se samo domů nevrátí); kdokoli k němu přijde, stane se
   jeho vozkou a smí ho odvést – jako stádo bez pasáka (bod 49). Vlastní lidé, kteří z lesa vyjdou,
   vůz zase vezmou.
@@ -916,8 +918,14 @@ nikdo – ani lidé.
 Podrobnosti (návrh Clauda 10. 12. 2026):
 
 - Lidé jdou po svých k nejbližším dveřím lesa a vejdou jako vždy; vůz stojí tam, kam dojel (kraj
-  hustého lesa, kam smí). Z vozu si každý nezraněný vlastní člověk vezme jídlo a kořist do své nosnosti
-  (muž 25 kg společně s tím, co už nese), zbytek zůstane na voze.
+  hustého lesa, kam smí). ~~Z vozu si každý nezraněný vlastní člověk vezme jídlo a kořist do své nosnosti
+  (muž 25 kg společně s tím, co už nese), zbytek zůstane na voze.~~
+- **Vynášení** (návrh Clauda 10. 12. 2026): každá cesta = každý nezraněný člověk 25 kg od vozu ke
+  dveřím lesa a zpět (chůze jako jinde, tam i zpět); cest je tolik, kolik je třeba, aby se vynesl
+  všechen náklad (jídlo i kořist). Kdo už je v lese, náklad nese dovnitř; dokud se nosí, lidé u vozu a
+  u dveří jsou venku – vidí je a smí je napadnout. Přijde-li nepřítel a lidé zalezou, co nevynesli,
+  zůstane na voze (a vůz s tím odvede, kdo k němu dojde). Spřežení vypřáhnou na první cestě a vejdou
+  s nimi. Vynesené jídlo jedí lidé v lese (jako zásoby, které si nesli).
 - Vlastní lidé vůz vezmou, když vyjdou z lesa a stojí do 10 m od vozu nebo od dveří lesa, kam vešli
   (jako pasák u stáda); kdokoli vlastní, kdo k vozu přijde na 10 m, ho vezme taky.
 - Vůz bez vozky nevidí, nevaruje a výprava kvůli němu nečeká ani se nevrací; sám domů nejde ani po
@@ -931,5 +939,5 @@ Podrobnosti (návrh Clauda 10. 12. 2026):
   první v pořadí, vlastní lidé, kteří vůz vzali dřív, ho cizímu nedají. Původní ves o vůz (i se
   spřežením) přijde hned při předání, náklad (jídlo a kořist na voze) jde s vozem. Původní výprava,
   které po odvedení nezbyl nikdo ani nic, končí. Kořist vozu v cizí výpravě: jídlo a uloupené jídlo
-  přijdou domů do vsi jejích lidí jako vlastní náklad, vůz samotný ves dostane jako nový (stáří
-  se nepřenáší). Odvedený vůz se dá odvést znovu stejným pravidlem.
+  přijdou domů do vsi jejích lidí jako vlastní náklad, vůz samotný ves dostane ~~jako nový (stáří
+  se nepřenáší)~~ i s jeho stářím (vůz se odvedením neomladí – oprava 10. 12. 2026, návrh Clauda). Odvedený vůz se dá odvést znovu stejným pravidlem.
