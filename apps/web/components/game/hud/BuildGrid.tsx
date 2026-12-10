@@ -5,7 +5,12 @@ import { BUILD_ITEMS, buildVariantName, type BuildItem } from '@/lib/build-items
 import { formatInteger, formatManDays } from '@/lib/village-format';
 import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import type { SquaresVariant } from '@/lib/scene/village-types';
-import { isBuildAffordable, type BuildOption, type StockResource } from '@/lib/village-view';
+import {
+  isBuildAffordable,
+  workshopOptionAffordable,
+  type BuildOption,
+  type StockResource,
+} from '@/lib/village-view';
 import { useRightDenied } from './rights';
 import { Tooltip } from './Tooltip';
 
@@ -27,10 +32,12 @@ function variantIconSrc(icon: string): string {
  * jeden druh – vypletená dílna chce míň dřeva než dnešní.
  */
 function itemAffordable(item: BuildItem, option: BuildOption): boolean {
-  if (option.affordable) return true;
-  return (
-    item.placement === 'workshop' && Object.values(option.variants ?? {}).some((v) => v.affordable)
-  );
+  return item.placement === 'workshop' ? workshopOptionAffordable(option) : option.affordable;
+}
+
+/** Stavba v katalogu podle druhu (null – neznámý druh). */
+function catalogItem(kind: BuildItem['kind'] | null): BuildItem | null {
+  return kind === null ? null : (BUILD_ITEMS.find((item) => item.kind === kind) ?? null);
 }
 
 /** Kolik slotů má mřížka staveb (jako příkazový panel 0 A.D.) – prázdné jsou prohlubně. */
@@ -183,7 +190,9 @@ function GridButton({
  * stojí jediná svatyně), je zašedlá a nejde spustit (ani zkratkou). Stavba s druhy (ohrada –
  * oxen.md, Ohrady podle druhu) je jen rozcestník: kliknutí (i zkratka) otevře v mřížce její druhy
  * – první tlačítko je stavba sama (zpět), za ní druhy bez zkratek; druh spustí umisťování. Obydlí (zemnice, polozemnice,
- * nadzemní dům) jsou jedno takové políčko; jejich zkratky Z, X a 1 vyberou druh rovnou.
+ * nadzemní dům) jsou jedno takové políčko; jejich zkratky Z, X a 1 vyberou druh rovnou. Řemeslné
+ * dílny jsou políčko Řemesla; řemeslo s druhy dílny je rozcestník druhé úrovně – jeho první
+ * tlačítko (řemeslo samo) vrátí do Řemesel. Rozcestník svítí, dokud se umisťuje jeho druh.
  */
 export function BuildGrid({
   options,
@@ -215,20 +224,22 @@ export function BuildGrid({
    */
   onBuild: (kind: BuildItem['kind'], variant?: string) => void;
 }): ReactElement {
-  const hub = group === null ? null : (BUILD_ITEMS.find((item) => item.kind === group) ?? null);
+  const hub = catalogItem(group);
   const hubVariants =
     (hub?.placement === 'squares' ||
       hub?.placement === 'fort-points' ||
       hub?.placement === 'dwellings' ||
       hub?.placement === 'sacred-hub' ||
       hub?.placement === 'bridge-hub' ||
+      hub?.placement === 'craft-hub' ||
       hub?.placement === 'workshop') &&
     hub.kind in options
-      ? // obydlí a posvátná místa: jen druhy, které ves nabízí (první zemnici zakládají zakladatelé,
-        // kostely jsou až po křtu)
+      ? // obydlí, posvátná místa a řemesla: jen druhy, které ves nabízí (první zemnici zakládají
+        // zakladatelé, kostely jsou až po křtu, mincovna až s novinkou)
         hub.placement === 'dwellings' ||
         hub.placement === 'sacred-hub' ||
-        hub.placement === 'bridge-hub'
+        hub.placement === 'bridge-hub' ||
+        hub.placement === 'craft-hub'
         ? hub.variants.filter((v) => v.id in options)
         : // dílna: jen druhy, které ves zná (základní dílna vždy); opevnění: bez neznámých hradeb
           // (Martin 5. 12. 2026: neznámá stavba v nabídce vůbec není)
@@ -246,6 +257,8 @@ export function BuildGrid({
     (item) => item.kind in options && (!item.hubOf || !(item.hubOf in options)),
   );
   const slots = hub && hubVariants ? 1 + hubVariants.length : items.length;
+  // umisťuje se druh rozcestníku (kovář, modla…) – svítí rozcestník
+  const activeHub = catalogItem(active)?.hubOf;
   const empty = Math.max(0, GRID_SLOTS - slots);
   return (
     <nav
@@ -266,27 +279,36 @@ export function BuildGrid({
                 pressed
                 disabled={disabled}
                 hotkey={hub.hotkeyLabel}
-                onClick={() => onBuild(hub.kind)}
+                // první tlačítko rozcestník zavře; rozcestník druhé úrovně (druhy dílny) vrátí
+                // do nadřazeného (Řemesla)
+                onClick={() =>
+                  onBuild(hub.hubOf !== undefined && hub.hubOf in options ? hub.hubOf : hub.kind)
+                }
               />,
               ...hubVariants.map((variant) => {
-                if (hub.placement === 'sacred-hub' || hub.placement === 'bridge-hub') {
-                  // druh posvátného místa je samostatná stavba s vlastní nabídkou, ikonou a zkratkou
+                if (
+                  hub.placement === 'sacred-hub' ||
+                  hub.placement === 'bridge-hub' ||
+                  hub.placement === 'craft-hub'
+                ) {
+                  // druh posvátného místa, mostu či řemeslo je samostatná stavba s vlastní
+                  // nabídkou, ikonou a zkratkou
                   const kind = variant.id as BuildItem['kind'];
-                  const sacredItem = BUILD_ITEMS.find((i) => i.kind === kind);
-                  const sacredOption = options[kind] ?? null;
-                  if (!sacredItem) return null;
+                  const variantItem = BUILD_ITEMS.find((i) => i.kind === kind);
+                  const variantOption = options[kind] ?? null;
+                  if (!variantItem) return null;
                   return (
                     <GridButton
                       key={variant.id}
-                      label={sacredOption?.look?.name ?? variant.name}
-                      icon={buildIconSrc(sacredOption?.look?.icon ?? sacredItem.icon)}
-                      tooltip={<BuildTooltip item={sacredItem} option={sacredOption} />}
+                      label={variantOption?.look?.name ?? variant.name}
+                      icon={buildIconSrc(variantOption?.look?.icon ?? variantItem.icon)}
+                      tooltip={<BuildTooltip item={variantItem} option={variantOption} />}
                       pressed={false}
                       disabled={
                         disabled ||
-                        (sacredOption !== null && !itemAffordable(sacredItem, sacredOption))
+                        (variantOption !== null && !itemAffordable(variantItem, variantOption))
                       }
-                      hotkey={sacredItem.hotkeyLabel}
+                      hotkey={variantItem.hotkeyLabel}
                       onClick={() => onBuild(hub.kind, variant.id)}
                     />
                   );
@@ -329,7 +351,7 @@ export function BuildGrid({
                   label={option?.look?.name ?? item.name}
                   icon={buildIconSrc(option?.look?.icon ?? item.icon)}
                   tooltip={<BuildTooltip item={item} option={option} />}
-                  pressed={active === item.kind}
+                  pressed={active === item.kind || activeHub === item.kind}
                   disabled={disabled || (option !== null && !itemAffordable(item, option))}
                   hotkey={item.hotkeyLabel}
                   onClick={() => onBuild(item.kind)}

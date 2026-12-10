@@ -479,6 +479,38 @@ export function bridgeHubOption(build: Partial<Record<string, BuildOption | null
 }
 
 /**
+ * Jde řemeslnou dílnu zahájit? Dílna s druhy (workshops.md) jde, když ves zaplatí aspoň jeden
+ * druh – vypletená dílna chce míň dřeva než dnešní.
+ */
+export function workshopOptionAffordable(option: BuildOption): boolean {
+  return option.affordable || Object.values(option.variants ?? {}).some((v) => v.affordable);
+}
+
+/**
+ * Nabídka rozcestníku Řemesla (Martin 10. 12. 2026: „sjednoť všechny stavby řemeslníků pod jednu
+ * ikonku, už je jich moc“): dostupný, pokud ves začne aspoň jednu nabízenou dílnu (`crafts` – id
+ * řemesel v pořadí mřížky; bez ceny – null – jde). Cena a důvod zašednutí zůstávají u nabídky
+ * každého řemesla – tlačítko samo je jako u obydlí nemá (dílny brzdí hlavně dřevo, každou jinak).
+ */
+export function craftHubOption(
+  build: Partial<Record<string, BuildOption | null>>,
+  crafts: readonly string[],
+): BuildOption {
+  const affordable = crafts.some((craft) => {
+    const own = build[craft];
+    return own === null || (own !== undefined && workshopOptionAffordable(own));
+  });
+  return {
+    laborManDays: 0,
+    perHa: false,
+    perSquare: false,
+    upfront: [],
+    blocked: null,
+    affordable,
+  };
+}
+
+/**
  * Rozcestník obydlí při zakládání vsi: nabízí se jen zemnice (první zemnici osídlí zakladatelé),
  * tlačítko je proto rovnou zemnice a jeden klik spustí umisťování.
  */

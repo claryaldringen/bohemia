@@ -357,7 +357,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `blockedVariants`). Zašednutí z jiných důvodů (suroviny, huť, lom, křest, stavbyvedoucí) zůstává.
   Rozcestník s jediným známým druhem staví rovnou ten druh.
 - **Katalog staveb** `lib/build-items.ts` (název, ikona, zkratka, umístění `footprint` /
-  `plot` / `squares` / `sacred` / `workshop` / `threshing-floor`, kontrola) – nová stavba = záznam tam, cena v `BUILD_COSTS` a server action
+  `plot` / `squares` / `sacred` / `workshop` / `craft-hub` / `threshing-floor`, kontrola) – nová stavba = záznam tam, cena v `BUILD_COSTS` a server action
   v `SUBMIT_SQUARES` (`village-game/use-build-mode.ts`); mřížka, zkratky i malování po čtvercích se nemění. Stavba
   po čtvercích s druhy (`variants` – ohrada: `PEN_VARIANTS` ovce, kozy, prasata, skot, spřežení, koně – ikona `horse`, název „Ohrada koní“; Tab přepíná druhy v malování)
   dostane v kontrole druh; tlačítko stavby je jen **rozcestník** (oxen.md – Ohrady podle druhu,
@@ -368,7 +368,23 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   rozcestník `dwelling` (`placement: 'dwellings'`, `DWELLING_VARIANTS`: zemnice, polozemnice,
   vypletený dům, srub – ty jen, když je ves zná; ikony `build/…`, `variantIconSrc` v `BuildGrid`); zemnice, polozemnice, vypletený dům a srub zůstávají
   záznamy katalogu s `hubOf: 'dwelling'` (kontrola, cena, zkratky), ale bez vlastního tlačítka.
-  **Řemeslné dílny** (workshops.md, Rozhodnutí 7): tlačítko F / G / H / T je od roku 750 rozcestník
+  **Řemesla** (Martin 10. 12. 2026: „sjednoť všechny stavby řemeslníků pod jednu ikonku, už je jich
+  moc“): všechny řemeslné dílny – hrnčíř, kovář, uhlíř, tesař, rýžovník, šperkař, mincovna – jsou
+  jedno políčko, rozcestník `craft-hub` (`placement: 'craft-hub'`, `CRAFT_VARIANTS` z `CRAFT_ITEMS`
+  v `build-items.ts`; id druhu = řemeslo, dílny mají `hubOf: 'craft-hub'`). Ikona kováře, popisek
+  „Řemesla“ se zkratkami F / G / H / T / 3 / 4 / 5 (návrh Clauda); rozcestník vlastní zkratku nemá
+  (`NO_HOTKEY`), zkratky řemesel fungují dál přímo. V rozcestníku jsou jen řemesla, která ves zná
+  (`v.id in options`), každé s vlastní ikonou, cenou, zkratkou a zašednutím (`itemAffordable` –
+  `workshopOptionAffordable`). Nabídku tlačítka dává `craftHubOption` (`village-view.ts`): dostupné,
+  když ves začne aspoň jednu dílnu, vlastní cenu ani důvod nemá (jako obydlí); přidá ji
+  `withCraftHub` v `use-build-mode.ts`, nabízí-li ves aspoň jedno řemeslo. Klik na řemeslo
+  (`startBuild('craft-hub', craft)` převede na řemeslo) udělá totéž co jeho zkratka – staví rovnou,
+  nebo otevře druhy dílny (rozcestník druhé úrovně, `group` = řemeslo). **Zpět:** první tlačítko
+  druhů dílny (řemeslo samo) vrátí do Řemesel (`BuildGrid` pošle `onBuild(hub.hubOf)`), první
+  tlačítko Řemesel rozcestník zavře; **Esc** zavře rozcestník celý (`useVillageHotkeys` –
+  `setBuildGroup(null)`, jako u ostatních rozcestníků). Dokud se umisťuje druh rozcestníku (dílna,
+  modla, most), svítí v mřížce tlačítko rozcestníku (`aria-pressed`).
+  **Řemeslné dílny** (workshops.md, Rozhodnutí 7): řemeslo (klik v Řemeslech, F / G / H / T / 3 / 4 / 5) je od roku 750 rozcestník
   (`placement: 'workshop'`, `WORKSHOP_VARIANTS(craft)` – dnešní dílna, Vypletená, Roubená; ikony
   `build/<model>[-vypleteny|-srub]`, popisek „Kovář – Vypletená“); neznámý druh v rozcestníku
   není (`knownBuildOptions`), zašedlý z jiného důvodu nese důvod z `BuildOption.variants[typ].blocked`,

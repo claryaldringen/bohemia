@@ -3,6 +3,7 @@ import { hasPremiumAsset, type Position } from '@bohemia/game';
 import { useUniqueClientIp } from './helpers';
 import {
   changeVillageState,
+  craftVariant,
   found,
   newPlayer,
   pollVillage,
@@ -48,10 +49,10 @@ test('dílny zlata – zámky rýžovníka a mincovny, šperkař dostupný', asy
   const { seat: s } = await newPlayer(page, 'zlato-dilny');
   await found(page, villageSpots(s.landscape).dwelling);
 
-  const grid = page.getByTestId('build-grid');
-  const panner = grid.getByRole('button', { name: 'Rýžovník', exact: true });
-  const jeweller = grid.getByRole('button', { name: 'Šperkař', exact: true });
-  const minter = grid.getByRole('button', { name: 'Mincovna', exact: true });
+  // dílny zlata jsou v rozcestníku Řemesla (Martin 10. 12. 2026)
+  const panner = await craftVariant(page, 'Rýžovník');
+  const jeweller = await craftVariant(page, 'Šperkař');
+  const minter = await craftVariant(page, 'Mincovna');
 
   // rýžovník: krajina bez assetu zlatonosný potok nemá náplav (sídla nováčků ho zatím nedostávají –
   // `PROVISIONAL_ASSETS`; kdyby ho typ jednou dostal, zámek se nekontroluje)

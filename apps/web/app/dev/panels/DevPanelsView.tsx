@@ -135,6 +135,11 @@ export function DevPanelsView({ initial }: { initial: string | null }): ReactEle
         disabled={false}
         group={buildGroup}
         onBuild={(kind, variant) => {
+          // řemeslo z rozcestníku Řemesla otevře druhy dílny (druhá úroveň)
+          if (kind === 'craft-hub' && variant !== undefined) {
+            setBuildGroup(variant as BuildItem['kind']);
+            return;
+          }
           const item = BUILD_ITEMS.find((i) => i.kind === kind);
           const hub = item !== undefined && 'variants' in item && item.variants !== undefined;
           setBuildGroup(hub && variant === undefined && buildGroup !== kind ? kind : null);

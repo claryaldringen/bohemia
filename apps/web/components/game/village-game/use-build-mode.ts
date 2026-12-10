@@ -29,6 +29,7 @@ import type { Placement } from '@/hooks/use-placement';
 import {
   BRIDGE_TURN_STEP_DEG,
   CHURCH_TYPE_NAMES,
+  CRAFT_VARIANTS,
   DWELLING_VARIANTS,
   SACRED_VARIANTS,
   buildItem,
@@ -55,6 +56,7 @@ import {
   dwellingHubOption,
   sacredHubOption,
   bridgeHubOption,
+  craftHubOption,
   knownBuildOptions,
   isBuildAffordable,
   type BuildOption,
@@ -130,6 +132,17 @@ function withSacredHub(
   return offered ? { ...options, 'sacred-hub': sacredHubOption(options) } : options;
 }
 
+/**
+ * Přidá rozcestník Řemesla (Martin 10. 12. 2026), nabízí-li ves aspoň jednu řemeslnou dílnu
+ * (neznámá – mincovna před novinkou – v nabídce není).
+ */
+function withCraftHub(
+  options: Partial<Record<WebBuildKind, BuildOption | null>>,
+): Partial<Record<WebBuildKind, BuildOption | null>> {
+  const crafts = CRAFT_VARIANTS.map((v) => v.id).filter((id) => id in options);
+  return crafts.length > 0 ? { ...options, 'craft-hub': craftHubOption(options, crafts) } : options;
+}
+
 /** Typ kostela tlačítka nabídky (malý / velký okruhu huti); null – ves kostel nenabízí. */
 function churchTypeOf(view: VillageView | null, kind: WebBuildKind): ChurchType | null {
   return view?.churchBuild?.find((c) => c.kind === kind)?.type ?? null;
@@ -183,7 +196,7 @@ export interface BuildMode {
   closeChurchDraft: () => void;
   /** Co hráč umisťuje (tlačítko svítí v mřížce, dokud umisťování běží). */
   placingItem: WebBuildKind | null;
-  /** Otevřený rozcestník mřížky staveb – stavba s druhy (ohrada, opevnění). */
+  /** Otevřený rozcestník mřížky staveb – stavba s druhy (ohrada, opevnění, Řemesla, druhy dílny). */
   buildGroup: WebBuildKind | null;
   setBuildGroup: (kind: WebBuildKind | null) => void;
   /** Nabídka staveb (mřížka i zkratky) – vymřelá a opuštěná ves nic nestaví. */
@@ -262,17 +275,19 @@ export function useBuildMode({
           : {}
         : // opevnění nemá pevnou cenu – cena je u kurzoru podle délky obvodu; kostel bez ceny
           // předem, jen typ okruhu huti a důvod, proč nejde (churches.md – Stavba)
-          withSacredHub(
-            {
-              // stavba, kterou ves ještě nezná (vinice, vypletený dům, mincovna…), v nabídce
-              // staveb není (Martin 5. 12. 2026; discoveries.md, wine.md – Kdy víno přijde)
-              ...knownBuildOptions(view.build),
-              dwelling: dwellingHubOption(knownBuildOptions(view.build)),
-              fortification: null,
-              ...churchOptions(view),
-              ...bridgeOptions(view),
-            },
-            (view.churchBuild ?? []).length > 0,
+          withCraftHub(
+            withSacredHub(
+              {
+                // stavba, kterou ves ještě nezná (vinice, vypletený dům, mincovna…), v nabídce
+                // staveb není (Martin 5. 12. 2026; discoveries.md, wine.md – Kdy víno přijde)
+                ...knownBuildOptions(view.build),
+                dwelling: dwellingHubOption(knownBuildOptions(view.build)),
+                fortification: null,
+                ...churchOptions(view),
+                ...bridgeOptions(view),
+              },
+              (view.churchBuild ?? []).length > 0,
+            ),
           )
     : villageError === null
       ? { dwelling: FOUNDING_DWELLING_OPTION, zemnice: null }
@@ -319,8 +334,12 @@ export function useBuildMode({
       variant = kind;
       kind = 'bridge-hub';
     }
-    // druh z rozcestníku posvátných míst a mostů spustí umisťování stavby rovnou
-    if ((kind === 'sacred-hub' || kind === 'bridge-hub') && variant !== undefined) {
+    // druh z rozcestníku posvátných míst a mostů spustí umisťování stavby rovnou; řemeslo
+    // z rozcestníku Řemesla udělá totéž co jeho zkratka (staví, nebo otevře druhy dílny)
+    if (
+      (kind === 'sacred-hub' || kind === 'bridge-hub' || kind === 'craft-hub') &&
+      variant !== undefined
+    ) {
       kind = variant as WebBuildKind;
       variant = undefined;
       if (!(kind in options)) return;
@@ -345,6 +364,7 @@ export function useBuildMode({
         item.placement === 'dwellings' ||
         item.placement === 'sacred-hub' ||
         item.placement === 'bridge-hub' ||
+        item.placement === 'craft-hub' ||
         item.placement === 'workshop') &&
       item.variants &&
       variant === undefined
@@ -540,7 +560,14 @@ export function useBuildMode({
       if (type) placement.start(dwellingMode(type), onDwelling);
       return;
     }
-    if (item.placement === 'sacred-hub' || item.placement === 'bridge-hub') return; // rozcestník sám nic neumisťuje
+    // rozcestník sám nic neumisťuje
+    if (
+      item.placement === 'sacred-hub' ||
+      item.placement === 'bridge-hub' ||
+      item.placement === 'craft-hub'
+    ) {
+      return;
+    }
     if (item.placement === 'workshop') {
       // vybraný druh dílny (rozcestník), jinak dnešní dílna
       const workshopType = (item.variants.find((v) => v.id === variant) ?? item.variants[0]!).id;

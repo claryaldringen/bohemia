@@ -323,6 +323,18 @@ export async function sacredVariant(page: Page, name: string): Promise<Locator> 
   return grid.getByRole('button', { name, exact: true });
 }
 
+/**
+ * Řemeslo (Hrnčíř, Kovář, Rýžovník…) v rozcestníku Řemesla – otevře ho tlačítkem, je-li zavřený.
+ * Rozcestník zavře Escape.
+ */
+export async function craftVariant(page: Page, name: string): Promise<Locator> {
+  const grid = page.getByTestId('build-grid');
+  if ((await grid.getAttribute('data-group')) !== 'craft-hub') {
+    await grid.getByRole('button', { name: 'Řemesla', exact: true }).click();
+  }
+  return grid.getByRole('button', { name, exact: true });
+}
+
 export async function pollVillage(page: Page): Promise<void> {
   await page.evaluate(() => window.__bohemiaE2E!.pollVillage!());
 }

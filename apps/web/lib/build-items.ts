@@ -158,6 +158,7 @@ export type WebBuildKind =
   | 'dwelling'
   | 'sacred-hub'
   | 'bridge-hub'
+  | 'craft-hub'
   | 'stone-bridge'
   | ChurchBuildKind;
 
@@ -165,10 +166,11 @@ interface BuildItemBase {
   kind: WebBuildKind;
   /**
    * Stavba je jen druhem rozcestníku (obydlí: zemnice, polozemnice, nadzemní dům jsou druhy
-   * rozcestníku `dwelling`; modla, svatyně a kostely jsou druhy rozcestníku `sacred-hub`) – v mřížce
-   * staveb nemá vlastní tlačítko, zkratka ale vybere druh rovnou.
+   * rozcestníku `dwelling`; modla, svatyně a kostely jsou druhy rozcestníku `sacred-hub`; řemeslné
+   * dílny druhy rozcestníku `craft-hub`) – v mřížce staveb nemá vlastní tlačítko, zkratka ale
+   * vybere druh rovnou.
    */
-  hubOf?: 'dwelling' | 'sacred-hub' | 'bridge-hub';
+  hubOf?: 'dwelling' | 'sacred-hub' | 'bridge-hub' | 'craft-hub';
   name: string;
   /** Soubor v `public/icons/build/` bez přípony. */
   icon: string;
@@ -268,6 +270,17 @@ export type BuildItem =
        * (N, M, I, Y) vybírají druh rovnou, rozcestník vlastní zkratku nemá.
        */
       placement: 'sacred-hub';
+      variants: readonly SquaresVariant[];
+    })
+  | (BuildItemBase & {
+      /**
+       * Rozcestník Řemesla (Martin 10. 12. 2026: „sjednoť všechny stavby řemeslníků pod jednu
+       * ikonku, už je jich moc“): řemeslné dílny (`CRAFT_VARIANTS`, id druhu = řemeslo). Řemeslo
+       * z rozcestníku udělá totéž co dřív jeho tlačítko – staví rovnou, nebo otevře druhy dílny
+       * (`workshopChoice`). Zkratky řemesel (F, G, H, T, 3, 4, 5) vybírají řemeslo rovnou,
+       * rozcestník vlastní zkratku nemá.
+       */
+      placement: 'craft-hub';
       variants: readonly SquaresVariant[];
     })
   | (BuildItemBase & {
@@ -615,6 +628,7 @@ const workshop = (
   hotkeyLabel: string,
 ): BuildItem & { placement: 'workshop' } => ({
   kind: craft,
+  hubOf: 'craft-hub',
   name,
   icon,
   hotkey: hotkeyCode(hotkeyLabel),
@@ -950,7 +964,12 @@ export function penVariant(species: PenSpecies): SquaresVariant {
  */
 export function buildVariantName(item: BuildItem, variant: SquaresVariant): string {
   if (item.kind === 'pen') return PEN_NAMES[penVariantSpecies(variant.id)];
-  if (item.kind === 'fortification' || item.kind === 'dwelling' || item.kind === 'sacred-hub') {
+  if (
+    item.kind === 'fortification' ||
+    item.kind === 'dwelling' ||
+    item.kind === 'sacred-hub' ||
+    item.kind === 'craft-hub'
+  ) {
     return variant.name;
   }
   return `${item.name} – ${variant.name}`;
@@ -1121,6 +1140,32 @@ export const BRIDGE_VARIANTS: readonly SquaresVariant[] = [
   { id: 'stone-bridge', icon: 'build/most-kamenny', name: 'Kamenný most' },
 ];
 
+/**
+ * Řemeslné dílny v pořadí rozcestníku Řemesla – každá je samostatná stavba s vlastní zkratkou,
+ * cenou a rozcestníkem druhů dílny (`workshopChoice`).
+ */
+const CRAFT_ITEMS: readonly (BuildItem & { placement: 'workshop' })[] = [
+  workshop('potter', 'Hrnčíř', 'hrncir', 'F'),
+  workshop('smith', 'Kovář', 'kovar', 'G'),
+  workshop('burner', 'Uhlíř', 'uhlir', 'H'),
+  // wagons.md – tesař: vozy, dřevěné nářadí a pomoc stavbám
+  workshop('carpenter', 'Tesař', 'tesar', 'T'),
+  // gold.md – dílny zlata; zkratky 3–5 (písmena jsou obsazená, návrh Clauda)
+  workshop('panner', 'Rýžovník', 'ryzovnik', '3'),
+  workshop('jeweller', 'Šperkař', 'sperkar', '4'),
+  workshop('minter', 'Mincovna', 'mincovna', '5'),
+];
+
+/**
+ * Druhy rozcestníku Řemesla v pořadí mřížky – id druhu = řemeslo (druh stavby). Ikonu, cenu
+ * a zašednutí má v mřížce každé řemeslo své (záznam katalogu a jeho nabídka).
+ */
+export const CRAFT_VARIANTS: readonly SquaresVariant[] = CRAFT_ITEMS.map((item) => ({
+  id: item.kind,
+  icon: `build/${item.icon}`,
+  name: item.name,
+}));
+
 export const BUILD_ITEMS: readonly BuildItem[] = [
   {
     kind: 'dwelling',
@@ -1264,15 +1309,17 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
   },
   sacred('idol', 'Modla', 'modla', 'N'),
   sacred('shrine', 'Svatyně', 'svatyne', 'M'),
-  workshop('potter', 'Hrnčíř', 'hrncir', 'F'),
-  workshop('smith', 'Kovář', 'kovar', 'G'),
-  workshop('burner', 'Uhlíř', 'uhlir', 'H'),
-  // wagons.md – tesař: vozy, dřevěné nářadí a pomoc stavbám
-  workshop('carpenter', 'Tesař', 'tesar', 'T'),
-  // gold.md – dílny zlata; zkratky 3–5 (písmena jsou obsazená, návrh Clauda)
-  workshop('panner', 'Rýžovník', 'ryzovnik', '3'),
-  workshop('jeweller', 'Šperkař', 'sperkar', '4'),
-  workshop('minter', 'Mincovna', 'mincovna', '5'),
+  {
+    // řemeslné dílny jsou jedno políčko (Martin 10. 12. 2026) – ikona kováře (návrh Clauda)
+    kind: 'craft-hub',
+    name: 'Řemesla',
+    icon: 'kovar',
+    hotkey: NO_HOTKEY,
+    hotkeyLabel: 'F / G / H / T / 3 / 4 / 5',
+    placement: 'craft-hub',
+    variants: CRAFT_VARIANTS,
+  },
+  ...CRAFT_ITEMS,
   {
     // oxen.md – Ohrady podle druhu: čtverce jako hřbitov (nejvýš 4), tlačítko je rozcestník druhů
     kind: 'pen',

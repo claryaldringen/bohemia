@@ -223,7 +223,7 @@ describe('BuildGrid – rozcestník obydlí', () => {
   });
 });
 
-describe('BuildGrid – rozcestník řemesla (workshops.md)', () => {
+describe('BuildGrid – rozcestník Řemesla a druhy dílny (workshops.md)', () => {
   const option = (over: Partial<BuildOption> = {}): BuildOption => ({
     laborManDays: 10,
     perHa: false,
@@ -249,11 +249,17 @@ describe('BuildGrid – rozcestník řemesla (workshops.md)', () => {
       },
     },
   });
-  const render = (group: 'smith' | null, options = smith): string =>
+  // mincovnu ves nezná – v nabídce není (Martin 5. 12. 2026)
+  const known = Object.fromEntries(Object.entries(OPTIONS).filter(([kind]) => kind !== 'minter'));
+  const render = (
+    group: 'smith' | 'craft-hub' | null,
+    options = smith,
+    active: BuildItem['kind'] | null = null,
+  ): string =>
     renderToStaticMarkup(
       <BuildGrid
-        options={{ ...OPTIONS, smith: options }}
-        active={null}
+        options={{ ...known, smith: options }}
+        active={active}
         disabled={false}
         group={group}
         onBuild={() => undefined}
@@ -262,13 +268,35 @@ describe('BuildGrid – rozcestník řemesla (workshops.md)', () => {
   const button = (html: string, label: string): string =>
     html.match(new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`))![0];
 
-  it('zavřený: Kovář je jediné tlačítko řemesla, druhy ne', () => {
-    const shown = labels(render(null));
-    expect(shown).toContain('Kovář');
+  it('zavřený: jediné tlačítko Řemesla se zkratkami řemesel, řemesla ani druhy dílny ne', () => {
+    const html = render(null);
+    const shown = labels(html);
+    expect(shown).toContain('Řemesla');
+    for (const craft of ['Hrnčíř', 'Kovář', 'Uhlíř', 'Tesař', 'Rýžovník', 'Šperkař']) {
+      expect(shown).not.toContain(craft);
+    }
     expect(shown).not.toContain('Kovář – Vypletená');
+    expect(html).toContain('/icons/build/kovar.png');
+    expect(button(html, 'Řemesla')).toContain('aria-keyshortcuts="F / G / H / T / 3 / 4 / 5"');
   });
 
-  it('otevřený: Kovář (zpět) a tři druhy, roubená zašedlá s důvodem', () => {
+  it('otevřené Řemesla: Řemesla (zpět) a nabízená řemesla s vlastní zkratkou', () => {
+    const html = render('craft-hub');
+    expect(html).toContain('data-group="craft-hub"');
+    expect(labels(html)).toEqual([
+      'Řemesla',
+      'Hrnčíř',
+      'Kovář',
+      'Uhlíř',
+      'Tesař',
+      'Rýžovník',
+      'Šperkař',
+    ]);
+    expect(button(html, 'Kovář')).toContain('aria-keyshortcuts="G"');
+    expect(button(html, 'Šperkař')).toContain('aria-keyshortcuts="4"');
+  });
+
+  it('otevřený kovář: Kovář (zpět) a tři druhy, roubená zašedlá s důvodem', () => {
     const html = render('smith');
     expect(labels(html)).toEqual([
       'Kovář',
@@ -285,15 +313,20 @@ describe('BuildGrid – rozcestník řemesla (workshops.md)', () => {
     expect(html).toContain('/icons/build/kovar-srub.png');
   });
 
-  it('dnešní dílna nejde zaplatit, vypletená ano – tlačítko řemesla zůstane dostupné', () => {
+  it('dnešní dílna nejde zaplatit, vypletená ano – kovář v Řemeslech zůstane dostupný', () => {
     const cheaper = option({ affordable: false, variants: smith.variants! });
-    expect(button(render(null, cheaper), 'Kovář')).not.toContain('disabled');
+    expect(button(render('craft-hub', cheaper), 'Kovář')).not.toContain('disabled');
     const none = option({
       affordable: false,
       variants: {
         vypleteny: { laborManDays: 12, upfront: [], affordable: false, blocked: null },
       },
     });
-    expect(button(render(null, none), 'Kovář')).toContain('disabled');
+    expect(button(render('craft-hub', none), 'Kovář')).toContain('disabled');
+  });
+
+  it('umisťuje se kovář – svítí tlačítko Řemesla', () => {
+    expect(button(render(null, smith, 'smith'), 'Řemesla')).toContain('aria-pressed="true"');
+    expect(button(render(null, smith, null), 'Řemesla')).toContain('aria-pressed="false"');
   });
 });

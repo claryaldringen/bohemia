@@ -107,6 +107,31 @@ describe('zkratky staveb', () => {
     expect(buildItemForKey(key('KeyY'))?.kind).toBe('church-large');
   });
 
+  it('řemeslné dílny jsou jeden rozcestník Řemesla, zkratky F, G, H, T, 3, 4 a 5 dál vybírají řemeslo rovnou', () => {
+    const hub = BUILD_ITEMS.find((i) => i.kind === 'craft-hub');
+    expect(hub).toMatchObject({
+      placement: 'craft-hub',
+      name: 'Řemesla',
+      icon: 'kovar',
+      hotkey: 'None',
+      hotkeyLabel: 'F / G / H / T / 3 / 4 / 5',
+    });
+    const crafts = ['potter', 'smith', 'burner', 'carpenter', 'panner', 'jeweller', 'minter'];
+    expect(hub?.placement === 'craft-hub' && hub.variants.map((v) => v.id)).toEqual(crafts);
+    expect(BUILD_ITEMS.filter((i) => i.hubOf === 'craft-hub').map((i) => i.kind)).toEqual(crafts);
+    // každá dílna zůstává rozcestníkem svých druhů (dnešní, Vypletená, Roubená)
+    expect(
+      BUILD_ITEMS.filter((i) => i.hubOf === 'craft-hub').every((i) => i.placement === 'workshop'),
+    ).toBe(true);
+    expect(buildItemForKey(key('KeyF'))?.kind).toBe('potter');
+    expect(buildItemForKey(key('KeyG'))?.kind).toBe('smith');
+    expect(buildItemForKey(key('KeyH'))?.kind).toBe('burner');
+    expect(buildItemForKey(key('KeyT'))?.kind).toBe('carpenter');
+    expect(buildItemForKey(key('Digit3'))?.kind).toBe('panner');
+    expect(buildItemForKey(key('Digit4'))?.kind).toBe('jeweller');
+    expect(buildItemForKey(key('Digit5'))?.kind).toBe('minter');
+  });
+
   it('1 nadzemní dům – za polozemnicí, na pozemku s plotem (log-house.md – Dům)', () => {
     const item = buildItemForKey(key('Digit1'));
     expect(item?.kind).toBe('srub');

@@ -873,7 +873,9 @@ zatím neřešit – letopočet začátku hry se může posunout.
 ## Co hráč vidí
 
 - V panelu staveb ikony hrnčíře, kováře a uhlíře (tooltip: název a cena); tlačítko je zašedlé
-  jen podle surovin (dřevo – [les](forest.md)).
+  jen podle surovin (dřevo – [les](forest.md)). Všechny řemeslné dílny jsou pod jednou ikonou
+  **Řemesla** (Martin 10. 12. 2026: „A sjednoť všechny stavby řemeslníků pod jednu ikonku, už je
+  jich moc“) – klik ji otevře, řemeslo v ní funguje jako dřív jeho tlačítko, zkratky platí dál.
 - V horní liště zásoba **hřiven** (ikona + číslo; nástroje jsou vybavení domácností – ukáže je
   panel kovárny; Martin 20. 10. 2026: „V liště jenom hřivny“). Martin 24. 10. 2026: „Z lišty
   odeber uhlí – zobrazuj u uhlíře, keramiku a dřevěné nástroje nemusíš zobrazovat nikde, to si

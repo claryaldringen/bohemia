@@ -37,6 +37,7 @@ import {
   changeVillageState,
   changeVillageStateById,
   confirmPlacement,
+  craftVariant,
   dwellingVariant,
   sacredVariant,
   found,
@@ -155,12 +156,13 @@ test('nový hráč založí ves umístěním zemnice, přejmenuje ji a vybere ze
   await found(page, spots.dwelling);
   const name = page.getByTestId('village-name');
   await expect(name).toHaveText(suggestVillageName(s.seed));
-  // 16 tlačítek (dvě dílny zlata – plán 6; modla a svatyně jsou jedno – Posvátná místa; Molo –
+  // 11 tlačítek (šest řemesel včetně dvou dílen zlata je jedno – Řemesla, Martin 10. 12. 2026;
+  // modla a svatyně jsou jedno – Posvátná místa; Molo –
   // boats.md, bez řeky zašedlé; mincovna, dřevěný i kamenný most se neukazují vůbec, dokud je ves
   // nezná, a rozcestník Mosty je, až ho ves zná – Martin 5. 12. 2026): nový rod ještě není pokřtěný, takže oba kostely okruhu huti
   // v nabídce vůbec nejsou (Martin 14. 11. 2026 – kostel až po křtu rodu) a vinice chybí, dokud ji
   // ves nezná (wine.md)
-  await expect(grid.getByRole('button')).toHaveCount(16);
+  await expect(grid.getByRole('button')).toHaveCount(11);
   // Obydlí ani dílny lidi k osídlení nechtějí (demolition.md) – stavba stojí jen dřevo a stromy
   // krajina má. Hřbitov, sad, modla, svatyně ani ohrada lidi nechtějí taky. Lom je v nabídce
   // vždy (fortifications.md – Kámen; bez dřeva předem) – jde jen u skal, a když krajina skalní
@@ -174,9 +176,12 @@ test('nový hráč založí ves umístěním zemnice, přejmenuje ji a vybere ze
   await expect(await dwellingVariant(page, 'Srub')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(grid).not.toHaveAttribute('data-group', /.+/);
+  // řemeslné dílny jsou jedno políčko – rozcestník Řemesla (Martin 10. 12. 2026)
   for (const craft of ['Hrnčíř', 'Kovář', 'Uhlíř', 'Tesař']) {
-    await expect(grid.getByRole('button', { name: craft })).toBeEnabled();
+    await expect(await craftVariant(page, craft)).toBeEnabled();
   }
+  await page.keyboard.press('Escape');
+  await expect(grid).not.toHaveAttribute('data-group', /.+/);
   await expect(grid.getByRole('button', { name: 'Hřbitov' })).toBeEnabled();
   await expect(grid.getByRole('button', { name: 'Sad' })).toBeEnabled();
   // modla a svatyně jsou jedno políčko – rozcestník posvátných míst (kostely až po křtu rodu)
