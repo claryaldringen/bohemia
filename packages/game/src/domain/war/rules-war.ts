@@ -166,8 +166,8 @@ export const WAR = {
    * Boj u dveří kostela (groups.md – Útok na kostel – rozhodnutí plánu, bod 6 a otázka 3; plán
    * 2026-12-10-church-attack – Úloha 9): u vyražených dveří bojuje naráz `attackers` útočníků proti
    * obráncům brány palisády (`FORTIFICATIONS.defense.gateMen`), ostatní čekají ve frontě – výhoda
-   * úzkého vchodu je jen fronta, žádný bonus síly. Otázka 3 plánu útoku na kostel – čeká na Martina,
-   * doporučení.
+   * úzkého vchodu je jen fronta, žádný bonus síly. Jeden útočník – Martin 10. 12. 2026 („Ok“ na
+   * doporučení, otázka 3 plánu útoku na kostel).
    */
   churchDoor: { attackers: 1 },
   /**

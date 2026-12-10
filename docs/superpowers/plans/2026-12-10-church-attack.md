@@ -584,7 +584,7 @@ export function churchWorkAt(
 
 ## Otázky pro Martina
 
-Otázky 1, 2, 4 a 5 plynou obdobou z řádků 34, 55–56 a 61 (zásoby podle spotřeby, dům staví znovu hráč, kapacita kostela) – **rozhodnuto doporučením jako návrh Clauda (10. 12. 2026)**, Martin může změnit. Otázka 3 zavádí nové číslo pravidla – **čeká na Martina**, do odpovědi platí doporučení.
+Otázky 1, 2, 4 a 5 plynou obdobou z řádků 34, 55–56 a 61 (zásoby podle spotřeby, dům staví znovu hráč, kapacita kostela) – **rozhodnuto doporučením jako návrh Clauda (10. 12. 2026)**, Martin může změnit. Otázka 3 zavádí nové číslo pravidla – **Martin 10. 12. 2026: „Ok“ na doporučení** (1 útočník proti 2 obráncům).
 
 1. **Kolik svíček a vína je v kostele?** Ve vsi je 3 kg vosku a 300 l vína. Kostel spálí ročně 2 kg vosku, dvorec 1 kg; na přijímání jde ročně 10 l, lidé vypijí 290 l. Doporučení: jako u domu podle toho, kdo co spotřebuje – v kostele jsou 2 kg svíček a 10 l vína; zbytek je ve dvorci a v domech.
 2. **Lidé zavření v kostele – dveře, nebo rovnou střecha?** Vyrazit dveře znamená bojovat u úzkých dveří, ale útočníci dostanou svíčky a víno; zapálit střechu lidi rovnou vyžene ven, kořist shoří. Doporučení: rozhodne hráč kliknutím – Útok na střechu kostela = zapálit, na zeď nebo dveře = vyrazit dveře.

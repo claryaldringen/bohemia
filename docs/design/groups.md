@@ -672,7 +672,7 @@ válce). Volby, které Martin nerozhodl (návrh Clauda, 10. 12. 2026):
    práce přibývá po taktech jako při sekání pilíře mostu. Obránci za zavřenými dveřmi práci
    nebrání.
 6. **Boj u dveří** (řádek 56) – po vyražení se bojuje jako v boji skupin s hloučky v kostele, ale
-   u dveří naráz jen pár mužů (otázka 3 níž – čeká na Martina), ostatní čekají – nikdo na ně
+   u dveří naráz jeden útočník proti dvěma obráncům (otázka 3 níž – Martin 10. 12. 2026), ostatní čekají – nikdo na ně
    neútočí a oni nikoho. Padne-li, vzdá-li se či uteče muž u dveří, nastoupí další v pořadí
    (útočníci podle pořadí v nájezdu, obránci napřed muži rodu – jako na věž). Vzdání a zajetí jako
    v boji skupin (řádky 39–43). Výhoda úzkého vchodu je jen ta fronta – obránce u dveří nemá žádný
@@ -697,7 +697,7 @@ válce). Volby, které Martin nerozhodl (návrh Clauda, 10. 12. 2026):
 
 Otázky plánu – 1, 2, 4 a 5 plynou obdobou z řádků 34, 55–56 a 61 (zásoby podle spotřeby, dům
 staví znovu hráč, kapacita kostela), proto návrh Clauda (10. 12. 2026), Martin může změnit;
-otázka 3 zavádí nové číslo pravidla a **čeká na Martina** – do odpovědi platí doporučení:
+otázku 3 (nové číslo pravidla) rozhodl Martin 10. 12. 2026:
 
 1. **Kolik svíček a vína je v kostele** (návrh Clauda, 10. 12. 2026 – obdobou řádku 61) – jako
    u domu podle toho, kdo co spotřebuje: v kostele je díl vosku vsi, jaký spálí jeho svíčky ze
@@ -709,7 +709,7 @@ otázka 3 zavádí nové číslo pravidla a **čeká na Martina** – do odpově
 2. **Dveře, nebo rovnou střecha** (návrh Clauda, 10. 12. 2026 – obdobou řádků 55–56) – rozhodne
    hráč kliknutím: Útok na střechu kostela = rovnou zapálit (lidi vyžene ven, kořist shoří), na
    zeď nebo dveře = vyrazit dveře, boj u dveří, kořist a pak zapálit.
-3. **Kolik mužů se u dveří bije naráz** – čeká na Martina. Doporučení: dveřmi projde jen jeden
+3. **Kolik mužů se u dveří bije naráz** – Martin 10. 12. 2026 na doporučení: „Ok“. Dveřmi projde jen jeden
    útočník a uvnitř na něj čekají dva obránci (jako bránu palisády brání dva); další útočník
    nastoupí, až ten první padne nebo se vzdá – přesila se u dveří neuplatní.
 4. **Kolik lidí se vejde do kostela** (návrh Clauda, 10. 12. 2026 – obdobou kapacity kostela) –
