@@ -4,6 +4,7 @@ import type { BattleGroup, BattleState, Fighter } from './battle';
 import type { GroupAssault, GroupOrder } from './campaign-types';
 import type { RaidHost } from './raid-host';
 import type { Pos } from './march-grid';
+import { dist2 } from './dist';
 import { WAR } from './rules-war';
 
 // Rozkazy skupin v boji (war.md – Boj – Skupiny, Změna rozkazu): „držet se velitele a bránit ho“,
@@ -61,11 +62,8 @@ export interface PlanContext {
   bowChance?(f: Fighter, e: Fighter): number;
 }
 
-export function dist2(a: Pos, b: Pos): number {
-  const dx = a.x - b.x;
-  const dz = a.z - b.z;
-  return dx * dx + dz * dz;
-}
+// `dist2` žije v `dist.ts`, aby ho `aim.ts` bral bez kruhového importu přes `orders.ts`.
+export { dist2 } from './dist';
 
 /**
  * Bojuje muž (ne prchá, neleží, není pryč z bojiště)? Prolamující a ten, kdo přechází hradbu,

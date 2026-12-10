@@ -3,7 +3,7 @@ import type { BattleField, BattleSide, BattleState, Fighter } from './battle';
 import { detCos, detSin } from '../landscape/det-math';
 import { onLadder } from './ladders';
 import type { Pos } from './march-grid';
-import { dist2 } from './orders';
+import { dist2 } from './dist';
 import { WAR } from './rules-war';
 
 // Střelba podle dovednosti (fortifications.md – Střelba a viditelná plocha; war.md – Boj – Souboj
