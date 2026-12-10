@@ -63,7 +63,7 @@ import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
 import { alarmForestStep } from './journey-hide';
 import { bridgeDefenceStep } from './journey-defence';
-import { leaveWhenSent, partyHidden, partyInside, settleInside } from './journey-inside';
+import { leaveWhenSent, partyHidden, partyInside, settleInside, smokeOut } from './journey-inside';
 import {
   personVillageId,
   releaseCaptives,
@@ -381,6 +381,13 @@ function journeyTick(
     // zajatec z výpravy pryč – jen z pošty pod jménem hráče výpravy, z webu nejde
     if (command.kind === 'captive-out') {
       if (intent.byPlayer === s.playerId) captiveOut(s, command, out);
+      continue;
+    }
+    // hořící střecha kostela – jen z doručení záměru útočníka pod jménem hráče výpravy (plán
+    // 2026-12-10-church-attack, Úloha 7)
+    if (command.kind === 'smoke-out') {
+      if (intent.byPlayer === s.playerId)
+        smokeOut(s, command.villageId, command.churchId, ctx, out);
       continue;
     }
     // nárok cizího člověka na stádo bez pasáka – jen z doručení pod jménem hráče výpravy (Úloha 14)

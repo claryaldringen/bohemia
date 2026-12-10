@@ -4,7 +4,7 @@ import { churchDoor, defaultChurchDims } from '../../village/buildings/church-ge
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Church, Dwelling, Person, VillageState } from '../../village/types';
-import type { CampaignAttack, CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignAttack, CampaignMap, CampaignWorld, FightCommand } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { ChurchTarget, JourneyIntent, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
@@ -139,6 +139,8 @@ export interface Run {
   state: JourneyState;
   events: NewVillageEvent[];
   attacks: CampaignAttack[];
+  /** Záměry jiným výpravám (`journeyCommands` – vykouření, boj skupin). */
+  commands: FightCommand[];
   /** Takt, ve kterém přišla událost `church-fire` (−1 – nepřišla). */
   firedTick: number;
 }
@@ -154,6 +156,7 @@ export function run(
   let state = from;
   const events: NewVillageEvent[] = [];
   const attacks: CampaignAttack[] = [];
+  const commands: FightCommand[] = [];
   let firedTick = -1;
   const end = from.tick + n;
   while (state.tick < end && !journeyFinished(state)) {
@@ -164,14 +167,16 @@ export function run(
     }
     events.push(...step.villageEvents);
     attacks.push(...(step.attacks ?? []));
+    commands.push(...(step.journeyCommands ?? []));
     state = step.state;
   }
-  return { state, events, attacks, firedTick };
+  return { state, events, attacks, commands, firedTick };
 }
 
-export const ofKind = (r: Run, kind: string): NewVillageEvent[] =>
+export const ofKind = (r: Pick<Run, 'events'>, kind: string): NewVillageEvent[] =>
   r.events.filter((e) => e.body.kind === kind);
-export const bodiesOf = (r: Run, kind: string): unknown[] => ofKind(r, kind).map((e) => e.body);
+export const bodiesOf = (r: Pick<Run, 'events'>, kind: string): unknown[] =>
+  ofKind(r, kind).map((e) => e.body);
 export const lootOf = (s: JourneyState): number =>
   s.members.reduce((kg, m) => kg + (m.lootKg ?? 0), 0);
 

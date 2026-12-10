@@ -40,7 +40,8 @@ import type { Pos } from './march-grid';
 // vlastní lidé, kolik se vejde (`churchCapacity` – Otázka 4, návrh Clauda 10. 12. 2026), zajatci,
 // lidé nad kapacitu a dobytek stojí venku u dveří v nové skupině. Uvnitř jako v lese – nikdo je
 // nevidí ani nenapadne (ve faktech jen s `church` pro Útok na kostel – `churchGroupsIn`), jedí, co
-// nesou, nečekají. Kostel zanikne nebo vyhoří – vyjdou na dveře. Jen det-math.
+// nesou, nečekají. Kostel zanikne nebo vyhoří – vyjdou na dveře; hořící střecha (záměr `smoke-out` od
+// útočníka – Úloha 7) je vyžene ven hned v taktu doručení (`smokeOut`). Jen det-math.
 
 /** Je hlouček uvnitř budovy? */
 export function isInside(g: Pick<JourneyGroup, 'inside'>): boolean {
@@ -418,6 +419,28 @@ export function exitGroups(
       const rest = s.parties.find((p) => p.id === g.party);
       if (g.inside.kind === 'forest' && rest && !partyHidden(s, rest)) rest.arrivedTick = tick;
     } else leave(s, g, tick, ctx, out);
+  }
+}
+
+/**
+ * Střecha kostela `churchId` vsi `villageId` hoří (záměr `smoke-out` – plán 2026-12-10-church-attack,
+ * Rozhodnutí plánu 8, Úloha 7; groups.md, řádky 35 a 56): všechny hloučky výpravy v něm vyjdou
+ * v tomto taktu dveřmi (jako Vyjít – stojí, čekání jim běží od teď); oheň sám nikoho nezabije. Kdo
+ * do kostela teprve jde (`entering`), dojde ke dveřím a zůstane venku – do hořícího kostela nikdo
+ * nevejde (Review Focus 2).
+ */
+export function smokeOut(
+  s: JourneyState,
+  villageId: string,
+  churchId: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  const here = (x: EnterTarget | GroupInside | undefined): boolean =>
+    x?.kind === 'church' && x.villageId === villageId && x.churchId === churchId;
+  for (const g of [...s.groups]) {
+    if (here(g.inside)) leave(s, g, s.tick, ctx, out);
+    else if (here(g.entering)) delete g.entering;
   }
 }
 

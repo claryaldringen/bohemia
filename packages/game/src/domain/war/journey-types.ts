@@ -588,7 +588,8 @@ export interface JourneyLadder {
  * výprava z něj odnesla svíčky a víno, `left` – co v něm zůstalo (nepobrali; shoří se střechou);
  * `litDay` – den výpravy, kdy střecha chytla (ves dostane `church-fire` následující den), `arrows` –
  * zapálily ji zápalné šípy; `ladder` – žebřík z lesa (zůstane i po zapálení – střechu zapálil muž po
- * žebříku).
+ * žebříku); `defenders` – skupiny jiných výprav, které byly v taktu zapálení v kostele (fakta
+ * `churchGroupsIn`; Úloha 7 – dostaly `smoke-out` a útok přejde na ty, kdo vyšli). Chybí – nikdo.
  */
 export interface JourneyChurch {
   villageId: string;
@@ -598,6 +599,7 @@ export interface JourneyChurch {
   litDay?: number;
   arrows?: true;
   ladder?: JourneyLadder;
+  defenders?: PartyTarget[];
 }
 
 /**
@@ -1260,6 +1262,12 @@ export type JourneyCommand =
       villageAnimals?: Partial<Record<HerdSpecies, number>>;
     }
   | { kind: 'exit'; people?: number[]; captives?: PersonRef[] }
+  /**
+   * Střecha kostela `churchId` vsi `villageId` hoří (plán 2026-12-10-church-attack – Rozhodnutí plánu
+   * 8, Úloha 7): všechny hloučky výpravy v něm vyjdou dveřmi (`smokeOut`). Zapíše ho jen doručení
+   * záměru útočníka (`deliverFightOutbox`) pod jménem hráče výpravy, z webu nejde.
+   */
+  | { kind: 'smoke-out'; villageId: string; churchId: number }
   /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */
   | AdoptBody
   /**

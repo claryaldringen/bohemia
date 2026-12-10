@@ -81,7 +81,7 @@ describe('žebřík z lesa – bez střelce (Rozhodnutí plánu 3)', () => {
     const carrier = from.groups[0]!.id;
     const r = trace(world, from, 3000);
     // napřed plenění u dveří, pak žebřík
-    expect(ofKind({ ...r, attacks: [] }, 'church-plunder')).toHaveLength(1);
+    expect(ofKind(r, 'church-plunder')).toHaveLength(1);
     expect(r.makeTick).toBeGreaterThan(from.tick);
     // výroba trvá právě `ladderMakeTicks` taktů (první takt u lesa se počítá)
     expect(r.carryTick - r.makeTick + 1).toBe(MAKE);
@@ -96,7 +96,7 @@ describe('žebřík z lesa – bez střelce (Rozhodnutí plánu 3)', () => {
     expect(job.ladder!.forest.x).toBeLessThan(-700);
     expect(job.arrows).toBeUndefined();
     expect(job.litDay).toBe(r.state.day);
-    expect(bodiesOf({ ...r, attacks: [] }, 'church-fire')).toEqual([
+    expect(bodiesOf(r, 'church-fire')).toEqual([
       { kind: 'church-fire', journeyId: 'j1', churchId: 50, left: { waxKg: 0, wineL: 0 } },
     ]);
     // nosič stojí se žebříkem u zdi kostela (u dveří – `WAR.burn.reachM`)

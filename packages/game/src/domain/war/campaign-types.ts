@@ -147,13 +147,17 @@ export interface CampaignJourneyCommand {
 /**
  * Záměr výpravy jiné výpravě z boje skupin (groups.md – Rozhodnutí plánu 7 a 9; plán
  * 2026-12-06-groups, Úloha A2): napadení skupiny (`engaged`), ztráty obránců (`army-losses` s `by`)
- * a propuštění po boji (`released`) – aplikace ho zařadí výpravě `journeyId` v pořadí pole; `tick`
- * = takt výpravy útočníka, kdy se to stalo.
+ * a propuštění po boji (`released`), nárok na stádo (`herd-claim`) a hořící střecha kostela
+ * (`smoke-out` – plán 2026-12-10-church-attack, Úloha 7) – aplikace ho zařadí výpravě `journeyId`
+ * v pořadí pole; `tick` = takt výpravy útočníka, kdy se to stalo.
  */
 export interface FightCommand {
   journeyId: string;
   tick: number;
-  body: Extract<JourneyCommand, { kind: 'army-losses' | 'engaged' | 'released' | 'herd-claim' }>;
+  body: Extract<
+    JourneyCommand,
+    { kind: 'army-losses' | 'engaged' | 'released' | 'herd-claim' | 'smoke-out' }
+  >;
 }
 
 /**

@@ -203,9 +203,10 @@ function guard(s: JourneyState, p: JourneyParty, ctx: TickContext): void {
  * V dohledu – boj (`openFight`), nebo, bojuje-li cíl v boji jiné výpravy, přidání k němu
  * (`joinFight`; groups.md, bod 30). Jinak jdou všechny hloučky k hloučku cíle nejbližšímu prvnímu z nich
  * na mapě cíle; cíl se obnoví, až hlouček stojí (došel, nebo nový útok) a cíl je jinde – po cestě
- * se úsek nepočítá znovu každý takt.
+ * se úsek nepočítá znovu každý takt. Volá ho i Útok na kostel, když útok přejde na skupinu, kterou
+ * hořící střecha vyhnala ven (`journey-church.ts`).
  */
-function approach(
+export function approach(
   s: JourneyState,
   p: JourneyParty,
   tick: number,
