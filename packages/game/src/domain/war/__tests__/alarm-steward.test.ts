@@ -415,6 +415,31 @@ describe('hráč ve vsi, nebo nastavení (plán 2026-11-14 – Úloha 5)', () =>
     expect(gone.state.alarm!.flights[0]!.people.map((p) => p.id)).not.toContain(1);
   });
 
+  it('po rozhodnutí správce hráč, který je zase u hry, rozkáže dál sám (groups.md, řádky 52–53)', () => {
+    const start = approaching(LORD_HOME, -900, false, true);
+    const answer = start.tick + 3;
+    const back = answer + 2;
+    const w = worldOf({ ownerA: LORD_HOME });
+    // hráč u hry nebyl – silná ves: správce nechá obránce bránit, neozbrojené pošle do lesa
+    const steward = stepCampaign(start, answer, [presence(answer, null)], w);
+    expect(alarmOf(steward, 'a')).toMatchObject({ decided: 'steward' });
+    expect(alarmOf(steward, 'a').messenger).toBeUndefined();
+    expect(steward.state.alarm!.flights).toHaveLength(1);
+    // hráč se vrátí: přítomnost a pokyn – posel vyběhne, správcova skupina v lese běží dál
+    const intents = [
+      presence(answer, null),
+      presence(back, back),
+      byA(back, { kind: 'alarm-messenger', village: 'a' }),
+    ];
+    const player = stepCampaign(steward.state, back, intents, w);
+    expect(alarmOf(player, 'a')).toMatchObject({ messenger: 'c1:a1', presenceTick: back });
+    expect(player.state.alarm!.flights.map((x) => x.refId)).toEqual(['c1:a0']);
+    // a zase rozhoduje on: po absentTicks bez přítomnosti už správce nic nezopakuje
+    const later = stepCampaign(player.state, back + ABSENT + 1, intents, w);
+    expect(later.state.alarm!.messengers).toHaveLength(1);
+    expect(later.state.alarm!.flights.map((x) => x.refId)).toEqual(['c1:a0']);
+  });
+
   it('po volbě hráče vojvoda odjede nebo je zajat – správce převezme v témž taktu', () => {
     const start = approaching(LORD_HOME);
     const t = start.tick + 3;

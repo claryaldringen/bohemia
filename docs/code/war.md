@@ -2705,6 +2705,13 @@ vždy, vojsko se vrátí s důvodem `'yielded'` a odnese jen to, co už vzalo (`
   se řídí stejně jako ves bez něj.
 - **Po volbě hráče** (`decided: 'player'`) převezme zbytek správce i tehdy, když hráč není u hry
   (`playerLeft` – `deciderOf` = `'steward'`, lidé doma). Co hráč zvolil, nezopakuje.
+- **Po rozhodnutí správce** (`decided: 'steward'`) ves hráči nezamyká (groups.md, řádky 52–53): je-li
+  zase u hry, jeho záměry `alarm-*` platí dál (posel, útěk – `applyDefenderAlarm` na `decided`
+  nehledí; návrh Clauda). Co správce rozběhl (posel, skupina v lese či hradišti), běží dál –
+  druhý útěk ani druhého posla `departFlight` / `sendMessenger` nepustí, hráč rozkáže jen to, co
+  správce neudělal, nebo skupinu vrátí (Vrátit se). `decided` je jen údaj pohledu, tlačítka
+  (`view.options`) se podle něj nevypínají. Rozhodnutí o mostu je totéž: správce rozhodne jednou
+  (`AlarmVillage.bridges`), hráč smí muže poslat sám. Test: `alarm-steward.test.ts` – „zase u hry“.
 - **Zajatý vojvoda není doma** hned v taktu zajetí: `alarmTaken` vrací i `s.captives` té vsi. Platí
   i pro lidi odvedené po boji.
 - **Vzdáním končí varování cílové vsi** (`alarmEnded` v `alarm.ts`: `returnReason === 'yielded'`
