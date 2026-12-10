@@ -3,6 +3,7 @@ import { OFFICIAL_WORLD } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { horse, horseVillage } from '../../domain/village/__tests__/horse-fixtures';
 import { churchDoor, defaultChurchDims } from '../../domain/village/buildings/church-geometry';
+import type { Landscape, StreamPoint } from '../../domain/landscape';
 import type { Church, VillageState } from '../../domain/village/types';
 import type { CampaignMap, JourneyState, Pos } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
@@ -22,8 +23,9 @@ import { InMemoryWars } from './in-memory-wars';
 // Útok na kostel (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 1, 3, 7
 // a 12; Úloha 4): kostel cizí vsi na mapě vůdce výběru – ves a rod podle Útoku na ves (za války
 // i pravým tlačítkem, v míru tlačítkem Útok); cíl jsou dveře kostela a střed hlavní lodi (střecha).
-// Vyhořelý kostel „Kostel už vyhořel.“; bez střelce (žebřík z lesa až Úloha 5) „Není les na žebřík
-// a nikdo nemá luk.“.
+// Vyhořelý kostel „Kostel už vyhořel.“. Střechu zapálí střelec, nebo muž po žebříku z lesa (Úloha 5):
+// bez luku a bez dosažitelného lesa „Není les na žebřík a nikdo nemá luk.“, kostel za vodou bez luku
+// „Kostel je za vodou a nikdo nemá luk.“.
 
 const DAY_MS = 86_400_000;
 const NOW = new Date(OFFICIAL_WORLD.startMs + 400 * DAY_MS);
@@ -111,8 +113,8 @@ function church(w: World, extra: Partial<Church> = {}): Church {
   };
 }
 
-/** Brod hráče pb na mapě výpravy Lhoty s kostelem `c`. */
-async function brod(w: World, c: Church): Promise<string> {
+/** Brod hráče pb na mapě výpravy Lhoty (krajina `landscape`) s kostelem `c`. */
+async function brod(w: World, c: Church, landscape: Landscape = MAP.landscape): Promise<string> {
   const seat = await w.deps.settlements.createSeat({
     ownerId: 'pb',
     landscapeSeed: 2,
@@ -122,7 +124,7 @@ async function brod(w: World, c: Church): Promise<string> {
   const state = lhota();
   state.churches = [c];
   const v = await w.villages.add(seat!.id, 'Brod', state);
-  const map: CampaignMap = { ...MAP, villageIds: [w.homeId, v.id] };
+  const map: CampaignMap = { ...MAP, landscape, villageIds: [w.homeId, v.id] };
   w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
   return v.id;
 }
@@ -203,7 +205,7 @@ describe('commandParty – Útok na kostel', () => {
     });
   });
 
-  it('nikdo z výběru nemá luk – „Není les na žebřík a nikdo nemá luk.“', async () => {
+  it('nikdo z výběru nemá luk a les není – „Není les na žebřík a nikdo nemá luk.“', async () => {
     const w = await setup();
     const id = await brod(w, church(w));
     await w.wars.start({
@@ -218,4 +220,51 @@ describe('commandParty – Útok na kostel', () => {
       text: 'Není les na žebřík a nikdo nemá luk.',
     });
   });
+
+  it('les na žebřík bez luku – ok; kostel za vodou bez luku – „Kostel je za vodou a nikdo nemá luk.“', async () => {
+    const w = await setup();
+    // hustý les na západním okraji mapy (políčka x < 16)
+    const forest = land((tx) => tx < 16);
+    const id = await brod(w, church(w), forest);
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    expect((await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toMatchObject({ target: { kind: 'church', churchId: 50 } });
+    // řeka bez brodu mezi výpravou a kostelem: les je dosažitelný, kostel ne
+    const water = await setup();
+    const across = await brod(water, church(water), {
+      ...forest,
+      rivers: [riverAt(water.gate.x + 40)],
+    });
+    await water.wars.start({
+      houses: [water.ids.a, water.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    expect(await commandParty(water.deps, attackInput(water, [20, 22], churchAt(across)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+      text: 'Kostel je za vodou a nikdo nemá luk.',
+    });
+  });
 });
+
+/** Řeka kostry od jihu k severu ve sloupci políček u bodu `x` (m světa mapy), bez brodu. */
+function riverAt(x: number): StreamPoint[] {
+  const column = Math.round((x + 960 - 7.5) / 15);
+  return Array.from({ length: 128 }, (_, k) => ({
+    x: column,
+    y: 127 - k,
+    halfWidthLeft: 1,
+    halfWidthRight: 1,
+    level: 5 - k / 127,
+    shallow: false,
+    bankLeft: 0,
+    bankRight: 0,
+  }));
+}

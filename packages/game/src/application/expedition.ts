@@ -57,6 +57,7 @@ import { isArcher } from '../domain/war/journey-arrows';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
 import { houseReachable } from '../domain/war/journey-plunder';
 import { forestDoorFor, forestRegionAt } from '../domain/war/forest-regions';
+import { nearestReachableForest } from '../domain/war/forest-doors';
 import { marchBridgesOf } from '../domain/war/march-grid';
 import { takeTravelCarts } from '../domain/war/journey-carts';
 import { takeTravelFood } from '../domain/war/journey-food';
@@ -1334,9 +1335,11 @@ async function verifyBuilding(
  * a 12): kostel `churchId` vsi `villageId` stojí v den výběru, jinak `no-target`; vyhořelý
  * (`churchRoofed`) `no-target` s textem „Kostel už vyhořel.“. Ves a rod podle Útoku na ves
  * (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; válku začne nájezd na ves
- * kostela). Střechu zapálí střelci (`isArcher`) – nemá-li nikdo z výběru luk, `no-target` s textem
- * „Není les na žebřík a nikdo nemá luk.“ (žebřík z lesa – Úloha 5). Cíl jsou dveře kostela
- * (`churchDoor`), střed hlavní lodi (střecha – cíl šípů) a kudy podle kliku (`way`).
+ * kostela). Střechu zapálí střelci (`isArcher`), nebo muž po žebříku z lesa (Úloha 5) – nemá-li
+ * nikdo z výběru luk: ke dveřím kostela vůdce z `from` nedojde (`houseReachable`) – `no-target`
+ * s důvodem `arrowRefusal` („Kostel je za vodou a nikdo nemá luk.“, za hradbou obdobně); hustý les
+ * není dosažitelný (`nearestReachableForest`) – „Není les na žebřík a nikdo nemá luk.“. Cíl jsou
+ * dveře kostela (`churchDoor`), střed hlavní lodi (střecha – cíl šípů) a kudy podle kliku (`way`).
  */
 async function verifyChurch(
   deps: ExpeditionDeps,
@@ -1353,10 +1356,20 @@ async function verifyChurch(
   if (!churchRoofed(church)) return { ok: false, reason: 'no-target', text: 'Kostel už vyhořel.' };
   const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
   if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
-  if (!placesOf(plan).some(({ who }) => isArcher(who))) {
-    return { ok: false, reason: 'no-target', text: 'Není les na žebřík a nikdo nemá luk.' };
-  }
   const door = churchDoor(church.type, church.dims, church.position);
+  if (!placesOf(plan).some(({ who }) => isArcher(who))) {
+    // bez luku jen žebříkem z lesa – ke kostelu i k lesu se musí dát dojít
+    const grid = await gridOn(deps, plan, from.cell);
+    const at = { x: door.x, z: door.z };
+    if (!houseReachable(grid, from.pos, at)) {
+      const geo = (await deps.cells.mapOf(from.cell)).landscape;
+      const forts = battleForts(geo, record?.state.fortifications ?? []);
+      return { ok: false, reason: 'no-target', text: arrowRefusal(forts, from.pos, at, 'Kostel') };
+    }
+    if (nearestReachableForest(grid, from.pos) === null) {
+      return { ok: false, reason: 'no-target', text: 'Není les na žebřík a nikdo nemá luk.' };
+    }
+  }
   return {
     ok: true,
     target: {

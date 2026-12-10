@@ -2253,7 +2253,8 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 Martin 8. 12. 2026: kostel má šindelovou střechu, lze ji zapálit po žebříku nebo zápalnými šípy;
 hráč smí stáhnout lidi do kostela a bránit ho (řádky 55–56). Jak to jde do hry – groups.md, Útok na
 kostel – rozhodnutí plánu (plán 2026-12-10-church-attack). Úloha 4: cíl, nájezd, kořist a zápalné
-šípy; žebřík, lidé v kostele, dveře a boj u dveří přijdou s dalšími úlohami plánu.
+šípy; Úloha 5: žebřík z lesa (`journey-church-ladder.ts`); lidé v kostele, dveře a boj u dveří
+přijdou s dalšími úlohami plánu.
 
 - **Cíl** – `FightTarget` je i `ChurchTarget` (`kind: 'church'`, ves `villageId` a její jméno
   `name`, kostel `churchId`, rod `houseId`, mapa `cell`, dveře `pos` – `churchDoor`, střed hlavní
@@ -2264,8 +2265,10 @@ kostel – rozhodnutí plánu (plán 2026-12-10-church-attack). Úloha 4: cíl, 
   `{ villageId, churchId, way }`: kostel stojí ve stavu vsi (`VillageState.churches`), jinak
   `no-target`; vyhořelý (`churchRoofed`) `no-target` „Kostel už vyhořel.“. Ves a rod podle Útoku na
   ves (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; válku začne nájezd).
-  Nemá-li nikdo z výběru luk (`isArcher`), `no-target` „Není les na žebřík a nikdo nemá luk.“
-  (žebřík z lesa – Úloha 5).
+  Nemá-li nikdo z výběru luk (`isArcher`), zapálí jen žebřík z lesa: ke dveřím kostela vůdce
+  z `from` nedojde (`houseReachable`) – `no-target` s `arrowRefusal(…, 'Kostel')` („Kostel je za
+  vodou a nikdo nemá luk.“, za hradbou obdobně); hustý les z místa vůdce nedosažitelný
+  (`nearestReachableForest`) – „Není les na žebřík a nikdo nemá luk.“.
 - **Krok** (`approachChurch` z `fightTick`, jen skupina mimo boj a mimo nájezd) – ves z mapy
   zmizela, kostel nestojí nebo vyhořel, nebo ho výprava už zapálila (`JourneyChurch.litDay`) – útok
   skončí bez události. Dokud cíl nemá `raided`, jde skupina nájezdem na ves kostela
@@ -2282,18 +2285,37 @@ kostel – rozhodnutí plánu (plán 2026-12-10-church-attack). Úloha 4: cíl, 
 - **Zápalné šípy** (Rozhodnutí plánu 3) – po plenění (a hned, nedojdou-li ke dveřím – kostel za
   vodou) `arrowStep` nad středem lodi (`{ cell, pos: roof }`): hloučky se střelcem jdou na místo
   střelby (`arrowSpot`), první střelec v dostřelu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`)
-  střechu hned zapálí (`lightChurch` – `litDay`, `arrows`); šindel bez doby práce (Martin 9. 12. 2026). Ves dostane `church-fire` na následující den s `left` – po plenění to, co nepobrali
-  (obvykle nic), nevypleněný kostel celé zásoby `churchStock` dne zapálení; útok skončí. Bez
-  střelce (nebo bez místa střelby) útok po plenění zatím skončí – žebřík nahradí Úloha 5.
+  střechu hned zapálí (`lightChurch` – `litDay`, `arrows`); šindel bez doby práce (Martin 9. 12.
+  2026). Ves dostane `church-fire` na následující den s `left` – po plenění to, co nepobrali
+  (obvykle nic), nevypleněný kostel celé zásoby `churchStock` dne zapálení; útok skončí.
+- **Žebřík z lesa** (`ladderStep` – `journey-church-ladder.ts`; Rozhodnutí plánu 3, Úloha 5) – bez
+  střelce (nebo bez místa střelby – `arrowStep` vrátí `none`): hlouček na mapě cíle se schopným
+  mužem (`plunderersIn` – živý, nezraněný, ne zajatec), který dojde ke dveřím (`houseReachable`)
+  i k hustému lesu (`nearestReachableForest`) – z takových ten s lesem nejblíž (remíza – pořadí
+  hloučků) – si zapíše `JourneyChurch.ladder` (`JourneyLadder` – `groupId`, `phase`, `forest`)
+  a jde k okraji lesa (`fetch`). Došel a stojí do `WAR.burn.reachM` od okraje – vyrábí (`make`,
+  `ticksLeft` z `ladderMakeTicks(hoursPerTick)` – 4 mužohodiny jako žebřík na hradbu; první takt
+  u lesa se počítá, odpočet po taktech – vcelku = po kouscích). Hotový žebřík nese ke dveřím
+  (`carry`); v taktu, kdy nosič stojí do `WAR.burn.reachM` od dveří, střecha chytne (`lightChurch`
+  s `how: 'ladder'` – naštípání a zapálení bez doby práce, Martin 9. 12. 2026) a útok skončí; záznam
+  `ladder` zůstane (zapálil muž po žebříku). Žebřík nese hlouček – padne-li nosič, nese ho další muž
+  hloučku; nezbude-li v hloučku nikdo schopný (nebo hlouček zmizí z mapy), žebřík zůstane ležet
+  a vybere se hlouček znovu. Napadená skupina (`engaged`) nevyrábí ani nenese (`approachChurch`
+  stojí). Kostel za řekou bez brodu (dveře nedosažitelné), les nedosažitelný, nikdo schopný, nebo
+  hlouček stojí v cíli mimo místo – `none`, útok skončí.
 - **Kořist vosku** – vosk váží v nosnosti (`lootKg`), nejí se (`edibleLootKg`, `spendLoot`) a doma
   jde do `campaign-return` (`lootHome` – `RaidLoot.waxKg` → `addGood('wax')`).
 - **Ves napadená** – kostel zapalující skupina dělá ves napadenou pro varování (`threatContext`,
   `journeyAlarmStep`) a pro návrat z útočiště (`groupApproaching`) jako Útok na dům.
 - **Testy** – `journey-church.test.ts` (nájezd s cílem kostel a válka jednou, plenění – kolik unesou,
   vůz, co zůstane, bez kněze, ranění a zajatci, napadená skupina; šípy po plenění a kostel za vodou
-  se všemi zásobami; bez střelce; vyhořelý, nestojící kostel a zaniklá ves; vcelku = po kouscích
-  1 / 7 / 40; vosk se nejí a jde domů; Útok na dům beze změny), `expedition-church.test.ts`
-  (`verifyChurch` – cíl, mír a tlačítko Útok, vyhořelý, bez luku).
+  se všemi zásobami; bez lesa a bez střelce; vyhořelý, nestojící kostel a zaniklá ves; vcelku = po
+  kouscích 1 / 7 / 40; vosk se nejí a jde domů; Útok na dům beze změny),
+  `journey-church-ladder.test.ts` (hlouček k lesu, výroba `ladderMakeTicks` taktů, nesení a zapálení
+  v taktu příchodu; se střelcem šípy bez žebříku; bez lesa; kostel za řekou; napadená skupina; nosič
+  padne, nikdo schopný; vcelku = po kouscích 1 / 7 / 40), společné fixtury `church-fixtures.ts`,
+  `expedition-church.test.ts` (`verifyChurch` – cíl, mír a tlačítko Útok, vyhořelý, bez luku a bez
+  lesa, s lesem bez luku, kostel za vodou bez luku).
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

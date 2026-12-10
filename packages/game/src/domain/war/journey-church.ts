@@ -3,6 +3,7 @@ import { churchStock, type ChurchStock } from '../village/core/church-stores';
 import { sameCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { arrowStep } from './journey-arrows';
+import { ladderStep } from './journey-church-ladder';
 import { endAttack, mannedGroups } from './journey-fight';
 import { houseReachable, loadGoods, plunderersIn } from './journey-plunder';
 import { approachVillage, villageTargetOf } from './journey-raid';
@@ -15,6 +16,7 @@ import type {
   JourneyState,
 } from './journey-types';
 import { WAR } from './rules-war';
+import { hoursPerTick } from './ticks';
 
 // Útok skupiny na kostel (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu
 // 1–3, Úloha 4): skupina s cílem kostel (`ChurchTarget`) napřed jede nájezd na ves kostela
@@ -25,9 +27,11 @@ import { WAR } from './rules-war';
 // (`church-plunder`) a co nepobrali, shoří se střechou. Pak šindelovou střechu zapálí střelci (muži
 // rodu s lukem) zápalnými šípy na střed hlavní lodi (`arrowStep` nad `ChurchTarget.roof`) – hned, jak
 // první střelec stojí v dostřelu (Martin 9. 12. 2026: „… osmihodinové zapalování šindele také“).
-// Dveře, ke kterým muži nedojdou (kostel za vodou), – šípy bez plenění, kostel shoří se vším. Ves
-// dostane `church-fire` na následující den s tím, co v kostele zůstalo (`left`). Bez střelce útok
-// zatím skončí (žebřík z lesa – Úloha 5). Lidé zavření v kostele (dveře, boj u dveří, vykouření)
+// Dveře, ke kterým muži nedojdou (kostel za vodou), – šípy bez plenění, kostel shoří se vším. Bez
+// střelce donese jeden hlouček žebřík z nejbližšího dosažitelného hustého lesa ke zdi kostela a v taktu
+// příchodu střecha chytne (`ladderStep` – Úloha 5); bez lesa i bez střelce útok skončí. Ves dostane
+// `church-fire` na následující den s tím, co v kostele zůstalo (`left`). Lidé zavření v kostele
+// (dveře, boj u dveří, vykouření)
 // přijdou s Úlohami 6–9; do té doby je každý kostel prázdný a `way` nerozhoduje (Rozhodnutí plánu 7 –
 // prázdný kostel vždy napřed vyplení). Napadené kostely si výprava pamatuje (`JourneyState.churches`).
 // Jen det-math.
@@ -43,8 +47,9 @@ const EPS = 1e-9;
  * kostel nevyplenili a ke dveřím se dá dojít (`houseReachable`), jdou hloučky ke dveřím
  * (`menAtSite`); je-li u nich muž, který plení (`plunderersIn`), v tom taktu kostel vyplení
  * (`plunderChurch`). Pak šípy (`arrowStep` na střed lodi): první střelec v dostřelu střechu zapálí
- * (`lightChurch` – shoří s tím, co v kostele zůstalo; nevypleněný se vším), bez střelce útok skončí.
- * Po zapálení útok skončí. Mění stav na místě.
+ * (`lightChurch` – shoří s tím, co v kostele zůstalo; nevypleněný se vším); bez střelce žebřík
+ * z lesa (`ladderStep` – střecha chytne, když ho nosič donese ke zdi). Nejde-li ani jedno, nebo po
+ * zapálení útok skončí. Mění stav na místě.
  */
 export function approachChurch(
   s: JourneyState,
@@ -75,9 +80,17 @@ export function approachChurch(
     left = plunderChurch(s, t, at, ctx, out);
     markChurch(s, t, { plundered: true, left: { ...left } });
   }
-  const shot = arrowStep(s, own, { cell: t.cell, pos: t.roof }, gridOf(t.cell, s.day, ctx));
+  const grid = gridOf(t.cell, s.day, ctx);
+  const shot = arrowStep(s, own, { cell: t.cell, pos: t.roof }, grid);
   if (shot === 'going') return;
-  if (shot === 'lit') lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), 'arrows');
+  if (shot === 'lit') {
+    lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), 'arrows');
+    endAttack(s, p, out);
+    return;
+  }
+  const climb = ladderStep(s, own, t, grid, hoursPerTick(ctx.world.clock));
+  if (climb === 'going') return;
+  if (climb === 'lit') lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), 'ladder');
   endAttack(s, p, out);
 }
 
@@ -118,10 +131,10 @@ export function plunderChurch(
 }
 
 /**
- * Střecha kostela cíle `t` chytla (`how` – zápalné šípy; žebřík – Úloha 5): záznam `churches`
- * dostane `litDay` (den výpravy) a ves `church-fire` na následující den s `left` – svíčky a víno,
- * které v kostele zůstaly (po plenění to, co nepobrali; nevypleněný kostel celé zásoby), shoří se
- * střechou. Útok na rod vsi tu není – válku začal nájezd. Mutuje stav.
+ * Střecha kostela cíle `t` chytla (`how` – zápalné šípy, nebo muž po žebříku z lesa): záznam
+ * `churches` dostane `litDay` (den výpravy; šípy navíc `arrows`, žebřík zůstane v `ladder`) a ves
+ * `church-fire` na následující den s `left` – svíčky a víno, které v kostele zůstaly (po plenění to,
+ * co nepobrali; nevypleněný kostel celé zásoby), shoří se střechou. Útok na rod vsi tu není – válku začal nájezd. Mutuje stav.
  */
 export function lightChurch(
   s: JourneyState,
@@ -140,12 +153,12 @@ export function lightChurch(
 }
 
 /** Záznam výpravy o kostele cíle `t`; žádný – undefined. */
-function churchOf(s: JourneyState, t: ChurchTarget): JourneyChurch | undefined {
+export function churchOf(s: JourneyState, t: ChurchTarget): JourneyChurch | undefined {
   return (s.churches ?? []).find((c) => c.villageId === t.villageId && c.churchId === t.churchId);
 }
 
 /** Zapíše do záznamu kostela cíle `t` pole `fields` (záznam chybí – založí ho). Mutuje stav. */
-function markChurch(
+export function markChurch(
   s: JourneyState,
   t: ChurchTarget,
   fields: Omit<JourneyChurch, 'villageId' | 'churchId'>,

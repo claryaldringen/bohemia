@@ -96,9 +96,15 @@ function clearFire(fighters: readonly Fighter[], dwellingId: number): void {
 /**
  * Důvod u kurzoru, když k domu `house` vůdce výběru z `from` nedojde a nikdo z výběru nemá luk
  * (groups.md – řádky 60 a 62; plán 2026-12-09-house-plunder – Rozhodnutí plánu 9, Úloha 11): dům leží
- * uvnitř opevnění vsi `forts` a vůdce venku – za hradbou; jinak za vodou.
+ * uvnitř opevnění vsi `forts` a vůdce venku – za hradbou; jinak za vodou. `what` – co se zapaluje
+ * (dům, nebo kostel – plán 2026-12-10-church-attack, Úloha 5).
  */
-export function arrowRefusal(forts: readonly BattleFort[], from: Pos, house: Pos): string {
+export function arrowRefusal(
+  forts: readonly BattleFort[],
+  from: Pos,
+  house: Pos,
+  what: 'Dům' | 'Kostel' = 'Dům',
+): string {
   const walled = forts.some((bf) => withinWalls(bf, house) && !withinWalls(bf, from));
-  return walled ? 'Dům je za hradbou a nikdo nemá luk.' : 'Dům je za vodou a nikdo nemá luk.';
+  return `${what} je za ${walled ? 'hradbou' : 'vodou'} a nikdo nemá luk.`;
 }

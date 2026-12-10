@@ -558,10 +558,25 @@ export interface ChurchTarget {
 }
 
 /**
+ * Žebřík na střechu kostela (`journey-church-ladder.ts`; plán 2026-12-10-church-attack – Rozhodnutí
+ * plánu 3, Úloha 5): hlouček `groupId` jde k okraji hustého lesa `forest` (`fetch`), vyrábí žebřík
+ * (`make` – zbývá `ticksLeft` taktů, `ladderMakeTicks`) a nese ho ke zdi kostela (`carry`).
+ */
+export interface JourneyLadder {
+  groupId: number;
+  phase: 'fetch' | 'make' | 'carry';
+  /** Okraj hustého lesa (`nearestReachableForest`). */
+  forest: Pos;
+  /** Zbývá taktů výroby (`ladderMakeTicks`); jen ve fázi `make`. */
+  ticksLeft?: number;
+}
+
+/**
  * Kostel napadený výpravou (`journey-church.ts`; plán 2026-12-10-church-attack): `plundered` –
  * výprava z něj odnesla svíčky a víno, `left` – co v něm zůstalo (nepobrali; shoří se střechou);
  * `litDay` – den výpravy, kdy střecha chytla (ves dostane `church-fire` následující den), `arrows` –
- * zapálily ji zápalné šípy.
+ * zapálily ji zápalné šípy; `ladder` – žebřík z lesa (zůstane i po zapálení – střechu zapálil muž po
+ * žebříku).
  */
 export interface JourneyChurch {
   villageId: string;
@@ -570,6 +585,7 @@ export interface JourneyChurch {
   left?: ChurchStock;
   litDay?: number;
   arrows?: true;
+  ladder?: JourneyLadder;
 }
 
 /**

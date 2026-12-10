@@ -1,180 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import type { StreamPoint } from '../../landscape';
-import { churchDoor, defaultChurchDims } from '../../village/buildings/church-geometry';
 import { churchStock } from '../../village/core/church-stores';
 import type { NewVillageEvent } from '../../village/core/inbox';
-import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { CARTS } from '../../village/rules';
-import type { Church, Dwelling, Person, VillageState } from '../../village/types';
 import type { CampaignAttack, CampaignMap, CampaignWorld } from '../campaign-types';
 import type { TickOut } from '../campaign-tick';
-import { journeyFinished, newJourney, stepJourney } from '../journey';
+import { stepJourney } from '../journey';
 import { lootHome } from '../journey-raid';
-import type { BuildingTarget, ChurchTarget, JourneyIntent, JourneyState } from '../journey-types';
-import { MarchGridMemo } from '../march-grid';
+import type { BuildingTarget, JourneyIntent, JourneyState } from '../journey-types';
 import { dist2 } from '../orders';
 import { WAR } from '../rules-war';
-import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER } from './campaign-fixtures';
+import {
+  bodiesOf,
+  CELL,
+  CHURCH,
+  EAST,
+  FAR,
+  held,
+  HOUSE,
+  knezice,
+  lootOf,
+  NAVE,
+  ofKind,
+  RAIDED,
+  river,
+  run,
+  T,
+  TARGET_MAP,
+  worldOf,
+  type Run,
+} from './church-fixtures';
 
 // Útok na kostel (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 1–3,
 // 10; Úloha 4): napřed nájezd na ves kostela (jako dům – řádek 58), po vyhraném boji muž, který
 // dojde ke dveřím prázdného kostela, naráz odnese svíčky a víno (každý do 25 kg u sebe, zbytek vozy),
 // pak střelec v dostřelu zapálí šindelovou střechu zápalnými šípy (`church-fire` s tím, co v kostele
-// zůstalo). Bez střelce útok zatím skončí (žebřík – Úloha 5). Vosk váží v nosnosti, nejí se a doma
-// přibude k vosku vsi.
-
-const HOME = { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } };
-const CELL = { x: 1, y: 0 };
-const TARGET_MAP: CampaignMap = { landscape: flat(), obstacles: null, villageIds: ['knezice'] };
-const MEADOW: CampaignMap = { landscape: flat(), obstacles: null, villageIds: [] };
-/** Střed hlavní lodi kostela. */
-const NAVE = { x: -540, z: 60 };
-const CHURCH: Church = {
-  id: 50,
-  type: 'chancel',
-  dims: defaultChurchDims('chancel'),
-  position: { ...NAVE, rotation: 0 },
-  finishedDay: SUMMER - 400,
-  // kněz – muž 1 Kněžic
-  priestId: 1,
-};
-const DOOR_AT = churchDoor(CHURCH.type, CHURCH.dims, CHURCH.position);
-const DOOR = { x: DOOR_AT.x, z: DOOR_AT.z };
-/** Kousek před dveřmi – do `WAR.burn.reachM`. */
-const NEAR = { x: DOOR.x - 3, z: DOOR.z };
-/** Asi 60 m od dveří – skupina k nim napřed dojde. */
-const FAR = { x: DOOR.x - 60, z: DOOR.z - 20 };
-const HOUSE: Dwelling = {
-  id: 7,
-  type: 'polozemnice',
-  builtDay: SUMMER - 400,
-  condition: 1,
-  position: { x: -620, z: 120, rotation: 0 },
-};
-
-/** Kněžice: muž (kněz) a žena v domě 7, kostel 50, vosk `waxKg` a víno `wineL`. */
-function knezice(waxKg = 3, wineL = 300): VillageState {
-  const people: Person[] = [
-    kin({ id: 1, age: 30, sex: 'male', home: 7 }, SUMMER),
-    kin({ id: 2, age: 28, sex: 'female', home: 7 }, SUMMER),
-  ];
-  return village(people, [structuredClone(HOUSE)], {
-    lastDay: SUMMER,
-    storesKg: 200,
-    grainPits: [],
-    wineL,
-    wares: { hides: 0, sheepFurs: 0, wildFurs: 0, honeyKg: 0, waxKg },
-    churches: [structuredClone(CHURCH)],
-  });
-}
-
-function worldOf(target: VillageState, map: CampaignMap = TARGET_MAP): CampaignWorld {
-  const lhota = village(
-    [1, 2, 3, 4].map((id) => kin({ id, age: 30, sex: 'male' }, SUMMER)),
-    undefined,
-    { lastDay: SUMMER },
-  );
-  return {
-    clock,
-    landscapeOf: (cell) => (cell.x === 1 && cell.y === 0 ? map : MEADOW),
-    villageAt: (id) => (id === 'lhota' ? lhota : id === 'knezice' ? target : null),
-    villageGone: (id) => id !== 'lhota' && id !== 'knezice',
-    grids: new MarchGridMemo(),
-  };
-}
-
-const T: ChurchTarget = {
-  kind: 'church',
-  villageId: 'knezice',
-  name: 'Kněžice',
-  churchId: 50,
-  houseId: 'h2',
-  cell: CELL,
-  pos: { ...DOOR },
-  roof: { ...NAVE },
-  way: 'door',
-};
-const RAIDED: ChurchTarget = { ...T, raided: true };
-
-/**
- * Výprava `j1` (muži 1–`men` Lhoty, každý s `foodKg` jídla; `line` – muži rodu, luk mají jen oni)
- * stojí na mapě Kněžic v bodě `at` s cílem `attack` (null – bez útoku).
- */
-function held(
-  opts: { men?: number; at?: { x: number; z: number }; line?: number[]; foodKg?: number } = {},
-  attack: ChurchTarget | null = RAIDED,
-): JourneyState {
-  const { men = 4, at = NEAR, line = [], foodKg = 5 } = opts;
-  const s = newJourney(
-    {
-      id: 'j1',
-      seed: 42,
-      playerId: 'p1',
-      houseId: 'h1',
-      home: HOME,
-      recruits: Array.from({ length: men }, (_, i) => ({
-        ref: { villageId: 'lhota', personId: i + 1 },
-        lord: i === 0,
-        strength: 1,
-        fight: 50,
-        foodKg,
-        bornDay: SUMMER - 30 * 365,
-        ...(line.includes(i + 1) ? { line: true as const } : {}),
-      })),
-      startMs: msOfTick(LAUNCH, clock),
-    },
-    clock,
-  );
-  for (const g of s.groups) {
-    g.cell = { ...CELL };
-    g.pos = { ...at };
-    g.goal = null;
-    g.arrived = true;
-  }
-  if (attack) s.parties[0]!.attack = { ...attack };
-  return s;
-}
-
-interface Run {
-  state: JourneyState;
-  events: NewVillageEvent[];
-  attacks: CampaignAttack[];
-  /** Takt, ve kterém přišla událost `church-fire` (−1 – nepřišla). */
-  firedTick: number;
-}
-
-/** `n` taktů po krocích `chunk` taktů (nebo do konce výpravy) ze stavu `from`. */
-function run(
-  world: CampaignWorld,
-  from: JourneyState,
-  n: number,
-  chunk = 1,
-  intents: readonly JourneyIntent[] = [],
-): Run {
-  let state = from;
-  const events: NewVillageEvent[] = [];
-  const attacks: CampaignAttack[] = [];
-  let firedTick = -1;
-  const end = from.tick + n;
-  while (state.tick < end && !journeyFinished(state)) {
-    const step = stepJourney(state, Math.min(end, state.tick + chunk), intents, world);
-    expect(step.waiting).toBeNull();
-    if (firedTick < 0 && step.villageEvents.some((e) => e.body.kind === 'church-fire')) {
-      firedTick = step.state.tick;
-    }
-    events.push(...step.villageEvents);
-    attacks.push(...(step.attacks ?? []));
-    state = step.state;
-  }
-  return { state, events, attacks, firedTick };
-}
-
-const ofKind = (r: Run, kind: string): NewVillageEvent[] =>
-  r.events.filter((e) => e.body.kind === kind);
-const bodiesOf = (r: Run, kind: string): unknown[] => ofKind(r, kind).map((e) => e.body);
-const lootOf = (s: JourneyState): number => s.members.reduce((kg, m) => kg + (m.lootKg ?? 0), 0);
-
+// zůstalo). Bez lesa na žebřík a bez střelce útok po plenění skončí (žebřík – Úloha 5,
+// `journey-church-ladder.test.ts`). Vosk váží v nosnosti, nejí se a doma přibude k vosku vsi.
 describe('Útok na kostel je nájezd na ves (Rozhodnutí plánu 1)', () => {
   it('skupina dojde ke kostelu a otevře nájezd na jeho ves – cíl zůstává kostel, válka jednou', () => {
     const attack: JourneyIntent = {
@@ -204,7 +66,7 @@ describe('Útok na kostel je nájezd na ves (Rozhodnutí plánu 1)', () => {
     const won = run(world, state, 600, 1, [attack]);
     expect(won.attacks).toEqual([]);
     expect(ofKind(won, 'church-plunder')).toHaveLength(1);
-    // bez střelce zatím nikdo střechu nezapálí (žebřík – Úloha 5)
+    // bez lesa na žebřík a bez střelce nikdo střechu nezapálí (Úloha 5)
     expect(ofKind(won, 'church-fire')).toEqual([]);
     expect(won.state.parties[0]!.attack).toBeUndefined();
   });
@@ -348,7 +210,7 @@ describe('zápalné šípy na střechu kostela (Rozhodnutí plánu 3)', () => {
     expect(lootOf(r.state)).toBe(0);
   });
 
-  it('bez střelce útok zatím skončí po plenění – raněný muž rodu nestřílí', () => {
+  it('bez lesa a bez střelce útok po plenění skončí – raněný muž rodu nestřílí', () => {
     const v = knezice();
     const none = run(worldOf(v), held(), 400);
     expect(ofKind(none, 'church-plunder')).toHaveLength(1);
@@ -458,20 +320,3 @@ describe('starší bod a Útok na dům beze změny (Review Focus 5)', () => {
     expect(r.state.lootFood?.waxKg).toBeUndefined();
   });
 });
-
-/** Výprava na východním břehu ≈ 100 m od kostela – kostel je za vodou. */
-const EAST = { x: -440, z: 40 };
-
-/** Řeka kostry od jihu k severu ve sloupci políček 30 (svět x ≈ −502,5 m), bez brodu. */
-function river(): StreamPoint[] {
-  return Array.from({ length: 128 }, (_, k) => ({
-    x: 30,
-    y: 127 - k,
-    halfWidthLeft: 1,
-    halfWidthRight: 1,
-    level: 5 - k / 127,
-    shallow: false,
-    bankLeft: 0,
-    bankRight: 0,
-  }));
-}
