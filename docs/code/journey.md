@@ -2041,7 +2041,8 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   rod `houseId`, mapa `cell`, místo u pilíře `pos`).
 - **Příkaz** (`application/expedition.ts` – `verifyBridge`) – `ExpeditionCommand` `attack` s cílem
   `{ villageId, bridgeId }`: most stojí v den výběru (`marchBridgesOf` ve stavu vsi), jinak
-  `no-target`; kamenný – `no-target` s textem „Kamenný most přesekat nejde.“ (`ExpeditionRefused.text`);
+  `no-target`; kamenný – `no-target` s textem „Kamenný most zničit nejde.“ (`ExpeditionRefused.text`;
+  groups.md, řádek 57);
   ves a rod podle Útoku na ves (`verifyRaid` – na mapě vůdce výběru, ne domovská ves výběru, rod ve
   válce vždy, jinak jen tlačítkem Útok – přepadení, chráněný `protected`; vlastní rod jen tlačítkem).
   Místo `pos` = konec mostu bližší k vůdci výběru (`bridgeCutSpot` – konec je první suchý bod břehu
@@ -2080,7 +2081,7 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   „Jdi sem“ – přes most se chodí, návrh Clauda): na cizí mapě most vsi mapy, na mapě vsi scény jen
   lidem jiné vsi (`use-expedition-orders.ts`, `targetAt`). Vstup `parseAttack`
   (`lib/expedition-input.ts`) – `{ villageId, bridgeId }`, nic navíc. Odmítnutí serveru u kurzoru
-  (`ExpeditionRefused.text` – „Kamenný most přesekat nejde.“).
+  (`ExpeditionRefused.text` – „Kamenný most zničit nejde.“).
 - **Most na cizí mapě** – znalost rodu nese mosty (`SeenBridge` v `domain/war/seen.ts`, klíč
   `bridge:<id>`, v dohledu kteréhokoli konce; zaniklý s `gone` – zbytky pilot); `seenVillageOf`
   (`lib/journey-scene-view.ts`) je dá do `SceneVillage.bridges` jako `sceneBridges` vlastní vsi.

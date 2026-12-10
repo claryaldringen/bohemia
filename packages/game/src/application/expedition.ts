@@ -1232,8 +1232,9 @@ async function verifyRaid(
 /**
  * Útok na most (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají pilíře“):
  * most `bridgeId` vsi `villageId` stojí (`marchBridgesOf` v den výběru), jinak `no-target`; kamenný
- * `no-target` s textem „Kamenný most přesekat nejde.“ Ves a rod podle Útoku na ves (`verifyRaid` –
- * na mapě vůdce výběru, ne domovská ves výběru, válka / tlačítko Útok, vlastní rod jen tlačítkem).
+ * `no-target` s textem „Kamenný most zničit nejde.“ (groups.md, řádek 57). Ves a rod podle Útoku
+ * na ves (`verifyRaid` – na mapě vůdce výběru, ne domovská ves výběru, válka / tlačítko Útok,
+ * vlastní rod jen tlačítkem).
  * Cíl je pilíř u konce mostu bližšího k vůdci (`bridgeCutSpot`). Válku začne až první sekání.
  */
 async function verifyBridge(
@@ -1251,7 +1252,7 @@ async function verifyBridge(
     : undefined;
   if (!bridge) return refused('no-target');
   if (bridge.kind !== 'wood') {
-    return { ok: false, reason: 'no-target', text: 'Kamenný most přesekat nejde.' };
+    return { ok: false, reason: 'no-target', text: 'Kamenný most zničit nejde.' };
   }
   const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
   if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;

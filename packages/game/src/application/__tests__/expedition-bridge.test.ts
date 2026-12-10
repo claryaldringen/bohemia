@@ -105,7 +105,7 @@ const intentBodies = (w: World): unknown[] => w.journeys.intents.map((i) => i.bo
 
 // Útok na most (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají pilíře“):
 // cíl je dřevěný stojící most vsi na mapě vůdce výběru – ves a rod podle Útoku na ves; kamenný
-// most přesekat nejde; pilíř u konce mostu bližšího k vůdci.
+// most zničit nejde (groups.md, řádek 57); pilíř u konce mostu bližšího k vůdci.
 
 describe('commandParty – Útok na most', () => {
   /** Brod hráče pb na mapě výpravy Lhoty s mostem 7 (konce 30 a 60 m od branky Lhoty). */
@@ -161,14 +161,14 @@ describe('commandParty – Útok na most', () => {
     expect(await w.wars.listActive()).toHaveLength(1);
   });
 
-  it('kamenný most přesekat nejde', async () => {
+  it('kamenný most zničit nejde', async () => {
     const w = await setup();
     const id = await brod(w, { kind: 'stone' });
     await startWar(w, w.ids.b);
     expect(await commandParty(w.deps, attackInput(w, [20], cutAt(id)))).toEqual({
       ok: false,
       reason: 'no-target',
-      text: 'Kamenný most přesekat nejde.',
+      text: 'Kamenný most zničit nejde.',
     });
   });
 

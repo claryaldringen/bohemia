@@ -511,7 +511,7 @@ export const FLOOD_LEVEL_NAMES: Record<FloodLevel, string> = {
 function bridgeLostText(event: Extract<ChronicleEvent, { kind: 'bridge-lost' }>): string {
   const bridge = event.bridge === 'stone' ? 'kamenný most' : 'dřevěný most';
   if (event.cause === 'flood') return `Povodeň strhla ${bridge}.`;
-  // Útok skupiny na most (bridges.md – Zničení ve válce) – kamenný přesekat nejde
+  // Útok skupiny na most (bridges.md – Zničení ve válce) – kamenný zničit nejde
   if (event.cause === 'cut') return 'Nepřítel přesekal pilíře dřevěného mostu.';
   if (event.cause === 'burned') return `Útočník zapálil ${bridge}.`;
   if (event.cause === 'decayed') return 'Zchátralý dřevěný most se zřítil.';

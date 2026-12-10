@@ -16,7 +16,7 @@ import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
 // Útok skupiny na most (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají
 // pilíře - i řeka se svažuje do hloubky a proudu postupně“): skupina dojde k pilíři u bližšího
 // konce mostu, kde je voda ještě mělká, a seká; hotovo – most se zřítí (událost vsi, které patří),
-// válka prvním útokem. Kamenný most přesekat nejde. Kdo je v boji, neseká.
+// válka prvním útokem. Kamenný most zničit nejde. Kdo je v boji, neseká.
 
 const HOME = { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } };
 const CELL = { x: 1, y: 0 };
@@ -185,7 +185,7 @@ describe('Útok skupiny na most – přeseknou pilíře', () => {
     expect(fell - started + 1).toBe(CUT_TICKS);
   });
 
-  it('kamenný ani zaniklý most přesekat nejde – útok skončí bez události', () => {
+  it('kamenný ani zaniklý most zničit nejde – útok skončí bez události', () => {
     for (const target of [knezice('stone'), knezice('wood', true)]) {
       const r = run(worldOf(target), [ATTACK], 200);
       expect(cuts(r)).toEqual([]);

@@ -25,7 +25,7 @@ import { hoursPerTick } from './ticks';
 // nedá; rozdělaná práce zůstane (`JourneyState.bridgeCuts`). Začátek sekání = útok na rod vsi
 // (`attacks` – válka prvním útokem jako nájezd; vlastní rod válku nezačne – doručení). Hotovo –
 // ves dostane `bridge-cut` na následující den (jako výsledek nájezdu – `cutBridge`), útok skončí.
-// Kamenný most přesekat nejde (útok skončí, aplikace ho odmítne napřed). Jen det-math.
+// Kamenný most zničit nejde (útok skončí, aplikace ho odmítne napřed). Jen det-math.
 
 /**
  * Místo u pilíře, kde je u břehu voda ještě mělká: konec mostu bližší k bodu `from` (shoda – první

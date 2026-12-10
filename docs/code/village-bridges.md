@@ -69,7 +69,8 @@ zničení mostu bridges.md – Zničení ve válce, Martin 8. 12. 2026).
   dojde k pilíři u konce mostu bližšího k vůdci (`bridgeCutSpot` – konec je první suchý bod břehu,
   pilíř stojí vedle v mělké vodě) a seká `WOODEN_BRIDGE.cutManHours` (50 člověkohodin – návrh
   Clauda jako rozebrání jednoho pole mostu) muži do `WAR.bridge.reachM` od místa. Kamenný most
-  přesekat nejde. Ves most ztratí událostí `bridge-cut` (`cutBridge` – `goneDay`, `gone: 'cut'`,
+  zničit nejde (Útok odmítne kurzor – `journey.md`, Útok skupiny na most). Ves most ztratí
+  událostí `bridge-cut` (`cutBridge` – `goneDay`, `gone: 'cut'`,
   rozestavěné stržení zmizí, kronika `bridge-lost` s `cause: 'cut'`); od toho dne přes vodu jen
   brodem. Dřívější rozkaz tažení „Zapálit most“ zanikl (starší stav může nést `gone: 'burned'`).
   Ve scéně: tlačítko Útok a klik na mostovku (i na cizí mapě – mosty nese znalost rodu `SeenBridge`),
