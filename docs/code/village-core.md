@@ -492,6 +492,10 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
     `applyNearby` zapíše do `VillageState.nearby` s dnem události, kronika nic. Zapíše ho sám
     dopočet (`updateVillage` přes podport `villages.nearby`) v pevné dny obnovy před dopočtem přes
     ně (`ref` `nearby:<ves>:<den>`) – den snímku nezávisí na kouscích dopočtu.
+  - **Výprava převzala lidi vsi** – `refuge-joined` (útěk do lesa jednotkami – journey.md, Varování
+    vsí před skupinou) a `defence-joined` (obránci mostu od správce – `sendAway`: kdo je doma, je
+    pryč s výpravou `journeyId` a jí doma; kdo je pryč jinde, zůstane – journey.md, Obrana mostu
+    správcem).
   - **Kde se použijí:** `advanceVillageSteps(state, toDay, obstacles, landscape, inbox = [])` na
     začátku dne `d`, před `simulateDaySteps(d)`, použije události dne `d` v pořadí `seq`
     (`applyInboxDay` – mutuje klon stavu jako kroky dne, zápisy kroniky vrací). Události mimo

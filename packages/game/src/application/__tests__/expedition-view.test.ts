@@ -610,3 +610,51 @@ describe('zajatci v pohledu (plán 2026-12-08-captives-forest-herds – Úloha 6
     expect(view!.parties[0]!.captives).toBeUndefined();
   });
 });
+
+describe('obránci mostu v pohledu (plán 2026-12-10-bridge-defence – Úloha 4)', () => {
+  it('předaná skupina obránců – útok na sekáče, hráč ji řídí, čekání neběží', async () => {
+    const cutters = {
+      kind: 'party' as const,
+      journeyId: 'ja',
+      partyId: 3,
+      playerId: 'pa',
+      houseId: 'h-pa',
+      villageId: 'brod',
+    };
+    const home = { villageId: 'lhota', name: 'lhota', cell: { x: 0, y: 0 }, pos: { x: 5, z: 5 } };
+    const key = 'bridge-defence:ja:lhota:2';
+    const state = newJourney(
+      {
+        id: 'jb',
+        seed: 5,
+        playerId: 'pb',
+        houseId: 'h-pb',
+        home,
+        recruits: [],
+        startMs: msOfTick(LAUNCH, world),
+        adopt: {
+          kind: 'adopt',
+          adoptId: key,
+          cell: home.cell,
+          pos: home.pos,
+          people: [2, 3].map((id) => ({ recruit: person(id), home, defence: key })),
+          then: {
+            kind: 'attack',
+            target: cutters,
+            defends: { villageId: 'lhota', bridgeId: 2, threat: 'h-pa' },
+          },
+        },
+      },
+      world,
+    );
+    const journeys = new InMemoryJourneys();
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pb' });
+    expect(view!.parties).toHaveLength(1);
+    expect(view!.parties[0]).toMatchObject({
+      attack: cutters,
+      controllable: true,
+      waitDaysLeft: null,
+    });
+  });
+});

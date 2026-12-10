@@ -285,3 +285,31 @@ describe('journey-food – jídlo skupiny na cestu (groups.md – body 21–23; 
     expect(grainForTravelKg(s, FOUNDED + 1)).toBe(0);
   });
 });
+
+describe('schránka vsi – defence-joined (plán 2026-12-10-bridge-defence – Úloha 4)', () => {
+  it('muž doma je pryč s výpravou a jí doma; kdo je pryč jinde, beze změny; podruhé nic', () => {
+    const day = at(602, 7, 10);
+    const s = horseVillage([], 2, 4);
+    s.lastDay = day - 1;
+    const [a, b, c] = s.people.slice(0, 3).map((p) => p.id) as [number, number, number];
+    const person = (id: number): Person => s.people.find((p) => p.id === id)!;
+    person(b).away = { kind: 'refuge', refId: 'r1' };
+    person(c).away = { kind: 'journey', refId: 'j9' };
+    const event: VillageEvent = {
+      id: 'e1',
+      villageId: 'v1',
+      day,
+      seq: 1,
+      body: { kind: 'defence-joined', journeyId: 'j1', personIds: [a, b, c] },
+    };
+    expect(applyInboxDay(s, day, [event])).toEqual([]);
+    expect(person(a).away).toEqual({ kind: 'journey', refId: 'j1' });
+    expect(awayFromWork(person(a), day)).toBe(true);
+    // útěk a jiná výprava – beze změny
+    expect(person(b).away).toEqual({ kind: 'refuge', refId: 'r1' });
+    expect(person(c).away).toEqual({ kind: 'journey', refId: 'j9' });
+    const again = structuredClone(s);
+    applyInboxDay(again, day, [event]);
+    expect(again).toEqual(s);
+  });
+});

@@ -4,7 +4,14 @@ import { sameCell } from '../../village/people/world-grid';
 import type { Person, VillageState } from '../../village/types';
 import type { AdoptBody, CampaignWorld } from '../campaign-types';
 import { newJourney, stepJourney } from '../journey';
-import type { JourneyIntent, JourneyRecruit, JourneyState, JourneyStep } from '../journey-types';
+import { adoptUnits } from '../journey-adopt';
+import type {
+  JourneyIntent,
+  JourneyRecruit,
+  JourneyState,
+  JourneyStep,
+  PartyTarget,
+} from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
@@ -122,6 +129,44 @@ describe('předání jednotek výpravě (adoptUnits)', () => {
     const party = r.state.parties.find((p) => p.id === groupOf(r.state, 11)?.party);
     expect(party?.phase).toBe('out');
     expect(party?.arrivedTick).toBe(start.tick + 1);
+  });
+
+  it('předání s Útokem – skupina útočí na sekáče a brání most, čekání neběží', () => {
+    // obrana mostu správcem (plán 2026-12-10-bridge-defence – Úloha 4, Rozhodnutí plánu 6)
+    const cutters: PartyTarget = {
+      kind: 'party',
+      journeyId: 'j9',
+      partyId: 4,
+      playerId: 'p9',
+      houseId: 'h9',
+      villageId: 'brod',
+    };
+    const key = 'bridge-defence:j9:lhota:2';
+    const body = adopt({
+      adoptId: key,
+      people: [{ recruit: recruit('brod', 11), home: BROD, defence: key }],
+      then: {
+        kind: 'attack',
+        target: cutters,
+        defends: { villageId: 'lhota', bridgeId: 2, threat: 'h9' },
+      },
+    });
+    const s = lhotaJourney();
+    adoptUnits(s, body, s.tick + 1);
+    const g = groupOf(s, 11)!;
+    const party = s.parties.find((p) => p.id === g.party)!;
+    expect(g).toMatchObject({ cell: SPOT.cell, pos: SPOT.pos, arrived: true });
+    expect(party).toMatchObject({
+      phase: 'out',
+      arrivedTick: null,
+      attack: cutters,
+      defends: { villageId: 'lhota', bridgeId: 2, threat: 'h9', threatDay: s.day },
+    });
+    expect(s.members.find((m) => m.ref.personId === 11)?.defence).toBe(key);
+    // totéž předání podruhé nic
+    const before = structuredClone(s);
+    adoptUnits(s, body, s.tick + 2);
+    expect(s).toEqual(before);
   });
 
   it('stejné adoptId podruhé nic', () => {

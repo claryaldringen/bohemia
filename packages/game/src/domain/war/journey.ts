@@ -62,6 +62,7 @@ import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
 import { alarmForestStep } from './journey-hide';
+import { bridgeDefenceStep } from './journey-defence';
 import { leaveWhenSent, partyHidden, partyInside, settleInside } from './journey-inside';
 import {
   personVillageId,
@@ -451,6 +452,8 @@ function journeyTick(
   claimStrayHerds(s, tick, ctx, out);
   // uprchlíci převzatí od varování ves ohlásí, ukrytí varováním jdou domů po odchodu nepřítele (Úloha 12)
   alarmForestStep(s, tick, ctx, out);
+  // obránce mostu od správce ves ohlásí, den po odchodu nepřítele jdou domů (bridge-defence, Úloha 4)
+  bridgeDefenceStep(s, ctx, out);
   deliverMessages(s, out);
   leaveHome(s, atHome, ctx);
   // po pohybu: ves rodu ve válce či napadená ves skupinu spatří, posli, útěk (Úloha B5)

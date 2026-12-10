@@ -2070,8 +2070,9 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   most nic (doručení podruhé nic). Mřížka pochodu mapy pak most nemá – přes vodu jen brodem.
 - **Varování** – ves, jejíž most skupina seká, ji spatří vždy jako napadenou ves (`threatContext`
   v `journey-alarm.ts` – i bez války; postoj, posel, útěk).
-- **Obrana** – obránce brání most vlastní skupinou (Útok na skupinu u pilíře – boj skupin); samy
-  od sebe (postoj vsi jako v nájezdu) muži vsi k mostu nejdou – zatím chybí.
+- **Obrana** – obránce brání most vlastní skupinou (Útok na skupinu u pilíře – boj skupin); bez
+  hráče pošle muže vsi správce jako skupinu hráče vsi – Obrana mostu správcem (rozhodnutí správce
+  přijde s Úlohou 5 plánu `2026-12-10-bridge-defence.md`).
 - **Hodnota mostu** (`domain/war/bridge-value.ts`; groups.md, řádek 37 a Obrana mostu – rozhodnutí
   plánu 2 a 3) – `bridgeValue` nad mřížkou pochodu mapy vsi, v níž most stojí. `escape`: trasa od
   branky dvorce (`gate`) k okraji mapy ve směru hradiště (`marchPathToEdge`, směr ze znamének
@@ -2370,6 +2371,38 @@ kostel – rozhodnutí plánu (plán 2026-12-10-church-attack). Úloha 4: cíl, 
   ves, `activeAlarming`), web `routing.test.ts`, e2e `group-raid.spec.ts` (ves B za války uteče do
   lesa).
 
+## Obrana mostu správcem (plán 2026-12-10-bridge-defence – `domain/war/journey-defence.ts`)
+
+groups.md, řádky 36–38 a 53; Rozhodnutí plánu 6–8. Správce pošle ozbrojené muže vsi bránit dřevěný
+most jako skupinu hráče vsi (Úloha 4 – skupina, předání, návrat; kdy a koho pošle – Úloha 5).
+
+- **Předání** – `UnitAdoption` hráči vsi s `then` `AdoptDefendBridge` (`campaign-types.ts`):
+  `kind: 'attack'`, `target` – skupina sekáčů (`PartyTarget`), `defends` – ves, most a `threat`
+  (rod útočníka); lidé nesou klíč předání `AdoptedPerson.defence` (`adoptId` –
+  `bridge-defence:<výprava>:<ves>:<most>`, totéž předání podruhé nic – `adopted`). `adoptUnits`
+  postaví skupinu u místa předání s útokem na sekáče a `JourneyParty.defends` (`threatDay` = den
+  předání); člen nese `JourneyMember.defence`.
+- **Ves** – `bridgeDefenceStep` (po `alarmForestStep` v taktu výpravy) pošle za lidi s `defence`
+  událost `defence-joined` (`journeyId`, `personIds` – lidé jedné vsi, den předání) a značku smaže.
+  Ves (`inbox.ts` – `sendAway`): kdo je doma, je pryč s výpravou bez `fed` (obránci jsou na své
+  mapě – ves je živí doma, Rozhodnutí plánu 7) a vrátí se s ní (`away-ends`); kdo je pryč jinde
+  (útěk, jiná výprava), zůstane – podruhé nic.
+- **Boj** – jako ruční obrana (Útok a boj skupin – `approach`, `openFight`, `nextTarget`); cíl,
+  který z mapy obránců odejde, útok ukončí (`endAttack`) – za okraj mapy nepronásledují.
+- **Návrat** – dokud na mapě některého hloučku skupiny stojí nepřítel (`enemyOn` z `journey-hide.ts`
+  – rod `threat` nebo rod ve válce, fakta `partiesOn`; nenačtená – `MissingData`), `threatDay` se
+  posouvá na dnešek; v den `returnDayAfter(threatDay)` jde skupina domů (`turnHome`). Napadená
+  skupina (`engaged`) až po propuštění. Dřív jen jako každá skupina – zlom v boji, čekání bez
+  rozkazu (`JOURNEY.waitDays`).
+- **Hráč převezme** – Jdi, Přes okraj, Domů (`orderParty`), Útok (`aimAt`) i Stráž (`setPatrol`)
+  smažou `defends`; návrat domů (`turnHome`) taky. Skupina je obyčejná skupina hráče (pohled
+  `PartyView.attack`, `controllable`, čekání neběží).
+- **Testy** – `domain/war/__tests__/journey-defence.test.ts` (`defence-joined` jednou, boj se sekáči,
+  odchod sekáčů a návrat druhý den, nepřítel na mapě posouvá den, rozkaz hráče převezme, záměr
+  do běžící výpravy, vcelku = po 1 / 7 / 40 taktech), `journey-adopt.test.ts` (předání s Útokem),
+  village `core/__tests__/inbox.test.ts` (`defence-joined`), `application/__tests__/expedition-view.test.ts`
+  (obránci v pohledu).
+
 ## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – `domain/war/campaign-to-journey.ts`)
 
 Běžící tažení mimo boj a nájezd převede worker na výpravu se stejným id (`docs/code/war.md` – Převod
@@ -2632,14 +2665,17 @@ a cizí stádo). Kdo předání vytvoří, pošle i událost do vsi – tady se 
   které vsi výprava patří (`JourneyRepository.activeIn`; domov nové výpravy) a takt výpravy, která
   lidi předala. `AdoptBody { kind: 'adopt', adoptId, cell, pos, people, then?, animals?, herder? }`
   (kusy dobytka – Cizí stádo) je zároveň příkaz
-  `JourneyCommand`; `AdoptedPerson { recruit, home, escapee?, captive?, health? }` – `home` je
-  dvorec vsi člověka (zajatci se domov výpravě nepřidá – Zajatec jako jednotka).
+  `JourneyCommand`; `AdoptedPerson { recruit, home, escapee?, captive?, health?, refuge?, defence? }`
+  – `home` je dvorec vsi člověka (zajatci se domov výpravě nepřidá – Zajatec jako jednotka).
+  `then` je „Domů“, „Vejít do lesa“ (`AdoptEnterForest` – útěk při varování) nebo Útok na skupinu
+  (`AdoptDefendBridge` – Obrana mostu správcem).
   Výstup: `TickOut.adoptions`, `JourneyStep.adoptions`, `LoadedStep.adoptions`,
   `CampaignOutbox.adoptions`.
 - **Příjem** – `adoptUnits(s, body, tick)`: `adoptId` v `JourneyState.adopted` – nic (doručení po
   pádu); jinak domov každého (`addHome`), nová skupina s jedním hloučkem na `pos` mapy `cell`
-  (paměť cesty prázdná), `then` „Domů“ přes `orderParty`, bez `then` skupina stojí od `tick`
-  (`JOURNEY.waitDays`). Kdo ve výpravě už je (ves a číslo – `memberKey`), se přeskočí. Záměr `adopt` přijme `journeyTick` jen od
+  (paměť cesty prázdná), `then` „Domů“ přes `orderParty`, `then` Útok nastaví útok jako `aimAt`
+  (`attack`, `arrivedTick` null – čekání neběží) a `defends` s `threatDay` = dnešek, bez `then`
+  skupina stojí od `tick` (`JOURNEY.waitDays`). Kdo ve výpravě už je (ves a číslo – `memberKey`), se přeskočí. Záměr `adopt` přijme `journeyTick` jen od
   hráče výpravy (doručení ho zapisuje za něj), z webu nejde. `newJourney` s `adopt` založí výpravu,
   jejíž jedinou skupinou jsou předaní (`recruits` se nečtou).
 - **Uprchlý zajatec** – `JourneyMember.escapee` (klíč zajetí): ves ho má pryč v zajetí, ne

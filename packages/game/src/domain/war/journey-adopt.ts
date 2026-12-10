@@ -1,3 +1,4 @@
+import { cloneData } from '../village/core/clone';
 import type { AdoptBody } from './campaign-types';
 import { herderNear, receiveAnimals } from './journey-animals';
 import { addHome, memberKey } from './journey-homes';
@@ -20,6 +21,9 @@ import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './
  * (`addHome` jen vlastním lidem); zdraví z předání (`health`). S `then` „Vejít do lesa“ (útěk při
  * varování – Úloha 12) jde skupina ke dveřím lesa (`target.pos`) a po dojití vejde (`entering`
  * s `byAlarm`); uprchlík nese klíč útěku (`refuge`) – výprava ho ohlásí vsi (`alarmForestStep`).
+ * S `then` Útok (obrana mostu správcem – plán 2026-12-10-bridge-defence, Úloha 4) skupina útočí na
+ * sekáče jako po Útoku hráče a brání most (`defends`); obránce nese klíč předání (`defence`) –
+ * výprava ho ohlásí vsi (`bridgeDefenceStep`).
  * Předané kusy (`animals` – cizí stádo, Úloha 14) jdou do hloučku pasáka `herder`, stojí-li do
  * `HERDS.herderM` od místa předání, jinak s předanými lidmi, jinak stojí na místě jako stádo bez
  * pasáka (`receiveAnimals`).
@@ -42,6 +46,7 @@ export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void
     if (person.escapee !== undefined) m.escapee = person.escapee;
     if (person.health !== undefined) m.health = person.health;
     if (person.refuge !== undefined) m.refuge = person.refuge;
+    if (person.defence !== undefined) m.defence = person.defence;
     fresh.push(m);
   }
   const animals = body.animals ?? [];
@@ -82,6 +87,12 @@ function addParty(
     const t = then.target;
     orderParty(s, party, { kind: 'go', cell: { ...t.cell }, pos: { ...t.pos } }, from);
     g.entering = { ...structuredClone(t), byAlarm: { threat: then.threat } };
+  }
+  if (then?.kind === 'attack') {
+    // jako Útok hráče (`aimAt`): skupina stojí, čekání neběží, krok taktu ji pošle k cíli
+    party.arrivedTick = null;
+    party.attack = cloneData(then.target);
+    party.defends = { ...then.defends, threatDay: s.day };
   }
   return g;
 }

@@ -21,6 +21,7 @@ import type {
   JourneyRecruit,
   MemberCaptive,
   PartyPresence,
+  PartyTarget,
   StrayHerd,
 } from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
@@ -180,7 +181,7 @@ export interface AdoptBody {
   cell: GridCell;
   pos: Pos;
   people: AdoptedPerson[];
-  then?: { kind: 'home' } | AdoptEnterForest;
+  then?: { kind: 'home' } | AdoptEnterForest | AdoptDefendBridge;
   /**
    * Předané kusy dobytka (plán 2026-12-08-captives-forest-herds – Úloha 14): jdou v hloučku pasáka
    * `herder` (člověk výpravy, která kusy dostává), stojí-li do `HERDS.herderM` od `pos`; jinak
@@ -212,6 +213,18 @@ export interface AdoptEnterForest {
   threat: string;
 }
 
+/**
+ * Rozkaz předaným: Útok na skupinu sekáčů `target` – správce posílá muže vsi bránit most (plán
+ * 2026-12-10-bridge-defence – Úloha 4, Rozhodnutí plánu 6; groups.md, řádek 38). `defends` – ves
+ * a most, který brání, `threat` – rod útočníka; den po jeho odchodu z mapy jde skupina domů sama
+ * (řádek 53 – jako `AdoptEnterForest.threat`).
+ */
+export interface AdoptDefendBridge {
+  kind: 'attack';
+  target: PartyTarget;
+  defends: { villageId: string; bridgeId: number; threat: string };
+}
+
 /** Předaný člověk – ves nese `recruit.ref`, `home` je dvorec jeho vsi (`addHome`). */
 export interface AdoptedPerson {
   recruit: JourneyRecruit;
@@ -233,6 +246,11 @@ export interface AdoptedPerson {
    * vede jako člena výpravy (`refuge-joined`). Chybí – nic.
    */
   refuge?: string;
+  /**
+   * Obránce mostu, kterého poslal správce (plán 2026-12-10-bridge-defence – Úloha 4): klíč předání
+   * (`adoptId`) – výprava ves požádá, ať ho vede jako člena výpravy (`defence-joined`). Chybí – nic.
+   */
+  defence?: string;
 }
 
 /**

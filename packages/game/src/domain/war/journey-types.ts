@@ -140,6 +140,11 @@ export interface JourneyMember {
    */
   refuge?: string;
   /**
+   * Obránce mostu, kterého poslal správce (plán 2026-12-10-bridge-defence – Úloha 4): klíč předání,
+   * o kterém ves ještě neví – výprava jí pošle `defence-joined` a značku smaže (`journey-defence.ts`).
+   */
+  defence?: string;
+  /**
    * Zajatec – cizí člověk, který se vzdal lidem výpravy (`journey-captives.ts`; groups.md, řádky
    * 39–40; plán 2026-12-08-captives-forest-herds, Úloha 4): poslouchá rozkazy Jdi a Domů (do vsi
    * věznitele), ale neútočí, nehlídá, nesedlá a nebojuje. `ref` nese jeho ves – čísla lidí se mezi
@@ -357,6 +362,14 @@ export interface JourneyParty {
    * jeden člověk vsi běží k cílové vsi a nese zprávu – hráč ji neřídí. Chybí – není posel.
    */
   messenger?: JourneyMessenger;
+  /**
+   * Obránci mostu, které poslal správce (plán 2026-12-10-bridge-defence – Úloha 4; groups.md, řádky
+   * 38 a 53; `journey-defence.ts`): brání most `bridgeId` vsi `villageId` před rodem `threat`;
+   * `threatDay` – den, kdy na mapě skupiny naposled stál nepřítel (rod `threat` nebo rod ve válce).
+   * Den po něm (`returnDayAfter`) jde skupina domů sama. Rozkaz hráče (Jdi, Přes okraj, Domů, Útok,
+   * Stráž) i návrat domů značku smažou. Chybí – skupina neobraňuje most.
+   */
+  defends?: { villageId: string; bridgeId: number; threat: string; threatDay: number };
 }
 
 /**

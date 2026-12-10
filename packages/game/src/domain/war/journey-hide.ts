@@ -67,9 +67,15 @@ function reportJoined(s: JourneyState, out: TickOut): void {
 
 /**
  * Stojí na mapě `cell` skupina nepřítele s živými lidmi – rodu `threat`, nebo rodu ve válce s rodem
- * výpravy (`enemyHouses`)? Fakta jiných výprav (`partiesOn`); nenačtená – takt čeká.
+ * výpravy (`enemyHouses`)? Fakta jiných výprav (`partiesOn`); nenačtená – takt čeká. Sdílí ho návrat
+ * obránců mostu (`journey-defence.ts`).
  */
-function enemyOn(s: JourneyState, cell: GridCell, threat: string, ctx: TickContext): boolean {
+export function enemyOn(
+  s: JourneyState,
+  cell: GridCell,
+  threat: string,
+  ctx: TickContext,
+): boolean {
   const on = ctx.world.partiesOn;
   if (on === undefined) return false;
   const found: readonly PartyPresence[] | null = on(cell);

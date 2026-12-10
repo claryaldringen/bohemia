@@ -340,7 +340,7 @@ function attackPeople(
 /**
  * Skupina `target` dostane cíl Útoku `t` (`attackPeople`, obránce, který z boje odešel Útokem –
  * `leaveFight`): z jiného boje odejde, zastaví a čekání neběží; přidání k boji, Stráž a hlídání
- * zmizí.
+ * zmizí, stejně obrana mostu (`defends`).
  */
 function aimAt(s: JourneyState, target: JourneyParty, t: FightTarget, out: TickOut): void {
   leaveFights(s, target);
@@ -351,6 +351,8 @@ function aimAt(s: JourneyState, target: JourneyParty, t: FightTarget, out: TickO
   delete target.guardAt;
   delete target.patrol;
   delete target.bySteward;
+  // Útok hráče převezme obránce mostu (plán 2026-12-10-bridge-defence – Úloha 4)
+  delete target.defends;
 }
 
 /**
@@ -615,6 +617,8 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
       delete p.bySteward;
     }
     if (p.arrivedTick !== null) p.arrivedTick = s.tick;
+    // nastavení je rozkaz – obránce mostu převezme (plán 2026-12-10-bridge-defence – Úloha 4)
+    delete p.defends;
   }
 }
 
@@ -1419,7 +1423,8 @@ export function stopRest(s: JourneyState, p: JourneyParty, out: TickOut): void {
  * na místo `pos` na mapě `order.cell` (chybí = mapa vůdce), „Přes okraj“ na místo naproti na okraji
  * sousední mapy (`edgeCrossing` od vůdce; nesousední políčko se zahodí beze změny), „Domů“ do
  * domovské vsi. Nový rozkaz nahradí starý, zruší čekání i hlídání (`patrol`, `bySteward` – plán
- * 2026-12-05-patrols, Rozhodnutí 2); „Jdi sem“ a „Přes okraj“ vrátí i skupinu, která se vrací.
+ * 2026-12-05-patrols, Rozhodnutí 2) a obranu mostu (`defends`); „Jdi sem“ a „Přes okraj“ vrátí
+ * i skupinu, která se vrací.
  */
 export function orderParty(
   s: JourneyState,
@@ -1456,6 +1461,8 @@ export function orderParty(
   party.arrivedTick = null;
   delete party.patrol;
   delete party.bySteward;
+  // rozkaz převezme obránce mostu (plán 2026-12-10-bridge-defence – Úloha 4)
+  delete party.defends;
   // rozkaz útok ukončí a lidi skupiny z boje vyvede (groups.md – Rozhodnutí plánu 8)
   delete party.attack;
   delete party.joining;
@@ -1502,7 +1509,8 @@ function recall(s: JourneyState, cells: readonly GridCell[]): void {
 /**
  * Skupina jde domů bez rozkazu hráče – po čekání, odvolání, konci lovu nebo zlomu v boji (i jako
  * obránce); skupina, která útočí na zvíře, napřed lov opustí (`leaveHunt`), útočící skupina boj
- * (`leaveFights`). Hlídání (`patrol`, `bySteward`) i útok (`attack`) skončí.
+ * (`leaveFights`). Hlídání (`patrol`, `bySteward`), útok (`attack`) i obrana mostu (`defends`)
+ * skončí.
  */
 export function turnHome(s: JourneyState, party: JourneyParty): void {
   leaveHunt(s, party.id);
@@ -1515,6 +1523,7 @@ export function turnHome(s: JourneyState, party: JourneyParty): void {
   delete party.crossing;
   delete party.patrol;
   delete party.bySteward;
+  delete party.defends;
   sendPartyHome(s, party.id);
   for (const g of s.groups) if (g.party === party.id) delete g.patrolHeld;
 }

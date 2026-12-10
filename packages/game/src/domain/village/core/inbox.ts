@@ -15,7 +15,7 @@ import { applyPlagueNews } from '../disasters/plague-news';
 import { bringPlagueHome, journeyBringsPlague } from '../disasters/plague-carriers';
 import { isVillageClosed, patrolClosure, quarantineReturn } from '../disasters/village-closed';
 import { settleNoble } from '../../vassalage/ennoble';
-import { dismissGuests, endAway, hostGuests } from '../../vassalage/guests';
+import { dismissGuests, endAway, hostGuests, sendAway } from '../../vassalage/guests';
 import { receiveShipment } from '../../vassalage/shipment';
 import { grainForTravelKg } from '../../vassalage/spare';
 import { applyJourneyHorse } from '../livestock/horses-out';
@@ -384,6 +384,12 @@ export type VillageEventBody =
    * (jí, co nese – `fed`) a vrátí se s ní (`away-ends`).
    */
   | { kind: 'refuge-joined'; refId: string; journeyId: string; personIds: number[] }
+  /**
+   * Výprava `journeyId` hráče vsi převzala obránce mostu, které poslal správce (plán
+   * 2026-12-10-bridge-defence – Úloha 4): kdo z `personIds` je doma, je pryč s výpravou (jí doma –
+   * bez `fed`) a vrátí se s ní (`away-ends`); kdo je pryč jinde, zůstane. Podruhé nic.
+   */
+  | { kind: 'defence-joined'; journeyId: string; personIds: number[] }
   /** Skupina došla do lesa a ukryla se se zásobami a stádem (`VillageRefuge.hidden`). */
   | {
       kind: 'refuge-hidden';
@@ -741,6 +747,10 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyRefugeHidden(state, day, body);
     case 'refuge-joined':
       return applyRefugeJoined(state, body);
+    case 'defence-joined':
+      // obránci mostu jsou na své mapě – ves je živí doma (plán 2026-12-10-bridge-defence, bod 7)
+      sendAway(state, day, body.personIds, { kind: 'journey', refId: body.journeyId });
+      return [];
     case 'refuge-caught':
       return applyRefugeCaught(state, day, body);
     case 'refuge-arrive':
