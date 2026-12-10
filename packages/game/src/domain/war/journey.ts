@@ -71,6 +71,7 @@ import {
   standingGroup,
 } from './journey-captives';
 import { groupAtHome, groupHome, homeVillageIds, isCaptive, memberHomeId } from './journey-homes';
+import { quiversHome } from './journey-quiver';
 import { finishHorseWork, loseHorses } from './journey-horses';
 import {
   applyCommand,
@@ -87,6 +88,7 @@ import type {
   JourneyCartLoad,
   JourneyGroup,
   JourneyIntent,
+  JourneyMember,
   JourneyOrder,
   JourneyParty,
   JourneyRecruit,
@@ -612,13 +614,14 @@ function afterLosses(s: JourneyState, out: TickOut): void {
  * Konec výpravy (plán 2026-11-22-hunting – Rozhodnutí 1): `done`, až nemá skupiny ani lov – lov
  * výpravu drží, dokud honci nedojdou domů, i když lidé jsou doma nebo padli; výprava jen s lovem
  * (bez lidí) skončí s ním. Konec ohlásí `everyoneHome`; boje skupin, které ještě běží, skončí
- * a napadené výpravy dostanou propuštění (`abandonFights`). Skončenou výpravu nic nezmění.
+ * a napadené výpravy dostanou propuštění (`abandonFights`). Skončenou výpravu nic nezmění. `back` –
+ * lidé posledního hloučku, který došel domů (toulce do `away-ends` – `finishGroup`).
  */
-function settleDone(s: JourneyState, out: TickOut): void {
+function settleDone(s: JourneyState, out: TickOut, back: readonly JourneyMember[] = []): void {
   if (journeyFinished(s) || s.parties.length > 0 || s.hunt !== undefined) return;
   abandonFights(s, out);
   s.phase = 'done';
-  everyoneHome(s, out);
+  everyoneHome(s, out, false, back);
 }
 
 /**
@@ -629,11 +632,18 @@ function settleDone(s: JourneyState, out: TickOut): void {
  * přijatým těsně před koncem výpravy, na který už krok nedojde (`musterExpedition` je ve vsi
  * poslal pryč dřív, než výprava skončila) – nikdo tak nezůstane `away: journey` bez běžící výpravy.
  */
-function everyoneHome(s: JourneyState, out: TickOut, othersOnly = false): void {
+function everyoneHome(
+  s: JourneyState,
+  out: TickOut,
+  othersOnly = false,
+  back: readonly JourneyMember[] = [],
+): void {
   const day = s.day + 1;
   // každá domovská ves (Úloha B9); po zániku `home` jen ostatní
   for (const villageId of homeVillageIds(s)) {
     if (othersOnly && villageId === s.home.villageId) continue;
+    // toulce lidí posledního hloučku (archery.md – Pravidla 6.19; plán luku – Úloha 5a)
+    const quivers = quiversHome(back.filter((m) => memberHomeId(s, m) === villageId));
     out.events.push({
       villageId,
       day,
@@ -643,6 +653,7 @@ function everyoneHome(s: JourneyState, out: TickOut, othersOnly = false): void {
         refId: s.id,
         untilDay: day,
         ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
+        ...(quivers ? { quivers } : {}),
       },
     });
   }
@@ -987,6 +998,8 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
     });
   }
   const back = living.filter((m) => m.escapee === undefined);
+  // toulce domů (archery.md – Pravidla 6.19): ves je po dobu pryč neměnila
+  const quivers = quiversHome(back);
   if (!last && back.length > 0) {
     out.events.push({
       villageId: home,
@@ -999,6 +1012,7 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
         personIds: back.map((m) => m.ref.personId),
         ...(carts.cartIds.length > 0 ? { cartIds: carts.cartIds } : {}),
         ...(carriesPlague(s.plagueUntil, day) ? { plague: true as const } : {}),
+        ...(quivers ? { quivers } : {}),
       },
     });
   }
@@ -1018,5 +1032,5 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
   s.members = s.members.filter((m) => m.group !== g.id);
   s.groups = s.groups.filter((x) => x !== g);
   if (!s.groups.some((x) => x.party === party.id)) s.parties = s.parties.filter((p) => p !== party);
-  settleDone(s, out);
+  settleDone(s, out, last ? back : []);
 }

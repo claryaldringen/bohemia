@@ -34,6 +34,7 @@ import type {
   JourneyMember,
   JourneyParty,
   JourneyState,
+  LootArms,
   PartyPresence,
   PartyRider,
 } from './journey-types';
@@ -42,6 +43,8 @@ import { groupHome, homeOf, isCaptive, memberHomeId } from './journey-homes';
 import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
 import { dist2, inFight } from './orders';
+import { quiverOf, sweepField, type FieldSweep } from './arrows';
+import { addLootArms, attackerBow, quiversOf, setMemberQuiver } from './journey-quiver';
 import { partyDefenders } from './patrol-fight';
 import { inSight } from './sight';
 import { WAR } from './rules-war';
@@ -561,6 +564,9 @@ export function attackersOf(
     if (!own || !person || !sameCell(g.cell, cell)) continue;
     const horse = m.mounted ? (riderHorse(own, person.id, m.horseId, s.day)?.horse ?? null) : null;
     const { strength, line, bowSkill, armed } = fightStrength(own, person, s.day, horse);
+    // luk a toulec nese člověk výpravy (archery.md – Pravidla 1; plán luku – Úloha 5a)
+    const kit = attackerBow(m);
+    const bow = kit.bow ?? line;
     const k = rank.get(g.id) ?? 0;
     rank.set(g.id, k + 1);
     const pos = rankSpot(field.grid, g.pos, k);
@@ -571,10 +577,11 @@ export function attackersOf(
       mounted: m.mounted,
       strength,
       ...(bowSkill !== undefined ? { bowSkill } : {}),
+      ...kit,
       health: m.health,
       pos,
       // Stráž: střelec hlídané místo neopustí (archery.md – Pravidla 3)
-      ...(line && p.guardAt !== undefined ? { standAt: { ...pos } } : {}),
+      ...(bow && p.guardAt !== undefined ? { standAt: { ...pos } } : {}),
       ...(armed ? { armed } : {}),
     });
   }
@@ -666,6 +673,8 @@ function admitGuests(
               member: d.personId,
               group,
               line: d.line,
+              ...(d.bow !== d.line ? { bow: d.bow } : {}),
+              ...(d.quiver !== undefined ? { quiver: d.quiver } : {}),
               mounted: d.mounted === true,
               strength: d.strength,
               ...(d.bowSkill !== undefined ? { bowSkill: d.bowSkill } : {}),
@@ -780,6 +789,8 @@ export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): 
     if (!f || !g || !on.has(id) || isCaptive(m)) continue;
     if (g.pos.x !== f.pos.x || g.pos.z !== f.pos.z) g.pos = { x: f.pos.x, z: f.pos.z };
     m.health = f.health;
+    // toulec – výstřel ubírá, sbírání přidává (archery.md – Pravidla 1 a 5)
+    if (f.bow) setMemberQuiver(m, quiverOf(f));
     if (f.state !== 'down') continue;
     if (f.killed) m.status = 'fallen';
     else if (!m.wounded) {
@@ -801,6 +812,26 @@ export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): 
     });
   }
   return losses;
+}
+
+/**
+ * Po boji (archery.md – Pravidla 5.4; `sweepField`): strana, která bojiště drží, doplní toulce svých
+ * střelců na nohou a vezme zbytek šípů a luky padlých obou stran. Toulce bojovníků výpravy (`a:`) se
+ * propíšou na její lidi; drží-li bojiště útok, kořist nese výprava (`lootArms`). Vrátí, co strana
+ * sebrala (běží-li boj, null). Mutuje stav i boj – podruhé už nic nezbyde.
+ */
+export function sweepOwn(s: JourneyState, fight: FightBody): FieldSweep | null {
+  const sweep = sweepField(fight.battle);
+  if (sweep === null) return null;
+  const on = fightingPeople(s, fight);
+  const fighters = new Map(fight.battle.fighters.map((f) => [f.id, f]));
+  for (const m of s.members) {
+    const id = `a:${m.ref.personId}`;
+    const f = fighters.get(id);
+    if (f && f.bow && on.has(id) && !isCaptive(m)) setMemberQuiver(m, quiverOf(f));
+  }
+  if (sweep.side === 'attack') addLootArms(s, sweep);
+  return sweep;
 }
 
 /**
@@ -873,6 +904,9 @@ function releaseTarget(
 ): boolean {
   const t = fight.target;
   const b = fight.battle;
+  // bojiště (archery.md – Pravidla 5.4): toulce a kořist té straně, která ho drží
+  const sweep = sweepOwn(s, fight);
+  const field = sweep?.side === 'defend' ? { arrows: sweep.arrows, bows: sweep.bows } : null;
   const holder =
     fight.parties.length === 0 ? undefined : s.groups.find((g) => fight.parties.includes(g.party));
   const capture: Capture | null =
@@ -880,11 +914,11 @@ function releaseTarget(
       ? null
       : { ctx, captorVillageId: holder ? groupHome(s, holder).villageId : null, given: [] };
   const targetMen = b.fighters.filter((f) => f.side === 'defend' && f.id.startsWith('d:'));
-  releaseParty(s, fight, t, 'defend', targetMen, b.outcome === 'attackers', capture, out);
+  releaseParty(s, fight, t, 'defend', targetMen, b.outcome === 'attackers', capture, out, field);
   for (const g of fight.guests ?? []) {
     const men = b.fighters.filter((f) => f.side === g.side && f.group === g.group);
     const lost = g.side === 'attack' ? b.outcome === 'defenders' : b.outcome === 'attackers';
-    releaseParty(s, fight, g, g.side, men, lost, capture, out);
+    releaseParty(s, fight, g, g.side, men, lost, capture, out, null);
   }
   if (capture === null) return false;
   const own = yieldOwn(s, fight, capture.ctx, capture.given);
@@ -902,7 +936,9 @@ interface Capture {
 
 /**
  * Ztráty a propuštění skupiny `party` jiné výpravy (strana `side`) z bojovníků `men` (oba v taktu
- * konce); vzdaní se zajmou (`capture` – `seizeYielded`) a jsou `captured`.
+ * konce); vzdaní se zajmou (`capture` – `seizeYielded`) a jsou `captured`. Ztráty nesou toulce lidí
+ * s lukem (`quivers`) a kořist bojiště `field`, drží-li ho obrana (cíl – hosté obrany doplní jen
+ * toulce; archery.md – Pravidla 5.4).
  */
 function releaseParty(
   s: JourneyState,
@@ -913,9 +949,11 @@ function releaseParty(
   turnHome: boolean,
   capture: Capture | null,
   out: TickOut,
+  field: LootArms | null,
 ): void {
   const by = { journeyId: s.id, fightId: fight.id };
   const down = men.filter((f) => f.state === 'down');
+  const quivers = quiversOf(men);
   const captured = capture === null ? [] : seizeYielded(s, fight, party, side, men, capture, out);
   const taken = new Set(captured);
   (out.fightCommands ??= []).push(
@@ -930,6 +968,8 @@ function releaseParty(
         ...(captured.length > 0 ? { captured } : {}),
         turnHome,
         by,
+        ...(quivers ? { quivers } : {}),
+        ...(field && (field.arrows > 0 || field.bows > 0) ? { field } : {}),
       },
     },
     {

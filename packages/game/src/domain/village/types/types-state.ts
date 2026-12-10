@@ -77,7 +77,7 @@ import type {
   VillageNews,
   VillageToll,
 } from './types-market';
-import type { ArmsGood, CraftPurchase, VillageTrade } from './types-trade';
+import type { ArcheryStock, ArmsGood, CraftPurchase, VillageTrade } from './types-trade';
 import type { WildlifeState } from './types-wildlife';
 import type { DisasterState } from './types-disasters';
 import type {
@@ -499,7 +499,7 @@ export interface VillageState {
   /** Vyrýžováno z náplavů (g; index = pořadí `goldPlacers`); chybí = nic. */
   goldPanned?: number[];
   /** Zbroj vsi po kusech (bod 7, jen zboží – účinek v boji až vlastní mechanikou, war.md – Výzbroj); chybí = žádná. */
-  arms?: Partial<Record<ArmsGood, number>>;
+  arms?: Partial<Record<ArmsGood | ArcheryStock, number>>;
   /**
    * Kopie seedu počasí kraje – mapy (disasters.md – Kraj a ochrana nové vsi): všechny vsi mapy
    * počítají z něj totéž počasí samy (`yearWeather`). Dá ho server při načtení (`withWeatherSeed`);

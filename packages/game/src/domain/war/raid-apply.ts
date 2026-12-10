@@ -679,6 +679,11 @@ function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   if ((loot.wineL ?? 0) > 0) state.wineL = (state.wineL ?? 0) + loot.wineL!;
   // svíčky z vypleněného kostela do zásoby vosku (plán 2026-12-10-church-attack – Rozhodnutí 10)
   if ((loot.waxKg ?? 0) > 0) addGood(state, 'wax', loot.waxKg!, day);
+  // šípy a luky z bojiště do zásoby vsi (archery.md – Pravidla 5.4 a 6.17)
+  for (const kind of ['arrows', 'bows'] as const) {
+    const n = Math.floor(loot[kind] ?? 0);
+    if (n > 0) (state.arms ??= {})[kind] = (state.arms?.[kind] ?? 0) + n;
+  }
   // zboží karavany kupců (Úloha B14) jako koupené – vozy nové, voli do ohrad, mince do měšce vsi
   for (const [good, amount] of Object.entries(loot.goods ?? {}) as [TradeGood, number][]) {
     if (amount > 0 && !isPeopleGood(good)) addGood(state, good, amount, day);

@@ -119,6 +119,12 @@ export interface RaidLoot {
   waxKg?: number;
   livestock: Record<HerdSpecies, number>;
   /**
+   * Šípy a luky z bojiště (archery.md – Pravidla 5.4 a 6.20): zbytek po doplnění toulců a luky
+   * padlých – doma do zásoby vsi (`arms.arrows`, `arms.bows`). Chybí – žádné.
+   */
+  arrows?: number;
+  bows?: number;
+  /**
    * Zboží z přepadené karavany kupců (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14):
    * náklad, mince, vozy a voli – ves je přičte jako koupené (`addGood`). Chybí – žádné.
    */

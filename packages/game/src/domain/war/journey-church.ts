@@ -2,7 +2,7 @@ import { churchRoofed } from '../village/buildings/church-roof';
 import { churchStock, type ChurchStock } from '../village/core/church-stores';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
-import { archersOf, arrowStep, inBowRange } from './journey-arrows';
+import { arrowStep, inBowRange, isBowman } from './journey-arrows';
 import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
 import { approach, endAttack, mannedGroups, openDoorFight } from './journey-fight';
@@ -343,7 +343,7 @@ export type ChurchAttackWork =
 /**
  * Práce hloučku `g` u kostela (jako `buildingBurnAt` u domu; hra nic nepočítá, jen čte stav výpravy):
  * v den zapálení (`JourneyChurch.litDay` se zapsaným místem `at` – i po konci útoku) šípy, stojí-li
- * hlouček se střelci (`archersOf`) v dostřelu od středu lodi (`inBowRange`), a žebřík u zdi, stojí-li
+ * hlouček s lidmi s lukem (`isBowman`) v dostřelu od středu lodi (`inBowRange`), a žebřík u zdi, stojí-li
  * nosič (`ladder.groupId`) u dveří do `WAR.burn.reachM`. Před zapálením podle útoku skupiny na kostel
  * (`raided`): nosič žebříku se schopným mužem (`plunderersIn`) na mapě kostela – fáze žebříku; hlouček
  * se schopným mužem u zavřených dveří, na kterých se pracuje (`doorManHours`, ještě ne `doorBroken`
@@ -356,7 +356,9 @@ export function churchWorkAt(s: JourneyState, g: JourneyGroup): ChurchAttackWork
     if (c.litDay !== s.day || !at || !sameCell(at.cell, g.cell)) continue;
     const roof = { ...at.roof };
     if (c.arrows) {
-      const archers = inBowRange(g.pos, at.roof) ? archersOf(s, new Set([g.id])).length : 0;
+      const archers = inBowRange(g.pos, at.roof)
+        ? s.members.filter((m) => isBowman(m) && m.group === g.id).length
+        : 0;
       if (archers > 0) return { kind: 'arrows', at: { ...at.roof }, roof, archers };
     } else if (c.ladder?.groupId === g.id && dist2(g.pos, at.door) <= reach2) {
       return { kind: 'ladder', phase: 'up', at: { ...at.door }, roof };

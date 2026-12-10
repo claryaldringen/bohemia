@@ -424,6 +424,8 @@ export function recruitOfMember(m: JourneyMember): JourneyRecruit {
     ...(m.bow === undefined ? {} : { bow: m.bow }),
     ...(m.riding === undefined ? {} : { riding: m.riding }),
     ...(m.line ? { line: true as const } : {}),
+    ...(m.hasBow === undefined ? {} : { hasBow: m.hasBow }),
+    ...(m.quiver === undefined ? {} : { quiver: m.quiver }),
     ...(m.foodKg === undefined ? {} : { foodKg: m.foodKg }),
   };
 }

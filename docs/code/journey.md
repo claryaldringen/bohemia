@@ -288,6 +288,13 @@ je hráč pošle“). Výprava je jedna na hráče; ves člověka je `ref.villag
   `sendPartyHome`: skupina zůstane jedna (`returning`), její hloučky jdou každý do své vsi. Došlý
   hlouček (`finishGroup`) vrací lidi, jídlo, vozy i kořist (`bringFoodHome`, `lootHome` s `villageId`)
   do vsi hloučku; konec výpravy (`everyoneHome`) dá `away-ends` každé domovské vsi.
+- **Toulec domů** (archery.md – Pravidla 6.19; plán luku – Úloha 5a) – ves toulec člověka po dobu pryč
+  nemění; `away-ends.quivers` (`quiversHome` – jen neplné, po vsích lidí) ho vrátí a ves ho zapíše
+  (`bringQuivers` v `inbox.ts` – jen návrat z výpravy: kdo s lukem v mapě není, má plný – `Person.quiver` zmizí). Lidé
+  posledního hloučku jdou do `everyoneHome` (`settleDone(…, back)`), nesvolaní ze záměru, na který
+  výprava nedošla (`strandedIntents`), vrací toulec, se kterým odešli. Šípy a luky z bojišť
+  (`lootArms`) jdou s hloučky podle počtu živých lidí (`takeLootArms` – poslední vezme zbytek) do
+  `campaign-return` (`RaidLoot.arrows`, `bows`) a doma do `VillageState.arms` (`addLoot`).
 - **Denní krok** (`homeDay`) – čte všechny domovské vsi: člověk je padlý, není-li ve stavu své vsi;
   jídlo doma bere každý ze své vsi (`refillAtHome` po vsích), na mapě jiné vsi rodu jako host
   (`refillOnRoad`); koně kontroluje jejich ves (`loseHorses(…, villageId)`). Zanikne-li `home`, výprava
@@ -1576,6 +1583,22 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   `WAR.pace.riders`, scéna ho kreslí na koni). Hlídka napadená tažením `riders` nemá – bojuje
   pěšky. Groups.md, bod 25; Martin 6. 12. 2026: „Kdo se přidá do cizího boje, bojuje pěšky - to je
   blbost, když je to jezdec ne?“
+- **Luk a toulec** (archery.md – Pravidla 1, 4, 5; plán luku – Úloha 5a – `journey-quiver.ts`) –
+  toulec nese člověk výpravy (`JourneyMember.hasBow`, `quiver`; chybí – luk má muž rodu, toulec plný;
+  `memberHasBow`, `memberQuiver`). `attackersOf` dá útočníkovi `bow` a `quiver` (`attackerBow` – jen
+  co se liší od výchozího), `syncAttackers` propisuje toulec po taktu zpět. Obránci a hosté boje
+  berou luk a toulec z fakt skupiny (`PartyPresence.groups[].archers` – `archersOfMembers`, jen
+  liší-li se hlouček od výchozího; `partyDefenders` – bez nich z domovské vsi). **Po boji**
+  (`releaseTarget` → `sweepOwn` – `sweepField`): strana, která bojiště drží, doplní toulce svých
+  střelců na nohou; drží-li ho útok, zbytek šípů a luky padlých nese výprava (`JourneyState.lootArms`
+  – `addLootArms`), drží-li ho obrana, dostane je cíl v `army-losses.field`. `army-losses.quivers` nese
+  toulce živých lidí s lukem cíle i hostů (`quiversOf`); napadená výprava je zapíše a kořist přičte
+  jen z boje, který skupinu drží (`applyQuivers`, `addLootArms` – podruhé nic). Luk bere vítěz jen
+  padlým (zabitým) – raněný si ho nechá. Přepadení karavany (`finishCaravanRaid`) a hlídka proti
+  vojsku (`patrolFightEnd` – jen `quivers`) totéž; tažení a nájezd na ves – Úloha 5b.
+- **Testy luku** – `war/__tests__/journey-archery.test.ts` (vyslání, toulec v boji, vyhraný boj –
+  doplnění, kořist a zásoba vsi, opuštěný boj – zachování šípů, `army-losses` jednou, vcelku = po
+  kouscích, `away-ends.quivers`, zápalný šíp stojí šíp).
 - **Testy** – `war/__tests__/journey-fight.test.ts` (přiblížení, otevření v dohledu, cíl odešel,
   cíl bez lidí, zlom útočníků, vyhraný boj a další cíl, rozkaz v boji, klik na člověka, ztráty
   jednou, jezdec, napadený jezdec na koni, hlídka bez fakt o koních pěšky, po kouscích = vcelku;

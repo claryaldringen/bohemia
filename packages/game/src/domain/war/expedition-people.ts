@@ -9,7 +9,8 @@ import { HUNT } from '../village/rules/rules-wildlife';
 import type { Horse, Person, VillageState } from '../village/types';
 import type { JourneyRecruit } from './journey-types';
 import type { Pos } from './march-grid';
-import { JOURNEY } from './rules-war';
+import { personHasBow, personQuiver } from './fight-strength';
+import { JOURNEY, WAR } from './rules-war';
 import { bowSkillOf, lineManStrength, villagerStrength } from './strength';
 
 // Lidé ze vsi na výpravu (expeditions.md – Kdo smí jít; plán 2026-11-14 – Rozhodnutí 8, Úloha 5):
@@ -96,6 +97,20 @@ export function recruitOf(
     ...(horse && line ? { strengthMounted: lineManStrength(person, horse) } : {}),
     ...(person.arms ? { riding: person.arms.riding } : {}),
     ...(isLineMan(person) ? { line: true as const, bow: bowSkillOf(person) } : {}),
+    ...recruitBow(person),
+  };
+}
+
+/**
+ * Luk a toulec člověka na výpravu (archery.md – Pravidla 1; plán luku – Úloha 5a): `hasBow` jen
+ * liší-li se od výchozího (luk má muž rodu), `quiver` jen neplný – toulec pak drží člověk výpravy.
+ */
+function recruitBow(person: Person): Pick<JourneyRecruit, 'hasBow' | 'quiver'> {
+  const bow = personHasBow(person);
+  const quiver = personQuiver(person);
+  return {
+    ...(bow !== isLineMan(person) ? { hasBow: bow } : {}),
+    ...(bow && quiver < WAR.archery.quiver ? { quiver } : {}),
   };
 }
 

@@ -39,11 +39,24 @@ export function strandedIntents(
       byVillage.set(r.ref.villageId, [...(byVillage.get(r.ref.villageId) ?? []), r.ref.personId]);
     }
     for (const [villageId, personIds] of byVillage) {
+      // toulec, se kterým odešli – nikde nestříleli (archery.md – Pravidla 6.19; chybí = plný)
+      const quivers: Record<string, number> = {};
+      for (const r of recruits) {
+        if (r.ref.villageId === villageId && r.quiver !== undefined) {
+          quivers[String(r.ref.personId)] = r.quiver;
+        }
+      }
       out.events.push({
         villageId,
         day,
         ref: `journey:${s.id}:stranded:${intent.seq}:${villageId}`,
-        body: { kind: 'away-ends', refId: s.id, untilDay: day, personIds },
+        body: {
+          kind: 'away-ends',
+          refId: s.id,
+          untilDay: day,
+          personIds,
+          ...(Object.keys(quivers).length > 0 ? { quivers } : {}),
+        },
       });
     }
     if (command.kind === 'messenger') {

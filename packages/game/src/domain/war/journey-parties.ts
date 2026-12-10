@@ -46,6 +46,7 @@ import { addHerders, animalDrive, driveAnimals } from './journey-animals';
 import { sendGroup } from './movement';
 import { inFight } from './orders';
 import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol-types';
+import { addLootArms, applyQuivers } from './journey-quiver';
 import { WAR } from './rules-war';
 import { edgeCrossing } from './world-route';
 
@@ -546,7 +547,8 @@ export function leaveFights(s: JourneyState, party: JourneyParty): void {
  * zbytkem. Kdo už na výpravě není nebo nežije, se přeskočí; hloučky bez živých smaže krok
  * (`afterLosses`). Ztráty boje skupin mají `ref` podle boje a osoby
  * (`journey:<id>:fight:<výprava>:<boj>:<osoba>`) – doručené podruhé ves zahodí; domů pošlou jen
- * skupinu, kterou boj `by` drží (`engaged` – opakované doručení už ne).
+ * skupinu, kterou boj `by` drží (`engaged` – opakované doručení už ne); stejně jen jednou toulce
+ * lidí (`quivers`) a kořist bojiště (`field` – plán luku, Úloha 5a).
  */
 function armyLosses(
   s: JourneyState,
@@ -590,6 +592,9 @@ function armyLosses(
   }
   const party = s.parties.find((p) => p.id === command.party);
   const held = by === undefined || (party?.engaged !== undefined && sameFight(party.engaged, by));
+  // toulce a kořist bojiště (archery.md – Pravidla 5.4) – jen z boje, který skupinu drží
+  if (held && command.quivers) applyQuivers(s, command.party, command.quivers);
+  if (held && command.field) addLootArms(s, command.field);
   if (command.turnHome && held && party?.phase === 'out') turnHome(s, party);
 }
 
@@ -1620,6 +1625,8 @@ export function recruitMember(recruit: JourneyRecruit, group: number): JourneyMe
     ...(recruit.bow === undefined ? {} : { bow: recruit.bow }),
     ...(recruit.riding === undefined ? {} : { riding: recruit.riding }),
     ...(recruit.line ? { line: true as const } : {}),
+    ...(recruit.hasBow === undefined ? {} : { hasBow: recruit.hasBow }),
+    ...(recruit.quiver === undefined ? {} : { quiver: recruit.quiver }),
     ...(recruit.foodKg === undefined ? {} : { foodKg: recruit.foodKg }),
   };
 }

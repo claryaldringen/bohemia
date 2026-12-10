@@ -96,6 +96,16 @@ export interface JourneyMember {
   /** Muž rodu (`isLineMan`) – na lovu nosí luk a padlý zemře 1 : 3; chybí = vesničan. */
   line?: true;
   /**
+   * Má luk (archery.md – Pravidla 1; `Person.hasBow` při vyslání). Chybí – bod uložený před
+   * toulcem: luk má muž rodu (`line`; `memberHasBow`). Zapisuje se jen, liší-li se od toho.
+   */
+  hasBow?: boolean;
+  /**
+   * Šípy v toulci (archery.md – Pravidla 1.1 a 5; 0–24): ubývají výstřelem, přibývají sbíráním
+   * a po boji; ves je po dobu pryč nemění, domů je vrátí `away-ends.quivers`. Chybí – plný toulec.
+   */
+  quiver?: number;
+  /**
    * Svolaný na službu, která začne až na srazu (groups.md – 12k; `journey-service.ts`): vazal ho
    * vede sám nebo ho vede NPC vojvoda – služba trvá tolik dní od dne, kdy jeho hlouček poprvé stane
    * (pak `serviceUntil`). Chybí – nesvolaný, nebo služba už běží.
@@ -747,7 +757,13 @@ export interface PartyPresence {
   villageId: string;
   fight: FightSeat | null;
   joining?: FightSeat;
-  groups: { cell: GridCell; pos: Pos; members: number[]; riders?: PartyRider[] }[];
+  groups: {
+    cell: GridCell;
+    pos: Pos;
+    members: number[];
+    riders?: PartyRider[];
+    archers?: PartyArcher[];
+  }[];
   /**
    * Hloučky skupiny v kostele `churchId` vsi `villageId` (plán 2026-12-10-church-attack – Úloha 6):
    * fakta jen pro Útok na kostel (dveře, boj u dveří, vykouření – `churchGroupsIn`); nikdo jiný je
@@ -806,6 +822,16 @@ export interface HerdClaim {
 export interface PartyRider {
   personId: number;
   horseId?: number;
+}
+
+/**
+ * Lidé hloučku s lukem a šípy v toulci (archery.md – Pravidla 1; fakta skupiny – `factsOf`): uvádí
+ * se, jen liší-li se hlouček od výchozího stavu (luk má muž rodu, toulec plný) – pak všichni s lukem.
+ * Chybí – výchozí stav (`partyDefenders`).
+ */
+export interface PartyArcher {
+  personId: number;
+  quiver: number;
 }
 
 /**
@@ -1039,6 +1065,12 @@ export interface JourneyState {
    */
   lootFood?: LootFood;
   /**
+   * Šípy a luky z bojišť, která výprava udržela (archery.md – Pravidla 5.4; `sweepOwn`): zbytek po
+   * doplnění toulců a luky padlých. Domů jdou s hloučky podle počtu živých lidí (`lootHome`). Chybí –
+   * žádné.
+   */
+  lootArms?: LootArms;
+  /**
    * Přijatá předání (`AdoptBody.adoptId` – `adoptUnits`): totéž předání podruhé nic. Chybí – žádné.
    */
   adopted?: string[];
@@ -1060,6 +1092,12 @@ export type LootFood = Pick<
   RaidLoot,
   'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg' | 'wineL' | 'waxKg'
 >;
+
+/** Šípy a luky z bojiště (kusy) – kořist výpravy (`JourneyState.lootArms`). */
+export interface LootArms {
+  arrows: number;
+  bows: number;
+}
 
 /**
  * Kontrolní bod výjezdu vojvody před výpravami (jedna skupina, fáze a čekání v celém stavu) –
@@ -1113,7 +1151,18 @@ export type JourneyCartLoad = Omit<JourneyCart, 'group'>;
  */
 export type JourneyRecruit = Pick<
   JourneyMember,
-  'ref' | 'lord' | 'strength' | 'fight' | 'name' | 'female' | 'bornDay' | 'bow' | 'riding' | 'line'
+  | 'ref'
+  | 'lord'
+  | 'strength'
+  | 'fight'
+  | 'name'
+  | 'female'
+  | 'bornDay'
+  | 'bow'
+  | 'riding'
+  | 'line'
+  | 'hasBow'
+  | 'quiver'
 > & {
   horseId?: number;
   strengthMounted?: number;
@@ -1192,6 +1241,13 @@ export type JourneyCommand =
       turnHome: boolean;
       /** Boj skupin, ze kterého ztráty jsou – události do vsi mají `ref` podle něj; chybí – tažení. */
       by?: FightRef;
+      /**
+       * Toulce živých lidí skupiny s lukem po boji (archery.md – Pravidla 5; id osoby → šípy). Chybí
+       * – nikdo s lukem (nebo tažení – plán luku, Úloha 5b).
+       */
+      quivers?: Record<string, number>;
+      /** Kořist bojiště, které skupina udržela (`sweepField` – šípy a luky); chybí – žádná. */
+      field?: LootArms;
     }
   | {
       kind: 'attack';

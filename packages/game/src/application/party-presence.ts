@@ -10,6 +10,7 @@ import {
   type PartyRider,
   type StrayHerd,
 } from '../domain/war';
+import { archersOfMembers } from '../domain/war/journey-quiver';
 import type { JourneyRepository } from './journeys';
 
 // Skupiny výprav na mapě (groups.md – Rozhodnutí plánu 1 a 4; plán 2026-12-06-groups – Úloha A3):
@@ -111,7 +112,7 @@ export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
 
 type PresenceGroup = PartyPresence['groups'][number];
 
-/** Fakta hloučků `groups` s živými lidmi (bez zajatců) a jezdci na koni. */
+/** Fakta hloučků `groups` s živými lidmi (bez zajatců), jezdci na koni a střelci s toulcem. */
 function factsOf(s: JourneyState, groups: readonly JourneyGroup[]): PresenceGroup[] {
   return groups
     .map((g) => {
@@ -125,11 +126,14 @@ function factsOf(s: JourneyState, groups: readonly JourneyGroup[]): PresenceGrou
           personId: m.ref.personId,
           ...(m.horseId !== undefined ? { horseId: m.horseId } : {}),
         }));
+      // luk a toulec – jen liší-li se hlouček od výchozího (archery.md – Pravidla 1; Úloha 5a)
+      const archers = archersOfMembers(men);
       return {
         cell: { x: g.cell.x, y: g.cell.y },
         pos: { x: g.pos.x, z: g.pos.z },
         members: men.map((m) => m.ref.personId),
         ...(riders.length > 0 ? { riders } : {}),
+        ...(archers ? { archers } : {}),
       };
     })
     .filter((g) => g.members.length > 0);

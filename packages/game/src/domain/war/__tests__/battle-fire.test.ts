@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, Person, VillageState } from '../../village/types';
+import { quiverOf } from '../arrows';
+import { WAR } from '../rules-war';
 import { arrowRefusal, shutInFort } from '../battle-fire';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
@@ -38,6 +40,10 @@ describe('dům za hradbou', () => {
     );
     expect(arrowRefusal([], { x: 200, z: 0 }, { x: 0, z: 0 })).toBe(
       'Dům je za vodou a nikdo nemá luk.',
+    );
+    // luky ve výběru jsou, šípy ne (archery.md – Rozhodnutí plánu 16)
+    expect(arrowRefusal(forts, { x: 200, z: 0 }, { x: 0, z: 0 }, 'Dům', 'šípy')).toBe(
+      'Dům je za hradbou a nikdo nemá šípy.',
     );
   });
 
@@ -192,6 +198,22 @@ describe('zápalné šípy v boji nájezdu', () => {
     expect(r.events.filter((e) => e.body.kind === 'house-plunder')).toEqual([]);
     // střelcům cíl zmizí – zpět do boje
     expect(r.state.raids![0]!.battle!.fighters.some((f) => f.fireAt)).toBe(false);
+  });
+
+  it('zapálení stojí střelce jeden šíp (archery.md – Pravidla 1.2)', () => {
+    const world = worldOf([1]);
+    let state = journey([1]);
+    // boj se může otevřít v témže taktu – střelec do něj jde s plným toulcem
+    let before: number = WAR.archery.quiver;
+    for (let i = 0; i < 3000 && state.burns === undefined && !journeyFinished(state); i++) {
+      const b = state.raids?.[0]?.battle;
+      const f = b?.fighters.find((x) => x.side === 'attack' && x.bow);
+      before = f ? quiverOf(f) : WAR.archery.quiver;
+      state = stepJourney(state, state.tick + 1, [], world).state;
+    }
+    expect(state.burns).toHaveLength(1);
+    const f = state.raids![0]!.battle!.fighters.find((x) => x.side === 'attack' && x.bow)!;
+    expect(quiverOf(f)).toBe(before - 1);
   });
 
   it('bez muže rodu v boji nikdo na dům nestřílí', () => {

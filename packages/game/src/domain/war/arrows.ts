@@ -80,7 +80,8 @@ export interface FieldSweep {
 /**
  * Po boji (archery.md – Pravidla 5.4): bojiště drží `attackers` útočník, `defenders` a `withdrawn`
  * obránce. Její střelci na nohou si v pořadí bojovníků doplní toulce ze všech šípů bojiště (země
- * a toulce padlých), zbytek a luky padlých obou stran jsou její. Mění `b` (doplněné toulce,
+ * a toulce padlých), zbytek a luky padlých obou stran jsou její. Padlý je zabitý (`killed`) – raněný
+ * luk i toulec nese dál se svými (výprava, ves – plán luku, Úloha 5a). Mění `b` (doplněné toulce,
  * prázdné čtverce, padlým bez luku a toulce – podruhé už nic nezbyde); běží-li boj, null.
  */
 export function sweepField(b: BattleState): FieldSweep | null {
@@ -91,7 +92,7 @@ export function sweepField(b: BattleState): FieldSweep | null {
   delete b.arrows;
   let bows = 0;
   for (const f of b.fighters) {
-    if (f.state !== 'down' || !f.bow) continue;
+    if (f.state !== 'down' || !f.killed || !f.bow) continue;
     pool += quiverOf(f);
     bows++;
     f.quiver = 0;

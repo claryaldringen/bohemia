@@ -1,5 +1,6 @@
 import { sameCell } from '../village/people/world-grid';
 import { isCaptive } from './journey-homes';
+import { memberHasBow, memberQuiver, setMemberQuiver } from './journey-quiver';
 import type { BuildingTarget, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
 import { reachableGoal } from './march';
 import { marchCellAt, marchCellCenter, type MarchGrid, type Pos } from './march-grid';
@@ -10,16 +11,22 @@ import { WAR } from './rules-war';
 
 // Zápalné šípy – dům za vodou (groups.md – řádky 59, 60, 62; Útok na dům – rozhodnutí plánu 9; plán
 // 2026-12-09-house-plunder – Úloha 7). Dům, ke kterému muži skupiny po vyhraném nájezdu nedojdou
-// (`houseReachable` – za řekou bez brodu a mostu), zapalují střelci: muži rodu (`line` – luk mají
-// jen oni), živí, nezranění, ne zajatci. Hloučky se střelcem jdou na místo, odkud střed domu
+// (`houseReachable` – za řekou bez brodu a mostu), zapalují střelci: lidé s lukem a aspoň jedním
+// šípem v toulci (`memberHasBow`, `memberQuiver` – archery.md, Rozhodnutí plánu 16), živí, nezranění,
+// ne zajatci; zapálení stojí jeden šíp prvního střelce v dostřelu. Hloučky se střelcem jdou na místo, odkud střed domu
 // dostřelí (`arrowSpot` – luk 3–60 m, `WAR.combat.bowMinM`–`bowMaxM`) a kam dojdou; doškový dům
 // chytne hned, jak první střelec stojí v dostřelu (Martin 9. 12. 2026: „Hodinové zapalování došků je
 // píčovina“) – žádná doba ani nové číslo. Šípy nic nevynesou – dům shoří i se zásobami. Jen
 // det-math.
 
-/** Střílí člověk `m` zápalné šípy: živý nezraněný muž rodu (`line` – luk mají jen oni), ne zajatec? */
+/** Nese člověk `m` luk do boje: živý, nezraněný, ne zajatec, s lukem (`memberHasBow`)? */
+export function isBowman(m: JourneyMember): boolean {
+  return m.status === 'active' && memberHasBow(m) && !m.wounded && !isCaptive(m);
+}
+
+/** Střílí člověk `m` zápalné šípy: nese luk (`isBowman`) a má aspoň jeden šíp (`memberQuiver`)? */
 export function isArcher(m: JourneyMember): boolean {
-  return m.status === 'active' && m.line === true && !m.wounded && !isCaptive(m);
+  return isBowman(m) && memberQuiver(m) > 0;
 }
 
 /** Střelci hloučků `groups` (`isArcher`, v pořadí `members`). */
@@ -82,7 +89,8 @@ export type ArrowOutcome = 'lit' | 'going' | 'none';
 /**
  * Takt šípů skupiny `p` na dům cíle `t` za vodou (hloučky `own` – živé hloučky skupiny; mřížka
  * mapy cíle `grid`): stojí-li hlouček se střelcem (`archersOf`) v dostřelu domu – `lit` (dům chytne,
- * zapálí volající). Jinak hloučky se střelcem na mapě cíle, které ještě nejdou na místo střelby,
+ * zapálí volající) a prvnímu střelci v dostřelu (pořadí `members`) ubude šíp (archery.md – Pravidla
+ * 1.2). Jinak hloučky se střelcem na mapě cíle, které ještě nejdou na místo střelby,
  * vyrazí na své `arrowSpot` – `going`. Střelec žádný, místo žádné, nebo všechny hloučky se střelcem
  * stojí v cíli mimo dostřel – `none` (útok skončí). Hloučky bez střelce stojí. Mění stav na místě.
  * Cíl je bod na mapě – střed domu, nebo střed hlavní lodi kostela (střecha kostela – plán
@@ -97,7 +105,12 @@ export function arrowStep(
   const shooters = new Set(archersOf(s, new Set(own.map((g) => g.id))).map((m) => m.group));
   const bowmen = own.filter((g) => shooters.has(g.id) && sameCell(g.cell, t.cell));
   if (bowmen.length === 0) return 'none';
-  if (bowmen.some((g) => inBowRange(g.pos, t.pos))) return 'lit';
+  const ready = new Set(bowmen.filter((g) => inBowRange(g.pos, t.pos)).map((g) => g.id));
+  if (ready.size > 0) {
+    const shooter = archersOf(s, ready)[0]!;
+    setMemberQuiver(shooter, memberQuiver(shooter) - 1);
+    return 'lit';
+  }
   const sent = (g: JourneyGroup): boolean =>
     g.goal !== null &&
     sameCell(g.goal.cell, t.cell) &&
@@ -119,15 +132,16 @@ export function arrowStep(
 /**
  * Dům, na který střelci hloučku `g` dnes vystřelili zápalné šípy (pohled pro scénu – plán
  * 2026-12-09-house-plunder, Úloha 9): záznam `burns` z dneška s `arrows` na mapě hloučku, hlouček
- * stojí v dostřelu (`inBowRange`) a má střelce (`archersOf`). Scéna do vzplanutí domu (druhý den) kreslí
- * šípy s plamenem obloukem k domu. Střed domu a počet střelců; jinak null.
+ * stojí v dostřelu (`inBowRange`) a má lidi s lukem (`isBowman` – i ten, kdo zápalem vystřílel
+ * poslední šíp). Scéna do vzplanutí domu (druhý den) kreslí šípy s plamenem obloukem k domu. Střed
+ * domu a počet střelců; jinak null.
  */
 export function arrowsAt(s: JourneyState, g: JourneyGroup): { house: Pos; archers: number } | null {
   for (const b of s.burns ?? []) {
     const at = b.at;
     if (b.litDay !== s.day || !b.arrows || !at || !sameCell(at.cell, g.cell)) continue;
     if (!inBowRange(g.pos, at.house)) continue;
-    const archers = archersOf(s, new Set([g.id])).length;
+    const archers = s.members.filter((m) => isBowman(m) && m.group === g.id).length;
     if (archers > 0) return { house: { ...at.house }, archers };
   }
   return null;

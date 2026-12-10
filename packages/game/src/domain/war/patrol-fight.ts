@@ -7,10 +7,12 @@ import type { RaidHost } from './raid-host';
 import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { riderHorse } from './journey-horses';
-import type { PartyRider } from './journey-types';
+import { quiversOf } from './journey-quiver';
+import type { PartyArcher, PartyRider } from './journey-types';
 import type { MarchGrid, Pos } from './march-grid';
 import { dist2 } from './orders';
 import type { PatrolPoint } from './patrol-types';
+import { WAR } from './rules-war';
 
 // Vojsko proti hlídce (patrols.md – Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12): cíl
 // tažení je hlídka (`CampaignState.target.patrol`). Boj začne, jakmile kterýkoli muž vojska stojí
@@ -68,6 +70,12 @@ export function meetsPatrol(s: RaidHost, ctx: TickContext): boolean {
 export interface PartySpot {
   pos: Pos;
   members?: readonly number[];
+  /**
+   * Lidé hloučku s lukem a jejich toulce z fakt skupiny (`PartyPresence` – `archers`; archery.md –
+   * Pravidla 1): kdo v seznamu není, luk nemá. Chybí – luk a toulec podle domovské vsi
+   * (`fightStrength` – bod registru hlídek, starší fakta).
+   */
+  archers?: readonly PartyArcher[];
 }
 
 /**
@@ -100,14 +108,19 @@ export function partyDefenders(
       taken.add(id);
       const mounted = horses.has(id);
       const horse = mounted ? (riderHorse(home, id, horses.get(id), day)?.horse ?? null) : null;
-      const { strength, line, bowSkill, armed } = fightStrength(home, p, day, horse);
+      const { strength, line, bowSkill, armed, ...kit } = fightStrength(home, p, day, horse);
+      // luk a toulec nese člověk výpravy – z fakt hloučku, jinak z domovské vsi (plán luku, Úloha 5a)
+      const archer = spot.archers?.find((a) => a.personId === id);
+      const bow = spot.archers === undefined ? kit.bow === true : archer !== undefined;
+      const quiver = spot.archers === undefined ? kit.quiver : archer?.quiver;
       out.push({
         personId: id,
         pos: rankSpot(grid, spot.pos, k++),
         houseGroup,
         strength,
         line,
-        bow: line,
+        bow,
+        ...(bow && quiver !== undefined && quiver < WAR.archery.quiver ? { quiver } : {}),
         ...(bowSkill !== undefined ? { bowSkill } : {}),
         ...(mounted ? { mounted: true as const } : {}),
         atHouseOnly: false,
@@ -129,7 +142,10 @@ export function patrolFightEnd(
   b: BattleState,
 ): { command: CampaignJourneyCommand; attack: CampaignAttack } {
   const t = s.target.patrol!;
-  const down = b.fighters.filter((f) => f.side === 'defend' && f.state === 'down');
+  const men = b.fighters.filter((f) => f.side === 'defend');
+  const down = men.filter((f) => f.state === 'down');
+  // toulce lidí hlídky s lukem (archery.md – Pravidla 1; bojiště po boji s vojskem – Úloha 5b)
+  const quivers = quiversOf(men);
   return {
     command: {
       journeyId: t.journeyId,
@@ -140,6 +156,7 @@ export function patrolFightEnd(
         fallen: down.filter((f) => f.killed).map((f) => f.ref),
         wounded: down.filter((f) => !f.killed).map((f) => f.ref),
         turnHome: b.outcome === 'attackers',
+        ...(quivers ? { quivers } : {}),
       },
     },
     attack: { defenderHouseId: t.houseId, day: s.day },

@@ -384,6 +384,8 @@ export interface BattleAttacker {
   member: number;
   group: number;
   line: boolean;
+  /** Má luk (archery.md – Pravidla 1; `JourneyMember.hasBow`); chybí – luk má muž rodu (`line`). */
+  bow?: boolean;
   mounted: boolean;
   strength: number;
   /** Dovednost luku muže rodu (`CampaignMember.bowSkill`); chybí – jako vesničan. */
@@ -513,7 +515,7 @@ export function openBattle(input: NewBattle): BattleState {
       ref: a.member,
       group: a.group,
       line: a.line,
-      bow: a.line,
+      bow: a.bow ?? a.line,
       ...(a.bowSkill !== undefined ? { bowSkill: a.bowSkill } : {}),
       ...(a.quiver !== undefined ? { quiver: a.quiver } : {}),
       ...(a.bowStrength !== undefined ? { bowStrength: a.bowStrength } : {}),

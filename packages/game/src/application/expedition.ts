@@ -53,8 +53,8 @@ import {
   type SurrenderOrder,
 } from '../domain/war';
 import { battleForts } from '../domain/war/battle';
-import { arrowRefusal } from '../domain/war/battle-fire';
-import { isArcher } from '../domain/war/journey-arrows';
+import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
+import { isArcher, isBowman } from '../domain/war/journey-arrows';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
 import { houseReachable } from '../domain/war/journey-plunder';
 import { forestDoorFor, forestRegionAt } from '../domain/war/forest-regions';
@@ -1117,6 +1117,14 @@ function validForestTarget(target: ForestEnterTarget): boolean {
 }
 
 /** Kde stojí lidé výběru: členové u svého hloučku, rekruti doma (domov výpravy). */
+/**
+ * Co výběru chybí k zápalným šípům (archery.md – Rozhodnutí plánu 16): nese-li někdo luk
+ * (`isBowman`), ale nikdo nemá šíp – šípy, jinak luk.
+ */
+function arrowLack(plan: Plan): ArrowLack {
+  return placesOf(plan).some(({ who }) => isBowman(who)) ? 'šípy' : 'luk';
+}
+
 function placesOf(plan: Plan): { who: JourneyMember; at: CampaignPlace }[] {
   const groups = new Map(plan.situation.journey?.groups.map((g) => [g.id, g]) ?? []);
   return [
@@ -1335,7 +1343,7 @@ async function verifyBridge(
  * vsi (kronika nájezdu); válku začne nájezd na ves domu (`journey-burn.ts` → `openRaidAt`). Dům, ke
  * kterému vůdce výběru po mapě nedojde (za vodou či za hradbou – `houseReachable`), zapálí jen
  * střelci; nemá-li nikdo z výběru luk (`isArcher`), `no-target` s důvodem u kurzoru (`arrowRefusal` –
- * „Dům je za hradbou a nikdo nemá luk.“, jinak „Dům je za vodou a nikdo nemá luk.“).
+ * „Dům je za hradbou a nikdo nemá luk.“, jinak „Dům je za vodou a nikdo nemá luk.“; luky bez šípů – „… a nikdo nemá šípy.“).
  */
 async function verifyBuilding(
   deps: ExpeditionDeps,
@@ -1360,7 +1368,11 @@ async function verifyBuilding(
     // za hradbou, nebo za vodou (plán 2026-12-09-house-plunder – Úloha 11)
     const geo = (await deps.cells.mapOf(from.cell)).landscape;
     const forts = battleForts(geo, record?.state.fortifications ?? []);
-    return { ok: false, reason: 'no-target', text: arrowRefusal(forts, from.pos, at) };
+    return {
+      ok: false,
+      reason: 'no-target',
+      text: arrowRefusal(forts, from.pos, at, 'Dům', arrowLack(plan)),
+    };
   }
   return {
     ok: true,
@@ -1384,7 +1396,7 @@ async function verifyBuilding(
  * kostela). Střechu zapálí střelci (`isArcher`), nebo muž po žebříku z lesa (Úloha 5) – nemá-li
  * nikdo z výběru luk: ke dveřím kostela vůdce z `from` nedojde (`houseReachable`) – `no-target`
  * s důvodem `arrowRefusal` („Kostel je za vodou a nikdo nemá luk.“, za hradbou obdobně); hustý les
- * není dosažitelný (`nearestReachableForest`) – „Není les na žebřík a nikdo nemá luk.“. Cíl jsou
+ * není dosažitelný (`nearestReachableForest`) – „Není les na žebřík a nikdo nemá luk.“ (luky bez šípů – „šípy“). Cíl jsou
  * dveře kostela (`churchDoor`), střed hlavní lodi (střecha – cíl šípů) a kudy podle kliku (`way`).
  */
 async function verifyChurch(
@@ -1410,10 +1422,12 @@ async function verifyChurch(
     if (!houseReachable(grid, from.pos, at)) {
       const geo = (await deps.cells.mapOf(from.cell)).landscape;
       const forts = battleForts(geo, record?.state.fortifications ?? []);
-      return { ok: false, reason: 'no-target', text: arrowRefusal(forts, from.pos, at, 'Kostel') };
+      const text = arrowRefusal(forts, from.pos, at, 'Kostel', arrowLack(plan));
+      return { ok: false, reason: 'no-target', text };
     }
     if (nearestReachableForest(grid, from.pos) === null) {
-      return { ok: false, reason: 'no-target', text: 'Není les na žebřík a nikdo nemá luk.' };
+      const text = `Není les na žebřík a nikdo nemá ${arrowLack(plan)}.`;
+      return { ok: false, reason: 'no-target', text };
     }
   }
   return {

@@ -699,8 +699,9 @@ minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true,
   šíp ze svého čtverce a dostane odstup `BOW_TICKS` (sbírá i nepřítel). `sweepField(b)` po boji:
   strana, která drží bojiště (`attackers` útok, `defenders` a `withdrawn` obrana), doplní střelcům
   na nohou toulce v pořadí bojovníků ze šípů země a z toulců padlých; zbytek (`arrows`) a luky padlých
-  obou stran (`bows`) jsou její kořist, mění `b` (padlým sebere luk). Zápalný šíp (`battle-fire.ts`)
-  a rozdání kořisti domů přijdou s Úlohou 5.
+  obou stran (`bows`) jsou její kořist, mění `b` (padlým sebere luk). Padlý je zabitý (`killed`) –
+  raněný si luk i toulec nechá (Úloha 5a). Zápalný šíp stojí šíp (Zápalné šípy níž); kořist domů
+  z boje skupin – journey.md (Útok a boj skupin – Luk a toulec), z nájezdu a tažení Úloha 5b.
 - **Střelec a rozkaz** (archery.md – Pravidla 3; Úloha 4 plánu luk a šípy) – o pohybu střelce
   rozhoduje velitel: plán bojovníka vrací `FighterPlan.bowHold` – střelec (`canShoot`) na cíl
   nejde, stojí nebo jde po `moveTo`, zblízka bojuje jen s tím, kdo k němu dojde na 3 m
@@ -860,9 +861,10 @@ clock, people?, others?)` →
   nemá `openings`. Otevřená brána, mezera nebo průlom – dům se plení až po boji.
 - **Takt** – `fireInBattle(s, raid, host, ctx, out)` v `raidStep` po `raidTick`: skupiny nájezdu
   s cílem dům vsi nájezdu (`BuildingTarget`), který výprava ještě nezapálila (`burns`) a který je za
-  hradbou; střelci jsou útočníci s lukem v boji (`Fighter.bow` – muži rodu, stav `fight`) z hloučků
-  skupiny. Stojí-li některý v dostřelu domu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`), dům
-  chytne (`lightBuilding` – `JourneyBurn.arrows`, `building-fire` s `left` = zásoby domu
+  hradbou; střelci jsou útočníci s lukem a aspoň jedním šípem v boji (`canShoot`, stav `fight`)
+  z hloučků skupiny. Stojí-li některý v dostřelu domu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`),
+  prvnímu z nich ubude šíp (archery.md – Pravidla 1.2; plán luku – Úloha 5a) a dům chytne
+  (`lightBuilding` – `JourneyBurn.arrows`, `building-fire` s `left` = zásoby domu
   `houseFood`) a `fireAt` všem zmizí; jinak střelci bez cíle dostanou `Fighter.fireAt`
   (`{ dwellingId, pos }`) s místem střelby `arrowSpot` venku před hradbou (`accept` – mimo
   `withinWalls`). Boj skončil, dům už za hradbou není, nebo je zapálený – `fireAt` zmizí. Bez
@@ -872,7 +874,12 @@ clock, people?, others?)` →
   a jde na místo střelby (`approach` s klíčem `fire` – průchody a objížďky jako jinam).
 - **Testy** – `battle-fire.test.ts` (`shutInFort` – brána otevřená a zavřená, venku, bez hradby;
   střelec s `fireAt` nestřílí a jde na místo, bez něj střílí; dům za palisádou bez brány zapálí
-  střelec ještě v boji se zásobami, bez muže rodu nikdo, vcelku = po kouscích).
+  střelec ještě v boji se zásobami a stojí ho jeden šíp, bez muže rodu nikdo, vcelku = po kouscích;
+  důvod „… a nikdo nemá šípy.“).
+- **Mimo boj** (`journey-arrows.ts`) – střelec je člověk výpravy s lukem a šípem (`isArcher`;
+  `isBowman` – luk bez ohledu na šípy, scéna a důvod u kurzoru); `arrowStep` ubere šíp prvnímu
+  střelci v dostřelu. Důvod u kurzoru (`arrowRefusal(…, lack)`, `application/expedition.ts` –
+  `arrowLack`): nikdo nemá luk – „… a nikdo nemá luk.“, luky bez šípů – „… a nikdo nemá šípy.“.
 
 ## Přechod hradby v boji (hradby Ú9)
 

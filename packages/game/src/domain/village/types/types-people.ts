@@ -85,6 +85,16 @@ export interface Person {
    */
   arms?: ArmsSkills;
   /**
+   * Má luk (archery.md – Pravidla 6.17). Chybí – do převodu `archery-bows` (plán luku, Úloha 7) má
+   * luk každý muž rodu (`personHasBow`).
+   */
+  hasBow?: true;
+  /**
+   * Šípy v toulci (archery.md – Pravidla 1.1, 0–24); chybí – plný toulec (jen u toho, kdo má luk).
+   * Na výpravě drží toulec člověk výpravy (`JourneyMember.quiver`), domů ho vrátí `away-ends`.
+   */
+  quiver?: number;
+  /**
    * Jméno muže rodu (lord.md – Jména): trvalé, jen písmena. Vojvodu a jeho syny pojmenuje hráč,
    * vnuci ho dostanou při narození ze seznamu (`dynasty-names.ts`). Chybí – bez jména (ostatní
    * lidé vsi, vojvoda a synové, dokud je hráč nepojmenuje).

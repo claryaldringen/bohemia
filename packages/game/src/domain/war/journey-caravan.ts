@@ -17,6 +17,7 @@ import {
   fieldOf,
   mannedGroups,
   releaseChosen,
+  sweepOwn,
   syncAttackers,
 } from './journey-fight';
 import { takeCaptives, type TakenPerson } from './journey-captives';
@@ -297,7 +298,7 @@ export function caravanRaidStep(
 }
 
 /**
- * Konec přepadení: karavana stojala do `to`. Vyhráli útočníci – karavana je přepadená (`robbed`,
+ * Konec přepadení: karavana stojala do `to`; bojiště a toulce `sweepOwn`. Vyhráli útočníci – karavana je přepadená (`robbed`,
  * svět karavan ji smaže), skupiny vezmou kořist (`takeCaravanSpoils`) a stojí; zlomení útočníci jdou
  * domů a karavana jede dál. Uprchlí kupci (`fled` – news.md – Přepadení karavany, bod 1): kdo z boje
  * utekl, a ranění, které skupina nechala (Nechat); uprchlý kupec, kterého dohonili (klíč
@@ -312,6 +313,9 @@ function finishCaravanRaid(
 ): void {
   const b = raid.battle!;
   raid.to = milliDayOfTick(tick, ctx);
+  // bojiště (archery.md – Pravidla 5.4): vyhraná skupina doplní toulce a šípy nese domů; kupci
+  // a honáci luk nemají – udrží-li bojiště oni, šípy zůstanou ležet
+  sweepOwn(s, { battle: b, parties: raid.parties });
   const won = b.outcome === 'attackers';
   const parties = s.parties.filter((x) => raid.parties.includes(x.id));
   if (won) {

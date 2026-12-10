@@ -5,6 +5,7 @@ import {
   type BattleState,
   type Fighter,
 } from './battle';
+import { canShoot, quiverOf } from './arrows';
 import type { TickContext, TickOut } from './campaign-tick';
 import { arrowSpot, inBowRange } from './journey-arrows';
 import { lightBuilding } from './journey-burn';
@@ -18,10 +19,11 @@ import { withinWalls } from './wall-defense';
 // Zápalné šípy v boji nájezdu – dům za hradbou (groups.md – řádky 59, 60, 62; Útok na dům –
 // rozhodnutí plánu 1 a 9; plán 2026-12-09-house-plunder – Úloha 8). Dům uvnitř opevnění, které
 // v boji nemá otvor (zavřené brány, žádná mezera ani průlom), muži nevyplení – střelci skupiny
-// (útočníci s lukem – muži rodu) střílí na dům už během boje: dostanou cíl `Fighter.fireAt` a místo
+// (útočníci s lukem a aspoň jedním šípem – `canShoot`) střílí na dům už během boje: dostanou cíl `Fighter.fireAt` a místo
 // střelby venku před hradbou (`arrowSpot`), jdou tam a na lidi mezitím nestřílí (`battle.ts` –
 // `fightStep`). Doškový dům chytne hned, jak první z nich stojí v dostřelu – bez doby a bez nového
-// čísla; shoří se vším, co v něm je (`building-fire.left`). Opevnění se otevře (průlom, brána) –
+// čísla; zapálení stojí jeden šíp prvního z nich v dostřelu (archery.md – Pravidla 1.2); shoří se
+// vším, co v něm je (`building-fire.left`). Opevnění se otevře (průlom, brána) –
 // `fireAt` zmizí, dům se plení po boji. Jen det-math.
 
 /** Leží `pos` uvnitř obvodu opevnění bojiště, které v boji nemá otvor (`battleWalls` – `openings`)? */
@@ -67,7 +69,7 @@ export function fireInBattle(
     const t = p.attack as BuildingTarget;
     const groups = new Set(s.groups.filter((g) => g.party === p.id).map((g) => g.id));
     const archers = b.fighters.filter(
-      (f) => f.side === 'attack' && f.bow && f.state === 'fight' && groups.has(f.group),
+      (f) => f.side === 'attack' && canShoot(f) && f.state === 'fight' && groups.has(f.group),
     );
     const lit = (s.burns ?? []).some(
       (x) => x.villageId === t.villageId && x.dwellingId === t.dwellingId,
@@ -76,7 +78,9 @@ export function fireInBattle(
       clearFire(b.fighters, t.dwellingId);
       continue;
     }
-    if (archers.some((f) => inBowRange(f.pos, t.pos))) {
+    const shooter = archers.find((f) => inBowRange(f.pos, t.pos));
+    if (shooter) {
+      shooter.quiver = quiverOf(shooter) - 1;
       lightBuilding(s, t, out, houseFood(s, t, ctx), true);
       clearFire(b.fighters, t.dwellingId);
       continue;
@@ -97,14 +101,19 @@ function clearFire(fighters: readonly Fighter[], dwellingId: number): void {
  * Důvod u kurzoru, když k domu `house` vůdce výběru z `from` nedojde a nikdo z výběru nemá luk
  * (groups.md – řádky 60 a 62; plán 2026-12-09-house-plunder – Rozhodnutí plánu 9, Úloha 11): dům leží
  * uvnitř opevnění vsi `forts` a vůdce venku – za hradbou; jinak za vodou. `what` – co se zapaluje
- * (dům, nebo kostel – plán 2026-12-10-church-attack, Úloha 5).
+ * (dům, nebo kostel – plán 2026-12-10-church-attack, Úloha 5). `lack` – luky ve výběru jsou, ale
+ * nikdo nemá šíp: „… a nikdo nemá šípy.“ (archery.md – Rozhodnutí plánu 16).
  */
 export function arrowRefusal(
   forts: readonly BattleFort[],
   from: Pos,
   house: Pos,
   what: 'Dům' | 'Kostel' = 'Dům',
+  lack: ArrowLack = 'luk',
 ): string {
   const walled = forts.some((bf) => withinWalls(bf, house) && !withinWalls(bf, from));
-  return `${what} je za ${walled ? 'hradbou' : 'vodou'} a nikdo nemá luk.`;
+  return `${what} je za ${walled ? 'hradbou' : 'vodou'} a nikdo nemá ${lack}.`;
 }
+
+/** Co výběru chybí k zápalným šípům: luk, nebo šípy (luky má, toulce prázdné). */
+export type ArrowLack = 'luk' | 'šípy';

@@ -20,6 +20,31 @@ export interface FightStrength {
   bowSkill?: number;
   /** Ozbrojený – muž rodu a muž v letech obránce (groups.md, řádek 43); jinak chybí. */
   armed?: true;
+  /** Má luk (`personHasBow`); jinak chybí. */
+  bow?: true;
+  /** Šípy v toulci doma (`personQuiver`), jen s lukem a neplným toulcem; chybí – plný. */
+  quiver?: number;
+}
+
+/**
+ * Má člověk luk (archery.md – Pravidla 6.17)? `Person.hasBow`; do převodu `archery-bows` (plán luku,
+ * Úloha 7) luk má každý muž rodu jako dřív.
+ */
+export function personHasBow(person: Person): boolean {
+  return person.hasBow === true || isLineMan(person);
+}
+
+/** Šípy v toulci člověka (archery.md – Pravidla 1.1): bez luku 0, chybí `Person.quiver` – plný. */
+export function personQuiver(person: Person): number {
+  if (!personHasBow(person)) return 0;
+  return Math.max(0, Math.min(WAR.archery.quiver, person.quiver ?? WAR.archery.quiver));
+}
+
+/** Luk a toulec člověka do dat boje či výpravy – jen co se liší od výchozího (plný toulec). */
+function bowOf(person: Person): Pick<FightStrength, 'bow' | 'quiver'> {
+  if (!personHasBow(person)) return {};
+  const quiver = personQuiver(person);
+  return quiver < WAR.archery.quiver ? { bow: true, quiver } : { bow: true };
 }
 
 /**
@@ -39,11 +64,15 @@ export function fightStrength(
       line: true,
       bowSkill: bowSkillOf(person),
       armed: true,
+      ...bowOf(person),
     };
   }
+  const bow = bowOf(person);
   const age = ageYears(person.bornDay, day);
   const man = person.sex === 'male' && age >= WAR.defenderAges.manFrom && age < AGE.elder;
-  if (man)
-    return { strength: villagerStrength(false, villageHappiness(home)), line: false, armed: true };
-  return { strength: WAR.strength.defenderOther, line: false };
+  if (man) {
+    const strength = villagerStrength(false, villageHappiness(home));
+    return { strength, line: false, armed: true, ...bow };
+  }
+  return { strength: WAR.strength.defenderOther, line: false, ...bow };
 }

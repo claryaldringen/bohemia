@@ -51,6 +51,8 @@ import {
   type CaptivesTaken,
 } from '../../war/captives';
 import { applyHousePlunder, mergeHousePlunders, type HousePlunder } from '../../war/plunder-apply';
+import { personHasBow } from '../../war/fight-strength';
+import { WAR } from '../../war/rules-war';
 import {
   applyMessengerBack,
   applyMessengerCaught,
@@ -84,6 +86,7 @@ import type {
   HerdSpecies,
   HuntResult,
   MarketMailBody,
+  Person,
   PersonRef,
   RefugeePerson,
   ShipmentBody,
@@ -185,6 +188,12 @@ export type VillageEventBody =
       cartIds?: number[];
       deserted?: true;
       plague?: true;
+      /**
+       * Toulce vracených lidí s lukem, kteří nemají plný (id osoby → šípy; archery.md – Pravidla
+       * 6.19; plán luku – Úloha 5a): ves je zapíše (`bringQuivers`), kdo s lukem v mapě není, má
+       * plný. Tažení toulce zatím nevrací (plán luku – Úloha 5b).
+       */
+      quivers?: Record<string, number>;
     }
   /**
    * Šelma napadla muže výjezdu v hustém lese (lord-control.md – Nebezpečí; `applyJourneyCasualty`):
@@ -585,6 +594,24 @@ function returnCarts(
   }
 }
 
+/**
+ * Toulce lidí `coming`, kteří se vracejí z výpravy (`away.kind` `journey`; archery.md – Pravidla
+ * 6.19; mutuje): kdo má luk, dostane šípy z `quivers` (id osoby → šípy), kdo v ní není, plný toulec
+ * (`Person.quiver` zmizí). Na výpravě drží toulec člověk výpravy – ves ho po dobu pryč neměnila.
+ * Jiné nepřítomnosti (tažení – Úloha 5b, útočiště, posel) toulec nemění.
+ */
+function bringQuivers(
+  coming: readonly Person[],
+  quivers: Readonly<Record<string, number>> | undefined,
+): void {
+  for (const p of coming) {
+    if (p.away?.kind !== 'journey' || !personHasBow(p)) continue;
+    const q = quivers?.[String(p.id)];
+    if (q === undefined || q >= WAR.archery.quiver) delete p.quiver;
+    else p.quiver = Math.max(0, q);
+  }
+}
+
 function awayEnds(
   state: VillageState,
   day: number,
@@ -595,6 +622,7 @@ function awayEnds(
   const coming = state.people.filter(
     (p) => p.away?.refId === body.refId && (only === undefined || only.has(p.id)),
   );
+  bringQuivers(coming, body.quivers);
   if (isVillageClosed(state)) {
     const waiting = coming.filter(
       (p) => p.away!.untilDay === undefined && QUARANTINE_AT_AWAY_END.has(p.away!.kind),

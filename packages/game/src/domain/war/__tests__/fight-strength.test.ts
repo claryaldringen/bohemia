@@ -23,8 +23,18 @@ describe('fightStrength', () => {
     const p = person(30, 'male', { line: true, arms: { combat: 60, bow: 40, riding: 0 } });
     const s = fightStrength(HOME, p, SUMMER, null);
     // zkušenost (60 + 40) ÷ 2 = 50 → 1 + 2 × 0,5 = 2
-    expect(s).toEqual({ strength: 2, line: true, bowSkill: 40, armed: true });
+    // luk nese (`bow` – archery.md, Pravidla 1; plán luku, Úloha 5a), toulec plný – `quiver` chybí
+    expect(s).toEqual({ strength: 2, line: true, bowSkill: 40, armed: true, bow: true });
     expect(s.strength).toBe(lineManStrength(p, null));
+  });
+
+  it('luk a toulec z domova – muž rodu s neplným toulcem, vesničan s lukem (Person.hasBow)', () => {
+    const lord = person(30, 'male', { line: true, quiver: 5 });
+    expect(fightStrength(HOME, lord, SUMMER, null)).toMatchObject({ bow: true, quiver: 5 });
+    const bowyer = fightStrength(HOME, person(30, 'male', { hasBow: true }), SUMMER, null);
+    expect(bowyer).toMatchObject({ line: false, bow: true });
+    expect(bowyer.quiver).toBeUndefined();
+    expect(fightStrength(HOME, person(30, 'male'), SUMMER, null).bow).toBeUndefined();
   });
 
   it('vesničan 16–44 let – síla vesničana × štěstí vsi', () => {

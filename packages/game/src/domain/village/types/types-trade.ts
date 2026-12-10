@@ -42,6 +42,12 @@ export type PeopleGood = 'slaves' | 'families' | 'men' | 'women';
 export type ArmsGood = 'swords' | 'mailShirts' | 'helmets';
 
 /**
+ * Luky a šípy v zásobě vsi po kusech (archery.md – Pravidla 6.17; `VillageState.arms`): z kořisti
+ * bojiště, od lukaře a z trhu. Zboží na trhu jsou až úlohou plánu luku 11.
+ */
+export type ArcheryStock = 'bows' | 'arrows';
+
+/**
  * Zboží obchodu (trade.md – Sousedé): jen to, co ves sama má – obilí, maso, sýr, luštěniny (kg),
  * dobytek (kusy – krávy, mladí a vycvičení voli – `CattleGood`), klády (kusy), keramika, železné
  * hřivny, uhlí (kg). Nástroje (`tools`) jsou od 20. 10. 2026 vybavení domácností – od plánu 3

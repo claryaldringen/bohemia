@@ -25,6 +25,7 @@ import type {
 } from './journey-types';
 import { giveCaptives, seizeTaken, type TakenPerson } from './journey-captives';
 import { groupHome, homeOf, isCaptive, memberHomeId, villagePlaceOf } from './journey-homes';
+import { takeLootArms } from './journey-quiver';
 import { addAnimals } from './journey-animals';
 import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
@@ -721,7 +722,8 @@ const mixKg = (m: LootFood): number => foodKgOf(m) + (m.waxKg ?? 0);
 
 /**
  * Kořist hloučku `g`, který došel domů (`finishGroup` – mutuje): uloupené jídlo jeho lidí `living`
- * a vozů (`cartLootKg`) po druzích (podíl `lootFood` podle kg), a je-li stádo s ním, dobytek,
+ * a vozů (`cartLootKg`) po druzích (podíl `lootFood` podle kg), šípy a luky z bojišť (díl `lootArms`
+ * podle počtu živých lidí – `takeLootArms`), a je-li stádo s ním, dobytek,
  * odvedení a zajatci – domovská ves hloučku `villageId` je dostane v `campaign-return` (bez lidí – ty vrací `away-ends`)
  * na další den; nese-li výprava mor, s příznakem.
  */
@@ -748,6 +750,14 @@ export function lootHome(
       mix[k] = mix[k]! - loot[k]!;
     }
     if (share >= 1 - EPS) delete s.lootFood;
+  }
+  // šípy a luky z bojišť (archery.md – Pravidla 5.4) – díl podle živých lidí hloučku
+  const active = s.members.filter((m) => m.status === 'active' && !isCaptive(m)).length;
+  const arms = takeLootArms(s, living.filter((m) => !isCaptive(m)).length, active);
+  if (arms) {
+    loot ??= emptyLoot();
+    if (arms.arrows > 0) loot.arrows = arms.arrows;
+    if (arms.bows > 0) loot.bows = arms.bows;
   }
   const herd = s.herd?.group === g.id ? s.herd : undefined;
   if (herd) {

@@ -179,8 +179,11 @@ describe('po boji', () => {
       ],
       defenders: [defender(1, { x: 5, z: 5 }, { line: true, bow: true, quiver: 9 })],
     });
-    fighter(b, 'a:2').state = 'down';
-    fighter(b, 'd:1').state = 'down';
+    // padlí (zabití) – luk a toulec bere ten, kdo bojiště drží
+    for (const id of ['a:2', 'd:1']) {
+      fighter(b, id).state = 'down';
+      fighter(b, id).killed = true;
+    }
     b.arrows = { '0:0': 5, '1:1': 4 };
     b.outcome = 'attackers';
     const before = arrowTotal(b);
@@ -213,6 +216,19 @@ describe('po boji', () => {
     expect(sweep.side).toBe('defend');
     expect(quiverOf(fighter(b, 'd:1'))).toBe(9);
     expect(quiverOf(fighter(b, 'a:0'))).toBe(3);
+  });
+
+  it('raněný si luk a toulec nechá – vítěz ho nebere (plán luku, Úloha 5a)', () => {
+    const b = battle({
+      attackers: [attacker(0, { x: 0, z: 0 }, { line: true, quiver: 2 })],
+      defenders: [defender(1, { x: 5, z: 5 }, { line: true, bow: true, quiver: 9 })],
+    });
+    fighter(b, 'd:1').state = 'down';
+    b.outcome = 'attackers';
+    const sweep = sweepField(b)!;
+    expect(sweep.bows).toBe(0);
+    expect(fighter(b, 'd:1').bow).toBe(true);
+    expect(quiverOf(fighter(b, 'd:1'))).toBe(9);
   });
 
   it('padlí, utečení a vzdaní si toulec nedoplní', () => {
