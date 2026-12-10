@@ -1701,6 +1701,14 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     `departMarketInPlace` – jen bez pracujícího kováře, i výprava 15. 11. a vyzvednutí zakázky);
     výsledek (`applyMarketResult`) dá `min(koupené nástroje, cartIronKg)` do `crafts.cartIronKg`
     místo do vybavení a vůz dokončí `cartIronDay`.
+  - **Hroty pro lukaře** (`arrowheadTrip`; [archery.md](../design/archery.md) – Hroty, plán luku –
+    Úloha 9): jako kování vozu – `arrowheadsShort` (crafts/arrowheads.ts: hroty, které lukař
+    potřebuje na šípy do potřeby, bez hrotů v dílně `crafts.arrowheads` a na cestě
+    `MarketTrip.arrowheads`), ves bez pracujícího kováře, žádná výprava s nástroji ani zakázka →
+    `wants.tools` = `arrowheadKg` (8 g železa na hrot) u nejbližší vsi s kovářem, platba z
+    přebytku. `villagerTripsDay` nese hroty po kování vozů (`arrowheads` v `departMarketInPlace`),
+    `applyMarketResult` dá celé kusy (`arrowheadsInKg`) do `crafts.arrowheads` místo do vybavení.
+    Bez kováře v okolí se nekupuje nic – lukař dělá jen luky (`no-heads`).
   - **Mince neutrácejí** (Rozhodnutí plánu 4, bod 4; Martin 25. 11. 2026: „Mince utrácí jen
     vojvoda/správce“): `PaymentPool`, `payValues`, `pay`, `buyWith` ani `seedTrip` mince neznají –
     platí se obilím a luštěninami, osivo hřivnami a krávami, i když má ves mincí dost.

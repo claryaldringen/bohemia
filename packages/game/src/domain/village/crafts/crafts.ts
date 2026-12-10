@@ -64,6 +64,13 @@ import { harvestHandsDay } from '../fields/harvest-hands';
 import { lordSowingShare } from '../fields/sowing';
 import { orderTargets } from '../trade/craft-orders';
 import { jewelleryMaterialG } from '../trade/jewellery';
+import {
+  arrowheadBarsKg,
+  arrowheadCharcoalKg,
+  arrowheadManDays,
+  arrowheadStep,
+  arrowheadsWanted,
+} from './arrowheads';
 import { bowyerTargets, workBowyer } from './bowyer';
 import { GOLD } from '../rules/rules-gold';
 import {
@@ -394,7 +401,13 @@ export function shoeingBarsKg(state: Pick<VillageState, 'pens'>, day: number): n
  * (`barsReserveKg`) a zakázka kování k vozům.
  */
 export function smithBarsTargetKg(state: VillageState, day: number): number {
-  return barsReserveKg(state, day) + ironOrderBarsKg(state) + shoeingBarsKg(state, day);
+  return (
+    barsReserveKg(state, day) +
+    ironOrderBarsKg(state) +
+    shoeingBarsKg(state, day) +
+    // hřivny na hroty, které lukař potřebuje (archery.md – Hroty)
+    arrowheadBarsKg(arrowheadsWanted(state, day))
+  );
 }
 
 /**
@@ -428,7 +441,9 @@ function smithRests(
   deficit: IronDeficit,
 ): boolean {
   const rate = smeltRate(smithBellows(state, smithId, day));
-  const work = ironWorkManDays(deficit, labor.skill, rate, smithOreFactor(state, smithId));
+  // hroty pro lukaře (archery.md – Hroty) jsou práce kovárny navíc
+  const heads = arrowheadManDays(arrowheadsWanted(state, day), labor.skill);
+  const work = ironWorkManDays(deficit, labor.skill, rate, smithOreFactor(state, smithId)) + heads;
   return work <= EPSILON || work + EPSILON < labor.craft;
 }
 
@@ -487,7 +502,8 @@ export function smithsCharcoalPerYear(
   const wearPerYear =
     toolNeedKg(state, day) * CRAFT_NEEDS.toolWearPerYear * CRAFT_PRODUCTION.toolCharcoalKgPerKg;
   const missing = ironDeficitCharcoalKg(smithIronDeficit(state, day), smithOreFactor(state));
-  return Math.min(fullTime, wearPerYear + missing);
+  const heads = arrowheadCharcoalKg(arrowheadsWanted(state, day));
+  return Math.min(fullTime, wearPerYear + missing + heads);
 }
 
 /**
@@ -1283,10 +1299,30 @@ function workSmith(
     ? (supply.bellows.get(dwelling.id) ?? null)
     : smithBellows(state, dwelling.id, day);
   const rate = smeltRate(bellows);
-  const deficit = smithIronDeficit(state, day);
   // poptávka uhlí (crafts.md – Rovnováha uhlíř – kovář): totéž bez meze uhlí
-  const want = { forge: 0, refine: 0, smelt: 0 };
+  const want = { heads: 0, forge: 0, refine: 0, smelt: 0 };
   let wantLeft = left;
+  // 0. hroty pro lukaře (archery.md – Hroty): zakázka před nástroji; hřivny na příští kování koní
+  // se na ně nepoužijí (horses.md – Kování)
+  const headsWanted = arrowheadsWanted(state, day);
+  const headsInput = {
+    labor: left,
+    skill,
+    wanted: headsWanted,
+    barsKg: Math.max(0, (stocks.ironBarsKg ?? 0) - shoeingBarsKg(state, day)),
+  };
+  const heads = arrowheadStep({ ...headsInput, charcoalKg: stocks.charcoalKg });
+  const headsWant = arrowheadStep({ ...headsInput, charcoalKg: Infinity });
+  want.heads = headsWant.charcoalKg;
+  wantLeft -= headsWant.labor;
+  if (heads.count > 0) {
+    stocks.arrowheads = (stocks.arrowheads ?? 0) + heads.count;
+    stocks.ironBarsKg = Math.max(0, (stocks.ironBarsKg ?? 0) - arrowheadBarsKg(heads.count));
+    stocks.charcoalKg = Math.max(0, stocks.charcoalKg - heads.charcoalKg);
+    left -= heads.labor;
+  }
+  // chybí-li kovárně něco dál, počítá se už s hřivnami a hroty po této zakázce
+  const deficit = smithIronDeficit(state, day);
   // 1. nástroje z hřiven do vybavení
   const barsBefore = stocks.ironBarsKg ?? 0;
   // hřivny na příští kování koní se na nástroje nekují (horses.md – Kování: rezerva hřiven)
@@ -1346,10 +1382,10 @@ function workSmith(
     stocks.charcoalKg = Math.max(0, stocks.charcoalKg - smelt.charcoalKg);
     workshop.oreKg = Math.max(0, oreKg - smelt.kg * SMELT.oreKgPerKg * oreFactor);
   }
-  const making = forge.labor + refine.labor + smelt.labor;
+  const making = heads.labor + forge.labor + refine.labor + smelt.labor;
   // činnost dne – krok, na který šlo nejvíc práce (napřed kování)
   const steps: [WorkshopActivity, number][] = [
-    ['producing', forge.labor],
+    ['producing', heads.labor + forge.labor],
     ['refining', refine.labor],
     ['smelting', smelt.labor],
     ['digging', oreLabor],
@@ -1372,7 +1408,7 @@ function workSmith(
     producedKg: forge.kg,
     activity,
     fetch,
-    charcoalDemandKg: want.forge + want.refine + want.smelt,
+    charcoalDemandKg: want.heads + want.forge + want.refine + want.smelt,
     ...(smelt.labor > EPSILON
       ? { smelt: { manDays: smelt.labor, bloomKg: smelt.kg, bellows } }
       : {}),

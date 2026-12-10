@@ -550,3 +550,11 @@ export const BOWYER = {
   bowAheadDays: 365,
   reserveQuivers: 1,
 } as const;
+// archery.md – Lukař, Hroty (bod 10; Rozhodnutí plánu 12; čísla z dřívějšího návrhu a z rešerše,
+// oddíl 1): hrot ≈ 8 g železa (`ironG`), kovář jich z hřiven vykove ≈ 20 za člověkoden vyučeného
+// (`perManDay`); hřivny na kg výrobku a uhlí jako u kování nástrojů (`FORGE.barsKgPerKg`
+// 1,2 a `FORGE.charcoalKgPerKg` 2,5 – iron-rates.ts), cenu hrotu na trhu určuje cena nástrojů na kg.
+export const ARROWHEAD = {
+  ironG: 8,
+  perManDay: 20,
+} as const;

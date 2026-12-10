@@ -41,6 +41,7 @@ import {
   type PaymentPool,
 } from '../crafts/craft-buying';
 import { cartOxen, cartsWithOxen, tradeHomeCarts } from '../crafts/carts';
+import { arrowheadKg, arrowheadsInKg, arrowheadsShort } from '../crafts/arrowheads';
 import { cartIronShortKg } from '../crafts/cart-iron';
 import {
   craftTargets,
@@ -822,6 +823,26 @@ function cartIronTrip(t: TripDay): void {
 }
 
 /**
+ * Hroty pro lukaře (kdykoli; archery.md – Hroty, plán luku Úloha 9): lukař potřebuje hroty, které
+ * nemá (`arrowheadsShort` – bez hrotů v dílně a na cestě), ves nemá pracujícího kováře, žádná
+ * výprava vesničanů nástroje neveze a nečeká se na zakázku nástrojů → seznam je chybějící hroty jako
+ * nástroje (8 g železa na hrot, cena nástrojů na kg) u nejbližší vsi okolí s kovářem ze zprávy,
+ * platba z přebytku jako u kování vozů. Výprava je nese jako hroty (`MarketTrip.arrowheads` –
+ * odjezd ve `villagerTripsDay`), doma přibudou do dílny lukaře. Ves bez kováře v okolí nekoupí
+ * nic – lukař dělá jen luky.
+ */
+function arrowheadTrip(t: TripDay): void {
+  const { state, day } = t;
+  const missing = arrowheadsShort(state, day);
+  if (missing <= 0 || ownCraftsmanWorks(state, 'smith')) return;
+  if (onTheWay(state, 'tools', 'villagers') || placedOrder(state, day, 'tools')) return;
+  const village = craftsmanFor(t, 'smith', 'tools');
+  if (!village) return;
+  const bought = buyWith(t, village, 'tools', arrowheadKg(missing));
+  if (bought) addToHaul(t, village, bought);
+}
+
+/**
  * Hřivny pro vlastního kováře 15. 11. (crafts.md – Kovář – houba, hřivny a vybavení; Martin
  * 4. 12. 2026: „Hřivna je polotovar. … Akorát se může rozhodnout, že je pro něj výhodnější nakoupit
  * hřivny od jiného kováře nebo od kupce, než si vyrábět vlastní“): ve vsi pracuje kovář, chybí mu
@@ -939,19 +960,26 @@ export function villagerTripsDay(state: VillageState, day: number, coverage: Cra
   smithBarsTrip(t);
   seedTrip(t, again.includes('seed'));
   cartIronTrip(t);
+  arrowheadTrip(t);
   // nástroje od kováře nesou napřed kování vozů, které na něj čekají (jen bez pracujícího kováře)
   let ironShort = cartIronShortKg(state);
   if (ironShort > EPSILON && ownCraftsmanWorks(state, 'smith')) ironShort = 0;
+  // hroty pro lukaře nesou nástroje po kování, taky jen bez pracujícího kováře
+  let headsShort = ownCraftsmanWorks(state, 'smith') ? 0 : arrowheadsShort(state, day);
   for (const haul of t.hauls.values()) {
     const target = nearbyTarget(state, haul.village.villageId);
     const cartIronKg = Math.max(0, Math.min(haul.wants.tools ?? 0, ironShort));
+    const arrowheads = Math.min(
+      headsShort,
+      arrowheadsInKg(Math.max(0, (haul.wants.tools ?? 0) - cartIronKg)),
+    );
     const sent = target
       ? departMarketInPlace(
           state,
           day,
           { give: haul.give, wants: haul.wants, stayDays: MARKET.minStayDays },
           target,
-          { by: 'villagers', seedKg: haul.seedKg, cartIronKg },
+          { by: 'villagers', seedKg: haul.seedKg, cartIronKg, arrowheads },
         )
       : null;
     if (!sent?.ok) {
@@ -959,6 +987,7 @@ export function villagerTripsDay(state: VillageState, day: number, coverage: Cra
       continue;
     }
     ironShort -= cartIronKg;
+    headsShort -= arrowheads;
     for (const order of haul.orders) order.status = 'open';
   }
   if (t.retry.size > 0) {

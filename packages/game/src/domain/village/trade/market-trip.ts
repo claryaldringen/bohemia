@@ -48,6 +48,7 @@ import {
 } from '../disasters/village-closed';
 import { boatsAway, villageBoats } from '../crafts/boats';
 import { cartOxen, cartsWithOxen, tradeHomeCarts } from '../crafts/carts';
+import { arrowheadKg, arrowheadsInKg } from '../crafts/arrowheads';
 import { ironTripHelpers } from '../crafts/cart-iron';
 import { purchaseTravelers } from '../crafts/craft-buying';
 import { oxenHome } from '../livestock/oxen';
@@ -832,7 +833,8 @@ export function departMarket(
  * k mincím a zlatu v nákladu (`tripJewelleryG`) ubude ve vsi a jede v příjezdu (`jewelleryG`). Den
  * jde parametrem – `lastDay` se nemění.
  * `seedKg` – kolik obilí ze seznamu je osivo (výprava vesničanů za osivem, `MarketTrip.seedKg`),
- * `cartIronKg` – kolik nástrojů ze seznamu je kování k vozům (`MarketTrip.cartIronKg`).
+ * `cartIronKg` – kolik nástrojů ze seznamu je kování k vozům (`MarketTrip.cartIronKg`),
+ * `arrowheads` – kolik kusů hrotů pro lukaře nástroje po kování jsou (`MarketTrip.arrowheads`).
  * Kovář souseda (Rozhodnutí plánu 3, bod 9): `alone` – jde sám bez nosičů a vozů
  * (`planMarketTrip`), `service` – příjezd nese službu, kvůli které jde (`MarketArrival.service`).
  * Partner za hledajícím (Rozhodnutí plánu 3, bod 11): `kin` – za kým jde (`MarketArrival.kin`),
@@ -867,6 +869,7 @@ interface DepartOptions {
   by?: TripBy;
   seedKg?: number;
   cartIronKg?: number;
+  arrowheads?: number;
   alone?: true;
   service?: MarketService;
   kin?: MarketKin;
@@ -898,6 +901,7 @@ function departPlanned(
     by,
     seedKg = 0,
     cartIronKg = 0,
+    arrowheads = 0,
     alone,
     service,
     kin,
@@ -969,6 +973,9 @@ function departPlanned(
     ...(seedKg > 0 && (wants.grain ?? 0) > 0 ? { seedKg: Math.min(seedKg, wants.grain!) } : {}),
     ...(cartIronKg > 0 && (wants.tools ?? 0) > 0
       ? { cartIronKg: Math.min(cartIronKg, wants.tools!) }
+      : {}),
+    ...(arrowheads > 0 && (wants.tools ?? 0) > 0
+      ? { arrowheads: Math.min(arrowheads, arrowheadsInKg(wants.tools! - cartIronKg)) }
       : {}),
   };
   const days = plan.travelDays + order.stayDays + backDays;
@@ -1193,10 +1200,22 @@ export function applyMarketResult(
     const crafts = (state.crafts ??= { charcoalKg: 0, potteryKg: 0 });
     crafts.cartIronKg = (crafts.cartIronKg ?? 0) + cartIronKg;
   }
+  // hroty pro lukaře (archery.md – Hroty): nástroje po kování, pro které výprava jela jako hroty,
+  // jsou hroty v dílně lukaře (celé kusy, 8 g železa na hrot) – ne vybavení domácností
+  const heads = Math.min(
+    trip?.arrowheads ?? 0,
+    arrowheadsInKg(Math.max(0, (result.bought.tools ?? 0) - cartIronKg)),
+  );
+  const headsKg = arrowheadKg(heads);
+  if (heads > 0) {
+    const crafts = (state.crafts ??= { charcoalKg: 0, potteryKg: 0 });
+    crafts.arrowheads = (crafts.arrowheads ?? 0) + heads;
+  }
   for (const goods of [result.bought, result.unsold]) {
     for (const good of TRADE_GOODS) {
       const amount =
-        (goods[good] ?? 0) - (good === 'tools' && goods === result.bought ? cartIronKg : 0);
+        (goods[good] ?? 0) -
+        (good === 'tools' && goods === result.bought ? cartIronKg + headsKg : 0);
       // koně, vozy a lidé jdou po kusech níž
       if (amount > 0 && !isHorseGood(good) && !isCartGood(good) && !isPeopleGood(good)) {
         addGood(state, good, amount, day);

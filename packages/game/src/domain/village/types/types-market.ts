@@ -862,6 +862,13 @@ export interface MarketTrip {
    */
   cartIronKg?: number;
   /**
+   * Kolik kusů hrotů pro lukaře ze seznamu nástrojů je (výprava vesničanů ke kováři jiné vsi –
+   * archery.md – Hroty, plán luku Úloha 9): koupené nástroje po kování k vozům a do této míry
+   * (8 g železa na hrot) nejdou do vybavení, ale do hrotů v dílně lukaře (`CraftStocks.arrowheads`).
+   * Chybí = žádné.
+   */
+  arrowheads?: number;
+  /**
    * Den, od kterého se výprava na rozkaz hráče vrací domů (tlačítko Domů – trade.md, Jak je
    * postavené, Návrat výpravy; `turnMarketTripHome`) – `returnDay` je pak den otočení + cesta zpět
    * stejnou cestou. Chybí = výprava jde, kam ji poslali.

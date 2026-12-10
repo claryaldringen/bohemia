@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VillageEvent } from '../../core/inbox';
 import { advanceVillage } from '../../core/simulate';
 import { cartFleetToday } from '../../crafts/carts';
+import { arrowheadKg, arrowheadsWanted } from '../../crafts/arrowheads';
 import { cartIronDay } from '../../crafts/cart-iron';
 import {
   cartIronBarsKg,
@@ -745,5 +746,55 @@ describe('vesničané na trhu – místo na výpravě (plán 3, závěrečná ko
     const again = stepped(waiting, back);
     const next = marketTrips(again).filter((e) => (e.market!.wants.tools ?? 0) > 0);
     expect(next.map((e) => e.startedDay)).toEqual([back + 1]);
+  });
+});
+
+describe('vesničané na trhu – hroty pro lukaře (archery.md – Hroty; plán luku Úloha 9)', () => {
+  /** Ves bez kováře s dílnou lukaře (lukař muž); nástrojů nad potřebu. */
+  function withBowyer(crafts: ('smith' | 'bowyer')[] = ['smith']): VillageState {
+    const s = villagers(crafts);
+    s.toolEquipmentKg = toolNeedKg(s, NOV15) * 2;
+    const shop = withWorkshop(s, 'bowyer', 720);
+    for (const p of s.people.filter((q) => q.dwellingId === shop.id)) p.sex = 'male';
+    return s;
+  }
+  const day = NOV14 - 20;
+
+  it('bez kováře: výprava pro hroty jako nástroje (8 g na hrot), druhý den znovu ne', () => {
+    const s = withBowyer();
+    const wanted = arrowheadsWanted(s, day);
+    expect(wanted).toBeGreaterThan(0);
+    const first = stepped(s, day);
+    const trips = marketTrips(first);
+    expect(trips).toHaveLength(1);
+    expect(trips[0]!.market!.arrowheads).toBe(wanted);
+    expect(trips[0]!.market!.wants.tools).toBeCloseTo(arrowheadKg(wanted), 9);
+    expect(marketTrips(stepped(first, day + 1))).toHaveLength(1);
+  });
+
+  it('výsledek: koupené nástroje jsou hroty v dílně lukaře, ne vybavení', () => {
+    const after = stepped(withBowyer(), day);
+    const trip = marketTrips(after)[0]!;
+    const wanted = trip.market!.arrowheads!;
+    const equipment = toolEquipmentKg(after);
+    applyMarketResult(after, trip.market!.returnDay, {
+      key: trip.market!.key,
+      sold: { ...trip.give },
+      bought: { tools: arrowheadKg(wanted) },
+      unsold: {},
+      horses: [],
+    });
+    expect(after.crafts!.arrowheads).toBe(wanted);
+    expect(toolEquipmentKg(after)).toBeCloseTo(equipment, 9);
+  });
+
+  it('vlastní pracující kovář, nebo okolí bez kováře, nebo ves bez lukaře – nikam', () => {
+    const own = withBowyer();
+    withWorkshop(own, 'smith', 721);
+    expect(marketTrips(stepped(own, day))).toEqual([]);
+    expect(marketTrips(stepped(withBowyer([]), day))).toEqual([]);
+    const none = villagers(['smith']);
+    none.toolEquipmentKg = toolNeedKg(none, NOV15) * 2;
+    expect(marketTrips(stepped(none, day))).toEqual([]);
   });
 });

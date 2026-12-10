@@ -528,6 +528,14 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     dělat = `no-heads` (pracuje se vsí). V `dayPeople` (`simulate-work-people.ts`) zůstává
     `training` mezi `craftHouseholds` – jeho práce do práce vsi nejde (výcvik luku samotný a
     dovednost `bowSkill` přijde v úloze 10 plánu).
+  - **Hroty** ([archery.md](../design/archery.md) – Hroty, plán luku – Úloha 9; `ARROWHEAD`
+    8 g železa a 20 hrotů na člověkoden, hřivny `FORGE.barsKgPerKg` a uhlí `FORGE.charcoalKgPerKg`
+    jako kování nástrojů; crafts/arrowheads.ts): `arrowheadsWanted` = šípy, které lukař potřebuje
+    (`bowyerTargets`), bez hrotů v dílně. **Kovář** vlastní vsi je kove v `workSmith` jako krok 0 před
+    nástroji (`arrowheadStep` – nejvýš potřeba, práce, hřivny bez rezervy na kování koní a uhlí;
+    do `crafts.arrowheads`); hřivny na ně drží `smithBarsTargetKg`, s hroty k ukování kovář
+    neodpočívá (`smithRests`) a uhlí na ně počítá poptávka uhlí i `smithsCharcoalPerYear`. **Ves bez
+    kováře** je kupuje výpravou vesničanů (village-trade.md – Hroty pro lukaře).
   - **Pohled a kronika:** `WorkshopSummary.bowyer` (`BowyerSummary` – co ves ještě chce, zásoba
     luků a šípů, hroty), trvalý stav `bowyer-no-heads` („Lukař čeká na hroty“), zpráva o vsi
     (`REPORT_CRAFTS`) zná lukaře. Web zatím jen názvy a dočasné ikony a model jako tesař (ikony
