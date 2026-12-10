@@ -678,4 +678,15 @@ describe('zajatci ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 
     const scene = sceneJourneysOf({ own: [own], visitors: [], cell: HOME, villageId: 'v1' });
     expect(scene.map((j) => j.journeyId)).toEqual([sceneJourneyKey(own.journeyId, 0)]);
   });
+  it('hlouček v kostele (plán 2026-12-10-church-attack – Úloha 10) – ve scéně není', () => {
+    const own = view();
+    const party = own.parties[0]!;
+    party.groups.push({
+      ...structuredClone(party.groups[0]!),
+      id: 1,
+      church: { villageId: 'v1', churchId: 50 },
+    });
+    const scene = sceneJourneysOf({ own: [own], visitors: [], cell: HOME, villageId: 'v1' });
+    expect(scene.map((j) => j.journeyId)).toEqual([sceneJourneyKey(own.journeyId, 0)]);
+  });
 });

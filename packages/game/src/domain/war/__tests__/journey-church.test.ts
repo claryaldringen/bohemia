@@ -175,6 +175,7 @@ describe('zápalné šípy na střechu kostela (Rozhodnutí plánu 3)', () => {
         left: { waxKg: 0, wineL: 0 },
         litDay: fire!.day - 1,
         arrows: true,
+        at: { cell: CELL, door: T.pos, roof: NAVE },
       },
     ]);
     // střelec stojí v dostřelu od středu lodi

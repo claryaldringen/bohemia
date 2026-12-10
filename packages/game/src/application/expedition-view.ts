@@ -40,6 +40,7 @@ import { headsIn, herdOf } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { arrowsAt } from '../domain/war/journey-arrows';
 import { buildingBurnAt } from '../domain/war/journey-burn';
+import { churchWorkAt, type ChurchAttackWork } from '../domain/war/journey-church';
 import { plunderingAt } from '../domain/war/journey-plunder';
 import { journeyWrecks, seenWithWrecks } from '../domain/war/journey-site';
 import { foodDaysLeft } from '../domain/war/journey-food';
@@ -137,11 +138,22 @@ export interface PartyView {
      */
     arrows?: { house: Pos; archers: number };
     /**
+     * Muži hloučku u napadeného kostela (`churchWorkAt` – dveře, žebřík, zápalné šípy; plán
+     * 2026-12-10-church-attack, Úloha 10): scéna kreslí práci; jinak chybí.
+     */
+    churchWork?: ChurchAttackWork;
+    /**
      * Hlouček je ukrytý v lese (`JourneyGroup.inside` – groups.md, řádky 44–45; Úloha 10 plánu
      * 2026-12-08-captives-forest-herds): id lesa (`ExpeditionView.forests`); scéna ho nekreslí.
      * Chybí – není v lese.
      */
     forest?: number;
+    /**
+     * Hlouček je v kostele vlastní vsi (`JourneyGroup.inside` – groups.md, řádek 55; plán
+     * 2026-12-10-church-attack, Úloha 10): ves a kostel (`ExpeditionView.churches`); scéna ho
+     * nekreslí. Chybí – není v kostele.
+     */
+    church?: { villageId: string; churchId: number };
     /**
      * Kusy dobytka hloučku (`JourneyAnimal` – id a druh; plán 2026-12-08-captives-forest-herds,
      * Úloha 15): scéna je kreslí po kusech v šiku za hloučkem (`herdFormation`), klik vybere kus.
@@ -255,6 +267,21 @@ export interface ExpeditionView {
    * za hloučkem uvnitř. Chybí – nikdo v lese není.
    */
   forests?: ForestView[];
+  /**
+   * Kostely, ve kterých jsou lidé výpravy (groups.md, řádek 55; plán 2026-12-10-church-attack –
+   * Úloha 10) – vidí je jen jejich hráč: mapa, ves a kostel, dveře (kde stojí číslo) a živí lidé
+   * uvnitř. Chybí – nikdo v kostele není.
+   */
+  churches?: ChurchShelterView[];
+}
+
+/** Kostel s lidmi výpravy uvnitř (`ExpeditionView.churches`). */
+export interface ChurchShelterView {
+  cell: GridCell;
+  villageId: string;
+  churchId: number;
+  door: Pos;
+  people: number;
 }
 
 /** Les s ukrytými lidmi výpravy (`ExpeditionView.forests`). */
@@ -428,6 +455,7 @@ export async function expeditionViewsFor(
       caravanRaids: caravanRaidViews(state),
       ...herdView(state),
       ...forestViews(state),
+      ...churchViews(state),
     });
   }
   return views;
@@ -460,6 +488,33 @@ export function forestViews(state: JourneyState): { forests?: ForestView[] } {
     }
   }
   return forests.size > 0 ? { forests: [...forests.values()] } : {};
+}
+
+/**
+ * Kostely s lidmi výpravy (`ExpeditionView.churches`) v pořadí hloučků; dveře prvního hloučku,
+ * počet živých lidí všech hloučků v témže kostele. Kostel bez živých – nic.
+ */
+export function churchViews(state: JourneyState): { churches?: ChurchShelterView[] } {
+  const churches = new Map<string, ChurchShelterView>();
+  for (const g of state.groups) {
+    const inside = g.inside;
+    if (inside?.kind !== 'church') continue;
+    const people = state.members.filter((m) => m.group === g.id && m.status === 'active').length;
+    if (people === 0) continue;
+    const key = `${inside.villageId}:${inside.churchId}`;
+    const known = churches.get(key);
+    if (known) known.people += people;
+    else {
+      churches.set(key, {
+        cell: { ...g.cell },
+        villageId: inside.villageId,
+        churchId: inside.churchId,
+        door: { ...inside.door },
+        people,
+      });
+    }
+  }
+  return churches.size > 0 ? { churches: [...churches.values()] } : {};
 }
 
 /**
@@ -658,6 +713,7 @@ function partyView(
       const lighting = buildingBurnAt(state, g);
       const plundering = plunderingAt(state, g);
       const arrows = arrowsAt(state, g);
+      const churchWork = churchWorkAt(state, g);
       return {
         id: g.id,
         cell: { ...g.cell },
@@ -670,7 +726,11 @@ function partyView(
         ...(lighting ? { lighting } : {}),
         ...(plundering ? { plundering } : {}),
         ...(arrows ? { arrows } : {}),
+        ...(churchWork ? { churchWork } : {}),
         ...(g.inside?.kind === 'forest' ? { forest: g.inside.forestId } : {}),
+        ...(g.inside?.kind === 'church'
+          ? { church: { villageId: g.inside.villageId, churchId: g.inside.churchId } }
+          : {}),
         ...animalsView(state, g.id),
       };
     }),

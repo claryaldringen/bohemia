@@ -95,6 +95,29 @@ describe('kostely v pohledu vsi', () => {
     expect(sceneChurches(done)[0]).toMatchObject({ decorated: true, progress: { decor: 1 } });
   });
 
+  it('vyhořelý kostel (plán 2026-12-10-church-attack – Úloha 10): roofBurned ve scéně i v panelu', () => {
+    const church = {
+      id: 40,
+      type: 'rotunda',
+      dims: site.dims,
+      position,
+      finishedDay: 5,
+      priestId: 9,
+    };
+    const whole = village({ churches: [church] });
+    expect(sceneChurches(whole)[0]!.roofBurned).toBeUndefined();
+    expect(churchesOf(whole).churches![0]!.roofBurned).toBeUndefined();
+    const burned = village({ churches: [{ ...church, roofBurnedDay: 30 }] });
+    expect(sceneChurches(burned)[0]).toMatchObject({ built: true, roofBurned: true });
+    expect(churchesOf(burned).churches![0]).toMatchObject({ built: true, roofBurned: true });
+    // vyhořel během výzdoby – kreslí se podle staveniště, i tak bez střechy
+    const decor = village({
+      constructions: [construction],
+      churches: [{ ...church, roofBurnedDay: 30 }],
+    });
+    expect(sceneChurches(decor)[0]!.roofBurned).toBe(true);
+  });
+
   it('nabídka kostelů je prázdná, dokud rod nepřijal křesťanství, po křtu je vidět', () => {
     expect(churchBuildChoices(village({ faith: undefined }))).toEqual([]);
     expect(churchBuildChoices(village({ faith: {} }))).toEqual([]);

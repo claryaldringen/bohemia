@@ -220,6 +220,69 @@ describe('expeditionVisitorsOn', () => {
     expect(mine.map((v) => v.partyId)).not.toContain(0);
   });
 
+  it('hlouček v kostele (plán 2026-12-10-church-attack – Úloha 10) nevidí nikdo – hostitel ani hráč', async () => {
+    const w = await twoParties();
+    patch(w.journeys, w.id, (s) => {
+      s.groups[0]!.inside = {
+        kind: 'church',
+        villageId: w.hostId,
+        churchId: 50,
+        door: { x: 40, z: 0 },
+        enteredTick: 0,
+      };
+    });
+    expect(await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId })).toEqual([]);
+    const mine = await expeditionVisitorsOn(w.deps, { playerId: 'pa', villageId: w.hostId });
+    expect(mine.map((v) => v.partyId)).not.toContain(0);
+  });
+
+  it('útok na kostel (Úloha 10): hostitel vidí muže u dveří a hořící střechu do dne po zapálení', async () => {
+    const w = await twoParties();
+    const cell = { x: 1, y: 0 };
+    const door = { x: 45, z: 0 };
+    const roof = { x: 60, z: 0 };
+    patch(w.journeys, w.id, (s) => {
+      s.parties[0]!.attack = {
+        kind: 'church',
+        villageId: w.hostId,
+        churchId: 50,
+        houseId: 'h2',
+        cell,
+        pos: door,
+        roof,
+        way: 'door',
+        raided: true,
+      };
+      s.churches = [{ villageId: w.hostId, churchId: 50, doorManHours: 1 }];
+    });
+    const work = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    expect(work[0]!.groups).toEqual([
+      { id: 0, pos: { x: 40, z: 0 }, goal: null, churchWork: { kind: 'door', at: door, roof } },
+    ]);
+    expect(work[0]!.wrecks).toBeUndefined();
+    let day = 0;
+    patch(w.journeys, w.id, (s) => {
+      day = s.day;
+      delete s.parties[0]!.attack;
+      s.churches = [
+        {
+          villageId: w.hostId,
+          churchId: 50,
+          litDay: s.day,
+          arrows: true,
+          at: { cell, door, roof },
+        },
+      ];
+    });
+    const lit = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    expect(lit[0]!.wrecks).toEqual({ bridges: [], burning: [], churches: [{ id: 50, day }] });
+    patch(w.journeys, w.id, (s) => {
+      s.churches![0]!.litDay = s.day - 2;
+    });
+    const later = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    expect(later[0]!.wrecks).toBeUndefined();
+  });
+
   it('cizí stádo bez pasáka v dohledu – kusy po druzích bez lidí (Úloha 15 plánu 2026-12-08)', async () => {
     const w = await twoParties();
     patch(w.journeys, w.id, (s) => {

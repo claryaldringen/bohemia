@@ -5,6 +5,7 @@ import {
   churchCapacity,
   churchCoverage,
   churchProgress,
+  churchRoofed,
   churchTypesFor,
   churchWorkProgress,
   churchyardGraves,
@@ -47,6 +48,11 @@ export interface SceneChurch {
   priestId?: number;
   /** Obsazené hroby na hřbitůvku (kreslí se jako mohyly s křížem). */
   graves: number;
+  /**
+   * Střecha vyhořela (`Church.roofBurnedDay` – zapálil ji nepřítel; plán 2026-12-10-church-attack,
+   * Úloha 10): stojí jen zdi, kostel neslouží. Chybí – střecha je.
+   */
+  roofBurned?: true;
   /** Staveniště: pec, vápenná jáma a písník; po dostavění chybí. */
   site?: SceneChurchSite;
 }
@@ -87,7 +93,13 @@ export function sceneChurchOf(church: Church): SceneChurch {
     priest: church.priestId !== undefined,
     ...(church.priestId !== undefined ? { priestId: church.priestId } : {}),
     graves: church.graves?.length ?? 0,
+    ...roofBurnedOf(church),
   };
+}
+
+/** Vyhořelá střecha (`roofBurnedDay`) pro scénu a panel; se střechou nic. */
+function roofBurnedOf(church: Pick<Church, 'roofBurnedDay'>): { roofBurned?: true } {
+  return churchRoofed(church) ? {} : { roofBurned: true };
 }
 
 /** Staveniště kostela pro scénu – postup z hotové práce (`churchProgress`). */
@@ -157,6 +169,7 @@ export function sceneChurches(
         priest: done.priestId !== undefined,
         ...(done.priestId !== undefined ? { priestId: done.priestId } : {}),
         graves: done.graves?.length ?? 0,
+        ...roofBurnedOf(done),
       };
     }),
   ];
@@ -187,6 +200,8 @@ export interface VillageChurch {
   graves: { used: number; total: number };
   /** Kněz kostela – je (true), nebo na cestě / chybí (false); jen dostavěný kostel. */
   priest?: boolean;
+  /** Střecha vyhořela – kostel neslouží (`roofBurnedDay`); chybí – střecha je. */
+  roofBurned?: true;
 }
 
 /** Kostely a staveniště kostelů pro panel výběru; ves bez kostela bez údaje. */
@@ -223,6 +238,7 @@ export function churchesOf(state: VillageState): { churches?: VillageChurch[] } 
       coverage: Math.round(churchCoverage(state).coverage * 100) / 100,
       graves: { used: church?.graves?.length ?? 0, total: churchyardGraves(type, dims) },
       ...(church ? { priest: church.priestId !== undefined } : {}),
+      ...(church ? roofBurnedOf(church) : {}),
     };
   });
   return { churches };

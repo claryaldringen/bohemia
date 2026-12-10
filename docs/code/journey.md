@@ -706,6 +706,20 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   `villageId` (domovská ves vlastní skupiny, cizí null), jméno vůdce (`partyLeader`) a rodu, takt,
   hloučky na této mapě (cíl jen u vlastní skupiny) a jejich lidé (vojvoda, kůň, vedený kůň, žena,
   dítě; `personId` jen u vlastní skupiny, cizí null).
+- **Kostel v pohledu** (plán 2026-12-10-church-attack – Úloha 10): lidé v kostele vlastní vsi jsou
+  jen v pohledu jejich hráče – `ExpeditionView.churches` (`churchViews`: mapa, ves, kostel, dveře
+  prvního hloučku a počet živých lidí všech hloučků v témže kostele) a `PartyView.groups[].church`
+  (ves a kostel; web je ve scéně nekreslí – `sceneJourneysOf`, jako hlouček v lese). Hlouček
+  v kostele nevidí nikdo (`expeditionVisitorsOn` vynechá každý hlouček s `inside`). Práce u
+  napadeného kostela – `groups[].churchWork` v obou pohledech (`churchWorkAt` v `journey-church.ts`,
+  jako `buildingBurnAt`): `door` – hlouček se schopným mužem u zavřených dveří, na kterých se pracuje
+  (`doorManHours`, ještě ne `doorBroken`); `ladder` – nosič žebříku (`ladder.groupId`) s fází
+  `fetch` / `make` (`at` okraj lesa), `carry` (`at` dveře) a v den zapálení `up` (nosič stojí
+  u dveří do `WAR.burn.reachM` – žebřík u zdi a muž na střeše); `arrows` – v den zapálení hlouček
+  se střelci v dostřelu od středu lodi (`archers`). Vždy i `roof` (střed lodi). Den zapálení čte
+  pohled ze záznamu `JourneyChurch` (`litDay` a místo kostela `at` – `lightChurch` ho zapíše), takže
+  šípy a žebřík jsou vidět i po konci útoku. `journeyWrecks` vrací i `churches` (id a den zapálení,
+  do dne po zapálení) – hostitel uvidí hořící střechu dřív, než ves dostane `church-fire`.
 
 ## Objevování (Úloha 6 – `domain/war/seen.ts`)
 
@@ -2328,7 +2342,8 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
 - **Zápalné šípy** (Rozhodnutí plánu 3) – po plenění (a hned, nedojdou-li ke dveřím – kostel za
   vodou) `arrowStep` nad středem lodi (`{ cell, pos: roof }`): hloučky se střelcem jdou na místo
   střelby (`arrowSpot`), první střelec v dostřelu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`)
-  střechu hned zapálí (`lightChurch` – `litDay`, `arrows`); šindel bez doby práce (Martin 9. 12.
+  střechu hned zapálí (`lightChurch` – `litDay`, `arrows`, místo kostela `at` pro pohled – Rozkazy
+  a pohled); šindel bez doby práce (Martin 9. 12.
   2026). Ves dostane `church-fire` na následující den s `left` – po plenění to, co nepobrali
   (obvykle nic), nevypleněný kostel celé zásoby `churchStock` dne zapálení; útok skončí.
 - **Žebřík z lesa** (`ladderStep` – `journey-church-ladder.ts`; Rozhodnutí plánu 3, Úloha 5) – bez

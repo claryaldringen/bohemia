@@ -604,6 +604,13 @@ export interface JourneyChurch {
   left?: ChurchStock;
   litDay?: number;
   arrows?: true;
+  /**
+   * Kde kostel stojí (mapa, dveře a střed hlavní lodi – `ChurchTarget`), zapsáno v taktu zapálení:
+   * pohled ho dává scéně do dne po zapálení (`churchWorkAt` – šípy a žebřík u zdi; plán
+   * 2026-12-10-church-attack, Úloha 10), i když útok mezitím skončil. Chybí – nezapálený, nebo
+   * starší bod.
+   */
+  at?: { cell: GridCell; door: Pos; roof: Pos };
   ladder?: JourneyLadder;
   defenders?: PartyTarget[];
   beaten?: PartyTarget[];

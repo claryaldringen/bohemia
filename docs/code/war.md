@@ -1899,7 +1899,9 @@ co se stalo, a pošle to do schránek vsí na **následující den** (rozhodnut�
 - **Kronika obou rodů**: napadená ves z `applyRaidResult`, ves shromaždiště událostí `chronicle`
   se stejným zápisem (`raidChronicle`). Jména vsí `CampaignVillage.name` a `CampaignState.ambush`
   plnilo zrušené vyslání tažení; text `raidText` v `village-view-chronicle.ts`
-  („Nájezd Bořivoje z vsi Lhota na ves Kněžice bez opovědi: padli 3, …“).
+  („Nájezd Bořivoje z vsi Lhota na ves Kněžice bez opovědi: padli 3, …“); kořist po položkách
+  (`lootItems`) – obilí, luštěniny, maso, sýr, víno (`wineL`, l) a vosk ze svíček kostela (`waxKg`,
+  kg; plán 2026-12-10-church-attack – Úloha 10) a dobytek.
 - **Kořist s vojskem**: `CampaignLoot.detail` (rozpis), `people` (snímky odvedených ke dni nájezdu),
   `foodKg`/`herd` součty (stádo zpomalí návrat); odvedení i v `captives`.
 - **`campaign-return`** (`finish` – každé domovské vsi mužů, kořist a odvedení jen vsi

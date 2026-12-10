@@ -2,7 +2,7 @@ import { churchRoofed } from '../village/buildings/church-roof';
 import { churchStock, type ChurchStock } from '../village/core/church-stores';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
-import { arrowStep } from './journey-arrows';
+import { archersOf, arrowStep, inBowRange } from './journey-arrows';
 import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
 import { approach, endAttack, mannedGroups, openDoorFight } from './journey-fight';
@@ -15,11 +15,14 @@ import type {
   ChurchTarget,
   JourneyChurch,
   JourneyGroup,
+  JourneyLadder,
   JourneyParty,
   JourneyState,
   PartyPresence,
   PartyTarget,
 } from './journey-types';
+import type { Pos } from './march-grid';
+import { dist2 } from './orders';
 import { WAR } from './rules-war';
 import { hoursPerTick } from './ticks';
 
@@ -270,7 +273,8 @@ export function plunderChurch(
 
 /**
  * Střecha kostela cíle `t` chytla (`how` – zápalné šípy, nebo muž po žebříku z lesa): záznam
- * `churches` dostane `litDay` (den výpravy; šípy navíc `arrows`, žebřík zůstane v `ladder`) a ves
+ * `churches` dostane `litDay` (den výpravy; šípy navíc `arrows`, žebřík zůstane v `ladder`; místo
+ * kostela `at` pro pohled – `churchWorkAt`) a ves
  * `church-fire` na následující den s `left` – svíčky a víno, které v kostele zůstaly (po plenění to,
  * co nepobrali; nevypleněný kostel celé zásoby), shoří se střechou. Skupiny jiných výprav v kostele
  * (`inside` – Úloha 7) se zapíší do `defenders` a každá jejich výprava dostane jednou záměr
@@ -288,6 +292,7 @@ export function lightChurch(
   markChurch(s, t, {
     litDay: s.day,
     ...(how === 'arrows' ? { arrows: true as const } : {}),
+    at: { cell: { ...t.cell }, door: { ...t.pos }, roof: { ...t.roof } },
     ...(inside.length > 0 ? { defenders: inside.map((d) => ({ ...d })) } : {}),
   });
   out.events.push({
@@ -320,6 +325,58 @@ export function markChurch(
   const job = churchOf(s, t);
   if (job) Object.assign(job, fields);
   else (s.churches ??= []).push({ villageId: t.villageId, churchId: t.churchId, ...fields });
+}
+
+/**
+ * Co muži hloučku u napadeného kostela dělají (pohled pro scénu – plán 2026-12-10-church-attack,
+ * Úloha 10; `at` – místo práce, `roof` – střed hlavní lodi): `door` – vyrážejí zavřené dveře (`at`
+ * dveře); `ladder` – nosič žebříku jde k lesu (`fetch`) a vyrábí ho u něj (`make`; `at` okraj lesa),
+ * nese ho ke zdi (`carry`) a dnes po něm zapálil střechu (`up` – žebřík u zdi a muž na střeše; `at`
+ * dveře, scéna opře žebřík o zeď nejblíž nosiči); `arrows` – střelci (`archers`) dnes zapálili
+ * střechu zápalnými šípy (`at` střed lodi).
+ */
+export type ChurchAttackWork =
+  | { kind: 'door'; at: Pos; roof: Pos }
+  | { kind: 'ladder'; phase: JourneyLadder['phase'] | 'up'; at: Pos; roof: Pos }
+  | { kind: 'arrows'; at: Pos; roof: Pos; archers: number };
+
+/**
+ * Práce hloučku `g` u kostela (jako `buildingBurnAt` u domu; hra nic nepočítá, jen čte stav výpravy):
+ * v den zapálení (`JourneyChurch.litDay` se zapsaným místem `at` – i po konci útoku) šípy, stojí-li
+ * hlouček se střelci (`archersOf`) v dostřelu od středu lodi (`inBowRange`), a žebřík u zdi, stojí-li
+ * nosič (`ladder.groupId`) u dveří do `WAR.burn.reachM`. Před zapálením podle útoku skupiny na kostel
+ * (`raided`): nosič žebříku se schopným mužem (`plunderersIn`) na mapě kostela – fáze žebříku; hlouček
+ * se schopným mužem u zavřených dveří, na kterých se pracuje (`doorManHours`, ještě ne `doorBroken`
+ * – pak boj u dveří) – dveře. Jinak null.
+ */
+export function churchWorkAt(s: JourneyState, g: JourneyGroup): ChurchAttackWork | null {
+  const reach2 = WAR.burn.reachM * WAR.burn.reachM;
+  for (const c of s.churches ?? []) {
+    const at = c.at;
+    if (c.litDay !== s.day || !at || !sameCell(at.cell, g.cell)) continue;
+    const roof = { ...at.roof };
+    if (c.arrows) {
+      const archers = inBowRange(g.pos, at.roof) ? archersOf(s, new Set([g.id])).length : 0;
+      if (archers > 0) return { kind: 'arrows', at: { ...at.roof }, roof, archers };
+    } else if (c.ladder?.groupId === g.id && dist2(g.pos, at.door) <= reach2) {
+      return { kind: 'ladder', phase: 'up', at: { ...at.door }, roof };
+    }
+  }
+  const t = s.parties.find((p) => p.id === g.party)?.attack;
+  if (t?.kind !== 'church' || !t.raided || !sameCell(g.cell, t.cell)) return null;
+  const job = churchOf(s, t);
+  if (job === undefined || job.litDay !== undefined) return null;
+  if (plunderersIn(s, [g.id]).length === 0) return null;
+  const roof = { ...t.roof };
+  const ladder = job.ladder;
+  if (ladder?.groupId === g.id) {
+    const at = ladder.phase === 'carry' ? t.pos : ladder.forest;
+    return { kind: 'ladder', phase: ladder.phase, at: { x: at.x, z: at.z }, roof };
+  }
+  if (job.doorManHours === undefined || job.doorBroken || !atSite(g, t, WAR.burn.reachM)) {
+    return null;
+  }
+  return { kind: 'door', at: { x: t.pos.x, z: t.pos.z }, roof };
 }
 
 /** Svíčky a víno kostela cíle `t` v den výpravy (`churchStock`). */

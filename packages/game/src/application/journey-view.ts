@@ -5,6 +5,7 @@ import { sameCell } from '../domain/village/people/world-grid';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { arrowsAt } from '../domain/war/journey-arrows';
 import { buildingBurnAt } from '../domain/war/journey-burn';
+import { churchWorkAt, type ChurchAttackWork } from '../domain/war/journey-church';
 import { plunderingAt } from '../domain/war/journey-plunder';
 import { journeyWrecks, type JourneyWrecks } from '../domain/war/journey-site';
 import { herdOf } from '../domain/war/journey-animals';
@@ -228,6 +229,12 @@ export interface ExpeditionVisitor {
      */
     arrows?: { house: Pos; archers: number };
     /**
+     * Muži hloučku u napadeného kostela (`churchWorkAt` – i cizí skupina: hráč vidí, jak mu vyrážejí
+     * dveře, nesou žebřík či střílejí na střechu; plán 2026-12-10-church-attack, Úloha 10); jinak
+     * chybí.
+     */
+    churchWork?: ChurchAttackWork;
+    /**
      * Kusy dobytka hloučku – druh každého kusu (plán 2026-12-08-captives-forest-herds, Úloha 15):
      * scéna je kreslí v šiku za hloučkem, i cizí stádo bez pasáka (hráč k němu pošle člověka –
      * groups.md, řádky 49 a 54). Bez kusů chybí.
@@ -253,7 +260,7 @@ export interface ExpeditionVisitor {
   }[];
   /**
    * Co výprava ve vsi hráče zničila a ves se to dozví až další herní den (`journeyWrecks`; groups.md
-   * – 31–35): přeseknuté mosty a hořící obydlí – scéna je ukáže hned. Výprava, která něco zničila,
+   * – 31–35): přeseknuté mosty, hořící obydlí a kostely se zapálenou střechou – scéna je ukáže hned. Výprava, která něco zničila,
    * je ve výsledku i mimo dohled – pak bez hloučků a lidí. Jinak chybí.
    */
   wrecks?: JourneyWrecks;
@@ -403,14 +410,18 @@ async function visitorsOf(
     const mine = state.playerId === playerId;
     const house = await deps.houses.byId(state.houseId);
     const found = villageId === undefined ? null : journeyWrecks(state, villageId);
-    const wrecks = found && found.bridges.length + found.burning.length > 0 ? found : null;
+    const wrecks =
+      found && found.bridges.length + found.burning.length + (found.churches?.length ?? 0) > 0
+        ? found
+        : null;
     const before = visitors.length;
     for (const party of state.parties) {
       // boj na této mapě, ve kterém jsou lidé hráče a skupina v něm bojuje – ze strany lidí hráče
       const seat = fightSeat(state, party);
       const fought = seat ? sides.get(`${seat.journeyId}:${seat.fightId}`) : undefined;
       const fight = fought ? warSceneBattleOf(fought.battle, fought.day, fought.side) : null;
-      // hlouček v domě nevidí nikdo – ani hráč, ukáže ho panel domu (groups.md, řádky 41–45)
+      // hlouček v domě, v lese či v kostele nevidí nikdo – ani hráč, ukáže ho panel domu, odznak lesa
+      // a panel kostela (groups.md, řádky 41–45 a 55)
       const seen = state.groups.filter(
         (g) =>
           g.party === party.id &&
@@ -438,6 +449,7 @@ async function visitorsOf(
           const lighting = buildingBurnAt(state, g);
           const plundering = plunderingAt(state, g);
           const arrows = arrowsAt(state, g);
+          const churchWork = churchWorkAt(state, g);
           const animals = herdOf(state, g.id).map((a) => a.species);
           return {
             id: g.id,
@@ -449,6 +461,7 @@ async function visitorsOf(
             ...(lighting ? { lighting } : {}),
             ...(plundering ? { plundering } : {}),
             ...(arrows ? { arrows } : {}),
+            ...(churchWork ? { churchWork } : {}),
             ...(animals.length > 0 ? { animals } : {}),
           };
         }),

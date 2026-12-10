@@ -1319,6 +1319,9 @@ function lootItems(loot: RaidLoot): string[] {
   const items = food
     .filter(([kg]) => Math.round(kg) > 0)
     .map(([kg, what]) => `${formatInteger(kg)} kg ${what}`);
+  // víno z domů a sklepů, svíčky z kostela (plán 2026-12-10-church-attack – Úloha 10)
+  if (Math.round(loot.wineL ?? 0) > 0) items.push(`${formatInteger(loot.wineL ?? 0)} l vína`);
+  if (Math.round(loot.waxKg ?? 0) > 0) items.push(`${formatInteger(loot.waxKg ?? 0)} kg vosku`);
   for (const species of ['sheep', 'goat', 'pig', 'cow'] as const) {
     const animals = formatAnimals({ [species]: loot.livestock[species] });
     if (animals !== '') items.push(animals);

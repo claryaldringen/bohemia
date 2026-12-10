@@ -16,6 +16,7 @@ import {
   KNEZICE,
   knezice,
   lootOf,
+  NAVE,
   ofKind,
   party,
   presence,
@@ -116,6 +117,7 @@ describe('lidé v kostele, útok na střechu – rovnou zapálit, svíčky a ví
         churchId: 50,
         litDay: fire!.day - 1,
         arrows: true,
+        at: { cell: CELL, door: DOOR, roof: NAVE },
         defenders: [party('j2'), party('j3', 4)],
       },
     ]);

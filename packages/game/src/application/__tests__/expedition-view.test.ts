@@ -658,3 +658,72 @@ describe('obránci mostu v pohledu (plán 2026-12-10-bridge-defence – Úloha 4
     });
   });
 });
+
+describe('lidé v kostele a útok na kostel v pohledu (plán 2026-12-10-church-attack – Úloha 10)', () => {
+  const door = { x: 12, z: 3 };
+  const inChurch = {
+    kind: 'church' as const,
+    villageId: 'lhota',
+    churchId: 50,
+    door,
+    enteredTick: 0,
+  };
+
+  it('kostel s lidmi hráče – ves, kostel, dveře a počet živých; hlouček nese kostel', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1), person(2), person(3)]);
+    const g = state.groups[0]!;
+    // druhý hlouček (muž 3) stojí venku
+    state.groups.push({ ...structuredClone(g), id: 7 });
+    state.members[2]!.group = 7;
+    state.groups[0]!.inside = { ...inChurch };
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.churches).toEqual([
+      { cell: { ...g.cell }, villageId: 'lhota', churchId: 50, door, people: 2 },
+    ]);
+    const groups = view!.parties[0]!.groups;
+    expect(groups.find((x) => x.id === g.id)!.church).toEqual({ villageId: 'lhota', churchId: 50 });
+    expect(groups.find((x) => x.id === 7)!.church).toBeUndefined();
+    // cizí hráč výpravu (ani kostel s lidmi) v pohledu nemá
+    expect(await expeditionViewsFor(deps(journeys), { playerId: 'pb' })).toEqual([]);
+  });
+
+  it('nikdo v kostele (padlí se nepočítají) – churches chybí', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1)]);
+    state.groups[0]!.inside = { ...inChurch };
+    state.members[0]!.status = 'fallen';
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.churches).toBeUndefined();
+  });
+
+  it('muži u zavřených dveří cizího kostela – práce na dveřích (`churchWorkAt`)', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1), person(2)]);
+    const g = state.groups[0]!;
+    const cell = { x: 1, y: 0 };
+    g.cell = cell;
+    g.pos = { x: door.x - 2, z: door.z };
+    state.parties[0]!.attack = {
+      kind: 'church',
+      villageId: 'knezice',
+      churchId: 50,
+      houseId: 'h2',
+      cell,
+      pos: door,
+      roof: { x: 12, z: -20 },
+      way: 'door',
+      raided: true,
+    };
+    state.churches = [{ villageId: 'knezice', churchId: 50, doorManHours: 3 }];
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.parties[0]!.groups[0]!.churchWork).toEqual({
+      kind: 'door',
+      at: door,
+      roof: { x: 12, z: -20 },
+    });
+  });
+});

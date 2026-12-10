@@ -54,17 +54,21 @@ export function menAtSite(
   return s.members.filter((m) => m.status === 'active' && !m.wounded && groups.has(m.group)).length;
 }
 
-/** Přeseknuté mosty (id) a zapálená obydlí (id a den zapálení) – `journeyWrecks`. */
+/**
+ * Přeseknuté mosty (id) a zapálená obydlí (id a den zapálení) – `journeyWrecks`; `churches` – kostely
+ * se zapálenou střechou (id a den zapálení; plán 2026-12-10-church-attack, Úloha 10), žádný – chybí.
+ */
 export interface JourneyWrecks {
   bridges: number[];
   burning: { id: number; day: number }[];
+  churches?: { id: number; day: number }[];
 }
 
 /**
  * Co výprava `s` ve vsi `villageId` zničila a ves to ještě nemusí vědět (událost dostane až
- * následující herní den): přeseknuté mosty (`bridgeCuts` – `fell`) a zapálené stavby (`burns` –
- * `lit`; jen do dne po zapálení – pak už hoří, nebo leží, podle stavu vsi). Pohled scény je bere
- * hned – nikdo nesmí vidět stát stavbu, která už padla nebo hoří.
+ * následující herní den): přeseknuté mosty (`bridgeCuts` – `fell`), zapálené stavby (`burns` –
+ * `lit`) a kostely (`churches` – `litDay`; jen do dne po zapálení – pak už hoří, nebo leží, podle
+ * stavu vsi). Pohled scény je bere hned – nikdo nesmí vidět stát stavbu, která už padla nebo hoří.
  */
 export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks {
   const bridges = (s.bridgeCuts ?? [])
@@ -73,7 +77,10 @@ export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks
   const burning = (s.burns ?? [])
     .filter((b) => b.villageId === villageId && b.litDay !== undefined && s.day <= b.litDay + 1)
     .map((b) => ({ id: b.dwellingId, day: b.litDay! }));
-  return { bridges, burning };
+  const churches = (s.churches ?? [])
+    .filter((c) => c.villageId === villageId && c.litDay !== undefined && s.day <= c.litDay + 1)
+    .map((c) => ({ id: c.churchId, day: c.litDay! }));
+  return { bridges, burning, ...(churches.length > 0 ? { churches } : {}) };
 }
 
 /**

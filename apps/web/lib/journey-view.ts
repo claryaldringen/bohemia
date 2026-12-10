@@ -484,6 +484,8 @@ export function sceneJourneysOf(input: {
         // hlouček ukrytý v hustém lese (groups.md, řádky 44–46) – ve scéně není, u dveří lesa je
         // odznak s počtem (`forest-garrison.ts`)
         if (g.forest !== undefined) continue;
+        // hlouček v kostele (groups.md, řádek 55) – ve scéně není, ukáže ho panel kostela
+        if (g.church !== undefined) continue;
         const goal = g.goal;
         out.push({
           journeyId: key,
