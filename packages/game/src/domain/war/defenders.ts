@@ -36,6 +36,9 @@ export interface Defender {
   bow: boolean;
   /** Dovednost luku muže rodu (`ArmsSkills.bow`) – kruh rozptylu (`aim.ts`); jinak chybí. */
   bowSkill?: number;
+  /** Šípy v toulci a síla šípu lukaře (`Fighter.quiver`, `bowStrength`); chybí – plný toulec, síla muže. */
+  quiver?: number;
+  bowStrength?: number;
   /**
    * Jezdec na koni – člověk skupiny výpravy v boji skupin (`partyDefenders` s `riders`; groups.md,
    * bod 25); chybí – pěšky.

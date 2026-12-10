@@ -683,8 +683,24 @@ bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu 
   nepřátelům v kruhu (vlastní se do rozhodnutí nepočítají, šíp je trefit smí); `bowShot(…, dovednost,
 minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true, hit, lands }`, kde
   `lands` = `missSpot(cíl, r, šance, roll, pick)` pro minutý šíp (bod v kruhu z `detSin`/`detCos`,
-  bez nového losu). Luk střílí od 3 m (`WAR.combat.bowMinM` = dosah zblízka). Volající v boji
-  zatím mez nepředává (0 = bez meze) – toulec a pohyb střelce přijdou s Úlohami 3 a 4.
+  bez nového losu). Luk střílí od 3 m (`WAR.combat.bowMinM` = dosah zblízka).
+- **Luk a šípy v boji** (archery.md – Pravidla 1, 4, 5; Úloha 3 plánu luk a šípy; `arrows.ts`) –
+  `Fighter.quiver?` (šípy v toulci; chybí = plný, `quiverOf`), `Fighter.bowStrength?` (síla šípu
+  lukaře `1 + luk ÷ 100`; chybí = síla muže), `BattleState.arrows?` (`Record<"i:j", počet>`, čtverce
+  5 × 5 m od počátku mapy – `arrowSquare`, jen nenulové); `BattleAttacker` a `Defender` nesou
+  `quiver?` a `bowStrength?` (zatím je nikdo nevyplní – plný toulec). `canShoot` = luk a aspoň jeden
+  šíp (`strikeReach` a `reachable` ho berou místo `f.bow`: s prázdným toulcem muž bojuje zblízka,
+  na ochozu hází). V `battleTick` stojí každý výstřel lukem jeden šíp a mez je
+  `archerMinChance(quiverOf(f))`; šíp, který trefil, zmizí, minutý `dropArrow` položí do čtverce
+  `lands` (ve vodě – `MARCH_WATER` – zmizí, brod není voda). Pod mezí střelec na ochozu v dohozu
+  hází jako vesničan (hod bez meze, `THROW_TICKS`), jinde ránu nechá na další takt (žádný los).
+  Šíp ubere `hitDamage(bowStrength ?? síla, true)`. Po střelbách taktu volá `gatherArrows` –
+  muž s lukem, který se v taktu nepohnul, nestřílel, nemá odstup a nemá plný toulec, sebere jeden
+  šíp ze svého čtverce a dostane odstup `BOW_TICKS` (sbírá i nepřítel). `sweepField(b)` po boji:
+  strana, která drží bojiště (`attackers` útok, `defenders` a `withdrawn` obrana), doplní střelcům
+  na nohou toulce v pořadí bojovníků ze šípů země a z toulců padlých; zbytek (`arrows`) a luky padlých
+  obou stran (`bows`) jsou její kořist, mění `b` (padlým sebere luk). Zápalný šíp (`battle-fire.ts`)
+  a rozdání kořisti domů přijdou s Úlohou 5. Pohyb střelce podle rozkazu je Úloha 4.
   `CampaignMember.bowSkill` nastavilo zrušené vyslání tažení;
   starší tažení ho nemají.
 - **Testy** – `__tests__/battle.test.ts` (příklad war.md 5 vs. 25 ran, u domu 5 ran po 2 s; bod

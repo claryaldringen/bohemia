@@ -23,7 +23,8 @@ import type { Fortification, FortSegment } from '../village/fortification/types'
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import type { WallKind } from '../village/types';
 import type { GridGeometry } from '../village/placement/square-grid';
-import { bowShot, poseOf, type TargetPose } from './aim';
+import { archerMinChance, bowShot, poseOf, type TargetPose } from './aim';
+import { canShoot, dropArrow, gatherArrows, quiverOf } from './arrows';
 import type { GroupAssault, GroupOrder } from './campaign-types';
 import { defenderPlan, type Defender } from './defenders';
 import {
@@ -131,6 +132,10 @@ export interface Fighter {
   bow: boolean;
   /** Dovednost luku 0–100 (muž rodu – `ArmsSkills.bow`); chybí – jako vesničan (`aim.ts`). */
   bowSkill?: number;
+  /** Šípy v toulci (archery.md – Pravidla 1); chybí – plný toulec (starší bod boje, nikdo ho nevyplnil). */
+  quiver?: number;
+  /** Síla šípu lukaře `1 + luk ÷ 100`; chybí – střílí svou silou (muž rodu). */
+  bowStrength?: number;
   mounted: boolean;
   /** Síla v boji (u útočníka × podíl síly po mrazu). */
   strength: number;
@@ -318,6 +323,8 @@ export interface BattleState {
   /** Dobytá útočiště – útočník stojí uvnitř obvodu (opevnění, pořadí na bojišti); chybí = žádné. */
   taken?: number[];
   breaches: BattleBreach[];
+  /** Šípy ležící na bojišti – čtverec 5 × 5 m (`arrowSquare`) → počet; jen nenulové, chybí = žádné. */
+  arrows?: Record<string, number>;
   /** Žebříky u hradeb (`ladders.ts`); chybí = žádný. */
   ladders?: BattleLadder[];
   outcome: BattleOutcome;
@@ -375,6 +382,9 @@ export interface BattleAttacker {
   strength: number;
   /** Dovednost luku muže rodu (`CampaignMember.bowSkill`); chybí – jako vesničan. */
   bowSkill?: number;
+  /** Šípy v toulci a síla šípu lukaře – chybí: plný toulec, síla muže (`Fighter.quiver`, `bowStrength`). */
+  quiver?: number;
+  bowStrength?: number;
   health: number;
   pos: Pos;
   /** Ozbrojený (`Fighter.armed`); chybí – neozbrojený. */
@@ -497,6 +507,8 @@ export function openBattle(input: NewBattle): BattleState {
       line: a.line,
       bow: a.line,
       ...(a.bowSkill !== undefined ? { bowSkill: a.bowSkill } : {}),
+      ...(a.quiver !== undefined ? { quiver: a.quiver } : {}),
+      ...(a.bowStrength !== undefined ? { bowStrength: a.bowStrength } : {}),
       mounted: a.mounted,
       strength: a.strength,
       health: a.health,
@@ -519,6 +531,8 @@ export function openBattle(input: NewBattle): BattleState {
       line: d.line,
       bow: d.bow,
       ...(d.bowSkill !== undefined ? { bowSkill: d.bowSkill } : {}),
+      ...(d.quiver !== undefined ? { quiver: d.quiver } : {}),
+      ...(d.bowStrength !== undefined ? { bowStrength: d.bowStrength } : {}),
       mounted: d.mounted === true,
       strength: d.strength,
       health: WAR.combat.health,
@@ -1098,7 +1112,7 @@ function reachable(f: Fighter, t: Fighter, w: TickWorld): boolean {
   if (onWallTop(f, w.b) || onWallTop(t, w.b)) return true;
   const c = WAR.combat;
   const d2 = dist2(f.pos, t.pos);
-  const bow = f.bow && d2 >= c.bowMinM * c.bowMinM && d2 <= c.bowMaxM * c.bowMaxM;
+  const bow = canShoot(f) && d2 >= c.bowMinM * c.bowMinM && d2 <= c.bowMaxM * c.bowMaxM;
   for (let fi = 0; fi < w.walls.lines.length; fi++) {
     for (const line of w.walls.lines[fi]!) {
       if (!crosses(f.pos, t.pos, line)) continue;
@@ -1866,6 +1880,9 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
     houses: (g) => houses.get(g) ?? [],
     reaches: (p, q) => reachable(p, q, w),
   };
+  // kdo se v taktu pohnul a kdo vystřelil – sbírání šípů (`gatherArrows`)
+  const moved = new Set<string>();
+  const shot = new Set<string>();
   for (const f of b.fighters) {
     if (f.cooldown > 0) f.cooldown--;
     restFatigue(f, b.ticks);
@@ -1889,7 +1906,10 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
         else fightStep(f, w, ctx);
         break;
     }
-    if (f.pos !== from) rampartFatigueStep(f, from, field.grid, b.ticks);
+    if (f.pos !== from) {
+      moved.add(f.id);
+      rampartFatigueStep(f, from, field.grid, b.ticks);
+    }
   }
   breachWorkStep(w);
   const damage = new Map<string, number>();
@@ -1920,15 +1940,31 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
     }
     if (!t || !strike || kind === null) continue;
     let hit: string | null;
+    // šíp z toulce a jeho síla; kdo má luk bez šípu, na ochozu hází (`strikeReach`)
+    let arrow = false;
     if (kind === 'bow' || kind === 'throw') {
       // přes hradbu zespodu kryje obránce na ochozu předprseň (`poseOf`); hod jako vesničan
       const pose = (x: Fighter): TargetPose => poseOf(x, field, b, strike.across);
-      const skill = kind === 'throw' ? WAR.combat.aim.villagerSkill : undefined;
-      // v kruhu jen vlastní – nestřílí a ránu si nechá na další takt
-      const shot = bowShot(f, t, b.fighters, pose, rng, skill);
-      if (!shot.fired) continue;
-      f.cooldown = kind === 'throw' ? THROW_TICKS : BOW_TICKS;
-      hit = shot.hit;
+      let thrown = kind === 'throw';
+      let shotAt = thrown
+        ? bowShot(f, t, b.fighters, pose, rng, WAR.combat.aim.villagerSkill)
+        : bowShot(f, t, b.fighters, pose, rng, undefined, archerMinChance(quiverOf(f)));
+      // pod mezí na ochozu hází kameny a oštěpy jako vesničan (archery.md – Rozhodnutí plánu 5)
+      const throwM = reachOf(f, w.wall).throwM;
+      if (!shotAt.fired && !thrown && f.onWall && dist2(f.pos, t.pos) <= throwM * throwM) {
+        thrown = true;
+        shotAt = bowShot(f, t, b.fighters, pose, rng, WAR.combat.aim.villagerSkill);
+      }
+      // v kruhu jen vlastní, nebo šance pod mezí – nestřílí a ránu si nechá na další takt
+      if (!shotAt.fired) continue;
+      f.cooldown = thrown ? THROW_TICKS : BOW_TICKS;
+      hit = shotAt.hit;
+      if (!thrown) {
+        arrow = true;
+        shot.add(f.id);
+        f.quiver = quiverOf(f) - 1;
+        if (shotAt.lands) dropArrow(b, field.grid, shotAt.lands);
+      }
       // šíp přes hradbu na obránce opevnění – obránci mimo místo útoku se kryjí (kryt pod palbou)
       if (strike.across && f.side === 'attack' && t.side === 'defend' && t.post !== undefined) {
         b.underFire = { ...b.underFire, [fortOfPost(forts, t.post)]: b.ticks };
@@ -1939,10 +1975,14 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
       hit = onLadder(t, b) || rng.next() < WAR.combat.hitChance ? t.id : null;
     }
     if (hit === null) continue;
-    damage.set(hit, (damage.get(hit) ?? 0) + hitDamage(strength, kind !== 'melee'));
+    // šíp lukaře ubere podle `bowStrength` (archery.md – Rozhodnutí plánu 14), jinak podle síly muže
+    const power = arrow && f.bowStrength !== undefined ? f.bowStrength : strength;
+    damage.set(hit, (damage.get(hit) ?? 0) + hitDamage(power, kind !== 'melee'));
     const struck = byId.get(hit);
     hitBy(hit, kind !== 'melee' && strike.across && struck !== undefined && fromAfar(struck, w));
   }
+  // stojící muž s lukem sebere šíp ze svého čtverce (po výstřelech taktu – minutý šíp leží hned)
+  gatherArrows(b, moved, shot);
   for (const t of b.fighters) {
     const d = damage.get(t.id);
     if (d === undefined || t.state === 'down') continue;

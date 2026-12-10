@@ -452,11 +452,12 @@ describe('útok na palisádu (fortifications.md – Obrana, Prolomení)', () => 
   });
 
   // násobek zrušen 8. 11. 2026 (dřív „násobek 3 – šíp ubere třetinu“): šíp ubere plný poloviční
-  // zásah; obránce na ochozu kryje předprseň (0,25 m²) – mistr luku (dovednost 100) na 41 m
+  // zásah; obránce na ochozu kryje předprseň (0,25 m²) – mistr luku (dovednost 100) na 30 m
+  // (od luku s mezí – na 41 m by po prvním šípu přestal střílet: toulec 23 → mez 4 ÷ 23 > šance 17 %)
   it('obránce na ochozu dostane plný poloviční zásah šípem', () => {
     const f = field([fortOf('walkway')]);
     const b = battle({
-      attackers: [attacker(0, { x: 0, z: -70 }, { line: true, strength: 2, bowSkill: 100 })],
+      attackers: [attacker(0, { x: 0, z: -59 }, { line: true, strength: 2, bowSkill: 100 })],
       defenders: [
         defender(1, { x: 0, z: -29 }, { atHouseOnly: true, strength: 0.1, onWall: true }),
       ],
@@ -493,11 +494,13 @@ describe('střelba podle dovednosti (fortifications.md – Střelba a viditelná
     expect(foe.hits.some((h) => h >= arrow - 1e-6)).toBe(true);
   });
 
-  it('nováček trefí na 60 m zřídka, mistr často', () => {
+  // od luku s mezí (archery.md – Pravidla 2): nováček vystřelí nejdál z ≈ 19 m, mistr z ≈ 60 m – dřív
+  // se srovnávalo na 60 m, dnes na 18 m, kde nováček ještě střílí (šance ≈ 19 %)
+  it('nováček trefí na 18 m zřídka, mistr často', () => {
     const shots = (skill: number): number => {
       const f = field();
       const b = battle({
-        attackers: [attacker(0, { x: 0, z: -60 }, { line: true, strength: 2, bowSkill: skill })],
+        attackers: [attacker(0, { x: 0, z: -18 }, { line: true, strength: 2, bowSkill: skill })],
         defenders: [defender(1, { x: 0, z: 0 }, { atHouseOnly: true, strength: 0.01 })],
         orders: { 0: 'hold-place' },
       });
@@ -505,7 +508,8 @@ describe('střelba podle dovednosti (fortifications.md – Střelba a viditelná
       run(b, f, 16 * 40, hits.track);
       return hits.hits.length;
     };
-    // 40 výstřelů: nováček (šance 0,85 ÷ 16 π ≈ 1,7 %) skoro nic, mistr (≈ 27 %) kolem deseti
+    // nováček (šance 0,85 ÷ 4,5 m² ≈ 19 %) vystřelí jen pár šípů, než mu mez stoupne nad šanci;
+    // mistr (kruh 0,3 m – šance 100 %) trefí každý šíp toulce
     expect(shots(0)).toBeLessThan(4);
     expect(shots(100)).toBeGreaterThan(5);
   });

@@ -16,6 +16,7 @@ import type { FortSegmentShape } from '../village/fortification';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import type { WallKind } from '../village/types';
 import type { BattleBreakout, BattleFort, BattleState, Fighter } from './battle';
+import { canShoot } from './arrows';
 import { onLadder, outward } from './ladders';
 import type { Pos } from './march-grid';
 import { canAttack, dist2, nearest, returnTo, type FighterPlan, type PlanContext } from './orders';
@@ -533,7 +534,7 @@ export function strikeReach(
   const d2 = dist2(f.pos, t.pos);
   const c = WAR.combat;
   if (d2 <= c.meleeM * c.meleeM) return 'melee';
-  if (f.bow && d2 >= c.bowMinM * c.bowMinM && d2 <= bowMaxM * bowMaxM) return 'bow';
+  if (canShoot(f) && d2 >= c.bowMinM * c.bowMinM && d2 <= bowMaxM * bowMaxM) return 'bow';
   if (f.onWall && d2 <= throwM * throwM) return 'throw';
   return null;
 }

@@ -35,10 +35,15 @@ function wallMen(
   );
 }
 
-/** Lučištníci (muži rodu) držící místo 40 m jižně od hradby. */
+const ARCHER_Z = -58;
+
+/**
+ * Lučištníci (muži rodu) držící místo 28 m jižně od hradby – od luku s mezí (archery.md – Pravidla 2)
+ * dál nevystřelí na obránce za předprsní ani mistr (z 40 m dřív stříleli jako dnes všichni).
+ */
 function archers(n: number, skill: number): ReturnType<typeof attacker>[] {
   return Array.from({ length: n }, (_, i) =>
-    attacker(i, { x: -10 + 4 * i, z: -70 }, { line: true, strength: 2, bowSkill: skill }),
+    attacker(i, { x: -10 + 4 * i, z: ARCHER_Z }, { line: true, strength: 2, bowSkill: skill }),
   );
 }
 
@@ -49,10 +54,10 @@ describe('kryt pod palbou', () => {
   it('ostřelování bez útoku obránce nezlomí – kryjí se a šípy zasáhnou jen výjimečně', () => {
     const f = field([fortOf('walkway')], forestSouth);
     const b = battle({
-      attackers: archers(6, 60),
+      attackers: archers(6, 100),
       defenders: wallMen(f, 12),
       orders: { 0: 'hold-place' },
-      holdAt: { 0: { x: 0, z: -70 } },
+      holdAt: { 0: { x: 0, z: ARCHER_Z } },
     });
     let covered = 0;
     // půl hodiny ostřelování
@@ -67,7 +72,7 @@ describe('kryt pod palbou', () => {
     const down = defenders(b).filter((d) => d.state === 'down');
     expect(down.every((d) => d.shotDown)).toBe(true);
     const hits = defenders(b).reduce((n, d) => n + (d.hits ?? 0), 0);
-    // šest lučištníků střílí půl hodiny (≈ 2 700 šípů) – v krytu jich padne jen pár desítek
+    // šest lučištníků vystřílí své toulce (6 × 24 šípů) – v krytu jich padne jen pár desítek
     expect(hits).toBeLessThan(60);
   });
 
@@ -95,12 +100,12 @@ describe('kryt pod palbou', () => {
     const f = field([fortOf('walkway')], forestSouth);
     const b = battle({
       attackers: [
-        ...archers(4, 60),
+        ...archers(4, 100),
         ...[4, 5, 6, 7].map((i) => attacker(i, { x: i - 6, z: -72 }, { group: 1, strength: 1 })),
       ],
       defenders: wallMen(f, 12),
       orders: { 0: 'hold-place', 1: 'attack-all' },
-      holdAt: { 0: { x: 0, z: -70 } },
+      holdAt: { 0: { x: 0, z: ARCHER_Z } },
     });
     let defended = false;
     let elsewhereCovered = false;
