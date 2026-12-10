@@ -2,16 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { churchStock } from '../../village/core/church-stores';
 import { kin } from '../../village/__tests__/kin-fixtures';
 import type { VillageState } from '../../village/types';
-import { sameCell } from '../../village/people/world-grid';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { newJourney, stepJourney } from '../journey';
-import type {
-  JourneyCommand,
-  JourneyIntent,
-  JourneyState,
-  PartyPresence,
-  PartyTarget,
-} from '../journey-types';
+import type { JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';
 import { msOfTick } from '../ticks';
 import { LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
 import {
@@ -20,51 +12,30 @@ import {
   FAR,
   FOREST_MAP,
   held,
+  IN_CHURCH,
+  KNEZICE,
   knezice,
   lootOf,
   ofKind,
+  party,
+  presence,
   RAIDED,
+  ROOF,
   run,
+  withFacts,
   worldOf,
   type Run,
 } from './church-fixtures';
 
 // Hořící střecha vyžene lidi ven (groups.md – řádky 35 a 56; plán 2026-12-10-church-attack –
-// Rozhodnutí plánu 8, Úloha 7): jsou-li v kostele lidé (fakta `church`), útočníci kostel nevyplení
+// Rozhodnutí plánu 8, Úloha 7): jsou-li v kostele lidé (fakta `church`) a útok jde na střechu
+// (`way: 'roof'` – Otázka 2; na dveře – `journey-church-door.test.ts`), útočníci kostel nevyplení
 // (dveře jsou zavřené) a rovnou zapálí střechu – svíčky a víno shoří celé. V taktu zapálení si výprava
 // zapíše skupiny v kostele (`JourneyChurch.defenders`) a jejich výpravám pošle `smoke-out`; v taktu
 // doručení všichni vyjdou dveřmi – nikdo neuhoří. Útok pak přejde na první z nich, která stojí venku:
 // ozbrojení se brání, neozbrojení se po dostižení vzdají (řádek 43).
 
-const KNEZICE = { villageId: 'knezice', name: 'Kněžice', cell: CELL, pos: { ...FAR } };
-const IN_CHURCH = { villageId: 'knezice', churchId: 50 };
 const SMOKE: JourneyCommand = { kind: 'smoke-out', villageId: 'knezice', churchId: 50 };
-
-/** Cíl Útoku na skupinu `partyId` výpravy `journeyId` hráče Kněžic. */
-const party = (journeyId: string, partyId = 0): PartyTarget => ({
-  kind: 'party',
-  journeyId,
-  partyId,
-  playerId: 'p2',
-  houseId: 'h2',
-  villageId: 'knezice',
-});
-
-/** Fakta skupiny `partyId` výpravy `journeyId` – lidé Kněžic `members` u dveří (v kostele, nebo venku). */
-function presence(journeyId: string, members: number[], inside = true, partyId = 0): PartyPresence {
-  return {
-    ...party(journeyId, partyId),
-    fight: null,
-    groups: [{ cell: { ...CELL }, pos: { ...DOOR }, members }],
-    home: KNEZICE,
-    ...(inside ? { church: { ...IN_CHURCH } } : {}),
-  };
-}
-
-/** Svět Kněžic s fakty skupin `facts` na mapě kostela. */
-function withFacts(v: VillageState, facts: PartyPresence[], map?: CampaignMap): CampaignWorld {
-  return { ...worldOf(v, map), partiesOn: (cell) => (sameCell(cell, CELL) ? facts : []) };
-}
 
 /** Kněžice s dalšími lidmi 3 (muž) a 4 (žena). */
 function bigger(): VillageState {
@@ -124,12 +95,12 @@ const smokeAt = (tick: number, byPlayer = 'p2'): JourneyIntent => ({
   body: SMOKE,
 });
 
-describe('lidé v kostele – rovnou zapálit, svíčky a víno shoří (Rozhodnutí plánu 8)', () => {
+describe('lidé v kostele, útok na střechu – rovnou zapálit, svíčky a víno shoří (Rozhodnutí plánu 8)', () => {
   it('šípy: nevyplení, zapíše skupiny v kostele a jejich výpravám pošle smoke-out', () => {
     const v = knezice();
     const stock = churchStock(v, SUMMER, 50);
     const facts = [presence('j2', [1]), presence('j3', [2], true, 4)];
-    const r = run(withFacts(v, facts), held({ line: [1] }), 400);
+    const r = run(withFacts(v, facts), held({ line: [1] }, ROOF), 400);
     expect(ofKind(r, 'church-plunder')).toEqual([]);
     expect(lootOf(r.state)).toBe(0);
     const [fire] = ofKind(r, 'church-fire');
@@ -153,13 +124,13 @@ describe('lidé v kostele – rovnou zapálit, svíčky a víno shoří (Rozhodn
       { journeyId: 'j3', tick: r.firedTick, body: SMOKE },
     ]);
     // lidé jsou pořád uvnitř – útok čeká, až vyjdou
-    expect(r.state.parties[0]!.attack).toEqual(RAIDED);
+    expect(r.state.parties[0]!.attack).toEqual(ROOF);
   });
 
   it('žebřík z lesa: totéž vykouření', () => {
     const v = knezice();
     const facts = [presence('j2', [1, 2])];
-    const r = run(withFacts(v, facts, FOREST_MAP), held(), 600);
+    const r = run(withFacts(v, facts, FOREST_MAP), held({}, ROOF), 600);
     expect(ofKind(r, 'church-plunder')).toEqual([]);
     expect(ofKind(r, 'church-fire')).toHaveLength(1);
     expect(r.state.churches![0]).toMatchObject({ defenders: [party('j2')] });
@@ -310,7 +281,7 @@ describe('útok přejde na ty, kdo vyšli (Rozhodnutí plánu 8; groups.md – �
 describe('vcelku = po kouscích – útočník (Review Focus 3)', () => {
   it('cesta, šípy a vykouření: tytéž události, záměry a týž takt zapálení (1 / 7 / 40)', () => {
     const world = withFacts(knezice(), [presence('j2', [1, 2])]);
-    const from = held({ at: FAR, line: [1] });
+    const from = held({ at: FAR, line: [1] }, ROOF);
     const whole = run(world, structuredClone(from), 600, 600);
     expect(whole.commands).toHaveLength(1);
     const one = run(world, structuredClone(from), 600, 1);

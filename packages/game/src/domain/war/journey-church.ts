@@ -3,6 +3,7 @@ import { churchStock, type ChurchStock } from '../village/core/church-stores';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { arrowStep } from './journey-arrows';
+import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
 import { approach, endAttack, mannedGroups } from './journey-fight';
 import { churchGroupsIn, outsidePresences } from './journey-inside';
@@ -36,13 +37,16 @@ import { hoursPerTick } from './ticks';
 // příchodu střecha chytne (`ladderStep` – Úloha 5); bez lesa i bez střelce útok skončí. Ves dostane
 // `church-fire` na následující den s tím, co v kostele zůstalo (`left`). Lidé smí do kostela vejít
 // (Úloha 6 – `journey-inside.ts`): kostel s lidmi jiných výprav uvnitř (fakta `churchGroupsIn`) má
-// zavřené dveře – nevyplení se a střecha se rovnou zapálí, svíčky a víno shoří celé; dveře podle `way`
-// a boj u dveří přijdou s Úlohami 8–9. Hořící střecha je vyžene ven (Úloha 7; Rozhodnutí plánu 8):
-// v taktu zapálení si výprava zapíše jejich skupiny (`JourneyChurch.defenders`) a jejich výpravám
-// pošle záměr `smoke-out` – vyjdou dveřmi v taktu doručení, nikdo neuhoří (`smokeOut`). Útok pak
-// přejde na první z nich, která stojí venku (Útok na skupinu – `approach`): ozbrojení se brání,
-// neozbrojení se po dostižení vzdají (groups.md, řádek 43). Napadené kostely si výprava pamatuje
-// (`JourneyState.churches`). Jen det-math.
+// zavřené dveře. Útok na střechu (`way: 'roof'` – Otázka 2) ho nevyplení a střechu rovnou zapálí,
+// svíčky a víno shoří celé; útok na zeď či dveře (`way: 'door'`) napřed vyrazí dveře jako bránu
+// palisády (`doorStep` – Úloha 8; Rozhodnutí plánu 5), boj u dveří přijde s Úlohou 9 – do té doby
+// útočníci u vyražených dveří stojí; odejdou-li lidé z kostela, plení a zapálí se jako prázdný.
+// Nedojdou-li muži ke dveřím (kostel za vodou), střecha se rovnou zapálí. Hořící střecha je vyžene
+// ven (Úloha 7; Rozhodnutí plánu 8): v taktu zapálení si výprava zapíše jejich skupiny
+// (`JourneyChurch.defenders`) a jejich výpravám pošle záměr `smoke-out` – vyjdou dveřmi v taktu
+// doručení, nikdo neuhoří (`smokeOut`). Útok pak přejde na první z nich, která stojí venku (Útok na
+// skupinu – `approach`): ozbrojení se brání, neozbrojení se po dostižení vzdají (groups.md, řádek
+// 43). Napadené kostely si výprava pamatuje (`JourneyState.churches`). Jen det-math.
 
 /** Technická mez, ne pravidlo: šum plovoucí čárky – „nic“ se neodnáší ani nehlásí. */
 const EPS = 1e-9;
@@ -52,13 +56,15 @@ const EPS = 1e-9;
  * zapálila – lidé, kteří v něm byli, dostanou útok, až vyjdou (`afterFire`). Ves z mapy zmizela,
  * kostel nestojí nebo už vyhořel – útok skončí bez události. Útočníci ves ještě nedrží – nájezd na ves
  * kostela (`approachVillage`: přiblížení, nový nájezd, nebo přidání k běžícímu). Po vyhraném boji
- * (`raided`) a mimo boj (`engaged` – napadená skupina stojí): dokud je kostel prázdný (nikdo jiný
- * v něm není – `defendersIn`), nevyplenili ho a ke dveřím se dá dojít (`houseReachable`), jdou
- * hloučky ke dveřím (`menAtSite`); je-li u nich muž, který plení (`plunderersIn`), v tom taktu kostel
- * vyplení (`plunderChurch`). Pak šípy (`arrowStep` na střed lodi): první střelec v dostřelu střechu
- * zapálí (`lightChurch` – shoří s tím, co v kostele zůstalo; nevypleněný se vším; lidem uvnitř
- * `smoke-out`); bez střelce žebřík z lesa (`ladderStep` – střecha chytne, když ho nosič donese ke
- * zdi). Nejde-li ani jedno, nebo po zapálení prázdného kostela útok skončí. Mění stav na místě.
+ * (`raided`) a mimo boj (`engaged` – napadená skupina stojí): jsou-li v kostele lidé jiných výprav
+ * (`defendersIn`), útok `way: 'door'` a ke dveřím se dá dojít, jdou hloučky ke dveřím a vyrážejí je
+ * (`breakDoor`); vyražené – stojí u nich (boj u dveří – Úloha 9). Jinak dokud je kostel prázdný,
+ * nevyplenili ho a ke dveřím se dá dojít (`houseReachable`), jdou hloučky ke dveřím (`menAtSite`);
+ * je-li u nich muž, který plení (`plunderersIn`), v tom taktu kostel vyplení (`plunderChurch`).
+ * Pak šípy (`arrowStep` na střed lodi): první střelec v dostřelu střechu zapálí (`lightChurch` –
+ * shoří s tím, co v kostele zůstalo; nevypleněný se vším; lidem uvnitř `smoke-out`); bez střelce
+ * žebřík z lesa (`ladderStep` – střecha chytne, když ho nosič donese ke zdi). Nejde-li ani jedno,
+ * nebo po zapálení prázdného kostela útok skončí. Mění stav na místě.
  */
 export function approachChurch(
   s: JourneyState,
@@ -84,8 +90,13 @@ export function approachChurch(
     return;
   }
   if (p.engaged !== undefined) return;
-  // lidé v kostele – dveře jsou zavřené, rovnou zapálit (dveře podle `way` – Úloha 8)
+  // lidé v kostele – dveře jsou zavřené: útok na zeď či dveře je napřed vyrazí, na střechu zapálí
   const inside = defendersIn(s, t, ctx);
+  if (inside.length > 0 && t.way === 'door' && doorReachable(s, own, t, ctx)) {
+    if (!job?.doorBroken) breakDoor(s, p, own, t, ctx, out);
+    // vyražené dveře, lidé pořád uvnitř – boj u dveří (Úloha 9); zatím stojí u dveří
+    return;
+  }
   let left: ChurchStock | undefined = job?.left;
   if (inside.length === 0 && !job?.plundered && doorReachable(s, own, t, ctx)) {
     // prázdný kostel: muž u dveří – naložit, kolik unesou, zbytek shoří se střechou
@@ -107,6 +118,26 @@ export function approachChurch(
   if (how !== null) lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), how, inside);
   // lidé uvnitř – útok počká, až vyjdou (`afterFire`)
   if (how === null || inside.length === 0) endAttack(s, p, out);
+}
+
+/**
+ * Zavřené dveře kostela cíle `t` (lidé uvnitř, útok `way: 'door'`; Rozhodnutí plánu 5): hloučky
+ * `own` jdou ke dveřím (`menAtSite`, `WAR.burn.reachM` – jako plenění); stojí-li u nich někdo,
+ * výprava si kostel zapíše (`JourneyChurch.doorManHours`) a muži u dveří pracují (`doorStep` – po
+ * taktech, nejvýš `FORTIFICATIONS.assault.maxMen`). Mění stav na místě.
+ */
+function breakDoor(
+  s: JourneyState,
+  p: JourneyParty,
+  own: readonly JourneyGroup[],
+  t: ChurchTarget,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
+  const known = churchOf(s, t);
+  markChurch(s, t, { doorManHours: known?.doorManHours ?? 0 });
+  doorStep(s, own, t, churchOf(s, t)!, hoursPerTick(ctx.world.clock));
 }
 
 /**

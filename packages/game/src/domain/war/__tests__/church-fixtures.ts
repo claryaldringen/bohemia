@@ -3,16 +3,24 @@ import { SURFACE_CODES, type Landscape, type StreamPoint } from '../../landscape
 import { churchDoor, defaultChurchDims } from '../../village/buildings/church-geometry';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
+import { sameCell } from '../../village/people/world-grid';
 import type { Church, Dwelling, Person, VillageState } from '../../village/types';
 import type { CampaignAttack, CampaignMap, CampaignWorld, FightCommand } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
-import type { ChurchTarget, JourneyIntent, JourneyState } from '../journey-types';
+import type {
+  ChurchTarget,
+  JourneyIntent,
+  JourneyState,
+  PartyPresence,
+  PartyTarget,
+} from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
 import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
 
-// Společné fixtury Útoku na kostel (plán 2026-12-10-church-attack – Úlohy 4 a 5): Kněžice s kostelem
-// 50 (kněz, vosk a víno) na mapě (1, 0), výprava Lhoty `j1` u dveří a běh výpravy po kouscích.
+// Společné fixtury Útoku na kostel (plán 2026-12-10-church-attack – Úlohy 4, 5, 7 a 8): Kněžice
+// s kostelem 50 (kněz, vosk a víno) na mapě (1, 0), výprava Lhoty `j1` u dveří, běh výpravy
+// po kouscích a fakta skupin Kněžic v kostele.
 
 export const HOME = {
   villageId: 'lhota',
@@ -95,6 +103,46 @@ export const T: ChurchTarget = {
   way: 'door',
 };
 export const RAIDED: ChurchTarget = { ...T, raided: true };
+/** Útok na střechu (Otázka 2) – lidé v kostele: rovnou zapálit. */
+export const ROOF: ChurchTarget = { ...RAIDED, way: 'roof' };
+
+export const KNEZICE = { villageId: 'knezice', name: 'Kněžice', cell: CELL, pos: { ...FAR } };
+export const IN_CHURCH = { villageId: 'knezice', churchId: 50 };
+
+/** Cíl Útoku na skupinu `partyId` výpravy `journeyId` hráče Kněžic. */
+export const party = (journeyId: string, partyId = 0): PartyTarget => ({
+  kind: 'party',
+  journeyId,
+  partyId,
+  playerId: 'p2',
+  houseId: 'h2',
+  villageId: 'knezice',
+});
+
+/** Fakta skupiny `partyId` výpravy `journeyId` – lidé Kněžic `members` u dveří (v kostele, nebo venku). */
+export function presence(
+  journeyId: string,
+  members: number[],
+  inside = true,
+  partyId = 0,
+): PartyPresence {
+  return {
+    ...party(journeyId, partyId),
+    fight: null,
+    groups: [{ cell: { ...CELL }, pos: { ...DOOR }, members }],
+    home: KNEZICE,
+    ...(inside ? { church: { ...IN_CHURCH } } : {}),
+  };
+}
+
+/** Svět Kněžic s fakty skupin `facts` na mapě kostela (pole se smí měnit mezi kroky). */
+export function withFacts(
+  v: VillageState,
+  facts: PartyPresence[],
+  map?: CampaignMap,
+): CampaignWorld {
+  return { ...worldOf(v, map), partiesOn: (cell) => (sameCell(cell, CELL) ? facts : []) };
+}
 
 /**
  * Výprava `j1` (muži 1–`men` Lhoty, každý s `foodKg` jídla; `line` – muži rodu, luk mají jen oni)

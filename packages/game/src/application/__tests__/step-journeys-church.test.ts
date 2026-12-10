@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import { msOfTick, newJourney, type JourneyState } from '../../domain/war';
 import { flat, LAUNCH, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
-import { CELL, DOOR, knezice, NEAR, RAIDED } from '../../domain/war/__tests__/church-fixtures';
+import { CELL, DOOR, knezice, NEAR, ROOF } from '../../domain/war/__tests__/church-fixtures';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock } from './in-memory-campaigns';
 import { InMemoryDisputes } from './in-memory-disputes';
@@ -16,7 +16,8 @@ import { InMemoryVillages } from './in-memory-villages';
 import { InMemoryWars } from './in-memory-wars';
 
 // Hořící střecha kostela ve workeru (plán 2026-12-10-church-attack – Rozhodnutí plánu 8, Úloha 7):
-// útočník j1 vidí lidi j2 v kostele z jejího bodu (fakta `church`), zapálí střechu šípy, j2 dostane
+// útočník j1 (útok na střechu – `way: 'roof'`) vidí lidi j2 v kostele z jejího bodu (fakta
+// `church`), zapálí střechu šípy, j2 dostane
 // záměr `smoke-out` – v taktu doručení její lidé vyjdou dveřmi – a útok přejde na ně (`engaged`).
 
 const DAY_MS = 86_400_000;
@@ -66,7 +67,7 @@ async function setup(): Promise<{
     },
     world,
   );
-  j1.parties[0]!.attack = { ...RAIDED, houseId: b.id };
+  j1.parties[0]!.attack = { ...ROOF, houseId: b.id };
   await journeys.create(j1);
   // obránce – lidé Kněžic (muž 1, žena 2) zavření v kostele 50
   const j2 = newJourney(

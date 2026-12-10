@@ -584,7 +584,9 @@ export interface JourneyLadder {
 }
 
 /**
- * Kostel napadený výpravou (`journey-church.ts`; plán 2026-12-10-church-attack): `plundered` –
+ * Kostel napadený výpravou (`journey-church.ts`; plán 2026-12-10-church-attack): `doorManHours` –
+ * mužohodiny práce na zavřených dveřích (lidé v kostele, útok `way: 'door'`; Úloha 8 –
+ * `journey-church-door.ts`), `doorBroken` – dveře vyražené (`cutGate.palisade`); `plundered` –
  * výprava z něj odnesla svíčky a víno, `left` – co v něm zůstalo (nepobrali; shoří se střechou);
  * `litDay` – den výpravy, kdy střecha chytla (ves dostane `church-fire` následující den), `arrows` –
  * zapálily ji zápalné šípy; `ladder` – žebřík z lesa (zůstane i po zapálení – střechu zapálil muž po
@@ -594,6 +596,8 @@ export interface JourneyLadder {
 export interface JourneyChurch {
   villageId: string;
   churchId: number;
+  doorManHours?: number;
+  doorBroken?: true;
   plundered?: true;
   left?: ChurchStock;
   litDay?: number;
