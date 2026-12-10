@@ -89,7 +89,7 @@ Volby, které Martin nerozhodl a které jsou technika nebo plynou z jeho řádk�
 - Modify: `docs/design/churches.md` – nová sekce „Kostel ve válce“ (kořist, požár, kostel bez střechy)
 - Modify: `docs/design/war.md` – Kořist (svíčky a víno z kostela); `docs/design/disasters.md` – Požár (kostel); `docs/design/bridges.md` – Zničení ve válce (text kurzoru)
 
-- [ ] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–12 jako „návrh Clauda“ s odkazem na tento plán; Otázky 1–5 jako „čeká na Martina“ s doporučením.
+- [ ] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–12 jako „návrh Clauda“ s odkazem na tento plán; Otázky 1, 2, 4 a 5 jako „návrh Clauda (10. 12. 2026)“ podle doporučení, Otázku 3 jako „čeká na Martina“ s doporučením.
 - [ ] **Step 2:** `churches.md` – Kostel ve válce (řádky 55–56, Rozhodnutí 2, 8, 9, 12; Otázky 1 a 5); `war.md` – Kořist: svíčky a víno z kostela, vosk v nosnosti; `disasters.md` – Požár: zapálený kostel (střecha se zřítí, přeskok na domy, náhodný požár kostel nebere); `bridges.md` – „Kamenný most zničit nejde.“.
 - [ ] **Step 3:** `npx prettier --write docs/design/groups.md docs/design/churches.md docs/design/war.md docs/design/disasters.md docs/design/bridges.md && npm run check:docs` – bez chyb.
 - [ ] **Step 4:** Commit `docs(design): útok na kostel – rozhodnutí plánu`.
@@ -432,6 +432,8 @@ export function churchWorkAt(
 - **Kamenný most** – text kurzoru „Kamenný most zničit nejde.“.
 
 ## Otázky pro Martina
+
+Otázky 1, 2, 4 a 5 plynou obdobou z řádků 34, 55–56 a 61 (zásoby podle spotřeby, dům staví znovu hráč, kapacita kostela) – **rozhodnuto doporučením jako návrh Clauda (10. 12. 2026)**, Martin může změnit. Otázka 3 zavádí nové číslo pravidla – **čeká na Martina**, do odpovědi platí doporučení.
 
 1. **Kolik svíček a vína je v kostele?** Ve vsi je 3 kg vosku a 300 l vína. Kostel spálí ročně 2 kg vosku, dvorec 1 kg; na přijímání jde ročně 10 l, lidé vypijí 290 l. Doporučení: jako u domu podle toho, kdo co spotřebuje – v kostele jsou 2 kg svíček a 10 l vína; zbytek je ve dvorci a v domech.
 2. **Lidé zavření v kostele – dveře, nebo rovnou střecha?** Vyrazit dveře znamená bojovat u úzkých dveří, ale útočníci dostanou svíčky a víno; zapálit střechu lidi rovnou vyžene ven, kořist shoří. Doporučení: rozhodne hráč kliknutím – Útok na střechu kostela = zapálit, na zeď nebo dveře = vyrazit dveře.
