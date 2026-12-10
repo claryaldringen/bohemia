@@ -198,16 +198,29 @@ export async function reinforcementOrigins(
 ): Promise<ReinforcementOrigin[]>;
 ```
 
-- [ ] **Step 1: Testy `reinforcements.test.ts`** (in-memory repozitáře)
+- [x] **Step 1: Testy `reinforcements.test.ts`** (in-memory repozitáře)
   - `Svolání nesené a otevřené`: dialog `summons` stavu `carried` a `open` s `targetVillageId` = ves → políčko sídla vazala (`vassalHouseId`); zodpovězené bez mužů, propadlé a jiný cíl → nic.
   - `poslaní muži na cestě`: `shipments.onTheWay(ves)` se zásilkou mužů služby nebo Ochrany → políčko vsi odesílatele; robota (lidé na práci) a zboží → nic; došlá zásilka → nic.
   - `vedení svolaní na cestě`: zodpovězené Svolání s `lead` – výprava vazala (i výprava hráče, který svolání drží, pro NPC vojvodu) má hlouček s lidmi se `serviceDays` bez `serviceUntil` → políčko hloučku; na mapě vsi i `pos`; došlí (`serviceUntil`) → nic.
   - `pořadí`: dvě posily z různých políček → seřazené podle (x, y).
-- [ ] **Step 2: Test `alarm-world.test.ts`** – `reinforcementsOf` nenačtené vrátí null a dotaz si zapamatuje, `load()` ho načte přes port (true), podruhé vrátí seznam; port bez `reinforcementsOf` → prázdný seznam (svět bez posil).
-- [ ] **Step 3:** `npx vitest run packages/game/src/application/__tests__/reinforcements.test.ts packages/game/src/application/__tests__/alarm-world.test.ts` – FAIL.
-- [ ] **Step 4:** `reinforcementOrigins` podle Rozhodnutí plánu 3 (sídlo rodu – vzor `refugeHostsOf` v `packages/db/src/adapters/alarm-owners.ts` a `journeyPlaceOf`); `alarmWorld` – třetí mapa vedle `hosts` a `domains` (`lookup` + `fill`); `step-journeys` předá `reinforcementsOf` ve světě kroku výprav. Ve workeru (`main.ts`) složit port varování `createAlarmOwners(db)` s `reinforcementsOf: (id) => reinforcementOrigins(deps, { villageId: id, today })` (`today` z hodin světa).
-- [ ] **Step 5:** Testy z kroků 1–2 – PASS; `npm run test` – PASS.
-- [ ] **Step 6:** `docs/code/journey.md` (Varování vsí před skupinou – fakt `reinforcementsOf`) a `docs/code/vassalage.md` (Svolání – kdo posily čeká); commit `feat(game): posily – odkud do vsi míří svolaní a ochrana`.
+- [x] **Step 2: Test `alarm-world.test.ts`** – `reinforcementsOf` nenačtené vrátí null a dotaz si zapamatuje, `load()` ho načte přes port (true), podruhé vrátí seznam; port bez `reinforcementsOf` → prázdný seznam (svět bez posil).
+- [x] **Step 3:** `npx vitest run packages/game/src/application/__tests__/reinforcements.test.ts packages/game/src/application/__tests__/alarm-world.test.ts` – FAIL.
+- [x] **Step 4:** `reinforcementOrigins` podle Rozhodnutí plánu 3 (sídlo rodu – vzor `refugeHostsOf` v `packages/db/src/adapters/alarm-owners.ts` a `journeyPlaceOf`); `alarmWorld` – třetí mapa vedle `hosts` a `domains` (`lookup` + `fill`); `step-journeys` předá `reinforcementsOf` ve světě kroku výprav. Ve workeru (`main.ts`) složit port varování `createAlarmOwners(db)` s `reinforcementsOf: (id) => reinforcementOrigins(deps, { villageId: id, today })` (`today` z hodin světa).
+- [x] **Step 5:** Testy z kroků 1–2 – PASS; `npm run test` – PASS.
+- [x] **Step 6:** `docs/code/journey.md` (Varování vsí před skupinou – fakt `reinforcementsOf`) a `docs/code/vassalage.md` (Svolání – kdo posily čeká); commit `feat(game): posily – odkud do vsi míří svolaní a ochrana`.
+
+Hotovo (commit a7ab590c4). Odchylky: poslaní muži služby a Ochrany nejsou zásilky – `sendMen`
+nedělá řádek `shipment`, jen událost `guests-arrive` do schránky cílové vsi; na cestě jsou proto
+události `guests-arrive` po dnešku (`villages.inbox.pending`) s hosty `service` či `protection`
+(robota a uprchlíci ne), port zásilek se nepoužívá. Svolání se nehledají v celém světě
+(`openOfKind`, `carriedOfKind`), ale `listFor` po vazalstvích rodu držitele vsi a dál u vazalů
+svolaných do téže vsi (svolání vazala vazala) – jen tak jdou najít i zodpovězená s `lead`; deps proto
+`vassalages`, `stewardships` (sídlo NPC vazala – `seatOf`, nově exportované ze `summons.ts`),
+`villages` a `settlements`, ne `shipments`. Hlouček vedených svolaných se počítá, jen když jde na
+mapu vsi (`goal`) – vedený jinam (i druhé svolání do jiné vsi v téže výpravě) posily nepřivede.
+Test světa přes `computeWithLoads` s krokem, který se na posily ptá (doména se zatím neptá). Kód
+Svolání je popsaný ve `war.md` (Průchod, svolání a ochrana – Odkud ves čeká posily), ne ve
+`vassalage.md`.
 
 ---
 
