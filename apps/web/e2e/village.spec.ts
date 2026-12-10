@@ -1211,6 +1211,10 @@ test('lidé odejdou na novou mapu – po cestě umístí první zemnici', async 
   await panel.getByTestId('leave-village').click();
   await expect(panel.getByTestId('leave-all').first()).toHaveText('Celá ves – berou si úplně vše');
   await panel.getByTestId('leave-E').hover();
+  // dny v okně odchodu = dny cesty, i když se ves uhne z řeky (`leaveRoutes`)
+  const tip = page.getByRole('tooltip').filter({ hasText: /\d+ (den|dny|dní)/ });
+  await expect(tip.first()).toBeVisible();
+  const previewDays = Number(/(\d+) (?:den|dny|dní)/.exec(await tip.first().innerText())![1]);
   await page.screenshot({ path: test.info().outputPath('leave-all.png'), scale: 'css' });
   await panel.getByTestId('leave-E').click();
   const maps = (): Promise<
@@ -1249,6 +1253,8 @@ test('lidé odejdou na novou mapu – po cestě umístí první zemnici', async 
   expect(east!.layer_versions.skeleton).toBe(slice === null ? undefined : 1);
   const travelling = await villageOf(east!.id);
   expect(travelling.state.journey?.direction).toBe('E');
+  const { departedDay, arrivalDay } = travelling.state.journey!;
+  expect(arrivalDay - departedDay).toBe(previewDays);
   expect(travelling.state.people).toHaveLength(before.people.length);
   // celá ves nese úplně vše (1 500 kg obilí, ne 25 kg na člověka), ve staré vsi nic nezbylo
   expect(travelling.state.journey?.whole).toBe(true);

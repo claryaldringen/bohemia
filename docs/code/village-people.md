@@ -490,9 +490,15 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   po hotové stezce tím směrem (`builtTrail`) `travelMilliDays(lengthM, TRAVEL.roadPace.trodden)`,
   jinak `travelMilliDays(edgeDistanceM(…), 1)`; `days` = tisíciny nahoru, nejméně 1 – travel.md,
   Pravidla 2; uhne-li se ves z řeky (`sonCellNear`), jdou lidé k ní – směr prvního kroku trasy
-  `targetSettlement(…).route`, mapy mezi celé a dny celé cesty (`migrationRoute`, `migrationLeg`,
-  `migrationLegDays`); noha v registru cest `recordMigrationLeg` – world.md, Registr cest; náhled dnů
-  ve webu `leaveOptions` – k sousedovi ve směru, uhnutí z řeky nezná). `settleJourney` po příjezdu založí
+  `targetSettlement(…).route`, mapy mezi celé a dny celé cesty (`migrationRoute`,
+  `migrationRouteTravel` = `migrationLeg` + `migrationLegDays`); noha v registru cest
+  `recordMigrationLeg` – world.md, Registr cest; náhled v okně odchodu ukazuje totéž: use-case
+  `leaveRoutes(deps, from, playerId)` – cíl všech 8 směrů bez zápisu (`leaveTargets` – týž výběr
+  `worldTarget` / `localTarget` jako `targetSettlement`, sídelní sídlo bez polohy z (0, 0)) a trasa
+  `migrationRoute`, nebo důvod (`LeaveRoute`); web (`viewOf` → `leaveRoutesOf`, jen s právem
+  vystěhovat nebo poslat syna, správci cizí vsi bez důvodů) ji předá `leaveOptions`, dny
+  `migrationRouteTravel` jako odchod, směr bez trasy k sousedovi ve směru – oprava 10. 12. 2026).
+  `settleJourney` po příjezdu založí
   ves (`settlersOf`). **Vsi na téže mapě** (od 1. 11. 2026 nejsou – jedna ves, jedna mapa; kód přehledu
   `state.neighbours`, cizí půdy v kontrolách umístění i stavby cizích vsí
   ve scéně je pryč; `withoutSameMapVillages` v `cart-iron.ts` při načtení jednou a idempotentně

@@ -1,4 +1,11 @@
-import { departVillage, migrationTravel, type VillageState } from '@bohemia/game';
+import {
+  NO_DRY_MAP_THERE,
+  TRAVEL_MAP_MILLI_DAYS,
+  departVillage,
+  migrationRouteTravel,
+  migrationTravel,
+  type VillageState,
+} from '@bohemia/game';
 import { describe, expect, it } from 'vitest';
 import { foundVillage, makeLandscapeForTests, withBuiltFirstDwelling } from './departure-fixtures';
 import {
@@ -55,6 +62,24 @@ describe('leaveOptions, journeyView, villageAbandonment', () => {
     expect(leave.directions.find((d) => d.direction === 'N')!.blocked).toBeNull();
     const nowhere = leaveOptions(state, landscape, {}, 'Mapa nemá místo.');
     expect(nowhere.directions.every((d) => d.blocked === 'Mapa nemá místo.')).toBe(true);
+  });
+
+  it('ves uhnutá z řeky: dny trasou, kudy lidé opravdu půjdou (`leaveRoutes`), důvod odchodu', () => {
+    // na sever řeka – ves vznikne o políčko dál, lidé jdou přes mapu mezi celou
+    const route = {
+      direction: 'N' as const,
+      between: [TRAVEL_MAP_MILLI_DAYS],
+      to: { x: 0, y: 2 },
+    };
+    const leave = leaveOptions(state, landscape, {}, null, {
+      N: { ok: true, route },
+      E: { ok: false, reason: NO_DRY_MAP_THERE },
+    });
+    const north = leave.directions.find((d) => d.direction === 'N')!;
+    expect(north.days).toBe(migrationRouteTravel(state, landscape, route, state.lastDay).days);
+    expect(north.days).toBeGreaterThan(migrationTravel(state, landscape, 'N', state.lastDay).days);
+    expect(north.blocked).toBeNull();
+    expect(leave.directions.find((d) => d.direction === 'E')!.blocked).toBe(NO_DRY_MAP_THERE);
   });
 
   it('celá ves: všechno jídlo i s osivem, všechna zvířata a vozy – co odchod opravdu vezme', () => {

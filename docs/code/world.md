@@ -389,7 +389,8 @@ from, to)` – mapy cesty krokem k cíli (jako `cellsToward`) mezi domovem a cí
   `target`, pak pořadí `ringCells`; výchozí mapa nikdy (návrh Clauda). Vlastní sídlo na náhradním
   políčku se použije jako na sousedním (opakovaný i souběžný odchod týmž směrem najde totéž)
   a vlastní sídlo bez vsí tak, jak je uložené – výřez a seed se mu nemění, ani když je bez výřezu
-  a kostra tudy stezku vede. Žádné v dosahu → `NO_DRY_MAP_THERE` (odchod syna po pohřbu i schránka
+  a kostra tudy stezku vede. Cíl vybírá `worldTarget` bez zápisu – sdílí ho náhled v okně odchodu
+  (`leaveTargets`, village-people.md – Odchod do nové vsi). Žádné v dosahu → `NO_DRY_MAP_THERE` (odchod syna po pohřbu i schránka
   správce zkusí další směr). **Nové sídlo** (`newMap` v `new-village.ts`, jedna mezipaměť kostry na
   odchod): suché je bez výřezu a bez verze `skeleton` (krajina z `cellLandscapeSeed` jako dřív), na
   stezce bez řeky a na suché mapě u hor nese výřez políčka (`skeletonSlice`), verze

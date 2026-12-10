@@ -16,14 +16,13 @@ import {
   nameLineMan,
   setStewardOn,
   journeyArrived,
-  migrationLeg,
-  migrationLegDays,
-  migrationTravel,
+  migrationRouteTravel,
   placementVillageOf,
   settlersOf,
   suggestVillageName,
   travellingVillage,
   type Direction8,
+  type MigrationPath,
   type MigrationTravel,
   type Position,
   type Settlers,
@@ -34,9 +33,9 @@ import { NOT_PLAYER_VILLAGE, findPlayerVillage } from './player-villages';
 import type { LandscapeSource, SeedSource, Settlement, SettlementRepository } from './settlements';
 import { updateLivingVillage, updateVillage } from './update-village';
 import type { HouseRepository } from './houses';
-import { targetSettlement } from './new-village';
+import { leaveTargets, targetSettlement } from './new-village';
 import { followPlayerLord } from './player-lord';
-import { migrationRoute, recordMigrationLeg } from './migration-leg';
+import { migrationRoute, recordMigrationLeg, type MigrationRoute } from './migration-leg';
 import type { RouteMapDeps } from './nearby';
 import type { TravelRepository } from './travel-legs';
 import type { VillageRecord, VillageRepository } from './villages';
@@ -156,9 +155,8 @@ export async function leaveVillage(
   if (!target.ok) return target;
   const route = await migrationRoute(deps, target.route);
   const sonVillageName = sonVillage(deps, input);
-  const departed = await depart(deps, input, landscape, route.direction, sonVillageName);
+  const departed = await depart(deps, input, landscape, route, sonVillageName);
   if (!departed.ok) return departed;
-  const days = migrationLegDays(migrationLeg(departed.travel.milli, route.between), departed.day);
   const seed = deps.seeds.nextSeed();
   // akce hráče jdou pod zámkem hráče (web i worker) a `targetSettlement` ověřil, že sídlo ves nemá
   const to = await deps.villages.create(
@@ -174,7 +172,7 @@ export async function leaveVillage(
         {
           direction: route.direction,
           departedDay: departed.day,
-          arrivalDay: departed.day + days,
+          arrivalDay: departed.day + departed.travel.days,
           ...(departed.plague ? { plagueUntil: plagueCarriedUntil(undefined, departed.day) } : {}),
         },
         input.afterFuneral?.stewardOnTheWay ?? false,
@@ -206,6 +204,31 @@ export async function leaveVillage(
   return { ok: true, from: departed.from, to, settlement: target.settlement };
 }
 
+/** Kam a kudy by lidé šli při odchodu tím směrem (`leaveRoutes`), nebo proč tam odejít nejde. */
+export type LeaveRoute = { ok: true; route: MigrationRoute } | { ok: false; reason: string };
+
+/**
+ * Náhled odchodu do všech směrů bez zápisu (okno odchodu ve webu): cíl jako odchod
+ * (`leaveTargets` – týž výběr jako `targetSettlement`, ves se může uhnout z řeky jinam než na
+ * souseda ve směru) a trasa k němu (`migrationRoute`). Dny z ní spočte `migrationRouteTravel` –
+ * tytéž, jaké pak cesta trvá.
+ */
+export async function leaveRoutes(
+  deps: Pick<LeaveVillageDeps, 'settlements' | 'villages' | 'worldSeed' | 'caravans'>,
+  from: Settlement,
+  playerId: string,
+): Promise<Record<Direction8, LeaveRoute>> {
+  const targets = await leaveTargets(deps, from, playerId);
+  const routes = {} as Record<Direction8, LeaveRoute>;
+  for (const direction of DIRECTIONS) {
+    const target = targets[direction];
+    routes[direction] = target.ok
+      ? { ok: true, route: await migrationRoute(deps, target.route) }
+      : { ok: false, reason: target.reason };
+  }
+  return routes;
+}
+
 /** Jméno nové vsi syna vojvody (ze seedu) – odchod domácností ho vybírá až po odchodu. */
 function sonVillage(deps: LeaveVillageDeps, input: LeaveVillageInput): string | undefined {
   return input.sonId === undefined ? undefined : suggestVillageName(deps.seeds.nextSeed());
@@ -214,14 +237,14 @@ function sonVillage(deps: LeaveVillageDeps, input: LeaveVillageInput): string | 
 /**
  * Odchod ze staré vsi (dopočítané do dneška): domácnosti odejdou (`departVillage`), nebo syn
  * vojvody s poměrnou částí vsi (`departWithSon` – do kroniky jméno nové vsi `villageName`),
- * stará ves se uloží. Vrátí ji, osadníky, den odchodu a čas cesty na novou mapu ve směru
- * `direction` (`migrationTravel` – od dvorce ke kraji mapy tempem výprav).
+ * stará ves se uloží. Vrátí ji, osadníky, den odchodu a čas cesty na mapu nové vsi trasou `path`
+ * (`migrationRouteTravel` – od dvorce ke kraji mapy směrem prvního kroku tempem výprav, mapy mezi).
  */
 async function depart(
   deps: LeaveVillageDeps,
   input: LeaveVillageInput,
   landscape: Landscape,
-  direction: Direction8,
+  path: MigrationPath,
   villageName?: string,
 ): Promise<
   | {
@@ -267,7 +290,8 @@ async function depart(
           ? departureBlock(current, input.dwellingIds, day)
           : checkSonLeader(current, sonId, day, undefined, fatherId).reason;
       if (block) return { ok: false, reason: block };
-      const travel = migrationTravel(state, landscape, direction, day);
+      const { direction } = path;
+      const travel = migrationRouteTravel(state, landscape, path, day);
       const departed =
         sonId === undefined
           ? departVillage(state, day, input.dwellingIds, direction)

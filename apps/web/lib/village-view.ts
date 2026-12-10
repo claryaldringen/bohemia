@@ -43,6 +43,7 @@ import {
   type Direction8,
   type GridCell,
   type Landscape,
+  type LeaveRoute,
   type PendingDeparture,
   type VillageRecord,
   type VillageState,
@@ -579,6 +580,8 @@ export interface VillageViewContext {
   cell?: GridCell | null;
   /** Proč z téhle mapy na novou mapu odejít nejde (mapa bez polohy v mřížce), nebo null. */
   mapsBlocked?: string | null;
+  /** Kam a kudy by lidé při odchodu šli po směrech (`leaveRoutes`); bez nich k sousedovi ve směru. */
+  leaveRoutes?: Partial<Record<Direction8, LeaveRoute>>;
   /** Práva hráče v téhle vsi (`villageAccess`); bez nich všechna (vlastní ves, dev náhled). */
   rights?: VillageRightsView;
   /** Čekající odchod mladšího syna po pohřbu (`House.pendingDeparture`) – ukáže se v jeho vsi. */
@@ -660,7 +663,13 @@ export function buildVillageView(
   const obstacles = obstaclesOf(landscape);
   const summary = summarizeVillage(state, day, obstacles, landscape);
   const gameOver = context.gameOver ?? false;
-  const leave = leaveOptions(state, landscape, context.ownMaps ?? {}, context.mapsBlocked ?? null);
+  const leave = leaveOptions(
+    state,
+    landscape,
+    context.ownMaps ?? {},
+    context.mapsBlocked ?? null,
+    context.leaveRoutes,
+  );
   const persons = scenePersons(state, day);
   return {
     id: record.id,

@@ -4,13 +4,14 @@ import {
   dateOfDayIndex,
   directionBetween,
   lineMen,
-  migrationTravel,
+  migrationRouteTravel,
   sonDeparturePreview,
   wholeVillageBlock,
   wholeVillagePreview,
   type CartKind,
   type Direction8,
   type Landscape,
+  type LeaveRoute,
   type PendingDeparture,
   type VillageState,
   type WholeVillagePreview,
@@ -22,7 +23,7 @@ import {
 /** Odchod na novou mapu ve směru – dny cesty, nebo proč tím směrem nejde. */
 export interface LeaveDirection {
   direction: Direction8;
-  /** Dny cesty ke kraji mapy tempem výprav (`migrationTravel`). */
+  /** Dny cesty na mapu nové vsi tempem výprav (`migrationRouteTravel`) – tytéž, jaké pak cesta trvá. */
   days: number;
   /** Proč tím směrem nejde (vlastní ves tam už je…), nebo null. */
   blocked: string | null;
@@ -152,15 +153,18 @@ export function ownVillageThere(name: string): string {
 }
 
 /**
- * Odchod na novou mapu po směrech: dny cesty od dvorce ke kraji mapy tempem výprav
- * (`migrationTravel`), tím směrem, kde už leží vlastní ves, ne; mapa bez polohy v mřížce (jen
- * nesídelní) nikam.
+ * Odchod na novou mapu po směrech: dny cesty trasou, kudy lidé opravdu půjdou (`routes` z jádra –
+ * `leaveRoutes`: ves se může uhnout z řeky jinam než na souseda ve směru) touž funkcí jako odchod
+ * (`migrationRouteTravel`); směr bez trasy (dev náhled, správce bez práva odejít) – soused ve směru.
+ * Tím směrem, kde už leží vlastní ves, ne; mapa bez polohy v mřížce (jen nesídelní) nikam; jinak
+ * důvod odchodu (`routes` – cizí mapa, krajina jen s řekou).
  */
 export function leaveOptions(
   state: VillageState,
   landscape: Landscape,
   ownMaps: Partial<Record<Direction8, string>>,
   mapsBlocked: string | null,
+  routes: Partial<Record<Direction8, LeaveRoute>> = {},
 ): VillageLeave {
   return {
     cart: leavingCart(state, state.lastDay)?.cart.kind ?? null,
@@ -168,11 +172,15 @@ export function leaveOptions(
     allBlocked: wholeVillageBlock(state),
     directions: DIRECTIONS.map((direction) => {
       const own = ownMaps[direction];
+      const route = routes[direction];
+      const path = route?.ok ? route.route : { direction, between: [] };
       return {
         direction,
         // odchod dnes – v zimě sněhem (travel.md – Pravidla 1, sníh)
-        days: migrationTravel(state, landscape, direction, state.lastDay).days,
-        blocked: mapsBlocked ?? (own === undefined ? null : ownVillageThere(own)),
+        days: migrationRouteTravel(state, landscape, path, state.lastDay).days,
+        blocked:
+          mapsBlocked ??
+          (own !== undefined ? ownVillageThere(own) : route?.ok === false ? route.reason : null),
       };
     }),
   };

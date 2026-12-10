@@ -1033,6 +1033,29 @@ export function migrationLegDays(leg: TravelLeg, departDay: number): number {
   return travelLegDays(leg, departDay * 1000);
 }
 
+/** Kudy lidé jdou na mapu nové vsi – směr prvního kroku a přejezdy map mezi (`migrationRoute`). */
+export interface MigrationPath {
+  direction: Direction8;
+  /** Přejezdy map mezi starou mapou a mapou nové vsi (tisíciny dne); ves vedle – žádné. */
+  between: readonly number[];
+}
+
+/**
+ * Čas cesty stěhování trasou `path` s odchodem na začátku dne `departDay`: stará mapa od dvorce ke
+ * kraji směrem prvního kroku (`migrationTravel(…).milli`), dny celé nohy (`migrationLeg`,
+ * `migrationLegDays` – mapy mezi celé). Ves se může uhnout z řeky jinam než na souseda ve směru
+ * odchodu (`sonCellNear`) – odchod (`leaveVillage`) i náhled v okně odchodu počítají touto funkcí.
+ */
+export function migrationRouteTravel(
+  state: VillageState,
+  landscape: Landscape,
+  path: MigrationPath,
+  departDay: number,
+): MigrationTravel {
+  const { milli } = migrationTravel(state, landscape, path.direction, departDay);
+  return { milli, days: migrationLegDays(migrationLeg(milli, path.between), departDay) };
+}
+
 /**
  * Noha stěhování v registru cest (plán 2026-12-05-travel-tempo – Úloha 7): klíč `key` + `:there`,
  * vyráží na začátku dne `departedDay`, úseky `migrationLeg(milli, between)` – stará mapa `milli`,

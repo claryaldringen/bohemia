@@ -17,6 +17,7 @@ import {
 import {
   SUCCESSOR_STAYS,
   isVillageTravelling,
+  migrationRouteTravel,
   migrationTravel,
   type MerchantStop,
   type Person,
@@ -30,8 +31,10 @@ import { foundVillageForSettlement } from '../found-village';
 import {
   LEAVE_ONLY_TO_NEW_MAP,
   NOT_ARRIVED,
+  NO_WORLD_CELL,
   FOREIGN_MAP_THERE,
   OWN_MAP_THERE,
+  leaveRoutes,
   leaveVillage,
   settleJourney,
   type LeaveDestination,
@@ -374,6 +377,63 @@ describe('leaveVillage – tempo výprav', () => {
     ]);
     expect(journey.direction).toBe('NE');
     expect(journey.arrivalDay - journey.departedDay).toBe(expected.days);
+  });
+
+  it('náhled v okně odchodu (`leaveRoutes`) ukáže dny cesty, i když se ves uhne z řeky', async () => {
+    // seed světa 4242: z (−6, 0) na sever ves vznikne na (−5, 1), z (−5, 1) na sever na (−5, 3)
+    const cases: [WorldCell, WorldCell][] = [
+      [
+        { x: -6, y: 0 },
+        { x: -5, y: 1 },
+      ],
+      [
+        { x: -5, y: 1 },
+        { x: -5, y: 3 },
+      ],
+    ];
+    for (const [home, cell] of cases) {
+      const { deps, settlementId, villageId, sonHome } = await player(false, home);
+      const from = (await deps.settlements.find(settlementId))!;
+      const routes = await leaveRoutes(deps, from, PLAYER);
+      const north = routes.N;
+      if (!north.ok) throw new Error(north.reason);
+      expect(north.route.to).toEqual(cell);
+      // náhled nic nezakládá
+      expect(deps.settlements.settlements).toHaveLength(1);
+      const before = deps.villages.records.get(villageId)!.state;
+      const preview = migrationRouteTravel(before, landscape, north.route, TODAY + 1).days;
+      // dřívější náhled – k sousedovi ve směru; o políčko dál jdou přes mapu mezi celou
+      const neighbour = migrationTravel(before, landscape, 'N', TODAY + 1).days;
+      if (north.route.between.length > 0) expect(preview).toBeGreaterThan(neighbour);
+      const result = await leaveVillage(deps, {
+        playerId: PLAYER,
+        villageId,
+        today: TODAY + 1,
+        dwellingIds: [sonHome],
+        destination: { kind: 'map', direction: 'N' },
+      });
+      if (!result.ok) throw new Error(result.reason);
+      expect(result.settlement.worldCell).toEqual(cell);
+      const journey = result.to.state.journey!;
+      expect(journey.arrivalDay - journey.departedDay).toBe(preview);
+      expect(journey.direction).toBe(north.route.direction);
+    }
+  });
+
+  it('náhled bez zápisu: sídelní sídlo bez polohy jde z (0, 0), důvody jako odchod', async () => {
+    const { deps, settlementId } = await player();
+    const seat = (await deps.settlements.find(settlementId))!;
+    const unplaced = { ...seat, worldCell: null };
+    const routes = await leaveRoutes(deps, unplaced, PLAYER);
+    expect(routes.N).toEqual({
+      ok: true,
+      route: { direction: 'N', between: [], to: { x: 0, y: 1 } },
+    });
+    expect(deps.settlements.settlements).toHaveLength(1);
+    expect(deps.settlements.settlements[0]!.worldCell).toEqual({ x: 0, y: 0 });
+    // mapa bez polohy, která není sídelní, nikam
+    const nowhere = await leaveRoutes(deps, { ...unplaced, isSeat: false }, PLAYER);
+    expect(nowhere.N).toEqual({ ok: false, reason: NO_WORLD_CELL });
   });
 
   it('odříznutý rod – noha se nezapíše', async () => {

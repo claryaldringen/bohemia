@@ -14,6 +14,7 @@ import {
   NO_VILLAGE,
   NO_WORLD_CELL,
   isFullVillage,
+  leaveRoutes,
   leaveVillage,
   choosePlayerDeparture,
   settleJourney,
@@ -90,6 +91,7 @@ import {
   type DwellingPlot,
   type BuildableDwellingType,
   type Direction8,
+  type LeaveRoute,
   type Landscape,
   type Position,
   type SacredBuildingKind,
@@ -329,6 +331,7 @@ async function viewOf(
       !stewarding && from && from.worldCell === null && !from.isSeat && !from.localCell
         ? NO_WORLD_CELL
         : null,
+    leaveRoutes: await leaveRoutesOf(ctx, from, access?.rights.allowed, stewarding),
   });
   // rod zajatců (výkupné jen rodu protistrany): ves původu → majitel → jeho živý rod
   const prisoners = view.manor?.prisoners;
@@ -362,6 +365,24 @@ async function viewOf(
   }
   const stamp = await currentStewardViewStampOfPlayer(ctx.actorId, ctx.villageId);
   return stamp === null ? view : { ...view, stamp };
+}
+
+/**
+ * Kam a kudy by lidé z mapy `from` odešli po směrech (`leaveRoutes` – cíl a trasa jako odchod, ves
+ * se může uhnout z řeky); jen kdo smí lidi odvést (vystěhovat, poslat syna – `allowed`, chybí = vše).
+ * Správci cizí vsi jen trasy – důvody by prozradily mapy držitele (jako `ownMaps`).
+ */
+async function leaveRoutesOf(
+  ctx: Extract<Context, { ok: true }>,
+  from: Settlement | undefined,
+  allowed: ReadonlySet<VillageRight> | undefined,
+  stewarding: boolean,
+): Promise<Partial<Record<Direction8, LeaveRoute>>> {
+  if (!from || (allowed && !allowed.has('evacuate') && !allowed.has('sendSons'))) return {};
+  const routes = await leaveRoutes(gameDeps(), from, ctx.playerId);
+  return stewarding
+    ? Object.fromEntries(Object.entries(routes).filter(([, route]) => route.ok))
+    : routes;
 }
 
 /** Políčko sídla ve světě – odříznuté sídlo v místní mřížce ho nemá (sídlo bez mřížky je střed). */
