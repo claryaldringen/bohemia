@@ -260,19 +260,29 @@ export function bridgeDefenceStep(s: JourneyState, tick: number, ctx: TickContex
 | { kind: 'defence-joined'; journeyId: string; personIds: number[] }
 ```
 
-- [ ] **Step 1: Testy `journey-adopt.test.ts`** – `předání s Útokem`: `adoptUnits` s `then` `AdoptDefendBridge` → nová skupina na místě předání, `party.attack` = cíl, `party.defends` s `threatDay` = dnešek, čekání neběží (`arrivedTick` null); lidé mají `defence` = `adoptId`; stejné `adoptId` podruhé nic.
-- [ ] **Step 2: Testy `journey-defence.test.ts`**
+- [x] **Step 1: Testy `journey-adopt.test.ts`** – `předání s Útokem`: `adoptUnits` s `then` `AdoptDefendBridge` → nová skupina na místě předání, `party.attack` = cíl, `party.defends` s `threatDay` = dnešek, čekání neběží (`arrivedTick` null); lidé mají `defence` = `adoptId`; stejné `adoptId` podruhé nic.
+- [x] **Step 2: Testy `journey-defence.test.ts`**
   - `ves dostane defence-joined`: po předání jedna událost `defence-joined` s `journeyId` výpravy a lidmi jedné vsi, značka `defence` zmizí; další takt nic.
   - `útok otevře boj se sekáči`: sekáči jiné výpravy na mapě (`partiesOn`) → obránci dojdou a otevřou boj skupin (dnešní `openFight`), sekáči neseká (`engaged`).
   - `sekáči odešli z mapy`: cíl zmizí → `endAttack`, skupina stojí; den po odchodu nepřítele (`returnDayAfter`) jde domů (`turnHome`); dokud nepřítel rodu `threat` nebo rodu ve válce na mapě stojí, `threatDay` se posouvá.
   - `rozkaz hráče převezme`: příkaz Jdi nebo Útok od hráče výpravy → `defends` zmizí, domů sama nejde.
   - `vcelku = po kouscích`: týž výsledek po 1 / 7 / 40 taktech.
-- [ ] **Step 3: Test `inbox.test.ts`** – `defence-joined`: muž doma → `away { kind: 'journey', refId: journeyId }` bez `fed`; muž pryč (útěk, jiná výprava) – beze změny; podruhé nic.
-- [ ] **Step 4: Test pohledu** – výprava hráče B s předanou skupinou: `PartyView.attack.kind === 'party'` (cíl sekáči A), `controllable` true, `waitDaysLeft` null.
-- [ ] **Step 5:** Testy z kroků 1–4 – FAIL.
-- [ ] **Step 6:** `addParty` – pro `then.kind === 'attack'` nastavit útok stejně jako `attackPeople` pro cíl `party` (stopRest, `arrivedTick` null) a `defends`; `bridgeDefenceStep` – `reportJoined` obdobou `journey-hide.ts` (klíč `defence`), návrat obdobou `alarmForestStep` (sdílet `enemyOn` – vytáhnout a exportovat z `journey-hide.ts`); `orderParty` a útok hráče (`attackPeople`) smažou `defends`; `inbox.ts` – `defence-joined`.
-- [ ] **Step 7:** Testy – PASS; `npx vitest run packages/game/src/domain` – PASS.
-- [ ] **Step 8:** `docs/code/journey.md` (Předání jednotek – `AdoptDefendBridge`; nová sekce „Obrana mostu správcem“), `docs/code/village-core.md` (schránka – `defence-joined`); commit `feat(game): obránci mostu jako skupina hráče vsi`.
+- [x] **Step 3: Test `inbox.test.ts`** – `defence-joined`: muž doma → `away { kind: 'journey', refId: journeyId }` bez `fed`; muž pryč (útěk, jiná výprava) – beze změny; podruhé nic.
+- [x] **Step 4: Test pohledu** – výprava hráče B s předanou skupinou: `PartyView.attack.kind === 'party'` (cíl sekáči A), `controllable` true, `waitDaysLeft` null.
+- [x] **Step 5:** Testy z kroků 1–4 – FAIL.
+- [x] **Step 6:** `addParty` – pro `then.kind === 'attack'` nastavit útok stejně jako `attackPeople` pro cíl `party` (stopRest, `arrivedTick` null) a `defends`; `bridgeDefenceStep` – `reportJoined` obdobou `journey-hide.ts` (klíč `defence`), návrat obdobou `alarmForestStep` (sdílet `enemyOn` – vytáhnout a exportovat z `journey-hide.ts`); `orderParty` a útok hráče (`attackPeople`) smažou `defends`; `inbox.ts` – `defence-joined`.
+- [x] **Step 7:** Testy – PASS; `npx vitest run packages/game/src/domain` – PASS.
+- [x] **Step 8:** `docs/code/journey.md` (Předání jednotek – `AdoptDefendBridge`; nová sekce „Obrana mostu správcem“), `docs/code/village-core.md` (schránka – `defence-joined`); commit `feat(game): obránci mostu jako skupina hráče vsi`.
+
+Hotovo (commit f2cddda79). Odchylky: `bridgeDefenceStep(s, ctx, out)` bez `tick` (návrat taktem
+nepotřebuje). `defence-joined` má den předání (`s.day` – muži odcházejí dnes; `refuge-joined` má
+den nato jen kvůli pořadí po `refuge-depart`) a lidi jedné vsi v jedné události (bez klíče předání –
+událost ho nenese). Obranu (`defends`) smaže kromě Jdi, Přes okraj, Domů a Útoku hráče i Stráž
+(`setPatrol` – nastavení hlídání je rozkaz) a každý návrat domů (`turnHome` – i po čekání či zlomu
+v boji), takže skupina s `defends` je vždy venku. Nepřítel se hledá na mapách všech hloučků skupiny
+(obránci mapu vsi neopouštějí – cíl mimo ni útok ukončí); napadená skupina (`engaged`) jde domů až
+po propuštění. Test pohledu je v `expedition-view.test.ts` (`PartyView` tam žije). Nová sekce
+`journey.md` – Obrana mostu správcem stojí za Varováním vsí před skupinou.
 
 ---
 
