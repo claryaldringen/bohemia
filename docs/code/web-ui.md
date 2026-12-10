@@ -521,6 +521,13 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   po jejích položkách). Rozhraní
   obydlí hned ukáže jako staveniště a akce posílá na server za sebou (fronta `runAction` v `useVillageSync`).
 
+- **e2e dvorec s dvorem (`manor-yard.spec.ts`, plán 2026-12-10-manor-yard):** `villageSpots` bere
+  polohu domu z `manorPlotAt` (pozemek dvorce s dvorem si pamatuje `MANOR_PLOTS`), `found` klikne
+  „Dvorec vojvody“ a potvrdí `{ kind: 'manor' }` (`confirmManor`); `withBuiltFirstDwelling` dostaví
+  zemnici i s pozemkem a plot dvora zahodí. Spec zapíše stav „zemnice hotová, plot z poloviny“
+  (stavba `manor-fence` – panel dvorce ukáže `manor-fence` s procenty, brána ve scéně není), pak
+  plot dostaví (`journeyScene().gate` – brána cvičiště – se objeví až teď).
+
 - **e2e:** testy běží v běžícím pomalém světě (2000–2200). Kliknutí do scény při umisťování
   nahrazuje háček `window.__bohemiaE2E.confirmPlacement`, kam kliknout myší pro výběr řekne
   `projectToScreen` (`lib/e2e-hooks.ts`) – existují jen v buildu s `NEXT_PUBLIC_E2E_HOOKS=1`

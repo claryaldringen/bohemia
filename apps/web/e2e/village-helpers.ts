@@ -414,6 +414,8 @@ export function withBuiltFirstDwelling(state: VillageState): VillageState {
         builtDay: state.lastDay,
         condition: 1,
         position: site.position,
+        // pozemek dvorce s dvorem (plot dvora se stavěl po zemnici – tady je hotový, `manorFence` pryč)
+        ...(site.plot ? { plot: site.plot } : {}),
       },
       ...state.dwellings,
     ],
@@ -604,7 +606,11 @@ export function freeHomes(
     const others = [...taken, ...homes];
     if (others.some((o) => Math.hypot(o.x - spot.x, o.z - spot.z) < FREE_HOME_SPACING_M)) continue;
     const village: PlacementVillage = {
-      dwellings: [...taken, ...homes].map((position) => ({ type: 'zemnice', position })),
+      // dvorec s dvorem zabírá celý pozemek (dvě políčka) – `villageSpots` ho pamatuje v MANOR_PLOTS
+      dwellings: [...taken, ...homes].map((position) => {
+        const plot = MANOR_PLOTS.get(position);
+        return { type: 'zemnice', position, ...(plot ? { plot } : {}) };
+      }),
       constructions: [],
       parts: [],
     };

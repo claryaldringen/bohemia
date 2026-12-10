@@ -271,7 +271,9 @@ Hotovo – odchylky: (1) Zemnice na místě domu uprostřed políčka, vchodem k
 - [ ] Spec: založení – v mřížce „Dvorec vojvody“, stav nese stavbu zemnice s `plot.yard` a vyhrazeným dřevem; zápisem stavu dostavět zemnici → panel dvorce s postupem plotu, scéna vytyčení; dostavět plot → brána a cvičiště; zemnice dožije (zápis stavu + skok v čase) → dvorec na tomtéž pozemku.
 - [ ] Spustit `manor-yard.spec.ts`, `village.spec.ts`, `newcomers.spec.ts`, `log-house.spec.ts` a projekt `worker` `journey-worker.spec.ts`; zbytek e2e jednou v integrační větvi.
 - [ ] Docs: `docs/code/web-ui.md` – e2e (helper `found` s dvorcem).
-- [ ] Kontroly, commit `test(e2e): dvorec s dvorem od založení vsi`.
+- [x] Kontroly, commit `test(e2e): dvorec s dvorem od založení vsi`.
+
+Hotovo – odchylky: helpery `found`, `confirmManor`, `villageSpots` už hotovy z Úlohy 7; v Úloze 9 přibyl pozemek dvorce (`plot`) do `withBuiltFirstDwelling`. Spec `manor-yard.spec.ts` zapisuje stav zápisem (zemnice hotová + stavba `manor-fence` z poloviny → panel `manor-fence` 50 %, brána cvičiště `journeyScene().gate` null → plot dostavěn → panel bez plotu a brána je). Zemnice dožije (skok v čase) v e2e není – pokrývá ji `manor-yard-rebuild.test.ts` v jádru.
 
 ---
 
