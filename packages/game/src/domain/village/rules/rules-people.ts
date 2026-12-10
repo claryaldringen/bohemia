@@ -84,8 +84,10 @@ export const DWELLING_QUALITY: Readonly<Record<DwellingType, number>> = {
   'dvorec-srub': 0,
 };
 // trade.md – Dvorec vojvody: cena a dřevo dvorce = polozemnice × MANOR.costFactor; pozemek dvou
-// políček (dům a dvůr) se hledá při přestavbě jako u polozemnice do PLOT_RELOCATION_M
-export const MANOR = { costFactor: 1.5 } as const;
+// políček (dům a dvůr) se hledá při přestavbě jako u polozemnice do PLOT_RELOCATION_M.
+// Dvůr od prvního dne (Martin 10. 12. 2026): dvůr 2 políčka 30 × 15 m, obvod 2 × (30 + 15) = 90 m
+// polského plotu (`yardFenceM`) – cena plotu je cena polského plotu opevnění
+export const MANOR = { costFactor: 1.5, yardFenceM: 90 } as const;
 // population.md – Nové obydlí (obyvatelé staví vždy lepší obydlí); log-house.md – Dům (Martin):
 // na nadzemní dům vesničané nepřestavují, dosloužilý nadzemní dům se přestaví zase na nadzemní
 // (vypletený na vypletený – log-house.md – Dům s vypletenými stěnami)

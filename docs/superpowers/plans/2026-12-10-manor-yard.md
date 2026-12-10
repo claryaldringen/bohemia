@@ -145,7 +145,9 @@ export function freeManorSite(landscape: Landscape, obstacles?: ObstacleLayer): 
 - [ ] Implementace; `fortificationCost` importovat z `../fortification/cost` (ověřit, že nevznikne cyklus importů – jinak výpočet přes `FORTIFICATIONS` v `costs.ts`).
 - [ ] `freeVillageSite` – grep volajících (`steward-son.ts`, `apps/web/scripts/seed-test-world.ts`); přepne je Úloha 3 a 6, tady jen nová funkce.
 - [ ] Docs: `docs/code/village-trade.md` – Dvorec vojvody (cena dvorce při založení, `checkManorPlacement`, `freeManorSite`).
-- [ ] Kontroly, commit `feat(game): cena a místo dvorce s dvorem`.
+- [x] Kontroly, commit `feat(game): cena a místo dvorce s dvorem`.
+
+Hotovo – odchylky: `checkManorPlacement` testuje `dvorec` a pak `dvorec-srub` a vrací výsledek většího půdorysu; test svahu používá sklon ≈ 0,08 m/m (výšky `y * 1,2` na políčko). Zlatý otisk vsi ani žádný starý test se nezměnil. Test `fence-cost` rozšířen nebyl – cena je v `costs.test.ts`.
 
 ### Úloha 3: Založení vsi s dvorcem
 

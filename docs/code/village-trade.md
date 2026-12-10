@@ -24,6 +24,16 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   Panel: portrét „Dvorec vojvody“ a vylepšení vsi (`hud/ManorPanel.tsx`, data `lib/manor-view.ts`).
   Ikona `icons/build/dvorec.png`, ukázka **Dvorec vojvody** na `/dev/buildings`.
 
+- **Dvorec od prvního dne – cena a místo** (trade.md – Dvůr od prvního dne; plán
+  `docs/superpowers/plans/2026-12-10-manor-yard.md`, úloha 2; zatím jen stavební kameny, založení
+  vsi je přepne úloha 3): `MANOR.yardFenceM` = 90 m obvodu dvora (`rules-people.ts`);
+  `manorFenceCost()` (`buildings/costs.ts`) = cena polského plotu 90 m z `fortificationCost` – 18 čd
+  a 14 klád (13,5 nahoru); `MANOR_FOUNDING_COST` = zemnice + plot (78 čd, 21 stromů předem).
+  `checkManorPlacement` a `manorPlotAt` (`placement/placement-manor.ts`): pozemek se dvorem musí
+  projít pro `dvorec` i `dvorec-srub` (přísnější vyhrává – plocha se už nemění), `manorPlotAt`
+  bez zvolené strany bere první volnou z `YARD_SIDES` (vpředu, vpravo, vlevo, vzadu).
+  `freeManorSite` (`people/village-site.ts`) = spirála po políčkách od `villageSite` bez lesa
+  (`takeLand: false`); `freeVillageSite` zůstává do přepnutí volajících.
 - **Zemská stezka** (trade.md – Zemská stezka; `trail.ts`): `trailRoutes` – jedna Dijkstra po
   terénu pěšin celé krajiny (`trailTerrain` s překážkami, po pevné cestě × 0,5 – `TRAIL`) z místa
   za branou dvorce (`trailStart`) do všech 8 směrů (`DIRECTIONS`, `Direction8` = `NeighborDirection`

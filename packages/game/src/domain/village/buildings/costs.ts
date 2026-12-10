@@ -1,4 +1,5 @@
 import type { ObstacleLayer } from '../../landscape';
+import { fortificationCost } from '../fortification/cost';
 import { PEN } from '../livestock/oxen';
 import { PIER } from '../rules/rules-boats';
 import { WOODEN_BRIDGE } from '../rules/rules-bridges';
@@ -10,6 +11,7 @@ import {
   dwellingBuildLabor,
   FELLING_MAN_DAYS_PER_TREE,
   HUMNO,
+  MANOR,
   ORCHARD,
   VINEYARD,
   SACRED_BUILDINGS,
@@ -289,3 +291,19 @@ export function payUpfront(
   const { upfront } = costs[kind];
   state.storesKg -= upfront.grain ?? 0;
 }
+
+/**
+ * Plot dvora dvorce (trade.md – Dvůr od prvního dne; cena polského plotu, fortifications.md –
+ * Cena): práce bez kácení a klády nahoru na celé – `MANOR.yardFenceM` m, tj. 18 čd a 14 klád.
+ */
+export function manorFenceCost(): { laborManDays: number; trees: number } {
+  const fence = fortificationCost('fence', MANOR.yardFenceM);
+  return { laborManDays: fence.laborManDays, trees: Math.ceil(fence.logs) };
+}
+
+/** Cena dvorce při založení – zemnice a plot dvora (pro nabídku a kurzor; kácení přičte stavba). */
+export const MANOR_FOUNDING_COST: BuildCost = {
+  laborManDays: BUILD_COSTS.zemnice.laborManDays + manorFenceCost().laborManDays,
+  perHa: false,
+  upfront: { wood: (BUILD_COSTS.zemnice.upfront.wood ?? 0) + manorFenceCost().trees },
+};

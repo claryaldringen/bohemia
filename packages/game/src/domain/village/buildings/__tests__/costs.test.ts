@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { foundField, foundVillage, startNewDwelling } from '../../core/actions';
 import {
   BUILD_COSTS,
+  MANOR_FOUNDING_COST,
+  manorFenceCost,
   affordability,
   buildAffordability,
   payUpfront,
@@ -173,5 +175,16 @@ describe('akce s cenou předem', () => {
     expect(() =>
       startNewDwelling(once, DAY, 'polozemnice', { ...POSITION, x: 80 }, 0),
     ).not.toThrow();
+  });
+});
+
+describe('cena dvorce při založení', () => {
+  // trade.md – Dvůr od prvního dne: zemnice + plot 90 m za cenu polského plotu (18 čd, 14 klád)
+  it('plot dvora = 18 čd a 14 klád (13,5 nahoru)', () => {
+    expect(manorFenceCost()).toEqual({ laborManDays: 18, trees: 14 });
+  });
+
+  it('dvorec = zemnice + plot: 78 čd a 21 stromů předem', () => {
+    expect(MANOR_FOUNDING_COST).toEqual({ laborManDays: 78, perHa: false, upfront: { wood: 21 } });
   });
 });

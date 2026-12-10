@@ -109,7 +109,7 @@ export function withPlots(
 }
 
 /** Strany, kam od políčka domu dvorce zkusit dvůr (sloupec, řádek – řádek roste k +z). */
-const YARD_SIDES: readonly (readonly [number, number])[] = [
+export const YARD_SIDES: readonly (readonly [number, number])[] = [
   [0, -1],
   [1, 0],
   [-1, 0],
