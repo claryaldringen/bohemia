@@ -6,6 +6,9 @@ import { PANEL_HOTKEYS } from '@/lib/panel-keys';
 import { Dialog } from './Dialog';
 import { Tooltip } from './Tooltip';
 
+/** Zvětšení obsahu knihy – okno je o stejný poměr větší (40 × 48 rem → 48 × 58 rem). */
+const BOOK_ZOOM = 1.2;
+
 const TAB_ICONS: Readonly<Record<BookTab, string>> = {
   notices: '/icons/resources/bell.png',
   chronicle: '/icons/resources/chronicle.png',
@@ -126,12 +129,15 @@ export function BookPanel({
       }
       onClose={onClose}
       closeOnEscape={closeOnEscape}
-      widthClass="h-[40rem] w-[48rem]"
+      widthClass="h-[48rem] w-[58rem]"
       testId="book-panel"
       backdropTestId="book-backdrop"
       closeTestId="book-close"
     >
-      {children}
+      {/* obsah knihy o pětinu větší (písmo i ikony), ať se v ní líp čte – Martin 10. 12. 2026 */}
+      <div data-testid="book-content" style={{ zoom: BOOK_ZOOM }}>
+        {children}
+      </div>
     </Dialog>
   );
 }

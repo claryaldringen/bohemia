@@ -2114,7 +2114,8 @@ Podoba knihy a výběr záložky jsou návrhy Clauda.
   u praporu rodu, který z lišty zmizel). Bez vsi i u vymřelé vsi tam je (upozornění a rod má hráč
   vždy).
 - **Panel** (`book-panel`, závoj `book-backdrop`, křížek `book-close`): standardní `Dialog`
-  uprostřed obrazovky, stálá velikost (`h-[40rem] w-[48rem]`, nikdy větší než obrazovka) – Esc,
+  uprostřed obrazovky, stálá velikost (`h-[48rem] w-[58rem]`, nikdy větší než obrazovka); obsah
+  (`book-content`) je zvětšený `zoom` 1,2 (`BOOK_ZOOM` – Martin 10. 12. 2026: „Udělej knihu větší, ať se v ní líp čte“) – Esc,
   křížek a klik mimo knihu zavřou. Esc chytá `Dialog` na okně v zachytávací fázi a zastaví ho –
   klávesy vsi (`use-village-hotkeys`, Esc zruší výběr) ho nedostanou, takže s vybraným pánem
   zavře Esc napřed knihu a výběr zůstane (druhé Esc ho zruší). Obsluhu zavření čte posluchač přes
