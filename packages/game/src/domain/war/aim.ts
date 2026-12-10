@@ -92,7 +92,8 @@ export function shotHit(
 }
 
 /**
- * Lidé na nohou obou stran (ne padlí, ranění ani ti, kdo z bojiště utekli), jejichž střed leží
+ * Lidé na nohou obou stran (ne padlí, ranění, ti, kdo z bojiště utekli, ani čekající ve frontě
+ * u dveří kostela), jejichž střed leží
  * v kruhu `radiusM` kolem `at`, v pořadí bojovníků; střelec sám ne.
  */
 export function shotCandidates(
@@ -106,6 +107,8 @@ export function shotCandidates(
   const out: ShotCandidate[] = [];
   for (const f of fighters) {
     if (f.id === shooter.id || f.state === 'down' || f.state === 'fled') continue;
+    // ve frontě u dveří kostela – mimo boj, šíp ho nezasáhne (`Fighter.waiting`)
+    if (f.waiting) continue;
     if (dist2(f.pos, at) > r2 + 1e-9) continue;
     out.push({ id: f.id, side: f.side, areaM2: visibleAreaM2(pose(f)) });
   }

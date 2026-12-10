@@ -616,6 +616,16 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   nehledá (průchody hradbou také ne, ke vsi to má blízko) – jeho stav se nemění. Testy „pohyb
   v boji podél hustého lesa“ v `battle.test.ts` (průsek do L, skvrna, pás, skvrna před branou
   palisády, kapsa lesa před místem průlomu, průsek do U, zastaralá trasa do lesa).
+- **Fronta u dveří kostela (plán 2026-12-10-church-attack – Úloha 9; `church-door-fight.ts`)** –
+  `Fighter.waiting` (volitelné): bojovník čeká ve frontě u vyražených dveří kostela – v `battleTick`
+  stojí (`fightStep` se přeskočí, `aim` null), neudeří ani nevystřelí, `canAttack` ho jako cíl
+  vyloučí (jako kopáče v podkopu), šíp ho nezasáhne (`shotCandidates`), nevzdá se (`yieldsNow`).
+  Nastaví ho `doorQueue(b)` před každým taktem boje u dveří (`journey-fight.ts` – `battleStep`):
+  z bojovníků na nohou (`inFight`) stojí u dveří prvních `WAR.churchDoor.attackers` (1) útočníků
+  v pořadí bojovníků a prvních `FORTIFICATIONS.defense.gateMen` (2) obránců – napřed muži rodu
+  (`line`), pak ostatní –, ostatní čekají; kdo leží, utekl, utíká či se vzdal, nečeká. Padne-li muž
+  u dveří, nastoupí v dalším taktu další v pořadí. Bonus síly žádný – výhoda úzkého vchodu je jen
+  fronta. Testy `church-door-fight.test.ts`.
 - **Vzdání (groups.md – řádek 43; plán 2026-12-08-captives-forest-herds – Úloha 3)** –
   `domain/war/yield.ts`: `isArmed(f)` (`Fighter.armed`), `yieldsNow(f, foes, reachM)` – kdo stojí
   na nohou (`fight`, `flee`) se vzdá ozbrojenému nepříteli, který bojuje a je od něj nejvýš
@@ -625,7 +635,8 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   vzdání uteče (`startFlee`), bez cesty se vzdá. Vzdání = `surrender` z `rout.ts` (stav `fled`,
   `surrendered`, `yieldedTo` – strana nepřítele; i vzdaní při bodu zlomu za hradbou). Vzdaný je
   ztráta k bodu zlomu skupiny (`breakpoints`) i opevnění (`assaultLossShare`) jako padlý a raněný
-  (návrh Clauda). **Kdo je ozbrojený** (`armed` plní ti, kdo bojovníky staví – Rozhodnutí plánu 4):
+  (návrh Clauda). Čekající ve frontě u dveří kostela (`Fighter.waiting`) se nevzdá ani k vzdání
+  nikoho nepřiměje. **Kdo je ozbrojený** (`armed` plní ti, kdo bojovníky staví – Rozhodnutí plánu 4):
   `defenderRoster` muž rodu, muž od `WAR.defenderAges.manFrom` do stáří a host z ochrany;
   `fightStrength(…).armed` (muž rodu a muž v letech – `partyDefenders`, `attackersOf`, hosté boje
   `admitGuests`, `raidHostOf` – neozbrojený člověk výpravy nese `CampaignMember.unarmed`, muži
@@ -659,7 +670,8 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   a přes plot `climbing` (`onLadder`), obránce na ochozu (`Fighter.onWall`) proti ráně přes hradbu
   `parapet`, v krytu pod palbou (`Fighter.cover`) `cover`, jinak `standing`, `visibleAreaM2`
   0,85 / 0,25 / 0,025 / 0,85 / 0;
-  `shotCandidates` – všichni na nohou obou stran (ne `down` ani `fled`) se středem v kruhu kolem cíle,
+  `shotCandidates` – všichni na nohou obou stran (ne `down` ani `fled`, ne čekající ve frontě
+  u dveří kostela – `Fighter.waiting`) se středem v kruhu kolem cíle,
   v pořadí bojovníků, bez střelce; `shotChance` = Σ ploch ÷ π r² (nejvýš 1); `shotHit(kandidáti, r,
 roll, pick)` – zásah, když `roll` < šance, zasažený váhou podle plochy. `bowShot(střelec, cíl,
 bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu z `CampaignMember.bowSkill` /

@@ -209,6 +209,13 @@ export interface Fighter {
    */
   underground?: true;
   /**
+   * Čeká ve frontě u dveří kostela (`church-door-fight.ts` – `doorQueue`; plán
+   * 2026-12-10-church-attack – Rozhodnutí plánu 6, Úloha 9): nehýbe se, na nikoho neútočí a nikdo
+   * na něj (ani šíp – `shotCandidates`); nastoupí, až muž u dveří padne, vzdá se či uteče. Jinak
+   * chybí. Fronta ho nastaví každý takt před `battleTick`.
+   */
+  waiting?: true;
+  /**
    * Útočník-střelec zapaluje dům za hradbou (`battle-fire.ts` – `fireInBattle`; plán
    * 2026-12-09-house-plunder, Úloha 8): jde na místo střelby `pos` a na lidi nestřílí; jinak chybí.
    */
@@ -1877,7 +1884,9 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
         climbStep(f, w.climb);
         break;
       case 'fight':
-        fightStep(f, w, ctx);
+        // ve frontě u dveří kostela stojí a nikoho nenapadne (`doorQueue`)
+        if (f.waiting) f.aim = null;
+        else fightStep(f, w, ctx);
         break;
     }
     if (f.pos !== from) rampartFatigueStep(f, from, field.grid, b.ticks);
@@ -1890,7 +1899,7 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
     fireOnly.set(id, (fireOnly.get(id) ?? true) && fire);
   };
   for (const f of b.fighters) {
-    if (f.cooldown > 0) continue;
+    if (f.cooldown > 0 || f.waiting) continue;
     // lezec nahoře bojuje s obráncem, který ho nepustí (`aim`); jinak jen muž ve stavu `fight`
     if (f.state !== 'fight' && !(f.state === 'climb' && f.aim !== null)) continue;
     const t = f.aim === null ? undefined : byId.get(f.aim);

@@ -33,7 +33,7 @@ import {
 // napřed vyrazí zavřené dveře prací jako bránu palisády – `FORTIFICATIONS.assault.manHours.cutGate.
 // palisade` (12 mužohodin), u dveří pracuje nejvýš `FORTIFICATIONS.assault.maxMen` (4) živých
 // nezraněných mužů, ne zajatců, po taktech jako sekání pilíře mostu. Obránci za dveřmi práci
-// nebrání. Boj u dveří je Úloha 9 – do té doby útočníci u vyražených dveří stojí.
+// nebrání. Po vyražení boj u dveří (Úloha 9 – `church-door-fight.test.ts`).
 
 /** Mužohodiny dveří a herní hodiny taktu ve světě testů. */
 const DOOR_H = FORTIFICATIONS.assault.manHours.cutGate.palisade;
@@ -77,7 +77,7 @@ function untilBroken(world: CampaignWorld, from: JourneyState, n: number): Door 
 }
 
 describe('dveře jako brána palisády – 12 mužohodin, nejvýš 4 muži (Rozhodnutí plánu 5)', () => {
-  it('4 muži vyrazí dveře za 3 h; pak stojí u dveří (boj u dveří – Úloha 9)', () => {
+  it('4 muži vyrazí dveře za 3 h; pak boj u dveří (Úloha 9)', () => {
     const world = withFacts(knezice(), locked());
     const from = held();
     const d = untilBroken(world, from, 2000);
@@ -91,10 +91,12 @@ describe('dveře jako brána palisády – 12 mužohodin, nejvýš 4 muži (Rozh
       doorBroken: true,
     });
     expect(churchEvents(d.events)).toEqual([]);
-    // lidé jsou pořád uvnitř – útočníci stojí u vyražených dveří, nic nehoří ani se neplení
-    const r = run(world, d.state, 200);
+    // lidé jsou pořád uvnitř – v dalším taktu boj u dveří (`church-door-fight.test.ts`), nic nehoří
+    // ani se neplení
+    const r = run(world, d.state, 1);
     expect(churchEvents(r.events)).toEqual([]);
-    expect(r.commands).toEqual([]);
+    expect(r.commands.map((c) => c.body.kind)).toEqual(['engaged']);
+    expect(r.state.fights?.[0]?.door).toEqual({ ...IN_CHURCH, at: DOOR });
     expect(r.state.parties[0]!.attack).toEqual(RAIDED);
     expect(jobOf(r.state)).toEqual(jobOf(d.state));
     expect(lootOf(r.state)).toBe(0);

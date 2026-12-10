@@ -12,6 +12,7 @@ import {
   type Fighter,
 } from './battle';
 import { cellKey, gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { beatAtDoor, doorHeld, doorQueue, leaveDoor } from './church-door-fight';
 import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { homeVillage, riderHorse } from './journey-horses';
@@ -23,6 +24,7 @@ import { outsidePresences } from './journey-inside';
 import { approachCaravan, caravanRaidStep, inCaravanRaid } from './journey-caravan';
 import { approachVillage, inRaid, raidStep } from './journey-raid';
 import type {
+  DoorSeat,
   FightGuest,
   FightRef,
   FightSeat,
@@ -65,6 +67,9 @@ import { hoursPerTick, tickRandom } from './ticks';
 // která už bojuje v boji jiné výpravy, se k tomu boji přidá na opačnou stranu, než stojí cíl
 // (`joinFight` – skupina stojí v dohledu, `joining`); výprava, které boj patří, ji z fakt přijme
 // (`admitGuests` – host boje `FightGuest`) a pošle jí `engaged`, na konci ztráty a propuštění.
+// Boj u vyražených dveří kostela (plán 2026-12-10-church-attack – Úloha 9; `church-door-fight.ts`):
+// `openDoorFight` z Útoku na kostel otevře boj s lidmi v kostele (`JourneyFight.door`), před každým
+// taktem fronta (`doorQueue`), vyhraný boj nechá útok na kostel běžet (kořist a zapálení).
 
 /** Část boje, kterou sdílí boj skupin a přepadení karavany (`journey-caravan.ts`). */
 type FightBody = Pick<JourneyFight, 'battle' | 'parties'>;
@@ -125,11 +130,19 @@ export function mannedGroups(s: JourneyState, p: JourneyParty): JourneyGroup[] {
  * dotazu – žádné, nenačtené – `MissingData`.
  */
 function presencesOn(cell: GridCell, ctx: TickContext): readonly PartyPresence[] {
+  return outsidePresences(allPresencesOn(cell, ctx));
+}
+
+/**
+ * Všechny skupiny výprav na mapě i s hloučky v kostele (`partiesOn` – boj u dveří kostela a zajetí
+ * v něm); svět bez dotazu – žádné, nenačtené – `MissingData`.
+ */
+function allPresencesOn(cell: GridCell, ctx: TickContext): readonly PartyPresence[] {
   const on = ctx.world.partiesOn;
   if (on === undefined) return [];
   const found = on(cell);
   if (found === null) throw new MissingData([{ ...cell }], []);
-  return outsidePresences(found);
+  return found;
 }
 
 /** Hloučky cíle s lidmi na mapě `cell` (pořadí z fakt) a jezdci na koni v nich. */
@@ -363,66 +376,14 @@ function openFight(
     return;
   }
   delete p.joining;
-  const groups = [{ id: p.id, order: 'attack-all' as const, holdAt: null }];
-  let fight: JourneyFight;
-  if (running) {
-    fight = running;
-    const extra = openBattle({
-      attackers,
-      defenders: [],
-      groups,
-      commander: null,
-      deputy: null,
-      liveCommand: false,
-    });
-    const ids = new Set(extra.fighters.map((f) => f.id));
-    const b = fight.battle;
-    b.fighters = [...b.fighters.filter((f) => !ids.has(f.id)), ...extra.fighters];
-    b.groups = [...b.groups.filter((g) => g.side !== 'attack' || g.id !== p.id), ...extra.groups];
-    fight.parties.push(p.id);
-  } else {
-    const targetHome = ctx.world.villageAt(t.villageId, s.day);
-    if (targetHome === null && !ctx.world.villageGone?.(t.villageId)) {
-      throw new MissingData([], [t.villageId]);
-    }
-    const defenders = targetHome ? spotDefenders(targetHome, spots, s.day, field) : [];
+  if (running) joinOwnFight(running, p, attackers);
+  else {
+    const defenders = targetDefenders(s, t, spots, field, ctx);
     if (defenders.length === 0) {
       endAttack(s, p, out);
       return;
     }
-    const battle = openBattle({
-      attackers,
-      defenders,
-      groups,
-      commander: null,
-      deputy: null,
-      liveCommand: false,
-    });
-    battle.openTick = tick;
-    const target = cloneData(t);
-    delete target.personId;
-    fight = {
-      id: s.nextId++,
-      target,
-      cell: { ...cell },
-      battle,
-      parties: [p.id],
-      openedTick: tick,
-    };
-    (s.fights ??= []).push(fight);
-    (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
-    (out.fightCommands ??= []).push({
-      journeyId: t.journeyId,
-      tick,
-      body: { kind: 'engaged', party: t.partyId, by: { journeyId: s.id, fightId: fight.id } },
-    });
-    // ves reaguje (Rozhodnutí plánu 13): hráč napadené skupiny se to dozví – jméno rodu doplní worker
-    out.notices.push({
-      playerId: t.playerId,
-      kind: 'party-attacked',
-      payload: { villageId: t.villageId, houseId: s.houseId },
-      gameDay: s.day,
-    });
+    newFight(s, p, t, cell, attackers, defenders, tick, out);
   }
   stopRest(s, p, out);
   p.arrivedTick = null;
@@ -435,6 +396,140 @@ function openFight(
       { journeyId: t.journeyId, personId: t.personId },
     );
   }
+}
+
+/**
+ * Lidé cíle `t` z hloučků `spots` do boje na bojišti `field` (`spotDefenders` – síla ze stavu
+ * domovské vsi cíle); domovská ves zanikla – nikdo, nenačtená – `MissingData`.
+ */
+function targetDefenders(
+  s: JourneyState,
+  t: PartyTarget,
+  spots: readonly Spot[],
+  field: BattleField,
+  ctx: TickContext,
+): Defender[] {
+  const targetHome = ctx.world.villageAt(t.villageId, s.day);
+  if (targetHome === null && !ctx.world.villageGone?.(t.villageId)) {
+    throw new MissingData([], [t.villageId]);
+  }
+  return targetHome ? spotDefenders(targetHome, spots, s.day, field) : [];
+}
+
+/** Skupina `p` se přidá k běžícímu boji výpravy `fight` s útočníky `attackers`. Mutuje boj. */
+function joinOwnFight(fight: JourneyFight, p: JourneyParty, attackers: BattleAttacker[]): void {
+  const extra = openBattle({
+    attackers,
+    defenders: [],
+    groups: [{ id: p.id, order: 'attack-all' as const, holdAt: null }],
+    commander: null,
+    deputy: null,
+    liveCommand: false,
+  });
+  const ids = new Set(extra.fighters.map((f) => f.id));
+  const b = fight.battle;
+  b.fighters = [...b.fighters.filter((f) => !ids.has(f.id)), ...extra.fighters];
+  b.groups = [...b.groups.filter((g) => g.side !== 'attack' || g.id !== p.id), ...extra.groups];
+  fight.parties.push(p.id);
+}
+
+/**
+ * Nový boj skupiny `p` s cílem `t` na mapě `cell` (`nextId`): útok na rod cíle (`attacks` – válka
+ * prvním bojem), cílové výpravě `engaged` v tomto taktu a hráči cíle `party-attacked`. Mutuje stav.
+ */
+function newFight(
+  s: JourneyState,
+  p: JourneyParty,
+  t: PartyTarget,
+  cell: GridCell,
+  attackers: readonly BattleAttacker[],
+  defenders: readonly Defender[],
+  tick: number,
+  out: TickOut,
+): JourneyFight {
+  const battle = openBattle({
+    attackers,
+    defenders,
+    groups: [{ id: p.id, order: 'attack-all' as const, holdAt: null }],
+    commander: null,
+    deputy: null,
+    liveCommand: false,
+  });
+  battle.openTick = tick;
+  const target = cloneData(t);
+  delete target.personId;
+  const fight: JourneyFight = {
+    id: s.nextId++,
+    target,
+    cell: { ...cell },
+    battle,
+    parties: [p.id],
+    openedTick: tick,
+  };
+  (s.fights ??= []).push(fight);
+  (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
+  (out.fightCommands ??= []).push({
+    journeyId: t.journeyId,
+    tick,
+    body: { kind: 'engaged', party: t.partyId, by: { journeyId: s.id, fightId: fight.id } },
+  });
+  // ves reaguje (Rozhodnutí plánu 13): hráč napadené skupiny se to dozví – jméno rodu doplní worker
+  out.notices.push({
+    playerId: t.playerId,
+    kind: 'party-attacked',
+    payload: { villageId: t.villageId, houseId: s.houseId },
+    gameDay: s.day,
+  });
+  return fight;
+}
+
+/** Jak dopadlo otevření boje u dveří kostela (`openDoorFight`). */
+export type DoorFightStart = 'fight' | 'no-attackers' | 'no-defenders';
+
+/**
+ * Boj u vyražených dveří kostela (plán 2026-12-10-church-attack – Rozhodnutí plánu 6, Úloha 9;
+ * `church-door-fight.ts`): skupina `p` (útok na kostel – `attack` zůstává) bojuje s lidmi skupiny
+ * `t` v kostele (fakta `presence` – hloučky na dveřích) jako v boji skupin – její živí nezranění lidé
+ * na mapě `cell` (`attackersOf`) proti lidem hloučků (`targetDefenders`); boj nese dveře `door` (fronta před
+ * každým taktem – `doorQueue`). Běží-li už boj výpravy u týchž dveří s týmž cílem, skupina se do něj
+ * přidá. Nikdo k boji – `no-attackers`; nikdo z lidí v kostele nemůže bojovat (ranění) –
+ * `no-defenders` (boj se neotevře); jinak `fight`. Mutuje stav.
+ */
+export function openDoorFight(
+  s: JourneyState,
+  p: JourneyParty,
+  t: PartyTarget,
+  cell: GridCell,
+  presence: PartyPresence,
+  door: DoorSeat,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): DoorFightStart {
+  const home = homeVillage(s, ctx);
+  if (home === null) return 'no-attackers';
+  const field = fieldOf(s, cell, ctx);
+  const attackers = attackersOf(s, p, home, cell, field, (id) => homeVillage(s, ctx, id));
+  if (attackers.length === 0) return 'no-attackers';
+  const running = (s.fights ?? []).find(
+    (f) =>
+      f.door !== undefined &&
+      sameCell(f.cell, cell) &&
+      f.battle.outcome === 'ongoing' &&
+      sameTarget(f.target, t),
+  );
+  if (running) joinOwnFight(running, p, attackers);
+  else {
+    const defenders = targetDefenders(s, t, spotsOf(presence, cell), field, ctx);
+    if (defenders.length === 0) return 'no-defenders';
+    const fight = newFight(s, p, t, cell, attackers, defenders, tick, out);
+    fight.door = { villageId: door.villageId, churchId: door.churchId, at: { ...door.at } };
+  }
+  delete p.joining;
+  stopRest(s, p, out);
+  p.arrivedTick = null;
+  standApart(s, p);
+  return 'fight';
 }
 
 /**
@@ -499,7 +594,8 @@ export function fieldOf(s: JourneyState, cell: GridCell, ctx: TickContext): Batt
  * Takt boje: boj bez skupin výpravy (všechny odešly rozkazem či napadením – `leaveFights`) skončí
  * `withdrawn` bez taktu boje. Jinak boj přijme skupiny jiných výprav, které se k němu přidávají
  * (`admitGuests`), bojovníci, jejichž člověk už v boji není, odejdou (`dropStrays`),
- * řízení podle kliku na člověka skončí s jeho pádem (`releaseChosen`), `battleTick` s náhodou
+ * řízení podle kliku na člověka skončí s jeho pádem (`releaseChosen`), u dveří kostela fronta
+ * (`doorQueue`; obránci vyšli z kostela – `leaveDoor`), `battleTick` s náhodou
  * `fight:<id>`, propis útočníků (`syncAttackers`). Rozhodnutý boj skončí (`endFight`). Vrátí, zda
  * byly ztráty.
  */
@@ -518,6 +614,11 @@ function battleStep(
     admitGuests(s, fight, tick, field, ctx, out);
     dropStrays(s, fight);
     releaseChosen(b);
+    // boj u dveří kostela (Úloha 9): obránci vyšli (hořící střecha) – fronta zmizí, jinak fronta
+    if (fight.door !== undefined) {
+      if (doorHeld(fight, allPresencesOn(fight.cell, ctx))) doorQueue(b);
+      else leaveDoor(fight);
+    }
     battleTick(b, field, tickRandom(s.seed, tick, `fight:${fight.id}`));
     losses = syncAttackers(s, fight, out);
   }
@@ -701,18 +802,22 @@ export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): 
 /**
  * Konec boje (Rozhodnutí plánu 7): boj ze stavu zmizí a napadená výprava dostane ztráty a propuštění
  * (`releaseTarget` – i se zajetím vzdaných, Úloha 4 plánu 2026-12-08-captives-forest-herds).
- * Útočníci zlomení (`defenders`) – skupiny boje jdou domů (`turnHome`). Jinak (vyhráli, nebo boj
- * skončil bez nich) zaútočí na další skupinu rodu ve válce v dohledu (`nextTarget`), nebo stojí
- * a po `JOURNEY.waitDays` jdou domů. Vrátí, zda někdo z výpravy odešel do zajetí (`afterLosses`).
+ * Útočníci zlomení (`defenders`) – skupiny boje jdou domů (`turnHome`). Boj u dveří kostela
+ * vyhraný (Úloha 9) – skupina z kostela je poražená (`beatAtDoor`) a útok na kostel jde dál (kořist
+ * a zapálení – `approachChurch`). Jinak (vyhráli, nebo boj skončil bez nich) zaútočí na další skupinu
+ * rodu ve válce v dohledu (`nextTarget`), nebo stojí a po `JOURNEY.waitDays` jdou domů. Vrátí, zda
+ * někdo z výpravy odešel do zajetí (`afterLosses`).
  */
 function endFight(s: JourneyState, fight: JourneyFight, ctx: TickContext, out: TickOut): boolean {
   s.fights = (s.fights ?? []).filter((f) => f !== fight);
   const yielded = releaseTarget(s, fight, out, ctx);
+  if (fight.door !== undefined && fight.battle.outcome === 'attackers') beatAtDoor(s, fight);
   for (const p of s.parties.filter((x) => fight.parties.includes(x.id))) {
     if (fight.battle.outcome === 'defenders') {
       turnHome(s, p);
       continue;
     }
+    if (fight.door !== undefined && p.attack?.kind === 'church') continue;
     // Stráž, která útočila sama, další cíl nehledá – vrátí se na místo (`endAttack`)
     const next = p.guardAt !== undefined ? null : nextTarget(s, p, fight, ctx);
     if (next) p.attack = next;
@@ -857,7 +962,8 @@ function seizeYielded(
   const yielded = men.filter((f) => f.surrendered === true && f.state !== 'down');
   if (yielded.length === 0) return [];
   if (side === 'defend' && capture.captorVillageId === null) return [];
-  const facts = presencesOn(fight.cell, capture.ctx).find(
+  // i lidé v kostele – boj u dveří (Úloha 9)
+  const facts = allPresencesOn(fight.cell, capture.ctx).find(
     (x) => x.journeyId === party.journeyId && x.partyId === party.partyId,
   );
   const village = facts?.home === undefined ? null : homeVillage(s, capture.ctx, party.villageId);

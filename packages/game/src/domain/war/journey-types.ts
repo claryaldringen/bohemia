@@ -591,7 +591,9 @@ export interface JourneyLadder {
  * `litDay` – den výpravy, kdy střecha chytla (ves dostane `church-fire` následující den), `arrows` –
  * zapálily ji zápalné šípy; `ladder` – žebřík z lesa (zůstane i po zapálení – střechu zapálil muž po
  * žebříku); `defenders` – skupiny jiných výprav, které byly v taktu zapálení v kostele (fakta
- * `churchGroupsIn`; Úloha 7 – dostaly `smoke-out` a útok přejde na ty, kdo vyšli). Chybí – nikdo.
+ * `churchGroupsIn`; Úloha 7 – dostaly `smoke-out` a útok přejde na ty, kdo vyšli); `beaten` –
+ * skupiny z kostela, nad kterými výprava vyhrála boj u dveří (Úloha 9 – kostel se pak plení a zapálí,
+ * i když v něm podle faktů ještě někdo je: ranění, nebo fakta zatím starší). Chybí – nikdo.
  */
 export interface JourneyChurch {
   villageId: string;
@@ -604,6 +606,18 @@ export interface JourneyChurch {
   arrows?: true;
   ladder?: JourneyLadder;
   defenders?: PartyTarget[];
+  beaten?: PartyTarget[];
+}
+
+/**
+ * Boj u vyražených dveří kostela `churchId` vsi `villageId` (`JourneyFight.door`; plán
+ * 2026-12-10-church-attack – Rozhodnutí plánu 6, Úloha 9 – `church-door-fight.ts`): `at` – dveře
+ * (`ChurchTarget.pos`), u nich bojuje jen pár mužů, ostatní čekají ve frontě (`Fighter.waiting`).
+ */
+export interface DoorSeat {
+  villageId: string;
+  churchId: number;
+  at: Pos;
 }
 
 /**
@@ -804,6 +818,12 @@ export interface JourneyFight {
   openedTick: number;
   /** Skupiny jiných výprav přijaté do boje (Úloha A6); chybí – žádné. */
   guests?: FightGuest[];
+  /**
+   * Boj u vyražených dveří kostela s lidmi v něm (plán 2026-12-10-church-attack – Úloha 9): před
+   * každým taktem fronta (`doorQueue`); vyjdou-li obránci z kostela (hořící střecha), zmizí a boj
+   * jde dál venku. Chybí – boj skupin venku.
+   */
+  door?: DoorSeat;
 }
 
 /**

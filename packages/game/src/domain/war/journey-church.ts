@@ -5,7 +5,7 @@ import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-
 import { arrowStep } from './journey-arrows';
 import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
-import { approach, endAttack, mannedGroups } from './journey-fight';
+import { approach, endAttack, mannedGroups, openDoorFight } from './journey-fight';
 import { churchGroupsIn, outsidePresences } from './journey-inside';
 import { sameTarget } from './journey-parties';
 import { houseReachable, loadGoods, plunderersIn } from './journey-plunder';
@@ -39,8 +39,11 @@ import { hoursPerTick } from './ticks';
 // (Úloha 6 – `journey-inside.ts`): kostel s lidmi jiných výprav uvnitř (fakta `churchGroupsIn`) má
 // zavřené dveře. Útok na střechu (`way: 'roof'` – Otázka 2) ho nevyplení a střechu rovnou zapálí,
 // svíčky a víno shoří celé; útok na zeď či dveře (`way: 'door'`) napřed vyrazí dveře jako bránu
-// palisády (`doorStep` – Úloha 8; Rozhodnutí plánu 5), boj u dveří přijde s Úlohou 9 – do té doby
-// útočníci u vyražených dveří stojí; odejdou-li lidé z kostela, plení a zapálí se jako prázdný.
+// palisády (`doorStep` – Úloha 8; Rozhodnutí plánu 5), pak boj u dveří s lidmi v kostele
+// (`openDoorFight` – Úloha 9; Rozhodnutí plánu 6 – fronta `church-door-fight.ts`): vyhrají-li
+// útočníci, skupina je poražená (`JourneyChurch.beaten`) a kostel se plení a zapálí jako prázdný
+// (kdo v něm zůstal – ranění –, dostane kouř); prohrají-li, jdou domů. Odejdou-li lidé z kostela,
+// plení a zapálí se jako prázdný.
 // Nedojdou-li muži ke dveřím (kostel za vodou), střecha se rovnou zapálí. Hořící střecha je vyžene
 // ven (Úloha 7; Rozhodnutí plánu 8): v taktu zapálení si výprava zapíše jejich skupiny
 // (`JourneyChurch.defenders`) a jejich výpravám pošle záměr `smoke-out` – vyjdou dveřmi v taktu
@@ -57,8 +60,9 @@ const EPS = 1e-9;
  * kostel nestojí nebo už vyhořel – útok skončí bez události. Útočníci ves ještě nedrží – nájezd na ves
  * kostela (`approachVillage`: přiblížení, nový nájezd, nebo přidání k běžícímu). Po vyhraném boji
  * (`raided`) a mimo boj (`engaged` – napadená skupina stojí): jsou-li v kostele lidé jiných výprav
- * (`defendersIn`), útok `way: 'door'` a ke dveřím se dá dojít, jdou hloučky ke dveřím a vyrážejí je
- * (`breakDoor`); vyražené – stojí u nich (boj u dveří – Úloha 9). Jinak dokud je kostel prázdný,
+ * (`defendersIn` bez poražených u dveří – `beaten`), útok `way: 'door'` a ke dveřím se dá dojít, jdou
+ * hloučky ke dveřím a vyrážejí je (`breakDoor`); vyražené – boj u dveří s první z nich
+ * (`fightAtDoor`). Jinak dokud je kostel prázdný,
  * nevyplenili ho a ke dveřím se dá dojít (`houseReachable`), jdou hloučky ke dveřím (`menAtSite`);
  * je-li u nich muž, který plení (`plunderersIn`), v tom taktu kostel vyplení (`plunderChurch`).
  * Pak šípy (`arrowStep` na střed lodi): první střelec v dostřelu střechu zapálí (`lightChurch` –
@@ -90,11 +94,13 @@ export function approachChurch(
     return;
   }
   if (p.engaged !== undefined) return;
-  // lidé v kostele – dveře jsou zavřené: útok na zeď či dveře je napřed vyrazí, na střechu zapálí
-  const inside = defendersIn(s, t, ctx);
+  // lidé v kostele – dveře jsou zavřené: útok na zeď či dveře je napřed vyrazí, na střechu zapálí;
+  // poražení u dveří (`beaten`) se nepočítají – kdo z nich zůstal (ranění), dostane jen kouř
+  const present = defendersIn(s, t, ctx);
+  const inside = present.filter((d) => !(job?.beaten ?? []).some((x) => sameTarget(x, d)));
   if (inside.length > 0 && t.way === 'door' && doorReachable(s, own, t, ctx)) {
     if (!job?.doorBroken) breakDoor(s, p, own, t, ctx, out);
-    // vyražené dveře, lidé pořád uvnitř – boj u dveří (Úloha 9); zatím stojí u dveří
+    else fightAtDoor(s, p, own, t, inside[0]!, tick, ctx, out);
     return;
   }
   let left: ChurchStock | undefined = job?.left;
@@ -115,9 +121,9 @@ export function approachChurch(
     if (climb === 'going') return;
     if (climb === 'lit') how = 'ladder';
   }
-  if (how !== null) lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), how, inside);
+  if (how !== null) lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), how, present);
   // lidé uvnitř – útok počká, až vyjdou (`afterFire`)
-  if (how === null || inside.length === 0) endAttack(s, p, out);
+  if (how === null || present.length === 0) endAttack(s, p, out);
 }
 
 /**
@@ -138,6 +144,37 @@ function breakDoor(
   const known = churchOf(s, t);
   markChurch(s, t, { doorManHours: known?.doorManHours ?? 0 });
   doorStep(s, own, t, churchOf(s, t)!, hoursPerTick(ctx.world.clock));
+}
+
+/**
+ * Boj u vyražených dveří kostela cíle `t` se skupinou `d` z kostela (Rozhodnutí plánu 6, Úloha 9):
+ * hloučky `own` jdou ke dveřím (`menAtSite`); stojí-li tam někdo, otevře se boj u dveří
+ * (`openDoorFight` – lidé skupiny z faktů mapy, fronta `doorQueue`). Bojuje-li skupina v boji jiné
+ * výpravy, útočníci počkají u dveří. Nikdo z lidí v kostele nemůže bojovat (ranění) – skupina je
+ * poražená (`beaten`; v dalším taktu kořist a zapálení); útočníci nemají nikoho k boji – útok
+ * skončí. Mění stav na místě.
+ */
+function fightAtDoor(
+  s: JourneyState,
+  p: JourneyParty,
+  own: readonly JourneyGroup[],
+  t: ChurchTarget,
+  d: PartyTarget,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
+  const x = churchGroupsIn(factsOn(t.cell, ctx), t.villageId, t.churchId).find((y) =>
+    sameTarget(y, d),
+  );
+  if (x === undefined || (x.fight !== null && x.fight.journeyId !== s.id)) return;
+  const door = { villageId: t.villageId, churchId: t.churchId, at: { ...t.pos } };
+  const start = openDoorFight(s, p, d, t.cell, x, door, tick, ctx, out);
+  if (start === 'no-defenders') {
+    const job = churchOf(s, t)!;
+    (job.beaten ??= []).push({ ...d });
+  } else if (start === 'no-attackers') endAttack(s, p, out);
 }
 
 /**

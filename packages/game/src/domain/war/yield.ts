@@ -20,15 +20,16 @@ export function isArmed(f: Pick<Fighter, 'armed'>): boolean {
  * Vzdá se bojovník `f` teď? Jen kdo stojí na nohou a bojuje či prchá – a jen ozbrojenému nepříteli
  * z `foes` (bojuje, ne prchá), který je od něj nejvýš `reachM` (dosah úderu zblízka). Ozbrojený
  * až pod `CAPTIVES.yieldHealth` zdraví; poslední muž rodu doma nikdy; jezdec na útěku s volnou
- * cestou (`fleeTo`) ne – uteče.
+ * cestou (`fleeTo`) ne – uteče. Čekající ve frontě u dveří kostela (`waiting`) se nevzdá ani k vzdání
+ * nikoho nepřiměje.
  */
 export function yieldsNow(f: Fighter, foes: readonly Fighter[], reachM: number): boolean {
-  if (f.lastLine) return false;
+  if (f.lastLine || f.waiting) return false;
   if (f.state !== 'fight' && f.state !== 'flee') return false;
   if (isArmed(f) && f.health >= CAPTIVES.yieldHealth) return false;
   if (f.mounted && f.state === 'flee' && f.fleeTo !== null) return false;
   const r2 = reachM * reachM;
   return foes.some(
-    (x) => x.side !== f.side && isArmed(x) && inFight(x) && dist2(x.pos, f.pos) <= r2,
+    (x) => x.side !== f.side && isArmed(x) && inFight(x) && !x.waiting && dist2(x.pos, f.pos) <= r2,
   );
 }

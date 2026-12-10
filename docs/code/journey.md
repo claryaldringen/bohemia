@@ -1521,7 +1521,9 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   `syncAttackers` (poloha hloučku, zdraví, ležící zabitý `fallen`, raněný `wounded` – ves
   `journey-casualty` s `by: 'army'` jednou), konec `endFight`: `defenders` → `turnHome`, jinak
   `nextTarget` (skupina z `enemyHouses` v dohledu, nejbližší – ani cíl, ani host skončeného boje;
-  bojuje-li jinde, přidá se k tomu boji), nebo `endAttack`.
+  bojuje-li jinde, přidá se k tomu boji), nebo `endAttack`. Boj u dveří kostela (`JourneyFight.door`
+  – Útok skupiny na kostel, Boj u dveří): před `battleTick` fronta `doorQueue`, nebo `leaveDoor`,
+  vyšli-li obránci z kostela; vyhraný boj u dveří útok na kostel nechá (`beatAtDoor`).
 - **Obránce** (Úloha A2; Rozhodnutí plánu 7, 9, 10) – boj patří útočníkovi, napadená výprava dostane
   záměry `FightCommand` (`campaign-types.ts`; `journeyId`, `tick`, `body`; aplikace je zařadí
   v pořadí pole – doručí A3; `computeWithLoads` je nese v `LoadedStep<S, C>` jako ztráty hlídky
@@ -2256,7 +2258,8 @@ hráč smí stáhnout lidi do kostela a bránit ho (řádky 55–56). Jak to jde
 kostel – rozhodnutí plánu (plán 2026-12-10-church-attack). Úloha 4: cíl, nájezd, kořist a zápalné
 šípy; Úloha 5: žebřík z lesa (`journey-church-ladder.ts`); Úloha 6: lidé smí do kostela vejít
 (Budova – Kostel); Úloha 7: hořící střecha je vyžene ven (Vykouření); Úloha 8: dveře útočníci vyrazí
-jako bránu palisády (`journey-church-door.ts` – Dveře); boj u dveří přijde s Úlohou 9.
+jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dveří (`church-door-fight.ts`
+– Boj u dveří).
 
 - **Cíl** – `FightTarget` je i `ChurchTarget` (`kind: 'church'`, ves `villageId` a její jméno
   `name`, kostel `churchId`, rod `houseId`, mapa `cell`, dveře `pos` – `churchDoor`, střed hlavní
@@ -2286,10 +2289,33 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); boj u dveří přij
   `FORTIFICATIONS.assault.maxMen` (4), živí, nezranění, ne zajatci (`plunderersIn`) – přidají za
   takt `hoursPerTick` mužohodin za muže, jako sekání pilíře mostu (rozdělaná práce zůstává ve stavu – vcelku = po kouscích). Dosáhne-li práce
   `FORTIFICATIONS.assault.manHours.cutGate.palisade` (12 mužohodin – 4 muži 3 h, 1 muž 12 h), jsou
-  dveře vyražené (`doorBroken`). Obránci za zavřenými dveřmi práci nebrání. Lidé pořád uvnitř – do
-  boje u dveří (Úloha 9) útočníci u vyražených dveří stojí; odejdou-li lidé z kostela (během práce
-  i po vyražení), kostel je prázdný – plení se a zapálí jako prázdný (rozdělané dveře zůstanou
-  v záznamu). Nedojdou-li muži ke dveřím (kostel za vodou), střecha se rovnou zapálí (Vykouření).
+  dveře vyražené (`doorBroken`). Obránci za zavřenými dveřmi práci nebrání. Lidé pořád uvnitř –
+  v dalším taktu boj u dveří (Boj u dveří); odejdou-li lidé z kostela (během práce i po vyražení),
+  kostel je prázdný – plení se a zapálí jako prázdný (rozdělané dveře zůstanou v záznamu).
+  Nedojdou-li muži ke dveřím (kostel za vodou), střecha se rovnou zapálí (Vykouření).
+- **Boj u dveří** (`fightAtDoor` → `openDoorFight` v `journey-fight.ts`, fronta `doorQueue`
+  v `church-door-fight.ts`; groups.md – řádek 56; Rozhodnutí plánu 6, Úloha 9) – dveře vyražené
+  a v kostele pořád lidé jiné výpravy (`defendersIn` bez skupin poražených u dveří –
+  `JourneyChurch.beaten`): hloučky jdou ke dveřím (`menAtSite`) a s první skupinou z kostela (fakta
+  `churchGroupsIn`) se otevře boj skupin (`newFight` – `engaged`, `attacks`, `party-attacked` jako
+  Útok na skupinu; obránci `spotDefenders` z hloučků na dveřích) s `JourneyFight.door`
+  (`DoorSeat` – ves, kostel, dveře `at`). `p.attack` zůstává kostel. Bojuje-li ta skupina v boji
+  jiné výpravy, útočníci u dveří čekají; běží-li boj výpravy u týchž dveří, skupina se přidá. Před
+  každým taktem boje fronta (`doorQueue` – u dveří 1 útočník proti 2 obráncům,
+  `WAR.churchDoor.attackers` a `FORTIFICATIONS.defense.gateMen`; Otázka 3 čeká na Martina – do
+  odpovědi doporučení), ostatní čekají (`Fighter.waiting` – war.md, Fronta u dveří kostela): nikdo
+  na ně neútočí a oni nikoho; padne-li, vzdá-li se či uteče muž u dveří, nastoupí další v pořadí
+  (útočníci v pořadí boje, obránci napřed muži rodu). Žádný bonus síly. Vzdání a zajetí jako v boji
+  skupin (groups.md, řádky 39–43 – `seizeYielded` hledá dvorec cíle i ve faktech kostela). Konec
+  (`endFight`): útočníci prohráli – domů (`turnHome`, kostel se neplení ani nezapálí); vyhráli –
+  skupina z kostela je poražená (`beatAtDoor` – `JourneyChurch.beaten`), útok na kostel jde dál:
+  v dalším taktu kořist a zapálení jako u prázdného kostela; kdo podle faktů v kostele zůstal
+  (ranění, či fakta zatím starší), dostane `smoke-out` a útok po zapálení počká, až vyjdou
+  (Vykouření). Nikdo z lidí v kostele nemůže bojovat (ranění – `openDoorFight` vrátí
+  `no-defenders`) – skupina je poražená bez boje; útočníci nemají nikoho k boji – útok skončí.
+  Vyjdou-li obránci z kostela uprostřed boje (střechu zapálila jiná výprava – `smoke-out`; fakta
+  skupiny bez `church` – `doorHeld`), fronta zmizí (`leaveDoor`) a boj jde dál venku jako boj
+  skupin (konec – `nextTarget` nebo `endAttack`).
 - **Plenění** (`plunderChurch`; Rozhodnutí plánu 2) – kostel prázdný (nikdo z jiné výpravy v něm
   není – `defendersIn`), nevypleněný a ke dveřím se dá dojít
   (`houseReachable` z některého hloučku na mapě cíle): hloučky jdou ke dveřím (`menAtSite`,
@@ -2350,9 +2376,14 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); boj u dveří přij
   v taktu příchodu; se střelcem šípy bez žebříku; bez lesa; kostel za řekou; napadená skupina; nosič
   padne, nikdo schopný; vcelku = po kouscích 1 / 7 / 40), `journey-church-door.test.ts` (dveře:
   4 muži za 3 h, 6 mužů také, 1 muž za 12 h, ranění a padlí nepracují, z dálky napřed dojdou, pak
-  u vyražených dveří stojí; prázdný kostel, útok na střechu a dveře za vodou se nevyrážejí; napadená
+  boj u dveří; prázdný kostel, útok na střechu a dveře za vodou se nevyrážejí; napadená
   skupina nepracuje; lidé odejdou během práce i po vyražení – kořist a zapálení; vcelku = po kouscích
-  1 / 7 / 40 přes JSON), `journey-church-smoke.test.ts` (vykouření při útoku na střechu: šípy
+  1 / 7 / 40 přes JSON), `church-door-fight.test.ts` (fronta: 1 útočník proti 2 obráncům, čekající
+  nikdo nezasáhne, nepohnou se; padlý, vzdaný, utíkající – nastoupí další, muži rodu napřed;
+  20 proti 4 v žádném taktu víc u dveří; ve výpravě: po vyražení boj s `engaged`, obránci padnou či
+  se vzdají – zajetí, kořist, zapálení, kouř; útočníci prohrají – domů; vykouření uprostřed boje –
+  fronta zmizí; boj skupin bez dveří beze změny; vcelku = po kouscích 1 / 7 / 40 přes JSON),
+  `journey-church-smoke.test.ts` (vykouření při útoku na střechu: šípy
   a žebřík bez plenění se `smoke-out` dvěma výpravám, vlastní výprava se nepočítá; obránce v taktu
   doručení vyjde, nikdo nezemře, kdo jde dovnitř, zůstane venku, jiný kostel a cizí hráč nic; útok
   čeká, skončí, přejde na první venku – žena se vzdá hned, muž bojuje; vcelku = po

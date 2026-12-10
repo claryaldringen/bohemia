@@ -163,6 +163,14 @@ export const WAR = {
    */
   burn: { reachM: 10 },
   /**
+   * Boj u dveří kostela (groups.md – Útok na kostel – rozhodnutí plánu, bod 6 a otázka 3; plán
+   * 2026-12-10-church-attack – Úloha 9): u vyražených dveří bojuje naráz `attackers` útočníků proti
+   * obráncům brány palisády (`FORTIFICATIONS.defense.gateMen`), ostatní čekají ve frontě – výhoda
+   * úzkého vchodu je jen fronta, žádný bonus síly. Otázka 3 plánu útoku na kostel – čeká na Martina,
+   * doporučení.
+   */
+  churchDoor: { attackers: 1 },
+  /**
    * war.md – Síla (návrh Clauda): obránci – muži vsi 16–44 let silou vesničana; ženy, starší
    * a chlapci od 14 let `strength.defenderOther` jen u domu.
    */
