@@ -379,9 +379,26 @@ export function smokeOut(
 ): void;
 ```
 
-- [ ] **Step 1: Testy** – `střecha chytne → útočník pošle smoke-out skupinám v kostele`; `v taktu doručení všichni vyjdou dveřmi, nikdo nezemře` (i hloučky druhé výpravy); `útok přejde na ně – neozbrojení se po dostižení vzdají, ozbrojení bojují`; `svíčky a víno shoří` (`left` = celé zásoby kostela); `doručení přes worker` (dvě výpravy, `step-journeys`); `vcelku = po kouscích`; `starší bod bez záměru`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Útok skupiny na kostel – vykouření), commit `feat(game): hořící střecha kostela vyžene lidi ven`.
+- [x] **Step 1: Testy** – `střecha chytne → útočník pošle smoke-out skupinám v kostele`; `v taktu doručení všichni vyjdou dveřmi, nikdo nezemře` (i hloučky druhé výpravy); `útok přejde na ně – neozbrojení se po dostižení vzdají, ozbrojení bojují`; `svíčky a víno shoří` (`left` = celé zásoby kostela); `doručení přes worker` (dvě výpravy, `step-journeys`); `vcelku = po kouscích`; `starší bod bez záměru`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Útok skupiny na kostel – vykouření), commit `feat(game): hořící střecha kostela vyžene lidi ven`.
+
+Hotovo (commit 35f9b0700) – odchylky:
+
+- **Kostel s lidmi se nevyplení** – lidé jiných výprav v kostele podle faktů (`defendersIn` nad
+  `churchGroupsIn`, vlastní výprava se nepočítá) = zavřené dveře: plenění se přeskočí a střecha se
+  rovnou zapálí (šípy i žebřík), `left` = celé zásoby kostela. Prázdný kostel jako dřív.
+- **`smokeOut`** je v `journey-inside.ts` (vedle `exitGroups`, volá `leave` jen pro hloučky v tom
+  kostele); `smoke-out` je nový druh `JourneyCommand` (jen od hráče výpravy – doručení, z webu nejde)
+  a `FightCommand`. Kdo do kostela teprve jde (`entering`), dojde ke dveřím a zůstane venku (do
+  hořícího kostela nikdo nevejde – Review Focus 2).
+- **`lightChurch`** má 6. parametr `inside` (cíle `PartyTarget`); `smoke-out` jde každé výpravě jednou
+  s taktem zapálení. Po zapálení kostela s lidmi útok neskončí – `afterFire` hledá první skupinu
+  z `defenders` venku a předá ji `approach` (`journey-fight.ts` – nově exportovaný) v tomtéž taktu;
+  vzdání a boj jsou beze změny z boje skupin (`yield.ts`). Ještě uvnitř – čeká; nikde – útok skončí.
+- **Testy** v novém `war/__tests__/journey-church-smoke.test.ts` (ne v `journey-church.test.ts`);
+  `church-fixtures.ts` – `Run.commands` (záměry jiným výpravám), `ofKind` / `bodiesOf` berou
+  `Pick<Run, 'events'>`. Worker `application/__tests__/step-journeys-church.test.ts`.
 
 ---
 
