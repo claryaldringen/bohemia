@@ -8,6 +8,8 @@ import {
   isVillageDormant,
   leavingFood,
   leavingSeedKg,
+  migrationLeg,
+  migrationLegDays,
   migrationLegPlan,
   migrationTravel,
   settlersOf,
@@ -559,6 +561,43 @@ describe('cesta na novou mapu', () => {
       { cell: { x: 0, y: 0 }, enter: DAY * 1000, exit: DAY * 1000 + 2400 },
       { cell: { x: 0, y: 1 }, enter: DAY * 1000 + 2400, exit: DAY * 1000 + 2400 },
     ]);
+  });
+
+  it('noha stěhování o políčko dál (ves uhnutá z řeky) – mapa mezi celá, dny celé cesty', () => {
+    const settlers = departVillage(twoHouseholds(), DAY, [1], 'N').settlers;
+    const plan = migrationLegPlan({
+      key: 'migration:v2',
+      departedDay: DAY,
+      milli: 2400,
+      between: [5000],
+      settlers,
+    });
+    expect(plan.leg).toEqual({ stages: [2400, 5000, 0] });
+    const start = DAY * 1000;
+    expect(
+      legMaps(plan, [
+        { x: 0, y: 0 },
+        { x: 0, y: 1 },
+        { x: 0, y: 2 },
+      ]),
+    ).toEqual([
+      { cell: { x: 0, y: 0 }, enter: start, exit: start + 2400 },
+      { cell: { x: 0, y: 1 }, enter: start + 2400, exit: start + 7400 },
+      { cell: { x: 0, y: 2 }, enter: start + 7400, exit: start + 7400 },
+    ]);
+    expect(migrationLegDays(migrationLeg(2400, [5000]), SUMMER)).toBe(8);
+  });
+
+  it('dny stěhování k sousedovi = dny migrationTravel (i v zimě)', () => {
+    const landscape = makeLandscape({ size: 120 });
+    const state = withTrail('E', 1100);
+    // léto a leden (sníh)
+    for (const day of [SUMMER, 10]) {
+      for (const direction of ['E', 'W'] as const) {
+        const travel = migrationTravel(state, landscape, direction, day);
+        expect(migrationLegDays(migrationLeg(travel.milli), day)).toBe(travel.days);
+      }
+    }
   });
 
   it('vzdálenost ke kraji krajiny ve směru', () => {

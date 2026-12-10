@@ -12,6 +12,7 @@ import { cellSkeletonVersions, emptyCellLandscape } from './cell-landscape';
 import type { HouseRepository } from './houses';
 import { SEAT_CELL, neighbourCell, sameCell, type Direction8 } from '../domain/village';
 import type { GridCell } from '../domain/village/people/world-grid';
+import { routeMaps } from '../domain/war/patrol-route';
 import type { NewSettlement, Settlement, SettlementRepository, WorldCell } from './settlements';
 import type { VillageRepository } from './villages';
 
@@ -27,8 +28,12 @@ export const NO_WORLD_CELL = 'Tahle mapa nemá místo ve světě – na novou ma
 /** Tím směrem vede řeka kostry a v dosahu není volná mapa bez ní (suchá, nebo se stezkou). */
 export const NO_DRY_MAP_THERE = 'Tím směrem není volná krajina bez řeky.';
 
-/** Sídlo nové mapy, nebo důvod, proč tam odejít nejde. */
-type TargetResult = { ok: true; settlement: Settlement } | { ok: false; reason: string };
+/**
+ * Sídlo nové mapy a mapy cesty k němu (`routeMaps(výchozí mapa, mapa sídla)` – ves syna se může
+ * uhnout z řeky jinam než na souseda ve směru), nebo důvod, proč tam odejít nejde.
+ */
+type TargetResult =
+  { ok: true; settlement: Settlement; route: GridCell[] } | { ok: false; reason: string };
 
 /**
  * Sídlo nové mapy ve směru `direction` od sídla `from`: sídelní sídlo bez polohy dostane
@@ -37,7 +42,8 @@ type TargetResult = { ok: true; settlement: Settlement } | { ok: false; reason: 
  * OWN_MAP_THERE. Ves syna je jen na suché mapě, nebo na stezce bez řeky (world-skeleton.md –
  * Otevřené otázky 3; markets.md – Rozhodnutí plánu 4, bod 11): na volné políčko s řekou kostry se
  * nejde – ves vznikne na nejbližším bez ní (`sonCell`); krajina a výřez nového sídla `newMap`.
- * Odříznutý rod (newcomers.md) zakládá v místní mřížce – `isolatedTarget`.
+ * Odříznutý rod (newcomers.md) zakládá v místní mřížce – `isolatedTarget`. Se sídlem vrací mapy
+ * cesty k němu (`route`) – podle nich jdou lidé, ne podle směru (`migrationRoute`).
  */
 export async function targetSettlement(
   deps: {
@@ -66,12 +72,13 @@ export async function targetSettlement(
   const targetCell = sonCell(skeleton, cell, neighbourCell(cell, direction), occupied, playerId);
   if (targetCell === null) return { ok: false, reason: NO_DRY_MAP_THERE };
   const active = await deps.settlements.listActive(playerId);
+  const route = routeMaps(cell, targetCell);
   const existing = active.find((s) => s.worldCell !== null && sameCell(s.worldCell, targetCell));
   if (existing) {
     const villages = await deps.villages.listBySettlement(existing.id);
     return villages.length > 0
       ? { ok: false, reason: OWN_MAP_THERE }
-      : { ok: true, settlement: existing };
+      : { ok: true, settlement: existing, route };
   }
   const foreign = occupied.some((o) => o.ownerId !== playerId && sameCell(o.cell, targetCell));
   if (foreign) return { ok: false, reason: FOREIGN_MAP_THERE };
@@ -80,12 +87,12 @@ export async function targetSettlement(
     ...newMap(skeleton, targetCell),
     worldCell: targetCell,
   });
-  if (created) return { ok: true, settlement: created };
+  if (created) return { ok: true, settlement: created, route };
   // souběžný odchod týmž směrem mezitím sídlo založil
   const again = (await deps.settlements.listActive(playerId)).find(
     (s) => s.worldCell !== null && sameCell(s.worldCell, targetCell),
   );
-  if (again) return { ok: true, settlement: again };
+  if (again) return { ok: true, settlement: again, route };
   // políčko mezitím zabral jiný hráč
   return { ok: false, reason: FOREIGN_MAP_THERE };
 }
@@ -145,6 +152,7 @@ async function isolatedTarget(
   direction: Direction8,
 ): Promise<TargetResult> {
   const targetCell = neighbourCell(from, direction);
+  const route = [{ x: from.x, y: from.y }, targetCell];
   const atTarget = (list: Settlement[]): Settlement | undefined =>
     list.find((s) => s.localCell && sameCell(s.localCell, targetCell));
   const existing = atTarget(await deps.settlements.listActive(playerId));
@@ -152,7 +160,7 @@ async function isolatedTarget(
     const villages = await deps.villages.listBySettlement(existing.id);
     return villages.length > 0
       ? { ok: false, reason: OWN_MAP_THERE }
-      : { ok: true, settlement: existing };
+      : { ok: true, settlement: existing, route };
   }
   const key = (await deps.houses?.activeOf(playerId))?.id ?? playerId;
   const accepted = generateAcceptedLandscape(
@@ -164,7 +172,7 @@ async function isolatedTarget(
     layerVersions: CURRENT_LAYER_VERSIONS,
     localCell: targetCell,
   });
-  if (created) return { ok: true, settlement: created };
+  if (created) return { ok: true, settlement: created, route };
   // rod mezitím umístěn na mapu světa (podmíněný zápis – newcomers.md): odchod pokračuje ve světě
   const moved = await deps.settlements.find(fromSettlement.id);
   if (moved && moved.worldCell !== null) {
@@ -172,5 +180,5 @@ async function isolatedTarget(
   }
   // souběžný odchod týmž směrem mezitím sídlo založil (unikátní index místní mřížky)
   const again = atTarget(await deps.settlements.listActive(playerId));
-  return again ? { ok: true, settlement: again } : { ok: false, reason: OWN_MAP_THERE };
+  return again ? { ok: true, settlement: again, route } : { ok: false, reason: OWN_MAP_THERE };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS, generateAcceptedLandscape } from '../../domain/landscape';
 import type { Direction8 } from '../../domain/village';
 import type { GridCell } from '../../domain/village/people/world-grid';
+import { routeMaps } from '../../domain/war/patrol-route';
 import { cellDistance, cellLandscapeSeed, isDry, skeletonSlice, WORLD } from '../../domain/world';
 import { emptyCellLandscape, settledCellLandscape } from '../cell-landscape';
 import {
@@ -202,7 +203,8 @@ describe('targetSettlement – ves syna na stezce bez řeky (markets.md, Rozhodn
       expect(settled.obstacles).toEqual(empty.obstacles);
       // opakovaný odchod týmž směrem najde totéž vlastní sídlo
       const again = await targetSettlement(deps(settlements), from, PLAYER, direction);
-      expect(again).toEqual({ ok: true, settlement });
+      // lidé jdou po mapách k sídlu (`migrationRoute`)
+      expect(again).toEqual({ ok: true, settlement, route: routeMaps(home, cell) });
       expect(settlements.settlements).toHaveLength(2);
     },
     LANDSCAPES_MS,
@@ -281,7 +283,7 @@ describe('targetSettlement – ves syna na stezce bez řeky (markets.md, Rozhodn
         });
         const before = structuredClone(old);
         const result = await targetSettlement(deps(settlements), from, PLAYER, direction);
-        expect(result).toEqual({ ok: true, settlement: before });
+        expect(result).toEqual({ ok: true, settlement: before, route: routeMaps(home, cell) });
         expect(settlements.settlements).toHaveLength(2);
         // stojí-li na něm ves, odejít tam nejde
         const standing = {
@@ -313,7 +315,14 @@ describe('targetSettlement – ves syna na stezce bez řeky (markets.md, Rozhodn
         expect(taken).toMatchObject({ ownerId: owner, worldCell: { x: 7, y: -1 } });
         expect(result).toEqual(
           owner === PLAYER
-            ? { ok: true, settlement: taken }
+            ? {
+                ok: true,
+                settlement: taken,
+                route: [
+                  { x: 8, y: -1 },
+                  { x: 7, y: -1 },
+                ],
+              }
             : { ok: false, reason: FOREIGN_MAP_THERE },
         );
       }

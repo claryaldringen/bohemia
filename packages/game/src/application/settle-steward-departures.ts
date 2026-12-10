@@ -1,5 +1,7 @@
 import {
   failStewardDeparture,
+  migrationLeg,
+  migrationLegDays,
   pendingStewardDepartures,
   settleStewardDeparture,
   stewardDepartureOrigin,
@@ -17,7 +19,8 @@ import {
   targetSettlement,
 } from './new-village';
 import { withFoundingKnowledge } from './found-village';
-import { recordMigrationLeg } from './migration-leg';
+import { migrationRoute, recordMigrationLeg } from './migration-leg';
+import type { RouteMapDeps } from './nearby';
 import type { TravelRepository } from './travel-legs';
 import { findPlayerVillage } from './player-villages';
 import type { Settlement, SettlementRepository } from './settlements';
@@ -37,6 +40,8 @@ export interface SettleStewardDeparturesDeps {
   houses?: Pick<HouseRepository, 'activeOf' | 'setLord'>;
   /** Registr cest – noha syna pro scénu (`recordMigrationLeg`); bez něj nic. */
   travel?: Pick<TravelRepository, 'record'>;
+  /** Přejezdy map mezi starou mapou a vsí syna (`migrationRoute`); bez nich typické mapy. */
+  caravans?: RouteMapDeps['caravans'];
 }
 
 export interface SettleStewardDeparturesInput {
@@ -112,8 +117,10 @@ export async function settleStewardDeparturesSafely(
 /**
  * Založí ves záznamu na nové mapě v prvním směru bez vlastní vsi a bez cizí mapy – lidé jsou na cestě
  * a noha syna jde do registru cest (`recordMigrationLeg`; záznam bez `milli` z doby před tempem
- * výprav ne). Null – nikam (všechny směry mají vlastní ves nebo cizí mapu, mapa bez místa ve světě;
- * záznam čeká na další volání).
+ * výprav ne). Cesta, dny a směr podle skutečné mapy vsi (`migrationRoute`): uhne-li se ves z řeky
+ * na jiného souseda, platí čas toho směru ze záznamu; o políčko dál se přidají mapy mezi. Null –
+ * nikam (všechny směry mají vlastní ves nebo cizí mapu, mapa bez místa ve světě; záznam čeká na
+ * další volání).
  */
 async function createVillage(
   deps: SettleStewardDeparturesDeps,
@@ -125,8 +132,8 @@ async function createVillage(
   const settlers = record.settlers;
   if (!settlers) return null;
   const { settlement } = mother;
-  for (const { direction, travelDays, milli } of record.directions) {
-    const target = await targetSettlement(deps, settlement, playerId, direction);
+  for (const tried of record.directions) {
+    const target = await targetSettlement(deps, settlement, playerId, tried.direction);
     if (!target.ok) {
       // souběžné vybavení mezitím ves tím směrem založilo – je to ona
       if (target.reason === OWN_MAP_THERE) {
@@ -138,10 +145,19 @@ async function createVillage(
       if (target.reason === FOREIGN_MAP_THERE || target.reason === NO_DRY_MAP_THERE) continue;
       break;
     }
+    const route = await migrationRoute(deps, target.route);
+    // čas směru, kterým lidé opravdu jdou – záznam nese všech 8 (`stewardDirections`), bez něj
+    // zkoušený; záznam bez `milli` z doby před tempem výprav dojede podle uložených dnů
+    const { travelDays, milli } =
+      record.directions.find((d) => d.direction === route.direction) ?? tried;
+    const days =
+      milli === undefined
+        ? travelDays
+        : migrationLegDays(migrationLeg(milli, route.between), record.id);
     const state = travellingVillage(settlers, record.seed, record.id, {
-      direction,
+      direction: route.direction,
       departedDay: record.id,
-      arrivalDay: record.id + travelDays,
+      arrivalDay: record.id + days,
       // syn odešel z vsi s morem (plán nákaz – Úloha 11)
       ...(record.plague ? { plagueUntil: plagueCarriedUntil(undefined, record.id) } : {}),
     });
@@ -156,7 +172,7 @@ async function createVillage(
         homeVillageId: mother.village.id,
         homeSettlementId: settlement.id,
         toVillageId: village.id,
-        direction,
+        route,
         departedDay: record.id,
         milli,
         settlers,

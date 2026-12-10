@@ -7,7 +7,13 @@ import {
   obstaclesOf,
 } from '../../domain/landscape';
 import { freeVillageSite } from '../../domain/village/people/village-site';
-import { isolatedLandscapeSeed, skeletonSlice, trailStops } from '../../domain/world';
+import {
+  TRAVEL_MAP_MILLI_DAYS,
+  isolatedLandscapeSeed,
+  skeletonSlice,
+  trailStops,
+  travelLegDays,
+} from '../../domain/world';
 import {
   SUCCESSOR_STAYS,
   isVillageTravelling,
@@ -306,6 +312,68 @@ describe('leaveVillage – tempo výprav', () => {
       ],
       party: { people: 2, carts: 0, cattle: 0, horses: 0 },
     });
+  });
+
+  it('řeka ve směru, ves o políčko dál: noha končí na políčku vsi, mapa mezi nimi celá', async () => {
+    // seed světa 4242: severně od (−5, 1) vede políčkem (−5, 2) řeka kostry a vedle výchozí mapy
+    // není políčko bez ní – nová ves vznikne na (−5, 3) (`sonCellNear`)
+    const { deps, villageId, sonHome } = await player(false, { x: -5, y: 1 });
+    const before = deps.villages.records.get(villageId)!.state;
+    const { milli } = migrationTravel(before, landscape, 'N', TODAY + 1);
+    const travel = new InMemoryTravel();
+    const result = await leaveVillage(
+      { ...deps, travel },
+      {
+        playerId: PLAYER,
+        villageId,
+        today: TODAY + 1,
+        dwellingIds: [sonHome],
+        destination: { kind: 'map', direction: 'N' },
+      },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.settlement.worldCell).toEqual({ x: -5, y: 3 });
+    const journey = result.to.state.journey!;
+    const start = journey.departedDay * 1000;
+    const across = start + milli + TRAVEL_MAP_MILLI_DAYS;
+    expect(travel.legs.get(`migration:${result.to.id}:there`)!.maps).toEqual([
+      { cell: { x: -5, y: 1 }, enter: start, exit: start + milli },
+      { cell: { x: -5, y: 2 }, enter: start + milli, exit: across },
+      { cell: { x: -5, y: 3 }, enter: across, exit: across },
+    ]);
+    expect(journey.direction).toBe('N');
+    expect(journey.arrivalDay - journey.departedDay).toBe(
+      travelLegDays({ stages: [milli, TRAVEL_MAP_MILLI_DAYS, 0] }, start),
+    );
+  });
+
+  it('řeka ve směru, ves vedle jiným směrem: cesta, dny a směr toho směru', async () => {
+    // seed světa 4242: severně od (−6, 0) vede políčkem (−6, 1) řeka kostry – nová ves vznikne
+    // na (−5, 1), severovýchodně
+    const { deps, villageId, sonHome } = await player(false, { x: -6, y: 0 });
+    const before = deps.villages.records.get(villageId)!.state;
+    const expected = migrationTravel(before, landscape, 'NE', TODAY + 1);
+    const travel = new InMemoryTravel();
+    const result = await leaveVillage(
+      { ...deps, travel },
+      {
+        playerId: PLAYER,
+        villageId,
+        today: TODAY + 1,
+        dwellingIds: [sonHome],
+        destination: { kind: 'map', direction: 'N' },
+      },
+    );
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.settlement.worldCell).toEqual({ x: -5, y: 1 });
+    const journey = result.to.state.journey!;
+    const start = journey.departedDay * 1000;
+    expect(travel.legs.get(`migration:${result.to.id}:there`)!.maps).toEqual([
+      { cell: { x: -6, y: 0 }, enter: start, exit: start + expected.milli },
+      { cell: { x: -5, y: 1 }, enter: start + expected.milli, exit: start + expected.milli },
+    ]);
+    expect(journey.direction).toBe('NE');
+    expect(journey.arrivalDay - journey.departedDay).toBe(expected.days);
   });
 
   it('odříznutý rod – noha se nezapíše', async () => {

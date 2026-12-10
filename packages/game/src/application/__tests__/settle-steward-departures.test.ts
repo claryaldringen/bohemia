@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
-import { skeletonSlice, trailStops } from '../../domain/world';
+import { TRAVEL_MAP_MILLI_DAYS, skeletonSlice, trailStops } from '../../domain/world';
 import {
   departWithSon,
   isVillageTravelling,
@@ -162,6 +162,56 @@ describe('settleStewardDepartures – noha syna v registru cest', () => {
       { cell: { x: 0, y: 0 }, enter: DAY * 1000, exit: DAY * 1000 + 2400 },
       { cell: { x: 0, y: 1 }, enter: DAY * 1000 + 2400, exit: DAY * 1000 + 2400 },
     ]);
+  });
+
+  it('řeka ve směru, ves o políčko dál: noha končí na políčku vsi, mapa mezi nimi celá', async () => {
+    // seed světa 4242: severně od (−5, 1) vede políčkem (−5, 2) řeka kostry a vedle výchozí mapy
+    // není políčko bez ní – ves syna vznikne na (−5, 3) (`sonCellNear`)
+    const { deps, villageId } = await world(undefined, { x: -5, y: 1 });
+    deps.villages.edit(villageId, (state: VillageState) => {
+      state.steward!.departures![0]!.directions = [{ direction: 'N', travelDays: 3, milli: 2400 }];
+    });
+    const travel = new InMemoryTravel();
+    const village = (
+      await settleStewardDepartures({ ...deps, travel }, { playerId: PLAYER, villageId })
+    )[0]!;
+    expect((await deps.settlements.find(village.settlementId))!.worldCell).toEqual({ x: -5, y: 3 });
+    const start = DAY * 1000;
+    const across = start + 2400 + TRAVEL_MAP_MILLI_DAYS;
+    expect(travel.legs.get(`migration:${village.id}:there`)!.maps).toEqual([
+      { cell: { x: -5, y: 1 }, enter: start, exit: start + 2400 },
+      { cell: { x: -5, y: 2 }, enter: start + 2400, exit: across },
+      { cell: { x: -5, y: 3 }, enter: across, exit: across },
+    ]);
+    // 31. 8. bez sněhu: dny = tisíciny celé cesty nahoru
+    expect(village.state.journey).toMatchObject({
+      direction: 'N',
+      departedDay: DAY,
+      arrivalDay: DAY + Math.ceil((2400 + TRAVEL_MAP_MILLI_DAYS) / 1000),
+    });
+  });
+
+  it('řeka ve směru, ves vedle jiným směrem: cesta, dny a směr toho směru ze záznamu', async () => {
+    // seed světa 4242: severně od (−6, 0) vede políčkem (−6, 1) řeka kostry – ves syna vznikne
+    // na (−5, 1), severovýchodně
+    const { deps, villageId } = await world(undefined, { x: -6, y: 0 });
+    deps.villages.edit(villageId, (state: VillageState) => {
+      state.steward!.departures![0]!.directions = [
+        { direction: 'N', travelDays: 3, milli: 2400 },
+        { direction: 'NE', travelDays: 4, milli: 3500 },
+      ];
+    });
+    const travel = new InMemoryTravel();
+    const village = (
+      await settleStewardDepartures({ ...deps, travel }, { playerId: PLAYER, villageId })
+    )[0]!;
+    expect((await deps.settlements.find(village.settlementId))!.worldCell).toEqual({ x: -5, y: 1 });
+    const start = DAY * 1000;
+    expect(travel.legs.get(`migration:${village.id}:there`)!.maps).toEqual([
+      { cell: { x: -6, y: 0 }, enter: start, exit: start + 3500 },
+      { cell: { x: -5, y: 1 }, enter: start + 3500, exit: start + 3500 },
+    ]);
+    expect(village.state.journey).toMatchObject({ direction: 'NE', arrivalDay: DAY + 4 });
   });
 
   it('starší záznam bez milli – dojede podle dnů, do registru se nezapíše', async () => {

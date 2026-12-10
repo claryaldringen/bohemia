@@ -45,7 +45,7 @@ import { sheavesOutlook, takeSheaves } from '../fields/threshing';
 import { DIRECTION_VECTORS, builtTrail } from '../trade/trail';
 import { TRAVEL } from '../../world/rules-travel';
 import { outboundLegPlan, type TravelLegPlan, type TravelParty } from '../../world/travel-legs';
-import { travelLegDays, travelMilliDays } from '../../world/travel-tempo';
+import { travelLegDays, travelMilliDays, type TravelLeg } from '../../world/travel-tempo';
 import type {
   Ancestor,
   Cart,
@@ -1015,21 +1015,43 @@ export function migrationParty(settlers: Settlers): TravelParty {
 }
 
 /**
+ * Úseky cesty stěhování na mapu nové vsi (travel.md – Jak je postavené 6 a 1): stará mapa `milli`
+ * od dvorce ke kraji (`migrationTravel` směrem prvního kroku trasy), mapy mezi starou a novou celé
+ * (`between` – přejezdy jako u ostatních cest mezi vsemi; ves vedle – žádné) a nová mapa 0 – zemnici
+ * lidé umístí, kde chtějí. Ves syna se může uhnout z řeky o políčko dál (`sonCellNear`).
+ */
+export function migrationLeg(milli: number, between: readonly number[] = []): TravelLeg {
+  return { stages: [milli, ...between, 0] };
+}
+
+/**
+ * Dny cesty stěhování `leg` (`migrationLeg`) s odchodem na začátku dne `departDay` – tisíciny nahoru
+ * na celé, nejméně 1; v zimě sněhem podle vstupu na mapy (`travelLegDays`). Ves vedle – tytéž dny
+ * jako `migrationTravel`.
+ */
+export function migrationLegDays(leg: TravelLeg, departDay: number): number {
+  return travelLegDays(leg, departDay * 1000);
+}
+
+/**
  * Noha stěhování v registru cest (plán 2026-12-05-travel-tempo – Úloha 7): klíč `key` + `:there`,
- * vyráží na začátku dne `departedDay`, stará mapa úsekem `milli` (`migrationTravel`) a mapa ve
- * směru úsekem 0 – lidé na ní nejsou vidět (zemnici umístí, kde chtějí), ale scéna staré mapy z ní
- * zná, kam jdou (`next`). Trasa nohy = `routeMaps(stará mapa, nová mapa)`.
+ * vyráží na začátku dne `departedDay`, úseky `migrationLeg(milli, between)` – stará mapa `milli`,
+ * mapy mezi celé a mapa nové vsi úsekem 0 – lidé na ní nejsou vidět (zemnici umístí, kde chtějí),
+ * ale scéna předchozí mapy z ní zná, kam jdou (`next`). Trasa nohy = `routeMaps(stará mapa, mapa
+ * nové vsi)`.
  */
 export function migrationLegPlan(input: {
   key: string;
   departedDay: number;
   milli: number;
+  /** Přejezdy map mezi starou mapou a mapou nové vsi (tisíciny dne); ves vedle – žádné. */
+  between?: readonly number[];
   settlers: Settlers;
 }): TravelLegPlan {
   return outboundLegPlan({
     key: `${input.key}:there`,
     kind: 'migration',
-    leg: { stages: [input.milli, 0] },
+    leg: migrationLeg(input.milli, input.between),
     party: migrationParty(input.settlers),
     departDay: input.departedDay,
   });

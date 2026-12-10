@@ -910,11 +910,18 @@ from, to, plans })` – trasa `routeMaps(from, to)` (`travelLegRecord`), bez `de
   `leaveVillage` (`LeaveVillageDeps.travel`) i `settleStewardDepartures` po založení vsi syna
   (`SettleStewardDeparturesDeps.travel`; záznam schránky bez `StewardDirection.milli` z doby před
   tempem výprav ne): klíč `migration:<nová ves>:there`, domov = stará ves, plán `migrationLegPlan`
-  (`village/people/departure.ts`) – trasa stará mapa → sousední mapa ve směru (`neighbourCell`, ne
-  vzdálenější políčko `sonCellNear`), úseky `[milli, 0]`: stará mapa od začátku dne odchodu za
-  `migrationTravel(…).milli`, mapa ve směru s prázdným oknem (`enter` = `exit`) – `onCell` ji nevrátí,
-  scéna staré mapy z ní zná `next` (kam lidé odcházejí). Posádka `migrationParty` – osadníci, vozy,
-  skot (krávy, telata, voli), koně. Odříznutý rod a sídlo v archivu ne.
+  (`village/people/departure.ts`) – trasa stará mapa → skutečná mapa nové vsi (`route` z
+  `targetSettlement` = `routeMaps`; ves syna uhnutá z řeky `sonCellNear` leží i na jiném sousedovi
+  nebo o políčko dál – oprava 10. 12. 2026, dřív noha vedla vždy na souseda ve směru), úseky
+  `migrationLeg(milli, between)` = `[milli, …mapy mezi, 0]`: stará mapa od začátku dne odchodu za
+  `migrationTravel(…).milli` směrem prvního kroku trasy, mapy mezi celé (`migrationRoute` –
+  `routeCrossings` jako ostatní cesty mezi vsemi; bez `caravans` typické), mapa nové vsi s prázdným
+  oknem (`enter` = `exit`) – `onCell` ji nevrátí, scéna předchozí mapy z ní zná `next` (kam lidé
+  odcházejí). Příjezd `VillageJourney.arrivalDay` = den odchodu + `migrationLegDays` téže nohy
+  (ves vedle = dny `migrationTravel` toho směru; schránka syna bere čas směru prvního kroku ze
+  záznamu – `StewardDirection` nese všech 8), `journey.direction` = směr prvního kroku. Posádka
+  `migrationParty` – osadníci, vozy, skot (krávy, telata, voli), koně. Odříznutý rod a sídlo
+  v archivu ne.
 - **Úklid** – `runWorldTasks` (worker, každé kolo; `WorldTaskDeps.travel`) po kroku karavan
   `travel.prune(today × 1000 − 1000)` – smaže nohy, které skončily před včerejškem; chyba úklidu
   ostatní úlohy nezastaví (vyhodí se na konci).

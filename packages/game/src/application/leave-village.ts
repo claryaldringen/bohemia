@@ -16,6 +16,8 @@ import {
   nameLineMan,
   setStewardOn,
   journeyArrived,
+  migrationLeg,
+  migrationLegDays,
   migrationTravel,
   placementVillageOf,
   settlersOf,
@@ -34,7 +36,8 @@ import { updateLivingVillage, updateVillage } from './update-village';
 import type { HouseRepository } from './houses';
 import { targetSettlement } from './new-village';
 import { followPlayerLord } from './player-lord';
-import { recordMigrationLeg } from './migration-leg';
+import { migrationRoute, recordMigrationLeg } from './migration-leg';
+import type { RouteMapDeps } from './nearby';
 import type { TravelRepository } from './travel-legs';
 import type { VillageRecord, VillageRepository } from './villages';
 
@@ -55,6 +58,8 @@ export interface LeaveVillageDeps {
   houses?: Pick<HouseRepository, 'activeOf' | 'setLord'>;
   /** Registr cest – noha stěhování pro scénu (`recordMigrationLeg`); bez něj nic. */
   travel?: Pick<TravelRepository, 'record'>;
+  /** Přejezdy map mezi starou mapou a novou vsí (`migrationRoute`); bez nich typické mapy. */
+  caravans?: RouteMapDeps['caravans'];
 }
 
 /**
@@ -123,6 +128,8 @@ export { FOREIGN_MAP_THERE, NO_DRY_MAP_THERE, NO_WORLD_CELL, OWN_MAP_THERE } fro
  * jiný cíl než `map` server odmítne): sídelní sídlo dostane polohu (0, 0), vedle ve směru vznikne
  * nové sídlo s novou krajinou (prázdné vlastní sídlo na tom políčku se použije znovu) a lidé jsou
  * na cestě od dvorce ke kraji mapy tempem výprav (`migrationTravel`) – noha jde do registru cest.
+ * Uhne-li se ves z řeky (`targetSettlement`), jdou lidé k ní: směr prvního kroku a mapy mezi
+ * (`migrationRoute`).
  * Stará ves zůstane – i opuštěná, když odešli všichni.
  */
 export async function leaveVillage(
@@ -147,9 +154,11 @@ export async function leaveVillage(
     destination.direction,
   );
   if (!target.ok) return target;
+  const route = await migrationRoute(deps, target.route);
   const sonVillageName = sonVillage(deps, input);
-  const departed = await depart(deps, input, landscape, destination.direction, sonVillageName);
+  const departed = await depart(deps, input, landscape, route.direction, sonVillageName);
   if (!departed.ok) return departed;
+  const days = migrationLegDays(migrationLeg(departed.travel.milli, route.between), departed.day);
   const seed = deps.seeds.nextSeed();
   // akce hráče jdou pod zámkem hráče (web i worker) a `targetSettlement` ověřil, že sídlo ves nemá
   const to = await deps.villages.create(
@@ -163,9 +172,9 @@ export async function leaveVillage(
         seed,
         departed.day,
         {
-          direction: destination.direction,
+          direction: route.direction,
           departedDay: departed.day,
-          arrivalDay: departed.day + departed.travel.days,
+          arrivalDay: departed.day + days,
           ...(departed.plague ? { plagueUntil: plagueCarriedUntil(undefined, departed.day) } : {}),
         },
         input.afterFuneral?.stewardOnTheWay ?? false,
@@ -178,7 +187,7 @@ export async function leaveVillage(
     homeVillageId: input.villageId,
     homeSettlementId: found.settlement.id,
     toVillageId: to.id,
-    direction: destination.direction,
+    route,
     departedDay: departed.day,
     milli: departed.travel.milli,
     settlers: departed.settlers,
