@@ -341,8 +341,10 @@ Doplnění při Úloze B5 (7. 12. 2026, body 9 a 14 – návrh Clauda, kde Marti
 
 Doplnění při Úloze B7 (7. 12. 2026, body 12d a 13 – návrh Clauda, kde Martin nerozhodl):
 
-- **Kdo skupinu s NPC velitelem vyšle** – sám od sebe dnes žádný NPC rod neútočí ([válka](war.md) –
-  vsi NPC správce „samy nevyrážejí“); tažení vedl NPC velitel, jen když velel jiný muž než hráčův,
+- **Kdo skupinu s NPC velitelem vyšle** – sám od sebe žádný NPC rod neútočí ([válka](war.md) –
+  vsi NPC správce „samy nevyrážejí“; Martin 10. 12. 2026: „Počítačové rody se budou chovat korektně
+  tak, aby udržovaly společenskou smlouvu feudálního systému“ – plní dohody, přijdou na svolání,
+  pomohou podle stromu rodů, ale nikoho samy nenapadnou); tažení vedl NPC velitel, jen když velel jiný muž než hráčův,
   hráč byl pryč nebo velitel padl – v jedné skupině to odpadá (body 6 a 7). Zbývá svolaný vojvoda,
   který přijde s muži sám (12d, 12e) – jeho skupinu založí svolání (Úloha B8, po dořešení 12c).
   Teď je hotové, jak taková skupina jedná.
