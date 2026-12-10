@@ -700,8 +700,28 @@ minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true,
   strana, která drží bojiště (`attackers` útok, `defenders` a `withdrawn` obrana), doplní střelcům
   na nohou toulce v pořadí bojovníků ze šípů země a z toulců padlých; zbytek (`arrows`) a luky padlých
   obou stran (`bows`) jsou její kořist, mění `b` (padlým sebere luk). Padlý je zabitý (`killed`) –
-  raněný si luk i toulec nechá (Úloha 5a). Zápalný šíp stojí šíp (Zápalné šípy níž); kořist domů
-  z boje skupin – journey.md (Útok a boj skupin – Luk a toulec), z nájezdu a tažení Úloha 5b.
+  raněný si luk i toulec nechá (Úloha 5a). **Vzdaný** (`surrendered`, na nohou) o luk i toulec
+  přijde také (Martin 10. 12. 2026: „Ano“) – jde vítězi do kořisti jako u padlého (`bowsFrom` – komu
+  se luk vzal); `sweepField(b, false)` – nikdo nezajme (výprava končí), vzdaný si je nechá. Zápalný
+  šíp stojí šíp (Zápalné šípy níž); kořist domů z boje skupin – journey.md (Útok a boj skupin –
+  Luk a toulec).
+- **Nájezd a obrana vsi – luk a toulec** (archery.md – Pravidla 1, 4, 5; Úloha 5b plánu luk a šípy):
+  obránce vsi střílí jen s lukem (`personHasBow` – `Person.hasBow`, do převodu `archery-bows` každý
+  muž rodu) a svým toulcem (`personQuiver` → `Defender.quiver`; hosté – muž rodu jako dřív). Útočník
+  z tažení má `CampaignMember.hasBow` / `quiver` (jen co se liší od výchozího – luk muž rodu, toulec
+  plný; `battleAttackers`), nájezd výpravy je plní z člověka výpravy (`raidHostOf` – `hostBow`,
+  `syncPeople` zapisuje toulec zpět). `syncMembers` propisuje toulec po každém taktu. Po boji
+  (`reportRaid` – jednou) `sweepField`: drží-li bojiště útok, zbytek šípů a luky padlých i vzdaných
+  jsou kořist vojska (`CampaignLoot.arms` – tažení ji vrátí v `CampaignReturn.loot.arrows` / `bows`,
+  nájezd výpravy ji předá `lootArms`); luk a šípy lidí, kteří se vzdali doma, než došlo na boj
+  (`yieldedArms`), také. Drží-li bojiště obrana, jde kořist do zásoby vsi (`RaidResult.field`).
+  `RaidResult.quivers` nese toulce přeživších obránců (id člověka vsi → šípy; plný toulec zruší
+  `Person.quiver`), `bowsTaken` padlé obránce, kterým luk vzal útočník (Úloha 7 – luk zemřelého
+  doma jde do zásoby jen mimo ně). Odvedený (`ledCopy`) přijde o `hasBow` a `quiver`. **Tažení
+  vrací toulce:** `CampaignReturn.quivers` a `away-ends.quivers` dezertérů (`sendHome`) – ves je zapíše
+  (`bringQuivers` bere `away.kind` `journey` i `campaign`, `applyCampaignReturn`). Hlídka proti vojsku:
+  `patrolFightEnd` nese `quivers` i `field` (drží-li bojiště hlídka). Hosté z ochrany toulec nevrací
+  (jejich ves ho po boji nemění). Testy: `war/__tests__/raid-archery.test.ts`.
 - **Jezdec nestřílí** (archery.md – Pravidla 3.0; Martin 10. 12. 2026: „Střelci z luků budou vždy
   pěší“; Úloha 4b plánu luk a šípy) – `canShoot` (`arrows.ts`) je nepravda pro `Fighter.mounted`:
   jezdec se bere jako muž bez luku (`strikeReach`, `reachable`, `bowHold`, `aimsWell`, zápalné šípy

@@ -231,6 +231,35 @@ describe('po boji', () => {
     expect(quiverOf(fighter(b, 'd:1'))).toBe(9);
   });
 
+  it('vzdaný přijde o luk a šípy – jdou vítězi (Martin 10. 12. 2026); bez zajetí si je nechá', () => {
+    const mk = (): BattleState => {
+      const b = battle({
+        attackers: [attacker(0, { x: 0, z: 0 }, { line: true, quiver: 10 })],
+        defenders: [
+          defender(1, { x: 5, z: 5 }, { line: true, bow: true, quiver: 9 }),
+          defender(2, { x: 6, z: 5 }, { line: true, bow: true, quiver: 5 }),
+        ],
+      });
+      fighter(b, 'd:1').surrendered = true;
+      b.outcome = 'attackers';
+      return b;
+    };
+    const b = mk();
+    const before = arrowTotal(b);
+    const sweep = sweepField(b)!;
+    // toulec vzdaného 9 se přidá k šípům bojiště; vítěz si doplní 14 ze svých 10 → 24, zbytek 0
+    expect(sweep.bowsFrom).toEqual(['d:1']);
+    expect(sweep.bows).toBe(1);
+    expect(fighter(b, 'd:1').bow).toBe(false);
+    expect(quiverOf(fighter(b, 'd:1'))).toBe(0);
+    expect(quiverOf(fighter(b, 'a:0')) + sweep.arrows + quiverOf(fighter(b, 'd:2'))).toBe(before);
+    expect(sweepField(b)!.bows).toBe(0);
+    // výprava končí a nikoho nezajme – vzdaný si luk i toulec nechá
+    const kept = mk();
+    expect(sweepField(kept, false)!.bows).toBe(0);
+    expect(quiverOf(fighter(kept, 'd:1'))).toBe(9);
+  });
+
   it('padlí, utečení a vzdaní si toulec nedoplní', () => {
     const b = battle({
       attackers: [

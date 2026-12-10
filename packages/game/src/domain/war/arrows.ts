@@ -78,26 +78,35 @@ export interface FieldSweep {
   bows: number;
   /** Kolik šípů dostal který střelec do toulce (id bojovníka). */
   refilled: Map<string, number>;
+  /** Komu padlému nebo vzdanému se vzal luk (id bojovníka, v pořadí bojovníků). */
+  bowsFrom: string[];
 }
 
 /**
  * Po boji (archery.md – Pravidla 5.4): bojiště drží `attackers` útočník, `defenders` a `withdrawn`
  * obránce. Její střelci na nohou si v pořadí bojovníků doplní toulce ze všech šípů bojiště (země
  * a toulce padlých), zbytek a luky padlých obou stran jsou její. Padlý je zabitý (`killed`) – raněný
- * luk i toulec nese dál se svými (výprava, ves – plán luku, Úloha 5a). Mění `b` (doplněné toulce,
- * prázdné čtverce, padlým bez luku a toulce – podruhé už nic nezbyde); běží-li boj, null.
+ * luk i toulec nese dál se svými (výprava, ves – plán luku, Úloha 5a). Vzdaný (`surrendered`, na
+ * nohou) o luk i toulec přijde také (Martin 10. 12. 2026: „Ano“ – vítěz mu je vezme jako kořist);
+ * `yielded` false – vzdaného nikdo nezajme (výprava končí), nechá si je. Mění `b` (doplněné toulce,
+ * prázdné čtverce, padlým a vzdaným bez luku a toulce – podruhé už nic nezbyde); běží-li boj, null.
  */
-export function sweepField(b: BattleState): FieldSweep | null {
+export function sweepField(b: BattleState, yielded = true): FieldSweep | null {
   if (b.outcome === 'ongoing') return null;
   const side: BattleSide = b.outcome === 'attackers' ? 'attack' : 'defend';
   let pool = 0;
   for (const v of Object.values(b.arrows ?? {})) pool += v;
   delete b.arrows;
   let bows = 0;
+  const bowsFrom: string[] = [];
   for (const f of b.fighters) {
-    if (f.state !== 'down' || !f.killed || !f.bow) continue;
+    if (!f.bow) continue;
+    const fell = f.state === 'down' && f.killed;
+    const gaveUp = yielded && f.surrendered === true && f.state !== 'down';
+    if (!fell && !gaveUp) continue;
     pool += quiverOf(f);
     bows++;
+    bowsFrom.push(f.id);
     f.quiver = 0;
     f.bow = false;
   }
@@ -112,5 +121,5 @@ export function sweepField(b: BattleState): FieldSweep | null {
     pool -= take;
     refilled.set(f.id, take);
   }
-  return { side, arrows: pool, bows, refilled };
+  return { side, arrows: pool, bows, refilled, bowsFrom };
 }

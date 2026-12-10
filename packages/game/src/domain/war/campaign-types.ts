@@ -67,6 +67,14 @@ export interface CampaignMember {
    * vesničanů a starších stavů chybí (jako vesničan).
    */
   bowSkill?: number;
+  /**
+   * Má luk (archery.md – Pravidla 1; `Person.hasBow`, `JourneyMember.hasBow`); chybí – luk má muž
+   * rodu (`line`). Toulec nese `quiver` (chybí – plný) a po boji ho zapíše `syncMembers`.
+   */
+  hasBow?: boolean;
+  quiver?: number;
+  /** Síla šípu lukaře (Úloha 10); chybí – síla muže. */
+  bowStrength?: number;
   /** Zdraví 0–100 (`WAR.combat.health`). */
   health: number;
   /** Podíl plné síly 0–1 (mráz – `frostDay`). */
@@ -347,6 +355,12 @@ export interface CampaignLoot {
    * vsi shromaždiště.
    */
   prisoners?: Prisoner[];
+  /**
+   * Šípy a luky z bojiště, které vojsko udrželo (archery.md – Pravidla 5.4; `sweepField` v
+   * `reportRaid`): zbytek po doplnění toulců a luky padlých a vzdaných. Tažení je vrátí domů
+   * (`CampaignReturn.loot`), nájezd výpravy je předá výpravě (`lootArms`). Chybí – žádné.
+   */
+  arms?: { arrows: number; bows: number };
 }
 
 /**

@@ -176,6 +176,8 @@ function memberOf(
     ...(m.bowSkill !== undefined ? { bow: m.bowSkill } : {}),
     ...(person?.arms ? { riding: person.arms.riding } : {}),
     ...(m.line ? { line: true as const } : {}),
+    ...(m.hasBow === undefined ? {} : { hasBow: m.hasBow }),
+    ...(m.quiver === undefined ? {} : { quiver: m.quiver }),
     foodKg,
     ...(lootKg > 0 ? { lootKg } : {}),
   };

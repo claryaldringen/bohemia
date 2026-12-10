@@ -257,6 +257,31 @@ describe('Toulec v boji skupin (archery.md – Pravidla 5)', () => {
     expect(s.lootArms).toEqual({ arrows: 1, bows: 1 });
   });
 
+  it('sweepOwn – vzdaný člověk výpravy přijde o luk a toulec, kořist jde vítězi', () => {
+    const s = journey([1, 2], { 1: { quiver: 4 }, 2: { quiver: 20 } });
+    const b = openBattle({
+      attackers: [
+        attacker(1, { x: 0, z: 0 }, { line: true, quiver: 4 }),
+        attacker(2, { x: 1, z: 0 }, { line: true, quiver: 20 }),
+      ],
+      defenders: [defender(11, { x: 9, z: 9 }, { line: true, bow: true, quiver: 15 })],
+      groups: [{ id: 0, order: 'attack-all', holdAt: null }],
+      commander: null,
+      deputy: null,
+      liveCommand: false,
+    });
+    // útočník 2 se vzdal obráncům – jeho luk a 20 šípů vezme vítěz (obránce)
+    b.fighters.find((f) => f.id === 'a:2')!.surrendered = true;
+    b.fighters.find((f) => f.id === 'a:1')!.state = 'fled';
+    b.outcome = 'defenders';
+    const sweep = sweepOwn(s, { battle: b, parties: [0] })!;
+    expect(sweep.side).toBe('defend');
+    expect(sweep.bows).toBe(1);
+    expect(sweep.arrows).toBe(20 + 4 * 0 - (FULL - 15));
+    // bojiště drží obrana, výprava nic nezíská
+    expect(s.lootArms).toBeUndefined();
+  });
+
   it('boj opuštěný rozkazem Domů – bojiště drží obránce, žádný šíp nevznikne ani nezmizí', () => {
     const villages: Record<string, VillageState> = {
       lhota: village([squire(1), squire(2), squire(3)]),

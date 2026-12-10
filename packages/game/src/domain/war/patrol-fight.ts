@@ -8,7 +8,7 @@ import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';
 import { riderHorse } from './journey-horses';
 import { quiversOf } from './journey-quiver';
-import type { PartyArcher, PartyRider } from './journey-types';
+import type { LootArms, PartyArcher, PartyRider } from './journey-types';
 import type { MarchGrid, Pos } from './march-grid';
 import { dist2 } from './orders';
 import type { PatrolPoint } from './patrol-types';
@@ -140,6 +140,7 @@ export function partyDefenders(
 export function patrolFightEnd(
   s: RaidHost,
   b: BattleState,
+  field: LootArms | null = null,
 ): { command: CampaignJourneyCommand; attack: CampaignAttack } {
   const t = s.target.patrol!;
   const men = b.fighters.filter((f) => f.side === 'defend');
@@ -157,6 +158,7 @@ export function patrolFightEnd(
         wounded: down.filter((f) => !f.killed).map((f) => f.ref),
         turnHome: b.outcome === 'attackers',
         ...(quivers ? { quivers } : {}),
+        ...(field ? { field } : {}),
       },
     },
     attack: { defenderHouseId: t.houseId, day: s.day },

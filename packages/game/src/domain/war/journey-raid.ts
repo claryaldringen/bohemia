@@ -25,7 +25,13 @@ import type {
 } from './journey-types';
 import { giveCaptives, seizeTaken, type TakenPerson } from './journey-captives';
 import { groupHome, homeOf, isCaptive, memberHomeId, villagePlaceOf } from './journey-homes';
-import { takeLootArms } from './journey-quiver';
+import {
+  addLootArms,
+  attackerBow,
+  memberHasBow,
+  setMemberQuiver,
+  takeLootArms,
+} from './journey-quiver';
 import { addAnimals } from './journey-animals';
 import { sendGroup } from './movement';
 import { lootTotals } from './raid-apply';
@@ -99,6 +105,7 @@ export function raidHostOf(
       strength: power?.strength ?? 0,
       ...(power?.armed ? {} : { unarmed: true as const }),
       ...(power?.bowSkill !== undefined ? { bowSkill: power.bowSkill } : {}),
+      ...(m ? hostBow(m) : {}),
       health: m?.health ?? 0,
       vigor: 1,
       wounded: m?.wounded ?? false,
@@ -141,6 +148,15 @@ export function raidHostOf(
     ...(s.alarm ? { alarm: s.alarm } : {}),
     phase: 'raiding',
     returnReason: null,
+  };
+}
+
+/** Luk a toulec člověka výpravy do člena hostitele nájezdu (jen co se liší od výchozího). */
+function hostBow(m: JourneyMember): Pick<CampaignMember, 'hasBow' | 'quiver'> {
+  const k = attackerBow(m);
+  return {
+    ...(k.bow !== undefined ? { hasBow: k.bow } : {}),
+    ...(k.quiver !== undefined ? { quiver: k.quiver } : {}),
   };
 }
 
@@ -310,6 +326,11 @@ export function raidStep(
     raidDay(s, raid, host, out);
   }
   reportRaid(host, ctx, out, capacityOf(s, raid));
+  // šípy a luky z bojiště, které nájezd udržel, nese výprava (`lootArms`) a odnese je domů
+  if (host.loot.arms) {
+    addLootArms(s, host.loot.arms);
+    delete host.loot.arms;
+  }
   raid.loot = host.loot;
   raid.captives = host.captives;
   raid.discovered = host.discovered;
@@ -512,6 +533,8 @@ function syncPeople(
     const m = byPerson.get(h.ref.personId);
     if (!leading.has(i) || !m || m.status !== 'active') return;
     m.health = h.health;
+    // toulec po boji a sbírání (hasBow se v boji nemění)
+    if (memberHasBow(m)) setMemberQuiver(m, h.quiver ?? WAR.archery.quiver);
     let outcome: 'dead' | 'wounded';
     if (h.status === 'fallen') {
       m.status = 'fallen';

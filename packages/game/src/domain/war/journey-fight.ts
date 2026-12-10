@@ -818,10 +818,11 @@ export function syncAttackers(s: JourneyState, fight: FightBody, out: TickOut): 
  * Po boji (archery.md – Pravidla 5.4; `sweepField`): strana, která bojiště drží, doplní toulce svých
  * střelců na nohou a vezme zbytek šípů a luky padlých obou stran. Toulce bojovníků výpravy (`a:`) se
  * propíšou na její lidi; drží-li bojiště útok, kořist nese výprava (`lootArms`). Vrátí, co strana
- * sebrala (běží-li boj, null). Mutuje stav i boj – podruhé už nic nezbyde.
+ * sebrala (běží-li boj, null). Vzdaný přijde o luk a toulec (`yielded` false – výprava končí a
+ * nikoho nezajme, vzdaní si je nechají). Mutuje stav i boj – podruhé už nic nezbyde.
  */
-export function sweepOwn(s: JourneyState, fight: FightBody): FieldSweep | null {
-  const sweep = sweepField(fight.battle);
+export function sweepOwn(s: JourneyState, fight: FightBody, yielded = true): FieldSweep | null {
+  const sweep = sweepField(fight.battle, yielded);
   if (sweep === null) return null;
   const on = fightingPeople(s, fight);
   const fighters = new Map(fight.battle.fighters.map((f) => [f.id, f]));
@@ -905,7 +906,7 @@ function releaseTarget(
   const t = fight.target;
   const b = fight.battle;
   // bojiště (archery.md – Pravidla 5.4): toulce a kořist té straně, která ho drží
-  const sweep = sweepOwn(s, fight);
+  const sweep = sweepOwn(s, fight, ctx !== null);
   const field = sweep?.side === 'defend' ? { arrows: sweep.arrows, bows: sweep.bows } : null;
   const holder =
     fight.parties.length === 0 ? undefined : s.groups.find((g) => fight.parties.includes(g.party));

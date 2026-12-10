@@ -473,14 +473,20 @@ function sendHome(
   clock: WorldClock,
   out: TickOut,
 ): void {
-  const parties = new Map<string, { villageId: string; untilDay: number; personIds: number[] }>();
+  const parties = new Map<
+    string,
+    { villageId: string; untilDay: number; personIds: number[]; quivers?: Record<string, number> }
+  >();
   for (const m of gone) {
     const untilDay = deserterHomeDay(s, m, clock);
     m.homeDay = untilDay;
     const key = `${m.ref.villageId}:${untilDay}`;
-    const party = parties.get(key);
-    if (party) party.personIds.push(m.ref.personId);
-    else parties.set(key, { villageId: m.ref.villageId, untilDay, personIds: [m.ref.personId] });
+    const party =
+      parties.get(key) ??
+      parties.set(key, { villageId: m.ref.villageId, untilDay, personIds: [] }).get(key)!;
+    party.personIds.push(m.ref.personId);
+    const q = campaignQuiver(m);
+    if (q !== null) (party.quivers ??= {})[String(m.ref.personId)] = q;
   }
   for (const p of parties.values()) {
     post(s, out, p.villageId, {
@@ -489,6 +495,7 @@ function sendHome(
       untilDay: p.untilDay,
       personIds: p.personIds,
       deserted: true,
+      ...(p.quivers ? { quivers: p.quivers } : {}),
     });
   }
 }
@@ -830,6 +837,7 @@ function finish(s: CampaignState, ctx: TickContext, out: TickOut): void {
   const homes = [...new Set(s.members.map((m) => m.ref.villageId))];
   const spoils =
     s.loot.detail !== undefined ||
+    s.loot.arms !== undefined ||
     (s.loot.people?.length ?? 0) > 0 ||
     (s.loot.prisoners?.length ?? 0) > 0;
   if (spoils && !homes.includes(s.assembly.villageId)) homes.push(s.assembly.villageId);
@@ -882,12 +890,36 @@ function returnOf(s: CampaignState, villageId: string): CampaignReturn {
       .filter((m) => m.status === 'active' && m.wounded)
       .map((m) => ({ personId: m.ref.personId, day: m.woundedDay ?? s.day })),
     fallen: mine.filter((m) => m.status === 'fallen' && !m.line).map((m) => m.ref.personId),
-    ...(home && s.loot.detail ? { loot: structuredClone(s.loot.detail) } : {}),
+    ...(home && (s.loot.detail || s.loot.arms)
+      ? { loot: { ...structuredClone(s.loot.detail ?? noLoot()), ...s.loot.arms } }
+      : {}),
+    ...quiversOfCampaign(mine),
     ...(home && s.loot.people?.length ? { people: structuredClone(s.loot.people) } : {}),
     ...(home && s.loot.prisoners?.length ? { prisoners: structuredClone(s.loot.prisoners) } : {}),
     // vojsko s morem ho přinese domů v den návratu (`post` – následující den)
     ...(carriesPlague(s.plagueUntil, s.day + 1) ? { plague: true as const } : {}),
   };
+}
+
+/** Šípy v toulci muže tažení s lukem a neplným toulcem; jinak null (bez luku, nebo plný). */
+function campaignQuiver(m: CampaignMember): number | null {
+  const bow = m.hasBow ?? m.line;
+  if (!bow || m.quiver === undefined || m.quiver >= WAR.archery.quiver) return null;
+  return m.quiver;
+}
+
+/** Toulce vracejících se mužů `mine` (`CampaignReturn.quivers`) – jen neplné, chybí = plný. */
+function quiversOfCampaign(mine: readonly CampaignMember[]): Pick<CampaignReturn, 'quivers'> {
+  const out: Record<string, number> = {};
+  for (const m of mine) {
+    const q = campaignQuiver(m);
+    if (
+      q !== null &&
+      (m.status === 'active' || (m.status === 'deserted' && m.homeDay === undefined))
+    )
+      out[String(m.ref.personId)] = q;
+  }
+  return Object.keys(out).length > 0 ? { quivers: out } : {};
 }
 
 function allArrived(s: CampaignState): boolean {

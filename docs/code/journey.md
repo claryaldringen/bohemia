@@ -290,7 +290,7 @@ je hráč pošle“). Výprava je jedna na hráče; ves člověka je `ref.villag
   do vsi hloučku; konec výpravy (`everyoneHome`) dá `away-ends` každé domovské vsi.
 - **Toulec domů** (archery.md – Pravidla 6.19; plán luku – Úloha 5a) – ves toulec člověka po dobu pryč
   nemění; `away-ends.quivers` (`quiversHome` – jen neplné, po vsích lidí) ho vrátí a ves ho zapíše
-  (`bringQuivers` v `inbox.ts` – jen návrat z výpravy: kdo s lukem v mapě není, má plný – `Person.quiver` zmizí). Lidé
+  (`bringQuivers` v `inbox.ts` – návrat z výpravy i z tažení: kdo s lukem v mapě není, má plný – `Person.quiver` zmizí). Lidé
   posledního hloučku jdou do `everyoneHome` (`settleDone(…, back)`), nesvolaní ze záměru, na který
   výprava nedošla (`strandedIntents`), vrací toulec, se kterým odešli. Šípy a luky z bojišť
   (`lootArms`) jdou s hloučky podle počtu živých lidí (`takeLootArms` – poslední vezme zbytek) do
@@ -1593,9 +1593,12 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   střelců na nohou; drží-li ho útok, zbytek šípů a luky padlých nese výprava (`JourneyState.lootArms`
   – `addLootArms`), drží-li ho obrana, dostane je cíl v `army-losses.field`. `army-losses.quivers` nese
   toulce živých lidí s lukem cíle i hostů (`quiversOf`); napadená výprava je zapíše a kořist přičte
-  jen z boje, který skupinu drží (`applyQuivers`, `addLootArms` – podruhé nic). Luk bere vítěz jen
-  padlým (zabitým) – raněný si ho nechá. Přepadení karavany (`finishCaravanRaid`) a hlídka proti
-  vojsku (`patrolFightEnd` – jen `quivers`) totéž; tažení a nájezd na ves – Úloha 5b.
+  jen z boje, který skupinu drží (`applyQuivers`, `addLootArms` – podruhé nic). Luk bere vítěz
+  padlému (zabitému) a vzdanému – raněný si ho nechá (Úloha 5b; `sweepOwn(…, yielded)` – výprava, která
+  končí a nikoho nezajme, vzdané neobírá). Přepadení karavany (`finishCaravanRaid`) a hlídka proti
+  vojsku (`patrolFightEnd` – `quivers`, `field`) totéž. Nájezd na ves: `raidHostOf` nese luk a toulec
+  člověka (`hostBow`), kořist bojiště (`CampaignLoot.arms`) `raidStep` přičte do `lootArms` (war.md –
+  Nájezd a obrana vsi – luk a toulec).
 - **Testy luku** – `war/__tests__/journey-archery.test.ts` (vyslání, toulec v boji, vyhraný boj –
   doplnění, kořist a zásoba vsi, opuštěný boj – zachování šípů, `army-losses` jednou, vcelku = po
   kouscích, `away-ends.quivers`, zápalný šíp stojí šíp).

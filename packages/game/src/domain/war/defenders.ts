@@ -4,6 +4,7 @@ import { ageYears, isAway, isInjured } from '../village/people/people';
 import { AGE } from '../village/rules';
 import type { Dwelling, Person, VillageState } from '../village/types';
 import { canShoot } from './arrows';
+import { personHasBow, personQuiver } from './fight-strength';
 import type { Fighter } from './battle';
 import type { Pos } from './march-grid';
 import {
@@ -32,8 +33,9 @@ export interface Defender {
   /** Skupina domů (`houseGroups`). */
   houseGroup: number;
   strength: number;
-  /** Muž rodu – bojuje i lukem (war.md – Boj: luk mají jen muži rodu). */
+  /** Muž rodu (war.md – Boj). */
   line: boolean;
+  /** Má luk (`personHasBow` – `Person.hasBow`, do převodu `archery-bows` každý muž rodu). */
   bow: boolean;
   /** Dovednost luku muže rodu (`ArmsSkills.bow`) – kruh rozptylu (`aim.ts`); jinak chybí. */
   bowSkill?: number;
@@ -155,6 +157,8 @@ export function defenderRoster(
     const pos = home ? { x: home.position.x, z: home.position.z } : { x: 0, z: 0 };
     const houseGroup = home ? (groups.get(home.id) ?? 0) : 0;
     const line = isLineMan(p);
+    const bow = personHasBow(p);
+    const quiver = personQuiver(p);
     const man = p.sex === 'male' && age >= manFrom && age < AGE.elder;
     const strength = line ? lineManStrength(p, null) : man ? villager : WAR.strength.defenderOther;
     roster.push({
@@ -163,7 +167,8 @@ export function defenderRoster(
       houseGroup,
       strength,
       line,
-      bow: line,
+      bow,
+      ...(bow && quiver < WAR.archery.quiver ? { quiver } : {}),
       ...(line ? { bowSkill: bowSkillOf(p) } : {}),
       atHouseOnly: !line && !man,
       lastLine: line && lastLine,
@@ -181,7 +186,10 @@ export function defenderRoster(
       houseGroup: fallback ? (groups.get(fallback.id) ?? 0) : 0,
       strength: line ? lineManStrength(g.person, null) : villager,
       line,
-      bow: line,
+      bow: line && personHasBow(g.person),
+      ...(line && personHasBow(g.person) && personQuiver(g.person) < WAR.archery.quiver
+        ? { quiver: personQuiver(g.person) }
+        : {}),
       ...(line ? { bowSkill: bowSkillOf(g.person) } : {}),
       atHouseOnly: false,
       lastLine: false,

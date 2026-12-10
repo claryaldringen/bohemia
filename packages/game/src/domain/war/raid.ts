@@ -40,6 +40,8 @@ import {
 } from './raid-apply';
 import type { Pos } from './march-grid';
 import { WAR } from './rules-war';
+import { quiverOf, sweepField, type FieldSweep } from './arrows';
+import { personHasBow, personQuiver } from './fight-strength';
 import { discoverBuildings } from './sight';
 import { inFight } from './orders';
 import { hoursPerTick, tickRandom } from './ticks';
@@ -209,6 +211,9 @@ function battleAttackers(s: RaidHost, field: BattleField): BattleAttacker[] {
       mounted: m.mounted,
       strength: memberStrength(m),
       ...(m.bowSkill !== undefined ? { bowSkill: m.bowSkill } : {}),
+      ...(m.hasBow !== undefined ? { bow: m.hasBow } : {}),
+      ...(m.quiver !== undefined ? { quiver: m.quiver } : {}),
+      ...(m.bowStrength !== undefined ? { bowStrength: m.bowStrength } : {}),
       health: m.health,
       pos: rankSpot(field.grid, g.pos, k),
       ...(m.unarmed ? {} : { armed: true as const }),
@@ -435,6 +440,12 @@ function syncMembers(s: RaidHost, b: BattleState): void {
     const m = f.side === 'attack' ? s.members[f.ref] : undefined;
     if (!m || m.status !== 'active') continue;
     m.health = f.health;
+    // toulec po boji a sbírání (archery.md – Pravidla 4 a 5; plný – pole zmizí)
+    if (f.bow) {
+      const left = quiverOf(f);
+      if (left >= WAR.archery.quiver) delete m.quiver;
+      else m.quiver = left;
+    }
     if (f.state !== 'down') continue;
     if (f.killed) m.status = 'fallen';
     else {
@@ -479,10 +490,25 @@ export function post(s: RaidHost, out: TickOut, villageId: string, body: Village
 export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacityKg?: number): void {
   const b = s.battle;
   if (!b || b.outcome === 'ongoing' || s.raidDay !== undefined) return;
+  // bojiště po boji (archery.md – Pravidla 5.4): střelci strany, která ho drží, si doplní toulce;
+  // zbytek šípů a luky padlých a vzdaných jsou kořist útočníka (`loot.arms`), nebo obrany
+  const sweep = sweepField(b);
+  if (sweep) {
+    syncMembers(s, b);
+    if (sweep.side === 'attack' && (sweep.arrows > 0 || sweep.bows > 0)) {
+      const arms = (s.loot.arms ??= { arrows: 0, bows: 0 });
+      arms.arrows += sweep.arrows;
+      arms.bows += sweep.bows;
+    }
+  }
   if (s.target.patrol) {
     // boj s hlídkou (Úloha 12): ztráty výpravě a útok, kterým vzniká válka – bez vsi a kořisti
     s.raidDay = s.day;
-    const { command, attack } = patrolFightEnd(s, b);
+    const field =
+      sweep?.side === 'defend' && (sweep.arrows > 0 || sweep.bows > 0)
+        ? { arrows: sweep.arrows, bows: sweep.bows }
+        : null;
+    const { command, attack } = patrolFightEnd(s, b, field);
     (out.journeyCommands ??= []).push(command);
     (out.attacks ??= []).push(attack);
     return;
@@ -499,6 +525,7 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
   // co tažení z vsi dnes odvedlo (posel, skupina uprchlíků – Úloha 8), stav vsi ještě nezná
   const home = withoutTaken(village, alarmTaken(s, s.target.villageId, s.day, ctx.world.clock));
   const full = raidResultOf(s, b, home, ctx, capacityKg);
+  yieldedArms(s, b, home, full);
   // jídlo jen z domů (Úloha 4 plánu 2026-12-09-house-plunder): co lidé odnesli, v domech není
   if (s.housesOnly && b.outcome === 'attackers') {
     s.keptGrainKg = keptGrainKg({
@@ -511,7 +538,12 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
   // hosté z ochrany: ztráty jdou do domovských vsí, napadená ves dostane jen své lidi
   const guards = new Map((s.guards ?? []).map((g) => [g.id, g]));
   const own = (ids: readonly number[]): number[] => ids.filter((id) => !guards.has(id));
-  const result: RaidResult = { ...full, fallen: own(full.fallen), wounded: own(full.wounded) };
+  const result: RaidResult = {
+    ...full,
+    fallen: own(full.fallen),
+    wounded: own(full.wounded),
+    ...villageArms(b, sweep),
+  };
   const hostCaptured = own(full.captured ?? []);
   if (hostCaptured.length > 0) result.captured = hostCaptured;
   else delete result.captured;
@@ -552,6 +584,8 @@ export function reportRaid(s: RaidHost, ctx: TickContext, out: TickOut, capacity
     herd: s.loot.herd + totals.herd,
     // kořist z dostižených uprchlíků (Úloha 8) se sloučí
     detail: s.loot.detail ? sumLoot(s.loot.detail, result.loot) : structuredClone(result.loot),
+    // šípy a luky z bojiště (`sweepField`, `yieldedArms`)
+    ...(s.loot.arms ? { arms: s.loot.arms } : {}),
     // odvedení a zajatí poslové a uprchlíci (Úloha 5, 8) zůstávají v kořisti
     ...(people.length > 0 ? { people } : {}),
     ...(allPrisoners.length > 0 ? { prisoners: allPrisoners } : {}),
@@ -769,6 +803,50 @@ function raidResultOf(
     ...(s.housesOnly ? { housesOnly: true as const } : {}),
   });
   return { ...base, loot, pitsFound };
+}
+
+/**
+ * Luk a šípy lidí, kteří se vzdali ještě doma, než došlo na boj (`ShelterReport.surrendered`, lidé
+ * z dobytého útočiště) – v boji nestáli, takže je `sweepField` nevidí; vítěz jim je vezme stejně
+ * jako vzdaným v boji (archery.md – Pravidla 5.4; Martin 10. 12. 2026). Do kořisti útočníka.
+ */
+function yieldedArms(s: RaidHost, b: BattleState, village: VillageState, full: RaidResult): void {
+  const fought = new Set(b.fighters.filter((f) => f.side === 'defend').map((f) => f.ref));
+  const people = new Map(village.people.map((p) => [p.id, p]));
+  for (const id of [...(full.captured ?? []), ...full.led]) {
+    const p = people.get(id);
+    if (!p || fought.has(id) || !personHasBow(p)) continue;
+    const arms = (s.loot.arms ??= { arrows: 0, bows: 0 });
+    arms.arrows += personQuiver(p);
+    arms.bows += 1;
+  }
+}
+
+/**
+ * Šípy a luky obránců vsi po boji (`RaidResult`): toulce přeživších obránců s lukem (id člověka vsi
+ * → šípy; hosté ne), kořist bojiště, drží-li ho obrana (`field`), a padlí obránci, kterým luk vzal
+ * útočník (`bowsTaken`).
+ */
+function villageArms(
+  b: BattleState,
+  sweep: FieldSweep | null,
+): Pick<RaidResult, 'quivers' | 'field' | 'bowsTaken'> {
+  const quivers: Record<string, number> = {};
+  for (const f of b.fighters) {
+    if (f.side !== 'defend' || f.ref < 0 || !f.bow || (f.state === 'down' && f.killed)) continue;
+    quivers[String(f.ref)] = quiverOf(f);
+  }
+  const taken = (sweep?.side === 'attack' ? sweep.bowsFrom : [])
+    .filter((id) => id.startsWith('d:'))
+    .map((id) => Number(id.slice(2)))
+    .filter((id) => id > 0);
+  return {
+    ...(Object.keys(quivers).length > 0 ? { quivers } : {}),
+    ...(sweep?.side === 'defend' && (sweep.arrows > 0 || sweep.bows > 0)
+      ? { field: { arrows: sweep.arrows, bows: sweep.bows } }
+      : {}),
+    ...(taken.length > 0 ? { bowsTaken: taken } : {}),
+  };
 }
 
 /** Útočiště dobyté – útočník stál uvnitř obvodu a nejde o pouhé plenění NPC velitele. */

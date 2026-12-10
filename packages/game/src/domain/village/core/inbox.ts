@@ -190,8 +190,8 @@ export type VillageEventBody =
       plague?: true;
       /**
        * Toulce vracených lidí s lukem, kteří nemají plný (id osoby → šípy; archery.md – Pravidla
-       * 6.19; plán luku – Úloha 5a): ves je zapíše (`bringQuivers`), kdo s lukem v mapě není, má
-       * plný. Tažení toulce zatím nevrací (plán luku – Úloha 5b).
+       * 6.19; plán luku – Úloha 5a a 5b): ves je zapíše (`bringQuivers`) výpravě i tažení (dezertéři),
+       * kdo s lukem v mapě není, má plný.
        */
       quivers?: Record<string, number>;
     }
@@ -595,17 +595,17 @@ function returnCarts(
 }
 
 /**
- * Toulce lidí `coming`, kteří se vracejí z výpravy (`away.kind` `journey`; archery.md – Pravidla
- * 6.19; mutuje): kdo má luk, dostane šípy z `quivers` (id osoby → šípy), kdo v ní není, plný toulec
- * (`Person.quiver` zmizí). Na výpravě drží toulec člověk výpravy – ves ho po dobu pryč neměnila.
- * Jiné nepřítomnosti (tažení – Úloha 5b, útočiště, posel) toulec nemění.
+ * Toulce lidí `coming`, kteří se vracejí z výpravy či z tažení (`away.kind` `journey`, `campaign`;
+ * archery.md – Pravidla 6.19; mutuje): kdo má luk, dostane šípy z `quivers` (id osoby → šípy), kdo
+ * v ní není, plný toulec (`Person.quiver` zmizí). Na výpravě i tažení drží toulec člověk pryč – ves
+ * ho po dobu pryč neměnila. Jiné nepřítomnosti (útočiště, posel) toulec nemění.
  */
 function bringQuivers(
   coming: readonly Person[],
   quivers: Readonly<Record<string, number>> | undefined,
 ): void {
   for (const p of coming) {
-    if (p.away?.kind !== 'journey' || !personHasBow(p)) continue;
+    if ((p.away?.kind !== 'journey' && p.away?.kind !== 'campaign') || !personHasBow(p)) continue;
     const q = quivers?.[String(p.id)];
     if (q === undefined || q >= WAR.archery.quiver) delete p.quiver;
     else p.quiver = Math.max(0, q);

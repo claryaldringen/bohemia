@@ -34,6 +34,7 @@ import type {
 } from '../village/types';
 import { hostGuests } from '../vassalage/guests';
 import { fleeParty, pitFound } from './flight';
+import { personHasBow } from './fight-strength';
 import { WAR } from './rules-war';
 import type { ShelterReport } from './stance';
 
@@ -79,6 +80,21 @@ export interface RaidResult {
    * vyplenená ves se nakazí i zavřená. Chybí = nenese.
    */
   plague?: true;
+  /**
+   * Toulce přeživších obránců s lukem po boji a sbírání (archery.md – Pravidla 1 a 5; id člověka vsi
+   * → šípy; plný toulec zruší `Person.quiver`). Chybí – nebojovalo se, nebo nikdo s lukem.
+   */
+  quivers?: Record<string, number>;
+  /**
+   * Šípy a luky z bojiště, které po boji drží obrana (Pravidla 5.4) – do zásoby vsi (`arms`).
+   * Chybí – žádné nebo bojiště drží útočník (jeho kořist je `loot.arms` tažení).
+   */
+  field?: { arrows: number; bows: number };
+  /**
+   * Padlí obránci, jejichž luk vzal útočník (Pravidla 5.4) – do zásoby vsi nejde (Úloha 7 – luk
+   * zemřelého doma jde do zásoby jen mimo ně).
+   */
+  bowsTaken?: number[];
 }
 
 /** Návrat tažení do vsi útočníka (tělo schránky `campaign-return`). Id lidí patří této vsi. */
@@ -101,6 +117,11 @@ export interface CampaignReturn {
    * (zavřená ves – všichni čekají za vsí). Chybí = nenese.
    */
   plague?: true;
+  /**
+   * Toulce vrácených mužů s lukem a neplným toulcem (archery.md – Pravidla 6.19; id osoby → šípy);
+   * kdo v ní není, má plný. Chybí – všichni plní nebo bez luku.
+   */
+  quivers?: Record<string, number>;
 }
 
 /** Kořist bez ničeho. */
@@ -341,6 +362,14 @@ export function applyRaidResult(
     wounded++;
   }
   const led = new Set(body.led.filter((id) => byId.has(id) && !dead.has(id)));
+  // toulce přeživších obránců po boji a bojiště, které drží obrana (archery.md – Pravidla 5)
+  for (const p of state.people) {
+    const q = body.quivers?.[String(p.id)];
+    if (q === undefined || dead.has(p.id) || !personHasBow(p)) continue;
+    if (q >= WAR.archery.quiver) delete p.quiver;
+    else p.quiver = Math.max(0, q);
+  }
+  if (body.field) addArms(state, body.field);
   removePeople(state, new Set([...dead, ...led]));
   const captured = captureMen(state, day, body);
   const loot = takeLoot(state, body.loot, body.pitsFound);
@@ -615,6 +644,12 @@ export function applyCampaignReturn(
       if (!closed) who.push(chroniclePerson(state, p, day));
       arrived.push(p.id);
       delete p.away;
+      // toulec, se kterým se muž vrátil (archery.md – Pravidla 6.19); chybí – plný
+      if (personHasBow(p)) {
+        const q = body.quivers?.[String(p.id)];
+        if (q === undefined || q >= WAR.archery.quiver) delete p.quiver;
+        else p.quiver = Math.max(0, q);
+      }
     }
   }
   if (who.length > 0) {
@@ -670,6 +705,14 @@ function holdPrisoner(state: VillageState, day: number, prisoner: Prisoner): voi
 /** Zajetí nemá datum konce – host druhu `captive` neodchází, dokud ho nepropustí rozhodnutí. */
 export const CAPTIVITY_OPEN_END = 1_000_000_000;
 
+/** Šípy a luky (kusy) do zásoby vsi `arms`. */
+function addArms(state: VillageState, add: { arrows?: number; bows?: number }): void {
+  for (const kind of ['arrows', 'bows'] as const) {
+    const n = Math.floor(add[kind] ?? 0);
+    if (n > 0) (state.arms ??= {})[kind] = (state.arms?.[kind] ?? 0) + n;
+  }
+}
+
 /** Kořist do zásob a stád (dobytek jako dospělé kusy). */
 function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   state.storesKg += Math.max(0, loot.grainKg);
@@ -680,10 +723,7 @@ function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   // svíčky z vypleněného kostela do zásoby vosku (plán 2026-12-10-church-attack – Rozhodnutí 10)
   if ((loot.waxKg ?? 0) > 0) addGood(state, 'wax', loot.waxKg!, day);
   // šípy a luky z bojiště do zásoby vsi (archery.md – Pravidla 5.4 a 6.17)
-  for (const kind of ['arrows', 'bows'] as const) {
-    const n = Math.floor(loot[kind] ?? 0);
-    if (n > 0) (state.arms ??= {})[kind] = (state.arms?.[kind] ?? 0) + n;
-  }
+  addArms(state, loot);
   // zboží karavany kupců (Úloha B14) jako koupené – vozy nové, voli do ohrad, mince do měšce vsi
   for (const [good, amount] of Object.entries(loot.goods ?? {}) as [TradeGood, number][]) {
     if (amount > 0 && !isPeopleGood(good)) addGood(state, good, amount, day);
@@ -696,6 +736,9 @@ function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
 /** Odvedený či smířený jako vesničan – kopie bez příznaků rodu a nepřítomnosti z původní vsi. */
 function ledCopy(p: Person): Person {
   const copy = structuredClone(p);
+  // luk a šípy vzal vítěz jako kořist (archery.md – Pravidla 5.4)
+  delete copy.hasBow;
+  delete copy.quiver;
   delete copy.away;
   delete copy.line;
   delete copy.noble;
