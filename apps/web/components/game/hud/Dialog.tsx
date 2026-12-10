@@ -106,7 +106,9 @@ export function Dialog({
             </Tooltip>
           </div>
         </div>
-        <div className="min-h-0 overflow-y-auto">{children}</div>
+        {/* `flex-1` – tělo vyplní celé okno pevné výšky (kniha), takže popisek pod posledním
+            řádkem obsahu se ukáže celý a neusekne ho okraj posuvné oblasti */}
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </section>
     </>
   );

@@ -569,7 +569,8 @@ export function HousePanel({
             </Row>
           )}
           <Row label="Pozvánky" testId="house-invites" marker={<Icon name="seal" />}>
-            <div className="flex w-full flex-col gap-1.5">
+            {/* `items-start` – obal popisku se v sloupci neroztáhne na celou šířku, popisek je pod tlačítkem */}
+            <div className="flex w-full flex-col items-start gap-1.5">
               <Tooltip content={error ?? 'Vydat pozvánku'} denied={view.inviteReason}>
                 <button
                   type="button"
