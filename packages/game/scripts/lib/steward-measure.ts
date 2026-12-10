@@ -6,6 +6,7 @@ import {
   generateLandscape,
   measureLandscape,
   obstaclesOf,
+  tileCenterWorld,
   type Landscape,
   type ObstacleLayer,
 } from '../../src/domain/landscape';
@@ -21,7 +22,7 @@ import {
   foundField,
   foundVillage,
   foundedState,
-  freeVillageSite,
+  freeManorSite,
   newSteward,
   pendingStewardDepartures,
   settleStewardDeparture,
@@ -290,16 +291,19 @@ function settleDepartures(colonies: Colony[], sizes: number[]): void {
       // jedna ves, jedna mapa (Martin 1. 11. 2026) – syn odchází vždy na novou mapu
       const landscape = generateLandscape(record.seed, CURRENT_LAYER_VERSIONS);
       const obstacles = obstaclesOf(landscape);
-      const dwelling = freeVillageSite(landscape, obstacles);
-      const founded = dwelling
-        ? foundedState(record.seed, {
-            landscape,
-            obstacles,
-            today: record.id,
-            dwelling,
-            settlers: record.settlers,
-          })
-        : null;
+      const site = freeManorSite(landscape, obstacles);
+      const center = site ? tileCenterWorld(landscape, site.cell.x, site.cell.y) : null;
+      const founded =
+        site?.yard && center
+          ? foundedState(record.seed, {
+              landscape,
+              obstacles,
+              today: record.id,
+              dwelling: { x: center.x, z: center.z, rotation: 0 },
+              yard: site.yard,
+              settlers: record.settlers,
+            })
+          : null;
       if (!founded?.ok) {
         colony.state = failStewardDeparture(colony.state, record.id);
         continue;

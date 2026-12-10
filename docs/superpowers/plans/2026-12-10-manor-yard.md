@@ -201,7 +201,9 @@ Hotovo – odchylky: stavba `manor-fence` vzniká v `finishConstructions` hned p
 - [ ] Test (selže, nebo rovnou zelený – pak jen pojistka): zemnice na dvoře dožije → přestavba na `dvorec` (před 800) a na `dvorec-srub` (ves zná `logHouse`) na místě – `plot.cell`, `plot.yard` i `position` stejné, žádný zbytek jámy jinde, `relocationPlot` se nevolá; oprava na konci života jako u zemnice; obydlí správce se nepřesouvá (`stewardReplace` dvorec vynechá).
 - [ ] Test starších vsí: stav bez `manorFence` a s první zemnicí bez `plot` (uložený před změnou) se dostaví jako dnes (bez dvora, bez stavby plotu); dvorec bez dvora se při přestavbě přesune na dvě políčka (`relocationPlot`) jako dnes; `VILLAGE_MIGRATIONS` beze změny; zlatý otisk vsi beze změny (`test:slow`).
 - [ ] Docs: `docs/code/village-trade.md` – Dvorec vojvody („Plocha se už nemění“ – přestavba na místě uvnitř dvora; starší vsi do přestavby bez dvora).
-- [ ] Kontroly včetně `test:slow`, commit `test(game): přestavba dvorce uvnitř dvora a starší vsi`.
+- [x] Kontroly včetně `test:slow`, commit `fix(game): přestavba dvorce uvnitř dvora a starší vsi`.
+
+Hotovo – odchylky: přestavba na místě už fungovala (testy zelené), ale `decideRebuilds` nechránil dvorec před přestavbou při běžící stavbě `manor-fence` – doplněno do množiny `rebuilding` (jediná změna pravidla). Starší ves bez dvora zůstala beze změny. Žádný starý test ani zlatý otisk se nezměnil.
 
 ### Úloha 6: Správce a ves na cestě
 
@@ -215,7 +217,9 @@ Hotovo – odchylky: stavba `manor-fence` vzniká v `finishConstructions` hned p
 - [ ] Test (selže): ves syna, která dorazí se zapnutým správcem, má dvorec s dvorem a stavbu zemnice s `manorFence`; mapa bez dvou volných políček mimo les → ves čeká na hráče; plán správce (sloty obydlí – `steward.ts` ≈ ř. 899, pole, sad, ohrady) nikdy nepoužije políčko dvora – během stavby zemnice, během plotu i po něm; správce dvorec nestaví ani nepřesouvá (`BuildableDwellingType`, `stewardReplace`).
 - [ ] Implementace.
 - [ ] Docs: `docs/code/village-steward.md` (založení vsi se správcem), `docs/code/village-people.md` (ves syna).
-- [ ] Kontroly včetně `test:slow`, commit `feat(game): správce zakládá ves s dvorcem`.
+- [x] Kontroly včetně `test:slow`, commit `feat(game): správce zakládá ves s dvorcem`.
+
+Hotovo – odchylky: implementace `stewardArrival` přes `freeManorSite` + `foundedState` s `yard` byla hotová už v Úloze 3 (jinak by ves bez dvora nešla založit), takže Úloha 6 přidala jen testy (`steward-yard.test.ts`: ves s dvorcem a `manorFence`, mapa bez místa → ves čeká, pole/sady/obydlí správce 500 dní nevstoupí na políčka dvora – bylo zelené hned, pojistka), přepnutí `steward-measure.ts` na `freeManorSite` a docs. `freeVillageSite` se nemaže – má řadu volajících v testech (premium-effects, premium-route, leave-village). Dvorec správce nestaví ani nepřesouvá už dnes (`stewardReplace` se volá jen mimo `isManorType`). Žádný starý test ani zlatý otisk se nezměnil.
 
 ### Úloha 7: Web – dvorec v nabídce zakládání a umístění dvou políček
 

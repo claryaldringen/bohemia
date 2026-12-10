@@ -482,6 +482,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `foundVillage({ settlers })` – jedna domácnost na staveništi první zemnice, id lidí ze staré
   vsi. Use-case `leaveVillage` (`leave-village.ts`): jen na novou mapu – jiný cíl než `map`
   (dřívější `here`) odmítne `LEAVE_ONLY_TO_NEW_MAP` (`map` – sídlo vedle ve směru `neighbourCell` z `world-grid.ts`;
+  **První obydlí osadníků je dvorec** (trade.md – Dvůr od prvního dne): příjezd (`settleJourney`, se správcem `stewardArrival`) zakládá zemnici na dvoře s vyhrazeným plotem (`foundedState`, `manorPlotAt`); správce dvě volná políčka hledá `freeManorSite`, bez nich ves čeká na hráče.
   vede-li tím políčkem řeka kostry, nejbližší bez ní – suché, nebo se stezkou: `sonCellNear`, world.md – Ves syna na suché mapě
   nebo na stezce; krajina `generateAcceptedLandscape`, na stezce výřez políčka a `emptyCellLandscape`,
   prázdné vlastní sídlo na políčku se použije znovu, vlastní ves tam → `OWN_MAP_THERE`; ves na
