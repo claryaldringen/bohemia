@@ -12,7 +12,7 @@ import { WAR } from './rules-war';
 // 2026-12-09-house-plunder – Úloha 7). Dům, ke kterému muži skupiny po vyhraném nájezdu nedojdou
 // (`houseReachable` – za řekou bez brodu a mostu), zapalují střelci: muži rodu (`line` – luk mají
 // jen oni), živí, nezranění, ne zajatci. Hloučky se střelcem jdou na místo, odkud střed domu
-// dostřelí (`arrowSpot` – dnešní luk `WAR.combat.bowMinM`–`bowMaxM`) a kam dojdou; doškový dům
+// dostřelí (`arrowSpot` – luk 3–60 m, `WAR.combat.bowMinM`–`bowMaxM`) a kam dojdou; doškový dům
 // chytne hned, jak první střelec stojí v dostřelu (Martin 9. 12. 2026: „Hodinové zapalování došků je
 // píčovina“) – žádná doba ani nové číslo. Šípy nic nevynesou – dům shoří i se zásobami. Jen
 // det-math.
@@ -27,7 +27,7 @@ export function archersOf(s: JourneyState, groups: ReadonlySet<number>): Journey
   return s.members.filter((m) => isArcher(m) && groups.has(m.group));
 }
 
-/** Leží bod `p` v dostřelu luku od středu domu `house` (`WAR.combat.bowMinM`–`bowMaxM`)? */
+/** Leží bod `p` v dostřelu luku od středu domu `house` (luk 3–60 m, `WAR.combat.bowMinM`–`bowMaxM`)? */
 export function inBowRange(p: Pos, house: Pos): boolean {
   const { bowMinM, bowMaxM } = WAR.combat;
   const d2 = dist2(p, house);

@@ -285,10 +285,13 @@ describe('rány přes hradbu (Obrana bez násobku 2, 3)', () => {
     expect(strikeReach(onWall, at(-43))).toBe('throw');
     expect(strikeReach(onWall, at(-50))).toBeNull();
     expect(strikeReach(behind, at(-40))).toBeNull();
-    // muž rodu s lukem: pod 20 m hází, 20–60 m střílí
+    // muž s lukem (archery.md – Rozhodnutí 3): od 3 m do 60 m střílí, hod ho nepředběhne
     const archer = man({ onWall: true, bow: true, pos: { x: 0, z: -29 } });
-    expect(strikeReach(archer, at(-40))).toBe('throw');
+    expect(strikeReach(archer, at(-31))).toBe('melee');
+    expect(strikeReach(archer, at(-40))).toBe('bow');
     expect(strikeReach(archer, at(-69))).toBe('bow');
+    expect(strikeReach(archer, at(-89))).toBe('bow');
+    expect(strikeReach(archer, at(-90))).toBeNull();
   });
 
   it('útočník na obránce na ochozu má menší šanci – předprseň 0,25 m²', () => {

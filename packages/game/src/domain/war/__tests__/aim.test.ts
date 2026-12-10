@@ -99,10 +99,12 @@ describe('výstřel v boji', () => {
     expect(bowShot(shooter, target, b.fighters, stand, rolls(0, 0))).toEqual({
       fired: true,
       hit: 'a:1',
+      lands: null,
     });
     expect(bowShot(shooter, target, b.fighters, stand, rolls(0, 0.9))).toEqual({
       fired: true,
       hit: 'd:1',
+      lands: null,
     });
   });
 
@@ -112,6 +114,7 @@ describe('výstřel v boji', () => {
     expect(bowShot(shooter, target, b.fighters, stand, rolls(0, 0))).toEqual({
       fired: true,
       hit: 'd:1',
+      lands: null,
     });
     own.state = 'fight';
   });

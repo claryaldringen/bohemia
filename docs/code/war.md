@@ -547,7 +547,7 @@ pro ves.
 ## Boj muž po muži (Ú6.8)
 
 war.md – Boj, Ztráty; fortifications.md – Obrana bez násobku, Střelba a viditelná plocha,
-Prolomení. Čísla ve `WAR.combat` (zdraví, zásah, luk 20–60 m, zblízka 3 m, los zásahu zblízka
+Prolomení. Čísla ve `WAR.combat` (zdraví, zásah, luk 3–60 m, zblízka 3 m, los zásahu zblízka
 1 : 1, rány po 2 / 4 s, `aim` – kruh rozptylu a viditelné plochy), `WAR.sight` (150 m, v hustém
 lese 50 m), `WAR.houseGroupM`, `WAR.holdPlaceM`, `WAR.defenderAges`, `WAR.downed`,
 `WAR.breakpoint`, `WAR.lastLineManMinHealth`, `WAR.orderHearingMeters`.
@@ -677,7 +677,15 @@ roll, pick)` – zásah, když `roll` < šance, zasažený váhou podle plochy. 
 bojovníci, pose, rng, dovednost?)` – dovednost `Fighter.bowSkill` (muž rodu z `CampaignMember.bowSkill` /
   `Defender.bowSkill`; chybí = vesničan 20; hod z ochozu pevně 20); **v kruhu žádný viditelný nepřítel → nestřílí**
   (`{ fired: false }`, cooldown zůstane, žádný los), jinak dva losy taktu (`roll`, `pick`) – šíp smí
-  trefit vlastního. `CampaignMember.bowSkill` nastavilo zrušené vyslání tažení;
+  trefit vlastního. **Mez střelce** (archery.md – Pravidla 2, Úloha 2 plánu luk a šípy):
+  `WAR.archery` (toulec 24, `hitsWanted` 4, `maxMinChance` ½, `squareM` 5), `archerMinChance(šípy)` =
+  `min(½, 4 ÷ šípy)`, prázdný toulec `Infinity`; `foeChance(kandidáti, strana, r)` – šance jen proti
+  nepřátelům v kruhu (vlastní se do rozhodnutí nepočítají, šíp je trefit smí); `bowShot(…, dovednost,
+minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true, hit, lands }`, kde
+  `lands` = `missSpot(cíl, r, šance, roll, pick)` pro minutý šíp (bod v kruhu z `detSin`/`detCos`,
+  bez nového losu). Luk střílí od 3 m (`WAR.combat.bowMinM` = dosah zblízka). Volající v boji
+  zatím mez nepředává (0 = bez meze) – toulec a pohyb střelce přijdou s Úlohami 3 a 4.
+  `CampaignMember.bowSkill` nastavilo zrušené vyslání tažení;
   starší tažení ho nemají.
 - **Testy** – `__tests__/battle.test.ts` (příklad war.md 5 vs. 25 ran, u domu 5 ran po 2 s; bod
   zlomu 30 % / 45 %, velitel zůstane; poslední muž rodu doma pod řízením hráče – nejníž 10, uteče
@@ -985,7 +993,7 @@ počet, den)` po řadě podle id: napřed věže nad branami po 4, pak brány po
   času cesty – volný = se stanovištěm, neřízený, ne u žádného místa, nebojuje zblízka (`aim` do 3 m).
   Stanoviště posily = 1 m za čarou hradby u místa.
 - **Rány přes hradbu** – `battle.ts` `strikeOf(f, t, w)`: druh podle vzdálenosti `strikeReach`
-  (zblízka 3 m; luk 20–60 m, kdo má luk; z ochozu hod do 15 m – i muž rodu pod 20 m, návrh Clauda),
+  (zblízka 3 m; luk 3–60 m, kdo má luk; z ochozu hod do 15 m – muž s lukem střílí už od 3 m, hod ho nepředběhne, návrh Clauda),
   pak každá stěna na úsečce mezi nimi (`crosses`, druh `lineWall` – `WallLine.along` přes
   `wallKindAt`, jednou za takt) musí ránu pustit: `canStrikeAcross(hradba, od, na, melee | ranged)`
   – bez hradby a plot ano, palisáda bez ochozu ne, hradba s korunou z ochozu dolů zblízka do 3 m
@@ -1193,7 +1201,7 @@ výchozí návrh Clauda; tempo, rány, šíp a padlí z `WAR.pace`, `WAR.combat`
   s lukem prase nezabije, smrtelná je rána úderem přes bránu); nižší zdraví šíp nezvedne a prase,
   které týž takt srazil úder, neoživí (omezení jen při kladném zdraví před šípem – kontrola Úlohy 5);
   jelena, laň, vlka a medvěda šíp zabije.
-- **Luk** (Rozhodnutí 5) – muž rodu (`lineMan`) s lukem nad 0 míří na zvíře v pásmu luku (20–60 m),
+- **Luk** (Rozhodnutí 5) – muž rodu (`lineMan`) s lukem nad 0 míří na zvíře v pásmu luku (3–60 m),
   mimo dosah rány zblízka, a po 4 s vystřelí: kruh rozptylu `spreadRadiusM(luk, vzdálenost)`
   kolem zvířete, kandidáti `ShotCandidate` – zvíře (`areaM2`, strana `defend`) a ostatní lovci
   na nohou v kruhu (0,85 m², `attack`); `shotHit` (dva losy) – zásah zvířete

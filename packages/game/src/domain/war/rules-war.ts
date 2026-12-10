@@ -109,9 +109,19 @@ export const WAR = {
     /** war.md – Síla: výzbroj z kovárny až × 1,5 s plným pokrytím nástroji (Martin 2. 11.). */
     smithMax: 1.5,
   },
+  /** archery.md – Pravidla 1, 2 a 5: toulec, mez střelce a čtverec bojiště pro ležící šípy. */
+  archery: {
+    /** Pravidla 1.1 – toulec 24 šípů (Martin 10. 12. 2026: „Ano“). */
+    quiver: 24,
+    /** Pravidla 2.2 – mez = hitsWanted ÷ šípy v toulci, nejvýš maxMinChance (Martin: „ano“). */
+    hitsWanted: 4,
+    maxMinChance: 0.5,
+    /** Pravidla 5.1 – čtverec bojiště, ve kterém se počítají ležící šípy (Martin nic nenamítl). */
+    squareM: 5,
+  },
   /**
    * war.md – Boj – Souboj mužů: zdraví 100, zásah 10 × síla (násobek obrany zrušen 8. 11. 2026 –
-   * Martin), luk polovina; rány v sekundách, luk na 20–60 m. Dosah zblízka (oštěp, sekera – i přes
+   * Martin), luk polovina; rány v sekundách, luk na 3–60 m (archery.md – Rozhodnutí 3). Dosah zblízka (oštěp, sekera – i přes
    * palisádu) 3 m a los zblízka, zda rána padne, 1 : 1 jsou návrh Clauda (war.md – Čísla).
    */
   combat: {
@@ -120,7 +130,8 @@ export const WAR = {
     bowFactor: 0.5,
     meleeSeconds: 2,
     bowSeconds: 4,
-    bowMinM: 20,
+    /** Luk střílí až do dosahu zblízka (archery.md – Rozhodnutí 3; Martin 10. 12. 2026: „Ano“). */
+    bowMinM: 3,
     bowMaxM: 60,
     meleeM: 3,
     /** Los zblízka 1 : 1; na dálku rozhoduje `aim`. */

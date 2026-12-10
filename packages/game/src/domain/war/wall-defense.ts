@@ -520,8 +520,8 @@ export function occupied(bf: BattleFort, at: Pos, defenders: readonly Fighter[])
 
 /**
  * Druh rány podle vzdálenosti (war.md – Boj; fortifications.md – Obrana bez násobku 3): zblízka do
- * 3 m (z ochozu i kameny k patě), luk 20–60 m (kdo ho má), z ochozu a koruny hod do 15 m (návrh
- * Clauda: i muž rodu, na kterého je pod 20 m na luk blízko). Hradby mezi nimi `canStrikeAcross`.
+ * 3 m (z ochozu i kameny k patě), luk 3–60 m (kdo ho má), z ochozu a koruny hod do 15 m (návrh
+ * Clauda; muž s lukem na ochozu střílí už od 3 m, hod ho předběhne jen bez luku). Hradby mezi nimi `canStrikeAcross`.
  * `bowMaxM` – dostřel luku (z věže nad branou dál – `towerReach`).
  */
 export function strikeReach(

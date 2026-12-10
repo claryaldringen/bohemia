@@ -1,5 +1,6 @@
 import type { Random } from '../landscape/random';
 import type { BattleField, BattleSide, BattleState, Fighter } from './battle';
+import { detCos, detSin } from '../landscape/det-math';
 import { onLadder } from './ladders';
 import type { Pos } from './march-grid';
 import { dist2 } from './orders';
@@ -115,14 +116,63 @@ export function shotCandidates(
   return out;
 }
 
-/** Výstřel: nestřílí (v kruhu nikdo z nepřátel), nebo vystřelil a šíp trefil `hit` (null = mimo). */
-export type BowShot = { fired: false } | { fired: true; hit: string | null };
+/**
+ * Mez střelce (archery.md – Pravidla 2.2): nejnižší šance, se kterou vystřelí – `4 ÷ šípy v toulci`,
+ * nejvýš ½; s prázdným toulcem `Infinity` (nestřílí).
+ */
+export function archerMinChance(quiver: number): number {
+  const a = WAR.archery;
+  if (quiver <= 0) return Number.POSITIVE_INFINITY;
+  return Math.min(a.maxMinChance, a.hitsWanted / quiver);
+}
+
+/**
+ * Šance proti nepřátelům v kruhu (archery.md – Pravidla 2.1): vlastní lidé se do rozhodnutí,
+ * zda vystřelit, nepočítají (šíp smí trefit i je – to řeší `shotHit` nad všemi).
+ */
+export function foeChance(
+  candidates: readonly ShotCandidate[],
+  side: BattleSide,
+  radiusM: number,
+): number {
+  return shotChance(
+    candidates.filter((c) => c.side !== side),
+    radiusM,
+  );
+}
+
+/**
+ * Místo, kam dopadne minutý šíp (archery.md – Pravidla 5): bod v kruhu rozptylu kolem `at`;
+ * vzdálenost od středu podle toho, jak daleko nad šancí padl `roll` (`sqrt` – rovnoměrně po ploše),
+ * směr z `pick`. Bez nového losu, jen det-math.
+ */
+export function missSpot(
+  at: Pos,
+  radiusM: number,
+  chance: number,
+  roll: number,
+  pick: number,
+): Pos {
+  const span = 1 - chance;
+  const share = span <= 0 ? 0 : Math.min(1, Math.max(0, (roll - chance) / span));
+  const r = radiusM * Math.sqrt(share);
+  const angle = 2 * Math.PI * pick;
+  return { x: at.x + r * detCos(angle), z: at.z + r * detSin(angle) };
+}
+
+/**
+ * Výstřel: nestřílí (v kruhu nikdo z nepřátel, nebo šance proti nim je pod mezí), nebo vystřelil –
+ * šíp trefil `hit` (null = mimo) a minutý dopadl do `lands`.
+ */
+export type BowShot = { fired: false } | { fired: true; hit: string | null; lands: Pos | null };
 
 /**
  * Výstřel lukem na `target`: kruh rozptylu podle dovednosti luku střelce (chybí – jako vesničan
  * 20; hod z ochozu `skill` – pevně jako vesničan) a vzdálenosti, v něm všichni na nohou. Nestřílí,
- * když v kruhu není vidět žádný nepřítel (rána zůstane na další takt). Jinak dva losy ze seedu –
- * zda šíp trefí a koho.
+ * když v kruhu není vidět žádný nepřítel, nebo když šance proti nepřátelům nedosáhne `minChance`
+ * (mez střelce, `archerMinChance`; 0 = bez meze, hod z ochozu) – rána zůstane na další takt a
+ * **žádný los se nevytáhne**. Jinak dva losy ze seedu – zda šíp trefí a koho; minutý dopadne do
+ * bodu odvozeného z týchž losů (`missSpot`).
  */
 export function bowShot(
   shooter: Fighter,
@@ -131,12 +181,20 @@ export function bowShot(
   pose: (f: Fighter) => TargetPose,
   rng: Random,
   skill: number = shooter.bowSkill ?? WAR.combat.aim.villagerSkill,
+  minChance = 0,
 ): BowShot {
   const distanceM = Math.sqrt(dist2(shooter.pos, target.pos));
   const radiusM = spreadRadiusM(skill, distanceM);
   const candidates = shotCandidates(target.pos, radiusM, fighters, shooter, pose);
-  if (!candidates.some((c) => c.side !== shooter.side && c.areaM2 > 0)) return { fired: false };
+  const foes = foeChance(candidates, shooter.side, radiusM);
+  if (foes <= 0 || foes + 1e-12 < minChance) return { fired: false };
   const roll = rng.next();
   const pick = rng.next();
-  return { fired: true, hit: shotHit(candidates, radiusM, roll, pick) };
+  const hit = shotHit(candidates, radiusM, roll, pick);
+  const chance = shotChance(candidates, radiusM);
+  return {
+    fired: true,
+    hit,
+    lands: hit === null ? missSpot(target.pos, radiusM, chance, roll, pick) : null,
+  };
 }

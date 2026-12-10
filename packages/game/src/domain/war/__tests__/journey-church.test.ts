@@ -158,7 +158,8 @@ describe('zápalné šípy na střechu kostela (Rozhodnutí plánu 3)', () => {
     const v = knezice();
     const r = run(worldOf(v), held({ line: [1] }), 400);
     expect(ofKind(r, 'church-plunder')).toHaveLength(1);
-    expect(r.firedTick).toBeGreaterThan(LAUNCH + 1);
+    // luk střílí od 3 m (archery.md – Rozhodnutí 3): střelec je v dostřelu už po prvním taktu
+    expect(r.firedTick).toBeGreaterThanOrEqual(LAUNCH + 1);
     const [fire] = ofKind(r, 'church-fire');
     expect(fire!.villageId).toBe('knezice');
     expect(fire!.body).toEqual({
