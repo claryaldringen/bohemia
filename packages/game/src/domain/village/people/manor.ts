@@ -1,7 +1,9 @@
 // Dvorec vojvody (docs/design/trade.md – Dvorec vojvody). Jedno obydlí vsi je dvorcem – v nové
-// vsi první zemnice zakladatelů (`foundVillage`), ve starší vsi nejstarší obydlí. Dvorec je
+// vsi první zemnice zakladatelů na dvoře (`foundVillage`, `foundedState`), ve starší vsi nejstarší
+// obydlí (dvůr dostane až přestavbou – `relocationPlot`). Dvorec je
 // budova (id obydlí = id domácnosti, která v ní bydlí); když dožije, obyvatelé ho přestaví na
-// typ `dvorec` (simulate.ts – `decideRebuilds`). Odtud jdou vylepšení vsi (zemská stezka,
+// typ `dvorec` (od roku 800 srubový) – zemnice na dvoře na místě uvnitř téhož plotu, dokud plot
+// dvora běží, se nepřestavuje (simulate-build.ts – `decideRebuilds`). Odtud jdou vylepšení vsi (zemská stezka,
 // obchod). Čisté funkce bez I/O.
 import type { Dwelling, VillageState } from '../types';
 

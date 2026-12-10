@@ -792,8 +792,11 @@ export function decideRebuilds(
   obstacles: ObstacleLayer | null,
   landscape: Landscape | null,
 ): void {
+  // dvorec s rozestavěným plotem dvora se nepřestavuje (trade.md – Dvůr od prvního dne)
   const rebuilding = new Set(
-    state.constructions.filter((c) => c.kind === 'rebuild').map((c) => c.dwellingId),
+    state.constructions
+      .filter((c) => c.kind === 'rebuild' || c.kind === 'manor-fence')
+      .map((c) => c.dwellingId),
   );
   // domácnost, která si staví nový dům, starý nepřestavuje (migration.md)
   for (const household of relocatingHouseholds(state)) rebuilding.add(household);

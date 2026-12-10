@@ -21,6 +21,13 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `PlotSquare.yard` – plot přes obě políčka (`plotFenceRect`), brána `MANOR_FENCE` a model brány
   (`HomesteadLayout.gate`, `HomesteadRenderer`), výběr a zvýraznění celého pozemku; dvorec se
   zatím nerozpadá (`dwellingDecayStage`), zbytek jámy jako po polozemnici (`decayModelType`).
+  **Plocha se už nemění (přestavba):** zemnice na dvoře se po dožití přestaví na `dvorec` (od roku
+  800 `dvorec-srub`, `manorTypeOn`) na místě – `needsSite` je u dvorce s `plot.yard` false, stavba
+  `rebuild` nenese `plot` ani polohu, `plot.cell`, `plot.yard` i poloha domu zůstanou. Dokud běží
+  stavba `manor-fence`, `decideRebuilds` dvorec nepřestavuje (stejně jako při rozestavěné
+  přestavbě). Starší ves bez dvora (dvorec bez `plot.yard`, první zemnice bez `plot`) se přestaví
+  jako dřív na dvou políčkách (`relocationPlot`), plot dvora se nestaví (test
+  `manor-yard-rebuild.test.ts`).
   Panel: portrét „Dvorec vojvody“ a vylepšení vsi (`hud/ManorPanel.tsx`, data `lib/manor-view.ts`).
   Ikona `icons/build/dvorec.png`, ukázka **Dvorec vojvody** na `/dev/buildings`.
 
