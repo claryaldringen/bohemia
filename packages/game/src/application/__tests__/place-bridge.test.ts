@@ -3,12 +3,18 @@ import { dayIndexOf } from '../../domain/calendar';
 import {
   CURRENT_LAYER_VERSIONS,
   generateLandscape,
+  tileCenterWorld,
   watercourses,
   type LayerVersions,
   type SkeletonRiverPort,
   type SkeletonSlice,
 } from '../../domain/landscape';
-import { bridgeSpanAt, checkBridgePlacement, villageBridges } from '../../domain/village';
+import {
+  bridgeSpanAt,
+  checkBridgePlacement,
+  freeManorSite,
+  villageBridges,
+} from '../../domain/village';
 import { foundVillageForSettlement } from '../found-village';
 import { placeBridge } from '../place-bridge';
 import type { SeedSource } from '../settlements';
@@ -47,6 +53,9 @@ function click(): { x: number; z: number } {
 
 async function setup(): Promise<{ villages: InMemoryVillages; villageId: string }> {
   const villages = new InMemoryVillages();
+  const plot = freeManorSite(landscape)!;
+  const center = tileCenterWorld(landscape, plot.cell.x, plot.cell.y);
+  const site = { x: center.x, z: center.z, yard: plot.yard! };
   const founded = await foundVillageForSettlement(
     { villages, seeds },
     {
@@ -54,7 +63,9 @@ async function setup(): Promise<{ villages: InMemoryVillages; villageId: string 
       landscape,
       today: FOUNDED,
       name: 'Libice',
-      dwelling: { x: -50, z: -50, rotation: 0 },
+      // dvorec na nejbližším volném místě u místa vsi (trade.md – Dvůr od prvního dne)
+      dwelling: { x: site.x, z: site.z, rotation: 0 },
+      yard: site.yard,
       lordName: 'Bořivoj',
     },
   );

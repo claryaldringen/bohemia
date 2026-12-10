@@ -7,7 +7,6 @@ import {
 } from '../domain/village/disasters/plague-carriers';
 import {
   DIRECTIONS,
-  checkDwellingPlacement,
   checkSonLeader,
   departVillage,
   departWithSon,
@@ -16,6 +15,7 @@ import {
   nameLineMan,
   setStewardOn,
   journeyArrived,
+  manorPlotAt,
   migrationRouteTravel,
   placementVillageOf,
   settlersOf,
@@ -26,6 +26,7 @@ import {
   type MigrationTravel,
   type Position,
   type Settlers,
+  type TileCell,
 } from '../domain/village';
 import { settlementLandscape } from './enter-game';
 import { foundedVillageState, withFoundingKnowledge } from './found-village';
@@ -322,8 +323,10 @@ export interface SettleJourneyInput {
   /** Ves lidí na cestě (záznam na nové mapě). */
   villageId: string;
   today: number;
-  /** Poloha první zemnice nové vsi. */
+  /** Bod první zemnice nové vsi – políčko domu dvorce. */
   dwelling: Position;
+  /** Dvůr dvorce; bez něj první volná strana. */
+  yard?: TileCell;
 }
 
 /** Ves není na cestě – nemá co zakládat. */
@@ -347,20 +350,21 @@ export async function settleJourney(
     if (!state.journey) return { ok: false, reason: NOT_TRAVELLING };
     if (!journeyArrived(state, input.today)) return { ok: false, reason: NOT_ARRIVED };
     const village = placementVillageOf(state, state.lastDay);
-    const check = checkDwellingPlacement(
+    const manor = manorPlotAt(
       landscape,
       village,
-      'zemnice',
       input.dwelling,
       obstaclesOf(landscape),
+      input.yard ? { yard: input.yard } : {},
     );
-    if (!check.ok) return { ok: false, reason: check.reason ?? 'Sem zemnice nepatří.' };
+    if (!manor) return { ok: false, reason: 'Sem dvorec nepatří.' };
     const founded = foundedVillageState(
       state.seed,
       {
         landscape,
         today: input.today,
         dwelling: input.dwelling,
+        ...(input.yard ? { yard: input.yard } : {}),
         settlers: settlersOf(state),
       },
       undefined,

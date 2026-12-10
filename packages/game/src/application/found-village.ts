@@ -27,6 +27,8 @@ export interface FoundVillageInput {
   name: string;
   /** Poloha první zemnice. */
   dwelling: Position;
+  /** Dvůr dvorce (trade.md – Dvůr od prvního dne); bez něj první volná strana. */
+  yard?: TileCell;
   /** Čtverce prvního pole – políčka krajiny; bez nich (prázdné) se ves založí bez pole. */
   fieldCells?: TileCell[];
   /**

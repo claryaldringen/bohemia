@@ -39,7 +39,7 @@ import {
 import { isStewardOn, pruneStewardBuilt } from './steward-state';
 import { DIRECTIONS, builtTrail } from '../trade/trail';
 import type { Person, StewardDeparture, StewardDirection, VillageState } from '../types';
-import { freeVillageSite } from '../people/village-site';
+import { freeManorSite } from '../people/village-site';
 import { settlersBringPlague, villageHasPlague } from '../disasters/plague-carriers';
 
 /** Bod ve světě (m). */
@@ -463,7 +463,7 @@ export function stewardDepartureOrigin(villageId: string, id: number): string {
 
 /**
  * Ves na cestě se správcem dorazila do dne `toDay` (steward.md – Kde správce běží): správce sám
- * umístí první zemnici – nejbližší volné místo k místu vsi nové krajiny (`freeVillageSite`) – a ves
+ * umístí první zemnici – nejbližší volné místo k místu vsi nové krajiny (`freeManorSite`) – a ves
  * se založí z osadníků (`settlersOf` → `foundedState`) v den příjezdu; kronika cesty zůstane před
  * založením, zastávky kupců nové mapy (markets.md – Rozhodnutí plánu 4, bod 5) přejdou – ať kupci
  * přijedou i v dalších dnech téhož dopočtu. Zdrojem pravdy je přepínač vsi na cestě (`steward.on`) –
@@ -480,11 +480,19 @@ export function stewardArrival(
   if (!journey || !isStewardOn(state) || !landscape || !obstacles) return null;
   const day = Math.max(journey.arrivalDay, state.lastDay);
   if (day > toDay) return null;
-  const dwelling = freeVillageSite(landscape, obstacles);
-  if (!dwelling) return null;
+  const site = freeManorSite(landscape, obstacles);
+  if (!site?.yard) return null;
+  const center = tileCenterWorld(landscape, site.cell.x, site.cell.y);
   const founded = foundedState(
     state.seed,
-    { landscape, obstacles, today: day, dwelling, settlers: settlersOf(state) },
+    {
+      landscape,
+      obstacles,
+      today: day,
+      dwelling: { x: center.x, z: center.z, rotation: 0 },
+      yard: site.yard,
+      settlers: settlersOf(state),
+    },
     undefined,
     state.weatherSeed ?? null,
   );

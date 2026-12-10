@@ -11,6 +11,7 @@ import {
   advanceVillage,
   checkDwellingPlacement,
   checkPlotPlacement,
+  manorPlotAt,
   checkSacredBuildingPlacement,
   checkWorkshopPlacement,
   DWELLING_TREES,
@@ -113,7 +114,8 @@ describe('foundVillageForSettlement', () => {
     const zemnice = village.state.constructions.find((c) => c.kind === 'dwelling');
     expect(zemnice).toMatchObject({ dwellingType: 'zemnice', startedDay: TODAY });
     expect(zemnice?.done).toBeGreaterThan(0);
-    expect(zemnice?.position).toEqual(at(-50, -50));
+    // zemnice stojí na políčku domu dvorce (střed políčka pod bodem, trade.md – Dvůr od prvního dne)
+    expect(zemnice?.position).toMatchObject({ x: -52.5, z: -52.5 });
     expect(village.state.fields).toHaveLength(1);
     expect(village.state.parts).toHaveLength(16);
     expect(village.state.parts.every((p) => p.cell !== undefined)).toBe(true);
@@ -160,7 +162,7 @@ describe('foundVillageForSettlement', () => {
     const noName = await foundVillageForSettlement(deps, foundingInput({ name: ' ' }));
     expect(noName.ok).toBe(false);
     const wet = await foundVillageForSettlement(deps, foundingInput({ dwelling: at(110, 0) }));
-    expect(wet).toEqual({ ok: false, reason: 'Obydlí nemůže stát ve vodě.' });
+    expect(wet).toEqual({ ok: false, reason: 'Pozemek nemůže ležet ve vodě.' });
     const overlap = await foundVillageForSettlement(deps, foundingInput({ dwelling: at(0, 0) }));
     expect(overlap).toEqual({ ok: false, reason: 'Pole se překrývá s obydlím.' });
     expect(villages.records.size).toBe(0);
@@ -434,7 +436,7 @@ describe('placeDwelling', () => {
     const deps = { villages };
     const base = { villageId: VID, landscape, today: TODAY + 1, type: 'zemnice' as const };
     villages.edit(VID, makeFullHousehold);
-    const onHouse = await placeDwelling(deps, { ...base, position: at(-48, -50) });
+    const onHouse = await placeDwelling(deps, { ...base, position: at(-52, -51) });
     expect(onHouse).toEqual({ ok: false, reason: 'Překrývá se s jiným obydlím.' });
   });
 
@@ -874,14 +876,20 @@ describe('překážky krajiny ve vsi (vrstva překážek)', () => {
     for (let r = 20; r < 400; r += 5) {
       for (let a = 0; a < 64; a++) {
         const p = at(site.x + r * Math.cos(a / 10), site.z + r * Math.sin(a / 10));
-        const check = checkDwellingPlacement(real, null, 'zemnice', p);
-        if (check.ok && check.obstacleIds.length > 0) return p;
+        const manor = manorPlotAt(real, null, p);
+        if (manor?.check.ok && manor.check.obstacleIds.length > 0) {
+          const own = checkDwellingPlacement(real, null, 'zemnice', p);
+          if (own.ok && own.obstacleIds.length > 0) return p;
+        }
       }
     }
     throw new Error('Žádné místo s překážkami.');
   };
   const spot = spotWithObstacles();
-  const expected = checkDwellingPlacement(real, null, 'zemnice', spot);
+  // první zemnice stojí na dvorci s dvorem – překážky obou políček platí zakladatelé
+  const expected = manorPlotAt(real, null, spot)!.check;
+  // starší ves a obydlí položené později jsou zemnice na volném místě bez dvora
+  const expectedZemnice = checkDwellingPlacement(real, null, 'zemnice', spot);
   /** Pozemek polozemnice u vsi s překážkami na políčku (stromy, keře, kameny…). */
   const plotWithObstacles = (village: Parameters<typeof checkPlotPlacement>[1]): DwellingPlot => {
     for (let r = 1; r < 20; r++) {
@@ -1022,10 +1030,13 @@ describe('překážky krajiny ve vsi (vrstva překážek)', () => {
     const construction = result.village.state.constructions.at(-1)!;
     // klády z hromady (makeFullHousehold) – bez kácení
     expect(construction.wood?.fell).toEqual([]);
-    expect(construction.cost).toBeCloseTo(dwellingBuildLabor('zemnice') + expected.obstacleCost, 9);
-    expect(expected.obstacleCost).toBeGreaterThan(0);
+    expect(construction.cost).toBeCloseTo(
+      dwellingBuildLabor('zemnice') + expectedZemnice.obstacleCost,
+      9,
+    );
+    expect(expectedZemnice.obstacleCost).toBeGreaterThan(0);
     const cleared = result.village.state.clearedObstacles!.map((c) => c.id);
-    for (const id of expected.obstacleIds) expect(cleared).toContain(id);
+    for (const id of expectedZemnice.obstacleIds) expect(cleared).toContain(id);
     // stejné místo podruhé: překážky už nejsou (a obydlí se překrývá)
     const again = checkDwellingPlacement(
       real,
@@ -1046,13 +1057,16 @@ describe('překážky krajiny ve vsi (vrstva překážek)', () => {
     delete record.state.clearedObstacles;
     delete record.state.felledTrees;
     delete record.state.constructions[0]!.forestDistanceM;
+    // ves založená před dvorcem s dvorem: první zemnice bez pozemku a bez plotu dvora
+    delete record.state.constructions[0]!.plot;
+    delete record.state.constructions[0]!.manorFence;
     const loaded = await loadVillage(
       { villages },
       { villageId: VID, today: TODAY + 3, landscape: real },
     );
     // doplněné ke dni, do kterého byla ves uložená – ještě před dopočtem
     expect(loaded!.state.clearedObstacles).toEqual(
-      expected.obstacleIds.map((id) => ({ id, day: TODAY })),
+      expectedZemnice.obstacleIds.map((id) => ({ id, day: TODAY })),
     );
     expect(loaded!.state.constructions[0]!.forestDistanceM).toBeGreaterThanOrEqual(0);
     expect(villages.records.get(VID)!.state.clearedObstacles).toBeDefined();

@@ -499,7 +499,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   vystěhovat nebo poslat syna, správci cizí vsi bez důvodů) ji předá `leaveOptions`, dny
   `migrationRouteTravel` jako odchod, směr bez trasy k sousedovi ve směru – oprava 10. 12. 2026).
   `settleJourney` po příjezdu založí
-  ves (`settlersOf`). **Vsi na téže mapě** (od 1. 11. 2026 nejsou – jedna ves, jedna mapa; kód přehledu
+  ves (`settlersOf`) – první obydlí osadníků je dvorec (zemnice na dvoře s vyhrazeným plotem, `yard` ve vstupu; village-trade.md – Dvorec od prvního dne). **Vsi na téže mapě** (od 1. 11. 2026 nejsou – jedna ves, jedna mapa; kód přehledu
   `state.neighbours`, cizí půdy v kontrolách umístění i stavby cizích vsí
   ve scéně je pryč; `withoutSameMapVillages` v `cart-iron.ts` při načtení jednou a idempotentně
   zahodí zbytky ve starších vsích – `neighbours` a cestu pro kování ke kovárně jiné vsi).

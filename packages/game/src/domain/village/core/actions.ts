@@ -11,6 +11,7 @@ import {
   BUILD_COSTS,
   buildAffordability,
   dwellingLaborManDays,
+  manorFenceCost,
   payUpfront,
   sacredLaborManDays,
   workshopCosts,
@@ -101,6 +102,7 @@ import {
   planDwellingWood,
   planSacredWood,
   takeWood,
+  woodFellingCost,
   type WoodPlan,
 } from '../forest/wood';
 
@@ -235,6 +237,18 @@ function validatePlot(plot: DwellingPlot): void {
       throw new RangeError('Natočený pozemek musí mít konečný střed a natočení po 15°.');
     }
     if (plot.yard) throw new RangeError('Pozemek dvorce se nenatáčí.');
+  }
+}
+
+/** Pozemek dvorce: políčko domu a dvůr na sousedním políčku (varianta center, bez natočení). */
+function validateManorPlot(plot: DwellingPlot): void {
+  validatePlot(plot);
+  const { yard } = plot;
+  if (!yard || plot.square || plot.variant !== 'center') {
+    throw new RangeError('Pozemek dvorce má dvůr na sousedním políčku a nenatáčí se.');
+  }
+  if (Math.abs(yard.x - plot.cell.x) + Math.abs(yard.y - plot.cell.y) !== 1) {
+    throw new RangeError('Dvůr dvorce musí sousedit s políčkem domu.');
   }
 }
 
@@ -475,6 +489,12 @@ export interface VillageFounding {
   seed: number;
   day: number;
   dwellingPosition: Position;
+  /**
+   * Pozemek dvorce (trade.md – Dvůr od prvního dne): políčko domu a dvůr vedle něj. První zemnice
+   * na něm stojí na `dwellingPosition` a ves hned vyhradí i dřevo a práci plotu dvora. Bez něj
+   * (testy bez krajiny, zlatý otisk) zemnice bez dvora jako dřív.
+   */
+  manorPlot?: DwellingPlot;
   firstField?: FieldInput | null;
   /**
    * Překážky na vyklízené ploše první zemnice – osadníci je odstraní při zahájení stavby (při
@@ -617,6 +637,7 @@ function validateFounding(input: VillageFounding): void {
   if (input.forestDistanceM !== undefined) validateForestDistance(input.forestDistanceM);
   if (firstField) validateField(firstField);
   if (input.dwellingSpared) validateSpared(input.dwellingSpared);
+  if (input.manorPlot) validateManorPlot(input.manorPlot);
   const { settlers } = input;
   if (settlers && settlers.people.length === 0) throw new RangeError('Osadníci chybí.');
   const lordName = input.lord?.name;
@@ -693,6 +714,7 @@ function firstDwellingSite(
     done: 0,
     dwellingType: 'zemnice',
     position: { ...dwellingPosition },
+    ...(input.manorPlot ? { plot: copyPlot(input.manorPlot) } : {}),
     dwellingId: householdId,
     fieldId: null,
     ...(input.forestDistanceM === undefined ? {} : { forestDistanceM: input.forestDistanceM }),
@@ -814,6 +836,18 @@ function firstFieldAndWood(state: VillageState, input: VillageFounding): void {
   const zemnice = state.constructions[0]!;
   zemnice.wood = takeWood(state, plan, dwellingPosition);
   zemnice.cost = dwellingLaborManDays('zemnice', dwellingObstacleCost, plan);
+  if (input.manorPlot) {
+    // plot dvora se platí předem spolu se zemnicí (trade.md – Dvůr od prvního dne): dřevo z hromady
+    // (i ze stromů vyklízených políček) a nejbližších stromů, které nepatří zemnici ani poli
+    const fence = manorFenceCost();
+    const fencePlan = planDwellingWood(state, 'zemnice', dwellingPosition, day, {
+      ...(input.obstacles ? { obstacles: input.obstacles } : {}),
+      trees: fence.trees,
+      clearedIds: dwellingObstacleIds,
+    });
+    const fenceWood = takeWood(state, fencePlan, dwellingPosition);
+    zemnice.manorFence = { cost: fence.laborManDays + woodFellingCost(fenceWood), wood: fenceWood };
+  }
   if (input.dwellingSpared) recordSpared(state, input.dwellingSpared, day);
 }
 

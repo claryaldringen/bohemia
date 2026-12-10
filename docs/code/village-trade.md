@@ -25,15 +25,23 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   Ikona `icons/build/dvorec.png`, ukázka **Dvorec vojvody** na `/dev/buildings`.
 
 - **Dvorec od prvního dne – cena a místo** (trade.md – Dvůr od prvního dne; plán
-  `docs/superpowers/plans/2026-12-10-manor-yard.md`, úloha 2; zatím jen stavební kameny, založení
-  vsi je přepne úloha 3): `MANOR.yardFenceM` = 90 m obvodu dvora (`rules-people.ts`);
+  `docs/superpowers/plans/2026-12-10-manor-yard.md`, úlohy 2 a 3): `MANOR.yardFenceM` = 90 m obvodu dvora (`rules-people.ts`);
   `manorFenceCost()` (`buildings/costs.ts`) = cena polského plotu 90 m z `fortificationCost` – 18 čd
   a 14 klád (13,5 nahoru); `MANOR_FOUNDING_COST` = zemnice + plot (78 čd, 21 stromů předem).
   `checkManorPlacement` a `manorPlotAt` (`placement/placement-manor.ts`): pozemek se dvorem musí
   projít pro `dvorec` i `dvorec-srub` (přísnější vyhrává – plocha se už nemění), `manorPlotAt`
   bez zvolené strany bere první volnou z `YARD_SIDES` (vpředu, vpravo, vlevo, vzadu).
   `freeManorSite` (`people/village-site.ts`) = spirála po políčkách od `villageSite` bez lesa
-  (`takeLand: false`); `freeVillageSite` zůstává do přepnutí volajících.
+  (`takeLand: false`); `freeVillageSite` zůstává jako nízkoúrovňový nález pro starší testy.
+  **Nová ves = dvorec:** `foundedState` (`steward/founding.ts`) bere bod `dwelling` jako políčko
+  domu a `yard` (jinak první strana `YARD_SIDES`), pozemek ověří `manorPlotAt` a do `foundVillage`
+  pošle `dwellingPosition` = poloha domu na pozemku a `manorPlot`. První stavba zakladatelů je
+  zemnice s `plot` (políčko domu + dvůr) a s `Construction.manorFence = { cost, wood }` – plot dvora
+  se platí předem (práce `manorFenceCost` + kácení, dřevo z hromady a nejbližších stromů hned při
+  založení, po dřevu zemnice). Nestačí-li stromy na krajině, plot vezme, co je (založení dřevo neblokuje jako dřív –
+  odchylka od plánu, viz plán Úloha 3). Pole na dvůr dvorce neprojde (pozemek je ve `founding` jako stavba s pozemkem).
+  Stejná cesta: hráč (`foundVillageForSettlement`, `yard` ve vstupu), příjezd osadníků
+  (`settleJourney`, `yard`), ves se správcem (`stewardArrival` přes `freeManorSite`), testovací svět.
 - **Zemská stezka** (trade.md – Zemská stezka; `trail.ts`): `trailRoutes` – jedna Dijkstra po
   terénu pěšin celé krajiny (`trailTerrain` s překážkami, po pevné cestě × 0,5 – `TRAIL`) z místa
   za branou dvorce (`trailStart`) do všech 8 směrů (`DIRECTIONS`, `Direction8` = `NeighborDirection`

@@ -163,6 +163,12 @@ export interface Construction {
   earthwork?: number;
   /** Dřevo obydlí, přestavby, modly a svatyně (forest.md); u starších staveb a polí chybí. */
   wood?: ConstructionWood;
+  /**
+   * Plot dvora dvorce vyhrazený předem (trade.md – Dvůr od prvního dne): práce a dřevo zaplacené
+   * při založení vsi u první zemnice na dvoře. Po dostavění zemnice se z něj stane stavba plotu.
+   * U ostatních staveb chybí.
+   */
+  manorFence?: { cost: number; wood: ConstructionWood };
   /** Nové obydlí: vzdálenost k nejbližšímu okraji lesa (m) – obydlí ji po dostavění převezme. */
   forestDistanceM?: number;
   /** Nová řemeslná dílna (crafts.md) – obydlí po dostavění převezme řemeslo; jinak chybí. */

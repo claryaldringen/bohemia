@@ -172,6 +172,7 @@ export {
 } from './placement/placement-church';
 export * from './placement/polygon';
 export * from './placement/placement';
+export * from './placement/placement-manor';
 export * from './buildings/dwelling-shape';
 export { withDwellingShapes } from './buildings/shape-migration';
 export * from './buildings/plots';

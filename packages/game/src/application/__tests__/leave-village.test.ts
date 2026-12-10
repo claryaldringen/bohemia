@@ -512,7 +512,9 @@ describe('leaveVillage – na novou mapu', () => {
     if (!settled.ok) return;
     expect(settled.village.state.journey).toBeUndefined();
     expect(settled.village.state.people).toHaveLength(2);
-    expect(settled.village.state.constructions[0]!.position).toEqual(at(0, 0));
+    // zemnice stojí na políčku domu dvorce (trade.md – Dvůr od prvního dne), střed políčka s bodem (0, 0)
+    expect(settled.village.state.constructions[0]!.position).toMatchObject({ x: 7.5, z: 7.5 });
+    expect(settled.village.state.constructions[0]!.plot?.yard).toBeDefined();
     expect(settled.village.state.chronicle.map((e) => e.kind)).toContain('journey-started');
     const later = await loadVillage(deps, {
       villageId: travelling,
@@ -1020,7 +1022,10 @@ describe('leaveVillage – klády a kámen (migration.md – Co si vezmou; Marti
       // založení už klády hnijí ve vsi
       const stacked = (fresh.logStacks ?? []).reduce((sum, st) => sum + st.logs, 0);
       expect(stacked).toBeCloseTo(fresh.woodLogs ?? 0, 9);
-      expect((fresh.woodLogs ?? 0) + site.wood!.fromPile).toBeCloseTo(30, 1);
+      // plot dvora si vzal své klády z téže hromady předem (trade.md – Dvůr od prvního dne)
+      expect(
+        (fresh.woodLogs ?? 0) + site.wood!.fromPile + site.manorFence!.wood.fromPile,
+      ).toBeCloseTo(30, 1);
       expect(fresh.stoneM3).toBe(4);
       expect(fresh.stoneStacks).toHaveLength(1);
       expect(fresh.stoneStacks![0]!.m3).toBe(4);

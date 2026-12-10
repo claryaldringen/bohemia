@@ -1,17 +1,17 @@
 // Založení vsi na místě první zemnice (migration.md – Odchod do nové vsi; fields.md – první pole):
 // kontrola místa, první pole, osadníci nebo zakladatelé a převody nové vsi. Sdílí ho use-casy
 // založení (hráč) i příjezd vsi na cestě se správcem v simulaci (steward.md – Kde správce běží).
-import { obstaclesOf, type Landscape, type ObstacleLayer } from '../../landscape';
+import { obstaclesOf, tileOfWorldPoint, type Landscape, type ObstacleLayer } from '../../landscape';
 import { foundVillage, type FieldInput } from '../core/actions';
 import type { Settlers } from '../people/departure';
-import { checkDwellingPlacement } from '../placement/placement-dwellings';
+import { checkManorPlacement, manorPlotAt } from '../placement/placement-manor';
 import { fieldPartsFromCells } from '../placement/placement-fields';
 import { forestEdgeDistanceM, withLivestockLand } from '../placement/placement-squares';
 import type { PlacementVillage } from '../placement/placement-types';
-import { withPlots } from '../buildings/plots';
+import { withPlots, YARD_SIDES } from '../buildings/plots';
 import { withSkeletonRoute } from '../trade/premium-route';
 import { withDwellingShapes } from '../buildings/shape-migration';
-import type { Position, TileCell, VillageState } from '../types';
+import type { DwellingPlot, Position, TileCell, VillageState } from '../types';
 import { withWeatherSeed } from '../disasters/weather';
 
 /** Podklady založení vsi: krajina, den, místo první zemnice a volitelně pole a osadníci. */
@@ -21,8 +21,10 @@ export interface FoundingInput {
   obstacles?: ObstacleLayer;
   /** Den založení (index dne). */
   today: number;
-  /** Poloha první zemnice. */
+  /** Bod první zemnice – políčko pod ním je políčko domu dvorce (poloha domu se spočte z pozemku). */
   dwelling: Position;
+  /** Dvůr dvorce (trade.md – Dvůr od prvního dne); bez něj první volná strana v pořadí `YARD_SIDES`. */
+  yard?: TileCell;
   /** Čtverce prvního pole – políčka krajiny; bez nich (prázdné) se ves založí bez pole. */
   fieldCells?: TileCell[];
   /** Osadníci odešlí z jiné vsi – místo čtyř zakladatelů, zásob a výchozího stáda. */
@@ -43,31 +45,30 @@ export function foundedState(
   weatherSeed: number | null = null,
 ): { ok: true; state: VillageState } | { ok: false; reason: string } {
   const obstacles = input.obstacles ?? obstaclesOf(input.landscape);
-  const dwelling = checkDwellingPlacement(
+  // první ves je dvorec s dvorem (trade.md – Dvůr od prvního dne): zemnice na políčku domu
+  const manor = manorPlotAt(
     input.landscape,
     null,
-    'zemnice',
     input.dwelling,
     obstacles,
+    input.yard ? { yard: input.yard } : {},
   );
-  if (!dwelling.ok) return { ok: false, reason: dwelling.reason ?? 'Sem zemnice nepatří.' };
+  if (!manor?.check.ok || !manor.check.position) {
+    return { ok: false, reason: manorReason(input, obstacles) };
+  }
+  const dwelling = manor.check;
+  const house: Position = { ...manor.check.position };
   const cells = input.fieldCells ?? [];
   let firstField: FieldInput | null = null;
   if (cells.length > 0) {
     // překážky na staveništi první zemnice osadníci odstraní při založení – pole je neplatí podruhé
     const founding: PlacementVillage = {
       dwellings: [],
-      constructions: [],
+      constructions: [{ dwellingType: 'zemnice', position: house, plot: manor.plot }],
       parts: [],
       obstacleChanges: { removed: dwelling.obstacleIds, stumps: [], saplings: [] },
     };
-    const field = fieldPartsFromCells(
-      input.landscape,
-      founding,
-      cells,
-      [input.dwelling],
-      obstacles,
-    );
+    const field = fieldPartsFromCells(input.landscape, founding, cells, [house], obstacles);
     if (!field.check.ok) return { ok: false, reason: field.check.reason ?? 'Sem pole nepatří.' };
     firstField = { parts: field.parts, sacred: field.spared };
   }
@@ -75,13 +76,14 @@ export function foundedState(
   const founded = foundVillage({
     seed,
     day: input.today,
-    dwellingPosition: { ...input.dwelling },
+    dwellingPosition: house,
+    manorPlot: manor.plot,
     firstField,
     dwellingObstacleIds: dwelling.obstacleIds,
     dwellingObstacleCost: dwelling.obstacleCost,
     dwellingClearedTrees: dwelling.obstacleCounts.tree ?? 0,
     obstacles,
-    forestDistanceM: forestEdgeDistanceM(input.landscape, input.dwelling.x, input.dwelling.z),
+    forestDistanceM: forestEdgeDistanceM(input.landscape, house.x, house.z),
     dwellingSpared: dwelling.spared,
     ...(input.settlers ? { settlers: input.settlers } : {}),
     ...(lord ? { lord } : {}),
@@ -105,4 +107,16 @@ export function foundedState(
     input.today,
   );
   return { ok: true, state };
+}
+
+/** Důvod, proč dvorec nesmí stát na místě `input` – z kontroly zvolené (nebo první) strany dvora. */
+function manorReason(input: FoundingInput, obstacles: ObstacleLayer): string {
+  const cell = tileOfWorldPoint(input.landscape, input.dwelling.x, input.dwelling.z);
+  if (!cell) return 'Sem dvorec nepatří.';
+  const [dx, dy] = YARD_SIDES[0]!;
+  const yard = input.yard ?? { x: cell.x + dx, y: cell.y + dy };
+  const plot: DwellingPlot = { cell, variant: 'center', yard };
+  return (
+    checkManorPlacement(input.landscape, null, plot, obstacles).reason ?? 'Sem dvorec nepatří.'
+  );
 }

@@ -43,7 +43,7 @@ import {
   endHouse,
   ensurePlayerLord,
   foundVillageForSettlement,
-  freeVillageSite,
+  freeManorSite,
   generateAcceptedLandscape,
   insideWorld,
   isDry,
@@ -54,6 +54,7 @@ import {
   seatSkeleton,
   setSteward,
   settlementLandscape,
+  tileCenterWorld,
   type GridCell,
   type LayerVersions,
   type OccupiedCell,
@@ -658,7 +659,7 @@ async function resetAccount(deps: GameDeps, playerId: string, today: number): Pr
 /**
  * Rod hráče na mapě světa se sídly a vsemi plánu: rod (umístěný hned – ne odříznutý nováček),
  * sídelní sídlo a další mapy, ves na každé (první zemnice na nejbližším volném místě k místu vsi –
- * `freeVillageSite`, jako ves syna), hráčův muž = vojvoda sídelní vsi, ostatním vsím správce
+ * `freeManorSite`, jako ves syna), hráčův muž = vojvoda sídelní vsi, ostatním vsím správce
  * (`ensurePlayerLord`). `stewardSeat` zapne správce i v sídelní vsi (cizí rody běží samy).
  */
 async function createHouse(
@@ -699,8 +700,9 @@ async function createHouse(
       throw new Error(`Políčko ${cellKey(planned.map.cell)} mezitím obsadil jiný hráč.`);
     }
     const landscape = settlementLandscape(settlement, deps.landscapes);
-    const dwelling = freeVillageSite(landscape);
-    if (!dwelling) throw new Error(`Na mapě ${cellKey(cell)} není místo pro první zemnici.`);
+    const site = freeManorSite(landscape);
+    if (!site?.yard) throw new Error(`Na mapě ${cellKey(cell)} není místo pro dvorec.`);
+    const center = tileCenterWorld(landscape, site.cell.x, site.cell.y);
     const founded = await foundVillageForSettlement(
       { villages: deps.villages, seeds: deps.seeds, worldSeed: deps.worldSeed },
       {
@@ -708,7 +710,8 @@ async function createHouse(
         landscape,
         today,
         name: planned.name,
-        dwelling,
+        dwelling: { x: center.x, z: center.z, rotation: 0 },
+        yard: site.yard,
         ...(planned.lord ? { lordName: planned.lord } : {}),
       },
     );
