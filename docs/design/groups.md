@@ -923,5 +923,7 @@ Podrobnosti (návrh Clauda 10. 12. 2026):
 - Vůz bez vozky nevidí, nevaruje a výprava kvůli němu nečeká ani se nevrací; sám domů nejde ani po
   dnech (na rozdíl od stáda, bod 49 – spřežení se samo nevrátí). Výprava, jejíž lidé jsou doma, ale vůz
   stojí venku, trvá, dokud si vůz někdo nevezme.
-- Cizí hráč vůz zatím neodvede (vůz patří vsi výpravy, předání vlastnictví mezi výpravami zatím
-  neexistuje) – otevřená otázka na Martina.
+- Cizí vůz bez vozky odvede, kdo k němu dojde – i cizí výprava (bod 49 „kdokoli k němu přijde“,
+  návrh Clauda 10. 12. 2026): stejnou cestou jako cizí stádo bez pasáka (`journey-herd-claim.ts` –
+  fakta o stojících vozech pro cizí výpravy a nárok po pohybu taktu); vůz i s nákladem a spřežením
+  přejde do výpravy, která ho vzala, a s ní do její vsi jako kořist.
