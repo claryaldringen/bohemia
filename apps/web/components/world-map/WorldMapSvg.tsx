@@ -363,6 +363,29 @@ export function WorldMapSvg({
               )}
             </g>
           ) : null}
+          {on.has('caravans') ? (
+            // karavany pod nápisy a sídly – malá značka v px obrazovky (u = map na px), ne celé
+            // políčko mapy (Martin 10. 12. 2026: „Nápisy by měly být vždy nahoře a karavany by měly
+            // být výrazně menší“)
+            <g data-layer="caravans">
+              {map.caravans.map((c) =>
+                c.cell ? (
+                  <circle
+                    key={c.key}
+                    data-testid="world-map-caravan"
+                    cx={c.cell.x}
+                    cy={-c.cell.y}
+                    r={3 * u}
+                    fill="#facc15"
+                    stroke="#111827"
+                    strokeWidth={1 * u}
+                  >
+                    <title>{`${c.key} (${c.cell.x}, ${c.cell.y})`}</title>
+                  </circle>
+                ) : null,
+              )}
+            </g>
+          ) : null}
           {on.has('riverNames') ? (
             <g data-layer="riverNames" className="pointer-events-none select-none">
               {/* jméno podél toku – písmo drží velikost na obrazovce (u = map na px) */}
@@ -422,26 +445,6 @@ export function WorldMapSvg({
                   {s.villages.map((v) => v.name).join(', ')}
                 </text>
               ))}
-            </g>
-          ) : null}
-          {on.has('caravans') ? (
-            <g data-layer="caravans">
-              {map.caravans.map((c) =>
-                c.cell ? (
-                  <rect
-                    key={c.key}
-                    x={c.cell.x - 0.5}
-                    y={-c.cell.y - 0.5}
-                    width={1}
-                    height={1}
-                    fill="#facc15"
-                    stroke="#111827"
-                    strokeWidth={0.12 * t}
-                  >
-                    <title>{`${c.key} (${c.cell.x}, ${c.cell.y})`}</title>
-                  </rect>
-                ) : null,
-              )}
             </g>
           ) : null}
         </svg>
