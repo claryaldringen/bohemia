@@ -660,7 +660,7 @@ const FENCE_HOP_M = 0.9;
 export const LADDER_MODELS = { 'ladder-5': 5, 'ladder-7': 7 } as const;
 export type LadderModel = keyof typeof LADDER_MODELS;
 /** Nesený žebřík: výška nad zemí (rameno) a kolik m za nosičem začíná. */
-const CARRY_LIFT_M = 1.35;
+export const CARRY_LIFT_M = 1.35;
 const CARRY_BEHIND_M = 2.6;
 
 /** Úsek hradby boje (bez něj palisáda bez valu). */
@@ -774,6 +774,8 @@ export interface LadderPose {
   z: number;
   lift: number;
   up: { x: number; y: number; z: number };
+  /** Natažení po délce (žebřík na vyšší zeď kostela – church-attack.ts); chybí – 1. */
+  stretch?: number;
 }
 
 /** Model žebříku, který dosáhne `length` m (kratší, když stačí). */
@@ -782,7 +784,7 @@ function ladderModel(length: number): LadderModel {
 }
 
 /** Směr z paty do bodu `dx, dy, dz` (jednotkový). */
-function dir3(dx: number, dy: number, dz: number): { x: number; y: number; z: number } {
+export function dir3(dx: number, dy: number, dz: number): { x: number; y: number; z: number } {
   const l = Math.hypot(dx, dy, dz) || 1;
   return { x: dx / l, y: dy / l, z: dz / l };
 }

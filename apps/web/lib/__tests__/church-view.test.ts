@@ -109,6 +109,8 @@ describe('kostely v pohledu vsi', () => {
     expect(churchesOf(whole).churches![0]!.roofBurned).toBeUndefined();
     const burned = village({ churches: [{ ...church, roofBurnedDay: 30 }] });
     expect(sceneChurches(burned)[0]).toMatchObject({ built: true, roofBurned: true });
+    // den zřícení – scéna v něm nechá střechu dohořívat mezi zdmi (Úloha 12)
+    expect(sceneChurches(burned)[0]!.roofBurnedDay).toBe(30);
     expect(churchesOf(burned).churches![0]).toMatchObject({ built: true, roofBurned: true });
     // vyhořel během výzdoby – kreslí se podle staveniště, i tak bez střechy
     const decor = village({

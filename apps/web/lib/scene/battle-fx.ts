@@ -237,13 +237,17 @@ function hashOf(text: string): number {
  * 2026-12-09-house-plunder – Úloha 11): každý střelec střílí po `WAR.combat.bowSeconds` (posun podle
  * klíče), šíp letí obloukem rychlostí `ARROW_M_S` na střechu (`ROOF_LIFT_M`, rozptyl podle čísla
  * výstřelu). Dům chytne podle hry (druhý den) – šípy jsou jen zobrazení. Bez stavu – scéna je spočítá
- * v každém snímku.
+ * v každém snímku. `aim` – střecha kostela (plán 2026-12-10-church-attack, Úloha 12): výška středu
+ * střechy lodi nad terénem a rozptyl po délce lodi; chybí – jako dům.
  */
 export function fireArrowShots(
   archers: readonly { key: string; from: Pos }[],
   house: Pos,
   nowS: number,
+  aim: { liftM?: number; spreadM?: number } = {},
 ): Shot[] {
+  const spread = aim.spreadM ?? ROOF_SPREAD_M;
+  const lift = aim.liftM ?? ROOF_LIFT_M;
   const period = WAR.combat.bowSeconds;
   const shots: Shot[] = [];
   for (const a of archers) {
@@ -254,7 +258,7 @@ export function fireArrowShots(
       const startS = offset + k * period;
       const h = hashOf(`${a.key}#${k}`);
       const angle = ((h % 360) * Math.PI) / 180;
-      const r = (((h >>> 9) % 100) / 100) * ROOF_SPREAD_M;
+      const r = (((h >>> 9) % 100) / 100) * spread;
       const to = { x: house.x + Math.cos(angle) * r, z: house.z + Math.sin(angle) * r };
       const flightS = Math.hypot(to.x - a.from.x, to.z - a.from.z) / ARROW_M_S;
       if (nowS < startS || nowS - startS > flightS) continue;
@@ -265,7 +269,7 @@ export function fireArrowShots(
         to,
         startS,
         flightS,
-        toLift: ROOF_LIFT_M,
+        toLift: lift,
       });
     }
   }

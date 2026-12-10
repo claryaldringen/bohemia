@@ -228,4 +228,16 @@ describe('zápalné šípy na dům', () => {
     const end = arrowAt(shot, shot.startS + shot.flightS * 0.9999)!;
     expect(end.y).toBeCloseTo(1.5 + ROOF_LIFT_M, 2);
   });
+
+  it('na střechu kostela výš a s rozptylem po lodi (plán 2026-12-10-church-attack – Úloha 12)', () => {
+    const shots = [];
+    for (let t = 0; t < 40; t += 0.05) {
+      shots.push(...fireArrowShots(archers, HOUSE, t, { liftM: 9.5, spreadM: 3 }));
+    }
+    expect(shots.length).toBeGreaterThan(0);
+    expect(shots.every((s) => s.toLift === 9.5)).toBe(true);
+    const far = Math.max(...shots.map((s) => Math.hypot(s.to.x - HOUSE.x, s.to.z - HOUSE.z)));
+    expect(far).toBeGreaterThan(1.5);
+    expect(far).toBeLessThanOrEqual(3);
+  });
 });

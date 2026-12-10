@@ -53,6 +53,17 @@ export interface SceneChurch {
    * Úloha 10): stojí jen zdi, kostel neslouží. Chybí – střecha je.
    */
   roofBurned?: true;
+  /**
+   * Den, kdy se střecha zřítila (`Church.roofBurnedDay`) – v ten den dohořívá mezi zdmi (plán
+   * 2026-12-10-church-attack, Úloha 12 – church-fire.ts); jen s `roofBurned`.
+   */
+  roofBurnedDay?: number;
+  /**
+   * Výprava střechu zapálila v tento herní den a ves se to ještě nedozvěděla (`church-fire` až
+   * další den) – scéna ukáže plameny na střeše hned (`withWrecks` z `journeyWrecks`; Úloha 12).
+   * Jinak chybí.
+   */
+  roofFire?: number;
   /** Staveniště: pec, vápenná jáma a písník; po dostavění chybí. */
   site?: SceneChurchSite;
 }
@@ -93,13 +104,22 @@ export function sceneChurchOf(church: Church): SceneChurch {
     priest: church.priestId !== undefined,
     ...(church.priestId !== undefined ? { priestId: church.priestId } : {}),
     graves: church.graves?.length ?? 0,
-    ...roofBurnedOf(church),
+    ...sceneRoofBurnedOf(church),
   };
 }
 
 /** Vyhořelá střecha (`roofBurnedDay`) pro scénu a panel; se střechou nic. */
 function roofBurnedOf(church: Pick<Church, 'roofBurnedDay'>): { roofBurned?: true } {
   return churchRoofed(church) ? {} : { roofBurned: true };
+}
+
+/** Vyhořelá střecha pro scénu – i den zřícení (`roofBurnedDay`, plameny mezi zdmi). */
+function sceneRoofBurnedOf(
+  church: Pick<Church, 'roofBurnedDay'>,
+): Pick<SceneChurch, 'roofBurned' | 'roofBurnedDay'> {
+  return church.roofBurnedDay === undefined || churchRoofed(church)
+    ? {}
+    : { roofBurned: true, roofBurnedDay: church.roofBurnedDay };
 }
 
 /** Staveniště kostela pro scénu – postup z hotové práce (`churchProgress`). */
@@ -169,7 +189,7 @@ export function sceneChurches(
         priest: done.priestId !== undefined,
         ...(done.priestId !== undefined ? { priestId: done.priestId } : {}),
         graves: done.graves?.length ?? 0,
-        ...roofBurnedOf(done),
+        ...sceneRoofBurnedOf(done),
       };
     }),
   ];

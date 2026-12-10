@@ -973,7 +973,6 @@ export class ArmyRenderer {
     } else {
       this.fighterSpots = [];
     }
-    this.writeSiege(battle, ladders);
     // pochod plynule mezi snímky; při omezeném pohybu stojí na posledním
     const march = war.march && !frozen ? this.marchShown(war.march, performance.now()) : war.march;
     if (march) {
@@ -1015,6 +1014,8 @@ export class ArmyRenderer {
     const perf = performance.now();
     const glide = this.journeys.at(perf, frozen);
     this.fireShots = glide.shots;
+    // žebříky boje a žebříky na kostel (nesený, rozdělaný, opřený – church-attack.ts)
+    this.writeSiege(battle, glide.ladders.length > 0 ? [...ladders, ...glide.ladders] : ladders);
     const journey = this.leave.at(glide.poses, perf, frozen);
     this.riders = journey.poses;
     this.led = journey.led;
@@ -1255,6 +1256,7 @@ export class ArmyRenderer {
         z: l.z,
         rotationY: Math.atan2(-l.up.x, -l.up.z),
         scale: 1,
+        ...(l.stretch !== undefined ? { scaleY: l.stretch } : {}),
         up: l.up,
       });
       byModel.set(l.model, list);

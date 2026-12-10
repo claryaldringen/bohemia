@@ -38,6 +38,11 @@ export interface HeapFire extends HeapSite {
   seed: number;
   order: number;
   burn: ClearingBurn;
+  /**
+   * Oheň nad terénem (m) – hořící střecha kostela (church-fire.ts); chybí – na zemi (hromada,
+   * dům – plameny šlehají ze země nad střechu).
+   */
+  lift?: number;
 }
 
 /** Tvar ohně hromady větví velikosti `scale` (SLASH_HEAP_SCALES). */

@@ -3,8 +3,9 @@
 // lešení. Hotový i rozestavěný kostel je tentýž model podle `progress`. Sítě mají barvy ve
 // vrcholech, takže stačí jeden PBR materiál (světlá omítka × holý kámen jsou barvy vrcholů);
 // opar `applyGammaFog` jako u ostatních staveb. Kreslí se jen při změně – `setChurches` vrací,
-// zda se něco změnilo (scéna pak požádá o překreslení).
-import { churchFootprintWorld, churchParts, wallThickness } from '@bohemia/game';
+// zda se něco změnilo (scéna pak požádá o překreslení). Vyhořelý kostel (`roofBurned`) stojí bez
+// střech s ohořelými zdmi (church-fire.ts – `burnedChurchMesh`).
+import { churchParts, wallThickness } from '@bohemia/game';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -18,6 +19,7 @@ import {
   type ChurchMeshArrays,
   type ChurchProgress,
 } from './church-mesh';
+import { burnedChurchMesh, churchBaseHeight } from './church-fire';
 import { applyGammaFog } from './gamma-fog';
 import type { HeightFn } from './village-meshes';
 
@@ -97,14 +99,12 @@ export class ChurchRenderer {
       ...church.progress,
       decor: church.decorated ? 1 : church.progress.decor,
     };
-    const data = churchMeshData(parts, progress, wallThickness);
+    const whole = churchMeshData(parts, progress, wallThickness);
+    // vyhořelý – bez střech, ohořelé zdi (plán 2026-12-10-church-attack, Úloha 12)
+    const data = church.roofBurned ? burnedChurchMesh(whole) : whole;
     const { x, z, rotation } = church.position;
     // pata kostela na nejvyšším místě půdorysu – na svahu zdi sahají pod terén
-    let base = -Infinity;
-    for (const outline of churchFootprintWorld(church.type, church.dims, church.position)) {
-      for (const p of outline) base = Math.max(base, this.context.decalHeight(p.x, p.z));
-    }
-    if (!Number.isFinite(base)) base = this.context.decalHeight(x, z);
+    const base = churchBaseHeight(church, this.context.decalHeight);
     const arrays: [string, ChurchMeshArrays][] = [
       ['walls', data.walls],
       ['roofs', data.roofs],

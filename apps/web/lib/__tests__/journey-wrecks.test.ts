@@ -59,4 +59,35 @@ describe('zničené od výprav ve scéně vsi', () => {
     expect(withWrecks(v, { bridges: [], burning: [{ id: 1, day: 900 }] }).fire).toBe(v.fire);
     expect(withWrecks(v, { bridges: [], burning: [{ id: 9, day: 900 }] })).toBe(v);
   });
+
+  it('zapálený kostel hoří ve scéně hned (plán 2026-12-10-church-attack – Úloha 12)', () => {
+    const w = wrecksOf([
+      { wrecks: { bridges: [], burning: [], churches: [{ id: 5, day: 901 }] } },
+      { wrecks: { bridges: [], burning: [], churches: [{ id: 5, day: 900 }] } },
+    ]);
+    expect(w).toEqual({ bridges: [], burning: [], churches: [{ id: 5, day: 900 }] });
+    expect(wrecksKey(w)).toBe('||5@900');
+    const church = {
+      id: 5,
+      type: 'chancel' as const,
+      dims: { kind: 'long' as const, width: 5, length: 8, height: 7 },
+      position: { x: 60, z: 60, rotation: 0 },
+      progress: { foundation: 1, walls: 1, roof: 1, decor: 1 },
+      decorated: true,
+      built: true,
+      priest: false,
+      graves: 0,
+    };
+    const v = { ...village(), churches: [church, { ...church, id: 6 }] };
+    const out = withWrecks(v, w);
+    expect(out.churches?.map((c) => c.roofFire)).toEqual([900, undefined]);
+    // ves už ví, že střecha shořela – plameny na střeše ne (vyhořelý dohořívá podle vsi)
+    const known = {
+      ...v,
+      churches: [{ ...church, roofBurned: true as const, roofBurnedDay: 901 }],
+    };
+    expect(withWrecks(known, w)).toBe(known);
+    // kostel, který ves nemá – beze změny
+    expect(withWrecks(village(), w).churches).toBeUndefined();
+  });
 });

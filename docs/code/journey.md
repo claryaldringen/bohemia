@@ -2383,6 +2383,19 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   jde do `campaign-return` (`lootHome` – `RaidLoot.waxKg` → `addGood('wax')`).
 - **Ves napadená** – kostel zapalující skupina dělá ves napadenou pro varování (`threatContext`,
   `journeyAlarmStep`) a pro návrat z útočiště (`groupApproaching`) jako Útok na dům.
+- **Scéna** (Úloha 12; [scene-village.md – Kostel ve scéně](scene-village.md)) – `churchWork`
+  z pohledu (`SceneJourney.churchWork` – `lib/journey-view.ts`) doplní `withChurchShapes`
+  (`scene/church-attack.ts`, `LandscapeScene.setJourneys`) z kostelů vsi scény o výšku střechy lodi
+  (`churchRoofLift`) a žebřík u zdi nejblíž hloučku (`ladderAgainstWall`); hlouček do 1 m od dveří
+  hotového kostela dostane `doorOut`. `journeyFormation`: dveře – sekáči jako u pilíře
+  (`cutFormation` s `DOOR_FRONT_MEN` = `FORTIFICATIONS.assault.maxMen`, čelem do kostela, klip
+  `fell`); žebřík (`ladderMen`, nosič `ladderCarrier` – první schopný muž) – u lesa tesá (`fell`),
+  nese (`carry`), v den zapálení stojí na střeše za korunou zdi (`roofClimber`, `RiderPose.lift`,
+  klip `seed`); šípy – hlouček čelem ke střeše, `shootFireArrows` míří na `roof` výš
+  (`fireArrowShots` s `aim` – `roofLift`, rozptyl 3 m); `doorOut` – hlouček venku čelem od dveří
+  (`doorOutCenter`), nově ukázaný vyjde ze dveří (`outOfDoor` – stopa začne se všemi ve dveřích).
+  Žebříky (`churchLadders` – nesený na rameni, rozdělaný na zemi, opřený – díl `ladder-7`
+  natažený `LadderPose.stretch`) vrací `JourneyGlide.at` a kreslí `writeSiege` s žebříky boje.
 - **Testy** – `journey-church.test.ts` (nájezd s cílem kostel a válka jednou, plenění – kolik unesou,
   vůz, co zůstane, bez kněze, ranění a zajatci, napadená skupina; šípy po plenění a kostel za vodou
   se všemi zásobami; bez lesa a bez střelce; vyhořelý, nestojící kostel a zaniklá ves; vcelku = po
@@ -2405,7 +2418,9 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   kouscích 1 / 7 / 40), společné fixtury `church-fixtures.ts`,
   `expedition-church.test.ts` (`verifyChurch` – cíl, mír a tlačítko Útok, vyhořelý, bez luku a bez
   lesa, s lesem bez luku, kostel za vodou bez luku), `step-journeys-church.test.ts` (worker –
-  zapálení, `smoke-out` doručený výpravě v kostele, vyšli, `engaged`, požár bez plenění).
+  zapálení, `smoke-out` doručený výpravě v kostele, vyšli, `engaged`, požár bez plenění); scéna –
+  web `journey-riders.test.ts` (dveře, žebřík, šípy na střechu, vyjití ze dveří), `church-fire.test.ts`,
+  `journey-wrecks.test.ts`, `battle-fx.test.ts`.
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

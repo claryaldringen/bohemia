@@ -27,8 +27,18 @@ import {
   unit,
   type ArmyAnimal,
   type ArmyFigure,
+  type LadderPose,
 } from './army';
 import { fireArrowReleased, fireArrowShots, type Shot } from './battle-fx';
+import {
+  DOOR_FRONT_MEN,
+  churchLadders,
+  doorOutCenter,
+  ladderCarrier,
+  roofClimber,
+  type SceneChurchWork,
+  type SceneDoorOut,
+} from './church-attack';
 import { CHILD_FIGURE_SCALE } from './refugee-march';
 import { DRIVEN_HERD_M, drivenHerd } from './villager-plan';
 import { FIGURE_HEIGHT_M, type Project } from './villager-pick';
@@ -147,6 +157,18 @@ export interface SceneJourney extends Pick<
    * domu a počet střelců – do vzplanutí domu střílí šípy s plamenem (`shootFireArrows`). Jinak chybí.
    */
   arrows?: { house: Pos; archers: number };
+  /**
+   * Muži hloučku u napadeného kostela (`PartyView.groups[].churchWork`; plán 2026-12-10-church-attack,
+   * Úloha 12): vyrážejí dveře (sekáči jako u pilíře), nesou žebřík, po něm zapalují střechu, nebo
+   * střílejí zápalné šípy na střechu; výšku střechy a žebřík u zdi doplní `withChurchShapes`. Jinak
+   * chybí.
+   */
+  churchWork?: SceneChurchWork;
+  /**
+   * Hlouček stojí ve dveřích kostela – právě vyšel (Vyjít, hořící střecha; `withChurchShapes`): stojí
+   * venku čelem od dveří, nově ukázaný vyjde ze dveří. Jinak chybí.
+   */
+  doorOut?: SceneDoorOut;
 }
 
 /** Vůz s jídlem hloučku ve scéně (`SceneJourney.carts`). */
@@ -175,6 +197,8 @@ export interface RiderPose {
   led: boolean;
   /** Rychlost (m/s) – klip postavy a krok koně; 0 stojí. */
   speed: number;
+  /** Výška nad terénem (m) – muž na střeše kostela (`roofClimber`); chybí – na zemi (jezdec v sedle). */
+  lift?: number;
   /**
    * Seká pilíř mostu (klip sekery – `fell`, cestou `walk-axe`), podpaluje stavbu (`seed` – pohyb paže
    * jako u palisády ohněm ve fázi hoření), nese kořist z vypleněného domu (`carry`) nebo střílí
@@ -221,10 +245,29 @@ function rank(m: SceneJourneyMan): number {
 export function journeyFormation(j: SceneJourney, facing: Pos): RiderPose[] {
   if (j.cutting) return cutFormation(j, j.cutting, facing);
   if (j.lighting) return lightFormation(j, j.lighting);
-  // u vypleněného domu a při střelbě na dům stojí hlouček čelem k domu
-  const house = j.plundering?.house ?? j.arrows?.house;
-  const heading =
-    house && Math.hypot(house.x - j.pos.x, house.z - j.pos.z) > 0.5
+  const work = j.churchWork;
+  // dveře kostela vyrážejí jako bránu palisády – sekáči u dveří čelem do kostela (Úloha 12)
+  if (work?.kind === 'door') {
+    const into = Math.hypot(work.roof.x - work.at.x, work.roof.z - work.at.z) > 0.5;
+    const axis = into ? unit(work.roof.x - work.at.x, work.roof.z - work.at.z) : facing;
+    return cutFormation(j, { pos: work.at, axis }, facing, DOOR_FRONT_MEN);
+  }
+  return ladderMen(j, huddleFormation(j, facing));
+}
+
+/**
+ * Hlouček kolem středu: u vypleněného domu a při střelbě na dům či střechu kostela čelem k cíli,
+ * ve dveřích kostela venku čelem od dveří (`doorOut`), jinak čelem `facing`.
+ */
+function huddleFormation(j: SceneJourney, facing: Pos): RiderPose[] {
+  const house =
+    j.plundering?.house ??
+    j.arrows?.house ??
+    (j.churchWork?.kind === 'arrows' ? j.churchWork.roof : undefined);
+  const center = j.doorOut ? doorOutCenter(j, j.doorOut) : j.pos;
+  const heading = j.doorOut
+    ? j.doorOut.out
+    : house && Math.hypot(house.x - j.pos.x, house.z - j.pos.z) > 0.5
       ? unit(house.x - j.pos.x, house.z - j.pos.z)
       : facing;
   const men = j.men
@@ -253,12 +296,31 @@ export function journeyFormation(j: SceneJourney, facing: Pos): RiderPose[] {
     speed: 0,
   });
   return [
-    ...riders.map(({ m }, i) => pose(m, placeIn(j.pos, heading, riderSlots[i]!))),
+    ...riders.map(({ m }, i) => pose(m, placeIn(center, heading, riderSlots[i]!))),
     ...foot.map(({ m }, i) => {
       const slot = footSlots[i]!;
-      return pose(m, placeIn(j.pos, heading, { x: slot.x, z: slot.z - back }));
+      return pose(m, placeIn(center, heading, { x: slot.x, z: slot.z - back }));
     }),
   ];
+}
+
+/**
+ * Nosič žebříku na kostel (Úloha 12; Rozhodnutí plánu 3): u lesa ho tesá (`make` – klip sekery),
+ * nese ho (`carry`), po něm zapálil střechu a stojí na ní (`up` – `roofClimber`, podpaluje); kůň
+ * jde vedle něj, dokud je na zemi (na střeše se nekreslí – stál by ve zdi). Ostatní beze změny.
+ */
+function ladderMen(j: SceneJourney, poses: RiderPose[]): RiderPose[] {
+  const work = j.churchWork;
+  if (work?.kind !== 'ladder' || work.phase === 'fetch') return poses;
+  const key = ladderCarrier(j);
+  const roof = roofClimber(work);
+  return poses.map((p) => {
+    if (p.key !== key) return p;
+    const afoot = { mounted: false, led: p.led || p.mounted };
+    if (work.phase === 'make') return { ...p, ...afoot, work: 'fell' as const };
+    if (work.phase === 'carry') return { ...p, ...afoot, work: 'carry' as const };
+    return roof ? { ...p, ...roof, mounted: false, led: false, work: 'seed' as const } : p;
+  });
 }
 
 /** Kolik mužů seká pilíř najednou – dva po každé straně mostovky (návrh Clauda). */
@@ -278,15 +340,16 @@ function cutFormation(
   j: SceneJourney,
   cutting: { pos: Pos; axis?: Pos },
   heading: Pos,
+  front = CUT_FRONT_MEN,
 ): RiderPose[] {
   const axis = cutting.axis ?? heading;
   const men = j.men
     .map((m, index) => ({ m, index }))
     .sort((a, b) => Number(a.m.wounded) - Number(b.m.wounded) || a.index - b.index);
   return men.map(({ m }, i) => {
-    const row = Math.floor(i / CUT_FRONT_MEN);
-    const inRow = Math.min(CUT_FRONT_MEN, men.length - row * CUT_FRONT_MEN);
-    const across = ((i % CUT_FRONT_MEN) - (inRow - 1) / 2) * CUT_SPACING_M;
+    const row = Math.floor(i / front);
+    const inRow = Math.min(front, men.length - row * front);
+    const across = ((i % front) - (inRow - 1) / 2) * CUT_SPACING_M;
     const back = CUT_STAND_BACK_M + row * CUT_SPACING_M * 1.4;
     const p = placeIn(cutting.pos, axis, { x: across, z: -back });
     const works = row === 0 && !m.wounded;
@@ -438,7 +501,7 @@ export function shootFireArrows(
   j: SceneJourney,
   nowS: number,
 ): { poses: RiderPose[]; shots: Shot[] } {
-  const at = j.arrows;
+  const at = fireTargetOf(j);
   if (!at) return { poses: [...poses], shots: [] };
   const able = j.men.filter(
     (m) => !m.wounded && !m.captive && m.look !== 'child' && m.look !== 'woman',
@@ -459,7 +522,26 @@ export function shootFireArrows(
       work: fireArrowReleased(key, nowS) ? ('bow-release' as const) : ('bow-draw' as const),
     };
   });
-  return { poses: out, shots: fireArrowShots(shooters, at.house, nowS) };
+  const aim = at.lift !== undefined ? { liftM: at.lift, spreadM: CHURCH_ROOF_SPREAD_M } : undefined;
+  return { poses: out, shots: fireArrowShots(shooters, at.house, nowS, aim) };
+}
+
+/** Dopady zápalných šípů po střeše kostela nejvýš tolik m od středu lodi (návrh Clauda). */
+const CHURCH_ROOF_SPREAD_M = 3;
+
+/**
+ * Cíl zápalných šípů hloučku: dům (`arrows`), nebo střecha kostela (`churchWork` – `arrows`; výška
+ * střechy `roofLift`, chybí-li, jako u domu). Nestřílí – null.
+ */
+function fireTargetOf(j: SceneJourney): { house: Pos; archers: number; lift?: number } | null {
+  if (j.arrows) return j.arrows;
+  const w = j.churchWork;
+  if (w?.kind !== 'arrows') return null;
+  return {
+    house: w.roof,
+    archers: w.archers,
+    ...(w.roofLift !== undefined ? { lift: w.roofLift } : {}),
+  };
 }
 
 /**
@@ -632,14 +714,16 @@ export class JourneyGlide {
         j.journeyId,
         was && !frozen
           ? this.follow(was, j, heading, to, nowMs)
-          : {
-              journey: j,
-              heading,
-              track: [{ tick: j.tick, poses: to }],
-              play: { tick: j.tick, ms: nowMs, rate: 1 },
-              receivedAt: nowMs,
-              moved: false,
-            },
+          : !was && !frozen && j.doorOut
+            ? outOfDoor(j, heading, to, j.doorOut, nowMs)
+            : {
+                journey: j,
+                heading,
+                track: [{ tick: j.tick, poses: to }],
+                play: { tick: j.tick, ms: nowMs, rate: 1 },
+                receivedAt: nowMs,
+                moved: false,
+              },
       );
     }
     this.glides = next;
@@ -652,7 +736,10 @@ export class JourneyGlide {
    * (`plunderRun`) a střelci jdou podle času; při omezeném pohybu stojí (nosiči ve dveřích a s nákladem
    * v půli cesty, střelci s nataženým lukem) a šípy nelétají.
    */
-  at(nowMs: number, frozen: boolean): { poses: RiderPose[]; moving: boolean; shots: Shot[] } {
+  at(
+    nowMs: number,
+    frozen: boolean,
+  ): { poses: RiderPose[]; moving: boolean; shots: Shot[]; ladders: LadderPose[] } {
     const poses: RiderPose[] = [];
     const shots: Shot[] = [];
     let moving = false;
@@ -660,7 +747,7 @@ export class JourneyGlide {
     for (const g of this.glides.values()) {
       let shown = frozen ? g.track[g.track.length - 1]!.poses : posesAt(g, nowMs);
       if (g.journey.plundering) shown = plunderRun(shown, g.journey, nowS, frozen);
-      if (g.journey.arrows) {
+      if (fireTargetOf(g.journey)) {
         // omezený pohyb: střelci s nataženým lukem, šípy nelétají
         const fire = shootFireArrows(shown, g.journey, frozen ? 0 : nowS);
         shown = frozen
@@ -671,7 +758,9 @@ export class JourneyGlide {
       poses.push(...shown);
       moving ||= shown.some((p) => p.speed > 0);
     }
-    return { poses, moving: moving || shots.length > 0, shots };
+    // žebříky na kostel – nesený jde s nosičem (Úloha 12)
+    const ladders = churchLadders(poses, this.journeys());
+    return { poses, moving: moving || shots.length > 0, shots, ladders };
   }
 
   /**
@@ -736,6 +825,34 @@ export class JourneyGlide {
       moved: !samePos(was.journey.pos, j.pos),
     };
   }
+}
+
+/**
+ * Nově ukázaný hlouček ve dveřích kostela (`doorOut` – Vyjít, hořící střecha; plán
+ * 2026-12-10-church-attack, Úloha 12): muži vycházejí ze dveří – stopa začne se všemi ve dveřích
+ * o tolik taktů dřív, kolik trvá chůze k nejvzdálenějšímu místu hloučku venku.
+ */
+function outOfDoor(
+  j: SceneJourney,
+  heading: Pos,
+  to: RiderPose[],
+  doorOut: SceneDoorOut,
+  nowMs: number,
+): Glide {
+  const far = Math.max(0, ...to.map((p) => Math.hypot(p.x - doorOut.door.x, p.z - doorOut.door.z)));
+  const ticks = Math.max(1, Math.ceil(((far / WALK_M_S) * 1000) / TICK_MS));
+  const inside = to.map((p) => ({ ...p, x: doorOut.door.x, z: doorOut.door.z }));
+  return {
+    journey: j,
+    heading,
+    track: [
+      { tick: j.tick - ticks, poses: inside },
+      { tick: j.tick, poses: to },
+    ],
+    play: { tick: j.tick - ticks, ms: nowMs, rate: 1 },
+    receivedAt: nowMs,
+    moved: false,
+  };
 }
 
 /**
@@ -817,7 +934,7 @@ export function journeyFigures(
             ? 'idle'
             : (p.work ?? 'idle'),
       pace: !p.mounted && moving ? Math.min(2, Math.max(0.5, p.speed / WALK_M_S)) : 1,
-      lift: p.mounted ? RIDER_LIFT_M : 0,
+      lift: p.lift ?? (p.mounted ? RIDER_LIFT_M : 0),
       lying: false,
       side: p.mounted ? 'attack' : 'folk',
       look: p.mounted ? ARMY_LOOKS.line : ARMY_LOOKS.folk,

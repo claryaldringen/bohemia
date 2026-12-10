@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TICK_MS, type Pos } from '@bohemia/game';
+import { churchDoor, defaultChurchDims } from '@bohemia/game';
 import { CHILD_FIGURE_SCALE } from '../refugee-march';
+import { DOOR_FRONT_MEN, churchLadders, withChurchShapes } from '../church-attack';
 import {
   JourneyGlide,
   PLAY_LAG_TICKS,
@@ -620,5 +622,152 @@ describe('zápalné šípy – střelci hloučku', () => {
     const still = journey({ pos: { x: 200, z: 62 }, arrived: true, men });
     const base = journeyFormation(still, { x: 0, z: 1 });
     expect(shootFireArrows(base, still, 3).shots).toEqual([]);
+  });
+});
+
+describe('kostel v útoku – muži u dveří, žebřík a šípy (plán 2026-12-10-church-attack – Úloha 12)', () => {
+  const church = {
+    id: 5,
+    type: 'chancel' as const,
+    dims: defaultChurchDims('chancel'),
+    position: { x: 300, z: 100, rotation: 0 },
+    progress: { foundation: 1, walls: 1, roof: 1, decor: 1 },
+    decorated: true,
+    built: true,
+    priest: false,
+    graves: 0,
+  };
+  const door = churchDoor(church.type, church.dims, church.position);
+  const ROOF = { x: 300, z: 100 };
+  const flat = (): number => 0;
+  const men = [
+    man('1', false, true),
+    man('2', false),
+    man('3', false),
+    man('4', false),
+    man('5', false),
+    man('6', false, false, true),
+  ];
+
+  it('dveře vyrážejí nejvýš 4 muži naráz klipem sekery, venku čelem do kostela; ostatní čekají', () => {
+    const j = journey({
+      pos: { x: door.x - 2, z: door.z },
+      men,
+      churchWork: { kind: 'door', at: { x: door.x, z: door.z }, roof: ROOF },
+    });
+    const poses = journeyFormation(j, { x: 0, z: 1 });
+    const working = poses.filter((p) => p.work === 'fell');
+    expect(DOOR_FRONT_MEN).toBe(4);
+    expect(working).toHaveLength(4);
+    for (const p of poses) {
+      // venku před západní zdí, čelem na východ do kostela
+      expect(p.x).toBeLessThan(door.x);
+      expect(p.hx).toBeCloseTo(1, 5);
+    }
+    // u dveří první řada – do 2 m
+    for (const p of working) expect(Math.hypot(p.x - door.x, p.z - door.z)).toBeLessThan(2.5);
+    expect(poses.find((p) => p.key === '6')!.work).toBeUndefined();
+  });
+
+  it('žebřík: u lesa ho tesá, nese na rameni, po zapálení je opřený o zeď a nosič stojí na střeše', () => {
+    const one = [man('7', false, false, false, { look: 'man' })];
+    const make = journey({
+      pos: { x: 200, z: 100 },
+      men: one,
+      churchWork: { kind: 'ladder', phase: 'make', at: { x: 200, z: 100 }, roof: ROOF },
+    });
+    const atForest = journeyFormation(make, { x: 1, z: 0 });
+    expect(atForest[0]!.work).toBe('fell');
+    const lying = churchLadders(atForest, [make]);
+    expect(lying).toHaveLength(1);
+    expect(Math.abs(lying[0]!.up.y)).toBeLessThan(0.05);
+
+    const carry = journey({
+      pos: { x: 250, z: 100 },
+      men: one,
+      churchWork: { kind: 'ladder', phase: 'carry', at: { x: door.x, z: door.z }, roof: ROOF },
+    });
+    const walking = journeyFormation(carry, { x: 1, z: 0 });
+    expect(walking[0]!.work).toBe('carry');
+    const carried = churchLadders(walking, [carry])[0]!;
+    // na rameni za nosičem, míří s ním vpřed
+    expect(carried.lift).toBeGreaterThan(1);
+    expect(carried.x).toBeLessThan(walking[0]!.x);
+    expect(carried.up.x).toBeGreaterThan(0.9);
+    // bez žebříku (cesta k lesu) nic
+    const fetch = journey({
+      men: one,
+      churchWork: { kind: 'ladder', phase: 'fetch', at: { x: 200, z: 100 }, roof: ROOF },
+    });
+    expect(churchLadders(journeyFormation(fetch, { x: 1, z: 0 }), [fetch])).toEqual([]);
+
+    const [up] = withChurchShapes(
+      [
+        journey({
+          pos: { x: door.x - 1.5, z: door.z + 1 },
+          men: one,
+          churchWork: { kind: 'ladder', phase: 'up', at: { x: door.x, z: door.z }, roof: ROOF },
+        }),
+      ],
+      [church],
+      flat,
+    );
+    const work = up!.churchWork!;
+    expect(work.ladder).toBeDefined();
+    const leaned = churchLadders([], [up!])[0]!;
+    // opřený o západní zeď u dveří – pata venku, míří nahoru ke zdi
+    expect(leaned.x).toBeLessThan(door.x);
+    expect(leaned.up.y).toBeGreaterThan(0.9);
+    expect(leaned.up.x).toBeGreaterThan(0);
+    const climber = journeyFormation(up!, { x: 1, z: 0 })[0]!;
+    expect(climber.work).toBe('seed');
+    expect(climber.lift).toBeGreaterThan(7);
+    // na střeše za korunou západní zdi
+    expect(climber.x).toBeGreaterThan(door.x);
+    expect(journeyFigures([climber]).figures[0]!.lift).toBe(climber.lift);
+  });
+
+  it('zápalné šípy na střechu kostela – výš než na dům, kolem středu lodi', () => {
+    const [j] = withChurchShapes(
+      [
+        journey({
+          pos: { x: 260, z: 100 },
+          arrived: true,
+          men,
+          churchWork: { kind: 'arrows', at: ROOF, roof: ROOF, archers: 2 },
+        }),
+      ],
+      [church],
+      flat,
+    );
+    const base = journeyFormation(j!, { x: 0, z: 1 });
+    expect(base.every((p) => p.hx > 0.9)).toBe(true);
+    const shots = [];
+    for (let t = 0; t < 12; t += 0.1) shots.push(...shootFireArrows(base, j!, t).shots);
+    expect(shots.length).toBeGreaterThan(0);
+    for (const s of shots) {
+      expect(s.toLift).toBeGreaterThan(7);
+      expect(Math.hypot(s.to.x - ROOF.x, s.to.z - ROOF.z)).toBeLessThan(3.1);
+    }
+  });
+
+  it('lidé vycházejí ze dveří: nově ukázaný hlouček ve dveřích jde ven a stojí venku', () => {
+    const [j] = withChurchShapes(
+      [journey({ pos: { x: door.x, z: door.z }, men: men.slice(1, 5) })],
+      [church],
+      flat,
+    );
+    expect(j!.doorOut).toBeDefined();
+    const glide = new JourneyGlide();
+    glide.set([j!], 0, false);
+    const start = glide.at(0, false);
+    for (const p of start.poses) expect(Math.hypot(p.x - door.x, p.z - door.z)).toBeLessThan(0.01);
+    expect(glide.at(500, false).moving).toBe(true);
+    const end = glide.at(60_000, false);
+    // venku před dveřmi, nikdo ve zdi
+    for (const p of end.poses) expect(p.x).toBeLessThan(door.x - 0.5);
+    // hlouček daleko od dveří nevychází
+    const [far] = withChurchShapes([journey({ pos: { x: 200, z: 100 } })], [church], flat);
+    expect(far!.doorOut).toBeUndefined();
   });
 });

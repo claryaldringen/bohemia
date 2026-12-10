@@ -108,7 +108,7 @@ export class ClearingFireRenderer {
       const list = bySquare.get(fire.square) ?? [];
       list.push({
         fire,
-        ground: this.options.groundHeight(fire.x, fire.z),
+        ground: this.options.groundHeight(fire.x, fire.z) + (fire.lift ?? 0),
         shape: this.kind.shape(fire.scale),
         heading: { x: Math.cos(fire.yaw), z: Math.sin(fire.yaw) },
         flames: [],

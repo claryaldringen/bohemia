@@ -530,6 +530,8 @@ export function sceneJourneysOf(input: {
           ...(g.lighting ? { lighting: { x: g.lighting.x, z: g.lighting.z } } : {}),
           // muži u vypleněného domu a zápalné šípy (plán 2026-12-09-house-plunder – Úlohy 10–11)
           ...plunderOf(g),
+          // muži u napadeného kostela (plán 2026-12-10-church-attack – Úloha 12)
+          ...(g.churchWork ? { churchWork: structuredClone(g.churchWork) } : {}),
           ...groupCarts(party, g.id),
           // stádo a odvedení výpravy za hloučkem prvního nosiče (Úloha B4c)
           ...(view.herd?.group === g.id
@@ -581,6 +583,7 @@ export function sceneJourneysOf(input: {
         ...(g.cutting ? { cutting: { pos: { x: g.cutting.x, z: g.cutting.z } } } : {}),
         ...(g.lighting ? { lighting: { x: g.lighting.x, z: g.lighting.z } } : {}),
         ...plunderOf(g),
+        ...(g.churchWork ? { churchWork: structuredClone(g.churchWork) } : {}),
         ...(v.atWar ? { atWar: true as const } : {}),
         // kusy dobytka – i cizí stádo bez pasáka (groups.md, řádky 49 a 54); vybrat nejdou
         ...(g.animals ? { animals: g.animals.map((species) => ({ id: null, species })) } : {}),
