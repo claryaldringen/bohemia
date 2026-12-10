@@ -797,6 +797,8 @@ export interface StrayHerd {
   cell: GridCell;
   pos: Pos;
   animals: number;
+  /** Vozů ve hloučku bez vozky (`strayHerdsIn`; groups.md – Doplnění 10. 12. 2026). Chybí – žádné. */
+  carts?: number;
   tick: number;
 }
 
@@ -1146,6 +1148,11 @@ export interface JourneyCart {
   foodKg: number;
   /** Uloupené jídlo na voze (kg; Úloha B4) – do nosnosti `CARTS.loadKg` spolu s `foodKg`. */
   lootKg?: number;
+  /**
+   * Vůz odvedený cizí výpravě (`giveHerd` – groups.md, Doplnění 10. 12. 2026): `cartId` je jen číslo
+   * ve výpravě (záporné), vůz nepatří žádné vsi výpravy – doma se z něj stane kořist (`cart-won`).
+   */
+  won?: true;
 }
 
 /** Vůz ze vsi do výpravy – naložený při vyslání (`takeTravelCarts`), zatím bez hloučku. */

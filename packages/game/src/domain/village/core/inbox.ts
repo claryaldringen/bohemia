@@ -76,9 +76,11 @@ import { applyNearby } from '../trade/nearby';
 import type { TidingFact } from '../../world/tidings';
 import { hearTidings } from './tidings';
 import { noteRaidTraces } from './raid-traces';
+import { addCart } from '../crafts/carts';
 import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
 import type {
   AwayKind,
+  CartKind,
   CaravanHandout,
   ChronicleEvent,
   FlightMode,
@@ -441,6 +443,17 @@ export type VillageEventBody =
    */
   | { kind: 'herd-in'; refId: string; livestock: Partial<Record<HerdSpecies, number>> }
   /**
+   * Cizí výprava odvedla vozy `cartIds` výpravy `refId`, které stály bez vozky (groups.md – Doplnění
+   * 10. 12. 2026, vozy u hustého lesa; `takeCarts`): vozy ves ztratila (i se spřežením a nákladem).
+   * Druhé doručení nic nezmění.
+   */
+  | { kind: 'cart-lost'; refId: string; cartIds: number[] }
+  /**
+   * Výprava přivedla domů cizí vozy (kořist – `cart-lost` jiné vsi; návrh Clauda 10. 12. 2026): ves
+   * dostane vozy druhů `kinds` (`addCart`, jako nové ke dni události).
+   */
+  | { kind: 'cart-won'; kinds: CartKind[] }
+  /**
    * Uprchlíci se vrátili domů (domov) se zbylými zásobami a stádem z hradiště (`leaveRefuge`);
    * z lesa jen s tím, co ukryli (`refuge.hidden`).
    */
@@ -785,6 +798,15 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyRefugeArrive(state, day, body);
     case 'herd-in':
       herdIn(state, body.livestock);
+      return [];
+    case 'cart-lost':
+      state.carts = (state.carts ?? []).filter(
+        (c) => !(c.journeyId === body.refId && body.cartIds.includes(c.id)),
+      );
+      if (state.carts.length === 0) delete state.carts;
+      return [];
+    case 'cart-won':
+      for (const kind of body.kinds) addCart(state, kind, day);
       return [];
     case 'refuge-back':
       return outsideIfClosed(state, day, () => applyRefugeBack(state, day, body));

@@ -4,10 +4,11 @@ import { freeGrainKg, takeGrain } from '../village/fortification/state/refugees'
 import { oxenHome } from '../village/livestock/oxen';
 import type { GridCell } from '../village/people/world-grid';
 import { CARTS, DRAFT_OXEN } from '../village/rules';
-import type { VillageState } from '../village/types';
+import type { CartKind, VillageState } from '../village/types';
 import { cellKey, gridOf, type TickContext } from './campaign-tick';
 import { forestInterior, withoutClearings } from './dense-forest';
-import type { JourneyCart, JourneyCartLoad, JourneyState } from './journey-types';
+import type { AdoptedCart } from './campaign-types';
+import type { JourneyCart, JourneyCartLoad, JourneyGroup, JourneyState } from './journey-types';
 import { MARCH_BRIDGE, MARCH_ROAD, type MarchGrid } from './march-grid';
 import type { GridFn } from './movement';
 
@@ -65,6 +66,44 @@ export function joinCarts(s: JourneyState, loads: readonly JourneyCartLoad[], gr
   if (fresh.length > 0) s.carts = [...carts, ...fresh];
 }
 
+/**
+ * Cizí vozy `carts` (`adopt` – groups.md, Doplnění 10. 12. 2026) jedou s hloučkem `group` jako
+ * kořist: číslo ve výpravě je záporné (`won`), vůz žádné vsi výpravy nepatří.
+ */
+export function receiveCarts(
+  s: JourneyState,
+  carts: readonly AdoptedCart[],
+  group: JourneyGroup,
+): void {
+  if (carts.length === 0) return;
+  const won = carts.map((c): JourneyCart => ({
+    cartId: -s.nextId++,
+    kind: c.kind,
+    group: group.id,
+    foodKg: c.foodKg,
+    ...(c.lootKg === undefined ? {} : { lootKg: c.lootKg }),
+    won: true,
+  }));
+  s.carts = [...journeyCarts(s), ...won];
+}
+
+/**
+ * Vozy hloučku `g` bez vozky odvede cizí výprava (`giveHerd`; mutuje): vozy z výpravy zmizí, vrací
+ * je i s nákladem a id vlastních vozů vsi (`cartIds` – ves je ztratí událostí `cart-lost`). Vůz
+ * odvedený dřív cizí výpravě (`won`) nepatří žádné vsi.
+ */
+export function takeCarts(
+  s: JourneyState,
+  group: number,
+): { taken: JourneyCart[]; cartIds: number[] } {
+  const taken = journeyCarts(s).filter((c) => c.group === group);
+  if (taken.length === 0) return { taken, cartIds: [] };
+  const rest = journeyCarts(s).filter((c) => c.group !== group);
+  if (rest.length > 0) s.carts = rest;
+  else delete s.carts;
+  return { taken, cartIds: taken.filter((c) => c.won !== true).map((c) => c.cartId) };
+}
+
 /** Vozy hloučku `from` přejdou k hloučku `to` (spojení hloučků, odchod celého hloučku – mutuje). */
 export function moveCarts(s: JourneyState, from: number, to: number): void {
   for (const c of journeyCarts(s)) if (c.group === from) c.group = to;
@@ -92,15 +131,20 @@ export function dropLostCarts(s: JourneyState): void {
  * Vozy hloučku `group`, který došel domů (`finishGroup` – mutuje): zmizí z výpravy; vrací jejich
  * id (do `away-ends`) a obilí, které vezou zpět do zásob.
  */
-export function cartsHome(s: JourneyState, group: number): { cartIds: number[]; foodKg: number } {
+export function cartsHome(
+  s: JourneyState,
+  group: number,
+): { cartIds: number[]; foodKg: number; won: CartKind[] } {
   const mine = journeyCarts(s).filter((c) => c.group === group);
-  if (mine.length === 0) return { cartIds: [], foodKg: 0 };
+  if (mine.length === 0) return { cartIds: [], foodKg: 0, won: [] };
   const rest = journeyCarts(s).filter((c) => c.group !== group);
   if (rest.length > 0) s.carts = rest;
   else delete s.carts;
   return {
-    cartIds: mine.map((c) => c.cartId),
+    cartIds: mine.filter((c) => c.won !== true).map((c) => c.cartId),
     foodKg: mine.reduce((sum, c) => sum + c.foodKg, 0),
+    // odvedené cizí vozy: ves je dostane jako kořist (`cart-won`)
+    won: mine.filter((c) => c.won === true).map((c) => c.kind),
   };
 }
 

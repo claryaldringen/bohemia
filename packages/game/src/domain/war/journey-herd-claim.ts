@@ -2,6 +2,8 @@ import { sameCell, type GridCell } from '../village/people/world-grid';
 import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { groupPosAt } from './journey';
 import { herdOf, isStray, takeHerd } from './journey-animals';
+import { takeCarts } from './journey-carts';
+import { cartOnly } from './journey-cart-stand';
 import type {
   HerdClaim,
   JourneyGroup,
@@ -19,7 +21,10 @@ import { HERDS } from './rules-war';
 // přijme v příštím taktu, je-li stádo pořád bez pasáka a bylo-li v taktu fakt u toho člověka – kde
 // jdoucí stádo tehdy bylo, spočte ze své cesty (`groupPosAt`) –, a kusy předá výpravě toho člověka
 // (`adopt` s `animals`). Stádo s pasákem si cizí nevezme – pasáka je třeba napřed zahnat, zajmout
-// nebo zabít (řádek 54). Jen det-math.
+// nebo zabít (řádek 54). Stejnou cestou jde i vůz bez vozky (`journey-cart-stand.ts`; groups.md –
+// Doplnění 10. 12. 2026, návrh Clauda): hlouček bez lidí s vozy je ve faktech jako stojící kořist
+// (`StrayHerd.carts`), nárok je tentýž `herd-claim` a výprava vozu ho předá (`adopt` s `carts`) i se
+// spřežením a nákladem; ves původní výpravy o vůz přijde (`cart-lost`). Jen det-math.
 
 const R2 = HERDS.herderM * HERDS.herderM;
 
@@ -33,15 +38,21 @@ function near(a: { cell: GridCell; pos: Pos }, b: { cell: GridCell; pos: Pos }):
 const herds = (m: JourneyMember): boolean => m.status === 'active' && m.captive === undefined;
 
 /**
- * Stádo bez pasáka, které si smí vzít cizí: hlouček s kusy bez pasáka (`isStray`) venku – stojí,
- * nebo po `HERDS.strayHomeDays` jde do své vsi (`animalsTick`).
+ * Stojící kořist, kterou si smí vzít cizí: hlouček s kusy bez pasáka (`isStray`) venku – stojí,
+ * nebo po `HERDS.strayHomeDays` jde do své vsi (`animalsTick`) –, nebo vůz bez vozky (`cartOnly`).
  */
 function strayOutside(s: JourneyState, g: JourneyGroup): boolean {
-  return g.inside === undefined && isStray(s, g);
+  return g.inside === undefined && (isStray(s, g) || cartOnly(s, g));
+}
+
+/** Počet vozů bez vozky hloučku `g` (`StrayHerd.carts`); bez vozů nic. */
+function cartsOf(s: JourneyState, g: JourneyGroup): { carts?: number } {
+  const n = (s.carts ?? []).filter((c) => c.group === g.id).length;
+  return n > 0 ? { carts: n } : {};
 }
 
 /**
- * Stáda bez pasáka výpravy `s` na mapě `cell` – fakta pro cizí výpravy (`CampaignWorld.herdsOn`):
+ * Stáda bez pasáka a vozy bez vozky výpravy `s` na mapě `cell` – fakta pro cizí výpravy (`CampaignWorld.herdsOn`):
  * hloučky venku (`strayOutside`) i na cestě domů, kde jsou v taktu stavu (`tick` – jako u skupin
  * `presencesIn`, jdoucí výprava se ukládá každé kolo); skončená výprava a výprava místní mřížky rodu
  * nic.
@@ -56,6 +67,7 @@ export function strayHerdsIn(s: JourneyState, cell: GridCell): StrayHerd[] {
       cell: { x: g.cell.x, y: g.cell.y },
       pos: { x: g.pos.x, z: g.pos.z },
       animals: herdOf(s, g.id).length,
+      ...cartsOf(s, g),
       tick: s.tick,
     }));
 }
@@ -152,7 +164,7 @@ export function claimStrayHerds(
  * Nárok `claim` v taktu `tick` (výprava stáda, před pohybem – poloha hloučků je z konce taktu
  * `tick - 1`): je-li hlouček `claim.group` pořád stádo bez pasáka venku (`strayOutside`) a bylo-li
  * v taktu fakt `claim.tick` do `HERDS.herderM` od místa nároku – jdoucí stádo zpět po své cestě
- * (`groupPosAt`), starší záměr bez taktu – kde je teď –, kusy z výpravy zmizí (`takeHerd`) a jdou
+ * (`groupPosAt`), starší záměr bez taktu – kde je teď –, kusy z výpravy zmizí (`takeHerd`; vozy bez vozky `takeCarts` – ves o ně přijde, `cart-lost`) a jdou
  * předáním (`out.adoptions`) na tom místě člověku `claim.by.person` – ves kusů je jeho ves (stádo bez
  * pasáka se u nového majitele vrací k němu – návrh Clauda). `adoptId` `herd:<výprava>:<hlouček>:<takt>`
  * – doručení podruhé nic. Vrací, zda stádo předala.
@@ -163,8 +175,18 @@ export function giveHerd(s: JourneyState, claim: HerdClaim, tick: number, out: T
   const cell = { x: g.cell.x, y: g.cell.y };
   const pos = groupPosAt(s, g, tick - 1, claim.tick ?? tick - 1);
   if (!near({ cell, pos }, claim.by)) return false;
+  const { taken, cartIds } = takeCarts(s, g.id);
   const herd = takeHerd(s, g);
   const by = claim.by;
+  // ves o vlastní vozy přijde (cizí vůz už nepatří žádné vsi – `won`)
+  if (cartIds.length > 0) {
+    out.events.push({
+      villageId: s.home.villageId,
+      day: s.day + 1,
+      ref: `journey:${s.id}:${tick}:${out.events.length}`,
+      body: { kind: 'cart-lost', refId: s.id, cartIds },
+    });
+  }
   (out.adoptions ??= []).push({
     playerId: by.playerId,
     villageId: by.villageId,
@@ -176,6 +198,15 @@ export function giveHerd(s: JourneyState, claim: HerdClaim, tick: number, out: T
       pos,
       people: [],
       animals: herd.map((a) => ({ species: a.species, villageId: by.person.villageId })),
+      ...(taken.length > 0
+        ? {
+            carts: taken.map((c) => ({
+              kind: c.kind,
+              foodKg: c.foodKg,
+              ...(c.lootKg === undefined ? {} : { lootKg: c.lootKg }),
+            })),
+          }
+        : {}),
       herder: { villageId: by.person.villageId, personId: by.person.personId },
     },
   });

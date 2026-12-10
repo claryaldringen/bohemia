@@ -3074,7 +3074,7 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   (`herdParty`), `afterLosses` ho nezahodí; domů nejde. `claimStandingCarts` (po `claimStrayHerds`)
   ho dá nejbližšímu vlastnímu hloučku, který stojí venku s živým člověkem (ne zajatcem) do
   `HERDS.herderM` od vozu nebo od `cartDoor` (lidé vycházející z lesa); skupina vozu zmizí. Cizí
-  výprava si vůz zatím neodvede (vůz patří vsi výpravy – bez předání vlastnictví). Scéna:
+  výprava vůz odvede stejnou cestou jako cizí stádo (sekce Cizí stádo – vozy bez vozky). Scéna:
   `JourneyCartTrails.plans` kreslí vůz hloučku bez mužů na jeho místě (stojí, `speed` 0).
 - **Uvnitř nikdo nevidí ani nenapadne** (řádek 45; Review Focus 3): hloučky `inside` nejsou ve
   faktech `presencesIn` (cizí Útok, Stráž, tažení), v hostiteli varování (`journeyAlarmHost` –
@@ -3304,6 +3304,20 @@ claim.tick)` v `journey.ts`, stejně jako `groupSetOut` pro scénu: zpět po sou
   pasáka (`strayTick` = takt předání) – po 3 dnech jde do vsi kusů. Ves kusu, jejíž místo výprava
   nezná (`villagePlaceOf` – nová výprava jen s předáním), nahradí domov výpravy. Stejné `adoptId`
   podruhé nic (`adopted`), doručení podruhé záměr nezapíše (`deliverAdoptions`) – kusy jednou.
+- **Vozy bez vozky** (groups.md – Doplnění 10. 12. 2026, vozy u hustého lesa; `journey-cart-stand.ts`)
+  – tentýž mechanismus, žádný druhý: hlouček bez lidí s vozy (`cartOnly`) je ve faktech
+  `strayHerdsIn` (`strayOutside` = `isStray` nebo `cartOnly`) s `StrayHerd.carts` (počet vozů,
+  `animals` 0) a kdo k němu dojde, pošle týž `herd-claim`. `giveHerd` vozy odebere (`takeCarts` v
+  `journey-carts.ts`), pošle vlastní vsi výpravy událost `cart-lost { refId, cartIds }` (ves vůz i se
+  spřežením ztratí – `cartIds` jen vlastní vozy, ne dřív odvedené) a předání nese `AdoptBody.carts`
+  (druh, jídlo, kořist); výprava bez skupin končí jako u stáda (`settleDone`). `adoptUnits`
+  (`receiveCarts`) vozy dá do hloučku pasáka, jinak s předanými lidmi, jinak vzniknou v nové skupině
+  bez lidí (`standGroup` – vůz bez vozky na místě předání). Odvedený vůz je `JourneyCart.won` se
+  záporným číslem ve výpravě (patří žádné vsi): jídlo a kořist domů jako u vlastních vozů
+  (`bringFoodHome`, `lootHome`), vůz samotný doma ohlásí událost `cart-won { kinds }` – ves ho dostane
+  (`addCart`, jako nový ke dni události; návrh Clauda) a vůz do `away-ends.cartIds` nejde.
+  Odvedený vůz lze odvést znovu (druhá výprava dostane `cart-won`, ves `cart-lost` nedostane).
+  Test `war/__tests__/journey-cart-claim.test.ts`.
 - **Testy** – `war/__tests__/journey-herd-claim.test.ts` (fakta, nárok → předání → kusy v hloučku
   pasáka a doma `herd-in` do jeho vsi, předání dvakrát – kusy jednou, dva nároky téhož taktu, vlastní
   pasák mezitím, stádo na cestě domů – fakta, nárok podle polohy v taktu fakt i odmítnutí, došlo

@@ -927,3 +927,9 @@ Podrobnosti (návrh Clauda 10. 12. 2026):
   návrh Clauda 10. 12. 2026): stejnou cestou jako cizí stádo bez pasáka (`journey-herd-claim.ts` –
   fakta o stojících vozech pro cizí výpravy a nárok po pohybu taktu); vůz i s nákladem a spřežením
   přejde do výpravy, která ho vzala, a s ní do její vsi jako kořist.
+- Podrobnosti odvedení (návrh Clauda 10. 12. 2026): vůz si vezme stejný nárok jako stádo – jednou,
+  první v pořadí, vlastní lidé, kteří vůz vzali dřív, ho cizímu nedají. Původní ves o vůz (i se
+  spřežením) přijde hned při předání, náklad (jídlo a kořist na voze) jde s vozem. Původní výprava,
+  které po odvedení nezbyl nikdo ani nic, končí. Kořist vozu v cizí výpravě: jídlo a uloupené jídlo
+  přijdou domů do vsi jejích lidí jako vlastní náklad, vůz samotný ves dostane jako nový (stáří
+  se nepřenáší). Odvedený vůz se dá odvést znovu stejným pravidlem.

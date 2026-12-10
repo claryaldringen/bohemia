@@ -11,7 +11,7 @@ import type {
   RoadPoint,
   VillageState,
 } from '../village/types';
-import type { FlightMode, HerdSpecies } from '../village/types';
+import type { CartKind, FlightMode, HerdSpecies } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
@@ -200,8 +200,21 @@ export interface AdoptBody {
    * s předanými lidmi, a bez nich stojí na `pos` jako stádo bez pasáka. Chybí – žádné.
    */
   animals?: AdoptedAnimal[];
+  /**
+   * Předané vozy bez vozky i s nákladem a spřežením (cizí vůz – `giveHerd`; groups.md, Doplnění
+   * 10. 12. 2026): jdou stejně jako `animals` – do hloučku pasáka `herder`, jinak s předanými lidmi,
+   * jinak stojí na `pos` jako vůz bez vozky. Chybí – žádné.
+   */
+  carts?: AdoptedCart[];
   /** Člověk výpravy, ke kterému kusy `animals` přijdou (cizí stádo – `giveHerd`). Chybí – nikdo. */
   herder?: { villageId: string; personId: number };
+}
+
+/** Předaný vůz: druh, jídlo a uloupené jídlo na voze (`JourneyCart`). */
+export interface AdoptedCart {
+  kind: CartKind;
+  foodKg: number;
+  lootKg?: number;
 }
 
 /**

@@ -2,6 +2,7 @@ import { cloneData } from '../village/core/clone';
 import type { AdoptBody } from './campaign-types';
 import { herderNear, receiveAnimals } from './journey-animals';
 import { addHome, memberKey } from './journey-homes';
+import { receiveCarts } from './journey-carts';
 import { orderParty, recruitMember } from './journey-parties';
 import type { JourneyGroup, JourneyMember, JourneyParty, JourneyState } from './journey-types';
 
@@ -50,11 +51,41 @@ export function adoptUnits(s: JourneyState, body: AdoptBody, tick: number): void
     fresh.push(m);
   }
   const animals = body.animals ?? [];
+  const carts = body.carts ?? [];
   const withPeople = fresh.length > 0 ? addParty(s, body, fresh, tick) : null;
-  if (animals.length === 0) return;
-  // kusy jdou k pasákovi, stojí-li u místa předání, jinak s předanými lidmi, jinak stojí (Úloha 14)
+  if (animals.length === 0 && carts.length === 0) return;
+  // kusy a vozy jdou k pasákovi, stojí-li u místa předání, jinak s předanými lidmi, jinak stojí
+  // (Úloha 14; vozy – groups.md, Doplnění 10. 12. 2026)
   const herder = body.herder === undefined ? null : herderNear(s, body.herder, body);
-  receiveAnimals(s, animals, herder ?? withPeople, body, tick);
+  const to = herder ?? withPeople;
+  if (carts.length === 0) {
+    receiveAnimals(s, animals, to, body, tick);
+    return;
+  }
+  const group = to ?? standGroup(s, body, tick, animals.length > 0);
+  receiveAnimals(s, animals, group, body, tick);
+  receiveCarts(s, carts, group);
+}
+
+/** Nová skupina bez lidí na místě předání (vůz bez vozky; se stádem bez pasáka od taktu `tick`). */
+function standGroup(s: JourneyState, at: AdoptBody, tick: number, herd: boolean): JourneyGroup {
+  const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
+  const g: JourneyGroup = {
+    id: s.nextId++,
+    party: party.id,
+    order: 'follow-leader',
+    cell: { ...at.cell },
+    pos: { ...at.pos },
+    goal: null,
+    route: [],
+    leg: null,
+    arrived: true,
+    crossings: [],
+    ...(herd ? { strayTick: tick } : {}),
+  };
+  s.parties.push(party);
+  s.groups.push(g);
+  return g;
 }
 
 /** Nová skupina předaných lidí `fresh` na místě předání a rozkaz `then`; vrací její hlouček. */

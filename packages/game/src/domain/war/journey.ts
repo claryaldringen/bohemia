@@ -979,6 +979,15 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
   const home = place.villageId;
   bringFoodHome(s, living, out, carts.foodKg, home);
   const day = s.day + 1;
+  // odvedené cizí vozy jsou kořist vsi, kam došly (groups.md, Doplnění 10. 12. 2026)
+  if (carts.won.length > 0) {
+    out.events.push({
+      villageId: home,
+      day,
+      ref: `journey:${s.id}:${s.tick}:${out.events.length}`,
+      body: { kind: 'cart-won', kinds: carts.won },
+    });
+  }
   // zprávy výpravy domů s lidmi (news.md – Pravidla 1: i návrat je cesta ze vsi do vsi)
   if (living.length > 0) tidingsHome(s, place, day, out);
   // kořist z nájezdů (Úloha B4) – jídlo lidí a vozů hloučku, stádo, odvedení a zajatci
