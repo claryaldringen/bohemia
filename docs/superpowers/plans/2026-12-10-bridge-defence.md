@@ -376,7 +376,7 @@ export function bridgeRebuildStep(
 ): void;
 ```
 
-- [ ] **Step 1: Testy `steward-bridge.test.ts`**
+- [x] **Step 1: Testy `steward-bridge.test.ts`**
   - `přeseknutý most znovu`: ves se zapnutým správcem, dřevěný most `gone: 'cut'`, klády na cenu → po dni správce stavba `Construction.bridge` s konci do 1 m od starých, starý most `rebuilt: true`.
   - `jednou`: hráč stavbu zruší → další den správce most nestaví.
   - `bez klád`: nestačí cena předem → nic, `rebuilt` chybí; po doplnění klád postaví.
@@ -384,10 +384,22 @@ export function bridgeRebuildStep(
   - `stržený povodní` (`gone: 'flood'`) nebo hráčem (`'torn'`), kamenný most, správce vypnutý → nic.
   - `místo zabrané`: na místě už stojí nebo se staví jiný most → nic, `rebuilt` true (není co stavět).
   - `po kouscích = vcelku`: dopočet po dnech i naráz dá tutéž stavbu.
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/village/steward/__tests__/steward-bridge.test.ts` – FAIL.
-- [ ] **Step 3:** `bridgeRebuildStep` – bod kliku = střed starých konců, `turnDeg` z osy starého mostu proti kolmici k toku v tom bodě (jako při stavbě – `bridgeSpanAt`; nevyjde-li místo, `rebuilt` se nezapíše a správce to zkusí znovu za `STEWARD.everyDays`). Volat v `decideDay` po `abandonStep`, před `logHouseStep` (obnova toho, co ves měla, má přednost před novou stavbou – návrh Clauda).
-- [ ] **Step 4:** Testy – PASS; `npx vitest run packages/game/src/domain/village` a `npm run test:slow` – PASS (zlatý otisk vsi beze změny – ves bez přeseknutého mostu staví stejně).
-- [ ] **Step 5:** `docs/code/village-steward.md` (Den správce – `bridgeRebuildStep`), `docs/code/village-bridges.md` (Válka a výjezd – stavba znovu); commit `feat(game): správce postaví přeseknutý most znovu`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/village/steward/__tests__/steward-bridge.test.ts` – FAIL.
+- [x] **Step 3:** `bridgeRebuildStep` – bod kliku = střed starých konců, `turnDeg` z osy starého mostu proti kolmici k toku v tom bodě (jako při stavbě – `bridgeSpanAt`; nevyjde-li místo, `rebuilt` se nezapíše a správce to zkusí znovu za `STEWARD.everyDays`). Volat v `decideDay` po `abandonStep`, před `logHouseStep` (obnova toho, co ves měla, má přednost před novou stavbou – návrh Clauda).
+- [x] **Step 4:** Testy – PASS; `npx vitest run packages/game/src/domain/village` a `npm run test:slow` – PASS (zlatý otisk vsi beze změny – ves bez přeseknutého mostu staví stejně).
+- [x] **Step 5:** `docs/code/village-steward.md` (Den správce – `bridgeRebuildStep`), `docs/code/village-bridges.md` (Válka a výjezd – stavba znovu); commit `feat(game): správce postaví přeseknutý most znovu`.
+
+Hotovo (commit 90fbefbfd). Odchylky: klik a natočení, ze kterých `bridgeSpanAt` dá tytéž konce, počítá
+nové `bridgeClickOf(landscape, ends)` v `placement-bridge.ts` (střed konců, úhel osy od kolmice
+k toku přes `detAtan2` – proud v bodě zůstává soukromý `courseAt` vedle `bridgeSpanAt`).
+`bridgeRebuildStep` bere jen `Pick<StewardContext, 'day' | 'landscape' | 'obstacles'>` (test ho volá
+přímo). Místo zabrané jiným mostem (stojícím či rozestavěným – `bridgeFootprintsOf` přes půdorys
+starého mostu) se pozná před cenou předem, takže `rebuilt` se zapíše i bez klád; neprojde-li první
+přeseknutý most cenou nebo místem, zkusí se další (nejvýš jedna stavba za den). Test „bez klád“ běží
+nad vrstvou bez překážek – jinak by ves klády nakácela (`woodSupply` počítá i stromy). Navíc věta ve
+`war.md` (Most ve válce – nechá padnout a postaví znovu). Zlaté otisky vsí (`village-golden`,
+`-long`) beze změny; tři pásma prémií (`skeleton-meander-spur-band`, `-river-band`,
+`skeleton-trail-band`) při `test:slow` pod zátěží vypršela (900 s) a samostatně prošla.
 
 ---
 
