@@ -77,11 +77,16 @@ Volby, které Martin nerozhodl a které plynou obdobou z jeho řádků 36–38, 
 - Modify: `docs/design/bridges.md` – Zničení ve válce, Otevřené otázky
 - Modify: `docs/design/steward.md` – kde správce staví (stavba přeseknutého mostu znovu)
 
-- [ ] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–11 jako „návrh Clauda“ s odkazem na tento plán; v tabulce Rozhodnutí Martina nic neměnit.
-- [ ] **Step 2:** V `bridges.md` – Zničení ve válce větu „Obránci jim v tom brání bojem jako při každém útoku (návrh Clauda)“ doplnit: bez hráče rozhodne správce podle řádků 36–38 ([skupiny](groups.md) – Obrana mostu); přeseknutý most správce postaví znovu. Otevřené otázky: „obránce strhne most jen předem“ zůstává.
-- [ ] **Step 3:** V `steward.md` doplnit krátký odstavec: správce postaví přeseknutý dřevěný most znovu (řádek 38, Martin 8. 12. 2026 „Ano“), jednou za most, cena předem – odkaz na `groups.md`.
-- [ ] **Step 4:** `npx prettier --write docs/design/groups.md docs/design/bridges.md docs/design/steward.md && npm run check:docs` – bez chyb.
-- [ ] **Step 5:** Commit `docs(design): obrana mostu správcem – rozhodnutí plánu`.
+- [x] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–11 jako „návrh Clauda“ s odkazem na tento plán; v tabulce Rozhodnutí Martina nic neměnit.
+- [x] **Step 2:** V `bridges.md` – Zničení ve válce větu „Obránci jim v tom brání bojem jako při každém útoku (návrh Clauda)“ doplnit: bez hráče rozhodne správce podle řádků 36–38 ([skupiny](groups.md) – Obrana mostu); přeseknutý most správce postaví znovu. Otevřené otázky: „obránce strhne most jen předem“ zůstává.
+- [x] **Step 3:** V `steward.md` doplnit krátký odstavec: správce postaví přeseknutý dřevěný most znovu (řádek 38, Martin 8. 12. 2026 „Ano“), jednou za most, cena předem – odkaz na `groups.md`.
+- [x] **Step 4:** `npx prettier --write docs/design/groups.md docs/design/bridges.md docs/design/steward.md && npm run check:docs` – bez chyb.
+- [x] **Step 5:** Commit `docs(design): obrana mostu správcem – rozhodnutí plánu`.
+
+Hotovo (commit 5eb1138ed). Odchylky: v `groups.md` u bodů 1–11 odkazy na řádky Martina, ze kterých
+plynou (9, 37, 52–53, 6, 7, 1), a citace řádků 36–38 v úvodu sekce; v `bridges.md` navíc řádek
+v tabulce Rozhodnutí (řádky 36–38), Otevřené otázky beze změny; v `steward.md` odrážka
+„Přeseknutý most“ v Ostatní stavby – upřesnění.
 
 ---
 
@@ -133,7 +138,7 @@ export interface BridgeValue {
 export function bridgeValue(input: BridgeValueInput): BridgeValue;
 ```
 
-- [ ] **Step 1: Testy `bridge-value.test.ts`** (mapa s řekou a mostem – pomocníci jako v `march-bridges.test.ts`; ves na jednom břehu)
+- [x] **Step 1: Testy `bridge-value.test.ts`** (mapa s řekou a mostem – pomocníci jako v `march-bridges.test.ts`; ves na jednom břehu)
   - `les za mostem`: jediný hustý les je za řekou, brod není → `escape` true.
   - `les na našem břehu`: hustý les na straně vsi → `escape` false.
   - `brod blíž než most`: les za řekou, nejkratší trasa vede brodem → `escape` false (doslova „vede přes něj“).
@@ -142,10 +147,18 @@ export function bridgeValue(input: BridgeValueInput): BridgeValue;
   - `skupina posil na mapě vsi`: `{ cell: políčko vsi, pos: bod za řekou }` → true; `pos` na straně vsi → false.
   - `ves bez dvorce`: `gate` null → obě false; nedosažitelný cíl (trasa null) → false.
   - `routeCrossesBridge`: trasa přes mostovku true, trasa podél břehu false, trasa šikmo přes roh pásu true.
-- [ ] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/bridge-value.test.ts` – FAIL (modul není).
-- [ ] **Step 3:** `routeCrossesBridge` – úseky trasy (`path.points`) projít po buňkách (supercover jako `bridgeCells`) a hledat buňku z pásu mostu `ends`. `bridgeValue` – útěk: trasa `marchPathToEdge(grid, gate, směr)` (směr ze znamének `hillfortToward − cell` jako `leaveMapTicks`) a `marchPath(grid, gate, nearestReachableForest(grid, gate))`; posily: bez `pos` `marchPathToEdge` ve směru prvního kroku `refugeRoute(cell, origin.cell)[1]`, s `pos` `marchPath(grid, pos, gate)`; políčko vsi bez `pos` – false. Jen det-math.
-- [ ] **Step 4:** Test z kroku 1 – PASS; `npx vitest run packages/game/src/domain/war` – PASS.
-- [ ] **Step 5:** `docs/code/journey.md` – Útok skupiny na most: odrážka „Hodnota mostu“; commit `feat(game): hodnota mostu – vede přes něj útěk nebo posily`.
+- [x] **Step 2:** `npx vitest run packages/game/src/domain/war/__tests__/bridge-value.test.ts` – FAIL (modul není).
+- [x] **Step 3:** `routeCrossesBridge` – úseky trasy (`path.points`) projít po buňkách (supercover jako `bridgeCells`) a hledat buňku z pásu mostu `ends`. `bridgeValue` – útěk: trasa `marchPathToEdge(grid, gate, směr)` (směr ze znamének `hillfortToward − cell` jako `leaveMapTicks`) a `marchPath(grid, gate, nearestReachableForest(grid, gate))`; posily: bez `pos` `marchPathToEdge` ve směru prvního kroku `refugeRoute(cell, origin.cell)[1]`, s `pos` `marchPath(grid, pos, gate)`; políčko vsi bez `pos` – false. Jen det-math.
+- [x] **Step 4:** Test z kroku 1 – PASS; `npx vitest run packages/game/src/domain/war` – PASS.
+- [x] **Step 5:** `docs/code/journey.md` – Útok skupiny na most: odrážka „Hodnota mostu“; commit `feat(game): hodnota mostu – vede přes něj útěk nebo posily`.
+
+Hotovo (commit 6517d1577). Odchylky: `routeCrossesBridge` nehledá kteroukoli buňku pásu mostu, ale
+řez uprostřed mostu (úsečka kolmá k ose přes šířku mostovky a buňku navíc na každou stranu) – konce
+mostu leží na suchém břehu a pás kolem nich také: trasa podél břehu 1 m od konce mostu prošla
+v mřížce krajiny 3 buňkami pásu a most by dostal hodnotu útěku, přes který nikdo nejde. Test
+„šikmo přes roh pásu“ je proto „přesně rohem buňky uprostřed mostu“ (supercover) a navíc „podél
+břehu kolem konce mostu“ → false (i v mřížce pochodu z krajiny). `routeCrossesBridge` bere
+`Pick<MarchPath, 'points'>`; trasa k okraji téhož směru se hledá jednou (hradiště i posily).
 
 ---
 
