@@ -130,12 +130,13 @@ async function brod(w: World, c: Church, landscape: Landscape = MAP.landscape): 
 }
 
 /** Vesničan 22 výpravy je muž rodu – má luk (s `quiver` – tolik šípů v toulci; chybí – plný). */
-function archer22(w: World, quiver?: number): void {
+function archer22(w: World, quiver?: number, mounted = false): void {
   const row = w.journeys.rows.get('jny-1')!;
   const st = JSON.parse(row.state) as JourneyState;
   const m = st.members.find((x) => x.ref.personId === 22)!;
   m.line = true;
   if (quiver !== undefined) m.quiver = quiver;
+  if (mounted) m.mounted = true;
   row.state = JSON.stringify(st);
 }
 
@@ -237,6 +238,23 @@ describe('commandParty – Útok na kostel', () => {
       ok: false,
       reason: 'no-target',
       text: 'Není les na žebřík a nikdo nemá šípy.',
+    });
+  });
+
+  it('luk má jen jezdec a les není – „Není les na žebřík a nikdo nemá pěšího s lukem.“ (Martin 10. 12. 2026: střelci jsou vždy pěší)', async () => {
+    const w = await setup();
+    const id = await brod(w, church(w));
+    archer22(w, undefined, true);
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+      text: 'Není les na žebřík a nikdo nemá pěšího s lukem.',
     });
   });
 

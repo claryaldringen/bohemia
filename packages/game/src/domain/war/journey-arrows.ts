@@ -19,9 +19,12 @@ import { WAR } from './rules-war';
 // píčovina“) – žádná doba ani nové číslo. Šípy nic nevynesou – dům shoří i se zásobami. Jen
 // det-math.
 
-/** Nese člověk `m` luk do boje: živý, nezraněný, ne zajatec, s lukem (`memberHasBow`)? */
+/**
+ * Nese člověk `m` luk do boje: živý, nezraněný, ne zajatec, s lukem (`memberHasBow`) a pěší –
+ * střelci jsou vždy pěší (Martin 10. 12. 2026), jezdec z luku nestřílí.
+ */
 export function isBowman(m: JourneyMember): boolean {
-  return m.status === 'active' && memberHasBow(m) && !m.wounded && !isCaptive(m);
+  return m.status === 'active' && memberHasBow(m) && !m.mounted && !m.wounded && !isCaptive(m);
 }
 
 /** Střílí člověk `m` zápalné šípy: nese luk (`isBowman`) a má aspoň jeden šíp (`memberQuiver`)? */

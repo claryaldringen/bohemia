@@ -135,6 +135,22 @@ describe('hody z ochozu', () => {
   });
 });
 
+describe('jezdec z luku nestřílí', () => {
+  it('jezdec s lukem v dostřelu nevypustí šíp (střelci jsou vždy pěší – Martin 10. 12. 2026)', () => {
+    const rider = man('a:9', {
+      side: 'attack',
+      bow: true,
+      mounted: true,
+      pos: { x: 0, z: -40 },
+      aim: 'd:1',
+    });
+    const target = man('d:1', { pos: { x: 0, z: 0 } });
+    const prev = snap(4, [rider, target]);
+    const cur = snap(5, [{ ...rider, cooldown: BOW_TICKS }, target]);
+    expect(strikesOf(prev, cur, 0).shots).toEqual([]);
+  });
+});
+
 describe('rány mezi dvěma dotazy scény', () => {
   it('takty ran z cooldownu: poslední rána i dřívější téhož boje, nic, co cooldown nepustil', () => {
     const fight = { state: 'fight' as const, aim: 'a:0' };

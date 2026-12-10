@@ -311,3 +311,23 @@ describe('vcelku = po kouscích', () => {
     }
   });
 });
+
+describe('Jezdec z luku nestřílí (archery.md – Pravidla 3.0)', () => {
+  it('jezdec s lukem a plným toulcem v Útoku jde zblízka a nestřílí, pěší střílí', () => {
+    const rider = battle({
+      attackers: [archer(0, { x: 0, z: -40 }, { mounted: true, bowSkill: 100 })],
+      defenders: [post(1, { x: 0, z: 0 })],
+    });
+    let closest = Infinity;
+    run(rider, field(), 1200, () => {
+      closest = Math.min(closest, d(fighter(rider, 'a:0').pos, fighter(rider, 'd:1').pos));
+    });
+    expect(closest).toBeLessThanOrEqual(WAR.combat.meleeM);
+    expect(fighter(rider, 'a:0').quiver ?? FULL).toBe(FULL);
+    const foot = battle({
+      attackers: [archer(0, { x: 0, z: -40 }, { bowSkill: 100 })],
+      defenders: [post(1, { x: 0, z: 0 })],
+    });
+    expect(firstShotDistance(foot, 'a:0', 'd:1', 600)).toBeGreaterThan(WAR.combat.meleeM);
+  });
+});

@@ -147,7 +147,8 @@ describe('vojsko proti hlídce', () => {
     const patrol = r.state.battle!.fighters.filter((f) => f.side === 'defend');
     expect(patrol.map((f) => f.ref)).toEqual([1, 2]);
     expect(patrol.every((f) => f.state === 'down' || f.state === 'fled')).toBe(true);
-    expect(down.length).toBeGreaterThan(0);
+    // jezdec z luku nestřílí (Úloha 4b) – hlídka před ním uteče dřív, než kdo padne; někdo je raněný
+    expect(patrol.some((f) => f.health < 100)).toBe(true);
     expect(r.attacks).toEqual([{ defenderHouseId: 'h-b', day: r.state.raidDay }]);
     // boj bez vsi – žádný výsledek nájezdu ani kořist
     expect(r.state.loot).toEqual({ foodKg: 0, herd: 0 });

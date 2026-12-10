@@ -55,6 +55,7 @@ import {
 import { battleForts } from '../domain/war/battle';
 import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
 import { isArcher, isBowman } from '../domain/war/journey-arrows';
+import { memberHasBow } from '../domain/war/journey-quiver';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
 import { houseReachable } from '../domain/war/journey-plunder';
 import { forestDoorFor, forestRegionAt } from '../domain/war/forest-regions';
@@ -1119,10 +1120,13 @@ function validForestTarget(target: ForestEnterTarget): boolean {
 /** Kde stojí lidé výběru: členové u svého hloučku, rekruti doma (domov výpravy). */
 /**
  * Co výběru chybí k zápalným šípům (archery.md – Rozhodnutí plánu 16): nese-li někdo luk
- * (`isBowman`), ale nikdo nemá šíp – šípy, jinak luk.
+ * (`isBowman`), ale nikdo nemá šíp – šípy; luky mají jen jezdci (střelci jsou vždy pěší – Martin
+ * 10. 12. 2026) – pěšího s lukem, jinak luk.
  */
 function arrowLack(plan: Plan): ArrowLack {
-  return placesOf(plan).some(({ who }) => isBowman(who)) ? 'šípy' : 'luk';
+  const who = placesOf(plan).map((p) => p.who);
+  if (who.some((m) => isBowman(m))) return 'šípy';
+  return who.some((m) => memberHasBow(m)) ? 'pěšího s lukem' : 'luk';
 }
 
 function placesOf(plan: Plan): { who: JourneyMember; at: CampaignPlace }[] {

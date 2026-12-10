@@ -101,21 +101,27 @@ describe('NPC velitel – nájezd na bránící se ves', () => {
   const result = whole.villageEvents.find((e) => e.body.kind === 'raid-result')?.body;
 
   // násobek zrušen 8. 11. 2026 – síla obránců je jen součet sil (dřív × 1,5 u domu)
-  // Luk do 3 m a Útok jen k mezi (archery.md – Rozhodnutí 3, Pravidla 3; Martin 10. 12. 2026):
-  // velitel-jezdec s lukem už nejede do zblízka (dřív pod 20 m nestřílel a rozhodl boj silou 2),
-  // stojí ≈ 14 m od hloučku obránců a střílí od meze. Tři vesničané mezitím porazí jeho pěšího
-  // a skupina pěších dosáhne bodu zlomu – NPC velitel obrátí (`routed`) bez kořisti.
-  it('napadne slabší ves (síla nad 1,5 × obránci); velitel střílí od meze, pěší se zlomí a obrátí', () => {
+  // Velitel-jezdec s lukem z luku nestřílí (Martin 10. 12. 2026: „Střelci z luků budou vždy
+  // pěší“; plán luku – Úloha 4b) – bojuje zblízka jako jezdec, takže nájezd na slabší ves dopadne
+  // jako před lukem: útočníci vyhrají a vrátí se s kořistí. (V Úloze 4 stál velitel s lukem ≈ 14 m
+  // od hloučku a výsledek se obrátil.)
+  it('napadne slabší ves (síla nad 1,5 × obránci), vyhraje a vrátí se s kořistí', () => {
     expect(whole.state.phase).toBe('done');
-    expect(whole.state.battle?.outcome).toBe('withdrawn');
+    expect(whole.state.battle?.outcome).toBe('attackers');
     expect(whole.state.battle?.plundered).toBeUndefined();
     if (result?.kind !== 'raid-result') throw new Error('chybí výsledek nájezdu');
-    expect(result.result.loot.grainKg).toBe(0);
-    expect(whole.state.returnReason).toBe('routed');
-    // velitel nebojoval zblízka – vystřelil z toulce
+    // padlí, ranění a vzdaní (groups.md, řádek 43)
+    const r = result.result;
+    expect(
+      r.fallen.length + r.wounded.length + (r.captured?.length ?? 0) + r.led.length,
+    ).toBeGreaterThan(0);
+    expect(result.result.loot.grainKg).toBeGreaterThan(0);
+    expect(whole.state.returnReason).toBe('arrived');
+    // velitel je jezdec s lukem a plným toulcem – nestřílel
     const leader = whole.state.battle!.fighters.find((f) => f.id === 'a:0');
     expect(leader?.bow).toBe(true);
-    expect(leader?.quiver).toBeLessThan(WAR.archery.quiver);
+    expect(leader?.mounted).toBe(true);
+    expect(leader?.quiver ?? WAR.archery.quiver).toBe(WAR.archery.quiver);
   });
 
   it('po kouscích 1 / 7 / 100 taktů = vcelku', () => {

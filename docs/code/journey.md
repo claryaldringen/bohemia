@@ -1585,7 +1585,7 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   blbost, když je to jezdec ne?“
 - **Luk a toulec** (archery.md – Pravidla 1, 4, 5; plán luku – Úloha 5a – `journey-quiver.ts`) –
   toulec nese člověk výpravy (`JourneyMember.hasBow`, `quiver`; chybí – luk má muž rodu, toulec plný;
-  `memberHasBow`, `memberQuiver`). `attackersOf` dá útočníkovi `bow` a `quiver` (`attackerBow` – jen
+  `memberHasBow`, `memberQuiver`; jezdec z luku nestřílí – `canShoot`, war.md – Jezdec nestřílí). `attackersOf` dá útočníkovi `bow` a `quiver` (`attackerBow` – jen
   co se liší od výchozího), `syncAttackers` propisuje toulec po taktu zpět. Obránci a hosté boje
   berou luk a toulec z fakt skupiny (`PartyPresence.groups[].archers` – `archersOfMembers`, jen
   liší-li se hlouček od výchozího; `partyDefenders` – bez nich z domovské vsi). **Po boji**

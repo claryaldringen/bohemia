@@ -21,9 +21,12 @@ export function quiverOf(f: Pick<Fighter, 'bow' | 'quiver'>): number {
   return f.quiver ?? WAR.archery.quiver;
 }
 
-/** Střílí muž lukem: má luk a aspoň jeden šíp. */
-export function canShoot(f: Pick<Fighter, 'bow' | 'quiver'>): boolean {
-  return quiverOf(f) > 0;
+/**
+ * Střílí muž lukem: má luk a aspoň jeden šíp a nesedí na koni (Martin 10. 12. 2026: „Střelci
+ * z luků budou vždy pěší“ – jezdec bojuje zblízka, luk a toulec mu zůstanou).
+ */
+export function canShoot(f: Pick<Fighter, 'bow' | 'quiver'> & { mounted?: boolean }): boolean {
+  return f.mounted !== true && quiverOf(f) > 0;
 }
 
 /** Šíp, který minul: do čtverce místa dopadu, ve vodě zmizí. Mění `b` na místě. */

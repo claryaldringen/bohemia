@@ -192,7 +192,8 @@ export function strikesOf(
     if (shots.length + clashes.length >= MAX_STRIKES_PER_SNAPSHOT) break;
     // nový interval rány: cooldown se v taktu rány nastaví na plno (`strikeTicks`)
     const d = Math.hypot(t.pos.x - f.pos.x, t.pos.z - f.pos.z);
-    const bow = f.bow && d >= c.bowMinM ? strikeTicks(was, f, BOW_TICKS, dt, within) : [];
+    const bow =
+      f.bow && !f.mounted && d >= c.bowMinM ? strikeTicks(was, f, BOW_TICKS, dt, within) : [];
     const thrown = bow.length === 0 && f.onWall ? strikeTicks(was, f, THROW_TICKS, dt, within) : [];
     if (bow.length > 0) {
       for (const k of bow) shots.push(flight(f, t, 'arrow', (x) => x / ARROW_M_S, k));

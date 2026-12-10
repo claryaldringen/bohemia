@@ -115,5 +115,5 @@ export function arrowRefusal(
   return `${what} je za ${walled ? 'hradbou' : 'vodou'} a nikdo nemá ${lack}.`;
 }
 
-/** Co výběru chybí k zápalným šípům: luk, nebo šípy (luky má, toulce prázdné). */
-export type ArrowLack = 'luk' | 'šípy';
+/** Co výběru chybí k zápalným šípům: luk, šípy (luky má, toulce prázdné), nebo pěší střelec (luky mají jen jezdci). */
+export type ArrowLack = 'luk' | 'šípy' | 'pěšího s lukem';

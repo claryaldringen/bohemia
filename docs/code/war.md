@@ -702,6 +702,12 @@ minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true,
   obou stran (`bows`) jsou její kořist, mění `b` (padlým sebere luk). Padlý je zabitý (`killed`) –
   raněný si luk i toulec nechá (Úloha 5a). Zápalný šíp stojí šíp (Zápalné šípy níž); kořist domů
   z boje skupin – journey.md (Útok a boj skupin – Luk a toulec), z nájezdu a tažení Úloha 5b.
+- **Jezdec nestřílí** (archery.md – Pravidla 3.0; Martin 10. 12. 2026: „Střelci z luků budou vždy
+  pěší“; Úloha 4b plánu luk a šípy) – `canShoot` (`arrows.ts`) je nepravda pro `Fighter.mounted`:
+  jezdec se bere jako muž bez luku (`strikeReach`, `reachable`, `bowHold`, `aimsWell`, zápalné šípy
+  v boji) a jde zblízka podle rozkazu; `bow` a `quiver` mu zůstanou (sesedne-li, střílí, toulec
+  plný). Mimo boj `isBowman` (`journey-arrows.ts`) jezdce nebere. Scéna: `battle-fx.ts` jezdci
+  šíp nekreslí.
 - **Střelec a rozkaz** (archery.md – Pravidla 3; Úloha 4 plánu luk a šípy) – o pohybu střelce
   rozhoduje velitel: plán bojovníka vrací `FighterPlan.bowHold` – střelec (`canShoot`) na cíl
   nejde, stojí nebo jde po `moveTo`, zblízka bojuje jen s tím, kdo k němu dojde na 3 m
@@ -879,7 +885,7 @@ clock, people?, others?)` →
 - **Mimo boj** (`journey-arrows.ts`) – střelec je člověk výpravy s lukem a šípem (`isArcher`;
   `isBowman` – luk bez ohledu na šípy, scéna a důvod u kurzoru); `arrowStep` ubere šíp prvnímu
   střelci v dostřelu. Důvod u kurzoru (`arrowRefusal(…, lack)`, `application/expedition.ts` –
-  `arrowLack`): nikdo nemá luk – „… a nikdo nemá luk.“, luky bez šípů – „… a nikdo nemá šípy.“.
+  `arrowLack`): nikdo nemá luk – „… a nikdo nemá luk.“, luky bez šípů – „… a nikdo nemá šípy.“, luky jen u jezdců – „… a nikdo nemá pěšího s lukem.“.
 
 ## Přechod hradby v boji (hradby Ú9)
 
