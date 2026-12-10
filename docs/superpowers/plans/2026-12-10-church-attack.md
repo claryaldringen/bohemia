@@ -423,9 +423,27 @@ export function doorStep(
 ): boolean;
 ```
 
-- [ ] **Step 1: Testy** – `4 muži vyrazí dveře za 3 h` (12 mužohodin); `6 mužů také za 3 h`; `1 muž za 12 h`; `prázdný kostel – dveře se nevyrážejí`; `way roof – rovnou zapálit a vykouřit`; `napadená skupina nepracuje`; `lidé odejdou z kostela během práce – kořist a zapálení`; `vcelku = po kouscích`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace podle `cut` v `journey-bridge.ts` → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Útok skupiny na kostel – dveře), commit `feat(game): dveře kostela útočníci vyrazí jako bránu palisády`.
+- [x] **Step 1: Testy** – `4 muži vyrazí dveře za 3 h` (12 mužohodin); `6 mužů také za 3 h`; `1 muž za 12 h`; `prázdný kostel – dveře se nevyrážejí`; `way roof – rovnou zapálit a vykouřit`; `napadená skupina nepracuje`; `lidé odejdou z kostela během práce – kořist a zapálení`; `vcelku = po kouscích`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace podle `cut` v `journey-bridge.ts` → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Útok skupiny na kostel – dveře), commit `feat(game): dveře kostela útočníci vyrazí jako bránu palisády`.
+
+Hotovo (commit 806d55919) – odchylky:
+
+- **Přiblížení ke dveřím** je v `breakDoor` (`journey-church.ts` – `menAtSite`, `WAR.burn.reachM` jako
+  plenění); `doorStep` jen spočte muže u dveří (`plunderersIn` – živí, nezranění, ne zajatci, nejvýš
+  `maxMen`) a přidá mužohodiny. Záznam `churches` vznikne, až u dveří někdo stojí; `doorManHours`
+  zůstane i po vyražení (pohled – Úloha 10).
+- **Po vyražení do Úlohy 9** – lidé pořád uvnitř: útočníci u vyražených dveří stojí (žádná událost,
+  žádná kořist). Odejdou-li lidé z kostela (během práce i po vyražení), kostel je prázdný – plení se
+  a zapálí jako prázdný, rozdělané dveře zůstanou v záznamu.
+- **Dveře za vodou** – lidé uvnitř, `way: 'door'`, ale ke dveřím se nedá dojít: střecha se rovnou
+  zapálí šípy a vykouří (jako u prázdného kostela za vodou).
+- **Testy Úlohy 7** (`journey-church-smoke.test.ts`, `step-journeys-church.test.ts`) útočí na střechu
+  (`ROOF` – `way: 'roof'`); fakta skupin v kostele (`party`, `presence`, `withFacts`, `KNEZICE`,
+  `IN_CHURCH`) jsou v `church-fixtures.ts`. Navíc testy `ranění a padlí nepracují`,
+  `z dálky napřed dojdou`, `dveře za vodou` a `po vyražení – kořist a zapálení`.
+- `test:slow` se nepouštěl – změna nesahá na pravidla vsi, krajinu ani kostru světa (cesta jen
+  s `ChurchTarget` a lidmi v kostele, zlaté otisky beze změny); e2e až Úloha 14.
 
 ---
 
