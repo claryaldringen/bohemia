@@ -89,10 +89,15 @@ Volby, které Martin nerozhodl a které jsou technika nebo plynou z jeho řádk�
 - Modify: `docs/design/churches.md` – nová sekce „Kostel ve válce“ (kořist, požár, kostel bez střechy)
 - Modify: `docs/design/war.md` – Kořist (svíčky a víno z kostela); `docs/design/disasters.md` – Požár (kostel); `docs/design/bridges.md` – Zničení ve válce (text kurzoru)
 
-- [ ] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–12 jako „návrh Clauda“ s odkazem na tento plán; Otázky 1, 2, 4 a 5 jako „návrh Clauda (10. 12. 2026)“ podle doporučení, Otázku 3 jako „čeká na Martina“ s doporučením.
-- [ ] **Step 2:** `churches.md` – Kostel ve válce (řádky 55–56, Rozhodnutí 2, 8, 9, 12; Otázky 1 a 5); `war.md` – Kořist: svíčky a víno z kostela, vosk v nosnosti; `disasters.md` – Požár: zapálený kostel (střecha se zřítí, přeskok na domy, náhodný požár kostel nebere); `bridges.md` – „Kamenný most zničit nejde.“.
-- [ ] **Step 3:** `npx prettier --write docs/design/groups.md docs/design/churches.md docs/design/war.md docs/design/disasters.md docs/design/bridges.md && npm run check:docs` – bez chyb.
-- [ ] **Step 4:** Commit `docs(design): útok na kostel – rozhodnutí plánu`.
+- [x] **Step 1:** Do `groups.md` zapsat Rozhodnutí plánu 1–12 jako „návrh Clauda“ s odkazem na tento plán; Otázky 1, 2, 4 a 5 jako „návrh Clauda (10. 12. 2026)“ podle doporučení, Otázku 3 jako „čeká na Martina“ s doporučením.
+- [x] **Step 2:** `churches.md` – Kostel ve válce (řádky 55–56, Rozhodnutí 2, 8, 9, 12; Otázky 1 a 5); `war.md` – Kořist: svíčky a víno z kostela, vosk v nosnosti; `disasters.md` – Požár: zapálený kostel (střecha se zřítí, přeskok na domy, náhodný požár kostel nebere); `bridges.md` – „Kamenný most zničit nejde.“.
+- [x] **Step 3:** `npx prettier --write docs/design/groups.md docs/design/churches.md docs/design/war.md docs/design/disasters.md docs/design/bridges.md && npm run check:docs` – bez chyb.
+- [x] **Step 4:** Commit `docs(design): útok na kostel – rozhodnutí plánu`.
+
+Hotovo (commit 9001c9ea8). Odchylky: v `groups.md` navíc Doplnění při 31–35 (kamenné stavby
+odkazují na body 55–57, šindel kostela se zapálí hned) a ve `war.md` i odstavec Most a povodeň
+v Opevnění (kamenný most zničit nejde – řádek 57). Otázky 1, 2, 4 a 5 jsou v `groups.md` jako
+druhý číslovaný seznam pod Rozhodnutími 1–12.
 
 ---
 
@@ -103,9 +108,12 @@ Volby, které Martin nerozhodl a které jsou technika nebo plynou z jeho řádk�
 - Modify: `packages/game/src/application/expedition.ts:1234-1254` (`verifyBridge` – text), komentáře `domain/war/journey-bridge.ts:28`, `apps/web/lib/village-view-chronicle.ts:514`, `docs/code/journey.md` (Útok skupiny na most)
 - Test: `packages/game/src/application/__tests__/expedition-bridge.test.ts:164`, `domain/war/__tests__/journey-bridge.test.ts:188` (název)
 
-- [ ] **Step 1: Test** – `kamenný most zničit nejde`: Útok na kamenný most → `{ ok: false, reason: 'no-target', text: 'Kamenný most zničit nejde.' }`.
-- [ ] **Step 2:** FAIL → **Step 3:** změnit text v `verifyBridge` → **Step 4:** PASS.
-- [ ] **Step 5:** Commit `fix(game): kamenný most zničit nejde – text kurzoru`.
+- [x] **Step 1: Test** – `kamenný most zničit nejde`: Útok na kamenný most → `{ ok: false, reason: 'no-target', text: 'Kamenný most zničit nejde.' }`.
+- [x] **Step 2:** FAIL → **Step 3:** změnit text v `verifyBridge` → **Step 4:** PASS.
+- [x] **Step 5:** Commit `fix(game): kamenný most zničit nejde – text kurzoru`.
+
+Hotovo (commit a342a2558). Odchylky: navíc `docs/code/village-bridges.md` (Útok na most) a komentář
+v `journey-bridge.test.ts`; web jen komentář, e2e se nepouštělo.
 
 ---
 
