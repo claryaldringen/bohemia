@@ -42,6 +42,12 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   odchylka od plánu, viz plán Úloha 3). Pole na dvůr dvorce neprojde (pozemek je ve `founding` jako stavba s pozemkem).
   Stejná cesta: hráč (`foundVillageForSettlement`, `yard` ve vstupu), příjezd osadníků
   (`settleJourney`, `yard`), ves se správcem (`stewardArrival` přes `freeManorSite`), testovací svět.
+  **Plot dvora:** po dostavění zemnice (`finishConstructions`, `simulate-build.ts`) vznikne v týž den
+  stavba `manor-fence` (`manorFenceConstruction`: `dwellingId` = dvorec, bez polohy, cena a dřevo z
+  `manorFence`, dřevo se znovu neplatí). Pracuje se na ní u dvorce (`labor-report.ts`), po dostavění
+  zmizí (kronika „Plot dvora je dostavěný.“, žádný stav) – plot patří k pozemku dvorce jako plot
+  každého obydlí (`villageFences`). Dvorec, který zmizí dřív (neobydlený), stavbu plotu zruší
+  (`decayEmptyDwellings`, klády z hromady se vrátí). Starší ves bez `manorFence` se dopočítá jako dnes.
 - **Zemská stezka** (trade.md – Zemská stezka; `trail.ts`): `trailRoutes` – jedna Dijkstra po
   terénu pěšin celé krajiny (`trailTerrain` s překážkami, po pevné cestě × 0,5 – `TRAIL`) z místa
   za branou dvorce (`trailStart`) do všech 8 směrů (`DIRECTIONS`, `Direction8` = `NeighborDirection`

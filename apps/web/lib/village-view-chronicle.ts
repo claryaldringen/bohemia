@@ -649,6 +649,7 @@ function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finis
   if (kind === 'idol') return 'Vztyčili dřevěnou modlu.';
   if (kind === 'shrine') return 'Svatyně je dostavěná – v ohništích hoří oheň.';
   if (kind === 'rebuild') return 'Dokončili přestavbu obydlí.';
+  if (kind === 'manor-fence') return 'Plot dvora je dostavěný.';
   if (kind === 'cemetery') return 'Hřbitov je ohrazený – dá se do něj pohřbívat.';
   if (kind === 'orchard') return 'Sad je vysazený.';
   if (kind === 'pen') return penFinishedText(event.penSpecies, event.penExtended === true);

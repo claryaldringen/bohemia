@@ -186,7 +186,9 @@ s krajinou bez lesa (`makeLandscape`) bez přínosu pro hru.
 - [ ] Test (selže): ves z `foundedState` – po dostavění zemnice se zakladatelé nastěhují (obydlí s `plot.yard`, `manorId`) a v týž den vznikne `manor-fence` s vyhrazeným dřevem (hromada ani stromy se znovu neberou); po jeho dostavění žádná stavba nezbude; ves dopočtená po dnech = vcelku; stavba plotu nezačne dřív než zemnice; dvorec, který zmizí, stavbu plotu zruší; pěšiny (`villageFences` / mřížka chodců) drží pozemek dvorce od dostavění zemnice.
 - [ ] Implementace.
 - [ ] Docs: `docs/code/village-trade.md` – Dvorec vojvody (stavba `manor-fence`), `docs/code/village-core.md` – pořadí práce dne (jen pokud se mění výčet staveb).
-- [ ] Kontroly včetně `test:slow`, commit `feat(game): plot dvora dvorce se staví po zemnici`.
+- [x] Kontroly včetně `test:slow`, commit `feat(game): plot dvora dvorce se staví po zemnici`.
+
+Hotovo – odchylky: stavba `manor-fence` vzniká v `finishConstructions` hned po vložení dvorce (`manorFenceConstruction`), zrušení opuštěného dvorce přidáno do `decayEmptyDwellings` vedle `rebuild`; místo práce v `labor-report.ts` = dvorec; `labor.ts` se měnit nemuselo. Mimo plán: `apps/web/lib/village-view-chronicle.ts` dostal text „Plot dvora je dostavěný.“ (bez něj by kronika psala „Pole je založené“) – nový druh záznamu to není. Žádný starý test ani zlatý otisk se nezměnil (`test:slow` zelený, 31 souborů). Ve vsi mimo plán se zemnice s dvorem nepřestavuje, dokud stavba plotu běží – řeší Úloha 5. Pozn.: `expedition.test.ts` (vozy s jídlem, `builtDay` navíc) padá už před Úlohou 4 (po commitu „lidé vynosí vůz“), s touto úlohou nesouvisí.
 
 ### Úloha 5: Přestavba uvnitř dvora a starší vsi
 

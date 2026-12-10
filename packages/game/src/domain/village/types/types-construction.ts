@@ -17,6 +17,11 @@ import type { CartDrive, RoadGrade } from './types-roads';
 export type ConstructionKind =
   | 'dwelling'
   | 'rebuild'
+  /**
+   * Plot dvora dvorce po dostavěné zemnici (trade.md – Dvůr od prvního dne): `dwellingId` je dvorec,
+   * bez polohy – práce a dřevo vyhrazené při založení (`Construction.manorFence`).
+   */
+  | 'manor-fence'
   | 'field'
   | 'cemetery'
   | 'orchard'

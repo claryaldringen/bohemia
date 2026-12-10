@@ -98,7 +98,10 @@ import { forestBonusUntil, occupiedDwellings } from './simulate-plan';
  */
 export function decayEmptyDwellings(state: VillageState, day: number, occupied: Set<number>): void {
   state.constructions = state.constructions.filter((c) => {
-    const abandoned = c.kind === 'rebuild' && c.dwellingId !== null && !occupied.has(c.dwellingId);
+    const abandoned =
+      (c.kind === 'rebuild' || c.kind === 'manor-fence') &&
+      c.dwellingId !== null &&
+      !occupied.has(c.dwellingId);
     if (abandoned && c.wood) addLogs(state, c.wood.fromPile, c.position);
     return !abandoned;
   });
@@ -632,6 +635,11 @@ export function finishConstructions(
       state.chronicle.push(finishedEvent(day, c, null));
       continue;
     }
+    if (c.kind === 'manor-fence') {
+      // plot dvora je hotový – žádný stav po něm nezbývá, plot patří k pozemku dvorce (trade.md)
+      state.chronicle.push(finishedEvent(day, c, c.dwellingId));
+      continue;
+    }
     if (c.dwellingType === null) throw new Error(`Stavba ${c.id} nemá typ obydlí.`);
     if (c.kind === 'rebuild') {
       const dwelling = state.dwellings.find((d) => d.id === c.dwellingId);
@@ -680,12 +688,36 @@ export function finishConstructions(
       moveRelocatedHousehold(state, day, c, dwelling.id);
       if (c.replaces) replaced.push(c.relocates);
     } else if (c.dwellingId === null) settleNewDwelling(state, day, dwelling.id);
+    // plot dvora vyhrazený při založení se staví hned po zemnici (trade.md – Dvůr od prvního dne)
+    if (c.manorFence)
+      unfinished.push(manorFenceConstruction(state, day, dwelling.id, c.manorFence));
   }
   state.constructions = unfinished;
   // bourání starých domů až po dokončených stavbách dne (přidává stavbu `demolition`)
   for (const id of replaced) demolishReplaced(state, day, id);
   // vylepšený úsek se stejným stupněm jako soused v uzlu bez odbočky se s ním spojí (roads.md)
   if (roadUpgraded && state.roads) mergeRoadChains(state.roads, state.constructions, state.trails);
+}
+
+/** Stavba plotu dvora po dostavěné zemnici – cena a dřevo z `Construction.manorFence`. */
+function manorFenceConstruction(
+  state: VillageState,
+  day: number,
+  dwellingId: number,
+  fence: NonNullable<Construction['manorFence']>,
+): Construction {
+  return {
+    id: state.nextId++,
+    kind: 'manor-fence',
+    startedDay: day,
+    cost: fence.cost,
+    done: 0,
+    dwellingType: null,
+    position: null,
+    dwellingId,
+    fieldId: null,
+    wood: fence.wood,
+  };
 }
 
 /**
