@@ -27,6 +27,7 @@ export {
   caravanPlanNet,
   caravanTraversedCells,
   caravanPointCell,
+  caravanPreviousCell,
   planCaravanRoute,
 } from './route';
 export {

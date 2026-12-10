@@ -498,6 +498,16 @@ export function caravanPointCell(worldSeed: number, at: CaravanPoint): GridCell 
   return path?.[point.index] ?? null;
 }
 
+/**
+ * Mapa, ze které karavana vjíždí na `at` (`index − 1` při jízdě dopředu, jinak `index + 1`); null –
+ * brána (právě vjíždí) nebo bod mimo cestu.
+ */
+export function caravanPreviousCell(worldSeed: number, at: CaravanPoint): GridCell | null {
+  if (at.kind === 'gate') return null;
+  const path = caravanGraph(worldSeed).edges.get(`${at.block.x},${at.block.y},${at.dir}`)?.path;
+  return path?.[at.index + (at.forward ? -1 : 1)] ?? null;
+}
+
 /** Bod vjezdu na mapu branou (pro rozhodnutí na přechodu hranice) – `gate` jako bod spojení. */
 export function caravanGatePoint(worldSeed: number, gate: number): CaravanPoint | null {
   return gateEntryPoint(caravanGraph(worldSeed), gate);

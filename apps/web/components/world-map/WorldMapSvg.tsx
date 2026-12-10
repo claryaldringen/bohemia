@@ -1,9 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { dateOfDayIndex, type DevWorldMap, type HeardRaid } from '@bohemia/game';
+import {
+  dateOfDayIndex,
+  milliDayAt,
+  type DevWorldMap,
+  type HeardRaid,
+  type WorldClock,
+} from '@bohemia/game';
+import { useRouter } from 'next/navigation';
 import { Tooltip } from '@/components/game/hud/Tooltip';
 import { formatGameDate } from '@/lib/game-date';
+import { caravanPosition } from '@/lib/caravan-position';
 import type { WorldMapDrawing } from '@/lib/world-map';
 
 // Vývojová mapa celého světa (world-description.md – Rozhodnutí plánu 14): SVG v souřadnicích
@@ -62,12 +70,44 @@ const MIN_SIZE = 8;
 const MAX_SIZE = 1000;
 /** Jeden krok kolečka přiblíží nebo oddálí o tolik. */
 const ZOOM_STEP = 1.25;
+/** Pohyb karavan – snímků za sekundu a jak často si stránka znovu načte data (ms). */
+const CARAVAN_FPS = 10;
+const CARAVAN_REFRESH_MS = 15_000;
+
+/**
+ * Herní čas pro pohyb karavan (tisíciny dne): přepočítá se ~10× za sekundu a při skryté záložce
+ * stojí; jednou za ~15 s si stránka obnoví data, ať karavana po vjezdu dostane další krok.
+ */
+function useCaravanClock(world: WorldClock | undefined, active: boolean): number | null {
+  const router = useRouter();
+  const [milli, setMilli] = useState<number | null>(null);
+  const has = world !== undefined;
+  const { startMs, endMs } = world ?? { startMs: 0, endMs: 0 };
+  useEffect(() => {
+    if (!has || !active) return;
+    const clock = { startMs, endMs };
+    const tick = (): void => {
+      if (document.visibilityState === 'visible') setMilli(milliDayAt(Date.now(), clock));
+    };
+    tick();
+    const frames = setInterval(tick, 1000 / CARAVAN_FPS);
+    const refresh = setInterval(() => {
+      if (document.visibilityState === 'visible') router.refresh();
+    }, CARAVAN_REFRESH_MS);
+    return () => {
+      clearInterval(frames);
+      clearInterval(refresh);
+    };
+  }, [has, active, startMs, endMs, router]);
+  return milli;
+}
 
 export function WorldMapSvg({
   drawing,
   map,
   view: initialView,
   raids = [],
+  world,
 }: {
   drawing: WorldMapDrawing;
   map: DevWorldMap;
@@ -75,6 +115,8 @@ export function WorldMapSvg({
   view: WorldMapView;
   /** Přepadení karavan, o kterých rod ví (`knownRaidsOf`) – jen platná. */
   raids?: readonly HeardRaid[];
+  /** Hodiny světa – karavany se podle nich plynule posouvají; bez nich stojí na políčku kroku. */
+  world?: WorldClock;
 }): ReactElement {
   const [on, setOn] = useState<ReadonlySet<Layer>>(
     new Set<Layer>([
@@ -98,6 +140,7 @@ export function WorldMapSvg({
       else next.add(layer);
       return next;
     });
+  const caravanMilli = useCaravanClock(world, on.has('caravans'));
   const [view, setView] = useState<WorldMapView>(initialView);
   // plátno má stálou velikost, přiblížení mění jen výřez
   const [px] = useState(() => Math.min(1100, Math.max(400, initialView.size * 6)));
@@ -368,13 +411,18 @@ export function WorldMapSvg({
             // políčko mapy (Martin 10. 12. 2026: „Nápisy by měly být vždy nahoře a karavany by měly
             // být výrazně menší“)
             <g data-layer="caravans">
-              {map.caravans.map((c) =>
-                c.cell ? (
+              {map.caravans.map((c) => {
+                const pos = c.cell
+                  ? caravanMilli === null
+                    ? c.cell
+                    : caravanPosition(c, caravanMilli)
+                  : null;
+                return c.cell && pos ? (
                   <circle
                     key={c.key}
                     data-testid="world-map-caravan"
-                    cx={c.cell.x}
-                    cy={-c.cell.y}
+                    cx={pos.x}
+                    cy={-pos.y}
                     r={3 * u}
                     fill="#facc15"
                     stroke="#111827"
@@ -382,8 +430,8 @@ export function WorldMapSvg({
                   >
                     <title>{`${c.key} (${c.cell.x}, ${c.cell.y})`}</title>
                   </circle>
-                ) : null,
-              )}
+                ) : null;
+              })}
             </g>
           ) : null}
           {on.has('riverNames') ? (

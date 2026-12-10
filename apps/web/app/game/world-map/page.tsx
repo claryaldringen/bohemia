@@ -5,6 +5,7 @@ import { worldSeed } from '@bohemia/server';
 import { WorldMapSvg } from '@/components/world-map/WorldMapSvg';
 import { gameDeps, playerToday } from '@/lib/game';
 import { getSession } from '@/lib/session';
+import { currentWorld } from '@/lib/world';
 import { fullWorldView, worldMapDrawing } from '@/lib/world-map';
 
 interface Props {
@@ -61,7 +62,13 @@ export default async function WorldMapPage({ searchParams }: Props): Promise<Rea
         karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově (kupci);
         přepadení karavan, o kterých rod ví, ikonou kupců v červeném kruhu. Popisky v title.
       </p>
-      <WorldMapSvg drawing={drawing} map={result.map} view={view} raids={raids} />
+      <WorldMapSvg
+        drawing={drawing}
+        map={result.map}
+        view={view}
+        raids={raids}
+        world={currentWorld()}
+      />
     </main>
   );
 }

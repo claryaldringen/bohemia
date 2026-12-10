@@ -1,6 +1,15 @@
-import { caravanPointCell, type CellReport, type ReportVillage } from '../domain/world';
+import {
+  CARAVAN_MAP_MILLI_DAYS,
+  caravanPointCell,
+  caravanPreviousCell,
+  mapEnterBefore,
+  mapMilliDaysAt,
+  type CellReport,
+  type ReportVillage,
+} from '../domain/world';
 import type { GridCell } from '../domain/village';
 import type { CaravanRepository } from './caravans';
+import { caravanMapMilliDays } from './step-caravans';
 import type { HouseRepository } from './houses';
 import { snapshotsOn, type WorldReportRepository } from './world-reports';
 import type { WorldDirectory } from './world-directory';
@@ -32,7 +41,18 @@ export interface DevWorldMap {
      */
     readonly tollCoins: number;
   }[];
-  readonly caravans: readonly { readonly key: string; readonly cell: GridCell | null }[];
+  /**
+   * Karavany s krokem pro plynulý pohyb: z středu mapy `from` (null – stojí, např. čeká u brodu
+   * nebo právě vjela branou) do středu `cell` – odjezd `departMilliDay`, příjezd `arriveMilliDay`
+   * (herní den × 1000 + tisíciny). Web polohu v čase interpoluje (`caravanPosition`).
+   */
+  readonly caravans: readonly {
+    readonly key: string;
+    readonly cell: GridCell | null;
+    readonly from: GridCell | null;
+    readonly departMilliDay: number;
+    readonly arriveMilliDay: number;
+  }[];
   /** Zprávy vybraného rodu (`houseId`, výchozí vlastní rod hráče); null – hráč rod nemá. */
   readonly knowledge: { readonly houseId: string; readonly reports: readonly CellReport[] } | null;
 }
@@ -70,6 +90,7 @@ export async function devWorldMap(
       if ((await deps.houses.byId(id))?.kind === 'npc') npcs.add(id);
     }),
   );
+  const mapBase = new Map(rows.map((r) => [`${r.cell.x},${r.cell.y}`, caravanMapMilliDays(r)]));
   const settlements = rows.map((row) => {
     const snap = snapshots.get(`${row.cell.x},${row.cell.y}`) ?? null;
     return {
@@ -90,10 +111,44 @@ export async function devWorldMap(
     ok: true,
     map: {
       settlements,
-      caravans: caravans.map((c) => ({
-        key: c.key,
-        cell: caravanPointCell(input.worldSeed, c.at),
-      })),
+      caravans: caravans.map((c) => {
+        const cell = caravanPointCell(input.worldSeed, c.at);
+        const prev = caravanPreviousCell(input.worldSeed, c.at);
+        // čeká u brodu: stojí před mapou s brodem
+        if (cell === null || c.waitUntil !== undefined) {
+          return {
+            key: c.key,
+            cell: c.waitUntil !== undefined ? (prev ?? cell) : cell,
+            from: null,
+            departMilliDay: c.milliDay,
+            arriveMilliDay: c.milliDay,
+          };
+        }
+        if (prev === null) {
+          return {
+            key: c.key,
+            cell,
+            from: null,
+            departMilliDay: c.milliDay,
+            arriveMilliDay: c.milliDay,
+          };
+        }
+        // `milliDay` je vjezd na `cell` = odchod z `prev`; pohyb jde od středu `prev` (půlka pobytu
+        // před odchodem) do středu `cell` (půlka pobytu po vjezdu). Pobyt na mapě podle sídla mapy
+        // (`caravanMapMilliDays`), bez faktů typický (`CARAVAN_MAP_MILLI_DAYS`) – zimní sníh
+        // (`mapMilliDaysAt`) a den ve vsi se zanedbají jen u příjezdu a odjezdu se zahrne.
+        const stay = (m: GridCell): number =>
+          mapBase.get(`${m.x},${m.y}`) ?? CARAVAN_MAP_MILLI_DAYS;
+        const exit = c.milliDay;
+        const enterPrev = mapEnterBefore(stay(prev), exit);
+        return {
+          key: c.key,
+          cell,
+          from: prev,
+          departMilliDay: Math.round((enterPrev + exit) / 2),
+          arriveMilliDay: Math.round(exit + mapMilliDaysAt(stay(cell), exit) / 2),
+        };
+      }),
       knowledge,
     },
   };

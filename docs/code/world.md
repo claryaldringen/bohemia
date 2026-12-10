@@ -1166,8 +1166,17 @@ bez `devMode` 404; odkaz „Mapa světa“ (`target="_blank"`) je ve Vývojářs
 - `application/dev-world-map.ts` – `devWorldMap(deps, { devMode, playerId, houseId?, worldSeed,
 today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `tollCoins`, jak ho znají
   kupci – `caravans.knownTolls()`, plán 2026-12-05-patrols – Úloha 4), karavany
-  (`caravanPointCell`), zprávy rodu (`worldReports.ofHouse`; výchozí vlastní rod). Bez `devMode`
+  (`caravanPointCell` + krok pohybu: `from` = `caravanPreviousCell`, null u brány a u karavany čekající
+  u brodu, ta stojí na předchozí mapě; `departMilliDay` = střed pobytu na `from` = (`mapEnterBefore` +
+  `milliDay`) / 2, `arriveMilliDay` = `milliDay` + `mapMilliDaysAt` / 2, pobyt na mapě =
+  `caravanMapMilliDays` řádku mapy, bez faktů `CARAVAN_MAP_MILLI_DAYS` – den ve vsi a sníh na mapě
+  `from` se nezapočítají), zprávy rodu (`worldReports.ofHouse`; výchozí vlastní rod). Bez `devMode`
   `WORLD_MAP_DEV_ONLY`. Odchylka od plánu (návrh Clauda): vstup nese `worldSeed` a `today`.
+- Pohyb karavan (Martin 10. 12. 2026: „Mohly by ty tečky karavan se po mapě skutečně sunout?“):
+  `apps/web/lib/caravan-position.ts` – `caravanPosition(karavana, nowMilliDay)` lineárně mezi středy
+  `from` a `cell`; `WorldMapSvg` (`useCaravanClock`) přepočítá herní čas (`milliDayAt`, hodiny
+  `currentWorld()` ze stránky) 10× za sekundu a při skryté záložce stojí, jednou za 15 s
+  `router.refresh()` načte karavanám další krok.
 - `apps/web/lib/world-map.ts` – `worldMapDrawing(seed)`: `bounds` = `WorldMask.outer`, hory
   (`mountains` – horská políčka po řádcích `[y, fromX, toX]`), průlomy (`outlets` –
   `worldDrainage(seed).outlets` se jménem řeky `riverNameAt`), obrys hranice (`border` –

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { caravanGatePoint, caravanPointCell, type CellReport } from '../../domain/world';
+import {
+  CARAVAN_MAP_MILLI_DAYS,
+  caravanGatePoint,
+  caravanPointCell,
+  mapEnterBefore,
+  mapMilliDaysAt,
+  type CaravanPoint,
+  type CellReport,
+} from '../../domain/world';
 import type { House } from '../houses';
 import type { DirectoryEntry } from '../world-directory';
 import { devWorldMap, WORLD_MAP_DEV_ONLY, type DevWorldMapDeps } from '../dev-world-map';
@@ -114,8 +122,45 @@ describe('devWorldMap', () => {
       today: 100,
     });
     if (!result.ok) throw new Error(result.reason);
-    expect(result.map.caravans).toEqual([{ key: 'c1', cell: caravanPointCell(SEED, point) }]);
+    expect(result.map.caravans).toMatchObject([{ key: 'c1', cell: caravanPointCell(SEED, point) }]);
     expect(result.map.caravans[0]?.cell).not.toBeNull();
+  });
+
+  it('karavana na stezce jede ze středu předchozí mapy do středu cílové', async () => {
+    const { deps, caravans } = setup();
+    const gate = caravanGatePoint(SEED, 0);
+    if (gate?.kind !== 'trail') throw new Error('bez brány');
+    const point: CaravanPoint = { ...gate, index: gate.index + (gate.forward ? 1 : -1) };
+    const milliDay = 100_000;
+    const row = {
+      key: 'c1',
+      fromGate: 0,
+      toGate: 1,
+      plan: { legs: [] } as never,
+      leg: 0,
+      at: point,
+      milliDay,
+    };
+    caravans.caravans.set('c1', row);
+    const input = { devMode: true, playerId: 'p1', worldSeed: SEED, today: 100 };
+    const result = await devWorldMap(deps, input);
+    if (!result.ok) throw new Error(result.reason);
+    const [c] = result.map.caravans;
+    expect(c?.from).toEqual(caravanPointCell(SEED, gate));
+    expect(c?.cell).toEqual(caravanPointCell(SEED, point));
+    const stay = CARAVAN_MAP_MILLI_DAYS;
+    expect(c?.departMilliDay).toBe(Math.round((mapEnterBefore(stay, milliDay) + milliDay) / 2));
+    expect(c?.arriveMilliDay).toBe(Math.round(milliDay + mapMilliDaysAt(stay, milliDay) / 2));
+    expect(c!.departMilliDay).toBeLessThan(milliDay);
+    expect(c!.arriveMilliDay).toBeGreaterThan(milliDay);
+    // čeká u brodu: stojí na předchozí mapě
+    caravans.caravans.set('c1', { ...row, waitUntil: 200 });
+    const waiting = await devWorldMap(deps, input);
+    if (!waiting.ok) throw new Error(waiting.reason);
+    expect(waiting.map.caravans[0]).toMatchObject({
+      from: null,
+      cell: caravanPointCell(SEED, gate),
+    });
   });
 
   it('znalost: vlastní rod, s houseId cizí, hráč bez rodu null', async () => {
