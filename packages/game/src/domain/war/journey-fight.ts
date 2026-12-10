@@ -535,7 +535,8 @@ export function openDoorFight(
 /**
  * Útočníci skupiny `p` do boje na mapě `cell`: živí nezranění lidé bez zajatců (nebojují – Úloha 4
  * plánu 2026-12-08-captives-forest-herds), kteří jsou ve stavu domovské vsi (`member` = id osoby), silou `fightStrength` (jezdec se svým koněm – `riderHorse`); šik po
- * hloučcích – pět v řadě po 2 m (`rankSpot` jako tažení).
+ * hloučcích – pět v řadě po 2 m (`rankSpot` jako tažení). Střelci Stráže (`guardAt`) stojí, kde je
+ * šik postavil (`standAt`).
  */
 export function attackersOf(
   s: JourneyState,
@@ -562,6 +563,7 @@ export function attackersOf(
     const { strength, line, bowSkill, armed } = fightStrength(own, person, s.day, horse);
     const k = rank.get(g.id) ?? 0;
     rank.set(g.id, k + 1);
+    const pos = rankSpot(field.grid, g.pos, k);
     out.push({
       member: person.id,
       group: p.id,
@@ -570,7 +572,9 @@ export function attackersOf(
       strength,
       ...(bowSkill !== undefined ? { bowSkill } : {}),
       health: m.health,
-      pos: rankSpot(field.grid, g.pos, k),
+      pos,
+      // Stráž: střelec hlídané místo neopustí (archery.md – Pravidla 3)
+      ...(line && p.guardAt !== undefined ? { standAt: { ...pos } } : {}),
       ...(armed ? { armed } : {}),
     });
   }

@@ -161,9 +161,7 @@ async function rounds(deps: StepCampaignsDeps): Promise<string[]> {
 }
 
 describe('vojsko proti hlídce – smyčka tažení', () => {
-  // ÚLOHA 4 PLÁNU LUK A ŠÍPY: s mezí střelce (Úloha 3) osamělý střelec stojí a nevystřelí, boj skončí
-  // ústupem místo vítězství; Útok k mezi (Úloha 4) test vrátí – odstranit `skip`.
-  it.skip('konec boje: ztráty jako záměr výpravy, přepadení v den boje; pád před smazáním schránky nic nezdvojí', async () => {
+  it('konec boje: ztráty jako záměr výpravy, přepadení v den boje; pád před smazáním schránky nic nezdvojí', async () => {
     const s = await setup();
     await launch(s);
     let crashed = false;

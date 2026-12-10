@@ -1522,7 +1522,10 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   skupina výpravy s `attack-all`, bez velitele; obránci `partyDefenders` nad hloučky cíle ze stavu
   jeho domovské vsi (`MissingData`) – v šiku kolem místa svého hloučku stejně jako útočníci
   (`rankSpot` na mřížce bojiště, `WAR.formation` – pět v řadě po 2 m; návrh Clauda 7. 12. 2026:
-  dřív stáli všichni v bodě hloučku a ve scéně se kreslili jako jedna postava). Nikdo k boji –
+  dřív stáli všichni v bodě hloučku a ve scéně se kreslili jako jedna postava). Střelci Stráže
+  (`guardAt`) dostanou `standAt` = své místo v šiku a kvůli cíli z něj neodejdou; střelci napadené
+  skupiny stojí v šiku jako obránci (`defenderPlan` – `bowHold`; war.md – Střelec a rozkaz,
+  archery.md – Pravidla 3). Nikdo k boji –
   `endAttack`. Boj výpravy s týmž cílem na téže mapě – skupina se přidá (bojovníci z `openBattle`
   bez obránců); jinak nový `JourneyFight`,
   `TickOut.attacks` (`{ defenderHouseId, day }` → `JourneyStep.attacks`) a cíli `engaged`

@@ -23,7 +23,7 @@ import type { Fortification, FortSegment } from '../village/fortification/types'
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import type { WallKind } from '../village/types';
 import type { GridGeometry } from '../village/placement/square-grid';
-import { archerMinChance, bowShot, poseOf, type TargetPose } from './aim';
+import { aimChance, archerMinChance, bowShot, poseOf, type TargetPose } from './aim';
 import { canShoot, dropArrow, gatherArrows, quiverOf } from './arrows';
 import type { GroupAssault, GroupOrder } from './campaign-types';
 import { defenderPlan, type Defender } from './defenders';
@@ -57,6 +57,7 @@ import {
 import { marchArea } from './march-search';
 import { lineClear } from './march-smooth';
 import {
+  aimsWell,
   attackerPlan,
   battleLeader,
   canAttack,
@@ -136,6 +137,11 @@ export interface Fighter {
   quiver?: number;
   /** Síla šípu lukaře `1 + luk ÷ 100`; chybí – střílí svou silou (muž rodu). */
   bowStrength?: number;
+  /**
+   * Místo od velitele, ze kterého střelec kvůli cíli neodejde (Stráž – archery.md, Pravidla 3);
+   * chybí – rozkaz skupiny (Útok jde k mezi), obránce stojí u domu nebo na stanovišti.
+   */
+  standAt?: Pos;
   mounted: boolean;
   /** Síla v boji (u útočníka × podíl síly po mrazu). */
   strength: number;
@@ -387,6 +393,8 @@ export interface BattleAttacker {
   bowStrength?: number;
   health: number;
   pos: Pos;
+  /** Místo Stráže, ze kterého střelec neodejde (`Fighter.standAt`); chybí – podle rozkazu skupiny. */
+  standAt?: Pos;
   /** Ozbrojený (`Fighter.armed`); chybí – neozbrojený. */
   armed?: true;
 }
@@ -509,6 +517,7 @@ export function openBattle(input: NewBattle): BattleState {
       ...(a.bowSkill !== undefined ? { bowSkill: a.bowSkill } : {}),
       ...(a.quiver !== undefined ? { quiver: a.quiver } : {}),
       ...(a.bowStrength !== undefined ? { bowStrength: a.bowStrength } : {}),
+      ...(a.standAt ? { standAt: { ...a.standAt } } : {}),
       mounted: a.mounted,
       strength: a.strength,
       health: a.health,
@@ -1723,9 +1732,13 @@ function fightStep(f: Fighter, w: TickWorld, ctx: PlanContext): void {
   const plan: FighterPlan =
     f.side === 'attack' && group ? attackerPlan(f, group, ctx) : defenderPlan(f, ctx, w.wall);
   f.aim = plan.target?.id ?? null;
-  if (plan.target) {
-    if (strikeKind(f, plan.target, w) === null)
-      approach(f, plan.target.pos, plan.target.id, w, plan.leash);
+  const t = plan.target;
+  const kind = t ? strikeKind(f, t, w) : null;
+  // střelec s `bowHold` na cíl nejde – stojí, nebo jde po rozkazu (`moveTo`); zblízka se nehne
+  // (archery.md – Pravidla 3); Útok jde k cíli, dokud šance nedosáhne meze
+  if (t && (!plan.bowHold || kind === 'melee')) {
+    if (kind === null || (kind === 'bow' && !plan.bowHold && !aimsWell(f, t, ctx)))
+      approach(f, t.pos, t.id, w, plan.leash);
     return;
   }
   if (plan.moveTo) {
@@ -1868,6 +1881,8 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
       : crests && crestAt(forts, p)
         ? crestSightM
         : undefined;
+  // šance střelců na cíl (`bowChance`) – mezipaměť taktu, počítá se jen na vyžádání plánu
+  const chances = new Map<string, number>();
   const ctx: PlanContext = {
     fighters: b.fighters,
     byId,
@@ -1879,6 +1894,19 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
         : (p, q) => inSight(field.grid, p, q),
     houses: (g) => houses.get(g) ?? [],
     reaches: (p, q) => reachable(p, q, w),
+    bowChance: (p, q) => {
+      const key = `${p.id}>${q.id}`;
+      let chance = chances.get(key);
+      if (chance === undefined) {
+        const strike = strikeOf(p, q, w);
+        chance =
+          strike?.kind === 'bow'
+            ? aimChance(p, q, b.fighters, (x) => poseOf(x, field, b, strike.across))
+            : 0;
+        chances.set(key, chance);
+      }
+      return chance;
+    },
   };
   // kdo se v taktu pohnul a kdo vystřelil – sbírání šípů (`gatherArrows`)
   const moved = new Set<string>();

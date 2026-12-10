@@ -131,12 +131,13 @@ const stored = async (journeys: InMemoryJourneys, id: string): Promise<JourneySt
   (await journeys.checkpoint(id))!.state;
 
 describe('stepJourneys – hořící střecha kostela', () => {
-  // ÚLOHA 4 PLÁNU LUK A ŠÍPY: po luku od 3 m (Úloha 2) se boj u kostela dorazí hned v kroku zapálení;
-  // Útok k mezi (Úloha 4) test vrátí – odstranit `skip`.
-  it.skip('zapálení pošle smoke-out, lidé vyjdou v taktu doručení a útok přejde na ně', async () => {
+  it('zapálení pošle smoke-out, lidé vyjdou v taktu doručení a útok přejde na ně', async () => {
     const s = await setup();
     let lit = -1;
-    for (let tick = LAUNCH + 1; tick <= LAUNCH + 400; tick += 4) {
+    // po taktu: muži Lhoty stojí u dveří a luk dostřelí na střechu až od 3 m (archery.md –
+    // Rozhodnutí 3), takže lidé vyjdou dveřmi mezi ně a neozbrojená žena se hned vzdá – boj se
+    // otevře a za takt skončí; po 4 taktech by otevřený boj test neviděl
+    for (let tick = LAUNCH + 1; tick <= LAUNCH + 400; tick++) {
       await stepJourneys(s.deps, { nowMs: msOfTick(tick, world) });
       const j1 = await stored(s.journeys, 'j1');
       if (lit < 0 && j1.churches?.[0]?.litDay !== undefined) lit = j1.tick;
@@ -161,5 +162,9 @@ describe('stepJourneys – hořící střecha kostela', () => {
     const fires = s.villages.inbox.events.filter((e) => e.body.kind === 'church-fire');
     expect(fires.map((e) => e.villageId)).toEqual(['knezice']);
     expect(s.villages.inbox.events.filter((e) => e.body.kind === 'church-plunder')).toEqual([]);
+    // o takt později: neozbrojená žena vyšla mezi ozbrojené muže u dveří a vzdala se (zajatá)
+    await stepJourneys(s.deps, { nowMs: msOfTick(j1.tick + 1, world) });
+    const after = s.journeys.intents.filter((i) => i.journeyId === 'j2').map((i) => i.body);
+    expect(after[2]).toMatchObject({ kind: 'army-losses', captured: [2], turnHome: true });
   });
 });

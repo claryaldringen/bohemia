@@ -7,6 +7,7 @@ import type { CampaignMap, CampaignState, CampaignWorld, IntentBody } from '../c
 import { MarchGridMemo } from '../march-grid';
 import { sendGroup } from '../movement';
 import { npcIntents } from '../npc-commander';
+import { WAR } from '../rules-war';
 import { land, palisade } from './battle-fixtures';
 import {
   campaign,
@@ -100,20 +101,21 @@ describe('NPC velitel – nájezd na bránící se ves', () => {
   const result = whole.villageEvents.find((e) => e.body.kind === 'raid-result')?.body;
 
   // násobek zrušen 8. 11. 2026 – síla obránců je jen součet sil (dřív × 1,5 u domu)
-  // ÚLOHA 4 PLÁNU LUK A ŠÍPY: po luku od 3 m (Úloha 2) střelec zatím nejde do zblízka a výsledek se obrátil;
-  // Útok k mezi (Úloha 4) test vrátí – odkomentovat `skip`.
-  it.skip('napadne slabší ves (síla nad 1,5 × obránci), vyhraje a vrátí se s kořistí', () => {
+  // Luk do 3 m a Útok jen k mezi (archery.md – Rozhodnutí 3, Pravidla 3; Martin 10. 12. 2026):
+  // velitel-jezdec s lukem už nejede do zblízka (dřív pod 20 m nestřílel a rozhodl boj silou 2),
+  // stojí ≈ 14 m od hloučku obránců a střílí od meze. Tři vesničané mezitím porazí jeho pěšího
+  // a skupina pěších dosáhne bodu zlomu – NPC velitel obrátí (`routed`) bez kořisti.
+  it('napadne slabší ves (síla nad 1,5 × obránci); velitel střílí od meze, pěší se zlomí a obrátí', () => {
     expect(whole.state.phase).toBe('done');
-    expect(whole.state.battle?.outcome).toBe('attackers');
+    expect(whole.state.battle?.outcome).toBe('withdrawn');
     expect(whole.state.battle?.plundered).toBeUndefined();
     if (result?.kind !== 'raid-result') throw new Error('chybí výsledek nájezdu');
-    // padlí, ranění a vzdaní (groups.md, řádek 43)
-    const r = result.result;
-    expect(
-      r.fallen.length + r.wounded.length + (r.captured?.length ?? 0) + r.led.length,
-    ).toBeGreaterThan(0);
-    expect(result.result.loot.grainKg).toBeGreaterThan(0);
-    expect(whole.state.returnReason).toBe('arrived');
+    expect(result.result.loot.grainKg).toBe(0);
+    expect(whole.state.returnReason).toBe('routed');
+    // velitel nebojoval zblízka – vystřelil z toulce
+    const leader = whole.state.battle!.fighters.find((f) => f.id === 'a:0');
+    expect(leader?.bow).toBe(true);
+    expect(leader?.quiver).toBeLessThan(WAR.archery.quiver);
   });
 
   it('po kouscích 1 / 7 / 100 taktů = vcelku', () => {
@@ -307,9 +309,7 @@ describe('NPC velitel – palisáda s ochozem (kryt pod palbou, bod zlomu jen v 
   const whole = stepCampaign(start, END, SET_OUT, fortWorld);
 
   // brána se prosekne, obránci dosáhnou bodu zlomu v útoku (chaos) a útočník vstoupí dovnitř
-  // ÚLOHA 4 PLÁNU LUK A ŠÍPY: po luku od 3 m (Úloha 2) střelec zatím nejde do zblízka a výsledek se obrátil;
-  // Útok k mezi (Úloha 4) test vrátí – odkomentovat `skip`.
-  it.skip('nájezd skončí dobytím útočiště – útočník uvnitř', () => {
+  it('nájezd skončí dobytím útočiště – útočník uvnitř', () => {
     const b = whole.state.battle;
     expect(b?.outcome).toBe('attackers');
     expect(b?.plundered).toBeUndefined();

@@ -727,6 +727,12 @@ describe('Stráž za války (groups.md, bod 20)', () => {
       villageId: 'brod',
     });
     expect(near.state.parties[0]!.patrol).toEqual(GUARD);
+    // střelci Stráže stojí, kde je šik postavil (archery.md – Pravidla 3), muži bez luku ne
+    const vs = villages({ lhota: village([1, 2, 3].map(knight)) });
+    const mixed = stepJourney(journey(), LAUNCH + 1, [guard], enemy(25, vs));
+    const men = mixed.state.fights![0]!.battle.fighters.filter((f) => f.side === 'attack');
+    expect(men.some((f) => f.line)).toBe(true);
+    for (const f of men) expect(f.standAt).toEqual(f.line ? f.home : undefined);
     expect(near.attacks).toEqual([{ defenderHouseId: 'h2', day: near.state.day }]);
     expect(near.notices.filter((n) => n.kind === 'party-attacked')).toHaveLength(1);
     const far = stepJourney(journey(), LAUNCH + 1, [guard], enemy(40));

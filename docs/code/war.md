@@ -700,7 +700,20 @@ minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true,
   strana, která drží bojiště (`attackers` útok, `defenders` a `withdrawn` obrana), doplní střelcům
   na nohou toulce v pořadí bojovníků ze šípů země a z toulců padlých; zbytek (`arrows`) a luky padlých
   obou stran (`bows`) jsou její kořist, mění `b` (padlým sebere luk). Zápalný šíp (`battle-fire.ts`)
-  a rozdání kořisti domů přijdou s Úlohou 5. Pohyb střelce podle rozkazu je Úloha 4.
+  a rozdání kořisti domů přijdou s Úlohou 5.
+- **Střelec a rozkaz** (archery.md – Pravidla 3; Úloha 4 plánu luk a šípy) – o pohybu střelce
+  rozhoduje velitel: plán bojovníka vrací `FighterPlan.bowHold` – střelec (`canShoot`) na cíl
+  nejde, stojí nebo jde po `moveTo`, zblízka bojuje jen s tím, kdo k němu dojde na 3 m
+  (`fightStep`). Bez `bowHold` (Útok – `attack-all`, řízený muž s `chosen`) jde k cíli, dokud
+  `aimsWell` (`orders.ts`) neřekne, že šance proti nepřátelům v kruhu (`PlanContext.bowChance` –
+  `aimChance` z `aim.ts`, mimo dostřel 0, mezipaměť taktu v `battleTick`) dosáhla meze
+  `archerMinChance(quiverOf(f))` (`meetsMin`); s ubývajícími šípy mez roste a popojde. `bowHold`
+  dávají: `follow-leader` (jde s velitelem, od meze střílí na toho, kdo útočí na velitele nebo na
+  něj), `hold-place` (na nepřítele u místa nejde), `attack-all` se `Fighter.standAt` (Stráž – místo,
+  kam ho velitel postavil; `BattleAttacker.standAt`, vyplní `attackersOf` v `journey-fight.ts`),
+  `controlledPlan` při obraně (Jdi – pod mezí jde dál k `goal`, nad mezí stojí a střílí) a každý
+  neřízený obránce (`defenderPlan` – u domu, v šiku, na stanovišti; z ochozu kvůli cíli neslézá).
+  Muž s prázdným toulcem dostane plán jako muž bez luku (`reachOf` a `hold-place` berou `canShoot`).
   `CampaignMember.bowSkill` nastavilo zrušené vyslání tažení;
   starší tažení ho nemají.
 - **Testy** – `__tests__/battle.test.ts` (příklad war.md 5 vs. 25 ran, u domu 5 ran po 2 s; bod

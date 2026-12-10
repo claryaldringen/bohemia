@@ -1,3 +1,5 @@
+import { archerMinChance, meetsMin } from './aim';
+import { canShoot, quiverOf } from './arrows';
 import type { BattleGroup, BattleState, Fighter } from './battle';
 import type { GroupAssault, GroupOrder } from './campaign-types';
 import type { RaidHost } from './raid-host';
@@ -8,6 +10,8 @@ import { WAR } from './rules-war';
 // „útočit na vše“, „držet místo“ (≈ 30 m). Ustoupit není rozkaz – ustoupí velitel a jeho muži s ním.
 // Rozkaz jde změnit před bitvou kterékoli skupině, v boji jen skupině na doslech velitele (30 m).
 // Tady je i plán útočníka podle rozkazu a hráčem řízeného muže; obránce plánuje `defenders.ts`.
+// O pohybu střelce rozhoduje velitel (archery.md – Pravidla 3; Martin 10. 12. 2026): kvůli cíli
+// sám nikam nejde (`bowHold`), blíž ho pošle jen Útok – a to jen dokud šance nedosáhne jeho meze.
 
 /** Rozkazy skupin v pořadí nabídky. */
 export const GROUP_ORDERS: readonly GroupOrder[] = ['follow-leader', 'attack-all', 'hold-place'];
@@ -28,6 +32,11 @@ export interface FighterPlan {
   target: Fighter | null;
   moveTo: Pos | null;
   leash: Leash | null;
+  /**
+   * Střelec na cíl nejde – stojí, nebo jde po `moveTo`; střílí od meze, zblízka jen s tím, kdo
+   * k němu dojde (archery.md – Pravidla 3). Chybí – k cíli jde (Útok: jen dokud šance < mez).
+   */
+  bowHold?: true;
 }
 
 /** Co plán vidí z bojiště – stav na začátku taktu. */
@@ -45,6 +54,11 @@ export interface PlanContext {
    * hradeb ano.
    */
   reaches?(f: Fighter, e: Fighter): boolean;
+  /**
+   * Šance střelce `f` na cíl `e` proti nepřátelům v kruhu (`aimChance`); mimo dostřel 0. Počítá se
+   * nejvýš jednou za takt a dvojici (`battle.ts`). Chybí – mez je vždy dosažená (střelec nepopojde).
+   */
+  bowChance?(f: Fighter, e: Fighter): number;
 }
 
 export function dist2(a: Pos, b: Pos): number {
@@ -61,9 +75,29 @@ export function inFight(f: Fighter): boolean {
   return f.state === 'fight' || f.state === 'breach' || f.state === 'climb';
 }
 
-/** Dosah muže – luk, nebo zblízka. */
+/** Dosah muže – luk (s aspoň jedním šípem), nebo zblízka. */
 export function reachOf(f: Fighter): number {
-  return f.bow ? WAR.combat.bowMaxM : WAR.combat.meleeM;
+  return canShoot(f) ? WAR.combat.bowMaxM : WAR.combat.meleeM;
+}
+
+/**
+ * Má střelec `f` na `e` šanci aspoň na svou mez (`archerMinChance` – archery.md, Pravidla 2)?
+ * Bez šípů ne; bez `bowChance` ano.
+ */
+export function aimsWell(f: Fighter, e: Fighter, ctx: PlanContext): boolean {
+  if (!canShoot(f)) return false;
+  if (!ctx.bowChance) return true;
+  return meetsMin(ctx.bowChance(f, e), archerMinChance(quiverOf(f)));
+}
+
+/** Je `e` od `f` na dosah zblízka? */
+function closeBy(f: Fighter, e: Fighter): boolean {
+  return dist2(f.pos, e.pos) <= WAR.combat.meleeM * WAR.combat.meleeM;
+}
+
+/** Plán střelce (má luk a šíp) s `bowHold`; muž bez šípů dostane plán beze změny. */
+function holdBow(f: Fighter, plan: FighterPlan): FighterPlan {
+  return canShoot(f) ? { ...plan, bowHold: true } : plan;
 }
 
 /** Nejbližší z kandidátů (při shodě dřívější v poli – pevné pořadí). */
@@ -185,8 +219,10 @@ export function setGroupAssault(
 }
 
 /**
- * Hráčem řízený muž (war.md – Boj: hráč živě řídí jen svého muže): napadne, koho určil, jinak jde,
- * kam ho poslal, a brání se tomu, kdo na něj útočí a je na dosah – sám nikoho nehoní.
+ * Hráčem řízený muž (war.md – Boj: hráč živě řídí jen svého muže): napadne, koho určil (Útok –
+ * střelec jde, dokud nemá šanci na mez), jinak jde, kam ho poslal, a brání se tomu, kdo na něj
+ * útočí a je na dosah – sám nikoho nehoní. Střelec s rozkazem Jdi na útočníka pod mezí nečeká a jde
+ * dál k cíli rozkazu (archery.md – Pravidla 3).
  */
 export function controlledPlan(f: Fighter, ctx: PlanContext): FighterPlan {
   const chosen = f.chosen === null ? undefined : ctx.byId.get(f.chosen);
@@ -196,15 +232,25 @@ export function controlledPlan(f: Fighter, ctx: PlanContext): FighterPlan {
     (e) => canAttack(f, e, false) && e.aim === f.id && dist2(f.pos, e.pos) <= reach * reach,
   );
   const threat = nearest(f.pos, threats);
-  if (threat) return { target: threat, moveTo: null, leash: null };
+  if (threat && f.goal && canShoot(f) && !closeBy(f, threat) && !aimsWell(f, threat, ctx)) {
+    return { target: null, moveTo: f.goal, leash: null, bowHold: true };
+  }
+  if (threat) return holdBow(f, { target: threat, moveTo: null, leash: null });
   return { target: null, moveTo: f.goal, leash: null };
 }
 
-/** „Útočit na vše“: nejbližší viditelný protivník i prchající; nikoho nevidí – projdou ves. */
+/**
+ * „Útočit na vše“: nejbližší viditelný protivník i prchající; nikoho nevidí – projdou ves. Střelec
+ * s místem od velitele (`standAt` – Stráž) z něj neodejde (archery.md – Pravidla 3).
+ */
 function attackAll(f: Fighter, ctx: PlanContext): FighterPlan {
   const foes = ctx.fighters.filter((e) => canAttack(f, e, true));
   const seen = foes.filter((e) => ctx.sees(f.pos, e.pos));
-  return { target: nearest(f.pos, seen.length > 0 ? seen : foes), moveTo: null, leash: null };
+  const target = nearest(f.pos, seen.length > 0 ? seen : foes);
+  if (f.standAt && canShoot(f)) {
+    return { target, moveTo: returnTo(f, f.standAt), leash: null, bowHold: true };
+  }
+  return { target, moveTo: null, leash: null };
 }
 
 /**
@@ -230,9 +276,13 @@ export function attackerPlan(f: Fighter, group: BattleGroup, ctx: PlanContext): 
           ctx.sees(f.pos, e.pos),
       );
       const threat = nearest(f.pos, threats);
-      if (threat) return { target: threat, moveTo: null, leash: null };
       const far = dist2(f.pos, guard.pos) > FOLLOW_M * FOLLOW_M;
-      return { target: null, moveTo: far ? { ...guard.pos } : null, leash: null };
+      const follow = far ? { ...guard.pos } : null;
+      // střelec jde s velitelem a od meze střílí na toho, kdo útočí na velitele nebo na něj
+      if (threat && canShoot(f))
+        return { target: threat, moveTo: follow, leash: null, bowHold: true };
+      if (threat) return { target: threat, moveTo: null, leash: null };
+      return { target: null, moveTo: follow, leash: null };
     }
     case 'hold-place': {
       // nepřítel u místa (na dosah zblízka od jeho okraje), lukem i kdo je na dostřel odsud – jen
@@ -246,12 +296,13 @@ export function attackerPlan(f: Fighter, group: BattleGroup, ctx: PlanContext): 
         (e) =>
           canAttack(f, e, false) &&
           ctx.sees(f.pos, e.pos) &&
-          (dist2(at, e.pos) <= zone * zone || (f.bow && dist2(f.pos, e.pos) <= bow)) &&
+          (dist2(at, e.pos) <= zone * zone || (canShoot(f) && dist2(f.pos, e.pos) <= bow)) &&
           (ctx.reaches?.(f, e) ?? true),
       );
       const leash: Leash = { at: [at], radiusM: hold };
       const foe = nearest(f.pos, foes);
-      if (foe) return { target: foe, moveTo: null, leash };
+      // střelec drží místo, kde stojí – na nepřítele u místa nejde, od meze na něj střílí
+      if (foe) return holdBow(f, { target: foe, moveTo: null, leash });
       const away = dist2(f.pos, at) > RETURN_M * RETURN_M;
       return { target: null, moveTo: away ? { ...at } : null, leash };
     }

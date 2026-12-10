@@ -3,6 +3,7 @@ import { villageHappiness } from '../village/people/happiness';
 import { ageYears, isAway, isInjured } from '../village/people/people';
 import { AGE } from '../village/rules';
 import type { Dwelling, Person, VillageState } from '../village/types';
+import { canShoot } from './arrows';
 import type { Fighter } from './battle';
 import type { Pos } from './march-grid';
 import {
@@ -201,6 +202,14 @@ export function defenderRoster(
  */
 export function defenderPlan(f: Fighter, ctx: PlanContext, wall?: WallWorld): FighterPlan {
   if (f.controlled) return controlledPlan(f, ctx);
+  const plan = stancePlan(f, ctx, wall);
+  // střelec stojí u domu, na stanovišti nebo v šiku a od meze střílí; na útočníka nejde, zblízka
+  // bojuje jen s tím, kdo k němu dojde (archery.md – Pravidla 3)
+  return canShoot(f) ? { ...plan, bowHold: true } : plan;
+}
+
+/** Plán obránce podle postoje – stanoviště na hradbě, jen u domu, skupina domů. */
+function stancePlan(f: Fighter, ctx: PlanContext, wall?: WallWorld): FighterPlan {
   if (f.post && wall) return wallDefenderPlan(f, ctx, wall);
   if (f.atHouseOnly) {
     const reach = WAR.combat.meleeM;

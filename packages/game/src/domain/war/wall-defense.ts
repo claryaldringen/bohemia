@@ -763,7 +763,8 @@ export function wallDefenderPlan(f: Fighter, ctx: PlanContext, w: WallWorld): Fi
   const foe = nearest(f.pos, inside);
   if (foe) {
     delete f.cover;
-    if (f.onWall && w.strike(f, foe) === null) delete f.onWall;
+    // střelec z ochozu kvůli cíli neslézá (archery.md – Pravidla 3)
+    if (f.onWall && w.strike(f, foe) === null && !canShoot(f)) delete f.onWall;
     return { target: foe, moveTo: null, leash: { at: [post], radiusM: WAR.houseGroupM } };
   }
   const close = closeFoe(f, ctx, w);

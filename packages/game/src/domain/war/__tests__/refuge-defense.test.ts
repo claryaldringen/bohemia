@@ -238,9 +238,13 @@ const bodiesOf = (
     .map((e) => e.body);
 
 describe('boj u hradiště s uprchlíky', () => {
-  // ÚLOHA 4 PLÁNU LUK A ŠÍPY: po luku od 3 m (Úloha 2) střelec zatím nejde do zblízka a výsledek se obrátil;
-  // Útok k mezi (Úloha 4) test vrátí – odkomentovat `skip`.
-  it.skip('(c) „bránit se“: muži uprchlíků bojují, padlí a ranění dojdou domů, padlí z hostů odejdou', () => {
+  // Luk a šípy (archery.md – Pravidla 2.3 a 3; Martin 10. 12. 2026): pěší muž rodu se skupinou
+  // „držet se velitele“ stojí u velitele (hráč u výpravy není a nic nerozkáže) a od meze střílí;
+  // Vlk s lukem (nováček) stojí u domu a na 22 m je pod mezí – čeká. Vesničan uprchlíků, který
+  // přišel zblízka, se vzdá a zůstane v hradišti. Než kdo padne, výprava bez hráče se po herním dni
+  // rozpadne (war.md – Velení: Rozpad) – dřív lukem pod 20 m nestřílel a šel zblízka, kde boj
+  // rozhodl silou.
+  it('(c) „bránit se“: muži uprchlíků bojují – vesničan se vzdá a zůstane, Vlk s lukem čeká u domu', () => {
     const whole = run('defend');
     expect(whole.state.phase).toBe('done');
     expect(whole.state.guards).toEqual([
@@ -258,30 +262,18 @@ describe('boj u hradiště s uprchlíky', () => {
       herdInside: herd(0, 0),
       herdOutside: herd(3, 1),
     });
-    // padlí, ranění a vzdaní (groups.md, řádek 43) – vzdaný muž uprchlíků, který není muž rodu,
-    // zůstane v hradišti (raid.ts – `raidResultOf`)
-    const villagers = new Set(
-      (whole.state.guards ?? []).filter((g) => g.villager).map((g) => g.id),
-    );
-    const down = fighters.filter(
-      (f) => f.state === 'down' || (f.surrendered === true && !villagers.has(f.ref)),
-    );
-    expect(down.length).toBeGreaterThan(0);
-    const [losses] = bodiesOf(whole, 'lhotka', 'guard-losses');
-    if (losses?.kind !== 'guard-losses') throw new Error('chybí ztráty uprchlíků');
-    expect(losses.fallen.length + losses.wounded.length + losses.captured.length).toBe(down.length);
-    if (losses.fallen.length > 0) {
-      const [leave] = bodiesOf(whole, 'knezice', 'guests-leave');
-      expect(leave).toMatchObject({ kind: 'guests-leave', away: 'refuge' });
-      // padlý uprchlík zemře doma bez pohřbu
-      const home = lhotka();
-      const day = whole.villageEvents.find((e) => e.body.kind === 'guard-losses')!.day;
-      const chronicle = applyInboxDay(home, day, [
-        { id: 'e1', villageId: 'lhotka', day, seq: 1, body: losses },
-      ]);
-      expect(chronicle.filter((e) => e.kind === 'death')).toHaveLength(losses.fallen.length);
-      for (const id of losses.fallen) expect(home.people.some((p) => p.id === id)).toBe(false);
-    }
+    const vlk = fighters.find((f) => f.ref === -1)!;
+    const villager = fighters.find((f) => f.ref === -2)!;
+    expect(villager.surrendered).toBe(true);
+    expect(villager.health).toBeLessThan(100);
+    // Vlk zasažený šípy stojí u domu a nevystřelil
+    expect(vlk.state).toBe('fight');
+    expect(vlk.health).toBeLessThan(100);
+    expect(vlk.quiver).toBeUndefined();
+    expect(vlk.pos).toEqual(vlk.home);
+    // vzdaný vesničan uprchlíků zůstane v hradišti – uprchlíci nemají ztráty ani nikdo neodejde
+    expect(bodiesOf(whole, 'lhotka', 'guard-losses')).toEqual([]);
+    expect(bodiesOf(whole, 'knezice', 'guests-leave')).toEqual([]);
     // napadená ves dostane jen své lidi
     const [raid] = bodiesOf(whole, 'knezice', 'raid-result');
     if (raid?.kind !== 'raid-result') throw new Error('chybí výsledek nájezdu');

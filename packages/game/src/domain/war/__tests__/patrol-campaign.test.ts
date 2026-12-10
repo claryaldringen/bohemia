@@ -130,9 +130,7 @@ describe('vojsko proti hlídce', () => {
     expect(r.journeyCommands).toEqual([]);
   });
 
-  // ÚLOHA 4 PLÁNU LUK A ŠÍPY: s mezí střelce (Úloha 3) osamělý střelec stojí a nevystřelí, boj skončí
-  // ústupem místo vítězství; Útok k mezi (Úloha 4) test vrátí – odstranit `skip`.
-  it.skip('po boji přeživší hlídky domů, padlí padlí; útok na rod hlídky', () => {
+  it('po boji přeživší hlídky domů, padlí padlí; útok na rod hlídky', () => {
     const r = run(onPatrol(), worldWith([point()]), 4000);
     expect(r.state.phase).toBe('done');
     expect(r.state.battle?.outcome).toBe('attackers');
