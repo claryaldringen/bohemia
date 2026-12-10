@@ -515,9 +515,34 @@ export function churchWorkAt(
 ): { kind: 'door' | 'ladder' | 'arrows'; at: Pos; roof: Pos } | null;
 ```
 
-- [ ] **Step 1: Testy** – pohled vrací kostel s počtem lidí uvnitř jen hráči výpravy; cizí hráč hloučky v kostele nevidí; `churchWorkAt` pro dveře, žebřík (fáze a nosič) a šípy; `SceneChurch.roofBurned` z `roofBurnedDay`; kronika „Nepřítel vyplenil kostel.“ a „Nepřítel zapálil kostel.“.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Rozkazy a pohled), commit `feat(game): pohled na útok na kostel a lidi v kostele`.
+- [x] **Step 1: Testy** – pohled vrací kostel s počtem lidí uvnitř jen hráči výpravy; cizí hráč hloučky v kostele nevidí; `churchWorkAt` pro dveře, žebřík (fáze a nosič) a šípy; `SceneChurch.roofBurned` z `roofBurnedDay`; kronika „Nepřítel vyplenil kostel.“ a „Nepřítel zapálil kostel.“.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Rozkazy a pohled), commit `feat(game): pohled na útok na kostel a lidi v kostele`.
+
+Hotovo (commit 8fe111d8c) – odchylky:
+
+- **`ChurchAttackWork`** (ne `ChurchWork` – to je druh práce na stavbě kostela) je unie podle druhu:
+  žebřík nese i `phase` (`fetch` / `make` – `at` okraj lesa, `carry` – `at` dveře, `up` – v den
+  zapálení nosič u dveří: žebřík u zdi a muž na střeše), šípy i `archers` (počet střelců jako
+  `arrowsAt`). Dveře jen hlouček se schopným mužem do `WAR.burn.reachM` od dveří, dokud nejsou
+  vyražené (pak boj u dveří).
+- **`JourneyChurch.at`** navíc – `lightChurch` zapíše mapu, dveře a střed lodi; po zapálení prázdného
+  kostela útok v témže taktu skončí (`endAttack`), takže pohled šípů a žebříku u zdi v den zapálení
+  čte místo ze záznamu (jako `JourneyBurn.at` u domu). Testy Úloh 4 a 7 s celým záznamem mají `at`.
+- **Pohled hráče** – `ExpeditionView.churches` (`ChurchShelterView` – mapa, ves, kostel, dveře prvního
+  hloučku, počet živých; ne `ChurchView` – tak se jmenuje vnitřní typ `church-renderer.ts`),
+  `PartyView.groups[].church` (ves a kostel) a `groups[].churchWork` v `expeditionViewsFor`
+  i `expeditionVisitorsOn` (hostitel vidí, jak mu vyrážejí dveře či střílejí na střechu). Hlouček
+  v kostele návštěvníci vynechávali už dřív (`inside`) – jen test.
+- **Navíc** – `journeyWrecks` vrací i `churches` (id a den zapálení, do dne po zapálení – hostitel
+  vidí hořící střechu dřív, než ves dostane `church-fire`; kreslení Úloha 12); web nekreslí vlastní
+  hlouček v kostele (`sceneJourneysOf` – jako les); `VillageChurch.roofBurned` pro panel (Úlohy 11
+  a 13); `churchRoofed` z `@bohemia/game`.
+- **Kronika** – texty „Nepřítel vyplenil kostel.“ a „Nepřítel zapálil kostel.“ už zapsala Úloha 3, tady
+  jen test (`village-view-chronicle-church.test.ts`); navíc nájezd vypíše v kořisti i víno a vosk
+  (`lootItems` – „vzato 10 l vína a 2 kg vosku“; dřív je vynechal).
+- `test:slow` se nepouštěl – změna je jen v pohledu a v záznamu zapálení výpravy (pravidla vsi,
+  krajina ani kostra světa beze změny); e2e až Úloha 14.
 
 ---
 
