@@ -553,9 +553,31 @@ Hotovo (commit 8fe111d8c) – odchylky:
 - Modify: `apps/web/lib/scene/journey-orders.ts` (kostel vyjmout z `VILLAGE_KINDS`: Útok na cizí kostel – zásah výš než koruna zdi části = `way: 'roof'`, jinak `door`; pravé tlačítko s výběrem na vlastní kostel = Vejít), `apps/web/components/game/hud/selection/church.tsx` (lidé uvnitř – ikona s číslem, Vyjít), server action Útoku a důvody u kurzoru
 - Test: `apps/web/lib/scene/__tests__/journey-orders.test.ts`, e2e v Úloze 14
 
-- [ ] **Step 1: Testy** – klik Útoku na střechu → `{ villageId, churchId, way: 'roof' }`, na zeď → `way: 'door'`; pravé tlačítko na vlastní kostel → `enter` s `{ kind: 'church' }`; cizí kostel pravým tlačítkem v míru nic.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS, `npm run test:e2e` (beze změny dosavadních).
-- [ ] **Step 5:** `docs/code/web-ui.md` (Útok v rozhraní – kostel), commit `feat(web): útok na kostel a lidé v kostele`.
+- [x] **Step 1: Testy** – klik Útoku na střechu → `{ villageId, churchId, way: 'roof' }`, na zeď → `way: 'door'`; pravé tlačítko na vlastní kostel → `enter` s `{ kind: 'church' }`; cizí kostel pravým tlačítkem v míru nic.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS, `npm run test:e2e` (beze změny dosavadních).
+- [x] **Step 5:** `docs/code/web-ui.md` (Útok v rozhraní – kostel), commit `feat(web): útok na kostel a lidé v kostele`.
+
+Hotovo (commit e09eeaa97) – odchylky:
+
+- **Střecha, nebo zeď** – ne výška zásahu výběru (kostel se vybírá kliknutím do půdorysu na zemi),
+  ale vlastní paprsek: `LandscapeScene.churchAt` → `churchAim` (nový `lib/scene/church-aim.ts`) –
+  části kostela jako svislé hranoly od země po hřeben (`roofRise` podle sklonu 45° v `church-mesh.ts`),
+  vstup paprsku nad korunou zdi části = `roof`, níž `door` (Cyrus–Beck – trefí i vodorovný paprsek,
+  ne jen po krocích výšky jako obydlí). Jen dostavěný kostel (i vyhořelý – zdi stojí).
+- **Kostel zůstává ve `VILLAGE_KINDS`** – kvůli staveništi (to je dál Útok na ves); dostavěný kostel
+  bere dřív `churchAttackTarget` (za mostem, před domem). Člověk, spřežení, vůz či obydlí pod
+  kurzorem (`BEFORE_CHURCH`) má před kostelem přednost – jako výběr.
+- **Vejít** jen na mapě vsi scény (na cizí mapě je kostel jako dosud – Jdi sem, za války Útok) a jen
+  s vlastními lidmi (samotní zajatci jdou jako dosud); vyhořelý kostel – „Kostel nestojí.“ u kurzoru,
+  staveniště – Jdi sem. Kurzor `CHURCH_CURSOR` – nová ikona `war/church-cursor.png` (rotunda
+  `build/kostel-rotunda.png` zmenšená na 32 px, `LICENSES.md`).
+- **Panel** – `SelectionDetails` church `inside` (z `PartyView.groups[].church` a `people[].group`),
+  ikona lidí `war/alarm-people.png` s počtem a Vyjít (`church-exit`); Vyjít z domu a z kostela je
+  jedno tlačítko `ExitButton` (přesunuté z `dwelling.tsx` do `selection/parts.tsx`). `send` hooku
+  bere vlastní výběr i s lidmi (`chosen.people` – Vyjít jde lidem v kostele, ne vybraným).
+- **Navíc** – lidé v kostele vybraní přes portrét vojvody mají jako v lese jen Vyjít
+  (`expeditionPersonState` – `inForest` i s `groups[].church`).
+- e2e: jen `expeditions.spec.ts` a `house-plunder.spec.ts` (beze změny); kostel e2e Úloha 14.
 
 ---
 
