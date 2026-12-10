@@ -330,7 +330,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   dílu a domů rodiny syna mimo dvorec = `sonPreview` v `useSelection` (`setSelection` cíle `dwellings`); `leave` i `leaveWithSon` = jeden tok
   `departFromVillage` (`dwellingIds` nebo `sonId`) → server action `leaveVillage` (`{ villageId, sonId, destination }`,
   `parseLeaveVillageInput`) → `leaveVillageForPlayer`; ves na cestě
-  ukáže řádek `JourneyBanner` a po příjezdu nabídne jen zemnici – `settleJourney`; pohled
+  ukáže řádek `JourneyBanner` a po příjezdu nabídne jen dvorec – `settleJourney` (s `yard`); pohled
   `lib/departure-view.ts`), `BuildGrid` (vpravo dole), `NoticeLines` (mizející řádky nahoře),
   `CursorReason` (jde s kurzorem při umisťování: u prošlého umístění **cena ikonami s čísly** –
   práce celkem v člověkodnech i s překážkami, u obydlí i s kácením, a ikona stromů s počtem
@@ -407,8 +407,12 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   Rozcestník nemá zkratku (`NO_HOTKEY`), Z, X a 1 vyberou druh rovnou (`startBuild` je převede na
   `dwelling` + druh). Nabídku dává `dwellingHubOption` (`village-view.ts`): cena a důvod zašednutí
   (srub do roku 800) jsou v `variants` každého druhu, ikona tlačítka je nejlepší druh, na který ves
-  má (srub, polozemnice, zemnice); při zakládání vsi je tlačítko rovnou zemnice
-  (`FOUNDING_DWELLING_OPTION`) a jeden klik spustí umisťování. Stavba,
+  má (srub, polozemnice, zemnice); při zakládání vsi (i po příjezdu osadníků) je
+  v mřížce jediné tlačítko **Dvorec vojvody** (`FOUNDING_MANOR_OPTION`, ikona `dvorec`, zkratka Z, cena
+  `MANOR_FOUNDING_COST` – 78 čd a 21 stromů, zemnice a plot dvora; položka katalogu `manor`,
+  `placement: 'manor'`, kontrola `checkManorPlacement`, cena u kurzoru `manorPlacementCost` –
+  práce zemnice a plotu, překážky obou políček a kácení všech 21 stromů najednou) a jeden klik spustí
+  umisťování (trade.md – Dvůr od prvního dne). Stavba,
   kterou nejde zahájit z jiného důvodu než surovin (druhá svatyně), má v `BuildOption.blocked`
   důvod – v popisku červeně. Panel výběru umí i posvátný dub, háj, modlu a svatyni (ikona,
   kolik přidávají štěstí, průběh stavby a duby ke kácení); u posvátného dubu i jeho stáří
@@ -417,6 +421,18 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   uschlý dub (`snag`) má portrét posvátné souše (`icons/build/sous.png`).
 
 - **Most v nabídce staveb** (bridges.md; plán Mosty, mýto a karavany – Úloha 16; Martin 5. 12. 2026): jeden rozcestník **Mosty** jako u obydlí a posvátných míst – `kind` `bridge-hub`, `placement: 'bridge-hub'`, `BRIDGE_VARIANTS`, `bridgeHubOption` ve `village-view.ts` (ikona tlačítka = kamenný most, je-li dostupný, jinak dřevěný). Druhy jsou dřevěný (`kind` `bridge`, ikona `most`, zkratka **8**, zašedlý do roku novinky `woodenBridge` – `build.bridge.blocked`) a kamenný (`stone-bridge`, ikona `most-kamenny`, zkratka **9**, `VillageView.stoneBridgeBlocked` – huť, lom); oba mají `hubOf: 'bridge-hub'`, zkratka vybere druh rovnou (`startBuild`), druh z rozcestníku spustí umisťování `bridge` / `stone-bridge`. **Neznámý most se neukazuje vůbec** (ani v rozcestníku, ani zkratkou 8 / 9): kamenný, dokud ves nezná novinku `stoneBridge` (`VillageView.stoneBridgeKnown`), dřevěný, dokud nezná `woodenBridge` (`build.bridge.blocked`); se známým jediným druhem rozcestník v nabídce není (`bridgeOptions` v `use-build-mode.ts`), druh je tlačítko sám, s žádným mosty chybí (`BuildGrid` ukáže druh rozcestníku, který rozcestník v `options` nemá) – klik i **8** umisťují rovnou. Po novince a chybí-li huť nebo lom, je kamenný druh zašedlý s důvodem. Umisťování `placement: 'bridge'` v `build-items.ts` (`bridgeItem`, `bridgePlacementCost` – dřevěný práce a klády podle délky jako molo, kamenný práce na metr). Cena není na tlačítku (závisí na délce), je u kurzoru; `useBuildMode` posílá potvrzení přes `sites.buildBridge` na server action `placeBridge` (ta kamenný most bez novinky dál odmítne). Umisťování `BridgePlacer` (scene-village.md – Most ve scéně).
+- **Umisťování dvorce při založení vsi** (`PlacementMode` `manor`, `PlacementController` ve
+  `village-placement.ts`): kurzor ukazuje políčko domu, vedle něj dvůr; světlá plocha s obrysem leží
+  přes obě políčka, uvnitř duch zemnice na místě domu (vchodem ke dvoru), přes dalekou hranu dvora
+  značka brány. [ a ] točí dvůr po čtyřech stranách (`manor-yard.ts` – `yardSideToward`,
+  `turnYardSide`, `manorPlotOnCell`; napřed strana ke kameře, strany jsou indexy do `YARD_SIDES`
+  jádra). Důvod, proč to nejde (svah, voda, obsazené políčko, brána), je u kurzoru z
+  `checkManorPlacement`. Potvrzení vrací `{ kind: 'manor', position, plot }`; `buildManor`
+  (`use-pending-sites.ts`) pošle `foundVillage({ name, dwelling, yard, lordName? })` nebo po
+  příjezdu osadníků `settleJourney({ villageId, dwelling, yard })`. Vstup `yard` je políčko
+  `{ x, y }` (`parseCell` ve `village-input.ts`); bez něj server vezme první volnou stranu
+  (`YARD_SIDES`). Stavba plotu po zemnici: `VillageManor.fence` (`{ done, cost }`, jen dokud stavba
+  `manor-fence` běží) – panel dvorce ukáže ikonu plotu s procenty a popiskem „Plot dvora“.
 - **Ovládání (jako 0 A.D., hraje se i na trackpadu):** výběr `village-picking.ts` (rámeček
   `selection-highlight.ts`, výběr víc obydlí `village-selection.ts` – `VillageTarget`
   `dwellings`), kamera `camera.ts` (čisté funkce `camera-input.ts`,

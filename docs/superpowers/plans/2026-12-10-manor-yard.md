@@ -233,10 +233,12 @@ Hotovo – odchylky: implementace `stewardArrival` přes `freeManorSite` + `foun
 - Modify: `apps/web/components/game/hud/ManorPanel.tsx` – postup plotu ikonou s procenty a `Tooltip` „Plot dvora“ (jen během stavby)
 - Test: `lib/__tests__/village-input.test.ts`, `lib/__tests__/build-items*.test.ts`, `lib/scene/__tests__/village-placement*.test.ts`, `components/game/hud/__tests__/BuildGrid.test.tsx`, `hud/__tests__/ManorPanel.test.tsx`
 
-- [ ] Test (selže): při zakládání je v mřížce jediné tlačítko „Dvorec vojvody“ s cenou 78 čd a 21 stromů; [ a ] točí dvůr po stranách; kurzor nad svahem ukáže důvod z kontroly; potvrzení pošle `dwelling` a `yard`; server action bez `yard` funguje (první volná strana); panel dvorce ukazuje postup plotu, dokud stavba běží.
-- [ ] Implementace.
-- [ ] Docs: `docs/code/web-ui.md` – katalog staveb (při zakládání vsi tlačítko Dvorec vojvody – `FOUNDING_MANOR_OPTION`), Ovládání (umisťování dvorce), server actions (`yard`).
-- [ ] Kontroly, e2e `village.spec.ts` (založení), commit `feat(web): zakládání vsi umístěním dvorce s dvorem`.
+- [x] Test (selže): při zakládání je v mřížce jediné tlačítko „Dvorec vojvody“ s cenou 78 čd a 21 stromů; [ a ] točí dvůr po stranách; kurzor nad svahem ukáže důvod z kontroly; potvrzení pošle `dwelling` a `yard`; server action bez `yard` funguje (první volná strana); panel dvorce ukazuje postup plotu, dokud stavba běží.
+- [x] Implementace.
+- [x] Docs: `docs/code/web-ui.md` – katalog staveb (při zakládání vsi tlačítko Dvorec vojvody – `FOUNDING_MANOR_OPTION`), Ovládání (umisťování dvorce), server actions (`yard`).
+- [x] Kontroly, e2e `village.spec.ts` (založení), commit `feat(web): zakládání vsi umístěním dvorce s dvorem`.
+
+Hotovo – odchylky: nová položka katalogu `manor` (WebBuildKind, `placement: 'manor'`) místo úpravy rozcestníku obydlí; zkratka Z při zakládání vsi vybere dvorec (`startBuild`). Cena u kurzoru je `manorPlacementCost` – dřevo zemnice i plotu (21 stromů) se plánuje jedním plánem (součet kácení je týž jako dva po sobě jdoucí plány serveru). Strana dvora a [ a ] jsou v čisté `lib/scene/manor-yard.ts` (testovatelné bez Babylonu; napřed strana ke kameře, [ a ] kolem dokola). Značka brány = úsek přes dalekou hranu dvora v ose vchodu (skutečnou polohu brány dá scéna v Úloze 8). `buildDwelling` už zakládání nezná (jen `buildManor`). `VillageManor.fence` počítá `manorView` ze stavby `manor-fence`. Změněné staré testy: `BuildGrid.test.tsx` (při zakládání jediné tlačítko Dvorec vojvody), e2e `village-helpers.ts` (`villageSpots` bere polohu domu z `manorPlotAt`, `found` potvrzuje `{ kind: 'manor' }` přes `confirmManor`/`MANOR_PLOTS`) a `village.spec.ts` (tlačítko „Dvorec vojvody“ místo „Zemnice“ při zakládání). Ostatní e2e specy používají `found`/`villageSpots` beze změny volání, ale volná místa pro další zemnice (`freeHomes`) dvůr neznají – ověří Úloha 9.
 
 ### Úloha 8: Scéna – zemnice ve dvoře a plot po ní
 

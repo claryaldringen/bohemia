@@ -343,6 +343,28 @@ describe('kupci a zbroj v pohledu na dvorec (markets.md – Rozhodnutí plánu 4
   });
 });
 
+describe('plot dvora ve dvorci (trade.md – Dvůr od prvního dne)', () => {
+  it('stavba plotu dvorce nese postup práce, bez stavby pole chybí', () => {
+    const s = village();
+    expect(manorView(s, DAY)!.fence).toBeUndefined();
+    s.constructions.push({
+      id: 77,
+      kind: 'manor-fence',
+      startedDay: DAY,
+      cost: 18,
+      done: 4.5,
+      dwellingType: null,
+      position: null,
+      dwellingId: s.manorId!,
+      fieldId: null,
+    } as VillageState['constructions'][number]);
+    expect(manorView(s, DAY)!.fence).toEqual({ done: 4.5, cost: 18 });
+    // plot cizího (jiného) obydlí dvorce se nezobrazí
+    s.constructions[s.constructions.length - 1]!.dwellingId = 900;
+    expect(manorView(s, DAY)!.fence).toBeUndefined();
+  });
+});
+
 describe('otroci ve dvorci (markets.md – Pravidla 7)', () => {
   it('ves se 3 otroky (1 pokřtěný) nese počty, bez otroků pole chybí', () => {
     const s = village();

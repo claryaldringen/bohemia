@@ -43,10 +43,14 @@ export interface PendingSites {
   placementScene: () => SceneVillage;
   placementVillage: () => ReturnType<typeof placementVillageFromScene>;
   /**
-   * Postaví obydlí – první zemnice ves založí (osadníci si ji postaví), další jsou stavby;
-   * polozemnice na pozemku (`plot`).
+   * Zahájí stavbu obydlí ve vsi; polozemnice na pozemku (`plot`). Ves zakládá `buildManor`.
    */
   buildDwelling: (type: BuildableDwellingType, position: Position, plot?: DwellingPlot) => void;
+  /**
+   * Založí ves dvorcem (trade.md – Dvůr od prvního dne): zemnice na místě domu a dvůr vedle něj;
+   * po příjezdu osadníků nová ves na cestě, jinak první ves hráče.
+   */
+  buildManor: (position: Position, plot: DwellingPlot) => void;
   buildWorkshop: (craft: Craft, position: Position, type?: DwellingType) => void;
   buildSacred: (type: SacredBuildingKind, position: Position) => void;
   buildThreshingFloor: (position: Position) => void;
@@ -106,6 +110,8 @@ export function usePendingSites({
     position: Position,
     plot?: DwellingPlot,
   ): void => {
+    const villageId = viewRef.current?.id;
+    if (!villageId) return;
     const entry: PendingSite = {
       kind: 'dwelling',
       id: -1 - pendingId.current++,
@@ -114,19 +120,32 @@ export function usePendingSites({
       ...(plot ? { plot: scenePlot(decoded, plot) } : {}),
     };
     setPendingList([...pendingRef.current, entry]);
+    void runBuildAction(() =>
+      placeDwelling({ villageId, type, position, ...(plot ? { plot } : {}) }),
+    ).finally(() => setPendingList(pendingRef.current.filter((d) => d.id !== entry.id)));
+  };
+
+  const buildManor = (position: Position, plot: DwellingPlot): void => {
+    // staveniště zemnice na pozemku dvorce hned zabírá obě políčka v kontrole umístění
+    const entry: PendingSite = {
+      kind: 'dwelling',
+      id: -1 - pendingId.current++,
+      type: 'zemnice',
+      position,
+      plot: scenePlot(decoded, plot),
+    };
+    setPendingList([...pendingRef.current, entry]);
     const villageId = viewRef.current?.id ?? null;
-    // lidé dorazili na novou mapu – první zemnice založí jejich ves (migration.md – fáze 4)
-    const arrived = viewRef.current?.journey?.arrived === true;
+    const yard = plot.yard;
     void runBuildAction(() =>
       villageId === null
         ? foundVillage({
             name: suggestVillageName(seed),
             dwelling: position,
+            ...(yard ? { yard } : {}),
             ...(founderNameRef.current !== null ? { lordName: founderNameRef.current } : {}),
           })
-        : arrived
-          ? settleJourney({ villageId, dwelling: position })
-          : placeDwelling({ villageId, type, position, ...(plot ? { plot } : {}) }),
+        : settleJourney({ villageId, dwelling: position, ...(yard ? { yard } : {}) }),
     ).finally(() => setPendingList(pendingRef.current.filter((d) => d.id !== entry.id)));
   };
 
@@ -216,6 +235,7 @@ export function usePendingSites({
     placementScene,
     placementVillage,
     buildDwelling,
+    buildManor,
     buildWorkshop,
     buildSacred,
     buildThreshingFloor,

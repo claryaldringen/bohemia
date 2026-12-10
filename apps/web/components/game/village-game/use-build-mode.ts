@@ -52,7 +52,7 @@ import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { wholeTarget, type VillageTarget } from '@/lib/scene/village-picking';
 import type { PlacementMode, PlacementResult } from '@/lib/scene/village-types';
 import {
-  FOUNDING_DWELLING_OPTION,
+  FOUNDING_MANOR_OPTION,
   dwellingHubOption,
   sacredHubOption,
   bridgeHubOption,
@@ -271,7 +271,7 @@ export function useBuildMode({
       ? {}
       : view.journey
         ? view.journey.arrived
-          ? { dwelling: FOUNDING_DWELLING_OPTION, zemnice: null }
+          ? { manor: FOUNDING_MANOR_OPTION }
           : {}
         : // opevnění nemá pevnou cenu – cena je u kurzoru podle délky obvodu; kostel bez ceny
           // předem, jen typ okruhu huti a důvod, proč nejde (churches.md – Stavba)
@@ -290,7 +290,7 @@ export function useBuildMode({
             ),
           )
     : villageError === null
-      ? { dwelling: FOUNDING_DWELLING_OPTION, zemnice: null }
+      ? { manor: FOUNDING_MANOR_OPTION }
       : {};
 
   /** Umisťování obydlí: zemnice půdorysem u kurzoru, polozemnice na pozemku (políčku). */
@@ -321,6 +321,8 @@ export function useBuildMode({
     let kind = requestedKind;
     let variant = requestedVariant;
     // dokud se nepojmenuje vojvoda, ves se nezakládá – ani zkratkou, ani klikem mimo panel jména
+    // při zakládání vsi je zemnice (zkratka Z) dvorec – hráč ji tam nestaví samostatně
+    if (kind === 'zemnice' && 'manor' in options) kind = 'manor';
     if (!scene || foundingName || !(kind in options)) return;
     // seniorát: stavět v cizí vsi rodu smí jen senior (zkratka nesmí obejít zašedlé tlačítko)
     if (rightDeniedReason(view?.rights, 'build') !== null) return;
@@ -550,6 +552,22 @@ export function useBuildMode({
         sites.buildDwelling(result.type, result.position, result.plot);
       }
     };
+    if (item.placement === 'manor') {
+      // založení vsi: dvorec – políčko domu a dvůr vedle něj, kontrola na serveru platí znovu
+      placement.start(
+        {
+          kind: 'manor',
+          check: (plot) =>
+            checkWithDesecration(placementScene(), (village) =>
+              item.check(decoded, village, plot, viewRef.current?.woodLogs ?? 0),
+            ),
+        },
+        (result) => {
+          if (result.kind === 'manor') sites.buildManor(result.position, result.plot);
+        },
+      );
+      return;
+    }
     if (item.placement === 'plot' || item.placement === 'footprint') {
       placement.start(dwellingMode(item.dwellingType), onDwelling);
       return;

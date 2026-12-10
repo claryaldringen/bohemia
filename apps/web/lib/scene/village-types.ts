@@ -121,6 +121,19 @@ export type PlacementMode =
       };
     }
   | {
+      /**
+       * Dvorec vojvody při založení vsi (trade.md – Dvůr od prvního dne): políčko domu pod kurzorem
+       * a dvůr vedle něj; [ a ] točí dvůr po stranách. Duch je zemnice na místě domu, světlá plocha
+       * a obrys leží přes obě políčka.
+       */
+      kind: 'manor';
+      /** Kontrola pozemku dvou políček, u prošlého i s cenou; poloha domu (null = neprošel). */
+      check(plot: DwellingPlot): PlacementCheck & {
+        cost?: PlacementCost | null;
+        position: Position | null;
+      };
+    }
+  | {
       kind: 'squares';
       /**
        * Kontrola čtverců v mřížce `grid` (fields.md – Natočené stavby; bez ní mřížka krajiny)
@@ -252,6 +265,7 @@ export type PlacementMode =
  */
 export type PlacementResult =
   | { kind: 'dwelling'; type: DwellingType; position: Position; plot?: DwellingPlot }
+  | { kind: 'manor'; position: Position; plot: DwellingPlot }
   | { kind: 'squares'; cells: TileCell[]; grid?: SquareGrid; variant?: string }
   | { kind: 'sacred'; type: SacredBuildingKind; position: Position }
   | { kind: 'fort-points'; points: [number, number][]; variant: string }

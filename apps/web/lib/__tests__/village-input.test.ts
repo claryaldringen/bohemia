@@ -93,6 +93,12 @@ describe('ověření vstupu server actions vsi', () => {
     expect(
       parseFoundVillageInput({ name: 'Libice', dwelling, lordName: 'x'.repeat(201) }),
     ).toBeNull();
+    // dvůr dvorce (trade.md – Dvůr od prvního dne): políčko `{ x, y }`; bez něj první volná strana
+    expect(
+      parseFoundVillageInput({ name: 'Libice', dwelling, yard: { x: 3, y: 4, extra: 1 } }),
+    ).toEqual({ name: 'Libice', dwelling, fieldCells: [], yard: { x: 3, y: 4 } });
+    expect(parseFoundVillageInput({ name: 'Libice', dwelling, yard: { x: 3 } })).toBeNull();
+    expect(parseFoundVillageInput({ name: 'Libice', dwelling, yard: 'x' })).toBeNull();
     expect(parseRenameVillageInput({ name: 'Lhota' })).toEqual({ name: 'Lhota' });
     expect(parseRenameVillageInput({ name: 'x'.repeat(201) })).toBeNull();
     expect(parseRenameVillageInput('Lhota')).toBeNull();
@@ -393,6 +399,11 @@ describe('vstupy odchodu do nové vsi (migration.md – fáze 3 a 4)', () => {
 
   it('založení vsi po příjezdu: poloha první zemnice', () => {
     expect(parseSettleJourneyInput({ dwelling })).toEqual({ dwelling });
+    expect(parseSettleJourneyInput({ dwelling, yard: { x: 3, y: 4 } })).toEqual({
+      dwelling,
+      yard: { x: 3, y: 4 },
+    });
+    expect(parseSettleJourneyInput({ dwelling, yard: { x: 3 } })).toBeNull();
     expect(parseSettleJourneyInput({ dwelling: { x: 1 } })).toBeNull();
     expect(parseSettleJourneyInput(null)).toBeNull();
   });

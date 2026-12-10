@@ -68,6 +68,7 @@ import {
   CRAFTS,
   workshopBuildCost,
   type Craft,
+  MANOR_FOUNDING_COST,
 } from '@bohemia/game';
 import { churchBuildChoices, churchesOf } from './church-view';
 import { formatGameDate } from './game-date';
@@ -511,13 +512,18 @@ export function craftHubOption(
 }
 
 /**
- * Rozcestník obydlí při zakládání vsi: nabízí se jen zemnice (první zemnici osídlí zakladatelé),
- * tlačítko je proto rovnou zemnice a jeden klik spustí umisťování.
+ * Nabídka při zakládání vsi (trade.md – Dvůr od prvního dne): jediné tlačítko Dvorec vojvody
+ * s cenou zemnice a plotu dvora – 78 člověkodnů a 21 stromů dřeva (zemnice 7, plot dvora 14).
+ * Osadníci ji zaplatí při založení, kácení a překážky přičte kurzor při umisťování.
  */
-export const FOUNDING_DWELLING_OPTION: BuildOption = {
-  ...dwellingHubOption({}),
+export const FOUNDING_MANOR_OPTION: BuildOption = {
+  laborManDays: MANOR_FOUNDING_COST.laborManDays,
+  perHa: false,
+  perSquare: false,
+  upfront: [{ resource: 'wood', amount: MANOR_FOUNDING_COST.upfront.wood ?? 0, missing: 0 }],
+  blocked: null,
   affordable: true,
-  look: { icon: 'zemnice', name: 'Zemnice' },
+  look: { icon: 'dvorec', name: 'Dvorec vojvody' },
 };
 
 /**

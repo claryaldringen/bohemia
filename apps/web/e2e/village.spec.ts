@@ -36,6 +36,7 @@ import {
   block,
   changeVillageState,
   changeVillageStateById,
+  confirmManor,
   confirmPlacement,
   craftVariant,
   dwellingVariant,
@@ -296,7 +297,7 @@ test('jména rodu – vojvoda před první zemnicí, syn bez jména čeká upozo
   await expect(panel).toBeVisible({ timeout: 30_000 });
   await expect(panel).toHaveAttribute('data-lord', 'true');
   await expect(
-    page.getByTestId('build-grid').getByRole('button', { name: 'Zemnice' }),
+    page.getByTestId('build-grid').getByRole('button', { name: 'Dvorec vojvody' }),
   ).toBeDisabled();
   const input = panel.getByTestId('line-name-input');
   const confirm = panel.getByTestId('line-name-confirm');
@@ -366,8 +367,8 @@ test('psaní jména vojvody nespouští zkratky hry a mimo pole nejde založit v
   const panel = page.getByTestId('line-name-panel');
   await expect(panel).toBeVisible({ timeout: 30_000 });
   const input = panel.getByTestId('line-name-input');
-  const zemnice = page.getByTestId('build-grid').getByRole('button', { name: 'Zemnice' });
-  // Písmeno zkratky (Z = zemnice), mezera, šipky i Ctrl + A zůstanou v poli.
+  const zemnice = page.getByTestId('build-grid').getByRole('button', { name: 'Dvorec vojvody' });
+  // Písmeno zkratky (Z = dvorec při zakládání vsi), mezera, šipky i Ctrl + A zůstanou v poli.
   await input.fill('');
   await input.press('KeyZ');
   await input.press('Space');
@@ -378,7 +379,7 @@ test('psaní jména vojvody nespouští zkratky hry a mimo pole nejde založit v
   await input.press('End');
   await expect(input).toHaveValue('z b');
   await expect(zemnice).toHaveAttribute('aria-pressed', 'false');
-  // Zkratka stavby po kliku mimo pole nezačne umisťovat zemnici, dokud vojvoda nemá jméno.
+  // Zkratka stavby po kliku mimo pole nezačne umisťovat dvorec, dokud vojvoda nemá jméno.
   await page.mouse.click(10, 300);
   await page.keyboard.press('z');
   await expect(zemnice).toHaveAttribute('aria-pressed', 'false');
@@ -896,7 +897,7 @@ test('když ves vymře, hra skončí obrazovkou porážky – Začít znovu dá 
   await expect(readyScene(page)).toBeVisible({ timeout: 60_000 });
   const grid = page.getByTestId('build-grid');
   await expect(grid.getByRole('button')).toHaveCount(1);
-  await expect(grid.getByRole('button', { name: 'Zemnice' })).toBeVisible();
+  await expect(grid.getByRole('button', { name: 'Dvorec vojvody' })).toBeVisible();
   await expect(page.getByTestId('village-name')).toHaveCount(0);
 
   const fresh = await seat(email);
@@ -1004,7 +1005,7 @@ test('nabídka hry (F10) zruší umisťování a Začít znovu se živou vsí po
   await expect(readyScene(page)).toBeVisible({ timeout: 60_000 });
   await expect(menu).toHaveCount(0);
   await expect(grid.getByRole('button')).toHaveCount(1);
-  await expect(grid.getByRole('button', { name: 'Zemnice' })).toBeVisible();
+  await expect(grid.getByRole('button', { name: 'Dvorec vojvody' })).toBeVisible();
   await expect(page.getByTestId('village-name')).toHaveCount(0);
   // nový rod je odříznutý nováček: nejdřív volba cesty, pak panel jména
   await page.getByTestId('newcomer-free').click({ timeout: 30_000 });
@@ -1303,8 +1304,8 @@ test('lidé odejdou na novou mapu – po cestě umístí první zemnici', async 
     east!.skeleton,
   );
   const first = villageSpots(land).dwelling;
-  await grid.getByRole('button', { name: 'Zemnice' }).click();
-  await confirmPlacement(page, { kind: 'dwelling', type: 'zemnice', position: first });
+  await grid.getByRole('button', { name: 'Dvorec vojvody' }).click();
+  await confirmManor(page, first);
   await expect
     .poll(async () => (await villageStateById(travelling.id)).journey, { timeout: 30_000 })
     .toBeUndefined();

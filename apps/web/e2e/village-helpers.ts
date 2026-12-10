@@ -13,6 +13,7 @@ import {
   dayIndexOf,
   getWorldState,
   checkPlotPlacement,
+  manorPlotAt,
   continuationsOf,
   directionBetween,
   edgeCrossing,
@@ -33,7 +34,6 @@ import {
   startTrail,
   surfaceAt,
   tileCenterWorld,
-  tileOfWorldPoint,
   trailEntriesOf,
   trailExitsOf,
   villageGate,
@@ -428,6 +428,12 @@ export function block(x: number, y: number, width: number, height: number): Tile
   return cells;
 }
 
+/**
+ * Pozemek dvorce (políčko domu a dvůr) k poloze domu z `villageSpots` – založení vsi ho potřebuje
+ * k potvrzení umístění (trade.md – Dvůr od prvního dne).
+ */
+export const MANOR_PLOTS = new WeakMap<Position, DwellingPlot>();
+
 /** Místa kolem bodu (x, z) po kružnicích – od nejbližšího. */
 export function* around(x: number, z: number, maxR: number): Generator<Position> {
   for (let r = 0; r <= maxR; r += 6) {
@@ -448,10 +454,14 @@ export function villageSpots(l: Landscape): {
   second: { position: Position; plot: DwellingPlot };
 } {
   const site = tileCenterWorld(l, l.villageSite.x, l.villageSite.y);
-  for (const dwelling of around(site.x, site.z, 240)) {
-    if (!checkDwellingPlacement(l, null, 'zemnice', dwelling).ok) continue;
-    const tile = tileOfWorldPoint(l, dwelling.x, dwelling.z);
-    if (!tile) continue;
+  for (const point of around(site.x, site.z, 240)) {
+    // dvorec od prvního dne (trade.md – Dvůr od prvního dne): zemnice stojí na středu políčka domu
+    // a dvůr zabírá sousední políčko
+    const manor = manorPlotAt(l, null, point);
+    if (!manor?.check.position) continue;
+    const dwelling = manor.check.position;
+    MANOR_PLOTS.set(dwelling, manor.plot);
+    const tile = manor.plot.cell;
     for (const [x, y] of [
       [tile.x + 1, tile.y - 1],
       [tile.x - 3, tile.y - 1],
@@ -460,7 +470,7 @@ export function villageSpots(l: Landscape): {
     ] as const) {
       const cells = block(x, y, 3, 2);
       const withHouse: PlacementVillage = {
-        dwellings: [{ type: 'zemnice', position: dwelling }],
+        dwellings: [{ type: 'zemnice', position: dwelling, plot: manor.plot }],
         constructions: [],
         parts: [],
       };
@@ -545,8 +555,15 @@ export async function nameLord(page: Page, name: string): Promise<void> {
   await expect(panel).toHaveCount(0);
 }
 
+/** Potvrdí umístění dvorce na místě domu `dwelling` (z `villageSpots`) – zakládá ves. */
+export async function confirmManor(page: Page, dwelling: Position): Promise<void> {
+  const plot = MANOR_PLOTS.get(dwelling);
+  if (!plot) throw new Error('Místo dvorce neznám – polohu domu dává villageSpots.');
+  await confirmPlacement(page, { kind: 'manor', position: dwelling, plot });
+}
+
 /**
- * Založí ves umístěním první zemnice z mřížky staveb – nejdřív pojmenuje vojvodu (`lordName`; null
+ * Založí ves umístěním dvorce z mřížky staveb – nejdřív pojmenuje vojvodu (`lordName`; null
  * – vojvoda už jméno má).
  */
 export async function found(
@@ -555,8 +572,8 @@ export async function found(
   lordName: string | null = 'Bořivoj',
 ): Promise<void> {
   if (lordName !== null) await nameLord(page, lordName);
-  await page.getByTestId('build-grid').getByRole('button', { name: 'Zemnice' }).click();
-  await confirmPlacement(page, { kind: 'dwelling', type: 'zemnice', position: dwelling });
+  await page.getByTestId('build-grid').getByRole('button', { name: 'Dvorec vojvody' }).click();
+  await confirmManor(page, dwelling);
   // ves zakládají 4 lidé – v den založení se ale může narodit dítě, proto aspoň 4
   const people = page.getByTestId('village-people');
   // založení vsi je server action + dopočet – pod zátěží stroje trvá déle než 30 s

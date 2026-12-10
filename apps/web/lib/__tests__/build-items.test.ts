@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   cemeteryPartsFromCells,
   checkDwellingPlacement,
+  checkManorPlacement,
   dwellingBuildLabor,
   fieldPartsFromCells,
+  manorFenceCost,
+  MANOR_FOUNDING_COST,
   sacredBuildLabor,
   workshopLaborManDays,
   workshopTrees,
@@ -23,6 +26,7 @@ import {
   buildItemForKey,
   buildVariantName,
   dwellingPlacementCost,
+  manorPlacementCost,
   penPlacementCost,
   WORKSHOP_VARIANTS,
   penVariantSpecies,
@@ -332,6 +336,51 @@ describe('cena u kurzoru', () => {
     const over = item.check(landscape, village, home, 7);
     expect(over.ok).toBe(false);
     expect(over.cost).toBeNull();
+  });
+
+  it('dvorec: práce zemnice, plotu a překážek obou políček, dřevo z hromady stromy nekácí', () => {
+    const item = buildItem('manor');
+    if (item.placement !== 'manor') throw new Error('Dvorec se umisťuje na dvou políčkách.');
+    const plot = { cell: { x: 24, y: 24 }, variant: 'center' as const, yard: { x: 24, y: 23 } };
+    const placed = checkManorPlacement(landscape, village, plot);
+    expect(placed.ok).toBe(true);
+    const ok = item.check(landscape, village, plot, 21);
+    expect(ok.ok).toBe(true);
+    expect(ok.position).toEqual(placed.position);
+    expect(ok.cost).toEqual({
+      laborManDays:
+        dwellingBuildLabor('zemnice') + manorFenceCost().laborManDays + placed.obstacleCost,
+      trees: 0,
+    });
+    // cena v nabídce počítá kácení sedmi stromů zemnice (2 čd za strom) a plot dvora
+    expect(MANOR_FOUNDING_COST.laborManDays).toBe(78);
+    // bez klád se stromy kácí – cena u kurzoru roste o práci kácení a ukáže počet stromů
+    const forest = packObstacles(
+      Array.from({ length: 60 }, (_, i): ObstaclePlacement => ({
+        id: i + 1,
+        kind: 'tree',
+        look: 'beech-1',
+        x: -200 + (i % 10) * 25,
+        z: -200 + Math.floor(i / 10) * 25,
+        rotation: 0,
+        scale: 1,
+      })),
+      SIZE,
+      15,
+    );
+    const felled = manorPlacementCost(landscape, village, placed.position!, placed, 0, forest);
+    expect(felled.trees).toBe(21);
+    expect(felled.laborManDays).toBeGreaterThan(ok.cost!.laborManDays);
+    // 14 klád na hromadě stačí na zemnici (7) a polovinu plotu – kácí se zbylých 7
+    expect(manorPlacementCost(landscape, village, placed.position!, placed, 14, forest).trees).toBe(
+      7,
+    );
+    // pozemek, který neprošel, je bez ceny a bez polohy; důvod dává kontrola místa dvorce
+    const bad = item.check(landscape, village, { ...plot, yard: { x: 30, y: 30 } }, 21);
+    expect(bad.ok).toBe(false);
+    expect(bad.cost).toBeNull();
+    expect(bad.position).toBeNull();
+    expect(bad.reason).toBeTruthy();
   });
 
   it('obydlí bez dost klád: skácí nejbližší dospělé stromy – kácení v ceně, stromy u ikony', () => {

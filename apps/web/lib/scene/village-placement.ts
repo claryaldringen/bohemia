@@ -13,6 +13,7 @@ import {
   dwellingFrame,
   dwellingShape,
   rotatedSquareCorners,
+  yardRotation,
   workshopFootprints,
   type DwellingPlot,
   type PlacementCheck,
@@ -27,6 +28,7 @@ import {
 import { setE2EHook } from '../e2e-hooks';
 import { withRoadCut } from './road-cut';
 import { nextPlotVariant, plotHouse, type PlotSquare } from './homestead-layout';
+import { manorPlotOnCell, turnYardSide, yardSideToward } from './manor-yard';
 import { sacredStakeLines } from './sacred-layout';
 import {
   decalGrid,
@@ -70,6 +72,8 @@ const WARN_COLOR = new Color3(0.98, 0.8, 0.16);
 /** Šířka žlutého pásu po ose cesty, kterou by stavba přerušila (m). */
 const ROAD_HINT_WIDTH_M = 1.4;
 const GHOST_VISIBILITY = 0.6;
+/** Polovina šířky značky brány dvora dvorce (m). */
+const GATE_HALF_M = 1.5;
 const FOOTPRINT_NAMES: Record<DwellingType | SacredBuildingKind, string> = {
   zemnice: 'Zemnice',
   polozemnice: 'Polozemnice',
@@ -101,7 +105,10 @@ export interface ActivePlacement {
  */
 type FootprintMode = Extract<
   PlacementMode,
-  { kind: 'dwelling' | 'plot' | 'sacred' | 'workshop' | 'threshing-floor' | 'pier' | 'quarry' }
+  {
+    kind:
+      'dwelling' | 'plot' | 'manor' | 'sacred' | 'workshop' | 'threshing-floor' | 'pier' | 'quarry';
+  }
 >;
 /** Model ducha: obydlí, dílna nebo milíř uhlíře, modla či svatyně. */
 export type GhostType = DwellingType | SacredBuildingKind | WorkshopModel | ShedModel | 'milir';
@@ -133,6 +140,8 @@ function footprintOf(
     const z = HUMNO.sizeM.z / 2;
     return { minX: -x, maxX: x, minZ: -z, maxZ: z };
   }
+  // dvorec: dům dvorce stojí na místě zemnice (trade.md – Dvůr od prvního dne)
+  if (mode.kind === 'manor') return footprintRect({ type: 'zemnice', position }, 0);
   const porch = mode.kind === 'workshop' ? WORKSHOP_PORCH_M[mode.craft] : 0;
   return footprintRect({ type: mode.type, position, ...(plot ? { plot } : {}) }, porch);
 }
@@ -193,6 +202,8 @@ export class PlacementController implements ActivePlacement {
   private screen: { x: number; y: number } | null = null;
   private rotation: number;
   private variant: PlotVariant = 'center';
+  /** Strana dvora dvorce – index do `YARD_SIDES`, napřed ke kameře. */
+  private yardSide = 0;
   /** Natočení pozemku (polozemnice) – začíná v osách krajiny jako dřív. */
   private plotRotation = 0;
   private downs = new Map<number, { x: number; y: number }>();
@@ -224,6 +235,7 @@ export class PlacementController implements ActivePlacement {
     };
     // Vchod ke kameře: kamera stojí ve směru (cos α, sin α) od cíle, vchod míří (sin r, cos r).
     this.rotation = Math.PI / 2 - context.cameraAlpha();
+    this.yardSide = yardSideToward(context.cameraAlpha());
     context.canvas.addEventListener('pointerdown', this.onPointerDown);
     context.canvas.addEventListener('pointerup', this.onPointerUp);
     window.addEventListener('keydown', this.onKeyDown);
@@ -300,7 +312,8 @@ export class PlacementController implements ActivePlacement {
     if (event.code === 'BracketLeft' || event.code === 'BracketRight') {
       event.preventDefault();
       const step = event.code === 'BracketRight' ? 1 : -1;
-      if (this.mode.kind === 'plot') this.plotRotation += step * ROTATE_STEP;
+      if (this.mode.kind === 'manor') this.yardSide = turnYardSide(this.yardSide, step);
+      else if (this.mode.kind === 'plot') this.plotRotation += step * ROTATE_STEP;
       else this.rotation += step * ROTATE_STEP;
       this.refresh();
     } else if (event.code === 'Tab' && this.mode.kind === 'plot') {
@@ -342,6 +355,13 @@ export class PlacementController implements ActivePlacement {
       if (!check.ok || !check.position) return null;
       return { kind: 'dwelling', type: mode.type, position: check.position, plot };
     }
+    if (mode.kind === 'manor') {
+      const plot = this.manorPlot(point);
+      if (!plot) return null;
+      const check = mode.check(plot);
+      if (!check.ok || !check.position) return null;
+      return { kind: 'manor', position: check.position, plot };
+    }
     const position = this.position(point);
     if (mode.kind === 'pier') {
       // natočení k vodě dopočítá kontrola (boats.md – Molo)
@@ -368,6 +388,12 @@ export class PlacementController implements ActivePlacement {
     return this.context.plotAt(point[0], point[1], normalizeAngle(this.plotRotation), this.variant);
   }
 
+  /** Pozemek dvorce: políčko pod bodem a dvůr na vybrané straně (null mimo krajinu). */
+  private manorPlot(point: Point): DwellingPlot | null {
+    const at = this.context.cellAt(point[0], point[1]);
+    return at ? manorPlotOnCell(at.cell, this.yardSide) : null;
+  }
+
   private position(point: Point): Position {
     return { x: point[0], z: point[1], rotation: normalizeAngle(this.rotation) };
   }
@@ -383,11 +409,14 @@ export class PlacementController implements ActivePlacement {
   private refreshDwelling(mode: FootprintMode): void {
     // humno zatím nemá model – duch je jen obrys půdorysu (model přinese scéna humna)
     const keys = mode.kind === 'workshop' ? workshopModelKeys(mode.craft, mode.type) : null;
+    // dvorec: duch je zemnice na místě domu (první dům dvorce)
     const ghostType: GhostType | null = keys
       ? keys.house
       : mode.kind === 'threshing-floor' || mode.kind === 'quarry' || mode.kind === 'pier'
         ? null
-        : mode.type;
+        : mode.kind === 'manor'
+          ? 'zemnice'
+          : mode.type;
     if (ghostType !== null) this.model ??= this.context.ghostModel(ghostType);
     if (mode.kind === 'workshop' && mode.craft === 'burner') {
       this.milir ??= this.context.ghostModel('milir');
@@ -413,8 +442,45 @@ export class PlacementController implements ActivePlacement {
             ? 'Molo'
             : mode.kind === 'quarry'
               ? 'Lom'
-              : FOOTPRINT_NAMES[mode.type];
-    if (mode.kind === 'plot') {
+              : mode.kind === 'manor'
+                ? 'Dvorec vojvody'
+                : FOOTPRINT_NAMES[mode.type];
+    if (mode.kind === 'manor') {
+      const at = this.context.cellAt(this.cursor[0], this.cursor[1]);
+      if (!at) {
+        this.model?.setEnabled(false);
+        this.handlers.onPreview?.(null);
+        return;
+      }
+      plot = manorPlotOnCell(at.cell, this.yardSide);
+      const manorCheck = mode.check(plot);
+      check = manorCheck;
+      position = manorCheck.position ?? {
+        x: at.x,
+        z: at.z,
+        rotation: yardRotation(plot.cell, plot.yard!),
+      };
+      // obě políčka (dům a dvůr) – světlejší plocha s obrysem každého
+      const [dx, dy] = [plot.yard!.x - plot.cell.x, plot.yard!.y - plot.cell.y];
+      const look = check.ok ? 'ok' : 'bad';
+      for (const [cx, cz] of [
+        [at.x, at.z],
+        [at.x + dx * at.size, at.z + dy * at.size],
+      ] as const) {
+        const half = at.size / 2;
+        const corners: Point[] = [
+          [cx - half, cz - half],
+          [cx + half, cz - half],
+          [cx + half, cz + half],
+          [cx - half, cz + half],
+        ];
+        this.addFill(corners, look, 0.18);
+        this.addStrip(stripSegments(corners, true, 0.2, 1), look);
+      }
+      // brána dvora: úsek přes dalekou hranu dvora v ose vchodu domu
+      const gate = (offset: number): Point => localToWorld(position, offset, at.size * 1.5);
+      this.addStrip(stripSegments([gate(-GATE_HALF_M), gate(GATE_HALF_M)], false, 0.5, 1), look);
+    } else if (mode.kind === 'plot') {
       const at = this.plotAt(this.cursor);
       if (!at) {
         this.model?.setEnabled(false);
@@ -497,7 +563,9 @@ export class PlacementController implements ActivePlacement {
       mode.kind !== 'quarry'
     ) {
       // duch má tvar varianty u kurzoru (population.md – Varianty rozměrů)
-      if (mode.kind !== 'sacred') {
+      if (mode.kind === 'manor') {
+        shapeGhost(this.model, dwellingFrame({ type: 'zemnice', position }));
+      } else if (mode.kind !== 'sacred') {
         shapeGhost(
           this.model,
           dwellingFrame({ type: mode.type, position, ...(plot ? { plot } : {}) }),
@@ -582,6 +650,8 @@ function plannedOf(
   plot: DwellingPlot | null,
 ): PlannedBuilding | null {
   switch (mode.kind) {
+    case 'manor':
+      return plot ? { kind: 'dwelling', type: 'dvorec', position, plot } : null;
     case 'plot':
       return plot ? { kind: 'dwelling', type: mode.type, position, plot } : null;
     case 'dwelling':

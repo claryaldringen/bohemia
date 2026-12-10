@@ -80,7 +80,7 @@ import {
 } from '@/lib/village-input';
 import { NOT_SIGNED_IN, INVALID_INPUT, playerId, villageAction } from './_shared';
 
-/** Založení první vsi: `{ name, dwelling: { x, z, rotation }, fieldCells?: { x, y }[] }`. */
+/** Založení první vsi: `{ name, dwelling: { x, z, rotation }, yard?: { x, y }, fieldCells?: { x, y }[] }` (`yard` = dvůr dvorce, bez něj první volná strana). */
 export async function foundVillage(input: unknown): Promise<VillageActionResult> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };

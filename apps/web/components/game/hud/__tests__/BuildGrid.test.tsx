@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILD_ITEMS, type BuildItem } from '@/lib/build-items';
 import { BuildGrid } from '../BuildGrid';
 import {
-  FOUNDING_DWELLING_OPTION,
+  FOUNDING_MANOR_OPTION,
   dwellingHubOption,
   isBuildAffordable,
   type BuildOption,
@@ -208,18 +208,27 @@ describe('BuildGrid – rozcestník obydlí', () => {
     expect(isBuildAffordable(dwellingHubOption(build), 'zemnice')).toBe(true);
   });
 
-  it('bez nabídky (zakládá se ves) rozcestník ukáže jen zemnici', () => {
+  it('při zakládání vsi je v mřížce jediné tlačítko Dvorec vojvody s cenou zemnice a plotu', () => {
     const html = renderToStaticMarkup(
       <BuildGrid
-        options={{ dwelling: FOUNDING_DWELLING_OPTION, zemnice: null }}
+        options={{ manor: FOUNDING_MANOR_OPTION }}
         active={null}
         disabled={false}
-        group="dwelling"
         onBuild={() => undefined}
       />,
     );
-    // hlavní tlačítko je rovnou zemnice (jediný druh)
-    expect(labels(html)).toEqual(['Zemnice', 'Zemnice']);
+    // žádný rozcestník obydlí, jen dvorec (ikona dvorce) se zkratkou Z
+    expect(labels(html)).toEqual(['Dvorec vojvody']);
+    expect(html).not.toContain('data-group');
+    expect(html).toContain('/icons/build/dvorec.png');
+    expect(html).toContain('aria-keyshortcuts="Z"');
+    // cena v popisku: 78 člověkodnů a 21 stromů (zemnice 7 + plot dvora 14)
+    expect(FOUNDING_MANOR_OPTION.laborManDays).toBe(78);
+    expect(FOUNDING_MANOR_OPTION.upfront).toEqual([{ resource: 'wood', amount: 21, missing: 0 }]);
+    expect(html).toContain('data-resource="wood"');
+    expect(html).toContain('21');
+    expect(html).toContain('78');
+    expect(button(html, 'Dvorec vojvody')).not.toContain('disabled');
   });
 });
 

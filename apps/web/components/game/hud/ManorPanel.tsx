@@ -191,6 +191,16 @@ function MerchantsStat({ market }: { market: VillageManor['market'] }): ReactEle
   );
 }
 
+/** Plot dvora během stavby – ikona plotu s postupem práce v procentech (trade.md – Dvůr od prvního dne). */
+function FenceStat({ fence }: { fence: { done: number; cost: number } }): ReactElement {
+  const percent = fence.cost > 0 ? Math.min(100, Math.floor((fence.done / fence.cost) * 100)) : 0;
+  return (
+    <Stat icon="fort-fence" name="Plot dvora" testId="manor-fence">
+      {percent} %
+    </Stat>
+  );
+}
+
 /** Otroci vsi – ikona s počtem, v popisku pokřtění (prodat je nejde; markets.md – Pravidla 7). */
 function SlavesStat({ slaves }: { slaves: { all: number; baptized: number } }): ReactElement {
   const { all, baptized } = slaves;
@@ -312,6 +322,7 @@ export function ManorUpgrades({
           />
         </button>
       </Tooltip>
+      {manor.fence && <FenceStat fence={manor.fence} />}
       <MerchantsStat market={manor.market} />
       {manor.slaves && <SlavesStat slaves={manor.slaves} />}
       {manor.prisoners && onDecidePrisoner && (

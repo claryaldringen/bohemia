@@ -599,7 +599,13 @@ export async function skipTimeForPlayerView(
 /** Založení první vsi na sídelním sídle hráče (první zemnice). */
 export async function foundVillageForPlayer(
   playerId: string,
-  input: { name: string; dwelling: Position; fieldCells?: TileCell[]; lordName?: string },
+  input: {
+    name: string;
+    dwelling: Position;
+    fieldCells?: TileCell[];
+    yard?: TileCell;
+    lordName?: string;
+  },
 ): Promise<VillageActionResult> {
   // den se načte až uvnitř zámku – akce za skokem v čase dostane den po skoku
   const inside = await exclusivePlayer(getPlayerLock(), playerId, async () => {
@@ -1613,7 +1619,7 @@ export async function choosePlayerDepartureForPlayer(
 export async function settleJourneyForPlayer(
   playerId: string,
   villageId: string,
-  input: { dwelling: Position },
+  input: { dwelling: Position; yard?: TileCell },
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'settleJourney', (ctx) =>
     settleJourney(gameDeps(), {
@@ -1621,6 +1627,7 @@ export async function settleJourneyForPlayer(
       villageId,
       today: ctx.day,
       dwelling: input.dwelling,
+      ...(input.yard ? { yard: input.yard } : {}),
     }),
   );
 }

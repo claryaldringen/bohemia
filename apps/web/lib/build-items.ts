@@ -22,6 +22,7 @@ import {
   PLOT_TYPES,
   cemeteryPartsFromCells,
   checkDwellingPlacement,
+  checkManorPlacement,
   checkPlotPlacement,
   checkSacredBuildingPlacement,
   checkPierPlacement,
@@ -36,6 +37,8 @@ import {
   checkThreshingFloorPlacement,
   checkWorkshopPlacement,
   dwellingLaborManDays,
+  manorFenceCost,
+  MANOR_FOUNDING_COST,
   workshopLaborManDays,
   workshopTrees,
   fieldPartsFromCells,
@@ -156,6 +159,7 @@ export type WebBuildKind =
   | BuildKind
   | 'fortification'
   | 'dwelling'
+  | 'manor'
   | 'sacred-hub'
   | 'bridge-hub'
   | 'craft-hub'
@@ -201,6 +205,19 @@ export type BuildItem =
       placement: 'plot';
       /** Model ducha domu. */
       dwellingType: BuildableDwellingType;
+      check(
+        landscape: Landscape,
+        village: PlacementVillage,
+        plot: DwellingPlot,
+        woodLogs: number,
+      ): PlotCheck;
+    })
+  | (BuildItemBase & {
+      /**
+       * Dvorec vojvody při založení vsi (trade.md – Dvůr od prvního dne): pozemek dvou políček –
+       * dům a dvůr vedle něj; `position` prošlého umístění je poloha domu (stojí tam zemnice).
+       */
+      placement: 'manor';
       check(
         landscape: Landscape,
         village: PlacementVillage,
@@ -1166,7 +1183,63 @@ export const CRAFT_VARIANTS: readonly SquaresVariant[] = CRAFT_ITEMS.map((item) 
   name: item.name,
 }));
 
+/**
+ * Cena dvorce u kurzoru při založení (trade.md – Dvůr od prvního dne): práce zemnice a plotu dvora,
+ * překážky obou políček a kácení. Dřevo zemnice i plotu (21 stromů) se plánuje najednou – nejdřív
+ * klády z hromady (i ze stromů vyklízených políček), zbytek nejbližší dospělé stromy; úhrnná cena
+ * kácení je tak táž jako při dvou po sobě jdoucích plánech na serveru (`firstFieldAndWood`).
+ */
+export function manorPlacementCost(
+  landscape: Landscape,
+  village: PlacementVillage,
+  position: Position,
+  check: Pick<DwellingPlacementCheck, 'obstacleCost' | 'obstacleIds' | 'clearedTrees'>,
+  woodLogs: number,
+  obstacles: ObstacleLayer = obstaclesOf(landscape),
+): PlacementCost {
+  const plan = planDwellingWoodFrom(
+    'zemnice',
+    position,
+    {
+      logs: woodLogs,
+      changes: () => village.obstacleChanges ?? NO_OBSTACLE_CHANGES,
+      claimed: () => new Set(village.reservedTrees ?? []),
+    },
+    {
+      obstacles,
+      clearedTrees: check.clearedTrees,
+      clearedIds: check.obstacleIds,
+      trees: MANOR_FOUNDING_COST.upfront.wood ?? 0,
+      walk: placementWalk(landscape, village),
+    },
+  );
+  return {
+    laborManDays:
+      dwellingLaborManDays('zemnice', check.obstacleCost, plan) + manorFenceCost().laborManDays,
+    trees: plan.fell.length,
+  };
+}
+
 export const BUILD_ITEMS: readonly BuildItem[] = [
+  {
+    kind: 'manor',
+    name: 'Dvorec vojvody',
+    icon: 'dvorec',
+    // zkratka Z patří zemnici – při zakládání vsi ji použije dvorec (`startBuild`)
+    hotkey: NO_HOTKEY,
+    hotkeyLabel: 'Z',
+    placement: 'manor',
+    check: (landscape, village, plot, woodLogs) => {
+      const check = checkManorPlacement(landscape, village, plot);
+      return {
+        ...check,
+        cost:
+          check.ok && check.position
+            ? manorPlacementCost(landscape, village, check.position, check, woodLogs)
+            : null,
+      };
+    },
+  },
   {
     kind: 'dwelling',
     name: 'Obydlí',

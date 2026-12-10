@@ -82,6 +82,11 @@ export interface VillageManor {
    * nových – cena, délka, důvod) pošle server až na vyžádání panelu (`panelOptionsOf`).
    */
   dwellingId: number;
+  /**
+   * Plot dvora, dokud se staví (trade.md – Dvůr od prvního dne): odpracované a celkové člověkodny;
+   * po dostavění chybí.
+   */
+  fence?: { done: number; cost: number };
   /** Otroci vsi a z nich pokřtění (markets.md – Pravidla 7); bez otroků chybí. */
   slaves?: { all: number; baptized: number };
   /** Obyvatelé dvorce od nejstaršího (lord.md – Co hráč vidí). */
@@ -229,8 +234,12 @@ export function manorView(
 ): VillageManor | null {
   const manor = villageManor(state);
   if (!manor || state.extinctDay !== undefined) return null;
+  const fence = state.constructions.find(
+    (c) => c.kind === 'manor-fence' && c.dwellingId === manor.id,
+  );
   return {
     dwellingId: manor.id,
+    ...(fence ? { fence: { done: fence.done, cost: fence.cost } } : {}),
     ...(state.prisoners?.length
       ? {
           prisoners: state.prisoners.map((p) => ({

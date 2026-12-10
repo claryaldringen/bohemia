@@ -34,6 +34,7 @@ function checkResult(mode: PlacementMode, result: PlacementResult): PlacementChe
   if (mode.kind === 'plot' && result.kind === 'dwelling' && result.type === mode.type) {
     return result.plot ? mode.check(result.plot) : { ok: false, reason: 'Chybí pozemek.' };
   }
+  if (mode.kind === 'manor' && result.kind === 'manor') return mode.check(result.plot);
   if (mode.kind === 'squares' && result.kind === 'squares') return mode.preview(result.cells).check;
   if (mode.kind === 'fort-points' && result.kind === 'fort-points') {
     return mode.preview(result.points).check;

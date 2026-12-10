@@ -88,6 +88,13 @@ export function parseCells(value: unknown): TileCell[] | null {
   return cells;
 }
 
+/** Políčko `{ x, y }` s konečnými čísly (přebytečné klíče zahodí), jinak null. */
+export function parseCell(value: unknown): TileCell | null {
+  if (!isRecord(value)) return null;
+  const { x, y } = value;
+  return isFiniteNumber(x) && isFiniteNumber(y) ? { x, y } : null;
+}
+
 export function parseName(value: unknown): string | null {
   return typeof value === 'string' && value.length <= MAX_RAW_NAME_LENGTH ? value : null;
 }
@@ -96,18 +103,28 @@ export function parseName(value: unknown): string | null {
  * Vstup založení vsi `{ name, dwelling, fieldCells?, lordName? }` (bez čtverců = bez pole, bez
  * `lordName` vojvoda na jméno čeká – lord.md, Zakladatelé), jinak null.
  */
-export function parseFoundVillageInput(
-  value: unknown,
-): { name: string; dwelling: Position; fieldCells: TileCell[]; lordName?: string } | null {
+export function parseFoundVillageInput(value: unknown): {
+  name: string;
+  dwelling: Position;
+  fieldCells: TileCell[];
+  yard?: TileCell;
+  lordName?: string;
+} | null {
   if (!isRecord(value)) return null;
   const name = parseName(value.name);
   const dwelling = parsePosition(value.dwelling);
   const fieldCells = value.fieldCells === undefined ? [] : parseCells(value.fieldCells);
   const lordName = value.lordName === undefined ? undefined : parseName(value.lordName);
+  const yard = value.yard === undefined ? undefined : parseCell(value.yard);
   if (name === null || dwelling === null || fieldCells === null || lordName === null) return null;
-  return lordName === undefined
-    ? { name, dwelling, fieldCells }
-    : { name, dwelling, fieldCells, lordName };
+  if (yard === null) return null;
+  return {
+    name,
+    dwelling,
+    fieldCells,
+    ...(yard ? { yard } : {}),
+    ...(lordName === undefined ? {} : { lordName }),
+  };
 }
 
 /** Vstup přejmenování vsi `{ name }`, jinak null. */
@@ -810,11 +827,18 @@ export function parseChoosePlayerDepartureInput(
   return sonName === null ? null : { direction, sonName };
 }
 
-/** Vstup založení vsi po příjezdu na novou mapu `{ dwelling: { x, z, rotation } }`, jinak null. */
-export function parseSettleJourneyInput(value: unknown): { dwelling: Position } | null {
+/**
+ * Vstup založení vsi po příjezdu na novou mapu `{ dwelling: { x, z, rotation }, yard?: { x, y } }`
+ * (bez dvora první volná strana), jinak null.
+ */
+export function parseSettleJourneyInput(
+  value: unknown,
+): { dwelling: Position; yard?: TileCell } | null {
   if (!isRecord(value)) return null;
   const dwelling = parsePosition(value.dwelling);
-  return dwelling ? { dwelling } : null;
+  const yard = value.yard === undefined ? undefined : parseCell(value.yard);
+  if (!dwelling || yard === null) return null;
+  return yard ? { dwelling, yard } : { dwelling };
 }
 
 /** Nejdelší klíč sítě chůze v dotazu (otisk mapy chůze a povodně má pár desítek znaků). */

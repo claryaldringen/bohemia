@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DIRECTIONS, type TrailOption } from '@bohemia/game';
-import type { ManorMember } from '@/lib/manor-view';
+import type { ManorMember, VillageManor } from '@/lib/manor-view';
 import { ManorUpgrades, TrailCompass } from '../ManorPanel';
 import { DwellingResidents } from '../selection/dwelling';
 
@@ -147,6 +147,38 @@ describe('vylepšení vsi ve dvorci', () => {
     );
     expect(button(html, 'manor-market')).not.toContain('disabled=""');
     expect(html).toContain('/icons/build/obchod.png');
+  });
+});
+
+describe('plot dvora během stavby (trade.md – Dvůr od prvního dne)', () => {
+  const manor: VillageManor = {
+    dwellingId: 1,
+    market: {
+      stock: {},
+      homeCarts: [],
+      oxenHome: 0,
+      adults: 0,
+      day: 0,
+      trips: [],
+      merchantsDay: null,
+      coinGrams: 2.4,
+      arms: [],
+      merchantsArrived: null,
+      slaveSale: null,
+    },
+    huntDenied: null,
+  };
+
+  it('ikona plotu s procenty a popiskem Plot dvora, jen dokud stavba běží', () => {
+    const building = renderToStaticMarkup(
+      <ManorUpgrades manor={{ ...manor, fence: { done: 4.5, cost: 18 } }} />,
+    );
+    expect(building).toContain('data-testid="manor-fence"');
+    expect(building).toContain('/icons/resources/fort-fence.png');
+    expect(building).toContain('25 %');
+    expect(building).toContain('Plot dvora');
+    const done = renderToStaticMarkup(<ManorUpgrades manor={manor} />);
+    expect(done).not.toContain('manor-fence');
   });
 });
 
