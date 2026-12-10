@@ -674,6 +674,13 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   hradbou), zapálí muži rodu **zápalnými šípy** – shoří i se zásobami. Nalezené zapečetěné jámy
   zatím jako dřív (do nosnosti na konci boje). Podrobnosti: [skupiny](groups.md) – Útok na dům –
   rozhodnutí plánu (návrh Clauda).
+- **Svíčky a víno z kostela** (Martin 8. 12. 2026: „Ano“ k návrhu Clauda – [skupiny](groups.md),
+  řádek 56: svíčky a víno na přijímání shoří se střechou, neodnesou-li je útočníci předtím jako
+  kořist) – Útok na kostel
+  je nájezd na jeho ves; po vyhraném boji muži odnesou z kostela naráz svíčky a víno, které v něm
+  jsou (díl vosku a vína vsi podle spotřeby kostela – [kostely](churches.md), Kostel ve válce),
+  stejně jako zásoby domu: každý 25 kg u sebe, zbytek na vozy s místem, co nepoberou, shoří se
+  střechou. **Vosk váží v nosnosti**, cestou se nejí a doma přibude k vosku vsi (návrh Clauda, 10. 12. 2026 – [skupiny](groups.md), Útok na kostel – rozhodnutí plánu).
 - **Nehlídaný dobytek a koně** mimo útočiště opevnění – stádo zpomalí návrat na polovinu
   (18. 10.). Zásoby, dobytek a jámy v útočišti, které útočník nedobyl, zůstanou obráncům
   ([fortifications.md](fortifications.md) – Útočiště). Mimo ves je dobytek po kusech a jde za
@@ -684,7 +691,8 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   (Vzdaní, zajetí a výkupné).
 - Osivo, klády, nástroje a keramika zůstanou; ~~**domy, pole a sady se zatím nepálí** (Později).~~
   – domy (obydlí) se od 8. 12. 2026 zapalují ([skupiny](groups.md), řádky 31–35 a 58–64: dům se
-  napřed vyplení, pak zapálí); pole a sady se zatím nepálí.
+  napřed vyplení, pak zapálí), stejně tak šindelová střecha kostela (řádky 55–56); pole a sady se
+  zatím nepálí.
 - Podrobnosti výpočtu (návrh Clauda, Ú6.10): když se jídlo nevejde do nosnosti, berou ze všech
   druhů ve stejném poměru; raněný kořist nenese; zapečetěné jámy jsou skryté při každém postoji;
   útočiště je dobyté, když v něm někdo bojoval, nebo se vzdal; ~~vzdané útočník bez rozkazu odvede~~
@@ -807,8 +815,8 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
 - **Most a povodeň** (ve hře od 5. 12. 2026, [mosty](bridges.md)): stojící most mapy převede vojsko
   přes vodu tempem vozové cesty; za povodně jsou brody a lávky zavřené (voda stojí 3 dny). Dřevěný
   most zničí skupina rozkazem Útok na most – muži přesekají pilíře tam, kde je u břehu voda
-  ještě mělká (Martin 8. 12. 2026, [mosty](bridges.md) – Zničení ve válce; kamenný přesekat
-  nejde); obránce ho strhne jen předem
+  ještě mělká (Martin 8. 12. 2026, [mosty](bridges.md) – Zničení ve válce; kamenný zničit
+  nejde – [skupiny](groups.md), řádek 57); obránce ho strhne jen předem
   příkazem vsi, v boji ho jen brání. Tempo vojska a výjezdu vojvody jde podle druhu cesty
   (vyšlapaná 1,5, upravená a vozová 1,7 – Martin 4. 12. 2026: „ano“).
 - Průlom zůstane po odchodu vojska ve vsi jako mezera a obyvatelé ho přednostně přestaví;

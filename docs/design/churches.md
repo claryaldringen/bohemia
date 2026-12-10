@@ -165,6 +165,39 @@ v `rules-masonry.ts` (`CHURCH.npc`):
 - **Kde:** na louce co nejblíž středu vsi (jako modla a svatyně správce), kněžištěm na východ;
   napřed místo, které nezabere pole. Když se místo nenajde, zkusí to **znovu za rok**.
 
+## Kostel ve válce
+
+Martin 8. 12. 2026 ([skupiny](groups.md), řádky 55–56): „Kostel má šindelovou střechu. Lze ji
+zapálit buď tak, že se vyleze na střechu po žebřících, střecha se trochu naštípá sekerou a pak
+zapálí nebo to lze udělat zápalnými šípy. Hráč může své lidi stáhnout do kostela a bránit ho“
+a „Ano“ k návrhu Clauda: lidé v kostele zavřou dveře, útočníci je vyrazí jako bránu palisády
+a bojuje se u dveří; hoří-li střecha, lidé musí ven, dokud se nezřítí – venku boj nebo vzdání;
+svíčky a víno na přijímání shoří se střechou, neodnesou-li je útočníci předtím jako kořist.
+
+Podrobnosti (návrh Clauda, 10. 12. 2026 – [skupiny](groups.md), Útok na kostel – rozhodnutí plánu):
+
+- **Útok na kostel** je nájezd na jeho ves jako Útok na dům; kostel se plení a zapaluje až po
+  vyhraném boji. Zdi jsou kamenné – zapálit jde jen šindelovou střechu, zápalnými šípy (muži rodu
+  s lukem) nebo po žebříku z nejbližšího hustého lesa; naštípání a zapálení nemá dobu práce
+  (Martin 9. 12. 2026: „Hodinové zapalování došků je píčovina, osmihodinové zapalování šindele
+  také“).
+- **Kořist** – svíčky a víno na přijímání, které v kostele jsou: díl vosku vsi, jaký spálí svíčky
+  kostela ze všech svíček vsi, a díl vína, jaký jde na přijímání z přijímání a pití dohromady
+  (kostel s knězem pálí 2 kg vosku a na přijímání potřebuje 10 l vína ročně – Co kostel dává).
+  Odnesou je naráz jako zásoby domu ([válka](war.md) – Kořist); co nepoberou, shoří se střechou.
+  Kostel bez kněze nemá nic.
+- **Lidé v kostele** – hráč smí vlastní lidi stáhnout do kostela vlastní vsi, jen kolik je
+  v kostele míst (kapacita); ostatní zůstanou venku u dveří. Útočník je vyžene zapálením střechy
+  (rovnou, bez kořisti), nebo vyrazí dveře a bojuje u nich – co z toho, rozhodne kliknutím na
+  střechu, nebo na zeď či dveře. Nikdo v kostele neuhoří – vyjdou, jakmile střecha chytne.
+- **Požár** – střecha se následující den zřítí, svíčky a víno kostela shoří a oheň smí přeskočit
+  na domy kolem jako z hořícího domu ([pohromy](disasters.md) – Požár). Náhodný požár kostel
+  nebere.
+- **Kostel bez střechy** – zdi stojí, ale kostel neslouží (mše, svíčky, přijímání, pohřby na
+  hřbitůvku), dokud hráč nedá postavit novou střechu – za práci a dřevo střechy jako při stavbě
+  kostela; kněz zůstává ve vsi. Útok na vyhořelý kostel kurzor odmítne („Kostel už vyhořel.“), do
+  kostela bez střechy nikdo nevejde.
+
 ## Scéna
 
 Model kostela se skládá z rozměrů (loď, apsidy nebo kněžiště, boční lodě a atrium baziliky,

@@ -80,7 +80,7 @@ na cestě závora a mýto, jinde držet místo), **Útok** (klik na cíl), **Ose
 | 30  | Každý smí zaútočit, na koho chce – i na skupinu, která už bojuje; útočník se k běžícímu boji přidá (víc útočníků, spojenci na jedné straně), odmítnutí „Už bojují.“ odpadá                                                                                                                                                                                                                      | Martin 6. 12. 2026: „Ano, každý může zaútočit na toho na oho chce. Nevím, proč by měl někdo dostat hlášku už bojují“ (k otázce plánu 12)                                                                                                                                                                                                                                      |
 | 31  | Útok jde (teoreticky) na každou stavbu, ne jen na most – muži ji zničí podle toho, z čeho je                                                                                                                                                                                                                                                                                                    | Martin 8. 12. 2026: „Prosím tě, my se bavíme o útoku na most, ale zaútočit by mělo jít (teoreticky) na každou stavbu“                                                                                                                                                                                                                                                         |
 | 32  | Dřevěné stavby: doškovou střechu muži jednoduše zapálí, nic nenosí; dřevěnou stavbu bez doškové střechy (šindelová střecha – přijde později, palisáda; srub má zatím došky – Martin 9. 12. 2026) zapálí nanošenou slámou, senem či otepi; most přesekají v pilířích; obránci jim v tom brání bojem a první útok na stavbu cizího rodu začne válku                                               | Martin 8. 12. 2026: „Když má stavba doškovou střechu, stačí ji jednoduše zapálit, nic se nosit nemusí“ a „U dřevených staveb platí“ (k návrhu Clauda)                                                                                                                                                                                                                         |
-| 33  | Kamenné stavby (kostel, kamenný most, kamenná hradba) – otevřené                                                                                                                                                                                                                                                                                                                                | Martin 8. 12. 2026: „o kamenných si ještě promluvíme“                                                                                                                                                                                                                                                                                                                         |
+| 33  | Kamenné stavby (kostel, kamenný most, kamenná hradba) – otevřené; pro dnešní kamenné stavby rozhodly body 55–57 (kostel – 55, 56; kamenný most – 57)                                                                                                                                                                                                                                            | Martin 8. 12. 2026: „o kamenných si ještě promluvíme“                                                                                                                                                                                                                                                                                                                         |
 | 34  | Zapálení při útoku je týž požár jako náhodný ([pohromy](disasters.md) – Požár): oheň přeskakuje, shoří zásoby domu (zrno mimo jámy, maso a sýr), stohy do 12 m a zásoba dílny, zrno v zapečetěné jámě přečká, dům postaví znovu hráč                                                                                                                                                            | Martin 8. 12. 2026: „Ano, platí“ (k návrhu Clauda)                                                                                                                                                                                                                                                                                                                            |
 | 35  | Oheň sám nikoho nezabije; lidé, kteří z hořící stavby vyběhnou, se dostanou útočníkovi do rukou – zabije je, odvede, nebo nechá jako při nájezdu; dobytek smí odehnat                                                                                                                                                                                                                           | Martin 8. 12. 2026: „Lidé neumírají a dobytek utíká - to není úplně přesné - útočník se může rozhodnout člověka zabít nebo zajmout“                                                                                                                                                                                                                                           |
 | 36  | Obrana mostu, když hráč nehraje, je na uvážení správce: brání ho, jen když má most taktickou nebo strategickou hodnotu a obrana nestojí příliš životů – jinak je jednodušší postavit ho znovu                                                                                                                                                                                                   | Martin 8. 12. 2026: „To je na uvážení správce - jestli most nemá taktickou nebo strategickou hodnotu, tak bude jednodušší postavit ho pak znovu než riskovat životy při jeho obraně“                                                                                                                                                                                          |
@@ -543,14 +543,16 @@ Doplnění při 31–35 (8. 12. 2026, návrh Clauda, kde Martin nerozhodl):
 
 - **Na co zatím** – dřevěná obydlí: zemnice, polozemnice, vypletený dům, srub, dílna a dvorec (dílna
   i dvorec jsou obydlí). Ohrady, ploty, palisáda a ostatní dřevěné stavby přijdou zvlášť (požár je
-  zatím jen u obydlí); kamenné stavby zůstávají otevřené (33).
+  zatím jen u obydlí); kamenné stavby rozhodly body 55–57 (kostel, kamenný most – Útok na kostel –
+  rozhodnutí plánu).
 - **Došky** – všechna obydlí mají zatím doškovou střechu, i srub a roubený dvorec (Martin 9. 12. 2026:
   „Teď má doškovou střechu. Šindelovou střechu přidáme později“). Původní návrh Clauda (srub
   a dvorec se šindelem, obložení palivem) neplatí.
 - **Kdy se zapálí** – doškovou střechu muž zapálí hned, jak k ní dojde – vykřesá oheň a podpálí, žádná
   doba práce se nepočítá (Martin 9. 12. 2026: „Hodinové zapalování došků je píčovina, osmihodinové
   zapalování šindele také“; dřív návrh Clauda 1 člověkohodina). Zapálí muž do 10 m od středu stavby,
-  živý a nezraněný, který zrovna nebojuje. Jak se zapálí šindel, se rozhodne se šindelovou střechou.
+  živý a nezraněný, který zrovna nebojuje. Šindel kostela se zapálí taky hned (řádek 55 – Útok na
+  kostel – rozhodnutí plánu 3); šindel ostatních staveb se rozhodne se šindelovou střechou.
 - **Kdy hoří** – stavba hoří hned: výprava i vlastník vidí plameny od chvíle zapálení (stejně
   přeseknutý most zmizí hned); ves sama požár odpočítá následující den podle pravidel náhodného
   požáru (přeskok, zásoby, hašení řetězem). Zapálená stavba je napořád jako po náhodném požáru –
@@ -635,6 +637,88 @@ důležité?“ – drobnosti, které plynou z jeho řádků, se mu nepokládaj�
 - **Útok na jinou věc vsi než dům** je nájezd bez plenění (bod 2); jídlo jen z domů, na které hráč
   klikne.
 - ~~Kdy si ves hromadu vezme zpět~~ – odpadá, hromada není (bod 7).
+
+## Útok na kostel – rozhodnutí plánu
+
+Plán [`2026-12-10-church-attack.md`](../superpowers/plans/2026-12-10-church-attack.md)
+(10. 12. 2026) – jak se řádky 55–57 (kostel a kamenný most) promítnou do hry, obdobou Útoku na dům
+(řádky 58–64). Pravidla jsou v [kostelech](churches.md) (Kostel ve válce), ve [válce](war.md)
+(Kořist), v [pohromách](disasters.md) (Požár) a v [mostech](bridges.md) (Pravidla – Zničení ve
+válce). Volby, které Martin nerozhodl (návrh Clauda, 10. 12. 2026):
+
+1. **Útok na kostel je nájezd na ves** (jako dům – řádek 58) – Útok kliknutím na kostel cizí vsi
+   otevře nájezd na jeho ves (v míru začne válku); kostel se plení a zapaluje až po vyhraném boji.
+   Lidé zavření v kostele v boji nájezdu nejsou (jsou za zavřenými dveřmi) – bojuje se s nimi jen
+   u dveří. Dřív byl klik na kostel Útok na ves.
+2. **Prázdný kostel** – dveře nikdo nezavřel: jak ke dveřím dojde první muž skupiny, odnesou naráz
+   svíčky a víno na přijímání jako při plenění domu (každý 25 kg u sebe, zbytek na vozy s místem;
+   co nepoberou, shoří se střechou), pak střechu zapálí.
+3. **Jak se zapálí střecha** (řádek 55) – má-li skupina střelce (muže rodu s lukem), zapálí
+   střechu zápalnými šípy z dostřelu na střed hlavní lodi, hned jak první střelec stojí v dostřelu
+   (jako dům – Útok na dům, bod 9). Jinak jeden muž dojde k nejbližšímu dosažitelnému okraji
+   hustého lesa, za 4 h vyrobí žebřík (jako žebřík na hradbu – [opevnění](fortifications.md),
+   Přechod hradby), donese ho ke zdi kostela a v taktu příchodu střechu zapálí; naštípání
+   a zapálení šindele nemá dobu práce (Martin 9. 12. 2026: „Hodinové zapalování došků je píčovina,
+   osmihodinové zapalování šindele také“). Bez lesa na žebřík i bez střelce Útok odmítne kurzorem
+   „Není les na žebřík a nikdo nemá luk.“.
+4. **Lidé do kostela** (řádek 55) – Vejít jako do domu a do lesa (pravé tlačítko s výběrem na
+   vlastní kostel, i lidé ze vsi): jen do kostela vlastní vsi se střechou; vejdou vlastní lidé,
+   zajatci zůstanou u dveří (jako u lesa); kolik se jich vejde – otázka 4 níž. Uvnitř je nikdo
+   nevidí ani nenapadne Útokem na skupinu (jako les – řádek 45), jedí, co nesou, nečekají (vejít je
+   rozkaz) a vyjdou rozkazem Vyjít. Správce kostel nepoužívá (volí obranu, hradiště či les –
+   řádek 53, beze změny); NPC velitel kostely nenapadá.
+5. **Dveře** (řádek 56) – kostel s lidmi uvnitř má zavřené dveře; útočníci je vyrazí prací jako
+   bránu palisády: 12 mužohodin, nejvýš 4 muži u dveří (živí, nezranění, ne zajatci, nebojují),
+   práce přibývá po taktech jako při sekání pilíře mostu. Obránci za zavřenými dveřmi práci
+   nebrání.
+6. **Boj u dveří** (řádek 56) – po vyražení se bojuje jako v boji skupin s hloučky v kostele, ale
+   u dveří naráz jen pár mužů (otázka 3 níž – čeká na Martina), ostatní čekají – nikdo na ně
+   neútočí a oni nikoho. Padne-li, vzdá-li se či uteče muž u dveří, nastoupí další v pořadí
+   (útočníci podle pořadí v nájezdu, obránci napřed muži rodu – jako na věž). Vzdání a zajetí jako
+   v boji skupin (řádky 39–43). Výhoda úzkého vchodu je jen ta fronta – obránce u dveří nemá žádný
+   bonus síly. Vyhrají-li útočníci, odnesou svíčky a víno (bod 2) a zapálí; prohrají-li, jdou domů
+   jako po prohraném boji skupin.
+7. **Dveře, nebo rovnou střecha** – otázka 2 níž: rozhodne hráč kliknutím. Prázdný kostel vždy
+   napřed vyplení.
+8. **Hořící střecha** (řádky 35 a 56) – lidé v kostele vyjdou dveřmi (jako Vyjít), jakmile střecha
+   chytne – nikdo neuhoří (oheň sám nikoho nezabije), i když se zrovna bojuje u dveří. Útok
+   skupiny pak přejde na ty, kdo vyšli: ozbrojení se brání, neozbrojení se vzdají hned, jak je
+   útočníci dostihnou (řádek 43). Svíčky a víno, které útočníci neodnesli, shoří se střechou.
+9. **Požár kostela ve vsi** (řádek 34) – ves ho odpočítá následující den: střecha se zřítí vždy
+   (řádek 56 – lidé musí ven, dokud se nezřítí; řetěz s vědry chrání jen domy), svíčky a víno kostela shoří
+   (vypleněný kostel je už nemá), oheň přeskočí na domy podle vzdálenosti od obrysu kostela jako
+   z hořícího domu (hašení domů jako dnes). Náhodný požár kostel nebere (beze změny).
+10. **Kořist vosku** – svíčky váží v nosnosti, cestou se nejedí a doma přibudou k vosku vsi. Víno
+    je v kořisti už dnes.
+11. **Kamenný most** (řádek 57) – Útok na kamenný most odmítne kurzorem „Kamenný most zničit
+    nejde.“ (dřív „Kamenný most přesekat nejde.“); pravidla se nemění.
+12. **Vyhořelý kostel** – Útok na kostel bez střechy odmítne kurzorem „Kostel už vyhořel.“, Vejít
+    do něj „Kostel nestojí.“ (jako u domu).
+
+Otázky plánu – 1, 2, 4 a 5 plynou obdobou z řádků 34, 55–56 a 61 (zásoby podle spotřeby, dům
+staví znovu hráč, kapacita kostela), proto návrh Clauda (10. 12. 2026), Martin může změnit;
+otázka 3 zavádí nové číslo pravidla a **čeká na Martina** – do odpovědi platí doporučení:
+
+1. **Kolik svíček a vína je v kostele** (návrh Clauda, 10. 12. 2026 – obdobou řádku 61) – jako
+   u domu podle toho, kdo co spotřebuje: v kostele je díl vosku vsi, jaký spálí jeho svíčky ze
+   všech svíček vsi, a díl vína, jaký jde na přijímání z přijímání a pití dohromady. Ves má 3 kg
+   vosku a 300 l vína, kostel spálí ročně 2 kg vosku, dvorec 1 kg, na přijímání jde ročně 10 l
+   a lidé vypijí 290 l → v kostele jsou 2 kg svíček a 10 l vína, zbytek ve dvorci a v domech.
+   Víno domů je tak o díl kostelů menší – i při náhodném požáru. Kostel bez kněze nebo bez
+   střechy nemá nic.
+2. **Dveře, nebo rovnou střecha** (návrh Clauda, 10. 12. 2026 – obdobou řádků 55–56) – rozhodne
+   hráč kliknutím: Útok na střechu kostela = rovnou zapálit (lidi vyžene ven, kořist shoří), na
+   zeď nebo dveře = vyrazit dveře, boj u dveří, kořist a pak zapálit.
+3. **Kolik mužů se u dveří bije naráz** – čeká na Martina. Doporučení: dveřmi projde jen jeden
+   útočník a uvnitř na něj čekají dva obránci (jako bránu palisády brání dva); další útočník
+   nastoupí, až ten první padne nebo se vzdá – přesila se u dveří neuplatní.
+4. **Kolik lidí se vejde do kostela** (návrh Clauda, 10. 12. 2026 – obdobou kapacity kostela) –
+   jen tolik, kolik je v kostele míst (kapacita – [kostely](churches.md), Co kostel dává; rotunda
+   pro 44 lidí), ostatní zůstanou stát venku u dveří.
+5. **Co zbude z kostela po požáru** (návrh Clauda, 10. 12. 2026 – obdobou řádku 34, dům postaví
+   znovu hráč) – zdi stojí, ale kostel neslouží (mše, svíčky, přijímání, pohřby na hřbitůvku),
+   dokud hráč nedá postavit novou střechu – za práci a dřevo střechy jako při stavbě kostela; kněz
+   zůstává ve vsi.
 
 ## Zajetí, les a dobytek – rozhodnutí plánu
 

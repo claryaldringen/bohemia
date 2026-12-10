@@ -304,6 +304,15 @@ Martin, 27. 10. 2026: „Pojďme na požár“.
   **Zrno v zapečetěné jámě přečká.** **Stoh do 12 m** od hořící
   stavby shoří (seno ÷ počet stohů). **Shořelá dílna** odnese svou zásobu (kovárna uhlí, hřivny
   a houbu, hrnčířství keramiku). Obyvatelé bydlí u příbuzných (Rozpad domácnosti; návrh Clauda).
+- **Zapálený kostel** (Martin 8. 12. 2026 – [skupiny](groups.md), řádky 34, 55–56: kostel má
+  šindelovou střechu, útočníci ji zapálí; hoří-li, lidé musí ven, dokud se nezřítí): ves požár
+  odpočítá následující den jako u domu. Kamenné zdi stojí, **střecha se zřítí vždy** – řetěz
+  s vědry chrání jen domy; **svíčky a víno na přijímání** kostela shoří (vyplenil-li kostel útočník,
+  už v něm nejsou) a oheň zkusí přeskočit na domy podle vzdálenosti od obrysu kostela stejně jako
+  z hořícího domu. Kostel bez střechy neslouží, dokud hráč nedá postavit novou ([kostely](churches.md)
+  – Kostel ve válce). Náhodný požár kostel nebere. Víno domů je o díl kostelů na přijímání menší –
+  i při náhodném požáru. (Návrh Clauda, 10. 12. 2026 – [skupiny](groups.md), Útok na kostel –
+  rozhodnutí plánu.)
 - **Dům po požáru staví hráč** (Martin, 27. 10. 2026: „dům musí postavit hráč“): vyhořelé obydlí
   zůstane zbytkem jámy jako po rozpadu a **nepřestaví se samo** – rodina žije u příbuzných
   (v těsnu), dokud hráč nepostaví nový dům běžnou stavbou; do něj se pak nastěhuje jako do

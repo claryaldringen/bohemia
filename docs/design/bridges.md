@@ -23,7 +23,8 @@ Martinova slova citovaná s datem, ostatní návrh Clauda.
 - **Dřevěný most** jde snadno zničit (např. při obléhání) a snadno ho zničí povodeň (Martin).
 - **Kdo smí most zničit** (Martin 4. 12. 2026 na otázku, jestli obránce smí most strhnout a útočník
   zapálit: „Obojí“): obránce dřevěný most strhne nebo rozebere, útočník ho zničí – od 8. 12. 2026
-  přesekáním pilířů (Zničení ve válce). Kamenný most zničit nejde, jen povodní (návrh Clauda).
+  přesekáním pilířů (Zničení ve válce). Kamenný most zničit nejde, jen povodní (návrh Clauda;
+  Martin 8. 12. 2026: „Ano“ – [skupiny](groups.md), řádek 57).
 - **Povodeň** ([pohromy](disasters.md) – povodeň kraje, zhruba v polovině let) strhne dřevěný
   most s šancí **1 ku 6** (průměrně vydrží ≈ 10 let), kamenný **1 ku 100** (≈ 175 let – Juditin
   most stál 1172–1342) – Martin 4. 12. 2026: „Ano“.
@@ -52,8 +53,10 @@ později zklalibrujeme“, ostatní je návrh Clauda.
   prvních 5 let o most nepřijde.
 - **Zničení ve válce – přesekat pilíře** (Martin 8. 12. 2026: „U mostu ať přesekají pilíře - i řeka
   se svažuje do hloubky a proudu postupně“): skupina dostane na dřevěný most rozkaz **Útok**; muži
-  dojdou k pilířům tam, kde je u břehu voda ještě mělká, přesekají je a most se zřítí. Kamenný most
-  přesekat nejde. Obránci jim v tom brání bojem jako při každém útoku (návrh Clauda). Nahrazuje
+  dojdou k pilířům tam, kde je u břehu voda ještě mělká, přesekají je a most se zřítí. **Kamenný most
+  zničit nejde** – pilíře z kamene nejdou přesekat a není co zapálit, rozebrání by trvalo týdny;
+  strhnout ho může jen povodeň a kurzor Útoku na něj ukáže „Kamenný most zničit nejde.“ (Martin 8. 12. 2026: „Ano“ k návrhu Clauda – [skupiny](groups.md), řádek 57). Obránci jim v tom brání
+  bojem jako při každém útoku (návrh Clauda). Nahrazuje
   zapálení (téhož dne Martin napřed: vojáci „nanosí nejbližší zápalný materiál …, most obloží
   a zapálí“, pak „A nebo ještě jednodušeji - přesekají pilíře mostu tam kde je voda ještě mělká“);
   dřívější rozkaz tažení „Zapálit most“ zanikl. Čísla (návrh Clauda): pilíř u konce mostu bližšího
@@ -82,6 +85,7 @@ později zklalibrujeme“, ostatní je návrh Clauda.
 | Lávka a hať jsou za povodně pod vodou jako brod, převede jen most                                  | Martin, 4. 12. 2026 („Ano“)              |
 | Tempo vojska a výjezdu podle druhu cesty (vyšlapaná 1,5, upravená a vozová 1,7)                    | Martin, 4. 12. 2026 („ano“)              |
 | Ve válce most zničí Útok skupiny – muži přesekají pilíře, kde je u břehu mělko (místo zapálení)    | Martin, 8. 12. 2026                      |
+| Kamenný most útokem zničit nejde, jen povodeň; kurzor „Kamenný most zničit nejde.“                 | Martin, 8. 12. 2026 („Ano“)              |
 
 ## Rozhraní
 
@@ -110,8 +114,9 @@ Drobnosti, které Martin neřekl a plán je potřeboval doplnit; ve hře jsou ta
     molo a most se nepřekrývají.
 15. **Povodeň a most:** los po mostech podle id při každé povodni kraje (1 ku 6 a 1 ku 100); stržený
     most zůstane v kronice vsi.
-16. **Ve válce:** útočník dřevěný most zničí rozkazem Útok – přesekáním pilířů (Zničení ve válce), obránce ho strhne příkazem **Strhnout**
-    předem – v boji ne (doporučení u Otevřených otázek).
+16. **Ve válce:** útočník dřevěný most zničí rozkazem Útok – přesekáním pilířů (Zničení ve válce;
+    Útok na kamenný most kurzor odmítne „Kamenný most zničit nejde.“), obránce ho strhne příkazem
+    **Strhnout** předem – v boji ne (doporučení u Otevřených otázek).
 17. **Chátrání:** dřevěný most hnije od dokončení a ves ho opraví každý 1. 11., dokud má klády;
     kamenný nechátrá.
 18. **Brody za povodně:** v dny, kdy voda stojí (3 dny), jsou brody, lávky a hatě neprůchodné pro
