@@ -67,17 +67,61 @@ async function engaged(settlementId: string): Promise<boolean> {
   return rows[0]?.engaged === true;
 }
 
-/** Upozornění s textem `text` v řádcích upozornění (dotaz na ves je vyzvedne). */
-async function notice(page: Page, text: string | RegExp): Promise<void> {
+/**
+ * Zapisuje texty všech řádků upozornění, které se kdy objevily (řádek žije jen `NOTICE_MS` a server
+ * ho po vyzvednutí označí za přečtený – test by ho při pomalém stroji minul; dotaz na ves vyzvedne
+ * i upozornění, které test teprve hledá). Přidat před prvním načtením stránky.
+ */
+async function recordNotices(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    (window as unknown as { __noticesSeen: Set<string> }).__noticesSeen = seen;
+    const scan = (): void => {
+      for (const el of document.querySelectorAll('[data-testid="village-notice"]')) {
+        seen.add(el.textContent ?? '');
+      }
+    };
+    new MutationObserver(scan).observe(document, { childList: true, subtree: true });
+  });
+}
+
+/** Upozornění s textem `text` se v řádcích upozornění objevilo (dotaz na ves je vyzvedne). */
+async function notice(page: Page, text: RegExp): Promise<void> {
   await expect
     .poll(
       async () => {
         await pollVillage(page);
-        return page.getByTestId('village-notice').filter({ hasText: text }).count();
+        return page.evaluate(
+          (source) =>
+            [...(window as unknown as { __noticesSeen: Set<string> }).__noticesSeen].some((t) =>
+              new RegExp(source).test(t),
+            ),
+          text.source,
+        );
       },
-      { timeout: 120_000, intervals: [2000] },
+      { timeout: 120_000, intervals: [1000] },
     )
-    .toBeGreaterThan(0);
+    .toBe(true);
+}
+
+/**
+ * Pravým tlačítkem pošle vybrané lidi na bod `to` a čeká na Domů; klik se opakuje, dokud výprava
+ * nevyjede (první klik pod zátěží stroje občas padne, než se scéna po výběru ustálí).
+ */
+async function sendUntilAway(page: Page, to: { x: number; z: number }): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const target = await screenOf(page, to.x, to.z);
+        await page.mouse.click(target.x, target.y, { button: 'right' });
+        return page
+          .getByTestId('expedition-home')
+          .isVisible({ timeout: 4000 })
+          .catch(() => false);
+      },
+      { timeout: 90_000, intervals: [500] },
+    )
+    .toBe(true);
 }
 
 test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vojsko u vsi a obránce Domů', async ({
@@ -87,6 +131,7 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
   for (const ctx of ctxs) await useUniqueClientIp(ctx);
   const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
   for (const page of [a, b]) await page.route('**/models/**', (route) => route.abort());
+  for (const page of [a, b]) await recordNotices(page);
   // hráči po sobě – souběžné umístění dvou sídel na mapu světa může zvolit totéž políčko
   const A = await villageWithMen(a, 'utoka', 'Bořivoj');
   const B = await villageWithMen(b, 'utokb', 'Vratislav');
@@ -152,7 +197,7 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
   attackedSeen.catch(() => undefined);
   // A pošle vojvodu a dva muže kousek od vsi; vybraní – tlačítko Útok a klik na jezdce B
   await selectPeople(a, [A.lordId, ...A.menIds]);
-  await sendSelected(a, { x: A.dwelling.x - 15, z: A.dwelling.z - 25 });
+  await sendUntilAway(a, { x: A.dwelling.x - 15, z: A.dwelling.z - 25 });
   await a.evaluate(([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!), [near.x, near.z]);
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
@@ -249,7 +294,18 @@ test('Útok na skupinu jiného rodu: boj ve scéně, válka, napadení, cizí vo
       },
       { timeout: 180_000, intervals: [3000] },
     )
-    .not.toBe('out');
+    .not.toBe('out')
+    .catch(async (error: unknown) => {
+      // stav výprav a konec výstupu workeru k rozboru, proč skupina B nevyrazila domů
+      const rows = await query(
+        `SELECT s.id, c.state->'parties' AS parties, c.state->'fights' AS fights FROM journey j
+           JOIN journey_checkpoint c ON c.journey_id = j.id
+           JOIN settlement s ON s.owner_id = j.player_id WHERE j.status = 'active'`,
+        [],
+      );
+      console.log('DIAG', JSON.stringify(rows).slice(0, 3000), '\nWORKER', output.slice(-1500));
+      throw error;
+    });
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });
