@@ -47,6 +47,8 @@ export interface SummonsDialogView {
   days: number;
   /** Pán chce všechny muže, kdo můžou (groups.md – 12j); `men` = všichni schopní služby. */
   max?: true;
+  /** Žádost o pomoc (dialog `help`): tlačítka Pošlu muže / Nepošlu místo Svolání. */
+  help?: true;
   /** Herní den, kdy za hráče pošle domluvené muže správce (absence.md). */
   stewardDay?: number;
   /** Do roku 1350 se počítají jezdci, ostatní jsou doprovod (groups.md – 12l). */
@@ -63,7 +65,7 @@ export interface PassageView {
   message: string;
 }
 
-function summonsDeps(): SummonsDeps {
+export function summonsDeps(): SummonsDeps {
   const deps = gameDeps();
   const levy = levyDeps();
   return {
@@ -90,7 +92,7 @@ export async function summonsDialogsForPlayer(playerId: string): Promise<Summons
   // svolání NPC vazala drží svolávající, než ho NPC splní – hráči se neukazuje
   const own = await deps.houses.activeOf(playerId);
   const open = (await deps.dialogs.listOpen(playerId)).filter(
-    (d) => d.kind === 'summons' && summonsBody(d).vassalHouseId === own?.id,
+    (d) => (d.kind === 'summons' || d.kind === 'help') && summonsBody(d).vassalHouseId === own?.id,
   );
   if (open.length === 0) return [];
   const views: SummonsDialogView[] = [];
@@ -120,8 +122,10 @@ export async function summonsDialogsForPlayer(playerId: string): Promise<Summons
       targetName: target?.name ?? '',
       men: body.max ? counted : body.men,
       ...(body.max ? { max: true as const } : {}),
+      ...(dialog.kind === 'help' ? { help: true as const } : {}),
       days: body.days,
-      stewardDay: summonsStewardDay(dialog),
+      // žádost o pomoc nemá odpočet – pán jen váhá
+      ...(dialog.kind === 'help' ? {} : { stewardDay: summonsStewardDay(dialog) }),
       ...(offer.riders ? { riders: true as const } : {}),
       candidates,
       picked: offer.picked.map((r) => `${r.villageId}:${r.personId}`),

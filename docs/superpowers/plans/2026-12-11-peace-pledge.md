@@ -129,9 +129,11 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Modify: `apps/web/lib/house.ts` + `house-input.ts` (server actions `answerPledgeAction`, `answerHelpAction` – ověří hráče, volá `answerPledge`, `answerHelp`), `apps/web/components/game/hud/LevyDialog.tsx` nebo vedle nový `PledgeDialog.tsx` (tři tlačítka: Vypovědět útočníkovi / napadenému / Nechat být; ikony jako u Rozsudku), `HelpDialog.tsx` (Pošlu muže – počet jako ve Svolání, Nepošlu), upozornění `pledge-broken`, `pledge-decided`, `help-asked`, `breakaway` v panelu Upozornění (`NoticeList`), popisek u odtržené vsi v seznamu vsí
 - Test: `apps/web/lib/__tests__/house.test.ts`, komponentní testy dialogů, `apps/web/e2e/peace-pledge.spec.ts` (projekt `worker` – Úloha 7)
 
-- [ ] **Step 1: Testy** – akce odmítne cizího hráče a skončený dialog; dialogy vykreslí jména rodů; upozornění mají texty ve hře („Bořivoj napadl Ctibora, vašeho vazala. Porušil slib míru.“).
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `typecheck`, `lint`, `format:check`.
-- [ ] **Step 5:** `docs/code/web-ui.md`, commit `feat(web): dialogy slibu míru a žádosti o pomoc`.
+- [x] **Step 1: Testy** – akce odmítne cizího hráče a skončený dialog; dialogy vykreslí jména rodů; upozornění mají texty ve hře („Bořivoj napadl Ctibora, vašeho vazala. Porušil slib míru.“).
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `typecheck`, `lint`, `format:check`.
+- [x] **Step 5:** `docs/code/web-ui.md`, commit `feat(web): dialogy slibu míru a žádosti o pomoc`.
+
+**Hotovo – odchylky:** (11. 12. 2026) Akce `answerPledge`, `answerHelp`, `declineHelp` jsou v `app/game/actions/vassalage.ts` (vedle Svolání), composition root v novém `lib/pledges.ts` (ne v `house.ts`), vstupy v `house-input.ts`. Dialogy nejsou samostatné `PledgeDialog.tsx` / `HelpDialog.tsx`, ale řádky v `LevyDialog.tsx` (`PledgeRow`; žádost o pomoc je `SummonsRow` s příznakem `help`, protože tělo `help` má tvar Svolání a seznam mužů je stejný) – dialog Odvody už je web panelu otázek pánovi. Otázka slibu míru je v `levyDialogs` jako `pledges`; upozornění `pledge-broken` otevírá panel Odvody. Žádost o pomoc nemá odpočet správce. Text „prosí o pomoc proti Bořivojovi“ z bodu 10 se nedělá (upozornění `help-asked` nenese jméno útočníka), zůstává „prosí o pomoc ve vsi X“. Server akce se netestují proti DB (použity testy vstupů, textů a komponenty); odmítnutí cizího hráče a skončeného dialogu pokrývají testy jádra Úloh 2 a 4. Implementace vznikla před testy, „FAIL“ z Kroku 2 nebyl pozorován. Popisek odtržené vsi v seznamu (`breakaway-key`) už existoval z Úlohy 5.
 
 ### Úloha 7: e2e a závěrečné dokumenty
 

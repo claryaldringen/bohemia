@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PlayerNotice } from '@bohemia/game';
 import {
   accusativeOf,
+  dativeOf,
   alarmNoticeVillage,
   mergeNoticeLines,
   noticeOpener,
@@ -285,5 +286,36 @@ describe('isVillageNone', () => {
     expect(isVillageNone(null)).toBe(false);
     expect(isVillageNone({ unchanged: true })).toBe(false);
     expect(isVillageNone({ error: 'x' })).toBe(false);
+  });
+});
+
+describe('slib míru a žádost o pomoc – texty ve hře', () => {
+  const line = (kind: PlayerNotice['kind'], payload: Record<string, unknown>): string =>
+    playerNoticeLine(notice({ kind, payload })).text;
+
+  it('porušený slib míru řekne, kdo koho napadl, a otevře panel s otázkou', () => {
+    expect(line('pledge-broken', { attackerName: 'Bořivoj', defenderName: 'Ctibor' })).toBe(
+      'Bořivoj napadl Ctibora, tvého vazala. Porušil slib míru.',
+    );
+    expect(noticePanel('pledge-broken')).toBe('levy');
+  });
+
+  it('žádost o pomoc a odtržení jsou lidskou řečí, bez interních termínů', () => {
+    expect(line('help-asked', { name: 'Ctibor', targetName: 'Lhota' })).toBe(
+      'Ctibor prosí o pomoc ve vsi Lhota.',
+    );
+    expect(line('breakaway', { name: 'Svatoslav' })).toBe(
+      'Vojvoda Svatoslav se odtrhl a založil vlastní rod.',
+    );
+    expect(
+      line('pledge-decided', {
+        lordName: 'Boleslav',
+        attackerName: 'Bořivoj',
+        defenderName: 'Ctibor',
+        verdict: 'none',
+      }),
+    ).not.toContain('—');
+    expect(dativeOf('Bořivoj')).toBe('Bořivojovi');
+    expect(dativeOf('Vojta')).toBe('Vojtovi');
   });
 });

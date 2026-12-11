@@ -12,6 +12,7 @@ import {
 import type { MarketPeopleAnswer } from '@/components/game/hud/use-market-people';
 import type { ProtectionView } from '@/lib/protection';
 import type { PassageView, SummonsDialogView } from '@/lib/summons';
+import type { PledgeDialogView } from '@/lib/pledges';
 import type { VillageView } from '@/lib/village-view';
 import { CONNECTION_FAILED } from './village-data';
 
@@ -48,6 +49,7 @@ export interface Panels {
     open: boolean;
     dialogs: LevyDialogView[] | null;
     summons: SummonsDialogView[];
+    pledges: PledgeDialogView[];
     error: string | null;
   };
   openLevy: () => Promise<void>;
@@ -157,6 +159,7 @@ export function usePanels({
   const [levyOpen, setLevyOpen] = useState(false);
   const [levy, setLevy] = useState<LevyDialogView[] | null>(null);
   const [summons, setSummons] = useState<SummonsDialogView[]>([]);
+  const [pledges, setPledges] = useState<PledgeDialogView[]>([]);
   const [levyError, setLevyError] = useState<string | null>(null);
   const openLevy = useCallback(async (): Promise<void> => {
     setMenuOpen(false);
@@ -168,6 +171,7 @@ export function usePanels({
       else {
         setLevy(result.dialogs);
         setSummons(result.summons);
+        setPledges(result.pledges);
       }
     } catch {
       setLevyError(CONNECTION_FAILED);
@@ -245,7 +249,7 @@ export function usePanels({
     refreshPassages,
     protection,
     warAction,
-    levy: { open: levyOpen, dialogs: levy, summons, error: levyError },
+    levy: { open: levyOpen, dialogs: levy, summons, pledges, error: levyError },
     openLevy,
     closeLevy,
     market: {

@@ -24,6 +24,8 @@ import {
   type BundleSlot,
 } from '@/lib/terms-view';
 import type { SummonsDialogView } from '@/lib/summons';
+import type { PledgeDialogView } from '@/lib/pledges';
+import { accusativeOf, dativeOf } from '@/lib/player-notices';
 import { HouseIcon, TermIconImg } from './TermsForm';
 import { Tooltip } from './Tooltip';
 
@@ -462,9 +464,12 @@ type SummonsAnswer = (input: {
 function SummonsRow({
   dialog,
   onAnswer,
+  onDecline,
 }: {
   dialog: SummonsDialogView;
   onAnswer: SummonsAnswer;
+  /** Žádost o pomoc (`dialog.help`): „Nepošlu“. */
+  onDecline?: (input: { dialogId: string }) => Promise<{ ok: true } | { error: string }>;
 }): ReactElement {
   const key = (m: { villageId: string; personId: number }): string =>
     `${m.villageId}:${m.personId}`;
@@ -474,13 +479,22 @@ function SummonsRow({
     (m) => picked.has(key(m)) && (dialog.riders ? m.rider : !m.escort),
   ).length;
   const [message, setMessage] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'declined'>('idle');
   const [error, setError] = useState<string | null>(null);
   const toggle = (k: string): void => {
     const next = new Set(picked);
     if (next.has(k)) next.delete(k);
     else next.add(k);
     setPicked(next);
+  };
+  const decline = async (): Promise<void> => {
+    if (!onDecline) return;
+    setState('sending');
+    const result = await onDecline({ dialogId: dialog.dialogId });
+    if ('error' in result) {
+      setError(result.error);
+      setState('idle');
+    } else setState('declined');
   };
   const send = async (mode: 'send' | 'lead'): Promise<void> => {
     setState('sending');
@@ -506,7 +520,9 @@ function SummonsRow({
       <div className="flex items-center gap-1.5">
         <Tooltip
           content={
-            `${dialog.lordName} svolává do vsi ${dialog.targetName}.` +
+            (dialog.help
+              ? `${dialog.lordName} prosí o pomoc ve vsi ${dialog.targetName}.`
+              : `${dialog.lordName} svolává do vsi ${dialog.targetName}.`) +
             (dialog.stewardDay === undefined
               ? ''
               : ` Neodpovíš-li, pošle ${formatGameDate(dateOfDayIndex(dialog.stewardDay))} domluvené muže správce.`)
@@ -558,7 +574,13 @@ function SummonsRow({
           </span>
         </Tooltip>
       </div>
-      {state === 'sent' ? (
+      {state === 'declined' ? (
+        <Tooltip content="Nepošleš.">
+          <span tabIndex={0} data-testid="help-declined" className="inline-flex self-end">
+            <HouseIcon name="cross" size={18} />
+          </span>
+        </Tooltip>
+      ) : state === 'sent' ? (
         <Tooltip content="Muži vyrazili.">
           <span tabIndex={0} data-testid="summons-sent" className="inline-flex self-end">
             <img src="/icons/house/shield.png" alt="" width={18} height={18} draggable={false} />
@@ -609,36 +631,54 @@ function SummonsRow({
               </li>
             ))}
           </ul>
-          <textarea
-            aria-label="Vzkaz"
-            value={message}
-            maxLength={500}
-            onChange={(e) => setMessage(e.target.value)}
-            className="h-10 w-full resize-none rounded-sm border border-[#5c4526] bg-[#15100b] p-1 text-xs"
-          />
+          {!dialog.help && (
+            <textarea
+              aria-label="Vzkaz"
+              value={message}
+              maxLength={500}
+              onChange={(e) => setMessage(e.target.value)}
+              className="h-10 w-full resize-none rounded-sm border border-[#5c4526] bg-[#15100b] p-1 text-xs"
+            />
+          )}
           <div className="flex gap-1 self-end">
-            <Tooltip content="Povedu je sám">
+            {dialog.help && (
+              <Tooltip content="Nepošlu">
+                <button
+                  type="button"
+                  aria-label="Nepošlu"
+                  data-testid="help-decline"
+                  disabled={state === 'sending'}
+                  onClick={() => void decline()}
+                  className="hud-icon-button flex h-8 w-10 items-center justify-center disabled:opacity-40"
+                >
+                  <HouseIcon name="cross" size={20} />
+                </button>
+              </Tooltip>
+            )}
+            {!dialog.help && (
+              <Tooltip content="Povedu je sám">
+                <button
+                  type="button"
+                  aria-label="Povedu je sám"
+                  data-testid="summons-lead"
+                  disabled={state === 'sending'}
+                  onClick={() => void send('lead')}
+                  className="hud-icon-button flex h-8 w-10 items-center justify-center disabled:opacity-40"
+                >
+                  <img
+                    src="/icons/house/banner.png"
+                    alt=""
+                    width={22}
+                    height={22}
+                    draggable={false}
+                  />
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip content={dialog.help ? 'Pošlu muže' : 'Odeslat'}>
               <button
                 type="button"
-                aria-label="Povedu je sám"
-                data-testid="summons-lead"
-                disabled={state === 'sending'}
-                onClick={() => void send('lead')}
-                className="hud-icon-button flex h-8 w-10 items-center justify-center disabled:opacity-40"
-              >
-                <img
-                  src="/icons/house/banner.png"
-                  alt=""
-                  width={22}
-                  height={22}
-                  draggable={false}
-                />
-              </button>
-            </Tooltip>
-            <Tooltip content="Odeslat">
-              <button
-                type="button"
-                aria-label="Odeslat"
+                aria-label={dialog.help ? 'Pošlu muže' : 'Odeslat'}
                 data-testid="summons-send"
                 disabled={state === 'sending'}
                 onClick={() => void send('send')}
@@ -655,14 +695,106 @@ function SummonsRow({
   );
 }
 
+/** Odpověď pána na slib míru (`verdict`: kterému z vazalů vypoví, nebo nikomu). */
+type PledgeAnswer = (input: {
+  dialogId: string;
+  verdict: 'attacker' | 'defender' | 'none';
+}) => Promise<{ ok: true } | { error: string }>;
+
+/**
+ * Slib míru: vazal napadl vazala téhož pána. Pán vypoví útočníkovi, napadenému, nebo nechá být;
+ * otázka nemá odpočet ani výchozí volbu – pán, který neodpoví, jen váhá.
+ */
+function PledgeRow({
+  dialog,
+  onAnswer,
+}: {
+  dialog: PledgeDialogView;
+  onAnswer: PledgeAnswer;
+}): ReactElement {
+  const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const answer = async (verdict: 'attacker' | 'defender' | 'none'): Promise<void> => {
+    setState('sending');
+    const result = await onAnswer({ dialogId: dialog.dialogId, verdict });
+    if ('error' in result) {
+      setError(result.error);
+      setState('idle');
+    } else setState('done');
+  };
+  const choices = [
+    {
+      verdict: 'attacker' as const,
+      icon: 'sword',
+      label: `Vypovědět ${dativeOf(dialog.attackerName)}`,
+    },
+    {
+      verdict: 'defender' as const,
+      icon: 'shield',
+      label: `Vypovědět ${dativeOf(dialog.defenderName)}`,
+    },
+    { verdict: 'none' as const, icon: 'handshake', label: 'Nechat být' },
+  ];
+  return (
+    <div
+      data-testid="pledge-row"
+      className="flex flex-col gap-1 border-t border-[#5c4526] py-2 text-sm first:border-t-0"
+    >
+      <Tooltip
+        content={`${dialog.attackerName} napadl ${accusativeOf(dialog.defenderName)}, tvého vazala, a porušil slib míru.`}
+      >
+        <span tabIndex={0} className="inline-flex items-center gap-1.5">
+          <HouseIcon name="scales" size={20} />
+          <span className="font-semibold">{dialog.attackerName}</span>
+          <HouseIcon name="sword" size={16} />
+          <span className="font-semibold">{dialog.defenderName}</span>
+        </span>
+      </Tooltip>
+      {state === 'done' ? (
+        <span data-testid="pledge-done" className="self-end">
+          <HouseIcon name="seal" size={18} />
+        </span>
+      ) : (
+        <div className="flex gap-1 self-end">
+          {choices.map((c) => (
+            <Tooltip key={c.verdict} content={c.label}>
+              <button
+                type="button"
+                aria-label={c.label}
+                data-testid={`pledge-${c.verdict}`}
+                disabled={state === 'sending'}
+                onClick={() => void answer(c.verdict)}
+                className="hud-icon-button flex h-8 w-10 items-center justify-center disabled:opacity-40"
+              >
+                <HouseIcon name={c.icon} size={22} />
+              </button>
+            </Tooltip>
+          ))}
+        </div>
+      )}
+      {error && <span className="text-xs text-red-400">{error}</span>}
+    </div>
+  );
+}
+
 export function LevyDialog({
   dialogs,
   error,
   onAnswer,
   summons = [],
   onAnswerSummons,
+  onAnswerHelp,
+  onDeclineHelp,
+  pledges = [],
+  onAnswerPledge,
   onClose,
 }: {
+  /** Slib míru (plán 2026-12-11-peace-pledge) – pán rozhoduje bez lhůty. */
+  pledges?: readonly PledgeDialogView[];
+  onAnswerPledge?: PledgeAnswer;
+  /** Žádost o pomoc – „Pošlu muže“ / „Nepošlu“ (dialog `help` je v `summons` s příznakem `help`). */
+  onAnswerHelp?: SummonsAnswer;
+  onDeclineHelp?: (input: { dialogId: string }) => Promise<{ ok: true } | { error: string }>;
   /** Otevřená Svolání do války (vassalage.md – Svolání). */
   summons?: readonly SummonsDialogView[];
   onAnswerSummons?: SummonsAnswer;
@@ -724,10 +856,21 @@ export function LevyDialog({
           <LevyRow key={dialog.dialogId} dialog={dialog} onAnswer={onAnswer} />
         ))
       )}
-      {onAnswerSummons &&
-        summons.map((dialog) => (
-          <SummonsRow key={dialog.dialogId} dialog={dialog} onAnswer={onAnswerSummons} />
+      {onAnswerPledge &&
+        pledges.map((dialog) => (
+          <PledgeRow key={dialog.dialogId} dialog={dialog} onAnswer={onAnswerPledge} />
         ))}
+      {summons.map((dialog) => {
+        const answer = dialog.help ? onAnswerHelp : onAnswerSummons;
+        return answer ? (
+          <SummonsRow
+            key={dialog.dialogId}
+            dialog={dialog}
+            onAnswer={answer}
+            {...(dialog.help && onDeclineHelp ? { onDecline: onDeclineHelp } : {})}
+          />
+        ) : null;
+      })}
     </div>
   );
 }

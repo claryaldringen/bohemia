@@ -1,5 +1,17 @@
 'use server';
 
+import {
+  answerHelpForPlayer,
+  answerPledgeForPlayer,
+  declineHelpForPlayer,
+  pledgeDialogsForPlayer,
+  type PledgeDialogView,
+} from '@/lib/pledges';
+import {
+  parseAnswerHelpInput,
+  parseAnswerPledgeInput,
+  parseDeclineHelpInput,
+} from '@/lib/house-input';
 import { answerLevyForPlayer, levyDialogsForPlayer } from '@/lib/levies';
 import {
   answerPassageForPlayer,
@@ -30,13 +42,18 @@ import { NOT_SIGNED_IN, INVALID_INPUT, isId, isRecord, isText, playerId } from '
 
 /** Otevřené dialogy Odvody hráče s předvyplněným rozdělením po vsích (počítá se na vyžádání). */
 export async function levyDialogs(): Promise<
-  { dialogs: LevyDialogView[]; summons: SummonsDialogView[] } | { error: string }
+  | { dialogs: LevyDialogView[]; summons: SummonsDialogView[]; pledges: PledgeDialogView[] }
+  | { error: string }
 > {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };
   const levy = await levyDialogsForPlayer(id);
   if ('error' in levy) return levy;
-  return { ...levy, summons: await summonsDialogsForPlayer(id) };
+  return {
+    ...levy,
+    summons: await summonsDialogsForPlayer(id),
+    pledges: await pledgeDialogsForPlayer(id),
+  };
 }
 
 /** Svolání vazalů: `{ warId, vassalageIds: string[], targetVillageId }` (vassalage.md – Svolání). */
@@ -81,6 +98,35 @@ export async function answerSummons(
     message,
     mode,
   });
+}
+
+/** Slib míru: `{ dialogId, verdict: 'attacker' | 'defender' | 'none' }` (pán rozhodne bez lhůty). */
+export async function answerPledge(input: unknown): Promise<{ ok: true } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const parsed = parseAnswerPledgeInput(input);
+  if (parsed === null) return { error: INVALID_INPUT };
+  return answerPledgeForPlayer(id, parsed);
+}
+
+/** Žádost o pomoc – „Pošlu muže“: `{ dialogId, men: [{ villageId, personId }] }`. */
+export async function answerHelp(
+  input: unknown,
+): Promise<{ ok: true; sent: number; arrivesDay: number | null } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const parsed = parseAnswerHelpInput(input);
+  if (parsed === null) return { error: INVALID_INPUT };
+  return answerHelpForPlayer(id, parsed);
+}
+
+/** Žádost o pomoc – „Nepošlu“: `{ dialogId }`. */
+export async function declineHelp(input: unknown): Promise<{ ok: true } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const parsed = parseDeclineHelpInput(input);
+  if (parsed === null) return { error: INVALID_INPUT };
+  return declineHelpForPlayer(id, parsed);
 }
 
 /** Ohlášení průchodu, na která hráč může odpovědět (panel války). */

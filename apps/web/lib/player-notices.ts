@@ -37,7 +37,6 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'negotiation-expired':
     case 'blocked':
     case 'breakaway':
-    case 'pledge-broken':
     case 'pledge-decided':
     case 'pledge-defied':
     case 'vassalage-renounced':
@@ -72,6 +71,7 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'levy-pending':
     case 'summons-open':
     case 'help-asked':
+    case 'pledge-broken':
       return 'levy';
     case 'player-succession':
     case 'christianity-known':
@@ -128,6 +128,12 @@ function nameOf(payload: Record<string, unknown>): string {
 /** Jméno druhého rodu v upozornění z jednání; bez jména „Jiný rod“. */
 function otherName(payload: Record<string, unknown>): string {
   return typeof payload.name === 'string' && payload.name !== '' ? payload.name : 'Jiný rod';
+}
+
+/** 3. pád mužského jména rodu („Vypovědět Bořivojovi“): -a → -ovi, jinak +ovi. */
+export function dativeOf(name: string): string {
+  if (name.endsWith('a')) return `${name.slice(0, -1)}ovi`;
+  return `${name}ovi`;
 }
 
 /**
@@ -310,8 +316,10 @@ function textOf(n: PlayerNotice): string {
       return `${stringOf(n.payload.name) ?? 'Tvůj vazal'} prosí o pomoc${stringOf(n.payload.targetName) ? ` ve vsi ${stringOf(n.payload.targetName)}` : ''}.`;
     case 'breakaway':
       return `Vojvoda ${stringOf(n.payload.name) ?? 'vsi rodu'} se odtrhl a založil vlastní rod.`;
-    case 'pledge-broken':
-      return `${stringOf(n.payload.attackerName) ?? 'Tvůj vazal'} napadl ${stringOf(n.payload.defenderName) ?? 'tvého vazala'} a porušil slib míru.`;
+    case 'pledge-broken': {
+      const defender = stringOf(n.payload.defenderName);
+      return `${stringOf(n.payload.attackerName) ?? 'Tvůj vazal'} napadl ${defender === null ? 'tvého vazala' : `${accusativeOf(defender)}, tvého vazala`}. Porušil slib míru.`;
+    }
     case 'pledge-decided': {
       const lord = stringOf(n.payload.lordName) ?? 'Pán';
       const attacker = stringOf(n.payload.attackerName) ?? 'útočník';

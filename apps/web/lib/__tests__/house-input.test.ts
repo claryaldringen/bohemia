@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseAnswerLevyInput, parsePrisonerInput, parseTermItems } from '../house-input';
+import {
+  parseAnswerHelpInput,
+  parseAnswerLevyInput,
+  parseAnswerPledgeInput,
+  parseDeclineHelpInput,
+  parsePrisonerInput,
+  parseTermItems,
+} from '../house-input';
 
 const goods = {
   grainKg: 10,
@@ -77,5 +84,29 @@ describe('parsePrisonerInput – rozhodnutí o zajatci (groups.md, řádky 40 a 
     expect(parsePrisonerInput({ prisonerId: 'c1:38', action: 'release' })).toBeNull();
     expect(parsePrisonerInput({ prisonerId: 'c1:x', action: 'hold' })).toBeNull();
     expect(parsePrisonerInput({ prisonerId: 'journey:a:b:c:1', action: 'hold' })).toBeNull();
+  });
+});
+
+describe('slib míru a žádost o pomoc – vstup akcí', () => {
+  it('slib míru přijme jen známý verdikt a id dialogu', () => {
+    expect(parseAnswerPledgeInput({ dialogId: 'd1', verdict: 'attacker' })).toEqual({
+      dialogId: 'd1',
+      verdict: 'attacker',
+    });
+    expect(parseAnswerPledgeInput({ dialogId: 'd1', verdict: 'none' })).not.toBeNull();
+    expect(parseAnswerPledgeInput({ dialogId: 'd1', verdict: 'both' })).toBeNull();
+    expect(parseAnswerPledgeInput({ verdict: 'none' })).toBeNull();
+    expect(parseAnswerPledgeInput(null)).toBeNull();
+  });
+
+  it('pomoc přijme muže jako dvojice vsi a čísla, jinak null', () => {
+    const men = [{ villageId: 'v1', personId: 3 }];
+    expect(parseAnswerHelpInput({ dialogId: 'd1', men })).toEqual({ dialogId: 'd1', men });
+    expect(
+      parseAnswerHelpInput({ dialogId: 'd1', men: [{ villageId: 'v1', personId: 1.5 }] }),
+    ).toBeNull();
+    expect(parseAnswerHelpInput({ dialogId: 'd1', men: 'x' })).toBeNull();
+    expect(parseDeclineHelpInput({ dialogId: 'd1' })).toEqual({ dialogId: 'd1' });
+    expect(parseDeclineHelpInput({})).toBeNull();
   });
 });

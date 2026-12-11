@@ -2600,3 +2600,25 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
   (`closeOthers`, `othersOpen`); `VillagePanels` ukazuje v knize `hud/WorldPanel.tsx` (nadpis
   úseku tučně v řádku s textem, `select-text`, načítání „…“, chyba `world-error`). Klávesová zkratka není.
 - Testy: `WorldPanel.behavior`, `use-world-description.behavior`, `BookPanel.behavior`, `lib/__tests__/world-description`.
+
+## Slib míru a žádost o pomoc v rozhraní (plán 2026-12-11-peace-pledge – Úloha 6, `lib/pledges.ts`, `hud/LevyDialog.tsx`)
+
+- **Dialog Odvody** (`LevyDialog`) nese vedle odvodů a Svolání i dvě nové věci. `levyDialogs`
+  (`app/game/actions/vassalage.ts`) vrací `pledges` (`pledgeDialogsForPlayer` – otevřené dialogy
+  `pledge` pána hráče) a `summons`, kde dialogy `help` mají příznak `help: true`
+  (`summonsDialogsForPlayer` – tělo `help` má tvar `SummonsBody`, `lordName` je žadatel, bez
+  `stewardDay`, protože žádost nemá odpočet).
+- **Slib míru** (`PledgeRow`): jména obou rodů a tři ikonová tlačítka – Vypovědět útočníkovi (meč),
+  Vypovědět napadenému (štít), Nechat být (podání ruky); texty v `Tooltip` a `aria-label`
+  (`dativeOf` z `player-notices.ts`). Žádná výchozí volba ani odpočet – pán, který neodpoví, jen
+  váhá. Akce `answerPledge({ dialogId, verdict })` → `answerPledgeForPlayer` → `answerPledge`.
+- **Žádost o pomoc** (`SummonsRow` s `dialog.help`): seznam mužů jako ve Svolání (nikdo předvybraný),
+  tlačítka Pošlu muže (`answerHelp({ dialogId, men })`) a Nepošlu (`declineHelp({ dialogId })`);
+  bez „Povedu je sám“ a bez vzkazu.
+- **Vstupy akcí** hlídají `parseAnswerPledgeInput`, `parseAnswerHelpInput`, `parseDeclineHelpInput`
+  (`lib/house-input.ts`); ověření hráče a dialogu dělá use-case (`pledge.ts`, `help.ts`).
+- **Upozornění** (`lib/player-notices.ts`): `pledge-broken` („Bořivoj napadl Ctibora, tvého vazala.
+  Porušil slib míru.“) otevírá panel Odvody (`noticePanel` = `levy`), `pledge-decided`,
+  `pledge-defied`, `help-asked` a `breakaway` mají texty lidskou řečí; popisek odtržené vsi
+  v seznamu vsí je ikona `breakaway-key` (`lib/village-list.ts`). Test:
+  `hud/__tests__/LevyDialog.pledge.behavior.test.tsx`. e2e je Úloha 7.

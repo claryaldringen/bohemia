@@ -572,3 +572,44 @@ export function parsePrisonerInput(
   if (raw.action !== 'hold' && raw.action !== 'execute' && raw.action !== 'sell') return null;
   return { prisonerId: id, action: raw.action };
 }
+
+const PLEDGE_VERDICTS = ['attacker', 'defender', 'none'] as const;
+
+/** `{ dialogId, verdict }` – odpověď pána na slib míru. */
+export function parseAnswerPledgeInput(
+  input: unknown,
+): { dialogId: string; verdict: (typeof PLEDGE_VERDICTS)[number] } | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const raw = input as Record<string, unknown>;
+  const dialogId = idOf(raw.dialogId);
+  const verdict = PLEDGE_VERDICTS.find((v) => v === raw.verdict);
+  return dialogId !== null && verdict !== undefined ? { dialogId, verdict } : null;
+}
+
+/** `{ dialogId, men: [{ villageId, personId }] }` – muži, které pán posílá na žádost o pomoc. */
+export function parseAnswerHelpInput(
+  input: unknown,
+): { dialogId: string; men: { villageId: string; personId: number }[] } | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const raw = input as Record<string, unknown>;
+  const dialogId = idOf(raw.dialogId);
+  if (dialogId === null || !Array.isArray(raw.men) || raw.men.length > 100) return null;
+  const men: { villageId: string; personId: number }[] = [];
+  for (const m of raw.men as unknown[]) {
+    if (typeof m !== 'object' || m === null) return null;
+    const villageId = idOf((m as { villageId?: unknown }).villageId);
+    const personId = (m as { personId?: unknown }).personId;
+    if (villageId === null || typeof personId !== 'number' || !Number.isInteger(personId)) {
+      return null;
+    }
+    men.push({ villageId, personId });
+  }
+  return { dialogId, men };
+}
+
+/** `{ dialogId }` – pán žádost o pomoc odmítá. */
+export function parseDeclineHelpInput(input: unknown): { dialogId: string } | null {
+  if (typeof input !== 'object' || input === null) return null;
+  const dialogId = idOf((input as { dialogId?: unknown }).dialogId);
+  return dialogId === null ? null : { dialogId };
+}

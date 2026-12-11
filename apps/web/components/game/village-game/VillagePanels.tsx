@@ -10,6 +10,9 @@ import {
   answerNegotiation,
   answerPassage,
   answerSummons,
+  answerHelp,
+  answerPledge,
+  declineHelp,
   blockHouse,
   consentEscheat,
   declareWarOnHouse,
@@ -304,6 +307,22 @@ export function VillagePanels({
           summons={panels.levy.summons}
           onAnswerSummons={async (input) => {
             const result = await answerSummons(input);
+            if ('ok' in result) void refreshHouse();
+            return result;
+          }}
+          onAnswerHelp={async (input) => {
+            const result = await answerHelp({ dialogId: input.dialogId, men: input.men });
+            if ('ok' in result) void refreshHouse();
+            return result;
+          }}
+          onDeclineHelp={async (input) => {
+            const result = await declineHelp(input);
+            if ('ok' in result) void refreshHouse();
+            return result;
+          }}
+          pledges={panels.levy.pledges}
+          onAnswerPledge={async (input) => {
+            const result = await answerPledge(input);
             if ('ok' in result) void refreshHouse();
             return result;
           }}
