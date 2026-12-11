@@ -1,4 +1,4 @@
-// Objednávka zbroje u cizích kupců ve vlastní vsi (markets.md – Rozhodnutí plánu 4, bod 15; Martin
+// Objednávka zbroje (i luků a svazků šípů – archery.md, Pravidla 6.23) u cizích kupců ve vlastní vsi (markets.md – Rozhodnutí plánu 4, bod 15; Martin
 // 25. 11. 2026: „Hráč zadá počet“, podrobnosti návrh Clauda). Hráč zadá, kolik mečů, kroužkových
 // košil a helem chce (`setArmsOrder`); v mincovní fázi dne kupců (`coinPhase` v market.ts) je ves
 // koupí za své mince (a zlato po 2,4 g za minci – gold.md, Rozhodnutí plánu 6, bod 3) jako kupující
@@ -6,8 +6,8 @@
 // se objednávka zmenší (`reduceArmsOrder`), zbytek čeká na další kupce. Přání zbroje nepatří do
 // zápočtu, `marketStance`, `nextPrices` ani do výhledů správce. Nic jiného ves za mince nekoupí
 // (Martin 25. 11. 2026: „Mince utrácí jen vojvoda/správce“).
-import type { ArmsGood, MarketVisitor, TradeGoods, VillageState } from '../types';
-import { ARMS_GOODS, COIN_GOOD, GOLD_GOOD, onlyGoods } from './goods';
+import type { ArcheryGood, ArmsGood, MarketVisitor, TradeGoods, VillageState } from '../types';
+import { ARMS_ORDER_GOODS, COIN_GOOD, GOLD_GOOD, onlyGoods } from './goods';
 import { jewelleryOf } from './jewellery';
 import type { CoinParty } from './market-coins';
 import { villageGoodStock } from './trade';
@@ -15,9 +15,9 @@ import { villageGoodStock } from './trade';
 export const ARMS_BAD_ORDER = 'Počet kusů musí být celé nezáporné číslo.';
 export const ARMS_NO_MERCHANTS = 'Do téhle vsi cizí kupci nejezdí.';
 
-/** Zapíše objednávku (mutuje stav): jen kladné počty v pořadí `ARMS_GOODS`, prázdná zmizí. */
+/** Zapíše objednávku (mutuje stav): jen kladné počty v pořadí `ARMS_ORDER_GOODS`, prázdná zmizí. */
 function writeOrder(state: VillageState, order: TradeGoods): void {
-  const kept = onlyGoods(order, ARMS_GOODS);
+  const kept = onlyGoods(order, ARMS_ORDER_GOODS);
   if (Object.keys(kept).length > 0) state.armsOrder = kept;
   else delete state.armsOrder;
 }
@@ -25,7 +25,7 @@ function writeOrder(state: VillageState, order: TradeGoods): void {
 /** Nastaví objednaný počet zboží (mutuje stav): 0 položku smaže, prázdná objednávka ze stavu zmizí. */
 export function setArmsOrder(
   state: VillageState,
-  good: ArmsGood,
+  good: ArmsGood | ArcheryGood,
   amount: number,
 ): { ok: true } | { ok: false; reason: string } {
   if (!state.merchantStops?.length) return { ok: false, reason: ARMS_NO_MERCHANTS };
@@ -53,7 +53,7 @@ export function armsBuyer(
     coins: villageGoodStock(state, COIN_GOOD, day),
     ...(goldPurse > 0 ? { goldPurse } : {}),
     ...(jewelleryG > 0 ? { jewelleryG } : {}),
-    wants: onlyGoods(state.armsOrder, ARMS_GOODS),
+    wants: onlyGoods(state.armsOrder, ARMS_ORDER_GOODS),
     fromMerchants: true,
   };
 }
@@ -62,6 +62,7 @@ export function armsBuyer(
 export function reduceArmsOrder(state: VillageState, bought: TradeGoods): void {
   if (!state.armsOrder) return;
   const rest: TradeGoods = {};
-  for (const good of ARMS_GOODS) rest[good] = (state.armsOrder[good] ?? 0) - (bought[good] ?? 0);
+  for (const good of ARMS_ORDER_GOODS)
+    rest[good] = (state.armsOrder[good] ?? 0) - (bought[good] ?? 0);
   writeOrder(state, rest);
 }

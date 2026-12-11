@@ -13,7 +13,15 @@ import type { Craft } from './types-crafts';
 import type { TradedHorse } from './types-livestock';
 import type { Person, Sex } from './types-people';
 import type { Direction8 } from './types-state';
-import type { CartGood, HorseGood, PeopleGood, TradeGood, TradeGoods, TripBy } from './types-trade';
+import type {
+  ArcheryGood,
+  CartGood,
+  HorseGood,
+  PeopleGood,
+  TradeGood,
+  TradeGoods,
+  TripBy,
+} from './types-trade';
 
 /**
  * Ceny trhu v mincích za kg, kus nebo m³ (markets.md – Rozhodnutí plánu 2, bod 3): trh si pamatuje
@@ -397,7 +405,7 @@ export interface CaravanLedgerEntry {
  * dřevěné nářadí, hřivny a vozy.
  */
 export type OrderGood =
-  'tools' | 'pottery' | 'woodTools' | 'ironBars' | 'twoWheelCarts' | 'fourWheelCarts';
+  'tools' | 'pottery' | 'woodTools' | 'ironBars' | 'twoWheelCarts' | 'fourWheelCarts' | ArcheryGood;
 
 /**
  * Zakázka u hostitele (`VillageMarket.orders`; markets.md – Rozhodnutí plánu 3, bod 6): ves

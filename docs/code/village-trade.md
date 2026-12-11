@@ -881,7 +881,18 @@ day, id)` (kopie): `MarketTrip.turnedDay` = `day + 1`, `returnDay` = `turnedRetu
   nejsou, platí se jimi v mincovní fázi (Trh – ceny a zápočet, Trh ve vsi výš); `MarketPanel` je do
   „Dostaneš“ nenabízí a kontrola výpravy je tam odmítne (Výprava na trh výš – Mince). Mince a zbroj
   bere odchod celé vsi jako ostatní zásoby (`CARRIED_STOCKS` v `belongings.ts`). Zbroj je zatím jen
-  zboží, účinek v boji bude až vlastní mechanikou (war.md – Výzbroj). Se šperkařem platí mince za
+  zboží, účinek v boji bude až vlastní mechanikou (war.md – Výzbroj).
+  **Luky a svazky šípů** (archery.md – Pravidla 6.22 a 6.23; plán luku – Úloha 11): `ArcheryGood`
+  (`bows`, `arrowBundles`, `ARCHERY_GOODS`) je v `TradeGood`, `PIECE_GOODS` a `ORDER_GOODS` (řemeslo
+  `bowyer` v `ORDER_CRAFT`). Zásoba ve vsi je `arms.bows` a `arms.arrows`; svazek je 24 šípů
+  (`ARROWS_PER_BUNDLE`, `armsStockOf`, `addGood` ubírá a přičítá po 24). Ceny `TRADE_GOOD_VALUES`: luk
+  135 kg obilí (1,5 mince) a 1 kg, svazek 120 kg (1⅓ mince) a 1,5 kg (Doplňky plánu luku, bod 1 a 2).
+  Kupci vezou `MERCHANTS.goods.bows` 4 a `arrowBundles` 8 jako zbroj (jen prodávají, neshánějí;
+  neprodané s odjezdem zanikají) a objednávka u kupců (`ARMS_ORDER_GOODS` = zbroj + luky a svazky,
+  `setArmsOrder`, `armsBuyer`, `reduceArmsOrder`) je bere stejně. Ves s pracujícím lukařem nabízí
+  luky a svazky nad `bowyerNeeds` (`craftOffer`) a lukař dělá na živé zakázky (`bowyerTargets` je
+  přičítá – luky a svazky × 24 šípů); ves bez lukaře je shání výpravou (`bowyerTrip`, Vesničané
+  na trhu). Zbroj v panelu vsi (`WaresView.arms`) je ukáže jako ostatní. Se šperkařem platí mince za
   zboží víc a objednanou zbroj ves doplatí zlatem (Zlato – Šperkař v mincovní fázi níž).
 
 - **Zlato** (plán 6, issue #13; rešerše `research/2026-11-26-gold.md`; čísla v `rules/rules-gold.ts`
@@ -1709,6 +1720,13 @@ visitors)` – strany: hostitel a výpravy podle příjezdu, každá nabízí je
     přebytku. `villagerTripsDay` nese hroty po kování vozů (`arrowheads` v `departMarketInPlace`),
     `applyMarketResult` dá celé kusy (`arrowheadsInKg`) do `crafts.arrowheads` místo do vybavení.
     Bez kováře v okolí se nekupuje nic – lukař dělá jen luky (`no-heads`).
+  - **Luky a svazky od lukaře souseda** (`bowyerTrip`; [archery.md](../design/archery.md) – Pravidla
+    6.22, plán luku – Úloha 11): 15. 11. (`CRAFT_BUYING.day`), ves bez pracujícího lukaře, chybí-li jí
+    luky nebo šípy do potřeby (`bowyerNeeds` mínus `arms`; svazek = `ARROWS_PER_BUNDLE` = 24 šípů,
+    nahoru) → `wants.bows` a `wants.arrowBundles` u nejbližší vsi s lukařem ze zprávy (kromě té, která
+    zakázku nevzala – `craftsmanFor`), platba z přebytku (`buyWith`) obilím; nic se nekupuje, veze-li
+    totéž výprava vesničanů nebo čeká zakázka (`nearbyOrder`). Podle potřeby, ne podle ušetřené práce
+    (luk práci neušetří). Soused je prodá z nabídky `craftOffer`, jinak jde zakázka (Zakázky řemeslníků).
   - **Mince neutrácejí** (Rozhodnutí plánu 4, bod 4; Martin 25. 11. 2026: „Mince utrácí jen
     vojvoda/správce“): `PaymentPool`, `payValues`, `pay`, `buyWith` ani `seedTrip` mince neznají –
     platí se obilím a luštěninami, osivo hřivnami a krávami, i když má ves mincí dost.

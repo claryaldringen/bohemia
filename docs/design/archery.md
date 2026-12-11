@@ -339,8 +339,10 @@ zůstaly (Hroty níž).
     prodávají, nekupují (návrh Clauda podle Martina).
     - **Kolik veze kupec:** 4 luky a 8 svazků po 24 šípech na průjezd (návrh Clauda; mečů vozí 2).
     - **Cena** (rešerše, oddíl 6 – odhad z anglických cen 14. století v poměru k volu): **luk
-      ≈ 135 kg obilí (9 mincí)**, **svazek 24 šípů ≈ 120 kg obilí (8 mincí)**, tj. šíp ≈ 5 kg
-      obilí; meč stojí 1 800 kg (120 mincí), luk je tak ≈ třináctina meče (návrh Clauda – Rozhodnutí 11). Šípy se
+      ≈ 135 kg obilí (1,5 mince)**, **svazek 24 šípů ≈ 120 kg obilí (1⅓ mince)**, tj. šíp ≈ 5 kg
+      obilí; meč stojí 1 800 kg (20 mincí), luk je tak ≈ třináctina meče (návrh Clauda – Rozhodnutí 11;
+      původní „9 a 8 mincí“ byla chyba převodu – mince je 90 kg obilí, opraveno 10. 12. 2026, Doplňky
+      plánu luku, bod 1). Luk váží 1 kg a svazek 1,5 kg (šíp s hrotem ≈ 60 g; bod 2). Šípy se
       prodávají po svazcích – svazek 24 šípů je doložená obchodní jednotka (rešerše) a vejde se
       do toulce. Na trhu mezi vsemi stejné relativní ceny.
     - **Objednávka u kupců ve vlastní vsi** jako zbroj ([trhy](markets.md) – Rozhodnutí plánu 4,
@@ -414,8 +416,8 @@ zůstaly (Hroty níž).
 - **Luk je věc:** dnes má luk každý muž rodu sám od sebe; nově muž rodu, kterému je 14 let,
   potřebuje luk od lukaře, souseda nebo kupců – bez něj bojuje jako muž bez luku (výcvik na dvorku
   beze změny).
-- **Luky a šípy jsou zboží** – u lukaře souseda za obilí, u cizích kupců za mince (luk 9 mincí,
-  svazek 24 šípů 8 mincí), objednávka u kupců ve vlastní vsi jako zbroj.
+- **Luky a šípy jsou zboží** – u lukaře souseda za obilí, u cizích kupců za mince (luk 1,5 mince,
+  svazek 24 šípů 1⅓ mince), objednávka u kupců ve vlastní vsi jako zbroj.
 - **Kovář kove hroty** pro lukaře, ves s lukařem spotřebuje o trochu víc hřiven; lukař ve vsi bez
   kováře hroty kupuje.
 - **Ikona toulce a luku** v panelu člověka, panel dílny lukaře.
@@ -461,8 +463,8 @@ Zodpovězené Martinem jsou přeškrtnuté s citátem; ostatní platí jako náv
     z ≈ 10 g hřiven, přednostně jako kování vozů), ve vsi bez kováře je koupí u kováře okolí. Má to
     tak zůstat, nebo má lukař kovat hroty sám? Doporučení: **od kováře** – i v pramenech hrot
     dělal kovář a ves s lukařem a kovářem si vystačí sama.
-11. **Cena u kupců** – Kupci vezou 4 luky a 8 svazků po 24 šípech; luk stojí 9 mincí (≈ 135 kg
-    obilí), svazek 8 mincí (≈ 120 kg) – meč 120 mincí, takže za meč je 13 luků. Je to tak dobře?
+11. **Cena u kupců** – Kupci vezou 4 luky a 8 svazků po 24 šípech; luk stojí 1,5 mince (≈ 135 kg
+    obilí), svazek 1⅓ mince (≈ 120 kg) – meč 20 mincí, takže za meč je 13 luků. Je to tak dobře?
     Doporučení: **ano** – poměr k volu podle anglických cen 14. století; v raném středověku mohl
     být luk dražší, ale pramen chybí.
 12. **Zásoba šípů** – Lukař dělá šípy do plných toulců a k tomu do zásoby jeden toulec na

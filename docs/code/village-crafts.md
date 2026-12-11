@@ -521,8 +521,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   - **Den:** `workBowyer` – práce dne (`labor.craft × labor.skill`) napřed na všechny chybějící
     luky (1 čd), pak na šípy (0,05 čd, jen s hrotem z `CraftStocks.arrowheads`); rozdělaný kus drží
     `Workshop.bowyerWork` (nejde na šípy, dokud nejsou luky). Bez hrotů jen luky, pak `no-heads`.
-    Hotové jde do `arms` (zásoba vsi). Zakázky jiných vsí a hroty od kováře přibudou s úlohami
-    9 a 11 plánu.
+    Hotové jde do `arms` (zásoba vsi). Zakázky jiných vsí (`good` `bows` a `arrowBundles` v `VillageMarket.orders`; svazek = 24 šípů)
+    přičítá `bowyerTargets` k vlastní potřebě (`bowyerNeeds`); hroty od kováře viz Hroty.
+    Nad `bowyerNeeds` ves luky a svazky nabízí na trhu (village-trade.md – Mince a zbroj).
   - **Odpočinek a výcvik:** `restingCrafters` – nic k výrobě = `training` (mimo žňový den a okno
     setí, kdy `resting` a lukař pracuje se vsí jako řemeslníci na žních); chybí hroty a není co
     dělat = `no-heads` (pracuje se vsí). V `dayPeople` (`simulate-work-people.ts`) zůstává

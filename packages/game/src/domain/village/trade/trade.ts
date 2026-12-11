@@ -27,10 +27,13 @@ import {
   isLivestockGood,
   isPeopleGood,
 } from './goods';
+import { WAR } from '../../war/rules-war';
 import { CARTS, HIDES, IRON, TRADE, TRADE_GOOD_VALUES } from '../rules';
 import { ensureWares } from '../wares/wares';
 import { tradeSeason, tradeWeather } from './trade-weather';
 import type {
+  ArcheryGood,
+  ArmsGood,
   CartGood,
   CartKind,
   ChronicleEvent,
@@ -158,8 +161,21 @@ export function villageGoodStock(
     case 'swords':
     case 'mailShirts':
     case 'helmets':
-      return Math.floor(state.arms?.[good] ?? 0);
+    case 'bows':
+    case 'arrowBundles':
+      return armsStockOf(state, good);
   }
+}
+
+/** Šípů ve svazku na trhu – plný toulec (archery.md – Pravidla 6.23, Rozhodnutí plánu 15). */
+export const ARROWS_PER_BUNDLE = WAR.archery.quiver;
+
+/** Zbroj, luky a svazky šípů ve vsi po celých kusech (svazek = `ARROWS_PER_BUNDLE` šípů ze zásoby). */
+export function armsStockOf(state: VillageState, good: ArmsGood | ArcheryGood): number {
+  if (good === 'arrowBundles') {
+    return Math.floor((state.arms?.arrows ?? 0) / ARROWS_PER_BUNDLE + EPSILON);
+  }
+  return Math.floor(state.arms?.[good] ?? 0);
 }
 
 /**
@@ -329,11 +345,16 @@ export function addGood(state: VillageState, good: TradeGood, amount: number, da
     }
     case 'swords':
     case 'mailShirts':
-    case 'helmets': {
-      const next = Math.max(0, (state.arms?.[good] ?? 0) + amount);
-      if (next > 0) (state.arms ??= {})[good] = next;
+    case 'helmets':
+    case 'bows':
+    case 'arrowBundles': {
+      // svazek = 24 šípů ze zásoby `arms.arrows` (archery.md – Pravidla 6.23)
+      const key = good === 'arrowBundles' ? 'arrows' : good;
+      const change = good === 'arrowBundles' ? amount * ARROWS_PER_BUNDLE : amount;
+      const next = Math.max(0, (state.arms?.[key] ?? 0) + change);
+      if (next > 0) (state.arms ??= {})[key] = next;
       else if (state.arms) {
-        delete state.arms[good];
+        delete state.arms[key];
         if (Object.keys(state.arms).length === 0) delete state.arms;
       }
     }

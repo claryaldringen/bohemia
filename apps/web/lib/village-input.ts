@@ -18,7 +18,8 @@ import {
   type TradeGoods,
   type TradePeople,
   TRADE_GOODS,
-  ARMS_GOODS,
+  ARMS_ORDER_GOODS,
+  type ArcheryGood,
   type ArmsGood,
   HOUSE_TYPES_BEST_FIRST,
   MASON_CRAFTS,
@@ -682,9 +683,11 @@ export function parseMarketPeopleInput(value: unknown): TradePeople | null {
  * Vstup objednávky zbroje u cizích kupců `{ good, amount }` (markets.md – Rozhodnutí plánu 4, bod
  * 15): zbroj a celý nezáporný počet kusů (0 = nic), jinak null. Kam kupci jezdí, hlídá jádro.
  */
-export function parseArmsOrderInput(value: unknown): { good: ArmsGood; amount: number } | null {
+export function parseArmsOrderInput(
+  value: unknown,
+): { good: ArmsGood | ArcheryGood; amount: number } | null {
   if (!isRecord(value)) return null;
-  const good = ARMS_GOODS.find((g) => g === value.good);
+  const good = ARMS_ORDER_GOODS.find((g) => g === value.good);
   const { amount } = value;
   if (good === undefined || !Number.isInteger(amount) || (amount as number) < 0) return null;
   return { good, amount: amount as number };

@@ -216,6 +216,9 @@ describe('zápočet tržního dne (markets.md – Pravidla 5, Rozhodnutí plánu
       'swords',
       'mailShirts',
       'helmets',
+      // luky a svazky šípů (archery.md – Pravidla 6.23)
+      'bows',
+      'arrowBundles',
       'coins',
       // lidé po skupinách (markets.md – Rozhodnutí plánu 3, bod 10) – otroci po jednom napřed
       // (Rozhodnutí plánu 5, bod 6)

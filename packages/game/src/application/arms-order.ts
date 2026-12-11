@@ -1,7 +1,7 @@
 import type { Landscape } from '../domain/landscape';
 import { setArmsOrder } from '../domain/village';
 import { cloneState } from '../domain/village/core/clone';
-import type { ArmsGood } from '../domain/village/types';
+import type { ArcheryGood, ArmsGood } from '../domain/village/types';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -11,7 +11,7 @@ import type { VillageRepository, VillageResult } from './villages';
 
 export interface OrderArmsInput {
   villageId: string;
-  good: ArmsGood;
+  good: ArmsGood | ArcheryGood;
   /** Kolik kusů má ves od kupců koupit; 0 = nic. */
   amount: number;
   /** Dnešní herní den (index dne) – ves se nejdřív dopočítá do dneška. */

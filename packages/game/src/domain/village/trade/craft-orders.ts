@@ -137,6 +137,8 @@ export function orderTargets(state: VillageState, day: number): Record<OrderGood
     ironBars: 0,
     twoWheelCarts: 0,
     fourWheelCarts: 0,
+    bows: 0,
+    arrowBundles: 0,
   };
   for (const order of state.market?.orders ?? []) {
     if (isLive(order.day, day)) targets[order.good] += order.amount;

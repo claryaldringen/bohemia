@@ -2,7 +2,7 @@ import { WAR } from '../../war/rules-war';
 import { isBowyerHand, isBowyerMan, isVillageArcher } from '../people/archers';
 import { isLineMan } from '../people/dynasty';
 import { ageYears, isAway, isInjured } from '../people/people';
-import { AGE, BOWYER, LORD } from '../rules';
+import { AGE, BOWYER, LORD, MARKET } from '../rules';
 import type { Dwelling, Person, VillageState, WorkshopActivity } from '../types';
 import type { WorkshopLabor } from './crafts';
 
@@ -39,6 +39,36 @@ function growsIntoArcher(state: VillageState, person: Person, day: number): bool
  * v toulcích chybí) a zásoba jednoho toulce na střelce, mínus šípy v zásobě. Jen čte stav.
  */
 export function bowyerTargets(state: VillageState, day: number): BowyerTargets {
+  const needs = bowyerNeeds(state, day);
+  const orders = bowyerOrders(state, day);
+  const stock = state.arms;
+  return {
+    bows: Math.max(0, needs.bows + orders.bows - (stock?.bows ?? 0)),
+    arrows: Math.max(0, needs.arrows + orders.arrows - (stock?.arrows ?? 0)),
+  };
+}
+
+/**
+ * Luky a šípy na živé zakázky jiných vsí (archery.md – Pravidla 6.22; `VillageMarket.orders`):
+ * luky a svazky po `FULL` šípech; lukař je dělá navíc k vlastní potřebě (markets.md – Rozhodnutí
+ * plánu 3, bod 6). Vypršelé zakázky (`MARKET.orderDays`) se nepočítají.
+ */
+function bowyerOrders(state: VillageState, day: number): BowyerTargets {
+  const out = { bows: 0, arrows: 0 };
+  for (const order of state.market?.orders ?? []) {
+    if (day - order.day > MARKET.orderDays) continue;
+    if (order.good === 'bows') out.bows += order.amount;
+    else if (order.good === 'arrowBundles') out.arrows += order.amount * FULL;
+  }
+  return out;
+}
+
+/**
+ * Vlastní potřeba vsi bez zásoby a zakázek (archery.md – Pravidla 6.7; Rozhodnutí plánu 11): luky
+ * pro střelce bez luku a chlapce, kterým do roka bude 14 let, a šípy do plných toulců střelců
+ * s rezervou jednoho toulce na střelce. Nad ni ves nabízí luky a svazky na trhu (`craftOffer`).
+ */
+export function bowyerNeeds(state: VillageState, day: number): BowyerTargets {
   let archers = 0;
   let unarmed = 0;
   let missing = 0;
@@ -55,18 +85,14 @@ export function bowyerTargets(state: VillageState, day: number): BowyerTargets {
       unarmed++;
     }
   }
-  const stock = state.arms;
-  return {
-    bows: Math.max(0, unarmed - (stock?.bows ?? 0)),
-    arrows: Math.max(0, missing + BOWYER.reserveQuivers * FULL * archers - (stock?.arrows ?? 0)),
-  };
+  return { bows: unarmed, arrows: missing + BOWYER.reserveQuivers * FULL * archers };
 }
 
 /**
  * Den dílny lukaře (mutuje stav): práce dne (po výkonu podle praxe) jde napřed na luky, pak na šípy
  * do potřeby – hrot ubude ze zásoby dílny; bez hrotů se dělají jen luky. Hotové jde do zásoby vsi,
- * rozdělaná práce na dalším kuse se přenáší do dalšího dne. Zakázky jiných vsí přibudou s luky
- * a šípy jako zbožím (plán luku – Úloha 11).
+ * rozdělaná práce na dalším kuse se přenáší do dalšího dne. Práce zahrnuje i živé zakázky
+ * jiných vsí na luky a svazky šípů (`bowyerOrders` – archery.md, Pravidla 6.22).
  */
 export function workBowyer(
   state: VillageState,

@@ -37,8 +37,8 @@ import {
   type SmithOreSummary,
 } from '../crafts/smith-supply';
 import { craftSkillSummary, type CraftSkillSummary } from '../crafts/craft-skill';
-import { hidesOnHand } from '../trade/trade';
-import { ARMS_GOODS } from '../trade/goods';
+import { armsStockOf, hidesOnHand } from '../trade/trade';
+import { ARMS_ORDER_GOODS } from '../trade/goods';
 import { isFull, isOvercrowded } from '../buildings/dwellings';
 import { waitingHouseholds } from '../people/households';
 import { familyCounts, type FamilyCounts } from '../people/kinship';
@@ -122,6 +122,7 @@ import {
 import { sacredOakNow, type SacredOakNow } from '../people/sacred-life';
 import type {
   AbandonedStructure,
+  ArcheryGood,
   ArmsGood,
   CharcoalKiln,
   KilnStage,
@@ -533,8 +534,11 @@ export interface WaresView {
   jewelleryG?: number;
   /** Násobek šperkaře (`JEWELLER.factor`) k popisku kapacity; je s `jewelleryG`. */
   jewelleryFactor?: number;
-  /** Zbroj vsi po kusech, jen druhy s kladným počtem; chybí = žádná. */
-  arms?: Partial<Record<ArmsGood, number>>;
+  /**
+   * Zbroj, luky a svazky šípů vsi po kusech, jen druhy s kladným počtem; chybí = žádná (svazek =
+   * 24 šípů – archery.md, Pravidla 6.23).
+   */
+  arms?: Partial<Record<ArmsGood | ArcheryGood, number>>;
 }
 
 /** Svíčky z vosku pro panel zboží (`candlesSummary` – hides-honey.md, Spotřeba vosku). */
@@ -994,9 +998,9 @@ function waresView(state: VillageState): WaresView | null {
   const coins = Math.floor(state.coins ?? 0);
   const goldG = roundGold(state.gold ?? 0);
   const jewelleryG = roundGold(jewelleryOf(state));
-  const arms: Partial<Record<ArmsGood, number>> = {};
-  for (const good of ARMS_GOODS) {
-    const n = Math.floor(state.arms?.[good] ?? 0);
+  const arms: Partial<Record<ArmsGood | ArcheryGood, number>> = {};
+  for (const good of ARMS_ORDER_GOODS) {
+    const n = armsStockOf(state, good);
     if (n > 0) arms[good] = n;
   }
   const hasArms = Object.keys(arms).length > 0;

@@ -48,6 +48,12 @@ export type ArmsGood = 'swords' | 'mailShirts' | 'helmets';
 export type ArcheryStock = 'bows' | 'arrows';
 
 /**
+ * Luky a šípy na trhu po kusech (archery.md – Pravidla 6.22 a 6.23): luk a svazek 24 šípů
+ * (`WAR.archery.quiver`); ze zásoby vsi (`arms.bows`, `arms.arrows`), kupci je vezou jako zbroj.
+ */
+export type ArcheryGood = 'bows' | 'arrowBundles';
+
+/**
  * Zboží obchodu (trade.md – Sousedé): jen to, co ves sama má – obilí, maso, sýr, luštěniny (kg),
  * dobytek (kusy – krávy, mladí a vycvičení voli – `CattleGood`), klády (kusy), keramika, železné
  * hřivny, uhlí (kg). Nástroje (`tools`) jsou od 20. 10. 2026 vybavení domácností – od plánu 3
@@ -80,6 +86,7 @@ export type TradeGood =
   | 'wax'
   | 'wine'
   | ArmsGood
+  | ArcheryGood
   | 'coins'
   | 'gold'
   | PeopleGood;

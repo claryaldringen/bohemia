@@ -92,6 +92,11 @@ export const TRADE_GOOD_VALUES = {
   swords: { valueKg: 1800, carryKg: 1.5 },
   mailShirts: { valueKg: 7200, carryKg: 12 },
   helmets: { valueKg: 3600, carryKg: 1.5 },
+  // luky a svazky šípů (archery.md – Pravidla 6.23; Doplňky plánu luku, bod 1 a 2; návrh Clauda):
+  // platí váha v obilí – luk 135 kg (1,5 mince), svazek 24 šípů 120 kg (1⅓ mince), za meč 13 luků;
+  // luk váží 1 kg a svazek 1,5 kg (šíp s hrotem ≈ 60 g), takže 25 kg unese 16 svazků
+  bows: { valueKg: 135, carryKg: 1 },
+  arrowBundles: { valueKg: 120, carryKg: 1.5 },
   coins: { valueKg: MARKET.grainKgPerCoin, carryKg: 0 },
   // zlato (gold.md – Pravidla 2 a Mince 2,4 g, bod 1; rešerše 2026-11-26-gold.md): gram stojí
   // 1 ÷ `GOLD.coinGrams` mince, tedy 37,5 kg obilí; nic neváží jako mince – správce plní náklad do

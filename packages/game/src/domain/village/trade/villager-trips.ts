@@ -42,6 +42,7 @@ import {
 } from '../crafts/craft-buying';
 import { cartOxen, cartsWithOxen, tradeHomeCarts } from '../crafts/carts';
 import { arrowheadKg, arrowheadsInKg, arrowheadsShort } from '../crafts/arrowheads';
+import { bowyerNeeds } from '../crafts/bowyer';
 import { cartIronShortKg } from '../crafts/cart-iron';
 import {
   craftTargets,
@@ -89,7 +90,7 @@ import {
   type TransportTrip,
 } from './market-trip';
 import { nearbyLeg, nearbyTarget, nearestNearby, nearestWith, travelNearby } from './nearby';
-import { expeditionLaborNeed, villageGoodStock } from './trade';
+import { ARROWS_PER_BUNDLE, expeditionLaborNeed, villageGoodStock } from './trade';
 
 /** Tolerance proti chybám desetinných čísel. */
 const EPSILON = 1e-9;
@@ -843,6 +844,32 @@ function arrowheadTrip(t: TripDay): void {
 }
 
 /**
+ * Luky a svazky šípů od lukaře souseda 15. 11. (archery.md – Pravidla 6.22; plán luku, Úloha 11):
+ * ves nemá pracujícího lukaře a chybí jí luky nebo šípy do potřeby (`bowyerNeeds` mínus zásoba
+ * vsi; svazek = 24 šípů, zaokrouhleno nahoru) → seznam jsou luky a svazky u nejbližší vsi okolí
+ * s lukařem ze zprávy (kromě té, která zakázku nevzala), platba z přebytku obilím jako u kování
+ * vozů – podle potřeby, ne podle ušetřené práce (luk práci neušetří). Lukař souseda je prodá ze
+ * zásoby nad svou potřebu, jinak je udělá na zakázku (`orderTargets`). Veze-li totéž výprava
+ * vesničanů, nebo čeká zakázka u vsi okolí, čeká se. Ves bez lukaře v okolí nekoupí nic.
+ */
+function bowyerTrip(t: TripDay): void {
+  const { state, day } = t;
+  if (!isOn(day, CRAFT_BUYING.day) || ownCraftsmanWorks(state, 'bowyer')) return;
+  const needs = bowyerNeeds(state, day);
+  const missing: [OrderGood, number][] = [
+    ['bows', needs.bows - (state.arms?.bows ?? 0)],
+    ['arrowBundles', Math.ceil((needs.arrows - (state.arms?.arrows ?? 0)) / ARROWS_PER_BUNDLE)],
+  ];
+  for (const [good, amount] of missing) {
+    if (amount < 1 || onTheWay(state, good, 'villagers') || nearbyOrder(state, day, good)) continue;
+    const village = craftsmanFor(t, 'bowyer', good);
+    if (!village) continue;
+    const bought = buyWith(t, village, good, amount);
+    if (bought) addToHaul(t, village, bought);
+  }
+}
+
+/**
  * Hřivny pro vlastního kováře 15. 11. (crafts.md – Kovář – houba, hřivny a vybavení; Martin
  * 4. 12. 2026: „Hřivna je polotovar. … Akorát se může rozhodnout, že je pro něj výhodnější nakoupit
  * hřivny od jiného kováře nebo od kupce, než si vyrábět vlastní“): ve vsi pracuje kovář, chybí mu
@@ -961,6 +988,7 @@ export function villagerTripsDay(state: VillageState, day: number, coverage: Cra
   seedTrip(t, again.includes('seed'));
   cartIronTrip(t);
   arrowheadTrip(t);
+  bowyerTrip(t);
   // nástroje od kováře nesou napřed kování vozů, které na něj čekají (jen bez pracujícího kováře)
   let ironShort = cartIronShortKg(state);
   if (ironShort > EPSILON && ownCraftsmanWorks(state, 'smith')) ironShort = 0;

@@ -41,7 +41,9 @@ describe('jednotky zboží obchodu', () => {
   it('jména zboží ve výčtu malými písmeny, bez počtů a bez nul (kupci, plán 4)', () => {
     // od plánu 6 kupci kupují i zlato – první v pořadí
     expect(goodsNames(MERCHANTS.wants)).toBe('zlato, med, víno, vosk, kožešiny a otroky');
-    expect(goodsNames(MERCHANTS.goods)).toBe('meče, kroužkové košile, helmy a víno');
+    expect(goodsNames(MERCHANTS.goods)).toBe(
+      'meče, kroužkové košile, helmy, luky, svazky šípů a víno',
+    );
     expect(goodsNames({ honey: 2, wax: 0 })).toBe('med');
     expect(goodsNames({})).toBe('');
     // otroci ve 4. pádě (plán 5, bod 6)

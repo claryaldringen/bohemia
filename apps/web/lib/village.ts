@@ -33,6 +33,7 @@ import {
   turnTripHome,
   orderArms,
   offerSlaves,
+  type ArcheryGood,
   type ArmsGood,
   type MarketOrder,
   type MarketTripPeople,
@@ -1158,7 +1159,7 @@ export async function turnTripHomeForPlayer(
 export function orderArmsForPlayer(
   playerId: string,
   villageId: string,
-  order: { good: ArmsGood; amount: number },
+  order: { good: ArmsGood | ArcheryGood; amount: number },
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'orderArms', (ctx) =>
     orderArms(

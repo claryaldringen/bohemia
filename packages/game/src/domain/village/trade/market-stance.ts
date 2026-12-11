@@ -20,6 +20,7 @@ import {
 import { idleCartsOf } from '../crafts/carts';
 import { cattlePlagueNearby } from '../disasters/cattle-plague';
 import { ownCraftsmanWorks } from '../crafts/craft-buying';
+import { bowyerNeeds } from '../crafts/bowyer';
 import { craftCoverage, craftStocks, craftTargets, smithBarsTargetKg } from '../crafts/crafts';
 import { ironBarsKg, toolEquipmentKg, toolNeedKg } from '../crafts/iron';
 import { cartsWanted, missingCart, oxenTrainingTarget } from '../livestock/draft';
@@ -36,7 +37,7 @@ import { horsesForSale, horsesOf } from './horse-trade';
 import { peopleWanted } from './market-people';
 import { emigrantGroups } from './people-trade';
 import { offeredSlaveIds } from './slaves';
-import { villageGoodStock } from './trade';
+import { ARROWS_PER_BUNDLE, villageGoodStock } from './trade';
 import { coinPriceOf } from './market-prices';
 import { communionPurchaseL, wholeCoinsPurchase, wineYearNeedL } from './wine-need';
 
@@ -71,7 +72,7 @@ function giveTo(
 /**
  * Výrobky dílen, které ves v den `day` nabízí (Rozhodnutí plánu 3, bod 5) – nad vlastní potřebu:
  * nástroje nad `toolNeedKg`, keramika a dřevěné nářadí nad `craftTargets`, hřivny nad
- * `smithBarsTargetKg`, volné vozy nad `cartsWanted`; nejvýš `villageGoodStock`. Táž čísla jako
+ * `smithBarsTargetKg`, volné vozy nad `cartsWanted`, luky a svazky šípů nad `bowyerNeeds`; nejvýš `villageGoodStock`. Táž čísla jako
  * v `marketStance`, jen bez výhledu správce (`stewardOutlook`), takže je levná – hotové zakázky ji
  * počítají každý den (`fillOrders`). Prázdné položky se nezapisují.
  */
@@ -87,6 +88,16 @@ export function craftOffer(state: VillageState, day: number): TradeGoods {
   for (const good of CART_GOODS) {
     const kind = cartGoodKind(good);
     give(good, idleCartsOf(state, kind).length - cartsWanted(state, kind));
+  }
+  // luky a svazky šípů nad potřebu vsi nabízí jen ves s pracujícím lukařem (archery.md – Pravidla
+  // 6.22; Rozhodnutí plánu 15)
+  if (ownCraftsmanWorks(state, 'bowyer')) {
+    const needs = bowyerNeeds(state, day);
+    give('bows', (state.arms?.bows ?? 0) - needs.bows);
+    give(
+      'arrowBundles',
+      Math.floor(((state.arms?.arrows ?? 0) - needs.arrows) / ARROWS_PER_BUNDLE),
+    );
   }
   return offer;
 }

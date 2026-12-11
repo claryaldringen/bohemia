@@ -5,6 +5,7 @@
 import type {
   CartGood,
   CartKind,
+  ArcheryGood,
   ArmsGood,
   CattleGood,
   Craft,
@@ -18,6 +19,18 @@ import type {
 
 /** Zbroj v obchodu v pořadí panelu (markets.md – Rozhodnutí plánu 4, bod 7). */
 export const ARMS_GOODS: readonly ArmsGood[] = ['swords', 'mailShirts', 'helmets'];
+
+/**
+ * Luky a svazky šípů v obchodu (archery.md – Pravidla 6.22 a 6.23): za zbrojí, kupci je vezou
+ * jako zbroj a objednávka u kupců je bere stejně (`ARMS_ORDER_GOODS`).
+ */
+export const ARCHERY_GOODS: readonly ArcheryGood[] = ['bows', 'arrowBundles'];
+
+/** Zboží objednávky u kupců (`VillageState.armsOrder`): zbroj, pak luky a svazky šípů. */
+export const ARMS_ORDER_GOODS: readonly (ArmsGood | ArcheryGood)[] = [
+  ...ARMS_GOODS,
+  ...ARCHERY_GOODS,
+];
 
 /** Mince jako zboží (markets.md – Rozhodnutí plánu 4, bod 1): kusy, celé. */
 export const COIN_GOOD = 'coins' as const;
@@ -110,6 +123,7 @@ export const TRADE_GOODS: readonly TradeGood[] = [
   'furs',
   'wax',
   ...ARMS_GOODS,
+  ...ARCHERY_GOODS,
   COIN_GOOD,
   ...PEOPLE_GOODS,
 ];
@@ -132,6 +146,7 @@ export const PIECE_GOODS: readonly TradeGood[] = [
   'hides',
   'furs',
   ...ARMS_GOODS,
+  ...ARCHERY_GOODS,
   COIN_GOOD,
   ...PEOPLE_GOODS,
 ];
@@ -173,7 +188,7 @@ export function isPieceGood(good: TradeGood): boolean {
 
 /**
  * Výrobky dílen, na které jde zakázka, v pořadí `TRADE_GOODS` (markets.md – Rozhodnutí plánu 3,
- * bod 6): keramika, nástroje, dřevěné nářadí, vozy a hřivny.
+ * bod 6): keramika, nástroje, dřevěné nářadí, vozy a hřivny, luky a svazky šípů od lukaře (archery.md – Pravidla 6.22).
  */
 export const ORDER_GOODS: readonly OrderGood[] = [
   'pottery',
@@ -181,6 +196,7 @@ export const ORDER_GOODS: readonly OrderGood[] = [
   'woodTools',
   ...CART_GOODS,
   'ironBars',
+  ...ARCHERY_GOODS,
 ];
 
 /**
@@ -195,6 +211,8 @@ export const ORDER_CRAFT: Readonly<Record<OrderGood, Craft>> = {
   ironBars: 'smith',
   twoWheelCarts: 'carpenter',
   fourWheelCarts: 'carpenter',
+  bows: 'bowyer',
+  arrowBundles: 'bowyer',
 };
 
 /** Je zboží výrobek dílny, na který jde zakázka (`ORDER_GOODS`)? */

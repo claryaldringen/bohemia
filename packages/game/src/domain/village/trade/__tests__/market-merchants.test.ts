@@ -50,7 +50,14 @@ const VISIT = nextMerchantVisit([STOP], D)!;
 const DAY = VISIT.day;
 const KEY = VISIT.key;
 /** Ceny zbroje, kterou kupec veze – bez poptávky stojí na dně. */
-const ARMS_PRICES: MarketPrices = { swords: 20, mailShirts: 80, helmets: 40 };
+// ceny v mincích: zbroj, luk 135 kg (1,5 mince) a svazek šípů 120 kg (1⅓ mince) – archery.md, Pravidla 6.23
+const ARMS_PRICES: MarketPrices = {
+  swords: 20,
+  mailShirts: 80,
+  helmets: 40,
+  bows: 135 / 90,
+  arrowBundles: 120 / 90,
+};
 
 /** Dny prvních `n` průjezdů kupců od `DAY`. */
 function visitDays(n: number): number[] {
@@ -173,7 +180,7 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
       {
         day: DAY,
         kind: 'merchants-arrived',
-        sells: { swords: 2, mailShirts: 1, helmets: 2, wine: 180 },
+        sells: { swords: 2, mailShirts: 1, helmets: 2, bows: 4, arrowBundles: 8, wine: 180 },
         buys: { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 },
       },
     ]);
@@ -189,7 +196,7 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
           arrivedDay: DAY,
           lastDay: DAY,
           travelDays: 0,
-          goods: { swords: 2, mailShirts: 1, helmets: 2, wine: 180 },
+          goods: { swords: 2, mailShirts: 1, helmets: 2, bows: 4, arrowBundles: 8, wine: 180 },
           horses: [],
           wants: { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 },
           sold: {},
@@ -200,7 +207,12 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
       ],
       nextOrder: 2,
       arrivals: [
-        { name: '', day: DAY, goods: ['wine', 'swords', 'mailShirts', 'helmets'], merchants: true },
+        {
+          name: '',
+          day: DAY,
+          goods: ['wine', 'swords', 'mailShirts', 'helmets', 'bows', 'arrowBundles'],
+          merchants: true,
+        },
       ],
       merchantsYear: 601,
     });
@@ -213,7 +225,12 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
     const s = host();
     merchantsArrive(s, DAY);
     expect(villageReport(s, DAY).traders).toStrictEqual([
-      { name: '', day: DAY, goods: ['wine', 'swords', 'mailShirts', 'helmets'], merchants: true },
+      {
+        name: '',
+        day: DAY,
+        goods: ['wine', 'swords', 'mailShirts', 'helmets', 'bows', 'arrowBundles'],
+        merchants: true,
+      },
     ]);
     // zpráva o vsi kupce nevzniká – žádnou nemá
     expect(s).not.toHaveProperty('news');
@@ -423,7 +440,14 @@ describe('tržní den s kupci (marketDay)', () => {
     expect(result.sold.furs).toBeCloseTo(60, 9);
     expect(result.bought).toEqual({ swords: 1 });
     expect(result.unsold).toEqual({});
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
+    expect(merchant.goods).toEqual({
+      swords: 1,
+      mailShirts: 1,
+      helmets: 2,
+      bows: 4,
+      arrowBundles: 8,
+      wine: 180,
+    });
     expect(merchant.sold).toEqual({ swords: 1 });
     expect(Object.keys(merchant.bought).sort()).toEqual(['furs', 'honey', 'wax']);
     expect(merchant.wants).toEqual({ gold: 1_000, wine: 300, slaves: 10 }); // zlato ani otroky nikdo nenabízel
@@ -454,7 +478,14 @@ describe('tržní den s kupci (marketDay)', () => {
     const result = resultOf(s, 'market:a:1');
     expect(result.bought).toEqual({ swords: 1 });
     expect(result.unsold).toEqual({ coins: 30 });
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
+    expect(merchant.goods).toEqual({
+      swords: 1,
+      mailShirts: 1,
+      helmets: 2,
+      bows: 4,
+      arrowBundles: 8,
+      wine: 180,
+    });
     expect(merchant.sold).toEqual({ swords: 1 });
     // mince za meč u kupce zanikly
     expect(allCoins(s)).toBe(30);
@@ -469,7 +500,14 @@ describe('tržní den s kupci (marketDay)', () => {
     const merchant = merchantOf(s);
     marketDay(s, DAY);
     // meč prodal za 20 mincí, kožešiny koupil za 3 (2,67 nahoru) – mince u něj nezůstaly
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
+    expect(merchant.goods).toEqual({
+      swords: 1,
+      mailShirts: 1,
+      helmets: 2,
+      bows: 4,
+      arrowBundles: 8,
+      wine: 180,
+    });
     expect(merchant.bought).toEqual({ furs: 30 });
     expect(merchant).not.toHaveProperty('coinsPaid');
     expect(merchant).not.toHaveProperty('coinsGot');
@@ -962,6 +1000,8 @@ describe('ceny v den kupců (marketDay)', () => {
     // ostatní ceny, které by poptávka hostitele zvedla, se ani nezapsaly
     expect(after.market!.prices).toMatchObject(ARMS_PRICES);
     expect(Object.keys(after.market!.prices).sort()).toEqual([
+      'arrowBundles',
+      'bows',
       'furs',
       'helmets',
       'honey',
@@ -1185,7 +1225,14 @@ describe('pobyt kupců na rušném trhu (extendMerchants)', () => {
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     marketDay(s, DAY);
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
+    expect(merchant.goods).toEqual({
+      swords: 1,
+      mailShirts: 1,
+      helmets: 2,
+      bows: 4,
+      arrowBundles: 8,
+      wine: 180,
+    });
     expect(resultOf(s, 'market:a:1')).toMatchObject({ bought: { swords: 1 }, coinsPaid: 20 });
     expect(allCoins(s)).toBe(0);
     const honey = 2 * initialPrice('honey');

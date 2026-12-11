@@ -16,7 +16,7 @@ describe('kronika – příjezd kupců, kteří kupují i otroky', () => {
         buys: { honey: 100, wax: 24, furs: 60, slaves: 10 },
       }),
     ).toBe(
-      'Přijeli kupci z daleka – prodávají meče, kroužkové košile, helmy a víno, kupují med, vosk, kožešiny a otroky.',
+      'Přijeli kupci z daleka – prodávají meče, kroužkové košile, helmy, luky, svazky šípů a víno, kupují med, vosk, kožešiny a otroky.',
     );
   });
 });

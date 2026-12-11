@@ -77,7 +77,13 @@ import type {
   VillageNews,
   VillageToll,
 } from './types-market';
-import type { ArcheryStock, ArmsGood, CraftPurchase, VillageTrade } from './types-trade';
+import type {
+  ArcheryGood,
+  ArcheryStock,
+  ArmsGood,
+  CraftPurchase,
+  VillageTrade,
+} from './types-trade';
 import type { WildlifeState } from './types-wildlife';
 import type { DisasterState } from './types-disasters';
 import type {
@@ -854,7 +860,7 @@ export interface VillageState {
    */
   raidTraces?: { fact: Extract<TidingFact, { kind: 'raid' }>; x: number; z: number }[];
   /** Kolik zbroje má ves ještě koupit od cizích kupců (Rozhodnutí plánu 4, bod 15) – celé kusy; chybí = nic. */
-  armsOrder?: Partial<Record<ArmsGood, number>>;
+  armsOrder?: Partial<Record<ArmsGood | ArcheryGood, number>>;
   /** Kolik otroků ves nabízí na svém trhu (markets.md – Rozhodnutí plánu 5, bod 8) – celé; chybí = žádní. */
   slavesForSale?: number;
   /**

@@ -223,7 +223,14 @@ describe('cizí kupci kupují otroky (markets.md – Rozhodnutí plánu 5, bod 7
     expect([result.sold, result.bought, result.unsold]).toEqual([{ slaves: 5 }, { swords: 1 }, {}]);
     expect(result).not.toHaveProperty('coinsGot');
     expect(result).not.toHaveProperty('coinsPaid');
-    expect(merchant.goods).toEqual({ swords: 1, mailShirts: 1, helmets: 2, wine: 180 });
+    expect(merchant.goods).toEqual({
+      swords: 1,
+      mailShirts: 1,
+      helmets: 2,
+      bows: 4,
+      arrowBundles: 8,
+      wine: 180,
+    });
     expect(merchant.sold).toEqual({ swords: 1 });
     expect(merchant.bought).toEqual({ slaves: 5 });
     expect(merchant.boughtPeople!.flatMap((g) => g.people.map((p) => p.id))).toEqual([

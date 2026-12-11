@@ -90,6 +90,9 @@ export const TRADE_GOOD_NAMES: Record<
     icon: 'mail-shirt',
   },
   helmets: { name: 'Helmy', genitive: 'helem', unit: 'ks', icon: 'helmet' },
+  // luky a svazky 24 šípů (archery.md – Pravidla 6.23); ikony přibudou s rozhraním (plán luku, Úloha 13)
+  bows: { name: 'Luky', genitive: 'luků', unit: 'ks', icon: 'sword' },
+  arrowBundles: { name: 'Svazky šípů', genitive: 'svazků šípů', unit: 'ks', icon: 'sword' },
   coins: { name: 'Mince', genitive: 'mincí', unit: 'ks', icon: 'coin' },
   gold: { name: 'Zlato', genitive: 'zlata', unit: 'g', icon: 'gold' },
   // otroci po jednom (markets.md – Rozhodnutí plánu 5, bod 6)

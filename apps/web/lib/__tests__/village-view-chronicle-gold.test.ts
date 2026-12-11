@@ -14,7 +14,7 @@ describe('kronika – příjezd kupců, kteří kupují i zlato (Rozhodnutí pl�
       buys: MERCHANTS.wants,
     } as unknown as ChronicleEvent;
     expect(chronicleText(event, 'Vlkov')).toBe(
-      'Přijeli kupci z daleka – prodávají meče, kroužkové košile, helmy a víno, kupují zlato, med, víno, vosk, kožešiny a otroky.',
+      'Přijeli kupci z daleka – prodávají meče, kroužkové košile, helmy, luky, svazky šípů a víno, kupují zlato, med, víno, vosk, kožešiny a otroky.',
     );
   });
 });
