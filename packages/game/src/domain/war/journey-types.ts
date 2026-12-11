@@ -232,9 +232,10 @@ export interface JourneyGroup extends CampaignGroup {
   /**
    * Lidé vozy u lesa vynášejí (`haulAtDoor`; groups.md, doplnění 10. 12. 2026 – Vynášení): `by` je
    * hlouček, který nosí, `nextTick` takt, kdy donese další cestu (null – první cesta ještě nedošla ke
-   * dveřím). Chybí – nikdo nenosí.
+   * dveřím). `load` – opačný směr: lidé po výstupu z lesa nosí náklad nad nosnost zpět na vůz
+   * (`loadStep`), `goal` je klíč jejich cíle při začátku (změna = nový rozkaz). Chybí – nikdo nenosí.
    */
-  haul?: { by: number; nextTick: number | null };
+  haul?: { by: number; nextTick: number | null; load?: { goal: string } };
 }
 
 /**

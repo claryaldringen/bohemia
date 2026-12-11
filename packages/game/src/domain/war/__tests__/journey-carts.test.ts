@@ -531,11 +531,46 @@ describe('vozy u hustého lesa – lidé vejdou, vůz zůstane (groups.md – do
     expect(out.groups).toHaveLength(1);
     expect(out.carts!.every((c) => c.group === out.groups[0]!.id)).toBe(true);
     expect(out.groups[0]!.inside).toBeUndefined();
-    // nad nosnost (25 kg) lidé naložili zpět na vůz, zbytek se vešel (vůz unese 400 kg)
+    // nad nosnost (25 kg) lidé po cestách naložili zpět na vůz, zbytek se vešel (vůz unese 400 kg)
     expect(out.members.map((m) => m.foodKg)).toEqual([25, 25]);
-    expect(out.carts![0]!.foodKg).toBe(350);
+    // (nakládání trvá cesty, po které lidé jedí – proto o něco méně než 350 kg)
+    expect(out.carts![0]!.foodKg).toBeGreaterThan(340);
+    expect(out.carts![0]!.foodKg).toBeLessThanOrEqual(350);
     // spřežení je zase zapřažené
     expect(out.carts!.every((c) => c.unyoked === undefined)).toBe(true);
+  });
+
+  it('nakládání zpět jde po cestách: lidé stojí venku u dveří, pak vůz vezmou a zapřáhnou', () => {
+    const inForest = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    const exit = intent(inForest.tick + 1, 2, { kind: 'exit' });
+    const mid = run(inForest, [exit], (s) => s.groups.some((g) => g.inside));
+    // hned po výstupu se nic nenaložilo: lidé stojí venku a nesou víc než 25 kg
+    expect(mid.groups.some((g) => g.haul?.load !== undefined)).toBe(true);
+    expect(mid.members.map((m) => m.foodKg)).toEqual([200, 200]);
+    expect(mid.carts![0]!.foodKg).toBe(0);
+    // po jedné cestě je naloženo 2 x 25 kg, ostatní ještě nese
+    const first = run(mid, [], (s) => s.carts![0]!.foodKg === 0);
+    expect(first.carts![0]!.foodKg).toBe(50);
+    expect(first.members.map((m) => m.foodKg)).toEqual([175, 175]);
+    expect(first.groups.some((g) => g.haul?.load !== undefined)).toBe(true);
+    expect(first.tick).toBeGreaterThan(mid.tick);
+    // vůz je stále vypřažený, dokud se nakládá
+    expect(first.carts![0]!.unyoked).toBe(true);
+  });
+
+  it('boj nebo rozkaz nakládání přeruší – co se nenaložilo, zůstane v lese', () => {
+    const inForest = run(start([CART]), [enterWoods()], (s) => !s.groups.some((g) => g.inside));
+    const exit = intent(inForest.tick + 1, 2, { kind: 'exit' });
+    const mid = run(inForest, [exit], (s) => s.groups.some((g) => g.inside));
+    const first = run(mid, [], (s) => s.carts![0]!.foodKg === 0);
+    const stop = intent(first.tick + 1, 3, {
+      kind: 'order',
+      order: { kind: 'go', pos: { x: edgeX - 40, z: 5 }, cell: { ...HOME.cell } },
+    });
+    const after = run(first, [stop], (s) => s.tick < first.tick + 2);
+    expect(after.groups.some((g) => g.haul !== undefined)).toBe(false);
+    expect(after.members.map((m) => m.foodKg)).toEqual([25, 25]);
+    expect(after.carts![0]!.foodKg).toBe(50);
   });
 
   it('vůz mezitím odvedl cizí – lidé si z lesa odnesou jen 25 kg, zbytek zůstane v lese', () => {

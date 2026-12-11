@@ -3079,9 +3079,16 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   na voze. **Scéna vynášení je zjednodušená:** hlouček celou dobu stojí u dveří, chůzi mezi vozem
   a dveřmi nekreslí. Vypřažený vůz cizí výprava neodvede (`unyoked` v `strayOutside`); vlastní lidé
   ho po výstupu z lesa zapřáhnou (`claimStandingCarts` smaže `unyoked`). Po výstupu z lesa (`leave`,
-  `leaveWhenSent`) `unloadOnExit` srovná náklad na nosnost: co je nad 25 kg na člověka, naloží na vlastní
-  vůz u dveří (`cartDoor`, do `CARTS.loadKg`, kořist napřed) okamžitě – bez chůze (přetížení kód jinak
-  nemodeluje); bez vozu či na plný vůz zbytek zůstane v lese (ztráta).
+  `leaveWhenSent`) `unloadOnExit` zjistí, kdo nese nad 25 kg (`WAR.carryKg.man`), a nakládání zpět
+  na vlastní vůz u dveří (`cartDoor`) jde po cestách jako vynášení, jen opačně (návrh Clauda
+  11. 12. 2026): vůz dostane `haul` s `load` (`goal` = klíč cíle hloučku při začátku) a `nextTick`
+  (`tripTicks`, chůze tam i zpět), `loadStep` (před `moveGroups`) každou cestu naloží každému nezraněnému
+  nejvýš 25 kg z toho, co nese nad nosnost (do `CARTS.loadKg`, kořist napřed). Dokud se nakládá, hlouček
+  stojí venku u dveří (`loadingAtDoor` – `moveGroups` ho nepohne, `arrivedTick` null). Skončí, když
+  nikdo nic nepřebývá nebo je vůz plný; přeruší ho boj (`engaged`, `attack`), nový rozkaz (změní se
+  `goalKey`) nebo zánik hloučku – co se nenaložilo (`trimOver`), zůstane v lese (ztráta; stejně bez
+  vozu). Vůz je po dobu nakládání vypřažený, `claimStandingCarts` ho (smaže `unyoked`) vezme až po
+  skončení (nakládající vůz přeskočí).
   Vůz bez vozky (`cartOnly`) je `herdOnly` – nevidí, nevaruje, nepobývá, skupina nečeká
   (`herdParty`), `afterLosses` ho nezahodí; domů nejde. `claimStandingCarts` (po `claimStrayHerds`)
   ho dá nejbližšímu vlastnímu hloučku, který stojí venku s živým člověkem (ne zajatcem) do

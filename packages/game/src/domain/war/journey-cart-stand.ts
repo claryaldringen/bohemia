@@ -9,6 +9,7 @@ import type {
   EnterTarget,
   JourneyCart,
   JourneyGroup,
+  JourneyMember,
   JourneyParty,
   JourneyState,
 } from './journey-types';
@@ -142,6 +143,17 @@ function carryTrip(s: JourneyState, group: number, carts: readonly JourneyCart[]
   for (const c of carts) if (c.lootKg !== undefined && c.lootKg <= 0) delete c.lootKg;
 }
 
+/** Trvání jedné cesty (tam i zpět) mezi dveřmi lesa a vozem hloučku `stand` v taktech (pěšky). */
+function tripTicks(s: JourneyState, g: JourneyGroup, stand: JourneyGroup): number {
+  const carriers = plunderersIn(s, [g.id]).length;
+  const door = stand.cartDoor ?? g.pos;
+  const walkM = Math.sqrt(dist2(stand.pos, door)) * 2;
+  const mPerTick =
+    marchSpeed({ onFoot: Math.max(1, carriers), riders: 0, woundedOnFoot: 0, herd: 0 }, s.day) /
+    TICKS_PER_SECOND;
+  return Math.max(1, Math.ceil(walkM / mPerTick));
+}
+
 /**
  * Hlouček `g` stojí u dveří lesa `t` a u kraje stojí jeho vozy (`leaveCartsAtForest`) – lidé vynášejí
  * (groups.md, doplnění 10. 12. 2026 – Vynášení; návrh Clauda): první cestu donesli po cestě ke dveřím,
@@ -157,7 +169,7 @@ export function haulAtDoor(
   t: Extract<EnterTarget, { kind: 'forest' }>,
   tick: number,
 ): boolean {
-  const stand = s.groups.find((x) => x.haul?.by === g.id);
+  const stand = s.groups.find((x) => x.haul?.by === g.id && x.haul.load === undefined);
   const haul = stand?.haul;
   if (stand === undefined || haul === undefined) return false;
   const carts = journeyCarts(s).filter((c) => c.group === stand.id);
@@ -169,13 +181,7 @@ export function haulAtDoor(
   }
   if (haul.nextTick === null || tick >= haul.nextTick) {
     carryTrip(s, g.id, carts);
-    const carriers = plunderersIn(s, [g.id]).length;
-    const door = stand.cartDoor ?? g.pos;
-    const walkM = Math.sqrt(dist2(stand.pos, door)) * 2;
-    const mPerTick =
-      marchSpeed({ onFoot: Math.max(1, carriers), riders: 0, woundedOnFoot: 0, herd: 0 }, s.day) /
-      TICKS_PER_SECOND;
-    haul.nextTick = tick + Math.max(1, Math.ceil(walkM / mPerTick));
+    haul.nextTick = tick + tripTicks(s, g, stand);
   }
   if (!loaded(carts)) {
     delete stand.haul;
@@ -187,18 +193,30 @@ export function haulAtDoor(
   return true;
 }
 
+/** Co člověk nese nad nosnost (`WAR.carryKg.man`). */
+function overOf(m: JourneyMember): number {
+  return Math.max(0, (m.foodKg ?? 0) + (m.lootKg ?? 0) - WAR.carryKg.man);
+}
+
+/** Klíč cíle hloučku – změna znamená nový rozkaz (nakládání se přeruší). */
+function goalKey(g: JourneyGroup): string {
+  return g.goal === null ? '' : JSON.stringify(g.goal);
+}
+
+/** Volné místo na voze `c`. */
+function space(c: JourneyCart): number {
+  return Math.max(0, CARTS.loadKg[c.kind] - c.foodKg - (c.lootKg ?? 0));
+}
+
 /**
  * Hlouček `g` vyšel z lesa na `door` (`leave`, `leaveWhenSent`; groups.md, doplnění 10. 12. 2026 –
- * Vynášení; návrh Clauda): nikdo nenese víc než svou nosnost (`WAR.carryKg.man`). Co je nad ní, naloží
- * na vlastní vůz bez vozky u dveří (`cartDoor`, nejvýš do nosnosti vozu, kořist před jídlem); není-li
- * tam vůz (odvedl ho cizí) nebo je plný, zbytek zůstane v lese – ztráta. Naložení je okamžité (chůzi
- * mezi dveřmi a vozem jako při vynášení nekreslíme ani nepočítáme); vůz si lidé vezmou
- * (`claimStandingCarts`).
+ * Vynášení; návrh Clauda 11. 12. 2026): nikdo nenese víc než svou nosnost (`WAR.carryKg.man`). Co je nad
+ * ní, lidé nosí zpět na vlastní vůz bez vozky u dveří (`cartDoor`) po cestách jako při vynášení
+ * (`loadStep`) – dokud se nakládá, stojí u dveří venku. Není-li tam vůz (odvedl ho cizí) nebo je plný,
+ * zbytek zůstane v lese – ztráta.
  */
 export function unloadOnExit(s: JourneyState, g: JourneyGroup, door: Pos): void {
-  const carriers = plunderersIn(s, [g.id]).filter(
-    (m) => (m.foodKg ?? 0) + (m.lootKg ?? 0) > WAR.carryKg.man,
-  );
+  const carriers = plunderersIn(s, [g.id]).filter((m) => overOf(m) > 0);
   if (carriers.length === 0) return;
   const stand = s.groups.find(
     (c) =>
@@ -211,23 +229,80 @@ export function unloadOnExit(s: JourneyState, g: JourneyGroup, door: Pos): void 
         R2,
   );
   const carts = stand === undefined ? [] : journeyCarts(s).filter((c) => c.group === stand.id);
-  const space = (c: JourneyCart): number =>
-    Math.max(0, CARTS.loadKg[c.kind] - c.foodKg - (c.lootKg ?? 0));
-  for (const m of carriers) {
-    let over = (m.foodKg ?? 0) + (m.lootKg ?? 0) - WAR.carryKg.man;
+  if (stand === undefined || !carts.some((c) => space(c) > 0)) {
+    trimOver(carriers);
+    return;
+  }
+  stand.haul = { by: g.id, nextTick: s.tick + tripTicks(s, g, stand), load: { goal: goalKey(g) } };
+}
+
+/** Co lidé nesou nad nosnost, zůstane v lese (kořist napřed). */
+function trimOver(people: readonly JourneyMember[]): void {
+  for (const m of people) {
+    let over = overOf(m);
     for (const kind of ['lootKg', 'foodKg'] as const) {
       const have = m[kind] ?? 0;
-      let cut = Math.min(over, have);
+      const cut = Math.min(over, have);
       over -= cut;
       m[kind] = have - cut;
-      for (const c of carts) {
-        const put = Math.min(cut, space(c));
-        if (put <= 0) continue;
-        c[kind] = (c[kind] ?? 0) + put;
-        cut -= put;
-      }
-      // co se na vůz nevešlo, zůstalo v lese
       if (m[kind] === 0) delete m[kind];
+    }
+  }
+}
+
+/** Hlouček `g` se nakládá (stojí u dveří, nehýbe se – `moveGroups`)? */
+export function loadingAtDoor(s: Pick<JourneyState, 'groups'>, g: JourneyGroup): boolean {
+  return s.groups.some((x) => x.haul?.load !== undefined && x.haul.by === g.id);
+}
+
+/**
+ * Nakládání zpět na vůz po výstupu z lesa (`unloadOnExit`): každá cesta (chůze od dveří k vozu a zpět,
+ * `tripTicks`) naloží každému nezraněnému nejvýš `WAR.carryKg.man` z toho, co nese nad nosnost (kořist
+ * napřed), do `CARTS.loadKg` vozů. Skončí, když nikdo nenese nic navíc nebo je vůz plný (zbytek
+ * zůstane v lese), a přeruší ho boj, nový rozkaz (změní se cíl hloučku) nebo zánik hloučku – co se
+ * nenaložilo, zůstane v lese. Po pohybu volat před `moveGroups`.
+ */
+export function loadStep(s: JourneyState, tick: number): void {
+  for (const stand of [...s.groups]) {
+    const haul = stand.haul;
+    if (haul?.load === undefined) continue;
+    const g = s.groups.find((x) => x.id === haul.by);
+    const party = g === undefined ? undefined : s.parties.find((p) => p.id === g.party);
+    const people = plunderersIn(s, [haul.by]);
+    const fighting = party?.engaged !== undefined || party?.attack !== undefined;
+    let done =
+      g === undefined ||
+      g.inside !== undefined ||
+      fighting ||
+      goalKey(g) !== haul.load.goal ||
+      people.length === 0;
+    if (!done && haul.nextTick !== null && tick >= haul.nextTick && g !== undefined) {
+      const carts = journeyCarts(s).filter((c) => c.group === stand.id);
+      for (const m of people) {
+        let amount = Math.min(WAR.carryKg.man, overOf(m));
+        for (const kind of ['lootKg', 'foodKg'] as const) {
+          for (const c of carts) {
+            const put = Math.min(amount, m[kind] ?? 0, space(c));
+            if (put <= 0) continue;
+            c[kind] = (c[kind] ?? 0) + put;
+            m[kind] = (m[kind] ?? 0) - put;
+            if (m[kind] === 0) delete m[kind];
+            amount -= put;
+          }
+        }
+      }
+      done = !people.some((m) => overOf(m) > 0) || !carts.some((c) => space(c) > 0);
+      if (!done) haul.nextTick = tick + tripTicks(s, g, stand);
+    }
+    if (!done) {
+      // dokud se nakládá, výprava nečeká
+      if (party) party.arrivedTick = null;
+      continue;
+    }
+    trimOver(people);
+    delete stand.haul;
+    if (g !== undefined && party !== undefined && g.goal === null && g.arrived) {
+      party.arrivedTick = tick;
     }
   }
 }
@@ -242,7 +317,7 @@ export function claimStandingCarts(s: JourneyState): void {
   const emptied = new Set<number>();
   for (const c of s.groups) {
     // nosící hlouček, kterému přišel rozkaz (nemá `entering`) nebo zmizel, nosit přestal
-    if (c.haul !== undefined) {
+    if (c.haul !== undefined && c.haul.load === undefined) {
       const by = s.groups.find((x) => x.id === c.haul?.by);
       if (by?.entering === undefined) delete c.haul;
     }

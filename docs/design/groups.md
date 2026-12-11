@@ -929,8 +929,13 @@ Podrobnosti (návrh Clauda 10. 12. 2026):
   zůstane na voze (a vůz s tím odvede, kdo k němu dojde). Spřežení vypřáhnou na první cestě a vejdou
   s nimi. Vynesené jídlo jedí lidé v lese (jako zásoby, které si nesli). **Po výstupu z lesa** (návrh
   Clauda 10. 12. 2026): nikdo nenese víc než svou nosnost (25 kg); co je nad ni, naloží na vlastní vůz
-  u dveří (do nosnosti vozu, kořist před jídlem) – okamžitě, bez chůze; vůz mezitím odvedl cizí nebo
-  je plný – zbytek zůstane v lese (ztráta). Vůz s nevynesenou částí po přerušení zůstává vypřažený.
+  u dveří (do nosnosti vozu, kořist před jídlem) – ~~okamžitě, bez chůze~~ **po cestách jako při
+  vynášení, jen opačným směrem** (návrh Clauda 11. 12. 2026): každá cesta = každý nezraněný člověk
+  25 kg ode dveří lesa k vozu a zpět (chůze jako jinde, tam i zpět), cest tolik, kolik je třeba; dokud
+  se nakládá, hlouček stojí venku u dveří (vidět, napadnutelný) a výprava se nehýbe dál; boj nebo nový
+  rozkaz nakládání přeruší a co se nenaložilo, zůstane v lese (ztráta); spřežení se zapřáhne až
+  na konci. Vůz mezitím odvedl cizí nebo je plný – zbytek zůstane v lese (ztráta). Vůz s nevynesenou
+  částí po přerušení zůstává vypřažený.
 - Vlastní lidé vůz vezmou, když vyjdou z lesa a stojí do 10 m od vozu nebo od dveří lesa, kam vešli
   (jako pasák u stáda); kdokoli vlastní, kdo k vozu přijde na 10 m, ho vezme taky.
 - Vůz bez vozky nevidí, nevaruje a výprava kvůli němu nečeká ani se nevrací; sám domů nejde ani po

@@ -58,7 +58,7 @@ import {
   herdOnly,
   herdParty,
 } from './journey-animals';
-import { claimStandingCarts } from './journey-cart-stand';
+import { claimStandingCarts, loadStep, loadingAtDoor } from './journey-cart-stand';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
@@ -453,6 +453,8 @@ function journeyTick(
   messengerTick(s, out);
   // hlouček v budově, který dostal cíl (návrat, dezerce), napřed vyjde (Úloha 10)
   leaveWhenSent(s, ctx, out);
+  // lidé po výstupu z lesa nosí náklad nad nosnost zpět na vůz (groups.md, doplnění 10. 12. 2026)
+  loadStep(s, tick);
   moveGroups(s, ctx, out);
   // došlí ke dveřím vejdou, z domu, který zanikl, a z vykáceného lesa vyjdou (Úlohy 7 a 10)
   settleInside(s, tick, ctx, out);
@@ -821,6 +823,8 @@ function moveGroups(s: JourneyState, ctx: TickContext, out: TickOut): void {
   const stopped: JourneyGroup[] = [];
   for (const g of [...s.groups]) {
     if (g.arrived || g.goal === null) continue;
+    // kdo nakládá vůz u dveří lesa, stojí (`loadStep`)
+    if (loadingAtDoor(s, g)) continue;
     const party = parties.get(g.party)!;
     if (party.horseWork !== undefined) continue;
     // hlouček zastavený hlídkou to zkusí znovu až další den (`patrolStep`)
