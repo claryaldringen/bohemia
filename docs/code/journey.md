@@ -238,7 +238,8 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
     není), je `away`; id mimo ves se přeskočí.
   - **Komu příkaz** – rozkaz všem; Osedlat členům skupin bez `horseWork` a ze vsi jen jezdcům
     (návrh Clauda – ostatní pracují dál); Sesednout jen členům skupin bez `horseWork`.
-  - **Ověření** – s rekruty cizí vojsko na vsi (`activeAgainst`) `village-attacked`; rozkaz
+  - **Ověření** – cizí vojsko na vsi se nekontroluje (důvod `village-attacked` od zrušení tažení
+    nevzniká – plán 2026-12-06-groups, Úloha B12); rozkaz
     `orderAim` od vůdce výběru (`partyLeader`, rekrut stojí doma – jako krok výpravy), `go.cell`
     musí být políčko někoho z výběru a měří se od vůdce těch na něm; nedojde nebo špatný vstup
     `unreachable`; na mapu rodu ve válce smí (groups.md, bod 8 – `war-there` zanikl v Úloze A3
@@ -2061,6 +2062,11 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `takeSpoils`, skupiny bez útoku – zlomené domů (`turnHome`), jinak stojí a čekají; skupina s cílem
   dům po vyhraném boji (`outcome` `attackers`) cíl nechá s `BuildingTarget.raided` (útočníci drží
   ves – dům se plení a zapaluje).
+- **Ves se vzdala** (war.md – Začít znovu během nájezdu) – běžící nájezd (`isRaidRunning` – vede ho
+  skupina, boj nerozhodnutý) najde Začít znovu obránce (`surrenderRaidedVillages`) a pošle výpravě
+  jejím jménem záměr `raid-yielded` `{ villageId }` (z webu nejde): `raidYielded` pošle skupiny
+  nájezdů na tu ves domů (`turnHome` – i s NPC velitelem), nájezd bez vedení příští takt skončí
+  ústupem (`withdrawn`) jako po rozkazu Domů; kořist, kterou lidé nesou, jde s nimi.
 - **Jídlo jen z domů** (plán 2026-12-09-house-plunder – Úloha 4; groups.md, řádky 58–64) – nájezd
   `plunder` dá hostiteli `housesOnly` (`raidHostOf`): `raidLoot` bere ze zásob vsi jen zrno
   zapečetěných jam, které útočník našel (do nosnosti – jako dřív), luštěniny, maso a sýr ne; dobytek

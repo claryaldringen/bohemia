@@ -1,8 +1,16 @@
 import type { WorldClock } from '../domain/calendar';
 import { isVillageAsleep, type VillageState, type VillageSurrender } from '../domain/village';
 import { surrenderVillage } from '../domain/vassalage/escheat';
+import {
+  INTENT_LEAD_TICKS,
+  isRaidRunning,
+  tickOfMs,
+  upgradeJourney,
+  type JourneyCommand,
+} from '../domain/war';
 import { settlementLandscape } from './enter-game';
 import type { HouseRepository } from './houses';
+import type { JourneyRepository } from './journeys';
 import { routeStages, type RouteMapDeps } from './nearby';
 import type { NoticeRepository } from './notices';
 import { sendGuardsHome } from './protection';
@@ -17,7 +25,8 @@ import type { Pause, VillageRecord, VillageRepository } from './villages';
 // připadne mu celá“). Ves pod běžícím nájezdem se před archivem vzdá: celá mapa přejde na vůdce
 // nájezdu se vším, co na ní je, rod obránce ji už nevede (lidé zůstanou jako obyčejní obyvatelé)
 // a řídí ji správce nového držitele – jako ves z odúmrti (`escheatVillage`). Nájezdy se obrátí
-// domů a vůdce dostane upozornění.
+// domů a vůdce dostane upozornění. Útočí se skupinami výprav – nájezd je nájezd skupiny na ves
+// (`JourneyState.raids`, `journey-raid.ts`; staré tažení zrušil plán 2026-12-06-groups, Úloha B12).
 
 /**
  * `caravans` – fakta map cesty stráže domů (`routeStages`); chybí – typické mapy. `travel` – registr
@@ -31,9 +40,14 @@ export interface SurrenderDeps extends RouteMapDeps {
   pause?: Pause;
   /** Živý rod vůdce – nájezd starého vojska (vůdce dal Začít znovu) ves nedostane. */
   houses: Pick<HouseRepository, 'activeOf'>;
+  /**
+   * Výpravy, které ves varovaly (`activeAlarming` – napadená ves je ve varování vždy), jejich body
+   * (nájezdy skupin) a záměr obratu domů (`raid-yielded` – čekající se nezdvojí).
+   */
+  journeys: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint' | 'intentsAfter' | 'addIntent'>;
   /** Upozornění vůdci; bez něj se nepošle (testy bez upozornění). */
   notices?: Pick<NoticeRepository, 'post'>;
-  /** Hodiny světa – cesty stráží a hostů domů. */
+  /** Hodiny světa – takt záměru obratu, cesty stráží a hostů domů. */
   world: WorldClock;
 }
 
@@ -44,14 +58,32 @@ export interface SurrenderedMap {
   villageIds: string[];
 }
 
-/** Klíč upozornění „ves se vzdala“ – vítězný nájezd a ves (opakování ho nezdvojí). */
-export function surrenderNoticeRef(campaignId: string, villageId: string): string {
-  return `restart-surrender:${campaignId}:${villageId}`;
+/**
+ * Klíč upozornění „ves se vzdala“ – výprava vítězného nájezdu a ves (opakování ho nezdvojí; starší
+ * upozornění nesou id tažení).
+ */
+export function surrenderNoticeRef(journeyId: string, villageId: string): string {
+  return `restart-surrender:${journeyId}:${villageId}`;
 }
 
-/** Komu mapa připadne: vůdce vítězného nájezdu, rod, kterým ho vede, a nájezd. */
+/** Kolikrát zkusit takt záměru obratu, když ho úložiště odmítne (bod se mezitím posunul). */
+const TURN_BACK_ATTEMPTS = 3;
+
+/** Běžící nájezd skupiny na ves mapy (`isRaidRunning`) – výprava, ves, začátek a vůdce. */
+interface RunningRaid {
+  journeyId: string;
+  raidId: number;
+  villageId: string;
+  openedTick: number;
+  /** Hráč výpravy – vůdce nájezdu. */
+  playerId: string;
+  /** Rod, kterým hráč výpravu vede. */
+  houseId: string;
+}
+
+/** Komu mapa připadne: vůdce vítězného nájezdu, rod, kterým ho vede, a jeho výprava. */
 interface Winner {
-  campaignId: string;
+  journeyId: string;
   playerId: string;
   houseId?: string;
 }
@@ -62,6 +94,8 @@ interface SurrenderPlan {
   /** Vsi mapy, které nespí (i putující) – vzdají se. */
   living: VillageRecord[];
   villageIds: string[];
+  /** Běžící nájezdy na vsi mapy – obrátí se domů. */
+  raids: RunningRaid[];
   winner: Winner;
 }
 
@@ -69,16 +103,17 @@ interface SurrenderPlan {
  * Vsi hráče `playerId` pod běžícím nájezdem se vzdají – volá `restartGame` před archivem, pod
  * zámkem hráče (`settlements`, `villages` – jeho aktivní sídla a vsi dopočítané do dneška).
  *
- * - Nájezd na ves je běžící tažení s cílem ve vsi (`activeAgainst`) ve fázi sbírání, pochodu nebo
- *   boje – nebo takové, kterému ves vzdal tentýž hráč (`yielded.byPlayer` – opakování po pádu),
- *   a jen s živým rodem vůdce (staré vojsko po Začít znovu útočníka ne).
- * - Mapu dostane vůdce nejstaršího nájezdu (pořadí `activeAgainst` – založení, při shodě menší id;
- *   víc vsí na mapě – první ves mapy v pořadí `villages`). Nese-li ves značku vzdání téhož hráče
- *   (`VillageState.surrender` – opakovaný restart po pádu), dostane ji vítěz ze značky, i když
- *   nájezd mezitím skončil; vítěz bez živého rodu ji nedostane (archiv). Mapa bez živé vsi se
- *   nevzdává (archiv).
- * - Kroky: značka vzdání ve vsích mapy → záměr obránce `turn-back` se `surrender` všem nájezdům
- *   na vsi mapy → hosté vázaní na obránce odejdou (`guestsLeave`) a uprchlíci vsi z hradiště
+ * - Nájezd na ves je běžící nájezd skupiny cizí výpravy (`JourneyState.raids` s cílem ve vsi mapy,
+ *   `isRaidRunning` – vede ho skupina a boj není rozhodnutý; výpravy z `activeAlarming` – napadená
+ *   ves je ve varování vždy) a jen s živým rodem vůdce, kterým výpravu vede (výprava vůdce, který
+ *   dal Začít znovu, skončila – `restartGame`).
+ * - Mapu dostane vůdce nejstaršího nájezdu (začátek `openedTick`, při shodě menší id výpravy
+ *   a nájezdu). Nese-li ves značku vzdání téhož hráče (`VillageState.surrender` – opakovaný restart
+ *   po pádu), dostane ji vítěz ze značky, i když nájezd mezitím skončil; vítěz bez živého rodu ji
+ *   nedostane (archiv). Mapa bez živé vsi se nevzdává (archiv).
+ * - Kroky: značka vzdání ve vsích mapy → záměr `raid-yielded` (pod jménem hráče výpravy) výpravám
+ *   všech nájezdů na vsi mapy – skupiny jdou domů (`raidYielded`) → hosté vázaní na obránce
+ *   odejdou (`guestsLeave`) a uprchlíci vsi z hradiště
  *   jiné vsi obránce, která jde do archivu, domů (`refugeesHome`) → 1. krok převodu
  *   (`transferHolder`; neuspěje-li, mapa se nevzdala) → rod obránce ves nevede (`surrenderVillage`
  *   – lidé rodu zůstanou jako obyčejní, vojvoda není, správce zapnutý) → upozornění vůdci
@@ -87,8 +122,8 @@ interface SurrenderPlan {
  *   `acceptHolderTransfers`); převzetí dokončí vzdání i po pádu po převodu a vsi pro rod, který
  *   mezitím skončil, archivuje.
  *
- * Opakování po pádu nic nezdvojí (značka, záměr nájezdu, kterému se ves už vzdala, se nepíše,
- * události a upozornění mají klíč). Vrací vzdané mapy.
+ * Opakování po pádu nic nezdvojí (značka; čekající záměr `raid-yielded` téže vsi se nepíše znovu
+ * a nájezd, jehož skupiny už jdou domů, neběží; události a upozornění mají klíč). Vrací vzdané mapy.
  */
 export async function surrenderRaidedVillages(
   deps: SurrenderDeps,
@@ -106,9 +141,10 @@ export async function surrenderRaidedVillages(
     // mapa bez živé vsi se nevzdává – jde do archivu jako dřív (návrh Clauda)
     const living = villages.filter((v) => !isVillageAsleep(v.state));
     if (living.length === 0) continue;
-    const winner = await winnerOf(deps, input.playerId, living);
+    const raids = await runningRaids(deps, input.playerId, villages);
+    const winner = await winnerOf(deps, input.playerId, living, raids);
     if (winner) {
-      plans.push({ settlement, living, villageIds: villages.map((v) => v.id), winner });
+      plans.push({ settlement, living, villageIds: villages.map((v) => v.id), raids, winner });
     }
   }
   const leaving = new Set(plans.map((p) => p.settlement.id));
@@ -125,18 +161,59 @@ export async function surrenderRaidedVillages(
 }
 
 /**
- * Komu mapa připadne: vítěz ze značky vzdání téhož hráče (opakovaný restart), jinak první nájezd,
- * jehož vůdce má živý rod, kterým tažení vede. Vůdce bez něj (dal Začít znovu) mapu nedostane.
+ * Běžící nájezdy skupin cizích výprav na vsi `villages` (`isRaidRunning`) – od nejstaršího
+ * (`openedTick`, při shodě menší id výpravy a nájezdu). Výpravy najde `activeAlarming` (napadená
+ * ves je ve varování vždy); vlastní výprava hráče (útok na vlastní ves) a skončená výprava ne.
+ */
+async function runningRaids(
+  deps: Pick<SurrenderDeps, 'journeys'>,
+  playerId: string,
+  villages: readonly VillageRecord[],
+): Promise<RunningRaid[]> {
+  const raids: RunningRaid[] = [];
+  for (const village of villages) {
+    for (const journeyId of await deps.journeys.activeAlarming(village.id)) {
+      const point = await deps.journeys.checkpoint(journeyId);
+      if (!point) continue;
+      const s = upgradeJourney(point.state);
+      if (s.phase === 'done' || s.playerId === playerId) continue;
+      for (const raid of s.raids ?? []) {
+        if (raid.target.villageId !== village.id || !isRaidRunning(raid)) continue;
+        raids.push({
+          journeyId,
+          raidId: raid.id,
+          villageId: village.id,
+          openedTick: raid.openedTick,
+          playerId: s.playerId,
+          houseId: s.houseId,
+        });
+      }
+    }
+  }
+  return raids.sort(
+    (a, b) =>
+      a.openedTick - b.openedTick ||
+      (a.journeyId < b.journeyId ? -1 : a.journeyId > b.journeyId ? 1 : 0) ||
+      a.raidId - b.raidId,
+  );
+}
+
+/**
+ * Komu mapa připadne: vítěz ze značky vzdání téhož hráče (opakovaný restart), jinak nejstarší
+ * nájezd, jehož vůdce má živý rod, kterým výpravu vede. Vůdce bez něj (dal Začít znovu) mapu
+ * nedostane.
  */
 async function winnerOf(
   deps: Pick<SurrenderDeps, 'houses'>,
   playerId: string,
   living: readonly VillageRecord[],
+  raids: readonly RunningRaid[],
 ): Promise<Winner | null> {
   const mark = living.map((v) => v.state.surrender).find((m) => m?.byPlayer === playerId);
+  // značka nese id výpravy v poli `campaignId` (jméno z doby tažení – uložené vsi ho tak mají)
   const candidates: Winner[] = mark
-    ? [{ campaignId: mark.campaignId, playerId: mark.toPlayerId, houseId: mark.houseId }]
-    : [];
+    ? [{ journeyId: mark.campaignId, playerId: mark.toPlayerId, houseId: mark.houseId }]
+    : raids.map((r) => ({ journeyId: r.journeyId, playerId: r.playerId, houseId: r.houseId }));
   for (const candidate of candidates) {
     const house = await deps.houses.activeOf(candidate.playerId);
     if (house && (candidate.houseId === undefined || candidate.houseId === house.id)) {
@@ -172,7 +249,7 @@ async function surrenderMap(
     byPlayer: input.playerId,
     toPlayerId: winner.playerId,
     ...(winner.houseId === undefined ? {} : { houseId: winner.houseId }),
-    campaignId: winner.campaignId,
+    campaignId: winner.journeyId,
     day: input.today,
   };
   const marked: VillageRecord[] = [];
@@ -186,6 +263,14 @@ async function surrenderMap(
       deps.pause,
     );
     marked.push(result.ok ? result.village : village);
+  }
+  // nájezdy na vsi mapy se obrátí domů – každá výprava jednou pro každou ves
+  const turned = new Set<string>();
+  for (const raid of plan.raids) {
+    const key = `${raid.journeyId}:${raid.villageId}`;
+    if (turned.has(key)) continue;
+    turned.add(key);
+    await turnRaidHome(deps, raid, input.nowMs);
   }
   for (const village of marked) {
     await guestsLeave(deps, village, settlement, input, leaving);
@@ -207,12 +292,45 @@ async function surrenderMap(
     await deps.notices?.post({
       playerId: winner.playerId,
       kind: 'village-surrendered',
-      payload: { villageId: village.id, name: village.name, campaignId: winner.campaignId },
+      payload: { villageId: village.id, name: village.name, journeyId: winner.journeyId },
       gameDay: input.today,
-      ref: surrenderNoticeRef(winner.campaignId, village.id),
+      ref: surrenderNoticeRef(winner.journeyId, village.id),
     });
   }
   return true;
+}
+
+/**
+ * Záměr `raid-yielded` výpravě nájezdu `raid` (skupiny na vzdanou ves jdou domů – `raidYielded`)
+ * pod jménem hráče výpravy na takt teď + `INTENT_LEAD_TICKS`, nejdřív za kontrolním bodem.
+ * Odmítne-li ho úložiště (bod se mezitím posunul), zkusí první takt za bodem, nejvýš
+ * `TURN_BACK_ATTEMPTS`×; skončenou nebo zmizelou výpravu nechá být. Čeká-li už záměr téže vsi
+ * (opakovaný restart po pádu), nepíše nic.
+ */
+async function turnRaidHome(
+  deps: Pick<SurrenderDeps, 'journeys' | 'world'>,
+  raid: RunningRaid,
+  nowMs: number,
+): Promise<void> {
+  const body: JourneyCommand = { kind: 'raid-yielded', villageId: raid.villageId };
+  let tick = tickOfMs(nowMs, deps.world) + INTENT_LEAD_TICKS;
+  for (let attempt = 0; attempt < TURN_BACK_ATTEMPTS; attempt++) {
+    const point = await deps.journeys.checkpoint(raid.journeyId);
+    if (!point || point.state.phase === 'done') return;
+    const pending = await deps.journeys.intentsAfter(raid.journeyId, point.state.tick);
+    if (
+      pending.some((i) => i.body.kind === 'raid-yielded' && i.body.villageId === raid.villageId)
+    ) {
+      return;
+    }
+    tick = Math.max(tick, point.state.tick + 1);
+    const added = await deps.journeys.addIntent(raid.journeyId, {
+      tick,
+      byPlayer: point.state.playerId,
+      body,
+    });
+    if (added) return;
+  }
 }
 
 /**

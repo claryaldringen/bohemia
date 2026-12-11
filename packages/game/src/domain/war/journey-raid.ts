@@ -64,6 +64,34 @@ export function inRaid(s: JourneyState, p: JourneyParty): boolean {
 }
 
 /**
+ * Běží nájezd ještě (war.md – Začít znovu během nájezdu)? Vede ho aspoň jedna skupina (`parties` –
+ * skupiny, které odešly rozkazem nebo obratem domů, ho nevedou a příští takt skončí) a boj není
+ * rozhodnutý (bez boje – první takt nájezdu; výsledek do vsi `raidDay` ještě nešel). Skončený nájezd
+ * ve stavu výpravy už není (`finishRaid`).
+ */
+export function isRaidRunning(raid: JourneyRaid): boolean {
+  return (
+    raid.parties.length > 0 &&
+    raid.raidDay === undefined &&
+    (raid.battle === undefined || raid.battle.outcome === 'ongoing')
+  );
+}
+
+/**
+ * Ves `villageId` se vzdala – obránce dal Začít znovu (war.md – Začít znovu během nájezdu; záměr
+ * `raid-yielded`): skupiny, které na ni vedou nájezd, jdou domů (`turnHome` – ať je vede hráč, nebo
+ * NPC velitel). Nájezd pak nikdo nevede a v příštím taktu skončí ústupem jako po rozkazu Domů
+ * (`raidStep` – `leaveBattle`, výsledek do vsi jednou, `finishRaid`). Kořist, kterou lidé nesou,
+ * a stádo jdou se skupinou domů. Jiné nájezdy výpravy běží dál; nájezd na tu ves už neběží – nic.
+ */
+export function raidYielded(s: JourneyState, villageId: string): void {
+  const leading = new Set(
+    (s.raids ?? []).filter((r) => r.target.villageId === villageId).flatMap((r) => r.parties),
+  );
+  for (const p of s.parties.filter((x) => leading.has(x.id))) turnHome(s, p);
+}
+
+/**
  * Hostitel nájezdu `raid` ze stavu výpravy (`RaidHost`): útočníci jsou lidé `raid.people` v jejich
  * pořadí (číslo útočníka v boji) – síla podle člověka ze stavu domovské vsi `home` ke dni výpravy
  * (`fightStrength`, jezdec se svým koněm), bez mrazu (`vigor` 1 – groups.md, bod 5) a bez nucených;

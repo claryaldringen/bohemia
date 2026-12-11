@@ -37,6 +37,7 @@ export {
   type StrikeRefusal,
 } from './journey-parties';
 export { quarryOut } from './journey-hunt';
+export { isRaidRunning } from './journey-raid';
 export { goodsWeightKg } from './journey-trade-load';
 export type { GroupTradeReason } from './journey-trade';
 export { caravanPos, takeCaravanSpoils } from './journey-caravan';

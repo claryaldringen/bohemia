@@ -271,8 +271,14 @@ export type RestartGameResult =
 
 export type RestartGameDeps = DynastyDeps &
   EnterGameDeps & {
-    /** Výjezdy vojvody – běžící výjezd hráče restart ukončí (`JourneyRepository.end`). */
-    journeys: Pick<JourneyRepository, 'activeOfPlayer' | 'end' | 'checkpoint'>;
+    /**
+     * Výjezdy vojvody – běžící výjezd hráče restart ukončí (`JourneyRepository.end`); nájezdy skupin
+     * na vsi hráče se při vzdání obrátí domů (`surrenderRaidedVillages`).
+     */
+    journeys: Pick<
+      JourneyRepository,
+      'activeOfPlayer' | 'end' | 'checkpoint' | 'activeAlarming' | 'intentsAfter' | 'addIntent'
+    >;
     /** Hodiny světa – cesty stráží a hostů domů při vzdání vsi. */
     world: WorldClock;
   };
@@ -316,9 +322,9 @@ async function endJourneyAtHome(
  *
  * Běžící výjezd vojvody restart ukončí (`JourneyRepository.end` – bez událostí do vsí a bez
  * znalosti): jeho domovská ves je v archivu a dál se nedopočítá, takže by na ni výjezd čekal
- * navždy, držel bariéru a nová hra by nesměla vyslat (návrh Clauda). Nájezd, který hráč vede,
- * skončí obratem vojska domů (`turnBackLedCampaigns` – war.md, Začít znovu během nájezdu); ves pod
- * nájezdem se před archivem vzdá a připadne vůdci nájezdu celá (`surrenderRaidedVillages`). Konec
+ * navždy, držel bariéru a nová hra by nesměla vyslat (návrh Clauda) – skončí s ním i nájezd, který
+ * jeho skupiny vedou (war.md, Začít znovu během nájezdu). Ves pod nájezdem skupiny cizí výpravy se
+ * před archivem vzdá a připadne vůdci nájezdu celá (`surrenderRaidedVillages`). Konec
  * moru archivované vsi sousedům nikdo neroznese – zprávu o něm po roce zapomenou (news.md – Mor,
  * bod 2). Volající drží zámek hráče.
  */

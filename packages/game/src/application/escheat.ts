@@ -386,7 +386,7 @@ async function adoptVillage(
         await deps.notices?.post({
           playerId,
           kind: 'village-surrendered',
-          payload: { villageId: current.id, name: current.name, campaignId: mark.campaignId },
+          payload: { villageId: current.id, name: current.name, journeyId: mark.campaignId },
           gameDay: mark.day,
           ref: surrenderNoticeRef(mark.campaignId, current.id),
         });

@@ -4,7 +4,14 @@ import { CURRENT_LAYER_VERSIONS, type PremiumType } from '../../domain/landscape
 import { isLineMan, type Position, type VillageState } from '../../domain/village';
 import { removePeople } from '../../domain/village/people/kinship';
 import { block, makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
-import { msOfTick, newJourney, type JourneyRecruit, type JourneyState } from '../../domain/war';
+import {
+  INTENT_LEAD_TICKS,
+  msOfTick,
+  newJourney,
+  type JourneyRaid,
+  type JourneyRecruit,
+  type JourneyState,
+} from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
 import { foundVillageForSettlement } from '../found-village';
 import { loadVillage } from '../load-village';
@@ -13,6 +20,7 @@ import { placeDwelling } from '../place-dwelling';
 import { placeField } from '../place-field';
 import { placeOrchard } from '../place-orchard';
 import { renameVillage } from '../rename-village';
+import { acceptHolderTransfers } from '../escheat';
 import { DYNASTY_ALIVE, dynastyStatus, restartGame } from '../restart-game';
 import type { LandscapeSource, SeedSource } from '../settlements';
 import { VILLAGE_EXTINCT } from '../update-village';
@@ -603,6 +611,269 @@ function runningJourney(villageId: string, id = 'j1'): JourneyState {
     world,
   );
 }
+
+describe('Začít znovu obránce – ves pod nájezdem skupiny připadne vůdci (war.md)', () => {
+  const LEADER = 'utocnik';
+  const atTick = (tick: number): Date => new Date(msOfTick(tick, world));
+  const input = { playerId: PLAYER, today: TODAY, abandon: true };
+
+  /** Nájezd výpravy `id` hráče `playerId` na ves obránce: začátek, zda ho skupina ještě vede. */
+  interface RaidSpec {
+    id: string;
+    playerId: string;
+    openedTick: number;
+    /** false – skupiny už jdou domů (nájezd nikdo nevede). */
+    running?: boolean;
+  }
+
+  /**
+   * Výprava `spec.id` (vůdce Bořivoj, ves vůdce `<id>-ves`) vede nájezd skupiny na ves `villageId`
+   * obránce; ves je ve varování výpravy (napadená ves je ve varování vždy – `activeAlarming`).
+   */
+  function raidingJourney(spec: RaidSpec, houseId: string, villageId: string): JourneyState {
+    const home = {
+      villageId: `${spec.id}-ves`,
+      name: 'Hora',
+      cell: { x: 1, y: 0 },
+      pos: { x: 0, z: 0 },
+    };
+    const s = newJourney(
+      {
+        id: spec.id,
+        seed: 1,
+        playerId: spec.playerId,
+        houseId,
+        home,
+        recruits: [
+          {
+            ref: { villageId: home.villageId, personId: 1 },
+            lord: true,
+            strength: 2,
+            fight: 50,
+            name: 'Bořivoj',
+          },
+        ],
+        startMs: msOfTick(LAUNCH, world),
+        order: { kind: 'go', pos: { x: 100, z: -50 } },
+      },
+      world,
+    );
+    const raid: JourneyRaid = {
+      id: 1,
+      target: { villageId, name: 'Libice', cell: { x: 0, y: 0 }, pos: { x: -50, z: -50 } },
+      houseId: 'h-obrance',
+      parties: spec.running === false ? [] : [s.parties[0]!.id],
+      people: [1],
+      openedTick: spec.openedTick,
+      loot: { foodKg: 0, herd: 0 },
+      captives: [],
+      discovered: [],
+      plunder: true,
+    };
+    s.raids = [raid];
+    s.alarm = {
+      villages: [{ villageId, owner: { playerId: PLAYER, npc: false, houseId: 'h-obrance' } }],
+      messengers: [],
+      flights: [],
+      nextRef: 1,
+    } as unknown as JourneyState['alarm'];
+    return s;
+  }
+
+  /** Obránce (`PLAYER`) s Libicí na sídelní mapě a nájezdy skupin `raids` na ni. */
+  async function defended(raids: RaidSpec[]) {
+    const { settlements, villages, settlementId, villageId } = await playerWithVillage(false);
+    const houses = new InMemoryHouses();
+    await houses.create({ playerId: PLAYER, kind: 'player', createdAt: NOW });
+    const journeys = new InMemoryJourneys();
+    for (const spec of raids) {
+      const house =
+        (await houses.activeOf(spec.playerId)) ??
+        (await houses.create({ playerId: spec.playerId, kind: 'player', createdAt: NOW }));
+      await journeys.create(raidingJourney(spec, house.id, villageId));
+    }
+    const notices = new InMemoryNotices();
+    const deps = {
+      settlements,
+      villages,
+      landscapes,
+      worldSeed: 4242,
+      houses,
+      journeys,
+      world,
+      notices,
+      now: () => atTick(LAUNCH + 10),
+    };
+    return { deps, journeys, settlements, villages, notices, settlementId, villageId };
+  }
+
+  /** Upozornění „ves se vzdala“ (hráč, jméno vsi, výprava vítězného nájezdu). */
+  const surrendered = (notices: InMemoryNotices): unknown[] =>
+    notices.notices
+      .filter((n) => n.kind === 'village-surrendered')
+      .map((n) => [n.playerId, n.payload.name, n.payload.journeyId]);
+  /** Záměry obratu domů (výprava, pod čím jménem, ves). */
+  const turned = (journeys: InMemoryJourneys): unknown[] =>
+    journeys.intents.map((i) => [
+      i.journeyId,
+      i.byPlayer,
+      i.body.kind === 'raid-yielded' ? i.body.villageId : i.body.kind,
+    ]);
+
+  it('celá mapa připadne vůdci, lidé zůstanou bez rodu obránce, správce, obrat domů a upozornění jednou', async () => {
+    const w = await defended([{ id: 'j1', playerId: LEADER, openedTick: LAUNCH + 4 }]);
+    const lordId = (await w.villages.find(w.villageId))!.state.dynasty?.lordId ?? null;
+    expect(lordId).not.toBeNull();
+    const restarted = await restartGame(w.deps, input);
+    expect(restarted.ok && restarted.surrendered).toEqual([
+      { settlementId: w.settlementId, toPlayerId: LEADER, villageIds: [w.villageId] },
+    ]);
+    // mapa do archivu nejde – 1. krok převodu; vůdce ji převezme pod svým zámkem
+    expect(w.settlements.archived.has(w.settlementId)).toBe(false);
+    await w.settlements.acceptTransfers(LEADER);
+    expect((await w.settlements.listActive(LEADER)).map((s) => s.id)).toEqual([w.settlementId]);
+    const after = (await w.villages.find(w.villageId))!.state;
+    // bývalý vojvoda žije ve vsi dál jako obyčejný člověk, rod obránce ves nevede
+    expect(after.people.some((p) => p.id === lordId)).toBe(true);
+    expect(after.people.filter((p) => p.line)).toEqual([]);
+    expect(after.dynasty?.lordId).toBeNull();
+    expect(after.steward?.on).toBe(true);
+    expect(after.surrender).toMatchObject({
+      byPlayer: PLAYER,
+      toPlayerId: LEADER,
+      campaignId: 'j1',
+    });
+    // obrat domů pod jménem hráče výpravy na takt teď + 2
+    expect(turned(w.journeys)).toEqual([['j1', LEADER, w.villageId]]);
+    expect(w.journeys.intents[0]!.tick).toBe(LAUNCH + 10 + INTENT_LEAD_TICKS);
+    expect(surrendered(w.notices)).toEqual([[LEADER, 'Libice', 'j1']]);
+    // nová hra obránce má jen nové sídlo
+    expect((await w.settlements.listActive(PLAYER)).map((s) => s.id)).not.toContain(w.settlementId);
+  }, 30_000);
+
+  it('dva nájezdy na tutéž ves – dostane ji vůdce dřív začatého, obrátí se oba', async () => {
+    const w = await defended([
+      { id: 'j1', playerId: LEADER, openedTick: LAUNCH + 6 },
+      { id: 'j2', playerId: 'druhy', openedTick: LAUNCH + 3 },
+    ]);
+    const restarted = await restartGame(w.deps, input);
+    expect(restarted.ok && restarted.surrendered.map((m) => m.toPlayerId)).toEqual(['druhy']);
+    expect(turned(w.journeys)).toEqual([
+      ['j2', 'druhy', w.villageId],
+      ['j1', LEADER, w.villageId],
+    ]);
+    expect(surrendered(w.notices)).toEqual([['druhy', 'Libice', 'j2']]);
+  }, 30_000);
+
+  it('pád po převodu, před vzdáním – převzetí ves dovzdá a upozorní jednou, opakovaný restart nic nezdvojí', async () => {
+    const w = await defended([{ id: 'j1', playerId: LEADER, openedTick: LAUNCH + 4 }]);
+    const failing = {
+      ...w.deps,
+      settlements: Object.assign(Object.create(w.settlements) as typeof w.settlements, {
+        transferHolder: async (id: string, from: string, to: string) => {
+          await w.settlements.transferHolder(id, from, to);
+          throw new Error('pád');
+        },
+      }),
+    };
+    await expect(restartGame(failing, input)).rejects.toThrow('pád');
+    expect(w.settlements.pending.get(w.settlementId)).toBe(LEADER);
+    expect((await w.villages.find(w.villageId))!.state.dynasty?.lordId).not.toBeNull();
+    expect(surrendered(w.notices)).toEqual([]);
+    // převzetí (worker) – ves se dovzdá, upozornění jednou
+    await acceptHolderTransfers(w.deps, LEADER);
+    const after = (await w.villages.find(w.villageId))!.state;
+    expect(after.people.filter((p) => p.line)).toEqual([]);
+    expect(after.dynasty?.lordId).toBeNull();
+    expect(after.surrender).toBeUndefined();
+    expect(surrendered(w.notices)).toEqual([[LEADER, 'Libice', 'j1']]);
+    expect((await restartGame({ ...w.deps, now: () => atTick(LAUNCH + 40) }, input)).ok).toBe(true);
+    expect(surrendered(w.notices)).toHaveLength(1);
+    expect(turned(w.journeys)).toEqual([['j1', LEADER, w.villageId]]);
+  }, 30_000);
+
+  it('opakovaný restart před dopočtem výpravy – čekající obrat téže vsi se nepíše znovu', async () => {
+    const w = await defended([{ id: 'j1', playerId: LEADER, openedTick: LAUNCH + 4 }]);
+    const failing = {
+      ...w.deps,
+      settlements: Object.assign(Object.create(w.settlements) as typeof w.settlements, {
+        transferHolder: () => Promise.reject(new Error('pád')),
+      }),
+    };
+    await expect(restartGame(failing, input)).rejects.toThrow('pád');
+    expect(turned(w.journeys)).toEqual([['j1', LEADER, w.villageId]]);
+    const again = await restartGame({ ...w.deps, now: () => atTick(LAUNCH + 12) }, input);
+    expect(again.ok && again.surrendered.map((m) => m.toPlayerId)).toEqual([LEADER]);
+    expect(turned(w.journeys)).toEqual([['j1', LEADER, w.villageId]]);
+    expect(surrendered(w.notices)).toEqual([[LEADER, 'Libice', 'j1']]);
+  }, 30_000);
+
+  it('pád před převodem a nájezd mezitím skončil – opakovaný restart mapu dovzdá podle značky', async () => {
+    const w = await defended([{ id: 'j1', playerId: LEADER, openedTick: LAUNCH + 4 }]);
+    const failing = {
+      ...w.deps,
+      settlements: Object.assign(Object.create(w.settlements) as typeof w.settlements, {
+        transferHolder: () => Promise.reject(new Error('pád')),
+      }),
+    };
+    await expect(restartGame(failing, input)).rejects.toThrow('pád');
+    const kept = (await w.villages.find(w.villageId))!.state;
+    expect(kept.people.some((p) => p.line)).toBe(true);
+    expect(kept.surrender).toMatchObject({
+      byPlayer: PLAYER,
+      toPlayerId: LEADER,
+      campaignId: 'j1',
+    });
+    await w.journeys.end('j1');
+    const again = await restartGame(w.deps, input);
+    expect(again.ok && again.surrendered.map((m) => m.toPlayerId)).toEqual([LEADER]);
+    expect(w.settlements.archived.has(w.settlementId)).toBe(false);
+    expect(surrendered(w.notices)).toHaveLength(1);
+  }, 30_000);
+
+  it('vůdce bez živého rodu (dal Začít znovu) ves nedostane – jde do archivu', async () => {
+    const w = await defended([{ id: 'j1', playerId: LEADER, openedTick: LAUNCH + 4 }]);
+    const old = (await w.deps.houses.activeOf(LEADER))!;
+    await w.deps.houses.end(old.id, NOW, TODAY);
+    await w.deps.houses.create({ playerId: LEADER, kind: 'player', createdAt: NOW });
+    const restarted = await restartGame(w.deps, input);
+    expect(restarted.ok && restarted.surrendered).toEqual([]);
+    expect(w.settlements.archived.has(w.settlementId)).toBe(true);
+    expect(await w.settlements.listActive(LEADER)).toEqual([]);
+    expect(turned(w.journeys)).toEqual([]);
+    expect(surrendered(w.notices)).toEqual([]);
+  }, 30_000);
+
+  it.each([
+    ['bez nájezdu', []],
+    [
+      'nájezd, jehož skupiny už jdou domů',
+      [{ id: 'j1', playerId: LEADER, openedTick: LAUNCH + 4, running: false }],
+    ],
+    ['vlastní výprava obránce', [{ id: 'j1', playerId: PLAYER, openedTick: LAUNCH + 4 }]],
+  ] as const)(
+    '%s – mapa se nevzdá, jde do archivu',
+    async (_name, raids) => {
+      const w = await defended([...raids]);
+      const restarted = await restartGame(w.deps, input);
+      expect(restarted.ok && restarted.surrendered).toEqual([]);
+      expect(w.settlements.archived.has(w.settlementId)).toBe(true);
+      expect(turned(w.journeys)).toEqual([]);
+      expect(surrendered(w.notices)).toEqual([]);
+    },
+    30_000,
+  );
+
+  it('mapa bez živé vsi se nevzdá – jde do archivu', async () => {
+    const w = await defended([{ id: 'j1', playerId: LEADER, openedTick: LAUNCH + 4 }]);
+    w.villages.edit(w.villageId, dieOut);
+    await loadVillage(w.deps, { villageId: w.villageId, today: TODAY, landscape });
+    const restarted = await restartGame(w.deps, input);
+    expect(restarted.ok && restarted.surrendered).toEqual([]);
+    expect(w.settlements.archived.has(w.settlementId)).toBe(true);
+    expect(surrendered(w.notices)).toEqual([]);
+  }, 30_000);
+});
 
 describe('akce ve vymřelé vsi', () => {
   it('stavby i přejmenování odmítne česky, načíst ves jde', async () => {

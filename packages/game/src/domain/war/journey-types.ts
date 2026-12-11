@@ -1512,7 +1512,13 @@ export type JourneyCommand =
    */
   | { kind: 'captive-out'; prisonerId: string; why: CaptiveOutWhy }
   /** Nárok cizího člověka na stádo bez pasáka (Úloha 14) – zapíše ho jen doručení, z webu nejde. */
-  | HerdClaim;
+  | HerdClaim
+  /**
+   * Ves `villageId` se vzdala (war.md – Začít znovu během nájezdu): nájezdy výpravy na ni skončí
+   * a jejich skupiny jdou domů (`raidYielded`). Zapíše ho jen Začít znovu obránce
+   * (`surrenderRaidedVillages`) pod jménem hráče výpravy, z webu nejde.
+   */
+  | { kind: 'raid-yielded'; villageId: string };
 
 /** Proč zajatec z výpravy zmizel (`captive-out`). */
 export type CaptiveOutWhy = 'died' | 'executed' | 'sold' | 'released';

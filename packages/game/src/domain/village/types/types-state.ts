@@ -288,7 +288,9 @@ export interface VillageSurrender {
   toPlayerId: string;
   /** Rod, kterým vůdce nájezd vede; chybí – bod tažení bez rodu (bere se živý rod vůdce). */
   houseId?: string;
-  /** Vítězný nájezd. */
+  /**
+   * Výprava vítězného nájezdu (id výpravy; jméno pole a starší značky z doby tažení – id tažení).
+   */
   campaignId: string;
   /** Den vzdání. */
   day: number;
