@@ -78,7 +78,7 @@ describe('kronika – kupci a mince', () => {
       'Výprava vyrazila na trh do vsi Lhota – veze 20 mincí, shání 1 meč; doma bude 30. dubna 500.',
     );
     expect(text({ kind: 'market-arrived', villageName: 'Lhota', goods: { coins: 3 } })).toBe(
-      'Na trh přišla výprava ze vsi Lhota – 3 mince.',
+      'Na trh přišla výprava ze vsi Lhota a přivezla 3 mince.',
     );
   });
 

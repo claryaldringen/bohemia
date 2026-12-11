@@ -180,12 +180,20 @@ test('přepadení karavany: kronika se směrem a ikona na mapě světa', async (
     ((await page.getByTestId('world-map').getAttribute('viewBox')) ?? '').split(' ').map(Number);
   const [, , size0] = await viewBox();
   const mapBox = (await page.getByTestId('world-map-box').boundingBox())!;
-  await page.mouse.move(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2);
-  await page.mouse.wheel(0, -300);
-  await expect.poll(async () => (await viewBox())[2]).toBeLessThan(size0!);
+  // bod v horní části mapy – mapa (1100 px) je vyšší než okno a střed leží pod spodním okrajem,
+  // kam se kolečko ani tažení nedoručí
+  const at = { x: mapBox.x + mapBox.width / 2, y: mapBox.y + 150 };
+  await page.mouse.move(at.x, at.y);
+  // kolečko v pollu – posluchač přibude až po hydrataci, SVG je vidět dřív
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, -300);
+      return (await viewBox())[2];
+    })
+    .toBeLessThan(size0!);
   const [x1] = await viewBox();
   await page.mouse.down();
-  await page.mouse.move(mapBox.x + mapBox.width / 2 + 100, mapBox.y + mapBox.height / 2);
+  await page.mouse.move(at.x + 100, at.y);
   await page.mouse.up();
   await expect.poll(async () => (await viewBox())[0]).toBeLessThan(x1!);
   // zpět na celý svět, ať je ikona přepadení v záběru
