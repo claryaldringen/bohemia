@@ -2268,7 +2268,8 @@ Podoba knihy a výběr záložky jsou návrhy Clauda.
   vždy).
 - **Panel** (`book-panel`, závoj `book-backdrop`, křížek `book-close`): standardní `Dialog`
   uprostřed obrazovky, stálá velikost (`h-[48rem] w-[58rem]`, nikdy větší než obrazovka); obsah
-  (`book-content`) je zvětšený `zoom` 1,2 (`BOOK_ZOOM` – Martin 10. 12. 2026: „Udělej knihu větší, ať se v ní líp čte“) – Esc,
+  (`book-content`) má běžné písmo – zvětšení `zoom` 1,2 zrušeno (Martin 11. 12. 2026: „jak jsem
+  chtěl zvětšení toho okna knihy, tak se zvětšily i texty, takže výsledný efekt je nulový“) – Esc,
   křížek a klik mimo knihu zavřou. Esc chytá `Dialog` na okně v zachytávací fázi a zastaví ho –
   klávesy vsi (`use-village-hotkeys`, Esc zruší výběr) ho nedostanou, takže s vybraným pánem
   zavře Esc napřed knihu a výběr zůstane (druhé Esc ho zruší). Obsluhu zavření čte posluchač přes
