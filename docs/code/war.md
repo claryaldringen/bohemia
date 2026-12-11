@@ -2468,7 +2468,8 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
   `levyDialogs` vrací i `summons`. `WarPanel` – roh `war-summon` u války rozbalí přímé vazaly
   (`SummonList` v `hud/WarSummons.tsx`, řádek `war-summon-row`): štít s odhadem `war-vassal-shield`
   („6–8“; do roku 1350 kůň a „Jezdci schopní služby – odhad“ – `data-riders`, groups.md 12l), počet
-  `war-summon-count` (výchozí domluvený), „vše“ `war-summon-max` (maximum – 12j) a roh
+  `war-summon-count` (výchozí domluvený; při maximu skryté), přepínač ∞ `war-summon-max` (maximum – 12j,
+  u kurzoru „Všechny jezdce“ / „Všechny muže“) a roh
   `war-summon-vassal` (bez služby zašedlé) – `summonVassals` s `men` po vazalství (server action
   `summonVassals` přijme `men` – počet 1–999 nebo `'max'`, jen u svolávaných vazalů). **Na koho se
   čeká** (groups.md, bod 29) – `summonsWaits(deps, { playerId, warId, today })`
@@ -2486,7 +2487,7 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
   (počet `war-service-guests-men`, konec služby `war-service-guests-until`) a sedlo
   `war-service-lead` → server action `leadServiceMen` → `leadServiceMenForPlayer` (zámek výpravy
   `journeyActionForPlayer`; všichni hosté `service` vsi, rozkaz Jdi k dvorci vsi – stojí tam a dál
-  jdou na rozkaz pána). Dialog vazala na maximum: `summons-count` „2/vše“ (`data-max`), u kurzoru
+  jdou na rozkaz pána). Dialog vazala na maximum: `summons-count` „2/∞“ (`data-max`), u kurzoru
   „pán chce všechny“. Testy `WarSummons.behavior.test.tsx`, `LevyDialog.pledge.behavior.test.tsx`,
   `summons.test.ts` („na koho se čeká“), e2e `multiplayer.spec.ts` („svolání: …“ – maximum, posel
   a odpověď u pána).

@@ -123,7 +123,7 @@ describe('žádost o pomoc v dialogu', () => {
 });
 
 describe('svolání na maximum v dialogu (groups.md – 12j)', () => {
-  it('pán chce všechny – místo domluveného počtu „vše“, předvybraní jsou všichni', () => {
+  it('pán chce všechny – místo domluveného počtu ∞, předvybraní jsou všichni', () => {
     const summons: SummonsDialogView = {
       dialogId: 's-1',
       lordName: 'Bořivoj',
@@ -152,6 +152,6 @@ describe('svolání na maximum v dialogu (groups.md – 12j)', () => {
     );
     const count = el('summons-count');
     expect(count.dataset.max).toBe('true');
-    expect(count.textContent).toBe('2/vše');
+    expect(count.textContent).toBe('2/∞');
   });
 });

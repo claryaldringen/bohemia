@@ -236,41 +236,43 @@ export function SummonList({
                   {shield}
                 </span>
               </Tooltip>
-              <Tooltip
-                content={
-                  service
-                    ? `Kolik ${riders ? 'jezdců' : 'mužů'} chceš – domluveno ${service.men}`
-                    : 'Vazal službu nedomluvil.'
-                }
-              >
-                <input
-                  type="number"
-                  min={1}
-                  max={999}
-                  aria-label={riders ? 'Jezdci' : 'Muži'}
-                  data-testid="war-summon-count"
-                  disabled={!service || max}
-                  value={max ? '' : men}
-                  placeholder={max ? '∞' : undefined}
-                  onChange={(event) =>
-                    set(Math.min(999, Math.max(1, Math.floor(Number(event.target.value)) || 1)))
+              {/* při maximu pole není – maximum ukazuje stisknutý přepínač ∞ */}
+              {!max && (
+                <Tooltip
+                  content={
+                    service
+                      ? `Kolik ${riders ? 'jezdců' : 'mužů'} chceš – domluveno ${service.men}`
+                      : 'Vazal službu nedomluvil.'
                   }
-                  className="hud-inset w-10 rounded-sm px-1 text-right tabular-nums disabled:opacity-50"
-                />
-              </Tooltip>
-              <Tooltip content={riders ? 'Všechny jezdce, kdo můžou' : 'Všechny muže, kdo můžou'}>
+                >
+                  <input
+                    type="number"
+                    min={1}
+                    max={999}
+                    aria-label={riders ? 'Jezdci' : 'Muži'}
+                    data-testid="war-summon-count"
+                    disabled={!service}
+                    value={men}
+                    onChange={(event) =>
+                      set(Math.min(999, Math.max(1, Math.floor(Number(event.target.value)) || 1)))
+                    }
+                    className="hud-inset w-10 rounded-sm px-1 text-right tabular-nums disabled:opacity-50"
+                  />
+                </Tooltip>
+              )}
+              <Tooltip content={riders ? 'Všechny jezdce' : 'Všechny muže'}>
                 <button
                   type="button"
                   aria-label={riders ? 'Všechny jezdce' : 'Všechny muže'}
                   aria-pressed={max}
                   data-testid="war-summon-max"
                   disabled={!service}
-                  className={`hud-icon-button flex h-6 items-center justify-center px-1 disabled:opacity-40 ${
+                  className={`hud-icon-button flex h-6 w-6 items-center justify-center text-base leading-none disabled:opacity-40 ${
                     max ? 'ring-1 ring-[#f3cf86]' : 'opacity-70'
                   }`}
                   onClick={() => set(max ? (service?.men ?? 1) : 'max')}
                 >
-                  vše
+                  ∞
                 </button>
               </Tooltip>
               <Tooltip

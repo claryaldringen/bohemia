@@ -1110,7 +1110,7 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   );
 
   // A otevře panel války, rohem rozbalí vazaly – štít s odhadem, do roku 1350 jezdci (groups.md –
-  // 12j, 12l) – zvolí u B maximum („vše“) a svolá ho
+  // 12j, 12l) – zvolí u B maximum (přepínač ∞) a svolá ho
   await pollVillage(a);
   await a.getByTestId('war-count').click();
   const war = a.getByTestId('war-panel');
@@ -1122,6 +1122,8 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   await expect(war.getByTestId('war-summon-count')).toHaveValue('1');
   await war.getByTestId('war-summon-max').click();
   await expect(war.getByTestId('war-summon-max')).toHaveAttribute('aria-pressed', 'true');
+  // při maximu pole počtu zmizí
+  await expect(war.getByTestId('war-summon-count')).toHaveCount(0);
   await war.getByTestId('war-summon-vassal').click();
   // Svolání nese posel ze vsi A (docs/code/war.md – Svolání): dialog vznikne na cestě a vazal ho
   // nevidí. Server actions jednoho klienta jdou za sebou, takže svolání čeká za načtením, které
@@ -1166,7 +1168,7 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   });
 
   // B dostane upozornění „Bořivoj svolává 1 muže do vsi …“, otevře z něj dialog s předvybraným
-  // mužem – pán chce všechny („vše“) – a odešle
+  // mužem – pán chce všechny (∞) – a odešle
   await closeBook(b);
   await pollVillage(b);
   const notice = b.getByTestId('village-notice').filter({ hasText: 'svolává' });
@@ -1176,7 +1178,7 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   await expect(dialog.getByTestId('summons-row')).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByTestId('summons-man').first()).toBeChecked();
   await expect(dialog.getByTestId('summons-count')).toHaveAttribute('data-max', 'true');
-  await expect(dialog.getByTestId('summons-count')).toContainText('/vše');
+  await expect(dialog.getByTestId('summons-count')).toContainText('/∞');
   await dialog.getByTestId('summons-send').click();
   await expect(dialog.getByTestId('summons-sent')).toBeVisible({ timeout: 30_000 });
 

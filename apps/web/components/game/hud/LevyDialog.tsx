@@ -560,7 +560,7 @@ function SummonsRow({
               height={14}
               draggable={false}
             />
-            {counted}/{dialog.max ? 'vše' : dialog.men}
+            {counted}/{dialog.max ? '∞' : dialog.men}
           </span>
         </Tooltip>
         {dialog.riders && (

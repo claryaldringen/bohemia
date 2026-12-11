@@ -75,7 +75,7 @@ async function render(
 }
 
 describe('SummonList – svolání u pána', () => {
-  it('štít do roku 1350 v jezdcích s rozpětím, výchozí domluvený počet; vše pošle maximum', async () => {
+  it('štít do roku 1350 v jezdcích s rozpětím, výchozí domluvený počet; ∞ pošle maximum', async () => {
     const onSummon = vi.fn(() => Promise.resolve({ ok: true as const }));
     await render(onSummon);
     const [shield] = q('war-vassal-shield');
@@ -88,9 +88,14 @@ describe('SummonList – svolání u pána', () => {
     expect(noService!.disabled).toBe(true);
     expect(q<HTMLButtonElement>('war-summon-vassal')[1]!.disabled).toBe(true);
 
-    await act(async () => q('war-summon-max')[0]!.click());
-    expect(q('war-summon-max')[0]!.getAttribute('aria-pressed')).toBe('true');
-    expect(q<HTMLInputElement>('war-summon-count')[0]!.disabled).toBe(true);
+    const toggle = q<HTMLButtonElement>('war-summon-max')[0]!;
+    expect(toggle.textContent).toBe('∞');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    // při maximu pole počtu u vazala není (∞ jen jednou)
+    const [first] = q('war-summon-row');
+    expect(q('war-summon-count', first!)).toEqual([]);
     await act(async () => q('war-summon-vassal')[0]!.click());
     expect(onSummon).toHaveBeenCalledWith('w1', ['v1'], { v1: 'max' });
   });
