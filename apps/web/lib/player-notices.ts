@@ -344,8 +344,13 @@ function textOf(n: PlayerNotice): string {
       return `Uprchlíci${fromVillage(n.payload)} byli dostiženi.`;
     case 'messenger-caught':
       return `Posel${fromVillage(n.payload)} byl chycen.`;
-    case 'help-asked':
+    case 'help-asked': {
+      const attacker = stringOf(n.payload.attackerName);
+      if (attacker !== null) {
+        return `${stringOf(n.payload.name) ?? 'Tvůj vazal'} prosí o pomoc proti ${dativeOf(attacker)}.`;
+      }
       return `${stringOf(n.payload.name) ?? 'Tvůj vazal'} prosí o pomoc${stringOf(n.payload.targetName) ? ` ve vsi ${stringOf(n.payload.targetName)}` : ''}.`;
+    }
     case 'breakaway':
       return `Vojvoda ${stringOf(n.payload.name) ?? 'vsi rodu'} se odtrhl a založil vlastní rod.`;
     case 'pledge-broken': {

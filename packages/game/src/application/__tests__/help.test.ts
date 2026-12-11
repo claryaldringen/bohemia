@@ -228,6 +228,9 @@ describe('žádost o pomoc pánovi', () => {
     });
     expect((await w.dialogs.listOpen(LORD)).map((d) => d.kind)).toEqual(['help']);
     expect(w.notices.notices.filter((n) => n.kind === 'help-asked')).toHaveLength(1);
+    const asked = w.notices.notices.find((n) => n.kind === 'help-asked');
+    expect(asked?.payload.attackerHouseId).toEqual(expect.any(String));
+    expect(asked?.payload.attackerName).toEqual(expect.any(String));
     expect(await w.ask()).toEqual([]);
     expect(await w.dialogs.listFor(w.edge!.id, 'help')).toHaveLength(1);
   });

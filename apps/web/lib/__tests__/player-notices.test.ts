@@ -336,6 +336,9 @@ describe('slib míru a žádost o pomoc – texty ve hře', () => {
     expect(line('help-asked', { name: 'Ctibor', targetName: 'Lhota' })).toBe(
       'Ctibor prosí o pomoc ve vsi Lhota.',
     );
+    expect(
+      line('help-asked', { name: 'Ctibor', targetName: 'Lhota', attackerName: 'Bořivoj' }),
+    ).toBe('Ctibor prosí o pomoc proti Bořivojovi.');
     expect(line('breakaway', { name: 'Svatoslav' })).toBe(
       'Vojvoda Svatoslav se odtrhl a založil vlastní rod.',
     );

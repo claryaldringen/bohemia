@@ -72,7 +72,8 @@ export type PlayerNoticeKind =
   | 'pledge-defied'
   /**
    * Žádost o pomoc (groups.md – Doplnění při Úloze B13, bod 7): `help-asked` – pánovi, že napadený
-   * vazal prosí o muže, `{ dialogId, name, targetName }`; odpověď pánovi shodně `summons-sent`
+   * vazal prosí o muže, `{ dialogId, name, targetName, attackerName?, attackerHouseId? }` (útočník
+   * chybí u starších upozornění); odpověď pánovi shodně `summons-sent`
    * napadenému.
    */
   | 'help-asked'

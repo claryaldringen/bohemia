@@ -130,6 +130,9 @@ async function announceHelp(
   if (!lord?.playerId) return;
   const defender = await deps.houses.byId(body.lordHouseId);
   const target = await deps.villages.find(body.targetVillageId);
+  // útočník = druhý rod války (bod 10 Rozhodnutí plánu: „Ctibor prosí o pomoc proti Bořivojovi“)
+  const attackerId = body.warHouses.find((id) => id !== body.lordHouseId);
+  const attacker = attackerId ? await deps.houses.byId(attackerId) : null;
   await deps.notices.post({
     playerId: lord.playerId,
     kind: 'help-asked',
@@ -137,6 +140,9 @@ async function announceHelp(
       dialogId: dialog.id,
       name: defender ? await houseName(deps, defender) : '',
       targetName: target?.name ?? '',
+      ...(attacker
+        ? { attackerName: await houseName(deps, attacker), attackerHouseId: attacker.id }
+        : {}),
     },
     gameDay: day,
     ref: `help-asked:${dialog.id}`,
