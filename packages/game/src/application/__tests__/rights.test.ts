@@ -6,6 +6,7 @@ import { NOT_PLAYER_VILLAGE } from '../player-villages';
 import {
   ACTION_RIGHTS,
   ALL_RIGHTS,
+  BROKEN_AWAY,
   decidesSenior,
   ledBy,
   requireRight,
@@ -13,6 +14,7 @@ import {
   type VillageRight,
 } from '../rights';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryStewardships } from './in-memory-stewardships';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
 
@@ -131,6 +133,29 @@ describe('práva ve vsích rodu – tabulka situací', () => {
         today: DAY,
       }),
     ).toBe(NOT_PLAYER_VILLAGE);
+  });
+});
+
+describe('odtržená ves (správa breakaway)', () => {
+  it('držitel v ní nesmí nic a dostane důvod; vlastní ves beze změny', async () => {
+    const w = await world({ player: 40, ctibor: 55 });
+    const stewardships = new InMemoryStewardships();
+    const npc = await w.deps.houses.create({ playerId: null, kind: 'npc', createdAt: new Date(0) });
+    await stewardships.start({
+      villageId: w.ids.b,
+      stewardHouseId: npc.id,
+      holderHouseId: w.deps.houses.houses[0]!.id,
+      kind: 'breakaway',
+      vassalageId: null,
+      since: new Date(0),
+    });
+    const deps = { ...w.deps, stewardships };
+    for (const right of ALL_RIGHTS) {
+      const asked = (villageId: string): Promise<unknown> =>
+        requireRight(deps, { playerId: PLAYER, villageId, right, today: DAY });
+      expect(await asked(w.ids.b), right).toBe(BROKEN_AWAY);
+      expect(typeof (await asked(w.ids.a)), right).toBe('object');
+    }
   });
 });
 

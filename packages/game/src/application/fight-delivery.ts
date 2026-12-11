@@ -1,4 +1,5 @@
 import type { CampaignOutbox, FightCommand } from '../domain/war';
+import { breakAway, type BreakAwayDeps } from './break-away';
 import { attackCaseOf } from './attack-case';
 import { startWarByAttack, type WarDeps } from './declare-war';
 import { pledgeBroken, type PledgeDeps } from './pledge';
@@ -29,6 +30,11 @@ export interface FightDeliveryDeps {
    * vazalé se nesvolají (dnešní chování).
    */
   help?: SummonsDeps;
+  /**
+   * Odtržení vojvody vsi rodu (`breakAway`, plán 2026-12-11-peace-pledge – Úloha 5); chybí – boj
+   * s vojvodou jiné vsi rodu zůstane bez války (dnešní chování).
+   */
+  breakAway?: BreakAwayDeps;
 }
 
 /**
@@ -42,8 +48,9 @@ export interface FightDeliveryDeps {
  * - **útok** (`attacks`) – druh útoku (`attackCaseOf`); `startWarByAttack` rodem útočníka
  *   `attackerHouseId` v den boje (`outside`, `fellows`; k tomu napadený pošle posly vazalům –
  *   `callVassals`, pánovi žádost o pomoc – `askLordForHelp`; u `fellows` slib míru – `pledgeBroken`); běží-li válka, jen střet (opakované
- *   doručení tak válku nezdvojí). Boj uvnitř rodu (`own`, `inside` – groups.md, bod 15) válku
- *   nezačne – prozatímně, `inside` nahradí odtržení (plán 2026-12-11-peace-pledge, Úloha 5). Chráněný
+ *   doručení tak válku nezdvojí). Boj na vlastní ves (`own` – groups.md, bod 15) válku nezačne;
+ *   útok hlavy rodu na vojvodu jiné vsi rodu (`inside`) ves odtrhne (`breakAway`) a válka začne
+ *   mezi hlavou rodu a novým rodem (groups.md – Rozhodnutí 19). Chráněný
  *   nebo zaniklý rod – válka nevznikne, boj už proběhl (rozkaz ochranu ověřil).
  * - **předání jednotek** (`adoptions` – plán 2026-12-08-captives-forest-herds, Úloha 2) výpravám
  *   hráčů, kteří lidi dostávají (`deliverAdoptions`), po záměrech z boje.
@@ -63,10 +70,28 @@ export async function deliverFightOutbox(
   if (attackerHouseId === null) return;
   for (const attack of outbox.attacks ?? []) {
     const { kind, commonLordId } = await attackCaseOf(deps.war, attack, attackerHouseId);
-    // Na vlastní ves (`own`) i na vojvodu jiné vsi rodu (`inside`) zatím bez války (groups.md,
-    // bod 15); posli a odtržení (`inside`) přidají Úlohy 3–5 plánu 2026-12-11-peace-pledge sem.
-    // `outside` a `fellows` začnou válku jako dřív, `fellows` k tomu ještě slib míru.
-    if (kind === 'own' || kind === 'inside') continue;
+    // Na vlastní ves (`own`) bez války (groups.md, bod 15); na vojvodu jiné vsi rodu (`inside`)
+    // odtržení a válka s novým rodem. `outside` a `fellows` začnou válku jako dřív, `fellows`
+    // k tomu ještě slib míru.
+    if (kind === 'own') continue;
+    if (kind === 'inside') {
+      if (!deps.breakAway || attack.defenderVillageId === undefined) continue;
+      const away = await breakAway(deps.breakAway, {
+        attackerHouseId,
+        villageId: attack.defenderVillageId,
+        now: new Date(nowMs),
+        today: attack.day,
+      });
+      if (away.ok) {
+        await startWarByAttack(deps.war, {
+          attackerId: attackerHouseId,
+          defenderId: away.houseId,
+          now: new Date(nowMs),
+          today: attack.day,
+        });
+      }
+      continue;
+    }
     const war = await startWarByAttack(deps.war, {
       attackerId: attackerHouseId,
       defenderId: attack.defenderHouseId,

@@ -50,7 +50,7 @@ export function createAlarmOwners(db: Database): AlarmOwnerPort {
         SELECT s.owner_id, h.id AS house_id,
                EXISTS (
                  SELECT 1 FROM stewardship st
-                 WHERE st.village_id = v.id AND st.ended_at IS NULL AND st.kind = 'npc'
+                 WHERE st.village_id = v.id AND st.ended_at IS NULL AND st.kind IN ('npc', 'breakaway')
                ) AS npc,
                CASE WHEN h.lord_village_id = v.id THEN h.lord_person_id END AS lord_id
         FROM village v

@@ -8,8 +8,15 @@ import type { VillageRepository } from './villages';
 // a držitel ji smí kdykoli odvolat. Ves dál dopočítává worker u držitele, akce správce běží pod
 // zámkem držitele (technické rozhodnutí 1 a 5 plánu) – jeden zámek, nikdy vnořený.
 
-/** Kdo ves spravuje: hráč (`player`), nebo NPC rod povýšeného vesničana (`npc`, úloha 4.9). */
-export type StewardKind = 'player' | 'npc';
+/**
+ * Kdo ves spravuje: hráč (`player`), NPC rod povýšeného vesničana (`npc`, úloha 4.9), nebo NPC
+ * rod vojvody, který se od rodu odtrhl (`breakaway` – hráč v té vsi jen sleduje; plán
+ * 2026-12-11-peace-pledge, Úloha 5).
+ */
+export type StewardKind = 'player' | 'npc' | 'breakaway';
+
+/** Ves řídí NPC rod (povýšený vesničan nebo odtržený vojvoda) – rozhoduje pravidlo správce NPC. */
+export const isNpcRun = (kind: StewardKind): boolean => kind === 'npc' || kind === 'breakaway';
 
 export interface Stewardship {
   id: string;

@@ -1152,7 +1152,10 @@ jsou volby, které Martin nerozhodl, nebo technika; plán `docs/superpowers/plan
 5. **Posli** napadeného posílá hra sama (hráč může být offline): vazalům svolání, pánovi žádost
    o pomoc; NPC přijde vždy, hráč rozhodne sám a když nepošle, nic neporušil.
 6. **Odtržení** – nový NPC rod s napadenou vsí, mezi ním a hlavou rodu válka; ostatní vsi rodu
-   zůstávají, hlava rodu ji smí znovu podrobit válkou.
+   zůstávají, hlava rodu ji smí znovu podrobit válkou. Ves formálně zůstane na účtu hráče, ale řídí
+   ji nový NPC rod a hráč v ní jen sleduje; s vojvodou odejde ves a povýšení vesničané v ní žijící,
+   vazalství hlavy rodu s jinými hráči zůstanou hlavě rodu (návrh Clauda 11. 12. 2026, Martin smí
+   vetovat).
    5a. **Svolání vazalů napadeného** (Úloha 3; Martin 11. 12. 2026 – otázka 4 přijata podle doporučení,
    návrh Clauda): hra svolá vazaly napadeného do napadené vsi **domluveným počtem mužů** z dohody (ne
    všechny; víc smí vazal poslat sám při odpovědi), dny služby jako při svolání pánem; jednou za válku.

@@ -76,6 +76,11 @@ export type PlayerNoticeKind =
    * napadenému.
    */
   | 'help-asked'
+  /**
+   * Odtržení (groups.md – Rozhodnutí 19): hlava rodu napadla vojvodu jiné vsi rodu, ten se s vsí
+   * odtrhl – hlavě rodu `{ name, villageId, houseId }` (jméno vojvody, ves a nový rod).
+   */
+  | 'breakaway'
   /** Druhý rod tě zablokoval – payload `{ houseId, name }`. */
   | 'blocked'
   /** Rod ti opověděl válku (war.md – Začátek války) – payload `{ houseId, name }`. */

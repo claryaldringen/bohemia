@@ -10,7 +10,7 @@ import { chronicleHouses } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { playerDay, type TimeOffsetRepository } from './player-time';
 import type { SettlementRepository } from './settlements';
-import type { StewardshipRepository } from './stewardships';
+import { isNpcRun, type StewardshipRepository } from './stewardships';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
 
@@ -199,7 +199,7 @@ async function announceKnown(
 async function houseVillageIds(deps: RodBaptizedDeps, house: House): Promise<string[]> {
   if (house.kind === 'npc') {
     const run = await deps.stewardships.listByStewardHouse(house.id);
-    return run.filter((s) => s.kind === 'npc').map((s) => s.villageId);
+    return run.filter((s) => isNpcRun(s.kind)).map((s) => s.villageId);
   }
   if (house.playerId === null) return [];
   const ids: string[] = [];

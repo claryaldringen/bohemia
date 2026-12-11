@@ -824,9 +824,8 @@ Pravidla: groups.md – Rozhodnutí 15–19 a Doplnění při Úloze B13; vassal
 - **`CampaignAttack.defenderVillageId?`** – volitelné; plní `journey-fight.ts` (dva zápisy),
   `journey-raid.ts` a `journey-bridge.ts` vsí cíle (u skupiny domovská ves napadené skupiny).
 - **`deliverFightOutbox`** (`application/fight-delivery.ts`) pro každý útok zavolá `attackCaseOf`:
-  `own` a `inside` válku nezačnou (zatím – `inside` nahradí odtržení, Úloha 5), `outside` a
-  `fellows` volají `startWarByAttack` jako dřív; u `fellows` k tomu `pledgeBroken` (níž). Posli
-  a odtržení přibývají v dalších úlohách.
+  `own` válku nezačne, `inside` ji začne až po odtržení (`breakAway` – Odtržení níž), `outside` a
+  `fellows` volají `startWarByAttack` jako dřív; u `fellows` k tomu `pledgeBroken` (níž).
 - Testy: `domain/vassalage/__tests__/peace-pledge.test.ts`, `application/__tests__/attack-case.test.ts`,
   `application/__tests__/fight-delivery.test.ts`.
 
@@ -853,3 +852,31 @@ Pravidla: groups.md – Rozhodnutí 15–19 a Doplnění při Úloze B13; vassal
   kroniky `pledge-broken` (text zatím v `player-notices.ts` a `village-view-chronicle.ts`, dialog
   v rozhraní přidá Úloha 6). Bez migrace DB.
 - Testy: `application/__tests__/pledge.test.ts`.
+
+## Odtržení (`application/break-away.ts`, plán 2026-12-11-peace-pledge – Úloha 5)
+
+Pravidla: groups.md – Rozhodnutí 19 a Doplnění při Úloze B13, bod 6 (Martin 6. 12. 2026: rod uvnitř
+„funguje jako vazalství“, napadený vojvoda se „se svou vsí a svými vazaly“ odtrhne jako samostatný rod).
+
+- **`breakAway(deps, { attackerHouseId, villageId, now, today })`** – volá ho `deliverFightOutbox`
+  pro případ `inside` (`FightDeliveryDeps.breakAway`; bez ní zůstane boj bez války). Založí **NPC rod**
+  (`houses.create({ playerId: null, kind: 'npc' })`, hlava = vojvoda vsi), ves přejde pod **správu
+  `breakaway`** (`StewardKind`; držitel = rod hlavy rodu, správce = nový rod; `isNpcRun(kind)` je
+  `npc` nebo `breakaway`) a do stavu vsi se zapíše `nobles` jako u povýšeného vesničana – senior rodu
+  ji nepočítá, huť a křest řídí NPC rod. Pak `startWarByAttack` nového rodu s hlavou rodu
+  (NPC rod nemá ochranu nováčka).
+- **Idempotence:** ves, která už má správu `breakaway` téhož držitele, se neodtrhne znovu (vrátí se
+  její rod), upozornění `breakaway` (`ref: breakaway:<ves>`) a zápis do kroniky obou stran jsou
+  jedinečné; další útok po skončení války jen začne novou válku. Ves se správou jiného druhu
+  (správce hráč, povýšený šlechtic), spící ves nebo ves bez vojvody se neodtrhne (boj bez války).
+- **Vesničané:** povýšení vesničané (vazalství `ennoble` hlavy rodu, NPC rod s hlavou ve vsi) přejdou
+  k novému rodu – **`VassalageRepository.reassignLord(id, lordHouseId)`** (jen adaptér, bez migrace);
+  vazalství hlavy rodu s jinými hráči zůstanou hlavě rodu (návrh Clauda, Martin smí vetovat).
+- **Práva:** `villageAccess` v odtržené vsi vrací prázdnou množinu práv a důvod `BROKEN_AWAY`
+  („Ves se odtrhla.“) – držitel se jen dívá. Ves formálně zůstává na účtu hráče (návrh Clauda – rod bez
+  hráče se neumí držet); `AlarmOwnerPort.ownerOf` ji hlásí jako `npc` (správa `npc` i `breakaway`).
+- Podrobení válkou (`war-demand`) odtržení neruší, jen z vsi udělá vazala.
+- Web: upozornění `breakaway` a zápis kroniky „Vojvoda … se odtrhl a založil vlastní rod.“, ikona
+  `breakaway-key` v přepínači vsí (`VillageListItem.breakaway`).
+- Testy: `application/__tests__/break-away.test.ts`, `rights.test.ts` (odtržená ves),
+  `vassalage.db.test.ts` (`reassignLord`).

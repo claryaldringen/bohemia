@@ -56,6 +56,9 @@ const STEWARD_RIGHTS: readonly VillageRight[] = ['build', 'veto', 'steward', 'tr
 /** Důvod u správce: proč ostatní práva chybí. */
 export const STEWARD_ONLY = 'Ves jen spravuješ.';
 
+/** Důvod u odtržené vsi (plán 2026-12-11-peace-pledge – Úloha 5): hráč se v ní jen dívá. */
+export const BROKEN_AWAY = 'Ves se odtrhla.';
+
 /**
  * Právo každé akce hráče nad vsí (klíč = jméno akce ve vstupním bodě). **Nová akce nad vsí se
  * zapíše sem** – vstupní bod (`actOn` v apps/web/lib/village.ts) bere jen klíč odtud, takže akce
@@ -274,6 +277,15 @@ export async function villageAccess(
   const found = await findPlayerVillage(deps, input);
   const house = await deps.houses.activeOf(input.playerId);
   if (!found) return stewardAccess(deps, house?.id ?? null, input);
+  // odtržená ves (správa `breakaway`): držitel se v ní jen dívá, řídí ji NPC rod vojvody
+  if ((await deps.stewardships?.of(found.village.id))?.kind === 'breakaway') {
+    return {
+      found,
+      rights: { allowed: new Set(), reason: BROKEN_AWAY },
+      senior: house?.senior ?? null,
+      pendingDeparture: null,
+    };
+  }
   const playerLord = house?.lord ?? null;
   const self = { villageId: found.village.id, state: found.village.state };
   let villages = [self];

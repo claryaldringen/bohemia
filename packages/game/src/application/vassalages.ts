@@ -60,6 +60,11 @@ export interface VassalageRepository {
    * neukončí (neformální výpověď není odchod).
    */
   addBreach(id: string, kind: BreachKind, day: number): Promise<boolean>;
+  /**
+   * Přepíše pána živé dohody (odtržení vojvody – plán 2026-12-11-peace-pledge, Úloha 5); false,
+   * pokud dohoda neběží. Dohoda nezačíná znovu (den vzniku, podmínky i verze zůstanou).
+   */
+  reassignLord(id: string, lordHouseId: string): Promise<boolean>;
   /** Živé hrany sítě do hloubky `depth` kroků (pán i vazal) od rodu. */
   edgesNear(houseId: string, depth: number): Promise<VassalEdge[]>;
 }

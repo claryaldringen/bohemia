@@ -98,6 +98,18 @@ export function VillageList({
                   />
                 </Tooltip>
               )}
+              {village.breakaway && (
+                <Tooltip content="Vojvoda se odtrhl a založil vlastní rod" placement="below">
+                  <img
+                    src="/icons/house/village-key.png"
+                    alt="Vojvoda se odtrhl a založil vlastní rod"
+                    data-testid="breakaway-key"
+                    width={16}
+                    height={16}
+                    className="h-4 w-4 shrink-0 opacity-40"
+                  />
+                </Tooltip>
+              )}
               {village.senior && (
                 <Tooltip content="Senior rodu" placement="below">
                   <img

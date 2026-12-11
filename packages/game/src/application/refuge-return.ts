@@ -23,7 +23,7 @@ import { playerDays, type PlayerTimeDeps } from './player-time';
 import { ACTION_RIGHTS, requireRight, type RightsDeps } from './rights';
 import type { LandscapeSource, Settlement } from './settlements';
 import { settlementCell } from './shipments';
-import type { StewardshipRepository } from './stewardships';
+import { isNpcRun, type StewardshipRepository } from './stewardships';
 import { updateVillage } from './update-village';
 import type { Pause, VillageRecord } from './villages';
 
@@ -360,7 +360,8 @@ export async function returnStewardRefugees(
     if (!home || !refuge || refuge.refId !== away.refId) continue;
     const settlement = await deps.settlements.find(home.settlementId);
     const today = await dayOf(settlement?.ownerId ?? null);
-    const npc = (await deps.stewardships.of(home.id))?.kind === 'npc';
+    const steward = await deps.stewardships.of(home.id);
+    const npc = steward !== null && isNpcRun(steward.kind);
     if (!npc && home.state.steward?.on !== true) {
       // hráč rozhoduje sám – jen obnova návratu po pádu
       const host = away.hostVillageId ? await deps.villages.find(away.hostVillageId) : null;

@@ -405,16 +405,15 @@ async function switcherItems(
   let own: VillageListItem[] = [];
   if (ctx.actorId === ctx.playerId) {
     const house = await createHouseRepository(getDatabase()).activeOf(ctx.playerId);
-    const npcStewarded = new Set(
-      house
-        ? (await stewardships().listByHolderHouse(house.id))
-            .filter((s) => s.kind === 'npc')
-            .map((s) => s.villageId)
-        : [],
-    );
+    const held = house ? await stewardships().listByHolderHouse(house.id) : [];
+    const ofKind = (kind: string): Set<string> =>
+      new Set(held.filter((s) => s.kind === kind).map((s) => s.villageId));
+    const npcStewarded = ofKind('npc');
+    const brokenAway = ofKind('breakaway');
     own = status.villages.map((v) => ({
       ...villageListItem(v, ctx.day, status.playerLord?.villageId, seniorVillageId),
       ...(npcStewarded.has(v.id) ? { npcSteward: true as const } : {}),
+      ...(brokenAway.has(v.id) ? { breakaway: true as const } : {}),
     }));
   } else {
     const first = await firstVillageOfPlayer(ctx.actorId);

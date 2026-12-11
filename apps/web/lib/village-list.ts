@@ -44,6 +44,8 @@ export interface VillageListItem {
   steward?: true;
   /** Ves řídí povýšený šlechtic (NPC rod – vassalage.md) – ikona klíče; jinak bez údaje. */
   npcSteward?: true;
+  /** Ves se odtrhla (vojvoda založil vlastní rod – groups.md, bod 19) – hráč se v ní jen dívá; jinak bez údaje. */
+  breakaway?: true;
   /** Ves čeká na vojvodu a nikdo k ní nejde – cíl povýšení vesničana (vassalage.md); jinak bez údaje. */
   awaitingLord?: true;
   /** Ves cizího držitele, kterou hráč spravuje (vassalage.md) – ikona klíče; jinak bez údaje. */

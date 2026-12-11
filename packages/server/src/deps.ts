@@ -351,6 +351,14 @@ export function fightDeliveryDeps(deps: GameDeps): FightDeliveryDeps {
       wars: deps.wars,
       passages: deps.passages,
     },
+    // odtržení vojvody vsi rodu (docs/code/vassalage.md – Odtržení)
+    breakAway: {
+      houses: deps.houses,
+      villages: deps.villages,
+      stewardships: deps.stewardships,
+      vassalages: deps.vassalages,
+      notices: deps.notices,
+    },
     // předání jednotek výpravě jiného hráče – nová výprava od dvorce jeho vsi (docs/code/journey.md
     // – Předání jednotek jinému hráči)
     ...(messengers

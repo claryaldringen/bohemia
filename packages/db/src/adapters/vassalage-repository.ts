@@ -75,6 +75,14 @@ export function createVassalageRepository(db: Executor): VassalageRepository {
         .returning({ id: vassalage.id });
       return rows.length > 0;
     },
+    async reassignLord(id, lordHouseId): Promise<boolean> {
+      const rows = await db
+        .update(vassalage)
+        .set({ lordHouseId })
+        .where(and(eq(vassalage.id, id), alive))
+        .returning({ id: vassalage.id });
+      return rows.length > 0;
+    },
     // Druh a den neplnění zatím do tabulky nejdou (ukazuje se jen počet) – parametry drží port.
     async addBreach(id): Promise<boolean> {
       const rows = await db

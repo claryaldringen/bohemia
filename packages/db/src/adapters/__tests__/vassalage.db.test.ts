@@ -68,6 +68,17 @@ describe('VassalageRepository (Drizzle)', () => {
     expect(next.id).not.toBe(x.id);
   });
 
+  it('reassignLord přepíše pána živé dohody a nic jiného; skončená dohoda se nemění', async () => {
+    const v = await vassalages.create(edge(0, 1));
+    expect(await vassalages.reassignLord(v.id, ids[2]!)).toBe(true);
+    const moved = await vassalages.byId(v.id);
+    expect(moved).toMatchObject({ lordHouseId: ids[2], vassalHouseId: ids[1], sinceDay: 5 });
+    expect(moved?.version).toBe(v.version);
+    expect(await vassalages.activeOf(ids[0]!)).toHaveLength(0);
+    await vassalages.end(v.id, 'vypovězení', LATER);
+    expect(await vassalages.reassignLord(v.id, ids[3]!)).toBe(false);
+  });
+
   it('migrace 0050 na duplicitní živé dohody selže čitelně', async () => {
     const file = path.join(import.meta.dirname, '../../../drizzle/0050_vassalage_pair_unique.sql');
     const [guard] = readFileSync(file, 'utf8').split('--> statement-breakpoint');

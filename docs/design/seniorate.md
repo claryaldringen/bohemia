@@ -94,7 +94,8 @@ mechanika.“ – správce (fáze 3) už funguje. Martin 30. 10. 2026: „Tohle 
   běžné řízení má správce; hráč jako držitel smí to, co správce nesmí – vystěhovat ves, posílat
   syny, povýšit vesničana a správce odvolat (návrh Clauda).
 - **Rodové panství** = všechny vsi rodu hráče (vsi, kde žije vojvoda rodu, i vsi bez vojvody,
-  dokud v nich žijí lidé).
+  dokud v nich žijí lidé). Napadne-li hlava rodu vojvodu jiné vsi rodu, ten se s vsí odtrhne jako
+  samostatný NPC rod a ves už do rodového panství nepatří (groups.md – Rozhodnutí 19).
 
 ## Seniorát (Martin – zadání; podrobnosti návrh Clauda)
 

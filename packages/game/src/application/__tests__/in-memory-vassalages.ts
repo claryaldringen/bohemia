@@ -66,6 +66,14 @@ export class InMemoryVassalages implements VassalageRepository {
     return true;
   }
 
+  async reassignLord(id: string, lordHouseId: string): Promise<boolean> {
+    await Promise.resolve();
+    const v = this.vassalages.find((x) => x.id === id);
+    if (!v || v.endedAt !== null) return false;
+    v.lordHouseId = lordHouseId;
+    return true;
+  }
+
   async addBreach(id: string, kind: BreachKind, day: number): Promise<boolean> {
     await Promise.resolve();
     const v = this.vassalages.find((x) => x.id === id);

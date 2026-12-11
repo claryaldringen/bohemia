@@ -1203,3 +1203,11 @@ today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `toll
   ikona kupců v červeném kruhu) s popiskem `Tooltip` – den přepadení.
 - Testy: `application/__tests__/dev-world-map.test.ts`, `apps/web/lib/__tests__/world-map.test.ts`,
   e2e `world-description.spec.ts` (mapa světa, ikona přepadení).
+
+## Odtržená ves (plán 2026-12-11-peace-pledge – Úloha 5)
+
+Odtržená ves (správa `breakaway`, docs/code/vassalage.md – Odtržení) zůstává na účtu hráče
+(`settlement.owner_id`), proto ji adresář rodů a přehled hráčových vsí dál počítají k jeho sídlům;
+řídí ji nový NPC rod (`AlarmOwnerPort.ownerOf` → `npc`) a hráč v ní nemá žádná práva (`BROKEN_AWAY`).
+Samostatný záznam odtrženého rodu v adresáři (jméno vojvody a ves jako u ostatních NPC rodů) zatím
+není – návrh Clauda, doplní se spolu s dialogy a upozorněními na webu.

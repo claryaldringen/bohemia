@@ -1144,3 +1144,10 @@ rod a lukař“). Lukař se přidá s řemeslem (Úloha 8 a 10) do `isVillageArc
 - **Hosté z ochrany** se vrací domů s toulcem z boje (`GuardLosses.quivers`, `guard-losses` i bez ztrát).
 - **Odchod celé vsi** nese `arms` (luky a šípy) i lidi s lukem – `CARRIED_STOCKS`.
 - **Testy** – `people/__tests__/archers.test.ts`, `war/__tests__/raid-archery.test.ts`.
+
+## Rod uvnitř – odtržení vojvody (plán 2026-12-11-peace-pledge – Úloha 5)
+
+Napadne-li hlava rodu vojvodu jiné vsi rodu, ves se odtrhne (`breakAway`, docs/code/vassalage.md –
+Odtržení): do stavu vsi se zapíše `nobles` (jako u povýšeného vesničana – `dynastySenior` ji
+nepočítá, huť a křest řídí NPC rod), vojvoda vsi je hlavou nového NPC rodu. Vlastní ves hráčova muže
+se neodtrhne nikdy (boj bez války).

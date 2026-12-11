@@ -1615,6 +1615,8 @@ export function chronicleText(
       return `${event.vassal} se stal vazalem ${genitiveOf(event.lord)}.`;
     case 'vassalage-renounced':
       return `Vazalství mezi ${event.lord} (pán) a ${event.vassal} (vazal) skončilo vypovězením.`;
+    case 'breakaway':
+      return `Vojvoda ${event.name} se odtrhl a založil vlastní rod.`;
     case 'pledge-broken':
       return `${event.attacker} porušil slib míru vůči rodu ${event.defender}.`;
     case 'levy':

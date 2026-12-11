@@ -36,6 +36,7 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'negotiation-withdrawn':
     case 'negotiation-expired':
     case 'blocked':
+    case 'breakaway':
     case 'pledge-broken':
     case 'pledge-decided':
     case 'pledge-defied':
@@ -307,6 +308,8 @@ function textOf(n: PlayerNotice): string {
       return `Posel${fromVillage(n.payload)} byl chycen.`;
     case 'help-asked':
       return `${stringOf(n.payload.name) ?? 'Tvůj vazal'} prosí o pomoc${stringOf(n.payload.targetName) ? ` ve vsi ${stringOf(n.payload.targetName)}` : ''}.`;
+    case 'breakaway':
+      return `Vojvoda ${stringOf(n.payload.name) ?? 'vsi rodu'} se odtrhl a založil vlastní rod.`;
     case 'pledge-broken':
       return `${stringOf(n.payload.attackerName) ?? 'Tvůj vazal'} napadl ${stringOf(n.payload.defenderName) ?? 'tvého vazala'} a porušil slib míru.`;
     case 'pledge-decided': {
