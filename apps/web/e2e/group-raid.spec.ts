@@ -483,7 +483,9 @@ test('Řízení mužů v nájezdu: útočník i obránce posílají své muže n
           await pauseWorker(A.seat.settlementId, raidVillages);
           return true;
         }
-        if (!s?.parties.some((p) => p.attack?.kind === 'village') && !s?.raids?.length) {
+        // klik na dům zadá útok na stavbu (`building`) – rozkaz se vydá jednou; opakovaný klik
+        // by ho každou sekundu vydal znovu a pod zátěží by nájezd nezačal
+        if (!s?.parties.some((p) => p.attack !== undefined) && !s?.raids?.length) {
           if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
           const at = await screenOf(a, dwellingB.x, dwellingB.z);
           await a.mouse.click(at.x, at.y - 10);
