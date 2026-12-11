@@ -30,6 +30,7 @@ import {
   type PlacementVillage,
   type SacredPlacementCheck,
   fail,
+  formatExcess,
   formatNumber,
 } from './placement-types';
 import { freeShape, ownedLand, rectangleSamples } from './placement-geometry';
@@ -63,7 +64,7 @@ export function checkStructureTerrain(
   }
   if (limit !== null && highest - lowest > limit) {
     return fail(
-      `Země je tu příliš nerovná – rozdíl ${formatNumber(highest - lowest, 1)} m, ` +
+      `Země je tu příliš nerovná – rozdíl ${formatExcess(highest - lowest, 1)} m, ` +
         `nejvýš ${formatNumber(limit, 1)} m.`,
     );
   }

@@ -20,6 +20,7 @@ import {
   fieldPartsFromCells,
   finishTrail,
   generateLandscapeAttempt,
+  transferPrecision,
   marchCellAt,
   marchCellCenter,
   marchGrid,
@@ -209,12 +210,16 @@ export async function seat(email: string): Promise<Seat> {
     // s prémiovým typem (sídla ho v testech dostávají – bez něj jiný terén, voda i hustý les, takže
     // `crossesTo` vybíral stranu podle jiné mřížky než server) a s výřezem kostry (pozvaný na řece
     // či stezce – verze `skeleton` bez výřezu by neprošla)
-    landscape: generateLandscapeAttempt(
-      row.landscape_seed,
-      row.layer_versions,
-      // zaniklý typ (premium-landscapes.md – Kalibrace) server načte bez prémie (`premiumTypeOf`)
-      premiumTypeOf(row.premium_type) ?? undefined,
-      row.skeleton,
+    // s přesností prohlížeče (výšky na cm): kontrola umístění v prohlížeči počítá z ní, takže místo
+    // vybrané z plné přesnosti mohlo na hraně (rozdíl výšek 0,5 m) v prohlížeči neprojít
+    landscape: transferPrecision(
+      generateLandscapeAttempt(
+        row.landscape_seed,
+        row.layer_versions,
+        // zaniklý typ (premium-landscapes.md – Kalibrace) server načte bez prémie (`premiumTypeOf`)
+        premiumTypeOf(row.premium_type) ?? undefined,
+        row.skeleton,
+      ),
     ),
   };
 }

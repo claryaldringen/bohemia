@@ -3,7 +3,7 @@ import { tileCenterWorld } from '../../../landscape';
 import { YARD_SIDES } from '../../buildings/plots';
 import { checkDwellingPlacement, plotHousePosition } from '../placement';
 import { checkManorPlacement, manorPlotAt } from '../placement-manor';
-import type { PlacementVillage } from '../placement-types';
+import { formatExcess, type PlacementVillage } from '../placement-types';
 import type { DwellingPlot } from '../../types';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 
@@ -103,5 +103,14 @@ describe('manorPlotAt', () => {
     const landscape = makeLandscape({ surface: () => 'water' });
     expect(manorPlotAt(landscape, EMPTY, tileCenterWorld(landscape, 7, 7))).toBeNull();
     expect(manorPlotAt(makeLandscape(), EMPTY, { x: -1000, z: -1000 })).toBeNull();
+  });
+});
+
+describe('formatExcess', () => {
+  it('rozdíl těsně nad mezí se zaokrouhlí nahoru, ne na mez', () => {
+    expect(formatExcess(0.5004, 1)).toBe('0,6');
+    expect(formatExcess(0.5, 1)).toBe('0,5');
+    expect(formatExcess(0.73, 1)).toBe('0,8');
+    expect(formatExcess(1.2, 1)).toBe('1,2');
   });
 });

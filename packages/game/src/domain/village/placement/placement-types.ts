@@ -394,6 +394,15 @@ export function formatNumber(value: number, decimals: number): string {
   return value.toFixed(decimals).replace('.', ',');
 }
 
+/**
+ * Překročení meze pro hlášku „rozdíl X m, nejvýš Y m“: zaokrouhlené nahoru, aby rozdíl nad mezí
+ * nevypadal po zaokrouhlení stejně jako mez („0,5 m, nejvýš 0,5 m“).
+ */
+export function formatExcess(value: number, decimals: number): string {
+  const scale = 10 ** decimals;
+  return formatNumber(Math.ceil(Math.round(value * scale * 1000) / 1000) / scale, decimals);
+}
+
 /** Celé číslo s mezerami po tisících. */
 export function formatInteger(value: number): string {
   return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');

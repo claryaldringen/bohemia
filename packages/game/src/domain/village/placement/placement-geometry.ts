@@ -42,6 +42,7 @@ import {
   type PlacementCheck,
   type PlacementVillage,
   fail,
+  formatExcess,
   formatNumber,
 } from './placement-types';
 
@@ -402,7 +403,7 @@ export function checkFootprintTerrain(
   if (difference > DWELLING_MAX_HEIGHT_DIFF_M) {
     return fail(
       `${what === 'Milíř' ? 'Pod milířem je země' : 'Země je tu'} příliš nerovná – rozdíl ` +
-        `${formatNumber(difference, 1)} m, nejvýš ${formatNumber(DWELLING_MAX_HEIGHT_DIFF_M, 1)} m.`,
+        `${formatExcess(difference, 1)} m, nejvýš ${formatNumber(DWELLING_MAX_HEIGHT_DIFF_M, 1)} m.`,
     );
   }
   return OK;
