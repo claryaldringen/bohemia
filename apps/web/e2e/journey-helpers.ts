@@ -90,8 +90,9 @@ export async function sendLord(
   await expect
     .poll(
       async () => {
-        const at = await screenOf(page, v.dwelling.x, v.dwelling.z);
-        await page.mouse.click(at.x, at.y);
+        // obydlí mimo záběr (kamera po založení vsi jinde) – kamera se k němu posune
+        const at = await screenOfVisible(page, v.dwelling).catch(() => null);
+        if (at) await page.mouse.click(at.x, at.y);
         return panel.getAttribute('data-kind', { timeout: 1000 }).catch(() => null);
       },
       { timeout: 60_000 },
@@ -107,7 +108,7 @@ export async function sendLord(
       async () => {
         // po odjezdu vojvody se kamera může přesunout – bod pak není v záběru, ale odznak už svítí
         if (!(await badge.isVisible())) {
-          const target = await screenOf(page, to.x, to.z).catch(() => null);
+          const target = await screenOfVisible(page, to).catch(() => null);
           if (target) await page.mouse.click(target.x, target.y, { button: 'right' });
         }
         return badge.isVisible({ timeout: 4000 }).catch(() => false);
@@ -236,20 +237,26 @@ export async function selectPeople(page: Page, ids: readonly number[]): Promise<
 }
 
 /** Pravým tlačítkem pošle vybrané lidi na bod `to`; čeká, až bude vidět Domů (jsou ve výpravě). */
-export async function sendSelected(page: Page, to: Pos): Promise<void> {
-  // cíl mimo záběr (podle toho, kam test usadí ves, leží 45 m vedle obydlí i za okrajem) – kamera
-  // se k němu napřed posune
+/**
+ * Bod krajiny na obrazovce; leží-li mimo záběr (podle toho, kam test usadí ves, bývá 45 m vedle
+ * obydlí i za okrajem), kamera se k němu napřed posune.
+ */
+export async function screenOfVisible(page: Page, at: Pos): Promise<{ x: number; y: number }> {
   const visible = await page.evaluate(
-    ([px, pz]) => window.__bohemiaE2E!.projectToScreen!(px!, pz!) !== null,
-    [to.x, to.z],
+    ([px, pz]) => window.__bohemiaE2E!.projectToScreen?.(px!, pz!) != null,
+    [at.x, at.z],
   );
   if (!visible) {
-    await page.evaluate(([px, pz]) => window.__bohemiaE2E!.moveCameraTo!(px!, pz!), [to.x, to.z]);
+    await page.evaluate(([px, pz]) => window.__bohemiaE2E!.moveCameraTo?.(px!, pz!), [at.x, at.z]);
   }
   await expect
-    .poll(async () => (await screenOf(page, to.x, to.z).catch(() => null)) !== null)
+    .poll(async () => (await screenOf(page, at.x, at.z).catch(() => null)) !== null)
     .toBe(true);
-  const target = await screenOf(page, to.x, to.z);
+  return screenOf(page, at.x, at.z);
+}
+
+export async function sendSelected(page: Page, to: Pos): Promise<void> {
+  const target = await screenOfVisible(page, to);
   await page.mouse.click(target.x, target.y, { button: 'right' });
   await expect(page.getByTestId('expedition-home')).toBeVisible({ timeout: 30_000 });
 }
