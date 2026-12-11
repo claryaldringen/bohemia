@@ -10,8 +10,10 @@ import type { TickContext, TickOut } from './tick-context';
 import { arrowSpot, inBowRange } from './journey-arrows';
 import { lightBuilding } from './journey-burn';
 import { houseFood } from './journey-plunder';
+import { onLadder } from './ladders';
 import type { BuildingTarget, JourneyRaid, JourneyState } from './journey-types';
 import type { Pos } from './march-grid';
+import { inFight } from './orders';
 import { battleFieldOf } from './raid';
 import type { RaidHost } from './raid-host';
 import { withinWalls } from './wall-defense';
@@ -38,11 +40,11 @@ export function shutInFort(field: BattleField, b: BattleState, pos: Pos): boolea
 /**
  * Takt šípů v boji nájezdu `raid` (po taktu boje – `raidStep`): skupiny nájezdu s cílem dům vsi
  * nájezdu, který výprava ještě nezapálila a který leží za hradbou bez otvoru (`shutInFort`). Stojí-li
- * střelec skupiny (útočník s lukem v boji) v dostřelu domu (`inBowRange`), dům chytne
- * (`lightBuilding` s `arrows`, `left` = zásoby domu – `houseFood`) a `fireAt` zmizí; jinak střelci
- * bez cíle dostanou `fireAt` s místem střelby venku před hradbou (`arrowSpot` – nejblíž střelci,
- * kam po mřížce dojde). Boj skončil, nebo dům už není za hradbou – `fireAt` zmizí. Mění stav na
- * místě.
+ * střelec skupiny (útočník s lukem a šípem v boji – i prolamující či jdoucí pro žebřík, ne lezec na
+ * žebříku) v dostřelu domu (`inBowRange`), dům chytne (`lightBuilding` s `arrows`, `left` = zásoby
+ * domu – `houseFood`) a `fireAt` zmizí; jinak střelci, kteří bojují (stav `fight`), dostanou
+ * `fireAt` s místem střelby venku před hradbou (`arrowSpot` – nejblíž střelci, kam po mřížce
+ * dojde). Boj skončil, nebo dům už není za hradbou – `fireAt` zmizí. Mění stav na místě.
  */
 export function fireInBattle(
   s: JourneyState,
@@ -68,17 +70,22 @@ export function fireInBattle(
   for (const p of targets) {
     const t = p.attack as BuildingTarget;
     const groups = new Set(s.groups.filter((g) => g.party === p.id).map((g) => g.id));
-    const archers = b.fighters.filter(
-      (f) => f.side === 'attack' && canShoot(f) && f.state === 'fight' && groups.has(f.group),
+    // střelec skupiny v boji, který nestojí na žebříku – dům zapálí, stojí-li v dostřelu, i když
+    // zrovna prolamuje nebo jde pro žebřík (u hradby bez průchodu do toho jde hned v prvním taktu)
+    const shooters = b.fighters.filter(
+      (f) =>
+        f.side === 'attack' && canShoot(f) && inFight(f) && !onLadder(f, b) && groups.has(f.group),
     );
+    // na místo střelby jdou jen ti, kdo bojují – prolamující a nosič žebříku práci nenechají
+    const archers = shooters.filter((f) => f.state === 'fight');
     const lit = (s.burns ?? []).some(
       (x) => x.villageId === t.villageId && x.dwellingId === t.dwellingId,
     );
-    if (lit || archers.length === 0 || !shutInFort(field, b, t.pos)) {
+    if (lit || shooters.length === 0 || !shutInFort(field, b, t.pos)) {
       clearFire(b.fighters, t.dwellingId);
       continue;
     }
-    const shooter = archers.find((f) => inBowRange(f.pos, t.pos));
+    const shooter = shooters.find((f) => inBowRange(f.pos, t.pos));
     if (shooter) {
       shooter.quiver = quiverOf(shooter) - 1;
       lightBuilding(s, t, out, houseFood(s, t, ctx), true);

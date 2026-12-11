@@ -2038,7 +2038,14 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   útočníka v boji), `plunder` (jídlo jen z domů – Kořist níž), útok rodu vsi (`attacks` – válka
   prvním útokem; vlastní rod válku nezačne). Útok na dům volá `approachVillage` s cílem
   `villageTargetOf` (ves a rod domu, místo = střed domu, jméno vsi `BuildingTarget.name`) – cíl
-  skupiny zůstává dům (Útok skupiny na stavbu níž).
+  skupiny zůstává dům (Útok skupiny na stavbu níž). Dům za hradbou bez průchodu: skupina zastaví
+  u stěny (dál nemůže) a nájezd začne tam – šik boje stěnu nepřekročí (`rankSpot`, war.md – Tažení),
+  útočník jde přes hradbu nejrychlejším postupem (žebřík z lesa, prolomení – war.md, Přechod hradby
+  v boji); střelec s šípem dům napřed zapálí (war.md – Zápalné šípy na dům za hradbou). Test
+  `journey-house-wall.test.ts` (sám u palisády s ochozem i bez něj – žebřík, čtyři – prolomení či
+  žebřík, nikdo za hradbou bez přechodu; `rankSpot` u hradby), e2e `group-raid.spec.ts` („Útok na
+  dům za palisádou s ochozem“ – vojvoda s jediným šípem dům zapálí a jde přes hradbu, výroba
+  žebříku a práce průlomu se zkrátí).
 - **Druhá skupina** (Úloha B4b – groups.md, bod 30) – jede-li už výprava nájezd na tutéž ves,
   skupina, která k ní dojde, se přidá (`joinRaid`): `raid.parties` + její živí lidé za dosavadní
   (`raid.people` – čísla v boji zůstanou), stojí bez čekání; válku už začal první útok. Do běžícího

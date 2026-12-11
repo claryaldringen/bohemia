@@ -675,8 +675,12 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   `villageBattle` (muži na nohou na mapě cíle
   v šiku po pěti – `rankSpot` (`battle.ts`, `WAR.formation`); místo v buňce s tempem 0 mimo stavbu
   a stěnu – hustý les u průseku, voda, sráz, skála – nahradí `formationSpot` (`battle.ts`) středem nejbližší průchodné buňky téže oblasti jako
-  skupina (`nearestInArea` v `march.ts`), jinak by muž stál – boj únik nemá; obránci
-  z `villageAt(cíl, den)`; ves není na mapě cíle → bez obránců),
+  skupina (`nearestInArea` v `march.ts`), jinak by muž stál – boj únik nemá. Šik stěnu opevnění
+  nepřekročí: vede-li přímka od místa skupiny k místu muže buňkou `MARCH_WALL` (`lineClear`), stojí
+  muž na místě skupiny – skupina u hradby (Útok na dům za palisádou – skupina dojde k nejbližšímu
+  místu u stěny) jinak začínala boj s prvním mužem šiku o 4 m napříč, tedy za hradbou bez přechodu
+  (e2e: vojvoda 0,2 m za čarou palisády s ochozem); skupina, která sama stojí ve stěně, šik nemění;
+  obránci z `villageAt(cíl, den)`; ves není na mapě cíle → bez obránců),
   pak `battleTick` s `tickRandom(seed, tick, 'battle')`, `syncMembers` (zdraví, `fallen`,
   `wounded`). Konec: `attackers` → obrat `arrived` (háček Ú6.10 kořist a škody, Ú6.11 zajetí),
   `defenders` → `routed` (háček Ú6.12 rozpad, Ú6.11 ranění zůstanou); `turnBack` v boji →
@@ -905,11 +909,14 @@ clock, people?, others?)` →
   nemá `openings`. Otevřená brána, mezera nebo průlom – dům se plení až po boji.
 - **Takt** – `fireInBattle(s, raid, host, ctx, out)` v `raidStep` po `raidTick`: skupiny nájezdu
   s cílem dům vsi nájezdu (`BuildingTarget`), který výprava ještě nezapálila (`burns`) a který je za
-  hradbou; střelci jsou útočníci s lukem a aspoň jedním šípem v boji (`canShoot`, stav `fight`)
-  z hloučků skupiny. Stojí-li některý v dostřelu domu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`),
+  hradbou; střelci jsou útočníci s lukem a aspoň jedním šípem v boji (`canShoot`, `inFight`) z hloučků
+  skupiny, kteří nestojí na žebříku (`onLadder`) – i ten, kdo prolamuje nebo jde pro žebřík (u hradby
+  bez průchodu do toho jde hned v prvním taktu boje; dřív se počítal jen stav `fight` a dům chytl
+  jen díky šiku, který prvního muže postavil za hradbu – Tažení výš). Stojí-li některý v dostřelu
+  domu (`inBowRange` – `WAR.combat.bowMinM`–`bowMaxM`),
   prvnímu z nich ubude šíp (archery.md – Pravidla 1.2; plán luku – Úloha 5a) a dům chytne
   (`lightBuilding` – `JourneyBurn.arrows`, `building-fire` s `left` = zásoby domu
-  `houseFood`) a `fireAt` všem zmizí; jinak střelci bez cíle dostanou `Fighter.fireAt`
+  `houseFood`) a `fireAt` všem zmizí; jinak střelci bez cíle ve stavu `fight` dostanou `Fighter.fireAt`
   (`{ dwellingId, pos }`) s místem střelby `arrowSpot` venku před hradbou (`accept` – mimo
   `withinWalls`). Boj skončil, dům už za hradbou není, nebo je zapálený – `fireAt` zmizí. Bez
   střelce se nic neděje (po vyhraném boji dům vyplení, nebo – nedojdou-li – zápalné šípy mimo boj,

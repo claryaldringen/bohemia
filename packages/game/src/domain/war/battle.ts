@@ -964,7 +964,10 @@ export function formationSpot(grid: MarchGrid, p: Pos, anchor: Pos): Pos {
  * Místo `k`-tého muže skupiny ve formaci na začátku boje: šik `WAR.formation` kolem místa skupiny
  * `at` – řada `perRow` mužů po `gapM` m napříč, další řady o `gapM` m dál, ať muži nestojí v jednom
  * bodě; místo, kam boj nevstoupí, nahradí `formationSpot`. Útočníci tažení a výpravy i lidé napadené
- * skupiny výpravy a hlídky (`partyDefenders`).
+ * skupiny výpravy a hlídky (`partyDefenders`). Šik stěnu opevnění nepřekročí: muž, jehož místo
+ * leží ve stěně nebo za ní (`MARCH_WALL` na přímce od místa skupiny – skupina stojí těsně u hradby,
+ * třeba při Útoku na dům za palisádou), stojí na místě skupiny – jinak by boj začal s útočníkem za
+ * hradbou bez přechodu. Skupina, která sama stojí ve stěně (starší bod), šik nemění.
  */
 export function rankSpot(grid: MarchGrid, at: Pos, k: number): Pos {
   const { perRow, gapM } = WAR.formation;
@@ -972,6 +975,10 @@ export function rankSpot(grid: MarchGrid, at: Pos, k: number): Pos {
     x: at.x + ((k % perRow) - Math.floor(perRow / 2)) * gapM,
     z: at.z + Math.floor(k / perRow) * gapM,
   };
+  const noWall = (c: number): boolean => (grid.flags[c]! & MARCH_WALL) === 0;
+  if (noWall(marchCellAt(grid, at)) && !lineClear(grid, at, p, noWall)) {
+    return formationSpot(grid, { ...at }, at);
+  }
   return formationSpot(grid, p, at);
 }
 
