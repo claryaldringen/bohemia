@@ -849,8 +849,8 @@ z cizích zemí za hranicí světa vjedou hraničním průsmykem, napříč svě
   stezky, úsek, kudy žádná nejlevnější cesta nevede) má obchod skoro nulový a dorovnání assety jí
   dá víc assetů. Uložená sídla mají hodnotu z uloženého výřezu – krajina se jim nemění.
 - **Hraniční průsmyk** projede každá karavana, která tou branou vjíždí nebo vyjíždí, a objet ho
-  jde jen sousední branou (otázka pro Martina – [obchod](markets.md), Objížďka hraničního
-  průsmyku) – ~~**může vyjít výrazně nejcennější**~~ – změřeno 4. 12. 2026: nevyjde, objížďka
+  jde jen sousední branou ([obchod](markets.md), Objížďka hraničního průsmyku; od 11. 12. 2026
+  dovnitř jen branou se sídlem, stojí-li na některé bráně sídlo – Vjezd jen obydleným průsmykem) – ~~**může vyjít výrazně nejcennější**~~ – změřeno 4. 12. 2026: nevyjde, objížďka
   sousední branou je krátká (Změřeno – obchod z toku karavan níž). Jen se změří a zapíše jako otázka pro Martina;
   nic se nevyrovnává.
 - ~~**Přeměří se**~~ **Přeměřeno 4. 12. 2026** (Změřeno – obchod z toku karavan níž; průsmyky uvnitř

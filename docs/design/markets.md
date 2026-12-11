@@ -697,10 +697,20 @@ dál podle pravidel níž.
 - **≈ 100 karavan ročně** (`CARAVANS.perYear`), každá v náhodný den vjede náhodným hraničním
   průsmykem a vyjede jiným; los ze seedu světa a roku (návrh Clauda). Jede nejlevnější cestou po
   stezkách uvnitř hranice – za hranicí ne (návrh Clauda).
-- **Objížďka hraničního průsmyku** (návrh Clauda, otázka pro Martina): karavana, které je mýto
+- **Objížďka hraničního průsmyku** (návrh Clauda): karavana, které je mýto
   hraničního průsmyku drahé, se vrátí a vjede (vyjede) sousedním hraničním průsmykem; cesta za
   hranicí podél ní se počítá jako vyšlapaná cesta, mapa bez vsi (≈ 5,2 dne – Tempo výprav). Mýto
   tam smí být nejvýš cena téhle cesty.
+- **Vjezd jen obydleným průsmykem** (Martin 11. 12. 2026: „Počítej jen průsmyky, ve kterých stojí
+  nějaké sídlo, jinak by to opravdu znamenalo, že ostatní průsmyky jsou zdarma. Na druhou stranu,
+  průsmyk musí někdo udržovat. Průsmyk, kde nežijí lidé, je zarostlý a cesta neudržovaná.“ a „Hráč
+  neví, že na hranici nikdo nesídlí. Ať kupci normálně jezdí, to pravidlo o neprůchodných průsmycích
+  začne platit až když se objeví nějaké sídlo na průsmyku, přičemž mapu lze opustit i
+  ‚neprůchodným‘ průsmykem.“): dokud na žádné bráně nestojí sídlo, kupci vjíždějí a vyjíždějí
+  všemi branami jako dosud. Jakmile na některé bráně sídlo stojí, karavany do světa **vjíždějí
+  jen branami se sídlem**; **vyjet** smějí kteroukoli branou, i zarostlou. Objížďka drahého mýta
+  tak dovnitř vede jen přes bránu se sídlem, ven kudykoli. Zanikne-li poslední sídlo na bráně,
+  platí zase všechny brány (návrh Clauda – plyne z pravidla).
 - **Kupci ve vsi jen z karavan** (návrh Clauda – plyne z „budou se zastavovat v každé vsi na
   trase“): dnešní kupci 4× ročně v každé vsi u stezky (Rozhodnutí plánu 4, bod 5) skončí; ves
   dostane kupce, kdykoli jí projede karavana – tržní den, měšec bez dna, zboží a nákupy jako
