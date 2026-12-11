@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLIMB_SLOPE,
+  browserPrecision,
   CURRENT_LAYER_VERSIONS,
   generateAcceptedLandscape,
   generateLandscape,
   generateLandscapeAttempt,
   length2,
+  obstaclesOf,
   PREMIUM_LAYER_VERSION,
   slopeAtWorld,
+  transferPrecision,
   watercourses,
   type Landscape,
   type LayerVersions,
@@ -64,9 +67,13 @@ const floodplain = generateLandscapeAttempt(2, PREMIUM2, 'river-floodplain', {
   ],
 });
 
-/** Body osy toku `course` v desetinách délky (bez konců u okraje mapy). */
+/**
+ * Body osy toku `course` v desetinách délky (bez konců u okraje mapy) – osa, jak ji vidí prohlížeč
+ * (`browserPrecision`), kde hráč kliká: most se počítá s přesností prohlížeče a bod osy plné
+ * přesnosti je od ní o zlomek mm (v ostrém oblouku řeky prémie pak klik padne na druhý úsek).
+ */
 function along(l: Landscape, course: number): StreamCenterPoint[] {
-  const points = watercourses(l)[course]!.line.points;
+  const points = watercourses(browserPrecision(l))[course]!.line.points;
   return [1, 2, 3, 4, 5, 6, 7, 8, 9].map(
     (k) => points[Math.floor((k / 10) * (points.length - 1))]!,
   );
@@ -155,6 +162,36 @@ describe('bridgeSpanAt', () => {
       expect(checkBridgePlacement(again, null, span)).toEqual(
         checkBridgePlacement(straight, null, span),
       );
+    }
+  });
+
+  it('server (plná přesnost) i prohlížeč (transferPrecision) spočítají z kliku tentýž most', () => {
+    for (const l of [straight, plain, streams]) {
+      const browser = transferPrecision(l);
+      const obstacles = obstaclesOf(l);
+      let checked = 0;
+      for (const course of watercourses(browser)) {
+        const points = course.line.points;
+        for (let i = 0; i + 1 < points.length; i += 2) {
+          const p = points[i]!;
+          const q = points[i + 1]!;
+          // klik přesně na bod osy (e2e `bridgeSite`) i mezi body
+          for (const [x, z] of [
+            [p.x, p.z],
+            [(p.x + q.x) / 2 + 0.37, (p.z + q.z) / 2 - 0.21],
+          ] as const) {
+            const span = bridgeSpanAt(browser, x, z, 0);
+            expect(bridgeSpanAt(l, x, z, 0)).toEqual(span);
+            if (span && i % 8 === 0) {
+              expect(checkBridgePlacement(l, null, span, obstacles)).toEqual(
+                checkBridgePlacement(browser, null, span, obstacles),
+              );
+              checked++;
+            }
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
     }
   });
 });

@@ -1,7 +1,8 @@
 // Umístění mostu (bridges.md; plán Mosty, mýto a karavany – Úloha 9, Rozhodnutí plánu 12 a 14):
 // jeden klik na vodu, osa kolmo k toku, konce na prvním suchém bodu obou břehů. Osu a konce počítá
 // server (stavba – konce se ukládají do stavu vsi) i prohlížeč (náhled u kurzoru) – jen přesná
-// aritmetika (det-math, hlídá ESLint).
+// aritmetika (det-math, hlídá ESLint) a z krajiny s přesností prohlížeče (`browserPrecision` – osy
+// toků ve Float32, výšky na cm), jinak by server z téhož kliku spočítal jiné konce než náhled.
 
 import { FOREST_CROWN_MARGIN_M } from '../rules';
 import { BRIDGE_TURN_MAX_DEG, bridgeLengthM } from '../rules/rules-bridges';
@@ -9,6 +10,7 @@ import {
   CLIMB_SLOPE,
   SLOPE_GRID_PER_TILE,
   SURFACE_CODES,
+  browserPrecision,
   detAtan2,
   detCos,
   detSin,
@@ -122,7 +124,9 @@ export function bridgeSpanAt(
   turnDeg: number,
 ): BridgeSpan | null {
   if (![x, z, turnDeg].every(Number.isFinite)) return null;
-  const at = courseAt(l, x, z);
+  // osy toků s přesností prohlížeče – náhled i server spočítají z kliku tytéž konce
+  const w = browserPrecision(l);
+  const at = courseAt(w, x, z);
   if (!at.sample) return null;
   const turn =
     (Math.min(BRIDGE_TURN_MAX_DEG, Math.max(-BRIDGE_TURN_MAX_DEG, turnDeg)) * Math.PI) / 180;
@@ -135,11 +139,11 @@ export function bridgeSpanAt(
   const sin = detSin(turn);
   const dx = px * cos - pz * sin;
   const dz = px * sin + pz * cos;
-  const left = bankEnd(l, x, z, dx, dz);
-  const right = bankEnd(l, x, z, -dx, -dz);
+  const left = bankEnd(w, x, z, dx, dz);
+  const right = bankEnd(w, x, z, -dx, -dz);
   if (!left || !right) return null;
   const ends: [Point, Point] = [left, right];
-  return { ends, lengthM: bridgeLengthM(ends), over: watercourses(l)[at.course]!.kind };
+  return { ends, lengthM: bridgeLengthM(ends), over: watercourses(w)[at.course]!.kind };
 }
 
 /**
@@ -155,7 +159,7 @@ export function bridgeClickOf(
   const [a, b] = ends;
   const x = (a[0] + b[0]) / 2;
   const z = (a[1] + b[1]) / 2;
-  const at = courseAt(l, x, z);
+  const at = courseAt(browserPrecision(l), x, z);
   if (!at.sample) return null;
   const flow = length2(at.sample.flowX, at.sample.flowZ);
   if (flow === 0) return null;
@@ -242,7 +246,9 @@ export function checkBridgePlacement(
   if (!tileOfWorldPoint(landscape, a[0], a[1]) || !tileOfWorldPoint(landscape, b[0], b[1])) {
     return { ...fail('Most musí stát uvnitř krajiny sídla.'), ...none };
   }
-  const water = waterUnder(landscape, a, b);
+  // voda pod osou a břehy s přesností prohlížeče (`browserPrecision`) – jako `bridgeSpanAt`
+  const precise = browserPrecision(landscape);
+  const water = waterUnder(precise, a, b);
   if (water.runs === 0) return { ...fail(BRIDGE_ONLY_OVER_WATER), ...none };
   if (water.runs > 1 || water.courses > 1) return { ...fail(BRIDGE_TWO_STREAMS), ...none };
   const length = length2(b[0] - a[0], b[1] - a[1]) || 1;
@@ -252,7 +258,7 @@ export function checkBridgePlacement(
     [a, -1],
     [b, 1],
   ] as const) {
-    if (!reachableEnd(landscape, end, sign * ux, sign * uz)) {
+    if (!reachableEnd(precise, end, sign * ux, sign * uz)) {
       return { ...fail(BRIDGE_STEEP_BANK, { points: [{ x: end[0], z: end[1] }] }), ...none };
     }
   }
