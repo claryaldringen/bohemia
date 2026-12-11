@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, Fortification, Person, VillageState } from '../../village/types';
 import { rankSpot, type Fighter } from '../battle';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { BuildingTarget, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
 import { withinWalls } from '../wall-defense';
 import { field, forestSouth, fortOf, land } from './battle-fixtures';
-import { LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Útok na dům za palisádou (groups.md – řádek 58: útok na dům = nájezd na ves; war.md – Přechod
 // hradby v boji, Prolomení v boji). Skupina jde k domu uvnitř opevnění bez průchodu a zastaví u
