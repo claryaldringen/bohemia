@@ -1,7 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import { placementVillageOf, type ExpeditionView, type JourneyState } from '@bohemia/game';
+import {
+  placementVillageOf,
+  type ExpeditionView,
+  type JourneyState,
+  type Person,
+} from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { bridgeSite, riverMap } from './bridge-helpers';
 import { useUniqueClientIp } from './helpers';
@@ -19,6 +24,7 @@ import {
   villageSpots,
   villageState,
   villageStateById,
+  withBuiltFirstDwelling,
 } from './village-helpers';
 
 // Útok skupiny na most (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají
@@ -384,4 +390,144 @@ test('Útok na dřevěný most cizí vsi: muži sekají pilíř, most padne, ves
     .toEqual([{ id: bridgeId, gone: 'cut' }]);
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
+});
+
+// Vlastní most (Martin 11. 12. 2026: „Obránce může zadat útok na most kdykoli, stejně jako
+// útočník“; bridges.md – Rozhodnutí 16): hráč pošle vojvodu k dřevěnému mostu vlastní vsi, tlačítko
+// Útok a klik na most – muži sekají a most padne i bez války; ves dostane `bridge-cut`.
+test('obránce přesekne vlastní most rozkazem Útok', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  await useUniqueClientIp(ctx);
+  const a = await ctx.newPage();
+  await a.route('**/models/**', (route) => route.abort());
+  const { email } = await newPlayer(a, 'mostv');
+  await riverMap(email);
+  await a.reload();
+  await expect(readyScene(a)).toBeVisible({ timeout: 150_000 });
+  const seatA = await seat(email);
+  const dwelling = villageSpots(seatA.landscape).dwelling;
+  await found(a, dwelling, 'Bořivoj');
+  const state = await changeVillageState(seatA.settlementId, (st) => {
+    const lord = st.people.find((p) => p.id === st.dynasty?.lordId)!;
+    const base = Math.max(...st.people.map((p) => p.id)) + 1;
+    const man = (id: number, name: string): Person => ({
+      id,
+      bornDay: st.lastDay - 22 * 366,
+      dwellingId: lord.dwellingId,
+      sex: 'male',
+      line: true,
+      name,
+    });
+    return withBuiltFirstDwelling({
+      ...st,
+      people: [...st.people, man(base, 'Ctibor'), man(base + 1, 'Neklan')],
+    });
+  });
+  await pollVillage(a);
+  const lordId = state.dynasty!.lordId!;
+  const before = await villageState(seatA.settlementId);
+  const site = bridgeSite(seatA.landscape, placementVillageOf(before, before.lastDay), dwelling);
+  let bridgeId = -1;
+  await changeVillageState(seatA.settlementId, (st) => {
+    bridgeId = st.nextId;
+    return {
+      ...st,
+      nextId: bridgeId + 1,
+      bridges: [
+        {
+          id: bridgeId,
+          kind: 'wood',
+          ends: site.span.ends,
+          ...(site.span.over ? { over: site.span.over } : {}),
+          builtDay: st.lastDay - 5,
+        },
+      ],
+    };
+  });
+  const [e0, e1] = site.span.ends;
+  const mid = { x: (e0[0] + e1[0]) / 2, z: (e0[1] + e1[1]) / 2 };
+  await pollVillage(a);
+  // vojvoda vyrazí; skupina se (zápisem do bodu výjezdu při zastaveném workeru) ocitne na vlastní
+  // mapě na břehu 15 m od konce mostu směrem ke dvorci a most vidí
+  await sendLord(a, { dwelling, lordId }, { x: dwelling.x + 45, z: dwelling.z });
+  const d = (e: readonly [number, number]): number =>
+    Math.hypot(e[0] - dwelling.x, e[1] - dwelling.z);
+  const end = d(e0) <= d(e1) ? e0 : e1;
+  const toVillage = Math.hypot(dwelling.x - end[0], dwelling.z - end[1]);
+  const start = {
+    x: end[0] + ((dwelling.x - end[0]) / toVillage) * 15,
+    z: end[1] + ((dwelling.z - end[1]) / toVillage) * 15,
+  };
+  const cellA = await cellOf(seatA.settlementId);
+  await expect
+    .poll(
+      async () => {
+        const groups = (await journeyOf(seatA.settlementId))?.groups ?? [];
+        const near = groups.some((g) => Math.hypot(g.pos.x - start.x, g.pos.z - start.z) < 3);
+        if (!near) await placeStopped(seatA.settlementId, cellA, start);
+        return near;
+      },
+      { timeout: 180_000, intervals: [2000] },
+    )
+    .toBe(true);
+  await a.evaluate(([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!, 60), [mid.x, mid.z]);
+  const attack = a.getByTestId('expedition-attack');
+  await expect(attack).toBeEnabled({ timeout: 60_000 });
+  await expect
+    .poll(
+      async () => {
+        const j = await journeyOf(seatA.settlementId);
+        if (j?.parties.some((p) => p.attack?.kind === 'bridge')) return true;
+        if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
+        const at = await screenOf(a, mid.x, mid.z);
+        await a.mouse.click(at.x, at.y);
+        return false;
+      },
+      { timeout: 180_000, intervals: [3000] },
+    )
+    .toBe(true);
+  expect((await journeyOf(seatA.settlementId))!.parties[0]!.attack).toMatchObject({
+    kind: 'bridge',
+    bridgeId,
+  });
+  // práce na pilíři začala; zrychlení jako v testu útoku na cizí most
+  await expect
+    .poll(async () => ((await journeyOf(seatA.settlementId))?.bridgeCuts?.[0]?.done ?? 0) > 0, {
+      timeout: 180_000,
+      intervals: [1000],
+    })
+    .toBe(true);
+  await pauseWorker(seatA.settlementId);
+  const s = (await journeyOf(seatA.settlementId))!;
+  s.bridgeCuts![0]!.done = 1e6;
+  s.tick += 1;
+  await query(
+    `UPDATE journey_checkpoint SET state = $2, tick = $3 WHERE journey_id = (SELECT j.id
+       FROM journey j JOIN settlement st ON st.owner_id = j.player_id
+       WHERE st.id = $1 AND j.status = 'active')`,
+    [seatA.settlementId, s, s.tick],
+  );
+  worker?.kill('SIGCONT');
+  const villageA = await villageIdOf(seatA.settlementId);
+  await expect
+    .poll(
+      async () =>
+        (
+          await query(
+            `SELECT 1 FROM village_inbox WHERE village_id = $1 AND body->>'kind' = 'bridge-cut'`,
+            [villageA],
+          )
+        ).length,
+      { timeout: 180_000, intervals: [1000] },
+    )
+    .toBe(1);
+  // vlastní most válku nezaloží
+  const [war] = await query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM war w
+       JOIN house h ON h.id IN (w.house_low, w.house_high)
+     WHERE w.status = 'active' AND h.player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
+    [seatA.settlementId],
+  );
+  expect(war?.n).toBe(0);
+  await ctx.close();
 });

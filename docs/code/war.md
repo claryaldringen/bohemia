@@ -973,7 +973,7 @@ Dřívější rozkaz tažení „Zapálit most“ (záměr tažení, modul zapá
 zanikl – Martin 8. 12. 2026: „U mostu ať přesekají pilíře“. Dřevěný most zničí skupina výpravy
 rozkazem Útok na most (journey.md – Útok skupiny na most; `journey-bridge.ts`), ves ho ztratí
 událostí `bridge-cut` (`cutBridge`, `gone: 'cut'`). Starší stav může nést `gone: 'burned'` (scéna –
-ohořelé piloty). Obránce most strhne jen předem příkazem Strhnout, v boji ho brání. Bez hráče
+ohořelé piloty). Obránce most strhne předem příkazem Strhnout, nebo ho přesekne rozkazem Útok kdykoli, i v boji u mostu, stejně jako útočník (Martin 11. 12. 2026; bridges.md – Rozhodnutí 16; journey.md – Útok skupiny na most – Vlastní most); jinak ho v boji brání. Bez hráče
 rozhodne správce (groups.md, řádky 36–38; `alarm-bridge.ts` – `decideBridges`, journey.md – Obrana
 mostu správcem): most s hodnotou (útěk či posily přes něj) brání ozbrojenými muži vsi jako skupinou
 hráče vsi, mají-li aspoň 1,5× sílu sekáčů (`stewardDefends`); jinak ho nechá padnout a postaví ho

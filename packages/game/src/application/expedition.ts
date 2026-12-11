@@ -1367,11 +1367,32 @@ async function verifyRaid(
 }
 
 /**
+ * Rod vlastníka vsi `villageId`, je-li to rod výpravy (vlastní most – Martin 11. 12. 2026: „Obránce
+ * může zadat útok na most kdykoli, stejně jako útočník“; bridges.md – Rozhodnutí 16): ves musí stát
+ * na mapě `cell` (jinak `'elsewhere'`). Cizí ves – null (rozhodne `verifyRaid`).
+ */
+async function ownBridgeHouse(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  cell: GridCell,
+  settlementId: string,
+  villageId: string,
+): Promise<string | 'elsewhere' | null> {
+  const { journey } = plan.situation;
+  const settlement = await deps.settlements.find(settlementId);
+  const house = settlement ? await deps.houses.activeOf(settlement.ownerId) : null;
+  if (!house || house.id !== (journey?.houseId ?? plan.houseId!)) return null;
+  const map = await mapOn(deps, plan.maps, cell, journey);
+  return map.villageIds.includes(villageId) ? house.id : 'elsewhere';
+}
+
+/**
  * Útok na most (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají pilíře“):
  * most `bridgeId` vsi `villageId` stojí (`marchBridgesOf` v den výběru), jinak `no-target`; kamenný
- * `no-target` s textem „Kamenný most zničit nejde.“ (groups.md, řádek 57). Ves a rod podle Útoku
- * na ves (`verifyRaid` – na mapě vůdce výběru, ne domovská ves výběru, válka / tlačítko Útok,
- * vlastní rod jen tlačítkem).
+ * `no-target` s textem „Kamenný most zničit nejde.“ (groups.md, řádek 57). Cizí ves a rod podle
+ * Útoku na ves (`verifyRaid` – na mapě vůdce výběru, válka / tlačítko Útok). Vlastní most (ves
+ * rodu výpravy na mapě vůdce, i domovská) smí přesekat obránce kdykoli, bez tlačítka a války
+ * (Martin 11. 12. 2026).
  * Cíl je pilíř u konce mostu bližšího k vůdci (`bridgeCutSpot`). Válku začne až první sekání.
  */
 async function verifyBridge(
@@ -1391,15 +1412,20 @@ async function verifyBridge(
   if (bridge.kind !== 'wood') {
     return { ok: false, reason: 'no-target', text: 'Kamenný most zničit nejde.' };
   }
-  const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
-  if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
+  let houseId = await ownBridgeHouse(deps, plan, from.cell, record!.settlementId, villageId);
+  if (houseId === 'elsewhere') return refused('no-target');
+  if (houseId === null) {
+    const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
+    if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
+    houseId = verdict.target.houseId;
+  }
   return {
     ok: true,
     target: {
       kind: 'bridge',
       villageId,
       bridgeId,
-      houseId: verdict.target.houseId,
+      houseId,
       cell: { ...from.cell },
       pos: bridgeCutSpot(bridge.ends, from.pos),
     },

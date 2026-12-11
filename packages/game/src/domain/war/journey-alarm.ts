@@ -109,10 +109,17 @@ function memberOf(s: JourneyState, m: JourneyMember): CampaignMember {
  */
 function threatContext(s: JourneyState, ctx: TickContext): TickContext {
   const attacked = new Set<string>((s.raids ?? []).map((r) => r.target.villageId));
+  const ownBridge = (villageId: string): boolean => {
+    const owner = ctx.world.alarmOf?.(villageId);
+    if (owner === null) throw new MissingData([], [villageId]);
+    return owner?.playerId === s.playerId;
+  };
   for (const p of s.parties) {
     // ves, jejíž most skupina seká nebo stavbu či kostel zapaluje, je napadená také (bridges.md,
     // groups.md 31–35 a 55–56)
     const t = p.attack;
+    // vlastní most (Martin 11. 12. 2026) vlastní ves nijak nevaruje – sekají její lidé
+    if (t?.kind === 'bridge' && ownBridge(t.villageId)) continue;
     if (
       t?.kind === 'village' ||
       t?.kind === 'bridge' ||

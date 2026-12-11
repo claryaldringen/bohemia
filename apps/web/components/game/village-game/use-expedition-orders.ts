@@ -667,12 +667,9 @@ export function useExpeditionOrders({
   const foreignVillage = watching ? (foreign?.village ?? null) : null;
   const foreignVillageRef = useRef(foreignVillage);
   // ves, jejíž most je cíl Útoku (bridges.md – Zničení ve válce): ves cizí mapy, na mapě vsi scény
-  // ves scény – jen lidem jiné vsi (domovský most server odmítne)
-  const bridgeVillageId = watching
-    ? (foreignVillage?.villageId ?? null)
-    : home !== villageId
-      ? villageId
-      : null;
+  // ves scény – i domovská: obránce smí přesekat vlastní most kdykoli jako útočník (Martin
+  // 11. 12. 2026, bridges.md – Rozhodnutí 16)
+  const bridgeVillageId = watching ? (foreignVillage?.villageId ?? null) : villageId;
   const bridgeVillageRef = useRef(bridgeVillageId);
   useEffect(() => {
     aimingRef.current = aiming;

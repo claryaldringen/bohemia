@@ -172,13 +172,20 @@ describe('commandParty – Útok na most', () => {
     });
   });
 
-  it('zaniklý či neznámý most a most domovské vsi – no-target', async () => {
+  it('zaniklý či neznámý most – no-target', async () => {
     const w = await setup();
     const id = await brod(w, { goneDay: 2, gone: 'flood' });
     await startWar(w, w.ids.b);
     const noTarget = { ok: false, reason: 'no-target' };
     expect(await commandParty(w.deps, attackInput(w, [20], cutAt(id)))).toEqual(noTarget);
     expect(await commandParty(w.deps, attackInput(w, [20], cutAt(id, 8)))).toEqual(noTarget);
+  });
+
+  // Vlastní most (Martin 11. 12. 2026: „Obránce může zadat útok na most kdykoli, stejně jako
+  // útočník“; bridges.md – Rozhodnutí 16): ves rodu výpravy na mapě vůdce, i domovská – bez války
+  // a bez tlačítka Útok.
+  it('vlastní most (domovské vsi i jiné vsi rodu): útok kdykoli, rod je vlastní; kamenný ne', async () => {
+    const w = await setup();
     const home = (await w.villages.find(w.homeId))!;
     home.state.bridges = [
       {
@@ -190,11 +197,40 @@ describe('commandParty – Útok na most', () => {
         ],
         builtDay: 1,
       },
+      {
+        id: 10,
+        kind: 'stone',
+        ends: [
+          [50, 0],
+          [50, 30],
+        ],
+        builtDay: 1,
+      },
     ];
     await w.villages.save(w.homeId, home.state, home.version);
-    expect(await commandParty(w.deps, attackInput(w, [20], cutAt(w.homeId, 9, true)))).toEqual(
-      noTarget,
-    );
+    const map: CampaignMap = { ...MAP, villageIds: [w.homeId] };
+    w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
+    expect((await commandParty(w.deps, attackInput(w, [20], cutAt(w.homeId, 9)))).ok).toBe(true);
+    expect(intentBodies(w).at(-1)).toMatchObject({
+      kind: 'attack',
+      target: { kind: 'bridge', villageId: w.homeId, bridgeId: 9, houseId: w.ids.a },
+    });
+    expect(await commandParty(w.deps, attackInput(w, [20], cutAt(w.homeId, 10)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+      text: 'Kamenný most zničit nejde.',
+    });
+    // ves, která na mapě vůdce nestojí – no-target
+    w.deps.cells = {
+      mapOf: () => Promise.resolve(MAP),
+      villageMapOf: () => Promise.resolve(MAP),
+    };
+    expect(await commandParty(w.deps, attackInput(w, [20], cutAt(w.homeId, 9)))).toEqual({
+      ok: false,
+      reason: 'no-target',
+    });
+    // válku vlastní most nezaloží
+    expect(await w.wars.listActive()).toHaveLength(0);
   });
 });
 

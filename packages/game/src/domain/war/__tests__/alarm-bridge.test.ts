@@ -336,6 +336,21 @@ describe('správce brání most s hodnotou od 1,5× síly (groups.md, řádky 36
     }
   });
 
+  it('vlastní most (Martin 11. 12. 2026) – ves rodu útočníka ho nebrání ani nevaruje, sekají ho její lidé', () => {
+    const owner = { playerId: 'p1', npc: false, houseId: 'h1' };
+    const w = worldOf({ forest: 'east', owner });
+    const run = inChunks(journey(), END, 60, [ATTACK], w);
+    expect(defences(run)).toEqual([]);
+    expect(decisions(run.state)).toBeUndefined();
+    expect(run.state.alarm).toBeUndefined();
+    expect(
+      run.events.filter((e) => e.villageId === 'knezice' && e.body.kind !== 'bridge-cut'),
+    ).toEqual([]);
+    // po kouscích i vcelku stejně
+    const whole = inChunks(journey(), END, END, [ATTACK], w);
+    expect(whole.state).toEqual(run.state);
+  });
+
   it('kamenný most a most, který výprava už přesekala → nic', () => {
     const stone = worldOf({ forest: 'east', state: knezice({ kind: 'stone' }) });
     const run = inChunks(journey(), END, 60, [ATTACK], stone);

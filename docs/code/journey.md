@@ -2195,6 +2195,13 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   Místo `pos` = konec mostu bližší k vůdci výběru (`bridgeCutSpot` – konec je první suchý bod břehu
   z `bridgeSpanAt`, pilíř stojí hned vedle v mělké vodě; návrh Clauda). Válku rozkaz nezakládá.
   `attackPeople` (`journey-parties.ts`) – všichni vybraní jdou sekat.
+- **Vlastní most** (Martin 11. 12. 2026: „Obránce může zadat útok na most kdykoli, stejně jako
+  útočník“; bridges.md – Rozhodnutí 16) – ves rodu výpravy na mapě vůdce (i domovská, `ownBridgeHouse`
+  v `verifyBridge`) jde bez války a bez tlačítka Útok; `houseId` cíle je vlastní rod, `cutManHours`,
+  průběh, `bridge-cut` a „Kamenný most zničit nejde.“ stejné; válku nezaloží. Ves vlastního mostu
+  nevaruje (`threatContext` v `journey-alarm.ts`) a správce ho nebrání proti vlastním sekáčům
+  (`decideBridge` – ves hráče výpravy). Klient: scéna vlastní vsi nabízí most jako cíl Útoku
+  (`bridgeVillageId` v `use-expedition-orders.ts`).
 - **Přiblížení a sekání** (`approachBridge` z `fightTick` pro skupinu s cílem most mimo boj) – ves
   z mapy zmizela, most nestojí (`marchBridgesOf` ze stavu vsi v den výpravy, nenačtená ves –
   `MissingData`), je kamenný, nebo ho výprava už přesekala (`fell`) – `endAttack`. Hloučky mimo

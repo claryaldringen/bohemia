@@ -135,6 +135,8 @@ function decideBridge(
     (c) => c.villageId === v.villageId && c.bridgeId === bridgeId && c.fell === true,
   );
   if (fell) return;
+  // vlastní most sekají lidé vlastníka – ves ho nebrání proti sobě (Martin 11. 12. 2026)
+  if (v.owner.playerId === s.playerId) return;
   const cutters = bridgeCutters(s, host, v.villageId, bridgeId);
   if (cutters.length === 0) return;
   const by = deciderOf(host, v, tick, ctx);
