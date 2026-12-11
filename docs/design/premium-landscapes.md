@@ -897,7 +897,7 @@ mapách. Kg obilí za rok, medián (10.–90. percentil); dorovnání na nový c
   „Ano“) – na karavanu medián 10 map (4–21), obchod 0,7 t ročně (0,3–1,4 t, nejvíc 2,7 t), méně než
   dřív (1,7 t – 4 karavany × objížďka úseku 54 map). Bez assetů 19,6 t – po odříznutém nováčkovi
   a průměrné mapě nejchudší mapa; **nad cíl nevyjde žádný** (nejvíc 21,8 t). Dorovnání mu dá
-  ≈ 5 assetů (≈ 5 t). Má-li hraniční průsmyk vyjít cennější, rozhodne Martin (plán mostů, Otázka 5).
+  ≈ 5 assetů (≈ 5 t). Hraniční průsmyk zůstává rovnocenný – Martin 11. 12. 2026: „Všechny 4 typy prémiových krajin mají být rovnocenné. Proč by měl být průsmyk cennější nebo méně cenný?“
 - **Obchodní stezka jako asset** nivy a meandru má velikost z toku karavan místa (Σ objížděk
   karavan za rok, medián 104–109 map); sídla uložená dřív (výřez bez toku) mají obchod i velikost
   stezky jako dřív – krajina se jim mění jen novým cílem.

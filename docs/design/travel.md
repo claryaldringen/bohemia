@@ -141,12 +141,12 @@ Plán `2026-12-05-travel-tempo` – volby, které Martin nerozhodoval; měření
   rychlejší, předpokládejme, že posel běží“ – hotovo (Úloha 12).
 - Otázka 3 (jídlo na cestu lidí ve službě) – Martin 6. 12. 2026: „Ano“ – hotovo (Úloha 13).
 - Otázka 4 (sníh na cestách mezi vsemi) – Martin 7. 12. 2026: „Ano“ – hotovo (Úloha 14, Pravidla 1 – Sníh).
-- Otázka 1 (hodnota prémiové krajiny) – bez odpovědi, viz Otevřené.
+- Otázka 1 (hodnota prémiové krajiny) – uzavřeno 11. 12. 2026: prémiové krajiny jsou rovnocenné
+  (Martin), generátor je dorovnává; obchod karavan v hodnotě zůstává dnem na mapu.
 
 ## Otevřené
 
-- Hodnota prémiové krajiny v generátoru počítá i s obchodem karavan – zda ji přepočítat na nové
-  tempo, rozhodne Martin podle měření (karavany tempem výprav).
+Žádné.
 
 ## Navazuje
 
