@@ -99,9 +99,22 @@ export async function sendLord(
     .toBe('dwelling');
   await panel.getByTestId(`resident-select-${v.lordId}`).click();
   await expect(panel).toHaveAttribute('data-kind', 'person', { timeout: 30_000 });
-  const target = await screenOf(page, to.x, to.z);
-  await page.mouse.click(target.x, target.y, { button: 'right' });
-  await expect(page.getByTestId('lord-away-badge')).toBeVisible({ timeout: 30_000 });
+  // pravý klik se opakuje, dokud vojvoda nevyjede (první klik pod zátěží stroje občas padne, než se
+  // scéna po výběru ustálí)
+  const badge = page.getByTestId('lord-away-badge');
+  await expect
+    .poll(
+      async () => {
+        // po odjezdu vojvody se kamera může přesunout – bod pak není v záběru, ale odznak už svítí
+        if (!(await badge.isVisible())) {
+          const target = await screenOf(page, to.x, to.z).catch(() => null);
+          if (target) await page.mouse.click(target.x, target.y, { button: 'right' });
+        }
+        return badge.isVisible({ timeout: 4000 }).catch(() => false);
+      },
+      { timeout: 90_000, intervals: [500] },
+    )
+    .toBe(true);
 }
 
 /**

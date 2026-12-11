@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import type { JourneyMember, JourneyState, Pos } from '@bohemia/game';
+import { dwellingGatePoint, type JourneyMember, type JourneyState, type Pos } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
 import {
@@ -409,11 +409,17 @@ test('Zajatci jako jednotky: pouta, výběr, Jdi sem, s vlastními lidmi a Domů
     .toBe('2');
   await expect(a.getByTestId('selection-panel')).toHaveAttribute('data-kind', 'dwelling');
 
-  // Vyjít: ženy stojí zase venku u dveří a scéna je ukáže
+  // Vyjít: ženy stojí zase venku u dveří (u branky pozemku dvorce, ne u domu) a scéna je ukáže
+  const first = (await villageState(A.seat.settlementId)).dwellings[0]!;
+  const door = dwellingGatePoint(A.seat.landscape, {
+    type: first.type,
+    position: first.position,
+    ...(first.plot ? { plot: first.plot } : {}),
+  });
   await a.getByTestId('house-exit').click();
   await expect.poll(captivesInside, { timeout: 120_000, intervals: [2000] }).toBe(false);
   await expect
-    .poll(async () => far((await captivesAt(A.seat.settlementId))?.pos ?? stand, A.dwelling), {
+    .poll(async () => far((await captivesAt(A.seat.settlementId))?.pos ?? stand, door), {
       timeout: 30_000,
     })
     .toBeLessThan(12);
