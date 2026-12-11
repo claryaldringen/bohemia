@@ -1882,6 +1882,26 @@ chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší
   z `foodKg` (poslední člověk první).
 - **Beze změny** – skupina bez příkazu `trade` se chová jako dřív; nová pole stavu žádná.
 
+### Příkaz a náhled (plán 2026-12-11-group-trade – Úloha 5 – `application/expedition.ts`, `group-trade.ts`, `step-journeys.ts`)
+
+- **Příkaz hráče** – `ExpeditionCommand` `{ kind: 'trade'; hostId; give; wants; maxCoins }` jde `commandParty`
+  (jen lidem výpravy, noví lidé ze vsi neobchodují – `chooseFor`). `verifyTrade` ověří jen místo a tvar:
+  `validTradeOrder` (`trade-bad` – jen zboží z `groupTradeGoods`, kladná konečná množství, aspoň jedna
+  strana neprázdná, `maxCoins` ≥ 0) a `tradeSpot` (`group-trade.ts`): skupina v boji – `engaged`, nestojí
+  (v pohybu, ve výpravě místní mřížky) nebo `hostId` není ves její mapy – `trade-not-here`, rod vsi ve válce
+  s rodem výpravy – `at-war`; ves bez hráče (NPC rod) obchoduje. Cenu, mince rodu a nosnost rozhodne až
+  krok výpravy (stav vsí jde ke dni); výsledek přijde upozorněním `group-traded` / `group-trade-refused`.
+  Záměr nese očištěné tvary (`bodyOf`).
+- **Náhled ceny** – `groupTradeQuote(deps, { playerId, villageId, people, hostId })` jen čte (žádný zápis ani
+  zámek): ceny, nabídka a poptávka (`groupTradeOffer` – táž funkce jako krok, nad uloženým stavem hostitele ke dni
+  `lastDay + 1`), `carried` (`carriedForTrade`), `coins` (součet mincí vsí hráče), `hostCoins`, `room`
+  (`roomForPurchase`); odmítnutí `{ refused }` stejnými důvody jako `tradeSpot`.
+- **Načtení vsí rodu** – `stepOne` čte sídla hráče (`StepJourneysDeps.settlements.listActive` + `listBySettlement`)
+  **jen když kolo nese záměr `trade`** (`needsTrade`), a dá je kroku jako `CampaignWorld.houseVillagesOf`
+  (`LoadingDeps.houseVillages` – každá ves hráče zná celý rod, neznámá jen sebe). Samotné vsi načte
+  `computeWithLoads` na požádání (`MissingData`) jako ostatní. Bez portu `settlements` rod zná jen domovskou
+  ves skupiny. Výprava bez příkazu Obchod nečte nic navíc. Worker ho předává v `apps/worker/src/main.ts`.
+
 ## Vozy s jídlem (plán 2026-12-06-groups – Úloha B2 – `domain/war/journey-carts.ts`)
 
 Pravidla: groups.md – body 4, 10, 26 a Rozhodnutí plánu 16 (Vozy). Čísla `CARTS.loadKg` (nosnost),

@@ -172,6 +172,13 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
     // Vejít do kostela (Úloha 6 plánu 2026-12-10-church-attack) – kostel mezitím vyhořel
     case 'no-church':
       return CHURCH_GONE;
+    // Obchod skupiny (plán 2026-12-11-group-trade – Úloha 5; texty dopilovává Úloha 7)
+    case 'trade-bad':
+      return 'Tohle nejde.';
+    case 'trade-not-here':
+      return 'Tady se neobchoduje.';
+    case 'at-war':
+      return 'Jste ve válce.';
     case 'no-village':
     case 'nobody':
     case 'refused':

@@ -403,6 +403,8 @@ async function main(): Promise<void> {
     houses: gameDeps.houses,
     // jídlo po cestě ve vsích pána a vazalů s dohodou (docs/code/journey.md – Jídlo skupiny)
     vassalages: gameDeps.vassalages,
+    // mince rodu pro Obchod skupiny – vsi hráče (docs/code/journey.md – Obchod skupiny ve vsi)
+    settlements: gameDeps.settlements,
     memory: newCampaignMemory<JourneyState>(),
   };
   // běžící tažení se převedou na výpravy (docs/code/war.md – Převod tažení na výpravu)

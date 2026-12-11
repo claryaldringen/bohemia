@@ -12,6 +12,7 @@ import type {
   HerdSpecies,
   Person,
   PersonRef,
+  TradeGoods,
   VillageState,
 } from '../domain/village/types';
 import { structureStands } from '../domain/village/disasters/structure-fire';
@@ -77,6 +78,7 @@ import { recruitMember } from '../domain/war/journey-parties';
 import { mapGrid } from './map-sight';
 import { journeyCells, type CampaignRepository, type JourneyCells } from './campaigns';
 import { protectionReason } from './declare-war';
+import { tradeSpot, validTradeOrder } from './group-trade';
 import { villagePlace, villageStandingPlace } from './village-place';
 import type { HouseRepository } from './houses';
 import { orderAim } from './journey-order';
@@ -165,7 +167,20 @@ export type ExpeditionCommand =
       target: { villageId: string; dwellingId: number } | ForestEnterTarget | ChurchEnterTarget;
     }
   /** Vyjít – vybraní vyjdou z domu (zajatci) či z lesa na dveře (groups.md, řádky 44–45 – ungarrison). */
-  | { kind: 'exit' };
+  | { kind: 'exit' }
+  /**
+   * Obchod stojící skupiny s vsi `hostId` na její mapě (groups.md – Obchod skupiny ve vsi; plán
+   * 2026-12-11-group-trade – Úloha 5): `give` skupina dává, `wants` chce dostat, `maxCoins` nejvíc
+   * mincí rodu, které hráč viděl v ceně. Use-case ověří jen místo a tvar (`verifyTrade`), cenu, mince
+   * a nosnost rozhodne krok výpravy (`tradeAtVillage`) nad stavem vsí.
+   */
+  | {
+      kind: 'trade';
+      hostId: string;
+      give: TradeGoods;
+      wants: TradeGoods;
+      maxCoins: number;
+    };
 
 /** Vejít do hustého lesa pod místem kliknutí `pos` na mapě `cell` (`ExpeditionCommand` – `enter`). */
 export interface ForestEnterTarget {
@@ -221,6 +236,12 @@ export type ExpeditionRefusal =
   | 'engaged'
   | 'npc-led'
   | 'clash'
+  /** Obchod: špatná objednávka (cizí zboží, záporné či nekonečné množství, prázdná, bez `maxCoins`). */
+  | 'trade-bad'
+  /** Obchod: skupina nestojí na mapě vsi `hostId` (v pohybu, jinde, ve vsi, ve výpravě místní mřížky). */
+  | 'trade-not-here'
+  /** Obchod: ves rodu ve válce s rodem výpravy. */
+  | 'at-war'
   /** Vejít: dům není ve vsi výpravy, nebo nestojí (shořel, zbořen). */
   | 'no-house'
   /** Vejít: pod místem kliknutí není hustý les (vykácen, jiná mřížka). */
@@ -963,6 +984,8 @@ function chooseFor(
   }
   const members = split.members.filter((m) => !busy.has(partyOf.get(m.group)!));
   if (command.kind === 'dismount' || command.kind === 'surrender') return { members, recruits: [] };
+  // Obchod – jen lidé výpravy, noví lidé ze vsi neobchodují (skupina stojí venku)
+  if (command.kind === 'trade') return { members: split.members, recruits: [] };
   return { members, recruits: split.recruits.filter((r) => r.horseId !== undefined) };
 }
 
@@ -1023,11 +1046,33 @@ async function verifyOther(
     }
     case 'exit':
       return null;
+    case 'trade':
+      return verifyTrade(deps, plan, input.command);
     default:
       // typy druh vyčerpaly, za běhu přijde cokoli od klienta
       input.command satisfies never;
       return 'nobody';
   }
+}
+
+/**
+ * Obchod skupiny (groups.md – Obchod skupiny ve vsi): tvar objednávky (`validTradeOrder` –
+ * `trade-bad`), skupina výpravy stojí na mapě vsi `hostId` a nebojuje (`tradeSpot` – `engaged`,
+ * `trade-not-here`) a rod vsi není ve válce s rodem výpravy (`at-war`). Cena, mince rodu a nosnost
+ * se rozhodnou až v kroku výpravy nad stavem vsí ke dni.
+ */
+async function verifyTrade(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  command: Extract<ExpeditionCommand, { kind: 'trade' }>,
+): Promise<ExpeditionRefusal | null> {
+  const journey = plan.situation.journey;
+  if (!journey || plan.chosen.members.length === 0 || typeof command.hostId !== 'string') {
+    return 'nobody';
+  }
+  if (validTradeOrder(command) === null) return 'trade-bad';
+  const spot = await tradeSpot(deps, journey, plan.chosen.members, command.hostId);
+  return spot.ok ? null : spot.reason;
 }
 
 /**
@@ -1908,6 +1953,12 @@ function bodyOf(
     }
     case 'exit':
       return { kind: 'exit', people, ...(captives === undefined ? {} : { captives }) };
+    case 'trade': {
+      // validTradeOrder prošlo v `verifyTrade` – záměr nese jen očištěné tvary
+      const order = validTradeOrder(command);
+      if (order === null) throw new Error('Obchod bez ověřené objednávky');
+      return { kind: 'trade', people, hostId: command.hostId, ...order };
+    }
   }
 }
 

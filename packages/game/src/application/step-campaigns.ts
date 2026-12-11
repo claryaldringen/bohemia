@@ -607,6 +607,12 @@ export type LoadingDeps = Pick<
    * bod 22); bez něj jen domovská ves.
    */
   foodHouses?: ReadonlySet<string>;
+  /**
+   * Vsi rodu hráče výpravy podle id domovské vsi hloučku (`CampaignWorld.houseVillagesOf` – mince
+   * rodu pro Obchod skupiny; groups.md – Obchod skupiny ve vsi, bod 3). Ves, kterou mapa nezná,
+   * zná rod jen sebe. Bez něj rod zná jen domovskou ves.
+   */
+  houseVillages?: ReadonlyMap<string, readonly string[]>;
 };
 
 /**
@@ -709,6 +715,12 @@ export async function computeWithLoads<
     ...(raidTraces ? { raidTracesOn: raidTraces.on } : {}),
     ...(deps.enemyHouses ? { enemyHouses: deps.enemyHouses } : {}),
     ...(deps.foodHouses ? { foodHouses: deps.foodHouses } : {}),
+    ...(deps.houseVillages
+      ? {
+          houseVillagesOf: (villageId: string): readonly string[] =>
+            deps.houseVillages!.get(villageId) ?? [villageId],
+        }
+      : {}),
     ...(deps.memory ? { grids: deps.memory.grids } : {}),
   };
 

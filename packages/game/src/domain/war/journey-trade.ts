@@ -24,7 +24,7 @@ export type GroupTradeReason =
   GroupTradeRefusal | 'busy' | 'npc-led' | 'no-host' | 'war' | 'price' | 'no-coins' | 'no-room';
 
 /** Stojí hlouček a smí obchodovat (bez cíle, vstupu do budovy, útoku a práce s koňmi)? */
-function standing(s: JourneyState, g: JourneyGroup): boolean {
+export function standingForTrade(s: JourneyState, g: JourneyGroup): boolean {
   if (g.goal !== null || g.inside !== undefined || g.entering !== undefined) return false;
   const party = s.parties.find((p) => p.id === g.party);
   if (!party || party.phase !== 'out') return false;
@@ -65,7 +65,7 @@ export function tradeAtVillage(
   const byGroup = new Map(s.groups.map((g) => [g.id, g]));
   const ready = chosen.filter((m) => {
     const g = byGroup.get(m.group);
-    return g !== undefined && standing(s, g);
+    return g !== undefined && standingForTrade(s, g);
   });
   const first = ready[0];
   if (first === undefined) return refuse('busy');

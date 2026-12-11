@@ -55,6 +55,7 @@ import {
 import { helpArrived, helpByPost } from './help';
 import { summonsArrived, summonsByPost, type SummonsArrivalDeps } from './summons';
 import type { VassalageRepository } from './vassalages';
+import type { SettlementRepository } from './settlements';
 import type { VillageRepository } from './villages';
 import type { WarRepository } from './wars';
 
@@ -93,7 +94,16 @@ export interface StepJourneysDeps {
   campaignLock: CampaignLock;
   cells: JourneyCells;
   /** Vsi výjezdu – s pamětí workeru se celý stav načte jen u vsí, jejichž otisk se změnil. */
-  villages: Pick<VillageRepository, 'find' | 'stampsOfVillages' | 'archivedOf' | 'inbox'>;
+  villages: Pick<
+    VillageRepository,
+    'find' | 'stampsOfVillages' | 'archivedOf' | 'inbox' | 'listBySettlement'
+  >;
+  /**
+   * Sídla hráče (`listActive`) – vsi rodu pro mince Obchodu skupiny (`houseVillages`, groups.md –
+   * Obchod skupiny ve vsi, bod 3); čte se jen výpravě se záměrem Obchod. Bez něj rod zná jen
+   * domovskou ves skupiny.
+   */
+  settlements?: Pick<SettlementRepository, 'listActive'>;
   notices: Pick<NoticeRepository, 'post'>;
   /** Znalost rodu – co muži viděli, se z bodu schránkou sloučí do úložiště. */
   knowledge: Pick<KnowledgeRepository, 'merge'>;
@@ -247,6 +257,9 @@ async function stepOne(
     const current = upgradeJourney(start);
     loading.herdCells = herdClaimCells(current);
     if (needsWars(current, intents)) loading.enemyHouses = await enemiesOf(deps, from.houseId);
+    if (needsTrade(intents) && deps.settlements) {
+      loading.houseVillages = await houseVillagesOf(deps, from.playerId);
+    }
     if (deps.vassalages && carriesFood(current)) {
       loading.foodHouses = await foodHousesOf(deps.vassalages, from.houseId);
     }
@@ -423,6 +436,26 @@ async function namedNotices(
     out.push(name === null ? n : { ...n, payload: { ...n.payload, name } });
   }
   return out;
+}
+
+/** Je mezi záměry kola Obchod skupiny? Jen pak kolo čte vsi rodu (mince – bod 3). */
+function needsTrade(intents: readonly JourneyIntent[]): boolean {
+  return intents.some((i) => commandOf(i.body).kind === 'trade');
+}
+
+/**
+ * Vsi hráče výpravy (aktivní sídla, jedna ves na sídlo) – každá ves je klíčem k celému rodu, aby
+ * Obchod skupiny našel mince podle domovské vsi hloučku (`memberHomeId`).
+ */
+async function houseVillagesOf(
+  deps: Pick<StepJourneysDeps, 'settlements' | 'villages'>,
+  playerId: string,
+): Promise<ReadonlyMap<string, readonly string[]>> {
+  const ids: string[] = [];
+  for (const settlement of (await deps.settlements?.listActive(playerId)) ?? []) {
+    for (const v of await deps.villages.listBySettlement(settlement.id)) ids.push(v.id);
+  }
+  return new Map(ids.map((id) => [id, ids]));
 }
 
 /** Nese někdo z výpravy jídlo na cestu (`foodKg`)? Jen pak kolo čte rody pro doplnění. */
