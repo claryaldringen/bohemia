@@ -1,7 +1,7 @@
 import type { Person, PersonRef } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import type { CampaignVillage, UnitAdoption } from './campaign-types';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import type { CampaignVillage, UnitAdoption } from './war-types';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { dropLostCarts } from './journey-carts';
 import { isCaptive, memberHomeId, memberKey } from './journey-homes';
 import { recruitMember } from './journey-parties';

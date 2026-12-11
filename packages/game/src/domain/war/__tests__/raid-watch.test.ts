@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dwelling, village, kin } from '../../village/__tests__/kin-fixtures';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignState, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignState, CampaignWorld } from '../war-types';
 import { campaign, flat, MEADOW, stepInChunks, SUMMER, world } from './campaign-fixtures';
 
 // Dny nájezdu (Ú6.7 – war.md, Ves během nájezdu nepracuje): vojsko na mapě cizí vsi posílá

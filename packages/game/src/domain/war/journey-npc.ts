@@ -1,6 +1,6 @@
 import { commandFighter, type BattleState } from './battle';
-import type { CampaignLoot, CampaignReturnReason, CampaignWorld } from './campaign-types';
-import type { TickContext } from './campaign-tick';
+import type { CampaignLoot, CampaignReturnReason, CampaignWorld } from './war-types';
+import type { TickContext } from './tick-context';
 import { journeyCarts } from './journey-carts';
 import { isCaptive } from './journey-homes';
 import { foodDaysLeft } from './journey-food';

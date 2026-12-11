@@ -5,7 +5,7 @@ import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { guestLaborToday, villageFoodNeed } from '../../village';
 import { LABOR_PER_DAY } from '../../village/rules';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { applyCaptiveReturns } from '../captives';
 import { applyCampaignReturn, applyRaidResult } from '../raid-apply';
 import { campaign, flat, member, LAUNCH, SET_OUT, SUMMER, world } from './campaign-fixtures';

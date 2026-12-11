@@ -1,7 +1,7 @@
 import { isAway } from '../village/people/people';
 import type { VillageState } from '../village/types';
-import { MissingData } from './campaign-tick';
-import type { TickContext } from './campaign-tick';
+import { MissingData } from './tick-context';
+import type { TickContext } from './tick-context';
 import type { AlarmOwner } from './alarm-types';
 import type { RaidHost } from './raid-host';
 import { alarmTaken } from './evacuation';

@@ -10,7 +10,7 @@ import type {
   CampaignVillage,
   GroupOrder,
   SurrenderOrder,
-} from './campaign-types';
+} from './war-types';
 import type { MarchGrid, Pos } from './march-grid';
 import type { SeenCell } from './seen';
 import { canShoot } from './arrows';

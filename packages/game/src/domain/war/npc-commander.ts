@@ -9,7 +9,7 @@ import type {
   CampaignState,
   CampaignWorld,
   IntentBody,
-} from './campaign-types';
+} from './war-types';
 import { approachStep, fastestApproach, passageOpen } from './npc-assault';
 import { dist2, inFight, nearest, orderHeard } from './orders';
 import { lootCapacity } from './raid-apply';

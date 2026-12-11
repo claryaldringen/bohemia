@@ -17,7 +17,7 @@ import {
   type TickContext,
   type TickOut,
   stampNotices,
-} from './campaign-tick';
+} from './tick-context';
 import type {
   AdoptBody,
   CampaignAttack,
@@ -26,7 +26,7 @@ import type {
   CampaignVillage,
   CampaignWorld,
   UnitAdoption,
-} from './campaign-types';
+} from './war-types';
 import type { HuntStart } from './hunt-beaters';
 import { adoptUnits } from './journey-adopt';
 import { claimStrayHerds, giveHerd } from './journey-herd-claim';

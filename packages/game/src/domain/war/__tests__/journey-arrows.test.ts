@@ -4,7 +4,7 @@ import { houseStock } from '../../village/core/house-stores';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, DwellingType, Person, VillageState } from '../../village/types';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { arrowsAt, arrowSpot } from '../journey-arrows';
 import { houseReachable } from '../journey-plunder';

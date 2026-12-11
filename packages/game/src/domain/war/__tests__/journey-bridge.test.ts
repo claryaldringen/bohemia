@@ -4,7 +4,7 @@ import { cutBridge } from '../../village/bridges/bridge';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { WOODEN_BRIDGE } from '../../village/rules/rules-bridges';
 import type { Bridge, Person, VillageState } from '../../village/types';
-import type { CampaignAttack, CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignAttack, CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { bridgeCutAt, bridgeCutSpot } from '../journey-bridge';
 import type { BridgeTarget, JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';

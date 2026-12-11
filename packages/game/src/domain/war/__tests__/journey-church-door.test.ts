@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { churchStock } from '../../village/core/church-stores';
 import { FORTIFICATIONS } from '../../village/rules/rules-fortifications';
 import type { NewVillageEvent } from '../../village/core/inbox';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, stepJourney } from '../journey';
 import type { JourneyChurch, JourneyState, PartyPresence } from '../journey-types';
 import { dist2 } from '../orders';

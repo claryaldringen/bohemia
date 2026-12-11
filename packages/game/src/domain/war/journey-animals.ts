@@ -1,8 +1,8 @@
 import { cloneData } from '../village/core/clone';
 import type { HerdSpecies } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import type { AdoptedAnimal, CampaignVillage } from './campaign-types';
-import type { TickContext, TickOut } from './campaign-tick';
+import type { AdoptedAnimal, CampaignVillage } from './war-types';
+import type { TickContext, TickOut } from './tick-context';
 import { homeOf, villagePlaceOf } from './journey-homes';
 import type {
   JourneyAnimal,

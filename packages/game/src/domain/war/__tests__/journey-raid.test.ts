@@ -3,9 +3,9 @@ import type { NewVillageEvent, VillageEventBody } from '../../village/core/inbox
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { CARTS } from '../../village/rules';
 import type { Person, VillageState } from '../../village/types';
-import type { CampaignAttack, CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignAttack, CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
-import type { TickOut } from '../campaign-tick';
+import type { TickOut } from '../tick-context';
 import { isRaidRunning, openRaidAt, raidHostOf, raidYielded } from '../journey-raid';
 import type {
   BuildingTarget,

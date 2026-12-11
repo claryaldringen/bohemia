@@ -2,7 +2,7 @@ import { length2 } from '../landscape/det-math';
 import { horsePens, isGrainHorse, penHorses } from '../village/livestock/horses';
 import { ageGroup, isAway, isInjured } from '../village/people/people';
 import type { Horse, Pen, VillageState } from '../village/types';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
 import type { JourneyState } from './journey-types';
 import { memberHomeId, villageOfPerson } from './journey-homes';
 import { marchSpeed } from './march';

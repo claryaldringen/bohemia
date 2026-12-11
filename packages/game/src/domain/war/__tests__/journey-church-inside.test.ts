@@ -7,8 +7,8 @@ import {
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Church, Person, VillageState } from '../../village/types';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
-import type { TickOut } from '../campaign-tick';
+import type { CampaignMap, CampaignWorld } from '../war-types';
+import type { TickOut } from '../tick-context';
 import { newJourney, stepJourney } from '../journey';
 import { journeyAlarmHost } from '../journey-alarm';
 import { takeCaptives, type TakenPerson } from '../journey-captives';

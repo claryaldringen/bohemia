@@ -7,7 +7,7 @@ import { TRADE_GOODS, isPeopleGood, isPieceGood } from '../village/trade/goods';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { Person, TradeGoods } from '../village/types';
 import { battleTick, openBattle, rankSpot, type Fighter } from './battle';
-import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import type { Defender } from './defenders';
 import { journeyCarts } from './journey-carts';
 import {

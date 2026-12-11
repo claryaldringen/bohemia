@@ -1,6 +1,6 @@
 import { HOUSE_FOODS, houseStock, type HouseStock } from '../village/core/house-stores';
 import { CARTS } from '../village/rules';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { journeyCarts } from './journey-carts';
 import { isCaptive } from './journey-homes';
 import { roomOf } from './journey-raid';

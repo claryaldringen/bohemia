@@ -3,7 +3,7 @@ import { grainForTravelKg } from '../../vassalage/spare';
 import { sameCell, type GridCell } from '../../village/people/world-grid';
 import type { VillageState } from '../../village/types';
 import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { takeTravelFood, travelFoodKg } from '../journey-food';
 import type { JourneyIntent, JourneyRecruit, JourneyState, JourneyStep } from '../journey-types';

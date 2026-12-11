@@ -3,7 +3,7 @@ import type { VillageEventBody } from '../../village/core/inbox';
 import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, Person, VillageState } from '../../village/types';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { defenderRoster } from '../defenders';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { JourneyIntent, JourneyState, VillageTarget } from '../journey-types';

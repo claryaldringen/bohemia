@@ -1,6 +1,6 @@
 import { isVillageAsleep, villageGate } from '../village/people/departure';
 import type { GridCell } from '../village/people/world-grid';
-import { cellKey, gatherMissing, gridOf, MissingData, type TickContext } from './campaign-tick';
+import { cellKey, gatherMissing, gridOf, MissingData, type TickContext } from './tick-context';
 import type { JourneyState } from './journey-types';
 import { MARCH_FOREST, marchCellAt, type Pos } from './march-grid';
 import { patrolBlocks, patrolKey, type JourneyPatrolSpot, type PatrolPoint } from './patrol-types';

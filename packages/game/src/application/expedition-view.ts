@@ -35,7 +35,7 @@ import {
   type WarSceneBattle,
   type BattleFort,
 } from '../domain/war';
-import { cellKey } from '../domain/war/campaign-tick';
+import { cellKey } from '../domain/war/tick-context';
 import { headsIn, herdOf } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { arrowsAt } from '../domain/war/journey-arrows';

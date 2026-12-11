@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GridCell } from '../../village/people/world-grid';
-import { cellKey, tickContext, type TickContext } from '../campaign-tick';
-import type { CampaignGroup, CampaignWorld } from '../campaign-types';
+import { cellKey, tickContext, type TickContext } from '../tick-context';
+import type { CampaignGroup, CampaignWorld } from '../war-types';
 import { marchCellAt, marchCellCenter, marchGrid, type MarchGrid, type Pos } from '../march-grid';
 import { routeLeg, sendGroup, stepMover, type Mover, type MoverStep } from '../movement';
 import { flat, SUMMER, world, worldOf } from './campaign-fixtures';

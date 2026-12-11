@@ -19,7 +19,7 @@ import type {
   BattleState,
   Fighter,
 } from './battle';
-import type { CampaignGroup, CampaignLeg, CampaignMember } from './campaign-types';
+import type { CampaignGroup, CampaignLeg, CampaignMember } from './war-types';
 import type { RaidHost } from './raid-host';
 
 /**

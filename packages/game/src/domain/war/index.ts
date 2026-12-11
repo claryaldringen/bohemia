@@ -14,7 +14,7 @@ export * from './season';
 export * from './world-route';
 export { continuationsOf, trailContinuations, trailEntriesOf } from './trail-continuation';
 export * from './ticks';
-export * from './campaign-types';
+export * from './war-types';
 export * from './campaign';
 export * from './campaign-knowledge';
 export * from './journey-types';

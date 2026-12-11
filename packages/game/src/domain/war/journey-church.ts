@@ -1,7 +1,7 @@
 import { churchRoofed } from '../village/buildings/church-roof';
 import { churchStock, type ChurchStock } from '../village/core/church-stores';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { arrowStep, inBowRange, isBowman } from './journey-arrows';
 import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';

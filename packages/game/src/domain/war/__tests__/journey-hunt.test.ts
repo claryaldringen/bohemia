@@ -4,7 +4,7 @@ import { sameCell, type GridCell } from '../../village/people/world-grid';
 import { HUNT_FIGHT } from '../../village/rules/rules-wildlife';
 import type { HuntResult, QuarryKind, VillageState } from '../../village/types';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { beatersAt, type HuntStart } from '../hunt-beaters';
 import { journeyFinished, newJourney, stepJourney, type NewJourney } from '../journey';
 import { quarryOut } from '../journey-hunt';

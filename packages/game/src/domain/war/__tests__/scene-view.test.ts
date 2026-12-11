@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Person, VillageState } from '../../village/types';
 import type { AlarmFlight, AlarmMessenger } from '../alarm-types';
-import type { CampaignState } from '../campaign-types';
+import type { CampaignState } from '../war-types';
 import { marchGrid } from '../march-grid';
 import { sceneFolkOf, warSceneView, type WarSceneFolk, type WarSceneInput } from '../scene-view';
 import type { ShelterReport } from '../stance';

@@ -22,7 +22,7 @@ import type {
   CampaignState,
   CampaignStep,
   CampaignWorld,
-} from '../campaign-types';
+} from '../war-types';
 import { marchCellAt, marchGrid, MarchGridMemo } from '../march-grid';
 import { JOURNEY } from '../rules-war';
 import { mergeKnowledge, type KnowledgeOut, type SeenCell } from '../seen';

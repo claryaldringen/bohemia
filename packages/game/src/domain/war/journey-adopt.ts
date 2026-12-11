@@ -1,5 +1,5 @@
 import { cloneData } from '../village/core/clone';
-import type { AdoptBody } from './campaign-types';
+import type { AdoptBody } from './war-types';
 import { herderNear, receiveAnimals } from './journey-animals';
 import { addHome, memberKey } from './journey-homes';
 import { receiveCarts } from './journey-carts';

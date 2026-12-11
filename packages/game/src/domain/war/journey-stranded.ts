@@ -1,4 +1,4 @@
-import type { TickOut } from './campaign-tick';
+import type { TickOut } from './tick-context';
 import type { JourneyIntent, JourneyState } from './journey-types';
 import { commandOf } from './journey-upgrade';
 import { messengerTidings } from './journey-messenger';

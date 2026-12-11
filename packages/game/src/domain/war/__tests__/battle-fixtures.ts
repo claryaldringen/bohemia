@@ -13,7 +13,7 @@ import {
   type BattleField,
   type BattleState,
 } from '../battle';
-import type { GroupOrder } from '../campaign-types';
+import type { GroupOrder } from '../war-types';
 import type { Defender } from '../defenders';
 import type { Pos } from '../march-grid';
 import { marchGrid } from '../march-grid';

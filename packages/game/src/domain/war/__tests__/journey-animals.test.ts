@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Person, VillageState } from '../../village/types';
-import type { CampaignLoot, CampaignWorld } from '../campaign-types';
+import type { CampaignLoot, CampaignWorld } from '../war-types';
 import { addAnimals, herdOf } from '../journey-animals';
 import { newJourney, stepJourney } from '../journey';
 import { takeSpoils } from '../journey-raid';

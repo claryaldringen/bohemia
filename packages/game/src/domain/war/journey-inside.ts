@@ -4,7 +4,7 @@ import { dwellingGatePoint } from '../village/paths/network-grid';
 import { isLineMan } from '../village/people/dynasty';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { Church } from '../village/types';
-import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
 import { haulAtDoor, leaveCartsAtForest, unloadOnExit } from './journey-cart-stand';
 import { standingGroup } from './journey-captives';

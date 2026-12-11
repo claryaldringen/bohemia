@@ -11,7 +11,7 @@ import {
 } from '../battle';
 import { objectiveDone, objectiveSpots, type BattleObjective } from '../battle-objective';
 import { FORTIFICATIONS } from '../../village/rules/rules-fortifications';
-import type { GroupAssault } from '../campaign-types';
+import type { GroupAssault } from '../war-types';
 import { marchGrid, type Pos } from '../march-grid';
 import { WAR } from '../rules-war';
 import { hoursPerTick, tickRandom } from '../ticks';

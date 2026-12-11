@@ -1,6 +1,6 @@
 import type { Person, PersonRef } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
-import type { CampaignMember, CampaignState } from './campaign-types';
+import type { CampaignMember, CampaignState } from './war-types';
 import type { Pos } from './march-grid';
 
 // Hostitel nájezdu (plán 2026-12-06-groups – Úloha B3): část stavu, nad kterou běží nájezd (`raid.ts`),

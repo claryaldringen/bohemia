@@ -1,7 +1,7 @@
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import { canShoot } from './arrows';
 import type { BattleField, BattleGroup, BattleState, Fighter, Walls } from './battle';
-import type { GroupAssault } from './campaign-types';
+import type { GroupAssault } from './war-types';
 import { dist2 } from './dist';
 import type { Pos } from './march-grid';
 import { aimsWell, canAttack, inFight, nearest, type PlanContext } from './orders';

@@ -20,8 +20,8 @@ import {
   sameCell,
   villageEvent,
   villageStart,
-} from './campaign-tick';
-import type { TickContext, TickOut } from './campaign-tick';
+} from './tick-context';
+import type { TickContext, TickOut } from './tick-context';
 import { captivePrisonerKey, type RaidHost } from './raid-host';
 import { stepMover } from './movement';
 import { guardPrisonerKey } from './raid-apply';

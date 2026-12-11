@@ -1,6 +1,6 @@
 import type { HouseStock } from '../village/core/house-stores';
 import { sameCell } from '../village/people/world-grid';
-import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { arrowStep } from './journey-arrows';
 import { endAttack, mannedGroups } from './journey-fight';
 import { houseDoor } from './journey-inside';

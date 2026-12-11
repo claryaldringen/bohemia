@@ -15,9 +15,9 @@ import type {
 import { alarmCellOf, alarmVillage, isWarned, refugeHosts } from './alarm';
 import { forestAdoption, forestAsUnits, unarmedOf } from './alarm-forest';
 import type { AlarmFlight, AlarmMessenger, CampaignAlarm } from './alarm-types';
-import { gridOf, MissingData, sameCell, villageEvent, villageStart } from './campaign-tick';
-import type { TickContext, TickOut } from './campaign-tick';
-import type { CampaignLeg, CampaignPlace } from './campaign-types';
+import { gridOf, MissingData, sameCell, villageEvent, villageStart } from './tick-context';
+import type { TickContext, TickOut } from './tick-context';
+import type { CampaignLeg, CampaignPlace } from './war-types';
 import { captivePrisonerKey, type RaidHost } from './raid-host';
 import { isOverpowered } from './flight';
 import { nearestReachableForest } from './forest-doors';

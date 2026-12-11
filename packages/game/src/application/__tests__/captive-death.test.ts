@@ -5,7 +5,7 @@ import { kin } from '../../domain/village/__tests__/kin-fixtures';
 import { horseVillage } from '../../domain/village/__tests__/horse-fixtures';
 import type { VillageMail } from '../../domain/village/types';
 import { newJourney, type CampaignMap, type JourneyState } from '../../domain/war';
-import type { TickOut } from '../../domain/war/campaign-tick';
+import type { TickOut } from '../../domain/war/tick-context';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { takeCaptives } from '../../domain/war/journey-captives';
 import type { MessengerDeps } from '../messengers';

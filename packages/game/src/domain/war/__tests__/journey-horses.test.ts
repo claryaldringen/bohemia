@@ -5,7 +5,7 @@ import { applyInboxDay, type NewVillageEvent } from '../../village/core/inbox';
 import { horsesOut } from '../../village/livestock/horses-out';
 import type { GridCell } from '../../village/people/world-grid';
 import type { Dwelling, Horse, Person, VillageState } from '../../village/types';
-import type { CampaignWorld } from '../campaign-types';
+import type { CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { horseWorkTicks, pickGroom, riderHorse } from '../journey-horses';
 import type {

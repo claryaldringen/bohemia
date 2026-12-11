@@ -6,7 +6,7 @@ import {
   type Fighter,
 } from './battle';
 import { canShoot, quiverOf } from './arrows';
-import type { TickContext, TickOut } from './campaign-tick';
+import type { TickContext, TickOut } from './tick-context';
 import { arrowSpot, inBowRange } from './journey-arrows';
 import { lightBuilding } from './journey-burn';
 import { houseFood } from './journey-plunder';

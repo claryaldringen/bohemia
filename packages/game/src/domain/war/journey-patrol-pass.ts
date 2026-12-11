@@ -1,6 +1,6 @@
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
-import type { MoverCrossing } from './campaign-types';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
+import type { MoverCrossing } from './war-types';
 import { partyLeader } from './journey-parties';
 import type { JourneyGroup, JourneyParty, JourneyState } from './journey-types';
 import { noteErrand } from './journey-return';

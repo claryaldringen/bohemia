@@ -13,7 +13,7 @@ import type {
   CampaignState,
   CampaignStep,
   CampaignWorld,
-} from '../campaign-types';
+} from '../war-types';
 import { alarmTaken } from '../evacuation';
 import { MarchGridMemo } from '../march-grid';
 import { absentTicks } from '../ticks';

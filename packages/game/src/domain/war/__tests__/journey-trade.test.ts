@@ -3,7 +3,7 @@ import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { VillageState } from '../../village/types';
 import type { GridCell } from '../../village/people/world-grid';
 import { sameCell } from '../../village/people/world-grid';
-import type { CampaignMap, CampaignNotice, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignNotice, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type {
   JourneyCommand,

@@ -3,7 +3,7 @@ import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import type { Person, VillageState } from '../../village/types';
 import type { AlarmOwner } from '../alarm-types';
-import type { AdoptBody, CampaignMap, CampaignWorld, UnitAdoption } from '../campaign-types';
+import type { AdoptBody, CampaignMap, CampaignWorld, UnitAdoption } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { journeyAlarmHost } from '../journey-alarm';
 import { raidHostOf } from '../journey-raid';

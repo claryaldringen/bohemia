@@ -4,7 +4,7 @@ import type { GridCell } from '../../village/people/world-grid';
 import type { RoadPoint, VillageState } from '../../village/types';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { stepCampaign } from '../campaign';
-import type { CampaignIntent, CampaignMap, CampaignState, CampaignWorld } from '../campaign-types';
+import type { CampaignIntent, CampaignMap, CampaignState, CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import type { JourneyIntent, JourneyState } from '../journey-types';
 import { marchCellCenter, MarchGridMemo, type MarchGrid, type Pos } from '../march-grid';

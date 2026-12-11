@@ -3,7 +3,7 @@ import { length2 } from '../../landscape/det-math';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { sameCell } from '../../village/people/world-grid';
 import type { VillageState } from '../../village/types';
-import type { CampaignWorld } from '../campaign-types';
+import type { CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type {
   JourneyGroup,

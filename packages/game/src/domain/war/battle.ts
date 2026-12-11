@@ -31,7 +31,7 @@ import {
   type BattleObjective,
   type ObjectiveWorld,
 } from './battle-objective';
-import type { GroupAssault, GroupOrder } from './campaign-types';
+import type { GroupAssault, GroupOrder } from './war-types';
 import { defenderPlan, type Defender } from './defenders';
 import {
   climbStep,

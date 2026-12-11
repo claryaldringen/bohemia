@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FORTIFICATIONS } from '../../village/rules/rules-fortifications';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { battleTick, type BattleState } from '../battle';
-import type { FightCommand } from '../campaign-types';
+import type { FightCommand } from '../war-types';
 import { doorQueue } from '../church-door-fight';
 import { journeyFinished, stepJourney } from '../journey';
 import type { JourneyChurch, JourneyState, PartyPresence } from '../journey-types';

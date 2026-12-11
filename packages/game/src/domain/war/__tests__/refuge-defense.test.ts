@@ -6,7 +6,7 @@ import { applyInboxDay, type VillageEventBody } from '../../village/core/inbox';
 import type { Dwelling, HerdSpecies, Person, VillageState } from '../../village/types';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { defenderRoster, type GuardGuest } from '../defenders';
 import { guardPrisonerKey } from '../raid-apply';
 import { planDefense, type Sighted, type StancePlan } from '../stance';

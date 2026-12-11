@@ -11,7 +11,7 @@ import type {
   CampaignState,
   CampaignWorld,
   IntentBody,
-} from '../campaign-types';
+} from '../war-types';
 import { MarchGridMemo } from '../march-grid';
 
 // Společné přípravky testů tažení: rovné mapy, tři muži ve dvou skupinách, cíl na sousední mapě.

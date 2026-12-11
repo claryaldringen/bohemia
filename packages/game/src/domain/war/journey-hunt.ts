@@ -1,6 +1,6 @@
 import type { NewVillageEvent } from '../village/core/inbox';
-import { gridOf, type TickContext } from './campaign-tick';
-import type { CampaignVillage } from './campaign-types';
+import { gridOf, type TickContext } from './tick-context';
+import type { CampaignVillage } from './war-types';
 import { beatersPlan, endBeaters, type HuntStart } from './hunt-beaters';
 import {
   addHunters,

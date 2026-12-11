@@ -1,5 +1,5 @@
 import type { GridCell } from '../village/people/world-grid';
-import { MissingData, sameCell, type TickContext, type TickOut } from './campaign-tick';
+import { MissingData, sameCell, type TickContext, type TickOut } from './tick-context';
 import { returnDayAfter } from './flight';
 import { leaveBuilding, outsidePresences } from './journey-inside';
 import { orderParty } from './journey-parties';

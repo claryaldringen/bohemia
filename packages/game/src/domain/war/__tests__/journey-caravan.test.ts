@@ -4,7 +4,7 @@ import { CARAVANS } from '../../village/rules/rules-merchants';
 import { CARTS } from '../../village/rules/rules-crafts';
 import { TRADE_GOOD_VALUES } from '../../village/rules/rules-trade';
 import type { Person, VillageState } from '../../village/types';
-import type { CampaignWorld } from '../campaign-types';
+import type { CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { caravanPos, takeCaravanSpoils } from '../journey-caravan';
 import type {

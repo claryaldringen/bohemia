@@ -5,7 +5,7 @@ import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { sameCell } from '../../village/people/world-grid';
 import type { Church, Dwelling, Person, VillageState } from '../../village/types';
-import type { CampaignAttack, CampaignMap, CampaignWorld, FightCommand } from '../campaign-types';
+import type { CampaignAttack, CampaignMap, CampaignWorld, FightCommand } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type {
   ChurchTarget,

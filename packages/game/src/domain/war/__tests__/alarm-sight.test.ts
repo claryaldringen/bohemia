@@ -5,7 +5,7 @@ import type { Road, VillageState, Workshop } from '../../village/types';
 import { isWarned } from '../alarm';
 import type { AlarmVillage } from '../alarm-types';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignState, CampaignStep, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignState, CampaignStep, CampaignWorld } from '../war-types';
 import { marchGrid, MarchGridMemo } from '../march-grid';
 import { runTicks } from '../lookouts';
 import { dayOfTick } from '../ticks';

@@ -1,5 +1,5 @@
 import { sameCell } from '../village/people/world-grid';
-import type { CampaignVillage } from './campaign-types';
+import type { CampaignVillage } from './war-types';
 import type { JourneyGroup, JourneyMember, JourneyState } from './journey-types';
 import { sendGroup } from './movement';
 

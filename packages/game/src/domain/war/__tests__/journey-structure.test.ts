@@ -9,7 +9,7 @@ import type {
   Person,
   VillageState,
 } from '../../village/types';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { journeyWrecks, seenWithWrecks } from '../journey-site';
 import { objectiveOf } from '../journey-structure';

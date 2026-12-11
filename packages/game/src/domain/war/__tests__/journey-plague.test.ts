@@ -4,7 +4,7 @@ import type { GridCell } from '../../village/people/world-grid';
 import { PLAGUE } from '../../village/rules/rules-contagion';
 import type { VillageState } from '../../village/types';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import type { JourneyIntent, JourneyOrder, JourneyState } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';

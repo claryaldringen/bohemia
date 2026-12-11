@@ -11,7 +11,7 @@ import {
   type BattleState,
   type Fighter,
 } from './battle';
-import { cellKey, gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { cellKey, gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { beatAtDoor, doorHeld, doorQueue, leaveDoor } from './church-door-fight';
 import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';

@@ -1,6 +1,6 @@
 import { cloneData } from '../village/core/clone';
 import { sameCell } from '../village/people/world-grid';
-import { gridOf, type TickContext } from './campaign-tick';
+import { gridOf, type TickContext } from './tick-context';
 import { forestDoorFor, forestRegionAt } from './forest-regions';
 import { journeyCarts, moveCarts } from './journey-carts';
 import { isCaptive } from './journey-homes';

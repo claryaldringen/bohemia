@@ -13,9 +13,9 @@ import type {
   CampaignNotice,
   CampaignState,
   CampaignWorld,
-} from '../campaign-types';
+} from '../war-types';
 import { alarmTaken, catchFlights } from '../evacuation';
-import { tickContext, type TickOut } from '../campaign-tick';
+import { tickContext, type TickOut } from '../tick-context';
 import { captivePrisonerKey, type RaidHost } from '../raid-host';
 import { nearestForestDoor } from '../forest-doors';
 import { marchCellAt, marchGrid, MarchGridMemo } from '../march-grid';

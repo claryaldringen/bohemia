@@ -5,7 +5,7 @@ import type { VillageMail, VillageState } from '../../village/types';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { TIDINGS } from '../../world/rules-tidings';
 import type { Tiding, TidingFact } from '../../world/tidings';
-import type { CampaignMap, CampaignWorld, RaidTraceSpot } from '../campaign-types';
+import type { CampaignMap, CampaignWorld, RaidTraceSpot } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import { newMessengerJourney } from '../journey-messenger';
 import type { JourneyIntent, JourneyState } from '../journey-types';

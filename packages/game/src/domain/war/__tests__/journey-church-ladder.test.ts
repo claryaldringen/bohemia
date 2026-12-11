@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NewVillageEvent } from '../../village/core/inbox';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, stepJourney } from '../journey';
 import type { JourneyChurch, JourneyState } from '../journey-types';
 import { ladderMakeTicks } from '../ladders';

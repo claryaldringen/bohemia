@@ -12,7 +12,7 @@ import {
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import type { WallKind } from '../village/types';
 import type { BattleField, BattleFort, BattleState, Fighter } from './battle';
-import type { GroupAssault } from './campaign-types';
+import type { GroupAssault } from './war-types';
 import {
   MARCH_FOREST,
   MARCH_RAMPART,

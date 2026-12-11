@@ -1,12 +1,12 @@
 import { directionBetween, type GridCell } from '../village/people/world-grid';
-import { cellKey, gatherMissing, gridOf, sameCell, type TickContext } from './campaign-tick';
+import { cellKey, gatherMissing, gridOf, sameCell, type TickContext } from './tick-context';
 import type {
   CampaignGroup,
   CampaignLeg,
   CampaignPlace,
   CampaignWorld,
   MoverCrossing,
-} from './campaign-types';
+} from './war-types';
 import {
   crossingAreas,
   marchPath,

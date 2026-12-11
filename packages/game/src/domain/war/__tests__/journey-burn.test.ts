@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, DwellingType, Person, VillageState } from '../../village/types';
-import type { CampaignAttack, CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignAttack, CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { buildingBurnAt } from '../journey-burn';
 import { journeyWrecks, seenWithWrecks } from '../journey-site';

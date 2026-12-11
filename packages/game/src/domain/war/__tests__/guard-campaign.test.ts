@@ -4,7 +4,7 @@ import { dynastyDay } from '../../village/people/succession';
 import type { Person, VillageState } from '../../village/types';
 import { DAY, kin, trackedVillage, village } from '../../village/__tests__/kin-fixtures';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { guardPrisonerKey } from '../raid-apply';
 import { campaign, flat, LAUNCH, member, SET_OUT, SUMMER, world } from './campaign-fixtures';
 

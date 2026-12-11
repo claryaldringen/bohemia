@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { AwayKind, Person } from '../../village/types';
 import { lordAtHome, lordHomeAt } from '../lord-home';
-import { MissingData, tickContext } from '../campaign-tick';
+import { MissingData, tickContext } from '../tick-context';
 import { campaign, SUMMER, worldOf } from './campaign-fixtures';
 
 // Vojvoda doma (war.md – Hráč ve vsi a mimo ni): hráčův muž žije ve vsi, dnes není pryč a tažení

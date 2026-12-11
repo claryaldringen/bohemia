@@ -1,5 +1,5 @@
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { groupPosAt } from './journey';
 import { herdOf, isStray, takeHerd } from './journey-animals';
 import { takeCarts } from './journey-carts';

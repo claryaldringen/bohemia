@@ -2,7 +2,7 @@ import type { VillageEventBody } from '../village/core/inbox';
 import { sameCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
 import { quoteGroupTrade, type GroupTradeRefusal } from '../village/trade/group-trade';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { memberHomeId } from './journey-homes';
 import { noteErrand } from './journey-return';
 import { npcLedRefusal } from './journey-npc';

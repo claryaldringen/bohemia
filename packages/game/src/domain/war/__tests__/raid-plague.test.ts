@@ -6,7 +6,7 @@ import type { VillageState } from '../../village/types';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import { applyCaptiveReturns } from '../captives';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignState, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignState, CampaignWorld } from '../war-types';
 import { applyCampaignReturn, applyRaidResult, type CampaignReturn } from '../raid-apply';
 import { campaign, flat, LAUNCH, SET_OUT, SUMMER, world } from './campaign-fixtures';
 

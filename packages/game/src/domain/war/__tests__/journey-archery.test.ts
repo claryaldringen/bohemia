@@ -4,7 +4,7 @@ import { applyInboxDay } from '../../village/core/inbox';
 import { sameCell } from '../../village/people/world-grid';
 import type { Person, VillageState } from '../../village/types';
 import { quiverOf } from '../arrows';
-import type { CampaignWorld, FightCommand } from '../campaign-types';
+import type { CampaignWorld, FightCommand } from '../war-types';
 import { recruitOf } from '../expedition-people';
 import { openBattle } from '../battle';
 import { journeyFinished, newJourney, stepJourney } from '../journey';

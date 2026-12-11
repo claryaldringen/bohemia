@@ -7,7 +7,7 @@ import type {
   CampaignJourneyCommand,
   CampaignState,
   CampaignWorld,
-} from '../campaign-types';
+} from '../war-types';
 import { MarchGridMemo } from '../march-grid';
 import { OPEN_DIRECTION, type PatrolPoint } from '../patrol-types';
 import { applyArmyCasualty } from '../raid-apply';

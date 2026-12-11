@@ -10,15 +10,16 @@ import type {
   CampaignNotice,
   CampaignWorld,
   UnitAdoption,
-} from './campaign-types';
+} from './war-types';
 import { mapFordsClosed, marchGrid, type MarchGrid, type Pos } from './march-grid';
 import type { Lookout } from './lookouts';
 import type { KnowledgeOut } from './seen';
 import { continuationsOf } from './trail-continuation';
 import type { RaidHost } from './raid-host';
 
-// Společné součástky taktu tažení (plán 2026-11-09 – Rozhodnutí plánu: přesun z `campaign.ts`, ať je
-// sdílí varování – `alarm.ts` – bez kruhového importu). Chování beze změny.
+// Společné součástky taktu výpravy (`journey.ts`) a varování (`alarm.ts`): kontext taktu, mřížky
+// pochodu, data, která chybí, a události do vsí. Vznikly pro tažení (plán 2026-11-09), po jeho
+// zrušení (war.md – Tažení po taktech) zůstaly jen pro výpravy. Chování beze změny.
 
 /** Data, bez kterých takt nejde spočítat – takt se zahodí a volající je načte. */
 export class MissingData {
@@ -78,7 +79,7 @@ export interface TickContext {
   runs: Map<string, number>;
 }
 
-/** Prázdný kontext jednoho volání `stepCampaign`. */
+/** Prázdný kontext jednoho volání kroku (`stepJourney`). */
 export function tickContext(world: CampaignWorld): TickContext {
   return {
     world,

@@ -5,7 +5,7 @@ import type { Fortification } from '../../village/fortification/types';
 import type { Dwelling, Road } from '../../village/types';
 import { battleTick, hitDamage, type BattleField, type BattleState } from '../battle';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignState, CampaignWorld, GroupAssault } from '../campaign-types';
+import type { CampaignMap, CampaignState, CampaignWorld, GroupAssault } from '../war-types';
 import {
   MARCH_FOREST,
   MARCH_ROAD,

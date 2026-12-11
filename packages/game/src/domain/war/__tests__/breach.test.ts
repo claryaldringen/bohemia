@@ -4,7 +4,7 @@ import { village } from '../../village/__tests__/kin-fixtures';
 import type { Fortification } from '../../village/fortification/types';
 import { poseOf } from '../aim';
 import { battleForts, battleTick, type BattleField, type BattleState } from '../battle';
-import type { GroupAssault } from '../campaign-types';
+import type { GroupAssault } from '../war-types';
 import { MARCH_WATER, marchGrid, type Pos } from '../march-grid';
 import { canAttack } from '../orders';
 import { applyFortificationBreach } from '../raid-apply';

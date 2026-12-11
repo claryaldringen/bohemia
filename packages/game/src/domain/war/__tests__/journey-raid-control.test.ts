@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Person, VillageState } from '../../village/types';
 import type { Fighter } from '../battle';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { JourneyCommand, JourneyIntent, JourneyState, VillageTarget } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';

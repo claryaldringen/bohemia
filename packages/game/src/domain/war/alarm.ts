@@ -1,8 +1,8 @@
 import { villageCentre } from '../village/people/departure';
 import type { AlarmOwner, AlarmVillage, CampaignAlarm } from './alarm-types';
-import { cellKey, gatherMissing, gridOf, MissingData, villageEvent } from './campaign-tick';
-import type { TickContext, TickOut } from './campaign-tick';
-import type { IntentBody } from './campaign-types';
+import { cellKey, gatherMissing, gridOf, MissingData, villageEvent } from './tick-context';
+import type { TickContext, TickOut } from './tick-context';
+import type { IntentBody } from './war-types';
 import type { RaidHost } from './raid-host';
 import { villageLookouts, runTicks, type Lookout } from './lookouts';
 import { lordHomeAt } from './lord-home';

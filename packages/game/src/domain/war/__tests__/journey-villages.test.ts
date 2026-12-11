@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { sameCell } from '../../village/people/world-grid';
 import type { Person, VillageState } from '../../village/types';
-import type { CampaignWorld } from '../campaign-types';
+import type { CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import type { JourneyCommand, JourneyIntent, JourneyRecruit, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';

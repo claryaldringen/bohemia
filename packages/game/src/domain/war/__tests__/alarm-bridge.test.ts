@@ -6,12 +6,7 @@ import { villageGate } from '../../village/people/departure';
 import type { Bridge, Person, VillageState } from '../../village/types';
 import { bridgeCutters, raidDefenders } from '../alarm-bridge';
 import type { AlarmOwner } from '../alarm-types';
-import type {
-  CampaignMap,
-  CampaignWorld,
-  ReinforcementOrigin,
-  UnitAdoption,
-} from '../campaign-types';
+import type { CampaignMap, CampaignWorld, ReinforcementOrigin, UnitAdoption } from '../war-types';
 import { defenderRoster } from '../defenders';
 import { alarmTaken } from '../evacuation';
 import { journeyFinished, newJourney, stepJourney } from '../journey';

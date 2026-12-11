@@ -5,8 +5,8 @@ import { freeGrainKg, takeGrain } from '../village/fortification/state/refugees'
 import { foodNeedOf } from '../village/people/people';
 import { sameCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
-import { MissingData, type TickOut } from './campaign-tick';
-import type { CampaignWorld } from './campaign-types';
+import { MissingData, type TickOut } from './tick-context';
+import type { CampaignWorld } from './war-types';
 import { eatFromCarts, journeyCarts, moveCarts } from './journey-carts';
 import { houseGroupIds } from './journey-inside';
 import { edibleLootKg, spendLoot } from './journey-raid';

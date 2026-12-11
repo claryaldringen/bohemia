@@ -1,7 +1,7 @@
 import type { WorldClock } from '../calendar';
 import { createRandom, deriveSeed } from '../landscape/random';
 import { CELL_SIZE_M, LANDSCAPE_SIZE } from '../landscape/types';
-import type { CampaignMember, CampaignState, CampaignWorld } from './campaign-types';
+import type { CampaignMember, CampaignState, CampaignWorld } from './war-types';
 import { homeFoodKg, walkDays } from './npc-commander';
 import { WAR } from './rules-war';
 

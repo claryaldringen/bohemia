@@ -3,8 +3,8 @@ import type { NewVillageEvent } from '../../village/core/inbox';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import { dwellingGatePoint } from '../../village/paths/network-grid';
 import type { Person, VillageState } from '../../village/types';
-import type { CampaignWorld, UnitAdoption } from '../campaign-types';
-import type { TickOut } from '../campaign-tick';
+import type { CampaignWorld, UnitAdoption } from '../war-types';
+import type { TickOut } from '../tick-context';
 import {
   applyCaptiveHoused,
   applyCaptiveReconciled,

@@ -5,7 +5,7 @@ import type { Dwelling, Person, VillageState } from '../../village/types';
 import { quiverOf } from '../arrows';
 import { WAR } from '../rules-war';
 import { arrowRefusal, shutInFort } from '../battle-fire';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { BuildingTarget, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';

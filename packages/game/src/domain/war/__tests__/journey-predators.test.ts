@@ -16,7 +16,7 @@ import { PREDATOR_RISK } from '../../village/rules/rules-wildlife';
 import type { VillageState } from '../../village/types';
 import { freshWildlife, wildlifeOfEmptyMap } from '../../village/wildlife/wildlife';
 import { DAY, kin, trackedVillage, village } from '../../village/__tests__/kin-fixtures';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import {
   MARCH_FOREST,
   MARCH_ROAD,

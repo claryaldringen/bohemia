@@ -7,7 +7,7 @@ import { sameCell, type GridCell } from '../../village/people/world-grid';
 import type { TileCell, VillageState } from '../../village/types';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { AlarmOwner } from '../alarm-types';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { groupSetOut, journeyFinished, newJourney, stepJourney, type NewJourney } from '../journey';
 import type {
   JourneyIntent,

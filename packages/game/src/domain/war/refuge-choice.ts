@@ -19,7 +19,7 @@ import type {
   VillageState,
 } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
-import type { CampaignPlace } from './campaign-types';
+import type { CampaignPlace } from './war-types';
 import { fleeParty } from './flight';
 import { nearestReachableForest } from './forest-doors';
 import { marchSpeed, type GroupPace } from './march';

@@ -4,14 +4,14 @@ import { alarmEnded } from './alarm';
 import { alarmChoices, deciderOf } from './alarm-steward';
 import type { AlarmVillage } from './alarm-types';
 import { bridgeValue } from './bridge-value';
-import { gridOf, MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import type {
   AdoptedPerson,
   CampaignMember,
   CampaignVillage,
   ReinforcementOrigin,
   UnitAdoption,
-} from './campaign-types';
+} from './war-types';
 import { defenderRoster, type Defender } from './defenders';
 import { recruitOf } from './expedition-people';
 import { stewardDefends } from './flight';

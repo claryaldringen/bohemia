@@ -18,7 +18,7 @@ import type {
   CampaignTarget,
   CampaignVillage,
   CampaignWorld,
-} from './campaign-types';
+} from './war-types';
 import { meetsPatrol } from './patrol-fight';
 import { deserterHomeDay, deserters, starving } from './desertion';
 import { commandFighter, settleFighters } from './battle';
@@ -78,7 +78,7 @@ import {
   type TickContext,
   type TickOut,
   stampNotices,
-} from './campaign-tick';
+} from './tick-context';
 import {
   battleFieldOf,
   capturedPrisoners,

@@ -409,7 +409,7 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   Pád mezi uložením bodu a doručením: další kolo najde `outbox` v bodu a doručí ho (výjezd
   s nedoručenými událostmi je aktivní i po `done`). **Upozornění mají klíč** (audit A5): krok po
   každém taktu je označí `ref` `journey:<id>:<takt>:n<pořadí>` (tažení `camp:…`, `stampNotices` v
-  `campaign-tick.ts`), `NoticeRepository.post` s už existujícím `ref` téhož hráče nic nezapíše
+  `tick-context.ts`), `NoticeRepository.post` s už existujícím `ref` téhož hráče nic nezapíše
   (`player_notice.ref` + částečný unikátní index) – pád po doručení a před smazáním schránky tak
   upozornění nezdvojí. Ostatní volání `post` jsou bez `ref` a zapisují vždy.
 - **Útok a boj skupin** (plán 2026-12-06-groups – Úloha A3) – výprava mimo místní mřížku dostane do
@@ -1562,7 +1562,7 @@ skupinu jiné výpravy – boj muž po muži z `battle.ts` (tentýž jako tažen
   – Útok skupiny na kostel, Boj u dveří): před `battleTick` fronta `doorQueue`, nebo `leaveDoor`,
   vyšli-li obránci z kostela; vyhraný boj u dveří útok na kostel nechá (`beatAtDoor`).
 - **Obránce** (Úloha A2; Rozhodnutí plánu 7, 9, 10) – boj patří útočníkovi, napadená výprava dostane
-  záměry `FightCommand` (`campaign-types.ts`; `journeyId`, `tick`, `body`; aplikace je zařadí
+  záměry `FightCommand` (`war-types.ts`; `journeyId`, `tick`, `body`; aplikace je zařadí
   v pořadí pole – doručí A3; `computeWithLoads` je nese v `LoadedStep<S, C>` jako ztráty hlídky
   u tažení `CampaignJourneyCommand`):
   - otevření – `{ kind: 'engaged', party, by }` (`FightRef` – výprava a id boje) v taktu otevření;
@@ -2246,7 +2246,7 @@ postupně“ – nahrazuje dřívější rozkaz tažení „Zapálit most“. Č
   branky dvorce (`gate`) k okraji mapy ve směru hradiště (`marchPathToEdge`, směr ze znamének
   `hillfortToward − cell` jako `leaveMapTicks`) nebo k nejbližšímu dosažitelnému hustému lesu
   (`nearestReachableForest`, `marchPath`) vede přes most; ves s vlastním útočištěm (`ownRefuge`)
-  false. `reinforcements`: aspoň jedny posily (`ReinforcementOrigin` v `campaign-types.ts`) – bez
+  false. `reinforcements`: aspoň jedny posily (`ReinforcementOrigin` v `war-types.ts`) – bez
   `pos` trasa od branky k okraji ve směru prvního kroku `refugeRoute(cell, origin.cell)`, s `pos`
   (skupina už na mapě vsi) trasa od jejího místa k brance; políčko vsi bez `pos` false. Trasa
   k okraji téhož směru se hledá jednou. Ves bez dvorce (`gate` null) – obojí false; nedosažitelný
@@ -2762,7 +2762,7 @@ most jako skupinu hráče vsi (rozhodnutí – `domain/war/alarm-bridge.ts`; sku
   domov); záznam `defend: true` s `people`. V den rozhodnutí je `alarmTaken` počítá jako odvedené
   (útěk, posel, nájezd ani druhý most je nevezmou podruhé), ode dne nato je ves zná z
   `defence-joined`.
-- **Předání** – `UnitAdoption` hráči vsi s `then` `AdoptDefendBridge` (`campaign-types.ts`):
+- **Předání** – `UnitAdoption` hráči vsi s `then` `AdoptDefendBridge` (`war-types.ts`):
   `kind: 'attack'`, `target` – skupina sekáčů (`PartyTarget`), `defends` – ves, most a `threat`
   (rod útočníka); lidé nesou klíč předání `AdoptedPerson.defence` (`adoptId` –
   `bridge-defence:<výprava>:<ves>:<most>`, totéž předání podruhé nic – `adopted`). `adoptUnits`
@@ -3082,7 +3082,7 @@ groups.md – Zajetí, les a dobytek – rozhodnutí plánu 3. Společný zákla
 patřit jedné výpravě a přejdou k jinému hráči (uprchlý zajatec domů; později útěk do lesa
 a cizí stádo). Kdo předání vytvoří, pošle i událost do vsi – tady se jen postaví nová skupina.
 
-- **Tvar** (`campaign-types.ts`) – `UnitAdoption { playerId, villageId, tick, body }`: komu, ke
+- **Tvar** (`war-types.ts`) – `UnitAdoption { playerId, villageId, tick, body }`: komu, ke
   které vsi výprava patří (`JourneyRepository.activeIn`; domov nové výpravy) a takt výpravy, která
   lidi předala. `AdoptBody { kind: 'adopt', adoptId, cell, pos, people, then?, animals?, herder? }`
   (kusy dobytka – Cizí stádo) je zároveň příkaz

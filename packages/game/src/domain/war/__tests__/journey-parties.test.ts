@@ -3,7 +3,7 @@ import { SURFACE_CODES } from '../../landscape';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { GridCell } from '../../village/people/world-grid';
 import type { VillageState } from '../../village/types';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { upgradeJourney } from '../journey-upgrade';
 import { partyLeader } from '../journey-parties';

@@ -5,8 +5,8 @@ import { directionBetween, sameCell, type GridCell } from '../village/people/wor
 import { HUNT } from '../village/rules/rules-wildlife';
 import type { Pen, VillageState } from '../village/types';
 import { commandFighter, type BattleSide, type Fighter } from './battle';
-import { cellKey, gridOf, type TickContext, type TickOut } from './campaign-tick';
-import type { CampaignPlace } from './campaign-types';
+import { cellKey, gridOf, type TickContext, type TickOut } from './tick-context';
+import type { CampaignPlace } from './war-types';
 import { dropHunters } from './hunt-fight';
 import { joinCarts, moveCarts } from './journey-carts';
 import { homeVillage, horseWorkTicks, pickGroom, riderHorse, sendHorse } from './journey-horses';

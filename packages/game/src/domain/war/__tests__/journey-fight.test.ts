@@ -4,7 +4,7 @@ import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { villageHappiness } from '../../village/people/happiness';
 import { sameCell } from '../../village/people/world-grid';
 import type { Person, VillageState } from '../../village/types';
-import type { CampaignAttack, CampaignWorld, FightCommand } from '../campaign-types';
+import type { CampaignAttack, CampaignWorld, FightCommand } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type {
   FightTarget,

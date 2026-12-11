@@ -11,7 +11,7 @@ import type {
   CampaignState,
   CampaignStep,
   CampaignWorld,
-} from '../campaign-types';
+} from '../war-types';
 import { MarchGridMemo } from '../march-grid';
 import { applyRaidResult, noLoot, type RaidResult } from '../raid-apply';
 import {

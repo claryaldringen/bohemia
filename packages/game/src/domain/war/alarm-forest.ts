@@ -1,7 +1,7 @@
 import { ageYears } from '../village/people/people';
 import type { RefugeePerson, VillageState } from '../village/types';
 import type { AlarmVillage } from './alarm-types';
-import type { AdoptedPerson, CampaignPlace, CampaignVillage, UnitAdoption } from './campaign-types';
+import type { AdoptedPerson, CampaignPlace, CampaignVillage, UnitAdoption } from './war-types';
 import { defenderRoster } from './defenders';
 import { recruitOf } from './expedition-people';
 import type { Pos } from './march-grid';

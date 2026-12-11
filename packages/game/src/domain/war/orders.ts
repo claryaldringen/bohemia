@@ -1,7 +1,7 @@
 import { archerMinChance, meetsMin } from './aim';
 import { canShoot, quiverOf } from './arrows';
 import type { BattleGroup, BattleState, Fighter } from './battle';
-import type { GroupAssault, GroupOrder } from './campaign-types';
+import type { GroupAssault, GroupOrder } from './war-types';
 import type { RaidHost } from './raid-host';
 import type { Pos } from './march-grid';
 import { dist2 } from './dist';

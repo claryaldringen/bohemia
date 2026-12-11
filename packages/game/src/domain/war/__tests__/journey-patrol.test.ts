@@ -3,7 +3,7 @@ import { SURFACE_CODES } from '../../landscape';
 import { dwellingGatePoint } from '../../village/paths/network-grid';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { VillageState } from '../../village/types';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import type {
   JourneyGroup,

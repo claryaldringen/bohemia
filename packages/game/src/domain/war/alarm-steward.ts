@@ -11,9 +11,9 @@ import {
   type AlarmIntentBody,
 } from './alarm';
 import type { AlarmVillage } from './alarm-types';
-import { gridOf, MissingData, sameCell } from './campaign-tick';
-import type { TickContext, TickOut } from './campaign-tick';
-import type { CampaignPlace } from './campaign-types';
+import { gridOf, MissingData, sameCell } from './tick-context';
+import type { TickContext, TickOut } from './tick-context';
+import type { CampaignPlace } from './war-types';
 import { memberStrength, type RaidHost } from './raid-host';
 import { alarmTaken, departFlight, withoutTaken } from './evacuation';
 import { defenderRoster } from './defenders';

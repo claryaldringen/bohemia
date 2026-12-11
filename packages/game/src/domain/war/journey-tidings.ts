@@ -2,8 +2,8 @@ import { tidingsToCarry } from '../village/core/tidings';
 import type { GridCell } from '../village/people/world-grid';
 import { TIDINGS } from '../world/rules-tidings';
 import { carriedTidings, mergeTidings, resolveTidings, type TidingFact } from '../world/tidings';
-import { cellKey, MissingData, type TickContext, type TickOut } from './campaign-tick';
-import type { CampaignVillage, RaidTraceSpot } from './campaign-types';
+import { cellKey, MissingData, type TickContext, type TickOut } from './tick-context';
+import type { CampaignVillage, RaidTraceSpot } from './war-types';
 import { herdOnly } from './journey-animals';
 import type { JourneyGroup, JourneyState } from './journey-types';
 

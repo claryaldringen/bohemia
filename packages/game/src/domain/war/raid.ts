@@ -4,7 +4,7 @@ import { isLineMan } from '../village/people/dynasty';
 import { AGE } from '../village/rules';
 import { createRandom, deriveSeed } from '../landscape/random';
 import { surrenders } from './surrender';
-import type { CampaignGuard, CampaignMap } from './campaign-types';
+import type { CampaignGuard, CampaignMap } from './war-types';
 import { partyDefenders, patrolFightEnd, patrolInSight, targetPatrolSpots } from './patrol-fight';
 import {
   battleForts,
@@ -54,7 +54,7 @@ import {
   villageEvent,
   type TickContext,
   type TickOut,
-} from './campaign-tick';
+} from './tick-context';
 import { memberStrength, type RaidHooks, type RaidHost } from './raid-host';
 
 // Nájezd – boj u vsi či s hlídkou, výsledek, kořist a zajetí (plán 2026-12-06-groups – Úloha B3:

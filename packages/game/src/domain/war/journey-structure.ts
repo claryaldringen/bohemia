@@ -3,7 +3,7 @@ import { villagePens } from '../village/livestock/oxen';
 import type { VillageState } from '../village/types';
 import { battleWalls, type BattleState } from './battle';
 import { objectiveDone, type BattleObjective } from './battle-objective';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { endAttack, mannedGroups } from './journey-fight';
 import { leaveFights, stopRest } from './journey-parties';
 import { approachVillage, villageTargetOf } from './journey-raid';

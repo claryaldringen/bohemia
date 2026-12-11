@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Fortification } from '../../village/fortification/types';
 import type { BattleField, BattleState } from '../battle';
-import type { CampaignState } from '../campaign-types';
+import type { CampaignState } from '../war-types';
 import { outward } from '../ladders';
 import type { Pos } from '../march-grid';
 import { approachStep, fastestApproach } from '../npc-assault';

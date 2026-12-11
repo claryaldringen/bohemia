@@ -1,6 +1,6 @@
 import type { FlightMode, HerdSpecies, RefugeePerson } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
-import type { CampaignLeg, CampaignPlace } from './campaign-types';
+import type { CampaignLeg, CampaignPlace } from './war-types';
 import type { Pos } from './march-grid';
 
 // Varování, poslové a útěk do hradiště v tažení útočníka (war.md – Varování, poslové a útěk do

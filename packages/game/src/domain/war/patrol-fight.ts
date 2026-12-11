@@ -1,8 +1,8 @@
 import { isInjured } from '../village/people/people';
 import type { VillageState } from '../village/types';
 import { rankSpot, type BattleState } from './battle';
-import { MissingData, sameCell, type TickContext } from './campaign-tick';
-import type { CampaignAttack, CampaignJourneyCommand } from './campaign-types';
+import { MissingData, sameCell, type TickContext } from './tick-context';
+import type { CampaignAttack, CampaignJourneyCommand } from './war-types';
 import type { RaidHost } from './raid-host';
 import type { Defender } from './defenders';
 import { fightStrength } from './fight-strength';

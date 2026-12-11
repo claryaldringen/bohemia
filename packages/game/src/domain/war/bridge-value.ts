@@ -1,7 +1,7 @@
 import { WOODEN_BRIDGE } from '../village/rules/rules-bridges';
 import type { Bridge, Direction8 } from '../village/types';
 import { directionBetween, type GridCell } from '../village/people/world-grid';
-import type { ReinforcementOrigin } from './campaign-types';
+import type { ReinforcementOrigin } from './war-types';
 import { nearestReachableForest } from './forest-doors';
 import { marchPath, marchPathToEdge, type MarchPath } from './march';
 import { marchCellAt, type MarchGrid, type Pos } from './march-grid';

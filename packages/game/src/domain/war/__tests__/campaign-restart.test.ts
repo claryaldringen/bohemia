@@ -8,7 +8,7 @@ import type {
   CampaignState,
   CampaignWorld,
   IntentBody,
-} from '../campaign-types';
+} from '../war-types';
 import {
   campaign,
   flat,

@@ -7,7 +7,7 @@ import { nearestTrailCell, sacredMask, traceRoute, walkAll } from '../village/tr
 import { trailStart } from '../village/trade/trail-axis';
 import { TRAIL_END_BAND_M, type TrailExit } from '../village/trade/trail-exits';
 import type { RoadPoint, VillageState } from '../village/types';
-import type { CampaignMap, TrailEntry } from './campaign-types';
+import type { CampaignMap, TrailEntry } from './war-types';
 import {
   marchCellAt,
   marchGrid,

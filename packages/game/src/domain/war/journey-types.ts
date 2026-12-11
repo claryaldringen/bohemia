@@ -27,7 +27,7 @@ import type {
   CampaignVillage,
   IntentBody,
   UnitAdoption,
-} from './campaign-types';
+} from './war-types';
 import type { HuntBeaters, HuntStart } from './hunt-beaters';
 import type { HuntFight } from './hunt-fight';
 import type { Pos } from './march-grid';

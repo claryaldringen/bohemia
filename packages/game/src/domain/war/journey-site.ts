@@ -1,6 +1,6 @@
 import type { AttackedStructureRef } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import type { TickOut } from './campaign-tick';
+import type { TickOut } from './tick-context';
 import { endAttack } from './journey-fight';
 import type {
   JourneyBreach,

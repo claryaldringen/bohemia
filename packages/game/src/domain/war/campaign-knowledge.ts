@@ -1,8 +1,8 @@
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
 import { armyEyes } from './alarm';
-import { cellKey, gridOf, type TickContext } from './campaign-tick';
-import type { CampaignState } from './campaign-types';
+import { cellKey, gridOf, type TickContext } from './tick-context';
+import type { CampaignState } from './war-types';
 import type { MarchGrid, Pos } from './march-grid';
 import {
   lookOnMap,

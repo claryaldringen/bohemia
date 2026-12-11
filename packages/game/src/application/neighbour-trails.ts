@@ -11,7 +11,7 @@ import {
   type CampaignMap,
   type SeenCell,
 } from '../domain/war';
-import { cellKey } from '../domain/war/campaign-tick';
+import { cellKey } from '../domain/war/tick-context';
 import type { AlarmOwnerPort, CampaignCells } from './campaigns';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';

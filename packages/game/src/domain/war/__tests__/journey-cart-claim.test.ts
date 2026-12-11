@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyInboxDay, type NewVillageEvent, type VillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Person, VillageState } from '../../village/types';
-import type { CampaignWorld, FightCommand, UnitAdoption } from '../campaign-types';
+import type { CampaignWorld, FightCommand, UnitAdoption } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import { journeyCarts } from '../journey-carts';
 import { cartOnly } from '../journey-cart-stand';

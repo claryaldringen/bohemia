@@ -1,6 +1,6 @@
 import type { Point } from '../village/placement/polygon';
 import { WOODEN_BRIDGE } from '../village/rules/rules-bridges';
-import { MissingData, type TickContext, type TickOut } from './campaign-tick';
+import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { endAttack, mannedGroups } from './journey-fight';
 import { atSite, menAtSite } from './journey-site';
 import type {

@@ -3,7 +3,7 @@ import type { VillageEventBody } from '../../village/core/inbox';
 import type { ChronicleEvent, VillageState } from '../../village/types';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { applyCampaignReturn, applyRaidResult } from '../raid-apply';
 import { campaign, flat, LAUNCH, SET_OUT, SUMMER, world } from './campaign-fixtures';
 

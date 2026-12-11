@@ -1,5 +1,5 @@
 import type { WorldClock } from '../calendar';
-import type { TickOut } from './campaign-tick';
+import type { TickOut } from './tick-context';
 import { newJourney, type NewJourney } from './journey';
 import { musterParty } from './journey-parties';
 import type { JourneyCommand, JourneyState } from './journey-types';

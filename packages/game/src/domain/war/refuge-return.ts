@@ -1,7 +1,7 @@
 import type { WorldClock } from '../calendar';
 import type { HerdSpecies } from '../village/types/types-livestock';
 import type { GridCell } from '../village/people/world-grid';
-import type { CampaignPlace, CampaignState } from './campaign-types';
+import type { CampaignPlace, CampaignState } from './war-types';
 import type { JourneyState } from './journey-types';
 import { returnDayAfter } from './flight';
 import { flightEtaTicks } from './refuge-choice';

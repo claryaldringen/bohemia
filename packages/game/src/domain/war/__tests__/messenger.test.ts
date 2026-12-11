@@ -16,10 +16,10 @@ import type {
   CampaignState,
   CampaignStep,
   CampaignWorld,
-} from '../campaign-types';
+} from '../war-types';
 import { MarchGridMemo } from '../march-grid';
 import { alarmTaken, catchMessengers, withoutTaken } from '../messenger';
-import { tickContext, type TickOut } from '../campaign-tick';
+import { tickContext, type TickOut } from '../tick-context';
 import { captivePrisonerKey, type RaidHost } from '../raid-host';
 import { guardPrisonerKey } from '../raid-apply';
 import { dayOfTick } from '../ticks';

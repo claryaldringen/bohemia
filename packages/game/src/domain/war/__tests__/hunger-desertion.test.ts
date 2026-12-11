@@ -18,7 +18,7 @@ import type {
   CampaignState,
   CampaignStep,
   CampaignWorld,
-} from '../campaign-types';
+} from '../war-types';
 import { MarchGridMemo } from '../march-grid';
 import { deserters } from '../desertion';
 import { WAR } from '../rules-war';

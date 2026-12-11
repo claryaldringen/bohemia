@@ -1,4 +1,4 @@
-import type { TickContext, TickOut } from './campaign-tick';
+import type { TickContext, TickOut } from './tick-context';
 import { dropEmpty, releaseCaptives } from './journey-captives';
 import { isCaptive } from './journey-homes';
 import { exitGroups } from './journey-inside';

@@ -7,7 +7,7 @@ import { DAY, bundle, sender } from '../../domain/vassalage/__tests__/shipment-f
 import { homeTravelStages } from '../../domain/village/trade/travel-stages';
 import { TRAVEL_MAP_MILLI_DAYS, travelLegDays } from '../../domain/world/travel-tempo';
 import { newJourney } from '../../domain/war';
-import type { TickOut } from '../../domain/war/campaign-tick';
+import type { TickOut } from '../../domain/war/tick-context';
 import { takeCaptives } from '../../domain/war/journey-captives';
 import { captiveSaleCoins } from '../../domain/war/captives';
 import {

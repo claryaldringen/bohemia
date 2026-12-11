@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 import { SURFACE_CODES } from '../../landscape';
 import type { NewVillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
-import type { CampaignMap, CampaignWorld } from '../campaign-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import type { JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';

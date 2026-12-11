@@ -3,7 +3,7 @@ import { applyInboxDay, type VillageEvent, type VillageEventBody } from '../../v
 import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { CampaignAlarm } from '../alarm-types';
 import { stepCampaign } from '../campaign';
-import type { CampaignState } from '../campaign-types';
+import type { CampaignState } from '../war-types';
 import { WAR } from '../rules-war';
 import { campaign, LAUNCH, LIVE, worldOf } from './campaign-fixtures';
 
