@@ -59,14 +59,19 @@ const SOURCE_NAME = { near: 'okolí', travel: 'vlastní cesta', merchants: 'kupc
 
 /** Barvy sídel podle vztahu k vybranému rodu (world-description.md – Vztah k rodu) a legenda. */
 export const RELATIONS: Readonly<
-  Record<SettlementRelation, { label: string; fill: string; text: string }>
+  Record<SettlementRelation, { label: string; fill: string; text: string; icon: string }>
 > = {
-  own: { label: 'vlastní rod', fill: '#7c3aed', text: '#4c1d95' },
-  vassal: { label: 'vazal', fill: '#0ea5e9', text: '#075985' },
-  lord: { label: 'pán', fill: '#eab308', text: '#854d0e' },
-  enemy: { label: 'nepřítel', fill: '#dc2626', text: '#7f1d1d' },
-  player: { label: 'ostatní hráči', fill: '#f472b6', text: '#9d174d' },
-  npc: { label: 'NPC', fill: '#6b7280', text: '#374151' },
+  own: { label: 'vlastní rod', fill: '#7c3aed', text: '#4c1d95', icon: '/icons/house/banner.png' },
+  vassal: { label: 'vazal', fill: '#0ea5e9', text: '#075985', icon: '/icons/house/hands.png' },
+  lord: { label: 'pán', fill: '#eab308', text: '#854d0e', icon: '/icons/house/throne.png' },
+  enemy: { label: 'nepřítel', fill: '#dc2626', text: '#7f1d1d', icon: '/icons/house/sword.png' },
+  player: {
+    label: 'ostatní hráči',
+    fill: '#f472b6',
+    text: '#9d174d',
+    icon: '/icons/newcomer/banner-free.png',
+  },
+  npc: { label: 'NPC', fill: '#6b7280', text: '#374151', icon: '/icons/house/lodge.png' },
 };
 
 /** Barva sídla bez rodu (bez zprávy) – šedá jako NPC. */

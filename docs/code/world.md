@@ -1175,7 +1175,7 @@ bez `devMode` 404; odkaz „Mapa světa“ (`target="_blank"`) je ve Vývojářs
 - `application/dev-world-map.ts` – `devWorldMap(deps, { devMode, playerId, houseId?, worldSeed,
 today })`: sídla (`relation` – vztah k vybranému rodu přes `relationsOf`: `own`, `vassal`, `lord`,
   `enemy`, jinak `player` / `npc`; bez rodu null; deps nově `vassalages` a `wars`; web barví
-  `RELATIONS` v `WorldMapSvg.tsx` a legendu kreslí `world-map/page.tsx`) (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `tollCoins`, jak ho znají
+  `RELATIONS` v `WorldMapSvg.tsx` – barva a ikona vztahu; legendu kreslí `world-map/page.tsx` bez slov – kolečko v barvě sídla s ikonou, jméno vztahu v `title`, Martin 11. 12. 2026: „Mohla by ta legenda na mapě být grafická?“) (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `tollCoins`, jak ho znají
   kupci – `caravans.knownTolls()`, plán 2026-12-05-patrols – Úloha 4), karavany
   (`caravanPointCell` + krok pohybu: `from` = `caravanPreviousCell`, null u brány a u karavany čekající
   u brodu, ta stojí na předchozí mapě; `departMilliDay` = střed pobytu na `from` = (`mapEnterBefore` +

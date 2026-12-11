@@ -106,9 +106,11 @@ test('mapa světa: bez vývojového režimu 404, s ním SVG', async ({ page }) =
     page.getByTestId('world-map').locator('line, path, polyline').first(),
   ).toBeAttached();
   // legenda barev sídel podle vztahu k rodu (world-description.md – Vztah k rodu)
-  await expect(page.getByTestId('world-map-legend')).toContainText(
-    /vlastní rod.*vazal.*pán.*nepřítel.*ostatní hráči.*NPC/s,
-  );
+  const legend = page.getByTestId('world-map-legend');
+  for (const relation of ['own', 'vassal', 'lord', 'enemy', 'player', 'npc']) {
+    await expect(legend.locator(`[data-relation="${relation}"] img`)).toBeVisible();
+  }
+  await expect(legend).not.toContainText(/\S/); // jen ikony, slova v popisku
   // řeky nesou jména (world-skeleton.md – Jména řek)
   expect(await page.getByTestId('world-map-river-name').count()).toBeGreaterThan(0);
   // reliéf – výšková barva a stínování jedním obrázkem pod ostatními vrstvami, zapnutý od začátku

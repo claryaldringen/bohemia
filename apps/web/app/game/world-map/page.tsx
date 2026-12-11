@@ -63,14 +63,17 @@ export default async function WorldMapPage({ searchParams }: Props): Promise<Rea
         (kupci); přepadení karavan, o kterých rod ví, ikonou kupců v červeném kruhu. Popisky v
         title.
       </p>
-      <ul className="mb-2 flex flex-wrap gap-3 text-sm" data-testid="world-map-legend">
-        {Object.values(RELATIONS).map((r) => (
-          <li key={r.label} className="flex items-center gap-1">
+      {/* legenda bez slov – kolečko v barvě sídla s ikonou vztahu, slovo jen v popisku (Martin
+          11. 12. 2026: „Mohla by ta legenda na mapě být grafická?“) */}
+      <ul className="mb-2 flex flex-wrap gap-2" data-testid="world-map-legend">
+        {Object.entries(RELATIONS).map(([key, r]) => (
+          <li key={key} data-relation={key} aria-label={r.label} title={r.label}>
             <span
-              className="inline-block h-3 w-3 rounded-full border border-gray-900"
-              style={{ backgroundColor: r.fill }}
-            />
-            {r.label}
+              className="flex h-9 w-9 items-center justify-center rounded-full border-2 shadow"
+              style={{ backgroundColor: r.fill, borderColor: r.text }}
+            >
+              <img src={r.icon} alt="" width={24} height={24} className="h-6 w-6" />
+            </span>
           </li>
         ))}
       </ul>
