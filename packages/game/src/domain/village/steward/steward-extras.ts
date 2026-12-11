@@ -1,4 +1,4 @@
-import { SURFACE_CODES, tileCenterWorld, type Landscape } from '../../landscape';
+import { SURFACE_CODES, browserPrecision, tileCenterWorld, type Landscape } from '../../landscape';
 import type { BuildIntent } from '../buildings/build-intent';
 import { BUILD_COSTS } from '../buildings/costs';
 import { villageCemeteries } from '../buildings/cemetery';
@@ -500,7 +500,10 @@ function vineyardsYearWork(state: VillageState): number {
 /** Svah ke slunci po políčkách krajiny (0 – nespočteno, 1 – ano, 2 – ne); výšky se nemění. */
 const sunTilesCache = new WeakMap<Landscape, Uint8Array>();
 
-/** Políčko krajiny je svah ke slunci (`vineyardGround` v mřížce krajiny – zeleně při umisťování). */
+/**
+ * Políčko krajiny je svah ke slunci (`vineyardGround` v mřížce krajiny – zeleně při umisťování;
+ * s přesností prohlížeče `browserPrecision` jako `vineyardPartsFromCells`).
+ */
 function sunTile(landscape: Landscape, tile: number): boolean {
   let marks = sunTilesCache.get(landscape);
   if (!marks) {
@@ -508,7 +511,11 @@ function sunTile(landscape: Landscape, tile: number): boolean {
     sunTilesCache.set(landscape, marks);
   }
   if (marks[tile] === 0) {
-    const ground = vineyardGround(landscape, undefined, tileCell(landscape, tile));
+    const ground = vineyardGround(
+      browserPrecision(landscape),
+      undefined,
+      tileCell(landscape, tile),
+    );
     marks[tile] = ground === 'sun' ? 1 : 2;
   }
   return marks[tile] === 1;

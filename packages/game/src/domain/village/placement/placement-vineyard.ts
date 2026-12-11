@@ -4,7 +4,7 @@ import { type OrchardSquareInput } from '../core/actions';
 import { FIELD_LIMITS } from '../rules';
 import { VINEYARD } from '../rules/rules-wine';
 import { type Position, type SquareGrid, type TileCell } from '../types';
-import { type Landscape, type ObstacleLayer, obstaclesOf } from '../../landscape';
+import { browserPrecision, type Landscape, type ObstacleLayer, obstaclesOf } from '../../landscape';
 import { NO_SPARED, sparedWarning } from '../people/sacred';
 import { M2_PER_HA, type OrchardPreview, type PlacementVillage, fail } from './placement-types';
 import { joinWarnings, takenLandWarning, takenSquareLand } from './placement-land';
@@ -87,8 +87,11 @@ export function vineyardPartsFromCells(
   const blockedCells = [...meadow.blockedCells];
   const sunCells: TileCell[] = [];
   let steep = false;
+  // svah s přesností prohlížeče (`browserPrecision` – výšky na cm): barva čtverce u kurzoru
+  // a `sunny` uložený serverem vyjdou stejně
+  const slopes = browserPrecision(landscape);
   const squares: VineyardSquareInput[] = meadow.squares.map((square) => {
-    const ground = vineyardGround(landscape, gridOrNone, square.square.cell);
+    const ground = vineyardGround(slopes, gridOrNone, square.square.cell);
     if (ground === 'steep') {
       steep = true;
       if (!blockedCells.some((c) => c.x === square.square.cell.x && c.y === square.square.cell.y)) {

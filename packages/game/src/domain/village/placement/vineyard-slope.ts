@@ -17,7 +17,8 @@ export type VineyardGround = 'sun' | 'plain' | 'steep';
  * Neprůchodný je, když kterýkoli bod mřížky sklonu ve čtverci (i natočeném, i na jeho hraně) je
  * nad `CLIMB_SLOPE` – vesničan na něj nevyleze (Martin 2. 12. 2026). Ke slunci je ze středu
  * čtverce: sklon aspoň `VINEYARD.sunSlope.minSlope` a spád nejvýš 45° od směru ke slunci
- * (`sunward ≥ slope × minCos`). Výšky krajiny se nemění – výsledek platí navždy.
+ * (`sunward ≥ slope × minCos`). Výšky krajiny se nemění – výsledek platí navždy. Volající dává
+ * krajinu s přesností prohlížeče (`browserPrecision`) – náhled i server tak rozhodnou stejně.
  */
 export function vineyardGround(
   landscape: SlopeGround,

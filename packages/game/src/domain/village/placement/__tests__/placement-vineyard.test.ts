@@ -8,6 +8,8 @@ import {
   type PlacementVillage,
 } from '../placement';
 import { VINEYARD } from '../../rules/rules-wine';
+import { transferPrecision } from '../../../landscape';
+import { vineyardGround } from '../vineyard-slope';
 import type { Position, TileCell } from '../../types';
 import { block, makeLandscape } from '../../__tests__/placement-fixtures';
 
@@ -159,5 +161,32 @@ describe('stavby přes vinici', () => {
   it('obydlí smí do vinice jako do sadu', () => {
     const check = checkDwellingPlacement(land, village, 'zemnice', at(-7.5, -7.5));
     expect(check.ok).toBe(true);
+  });
+});
+
+describe('vinice s přesností prohlížeče', () => {
+  it('server (plné výšky) i prohlížeč (výšky na cm) obarví čtverec stejně – i těsně u meze', () => {
+    let differs = 0;
+    const { minSlope } = VINEYARD.sunSlope;
+    for (let k = 0; k < 40; k++) {
+      // spád ke slunci těsně kolem `minSlope` po dvacetinách promile, výšky mimo celé cm
+      const slope = minSlope - 0.001 + k * 0.00005;
+      const l = makeLandscape({ height: (x, y) => 0.003 - ((x + y) * 15 * slope) / Math.SQRT2 });
+      const browser = transferPrecision(l);
+      for (const cells of [[cell(7, 7)], block(5, 6, 3, 2)]) {
+        const server = vineyardPartsFromCells(l, EMPTY, cells, HOME);
+        const shown = vineyardPartsFromCells(browser, EMPTY, cells, HOME);
+        expect(server.sunCells).toEqual(shown.sunCells);
+        expect(server.squares).toEqual(shown.squares);
+        expect(server.check).toEqual(shown.check);
+      }
+      // plné výšky by u některého spádu rozhodly jinak než výšky na cm – test má smysl
+      if (
+        vineyardGround(l, undefined, cell(7, 7)) !== vineyardGround(browser, undefined, cell(7, 7))
+      ) {
+        differs++;
+      }
+    }
+    expect(differs).toBeGreaterThan(0);
   });
 });
