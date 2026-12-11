@@ -761,13 +761,16 @@ test('panel úseku palisády – ochoz jen v úseku, Doplnit val u druhého úse
 }) => {
   test.setTimeout(300_000);
   const { settlementId, state, home, landscape } = await villageWithRoad(page, 'usek');
-  // hotová palisáda z návrhu kolem vsi – brány samy na obou průsečících cesty, klád dost
+  // hotová palisáda kolem vsi – brány samy na obou průsečících cesty, klád dost. Obvod je návrh
+  // pro hradbu s ochozem (odstup 8,5 m): první obydlí má od dvorce pozemek na celá políčka a pás
+  // ochozu (5,5 m) by z návrhu pro palisádu (odstup 4,5 m) zasáhl do pozemku – „Opevnění nevede
+  // přes obydlí“ (vylepšení úseku u obydlí s pozemkem bez rozšíření obvodu nejde)
   const proposal = proposeFortification(
     state,
     state.lastDay,
     landscape,
     obstaclesOf(landscape),
-    'palisade',
+    'walkway',
     { x: home[0], z: home[1] },
   );
   const started = startFortification(state, state.lastDay, landscape, obstaclesOf(landscape), {
