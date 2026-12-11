@@ -10,6 +10,7 @@ import { DIRECTION_NAMES, NEWCOMER_TEXTS } from './trade-names';
 import { fromVillage, inVillage, toVillage } from './village-name-cases';
 import { formatAnimals, formatInteger } from './village-format';
 import { ironTripWho, productList, type VillageView } from './village-view';
+import { structureDestroyedText } from './village-view-chronicle';
 import {
   CATTLE_PLAGUE_NOTICE,
   LOCUST_HATCHING_NOTICE,
@@ -529,6 +530,21 @@ const CHRONICLE_NOTICES: Partial<
   fire: (entry) =>
     entry.arson ? { kind: 'arson', tone: 'warn', text: 'Nepřítel zapálil dům' } : null,
   // kostel zapálil nepřítel (groups.md – řádky 34 a 55)
+  // dřevěnou stavbu zničil nepřítel (plán 2026-12-10-wooden-fire – Rozhodnutí 10): věta kroniky bez tečky
+  'structure-destroyed': (entry) =>
+    entry.destroyed === undefined
+      ? null
+      : {
+          kind: 'arson',
+          tone: 'warn',
+          text: structureDestroyedText({
+            day: entry.day,
+            kind: 'structure-destroyed',
+            structure: entry.destroyed,
+            id: 0,
+            ...(entry.burned ? { burned: true as const } : {}),
+          }).replace(/\.$/, ''),
+        },
   'church-burned': () => ({ kind: 'arson', tone: 'warn', text: 'Nepřítel zapálil kostel' }),
   slaughter: (entry) => ({
     kind: 'slaughter',

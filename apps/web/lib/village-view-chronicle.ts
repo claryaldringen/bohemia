@@ -2203,7 +2203,7 @@ function formatLevyAmount(amount: number): number {
 }
 
 /** Zápis „Nepřítel zničil stavbu“ (plán 2026-12-10-wooden-fire – Rozhodnutí plánu 10). */
-function structureDestroyedText(
+export function structureDestroyedText(
   event: Extract<ChronicleEvent, { kind: 'structure-destroyed' }>,
 ): string {
   switch (event.structure) {

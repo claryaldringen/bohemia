@@ -38,6 +38,7 @@ import {
   buildingAttackTarget,
   caravanAttackTarget,
   churchAttackTarget,
+  structureAttackTarget,
   churchClick,
   churchExits,
   villageAttackTarget,
@@ -721,6 +722,7 @@ export function useExpeditionOrders({
         bridgeAttackTarget(hit, bridge, force) ??
         churchAttackTarget(hit, aim, village, force) ??
         buildingAttackTarget(hit, village, force) ??
+        structureAttackTarget(hit, village, force) ??
         villageAttackTarget(hit, village, force)
       );
     };

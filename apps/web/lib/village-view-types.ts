@@ -799,6 +799,12 @@ export interface VillageView {
     cause?: BridgeLoss;
     /** Požár založil nepřítel (`fire` – útok skupiny na stavbu, groups.md 31–35). */
     arson?: true;
+    /**
+     * Stavbu zničil útok (`structure-destroyed` – plán 2026-12-10-wooden-fire, Rozhodnutí 10):
+     * druh stavby a zda vyhořela (vypálená brána).
+     */
+    destroyed?: Extract<ChronicleEvent, { kind: 'structure-destroyed' }>['structure'];
+    burned?: true;
     /** Kolik kusů kterého druhu se porazilo navíc (`emergency-slaughter` – diet.md). */
     animals?: Partial<Record<HerdSpecies, number>>;
     /** Kdo přišel od souseda a odkud (`newcomer` – trade.md, Výměna lidí). */

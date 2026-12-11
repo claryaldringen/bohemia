@@ -2517,6 +2517,14 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
 - **Ostatní větvení podle `attack.kind`** – `threatContext` (`journey-alarm.ts`) a `groupApproaching`
   (`refuge-return.ts`) berou ves stavby jako napadenou; `attackPeople` (`journey-parties.ts`) pošle
   všechny vybrané; `finishRaid` cíl stavby po boji nenechá (jako ves, ne jako dům).
+- **Web** (plán 2026-12-10-wooden-fire – Úloha 7; ovládání: web-ui.md – Útok na dřevěnou stavbu) –
+  `structureAttackTarget` (`journey-orders.ts`) z klíče pod kurzorem: `fortification-section` →
+  `{ structure: 'section', fortificationId, segment }` (první díl úseku), `fortification-gate` →
+  `gate`, `pen` → `{ structure: 'pen', id }`; `parseAttack` (`expedition-input.ts`) ověří tvar
+  (`structure` s `villageId`, nic navíc). Kronika `structure-destroyed` (`structureDestroyedText` –
+  „Nepřítel prolomil palisádu / polský plot / hradbu / bránu“, „vypálil bránu“, „zapálil ohradu“,
+  „podťal modlu / svatyni“) a upozornění vlastníka stejnou větou bez tečky (druh `arson`;
+  `VillageView.chronicle[].destroyed`, `burned`). Modla a svatyně zůstávají Útokem na ves (Úloha 10).
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

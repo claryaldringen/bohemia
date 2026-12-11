@@ -156,13 +156,10 @@ export function attackTarget(
  */
 const VILLAGE_KINDS: ReadonlySet<VillageTarget['kind']> = new Set<VillageTarget['kind']>([
   'dwelling',
-  'pen',
   'kiln',
   'grain-pit',
   'threshing-floor',
   'fortification',
-  'fortification-section',
-  'fortification-gate',
   'church',
   'cemetery',
   'pier',
@@ -226,6 +223,41 @@ export function buildingAttackTarget(
   if (hit?.kind !== 'dwelling' || !village) return null;
   if (!force && !village.atWar) return null;
   return { villageId: village.villageId, dwellingId: hit.id };
+}
+
+/**
+ * Cíl Útoku z dřevěné stavby pod kurzorem (plán 2026-12-10-wooden-fire – Rozhodnutí 1; Martin
+ * 10. 12. 2026: „Když dá hráč útok na palisádu, tak to znamená jen útok na určitý úsek“): úsek
+ * opevnění (`fortification-section` – `segment` je první díl úseku), brána (`fortification-gate`)
+ * a ohrada (`pen`) cizí vsi scény – tlačítkem Útok (`force`) kdykoli (v míru nájezd začne válku),
+ * pravým tlačítkem za války, jako Útok na dům. Člověk, spřežení, vůz a obydlí před stavbou má
+ * přednost sám (scéna je vybere dřív – `hit` je jeden cíl). Dvojklik na celé opevnění (`fortification`)
+ * a humno zůstávají Útokem na ves; modla a svatyně také (Úloha 10 plánu). Zda stavba stojí, smí se na
+ * ni a dá se k ní dojít, ověří server (`verifyStructure` – důvod u kurzoru).
+ */
+export function structureAttackTarget(
+  hit: VillageTarget | null,
+  village: { villageId: string; atWar: boolean } | null,
+  force: boolean,
+): AttackTarget | null {
+  if (!hit || !village || (!force && !village.atWar)) return null;
+  const { villageId } = village;
+  switch (hit.kind) {
+    case 'fortification-section':
+      return {
+        villageId,
+        structure: { structure: 'section', fortificationId: hit.id, segment: hit.segment },
+      };
+    case 'fortification-gate':
+      return {
+        villageId,
+        structure: { structure: 'gate', fortificationId: hit.id, segment: hit.segment },
+      };
+    case 'pen':
+      return { villageId, structure: { structure: 'pen', id: hit.id } };
+    default:
+      return null;
+  }
 }
 
 /**

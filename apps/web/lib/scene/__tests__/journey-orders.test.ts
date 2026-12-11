@@ -8,6 +8,7 @@ import {
   buildingAttackTarget,
   churchAttackTarget,
   churchClick,
+  structureAttackTarget,
   churchExits,
   EDGE_BAND_M,
   edgeDirection,
@@ -177,9 +178,17 @@ describe('villageAttackTarget (plán 2026-12-06-groups – Úloha B4b)', () => {
     expect(villageAttackTarget({ kind: 'person', id: 4 }, WAR, false)).toEqual({
       villageId: 'knezice',
     });
-    expect(villageAttackTarget({ kind: 'pen', id: 1 }, WAR, false)).toEqual({
+    expect(villageAttackTarget({ kind: 'kiln', id: 1 }, WAR, false)).toEqual({
       villageId: 'knezice',
     });
+    // dvojklik na celé opevnění zůstává Útokem na ves; úsek, brána a ohrada jsou vlastní cíle
+    expect(villageAttackTarget({ kind: 'fortification', id: 1 }, WAR, false)).toEqual({
+      villageId: 'knezice',
+    });
+    expect(villageAttackTarget({ kind: 'pen', id: 1 }, WAR, false)).toBeNull();
+    expect(
+      villageAttackTarget({ kind: 'fortification-section', id: 1, segment: 0 }, WAR, false),
+    ).toBeNull();
   });
 
   it('bez války jen tlačítkem Útok (force); zvěř, cizí jezdec, prázdno a mapa bez vsi nic', () => {
@@ -224,6 +233,46 @@ describe('buildingAttackTarget (groups.md – 31–35, řádek 58)', () => {
     expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, peace, false)).toBeNull();
     expect(buildingAttackTarget({ kind: 'bridge', id: 7 }, VILLAGE, true)).toBeNull();
     expect(buildingAttackTarget({ kind: 'dwelling', id: 3 }, null, true)).toBeNull();
+  });
+});
+
+describe('structureAttackTarget (plán 2026-12-10-wooden-fire – Úloha 7)', () => {
+  const WAR = { villageId: 'knezice', atWar: true };
+  const PEACE = { villageId: 'knezice', atWar: false };
+  const SECTION = { kind: 'fortification-section', id: 4, segment: 3 } as const;
+
+  it('úsek, brána a ohrada: tlačítkem Útok i v míru, pravým tlačítkem za války', () => {
+    const section = {
+      villageId: 'knezice',
+      structure: { structure: 'section', fortificationId: 4, segment: 3 },
+    };
+    expect(structureAttackTarget(SECTION, PEACE, true)).toEqual(section);
+    expect(structureAttackTarget(SECTION, WAR, false)).toEqual(section);
+    expect(structureAttackTarget(SECTION, PEACE, false)).toBeNull();
+    expect(
+      structureAttackTarget({ kind: 'fortification-gate', id: 4, segment: 0 }, WAR, false),
+    ).toEqual({
+      villageId: 'knezice',
+      structure: { structure: 'gate', fortificationId: 4, segment: 0 },
+    });
+    expect(structureAttackTarget({ kind: 'pen', id: 2 }, WAR, false)).toEqual({
+      villageId: 'knezice',
+      structure: { structure: 'pen', id: 2 },
+    });
+    expect(structureAttackTarget(SECTION, null, true)).toBeNull();
+  });
+
+  it('celé opevnění, humno, obydlí, člověk a modla nejsou cílem stavby', () => {
+    for (const hit of [
+      { kind: 'fortification', id: 4 },
+      { kind: 'threshing-floor', id: 1 },
+      { kind: 'dwelling', id: 3 },
+      { kind: 'person', id: 9 },
+      { kind: 'sacred', id: 1 },
+    ] as const) {
+      expect(structureAttackTarget(hit, WAR, true)).toBeNull();
+    }
+    expect(structureAttackTarget(null, WAR, true)).toBeNull();
   });
 });
 

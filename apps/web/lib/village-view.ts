@@ -200,6 +200,13 @@ export function chronicle(
       ...(event.kind === 'bridge-lost' ? { cause: event.cause } : {}),
       // požár založil nepřítel – upozornění (groups.md 31–35)
       ...(event.kind === 'fire' && event.arson ? { arson: true as const } : {}),
+      // stavbu zničil útok – upozornění vlastníka (plán 2026-12-10-wooden-fire)
+      ...(event.kind === 'structure-destroyed'
+        ? {
+            destroyed: event.structure,
+            ...(event.burned ? { burned: true as const } : {}),
+          }
+        : {}),
       ...(event.kind === 'newcomer'
         ? {
             group: event.group,

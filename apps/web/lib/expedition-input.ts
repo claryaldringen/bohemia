@@ -144,6 +144,31 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     if (way !== 'door' && way !== 'roof') return null;
     return { kind: 'attack', target: { villageId, churchId, way }, force };
   }
+  // Útok na dřevěnou stavbu (plán 2026-12-10-wooden-fire): `{ villageId, structure }` – úsek či
+  // brána s `fortificationId` a `segment`, ohrada s `id`, nic navíc
+  if ('structure' in target) {
+    const { villageId, structure } = target;
+    if (Object.keys(target).length !== 2 || typeof villageId !== 'string') return null;
+    if (villageId.length === 0 || villageId.length > 64 || !isRecord(structure)) return null;
+    const kind = structure.structure;
+    if (kind === 'section' || kind === 'gate') {
+      const { fortificationId, segment } = structure;
+      if (Object.keys(structure).length !== 3 || !id(fortificationId) || !id(segment)) return null;
+      return {
+        kind: 'attack',
+        target: { villageId, structure: { structure: kind, fortificationId, segment } },
+        force,
+      };
+    }
+    if (kind === 'pen' && Object.keys(structure).length === 2 && id(structure.id)) {
+      return {
+        kind: 'attack',
+        target: { villageId, structure: { structure: 'pen', id: structure.id } },
+        force,
+      };
+    }
+    return null;
+  }
   // Útok na stavbu (groups.md – 31–35): `{ villageId, dwellingId }` – jako most, obydlí nezáporné
   // celé číslo, nic navíc
   if ('dwellingId' in target) {

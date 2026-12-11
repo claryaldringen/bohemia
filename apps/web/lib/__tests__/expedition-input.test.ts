@@ -153,6 +153,34 @@ describe('parseExpeditionInput', () => {
     }
   });
 
+  it('Útok na dřevěnou stavbu: úsek, brána, ohrada (plán 2026-12-10-wooden-fire); jinak null', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    for (const structure of [
+      { structure: 'section', fortificationId: 4, segment: 3 },
+      { structure: 'gate', fortificationId: 4, segment: 0 },
+      { structure: 'pen', id: 2 },
+    ]) {
+      const target = { villageId: 'v7', structure };
+      expect(command({ kind: 'attack', target, force: false })).toEqual({
+        kind: 'attack',
+        target,
+        force: false,
+      });
+    }
+    for (const bad of [
+      { villageId: 'v7', structure: { structure: 'section', fortificationId: 4 } },
+      { villageId: 'v7', structure: { structure: 'section', fortificationId: -1, segment: 0 } },
+      { villageId: 'v7', structure: { structure: 'gate', fortificationId: 4, segment: 1.5 } },
+      { villageId: 'v7', structure: { structure: 'pen', id: 2, segment: 0 } },
+      { villageId: 'v7', structure: { structure: 'idol', id: 2 } },
+      { villageId: 'v7', structure: 'pen' },
+      { villageId: '', structure: { structure: 'pen', id: 2 } },
+      { villageId: 'v7', structure: { structure: 'pen', id: 2 }, dwellingId: 1 },
+    ]) {
+      expect(command({ kind: 'attack', target: bad, force: true })).toBeUndefined();
+    }
+  });
+
   it('Útok na most: ves a id mostu (bridges.md – Zničení ve válce); jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     const target = { villageId: 'v7', bridgeId: 12 };

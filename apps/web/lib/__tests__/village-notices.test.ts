@@ -833,6 +833,27 @@ describe('newNotices – porážka a spřežení (diet.md, oxen.md)', () => {
     ]);
   });
 
+  it('nepřítel zničil dřevěnou stavbu – upozornění bez tečky (plán 2026-12-10-wooden-fire)', () => {
+    const destroyed = (
+      day: number,
+      structure: NonNullable<VillageView['chronicle'][number]['destroyed']>,
+      burned?: true,
+    ): VillageView['chronicle'][number] => ({
+      ...entry(day, 'structure-destroyed', ''),
+      destroyed: structure,
+      ...(burned ? { burned } : {}),
+    });
+    const texts = (e: VillageView['chronicle'][number]): string[] =>
+      newNotices(view({ dayIndex: 1000 }), view({ dayIndex: 1010, chronicle: [e] })).map(
+        (n) => n.text,
+      );
+    expect(texts(destroyed(1009, 'palisade'))).toContain('Nepřítel prolomil palisádu');
+    expect(texts(destroyed(1009, 'gate'))).toContain('Nepřítel prolomil bránu');
+    expect(texts(destroyed(1009, 'gate', true))).toContain('Nepřítel vypálil bránu');
+    expect(texts(destroyed(1009, 'pen'))).toContain('Nepřítel zapálil ohradu');
+    expect(texts(destroyed(1009, 'fence'))).toContain('Nepřítel prolomil polský plot');
+  });
+
   it('nepřítel přesekal most – upozornění vsi, které most patřil; jiný zánik mostu ne (bridges.md)', () => {
     const lost = (
       day: number,
