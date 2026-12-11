@@ -287,6 +287,9 @@ describe('kupci a zbroj v pohledu na dvorec (markets.md – Rozhodnutí plánu 4
       { good: 'swords', price: 20, ordered: 2 },
       { good: 'mailShirts', price: 80, ordered: 0 },
       { good: 'helmets', price: 40, ordered: 0 },
+      // luky a svazky šípů (archery.md – Pravidla 6.22 a 6.23): 1,5 a 1⅓ mince, objednávka je bere stejně
+      { good: 'bows', price: 1.5, ordered: 0 },
+      { good: 'arrowBundles', price: 4 / 3, ordered: 0 },
     ]);
     expect(manor.market.merchantsArrived).toBeNull();
     // hladina trhu a poslední příjezd kupců
@@ -304,6 +307,19 @@ describe('kupci a zbroj v pohledu na dvorec (markets.md – Rozhodnutí plánu 4
     const leveled = manorView(s, DAY)!.market;
     expect(leveled.arms[0]!.price).toBe(30);
     expect(leveled.merchantsArrived).toBe(DAY - 5);
+  });
+
+  it('objednané luky a svazky šípů jsou v objednávce a luky a šípy v zásobě vsi (archery.md)', () => {
+    const s = village();
+    s.merchantStops = [STOP];
+    s.armsOrder = { bows: 2, arrowBundles: 3 };
+    s.arms = { bows: 4, arrows: 48 };
+    const { market } = manorView(s, DAY)!;
+    expect(market.arms.find((a) => a.good === 'bows')!.ordered).toBe(2);
+    expect(market.arms.find((a) => a.good === 'arrowBundles')!.ordered).toBe(3);
+    // zásoba zboží: luky kusy, svazky = 48 šípů ÷ 24
+    expect(market.stock.bows).toBe(4);
+    expect(market.stock.arrowBundles).toBe(2);
   });
 
   it('kupci přijedou dnes: den příjezdu je dnešek, ne zítřek', () => {

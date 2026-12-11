@@ -3783,3 +3783,75 @@ describe('buildVillageView – svíčky (hides-honey.md – Spotřeba vosku – 
     expect('candles' in buildVillageView(record(s), landscape, DAY)).toBe(false);
   });
 });
+
+describe('buildVillageView – luk, toulec a dílna lukaře (archery.md – Co hráč vidí)', () => {
+  /** Ves s dílnou lukaře (id 50) – lukař 90 s lukem a 16 šípy; hroty a zásoba luků a šípů. */
+  const archeryVillage = (): VillageState => {
+    const s = settled();
+    s.dwellings.push({
+      id: 50,
+      type: 'zemnice',
+      builtDay: DAY,
+      condition: 1,
+      position: { x: 40, z: 0, rotation: 0 },
+      workshop: { craft: 'bowyer', felling: null, fuelKg: 0, activity: 'training' },
+    });
+    s.people.push({
+      id: 90,
+      bornDay: DAY - 9000,
+      dwellingId: 50,
+      sex: 'male',
+      hasBow: true,
+      quiver: 16,
+      arms: { bow: 32.4, combat: 0, riding: 0 },
+    });
+    s.crafts = { charcoalKg: 0, potteryKg: 0, arrowheads: 30 };
+    s.arms = { bows: 3, arrows: 48 };
+    s.labor = { day: DAY, shares: [] };
+    return s;
+  };
+
+  it('člověk s lukem: toulec 16 z 24, mez 1 ze 4 a dovednost luku v pohledu', () => {
+    const view = buildVillageView(record(archeryVillage()), landscape, DAY);
+    const man = view.scene.labor?.persons?.find((p) => p.id === 90);
+    expect(man?.bow).toEqual({ quiver: 16, capacity: 24, minChance: 0.25 });
+    expect(man?.arms?.bow).toBe(32);
+    // lukař v dílně luk dělá a nosí – bez luku by byl `noBow`
+    expect(man?.noBow).toBeUndefined();
+  });
+
+  it('dílna lukaře: činnost výcviku, co ves chce, zásoba luků a šípů a hroty v dílně', () => {
+    const view = buildVillageView(record(archeryVillage()), landscape, DAY);
+    const workshop = view.crafts.workshops.find((w) => w.dwellingId === 50)!;
+    expect(workshop.craft).toBe('bowyer');
+    expect(workshop.activity).toBe('training');
+    expect(workshop.bowyer).toEqual({
+      wanted: expect.objectContaining({ bows: expect.any(Number), arrows: expect.any(Number) }),
+      bows: 3,
+      arrows: 48,
+      arrowheads: 30,
+    });
+    expect(view.crafts.stocks.arrowheads).toBe(30);
+  });
+
+  it('kovárna: hroty k ukování (lukař je potřebuje, v dílně jich chybí)', () => {
+    const s = archeryVillage();
+    s.crafts = { charcoalKg: 0, potteryKg: 0 };
+    // zásoba šípů prázdná – lukař potřebuje všechny šípy a hroty na ně
+    s.arms = { bows: 0, arrows: 0 };
+    s.dwellings.push({
+      id: 51,
+      type: 'zemnice',
+      builtDay: DAY,
+      condition: 1,
+      position: { x: 80, z: 0, rotation: 0 },
+      workshop: { craft: 'smith', felling: null, fuelKg: 0, activity: 'producing' },
+    });
+    s.people.push({ id: 91, bornDay: DAY - 9000, dwellingId: 51, sex: 'male' });
+    const view = buildVillageView(record(s), landscape, DAY);
+    const smith = view.crafts.workshops.find((w) => w.dwellingId === 51)!;
+    expect(smith.arrowheads).toBeGreaterThan(0);
+    // dílna lukaře hroty nekove
+    expect(view.crafts.workshops.find((w) => w.dwellingId === 50)!.arrowheads).toBeUndefined();
+  });
+});

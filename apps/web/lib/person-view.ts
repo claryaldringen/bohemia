@@ -3,6 +3,7 @@
 // člověka a panel postavy ukáže, kdo to je. Čistý modul na serveru.
 import {
   AGE,
+  archerMinChance,
   ageYears,
   canInviteLodge,
   canInviteMaster,
@@ -14,10 +15,14 @@ import {
   isChristian,
   isSlave,
   isInjured,
+  isVillageArcher,
   MASON_CRAFTS,
   villageManorId,
   recruitOf,
   onExpedition,
+  personHasBow,
+  personQuiver,
+  WAR,
   type Craft,
   type MasonCraft,
   type Person,
@@ -54,6 +59,32 @@ export interface ArmsView {
   bow: number;
   combat: number;
   riding: number;
+}
+
+/**
+ * Luk a toulec člověka (archery.md – Co hráč vidí): šípy v toulci, kolik jich toulec pojme a mez
+ * střelce – nejnižší šance, se kterou ještě vystřelí (¼ = „trefí-li aspoň 1 ze 4“); s prázdným
+ * toulcem `null` (nestřílí).
+ */
+export interface BowView {
+  quiver: number;
+  capacity: number;
+  minChance: number | null;
+}
+
+/** Luk a toulec člověka `p` (`Person.hasBow`, `quiver` – chybí plný toulec). */
+export function bowView(p: Person): BowView {
+  return quiverView(personQuiver(p));
+}
+
+/** Toulec s `quiver` šípy: objem a mez střelce (člen výpravy nese šípy sám – `JourneyMember.quiver`). */
+export function quiverView(quiver: number): BowView {
+  const min = archerMinChance(quiver);
+  return {
+    quiver,
+    capacity: WAR.archery.quiver,
+    minChance: Number.isFinite(min) ? min : null,
+  };
 }
 
 /**
@@ -120,6 +151,13 @@ export interface ScenePerson {
    */
   sick?: true;
   arms?: ArmsView;
+  /** Má luk (`Person.hasBow`): šípy v toulci, objem a mez střelce (archery.md); bez luku chybí. */
+  bow?: BowView;
+  /**
+   * Měl by luk mít (muž rodu nebo muž dílny lukaře od 14 let – `isVillageArcher`), ale nemá:
+   * panel ukáže zašedlý luk „Nemá luk“; ostatní lidé bez údaje.
+   */
+  noBow?: true;
   horse?: true;
   /** Smí ho hráč povýšit do šlechtického stavu (vassalage.md): muž od 16 let mimo rod vojvody. */
   ennobleable?: true;
@@ -185,6 +223,12 @@ export function scenePersons(
   const arms = new Map(
     state.people.flatMap((p) => (p.arms ? [[p.id, armsView(p.arms)] as const] : [])),
   );
+  const bows = new Map(
+    state.people.flatMap((p) => (personHasBow(p) ? [[p.id, bowView(p)] as const] : [])),
+  );
+  const noBows = new Set(
+    state.people.flatMap((p) => (!personHasBow(p) && isVillageArcher(state, p, day) ? [p.id] : [])),
+  );
   const ennobleable = new Set(
     state.people.flatMap((p) => (ennobleBlock(p, day) === null ? [p.id] : [])),
   );
@@ -216,6 +260,8 @@ export function scenePersons(
       ...(injured.has(p.id) ? { injured: true as const } : {}),
       ...(sick.has(p.id) ? { sick: true as const } : {}),
       ...(arms.has(p.id) ? { arms: arms.get(p.id)! } : {}),
+      ...(bows.has(p.id) ? { bow: bows.get(p.id)! } : {}),
+      ...(noBows.has(p.id) ? { noBow: true as const } : {}),
       ...(riders.has(p.id) ? { horse: true as const } : {}),
       ...(ennobleable.has(p.id) ? { ennobleable: true as const } : {}),
       ...(christians.has(p.id) ? { christian: true as const } : {}),

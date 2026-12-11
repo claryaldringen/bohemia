@@ -1,9 +1,9 @@
 'use client';
 
 import { useRef, useState, type ReactElement } from 'react';
-import { dateOfDayIndex, type ArmsGood } from '@bohemia/game';
+import { dateOfDayIndex } from '@bohemia/game';
 import { formatDayMonth } from '@/lib/game-date';
-import type { VillageManor } from '@/lib/manor-view';
+import type { ArmsOrderGood, VillageManor } from '@/lib/manor-view';
 import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import { formatCoinPrice } from '@/lib/village-format';
 import { useRightDenied } from './rights';
@@ -43,16 +43,16 @@ export function ArmsOrder({
   onOrder,
 }: {
   market: Pick<VillageManor['market'], 'arms' | 'merchantsDay' | 'day'>;
-  onOrder: (good: ArmsGood, amount: number) => Promise<string | null>;
+  onOrder: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
 }): ReactElement | null {
   const denied = useRightDenied('trade');
-  const [clicked, setClicked] = useState<Partial<Record<ArmsGood, number>>>({});
+  const [clicked, setClicked] = useState<Partial<Record<ArmsOrderGood, number>>>({});
   const [error, setError] = useState<string | null>(null);
   // pořadí poslední změny každého zboží – odpověď na starší změnu nic nepřepíše
-  const changes = useRef(new Map<ArmsGood, number>());
+  const changes = useRef(new Map<ArmsOrderGood, number>());
   if (market.arms.length === 0) return null;
 
-  const change = (good: ArmsGood, amount: number): void => {
+  const change = (good: ArmsOrderGood, amount: number): void => {
     const order = (changes.current.get(good) ?? 0) + 1;
     changes.current.set(good, order);
     setError(null);

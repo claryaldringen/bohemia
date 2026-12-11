@@ -1438,3 +1438,24 @@ describe('divoká zvěř (wildlife.md – Co hráč vidí)', () => {
     expect(newNotices(same, same)).toEqual([]);
   });
 });
+
+describe('lukař bez hrotů (archery.md – Lukař)', () => {
+  it('dílna lukaře s činností no-heads – řádek „Lukař čeká na hroty“', () => {
+    const workshop = {
+      dwellingId: 9,
+      craft: 'bowyer' as const,
+      activity: 'no-heads' as const,
+      occupants: 2,
+      laborPerDay: 0.9,
+      outputPerDayKg: 0,
+      kilns: [],
+      toPlant: 0,
+      skill: { share: 1, years: 5, apprentices: [] },
+      carpenter: null,
+    };
+    const crafts = { ...view().crafts, present: true, workshops: [workshop] };
+    expect(villageNotices(view({ crafts }))).toEqual([
+      { kind: 'bowyer-no-heads', tone: 'warn', text: 'Lukař čeká na hroty' },
+    ]);
+  });
+});

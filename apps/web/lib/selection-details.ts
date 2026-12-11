@@ -62,7 +62,9 @@ import type {
 import { TREE_GROWTH_YEARS } from './orchard-look';
 import {
   personPortrait,
+  quiverView,
   type ArmsView,
+  type BowView,
   type DwellingResident,
   type LodgeView,
   type PersonPortraitIcon,
@@ -260,6 +262,12 @@ type SelectionKinds =
        * hloučků vybraných lidí venku s obilím na voze (kg, zaokrouhleno).
        */
       carts: { id: number; kind: CartKind; foodKg: number | null; unhitched: boolean }[];
+      /**
+       * Střelci mezi vybranými (archery.md – Co hráč vidí): kolik jich nese luk a součet jejich šípů
+       * v toulcích – doma z toulce člověka, ve výpravě z toulce člena skupiny; bez střelců chybí.
+       */
+      archers?: number;
+      arrows?: number;
       /**
        * Zajatci vybraní s lidmi (`people.captives`) – počet těch, kdo ve skupinách výpravy ještě
        * jsou (pouta s číslem); chybí – žádní.
@@ -710,6 +718,10 @@ type SelectionKinds =
       lodge?: LodgeView | null;
       /** Dovednosti, když se člověk cvičil (lord.md – Dovednosti); jinak null. */
       arms?: ArmsView | null;
+      /** Luk a toulec (archery.md – Co hráč vidí): šípy, objem a mez střelce; bez luku chybí. */
+      bow?: BowView | null;
+      /** Střelec, který nemá luk (panel ukáže zašedlý luk „Nemá luk“). */
+      noBow?: boolean;
       /** Má koně (jezdec – horses.md). */
       horse?: boolean;
       /**
@@ -1591,6 +1603,7 @@ function personDetails(
   if (!person) return null;
   // člověk ve skupině výpravy (lord-control.md – Co hráč vidí): „je na cestě“ / „čeká (2 dny)“ / „vrací se domů“
   const party = parties.find((p) => p.people.some((m) => m.personId === id)) ?? null;
+  const memberBow = party?.people.find((m) => m.personId === id && m.bow);
   const figure = state?.id === id ? state : null;
   const herding = figure?.job?.kind === 'herd';
   const home = scene.dwellings.find((d) => d.id === person.home) ?? null;
@@ -1613,6 +1626,9 @@ function personDetails(
     homeIcon: home ? (home.craft ? CRAFT_LOOKS[home.craft].icon : home.type) : null,
     herd: herding ? (figure?.herd ?? null) : null,
     arms: person.arms ?? null,
+    // ve výpravě má toulec člen skupiny (ves ho po dobu pryč nemění)
+    bow: memberBow ? quiverView(memberBow.quiver ?? 0) : (person.bow ?? null),
+    noBow: person.noBow === true,
     ennobleable: person.ennobleable === true,
     christian: person.christian === true,
     slave: person.slave === true,
@@ -1890,6 +1906,8 @@ function peopleDetails(
   const states: ExpeditionPersonState[] = [];
   let strength = 0;
   let foodDays: number | null = null;
+  let archers = 0;
+  let arrows = 0;
   for (const id of ids) {
     const person = persons.find((p) => p.id === id);
     const days = parties.find((p) => p.people.some((m) => m.personId === id))?.foodDays;
@@ -1898,6 +1916,16 @@ function peopleDetails(
       people.push({ id, portrait: personPortrait(person), role: ROLE_NAMES[person.role] });
     const member = parties.flatMap((p) => p.people).find((m) => m.personId === id);
     strength += member ? member.strength : (person?.expedition?.strength ?? 0);
+    // toulec drží výprava (člen), doma člověk – ves ho po dobu pryč nemění
+    const quiver = member
+      ? member.bow
+        ? (member.quiver ?? 0)
+        : null
+      : (person?.bow?.quiver ?? null);
+    if (quiver !== null) {
+      archers += 1;
+      arrows += quiver;
+    }
     const state = expeditionPersonState(person, id, parties, homeCell);
     if (state) states.push(state);
   }
@@ -1911,6 +1939,7 @@ function peopleDetails(
     people,
     strength,
     foodDays,
+    ...(archers > 0 ? { archers, arrows } : {}),
     carts,
     ...captives,
     states: [...states, ...held],

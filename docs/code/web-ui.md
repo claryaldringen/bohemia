@@ -1812,6 +1812,36 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
   Kupci z dálkové karavany mají ve zprávě o vsi (`MarketArrivalNote.buysFood`) ikonu `food` „Kupují
   jídlo na cestu“ (`MarketPanel.tsx`). Testy: `MarketPanel.test.tsx`.
 
+## Luk, toulec a dílna lukaře v pohledu (archery.md – Co hráč vidí; plán luku – Úloha 12)
+
+Jen data pohledu na serveru; ikony, panely a rozcestník Řemesla (Úloha 13) je zatím nečtou.
+
+- **Člověk** (`lib/person-view.ts`, `ScenePerson`): `bow` = `BowView` { `quiver` (šípy v toulci), `capacity`
+  (`WAR.archery.quiver` = 24), `minChance` (mez střelce `archerMinChance` – 16 šípů = ¼, „trefí-li aspoň 1 ze 4“;
+  prázdný toulec `null`, nestřílí) } jen s lukem (`personHasBow`); `noBow: true` = měl by luk mít
+  (`isVillageArcher` – muž rodu nebo muž dílny lukaře od 14 let), ale nemá (zašedlý luk „Nemá luk“). Dovednost
+  luku (`Lukostřelba 32 / 100`) je dál `arms.bow`. `quiverView(šípy)` počítá totéž pro člena výpravy.
+- **Výběr** (`lib/selection-details.ts`): `person` nese `bow` / `noBow` (ve výpravě `bow` z toulce člena
+  skupiny, ne z vsi – ta ho po dobu pryč nemění); výběr víc lidí (`people`) `archers` a `arrows` = počet střelců
+  a součet jejich šípů (doma z toulce člověka, ve výpravě z člena); bez střelců chybí.
+- **Výprava** (`application/expedition-view.ts`): `PartyView.people[].bow` (`true`) a `quiver` (`memberHasBow`,
+  `memberQuiver` – plný toulec 24) jen s lukem. Jezdec luk nese, ale nestřílí.
+- **Boj ve scéně** (`domain/war/scene-view.ts`, `view.ts`): `WarSceneFighter.bow` a `CampaignViewForeign.bow` =
+  `canShoot` (pěší s lukem a aspoň 1 šípem – jezdec ani prázdný toulec střelec není); `WarSceneFighter.quiver`
+  jen u vlastní strany (cizí toulec scéna neví).
+- **Dílna lukaře** (`lib/village-view-crafts.ts`, `VillageWorkshop`): `activity` (`training` – výcvik,
+  `no-heads` – čeká na hroty), `bowyer` { `wanted` (kolik luků a šípů ves ještě chce), `bows`, `arrows` (zásoba
+  vsi), `arrowheads` (hroty v dílně) }, výkon a učedníci jako u ostatních dílen (`skill`). **Kovárna:**
+  `VillageWorkshop.arrowheads` = hroty, které lukař potřebuje a má je kovář ukovat (`arrowheadsWanted`); bez
+  nich chybí. Zásoba hrotů je v `crafts.stocks.arrowheads`.
+- **Upozornění** (`lib/village-notices.ts`): `bowyer-no-heads` „Lukař čeká na hroty“ (`WORKSHOP_STOP_NOTICES`,
+  podmínka `activity === 'no-heads'` jako ostatní dílny bez vstupu; do kroniky ho zapisuje `notice-chronicle.ts`).
+- **Dvorec a Trh** (`lib/manor-view.ts`): `market.arms` jde přes `ARMS_ORDER_GOODS` (zbroj, `bows`, `arrowBundles`;
+  typ `ArmsOrderGood`), zásoba luků a svazků je ve `market.stock`. Návrh Clauda: komponenty objednávky
+  (`ArmsOrder`, `MarketPanel`) berou zatím jen širší typ zboží; ikony luku a svazku jsou Úloha 13.
+- **Testy**: `person-view.test.ts`, `selection-details.test.ts`, `manor-view.test.ts`, `village-notices.test.ts`,
+  `village-view.test.ts` (blok „luk, toulec a dílna lukaře“), `expedition-view.test.ts`, `scene-view.test.ts`.
+
 ## Rozkaz „Probít se“ (zrušeno)
 
 Zrušeno (fortifications.md – Rozkaz hráče „Probít se“ – zrušen; Martin 8. 12. 2026: „Ano, tlačítko

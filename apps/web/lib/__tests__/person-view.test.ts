@@ -158,3 +158,36 @@ describe('scenePersons – otroci (markets.md – Pravidla 7)', () => {
     expect(of(3).slave).toBeUndefined();
   });
 });
+
+describe('scenePersons – luk a toulec (archery.md – Co hráč vidí)', () => {
+  const people: Person[] = [
+    // muž rodu s lukem a 16 šípy z 24
+    { id: 1, bornDay: born(30), dwellingId: 10, sex: 'male', line: true, hasBow: true, quiver: 16 },
+    // muž rodu bez luku – střelec, který luk nemá
+    { id: 2, bornDay: born(28), dwellingId: 10, sex: 'male', line: true },
+    // rolník – luk nemá a mít nemá
+    { id: 3, bornDay: born(30), dwellingId: 11, sex: 'male' },
+    // plný toulec (`quiver` chybí) a prázdný toulec
+    { id: 4, bornDay: born(25), dwellingId: 10, sex: 'male', line: true, hasBow: true },
+    { id: 5, bornDay: born(26), dwellingId: 10, sex: 'male', line: true, hasBow: true, quiver: 0 },
+  ];
+  const list = scenePersons(
+    { people, dwellings: [dwelling(10), dwelling(11)], manorId: 10, constructions: [] },
+    DAY,
+  );
+  const by = (id: number) => list.find((p) => p.id === id)!;
+
+  it('s lukem: šípy v toulci, objem toulce a mez střelce (16 z 24 – vystřelí od 1 ze 4)', () => {
+    expect(by(1).bow).toEqual({ quiver: 16, capacity: 24, minChance: 0.25 });
+    expect(by(4).bow).toEqual({ quiver: 24, capacity: 24, minChance: 1 / 6 });
+    expect(by(1).noBow).toBeUndefined();
+  });
+
+  it('prázdný toulec nemá mez (nestřílí); střelec bez luku je `noBow`, rolník nic', () => {
+    expect(by(5).bow).toEqual({ quiver: 0, capacity: 24, minChance: null });
+    expect(by(2).bow).toBeUndefined();
+    expect(by(2).noBow).toBe(true);
+    expect(by(3).bow).toBeUndefined();
+    expect(by(3).noBow).toBeUndefined();
+  });
+});

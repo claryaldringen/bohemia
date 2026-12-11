@@ -71,6 +71,7 @@ import {
   bloomKg,
   ironBarsKg,
   smithBellows,
+  arrowheadsWanted,
   type WorkshopActivity,
   type CraftProduct,
   type OrderGood,
@@ -407,6 +408,8 @@ export function craftsView(state: VillageState, summary: VillageSummary): Villag
     carts.length > 0;
   const boatCount = villageBoats(state).length;
   const boatWanted = boatsWanted(state);
+  // hroty, které lukař potřebuje a v dílně jich chybí – kovář je kove (archery.md – Hroty)
+  const arrowheads = arrowheadsWanted(state, state.lastDay);
   return {
     present: present || boatCount > 0,
     stocks,
@@ -457,6 +460,8 @@ export function craftsView(state: VillageState, summary: VillageSummary): Villag
           }
         : {}),
       ...(w.gold ? { gold: w.gold } : {}),
+      ...(w.bowyer ? { bowyer: w.bowyer } : {}),
+      ...(w.craft === 'smith' && arrowheads > 0 ? { arrowheads } : {}),
       ...(w.clay
         ? {
             clay: {

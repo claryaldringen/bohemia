@@ -1,5 +1,6 @@
 import type { ComponentProps, RefObject } from 'react';
-import type { ArmsGood, Direction8, MarketOrder } from '@bohemia/game';
+import type { Direction8, MarketOrder } from '@bohemia/game';
+import type { ArmsOrderGood } from '@/lib/manor-view';
 import {
   abandonFieldParts,
   abandonStructure,
@@ -97,7 +98,7 @@ export interface VillageCommands {
    * Objedná zbroj u cizích kupců (markets.md – Rozhodnutí plánu 4, bod 15): kolik kusů má ves koupit,
    * 0 = nic; důvod odepření vrátí česky, panel ho ukáže u sekce zbroje.
    */
-  orderArms: (good: ArmsGood, amount: number) => Promise<string | null>;
+  orderArms: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   /** Nabídka otroků na trhu vlastní vsi (počet, 0 = nic); vrací důvod odmítnutí, nebo null. */
   offerSlaves: (count: number) => Promise<string | null>;
   /** Obsluhy panelu výběru. */
@@ -323,7 +324,7 @@ export function villageCommands({
       : Promise.resolve(null);
   };
 
-  const orderArms = (good: ArmsGood, amount: number): Promise<string | null> => {
+  const orderArms = (good: ArmsOrderGood, amount: number): Promise<string | null> => {
     const villageId = viewRef.current?.id;
     return villageId
       ? runAction(() => orderArmsAction({ villageId, good, amount })).then(reported)

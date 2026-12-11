@@ -395,6 +395,16 @@ export interface VillageWorkshop {
    * { výhoda, kov (g), násobek }, mincovna { zlato (g) }; bez údaje dílna jiného řemesla.
    */
   gold?: NonNullable<VillageSummary['crafts']['workshops'][number]['gold']>;
+  /**
+   * Lukař (archery.md – Lukař, Co hráč vidí): co ves ještě chce (luky a šípy), luky a šípy v zásobě
+   * vsi a hroty v dílně; bez údaje dílna jiného řemesla.
+   */
+  bowyer?: NonNullable<VillageSummary['crafts']['workshops'][number]['bowyer']>;
+  /**
+   * Kovář (archery.md – Hroty): kolik hrotů lukař ještě potřebuje a kovář je má ukovat (kusy,
+   * `arrowheadsWanted`); bez údaje (nic nechybí) nebo dílna jiného řemesla.
+   */
+  arrowheads?: number;
 }
 
 /** Čluny vsi pro lištu a panel tesaře (boats.md – Monoxyly). */

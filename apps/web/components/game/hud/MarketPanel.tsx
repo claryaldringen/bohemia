@@ -7,7 +7,6 @@ import {
   COIN_GOOD,
   MARKET,
   TRADE_GOODS,
-  type ArmsGood,
   type Craft,
   type MarketOrder,
   type MarketPrices,
@@ -17,7 +16,7 @@ import {
   type TradePeople,
 } from '@bohemia/game';
 import { formatDayMonth, formatGameDate } from '@/lib/game-date';
-import type { VillageManor } from '@/lib/manor-view';
+import type { ArmsOrderGood, VillageManor } from '@/lib/manor-view';
 import { marketPreview, type MarketTripPhase } from '@/lib/market-view';
 import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import {
@@ -419,7 +418,7 @@ export function MarketPanel({
   market: VillageManor['market'];
   onSend: (targetVillageId: string, order: MarketOrder) => Promise<string | null>;
   onPeople: (people: TradePeople) => Promise<MarketPeopleAnswer>;
-  onOrderArms: (good: ArmsGood, amount: number) => Promise<string | null>;
+  onOrderArms: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   onOfferSlaves: (count: number) => Promise<string | null>;
   onClose: () => void;
 }): ReactElement {

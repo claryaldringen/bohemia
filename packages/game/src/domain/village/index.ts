@@ -57,6 +57,8 @@ export * from './people/manor';
 export * from './people/lord';
 export { churchCoverage, type ChurchCoverage } from './people/church-life';
 export * from './people/arms-caps';
+export { isVillageArcher } from './people/archers';
+export { arrowheadsWanted } from './crafts/arrowheads';
 export * from './fields/abandon-parts';
 export * from './buildings/cancel-construction';
 export * from './fortification/state/fortifications';

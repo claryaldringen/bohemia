@@ -2,7 +2,7 @@
 // dvorcem a vylepšení vsi, která odtud jdou – zemské stezky do 8 směrů. S okolím ves neobchoduje
 // (markets.md – Pravidla 1). Čistý modul – data ze stavu vsi.
 import {
-  ARMS_GOODS,
+  ARMS_ORDER_GOODS,
   coinPriceOf,
   huntDenied,
   isChristian,
@@ -21,6 +21,7 @@ import {
   tradeHomeCarts,
   TRADE_GOODS,
   villageGoodStock,
+  type ArcheryGood,
   type ArmsGood,
   type MarketTripCheck,
   type TradeGoods,
@@ -37,6 +38,9 @@ import {
 import { ROLE_NAMES } from './person-roles';
 import { huntView, type HuntView } from './wildlife-view';
 import { marketTripViews, type MarketTripView } from './market-view';
+
+/** Zboží objednávky u kupců: zbroj, luky a svazky šípů (`ARMS_ORDER_GOODS`). */
+export type ArmsOrderGood = ArmsGood | ArcheryGood;
 
 /**
  * Obyvatel dvorce (lord.md – Co hráč vidí): portrét, role a věk; muži rodiny od 7 let (cvičí) nesou
@@ -118,10 +122,11 @@ export interface VillageManor {
     /** Násobek šperkaře (`JEWELLER.factor`) k popiskům; je s `jewelleryG`. */
     jewelleryFactor?: number;
     /**
-     * Zbroj k objednání u kupců (Rozhodnutí plánu 4, bod 15) – cena dne v mincích a objednaný počet,
-     * v pořadí `ARMS_GOODS`; jen u vsi se zastávkou kupců, jinak prázdné.
+     * Zbroj, luky a svazky šípů k objednání u kupců (Rozhodnutí plánu 4, bod 15; archery.md – Pravidla
+     * 6.23) – cena dne v mincích a objednaný počet, v pořadí `ARMS_ORDER_GOODS`; jen u vsi se
+     * zastávkou kupců, jinak prázdné.
      */
-    arms: { good: ArmsGood; price: number; ordered: number }[];
+    arms: { good: ArmsOrderGood; price: number; ordered: number }[];
     /** Den posledního příjezdu kupců (z `market.arrivals`); null = zatím žádný. */
     merchantsArrived: number | null;
     /**
@@ -147,7 +152,7 @@ function merchantsField(
     merchantsDay: visitDay,
     arms:
       stops.length > 0
-        ? ARMS_GOODS.map((good) => ({
+        ? ARMS_ORDER_GOODS.map((good) => ({
             good,
             price: coinPriceOf(state.market?.prices, level, good),
             ordered: state.armsOrder?.[good] ?? 0,

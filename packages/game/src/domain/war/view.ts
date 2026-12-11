@@ -13,6 +13,7 @@ import type {
 } from './campaign-types';
 import type { MarchGrid, Pos } from './march-grid';
 import type { SeenCell } from './seen';
+import { canShoot } from './arrows';
 import { inSight } from './sight';
 
 // Pohled hráče na tažení (war.md – Mlha války, Velení; plán 2026-11-03 – Úloha 6.14): vlastní muži
@@ -231,7 +232,7 @@ export function campaignView(state: CampaignState, input: CampaignViewInput): Ca
       id: f.id,
       line: f.line,
       mounted: f.mounted,
-      bow: f.bow,
+      bow: canShoot(f),
       state: f.state,
       pos: { ...f.pos },
     });

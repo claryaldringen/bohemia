@@ -18,7 +18,11 @@ const FULL = WAR.archery.quiver;
  * Střelec vsi (archery.md – Pravidla 6.16): muž rodu od 14 let, nebo muž domácnosti dílny lukaře,
  * který dělá řemeslo (`craftHands`), od 14 let. Ostatní vesničané luk nemají, ani když ho ves má.
  */
-export function isVillageArcher(state: VillageState, person: Person, day: number): boolean {
+export function isVillageArcher(
+  state: Pick<VillageState, 'dwellings' | 'people'>,
+  person: Person,
+  day: number,
+): boolean {
   if (isLineMan(person) && ageYears(person.bornDay, day) >= AGE.adult) return true;
   return isBowyerHand(state, person, day);
 }

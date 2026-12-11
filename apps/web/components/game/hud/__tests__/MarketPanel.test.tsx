@@ -2,14 +2,8 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  dayIndexOf,
-  type ArmsGood,
-  type MarketOrder,
-  type MarketVillage,
-  type TradePeople,
-} from '@bohemia/game';
-import type { VillageManor } from '@/lib/manor-view';
+import { dayIndexOf, type MarketOrder, type MarketVillage, type TradePeople } from '@bohemia/game';
+import type { ArmsOrderGood, VillageManor } from '@/lib/manor-view';
 import type { VillageRightsView } from '@/lib/village-view-types';
 import { MarketPanel } from '../MarketPanel';
 import { RightsProvider } from '../rights';
@@ -58,7 +52,7 @@ interface MountProps {
   market?: VillageManor['market'];
   onSend?: (id: string, order: MarketOrder) => Promise<string | null>;
   onPeople?: (people: TradePeople) => Promise<MarketPeopleAnswer>;
-  onOrderArms?: (good: ArmsGood, amount: number) => Promise<string | null>;
+  onOrderArms?: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   onOfferSlaves?: (count: number) => Promise<string | null>;
   rights?: VillageRightsView | null;
 }
@@ -592,7 +586,7 @@ describe('ceny s hladinou a kupci ve zprávě (plán 4)', () => {
 
 describe('zbroj od kupců ve vlastní vsi (plán 4 – Rozhodnutí 15)', () => {
   const arms = (
-    ordered: Partial<Record<ArmsGood, number>> = {},
+    ordered: Partial<Record<ArmsOrderGood, number>> = {},
   ): VillageManor['market']['arms'] => [
     { good: 'swords', price: 20, ordered: ordered.swords ?? 0 },
     { good: 'mailShirts', price: 80, ordered: ordered.mailShirts ?? 0 },
@@ -600,26 +594,28 @@ describe('zbroj od kupců ve vlastní vsi (plán 4 – Rozhodnutí 15)', () => {
   ];
   const merchantsDay = dayIndexOf({ year: 500, month: 8, day: 12 });
   const atTrail = (
-    ordered: Partial<Record<ArmsGood, number>> = {},
+    ordered: Partial<Record<ArmsOrderGood, number>> = {},
     over: Partial<VillageManor['market']> = {},
   ): VillageManor['market'] => market({ merchantsDay, arms: arms(ordered), ...over });
-  const item = (host: HTMLElement, good: ArmsGood): HTMLElement =>
+  const item = (host: HTMLElement, good: ArmsOrderGood): HTMLElement =>
     byId(host, `market-arms-${good}`)!;
-  const count = (host: HTMLElement, good: ArmsGood): string =>
+  const count = (host: HTMLElement, good: ArmsOrderGood): string =>
     byId(host, `market-arms-${good}-count`)!.textContent;
-  const plus = (host: HTMLElement, good: ArmsGood): HTMLButtonElement =>
+  const plus = (host: HTMLElement, good: ArmsOrderGood): HTMLButtonElement =>
     byId(host, `market-arms-${good}-plus`) as HTMLButtonElement;
-  const minus = (host: HTMLElement, good: ArmsGood): HTMLButtonElement =>
+  const minus = (host: HTMLElement, good: ArmsOrderGood): HTMLButtonElement =>
     byId(host, `market-arms-${good}-minus`) as HTMLButtonElement;
 
   /** Odpovědi serveru, které test splní sám. */
   function answers(): {
-    onOrderArms: ReturnType<typeof vi.fn<(good: ArmsGood, n: number) => Promise<string | null>>>;
+    onOrderArms: ReturnType<
+      typeof vi.fn<(good: ArmsOrderGood, n: number) => Promise<string | null>>
+    >;
     resolve: (index: number, reason: string | null) => Promise<void>;
   } {
     const pending: ((reason: string | null) => void)[] = [];
     return {
-      onOrderArms: vi.fn<(good: ArmsGood, n: number) => Promise<string | null>>(
+      onOrderArms: vi.fn<(good: ArmsOrderGood, n: number) => Promise<string | null>>(
         () => new Promise((r) => pending.push(r)),
       ),
       resolve: async (index, reason) => {
@@ -643,7 +639,7 @@ describe('zbroj od kupců ve vlastní vsi (plán 4 – Rozhodnutí 15)', () => {
     expect(swords.querySelector('img[src="/icons/resources/coin.png"]')).not.toBeNull();
     expect(swords.textContent).toContain('20');
     expect(count(host, 'swords')).toBe('2');
-    const tooltip = (good: ArmsGood): string | null | undefined =>
+    const tooltip = (good: ArmsOrderGood): string | null | undefined =>
       item(host, good).querySelector('[role="tooltip"]')?.textContent;
     expect(tooltip('swords')).toBe('Meče – ves je koupí od kupců za své mince');
     expect(tooltip('mailShirts')).toBe('Kroužkové košile – ves je koupí od kupců za své mince');

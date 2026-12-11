@@ -39,6 +39,7 @@ import { cellKey } from '../domain/war/campaign-tick';
 import { headsIn, herdOf } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { arrowsAt } from '../domain/war/journey-arrows';
+import { memberHasBow, memberQuiver } from '../domain/war/journey-quiver';
 import { buildingBurnAt } from '../domain/war/journey-burn';
 import { churchWorkAt, type ChurchAttackWork } from '../domain/war/journey-church';
 import { plunderingAt } from '../domain/war/journey-plunder';
@@ -175,6 +176,12 @@ export interface PartyView {
     strength: number;
     female: boolean;
     child: boolean;
+    /**
+     * Nese luk (archery.md – Pravidla 1) a kolik šípů má v toulci (`JourneyMember.quiver`; plný toulec
+     * 24); bez luku obojí chybí. Jezdec luk nese, ale nestřílí (Martin 10. 12. 2026).
+     */
+    bow?: true;
+    quiver?: number;
   }[];
   /**
    * Zajatci skupiny (groups.md, řádky 39–40; Úloha 6 plánu 2026-12-08-captives-forest-herds –
@@ -777,6 +784,7 @@ function personView(m: JourneyMember, day: number): PartyView['people'][number] 
     female: m.female === true,
     // bez dne narození (starší bod) je to vojvoda nebo družina – dospělí
     child: m.bornDay !== undefined && ageGroupOf(m.bornDay, day) === 'child',
+    ...(memberHasBow(m) ? { bow: true as const, quiver: memberQuiver(m) } : {}),
   };
 }
 

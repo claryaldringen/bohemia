@@ -33,6 +33,7 @@ import type { BattleLadder } from './ladders';
 import type { MarchGrid, Pos } from './march-grid';
 import { WAR } from './rules-war';
 import type { SeenCell } from './seen';
+import { canShoot, quiverOf } from './arrows';
 import { inSight } from './sight';
 
 // Válka ve scéně jedné mapy (war.md – Ve scéně; scene.md – Vojsko, boj a mlha války): co z tažení
@@ -69,6 +70,8 @@ export type WarSceneFighter = Pick<
 > & {
   /** Zdraví 0–100 – jen vlastní strana. */
   health?: number;
+  /** Šípy v toulci střelce (`WarSceneFighter.bow`) – jen vlastní strana; cizí toulec scéna neví. */
+  quiver?: number;
 };
 
 /** Rozdělaný průlom pro scénu (bez cílů a dalších údajů boje). */
@@ -522,9 +525,11 @@ function battleView(
       side: f.side,
       group: f.group,
       line: f.line,
-      bow: f.bow,
+      // střelec = pěší s lukem a aspoň jedním šípem (archery.md – Pravidla 4; `canShoot`)
+      bow: canShoot(f),
       mounted: f.mounted,
       ...(own ? { health: f.health } : {}),
+      ...(own && canShoot(f) ? { quiver: quiverOf(f) } : {}),
       ...(f.hits ? { hits: f.hits } : {}),
       pos: { x: f.pos.x, z: f.pos.z },
       // domov cizího muže se neprozradí – raněný sedí, kde je

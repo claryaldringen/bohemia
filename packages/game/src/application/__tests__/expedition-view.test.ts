@@ -102,6 +102,22 @@ describe('expeditionViewsFor', () => {
     ]);
   });
 
+  it('člen výpravy s lukem nese toulec; bez luku a s plným toulcem se pole nezapisují (archery.md)', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [
+      person(1, { hasBow: true, quiver: 16 }),
+      person(2, { hasBow: true }),
+      person(3, { hasBow: false }),
+    ]);
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    const by = (id: number) => view!.parties[0]!.people.find((p) => p.personId === id)!;
+    expect(by(1)).toMatchObject({ bow: true, quiver: 16 });
+    expect(by(2)).toMatchObject({ bow: true, quiver: 24 });
+    expect(by(3).bow).toBeUndefined();
+    expect(by(3).quiver).toBeUndefined();
+  });
+
   it('jezdec na koni má sílu na koni; pěšky základní; dítě a žena příznaky', async () => {
     const journeys = new InMemoryJourneys();
     const state = expedition('j1', 'lhota', [

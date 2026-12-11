@@ -65,6 +65,8 @@ export type NoticeKind =
   | 'no-wood'
   /** Tesař (wagons.md): nemá klády ani co kácet, vyrobil vůz, vůz dosloužil. */
   | 'carpenter-no-wood'
+  /** Lukař nemá hroty na šípy (archery.md – Hroty). */
+  | 'bowyer-no-heads'
   | 'cart-made'
   | 'cart-worn-out'
   /** Tesař vydlabal monoxyl, monoxyl dosloužil (boats.md). */
@@ -182,6 +184,7 @@ export const WORKSHOP_STOP_NOTICES = {
   'no-clay': 'Hrnčíř nemá hlínu',
   'no-wood': 'Dílna nemá co kácet',
   'carpenter-no-wood': 'Tesař nemá klády',
+  'bowyer-no-heads': 'Lukař čeká na hroty',
 } as const;
 
 /** Text upozornění dílny, která stojí bez vstupu (`WORKSHOP_STOP_NOTICES`); jinak null. */
@@ -198,6 +201,8 @@ export function workshopStopNotice(workshop: {
       return WORKSHOP_STOP_NOTICES[
         workshop.craft === 'carpenter' ? 'carpenter-no-wood' : 'no-wood'
       ];
+    case 'no-heads':
+      return WORKSHOP_STOP_NOTICES['bowyer-no-heads'];
     default:
       return null;
   }
@@ -304,6 +309,14 @@ export function villageNotices(view: VillageView): VillageNotice[] {
       kind: 'carpenter-no-wood',
       tone: 'warn',
       text: WORKSHOP_STOP_NOTICES['carpenter-no-wood'],
+    });
+  }
+  // lukař bez hrotů na šípy (archery.md – Hroty) – luky dělá dál, šípy čekají
+  if (view.crafts.workshops.some((w) => w.activity === 'no-heads')) {
+    notices.push({
+      kind: 'bowyer-no-heads',
+      tone: 'warn',
+      text: WORKSHOP_STOP_NOTICES['bowyer-no-heads'],
     });
   }
   // rodina, která smí odejít, nemá kam (dřív „Domácnost je plná“ – od 19. 10. 2026 smí ženatý pár

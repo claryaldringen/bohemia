@@ -1,7 +1,8 @@
 'use client';
 
 import type { ReactElement, RefObject } from 'react';
-import { dateOfDayIndex, type ArmsGood, type MarketOrder } from '@bohemia/game';
+import { dateOfDayIndex, type MarketOrder } from '@bohemia/game';
+import type { ArmsOrderGood } from '@/lib/manor-view';
 import {
   announceWarPassage,
   answerComplaintAction,
@@ -98,7 +99,7 @@ export function VillagePanels({
   /** Pošle výpravu na trh; vrátí důvod odmítnutí, nebo null. */
   onSendMarket: (targetVillageId: string, order: MarketOrder) => Promise<string | null>;
   /** Objedná zbroj u cizích kupců (počet kusů, 0 = nic); vrátí důvod odmítnutí, nebo null. */
-  onOrderArms: (good: ArmsGood, amount: number) => Promise<string | null>;
+  onOrderArms: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   onOfferSlaves: (count: number) => Promise<string | null>;
 }): ReactElement {
   const { negotiate, refresh: refreshHouse, refreshEscheats } = house;

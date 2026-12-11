@@ -508,3 +508,38 @@ describe('warSceneView – seesAll (vojvoda doma)', () => {
     expect(warSceneView(s, defend(s, { seesAll: true }))!.march).toBeNull();
   });
 });
+
+describe('warSceneView – luk se šípem (archery.md – Pravidla 4 a 5)', () => {
+  const attack = (s: CampaignState): WarSceneInput => ({
+    cell: s.target.cell,
+    side: 'attack',
+    grid: GRID,
+    eyes: [{ x: 0, z: 0 }],
+    forts: [],
+    seesAll: true,
+  });
+  const fighters = (s: CampaignState): Map<string, { bow: boolean; quiver?: number }> =>
+    new Map(warSceneView(s, attack(s))!.battle!.fighters.map((f) => [f.id, f]));
+
+  it('střelec je jen pěší s lukem a aspoň jedním šípem; jezdec a prázdný toulec bez luku', () => {
+    const s = raiding([
+      defender(101, { x: 20, z: 0 }, { bow: true, quiver: 7 }),
+      defender(102, { x: 25, z: 0 }, { bow: true, quiver: 0 }),
+    ]);
+    const base = s.battle!;
+    // útočníci: pěšák s 5 šípy, jezdec s lukem (nestřílí), pěšák s prázdným toulcem
+    for (const f of base.fighters) {
+      if (f.id === 'a:0') Object.assign(f, { bow: true, quiver: 5, mounted: false });
+      if (f.id === 'a:1') Object.assign(f, { bow: true, quiver: 24, mounted: true });
+    }
+    const out = fighters(s);
+    // vlastní strana nese počet šípů, jezdec nestřílí a bez šípů není střelec
+    expect(out.get('a:0')).toMatchObject({ bow: true, quiver: 5 });
+    expect(out.get('a:1')?.bow).toBe(false);
+    expect(out.get('a:1')?.quiver).toBeUndefined();
+    expect(out.get('d:102')?.bow).toBe(false);
+    // cizí střelec je vidět, kolik šípů má, ale scéna to neví
+    expect(out.get('d:101')?.bow).toBe(true);
+    expect(out.get('d:101')?.quiver).toBeUndefined();
+  });
+});

@@ -1334,3 +1334,93 @@ describe('selectionDetails – vinice', () => {
     expect(vineyardSquareName({ planting: null, year: 3 })).toBe('Vinice');
   });
 });
+
+describe('selectionDetails – šípy vybraných střelců (archery.md – Co hráč vidí)', () => {
+  it('součet šípů střelců: doma z toulce osoby, ve výpravě z toulce člena; bez luku nic', () => {
+    const withPeople = {
+      ...scene,
+      labor: {
+        persons: [
+          {
+            id: 5,
+            age: 30,
+            sex: 'male',
+            home: 1,
+            role: 'villager',
+            bow: { quiver: 16, capacity: 24, minChance: 0.25 },
+          },
+          {
+            id: 6,
+            age: 30,
+            sex: 'male',
+            home: 1,
+            role: 'villager',
+            bow: { quiver: 24, capacity: 24, minChance: 1 / 6 },
+          },
+          { id: 7, age: 30, sex: 'male', home: 1, role: 'villager', noBow: true },
+          {
+            id: 8,
+            age: 30,
+            sex: 'male',
+            home: 1,
+            role: 'villager',
+            bow: { quiver: 24, capacity: 24, minChance: 1 / 6 },
+          },
+        ],
+      },
+    } as unknown as SceneVillage;
+    const parties = [
+      {
+        id: 1,
+        phase: 'out',
+        controllable: true,
+        leaderId: 8,
+        waitDaysLeft: null,
+        horseWork: null,
+        groups: [{ id: 0, cell: { x: 2, y: 2 }, pos: { x: 0, z: 0 }, goal: null, arrived: true }],
+        people: [
+          {
+            personId: 8,
+            group: 0,
+            lord: false,
+            rider: false,
+            mounted: false,
+            horse: null,
+            horseId: null,
+            wounded: false,
+            strength: 2,
+            female: false,
+            child: false,
+            bow: true,
+            quiver: 10,
+          },
+        ],
+      },
+    ] as unknown as Parameters<typeof selectionDetails>[5];
+    const details = selectionDetails(
+      view,
+      withPeople,
+      { kind: 'people', ids: [5, 6, 7, 8] },
+      null,
+      null,
+      parties,
+      [],
+      { x: 1, y: 1 },
+    );
+    if (details?.kind !== 'people') throw new Error('people');
+    // 16 + 24 doma, 10 ve výpravě (toulec člena, ne osoby ve vsi); 7 bez luku
+    expect(details.arrows).toBe(50);
+    expect(details.archers).toBe(3);
+  });
+
+  it('bez střelců žádné šípy; jeden střelec – ukáže se i jeho počet', () => {
+    const none = {
+      ...scene,
+      labor: { persons: [{ id: 5, age: 30, sex: 'male', home: 1, role: 'villager' }] },
+    } as unknown as SceneVillage;
+    const details = selectionDetails(view, none, { kind: 'people', ids: [5] });
+    if (details?.kind !== 'people') throw new Error('people');
+    expect(details.arrows).toBeUndefined();
+    expect(details.archers).toBeUndefined();
+  });
+});
