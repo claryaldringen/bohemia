@@ -3,7 +3,7 @@
  * mince a zbroj (markets.md – Rozhodnutí plánu 4, bod 12).
  */
 import { type ReactElement } from 'react';
-import { ARMS_GOODS, COIN_GOOD, type CandlesSummary, type WaresView } from '@bohemia/game';
+import { ARMS_ORDER_GOODS, COIN_GOOD, type CandlesSummary, type WaresView } from '@bohemia/game';
 import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import { formatFactor, formatGrams, formatInteger } from '@/lib/village-format';
 import { FaithCross } from '../BaptizeButton';
@@ -98,7 +98,7 @@ export function WaresStock({
       name: `Šperky – zlato a mince za ${jewelleryFactor === undefined ? '' : formatFactor(jewelleryFactor)}násobek, ještě pro ${formatGrams(jewelleryG)} g`,
     },
     { id: COIN_GOOD, count: coins, text: formatInteger(coins), ...goodLook(COIN_GOOD) },
-    ...ARMS_GOODS.map((good) => ({
+    ...ARMS_ORDER_GOODS.map((good) => ({
       id: good,
       count: arms[good] ?? 0,
       text: formatInteger(arms[good] ?? 0),

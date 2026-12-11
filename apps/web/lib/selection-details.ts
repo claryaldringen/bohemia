@@ -171,6 +171,10 @@ export interface SelectionWorkshop {
   clay?: NonNullable<VillageView['crafts']['workshops'][number]['clay']>;
   /** Dílny zlata (rýžovník, šperkař, mincovna – gold.md). */
   gold?: NonNullable<VillageView['crafts']['workshops'][number]['gold']>;
+  /** Lukař (archery.md – Lukař): co ves chce, luky a šípy v zásobě a hroty v dílně; jinak chybí. */
+  bowyer?: NonNullable<VillageView['crafts']['workshops'][number]['bowyer']>;
+  /** Kovář (archery.md – Hroty): kolik hrotů ještě ukovat pro lukaře (kusy); jinak chybí. */
+  arrowheads?: number;
 }
 
 /**
@@ -2134,6 +2138,8 @@ function workshopDetails(view: VillageView, dwellingId: number): SelectionWorksh
     ...(workshop.iron ? { iron: { ...workshop.iron, coverage: view.crafts.coverage.tools } } : {}),
     ...(workshop.clay ? { clay: workshop.clay } : {}),
     ...(workshop.gold ? { gold: workshop.gold } : {}),
+    ...(workshop.bowyer ? { bowyer: workshop.bowyer } : {}),
+    ...(workshop.arrowheads !== undefined ? { arrowheads: workshop.arrowheads } : {}),
     carpenter: carpenter
       ? {
           carts: view.crafts.carts,

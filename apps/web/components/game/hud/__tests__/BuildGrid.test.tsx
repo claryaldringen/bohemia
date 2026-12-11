@@ -281,12 +281,12 @@ describe('BuildGrid – rozcestník Řemesla a druhy dílny (workshops.md)', () 
     const html = render(null);
     const shown = labels(html);
     expect(shown).toContain('Řemesla');
-    for (const craft of ['Hrnčíř', 'Kovář', 'Uhlíř', 'Tesař', 'Rýžovník', 'Šperkař']) {
+    for (const craft of ['Hrnčíř', 'Kovář', 'Uhlíř', 'Tesař', 'Rýžovník', 'Šperkař', 'Lukař']) {
       expect(shown).not.toContain(craft);
     }
     expect(shown).not.toContain('Kovář – Vypletená');
     expect(html).toContain('/icons/build/kovar.png');
-    expect(button(html, 'Řemesla')).toContain('aria-keyshortcuts="F / G / H / T / 3 / 4 / 5"');
+    expect(button(html, 'Řemesla')).toContain('aria-keyshortcuts="F / G / H / T / 3 / 4 / 5 / 0"');
   });
 
   it('otevřené Řemesla: Řemesla (zpět) a nabízená řemesla s vlastní zkratkou', () => {
@@ -300,8 +300,11 @@ describe('BuildGrid – rozcestník Řemesla a druhy dílny (workshops.md)', () 
       'Tesař',
       'Rýžovník',
       'Šperkař',
+      'Lukař',
     ]);
     expect(button(html, 'Kovář')).toContain('aria-keyshortcuts="G"');
+    expect(button(html, 'Lukař')).toContain('aria-keyshortcuts="0"');
+    expect(html).toContain('/icons/build/lukar.png');
     expect(button(html, 'Šperkař')).toContain('aria-keyshortcuts="4"');
   });
 

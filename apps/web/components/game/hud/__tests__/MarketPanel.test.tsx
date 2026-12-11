@@ -591,6 +591,8 @@ describe('zbroj od kupců ve vlastní vsi (plán 4 – Rozhodnutí 15)', () => {
     { good: 'swords', price: 20, ordered: ordered.swords ?? 0 },
     { good: 'mailShirts', price: 80, ordered: ordered.mailShirts ?? 0 },
     { good: 'helmets', price: 42, ordered: ordered.helmets ?? 0 },
+    { good: 'bows', price: 1.5, ordered: ordered.bows ?? 0 },
+    { good: 'arrowBundles', price: 1.33, ordered: ordered.arrowBundles ?? 0 },
   ];
   const merchantsDay = dayIndexOf({ year: 500, month: 8, day: 12 });
   const atTrail = (
@@ -651,6 +653,22 @@ describe('zbroj od kupců ve vlastní vsi (plán 4 – Rozhodnutí 15)', () => {
     expect(date.querySelector('img[src="/icons/resources/date.png"]')).not.toBeNull();
     expect(date.textContent).toContain('12. 8.');
     expect(date.querySelector('[role="tooltip"]')!.textContent).toBe('Kupci přijedou 12. 8.');
+  });
+
+  it('luky a svazky šípů mají vlastní ikony, cenu dne a objednaný počet (archery.md – Pravidla 6.23)', async () => {
+    const host = await mount({ market: atTrail({ bows: 2, arrowBundles: 3 }) });
+    expect(
+      item(host, 'bows').querySelector('img[src="/icons/resources/luk-vec.png"]'),
+    ).not.toBeNull();
+    expect(
+      item(host, 'arrowBundles').querySelector('img[src="/icons/resources/sipy.png"]'),
+    ).not.toBeNull();
+    expect(count(host, 'bows')).toBe('2');
+    expect(count(host, 'arrowBundles')).toBe('3');
+    const tooltip = (good: ArmsOrderGood): string | null | undefined =>
+      item(host, good).querySelector('[role="tooltip"]')?.textContent;
+    expect(tooltip('bows')).toBe('Luky – ves je koupí od kupců za své mince');
+    expect(tooltip('arrowBundles')).toBe('Svazky šípů – ves je koupí od kupců za své mince');
   });
 
   it('přijíždějí-li dnes, popisek říká, že jsou ve vsi; bez příjezdu do konce světa datum chybí', async () => {

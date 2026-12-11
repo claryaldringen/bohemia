@@ -562,6 +562,24 @@ export const DEV_PANELS: readonly {
     },
   },
   {
+    // archery.md – lukař s lukem a toulcem (16 z 24 šípů, mez 1 ze 4) a dovedností luku
+    key: 'postava-lukar',
+    label: 'Postava – lukař s toulcem',
+    details: {
+      kind: 'person',
+      id: 402,
+      portrait: 'man',
+      role: 'Lukař',
+      activity: 'cvičí luk',
+      age: 31,
+      home: 5,
+      homeIcon: 'lukar',
+      herd: null,
+      arms: { bow: 32, combat: 0, riding: 0 },
+      bow: { quiver: 16, capacity: 24, minChance: 0.25 },
+    },
+  },
+  {
     // pasáček u stáda ovcí (diet.md – Pasáci)
     key: 'postava-pasacek',
     label: 'Postava – pasáček',
@@ -823,6 +841,27 @@ export const DEV_PANELS: readonly {
           woodworkCoverage: 0.8,
           iron: null,
         },
+      },
+    }),
+  },
+  {
+    // archery.md – lukař: výcvik, luky a šípy vsi, hroty v dílně
+    key: 'lukar',
+    label: 'Lukař',
+    details: dwelling({
+      workshop: {
+        craft: 'bowyer',
+        activity: 'training',
+        laborPerDay: 1.2,
+        outputPerDayKg: 0,
+        stockKg: 0,
+        coverage: null,
+        kiln: null,
+        kilns: [],
+        toPlant: 0,
+        skill: { share: 0.8, years: 3, apprentices: [] },
+        carpenter: null,
+        bowyer: { wanted: { bows: 2, arrows: 48 }, bows: 3, arrows: 48, arrowheads: 30 },
       },
     }),
   },

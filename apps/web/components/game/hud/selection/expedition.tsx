@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { CART_NAMES, type ExpeditionCommand, type HerdSpecies } from '@bohemia/game';
 import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
 import { HERD_LABELS, type HerdCounts, type SelectionDetails } from '@/lib/selection-details';
-import { formatInteger } from '@/lib/village-format';
+import { formatInteger, plural } from '@/lib/village-format';
 import type { VillageTarget } from '@/lib/scene/village-picking';
 import { ExpeditionButtons } from '../ExpeditionButtons';
 import { Tooltip } from '../Tooltip';
@@ -63,6 +63,24 @@ export function GroupBody({
             </span>
           </span>
         </Tooltip>
+        {details.archers !== undefined && (
+          <Tooltip
+            content={`Šípy střelců: ${formatInteger(details.arrows ?? 0)} (${details.archers} ${plural(details.archers, 'střelec', 'střelci', 'střelců')})`}
+          >
+            <span className="flex items-center gap-1" tabIndex={0}>
+              <img
+                src="/icons/resources/toulec.png"
+                alt=""
+                width={20}
+                height={20}
+                {...((details.arrows ?? 0) === 0 ? { className: 'opacity-45 grayscale' } : {})}
+              />
+              <span data-testid="selection-people-arrows">
+                {formatInteger(details.arrows ?? 0)}
+              </span>
+            </span>
+          </Tooltip>
+        )}
         {details.captives !== undefined && (
           <Tooltip content="Zajatci">
             <span className="flex items-center gap-1" tabIndex={0}>

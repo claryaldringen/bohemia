@@ -3,7 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { VillageTarget } from '@/lib/scene/village-picking';
 import { HERD_LABELS, type SelectionDetails } from '@/lib/selection-details';
 import { formatDecimal, formatInteger, formatPercent, plural } from '@/lib/village-format';
-import type { ArmsView } from '@/lib/person-view';
+import type { ArmsView, BowView } from '@/lib/person-view';
 import type { MasonCraft, MasonryCircle } from '@bohemia/game';
 import { CartGoal } from '@/lib/draft-activity';
 import { BaptizeButton, FaithCross } from '../BaptizeButton';
@@ -93,6 +93,40 @@ function PersonArms({
           {arms[s.key]}
         </Stat>
       ))}
+    </>
+  );
+}
+
+/**
+ * Luk a toulec střelce (archery.md – Co hráč vidí): ikona luku a toulec s počtem šípů – prázdný
+ * toulec zašedne; střelec bez luku má zašedlý luk „Nemá luk“. Mez střelce (nejnižší šance, se kterou
+ * ještě vystřelí) je v popisku jako „aspoň 1 ze 4“.
+ */
+function PersonBow({ bow, noBow }: { bow: BowView | null; noBow: boolean }): ReactElement | null {
+  if (bow === null) {
+    return noBow ? (
+      <Stat icon="luk-vec" name="Nemá luk" testId="selection-person-no-bow" dim>
+        {''}
+      </Stat>
+    ) : null;
+  }
+  const chance =
+    bow.minChance === null
+      ? 'Bez šípů nestřílí.'
+      : `Vystřelí, trefí-li aspoň 1 ze ${formatInteger(Math.round(1 / bow.minChance))}.`;
+  return (
+    <>
+      <Stat icon="luk-vec" name="Luk" testId="selection-person-bow">
+        {''}
+      </Stat>
+      <Stat
+        icon="toulec"
+        name={`Šípy: ${bow.quiver} z ${bow.capacity}. ${chance}`}
+        testId="selection-person-quiver"
+        dim={bow.quiver === 0}
+      >
+        {bow.quiver}
+      </Stat>
     </>
   );
 }
@@ -212,6 +246,7 @@ export function PersonBody({
         {details.mason && <MasonBadge craft={details.mason} circle={details.lodgeCircle ?? null} />}
         {details.priest && <PriestBadge />}
         {details.arms && <PersonArms arms={details.arms} horse={details.horse === true} />}
+        <PersonBow bow={details.bow ?? null} noBow={details.noBow === true} />
         {details.mount && <PersonMount mount={details.mount} />}
         {home !== null && details.homeIcon && (
           <Tooltip content="Dům" placement="above">

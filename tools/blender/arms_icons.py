@@ -1,6 +1,8 @@
 """Ikony dovedností vojvodovy rodiny (docs/design/lord.md – Co hráč vidí): luk, štít s mečem
-a podkova (jízda). Nakreslené v Pillow (ne v Blenderu), vlastní dílo – CC0. Výstup 64 × 64 PNG
-do `apps/web/public/icons/resources/` (luk.png, boj.png, jizda.png).
+a podkova (jízda) a věci lukostřelce (docs/design/archery.md – Co hráč vidí): toulec, luk jako
+věc, svazek šípů a šípový hrot. Nakreslené v Pillow (ne v Blenderu), vlastní dílo – CC0.
+Výstup 64 × 64 PNG do `apps/web/public/icons/resources/` (luk.png, boj.png, jizda.png, toulec.png,
+luk-vec.png, sipy.png, hrot.png).
 
 Spuštění z kořene repa: python3 tools/blender/arms_icons.py
 """
@@ -89,7 +91,81 @@ def shoe():
     return img
 
 
+def arrow(d, x0, y0, x1, y1, fletch=True):
+    """Šíp od opeření (x0, y0) k hrotu (x1, y1): dřík, ocelový hrot a červené opeření."""
+    ang = math.atan2(y1 - y0, x1 - x0)
+    ux, uy = math.cos(ang), math.sin(ang)
+    vx, vy = -uy, ux
+    d.line([p(x0, y0), p(x1 - ux * 3, y1 - uy * 3)], fill=WOOD_DARK, width=2 * S)
+    tip = (x1 + ux * 3, y1 + uy * 3)
+    base = (x1 - ux * 3, y1 - uy * 3)
+    d.polygon([p(*tip), p(base[0] + vx * 2.6, base[1] + vy * 2.6),
+               p(base[0] - vx * 2.6, base[1] - vy * 2.6)], fill=STEEL, outline=STEEL_DARK)
+    if fletch:
+        for k in (0.0, 3.2):
+            bx, by = x0 + ux * k, y0 + uy * k
+            d.polygon([p(bx, by), p(bx + ux * 5 + vx * 3.4, by + uy * 5 + vy * 3.4),
+                       p(bx + ux * 6, by + uy * 6)], fill=RED)
+            d.polygon([p(bx, by), p(bx + ux * 5 - vx * 3.4, by + uy * 5 - vy * 3.4),
+                       p(bx + ux * 6, by + uy * 6)], fill=RED)
+
+
+def quiver():
+    """Toulec: kožený válec šikmo, popruh a svazek opeřených šípů nahoře."""
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    for i, (x, h) in enumerate([(22, 0), (30, -3), (38, 1)]):
+        d.line([p(x + 6, 24), p(x - 2 + h, 6 + h)], fill=WOOD_DARK, width=2 * S)
+        d.polygon([p(x - 5 + h, 3 + h), p(x + 1 + h, 3 + h), p(x - 2 + h, 11 + h)], fill=RED)
+    body = [p(18, 22), p(46, 22), p(42, 58), p(22, 58)]
+    d.polygon(body, fill=(124, 78, 38, 255), outline=WOOD_DARK)
+    d.rectangle([p(17, 20), p(47, 26)], fill=WOOD_DARK)
+    d.rectangle([p(20, 38), p(44, 41)], fill=WOOD_DARK)
+    d.line([p(26, 28), p(25, 56)], fill=(166, 112, 58, 255), width=2 * S)
+    d.ellipse([p(29, 45), p(35, 51)], fill=GOLD)
+    return img
+
+
+def bow_thing():
+    """Luk jako věc: oblouk z jednoho kusu dřeva s napnutou tětivou, bez šípu."""
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    box = [p(-4, 4), p(44, 60)]
+    d.arc(box, 270, 90, fill=WOOD_DARK, width=7 * S)
+    d.arc(box, 270, 90, fill=WOOD, width=4 * S)
+    d.line([p(20, 4), p(20, 60)], fill=LINE, width=S)
+    d.rectangle([p(38, 28), p(46, 36)], fill=RED)
+    return img
+
+
+def arrows_bundle():
+    """Svazek šípů: tři šípy vějířem převázané provazem."""
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    arrow(d, 10, 56, 44, 12)
+    arrow(d, 20, 58, 52, 22)
+    arrow(d, 6, 46, 36, 6)
+    d.line([p(16, 44), p(30, 52)], fill=LINE, width=3 * S)
+    d.line([p(15, 40), p(28, 48)], fill=LINE, width=2 * S)
+    return img
+
+
+def arrowhead():
+    """Hrot: ocelový list šípu s tulejí a krátkým dříkem."""
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    d.line([p(8, 56), p(26, 38)], fill=WOOD_DARK, width=4 * S)
+    d.polygon([p(30, 40), p(22, 34), p(26, 36)], fill=STEEL_DARK)
+    d.polygon([p(54, 8), p(24, 30), p(34, 42), p(40, 28)], fill=STEEL, outline=STEEL_DARK)
+    d.line([p(54, 8), p(30, 36)], fill=STEEL_DARK, width=S)
+    return img
+
+
 if __name__ == "__main__":
     finish(bow(), "luk.png")
     finish(combat(), "boj.png")
     finish(shoe(), "jizda.png")
+    finish(quiver(), "toulec.png")
+    finish(bow_thing(), "luk-vec.png")
+    finish(arrows_bundle(), "sipy.png")
+    finish(arrowhead(), "hrot.png")

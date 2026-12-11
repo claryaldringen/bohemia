@@ -113,6 +113,19 @@ describe('ikony zboží obchodu', () => {
     }
   });
 
+  it('luky a svazky šípů mají vlastní ikony s řádkem v LICENSES.md jako vlastní kresba CC0 (plán luku)', () => {
+    expect(TRADE_GOOD_NAMES.bows.icon).toBe('luk-vec');
+    expect(TRADE_GOOD_NAMES.arrowBundles.icon).toBe('sipy');
+    for (const icon of ['luk-vec', 'sipy', 'toulec', 'hrot']) {
+      const png = readFileSync(join(iconsDir, 'resources', `${icon}.png`));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], icon).toEqual([64, 64]);
+      expect(licenses, icon).toMatch(new RegExp(`\`resources/${icon}\\.png\`[^\\n]*CC0`));
+    }
+    for (const variant of ['', '-vypleteny', '-srub']) {
+      expect(existsSync(join(iconsDir, 'build', `lukar${variant}.png`)), variant).toBe(true);
+    }
+  });
+
   it('ikona otroka 64 × 64 a v LICENSES.md jako render modelu 0 A.D. pod CC BY-SA 3.0 (plán 5)', () => {
     const png = readFileSync(join(iconsDir, 'resources', 'slave.png'));
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([64, 64]);

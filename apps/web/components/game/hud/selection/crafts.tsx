@@ -152,9 +152,9 @@ export function activityLook(workshop: SelectionWorkshop): {
       value: formatDecimal(workshop.iron?.barsKg ?? 0, 1),
     },
     'no-charcoal': { icon: 'charcoal', name: 'Čeká na uhlí – zatím pomáhá vsi', value: '0' },
-    // lukař (archery.md – Lukař, bod 8 a 11); ikony luku a hrotů přibudou v plánu luku – Úloha 13
-    'no-heads': { icon: 'iron-bars', name: 'Čeká na hroty – zatím pomáhá vsi', value: '0' },
-    training: { icon: 'labor', name: 'Cvičí luk', value: '–' },
+    // lukař (archery.md – Lukař, bod 8 a 11)
+    'no-heads': { icon: 'hrot', name: 'Čeká na hroty – zatím pomáhá vsi', value: '0' },
+    training: { icon: 'luk', name: 'Cvičí luk', value: '–' },
     // plán 6: rýžovník nemá náplav, šperkař a mincíř zlato
     'no-placer': {
       icon: 'gold',
@@ -408,6 +408,56 @@ export const KILN_STAGE_NAMES: Record<SelectionWorkshop['kilns'][number]['stage'
 };
 
 /**
+ * Lukař v panelu dílny (archery.md – Lukař, Co hráč vidí): luky a šípy v zásobě vsi (v popisku, kolik
+ * jich ves ještě chce) a hroty v dílně – červeně, když chybí a ves chce šípy.
+ */
+export function BowyerStats({
+  bowyer,
+}: {
+  bowyer: NonNullable<SelectionWorkshop['bowyer']>;
+}): ReactElement {
+  const noHeads = bowyer.arrowheads === 0 && bowyer.wanted.arrows > 0;
+  return (
+    <>
+      <Stat
+        icon="luk-vec"
+        name={
+          bowyer.wanted.bows > 0
+            ? `Luky vsi v zásobě – ves chce ještě ${formatInteger(bowyer.wanted.bows)}`
+            : 'Luky vsi v zásobě – ves jich má dost'
+        }
+        testId="selection-workshop-bows"
+      >
+        {formatInteger(bowyer.bows)}
+      </Stat>
+      <Stat
+        icon="sipy"
+        name={
+          bowyer.wanted.arrows > 0
+            ? `Šípy vsi v zásobě – ves chce ještě ${formatInteger(bowyer.wanted.arrows)}`
+            : 'Šípy vsi v zásobě – ves jich má dost'
+        }
+        testId="selection-workshop-arrows"
+      >
+        {formatInteger(bowyer.arrows)}
+      </Stat>
+      <Stat
+        icon="hrot"
+        name={
+          noHeads
+            ? 'Hroty v dílně (kusy) – došly, lukař čeká na kováře'
+            : 'Hroty v dílně na šípy (kusy)'
+        }
+        testId="selection-workshop-arrowheads"
+        alert={noHeads}
+      >
+        {formatInteger(bowyer.arrowheads)}
+      </Stat>
+    </>
+  );
+}
+
+/**
  * Dílna v panelu výběru: co dělá, práce za den, zásoba výrobku (a pokrytí potřeby vsi); uhlíř i jeho
  * milíře – tlačítka je vyberou (`onSelectTarget`).
  */
@@ -479,6 +529,16 @@ export function WorkshopRow({
       {workshop.ore && <SmithOreStats ore={workshop.ore} />}
       {workshop.clay && <PotterClayStats clay={workshop.clay} />}
       {workshop.gold && <GoldWorkshopStats gold={workshop.gold} />}
+      {workshop.bowyer && <BowyerStats bowyer={workshop.bowyer} />}
+      {workshop.arrowheads !== undefined && workshop.arrowheads > 0 && (
+        <Stat
+          icon="hrot"
+          name="Hroty, které má kovář ukovat pro lukaře (kusy)"
+          testId="selection-workshop-smith-arrowheads"
+        >
+          {formatInteger(workshop.arrowheads)}
+        </Stat>
+      )}
       {workshop.craft === 'burner' && workshop.toPlant > 0 && workshop.activity !== 'planting' && (
         <Stat
           icon="labor"

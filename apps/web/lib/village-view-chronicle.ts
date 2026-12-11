@@ -94,8 +94,8 @@ export const CRAFT_LOOKS: Record<
   panner: { icon: 'ryzovnik' },
   jeweller: { icon: 'sperkar' },
   minter: { icon: 'mincovna' },
-  // archery.md – Lukař: luky a šípy jsou ve vsi (`arms`), ne v `CraftStocks`; ikona luku přibude v Úloze 13
-  bowyer: { icon: 'tesar' },
+  // archery.md – Lukař: luky a šípy jsou ve vsi (`arms`), ne v `CraftStocks`
+  bowyer: { icon: 'lukar' },
 };
 
 /** Názvy obydlí v 1. a 4. pádě. */

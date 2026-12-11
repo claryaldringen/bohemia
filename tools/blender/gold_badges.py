@@ -4,7 +4,8 @@ Dílny zlata mají modely dnešních dílen (plán 6 – Rozhodnutí 11): rýžo
 kováře. Ikona dílny = ikona základní dílny (každá varianta zvlášť – samostatná dílna, u vypleteného
 domu a u srubu) a v pravém dolním rohu kulatý odznak se zlatým okrajem: rýžovník – dřevěná pánev
 s vodou a zlatými zrnky, šperkař – prsten (`resources/jewellery.png`), mincovna – denár
-(`resources/coin.png`) s razidlem.
+(`resources/coin.png`) s razidlem; lukař (archery.md) – dílna tesaře s odznakem luku
+(`resources/luk-vec.png`).
 
 Z kořene repa (Python 3 s Pillow), až když jsou hotové ikony dílen a `icons.py … gold,jewellery`:
 
@@ -27,7 +28,7 @@ FIELD_IN, FIELD_OUT = (91, 76, 59), (28, 23, 18)  # pole odznaku – jako pozad�
 INK = (13, 10, 7)  # obrysy jako rámeček portrétů
 
 # dílna zlata → základní dílna, jejíž ikonu odznak doplní (varianty: samostatná, u vypleteného domu, u srubu)
-WORKSHOPS = {"ryzovnik": "uhlir", "sperkar": "kovar", "mincovna": "kovar"}
+WORKSHOPS = {"ryzovnik": "uhlir", "sperkar": "kovar", "mincovna": "kovar", "lukar": "tesar"}
 VARIANTS = ("", "-vypleteny", "-srub")
 
 # zlatá zrnka na dně pánve: (x, y, poloměr) v px ikony vůči středu odznaku
@@ -168,6 +169,9 @@ def badge(kind, icons):
         out.alpha_composite(shrink(layer))
     elif kind == "sperkar":
         symbol(out, icons / "resources/jewellery.png", 40, (CX, CY + 0.5))
+    elif kind == "lukar":
+        # lukař (archery.md): dílna tesaře s odznakem luku, dokud nebude vlastní model (plán luku – Úloha 14)
+        symbol(out, icons / "resources/luk-vec.png", 42, (CX, CY + 0.5))
     else:
         symbol(out, icons / "resources/coin.png", 36, (CX - 2.5, CY + 3.5))
         layer = canvas()

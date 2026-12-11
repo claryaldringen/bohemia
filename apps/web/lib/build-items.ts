@@ -443,7 +443,7 @@ const church = (
 
 /**
  * `KeyboardEvent.code` zkratky: písmeno `KeyX`, číslice `Digit1` (nadzemní dům), `Digit2` (vypletený
- * dům), `Digit3`–`Digit5` (dílny zlata) a `Digit6` (molo) – písmena jsou obsazená.
+ * dům), `Digit3`–`Digit5` (dílny zlata), `Digit6` (molo) a `Digit0` (lukař) – písmena jsou obsazená.
  */
 const hotkeyCode = (label: string): string =>
   /^\d$/.test(label) ? `Digit${label}` : `Key${label}`;
@@ -636,8 +636,8 @@ const WORKSHOP_ICONS: Readonly<Record<Craft, string>> = {
   panner: 'ryzovnik',
   jeweller: 'sperkar',
   minter: 'mincovna',
-  // ikona lukaře přibude s ikonami luku (plán luku – Úloha 13), zatím jako tesař
-  bowyer: 'tesar',
+  // archery.md – lukař: dílna tesaře s odznakem luku, dokud nebude vlastní model (plán luku, Úloha 14)
+  bowyer: 'lukar',
 };
 
 const workshop = (
@@ -1173,6 +1173,8 @@ const CRAFT_ITEMS: readonly (BuildItem & { placement: 'workshop' })[] = [
   workshop('panner', 'Rýžovník', 'ryzovnik', '3'),
   workshop('jeweller', 'Šperkař', 'sperkar', '4'),
   workshop('minter', 'Mincovna', 'mincovna', '5'),
+  // archery.md – lukař: luky a šípy pro střelce vsi; zkratka 0 (písmena a 1–6 jsou obsazená)
+  workshop('bowyer', 'Lukař', 'lukar', '0'),
 ];
 
 /**
@@ -1390,7 +1392,7 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
     name: 'Řemesla',
     icon: 'kovar',
     hotkey: NO_HOTKEY,
-    hotkeyLabel: 'F / G / H / T / 3 / 4 / 5',
+    hotkeyLabel: 'F / G / H / T / 3 / 4 / 5 / 0',
     placement: 'craft-hub',
     variants: CRAFT_VARIANTS,
   },

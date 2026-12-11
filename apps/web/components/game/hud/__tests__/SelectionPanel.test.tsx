@@ -1669,6 +1669,137 @@ describe('SelectionPanel – hliniště (crafts.md – Hlína hrnčíře)', () =
   });
 });
 
+describe('SelectionPanel – luk, toulec a dílna lukaře (archery.md – Co hráč vidí)', () => {
+  const man = (
+    over: Partial<Extract<SelectionDetails, { kind: 'person' }>> = {},
+  ): SelectionDetails => ({
+    kind: 'person',
+    id: 90,
+    portrait: 'man',
+    role: 'Lukař',
+    activity: 'cvičí',
+    age: 30,
+    home: 2,
+    homeIcon: 'lukar',
+    herd: null,
+    ...over,
+  });
+
+  it('toulec s číslem a mezí střelce v popisku, ikona luku a dovednost lukostřelby', () => {
+    const html = render(
+      man({
+        bow: { quiver: 16, capacity: 24, minChance: 0.25 },
+        arms: { bow: 32, combat: 0, riding: 0 },
+      }),
+    );
+    expect(text(html, 'selection-person-quiver')).toBe('16');
+    expect(html).toContain('src="/icons/resources/toulec.png"');
+    expect(html).toContain('Šípy: 16 z 24. Vystřelí, trefí-li aspoň 1 ze 4.');
+    expect(html).toContain('data-testid="selection-person-bow"');
+    expect(html).toContain('src="/icons/resources/luk-vec.png"');
+    expect(html).not.toContain('selection-person-no-bow');
+    expect(html).toContain('Lukostřelba 32 / 100');
+  });
+
+  it('prázdný toulec zašedne a říká, že střelec nestřílí', () => {
+    const html = render(man({ bow: { quiver: 0, capacity: 24, minChance: null } }));
+    expect(text(html, 'selection-person-quiver')).toBe('0');
+    expect(html).toMatch(/toulec\.png"[^>]*class="opacity-45 grayscale"/);
+    expect(html).toContain('Šípy: 0 z 24. Bez šípů nestřílí.');
+  });
+
+  it('střelec bez luku má zašedlý luk „Nemá luk“ a žádný toulec', () => {
+    const html = render(man({ noBow: true }));
+    expect(html).toContain('data-testid="selection-person-no-bow"');
+    expect(html).toMatch(/luk-vec\.png"[^>]*class="opacity-45 grayscale"/);
+    expect(html).toContain('Nemá luk');
+    expect(html).not.toContain('selection-person-quiver');
+    expect(render(man())).not.toContain('selection-person-no-bow');
+    expect(render(man())).not.toContain('selection-person-quiver');
+  });
+
+  it('výběr víc lidí: součet šípů střelců s toulcem; bez střelců nic', () => {
+    const people = (extra: object): SelectionDetails => ({
+      kind: 'people',
+      people: [{ id: 1, portrait: 'man', role: 'Lukař' }],
+      strength: 3,
+      foodDays: null,
+      carts: [],
+      states: [],
+      ...extra,
+    });
+    const html = render(people({ archers: 2, arrows: 40 }));
+    expect(text(html, 'selection-people-arrows')).toBe('40');
+    expect(html).toContain('Šípy střelců: 40 (2 střelci)');
+    expect(render(people({}))).not.toContain('selection-people-arrows');
+  });
+
+  const bowyer = (over: Partial<SelectionWorkshop> = {}, heads = 30): SelectionDetails =>
+    dwelling({
+      type: 'polozemnice',
+      workshop: {
+        craft: 'bowyer',
+        activity: 'training',
+        laborPerDay: 1.2,
+        outputPerDayKg: 0,
+        stockKg: 0,
+        coverage: null,
+        kiln: null,
+        kilns: [],
+        toPlant: 0,
+        skill: { share: 1, years: 5, apprentices: [] },
+        carpenter: null,
+        bowyer: { wanted: { bows: 2, arrows: 48 }, bows: 3, arrows: 48, arrowheads: heads },
+        ...over,
+      },
+    });
+
+  it('dílna lukaře: činnost výcviku, luky, šípy a hroty jen ikonou a číslem', () => {
+    const html = render(bowyer());
+    expect(html).toContain('data-activity="training"');
+    expect(html).toContain('Cvičí luk');
+    expect(text(html, 'selection-workshop-bows')).toBe('3');
+    expect(html).toContain('ves chce ještě 2');
+    expect(text(html, 'selection-workshop-arrows')).toBe('48');
+    expect(text(html, 'selection-workshop-arrowheads')).toBe('30');
+    expect(html).toContain('src="/icons/resources/luk-vec.png"');
+    expect(html).toContain('src="/icons/resources/sipy.png"');
+    expect(html).toContain('src="/icons/resources/hrot.png"');
+    expect(html).not.toContain('selection-workshop-stock');
+  });
+
+  it('bez hrotů lukař čeká – ikona hrotu s nulou červeně', () => {
+    const html = render(bowyer({ activity: 'no-heads' }, 0));
+    expect(html).toContain('Čeká na hroty');
+    expect(html).toMatch(/data-testid="selection-workshop-arrowheads"[^>]*data-alert/);
+  });
+
+  it('kovárna: hroty k ukování pro lukaře jen s ikonou hrotu; bez potřeby nic', () => {
+    const smith = (arrowheads?: number): SelectionDetails =>
+      dwelling({
+        type: 'polozemnice',
+        workshop: {
+          craft: 'smith',
+          activity: 'producing',
+          laborPerDay: 1.6,
+          outputPerDayKg: 3.2,
+          stockKg: 40,
+          coverage: null,
+          kiln: null,
+          kilns: [],
+          toPlant: 0,
+          skill: { share: 1, years: 5, apprentices: [] },
+          carpenter: null,
+          ...(arrowheads === undefined ? {} : { arrowheads }),
+        },
+      });
+    const html = render(smith(120));
+    expect(text(html, 'selection-workshop-smith-arrowheads')).toBe('120');
+    expect(html).toContain('src="/icons/resources/hrot.png"');
+    expect(render(smith())).not.toContain('selection-workshop-smith-arrowheads');
+  });
+});
+
 describe('SelectionPanel – postava (villagers.md – Výběr postavy)', () => {
   const person = (
     over: Partial<Extract<SelectionDetails, { kind: 'person' }>> = {},

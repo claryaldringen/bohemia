@@ -372,7 +372,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   moc“): všechny řemeslné dílny – hrnčíř, kovář, uhlíř, tesař, rýžovník, šperkař, mincovna – jsou
   jedno políčko, rozcestník `craft-hub` (`placement: 'craft-hub'`, `CRAFT_VARIANTS` z `CRAFT_ITEMS`
   v `build-items.ts`; id druhu = řemeslo, dílny mají `hubOf: 'craft-hub'`). Ikona kováře, popisek
-  „Řemesla“ se zkratkami F / G / H / T / 3 / 4 / 5 (návrh Clauda); rozcestník vlastní zkratku nemá
+  „Řemesla“ se zkratkami F / G / H / T / 3 / 4 / 5 / 0 (návrh Clauda; 0 = lukař); rozcestník vlastní zkratku nemá
   (`NO_HOTKEY`), zkratky řemesel fungují dál přímo. V rozcestníku jsou jen řemesla, která ves zná
   (`v.id in options`), každé s vlastní ikonou, cenou, zkratkou a zašednutím (`itemAffordable` –
   `workshopOptionAffordable`). Nabídku tlačítka dává `craftHubOption` (`village-view.ts`): dostupné,
@@ -1814,7 +1814,7 @@ Mor, dobytčí mor a sarančata ve webu; scéna je v `scene-village.md` (Mor a d
 
 ## Luk, toulec a dílna lukaře v pohledu (archery.md – Co hráč vidí; plán luku – Úloha 12)
 
-Jen data pohledu na serveru; ikony, panely a rozcestník Řemesla (Úloha 13) je zatím nečtou.
+Data pohledu na serveru; co z nich ukazuje rozhraní (ikony, panely, zkratka lukaře), je v sekci „Luk, toulec a dílna lukaře v rozhraní“ níž.
 
 - **Člověk** (`lib/person-view.ts`, `ScenePerson`): `bow` = `BowView` { `quiver` (šípy v toulci), `capacity`
   (`WAR.archery.quiver` = 24), `minChance` (mez střelce `archerMinChance` – 16 šípů = ¼, „trefí-li aspoň 1 ze 4“;
@@ -1837,10 +1837,38 @@ Jen data pohledu na serveru; ikony, panely a rozcestník Řemesla (Úloha 13) je
 - **Upozornění** (`lib/village-notices.ts`): `bowyer-no-heads` „Lukař čeká na hroty“ (`WORKSHOP_STOP_NOTICES`,
   podmínka `activity === 'no-heads'` jako ostatní dílny bez vstupu; do kroniky ho zapisuje `notice-chronicle.ts`).
 - **Dvorec a Trh** (`lib/manor-view.ts`): `market.arms` jde přes `ARMS_ORDER_GOODS` (zbroj, `bows`, `arrowBundles`;
-  typ `ArmsOrderGood`), zásoba luků a svazků je ve `market.stock`. Návrh Clauda: komponenty objednávky
-  (`ArmsOrder`, `MarketPanel`) berou zatím jen širší typ zboží; ikony luku a svazku jsou Úloha 13.
+  typ `ArmsOrderGood`), zásoba luků a svazků je ve `market.stock`.
 - **Testy**: `person-view.test.ts`, `selection-details.test.ts`, `manor-view.test.ts`, `village-notices.test.ts`,
   `village-view.test.ts` (blok „luk, toulec a dílna lukaře“), `expedition-view.test.ts`, `scene-view.test.ts`.
+
+## Luk, toulec a dílna lukaře v rozhraní (archery.md – Co hráč vidí; plán luku – Úloha 13)
+
+Jen ikony s čísly, slova v `Tooltip` (jako v 0 A.D.); čísla (24 šípů, mez střelce) jdou z pohledu.
+
+- **Ikony** (`public/icons/resources/`, vlastní kresba CC0, `tools/blender/arms_icons.py` v Pillow – ne
+  v Blenderu): `toulec` (šípy v toulci), `luk-vec` (luk jako věc – odlišný od dovednosti `luk`), `sipy`
+  (svazek šípů), `hrot`. Ikona dílny `build/lukar{,-vypleteny,-srub}.png` je dílna tesaře s odznakem luku
+  (`tools/blender/gold_badges.py`, `WORKSHOPS`) – návrh Clauda, než bude vlastní model dílny (Úloha 14, pak
+  ji přepíše `icons.py`). Zdroje v `public/icons/LICENSES.md`. Zboží `bows` a `arrowBundles`
+  (`TRADE_GOOD_NAMES`) mají ikony `luk-vec` a `sipy` – berou je Trh (`ArmsOrder`, `MarketPanel`) i zásoba
+  vsi (`WaresStock` přes `ARMS_ORDER_GOODS`).
+- **Rozcestník Řemesla** (`build-items.ts`): `workshop('bowyer', 'Lukař', 'lukar', '0')` posledním dílem
+  `CRAFT_ITEMS`, zkratka **0** (`Digit0`), popisek rozcestníku „F / G / H / T / 3 / 4 / 5 / 0“;
+  `WORKSHOP_ICONS.bowyer` = `lukar`, druhy dílny dnešní / Vypletená / Roubená jako u ostatních. Zašedlý bez
+  surovin řeší nabídka staveb jako u jiných dílen.
+- **Panel člověka** (`selection/people.tsx`, `PersonBow`): ikona luku (`selection-person-bow`), toulec
+  s počtem šípů (`selection-person-quiver`; prázdný zašedne), popisek „Šípy: 16 z 24. Vystřelí, trefí-li aspoň
+  1 ze 4.“ (mez = `1 / minChance`), bez šípů „Bez šípů nestřílí.“; střelec bez luku má zašedlý luk
+  `selection-person-no-bow` „Nemá luk“. „Lukostřelba 32 / 100“ je dál `PersonArms`.
+- **Výběr víc lidí** (`selection/expedition.tsx`): toulec `selection-people-arrows` se součtem šípů střelců
+  (`archers`, `arrows`), bez střelců nic.
+- **Dílna lukaře** (`selection/crafts.tsx`, `BowyerStats`, `SelectionWorkshop.bowyer`): činnost výcviku
+  (ikona `luk`) a čekání na hroty (ikona `hrot`), luky (`selection-workshop-bows`), šípy
+  (`-arrows`) a hroty (`-arrowheads`, červeně, když došly a ves chce šípy); v popisku, kolik ves ještě chce.
+  **Kovárna:** `selection-workshop-smith-arrowheads` = hroty k ukování (`SelectionWorkshop.arrowheads`).
+- **Ukázka:** `/dev/panels` – „Lukař“ a „Postava – lukař s toulcem“ (`dev-panels.ts`).
+- **Testy**: `build-items.test.ts`, `trade-names.test.ts` (ikony a licence), `SelectionPanel.test.tsx` (blok
+  „luk, toulec a dílna lukaře“), `MarketPanel.test.tsx`, `WaresStock.test.tsx`.
 
 ## Rozkaz „Probít se“ (zrušeno)
 

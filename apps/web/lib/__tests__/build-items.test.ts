@@ -111,16 +111,25 @@ describe('zkratky staveb', () => {
     expect(buildItemForKey(key('KeyY'))?.kind).toBe('church-large');
   });
 
-  it('řemeslné dílny jsou jeden rozcestník Řemesla, zkratky F, G, H, T, 3, 4 a 5 dál vybírají řemeslo rovnou', () => {
+  it('řemeslné dílny jsou jeden rozcestník Řemesla, zkratky F, G, H, T, 3, 4, 5 a 0 dál vybírají řemeslo rovnou', () => {
     const hub = BUILD_ITEMS.find((i) => i.kind === 'craft-hub');
     expect(hub).toMatchObject({
       placement: 'craft-hub',
       name: 'Řemesla',
       icon: 'kovar',
       hotkey: 'None',
-      hotkeyLabel: 'F / G / H / T / 3 / 4 / 5',
+      hotkeyLabel: 'F / G / H / T / 3 / 4 / 5 / 0',
     });
-    const crafts = ['potter', 'smith', 'burner', 'carpenter', 'panner', 'jeweller', 'minter'];
+    const crafts = [
+      'potter',
+      'smith',
+      'burner',
+      'carpenter',
+      'panner',
+      'jeweller',
+      'minter',
+      'bowyer',
+    ];
     expect(hub?.placement === 'craft-hub' && hub.variants.map((v) => v.id)).toEqual(crafts);
     expect(BUILD_ITEMS.filter((i) => i.hubOf === 'craft-hub').map((i) => i.kind)).toEqual(crafts);
     // každá dílna zůstává rozcestníkem svých druhů (dnešní, Vypletená, Roubená)
@@ -134,6 +143,19 @@ describe('zkratky staveb', () => {
     expect(buildItemForKey(key('Digit3'))?.kind).toBe('panner');
     expect(buildItemForKey(key('Digit4'))?.kind).toBe('jeweller');
     expect(buildItemForKey(key('Digit5'))?.kind).toBe('minter');
+    // lukař (archery.md – Lukař): zkratka 0, vlastní ikona dílny a druhy dílny jako u ostatních
+    const bowyer = buildItemForKey(key('Digit0'));
+    expect(bowyer).toMatchObject({
+      kind: 'bowyer',
+      name: 'Lukař',
+      icon: 'lukar',
+      hotkeyLabel: '0',
+    });
+    expect(bowyer?.placement === 'workshop' && bowyer.variants.map((v) => v.icon)).toEqual([
+      'build/lukar',
+      'build/lukar-vypleteny',
+      'build/lukar-srub',
+    ]);
   });
 
   it('1 nadzemní dům – za polozemnicí, na pozemku s plotem (log-house.md – Dům)', () => {

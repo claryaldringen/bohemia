@@ -37,6 +37,16 @@ describe('WaresStock', () => {
   });
 });
 
+describe('WaresStock – luky a svazky šípů (archery.md – Pravidla 6.23)', () => {
+  it('zásoba luků a svazků šípů je ikona s číslem', () => {
+    const html = render({ ...wares, arms: { bows: 3, arrowBundles: 2 } });
+    expect(text(html, 'wares-bows')).toBe('3');
+    expect(text(html, 'wares-arrowBundles')).toBe('2');
+    expect(html).toContain('/icons/resources/luk-vec.png');
+    expect(html).toContain('/icons/resources/sipy.png');
+  });
+});
+
 describe('WaresStock – mince a zbroj (plán 4)', () => {
   const none: WaresView = { hides: 0, furs: 0, sheepFurs: 0, honeyKg: 0, waxKg: 0 };
 
