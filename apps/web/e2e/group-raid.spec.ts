@@ -1,7 +1,18 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import { test, expect, type Page } from '@playwright/test';
-import type { ExpeditionView, JourneyState, Person, SeenCell } from '@bohemia/game';
+import {
+  fortSegments,
+  obstaclesOf,
+  outlineOf,
+  proposeFortification,
+  startFortification,
+  villageFortifications,
+  type ExpeditionView,
+  type JourneyState,
+  type Person,
+  type SeenCell,
+} from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
 import {
@@ -544,5 +555,199 @@ test('Řízení mužů v nájezdu: útočník i obránce posílají své muže n
     .toContain('attack');
   await b.screenshot({ path: test.info().outputPath('raid-defender.png'), scale: 'css' });
   worker?.kill('SIGCONT');
+  await Promise.all(ctxs.map((ctx) => ctx.close()));
+});
+
+/** Leží bod uvnitř mnohoúhelníku (paprsek ve směru +x)? */
+function insidePolygon(p: { x: number; z: number }, poly: readonly (readonly number[])[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i] as [number, number];
+    const [xj, zj] = poly[j] as [number, number];
+    if (zi > p.z !== zj > p.z && p.x < ((xj - xi) * (p.z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// Nájezd skupiny na ves s palisádou s ochozem (plán 2026-12-06-groups – Úloha B12; dřív to ověřovalo
+// tažení, plán hradeb – Úloha 22): ves B (vojvoda a Spytihněv) má kolem dvorce hotovou palisádu
+// s ochozem bez bran, vojvoda A klikne na úsek hradby (Útok na úsek – hloučky jdou hradbu prolomit,
+// ne přelézt). Obránci dostanou stanoviště na hradbě; prolomení palisády jedním mužem trvá v pomalém
+// světě testů hodiny, proto se (worker stojí) dopíše jen zbývající práce průlomu; boj jinak běží
+// v reálném čase a končí splněným cílem hloučku.
+test('Nájezd skupiny na ves s palisádou s ochozem: obránci na hradbě, průlom úseku, konec boje', async ({
+  browser,
+}) => {
+  const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
+  for (const ctx of ctxs) await useUniqueClientIp(ctx);
+  const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
+  for (const page of [a, b]) await page.route('**/models/**', (route) => route.abort());
+  const A = await villageWithMen(a, 'palisa', 'Bořivoj');
+  const { seat: seatB } = await newPlayer(b, 'palisb');
+  const dwellingB = villageSpots(seatB.landscape).dwelling;
+  await found(b, dwellingB, 'Vratislav');
+  // ves B: vojvoda, Spytihněv, dostavěná zemnice a kolem dvorce hotová palisáda s ochozem bez bran
+  const stateB = await changeVillageState(seatB.settlementId, (st) => {
+    const lord = st.people.find((p) => p.id === st.dynasty?.lordId)!;
+    const id = Math.max(...st.people.map((p) => p.id)) + 1;
+    const man: Person = {
+      id,
+      bornDay: st.lastDay - 22 * 366,
+      dwellingId: lord.dwellingId,
+      sex: 'male',
+      line: true,
+      name: 'Spytihněv',
+    };
+    const built = withBuiltFirstDwelling({ ...st, people: [...st.people, man] });
+    const d = built.dwellings[0]!;
+    const sq = d.plot?.square;
+    const home = sq ? { x: sq.x, z: sq.z } : { x: d.position.x, z: d.position.z };
+    const obstacles = obstaclesOf(seatB.landscape);
+    const proposal = proposeFortification(
+      built,
+      built.lastDay,
+      seatB.landscape,
+      obstacles,
+      'palisade',
+      home,
+    );
+    expect(proposal.check.reason).toBeNull();
+    const started = startFortification(built, built.lastDay, seatB.landscape, obstacles, {
+      points: proposal.points,
+      kind: 'palisade',
+    });
+    if (!started.ok) throw new Error(started.reason);
+    const fortified = started.state;
+    fortified.constructions = fortified.constructions.filter((c) => c.kind !== 'fortification');
+    const fort = villageFortifications(fortified)[0]!;
+    fort.kind = 'walkway';
+    fort.gates = [];
+    for (const seg of fort.segments) {
+      seg.builtDay = fortified.lastDay;
+      seg.state = 1;
+    }
+    return fortified;
+  });
+  const fortB = villageFortifications(stateB)[0]!;
+  const ring = fortSegments(outlineOf(seatB.landscape, fortB)!).map((s) => s.mid);
+  await query(
+    `UPDATE house SET created_at = now() - interval '60 days', placed_at = now() - interval '60 days'
+     WHERE ended_at IS NULL AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
+    [seatB.settlementId],
+  );
+  const cellB = await cellOf(seatB.settlementId);
+  await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
+  const placed = { tick: null as number | null };
+  // klik na úsek hradby nejblíž vojvodovi (Útok na úsek – groups.md, Útok na dřevěné stavby)
+  const wallSpot = ring.reduce((best, m) => (m[0] > best[0] ? m : best), ring[0]!);
+  // vojvoda A stojí 30 m vně hradby
+  const start = { x: Math.max(...ring.map((p) => p[0])) + 30, z: dwellingB.z };
+  expect(insidePolygon(start, ring)).toBe(false);
+  await expect
+    .poll(
+      async () => {
+        if (!(await placedJourney(A.seat.settlementId, cellB, start, placed))) return false;
+        const view = await journeyView(a);
+        return view !== null && view.cell.x === cellB.x && view.cell.y === cellB.y;
+      },
+      { timeout: 180_000, intervals: [2000] },
+    )
+    .toBe(true);
+  const foreign = a.getByTestId('foreign-scene');
+  await expect
+    .poll(
+      async () => {
+        if ((await foreign.count()) === 0) await a.getByTestId('lord-away-badge').click();
+        return foreign.getAttribute('data-cell', { timeout: 5000 }).catch(() => null);
+      },
+      { timeout: 90_000, intervals: [3000] },
+    )
+    .toBe(`${cellB.x},${cellB.y}`);
+  await expect(readyScene(a)).toBeVisible({ timeout: 150_000 });
+  await a.evaluate(
+    ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!),
+    [dwellingB.x, dwellingB.z],
+  );
+
+  // Útok a klik na dům B – útok se zadá jednou (opakovaný klik by rozkaz vydával znovu)
+  const attack = a.getByTestId('expedition-attack');
+  await expect(attack).toBeEnabled({ timeout: 60_000 });
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        const battle = s?.raids?.[0]?.battle;
+        if (battle && battle.fighters.some((f) => f.side === 'defend')) return true;
+        if (!s?.parties.some((p) => p.attack !== undefined) && !s?.raids?.length) {
+          if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
+          const at = await screenOf(a, wallSpot[0], wallSpot[1]);
+          await a.mouse.click(at.x, at.y - 4);
+        }
+        return false;
+      },
+      { timeout: 180_000, intervals: [1000] },
+    )
+    .toBe(true);
+  // boj sleduje bod výpravy: obránci na hradbě (stanoviště do 10 m od úseku), útočníci rozdělávají
+  // průlom (zbývající práce se dopíše – worker stojí, bod se přepíše jen když se nezměnil), konec
+  const near = (p: { x: number; z: number }): boolean =>
+    ring.some((m) => (m[0] - p.x) ** 2 + (m[1] - p.z) ** 2 < 10 * 10);
+  const seen = { onWall: false, breaching: false };
+  const shorten = async (): Promise<void> => {
+    const raidVillages = [
+      await villageIdOf(A.seat.settlementId),
+      await villageIdOf(seatB.settlementId),
+    ];
+    await pauseWorker(A.seat.settlementId, raidVillages);
+    try {
+      const [row] = await query<{ id: string; tick: string; state: JourneyState }>(
+        `SELECT j.id, c.tick, c.state FROM journey j
+           JOIN journey_checkpoint c ON c.journey_id = j.id
+           JOIN settlement s ON s.owner_id = j.player_id
+         WHERE s.id = $1 AND j.status = 'active'`,
+        [A.seat.settlementId],
+      );
+      let changed = false;
+      for (const br of row?.state.raids?.[0]?.battle?.breaches ?? []) {
+        if (!br.progress.breached && br.progress.done < br.progress.required - 1) {
+          br.progress.done = br.progress.required - 1;
+          changed = true;
+        }
+      }
+      if (row && changed) {
+        await query(
+          'UPDATE journey_checkpoint SET state = $3::jsonb WHERE journey_id = $1 AND tick = $2',
+          [row.id, row.tick, JSON.stringify(row.state)],
+        );
+      }
+    } finally {
+      worker?.kill('SIGCONT');
+    }
+  };
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        const battle = s?.raids?.[0]?.battle;
+        // boj skončil (nájezd zmizel z bodu výpravy po splněném cíli hloučku)
+        if (!battle) return seen.onWall && seen.breaching;
+        if (battle.fighters.some((f) => f.side === 'defend' && f.post && near(f.post))) {
+          seen.onWall = true;
+        }
+        if (
+          battle.breaches.some(
+            (br) => !br.progress.breached && br.progress.done < br.progress.required - 1,
+          )
+        ) {
+          seen.breaching = true;
+          await shorten();
+        }
+        return battle.outcome !== 'ongoing';
+      },
+      { timeout: 300_000, intervals: [500] },
+    )
+    .toBe(true);
+  expect(seen.onWall).toBe(true);
+  expect(seen.breaching).toBe(true);
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });
