@@ -1823,8 +1823,8 @@ dne narození dospělý), nosnost `WAR.carryKg.man`, dezerce `WAR.hungerDesertPe
 - **Doplnění po cestě** (Úloha B1b – groups.md, bod 22 a Rozhodnutí plánu 16) – `refillOnRoad`:
   hloučky mimo domovskou mapu podle vsi na své mapě (`landscapeOf(cell).villageIds[0]`, domovská ves
   ne); jen u vsi, kde někomu jídlo chybí (`shortOf`), se čte rod vsi (`alarmOf`; null –
-  `MissingData` s vsí) a smí-li výprava brát (`CampaignWorld.foodHouses` – vlastní rod, pán, vazal
-  s živou dohodou; bez faktu nic), stav vsi téhož dne (`villageAt`; null – `MissingData`, zaniklá
+  `MissingData` s vsí) a smí-li výprava brát (`CampaignWorld.foodHouses` – vlastní rod, páni nahoru
+  a vazalové dolů po stromu živých dohod – `foodHousesOf`; bez faktu nic), stav vsi téhož dne (`villageAt`; null – `MissingData`, zaniklá
   ves nic). Ves dá obilí nad pojistku `grainForTravelKg` (`vassalage/spare.ts` – `grainSpareKg`
   s `stewardOutlook` jako trh a dávky, nejvýš `freeGrainKg`); lidé všech hloučků výpravy u téže vsi
   se dělí společně (`refill` – nestačí-li, každému stejný díl). Ves dostane `journey-food` se

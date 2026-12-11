@@ -79,7 +79,7 @@ import type { WarRepository } from './wars';
 // z registru hned zmizí. Změní-li se tím úplné uzavření domovské vsi hlídkami, kolo to zapíše do
 // její schránky (`patrol-closure` – Úloha 6, patrols.md – Rozhodnutí plánu 10).
 // Jídlo po cestě (groups.md – bod 22; Úloha B1b): výpravě, jejíž lidé nesou jídlo, kolo dá rody,
-// v jejichž vsích si ho doplní – vlastní, pána a vazaly s živou dohodou (`foodHouses` z
+// v jejichž vsích si ho doplní – vlastní, pány a vazaly po stromu s živou dohodou (`foodHouses` z
 // `vassalages.activeOf`); rod vsi na mapě je z portu varování (`alarmOwners`).
 
 export interface StepJourneysDeps {
@@ -416,15 +416,30 @@ function carriesFood(s: JourneyState): boolean {
 
 /**
  * Rody, v jejichž vsích si skupiny výpravy rodu `houseId` doplní jídlo (groups.md – bod 22): vlastní
- * rod a druhá strana každého živého vazalství rodu – pán i vazal.
+ * rod, všichni páni nahoru po stromu (pán pána…) a všichni vazalové dolů (vazal vazala…) – po živých
+ * vazalstvích (Martin 11. 12. 2026: „Pán mého pána je i můj pán. Vazalství je strom.“).
  */
 async function foodHousesOf(
   vassalages: Pick<VassalageRepository, 'activeOf'>,
   houseId: string,
 ): Promise<ReadonlySet<string>> {
   const houses = new Set([houseId]);
-  for (const v of await vassalages.activeOf(houseId)) {
-    houses.add(v.lordHouseId === houseId ? v.vassalHouseId : v.lordHouseId);
+  for (const dir of ['up', 'down'] as const) {
+    const seen = new Set([houseId]);
+    let frontier = [houseId];
+    while (frontier.length > 0) {
+      const next: string[] = [];
+      for (const h of frontier) {
+        for (const v of await vassalages.activeOf(h)) {
+          const other = dir === 'up' ? v.lordHouseId : v.vassalHouseId;
+          if ((dir === 'up' ? v.vassalHouseId : v.lordHouseId) !== h || seen.has(other)) continue;
+          seen.add(other);
+          houses.add(other);
+          next.push(other);
+        }
+      }
+      frontier = next;
+    }
   }
   return houses;
 }

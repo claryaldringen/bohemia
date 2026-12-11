@@ -142,6 +142,31 @@ describe('stepJourneys – doplnění jídla ve vsích pána a vazalů (bod 22, 
     for (const m of (await stored(s)).members) expect(m.foodKg).toBeCloseTo(9 * ADULT, 9);
   });
 
+  // Martin 11. 12. 2026: „Pán mého pána je i můj pán. Vazalství je strom.“
+  it('Brod rodu pána mého pána – skupina si doplní jídlo i tam', async () => {
+    const s = await setup();
+    const since = { terms: {}, origin: 'negotiation' as const, sinceDay: SUMMER };
+    const at = new Date(msOfTick(LAUNCH, world) - DAY_MS);
+    await s.vassalages.create({ lordHouseId: 'stred', vassalHouseId: s.a, sinceAt: at, ...since });
+    await s.vassalages.create({ lordHouseId: s.b, vassalHouseId: 'stred', sinceAt: at, ...since });
+    await nextDay(s.deps);
+    expect(foodTo(s, 'brod')).toEqual([
+      { kind: 'journey-food', journeyId: 'j1', kg: expect.closeTo(3 * 9 * ADULT, 6), spare: true },
+    ]);
+  });
+
+  it('Brod rodu vazala mého vazala – skupina si doplní jídlo i tam', async () => {
+    const s = await setup();
+    const since = { terms: {}, origin: 'negotiation' as const, sinceDay: SUMMER };
+    const at = new Date(msOfTick(LAUNCH, world) - DAY_MS);
+    await s.vassalages.create({ lordHouseId: s.a, vassalHouseId: 'stred', sinceAt: at, ...since });
+    await s.vassalages.create({ lordHouseId: 'stred', vassalHouseId: s.b, sinceAt: at, ...since });
+    await nextDay(s.deps);
+    expect(foodTo(s, 'brod')).toEqual([
+      { kind: 'journey-food', journeyId: 'j1', kg: expect.closeTo(3 * 9 * ADULT, 6), spare: true },
+    ]);
+  });
+
   it('Brod cizího rodu (dohoda ukončená) – nic; skupina vyjí, co nesla', async () => {
     const s = await setup();
     const v = await s.vassalages.create({

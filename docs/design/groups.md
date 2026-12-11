@@ -182,7 +182,10 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
     - Na kolik dní mají vybraní lidé jídlo, ukazuje panel skupiny číslem u obilí (nejméně z nich –
       od toho dne začne hlad).
     - Doplnění po cestě (Úloha B1b, 7. 12. 2026, návrh Clauda – bod 22): skupina na mapě jiné vsi
-      vlastního rodu, vsi pána nebo vazala s živou dohodou si každý den doplní jídlo na 10 dní. Ves
+      vlastního rodu, vsi pána nebo vazala s živou dohodou si každý den doplní jídlo na 10 dní –
+      **po celém stromu**: i ves pána mého pána a vazala mého vazala (Martin 11. 12. 2026: „Pán mého
+      pána je i můj pán. Vazalství je strom. Takže ano, moje ves poskytne procházejícímu vojsku
+      potraviny a píci nad vlastní potřebu vsi“; píci skupiny zatím nepotřebují – bod 5). Ves
       dá jen obilí nad pojistku – tutéž, jakou drží při prodeji na trhu a při dávkách (dva roky
       jídla a osiva); ves v hladu nedá nic. Nestačí-li, každý dostane stejný díl toho, co mu chybí.
       Cizí ves nedá nic (jen rabováním – Úloha B4).
