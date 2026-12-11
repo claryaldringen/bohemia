@@ -1869,6 +1869,14 @@ Jen ikony s čísly, slova v `Tooltip` (jako v 0 A.D.); čísla (24 šípů, mez
 - **Ukázka:** `/dev/panels` – „Lukař“ a „Postava – lukař s toulcem“ (`dev-panels.ts`).
 - **Testy**: `build-items.test.ts`, `trade-names.test.ts` (ikony a licence), `SelectionPanel.test.tsx` (blok
   „luk, toulec a dílna lukaře“), `MarketPanel.test.tsx`, `WaresStock.test.tsx`.
+- **e2e luku (`e2e/archery.spec.ts`, plán luku – Úloha 15):** (1) rozcestník Řemesla nabízí Lukaře, klávesa
+  `0` ho vybere a rozcestník se zavře; dílnu lukaře zapíše test do stavu vsi (druhé obydlí s `workshop` `bowyer`,
+  `activity` `no-heads`, `arms.bows` 3 a `arms.arrows` 48, `crafts.arrowheads` 0 – stavba trvá dny), klik na ni
+  ukáže panel dílny (`selection-workshop-bows` / `-arrows` / `-arrowheads`, popisek činnosti „Čeká na hroty“)
+  a dvorec `wares-bows` 3 a `wares-arrowBundles` 2; (2) vojvoda (zakladatelé mají luk a plný toulec) ukáže
+  `selection-person-quiver` 24 s popiskem „Šípy: 24 z 24. Vystřelí, trefí-li aspoň 1 ze 6.“, po zápisu
+  `quiver: 0` ikona zašedne (`grayscale`) a popisek je „Bez šípů nestřílí.“. Ikona luku
+  (`selection-person-bow`) nemá číslo, test ověřuje jen její přítomnost.
 
 ## Rozkaz „Probít se“ (zrušeno)
 
