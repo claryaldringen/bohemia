@@ -17,7 +17,7 @@ import {
   type NewHunter,
   type NewJourney,
 } from '../../domain/war';
-import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/war-fixtures';
 import type { JourneyCells } from '../campaigns';
 import { newCampaignMemory } from '../step-shared';
 import { playerSeesChange, stepJourneys, type StepJourneysDeps } from '../step-journeys';

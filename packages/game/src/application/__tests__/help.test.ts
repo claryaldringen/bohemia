@@ -6,7 +6,7 @@ import type { Person, VillageState } from '../../domain/village';
 import { horse } from '../../domain/village/__tests__/horse-fixtures';
 import { horsePens, penHorses } from '../../domain/village/livestock/horses';
 import { msOfTick, newJourney, type CampaignMap, type CampaignOutbox } from '../../domain/war';
-import { LAUNCH, world as warWorld } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world as warWorld } from '../../domain/war/__tests__/war-fixtures';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import type { JourneyMail, JourneyState } from '../../domain/war';
 import { deliverFightOutbox, type FightDeliveryDeps } from '../fight-delivery';

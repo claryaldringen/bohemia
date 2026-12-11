@@ -16,7 +16,7 @@ import type {
 } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Útok skupiny na dřevěnou stavbu (groups.md – Rozhodnutí Martina 31–35, Doplnění – Došky, Kdy se
 // zapálí): všechna obydlí mají zatím došky – muž, který dojde ke stavbě, ji zapálí hned, nic nenosí;

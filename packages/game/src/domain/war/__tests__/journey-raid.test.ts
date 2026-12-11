@@ -18,7 +18,7 @@ import type {
 import { MarchGridMemo } from '../march-grid';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Útok skupiny výpravy na ves (groups.md – body 1, 2, 4, 10 a 15; plán 2026-12-06-groups – Úloha B4):
 // skupina dojde k cizí vsi a nájezd jde jako u tažení (`raidTick` nad `raidHostOf`) – kořist do

@@ -7,7 +7,7 @@ import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { JourneyCommand, JourneyIntent, JourneyState, VillageTarget } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Řízení mužů v nájezdu skupiny na ves (groups.md, bod 7 – Martin 7. 12. 2026: „Obránce by měl
 // řídit svoje lidi v boji stejně jako útočník a stejně jako je tomu v klasických realtimových

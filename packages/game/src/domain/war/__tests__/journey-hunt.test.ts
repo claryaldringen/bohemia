@@ -23,7 +23,7 @@ import type {
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { JOURNEY, WAR } from '../rules-war';
 import { dayOfTick, hoursPerTick, msOfTick, TICKS_PER_SECOND } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Lov ve výpravě (plán 2026-11-22-hunting – Úloha 6; Rozhodnutí 1, 4, 6): vyhlášení (nová výprava
 // jen s lovem, nebo příkaz `hunt` běžící výpravě), honci ke dveřím lesa, vyběhnutí zvířete, útěk

@@ -1,75 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { applyInboxDay, type VillageEventBody } from '../../village/core/inbox';
 import { PLAGUE } from '../../village/rules/rules-contagion';
-import type { PlagueState } from '../../village/types/types-contagion';
 import type { VillageState } from '../../village/types';
 import { dwelling, kin, village } from '../../village/__tests__/kin-fixtures';
 import { applyCaptiveReturns } from '../captives';
-import { stepCampaign } from '../campaign';
-import type { CampaignMap, CampaignState, CampaignWorld } from '../war-types';
-import { applyCampaignReturn, applyRaidResult, type CampaignReturn } from '../raid-apply';
-import { campaign, flat, LAUNCH, SET_OUT, SUMMER, world } from './campaign-fixtures';
-
-// Mor s vojskem a zajatci (disasters.md – Mor; plán 2026-12-04-plagues.md – Úloha 11): vojsko se
-// nakazí ve vsi s morem a nese ho 30 dní, vyplenenou ves nakazí i zavřenou, domů přinese mor do
-// domácností svých mužů; propuštěný zajatec z vsi s morem; zavřená ves – návrat za vsí.
-
-const TARGET: CampaignMap = { landscape: flat(), obstacles: null, villageIds: ['knezice'] };
-const MEADOW: CampaignMap = { landscape: flat(), obstacles: null, villageIds: [] };
-
-/** Mor ve vsi – nemocná domácnost `dwellingId` do dne `until`. */
-function plagueIn(dwellingId: number, until: number): PlagueState {
-  return { since: until - 20, source: 'caravan', sick: { [dwellingId]: until }, done: [], dead: 0 };
-}
-
-/** Kněžice (jako `raid-campaign.test.ts`): rodina u cíle tažení, při přesile se vzdá. */
-function knezice(plague = false): VillageState {
-  const people = [
-    kin({ id: 1, age: 30, sex: 'male', spouse: 2 }, SUMMER),
-    kin({ id: 2, age: 28, sex: 'female', spouse: 1 }, SUMMER),
-    kin({ id: 3, age: 5, sex: 'male', mother: 2, father: 1 }, SUMMER),
-  ];
-  const v = village(people, undefined, {
-    lastDay: SUMMER,
-    storesKg: 1000,
-    livestock: {
-      herds: { sheep: 6, goat: 0, pig: 0, cow: 0 },
-      young: { sheep: 0, goat: 0, pig: 0, cow: 0 },
-    },
-  });
-  v.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
-  if (plague) v.plague = plagueIn(v.dwellings[0]!.id, SUMMER + 20);
-  return v;
-}
-
-function raidWorld(target: VillageState): CampaignWorld {
-  return {
-    clock: world,
-    landscapeOf: (cell) => (cell.x === 1 && cell.y === 0 ? TARGET : MEADOW),
-    villageAt: (id) => (id === 'knezice' ? target : null),
-  };
-}
-
-const START = campaign({
-  assembly: { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } },
-  target: { villageId: 'knezice', name: 'Kněžice', cell: { x: 1, y: 0 }, pos: { x: -880, z: 30 } },
-  ambush: true,
-});
-const END = LAUNCH + 3000;
-
-function run(start: CampaignState, target: VillageState): ReturnType<typeof stepCampaign> {
-  return stepCampaign(start, END, SET_OUT, raidWorld(target));
-}
-
-function bodyOf<K extends VillageEventBody['kind']>(
-  step: ReturnType<typeof stepCampaign>,
-  villageId: string,
-  kind: K,
-): Extract<VillageEventBody, { kind: K }> {
-  const found = step.villageEvents.find((e) => e.villageId === villageId && e.body.kind === kind);
-  if (!found) throw new Error(`chybí ${kind} do ${villageId}`);
-  return found.body as Extract<VillageEventBody, { kind: K }>;
-}
+import { applyCampaignReturn, type CampaignReturn } from '../raid-apply';
+import { SUMMER } from './war-fixtures';
 
 /** Lhota – muž 1 (dům 1) a muž 2 (dům 2) na tažení c1, žena 3 doma v domě 3 (daleko). */
 function lhota(): VillageState {
@@ -92,27 +28,6 @@ function lhota(): VillageState {
 const RETURN: CampaignReturn = { campaignId: 'c1', back: [1, 2], wounded: [], fallen: [] };
 
 describe('vojsko a mor', () => {
-  it('nájezd na ves s morem: vojsko ho nese 30 dní od nájezdu a přinese domů', () => {
-    const step = run(START, knezice(true));
-    expect(step.state.phase).toBe('done');
-    const raidDay = step.state.raidDay!;
-    expect(step.state.plagueUntil).toBe(raidDay + PLAGUE.carryDays);
-    // vojsko bylo zdravé – vyplenenou ves nenakazí (mor tam už je)
-    expect(bodyOf(step, 'knezice', 'raid-result').result.plague).toBeUndefined();
-    const back = bodyOf(step, 'lhota', 'campaign-return').result;
-    expect(back.plague).toBe(true);
-    // odvedení jdou s vojskem – usadí se a jejich domácnosti se nakazí taky
-    const home = lhota();
-    const day = SUMMER + 8;
-    applyCampaignReturn(home, day, { ...back, back: [1, 2] });
-    expect(home.plague?.source).toBe('army');
-    expect(home.plague?.sick[1]).toBe(day + 1 + PLAGUE.sickDays);
-    expect(home.plague?.sick[2]).toBe(day + 1 + PLAGUE.sickDays);
-    const led = home.people.filter((p) => p.id >= 500).map((p) => p.dwellingId);
-    expect(led.length).toBeGreaterThan(0);
-    for (const id of led) expect(home.plague?.sick[id]).toBe(day + 1 + PLAGUE.sickDays);
-  });
-
   it('návrat s morem nakazí jen domácnosti vrácených mužů', () => {
     const home = lhota();
     const day = SUMMER + 8;
@@ -121,33 +36,6 @@ describe('vojsko a mor', () => {
       1: day + 1 + PLAGUE.sickDays,
       2: day + 1 + PLAGUE.sickDays,
     });
-  });
-
-  it('nakažené vojsko nakazí napadenou ves – i zavřenou', () => {
-    const start: CampaignState = { ...START, plagueUntil: SUMMER + 25 };
-    const step = run(start, knezice());
-    const raid = bodyOf(step, 'knezice', 'raid-result').result;
-    expect(raid.plague).toBe(true);
-    expect(bodyOf(step, 'lhota', 'campaign-return').result.plague).toBe(true);
-    const target = knezice();
-    target.closed = { since: SUMMER - 3, by: 'lord', patrol: true };
-    const day = SUMMER + 4;
-    const chronicle = applyRaidResult(target, day, { ...raid, led: [], fallen: [], wounded: [] });
-    expect(target.plague).toMatchObject({ source: 'army', fromName: 'Lhota', since: day });
-    expect(Object.values(target.plague!.sick)).toEqual([day + 1 + PLAGUE.sickDays]);
-    expect(chronicle).toContainEqual({ day, kind: 'plague', source: 'army', fromName: 'Lhota' });
-  });
-
-  it('po 30 dnech vojsko mor nenese – tažení beze změny', () => {
-    const clean = run(START, knezice());
-    expect(clean.state.plagueUntil).toBeUndefined();
-    const expired = run({ ...START, plagueUntil: SUMMER }, knezice());
-    expect(bodyOf(expired, 'knezice', 'raid-result').result.plague).toBeUndefined();
-    expect(bodyOf(expired, 'lhota', 'campaign-return').result.plague).toBeUndefined();
-    const { plagueUntil, ...rest } = expired.state;
-    expect(plagueUntil).toBe(SUMMER);
-    expect(JSON.stringify(rest)).toBe(JSON.stringify(clean.state));
-    expect(JSON.stringify(expired.villageEvents)).toBe(JSON.stringify(clean.villageEvents));
   });
 
   it('návrat bez moru do otevřené vsi stav nemoru nemění', () => {

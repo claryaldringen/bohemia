@@ -7,7 +7,7 @@ import { newJourney, stepJourney } from '../journey';
 import type { JourneyCommand, JourneyIntent, JourneyRecruit, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Lidé z víc vsí ve skupině (groups.md – bod 12b; Martin 6. 12. 2026: „jedna skupina smí mít lidi
 // z víc vsí rodu – sejdou se, kam je hráč pošle“): výprava hráče je jedna, ves člověka je

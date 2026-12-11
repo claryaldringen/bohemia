@@ -11,7 +11,7 @@ import type { BridgeTarget, JourneyCommand, JourneyIntent, JourneyState } from '
 import { MarchGridMemo } from '../march-grid';
 import { WAR } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Útok skupiny na most (bridges.md – Zničení ve válce; Martin 8. 12. 2026: „U mostu ať přesekají
 // pilíře - i řeka se svažuje do hloubky a proudu postupně“): skupina dojde k pilíři u bližšího

@@ -8,7 +8,7 @@ import type { JourneyChurch, JourneyState, PartyPresence } from '../journey-type
 import { dist2 } from '../orders';
 import { WAR } from '../rules-war';
 import { hoursPerTick } from '../ticks';
-import { flat, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, SUMMER, world as clock } from './war-fixtures';
 import {
   bodiesOf,
   DOOR,

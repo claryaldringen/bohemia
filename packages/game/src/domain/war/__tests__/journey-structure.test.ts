@@ -18,7 +18,7 @@ import { MarchGridMemo } from '../march-grid';
 import type { SeenCell } from '../seen';
 import { msOfTick } from '../ticks';
 import { palisade } from './battle-fixtures';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Útok skupiny na dřevěnou stavbu – boj s cílem a konec (plán 2026-12-10-wooden-fire – Úloha 5;
 // groups.md – Útok na dřevěné stavby, Rozhodnutí plánu 2, 7 a 8): skupina jede nájezd na ves stavby,

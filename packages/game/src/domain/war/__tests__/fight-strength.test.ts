@@ -6,7 +6,7 @@ import type { Person } from '../../village/types';
 import { fightStrength } from '../fight-strength';
 import { WAR } from '../rules-war';
 import { lineManStrength, villagerStrength } from '../strength';
-import { SUMMER } from './campaign-fixtures';
+import { SUMMER } from './war-fixtures';
 
 // Síla člověka v boji skupin (groups.md – bod 3; plán 2026-12-06-groups – Rozhodnutí plánu 5):
 // stejně jako obránci vsi – muž rodu podle zkušenosti (na koni se svým koněm), muž 16–44 let silou

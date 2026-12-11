@@ -26,7 +26,7 @@ import {
 } from '../patrol-types';
 import { JOURNEY, WAR } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
-import { flat, LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, MEADOW, world as clock } from './war-fixtures';
 
 // Hlídka ve výpravě (patrols.md – Pravidla 2 a 3; plán 2026-12-05-patrols – Úloha 1, Rozhodnutí 2):
 // nastavení hlídání na skupině, čekání s blokováním neběží, rozkaz a odvolání nastavení smažou.

@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_WORLD } from '../../calendar';
 import type { JourneyState } from '../journey-types';
-import {
-  armyApproaching,
-  armyOnCell,
-  groupApproaching,
-  refugeReturnDays,
-  stewardMayReturn,
-} from '../refuge-return';
-import { campaign } from './campaign-fixtures';
+import { armyOnCell, groupApproaching, refugeReturnDays, stewardMayReturn } from '../refuge-return';
+import { raidHost } from './war-fixtures';
 
 // Návrat uprchlíků (plán 2026-11-09 – Úloha 10, Otevřené 11): vojsko na mapě, cesta zpět ve
 // dnech, kdy vrací správce.
@@ -18,21 +12,12 @@ const HERE = { x: 1, y: 0 };
 
 describe('armyOnCell', () => {
   it('skupina s aktivním mužem na políčku – ano; jinde nebo bez aktivních – ne', () => {
-    const base = campaign();
+    const base = raidHost();
     const on = { ...base, groups: base.groups.map((g) => ({ ...g, cell: { ...HERE } })) };
     expect(armyOnCell(on, HERE)).toBe(true);
     expect(armyOnCell(on, { x: 2, y: 0 })).toBe(false);
     const fled = { ...on, members: on.members.map((m) => ({ ...m, status: 'fallen' as const })) };
     expect(armyOnCell(fled, HERE)).toBe(false);
-  });
-});
-
-describe('armyApproaching', () => {
-  it('cíl na pochodu – ano; vojsko na zpáteční cestě nebo jiný cíl – ne', () => {
-    const s = { ...campaign(), phase: 'marching' as const };
-    expect(armyApproaching(s, 'knezice')).toBe(true);
-    expect(armyApproaching(s, 'lhota')).toBe(false);
-    expect(armyApproaching({ ...s, phase: 'returning' }, 'knezice')).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { churchGroupsIn, msOfTick, newJourney, outsidePresences } from '../../domain/war';
-import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
 import {
   WOODS_HOME,
   hiddenJourney,

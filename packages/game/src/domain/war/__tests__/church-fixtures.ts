@@ -16,7 +16,7 @@ import type {
 } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Společné fixtury Útoku na kostel (plán 2026-12-10-church-attack – Úlohy 4, 5, 7 a 8): Kněžice
 // s kostelem 50 (kněz, vosk a víno) na mapě (1, 0), výprava Lhoty `j1` u dveří, běh výpravy

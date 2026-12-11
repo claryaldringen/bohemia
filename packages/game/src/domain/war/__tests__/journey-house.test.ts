@@ -24,7 +24,7 @@ import type {
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { CAPTIVES, JOURNEY } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Zajatec v domě – útěk a smíření (plán 2026-12-08-captives-forest-herds – Úloha 8; groups.md,
 // řádky 40, 41, 50 a 51): zajatec v domě je ponechaný člověk – po 3 dnech vyjde a jde domů sám

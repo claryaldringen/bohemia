@@ -14,7 +14,7 @@ import type {
 } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { dayOfTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, world as clock } from './war-fixtures';
 
 // Obchod skupiny ve vsi v kroku výpravy (groups.md – Obchod skupiny ve vsi; plán
 // 2026-12-11-group-trade – Úloha 3): příkaz `trade` stojícímu hloučku na mapě vsi, mince rodu bez

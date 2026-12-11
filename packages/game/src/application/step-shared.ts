@@ -4,17 +4,18 @@ import { isVillageExtinct } from '../domain/village/core/extinction';
 import { isVillageAbandoned } from '../domain/village/people/departure';
 import type { VillageState } from '../domain/village/types';
 import type { GridCell } from '../domain/village/people/world-grid';
+import type { NewVillageEvent } from '../domain/village/core/inbox';
 import {
   isHarmlessArmy,
   MarchGridMemo,
   UNKNOWN_ALARM_OWNER,
   type AlarmOwner,
-  type CampaignIntent,
+  type CampaignAttack,
   type CampaignJourneyCommand,
   type UnitAdoption,
   type CampaignMap,
+  type CampaignNotice,
   type CampaignOutbox,
-  type CampaignStep,
   type CampaignWorld,
   type KnowledgeOut,
   type CaravanPresence,
@@ -189,7 +190,7 @@ export function forgetEnded(memory: CampaignMemory<unknown>, active: readonly st
 
 /** Záměry, se kterými se počítalo do taktu `tick` – jiný seznam = paměť neplatí. */
 export function memoIntentsKey(
-  intents: readonly Pick<CampaignIntent, 'seq' | 'tick'>[],
+  intents: readonly { seq: number; tick: number }[],
   tick: number,
 ): string {
   return intents
@@ -205,7 +206,7 @@ export function memoIntentsKey(
 export function roundStart<S extends { tick: number }>(
   memo: CampaignMemo<S> | undefined,
   from: { state: S; version: string },
-  intents: readonly Pick<CampaignIntent, 'seq' | 'tick'>[],
+  intents: readonly { seq: number; tick: number }[],
   toTick: number,
 ): S {
   const state = from.state;
@@ -265,19 +266,27 @@ export async function gistsOfKnown(
 }
 
 /**
- * Výsledek kroku po taktech – tvar `CampaignStep` pro stav `S` (tažení, výjezd – `JourneyStep`);
- * záměry jiným výpravám `C` – tažení ztráty hlídky, výprava i napadení a propuštění (`FightCommand`).
+ * Výsledek kroku po taktech pro stav `S` (výjezd – `JourneyStep`); záměry jiným výpravám `C` –
+ * výprava i napadení a propuštění (`FightCommand`).
  */
-export type LoadedStep<S, C = CampaignJourneyCommand> = Omit<
-  CampaignStep,
-  'state' | 'journeyCommands'
-> & {
+export type LoadedStep<S, C = CampaignJourneyCommand> = {
   state: S;
-  journeyCommands?: C[];
-  /** Znalost map pro rod (`JourneyStep.knowledge`, `CampaignStep.knowledge`). */
+  /** Události do schránek vsí – `ref` = `<druh>:<id>:<takt>:<n>` (opakování se zahodí). */
+  villageEvents: NewVillageEvent[];
+  notices: CampaignNotice[];
+  /** Znalost map pro rod (`JourneyStep.knowledge`). */
   knowledge?: KnowledgeOut[];
-  /** Předání jednotek výpravám jiných hráčů (`JourneyStep.adoptions`); tažení je nemá. */
+  journeyCommands?: C[];
+  /** Útoky, kterými vzniká válka; bez boje chybí. */
+  attacks?: CampaignAttack[];
+  /** Předání jednotek výpravám jiných hráčů (`JourneyStep.adoptions`). */
   adoptions?: UnitAdoption[];
+  /**
+   * Takt se zastavil – chybí tyto mapy a vsi, nebo (`presence`, seznamy prázdné) varovaná ves se
+   * v posledním spočteném taktu zeptala na přítomnost hráče a krok čeká na odpověď (`pauseOnAsk`);
+   * null = spočteno do `toTick`.
+   */
+  waiting: { cells: GridCell[]; villageIds: string[]; presence?: true } | null;
 };
 
 /** Porty dopočtu s načítáním; paměť workeru kteréhokoli druhu stavu (čte jen mapy, vsi a mřížky). */

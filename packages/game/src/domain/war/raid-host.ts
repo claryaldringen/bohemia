@@ -1,44 +1,85 @@
 import type { Person, PersonRef } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
-import type { CampaignMember, CampaignState } from './war-types';
+import type { CampaignAlarm } from './alarm-types';
+import type { BattleState } from './battle';
+import type {
+  CampaignGroup,
+  CampaignGuard,
+  CampaignLoot,
+  CampaignMember,
+  CampaignPhase,
+  CampaignReturnReason,
+  CampaignSupplies,
+  CampaignTarget,
+  CampaignVillage,
+  SurrenderOrder,
+} from './war-types';
 import type { Pos } from './march-grid';
 
 // Hostitel nájezdu (plán 2026-12-06-groups – Úloha B3): část stavu, nad kterou běží nájezd (`raid.ts`),
-// varování, posli a útěk (`alarm.ts`, `alarm-steward.ts`, `messenger.ts`, `evacuation.ts`). Dnes je
-// hostitelem tažení (`CampaignState` ho splní beze změny), skupina výpravy ho dostane v Úloze B4
-// (`raidHostOf`). Seznam polí = pole, která tyto funkce čtou nebo mění.
+// varování, posli a útěk (`alarm.ts`, `alarm-steward.ts`, `messenger.ts`, `evacuation.ts`). Dřív jím
+// bylo tažení, dnes ho skládá skupina výpravy (`raidHostOf`). Seznam polí = pole, která tyto funkce
+// čtou nebo mění.
 
 /** Stav, nad kterým běží nájezd, varování, posli a útěk. */
-export type RaidHost = RaidUnits &
-  Pick<
-    CampaignState,
-    | 'id'
-    | 'seed'
-    | 'tick'
-    | 'day'
-    | 'playerId'
-    | 'leaderName'
-    | 'commander'
-    | 'deputy'
-    | 'assembly'
-    | 'target'
-    | 'members'
-    | 'groups'
-    | 'supplies'
-    | 'loot'
-    | 'captives'
-    | 'surrendered'
-    | 'liveCommand'
-    | 'ambush'
-    | 'raidDay'
-    | 'plagueUntil'
-    | 'discovered'
-    | 'battle'
-    | 'guards'
-    | 'alarm'
-    | 'phase'
-    | 'returnReason'
-  >;
+export type RaidHost = RaidUnits & RaidHostState;
+
+/**
+ * Pole hostitele nájezdu – dřív část stavu tažení, dnes je skládá skupina výpravy (`raidHostOf`).
+ */
+export interface RaidHostState {
+  id: string;
+  /** Seed tažení – náhoda taktu jen z něj a čísla taktu (`tickRandom`). */
+  seed: number;
+  /** Poslední spočtený takt (stav na jeho konci). */
+  tick: number;
+  /** Herní den posledního spočteného taktu – denní krok (jídlo, mráz) jednou za den. */
+  day: number;
+  phase: CampaignPhase;
+  /** Vůdce tažení (hráč) a jméno hlavy rodu do kroniky. */
+  playerId: string;
+  leaderName: string;
+  commander: PersonRef;
+  deputy: PersonRef | null;
+  assembly: CampaignVillage;
+  target: CampaignTarget;
+  members: CampaignMember[];
+  groups: CampaignGroup[];
+  supplies: CampaignSupplies;
+  loot: CampaignLoot;
+  /** Odvedení a zajatí (Ú6.10, Ú6.11). */
+  captives: PersonRef[];
+  /** Co se vzdanými (u tažení vedeného NPC rozkaz, u živého vedení výchozí volba). */
+  surrendered?: SurrenderOrder;
+  /** Velí hráčův muž – hráč vede živě (war.md – Velení). */
+  liveCommand: boolean;
+  /** Přepadení bez opovědi (kronika nájezdu); chybí – s opovědí, nebo neznámo (starší stav). */
+  ambush?: true;
+  /** Den, kdy tažení poslalo výsledek nájezdu do vsí (`raid-result`) – jen jednou; chybí – ještě ne. */
+  raidDay?: number;
+  /**
+   * Vojsko nese mor (disasters.md – Mor; plán nákaz 2026-12-04 – Úloha 11): první den bez moru –
+   * nakazilo se ve vsi s morem (shromáždění mužů, nájezd), nese ho `PLAGUE.carryDays`. Chybí –
+   * nenese.
+   */
+  plagueUntil?: number;
+  /** Objevené stavby cílové vsi (Ú6.14 – mlha války). */
+  discovered: number[];
+  /** Proč se vrací (od fáze `returning`). */
+  returnReason: CampaignReturnReason | null;
+  /** Boj na mapě cíle (war.md – Boj; Ú6.8) – od prvního taktu nájezdu; chybí – zatím nebojovali. */
+  battle?: BattleState;
+  /**
+   * Hosté z ochrany pánem, kteří se v boji bránili se vsí (vassalage.md – Ochrana vojskem): číslo
+   * v boji (záporné) → osoba v domovské vsi. Chybí – žádní hosté nebo boj ještě nezačal.
+   */
+  guards?: CampaignGuard[];
+  /**
+   * Varování, poslové a útěk do hradiště (war.md; plán 2026-11-09): vsi, které vojsko spatřily,
+   * jejich poslové a skupiny uprchlíků. Chybí – nikdo vojsko zatím nespatřil (i starší bod).
+   */
+  alarm?: CampaignAlarm;
+}
 
 /**
  * Zajetí jednotkami (plán 2026-12-08-captives-forest-herds – Úloha 5; groups.md, řádek 39): hostitel

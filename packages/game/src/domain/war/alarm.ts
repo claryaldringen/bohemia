@@ -38,31 +38,6 @@ export type AlarmIntentBody = Extract<
   }
 >;
 
-/** Je záměr záměrem obránce varované vsi (`alarm-*`, `lord-surrender`)? */
-export function isAlarmIntent(body: IntentBody): body is AlarmIntentBody {
-  return (
-    body.kind === 'alarm-messenger' ||
-    body.kind === 'alarm-flee' ||
-    body.kind === 'alarm-domain' ||
-    body.kind === 'alarm-presence' ||
-    body.kind === 'lord-surrender'
-  );
-}
-
-/**
- * Dává záměr obránce, ne vůdce tažení (`alarm-*` – majitel varované vsi, `turn-back` se `surrender`
- * – držitel cíle dal Začít znovu)? Tažení přijme záměr obránce jen od cizího hráče, ostatní jen
- * od vůdce.
- */
-export function isDefenderIntent(body: IntentBody): boolean {
-  return isSurrenderIntent(body) || isAlarmIntent(body);
-}
-
-/** Ves cíle se vzdala (Začít znovu obránce – `turn-back` se `surrender`) – záměr obránce. */
-export function isSurrenderIntent(body: IntentBody): boolean {
-  return body.kind === 'turn-back' && body.surrender === true && body.restart === true;
-}
-
 /** Políčko vsi ve varování (`cell`, jinak políčko spatření – vesničan viděl vojsko na mapě vsi). */
 export function alarmCellOf(v: AlarmVillage): GridCell {
   return v.cell ?? v.seenAt.cell;

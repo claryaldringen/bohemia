@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Fortification } from '../../village/fortification/types';
 import type { BattleField, BattleState } from '../battle';
-import type { CampaignState } from '../war-types';
 import { outward } from '../ladders';
+import type { RaidHost } from '../raid-host';
 import type { Pos } from '../march-grid';
 import { approachStep, fastestApproach } from '../npc-assault';
-import { npcIntents } from '../npc-commander';
+import { npcRaidIntents } from '../npc-commander';
 import { dist2 } from '../orders';
 import { WAR } from '../rules-war';
 import { occupied, wallPosts } from '../wall-defense';
@@ -21,7 +21,7 @@ import {
   palisade,
   run,
 } from './battle-fixtures';
-import { campaign, worldOf } from './campaign-fixtures';
+import { raidHost } from './war-fixtures';
 
 // NPC velitel u hradby (fortifications.md – Obrana bez násobku, NPC velitel; plán hradeb –
 // Úloha 20): nejrychlejší postup přes opevnění a kdy hradbu napadne; skupina „držet místo“ za
@@ -49,8 +49,8 @@ function siege(
 }
 
 /** Tažení NPC velitele ve fázi nájezdu s bojem `b`. */
-function raiding(b: BattleState): CampaignState {
-  return { ...campaign({ liveCommand: false, target: TARGET }), phase: 'raiding', battle: b };
+function raiding(b: BattleState): RaidHost {
+  return { ...raidHost({ liveCommand: false, target: TARGET }), phase: 'raiding', battle: b };
 }
 
 /** Úsek opevnění, jehož střed je nejblíž bodu. */
@@ -83,12 +83,12 @@ describe('nejrychlejší postup přes hradbu (fastestApproach)', () => {
     const lead = fastestApproach(f, b, 10, leader)!;
     const stage = approachStep(f, leader, lead);
     expect(Math.sqrt(dist2(stage, lead.at))).toBeCloseTo(4, 6);
-    expect(npcIntents(raiding(b), worldOf(), f)).toEqual([
+    expect(npcRaidIntents(raiding(b), f)).toEqual([
       { kind: 'march', to: { cell: TARGET.cell, pos: stage } },
     ]);
     // u místa napadne nejbližšího obránce
     fighter(b, 'a:0').pos = { ...lead.at };
-    const [intent] = npcIntents(raiding(b), worldOf(), f);
+    const [intent] = npcRaidIntents(raiding(b), f);
     expect(intent?.kind).toBe('strike');
   });
 
@@ -113,7 +113,7 @@ describe('nejrychlejší postup přes hradbu (fastestApproach)', () => {
     expect(way.method).toBe('mine');
     expect(way.hours).toBeCloseTo(480 / 4, 6);
     expect(way.hours).toBeGreaterThan(WAR.npc.maxAssaultHours);
-    expect(npcIntents(raiding(b), worldOf(), f)).toEqual([{ kind: 'plunder' }]);
+    expect(npcRaidIntents(raiding(b), f)).toEqual([{ kind: 'plunder' }]);
   });
 
   it('mezera po průlomu → jde mezerou (dřívější průlom i průlom v boji)', () => {
@@ -165,10 +165,10 @@ describe('nejrychlejší postup přes hradbu (fastestApproach)', () => {
   it('slabší vojsko než 1,5 × obránci → obrat; ves bez hradby se silnějším vojskem napadne', () => {
     const f = field([]);
     const posts = [-20, -10, 0, 10, 20, 30].map((x) => ({ x, z: 0 }));
-    expect(npcIntents(raiding(siege(f, 8, posts)), worldOf(), f)).toEqual([
+    expect(npcRaidIntents(raiding(siege(f, 8, posts)), f)).toEqual([
       { kind: 'turn-back', reason: 'order' },
     ]);
-    const [intent] = npcIntents(raiding(siege(f, 9, posts)), worldOf(), f);
+    const [intent] = npcRaidIntents(raiding(siege(f, 9, posts)), f);
     expect(intent?.kind).toBe('strike');
   });
 

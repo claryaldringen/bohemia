@@ -1,18 +1,10 @@
 import type { WorldClock } from '../calendar';
 import { fortHasWall, fortsContaining } from '../village/fortification';
 import { untakenRefuges, type BattleField, type BattleState, type Fighter } from './battle';
-import type {
-  CampaignGroup,
-  CampaignMember,
-  CampaignPlace,
-  CampaignReturnReason,
-  CampaignState,
-  CampaignWorld,
-  IntentBody,
-} from './war-types';
+import type { CampaignPlace, IntentBody } from './war-types';
 import { approachStep, fastestApproach, passageOpen } from './npc-assault';
 import { dist2, inFight, nearest, orderHeard } from './orders';
-import { lootCapacity } from './raid-apply';
+import type { RaidHostState } from './raid-host';
 import { WAR } from './rules-war';
 import { forceOf, outmatches } from './strength';
 import { hoursPerTick, TICKS_PER_SECOND } from './ticks';
@@ -30,23 +22,8 @@ const REGOAL_M = 10;
 /** Velitel je u místa postupu přes hradbu (a odtud napadne), stojí-li do tolika metrů (m). */
 const AT_APPROACH_M = 3;
 
-/**
- * Záměry NPC velitele pro takt (pochod a nájezd; jinak žádné). Stav, svět ani bojiště nemění.
- * `field` – bojiště nájezdu s opevněním cíle (`battleFieldOf`); bez něj velitel o hradbě neví.
- */
-export function npcIntents(
-  state: CampaignState,
-  world: CampaignWorld,
-  field: BattleField | null = null,
-): IntentBody[] {
-  if (state.phase !== 'marching' && state.phase !== 'raiding') return [];
-  const reason = turnReason(state, world);
-  if (reason !== null) return [{ kind: 'turn-back', reason }];
-  return state.phase === 'marching' ? marchIntents(state) : npcRaidIntents(state, field);
-}
-
 /** Co NPC velitel v nájezdu čte – boj a cíl (tažení i skupina výpravy – `journey-npc.ts`). */
-export type NpcRaidHost = Pick<CampaignState, 'battle' | 'target'>;
+export type NpcRaidHost = Pick<RaidHostState, 'battle' | 'target'>;
 
 /**
  * Bojovník, kterého NPC velitel v boji řídí: velitel, dokud bojuje (i prolamuje), jinak zástupce;
@@ -58,77 +35,6 @@ export function npcLeader(b: BattleState): Fighter | null {
     if (f && inFight(f)) return f;
   }
   return null;
-}
-
-/** Muž, který velí: velitel, dokud je ve vojsku, jinak zástupce; nikdo – null. */
-export function actingLeader(s: CampaignState): CampaignMember | null {
-  for (const ref of [s.commander, s.deputy]) {
-    if (ref === null) continue;
-    const m = s.members.find(
-      (x) => x.ref.villageId === ref.villageId && x.ref.personId === ref.personId,
-    );
-    if (m?.status === 'active') return m;
-  }
-  return null;
-}
-
-/**
- * Proč se NPC velitel obrátí (war.md – Velení): bod zlomu jeho skupiny, padlá, zajatá nebo uprchlá
- * polovina vojska, plná nosnost, jídlo jen na cestu domů; jinak null.
- */
-function turnReason(s: CampaignState, world: CampaignWorld): CampaignReturnReason | null {
-  const b = s.battle?.outcome === 'ongoing' ? s.battle : null;
-  const lead = actingLeader(s);
-  if (b && lead) {
-    const own = b.groups.find((g) => g.side === 'attack' && g.id === lead.group);
-    if (own?.broken) return 'routed';
-  }
-  const fled = new Set<number>();
-  for (const f of b?.fighters ?? []) {
-    if (f.side === 'attack' && (f.state === 'flee' || f.state === 'fled')) fled.add(f.ref);
-  }
-  let lost = 0;
-  s.members.forEach((m, i) => {
-    if (m.status !== 'active' || fled.has(i)) lost++;
-  });
-  if (s.members.length > 0 && lost >= WAR.npc.lostShare * s.members.length - 1e-9) return 'routed';
-  const fit = s.members.filter((m) => m.status === 'active' && !m.wounded).length;
-  if (s.loot.foodKg > 0 && s.loot.foodKg >= lootCapacity(fit, s.supplies.foodKg) - 1e-9) {
-    return 'arrived';
-  }
-  const active = s.members.filter((m) => m.status === 'active').length;
-  if (active > 0 && s.supplies.foodKg <= homeFoodKg(s, world) + 1e-9) return 'supplies';
-  return null;
-}
-
-/**
- * Jídlo na cestu domů (war.md – Velení: Podrobnosti NPC velitele) – muži na nohou × denní potřeba
- * × dny cesty do shromaždiště (`daysHome`). Zbývá-li ho jen tolik, NPC velitel se obrátí; klesne-li
- * jídlo pod ně, živě vedenému tažení muži dezertují (war.md – Zásoby tažení: Živé vedení bez rozkazu).
- */
-export function homeFoodKg(s: CampaignState, world: CampaignWorld): number {
-  const active = s.members.filter((m) => m.status === 'active').length;
-  return active * WAR.foodKgPerManDay * daysHome(s, world);
-}
-
-/** Skupina velitele (jinak první s muži na nohou) – odtud se měří cesta domů. */
-function leadGroup(s: CampaignState): CampaignGroup | null {
-  const lead = actingLeader(s);
-  const withMen = (g: CampaignGroup): boolean =>
-    s.members.some((m) => m.group === g.id && m.status === 'active');
-  return s.groups.find((g) => g.id === lead?.group && withMen(g)) ?? s.groups.find(withMen) ?? null;
-}
-
-/**
- * Herní dny cesty domů do shromaždiště – vzdušnou čarou tempem vojska (jako odhad cesty v přípravě
- * tažení; návrh Clauda).
- */
-export function daysHome(s: CampaignState, world: CampaignWorld): number {
-  const g = leadGroup(s);
-  if (!g) return 0;
-  const map = world.landscapeOf(g.cell) ?? world.landscapeOf(s.assembly.cell);
-  const side = map ? map.landscape.size * map.landscape.cellSizeM : 0;
-  return walkDays(g, s.assembly, side, world.clock);
 }
 
 /**
@@ -145,26 +51,6 @@ export function walkDays(
   const dz = (from.cell.y - to.cell.y) * sideM + from.pos.z - to.pos.z;
   const secondsPerDay = 24 / hoursPerTick(clock) / TICKS_PER_SECOND;
   return Math.sqrt(dx * dx + dz * dz) / WAR.pace.metersPerSecond / secondsPerDay;
-}
-
-/**
- * Pochod: skupiny jdou k cíli podle rozkazu (hráč je mohl poslat jinam, než odešel). Cíl posunutý
- * na dosažitelné místo (`settleGoal` – místo rozkazu v `orderedPos`) je cíl tažení, ne „jinam“.
- */
-function marchIntents(s: CampaignState): IntentBody[] {
-  const t = s.target;
-  const astray = s.groups.some((g) => {
-    if (!s.members.some((m) => m.group === g.id && m.status === 'active')) return false;
-    if (g.goal === null) return true;
-    const pos = g.orderedPos ?? g.goal.pos;
-    return (
-      g.goal.cell.x !== t.cell.x ||
-      g.goal.cell.y !== t.cell.y ||
-      pos.x !== t.pos.x ||
-      pos.z !== t.pos.z
-    );
-  });
-  return astray ? [{ kind: 'march', to: { cell: { ...t.cell }, pos: { ...t.pos } } }] : [];
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CampaignMap } from '../../domain/war';
-import { flat } from '../../domain/war/__tests__/campaign-fixtures';
+import { flat } from '../../domain/war/__tests__/war-fixtures';
 import { foreignMapVillage } from '../neighbour-trails';
 import type { War } from '../wars';
 

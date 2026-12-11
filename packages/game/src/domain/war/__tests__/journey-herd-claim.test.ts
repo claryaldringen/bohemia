@@ -15,7 +15,7 @@ import type {
 } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Cizí stádo bez pasáka (plán 2026-12-08-captives-forest-herds – Úloha 14; groups.md, řádky 49
 // a 54): člověk jiné výpravy, který u stáda bez pasáka stojí, si ho vezme – výprava stáda dostane

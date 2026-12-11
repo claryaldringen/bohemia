@@ -12,7 +12,7 @@ import type {
 import { commandOf, upgradeJourney } from '../journey-upgrade';
 import type { Pos } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, world as clock } from './war-fixtures';
 
 // Převod výjezdu vojvody na výpravu (plán 2026-11-14 – Úloha 1, Rozhodnutí 4, Review Focus 1):
 // starší kontrolní bod a staré záměry se dopočtou stejně jako před výpravami.

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { VillageEventBody } from '../../village/core/inbox';
 import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Dwelling, Person, VillageState } from '../../village/types';
-import { stepCampaign } from '../campaign';
 import type { CampaignMap, CampaignWorld } from '../war-types';
 import { defenderRoster } from '../defenders';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
@@ -17,15 +15,7 @@ import {
 } from '../raid-apply';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
-import {
-  campaign,
-  flat,
-  LAUNCH,
-  member,
-  SET_OUT,
-  SUMMER,
-  world as clock,
-} from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Toulec v nájezdu a obraně vsi (archery.md – Pravidla 1, 4, 5; plán luku – Úloha 5b): obránce střílí
 // jen s lukem a svým toulcem, po boji se toulce vracejí do vsi a vojsku, vzdaný o luk přijde a bojiště
@@ -175,110 +165,6 @@ describe('výsledek nájezdu: toulce, kořist obrany a návrat do vsi', () => {
       quivers: { 1: 9 },
     });
     expect(v.people.map((p) => p.quiver)).toEqual([9, undefined, undefined]);
-  });
-});
-
-describe('nájezd tažení: obrana střílí z vlastního toulce a ten se vrací', () => {
-  const TARGET: CampaignMap = { landscape: flat(), obstacles: null, villageIds: ['knezice'] };
-  const MEADOW: CampaignMap = { landscape: flat(), obstacles: null, villageIds: [] };
-  function knezice(): VillageState {
-    const people: Person[] = [
-      {
-        ...kin({ id: 1, age: 30, sex: 'male', spouse: 2 }, SUMMER),
-        line: true,
-        hasBow: true,
-        quiver: 5,
-        arms: { combat: 50, bow: 50, riding: 0 },
-      },
-      kin({ id: 2, age: 28, sex: 'female', spouse: 1 }, SUMMER),
-    ];
-    const v = village(people, undefined, { lastDay: SUMMER, storesKg: 1000 });
-    v.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
-    return v;
-  }
-  const state = knezice();
-  const w: CampaignWorld = {
-    clock,
-    landscapeOf: (cell) => (cell.x === 1 && cell.y === 0 ? TARGET : MEADOW),
-    villageAt: (id) => (id === 'knezice' ? state : null),
-  };
-  const start = campaign({
-    assembly: { villageId: 'lhota', name: 'Lhota', cell: { x: 0, y: 0 }, pos: { x: 880, z: 0 } },
-    target: {
-      villageId: 'knezice',
-      name: 'Kněžice',
-      cell: { x: 1, y: 0 },
-      pos: { x: -880, z: 30 },
-    },
-    ambush: true,
-    members: [
-      { ...member(1, 0, false), line: true, strength: 2, quiver: 10 },
-      member(2, 1, false),
-      member(3, 1, false),
-    ],
-  });
-  const run = stepCampaign(start, LAUNCH + 6000, SET_OUT, w);
-  const body = <K extends VillageEventBody['kind']>(
-    villageId: string,
-    kind: K,
-  ): Extract<VillageEventBody, { kind: K }> => {
-    const e = run.villageEvents.find((x) => x.villageId === villageId && x.body.kind === kind);
-    if (!e) throw new Error(`chybí ${kind}`);
-    return e.body as Extract<VillageEventBody, { kind: K }>;
-  };
-
-  it('obránce vystřelil – napadená ves dostane jeho neplný toulec; vojsko ten svůj', () => {
-    expect(run.state.phase).toBe('done');
-    const { result } = body('knezice', 'raid-result');
-    expect(result.quivers?.['1']).toBeDefined();
-    expect(result.quivers!['1']!).toBeLessThan(5 + 1);
-    const back = body('lhota', 'campaign-return').result;
-    expect(back.quivers?.['1']).toBeDefined();
-    expect(back.quivers!['1']!).toBeLessThanOrEqual(10);
-    // do stavu vsi
-    const v = knezice();
-    applyRaidResult(v, DAY, result);
-    expect(v.people[0]!.quiver).toBe(result.quivers!['1']);
-  });
-
-  it('vzdaná ves: luk a šípy vzdaného muže vezme vojsko a doma je dá do zásoby vsi', () => {
-    const people: Person[] = [
-      { ...kin({ id: 1, age: 30, sex: 'male', spouse: 2 }, SUMMER), hasBow: true, quiver: 8 },
-      kin({ id: 2, age: 28, sex: 'female', spouse: 1 }, SUMMER),
-      kin({ id: 3, age: 5, sex: 'male', mother: 2, father: 1 }, SUMMER),
-    ];
-    const weak = village(people, undefined, { lastDay: SUMMER, storesKg: 1000 });
-    weak.dwellings[0]!.position = { x: -860, z: 30, rotation: 0 };
-    const yielded = stepCampaign(
-      campaign({
-        assembly: start.assembly,
-        target: start.target,
-        ambush: true,
-      }),
-      LAUNCH + 3000,
-      SET_OUT,
-      { ...w, villageAt: (id) => (id === 'knezice' ? weak : null) },
-    );
-    const back = yielded.villageEvents.find((e) => e.body.kind === 'campaign-return')!.body;
-    if (back.kind !== 'campaign-return') throw new Error('chybí návrat');
-    expect(back.result.loot).toMatchObject({ arrows: 8, bows: 1 });
-    const v = village([kin({ id: 9, age: 30, sex: 'male' })]);
-    applyCampaignReturn(v, DAY, back.result);
-    expect(v.arms).toMatchObject({ arrows: 8, bows: 1 });
-  });
-
-  it('po kouscích taktů = vcelku', () => {
-    let s = start;
-    const events = [];
-    for (let t = LAUNCH + 700; t < LAUNCH + 6000 + 700 && s.phase !== 'done'; t += 700) {
-      const step = stepCampaign(JSON.parse(JSON.stringify(s)), t, SET_OUT, w);
-      s = step.state;
-      events.push(...step.villageEvents);
-    }
-    expect(s.phase).toBe('done');
-    expect(events.find((e) => e.body.kind === 'raid-result')?.body).toEqual(
-      body('knezice', 'raid-result'),
-    );
   });
 });
 

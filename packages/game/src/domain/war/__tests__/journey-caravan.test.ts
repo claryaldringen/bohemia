@@ -19,7 +19,7 @@ import { MarchGridMemo } from '../march-grid';
 import { applyCampaignReturn } from '../raid-apply';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Přepadení karavany kupců (groups.md – bod 24; plán 2026-12-06-groups – Úloha B14): skupina jde ke
 // karavaně na mapě, kterou karavana projíždí, v dohledu ji přepadne – boj s kupci (`battle.ts`), po

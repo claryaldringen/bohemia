@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import { msOfTick, newJourney, type CampaignOutbox } from '../../domain/war';
-import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
 import { deliverFightOutbox, type FightDeliveryDeps } from '../fight-delivery';
 import { InMemoryDisputes } from './in-memory-disputes';
 import { InMemoryHouses } from './in-memory-houses';

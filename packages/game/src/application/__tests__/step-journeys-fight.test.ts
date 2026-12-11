@@ -9,7 +9,7 @@ import {
   type JourneyRecruit,
   type JourneyState,
 } from '../../domain/war';
-import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/war-fixtures';
 import { takeCaptives } from '../../domain/war/journey-captives';
 import { JOURNEY } from '../../domain/war/rules-war';
 import { hoursPerTick } from '../../domain/war/ticks';

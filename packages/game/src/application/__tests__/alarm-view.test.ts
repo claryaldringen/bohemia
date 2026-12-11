@@ -5,7 +5,7 @@ import type { VillageState } from '../../domain/village/types';
 import type { GridCell } from '../../domain/village/people/world-grid';
 import { msOfTick, tickOfMs } from '../../domain/war';
 import { land, palisade } from '../../domain/war/__tests__/battle-fixtures';
-import { campaign, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { raidHost, SUMMER, world } from '../../domain/war/__tests__/war-fixtures';
 import { commandAlarm, villageAlarmView, type CommandAlarmDeps } from '../alarm-view';
 import { newJourney } from '../../domain/war/journey';
 import { InMemoryJourneys } from './in-memory-journeys';
@@ -129,7 +129,7 @@ describe('varování ve výpravě útočníka (plán 2026-12-06-groups – Úloh
   /** Totéž varování vsi A jako u tažení, jen ve výpravě `j1` hráče p1 (skupina na mapě A). */
   async function withJourney(): Promise<{ w: World; journeys: InMemoryJourneys; now: number }> {
     const w = await setup();
-    const s = campaign({ target: { villageId: w.a, cell: { ...A }, pos: { x: 700, z: 0 } } });
+    const s = raidHost({ target: { villageId: w.a, cell: { ...A }, pos: { x: 700, z: 0 } } });
     const j = newJourney(
       {
         id: 'j1',

@@ -4,7 +4,7 @@ import { dayIndexOf } from '../../domain/calendar';
 import { DAY, sender } from '../../domain/vassalage/__tests__/shipment-fixtures';
 import type { Person, VillageState } from '../../domain/village';
 import { msOfTick, newJourney, type CampaignOutbox } from '../../domain/war';
-import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
 import { horse } from '../../domain/village/__tests__/horse-fixtures';
 import { horsePens, penHorses } from '../../domain/village/livestock/horses';
 import { callVassals } from '../call-help';

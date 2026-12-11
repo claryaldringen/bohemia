@@ -11,7 +11,7 @@ import {
   type PatrolSettings,
 } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
-import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
 import {
   commandParty,
   musterExpedition,

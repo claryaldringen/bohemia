@@ -7,7 +7,7 @@ import { ladderMakeTicks } from '../ladders';
 import { dist2 } from '../orders';
 import { WAR } from '../rules-war';
 import { hoursPerTick } from '../ticks';
-import { world as clock } from './campaign-fixtures';
+import { world as clock } from './war-fixtures';
 import {
   bodiesOf,
   DOOR,

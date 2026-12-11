@@ -54,16 +54,6 @@ export function patrolInSight(s: RaidHost, spots: readonly PatrolPoint[]): boole
 }
 
 /**
- * Narazilo vojsko na pochodu na napadenou hlídku (`patrolInSight`)? Registr se čte jen, stojí-li
- * některá skupina s živými muži na mapě cíle.
- */
-export function meetsPatrol(s: RaidHost, ctx: TickContext): boolean {
-  const manned = new Set(s.members.filter((m) => m.status === 'active').map((m) => m.group));
-  if (!s.groups.some((g) => manned.has(g.id) && sameCell(g.cell, s.target.cell))) return false;
-  return patrolInSight(s, targetPatrolSpots(s, ctx));
-}
-
-/**
  * Hlouček napadené skupiny na mapě boje: místo a id lidí domovské vsi (chybí – bod hlídky uložený
  * před Úlohou 12 plánu 2026-12-05-patrols, nikdo).
  */

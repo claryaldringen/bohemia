@@ -22,7 +22,7 @@ import { MarchGridMemo, type Pos } from '../march-grid';
 import { JOURNEY, WAR } from '../rules-war';
 import { mergeKnowledge, type SeenCell } from '../seen';
 import { dayOfTick, hoursPerTick, msOfTick, TICKS_PER_SECOND } from '../ticks';
-import { flat, LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Výjezd vojvody po taktech (lord-control.md – Rozkazy, Na místě a návrat, Pohyb, Zásoby a zima;
 // plán 2026-11-13 – Úloha 1): rozkazy, čekání a návrat, tempo, člen zemře doma, domovská ves

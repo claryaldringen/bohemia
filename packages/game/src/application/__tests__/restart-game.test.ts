@@ -12,7 +12,7 @@ import {
   type JourneyRecruit,
   type JourneyState,
 } from '../../domain/war';
-import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
 import { foundVillageForSettlement } from '../found-village';
 import { loadVillage } from '../load-village';
 import { placeCemetery } from '../place-cemetery';

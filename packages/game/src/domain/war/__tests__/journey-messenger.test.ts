@@ -16,7 +16,7 @@ import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
 import { TRAVEL } from '../../world/rules-travel';
 import type { TidingFact } from '../../world/tidings';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Posel je skutečný člověk na mapě (groups.md, bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný
 // člověk se zprávou“, „A musí být vidět ve scéně“): skupina o jednom člověku výpravy vsi běží

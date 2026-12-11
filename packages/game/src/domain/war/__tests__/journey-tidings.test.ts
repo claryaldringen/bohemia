@@ -11,7 +11,7 @@ import { newMessengerJourney } from '../journey-messenger';
 import type { JourneyIntent, JourneyState } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Skupiny nesou zprávy (news.md – Pravidla 1–2; plán zpráv 2026-12-08 – Úloha 7, Rozhodnutí
 // plánu 3): výprava vymění zprávy s každou vsí, na jejíž mapě stojí hlouček, nejvýš jednou za den

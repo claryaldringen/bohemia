@@ -18,7 +18,7 @@ import {
   palisade,
   run,
 } from './battle-fixtures';
-import { campaign, member } from './campaign-fixtures';
+import { raidHost, member } from './war-fixtures';
 
 // Přechod hradby v boji (fortifications.md – Obrana bez násobku 1, 4, 5; Přechod hradby; plán
 // hradeb – Úloha 9): žebříky, přelézání plotu, souboj u žebříku a únava po valu.
@@ -134,7 +134,7 @@ describe('žebřík přes neobsazenou hradbu (Přechod hradby)', () => {
 describe('postup zvolený hráčem (Martin 8. 11. 2026 – „ano“)', () => {
   it('skupina s rozkazem sekat u palisády prolamuje, i když les je blízko', () => {
     const f = field([palisade(false)], forestSouth);
-    const s = campaign({ members: [member(1, 0, false)] });
+    const s = raidHost({ members: [member(1, 0, false)] });
     expect(setGroupAssault(s, 0, 'cut')).toBe(true);
     expect(s.groups[0]!.assault).toBe('cut');
     // v boji na doslech velitele (zde sám velitel skupiny)

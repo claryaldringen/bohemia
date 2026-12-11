@@ -12,7 +12,7 @@ import {
   type JourneyState,
   type PatrolSettings,
 } from '../../domain/war';
-import { LAUNCH, SUMMER, MEADOW, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, SUMMER, MEADOW, world } from '../../domain/war/__tests__/war-fixtures';
 import type { JourneyCells } from '../campaigns';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock } from './in-memory-campaign-lock';

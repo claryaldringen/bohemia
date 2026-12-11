@@ -20,7 +20,7 @@ import type { Dwelling, FortKind, Road, TileCell, VillageState } from '../../vil
 import { trailExitsOf } from '../../village/trade/trail-exits';
 import { gridOf, tickContext } from '../tick-context';
 import type { CampaignMap, CampaignWorld } from '../war-types';
-import { MEADOW, SUMMER, world } from './campaign-fixtures';
+import { MEADOW, SUMMER, world } from './war-fixtures';
 import { port, westForest, withRoute } from './continuation-fixtures';
 import { forestInterior } from '../dense-forest';
 import {

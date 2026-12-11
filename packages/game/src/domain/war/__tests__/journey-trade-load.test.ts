@@ -10,7 +10,7 @@ import {
 } from '../journey-trade-load';
 import type { JourneyRecruit, JourneyState } from '../journey-types';
 import { WAR } from '../rules-war';
-import { LAUNCH, world as clock } from './campaign-fixtures';
+import { LAUNCH, world as clock } from './war-fixtures';
 import { msOfTick } from '../ticks';
 
 // Nosnost a nakládka obchodu skupiny (groups.md – Obchod skupiny ve vsi; plán

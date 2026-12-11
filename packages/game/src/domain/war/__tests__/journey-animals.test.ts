@@ -10,7 +10,7 @@ import type { JourneyCommand, JourneyIntent, JourneyState } from '../journey-typ
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { HERDS } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 import { enterWoods, runWoods, woodsIntent, woodsJourney, woodsWorld } from './forest-fixtures';
 
 // Dobytek jako kusy ve výpravě (plán 2026-12-08-captives-forest-herds – Úloha 13; groups.md, řádky

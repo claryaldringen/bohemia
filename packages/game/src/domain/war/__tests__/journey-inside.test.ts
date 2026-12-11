@@ -21,7 +21,7 @@ import type {
 import { MarchGridMemo, type MarchGrid, type Pos } from '../march-grid';
 import { JOURNEY } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 import {
   WOODS_CLICK,
   WOODS_HOME,

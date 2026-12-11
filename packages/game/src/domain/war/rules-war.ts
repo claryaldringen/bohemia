@@ -48,20 +48,13 @@ export const WAR = {
   /** war.md – Zima (Martin 3. 11.; čísla návrh Clauda): sníh zpomalí pochod. */
   snowPace: 0.75,
   /**
-   * war.md – Zima: únava z mrazu (návrh Clauda). Od `fromMonth` do konce února vojsko venku ztrácí
-   * denně zdraví a podíl síly, ve vsi se zotavuje.
+   * war.md – Zima: pochodová zima od `fromMonth` do konce února (`isMarchWinter`). Únava z mrazu
+   * (ztráta zdraví a síly venku) platila jen pro tažení – zrušeno s ním (war.md – Tažení po taktech).
    */
-  frost: {
-    fromMonth: 12,
-    toMonth: 2,
-    healthLossPerDay: 3,
-    strengthLossPerDay: 0.02,
-    healthGainPerDay: 10,
-    strengthGainPerDay: 0.05,
-  },
+  frost: { fromMonth: 12, toMonth: 2 },
   /** war.md – Čísla: jídlo (kg obilí na muže a den) a nosnost (kg). */
   foodKgPerManDay: 1,
-  carryKg: { man: 25, horse: 80, cart: 400, child: 10 },
+  carryKg: { man: 25, cart: 400, child: 10 },
   /**
    * war.md – Vojsko: muž bojuje a slouží od 16 let (obránci, svolání); posel vsi je přednostně
    * vesničan 16–44 let (`messengerOf`). Nábor dobrovolníků a nucených z tažení a jejich dezerce

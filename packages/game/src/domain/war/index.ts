@@ -15,8 +15,6 @@ export * from './world-route';
 export { continuationsOf, trailContinuations, trailEntriesOf } from './trail-continuation';
 export * from './ticks';
 export * from './war-types';
-export * from './campaign';
-export * from './campaign-knowledge';
 export * from './journey-types';
 export * from './patrol-types';
 export { STEWARD_CLOSURE, stewardGuardSpots, villageExits } from './patrol-steward';
@@ -44,8 +42,6 @@ export { caravanPos, takeCaravanSpoils } from './journey-caravan';
 export { horseWorkTicks, pickGroom, riderHorse } from './journey-horses';
 export * from './expedition-people';
 export * from './muster';
-export * from './supplies';
-export * from './desertion';
 export * from './battle';
 export * from './structure-spots';
 // souboj se zvěří – `Quarry` je v balíku i lom (village), ven jde jako `HuntQuarry`
@@ -77,19 +73,10 @@ export * from './captives';
 export * from './npc-commander';
 export * from './sight';
 export * from './seen';
-export * from './view';
 export * from './scene-view';
 export * from './alarm-types';
 export * from './refuge-choice';
 export * from './bridge-value';
 export { villageLookouts, runTicks, type Lookout, type LookoutKind } from './lookouts';
-export {
-  alarmEnded,
-  alarmVillage,
-  isAlarmIntent,
-  isDefenderIntent,
-  isSurrenderIntent,
-  isWarned,
-  UNKNOWN_ALARM_OWNER,
-} from './alarm';
+export { alarmEnded, alarmVillage, isWarned, UNKNOWN_ALARM_OWNER } from './alarm';
 export { alarmTaken, withoutTaken, type AlarmTaken } from './messenger';

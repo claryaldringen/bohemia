@@ -8,7 +8,7 @@ import { newMusterJourney } from '../journey-muster';
 import type { JourneyCommand, JourneyIntent, JourneyRecruit, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Svolaní muži (groups.md – body 12, 12d a 12e; Martin 6. 12. 2026: „Tam záleží, jestl ivazal jen
 // pošle muže a nebo je sám vede“): příkaz `muster` založí novou skupinu z lidí jiné vsi – vyjdou od

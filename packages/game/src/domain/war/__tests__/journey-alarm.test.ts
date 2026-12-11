@@ -17,7 +17,7 @@ import type {
 import { MarchGridMemo } from '../march-grid';
 import { hoursPerTick, msOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Varování, posel a útěk před skupinou výpravy (groups.md – body 9 a 14; plán 2026-12-06-groups –
 // Úloha B5, Rozhodnutí plánu 14): ves rodu ve válce (nebo ves, na kterou skupina útočí) skupinu

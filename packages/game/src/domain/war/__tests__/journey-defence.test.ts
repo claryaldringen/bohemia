@@ -18,7 +18,7 @@ import type {
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { OPEN_DIRECTION } from '../patrol-types';
 import { dayOfTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Obránci mostu jako skupina hráče vsi (plán 2026-12-10-bridge-defence – Úloha 4; groups.md, řádky
 // 36–38 a 53): správce předá ozbrojené muže vsi výpravě hráče vsi jako skupinu s Útokem na sekáče.

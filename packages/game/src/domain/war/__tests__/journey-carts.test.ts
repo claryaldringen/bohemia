@@ -21,7 +21,7 @@ import type {
 } from '../journey-types';
 import { marchCellAt, MarchGridMemo } from '../march-grid';
 import { dayOfTick, msOfTick } from '../ticks';
-import { flat, LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, MEADOW, world as clock } from './war-fixtures';
 
 // Vozy s jídlem ve skupině (groups.md – body 4, 10 a 26; plán 2026-12-06-groups – Úloha B2): vůz se
 // spřežením vyjede naložený obilím ze zásob, lidé bez jídla jedí z vozu, skupina s vozem jde tempem

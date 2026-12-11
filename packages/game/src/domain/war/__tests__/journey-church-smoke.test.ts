@@ -5,7 +5,7 @@ import type { VillageState } from '../../village/types';
 import { newJourney, stepJourney } from '../journey';
 import type { JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';
 import { msOfTick } from '../ticks';
-import { LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, SUMMER, world as clock } from './war-fixtures';
 import {
   CELL,
   DOOR,

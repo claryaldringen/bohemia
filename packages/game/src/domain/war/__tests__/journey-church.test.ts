@@ -9,7 +9,7 @@ import { lootHome } from '../journey-raid';
 import type { BuildingTarget, JourneyIntent, JourneyState } from '../journey-types';
 import { dist2 } from '../orders';
 import { WAR } from '../rules-war';
-import { flat, LAUNCH, SUMMER } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER } from './war-fixtures';
 import {
   bodiesOf,
   CELL,

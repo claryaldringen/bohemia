@@ -11,7 +11,7 @@ import type { BuildingTarget, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Vyplenění domu (groups.md – řádky 61–64; plán 2026-12-09-house-plunder – Úloha 5; Martin
 // 9. 12. 2026: „… 25kg ať si každý nechá u sebe. Co nepoberou, nechají v domě.“): po vyhraném

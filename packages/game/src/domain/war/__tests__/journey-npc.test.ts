@@ -9,7 +9,7 @@ import type { JourneyCommand, JourneyIntent, JourneyState, VillageTarget } from 
 import { MarchGridMemo } from '../march-grid';
 import { hoursPerTick, msOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // NPC útoky jako skupina s NPC velitelem (groups.md – body 12d a 13; plán 2026-12-06-groups –
 // Úloha B7): skupinu s `npcLead` vede NPC velitel – na ves útočí jako tažení vedené NPC (napadne

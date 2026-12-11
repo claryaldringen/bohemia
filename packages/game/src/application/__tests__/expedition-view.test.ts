@@ -12,7 +12,7 @@ import {
   type NewHunter,
 } from '../../domain/war';
 import { DAY, land, palisade } from '../../domain/war/__tests__/battle-fixtures';
-import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
 import { village } from '../../domain/village/__tests__/kin-fixtures';
 import { expeditionViewsFor, huntRunning, huntRunningIn } from '../expedition-view';
 import type { Person } from '../../domain/village/types';

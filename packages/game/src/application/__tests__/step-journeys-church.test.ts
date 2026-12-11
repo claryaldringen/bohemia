@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import { msOfTick, newJourney, type JourneyState } from '../../domain/war';
-import { flat, LAUNCH, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world } from '../../domain/war/__tests__/war-fixtures';
 import { CELL, DOOR, knezice, NEAR, ROOF } from '../../domain/war/__tests__/church-fixtures';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock } from './in-memory-campaign-lock';

@@ -1,5 +1,5 @@
 import type { WorldClock } from '../domain/calendar';
-import { INTENT_LEAD_TICKS, tickOfMs, type AlarmVillage, type CampaignIntent } from '../domain/war';
+import { INTENT_LEAD_TICKS, tickOfMs, type AlarmVillage, type IntentBody } from '../domain/war';
 import { presenceWanted } from '../domain/war/alarm-steward';
 import { journeyFinished } from '../domain/war/journey';
 import { journeyAlarmHost } from '../domain/war/journey-alarm';
@@ -19,7 +19,7 @@ import type { PresenceRepository } from './presence';
 interface PresenceAnswer {
   tick: number;
   byPlayer: string;
-  body: Extract<CampaignIntent['body'], { kind: 'alarm-presence' }>;
+  body: Extract<IntentBody, { kind: 'alarm-presence' }>;
 }
 
 /**

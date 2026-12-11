@@ -3,22 +3,12 @@ import type { Landscape, ObstacleLayer } from '../../landscape';
 import type { GridCell } from '../../village/people/world-grid';
 import type { RoadPoint, VillageState } from '../../village/types';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
-import { stepCampaign } from '../campaign';
-import type { CampaignIntent, CampaignMap, CampaignState, CampaignWorld } from '../war-types';
+import type { CampaignMap, CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
 import type { JourneyIntent, JourneyState } from '../journey-types';
 import { marchCellCenter, MarchGridMemo, type MarchGrid, type Pos } from '../march-grid';
 import { dayOfTick, msOfTick } from '../ticks';
-import {
-  campaign,
-  flat,
-  intent,
-  LAUNCH,
-  member,
-  present,
-  SUMMER,
-  world as clock,
-} from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Uvízlý návrat (Martin 17. 11. 2026 – „Vrátit se, kudy přišla“; Úloha 8c plánu
 // 2026-11-16-dense-forest). Tři mapy v řadě: domov H (0, 0), E (1, 0) a cíl E2 (2, 0). Mapu E dělí
@@ -260,45 +250,5 @@ describe('uvízlý návrat – zpět, kudy přišla (Martin 17. 11. 2026)', () =
     const next = walk(kept);
     expect(next.phase).toBe('done');
     expect(next.day).toBeGreaterThan(stuck.day);
-  });
-});
-
-describe('uvízlý návrat tažení (Martin 17. 11. 2026)', () => {
-  const PRESENT = present(LAUNCH + 100, LAUNCH + 40000);
-
-  /** Tažení z domova na jih E2 se obrátí domů, jakmile je na jihu E2 (`turn` – takt obratu). */
-  function turned(w: CampaignWorld): { s: CampaignState; intents: CampaignIntent[] } {
-    const members = [member(1, 0, true), member(2, 0, true)];
-    const target = { villageId: 'nikde', cell: { ...E2 }, pos: { ...SOUTH } };
-    const assembly = { villageId: 'lhota', cell: { ...H }, pos: { ...HOME.pos } };
-    let s = campaign({ liveCommand: true, foodKg: 400, members, target, assembly });
-    const out = [intent(LAUNCH + 2, 1, { kind: 'set-out' }), ...PRESENT];
-    for (let k = 0; k < 120; k++) {
-      s = stepCampaign(s, s.tick + 100, out, w).state;
-      const g = s.groups[0]!;
-      if (g.cell.x === E2.x && g.pos.z < -300) {
-        return { s, intents: [...out, intent(s.tick + 1, 2, { kind: 'turn-back' })] };
-      }
-    }
-    throw new Error('vojsko na jih E2 nedošlo');
-  }
-
-  it('nejkratší cesta uvízne – vojsko se vrátí, kudy přišlo; bez paměti stojí a tažení neskončí', () => {
-    const w = worldOf();
-    const { s, intents } = turned(w);
-    let r = s;
-    for (let k = 0; k < 120 && r.phase !== 'done'; k++) {
-      r = stepCampaign(r, r.tick + 200, intents, w).state;
-    }
-    expect(r.phase).toBe('done');
-    // bez paměti cesty: stojí na jihu E a tažení se vrací dál
-    const legacy = structuredClone(s);
-    for (const g of legacy.groups) delete g.crossings;
-    const stuck = stepCampaign(legacy, legacy.tick + 4000, intents, w).state;
-    expect(stuck.phase).toBe('returning');
-    for (const g of stuck.groups) {
-      expect(g).toMatchObject({ cell: E, arrived: false });
-      expect(g.pos.z).toBeLessThan(-20);
-    }
   });
 });

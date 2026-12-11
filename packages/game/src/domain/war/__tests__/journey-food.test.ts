@@ -10,7 +10,7 @@ import type { JourneyIntent, JourneyRecruit, JourneyState, JourneyStep } from '.
 import { MarchGridMemo } from '../march-grid';
 import { GROUP, WAR } from '../rules-war';
 import { dayOfTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, world as clock } from './war-fixtures';
 
 // Jídlo skupiny na cestu (groups.md – body 4, 10, 21–23; plán 2026-12-06-groups – Úloha B1): odběr
 // na 10 dní ze zásob vsi (poměrně, nemá-li ves dost), jídlo na cestě, doplnění doma, dezerce z hladu

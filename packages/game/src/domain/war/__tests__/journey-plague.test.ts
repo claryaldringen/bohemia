@@ -9,7 +9,7 @@ import { newJourney, stepJourney } from '../journey';
 import type { JourneyIntent, JourneyOrder, JourneyState } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Výjezd vojvody a mor (disasters.md – Mor; plán 2026-12-04-plagues.md – Úloha 11 a Dluhy): pobyt
 // na mapě vsi s morem – výjezd ho nese 30 dní a přinese domů (`away-ends` s `plague`), z domova

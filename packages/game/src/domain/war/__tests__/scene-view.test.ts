@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Person, VillageState } from '../../village/types';
 import type { AlarmFlight, AlarmMessenger } from '../alarm-types';
-import type { CampaignState } from '../war-types';
 import { marchGrid } from '../march-grid';
 import { sceneFolkOf, warSceneView, type WarSceneFolk, type WarSceneInput } from '../scene-view';
 import type { ShelterReport } from '../stance';
-import { campaignView } from '../view';
 import { wallPosts } from '../wall-defense';
 import { attacker, battle, defender, field, land, palisade } from './battle-fixtures';
-import { campaign, member } from './campaign-fixtures';
+import { raidHost, member } from './war-fixtures';
+import type { RaidHost } from '../raid-host';
 
 // Válka ve scéně (war.md – Ve scéně): padlí do konce dne, útěk vsi do lesa se stády, odehnané
 // stádo s vojskem – vše po mlze války.
@@ -23,8 +22,8 @@ const GRID = marchGrid(
 const none = { sheep: 0, goat: 0, pig: 0, cow: 0 };
 
 /** Útok p1 na Kněžice: útočníci u (0, 0), obránci podle `defenders`, skupiny na mapě cíle. */
-function raiding(defenders: ReturnType<typeof defender>[]): CampaignState {
-  const base = campaign({ members: [member(1, 0, true), member(2, 0, false)] });
+function raiding(defenders: ReturnType<typeof defender>[]): RaidHost {
+  const base = raidHost({ members: [member(1, 0, true), member(2, 0, false)] });
   return {
     ...base,
     phase: 'raiding',
@@ -41,7 +40,7 @@ function raiding(defenders: ReturnType<typeof defender>[]): CampaignState {
 }
 
 /** Boj rozhodnutý v taktu dne `state.day` – d:101 padl, d:102 raněný, útočníci drží bojiště. */
-function decided(): CampaignState {
+function decided(): RaidHost {
   const s = raiding([defender(101, { x: 20, z: 0 }), defender(102, { x: 30, z: 0 })]);
   const b = s.battle!;
   for (const f of b.fighters) {
@@ -52,7 +51,7 @@ function decided(): CampaignState {
   return { ...s, phase: 'returning', raidDay: s.day };
 }
 
-const defend = (state: CampaignState, o: Partial<WarSceneInput> = {}): WarSceneInput => ({
+const defend = (state: RaidHost, o: Partial<WarSceneInput> = {}): WarSceneInput => ({
   cell: state.target.cell,
   side: 'defend',
   grid: GRID,
@@ -131,7 +130,7 @@ describe('sceneFolkOf', () => {
 });
 
 describe('warSceneView – útěk vsi do lesa', () => {
-  const fled = (s: CampaignState, ids: number[], sheep = 0): CampaignState => {
+  const fled = (s: RaidHost, ids: number[], sheep = 0): RaidHost => {
     const shelter: ShelterReport = {
       stance: 'flee',
       refuge: [],
@@ -145,7 +144,7 @@ describe('warSceneView – útěk vsi do lesa', () => {
     s.battle!.openTick = s.tick - 3;
     return s;
   };
-  const folkOf = (s: CampaignState): WarSceneFolk[] => sceneFolkOf(knezice(s.day), s.day);
+  const folkOf = (s: RaidHost): WarSceneFolk[] => sceneFolkOf(knezice(s.day), s.day);
 
   it('obránce vidí, kdo utekl, k jakému okraji lesa, od kdy a kolik dobytka hnali', () => {
     const s = fled(raiding([]), [11, 13, 21], 8);
@@ -189,8 +188,8 @@ describe('warSceneView – útěk vsi do lesa', () => {
 
 describe('warSceneView – odehnané stádo', () => {
   /** Vojsko se vrací s kořistí: skupina 0 u (0, 0), skupina 1 daleko (600, 600). */
-  function returning(herd: number): CampaignState {
-    const base = campaign({ members: [member(1, 0, true), member(2, 1, false)] });
+  function returning(herd: number): RaidHost {
+    const base = raidHost({ members: [member(1, 0, true), member(2, 1, false)] });
     const groups = [
       { ...base.groups[0]!, id: 0, cell: { ...base.target.cell }, pos: { x: 0, z: 0 } },
       { ...base.groups[0]!, id: 1, cell: { ...base.target.cell }, pos: { x: 600, z: 600 } },
@@ -208,7 +207,7 @@ describe('warSceneView – odehnané stádo', () => {
     const s = returning(12);
     expect(warSceneView(s, defend(s))!.march?.herd).toEqual({ group: 0, count: 12 });
     // skupina se stádem mimo dohled, druhá v něm – stádo se nepošle
-    const far: CampaignState = {
+    const far: RaidHost = {
       ...s,
       groups: s.groups.map((g) => ({
         ...g,
@@ -226,7 +225,7 @@ describe('warSceneView – odehnané stádo', () => {
 describe('warSceneView – kryt a vzdaní', () => {
   // palisáda s ochozem a bránou kolem počátku (60 × 60 m); obránci na stanovištích hradby
   const forts = field([{ ...palisade(true), kind: 'walkway' }]).forts;
-  function walled(): CampaignState {
+  function walled(): RaidHost {
     const posts = wallPosts(forts, 3);
     const s = raiding([
       ...posts.map((p, i) => defender(201 + i, p, { post: p, onWall: true })),
@@ -270,8 +269,8 @@ function alarmed(
     messenger?: Partial<AlarmMessenger>;
     army?: 'here' | 'away';
   } = {},
-): CampaignState {
-  const base = campaign({ members: [member(1, 0, true), member(2, 0, false)] });
+): RaidHost {
+  const base = raidHost({ members: [member(1, 0, true), member(2, 0, false)] });
   const cell = base.target.cell;
   const day = base.day;
   const flight: AlarmFlight = {
@@ -348,7 +347,7 @@ function alarmed(
 
 /** Pohled hráče `playerId` ze strany `side` na mapě Kněžic (domy daleko od skupiny). */
 const onKnezice = (
-  state: CampaignState,
+  state: RaidHost,
   side: 'attack' | 'defend',
   playerId: string,
 ): WarSceneInput => ({
@@ -445,40 +444,10 @@ describe('warSceneView – průvod uprchlíků a posel (Ú14)', () => {
   });
 });
 
-describe('campaignView – uprchlíci a poslové v dohledu (Ú14 – mapa tažení)', () => {
-  const input = { playerId: 'p1', sinceTick: 0, grid: GRID, buildings: [] };
-
-  it('útočník vidí skupinu v dohledu svých mužů – poloha, lidí, kusů; posla mimo dohled ne', () => {
-    const view = campaignView(alarmed({ army: 'here' }), input)!;
-    expect(view.flights).toEqual([
-      {
-        refId: 'c1:a1',
-        kind: 'refugees',
-        cell: { x: 1, y: 0 },
-        pos: { x: 120, z: -40 },
-        people: 4,
-        herd: 6,
-        mounted: false,
-      },
-    ]);
-  });
-
-  it('posel v dohledu; vojsko na jiné mapě ani ukrytí nic', () => {
-    const near = campaignView(
-      alarmed({ army: 'here', flight: { status: 'hidden' }, messenger: { pos: { x: 40, z: 0 } } }),
-      input,
-    )!;
-    expect(near.flights?.map((f) => [f.kind, f.people, f.mounted])).toEqual([
-      ['messenger', 1, true],
-    ]);
-    expect(campaignView(alarmed(), input)!.flights).toBeUndefined();
-  });
-});
-
 describe('warSceneView – seesAll (vojvoda doma)', () => {
   /** Vojsko stojí na mapě vsi 900 m od očí obránce – mimo dohled. */
-  function distant(): CampaignState {
-    const base = campaign({ members: [member(1, 0, true)] });
+  function distant(): RaidHost {
+    const base = raidHost({ members: [member(1, 0, true)] });
     return {
       ...base,
       phase: 'marching',
@@ -510,7 +479,7 @@ describe('warSceneView – seesAll (vojvoda doma)', () => {
 });
 
 describe('warSceneView – luk se šípem (archery.md – Pravidla 4 a 5)', () => {
-  const attack = (s: CampaignState): WarSceneInput => ({
+  const attack = (s: RaidHost): WarSceneInput => ({
     cell: s.target.cell,
     side: 'attack',
     grid: GRID,
@@ -518,7 +487,7 @@ describe('warSceneView – luk se šípem (archery.md – Pravidla 4 a 5)', () =
     forts: [],
     seesAll: true,
   });
-  const fighters = (s: CampaignState): Map<string, { bow: boolean; quiver?: number }> =>
+  const fighters = (s: RaidHost): Map<string, { bow: boolean; quiver?: number }> =>
     new Map(warSceneView(s, attack(s))!.battle!.fighters.map((f) => [f.id, f]));
 
   it('střelec je jen pěší s lukem a aspoň jedním šípem; jezdec a prázdný toulec bez luku', () => {

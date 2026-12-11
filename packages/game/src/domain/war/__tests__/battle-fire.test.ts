@@ -11,7 +11,7 @@ import type { BuildingTarget, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
 import { attacker, battle, defender, field, fighter, palisade, run } from './battle-fixtures';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Zápalné šípy v boji nájezdu – dům za hradbou (groups.md – řádky 59, 60, 62; Útok na dům –
 // rozhodnutí plánu 9; plán 2026-12-09-house-plunder – Úloha 8): dům uvnitř opevnění bez otvoru

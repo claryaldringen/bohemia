@@ -11,7 +11,7 @@ import type { VillageState } from '../../domain/village/types';
 import { dwelling, kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import { makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
 import { msOfTick, type JourneyState } from '../../domain/war';
-import { campaign } from '../../domain/war/__tests__/campaign-fixtures';
+import { raidHost } from '../../domain/war/__tests__/war-fixtures';
 import { newJourney } from '../../domain/war/journey';
 import { NOT_PLAYER_VILLAGE } from '../player-villages';
 import {
@@ -171,7 +171,7 @@ function enemyJourney(homeId: string, cell = HOME_CELL, attack = false): Journey
       houseId: 'h7',
       home: { villageId: 'lhota', cell: { x: 6, y: 0 }, pos: { x: 0, z: 0 } },
       recruits: [{ ref: { villageId: 'lhota', personId: 1 }, lord: true, strength: 1, fight: 50 }],
-      startMs: msOfTick(campaign().tick, OFFICIAL_WORLD),
+      startMs: msOfTick(raidHost().tick, OFFICIAL_WORLD),
     },
     OFFICIAL_WORLD,
   );

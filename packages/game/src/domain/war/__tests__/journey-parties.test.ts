@@ -21,7 +21,7 @@ import type {
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { JOURNEY, WAR } from '../rules-war';
 import { dayOfTick, hoursPerTick, msOfTick, TICKS_PER_SECOND } from '../ticks';
-import { flat, LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Skupiny výpravy (expeditions.md – Výběr a skupina, Rozkazy; plán 2026-11-14 – Úloha 1): rozkazy
 // na lidi, dělení a spojení skupin, nový člověk ze vsi, návrat po hloučcích, vůdce, upozornění,

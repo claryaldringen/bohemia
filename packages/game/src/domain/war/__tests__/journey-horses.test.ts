@@ -22,7 +22,7 @@ import type {
 import type { Pos } from '../march-grid';
 import { JOURNEY, WAR } from '../rules-war';
 import { dayOfTick, hoursPerTick, msOfTick, TICKS_PER_SECOND } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Koně výpravy (expeditions.md – Koně, Koně mimo ves; plán 2026-11-14 – Úloha 3): vesničan, trvání,
 // osedlání doma s vesničanem i bez něj, mimo ves, sesednutí, lhůta od osedlání, kůň zmizelý ze vsi,

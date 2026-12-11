@@ -13,7 +13,7 @@ import { marchGrid, MarchGridMemo } from '../march-grid';
 import { dist2 } from '../orders';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Zápalné šípy – dům za vodou (groups.md – řádky 59, 60, 62, Útok na dům – rozhodnutí plánu 9;
 // plán 2026-12-09-house-plunder – Úloha 7): k domu, ke kterému muži po vyhraném nájezdu nedojdou,

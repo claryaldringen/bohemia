@@ -20,7 +20,7 @@ import type {
 } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { absentTicks, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Správce rozhodne o mostu (plán 2026-12-10-bridge-defence – Úloha 5; groups.md, řádky 36–38 – Martin
 // 8. 12. 2026): ves, jejíž dřevěný most skupina seká, ho bez hráče brání jen tehdy, má-li most

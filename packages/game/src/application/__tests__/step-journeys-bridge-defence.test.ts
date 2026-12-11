@@ -10,7 +10,7 @@ import {
   type JourneyState,
   type ReinforcementOrigin,
 } from '../../domain/war';
-import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/war-fixtures';
 import { defenderRoster } from '../../domain/war/defenders';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock } from './in-memory-campaign-lock';

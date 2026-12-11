@@ -25,7 +25,7 @@ import { MarchGridMemo, type Pos } from '../march-grid';
 import { JOURNEY } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
 import { OPEN_DIRECTION, type PatrolSettings } from '../patrol-types';
-import { LAUNCH, SUMMER, flat, world as clock } from './campaign-fixtures';
+import { LAUNCH, SUMMER, flat, world as clock } from './war-fixtures';
 
 // Lidé do kostela – Vejít a Vyjít (groups.md – řádek 55; plán 2026-12-10-church-attack – Rozhodnutí
 // plánu 4, Otázka 4 – návrh Clauda 10. 12. 2026, Úloha 6): vlastní lidé (členové výpravy i lidé ze

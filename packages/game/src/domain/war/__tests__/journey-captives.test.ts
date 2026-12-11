@@ -22,7 +22,7 @@ import type {
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { JOURNEY } from '../rules-war';
 import { hoursPerTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Zajatec jako jednotka ve výpravě (plán 2026-12-08-captives-forest-herds – Úloha 4; groups.md,
 // řádky 39–40): kdo se v boji skupin vzdá, je člen výpravy toho, komu se vzdal (`captive`);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { commandFighter } from '../battle';
 import { dist2, setGroupOrder } from '../orders';
 import { WAR } from '../rules-war';
-import { campaign, member } from './campaign-fixtures';
+import { raidHost, member } from './war-fixtures';
 import { attacker, battle, defender, field, fighter, run } from './battle-fixtures';
 
 // Rozkazy skupin (war.md – Boj – Skupiny, Změna rozkazu).
@@ -89,7 +89,7 @@ describe('rozkazy skupin (war.md – Boj – Skupiny)', () => {
 
 describe('změna rozkazu (war.md – Změna rozkazu)', () => {
   it('před bitvou kdykoli, v boji jen do 30 m od velitele', () => {
-    const s = campaign({
+    const s = raidHost({
       members: [member(1, 0, true), member(2, 1, false), member(11, 1, false)],
     });
     expect(setGroupOrder(s, 1, 'hold-place', { x: 5, z: 5 })).toBe(true);

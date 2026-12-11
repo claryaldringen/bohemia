@@ -2,22 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { applyInboxDay, type VillageEvent, type VillageEventBody } from '../../village/core/inbox';
 import { DAY, kin, village } from '../../village/__tests__/kin-fixtures';
 import type { CampaignAlarm } from '../alarm-types';
-import { stepCampaign } from '../campaign';
-import type { CampaignState } from '../war-types';
 import { WAR } from '../rules-war';
-import { campaign, LAUNCH, LIVE, worldOf } from './campaign-fixtures';
-
-// Varování, poslové a útěk do hradiště – čísla, typy a události (war.md – Varování, poslové a útěk
-// do hradiště; plán 2026-11-09 – Úloha 1). Nové části jsou volitelné: tažení bez `alarm` a ves
-// s novými událostmi ve schránce se chovají jako dřív.
-
-/** Otisk FNV-1a 32 bitů z JSON – pozná i nejmenší změnu stavu (vzor `flax.test.ts`). */
-function fingerprint(value: unknown): string {
-  const text = JSON.stringify(value);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
-  return `${text.length}:${(h >>> 0).toString(16).padStart(8, '0')}`;
-}
+import { raidHost, LAUNCH } from './war-fixtures';
+import type { RaidHost } from '../raid-host';
 
 function viaJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -104,36 +91,14 @@ describe('Ú1 – čísla varování (war.md – Čísla: Varování a útěk do
 
 describe('Ú1 – tažení bez varování', () => {
   it('(a) stav bez `alarm` je po cestě přes JSON tentýž', () => {
-    const s = campaign();
+    const s = raidHost();
     expect('alarm' in s).toBe(false);
     expect(viaJson(s)).toStrictEqual(s);
   });
 
   it('(a) varování se vším projde JSON beze ztráty', () => {
-    const s: CampaignState = { ...campaign(), alarm: structuredClone(ALARM) };
+    const s: RaidHost = { ...raidHost(), alarm: structuredClone(ALARM) };
     expect(viaJson(s)).toStrictEqual(s);
-  });
-
-  it('(b) starý bod tažení dá bit po bitu týž výsledek jako před změnou', () => {
-    const END = LAUNCH + 900;
-    const whole = stepCampaign(campaign(), END, LIVE, worldOf());
-    // Otisk z doby před Úlohou 1 (9. 11. 2026) – typy varování chování tažení nemění. Jediná změna
-    // oproti němu: upozornění nesou klíč `ref` (audit A5, 14. 11. 2026; bylo '3766:e81d6a8f'),
-    // a trasa s rovnoměrnou cenou a vyhlazená – jiné polohy skupin (plán 2026-11-16-dense-forest,
-    // Úloha 2; bylo '3792:a97e1365'), jemná mřížka 2,5 m – jiné body tras (Úloha 4; bylo
-    // '3792:62ea2890'), stav nese verzi mřížky `marchGridVersion` (Úloha 5; bez ní týž otisk
-    // '3792:918c63d9') a skupiny paměť cesty `crossings` (Úloha 8c; bez ní týž otisk
-    // '3813:4c132d0a'); verze mřížky 3 – most a zatopené brody (plán mostů, Úloha 17; s verzí 2
-    // týž otisk '4125:068c8900'); vzdání v boji – neozbrojený dostižený ozbrojeným a ozbrojený pod
-    // 50 zdraví se vzdá (groups.md, řádek 43; plán 2026-12-08-captives-forest-herds, Úloha 3; bylo
-    // '4125:7e3ca403'); upozornění `campaign-returned` nese počty `sent` a `back` (11. 12. 2026;
-    // stav tažení se nezměnil, jen text upozornění – bylo '4164:0d4d8226').
-    expect(fingerprint(whole)).toBe('4182:ee528739');
-    // Bod uložený uprostřed (bez `alarm`) a načtený z JSON pokračuje stejně.
-    const half = stepCampaign(campaign(), LAUNCH + 300, LIVE, worldOf());
-    const rest = stepCampaign(viaJson(half.state), END, LIVE, worldOf());
-    expect(rest.state).toStrictEqual(whole.state);
-    expect(rest.state.alarm).toBeUndefined();
   });
 });
 

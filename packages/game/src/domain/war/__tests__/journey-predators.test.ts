@@ -32,7 +32,7 @@ import { doorForest } from '../forest-regions';
 import { nearestForestOf } from '../ladders';
 import type { JourneyMember, JourneyState } from '../journey-types';
 import { msOfTick } from '../ticks';
-import { flat, LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { flat, LAUNCH, MEADOW, world as clock } from './war-fixtures';
 
 // Šelmy v hustém lese (lord-control.md – Nebezpečí, bod 3; plán 2026-11-13 – Úloha 13): čísla
 // zranění a smrti jsou čísla bývalého lovu (`PREDATOR_RISK`), losuje se jednou za den ze seedu

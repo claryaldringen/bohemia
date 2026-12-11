@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import type { VillageState } from '../../domain/village/types';
 import { dayOfTick, msOfTick, newJourney, type JourneyState } from '../../domain/war';
-import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/war-fixtures';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
 import { InMemoryCampaignLock } from './in-memory-campaign-lock';
 import { InMemoryHouses } from './in-memory-houses';

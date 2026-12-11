@@ -47,7 +47,7 @@ import {
 } from '../march';
 import { lineOfSight } from '../march-smooth';
 import { WAR } from '../rules-war';
-import { frostDay, isMarchWinter } from '../season';
+import { isMarchWinter } from '../season';
 
 // Pohyb vojska (war.md – Pohyb – mapu po mapě, Zima; fortifications.md – Prolomení).
 
@@ -591,27 +591,6 @@ describe('zima a únava z mrazu (war.md – Zima)', () => {
     expect(isMarchWinter(dayIndexOf({ year: 502, month: 2, day: 28 }))).toBe(true);
     expect(isMarchWinter(dayIndexOf({ year: 502, month: 3, day: 1 }))).toBe(false);
     expect(isMarchWinter(dayIndexOf({ year: 501, month: 11, day: 30 }))).toBe(false);
-  });
-
-  it('venku v zimě −3 zdraví a −2 % síly, ve vsi se zotaví', () => {
-    let man = { health: 100, vigor: 1 };
-    for (let d = 0; d < 10; d++) {
-      const delta = frostDay(man, true, WINTER + d);
-      man = { health: man.health + delta.health, vigor: man.vigor + delta.vigor };
-    }
-    expect(man.health).toBe(70);
-    expect(man.vigor).toBeCloseTo(0.8);
-    // zastávka ve vsi mráz zastaví – +10 zdraví a +5 % síly za den až do plných
-    for (let d = 10; d < 15; d++) {
-      const delta = frostDay(man, false, WINTER + d);
-      man = { health: man.health + delta.health, vigor: man.vigor + delta.vigor };
-    }
-    expect(man).toEqual({ health: 100, vigor: 1 });
-    expect(frostDay(man, true, SUMMER)).toEqual({ health: 0, vigor: 0 });
-    expect(frostDay({ health: 2, vigor: 0.01 }, true, WINTER)).toEqual({
-      health: -2,
-      vigor: -0.01,
-    });
   });
 });
 

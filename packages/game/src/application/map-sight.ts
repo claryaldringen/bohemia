@@ -1,11 +1,5 @@
-import {
-  continuationsOf,
-  mapFordsClosed,
-  marchGrid,
-  type CampaignState,
-  type MarchGrid,
-  type SeenCell,
-} from '../domain/war';
+import { continuationsOf, mapFordsClosed, marchGrid, type MarchGrid } from '../domain/war';
+import type { RaidHostState } from '../domain/war/raid-host';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { CampaignCells } from './campaigns';
 import type { HouseRepository } from './houses';
@@ -36,39 +30,10 @@ export interface KnowledgeOfTargetDeps {
   houses?: Pick<HouseRepository, 'activeOf'>;
 }
 
-/**
- * Znalost rodu hráče o mapě cíle tažení (plán 2026-11-13 – Úloha 11) – jeden dotaz na pohled. Rod
- * vůdce je ve stavu tažení (`houseId`); vazal ve službě vidí znalost svého rodu, bod bez `houseId`
- * rod hráče. Bez úložiště znalosti nebo rodu null.
- */
-export function knowledgeOfTarget(
-  deps: KnowledgeOfTargetDeps,
-  state: CampaignState,
-  playerId: string,
-): Promise<SeenCell | null> {
-  return knowledgeOfCell(deps, state, playerId, state.target.cell);
-}
-
-/**
- * Znalost rodu hráče o mapě `cell` (Úloha 12b – mapa po cestě, kde vojsko stojí) – jeden dotaz,
- * rod jako u `knowledgeOfTarget`.
- */
-export async function knowledgeOfCell(
-  deps: KnowledgeOfTargetDeps,
-  state: CampaignState,
-  playerId: string,
-  cell: GridCell,
-): Promise<SeenCell | null> {
-  if (!deps.knowledge) return null;
-  const own = state.playerId === playerId ? state.houseId : undefined;
-  const houseId = own ?? (await deps.houses?.activeOf(playerId))?.id;
-  return houseId === undefined ? null : deps.knowledge.of(houseId, cell);
-}
-
 /** Mřížka mapy cíle v den tažení (dohled v lese) – jako ji bere boj (`gridOf`). */
 export function sightGrid(
   deps: MapGridDeps,
-  state: Pick<CampaignState, 'target' | 'day'>,
+  state: Pick<RaidHostState, 'target' | 'day'>,
 ): Promise<MarchGrid> {
   return mapGrid(deps, state.target.cell, state.day);
 }

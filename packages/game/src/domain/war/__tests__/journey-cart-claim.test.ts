@@ -10,7 +10,7 @@ import { strayHerdsIn } from '../journey-herd-claim';
 import type { JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Cizí výprava odvede vůz bez vozky (groups.md – Doplnění 10. 12. 2026, vozy u hustého lesa): stejná
 // cesta jako u cizího stáda bez pasáka (`herd-claim` → `adopt`), jen s vozy: i s nákladem

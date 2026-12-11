@@ -13,8 +13,7 @@ import type {
 } from '../village/types';
 import type { CartKind, FlightMode, HerdSpecies } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
-import type { AlarmOwner, CampaignAlarm } from './alarm-types';
-import type { BattleState } from './battle';
+import type { AlarmOwner } from './alarm-types';
 import type { BattleObjective } from './battle-objective';
 import type {
   CaravanPresence,
@@ -27,10 +26,12 @@ import type {
 } from './journey-types';
 import type { MarchGridMemo, Pos } from './march-grid';
 import type { PatrolPoint } from './patrol-types';
-import type { KnowledgeOut, SeenCell } from './seen';
+import type { SeenCell } from './seen';
 
-// Stav tažení (war.md – Velení a příprava tažení, Pohyb; plán 2026-11-03 – Úloha 6.5). Stav je
-// JSON (kontrolní bod v úložišti): po načtení z JSON musí tažení pokračovat bit po bitu stejně.
+// Společné typy války (war.md; plán 2026-11-03 – Úloha 6.5): muži a skupiny vojska, místa, svět
+// kroku (`CampaignWorld`), záměry, upozornění a schránka bodu. Vznikly pro tažení; po jeho zrušení
+// (war.md – Tažení po taktech) je čtou výpravy (`journey-types.ts`), nájezd (`raid-host.ts`),
+// varování a boj. Jména `Campaign…` zůstala – přejmenování by prošlo celým kódem výprav.
 
 /**
  * Fáze tažení: shromaždiště → pochod → nájezd na mapě cíle → návrat → konec. `disbanded` =
@@ -415,118 +416,6 @@ export interface CampaignGuard {
   villager?: true;
 }
 
-export interface CampaignState {
-  id: string;
-  /**
-   * Válka, ve které tažení jde; tažení na hlídku bez běžící války null – válka vznikne až bojem
-   * (`CampaignAttack`; patrols.md – Vojsko proti hlídce, bod 3).
-   */
-  warId: string | null;
-  /** Seed tažení – náhoda taktu jen z něj a čísla taktu (`tickRandom`). */
-  seed: number;
-  /** Poslední spočtený takt (stav na jeho konci). */
-  tick: number;
-  /** Herní den posledního spočteného taktu – denní krok (jídlo, mráz) jednou za den. */
-  day: number;
-  phase: CampaignPhase;
-  /** Vůdce tažení (hráč) a jméno hlavy rodu do kroniky. */
-  playerId: string;
-  leaderName: string;
-  commander: PersonRef;
-  deputy: PersonRef | null;
-  assembly: CampaignVillage;
-  target: CampaignTarget;
-  members: CampaignMember[];
-  groups: CampaignGroup[];
-  /**
-   * Verze mřížky pochodu, podle které vznikly úseky skupin, uprchlíků a poslů
-   * (`MARCH_GRID_VERSION`); chybí = starší bod – první takt úseky zahodí (`replanLegs`).
-   */
-  marchGridVersion?: number;
-  supplies: CampaignSupplies;
-  loot: CampaignLoot;
-  /** Odvedení a zajatí (Ú6.10, Ú6.11). */
-  captives: PersonRef[];
-  /** Co se vzdanými (u tažení vedeného NPC rozkaz, u živého vedení výchozí volba). */
-  surrendered?: SurrenderOrder;
-  /** Velí hráčův muž – hráč vede živě (war.md – Velení). */
-  liveCommand: boolean;
-  /** Přepadení bez opovědi (kronika nájezdu); chybí – s opovědí, nebo neznámo (starší stav). */
-  ambush?: true;
-  /** Den, kdy tažení poslalo výsledek nájezdu do vsí (`raid-result`) – jen jednou; chybí – ještě ne. */
-  raidDay?: number;
-  /**
-   * Vojsko nese mor (disasters.md – Mor; plán nákaz 2026-12-04 – Úloha 11): první den bez moru –
-   * nakazilo se ve vsi s morem (shromáždění mužů, nájezd), nese ho `PLAGUE.carryDays`. Chybí –
-   * nenese.
-   */
-  plagueUntil?: number;
-  /** Objevené stavby cílové vsi (Ú6.14 – mlha války). */
-  discovered: number[];
-  /**
-   * Rod vůdce – znalost z tažení dostane jen on (plán 2026-11-13 – Úloha 11; muži vazalů ve službě
-   * ji svému rodu nedoplní). Chybí – bod z doby před Úlohou 11, rod se dohledá podle `playerId`.
-   */
-  houseId?: string;
-  /**
-   * Co muži tažení viděli na cizích mapách (Úloha 11 a kolo oprav – jako `JourneyState.seen`):
-   * políčko `x,y` → `SeenCell` (stopa po `JOURNEY.trailStepM`, naposled viděné stavby včetně
-   * opevnění, `since`). Jen záznam pro znalost rodu – boj ani pohyb ji nečtou. Takt ji nekopíruje:
-   * mění se jen novým objektem. Shromaždiště tu není (hráč ho zná). Chybí – muži zatím cizí mapu
-   * neviděli, nebo bod znalost nezapisuje (`recordsKnowledge`).
-   */
-  seen?: Record<string, SeenCell>;
-  /** Proč se vrací (od fáze `returning`). */
-  returnReason: CampaignReturnReason | null;
-  /**
-   * Ves cíle se vzdala (Začít znovu obránce – záměr `turn-back` se `surrender`) a vojsko se obrátilo
-   * domů: kdo ji vzdal (`byPlayer`) a která ves. Není to vzdání vojvody (`BattleState.lordYielded`,
-   * návrat `'yielded'`). Platí jen pro opakovaný restart téhož hráče po pádu
-   * (pozná nájezd, kterému se ves už vzdala); restart pozdějšího držitele ji nebere. Chybí – ne.
-   */
-  yielded?: { byPlayer: string; villageId: string };
-  /** Boj na mapě cíle (war.md – Boj; Ú6.8) – od prvního taktu nájezdu; chybí – zatím nebojovali. */
-  battle?: BattleState;
-  /**
-   * Hosté z ochrany pánem, kteří se v boji bránili se vsí (vassalage.md – Ochrana vojskem): číslo
-   * v boji (záporné) → osoba v domovské vsi. Chybí – žádní hosté nebo boj ještě nezačal.
-   */
-  guards?: CampaignGuard[];
-  /**
-   * Dny nájezdu (Ú6.7 – war.md, Ves během nájezdu nepracuje): ves → poslední den, na který tažení
-   * poslalo `raid-day` (vojsko na její mapě). Chybí – žádná ves vojsko neviděla.
-   */
-  raidDays?: Record<string, number>;
-  /**
-   * Poslední den, jehož takty jsou do `tick` všechny spočtené (`dayOfTick(tick + 1) − 1`) – mez
-   * bariéry vsí u tažení (Ú6.7, `holdDay`); úložiště ji čte bez hodin. Chybí (bod z doby před
-   * Ú6.7) – bere se `day − 1` a doplní ji první takt.
-   */
-  throughDay?: number;
-  /**
-   * Posel do cílové vsi už šel (`army-seen` – war.md, Obránci: Kdy); chybí – ještě ne. Jen ze starých
-   * bodů – od Úlohy 2 plánu 2026-11-09 se nezapisuje.
-   */
-  messengerSent?: true;
-  /**
-   * Domovské vsi mužů (id vsi → místo) – kam jdou hloučky po rozpadu (war.md – Velení: Rozpad);
-   * ves, která tu chybí, nahradí shromaždiště.
-   */
-  homes?: Record<string, CampaignPlace>;
-  /**
-   * Poslední takt, kdy byl hráč u tažení (záměr `presence` nebo jiný jeho záměr) – živé vedení
-   * (war.md – Velení: Hráč odejde od tažení). Chybí – počítá se od prvního taktu pochodu.
-   */
-  presenceTick?: number;
-  /** Hráč je pryč déle než 1 herní den a vede zástupce (NPC); po návratu hráč velení převezme. */
-  absent?: true;
-  /**
-   * Varování, poslové a útěk do hradiště (war.md; plán 2026-11-09): vsi, které vojsko spatřily,
-   * jejich poslové a skupiny uprchlíků. Chybí – nikdo vojsko zatím nespatřil (i starší bod).
-   */
-  alarm?: CampaignAlarm;
-}
-
 /**
  * Záměr hráče – úkon tažení. Úloha 6.5: vyrazit ze shromaždiště, jít na místo (živé vedení),
  * obrátit domů. Rozkazy skupin, útok a vzdané doplní Ú6.8, Ú6.11 a Ú6.14.
@@ -587,14 +476,6 @@ export type IntentBody =
    * doma; vojvoda je vždy zajat a nájezd končí (návrat `'yielded'`).
    */
   | { kind: 'lord-surrender'; village: string };
-
-/** Záměr s taktem, ve kterém platí (teď + 2), a pořadím zápisu `seq` (v taktu podle něj). */
-export interface CampaignIntent {
-  tick: number;
-  seq: number;
-  byPlayer: string;
-  body: IntentBody;
-}
 
 /** Mapa políčka pro tažení: krajina, vrstva překážek a vsi na ní. */
 export interface CampaignMap {
@@ -818,29 +699,6 @@ export interface CampaignOutbox {
   attacks?: CampaignAttack[];
   /** Předání jednotek výpravám jiných hráčů (`deliverAdoptions`); chybí – žádné. */
   adoptions?: UnitAdoption[];
-}
-
-/** Výsledek `stepCampaign`. */
-export interface CampaignStep {
-  state: CampaignState;
-  /** Události do schránek vsí – `ref` = `camp:<id>:<takt>:<n>` (opakování se zahodí). */
-  villageEvents: NewVillageEvent[];
-  notices: CampaignNotice[];
-  /**
-   * Znalost map pro rod vůdce (Úloha 11): mapa cíle se stopou a objevenými obydlími, když nájezd
-   * skončí, a stopy všech cizích map na konci tažení; bez vydání chybí.
-   */
-  knowledge?: KnowledgeOut[];
-  /** Ztráty hlídky z boje pro výpravu (Úloha 12); bez boje s hlídkou chybí. */
-  journeyCommands?: CampaignJourneyCommand[];
-  /** Útoky, kterými vzniká válka (Úloha 12); bez boje s hlídkou chybí. */
-  attacks?: CampaignAttack[];
-  /**
-   * Takt se zastavil – chybí tyto mapy a vsi, nebo (`presence`, seznamy prázdné) varovaná ves se
-   * v posledním spočteném taktu zeptala na přítomnost hráče a tažení čeká na odpověď
-   * (`pauseOnAsk`); null = spočteno do `toTick`.
-   */
-  waiting: { cells: GridCell[]; villageIds: string[]; presence?: true } | null;
 }
 
 /**

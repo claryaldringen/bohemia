@@ -5,7 +5,7 @@ import type { Guest } from '../../domain/village/types';
 import type { GridCell } from '../../domain/village/people/world-grid';
 import { msOfTick, newJourney, type CampaignPlace, type JourneyState } from '../../domain/war';
 import type { Pos } from '../../domain/war/march-grid';
-import { LAUNCH, SUMMER, world as clock } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, SUMMER, world as clock } from '../../domain/war/__tests__/war-fixtures';
 import { reinforcementOrigins, type ReinforcementDeps } from '../reinforcements';
 import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryHouses } from './in-memory-houses';

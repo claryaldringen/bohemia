@@ -14,7 +14,7 @@ import type {
 } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Předání jednotek výpravě jiného hráče (plán 2026-12-08-captives-forest-herds – Úloha 2): záměr
 // `adopt` postaví předané lidi v nové skupině na místě předání; stejné `adoptId` podruhé nic;

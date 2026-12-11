@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { unarmedOf } from '../alarm-forest';
 import { stewardDefends } from '../flight';
-import { SUMMER } from './campaign-fixtures';
+import { SUMMER } from './war-fixtures';
 
 // Správce za nepřítomného hráče (groups.md, řádek 53; plán 2026-12-08-captives-forest-herds –
 // Úloha 12): brání se s 1,5× silou, jinak utíká; při obraně jdou do lesa jen neozbrojení.

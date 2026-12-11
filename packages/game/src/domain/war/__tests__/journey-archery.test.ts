@@ -26,7 +26,7 @@ import { applyCampaignReturn } from '../raid-apply';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
 import { attacker, defender } from './battle-fixtures';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Toulec na výpravě a v boji skupin (docs/design/archery.md – Pravidla 1, 4, 5; plán luku – Úloha
 // 5a): vyslání nese luk a toulec, boj ho ubírá a propisuje na člověka výpravy, po boji strana, která

@@ -3,7 +3,7 @@ import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { AwayKind, Person } from '../../village/types';
 import { lordAtHome, lordHomeAt } from '../lord-home';
 import { MissingData, tickContext } from '../tick-context';
-import { campaign, SUMMER, worldOf } from './campaign-fixtures';
+import { raidHost, SUMMER, worldOf } from './war-fixtures';
 
 // Vojvoda doma (war.md – Hráč ve vsi a mimo ni): hráčův muž žije ve vsi, dnes není pryč a tažení
 // ho dnes neodvedlo.
@@ -42,7 +42,7 @@ describe('lordAtHome', () => {
 describe('lordHomeAt', () => {
   const owner = { playerId: 'p', npc: false, houseId: 'h', lordId: 7 };
   it('ves chybí – MissingData; jinak podle stavu vsi', () => {
-    const s = campaign();
+    const s = raidHost();
     const w = { ...worldOf(), villageAt: (id: string) => (id === 'A' ? village([lord()]) : null) };
     expect(lordHomeAt(s, 'A', owner, tickContext(w))).toBe(true);
     expect(lordHomeAt(s, 'A', { ...owner, lordId: undefined }, tickContext(w))).toBe(false);

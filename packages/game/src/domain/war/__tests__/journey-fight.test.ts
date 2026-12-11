@@ -21,7 +21,7 @@ import { OPEN_DIRECTION, type PatrolSettings } from '../patrol-types';
 import { JOURNEY, WAR } from '../rules-war';
 import { lineManStrength, villagerStrength } from '../strength';
 import { dayOfTick, hoursPerTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, SUMMER, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Útok a boj útočící skupiny výpravy (groups.md; plán 2026-12-06-groups – Úloha A1, Rozhodnutí
 // plánu 1–8): skupina jde k cíli – skupině jiné výpravy –, v dohledu s ní bojuje (`battle.ts`),

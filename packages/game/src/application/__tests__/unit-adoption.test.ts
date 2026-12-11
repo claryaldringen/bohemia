@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { msOfTick, newJourney, type AdoptBody, type JourneyState } from '../../domain/war';
-import { LAUNCH, world as clock } from '../../domain/war/__tests__/campaign-fixtures';
+import { LAUNCH, world as clock } from '../../domain/war/__tests__/war-fixtures';
 import { deliverAdoptions, type UnitAdoptionDeps } from '../unit-adoption';
 import { InMemoryJourneys } from './in-memory-journeys';
 

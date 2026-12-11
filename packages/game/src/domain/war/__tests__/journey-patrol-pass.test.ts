@@ -24,7 +24,7 @@ import {
 } from '../patrol-types';
 import { JOURNEY, WAR } from '../rules-war';
 import { dayOfTick, hoursPerTick, msOfTick } from '../ticks';
-import { LAUNCH, MEADOW, world as clock } from './campaign-fixtures';
+import { LAUNCH, MEADOW, world as clock } from './war-fixtures';
 
 // Výprava pěšky u hlídky (patrols.md – Rozhodnutí plánu 8; plán 2026-12-05-patrols – Úloha 11):
 // hlouček, který vstoupí do dohledu hlídky v blokovaném směru, zaplatí z mincí domovské vsi, nebo

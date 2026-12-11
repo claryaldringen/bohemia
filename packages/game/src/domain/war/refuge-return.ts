@@ -1,7 +1,7 @@
 import type { WorldClock } from '../calendar';
 import type { HerdSpecies } from '../village/types/types-livestock';
 import type { GridCell } from '../village/people/world-grid';
-import type { CampaignPlace, CampaignState } from './war-types';
+import type { CampaignPlace } from './war-types';
 import type { JourneyState } from './journey-types';
 import { returnDayAfter } from './flight';
 import { flightEtaTicks } from './refuge-choice';
@@ -11,7 +11,7 @@ import { hoursPerTick } from './ticks';
 // odtáhne z jejich mapy – rozhodne hráč, za nepřítomného správce“; plán 2026-11-09 – Úloha 10,
 // Otevřené 11). Čistá pravidla pro use-case `returnFromRefuge` – stav tažení jen čtou.
 
-/** Hloučky a lidé vojska – tažení (`CampaignState`) i výpravy nepřítele (`JourneyState`). */
+/** Hloučky a lidé vojska – skupiny výpravy nepřítele (`JourneyState`). */
 export interface ArmyOnMap {
   readonly groups: readonly { readonly id: number; readonly cell: GridCell }[];
   readonly members: readonly { readonly group: number; readonly status: string }[];
@@ -28,16 +28,6 @@ export function armyOnCell(s: ArmyOnMap, cell: GridCell): boolean {
       g.cell.y === cell.y &&
       s.members.some((m) => m.group === g.id && m.status === 'active'),
   );
-}
-
-/**
- * Jde vojsko tažení `s` teprve na ves `villageId` (cíl ve shromáždění, na pochodu nebo v nájezdu)?
- * Správce lidi domů nevrací, dokud vojsko nepřitáhlo a neodtáhlo (návrh Clauda – jinak by je
- * vrátil vstříc vojsku, které o ves ještě nezavadilo).
- */
-export function armyApproaching(s: CampaignState, villageId: string): boolean {
-  if (s.target.villageId !== villageId) return false;
-  return s.phase === 'assembling' || s.phase === 'marching' || s.phase === 'raiding';
 }
 
 /**

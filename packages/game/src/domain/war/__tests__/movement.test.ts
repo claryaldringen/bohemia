@@ -4,7 +4,7 @@ import { cellKey, tickContext, type TickContext } from '../tick-context';
 import type { CampaignGroup, CampaignWorld } from '../war-types';
 import { marchCellAt, marchCellCenter, marchGrid, type MarchGrid, type Pos } from '../march-grid';
 import { routeLeg, sendGroup, stepMover, type Mover, type MoverStep } from '../movement';
-import { flat, SUMMER, world, worldOf } from './campaign-fixtures';
+import { flat, SUMMER, world, worldOf } from './war-fixtures';
 
 // Pohyb po mapách (plán 2026-11-16-dense-forest – Rozhodnutí 8, Review Focus 3 a 4): okrajem jen
 // tam, kde je protějšek na sousední mapě průchozí; uvízlá skupina ten den znovu neplánuje.

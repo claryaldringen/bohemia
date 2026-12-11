@@ -7,7 +7,7 @@ import { newJourney, stepJourney } from '../journey';
 import type { JourneyCommand, JourneyIntent, JourneyState } from '../journey-types';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { LAUNCH, SUMMER, flat, world as clock } from './campaign-fixtures';
+import { LAUNCH, SUMMER, flat, world as clock } from './war-fixtures';
 
 // Hustý les jako budova (plán 2026-12-08-captives-forest-herds – Úloha 10): rovná louka domovské
 // mapy s hustým lesem západně od vsi a výprava, která do něj vejde.
