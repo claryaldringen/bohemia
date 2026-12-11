@@ -177,8 +177,7 @@ jestli od sousedů nebo od karavany“.
 knězem pálí rovnoměrně po dnech roku, dvorec v říjnu až březnu dvojnásobnou vahou proti dubnu až září (rok tak spálí
 přesně roční potřebu i v přestupném roce); dvorec pálí, jen když v něm někdo žije (prázdný dvorec ani vymřelá ves ne).
 ~~Chybí-li vosk na zítřejší svíčky, je vosk v panelu zboží dvorce červeně, i když je ho 0 (…). Ves vosk dál **nikdy
-nekupuje** (…). Hráč to pocítí: každá ves s obydleným dvorcem a bez vosku má u vosku červenou 0.~~ – vyřešeno Martinem
-7. 12. 2026 (výš): chybí-li vosk na zítřejší svíčky **kostelů**, je vosk v panelu zboží dvorce červeně, i když je ho 0
+nekupuje** (…). Hráč to pocítí: každá ves s obydleným dvorcem a bez vosku má u vosku červenou 0.~~ – vyřešeno Martinem 7. 12. 2026 (výš): chybí-li vosk na zítřejší svíčky **kostelů**, je vosk v panelu zboží dvorce červeně, i když je ho 0
 (popisek dál ukazuje kg/rok kostelů a dvorce a „chybí“ jedním řádkem); dvorec bez vosku červenou nedá. Kostel bez
 svíček neslouží a ves vosk shání za celé mince.
 
