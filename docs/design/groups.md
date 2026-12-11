@@ -488,7 +488,8 @@ Martin nerozhodl):
 - **Jezdec** – muž rodu schopný služby, který má svého jezdeckého koně. Do roku 1350 se ve svolání
   počítají jen jezdci: pán svolává jezdce („Bořivoj svolává 2 jezdce“), odhad u vazala i maximum
   jsou v jezdcích. Odhad u vzdálenějších rodů (z rodokmenu) zůstává v mužích – koně v rodokmenu
-  vidět nejsou. Po roce 1350 se zatím počítají muži rodu jako dřív (Martin pravidlo neurčil).
+  vidět nejsou. Po roce 1350 se zatím počítají muži rodu jako dřív (Martin pravidlo neurčil; 11. 12. 2026:
+  „to je složitější otázka, kterou vyřešíme později“).
 - **Doprovod** – muži od 16 let ze vsi jezdce, kteří jsou doma a zdraví: napřed muži rodu bez koně
   (nejzdatnější), pak vesničané 16–44 let, pak starší. NPC vazal (i správce za nepřítomného hráče)
   dá napřed každému jezdci jednoho muže, pak po kolech dalšího, dokud jezdec nemá 6 nebo muži
