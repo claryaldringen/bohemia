@@ -1083,7 +1083,11 @@ jsou volby, které Martin nerozhodl, nebo technika; plán `docs/superpowers/plan
 3. **Slib míru** – pán dostane dialog s volbami vypovědět útočníkovi, vypovědět napadenému, nic;
    jen nejbližší společný pán. Po výpovědi válka mezi vazaly běží dál, pán ji může skončit
    podrobením (válečná výzva). Žádný další trest útočníkovi.
-4. **NPC pán** vypoví útočníkovi hned, bez dialogu.
+4. **NPC pán** vypoví útočníkovi hned, bez dialogu. **Pán hráč, který se nerozhodne** (Martin 11. 12. 2026: „Ne, bude se to brát jako hráčovo váhání. Ale ostatní hráčovi NPC vazalové opovědí
+   útočníkovi – NPC se vždycky budou snažit dodržovat společenskou smlouvu feudálního řádu“): otázka
+   zůstane otevřená, hra za něj nikomu nevypoví. **NPC vazalové téhož pána** (kromě útočníka
+   a napadeného) útočníkovi hned opovědí – vyhlásí mu válku a stojí při napadeném; u NPC pána
+   stejně (návrh Clauda – plyne z „NPC se vždycky budou snažit dodržovat“).
 5. **Posli** napadeného posílá hra sama (hráč může být offline): vazalům svolání, pánovi žádost
    o pomoc; NPC přijde vždy, hráč rozhodne sám a když nepošle, nic neporušil.
 6. **Odtržení** – nový NPC rod s napadenou vsí, mezi ním a hlavou rodu válka; ostatní vsi rodu
