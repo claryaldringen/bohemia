@@ -10,7 +10,9 @@ export type DialogKind =
   | 'tribute-send'
   | 'escheat'
   | 'summons'
-  | 'judgment';
+  | 'judgment'
+  /** Slib míru (vassalage.md – Slib míru mezi vazaly téhož pána): pán volí výpověď. */
+  | 'pledge';
 
 /**
  * `open` – čeká na odpověď, `answered` – hráč odpověděl, `dropped` – zmizel (dohoda skončila),

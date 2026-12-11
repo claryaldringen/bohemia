@@ -488,6 +488,11 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
 - Dialog pánovi (nejbližší společný pán) má volby _vypovědět útočníkovi_, _vypovědět napadenému_,
   _nechat být_; po výpovědi válka mezi vazaly běží dál a nic dalšího se útočníkovi nestane. NPC pán
   vypoví útočníkovi bez dialogu (návrh Clauda; [skupiny](groups.md) – Doplnění při Úloze B13).
+- **Pán hráč, který neodpoví, váhá** (Martin 11. 12. 2026: „Ne, bude se to brát jako hráčovo
+  váhání. Ale ostatní hráčovi NPC vazalové opovědí útočníkovi – NPC se vždycky budou snažit
+  dodržovat společenskou smlouvu feudálního řádu“): otázka zůstane otevřená bez lhůty, hra za něj
+  nikomu nevypoví. **NPC vazalové téhož pána** (kromě útočníka a napadeného) útočníkovi hned
+  opovědí válku a stojí při napadeném – u pána hráče i u NPC pána (návrh Clauda).
 
 ### Neformální výpověď – neplnění (Martin)
 

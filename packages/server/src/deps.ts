@@ -340,6 +340,17 @@ export function fightDeliveryDeps(deps: GameDeps): FightDeliveryDeps {
   return {
     journeys: deps.journeys,
     war: warDepsOf(deps),
+    // slib míru mezi vazaly téhož pána (docs/code/vassalage.md – Slib míru)
+    pledge: {
+      houses: deps.houses,
+      vassalages: deps.vassalages,
+      notices: deps.notices,
+      villages: deps.villages,
+      dialogs: deps.dialogs,
+      stewardships: deps.stewardships,
+      wars: deps.wars,
+      passages: deps.passages,
+    },
     // předání jednotek výpravě jiného hráče – nová výprava od dvorce jeho vsi (docs/code/journey.md
     // – Předání jednotek jinému hráči)
     ...(messengers

@@ -825,6 +825,31 @@ Pravidla: groups.md – Rozhodnutí 15–19 a Doplnění při Úloze B13; vassal
   `journey-raid.ts` a `journey-bridge.ts` vsí cíle (u skupiny domovská ves napadené skupiny).
 - **`deliverFightOutbox`** (`application/fight-delivery.ts`) pro každý útok zavolá `attackCaseOf`:
   `own` a `inside` válku nezačnou (zatím – `inside` nahradí odtržení, Úloha 5), `outside` a
-  `fellows` volají `startWarByAttack` jako dřív. Slib míru, posli a odtržení přibývají v dalších úlohách.
+  `fellows` volají `startWarByAttack` jako dřív; u `fellows` k tomu `pledgeBroken` (níž). Posli
+  a odtržení přibývají v dalších úlohách.
 - Testy: `domain/vassalage/__tests__/peace-pledge.test.ts`, `application/__tests__/attack-case.test.ts`,
   `application/__tests__/fight-delivery.test.ts`.
+
+### Slib míru – dialog pánovi, výpověď a NPC (`application/pledge.ts`, Úloha 2)
+
+- **`pledgeBroken(deps, { attackerId, defenderId, lordId, warId, now, today })`** – volá ho
+  `deliverFightOutbox` pro `fellows` po `startWarByAttack` (porty `FightDeliveryDeps.pledge`,
+  `fightDeliveryDeps` v `packages/server/src/deps.ts`; chybí-li, válka vznikne bez slibu). Dvě
+  větve: **pán hráč** – `dialogs.openOnce('pledge:<válka>')` (dialog `pledge`, `refId` = vazalství
+  útočníka, tělo `PledgeBody`) a upozornění `pledge-broken` (`ref`), pán **váhá bez lhůty** (Martin 11. 12. 2026) – hra za něj nikomu nevypoví; **NPC pán** (`kind: 'npc'`) vypoví útočníkovi hned
+  (`endAgreement`, `pledge-decided` oběma stranám). V obou případech (`npcVassalsDefy`, dřív než
+  výpověď) **NPC vazalové téhož pána** (kromě útočníka a napadeného) útočníkovi opovědí válku
+  (`wars.start` `declared`, kronika `chronicleWar`, zrušení ohlášených průchodů); kdo už s útočníkem
+  válčí nebo je útočník v ochraně nováčka, nic nezakládá; upozornění `war-declared` útočníkovi
+  a `pledge-defied` pánovi a napadenému. Kronika `pledge-broken` pánovi, útočníkovi a napadenému.
+- **`answerPledge(deps, { playerId, dialogId, verdict, now, today })`** – jen pán dialogu, jednou
+  (podmíněné `dialogs.answer`); `attacker` / `defender` ukončí vazalství přes **`endAgreement`**
+  (jádro vytažené z `renounceVassalage`: konec dohody s důvodem `pledge-broken`, upozornění stromu,
+  kroniky, dialogy a správa dohody, háčky), `none` jen zavře otázku; oběma stranám `pledge-decided`.
+  Skončená dohoda – `Dohoda už neplatí.` Válka mezi vazaly běží dál.
+- **`lapsePledges`** – úloha světa (vedle `lapseSummons` v `succession-credits.ts`): otázka propadne
+  s koncem války mezi útočníkem a napadeným.
+- Druhy upozornění `pledge-broken`, `pledge-decided`, `pledge-defied`, druh dialogu `pledge`, zápis
+  kroniky `pledge-broken` (text zatím v `player-notices.ts` a `village-view-chronicle.ts`, dialog
+  v rozhraní přidá Úloha 6). Bez migrace DB.
+- Testy: `application/__tests__/pledge.test.ts`.

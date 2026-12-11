@@ -381,6 +381,8 @@ export type ChronicleEvent = { day: number } & (
   | { kind: 'negotiation-accepted'; lord: string; vassal: string }
   /** Vazalství skončilo formálním vypovězením (jména hlav rodů; text je neutrální, bez viníka). */
   | { kind: 'vassalage-renounced'; lord: string; vassal: string }
+  /** Vazal napadl jiného vazala téhož pána (slib míru; neutrální zápis, jména hlav rodů). */
+  | { kind: 'pledge-broken'; attacker: string; defender: string }
   /**
    * Roční Odvody (vassalage.md – Roční dialog 1. 11.): vazal `vassal` odvedl pánovi `lord` řádky
    * `parts` (odvedeno z domluveného; `good` je řádek Odvodů – `LevyGood`, `years` – za kolik let;

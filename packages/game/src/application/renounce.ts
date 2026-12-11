@@ -6,7 +6,7 @@ import type { HouseRepository, House } from './houses';
 import { chronicleHouses, houseName, type NegotiationVillages } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import type { StewardshipRepository } from './stewardships';
-import type { VassalageRepository } from './vassalages';
+import type { Vassalage, VassalageRepository } from './vassalages';
 
 // Formální vypovězení věrnosti (vassalage.md – Konec vazalství): smí kterákoli strana, platí hned,
 // upozornění dostane celý strom kolem obou stran a do kronik obou rodů se zapíše neutrální věta.
@@ -93,14 +93,43 @@ export async function renounceVassalage(
     return { ok: false, reason: NOT_IN_AGREEMENT };
   }
   if (agreement.endedAt !== null) return { ok: false, reason: NO_LIVE_AGREEMENT };
-  if (!(await deps.vassalages.end(agreement.id, 'renounced', input.now))) {
-    return { ok: false, reason: NO_LIVE_AGREEMENT };
-  }
+  const ended = await endAgreement(deps, {
+    agreement,
+    reason: 'renounced',
+    byHouseId: actor.id,
+    message: input.message,
+    now: input.now,
+    today: input.today,
+  });
+  if (!ended) return { ok: false, reason: NO_LIVE_AGREEMENT };
+  return { ok: true };
+}
+
+/**
+ * Jádro vypovězení (`renounceVassalage`, slib míru – `pledge.ts`): ukončí živou dohodu s důvodem
+ * `reason`, upozornění `vassalage-renounced` dostane celý strom kolem obou stran jednou, do kronik
+ * obou rodů jde neutrální věta, dialogy dohody zmizí, správa na ní stojící končí a běží háčky.
+ * `byHouseId` je rod, který vypověděl; vzkaz čte jen druhá strana. False – dohoda už neběžela.
+ */
+export async function endAgreement(
+  deps: RenounceDeps,
+  input: {
+    agreement: Vassalage;
+    reason: string;
+    byHouseId: string;
+    message: string | null;
+    now: Date;
+    today: number;
+  },
+): Promise<boolean> {
+  const { agreement } = input;
+  if (!(await deps.vassalages.end(agreement.id, input.reason, input.now))) return false;
+  const actorId = input.byHouseId;
+  const otherId =
+    actorId === agreement.lordHouseId ? agreement.vassalHouseId : agreement.lordHouseId;
 
   const lord = await deps.houses.byId(agreement.lordHouseId);
   const vassal = await deps.houses.byId(agreement.vassalHouseId);
-  const otherId =
-    actor.id === agreement.lordHouseId ? agreement.vassalHouseId : agreement.lordHouseId;
 
   // strom kolem obou stran – po ukončení dohoda mezi nimi chybí, proto se bere z obou konců
   const edges = new Map<string, VassalEdge>();
@@ -114,7 +143,7 @@ export async function renounceVassalage(
   const lordName = lord ? await houseName(deps, lord) : '';
   const vassalName = vassal ? await houseName(deps, vassal) : '';
   for (const houseId of tree) {
-    const house: House | null = houseId === actor.id ? actor : await deps.houses.byId(houseId);
+    const house: House | null = await deps.houses.byId(houseId);
     if (!house || house.playerId === null || house.endedAt !== null) continue;
     await deps.notices.post({
       playerId: house.playerId,
@@ -124,7 +153,7 @@ export async function renounceVassalage(
         vassalHouseId: agreement.vassalHouseId,
         lordName,
         vassalName,
-        byHouseId: actor.id,
+        byHouseId: actorId,
         // vzkaz čte jen druhá strana, strom ho nevidí
         ...(houseId === otherId && input.message ? { message: input.message } : {}),
       },
@@ -146,9 +175,9 @@ export async function renounceVassalage(
     vassalageId: agreement.id,
     lordHouseId: agreement.lordHouseId,
     vassalHouseId: agreement.vassalHouseId,
-    reason: 'renounced',
+    reason: input.reason,
     at: input.now,
     day: input.today,
   });
-  return { ok: true };
+  return true;
 }

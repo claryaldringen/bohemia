@@ -2914,3 +2914,6 @@ Zápisy `attacks` (`CampaignAttack`) nesou volitelně `defenderVillageId` (ves c
 podle nich určí druh útoku (`attackCaseOf`, docs/code/vassalage.md – Druh útoku a slib míru): vlastní
 ves hráčova muže (`own`) a vojvoda jiné vsi rodu (`inside`) – boj bez války (zatím), cizí rod a vazal
 téhož pána – `startWarByAttack` jako dřív.
+Vazal téhož pána navíc spouští **slib míru** (`pledgeBroken`, docs/code/vassalage.md – Slib míru):
+pán hráč dostane dialog a váhá bez lhůty, NPC pán vypoví útočníkovi, NPC vazalové téhož pána
+útočníkovi opovědí válku (`wars.start` `declared`).

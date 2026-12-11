@@ -59,6 +59,17 @@ export type PlayerNoticeKind =
    * (`verdict` = `Verdict['kind']`).
    */
   | 'judgment-given'
+  /**
+   * Slib míru (vassalage.md – Slib míru mezi vazaly téhož pána): `pledge-broken` – pánovi, že jeho
+   * vazal napadl jeho jiného vazala, `{ attackerName, defenderName, attackerHouseId,
+   * defenderHouseId }`; `pledge-decided` – útočníkovi a napadenému, jak pán rozhodl, `{ lordName,
+   * attackerName, defenderName, verdict }` (`verdict` = `attacker` / `defender` / `none`);
+   * `pledge-defied` – NPC vazal téhož pána opověděl útočníkovi (pánovi, napadenému), `{ name,
+   * attackerName }`.
+   */
+  | 'pledge-broken'
+  | 'pledge-decided'
+  | 'pledge-defied'
   /** Druhý rod tě zablokoval – payload `{ houseId, name }`. */
   | 'blocked'
   /** Rod ti opověděl válku (war.md – Začátek války) – payload `{ houseId, name }`. */

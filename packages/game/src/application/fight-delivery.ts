@@ -1,6 +1,7 @@
 import type { CampaignOutbox, FightCommand } from '../domain/war';
 import { attackCaseOf } from './attack-case';
 import { startWarByAttack, type WarDeps } from './declare-war';
+import { pledgeBroken, type PledgeDeps } from './pledge';
 import type { JourneyRepository } from './journeys';
 import { deliverAdoptions, type UnitAdoptionDeps } from './unit-adoption';
 
@@ -15,6 +16,11 @@ export interface FightDeliveryDeps {
   war: WarDeps;
   /** Předání jednotek výpravám jiných hráčů (`deliverAdoptions`); chybí – předání se nedoručí. */
   adoption?: UnitAdoptionDeps;
+  /**
+   * Slib míru (`pledgeBroken`): útok vazala na vazala téhož pána; chybí – válka vznikne bez
+   * dialogu a opovědi NPC vazalů (dnešní chování).
+   */
+  pledge?: PledgeDeps;
 }
 
 /**
@@ -26,7 +32,7 @@ export interface FightDeliveryDeps {
  *   se nezapíše znovu – raněný by dostal rány dvakrát a propuštěná skupina by byla zase v boji.
  *   Skončená výprava nic.
  * - **útok** (`attacks`) – druh útoku (`attackCaseOf`); `startWarByAttack` rodem útočníka
- *   `attackerHouseId` v den boje (`outside`, `fellows`); běží-li válka, jen střet (opakované
+ *   `attackerHouseId` v den boje (`outside`, `fellows`; u `fellows` k tomu slib míru – `pledgeBroken`); běží-li válka, jen střet (opakované
  *   doručení tak válku nezdvojí). Boj uvnitř rodu (`own`, `inside` – groups.md, bod 15) válku
  *   nezačne – prozatímně, `inside` nahradí odtržení (plán 2026-12-11-peace-pledge, Úloha 5). Chráněný
  *   nebo zaniklý rod – válka nevznikne, boj už proběhl (rozkaz ochranu ověřil).
@@ -47,17 +53,27 @@ export async function deliverFightOutbox(
   if (deps.adoption && outbox.adoptions) await deliverAdoptions(deps.adoption, outbox.adoptions);
   if (attackerHouseId === null) return;
   for (const attack of outbox.attacks ?? []) {
-    const { kind } = await attackCaseOf(deps.war, attack, attackerHouseId);
+    const { kind, commonLordId } = await attackCaseOf(deps.war, attack, attackerHouseId);
     // Na vlastní ves (`own`) i na vojvodu jiné vsi rodu (`inside`) zatím bez války (groups.md,
-    // bod 15); slib míru (`fellows`), posli a odtržení (`inside`) přidají Úlohy 2–5 plánu
-    // 2026-12-11-peace-pledge sem. `outside` a `fellows` začnou válku jako dřív.
+    // bod 15); posli a odtržení (`inside`) přidají Úlohy 3–5 plánu 2026-12-11-peace-pledge sem.
+    // `outside` a `fellows` začnou válku jako dřív, `fellows` k tomu ještě slib míru.
     if (kind === 'own' || kind === 'inside') continue;
-    await startWarByAttack(deps.war, {
+    const war = await startWarByAttack(deps.war, {
       attackerId: attackerHouseId,
       defenderId: attack.defenderHouseId,
       now: new Date(nowMs),
       today: attack.day,
     });
+    if (kind === 'fellows' && commonLordId !== null && deps.pledge && war.ok) {
+      await pledgeBroken(deps.pledge, {
+        attackerId: attackerHouseId,
+        defenderId: attack.defenderHouseId,
+        lordId: commonLordId,
+        warId: war.warId,
+        now: new Date(nowMs),
+        today: attack.day,
+      });
+    }
   }
 }
 

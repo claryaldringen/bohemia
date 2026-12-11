@@ -36,6 +36,9 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'negotiation-withdrawn':
     case 'negotiation-expired':
     case 'blocked':
+    case 'pledge-broken':
+    case 'pledge-decided':
+    case 'pledge-defied':
     case 'vassalage-renounced':
     case 'levy-sent':
     case 'levy-steward':
@@ -294,6 +297,18 @@ function textOf(n: PlayerNotice): string {
       return `Uprchlíci${fromVillage(n.payload)} byli dostiženi.`;
     case 'messenger-caught':
       return `Posel${fromVillage(n.payload)} byl chycen.`;
+    case 'pledge-broken':
+      return `${stringOf(n.payload.attackerName) ?? 'Tvůj vazal'} napadl ${stringOf(n.payload.defenderName) ?? 'tvého vazala'} a porušil slib míru.`;
+    case 'pledge-decided': {
+      const lord = stringOf(n.payload.lordName) ?? 'Pán';
+      const attacker = stringOf(n.payload.attackerName) ?? 'útočník';
+      const defender = stringOf(n.payload.defenderName) ?? 'napadený';
+      if (n.payload.verdict === 'attacker') return `${lord} vypověděl věrnost rodu ${attacker}.`;
+      if (n.payload.verdict === 'defender') return `${lord} vypověděl věrnost rodu ${defender}.`;
+      return `${lord} útok vazalů ${attacker} a ${defender} nechal být.`;
+    }
+    case 'pledge-defied':
+      return `${stringOf(n.payload.name) ?? 'Vazal téhož pána'} opověděl válku rodu ${stringOf(n.payload.attackerName) ?? 'útočníka'}.`;
     case 'vassalage-renounced': {
       const lord = stringOf(n.payload.lordName) ?? 'Pán';
       const vassal = stringOf(n.payload.vassalName) ?? 'Vazal';
