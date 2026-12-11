@@ -413,7 +413,12 @@ ref, burned? }`, `ref` = `AttackedStructureRef` z `types-disasters.ts` – jmén
     `WallKind` z prvního dílu s hradbou, i prolomeného; `gate`; `id` = první díl, `fortificationId`;
     `burned`). Stav hradby nemění – průlomy, ohořelé průlomy a vypálenou bránu s věží zapíše
     `fortification-breach` z konce boje (`applyFortificationBreach`).
-  - **modla a svatyně** – zatím nic (Úloha 10; `fallSacred` z `abandonment.ts` je připravený).
+  - **modla a svatyně** (plán 2026-12-10-wooden-fire – Úloha 10; Martin 10. 12. 2026: „Podetnout“)
+    – podťatá modla (u svatyně modla uprostřed, příkop zůstane) zmizí jako po pádu: `fallSacred`
+    (`abandonment.ts`) ji vyřadí ze `sacredBuildings` a zapíše zbytek `sacredRuins` ode dne události
+    (`sacredHappiness` ji nepočítá – štěstí zmizí). Bez ohně a bez `desecrated`. Kronika
+    `structure-destroyed` (`structure` = `idol` / `shrine`, `id` stavby, bez `burned`). Stavba,
+    která už nestojí, nic (idempotentní).
 - **Idempotence** – ohrada: podruhé už nestojí. Úsek a brána: `destroyStructure` hledá týž zápis
   (den, druh, díl, opevnění) v `state.chronicle` a `applyInboxDay` slučuje dva zápisy téhož dne
   v jedné dávce (`mergeStructureDestroyed`, jako `mergeHousePlunders`).

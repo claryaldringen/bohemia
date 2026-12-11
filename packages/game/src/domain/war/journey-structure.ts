@@ -19,14 +19,14 @@ import type { RaidHost } from './raid-host';
 // `villageTargetOf` – válku začne nájezd, běží-li už nájezd výpravy, přidá se k němu); její hloučky
 // nesou cíl (`CampaignGroup.objective` – `objectiveOf`), který dostanou v boji (`battle-objective.ts`).
 // Po každém taktu boje (`structureInBattle`) padl-li cíl, skupina z boje odejde, stojí a čeká na
-// další rozkaz; ves dostane `structure-destroyed` a ohrada je zapsaná v `structureFires`. Boj bez
+// další rozkaz; ves dostane `structure-destroyed`, ohrada je zapsaná v `structureFires` a podetnutá modla v `felled`. Boj bez
 // dalších skupin skončí ústupem (`withdrawn`) – ztráty a průlomy zapíše `reportRaid` jako dnes.
 // Žádná kořist ani odvádění. Jen det-math.
 
 /**
  * Cíl hloučku v boji ze stavu vsi dne výpravy: úsek – jeho stojící díly, brána – její díl, ohrada
- * – zapálit přístřešek na jejím místě; null – stavba nestojí (a modla se svatyní, jejichž cíl přijde
- * s Úlohou 10).
+ * – zapálit přístřešek na jejím místě, modla a svatyně – podetnout modlu na jejím místě (u svatyně
+ * modlu uprostřed); null – stavba nestojí.
  */
 export function objectiveOf(
   t: StructureTarget,
@@ -49,8 +49,19 @@ export function objectiveOf(
       return pen ? { kind: 'light', pos: { x: pen.x, z: pen.z } } : null;
     }
     case 'idol':
-    case 'shrine':
-      return null;
+    case 'shrine': {
+      const b = (village.sacredBuildings ?? []).find(
+        (x) => x.id === ref.id && x.kind === ref.structure,
+      );
+      return b
+        ? {
+            kind: 'chop',
+            id: b.id,
+            structure: ref.structure,
+            pos: { x: b.position.x, z: b.position.z },
+          }
+        : null;
+    }
   }
 }
 
@@ -98,6 +109,7 @@ export function approachStructure(
 /** Zničila průlom cíle hořením (vypálená brána, ohořelý průlom)? */
 function burnedBreach(b: BattleState, fi: number, o: BattleObjective): boolean {
   if (o.kind === 'light') return true;
+  if (o.kind === 'chop') return false;
   const segments = o.kind === 'wall' ? o.segments : [o.segment];
   return b.breaches.some(
     (x) =>
@@ -178,6 +190,13 @@ export function structureInBattle(
           ...(burned ? { burned: true as const } : {}),
         },
       });
+      if (t.ref.structure === 'idol' || t.ref.structure === 'shrine') {
+        (s.felled ??= []).push({
+          villageId: t.villageId,
+          ref: structuredClone(t.ref),
+          day: s.day,
+        });
+      }
       if (t.ref.structure === 'pen') {
         (s.structureFires ??= []).push({
           villageId: t.villageId,

@@ -2248,8 +2248,10 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   zapálení,
   návštěvníci vsi vlastníka (`expeditionVisitorsOn`) nesou `wrecks` – i výprava mimo dohled (pak
   bez hloučků a lidí). Uložená znalost se nemění. Plán 2026-12-10-wooden-fire (Úloha 6): ohrada
-  a modla zapálené útokem (`structureFires`, `JourneyWrecks.structures`) mají ve znalosti `burning`
-  (`SeenPen`, `SeenSacred`; den záznamu = den zapálení) a prolomený úsek či brána vyjde hned
+  zapálená útokem (`structureFires`, `JourneyWrecks.structures`) má ve znalosti `burning`
+  (`SeenPen`; den záznamu = den zapálení), podetnutá modla či svatyně (`JourneyState.felled`,
+  `JourneyFelled`, `JourneyWrecks.felled`; Úloha 10 – nehoří) leží hned jako zbytek
+  (`seenWithWrecks` ji nahradí `sacredRuin` s `overgrowth` 0, klíč scény `~ruin`) a prolomený úsek či brána vyjde hned
   jako průlom – boj po konci nájezdu už v pohledu není (`raidViews` bere jen běžící), proto
   `raidStep` si průlomy z `fortification-breach` výsledku pamatuje (`JourneyState.breaches`,
   `JourneyBreach`) a `seenWithWrecks` je použije na kopii opevnění (`breachFortification`, jádro
@@ -2500,8 +2502,8 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
 - **Přiblížení** – `fightTick` volá pro skupinu s cílem `structure` mimo boj `approachStructure`:
   ves zmizela z mapy nebo stavba nestojí (`objectiveOf` vrátí null) – `endAttack` a hloučky bez cíle.
   Jinak každý živý hlouček dostane `CampaignGroup.objective` (`objectiveOf`: úsek `wall` se stojícími
-  díly `sectionSegments`, brána `gate`, ohrada `light` na místě přístřešku; modla a svatyně zatím
-  null – Úloha 10) a skupina jede nájezd na ves stavby jako u domu (`approachVillage` nad
+  díly `sectionSegments`, brána `gate`, ohrada `light` na místě přístřešku, modla a svatyně `chop` na místě
+  modly – Úloha 10) a skupina jede nájezd na ves stavby jako u domu (`approachVillage` nad
   `villageTargetOf`): dojde k `pos`, boj otevře `openRaidAt` (válku začne první útok), běží-li už nájezd
   výpravy na tutéž ves, přidá se `joinRaid`. `raidHostOf` předává hloučky (tytéž objekty), `battleGroups`
   (`raid.ts`) z nich bere `objective` do `BattleGroup` při otevření i při přijetí nových mužů.
@@ -2527,7 +2529,10 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
   (`structure` s `villageId`, nic navíc). Kronika `structure-destroyed` (`structureDestroyedText` –
   „Nepřítel prolomil palisádu / polský plot / hradbu / bránu“, „vypálil bránu“, „zapálil ohradu“,
   „podťal modlu / svatyni“) a upozornění vlastníka stejnou větou bez tečky (druh `arson`;
-  `VillageView.chronicle[].destroyed`, `burned`). Modla a svatyně zůstávají Útokem na ves (Úloha 10).
+  `VillageView.chronicle[].destroyed`, `burned`). Modla a svatyně (`idol` / `shrine`; Úloha 10 – Martin 10. 12. 2026:
+  „Podetnout“): cíl `chop` (`objectiveOf`), muži modlu podetnou (`battle-objective.ts` – Sekání),
+  po pádu `structureInBattle` pošle `structure-destroyed` (bez `burned`) a zapíše `JourneyState.felled`
+  (ne `structureFires` – nehoří); ves modlu odstraní až s událostí (`destroyStructure` – `fallSacred`).
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 

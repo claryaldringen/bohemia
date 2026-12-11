@@ -9,6 +9,7 @@ import {
   churchFootprintWorld,
   type HerdSpecies,
   type PremiumSiteKind,
+  type SacredBuildingKind,
   type TileCell,
 } from '@bohemia/game';
 import type { PremiumSource } from '../premium-view';
@@ -97,7 +98,8 @@ export type VillageTarget =
   | { kind: 'vineyard-square'; id: number; cell: TileCell }
   | { kind: 'sacred-oak'; id: number }
   | { kind: 'grove'; id: number }
-  | { kind: 'sacred'; id: number }
+  /** Modla či svatyně; `type` jen z výběru paprskem (Útok na modlu či svatyni cizí vsi). */
+  | { kind: 'sacred'; id: number; type?: SacredBuildingKind }
   /** Ohrada (id ohrady – hotová i rozestavěná, oxen.md). */
   | { kind: 'pen'; id: number }
   /**
@@ -322,6 +324,7 @@ export function pickVillageTarget(
   },
 ): VillageTarget | null {
   let best: { id: number; t: number } | null = null;
+  let bestSacred: SacredBuildingKind | null = null;
   for (const dwelling of village.dwellings) {
     const base = options.groundHeight(dwelling.position.x, dwelling.position.z);
     for (let h = 0; h <= DWELLING_PICK_HEIGHT_M; h += DWELLING_PICK_STEP_M) {
@@ -339,11 +342,14 @@ export function pickVillageTarget(
     for (let h = 0; h <= top; h += DWELLING_PICK_STEP_M) {
       const point = rayAtHeight(ray, base + h);
       if (!point || !insideSacredFootprint(point, building, 0.5)) continue;
-      if (best === null || point.t < best.t) best = { id: building.id, t: point.t };
+      if (best === null || point.t < best.t) {
+        best = { id: building.id, t: point.t };
+        bestSacred = building.kind;
+      }
       break;
     }
   }
-  if (best) return { kind: 'sacred', id: best.id };
+  if (best) return { kind: 'sacred', id: best.id, ...(bestSacred ? { type: bestSacred } : {}) };
   const { radiusM, heightM, stepM } = SACRED_OAK_PICK;
   for (const oak of sacred?.oaks ?? []) {
     const base = options.groundHeight(oak.x, oak.z);

@@ -265,7 +265,7 @@ export interface BattleGroup {
 }
 
 /** Kde se prolamuje: brána, nebo zeď (4 m úseku mimo bránu). */
-export type BreachSpot = 'gate' | 'wall';
+export type BreachSpot = 'gate' | 'wall' | 'sacred';
 
 /**
  * Postup prolomení místa (`assaultSteps`; fortifications.md – Přechod hradby): prosekat, vypálit,
@@ -1639,6 +1639,40 @@ function beginBreach(f: Fighter, choice: SpotChoice, w: TickWorld, around = fals
   toBreach(f, around ? aroundWalls(f, stand, w) : stand, `breach:${br.key}`, w);
 }
 
+/**
+ * Muž podetíná modlu na místě `at` (`ObjectiveWorld.chop`): jde průchodem k místu; u něj se přidá
+ * k průlomu `key` (první ho otevře – `fort` −1, sekání `hours` mužohodin bez otepí), je-li volné
+ * místo (nejvýš 4 muži, jako u místa prolomení), jinak čeká. Práci počítá `breachWorkStep`.
+ */
+function chopSacred(f: Fighter, key: string, at: Pos, hours: number, w: TickWorld): void {
+  if (dist2(f.pos, at) > AT_SPOT_M * AT_SPOT_M) {
+    approach(f, at, key, w, null, true);
+    return;
+  }
+  const there = w.b.fighters.filter((x) => x.state === 'breach' && x.breachAt === key).length;
+  if (there >= A.maxMen) return;
+  let br = w.b.breaches.find((x) => x.key === key);
+  if (!br) {
+    br = {
+      key,
+      fort: -1,
+      segment: 0,
+      spot: 'sacred',
+      at: { ...at },
+      method: 'cut',
+      phase: 'work',
+      need: { fill: 0, fuel: 0, burn: 0, work: hours },
+      progress: { done: 0, required: hours, breached: false },
+    };
+    w.b.breaches.push(br);
+  }
+  f.state = 'breach';
+  f.breachAt = key;
+  f.aim = null;
+  f.route = [];
+  f.routeFor = null;
+}
+
 /** Co krok muže hloučku s cílem čte z taktu (`battle-objective.ts`). */
 function objectiveWorld(w: TickWorld): ObjectiveWorld {
   return {
@@ -1651,6 +1685,7 @@ function objectiveWorld(w: TickWorld): ObjectiveWorld {
       beginBreach(f, choice, w, true);
       return true;
     },
+    chop: (f, key, at, hours) => chopSacred(f, key, at, hours, w),
     walkTo: (f, to, key) => toBreach(f, aroundWalls(f, to, w), key, w),
     passTo: (f, to, key) => approach(f, to, key, w, null, true),
     strike: (f, t) => strikeKind(f, t, w),

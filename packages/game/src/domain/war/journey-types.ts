@@ -587,7 +587,7 @@ export interface JourneyBurn {
 }
 
 /**
- * Dřevěná stavba, která chytla od útoku výpravy (ohrada, modla – `journey-structure.ts`; plán
+ * Dřevěná stavba, která chytla od útoku výpravy (ohrada – `journey-structure.ts`; plán
  * 2026-12-10-wooden-fire – Úloha 5): ves dostane `structure-destroyed` na následující den po `litDay`,
  * pohled do té doby ukazuje stavbu hořící (okamžitá viditelnost – Úloha 6). Úsek a bránu zapisuje
  * jen průlom (`fortification-breach`), tady nejsou.
@@ -599,6 +599,19 @@ export interface JourneyStructureFire {
   litDay: number;
   /** Kde stavba stojí – pohled a scéna do konce dne po zapálení. */
   at: { cell: GridCell; pos: Pos };
+}
+
+/**
+ * Modla (či modla svatyně), kterou muži výpravy podetli (`journey-structure.ts`; plán
+ * 2026-12-10-wooden-fire – Úloha 10; Martin 10. 12. 2026: „Podetnout“): ves dostane
+ * `structure-destroyed` na následující den po `day`, pohled do té doby ukazuje modlu padlou hned
+ * (jako průlom, ne jako oheň – nehoří).
+ */
+export interface JourneyFelled {
+  villageId: string;
+  ref: Extract<AttackedStructureRef, { structure: 'idol' | 'shrine' }>;
+  /** Den výpravy, kdy modla padla. */
+  day: number;
 }
 
 /**
@@ -1123,10 +1136,12 @@ export interface JourneyState {
   bridgeCuts?: JourneyBridgeCut[];
   /** Zapálené stavby (`journey-burn.ts`; groups.md – 31–35). Chybí – žádná. */
   burns?: JourneyBurn[];
-  /** Ohrady a modly zapálené útokem (`journey-structure.ts`; plán 2026-12-10-wooden-fire). Chybí – žádné. */
+  /** Ohrady zapálené útokem (`journey-structure.ts`; plán 2026-12-10-wooden-fire). Chybí – žádné. */
   structureFires?: JourneyStructureFire[];
   /** Průlomy opevnění z bojů nájezdů (`raidStep`; okamžitá viditelnost). Chybí – žádné. */
   breaches?: JourneyBreach[];
+  /** Podetnuté modly a svatyně (`journey-structure.ts`; okamžitá viditelnost). Chybí – žádné. */
+  felled?: JourneyFelled[];
   /** Vypleněné a zapálené kostely (`journey-church.ts`; groups.md – 55–56). Chybí – žádný. */
   churches?: JourneyChurch[];
   /**

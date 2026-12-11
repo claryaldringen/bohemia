@@ -10,6 +10,7 @@ import {
   type BattleState,
 } from '../battle';
 import { objectiveDone, objectiveSpots, type BattleObjective } from '../battle-objective';
+import { FORTIFICATIONS } from '../../village/rules/rules-fortifications';
 import type { GroupAssault } from '../campaign-types';
 import { marchGrid, type Pos } from '../march-grid';
 import { WAR } from '../rules-war';
@@ -293,6 +294,65 @@ describe('cíl světla (ohrada)', () => {
     const b = start(f, light, { men: 2, defenders: false });
     run(b, f, 1500);
     expect(b.groups[0]!.lit).toBeUndefined();
+    expect(b.breaches).toEqual([]);
+    expect(b.fighters.every((x) => x.state === 'fight')).toBe(true);
+  });
+});
+
+describe('cíl sekání (modla, svatyně)', () => {
+  const IDOL: Pos = { x: 20, z: 0 };
+  const chop: BattleObjective = { kind: 'chop', id: 60, structure: 'idol', pos: IDOL };
+
+  it('modla padne po 2 mužohodinách sekání – nejvýš 4 muži, žádné otepi ani hoření', () => {
+    const f = fieldOf([]);
+    const b = start(f, chop, { men: 6, defenders: false });
+    const g = b.groups[0]!;
+    expect(objectiveDone(b, f, battleWalls(f, b), g)).toBe(false);
+    let most = 0;
+    for (let t = 1; t <= 3000 && !objectiveDone(b, f, battleWalls(f, b), g); t++) {
+      battleTick(b, f, tickRandom(7, t, 'battle'));
+      most = Math.max(most, b.fighters.filter((x) => x.state === 'breach').length);
+    }
+    expect(objectiveDone(b, f, battleWalls(f, b), g)).toBe(true);
+    expect(most).toBe(FORTIFICATIONS.assault.maxMen);
+    expect(b.breaches).toHaveLength(1);
+    const br = b.breaches[0]!;
+    expect(br.method).toBe('cut');
+    expect(br.need).toEqual({
+      fill: 0,
+      fuel: 0,
+      burn: 0,
+      work: FORTIFICATIONS.assault.manHours.cutFence,
+    });
+    expect(g.lit).toBeUndefined();
+  });
+
+  it('s jedním mužem trvá déle než se čtyřmi – mužohodiny, ne takty', () => {
+    const ticks = (men: number): number => {
+      const f = fieldOf([]);
+      const b = start(f, chop, { men, defenders: false });
+      const g = b.groups[0]!;
+      let t = 0;
+      while (t < 6000 && !objectiveDone(b, f, battleWalls(f, b), g)) {
+        t++;
+        battleTick(b, f, tickRandom(7, t, 'battle'));
+      }
+      return t;
+    };
+    expect(ticks(1)).toBeGreaterThan(ticks(4));
+  });
+
+  it('střelec nesekne – stojí v dostřelu', () => {
+    const f = fieldOf([]);
+    const b = battle({
+      attackers: Array.from({ length: 2 }, (_, i) =>
+        attacker(i, { x: 0, z: -100 }, { bow: true, line: true, quiver: 10 }),
+      ),
+      defenders: [],
+      field: f,
+    });
+    b.groups[0]!.objective = chop;
+    run(b, f, 1500);
     expect(b.breaches).toEqual([]);
     expect(b.fighters.every((x) => x.state === 'fight')).toBe(true);
   });

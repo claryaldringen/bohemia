@@ -172,6 +172,16 @@ describe('objectiveOf', () => {
       pos: { x: 60, z: 0 },
     });
     expect(objectiveOf(t({ structure: 'pen', id: 999 }), v, SUMMER)).toBeNull();
+    v.sacredBuildings = [
+      { id: 60, kind: 'shrine', position: { x: 40, z: 5, rotation: 0 }, builtDay: SUMMER - 99 },
+    ];
+    expect(objectiveOf(t({ structure: 'shrine', id: 60 }), v, SUMMER)).toEqual({
+      kind: 'chop',
+      id: 60,
+      structure: 'shrine',
+      pos: { x: 40, z: 5 },
+    });
+    expect(objectiveOf(t({ structure: 'idol', id: 60 }), v, SUMMER)).toBeNull();
     expect(
       objectiveOf(t({ structure: 'section', fortificationId: 9, segment: 0 }), v, SUMMER),
     ).toBeNull();
@@ -260,6 +270,77 @@ describe('Útok na ohradu', () => {
   });
 });
 
+describe('Útok na modlu (Martin 10. 12. 2026: „Podetnout“)', () => {
+  const at = { x: 60, z: 0 };
+  const target = knezice(null, null);
+  target.sacredBuildings = [
+    { id: 60, kind: 'idol', position: { x: at.x, z: at.z, rotation: 0 }, builtDay: SUMMER - 99 },
+  ];
+  const ref: AttackedStructureRef = { structure: 'idol', id: 60 };
+
+  it('muži modlu podetnou: structure-destroyed bez burned, bez structureFires, `felled`, skupina stojí', () => {
+    const r = runRaid(worldOf(target, 8), journey(8, targetOf(ref, at), { x: -100, z: 0 }), 20000);
+    expect(r.fellAt).not.toBeNull();
+    const [e] = kinds(r, 'structure-destroyed');
+    expect(e!.body).toEqual({ kind: 'structure-destroyed', journeyId: 'j1', ref });
+    expect(kinds(r, 'structure-destroyed')).toHaveLength(1);
+    expect(r.state.structureFires).toBeUndefined();
+    expect(r.state.felled).toEqual([{ villageId: 'knezice', ref, day: expect.any(Number) }]);
+    expect(r.state.parties[0]!.attack).toBeUndefined();
+    expect(r.state.raids).toBeUndefined();
+    expect(kinds(r, 'fortification-breach')).toEqual([]);
+  });
+
+  it('vcelku = po kouscích 1 / 7 / 40 taktů (přes JSON)', () => {
+    const start = journey(8, targetOf(ref, at), { x: -100, z: 0 });
+    const one = runRaid(worldOf(target, 8), structuredClone(start), 20000, 1);
+    for (const chunk of [7, 40]) {
+      const r = runRaid(
+        worldOf(target, 8),
+        JSON.parse(JSON.stringify(start)) as JourneyState,
+        20000,
+        chunk,
+      );
+      expect(kinds(r, 'structure-destroyed')).toEqual(kinds(one, 'structure-destroyed'));
+      expect(r.fellAt! - one.fellAt!).toBeLessThan(chunk);
+    }
+  });
+
+  it('útočník vidí modlu padlou hned (jako zbytek), do doručení události; pak nic', () => {
+    const r = runRaid(worldOf(target, 8), journey(8, targetOf(ref, at), { x: -100, z: 0 }), 20000);
+    const wrecks = journeyWrecks(r.state, 'knezice');
+    const day = r.state.felled![0]!.day;
+    expect(wrecks.felled).toEqual([{ villageId: 'knezice', ref, day }]);
+    expect(journeyWrecks(r.state, 'lhota').felled).toBeUndefined();
+    const seen = {
+      villageId: 'knezice',
+      trail: [],
+      parts: [
+        {
+          key: 'sacred:60',
+          pos: at,
+          day: 40,
+          data: {
+            kind: 'sacred',
+            id: 60,
+            type: 'idol',
+            position: { ...at, rotation: 0 },
+            built: true,
+          },
+        },
+      ],
+    } as unknown as SeenCell;
+    const shown = seenWithWrecks(seen, wrecks);
+    expect(shown.parts[0]!.data).toMatchObject({
+      kind: 'sacredRuin',
+      id: 60,
+      type: 'idol',
+      overgrowth: 0,
+    });
+    expect(journeyWrecks({ ...r.state, day: day + 2 }, 'knezice').felled).toBeUndefined();
+  });
+});
+
 describe('Víc skupin v jednom boji', () => {
   it('druhá skupina s Útokem na ves boj udrží – první skupina po pádu úseku odejde a stojí', () => {
     const world = worldOf(knezice(palisade(false), null), 10);
@@ -328,7 +409,7 @@ describe('Pohled – okamžitá viditelnost (plán 2026-12-10-wooden-fire – Ú
       parts: [{ key, pos: { x: 0, z: 0 }, day, data }],
     }) as SeenCell;
 
-  it('zapálená ohrada a modla hoří ve znalosti mapy výpravy hned (den záznamu = den zapálení)', () => {
+  it('zapálená ohrada hoří ve znalosti mapy výpravy hned (den záznamu = den zapálení)', () => {
     const at = { x: 60, z: 0 };
     const target = knezice(null, at);
     const ref: AttackedStructureRef = { structure: 'pen', id: target.pens![0]!.id };
@@ -340,15 +421,6 @@ describe('Pohled – okamžitá viditelnost (plán 2026-12-10-wooden-fire – Ú
     const pen = seenOf({ kind: 'pen', id: ref.id, built: true, progress: 1 }, `pen:${ref.id}`);
     const shown = seenWithWrecks(pen, wrecks);
     expect(shown.parts[0]).toMatchObject({ day: litDay, data: { kind: 'pen', burning: true } });
-    // modla a svatyně stejně (zápis ze `structureFires` přijde s Úlohou 10)
-    const idol = seenOf({ kind: 'sacred', id: 3, type: 'idol', built: true }, 'sacred:3');
-    const idolRef: AttackedStructureRef = { structure: 'idol', id: 3 };
-    const lit = seenWithWrecks(idol, {
-      bridges: [],
-      burning: [],
-      structures: [{ ref: idolRef, day: 41 }],
-    });
-    expect(lit.parts[0]).toMatchObject({ day: 41, data: { kind: 'sacred', burning: true } });
     // jiná ohrada se nemění
     expect(
       seenWithWrecks(pen, {

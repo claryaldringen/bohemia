@@ -2,7 +2,13 @@ import type { AttackedStructureRef } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { TickOut } from './campaign-tick';
 import { endAttack } from './journey-fight';
-import type { JourneyBreach, JourneyGroup, JourneyParty, JourneyState } from './journey-types';
+import type {
+  JourneyBreach,
+  JourneyFelled,
+  JourneyGroup,
+  JourneyParty,
+  JourneyState,
+} from './journey-types';
 import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
 import { dist2 } from './orders';
@@ -64,10 +70,12 @@ export interface JourneyWrecks {
   bridges: number[];
   burning: { id: number; day: number }[];
   churches?: { id: number; day: number }[];
-  /** Ohrady a modly zapálené útokem (`structureFires`; id a den zapálení), žádné – chybí. */
+  /** Ohrady zapálené útokem (`structureFires`; id a den zapálení), žádné – chybí. */
   structures?: { ref: AttackedStructureRef; day: number }[];
   /** Průlomy opevnění z bojů nájezdů (`breaches` výpravy), žádné – chybí. */
   breaches?: JourneyBreach[];
+  /** Podetnuté modly a svatyně (`felled` výpravy), žádné – chybí. */
+  felled?: JourneyFelled[];
 }
 
 /**
@@ -92,12 +100,14 @@ export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks
   const breaches = (s.breaches ?? []).filter(
     (b) => b.villageId === villageId && s.day <= b.day + 1,
   );
+  const felled = (s.felled ?? []).filter((f) => f.villageId === villageId && s.day <= f.day + 1);
   return {
     bridges,
     burning,
     ...(churches.length > 0 ? { churches } : {}),
     ...(structures.length > 0 ? { structures } : {}),
     ...(breaches.length > 0 ? { breaches } : {}),
+    ...(felled.length > 0 ? { felled } : {}),
   };
 }
 
@@ -111,12 +121,14 @@ export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell 
   const churches = wrecks.churches ?? [];
   const structures = wrecks.structures ?? [];
   const breaches = wrecks.breaches ?? [];
+  const felled = wrecks.felled ?? [];
   if (
     wrecks.bridges.length === 0 &&
     wrecks.burning.length === 0 &&
     churches.length === 0 &&
     structures.length === 0 &&
-    breaches.length === 0
+    breaches.length === 0 &&
+    felled.length === 0
   ) {
     return seen;
   }
@@ -145,16 +157,20 @@ export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell 
       return { ...p, day: Math.max(p.day, roof.day), data: { ...d, roofFire: roof.day } };
     }
     const fire =
-      d.kind === 'pen' || d.kind === 'sacred'
-        ? structures.find((f) =>
-            d.kind === 'pen'
-              ? f.ref.structure === 'pen' && f.ref.id === d.id
-              : (f.ref.structure === 'idol' || f.ref.structure === 'shrine') && f.ref.id === d.id,
-          )
+      d.kind === 'pen'
+        ? structures.find((f) => f.ref.structure === 'pen' && f.ref.id === d.id)
         : undefined;
-    if ((d.kind === 'pen' || d.kind === 'sacred') && d.burning === undefined && fire) {
+    if (d.kind === 'pen' && d.burning === undefined && fire) {
       changed = true;
       return { ...p, day: Math.max(p.day, fire.day), data: { ...d, burning: true } };
+    }
+    // podetnutá modla leží hned jako zbytek (ves se to dozví další den)
+    if (d.kind === 'sacred' && d.built && felled.some((f) => f.ref.id === d.id)) {
+      changed = true;
+      return {
+        ...p,
+        data: { kind: 'sacredRuin', id: d.id, type: d.type, position: d.position, overgrowth: 0 },
+      };
     }
     if (d.kind === 'fortification') {
       const mine = breaches.filter((b) => b.fortificationId === d.fort.id);

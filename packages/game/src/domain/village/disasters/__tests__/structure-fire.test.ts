@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveSeed } from '../../../landscape/random';
 import { applyInboxDay, type VillageEventBody } from '../../core/inbox';
 import { cloneState } from '../../core/clone';
+import { sacredHappiness } from '../../people/sacred';
 import { spreadFrom } from '../fire';
 import { destroyStructure, sectionSegments, structureStands } from '../structure-fire';
 import { penSquares } from '../../livestock/pens';
@@ -285,5 +286,43 @@ describe('structureStands a sectionSegments', () => {
     expect(structureStands(state, DAY, PEN)).toBe('gone');
     const clone = cloneState(state);
     expect(clone.pens).toHaveLength(1);
+  });
+});
+
+describe('modla a svatyně podetnuté útokem (Martin 10. 12. 2026: „Podetnout“)', () => {
+  const IDOL: AttackedStructureRef = { structure: 'idol', id: 60 };
+  const SHRINE: AttackedStructureRef = { structure: 'shrine', id: 61 };
+
+  function sacredVillage(): VillageState {
+    const state = penVillage();
+    state.sacredBuildings = [
+      { id: 60, kind: 'idol', position: { x: 100, z: 100, rotation: 0 }, builtDay: START - 50 },
+      { id: 61, kind: 'shrine', position: { x: 140, z: 100, rotation: 0 }, builtDay: START - 50 },
+    ];
+    return state;
+  }
+
+  it('modla zmizí jako po pádu – zbytek, štěstí přestane, bez znesvěcení, kronika „podťal“', () => {
+    const state = sacredVillage();
+    const before = sacredHappiness(state, DAY, null);
+    const events = destroyStructure(state, DAY, IDOL, false, SEED);
+    expect(structureStands(state, DAY, IDOL)).toBe('gone');
+    expect(structureStands(state, DAY, SHRINE)).toBe('ok');
+    expect(state.sacredRuins).toEqual([
+      { id: 60, kind: 'idol', position: { x: 100, z: 100, rotation: 0 }, day: DAY },
+    ]);
+    expect(sacredHappiness(state, DAY, null)).toBeLessThan(before);
+    expect(state.faith?.desecrated).toBeUndefined();
+    expect(events).toEqual([{ day: DAY, kind: 'structure-destroyed', structure: 'idol', id: 60 }]);
+  });
+
+  it('svatyně: zmizí modla uprostřed, štěstí +25 pryč; zničená stavba podruhé nic', () => {
+    const state = sacredVillage();
+    const events = destroyStructure(state, DAY, SHRINE, false, SEED);
+    expect(state.sacredBuildings?.map((b) => b.id)).toEqual([60]);
+    expect(state.sacredRuins?.map((r) => r.kind)).toEqual(['shrine']);
+    expect(events).toHaveLength(1);
+    expect(destroyStructure(state, DAY, SHRINE, false, SEED)).toEqual([]);
+    expect(state.sacredRuins).toHaveLength(1);
   });
 });

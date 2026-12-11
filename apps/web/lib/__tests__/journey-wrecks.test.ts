@@ -134,14 +134,37 @@ describe('hořící ohrada a prolomený úsek od výprav', () => {
     expect(gone.pens).toBeUndefined();
   });
 
-  it('modla a svatyně se zatím nekreslí', () => {
-    const v: SceneVillage = { ...village(), pens: [pen(2)] };
-    const out = withWrecks(v, {
-      bridges: [],
-      burning: [],
-      structures: [{ ref: { structure: 'idol', id: 2 }, day: 900 }],
-    });
-    expect(out).toBe(v);
+  it('podetnutá modla leží ve scéně hned jako zbytek; svatyně také; cizí modla stojí', () => {
+    const idol = {
+      id: 2,
+      kind: 'idol',
+      position: { x: 5, z: 6, rotation: 0 },
+      built: true,
+    } as const;
+    const other = { ...idol, id: 3 };
+    const v: SceneVillage = {
+      ...village(),
+      sacred: {
+        oaks: [],
+        groves: [],
+        buildings: [
+          { ...idol, progress: 1 },
+          { ...other, progress: 1 },
+        ],
+      },
+    };
+    const felled = [{ villageId: 'v', ref: { structure: 'idol' as const, id: 2 }, day: 900 }];
+    const out = withWrecks(v, { bridges: [], burning: [], felled });
+    expect(out.sacred?.buildings.map((x) => x.id)).toEqual([3]);
+    expect(out.sacred?.ruins).toEqual([
+      { id: 2, kind: 'idol', position: idol.position, overgrowth: 0 },
+    ]);
+    expect(wrecksKey(wrecksOf([{ wrecks: { bridges: [], burning: [], felled } }]))).toContain(
+      'idol:2@900',
+    );
+    // ves už modlu nemá (událost doručena) – beze změny
+    const none: SceneVillage = { ...village(), sacred: { oaks: [], groves: [], buildings: [] } };
+    expect(withWrecks(none, { bridges: [], burning: [], felled })).toBe(none);
   });
 
   it('prolomený úsek ve vsi vlastníka je prolomený i ohořelý jako po fortification-breach', () => {

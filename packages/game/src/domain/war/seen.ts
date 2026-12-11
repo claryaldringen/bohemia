@@ -150,8 +150,6 @@ export interface SeenSacred {
   progress: number;
   /** Stav opuštěné stavby 0–1 v den, kdy ji muži viděli; bez údaje 1. */
   condition?: number;
-  /** Stavba hoří – zapálila ji výprava, ves se to dozví až další den (`seenWithWrecks`). */
-  burning?: true;
   demolition?: number;
 }
 

@@ -275,8 +275,8 @@ export type VillageEventBody =
   | { kind: 'church-fire'; journeyId: string; churchId: number; left?: ChurchStock }
   /**
    * Skupina výpravy `journeyId` zničila stavbu `ref` (plán 2026-12-10-wooden-fire – Úloha 2;
-   * `destroyStructure`): ohrada zmizí a oheň přeskočí na domy (modla a svatyně Úloha 10), u úseku
-   * a brány jen kronika – průlomy zapíše `fortification-breach`. `burned` = vypálená. Idempotentní.
+   * `destroyStructure`): ohrada zmizí a oheň přeskočí na domy, modla a svatyně se podetnou
+   * (zbytek, štěstí pryč), u úseku a brány jen kronika – průlomy zapíše `fortification-breach`. `burned` = vypálená. Idempotentní.
    */
   | { kind: 'structure-destroyed'; journeyId: string; ref: AttackedStructureRef; burned?: true }
   /**

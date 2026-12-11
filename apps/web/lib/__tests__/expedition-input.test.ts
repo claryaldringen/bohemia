@@ -153,12 +153,14 @@ describe('parseExpeditionInput', () => {
     }
   });
 
-  it('Útok na dřevěnou stavbu: úsek, brána, ohrada (plán 2026-12-10-wooden-fire); jinak null', () => {
+  it('Útok na dřevěnou stavbu: úsek, brána, ohrada, modla a svatyně (plán 2026-12-10-wooden-fire); jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     for (const structure of [
       { structure: 'section', fortificationId: 4, segment: 3 },
       { structure: 'gate', fortificationId: 4, segment: 0 },
       { structure: 'pen', id: 2 },
+      { structure: 'idol', id: 2 },
+      { structure: 'shrine', id: 5 },
     ]) {
       const target = { villageId: 'v7', structure };
       expect(command({ kind: 'attack', target, force: false })).toEqual({
@@ -172,7 +174,9 @@ describe('parseExpeditionInput', () => {
       { villageId: 'v7', structure: { structure: 'section', fortificationId: -1, segment: 0 } },
       { villageId: 'v7', structure: { structure: 'gate', fortificationId: 4, segment: 1.5 } },
       { villageId: 'v7', structure: { structure: 'pen', id: 2, segment: 0 } },
-      { villageId: 'v7', structure: { structure: 'idol', id: 2 } },
+      { villageId: 'v7', structure: { structure: 'idol', id: 2, segment: 0 } },
+      { villageId: 'v7', structure: { structure: 'shrine', id: -1 } },
+      { villageId: 'v7', structure: { structure: 'church', id: 2 } },
       { villageId: 'v7', structure: 'pen' },
       { villageId: '', structure: { structure: 'pen', id: 2 } },
       { villageId: 'v7', structure: { structure: 'pen', id: 2 }, dwellingId: 1 },

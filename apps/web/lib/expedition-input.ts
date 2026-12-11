@@ -145,7 +145,7 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     return { kind: 'attack', target: { villageId, churchId, way }, force };
   }
   // Útok na dřevěnou stavbu (plán 2026-12-10-wooden-fire): `{ villageId, structure }` – úsek či
-  // brána s `fortificationId` a `segment`, ohrada s `id`, nic navíc
+  // brána s `fortificationId` a `segment`, ohrada, modla a svatyně s `id`, nic navíc
   if ('structure' in target) {
     const { villageId, structure } = target;
     if (Object.keys(target).length !== 2 || typeof villageId !== 'string') return null;
@@ -160,10 +160,14 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
         force,
       };
     }
-    if (kind === 'pen' && Object.keys(structure).length === 2 && id(structure.id)) {
+    if (
+      (kind === 'pen' || kind === 'idol' || kind === 'shrine') &&
+      Object.keys(structure).length === 2 &&
+      id(structure.id)
+    ) {
       return {
         kind: 'attack',
-        target: { villageId, structure: { structure: 'pen', id: structure.id } },
+        target: { villageId, structure: { structure: kind, id: structure.id } },
         force,
       };
     }

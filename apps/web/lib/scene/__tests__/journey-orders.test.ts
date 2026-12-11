@@ -262,13 +262,24 @@ describe('structureAttackTarget (plán 2026-12-10-wooden-fire – Úloha 7)', ()
     expect(structureAttackTarget(SECTION, null, true)).toBeNull();
   });
 
-  it('celé opevnění, humno, obydlí, člověk a modla nejsou cílem stavby', () => {
+  it('modla a svatyně (druh z výběru) jsou cíl stavby; bez druhu nic', () => {
+    expect(structureAttackTarget({ kind: 'sacred', id: 6, type: 'idol' }, WAR, false)).toEqual({
+      villageId: 'knezice',
+      structure: { structure: 'idol', id: 6 },
+    });
+    expect(structureAttackTarget({ kind: 'sacred', id: 7, type: 'shrine' }, PEACE, true)).toEqual({
+      villageId: 'knezice',
+      structure: { structure: 'shrine', id: 7 },
+    });
+    expect(structureAttackTarget({ kind: 'sacred', id: 7 }, WAR, true)).toBeNull();
+  });
+
+  it('celé opevnění, humno, obydlí a člověk nejsou cílem stavby', () => {
     for (const hit of [
       { kind: 'fortification', id: 4 },
       { kind: 'threshing-floor', id: 1 },
       { kind: 'dwelling', id: 3 },
       { kind: 'person', id: 9 },
-      { kind: 'sacred', id: 1 },
     ] as const) {
       expect(structureAttackTarget(hit, WAR, true)).toBeNull();
     }

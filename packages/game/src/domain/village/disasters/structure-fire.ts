@@ -4,7 +4,8 @@
 // `structure-destroyed`: ohrada zmizí (voli a koně zůstanou bez ohrady, stáda se nemění) a oheň
 // přeskočí na blízké domy jako z hořícího domu (`spreadFrom`); u úseku a brány je to jen zápis
 // do kroniky – průlomy, ohořelé průlomy a vypálenou bránu s věží zapíše `fortification-breach`
-// z konce boje (`applyFortificationBreach`). Modla a svatyně přijdou s Úlohou 10.
+// z konce boje (`applyFortificationBreach`). Modla a svatyně (Úloha 10; Martin 10. 12. 2026:
+// „Podetnout“) zmizí jako po pádu (`fallSacred` – zbytek `sacredRuins`, štěstí přestane), bez ohně.
 import { deriveSeed } from '../../landscape/random';
 import { CELL_SIZE_M } from '../../landscape/types';
 import { sectionOf } from '../fortification/sections';
@@ -14,7 +15,7 @@ import { segmentIsOpen, segmentWall } from '../fortification/life';
 import { villageFortifications } from '../fortification/state/fortifications';
 import type { Fortification } from '../fortification/types';
 import { releaseAnimals } from '../buildings/structure-use';
-import { removePen } from '../buildings/abandonment';
+import { fallSacred, removePen } from '../buildings/abandonment';
 import { builtPenSquares } from '../livestock/pens';
 import { villagePens } from '../livestock/oxen';
 import type { Point } from '../placement/polygon';
@@ -173,7 +174,8 @@ function penOutline(
  * `looseHorses` – přejdou do jiné ohrady, až bude; stáda se nemění) a oheň přeskočí na obydlí jako
  * z hořícího domu (`spreadFrom`, los ze `seed`, dne a obydlí – zasažené domy hoří téhož dne).
  * Úsek a brána: jen zápis do kroniky s druhem hradby (stav mění `fortification-breach`).
- * Idempotentní pro den a stavbu; stavba, která nestojí, nic. Modla a svatyně – Úloha 10.
+ * Modla a svatyně: podťatá modla (u svatyně modla uprostřed) zmizí jako po pádu (`fallSacred`),
+ * bez znesvěcení. Idempotentní pro den a stavbu; stavba, která nestojí, nic.
  */
 export function destroyStructure(
   state: VillageState,
@@ -185,7 +187,14 @@ export function destroyStructure(
   if (ref.structure === 'section' || ref.structure === 'gate') {
     return fortificationEvent(state, day, ref, burned);
   }
-  if (ref.structure !== 'pen') return [];
+  if (ref.structure === 'idol' || ref.structure === 'shrine') {
+    const sacred = (state.sacredBuildings ?? []).find(
+      (b) => b.id === ref.id && b.kind === ref.structure,
+    );
+    if (sacred === undefined) return [];
+    fallSacred(state, day, [sacred]);
+    return [{ day, kind: 'structure-destroyed', structure: ref.structure, id: ref.id }];
+  }
   const pen = villagePens(state).find((p) => p.id === ref.id);
   if (pen === undefined || pen.builtDay === null) return [];
   const outline = penOutline(pen);

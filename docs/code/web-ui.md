@@ -1441,7 +1441,7 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
 - **Útok na stavbu** (groups.md – Rozhodnutí Martina 31–35; journey.md – Útok skupiny na stavbu):
   tlačítko Útok a klik na most vsi (`bridgeAttackTarget`) – přeseknout; na obydlí, dílnu nebo dvorec
   vsi rodu, se kterým je rod ve válce (`buildingAttackTarget`), – zapálit. V míru je Útok na obydlí
-  dál Útok na ves (nájezd začne válku); pravé tlačítko na obydlí za války také, na most „Jdi sem“. Humno, dvojklik na celé opevnění, modla a svatyně (do Úlohy 10 plánu 2026-12-10-wooden-fire)
+  dál Útok na ves (nájezd začne válku); pravé tlačítko na obydlí za války také, na most „Jdi sem“. Humno, dvojklik na celé opevnění
   a staveniště kostela zůstávají Útokem na ves.
   Upozornění vsi „Nepřítel přesekal most“ a „Nepřítel zapálil dům“ (`village-notices.ts`).
 - **Útok na dřevěnou stavbu** (plán 2026-12-10-wooden-fire – Úloha 7; Martin 10. 12. 2026: „Když
@@ -1449,13 +1449,18 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   na dřevěnou stavbu): `structureAttackTarget(hit, village, force)` (`journey-orders.ts`) v `targetAt`
   `useExpeditionOrders` za domem (`bridgeAttackTarget` → kostel → `buildingAttackTarget` →
   `structureAttackTarget` → `villageAttackTarget`). Úsek opevnění (`fortification-section`), brána
-  (`fortification-gate`) a ohrada (`pen`) cizí vsi – tlačítkem Útok kdykoli (v míru nájezd začne
+  (`fortification-gate`), ohrada (`pen`) a modla či svatyně (`sacred` s druhem `type`, který
+  doplňuje `pickVillageTarget`; Úloha 10 – Martin 10. 12. 2026: „Podetnout“, bez druhu null)
+  cizí vsi – tlačítkem Útok kdykoli (v míru nájezd začne
   válku), pravým tlačítkem za války; `VILLAGE_KINDS` je už neobsahuje. Přednost má to, co scéna
   vybere dřív (člověk, spřežení, vůz, obydlí – `hit` je jeden cíl), a kostel pod paprskem. Důvod
   u kurzoru (`showError`) vrací server – „Val se prolomit nedá.“, „Úsek už je prolomený.“, „Brána už
-  je prolomená.“, „Ohrada je za hradbou.“, „Ke stavbě se nedá dojít.“, „Stavba nestojí.“. Kronika
+  je prolomená.“, „Ohrada / Modla / Svatyně je za hradbou.“, „Ke stavbě se nedá dojít.“, „Stavba nestojí.“. Kronika
   a upozornění: journey.md – Web. Testy: `journey-orders.test.ts`, `expedition-input.test.ts`,
-  `village-notices.test.ts`, `village-view-chronicle-structure.test.ts`; e2e Úloha 9.
+  `village-notices.test.ts`, `village-view-chronicle-structure.test.ts`, `village-picking.test.ts`;
+  e2e Úloha 9. Podetnutá modla leží v pohledu útočníka i ve scéně vsi hned jako zbytek
+  (`JourneyWrecks.felled` – `seenWithWrecks`, `withWrecks` v `journey-wrecks.ts`; klíč `wrecksKey`),
+  bez plamenů.
 - **Kostel – Útok, Vejít a Vyjít** (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Úloha 11,
   Otázka 2; jádro journey.md – Útok skupiny na kostel, Budova – dům, les a kostel):
   - _Kam míří kurzor_ – `LandscapeScene.churchAt` (`ScenePointer.churchAt` – paprsek z kamery)

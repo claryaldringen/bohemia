@@ -232,7 +232,8 @@ export function buildingAttackTarget(
  * a ohrada (`pen`) cizí vsi scény – tlačítkem Útok (`force`) kdykoli (v míru nájezd začne válku),
  * pravým tlačítkem za války, jako Útok na dům. Člověk, spřežení, vůz a obydlí před stavbou má
  * přednost sám (scéna je vybere dřív – `hit` je jeden cíl). Dvojklik na celé opevnění (`fortification`)
- * a humno zůstávají Útokem na ves; modla a svatyně také (Úloha 10 plánu). Zda stavba stojí, smí se na
+ * a humno zůstávají Útokem na ves. Modla a svatyně (`sacred` s druhem `type` z výběru paprskem;
+ * Martin 10. 12. 2026: „Podetnout“ – Úloha 10 plánu) jsou cíl stavby, ne Útok na ves. Zda stavba stojí, smí se na
  * ni a dá se k ní dojít, ověří server (`verifyStructure` – důvod u kurzoru).
  */
 export function structureAttackTarget(
@@ -255,6 +256,10 @@ export function structureAttackTarget(
       };
     case 'pen':
       return { villageId, structure: { structure: 'pen', id: hit.id } };
+    case 'sacred':
+      return hit.type === undefined
+        ? null
+        : { villageId, structure: { structure: hit.type, id: hit.id } };
     default:
       return null;
   }

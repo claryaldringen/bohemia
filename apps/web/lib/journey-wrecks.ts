@@ -1,13 +1,14 @@
 import { breachFortification, type ExpeditionVisitor } from '@bohemia/game';
 
 type Wrecks = NonNullable<ExpeditionVisitor['wrecks']>;
+import { sceneSacredRuinOf } from './village-view-buildings';
 import type { SceneBurningHouse, SceneFire, SceneVillage } from './village-view-scene-types';
 
 // Co výpravy ve vsi zničily dřív, než se to ves dozví (groups.md – Rozhodnutí Martina 31–35;
 // `journeyWrecks` v jádru): ves dostane událost až další herní den, scéna vsi ukáže přeseknutý most
 // a hořící obydlí hned – nikdo nesmí vidět stát stavbu, která už padla nebo hoří; zapálená střecha
 // kostela hoří hned (plán 2026-12-10-church-attack, Úloha 12), stejně hořící ohrada a prolomený úsek
-// opevnění (plán 2026-12-10-wooden-fire, Úloha 8; modla a svatyně až s Úlohou 10).
+// opevnění (plán 2026-12-10-wooden-fire, Úloha 8) a podetnutá modla leží jako zbytek (Úloha 10).
 
 /**
  * Přeseknuté mosty (id), zapálená obydlí (id a herní den zapálení) a kostely se zapálenou střechou
@@ -17,10 +18,12 @@ export interface SceneWrecks {
   bridges: readonly number[];
   burning: readonly { id: number; day: number }[];
   churches?: readonly { id: number; day: number }[];
-  /** Ohrady a modly zapálené útokem (`JourneyWrecks.structures`); žádné – chybí. */
+  /** Ohrady zapálené útokem (`JourneyWrecks.structures`); žádné – chybí. */
   structures?: NonNullable<Wrecks['structures']>;
   /** Průlomy opevnění z bojů nájezdů (`JourneyWrecks.breaches`); žádné – chybí. */
   breaches?: NonNullable<Wrecks['breaches']>;
+  /** Podetnuté modly a svatyně (`JourneyWrecks.felled`); žádné – chybí. */
+  felled?: NonNullable<Wrecks['felled']>;
 }
 
 /** Klíč zapálené stavby (`ref`) – tentýž útok od víc návštěvníků se sloučí. */
@@ -37,6 +40,7 @@ export function wrecksOf(
   const churches = new Map<number, number>();
   const structures = new Map<string, NonNullable<Wrecks['structures']>[number]>();
   const breaches = new Map<string, NonNullable<Wrecks['breaches']>[number]>();
+  const felled = new Map<string, NonNullable<Wrecks['felled']>[number]>();
   for (const v of visitors) {
     for (const id of v.wrecks?.bridges ?? []) bridges.add(id);
     for (const b of v.wrecks?.burning ?? [])
@@ -49,13 +53,15 @@ export function wrecksOf(
       if (!old || f.day < old.day) structures.set(key, f);
     }
     for (const b of v.wrecks?.breaches ?? []) breaches.set(JSON.stringify(b), b);
+    for (const f of v.wrecks?.felled ?? []) felled.set(structureId(f.ref), f);
   }
   if (
     bridges.size === 0 &&
     burning.size === 0 &&
     churches.size === 0 &&
     structures.size === 0 &&
-    breaches.size === 0
+    breaches.size === 0 &&
+    felled.size === 0
   ) {
     return null;
   }
@@ -75,6 +81,9 @@ export function wrecksOf(
           breaches: [...breaches].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, b]) => b),
         }
       : {}),
+    ...(felled.size > 0
+      ? { felled: [...felled].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, f]) => f) }
+      : {}),
   };
 }
 
@@ -93,7 +102,8 @@ export function wrecksKey(w: SceneWrecks | null): string {
         `${b.fortificationId}@${b.day}:${b.segments.join('.')}:${(b.burned ?? []).join('.')}:${(b.gatesBurned ?? []).join('.')}`,
     )
     .join(',');
-  return `${w.bridges.join(',')}|${days(w.burning)}${churches}${pens ? `|${pens}` : ''}${breaches ? `|${breaches}` : ''}`;
+  const felled = (w.felled ?? []).map((f) => `${structureId(f.ref)}@${f.day}`).join(',');
+  return `${w.bridges.join(',')}|${days(w.burning)}${churches}${pens ? `|${pens}` : ''}${breaches ? `|${breaches}` : ''}${felled ? `|${felled}` : ''}`;
 }
 
 /**
@@ -101,7 +111,8 @@ export function wrecksKey(w: SceneWrecks | null): string {
  * obydlí hoří (`SceneVillage.fire` – den zapálení, požár vsi téhož dne má přednost), zapálený
  * kostel má plameny na střeše (`SceneChurch.roofFire` – jen dokud ves neví, že vyhořel). Obydlí, které
  * ves už nemá (shořelo), se přeskočí. Zapálená ohrada hoří (`ScenePen.burning` – den zapálení), prolomený
- * úsek opevnění je prolomený jako po `fortification-breach` (`breachedDay`, ohořelý `burnedDay`).
+ * úsek opevnění je prolomený jako po `fortification-breach` (`breachedDay`, ohořelý `burnedDay`),
+ * podetnutá modla či svatyně leží jako zbytek (`SceneSacred.ruins`, zarostlost 0).
  * Nic – `village` beze změny (týž objekt).
  */
 export function withWrecks(village: SceneVillage, w: SceneWrecks | null): SceneVillage {
@@ -127,6 +138,18 @@ export function withWrecks(village: SceneVillage, w: SceneWrecks | null): SceneV
       pens: village.pens.map((p) =>
         litPens.has(p.id) && p.burning === undefined ? { ...p, burning: litPens.get(p.id)! } : p,
       ),
+    };
+  }
+  const felled = new Set((w.felled ?? []).map((f) => f.ref.id));
+  if (felled.size > 0 && village.sacred?.buildings.some((b) => felled.has(b.id))) {
+    const fallen = village.sacred.buildings.filter((b) => felled.has(b.id));
+    out = {
+      ...out,
+      sacred: {
+        ...village.sacred,
+        buildings: village.sacred.buildings.filter((b) => !felled.has(b.id)),
+        ruins: [...(village.sacred.ruins ?? []), ...fallen.map((b) => sceneSacredRuinOf(b, 0))],
+      },
     };
   }
   if (w.breaches?.length && village.forts?.length) {

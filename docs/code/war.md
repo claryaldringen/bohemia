@@ -1031,7 +1031,7 @@ beze změny (`fightStep` větví na `objectiveStep` hned za `fireAt`, před `ent
 řízený muž jde po svém). Návrh: `docs/design/groups.md` – Útok na dřevěné stavby, Rozhodnutí 2–8.
 
 - **`BattleObjective`** – `wall` (`fortificationId`, díly `segments`), `gate` (`segment`), `light`
-  (`pos` přístřešku). `objectiveSpots(walls, field, o)` = klíče míst prolomení cíle v taktu (místo
+  (`pos` přístřešku), `chop` (`id`, `structure` `idol` / `shrine`, `pos` modly). `objectiveSpots(walls, field, o)` = klíče míst prolomení cíle v taktu (místo
   zdi dílů, vrata brány – jen díly, které ještě stojí), `objectiveDone` (úsek – každý díl bez místa
   prolomení nebo s hotovým průlomem boje; brána – její díl prolomený; světlo – `BattleGroup.lit`),
   `objectivePending` (nesplněný cíl skupiny, kterou ještě někdo bojuje).
@@ -1047,6 +1047,15 @@ beze změny (`fightStep` větví na `objectiveStep` hned za `fireAt`, před `ent
 - **Světlo** (ohrada) – nestřelec jde jen průchodem (`approach(…, passOnly)`; bez průchodu stojí,
   hradbu nepřelézá ani neprolamuje; zavře-li se brána v boji – `closeGates` –, stojí před ní) a muž
   do `WAR.burn.reachM` od přístřešku, který zrovna nebojuje, zapálí: `BattleGroup.lit` = takt.
+- **Sekání** (modla a svatyně – Martin 10. 12. 2026: „Podetnout“) – nestřelec jde jen průchodem
+  k modle (`ObjectiveWorld.chop` → `chopSacred` v `battle.ts`) a do 1,5 m od ní se přidá k průlomu
+  `chopKey` (`sacred:<id>`): `BattleBreach` s `fort` −1 (bez opevnění – `breachedForts`,
+  `breachesOf`, místa prolomení i obrana hradby ho přeskočí), `spot: 'sacred'`, `method: 'cut'`,
+  práce `FORTIFICATIONS.assault.manHours.cutFence` (2 mužohodiny jako prosekat plot, nikde nové
+  číslo), nejvýš `assault.maxMen` (4) mužů, ostatní čekají u modly. Práci počítá stejná
+  `breachWorkStep` / `advanceBreach` jako u prolomení; žádné otepi, oheň ani plameny (scéna
+  kreslí muže v `breach` jako při sekání). `objectiveDone` – průlom hotový. Střelci (`canShoot`)
+  nesekají, stojí v dostřelu modly.
 - **Střelec** (`canShoot` – pěší s lukem a aspoň 1 šípem) neprolamuje: jde k nejbližšímu místu cíle
   a stojí v dostřelu (`WAR.combat.bowMaxM`) venku; střílí na obránce na ochozu a koruně
   (`Fighter.onWall`) a na ty, kdo napadli muže hloučku, dnešní střelbou taktu (mez `archerMinChance`,
@@ -1058,7 +1067,7 @@ beze změny (`fightStep` větví na `objectiveStep` hned za `fireAt`, před `ent
 - **Testy** – `__tests__/battle-objective.test.ts` (jen díly úseku a ani žebřík, prolamují při
   otevřené bráně, díl prolomený předem, 3 místa po 4 mužích a 13. za padlého, postup oheň / odkopat
   / volba hráče, boj nekončí bez obránců, brána, střelci venku v dostřelu a šípy, střelec bez šípů
-  prolamuje, světlo otevřenou branou a za zavřenou hradbou, hlouček bez cíle vedle hloučku s cílem,
+  prolamuje, světlo otevřenou branou a za zavřenou hradbou, sekání modly (2 mužohodiny, nejvýš 4 muži, bez otepí, střelci nesekají), hlouček bez cíle vedle hloučku s cílem,
   po kouscích přes JSON = vcelku).
 
 ## Obránci na hradbě (hradby Ú12)

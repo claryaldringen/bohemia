@@ -107,11 +107,13 @@ export function seenSceneKey(seen: SeenCell | null): string {
           ? `${p.key}@${p.day}~burned`
           : p.data.kind === 'church' && p.data.roofFire !== undefined
             ? `${p.key}@${p.day}~fire`
-            : p.data.kind === 'pen' && p.data.burning
-              ? `${p.key}@${p.day}~wood`
-              : p.data.kind === 'fortification' && breachMark(p.data.fort)
-                ? `${p.key}@${p.day}~wood${breachMark(p.data.fort)}`
-                : `${p.key}@${p.day}`;
+            : p.data.kind === 'sacredRuin'
+              ? `${p.key}@${p.day}~ruin`
+              : p.data.kind === 'pen' && p.data.burning
+                ? `${p.key}@${p.day}~wood`
+                : p.data.kind === 'fortification' && breachMark(p.data.fort)
+                  ? `${p.key}@${p.day}~wood${breachMark(p.data.fort)}`
+                  : `${p.key}@${p.day}`;
   return `${seen.villageId ?? ''}|${seen.parts.map(part).join(',')}`;
 }
 

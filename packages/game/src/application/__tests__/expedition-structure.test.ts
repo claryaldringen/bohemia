@@ -100,7 +100,11 @@ function attackInput(
 const intentBodies = (w: World): unknown[] => w.journeys.intents.map((i) => i.body);
 
 /** Brod hráče pb na mapě výpravy Lhoty s ohradou 90 uprostřed opevnění `fort` (bez něj ohrada venku). */
-async function brod(w: World, fort?: Fortification): Promise<string> {
+async function brod(
+  w: World,
+  fort?: Fortification,
+  sacred?: VillageState['sacredBuildings'],
+): Promise<string> {
   const seat = await w.deps.settlements.createSeat({
     ownerId: 'pb',
     landscapeSeed: 2,
@@ -110,6 +114,7 @@ async function brod(w: World, fort?: Fortification): Promise<string> {
   const state = lhota();
   state.pens = [{ ...horsePen(90, [horse(1, 5)]), x: fort ? 0 : 300, z: 0 }];
   if (fort) state.fortifications = [fort];
+  if (sacred) state.sacredBuildings = sacred;
   const v = await w.villages.add(seat!.id, 'Brod', state);
   const map: CampaignMap = { ...MAP, villageIds: [w.homeId, v.id] };
   w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
@@ -205,6 +210,43 @@ describe('commandParty – Útok na dřevěnou stavbu', () => {
       reason: 'no-target',
       text: 'Ohrada je za hradbou.',
     });
+  });
+
+  it('modla a svatyně – cíl stavby na místě modly; za zavřenou hradbou „Modla je za hradbou.“', async () => {
+    const sacred = (kind: 'idol' | 'shrine'): VillageState['sacredBuildings'] => [
+      { id: 40, kind, position: { x: 300, z: 0, rotation: 0 }, builtDay: TODAY - 50 },
+    ];
+    for (const kind of ['idol', 'shrine'] as const) {
+      const w = await setup();
+      const id = await brod(w, undefined, sacred(kind));
+      await war(w);
+      const ref: AttackedStructureRef = { structure: kind, id: 40 };
+      expect((await commandParty(w.deps, attackInput(w, [20, 22], structureAt(id, ref)))).ok).toBe(
+        true,
+      );
+      expect(intentBodies(w).at(-1)).toMatchObject({
+        target: { kind: 'structure', ref, pos: { x: 300, z: 0 } },
+      });
+    }
+    const w2 = await setup();
+    const inside = await brod(w2, fresh(true), [
+      { id: 40, kind: 'idol', position: { x: 0, z: 0, rotation: 0 }, builtDay: TODAY - 50 },
+    ]);
+    await war(w2);
+    expect(
+      await commandParty(
+        w2.deps,
+        attackInput(w2, [20, 22], structureAt(inside, { structure: 'idol', id: 40 })),
+      ),
+    ).toEqual({ ok: false, reason: 'no-target', text: 'Modla je za hradbou.' });
+    expect(
+      (
+        await commandParty(
+          w2.deps,
+          attackInput(w2, [20, 22], structureAt(inside, { structure: 'idol', id: 41 })),
+        )
+      ).ok,
+    ).toBe(false);
   });
 
   it('úsek jen valu – „Val se prolomit nedá.“; prolomený úsek – „Úsek už je prolomený.“', async () => {

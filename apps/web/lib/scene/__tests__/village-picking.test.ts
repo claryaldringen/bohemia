@@ -264,10 +264,12 @@ describe('pickVillageTarget – posvátná místa', () => {
     expect(pickVillageTarget(sacredVillage, rayTo(10, 205), options(10, 205))).toEqual({
       kind: 'sacred',
       id: 701,
+      type: 'shrine',
     });
     expect(pickVillageTarget(sacredVillage, rayTo(61, 60), options(61, 60))).toEqual({
       kind: 'sacred',
       id: 702,
+      type: 'idol',
     });
     expect(pickVillageTarget(sacredVillage, rayTo(102, 101), options(102, 101))).toEqual({
       kind: 'sacred-oak',

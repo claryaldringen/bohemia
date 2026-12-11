@@ -352,16 +352,18 @@ export function structureInBattle(
 
 ### Úloha 10: Modla a svatyně
 
-Martin 10. 12. 2026 (Otázka 7): „Podetnout“ – muži modlu podetnou sekerou, nevypalují. **Před začátkem úlohu přepsat:** místo postupu `burn` (otepi + hoření) postup sekání jako `prosekat plot` – **2 mužohodiny** (návrh Clauda; nejvýš 4 muži), u svatyně jen modla uprostřed, příkop zůstane; testy o otepích a hoření nahradit testem „modla padne po 2 mužohodinách sekání“; kronika „Nepřítel podťal modlu.“; plameny u modly ve scéně odpadají (scéna boje už sekání kreslí).
+Martin 10. 12. 2026 (Otázka 7): „Podetnout“ – muži modlu podetnou sekerou, nevypalují. Postup jako `prosekat plot` (`FORTIFICATIONS.assault.manHours.cutFence` – **2 mužohodiny**, ověřeno; nejvýš `assault.maxMen` = 4 muži); u svatyně jen modla uprostřed, příkop zůstane; žádné otepi ani hoření, žádné plameny ve scéně (scéna boje sekání kreslí); kronika „Nepřítel podťal modlu.“ / „… svatyni.“; štěstí zmizí přes `fallSacred`, bez `desecrated`.
 
 **Files:**
 
-- Modify: `village/disasters/structure-fire.ts` (`destroyStructure` – modla a svatyně přes `fallSacred`, bez `desecrated`), `war/battle-objective.ts` (`BattleObjective` `{ kind: 'burn'; pos: Pos }` – místo ničení s postupem `burn` z `FORTIFICATIONS.assault.burn.gate`, fáze `fuel` a `burn` jako `BattleBreach` – `advanceBreach`, otepi `fuelDistanceM`), `war/structure-spots.ts`, `apps/web/lib/scene/journey-orders.ts` (`sacred`), `lib/scene/structure-fire.ts` (plameny u modly), `e2e/wooden-fire.spec.ts` (Test 3)
-- Test: `structure-fire.test.ts`, `battle-objective.test.ts`, `journey-orders.test.ts`, `structure-fire.test.ts` scény
+- Modify: `village/disasters/structure-fire.ts` (`destroyStructure` – modla a svatyně přes `fallSacred`, bez `desecrated`), `war/battle-objective.ts` (`BattleObjective` `{ kind: 'chop'; id; structure; pos }` – podetnutí jako `BattleBreach` s `fort: -1`, `method: 'cut'`, práce `cutFence`, nejvýš 4 muži, `advanceBreach`), `war/battle.ts` (`ObjectiveWorld.chop`), `war/journey-structure.ts` (`objectiveOf`), pohled útočníka hned (`JourneyState.felled`, `JourneyWrecks.felled`, `seenWithWrecks` – padlá modla jako zbytek, jako průlom), `apps/web/lib/scene/journey-orders.ts` (`sacred` – cíl stavby), `lib/expedition-input.ts` (`parseAttack`)
+- Test: `structure-fire.test.ts`, `battle-objective.test.ts`, `journey-structure.test.ts`, `journey-orders.test.ts`, `expedition-input.test.ts`
 
-- [ ] **Step 1: Testy** – `modla a svatyně zmizí jako po pádu` (`sacredRuins`, bez `desecrated`, štěstí přestane); `muži nanosí otepi a modla hoří 4 h, pak padne` (2 přikládají, nejvýš 4 muži); `bez lesa a klád do dosahu – déle úměrně vzdálenosti`; Útok na modlu ve scéně; plameny u modly.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `npm run test:slow`; e2e Test 3 (Útok na modlu – kronika „Nepřítel vypálil modlu.“).
-- [ ] **Step 5:** `docs/design/happiness.md` (Dřevěná modla, Svatyně – shoří ve válce), `docs/code/village-disasters.md`, `docs/code/war.md`, commit `feat(game): útok na modlu a svatyni`.
+- [x] **Step 1: Testy** – `modla a svatyně zmizí jako po pádu` (`sacredRuins`, bez `desecrated`, štěstí přestane); `modla padne po 2 mužohodinách sekání` (nejvýš 4 muži, žádné otepi); Útok na modlu a svatyni ve scéně a ve vstupu.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `npm run test:slow` (zlatý otisk beze změny); e2e Test 3 dělá Úloha 9.
+- [x] **Step 5:** `docs/design/happiness.md` (Dřevěná modla, Svatyně – podetnutá ve válce), `docs/code/village-disasters.md`, `docs/code/war.md`, `docs/code/journey.md`, `docs/code/web-ui.md`, commit `feat(game): útok na modlu a svatyni`.
+
+**Hotovo – odchylky:** (11. 12. 2026) Mužohodiny: plán měl pravdu, `FORTIFICATIONS.assault.manHours.cutFence` = 2 (nové číslo žádné), nejvýš `assault.maxMen` = 4. Podetnutí jde stejnou cestou jako prolomení dílu (`BattleBreach`, `breachWorkStep`, `advanceBreach`), jen s `fort: -1`, `spot: 'sacred'`, klíčem `sacred:<id>` (`chopSacred` v `battle.ts`, `ObjectiveWorld.chop`); `BreachSpot` má třetí hodnotu `sacred`. `BattleObjective` `chop` nese `id`, `structure`, `pos`. Pohled útočníka: nové `JourneyState.felled` (`JourneyFelled`) a `JourneyWrecks.felled` – podetnutá modla leží hned jako zbytek (`seenWithWrecks` ji nahradí `sacredRuin`, `withWrecks` ve scéně vsi přidá zbytek), ne jako oheň; `structureFires` modlu nezapisuje. Zrušeno `SeenSacred.burning` a větev modly v `seenWithWrecks` (modla nehoří; starší test o hořící modle upraven). Web: `pickVillageTarget` doplňuje k `sacred` volitelné `type` (modla × svatyně – jinak by scéna druh neznala), `structureAttackTarget` bez `type` vrací null; starý test „modla není cíl stavby“ upraven. `happiness.md` a `groups.md` už podetnutí obsahovaly, beze změny. Testy se ve vitestu napoprvé zelené (implementace předcházela spuštění). e2e Test 3 – Úloha 9.
 
 ---
 

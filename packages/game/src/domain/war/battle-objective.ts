@@ -25,7 +25,18 @@ export type BattleObjective =
   /** Brána na dílu `segment`. */
   | { kind: 'gate'; fortificationId: number; segment: number }
   /** Zapálit doškový přístřešek ohrady na místě `pos` (nestřelec do `WAR.burn.reachM`). */
-  | { kind: 'light'; pos: Pos };
+  | { kind: 'light'; pos: Pos }
+  /**
+   * Podetnout modlu `id` na místě `pos` (u svatyně modlu uprostřed; Martin 10. 12. 2026:
+   * „Podetnout“) – sekerou jako prosekat plot (`assault.manHours.cutFence`), nejvýš 4 muži, bez
+   * otepí a ohně.
+   */
+  | { kind: 'chop'; id: number; structure: 'idol' | 'shrine'; pos: Pos };
+
+/** Klíč průlomu podetnutí modly (`BattleBreach.key`). */
+export function chopKey(o: Extract<BattleObjective, { kind: 'chop' }>): string {
+  return `sacred:${o.id}`;
+}
 
 /** Co krok muže s cílem čte z taktu boje – dodává `battle.ts`. */
 export interface ObjectiveWorld {
@@ -44,6 +55,12 @@ export interface ObjectiveWorld {
     assault: GroupAssault | undefined,
     men: number,
   ): boolean;
+  /**
+   * Podetnutí modly (`BattleBreach` s `fort` −1): muž jde průchodem k místu `at`; u něj (do 1,5 m)
+   * se přidá k sekání, má-li místo (nejvýš 4 muži), jinak čeká. Práci `hours` mužohodin otevře
+   * první muž.
+   */
+  chop(f: Fighter, key: string, at: Pos, hours: number): void;
   /** Krok k bodu po mřížce boje (objížďka lesa a vody), hradbou neprolamuje ani nepřelézá. */
   walkTo(f: Fighter, to: Pos, key: string): void;
   /** Krok k bodu jen průchodem hradbou (brána, mezera, průlom); bez průchodu stojí. */
@@ -54,7 +71,7 @@ export interface ObjectiveWorld {
 
 /** Pořadí opevnění cíle na bojišti (klíče míst prolomení začínají jím); neznámé −1. */
 function fortIndex(field: BattleField, o: BattleObjective): number {
-  if (o.kind === 'light') return -1;
+  if (o.kind === 'light' || o.kind === 'chop') return -1;
   return field.forts.findIndex((bf) => bf.fort.id === o.fortificationId);
 }
 
@@ -92,7 +109,7 @@ function segmentGone(b: BattleState, walls: Walls, fi: number, seg: number): boo
 
 /**
  * Padl cíl? Úsek – každý jeho díl má hotový průlom nebo už nestojí; brána – její díl je prolomený
- * (vrata hotová); světlo – hlouček zapálil (`lit`). Hlouček bez cíle nic nesplnil – false.
+ * (vrata hotová); světlo – hlouček zapálil (`lit`); sekání – modla podetnutá. Hlouček bez cíle nic nesplnil – false.
  */
 export function objectiveDone(
   b: BattleState,
@@ -103,6 +120,10 @@ export function objectiveDone(
   const o = g.objective;
   if (!o) return false;
   if (o.kind === 'light') return g.lit !== undefined;
+  if (o.kind === 'chop') {
+    const key = chopKey(o);
+    return b.breaches.some((x) => x.key === key && x.progress.breached);
+  }
   const fi = fortIndex(field, o);
   if (fi < 0) return true;
   return objectiveSegments(o).every((seg) => segmentGone(b, walls, fi, seg));
@@ -129,7 +150,7 @@ function anchorOf(
   only: ReadonlySet<string>,
   w: ObjectiveWorld,
 ): Pos | null {
-  if (o.kind === 'light') return o.pos;
+  if (o.kind === 'light' || o.kind === 'chop') return o.pos;
   const fi = fortIndex(w.field, o);
   let best: Pos | null = null;
   let bestD = Infinity;
@@ -214,6 +235,10 @@ export function objectiveStep(
     return;
   }
   if (done) return;
+  if (o.kind === 'chop') {
+    w.chop(f, chopKey(o), o.pos, FORTIFICATIONS.assault.manHours.cutFence);
+    return;
+  }
   const fi = fortIndex(w.field, o);
   const men = Math.min(
     FORTIFICATIONS.assault.maxMen,
