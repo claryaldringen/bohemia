@@ -583,7 +583,7 @@ export function applyFortificationBreach(
  * prolomený je, ne). Mutuje `fort`.
  */
 export function breachFortification(
-  fort: Fortification,
+  fort: Pick<Fortification, 'segments' | 'gates'>,
   day: number,
   body: {
     segments: readonly number[];

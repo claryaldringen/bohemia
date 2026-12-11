@@ -2289,7 +2289,10 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   a s `roofBurnedDay` vyhořelý (`SceneChurch.roofFire`, `roofBurned` a `roofBurnedDay`; klíč s `~fire`
   a `~burned`); ves vlastníka bere `wrecks` návštěvníků
   (`wrecksOf`, `withWrecks` v `lib/journey-wrecks.ts`, `LandscapeScene.setJourneyWrecks`) – most
-  zbytky pilot, obydlí hoří ode dne zapálení (požár z kroniky vsi má přednost). Kronika
+  zbytky pilot, obydlí hoří ode dne zapálení (požár z kroniky vsi má přednost), hořící ohrada
+  (`structures` → `ScenePen.burning`, plameny `structure-fire.ts`) a prolomený úsek opevnění (`breaches`
+  → `breachFortification` na kopii dílů; cizí mapa: `SeenPen.burning` a průlom ve znalosti, klíč
+  `~wood`) – podrobně scene-village.md (Hořící ohrada a prolomený úsek ve scéně). Kronika
   „Nepřítel zapálil dům. Požár – …“ a upozornění `arson` „Nepřítel zapálil dům“.
 - **Testy** – `journey-burn.test.ts` (došky, stoh, bez paliva, nestojící stavba, střechy, palivo
   podle lesa, okamžitá viditelnost), `journey-plunder.test.ts` (naložit kolik unesou – muži, vůz,

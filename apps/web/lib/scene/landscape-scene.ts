@@ -40,6 +40,12 @@ import { ClearingFireRenderer } from './clearing-fire-renderer';
 import { FireBuckets } from './fire-buckets';
 import { houseFireKey, houseFireKind, houseFires } from './house-fire';
 import { churchFireKey, churchFireKind, churchFires } from './church-fire';
+import {
+  structureFireKey,
+  structureFireKind,
+  structureFires,
+  type BurningPen,
+} from './structure-fire';
 import { withChurchShapes } from './church-attack';
 import { gameDayAt } from './smoke-schedule';
 import { FelledTrees } from './felled-trees';
@@ -254,6 +260,7 @@ export class LandscapeScene {
   private houseFire: ClearingFireRenderer | null = null;
   /** Hořící střechy kostelů (church-fire.ts – zapálené výpravou, dohořívání v den zřícení). */
   private churchFire: ClearingFireRenderer | null = null;
+  private structureFire: ClearingFireRenderer | null = null;
   private fireBuckets: FireBuckets | null = null;
   /** Prvky prémiové krajiny (premium-sites.ts) – obtisky, přístaviště, kůly, úly, tůňky. */
   private premiumSites: PremiumSites | null = null;
@@ -581,6 +588,13 @@ export class LandscapeScene {
       kind: churchFireKind(() => this.atmosphere.disasterDay()),
     });
     if (this.worldClock) this.churchFire.setWorldClock(this.worldClock);
+    // hořící ohrada zapálená útokem (plán 2026-12-10-wooden-fire – Úloha 8) – den světa jako požár
+    this.structureFire?.dispose();
+    this.structureFire = new ClearingFireRenderer(this.scene, {
+      groundHeight,
+      kind: structureFireKind(() => this.atmosphere.disasterDay()),
+    });
+    if (this.worldClock) this.structureFire.setWorldClock(this.worldClock);
     this.fireBuckets?.dispose();
     this.fireBuckets = new FireBuckets(this.scene, { groundHeight });
   }
@@ -1016,6 +1030,7 @@ export class LandscapeScene {
     this.village?.animateSmoke(Date.now(), null);
     if (this.houseFire?.animate(Date.now(), null)) this.loop.requestRender();
     if (this.churchFire?.animate(Date.now(), null)) this.loop.requestRender();
+    if (this.structureFire?.animate(Date.now(), null)) this.loop.requestRender();
   }
 
   /** Vytyčení tras vozových cest (vývojová ukázka – osy bez plánu); prázdné zruší. */
@@ -1140,6 +1155,7 @@ export class LandscapeScene {
     this.clearingFire?.setWorldClock(world);
     this.houseFire?.setWorldClock(world);
     this.churchFire?.setWorldClock(world);
+    this.structureFire?.setWorldClock(world);
     this.worldClock = world;
     this.atmosphere.updateSeason(true);
     // skok v čase mění herní den – ohně a kouř se přestaví a jednou nakreslí i bez změny vsi
@@ -1759,7 +1775,8 @@ export class LandscapeScene {
     const piles = logPiles || stonePiles;
     const slash = this.clearingSlash?.update(this.villageState) ?? false;
     const fires = this.updateClearingFires();
-    const burning = this.updateHouseFires() || this.updateChurchFires();
+    const burning =
+      this.updateHouseFires() || this.updateChurchFires() || this.updateStructureFires();
     const logs = piles || slash || fires || burning;
     const animals = this.livestock?.update(this.villageState, Date.now()) ?? false;
     const wild = this.wildlife?.update(this.villageState, Date.now()) ?? false;
@@ -1798,6 +1815,7 @@ export class LandscapeScene {
     this.clearingFire?.animate(Date.now(), null);
     this.houseFire?.animate(Date.now(), null);
     this.churchFire?.animate(Date.now(), null);
+    this.structureFire?.animate(Date.now(), null);
     this.fireBuckets?.animate(Date.now(), null);
     const scene = { village: changed, hidden, felled, logs, shade: shaded, canopy: cleared };
     if (castersChanged({ ...scene, animals, people })) this.casters.refresh();
@@ -1918,6 +1936,29 @@ export class LandscapeScene {
     return flames.set(churchFires(this.churchList, height), key);
   }
 
+  /**
+   * Hořící ohrady (`ScenePen.burning`, structure-fire.ts) – hotové ohrady vsi s dnem zapálení a se
+   * svým rozmístěním; přestaví se jen při změně (`structureFireKey`). Vrátí true při změně ohňů.
+   */
+  private updateStructureFires(): boolean {
+    const flames = this.structureFire;
+    if (!flames) return false;
+    const days = new Map(
+      (this.villageState?.pens ?? []).flatMap((p) =>
+        p.burning === undefined ? [] : [[p.id, p.burning] as const],
+      ),
+    );
+    const pens: BurningPen[] =
+      days.size === 0
+        ? []
+        : (this.village?.builtPens() ?? []).flatMap((p) =>
+            days.has(p.id) ? [{ id: p.id, layout: p.layout, day: days.get(p.id)! }] : [],
+          );
+    const key = structureFireKey(pens);
+    if (key === flames.currentKey()) return false;
+    return flames.set(structureFires(pens), key);
+  }
+
   /** Voda, ryby a ptáci, dým, zvířata, lidé, voli a obilí – true, když se něco v záběru hnulo. */
   private animate(now: number, camera: Camera): boolean {
     const perf = this.perf;
@@ -1949,6 +1990,8 @@ export class LandscapeScene {
     if (this.houseFire?.animate(epochMs, camera)) animated = hitPart(hit, 'požár');
     // hořící střecha kostela (od zapálení výpravou do zřícení, v den zřícení dohořívá)
     if (this.churchFire?.animate(epochMs, camera)) animated = hitPart(hit, 'kostel hoří');
+    // hořící ohrada (od zapálení útokem do doručení události)
+    if (this.structureFire?.animate(epochMs, camera)) animated = hitPart(hit, 'ohrada hoří');
     if (this.fireBuckets?.animate(epochMs, camera)) animated = hitPart(hit, 'vědra');
     // domácí zvířata – skutečný čas (epoch ms), ne herní: stejný okamžik = stejná póza
     if (this.livestock?.animate(epochMs, camera)) animated = hitPart(hit, 'dobytek');

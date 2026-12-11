@@ -91,3 +91,82 @@ describe('zničené od výprav ve scéně vsi', () => {
     expect(withWrecks(village(), w).churches).toBeUndefined();
   });
 });
+
+describe('hořící ohrada a prolomený úsek od výprav', () => {
+  const pen = (id: number): NonNullable<SceneVillage['pens']>[number] => ({
+    id,
+    cell: { x: 1, y: 1 } as never,
+    x: 50,
+    z: 60,
+    size: 15,
+    built: true,
+    progress: 1,
+    oxen: 0,
+    trainees: 0,
+    cows: 0,
+  });
+  const burningPen = { ref: { structure: 'pen', id: 2 }, day: 900 } as const;
+
+  it('sjednotí ohrady a průlomy návštěvníků; klíč je nese', () => {
+    const w = wrecksOf([
+      { wrecks: { bridges: [], burning: [], structures: [burningPen] } },
+      {
+        wrecks: {
+          bridges: [],
+          burning: [],
+          structures: [{ ref: { structure: 'pen', id: 2 }, day: 901 }],
+          breaches: [{ villageId: 'v', fortificationId: 1, segments: [2], day: 900 }],
+        },
+      },
+    ]);
+    expect(w?.structures).toEqual([burningPen]);
+    expect(w?.breaches).toHaveLength(1);
+    expect(wrecksKey(w)).not.toBe(wrecksKey({ bridges: [], burning: [] }));
+    expect(wrecksKey(w)).toContain('pen:2@900');
+  });
+
+  it('hořící ohrada má den zapálení; ohrada, kterou ves už nemá, se přeskočí', () => {
+    const v: SceneVillage = { ...village(), pens: [pen(1), pen(2)] };
+    const out = withWrecks(v, { bridges: [], burning: [], structures: [burningPen] });
+    expect(out.pens?.find((p) => p.id === 2)?.burning).toBe(900);
+    expect(out.pens?.find((p) => p.id === 1)?.burning).toBeUndefined();
+    const gone = withWrecks(village(), { bridges: [], burning: [], structures: [burningPen] });
+    expect(gone.pens).toBeUndefined();
+  });
+
+  it('modla a svatyně se zatím nekreslí', () => {
+    const v: SceneVillage = { ...village(), pens: [pen(2)] };
+    const out = withWrecks(v, {
+      bridges: [],
+      burning: [],
+      structures: [{ ref: { structure: 'idol', id: 2 }, day: 900 }],
+    });
+    expect(out).toBe(v);
+  });
+
+  it('prolomený úsek ve vsi vlastníka je prolomený i ohořelý jako po fortification-breach', () => {
+    const fort = {
+      id: 1,
+      segments: [
+        { index: 0, builtDay: 1, state: 1 },
+        { index: 1, builtDay: 1, state: 1 },
+      ],
+      gates: [],
+      looks: [{ age: 1 }, { age: 1 }],
+    } as unknown as NonNullable<SceneVillage['forts']>[number];
+    const v: SceneVillage = { ...village(), forts: [fort] };
+    const breaches = [
+      { villageId: 'v', fortificationId: 1, segments: [1], burned: [1], day: 900 },
+      { villageId: 'v', fortificationId: 9, segments: [0], day: 900 },
+    ];
+    const out = withWrecks(v, { bridges: [], burning: [], breaches });
+    const seg = out.forts![0]!.segments;
+    expect(seg[1]).toMatchObject({ breachedDay: 900, burnedDay: 900, state: 0 });
+    expect(seg[0]!.breachedDay).toBeUndefined();
+    // původní stav vsi se nemění
+    expect(fort.segments[1]!.breachedDay).toBeUndefined();
+    // úsek, který ves už zná jako prolomený, zůstane (týž objekt)
+    const again = withWrecks(out, { bridges: [], burning: [], breaches });
+    expect(again.forts).toBe(out.forts);
+  });
+});

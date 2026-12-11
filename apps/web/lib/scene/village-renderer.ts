@@ -91,6 +91,7 @@ import type { DraftCrews } from './villager-plan';
 import { buildingCartPlans, draftTeamsToday, villageCartPlans } from './village-carts';
 import { expeditionStartDay } from './caravan';
 import { penHerds, scenePenViews } from './village-pens';
+import type { PenLayout } from './pen-layout';
 import { SACRED_SITE_KIND, sacredBuildingKey } from './sacred-layout';
 import { SacredRenderer } from './sacred-renderer';
 import { ChurchRenderer } from './church-renderer';
@@ -559,6 +560,11 @@ export class VillageRenderer {
       plague ||
       locusts
     );
+  }
+
+  /** Hotové ohrady s id a rozmístěním (hořící ohrada – structure-fire.ts). */
+  builtPens(): { id: number; layout: PenLayout }[] {
+    return this.pens.builtPens();
   }
 
   /** Zvířata v ohradách podle poslední vsi a koní na jízdě (`setRidingHorses`). */

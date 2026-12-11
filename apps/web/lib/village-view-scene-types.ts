@@ -903,6 +903,11 @@ export interface ScenePen {
    * roste, přes zimu ubývá, 0 = stoh není. Bez údaje plný stoh (ukázky, starší data).
    */
   hay?: number;
+  /**
+   * Ohrada hoří – zapálil ji útok výpravy (plán 2026-12-10-wooden-fire – Úloha 8); den zapálení.
+   * Ves se to dozví až další herní den, pak ohrada ze stavu zmizí. Bez údaje nehoří.
+   */
+  burning?: number;
 }
 
 /**

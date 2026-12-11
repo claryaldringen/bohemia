@@ -292,6 +292,26 @@ describe('seenVillageOf – tvary scény', () => {
     expect(scene.sacred?.oaks).toEqual([]);
   });
 
+  it('zapálená ohrada hoří ode dne zapálení, jiná ne', () => {
+    const pen = (id: number, burning?: true): SeenPart =>
+      part(`pen:${id}`, {
+        kind: 'pen',
+        id,
+        cell: { x: 1, y: 1 } as never,
+        x: 5,
+        z: 6,
+        built: true,
+        progress: 1,
+        ...(burning ? { burning } : {}),
+      });
+    const pens = seenVillageOf(
+      { villageId: 'v1', trail: [], parts: [pen(1, true), pen(2)] },
+      landscape,
+    )!.pens!;
+    expect(pens.find((p) => p.id === 1)?.burning).toBe(DAY);
+    expect(pens.find((p) => p.id === 2)).not.toHaveProperty('burning');
+  });
+
   it('kostel se zapálenou střechou hoří, vyhořelý stojí bez střechy (plameny v den zřícení)', () => {
     const pos = { x: 5, z: 6, rotation: 0.2 };
     const church = (extra: { roofFire?: number; roofBurnedDay?: number }): SeenPart =>
@@ -401,6 +421,32 @@ describe('seenSceneKey – kdy přestavět cizí ves', () => {
     const base = seenSceneKey(cell([church()]));
     expect(seenSceneKey(cell([church({ roofFire: 5 })]))).not.toBe(base);
     expect(seenSceneKey(cell([church({ roofBurnedDay: 5 })]))).not.toBe(base);
+  });
+
+  it('ohrada, která týž den chytla, a prolomený úsek klíč změní', () => {
+    const pen = (burning?: true): SeenPart =>
+      ({
+        key: 'pen:4',
+        pos: { x: 0, z: 0 },
+        day: 5,
+        data: { kind: 'pen', id: 4, built: true, ...(burning ? { burning } : {}) },
+      }) as unknown as SeenPart;
+    expect(seenSceneKey(cell([pen(true)]))).not.toBe(seenSceneKey(cell([pen()])));
+    const fort = (breachedDay?: number): SeenPart =>
+      ({
+        key: 'fortification:1',
+        pos: { x: 0, z: 0 },
+        day: 5,
+        data: {
+          kind: 'fortification',
+          fort: {
+            id: 1,
+            segments: [{ index: 0, ...(breachedDay === undefined ? {} : { breachedDay }) }],
+            gates: [],
+          },
+        },
+      }) as unknown as SeenPart;
+    expect(seenSceneKey(cell([fort(5)]))).not.toBe(seenSceneKey(cell([fort()])));
   });
 });
 

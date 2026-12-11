@@ -1362,6 +1362,27 @@ Model se skládá **jen z `churchParts`** jádra (`church-geometry.ts`, viz `doc
   (Útok skupiny na kostel – Scéna).
 - **Panel:** `VillageChurch.coverage` (`churchCoverage` z jádra, celá ves) – ikona lidí s % u dostavěného kostela (`selection-church-coverage`); hroby `obsazené / celkem` s volnými v popisku.
 
+## Hořící ohrada a prolomený úsek ve scéně (plán 2026-12-10-wooden-fire – Úloha 8; `lib/scene/structure-fire.ts`)
+
+- **Data:** `ScenePen.burning` – den zapálení útokem. Ves vlastníka ho dostane z `wrecksOf` →
+  `withWrecks` (`lib/journey-wrecks.ts`, `SceneWrecks.structures` z `ExpeditionVisitor.wrecks`; jen
+  `structure: 'pen'`, modla a svatyně až Úloha 10 – ohrada, kterou ves už nemá, se přeskočí), cizí
+  mapa ze `SeenPen.burning` (`seenVillageOf` – den záznamu; klíč `seenSceneKey` s `~wood`).
+- **Plameny:** `structureFires(BurningPen[])` – `HeapFire` tvaru požáru domu (`houseFireShape`): jeden
+  oheň na přístřešku (`PenLayout.shelter`, výš) a nejvýš 3 rovnoměrně po kůlech plotu (bez kůlů
+  branky), `lift` nad terénem v místě ohně, nejvýš `MAX_STRUCTURE_FIRES` (16). Druh `structure-fire`
+  (`structureFireKind`, vlastní `ClearingFireRenderer` v `LandscapeScene` vedle plamenů kostela –
+  `updateStructureFires` jen při změně `structureFireKey`, `animate()` v taktu `WATER_FPS`): hoří
+  naplno od dne zapálení (`structureFireState`), a až ves dostane událost `structure-destroyed`,
+  ohrada ze stavu zmizí a oheň s ní. Rozmístění hotových ohrad dává `VillageRenderer.builtPens()`.
+- **Prolomený úsek:** `SceneWrecks.breaches` (`JourneyWrecks.breaches`) – `withWrecks` projede
+  `breachFortification` (jádro, `raid-apply.ts`) na kopii `segments` a `gates` v `SceneVillage.forts`
+  (`breachedDay`, ohořelý `burnedDay`, `state` 0; věž spálené brány zmizí i z `gateLooks`) – scéna
+  hradby (`fortification-layout.ts` – `breached`, `burned`) ho kreslí stejně jako po
+  `fortification-breach`. Na cizí mapě je průlom už v `SeenFortification.fort` (`seenWithWrecks`),
+  klíč `seenSceneKey` ho nese (`~wood` + indexy prolomených dílů).
+- **Boj beze změny:** prolamování úseku a stojící střelci kreslí scéna boje (`army.ts`) jako dnes.
+
 ## Mor a dobytčí mor ve scéně
 
 Jen zobrazení stavu dne (`disasters.md` – Mor, Dobytčí mor, Ve scéně); nic se nehýbe, takže scéna

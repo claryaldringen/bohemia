@@ -329,9 +329,11 @@ export function structureInBattle(
 - Modify: `apps/web/lib/journey-wrecks.ts` (`structures` – `withWrecks` ve vsi vlastníka), `lib/journey-scene-view.ts` (`seenVillageOf` – hořící ohrada na cizí mapě; klíč `seenSceneKey` s `~wood`), napojení plamenů v `LandscapeScene` vedle plamenů kostela
 - Test: `apps/web/lib/scene/__tests__/structure-fire.test.ts`, `lib/__tests__/journey-wrecks.test.ts`, `lib/__tests__/journey-scene-view.test.ts`, `lib/scene/__tests__/army.test.ts` (hlouček s cílem úseku – prolamující s animací sekery či otepí jako dnes)
 
-- [ ] **Step 1: Testy** – plameny na přístřešku a plotu ohrady jen od zapálení do dne doručení, pak ohrada ze stavu vsi chybí; cizí mapa hořící ohrada; klíč se mění jen se změnou; prolamování úseku a stojící střelci kreslí scéna boje beze změny (`army.ts`).
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (žádné nové modely; kreslit jen při změně, plameny v `animate()` v taktu `WATER_FPS`) → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/scene-village.md` (Hořící ohrada), `docs/code/journey.md` (Scéna), commit `feat(web): hořící ohrada ve scéně`.
+- [x] **Step 1: Testy** – plameny na přístřešku a plotu ohrady jen od zapálení do dne doručení, pak ohrada ze stavu vsi chybí; cizí mapa hořící ohrada; klíč se mění jen se změnou; prolamování úseku a stojící střelci kreslí scéna boje beze změny (`army.ts`).
+- [x] **Step 2:** FAIL → **Step 3:** implementace (žádné nové modely; kreslit jen při změně, plameny v `animate()` v taktu `WATER_FPS`) → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/scene-village.md` (Hořící ohrada), `docs/code/journey.md` (Scéna), commit `feat(web): hořící ohrada ve scéně`.
+
+**Hotovo – odchylky:** (11. 12. 2026) `structureFires(pens)` bere hotové ohrady s rozmístěním (`BurningPen` – `PenLayout` z `VillageRenderer.builtPens()`), bez funkce výšky terénu (`lift` je nad terénem v místě ohně); nové `ScenePen.burning` (den zapálení). Prolomený úsek ve vsi vlastníka jde `withWrecks` → `breachFortification` (jádro: signatura zúžena na `Pick<Fortification, 'segments' | 'gates'>`) na kopii dílů a bran, scéna hradby ho kreslí beze změny; `army.ts` a jeho test beze změny (prolamování s animací a střelci už pokrývá dnešní test). Modla a svatyně se nekreslí (Úloha 10). Klíč `seenSceneKey`: `~wood` u hořící ohrady a u opevnění s prolomenými díly.
 
 ---
 

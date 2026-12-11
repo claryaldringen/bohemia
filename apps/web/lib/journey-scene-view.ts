@@ -79,6 +79,16 @@ export function foreignJourneySelection(
   );
 }
 
+/** Prolomené díly opevnění ze znalosti (`~wood` v klíči) – změna průlomu přestaví scénu. */
+function breachMark(fort: {
+  segments: readonly { index: number; breachedDay?: number }[];
+}): string {
+  return fort.segments
+    .filter((s) => s.breachedDay !== undefined)
+    .map((s) => s.index)
+    .join('.');
+}
+
 /**
  * Klíč znalosti mapy pro scénu – cizí ves se přestaví, jen když se změní: nová stavba, nový pohled
  * na známou (den) nebo jiná ves na mapě. Stejná znalost z dalšího dotazu dá týž klíč.
@@ -97,7 +107,11 @@ export function seenSceneKey(seen: SeenCell | null): string {
           ? `${p.key}@${p.day}~burned`
           : p.data.kind === 'church' && p.data.roofFire !== undefined
             ? `${p.key}@${p.day}~fire`
-            : `${p.key}@${p.day}`;
+            : p.data.kind === 'pen' && p.data.burning
+              ? `${p.key}@${p.day}~wood`
+              : p.data.kind === 'fortification' && breachMark(p.data.fort)
+                ? `${p.key}@${p.day}~wood${breachMark(p.data.fort)}`
+                : `${p.key}@${p.day}`;
   return `${seen.villageId ?? ''}|${seen.parts.map(part).join(',')}`;
 }
 
@@ -198,6 +212,8 @@ export function seenVillageOf(seen: SeenCell | null, landscape: Landscape): Scen
           trainees: 0,
           cows: 0,
           ...(d.built ? { stocked: false as const } : {}),
+          // zapálená útokem hoří ode dne zapálení (`seenWithWrecks` – den záznamu)
+          ...(d.burning ? { burning: part.day } : {}),
           ...(d.demolition !== undefined ? { demolition: d.demolition, demolitionSite: d.id } : {}),
           ...(d.condition !== undefined ? { condition: Math.floor(d.condition * 100) / 100 } : {}),
         });
