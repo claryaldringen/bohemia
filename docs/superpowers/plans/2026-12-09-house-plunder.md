@@ -1,5 +1,7 @@
 # Útok na dům – plenění a zapálení – implementační plán
 
+> **Stav 11. 12. 2026 (audit proti kódu):** všechny úlohy jsou ve hře; nezaškrtnutá políčka níž jen nikdo neodškrtl.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Nájezd na ves a útok na dům je totéž – Útok na dům otevře nájezd, po vyhraném boji muži dům vyplení (nosí po 25 kg před dům) a zapálí; dům, ke kterému nedojdou, zapálí muži rodu zápalnými šípy; co neunesou, leží před domem, ves si to po odchodu útočníků vezme zpět.

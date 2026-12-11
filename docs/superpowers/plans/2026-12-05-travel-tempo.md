@@ -1,5 +1,7 @@
 # Tempo cest mezi vsemi – implementační plán
 
+> **Stav 11. 12. 2026 (audit proti kódu):** všechny úlohy jsou ve hře; nezaškrtnutá políčka níž jen nikdo neodškrtl.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Všechny cesty mezi vsemi – výpravy na trh (hráč, vesničané, správce, kovář, partner; příjezd cizí výpravy k hostiteli), zásilky dávek a darů, lidé na robotě, ve službě, na ochraně a na pomoc a stěhování – trvají tolik dní, kolik vyjde z délky cesty po mapách a tempa pochodu výpravy (jako karavany kupců), a ve scéně mapy hráče je vidět každá, která mapou právě jde, v čase podle téhož výpočtu.

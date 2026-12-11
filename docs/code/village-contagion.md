@@ -2,8 +2,7 @@
 
 Mapa kódu – podrobnosti k mechanikám. Pravidla a rozhodnutí: [disasters.md](../design/disasters.md)
 – Nákazy a sarančata, postup po úlohách v [plánu](../superpowers/plans/2026-12-04-plagues.md).
-Sekce přibývají s úlohami plánu: čísla a vlny (Úloha 1), stav a seed nákaz (Úloha 2), dobytčí mor
-ve vsi, mor ve vsi, nositelé moru, zpráva o moru, zavřená ves, sarančata, rozhraní a scéna.
+Plán je celý ve hře (audit 11. 12. 2026).
 
 ## Čísla
 

@@ -1,5 +1,7 @@
 # Cesty ke stavbám – implementační plán
 
+> **Stav 11. 12. 2026 (audit proti kódu):** všechny úlohy jsou ve hře; nezaškrtnutá políčka níž jen nikdo neodškrtl.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Cesta ve vsi vzniká jen ke stavbě se vchodem – vyšlape se už během její stavby (odbočka z nejbližší cesty sítě s křižovatkou) a zarůstá jen se zánikem stavby; vyšlapanost, měsíční vznik cest z ní, úklid souběžných cest a pěšiny dne zmizí. Lidé pak chodí po síti cest a mimo ni jen poslední kus k cíli; vzdálenosti práce i postavy ve scéně se počítají ze sítě a hledání tras pro každou domácnost zmizí (Úlohy 8–14).

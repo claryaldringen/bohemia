@@ -1,5 +1,7 @@
 # Popis světa – implementační plán
 
+> **Stav 11. 12. 2026 (audit proti kódu):** všechny úlohy jsou ve hře; nezaškrtnutá políčka níž jen nikdo neodškrtl.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Kostra světa dostane dvě podoby (Martin 4. 12. 2026): **grafickou mapu celého světa** jen pro účty ve vývojovém módu (ladění – řeky, stezky, brody, průsmyky na hranici, sídla hráčů i NPC, karavany, mýto, znalost vybraného rodu) a **slovní popis** pro hráče. Hráč mapu nevidí; v liště vedle Kroniky má druhou ikonu (svitek s větrnou růžicí) a po kliknutí čte, co jeho rod o světě ví – po směrech, ve dnech cesty a podle orientačních bodů („**Na sever:** Den cesty po stezce leží ves Hrušov, vládne jí Bořivoj. Za ní stezka přechází řeku brodem. **Proti proudu řeky:** Dva dny cesty… Dál jsme nebyli. **Na jih:** Les a kopce, nikdo z nás tam nebyl.“). Rod ví o světě z vlastních cest, z okolí svých vsí a z vyprávění kupců; co jednou zjistí, ví dál, i když to mezitím zastará. Odchod syna na novou mapu zůstává beze změny (místo se vybere samo co nejblíž).

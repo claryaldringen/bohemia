@@ -1,5 +1,7 @@
 # Mosty, mýto a karavany – implementační plán
 
+> **Stav 11. 12. 2026 (audit proti kódu):** všechny úlohy jsou ve hře; nezaškrtnutá políčka níž jen nikdo neodškrtl.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Cizí kupci přestanou být jen tržním dnem ve vsi a stanou se dálkovými karavanami z cizích zemí za hranicí světa: ≈ 100 ročně jich vjede do světa hraničním průsmykem, po síti stezek kostry jede napříč světem k jinému hraničnímu průsmyku a ven a zastaví v každé vsi na trase (Martin 4. 12. 2026, rozhodnutí 14–19). Svět je zatím ohraničený – hráči bydlí uvnitř kruhu ≈ 100 map od středu. Na mapě hráče zaplatí mýto, které si hráč určil (nejvýš cenu objížďky), jinak se otočí a jedou jinudy; za povodně stojí brody pro všechny (karavany, vojsko, výpravy, vesničany) a karavana počká, nebo objede; karavana a její zvířata jedí a kupují jídlo na trzích po cestě a přes mapu jedou stejnými rychlostmi jako lidé a vozy ve vsi – vozová cesta hráče je zrychlí. Hráč smí od roku novinky postavit dřevěný most (od 800) a kamenný most (od 1130) přes jakýkoli vodní tok; most převede lidi, vozy, karavany i vojsko i za povodně, dokud ho povodeň nestrhne, obránce nestrhne nebo útočník nezapálí.

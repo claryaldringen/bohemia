@@ -1,5 +1,7 @@
 # Dvorec s dvorem od prvního dne – implementační plán
 
+> **Stav 11. 12. 2026 (audit proti kódu):** všechny úlohy jsou ve hře; nezaškrtnutá políčka níž jen nikdo neodškrtl.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** První obydlí nové vsi je dvorec vojvody – hráč ho při založení umístí rovnou jako celý dvůr (2 políčka, 30 × 15 m: políčko domu `plot.cell` a dvůr `plot.yard`). Je to jedna stavba s cenou předem: zakladatelé napřed postaví zemnici (bydlí v ní hned po dostavění) a hned po ní polský plot s branou kolem celého dvora. Uvnitř plotu stojí zemnice, cvičiště a záhony. Přestavba (polozemnicový dvorec, od roku 800 srubový) stojí uvnitř téhož plotu – plocha dvora se už nemění. Starší vsi zůstávají beze změny až do přestavby dvorce (dnešní hledání dvou políček – `relocationPlot`).
