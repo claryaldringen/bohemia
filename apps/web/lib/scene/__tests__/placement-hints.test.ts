@@ -116,7 +116,7 @@ describe('zásah stavby do cest (paths.md – Stavba přes cestu, Náhled u kurz
 });
 
 describe('varování u kurzoru (paths.md – Stavba přes cestu, Náhled u kurzoru)', () => {
-  it('„Cesta se přeruší“ pod jiným varováním – dva řádky v bublině; neprošlá kontrola beze změny', () => {
+  it('„Cesta povede kolem stavby“ pod jiným varováním – dva řádky v bublině; neprošlá kontrola beze změny', () => {
     const check = withRoadCut({ ok: true, reason: null, warning: 'Pole se zmenší' }, 2);
     expect(check.warning).toBe(`Pole se zmenší\n${ROAD_CUT_WARNING}`);
     const plain: PlacementCheck = { ok: true, reason: null };

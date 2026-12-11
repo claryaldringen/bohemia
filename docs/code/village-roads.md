@@ -781,7 +781,7 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   `roadsUnderPlanned` v `apps/web/lib/scene/placement-hints.ts` (cesty `SceneVillage.roads`,
   vylepšení = `SceneRoad.upgrade`, minulý výsledek pro stejný vstup), `PlacementController`
   kreslí kusy žlutým pásem (`ROAD_HINT_WIDTH_M`) a k varování u kurzoru připojí
-  `ROAD_CUT_WARNING` (`road-cut.ts` – „Cesta se přeruší“), e2e háček `roadHints`; ohrada
+  `ROAD_CUT_WARNING` (`road-cut.ts` – „Cesta povede kolem stavby“), e2e háček `roadHints`; ohrada
   a hřbitov totéž ve `FieldPainter` (`PlacementMode.blocks`). Nemění se zemská stezka a cesta ve
   vylepšení (`fixedRoadIds`); starší cesta bez `Road.to` je připnutá, končí-li do
   `ROAD_ANCHORS.entranceM` od vchodu hotové stavby. **Zánik v `roadsMonth`**

@@ -1151,7 +1151,7 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
 - **Zásah do cest** (paths.md – Stavba přes cestu, Náhled u kurzoru – D96): stavba pod kurzorem
   (`PlacementController`) i ohrada a hřbitov po čtvercích (`FieldPainter`, `PlacementMode.blocks`)
   kreslí žlutě kusy cest, které by po postavení opustila (`roadsUnderPlanned` v
-  `lib/scene/placement-hints.ts`), a k varování u kurzoru připojí „Cesta se přeruší“
+  `lib/scene/placement-hints.ts`), a k varování u kurzoru připojí „Cesta povede kolem stavby“
   (`ROAD_CUT_WARNING`); stavbu to neblokuje. E2E háček `roadHints`, spec
   `e2e/placement-road-hint.spec.ts`.
 - **Molo v katalogu staveb** (`lib/build-items.ts`, plán Monoxyly a molo – Úloha 5): záznam `pier`

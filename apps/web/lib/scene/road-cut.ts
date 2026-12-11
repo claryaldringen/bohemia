@@ -1,9 +1,10 @@
-// Varování u kurzoru, když stavba přeruší cestu (paths.md – Stavba přes cestu, Náhled u kurzoru –
-// Martin 18. 11. 2026): stavbě nebrání, jen upozorní (jako „Pole se zmenší“).
+// Varování u kurzoru, když stavba leží přes cestu – kus pod ní zanikne a objížďka se vyšlape
+// (paths.md – Stavba přes cestu, Náhled u kurzoru – Martin 18. 11. 2026): stavbě nebrání, jen
+// upozorní (jako „Pole se zmenší“).
 
 import type { PlacementCheck } from '@bohemia/game';
 
-export const ROAD_CUT_WARNING = 'Cesta se přeruší';
+export const ROAD_CUT_WARNING = 'Cesta povede kolem stavby';
 
 /**
  * Kontrola u kurzoru s varováním o přerušené cestě (`cut` – kolik kusů cest náhled vyznačuje):

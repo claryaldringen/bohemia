@@ -668,7 +668,8 @@ cest“. Návrh Clauda:
   nezmění a nevyznačí se. Plocha je táž jako v pravidle – plocha hotové stavby i staveniště (kus pod
   staveništěm se opouští už při zahájení stavby). Opuštěná cesta a cesta ve vylepšení se nehodnotí
   jako v pravidle.
-- **Varování, ne zákaz:** u kurzoru je varování **„Cesta se přeruší“** (jako „Pole se zmenší“) –
+- **Varování, ne zákaz:** u kurzoru je varování **„Cesta povede kolem stavby“** (jako „Pole se
+  zmenší“; do 11. 12. 2026 „Cesta se přeruší“ – od objížďky 5. 12. to neplatilo, návrh Clauda) –
   stavbu nic neblokuje (hráč staví, kdy chce).
 - **Táž pravidla:** plochu nové stavby i kusy pod ní počítá prohlížeč stejnými funkcemi jádra jako
   server (mřížka chodců na mřížce krajiny, vzorkování osy po 1 m) – náhled a skutečnost se shodnou.

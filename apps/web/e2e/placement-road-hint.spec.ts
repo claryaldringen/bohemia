@@ -23,7 +23,7 @@ import {
 } from './village-helpers';
 
 // Náhled umisťování stavby (D96 – Martin 18. 11. 2026): pozemek, který zasahuje do cesty, ukáže
-// zásah žlutě a u kurzoru varování „Cesta se přeruší“ – postavit to jde. Pozemek bez natočení má
+// zásah žlutě a u kurzoru varování „Cesta povede kolem stavby“ – postavit to jde. Pozemek bez natočení má
 // střed pod kurzorem (neskáče po políčkách) a server ho přijme stejně jako náhled.
 
 test.beforeEach(async ({ context, page }) => {
@@ -111,11 +111,15 @@ test('pozemek přes cestu: zásah žlutě s varováním, mimo cestu nic; střed 
   // kurzor na cestě – pozemek ji přeruší: žlutý zásah a varování u kurzoru
   await hover(page, center.x, center.z);
   await expect.poll(() => roadHints(page), { timeout: 20_000 }).toBeGreaterThan(0);
-  await expect(page.getByRole('status').filter({ hasText: 'Cesta se přeruší' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Cesta povede kolem stavby' }),
+  ).toBeVisible();
   // o 30 m dál pozemek cestu nezasáhne – nic žlutého
   await hover(page, center.x + 30, center.z);
   await expect.poll(() => roadHints(page), { timeout: 20_000 }).toBe(0);
-  await expect(page.getByRole('status').filter({ hasText: 'Cesta se přeruší' })).toHaveCount(0);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Cesta povede kolem stavby' }),
+  ).toHaveCount(0);
 
   // stavbu to neblokuje: pozemek přes cestu se středem mimo políčko server přijme
   await confirmPlacement(page, { kind: 'dwelling', type: 'polozemnice', position, plot });
