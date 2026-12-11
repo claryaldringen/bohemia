@@ -924,7 +924,7 @@ test('Útok na dům za palisádou s ochozem: útočník jde přes hradbu (žebř
     .poll(
       async () => {
         const s = await journeyOf(A.seat.settlementId);
-        if (s?.burns?.some((x) => x.arrows)) seen.lit = true;
+        if (s?.burns?.length) seen.lit = true;
         const battle = s?.raids?.[0]?.battle;
         if (!battle) return seen.past;
         const lord = battle.fighters.find((f) => f.side === 'attack');
@@ -946,14 +946,15 @@ test('Útok na dům za palisádou s ochozem: útočník jde přes hradbu (žebř
       { timeout: 300_000, intervals: [500] },
     )
     .toBe(true);
-  // dům chytne, až první střelec stojí v dostřelu – vojvoda, který šel pro žebřík do lesa, se
-  // k hradbě vrátí až s ním, tedy i po zkráceném čekání výše
+  // dům chytne: zápalným šípem, až střelec stojí v dostřelu (vojvoda, který šel pro žebřík do
+  // lesa, se k hradbě vrátí až s ním), nebo – prolomil-li hradbu dřív, dům už za ní zavřený není
+  // a šíp nepotřebuje (`shutInFort`) – rukou zevnitř
   await expect
     .poll(
       async () => {
         if (!seen.lit) {
           const s = await journeyOf(A.seat.settlementId);
-          if (s?.burns?.some((x) => x.arrows)) seen.lit = true;
+          if (s?.burns?.length) seen.lit = true;
         }
         return seen.lit;
       },
