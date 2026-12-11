@@ -53,6 +53,8 @@ export type SceneFighter = Pick<
 > & {
   /** Přechod hradby (jádro – `FighterClimb`); jinak chybí. */
   climb?: SceneClimb;
+  /** Šípy v toulci – jen vlastní strana (`WarSceneFighter.quiver`); chybí – scéna ho nezná. */
+  quiver?: number;
 };
 
 /** Přechod hradby pro scénu: žebřík, fáze a zbývající takty fáze (jádro – `FighterClimb`). */
@@ -144,6 +146,7 @@ export function sceneBattle(b: SceneBattleSource, walls: readonly SceneWall[] = 
       group: f.group,
       line: f.line,
       bow: f.bow,
+      ...(f.quiver !== undefined ? { quiver: f.quiver } : {}),
       mounted: f.mounted,
       // cizí muž ze serveru zdraví nemá (mlha války) – ránu pozná scéna podle `hits`
       health: f.health ?? 100,
@@ -1014,7 +1017,7 @@ function breachFace(b: SceneBattle, man: SceneFighter): Pos {
  */
 export function fighterClip(
   man: Pick<SceneFighter, 'state' | 'mounted' | 'bow' | 'line' | 'cooldown' | 'aim' | 'pos'> &
-    Partial<Pick<SceneFighter, 'climb' | 'cover' | 'onWall'>>,
+    Partial<Pick<SceneFighter, 'climb' | 'cover' | 'onWall' | 'quiver'>>,
   target: Pick<SceneFighter, 'pos'> | undefined,
   speed: number,
   breach?: Pick<SceneBreach, 'method' | 'phase'>,
@@ -1056,7 +1059,7 @@ export function fighterClip(
       if (man.line) return fresh ? 'sword-strike' : 'shield-block';
       return fresh ? 'spear-thrust' : 'idle';
     }
-    if (man.bow && d >= c.bowMinM && d <= c.bowMaxM && !moving) {
+    if (man.bow && man.quiver !== 0 && d >= c.bowMinM && d <= c.bowMaxM && !moving) {
       return man.cooldown > BOW_TICKS - STRIKE_SHOW_TICKS ? 'bow-release' : 'bow-draw';
     }
     if (!moving && d <= THROW_M) {
@@ -1065,7 +1068,8 @@ export function fighterClip(
     }
   }
   if (moving) return man.bow ? 'walk' : 'walk-spear';
-  if (man.bow) return 'bow-draw';
+  // střelec bez šípů nemíří (archery.md – Pravidla 5); cizí toulec scéna nezná – míří
+  if (man.bow && man.quiver !== 0) return 'bow-draw';
   return man.line ? 'shield-block' : 'idle';
 }
 

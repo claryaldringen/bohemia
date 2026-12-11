@@ -208,6 +208,8 @@ export const WATTLE_HOUSE_AT = { x: -64, z: -10 };
 const UHLIR_X = 26;
 /** Dílna tesaře – vlevo od pahorku s vozy (SHOWCASE_CARTS), vchodem ke kameře. */
 const TESAR_AT = { x: 86, z: -42 };
+/** Lukař (archery.md – Rozhodnutí 16) – vedle tesaře; terč stojí 12 m před dílnou. */
+const LUKAR_AT = { x: 86, z: -74 };
 const milir = offset(UHLIR_X, 0, FACING, MILIR_OFFSET_M);
 /** Řada pěti variant pozemku polozemnice před stavbami (z) a rozestup středů (m). */
 const VARIANTS_Z = -26;
@@ -316,6 +318,15 @@ export const SHOWCASE_BUILDINGS: readonly ShowcaseBuilding[] = [
       { kind: 'tesar', url: modelUrl('tesar'), x: TESAR_AT.x, z: TESAR_AT.z, rotation: FACING },
     ],
     focus: { x: TESAR_AT.x, z: TESAR_AT.z - 1.5, radius: 20 },
+  },
+  // lukař (archery.md – Rozhodnutí 16) – za tesařem, s terčem před dílnou
+  {
+    id: 'lukar',
+    label: 'Lukař',
+    models: [
+      { kind: 'lukar', url: modelUrl('lukar'), x: LUKAR_AT.x, z: LUKAR_AT.z, rotation: FACING },
+    ],
+    focus: { x: LUKAR_AT.x, z: LUKAR_AT.z - 1.5, radius: 22 },
   },
   // nadzemní dílny: čtyři řemesla × vypletená a roubená
   ...(['vypleteny', 'srub'] as const).flatMap((type) =>

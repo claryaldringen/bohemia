@@ -552,5 +552,5 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     kováře** je kupuje výpravou vesničanů (village-trade.md – Hroty pro lukaře).
   - **Pohled a kronika:** `WorkshopSummary.bowyer` (`BowyerSummary` – co ves ještě chce, zásoba
     luků a šípů, hroty), trvalý stav `bowyer-no-heads` („Lukař čeká na hroty“), zpráva o vsi
-    (`REPORT_CRAFTS`) zná lukaře. Web zatím jen názvy a dočasné ikony a model jako tesař (ikony
-    a panel Úloha 13, model Úloha 14).
+    (`REPORT_CRAFTS`) zná lukaře. Ikony a panel dílny jsou v rozhraní (Úloha 13), model dílny a terč
+    ve scéně viz scene-village.md – Dílna lukaře a lukař u terče.

@@ -5,6 +5,7 @@ import { fetchCarriers, streamPhase } from './road-traffic';
 import { hash01 } from './smoke-schedule';
 import {
   alongRouteWalk,
+  createVillagerPose,
   route,
   shuttle,
   shuttleCycle,
@@ -17,7 +18,7 @@ import {
 } from './villager-motion';
 import { POLE_SPACING_M, campEntrance } from './burner-camp-layout';
 import { shuttleErrand } from './villager-errands';
-import { craftSpots, forestKilnAnchor, type CraftSpot } from './workshop-layout';
+import { bowyerRange, craftSpots, forestKilnAnchor, type CraftSpot } from './workshop-layout';
 import { carpenterCartSpots, smeltSpots, treadingLine } from './craft-yard-layout';
 import { orePitRadius } from './ore-site-layout';
 import { GRAIN_PIT_RADIUS_M } from './grain-pit-layout';
@@ -385,6 +386,10 @@ export function craftsmen(ctx: Context, dwellingId: number, bellows = false): Pl
     ...(house.type ? { type: house.type } : {}),
   };
   const porch = craftSpots(house.craft, house.position, house.frame, house.type);
+  // lukař v den výcviku střílí na terč před dílnou (archery.md – Lukař, bod 11)
+  if (house.craft === 'bowyer' && house.yard?.training) {
+    return bowyerShooters(ctx, house, bowyerRange(house.position, house.frame, house.type).spots);
+  }
   const smelting = house.craft === 'smith' && house.yard?.task === 'smelt';
   const furnace = smelting ? smeltSpots(view) : [];
   // měchař z podílu syna stojí jen u měchu; sám kovář taví bez měchaře
@@ -403,6 +408,31 @@ export function craftsmen(ctx: Context, dwellingId: number, bellows = false): Pl
   // jeden hrnčíř šlape každý druhý den, s pomocníkem šlape vždy jeden z nich
   const first = ctx.day % 2 === 0 ? 0 : 1;
   return (i, who) => (i === first ? tread : place(i < first ? i : i - 1, who));
+}
+
+/**
+ * Jedno míření a výstřel lukaře u terče (s, návrh Clauda): luk se natahuje `aimS`, zbytek
+ * periody drží póza výstřelu. Šíp letící k terči ve vsi nekreslíme (jako výcvik vojvody) –
+ * ležící a zabodnuté šípy jsou samostatná pozdější úloha (archery.md – Pravidla 5.6).
+ */
+export const BOWYER_SHOT = { periodS: 3.2, aimS: 2.2 } as const;
+
+/** Střelci u terče: každý na svém místě, míření a výstřel se střídají (posun podle střelce). */
+function bowyerShooters(ctx: Context, house: House, spots: readonly CraftSpot[]): Placer {
+  const place = standAt(ctx, house, spots);
+  return (i, who) => {
+    const base = place(i, who);
+    if (!base) return null;
+    // místo a směr stání vrací `standAt` (nejbližší volné, když původní nejde) jako pevnou pózu
+    const spot = base(0, [], createVillagerPose());
+    const aim = stand(spot.x, spot.z, spot.headingX, spot.headingZ, 'bow-draw');
+    const release = stand(spot.x, spot.z, spot.headingX, spot.headingZ, 'bow-release');
+    const phase = hash01(stringHash(`shoot:${house.id}:${i}`), 1, 5) * BOWYER_SHOT.periodS;
+    return (t, herds, out) =>
+      (t + phase) % BOWYER_SHOT.periodS < BOWYER_SHOT.aimS
+        ? aim(t, herds, out)
+        : release(t, herds, out);
+  };
 }
 
 /** Postavy po místech `spots` dokola, další řada za nimi; místo, kde nejde stát, nahradí volné. */

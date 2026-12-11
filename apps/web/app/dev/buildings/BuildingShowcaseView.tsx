@@ -51,6 +51,7 @@ const KIND_LABELS: Record<ConstructionKind, string> = {
   hrncir: 'Hrnčíř',
   kovar: 'Kovář',
   tesar: 'Tesař',
+  lukar: 'Lukař',
   uhlir: 'Uhlíř',
   milir: 'Milíř',
   modla: 'Modla',

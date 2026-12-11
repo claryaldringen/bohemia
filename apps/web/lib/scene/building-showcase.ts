@@ -126,6 +126,7 @@ const CONSTRUCTION_URLS = [
   '/models/dwellings/vypleteny-construction.glb',
   '/models/crafts/construction.glb',
   '/models/crafts/construction-moss.glb',
+  '/models/crafts/construction-lukar.glb',
   '/models/sacred/idol-construction.glb',
   '/models/sacred/shrine-construction.glb',
 ];

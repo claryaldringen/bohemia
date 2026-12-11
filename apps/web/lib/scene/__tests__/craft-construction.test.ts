@@ -73,6 +73,7 @@ describe('díly staveniště řemesel', () => {
     const nodes = new Set([
       ...glbNodes('crafts/construction.glb'),
       ...glbNodes('crafts/construction-moss.glb'),
+      ...glbNodes('crafts/construction-lukar.glb'),
     ]);
     for (const kind of CRAFT_KINDS) {
       for (const part of constructionParts(kind)) {
@@ -139,6 +140,17 @@ describe('díly staveniště řemesel', () => {
     expect(at(0.96)).toContain('wheels');
     expect(at(0.99)).toContain('chips');
     expect(constructionState('tesar', 0.3).pitDepth).toBeCloseTo(0.5);
+  });
+
+  it('lukař: na fázích dílny s přístřeškem, pak kozlíky a polena, nakonec svazky šípů a terč', () => {
+    const ids = CONSTRUCTION_PHASES.lukar.map((p) => p.id);
+    expect(ids.slice(-3)).toEqual(['finish', 'archery', 'workshop']);
+    const at = (p: number): string[] => constructionState('lukar', p).parts;
+    expect(at(0.76)).not.toContain('trestles');
+    expect(at(0.8)).toContain('trestles');
+    expect(at(0.99)).toContain('bundles');
+    expect(at(0.99)).toContain('target');
+    expect(constructionState('lukar', 0.3).pitDepth).toBeCloseTo(0.5);
   });
 
   it('uhlíř: řady mechu ve fázi mechu, dílna nakonec', () => {

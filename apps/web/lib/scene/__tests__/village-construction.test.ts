@@ -35,8 +35,14 @@ function glbNodes(file: string): string[] {
 }
 
 describe('staveniště nadzemní dílny (workshops.md – Ve scéně)', () => {
-  const MODELS = { potter: 'hrncir', smith: 'kovar', carpenter: 'tesar', burner: 'uhlir' } as const;
-  const SITE_FILES = ['crafts/construction.glb'] as const;
+  const MODELS = {
+    potter: 'hrncir',
+    smith: 'kovar',
+    carpenter: 'tesar',
+    burner: 'uhlir',
+    bowyer: 'lukar',
+  } as const;
+  const SITE_FILES = ['crafts/construction.glb', 'crafts/construction-lukar.glb'] as const;
   const shedNodes = new Set(SITE_FILES.flatMap((f) => glbNodes(f)));
 
   it('roubená kovárna: v polovině podílu domu je srub v 50 %, přístřešek ještě nestojí', () => {

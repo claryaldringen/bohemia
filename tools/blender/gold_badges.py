@@ -28,7 +28,7 @@ FIELD_IN, FIELD_OUT = (91, 76, 59), (28, 23, 18)  # pole odznaku – jako pozad�
 INK = (13, 10, 7)  # obrysy jako rámeček portrétů
 
 # dílna zlata → základní dílna, jejíž ikonu odznak doplní (varianty: samostatná, u vypleteného domu, u srubu)
-WORKSHOPS = {"ryzovnik": "uhlir", "sperkar": "kovar", "mincovna": "kovar", "lukar": "tesar"}
+WORKSHOPS = {"ryzovnik": "uhlir", "sperkar": "kovar", "mincovna": "kovar", "lukar": "lukar-model"}
 VARIANTS = ("", "-vypleteny", "-srub")
 
 # zlatá zrnka na dně pánve: (x, y, poloměr) v px ikony vůči středu odznaku
@@ -170,7 +170,7 @@ def badge(kind, icons):
     elif kind == "sperkar":
         symbol(out, icons / "resources/jewellery.png", 40, (CX, CY + 0.5))
     elif kind == "lukar":
-        # lukař (archery.md): dílna tesaře s odznakem luku, dokud nebude vlastní model (plán luku – Úloha 14)
+        # lukař (archery.md): vlastní model dílny (`lukar-model*.png` z icons.py) s odznakem luku
         symbol(out, icons / "resources/luk-vec.png", 42, (CX, CY + 0.5))
     else:
         symbol(out, icons / "resources/coin.png", 36, (CX - 2.5, CY + 3.5))

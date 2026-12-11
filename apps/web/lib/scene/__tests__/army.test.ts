@@ -272,6 +272,21 @@ describe('postavy boje', () => {
     expect(
       fighterClip({ ...base, state: 'fight', bow: true, line: true, cooldown: 3 }, far, 0),
     ).toBe('bow-draw');
+    // střelec bez šípů nemíří, i když luk má (archery.md – Pravidla 5); cizí toulec scéna neví
+    expect(
+      fighterClip(
+        { ...base, state: 'fight', bow: true, line: true, cooldown: 3, quiver: 0 },
+        far,
+        0,
+      ),
+    ).not.toBe('bow-draw');
+    expect(
+      fighterClip(
+        { ...base, state: 'fight', bow: true, line: true, cooldown: 3, quiver: 1 },
+        far,
+        0,
+      ),
+    ).toBe('bow-draw');
     expect(
       fighterClip({ ...base, state: 'breach', bow: false, line: false, cooldown: 0 }, undefined, 0),
     ).toBe('fell');

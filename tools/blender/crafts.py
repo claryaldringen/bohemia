@@ -28,6 +28,9 @@ Výstup (apps/web/public/models/crafts):
               trámem, špalek se zaseknutou sekerou, rozdělané kolo na dvou špalcích, hotová kola
               opřená o stěnu a o zásobu otesaných trámů pod pravým okapem, hobliny a třísky
               (kola jako u vozů z 0 A.D. – ⌀ 0,98 m, 8 paprsků, ráfek z loukotí)
+  lukar.glb   tentýž přístřešek (docs/design/archery.md – Rozhodnutí 16), pod ním dva kozlíky s lukem
+              a štípaným polenem, sušící se polena pod pravým okapem, svazky šípů opřené o stěnu
+              a o 12 m před dílnou terč z věnce slámy na trojnožce (lukař tu ve dny výcviku střílí)
   uhlir.glb   zemnice se střechou krytou mechem (stejný tvar, atlas-moss.jpg) a koše s uhlím –
               milíř je samostatná stavba u skácených buků (crafts.md – Milíř u skácených buků),
               hromada polen ani lopata u domu nejsou
@@ -41,6 +44,8 @@ Výstup (apps/web/public/models/crafts):
                          kiln-mouth, výheň forge-hearth / forge-fire / forge-wall / forge-bellows /
                          anvil, tesařské pracoviště trestles / beam / block, vybavení dílny – u
                          tesaře beams / wheels / chips, yard) a rekvizity „site-stones“, „site-clay“
+  construction-lukar.glb díly staveniště lukaře („lukar-…“ a „pristresek-lukar-…“: trestles, bow,
+                         staves, bundles, target) – zvlášť, aby šel lukař přegenerovat sám
   construction-moss.glb  díly uhlíře (zemnice s řadami mechu, koše)
                          a milíře („milir-…“:
                          stakes, pole, ground, ring, stack-1…4, cover-1…3, top, vents, tools)
@@ -56,6 +61,7 @@ basket-a.glb a basket-b.glb jako u dwellings.py přes trees_from_0ad.py a dwelli
   blender -b --factory-startup --python tools/blender/crafts.py -- \
       /tmp/craft-atlas /tmp/dwelling-props apps/web/public/models/crafts -
 Ikony do panelu staveb: tools/blender/icons.py (hrncir, kovar, tesar, uhlir).
+Zdroj tvarů lukaře: vlastní geometrie, terč podle training_ground.py (vlastní, CC0); textury atlas.
 """
 import math
 import os
@@ -752,6 +758,136 @@ def build_tesar(mat, stages=False):
     return part, {}
 
 
+# ------------------------------------------------------------------ lukař
+
+# terč střelnice lukaře (archery.md – Rozhodnutí 16): o tolik před dílnou (−y) a stranou (+x); u
+# nadzemní dílny v osách přístřešku (RANGE_TARGET / SHED_RANGE_TARGET v workshop-layout.ts, kde
+# jsou souřadnice scény: x se oproti Blenderu převrací, z = −y)
+LUKAR_TARGET = (4.5, -12.0)
+LUKAR_SHED_TARGET = (-8.8, 1.0)
+
+
+def straw_target(b, c, tilt_deg=12.0):
+    """Terč z otočeného slaměného věnce (podle `target()` z training_ground.py): kotouč ⌀ 1,04 m
+    nakloněný dozadu, okrový kruh a tmavý střed na přední straně (čelem k +y – ke střelcům),
+    opřený o trojnožku z kůlů. c = střed paty (x, y)."""
+    t = math.radians(tilt_deg)
+    n = Vector((0, math.cos(t), math.sin(t)))  # ven z přední strany
+    u = Vector((1, 0, 0))
+    v = Vector((0, -math.sin(t), math.cos(t)))  # po ploše kotouče nahoru
+    centre = Vector((c[0], c[1], 1.05))
+    seg = 16
+
+    def ring(r, h):
+        return [centre + n * h + (u * math.cos(2 * math.pi * k / seg) + v * math.sin(2 * math.pi * k / seg)) * r for k in range(seg)]
+
+    front, back = ring(0.52, 0.13), ring(0.52, -0.13)
+    pts_uv = lambda pts, r: [((p - centre).dot(u) / r * 0.5 + 0.5, (p - centre).dot(v) / r * 0.5 + 0.5) for p in pts]
+    b.poly(back, "thatch", out=-n, uvm=pts_uv(back, 0.52))
+    b.poly(front, "thatch", out=n, uvm=pts_uv(front, 0.52))
+    for k in range(seg):
+        k1 = (k + 1) % seg
+        mid = (front[k] + front[k1]) / 2 - centre
+        b.poly([front[k], front[k1], back[k1], back[k]], "thatch", out=mid, uvm=[(k * 0.3, 0.0), ((k + 1) * 0.3, 0.0), ((k + 1) * 0.3, 0.26), (k * 0.3, 0.26)])
+    # okrový prstenec a tmavý střed těsně nad čelem
+    outer, inner = ring(0.31, 0.135), ring(0.25, 0.135)
+    for k in range(seg):
+        k1 = (k + 1) % seg
+        b.poly([outer[k], outer[k1], inner[k1], inner[k]], "earth", out=n, uvm=[(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)])
+    dot = ring(0.09, 0.14)
+    b.poly(dot, "dark", out=n, uvm=[(0.5, 0.5)] * seg)
+    # trojnožka: dvě přední nohy a zadní vzpěra
+    top = centre + Vector((0, -0.12, 0.3))
+    for end in ((c[0] - 0.5, c[1] + 0.15, 0.0), (c[0] + 0.5, c[1] + 0.15, 0.0), (c[0], c[1] - 0.75, 0.0)):
+        b.beam(top, end, 0.06)
+
+
+def bundle(b, base, lean, n, seed):
+    """Svazek šípů opřený o stěnu: n tenkých dříků z paty `base` (x, y), nahoře stažených k bodu
+    `lean` (x, y, z) a převázaných lýkem; na patách rozvěřené, peří (světlé plošky) dole."""
+    base = Vector((base[0], base[1], 0.03))
+    top = Vector(lean)
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        spread = 0.09 + 0.02 * seeded(seed + i)
+        foot = base + Vector((math.cos(a) * spread, math.sin(a) * spread, 0.0))
+        head = top + Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0.0))
+        b.beam(foot, head, 0.024, mat="beam")
+        # hrot (železný) nahoře
+        b.beam(head, head + (head - foot).normalized() * 0.07, 0.03, mat="iron")
+    mid = base.lerp(top, 0.55)
+    b.beam(mid + Vector((-0.07, 0, 0)), mid + Vector((0.07, 0, 0)), 0.05, mat="firewood")
+    b.beam(mid + Vector((0, -0.07, 0)), mid + Vector((0, 0.07, 0)), 0.05, mat="firewood")
+
+
+def bow_on_trestle(b, x, y0, y1, z):
+    """Luk (dřevec ještě bez tětivy) ležící na kozlících: oblouk ze segmentů, podél y, prohnutý
+    vedle kozlíku (v x) – užší konce, silnější držadlo uprostřed."""
+    n = 10
+    pts = []
+    for i in range(n + 1):
+        s = i / n
+        pts.append(Vector((x + 0.13 * math.sin(math.pi * s), y0 + (y1 - y0) * s, z)))
+    for i in range(n):
+        s = (i + 0.5) / n
+        thick = 0.05 + 0.03 * math.sin(math.pi * s)
+        b.beam(pts[i], pts[i + 1], thick, mat="beam")
+    # tětiva sňatá, vedle dřevce přehozená smyčka přízí
+    b.beam(pts[0] + Vector((0, 0, 0.03)), pts[0] + Vector((0.18, 0.22, 0.03)), 0.012, mat="firewood")
+
+
+def build_lukar(mat, stages=False):
+    """Lukař (archery.md – Rozhodnutí 16, Martin 10. 12. 2026): polozemnice s přístřeškem jako
+    tesař, pod ním pracovní kozlíky („trestles“) s lukem a štípaným polenem („bow“), sušící se
+    polena na dvou podkladech pod pravým okapem („staves“), svazky šípů opřené o stěnu
+    („bundles“) a před dílnou za přístřeškem terč na trojnožce („target“)."""
+    part = Parts("lukar")
+    build_porch_house(part, stages)
+    bx = -0.85
+    b = part("trestles")
+    for y in (-3.3, -4.4):
+        trestle(b, bx, y)
+    b = part("bow")
+    bow_on_trestle(b, bx - 0.05, -2.9, -4.8, 0.78)
+    # štípané poleno vedle luku (dřevec před tvarováním)
+    log(b, (bx + 0.24, -2.8, 0.82), (bx + 0.24, -4.9, 0.82), 0.075, 11)
+    b = part("staves")
+    for y in (-2.75, -5.15):
+        b.beam((1.62, y, 0.06), (2.32, y, 0.06), 0.12)
+    for i, (x, z) in enumerate(((1.75, 0.2), (1.95, 0.2), (2.15, 0.2), (1.85, 0.34), (2.05, 0.34))):
+        log(b, (x, -2.5 - 0.06 * seeded(i), z), (x, -5.45 + 0.08 * seeded(i + 4), z), 0.065, 20 + i)
+    b = part("bundles")
+    for k, x in enumerate((-1.75, -1.35)):
+        bundle(b, (x, -2.4), (x, -2.2, 1.05), 12, 40 + 10 * k)
+    b = part("target")
+    straw_target(b, LUKAR_TARGET)
+    return part, {}
+
+
+def build_pristresek_lukar(mat, stages=False):
+    part = Parts("pristresek-lukar")
+    shed_frame(part, stages=stages)
+    bx = -1.9
+    b = part("trestles")
+    for y in (-0.7, 0.7):
+        trestle(b, bx, y)
+    b = part("bow")
+    bow_on_trestle(b, bx - 0.05, -1.3, 1.3, 0.78)
+    log(b, (bx + 0.24, -1.4, 0.82), (bx + 0.24, 1.4, 0.82), 0.075, 11)
+    b = part("staves")
+    for y in (-2.2, -1.4):
+        b.beam((-0.95, y, 0.06), (-0.25, y, 0.06), 0.12)
+    for i, (x, z) in enumerate(((-0.8, 0.2), (-0.6, 0.2), (-0.4, 0.2), (-0.7, 0.34), (-0.5, 0.34))):
+        log(b, (x, -2.6 - 0.06 * seeded(i), z), (x, -1.0 + 0.08 * seeded(i + 4), z), 0.065, 20 + i)
+    b = part("bundles")
+    for k, y in enumerate((1.9, 2.3)):
+        bundle(b, (-0.4, y), (-0.15, y, 1.05), 12, 40 + 10 * k)
+    b = part("target")
+    straw_target(b, LUKAR_SHED_TARGET)
+    return part, {}
+
+
+
 # ------------------------------------------------------------------ uhlíř a milíř
 
 
@@ -1365,7 +1501,7 @@ def preview(models, render_dir):
     earth_mat = D.textured_material("pit-earth", os.path.join(terrain, "mud.jpg"), (0.8, 0.62, 0.45))
     bpy.data.objects["ground"].hide_render = True
     os.makedirs(render_dir, exist_ok=True)
-    for obj, kind in ((models["hrncir"], "polozemnice"), (models["kovar"], "polozemnice"), (models["tesar"], "polozemnice"), (models["uhlir"], "zemnice")):
+    for obj, kind in ((models["hrncir"], "polozemnice"), (models["kovar"], "polozemnice"), (models["tesar"], "polozemnice"), (models["lukar"], "polozemnice"), (models["uhlir"], "zemnice")):
         extra = D.pit_ground(kind, grass_mat, earth_mat)
         objs = [obj]
         if obj.name == "uhlir":
@@ -1379,6 +1515,9 @@ def preview(models, render_dir):
             D.render(objs, os.path.join(render_dir, f"{obj.name}_game.png"), (0, -22, 19.5), (0, -1.5, 0.5), size=(1100, 760))
             D.render(objs, os.path.join(render_dir, f"{obj.name}_close.png"), (-4.5, -11.5, 4.2), (0.3, -4.2, 0.6), size=(1100, 760), lens=32)
             D.render(objs, os.path.join(render_dir, f"{obj.name}_side.png"), (12.5, -7.5, 5.0), (0, -2.0, 1.0), size=(1100, 760), lens=32)
+            if obj.name == "lukar":
+                # střelnice: pohled od střelců (před přístřeškem) na terč
+                D.render(objs, os.path.join(render_dir, "lukar_range.png"), (-1.5, -4.0, 2.4), (*LUKAR_TARGET, 0.9), size=(1100, 760), lens=32)
         for o in extra:
             bpy.data.objects.remove(o)
         models["milir"].location = (0, 0, 0)
@@ -1388,14 +1527,17 @@ BUILDERS = {
     "hrncir": build_hrncir,
     "kovar": build_kovar,
     "tesar": build_tesar,
+    "lukar": build_lukar,
     "uhlir": build_uhlir,
     "milir": build_milir,
     "pristresek-hrncir": build_pristresek_hrncir,
     "pristresek-kovar": build_pristresek_kovar,
     "pristresek-tesar": build_pristresek_tesar,
+    "pristresek-lukar": build_pristresek_lukar,
     "pristresek-uhlir": build_pristresek_uhlir,
     "milir-zemnice": build_milir_zemnice,
 }
+LUKAR = {"lukar", "pristresek-lukar"}  # díly staveniště lukaře jsou v samostatném construction-lukar.glb
 MOSS = {"uhlir", "milir", "milir-zemnice"}  # střecha / zem z atlasu s mechem (atlas-moss.jpg)
 
 
@@ -1406,17 +1548,18 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mat = material("craft-atlas", "atlas.jpg")
     moss = material("craft-atlas-moss", "atlas-moss.jpg")
-    plain, mossy = [], []
+    plain, mossy, bowyer = [], [], []
     for name, build in BUILDERS.items():
         m = moss if name in MOSS else mat
         parts, extras = build(m, stages=True)
-        (mossy if name in MOSS else plain).extend(staged(parts, extras, m))
+        (mossy if name in MOSS else bowyer if name in LUKAR else plain).extend(staged(parts, extras, m))
     site = Parts("site")
     site_stones(site)
     site_clay(site)
     plain += site.build(mat)
     export_parts(plain, os.path.join(OUT, "construction.glb"))
     export_parts(mossy, os.path.join(OUT, "construction-moss.glb"))
+    export_parts(bowyer, os.path.join(OUT, "construction-lukar.glb"))
 
     # hotové stavby (čistá scéna – jména objektů staveniště se neopakují)
     bpy.ops.wm.read_factory_settings(use_empty=True)

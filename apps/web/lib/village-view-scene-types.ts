@@ -695,6 +695,11 @@ export interface SceneCraftYard {
    * nevzniká.
    */
   boat?: { stage: 1 | 2 | 3 };
+  /**
+   * Lukař v den výcviku (archery.md – Lukař, bod 11; Rozhodnutí 16): střílí na terč před dílnou
+   * (`bowyerRange` ve workshop-layout.ts). Dvůr dílny kvůli tomu nevzniká (`hasCraftYard`).
+   */
+  training?: true;
 }
 
 /** Rudiště kováře ve scéně (crafts.md – Uhlí a ruda kováře). */

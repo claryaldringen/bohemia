@@ -90,12 +90,13 @@ type Workshop = NonNullable<VillageState['dwellings'][number]['workshop']>;
  * (production-chains.md – Kovář); uhlíř topí jen v milíři – ten je samostatná stavba (`sceneKilns`).
  */
 export function workshopSmokes(workshop: Workshop): boolean {
-  // tesař netopí – dílna nekouří (wagons.md); rýžovník taky ne, šperkař (výheň) a mincovna (pec)
+  // tesař netopí – dílna nekouří (wagons.md); lukař a rýžovník taky ne, šperkař (výheň) a mincovna (pec)
   // kouří při práci jako kovárna (plán 6)
   if (
     workshop.craft === 'carpenter' ||
     workshop.craft === 'burner' ||
-    workshop.craft === 'panner'
+    workshop.craft === 'panner' ||
+    workshop.craft === 'bowyer'
   ) {
     return false;
   }
@@ -182,6 +183,8 @@ export function craftYard(
       : {};
     return w.cart || w.boat ? { ...cart, ...boat } : null;
   }
+  // lukař v den výcviku střílí na terč (archery.md – Lukař, bod 11)
+  if (w.craft === 'bowyer') return w.activity === 'training' ? { training: true } : null;
   if (w.craft === 'potter') {
     const clay = yardStage(w.clayKg ?? 0, CRAFT_YARD_STEPS.clayKg);
     const treading = w.activity === 'producing' && clay > 0;

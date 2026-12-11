@@ -18,6 +18,7 @@ import {
   CRAFT_MODEL,
   MILIR_SHAPE_M,
   PORCH_FRONT_M,
+  bowyerRange,
   craftSpots,
   forestKilnAnchor,
   hasPorch,
@@ -46,7 +47,7 @@ describe('dílny ve scéně (crafts.md)', () => {
       panner: 'uhlir',
       jeweller: 'kovar',
       minter: 'kovar',
-      bowyer: 'tesar',
+      bowyer: 'lukar',
     });
     for (const model of Object.values(CRAFT_MODEL)) {
       expect(CONSTRUCTION_PHASES[model].length).toBeGreaterThan(0);
@@ -167,6 +168,48 @@ describe('dílna tesaře (wagons.md – Tesař)', () => {
       expect(Math.abs(lx)).toBeLessThan(2.3);
       expect(Math.hypot(spot.hx, spot.hz)).toBeCloseTo(1, 9);
     }
+  });
+});
+
+describe('dílna lukaře (archery.md – Rozhodnutí 16)', () => {
+  it('polozemnice s přístřeškem, fáze stavby, bez dýmu', () => {
+    expect(hasPorch('lukar')).toBe(true);
+    expect(CONSTRUCTION_PHASES.lukar.map((p) => p.id)).toContain('archery');
+    expect(modelVents('lukar', AT)).toEqual([]);
+    expect(workshopModelKeys('bowyer', 'polozemnice')).toEqual({ house: 'lukar', side: null });
+    expect(workshopModelKeys('bowyer', 'srub').side).toBe('pristresek-lukar');
+  });
+
+  it('lukař pracuje pod přístřeškem', () => {
+    const spots = modelSpots('lukar', AT);
+    expect(spots.length).toBeGreaterThanOrEqual(3);
+    for (const spot of spots) {
+      const lz = spot.z - AT.z;
+      expect(lz).toBeGreaterThan(2.1);
+      expect(lz).toBeLessThan(PORCH_FRONT_M + 0.4);
+      expect(Math.hypot(spot.hx, spot.hz)).toBeCloseTo(1, 9);
+    }
+  });
+
+  it('terč stojí před dílnou za přístřeškem a střelci míří na něj z několika metrů', () => {
+    for (const type of [undefined, 'vypleteny', 'srub'] as const) {
+      const r = bowyerRange(AT, PLAIN_FRAME, type);
+      expect(r.spots.length).toBeGreaterThanOrEqual(2);
+      for (const s of r.spots) {
+        const d = Math.hypot(r.target.x - s.x, r.target.z - s.z);
+        expect(d).toBeGreaterThan(3);
+        expect(d).toBeLessThan(9);
+        // čelem k terči
+        expect((s.hx * (r.target.x - s.x) + s.hz * (r.target.z - s.z)) / d).toBeCloseTo(1, 6);
+      }
+    }
+    // natočená dílna: střelnice se otočí s ní
+    const a = bowyerRange(AT);
+    const t = bowyerRange(TURNED);
+    expect(Math.hypot(t.target.x - TURNED.x, t.target.z - TURNED.z)).toBeCloseTo(
+      Math.hypot(a.target.x - AT.x, a.target.z - AT.z),
+      6,
+    );
   });
 });
 

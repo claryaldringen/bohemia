@@ -1601,3 +1601,37 @@ nemá.
 - **Testy:** `scene/__tests__/patrol-barrier.test.ts`, `lib/__tests__/journey-scene.test.ts`
   (bod hlídky vlastní i cizí), `application/__tests__/expedition-patrol.test.ts` a
   `journey-view.test.ts` (bod z registru, bez hlídání se registr nečte).
+
+## Dílna lukaře a lukař u terče (archery.md – Rozhodnutí 16; plán 2026-12-10-archery – Úloha 14)
+
+- **Model** (`tools/blender/crafts.py` – `build_lukar`, `build_pristresek_lukar`, `public/models/crafts/lukar.glb`
+  a `pristresek-lukar.glb`, `CRAFT_MODEL.bowyer = 'lukar'`): polozemnice s přístřeškem jako tesař
+  (`build_porch_house`), pod ním dva kozlíky (`trestles`) s lukem ještě bez tětivy a štípaným polenem
+  (`bow`), sušící se polena pod pravým okapem (`staves`), svazky šípů opřené o stěnu (`bundles`)
+  a **terč** na trojnožce 12 m před dílnou (`target` – slaměný kotouč s okrovým kruhem, tvar podle
+  `training_ground.py`; `LUKAR_TARGET` v `crafts.py`). Nadzemní dílna (vypletený dům, srub) má totéž
+  v přístřešku a terč 5,6 m za ním (`LUKAR_SHED_TARGET`). Dílna nekouří (`workshopSmokes`).
+- **Staveniště:** fáze `archery` (kozlíky, luk, polena) a `workshop` (svazky šípů, terč) po společných
+  fázích dílny s přístřeškem (`village-construction.ts`); díly jsou v **samostatném**
+  `construction-lukar.glb` (`CRAFT_SITE_FILES`) – lukař se dá přegenerovat bez celé sady řemesel.
+  Pro přegenerování jen lukaře stačí atlas řemesel (`craft_atlas.py`); bez textur 0 A.D. jde rozložení
+  atlasu (`atlas.json`) obnovit ze zástupných vstupů a skutečný `atlas.jpg` vzít z vloženého obrázku
+  v `tesar.glb` – tesař se tak přegeneruje bajt po bajtu stejný.
+- **Střelnice** (`bowyerRange` ve `workshop-layout.ts`): bod terče a dvě místa střelců 5–6 m od něj
+  čelem k terči (`RANGE_TARGET` a `RANGE_SHOOTERS` polozemnice, `SHED_RANGE_TARGET` a `SHED_RANGE_SHOOTERS` nadzemní dílna; souřadnice scény – x se oproti
+  Blenderu převrací, z = −y). Terč je součástí modelu, ve scéně se nekreslí zvlášť.
+- **Lukař u terče:** `SceneCraftYard.training` (`craftYard` ve `village-view-crafts.ts`: dílna s
+  `activity === 'training'` – archery.md, bod 11). `craftsmen` (`villager-plan-crafts.ts`) pak postaví
+  lukaře a jeho syny na místa střelnice a střídá jim `bow-draw` (míření 2,2 s) a `bow-release` do
+  `BOWYER_SHOT.periodS` 3,2 s, posun podle střelce. Jindy pracují pod přístřeškem (`PORCH_SPOTS.lukar`,
+  `SHED_SPOTS.lukar`). **Šíp k terči se nekreslí** (jako u výcviku vojvody) – let šípu `battle-fx` je jen
+  v boji; ležící a zabodnuté šípy jsou samostatná pozdější úloha (archery.md – Pravidla 5.6).
+- **Boj:** `SceneFighter.quiver` (jen vlastní strana – `WarSceneFighter.quiver`): střelec s prázdným
+  toulcem nemíří (`fighterClip` nedá `bow-draw`, ani když luk má); cizí toulec scéna nezná, míří. Střelec
+  pod mezí míří (`bow-draw`), ale `strikesOf` šíp nevypustí – rána je dána až taktem jádra
+  (`cooldown`); poslední šíp z toulce ještě letí (toulec je po výstřelu 0).
+- **Ikony:** `icons.py lukar-model,lukar-model-vypleteny,lukar-model-srub` (základ bez odznaku, terč mimo
+  záběr), pak `gold_badges.py` dodá odznak luku → `build/lukar*.png`.
+- **Testy:** `workshop-layout.test.ts` (model, místa, střelnice), `craft-construction.test.ts`,
+  `village-construction.test.ts` (přístřešek), `villager-plan.test.ts` (lukař u terče), `army.test.ts`
+  a `battle-fx.test.ts` (toulec, pod mezí).

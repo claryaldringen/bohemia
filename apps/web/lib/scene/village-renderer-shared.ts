@@ -54,7 +54,11 @@ import {
 export const MODEL_BASE_URL = '/models/dwellings/';
 /** Modely a díly staveniště řemeslných dílen a milíře (tools/blender/crafts.py). */
 export const CRAFT_MODEL_BASE_URL = '/models/crafts/';
-export const CRAFT_SITE_FILES = ['construction.glb', 'construction-moss.glb'] as const;
+export const CRAFT_SITE_FILES = [
+  'construction.glb',
+  'construction-moss.glb',
+  'construction-lukar.glb',
+] as const;
 export const SMOKE_TEXTURE_URL = '/textures/particles/smoke.png';
 /** Obydlí, jejichž modely se načtou hned (`load`); ostatní až s prvním takovým obydlím ve vsi. */
 export const DWELLING_TYPES: readonly DwellingType[] = ['zemnice', 'polozemnice'];
@@ -84,6 +88,7 @@ export const CRAFT_MODEL_KEYS: readonly (WorkshopModel | ShedModel | 'milir' | '
     'hrncir',
     'kovar',
     'tesar',
+    'lukar',
     'uhlir',
     'milir',
     // zemnice uhlíře u milíře (workshops.md – Uhlíř, zemnice)
@@ -92,6 +97,7 @@ export const CRAFT_MODEL_KEYS: readonly (WorkshopModel | ShedModel | 'milir' | '
     'pristresek-hrncir',
     'pristresek-kovar',
     'pristresek-tesar',
+    'pristresek-lukar',
     'pristresek-uhlir',
   ];
 /** Přístřešek hrnčíře a kováře sahá o tolik dál před obydlí (m) – ušlapaná tráva i před ním. */

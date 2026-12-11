@@ -32,8 +32,8 @@ export const CRAFT_MODEL: Readonly<Record<Craft, WorkshopModel>> = {
   panner: 'uhlir',
   jeweller: 'kovar',
   minter: 'kovar',
-  // archery.md – Lukař: vlastní model dílny přibude v plánu luku – Úloha 14, zatím jako tesař
-  bowyer: 'tesar',
+  // archery.md – Lukař (Rozhodnutí 16): polozemnice s přístřeškem, kozlík, polena a terč
+  bowyer: 'lukar',
 };
 
 /** Model přístřešku nadzemní dílny (workshops.md – Ve scéně): „pristresek-<model dílny>“. */
@@ -84,7 +84,7 @@ export function shedToWorld(
 }
 
 /** Dílny na polozemnici s přístřeškem před domem (crafts.py – build_porch_house). */
-export const PORCH_WORKSHOPS: readonly WorkshopModel[] = ['hrncir', 'kovar', 'tesar'];
+export const PORCH_WORKSHOPS: readonly WorkshopModel[] = ['hrncir', 'kovar', 'tesar', 'lukar'];
 
 /** Má model (druh stavby) přístřešek před domem? Ušlapaná tráva sahá i pod něj. */
 export function hasPorch(kind: string): boolean {
@@ -221,6 +221,7 @@ const PORCH_FIRE_X: Record<Exclude<WorkshopModel, 'uhlir'>, number | null> = {
   hrncir: -0.72,
   kovar: -0.85,
   tesar: null,
+  lukar: null,
 };
 
 /**
@@ -231,6 +232,7 @@ const SHED_FIRE: Record<WorkshopModel, readonly [number, number] | null> = {
   hrncir: [1.25, -1.75],
   kovar: [1.0, 0.3],
   tesar: null,
+  lukar: null,
   uhlir: null,
 };
 
@@ -281,7 +283,7 @@ export interface CraftSpot {
   hx: number;
   hz: number;
   /** `seed` – kovář sype rudu a uhlí z koše do redukční pece (craft-yard-layout.ts). */
-  clip: 'build' | 'weed' | 'idle' | 'seed' | 'wheel';
+  clip: 'build' | 'weed' | 'idle' | 'seed' | 'wheel' | 'bow-draw';
 }
 
 /**
@@ -309,6 +311,14 @@ const PORCH_SPOTS: Record<
     [-0.55, 5.1, 0, -1, 'weed'], // u rozdělaného kola na špalcích (−0,55; 4,25)
     [1.5, 5.9, 0, -1, 'build'], // u špalku se sekerou (1,5; 5,25)
     [-1.3, 3.4, -1, 0, 'idle'], // u zásoby trámů pod okapem
+  ],
+  // lukař (archery.md – Rozhodnutí 16): u kozlíků s lukem a polenem (0,85; 3,3 a 4,4), u svazků
+  // šípů opřených o stěnu (1,55; 2,4) a u sušících se polen pod pravým okapem
+  lukar: [
+    [0.25, 3.3, 1, 0, 'build'], // u kozlíku s tvarovaným lukem
+    [0.25, 4.5, 1, 0, 'build'], // u druhého kozlíku se štípaným polenem
+    [1.6, 3.2, 0, -1, 'idle'], // u svazků šípů
+    [-1.3, 4.2, -1, 0, 'idle'], // u sušících se polen
   ],
 };
 
@@ -354,6 +364,12 @@ const SHED_SPOTS: Record<
     [2.0, -2.2, -1, 0, 'weed'], // u rozdělaného kola
     [2.3, 1.2, 0, 1, 'build'], // u špalku se sekerou
     [1.2, -0.2, -1, 0, 'idle'], // u zásoby trámů
+  ],
+  lukar: [
+    [2.6, 0.7, -1, 0, 'build'], // u kozlíku s lukem
+    [2.6, -0.7, -1, 0, 'build'], // u druhého kozlíku
+    [1.4, -2.0, -1, 0, 'idle'], // u svazků šípů
+    [1.2, 2.0, -1, 0, 'idle'], // u sušících se polen
   ],
   uhlir: [
     [1.95, -1.8, -1, 0, 'build'], // u hromady dřeva
@@ -402,4 +418,50 @@ export function modelSpots(
     const [x, z] = shapedToWorld(position, frame, lx, lz);
     return { x, z, hx: dx * c + dz * s, hz: -dx * s + dz * c, clip };
   });
+}
+
+/**
+ * Střelnice lukaře (archery.md – Rozhodnutí 16, Ve scéně): terč stojí před dílnou za přístřeškem
+ * (díl `target` modelu `lukar` v crafts.py – model dílny v osách polozemnice, u nadzemní dílny
+ * v osách přístřešku) a střelci stojí o 5–6 m blíž čelem k němu. Souřadnice [lx, lz] jako
+ * `PORCH_SPOTS` (lz k vchodu), u nadzemní dílny [dx od stěny, dz podél ní].
+ */
+const RANGE_TARGET = [-4.5, 12.0] as const;
+const RANGE_SHOOTERS: readonly (readonly [number, number])[] = [
+  [-4.5, 6.6],
+  [-3.4, 6.9],
+];
+const SHED_RANGE_TARGET = [8.8, -1.0] as const;
+const SHED_RANGE_SHOOTERS: readonly (readonly [number, number])[] = [
+  [3.6, -1.0],
+  [3.9, 0.2],
+];
+
+/** Střelnice lukaře ve světě: bod terče a místa střelců (čelem k terči, klip se volí za běhu). */
+export function bowyerRange(
+  position: Position,
+  frame: ShapeFrame = PLAIN_FRAME,
+  type?: DwellingType,
+): { target: { x: number; z: number }; spots: CraftSpot[] } {
+  const house = type !== undefined && isHouseType(type);
+  const [tx, tz] = house ? SHED_RANGE_TARGET : RANGE_TARGET;
+  const toWorld = (lx: number, lz: number): { x: number; z: number } => {
+    const [x, z] = house
+      ? shedToWorld(position, frame, type, lx, lz)
+      : shapedToWorld(position, frame, lx, lz);
+    return { x, z };
+  };
+  const target = toWorld(tx, tz);
+  const spots = (house ? SHED_RANGE_SHOOTERS : RANGE_SHOOTERS).map(([lx, lz]) => {
+    const at = toWorld(lx, lz);
+    const d = Math.hypot(target.x - at.x, target.z - at.z) || 1;
+    return {
+      x: at.x,
+      z: at.z,
+      hx: (target.x - at.x) / d,
+      hz: (target.z - at.z) / d,
+      clip: 'bow-draw' as const,
+    };
+  });
+  return { target, spots };
 }

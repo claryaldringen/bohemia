@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { THROW_TICKS, MELEE_TICKS, BOW_TICKS, type SceneBattle, type SceneFighter } from '../army';
+import {
+  THROW_TICKS,
+  MELEE_TICKS,
+  BOW_TICKS,
+  fighterClip,
+  type SceneBattle,
+  type SceneFighter,
+} from '../army';
 import { WAR } from '@bohemia/game';
 import {
   ARROW_M_S,
@@ -148,6 +155,27 @@ describe('jezdec z luku nestřílí', () => {
     const prev = snap(4, [rider, target]);
     const cur = snap(5, [{ ...rider, cooldown: BOW_TICKS }, target]);
     expect(strikesOf(prev, cur, 0).shots).toEqual([]);
+  });
+});
+
+describe('střelec pod mezí míří, ale šíp neletí', () => {
+  it('cooldown zůstává nulový (jádro nevystřelí) – let nevznikne, klip je míření', () => {
+    const archer = man('a:1', { side: 'attack', bow: true, pos: { x: 0, z: -40 }, aim: 'd:1' });
+    const target = man('d:1', { pos: { x: 0, z: 0 } });
+    const prev = snap(4, [archer, target]);
+    const cur = snap(5, [archer, target]);
+    expect(strikesOf(prev, cur, 0).shots).toEqual([]);
+    expect(fighterClip({ ...archer, quiver: 5 }, target, 0)).toBe('bow-draw');
+  });
+
+  it('poslední šíp z toulce ještě letí (toulec je po výstřelu prázdný)', () => {
+    const archer = man('a:1', { side: 'attack', bow: true, pos: { x: 0, z: -40 }, aim: 'd:1' });
+    const target = man('d:1', { pos: { x: 0, z: 0 } });
+    const prev = snap(4, [{ ...archer, quiver: 1 }, target]);
+    const cur = snap(5, [{ ...archer, quiver: 0, cooldown: BOW_TICKS }, target]);
+    expect(strikesOf(prev, cur, 0).shots).toHaveLength(1);
+    // prázdný toulec už nemíří
+    expect(fighterClip({ ...archer, quiver: 0 }, target, 0)).not.toBe('bow-draw');
   });
 });
 

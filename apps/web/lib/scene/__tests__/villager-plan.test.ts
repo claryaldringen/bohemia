@@ -4,7 +4,7 @@ import { chickenBox } from '../livestock-placement';
 import { localToWorld, sceneFrame } from '../village-layout';
 import { worldToLocal } from '../dwelling-pit';
 import { POLE_SPACING_M, campEntrance } from '../burner-camp-layout';
-import { MILIR_SHAPE_M, craftSpots, milirPlace } from '../workshop-layout';
+import { MILIR_SHAPE_M, bowyerRange, craftSpots, milirPlace } from '../workshop-layout';
 import { CLAY_PIT, bloomeryTop, smeltSpots, treadingLine } from '../craft-yard-layout';
 import {
   createVillagerPose,
@@ -1293,6 +1293,48 @@ describe('kovárna a hrnčíř – tavba, měchař, překování, šlapání hl�
     const pose = at(smith!, 5);
     expect(near(pose, anvil.x, anvil.z)).toBeLessThan(0.3);
     expect(pose.clip).toBe('build');
+  });
+
+  it('lukař v den výcviku střílí na terč – střídá míření a výstřel; jindy pracuje pod přístřeškem', () => {
+    const BOWYER = { x: 55, z: -34, rotation: 0.4 };
+    const bowyerVillage = (yard: SceneCraftYard): SceneVillage => {
+      const base = village([crafting(41, 1)]);
+      return {
+        ...base,
+        dwellings: [
+          ...base.dwellings,
+          {
+            ...house(41, BOWYER.x, BOWYER.z, BOWYER.rotation, true, 'polozemnice'),
+            craft: 'bowyer' as const,
+            yard,
+          },
+        ],
+      };
+    };
+    const find = (v: SceneVillage): PlannedVillager | undefined =>
+      planVillagers(v, GROUND, { seed: 3, herds: 0 }).find((p) =>
+        p.key.startsWith('craft:dwelling-41:'),
+      );
+    const range = bowyerRange(BOWYER);
+    const shooter = find(bowyerVillage({ training: true }));
+    expect(shooter).toBeDefined();
+    const clips = new Set<string>();
+    for (let t = 0; t < 12; t += 0.4) {
+      const pose = at(shooter!, t);
+      clips.add(pose.clip);
+      // stojí na střelnici a hledí k terči
+      const d = Math.hypot(range.target.x - pose.x, range.target.z - pose.z);
+      expect(d).toBeLessThan(10);
+      expect(
+        (pose.headingX * (range.target.x - pose.x) + pose.headingZ * (range.target.z - pose.z)) / d,
+      ).toBeGreaterThan(0.9);
+    }
+    expect(clips).toEqual(new Set(['bow-draw', 'bow-release']));
+    // bez výcviku pracuje pod přístřeškem
+    const worker = find(bowyerVillage({}));
+    const spot = craftSpots('bowyer', BOWYER)[0]!;
+    expect(Math.hypot(at(worker!, 5).x - spot.x, at(worker!, 5).z - spot.z)).toBeLessThan(0.3);
+    expect(at(worker!, 5).clip).not.toBe('bow-draw');
   });
 
   it('šperkař a mincíř při výrobě kují jako kovář – role výhně, ne obecná práce dílny', () => {

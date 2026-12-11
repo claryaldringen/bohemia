@@ -9,7 +9,8 @@ log-house.md, bez jámy), vypleteny (vypletený dům od roku 750 – log-house.m
 trade.md), pole, hrbitov, hrbitov-kriz (křesťanský hřbitov s kříži – cemetery.md, Po křtu rodu),
 hrncir-vypleteny, hrncir-srub, kovar-vypleteny, … (nadzemní dílny – dům a vedle přístřešek z
 `apps/web/public/models/crafts/pristresek-*.glb`; vypleteny a srub × hrncir, kovar, tesar, uhlir),
-hrncir, kovar, tesar, uhlir (řemeslné dílny z `apps/web/public/models/crafts/`, tesař pod
+lukar-model, lukar-model-vypleteny, lukar-model-srub (dílna lukaře bez odznaku – `gold_badges.py` z ní dělá
+`lukar*`), hrncir, kovar, tesar, uhlir (řemeslné dílny z `apps/web/public/models/crafts/`, tesař pod
 přístřeškem s kozlíky a koly – wagons.md, uhlíř s milířem), sad
 (jabloňový sad), vinice (řady keřů révy na kůlech s hrozny – wine.md), modla, svatyne (posvátná místa z `apps/web/public/models/sacred/`), dub
 (posvátný dub s obětinami), sous (posvátná souš – uschlý dub z `apps/web/public/models/decor/`
@@ -383,7 +384,8 @@ def icon_craft(name):
     else:
         # přední polovina dílny s přístřeškem, pohled skoro zepředu pod střechu
         front = [o.matrix_world @ v.co for o in objs for v in o.data.vertices]
-        front = [p for p in front if p.y < -0.5 and p.z > -0.1]
+        # terč lukaře stojí 12 m před dílnou – do záběru ikony se nevejde, rámuje se jen dílna
+        front = [p for p in front if -8.0 < p.y < -0.5 and p.z > -0.1]
         camera(front, az=14, el=29, margin=1.04, shift=(0, -0.04))
 
 
@@ -401,6 +403,9 @@ def icon_workshop(craft, house):
     ground(12.5, mat("g", tex=f"{TEX}/grass-dirt.jpg", scale=0.22, tint=(0.8, 0.74, 0.6)), z=0.0, fade=0.6)
     sun(az=-75, el=32, strength=5.0)
     pts = [Vector((p.x, p.y, max(p.z, 0.0))) for p in world_points(objs)]
+    if craft == "lukar":
+        # terč je dál za přístřeškem – mimo záběr; rámuje se podle skutečných vrcholů, ne obalu
+        pts = [Vector((q.x, q.y, max(q.z, 0.0))) for o in objs if o.type == "MESH" for q in (o.matrix_world @ v.co for v in o.data.vertices) if q.x > -axis - 4.0]
     camera(pts + [Vector((0, 0, -0.2))], az=-62, el=14, margin=1.02, shift=(0, -0.02))
 
 
@@ -3010,7 +3015,10 @@ BUILD = {
     "kovar": lambda: icon_craft("kovar"),
     "tesar": lambda: icon_craft("tesar"),
     "uhlir": lambda: icon_craft("uhlir"),
+    # lukař: základ ikony bez odznaku (gold_badges.py k němu přidá luk) – `lukar-model*.png`
+    "lukar-model": lambda: icon_craft("lukar"),
     **{f"{craft}-{house}": (lambda c=craft, h=house: icon_workshop(c, h)) for craft in ("hrncir", "kovar", "tesar", "uhlir") for house in ("vypleteny", "srub")},
+    **{f"lukar-model-{house}": (lambda h=house: icon_workshop("lukar", h)) for house in ("vypleteny", "srub")},
     "sad": icon_sad,
     "vinice": icon_vinice,
     "modla": icon_modla,
