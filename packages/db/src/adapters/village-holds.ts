@@ -2,61 +2,40 @@ import { sql } from 'drizzle-orm';
 import { holdDay, type VillageHolds } from '@bohemia/game';
 import type { Database } from '../client';
 
-// Bariéra ves × tažení a výjezd (plán 2026-11-03 – rozhodnutí 13, Úloha 6.7; docs/code/war.md – Bariéra
-// dopočtu): které vsi drží tažení a do kterého dne. Čte jen skupiny kontrolního bodu
+// Bariéra ves × výprava (plán 2026-11-03 – rozhodnutí 13, Úloha 6.7; docs/code/war.md – Bariéra
+// dopočtu): které vsi drží výpravy a do kterého dne. Čte jen skupiny kontrolního bodu
 // (`state->'groups'`), varování (`state->'alarm'` – plán 2026-11-09, Úloha 3), domovskou ves
-// běžícího výjezdu (`state->'home'` – závěrečná recenze výjezdu, Important 3), cílové vsi nájezdů
-// skupin (`state->'raids'` – plán 2026-12-06-groups, Úloha B4) a události v `outbox`
-// aktivních tažení. Aktivní tažení najde index `campaign_status_idx`, body s nedoručenými
-// událostmi (`outbox IS NOT NULL`) částečný index `campaign_checkpoint_outbox_idx` (migrace 0044) –
-// žádná větev tak nečte body skončených tažení. Výjezdy vojvody jdou stejnou cestou (`journey_status_idx`,
-// `journey_checkpoint_outbox_idx`, migrace 0045) – drží skupinou, varováním vsí před skupinou
-// (Úloha B5 plánu 2026-12-06-groups), domovskou vsí (vsi podle id jako varování – `alarmed`)
-// a událostmi.
+// běžící výpravy (`state->'home'`, `state->'homes'`), cílové vsi nájezdů skupin (`state->'raids'` –
+// plán 2026-12-06-groups, Úloha B4) a události v `outbox`. Aktivní výpravy najde index
+// `journey_status_idx`, body s nedoručenými událostmi (`outbox IS NOT NULL`) částečný index
+// `journey_checkpoint_outbox_idx` (migrace 0045) – žádná větev nečte body skončených výprav.
+// Dřív tu byly i tažení (tabulky `campaign*`, smazané v plánu 2026-12-06-groups, Úloha B12).
 // Mez z bodu (`throughDay` – den bez hodin) počítá `holdDay` (herní jádro).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_SQL = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
 /**
- * Tažení, která ještě něco drží (aktivní, nebo s nedoručenými událostmi), políčka jejich skupin
+ * Výpravy, které ještě něco drží (aktivní, nebo s nedoručenými událostmi), políčka jejich skupin
  * a běžících poslů (`cells` – drží vsi na políčku a políčko od něj), vsi, které drží varováním
  * (`alarmed` – vsi ve varování, kandidáti hradišť, hradiště skupin uprchlíků a domovská ves
- * běžícího výjezdu, bez ohledu na vzdálenost; id mimo uuid se zahodí) a dny jejich nedoručených
- * událostí do vsí – JSON bodu se
- * rozbalí jednou na tažení.
+ * běžící výpravy, bez ohledu na vzdálenost; id mimo uuid se zahodí) a dny jejich nedoručených
+ * událostí do vsí – JSON bodu se rozbalí jednou na výpravu.
  *
- * Obě podmínky jako sjednocení id, ne `OR` přes spojení tabulek: s `OR` plánovač spojil všechna
- * tažení se všemi body a filtroval až potom (20 tis. skončených tažení: medián 7,7 ms na dotaz,
- * takhle 2,9 ms, s částečným indexem bodů s `outbox` 0,4 ms – měřeno 13. 11. 2026). Bod má právě
- * jedno tažení (primární klíč = cizí klíč), vybrané body jsou tytéž.
+ * Obě podmínky jsou sjednocení id, ne `OR` přes spojení tabulek: s `OR` plánovač spojil všechny
+ * výpravy se všemi body a filtroval až potom (měřeno 13. 11. 2026 na tažení: 7,7 ms na dotaz proti
+ * 2,9 ms, s částečným indexem bodů s `outbox` 0,4 ms). Bod má právě jednu výpravu (primární klíč
+ * = cizí klíč), vybrané body jsou tytéž.
  */
 const LIVE = sql`
   live AS MATERIALIZED (
-    SELECT cp.campaign_id, cp.state->'groups' AS groups, cp.state->'alarm' AS alarm,
-           '[]'::jsonb AS homes,
-           coalesce((cp.state->>'throughDay')::int, (cp.state->>'day')::int - 1) AS through,
-           coalesce(cp.outbox->'villageEvents', '[]'::jsonb) AS events
-    FROM campaign_checkpoint cp
-    WHERE cp.campaign_id IN (
-      SELECT id FROM campaign WHERE status = 'active'
-      UNION
-      SELECT campaign_id FROM campaign_checkpoint WHERE outbox IS NOT NULL
-    )
-    UNION ALL
-    -- výjezdy vojvody (plán 2026-11-13 – Úloha 3): stejný tvar bodu i s varováním vsí před
-    -- skupinami (alarm – plán 2026-12-06-groups, Úloha B5); id výjezdu
-    -- se s id tažení nepotkají (uuid), sloupec se jmenuje podle tažení. Domovskou ves běžícího
-    -- výjezdu (homes) výjezd čte každý den (homeDay) – drží ji jako ves u skupiny; stejně cílové
-    -- vsi nájezdů skupin (raids – plán 2026-12-06-groups, Úloha B4), i když skupina stojí dál;
-    -- další domovské vsi lidí z víc vsí (homes – Úloha B9) taky
-    SELECT jp.journey_id, jp.state->'groups', coalesce(jp.state->'alarm', '{}'::jsonb),
+    SELECT jp.journey_id, jp.state->'groups' AS groups, coalesce(jp.state->'alarm', '{}'::jsonb) AS alarm,
            CASE WHEN jp.state->>'phase' = 'done' THEN '[]'::jsonb
                 ELSE jsonb_build_array(jp.state->'home'->'villageId')
                      || jsonb_path_query_array(jp.state, '$.homes.*.villageId')
-                     || jsonb_path_query_array(jp.state, '$.raids[*].target.villageId') END,
-           coalesce((jp.state->>'throughDay')::int, (jp.state->>'day')::int - 1),
-           coalesce(jp.outbox->'villageEvents', '[]'::jsonb)
+                     || jsonb_path_query_array(jp.state, '$.raids[*].target.villageId') END AS homes,
+           coalesce((jp.state->>'throughDay')::int, (jp.state->>'day')::int - 1) AS through,
+           coalesce(jp.outbox->'villageEvents', '[]'::jsonb) AS events
     FROM journey_checkpoint jp
     WHERE jp.journey_id IN (
       SELECT id FROM journey WHERE status = 'active'
@@ -65,7 +44,7 @@ const LIVE = sql`
     )
   ),
   cells AS MATERIALIZED (
-    SELECT DISTINCT live.campaign_id, (g->'cell'->>'x')::int AS x, (g->'cell'->>'y')::int AS y
+    SELECT DISTINCT live.journey_id, (g->'cell'->>'x')::int AS x, (g->'cell'->>'y')::int AS y
     FROM live CROSS JOIN LATERAL jsonb_array_elements(
       coalesce(live.groups, '[]'::jsonb)
       || coalesce(
@@ -75,7 +54,7 @@ const LIVE = sql`
     ) g
   ),
   alarmed AS MATERIALIZED (
-    SELECT DISTINCT live.campaign_id,
+    SELECT DISTINCT live.journey_id,
            CASE WHEN a.id ~* ${UUID_SQL} THEN a.id::uuid END AS village_id
     FROM live CROSS JOIN LATERAL jsonb_array_elements_text(
       jsonb_path_query_array(live.alarm, '$.villages[*].villageId')
@@ -86,7 +65,7 @@ const LIVE = sql`
     WHERE a.id ~* ${UUID_SQL}
   ),
   outbox AS MATERIALIZED (
-    SELECT live.campaign_id, e->>'villageId' AS village_id, (e->>'day')::int AS day
+    SELECT live.journey_id, e->>'villageId' AS village_id, (e->>'day')::int AS day
     FROM live CROSS JOIN LATERAL jsonb_array_elements(live.events) e
   )`;
 
@@ -106,15 +85,15 @@ export function createVillageHolds(db: Database): VillageHolds {
         SELECT v.id AS "villageId",
                CASE WHEN EXISTS (
                  SELECT 1 FROM cells
-                 WHERE cells.campaign_id = live.campaign_id
+                 WHERE cells.journey_id = live.journey_id
                    AND abs(cells.x - s.grid_x) <= 1 AND abs(cells.y - s.grid_y) <= 1
                ) OR EXISTS (
                  SELECT 1 FROM alarmed
-                 WHERE alarmed.campaign_id = live.campaign_id AND alarmed.village_id = v.id
+                 WHERE alarmed.journey_id = live.journey_id AND alarmed.village_id = v.id
                ) THEN live.through END AS through,
                coalesce((
                  SELECT array_agg(o.day) FROM outbox o
-                 WHERE o.campaign_id = live.campaign_id AND o.village_id = v.id::text
+                 WHERE o.journey_id = live.journey_id AND o.village_id = v.id::text
                ), '{}') AS "outboxDays"
         FROM live
         JOIN village v ON v.id = ANY(${`{${ids.join(',')}}`}::uuid[])
@@ -131,7 +110,7 @@ export function createVillageHolds(db: Database): VillageHolds {
 }
 
 /**
- * Vsi, které tažení drží (skupina nebo běžící posel na mapě vsi nebo políčko od ní, varování) –
+ * Vsi, které výprava drží (skupina nebo běžící posel na mapě vsi nebo políčko od ní, varování) –
  * přednost ve workeru; fronta (`world-queue.ts`) bere za „na mezi“ jen tyto vsi.
  */
 export async function villagesNearCampaigns(db: Database): Promise<string[]> {

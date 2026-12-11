@@ -1149,7 +1149,7 @@ a rozpětí výšek suchých políček (voda se nepočítá). Meze jsou `WORLD_D
   od 63,5 %, `groves` od 59,5 %, jinak `open` (louky); výšky `mountains` od 25,5 m, `hills` od
   21 m, jinak `flat`. Rozdělení: louky 19,6 %, háje 51,6 %, les 28,7 %; rovina 22,5 %, kopce
   51,7 %, hory 25,8 % (každá třída ≥ 10 %). Prémiové krajiny výšky přesahují.
-- **Kdo ráz zapisuje:** (1) tažení a výjezdy – `gistsOfKnown` (`step-campaigns.ts`) vezme krajinu
+- **Kdo ráz zapisuje:** (1) tažení a výjezdy – `gistsOfKnown` (`step-shared.ts`) vezme krajinu
   z `CampaignCells.mapOf` (mapa, kterou bod načetl a mezipaměť krajin drží; nic se negeneruje
   navíc), ráz jde ve schránce bodu (`CampaignOutbox.knowledge[].gist`) a `deliverOutbox` ho vloží
   do zprávy `travel` (`recordTravelReports`, parametr `gists`). Bez úložiště zpráv se krajina ani
@@ -1162,7 +1162,7 @@ a rozpětí výšek suchých políček (voda se nepočítá). Meze jsou `WORLD_D
 - **Čas:** první otevření popisu s 8 novými sousedy ≈ 8 × 70–105 ms generování krajiny (stroj pod
   zátěží) ≈ 0,6–0,9 s, tedy pod 1 s.
 - Testy: `domain/world/description/__tests__/gist.test.ts`, `application/__tests__/world-description.test.ts`
-  (ráz jednou, druhé otevření nic nezjišťuje), `step-campaigns.test.ts` (ráz ve zprávě z tažení).
+  (ráz jednou, druhé otevření nic nezjišťuje), step-campaigns.test.ts (ráz ve zprávě z tažení).
 
 ### Mapa světa (vývojový mód)
 

@@ -1,9 +1,9 @@
 import type { CampaignOutbox, JourneyIntent, JourneyState } from '../../domain/war';
 import type { GridCell } from '../../domain/village/people/world-grid';
-import type { CheckpointSave } from '../campaigns';
+import type { CheckpointSave } from '../journeys';
 import type { JourneyCheckpoint, JourneyRepository } from '../journeys';
 
-/** Verze bodu v paměti = obsah řádku (jako `InMemoryCampaigns`). */
+/** Verze bodu v paměti = obsah řádku (jako dřív u tažení). */
 function versionOf(row: { tick: number; state: string; outbox: string | null }): string {
   return JSON.stringify([row.tick, row.state, row.outbox]);
 }

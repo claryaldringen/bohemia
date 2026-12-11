@@ -15,7 +15,6 @@ import {
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { journeyHome } from '../expedition';
 import { stepStewardGuards, type StewardGuardsDeps } from '../steward-guards';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -88,7 +87,6 @@ async function setup(
     houses,
     villages,
     settlements,
-    campaigns: new InMemoryCampaigns(),
     journeys,
     cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
     world: OFFICIAL_WORLD,

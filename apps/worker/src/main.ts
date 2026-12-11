@@ -5,9 +5,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   createAlarmOwners,
-  createCampaignConversions,
   createCampaignLock,
-  createCampaignRepository,
   createDatabase,
   createLockPool,
   createPresenceRepository,
@@ -21,7 +19,6 @@ import {
   journeyCaravanHolds,
   newCampaignMemory,
   cellsInNeed,
-  convertCampaigns,
   loadVillage,
   reinforcementOrigins,
   runWorldTasks,
@@ -29,7 +26,6 @@ import {
   type ChristianityMemory,
   type JourneyState,
   type VillageRecord,
-  stepCampaigns,
   stepJourneys,
   villageWatchers,
 } from '@bohemia/game';
@@ -48,11 +44,11 @@ import {
 } from '@bohemia/server';
 import { readConfig, redactedUrl } from './config';
 import { createLogger } from './log';
-import { runCampaignLoop, type CampaignLoopDeps } from './campaign-loop';
+import { runJourneyLoop, type JourneyLoopDeps } from './journey-loop';
 import { abortableSleep, runLoop, type LoopDeps } from './loop';
 import { signalHandler } from './signals';
 
-/** Spojení v poolu zámků tažení – smyčka tažení počítá tažení po jednom. */
+/** Spojení v poolu zámků výprav – smyčka výprav počítá výpravy po jedné. */
 const CAMPAIGN_LOCK_POOL_SIZE = 2;
 
 /** Svět a databáze musí být stejné jako ve webu – proměnné z prostředí mají přednost. */
@@ -184,7 +180,6 @@ async function main(): Promise<void> {
   const stewardGuardDeps = {
     settlements: gameDeps.settlements,
     villages: gameDeps.villages,
-    campaigns: gameDeps.campaigns,
     journeys: gameDeps.journeys,
     houses: gameDeps.houses,
     cells: createCampaignCells({
@@ -265,7 +260,6 @@ async function main(): Promise<void> {
             villages: gameDeps.villages,
             houses: gameDeps.houses,
             stewardships: gameDeps.stewardships,
-            campaigns: gameDeps.campaigns,
             journeys: gameDeps.journeys,
             locks,
             landscapes: gameDeps.landscapes,
@@ -319,7 +313,7 @@ async function main(): Promise<void> {
     log,
   };
 
-  // tažení: vlastní zámek (dva workery – tažení počítá jen jeden) a vsi bez paměti dávky
+  // výpravy: vlastní zámek (dva workery – výpravu počítá jen jeden) a vsi bez paměti dávky
   const campaignLockPool = createLockPool(config.databaseUrl, CAMPAIGN_LOCK_POOL_SIZE);
   const campaignVillages = createVillageRepository(db, gameDeps.worldSeed);
   // odkud do vsi míří svolaní a Ochrana od pána (docs/code/vassalage.md – Svolání)
@@ -333,7 +327,6 @@ async function main(): Promise<void> {
     journeys: gameDeps.journeys,
   };
   const campaignDeps = {
-    campaigns: createCampaignRepository(db),
     campaignLock: createCampaignLock(campaignLockPool),
     cells: createCampaignCells({
       settlements: gameDeps.settlements,
@@ -343,14 +336,6 @@ async function main(): Promise<void> {
       // vstupy zemských stezek sousedních vsí ze souhrnů (trade.md – Pokračování na sousední mapě)
       trailExits: createTrailExitSource(db),
     }),
-    villages: campaignVillages,
-    notices: gameDeps.notices,
-    passages: gameDeps.passages,
-    // znalost z tažení dostane rod vůdce (docs/code/journey.md – Znalost rodu)
-    knowledge: gameDeps.knowledge,
-    worldReports: gameDeps.worldReports,
-    worldDirectory: gameDeps.worldDirectory,
-    houses: gameDeps.houses,
     // upozornění „Cizí vojsko u …“ a neškodná vojska pána a vazalů (war.md – Obránci)
     watchers: villageWatchers({
       villages: campaignVillages,
@@ -368,10 +353,6 @@ async function main(): Promise<void> {
     },
     // přítomnost hráčů u hry – odpověď varované vsi s vojvodou doma (war.md – Hráč ve vsi a mimo ni)
     presence: createPresenceRepository(db),
-    // poslední spočtený stav tažení napříč koly (docs/code/worker.md – Výkon – Tažení)
-    memory: newCampaignMemory(),
-    // tažení na hlídku čte registr mapy cíle (docs/code/war.md – Vojsko proti hlídce)
-    patrols: gameDeps.patrols,
   };
   // výjezdy vojvody: zámek, mapy políček a vsi jako tažení, ale vlastní paměť – konec kola zapomene,
   // co mezi jeho id není, sdílená paměť by zahodila záznamy druhé smyčky (docs/code/journey.md)
@@ -407,35 +388,13 @@ async function main(): Promise<void> {
     settlements: gameDeps.settlements,
     memory: newCampaignMemory<JourneyState>(),
   };
-  // běžící tažení se převedou na výpravy (docs/code/war.md – Převod tažení na výpravu)
-  const conversions = createCampaignConversions(db);
-  const campaignLoop: CampaignLoopDeps = {
-    convert: config.convertCampaigns
-      ? (input) =>
-          convertCampaigns(
-            {
-              campaigns: campaignDeps.campaigns,
-              campaignLock: campaignDeps.campaignLock,
-              conversions,
-              villages: campaignVillages,
-              passages: gameDeps.passages,
-              // tažení s muži z víc vsí – místa jejich vsí (plán 2026-12-06-groups, Úloha B9)
-              settlements: gameDeps.settlements,
-              cells: campaignDeps.cells,
-              world: currentWorld(),
-            },
-            input,
-          )
-      : undefined,
-    step: (input) => {
-      // mezipaměť prázdných map pojme všechny mapy, které tažení a výjezdy čtou (docs/code/worker.md
-      // – Výkon) – krajina mapy se skupinou se mezi koly negeneruje znovu, ať je skupin kolik chce
-      campaignDeps.cells.reserve(cellsInNeed(campaignDeps.memory, journeyDeps.memory));
-      const world = currentWorld();
-      // konec boje s hlídkou: ztráty výpravě a válka útokem (docs/code/war.md – Vojsko proti hlídce)
-      return stepCampaigns({ ...campaignDeps, world, patrolFight: fightDelivery() }, input);
+  const journeyLoop: JourneyLoopDeps = {
+    journeys: (input) => {
+      // mezipaměť prázdných map pojme všechny mapy, které výpravy čtou (docs/code/worker.md – Výkon)
+      // – krajina mapy se skupinou se mezi koly negeneruje znovu, ať je skupin kolik chce
+      campaignDeps.cells.reserve(cellsInNeed(journeyDeps.memory));
+      return stepJourneys({ ...journeyDeps, world: currentWorld() }, input);
     },
-    journeys: (input) => stepJourneys({ ...journeyDeps, world: currentWorld() }, input),
     now: () => Date.now(),
     sleep: abortableSleep,
     log,
@@ -462,7 +421,7 @@ async function main(): Promise<void> {
   try {
     await Promise.all([
       runLoop(loop, config, stop.signal),
-      runCampaignLoop(campaignLoop, config, stop.signal),
+      runJourneyLoop(journeyLoop, config, stop.signal),
     ]);
   } finally {
     await closeLocks();

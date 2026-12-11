@@ -76,7 +76,7 @@ import { takeTravelFood } from '../domain/war/journey-food';
 import { npcLedRefusal, npcLeaderlessRefusal } from '../domain/war/journey-npc';
 import { recruitMember } from '../domain/war/journey-parties';
 import { mapGrid } from './map-sight';
-import { journeyCells, type CampaignRepository, type JourneyCells } from './campaigns';
+import { journeyCells, type JourneyCells } from './campaigns';
 import { protectionReason } from './declare-war';
 import { tradeSpot, validTradeOrder } from './group-trade';
 import { villagePlace, villageStandingPlace } from './village-place';
@@ -291,8 +291,6 @@ export interface ExpeditionInput {
 }
 
 export interface ExpeditionDeps extends PlayerVillagesDeps {
-  /** Cizí vojsko na mapě vsi (`activeAgainst`). */
-  campaigns: Pick<CampaignRepository, 'activeAgainst'>;
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   villages: VillageRepository;
   /** Výpravy; `onCell` – skupiny jiných výprav na mapě, cíl Útoku (`partiesOnCell`). */
@@ -990,21 +988,13 @@ function chooseFor(
 }
 
 /**
- * Ověření příkazu: s rekruty napřed cizí vojsko na mapě vsi (`activeAgainst` →
- * `village-attacked`); rozkaz přes `orderAim` z hloučku vůdce výběru (rekruti stojí doma) –
+ * Ověření příkazu: rozkaz přes `orderAim` z hloučku vůdce výběru (rekruti stojí doma) –
  * `go.cell` musí být políčko někoho z výběru; Osedlat a Sesednout podle koní; útok na zvíře ověřil
  * už výběr (`no-quarry`, důvody lidí); hlídání jen členům výpravy (s lidmi ze vsi – `nobody`; dojde
  * sem jen `musterExpedition`, `commandParty` vrátí napřed `recruits`) a s platným nastavením; Útok
  * `verifyAttack`.
  */
 async function verify(deps: ExpeditionDeps, input: ExpeditionInput, plan: Plan): Promise<Verdict> {
-  const { chosen } = plan;
-  if (
-    chosen.recruits.length > 0 &&
-    (await deps.campaigns.activeAgainst(plan.situation.own.village.id)).length > 0
-  ) {
-    return refused('village-attacked');
-  }
   if (input.command.kind === 'attack') return verifyAttack(deps, input, plan, input.command);
   const refusal = await verifyOther(deps, input, plan);
   return refusal === null ? { ok: true, target: null } : refused(refusal);

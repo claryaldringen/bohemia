@@ -10,7 +10,7 @@ import {
 import type { VillageState } from '../../domain/village/types';
 import { dwelling, kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import { makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
-import { msOfTick, type CampaignState, type JourneyState } from '../../domain/war';
+import { msOfTick, type JourneyState } from '../../domain/war';
 import { campaign } from '../../domain/war/__tests__/campaign-fixtures';
 import { newJourney } from '../../domain/war/journey';
 import { NOT_PLAYER_VILLAGE } from '../player-villages';
@@ -20,7 +20,6 @@ import {
   returnStewardRefugees,
   type StewardRefugeDeps,
 } from '../refuge-return';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryPlayerLock } from './in-memory-locks';
@@ -96,21 +95,10 @@ function hostState(homeId: string, arrived = true): VillageState {
   return v;
 }
 
-/** Tažení c1 proti domovu; skupiny na políčku `cell`. */
-function army(homeId: string, cell = HOME_CELL, phase: CampaignState['phase'] = 'raiding') {
-  const base = campaign();
-  return {
-    ...base,
-    phase,
-    target: { ...base.target, villageId: homeId, cell: { ...HOME_CELL } },
-    groups: base.groups.map((g) => ({ ...g, cell: { ...cell } })),
-  };
-}
-
 interface World {
   deps: StewardRefugeDeps;
   houses: InMemoryHouses;
-  campaigns: InMemoryCampaigns;
+  journeys: InMemoryJourneys;
   villages: InMemoryVillages;
   stewardships: InMemoryStewardships;
   homeId: string;
@@ -123,7 +111,7 @@ async function setup(
   const houses = new InMemoryHouses();
   const settlements = new InMemorySettlements();
   const villages = new InMemoryVillages();
-  const campaigns = new InMemoryCampaigns();
+  const journeys = new InMemoryJourneys();
   const stewardships = new InMemoryStewardships();
   await houses.create({ playerId: 'p9', kind: 'player', createdAt: new Date(0) });
   await houses.create({ playerId: 'p5', kind: 'player', createdAt: new Date(0) });
@@ -146,12 +134,13 @@ async function setup(
     homeState(o.forest ? null : host.id, o.home),
   );
   await villages.save(host.id, hostState(home.id, o.arrived ?? true), host.version);
-  await campaigns.create(army(home.id));
+  // výprava cizího rodu, jejíž skupina stojí na mapě vsi – hrozba, která návrat blokuje
+  await journeys.create(enemyJourney(home.id));
   const deps: StewardRefugeDeps = {
     houses,
     settlements,
     villages,
-    campaigns,
+    journeys,
     stewardships,
     refugees: {
       awayVillages: async () => {
@@ -166,13 +155,7 @@ async function setup(
     landscapes: { landscapeOf: () => landscape },
     world: OFFICIAL_WORLD,
   };
-  return { deps, houses, campaigns, villages, stewardships, homeId: home.id, hostId: host.id };
-}
-
-/** Vojsko odtáhne – skupiny na jiném políčku, tažení se vrací. */
-function armyLeaves(w: World): void {
-  const row = w.campaigns.rows.get('c1')!;
-  row.state = JSON.stringify(army(w.homeId, { x: 0, y: 0 }, 'returning'));
+  return { deps, houses, journeys, villages, stewardships, homeId: home.id, hostId: host.id };
 }
 
 /**
@@ -221,17 +204,10 @@ function enemyJourney(homeId: string, cell = HOME_CELL, attack = false): Journey
   return j;
 }
 
-/** Vojsko tažení odtáhlo, na mapě vsi (nebo na cestě k ní) je skupina nepřítele. */
-async function withEnemyGroup(
-  w: World,
-  cell = HOME_CELL,
-  attack = false,
-): Promise<InMemoryJourneys> {
-  armyLeaves(w);
-  const journeys = new InMemoryJourneys();
-  await journeys.create(enemyJourney(w.homeId, cell, attack));
-  w.deps = { ...w.deps, journeys };
-  return journeys;
+/** Skupina nepřítele stojí na mapě vsi (nebo na cestě k ní, s Útokem na ves). */
+function withEnemyGroup(w: World, cell = HOME_CELL, attack = false): InMemoryJourneys {
+  w.journeys.rows.get('j1')!.state = JSON.stringify(enemyJourney(w.homeId, cell, attack));
+  return w.journeys;
 }
 
 /** Skupina nepřítele odejde z mapy vsi (a od vsi). */
@@ -251,7 +227,7 @@ describe('returnFromRefuge – hradiště', () => {
     const w = await setup();
     expect(await ask(w)).toEqual({ ok: false, reason: REFUGE_RETURN_REASONS.army });
     expect(await inboxOf(w, w.homeId)).toEqual([]);
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     const homeBefore = (await w.villages.find(w.homeId))!.state;
     const hostBefore = (await w.villages.find(w.hostId))!.state;
     const total = homeBefore.storesKg + hostBefore.storesKg + hostBefore.refugeStays![0]!.foodKg;
@@ -277,7 +253,7 @@ describe('returnFromRefuge – hradiště', () => {
 
   it('skupina nepřítele na mapě vsi – odmítnuto jako vojsko; po jejím odchodu smí', async () => {
     const w = await setup();
-    const journeys = await withEnemyGroup(w);
+    const journeys = withEnemyGroup(w);
     expect(await ask(w)).toEqual({ ok: false, reason: REFUGE_RETURN_REASONS.army });
     expect(await inboxOf(w, w.homeId)).toEqual([]);
     groupLeaves(journeys, w);
@@ -286,7 +262,7 @@ describe('returnFromRefuge – hradiště', () => {
 
   it('(c) opakované volání – jedna událost, týž den příchodu', async () => {
     const w = await setup();
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     const first = await ask(w);
     const again = await ask(w);
     expect(again).toEqual(first);
@@ -295,7 +271,7 @@ describe('returnFromRefuge – hradiště', () => {
 
   it('souběh hráče a správce – jedna událost, oba týž den příchodu', async () => {
     const w = await setup();
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     const [a, b] = await Promise.all([ask(w), ask(w)]);
     expect(a.ok).toBe(true);
     expect(b).toEqual(a);
@@ -304,7 +280,7 @@ describe('returnFromRefuge – hradiště', () => {
 
   it('lidé ještě nedorazili – odmítnuto; ves bez útěku – odmítnuto', async () => {
     const w = await setup({ arrived: false });
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     expect(await ask(w)).toEqual({ ok: false, reason: REFUGE_RETURN_REASONS.notArrived });
     const home = (await w.villages.find(w.homeId))!;
     const plain = structuredClone(home.state);
@@ -334,7 +310,7 @@ describe('returnFromRefuge – les a práva', () => {
   it('(b) z lesa týž den, tělo nese 0 – ukryté si ves vrátí sama', async () => {
     const w = await setup({ forest: true });
     expect(await ask(w)).toEqual({ ok: false, reason: REFUGE_RETURN_REASONS.army });
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     expect(await ask(w)).toEqual({ ok: true, arrivesDay: TODAY });
     const events = await inboxOf(w, w.homeId);
     expect(events.map((e) => [e.day, e.body])).toEqual([
@@ -349,7 +325,7 @@ describe('returnFromRefuge – les a práva', () => {
 
   it('(d) cizí hráč a správce cizí vsi bez práva `war` – odmítnuti, nic se nezapíše', async () => {
     const w = await setup();
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     expect(await ask(w, 'p5')).toEqual({ ok: false, reason: NOT_PLAYER_VILLAGE });
     const stewardHouse = await w.deps.houses.activeOf('p5');
     const holderHouse = await w.deps.houses.activeOf('p9');
@@ -373,9 +349,9 @@ describe('returnStewardRefugees', () => {
   it('(e) správce vrátí ves den po posledním dni nájezdu, dřív ani s vojskem na mapě ne', async () => {
     const w = await setup({ home: { ...stewardOn, raidDay: TODAY - 1 } });
     expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     const raidToday = await setup({ home: { ...stewardOn, raidDay: TODAY } });
-    armyLeaves(raidToday);
+    groupLeaves(raidToday.journeys, raidToday);
     expect(await returnStewardRefugees(raidToday.deps, { today: TODAY })).toBe(0);
     expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(1);
     const events = await inboxOf(w, w.homeId);
@@ -391,7 +367,7 @@ describe('returnStewardRefugees', () => {
 
   it('(e) hráčovu ves bez správce nevrátí; NPC ves ano', async () => {
     const w = await setup({ home: { raidDay: TODAY - 1 } });
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
     expect(await inboxOf(w, w.homeId)).toEqual([]);
     const npc = await w.houses.create({ playerId: null, kind: 'npc', createdAt: new Date(0) });
@@ -406,15 +382,9 @@ describe('returnStewardRefugees', () => {
     expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(1);
   });
 
-  it('vojsko teprve táhne na ves – správce čeká, i když na mapě nestojí', async () => {
-    const w = await setup({ home: stewardOn });
-    w.campaigns.rows.get('c1')!.state = JSON.stringify(army(w.homeId, { x: 0, y: 0 }, 'marching'));
-    expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
-  });
-
   it('skupina nepřítele na mapě nebo s Útokem na ves – správce čeká; po jejím odchodu vrátí', async () => {
     const w = await setup({ home: { ...stewardOn, raidDay: TODAY - 1 } });
-    const journeys = await withEnemyGroup(w);
+    const journeys = withEnemyGroup(w);
     expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
     journeys.rows.get('j1')!.state = JSON.stringify(enemyJourney(w.homeId, { x: 0, y: 0 }, true));
     expect(await returnStewardRefugees(w.deps, { today: TODAY })).toBe(0);
@@ -438,12 +408,12 @@ describe('returnStewardRefugees s posunem času hráče', () => {
 
   it('správce rozhoduje a vrací ve dni držitele vsi', async () => {
     const plain = await setup({ home: { ...stewardOn, raidDay: TODAY - 1 } });
-    armyLeaves(plain);
+    groupLeaves(plain.journeys, plain);
     // bez posunu je den světa TODAY − 2 dřív než den po nájezdu
     expect(await returnStewardRefugees(plain.deps, { today: TODAY - 2 })).toBe(0);
     expect(await returnStewardRefugees(plain.deps, { today: TODAY })).toBe(1);
     const w = await setup({ home: { ...stewardOn, raidDay: TODAY - 1 } });
-    armyLeaves(w);
+    groupLeaves(w.journeys, w);
     const home = (await w.villages.find(w.homeId))!;
     const owner = (await w.deps.settlements.find(home.settlementId))!.ownerId;
     const offsets = new InMemoryTimeOffsets();

@@ -18,7 +18,6 @@ import type { GridCell } from '../../domain/village/people/world-grid';
 import { declareHuntInVillage, type DeclareHuntDeps } from '../declare-hunt';
 import { musterExpedition, type ExpeditionCommand, type ExpeditionDeps } from '../expedition';
 import { VILLAGE_ABANDONED, VILLAGE_EXTINCT, VILLAGE_TRAVELLING } from '../update-village';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -257,7 +256,6 @@ describe('declareHuntInVillage – vyhlášení lovu (plán 2026-11-22-hunting, 
       worldSeed: 1,
       houses: w.houses,
       journeys: w.journeys,
-      campaigns: new InMemoryCampaigns(),
       wars: new InMemoryWars(),
     };
     const send = (command: ExpeditionCommand, people = [20]): ReturnType<typeof musterExpedition> =>

@@ -25,7 +25,6 @@ import {
 import { travelFoodKg } from '../../domain/war/journey-food';
 import { startHunt } from '../../domain/war/journey-hunt';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
-import { campaign } from '../../domain/war/__tests__/campaign-fixtures';
 import {
   commandParty,
   musterExpedition,
@@ -33,7 +32,6 @@ import {
   type ExpeditionDeps,
   type ExpeditionInput,
 } from '../expedition';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -70,7 +68,6 @@ interface World {
   deps: ExpeditionDeps;
   villages: InMemoryVillages;
   journeys: InMemoryJourneys;
-  campaigns: InMemoryCampaigns;
   homeId: string;
 }
 
@@ -88,13 +85,11 @@ async function setup(change?: (s: VillageState) => void): Promise<World> {
   change?.(state);
   const home = await villages.add(seat.id, 'Lhota', state);
   const journeys = new InMemoryJourneys();
-  const campaigns = new InMemoryCampaigns();
   let n = 0;
   const deps: ExpeditionDeps = {
     houses,
     villages,
     settlements,
-    campaigns,
     journeys,
     cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
     world: OFFICIAL_WORLD,
@@ -103,7 +98,7 @@ async function setup(change?: (s: VillageState) => void): Promise<World> {
     newId: () => `jny-${++n}`,
     wars: new InMemoryWars(),
   };
-  return { deps, villages, journeys, campaigns, homeId: home.id };
+  return { deps, villages, journeys, homeId: home.id };
 }
 
 const input = (homeId: string, people: number[], command: ExpeditionCommand): ExpeditionInput => ({
@@ -275,24 +270,6 @@ describe('musterExpedition – přidání lidí ze vsi', () => {
       reason: 'no-village',
     });
     expect(w.journeys.rows.size).toBe(0);
-  });
-
-  it('napadená ves: rekruti village-attacked, commandParty členům projde', async () => {
-    const w = await setup();
-    await musterExpedition(w.deps, input(w.homeId, [20], GO));
-    await w.campaigns.create(campaign({ target: { ...campaign().target, villageId: w.homeId } }));
-    expect(await musterExpedition(w.deps, input(w.homeId, [22], GO))).toEqual({
-      ok: false,
-      reason: 'village-attacked',
-    });
-    expect(personOf(await villageOf(w), 22).away).toBeUndefined();
-    expect(await commandParty(w.deps, input(w.homeId, [20], go(60, 60)))).toEqual({
-      ok: true,
-      journeyId: 'jny-1',
-    });
-    expect(w.journeys.intents.map((i) => i.body)).toEqual([
-      { kind: 'order', order: { kind: 'go', pos: { x: 60, z: 60 } }, people: [20] },
-    ]);
   });
 
   it('nedosažitelný cíl; na mapu rodu ve válce smí', async () => {

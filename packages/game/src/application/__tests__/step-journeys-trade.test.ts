@@ -5,7 +5,7 @@ import type { VillageState } from '../../domain/village/types';
 import { msOfTick, newJourney, type JourneyCommand } from '../../domain/war';
 import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
-import { InMemoryCampaignLock } from './in-memory-campaigns';
+import { InMemoryCampaignLock } from './in-memory-campaign-lock';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';

@@ -9,13 +9,11 @@ import type { VillageEventBody } from '../domain/village/core/inbox';
 import type { HerdSpecies, RefugeLeaving } from '../domain/village/types';
 import { upgradeJourney } from '../domain/war/journey-upgrade';
 import {
-  armyApproaching,
   armyOnCell,
   groupApproaching,
   refugeReturnDays,
   stewardMayReturn,
 } from '../domain/war/refuge-return';
-import type { CampaignRepository } from './campaigns';
 import { settlementLandscape } from './enter-game';
 import type { JourneyRepository } from './journeys';
 import type { PlayerLock } from './locks';
@@ -57,10 +55,9 @@ export interface RefugeRepository {
 }
 
 export interface RefugeReturnDeps extends RightsDeps {
-  campaigns: Pick<CampaignRepository, 'activeAlarming' | 'checkpoint'>;
   /**
    * Výpravy, které ves varovaly (`activeAlarming`) – skupina nepřítele na mapě vsi zablokuje návrat
-   * jako vojsko (útok = skupina). Bez něj jen tažení.
+   * jako vojsko (útok = skupina). Bez něj nic neblokuje.
    */
   journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint'>;
   /** Zámek držitele hradiště – změna jeho vsi; volající zámek hráče nedrží. */
@@ -270,23 +267,17 @@ async function pendingReturn(
 }
 
 /**
- * Vojsko tažení a skupiny výprav, které ves varují nebo cílí (útok = skupina – skupina nepřítele
+ * Skupiny výprav, které ves varují nebo cílí (útok = skupina – skupina nepřítele
  * blokuje jako vojsko): stojí na mapě vsi, nebo na ves teprve jde? Výprava v místní mřížce rodu
  * (`localGrid`) má políčka mimo svět – nepočítá se.
  */
 async function threatOf(
-  deps: Pick<RefugeReturnDeps, 'campaigns' | 'journeys'>,
+  deps: Pick<RefugeReturnDeps, 'journeys'>,
   villageId: string,
   cell: { x: number; y: number },
 ): Promise<{ onMap: boolean; approaching: boolean }> {
   let onMap = false;
   let approaching = false;
-  for (const id of await deps.campaigns.activeAlarming(villageId)) {
-    const s = (await deps.campaigns.checkpoint(id))?.state;
-    if (!s) continue;
-    onMap ||= armyOnCell(s, cell);
-    approaching ||= armyApproaching(s, villageId);
-  }
   for (const id of (await deps.journeys?.activeAlarming(villageId)) ?? []) {
     const point = await deps.journeys?.checkpoint(id);
     if (!point || point.state.localGrid) continue;
@@ -311,7 +302,7 @@ export interface RefugeReturnState {
  * příchodu; po pádu rozdělaný návrat (záznam u hradiště) jde vždy.
  */
 export async function refugeReturnState(
-  deps: Pick<RefugeReturnDeps, 'villages' | 'settlements' | 'campaigns' | 'journeys'>,
+  deps: Pick<RefugeReturnDeps, 'villages' | 'settlements' | 'journeys'>,
   home: VillageRecord,
 ): Promise<RefugeReturnState | null> {
   const refuge = home.state.refuge;

@@ -51,7 +51,7 @@ import {
   type CampaignOutcome,
   type VillageWatchers,
   type LoadingDeps,
-} from './step-campaigns';
+} from './step-shared';
 import { helpArrived, helpByPost } from './help';
 import { summonsArrived, summonsByPost, type SummonsArrivalDeps } from './summons';
 import type { VassalageRepository } from './vassalages';

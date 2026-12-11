@@ -19,9 +19,9 @@ import {
 } from '../../domain/war';
 import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
 import type { JourneyCells } from '../campaigns';
-import { newCampaignMemory, stepCampaigns } from '../step-campaigns';
+import { newCampaignMemory } from '../step-shared';
 import { playerSeesChange, stepJourneys, type StepJourneysDeps } from '../step-journeys';
-import { InMemoryCampaignLock, InMemoryCampaigns } from './in-memory-campaigns';
+import { InMemoryCampaignLock } from './in-memory-campaign-lock';
 import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
@@ -526,25 +526,14 @@ describe('stepJourneys', () => {
     expect(notices.notices.map((n) => n.kind)).toEqual(['journey-returned']);
   });
 
-  it('druhé kolo pokračuje od zapamatovaného stavu; kolo tažení paměť výjezdů nezahodí', async () => {
-    const { deps, journeys, villages, notices, lock } = await setup();
+  it('druhé kolo pokračuje od zapamatovaného stavu', async () => {
+    const { deps, journeys } = await setup();
     // stojící skupina – jedoucí by se ukládala každé kolo (D34)
     await journeys.create(journey({ order: STAND }));
     const memory = newCampaignMemory<JourneyState>();
     const used = { ...deps, memory };
-    // jako worker: v kole nejdřív tažení (vlastní paměť), pak výjezdy
-    const campaignDeps = {
-      campaigns: new InMemoryCampaigns(),
-      campaignLock: lock,
-      cells: deps.cells,
-      villages,
-      notices,
-      world,
-      memory: newCampaignMemory(),
-    };
     const round = async (tick: number): Promise<string[]> => {
       const nowMs = msOfTick(tick, world);
-      await stepCampaigns(campaignDeps, { nowMs });
       return (await stepJourneys(used, { nowMs })).map((r) => r.outcome);
     };
     expect(await round(LAUNCH + 4)).toEqual(['computed']);

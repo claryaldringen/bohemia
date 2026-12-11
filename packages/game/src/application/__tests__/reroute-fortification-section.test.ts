@@ -17,7 +17,6 @@ import {
 import { withBuiltFirstDwelling } from '../../domain/village/__tests__/village-fixtures';
 import { block, makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
 import { addFortificationGate } from '../add-fortification-gate';
-import type { CampaignCheckpoint } from '../campaigns';
 import { demolishFortificationSection } from '../demolish-fortification-section';
 import { foundVillageForSettlement } from '../found-village';
 import { placeFortification } from '../place-fortification';
@@ -133,31 +132,14 @@ describe('rerouteFortificationSection', () => {
     expect(done.village.state.fortifications![0]!.points).not.toEqual(fort.points);
   });
 
-  it('u vsi se bojuje – nedoručený průlom ve schránce i tažení proti vsi úsek jinudy odloží', async () => {
-    const { villages, villageId, base, fort, segment, first } = await demolishedFirst();
+  it('u vsi se bojuje – nedoručený průlom ve schránce úsek jinudy odloží', async () => {
+    const { base, fort, segment, first } = await demolishedFirst();
     const input = {
       ...base,
       segment,
       points: routeOut(fort, first.gateSegment!),
       target: 'palisade' as const,
     };
-    // tažení proti vsi (port úložiště tažení) – i bez zprávy ve schránce
-    const campaigns = {
-      active: () => Promise.resolve(['c-1', 'c-2']),
-      checkpoint: (id: string) =>
-        Promise.resolve({
-          state: { target: { villageId: id === 'c-2' ? villageId : 'jinde' } },
-          outbox: null,
-        } as unknown as CampaignCheckpoint),
-    };
-    expect(await rerouteFortificationSection({ villages, campaigns }, input)).toEqual({
-      ok: false,
-      reason: FORT_UNDER_ATTACK,
-    });
-    // tažení jinam nevadí
-    const elsewhere = { ...campaigns, active: () => Promise.resolve(['c-1']) };
-    const free = await rerouteFortificationSection({ villages, campaigns: elsewhere }, input);
-    expect(free.ok).toBe(true);
     // průlom s čísly dílů starého tvaru čeká ve schránce na zítřek
     const fresh = await demolishedFirst();
     await fresh.villages.inbox.post({

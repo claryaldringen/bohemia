@@ -15,7 +15,7 @@ import {
 import { LAUNCH, SUMMER, MEADOW, world } from '../../domain/war/__tests__/campaign-fixtures';
 import type { JourneyCells } from '../campaigns';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
-import { InMemoryCampaignLock } from './in-memory-campaigns';
+import { InMemoryCampaignLock } from './in-memory-campaign-lock';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 import { InMemoryNotices } from './in-memory-notices';

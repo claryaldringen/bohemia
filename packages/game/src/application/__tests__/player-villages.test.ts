@@ -8,7 +8,6 @@ import { loadVillage } from '../load-village';
 import { findPlayerVillage, firstPlayerVillage } from '../player-villages';
 import { dynastyStatus, restartGame } from '../restart-game';
 import type { LandscapeSource, SeedSource } from '../settlements';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -150,7 +149,6 @@ describe('víc vsí a konec hry', () => {
         worldSeed: 4242,
         houses: new InMemoryHouses(),
         journeys: new InMemoryJourneys(),
-        campaigns: new InMemoryCampaigns(),
         world: OFFICIAL_WORLD,
         now: () => NOW,
       },

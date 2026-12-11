@@ -6,7 +6,7 @@ import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campai
 import type { TidingFact } from '../../domain/world/tidings';
 import type { CaravanRaidTrace } from '../caravan-raids';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
-import { InMemoryCampaignLock } from './in-memory-campaigns';
+import { InMemoryCampaignLock } from './in-memory-campaign-lock';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 import { InMemoryNotices } from './in-memory-notices';

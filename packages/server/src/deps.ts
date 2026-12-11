@@ -14,7 +14,6 @@ import {
   createStewardshipRepository,
   createEscheatRepository,
   createWarRepository,
-  createCampaignRepository,
   createJourneyRepository,
   createPatrolRepository,
   createCaravanRepository,
@@ -61,7 +60,6 @@ import type {
   StewardshipRepository,
   EscheatRepository,
   WarRepository,
-  CampaignRepository,
   JourneyRepository,
   PatrolRepository,
   CaravanRepository,
@@ -166,7 +164,6 @@ export interface GameDeps {
   /** Války mezi rody a ochrana nováčka (`docs/code/war.md`). */
   wars: WarRepository;
   /** Tažení (vyslání z panelu Vojsko – `docs/code/war.md`). */
-  campaigns: CampaignRepository;
   /** Výjezdy vojvody (`docs/code/journey.md`). */
   journeys: JourneyRepository;
   /** Registr hlídek výprav (`docs/code/journey.md` – Hlídky). */
@@ -259,7 +256,6 @@ export function createGameDeps(
     prisoners: createPrisonerRepository(db),
     passages: createPassageRepository(db),
     disputes: createDisputeRepository(db),
-    campaigns: createCampaignRepository(db),
     journeys,
     patrols: createPatrolRepository(db),
     caravans,

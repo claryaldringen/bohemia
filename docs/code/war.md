@@ -428,6 +428,16 @@ outside, day)` → `MemberDelta` (`health`, `vigor` = podíl plné síly): v zim
 
 ## Tažení po taktech (Ú6.5)
 
+> **Zrušeno (plán 2026-12-06-groups – Úloha B12, 11. 12. 2026).** Staré tažení nahradily výpravy se
+> skupinami (`docs/code/journey.md`): tabulky `campaign`, `campaign_checkpoint`, `campaign_intent`,
+> use-case `stepCampaigns` (zbytek sdílený s výpravami je v `step-shared.ts`), převod
+> convertCampaigns, port `CampaignRepository` a smyčka tažení ve workeru zmizely. Doména
+> (`campaign.ts`, `campaign-types.ts`, `campaign-tick.ts` – `CampaignState`, boj, nájezd) zůstala,
+> protože ji čtou výpravy; sekce níž popisují tažení, jak fungovalo – jména, která v kódu už
+> nejsou, jsou bez zpětných apostrofů. Pohled obránce (`warSceneFor`, `alarm-view.ts`) čte jen
+> výpravy; vzdání vsi po Začít znovu (`surrender-village.ts`) už nemá zdroj nájezdů (dřív jen
+> tažení) – zbyla jen dokončení podle značky ve vsi (návrh Clauda).
+
 Plán 2026-11-03 – rozhodnutí 12; Review bod 5. Čísla ve `WAR.campaign`.
 
 - **Takty** – `domain/war/ticks.ts`: `TICKS_PER_SECOND` = 4 (`TICK_MS` 250), takt 0 = začátek
@@ -478,9 +488,9 @@ notices, waiting }` – čistá, vstup nemění. Takt na kopii stavu (`cloneData
   vsi; výsledek se tím nezmění. Mřížka bere cesty a opevnění **první** vsi mapy; `villageAt` dá stav
   vsi ke konci dne `d − 1` (bariéra – Ú6.7). Vymřelá nebo opuštěná (spící) ves je hotová – její uložený stav platí pro každý den. Volitelný `villageGone?(villageId)` – svět ves zkusil
   načíst a není (zanikla) – čte jen výjezd vojvody (`docs/code/journey.md`); tažení se neptá.
-- **Use-case** – `application/step-campaigns.ts`: `stepCampaigns(deps, { nowMs })` – pro každé
+- **Use-case** – application/step-campaigns.ts: `stepCampaigns(deps, { nowMs })` – pro každé
   `campaigns.active()` pod `CampaignLock.tryRun` (jinak `busy`): kontrolní bod (s pamětí workeru
-  `readCheckpoint` – jen verze `checkpointVersion`, stav z JSON jen při jiné verzi) → nejdřív
+  `readCheckpoint` – jen verze checkpointVersion, stav z JSON jen při jiné verzi) → nejdřív
   doručí starý `outbox`, záměry `intentsAfter(tick)`, `computeCampaign` (načítá chybějící mapy
   `CampaignCells.mapOf` a vsi a pokračuje, nejvýš 8 kol; s pamětí workeru vsi téže verze jen
   otiskem `stampsOfVillages` a mapy a vsi, které tažení četlo minulé kolo, načte předem –
@@ -497,10 +507,10 @@ campaignId, playerId, body, nowMs })` – záměr na takt `tickOfMs(now) + 2`; �
 - **DB** – `schema/campaign.ts`, migrace `0030_campaign`: `campaign` (válka, vůdce, `status`
   `active` / `done`), `campaign_checkpoint` (`tick`, `state` jsonb – čísla přesně, pořadí klíčů
   jiné, takt na něm nezávisí; `outbox` jsonb), `campaign_intent` (`seq` serial, takt, hráč, tělo).
-  Adaptér `adapters/campaign-repository.ts`: `addIntent` = `INSERT … SELECT … FOR SHARE OF cp`
+  Adaptér adapters/campaign-repository.ts: `addIntent` = `INSERT … SELECT … FOR SHARE OF cp`
   (takt > bod, tažení aktivní), `saveCheckpoint` v transakci `FOR UPDATE` na bodu a počet záměrů až
   pod zámkem; `active()` = aktivní nebo s `outbox`. Verze bodu (`CampaignCheckpoint.version`,
-  `checkpointVersion`) = `xmin` řádku – mění ji každý UPDATE (uložení, `clearOutbox`), zámky řádku
+  checkpointVersion) = `xmin` řádku – mění ji každý UPDATE (uložení, `clearOutbox`), zámky řádku
   ani záměry ne; bez sloupce a migrace. Zámek `adapters/campaign-lock.ts`
   (`createCampaignLock(pool)` – advisory zámek zámku hráče v prostoru `CAMPAIGN_LOCK_NAMESPACE`).
   Mapy políček `packages/server/src/campaign-cells.ts` (`createCampaignCells` – políčko se sídlem
@@ -509,11 +519,11 @@ campaignId, playerId, body, nowMs })` – záměr na takt `tickOfMs(now) + 2`; �
   JSON stavu i události; restart z JSON bodu i s obráceným pořadím klíčů = bez restartu; záměr přesně
   ve svém taktu, v minulosti a cizí zahozen; obrat rozkazem; bez jídla obrat; chybějící mapa
   zastaví a po načtení stejný výsledek; přípravky `campaign-fixtures.ts` – rovné mapy),
-  `application/__tests__/step-campaigns.test.ts` (kola po 1 s s restartem portů = vcelku, bod
+  application/__tests__/step-campaigns.test.ts (kola po 1 s s restartem portů = vcelku, bod
   nejvýš po 40 taktech; pád po uložení před doručením – nic se nezdvojí; záměr ≤ bod odmítnut,
   teď + 2 použit v něm; záměr do spočteného taktu → `stale` a další kolo ho použije; chyba
   a cizí zámek jednoho tažení nezastaví ostatní; paměť workeru se zmraženými body = bez paměti,
-  bod téže verze se nečte znovu), `db/adapters/__tests__/campaign-repository.db.test.ts`
+  bod téže verze se nečte znovu), db/adapters/__tests__/campaign-repository.db.test.ts
   (bod bit po bitu, odmítnutí záměru, `stale`, `outbox`, verze bodu, souběh záměru s uložením, dva
   workery – tažení počítá jen jeden).
 
@@ -523,7 +533,7 @@ campaignId, playerId, body, nowMs })` – záměr na takt `tickOfMs(now) + 2`; �
 ves je rozkaz Útok pro skupinu vedenou ve scéně“): plán a vyslání tažení z panelu Vojsko (plán,
 odhad, ověření cesty, nábor dobrovolníků a nucených, vyslání) zmizely i s panelem. Útok na ves je
 rozkaz Útok skupiny ve scéně (`journey.md` – Útok skupiny na ves), muže do skupiny bere hráč, koho
-vybere. Tažení vzniklá dřív běží dál a worker je převádí na výpravu (`convert-campaigns.ts`).
+vybere. Tažení vzniklá dřív běží dál a worker je převádí na výpravu (convert-campaigns.ts).
 Z poloh vsí zůstává `villagePlace` a `villageStandingPlace` (`application/village-place.ts`): branka
 dvorce `villageGate` (`departure.ts`; bez hotového dvorce `villageCentre`), odtud vyráží výprava
 (`journeyHome`), útěk a posel (`villageStart` v `campaign-tick.ts`); ves bez obydlí má střed místa
@@ -838,14 +848,14 @@ groups.md – bod 1, Rozhodnutí plánu 17 (Martin 6. 12. 2026: „Ano“): taž
 zaniká, běžící tažení jde dál jako výprava se **stejným id** – odkazy `away.refId` ve vsích sedí.
 Nová tažení nevznikají (panel Vojsko je zrušený, groups.md, bod 1); běžící se převedou v dalším kole.
 
-- **Doména** – `domain/war/campaign-to-journey.ts`: `canConvertCampaign(state)` – ne ve fázi
+- **Doména** – domain/war/campaign-to-journey.ts: canConvertCampaign(state) – ne ve fázi
   `raiding`, v boji (`battle.outcome` `ongoing`) ani před odesláním jeho výsledku (`raidDay`), ne
   `done`, ne bez `houseId`; muži z víc vsí jen se známými místy ostatních vsí (`homes` – id vsí)
   a s různými čísly živých mužů (jinak doběhne jako tažení; návrh Clauda – Úloha B9). Ostatní vsi
   vrátí `campaignVillages(state)`, use-case jim načte místo (`journeyHome` na políčku sídla –
-  `ConvertCampaignsDeps.settlements`, `cells`) a lidi (`ConversionHome`). `campaignToJourney(state,
+  `ConvertCampaignsDeps.settlements`, `cells`) a lidi (ConversionHome). `campaignToJourney(state,
 clock, people?, others?)` →
-  `CampaignConversion { journey, villageEvents }` | null; vstup nemění. Živí muži → `JourneyMember`
+  CampaignConversion { journey, villageEvents } | null; vstup nemění. Živí muži → `JourneyMember`
   (síla, zdraví, raněný, kůň `mounted` s `horse: 'ridden'`, luk `bowSkill` → `bow`, vojvoda = velitel
   živého vedení; jméno, narození, boj a jízda z lidí domovské vsi `people`), skupina → skupina výpravy
   i hlouček se stejným id (`party` = `CampaignGroup.id`; poloha, cíl, trasa, úsek a paměť cesty beze
@@ -861,24 +871,24 @@ clock, people?, others?)` →
   výprava – `onExpedition`, koně venku (`horsesOut`, `journey-horse`), značka lovu, přesun lidí
   (`rehomePeople`), příkazy výpravy lidem (`expedition.ts`) a web (`expeditionsAway`, `inParty`,
   `journeyAway`). Jídlo doma beze změny – kdo je pryč s tažením, doma nejí (jako `away.fed`).
-- **Use-case** – `application/convert-campaigns.ts`: `convertCampaigns(deps, { nowMs })` – pro každé
-  `campaigns.active()` pod `CampaignLock.tryRun`: bod bez schránky, `canConvertCampaign`, lidé
+- **Use-case** – application/convert-campaigns.ts: convertCampaigns(deps, { nowMs }) – pro každé
+  `campaigns.active()` pod `CampaignLock.tryRun`: bod bez schránky, canConvertCampaign, lidé
   domovské vsi (`villages.find`), `campaignToJourney`, zápis `CampaignConversions.convert` (schránka
   výpravy = `villageEvents`, doručí ji první kolo výprav) a `passages.voidOfCampaign` jako po konci
   tažení. Výsledky `converted`, `kept` (zkusí se příští kolo), `taken` (hráč má z domovské vsi
   běžící výpravu – počká), `stale`, `busy`, `failed`. Bod tažení se čte každé kolo i v boji – tažení
   už jen dobíhají.
-- **DB** – `adapters/campaign-conversion.ts` (`createCampaignConversions`): jedna transakce pod
+- **DB** – adapters/campaign-conversion.ts (createCampaignConversions): jedna transakce pod
   `FOR UPDATE` bodu tažení – bod na `fromTick`, bez schránky, tažení `active`, hráč bez běžící
   výpravy z domovské vsi; pak `journey` + `journey_checkpoint` (se schránkou) a tažení `done` (bod
   `phase: 'done'` přes `jsonb_set`).
 - **Worker** – `CampaignLoopDeps.convert` v kole před `stepCampaigns` (`docs/code/worker.md`);
-  `WORKER_CONVERT_CAMPAIGNS=0` převod vypne (e2e ho už nepoužívají).
-- **Testy** – `campaign-to-journey.test.ts` (pochod → stejní lidé, poloha, cíl a jídlo a výprava
+  WORKER_CONVERT_CAMPAIGNS=0 převod vypne (e2e ho už nepoužívají).
+- **Testy** – campaign-to-journey.test.ts (pochod → stejní lidé, poloha, cíl a jídlo a výprava
   jde dál; nájezd a boj null, po boji převod se ztrátami a kořistí; víc vsí bez `others` null, s nimi
   výprava s `homes` a cestou domů každý hlouček do své vsi),
-  `convert-campaigns.test.ts` (druhé kolo nic, schránka a nájezd počkají, `taken`),
-  `campaign-conversion.db.test.ts`, e2e `multiplayer-war.spec.ts` (worker převede tažení na pochodu).
+  convert-campaigns.test.ts (druhé kolo nic, schránka a nájezd počkají, `taken`),
+  campaign-conversion.db.test.ts, e2e `multiplayer-war.spec.ts` (worker převede tažení na pochodu).
 
 ## Zápalné šípy na dům za hradbou (plán 2026-12-09-house-plunder – Úloha 8 – `battle-fire.ts`)
 
@@ -1385,10 +1395,10 @@ army-losses }` – padlí `killed`, ranění ležící obránci, `turnHome` jen 
   Obojí i po ústupu (`withdrawn`). Výprava ztráty převezme – `docs/code/journey.md` – Vojsko proti
   hlídce. `CampaignOutbox` má pro doručení pole `journeyCommands?` a `attacks?` (plní Úloha 12b).
 - **Vyslání** (12b) – zrušeno (groups.md, bod 1; Martin 6. 12. 2026): plán a vyslání tažení na hlídku zmizely, hlídku napadá skupina rozkazem Útok (`journey.md` – Útok skupiny na ves). Registr hlídek (`PatrolRepository.byKey`) a smyčka níž zůstávají pro běžící tažení.
-- **Smyčka** (12b – `step-campaigns.ts`) – `StepCampaignsDeps.patrols` dostane jen tažení s cílem
+- **Smyčka** (12b – step-campaigns.ts) – `StepCampaignsDeps.patrols` dostane jen tažení s cílem
   hlídka a jen mapu cíle (`computeCampaign` filtruje políčka `onCells`); domovskou ves si takt
   vyžádá sám (`MissingData`). `computeWithLoads` slučuje `journeyCommands` a `attacks` přes kola,
-  `stepOne` je dá do `CampaignOutbox` (bod se uloží hned). `deliverPatrolFight` po
+  `stepOne` je dá do `CampaignOutbox` (bod se uloží hned). deliverPatrolFight po
   `deliverOutbox` a před `clearOutbox` (i při doručení po pádu) zavolá `deliverFightOutbox`
   (`application/fight-delivery.ts`, sdílené s bojem skupin výprav – `docs/code/journey.md`, Útok
   a boj skupin): ztráty za hráče výpravy s taktem boje, nebo prvním za jejím bodem; záměr se stejným
@@ -1399,7 +1409,7 @@ army-losses }` – padlí `killed`, ranění ležící obránci, `turnHome` jen 
   `patrols: gameDeps.patrols` a `fightDeliveryDeps(gameDeps)` (`packages/server` – `warDepsOf`).
 - **Testy** – `war/__tests__/patrol-campaign.test.ts` (vojsko u hlídky zahájí boj, po boji ztráty
   a útok, hlídka odešla → domů, tažení bez cíle hlídka se registru neptá, po kouscích = vcelku,
-  `applyArmyCasualty`); `step-campaigns-patrol.test.ts` (ztráty
+  `applyArmyCasualty`); step-campaigns-patrol.test.ts (ztráty
   a přepadení jednou i po pádu před smazáním schránky, výprava za taktem boje, registr jen mapy
   cíle, tažení na ves se neptá); `patrol-repository.db.test.ts` (`byKey`).
 
@@ -1454,7 +1464,7 @@ Plán 2026-11-03 – rozhodnutí 13, Úloha 6.7. Ves čeká jen na tažení u se
   kouscích = vcelku, starý posel), `domain/war/__tests__/raid-watch.test.ts` (dny nájezdu až od
   varování, signál jednou, nespatřené vojsko – ves pracuje, neškodné vojsko, bariéra zastaví takt,
   posel z prošlé vsi zmizel), `stance.test.ts` (varovaná ves – útočiště i s útočníky u brány),
-  `apps/worker` `loop.test.ts` (krátký spánek), `packages/server/src/__tests__/campaign-race.db.test.ts`
+  `apps/worker` `loop.test.ts` (krátký spánek), packages/server/src/__tests__/campaign-race.db.test.ts
   (souběh worker vsí + tažení + web = jeden proces, do 60 s, dny nájezdu – vojsko stojí na dohled
   staveniště zakladatelů Vlkova, posel do Kněžic už nejde, ves daleko na dnešku; oba
   světy mají pevný `weather_seed` sídel – v DB je náhodný a jiné počasí by vsi rozešlo).
@@ -1514,7 +1524,7 @@ from)` totéž jen mezi dveřmi ve stejné souvislé oblasti (`marchAreas`, O(1)
   `turnBack('arrived')`. Upozornění: `CampaignWorld.watcherOf?(villageId)` → při otevření boje
   `CampaignNotice` druhu `foreign-army` (payload `{ villageId, name }`) majiteli vsi. Výprava
   posílá místo něj řetěz varování (`army-warned` – Varování před skupinou výpravy).
-- Zapojení: `application/step-campaigns.ts` – `StepCampaignsDeps.watchers` (volitelné),
+- Zapojení: application/step-campaigns.ts – `StepCampaignsDeps.watchers` (volitelné),
   `villageWatchers(...)` je složí z portů (majitel sídla vsi, `isHarmlessArmy` nad `edgesNear`
   do 8 kroků); worker je předává v `apps/worker/src/main.ts`.
 - Včasný útěk skupinou (do hradiště, do lesa) před bojem: [Varování, poslové a útěk do
@@ -1588,7 +1598,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   `CampaignRepository.activeAlarming(villageId)` – běžící tažení, kde je ves cílem, ve varování nebo
   hradištěm skupiny (kandidáti hradišť ne), od nejstaršího (`@>` nad `state->'alarm'`); pro pohled
   na varování (Ú12) a návrat (Ú10). In-memory `InMemoryCampaigns.activeAlarming` totéž. Testy
-  `village-holds.db.test.ts` (Ú3), `campaign-repository.db.test.ts`.
+  `village-holds.db.test.ts` (Ú3), campaign-repository.db.test.ts.
 - **Hradiště, odhady a volba správce (Ú4).** Čistá doména `domain/war/refuge-choice.ts` (test
   `refuge-choice.test.ts`); tažení ji volá posel (Ú5), dál evakuace Ú8, správce Ú11, pohled Ú12.
   `refugeHostOf(villageId, state, geo, cell, day)` – ves je hradiště, má-li **hotové** opevnění s
@@ -1675,7 +1685,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   `vassalage`, jeden stupeň) do `WAR.alarm.refugeMaxCells`, `domainOf` = vsi rodu (i ona) a přímých
   vazalů – vazal vazala ne; obojí bez archivovaných sídel, spících vsí a vsí bez políčka, od
   nejbližší (shoda – menší id). Zapojení ve workeru (`apps/worker/src/main.ts`) a
-  `measure-campaign-db.ts`; `measure-campaigns.ts` má porty v paměti (každá ves NPC, hradiště jen ve
+  measure-campaign-db.ts; measure-campaigns.ts má porty v paměti (každá ves NPC, hradiště jen ve
   scénáři varování – Ú11). **Kandidáti hradišť** (`hostCandidates` v `alarm.ts`) se do
   `AlarmVillage.hosts` zapíší, jakmile ves do varování vstoupí (`sightAlarms`, posel –
   `warnByMessenger`) – všichni v dosahu, i bez opevnění (tažení čte jejich stav – bariéra Ú3 je drží
@@ -1694,7 +1704,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   Testy `messenger.test.ts` (NPC hradiště – 4 nejbližší, pátá a vzdálená ne, B už ví; hradiště
   hráče až záměrem, cizí záměr, mez 4; bez portu
   nic, nenačtená doména čeká; po 1 / 7 / 40 taktech přes JSON = vcelku),
-  `application/__tests__/alarm-world.test.ts` (smyčka `stepCampaigns` s portem v paměti = vcelku s
+  application/__tests__/alarm-world.test.ts (smyčka `stepCampaigns` s portem v paměti = vcelku s
   daty předem, dotazy jen na potřebné).
 - **Ves na útěku – události schránky, jídlo a hosté (Ú7).** `domain/village/fortification/state/refugees.ts` (test
   `village/fortification/state/__tests__/refugees.test.ts`); `applyInboxDay` volá pro každou z osmi událostí funkci
@@ -1857,7 +1867,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   `presenceTick` null nebo `tick − presenceTick > absentTicks` (1 herní den; `absentTicks(world)`
   přesunuté z `campaign.ts` do `ticks.ts`, platí i pro živé vedení) → správce; jinak hráč (nic).
   **Přítomnost:** záměr `alarm-presence` (`{ village, seenTick: number | null }` – zapíše ho worker
-  za vlastníka, `answerPresence` – Hráč ve vsi a mimo ni: Odpověď workeru) i každý jiný záměr
+  za vlastníka, answerPresence – Hráč ve vsi a mimo ni: Odpověď workeru) i každý jiný záměr
   `alarm-*` vlastníka varované vsi projde `applyAlarm` →
   `notePresence(v, seen)`: `askedTick` zmizí, `presenceTick` = pozdější ze známé a `seenTick` (u
   jiného záměru takt záměru; null jen, když žádnou neznáme); `alarm-presence` dál nic nedělá. Cizí
@@ -1891,7 +1901,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   s obránci; vlastní opevnění – jen posel; nestihnou – les, bez lesa nic; hradiště se správcem hned,
   hradiště hráče podle téhož pravidla; `alarmTaken` se zajatci; vzdání bez boje i v boji – posel ani
   útěk s vojvodou v témž taktu neprojdou, ves pak neutíká; po 1 / 7 / 40 taktech přes JSON =
-  vcelku i se správcem, volbou hráče a vzdáním). Měření `measure-campaigns.ts` – scénář
+  vcelku i se správcem, volbou hráče a vzdáním). Měření measure-campaigns.ts – scénář
   „varování 5“ (vojsko na okraji mapy neopevněné vsi NPC, hradiště o políčko dál – posel a útěk
   „se vším“; port `alarmOwners` ve smyčce workeru) – změřeno v Ú15 (docs/code/worker.md – Výkon –
   Tažení).
@@ -1910,7 +1920,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   (takty ÷ takty dne, 2 desetinná místa); útěk při boji u vsi zašedne `battle` (rozhoduje postoj –
   jako `departFlight`); `runners` – `messengerCandidates(state, day)` (`refuge-choice.ts`: výchozí
   posel, pak každý muž rodu, který běžet může – návrh Clauda: ostatní vesničany hráč nevybírá),
-  odhad zvlášť pro pěšího a jezdce; `yieldLord` – vzdání vojvody (`yieldState`: `lordHomeAt`
+  odhad zvlášť pro pěšího a jezdce; `yieldLord` – vzdání vojvody (yieldState: `lordHomeAt`
   - `yieldingLord`; už vzdaný v jiném tažení na touž ves – `battle.lordYielded` nebo zajatec
     `prisonerKey(s.id, lordId)` v `loot.prisoners` – `lordAway`; příkaz `yield-lord` → záměr
     `lord-surrender` na takt teď + 2; `alarmEnded` → pohled bez voleb); skupina na cestě – `flightEtaTicks` od polohy tempem `flightPace`
@@ -1958,7 +1968,7 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   ikony na mapě tažení (zrušena) – Ú15. Scéna: scene.md – Průvod uprchlíků a posel. Testy
   `scene-view.test.ts` (vlastní vždy – vzhled, směr, stádo, vozy, bez padlých; „jen lidé“ a ukrytí;
   útočník mimo dohled nic, v dohledu skupina, posel; ukrytou ne; cizí hráč jen z domů; jiná mapa,
-  hradiště a chycení nic; `campaignView.flights`), `application/__tests__/war-scene.test.ts`
+  hradiště a chycení nic; `campaignView.flights`), application/__tests__/war-scene.test.ts
   (tažení, které ves jen varovalo, vojsko jinde; v hradišti nic), web `war-scene-view.test.ts`
   (`alarmOf`, scéna bez boje a pochodu), `refugee-march.test.ts` (hlouček, děti, stádo za lidmi,
   posel pěšky i na koni, `alarmAt`), e2e `multiplayer-war.spec.ts` (varovaná ves B – deset uprchlíků
@@ -1967,8 +1977,8 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   (groups.md, bod 1; web-ui.md – Varování a útěk v rozhraní).
   Pohled na varování levněji: volitelný `AlarmViewDeps.grids` (`MarchGridMemo` – `AlarmWorld` ho
   předá světu tažení) a web drží stavy vsí přes dotazy (`VillageMemory`, `withVillageMemory` –
-  `packages/server/village-cache.ts`); měření `apps/worker/scripts/measure-alarm-view.ts`
-  a `measure-campaigns.ts` (scénáře „varování 5“ a „pochod 15 + varování 5“) – worker.md – Výkon.
+  `packages/server/village-cache.ts`); měření apps/worker/scripts/measure-alarm-view.ts
+  a measure-campaigns.ts (scénáře „varování 5“ a „pochod 15 + varování 5“) – worker.md – Výkon.
   E2E `multiplayer-war.spec.ts` – „ves B varovaná před skupinou utíká do hradiště pána a po odchodu
   skupiny se vrátí“ (varování v bodu výpravy A, záměr `alarm-flee` ve výpravě, `refuge-arrive`
   v hradišti pána, hosté `refuge`, po konci výpravy Vrátit se a lidé doma). Skupinu na mapě vsi
@@ -2306,7 +2316,7 @@ playerId, passageId, trust, message, today })` (jen oslovený rod, jednou; `pass
   (přepadení po ohlášení) zavolají `voidBetween`; web `launchDeps` ho předává. **Jedno tažení**
   (Martin 7. 11. 2026): vyslání tažení po `campaigns.create` volalo `bindToCampaign(houseId,
 campaignId)` (čekající ohlášení rodu dostanou `campaignId`); `harmless(…, campaignId)` bere jen
-  ohlášení téhož tažení; `stepCampaigns` (`endPassages`, `StepCampaignsDeps.passages`) po uložení
+  ohlášení téhož tažení; `stepCampaigns` (endPassages, `StepCampaignsDeps.passages`) po uložení
   tažení ve fázi `done` / `disbanded` (i u už skončeného) zavolá `voidOfCampaign`. DB `schema/passage.ts`,
   migrace `0035_passage` + `0036` (`campaign_id`), adaptér `adapters/passage-repository.ts`.
   **Úhlopříčná mapa** (cesta mezi mapami je čtyřsousedná – Mapu po mapě, oprava Úlohy 5): tažení
@@ -2513,7 +2523,7 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
     `sightingsOf` stavu cílové vsi v den taktu – ves se čte jen s něčím objeveným, jako v boji);
     bez stopy i staveb nic. Na konci tažení (`finish`) `seenKnowledge` – všechny cizí mapy,
     seřazené podle políčka.
-  - **Doručení** – `stepOne` (`leaderKnowledge`) doplní rod: `houseId` ze stavu, u bodu bez něj
+  - **Doručení** – `stepOne` (leaderKnowledge) doplní rod: `houseId` ze stavu, u bodu bez něj
     `StepCampaignsDeps.houses.activeOf(playerId)`; vloží ji do `CampaignOutbox.knowledge` (bod se
     uloží hned) a `deliverOutbox` ji doručí `KnowledgeRepository.merge` (`mergeKnowledge` s pokrytím
     – dům ze starší znalosti, na jehož místo muži jistě dohlédli a neviděli ho, zmizí;
@@ -2528,8 +2538,8 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
   - **Testy** – `campaign.test.ts` (znalost jen na cizích mapách, vydání na konci, opevnění, ohrady,
     kostel a další stavby v dohledu, pohled nečte žádnou ves navíc – ves po cestě se stavbami,
     prázdná mapa se stopou, po kouscích, z JSON a ze zmraženého bodu = vcelku; s rodem i bez něj
-    stejné – vzdání, boj s padlými, rozpad, bod bez znalosti), `step-campaigns.test.ts` (rod ze
-    stavu i podle hráče), `war-scene.test.ts` (útočník na mapě cíle, vlastní stopa, obránce bez znalosti).
+    stejné – vzdání, boj s padlými, rozpad, bod bez znalosti), step-campaigns.test.ts (rod ze
+    stavu i podle hráče), war-scene.test.ts (útočník na mapě cíle, vlastní stopa, obránce bez znalosti).
 - **Testy:** `domain/war/__tests__/campaign.test.ts` (cíl ve vodě – skupiny dojdou na břeh),
   `domain/war/__tests__/sight.test.ts`, `raid-campaign.test.ts` (objevený dům).
 
@@ -2613,7 +2623,7 @@ alarm.owner.lordId, den)` (`people` ve `WarSceneDefender` z téže mezipaměti);
 - **Testy:** `domain/war/__tests__/scene-view.test.ts` (padlí a ranění do konce dne vedle pochodu,
   další den ne, mlha padlých; `sceneFolkOf`; útěk – kdo, kam, od kdy, dobytek, rozhodnutý boj,
   starší stav, útočník ani bez lesa nic; odehnané stádo – útočník vždy, obránce jen v dohledu),
-  `application/__tests__/war-scene.test.ts` (obránce – útočníci v dohledu mužů i domů,
+  application/__tests__/war-scene.test.ts (obránce – útočníci v dohledu mužů i domů,
   mlha, cíl mimo dohled, cizí bez zdraví se zásahy, ves jednou za herní den; po boji pochod; padlí
   a útěk ze stavu vsi i po odchodu vojska, další den nic;
   útočník na své mapě; cizí sídlo; `warSceneOnMap` – obránci v dohledu, jen objevené domy, obránce
@@ -2623,7 +2633,7 @@ alarm.owner.lordId, den)` (`people` ve `WarSceneDefender` z téže mezipaměti);
   podle zásahů, rány z vynechaných taktů `strikeTicks`), e2e `multiplayer-war.spec.ts` (napadená
   ves B má ve scéně vojsko – `data-war-men` na plátně, útěk do lesa se stádem – `armyStats`
   `army-cow` = ovce v lese, vojsko doma u A, B ho pak nevidí), db
-  `campaign-repository.db.test.ts` (`activeAgainst`).
+  campaign-repository.db.test.ts (`activeAgainst`).
 
 ## Začít znovu během nájezdu (14. 11. 2026)
 
@@ -2634,7 +2644,7 @@ design/war.md – Začít znovu během nájezdu (útočník i obránce).
   z `CampaignRepository.activeOf`, které hráč vede (`state.playerId` – tažení, kde je jen vazal
   ve službě, ne), dostane jeho jménem záměr `turn-back` se značkou `restart` na takt
   `tickOfMs(now) + INTENT_LEAD_TICKS`. Odmítne-li `addIntent` takt (bod je dál), zkusí první takt
-  za bodem (nejvýš `TURN_BACK_ATTEMPTS` = 3× – `queueIntentPastPoint` v `application/campaigns.ts`,
+  za bodem (nejvýš TURN_BACK_ATTEMPTS = 3× – queueIntentPastPoint v `application/campaigns.ts`,
   sdílí ho i obránce); skončené tažení nechá být. Volá se i bez vsí –
   opakovaný restart po pádu záměry dopíše. `RestartGameDeps` mají `campaigns` a `world` (web
   `restartGameForPlayer` – `currentWorld()`). Nové upozornění nevzniká.
@@ -2693,7 +2703,7 @@ escheat.ts` – `escheatVillage` + konec vlády vojvody dnem vzdání, `endedDay
   s `houseId`, které není živým rodem hráče. seznam tažení (zrušený panel Vojsko) ho vůdci nevracel; `deliverOutbox(deps, outbox, leader)`
   upozornění vůdci ze starého vojska zahodí (rod se hledá, jen když nějaké jde vůdci; `stepOne`
   předává stav tažení, výjezd ne). Scéna (`warSceneOnMap`, pohled `attack` ve `warScene`) jde přes kontrolu
-  `mayHandleCampaign(deps, state, playerId)` (`HandleCampaignDeps`): vůdce – rod tažení je živý rod
+  `mayHandleCampaign(deps, state, playerId)` (HandleCampaignDeps): vůdce – rod tažení je živý rod
   hráče; vazal – aspoň jeden jeho muž žije ve vsi, kterou hráč drží (sídlo vsi ze
   `stampsOfVillages` je v `settlements.listActive` – ne archiv, ne vzdaná ani čekající na převod).
   Pohled obránce (`defend`) kontrolu nemá – cizí vojsko vidí dál.
@@ -2705,7 +2715,7 @@ escheat.ts` – `escheatVillage` + konec vlády vojvody dnem vzdání, `endedDay
   `evacuation.test.ts` (útěk obránců jako po „Domů“), `application/__tests__/restart-game.test.ts`
   (vedené tažení × vazal, odmítnutý takt, pád a opakovaný restart; obránce ve třech fázích,
   zpáteční cesta = archiv, dva nájezdy, uprchlíci z archivovaného hradiště, pád po převodu),
-  `step-campaigns.test.ts` (worker ve všech fázích s archivovanou vsí domova, muži vazala domů
+  step-campaigns.test.ts (worker ve všech fázích s archivovanou vsí domova, muži vazala domů
   jednou, dvojitý restart; archiv v loaderu, upozornění starého vojska).
 
 ## Hráč ve vsi a mimo ni (14. 11. 2026)
@@ -2779,8 +2789,8 @@ vždy, vojsko se vrátí s důvodem `'yielded'` a odnese jen to, co už vzalo (`
 
 Testy: `alarm-steward.test.ts`, describe „zajatý vojvoda a vzdání“ a „po kouscích taktů“.
 
-**Odpověď workeru (Úloha 6).** `answerPresence` (`application/defender-presence.ts`) volá `stepOne`
-(`step-campaigns.ts`) po výpočtu kola v obou větvích – stav jen v paměti i uložený bod (po `stale`
+**Odpověď workeru (Úloha 6).** answerPresence (`application/defender-presence.ts`) volá `stepOne`
+(step-campaigns.ts) po výpočtu kola v obou větvích – stav jen v paměti i uložený bod (po `stale`
 ne). Port `StepCampaignsDeps.presence` (`Pick<PresenceRepository, 'lastSeen'>`), ve workeru
 `createPresenceRepository(db)` (`apps/worker/src/main.ts`). Které vsi odpověď chtějí, určí doména
 (`presenceWanted` v `alarm-steward.ts`; NPC ves nikdy):
@@ -2811,8 +2821,8 @@ Výsledek: nepřítomnému hráči ves zareaguje v taktu dotazu + 2 (další kol
 přítomnost obnovuje nejvýš po 86 taktech a kole, ves proto čeká na jeho pokyn. Když hráč odejde,
 rozhodne správce `absentTicks` + 1 taktů po posledním zápisu přítomnosti.
 
-Testy: `defender-presence.test.ts` (dotaz, čekající záměr, bez portu, obnova, vojsko se vrací, ořez
-na takt záměru), `alarm-world.test.ts` – describe „worker odpovídá na přítomnost obránce“ (přítomný
+Testy: defender-presence.test.ts (dotaz, čekající záměr, bez portu, obnova, vojsko se vrací, ořez
+na takt záměru), alarm-world.test.ts – describe „worker odpovídá na přítomnost obránce“ (přítomný
 hráč 700 taktů, nepřítomný v taktu dotazu + 2, odchod, volba hráče, paměť kola); přítomnost v paměti
 `InMemoryPresence`.
 
@@ -2836,10 +2846,10 @@ hráč 700 taktů, nepřítomný v taktu dotazu + 2, odchod, volba hráče, pam�
   kola; platí `OWNER_KEEP_TICKS` = 86 taktů ≈ 22 s, starší zapomene konec kola) – vlastník
   nevarované vsi na mapě vojska se tak čte nejvýš jednou za ¼ herního dne, ne každé kolo.
   `refugeHostsOf` jen na dotaz (vstup do varování, posel, útěk), s vlastníkem se nespojuje.
-  Testy: `alarm-world.test.ts` – describe „vlastníci vsí v kole smyčky“.
+  Testy: alarm-world.test.ts – describe „vlastníci vsí v kole smyčky“.
 - **Pohled varování** (`alarm-view.ts`): `latestAlarm` přeskočí varování skončené vzdáním
   (`alarmEnded`) – jiné tažení, které ves dál ohrožuje, zůstane vidět a dostane příkazy; body
-  tažení čte jednou (`FoundAlarm.all` pro `yieldedBefore`). Bílá vlajka (`yieldLord`) jen u cíle
+  tažení čte jednou (`FoundAlarm.all` pro yieldedBefore). Bílá vlajka (`yieldLord`) jen u cíle
   tažení – ves, na kterou vojsko netáhne, nemá co vzdát (vzdáním končí nájezd), vlajka chybí.
 - **Scéna:** vojvoda doma vidí celé vojsko (`warSceneFor` – `seesAll`) jen, když ho tažení dnes
   neodvedlo (`alarmTaken` – posel, uprchlíci, zajetí; `WarSceneDeps.world`).
@@ -2878,7 +2888,7 @@ a zástupce beze změny).
 
 ## Měření tažení a e2e celé války (Ú6.17)
 
-- **Měření** `apps/worker/scripts/measure-campaigns.ts` (v paměti, skutečné `stepCampaigns`) –
+- **Měření** apps/worker/scripts/measure-campaigns.ts (v paměti, skutečné `stepCampaigns`) –
   tabulka a rozbor v `docs/code/worker.md` – Výkon – Tažení. Změřeno 7. 11. 2026 (jedno jádro):
   pochod 1 / 5 / 20 tažení × 60 mužů 0,4 / 1,6 / **4,4 %** jádra (cíl ≤ 25 % pro 20 tažení
   **splněn**; bez paměti workeru 2,4 / 10,5 / 39,7 %), 5 tažení u opevněných vsí (15 průlomů,

@@ -1457,7 +1457,7 @@ export function rerouteFortificationSectionForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'rerouteFortificationSection', (ctx) =>
     rerouteFortificationSection(
-      { villages: villages(), campaigns: gameDeps().campaigns },
+      { villages: villages() },
       {
         villageId: ctx.villageId,
         landscape: ctx.landscape,

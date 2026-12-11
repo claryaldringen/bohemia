@@ -1,9 +1,15 @@
 import type { CampaignOutbox, JourneyIntent, JourneyState } from '../domain/war';
 import type { GridCell } from '../domain/village/people/world-grid';
-import type { CheckpointSave } from './campaigns';
 
 // Port úložiště výjezdů vojvody (lord-control.md; plán 2026-11-13 – Úloha 2): stejná sémantika
-// kontrolního bodu a záměrů jako u tažení (`CampaignRepository`), jen stav je `JourneyState`.
+// kontrolního bodu a záměrů; stav je `JourneyState` (dřív sdílel port se starým tažením).
+
+/** Výsledek uložení kontrolního bodu. */
+export type CheckpointSave =
+  /** Uloženo. */
+  | 'saved'
+  /** Mezitím přibyl záměr do spočtených taktů, nebo se bod posunul – nic se neuložilo. */
+  | 'stale';
 
 /** Kontrolní bod výjezdu – stav do `state.tick` a nedoručené události (tvar jako u tažení). */
 export interface JourneyCheckpoint {

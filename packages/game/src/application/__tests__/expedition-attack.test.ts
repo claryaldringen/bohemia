@@ -27,7 +27,6 @@ import {
   type ExpeditionInput,
 } from '../expedition';
 import { houseName } from '../negotiation-chronicle';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -85,7 +84,6 @@ async function setup(): Promise<World> {
     houses,
     villages,
     settlements,
-    campaigns: new InMemoryCampaigns(),
     journeys,
     cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
     world: OFFICIAL_WORLD,

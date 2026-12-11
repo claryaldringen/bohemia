@@ -13,9 +13,8 @@ vstupní bod (composition root) jako web – žádná herní logika, jen plánov
   `WORLD_END` se čtou i z `apps/web/.env.local` (proměnné z prostředí mají přednost) – web a worker
   musí mít stejnou databázi i stejný „dnešek“. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
   `WORKER_IDLE_MS` (5000), `WORKER_PAUSE_MS` (20), `WORKER_LANDSCAPES` (128),
-  `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky tažení), `WORKER_LOG` (`info` / `debug`),
-  `WORKER_CONVERT_CAMPAIGNS` (výchozí ano, `0` – tažení se na výpravy nepřevádějí; e2e ho už
-  nevypínají, `docs/code/war.md` – Převod tažení na výpravu).
+  `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky výprav), `WORKER_LOG` (`info` / `debug`).
+  WORKER_CONVERT_CAMPAIGNS zrušila Úloha B12 (tažení už neexistují).
 - Produkce (PM2 vedle Next, bez Caddy) se řeší až s `docs/deployment.md`.
 
 ## Soubory
@@ -55,30 +54,20 @@ Zápisy workeru (stav vsi, bod výpravy a tažení, upozornění) oznamují trig
   výjimkách (≈ 4 h) se schránka nebere, zůstane v `negotiation_outbox` (`attempts`, `last_error`)
   pro ruční zásah a do logu jde varování „schránka účinků jednání …: 10. pokus selhal“; nejvýš 50
   schránek za krok, napřed s nejméně pokusy.
-- `src/campaign-loop.ts` – `runCampaignLoop(deps, { campaignMs }, signal)`: **smyčka tažení**
-  vedle smyčky vsí (`main.ts` je pouští spolu přes `Promise.all`, signál ukončí obě). Kolo napřed
-  převede běžící tažení na výpravy (`convert` = `convertCampaigns` – `docs/code/war.md`, Převod
-  tažení na výpravu; převod do logu `info`, chyba jako u tažení), pak
-  `stepCampaigns` (`docs/code/war.md` – Tažení po taktech) každých `campaignMs` od začátku kola;
-  chyba jednoho tažení (`failed` ve výsledku) ani celého kola (např. chybějící tabulka před
-  migrací) smyčku nezastaví, stejná chyba se do logu opakuje nejvýš jednou za minutu. Bez tažení a výjezdů
-  je kolo dva dotazy (`active()` tažení a `active()` výjezdů). Zámek tažení má vlastní pool (`CAMPAIGN_LOCK_POOL_SIZE` = 2), vsi
-  tažení jdou úložištěm bez paměti dávky (`createVillageRepository`), mapy políček
-  `createCampaignCells` (`packages/server`) – krajiny prázdných políček v LRU, které worker před
-  každým kolem zvětší podle map v paměti tažení i výjezdů (`reserve(cellsInNeed(…))`, nejméně
-  `CAMPAIGN_CELL_CACHE_SIZE` = 16 a k tomu 16 volných; Výkon – Mapy prázdných políček). Paměť
-  tažení napříč koly (`newCampaignMemory` – poslední
-  spočtený stav, kontrolní bod podle verze, mapy a vsi minulého kola a mřížky pochodu, Výkon –
-  Tažení) drží proces; restart ji zahodí (počítá od bodu). Po výpočtu kola tažení odpoví varovaným
-  vsím na přítomnost hráče záměrem `alarm-presence` (`answerPresence` s portem
-  `createPresenceRepository` – `docs/code/war.md`, Hráč ve vsi a mimo ni: Odpověď workeru).
-  **Výjezdy vojvody** (`docs/code/journey.md`
-  – Worker): po `stepCampaigns` pustí kolo v témže okamžiku `stepJourneys` (`CampaignLoopDeps.journeys`)
-  se stejným zámkem, mapami a vsemi, úložištěm `gameDeps.journeys`, válkami `gameDeps.wars`,
-  doručením boje skupin `fightDeliveryDeps(gameDeps)` a **vlastní** pamětí (`newCampaignMemory<JourneyState>()` – konec kola zapomene, co mezi jeho id
-  není). Chyba kola tažení výjezdy nezastaví a naopak; chyby výjezdů se hlásí zvlášť („chyba
-  výjezdu …“, „kolo výjezdů selhalo: …“) – stejná chyba tažení i výjezdů nejvýš jednou za minutu,
-  i když se chyby obou kol střídají.
+- `src/journey-loop.ts` – `runJourneyLoop(deps, { campaignMs }, signal)`: **smyčka výprav** vedle
+  smyčky vsí (`main.ts` je pouští spolu přes `Promise.all`, signál ukončí obě). Kolo pustí
+  `stepJourneys` (`JourneyLoopDeps.journeys`; `docs/code/journey.md` – Worker) každých `campaignMs`
+  (`WORKER_CAMPAIGN_MS`, jméno z dob tažení zůstalo) od začátku kola: zámek `createCampaignLock`
+  s vlastním poolem (`CAMPAIGN_LOCK_POOL_SIZE` = 2), vsi úložištěm bez paměti dávky
+  (`createVillageRepository`), mapy políček `createCampaignCells` (`packages/server` – krajiny
+  prázdných políček v LRU, které worker před každým kolem zvětší podle map v paměti výprav,
+  `reserve(cellsInNeed(…))`), úložiště `gameDeps.journeys`, války `gameDeps.wars`, doručení boje
+  skupin `fightDeliveryDeps(gameDeps)` a **vlastní** paměť (`newCampaignMemory<JourneyState>()` –
+  konec kola zapomene, co mezi aktivními id není; restart ji zahodí). Chyba jedné výpravy (`failed`
+  ve výsledku) ani celého kola smyčku nezastaví, stejná chyba se do logu opakuje nejvýš jednou za
+  minutu („chyba výjezdu …“, „kolo výjezdů selhalo: …“). Staré tažení (tabulky `campaign*`,
+  `stepCampaigns`, převod convertCampaigns a WORKER_CONVERT_CAMPAIGNS) zrušila Úloha B12
+  plánu 2026-12-06-groups – popisy jejich výkonu níž jsou historické.
 - `src/wake.ts` – `nextWakeMs` (do 1 s po začátku dalšího herního dne, nejvýš `idleMs`) a
   `SkipTable` (odklady: zámek ve webu 2 s, chyba 1 min zdvojováním do 15 min; use-case dostane
   množinu `skip`).
@@ -211,7 +200,7 @@ trhu) nechá v odchozí schránce `outbox`; `advancePlayer` ji doručí pod zám
 ## Testy
 
 - `apps/worker/src/__tests__` – konfigurace, `nextWakeMs` / `SkipTable`, smyčka s falešnými
-  hodinami, `signalHandler`, smyčka tažení (`campaign-loop.test.ts` – perioda, chyba tažení i kola
+  hodinami, `signalHandler`, smyčka tažení (`journey-loop.test.ts` – perioda, chyba tažení i kola
   smyčku nezastaví, opakovaná chyba jednou; výjezdy v okamžiku kola po tažení, střídající se chyby
   kol tažení a výjezdů jednou každá).
 - **Souběh web × worker** (`packages/server/src/__tests__/web-worker-race.db.test.ts`, `test:db`
@@ -346,7 +335,7 @@ zahodila), od kola 3 žádná mapa a 1–6 ms. Otisk stavů po 7 kolech je s mez
 
 ### Tažení (Úloha 6.17)
 
-`apps/worker/scripts/measure-campaigns.ts` – v paměti (žádná databáze): 1 / 5 / 20 tažení × 60
+apps/worker/scripts/measure-campaigns.ts – v paměti (žádná databáze): 1 / 5 / 20 tažení × 60
 mužů (3 skupiny, NPC velitel) na pochodu přes skutečné krajiny prázdných políček
 (`emptyCellLandscape`), 5 tažení u opevněných vsí (palisáda z bodů kolem jádra, postoj bránit –
 útočiště, prolamování) a 5 tažení na varované vsi („varování 5“ – správce NPC pošle posla a lidi
@@ -413,7 +402,7 @@ a kolo, i když paměť workeru měla tentýž stav. Teď se kolo ptá jen na ot
 - `villageWatchers` (vlastník a průchod) a `deliver` (existuje ves?) jen přes `stampsOfVillages`,
   mapa políčka se sídlem (`createCampaignCells`) bere id vsí z `stampsOf([sídlo])`.
 
-`apps/worker/scripts/measure-campaign-db.ts` – nad skutečnou databází `bohemia_measure` (nikdy
+apps/worker/scripts/measure-campaign-db.ts – nad skutečnou databází `bohemia_measure` (nikdy
 `bohemia` pro zápis; zdrojová ves = největší ves `bohemia`, jen čtení): 20 tažení × 60 mužů, každé
 u vlastní kopie velké vsi (nájezd), tažení a body v paměti, vsi, sídla, rody a vazalství z DB,
 s pamětí workeru. Za kolo (4 takty) skutečný čas a bajty přečtené ze spojení poolu. Ves `bohemia`
@@ -438,7 +427,7 @@ jednou načte celé.
 
 ### Varování a útěk do hradiště (plán 2026-11-09 – Úloha 15)
 
-**Tažení s varováním** – `measure-campaigns.ts` jako výš, scénáře „varování 5“ (5 tažení na
+**Tažení s varováním** – measure-campaigns.ts jako výš, scénáře „varování 5“ (5 tažení na
 varované vsi NPC – oči vsi, posel a útěk „se vším“ do hradiště o políčko dál) a „pochod 15 +
 varování 5“ (20 tažení × 60 mužů, z toho 5 s varováním). Změřeno 10. 11. 2026 (M-série, jedno
 jádro):
@@ -529,7 +518,7 @@ jeho otisk `JSON.stringify` (≈ 120 µs) – v každém kole, i když se bod 40
   jinak takt čeká a ves se načte znovu. Mapa nebo ves, na kterou se takty přestaly ptát, vypadne. Dřív první `stepCampaign` kola vracel hned `waiting` (mapy) a u vsi na cestě druhý
   zkopíroval stav a spadl na `MissingData` (ves) – kopie zahozena. Dotazy varování (`alarmOf`,
   `refugeHostsOf`, `domainOf`) se předem **nenačítají** – takt je potřebuje jen při vstupu vsi do
-  varování, předem by šly do úložiště dotazy navíc (`alarm-world.test.ts` – na každou odpověď jen
+  varování, předem by šly do úložiště dotazy navíc (alarm-world.test.ts – na každou odpověď jen
   jednou).
 - **Vlastníci vsí** (`CampaignMemory.owners`): na vlastníka se takt ptá u každé nevarované vsi na
   mapě vojska – načtený vlastník platí `OWNER_KEEP_TICKS` (86 taktů ≈ 22 s) i v dalších kolech,
@@ -557,7 +546,7 @@ paměť bodu, jedno měření při load ≈ 20: opevněné 593, varování 1 357
 **Pohled na varování** – panel dvorce se při varování ptá na událost `alarm` (`use-alarm.ts` – ≈ s
 každým uložením bodu tažení, o kterém ves ví, tedy ≈ každých 10 s; server-events.md – Válka) a server
 pokaždé spočte `villageAlarmView`: přístup k vsi, Vrátit se, tažení s varováním (kontrolní bod),
-kandidáti hradišť, mapy políček a volby (`alarmChoices`). `apps/worker/scripts/measure-alarm-view.ts`
+kandidáti hradišť, mapy políček a volby (`alarmChoices`). apps/worker/scripts/measure-alarm-view.ts
 – nad skutečnou databází `bohemia_measure_alarm` (vytvoří a zmigruje; zdroj = největší ves `bohemia`,
 jen čtení): ves hráče a jeho hradiště jako kopie zdroje, tažení 60 mužů s varováním vsi; čas dotazu
 a jeho části (repozitáře obalené měřičem), „před“ = paměť vsí jen na jeden dotaz (`withVillageCache`),
@@ -587,7 +576,7 @@ Dřív stál dotaz ≈ 76 ms (3 % jádra na jednoho hráče s otevřeným panele
 
 ### Hustý les v mřížce pochodu (plán 2026-11-16-dense-forest – Úloha 8)
 
-`measure-campaigns.ts` (výchozí argumenty, takty/s – vyšší je lepší; RSS z `/usr/bin/time -l`,
+measure-campaigns.ts (výchozí argumenty, takty/s – vyšší je lepší; RSS z `/usr/bin/time -l`,
 kolísá o ≈ ±50 MB mezi běhy). Báze = `chore/next-upgrade` (feat/landscape + Next.js 16.4.6),
 „před“ = větev 16. 11. 2026 (Úloha 8), „po“ = větev s opravou NPC velitele a pamětí posunutého
 cíle (17. 11. 2026, báze i „po“ měřené po sobě na klidném stroji):

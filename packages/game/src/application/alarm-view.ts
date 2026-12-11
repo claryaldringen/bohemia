@@ -5,14 +5,11 @@ import { alarmEnded, alarmVillage, type AlarmIntentBody } from '../domain/war/al
 import { alarmChoices, heardTick, type AlarmChoices } from '../domain/war/alarm-steward';
 import type { AlarmFlight, AlarmMessenger, AlarmVillage } from '../domain/war/alarm-types';
 import { MissingData, tickContext, type TickContext } from '../domain/war/campaign-tick';
-import type { CampaignMap, CampaignState, CampaignWorld } from '../domain/war/campaign-types';
-import { yieldingLord } from '../domain/war/campaign';
+import type { CampaignMap, CampaignWorld } from '../domain/war/campaign-types';
 import { journeyAlarmHost } from '../domain/war/journey-alarm';
 import { upgradeJourney } from '../domain/war/journey-upgrade';
 import type { RaidHost } from '../domain/war/raid-host';
 import { flightPace, refugeLeg } from '../domain/war/evacuation';
-import { lordHomeAt } from '../domain/war/lord-home';
-import { prisonerKey } from '../domain/war/raid-apply';
 import type { MarchGridMemo } from '../domain/war/march-grid';
 import { domainTargets, type DomainTarget } from '../domain/war/messenger';
 import {
@@ -25,12 +22,7 @@ import {
 } from '../domain/war/refuge-choice';
 import { WAR } from '../domain/war/rules-war';
 import { hoursPerTick, INTENT_LEAD_TICKS, tickOfMs } from '../domain/war/ticks';
-import {
-  queueCampaignIntent,
-  type AlarmOwnerPort,
-  type CampaignCells,
-  type CampaignRepository,
-} from './campaigns';
+import type { AlarmOwnerPort, CampaignCells } from './campaigns';
 import { refugeReturnState } from './refuge-return';
 import type { JourneyRepository } from './journeys';
 import { ACTION_RIGHTS, requireRight, villageAccess, type RightsDeps } from './rights';
@@ -173,10 +165,9 @@ export interface AlarmView {
 }
 
 export interface AlarmViewDeps extends RightsDeps {
-  campaigns: Pick<CampaignRepository, 'activeAlarming' | 'checkpoint'>;
   /**
    * Výpravy, které ves varovaly (plán 2026-12-06-groups – Úloha B5, Rozhodnutí plánu 14 – varování
-   * žije ve výpravě útočníka jako v tažení); chybí – jen tažení.
+   * žije ve výpravě útočníka); chybí – žádné varování.
    */
   journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint'>;
   /** Mapy políček (krajina, vsi na mapě) – jako tažení. */
@@ -193,7 +184,6 @@ export interface AlarmViewDeps extends RightsDeps {
 }
 
 export interface CommandAlarmDeps extends AlarmViewDeps {
-  campaigns: Pick<CampaignRepository, 'activeAlarming' | 'checkpoint' | 'addIntent'>;
   journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint' | 'addIntent'>;
 }
 
@@ -222,11 +212,7 @@ interface FoundAlarm {
   journey: boolean;
   /** Hostitel varování – tažení, nebo výprava (`journeyAlarmHost`). */
   s: RaidHost;
-  /** Stav tažení (vzdání vojvody); varování ve výpravě – null. */
-  campaign: CampaignState | null;
   av: AlarmVillage;
-  /** Stavy všech tažení, ve kterých ves je (`activeAlarming`) – čtou se jednou (`yieldedBefore`). */
-  all: readonly CampaignState[];
 }
 
 /**
@@ -235,32 +221,25 @@ interface FoundAlarm {
  * skončilo vzdáním vojvody (`alarmEnded` – Ruling 7), se přeskočí – jiné tažení ves ohrožovat může.
  */
 async function latestAlarm(
-  deps: Pick<AlarmViewDeps, 'campaigns' | 'journeys'>,
+  deps: Pick<AlarmViewDeps, 'journeys'>,
   villageId: string,
   playerId: string,
 ): Promise<FoundAlarm | null> {
-  const all: CampaignState[] = [];
-  const pick: { best: Omit<FoundAlarm, 'all'> | null } = { best: null };
-  const consider = (campaignId: string, s: RaidHost, campaign: CampaignState | null): void => {
+  const pick: { best: FoundAlarm | null } = { best: null };
+  const consider = (campaignId: string, s: RaidHost): void => {
     const av = alarmVillage(s, villageId);
     if (!av || av.warnTick > s.tick || av.owner.playerId !== playerId) return;
     if (alarmEnded(s, villageId)) return;
     if (!pick.best || av.warnTick >= pick.best.av.warnTick) {
-      pick.best = { campaignId, journey: campaign === null, s, campaign, av };
+      pick.best = { campaignId, journey: true, s, av };
     }
   };
-  for (const campaignId of await deps.campaigns.activeAlarming(villageId)) {
-    const s = (await deps.campaigns.checkpoint(campaignId))?.state;
-    if (!s) continue;
-    all.push(s);
-    consider(campaignId, s, s);
-  }
   // výpravy, které ves varovaly (Úloha B5) – shoda taktu varování: novější (výprava) vyhraje
   for (const journeyId of (await deps.journeys?.activeAlarming(villageId)) ?? []) {
     const point = await deps.journeys?.checkpoint(journeyId);
-    if (point) consider(journeyId, journeyAlarmHost(upgradeJourney(point.state)), null);
+    if (point) consider(journeyId, journeyAlarmHost(upgradeJourney(point.state)));
   }
-  return pick.best ? { ...pick.best, all } : null;
+  return pick.best;
 }
 
 /**
@@ -484,7 +463,7 @@ export async function villageAlarmView(
               : null,
         }
       : null,
-    yieldLord: await yieldState(world, found),
+    yieldLord: null,
     ret,
   };
   if (domain) {
@@ -499,54 +478,6 @@ export async function villageAlarmView(
   return view;
 }
 
-/**
- * Vojvoda `lordId` vsi `villageId` se už vzdal v některém tažení (`battle.lordYielded`, zajatec s klíčem
- * vojvody v kořisti nebo mezi `captives`): druhé tažení na touž ves ho vidí doma až do dopočtu vsi
- * (Review Focus 4), takže druhé vzdání odmítne už pohled. `states` – tažení, ve kterých ves je
- * (`FoundAlarm.all` – přečtená jednou v `latestAlarm`).
- */
-function yieldedBefore(
-  states: readonly CampaignState[],
-  villageId: string,
-  lordId: number,
-): boolean {
-  for (const s of states) {
-    if (s.target.villageId !== villageId) continue;
-    if (s.battle?.lordYielded === lordId) return true;
-    const key = prisonerKey(s.id, lordId);
-    if (s.loot?.prisoners?.some((p) => p.id === key) === true) return true;
-  }
-  return false;
-}
-
-/**
- * Vzdání vojvody v pohledu: null – hráčův muž ve vsi nežije, nebo ves není cíl tažení (war.md – Hráč
- * ve vsi a mimo ni: vzdáním končí nájezd – ves, na kterou vojsko netáhne, nemá co vzdát; bílá vlajka
- * se jí nenabízí); jinak důvod, proč nejde (`lordAway` – není doma, padl nebo se už vzdal;
- * `notRaided` – vojsko ještě není na mapě cíle, nebo nájezd skončil), nebo null – jde
- * (`yieldingLord`).
- */
-async function yieldState(
-  world: AlarmWorld,
-  found: FoundAlarm,
-): Promise<{ blocked: AlarmViewBlock | null } | null> {
-  const { campaign: s, av } = found;
-  const lordId = av.owner.lordId;
-  // vzdání vojvody jen před tažením – před skupinou výpravy ne (návrh Clauda, Úloha B5)
-  if (s === null || lordId === undefined || av.villageId !== s.target.villageId) return null;
-  const record = await world.record(av.villageId);
-  if (!record?.state.people.some((p) => p.id === lordId)) return null;
-  if (yieldedBefore(found.all, av.villageId, lordId)) return { blocked: 'lordAway' };
-  const fell = s.battle?.fighters.some((f) => f.side === 'defend' && f.ref === lordId && f.killed);
-  if (fell === true) return { blocked: 'lordAway' };
-  const check = await world.compute((ctx) => ({
-    home: lordHomeAt(s, av.villageId, av.owner, ctx),
-    can: yieldingLord(s, av, ctx) !== null,
-  }));
-  if (check?.can === true) return { blocked: null };
-  return { blocked: check?.home === false ? 'lordAway' : 'notRaided' };
-}
-
 /** Proč příkaz nejde – stejné volby jako pohled (`alarmChoices`); null – jde. */
 async function commandBlock(
   deps: CommandAlarmDeps,
@@ -555,8 +486,8 @@ async function commandBlock(
 ): Promise<AlarmViewBlock | null> {
   const { s, av } = found;
   if (command.kind === 'yield-lord') {
-    const state = await yieldState(new AlarmWorld(deps), found);
-    return state === null ? 'lordAway' : state.blocked;
+    // vzdání vojvody jen před tažením – před skupinou výpravy ne (návrh Clauda, Úloha B5)
+    return 'lordAway';
   }
   if (command.kind === 'domain') {
     const domain = await domainOf(deps, found);
@@ -629,17 +560,12 @@ export async function commandAlarm(
   if (blocked !== null) return { ok: false, reason: ALARM_BLOCKED[blocked] };
   const body = intentOf(found.village.id, input.command);
   const queued =
-    alarm.journey && body.kind !== 'lord-surrender'
-      ? await deps.journeys?.addIntent(alarm.campaignId, {
+    body.kind === 'lord-surrender'
+      ? false
+      : await deps.journeys?.addIntent(alarm.campaignId, {
           tick: tickOfMs(input.nowMs, deps.world) + INTENT_LEAD_TICKS,
           byPlayer: input.playerId,
           body: { kind: 'alarm', alarm: body },
-        })
-      : await queueCampaignIntent(deps, {
-          campaignId: alarm.campaignId,
-          playerId: input.playerId,
-          body,
-          nowMs: input.nowMs,
         });
   return queued
     ? { ok: true, campaignId: alarm.campaignId }

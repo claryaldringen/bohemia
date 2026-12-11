@@ -13,9 +13,9 @@ import { LAUNCH, MEADOW, SUMMER, world } from '../../domain/war/__tests__/campai
 import { takeCaptives } from '../../domain/war/journey-captives';
 import { JOURNEY } from '../../domain/war/rules-war';
 import { hoursPerTick } from '../../domain/war/ticks';
-import { newCampaignMemory } from '../step-campaigns';
+import { newCampaignMemory } from '../step-shared';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
-import { InMemoryCampaignLock } from './in-memory-campaigns';
+import { InMemoryCampaignLock } from './in-memory-campaign-lock';
 import { InMemoryDisputes } from './in-memory-disputes';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';

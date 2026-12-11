@@ -5,7 +5,6 @@ import {
   villageNetWalk,
   type WallKind,
 } from '../domain/village';
-import type { CampaignRepository } from './campaigns';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -30,25 +29,15 @@ const PENDING_HORIZON_DAYS = 366;
 /**
  * Bojuje se u vsi podle světa mimo její stav (návrh Clauda – nový tvar přečísluje díly): ve
  * schránce čeká nedoručená událost boje (`contestsFortification` – průlom s čísly dílů, den
- * vojska na mapě, výsledek nájezdu), nebo proti vsi běží tažení (aktivní i s nedoručenými
- * událostmi – `CampaignRepository.active`).
+ * vojska na mapě, výsledek nájezdu).
  */
 async function villageContested(
-  deps: {
-    villages: VillageRepository;
-    campaigns?: Pick<CampaignRepository, 'active' | 'checkpoint'>;
-  },
+  deps: { villages: VillageRepository },
   villageId: string,
   today: number,
 ): Promise<boolean> {
   const later = await deps.villages.inbox.pending(villageId, today, today + PENDING_HORIZON_DAYS);
-  if (later.some((e) => contestsFortification(e.body))) return true;
-  if (!deps.campaigns) return false;
-  for (const id of await deps.campaigns.active()) {
-    const point = await deps.campaigns.checkpoint(id);
-    if (point?.state.target.villageId === villageId) return true;
-  }
-  return false;
+  return later.some((e) => contestsFortification(e.body));
 }
 
 /**
@@ -57,11 +46,7 @@ async function villageContested(
  * u vsi bojuje (`villageContested`, cizí vojsko dnes na mapě vsi – `FORT_UNDER_ATTACK`).
  */
 export async function rerouteFortificationSection(
-  deps: {
-    villages: VillageRepository;
-    /** Tažení proti vsi (chybí – jen schránka a stav vsi). */
-    campaigns?: Pick<CampaignRepository, 'active' | 'checkpoint'>;
-  },
+  deps: { villages: VillageRepository },
   input: RerouteFortificationSectionInput,
 ): Promise<VillageResult> {
   const contested = await villageContested(deps, input.villageId, input.today);

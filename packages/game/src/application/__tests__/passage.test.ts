@@ -4,7 +4,7 @@ import { DAY, sender } from '../../domain/vassalage/__tests__/shipment-fixtures'
 import { startWarByAttack } from '../declare-war';
 import { NEWCOMER_REASONS } from '../newcomers';
 import { announcePassage, answerPassage, PASSAGE_REASONS, type PassageDeps } from '../passage';
-import { villageWatchers } from '../step-campaigns';
+import { villageWatchers } from '../step-shared';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemoryPassages } from './in-memory-passages';

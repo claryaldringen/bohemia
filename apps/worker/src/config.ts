@@ -10,14 +10,8 @@ export interface WorkerConfig {
   idleMs: number;
   pauseMs: number;
   landscapes: number;
-  /** Perioda smyčky tažení (ms) – tažení se počítají po taktech (4 za sekundu). */
+  /** Perioda smyčky výprav (ms) – výpravy se počítají po taktech (4 za sekundu). */
   campaignMs: number;
-  /**
-   * Převádět běžící tažení na výpravy (`WORKER_CONVERT_CAMPAIGNS`, výchozí ano; `0` – ne): vypínají
-   * ho jen e2e testy tažení, dokud je úloha zrušení panelu Vojsko nepřepíše na skupiny (plán
-   * 2026-12-06-groups – Úlohy B10 a B11).
-   */
-  convertCampaigns: boolean;
   logLevel: LogLevel;
 }
 
@@ -47,7 +41,6 @@ export function readConfig(env: WorkerEnv): WorkerConfig {
     pauseMs: integer(env, 'WORKER_PAUSE_MS', 20, 0),
     landscapes: integer(env, 'WORKER_LANDSCAPES', 128, 1),
     campaignMs: integer(env, 'WORKER_CAMPAIGN_MS', 1000, 100),
-    convertCampaigns: env.WORKER_CONVERT_CAMPAIGNS?.trim() !== '0',
     logLevel: level,
   };
 }

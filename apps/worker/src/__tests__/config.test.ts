@@ -10,7 +10,6 @@ describe('readConfig', () => {
       idleMs: 5000,
       landscapes: 128,
       campaignMs: 1000,
-      convertCampaigns: true,
       logLevel: 'info',
     });
     expect(config.databaseUrl).toContain('/bohemia');
@@ -21,12 +20,10 @@ describe('readConfig', () => {
       DATABASE_URL: 'postgres://x@h/db',
       WORKER_STEP_DAYS: '3',
       WORKER_LOG: 'debug',
-      WORKER_CONVERT_CAMPAIGNS: '0',
     });
     expect(config).toMatchObject({
       databaseUrl: 'postgres://x@h/db',
       stepDays: 3,
-      convertCampaigns: false,
       logLevel: 'debug',
     });
   });

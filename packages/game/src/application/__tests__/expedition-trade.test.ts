@@ -13,7 +13,6 @@ import {
 } from '../expedition';
 import { expeditionViewsFor, type PartyView } from '../expedition-view';
 import { groupTradeQuote } from '../group-trade';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -79,7 +78,6 @@ async function setup(): Promise<World> {
     houses,
     villages,
     settlements,
-    campaigns: new InMemoryCampaigns(),
     journeys,
     cells: { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) },
     world: OFFICIAL_WORLD,

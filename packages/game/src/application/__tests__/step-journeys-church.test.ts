@@ -4,7 +4,7 @@ import { msOfTick, newJourney, type JourneyState } from '../../domain/war';
 import { flat, LAUNCH, SUMMER, world } from '../../domain/war/__tests__/campaign-fixtures';
 import { CELL, DOOR, knezice, NEAR, ROOF } from '../../domain/war/__tests__/church-fixtures';
 import { stepJourneys, type StepJourneysDeps } from '../step-journeys';
-import { InMemoryCampaignLock } from './in-memory-campaigns';
+import { InMemoryCampaignLock } from './in-memory-campaign-lock';
 import { InMemoryDisputes } from './in-memory-disputes';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';

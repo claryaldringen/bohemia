@@ -1,18 +1,10 @@
 import type { WorldClock } from '../domain/calendar';
-import {
-  campaignFinished,
-  INTENT_LEAD_TICKS,
-  tickOfMs,
-  type AlarmVillage,
-  type CampaignIntent,
-  type CampaignState,
-} from '../domain/war';
+import { INTENT_LEAD_TICKS, tickOfMs, type AlarmVillage, type CampaignIntent } from '../domain/war';
 import { presenceWanted } from '../domain/war/alarm-steward';
 import { journeyFinished } from '../domain/war/journey';
 import { journeyAlarmHost } from '../domain/war/journey-alarm';
 import type { JourneyIntent, JourneyState } from '../domain/war/journey-types';
 import type { RaidHost } from '../domain/war/raid-host';
-import type { CampaignRepository } from './campaigns';
 import type { JourneyRepository } from './journeys';
 import type { PresenceRepository } from './presence';
 
@@ -28,34 +20,6 @@ interface PresenceAnswer {
   tick: number;
   byPlayer: string;
   body: Extract<CampaignIntent['body'], { kind: 'alarm-presence' }>;
-}
-
-/**
- * Záměry `alarm-presence` pro vsi, které se ptají nebo potřebují obnovit přítomnost
- * (`presenceWanted`); vrátí počet zapsaných. `seenTick` = poslední přítomnost vlastníka
- * (`PresenceRepository.lastSeen` – jeden dotaz pro všechny vlastníky) oříznutá na takt záměru
- * (Review Focus 1: worker pozadu za skutečným časem – přítomnost „z budoucnosti“ tažení platí od
- * taktu záměru); bez záznamu nebo bez portu null. Obnova jen s novější přítomností, než ves zná.
- * Čeká-li už záměr `alarm-presence` té vsi za `state.tick`, další se nepíše. Skončené tažení nic.
- */
-export async function answerPresence(
-  deps: {
-    campaigns: Pick<CampaignRepository, 'addIntent'>;
-    presence?: Pick<PresenceRepository, 'lastSeen'>;
-    world: WorldClock;
-  },
-  input: { campaignId: string; state: CampaignState; intents: readonly CampaignIntent[] },
-): Promise<number> {
-  const { state } = input;
-  if (campaignFinished(state)) return 0;
-  const answers = await presenceAnswers(deps, state, (v, playerId) =>
-    awaited(input.intents, state.tick, v, playerId),
-  );
-  let written = 0;
-  for (const answer of answers) {
-    if (await deps.campaigns.addIntent(input.campaignId, answer)) written++;
-  }
-  return written;
 }
 
 /**
@@ -122,20 +86,4 @@ async function presenceAnswers(
     });
   }
   return answers;
-}
-
-/** Čeká na ves už odpověď – záměr `alarm-presence` vlastníka s taktem za `after`? */
-function awaited(
-  intents: readonly CampaignIntent[],
-  after: number,
-  v: AlarmVillage,
-  playerId: string,
-): boolean {
-  return intents.some(
-    (i) =>
-      i.tick > after &&
-      i.byPlayer === playerId &&
-      i.body.kind === 'alarm-presence' &&
-      i.body.village === v.villageId,
-  );
 }

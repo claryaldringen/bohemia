@@ -1,18 +1,12 @@
 import type { WorldClock } from '../domain/calendar';
 import { landscapeGist, type CellGist } from '../domain/world';
 import { isVillageExtinct } from '../domain/village/core/extinction';
-import { sameCell } from '../domain/village/people/world-grid';
 import { isVillageAbandoned } from '../domain/village/people/departure';
 import type { VillageState } from '../domain/village/types';
 import type { GridCell } from '../domain/village/people/world-grid';
 import {
-  campaignFinished,
-  CHECKPOINT_TICKS,
-  dayOfTick,
   isHarmlessArmy,
   MarchGridMemo,
-  stepCampaign,
-  tickOfMs,
   UNKNOWN_ALARM_OWNER,
   type AlarmOwner,
   type CampaignIntent,
@@ -20,7 +14,6 @@ import {
   type UnitAdoption,
   type CampaignMap,
   type CampaignOutbox,
-  type CampaignState,
   type CampaignStep,
   type CampaignWorld,
   type KnowledgeOut,
@@ -30,32 +23,22 @@ import {
   type ReinforcementOrigin,
   type StrayHerd,
 } from '../domain/war';
-import type {
-  AlarmOwnerPort,
-  CampaignCells,
-  CampaignCheckpoint,
-  CampaignLock,
-  CampaignRepository,
-  VillageCell,
-} from './campaigns';
+import type { AlarmOwnerPort, CampaignCells, VillageCell } from './campaigns';
 import { ledByEndedHouse } from './campaigns';
-import { deliverFightOutbox, type FightDeliveryDeps } from './fight-delivery';
-import { answerPresence } from './defender-presence';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
-import { gistOf, recordTravelReports, type TravelReportDeps } from './world-reports';
+import { recordTravelReports, type TravelReportDeps } from './world-reports';
 import type { NoticeRepository } from './notices';
 import { passageCovers, type PassageRepository } from './passages';
 import type { PatrolPoint, PatrolRepository } from './patrols';
-import type { PresenceRepository } from './presence';
 import type { SettlementRepository } from './settlements';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRecord, VillageRepository } from './villages';
 
-// Takt workeru pro tažení (plán 2026-11-03 – Úloha 6.5, rozhodnutí 12): každé aktivní tažení
-// pod zámkem dopočte z kontrolního bodu do teď, nejvýš po 40 taktech (nebo s událostmi) uloží nový
-// bod a pak doručí události do schránek vsí (opakování téhož `ref` se zahodí) a upozornění.
-// Restart workeru nebo webu tak pokračuje z bodu se stejným výsledkem (Review bod 5).
+// Společné součásti kola výprav (`stepJourneys`): paměť workeru napříč koly, dopočet po taktech
+// s načítáním map a vsí (`computeWithLoads`) a doručení schránky bodu do vsí, zpráv a znalosti rodu
+// (`deliverOutbox`). Dřív je sdílelo i tažení (plán 2026-11-03 – Úloha 6.5); to nahradily výpravy
+// (plán 2026-12-06-groups, Úloha B12 – soubor se jmenoval `step-campaigns.ts`).
 
 /** Kolikrát nejvýš se v jednom kole načítají chybějící mapy a vsi (každé kolo posune takty). */
 const MAX_LOADS = 8;
@@ -63,71 +46,13 @@ const MAX_LOADS = 8;
 /** Jak dlouho platí vlastník vsi v paměti workeru (`CampaignMemory.owners`) – ¼ herního dne ≈ 22 s. */
 export const OWNER_KEEP_TICKS = 86;
 
-export interface StepCampaignsDeps {
-  campaigns: CampaignRepository;
-  campaignLock: CampaignLock;
-  cells: CampaignCells;
-  /** Vsi tažení – s pamětí workeru se celý stav načte jen u vsí, jejichž otisk se změnil. */
-  villages: Pick<VillageRepository, 'find' | 'stampsOfVillages' | 'archivedOf' | 'inbox'>;
-  notices: Pick<NoticeRepository, 'post'>;
-  world: WorldClock;
-  /**
-   * Kdo ves vlastní a čí vojsko je jí neškodné (war.md – Obránci). Bez toho nikdo není varován
-   * a každé vojsko škodí; composition root doplní vlastníka vsi a vztahy pána a vazalů
-   * (`isHarmlessArmy`).
-   */
-  watchers?: VillageWatchers;
-  /**
-   * Kdo za varovanou ves rozhoduje, kandidáti hradišť a doména hradiště (war.md – Varování, poslové
-   * a útěk do hradiště; plán 2026-11-09 – Úloha 6). Bez toho rod vsi neznámý (rozhoduje pravidlo),
-   * hradiště ani doména žádné.
-   */
-  alarmOwners?: AlarmOwnerPort;
-  /**
-   * Přítomnost hráčů u hry (war.md – Hráč ve vsi a mimo ni; plán 2026-11-14 – Úloha 6): po výpočtu
-   * kola dostanou varované vsi, které se ptají nebo potřebují obnovit přítomnost, záměr
-   * `alarm-presence` (`answerPresence`). Bez portu odpověď „hráč u hry nebyl“ (rozhodne správce).
-   */
-  presence?: Pick<PresenceRepository, 'lastSeen'>;
-  /** Skončené tažení ukončí svá ohlášení průchodu (war.md – Pohyb). */
-  passages?: Pick<PassageRepository, 'voidOfCampaign'>;
-  /**
-   * Úložiště znalosti rodu (plán 2026-11-13 – Úloha 11): stopa a objevená obydlí z tažení jdou rodu
-   * vůdce. Bez něj se znalost z tažení zahodí (a kvůli ní se bod neukládá dřív).
-   */
-  knowledge?: Pick<KnowledgeRepository, 'merge'>;
-  /**
-   * Zprávy rodu o mapách světa (plán 2026-12-04 – Úloha 6): každá doručená znalost mapy je i zpráva
-   * `travel`. Bez úložiště zpráv nebo adresáře rodů se nezapíšou.
-   */
-  worldReports?: TravelReportDeps['worldReports'];
-  worldDirectory?: TravelReportDeps['worldDirectory'];
-  /** Rod vůdce u kontrolních bodů bez `houseId` (starších než Úloha 11) – podle hráče. */
-  houses?: Pick<HouseRepository, 'activeOf'>;
-  /**
-   * Paměť workeru napříč koly (`newCampaignMemory`) – jen zrychlení: bez ní se každé kolo
-   * počítá od kontrolního bodu, s ní od posledního spočteného stavu se stejným výsledkem.
-   */
-  memory?: CampaignMemory;
-  /**
-   * Registr hlídek – jen tažení s cílem hlídka a jen mapa cíle (patrols.md – Vojsko proti hlídce;
-   * plán 2026-12-05-patrols, Úloha 12b). Bez něj takt tažení na hlídku čeká na registr.
-   */
-  patrols?: Pick<PatrolRepository, 'onCells'>;
-  /**
-   * Doručení konce boje s hlídkou (Úloha 12b; `deliverFightOutbox`): ztráty jako záměr výpravy
-   * a útok, kterým vzniká válka (`startWarByAttack`). Bez něj se ze schránky zahodí.
-   */
-  patrolFight?: FightDeliveryDeps;
-}
-
 /**
  * Poslední spočtený, ještě neuložený stav tažení (docs/code/worker.md – Výkon – Tažení) nebo výjezdu
  * (`S` = `JourneyState`). Platí, dokud stojí týž kontrolní bod (jeho verze z úložiště) a záměry do
  * `state.tick` jsou tytéž – pak je pokračování od něj tentýž výpočet jako od bodu (stav po taktech
  * nezávisí na kouscích).
  */
-export interface CampaignMemo<S = CampaignState> {
+export interface CampaignMemo<S> {
   /** Verze kontrolního bodu, od kterého se počítalo (`CampaignCheckpoint.version`). */
   checkpoint: string;
   /** Záměry s taktem do `state.tick`, se kterými se počítalo (`seq@takt`). */
@@ -140,13 +65,7 @@ export interface CampaignMemo<S = CampaignState> {
  * instanci (`S` = `JourneyState`, `stepJourneys`): konec kola zapomene vše, co mezi aktivními id
  * kola není (`forgetEnded`), sdílená paměť by tak zahodila záznamy druhé smyčky.
  */
-export interface CampaignMemory<S = CampaignState> {
-  /**
-   * Kontrolní body načtené v minulých kolech: dokud úložiště hlásí tutéž verzi, kolo stav bodu
-   * znovu nečte (`readCheckpoint` – JSON jen při změně). Bod se nemění na místě (takty kopírují).
-   * Jen tažení – úložiště výjezdů verzi zvlášť nehlásí.
-   */
-  points: Map<string, CampaignCheckpoint>;
+export interface CampaignMemory<S> {
   states: Map<string, CampaignMemo<S>>;
   /** Mřížky pochodu napříč koly (klíč = identita krajiny, překážek a stavu vsi a den). */
   grids: MarchGridMemo;
@@ -187,9 +106,8 @@ export interface CampaignNeeds {
 }
 
 /** Prázdná paměť smyčky tažení (výjezdů: `newCampaignMemory<JourneyState>()`). */
-export function newCampaignMemory<S = CampaignState>(): CampaignMemory<S> {
+export function newCampaignMemory<S>(): CampaignMemory<S> {
   return {
-    points: new Map(),
     states: new Map(),
     grids: new MarchGridMemo(),
     villages: new Map(),
@@ -219,7 +137,7 @@ function recallVillage(
  * schránky), přejmenování mění jméno – výsledek je tedy tentýž jako `find` u každé vsi.
  */
 async function loadVillages(
-  deps: Pick<StepCampaignsDeps, 'villages'> & { memory?: CampaignMemory<unknown> },
+  deps: Pick<LoadingDeps, 'villages'> & { memory?: CampaignMemory<unknown> },
   villageIds: readonly string[],
 ): Promise<Map<string, VillageRecord | null>> {
   const memory = deps.memory;
@@ -262,7 +180,6 @@ export function cellsInNeed(...memories: CampaignMemory<unknown>[]): number {
 export function forgetEnded(memory: CampaignMemory<unknown>, active: readonly string[]): void {
   const running = new Set(active);
   for (const id of [...memory.states.keys()]) if (!running.has(id)) memory.states.delete(id);
-  for (const id of [...memory.points.keys()]) if (!running.has(id)) memory.points.delete(id);
   for (const id of [...memory.needs.keys()]) if (!running.has(id)) memory.needs.delete(id);
   for (const id of [...memory.villages.keys()]) {
     if (!memory.seen.has(id)) memory.villages.delete(id);
@@ -297,28 +214,6 @@ export function roundStart<S extends { tick: number }>(
   return memo.intents === memoIntentsKey(intents, memo.state.tick) ? memo.state : state;
 }
 
-/**
- * Kontrolní bod tažení: s pamětí workeru se nejdřív zeptá jen na verzi a stav (JSON) čte jen,
- * když se bod od minulého kola změnil (uložení, doručení událostí, jiný proces) – jinak vrátí
- * tentýž objekt jako minule. Výsledek je tentýž jako čtení v každém kole: táž verze = týž bod
- * a bod se nemění na místě (`stepCampaign` vstup nemění; bod s doručenými událostmi i uložený bod
- * paměť zahodí).
- */
-async function readCheckpoint(
-  deps: Pick<StepCampaignsDeps, 'campaigns' | 'memory'>,
-  campaignId: string,
-): Promise<CampaignCheckpoint | null> {
-  const points = deps.memory?.points;
-  const known = points?.get(campaignId);
-  if (known && (await deps.campaigns.checkpointVersion(campaignId)) === known.version) {
-    return known;
-  }
-  const checkpoint = await deps.campaigns.checkpoint(campaignId);
-  if (checkpoint) points?.set(campaignId, checkpoint);
-  else points?.delete(campaignId);
-  return checkpoint;
-}
-
 /** Vlastník vsi a vztahy rodů pro obranu vsi. */
 export interface VillageWatchers {
   /** Hráč, kterému ves patří, a jméno vsi; ves bez hráče null. */
@@ -351,161 +246,12 @@ export type CampaignOutcome =
   | 'waiting'
   | 'failed';
 
-export interface CampaignResult {
-  campaignId: string;
-  outcome: CampaignOutcome;
-  error?: unknown;
-}
-
-/**
- * Jedno kolo smyčky tažení: všechna aktivní tažení do taktu `tickOfMs(nowMs)`. Chyba jednoho
- * tažení ostatní nezastaví (`failed` ve výsledku).
- */
-export async function stepCampaigns(
-  deps: StepCampaignsDeps,
-  input: { nowMs: number },
-): Promise<CampaignResult[]> {
-  const toTick = tickOfMs(input.nowMs, deps.world);
-  const results: CampaignResult[] = [];
-  const active = await deps.campaigns.active();
-  for (const campaignId of active) {
-    try {
-      const held = await deps.campaignLock.tryRun(campaignId, () =>
-        stepOne(deps, campaignId, toTick, input.nowMs),
-      );
-      results.push({ campaignId, outcome: held.ran ? held.value : 'busy' });
-    } catch (error) {
-      results.push({ campaignId, outcome: 'failed', error });
-    }
-  }
-  if (deps.memory) {
-    forgetEnded(deps.memory, active);
-    for (const [id, kept] of deps.memory.owners) {
-      if (toTick - kept.tick >= OWNER_KEEP_TICKS) deps.memory.owners.delete(id);
-    }
-  }
-  return results;
-}
-
-/** Rozpadlé nebo skončené tažení: jeho ohlášení průchodu přestanou platit (idempotentně). */
-async function endPassages(
-  deps: StepCampaignsDeps,
-  state: CampaignState,
-  nowMs: number,
-): Promise<void> {
-  if (state.phase !== 'done' && state.phase !== 'disbanded') return;
-  await deps.passages?.voidOfCampaign(state.id, new Date(nowMs));
-}
-
-async function stepOne(
-  deps: StepCampaignsDeps,
-  campaignId: string,
-  toTick: number,
-  nowMs: number,
-): Promise<CampaignOutcome> {
-  const checkpoint = await readCheckpoint(deps, campaignId);
-  if (!checkpoint) return 'idle';
-  const from = checkpoint.state;
-  if (checkpoint.outbox) {
-    await deliverOutbox(deps, checkpoint.outbox, from);
-    await deliverPatrolFight(deps, checkpoint.outbox, from, nowMs);
-    await deps.campaigns.clearOutbox(campaignId, from.tick);
-    // zápis bodu mění jeho verzi – další kolo ho přečte celý
-    deps.memory?.points.delete(campaignId);
-  }
-  if (campaignFinished(from)) {
-    await endPassages(deps, from, nowMs);
-    return 'idle';
-  }
-  if (toTick <= from.tick) return 'idle';
-
-  const intents = await deps.campaigns.intentsAfter(campaignId, from.tick);
-  // paměť workeru: pokračovat od posledního spočteného stavu (bez událostí – jinak by se uložil)
-  const states = deps.memory?.states;
-  const start = roundStart(states?.get(campaignId), checkpoint, intents, toTick);
-  states?.delete(campaignId);
-  const step = await computeCampaign(deps, start, toTick, intents);
-  if (step.state.tick === from.tick) return 'waiting';
-
-  const knowledge = await leaderKnowledge(deps, step.state, step.knowledge);
-  const journeyCommands = step.journeyCommands ?? [];
-  const attacks = step.attacks ?? [];
-  const outbox: CampaignOutbox | null =
-    step.villageEvents.length > 0 ||
-    step.notices.length > 0 ||
-    knowledge.length > 0 ||
-    journeyCommands.length > 0 ||
-    attacks.length > 0
-      ? {
-          villageEvents: step.villageEvents,
-          notices: step.notices,
-          ...(knowledge.length > 0 ? { knowledge } : {}),
-          ...(journeyCommands.length > 0 ? { journeyCommands } : {}),
-          ...(attacks.length > 0 ? { attacks } : {}),
-        }
-      : null;
-  // tažení čeká na ves (bariéra Ú6.7) – bod se uloží hned, ať mez vsi povyroste a ves smí
-  // spočítat den, na který tažení čeká (jinak by obě strany čekaly navzájem); ves se zeptala na
-  // přítomnost (`pauseOnAsk`) – bod v taktu dotazu, ať další kolo navazuje i bez paměti workeru
-  const due =
-    outbox !== null ||
-    campaignFinished(step.state) ||
-    (step.waiting?.villageIds.length ?? 0) > 0 ||
-    step.waiting?.presence === true ||
-    step.state.tick - from.tick >= CHECKPOINT_TICKS;
-  if (!due) {
-    states?.set(campaignId, {
-      checkpoint: checkpoint.version,
-      intents: memoIntentsKey(intents, step.state.tick),
-      state: step.state,
-    });
-    // záměr na takt za spočteným stavem paměť nezneplatní (`memoIntentsKey` bere jen do něj)
-    await answerPresence(deps, { campaignId, state: step.state, intents });
-    return step.waiting ? 'waiting' : 'computed';
-  }
-
-  deps.memory?.points.delete(campaignId);
-  const saved = await deps.campaigns.saveCheckpoint(campaignId, {
-    fromTick: from.tick,
-    seenIntents: intents.filter((i) => i.tick <= step.state.tick).length,
-    state: step.state,
-    outbox,
-  });
-  if (saved === 'stale') return 'stale';
-  await endPassages(deps, step.state, nowMs);
-  if (outbox) {
-    await deliverOutbox(deps, outbox, step.state);
-    await deliverPatrolFight(deps, outbox, step.state, nowMs);
-    await deps.campaigns.clearOutbox(campaignId, step.state.tick);
-  }
-  await answerPresence(deps, { campaignId, state: step.state, intents });
-  return 'saved';
-}
-
-/**
- * Znalost z tažení do schránky bodu (Úloha 11) – patří jen rodu vůdce (muži vazalů ve službě ji
- * svému rodu nedoplní): rod ze stavu tažení, u bodů bez něj (starších) aktivní rod hráče vůdce.
- * Bez úložiště znalosti nebo bez rodu nic.
- */
-async function leaderKnowledge(
-  deps: Pick<StepCampaignsDeps, 'knowledge' | 'houses' | 'world' | 'cells'> & TravelReportDeps,
-  state: CampaignState,
-  out: readonly KnowledgeOut[] | undefined,
-): Promise<NonNullable<CampaignOutbox['knowledge']>> {
-  if (!deps.knowledge || !out || out.length === 0) return [];
-  const houseId = state.houseId ?? (await deps.houses?.activeOf(state.playerId))?.id;
-  if (houseId === undefined) return [];
-  const day = dayOfTick(state.tick, deps.world);
-  const gists = await gistsOfKnown(deps, out);
-  return out.map((k) => ({ houseId, cell: k.cell, seen: k.seen, day, ...gistOf(gists, k.cell) }));
-}
-
 /**
  * Ráz krajiny map z `out` (plán 2026-12-04 – Úloha 12): z krajiny, kterou bod už načetl
  * (`CampaignCells.mapOf` – mezipaměť krajin, nic se negeneruje navíc). Bez úložiště zpráv nic.
  */
 export async function gistsOfKnown(
-  deps: Pick<StepCampaignsDeps, 'cells'> & TravelReportDeps,
+  deps: Pick<LoadingDeps, 'cells'> & TravelReportDeps,
   out: readonly KnowledgeOut[],
 ): Promise<Map<string, CellGist>> {
   const gists = new Map<string, CellGist>();
@@ -516,37 +262,6 @@ export async function gistsOfKnown(
     gists.set(key, landscapeGist((await deps.cells.mapOf(k.cell)).landscape));
   }
   return gists;
-}
-
-/**
- * Dopočet tažení s načítáním dat (`computeWithLoads` nad `stepCampaign`): když takt chybí mapa nebo
- * ves, načtou se a výpočet pokračuje od zastaveného taktu (výsledek je tentýž jako s daty předem).
- * Ves, která se v taktu zeptá na přítomnost hráče, kolo ukončí (`pauseOnAsk` – závěrečná recenze,
- * drobný 1): worker odpoví na takt dotazu + 2 (`answerPresence`), ne až na konec kola.
- */
-export async function computeCampaign(
-  deps: Pick<
-    StepCampaignsDeps,
-    'cells' | 'villages' | 'world' | 'watchers' | 'alarmOwners' | 'memory' | 'patrols'
-  >,
-  state: CampaignState,
-  toTick: number,
-  intents: readonly CampaignIntent[],
-): Promise<CampaignStep> {
-  // registr hlídek jen tažení na hlídku a jen mapa cíle (Rozhodnutí plánu 9 – jiná vojska hlídky
-  // nevidí); domovskou ves hlídky si takt vyžádá sám (`partyDefenders` – `MissingData`)
-  const target = state.target;
-  const { patrols: port, ...rest } = deps;
-  const patrols: Pick<PatrolRepository, 'onCells'> | null =
-    target.patrol && port
-      ? { onCells: (cells) => port.onCells(cells.filter((c) => sameCell(c, target.cell))) }
-      : null;
-  return computeWithLoads(
-    patrols ? { ...rest, patrols } : rest,
-    state,
-    (current, world) => stepCampaign(current, toTick, intents, world, { pauseOnAsk: true }),
-    { archivedFinal: true, toTick },
-  );
 }
 
 /**
@@ -566,10 +281,15 @@ export type LoadedStep<S, C = CampaignJourneyCommand> = Omit<
 };
 
 /** Porty dopočtu s načítáním; paměť workeru kteréhokoli druhu stavu (čte jen mapy, vsi a mřížky). */
-export type LoadingDeps = Pick<
-  StepCampaignsDeps,
-  'cells' | 'villages' | 'world' | 'watchers' | 'alarmOwners'
-> & {
+export interface LoadingDeps {
+  cells: CampaignCells;
+  /** Vsi výprav – s pamětí workeru se celý stav načte jen u vsí, jejichž otisk se změnil. */
+  villages: Pick<VillageRepository, 'find' | 'stampsOfVillages' | 'archivedOf' | 'inbox'>;
+  world: WorldClock;
+  /** Kdo ves vlastní a čí vojsko je jí neškodné (war.md – Obránci); bez toho nikdo není varován. */
+  watchers?: VillageWatchers;
+  /** Kdo za varovanou ves rozhoduje, kandidáti hradišť a doména hradiště (war.md – Varování). */
+  alarmOwners?: AlarmOwnerPort;
   memory?: CampaignMemory<unknown>;
   /**
    * Registr hlídek – svět výjezdu dá hlídky map, na které se takt ptá (`patrolsOn`; plán
@@ -613,7 +333,7 @@ export type LoadingDeps = Pick<
    * zná rod jen sebe. Bez něj rod zná jen domovskou ves.
    */
   houseVillages?: ReadonlyMap<string, readonly string[]>;
-};
+}
 
 /**
  * Dopočet s načítáním dat pro tažení i výjezd: `step` posune stav do cíle (`stepCampaign`,
@@ -965,8 +685,10 @@ function alarmWorld(
  * jen když nějaké upozornění jde vůdci.
  */
 export async function deliverOutbox(
-  deps: Pick<StepCampaignsDeps, 'villages' | 'notices' | 'houses'> &
-    TravelReportDeps & {
+  deps: Pick<LoadingDeps, 'villages'> & {
+    notices: Pick<NoticeRepository, 'post'>;
+    houses?: Pick<HouseRepository, 'activeOf'>;
+  } & TravelReportDeps & {
       /** Úložiště znalosti rodu – výjezdy i tažení (Úloha 11); bez něj se znalost nedoručí. */
       knowledge?: Pick<KnowledgeRepository, 'merge'>;
     },
@@ -988,26 +710,6 @@ export async function deliverOutbox(
   }
   for (const k of outbox.knowledge ?? []) await deps.knowledge?.merge(k.houseId, k.cell, k.seen);
   await deliverTravelReports(deps, outbox.knowledge ?? []);
-}
-
-/**
- * Konec boje s hlídkou ze schránky bodu tažení (patrols.md – Vojsko proti hlídce, body 3 a 4; plán
- * 2026-12-05-patrols, Úloha 12b) – ztráty výpravě a přepadení (`deliverFightOutbox`) rodem tažení
- * (u bodu bez `houseId` aktivní rod hráče; ten se hledá, jen když je co doručit).
- */
-async function deliverPatrolFight(
-  deps: Pick<StepCampaignsDeps, 'patrolFight' | 'houses'>,
-  outbox: CampaignOutbox,
-  state: CampaignState,
-  nowMs: number,
-): Promise<void> {
-  const fight = deps.patrolFight;
-  if (!fight) return;
-  const attackerId =
-    (outbox.attacks ?? []).length === 0
-      ? null
-      : (state.houseId ?? (await deps.houses?.activeOf(state.playerId))?.id ?? null);
-  await deliverFightOutbox(fight, outbox, attackerId, nowMs);
 }
 
 /**

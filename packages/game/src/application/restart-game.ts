@@ -8,8 +8,6 @@ import {
   isVillageDormant,
   lineEndDay,
 } from '../domain/village';
-import type { IntentBody } from '../domain/war';
-import { queueIntentPastPoint, type CampaignRepository } from './campaigns';
 import {
   endExtinctNobles,
   endHouse,
@@ -275,12 +273,7 @@ export type RestartGameDeps = DynastyDeps &
   EnterGameDeps & {
     /** Výjezdy vojvody – běžící výjezd hráče restart ukončí (`JourneyRepository.end`). */
     journeys: Pick<JourneyRepository, 'activeOfPlayer' | 'end' | 'checkpoint'>;
-    /**
-     * Tažení – nájezd, který hráč vede, restart ukončí obratem domů (`turnBackLedCampaigns`); ves
-     * pod nájezdem se vzdá jeho vůdci (`surrenderRaidedVillages`).
-     */
-    campaigns: Pick<CampaignRepository, 'activeOf' | 'activeAgainst' | 'checkpoint' | 'addIntent'>;
-    /** Hodiny světa – takt záměru obratu. */
+    /** Hodiny světa – cesty stráží a hostů domů při vzdání vsi. */
     world: WorldClock;
   };
 
@@ -372,39 +365,6 @@ export async function restartGame(
       }
     }
   }
-  // i bez vsí jako výjezd – opakovaný restart po pádu před záměry je dopíše
-  await turnBackLedCampaigns(deps, { playerId: input.playerId, nowMs: deps.now().getTime() });
   const { settlement, landscape } = await enterGame(deps, input.playerId);
   return { ok: true, settlement, landscape, surrendered };
-}
-
-/** Obrat domů ze Začít znovu – platí, ať tažení vede kdokoli (`IntentBody` `turn-back`). */
-const RESTART_TURN_BACK: IntentBody = { kind: 'turn-back', restart: true };
-
-/**
- * Začít znovu během nájezdu (war.md; Martin 14. 11. 2026: „pokud to udělá hráč – agresor, tak tím
- * jeho nájezd samozřejmě končí“): každé běžící tažení, které hráč vede, dostane jeho jménem obrat
- * domů (`turn-back` se značkou `restart`) na takt teď + `INTENT_LEAD_TICKS` – tažení dál počítá
- * worker jako po rozkazu „Domů“ a muži vazalů ve službě dojdou domů (návrh Clauda). Tažení, ve
- * kterém jde jako vazal ve službě, se nemění – vede ho jiný hráč. Odmítne-li úložiště takt (bod už
- * je za ním), zkusí první takt za bodem (`queueIntentPastPoint`); skončené tažení nechá být.
- * Opakovaný obrat (druhý restart) tažení nezmění – na zpáteční cestě není co obracet.
- */
-export async function turnBackLedCampaigns(
-  deps: {
-    campaigns: Pick<CampaignRepository, 'activeOf' | 'checkpoint' | 'addIntent'>;
-    world: WorldClock;
-  },
-  input: { playerId: string; nowMs: number },
-): Promise<void> {
-  for (const campaignId of await deps.campaigns.activeOf(input.playerId)) {
-    const point = await deps.campaigns.checkpoint(campaignId);
-    if (point?.state.playerId !== input.playerId) continue;
-    await queueIntentPastPoint(deps, {
-      campaignId,
-      byPlayer: input.playerId,
-      body: RESTART_TURN_BACK,
-      nowMs: input.nowMs,
-    });
-  }
 }

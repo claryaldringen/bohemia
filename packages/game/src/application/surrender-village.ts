@@ -1,8 +1,6 @@
 import type { WorldClock } from '../domain/calendar';
 import { isVillageAsleep, type VillageState, type VillageSurrender } from '../domain/village';
 import { surrenderVillage } from '../domain/vassalage/escheat';
-import type { CampaignState, IntentBody } from '../domain/war';
-import { queueIntentPastPoint, type CampaignRepository } from './campaigns';
 import { settlementLandscape } from './enter-game';
 import type { HouseRepository } from './houses';
 import { routeStages, type RouteMapDeps } from './nearby';
@@ -33,10 +31,9 @@ export interface SurrenderDeps extends RouteMapDeps {
   pause?: Pause;
   /** Živý rod vůdce – nájezd starého vojska (vůdce dal Začít znovu) ves nedostane. */
   houses: Pick<HouseRepository, 'activeOf'>;
-  campaigns: Pick<CampaignRepository, 'activeAgainst' | 'checkpoint' | 'addIntent'>;
   /** Upozornění vůdci; bez něj se nepošle (testy bez upozornění). */
   notices?: Pick<NoticeRepository, 'post'>;
-  /** Hodiny světa – takt záměru obratu. */
+  /** Hodiny světa – cesty stráží a hostů domů. */
   world: WorldClock;
 }
 
@@ -46,12 +43,6 @@ export interface SurrenderedMap {
   toPlayerId: string;
   villageIds: string[];
 }
-
-/** Obrat domů ze Začít znovu obránce – záměr obránce (`isSurrenderIntent`). */
-const SURRENDER_TURN_BACK: IntentBody = { kind: 'turn-back', restart: true, surrender: true };
-
-/** Nájezd ještě běží – sbírá se, táhne, nebo bojuje; na zpáteční cestě už skončil. */
-const RAIDING: ReadonlySet<CampaignState['phase']> = new Set(['assembling', 'marching', 'raiding']);
 
 /** Klíč upozornění „ves se vzdala“ – vítězný nájezd a ves (opakování ho nezdvojí). */
 export function surrenderNoticeRef(campaignId: string, villageId: string): string {
@@ -71,7 +62,6 @@ interface SurrenderPlan {
   /** Vsi mapy, které nespí (i putující) – vzdají se. */
   living: VillageRecord[];
   villageIds: string[];
-  raids: CampaignState[];
   winner: Winner;
 }
 
@@ -116,19 +106,9 @@ export async function surrenderRaidedVillages(
     // mapa bez živé vsi se nevzdává – jde do archivu jako dřív (návrh Clauda)
     const living = villages.filter((v) => !isVillageAsleep(v.state));
     if (living.length === 0) continue;
-    const raids: CampaignState[] = [];
-    for (const village of villages) {
-      for (const id of await deps.campaigns.activeAgainst(village.id)) {
-        const state = (await deps.campaigns.checkpoint(id))?.state;
-        if (!state || state.playerId === input.playerId) continue;
-        if (RAIDING.has(state.phase) || state.yielded?.byPlayer === input.playerId) {
-          raids.push(state);
-        }
-      }
-    }
-    const winner = await winnerOf(deps, input.playerId, living, raids);
+    const winner = await winnerOf(deps, input.playerId, living);
     if (winner) {
-      plans.push({ settlement, living, villageIds: villages.map((v) => v.id), raids, winner });
+      plans.push({ settlement, living, villageIds: villages.map((v) => v.id), winner });
     }
   }
   const leaving = new Set(plans.map((p) => p.settlement.id));
@@ -152,12 +132,11 @@ async function winnerOf(
   deps: Pick<SurrenderDeps, 'houses'>,
   playerId: string,
   living: readonly VillageRecord[],
-  raids: readonly CampaignState[],
 ): Promise<Winner | null> {
   const mark = living.map((v) => v.state.surrender).find((m) => m?.byPlayer === playerId);
   const candidates: Winner[] = mark
     ? [{ campaignId: mark.campaignId, playerId: mark.toPlayerId, houseId: mark.houseId }]
-    : raids.map((r) => ({ campaignId: r.id, playerId: r.playerId, houseId: r.houseId }));
+    : [];
   for (const candidate of candidates) {
     const house = await deps.houses.activeOf(candidate.playerId);
     if (house && (candidate.houseId === undefined || candidate.houseId === house.id)) {
@@ -207,15 +186,6 @@ async function surrenderMap(
       deps.pause,
     );
     marked.push(result.ok ? result.village : village);
-  }
-  for (const raid of plan.raids) {
-    if (raid.yielded?.byPlayer === input.playerId) continue;
-    await queueIntentPastPoint(deps, {
-      campaignId: raid.id,
-      byPlayer: input.playerId,
-      body: SURRENDER_TURN_BACK,
-      nowMs: input.nowMs,
-    });
   }
   for (const village of marked) {
     await guestsLeave(deps, village, settlement, input, leaving);

@@ -33,7 +33,6 @@ const ALARM_GRIDS = new MarchGridMemo();
 function alarmDeps(): CommandAlarmDeps {
   return {
     ...villageRightsDeps(),
-    campaigns: gameDeps().campaigns,
     // varování ve výpravě útočníka (docs/code/war.md – Varování před skupinou výpravy)
     journeys: gameDeps().journeys,
     cells: campaignCells(),
@@ -48,7 +47,6 @@ function returnDeps(): RefugeReturnDeps {
   const locks = getPlayerLock();
   return {
     ...villageRightsDeps(),
-    campaigns: deps.campaigns,
     // skupina nepřítele na mapě vsi blokuje návrat jako vojsko (útok = skupina)
     journeys: deps.journeys,
     // zámek držitele hradiště i s frontou v procesu (jako akce nad vsí) – volající ho nedrží

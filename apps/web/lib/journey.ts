@@ -45,7 +45,6 @@ function launchDeps(): ExpeditionDeps {
   return {
     settlements: deps.settlements,
     villages: deps.villages,
-    campaigns: deps.campaigns,
     journeys: deps.journeys,
     houses: deps.houses,
     cells: campaignCells(),

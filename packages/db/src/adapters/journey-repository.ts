@@ -11,12 +11,12 @@ import type {
 import type { Database } from '../client';
 import { journey, journeyCheckpoint, journeyIntent, roadPatrol } from '../schema';
 
-/** Verze kontrolního bodu = `xmin` řádku (jako u tažení – `campaign-repository.ts`). */
+/** Verze kontrolního bodu = `xmin` řádku (jako dřív u tažení). */
 const CHECKPOINT_VERSION = sql<string>`${journeyCheckpoint}.xmin::text`;
 
 /**
  * Drizzle adaptér portu JourneyRepository (plán 2026-11-13 – Úloha 3): stejná sémantika zápisu
- * kontrolního bodu a záměrů jako `createCampaignRepository` (zámky `FOR UPDATE` / `FOR SHARE`,
+ * kontrolního bodu a záměrů jako dřív u tažení (zámky `FOR UPDATE` / `FOR SHARE`,
  * `stale`), jen stav je `JourneyState` a hráč má nejvýš jednu běžící výpravu z každé domovské vsi
  * (částečný unikátní index – druhý `create` pro tutéž ves vyhodí chybu databáze).
  */

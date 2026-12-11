@@ -16,7 +16,6 @@ export { continuationsOf, trailContinuations, trailEntriesOf } from './trail-con
 export * from './ticks';
 export * from './campaign-types';
 export * from './campaign';
-export * from './campaign-to-journey';
 export * from './campaign-knowledge';
 export * from './journey-types';
 export * from './patrol-types';

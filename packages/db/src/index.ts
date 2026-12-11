@@ -20,8 +20,6 @@ export {
   createStewardshipRepository,
   createEscheatRepository,
   createWarRepository,
-  createCampaignConversions,
-  createCampaignRepository,
   createJourneyRepository,
   createPatrolRepository,
   createKnowledgeRepository,

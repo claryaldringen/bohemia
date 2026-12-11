@@ -7,7 +7,6 @@ import { openBattle, type CampaignMap, type JourneyState, type Pos } from '../..
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { musterExpedition, type ExpeditionDeps } from '../expedition';
 import { expeditionVisitorsOn, expeditionVisitorsOnCell, type VisitorsDeps } from '../journey-view';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
@@ -68,7 +67,6 @@ async function setup(map: CampaignMap = MAP): Promise<{
     houses,
     villages,
     settlements,
-    campaigns: new InMemoryCampaigns(),
     journeys,
     cells: { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) },
     world: OFFICIAL_WORLD,

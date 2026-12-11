@@ -338,7 +338,7 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   za každou ves: migrace ho nastaví všem běžícím výpravám hráče kromě nejstarší; doběhnou jako dřív
   (po čekání jdou domů), index je nepočítá (návrh Clauda – sloučit dva body v SQL nejde a dnes žádný
   hráč dvě běžící nemá). `activeIn(hráč, ves)` vrací starší výpravu té vsi, jinak výpravu hráče;
-  `create` druhé výpravy hráče vyhodí chybu databáze; převod tažení (`campaign-conversion.ts`) vrátí
+  `create` druhé výpravy hráče vyhodí chybu databáze; převod tažení (campaign-conversion.ts) vrátí
   `taken`, má-li hráč výpravu (ne `per_village`). Text níž o výpravě za ves platí pro starší výpravy.
 - **Tabulky** (`schema/journey.ts`, migrace `0045_journey_storage`, `0052_journey_home_village`):
   `journey` (`id`, `player_id`, `home_village_id`, `status` `active` / `done`, `created_at`),
@@ -353,7 +353,7 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   a vymění starý index `journey_player_active_idx`. `journey_status_idx` a částečný
   `journey_checkpoint_outbox_idx` (`WHERE outbox IS NOT NULL`) slouží bariéře vsí.
 - **Adaptér** `createJourneyRepository` (`adapters/journey-repository.ts`) – stejná sémantika zápisu
-  jako `createCampaignRepository`: `saveCheckpoint` zamkne bod (`FOR UPDATE`) a vrátí `stale`, když se
+  jako createCampaignRepository: `saveCheckpoint` zamkne bod (`FOR UPDATE`) a vrátí `stale`, když se
   bod posunul nebo přibyl záměr do spočtených taktů, `addIntent` sdílí řádek bodu (`FOR SHARE`) a
   nezapíše záměr s taktem nejvýš bodem ani u skončeného výjezdu, verze bodu je `xmin`.
   `activeIn(hráč, ves)` vrací nejvýš jedno id (výprava z té vsi), `activeOfPlayer(hráč)` všechna id
@@ -375,7 +375,7 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   `LIVE` sloupec `homes`, v `alarmed` vedle vsí varování – i přednostní vsi). Výjezd čte domov
   každý den (`homeDay` – smrt člena doma); bez meze by ves mohla být napřed a na pořadí smyček
   workeru by záleželo, kdy výjezd smrt pozná (závěrečná recenze, návrh Clauda). Skončený výjezd
-  domov nedrží. Testy: `village-holds.db.test.ts`, `campaign-race.db.test.ts` (worker vsí domovskou
+  domov nedrží. Testy: `village-holds.db.test.ts`, campaign-race.db.test.ts (worker vsí domovskou
   ves nedopočte za `throughDay` výjezdu). `GameDeps.journeys` (`packages/server/src/deps.ts`).
 
 ## Worker (Úloha 4 – `application/step-journeys.ts`)
@@ -392,7 +392,7 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   uplatněný záměr; bod se
   napřed převede `upgradeJourney`) – jedoucí skupina se tak ukládá každé kolo (≈ 1 s) a vojvoda na klik reaguje do vteřiny
   (Martin 14. 11. 2026: „kliknu do mapy… strašně dlouho mu trvá, než se rozjede“).
-- **Dopočet s načítáním** – `computeWithLoads(deps, state, step)` v `step-campaigns.ts` je
+- **Dopočet s načítáním** – `computeWithLoads(deps, state, step)` v `step-shared.ts` je
   zobecněný dopočet tažení (`computeCampaign` ho volá nad `stepCampaign`, výjezd nad `stepJourney`):
   chybí-li taktu mapa nebo ves (bariéra Ú6.7), načtou se a výpočet pokračuje od zastaveného taktu.
   Spící ves na mapě skupiny (vymřelá nebo opuštěná – worker ji nedopočítá, její `lastDay` stojí) se
@@ -431,8 +431,8 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   kola (`forgetEnded`) zapomene záznamy, jejichž id mezi aktivními není, takže sdílená paměť
   s taženími by každé kolo zahodila záznamy druhé smyčky. Bod výjezdu se čte celý v každém kole –
   úložiště výjezdů verzi bodu zvlášť nehlásí (`CampaignMemory.points` jen u tažení).
-- **Smyčka** – `apps/worker/src/campaign-loop.ts`: po `stepCampaigns` pustí kolo v témže okamžiku
-  `stepJourneys` (`CampaignLoopDeps.journeys`; `main.ts` – úložiště `gameDeps.journeys`, zámek,
+- **Smyčka** – `apps/worker/src/journey-loop.ts`: po `stepCampaigns` pustí kolo v témže okamžiku
+  `stepJourneys` (`JourneyLoopDeps.journeys`; `main.ts` – úložiště `gameDeps.journeys`, zámek,
   mapy a vsi jako tažení, války `gameDeps.wars`, doručení boje `fightDeliveryDeps(gameDeps)`). Chyby výjezdů se hlásí zvlášť od tažení
   („chyba výjezdu …“, „kolo výjezdů selhalo: …“ – stejná nejvýš jednou za minutu).
 - **Testy** – `application/__tests__/step-journeys.test.ts` (porty v paměti, rody, sídla a války
@@ -445,7 +445,7 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   `stale`); `journey-repository.db.test.ts` – `end`, `village-holds.db.test.ts` – ukončený
   výjezd nedrží, `village-repository.db.test.ts` – `archivedOf`;
   `war.test.ts` – opověď ani přepadení výjezd domů nepošlou; `settlement-repository.db.test.ts` – `holderAt`;
-  `apps/worker/src/__tests__/campaign-loop.test.ts` – výjezdy v kole.
+  `apps/worker/src/__tests__/journey-loop.test.ts` – výjezdy v kole.
 
 ## Mor (plán nákaz 2026-12-04 – Úloha 11)
 
@@ -2701,11 +2701,11 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
 - **Posily** (plán 2026-12-10-bridge-defence – Úloha 3, Rozhodnutí plánu 3) – fakt světa
   `CampaignWorld.reinforcementsOf(ves)`: odkud ves čeká posily (`ReinforcementOrigin` – políčko,
   skupina na mapě vsi i bod) pro hodnotu mostu (`bridgeValue`). Načte se líně jako
-  `refugeHostsOf`: `alarmWorld` (`step-campaigns.ts`) vrátí nenačtené null (takt čeká –
+  `refugeHostsOf`: `alarmWorld` (`step-shared.ts`) vrátí nenačtené null (takt čeká –
   `MissingData`) a `load` je přečte přes `AlarmOwnerPort.reinforcementsOf`; port bez posil – prázdný
   seznam. Worker skládá port varování `createAlarmOwners(db)` s `reinforcementOrigins`
   (`application/reinforcements.ts` – war.md, Průchod, svolání a ochrana – Odkud ves čeká posily)
-  ke dni hodin světa. Testy `alarm-world.test.ts` (posily ve světě varování).
+  ke dni hodin světa. Testy alarm-world.test.ts (posily ve světě varování).
 - **Záměry obránce** – příkaz `{ kind: 'alarm', alarm: JourneyAlarmBody }` (`alarm-messenger`,
   `alarm-flee`, `alarm-domain`, `alarm-presence`); `stepJourney` ho jako jediný přijme od cizího
   hráče (`accepted`), `journeyAlarmIntent` → `applyDefenderAlarm` (`alarm-steward.ts` – společné
@@ -2802,7 +2802,7 @@ step-journeys-bridge-defence.test.ts` (worker: nová výprava hráče vsi s obr�
   vznikne i tak – ženy utečou do lesa jednotkami). Rozhodnutí a napadení přijdou v témže taktu jako
   Útok (pár taktů po něm) – test čeká na zpracování záměru (takt bodu), ne na uložený Útok na most.
 
-## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – `domain/war/campaign-to-journey.ts`)
+## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – domain/war/campaign-to-journey.ts)
 
 Běžící tažení mimo boj a nájezd převede worker na výpravu se stejným id (`docs/code/war.md` – Převod
 tažení na výpravu): každá skupina tažení je skupina výpravy, domovská ves je shromaždiště, lidé nesou

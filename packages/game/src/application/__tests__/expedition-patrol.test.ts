@@ -20,7 +20,6 @@ import {
   type ExpeditionInput,
 } from '../expedition';
 import { expeditionViewsFor } from '../expedition-view';
-import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
@@ -67,7 +66,6 @@ async function setup(): Promise<World> {
     houses,
     villages,
     settlements,
-    campaigns: new InMemoryCampaigns(),
     journeys,
     cells: { mapOf: () => Promise.resolve(MAP), villageMapOf: () => Promise.resolve(MAP) },
     world: OFFICIAL_WORLD,

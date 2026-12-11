@@ -1,22 +1,17 @@
 import {
   alarmVillage,
   battleForts,
-  knownTarget,
-  mergeKnowledge,
   sceneFolkOf,
   shownBattle,
   warSceneView,
   type BattleFort,
   type BattleSide,
-  type CampaignState,
   type Pos,
-  type SeenCell,
   type WarSceneBuilding,
   type WarSceneFolk,
   type WarSceneView,
 } from '../domain/war';
 import type { WorldClock } from '../domain/calendar';
-import { cellKey } from '../domain/war/campaign-tick';
 import { alarmTaken } from '../domain/war/evacuation';
 import { journeyAlarmHost } from '../domain/war/journey-alarm';
 import { upgradeJourney } from '../domain/war/journey-upgrade';
@@ -24,14 +19,8 @@ import { lordAtHome } from '../domain/war/lord-home';
 import type { RaidHost } from '../domain/war/raid-host';
 import type { VillageState } from '../domain/village/types';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
-import {
-  knowledgeOfCell,
-  knowledgeOfTarget,
-  sightGrid,
-  type KnowledgeOfTargetDeps,
-  type SightGridCache,
-} from './map-sight';
-import { mayHandleCampaign, type CampaignCells, type CampaignRepository } from './campaigns';
+import { sightGrid, type KnowledgeOfTargetDeps, type SightGridCache } from './map-sight';
+import type { CampaignCells } from './campaigns';
 import { raidRoster, type FightRoster } from './fight-roster';
 import type { JourneyRepository } from './journeys';
 import type { SettlementRepository } from './settlements';
@@ -78,11 +67,6 @@ export interface WarSceneDeps extends KnowledgeOfTargetDeps {
    */
   villages: Pick<VillageRepository, 'stampsOf' | 'find'> &
     Partial<Pick<VillageRepository, 'stampsOfVillages'>>;
-  /** `activeAlarming` – tažení, kde je ves ve varování nebo hradištěm skupiny (průvod, posel). */
-  campaigns: Pick<
-    CampaignRepository,
-    'activeOf' | 'activeAgainst' | 'activeAlarming' | 'checkpoint'
-  >;
   /** Výpravy, které ves varovaly (boj nájezdu skupiny, útěk před ní – Úloha B5); chybí – žádné. */
   journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint'>;
   cells: CampaignCells;
@@ -134,13 +118,7 @@ export async function warSceneFor(
         if (host.target.villageId === village.id) targets.add(view.campaignId);
       }
     };
-    // tažení proti vsi i ta, která ves jen varovala (`activeAlarming` zahrnuje i cíl)
-    const ids = new Set(await deps.campaigns.activeAlarming(village.id));
     const targets = new Set<string>();
-    for (const id of ids) {
-      const point = await deps.campaigns.checkpoint(id);
-      if (point) await defend(point.state);
-    }
     // výpravy, které ves varovaly – boj nájezdu skupiny ve vsi, útěk a posel (plán
     // 2026-12-06-groups – Úloha B5); napadená ves je ve varování vždy
     for (const id of (await deps.journeys?.activeAlarming(village.id)) ?? []) {
@@ -160,76 +138,7 @@ export async function warSceneFor(
     ];
     views.splice(0, views.length, ...ranked);
   }
-  for (const id of await deps.campaigns.activeOf(input.playerId)) {
-    const point = await deps.campaigns.checkpoint(id);
-    if (!point || !present(point.state, cell)) continue;
-    // staré vojsko (Začít znovu) nová hra nevidí – stejná kontrola jako panel a pokyny
-    if (!(await mayHandleCampaign(deps, point.state, input.playerId))) continue;
-    const view = await viewOn(
-      deps,
-      point.state,
-      cell,
-      'attack',
-      { eyes: [], forts: [], buildings: [], folk: [], people: [] },
-      input.playerId,
-    );
-    if (view) views.push(view);
-  }
   return views.find((v) => v.battle !== null) ?? views[0] ?? null;
-}
-
-/**
- * Válka na mapě `cell` z pohledu útočníka – účastníka tažení `campaignId` (vůdce i vazal ve službě;
- * war.md – Ve scéně: mlha války na cizí mapě): celé vojsko tažení, obránci jen v dohledu jeho mužů
- * na nohou, z cílové vsi jen objevené domy a hradby, k tomu co rod hráče o mapě ví (`known`).
- * Žádné akce nad cizí vsí – jen pohled. null – hráč tažení nezná, tažení skončilo, nebo na mapě
- * vojsko nestojí (scéna se vrátí domů).
- */
-export async function warSceneOnMap(
-  deps: WarSceneDeps,
-  input: { playerId: string; campaignId: string; cell: GridCell },
-): Promise<WarSceneView | null> {
-  const point = await deps.campaigns.checkpoint(input.campaignId);
-  if (!point || !(await mayHandleCampaign(deps, point.state, input.playerId))) return null;
-  const state = point.state;
-  const cell: GridCell = { x: input.cell.x, y: input.cell.y };
-  if (state.phase === 'done' || state.phase === 'disbanded' || !present(state, cell)) return null;
-  const onTarget = sameCell(state.target.cell, cell);
-  const target = onTarget ? await defenderOf(deps, state.target.villageId, cell, state.day) : null;
-  // dohled v lese jako v pohledu na tažení – mřížka mapy cíle jen při boji (i rozhodnutém dnes)
-  const grid = onTarget && shownBattle(state) !== null ? await sightGrid(deps, state) : null;
-  const view = warSceneView(state, {
-    cell,
-    side: 'attack',
-    grid,
-    eyes: [],
-    forts: target?.forts ?? [],
-    buildings: target?.buildings ?? [],
-    playerId: input.playerId,
-  });
-  // co rod útočníka o mapě ví – stopa a stavby naposled viděné, jeden dotaz na pohled: na mapě cíle
-  // sloučené s tím, co vidí tažení (Úloha 11), na mapě po cestě s tím, co tam tažení vidí teď
-  if (view) {
-    const known = onTarget
-      ? knownTarget(state, await knowledgeOfTarget(deps, state, input.playerId), {
-          dwellings: target?.buildings ?? null,
-          grid,
-        })
-      : knownOnWay(state, await knowledgeOfCell(deps, state, input.playerId, cell), cell);
-    if (known) view.known = known;
-  }
-  return view;
-}
-
-/**
- * Znalost rodu o mapě po cestě sloučená s tím, co tažení na té mapě vidí teď (`state.seen`, jako
- * výjezd – `seenOn`): stará zpráva platí jen mimo dohled – dům, který mezitím shořel, se v dohledu
- * vojska nekreslí a nový ano (návrh Clauda po závěrečné recenzi).
- */
-function knownOnWay(state: CampaignState, known: SeenCell | null, cell: GridCell): SeenCell | null {
-  const fresh = state.seen?.[cellKey(cell)] ?? null;
-  if (known === null || fresh === null) return fresh ?? known;
-  return mergeKnowledge(known, fresh);
 }
 
 /**
