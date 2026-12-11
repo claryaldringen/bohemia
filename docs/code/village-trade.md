@@ -1277,6 +1277,13 @@ den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kol
     `rules-merchants.ts`) karavan, karavana `i` v náhodný den své setiny roku, dvojice bran náhodně
     stejně často z `gatePairs` (návrh Clauda – karavana nevjede branou, odkud nevede cesta k jiné);
     klíč `caravan:<rok>:<i>`, los `deriveSeed(worldSeed, 'caravans:' + rok)`.
+    **Vjezd jen obydleným průsmykem** (markets.md – Martin 11. 12. 2026): `entryGateOf(worldSeed,
+odjezd, settledGates)` – stojí-li sídlo na mapě některé brány (`maps()` v `step-caravans.ts`,
+    `settledGates()` v den odjezdu) a vylosovaná vstupní brána mezi nimi není, vstup se
+    deterministicky (`deriveSeed(worldSeed, 'caravan-entry:' + klíč)`) přesune na dvojici z `gatePairs`
+    se vstupem se sídlem, přednostně se stejnou výstupní branou; výstup je libovolný. Žádná brána se
+    sídlem dvojici nemá (odříznutá kapsa) – odjezd zůstane (návrh Clauda). Los `caravanDepartures`
+    se nemění, bez sídel na branách jede vše jako dosud; zánik sídla vrací všechny brány.
   - **Trasa** (`route.ts`): `planCaravanRoute(view, at, toGate, avoid?)` – Dijkstra jako
     `trailDetour` (lineární výběr minima, remízy podle klíče uzlu); cena = Σ tisícin dne map
     (`CaravanMapFacts.milliDays`, prázdná mapa `CARAVAN_MAP_MILLI_DAYS` ≈ 5,2 dne – Tempo níž) ×

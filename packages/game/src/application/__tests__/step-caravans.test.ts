@@ -1673,3 +1673,44 @@ describe('stepCaravans – zprávy (news.md – Objevy z ciziny, Pravidla; plán
     expect(c.tidings).toEqual([{ fact: vine, since: 50 }]);
   });
 });
+
+describe('stepCaravans – vjezd jen obydleným průsmykem (Martin 11. 12. 2026)', () => {
+  const seed = 1;
+  const gates = caravanGraph(seed).gates;
+  const firstDay = (): { d: CaravanDeparture; day: number } => {
+    const d = caravanDepartures(seed, YEAR)[0]!;
+    return { d, day: d.day };
+  };
+
+  async function enteredVia(rows: ReturnType<typeof caravanRow>[]): Promise<MerchantCaravan> {
+    const w = world(seed);
+    const { d, day } = firstDay();
+    w.caravans.rows = rows;
+    w.caravans.worldRow = { day: day - 1, startedDay: day - 1 };
+    await stepCaravans(w.deps, day);
+    return w.caravans.caravans.get(d.key)!;
+  }
+
+  it('bez sídla na bráně vjede vylosovanou branou', async () => {
+    const { d } = firstDay();
+    const c = await enteredVia([]);
+    expect(c.fromGate).toBe(d.fromGate);
+    expect(c.toGate).toBe(d.toGate);
+  });
+
+  it('se sídlem na jiné bráně vjede branou se sídlem', async () => {
+    const { d } = firstDay();
+    const other = caravanGraph(seed).gatePairs.find(([a]) => a !== d.fromGate)![0];
+    const c = await enteredVia([caravanRow(gates[other]!.gate.cell, { village: false })]);
+    expect(c.fromGate).toBe(other);
+  });
+
+  it('se sídlem na vylosované vstupní bráně se nic nemění; po zániku sídla zase všechny brány', async () => {
+    const { d } = firstDay();
+    const same = await enteredVia([caravanRow(gates[d.fromGate]!.gate.cell, { village: false })]);
+    expect(same.fromGate).toBe(d.fromGate);
+    expect(same.toGate).toBe(d.toGate);
+    const gone = await enteredVia([]);
+    expect(gone.fromGate).toBe(d.fromGate);
+  });
+});

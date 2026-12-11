@@ -29,3 +29,27 @@ export function caravanDepartures(worldSeed: number, year: number): readonly Car
   }
   return out;
 }
+
+/**
+ * Odjezd s ohledem na obydlené průsmyky (markets.md – Vjezd jen obydleným průsmykem, Martin
+ * 11. 12. 2026): `settledGates` jsou brány (index `borderGates`), na jejichž mapě stojí sídlo.
+ * Žádné – nebo vstupní brána odjezdu je mezi nimi – odjezd zůstane, jak vylosován (vyjet smí
+ * kteroukoli branou). Jinak se vstup přesune na bránu se sídlem: deterministicky
+ * (`deriveSeed(worldSeed, key)`) z dvojic `gatePairs` se vstupem se sídlem, přednostně se stejnou
+ * výstupní branou. Žádná brána se sídlem dvojici nemá (odříznutá kapsa) – odjezd beze změny
+ * (návrh Clauda).
+ */
+export function entryGateOf(
+  worldSeed: number,
+  departure: CaravanDeparture,
+  settledGates: ReadonlySet<number>,
+): CaravanDeparture {
+  if (settledGates.size === 0 || settledGates.has(departure.fromGate)) return departure;
+  const pairs = caravanGraph(worldSeed).gatePairs.filter(([from]) => settledGates.has(from));
+  if (pairs.length === 0) return departure;
+  const sameExit = pairs.filter(([, to]) => to === departure.toGate);
+  const pool = sameExit.length > 0 ? sameExit : pairs;
+  const random = createRandom(deriveSeed(worldSeed, 'caravan-entry:' + departure.key));
+  const [fromGate, toGate] = pool[Math.floor(random.next() * pool.length)]!;
+  return { ...departure, fromGate, toGate };
+}

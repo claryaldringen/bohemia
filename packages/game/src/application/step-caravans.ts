@@ -20,6 +20,7 @@ import {
   CARAVAN_MAP_MILLI_DAYS,
   CARAVAN_STOP_MILLI_DAYS,
   caravanDepartures,
+  entryGateOf,
   caravanFordOpenFrom,
   caravanGraph,
   caravanOutsideMaps,
@@ -419,7 +420,9 @@ class CaravanRun {
   async day(day: number, quiet: boolean): Promise<void> {
     this.turns.clear();
     if (!quiet) this.refugeesArrive(day);
-    for (const d of this.departuresOn(day)) this.depart(d, quiet);
+    const departures = this.departuresOn(day);
+    const settled = departures.length > 0 ? this.settledGates() : new Set<number>();
+    for (const d of departures) this.depart(entryGateOf(this.deps.worldSeed, d, settled), quiet);
     const end = (day + 1) * 1000;
     for (;;) {
       let next: MerchantCaravan | null = null;
@@ -439,6 +442,15 @@ class CaravanRun {
         this.goneKeys.push(next.key);
       }
     }
+  }
+
+  /** Brány, na jejichž mapě stojí sídlo (vjezd jen jimi – `entryGateOf`). */
+  private settledGates(): Set<number> {
+    const out = new Set<number>();
+    caravanGraph(this.deps.worldSeed).gates.forEach((g, i) => {
+      if (this.maps.has(cellKey(g.gate.cell))) out.add(i);
+    });
+    return out;
   }
 
   private departuresOn(day: number): CaravanDeparture[] {

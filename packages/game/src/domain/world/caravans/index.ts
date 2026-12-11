@@ -37,7 +37,7 @@ export {
   turnAway,
   type CaravanTollChoice,
 } from './decide';
-export { caravanDepartures } from './departures';
+export { caravanDepartures, entryGateOf } from './departures';
 export {
   caravanFlow,
   caravanPairFlows,

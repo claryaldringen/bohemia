@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import { CARAVANS } from '../../../village/rules/rules-merchants';
 import { borderGates } from '../../skeleton/border';
-import { caravanDepartures } from '../departures';
+import { caravanDepartures, entryGateOf } from '../departures';
 import { caravanGraph } from '../graph';
 import { planCaravanRoute } from '../route';
 import { caravanView } from './fixtures';
@@ -81,5 +81,59 @@ describe('caravanDepartures', () => {
     for (const g of lonely) {
       expect(graph.links.get(g.inner) ?? []).toHaveLength(0);
     }
+  });
+});
+
+// Vjezd jen obydleným průsmykem (markets.md – Martin 11. 12. 2026).
+describe('entryGateOf', () => {
+  const seed = 2;
+  const pairs = caravanGraph(seed).gatePairs;
+  const departures = caravanDepartures(seed, 600);
+
+  it('bez sídla na bráně je odjezd beze změny', () => {
+    for (const d of departures) expect(entryGateOf(seed, d, new Set())).toBe(d);
+  });
+
+  it('se sídlem na jedné bráně vjedou všechny karavany jí, výstup zůstává platnou dvojicí', () => {
+    const gate = pairs[0]![0];
+    const settled = new Set([gate]);
+    for (const d of departures) {
+      const e = entryGateOf(seed, d, settled);
+      expect(e.fromGate).toBe(gate);
+      expect(e.key).toBe(d.key);
+      expect(e.day).toBe(d.day);
+      expect(pairs.some(([a, b]) => a === e.fromGate && b === e.toGate)).toBe(true);
+    }
+  });
+
+  it('karavana, která už vjíždí branou se sídlem, se nemění; výstup smí kterákoli brána', () => {
+    const settled = new Set(pairs.map(([a]) => a).slice(0, 2));
+    let moved = 0;
+    for (const d of departures) {
+      const e = entryGateOf(seed, d, settled);
+      expect(settled.has(e.fromGate)).toBe(true);
+      if (settled.has(d.fromGate)) expect(e).toBe(d);
+      else moved++;
+    }
+    expect(moved).toBeGreaterThan(0);
+    // výstup mimo obydlené brány se vyskytuje
+    expect(departures.some((d) => !settled.has(entryGateOf(seed, d, settled).toGate))).toBe(true);
+  });
+
+  it('je deterministické a zánik sídla vrací vylosované brány', () => {
+    const settled = new Set([pairs[0]![0]]);
+    for (const d of departures) {
+      expect(entryGateOf(seed, d, settled)).toEqual(entryGateOf(seed, d, settled));
+      expect(entryGateOf(seed, d, new Set())).toEqual(d);
+    }
+  });
+
+  it('brána bez dvojice (odříznutá kapsa) odjezdy nemění', () => {
+    const inPairs = new Set(pairs.map(([a]) => a));
+    const lone = borderGates(seed)
+      .map((g) => g.index)
+      .find((i) => !inPairs.has(i));
+    if (lone === undefined) return;
+    for (const d of departures) expect(entryGateOf(seed, d, new Set([lone]))).toBe(d);
   });
 });
