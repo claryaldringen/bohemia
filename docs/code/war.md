@@ -1023,6 +1023,44 @@ z `assault.ts` (`crossingLayers`, `assaultSteps`, `assaultHours`, `mineUndergrou
   „palisáda mimo bránu ≈ 1 den“ a bitva se žebříky po kouscích (`ladders.test.ts`) si postup
   vynutí rozkazem – bez lesa je nejrychlejší odkopat, šest mužů by palisádu vypálilo.
 
+### Cíl hloučku (Útok na dřevěné stavby, plán 2026-12-10-wooden-fire – Úloha 3)
+
+`war/battle-objective.ts` – hlouček s cílem (`BattleGroup.objective`, z `CampaignGroup.objective`
+přes `battleGroups` v `raid.ts`; nastaví ho Útok na stavbu) se v boji chová jinak, hlouček bez cíle
+beze změny (`fightStep` větví na `objectiveStep` hned za `fireAt`, před `enterRefuge`; hráčem
+řízený muž jde po svém). Návrh: `docs/design/groups.md` – Útok na dřevěné stavby, Rozhodnutí 2–8.
+
+- **`BattleObjective`** – `wall` (`fortificationId`, díly `segments`), `gate` (`segment`), `light`
+  (`pos` přístřešku). `objectiveSpots(walls, field, o)` = klíče míst prolomení cíle v taktu (místo
+  zdi dílů, vrata brány – jen díly, které ještě stojí), `objectiveDone` (úsek – každý díl bez místa
+  prolomení nebo s hotovým průlomem boje; brána – její díl prolomený; světlo – `BattleGroup.lit`),
+  `objectivePending` (nesplněný cíl skupiny, kterou ještě někdo bojuje).
+- **Nestřelec** (`!canShoot` – i střelec bez šípů a jezdec) vezme volné místo cíle:
+  `chooseSpot(…, only)` – jen místa cíle, nejvýš 4 muži na místo, nejrychlejší postup z ničících
+  (prosekat, vypálit, odkopat, podkopat; žebřík se nevybírá, zasypání příkopu či valu jede jako
+  dnes), volba hráče (`assault`) platí. Bez volného místa stojí u nejbližšího místa cíle a nastoupí
+  za padlého. `breachStepOf` ho kvůli otvoru jinde v opevnění nevrací do boje. Bojuje jen s tím,
+  kdo napadl jeho nebo muže hloučku (`aim`), sám nikoho nehledá.
+- **Obchůzka** – `aroundWalls` v `battle.ts`: stojí-li mezi mužem s cílem a místem stěna, jde po
+  obvodu kratším směrem k nejdál vidět rohu opevnění (3 m ven); jinak by kolmo na stěnu stál a
+  otevřenou branou by zašel dovnitř. Jen v cestě za cílem (`startBreach`, `walkTo`, `breachStepOf`).
+- **Světlo** (ohrada) – nestřelec jde jen průchodem (`approach(…, passOnly)`; bez průchodu stojí,
+  hradbu nepřelézá ani neprolamuje; zavře-li se brána v boji – `closeGates` –, stojí před ní) a muž
+  do `WAR.burn.reachM` od přístřešku, který zrovna nebojuje, zapálí: `BattleGroup.lit` = takt.
+- **Střelec** (`canShoot` – pěší s lukem a aspoň 1 šípem) neprolamuje: jde k nejbližšímu místu cíle
+  a stojí v dostřelu (`WAR.combat.bowMaxM`) venku; střílí na obránce na ochozu a koruně
+  (`Fighter.onWall`) a na ty, kdo napadli muže hloučku, dnešní střelbou taktu (mez `archerMinChance`,
+  toulec). Dokud takové obránce vidí a nedosáhne na ně, nebo na ně nemá šanci na svou mez
+  (`aimsWell`, jako Útok), jde blíž k místu. U světla stojí v dostřelu přístřešku.
+- **Konec boje** – `battleTick`: `attackers` (obránci pryč) jen bez nesplněného cíle
+  (`objectivePending`), muži prolamují dál; padlá stavba skupinu z boje vyvede až hák výpravy
+  (Úloha 5).
+- **Testy** – `__tests__/battle-objective.test.ts` (jen díly úseku a ani žebřík, prolamují při
+  otevřené bráně, díl prolomený předem, 3 místa po 4 mužích a 13. za padlého, postup oheň / odkopat
+  / volba hráče, boj nekončí bez obránců, brána, střelci venku v dostřelu a šípy, střelec bez šípů
+  prolamuje, světlo otevřenou branou a za zavřenou hradbou, hlouček bez cíle vedle hloučku s cílem,
+  po kouscích přes JSON = vcelku).
+
 ## Obránci na hradbě (hradby Ú12)
 
 fortifications.md – Obrana bez násobku 2, 3, 6; Střelba a viditelná plocha. Logika

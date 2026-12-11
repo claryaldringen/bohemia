@@ -25,6 +25,12 @@ import type { WallKind } from '../village/types';
 import type { GridGeometry } from '../village/placement/square-grid';
 import { aimChance, archerMinChance, bowShot, poseOf, type TargetPose } from './aim';
 import { canShoot, dropArrow, gatherArrows, quiverOf } from './arrows';
+import {
+  objectivePending,
+  objectiveStep,
+  type BattleObjective,
+  type ObjectiveWorld,
+} from './battle-objective';
 import type { GroupAssault, GroupOrder } from './campaign-types';
 import { defenderPlan, type Defender } from './defenders';
 import {
@@ -249,6 +255,13 @@ export interface BattleGroup {
   broken: boolean;
   /** Postup přes hradbu zvolený hráčem (útočníci); chybí = nejrychlejší. */
   assault?: GroupAssault;
+  /**
+   * Cíl hloučku – úsek či brána, které prolamuje, nebo přístřešek ohrady, který zapálí
+   * (`battle-objective.ts`; plán 2026-12-10-wooden-fire – Úloha 3); chybí = boj jako dřív.
+   */
+  objective?: BattleObjective;
+  /** Takt boje, kdy hlouček s cílem světla zapálil přístřešek; chybí = nezapálil. */
+  lit?: number;
 }
 
 /** Kde se prolamuje: brána, nebo zeď (4 m úseku mimo bránu). */
@@ -410,6 +423,7 @@ export interface NewBattle {
     order: GroupOrder;
     holdAt: Pos | null;
     assault?: GroupAssault;
+    objective?: BattleObjective;
   }[];
   /** Index velitele a zástupce mezi muži tažení (`member`). */
   commander: number | null;
@@ -571,6 +585,7 @@ export function openBattle(input: NewBattle): BattleState {
       entered: men.length,
       broken: false,
       ...(g.assault ? { assault: g.assault } : {}),
+      ...(g.objective ? { objective: g.objective } : {}),
     });
   }
   const houseGroups = [...new Set(input.defenders.map((d) => d.houseGroup))].sort((a, b) => a - b);
@@ -1337,7 +1352,8 @@ interface SpotChoice {
 /**
  * Volné místo prolomení a postup (fortifications.md – Přechod hradby): nejméně hodin s `men` muži
  * (rozdělaný průlom – zbývajících), pak nejblíž; nejvýš 4 muži na místo. Postup skupiny (`assault`)
- * má přednost, nabízí-li ho místo; oheň jen s otepi (les, dříví vsi).
+ * má přednost, nabízí-li ho místo; oheň jen s otepi (les, dříví vsi). `only` – jen tato místa
+ * a bez žebříku (cíl hloučku – `battle-objective.ts`).
  */
 function chooseSpot(
   w: Pick<TickWorld, 'field' | 'walls' | 'b'>,
@@ -1345,10 +1361,12 @@ function chooseSpot(
   from: Pos,
   assault: GroupAssault | undefined,
   men: number,
+  only?: ReadonlySet<string>,
 ): SpotChoice | null {
   let best: SpotChoice | null = null;
   let bestKey: [number, number, string] | null = null;
   for (const spot of w.walls.spots[fort] ?? []) {
+    if (only && !only.has(spot.key)) continue;
     const there = w.b.fighters.filter(
       (f) => f.state === 'breach' && f.breachAt === spot.key,
     ).length;
@@ -1370,7 +1388,10 @@ function chooseSpot(
       const fuelM = spot.steps.some((p) => p.method === 'burn')
         ? fuelDistanceM(w.field, spot.at)
         : Infinity;
-      let steps = spot.steps.filter((p) => p.method !== 'burn' || Number.isFinite(fuelM));
+      // hlouček s cílem jen ničí – zasypat příkop pro žebříky nestačí (`only` = cíl hloučku)
+      let steps = spot.steps.filter(
+        (p) => (p.method !== 'burn' || Number.isFinite(fuelM)) && (!only || p.method !== 'ladder'),
+      );
       if (assault && steps.some((p) => p.method === assault)) {
         steps = steps.filter((p) => p.method === assault);
       }
@@ -1556,13 +1577,101 @@ function toBreach(f: Fighter, to: Pos, key: string, w: TickWorld): void {
 }
 
 /**
+ * Kam muž s cílem hloučku jde, aby hradbu obešel venku: stojí-li mezi ním a `to` stěna, jde po
+ * obvodu kratším směrem k nejdál vidět rohu opevnění (3 m od něj ven) před úhlem cíle, další
+ * takty dál. Kolmo na stěnu by jinak stál (kolmý krok nemá průmět podél stěny) a otevřenou
+ * branou by zašel dovnitř. Bez stěny v cestě `to`; bez vidět rohu (uvnitř opevnění) ke konci
+ * stěny v cestě.
+ */
+function aroundWalls(f: Fighter, to: Pos, w: TickWorld): Pos {
+  const hit = firstWall(f.pos, to, w.walls);
+  if (!hit) return to;
+  const bf = w.forts[hit.fort]!;
+  const c = bf.center;
+  const out = (p: Pos, m: number): Pos => {
+    const dx = p.x - c.x;
+    const dz = p.z - c.z;
+    const len = Math.sqrt(dx * dx + dz * dz);
+    return len < 1e-9 ? p : { x: p.x + (dx / len) * m, z: p.z + (dz / len) * m };
+  };
+  // směr obchůzky podle kratšího oblouku (při shodě kladný); úhel od `f` v tom směru
+  // bez goniometrie – monotónní klíč 0 … 4 (kosinus a znaménko vektorového součinu)
+  const fx = f.pos.x - c.x;
+  const fz = f.pos.z - c.z;
+  const side = fx * (to.z - c.z) - fz * (to.x - c.x) >= 0 ? 1 : -1;
+  const turn = (p: Pos): number => {
+    const px = p.x - c.x;
+    const pz = p.z - c.z;
+    const len = Math.sqrt((fx * fx + fz * fz) * (px * px + pz * pz));
+    if (len < 1e-9) return 0;
+    const cos = (fx * px + fz * pz) / len;
+    return side * (fx * pz - fz * px) >= 0 ? 1 - cos : 3 + cos;
+  };
+  const limit = turn(to);
+  let best: Pos | null = null;
+  let bestTurn = 1e-6;
+  for (const shape of bf.shapes) {
+    const v = out({ x: shape.line.x, z: shape.line.z }, 3);
+    const t = turn(v);
+    if (t <= bestTurn || t > limit || firstWall(f.pos, v, w.walls)) continue;
+    best = v;
+    bestTurn = t;
+  }
+  if (best) return best;
+  const a: Pos = { x: hit.line.ax, z: hit.line.az };
+  const e: Pos = { x: hit.line.bx, z: hit.line.bz };
+  return out(dist2(a, to) < dist2(e, to) ? a : e, 2);
+}
+
+/** Muž začne prolamovat vybrané místo (rozdělá průlom, nemá-li ho) a jde k němu. */
+function beginBreach(f: Fighter, choice: SpotChoice, w: TickWorld, around = false): void {
+  let br = w.b.breaches.find((x) => x.key === choice.spot.key);
+  if (!br) {
+    br = openBreach(w, choice.spot, choice.step!);
+    w.b.breaches.push(br);
+  }
+  f.state = 'breach';
+  f.breachAt = br.key;
+  f.aim = null;
+  f.route = [];
+  f.routeFor = null;
+  const stand = standOf(br);
+  toBreach(f, around ? aroundWalls(f, stand, w) : stand, `breach:${br.key}`, w);
+}
+
+/** Co krok muže hloučku s cílem čte z taktu (`battle-objective.ts`). */
+function objectiveWorld(w: TickWorld): ObjectiveWorld {
+  return {
+    field: w.field,
+    walls: w.walls,
+    b: w.b,
+    startBreach: (f, fort, only, assault, men) => {
+      const choice = chooseSpot(w, fort, f.pos, assault, men, only);
+      if (!choice) return false;
+      beginBreach(f, choice, w, true);
+      return true;
+    },
+    walkTo: (f, to, key) => toBreach(f, aroundWalls(f, to, w), key, w),
+    passTo: (f, to, key) => approach(f, to, key, w, null, true),
+    strike: (f, t) => strikeKind(f, t, w),
+  };
+}
+
+/**
  * Jde k cíli `goal`. Útočník, kterému v cestě stojí stěna, jde průchodem (brána, mezera, průlom)
  * – body před ním a za ním; bez průchodu hradbu přeleze (plot, žebřík – `startCrossing`), je-li
  * to postup skupiny nebo nejrychlejší, jinak začne opevnění prolamovat. Hustý les, vodu, sráz
  * a skálu mezi sebou a cílem obejde po trase mřížky (`detour`); když se `STALL_TICKS` taktů nepohne,
  * hledá trasu znovu. Obránce průchody ani objížďky nehledá.
  */
-function approach(f: Fighter, goal: Pos, key: string, w: TickWorld, leash: Leash | null): void {
+function approach(
+  f: Fighter,
+  goal: Pos,
+  key: string,
+  w: TickWorld,
+  leash: Leash | null,
+  passOnly = false,
+): void {
   const stalled = (f.stall ?? 0) >= STALL_TICKS;
   if (stalled) {
     delete f.stall;
@@ -1588,6 +1697,12 @@ function approach(f: Fighter, goal: Pos, key: string, w: TickWorld, leash: Leash
         followRoute(f, w, leash, stalled);
         return;
       }
+      // jen průchodem (ohrada za hradbou) – bez průchodu stojí, hradbu nepřelézá ani neprolamuje
+      if (passOnly) {
+        f.route = [];
+        f.routeFor = null;
+        return;
+      }
       const group = w.b.groups.find((g) => g.side === 'attack' && g.id === f.group);
       // nejrychlejší pro skupinu – s tolika muži, kolik jich ze skupiny bojuje (nejvýš 4 na místo)
       const mates = w.b.fighters.filter(
@@ -1604,17 +1719,7 @@ function approach(f: Fighter, goal: Pos, key: string, w: TickWorld, leash: Leash
         return;
       }
       if (choice) {
-        let br = w.b.breaches.find((x) => x.key === choice.spot.key);
-        if (!br) {
-          br = openBreach(w, choice.spot, choice.step!);
-          w.b.breaches.push(br);
-        }
-        f.state = 'breach';
-        f.breachAt = br.key;
-        f.aim = null;
-        f.route = [];
-        f.routeFor = null;
-        toBreach(f, standOf(br), `breach:${br.key}`, w);
+        beginBreach(f, choice, w);
         return;
       }
     }
@@ -1720,6 +1825,12 @@ function fightStep(f: Fighter, w: TickWorld, ctx: PlanContext): void {
     return;
   }
   const group = w.b.groups.find((g) => g.side === f.side && g.id === f.group);
+  // hlouček s cílem stavby: jen jeho místa prolomení, světlo, nebo střelba z dostřelu
+  // (`battle-objective.ts`); hráčem řízený muž jde po svém
+  if (f.side === 'attack' && !f.controlled && group?.objective) {
+    objectiveStep(f, group, objectiveWorld(w), ctx);
+    return;
+  }
   // nikdo už nebojuje, útočiště nedobyté – neřízený útočník jde dovnitř (útočiště je dobyté, až je
   // útočník uvnitř – fortifications.md, Bod zlomu a probíjení); skupina „držet místo“ stojí
   if (
@@ -1752,13 +1863,17 @@ function fightStep(f: Fighter, w: TickWorld, ctx: PlanContext): void {
 /** Prolamující jde k místu; když opevnění mezitím průchod má, vrátí se do boje. */
 function breachStepOf(f: Fighter, w: TickWorld): void {
   const br = w.b.breaches.find((x) => x.key === f.breachAt);
-  if (!br || br.phase === 'done' || (w.walls.openings[br.fort]?.length ?? 0) > 0) {
+  // hlouček s cílem prolamuje dál, i když má opevnění otvor jinde (`battle-objective.ts`)
+  const goal = w.b.groups.find((g) => g.side === 'attack' && g.id === f.group)?.objective;
+  if (!br || br.phase === 'done' || (!goal && (w.walls.openings[br.fort]?.length ?? 0) > 0)) {
     f.state = 'fight';
     f.breachAt = null;
     return;
   }
   const stand = standOf(br);
-  if (dist2(f.pos, stand) > AT_SPOT_M * AT_SPOT_M) toBreach(f, stand, `breach:${br.key}`, w);
+  if (dist2(f.pos, stand) > AT_SPOT_M * AT_SPOT_M) {
+    toBreach(f, goal ? aroundWalls(f, stand, w) : stand, `breach:${br.key}`, w);
+  }
 }
 
 /**
@@ -2028,7 +2143,14 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
   const attackers = b.fighters.some((f) => f.side === 'attack' && inFight(f));
   const defenders = b.fighters.some(fighting);
   if (!attackers) b.outcome = 'defenders';
-  else if (!defenders && untakenForts(b, forts).length === 0) b.outcome = 'attackers';
+  else if (
+    !defenders &&
+    untakenForts(b, forts).length === 0 &&
+    !objectivePending(b, field, walls)
+  ) {
+    // dokud cíl hloučku stojí, útočník nevyhrál – muži prolamují dál
+    b.outcome = 'attackers';
+  }
 }
 
 /**

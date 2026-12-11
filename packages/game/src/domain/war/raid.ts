@@ -254,13 +254,14 @@ export function admitAttackers(s: RaidHost, ctx: TickContext): void {
   b.groups.push(...added.groups);
 }
 
-/** Skupiny tažení do boje – rozkaz, místo držení a způsob prolomení. */
+/** Skupiny tažení do boje – rozkaz, místo držení, způsob prolomení a cíl hloučku. */
 function battleGroups(s: RaidHost): NewBattle['groups'] {
   return s.groups.map((g) => ({
     id: g.id,
     order: g.order,
     holdAt: g.holdAt ?? null,
     ...(g.assault ? { assault: g.assault } : {}),
+    ...(g.objective ? { objective: g.objective } : {}),
   }));
 }
 

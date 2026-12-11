@@ -15,6 +15,7 @@ import type { CartKind, FlightMode, HerdSpecies } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
 import type { AlarmOwner, CampaignAlarm } from './alarm-types';
 import type { BattleState } from './battle';
+import type { BattleObjective } from './battle-objective';
 import type {
   CaravanPresence,
   JourneyCommand,
@@ -342,6 +343,11 @@ export interface CampaignGroup {
   holdAt?: Pos;
   /** Postup přes hradbu zvolený hráčem; chybí = nejrychlejší (`GroupAssault`). */
   assault?: GroupAssault;
+  /**
+   * Cíl hloučku v boji u vsi – úsek, brána či ohrada (`battle-objective.ts`; plán
+   * 2026-12-10-wooden-fire – Úloha 3); nastaví Útok na stavbu (Úloha 5); chybí = boj jako dřív.
+   */
+  objective?: BattleObjective;
 }
 
 /** Zásoby tažení (war.md – Pohyb – Zásoby); píci a nosnost doplní příprava (Ú6.6). */
