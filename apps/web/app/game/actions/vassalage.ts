@@ -16,11 +16,14 @@ import { answerLevyForPlayer, levyDialogsForPlayer } from '@/lib/levies';
 import {
   answerPassageForPlayer,
   answerSummonsForPlayer,
+  leadServiceMenForPlayer,
   passagesForPlayer,
   summonsDialogsForPlayer,
+  summonsPanelForPlayer,
   summonVassalsForPlayer,
   type PassageView,
   type SummonsDialogView,
+  type SummonsPanelView,
 } from '@/lib/summons';
 import {
   announceWarPassageForPlayer,
@@ -56,7 +59,10 @@ export async function levyDialogs(): Promise<
   };
 }
 
-/** Svolání vazalů: `{ warId, vassalageIds: string[], targetVillageId }` (vassalage.md – Svolání). */
+/**
+ * Svolání vazalů: `{ warId, vassalageIds: string[], targetVillageId, men? }` (vassalage.md –
+ * Svolání); `men` – po vazalství počet (1–999), nebo `'max'` (groups.md – 12j).
+ */
 export async function summonVassals(
   input: unknown,
 ): Promise<{ ok: true; opened: number; skipped: string[] } | { error: string }> {
@@ -67,11 +73,55 @@ export async function summonVassals(
   }
   const ids = input.vassalageIds;
   if (!Array.isArray(ids) || ids.length > 50 || !ids.every(isId)) return { error: INVALID_INPUT };
+  const men = parseSummonsMen(input.men, ids);
+  if (men === false) return { error: INVALID_INPUT };
   return summonVassalsForPlayer(id, {
     warId: input.warId,
     vassalageIds: ids,
     targetVillageId: input.targetVillageId,
+    ...(men ? { men } : {}),
   });
+}
+
+/** `men` svolání: chybí – domluvený počet; jinak jen svolávaní vazalové s počtem nebo `'max'`. */
+function parseSummonsMen(
+  raw: unknown,
+  ids: readonly string[],
+): Record<string, number | 'max'> | null | false {
+  if (raw === undefined || raw === null) return null;
+  if (!isRecord(raw)) return false;
+  const out: Record<string, number | 'max'> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!ids.includes(key)) return false;
+    if (value === 'max') out[key] = 'max';
+    else if (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 999) {
+      out[key] = value as number;
+    } else return false;
+  }
+  return out;
+}
+
+/** Svolání u pána ve válce: `{ warId, villageId }` – na koho se čeká, jezdci, muži ze služby. */
+export async function summonsPanel(
+  input: unknown,
+): Promise<{ panel: SummonsPanelView } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  if (!isRecord(input) || !isId(input.warId)) return { error: INVALID_INPUT };
+  if (!(input.villageId === null || isId(input.villageId))) return { error: INVALID_INPUT };
+  return {
+    panel: await summonsPanelForPlayer(id, { warId: input.warId, villageId: input.villageId }),
+  };
+}
+
+/** Pán vezme muže ze služby (hosty své vsi) do výpravy: `{ villageId }`. */
+export async function leadServiceMen(
+  input: unknown,
+): Promise<{ ok: true; men: number } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  if (!isRecord(input) || !isId(input.villageId)) return { error: INVALID_INPUT };
+  return leadServiceMenForPlayer(id, { villageId: input.villageId });
 }
 
 /** Odpověď na Svolání: `{ dialogId, men: [{ villageId, personId }], message? }`. */

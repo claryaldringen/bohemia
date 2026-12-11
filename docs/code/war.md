@@ -2466,8 +2466,31 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
   vsi; odpověď na svolání jako u Odvodů bez zámku – `sendMen` bere zámek sám), server actions
   `summonVassals`, `answerSummons`, `passagesToAnswer`, `answerPassage` (průchod se ohlašuje přes `announceWarPassage`);
   `levyDialogs` vrací i `summons`. `WarPanel` – roh `war-summon` u války rozbalí přímé vazaly
-  (štít s muži schopnými služby `war-vassal-shield`, roh `war-summon-vassal`, bez služby zašedlý),
-  ohlášení průchodu `war-passage` (podání ruky – vzít na vědomí, zlomená pečeť – Nevěřit).
+  (`SummonList` v `hud/WarSummons.tsx`, řádek `war-summon-row`): štít s odhadem `war-vassal-shield`
+  („6–8“; do roku 1350 kůň a „Jezdci schopní služby – odhad“ – `data-riders`, groups.md 12l), počet
+  `war-summon-count` (výchozí domluvený), „vše“ `war-summon-max` (maximum – 12j) a roh
+  `war-summon-vassal` (bez služby zašedlé) – `summonVassals` s `men` po vazalství (server action
+  `summonVassals` přijme `men` – počet 1–999 nebo `'max'`, jen u svolávaných vazalů). **Na koho se
+  čeká** (groups.md, bod 29) – `summonsWaits(deps, { playerId, warId, today })`
+  (`application/summons-waits.ts`, jen čtení): u každého přímého vazala svolaného v té válce sídla,
+  odkud se ještě čeká (`SummonsWait`): `messenger` (svolání nese posel – sídlo vazala), `answer`
+  (neodpověděl), `road` (poslaní muži – lidé domovské vsi s `away` `service`, `refId`
+  `summons:<dialog>` a `atHostFrom` po dnešku; počet a den příchodu), `march` (vede je vazal, u NPC
+  NPC vojvoda – členové výprav držitele dialogu se `serviceDays` z vsí rodu vazala); i muži vazalů
+  vazala svolaných na jeho svolání (`forDialogId`); stejné sídlo a stav jednou. Web: server action
+  `summonsPanel` → `summonsPanelForPlayer` (`SummonsPanelView`: `riders` – `countsRiders`, `waits`,
+  `serviceGuests` – hosté `service` zobrazené vsi hráče, počet a nejdřívější `untilDay`); pod
+  vazalem `war-summon-waits` s ikonou a jménem sídla (`war-summon-wait`, `data-stage`; posel, pečeť,
+  chůze s počtem, korouhev), bez čekání `war-summon-done`. Načte se při rozbalení, po akci
+  a s novými daty vsi (`refreshKey` – otisk pohledu). **Muži ze služby** – `war-service-guests`
+  (počet `war-service-guests-men`, konec služby `war-service-guests-until`) a sedlo
+  `war-service-lead` → server action `leadServiceMen` → `leadServiceMenForPlayer` (zámek výpravy
+  `journeyActionForPlayer`; všichni hosté `service` vsi, rozkaz Jdi k dvorci vsi – stojí tam a dál
+  jdou na rozkaz pána). Dialog vazala na maximum: `summons-count` „2/vše“ (`data-max`), u kurzoru
+  „pán chce všechny“. Testy `WarSummons.behavior.test.tsx`, `LevyDialog.pledge.behavior.test.tsx`,
+  `summons.test.ts` („na koho se čeká“), e2e `multiplayer.spec.ts` („svolání: …“ – maximum, posel
+  a odpověď u pána).
+  Ohlášení průchodu `war-passage` (podání ruky – vzít na vědomí, zlomená pečeť – Nevěřit).
   `LevyDialog` – řádek `summons-row` (muži rodu se zaškrtnutím, předvybraní nejzdatnější, štít
   vybraní / domluvení, hodiny s dny, vzkaz, roh Odeslat). Ikona `house/horn.png`.
 - **Testy** – `application/__tests__/summons.test.ts` (jen muži rodu, nejzdatnější první, víc svolání

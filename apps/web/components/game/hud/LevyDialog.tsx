@@ -522,7 +522,9 @@ function SummonsRow({
           content={
             (dialog.help
               ? `${dialog.lordName} prosí o pomoc ve vsi ${dialog.targetName}.`
-              : `${dialog.lordName} svolává do vsi ${dialog.targetName}.`) +
+              : dialog.max
+                ? `${dialog.lordName} svolává do vsi ${dialog.targetName} všechny ${dialog.riders ? 'jezdce' : 'muže'}, kdo můžou.`
+                : `${dialog.lordName} svolává do vsi ${dialog.targetName}.`) +
             (dialog.stewardDay === undefined
               ? ''
               : ` Neodpovíš-li, pošle ${formatGameDate(dateOfDayIndex(dialog.stewardDay))} domluvené muže správce.`)
@@ -533,10 +535,22 @@ function SummonsRow({
             <span className="font-semibold">{dialog.lordName}</span>
           </span>
         </Tooltip>
-        <Tooltip content={dialog.riders ? 'Jezdci' : 'Domluvení muži'}>
+        <Tooltip
+          content={
+            // maximum (groups.md – 12j): pán chce všechny, kdo můžou – kolik pošle, rozhodne vazal
+            dialog.max
+              ? dialog.riders
+                ? 'Jezdci – pán chce všechny'
+                : 'Muži – pán chce všechny'
+              : dialog.riders
+                ? 'Jezdci'
+                : 'Domluvení muži'
+          }
+        >
           <span
             tabIndex={0}
             data-testid="summons-count"
+            data-max={dialog.max ? 'true' : undefined}
             className="ml-auto inline-flex items-center gap-0.5 text-xs"
           >
             <img
@@ -546,7 +560,7 @@ function SummonsRow({
               height={14}
               draggable={false}
             />
-            {counted}/{dialog.men}
+            {counted}/{dialog.max ? 'vše' : dialog.men}
           </span>
         </Tooltip>
         {dialog.riders && (

@@ -1109,13 +1109,19 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
     [low, high],
   );
 
-  // A otevře panel války, rohem rozbalí vazaly – štít s muži schopnými služby – a svolá B
+  // A otevře panel války, rohem rozbalí vazaly – štít s odhadem, do roku 1350 jezdci (groups.md –
+  // 12j, 12l) – zvolí u B maximum („vše“) a svolá ho
   await pollVillage(a);
   await a.getByTestId('war-count').click();
   const war = a.getByTestId('war-panel');
   await expect(war.getByTestId('war-row')).toHaveCount(1, { timeout: 30_000 });
   await war.getByTestId('war-summon').click();
-  await expect(war.getByTestId('war-vassal-shield')).toBeVisible();
+  await expect(war.getByTestId('war-vassal-shield')).toHaveAttribute('data-riders', 'true', {
+    timeout: 30_000,
+  });
+  await expect(war.getByTestId('war-summon-count')).toHaveValue('1');
+  await war.getByTestId('war-summon-max').click();
+  await expect(war.getByTestId('war-summon-max')).toHaveAttribute('aria-pressed', 'true');
   await war.getByTestId('war-summon-vassal').click();
   // Svolání nese posel ze vsi A (docs/code/war.md – Svolání): dialog vznikne na cestě a vazal ho
   // nevidí. Server actions jednoho klienta jdou za sebou, takže svolání čeká za načtením, které
@@ -1128,6 +1134,19 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
     );
   await expect.poll(async () => (await carried()).length, { timeout: 60_000 }).toBe(1);
   await expect(war.getByTestId('war-summon-error')).toHaveCount(0);
+  const [{ max }] = (await query<{ max: string | null }>(
+    `SELECT body->>'max' AS max FROM dialog WHERE kind = 'summons' AND status = 'carried'`,
+    [],
+  )) as [{ max: string | null }];
+  expect(max).toBe('true');
+  // pán vidí, na koho se čeká (bod 29): posel nese svolání do vsi B
+  const waitsOfB = war.getByTestId('war-summon-wait');
+  await expect(waitsOfB).toHaveCount(1, { timeout: 30_000 });
+  await expect(waitsOfB).toHaveAttribute('data-stage', 'messenger');
+  await a.screenshot({
+    path: '/private/tmp/claude-503/s/975266826738/scratchpad/summons-panel.png',
+    clip: { x: 880, y: 40, width: 400, height: 360 },
+  });
   // posel dojde – bez workeru (projekt chromium) ho doručení kroku výpravy zastoupí zápisem
   // (`summonsArrived`: dialog se otevře, vazal dostane upozornění, kolik mužů a kam)
   const [summons] = await carried();
@@ -1139,8 +1158,15 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
     [idB, summons!.id],
   );
 
+  // vazal odpověď ještě neposlal – pán to uvidí po novém načtení svolání
+  await war.getByTestId('war-summon').click();
+  await war.getByTestId('war-summon').click();
+  await expect(war.getByTestId('war-summon-wait')).toHaveAttribute('data-stage', 'answer', {
+    timeout: 30_000,
+  });
+
   // B dostane upozornění „Bořivoj svolává 1 muže do vsi …“, otevře z něj dialog s předvybraným
-  // mužem a odešle
+  // mužem – pán chce všechny („vše“) – a odešle
   await closeBook(b);
   await pollVillage(b);
   const notice = b.getByTestId('village-notice').filter({ hasText: 'svolává' });
@@ -1149,14 +1175,25 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   const dialog = b.getByRole('dialog', { name: 'Odvody' });
   await expect(dialog.getByTestId('summons-row')).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByTestId('summons-man').first()).toBeChecked();
+  await expect(dialog.getByTestId('summons-count')).toHaveAttribute('data-max', 'true');
+  await expect(dialog.getByTestId('summons-count')).toContainText('/vše');
   await dialog.getByTestId('summons-send').click();
   await expect(dialog.getByTestId('summons-sent')).toBeVisible({ timeout: 30_000 });
 
-  // pán vidí „Ctibor poslal 1 muže.“
+  // pán vidí „Ctibor poslal … muže.“ (na maximum rozhodl vazal sám, kolik pošle)
   await pollVillage(a);
-  await expect(a.getByTestId('village-notice').filter({ hasText: 'poslal 1 muže' })).toBeVisible({
+  await expect(a.getByTestId('village-notice').filter({ hasText: 'Ctibor poslal' })).toBeVisible({
     timeout: 60_000,
   });
+  // na posla ani odpověď se už nečeká – muži B jsou na cestě (nebo už dorazili)
+  await war.getByTestId('war-summon').click();
+  await war.getByTestId('war-summon').click();
+  await expect(
+    war
+      .getByTestId('war-summon-wait')
+      .and(a.locator('[data-stage="road"]'))
+      .or(war.getByTestId('war-summon-done')),
+  ).toBeVisible({ timeout: 30_000 });
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });
 

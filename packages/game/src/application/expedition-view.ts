@@ -93,6 +93,12 @@ export interface PartyView {
    */
   foodDays?: number;
   /**
+   * Herní den, kdy skončí služba svolaných ve skupině (nejdřívější `JourneyMember.serviceUntil` –
+   * groups.md, 12k; journey.md – Svolaní muži); pak jdou domů sami. Chybí – ve skupině nikdo nemá
+   * běžící službu (lidé hráče, svolaní ještě nedošli na sraz).
+   */
+  serviceUntil?: number;
+  /**
    * Vozy s jídlem hloučků skupiny (Úloha B2 – `JourneyState.carts`): vůz vsi, druh, hlouček a obilí
    * na něm (kg). Chybí – žádný.
    */
@@ -715,6 +721,7 @@ function partyView(
   const carts = (state.carts ?? []).filter((c) => groupIds.has(c.group));
   const foodDays = foodDaysLeft(active, state.day, carts);
   const raid = partyRaid(state, party, active, carts, groupIds);
+  const serviceEnds = active.flatMap((m) => (m.serviceUntil === undefined ? [] : [m.serviceUntil]));
   return {
     id: party.id,
     phase: party.phase,
@@ -726,6 +733,7 @@ function partyView(
     ...(party.attack ? { attack: structuredClone(party.attack) } : {}),
     ...(party.engaged ? { engaged: { ...party.engaged } } : {}),
     ...(foodDays === null ? {} : { foodDays }),
+    ...(serviceEnds.length > 0 ? { serviceUntil: Math.min(...serviceEnds) } : {}),
     ...(carts.length > 0 ? { carts: carts.map((c) => ({ ...c })) } : {}),
     ...(raid ? { raid } : {}),
     groups: groups.map((g) => {

@@ -84,6 +84,24 @@ describe('expeditionViewsFor', () => {
     expect(await expeditionViewsFor(deps(journeys), { playerId: 'nikdo' })).toEqual([]);
   });
 
+  it('svolaní ve skupině (groups.md – 12k): konec služby, na srazu nečeká 3 dny', async () => {
+    const journeys = new InMemoryJourneys();
+    const state = expedition('j1', 'lhota', [person(1), person(2), person(3)]);
+    state.parties[0]!.arrivedTick = state.tick;
+    state.members[1]!.serviceUntil = state.day + 9;
+    state.members[2]!.serviceUntil = state.day + 6;
+    await journeys.create(state);
+    const [view] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(view!.parties[0]).toMatchObject({ serviceUntil: state.day + 6, waitDaysLeft: null });
+    // bez služby obvyklé čekání a bez konce služby
+    const plain = expedition('j2', 'brod', [person(4)]);
+    plain.parties[0]!.arrivedTick = plain.tick;
+    await journeys.create(plain);
+    const [, other] = await expeditionViewsFor(deps(journeys), { playerId: 'pa' });
+    expect(other!.parties[0]!.serviceUntil).toBeUndefined();
+    expect(other!.parties[0]!.waitDaysLeft).toBe(3);
+  });
+
   it('skupina se dvěma hloučky – groups 2, lidé nesou hlouček', async () => {
     const journeys = new InMemoryJourneys();
     const state = expedition('j1', 'lhota', [person(1), person(2)]);

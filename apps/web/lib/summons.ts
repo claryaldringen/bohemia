@@ -4,19 +4,25 @@ import {
   answerNpcSummons,
   answerPassage,
   answerSummons,
+  countsRiders,
   houseName,
+  journeyPlaceOf,
+  leadServiceMen,
   passagesToAnswer,
   summonVassals,
   summonsBody,
   summonsOffer,
   summonsStewardDay,
+  summonsWaits,
   type PersonRef,
   type SummonsDeps,
+  type SummonsMen,
   type SummonsMode,
+  type VassalSummonsWaits,
 } from '@bohemia/game';
 import { levyDeps } from './levies';
 import { gameDeps, playerToday } from './game';
-import { summonVassalsActionForPlayer } from './village';
+import { journeyActionForPlayer, summonVassalsActionForPlayer } from './village';
 
 // Composition root svolání vazalů a ohlášení průchodu (Úloha 6.13): use-casy `summonVassals`,
 // `answerSummons`, `announcePassage` a `answerPassage` nad skutečnými repozitáři. Herní logika je
@@ -55,6 +61,22 @@ export interface SummonsDialogView {
   riders?: true;
   candidates: SummonsManView[];
   picked: string[];
+}
+
+/**
+ * Svolání u pána ve válce (groups.md – 12j, 12l a bod 29): na koho se u každého svolaného vazala
+ * ještě čeká, zda se svolávají jezdci a muži ze služby, kteří už jsou hosty zobrazené vsi.
+ */
+export interface SummonsPanelView {
+  /** Do roku 1350 se svolávají jezdci (groups.md – 12l) – odhad u vazala je v jezdcích. */
+  riders: boolean;
+  /** Svolaní vazalové a sídla, odkud se na jejich muže ještě čeká (`summonsWaits`). */
+  waits: VassalSummonsWaits[];
+  /**
+   * Muži ze služby – hosté zobrazené vsi hráče (`Guest.kind` `service`): kolik jich je a kdy
+   * nejdřív jejich služba skončí. Null – žádní (nebo ves není hráčova).
+   */
+  serviceGuests: { men: number; untilDay: number } | null;
 }
 
 /** Ohlášení průchodu, na které hráč může odpovědět. */
@@ -134,10 +156,83 @@ export async function summonsDialogsForPlayer(playerId: string): Promise<Summons
   return views;
 }
 
-/** Pán svolá vazaly do své vsi `targetVillageId` (pod zámkem vsi, právo `war`). */
+/** Svolání u pána ve válce `warId` při zobrazené vsi `villageId` (jen čtení). */
+export async function summonsPanelForPlayer(
+  playerId: string,
+  input: { warId: string; villageId: string | null },
+): Promise<SummonsPanelView> {
+  const today = await playerToday(playerId);
+  if (!today.ok) return { riders: false, waits: [], serviceGuests: null };
+  const deps = gameDeps();
+  const waits = await summonsWaits(
+    { ...summonsDeps(), journeys: deps.journeys },
+    { playerId, warId: input.warId, today: today.day },
+  );
+  return {
+    riders: countsRiders(today.day),
+    waits,
+    serviceGuests: input.villageId ? await serviceGuestsOf(playerId, input.villageId) : null,
+  };
+}
+
+/** Hosté druhu `service` ve vsi hráče `villageId` – kolik a nejdřívější konec služby. */
+async function serviceGuestsOf(
+  playerId: string,
+  villageId: string,
+): Promise<SummonsPanelView['serviceGuests']> {
+  const deps = gameDeps();
+  const village = await deps.villages.find(villageId);
+  const settlement = village ? await deps.settlements.find(village.settlementId) : null;
+  if (!village || settlement?.ownerId !== playerId) return null;
+  const guests = (village.state.guests ?? []).filter((g) => g.kind === 'service');
+  if (guests.length === 0) return null;
+  return { men: guests.length, untilDay: Math.min(...guests.map((g) => g.untilDay)) };
+}
+
+/**
+ * Pán vezme muže ze služby – všechny hosty druhu `service` své vsi `villageId` – do své výpravy
+ * (`leadServiceMen`; groups.md, bod 12 a Doplnění při Úloze B8): stojí u dvorce vsi a dál jdou na
+ * rozkaz pána jako jeho lidé; služba jim skončí, kdy by skončila u hosta (12k).
+ */
+export async function leadServiceMenForPlayer(
+  playerId: string,
+  input: { villageId: string },
+): Promise<{ ok: true; men: number } | { error: string }> {
+  const deps = gameDeps();
+  const messengers = deps.messengers;
+  if (!messengers) return { error: 'Výprava teď vyrazit nemůže.' };
+  const done = await journeyActionForPlayer(playerId, input.villageId, async () => {
+    const host = await deps.villages.find(input.villageId);
+    const at = host ? await journeyPlaceOf(messengers, host) : null;
+    if (!host || !at) return { error: 'Ves nemá místo na mapě světa.' };
+    const men = (host.state.guests ?? []).filter((g) => g.kind === 'service').map((g) => g.ref);
+    if (men.length === 0) return { error: 'Ve vsi nejsou muži ze služby.' };
+    const joined = await leadServiceMen(messengers, {
+      playerId,
+      villageId: input.villageId,
+      men,
+      // stojí u dvorce vsi, dál na rozkaz pána
+      order: { kind: 'go', pos: { ...at.pos }, cell: { ...at.cell } },
+    });
+    if (joined === null) return { error: 'Výprava teď vyrazit nemůže.' };
+    if (joined.length === 0) return { error: 'Ve vsi nejsou muži ze služby.' };
+    return { ok: true as const, men: joined.length };
+  });
+  return done;
+}
+
+/**
+ * Pán svolá vazaly do své vsi `targetVillageId` (pod zámkem vsi, právo `war`); `men` – kolik mužů
+ * chce po vazalství (počet, nebo `'max'` – všechny, kdo můžou; groups.md – 12j), jinak domluvený.
+ */
 export async function summonVassalsForPlayer(
   playerId: string,
-  input: { warId: string; vassalageIds: string[]; targetVillageId: string },
+  input: {
+    warId: string;
+    vassalageIds: string[];
+    targetVillageId: string;
+    men?: Record<string, SummonsMen>;
+  },
 ): Promise<{ ok: true; opened: number; skipped: string[] } | { error: string }> {
   const done = await summonVassalsActionForPlayer(playerId, input.targetVillageId, async (ctx) => ({
     result: await summonVassals(summonsDeps(), { playerId, ...input, today: ctx.day }),

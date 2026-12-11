@@ -141,6 +141,7 @@ export * from './passages';
 export * from './passage';
 export * from './summons';
 export * from './summons-muster';
+export * from './summons-waits';
 export * from './reinforcements';
 export * from './protection';
 export * from './caravans';

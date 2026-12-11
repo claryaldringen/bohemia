@@ -6,8 +6,9 @@ import { formatGameDate } from '@/lib/game-date';
 import type { HouseView } from '@/lib/house-view';
 import { cedeBlockReason, type CedeVillage } from '@/lib/peace-cede';
 import type { ProtectionView } from '@/lib/protection';
-import type { PassageView } from '@/lib/summons';
+import type { PassageView, SummonsPanelView } from '@/lib/summons';
 import { Tooltip } from './Tooltip';
+import { SummonList, type SummonsChoice } from './WarSummons';
 
 const PEOPLE = [
   { key: 'men', icon: 'man', label: 'Poplatek: muži' },
@@ -226,80 +227,6 @@ function PeaceForm({
 
 /** Panel války; `view` je pohled na rod (války z panelu rodu). */
 type ActionResult = { ok: true } | { error: string };
-
-/**
- * Svolání vazalů ve válce (vassalage.md – Svolání; war.md – Co hráč vidí): přímí vazalové se
- * štítem s počtem mužů schopných služby a rohem ke svolání; bez domluvené služby zašedlý roh.
- */
-function SummonList({
-  view,
-  warId,
-  onSummon,
-}: {
-  view: HouseView;
-  warId: string;
-  onSummon: (warId: string, vassalageIds: string[]) => Promise<ActionResult>;
-}): ReactElement {
-  const [status, setStatus] = useState<string | null>(null);
-  const vassals = view.tree.filter((n) => n.depth === 1);
-  if (vassals.length === 0) {
-    return <p className="pt-1 text-xs opacity-70">Nemáš vazaly.</p>;
-  }
-  const summon = async (ids: string[]): Promise<void> => {
-    const result = await onSummon(warId, ids);
-    setStatus('error' in result ? result.error : null);
-  };
-  return (
-    <div data-testid="war-summon-list" className="flex flex-col gap-1 pt-1">
-      {vassals.map((node) => {
-        const service = node.terms.service;
-        return (
-          <div key={node.vassalageId} className="flex items-center gap-1.5 text-xs">
-            <span className="min-w-0 flex-1 truncate">
-              {node.house.lordName ?? 'Rod bez jména'}
-            </span>
-            <Tooltip content="Muži schopní služby – odhad">
-              <span
-                tabIndex={0}
-                data-testid="war-vassal-shield"
-                className="inline-flex items-center gap-0.5"
-              >
-                <img src={`${ICON}/shield.png`} alt="" width={14} height={14} draggable={false} />
-                {node.shield.low === node.shield.high
-                  ? node.shield.low
-                  : `${node.shield.low}–${node.shield.high}`}
-              </span>
-            </Tooltip>
-            <Tooltip
-              content={
-                service
-                  ? `Svolat – ${service.men} mužů na ${service.days} dní`
-                  : 'Vazal službu nedomluvil.'
-              }
-            >
-              <button
-                type="button"
-                aria-label="Svolat"
-                data-testid="war-summon-vassal"
-                data-vassalage-id={node.vassalageId}
-                disabled={!service}
-                className="hud-icon-button flex h-6 w-6 items-center justify-center disabled:opacity-40"
-                onClick={() => void summon([node.vassalageId])}
-              >
-                <img src={`${ICON}/horn.png`} alt="" width={14} height={14} draggable={false} />
-              </button>
-            </Tooltip>
-          </div>
-        );
-      })}
-      {status && (
-        <span data-testid="war-summon-error" className="text-xs text-[#e0a090]">
-          {status}
-        </span>
-      )}
-    </div>
-  );
-}
 
 const iconButton = 'hud-icon-button flex h-6 w-6 items-center justify-center disabled:opacity-40';
 
@@ -556,6 +483,9 @@ export function WarPanel({
   onClose,
   onOfferPeace,
   onSummon,
+  loadSummons,
+  onLeadServiceMen,
+  refreshKey = null,
   passages = [],
   onAnswerPassage,
   ownVillages = [],
@@ -577,8 +507,21 @@ export function WarPanel({
   error?: string | null;
   onClose: () => void;
   onOfferPeace?: (to: string, items: TermItem[], message: string | null) => void;
-  /** Svolá vazaly do zobrazené vsi (vassalage.md – Svolání). */
-  onSummon?: (warId: string, vassalageIds: string[]) => Promise<ActionResult>;
+  /**
+   * Svolá vazaly do zobrazené vsi (vassalage.md – Svolání); `men` – po vazalství počet nebo
+   * `'max'` (groups.md – 12j), chybí – domluvený počet.
+   */
+  onSummon?: (
+    warId: string,
+    vassalageIds: string[],
+    men?: Record<string, SummonsChoice>,
+  ) => Promise<ActionResult>;
+  /** Svolání u pána ve válce – na koho se čeká, jezdci, muži ze služby ve vsi. */
+  loadSummons?: (warId: string) => Promise<SummonsPanelView | null>;
+  /** Pán vezme muže ze služby (hosty zobrazené vsi) do výpravy. */
+  onLeadServiceMen?: () => Promise<ActionResult>;
+  /** Otisk dat zobrazené vsi – svolání se s ním načte znovu. */
+  refreshKey?: string | null;
   /** Ohlášení průchodu, na která hráč může odpovědět. */
   passages?: readonly PassageView[];
   onAnswerPassage?: (passageId: string, trust: boolean) => void;
@@ -660,7 +603,14 @@ export function WarPanel({
                     </button>
                   </Tooltip>
                   {summoning === war.warId && (
-                    <SummonList view={view} warId={war.warId} onSummon={onSummon} />
+                    <SummonList
+                      view={view}
+                      warId={war.warId}
+                      onSummon={onSummon}
+                      load={loadSummons}
+                      onLeadServiceMen={onLeadServiceMen}
+                      refreshKey={refreshKey}
+                    />
                   )}
                 </>
               )}

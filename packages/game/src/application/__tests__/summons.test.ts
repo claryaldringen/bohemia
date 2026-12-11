@@ -20,6 +20,7 @@ import {
   summonsStewardDay,
   type SummonsDeps,
 } from '../summons';
+import { summonsWaits, type SummonsWait } from '../summons-waits';
 import { dayIndexOf, OFFICIAL_WORLD } from '../../domain/calendar';
 import type { CampaignMap, JourneyMail, JourneyState } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
@@ -1239,6 +1240,96 @@ describe('svolání – do roku 1350 jezdci s doprovodem (groups.md – 12l)', (
     expect(penHorses(horsePens(state)[0]!).find((h) => h.id === 70)?.riderId).toBe(34);
     expect(state.people.filter((p) => p.away?.kind === 'journey').map((p) => p.id)).toEqual([
       30, 34, 903,
+    ]);
+  });
+});
+
+describe('na koho se čeká (groups.md – bod 29)', () => {
+  const waitsOf = async (w: World, today = DAY): Promise<SummonsWait[] | undefined> =>
+    (
+      await summonsWaits(
+        { ...w.deps, journeys: w.journeys },
+        { playerId: LORD, warId: w.warId, today },
+      )
+    ).find((v) => v.vassalageId === w.vassalageId)?.waits;
+
+  it('posel nese svolání → vazal neodpověděl → muži jdou → dorazili; nesvolaný vazal v přehledu není', async () => {
+    const w = await world(undefined, { messengers: true });
+    expect(await waitsOf(w)).toBeUndefined();
+    const summoned = await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      men: { [w.vassalageId]: 'max' },
+      today: DAY,
+    });
+    expect(summoned.ok).toBe(true);
+    expect(await waitsOf(w)).toEqual([
+      { villageId: w.vassalVillage, name: 'Dub', stage: 'messenger' },
+    ]);
+    // NPC vazal nesvolaný – v přehledu není
+    const all = await summonsWaits(
+      { ...w.deps, journeys: w.journeys },
+      { playerId: LORD, warId: w.warId, today: DAY },
+    );
+    expect(all.map((v) => v.vassalageId)).toEqual([w.vassalageId]);
+
+    const [mail] = carried(w);
+    await arrive(w, mail!.mail, DAY + 1);
+    expect(await waitsOf(w, DAY + 1)).toEqual([
+      { villageId: w.vassalVillage, name: 'Dub', stage: 'answer' },
+    ]);
+
+    const [dialog] = await w.dialogs.listOpen(VASSAL);
+    const answered = await answerSummons(w.deps, {
+      playerId: VASSAL,
+      dialogId: dialog!.id,
+      men: [
+        { villageId: w.vassalVillage, personId: 902 },
+        { villageId: w.vassalVillage, personId: 903 },
+      ],
+      message: null,
+      today: DAY + 1,
+    });
+    expect(answered.ok).toBe(true);
+    const arrivesDay = answered.ok ? answered.arrivesDay! : 0;
+    expect(arrivesDay).toBeGreaterThan(DAY + 1);
+    expect(await waitsOf(w, DAY + 1)).toEqual([
+      { villageId: w.vassalVillage, name: 'Dub', stage: 'road', men: 2, arrivesDay },
+    ]);
+    // muži došli – nečeká se na nikoho
+    expect(await waitsOf(w, arrivesDay)).toEqual([]);
+    // jiná válka – nic
+    expect(
+      await summonsWaits(
+        { ...w.deps, journeys: w.journeys },
+        { playerId: LORD, warId: 'jina-valka', today: DAY },
+      ),
+    ).toEqual([]);
+  });
+
+  it('muži vazala vazala svolaní na jeho svolání se čekají u vazala', async () => {
+    const w = await world();
+    await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+    // vazal svolá svého vazala na svolání pána (cíl se převezme od pána)
+    const relayed = await summonVassals(w.deps, {
+      playerId: VASSAL,
+      warId: w.warId,
+      vassalageIds: [w.subVassalageId],
+      targetVillageId: w.vassalVillage,
+      today: DAY,
+    });
+    expect(relayed.ok).toBe(true);
+    expect(await waitsOf(w)).toEqual([
+      { villageId: w.vassalVillage, name: 'Dub', stage: 'answer' },
+      { villageId: w.subVillage, name: 'Bor', stage: 'answer' },
     ]);
   });
 });

@@ -430,9 +430,11 @@ kde Martin nerozhodl):
   Svolává-li pán do vsi, kde vazal sám sídlí, posel nejde – svolání je tam hned.
 - **Skončí-li válka**, svolání na cestě i bez odpovědi se jen zavře. Splnění hra neposuzuje (bod 29):
   žádné neplnění za míň mužů ani za propadlé svolání, kronika „nepřišel do války“ odpadá.
-- Zatím ne: u každého vazala vidět, na muže z jakého sídla se ještě čeká (bod 29 – přehled pána ve
-  webu) a volba počtu mužů po vazalovi v panelu války (jádro ji umí). NPC vojvoda, který přijde
-  s muži sám a vede je (12d, 12e) – Doplnění při Úloze B8.
+- **Na koho se čeká** (bod 29; návrh Clauda 11. 12. 2026, jak to pán vidí) – u každého svolaného
+  vazala sídlo vazala, dokud svolání nese posel nebo vazal neodpověděl; sídla, ze kterých poslaní
+  muži jdou (kolik a kdy dorazí); sídla mužů, které vazal vede a na sraz ještě nedošli; totéž za
+  vazaly vazala svolané na jeho svolání. Počet mužů nebo maximum volí pán po vazalovi v panelu
+  války. NPC vojvoda, který přijde s muži sám a vede je (12d, 12e) – Doplnění při Úloze B8.
 
 Doplnění při Úloze B8 – vazal pošle muže, nebo je vede sám (8. 12. 2026, body 12, 12d, 12e a 12g –
 Martin 6. 12. 2026: „Tam záleží, jestl ivazal jen pošle muže a nebo je sám vede“, „Já budu chtít

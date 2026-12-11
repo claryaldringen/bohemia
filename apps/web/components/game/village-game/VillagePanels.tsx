@@ -28,6 +28,8 @@ import {
   sendProtection,
   startFreeAction,
   summonVassals,
+  summonsPanel,
+  leadServiceMen,
   unblockHouse,
 } from '@/app/game/actions';
 import type { BookControl } from '@/hooks/use-book';
@@ -140,11 +142,11 @@ export function VillagePanels({
           onOfferPeace={(to, items, message) =>
             negotiate(() => openNegotiation({ to, items, message }))
           }
-          onSummon={async (warId, vassalageIds) => {
+          onSummon={async (warId, vassalageIds, men) => {
             const targetVillageId = viewRef.current?.id;
             if (!targetVillageId) return { error: CONNECTION_FAILED };
             try {
-              const result = await summonVassals({ warId, vassalageIds, targetVillageId });
+              const result = await summonVassals({ warId, vassalageIds, targetVillageId, men });
               if ('error' in result) return result;
               void refreshHouse();
               return { ok: true };
@@ -152,6 +154,20 @@ export function VillagePanels({
               return { error: CONNECTION_FAILED };
             }
           }}
+          loadSummons={async (warId) => {
+            try {
+              const result = await summonsPanel({ warId, villageId: viewRef.current?.id ?? null });
+              return 'error' in result ? null : result.panel;
+            } catch {
+              return null;
+            }
+          }}
+          onLeadServiceMen={() => {
+            const villageId = viewRef.current?.id;
+            if (!villageId) return Promise.resolve({ error: CONNECTION_FAILED });
+            return warAction(() => leadServiceMen({ villageId }));
+          }}
+          refreshKey={view ? `${view.id}|${view.stamp ?? view.dayIndex}` : null}
           protection={panels.protection}
           onRequestProtection={(vassalageId) => {
             const villageId = viewRef.current?.id;

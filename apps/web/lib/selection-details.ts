@@ -261,6 +261,11 @@ type SelectionKinds =
        */
       foodDays: number | null;
       /**
+       * Do kterého herního dne trvá služba svolaných ve skupinách vybraných lidí (nejdřív –
+       * `PartyView.serviceUntil`; groups.md, 12k); chybí – nikdo z nich ve službě není.
+       */
+      serviceUntil?: number;
+      /**
        * Vozy s jídlem (groups.md – Rozhodnutí plánu 16): vybrané vozy vsi doma (`foodKg` null –
        * obilí naloží při odjezdu; `unhitched` – voli nejsou doma, vůz nevyjede) a za nimi vozy
        * hloučků vybraných lidí venku s obilím na voze (kg, zaokrouhleno).
@@ -1910,12 +1915,17 @@ function peopleDetails(
   const states: ExpeditionPersonState[] = [];
   let strength = 0;
   let foodDays: number | null = null;
+  let serviceUntil: number | null = null;
   let archers = 0;
   let arrows = 0;
   for (const id of ids) {
     const person = persons.find((p) => p.id === id);
     const days = parties.find((p) => p.people.some((m) => m.personId === id))?.foodDays;
     if (days !== undefined) foodDays = foodDays === null ? days : Math.min(foodDays, days);
+    const until = parties.find((p) => p.people.some((m) => m.personId === id))?.serviceUntil;
+    if (until !== undefined) {
+      serviceUntil = serviceUntil === null ? until : Math.min(serviceUntil, until);
+    }
     if (person)
       people.push({ id, portrait: personPortrait(person), role: ROLE_NAMES[person.role] });
     const member = parties.flatMap((p) => p.people).find((m) => m.personId === id);
@@ -1943,6 +1953,7 @@ function peopleDetails(
     people,
     strength,
     foodDays,
+    ...(serviceUntil === null ? {} : { serviceUntil }),
     ...(archers > 0 ? { archers, arrows } : {}),
     carts,
     ...captives,

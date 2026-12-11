@@ -2902,7 +2902,8 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   své vsi druhu `service` (jen majitel sídla vsi; kdo hostem není, se přeskočí) do své výpravy –
   stojí u dvorce jeho vsi (`at`), jdou podle rozkazu; doma `away` `journey` místo `service`, pánova ves
   je přestane živit (`dismissGuests`). Ztráty, smrt i Domů jdou do vsi vazala (Lidé z víc vsí). Web
-  ho zatím nevolá – scéna hosty ve výběru neukazuje.
+  ho volá z panelu války – sedlo `war-service-lead` vezme všechny hosty `service` zobrazené vsi,
+  rozkaz Jdi k dvorci (war.md – Svolání, web); scéna hosty ve výběru dál neukazuje.
 - **Doba služby** (groups.md – 12k; Martin 8. 12. 2026: „Ano“ na návrh Clauda; `journey-service.ts`) –
   `musterMen(…, serviceDays)` (odpověď na svolání – dny svolání) dá příkazu `muster` `serviceDays`
   a `musterParty` novým lidem `JourneyMember.serviceDays`; `leadServiceMen` dá každému `JourneyRecruit`
@@ -2915,7 +2916,9 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   skupiny začne čekání znovu (`arrivedTick`). Skupinu v boji (`engaged`, `joining`, běžící boj
   skupin `fights`, nájezd `raids`) služba nepřeruší – domů jde po boji; útok, který boj ještě
   nezačal, skončí (`turnHome`). `waitsForService(s, p)` – skupina se svolaným, kterému služba
-  běží (nebo ještě nezačala), nečeká `JOURNEY.waitDays`.
+  běží (nebo ještě nezačala), nečeká `JOURNEY.waitDays` – pohled `waitDaysLeft` je u ní null
+  a `PartyView.serviceUntil` nese nejdřívější konec služby členů; výběr lidí ve scéně ho ukáže
+  přesýpacími hodinami s datem (`SelectionDetails.serviceUntil`, `selection-people-service`).
 - **Testy** – `war/__tests__/journey-muster.test.ts` (NPC vojvoda od svého dvorce do vsi srazu,
   záměr do běžící výpravy a rozkaz části zahozen, muži ze služby u pána a Domů do své vsi; služba –
   skupina nečeká 3 dny, s koncem služby domů a rozkazy neplatí, muž ze služby odejde ze skupiny

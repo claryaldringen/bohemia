@@ -1,5 +1,11 @@
 import type { ReactElement } from 'react';
-import { CART_NAMES, type ExpeditionCommand, type HerdSpecies } from '@bohemia/game';
+import {
+  CART_NAMES,
+  dateOfDayIndex,
+  type ExpeditionCommand,
+  type HerdSpecies,
+} from '@bohemia/game';
+import { formatGameDate } from '@/lib/game-date';
 import type { AttackAim, PatrolPanel } from '@/lib/expedition-buttons';
 import { HERD_LABELS, type HerdCounts, type SelectionDetails } from '@/lib/selection-details';
 import { formatInteger, plural } from '@/lib/village-format';
@@ -95,6 +101,18 @@ export function GroupBody({
             <span className="flex items-center gap-1" tabIndex={0}>
               <img src="/icons/resources/food.png" alt="" width={20} height={20} />
               <span data-testid="selection-people-food">{formatInteger(details.foodDays)}</span>
+            </span>
+          </Tooltip>
+        )}
+        {details.serviceUntil !== undefined && (
+          <Tooltip
+            content={`Služba svolaných trvá do ${formatGameDate(dateOfDayIndex(details.serviceUntil))}`}
+          >
+            <span className="flex items-center gap-1" tabIndex={0}>
+              <img src="/icons/resources/hourglass.png" alt="" width={20} height={20} />
+              <span data-testid="selection-people-service">
+                {formatGameDate(dateOfDayIndex(details.serviceUntil))}
+              </span>
             </span>
           </Tooltip>
         )}

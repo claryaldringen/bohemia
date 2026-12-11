@@ -121,3 +121,37 @@ describe('žádost o pomoc v dialogu', () => {
     expect(el('help-declined')).toBeTruthy();
   });
 });
+
+describe('svolání na maximum v dialogu (groups.md – 12j)', () => {
+  it('pán chce všechny – místo domluveného počtu „vše“, předvybraní jsou všichni', () => {
+    const summons: SummonsDialogView = {
+      dialogId: 's-1',
+      lordName: 'Bořivoj',
+      targetName: 'Lhota',
+      men: 2,
+      max: true,
+      riders: true,
+      days: 20,
+      stewardDay: 40,
+      candidates: [
+        { villageId: 'v-1', personId: 7, name: 'Vojta', age: 30, strength: 5, rider: true },
+        { villageId: 'v-1', personId: 8, name: 'Bolek', age: 25, strength: 4, rider: true },
+      ],
+      picked: ['v-1:7', 'v-1:8'],
+    };
+    act(() =>
+      root.render(
+        <LevyDialog
+          dialogs={[]}
+          summons={[summons]}
+          onAnswerSummons={async () => ({ error: 'x' })}
+          onAnswer={async () => ({ error: 'x' })}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    const count = el('summons-count');
+    expect(count.dataset.max).toBe('true');
+    expect(count.textContent).toBe('2/vše');
+  });
+});

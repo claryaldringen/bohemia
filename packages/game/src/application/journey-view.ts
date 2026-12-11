@@ -9,6 +9,7 @@ import { churchWorkAt, type ChurchAttackWork } from '../domain/war/journey-churc
 import { plunderingAt } from '../domain/war/journey-plunder';
 import { journeyWrecks, type JourneyWrecks } from '../domain/war/journey-site';
 import { herdOf } from '../domain/war/journey-animals';
+import { waitsForService } from '../domain/war/journey-service';
 import type { HerdSpecies } from '../domain/village/types';
 import {
   hoursPerTick,
@@ -153,6 +154,8 @@ export function waitDaysLeft(
   if (state.phase !== 'out' || party.phase !== 'out' || party.arrivedTick === null) return null;
   // hlídka s blokováním stojí, dokud ji hráč neodvolá (plán 2026-12-05-patrols – Úloha 1)
   if (patrolBlocks(party.patrol)) return null;
+  // svolaní čekají do konce služby, ne 3 dny (groups.md – 12k) – konec služby ukáže `serviceUntil`
+  if (waitsForService(state, party)) return null;
   const elapsedDays = ((state.tick - party.arrivedTick) * hoursPerTick(world)) / 24;
   return Math.max(1, Math.ceil(JOURNEY.waitDays - elapsedDays));
 }

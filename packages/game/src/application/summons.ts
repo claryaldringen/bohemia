@@ -630,7 +630,7 @@ function serviceMan(
 }
 
 /** Vsi hráče (stav uložený). */
-async function playerVillageRecords(
+export async function playerVillageRecords(
   deps: Pick<ServiceMenDeps, 'settlements' | 'villages'>,
   playerId: string,
 ): Promise<VillageRecord[]> {

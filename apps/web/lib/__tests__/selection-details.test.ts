@@ -1126,6 +1126,38 @@ describe('selectionDetails – víc vybraných lidí', () => {
     ]);
   });
 
+  it('služba svolaných (groups.md – 12k): nejdřívější konec služby ve skupinách vybraných lidí', () => {
+    const withPeople = {
+      ...scene,
+      labor: { persons: [person(5, 'villager'), person(6, 'villager')] },
+    } as unknown as SceneVillage;
+    const member = { group: 1, lord: false, rider: false, mounted: false, horse: null };
+    const party = (id: number, personId: number, serviceUntil?: number) => ({
+      id,
+      phase: 'out',
+      groups: [{ id, cell: { x: 2, y: 2 }, pos: { x: 0, z: 0 }, goal: null, arrived: true }],
+      people: [{ ...member, group: id, personId, strength: 0.4 }],
+      ...(serviceUntil === undefined ? {} : { serviceUntil }),
+    });
+    const pick = (parties: unknown[], ids: number[]) =>
+      selectionDetails(
+        view,
+        withPeople,
+        { kind: 'people', ids },
+        null,
+        null,
+        parties as Parameters<typeof selectionDetails>[5],
+        [],
+        { x: 1, y: 1 },
+      );
+    const both = pick([party(1, 5, 90), party(2, 6, 70)], [5, 6]);
+    if (both?.kind !== 'people') throw new Error('people');
+    expect(both.serviceUntil).toBe(70);
+    const none = pick([party(1, 5)], [5]);
+    if (none?.kind !== 'people') throw new Error('people');
+    expect(none.serviceUntil).toBeUndefined();
+  });
+
   it('lidé se zajatci: pouta s počtem zajatců, kteří ve skupině ještě jsou; tlačítka i jim', () => {
     const withPeople = {
       ...scene,
