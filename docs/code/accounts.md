@@ -87,6 +87,7 @@ Auth vzniká líně přes `getAuth()` – `next build` stránky jen importuje a 
   aktivní den (worker – Uspání nečinných). Rody a vsi zakládají porty a use-casy hry, prémiovou mapu
   `seatAt` (`world-seat.ts`), průměrnou `emptyCellTerrain`; opakované spuštění nic nezdvojí,
   `-- --reset` rody zruší přes `restartGame` a založí znovu, `-- --dry-run` jen vypíše výběr.
+- **Dvojice vazalů pro e2e slibu míru:** `apps/web/e2e/peace-pledge.spec.ts` si čtyři hráče a jejich vazalství zapisuje sám (pán P s vazaly A a B, pán C nad P) – testovací svět (`db:seed-test-world`) je nepotřebuje.
 - **Mapa světa v dev módu:** `/game/world-map`, odkaz ve Vývojářském menu – `docs/code/world.md` – Mapa světa (vývojový mód).
 - **Vývojový režim (dev mód):** příznak účtu `devMode` (`user.dev_mode`, Better Auth pole
   s `input: false` – klient ho nenastaví; zapíná ho jen `db:seed-dev` a `db:seed-test-world`). Vedle
