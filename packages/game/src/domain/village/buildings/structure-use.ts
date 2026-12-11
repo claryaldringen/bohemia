@@ -237,7 +237,7 @@ function beginFarmDisuse(
 }
 
 /** Zvířata opuštěné ohrady zůstanou ve vsi bez ohrady (mutuje stav). */
-function releaseAnimals(next: VillageState, pen: Pen): void {
+export function releaseAnimals(next: VillageState, pen: Pen): void {
   const species = penSpecies(pen);
   if (species === 'horse' && pen.horses && pen.horses.length > 0) {
     next.looseHorses = [...(next.looseHorses ?? []), ...pen.horses];

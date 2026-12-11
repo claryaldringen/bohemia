@@ -587,6 +587,10 @@ Horse[]` (`id`, `bornDay`, `sex`, `training`, `riderId?`). `horses.ts` – `hors
   (`birthDay`, `foalEveryYears`, `maresBase`, `ridersPerMare`, `trainingFull`, `trainedAtYears`,
   `riderPower`, `borderRideEveryDays`).
 
+## Ohrada shoří ve válce
+
+Útok na ohradu (plán 2026-12-10-wooden-fire – Úloha 2; podrobnosti `docs/code/village-disasters.md` – Stavba zničená útokem): událost `structure-destroyed` → `destroyStructure` ohradu smaže (`removePen` – i rozestavěné rozšíření a rádlo) a zvířata nezmizí: koně přejdou do `looseHorses`, voli do `looseOxen` (`releaseAnimals` ze `structure-use.ts`, stejně jako po opuštění) a hotová ohrada svého druhu s místem je přijme (`looseOxenDay`, `looseHorsesDay`). Stáda krav, ovcí a koz jsou počty vsi a zůstanou. Voli bez ohrady žerou seno (`hayFedOxen`).
+
 ## Koně se stavbou ohrady
 
 Návrh: `docs/design/horses.md` – Koně se stavbou ohrady.

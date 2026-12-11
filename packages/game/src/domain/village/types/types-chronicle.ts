@@ -11,6 +11,7 @@ import type { AwayKind, DwellingType } from './types-people';
 import type { HuntKills, QuarryKind } from './types-wildlife';
 import type { FloodLevel, SummerWeather, TornadoStrength, WinterWeather } from './types-disasters';
 import type { PlagueSource } from './types-contagion';
+import type { WallKind } from './types-fortifications';
 import type { HouseStock } from '../core/house-stores';
 import type { CartJob, CartKind, JunctionShape } from './types-roads';
 import type { Discovery } from '../../world/rules-discoveries';
@@ -1038,6 +1039,19 @@ export type ChronicleEvent = { day: number } & (
    * (l) kostela; chybí = nic. Domy, na které oheň přeskočil, zapíše požár téhož dne (`fire`).
    */
   | { kind: 'church-burned'; churchId: number; lostWaxKg?: number; lostWineL?: number }
+  /**
+   * Nepřítel zničil stavbu vsi (plán 2026-12-10-wooden-fire – Úloha 2; `destroyStructure`):
+   * `structure` je druh hradby úseku (`WallKind`), `gate`, `pen`, `idol` nebo `shrine`; `id` je
+   * u úseku a brány první díl (s `fortificationId`), jinak id stavby; `burned` = vypálená (brána,
+   * ohrada), chybí = prolomená či podťatá.
+   */
+  | {
+      kind: 'structure-destroyed';
+      structure: WallKind | 'gate' | 'pen' | 'idol' | 'shrine';
+      id: number;
+      fortificationId?: number;
+      burned?: true;
+    }
   /**
    * Kroupy (disasters.md – Kroupy): pruh potloukl nesklizené díly `partIds` a střechy staveb
    * `dwellingIds`; `meadowShare` = podíl sena nesečené louky, který ubyl, `appleShare` = podíl

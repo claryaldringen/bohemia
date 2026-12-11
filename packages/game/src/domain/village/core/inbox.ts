@@ -8,6 +8,8 @@ import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cutBridge } from '../bridges/bridge';
 import { igniteDwelling } from '../disasters/fire';
 import { applyChurchPlunder, igniteChurch, type ChurchPlunder } from '../disasters/church-fire';
+import { deriveSeed } from '../../landscape/random';
+import { destroyStructure, mergeStructureDestroyed } from '../disasters/structure-fire';
 import type { HouseStock } from './house-stores';
 import type { ChurchStock } from './church-stores';
 import { cloneState } from './clone';
@@ -92,6 +94,7 @@ import type {
   PersonRef,
   RefugeePerson,
   ShipmentBody,
+  AttackedStructureRef,
   ThreatSignal,
   TollPlace,
   VillageNearby,
@@ -270,6 +273,12 @@ export type VillageEventBody =
    * domy. Idempotentní.
    */
   | { kind: 'church-fire'; journeyId: string; churchId: number; left?: ChurchStock }
+  /**
+   * Skupina výpravy `journeyId` zničila stavbu `ref` (plán 2026-12-10-wooden-fire – Úloha 2;
+   * `destroyStructure`): ohrada zmizí a oheň přeskočí na domy (modla a svatyně Úloha 10), u úseku
+   * a brány jen kronika – průlomy zapíše `fortification-breach`. `burned` = vypálená. Idempotentní.
+   */
+  | { kind: 'structure-destroyed'; journeyId: string; ref: AttackedStructureRef; burned?: true }
   /**
    * Posel z jiné vsi rodu, kterou cizí vojsko tažení `campaignId` prošlo (war.md – Obránci, Kdy):
    * ves se podle postoje zachová dřív, než vojsko spatří (`VillageState.armySeen`). Signál hrozby
@@ -579,7 +588,7 @@ export function applyInboxDay(
   const today = events.filter((e) => e.day === day).sort((a, b) => a.seq - b.seq);
   for (const event of today) chronicle.push(...applyEvent(state, day, event.body));
   // vyplenění téhož domu po taktech – v kronice jeden zápis za den a dům
-  return mergeHousePlunders(chronicle);
+  return mergeStructureDestroyed(mergeHousePlunders(chronicle));
 }
 
 /** Nepřítomnosti, které končí událostí `away-ends` a k zavřené vsi čekají za vsí už v ní. */
@@ -743,6 +752,14 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyChurchPlunder(state, day, body);
     case 'church-fire':
       return igniteChurch(state, day, body.churchId, body.left);
+    case 'structure-destroyed':
+      return destroyStructure(
+        state,
+        day,
+        body.ref,
+        body.burned === true,
+        deriveSeed(state.seed, 'structure-fire'),
+      );
     case 'army-seen':
       state.armySeen = { day, campaignId: body.campaignId, fromVillageId: body.fromVillageId };
       return [];

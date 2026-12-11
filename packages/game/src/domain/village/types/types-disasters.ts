@@ -227,3 +227,14 @@ export interface DisasterState {
     locusts?: Record<number, true>;
   };
 }
+
+/**
+ * Stavba vsi, na kterou míří Útok (plán 2026-12-10-wooden-fire – Rozhodnutí 1; návrh Clauda: jméno
+ * `AttackedStructureRef`, protože `StructureRef` už je oprava staveb – `buildings/repair.ts`).
+ * `segment` je první díl úseku (`fortSections`), u brány díl s branou.
+ */
+export type AttackedStructureRef =
+  | { structure: 'section'; fortificationId: number; segment: number }
+  | { structure: 'gate'; fortificationId: number; segment: number }
+  | { structure: 'pen'; id: number }
+  | { structure: 'idol' | 'shrine'; id: number };

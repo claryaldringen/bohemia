@@ -1989,6 +1989,8 @@ export function chronicleText(
       return 'Nepřítel vyplenil kostel.';
     case 'church-burned':
       return 'Nepřítel zapálil kostel.';
+    case 'structure-destroyed':
+      return structureDestroyedText(event);
     case 'flood':
       return floodText(event);
     case 'bridge-lost':
@@ -2198,4 +2200,28 @@ function levyLine(event: Extract<ChronicleEvent, { kind: 'levy' }>): string {
 /** Množství řádku Odvodů bez šumu plovoucí čárky (obilí po desetinách kg). */
 function formatLevyAmount(amount: number): number {
   return Math.round(amount * 10) / 10;
+}
+
+/** Zápis „Nepřítel zničil stavbu“ (plán 2026-12-10-wooden-fire – Rozhodnutí plánu 10). */
+function structureDestroyedText(
+  event: Extract<ChronicleEvent, { kind: 'structure-destroyed' }>,
+): string {
+  switch (event.structure) {
+    case 'fence':
+      return 'Nepřítel prolomil polský plot.';
+    case 'palisade':
+      return 'Nepřítel prolomil palisádu.';
+    case 'walkway':
+    case 'crib':
+    case 'chamber':
+      return 'Nepřítel prolomil hradbu.';
+    case 'gate':
+      return event.burned ? 'Nepřítel vypálil bránu.' : 'Nepřítel prolomil bránu.';
+    case 'pen':
+      return 'Nepřítel zapálil ohradu.';
+    case 'idol':
+      return 'Nepřítel podťal modlu.';
+    case 'shrine':
+      return 'Nepřítel podťal svatyni.';
+  }
 }

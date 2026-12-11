@@ -20,6 +20,7 @@ import type {
   DwellingPlot,
   Pen,
   Position,
+  SacredBuilding,
   SacredBuildingKind,
   SacredRuin,
   SquareGrid,
@@ -221,14 +222,9 @@ export function abandonmentDay(
   const buildings = state.sacredBuildings;
   if (buildings?.some((b) => isAbandoned(b.wear))) {
     const fallen = buildings.filter((b) => structureCondition(b.wear, b.kind, day) <= 0);
-    if (fallen.length > 0) {
-      state.sacredBuildings = buildings.filter((b) => !fallen.includes(b));
-      if (state.sacredBuildings.length === 0) delete state.sacredBuildings;
-      const ruins = (state.sacredRuins ??= []);
-      for (const b of fallen) {
-        ruins.push({ id: b.id, kind: b.kind, position: { ...b.position }, day });
-        events.push({ day, kind: 'structure-fell', structure: b.kind, id: b.id });
-      }
+    fallSacred(state, day, fallen);
+    for (const b of fallen) {
+      events.push({ day, kind: 'structure-fell', structure: b.kind, id: b.id });
     }
   }
   for (const c of villageCemeteries(state)) {
@@ -256,17 +252,9 @@ export function abandonmentDay(
       }
       if (structureCondition(p.wear, 'pen', day) <= 0) gone.push(p);
     }
-    if (gone.length > 0) {
-      state.pens = pens.filter((p) => !gone.includes(p));
-      if (state.pens.length === 0) delete state.pens;
-      // rozestavěné rozšíření spadlé ohrady zmizí s ní
-      const goneIds = new Set(gone.map((p) => p.id));
-      state.constructions = state.constructions.filter(
-        (c) =>
-          c.kind !== 'pen' || c.penId === null || c.penId === undefined || !goneIds.has(c.penId),
-      );
-      for (const p of gone)
-        events.push({ day, kind: 'structure-fell', structure: 'pen', id: p.id });
+    for (const p of gone) {
+      removePen(state, p);
+      events.push({ day, kind: 'structure-fell', structure: 'pen', id: p.id });
     }
   }
   // zchátralý dřevěný most se zřítí (stav došel na nulu) – zůstane v seznamu se `goneDay`
@@ -297,6 +285,32 @@ export function abandonmentDay(
   }
   updateSacredRuins(state, day, landscape);
   return events;
+}
+
+/**
+ * Padlé modly a svatyně zmizí (mutuje stav): zůstane po nich zbytek (`sacredRuins`) ode dne `day`.
+ * Volá rozpad opuštěných staveb i útok nepřítele (plán 2026-12-10-wooden-fire – Úloha 10).
+ */
+export function fallSacred(
+  state: VillageState,
+  day: number,
+  fallen: readonly SacredBuilding[],
+): void {
+  if (fallen.length === 0) return;
+  state.sacredBuildings = (state.sacredBuildings ?? []).filter((b) => !fallen.includes(b));
+  if (state.sacredBuildings.length === 0) delete state.sacredBuildings;
+  const ruins = (state.sacredRuins ??= []);
+  for (const b of fallen) ruins.push({ id: b.id, kind: b.kind, position: { ...b.position }, day });
+}
+
+/**
+ * Ohrada zmizí (mutuje stav): rozestavěné rozšíření a rádlo ohrady (stavby s `penId`) zmizí s ní. Zvířata v ní
+ * neřeší – rozpad je bere jen z ohrady bez zvířat, útok je pouští sám (`destroyStructure`).
+ */
+export function removePen(state: VillageState, pen: Pen): void {
+  state.pens = (state.pens ?? []).filter((p) => p !== pen);
+  if (state.pens.length === 0) delete state.pens;
+  state.constructions = state.constructions.filter((c) => c.penId !== pen.id);
 }
 
 /** Jak daleko zbytek padlé modly nebo svatyně zarostl 0–1 (1 = zmizel). */

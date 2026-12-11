@@ -393,6 +393,42 @@ churchId, left)`: střecha se zřítí vždy (`Church.roofBurnedDay` = den; haš
   pásma přeskoku, dům hoří týž den, kostel bez střechy neslouží (pokrytí, svíčky, přijímání,
   pohřeb, kněz), vosk z kořisti doma (`RaidLoot.waxKg` → `addGood('wax')` v `applyCampaignReturn`).
 
+### Stavba zničená útokem (groups.md – Útok na dřevěné stavby)
+
+Plán 2026-12-10-wooden-fire – Úloha 2 (Rozhodnutí plánu 3, 8 a 10 – návrh Clauda 10. 12. 2026);
+`disasters/structure-fire.ts`. Ves vidí jen událost schránky `structure-destroyed` (`{ journeyId,
+ref, burned? }`, `ref` = `AttackedStructureRef` z `types-disasters.ts` – jméno se liší od plánu
+(`StructureRef`), protože to už je oprava staveb v `buildings/repair.ts`).
+
+- **`destroyStructure(state, day, ref, burned, seed)`** (mutuje stav; `inbox.ts` dosadí `seed` =
+  `deriveSeed(seed vsi, 'structure-fire')`):
+  - **ohrada** – `releaseAnimals` (koně do `looseHorses`, voli do `looseOxen`; stáda krav, ovcí
+    a koz jsou počty vsi, nemění se), `removePen` (z `abandonment.ts`, sdílí ho pád chátrající
+    ohrady – smaže i rozestavěné rozšíření a rádlo, tedy stavby s `penId`) a oheň přeskočí na
+    obydlí: `spreadFrom` nad obrysem hotových čtverců ohrady (15 × 15 m natočené `Pen.grid`),
+    los ze seedu `pen:<id>`, dne a obydlí; zasažená obydlí dostanou `igniteDwelling` a hoří
+    téhož dne jako zapálená nepřítelem (kronika `fire` s `arson`). Nikdo ohněm nezahyne.
+    Zbořená či rozestavěná ohrada nic.
+  - **úsek a brána** – jen zápis kroniky `structure-destroyed` (`structure` = druh hradby úseku
+    `WallKind` z prvního dílu s hradbou, i prolomeného; `gate`; `id` = první díl, `fortificationId`;
+    `burned`). Stav hradby nemění – průlomy, ohořelé průlomy a vypálenou bránu s věží zapíše
+    `fortification-breach` z konce boje (`applyFortificationBreach`).
+  - **modla a svatyně** – zatím nic (Úloha 10; `fallSacred` z `abandonment.ts` je připravený).
+- **Idempotence** – ohrada: podruhé už nestojí. Úsek a brána: `destroyStructure` hledá týž zápis
+  (den, druh, díl, opevnění) v `state.chronicle` a `applyInboxDay` slučuje dva zápisy téhož dne
+  v jedné dávce (`mergeStructureDestroyed`, jako `mergeHousePlunders`).
+- **`structureStands(state, day, ref)`** – `ok` / `gone` (nestojí, staví se, neznámé) /
+  `breached` (úsek bez stojícího dílu, brána v prolomeném či zbořeném dílu) / `rampart` (úsek jen
+  val); stojící díl = není mezera (`segmentIsGap`) a má dostavěnou hradbu (`segmentWall`).
+  **`sectionSegments`** – stojící díly úseku (`sectionOf`) bez dílu s branou, obvod bez brány
+  všechny, prolomené, zbořené a shnilé ne.
+- **Chátrání** – `fallSacred(state, day, fallen)` a `removePen(state, pen)` jsou vytažené z
+  `abandonmentDay`; pád chátrajících staveb se jinak nezměnil (rádlo padlé ohrady zmizí teď taky,
+  dřív zůstalo sirotkem).
+- **Testy** – `disasters/__tests__/structure-fire.test.ts`: ohrada a zvířata, rozšíření a rádlo,
+  přeskok (pásmo 70 %, vzdálený dům ne), idempotence, kronika úseku a brány s druhem hradby,
+  `structureStands`, `sectionSegments`.
+
 ## Hašení řetězem (P8)
 
 `firefighting.ts`, čísla `FIRE.firefighting` (`spreadCut` 0,7, `damageShare` 0,5, `handoverM` 2,5).
