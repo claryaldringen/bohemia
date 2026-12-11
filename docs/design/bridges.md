@@ -74,8 +74,8 @@ později zklalibrujeme“, ostatní je návrh Clauda.
 
 ## Otevřené otázky
 
-Žádné. Doporučení Clauda bez odpovědi Martina platí: obránce strhne most jen předem příkazem vsi
-(v boji ho jen brání) a vojsko jde po mostě tempem vozové cesty.
+Žádné. Doporučení Clauda bez odpovědi Martina platí: vojsko jde po mostě tempem vozové cesty.
+Stržení mostu obráncem rozhodl Martin 11. 12. 2026 (Rozhodnutí 16).
 
 ## Rozhodnutí
 
@@ -121,7 +121,9 @@ Drobnosti, které Martin neřekl a plán je potřeboval doplnit; ve hře jsou ta
     most zůstane v kronice vsi.
 16. **Ve válce:** útočník dřevěný most zničí rozkazem Útok – přesekáním pilířů (Zničení ve válce;
     Útok na kamenný most kurzor odmítne „Kamenný most zničit nejde.“), obránce ho strhne příkazem
-    **Strhnout** předem – v boji ne (doporučení u Otevřených otázek).
+    **Strhnout** předem, nebo **kdykoli rozkazem Útok na vlastní most, stejně jako útočník** –
+    i v boji (Martin 11. 12. 2026: „tak obránce může zadat útok na most kdykoli, stejně jako
+    útočník“).
 17. **Chátrání:** dřevěný most hnije od dokončení a ves ho opraví každý 1. 11., dokud má klády;
     kamenný nechátrá.
 18. **Brody za povodně:** v dny, kdy voda stojí (3 dny), jsou brody, lávky a hatě neprůchodné pro
