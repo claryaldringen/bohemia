@@ -185,7 +185,9 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
       vlastního rodu, vsi pána nebo vazala s živou dohodou si každý den doplní jídlo na 10 dní –
       **po celém stromu**: i ves pána mého pána a vazala mého vazala (Martin 11. 12. 2026: „Pán mého
       pána je i můj pán. Vazalství je strom. Takže ano, moje ves poskytne procházejícímu vojsku
-      potraviny a píci nad vlastní potřebu vsi“; píci skupiny zatím nepotřebují – bod 5). Ves
+      potraviny a píci nad vlastní potřebu vsi“; píci skupiny zatím nepotřebují – bod 5). Ves jiného
+      vazala téhož pána (není nade mnou ani pode mnou) nedá nic zdarma, jídlo od ní si skupina smí
+      koupit (Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“ – jak, viz Otázky). Ves
       dá jen obilí nad pojistku – tutéž, jakou drží při prodeji na trhu a při dávkách (dva roky
       jídla a osiva); ves v hladu nedá nic. Nestačí-li, každý dostane stejný díl toho, co mu chybí.
       Cizí ves nedá nic (jen rabováním – Úloha B4).
