@@ -310,21 +310,35 @@ export function BookPanel({
 
         <div className="book-pages relative flex min-h-0 flex-1 flex-col px-12 pt-3 pb-2">
           <div className="book-spine" aria-hidden />
-          <div className="relative z-10 flex items-center pb-2">
-            <h2 className="flex-1 text-center book-title font-serif text-xl leading-7 tracking-wide">
+          {/* nadpis kapitoly jen na levé stránce (Martin 11. 12. 2026) – sloupce jako stránky pod ním:
+              levá, hřbet (`GUTTER_PX`), pravá s křížkem */}
+          <div className="relative z-10 grid grid-cols-[1fr_3.5rem_1fr] items-center pb-2">
+            <h2
+              data-testid="book-title"
+              className="text-center book-title font-serif text-xl leading-7 tracking-wide"
+            >
               {BOOK_TAB_NAMES[tab]}
             </h2>
-            <Tooltip content="Zavřít (Esc)" placement="below-left">
-              <button
-                type="button"
-                aria-label="Zavřít"
-                data-testid="book-close"
-                className="hud-icon-button flex h-7 w-7 items-center justify-center"
-                onClick={onClose}
-              >
-                <img src="/icons/house/cross.png" alt="" width={12} height={12} draggable={false} />
-              </button>
-            </Tooltip>
+            <span aria-hidden />
+            <div className="flex justify-end">
+              <Tooltip content="Zavřít (Esc)" placement="below-left">
+                <button
+                  type="button"
+                  aria-label="Zavřít"
+                  data-testid="book-close"
+                  className="hud-icon-button flex h-7 w-7 items-center justify-center"
+                  onClick={onClose}
+                >
+                  <img
+                    src="/icons/house/cross.png"
+                    alt=""
+                    width={12}
+                    height={12}
+                    draggable={false}
+                  />
+                </button>
+              </Tooltip>
+            </div>
           </div>
           {/* písmo běžné velikosti – větší plocha má ukázat víc textu (Martin 11. 12. 2026) */}
           <div className="relative z-10 min-h-0 flex-1" onWheel={onWheel}>

@@ -2272,7 +2272,8 @@ Podoba knihy a výběr záložky jsou návrhy Clauda.
   celé okno ve stejné stránce `/game` (ne nová route – návrat by znovu načítal krajinu): stůl
   `book-backdrop` (klik na stůl mimo knihu ji zavře), na něm kniha `book-panel` – kožené desky
   (`.book-cover`), dvě stránky (`.book-pages`) se stínem hřbetu uprostřed (`.book-spine`), titulek
-  vybrané záložky nahoře a křížek `book-close`. Vše jen CSS v `globals.css`, žádné obrázky.
+  vybrané záložky (`book-title`) nahoře jen na levé stránce (Martin 11. 12. 2026 – hlavička je
+  mřížka levá stránka / hřbet / pravá stránka jako sloupce pod ní) a křížek `book-close` vpravo. Vše jen CSS v `globals.css`, žádné obrázky.
   Stránky jsou **světlý pergamen s tmavým inkoustem** (Martin 11. 12. 2026: „fakt reálnou knihu“;
   krémový přechod, ztmavlé okraje a jemné vlákno jen z CSS, proměnné `--ink`, `--ink-soft`,
   `--ink-red`, `--rule` na `.book-pages`). Panely uvnitř mají barvy tmavého rozhraní – v
