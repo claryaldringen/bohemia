@@ -363,7 +363,13 @@ Doplnění při Úloze B7 (7. 12. 2026, body 12d a 13 – návrh Clauda, kde Mar
   {jméno}.“. Vybere-li hráč skupinu s dalšími lidmi, jde NPC skupina na týž rozkaz zvlášť.
 - **Obrat domů** jako tažení – bod zlomu jeho skupiny, padlá či prchající polovina jeho lidí, plná
   nosnost, jídla jen na cestu domů. Vyhraje-li, stojí a čeká na rozkaz hráče jako každá skupina.
-- **Padne-li velitel**, jeho lidé jdou domů (jako rozpad tažení bez velitele).
+- ~~**Padne-li velitel**, jeho lidé jdou domů (jako rozpad tažení bez velitele).~~ **Padne-li
+  velitel** (Martin 11. 12. 2026: „pokud je ve skupině bojujících i přemyslův dědic, automaticky se
+  ujímá velení. Pokud ne, tak tam skupinka prostě stojí bez velitele, dokud neuplynou 3 dny, pak se
+  jako každý člověk vrátí domů“): je-li ve skupině jeho dědic (podle nástupnictví jeho rodu), velí
+  dál on – plní hráčovy rozkazy celé skupině jako předtím velitel. Jinak skupina stojí bez velitele:
+  hráč jí rozkazy nedává (nejsou to jeho lidé), bránit se smí jako každý, a po 3 dnech bez rozkazu jde
+  domů (bod 6).
 - V boji s jinou skupinou (útok na skupinu, obrana) bojuje každý sám jako u skupiny hráče.
 
 Doplnění při Úloze B10 (7. 12. 2026, bod 1 a Rozhodnutí plánu 17 – návrh Clauda, kde Martin
