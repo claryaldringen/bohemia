@@ -1,8 +1,11 @@
-// Kontrola umístění mola (boats.md – Molo jen u vsi).
+// Kontrola umístění mola (boats.md – Molo jen u vsi). Natočení k vodě a místo u řeky počítá server
+// (stavba – natočení se ukládá) i prohlížeč (náhled u kurzoru) – z krajiny s přesností prohlížeče
+// (`browserPrecision` – osy řek ve Float32, výšky na cm), jinak by server uložil jiné natočení.
 
 import { FOREST_CROWN_MARGIN_M, PIER } from '../rules';
 import {
   CLIMB_SLOPE,
+  browserPrecision,
   detAtan2,
   length2,
   type Landscape,
@@ -53,16 +56,18 @@ function walkable(landscape: Landscape, x: number, z: number): boolean {
 /**
  * Natočení mola z bodu na břehu k nejbližšímu místu řeky sítě (riverNetwork – řeka kostry nebo
  * prémie, ne potok) do `PIER.lengthM` od vody; místo přistání musí být průchozí. Bez řeky null.
- * Vrací i místo na řece (`spot`), podle kterého se pozná bod ve vodě (`bankM` 0).
+ * Vrací i místo na řece (`spot`), podle kterého se pozná bod ve vodě (`bankM` 0). Osy řek a sklon
+ * s přesností prohlížeče (`browserPrecision`) – náhled i server spočítají totéž natočení.
  */
 export function pierOrientation(
   landscape: Landscape,
   x: number,
   z: number,
 ): { rotation: number; spot: RiverSpot } | null {
-  const net = riverNetwork(landscape);
+  const precise = browserPrecision(landscape);
+  const net = riverNetwork(precise);
   if (!net) return null;
-  const spot = riverSpotNear(net, x, z, PIER.lengthM, (bx, bz) => walkable(landscape, bx, bz));
+  const spot = riverSpotNear(net, x, z, PIER.lengthM, (bx, bz) => walkable(precise, bx, bz));
   if (!spot) return null;
   const dx = spot.x - x;
   const dz = spot.z - z;
@@ -99,7 +104,8 @@ export function checkPierPlacement(
   if (![position.x, position.z].every(Number.isFinite)) {
     return { ...fail('Neplatná poloha – molo.'), ...none };
   }
-  const net = riverNetwork(landscape);
+  // síť řek s přesností prohlížeče – jako `pierOrientation`
+  const net = riverNetwork(browserPrecision(landscape));
   if (!net || !riverSpotNear(net, position.x, position.z, PIER.lengthM)) {
     return { ...fail(PIER_ONLY_AT_RIVER), ...none };
   }

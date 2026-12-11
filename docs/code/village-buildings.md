@@ -471,6 +471,11 @@ lom a most): vchod `pier:<id>` metr za koncem na břehu (`pierEntrance`), drží
   bez řeky, potok, daleko od vody), `PIER_NOT_IN_RIVER` (bod ve vodě řeky), ostatní jako humno
   (jiné stavby, skalní výchoz, posvátná místa); překážky, les a díly polí pod pevnou částí se
   řeší jako u humna (`obstacleCost`, `takenLand`, `LandTaker` `'pier'`).
+- **Přesnost prohlížeče** (návrh Clauda 12. 12. 2026): `pierOrientation` i síť řek v
+  `checkPierPlacement` počítají z `browserPrecision(landscape)` (`landscape/quantize.ts` – osy řek
+  ve Float32, výšky na cm, i sklon místa přistání), takže server uloží přesně to natočení, které
+  hráč viděl v náhledu. Na osách plné přesnosti se natočení u ≈ 80 % bodů lišilo o ≈ 10⁻⁵ rad a
+  místo přistání těsně u `CLIMB_SLOPE` mohlo vyjít jinak.
 - **Zahájení:** `PierIntent` → `buildPier` v `applyBuildIntent` → `startPier` (dřevo
   `planPierWood`, práce `pierLaborManDays`); use-case `placePier` (`application/place-pier.ts`),
   právo `placePier: 'build'`.

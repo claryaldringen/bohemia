@@ -3,6 +3,8 @@ import {
   CURRENT_LAYER_VERSIONS,
   generateLandscape,
   length2,
+  obstaclesOf,
+  transferPrecision,
   type Landscape,
   type LayerVersions,
   type SkeletonRiverPort,
@@ -151,5 +153,48 @@ describe('checkPierPlacement', () => {
     const again = checkPierPlacement(straight, village, position);
     expect(again.ok).toBe(false);
     expect(again.reason).toBe('Překrývá se s molem.');
+  });
+});
+
+describe('molo s přesností prohlížeče', () => {
+  it('server (plná přesnost) i prohlížeč (transferPrecision) spočítají totéž místo i natočení', () => {
+    let differs = 0;
+    for (const l of [confluence, straight, premium]) {
+      const browser = transferPrecision(l);
+      const obstacles = obstaclesOf(l);
+      const full = riverNetwork(l)!;
+      const axis = riverNetwork(browser)!.axes[0]!;
+      let checked = 0;
+      for (let i = 1; i + 1 < axis.length; i += 3) {
+        const a = axis[i]!;
+        const b = axis[i + 1]!;
+        const len = length2(b.x - a.x, b.z - a.z);
+        if (len === 0) continue;
+        for (const side of [1, -1] as const) {
+          const half = side > 0 ? a.halfLeft : a.halfRight;
+          for (const gap of [1, 4, 9]) {
+            const position: Position = {
+              x: a.x + (side * -(b.z - a.z) * (half + gap)) / len + 0.13,
+              z: a.z + (side * (b.x - a.x) * (half + gap)) / len - 0.07,
+              rotation: 0,
+            };
+            const check = checkPierPlacement(browser, null, position, obstacles);
+            expect(checkPierPlacement(l, null, position, obstacles)).toEqual(check);
+            if (check.ok) checked++;
+            // místo u řeky z os plné přesnosti by vyšlo o zlomek mm jinde – test má smysl
+            const spot = riverSpotNear(full, position.x, position.z, PIER.lengthM);
+            const shown = riverSpotNear(
+              riverNetwork(browser)!,
+              position.x,
+              position.z,
+              PIER.lengthM,
+            );
+            if (spot && shown && (spot.x !== shown.x || spot.z !== shown.z)) differs++;
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+    }
+    expect(differs).toBeGreaterThan(0);
   });
 });
