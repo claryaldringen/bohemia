@@ -2247,7 +2247,13 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   2026-12-10-church-attack, e2e Úlohy 14: útočník dřív hořící střechu neviděl) – den záznamu = den
   zapálení,
   návštěvníci vsi vlastníka (`expeditionVisitorsOn`) nesou `wrecks` – i výprava mimo dohled (pak
-  bez hloučků a lidí). Uložená znalost se nemění.
+  bez hloučků a lidí). Uložená znalost se nemění. Plán 2026-12-10-wooden-fire (Úloha 6): ohrada
+  a modla zapálené útokem (`structureFires`, `JourneyWrecks.structures`) mají ve znalosti `burning`
+  (`SeenPen`, `SeenSacred`; den záznamu = den zapálení) a prolomený úsek či brána vyjde hned
+  jako průlom – boj po konci nájezdu už v pohledu není (`raidViews` bere jen běžící), proto
+  `raidStep` si průlomy z `fortification-breach` výsledku pamatuje (`JourneyState.breaches`,
+  `JourneyBreach`) a `seenWithWrecks` je použije na kopii opevnění (`breachFortification`, jádro
+  `applyFortificationBreach`). Vše jen do dne po konci boje či zapálení – pak o tom ví ves.
 - **Pohled** – `buildingBurnAt` (`PartyView.groups[].lighting`, `ExpeditionVisitor.groups[].lighting`):
   hlouček u stavby po vyhraném nájezdu (`raided`, nebo rozdělaná práce staršího bodu), kterou výprava
   ještě nezapálila (došel v tomto taktu, nebo bojuje); před nájezdem nic.

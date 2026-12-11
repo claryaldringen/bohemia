@@ -602,6 +602,21 @@ export interface JourneyStructureFire {
 }
 
 /**
+ * Průlom opevnění, který boj nájezdu výpravy udělal (tytéž údaje jako `fortification-breach`; plán
+ * 2026-12-10-wooden-fire – Úloha 6): ves ho dostane následující den po `day`, pohled do té doby
+ * ukazuje úsek prolomený hned (okamžitá viditelnost).
+ */
+export interface JourneyBreach {
+  villageId: string;
+  fortificationId: number;
+  segments: number[];
+  burned?: number[];
+  gatesBurned?: number[];
+  /** Den výpravy, kdy boj skončil. */
+  day: number;
+}
+
+/**
  * Cíl Útoku – kostel `churchId` vsi `villageId` (rod `houseId`) na mapě `cell` (groups.md – řádky
  * 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 1–3; `journey-church.ts`): skupina napřed
  * jede nájezd na ves kostela, pak u dveří `pos` odnese svíčky a víno a zapálí šindelovou střechu
@@ -1110,6 +1125,8 @@ export interface JourneyState {
   burns?: JourneyBurn[];
   /** Ohrady a modly zapálené útokem (`journey-structure.ts`; plán 2026-12-10-wooden-fire). Chybí – žádné. */
   structureFires?: JourneyStructureFire[];
+  /** Průlomy opevnění z bojů nájezdů (`raidStep`; okamžitá viditelnost). Chybí – žádné. */
+  breaches?: JourneyBreach[];
   /** Vypleněné a zapálené kostely (`journey-church.ts`; groups.md – 55–56). Chybí – žádný. */
   churches?: JourneyChurch[];
   /**

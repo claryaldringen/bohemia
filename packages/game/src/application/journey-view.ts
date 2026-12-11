@@ -260,7 +260,7 @@ export interface ExpeditionVisitor {
   }[];
   /**
    * Co výprava ve vsi hráče zničila a ves se to dozví až další herní den (`journeyWrecks`; groups.md
-   * – 31–35): přeseknuté mosty, hořící obydlí a kostely se zapálenou střechou – scéna je ukáže hned. Výprava, která něco zničila,
+   * – 31–35): přeseknuté mosty, hořící obydlí, kostely se zapálenou střechou, hořící ohrady a modly a prolomené úseky – scéna je ukáže hned. Výprava, která něco zničila,
    * je ve výsledku i mimo dohled – pak bez hloučků a lidí. Jinak chybí.
    */
   wrecks?: JourneyWrecks;
@@ -411,7 +411,13 @@ async function visitorsOf(
     const house = await deps.houses.byId(state.houseId);
     const found = villageId === undefined ? null : journeyWrecks(state, villageId);
     const wrecks =
-      found && found.bridges.length + found.burning.length + (found.churches?.length ?? 0) > 0
+      found &&
+      found.bridges.length +
+        found.burning.length +
+        (found.churches?.length ?? 0) +
+        (found.structures?.length ?? 0) +
+        (found.breaches?.length ?? 0) >
+        0
         ? found
         : null;
     const before = visitors.length;

@@ -1,10 +1,12 @@
+import type { AttackedStructureRef } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { TickOut } from './campaign-tick';
 import { endAttack } from './journey-fight';
-import type { JourneyGroup, JourneyParty, JourneyState } from './journey-types';
+import type { JourneyBreach, JourneyGroup, JourneyParty, JourneyState } from './journey-types';
 import type { Pos } from './march-grid';
 import { sendGroup } from './movement';
 import { dist2 } from './orders';
+import { breachFortification } from './raid-apply';
 import type { SeenCell, SeenPart } from './seen';
 
 // Útok skupiny na stavbu (groups.md – Rozhodnutí Martina 31–35): společné části útoku na most
@@ -62,6 +64,10 @@ export interface JourneyWrecks {
   bridges: number[];
   burning: { id: number; day: number }[];
   churches?: { id: number; day: number }[];
+  /** Ohrady a modly zapálené útokem (`structureFires`; id a den zapálení), žádné – chybí. */
+  structures?: { ref: AttackedStructureRef; day: number }[];
+  /** Průlomy opevnění z bojů nájezdů (`breaches` výpravy), žádné – chybí. */
+  breaches?: JourneyBreach[];
 }
 
 /**
@@ -80,7 +86,19 @@ export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks
   const churches = (s.churches ?? [])
     .filter((c) => c.villageId === villageId && c.litDay !== undefined && s.day <= c.litDay + 1)
     .map((c) => ({ id: c.churchId, day: c.litDay! }));
-  return { bridges, burning, ...(churches.length > 0 ? { churches } : {}) };
+  const structures = (s.structureFires ?? [])
+    .filter((f) => f.villageId === villageId && s.day <= f.litDay + 1)
+    .map((f) => ({ ref: f.ref, day: f.litDay }));
+  const breaches = (s.breaches ?? []).filter(
+    (b) => b.villageId === villageId && s.day <= b.day + 1,
+  );
+  return {
+    bridges,
+    burning,
+    ...(churches.length > 0 ? { churches } : {}),
+    ...(structures.length > 0 ? { structures } : {}),
+    ...(breaches.length > 0 ? { breaches } : {}),
+  };
 }
 
 /**
@@ -91,7 +109,15 @@ export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks
  */
 export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell {
   const churches = wrecks.churches ?? [];
-  if (wrecks.bridges.length === 0 && wrecks.burning.length === 0 && churches.length === 0) {
+  const structures = wrecks.structures ?? [];
+  const breaches = wrecks.breaches ?? [];
+  if (
+    wrecks.bridges.length === 0 &&
+    wrecks.burning.length === 0 &&
+    churches.length === 0 &&
+    structures.length === 0 &&
+    breaches.length === 0
+  ) {
     return seen;
   }
   let changed = false;
@@ -117,6 +143,28 @@ export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell 
     ) {
       changed = true;
       return { ...p, day: Math.max(p.day, roof.day), data: { ...d, roofFire: roof.day } };
+    }
+    const fire =
+      d.kind === 'pen' || d.kind === 'sacred'
+        ? structures.find((f) =>
+            d.kind === 'pen'
+              ? f.ref.structure === 'pen' && f.ref.id === d.id
+              : (f.ref.structure === 'idol' || f.ref.structure === 'shrine') && f.ref.id === d.id,
+          )
+        : undefined;
+    if ((d.kind === 'pen' || d.kind === 'sacred') && d.burning === undefined && fire) {
+      changed = true;
+      return { ...p, day: Math.max(p.day, fire.day), data: { ...d, burning: true } };
+    }
+    if (d.kind === 'fortification') {
+      const mine = breaches.filter((b) => b.fortificationId === d.fort.id);
+      if (mine.length === 0) return p;
+      const fort = structuredClone(d.fort);
+      let hit = false;
+      for (const b of mine) if (breachFortification(fort, b.day, b)) hit = true;
+      if (!hit) return p;
+      changed = true;
+      return { ...p, data: { ...d, fort } };
     }
     return p;
   });

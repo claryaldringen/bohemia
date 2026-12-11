@@ -298,9 +298,11 @@ export function structureInBattle(
 - Modify: `war/journey-site.ts` (`JourneyWrecks.structures` – ohrada a modla hoří ze `structureFires` do dne po zapálení; `seenWithWrecks`), `war/seen.ts` (`SeenPen.burning?: true`, `SeenSacred.burning?: true`), `application/journey-view.ts` a `application/expedition-view.ts` (cíl `structure` v pohledu skupiny), návštěvníci vsi vlastníka (`expeditionVisitorsOn` – `wrecks`)
 - Test: `war/__tests__/journey-structure.test.ts` (pohled), `war/__tests__/seen.test.ts`, `application/__tests__/journey-view.test.ts`
 
-- [ ] **Step 1: Testy** – `zapálená ohrada a modla hoří ve znalosti mapy výpravy hned`; `ves, která už ví, nic navíc` (ohrada zmizela); `úsek, který padl, vidí útočník jako průlom hned` – napřed ověřit, zda ho dnes nedává pohled boje (`warSceneBattleOf` – `breaches`) i po konci boje do doručení `fortification-breach`; chybí-li, `JourneyWrecks.breaches` z hotových průlomů boje výpravy do dne po konci boje; hostitel vidí cizí skupinu u své palisády a hořící ohradu.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Okamžitá viditelnost, Pohled), commit `feat(game): pohled – hořící ohrada a prolomený úsek hned`.
+- [x] **Step 1: Testy** – `zapálená ohrada a modla hoří ve znalosti mapy výpravy hned`; `ves, která už ví, nic navíc` (ohrada zmizela); `úsek, který padl, vidí útočník jako průlom hned` – napřed ověřit, zda ho dnes nedává pohled boje (`warSceneBattleOf` – `breaches`) i po konci boje do doručení `fortification-breach`; chybí-li, `JourneyWrecks.breaches` z hotových průlomů boje výpravy do dne po konci boje; hostitel vidí cizí skupinu u své palisády a hořící ohradu.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Okamžitá viditelnost, Pohled), commit `feat(game): pohled – hořící ohrada a prolomený úsek hned`.
+
+**Hotovo – odchylky:** (11. 12. 2026) Prolomený úsek dnes útočník po konci boje neviděl (`raidViews` bere jen běžící boj, nájezd po `finishRaid` zmizí), proto nové `JourneyState.breaches` (`JourneyBreach` – z `fortification-breach` výsledku v `raidStep`, `rememberBreaches`) a `JourneyWrecks.breaches`; jádro `applyFortificationBreach` vytažené do `breachFortification` (raid-apply.ts) a použité na kopii opevnění ze znalosti. `JourneyWrecks.structures` (`{ ref, day }`) hoří pen i sacred (modla a svatyně se do `structureFires` zapíšou až v Úloze 10; test jen jednotkově). Web (`wrecksOf`, scéna) tyhle nové položky zatím nečte – Úloha 8.
 
 ---
 

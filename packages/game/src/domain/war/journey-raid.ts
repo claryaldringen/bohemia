@@ -1,3 +1,4 @@
+import type { NewVillageEvent } from '../village/core/inbox';
 import { CARTS } from '../village/rules';
 import { sameCell } from '../village/people/world-grid';
 import type { RaidLoot, VillageState } from '../village/types';
@@ -333,7 +334,9 @@ export function raidStep(
   if (host.battle?.outcome === 'ongoing' || (host.battle && raid.raidDays === undefined)) {
     raidDay(s, raid, host, out);
   }
+  const reported = out.events.length;
   reportRaid(host, ctx, out, capacityOf(s, raid));
+  rememberBreaches(s, out.events.slice(reported));
   // šípy a luky z bojiště, které nájezd udržel, nese výprava (`lootArms`) a odnese je domů
   if (host.loot.arms) {
     addLootArms(s, host.loot.arms);
@@ -356,6 +359,25 @@ export function raidStep(
   if (ended || raid.raidDay !== undefined) finishRaid(s, raid, out);
   if (npcHome && npc && npc.party.phase === 'out') turnHome(s, npc.party);
   return losses;
+}
+
+/**
+ * Průlomy opevnění z výsledku nájezdu (`fortification-breach` ve schránce vsi) si výprava pamatuje
+ * (`JourneyState.breaches`) – ves je dostane až další den, pohled je ukáže hned.
+ */
+function rememberBreaches(s: JourneyState, events: readonly NewVillageEvent[]): void {
+  for (const e of events) {
+    if (e.body.kind !== 'fortification-breach') continue;
+    const { fortificationId, segments, burned, gatesBurned } = e.body;
+    (s.breaches ??= []).push({
+      villageId: e.villageId,
+      fortificationId,
+      segments: [...segments],
+      ...(burned ? { burned: [...burned] } : {}),
+      ...(gatesBurned ? { gatesBurned: [...gatesBurned] } : {}),
+      day: s.day,
+    });
+  }
 }
 
 /** Ves věznitele zajatých v nájezdu – ves prvního hloučku skupin nájezdu (domov výpravy bez nich). */

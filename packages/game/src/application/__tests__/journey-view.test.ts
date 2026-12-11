@@ -283,6 +283,33 @@ describe('expeditionVisitorsOn', () => {
     expect(later[0]!.wrecks).toBeUndefined();
   });
 
+  it('útok na dřevěnou stavbu (Úloha 6 plánu 2026-12-10-wooden-fire): hostitel vidí hořící ohradu a průlom do dne po zapálení', async () => {
+    const w = await twoParties();
+    const cell = { x: 1, y: 0 };
+    const ref = { structure: 'pen' as const, id: 7 };
+    let day = 0;
+    patch(w.journeys, w.id, (s) => {
+      day = s.day;
+      s.structureFires = [
+        { villageId: w.hostId, ref, litDay: s.day, at: { cell, pos: { x: 60, z: 0 } } },
+      ];
+      s.breaches = [{ villageId: w.hostId, fortificationId: 1, segments: [2, 3], day: s.day }];
+    });
+    const lit = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    expect(lit[0]!.wrecks).toEqual({
+      bridges: [],
+      burning: [],
+      structures: [{ ref, day }],
+      breaches: [{ villageId: w.hostId, fortificationId: 1, segments: [2, 3], day }],
+    });
+    patch(w.journeys, w.id, (s) => {
+      s.structureFires![0]!.litDay = s.day - 2;
+      s.breaches![0]!.day = s.day - 2;
+    });
+    const later = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    expect(later[0]!.wrecks).toBeUndefined();
+  });
+
   it('cizí stádo bez pasáka v dohledu – kusy po druzích bez lidí (Úloha 15 plánu 2026-12-08)', async () => {
     const w = await twoParties();
     patch(w.journeys, w.id, (s) => {

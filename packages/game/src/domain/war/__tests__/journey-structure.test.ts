@@ -11,9 +11,11 @@ import type {
 } from '../../village/types';
 import type { CampaignMap, CampaignWorld } from '../campaign-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
+import { journeyWrecks, seenWithWrecks } from '../journey-site';
 import { objectiveOf } from '../journey-structure';
 import type { JourneyIntent, JourneyState, StructureTarget } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
+import type { SeenCell } from '../seen';
 import { msOfTick } from '../ticks';
 import { palisade } from './battle-fixtures';
 import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
@@ -315,5 +317,83 @@ describe('Beze změny', () => {
     const b = r.state.raids?.[0]?.battle;
     expect(b).toBeDefined();
     expect(b!.groups.every((g) => g.objective === undefined)).toBe(true);
+  });
+});
+
+describe('Pohled – okamžitá viditelnost (plán 2026-12-10-wooden-fire – Úloha 6)', () => {
+  const seenOf = (data: object, key: string, day = 40): SeenCell =>
+    ({
+      villageId: 'knezice',
+      trail: [],
+      parts: [{ key, pos: { x: 0, z: 0 }, day, data }],
+    }) as SeenCell;
+
+  it('zapálená ohrada a modla hoří ve znalosti mapy výpravy hned (den záznamu = den zapálení)', () => {
+    const at = { x: 60, z: 0 };
+    const target = knezice(null, at);
+    const ref: AttackedStructureRef = { structure: 'pen', id: target.pens![0]!.id };
+    const r = runRaid(worldOf(target, 8), journey(8, targetOf(ref, at), { x: -100, z: 0 }), 20000);
+    const wrecks = journeyWrecks(r.state, 'knezice');
+    const litDay = r.state.structureFires![0]!.litDay;
+    expect(wrecks.structures).toEqual([{ ref, day: litDay }]);
+    expect(journeyWrecks(r.state, 'lhota').structures).toBeUndefined();
+    const pen = seenOf({ kind: 'pen', id: ref.id, built: true, progress: 1 }, `pen:${ref.id}`);
+    const shown = seenWithWrecks(pen, wrecks);
+    expect(shown.parts[0]).toMatchObject({ day: litDay, data: { kind: 'pen', burning: true } });
+    // modla a svatyně stejně (zápis ze `structureFires` přijde s Úlohou 10)
+    const idol = seenOf({ kind: 'sacred', id: 3, type: 'idol', built: true }, 'sacred:3');
+    const idolRef: AttackedStructureRef = { structure: 'idol', id: 3 };
+    const lit = seenWithWrecks(idol, {
+      bridges: [],
+      burning: [],
+      structures: [{ ref: idolRef, day: 41 }],
+    });
+    expect(lit.parts[0]).toMatchObject({ day: 41, data: { kind: 'sacred', burning: true } });
+    // jiná ohrada se nemění
+    expect(
+      seenWithWrecks(pen, {
+        ...wrecks,
+        structures: [{ ref: { structure: 'pen', id: 99 }, day: litDay }],
+      }),
+    ).toBe(pen);
+  });
+
+  it('ves, která už ví (ohrada zmizela), a pozdější den – nic navíc', () => {
+    const at = { x: 60, z: 0 };
+    const target = knezice(null, at);
+    const ref: AttackedStructureRef = { structure: 'pen', id: target.pens![0]!.id };
+    const r = runRaid(worldOf(target, 8), journey(8, targetOf(ref, at), { x: -100, z: 0 }), 20000);
+    const gone: SeenCell = { villageId: 'knezice', trail: [], parts: [] } as SeenCell;
+    expect(seenWithWrecks(gone, journeyWrecks(r.state, 'knezice'))).toBe(gone);
+    const later = { ...r.state, day: r.state.structureFires![0]!.litDay + 2 };
+    expect(journeyWrecks(later, 'knezice').structures).toBeUndefined();
+  });
+
+  it('úsek, který padl, vidí útočník jako průlom hned – i po konci boje do doručení', () => {
+    const fort = palisade(false);
+    const target = knezice(fort, null);
+    const r = runRaid(worldOf(target, 8), journey(8, targetOf(section, { x: 0, z: -33 })), 20000);
+    expect(r.state.raids).toBeUndefined();
+    const breach = kinds(r, 'fortification-breach')[0]!.body;
+    if (breach.kind !== 'fortification-breach') throw new Error('průlom');
+    const wrecks = journeyWrecks(r.state, 'knezice');
+    expect(wrecks.breaches?.[0]).toMatchObject({
+      fortificationId: breach.fortificationId,
+      segments: breach.segments,
+    });
+    const known = seenOf({ kind: 'fortification', fort, works: [] }, 'fortification:1');
+    const shown = seenWithWrecks(known, wrecks);
+    const seg = (shown.parts[0]!.data as { fort: Fortification }).fort.segments;
+    for (const i of breach.segments) {
+      expect(seg.find((s) => s.index === i)).toMatchObject({
+        state: 0,
+        breachedDay: expect.any(Number),
+      });
+    }
+    // uložená znalost se nemění; ves, která už o průlomu ví, nic neukáže
+    expect(fort.segments.every((s) => s.state === 1)).toBe(true);
+    expect(seenWithWrecks(shown, wrecks)).toBe(shown);
+    const later = { ...r.state, day: r.state.breaches![0]!.day + 2 };
+    expect(journeyWrecks(later, 'knezice').breaches).toBeUndefined();
   });
 });
