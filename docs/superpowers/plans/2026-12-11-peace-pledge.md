@@ -129,9 +129,9 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Modify: `apps/web/lib/house.ts` + `house-input.ts` (server actions `answerPledgeAction`, `answerHelpAction` – ověří hráče, volá `answerPledge`, `answerHelp`), `apps/web/components/game/hud/LevyDialog.tsx` nebo vedle nový `PledgeDialog.tsx` (tři tlačítka: Vypovědět útočníkovi / napadenému / Nechat být; ikony jako u Rozsudku), `HelpDialog.tsx` (Pošlu muže – počet jako ve Svolání, Nepošlu), upozornění `pledge-broken`, `pledge-decided`, `help-asked`, `breakaway` v panelu Upozornění (`NoticeList`), popisek u odtržené vsi v seznamu vsí
 - Test: `apps/web/lib/__tests__/house.test.ts`, komponentní testy dialogů, `apps/web/e2e/peace-pledge.spec.ts` (projekt `worker` – Úloha 7)
 
-- [x] **Step 1: Testy** – akce odmítne cizího hráče a skončený dialog; dialogy vykreslí jména rodů; upozornění mají texty ve hře („Bořivoj napadl Ctibora, vašeho vazala. Porušil slib míru.“).
-- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `typecheck`, `lint`, `format:check`.
-- [x] **Step 5:** `docs/code/web-ui.md`, commit `feat(web): dialogy slibu míru a žádosti o pomoc`.
+- [ ] **Step 1: Testy** – akce odmítne cizího hráče a skončený dialog; dialogy vykreslí jména rodů; upozornění mají texty ve hře („Bořivoj napadl Ctibora, vašeho vazala. Porušil slib míru.“).
+- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `typecheck`, `lint`, `format:check`.
+- [ ] **Step 5:** `docs/code/web-ui.md`, commit `feat(web): dialogy slibu míru a žádosti o pomoc`.
 
 ### Úloha 7: e2e a závěrečné dokumenty
 
@@ -140,9 +140,9 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Create: `apps/web/e2e/peace-pledge.spec.ts` (projekt `worker`; zdroj: `multiplayer.spec.ts` a `group-attack.spec.ts` – seed světa se třemi hráči a dvěma vazaly jednoho pána)
 - Modify: `docs/design/groups.md` (tabulka bodů 16–19 – poznámka „naprogramováno“ s odkazem na tento plán), `docs/superpowers/plans/2026-12-06-groups.md` (Task B13 – odkaz na tento plán, `- [x]` po dokončení), `docs/code/accounts.md` (testovací svět – dvojice vazalů)
 
-- [x] **Step 1: Spec** – Test 1: vazal A napadne vazala B téhož pána P – P (hráč) dostane dialog Slib míru, vypoví útočníkovi, A ztratí vazalství, válka A–B běží. Test 2: cizí rod napadne hráče s vazalem – vazal dostane svolání poslem, pán žádost o pomoc, NPC vazal přijde. Test 3: hráč napadne vlastního vojvodu cizí vsi rodu – ves se odtrhne, v seznamu vsí je cizí, válka běží.
-- [x] **Step 2:** `cd apps/web && TEST_DATABASE=<DB> E2E_PORT=<PORT> npx playwright test e2e/peace-pledge.spec.ts --workers=1`, pak celé `npm run test:e2e:worker` jednou; `test:db`, `test:slow`, `check:docs`.
-- [x] **Step 3:** docs, commit `test(e2e): slib míru, posli a odtržení`.
+- [ ] **Step 1: Spec** – Test 1: vazal A napadne vazala B téhož pána P – P (hráč) dostane dialog Slib míru, vypoví útočníkovi, A ztratí vazalství, válka A–B běží. Test 2: cizí rod napadne hráče s vazalem – vazal dostane svolání poslem, pán žádost o pomoc, NPC vazal přijde. Test 3: hráč napadne vlastního vojvodu cizí vsi rodu – ves se odtrhne, v seznamu vsí je cizí, válka běží.
+- [ ] **Step 2:** `cd apps/web && TEST_DATABASE=<DB> E2E_PORT=<PORT> npx playwright test e2e/peace-pledge.spec.ts --workers=1`, pak celé `npm run test:e2e:worker` jednou; `test:db`, `test:slow`, `check:docs`.
+- [ ] **Step 3:** docs, commit `test(e2e): slib míru, posli a odtržení`.
 
 ---
 
