@@ -31,7 +31,7 @@ describe('kronika – kupci a mince', () => {
         unsold: {},
       }),
     ).toBe(
-      'Výprava se vrátila z trhu ve vsi Lhota – prodala 30 ks kožešin, koupila 100 kg obilí, zaplatila 4 mince.',
+      'Výprava se vrátila z trhu ve vsi Lhota – prodala 30 kožešin, koupila 100 kg obilí, zaplatila 4 mince.',
     );
     expect(
       text({
@@ -58,7 +58,7 @@ describe('kronika – kupci a mince', () => {
       'Na trhu ves prodala 20 kg medu, 2 kg vosku, dostala 23 mincí.',
     );
     expect(text({ kind: 'market-held', sold: { coins: 120 }, bought: { swords: 1 } })).toBe(
-      'Na trhu ves koupila 1 ks mečů, zaplatila 120 mincí.',
+      'Na trhu ves koupila 1 meč, zaplatila 120 mincí.',
     );
     expect(text({ kind: 'market-held', sold: { grain: 5 }, bought: { wax: 2 } })).toBe(
       'Na trhu ves prodala 5 kg obilí a koupila 2 kg vosku.',
@@ -75,7 +75,7 @@ describe('kronika – kupci a mince', () => {
         returnDay: 120,
       }),
     ).toBe(
-      'Výprava vyrazila na trh do vsi Lhota – veze 20 mincí, shání 1 ks mečů; doma bude 30. dubna 500.',
+      'Výprava vyrazila na trh do vsi Lhota – veze 20 mincí, shání 1 meč; doma bude 30. dubna 500.',
     );
     expect(text({ kind: 'market-arrived', villageName: 'Lhota', goods: { coins: 3 } })).toBe(
       'Na trh přišla výprava ze vsi Lhota – 3 mince.',

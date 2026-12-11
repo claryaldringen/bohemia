@@ -1942,7 +1942,7 @@ describe('kronika – kůže, kožešiny, med a vosk v obchodě (hides-honey.md 
         },
         'X',
       ),
-    ).toBe('Nosiči vyrazili po stezce na jih – nesou 3 ks kůží, 12 ks kožešin.');
+    ).toBe('Nosiči vyrazili po stezce na jih – nesou 3 kůže, 12 kožešin.');
     expect(
       chronicleText(
         {

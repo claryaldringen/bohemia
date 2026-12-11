@@ -258,6 +258,33 @@ export function goodsNames(goods: TradeGoods): string {
 }
 
 /**
+ * Zboží po kusech ve 4. pádě podle počtu (1 / 2–4 / 5 a víc): „1 dvoukolák“, „2 dvoukoláky“,
+ * „5 dvoukoláků“ – bez „ks“ (Martin 11. 12. 2026). Mince a zboží mimo seznam mají dál „ks“.
+ */
+const COUNTED_FORMS: Partial<Record<TradeGood, readonly [string, string, string]>> = {
+  cows: ['krávu', 'krávy', 'krav'],
+  youngOxen: ['mladého vola', 'mladé voly', 'mladých volů'],
+  trainedOxen: ['vycvičeného vola', 'vycvičené voly', 'vycvičených volů'],
+  foals: ['hříbě', 'hříbata', 'hříbat'],
+  mares: ['klisnu', 'klisny', 'klisen'],
+  ridingHorses: ['jezdeckého koně', 'jezdecké koně', 'jezdeckých koní'],
+  logs: ['kládu', 'klády', 'klád'],
+  twoWheelCarts: ['dvoukolák', 'dvoukoláky', 'dvoukoláků'],
+  fourWheelCarts: ['čtyřkolák', 'čtyřkoláky', 'čtyřkoláků'],
+  hides: ['kůži', 'kůže', 'kůží'],
+  furs: ['kožešinu', 'kožešiny', 'kožešin'],
+  swords: ['meč', 'meče', 'mečů'],
+  mailShirts: ['kroužkovou košili', 'kroužkové košile', 'kroužkových košil'],
+  helmets: ['helmu', 'helmy', 'helem'],
+  bows: ['luk', 'luky', 'luků'],
+  arrowBundles: ['svazek šípů', 'svazky šípů', 'svazků šípů'],
+  slaves: ['otroka', 'otroky', 'otroků'],
+  families: ['rodinu', 'rodiny', 'rodin'],
+  men: ['svobodného muže', 'svobodné muže', 'svobodných mužů'],
+  women: ['svobodnou ženu', 'svobodné ženy', 'svobodných žen'],
+};
+
+/**
  * Množství zboží s jednotkou v celých číslech („120 kg obilí“, „2 ks krav“) – pro kroniku; co se
  * zaokrouhlí na nulu (zbytek gramů), se nepíše.
  */
@@ -266,6 +293,11 @@ export function goodsText(goods: TradeGoods): string {
     .filter(([, amount]) => Math.round(amount) > 0)
     .map(([good, amount]) => {
       if (good === 'coins') return coinsText(Math.round(amount));
+      const counted = COUNTED_FORMS[good];
+      if (counted) {
+        const n = Math.round(amount);
+        return `${formatInteger(n)} ${plural(n, counted[0], counted[1], counted[2])}`;
+      }
       const { unit, genitive } = TRADE_GOOD_NAMES[good];
       return `${formatInteger(amount)} ${unit} ${genitive}`;
     });

@@ -63,7 +63,7 @@ describe('kronika – otrokyně od souseda', () => {
 describe('kronika – trh s otroky a příchod otroka', () => {
   it('market-held a market-returned s otroky', () => {
     expect(text({ kind: 'market-held', sold: { slaves: 2 }, bought: { coins: 48 } })).toBe(
-      'Na trhu ves prodala 2 ks otroků, dostala 48 mincí.',
+      'Na trhu ves prodala 2 otroky, dostala 48 mincí.',
     );
     expect(
       text({
@@ -71,7 +71,7 @@ describe('kronika – trh s otroky a příchod otroka', () => {
         sold: { slaves: 1 },
         bought: { coins: 24 },
       }),
-    ).toContain('prodala 1 ks otroků, dostala 24 mincí');
+    ).toContain('Výprava se vrátila z trhu – prodala 1 otroka, dostala 24 mincí.');
   });
 
   it('příchod otroka: vlastní ves, cizí správce, vrácený', () => {

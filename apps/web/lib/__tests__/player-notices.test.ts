@@ -178,7 +178,7 @@ describe('playerNoticeLine', () => {
         days: 4,
       }),
     ).toBe(
-      'Krok se vrátil z nájezdu v Lhotě – 6 z 8 lidí, 2 padli. Přinesli 120 kg obilí a 3 krávy. Cesta trvala 4 dny.',
+      'Krok se vrátil z nájezdu na Lhotu – 6 z 8 lidí, 2 padli. Přinesli 120 kg obilí a 3 krávy. Cesta trvala 4 dny.',
     );
   });
 
@@ -204,7 +204,7 @@ describe('playerNoticeLine', () => {
           },
         }),
       ).text,
-    ).toBe('Vlastimila se vrátila z trhu. Přinesla 2 ks dvoukoláků.');
+    ).toBe('Vlastimila se vrátila z trhu. Přinesla 2 dvoukoláky.');
   });
 
   it('návrat se zajatci, raněnými a bez záznamu o cestě', () => {
@@ -240,7 +240,7 @@ describe('playerNoticeLine', () => {
         }),
       ).text,
     ).toBe(
-      'Vojsko se vrátilo z tažení do Lhoty – došlo jídlo, 52 z 60 mužů, 8 padlých. Přineslo 400 kg obilí a 6 ovcí.',
+      'Vojsko se vrátilo z tažení na Lhotu – došlo jídlo, 52 z 60 mužů, 8 padlých. Přineslo 400 kg obilí a 6 ovcí.',
     );
     expect(
       playerNoticeLine(notice({ kind: 'campaign-returned', payload: { reason: 'supplies' } })).text,

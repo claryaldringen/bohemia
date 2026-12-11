@@ -2,7 +2,7 @@ import type { RaidLoot, TradeGoods } from '@bohemia/game';
 import { listText, lootItems } from './loot-text';
 import { formatAnimals, formatInteger, plural } from './village-format';
 import { goodsText } from './trade-names';
-import { inVillage, toVillage } from './village-name-cases';
+import { ontoVillage } from './village-name-cases';
 
 // Text upozornění `journey-returned` (Martin 11. 12. 2026: „upozornění jsou úplně debilní, neříkají
 // vůbec nic“) – odkud se skupina vrátila, s kolika lidmi, s čím a co se jí stalo. Všechna pole
@@ -29,7 +29,7 @@ function fromText(errands: unknown): string {
         ? raided.length > 1
           ? 'z nájezdů'
           : 'z nájezdu'
-        : `z ${raided.length > 1 ? 'nájezdů' : 'nájezdu'} ${listText([...new Set(names)].map(inVillage))}`,
+        : `z ${raided.length > 1 ? 'nájezdů' : 'nájezdu'} ${listText([...new Set(names)].map(ontoVillage))}`,
     );
   }
   if (list.some((e) => e.kind === 'caravan')) parts.push('z přepadení karavany');
@@ -142,7 +142,7 @@ export function campaignReturnedText(payload: Record<string, unknown>): string {
   ];
   const head =
     reason === 'yielded' ? 'Vojsko se vrátilo i se zajatým vojvodou' : 'Vojsko se vrátilo';
-  const where = target === null ? '' : ` z tažení ${toVillage(target)}`;
+  const where = target === null ? '' : ` z tažení ${ontoVillage(target)}`;
   const sentences = [`${head}${where} – ${parts.join(', ')}.`];
   const haul = campaignHaulText(payload);
   if (haul !== null) sentences.push(`Přineslo ${haul}.`);

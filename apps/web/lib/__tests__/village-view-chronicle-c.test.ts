@@ -335,7 +335,7 @@ describe('kronika – trh ve vsi (markets.md – Pravidla 3)', () => {
         },
         'X',
       ),
-    ).toBe('Na trh přišla výprava ze vsi Vlkov – 600 kg obilí, 1 ks klisen.');
+    ).toBe('Na trh přišla výprava ze vsi Vlkov – 600 kg obilí, 1 klisnu.');
     expect(
       chronicleText({ day: DAY, kind: 'market-arrived', villageName: 'Vlkov', goods: {} }, 'X'),
     ).toBe('Na trh přišla výprava ze vsi Vlkov.');
@@ -344,7 +344,7 @@ describe('kronika – trh ve vsi (markets.md – Pravidla 3)', () => {
         { day: DAY, kind: 'market-held', sold: { cows: 1 }, bought: { grain: 599.9999999 } },
         'X',
       ),
-    ).toBe('Na trhu ves prodala 1 ks krav a koupila 600 kg obilí.');
+    ).toBe('Na trhu ves prodala 1 krávu a koupila 600 kg obilí.');
   });
 });
 
@@ -373,13 +373,13 @@ describe('kronika – výprava na trh (markets.md – Pravidla 2 a 3)', () => {
 
   it('odchod – co veze a shání, prázdná část se vynechá; den návratu', () => {
     expect(departed({ grain: 600 }, { cows: 1 })).toBe(
-      'Výprava vyrazila na trh do vsi Lhota – veze 600 kg obilí, shání 1 ks krav; doma bude 17. června 601.',
+      'Výprava vyrazila na trh do vsi Lhota – veze 600 kg obilí, shání 1 krávu; doma bude 17. června 601.',
     );
     expect(departed({ grain: 600 }, {})).toBe(
       'Výprava vyrazila na trh do vsi Lhota – veze 600 kg obilí; doma bude 17. června 601.',
     );
     expect(departed({}, { cows: 1 })).toBe(
-      'Výprava vyrazila na trh do vsi Lhota – shání 1 ks krav; doma bude 17. června 601.',
+      'Výprava vyrazila na trh do vsi Lhota – shání 1 krávu; doma bude 17. června 601.',
     );
     expect(departed({}, {})).toBe(
       'Výprava vyrazila na trh do vsi Lhota; doma bude 17. června 601.',
@@ -388,7 +388,7 @@ describe('kronika – výprava na trh (markets.md – Pravidla 2 a 3)', () => {
 
   it('návrat – co prodala a koupila, nic nevyměnila, ze zaniklé vsi se vším', () => {
     expect(returned({ sold: { grain: 600 }, bought: { cows: 1 } })).toBe(
-      'Výprava se vrátila z trhu ve vsi Lhota – prodala 600 kg obilí, koupila 1 ks krav.',
+      'Výprava se vrátila z trhu ve vsi Lhota – prodala 600 kg obilí, koupila 1 krávu.',
     );
     expect(returned({ unsold: { grain: 600 } })).toBe(
       'Výprava se vrátila z trhu ve vsi Lhota – nic nevyměnila.',
@@ -398,11 +398,11 @@ describe('kronika – výprava na trh (markets.md – Pravidla 2 a 3)', () => {
     );
     // ves zanikla až po obchodu – výprava vezla zpět jen zbytek
     expect(returned({ sold: { grain: 600 }, bought: { cows: 1 }, returned: true })).toBe(
-      'Výprava se vrátila ze vsi Lhota – prodala 600 kg obilí, koupila 1 ks krav; ves už nestojí.',
+      'Výprava se vrátila ze vsi Lhota – prodala 600 kg obilí, koupila 1 krávu; ves už nestojí.',
     );
     // záznam výpravy chyběl – jméno vsi neznámé
     expect(returned({ villageName: '', sold: { grain: 600 }, bought: { cows: 1 } })).toBe(
-      'Výprava se vrátila z trhu – prodala 600 kg obilí, koupila 1 ks krav.',
+      'Výprava se vrátila z trhu – prodala 600 kg obilí, koupila 1 krávu.',
     );
     expect(returned({ villageName: '', returned: true })).toBe(
       'Výprava se vrátila se vším, co vezla – ves už nestojí.',

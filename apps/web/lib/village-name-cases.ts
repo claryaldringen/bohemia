@@ -167,3 +167,25 @@ export function inVillage(name: string): string {
   const { locative } = nameForms(name);
   return locative === null ? `ve vsi ${name}` : withPreposition('v', locative);
 }
+
+/** Příponový vzor 4. pádu jména vsi (po „na“); null = vzor jméno nezná. */
+function accusative(name: string): string | null {
+  if (!SINGLE_WORD.test(name)) return null;
+  // jména z generátoru, která se nemění (Březí, Poříčí) a -ice (Kněžice → na Kněžice)
+  if (name.endsWith('ice') || name.endsWith('í')) return name;
+  // Lhota → na Lhotu, Lhotka → na Lhotku, Mokrá → na Mokrou
+  if (name.endsWith('á')) return `${name.slice(0, -1)}ou`;
+  if (name.endsWith('a')) return `${name.slice(0, -1)}u`;
+  // Dobřany → na Dobřany; Vlkov, Radotín, Chlumec, Soutok, Hrušov → beze změny (neživotná)
+  return name;
+}
+
+/**
+ * Kam – 4. pád s předložkou „na“: „na Lhotu“, „na Hrušov“, „na Březí“, „na Soutok“, „na Lhotku“;
+ * jméno, které vzor nezná (víceslovné), „na ves X“; prázdné jméno „na sousední ves“.
+ */
+export function ontoVillage(name: string): string {
+  if (name === '') return 'na sousední ves';
+  const form = accusative(name);
+  return form === null ? `na ves ${name}` : `na ${form}`;
+}

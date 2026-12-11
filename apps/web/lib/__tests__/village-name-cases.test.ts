@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VILLAGE_NAMES } from '@bohemia/game';
 import {
+  ontoVillage,
   fromVillage,
   inVillage,
   toVillage,
@@ -121,5 +122,29 @@ describe('kde a kam – 6. a 2. pád s předložkou, prázdné jméno = sousedn�
     expect(inVillage('')).toBe('v sousední vsi');
     expect(fromVillage('')).toBe('ze sousední vsi');
     expect(toVillage('')).toBe('do sousední vsi');
+  });
+});
+
+describe('ontoVillage', () => {
+  it('4. pád s „na“ podle vzorů', () => {
+    expect(ontoVillage('Lhota')).toBe('na Lhotu');
+    expect(ontoVillage('Lhotka')).toBe('na Lhotku');
+    expect(ontoVillage('Hrušov')).toBe('na Hrušov');
+    expect(ontoVillage('Březí')).toBe('na Březí');
+    expect(ontoVillage('Soutok')).toBe('na Soutok');
+    expect(ontoVillage('Kostelec')).toBe('na Kostelec');
+    expect(ontoVillage('Kněžice')).toBe('na Kněžice');
+    expect(ontoVillage('Dobřany')).toBe('na Dobřany');
+    expect(ontoVillage('Mokrá')).toBe('na Mokrou');
+    expect(ontoVillage('Brod')).toBe('na Brod');
+  });
+
+  it('víceslovné a prázdné jméno', () => {
+    expect(ontoVillage('Horní Lhota')).toBe('na ves Horní Lhota');
+    expect(ontoVillage('')).toBe('na sousední ves');
+  });
+
+  it('každé jméno z generátoru dá tvar začínající „na“', () => {
+    for (const name of VILLAGE_NAMES) expect(ontoVillage(name).startsWith('na ')).toBe(true);
   });
 });

@@ -50,7 +50,7 @@ describe('jednotky zboží obchodu', () => {
     expect(goodsNames({ honey: 100, wax: 24, furs: 60, slaves: 10 })).toBe(
       'med, vosk, kožešiny a otroky',
     );
-    expect(goodsText({ slaves: 2 })).toBe('2 ks otroků');
+    expect(goodsText({ slaves: 2 })).toBe('2 otroky');
   });
 
   it('kg a kusy zůstávají', () => {
