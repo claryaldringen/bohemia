@@ -2937,4 +2937,4 @@ nic nezapíše. NPC pán žádost splní hned po doručení (úloha světa `step
 všichni muži, kdo můžou, vede NPC velitel – `npcMen`). Tělo dialogu má tvar `SummonsBody` (`lordHouseId`
 je žadatel, `vassalHouseId` ten, kdo pomáhá, `max`), dny služby = dny domluvené v dohodě, jinak zbytek
 herního roku. Žádost s koncem války propadne (`lapseHelps`). U `fellows` dostane pán napřed `pledge`,
-pak `help` (v `routeAttack` jdou posli po slibu míru).
+pak `help` (v `deliverFightOutbox` jdou posli po slibu míru).
