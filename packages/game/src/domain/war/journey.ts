@@ -50,9 +50,11 @@ import { npcCommands, npcStep, npcSuccession } from './journey-npc';
 import { journeyTidings, tidingsHome } from './journey-tidings';
 import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, keepHerd, lootHome } from './journey-raid';
+import { captivesOf, returnPayload } from './journey-return';
 import {
   addAnimals,
   animalsHome,
+  herdOf,
   animalsTick,
   headsIn,
   herdOnly,
@@ -176,6 +178,7 @@ export function newJourney(input: NewJourney, clock: WorldClock): JourneyState {
     day: dayOfTick(tick, clock),
     throughDay: dayOfTick(tick + 1, clock) - 1,
     phase: 'out',
+    startDay: dayOfTick(tick, clock),
     playerId: input.playerId,
     houseId: input.houseId,
     home: structuredClone(input.home),
@@ -973,6 +976,7 @@ function bringPlague(s: JourneyState, villageId: string, out: TickOut): void {
  */
 function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out: TickOut): void {
   // zajatci došli do vsi věznitele – stojí tu dál jako jeho jednotka (Úloha 4, Rozhodnutí plánu 2)
+  const captiveCount = captivesOf(s, g);
   standCaptives(s, g);
   const living = s.members.filter((m) => m.group === g.id && m.status === 'active');
   shareKnowledge(s, g.cell, out);
@@ -997,7 +1001,9 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
   // zprávy výpravy domů s lidmi (news.md – Pravidla 1: i návrat je cesta ze vsi do vsi)
   if (living.length > 0) tidingsHome(s, place, day, out);
   // kořist z nájezdů (Úloha B4) – jídlo lidí a vozů hloučku, stádo, odvedení a zajatci
-  lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out, home);
+  const prisoners = s.herd?.group === g.id ? (s.herd.prisoners?.length ?? 0) : 0;
+  const loot = lootHome(s, g, living, cartLoot, carriesPlague(s.plagueUntil, day), out, home);
+  const animals = herdOf(s, g.id);
   // kusy dobytka do stád vsi, kam došly – i cizí (groups.md, řádek 47; Úloha 13)
   animalsHome(s, g, home, out);
   // poslední hlouček bez lovu ohlásí konec výpravy (`settleDone` níž)
@@ -1041,11 +1047,14 @@ function finishGroup(s: JourneyState, g: JourneyGroup, party: JourneyParty, out:
     out.notices.push({
       playerId: s.playerId,
       kind: 'journey-returned',
-      payload: {
-        journeyId: s.id,
-        ...(leader.name === undefined ? {} : { leader: leader.name }),
-        ...(leader.female ? { female: true } : {}),
-      },
+      payload: returnPayload(
+        s,
+        g,
+        living,
+        leader,
+        { loot, animals, prisoners, carts: carts.won.length },
+        captiveCount,
+      ),
       gameDay: s.day,
     });
   }

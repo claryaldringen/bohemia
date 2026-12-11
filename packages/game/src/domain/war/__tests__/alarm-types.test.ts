@@ -126,8 +126,9 @@ describe('Ú1 – tažení bez varování', () => {
     // '3813:4c132d0a'); verze mřížky 3 – most a zatopené brody (plán mostů, Úloha 17; s verzí 2
     // týž otisk '4125:068c8900'); vzdání v boji – neozbrojený dostižený ozbrojeným a ozbrojený pod
     // 50 zdraví se vzdá (groups.md, řádek 43; plán 2026-12-08-captives-forest-herds, Úloha 3; bylo
-    // '4125:7e3ca403').
-    expect(fingerprint(whole)).toBe('4164:0d4d8226');
+    // '4125:7e3ca403'); upozornění `campaign-returned` nese počty `sent` a `back` (11. 12. 2026;
+    // stav tažení se nezměnil, jen text upozornění – bylo '4164:0d4d8226').
+    expect(fingerprint(whole)).toBe('4182:ee528739');
     // Bod uložený uprostřed (bez `alarm`) a načtený z JSON pokračuje stejně.
     const half = stepCampaign(campaign(), LAUNCH + 300, LIVE, worldOf());
     const rest = stepCampaign(viaJson(half.state), END, LIVE, worldOf());

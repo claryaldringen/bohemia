@@ -1081,6 +1081,17 @@ export interface JourneyState {
   /** Lov vsi (plán 2026-11-22-hunting – Úloha 6); chybí – žádný neběží (i starší body). */
   hunt?: JourneyHunt;
   /**
+   * Herní den vyslání výpravy (upozornění o návratu z něj spočte délku cesty). Chybí – starší bod
+   * nebo převedené tažení (délka se v upozornění nepíše).
+   */
+  startDay?: number;
+  /**
+   * Co skupiny na cestě udělaly (nájezd na ves, obchod, hlídka, přepadení karavany) – jen pro text
+   * upozornění o návratu (`noteErrand`, `returnPayload`); nejvýš `ERRANDS_KEPT` záznamů, na stav
+   * hry nemá vliv. Chybí – nic takového se nestalo (i starší body).
+   */
+  errands?: JourneyErrand[];
+  /**
    * Výjezd nese mor (disasters.md – Mor; plán nákaz 2026-12-04 – Úloha 11): první den bez moru –
    * hlouček stál na cizí mapě vsi s morem nebo odešel z domova s morem, nese ho `PLAGUE.carryDays`
    * a přinese ho domů i do cizí vsi, na jejíž mapě stojí. Chybí – nenese.
@@ -1186,6 +1197,16 @@ export interface JourneyState {
  * z kostela – plán 2026-12-10-church-attack, Rozhodnutí plánu 10) váží v nosnosti, ale nejí se
  * (`spendLoot`); chybí – žádný.
  */
+/** Co skupina na cestě dělala (upozornění o návratu – „z nájezdu na Lhotu“). */
+export type ErrandKind = 'raid' | 'trade' | 'patrol' | 'caravan';
+
+/** Záznam o tom, co skupina (`party`) na cestě dělala; `name` je jméno vsi, je-li známé. */
+export interface JourneyErrand {
+  party: number;
+  kind: ErrandKind;
+  name?: string;
+}
+
 export type LootFood = Pick<
   RaidLoot,
   'grainKg' | 'legumesKg' | 'meatKg' | 'cheeseKg' | 'wineL' | 'waxKg'

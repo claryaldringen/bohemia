@@ -106,7 +106,7 @@ describe('stepCampaign', () => {
       {
         playerId: 'p1',
         kind: 'campaign-returned',
-        payload: { campaignId: 'c1', reason: 'arrived' },
+        payload: { campaignId: 'c1', reason: 'arrived', sent: 3, back: 3 },
         gameDay: whole.state.day,
         ref: expect.any(String),
       },

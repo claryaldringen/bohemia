@@ -28,6 +28,7 @@ import type {
 } from './journey-types';
 import { giveCaptives, seizeTaken, type TakenPerson } from './journey-captives';
 import { groupHome, homeOf, isCaptive, memberHomeId, villagePlaceOf } from './journey-homes';
+import { noteErrand } from './journey-return';
 import {
   addLootArms,
   attackerBow,
@@ -239,6 +240,7 @@ export function openRaidAt(
     plunder: true,
   };
   (s.raids ??= []).push(raid);
+  noteErrand(s, p.id, 'raid', t.name);
   (out.attacks ??= []).push({
     defenderHouseId: t.houseId,
     defenderVillageId: t.villageId,
@@ -783,7 +785,8 @@ const mixKg = (m: LootFood): number => foodKgOf(m) + (m.waxKg ?? 0);
  * a vozů (`cartLootKg`) po druzích (podíl `lootFood` podle kg), šípy a luky z bojišť (díl `lootArms`
  * podle počtu živých lidí – `takeLootArms`), a je-li stádo s ním, dobytek,
  * odvedení a zajatci – domovská ves hloučku `villageId` je dostane v `campaign-return` (bez lidí – ty vrací `away-ends`)
- * na další den; nese-li výprava mor, s příznakem.
+ * na další den; nese-li výprava mor, s příznakem. Vrací kořist, kterou hlouček nese (upozornění
+ * o návratu ji vypíše), nebo null.
  */
 export function lootHome(
   s: JourneyState,
@@ -793,7 +796,7 @@ export function lootHome(
   plague: boolean,
   out: TickOut,
   villageId: string = s.home.villageId,
-): void {
+): RaidLoot | null {
   let kg = cartLootKg;
   for (const m of living) kg += m.lootKg ?? 0;
   let loot: RaidLoot | null = null;
@@ -824,7 +827,7 @@ export function lootHome(
     if (herd.goods && Object.keys(herd.goods).length > 0) loot.goods = { ...herd.goods };
     delete s.herd;
   }
-  if (loot === null) return;
+  if (loot === null) return null;
   out.events.push({
     villageId,
     day: s.day + 1,
@@ -843,6 +846,7 @@ export function lootHome(
       },
     },
   });
+  return loot;
 }
 
 function emptyLoot(): RaidLoot {

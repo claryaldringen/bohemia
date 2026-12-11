@@ -199,7 +199,7 @@ describe('výprava pěšky u hlídky', () => {
     expect(fromSpot(g.pos)).toBeLessThan(WAR.sight.openM + 2);
     expect(step.state.parties[0]).toMatchObject({ phase: 'out' });
     expect(tolls(step)).toEqual([]);
-    expect(stopped(step)).toEqual([{ journeyId: 'j1', leader: 'Bořivoj' }]);
+    expect(stopped(step)).toEqual([{ journeyId: 'j1', leader: 'Bořivoj', reason: 'toll' }]);
   });
 
   it('po zastavení a waitDays jde domů', () => {
@@ -221,7 +221,7 @@ describe('výprava pěšky u hlídky', () => {
     expect(g).toMatchObject({ arrived: false, patrolHeld: dayOfTick(LAUNCH + 300, clock) });
     expect(fromSpot(g.pos)).toBeGreaterThan(WAR.sight.openM);
     expect(fromSpot(g.pos)).toBeLessThan(WAR.sight.openM + 2);
-    expect(stopped(first)).toEqual([{ journeyId: 'j1', leader: 'Bořivoj' }]);
+    expect(stopped(first)).toEqual([{ journeyId: 'j1', leader: 'Bořivoj', reason: 'blocked' }]);
     // čeká jako stojící skupina (waitDays běží)
     expect(first.state.parties[0]!.arrivedTick).not.toBeNull();
     // další den to zkusí znovu – hlídka stojí dál, hlouček taky (upozornění už ne)

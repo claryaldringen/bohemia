@@ -4,6 +4,7 @@ import type { VillageState } from '../village/types';
 import { quoteGroupTrade, type GroupTradeRefusal } from '../village/trade/group-trade';
 import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import { memberHomeId } from './journey-homes';
+import { noteErrand } from './journey-return';
 import { npcLedRefusal } from './journey-npc';
 import { carriedForTrade, loadPurchase, purchaseFits, unloadGoods } from './journey-trade-load';
 import type { JourneyCommand, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
@@ -156,6 +157,10 @@ export function tradeAtVillage(
     take: command.wants,
     coins: hostCoins,
   });
+  for (const gid of groupIds) {
+    const party = byGroup.get(gid)?.party;
+    if (party !== undefined) noteErrand(s, party, 'trade');
+  }
   out.notices.push({
     playerId: s.playerId,
     kind: 'group-traded',

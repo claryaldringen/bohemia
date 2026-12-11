@@ -22,6 +22,7 @@ import {
 } from './journey-fight';
 import { takeCaptives, type TakenPerson } from './journey-captives';
 import { groupHome } from './journey-homes';
+import { noteErrand } from './journey-return';
 import { homeVillage } from './journey-horses';
 import { standApart, stopRest, turnHome } from './journey-parties';
 import type {
@@ -230,6 +231,7 @@ function openCaravanRaid(
     from: milliDayOfTick(tick, ctx),
     battle,
   });
+  noteErrand(s, p.id, 'caravan');
   stopRest(s, p, out);
   p.arrivedTick = null;
   standApart(s, p);

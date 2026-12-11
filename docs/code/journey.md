@@ -108,9 +108,19 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
   bez `personIds` (`everyoneHome`; běží-li lov, poslední hlouček dostane `personIds` jako každý jiný
   a konec ohlásí až lov): domů jde každý, kdo
   je s výpravou pryč, i člověk přidaný záměrem, na který krok před koncem už nedošel (plán
-  2026-11-14 – Review Focus 2, Úloha 5; návrh Clauda). Hráč dostane upozornění `journey-returned` `{ journeyId, leader?, female? }`
+  2026-11-14 – Review Focus 2, Úloha 5; návrh Clauda). Hráč dostane upozornění `journey-returned` `{ journeyId, leader?, female?, … }`
   s vůdcem hloučku (`partyLeader`; bez jména `leader` chybí) – text „Bořivoj se vrátil.“
-  (`player-notices.ts` ve webu) – vůdce ze živých, padlý vojvoda mezi nimi není. Hlouček i jeho lidé
+  (`player-notices.ts` ve webu); od 11. 12. 2026 (Martin: „upozornění jsou úplně debilní, neříkají
+  vůbec nic“) nese i volitelná pole z `returnPayload` (`journey-return.ts`): `sent` / `back` (kolik
+  lidí hloučku vyšlo a došlo), `fallen`, `wounded`, `captives` (zajatci a odvedení), `days`
+  (`JourneyState.startDay`), `errands` (co skupina dělala – `noteErrand` při otevření nájezdu,
+  přepadení karavany, obchodu a zastavení hlídkou; `JourneyState.errands`, nejvýš `ERRANDS_KEPT`),
+  `loot` (`RaidLoot` z `lootHome` – kořist i koupené jídlo a zboží), `animals` (kusy dobytka po
+  druzích), `carts` (odvedené vozy); text skládá `journeyReturnedText` (`lib/journey-return-text.ts`):
+  „Krok se vrátil z nájezdu v Lhotě – 6 z 8 lidí, 2 padli. Přinesli 120 kg obilí a 3 krávy.“
+  Starší upozornění bez polí mají dnešní text. `patrol-stopped` nese navíc `reason` (`blocked` /
+  `toll`), `campaign-returned` (tažení, `campaignReturnDetail` v `campaign.ts`) `target`, `sent`,
+  `back`, `fallen`, `wounded`, `captives`, `loot` – text `campaignReturnedText` – vůdce ze živých, padlý vojvoda mezi nimi není. Hlouček i jeho lidé
   ze stavu zmizí, skupina bez hloučků taky.
 - **Převod** – `upgradeJourney(state)` (`journey-upgrade.ts`; plán 2026-11-14 – Rozhodnutí 4): bod
   nového tvaru se současnou verzí mřížky vrátí beze změny (týž objekt), bod před výpravami převede

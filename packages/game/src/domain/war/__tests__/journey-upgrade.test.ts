@@ -275,9 +275,18 @@ describe('upgradeJourney', () => {
         // výprava z doby před zprávami nic nenese), jinak týž výsledek
         const rest = withoutCrossings(fresh.state);
         delete rest.tidings;
+        // den vyslání zná jen nový stav (`startDay` – délka cesty v upozornění o návratu)
+        delete rest.startDay;
         expect({ ...legacy.state, leaderName: undefined }).toEqual(rest);
         expect(legacy.villageEvents).toEqual(fresh.villageEvents);
-        expect(legacy.notices).toEqual(fresh.notices);
+        // upozornění o návratu starší bod bez dne vyslání nesmí mít délku cesty (`days`)
+        expect(legacy.notices).toEqual(
+          fresh.notices.map((n) => {
+            const payload = { ...n.payload };
+            delete payload.days;
+            return { ...n, payload };
+          }),
+        );
         expect(legacy.knowledge).toEqual(fresh.knowledge);
       }
     }

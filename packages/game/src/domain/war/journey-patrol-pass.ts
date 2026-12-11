@@ -3,6 +3,7 @@ import { MissingData, type TickContext, type TickOut } from './campaign-tick';
 import type { MoverCrossing } from './campaign-types';
 import { partyLeader } from './journey-parties';
 import type { JourneyGroup, JourneyParty, JourneyState } from './journey-types';
+import { noteErrand } from './journey-return';
 import type { Pos } from './march-grid';
 import { patrolPasses, patrolVerdict, type PatrolPass } from './patrol-encounter';
 import { tollPlaceOf, type PatrolPoint } from './patrol-types';
@@ -88,7 +89,15 @@ export function patrolStep(
   }
   const due = fees.reduce((sum, f) => sum + f.coins, 0);
   if (blocked || (due > 0 && due > homeCoins(s, ctx))) {
-    return holdGroup(s, g, party, start, !blocked && party.phase === 'out', out);
+    return holdGroup(
+      s,
+      g,
+      party,
+      start,
+      !blocked && party.phase === 'out',
+      blocked ? 'blocked' : 'toll',
+      out,
+    );
   }
   if (due > 0) payTolls(s, g, fees, out);
   const near = new Set(passes.map((p) => p.point.key));
@@ -171,6 +180,7 @@ function holdGroup(
   party: JourneyParty,
   start: StepStart,
   stays: boolean,
+  reason: 'blocked' | 'toll',
   out: TickOut,
 ): PatrolStep {
   const first = g.patrolHeld === undefined;
@@ -186,14 +196,21 @@ function holdGroup(
   else delete g.retrace;
   if (stays) delete g.patrolHeld;
   else g.patrolHeld = s.day;
-  if (first) stoppedNotice(s, g, party, out);
+  if (first) stoppedNotice(s, g, party, reason, out);
   return stays ? 'stopped' : 'held';
 }
 
 /** „Hlídka nepustila {vůdce} dál.“ – vůdce hloučku (`partyLeader` živých), bez vojvody skupiny bez jména. */
-function stoppedNotice(s: JourneyState, g: JourneyGroup, party: JourneyParty, out: TickOut): void {
+function stoppedNotice(
+  s: JourneyState,
+  g: JourneyGroup,
+  party: JourneyParty,
+  reason: 'blocked' | 'toll',
+  out: TickOut,
+): void {
   const living = s.members.filter((m) => m.group === g.id && m.status === 'active');
   const leader = partyLeader(living);
+  noteErrand(s, party.id, 'patrol');
   out.notices.push({
     playerId: s.playerId,
     kind: 'patrol-stopped',
@@ -201,6 +218,8 @@ function stoppedNotice(s: JourneyState, g: JourneyGroup, party: JourneyParty, ou
       journeyId: s.id,
       ...(leader?.name === undefined ? {} : { leader: leader.name }),
       ...(leader?.female ? { female: true } : {}),
+      // proč: hlídka cestu zakázala (`blocked`), nebo skupina nemá na mýto (`toll`)
+      reason,
     },
     gameDay: s.day,
   });

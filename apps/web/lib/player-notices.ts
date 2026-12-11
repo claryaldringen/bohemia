@@ -8,6 +8,7 @@ import {
 } from '@bohemia/game';
 import { formatGameDate } from './game-date';
 import { groupTradedText, tradeRefusalText, type TradeRefusal } from './group-trade-text';
+import { campaignReturnedText, journeyReturnedText } from './journey-return-text';
 import { LEVY_UNITS } from './levy-labels';
 import { raidWhere } from './raid-news';
 import type { NoticeLine } from '@/components/game/hud/NoticeLines';
@@ -288,28 +289,31 @@ function textOf(n: PlayerNotice): string {
     case 'protection-recalled':
       return `${otherName(n.payload)} odvolal muže z ochrany.`;
     case 'campaign-returned':
-      // `yielded` – vojvoda napadené vsi se vzdal (war.md – Hráč ve vsi a mimo ni; text návrh Clauda)
-      if (n.payload.reason === 'yielded') return 'Vojsko se vrátilo i se zajatým vojvodou.';
-      return n.payload.reason === 'supplies'
-        ? 'Vojsko se vrátilo – došlo jídlo.'
-        : 'Vojsko se vrátilo domů.';
+      // `yielded` – vojvoda napadené vsi se vzdal (war.md – Hráč ve vsi a mimo ni; text návrh Clauda);
+      // počty, cíl a kořist z payloadu (Martin 11. 12. 2026) – `journey-return-text.ts`
+      return campaignReturnedText(n.payload);
     case 'campaign-disbanded':
       return 'Výprava se rozpadla.';
     // Začít znovu obránce (war.md – Začít znovu během nájezdu; text návrh Clauda)
     case 'village-surrendered':
       return `${stringOf(n.payload.name) ?? 'Ves'} se vzdala a připadla ti.`;
     // návrat hloučku výpravy (expeditions.md – Upozornění; lord-control.md: „Bořivoj se vrátil.“)
-    case 'journey-returned': {
-      const leader = stringOf(n.payload.leader);
-      if (!leader) return 'Výprava se vrátila.';
-      return `${leader} se ${n.payload.female === true ? 'vrátila' : 'vrátil'}.`;
-    }
+    case 'journey-returned':
+      // odkud, s kolika lidmi, s čím a co se stalo (Martin 11. 12. 2026) – `journey-return-text.ts`
+      return journeyReturnedText(n.payload);
     case 'patrol-stopped': {
       // výprava pěšky u hlídky (patrols.md – Rozhodnutí plánu 8): vůdce hloučku v 1. pádě jako
       // u návratu – 4. pád jmen („nepustila Bořivoje“) nejde spolehlivě odvodit (návrh Clauda)
       const leader = stringOf(n.payload.leader);
-      if (!leader) return 'Výprava neprošla přes hlídku.';
-      return `${leader} ${n.payload.female === true ? 'neprošla' : 'neprošel'} přes hlídku.`;
+      // proč: hlídka cestu zakázala, nebo skupina nemá na mýto (jádro píše `reason`)
+      const why =
+        n.payload.reason === 'toll'
+          ? ' – rod nemá na mýto'
+          : n.payload.reason === 'blocked'
+            ? ' – hlídka tudy nikoho nepustí'
+            : '';
+      if (!leader) return `Výprava neprošla přes hlídku${why}.`;
+      return `${leader} ${n.payload.female === true ? 'neprošla' : 'neprošel'} přes hlídku${why}.`;
     }
     // skupina jiného rodu napadla lidi hráče (groups.md – bod 9) – jméno hlavy rodu útočníka jako
     // u opovědi války (text návrh Clauda)

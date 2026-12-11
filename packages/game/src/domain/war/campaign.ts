@@ -852,9 +852,37 @@ function finish(s: CampaignState, ctx: TickContext, out: TickOut): void {
   out.notices.push({
     playerId: s.playerId,
     kind: 'campaign-returned',
-    payload: { campaignId: s.id, reason: s.returnReason },
+    payload: { campaignId: s.id, reason: s.returnReason, ...campaignReturnDetail(s) },
     gameDay: s.day,
   });
+}
+
+/**
+ * Co řekne upozornění `campaign-returned` kromě důvodu: na koho vojsko šlo (`target` – jméno vsi),
+ * kolik mužů vyšlo (`sent`), kolik se vrátilo (`back`), padlí (`fallen`), ranění (`wounded`),
+ * zajatí nepřítelem a odvedení lidé (`captives`) a kořist (`loot` – `RaidLoot`). Volitelná pole,
+ * starší upozornění je nemají; stav tažení se nemění.
+ */
+function campaignReturnDetail(s: CampaignState): Record<string, unknown> {
+  const back = s.members.filter(
+    (m) => m.status === 'active' || (m.status === 'deserted' && m.homeDay === undefined),
+  );
+  const fallen = s.members.filter((m) => m.status === 'fallen').length;
+  const wounded = back.filter((m) => m.status === 'active' && m.wounded).length;
+  const captives = (s.loot.people?.length ?? 0) + (s.loot.prisoners?.length ?? 0);
+  const loot =
+    s.loot.detail || s.loot.arms
+      ? { ...structuredClone(s.loot.detail ?? noLoot()), ...s.loot.arms }
+      : null;
+  return {
+    ...(s.target.name === undefined ? {} : { target: s.target.name }),
+    sent: s.members.length,
+    back: back.length,
+    ...(fallen > 0 ? { fallen } : {}),
+    ...(wounded > 0 ? { wounded } : {}),
+    ...(captives > 0 ? { captives } : {}),
+    ...(loot === null ? {} : { loot }),
+  };
 }
 
 /**

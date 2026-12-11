@@ -275,7 +275,9 @@ describe('Domů části skupiny', () => {
       { kind: 'away-ends', refId: 'j1', untilDay: ends[0]!.day, personIds: [2] },
     ]);
     // vůdce hloučku je muž 2 bez jména – upozornění bez jména
-    expect(step.notices.map((n) => n.payload)).toEqual([{ journeyId: 'j1' }]);
+    expect(step.notices.map((n) => n.payload)).toEqual([
+      { journeyId: 'j1', sent: 1, back: 1, days: 0 },
+    ]);
     expect(step.state.phase).toBe('out');
     expect(step.state.members.map((m) => m.ref.personId)).toEqual([1]);
     expect(groupOf(step.state, 1)).toMatchObject({ pos: A, arrived: true });
@@ -322,7 +324,7 @@ describe('upozornění', () => {
       worldOf(),
     );
     expect(lord.notices.map((n) => [n.kind, n.payload])).toEqual([
-      ['journey-returned', { journeyId: 'j1', leader: 'Bořivoj' }],
+      ['journey-returned', { journeyId: 'j1', leader: 'Bořivoj', sent: 2, back: 2, days: 0 }],
     ]);
     const women = [
       person(5, { female: true, name: 'Dobrava', bornDay: 100 }),
@@ -330,7 +332,7 @@ describe('upozornění', () => {
     ];
     const step = stepJourney(start(women, { kind: 'home' }), LAUNCH + 50, [], worldOf());
     expect(step.notices.map((n) => n.payload)).toEqual([
-      { journeyId: 'j1', leader: 'Dobrava', female: true },
+      { journeyId: 'j1', leader: 'Dobrava', female: true, sent: 2, back: 2, days: 0 },
     ]);
   });
 
@@ -347,7 +349,9 @@ describe('upozornění', () => {
     expect(groupOf(moved, 2).goal).toEqual({ cell: HOME.cell, pos: A });
     const done = stepJourney(begin, DEATH + 600, [order(DEATH + 5, 1, { kind: 'home' })], world);
     expect(done.state.phase).toBe('done');
-    expect(done.notices.map((n) => n.payload)).toEqual([{ journeyId: 'j1', leader: 'Vítek' }]);
+    expect(done.notices.map((n) => n.payload)).toEqual([
+      { journeyId: 'j1', leader: 'Vítek', sent: 2, back: 1, fallen: 1, days: 2 },
+    ]);
   });
 
   it('vojvoda sám v hloučku zemře doma – zbytek skupiny dál poslouchá rozkazy', () => {

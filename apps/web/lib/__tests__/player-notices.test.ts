@@ -157,6 +157,104 @@ describe('playerNoticeLine', () => {
     expect(noticePanel('journey-returned')).toBeNull();
   });
 
+  it('návrat z nájezdu – kdo, odkud, kolik lidí, ztráty a kořist', () => {
+    const text = (payload: Record<string, unknown>): string =>
+      playerNoticeLine(notice({ kind: 'journey-returned', payload })).text;
+    expect(
+      text({
+        journeyId: 'j1',
+        leader: 'Krok',
+        sent: 8,
+        back: 6,
+        fallen: 2,
+        errands: [{ kind: 'raid', name: 'Lhota' }],
+        loot: {
+          grainKg: 120,
+          legumesKg: 0,
+          meatKg: 0,
+          cheeseKg: 0,
+          livestock: { sheep: 0, goat: 0, pig: 0, cow: 3 },
+        },
+        days: 4,
+      }),
+    ).toBe(
+      'Krok se vrátil z nájezdu v Lhotě – 6 z 8 lidí, 2 padli. Přinesli 120 kg obilí a 3 krávy. Cesta trvala 4 dny.',
+    );
+  });
+
+  it('návrat z trhu – koupené zboží; sama žena', () => {
+    expect(
+      playerNoticeLine(
+        notice({
+          kind: 'journey-returned',
+          payload: {
+            leader: 'Vlastimila',
+            female: true,
+            sent: 1,
+            back: 1,
+            errands: [{ kind: 'trade' }],
+            loot: {
+              grainKg: 0,
+              legumesKg: 0,
+              meatKg: 0,
+              cheeseKg: 0,
+              livestock: { sheep: 0, goat: 0, pig: 0, cow: 0 },
+              goods: { twoWheelCarts: 2 },
+            },
+          },
+        }),
+      ).text,
+    ).toBe('Vlastimila se vrátila z trhu. Přinesla 2 ks dvoukoláků.');
+  });
+
+  it('návrat se zajatci, raněnými a bez záznamu o cestě', () => {
+    expect(
+      playerNoticeLine(
+        notice({
+          kind: 'journey-returned',
+          payload: { leader: 'Bořivoj', sent: 3, back: 3, wounded: 1, captives: 2 },
+        }),
+      ).text,
+    ).toBe('Bořivoj se vrátil z cesty – 3 lidé, 1 raněn. Vedou 2 zajatce.');
+  });
+
+  it('vojsko z tažení – cíl, počty a kořist; starší upozornění beze změny', () => {
+    expect(
+      playerNoticeLine(
+        notice({
+          kind: 'campaign-returned',
+          payload: {
+            reason: 'supplies',
+            target: 'Lhota',
+            sent: 60,
+            back: 52,
+            fallen: 8,
+            loot: {
+              grainKg: 400,
+              legumesKg: 0,
+              meatKg: 0,
+              cheeseKg: 0,
+              livestock: { sheep: 6, goat: 0, pig: 0, cow: 0 },
+            },
+          },
+        }),
+      ).text,
+    ).toBe(
+      'Vojsko se vrátilo z tažení do Lhoty – došlo jídlo, 52 z 60 mužů, 8 padlých. Přineslo 400 kg obilí a 6 ovcí.',
+    );
+    expect(
+      playerNoticeLine(notice({ kind: 'campaign-returned', payload: { reason: 'supplies' } })).text,
+    ).toBe('Vojsko se vrátilo – došlo jídlo.');
+  });
+
+  it('hlídka – důvod zastavení', () => {
+    const stop = (reason: string): string =>
+      playerNoticeLine(notice({ kind: 'patrol-stopped', payload: { leader: 'Krok', reason } }))
+        .text;
+    expect(stop('toll')).toBe('Krok neprošel přes hlídku – rod nemá na mýto.');
+    expect(stop('blocked')).toBe('Krok neprošel přes hlídku – hlídka tudy nikoho nepustí.');
+  });
+
   it('hlídka nepustila výpravu pěšky – vůdce hloučku, panel zatím žádný', () => {
     const line = (payload: Record<string, unknown>): string =>
       playerNoticeLine(notice({ kind: 'patrol-stopped', payload })).text;

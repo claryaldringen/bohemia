@@ -483,7 +483,8 @@ describe('návrat', () => {
       {
         playerId: 'p1',
         kind: 'journey-returned',
-        payload: { journeyId: 'j1', leader: 'Bořivoj' },
+        // kdo se vrátil, kolik lidí vyšlo a došlo, délka cesty (`returnPayload`)
+        payload: { journeyId: 'j1', leader: 'Bořivoj', sent: 2, back: 2, days: 1 },
         gameDay: day,
         ref: expect.any(String),
       },
