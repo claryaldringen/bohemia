@@ -960,6 +960,26 @@ po své mapě), ve [vazalství](vassalage.md) (Svolání, Ochrana vojskem) a u [
 11. **Tažení** most sekat neumí (rozkaz Zapálit most zanikl, tažení zaniká – řádek 1); rozhoduje
     se jen o skupinách na výpravě.
 
+## Obchod skupiny ve vsi (Martin 11. 12. 2026)
+
+Martin 11. 12. 2026 (k jídlu od vsi jiného vazala téhož pána): „Ano, ale můžu si jídlo od bořivoje
+koupit“; k návrhu Clauda „tlačítko Obchod v panelu skupiny jako výprava na trh, platí tím, co nese“:
+„Ano. Ale skupinka sebou žádné mince mít nemusí, obchod mincemi se bude brát jako bezhotovostní
+a příslušná částka za nákup se akorát dečte z majetku mého rodu“.
+
+1. **Kde:** skupina (nebo hlouček) stojí na mapě vsi, se kterou její rod není ve válce – vsi
+   vlastního rodu, pánů a vazalů po stromu jídlo dávají zdarma (bod 22), obchodovat smí i s nimi.
+2. **Jak:** v panelu skupiny tlačítko Obchod – stejné Dáš / Dostaneš jako výprava na trh, za ceny
+   té vsi toho dne; obchod proběhne hned po potvrzení (návrh Clauda – skupina na tržní den nečeká).
+   Ves prodá jen to, co nabízí na trhu (nad vlastní potřebu), a koupí, co na trhu kupuje.
+3. **Čím platí:** zbožím, které skupina nese (kořist, jídlo, náklad vozu), a **mincemi bez hotovosti**
+   – skupina mince nenese; částka se odečte z mincí rodu: napřed z domovské vsi skupiny, nestačí-li,
+   z dalších vsí rodu (návrh Clauda – mince má ves, ne rod). Prodávající ves dostane mince do svých.
+   Mince, které skupina za prodej dostane, jdou stejně do domovské vsi.
+4. **Kam koupené:** jídlo do jídla lidí skupiny, ostatní do toho, co nesou (nosnost jako kořist,
+   bod 10), a na vůz skupiny; co se nevejde, koupit nejde (důvod u kurzoru).
+5. **Rozhoduje hráč:** hra sama za skupinu nenakupuje (mince rodu neutrácí bez hráče).
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |
