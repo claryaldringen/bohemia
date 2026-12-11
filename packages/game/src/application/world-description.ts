@@ -3,6 +3,9 @@ import type { CellGist, CellReport, WorldDescription } from '../domain/world';
 import type { CellLandscapeLookup } from './caravans';
 import type { GridCell } from '../domain/village';
 import type { HouseRepository } from './houses';
+import { relationsOf } from './house-relations';
+import type { VassalageRepository } from './vassalages';
+import type { WarRepository } from './wars';
 import type { SettlementRepository } from './settlements';
 import type { VillageRepository } from './villages';
 import type { WorldDirectory } from './world-directory';
@@ -29,6 +32,9 @@ export interface WorldDescriptionDeps {
    * krajina se nikde nedrží (ráz se zapíše do zprávy). Bez něj okolí ráz nenese.
    */
   readonly cellLandscape?: CellLandscapeLookup;
+  /** Vazalství a války pro vztah vsí k rodu (`relationsOf`); bez nich popis vztah neříká. */
+  readonly vassalages?: Pick<VassalageRepository, 'activeOf'>;
+  readonly wars?: Pick<WarRepository, 'activeOf'>;
 }
 
 export type WorldDescriptionResult =
@@ -79,6 +85,10 @@ export async function describeWorldFor(
     home: { x: home.worldCell.x, y: home.worldCell.y },
     today: input.today,
     reports: await deps.reports.ofHouse(house.id),
+    // vztah je dnešní (živá vazalství a války), ne ze staré zprávy
+    ...(deps.vassalages && deps.wars
+      ? { relations: await relationsOf({ vassalages: deps.vassalages, wars: deps.wars }, house.id) }
+      : {}),
   });
   return { ok: true, description };
 }

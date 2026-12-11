@@ -13,6 +13,8 @@ import { caravanMapMilliDays } from './step-caravans';
 import type { HouseRepository } from './houses';
 import { snapshotsOn, type WorldReportRepository } from './world-reports';
 import type { WorldDirectory } from './world-directory';
+import type { HouseRelation } from '../domain/world';
+import { relationsOf, type HouseRelationDeps } from './house-relations';
 
 // Grafická mapa světa jen pro vývojový režim (world-description.md – Rozhodnutí plánu 14; Martin
 // 4. 12. 2026: celý svět graficky vidí jen dev, hráči slovní popis): sídla, karavany a zprávy
@@ -20,7 +22,10 @@ import type { WorldDirectory } from './world-directory';
 
 export const WORLD_MAP_DEV_ONLY = 'Mapa světa je jen pro vývojový režim.';
 
-export interface DevWorldMapDeps {
+/** Vztah sídla k vybranému rodu: vztah rodu, jinak ostatní hráči (`player`) nebo NPC. */
+export type SettlementRelation = HouseRelation | 'player' | 'npc';
+
+export interface DevWorldMapDeps extends HouseRelationDeps {
   caravans: Pick<CaravanRepository, 'maps' | 'active' | 'knownTolls'>;
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   worldReports: WorldReportRepository;
@@ -33,6 +38,8 @@ export interface DevWorldMap {
     readonly houseId: string | null;
     /** Rod NPC (`House.kind`). */
     readonly npc: boolean;
+    /** Vztah k vybranému rodu (`knowledge.houseId`); bez sídla s rodem null. */
+    readonly relation: SettlementRelation | null;
     readonly villages: readonly ReportVillage[];
     readonly lordName: string | null;
     /**
@@ -90,19 +97,28 @@ export async function devWorldMap(
       if ((await deps.houses.byId(id))?.kind === 'npc') npcs.add(id);
     }),
   );
+  const knowledgeHouse = input.houseId ?? (await deps.houses.activeOf(input.playerId))?.id ?? null;
+  const relations =
+    knowledgeHouse === null
+      ? new Map<string, HouseRelation>()
+      : await relationsOf(deps, knowledgeHouse);
   const mapBase = new Map(rows.map((r) => [`${r.cell.x},${r.cell.y}`, caravanMapMilliDays(r)]));
   const settlements = rows.map((row) => {
     const snap = snapshots.get(`${row.cell.x},${row.cell.y}`) ?? null;
+    const houseId = snap?.houseId ?? null;
+    const npc = houseId !== null && npcs.has(houseId);
+    const relation: SettlementRelation | null =
+      houseId === null ? null : (relations.get(houseId) ?? (npc ? 'npc' : 'player'));
     return {
       cell: row.cell,
-      houseId: snap?.houseId ?? null,
-      npc: snap?.houseId != null && npcs.has(snap.houseId),
+      houseId,
+      npc,
+      relation,
       villages: snap?.villages ?? [],
       lordName: snap?.lordName ?? null,
       tollCoins: tolls.get(`${row.cell.x},${row.cell.y}`) ?? 0,
     };
   });
-  const knowledgeHouse = input.houseId ?? (await deps.houses.activeOf(input.playerId))?.id ?? null;
   const knowledge =
     knowledgeHouse === null
       ? null

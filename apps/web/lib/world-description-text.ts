@@ -226,14 +226,22 @@ function repeatedBody(kind: Place, seen: Set<Place>): string | null {
   return null;
 }
 
-/** „leží ves Hrušov, vládne jí Bořivoj“ – sloveso a pán se střídají; stará zpráva nese rok. */
+/** Jak se pán vsi jmenuje podle vztahu k rodu hráče (world-description.md – Vztah k rodu). */
+const LORD_RELATION = { vassal: 'náš vazal ', lord: 'náš pán ', enemy: 'nepřítel ' } as const;
+
+/**
+ * „leží ves Hrušov, vládne jí Bořivoj“ – sloveso a pán se střídají; stará zpráva nese rok. Vztah
+ * k rodu hráče (dnešní, ne ze zprávy) přidá „naše ves“, „náš vazal“, „náš pán“, „nepřítel“.
+ */
 function villageBody(n: Narrator, item: DescriptionItem, also: boolean): string {
   if (item.place.kind !== 'village') return '';
-  const { village, lordName } = item.place;
-  const name = `${village.asleep ? 'opuštěná ves' : 'ves'} ${village.name}`;
+  const { village, lordName, relation } = item.place;
+  const own = relation === 'own' ? 'naše ' : '';
+  const name = `${own}${village.asleep ? 'opuštěná ves' : 'ves'} ${village.name}`;
   let lord = '';
   if (!village.asleep && lordName !== null) {
-    lord = n.villages % 2 === 0 ? `, vládne jí ${lordName}` : `, jejím pánem je ${lordName}`;
+    const who = `${relation === undefined || relation === 'own' ? '' : LORD_RELATION[relation]}${lordName}`;
+    lord = n.villages % 2 === 0 ? `, vládne jí ${who}` : `, jejím pánem je ${who}`;
   }
   const year = item.stale ? ` (tak to bylo roku ${dateOfDayIndex(item.reportDay).year})` : '';
   const verb = VILLAGE_VERBS[n.villages % VILLAGE_VERBS.length]!;

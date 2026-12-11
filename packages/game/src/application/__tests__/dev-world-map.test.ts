@@ -12,6 +12,8 @@ import type { House } from '../houses';
 import type { DirectoryEntry } from '../world-directory';
 import { devWorldMap, WORLD_MAP_DEV_ONLY, type DevWorldMapDeps } from '../dev-world-map';
 import { InMemoryCaravans } from './in-memory-caravans';
+import { InMemoryVassalages } from './in-memory-vassalages';
+import { InMemoryWars } from './in-memory-wars';
 import { InMemoryWorldReports } from './in-memory-world-reports';
 
 // Mapa světa pro vývojový režim (plán 2026-12-04 – Úloha 11).
@@ -22,6 +24,8 @@ const NPC = { id: 'npc1', kind: 'npc', lord: null } as unknown as House;
 
 function setup(): {
   deps: DevWorldMapDeps;
+  vassalages: InMemoryVassalages;
+  wars: InMemoryWars;
   caravans: InMemoryCaravans;
   reports: InMemoryWorldReports;
 } {
@@ -47,6 +51,8 @@ function setup(): {
   const houses = [OWN, NPC];
   const deps: DevWorldMapDeps = {
     caravans,
+    vassalages: new InMemoryVassalages(),
+    wars: new InMemoryWars(),
     worldReports: reports,
     houses: {
       activeOf: async (playerId) => (playerId === 'p1' ? OWN : null),
@@ -72,7 +78,13 @@ function setup(): {
         ),
     },
   };
-  return { deps, caravans, reports };
+  return {
+    deps,
+    caravans,
+    reports,
+    vassalages: deps.vassalages as InMemoryVassalages,
+    wars: deps.wars as InMemoryWars,
+  };
 }
 
 describe('devWorldMap', () => {
@@ -100,6 +112,49 @@ describe('devWorldMap', () => {
     expect(a).toMatchObject({ houseId: 'own', npc: false, tollCoins: 3, lordName: 'Bořivoj' });
     expect(a?.villages).toEqual([{ id: 'v1', name: 'Hrušov', asleep: false }]);
     expect(b).toMatchObject({ houseId: 'npc1', npc: true, tollCoins: 0 });
+  });
+
+  it('sídla nesou vztah k vlastnímu rodu: vlastní, vazal, pán, nepřítel, hráč, NPC', async () => {
+    const { deps, reports, vassalages, wars } = setup();
+    const extra = ['vas', 'lrd', 'foe', 'oth'];
+    extra.forEach((houseId, i) => {
+      reports.settlements.push({
+        cell: { x: 10 + i, y: 0 },
+        houseId,
+        villages: [{ id: `x${i}`, name: `Ves${i}`, asleep: false }],
+      });
+    });
+    (deps.caravans as InMemoryCaravans).rows.push(
+      ...extra.map((_, i) => ({
+        cell: { x: 10 + i, y: 0 },
+        settlementId: `sx${i}`,
+        weatherSeed: null,
+        villages: [],
+      })),
+    );
+    const terms = {} as never;
+    const base = { terms, origin: 'negotiation' as const, sinceAt: new Date(), sinceDay: 1 };
+    await vassalages.create({ lordHouseId: 'own', vassalHouseId: 'vas', ...base });
+    await vassalages.create({ lordHouseId: 'lrd', vassalHouseId: 'own', ...base });
+    await wars.start({
+      houses: ['own', 'foe'],
+      startedAt: new Date(),
+      startedDay: 1,
+      how: 'declared',
+    });
+    const result = await devWorldMap(deps, {
+      devMode: true,
+      playerId: 'p1',
+      worldSeed: SEED,
+      today: 100,
+    });
+    if (!result.ok) throw new Error(result.reason);
+    const byHouse = new Map(result.map.settlements.map((s) => [s.houseId, s.relation]));
+    expect(byHouse.get('own')).toBe('own');
+    expect(byHouse.get('vas')).toBe('vassal');
+    expect(byHouse.get('lrd')).toBe('lord');
+    expect(byHouse.get('foe')).toBe('enemy');
+    expect(byHouse.get('npc1')).toBe('npc');
   });
 
   it('karavany mají políčko bodu', async () => {

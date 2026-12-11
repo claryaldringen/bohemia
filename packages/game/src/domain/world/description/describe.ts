@@ -36,7 +36,13 @@ export type DescriptionHeading =
  * do ní vlévají a končí (`tributaries`); bez jmen věty říkají jen „řeka“.
  */
 export type DescriptionPlace =
-  | { readonly kind: 'village'; readonly village: ReportVillage; readonly lordName: string | null }
+  | {
+      readonly kind: 'village';
+      readonly village: ReportVillage;
+      readonly lordName: string | null;
+      /** Vztah rodu vsi k rodu hráče dnes (`relations` v `describeWorld`); bez vztahu chybí. */
+      readonly relation?: HouseRelation;
+    }
   | {
       readonly kind: 'ford' | 'junction' | 'gate' | 'confluence' | 'border';
       readonly river?: string;
@@ -94,6 +100,12 @@ export interface WorldDescription {
   readonly sections: readonly DescriptionSection[];
 }
 
+/**
+ * Vztah rodu k rodu hráče (world-description.md – Vztah k rodu): vlastní, vazal kdekoli pod ním,
+ * pán kdekoli nad ním, nepřítel ve válce. Neutrální rod vztah nemá.
+ */
+export type HouseRelation = 'own' | 'vassal' | 'lord' | 'enemy';
+
 const SIDES: readonly MapSide[] = ['N', 'E', 'S', 'W'];
 
 const STEP: Readonly<Record<MapSide, readonly [number, number]>> = {
@@ -132,11 +144,18 @@ function placesOf(
   features: CellFeatures,
   cell: GridCell,
   nearHome: boolean,
+  relations: ReadonlyMap<string, HouseRelation>,
 ): DescriptionPlace[] {
   const places: DescriptionPlace[] = [];
   const settlement = report.settlement;
   for (const village of settlement?.villages ?? []) {
-    places.push({ kind: 'village', village, lordName: settlement?.lordName ?? null });
+    const relation = settlement?.houseId == null ? undefined : relations.get(settlement.houseId);
+    places.push({
+      kind: 'village',
+      village,
+      lordName: settlement?.lordName ?? null,
+      ...(relation === undefined ? {} : { relation }),
+    });
   }
   // jméno řeky mapy – brod, soutok i rozcestí, průsmyk a hranice u řeky (world-skeleton.md – Jména řek)
   const river = features.river === null ? {} : { river: features.river.name };
@@ -160,6 +179,8 @@ interface Describer {
   readonly cache: SkeletonCache;
   /** Sloučené zprávy po políčkách (klíč `x,y`) – jen políčka uvnitř hranice světa. */
   readonly reports: ReadonlyMap<string, CellReport>;
+  /** Vztahy rodů k rodu hráče dnes (id rodu → vztah); do popisu jde jen vztah, ne id. */
+  readonly relations: ReadonlyMap<string, HouseRelation>;
 }
 
 /**
@@ -189,7 +210,7 @@ function itemsAt(
   const stale = d.today - report.day > WORLD_DESCRIPTION.staleDays;
   const nearHome = cellDistance(d.home, cell) === 1;
   const bearing = via === 'land' ? { bearing: bearingOf(d.home, cell) } : {};
-  return placesOf(d.worldSeed, report, features, cell, nearHome).map((place) =>
+  return placesOf(d.worldSeed, report, features, cell, nearHome, d.relations).map((place) =>
     Object.freeze({
       place: Object.freeze(place),
       days,
@@ -287,6 +308,8 @@ export function describeWorld(input: {
   home: GridCell;
   today: number;
   reports: readonly CellReport[];
+  /** Vztahy rodů k rodu hráče dnes (`relationsOf`); bez nich popis vztah nezná. */
+  relations?: ReadonlyMap<string, HouseRelation>;
 }): WorldDescription {
   const { worldSeed, home, today } = input;
   const reports = new Map<string, CellReport>();
@@ -294,7 +317,14 @@ export function describeWorld(input: {
   for (const report of mergeCellReports([], input.reports)) {
     if (insideWorld(worldSeed, report.cell)) reports.set(keyOf(report.cell), report);
   }
-  const d: Describer = { worldSeed, home, today, cache: createSkeletonCache(worldSeed), reports };
+  const d: Describer = {
+    worldSeed,
+    home,
+    today,
+    cache: createSkeletonCache(worldSeed),
+    reports,
+    relations: input.relations ?? new Map(),
+  };
   const known = new Set(reports.keys());
   const visited = new Set<string>();
   const trails = worldTrailRoutes(worldSeed, home, known, visited, d.cache);

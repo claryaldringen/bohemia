@@ -2580,7 +2580,9 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
 - `worldDescriptionText(description, world)` – z `WorldDescription` (`describeWorld`, `docs/code/world.md` –
   Popis světa) skládá `WorldTextSection[]` (`heading` „Na sever:“ … „Proti proudu řeky Brodavy:“ /
   „Po proudu řeky Brodavy:“, `text` věty). Čistá funkce bez I/O; rok zastaralé zprávy bere z jejího
-  herního dne (`dateOfDayIndex`), parametr `world` je jen pro volající.
+  herního dne (`dateOfDayIndex`), parametr `world` je jen pro volající. Ves s `relation`
+  (`own` / `vassal` / `lord` / `enemy`) říká „naše ves Hrušov“, „vládne jí náš vazal / náš pán /
+  nepřítel Bořivoj“ (`LORD_RELATION` ve `villageBody`); neutrální beze změny.
 - Jména řek (world-skeleton.md – Jména řek): kde padne „řeka“, stojí jméno v pádu
   (`riverNameForm`, `riverIn`) – „Hned za námi teče Brodava …“, „přechází stezka Lipici brodem“,
   „je brod přes Jasennou“, „se u stezky stékají Brodava a Dubka“, proti proudu „se do Brodavy
@@ -2626,7 +2628,7 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
   (`view.rights.reason === STEWARD_ONLY`). Ves v odříznuté krajině (`worldIsolated` z `app/game/page.tsx` –
   sídlo bez `worldCell`) má záložku zašedlou s důvodem `WORLD_ISOLATED` v popisku.
 - `getWorldDescription({ villageId })` (`app/game/actions/view.ts`) skládá `WorldDescriptionDeps` z
-  `gameDeps()` (`worldReports`, `worldDirectory`, `houses`, `settlements`, `villages`), den z `playerToday` a volá
+  `gameDeps()` (`worldReports`, `worldDirectory`, `houses`, `settlements`, `villages`, `vassalages`, `wars`), den z `playerToday` a volá
   `worldDescriptionForPlayer` (`lib/world-description.ts` – `describeWorldFor` s `actorId` hráče +
   `worldDescriptionText`); cizí ves = `NOT_PLAYER_VILLAGE`, odříznutá = `WORLD_ISOLATED`.
 - `hooks/use-world-description.ts` – popis se načte při každém otevření (stará data se neukazují), jiná ves

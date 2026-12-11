@@ -1064,7 +1064,16 @@ Port `WorldReportRepository` (`application/world-reports.ts`), adaptér `createW
 
 `describeWorldFor(deps, { playerId, villageId, today, actorId? })` (`application/world-description.ts`,
 `WorldDescriptionDeps` – `worldSeed`, `reports`, `worldDirectory`, `houses`, `settlements`,
-`villages`; web je skládá z `gameDeps()`); test `application/__tests__/world-description.test.ts`.
+`villages`, volitelně `vassalages` a `wars` pro vztah; web je skládá z `gameDeps()`); test
+`application/__tests__/world-description.test.ts`.
+
+- **Vztah k rodu** (world-description.md – Vztah k rodu, Martin 11. 12. 2026): `relationsOf(deps,
+houseId)` / `relationOf(deps, houseId, other)` (`application/house-relations.ts`, test
+  `__tests__/house-relations.test.ts`) vrací z živých vazalství a válek **dnes** `HouseRelation`
+  (`own`, `vassal` kdekoli pod rodem ve stromu, `lord` kdekoli nad ním, `enemy`; neutrální nic).
+  Přednost: nepřítel (návrh Clauda), pak vlastní, pán, vazal. `describeWorldFor` ho předá
+  `describeWorld({ relations })`, ves v popisu (`DescriptionPlace` `village`) nese `relation`
+  (id rodu se do popisu nedostane). Bez `vassalages` a `wars` v deps vztah chybí.
 
 - Ves není hráče, hráč nemá rod nebo jedná správce cizí vsi (`actorId` ≠ `playerId`) –
   `{ ok: false, reason: 'not-house' }`; ves bez políčka světa (odříznutá krajina) – `isolated`
@@ -1164,7 +1173,9 @@ bez `devMode` 404; odkaz „Mapa světa“ (`target="_blank"`) je ve Vývojářs
 3 mapy), `?house=<id>` = znalost cizího rodu; nadpis nese rozměr obdélníku masky.
 
 - `application/dev-world-map.ts` – `devWorldMap(deps, { devMode, playerId, houseId?, worldSeed,
-today })`: sídla (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `tollCoins`, jak ho znají
+today })`: sídla (`relation` – vztah k vybranému rodu přes `relationsOf`: `own`, `vassal`, `lord`,
+  `enemy`, jinak `player` / `npc`; bez rodu null; deps nově `vassalages` a `wars`; web barví
+  `RELATIONS` v `WorldMapSvg.tsx` a legendu kreslí `world-map/page.tsx`) (`caravans.maps()` + `snapshotsOn` + `House.kind`; mýto `tollCoins`, jak ho znají
   kupci – `caravans.knownTolls()`, plán 2026-12-05-patrols – Úloha 4), karavany
   (`caravanPointCell` + krok pohybu: `from` = `caravanPreviousCell`, null u brány a u karavany čekající
   u brodu, ta stojí na předchozí mapě; `departMilliDay` = střed pobytu na `from` = (`mapEnterBefore` +

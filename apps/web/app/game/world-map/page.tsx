@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import type { ReactElement } from 'react';
 import { devWorldMap, knownRaidsOf } from '@bohemia/game';
 import { worldSeed } from '@bohemia/server';
-import { WorldMapSvg } from '@/components/world-map/WorldMapSvg';
+import { RELATIONS, WorldMapSvg } from '@/components/world-map/WorldMapSvg';
 import { gameDeps, playerToday } from '@/lib/game';
 import { getSession } from '@/lib/session';
 import { currentWorld } from '@/lib/world';
@@ -58,10 +58,22 @@ export default async function WorldMapPage({ searchParams }: Props): Promise<Rea
       <p className="mb-2 text-sm text-gray-600">
         Reliéf: nížiny zeleně, vrchoviny žlutě až hnědě, hory tmavě, stín od severozápadu. Pás hor
         kolem kotliny šedě, hranice (obrys kotliny) a brány fialově, průlomy řek přes hory modrým
-        kosočtvercem. Řeky modře, stezky hnědě, tok karavan oranžově; sídla červeně (NPC šedě),
-        karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově (kupci);
-        přepadení karavan, o kterých rod ví, ikonou kupců v červeném kruhu. Popisky v title.
+        kosočtvercem. Řeky modře, stezky hnědě, tok karavan oranžově; sídla podle vztahu k rodu
+        (legenda níž), karavany žlutě; znalost rodu zeleně (okolí), modře (vlastní cesta), oranžově
+        (kupci); přepadení karavan, o kterých rod ví, ikonou kupců v červeném kruhu. Popisky v
+        title.
       </p>
+      <ul className="mb-2 flex flex-wrap gap-3 text-sm" data-testid="world-map-legend">
+        {Object.values(RELATIONS).map((r) => (
+          <li key={r.label} className="flex items-center gap-1">
+            <span
+              className="inline-block h-3 w-3 rounded-full border border-gray-900"
+              style={{ backgroundColor: r.fill }}
+            />
+            {r.label}
+          </li>
+        ))}
+      </ul>
       <WorldMapSvg
         drawing={drawing}
         map={result.map}

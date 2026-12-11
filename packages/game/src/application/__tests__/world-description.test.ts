@@ -4,6 +4,10 @@ import type { CellReport } from '../../domain/world';
 import type { DirectoryEntry } from '../world-directory';
 import { describeWorldFor, type WorldDescriptionDeps } from '../world-description';
 import type { Landscape } from '../../domain/landscape';
+import type { DescriptionPath } from '../../domain/world';
+import type { VassalTerms } from '../vassalages';
+import { InMemoryVassalages } from './in-memory-vassalages';
+import { InMemoryWars } from './in-memory-wars';
 import { InMemoryWorldReports } from './in-memory-world-reports';
 
 // Use-case popisu světa a okolí vsí (plán 2026-12-04 – Úloha 5), porty v paměti.
@@ -176,5 +180,59 @@ describe('describeWorldFor', () => {
     const { deps, reports } = setup();
     await describeWorldFor(deps, input);
     expect((await reports.ofHouse('h1')).every((r) => r.gist === undefined)).toBe(true);
+  });
+});
+
+describe('describeWorldFor – vztah k rodu', () => {
+  it('ves cizího rodu nese dnešní vztah (vazal, nepřítel), neutrální žádný', async () => {
+    const { deps, reports } = setup();
+    const vassalages = new InMemoryVassalages();
+    const wars = new InMemoryWars();
+    await vassalages.create({
+      lordHouseId: 'h1',
+      vassalHouseId: 'hv',
+      terms: {} as VassalTerms,
+      origin: 'negotiation',
+      sinceAt: new Date(),
+      sinceDay: 1,
+    });
+    await wars.start({
+      houses: ['h1', 'he'],
+      startedAt: new Date(),
+      startedDay: 1,
+      how: 'declared',
+    });
+    const around = surroundingCells(SEED, [HOME]).filter((c) => c.x !== 0 || c.y !== 0);
+    const houses = ['hv', 'he', 'hn'];
+    await reports.merge(
+      'h1',
+      houses.map((houseId, i) => ({
+        cell: around[i]!,
+        day: TODAY,
+        source: 'travel' as const,
+        settlement: {
+          houseId,
+          lordName: 'Pán',
+          villages: [{ id: `x${i}`, name: `Ves${i}`, asleep: false }],
+        },
+      })),
+    );
+    const withRelations = { ...deps, vassalages, wars } as WorldDescriptionDeps;
+    const result = await describeWorldFor(withRelations, input);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const relations = new Map<string, string | undefined>();
+    const walk = (path: DescriptionPath): void => {
+      for (const item of path.items) {
+        if (item.place.kind === 'village')
+          relations.set(item.place.village.name, item.place.relation);
+      }
+      path.branches.forEach(walk);
+    };
+    result.description.sections.forEach((s) => s.paths.forEach(walk));
+    expect(relations.get('Ves0')).toBe('vassal');
+    expect(relations.get('Ves1')).toBe('enemy');
+    expect(relations.has('Ves2')).toBe(true);
+    expect(relations.get('Ves2')).toBeUndefined();
   });
 });

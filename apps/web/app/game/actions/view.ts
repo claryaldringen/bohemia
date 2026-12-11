@@ -230,6 +230,8 @@ export async function getWorldDescription(
     settlements: game.settlements,
     villages: game.villages,
     cellLandscape: worldLandscapes(game),
+    vassalages: game.vassalages,
+    wars: game.wars,
   };
   return worldDescriptionForPlayer(deps, currentWorld(), {
     playerId: id,

@@ -4,6 +4,7 @@ import {
   type DescriptionItem,
   type DescriptionPath,
   type DescriptionSection,
+  type HouseRelation,
   type WorldDescription,
 } from '@bohemia/game';
 import { describe, expect, it } from 'vitest';
@@ -18,10 +19,16 @@ type Side = 'N' | 'E' | 'S' | 'W';
 function item(place: Place, days: number, extra: Partial<DescriptionItem> = {}): DescriptionItem {
   return { place, days, via: 'trail', source: 'travel', reportDay: TODAY, stale: false, ...extra };
 }
-const ves = (name: string, lord: string | null = 'Bořivoj', asleep = false): Place => ({
+const ves = (
+  name: string,
+  lord: string | null = 'Bořivoj',
+  asleep = false,
+  relation?: HouseRelation,
+): Place => ({
   kind: 'village',
   village: { id: name, name, asleep },
   lordName: lord,
+  ...(relation === undefined ? {} : { relation }),
 });
 const gist = (forest: CellGist['forest'], relief: CellGist['relief']): Place => ({
   kind: 'gist',
@@ -198,6 +205,26 @@ describe('worldDescriptionText – vzorek vsi na stezce s řekou', () => {
 });
 
 describe('worldDescriptionText', () => {
+  it('vztah k rodu: naše ves, náš vazal, náš pán, nepřítel; neutrální beze změny', () => {
+    const t = (relation?: HouseRelation, asleep = false): string =>
+      one(side('N', [path([item(ves('Hrušov', 'Bořivoj', asleep, relation), 1)])]));
+    expect(t('own')).toContain('leží naše ves Hrušov, vládne jí Bořivoj');
+    expect(t('vassal')).toContain('leží ves Hrušov, vládne jí náš vazal Bořivoj');
+    expect(t('lord')).toContain('leží ves Hrušov, vládne jí náš pán Bořivoj');
+    expect(t('enemy')).toContain('leží ves Hrušov, vládne jí nepřítel Bořivoj');
+    expect(t(undefined)).toContain('leží ves Hrušov, vládne jí Bořivoj');
+    expect(t('own', true)).toContain('leží naše opuštěná ves Hrušov');
+  });
+
+  it('vztah u druhé věty o vsi (jejím pánem je)', () => {
+    const text = one(
+      side('N', [
+        path([item(ves('A', 'Bořivoj'), 1), item(ves('B', 'Kojata', false, 'enemy'), 2)]),
+      ]),
+    );
+    expect(text).toContain('jejím pánem je nepřítel Kojata');
+  });
+
   it('ves po stezce a brod za ní – příklad návrhu', () => {
     const result = texts(side('N', [path([item(ves('Hrušov'), 1), item(ford, 1)])]));
     expect(result[0]).toEqual({

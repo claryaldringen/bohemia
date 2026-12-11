@@ -5,6 +5,7 @@ import {
   dateOfDayIndex,
   milliDayAt,
   type DevWorldMap,
+  type SettlementRelation,
   type HeardRaid,
   type WorldClock,
 } from '@bohemia/game';
@@ -55,6 +56,23 @@ const RAID_ICON_PX = 22;
 
 const SOURCE_FILL = { near: '#16a34a', travel: '#2563eb', merchants: '#ea580c' } as const;
 const SOURCE_NAME = { near: 'okolí', travel: 'vlastní cesta', merchants: 'kupci' } as const;
+
+/** Barvy sídel podle vztahu k vybranému rodu (world-description.md – Vztah k rodu) a legenda. */
+export const RELATIONS: Readonly<
+  Record<SettlementRelation, { label: string; fill: string; text: string }>
+> = {
+  own: { label: 'vlastní rod', fill: '#7c3aed', text: '#4c1d95' },
+  vassal: { label: 'vazal', fill: '#0ea5e9', text: '#075985' },
+  lord: { label: 'pán', fill: '#eab308', text: '#854d0e' },
+  enemy: { label: 'nepřítel', fill: '#dc2626', text: '#7f1d1d' },
+  player: { label: 'ostatní hráči', fill: '#f472b6', text: '#9d174d' },
+  npc: { label: 'NPC', fill: '#6b7280', text: '#374151' },
+};
+
+/** Barva sídla bez rodu (bez zprávy) – šedá jako NPC. */
+function relationOf(s: { relation: SettlementRelation | null }): { fill: string; text: string } {
+  return RELATIONS[s.relation ?? 'npc'];
+}
 
 export interface WorldMapView {
   readonly x: number;
@@ -464,14 +482,14 @@ export function WorldMapSvg({
                   cx={s.cell.x}
                   cy={-s.cell.y}
                   r={dot(s.tollCoins > 0 ? 1 : 0.7)}
-                  fill={s.npc ? '#6b7280' : '#dc2626'}
+                  fill={relationOf(s).fill}
                   stroke="#111827"
                   strokeWidth={0.15 * t}
                 >
                   <title>
                     {`(${s.cell.x}, ${s.cell.y}) ${s.villages.map((v) => v.name).join(', ')}` +
                       (s.lordName ? ` – pán ${s.lordName}` : '') +
-                      (s.npc ? ' (NPC)' : '') +
+                      (s.relation === null ? '' : ` – ${RELATIONS[s.relation].label}`) +
                       (s.tollCoins > 0 ? `, mýto ${s.tollCoins}` : '')}
                   </title>
                 </circle>
@@ -484,7 +502,7 @@ export function WorldMapSvg({
                   x={s.cell.x + dot(1) + 3 * u}
                   y={-s.cell.y + 4 * u}
                   fontSize={11 * u}
-                  fill={s.npc ? '#374151' : '#7f1d1d'}
+                  fill={relationOf(s).text}
                   stroke="#f5f5f4"
                   strokeWidth={3 * u}
                   paintOrder="stroke"
