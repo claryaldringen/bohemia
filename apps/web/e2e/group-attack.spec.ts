@@ -7,6 +7,7 @@ import {
   journeyScene,
   placeJourney,
   screenOf,
+  screenOfVisible,
   selectPeople,
   sendSelected,
   villageWithMen,
@@ -112,8 +113,9 @@ async function sendUntilAway(page: Page, to: { x: number; z: number }): Promise<
   await expect
     .poll(
       async () => {
-        const target = await screenOf(page, to.x, to.z);
-        await page.mouse.click(target.x, target.y, { button: 'right' });
+        // cíl mimo záběr – kamera se k němu posune (`screenOfVisible`)
+        const target = await screenOfVisible(page, to).catch(() => null);
+        if (target) await page.mouse.click(target.x, target.y, { button: 'right' });
         return page
           .getByTestId('expedition-home')
           .isVisible({ timeout: 4000 })
