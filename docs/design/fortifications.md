@@ -402,6 +402,24 @@ z [Prolomení](#prolomení) (3. 11.) zůstávají, nové navazují.
   vodou a zasype pruh 4 m až k hradbě – pak jím jdou i žebříky (v pruhu); vypálená brána zapálí
   věž, průlom ohněm vedle brány ne; ohořelý průlom (`burnedDay`) do přestavby.
 
+### Útok na úsek a bránu (Martin 10. 12. 2026)
+
+Útok na úsek hradby z polského plotu, palisády či palisády s ochozem (i na koruně valu) nebo na
+bránu je boj u vsi s cílem jen toho úseku či brány. Martin 10. 12. 2026: „Když dá hráč útok na
+palisádu, tak to znamená jen útok na určitý úsek. A pak to je tak, že nestřelci se snaží palisádu
+různými způsoby (podsekání, zapálení, rozebrání) zničit a střelci jen ostřelují lidi na palisádě“.
+Rozhodnutí plánu: [groups.md](groups.md) – Útok na dřevěné stavby.
+
+- **Nestřelci prolamují díly úseku** nejrychlejším ničícím postupem z tabulky výše (prosekat,
+  vypálit, odkopat; u roštové a komorové podkop – návrh Clauda, otázka 5 v groups.md), nejvýš 4
+  muži na místo, víc mužů víc dílů najednou; s valem a vodním příkopem napřed zasypat. Žebříky
+  a přelézání nic neničí – nepoužijí je. Prolamují dál, i když má opevnění jinde otvor.
+- **Střelci jen ostřelují lidi na hradbě**, neprolamují a dovnitř nejdou; pravidla střelby viz
+  [archery.md](archery.md).
+- **Úsek padne**, až má každý jeho díl průlom; po pádu skupina z boje odejde, stojí a čeká na
+  další rozkaz. Průlomy (vypálené jako ohořelé), vypálená brána i s věží se ve vsi zapíšou jako
+  po boji nájezdu a obyvatelé je přestaví přednostně. Val bez hradby se neprolamuje.
+
 ### Brány
 
 Martin 8. 11. 2026: „**brána se dá prosekat nebo vypálit. Od palisády výše může hráč či NPC

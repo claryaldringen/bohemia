@@ -211,6 +211,10 @@ Každé místo přidá k cílovému štěstí; posvátná místa dohromady nejv�
 - **Opuštěná modla a svatyně chátrají** ([abandonment.md](abandonment.md), Martin 18. 10. 2026):
   ke které za rok nevedla žádná cesta, ta chátrá – modla padne za ≈ 20 let, svatyně za ≈ 30.
   Štěstí dává, dokud stojí; padlá modla leží jako zbytek, ze svatyně zbude zarostlý příkop.
+- **Modla a svatyně ve válce** (Martin 10. 12. 2026: „Podetnout“ – [groups.md](groups.md), Útok na
+  dřevěné stavby, bod 9): útočníci modlu podetnou sekerou (jako prosekat plot – 2 mužohodiny,
+  návrh Clauda), u svatyně jen modlu uprostřed okrsku, příkop zůstane. Padlá modla leží jako
+  zbytek a štěstí, které dávala, zmizí; znesvěcení se nepočítá.
 
 ## Co hráč vidí
 

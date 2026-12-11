@@ -59,6 +59,12 @@ půdy na seno. Dobytek, dosud jen ozdoba, se tím poprvé zapojí do hry.
   nevede žádná cesta, chátrá a za ≈ 10 let se rozpadne a zmizí. Ohrada se zvířaty svého druhu
   opuštěná není.
 
+- **Ohrada ve válce** (návrh Clauda, 10. 12. 2026 – [groups.md](groups.md), Útok na dřevěné
+  stavby, body 6 a 8): útočník ji zapálí, jakmile k přístřešku dojde; shoří celá i s pleteným
+  plotem a následující den zmizí. Voli a koně utečou do vsi a čekají bez ohrady, dokud je nepřijme
+  jiná ohrada (jako voli osadníků); stáda krav, ovcí a koz zůstanou, rozestavěné rozšíření
+  a rádlo zmizí s ohradou. Oheň zvířata nezabije.
+
 ## Ohrady podle druhu (19. 10. 2026)
 
 Martin, 19. 10. 2026: „**Ještě bychom měli pořešit ohrady. Zvířata je potřeba na noc zavírat do

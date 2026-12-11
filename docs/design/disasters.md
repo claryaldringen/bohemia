@@ -319,6 +319,11 @@ Martin, 27. 10. 2026: „Pojďme na požár“.
   každého nového domu.
 - **Lidé neumírají** – smrt přijde jen z hladu po ztrátě zásob.
 
+- **Zapálená ohrada ve válce** (návrh Clauda, 10. 12. 2026 – [groups.md](groups.md), Útok na
+  dřevěné stavby, bod 8): doškový přístřešek zapálí útočník hned (Martin 9. 12. 2026: „Hodinové
+  zapalování došků je píčovina“); ohrada shoří celá a následující den zmizí jako po pádu. Oheň
+  z ní přeskočí na blízká obydlí jako z hořícího domu; lidé ani dobytek ohněm nezahynou.
+
 ### Hašení – řetěz s vědry
 
 Martin, 27. 10. 2026: „Chci, aby všichni dospělí hasili. Ať udělají řetěz s vědry od nejbližší

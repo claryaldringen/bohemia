@@ -547,6 +547,8 @@ Doplnění při 31–35 (8. 12. 2026, návrh Clauda, kde Martin nerozhodl):
   i dvorec jsou obydlí). Ohrady, ploty, palisáda a ostatní dřevěné stavby přijdou zvlášť (požár je
   zatím jen u obydlí); kamenné stavby rozhodly body 55–57 (kostel, kamenný most – Útok na kostel –
   rozhodnutí plánu).
+  Dřevěné stavby (úsek hradby, brána, ohrada, modla, svatyně) – Útok na dřevěné stavby –
+  rozhodnutí plánu.
 - **Došky** – všechna obydlí mají zatím doškovou střechu, i srub a roubený dvorec (Martin 9. 12. 2026:
   „Teď má doškovou střechu. Šindelovou střechu přidáme později“). Původní návrh Clauda (srub
   a dvorec se šindelem, obložení palivem) neplatí.
@@ -721,6 +723,92 @@ otázku 3 (nové číslo pravidla) rozhodl Martin 10. 12. 2026:
    znovu hráč) – zdi stojí, ale kostel neslouží (mše, svíčky, přijímání, pohřby na hřbitůvku),
    dokud hráč nedá postavit novou střechu – za práci a dřevo střechy jako při stavbě kostela; kněz
    zůstává ve vsi.
+
+## Útok na dřevěné stavby – rozhodnutí plánu
+
+Plán [`2026-12-10-wooden-fire.md`](../superpowers/plans/2026-12-10-wooden-fire.md) (10. 12. 2026)
+– jak se řádky 31–32 (Martin 8. 12. 2026: „zaútočit by mělo jít (teoreticky) na každou stavbu“)
+a „Ohrady, ploty, palisáda a ostatní dřevěné stavby přijdou zvlášť“ (Doplnění při 31–35)
+promítnou do hry. Pravidla jsou v [opevnění](fortifications.md) (Přechod hradby – Útok na úsek
+a bránu), v [pohromách](disasters.md) (Požár), v [dobytku](oxen.md) (Ohrada s přístřeškem)
+a ve [štěstí](happiness.md) (Dřevěná modla, Svatyně). Martin 10. 12. 2026 k otázce, zda útočníci
+napřed vyhrají nájezd na ves: „Když dá hráč útok na palisádu, tak to znamená jen útok na určitý
+úsek. A pak to je tak, že nestřelci se snaží palisádu různými způsoby (podsekání, zapálení,
+rozebrání) zničit a střelci jen ostřelují lidi na palisádě“ – z toho plynou body 2–7, otázky
+o slámě, době a rozsahu (2–4) odpadly (platí dnešní tabulka Přechodu hradby). Ostatní jsou volby,
+které Martin nerozhodl (návrh Clauda, 10. 12. 2026):
+
+1. **Na co** – úsek hradby z polského plotu, palisády a palisády s ochozem (i na koruně valu),
+   brána každé hradby, ohrada, modla a svatyně; úsek roštové a komorové hradby podle otázky 5.
+   Úsek valu bez hradby nejde (val se neprolamuje – [Prolomení](fortifications.md#prolomení)):
+   kurzor „Val se prolomit nedá.“. Humno je mlat bez přístřešku – klik na něj zůstává Útokem na
+   ves; plot hřbitova a molo útočník na cizí mapě nevidí – mimo plán. Dvojklik na celé opevnění
+   zůstává Útokem na ves. Obydlí, kostel a most beze změny.
+2. **Boj u vsi s cílem** (Martin 10. 12. 2026) – Útok na stavbu otevře boj u její vsi jako nájezd
+   (v míru první útok začne válku; běží-li už nájezd výpravy na tutéž ves, skupina se přidá se
+   svým cílem). Obránci brání jako v nájezdu (na hradbě, výpad – beze změny). Hloučky skupiny mají
+   v boji cíl; nic neplení, nikoho neodvádějí, dovnitř nejdou.
+3. **Úsek** – díly úseku mezi branami, na který hráč klikl, bez dílu s branou (brána je vlastní
+   cíl); obvod bez brány – všechny díly. Díl už prolomený nebo zbořený se nepočítá; nestojí-li
+   žádný, kurzor „Úsek už je prolomený.“. **Úsek padne**, až má každý jeho díl hotový průlom –
+   dnes průlom 4 m udělá z dílu po boji mezeru (vypálený díl je ohořelý průlom), obyvatelé ho
+   přestaví přednostně.
+4. **Nestřelci ničí** (Martin 10. 12. 2026 – „podsekání, zapálení, rozebrání“) – na každém dílu
+   úseku jedno místo prolomení, nejvýš 4 muži na místo; víc mužů prolamuje víc dílů najednou.
+   Postup místa je nejrychlejší z ničících postupů tabulky Přechodu hradby – prosekat, vypálit
+   (otepi z hustého lesa či hromad klád vsi do 100 m, dál úměrně déle), odkopat (rozebrání:
+   podkopat a vyvrátit kůly), u roštové a komorové podkopat; s valem a vodním příkopem napřed
+   zasypat jako dnes. Žebřík a přelezení nic neničí – nepoužijí je. Volba hráče platí, nabízí-li
+   ji místo. Kdo místo nemá, stojí u úseku a nastoupí za padlého; bojuje jen s tím, kdo na něj
+   nebo na prolamující zaútočí. Prolamují dál, i když má opevnění jinde otvor.
+5. **Brána** – místo vrat: prosekat nebo vypálit podle tabulky (brána plotu a závora valu hned);
+   vypálená brána zapálí věž (beze změny). Brána padne s hotovým průlomem vrat.
+6. **Střelci jen ostřelují lidi na hradbě** (Martin 10. 12. 2026) – neprolamují a dovnitř nejdou;
+   dojdou do dostřelu úseku či brány (60 m od nejbližšího místa cíle, venku) a tam stojí; střílí
+   na obránce na hradbě a na ty, kdo napadnou prolamující – dnešní volba cíle a střelba. Kdy
+   vystřelí a jak se pohnou, přijde s [lukostřelbou](archery.md) (Martin 10. 12. 2026: „o pohybu
+   lukostřelce rozhoduje jeho velitel“); tento návrh pravidla střelby nemění. U ohrady a modly
+   kryjí nosiče ohně stejně.
+7. **Konec** – stavba padla: skupina z boje odejde (jako by ji rozkaz vyvedl), stojí, kde stojí
+   její muži, a čeká na další rozkaz – sama nikam nejde. Boj bez dalších skupin skončí ústupem –
+   ves dostane ztráty a průlomy jako dnes. Dokud cíl stojí, boj nekončí vítězstvím útočníka –
+   utečou-li obránci, muži prolamují dál. Prohrají-li útočníci, nebo skupinu hráč odvolá, jako
+   dnes; rozdělaný průlom se do vsi nepíše (jako dnes – jen hotový).
+8. **Ohrada** (otázka 6) – doškový přístřešek zapálí muž hned, jak k němu dojde (řádek 32;
+   Martin 9. 12. 2026 – bez doby práce): nestřelec do 10 m od přístřešku, živý, nezraněný, který
+   zrovna nebojuje. K ohradě jdou jen pěšky průchodem (brod, most, otevřená či prolomená brána,
+   průlom); hradbu kvůli ní nepřelézají ani neprolamují. Za zavřenou hradbou kurzor „Ohrada je za
+   hradbou.“ (napřed Útok na bránu nebo úsek), za vodou „Ke stavbě se nedá dojít.“; zavře-li se
+   brána v boji, muži stojí před hradbou a útok skončí bez zapálení. Ohrada shoří celá i s pleteným
+   plotem: následující den zmizí jako po pádu, voli a koně čekají bez ohrady (hotová ohrada
+   s místem je přijme), stáda krav, ovcí a koz zůstanou, rozestavěné rozšíření a rádlo zmizí s ní;
+   oheň přeskočí na obydlí jako z hořícího domu (řádek 34). Dobytek odhání jen nájezd (beze změny).
+9. **Modla a svatyně** (otázka 7 – Martin 10. 12. 2026: „Podetnout“) – muži modlu podetnou
+   sekerou, nevypalují: stejná práce jako prosekat plot (2 mužohodiny, nejvýš 4 muži; návrh
+   Clauda); u svatyně jen modla uprostřed okrsku, příkop zůstane. Zmizí jako po pádu (padlá modla
+   leží jako zbytek, ze svatyně zbude příkop), štěstí přestanou dávat; znesvěcení se nepočítá –
+   to je o tom, co zbourá vlastní rod.
+10. **Kronika a upozornění** – „Nepřítel prolomil palisádu.“ / „… polský plot.“ / „… hradbu.“
+    (roštová, komorová), „Nepřítel prolomil bránu.“ / „Nepřítel vypálil bránu.“, „Nepřítel
+    zapálil ohradu.“, „Nepřítel podťal modlu.“ / „… svatyni.“; upozornění vlastníka bez tečky.
+    Přeskok na domy jako dnešní požár. Zápis nájezdu beze změny.
+11. **Kořist a zajatci** – žádná kořist (dřevěné stavby nic nedrží); boj končí ústupem, vzdaní
+    obránci jako dnes při ústupu útočníka.
+12. **Tažení, NPC a správce** – tažení ani NPC velitel cíl stavby nemají; správce dřevěné stavby
+    zvlášť nebrání (jen boj vsi); obrana mostu správcem (řádky 36–38) se na ně nevztahuje.
+
+Otázky 5 a 6 jsou návrh Clauda s doporučením (oznámeno Martinovi 10. 12. 2026; plán s ním počítá,
+dokud Martin neodpoví); 7 rozhodl Martin:
+
+5. **Roštová a komorová hradba – dá se její úsek zničit?** (návrh Clauda) Hoří jen její brána;
+   tabulka pro zeď nabízí jen podkop – 480 mužohodin na místo (se 4 muži 5 dní, komorová
+   7,5 dne), žebřík nic nezničí. Doporučení: ano, podkopem podle tabulky – stejné pravidlo jako
+   u palisády, jen pomalejší; úsek valu bez hradby nejde, humno ne.
+6. **Ohrada s voly – co se stane?** (návrh Clauda) Doporučení: shoří celá i s pleteným plotem; voli
+   a koně utečou do vsi a čekají bez ohrady, dokud je nepřijme jiná ohrada (jako voli osadníků);
+   oheň je nezabije. Ohradu za vodou nebo za zavřenou hradbou zápalnými šípy nezapalují (střelci
+   jen ostřelují lidi) – muži k ní musí dojít, takže hráč napřed dá Útok na bránu nebo úsek.
+7. **Modla a svatyně – jak je muži zničí?** – Martin 10. 12. 2026: „Podetnout“ (bod 9).
 
 ## Zajetí, les a dobytek – rozhodnutí plánu
 
