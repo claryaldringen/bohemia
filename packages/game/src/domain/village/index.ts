@@ -421,6 +421,15 @@ export {
 } from './trade/market-prices';
 export { clearMarket, partyTotals } from './trade/market-clearing';
 export { marketStance } from './trade/market-stance';
+export {
+  groupTradeGoods,
+  groupTradeOffer,
+  quoteGroupTrade,
+  type GroupTradeOffer,
+  type GroupTradeOrder,
+  type GroupTradeQuote,
+  type GroupTradeRefusal,
+} from './trade/group-trade';
 export { roughCount, villageReport } from './trade/village-report';
 // trh ve vsi hostitele (markets.md – Rozhodnutí plánu 2, body 4–7) – příjezd výpravy, tržní den
 // (krok dne volá simulate.ts), výsledek do odchozí schránky a zprávy na pivo

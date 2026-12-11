@@ -187,7 +187,8 @@ kódu. Fáze A dá Útok dnešní výpravě, fáze B převede tažení na skupin
       pána je i můj pán. Vazalství je strom. Takže ano, moje ves poskytne procházejícímu vojsku
       potraviny a píci nad vlastní potřebu vsi“; píci skupiny zatím nepotřebují – bod 5). Ves jiného
       vazala téhož pána (není nade mnou ani pode mnou) nedá nic zdarma, jídlo od ní si skupina smí
-      koupit (Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“ – jak, viz Otázky). Ves
+      koupit (Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“ – jak, viz Obchod skupiny
+      ve vsi, Rozhodnutí plánu). Ves
       dá jen obilí nad pojistku – tutéž, jakou drží při prodeji na trhu a při dávkách (dva roky
       jídla a osiva); ves v hladu nedá nic. Nestačí-li, každý dostane stejný díl toho, co mu chybí.
       Cizí ves nedá nic (jen rabováním – Úloha B4).
@@ -986,6 +987,63 @@ a příslušná částka za nákup se akorát dečte z majetku mého rodu“.
    bod 10), a na vůz skupiny; co se nevejde, koupit nejde (důvod u kurzoru).
 5. **Rozhoduje hráč:** hra sama za skupinu nenakupuje (mince rodu neutrácí bez hráče).
 
+### Rozhodnutí plánu (návrh Clauda)
+
+Martinova slova jsou jen v citátech výše; tohle jsou volby, které nerozhodl, nebo technika.
+Plán: `docs/superpowers/plans/2026-12-11-group-trade.md`.
+
+1. **Příkaz a čas:** Obchod je příkaz `trade` stojící skupině (hloučku bez rozkazu, bez boje, mimo
+   dům a les), který se zapíše jako záměr výpravy a provede v nejbližším taktu – stejná dráha jako
+   ostatní rozkazy, takže sdílí zámek výpravy a výsledek je stejný po jednom i po sedmi taktech.
+   Hráč nečeká na tržní den ani na cestu, ale odpověď nepřijde v téže HTTP odpovědi: výsledek
+   přijde jako upozornění (obchodovala / obchod se nepovedl) a zboží se ve skupině objeví po taktu.
+2. **Co se obchoduje:** zboží, které skupina unese (`carryKg` > 0) kromě lidí, dobytka, koní, vozů,
+   zlata, mincí a sena (skupiny píci nepotřebují). Prodat smí **kořist**, **náklad** (karavana,
+   vůz) i **jídlo na cestu** (`foodKg`): je to rozhodnutí hráče, hra nepřidává mez navíc (Martin 13. 11. 2026 – žádné vlastní meze; rozhodnutí návrhu Clauda 11. 12. 2026, Martin smí vetovat);
+   skupina, která prodá jídlo, pak hladoví – hlad je důsledek volby. Koupit smí cokoli ze
+   seznamu; koupené jídlo jde do jídla lidí.
+3. **Mince bez hotovosti:** částku počítá krok výpravy ze stavu vsí rodu ke konci předchozího dne,
+   napřed domovská ves, pak ostatní podle id; nestačí-li **součet** mincí rodu, obchod se
+   neprovede. Utratila-li ves mince mezitím, ubere se nejvýš, co má; zbytek se nepřičte nikomu
+   a prodávající dostane celou částku (rezervace mincí se nezavádí).
+4. **Mince hostitele:** za zboží skupiny platí ves **ze svých mincí** nejvýš do jejich zásoby
+   (návrh Clauda 11. 12. 2026, Martin smí vetovat – zrcadlo bezhotovostního nákupu; jinak by
+   skupina kořist nikde neprodala a mince za prodej by nikdy nevznikly). Nemá-li na celý prodej,
+   obchod se odmítne („Ves nemá čím zaplatit.“) a hráč vezme méně zboží nebo zboží za zboží.
+   Platí jedna cena dne: prodej skupiny se započítá proti nákupu, nákup nad prodej zaplatí rod,
+   prodej nad nákup zaplatí ves.
+5. **Cena a zaokrouhlení:** cena zboží = cena trhu hostitele × hladina trhu (`coinPriceOf`),
+   stejná pro prodej i nákup. Platí-li rod, rozdíl se zaokrouhlí **nahoru** na celé mince (ve
+   prospěch vsi), platí-li ves, **dolů** (nikdo neprodá pod cenou). Zboží v kg se dělí, kus je
+   celý. Prodej, za který by ves po zaokrouhlení nedala ani minci, a skupina nic nekupuje, se
+   neobchoduje.
+6. **Co ves prodá a koupí:** to, co nabízí a shání na trhu (`marketStance` – nabídka nad vlastní
+   potřebu a pojistku obilí); ves v hladu neprodá obilí. Bez nabídky a poptávky: „Ves nic
+   nenabízí.“. Hráč vidí jen to, co ukazuje trh, zásoby vsi nad to ne.
+7. **S kým:** ves na mapě hloučku, jejíž rod není ve válce s rodem výpravy; ves bez hráče (NPC rod)
+   obchoduje jako ostatní; vlastní ves rodu, vsi pánů a vazalů také – napřed ale doplnění zdarma,
+   Obchod je navíc. Platí-li rod a hostitelem je ves rodu, ves neplatí sama sobě (přesun mincí
+   uvnitř rodu, součet mincí zůstane nula).
+8. **Omezení skupiny:** stojící hlouček bez útoku a bez vstupu do domu či lesa; zajatci, dezertéři
+   a skupiny s NPC velitelem neobchodují; dva hloučky na téže mapě obchodují každý zvlášť. Domovská
+   ves hloučku je ves jeho prvního člena; mince rodu se berou z vsí téhož hráče.
+9. **Nosnost a vozy:** jídlo napřed do jídla lidí (nejvýš jejich volné místo), zbytek a ostatní
+   zboží jako kořist do nosnosti lidí a vozů, kusové a cizí druhy do nákladu; nevejde-li se celý
+   nákup, odmítne se **celý** („Skupina to neunese.“). Prodané se skládá z nosičů v opačném
+   pořadí (poslední naložené první); prodá-li skupina jídlo na cestu, ubude z jídla lidí.
+10. **Kronika a upozornění:** hostitel i domovská ves dostanou zápis do kroniky (prodané a koupené,
+    mince, protistrana; hostitel nedostane jméno hráče, jen ves a rod); domovské vsi, které jen
+    zaplatily, jednu větu „Rod platil za obchod skupiny … mincí.“. Hráč dostane upozornění
+    s přehledem, nebo větu důvodu odmítnutí.
+11. **Rozhodnutí hráče:** hra za skupinu nikdy nenakupuje a nic nenabízí; správce skupiny
+    neovládá. Obchod nespotřebuje herní čas skupiny – po něm stojí a čeká na rozkaz.
+12. **Mince z kořisti:** mince nesené z přepadené karavany jsou kořist, ne mince rodu – obchod je
+    nepoužije jako platbu ani nepřičte (domů jdou s kořistí jako dosud). Skupina „nemá mince“
+    ani po loupeži (Martin 11. 12. 2026: „skupinka sebou žádné mince mít nemusí“).
+
+Otevřené otázky nejsou – obě (jídlo na cestu, mince hostitele) jsou rozhodnuté v bodech 2 a 4
+(návrh Clauda 11. 12. 2026, Martin smí vetovat).
+
 ## Body k rozhodnutí
 
 | #   | Bod                    | Návrh Clauda                                                                                                                                                                                    | Dnes v rozporu                                                              |
@@ -1004,6 +1062,9 @@ a příslušná částka za nákup se akorát dečte z majetku mého rodu“.
 | 12  | Víc vsí a vazalové     | Skupina je z jedné vsi; hráč smí vést víc skupin z víc vsí naráz; svolaní vazalové pošlou své skupiny a vede je hráč                                                                            | Tažení skládá víc vsí a vazaly přes shromaždiště                            |
 | 13  | NPC                    | NPC velitel dává rozkazy téže skupině (útoky NPC dál fungují)                                                                                                                                   | NPC velitel je uvnitř tažení                                                |
 | 14  | Rozsah                 | Cesty bez chůze (karavany, trh, zásilky, robota, stěhování, zajatec) zůstávají výpočtem dnů (Martin 5. 12.); evakuace a posel zůstávají volbou v panelu obránce                                 | –                                                                           |
+
+Obchod skupiny ve vsi (11. 12. 2026): rozhodnutí plánu jsou v sekci „Obchod skupiny ve vsi“ výše
+(Rozhodnutí plánu, body 1–12).
 
 ## Postup (návrh Clauda)
 

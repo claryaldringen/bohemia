@@ -2037,3 +2037,17 @@ Počasí kraje mění hodnotu zboží od 1. 11. – [village-disasters.md](villa
     webem – worker nic nečte navíc; kola workeru přes dva dny obnovy – snímek jen v nich) a úklid
     (`nearby.test.ts` – nový snímek smaže použité starší než mez, bez nového nic; adaptér DB
     `inbox-repository.db.test.ts`).
+
+- **Obchod skupiny – ceny** ([groups.md](../design/groups.md) – Obchod skupiny ve vsi;
+  `trade/group-trade.ts`): čisté funkce bez skupiny a bez schránky. `groupTradeGoods()` – zboží,
+  které skupina unese (`carryKg` > 0 v pořadí `TRADE_GOODS`, bez lidí, dobytka, koní, vozů, zlata,
+  mincí a sena); `groupTradeOffer(host, day)` – `prices` (`coinPriceOf` z trhu hostitele, bez
+  trhu výchozí cena a hladina 1), `sells` (`marketStance.offer`), `buys` (`marketStance.wants`)
+  a `coins` hostitele; `quoteGroupTrade(host, day, { give, wants }, carried)` – rozdíl v mincích
+  jedné ceny dne: platí-li rod, `payCoins` nahoru na celé mince, platí-li ves, `receiveCoins`
+  dolů a nejvýš do jejích mincí. Odmítnutí `GroupTradeRefusal`: `bad-order` (cizí zboží, záporné,
+  necelé kusy, prázdná objednávka, totéž zboží na obou stranách, víc než skupina nese, prodej pod
+  minci bez nákupu), `nothing-offered`, `not-sold`, `not-bought`, `host-no-coins`. Skupina smí
+  prodat i jídlo na cestu (`carried` je to, co předá volající). Znovu používá `marketStance`,
+  `coinPriceOf` a zaokrouhlení mincovní fáze (`market-coins.ts`), stav vsi nemění; tržní den
+  a zápočty beze změny. Testy `trade/__tests__/group-trade.test.ts`, `group-trade-empty.test.ts`.
