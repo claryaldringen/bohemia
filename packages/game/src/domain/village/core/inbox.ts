@@ -97,6 +97,7 @@ import type {
   AttackedStructureRef,
   ThreatSignal,
   TollPlace,
+  TradeGoods,
   VillageNearby,
   VillageState,
 } from '../types';
@@ -534,6 +535,17 @@ export type VillageEventBody =
    */
   | { kind: 'journey-food'; journeyId: string; kg: number; spare?: true }
   /**
+   * Obchod skupiny výpravy `journeyId` s touto vsí (groups.md – Obchod skupiny ve vsi; plán
+   * 2026-12-11-group-trade – Úlohy 3 a 4; zapisuje krok výpravy s `ref` `journey:<id>:<takt>:<n>`):
+   * ves dostane `give` (co skupina dala), odevzdá nejvýš, co má, z `take` (co skupina dostala)
+   * a `coins` mincí – kladné přibudou, záporné ubudou nejvýš na 0.
+   */
+  | { kind: 'group-trade'; journeyId: string; give: TradeGoods; take: TradeGoods; coins: number }
+  /** Ves rodu skupiny zaplatila `coins` mincí za obchod skupiny (ubudou nejvýš na 0; Úloha 4). */
+  | { kind: 'group-trade-paid'; journeyId: string; coins: number }
+  /** Domovská ves skupiny dostala `coins` mincí za zboží, které skupina prodala (Úloha 4). */
+  | { kind: 'group-trade-earned'; journeyId: string; coins: number }
+  /**
    * Stopy přepadení karavany na mapě vsi (news.md – Přepadení karavany, bod 2; Martin 8. 12. 2026;
    * zapisuje svět karavan `stepCaravans` s `ref` `raid:<klíč>:<ves>` na den přepadení): zpráva
    * a místo boje na mapě (m). Ves si stopy poznamená (`VillageState.raidTraces`) a zprávu se dozví,
@@ -885,6 +897,11 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       if (body.kg > 0) {
         takeGrain(state, body.spare ? Math.min(body.kg, grainForTravelKg(state, day)) : body.kg);
       } else state.storesKg += -body.kg;
+      return [];
+    case 'group-trade':
+    case 'group-trade-paid':
+    case 'group-trade-earned':
+      // účinky na zásoby a mince doplní Úloha 4 plánu 2026-12-11-group-trade
       return [];
     case 'caravan-turned':
       return caravanTurned(state, day, body.coins, body.at);

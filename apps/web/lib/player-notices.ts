@@ -60,6 +60,8 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'campaign-disbanded':
     case 'foreign-army':
     case 'party-attacked':
+    case 'group-traded':
+    case 'group-trade-refused':
     case 'army-warned':
     case 'refuge-arrived':
     case 'refuge-caught':
@@ -278,6 +280,11 @@ function textOf(n: PlayerNotice): string {
     }
     // skupina jiného rodu napadla lidi hráče (groups.md – bod 9) – jméno hlavy rodu útočníka jako
     // u opovědi války (text návrh Clauda)
+    // obchod skupiny ve vsi (plán 2026-12-11-group-trade) – texty s věcmi doplní Úloha 7
+    case 'group-traded':
+      return 'Skupina obchodovala ve vsi.';
+    case 'group-trade-refused':
+      return 'Skupina neobchodovala – obchod se nepovedl.';
     case 'party-attacked':
       return `${otherName(n.payload)} napadl naše lidi!`;
     case 'foreign-army':

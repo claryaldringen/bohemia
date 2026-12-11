@@ -1838,6 +1838,50 @@ dne narození dospělý), nosnost `WAR.carryKg.man`, dezerce `WAR.hungerDesertPe
   plná a poloprázdná sýpka, pád `create`), `step-journeys-food.test.ts` (worker – ves pána s živou
   dohodou, ukončená dohoda).
 
+## Obchod skupiny ve vsi (plán 2026-12-11-group-trade – Úloha 3 – `domain/war/journey-trade.ts`, `journey-trade-load.ts`)
+
+Pravidla: groups.md – Obchod skupiny ve vsi (body 1–5) a Rozhodnutí plánu 1–12; ceny a nabídku dává
+`quoteGroupTrade` (`village-trade.md` – Obchod skupiny – ceny). Jídlo zdarma po cestě (`refillOnRoad`)
+zůstává beze změny, Obchod je nabídka navíc.
+
+- **Příkaz** – `JourneyCommand` `{ kind: 'trade'; people?; hostId; give; wants; maxCoins }`
+  (`give` – co skupina dává, `wants` – co chce dostat, `maxCoins` – nejvíc mincí rodu, které hráč
+  viděl v ceně). `applyCommand` (`journey-parties.ts`) ho předá `tradeAtVillage(s, command,
+chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší takt jako ostatní rozkazy,
+  takže sdílí zámek výpravy a vcelku = po kouscích.
+- **Kdo obchoduje** – stojící hlouček (`goal` null, ne uvnitř budovy ani na cestě dovnitř, skupina
+  `out` bez `attack`, `engaged`, `joining`, lovu, práce s koňmi, `deserter`, `serviceOver`,
+  `messenger`); zajatce a dezertéry `chosenMembers` vynechá, skupina s NPC velitelem (`npcLedRefusal`
+  s druhem `trade`) neobchoduje. Vybraných lidí se ujmou všechny stojící hloučky na mapě prvního z nich
+  (společná nosnost). Domovská ves je ves prvního člověka (`memberHomeId`). Nikdo nestojí – `busy`.
+- **Ves a válka** – hostitel je `landscapeOf(cell).villageIds[0]` a musí být `command.hostId`
+  (`no-host`); rod z `alarmOf` (null – `MissingData`), v `enemyHouses` je `war`. Stav hostitele
+  `villageAt(hostId, s.day)` (zaniklá ves – `no-host`, ještě bez dne – `MissingData`).
+- **Ověření a mince** – `quoteGroupTrade(host, s.day, { give, wants }, carriedForTrade)`; jeho důvody
+  (`bad-order`, `nothing-offered`, `not-sold`, `not-bought`, `host-no-coins`) jdou do upozornění, dál
+  `price` (`payCoins` > `maxCoins`), `no-room` (`purchaseFits`) a `no-coins`. Platí-li rod (`payCoins`),
+  čerpá se z mincí vsí rodu (`CampaignWorld.houseVillagesOf(homeId)` – `null` čeká, chybí-li metoda,
+  rod zná jen domovskou ves): napřed domovská ves, pak ostatní podle id, nejvýš `floor(coins)`
+  každá. Hostitel, je-li vsí rodu, sám sobě neplatí (jeho díl se z `group-trade-paid` vynechá a z mincí
+  `group-trade` odečte). Platí-li ves (`receiveCoins`), dostane je domovská ves (`group-trade-earned`);
+  je-li hostitelem, mince jen zůstanou (0).
+- **Události** (`day` = `s.day + 1`, `ref` `journey:<id>:<takt>:<n>`; účinky na ves doplní Úloha 4):
+  hostiteli `group-trade` `{ give, take, coins }`, vsím rodu `group-trade-paid` `{ coins }`, domovské
+  vsi `group-trade-earned` `{ coins }`; hráči upozornění `group-traded` (`journeyId`, `hostId`, `give`,
+  `wants`, `payCoins`, `receiveCoins`) nebo `group-trade-refused` (`journeyId`, `hostId`, `reason`).
+  Odmítnutí nic nezmění.
+- **Nosnost** (`journey-trade-load.ts`) – `carriedForTrade(s, groups)`: kořist (`lootFood` v podílu,
+  který nesou hloučky – `lootKg` lidí a vozů děleno součtem skladby), náklad stáda (`JourneyHerd.goods`,
+  jen zboží z `groupTradeGoods`, bez mincí a zlata) a jídlo na cestu (`foodKg` jako obilí).
+  `roomForPurchase` = volné místo lidí (`roomOf`) a vozů (`CARTS.loadKg` bez jídla a kořisti) minus
+  hmotnost zboží v `JourneyHerd.goods` (do `lootKg` se nezapisuje, jinak by ho hladoví snědli).
+  `purchaseFits(s, groups, bought, sold)` – prodané uvolní tolik, kolik váží; zboží mimo kořist smí
+  založit náklad jen hlouček, kterému stádo patří. `loadPurchase`: obilí napřed do `foodKg` lidí, zbytek
+  obilí, jídlo, víno a vosk jako kořist (`loadGoods`), ostatní zboží do `JourneyHerd.goods`; nic napůl.
+  `unloadGoods`: kořist (skladba a nosiči od vozů a posledního člověka), pak náklad, obilí naposled
+  z `foodKg` (poslední člověk první).
+- **Beze změny** – skupina bez příkazu `trade` se chová jako dřív; nová pole stavu žádná.
+
 ## Vozy s jídlem (plán 2026-12-06-groups – Úloha B2 – `domain/war/journey-carts.ts`)
 
 Pravidla: groups.md – body 4, 10, 26 a Rozhodnutí plánu 16 (Vozy). Čísla `CARTS.loadKg` (nosnost),

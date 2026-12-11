@@ -1338,6 +1338,20 @@ export type JourneyCommand =
   | { kind: 'hunt'; start: HuntStart; home?: CampaignVillage }
   | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[]; home?: CampaignVillage }
   | { kind: 'patrol'; people?: number[]; settings: PatrolSettings | null; bySteward?: true }
+  /**
+   * Obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi; plán 2026-12-11-group-trade – Úloha 3):
+   * stojící hlouček obchoduje s vsí `hostId` na své mapě – `give` je to, co skupina dává, `wants`
+   * to, co chce dostat, `maxCoins` nejvíc mincí rodu, které hráč viděl v ceně (cena se změnila nad
+   * to – odmítnuto). Provede ho krok výpravy (`tradeAtVillage`).
+   */
+  | {
+      kind: 'trade';
+      people?: number[];
+      hostId: string;
+      give: TradeGoods;
+      wants: TradeGoods;
+      maxCoins: number;
+    }
   | {
       kind: 'army-losses';
       party: number;

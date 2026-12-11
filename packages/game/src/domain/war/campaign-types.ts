@@ -738,6 +738,12 @@ export interface CampaignWorld {
    */
   foodHouses?: ReadonlySet<string>;
   /**
+   * Vsi rodu, kterému patří ves `villageId` (včetně ní), podle id – z nich se platí obchod skupiny
+   * mincemi rodu (groups.md – Obchod skupiny ve vsi, bod 3; plán 2026-12-11-group-trade – Úloha 3).
+   * `null` = svět je ještě nenačetl (takt čeká – `MissingData`); chybí-li metoda, rod zná jen tuto ves.
+   */
+  houseVillagesOf?(villageId: string): readonly string[] | null;
+  /**
    * Mřížky pochodu napříč voláními (worker) – jen zrychlení; bez ní se mřížka staví jednou na
    * volání.
    */
@@ -763,7 +769,14 @@ export type CampaignNoticeKind =
    * payload `{ villageId, houseId, name? }` (domovská ves napadené skupiny, rod útočníka a jméno jeho
    * hlavy – jméno doplní worker, `stepJourneys`).
    */
-  | 'party-attacked';
+  | 'party-attacked'
+  /**
+   * Obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi; plán 2026-12-11-group-trade – Úloha 3):
+   * hráči skupiny, payload `{ journeyId, hostId, give, wants, payCoins, receiveCoins }` (provedeno),
+   * resp. `{ journeyId, hostId, reason }` (odmítnuto – `reason` je důvod pro hráče).
+   */
+  | 'group-traded'
+  | 'group-trade-refused';
 
 /** Upozornění pro hráče z taktu tažení nebo výjezdu. */
 export interface CampaignNotice {

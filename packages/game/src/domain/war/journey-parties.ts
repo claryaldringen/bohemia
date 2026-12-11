@@ -48,6 +48,7 @@ import { inFight } from './orders';
 import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol-types';
 import { addLootArms, applyQuivers } from './journey-quiver';
 import { WAR } from './rules-war';
+import { tradeAtVillage } from './journey-trade';
 import { edgeCrossing } from './world-route';
 
 // Skupiny výpravy (expeditions.md – Výběr a skupina, Rozkazy; plán 2026-11-14 – Rozhodnutí 2 a 3):
@@ -122,6 +123,9 @@ export function applyCommand(
       break;
     case 'patrol':
       setPatrol(s, command);
+      break;
+    case 'trade':
+      tradeAtVillage(s, command, chosenMembers(s, command.people), ctx, out);
       break;
     case 'army-losses':
       armyLosses(s, command, out);
