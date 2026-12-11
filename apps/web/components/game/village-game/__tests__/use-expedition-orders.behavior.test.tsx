@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExpeditionView, MarchGrid } from '@bohemia/game';
 import type { ScenePerson } from '@/lib/person-view';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
+import { parseExpeditionInput } from '@/lib/expedition-input';
 import { FORBIDDEN_CURSOR } from '@/lib/scene/march-cursor';
 import type { OrderMode } from '@/lib/scene/scene-pointer';
 import type { JourneyHit } from '@/lib/scene/scene-war';
@@ -21,6 +22,7 @@ import {
   ENTER_CURSOR,
   FOREST_CURSOR,
   HOME_CURSOR,
+  inputOf,
   useExpeditionOrders,
   type ExpeditionOrders,
   type LordAway,
@@ -911,5 +913,21 @@ describe('useExpeditionOrders – kostel (plán 2026-12-10-church-attack – Úl
     await act(async () => latest!.exitChurch(9, { x: 1, y: 1 }));
     await flush();
     expect(commandExpedition).not.toHaveBeenCalled();
+  });
+
+  it('Obchod skupiny jde na server celý (hostId, Dáš, Dostaneš, maxCoins)', () => {
+    const command = {
+      kind: 'trade' as const,
+      hostId: 'v2',
+      give: {},
+      wants: { grain: 30 },
+      maxCoins: 3,
+    };
+    const parsed = parseExpeditionInput({
+      villageId: '8c1f0a52-5f6e-4a46-8f4b-0b5a6a3c9d11',
+      people: [5],
+      command: inputOf(command),
+    });
+    expect(parsed?.command).toEqual(command);
   });
 });

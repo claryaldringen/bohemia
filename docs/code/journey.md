@@ -1906,7 +1906,7 @@ chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší
 
 - **`PartyView.trade`** – ves, kde smí skupina obchodovat: `{ home, villageId, name, houseId, carried, room }`
   (`PartyTradeView`; `home` = domovská ves výpravy, kam se web ptá na náhled; `carried` = `carriedForTrade`, `room` = `roomForPurchase` – web z nich pozná, co lze prodat a
-  kolik se vejde). Chybí, když skupina nestojí (v pohybu, v budově či lese, s rozkazem, v boji – `standingForTrade`),
+  kolik se vejde). Chybí, když skupina nestojí (v pohybu, v budově či lese, s rozkazem, v boji – `standingForTrade`; hlouček, který došel na cíl, stojí i s ponechaným `goal`, když má `arrived`),
   nestojí na mapě vsi nebo pohled nedostal porty obchodu (`JourneyReadDeps.trade?: TradeSpotDeps`; bez nich je
   pohled beze změny). `PartyView.tradeWhy: 'at-war'` – skupina u vsi stojí, ale rod vsi je ve válce s rodem výpravy
   (tooltip tlačítka Obchod); jiné důvody (nestojí, boj) se neukazují – tlačítko se neukáže.

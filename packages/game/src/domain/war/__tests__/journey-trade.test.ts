@@ -167,6 +167,16 @@ describe('obchod skupiny – příkaz trade v kroku výpravy', () => {
     expect(foodOf(step.state)).toBeCloseTo(foodOf(start), 9);
   });
 
+  it('hlouček dorazil na cíl a cíl mu zůstal (arrived) – obchoduje', () => {
+    const s = atBrod();
+    Object.assign(s.groups[0]!, {
+      goal: { cell: { ...s.groups[0]!.cell }, pos: { ...s.groups[0]!.pos } },
+      arrived: true,
+    });
+    const step = run(s, worldOf());
+    expect(noticesOf(step, 'group-traded')).toHaveLength(1);
+  });
+
   it('ves ve válce s rodem výpravy – odmítnuto', () => {
     const step = run(atBrod(), worldOf({ enemies: ['h2'] }));
     expect(noticesOf(step, 'group-trade-refused')[0]!.payload).toMatchObject({ reason: 'war' });
@@ -175,7 +185,11 @@ describe('obchod skupiny – příkaz trade v kroku výpravy', () => {
   it.each([
     [
       'hlouček jde',
-      (s: JourneyState) => void (s.groups[0]!.goal = { kind: 'pos', pos: { x: 1, z: 1 } } as never),
+      (s: JourneyState) =>
+        void Object.assign(s.groups[0]!, {
+          goal: { cell: { ...s.groups[0]!.cell }, pos: { x: 1, z: 1 } },
+          arrived: false,
+        }),
     ],
     [
       'skupina bojuje',

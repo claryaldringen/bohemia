@@ -23,9 +23,13 @@ import type { JourneyCommand, JourneyGroup, JourneyMember, JourneyState } from '
 export type GroupTradeReason =
   GroupTradeRefusal | 'busy' | 'npc-led' | 'no-host' | 'war' | 'price' | 'no-coins' | 'no-room';
 
-/** Stojí hlouček a smí obchodovat (bez cíle, vstupu do budovy, útoku a práce s koňmi)? */
+/**
+ * Stojí hlouček a smí obchodovat (dorazil na cíl – `arrived`, i když mu cíl `goal` zůstal –, bez
+ * vstupu do budovy, útoku a práce s koňmi)?
+ */
 export function standingForTrade(s: JourneyState, g: JourneyGroup): boolean {
-  if (g.goal !== null || g.inside !== undefined || g.entering !== undefined) return false;
+  if ((g.goal !== null && !g.arrived) || g.inside !== undefined || g.entering !== undefined)
+    return false;
   const party = s.parties.find((p) => p.id === g.party);
   if (!party || party.phase !== 'out') return false;
   return (
