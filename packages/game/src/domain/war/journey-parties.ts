@@ -310,9 +310,14 @@ function attackPeople(
     if (t.personId !== undefined)
       chooseFoe(s, busy, { journeyId: t.journeyId, personId: t.personId });
     rest = chosen.filter((m) => !busy.includes(m));
-  } else if (t.kind === 'bridge' || t.kind === 'building' || t.kind === 'church') {
-    // most (bridges.md – Zničení ve válce), stavba (groups.md – 31–35) a kostel (55–56): všichni
-    // vybraní jdou
+  } else if (
+    t.kind === 'bridge' ||
+    t.kind === 'building' ||
+    t.kind === 'church' ||
+    t.kind === 'structure'
+  ) {
+    // most (bridges.md – Zničení ve válce), stavba (groups.md – 31–35), kostel (55–56) a dřevěná
+    // stavba (plán 2026-12-10-wooden-fire): všichni vybraní jdou
   } else if (t.kind === 'caravan') {
     // lidé, jejichž skupina už karavanu přepadla, z boje neodejdou (Úloha B14)
     const raid = (s.caravanRaids ?? []).find((r) => r.key === t.key && r.battle !== undefined);
@@ -515,6 +520,8 @@ function foeId(s: JourneyState, fight: JourneyFight, journeyId: string, personId
 export function leaveFights(s: JourneyState, party: JourneyParty): void {
   // nájezd na ves (Úloha B4): skupina ho přestane vést – její bojovníky z boje vyvede krok nájezdu
   for (const raid of s.raids ?? []) raid.parties = raid.parties.filter((id) => id !== party.id);
+  // cíl hloučků v boji (Útok na dřevěnou stavbu) skupinou odchází
+  for (const g of s.groups) if (g.party === party.id) delete g.objective;
   const caravans = (s.caravanRaids ?? []).flatMap((r) => (r.battle ? [r] : []));
   if (s.fights === undefined && caravans.length === 0) return;
   const groups = new Set(s.groups.filter((g) => g.party === party.id).map((g) => g.id));

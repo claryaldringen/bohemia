@@ -50,7 +50,8 @@ export function groupApproaching(s: JourneyState, villageId: string): boolean {
     (p) =>
       (p.attack?.kind === 'village' ||
         p.attack?.kind === 'building' ||
-        p.attack?.kind === 'church') &&
+        p.attack?.kind === 'church' ||
+        p.attack?.kind === 'structure') &&
       p.attack.villageId === villageId,
   );
   return attack || (s.raids ?? []).some((r) => r.target.villageId === villageId);

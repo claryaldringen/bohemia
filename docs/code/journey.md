@@ -2483,8 +2483,34 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
   `shutInWalls`, brány jsou při útoku zavřené; napřed Útok na úsek nebo bránu), „Ke stavbě se nedá
   dojít.“ (za vodou bez brodu). Roštová a komorová hradba se zničit dá (podkopem – návrh Clauda,
   Otázka 5), žádný důvod pro ni není.
-- Krok výpravy (nájezd, dojití na místo, předání cíle boji) – Úloha 5; testy `structure-spots.test.ts`
-  (`domain/war/__tests__`), `expedition-structure.test.ts` (`application/__tests__`).
+- Testy cíle a příkazu: `structure-spots.test.ts` (`domain/war/__tests__`), `expedition-structure.test.ts`
+  (`application/__tests__`).
+
+**Krok výpravy** (Úloha 5; `domain/war/journey-structure.ts`, test `journey-structure.test.ts`):
+
+- **Přiblížení** – `fightTick` volá pro skupinu s cílem `structure` mimo boj `approachStructure`:
+  ves zmizela z mapy nebo stavba nestojí (`objectiveOf` vrátí null) – `endAttack` a hloučky bez cíle.
+  Jinak každý živý hlouček dostane `CampaignGroup.objective` (`objectiveOf`: úsek `wall` se stojícími
+  díly `sectionSegments`, brána `gate`, ohrada `light` na místě přístřešku; modla a svatyně zatím
+  null – Úloha 10) a skupina jede nájezd na ves stavby jako u domu (`approachVillage` nad
+  `villageTargetOf`): dojde k `pos`, boj otevře `openRaidAt` (válku začne první útok), běží-li už nájezd
+  výpravy na tutéž ves, přidá se `joinRaid`. `raidHostOf` předává hloučky (tytéž objekty), `battleGroups`
+  (`raid.ts`) z nich bere `objective` do `BattleGroup` při otevření i při přijetí nových mužů.
+- **Konec** – `raidStep` volá po `raidTick` vedle `fireInBattle` také `structureInBattle`: každá skupina
+  nájezdu se `StructureTarget` vsi nájezdu, jejíž `BattleGroup` má splněný cíl (`objectiveDone` –
+  úsek má každý díl prolomený, brána vrata, ohrada `lit`), pošle vsi `structure-destroyed` na následující
+  den (`burned` – ohrada vždy, úsek a brána podle průlomu hořením) a u ohrady zapíše
+  `JourneyState.structureFires` (okamžitá viditelnost – Úloha 6). Skupina odejde z boje (`leaveFights`,
+  její muži `fled`, stojí, kde stojí), `attack` zmizí, `stopRest`. Nezbyla-li v nájezdu žádná skupina,
+  boj skončí ústupem (`leaveBattle` – i když by v témže taktu vyhráli útočníci) a `reportRaid` pošle
+  jako dnes `raid-result` a `fortification-breach`; kořist ani odvádění nejsou. Zanikla-li stavba jinak
+  (`structureStands` už není `ok`), skupina odejde bez události. Druhá skupina s Útokem na ves v témže
+  boji pokračuje.
+- **Úklid cíle** – `leaveFights` a `finishRaid` smažou `objective` hloučků skupiny, aby další nájezd
+  bez cíle nezdědil starý.
+- **Ostatní větvení podle `attack.kind`** – `threatContext` (`journey-alarm.ts`) a `groupApproaching`
+  (`refuge-return.ts`) berou ves stavby jako napadenou; `attackPeople` (`journey-parties.ts`) pošle
+  všechny vybrané; `finishRaid` cíl stavby po boji nenechá (jako ves, ne jako dům).
 
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 
@@ -3108,8 +3134,7 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   a dveřmi nekreslí. Vypřažený vůz cizí výprava neodvede (`unyoked` v `strayOutside`); vlastní lidé
   ho po výstupu z lesa zapřáhnou (`claimStandingCarts` smaže `unyoked`). Po výstupu z lesa (`leave`,
   `leaveWhenSent`) `unloadOnExit` zjistí, kdo nese nad 25 kg (`WAR.carryKg.man`), a nakládání zpět
-  na vlastní vůz u dveří (`cartDoor`) jde po cestách jako vynášení, jen opačně (návrh Clauda
-  11. 12. 2026): vůz dostane `haul` s `load` (`goal` = klíč cíle hloučku při začátku) a `nextTick`
+  na vlastní vůz u dveří (`cartDoor`) jde po cestách jako vynášení, jen opačně (návrh Clauda 11. 12. 2026): vůz dostane `haul` s `load` (`goal` = klíč cíle hloučku při začátku) a `nextTick`
   (`tripTicks`, chůze tam i zpět), `loadStep` (před `moveGroups`) každou cestu naloží každému nezraněnému
   nejvýš 25 kg z toho, co nese nad nosnost (do `CARTS.loadKg`, kořist napřed). Dokud se nakládá, hlouček
   stojí venku u dveří (`loadingAtDoor` – `moveGroups` ho nepohne, `arrivedTick` null). Skončí, když

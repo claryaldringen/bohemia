@@ -117,7 +117,8 @@ function threatContext(s: JourneyState, ctx: TickContext): TickContext {
       t?.kind === 'village' ||
       t?.kind === 'bridge' ||
       t?.kind === 'building' ||
-      t?.kind === 'church'
+      t?.kind === 'church' ||
+      t?.kind === 'structure'
     ) {
       attacked.add(t.villageId);
     }

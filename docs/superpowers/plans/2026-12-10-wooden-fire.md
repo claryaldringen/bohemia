@@ -283,9 +283,11 @@ export function structureInBattle(
 ): void;
 ```
 
-- [ ] **Step 1: Testy** – `Útok na úsek otevře boj u vsi` (válka prvním útokem jednou, hloučky mají v boji cíl); `úsek padne → skupina odejde z boje a stojí, útok skončí; boj bez skupin skončí ústupem; ves dostane fortification-breach (díly, burned) a structure-destroyed jednou`; `druhá skupina s Útokem na ves v témže boji pokračuje`; `ohrada – lit → structureFires a structure-destroyed s burned`; `stavba zanikla dřív (díl prolomila jiná výprava, ohradu zbořili, ves zanikla) – útok skončí bez události`; `vcelku = po kouscích 1 / 7 / 40`; `starší bod a boj bez objective, Útok na dům, kostel a most beze změny`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (`approachStructure` podle `approachBuilding` bez fáze `raided`; `structureInBattle` podle `fireInBattle`) → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Útok skupiny na dřevěnou stavbu – Krok), commit `feat(game): útok na dřevěnou stavbu – boj s cílem a konec`.
+- [x] **Step 1: Testy** – `Útok na úsek otevře boj u vsi` (válka prvním útokem jednou, hloučky mají v boji cíl); `úsek padne → skupina odejde z boje a stojí, útok skončí; boj bez skupin skončí ústupem; ves dostane fortification-breach (díly, burned) a structure-destroyed jednou`; `druhá skupina s Útokem na ves v témže boji pokračuje`; `ohrada – lit → structureFires a structure-destroyed s burned`; `stavba zanikla dřív (díl prolomila jiná výprava, ohradu zbořili, ves zanikla) – útok skončí bez události`; `vcelku = po kouscích 1 / 7 / 40`; `starší bod a boj bez objective, Útok na dům, kostel a most beze změny`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (`approachStructure` podle `approachBuilding` bez fáze `raided`; `structureInBattle` podle `fireInBattle`) → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Útok skupiny na dřevěnou stavbu – Krok), commit `feat(game): útok na dřevěnou stavbu – boj s cílem a konec`.
+
+**Hotovo – odchylky:** (11. 12. 2026) Cíl hloučků nastavuje `approachStructure` (ne `raidHostOf`, který nezná stav vsi): hloučky skupiny nesou `objective` od přiblížení, `leaveFights` a `finishRaid` ho mažou (`battleGroups` ho dál kopíruje do boje). Modla a svatyně: `objectiveOf` vrací null (cíl přijde s Úlohou 10), útok na ně zatím hned skončí bez události. Ohrada: skupina jde na `StructureTarget.pos` (přístřešek – Úloha 4) a boj se otevře až tam, takže muž zapálí v prvním taktu boje, aniž by ves bojem procházel (sporné – viz zpráva). Zbylá místa větvení podle `attack.kind` ošetřena: `threatContext` (`journey-alarm.ts`), `groupApproaching` (`refuge-return.ts`), `attackPeople` (`journey-parties.ts`), `villageTargetOf`; `finishRaid` cíl stavby po boji nenechá. Žádný starý test se nezměnil.
 
 ---
 

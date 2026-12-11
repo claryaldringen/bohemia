@@ -587,6 +587,21 @@ export interface JourneyBurn {
 }
 
 /**
+ * Dřevěná stavba, která chytla od útoku výpravy (ohrada, modla – `journey-structure.ts`; plán
+ * 2026-12-10-wooden-fire – Úloha 5): ves dostane `structure-destroyed` na následující den po `litDay`,
+ * pohled do té doby ukazuje stavbu hořící (okamžitá viditelnost – Úloha 6). Úsek a bránu zapisuje
+ * jen průlom (`fortification-breach`), tady nejsou.
+ */
+export interface JourneyStructureFire {
+  villageId: string;
+  ref: AttackedStructureRef;
+  /** Den výpravy, kdy stavba chytla (ves dostane `structure-destroyed` následující den). */
+  litDay: number;
+  /** Kde stavba stojí – pohled a scéna do konce dne po zapálení. */
+  at: { cell: GridCell; pos: Pos };
+}
+
+/**
  * Cíl Útoku – kostel `churchId` vsi `villageId` (rod `houseId`) na mapě `cell` (groups.md – řádky
  * 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 1–3; `journey-church.ts`): skupina napřed
  * jede nájezd na ves kostela, pak u dveří `pos` odnese svíčky a víno a zapálí šindelovou střechu
@@ -1093,6 +1108,8 @@ export interface JourneyState {
   bridgeCuts?: JourneyBridgeCut[];
   /** Zapálené stavby (`journey-burn.ts`; groups.md – 31–35). Chybí – žádná. */
   burns?: JourneyBurn[];
+  /** Ohrady a modly zapálené útokem (`journey-structure.ts`; plán 2026-12-10-wooden-fire). Chybí – žádné. */
+  structureFires?: JourneyStructureFire[];
   /** Vypleněné a zapálené kostely (`journey-church.ts`; groups.md – 55–56). Chybí – žádný. */
   churches?: JourneyChurch[];
   /**

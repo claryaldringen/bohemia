@@ -4,6 +4,7 @@ import type { RaidLoot, VillageState } from '../village/types';
 import { deriveSeed } from '../landscape/random';
 import { commandFighter, type BattleState } from './battle';
 import { fireInBattle } from './battle-fire';
+import { structureInBattle } from './journey-structure';
 import type { CampaignLoot, CampaignMember, CampaignVillage } from './campaign-types';
 import { MissingData, villageEvent, type TickContext, type TickOut } from './campaign-tick';
 import { fightStrength } from './fight-strength';
@@ -21,6 +22,7 @@ import type {
   ChurchTarget,
   JourneyState,
   LootFood,
+  StructureTarget,
   VillageTarget,
 } from './journey-types';
 import { giveCaptives, seizeTaken, type TakenPerson } from './journey-captives';
@@ -247,7 +249,10 @@ export function openRaidAt(
  * jména). Útok na kostel totéž – místo jsou dveře kostela (`ChurchTarget.pos`; plán
  * 2026-12-10-church-attack – Rozhodnutí plánu 1).
  */
-export function villageTargetOf(t: BuildingTarget | ChurchTarget, name?: string): VillageTarget {
+export function villageTargetOf(
+  t: BuildingTarget | ChurchTarget | StructureTarget,
+  name?: string,
+): VillageTarget {
   return {
     kind: 'village',
     villageId: t.villageId,
@@ -321,6 +326,8 @@ export function raidStep(
       raidTick(host, tick, ctx, out, hooks);
       // dům za hradbou zapalují střelci už v boji (plán 2026-12-09-house-plunder – Úloha 8)
       fireInBattle(s, raid, host, ctx, out);
+      // dřevěná stavba, jejíž cíl padl, skupinu z boje vyvede (plán 2026-12-10-wooden-fire – Úloha 5)
+      structureInBattle(s, raid, host, ctx, out);
     }
   }
   if (host.battle?.outcome === 'ongoing' || (host.battle && raid.raidDays === undefined)) {
@@ -611,6 +618,7 @@ function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
   const routed = raid.battle?.outcome === 'defenders';
   const won = raid.battle?.outcome === 'attackers';
   for (const p of s.parties.filter((x) => raid.parties.includes(x.id))) {
+    for (const g of s.groups) if (g.party === p.id) delete g.objective;
     if (routed) turnHome(s, p);
     else {
       if (won && (p.attack?.kind === 'building' || p.attack?.kind === 'church')) {

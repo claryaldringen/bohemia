@@ -19,6 +19,7 @@ import { homeVillage, riderHorse } from './journey-horses';
 import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey-parties';
 import { approachBridge } from './journey-bridge';
 import { approachBuilding } from './journey-burn';
+import { approachStructure } from './journey-structure';
 import { approachChurch } from './journey-church';
 import { outsidePresences } from './journey-inside';
 import { approachCaravan, caravanRaidStep, inCaravanRaid } from './journey-caravan';
@@ -100,6 +101,8 @@ export function fightTick(s: JourneyState, tick: number, ctx: TickContext, out: 
     else if (p.attack.kind === 'building') approachBuilding(s, p, tick, ctx, out);
     // cíl kostel (groups.md – 55–56): nájezd na jeho ves, kořist a zapálení (`journey-church.ts`)
     else if (p.attack.kind === 'church') approachChurch(s, p, tick, ctx, out);
+    // cíl dřevěná stavba (plán 2026-12-10-wooden-fire): nájezd na její ves s cílem hloučků (`journey-structure.ts`)
+    else if (p.attack.kind === 'structure') approachStructure(s, p, tick, ctx, out);
     else approach(s, p, tick, ctx, out);
   }
   let losses = false;
