@@ -2851,6 +2851,7 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
 - **Proč** (groups.md – bod 27; Martin 6. 12. 2026: „Posel je vždy skutečný člověk se zprávou“, „A musí
   být vidět ve scéně“) – dotaz na kováře (`smith-ask`), dotaz na partnera (`kin-ask`) a ohlášení
   hotové zakázky (`order-ready`) nese člověk vsi po mapách; zpráva přijde, až dojde.
+  Totéž nese i svolání vazalů napadeného (`callVassals` – docs/code/war.md – Druh útoku při doručení boje).
 - **Stav** – `JourneyParty.messenger` (`JourneyMessenger`): cílová ves `to` (`CampaignVillage` – dvorec
   na její mapě), zpráva `mail` (`JourneyMail` = událost schránky bez dne), `caught` (napadený),
   zprávy vsi `tidings` (news.md – Pravidla 2; doručí je `messengerTidings` se zprávou – news.md

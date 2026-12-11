@@ -148,6 +148,12 @@ async function main(): Promise<void> {
     },
   };
 
+  // doručení konce boje: válka útokem, slib míru a posli vazalům napadeného (svolání jako správce)
+  const fightDelivery = (): ReturnType<typeof fightDeliveryDeps> => ({
+    ...fightDeliveryDeps(gameDeps),
+    help: stewards.summons,
+  });
+
   // účinky přijatých jednání po pádu webu (audit A2): závislosti skládá `acceptanceDeps` stejně
   // jako přijetí ve webu; schránku, která vyčerpala pokusy, zapíše do logu
   const acceptances = { ...acceptanceDeps(gameDeps), log: (message: string) => log.warn(message) };
@@ -382,7 +388,7 @@ async function main(): Promise<void> {
     // útok a boj skupin: rody ve válce, záměry z boje cizím výpravám a válka prvním útokem
     // (docs/code/journey.md – Útok a boj skupin)
     wars: gameDeps.wars,
-    fightDelivery: fightDeliveryDeps(gameDeps),
+    fightDelivery: fightDelivery(),
     // svolání, které donesl posel, se otevře vazalovi (docs/code/war.md – Svolání)
     summons: stewards.summons,
     // přepadení karavany kupců – karavany na mapách skupin (docs/code/journey.md – Přepadení karavany)
@@ -425,10 +431,7 @@ async function main(): Promise<void> {
       campaignDeps.cells.reserve(cellsInNeed(campaignDeps.memory, journeyDeps.memory));
       const world = currentWorld();
       // konec boje s hlídkou: ztráty výpravě a válka útokem (docs/code/war.md – Vojsko proti hlídce)
-      return stepCampaigns(
-        { ...campaignDeps, world, patrolFight: fightDeliveryDeps(gameDeps) },
-        input,
-      );
+      return stepCampaigns({ ...campaignDeps, world, patrolFight: fightDelivery() }, input);
     },
     journeys: (input) => stepJourneys({ ...journeyDeps, world: currentWorld() }, input),
     now: () => Date.now(),

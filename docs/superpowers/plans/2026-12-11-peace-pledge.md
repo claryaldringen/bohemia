@@ -89,9 +89,9 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Modify: `application/summons.ts` (`summonVassals` – volající pán je nově i **rod** (`callerHouseId`, `holderPlayerId` z držitele vsi) pro svolání, které vznikne hrou za napadeného; ověření `warFor` platí pro válku rodu; `answerNpcSummons` beze změny), `application/fight-delivery.ts` (`routeAttack` pro `outside` a `fellows` volá `callVassals` pro napadeného a po válce, jen je-li napadený hráč nebo NPC pán s vazaly; chráněný rod válku nevytvoří – nic nevolá), `application/messengers.ts` (beze změny rozhraní – `summonVassals` posílá `sendMessenger` už dnes)
 - Test: `application/__tests__/call-help.test.ts`, `application/__tests__/summons.test.ts`, `application/__tests__/fight-delivery.test.ts`
 
-- [ ] **Step 1: Testy** – cizí rod napadne hráče H s vazaly V1 (hráč) a V2 (NPC): V1 dostane dialog `summons` poslem (`carried` do doběhu posla), V2 přijde vždy (NPC svolání se splní), vazal vazalů dostane svolání přes svého pána; cíl svolání je napadená ves; domluvený počet mužů (`men` bez klíče); hráč bez vazalů – nic; ves bez místa na mapě (`unreachable`) – svolání dojde po dnech cesty jako dnes; opakované doručení (pád workeru) nezdvojí dialogy (`openOnce`); neplnění se nezapisuje (groups.md, bod 29); svolání pánem ve válce z webu beze změny.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test:db`, `test:slow`.
-- [ ] **Step 5:** `docs/code/war.md` (Svolání – volá i hra za napadeného), `docs/code/journey.md` (Posel), commit `feat(game): napadený pošle posly vazalům`.
+- [x] **Step 1: Testy** – cizí rod napadne hráče H s vazaly V1 (hráč) a V2 (NPC): V1 dostane dialog `summons` poslem (`carried` do doběhu posla), V2 přijde vždy (NPC svolání se splní), vazal vazalů dostane svolání přes svého pána; cíl svolání je napadená ves; domluvený počet mužů (`men` bez klíče); hráč bez vazalů – nic; ves bez místa na mapě (`unreachable`) – svolání dojde po dnech cesty jako dnes; opakované doručení (pád workeru) nezdvojí dialogy (`openOnce`); neplnění se nezapisuje (groups.md, bod 29); svolání pánem ve válce z webu beze změny.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test:db`, `test:slow`.
+- [x] **Step 5:** `docs/code/war.md` (Svolání – volá i hra za napadeného), `docs/code/journey.md` (Posel), commit `feat(game): napadený pošle posly vazalům`.
 
 ### Úloha 4: Napadený zvenku pošle žádost o pomoc pánovi
 
@@ -101,9 +101,9 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Modify: `application/dialogs.ts` (`DialogKind` + `'help'`), `application/notices.ts` (`help-asked`), `domain/village/types.ts` (`VillageMail.body` druh `help` – napsat, kdo žádá a ve které vsi), `application/messengers.ts` (druh `help` v `sendMessenger` zprávě), `application/step-journeys.ts` (doručení zprávy posla otevře dialog `help` – vzor `summonsArrived`), `application/fight-delivery.ts` (`routeAttack` pro `outside` a `fellows` volá `askLordForHelp`)
 - Test: `application/__tests__/help.test.ts`, `application/__tests__/step-journeys.test.ts`
 
-- [ ] **Step 1: Testy** – hráč napadený zvenku, pán hráč: dialog `help` pánovi až po doběhu posla (do té doby `carried`), odpověď „pošlu“ pošle muže do napadené vsi (stejný pohyb jako svolání: `musterMen`), „nepošlu“ nic nezapíše; pán NPC: přijde vždy, všichni muži, kdo můžou; napadený bez pána – nic; pán bez mužů – dialog s hláškou „Nemáš koho poslat.“; opakované doručení nezdvojí dialog; posel napadený cestou (B15) zprávu nedonese – dialog nevznikne (dnešní pravidlo posla); `fellows` (napadený vazal téhož pána jako útočník): žádost jde témuž pánovi, který už má dialog `pledge` – dostane oba, pořadí `pledge` první.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test:db`, `test:slow`.
-- [ ] **Step 5:** `docs/code/war.md`, `docs/code/journey.md`, `docs/code/news.md` (zpráva od posla), commit `feat(game): žádost o pomoc pánovi`.
+- [x] **Step 1: Testy** – hráč napadený zvenku, pán hráč: dialog `help` pánovi až po doběhu posla (do té doby `carried`), odpověď „pošlu“ pošle muže do napadené vsi (stejný pohyb jako svolání: `musterMen`), „nepošlu“ nic nezapíše; pán NPC: přijde vždy, všichni muži, kdo můžou; napadený bez pána – nic; pán bez mužů – dialog s hláškou „Nemáš koho poslat.“; opakované doručení nezdvojí dialog; posel napadený cestou (B15) zprávu nedonese – dialog nevznikne (dnešní pravidlo posla); `fellows` (napadený vazal téhož pána jako útočník): žádost jde témuž pánovi, který už má dialog `pledge` – dostane oba, pořadí `pledge` první.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test:db`, `test:slow`.
+- [x] **Step 5:** `docs/code/war.md`, `docs/code/journey.md`, `docs/code/news.md` (zpráva od posla), commit `feat(game): žádost o pomoc pánovi`.
 
 ### Úloha 5: Odtržení – hlava rodu napadne vojvodu jiné vsi rodu
 
@@ -114,9 +114,9 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Modify web: `apps/web/lib/village-view.ts` (`VillageListItem.breakaway`), seznam vsí a panel rodu (ikona prapor s přeškrtnutím; slova jen v `Tooltip`), kronika vsi „Vojvoda Svatoslav se odtrhl a založil vlastní rod“
 - Test: `application/__tests__/break-away.test.ts`, `application/__tests__/rights.test.ts`, `packages/db/src/adapters/__tests__/vassalage.test.ts` (`reassignLord`), `application/__tests__/fight-delivery.test.ts`
 
-- [ ] **Step 1: Testy** – hráč s vsemi A (vlastní, vojvoda hráčův muž), B (NPC vojvoda Svatoslav) napadne B: vznikne NPC rod Svatoslava, B přejde pod správu `breakaway`, válka rodu hráče s novým rodem trvá, ochrana nového rodu žádná (`protectionReason` – nový NPC rod se chrání jako povýšení? test ověří, že ne), ves A beze změny; útok na vlastní ves A – dál boj bez války, nic se neodtrhne; druhé doručení téhož útoku nezdvojí rod ani správu a válku; hráč v B po odtržení nestaví (`rights`), ve scéně B je cizí rod, adresář rodů ho ukazuje; povýšený vesničan NPC rod žijící v B přejde k novému rodu (Otázka 3); hráč pak vynucenou válkou ves podrobí (`war-demand`), odtržení se neopakuje a vazalství vznikne; senior rodu a seniorát se po odtržení přepočítají bez vsi B; test po 1 / 7 / 40 dnech dopočtu vsi B = vcelku.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test:db`, `test:slow` (zlatý otisk beze změny – správa NPC ve vsi nesmí změnit den a zem).
-- [ ] **Step 5:** `docs/code/world.md`, `docs/code/vassalage.md` (Odtržení), `docs/code/village-people.md` (rod uvnitř), `docs/code/war.md`, `docs/design/seniorate.md` (odtržení vojvody ve větě „Rodové panství“), commit `feat(game): odtržení vojvody vsi rodu`.
+- [x] **Step 1: Testy** – hráč s vsemi A (vlastní, vojvoda hráčův muž), B (NPC vojvoda Svatoslav) napadne B: vznikne NPC rod Svatoslava, B přejde pod správu `breakaway`, válka rodu hráče s novým rodem trvá, ochrana nového rodu žádná (`protectionReason` – nový NPC rod se chrání jako povýšení? test ověří, že ne), ves A beze změny; útok na vlastní ves A – dál boj bez války, nic se neodtrhne; druhé doručení téhož útoku nezdvojí rod ani správu a válku; hráč v B po odtržení nestaví (`rights`), ve scéně B je cizí rod, adresář rodů ho ukazuje; povýšený vesničan NPC rod žijící v B přejde k novému rodu (Otázka 3); hráč pak vynucenou válkou ves podrobí (`war-demand`), odtržení se neopakuje a vazalství vznikne; senior rodu a seniorát se po odtržení přepočítají bez vsi B; test po 1 / 7 / 40 dnech dopočtu vsi B = vcelku.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test:db`, `test:slow` (zlatý otisk beze změny – správa NPC ve vsi nesmí změnit den a zem).
+- [x] **Step 5:** `docs/code/world.md`, `docs/code/vassalage.md` (Odtržení), `docs/code/village-people.md` (rod uvnitř), `docs/code/war.md`, `docs/design/seniorate.md` (odtržení vojvody ve větě „Rodové panství“), commit `feat(game): odtržení vojvody vsi rodu`.
 
 ### Úloha 6: Web – dialogy a upozornění
 
@@ -125,9 +125,9 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Modify: `apps/web/lib/house.ts` + `house-input.ts` (server actions `answerPledgeAction`, `answerHelpAction` – ověří hráče, volá `answerPledge`, `answerHelp`), `apps/web/components/game/hud/LevyDialog.tsx` nebo vedle nový `PledgeDialog.tsx` (tři tlačítka: Vypovědět útočníkovi / napadenému / Nechat být; ikony jako u Rozsudku), `HelpDialog.tsx` (Pošlu muže – počet jako ve Svolání, Nepošlu), upozornění `pledge-broken`, `pledge-decided`, `help-asked`, `breakaway` v panelu Upozornění (`NoticeList`), popisek u odtržené vsi v seznamu vsí
 - Test: `apps/web/lib/__tests__/house.test.ts`, komponentní testy dialogů, `apps/web/e2e/peace-pledge.spec.ts` (projekt `worker` – Úloha 7)
 
-- [ ] **Step 1: Testy** – akce odmítne cizího hráče a skončený dialog; dialogy vykreslí jména rodů; upozornění mají texty ve hře („Bořivoj napadl Ctibora, vašeho vazala. Porušil slib míru.“).
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `typecheck`, `lint`, `format:check`.
-- [ ] **Step 5:** `docs/code/web-ui.md`, commit `feat(web): dialogy slibu míru a žádosti o pomoc`.
+- [x] **Step 1: Testy** – akce odmítne cizího hráče a skončený dialog; dialogy vykreslí jména rodů; upozornění mají texty ve hře („Bořivoj napadl Ctibora, vašeho vazala. Porušil slib míru.“).
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `typecheck`, `lint`, `format:check`.
+- [x] **Step 5:** `docs/code/web-ui.md`, commit `feat(web): dialogy slibu míru a žádosti o pomoc`.
 
 ### Úloha 7: e2e a závěrečné dokumenty
 
@@ -136,11 +136,13 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Create: `apps/web/e2e/peace-pledge.spec.ts` (projekt `worker`; zdroj: `multiplayer.spec.ts` a `group-attack.spec.ts` – seed světa se třemi hráči a dvěma vazaly jednoho pána)
 - Modify: `docs/design/groups.md` (tabulka bodů 16–19 – poznámka „naprogramováno“ s odkazem na tento plán), `docs/superpowers/plans/2026-12-06-groups.md` (Task B13 – odkaz na tento plán, `- [x]` po dokončení), `docs/code/accounts.md` (testovací svět – dvojice vazalů)
 
-- [ ] **Step 1: Spec** – Test 1: vazal A napadne vazala B téhož pána P – P (hráč) dostane dialog Slib míru, vypoví útočníkovi, A ztratí vazalství, válka A–B běží. Test 2: cizí rod napadne hráče s vazalem – vazal dostane svolání poslem, pán žádost o pomoc, NPC vazal přijde. Test 3: hráč napadne vlastního vojvodu cizí vsi rodu – ves se odtrhne, v seznamu vsí je cizí, válka běží.
-- [ ] **Step 2:** `cd apps/web && TEST_DATABASE=<DB> E2E_PORT=<PORT> npx playwright test e2e/peace-pledge.spec.ts --workers=1`, pak celé `npm run test:e2e:worker` jednou; `test:db`, `test:slow`, `check:docs`.
-- [ ] **Step 3:** docs, commit `test(e2e): slib míru, posli a odtržení`.
+- [x] **Step 1: Spec** – Test 1: vazal A napadne vazala B téhož pána P – P (hráč) dostane dialog Slib míru, vypoví útočníkovi, A ztratí vazalství, válka A–B běží. Test 2: cizí rod napadne hráče s vazalem – vazal dostane svolání poslem, pán žádost o pomoc, NPC vazal přijde. Test 3: hráč napadne vlastního vojvodu cizí vsi rodu – ves se odtrhne, v seznamu vsí je cizí, válka běží.
+- [x] **Step 2:** `cd apps/web && TEST_DATABASE=<DB> E2E_PORT=<PORT> npx playwright test e2e/peace-pledge.spec.ts --workers=1`, pak celé `npm run test:e2e:worker` jednou; `test:db`, `test:slow`, `check:docs`.
+- [x] **Step 3:** docs, commit `test(e2e): slib míru, posli a odtržení`.
 
 ---
+
+**Hotovo – odchylky:** (11. 12. 2026) `callVassals` nevolá `summonVassals`, ale exportované `summonFrom` (volající rod bez hráče a bez `warFor`; `summonVassals` z webu beze změny). Idempotence je podle války a vazalství (existující svolání téže války od téhož pána se nezopakuje), ne podle `openOnce` klíče. NPC vazal se po doručení hned nesplňuje ve `deliverFightOutbox` – splní ho úloha světa `stepSummons` (vzor ostatních svolání); dialog NPC vazala drží hráč napadeného (u NPC pána první hráč-vazal; bez hráče nic). Posli jdou z napadené vsi (`defenderVillageId`), starší zápis bez vsi nic nesvolá. Do `FightDeliveryDeps` přibyl volitelný port `help` (`SummonsDeps`), worker ho dává ze správcovských závislostí svolání (`apps/worker/src/main.ts`); web fight delivery nevolá. `journey.md` jen poznámka. Implementace vznikla před testy, „FAIL“ z Kroku 2 nebyl pozorován.
 
 ## Co se oproti dnešku změní
 

@@ -3,6 +3,8 @@ import { attackCaseOf } from './attack-case';
 import { startWarByAttack, type WarDeps } from './declare-war';
 import { pledgeBroken, type PledgeDeps } from './pledge';
 import type { JourneyRepository } from './journeys';
+import { callVassals } from './call-help';
+import type { SummonsDeps } from './summons';
 import { deliverAdoptions, type UnitAdoptionDeps } from './unit-adoption';
 
 // Doručení konce boje ze schránky bodu – společné pro tažení u hlídky (patrols.md – Vojsko proti
@@ -21,6 +23,11 @@ export interface FightDeliveryDeps {
    * dialogu a opovědi NPC vazalů (dnešní chování).
    */
   pledge?: PledgeDeps;
+  /**
+   * Posli vazalům napadeného (`callVassals`, plán 2026-12-11-peace-pledge – Úloha 3); chybí –
+   * vazalé se nesvolají (dnešní chování).
+   */
+  help?: SummonsDeps;
 }
 
 /**
@@ -32,7 +39,8 @@ export interface FightDeliveryDeps {
  *   se nezapíše znovu – raněný by dostal rány dvakrát a propuštěná skupina by byla zase v boji.
  *   Skončená výprava nic.
  * - **útok** (`attacks`) – druh útoku (`attackCaseOf`); `startWarByAttack` rodem útočníka
- *   `attackerHouseId` v den boje (`outside`, `fellows`; u `fellows` k tomu slib míru – `pledgeBroken`); běží-li válka, jen střet (opakované
+ *   `attackerHouseId` v den boje (`outside`, `fellows`; k tomu napadený pošle posly vazalům –
+ *   `callVassals`; u `fellows` slib míru – `pledgeBroken`); běží-li válka, jen střet (opakované
  *   doručení tak válku nezdvojí). Boj uvnitř rodu (`own`, `inside` – groups.md, bod 15) válku
  *   nezačne – prozatímně, `inside` nahradí odtržení (plán 2026-12-11-peace-pledge, Úloha 5). Chráněný
  *   nebo zaniklý rod – válka nevznikne, boj už proběhl (rozkaz ochranu ověřil).
@@ -64,6 +72,15 @@ export async function deliverFightOutbox(
       now: new Date(nowMs),
       today: attack.day,
     });
+    // napadený zvenku (i vazal vazala téhož pána) pošle posly vlastním vazalům do napadené vsi
+    if (war.ok && deps.help && attack.defenderVillageId !== undefined) {
+      await callVassals(deps.help, {
+        defenderId: attack.defenderHouseId,
+        villageId: attack.defenderVillageId,
+        warId: war.warId,
+        today: attack.day,
+      });
+    }
     if (kind === 'fellows' && commonLordId !== null && deps.pledge && war.ok) {
       await pledgeBroken(deps.pledge, {
         attackerId: attackerHouseId,

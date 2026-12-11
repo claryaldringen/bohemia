@@ -2917,3 +2917,12 @@ téhož pána – `startWarByAttack` jako dřív.
 Vazal téhož pána navíc spouští **slib míru** (`pledgeBroken`, docs/code/vassalage.md – Slib míru):
 pán hráč dostane dialog a váhá bez lhůty, NPC pán vypoví útočníkovi, NPC vazalové téhož pána
 útočníkovi opovědí válku (`wars.start` `declared`).
+Napadený zvenku (`outside` i `fellows`) k tomu **pošle posly vazalům** (`callVassals`,
+`application/call-help.ts`, plán 2026-12-11-peace-pledge – Úloha 3): hra za napadený rod svolá jeho
+vazaly (`summonFrom` – export `summons.ts`) do napadené vsi (`defenderVillageId`; zápis bez vsi nic),
+posli jdou z ní, počet mužů domluvený z dohody, dny služby jako při svolání pánem; hráč-vazal dostane
+dialog `summons`, NPC vazal přijde vždy (úloha světa `stepSummons` → `answerNpcSummons`), vazal vazalů
+svolání obešle sám. Jednou za válku a vazalství (opakované doručení ani další útok téže války svolání
+nezdvojí); válka, která nevznikla (chráněný rod), nesvolá nikoho. Port `FightDeliveryDeps.help`
+(`SummonsDeps`; worker ho dává ze správcovských závislostí svolání). Svolání pánem z webu
+(`summonVassals`) beze změny.

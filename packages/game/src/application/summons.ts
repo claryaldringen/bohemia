@@ -190,7 +190,7 @@ async function warFor(
 }
 
 /** Strany války svolání a dialog pána, na jehož svolání vazal svolává své vazaly. */
-interface SummonsWar {
+export interface SummonsWar {
   warHouses: [string, string];
   forDialog: Dialog | null;
 }
@@ -271,7 +271,7 @@ export async function summonVassals(
 export type SummonsMen = number | 'max';
 
 /** Svolání vazalů rodu `lord` – hráče (`summonVassals`) i NPC rodu (`relayNpcSummons`). */
-interface SummonsCall {
+export interface SummonsCall {
   lord: House;
   /** Hráč, který drží dialog NPC vazala (NPC rod hráče nemá) – svolávající nebo jeho svolání. */
   holderPlayerId: string;
@@ -286,7 +286,7 @@ interface SummonsCall {
   today: number;
 }
 
-async function summonFrom(deps: SummonsDeps, call: SummonsCall): Promise<SummonResult> {
+export async function summonFrom(deps: SummonsDeps, call: SummonsCall): Promise<SummonResult> {
   const { lord, war, today } = call;
   const year = dateOfDayIndex(today).year;
   const opened: Dialog[] = [];
