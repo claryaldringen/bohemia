@@ -1,4 +1,5 @@
 import type { CampaignOutbox, FightCommand } from '../domain/war';
+import { attackCaseOf } from './attack-case';
 import { startWarByAttack, type WarDeps } from './declare-war';
 import type { JourneyRepository } from './journeys';
 import { deliverAdoptions, type UnitAdoptionDeps } from './unit-adoption';
@@ -24,9 +25,10 @@ export interface FightDeliveryDeps {
  *   rozhoduje pořadí zápisu). Záměr se stejným tělem od taktu boje už zapsaný (doručení po pádu)
  *   se nezapíše znovu – raněný by dostal rány dvakrát a propuštěná skupina by byla zase v boji.
  *   Skončená výprava nic.
- * - **útok** (`attacks`) – `startWarByAttack` rodem útočníka `attackerHouseId` v den boje; běží-li
- *   válka, jen střet (opakované doručení tak válku nezdvojí). Boj uvnitř rodu (groups.md, bod 15)
- *   válku nezačne – prozatímně, nahradí ho Úloha B13 (body 16–19 – odtržení s válkou). Chráněný
+ * - **útok** (`attacks`) – druh útoku (`attackCaseOf`); `startWarByAttack` rodem útočníka
+ *   `attackerHouseId` v den boje (`outside`, `fellows`); běží-li válka, jen střet (opakované
+ *   doručení tak válku nezdvojí). Boj uvnitř rodu (`own`, `inside` – groups.md, bod 15) válku
+ *   nezačne – prozatímně, `inside` nahradí odtržení (plán 2026-12-11-peace-pledge, Úloha 5). Chráněný
  *   nebo zaniklý rod – válka nevznikne, boj už proběhl (rozkaz ochranu ověřil).
  * - **předání jednotek** (`adoptions` – plán 2026-12-08-captives-forest-herds, Úloha 2) výpravám
  *   hráčů, kteří lidi dostávají (`deliverAdoptions`), po záměrech z boje.
@@ -45,7 +47,11 @@ export async function deliverFightOutbox(
   if (deps.adoption && outbox.adoptions) await deliverAdoptions(deps.adoption, outbox.adoptions);
   if (attackerHouseId === null) return;
   for (const attack of outbox.attacks ?? []) {
-    if (attack.defenderHouseId === attackerHouseId) continue;
+    const { kind } = await attackCaseOf(deps.war, attack, attackerHouseId);
+    // Na vlastní ves (`own`) i na vojvodu jiné vsi rodu (`inside`) zatím bez války (groups.md,
+    // bod 15); slib míru (`fellows`), posli a odtržení (`inside`) přidají Úlohy 2–5 plánu
+    // 2026-12-11-peace-pledge sem. `outside` a `fellows` začnou válku jako dřív.
+    if (kind === 'own' || kind === 'inside') continue;
     await startWarByAttack(deps.war, {
       attackerId: attackerHouseId,
       defenderId: attack.defenderHouseId,

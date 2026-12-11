@@ -2907,3 +2907,10 @@ a zástupce beze změny).
   stanoviště obránců u čáry hradby (`Fighter.post`), žebříky v `BattleState.ladders`, útočníka
   uvnitř obvodu (bod v mnohoúhelníku středů dílů) a nájezd bez opovědi v kronice obou vsí – vsi
   se dopočítají znovu ode dne nájezdu (`replayFrom`; boj mohl začít i včera).
+
+## Druh útoku při doručení boje (plán 2026-12-11-peace-pledge – Úloha 1)
+
+Zápisy `attacks` (`CampaignAttack`) nesou volitelně `defenderVillageId` (ves cíle). `deliverFightOutbox`
+podle nich určí druh útoku (`attackCaseOf`, docs/code/vassalage.md – Druh útoku a slib míru): vlastní
+ves hráčova muže (`own`) a vojvoda jiné vsi rodu (`inside`) – boj bez války (zatím), cizí rod a vazal
+téhož pána – `startWarByAttack` jako dřív.

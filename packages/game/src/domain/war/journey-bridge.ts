@@ -105,7 +105,11 @@ function cut(
   if (job === undefined) {
     job = { villageId: t.villageId, bridgeId: t.bridgeId, done: 0 };
     (s.bridgeCuts ??= []).push(job);
-    (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
+    (out.attacks ??= []).push({
+      defenderHouseId: t.houseId,
+      defenderVillageId: t.villageId,
+      day: s.day,
+    });
   }
   job.done = Math.min(WOODEN_BRIDGE.cutManHours, job.done + manHours);
   if (job.done < WOODEN_BRIDGE.cutManHours - 1e-9) return false;

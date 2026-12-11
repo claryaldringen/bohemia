@@ -59,7 +59,9 @@ describe('Útok na kostel je nájezd na ves (Rozhodnutí plánu 1)', () => {
     }
     expect(events.filter((e) => e.body.kind.startsWith('church-'))).toEqual([]);
     expect(events.find((e) => e.body.kind === 'raid-result')?.villageId).toBe('knezice');
-    expect(attacks).toEqual([{ defenderHouseId: 'h2', day: expect.any(Number) }]);
+    expect(attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: expect.any(Number) },
+    ]);
     // po vyhraném boji zůstane cíl kostel s `raided`, pak ho vyplení – válka se nepočítá znovu
     expect(state.parties[0]!.attack).toEqual(RAIDED);
     expect(state.churches).toBeUndefined();

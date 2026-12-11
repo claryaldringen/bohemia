@@ -16,3 +16,4 @@ export * from './escheat';
 export * from './domain-food';
 export * from './domain-allocation';
 export * from './service-estimate';
+export * from './peace-pledge';

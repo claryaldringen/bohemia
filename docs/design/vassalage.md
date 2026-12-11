@@ -485,6 +485,9 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   vypovědět útočníkovi, vypovědět napadenému, nebo nic; NPC pán vypoví vždy útočníkovi (návrh
   Clauda, Martin 6. 12. 2026: „Ano, platí“). Vypovězený si pán smí znovu podrobit (např. válkou).
   Útok a skupiny: [skupiny](groups.md), body 16 a 17.
+- Dialog pánovi (nejbližší společný pán) má volby _vypovědět útočníkovi_, _vypovědět napadenému_,
+  _nechat být_; po výpovědi válka mezi vazaly běží dál a nic dalšího se útočníkovi nestane. NPC pán
+  vypoví útočníkovi bez dialogu (návrh Clauda; [skupiny](groups.md) – Doplnění při Úloze B13).
 
 ### Neformální výpověď – neplnění (Martin)
 

@@ -239,7 +239,11 @@ export function openRaidAt(
     plunder: true,
   };
   (s.raids ??= []).push(raid);
-  (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
+  (out.attacks ??= []).push({
+    defenderHouseId: t.houseId,
+    defenderVillageId: t.villageId,
+    day: s.day,
+  });
   stopRest(s, p, out);
   p.arrivedTick = null;
 }

@@ -1064,3 +1064,25 @@ Podrobnosti (návrh Clauda 10. 12. 2026):
   které po odvedení nezbyl nikdo ani nic, končí. Kořist vozu v cizí výpravě: jídlo a uloupené jídlo
   přijdou domů do vsi jejích lidí jako vlastní náklad, vůz samotný ves dostane ~~jako nový (stáří
   se nepřenáší)~~ i s jeho stářím (vůz se odvedením neomladí – oprava 10. 12. 2026, návrh Clauda). Odvedený vůz se dá odvést znovu stejným pravidlem.
+
+Doplnění při Úloze B13 (11. 12. 2026, návrh Clauda – body 16–19 rozhodl Martin 6. 12. 2026, ostatní
+jsou volby, které Martin nerozhodl, nebo technika; plán `docs/superpowers/plans/2026-12-11-peace-pledge.md`):
+
+1. **Kdo je kdo.** Útočník je rod výpravy, napadený rod cíle. Druh útoku rozliší jedno místo při
+   doručení boje: **cizí** (`outside` – žádný společný pán), **vazalé téhož pána** (`fellows` –
+   slib míru), **uvnitř rodu** (`inside` – hlava rodu napadla vojvodu jiné vsi rodu) a **vlastní
+   ves hráčova muže** (`own` – boj bez války, jako dosud). Vojvoda jiné vsi rodu je NPC (seniorate.md).
+2. **Hrana „hlava rodu – vojvoda vsi rodu“** (bod 19) se nezapisuje mezi vazalství (ta jsou mezi
+   rody) – odvodí se z toho, kdo je vojvodou které vsi.
+3. **Slib míru** – pán dostane dialog s volbami vypovědět útočníkovi, vypovědět napadenému, nic;
+   jen nejbližší společný pán. Po výpovědi válka mezi vazaly běží dál, pán ji může skončit
+   podrobením (válečná výzva). Žádný další trest útočníkovi.
+4. **NPC pán** vypoví útočníkovi hned, bez dialogu.
+5. **Posli** napadeného posílá hra sama (hráč může být offline): vazalům svolání, pánovi žádost
+   o pomoc; NPC přijde vždy, hráč rozhodne sám a když nepošle, nic neporušil.
+6. **Odtržení** – nový NPC rod s napadenou vsí, mezi ním a hlavou rodu válka; ostatní vsi rodu
+   zůstávají, hlava rodu ji smí znovu podrobit válkou.
+7. **Beze změny do dokončení Úloh 2–5:** `own` i `inside` zůstávají boj bez války, `outside` i
+   `fellows` začnou válku jako dosud (Úloha 1 jen rozliší případy).
+8. **Bez migrace DB** – dialogy a upozornění mají druh jako text, stav výprav je JSON, nová pole
+   (`CampaignAttack.defenderVillageId`) jsou volitelná.

@@ -185,7 +185,9 @@ describe('Útok skupiny výpravy', () => {
     // boj začal v dohledu (≈ 150 m), ne až u cíle
     const g = met.state.groups[0]!;
     expect(FAR.x - g.pos.x).toBeGreaterThan(100);
-    expect(met.attacks).toEqual([{ defenderHouseId: 'h2', day: met.state.day }]);
+    expect(met.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: met.state.day },
+    ]);
   });
 
   it('cíl v dohledu otevře boj – útočníci a:<id osoby>, obránci d:<id osoby>, útok rodu cíle', () => {
@@ -202,7 +204,9 @@ describe('Útok skupiny výpravy', () => {
     expect(fight!.battle.groups.filter((g) => g.side === 'attack')).toMatchObject([
       { id: 0, order: 'attack-all' },
     ]);
-    expect(step.attacks).toEqual([{ defenderHouseId: 'h2', day: step.state.day }]);
+    expect(step.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: step.state.day },
+    ]);
     // čekání neběží, každý útočník stojí ve vlastním hloučku na místě svého bojovníka
     expect(step.state.parties[0]!.attack).toEqual(T);
     expect(step.state.groups).toHaveLength(3);
@@ -733,7 +737,9 @@ describe('Stráž za války (groups.md, bod 20)', () => {
     const men = mixed.state.fights![0]!.battle.fighters.filter((f) => f.side === 'attack');
     expect(men.some((f) => f.line)).toBe(true);
     for (const f of men) expect(f.standAt).toEqual(f.line ? f.home : undefined);
-    expect(near.attacks).toEqual([{ defenderHouseId: 'h2', day: near.state.day }]);
+    expect(near.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: near.state.day },
+    ]);
     expect(near.notices.filter((n) => n.kind === 'party-attacked')).toHaveLength(1);
     const far = stepJourney(journey(), LAUNCH + 1, [guard], enemy(40));
     expect(far.state.fights).toBeUndefined();
@@ -751,7 +757,9 @@ describe('Stráž za války (groups.md, bod 20)', () => {
     expect(step.state.fights).toBeUndefined();
     expect(step.state.parties[0]!.attack).toMatchObject({ journeyId: 'j2', partyId: 7 });
     expect(step.state.parties[0]!.joining).toEqual({ ...seat, side: 'attack' });
-    expect(step.attacks).toEqual([{ defenderHouseId: 'h2', day: step.state.day }]);
+    expect(step.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: step.state.day },
+    ]);
   });
 
   it('po vyhraném boji jde Stráž zpět na místo a hlídá dál', () => {
@@ -820,7 +828,9 @@ describe('Víc útočníků v jednom boji (groups.md, bod 30)', () => {
       expect(party.attack).toEqual(T);
       expect(party.joining).toEqual(ATTACK);
       expect(step.state.groups.every((g) => g.arrived && g.goal === null)).toBe(true);
-      expect(step.attacks).toEqual([{ defenderHouseId: 'h2', day: step.state.day }]);
+      expect(step.attacks).toEqual([
+        { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: step.state.day },
+      ]);
       expect(step.journeyCommands).toBeUndefined();
       const notices = step.notices.filter((n) => n.kind === 'party-attacked');
       expect(notices).toEqual(
@@ -855,7 +865,9 @@ describe('Víc útočníků v jednom boji (groups.md, bod 30)', () => {
     const step = stepJourney(journey(), LAUNCH + 1, [attack(LAUNCH + 1, 1, t5)], w);
     expect(step.state.fights).toBeUndefined();
     expect(step.state.parties[0]!.joining).toEqual(DEFEND);
-    expect(step.attacks).toEqual([{ defenderHouseId: 'h5', day: step.state.day }]);
+    expect(step.attacks).toEqual([
+      { defenderHouseId: 'h5', defenderVillageId: expect.any(String), day: step.state.day },
+    ]);
     expect(step.notices.filter((n) => n.kind === 'party-attacked')).toEqual([
       expect.objectContaining({ playerId: 'p5', payload: { villageId: 'ves5', houseId: 'h1' } }),
     ]);

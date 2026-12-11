@@ -158,7 +158,9 @@ describe('útok skupiny na dřevěnou stavbu', () => {
     expect(r.state.burns).toMatchObject([
       { villageId: 'knezice', dwellingId: 7, litDay: fire!.day - 1 },
     ]);
-    expect(r.attacks).toEqual([{ defenderHouseId: 'h2', day: expect.any(Number) }]);
+    expect(r.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: expect.any(Number) },
+    ]);
     expect(fires(r)).toHaveLength(1);
     // útok skončil, skupina u stavby už nezapaluje
     expect(r.state.parties[0]!.attack).toBeUndefined();

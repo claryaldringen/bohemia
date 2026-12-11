@@ -3,6 +3,7 @@ import { NEGOTIATION } from '../domain/negotiation';
 import {
   VASSALAGE,
   checkAidBundle,
+  commonLord,
   isEmptyBundle,
   noMacroGoods,
   type MacroBundle,
@@ -53,17 +54,12 @@ export type JudgmentResult = { ok: true; dispute: Dispute } | { ok: false; reaso
 const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
 /** Pán, kterého mají rody `a` a `b` společného (živá vazalství); null – žádný. */
-async function commonLord(
+async function lordOf(
   deps: Pick<JudgmentDeps, 'vassalages'>,
   a: string,
   b: string,
 ): Promise<string | null> {
-  const lordsOf = async (house: string): Promise<string[]> =>
-    (await deps.vassalages.activeOf(house))
-      .filter((v) => v.vassalHouseId === house)
-      .map((v) => v.lordHouseId);
-  const bs = new Set(await lordsOf(b));
-  return (await lordsOf(a)).find((l) => bs.has(l)) ?? null;
+  return commonLord(await deps.vassalages.activeOf(a), await deps.vassalages.activeOf(b), a, b);
 }
 
 /** Vazal žaluje jiného vazala téhož pána; pán dostane upozornění. */
@@ -80,7 +76,7 @@ export async function fileComplaint(
   const message = input.message.trim();
   if (message === '') return fail(JUDGMENT_REASONS.noMessage);
   if (message.length > NEGOTIATION.messageMaxChars) return fail(JUDGMENT_REASONS.messageTooLong);
-  const lordId = await commonLord(deps, from.id, defendant.id);
+  const lordId = await lordOf(deps, from.id, defendant.id);
   if (!lordId) return fail(JUDGMENT_REASONS.notFellows);
   const dispute = await deps.disputes.file({
     lordHouseId: lordId,

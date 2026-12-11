@@ -179,7 +179,9 @@ describe('obránci mostu jako skupina hráče vsi (bridgeDefenceStep)', () => {
     expect(r.state.fights![0]!.parties).toEqual([partyOf(r.state, 2)!.id]);
     const engaged = (r.journeyCommands ?? []).filter((c) => c.body.kind === 'engaged');
     expect(engaged.map((c) => c.journeyId)).toEqual(['j2']);
-    expect(r.attacks).toEqual([{ defenderHouseId: 'h2', day: start.day }]);
+    expect(r.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: start.day },
+    ]);
   });
 
   it('sekáči odešli z mapy – útok skončí, skupina stojí a den po odchodu jde domů', () => {

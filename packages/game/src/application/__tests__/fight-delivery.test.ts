@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { msOfTick, newJourney, type CampaignOutbox, type FightCommand } from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/campaign-fixtures';
 import { deliverFightOutbox, type FightDeliveryDeps } from '../fight-delivery';
+import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
+import type { VillageState } from '../../domain/village';
 import { InMemoryDisputes } from './in-memory-disputes';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
@@ -142,6 +144,48 @@ describe('deliverFightOutbox', () => {
       now,
     );
     expect(await s.wars.activeOf(s.ids.a)).toHaveLength(1);
+  });
+
+  it('druh útoku: vlastní ves a vojvoda jiné vsi rodu bez války, cizí a vazal téhož pána s válkou', async () => {
+    const s = await setup();
+    const now = msOfTick(POINT, world);
+    const houses = s.deps.war.houses as InMemoryHouses;
+    const villages = s.deps.war.villages as InMemoryVillages;
+    const mk = (lordId: number): VillageState =>
+      village([kin({ id: lordId, age: 30, sex: 'male' })], undefined, {
+        dynasty: { lordId, lords: [] },
+      });
+    const home = await villages.add('s1', 'Domov', mk(1));
+    const far = await villages.add('s2', 'Daleko', mk(7));
+    await houses.setLord(s.ids.a, { villageId: home.id, personId: 1 });
+    const hit = (defenderHouseId: string, defenderVillageId: string, day: number) =>
+      deliverFightOutbox(
+        s.deps,
+        outbox([], [{ defenderHouseId, defenderVillageId, day }]),
+        s.ids.a,
+        now,
+      );
+    await hit(s.ids.a, home.id, 400);
+    await hit(s.ids.a, far.id, 401);
+    expect(await s.wars.listActive()).toEqual([]);
+    await hit(s.ids.b, far.id, 402);
+    expect((await s.wars.listActive()).map((w) => w.startedDay)).toEqual([402]);
+    // vazalé téhož pána: válka vzniká jako dnes (slib míru přidá Úloha 2)
+    const c = await houses.create({ playerId: 'p3', kind: 'player', createdAt: new Date(0) });
+    const lord = await houses.create({ playerId: 'p4', kind: 'player', createdAt: new Date(0) });
+    const vassalages = s.deps.war.vassalages as InMemoryVassalages;
+    for (const v of [s.ids.a, c.id]) {
+      await vassalages.create({
+        lordHouseId: lord.id,
+        vassalHouseId: v,
+        terms: {},
+        origin: 'negotiation',
+        sinceAt: new Date(0),
+        sinceDay: 1,
+      });
+    }
+    await hit(c.id, far.id, 403);
+    expect((await s.wars.activeOf(c.id)).map((w) => w.startedDay)).toEqual([403]);
   });
 
   it('ztráty hlídky z boje s tažením (bez `by`) – jako dřív, bez rodu útočníka válka nevznikne', async () => {

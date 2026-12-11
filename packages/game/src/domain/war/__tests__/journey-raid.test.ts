@@ -187,7 +187,11 @@ describe('Útok skupiny na ves', () => {
   const old = legacyRaid();
 
   it('skupina dojde k vsi, nájezd jako u tažení: vzdaní jsou zajatci výpravy, válka prvním útokem', () => {
-    expect(won.attacks[0]).toEqual({ defenderHouseId: 'h2', day: expect.any(Number) });
+    expect(won.attacks[0]).toEqual({
+      defenderHouseId: 'h2',
+      defenderVillageId: expect.any(String),
+      day: expect.any(Number),
+    });
     const r = resultOf(won);
     expect(r).toMatchObject({ from: 'Lhota', target: 'Kněžice', declared: true });
     expect(r.led).toEqual([]);
@@ -351,7 +355,9 @@ describe('Útok na dům je nájezd (groups.md – řádek 58; plán 2026-12-09-h
     expect(r).toMatchObject({ plunder: true, target: { villageId: 'knezice', pos: HOUSE.pos } });
     expect(open.state.parties.find((p) => p.attack)!.attack).toEqual(HOUSE);
     expect(open.state.burns).toBeUndefined();
-    expect(won.attacks).toEqual([{ defenderHouseId: 'h2', day: expect.any(Number) }]);
+    expect(won.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: expect.any(Number) },
+    ]);
     expect(bodies(won, 'knezice', 'building-fire')).toEqual([]);
   });
 

@@ -61,9 +61,11 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - Modify docs: `docs/design/groups.md` (Doplnění při Úloze B13 – Rozhodnutí plánu 1–10, body 16–19 zůstávají beze změny), `docs/design/vassalage.md` (Slib míru – dialog a NPC pán), `docs/code/war.md`, `docs/code/vassalage.md`
 - Test: `__tests__/peace-pledge.test.ts`, `application/__tests__/attack-case.test.ts`, `application/__tests__/fight-delivery.test.ts`
 
-- [ ] **Step 1: Testy** – `classifyAttack`: cizí rody bez společného pána `outside`; dvě rody s jedním pánem `fellows` (obě strany, i s víc společnými pány); týž rod a vojvoda jiné vsi `inside`; týž rod a vlastní ves hráčova muže `own` (boj bez války); NPC rod ve stromu. `attackCaseOf` v paměti: vazalství v `vassalages.activeOf`, vojvoda vsi z `villages.find` (`currentLord`). `fight-delivery.test.ts`: případ `own` válku nezačne (dnešní test), `outside` válku začne beze změny, `fellows` i `inside` válku začnou (zatím bez dialogu – další úlohy).
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (`routeAttack` v `deliverFightOutbox` zatím jen válku `startWarByAttack` pro `outside` a `fellows`; `inside` jen zapíše fakt pro Úlohu 5) → **Step 4:** PASS; `npm run test`, `check:docs`.
-- [ ] **Step 5:** zapsat docs (viz Files), commit `feat(game): druh útoku – slib míru a odtržení (základ)`.
+- [x] **Step 1: Testy** – `classifyAttack`: cizí rody bez společného pána `outside`; dvě rody s jedním pánem `fellows` (obě strany, i s víc společnými pány); týž rod a vojvoda jiné vsi `inside`; týž rod a vlastní ves hráčova muže `own` (boj bez války); NPC rod ve stromu. `attackCaseOf` v paměti: vazalství v `vassalages.activeOf`, vojvoda vsi z `villages.find` (`currentLord`). `fight-delivery.test.ts`: případ `own` válku nezačne (dnešní test), `outside` válku začne beze změny, `fellows` i `inside` válku začnou (zatím bez dialogu – další úlohy).
+- [x] **Step 2:** FAIL → **Step 3:** implementace (`routeAttack` v `deliverFightOutbox` zatím jen válku `startWarByAttack` pro `outside` a `fellows`; `inside` jen zapíše fakt pro Úlohu 5) → **Step 4:** PASS; `npm run test`, `check:docs`.
+- [x] **Step 5:** zapsat docs (viz Files), commit `feat(game): druh útoku – slib míru a odtržení (základ)`.
+
+**Hotovo – odchylky:** (11. 12. 2026) `inside` zatím válku nezačne (jako `own` – zadání: chování dnešní hry beze změny; plán v Kroku 1 psal opak, válku `inside` přidá Úloha 5). `commonLord` je v doméně čistá nad seznamy vazalství (`commonLord(edgesA, edgesB, a, b)`), `judgment.ts` volá `lordOf` nad portem. `attackCaseOf` bere porty z `deps.war` (`houses`, `vassalages`, `villages`), proto `FightDeliveryDeps` nedostal nové pole. Zápis `defenderVillageId` i v `journey-bridge.ts` (sekání mostu). Implementace vznikla před testy, takže „FAIL“ z Kroku 2 nebyl pozorován.
 
 ### Úloha 2: Slib míru – dialog pánovi, výpověď a NPC pán
 

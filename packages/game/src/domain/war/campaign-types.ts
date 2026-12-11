@@ -289,6 +289,11 @@ export interface AdoptedPerson {
 export interface CampaignAttack {
   defenderHouseId: string;
   day: number;
+  /**
+   * Ves cíle (u skupiny domovská ves napadené skupiny) – podle ní se pozná útok na vojvodu jiné
+   * vsi rodu (`classifyAttack`). Volitelné – starší zápisy ho nemají (pak jako vlastní ves).
+   */
+  defenderVillageId?: string;
 }
 
 /**

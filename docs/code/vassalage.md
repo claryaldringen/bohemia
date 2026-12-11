@@ -808,3 +808,23 @@ HEAD_KG = cattleFoodKg(1 kráva))`.
   `unfinished` = `finished_at IS NULL` podle `created_at`; `finish` jen poprvé. Testy adaptéru:
   `adapters/__tests__/domain-food-repository.db.test.ts`, `ownersWithManyActive` v
   `settlement-repository.db.test.ts`.
+
+## Druh útoku a slib míru (`domain/vassalage/peace-pledge.ts`, `application/attack-case.ts`, plán 2026-12-11-peace-pledge – Úloha 1)
+
+Pravidla: groups.md – Rozhodnutí 15–19 a Doplnění při Úloze B13; vassalage.md – Slib míru mezi vazaly.
+
+- **`classifyAttack({ attackerHouseId, defenderHouseId, defenderVillageLordIsHead, commonLordId })`**
+  – čistá funkce, `AttackCase` = `outside` (cizí strom), `fellows` (společný pán – slib míru),
+  `inside` (týž rod, ves, jejíž vojvoda není hlava rodu) nebo `own` (týž rod, vlastní ves hráčova muže
+  a lidé bez vsi). **`commonLord(edgesOfA, edgesOfB, a, b)`** – nejbližší společný pán z živých
+  vazalství (dřív soukromá funkce `judgment.ts`, ten ji volá dál).
+- **`attackCaseOf(deps, attack, attackerHouseId)`** (`attack-case.ts`) načte vazalství obou rodů a
+  vojvodu napadené vsi (`house.lord` × `currentLord` stavu vsi `attack.defenderVillageId`) a vrátí
+  `{ kind, commonLordId }`. Zápis útoku bez vsi nebo ves, která neexistuje, se bere jako vlastní ves.
+- **`CampaignAttack.defenderVillageId?`** – volitelné; plní `journey-fight.ts` (dva zápisy),
+  `journey-raid.ts` a `journey-bridge.ts` vsí cíle (u skupiny domovská ves napadené skupiny).
+- **`deliverFightOutbox`** (`application/fight-delivery.ts`) pro každý útok zavolá `attackCaseOf`:
+  `own` a `inside` válku nezačnou (zatím – `inside` nahradí odtržení, Úloha 5), `outside` a
+  `fellows` volají `startWarByAttack` jako dřív. Slib míru, posli a odtržení přibývají v dalších úlohách.
+- Testy: `domain/vassalage/__tests__/peace-pledge.test.ts`, `application/__tests__/attack-case.test.ts`,
+  `application/__tests__/fight-delivery.test.ts`.

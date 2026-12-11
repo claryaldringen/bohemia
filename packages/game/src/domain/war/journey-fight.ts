@@ -310,7 +310,11 @@ function joinFight(
   // stojí v dohledu – čekání (`waitDays`) skupině s útokem neběží
   stopRest(s, p, out);
   const t = p.attack as PartyTarget;
-  (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
+  (out.attacks ??= []).push({
+    defenderHouseId: t.houseId,
+    defenderVillageId: t.villageId,
+    day: s.day,
+  });
   // nový útočník z jiného rodu (Rozhodnutí plánu 13): na straně výpravy ještě nikdo z jejího rodu
   const others = presencesOn(cell, ctx).some(
     (x) =>
@@ -473,7 +477,11 @@ function newFight(
     openedTick: tick,
   };
   (s.fights ??= []).push(fight);
-  (out.attacks ??= []).push({ defenderHouseId: t.houseId, day: s.day });
+  (out.attacks ??= []).push({
+    defenderHouseId: t.houseId,
+    defenderVillageId: t.villageId,
+    day: s.day,
+  });
   (out.fightCommands ??= []).push({
     journeyId: t.journeyId,
     tick,

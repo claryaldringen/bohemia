@@ -134,7 +134,9 @@ describe('Útok skupiny na most – přeseknou pilíře', () => {
       villageId: 'knezice',
       body: { kind: 'bridge-cut', journeyId: 'j1', bridgeId: 7 },
     });
-    expect(r.attacks).toEqual([{ defenderHouseId: 'h2', day: expect.any(Number) }]);
+    expect(r.attacks).toEqual([
+      { defenderHouseId: 'h2', defenderVillageId: expect.any(String), day: expect.any(Number) },
+    ]);
     // most padl – útok skončil, skupina stojí u pilíře
     expect(r.state.parties[0]!.attack).toBeUndefined();
     const g = r.state.groups[0]!;
