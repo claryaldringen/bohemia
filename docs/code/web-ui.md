@@ -2273,8 +2273,14 @@ Podoba knihy a výběr záložky jsou návrhy Clauda.
   `book-backdrop` (klik na stůl mimo knihu ji zavře), na něm kniha `book-panel` – kožené desky
   (`.book-cover`), dvě stránky (`.book-pages`) se stínem hřbetu uprostřed (`.book-spine`), titulek
   vybrané záložky nahoře a křížek `book-close`. Vše jen CSS v `globals.css`, žádné obrázky.
-  Stránky jsou **tmavý stárnoucí pergamen**, ne světlý: panely uvnitř mají světlé písmo jako
-  zbytek rozhraní (odchylka od původního zadání „pergamen“). Písmo je běžné velikosti (zvětšení
+  Stránky jsou **světlý pergamen s tmavým inkoustem** (Martin 11. 12. 2026: „fakt reálnou knihu“;
+  krémový přechod, ztmavlé okraje a jemné vlákno jen z CSS, proměnné `--ink`, `--ink-soft`,
+  `--ink-red`, `--rule` na `.book-pages`). Panely uvnitř mají barvy tmavého rozhraní – v
+  `.book-flow` je přepisují selektory podle tříd (`[class*='text-[#f3cf86]']` → rudý inkoust,
+  tmavé podklady nadpisů průhledné, rámečky na jemnou linku) s `!important`, protože utility
+  Tailwindu jinak vyhrají; tlačítka (`hud-icon-button`) zůstávají tmavá se světlým písmem. Nová
+  barva v panelu knihy = ověřit přepis v `.book-flow`. Záložky (`.book-tab`) jsou látkové stužky
+  seříznuté do V (`clip-path`). Písmo je běžné velikosti (zvětšení
   `zoom` zrušeno 11. 12. 2026 – víc místa = víc textu).
 - **Krajina pod knihou stojí:** `BookPanel` hlásí `onOpenChange(true)` při vzniku a `(false)`
   při zániku; `VillageGame` z toho volá `LandscapeScene.setPaused` → `SceneLoop.setPaused`, který

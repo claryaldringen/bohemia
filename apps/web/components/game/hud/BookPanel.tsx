@@ -311,7 +311,7 @@ export function BookPanel({
         <div className="book-pages relative flex min-h-0 flex-1 flex-col px-12 pt-3 pb-2">
           <div className="book-spine" aria-hidden />
           <div className="relative z-10 flex items-center pb-2">
-            <h2 className="flex-1 text-center font-serif text-xl leading-7 tracking-wide text-[#f0c987]">
+            <h2 className="flex-1 text-center book-title font-serif text-xl leading-7 tracking-wide">
               {BOOK_TAB_NAMES[tab]}
             </h2>
             <Tooltip content="Zavřít (Esc)" placement="below-left">
@@ -345,7 +345,7 @@ export function BookPanel({
             {turnButton(-1)}
             <span
               data-testid="book-page-number"
-              className="font-serif text-sm text-[#bfa77a] tabular-nums"
+              className="book-pagenum font-serif text-sm tabular-nums"
             >
               {spread * 2 + 1}–{spread * 2 + 2}
               <span className="opacity-60"> / {spreads * 2}</span>
