@@ -24,7 +24,7 @@ import {
   type SceneTraveller,
 } from './travellers';
 import { prepareDwellingMaterial } from './village-renderer-shared';
-import type { ScreenRect } from './fight-pick';
+import { fighterWins, type ScreenRect } from './fight-pick';
 import type { CaptivesPick } from './village-picking';
 import type { Project } from './villager-pick';
 
@@ -390,7 +390,7 @@ export class SceneWarView {
   } | null {
     const rider = this.riderHit(x, y, project);
     const fighter = this.army?.fighterHit(x, y, project, true) ?? null;
-    if (!fighter || (rider && rider.distance <= fighter.distance)) return rider;
+    if (!fighter || !fighterWins(rider, fighter)) return rider;
     const { seat } = fighter;
     return {
       pose: {

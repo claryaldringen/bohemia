@@ -46,6 +46,20 @@ export function pickFighter(
   return best ? { spot: best, distance: bestD } : null;
 }
 
+/**
+ * Vyhraje vlastní bojovník nad mužem výjezdu pod kurzorem? Cizí postava (`personId` null – host,
+ * třeba útočníci stojící u napadené vsi vedle nájezdu) vlastního bojovníka nepřebije ani při
+ * shodné vzdálenosti – klik na vlastního muže v boji vybere jeho, ne cizí skupinu; vlastní muž
+ * výjezdu vyhraje, je-li blíž nebo stejně blízko (dřívější chování).
+ */
+export function fighterWins(
+  rider: { pose: { personId: number | null }; distance: number } | null,
+  fighter: { distance: number },
+): boolean {
+  if (!rider) return true;
+  return rider.pose.personId === null ? true : fighter.distance < rider.distance;
+}
+
 /** Obdélník na plátně (CSS px) – dva rohy v libovolném pořadí. */
 export interface ScreenRect {
   x0: number;

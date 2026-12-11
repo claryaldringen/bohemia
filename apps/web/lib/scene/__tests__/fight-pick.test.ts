@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fightersInRect, pickFighter, type FighterSpot } from '../fight-pick';
+import { fighterWins, fightersInRect, pickFighter, type FighterSpot } from '../fight-pick';
 
 // Rovinný průmět: x → x, z → y, výška zvedá nahoru (y − výška · 10).
 const project = (x: number, y: number, z: number): { x: number; y: number } => ({
@@ -33,5 +33,24 @@ describe('bojovníci pod kurzorem a v obdélníku (Úloha B6)', () => {
       'd:2',
     ]);
     expect(fightersInRect(spots, rect, project, flat, (id) => id === 'd:2')).toHaveLength(1);
+  });
+});
+
+describe('vlastní bojovník proti postavě výjezdu pod kurzorem', () => {
+  const rider = (personId: number | null, distance: number) => ({ pose: { personId }, distance });
+
+  it('bez postavy výjezdu vyhraje bojovník', () => {
+    expect(fighterWins(null, { distance: 5 })).toBe(true);
+  });
+
+  it('cizí postava (host u napadené vsi) bojovníka nepřebije ani při shodě či blíž', () => {
+    expect(fighterWins(rider(null, 0), { distance: 0 })).toBe(true);
+    expect(fighterWins(rider(null, 1), { distance: 9 })).toBe(true);
+  });
+
+  it('vlastní muž výjezdu vyhraje, je-li stejně blízko nebo blíž', () => {
+    expect(fighterWins(rider(7, 3), { distance: 3 })).toBe(false);
+    expect(fighterWins(rider(7, 2), { distance: 3 })).toBe(false);
+    expect(fighterWins(rider(7, 4), { distance: 3 })).toBe(true);
   });
 });
