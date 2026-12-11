@@ -1,4 +1,9 @@
-import { groupTradeGoods, groupTradeOffer } from '../domain/village/trade/group-trade';
+import {
+  groupTradeGoods,
+  groupTradeOffer,
+  quoteGroupTradeOffer,
+  type GroupTradeOrder,
+} from '../domain/village/trade/group-trade';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { TradeGood, TradeGoods } from '../domain/village/types';
 import {
@@ -8,7 +13,8 @@ import {
   type JourneyState,
 } from '../domain/war';
 import { standingForTrade } from '../domain/war/journey-trade';
-import { carriedForTrade, roomForPurchase } from '../domain/war/journey-trade-load';
+import { carriedForTrade, goodsWeightKg, roomForPurchase } from '../domain/war/journey-trade-load';
+import type { GroupTradeReason } from '../domain/war/journey-trade';
 import { journeyCells, type JourneyCells } from './campaigns';
 import type { HouseRepository } from './houses';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
@@ -179,8 +185,33 @@ export async function groupTradeQuote(
   };
 }
 
+/**
+ * Rozdíl v mincích objednávky `order` z náhledu `view` – táž funkce jako krok výpravy
+ * (`quoteGroupTradeOffer`), takže dialog ukáže, co server provede (nebo důvod, proč ne): cena
+ * a nabídka vsi, mince rodu (`no-coins`) a nosnost skupiny (`no-room` – váha nákupu proti volnému
+ * místu a váze prodaného, jako `purchaseFits`). Prázdná objednávka je `bad-order`.
+ */
+export function previewGroupTrade(
+  view: GroupTradeView,
+  order: GroupTradeOrder,
+): { ok: true; payCoins: number; receiveCoins: number } | { ok: false; reason: GroupTradeReason } {
+  const quote = quoteGroupTradeOffer(
+    { prices: view.prices, sells: view.sells, buys: view.buys, coins: view.hostCoins },
+    order,
+    view.carried,
+  );
+  if (!quote.ok) return quote;
+  if (quote.payCoins > view.coins) return { ok: false, reason: 'no-coins' };
+  if (goodsWeightKg(order.wants) > view.room + goodsWeightKg(order.give) + 1e-6) {
+    return { ok: false, reason: 'no-room' };
+  }
+  return quote;
+}
+
 /** Ves, se kterou smí skupina obchodovat (`PartyView.trade`); nese i náhled toho, co skupina nese. */
 export interface PartyTradeView {
+  /** Domovská ves výpravy skupiny – kam se web ptá na náhled (`groupTradeQuote`). */
+  home: string;
   villageId: string;
   name: string;
   /** Rod vsi (hráč, NPC rod); null – ves bez rodu. */
@@ -220,6 +251,7 @@ export async function partyTradeView(
   if (!spot.ok) return spot.reason === 'at-war' ? { tradeWhy: 'at-war' } : {};
   return {
     trade: {
+      home: journey.home.villageId,
       villageId: spot.host.id,
       name: spot.host.name,
       houseId: spot.houseId,

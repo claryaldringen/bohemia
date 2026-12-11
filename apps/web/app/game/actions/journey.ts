@@ -1,8 +1,10 @@
 'use server';
 
 import { withVillageCache } from '@bohemia/server';
-import { commandExpeditionForPlayer } from '@/lib/journey';
-import { parseExpeditionInput } from '@/lib/expedition-input';
+import type { GroupTradeView } from '@bohemia/game';
+import { commandExpeditionForPlayer, groupTradeQuoteForPlayer } from '@/lib/journey';
+import { parseExpeditionInput, parseTradeQuoteInput } from '@/lib/expedition-input';
+import { tradeRefusalText } from '@/lib/group-trade-text';
 import { expeditionReason } from '@/lib/journey-view';
 import { INVALID_INPUT, NOT_SIGNED_IN, playerId } from './_shared';
 
@@ -29,4 +31,20 @@ export async function commandExpedition(input: unknown): Promise<{ ok: true } | 
   return {
     error: result.text ?? expeditionReason(result.reason, false, parsed.command.kind === 'strike'),
   };
+}
+
+/**
+ * Náhled Obchodu skupiny ve vsi `{ villageId, people, hostId }` (groups.md – Obchod skupiny ve vsi;
+ * plán 2026-12-11-group-trade – Úloha 7): ceny dne, nabídka vsi, co skupina nese, mince rodu a volné
+ * místo – jen čtení, počítá `groupTradeQuote`. Pohled, nebo důvod odmítnutí česky.
+ */
+export async function groupTradeQuoteAction(
+  input: unknown,
+): Promise<GroupTradeView | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const parsed = parseTradeQuoteInput(input);
+  if (parsed === null) return { error: INVALID_INPUT };
+  const result = await withVillageCache(() => groupTradeQuoteForPlayer(id, parsed));
+  return 'refused' in result ? { error: tradeRefusalText(result.refused) } : result;
 }

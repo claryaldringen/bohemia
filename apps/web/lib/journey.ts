@@ -5,6 +5,7 @@ import {
   expeditionViewsFor,
   expeditionVisitorsOn,
   expeditionVisitorsOnCell,
+  groupTradeQuote,
   knownMapFor,
   knownVillagesOf,
   musterExpedition,
@@ -15,6 +16,9 @@ import {
   type ExpeditionView,
   type ExpeditionVisitor,
   type GridCell,
+  type GroupTradeView,
+  type TradeSpotDeps,
+  type TradeSpotRefusal,
   type MarchGrid,
   type HerdSpecies,
   type PersonRef,
@@ -54,6 +58,12 @@ function launchDeps(): ExpeditionDeps {
     // Útok na karavanu kupců (docs/code/journey.md – Přepadení karavany)
     caravanWorld: { caravans: deps.caravans, worldSeed: deps.worldSeed },
   };
+}
+
+/** Porty ověření místa Obchodu skupiny (`tradeSpot`) – pohled skupiny `PartyView.trade`. */
+function tradeDeps(): TradeSpotDeps {
+  const { villages, settlements, houses, cells, wars } = launchDeps();
+  return { villages, settlements, houses, cells, wars };
 }
 
 function visitorsDeps(): VisitorsDeps {
@@ -109,8 +119,30 @@ export function expeditionViewsForPlayer(playerId: string): Promise<ExpeditionVi
       patrols: deps.patrols,
       villages: deps.villages,
       cells: campaignCells(),
+      // tlačítko Obchod ve skupině u vsi (groups.md – Obchod skupiny ve vsi)
+      trade: tradeDeps(),
     },
     { playerId },
+  );
+}
+
+/**
+ * Náhled Obchodu stojící skupiny `people` výpravy vsi `villageId` u vsi `hostId` (ceny dne, nabídka,
+ * co skupina nese, mince rodu, nosnost) – jen čtení, herní logika je v `groupTradeQuote`.
+ */
+export function groupTradeQuoteForPlayer(
+  playerId: string,
+  input: { villageId: string; people: number[]; hostId: string },
+): Promise<GroupTradeView | { refused: TradeSpotRefusal }> {
+  const deps = gameDeps();
+  return groupTradeQuote(
+    {
+      ...tradeDeps(),
+      settlements: deps.settlements,
+      villages: deps.villages,
+      journeys: deps.journeys,
+    },
+    { playerId, ...input },
   );
 }
 

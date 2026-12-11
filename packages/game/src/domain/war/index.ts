@@ -38,6 +38,8 @@ export {
   type StrikeRefusal,
 } from './journey-parties';
 export { quarryOut } from './journey-hunt';
+export { goodsWeightKg } from './journey-trade-load';
+export type { GroupTradeReason } from './journey-trade';
 export { caravanPos, takeCaravanSpoils } from './journey-caravan';
 export { horseWorkTicks, pickGroom, riderHorse } from './journey-horses';
 export * from './expedition-people';

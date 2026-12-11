@@ -1904,8 +1904,8 @@ chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší
 
 ### Pohled skupiny (plán 2026-12-11-group-trade – Úloha 6 – `application/group-trade.ts`, `expedition-view.ts`, `journey-view.ts`)
 
-- **`PartyView.trade`** – ves, kde smí skupina obchodovat: `{ villageId, name, houseId, carried, room }`
-  (`PartyTradeView`; `carried` = `carriedForTrade`, `room` = `roomForPurchase` – web z nich pozná, co lze prodat a
+- **`PartyView.trade`** – ves, kde smí skupina obchodovat: `{ home, villageId, name, houseId, carried, room }`
+  (`PartyTradeView`; `home` = domovská ves výpravy, kam se web ptá na náhled; `carried` = `carriedForTrade`, `room` = `roomForPurchase` – web z nich pozná, co lze prodat a
   kolik se vejde). Chybí, když skupina nestojí (v pohybu, v budově či lese, s rozkazem, v boji – `standingForTrade`),
   nestojí na mapě vsi nebo pohled nedostal porty obchodu (`JourneyReadDeps.trade?: TradeSpotDeps`; bez nich je
   pohled beze změny). `PartyView.tradeWhy: 'at-war'` – skupina u vsi stojí, ale rod vsi je ve válce s rodem výpravy
@@ -1913,6 +1913,24 @@ chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší
 - **Táž kontrola jako příkaz** – `partyTradeView` vybere ves z mapy prvního stojícího hloučku skupiny a zeptá se
   `tradeSpot` (táž funkce jako `verifyTrade` a `groupTradeQuote`), takže tlačítko a příkaz nikdy nerozhodnou jinak.
   Pohled je jen čtení; `expeditionViewsFor` ho volá za každou skupinu výpravy.
+
+### Web – Obchod skupiny (plán 2026-12-11-group-trade – Úloha 7 – `apps/web`)
+
+- **Náhled ceny** – `groupTradeQuote` (server action `groupTradeQuoteAction` v `app/game/actions/journey.ts`,
+  `lib/journey.ts` – `groupTradeQuoteForPlayer`; vstup `parseTradeQuoteInput`: `{ villageId, people, hostId }`
+  bez dalších klíčů). Odmítnutí `refused` se převede na větu (`lib/group-trade-text.ts` – `tradeRefusalText`).
+  Rozdíl v mincích v dialogu počítá `previewGroupTrade(view, order)` – táž funkce `quoteGroupTradeOffer` jako
+  `quoteGroupTrade` kroku výpravy nad nabídkou, kterou server poslal, plus `no-coins` (rod má `view.coins`)
+  a `no-room` (váha nákupu proti `room` a váze prodaného jako `purchaseFits`); komponenta nic nepočítá sama.
+- **Pohled** – `expeditionViewsForPlayer` (`lib/journey.ts`) předává `JourneyReadDeps.trade` (`tradeDeps()` z portů
+  výprav), takže `PartyView.trade` / `tradeWhy` chodí s pohledem.
+- **Příkaz** – `parseCommand` v `lib/expedition-input.ts` přijme `{ kind: 'trade', hostId, give, wants, maxCoins }`
+  přesně o pěti klíčích, zboží jen z `groupTradeGoods`, bez téhož zboží na obou stranách (`validTradeOrder`).
+- **Upozornění a kronika** – `player-notices.ts` (`group-traded`: „Skupina obchodovala – prodala …, koupila …;
+  rod zaplatil / dostal N mincí.“; `group-trade-refused`: „Skupina neobchodovala – <důvod>“), kronika
+  (`groupTradeText`, hostitel „Skupina obchodovala – … ; ves dostala / zaplatila N mincí.“, domovská ves „Rod platil
+  / dostal za obchod skupiny N mincí.“). Událost `group-trade` nenese jméno protistrany, kronika ho proto
+  neukazuje.
 
 ## Vozy s jídlem (plán 2026-12-06-groups – Úloha B2 – `domain/war/journey-carts.ts`)
 

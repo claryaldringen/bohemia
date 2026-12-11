@@ -425,6 +425,7 @@ export {
   groupTradeGoods,
   groupTradeOffer,
   quoteGroupTrade,
+  quoteGroupTradeOffer,
   type GroupTradeOffer,
   type GroupTradeOrder,
   type GroupTradeQuote,

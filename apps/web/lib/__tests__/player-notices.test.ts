@@ -280,6 +280,38 @@ describe('wantsPlayerNotices', () => {
   });
 });
 
+describe('obchod skupiny ve vsi', () => {
+  it('provedený obchod: co prodala a koupila a mince rodu', () => {
+    const line = playerNoticeLine(
+      notice({
+        kind: 'group-traded',
+        payload: {
+          journeyId: 'j',
+          hostId: 'v2',
+          give: { meat: 10 },
+          wants: { grain: 120 },
+          payCoins: 5,
+          receiveCoins: 0,
+        },
+      }),
+    );
+    expect(line.text).toBe(
+      'Skupina obchodovala – prodala 10 kg masa, koupila 120 kg obilí; rod zaplatil 5 mincí.',
+    );
+    expect(line.tone).toBe('info');
+  });
+
+  it('odmítnutý obchod nese větu důvodu; neznámý důvod = obecná věta', () => {
+    const refused = (reason: unknown): string =>
+      playerNoticeLine(
+        notice({ kind: 'group-trade-refused', payload: { journeyId: 'j', hostId: 'v2', reason } }),
+      ).text;
+    expect(refused('no-coins')).toBe('Skupina neobchodovala – rod na to nemá mince.');
+    expect(refused('no-room')).toBe('Skupina neobchodovala – skupina to neunese.');
+    expect(refused(undefined)).toBe('Skupina neobchodovala.');
+  });
+});
+
 describe('isVillageNone', () => {
   it('pozná odpověď hráče bez vsi s upozorněními, ostatní výsledky ne', () => {
     expect(isVillageNone({ noVillage: true, playerNotices: [] })).toBe(true);

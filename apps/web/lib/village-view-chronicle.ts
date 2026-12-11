@@ -1098,8 +1098,10 @@ function exchangeParts(sold: TradeGoods, bought: TradeGoods): string[] {
   ];
 }
 
-/** Věta kroniky o tržním dni vsi; bez mincí „prodala … a koupila …“, s mincemi výčet po čárkách. */
-/** Obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi): co si skupina vyměnila, mince vsi. */
+/**
+ * Obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi; plán 2026-12-11-group-trade, Úloha 7):
+ * u hostitele co si skupina vyměnila a mince vsi; u domovské vsi rodu (jen mince) platba či výnos.
+ */
 function groupTradeText(event: Extract<ChronicleEvent, { kind: 'group-trade' }>): string {
   const has = (goods: TradeGoods): boolean => Object.values(goods).some((n) => (n ?? 0) > 0);
   if (!has(event.sold) && !has(event.bought)) {
@@ -1108,14 +1110,19 @@ function groupTradeText(event: Extract<ChronicleEvent, { kind: 'group-trade' }>)
       : `Rod dostal za obchod skupiny ${coinsText(event.coins)}.`;
   }
   const parts = [
-    ...(has(event.sold) ? [`skupina prodala ${goodsText(event.sold)}`] : []),
+    ...(has(event.sold) ? [`prodala ${goodsText(event.sold)}`] : []),
     ...(has(event.bought) ? [`koupila ${goodsText(event.bought)}`] : []),
-    ...(event.coins > 0 ? [`ves dostala ${coinsText(event.coins)}`] : []),
-    ...(event.coins < 0 ? [`ves zaplatila ${coinsText(-event.coins)}`] : []),
   ];
-  return `Obchod se skupinou: ${parts.join(', ')}.`;
+  const coins =
+    event.coins > 0
+      ? `; ves dostala ${coinsText(event.coins)}`
+      : event.coins < 0
+        ? `; ves zaplatila ${coinsText(-event.coins)}`
+        : '';
+  return `Skupina obchodovala – ${parts.join(', ')}${coins}.`;
 }
 
+/** Věta kroniky o tržním dni vsi; bez mincí „prodala … a koupila …“, s mincemi výčet po čárkách. */
 function marketHeldText(event: Extract<ChronicleEvent, { kind: 'market-held' }>): string {
   if ((event.sold.coins ?? 0) <= 0 && (event.bought.coins ?? 0) <= 0) {
     return `Na trhu ves prodala ${goodsText(event.sold)} a koupila ${goodsText(event.bought)}.`;

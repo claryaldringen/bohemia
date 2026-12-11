@@ -1529,6 +1529,26 @@ churchId, way }` (`parseAttack` – `way` jen `door` / `roof`, nic navíc). Člo
     vyhořelý by A uviděl až další herní den – záznam stavby se týž den nepřepisuje). Snímek žen u dveří hořícího kostela (worker stojí) do
     `E2E_SHOTS_DIR`. Dveře a boj u dveří hlídají unit testy (Úlohy 8 a 9).
 
+## Obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi; plán 2026-12-11-group-trade – Úloha 7, `hud/GroupTrade.tsx`)
+
+Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“. Pravidla a výpočet má server
+(`groupTradeQuote`, krok výpravy `tradeAtVillage` – journey.md, Obchod skupiny ve vsi), rozhraní jen vybere zboží.
+
+- **Tlačítko Obchod** – `expeditionButtons(people).trade` / `.tradeTarget` (`lib/expedition-buttons.ts`): první
+  vybraná skupina, která stojí u vsi (`ExpeditionPersonState.trade` z `PartyView.trade` s číslem skupiny); cíl nese
+  domovskou ves výpravy, hostitele a lidi té skupiny. `tradeWhy: 'at-war'` – zašedlé „Rod vsi je s vámi ve válce.“;
+  jinak skryté. `ExpeditionButtons` ho přidá za Útok (test id `expedition-trade`, ikona vah `resources/balance.png`
+  jako ceny na trhu, popisek „Obchod“). Tlačítko stojí v `ExpeditionButtons`, takže je i v panelu skupiny, i na cizí mapě.
+- **Dialog** – `GroupTrade` (`Dialog`, `Stepper`, `Tooltip`; vzor `MarketPanel`): řada cen dne (ikona vah), sloupce
+  **Dáš** (co skupina nese a ves koupí – nejvýš `min(nese, ves koupí)`) a **Dostaneš** (co ves prodá), kg po deseti,
+  kusy po jedné; rozdíl v mincích s ikonou mince („−N“ platí rod, „+N“ platí ves – popisek), Potvrdit (ikona vah)
+  zašedlé s důvodem u kurzoru (prázdný výběr, `no-coins`, `no-room`, `host-no-coins`…). Potvrzení pošle příkaz
+  `trade` s `maxCoins` = viděná cena a dialog zavře; krok výpravy proběhne při nejbližším taktu a hráč dostane
+  upozornění `group-traded` / `group-trade-refused`. Náhled se načte při otevření (`tradeQuote` – výchozí
+  `groupTradeQuoteAction` přes dynamický import, ať panel netáhne serverový kód; v testech nahrazen).
+- **Věty** – `lib/group-trade-text.ts` (`tradeRefusalText`, `groupTradedText`): jeden zdroj důvodů pro dialog,
+  rozkaz (`expeditionReason`), upozornění i tooltip.
+
 ## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)
 
 Spec: groups.md, řádky 44–46 (les jako budova – garrison v 0 A.D.); jádro – journey.md – Budova –

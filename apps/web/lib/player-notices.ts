@@ -3,8 +3,11 @@ import {
   type LevyPart,
   type PlayerNotice,
   type PlayerNoticeKind,
+  type TradeGood,
+  type TradeGoods,
 } from '@bohemia/game';
 import { formatGameDate } from './game-date';
+import { groupTradedText, tradeRefusalText, type TradeRefusal } from './group-trade-text';
 import { LEVY_UNITS } from './levy-labels';
 import { raidWhere } from './raid-news';
 import type { NoticeLine } from '@/components/game/hud/NoticeLines';
@@ -149,6 +152,28 @@ export function accusativeOf(name: string): string {
   return `${name}a`;
 }
 
+/** Zboží z payloadu upozornění (jen kladná konečná čísla); cokoli jiného – nic. */
+function goodsOf(value: unknown): TradeGoods {
+  const out: TradeGoods = {};
+  if (typeof value !== 'object' || value === null) return out;
+  for (const [good, amount] of Object.entries(value)) {
+    if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+      out[good as TradeGood] = amount;
+    }
+  }
+  return out;
+}
+
+const numberOf = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : 0;
+
+/** Věta důvodu odmítnutého obchodu malým písmenem po pomlčce; neznámý důvod – null. */
+function tradeReasonOf(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = tradeRefusalText(value as TradeRefusal);
+  return typeof text === 'string' ? text.charAt(0).toLowerCase() + text.slice(1) : null;
+}
+
 function stringOf(value: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
@@ -288,11 +313,18 @@ function textOf(n: PlayerNotice): string {
     }
     // skupina jiného rodu napadla lidi hráče (groups.md – bod 9) – jméno hlavy rodu útočníka jako
     // u opovědi války (text návrh Clauda)
-    // obchod skupiny ve vsi (plán 2026-12-11-group-trade) – texty s věcmi doplní Úloha 7
+    // obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi; plán 2026-12-11-group-trade, Úloha 7)
     case 'group-traded':
-      return 'Skupina obchodovala ve vsi.';
-    case 'group-trade-refused':
-      return 'Skupina neobchodovala – obchod se nepovedl.';
+      return groupTradedText(
+        goodsOf(n.payload.give),
+        goodsOf(n.payload.wants),
+        numberOf(n.payload.payCoins),
+        numberOf(n.payload.receiveCoins),
+      );
+    case 'group-trade-refused': {
+      const why = tradeReasonOf(n.payload.reason);
+      return why === null ? 'Skupina neobchodovala.' : `Skupina neobchodovala – ${why}`;
+    }
     case 'party-attacked':
       return `${otherName(n.payload)} napadl naše lidi!`;
     case 'foreign-army':

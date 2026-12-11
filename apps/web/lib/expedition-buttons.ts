@@ -4,9 +4,11 @@ import {
   type GridCell,
   type MemberHorse,
   type PartyRaidView,
+  type PartyTradeView,
   type PatrolSettings,
 } from '@bohemia/game';
 import type { PartyView } from './journey-view';
+import { tradeRefusalText } from './group-trade-text';
 import type { ScenePerson } from './person-view';
 
 // Tlačítka Osedlat / Sesednout / Domů v panelu vybraných lidí (expeditions.md – Co hráč vidí)
@@ -51,6 +53,13 @@ export interface ExpeditionPersonState {
    * 2026-12-10-church-attack): uvnitř rozkazy neplatí, jen Vyjít; chybí – venku.
    */
   inForest?: true;
+  /**
+   * Ves, kde jeho skupina stojí a smí obchodovat (`PartyView.trade` – groups.md, Obchod skupiny ve
+   * vsi; plán 2026-12-11-group-trade, Úloha 7), s číslem skupiny; chybí – neobchoduje.
+   */
+  trade?: PartyTradeView & { party: number };
+  /** Proč Obchod nejde, když skupina u vsi stojí (`PartyView.tradeWhy`): rod vsi je ve válce. */
+  tradeWhy?: 'at-war';
 }
 
 /** Důvod zašedlého Osedlat a Sesednout u útočníka v souboji se zvěří. */
@@ -67,8 +76,46 @@ export interface ExpeditionButtonStates {
   attack: ButtonState;
   /** Vyjít z hustého lesa – je-li někdo z vybraných v lese (`inForest`); jinak skryté. */
   exit: ButtonState;
+  /** Obchod skupiny ve vsi (tlačítko s vahami); skryté, když žádná vybraná skupina nestojí u vsi. */
+  trade: ButtonState;
+  /** Kde a s kým obchoduje první vybraná skupina u vsi; null – nikde. */
+  tradeTarget: TradeTarget | null;
   /** Kořist skupin vybraných – součet za skupiny (`PartyRaidView`); null – nic nenesou. */
   loot: RaidLoot | null;
+}
+
+/** Cíl Obchodu: domovská ves výpravy, ves hostitele a lidé skupiny, kteří obchodují. */
+export interface TradeTarget {
+  home: string;
+  hostId: string;
+  name: string;
+  people: number[];
+}
+
+/**
+ * Obchod vybraných lidí: první skupina u vsi, se kterou smí obchodovat (`trade`), určí cíl a lidi
+ * (jen její); bez ní zašedlé s důvodem, je-li rod vsi ve válce, jinak skryté.
+ */
+function tradeStates(
+  people: readonly ExpeditionPersonState[],
+): Pick<ExpeditionButtonStates, 'trade' | 'tradeTarget'> {
+  const first = people.find((p) => p.trade !== undefined)?.trade;
+  if (first !== undefined) {
+    return {
+      trade: 'enabled',
+      tradeTarget: {
+        home: first.home,
+        hostId: first.villageId,
+        name: first.name,
+        people: people.filter((p) => p.trade?.party === first.party).map((p) => p.personId),
+      },
+    };
+  }
+  const war = people.some((p) => p.tradeWhy === 'at-war');
+  return {
+    trade: war ? { disabled: tradeRefusalText('at-war') } : 'hidden',
+    tradeTarget: null,
+  };
 }
 
 /** Kořist skupin v panelu: jídlo (kg), dobytek (kusů) a odvedení se zajatci. */
@@ -138,6 +185,7 @@ export function expeditionButtons(
     home: people.some((p) => p.inParty) ? 'enabled' : 'hidden',
     attack,
     exit,
+    ...tradeStates(people),
     ...raidStates(people),
   };
 }
@@ -174,6 +222,8 @@ export function expeditionPersonState(
       ...(group?.forest === undefined && group?.church === undefined
         ? {}
         : { inForest: true as const }),
+      ...(party.trade ? { trade: { ...party.trade, party: party.id } } : {}),
+      ...(party.tradeWhy ? { tradeWhy: party.tradeWhy } : {}),
     };
   }
   if (!person?.expedition || person.expedition.inParty) return null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseExpeditionInput } from '../expedition-input';
+import { parseExpeditionInput, parseTradeQuoteInput } from '../expedition-input';
 
 // Tvar vstupu příkazu výpravě (expeditions.md – Výběr a skupina).
 
@@ -398,6 +398,58 @@ describe('parseExpeditionInput', () => {
       { kind: 'church', villageId: 'x'.repeat(65), churchId: 3 },
     ]) {
       expect(parseExpeditionInput(input({ command: { kind: 'enter', target } }))).toBeNull();
+    }
+  });
+});
+
+describe('Obchod skupiny (plán 2026-12-11-group-trade – Úloha 7)', () => {
+  const trade = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    kind: 'trade',
+    hostId: 'v-2',
+    give: { meat: 10 },
+    wants: { grain: 120 },
+    maxCoins: 5,
+    ...over,
+  });
+  const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+
+  it('platný příkaz projde beze změny', () => {
+    expect(command(trade())).toEqual(trade());
+    expect(command(trade({ give: {}, maxCoins: 0 }))).toEqual(trade({ give: {}, maxCoins: 0 }));
+  });
+
+  it('cizí zboží, necelé kusy, záporná a nekonečná čísla, nic navíc, chybějící hostId – null', () => {
+    for (const bad of [
+      trade({ give: { sword: 1 } }),
+      trade({ wants: { grain: -1 } }),
+      trade({ wants: { grain: Infinity } }),
+      trade({ wants: { grain: 'x' } }),
+      trade({ give: {}, wants: {} }),
+      trade({ give: { grain: 5 }, wants: { grain: 5 } }),
+      trade({ maxCoins: -1 }),
+      trade({ maxCoins: null }),
+      trade({ extra: 1 }),
+      trade({ hostId: undefined }),
+      trade({ hostId: '' }),
+      trade({ hostId: 'x'.repeat(65) }),
+      trade({ give: [] }),
+    ]) {
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
+    }
+  });
+
+  it('náhled ceny: ves, lidé a hostitel, nic navíc', () => {
+    const quote = { villageId: ID, people: [1, 2], hostId: 'v-2' };
+    expect(parseTradeQuoteInput(quote)).toEqual(quote);
+    for (const bad of [
+      { ...quote, people: [] },
+      { ...quote, people: [1, 1] },
+      { ...quote, hostId: '' },
+      { ...quote, extra: 1 },
+      { villageId: ID, people: [1] },
+      null,
+    ]) {
+      expect(parseTradeQuoteInput(bad)).toBeNull();
     }
   });
 });

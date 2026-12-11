@@ -1,6 +1,7 @@
 import {
   cleanPatrolSettings,
   validPatrolSettings,
+  validTradeOrder,
   type ExpeditionCommand,
   type HerdSpecies,
   type PersonRef,
@@ -262,6 +263,44 @@ function parseForest(target: Record<string, unknown>): ExpeditionCommand | null 
   };
 }
 
+/** Id vsi hostitele Obchodu: neprázdný řetězec nejvýš 64 znaků; jinak null. */
+function hostIdOf(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 && value.length <= 64 ? value : null;
+}
+
+/**
+ * Obchod skupiny (plán 2026-12-11-group-trade – Úloha 7): `{ kind: 'trade', hostId, give, wants,
+ * maxCoins }` bez dalších klíčů; zboží jen skupiny, kladná konečná množství (`validTradeOrder`).
+ */
+function parseTrade(value: Record<string, unknown>): ExpeditionCommand | null {
+  if (Object.keys(value).length !== 5) return null;
+  const hostId = hostIdOf(value.hostId);
+  const order = validTradeOrder({
+    give: value.give,
+    wants: value.wants,
+    maxCoins: value.maxCoins,
+  });
+  if (hostId === null || order === null) return null;
+  // totéž zboží na obou stranách nedává smysl (krok výpravy by ho stejně odmítl – `bad-order`)
+  if (Object.keys(order.give).some((good) => good in order.wants)) return null;
+  return { kind: 'trade', hostId, ...order };
+}
+
+/**
+ * Náhled ceny Obchodu `{ villageId, people, hostId }` (domovská ves výpravy, lidé skupiny a ves, kde
+ * skupina stojí) bez dalších klíčů; jinak null.
+ */
+export function parseTradeQuoteInput(
+  raw: unknown,
+): { villageId: string; people: number[]; hostId: string } | null {
+  if (!isRecord(raw) || Object.keys(raw).length !== 3) return null;
+  const villageId = villageIdOf(raw);
+  const people = parsePeople(raw.people);
+  const hostId = hostIdOf(raw.hostId);
+  if (villageId === null || people === null || hostId === null) return null;
+  return { villageId, people, hostId };
+}
+
 /**
  * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
  * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
@@ -272,6 +311,7 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
   if (!isRecord(value)) return null;
   if (value.kind === 'attack') return parseAttack(value);
   if (value.kind === 'enter') return parseEnter(value);
+  if (value.kind === 'trade') return parseTrade(value);
   if (
     value.kind === 'saddle' ||
     value.kind === 'dismount' ||

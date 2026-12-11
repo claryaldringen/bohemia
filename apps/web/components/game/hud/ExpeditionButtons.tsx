@@ -8,8 +8,10 @@ import {
   type ExpeditionPersonState,
   type PatrolPanel,
   type RaidLoot,
+  type TradeTarget,
 } from '@/lib/expedition-buttons';
 import { formatInteger } from '@/lib/village-format';
+import { GroupTrade, type GroupTradeAnswer } from './GroupTrade';
 import { PatrolRows } from './selection/patrol';
 import { Tooltip } from './Tooltip';
 
@@ -33,6 +35,23 @@ const COMMANDS: Record<keyof typeof ICONS, ExpeditionCommand> = {
   home: { kind: 'order', order: { kind: 'home' } },
   exit: { kind: 'exit' },
 };
+
+/** Obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi): ikona vah jako ceny na trhu. */
+const TRADE_LABEL = 'Obchod';
+const TRADE_ICON = '/icons/resources/balance.png';
+
+/**
+ * Náhled Obchodu ze serveru (server action `groupTradeQuoteAction`); načte se až při otevření
+ * dialogu, ať panel nenese serverový kód.
+ */
+async function serverTradeQuote(target: TradeTarget): Promise<GroupTradeAnswer> {
+  const { groupTradeQuoteAction } = await import('@/app/game/actions/journey');
+  return groupTradeQuoteAction({
+    villageId: target.home,
+    people: target.people,
+    hostId: target.hostId,
+  });
+}
 
 /** Útok (Martin 6. 12. 2026: „Dalším tláčítkem u každého člověka by měl být útok“). */
 const ATTACK_LABEL = 'Útok';
@@ -199,6 +218,7 @@ export function ExpeditionButtons({
   patrol = null,
   attack = null,
   placement = 'above',
+  tradeQuote = serverTradeQuote,
 }: {
   people: readonly ExpeditionPersonState[];
   command: (c: ExpeditionCommand, screen?: { x: number; y: number }) => void;
@@ -207,14 +227,18 @@ export function ExpeditionButtons({
   /** Zaměřování Útoku (`useExpeditionOrders`); null – tlačítko Útok není. */
   attack?: AttackAim | null | undefined;
   placement?: 'above' | 'below';
+  /** Odkud dialog Obchodu bere ceny a nabídku vsi (výchozí server; v testech nahrazené). */
+  tradeQuote?: (target: TradeTarget) => Promise<GroupTradeAnswer>;
 }): ReactElement | null {
   const states = expeditionButtons(people);
+  const [trading, setTrading] = useState<TradeTarget | null>(null);
   const kinds = (['saddle', 'dismount', 'home', 'exit'] as const).filter(
     (k) => states[k] !== 'hidden',
   );
   const attacks = attack !== null && states.attack !== 'hidden';
   const { loot } = states;
-  if (kinds.length === 0 && !patrol && !attacks && loot === null) return null;
+  const trades = states.trade !== 'hidden';
+  if (kinds.length === 0 && !patrol && !attacks && !trades && loot === null) return null;
   return (
     <div className="flex items-center gap-1.5" data-testid="expedition-buttons">
       {kinds.map((kind) => {
@@ -241,6 +265,41 @@ export function ExpeditionButtons({
       })}
       {patrol && <PatrolGuide patrol={patrol} placement={placement} />}
       {attack && <AttackButton state={states.attack} attack={attack} placement={placement} />}
+      {trades && (
+        <Tooltip
+          content={
+            typeof states.trade === 'object'
+              ? `${TRADE_LABEL} – ${states.trade.disabled}`
+              : TRADE_LABEL
+          }
+          placement={placement}
+        >
+          <button
+            type="button"
+            data-testid="expedition-trade"
+            aria-label={TRADE_LABEL}
+            disabled={typeof states.trade === 'object'}
+            className="hud-icon-button h-9 w-9 disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale"
+            onClick={(e) => {
+              setTrading(states.tradeTarget);
+              // fokus po kliknutí by držel popisek otevřený
+              e.currentTarget.blur();
+            }}
+          >
+            <img src={TRADE_ICON} alt="" width={64} height={64} className="h-full w-full" />
+          </button>
+        </Tooltip>
+      )}
+      {trading && (
+        <GroupTrade
+          target={trading}
+          loadQuote={tradeQuote}
+          onConfirm={(order, screen) =>
+            command({ kind: 'trade', hostId: trading.hostId, ...order }, screen)
+          }
+          onClose={() => setTrading(null)}
+        />
+      )}
       {loot && <LootNumbers loot={loot} placement={placement} />}
     </div>
   );

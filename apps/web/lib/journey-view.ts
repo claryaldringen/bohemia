@@ -11,6 +11,7 @@ import type {
   SeenCell,
   WarSceneBattle,
 } from '@bohemia/game';
+import { tradeRefusalText } from './group-trade-text';
 import type { LandscapeTransfer } from './landscape-transfer';
 import type {
   JourneyLook,
@@ -172,13 +173,13 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
     // Vejít do kostela (Úloha 6 plánu 2026-12-10-church-attack) – kostel mezitím vyhořel
     case 'no-church':
       return CHURCH_GONE;
-    // Obchod skupiny (plán 2026-12-11-group-trade – Úloha 5; texty dopilovává Úloha 7)
+    // Obchod skupiny (plán 2026-12-11-group-trade – Úlohy 5 a 7)
     case 'trade-bad':
-      return 'Tohle nejde.';
+      return tradeRefusalText('bad-order');
     case 'trade-not-here':
-      return 'Tady se neobchoduje.';
+      return tradeRefusalText('trade-not-here');
     case 'at-war':
-      return 'Jste ve válce.';
+      return tradeRefusalText('at-war');
     case 'no-village':
     case 'nobody':
     case 'refused':

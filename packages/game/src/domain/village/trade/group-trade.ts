@@ -105,6 +105,18 @@ export function quoteGroupTrade(
   order: GroupTradeOrder,
   carried: TradeGoods,
 ): GroupTradeQuote {
+  return quoteGroupTradeOffer(groupTradeOffer(host, day), order, carried);
+}
+
+/**
+ * Totéž nad hotovou nabídkou vsi (`groupTradeOffer`): tak počítá rozdíl v mincích náhled v dialogu
+ * Obchodu z toho, co vrátil server, stejnou funkcí jako krok výpravy (bez stavu vsi v prohlížeči).
+ */
+export function quoteGroupTradeOffer(
+  offer: GroupTradeOffer,
+  order: GroupTradeOrder,
+  carried: TradeGoods,
+): GroupTradeQuote {
   const refuse = (reason: GroupTradeRefusal): GroupTradeQuote => ({ ok: false, reason });
   const give = cleaned(order.give);
   const wants = cleaned(order.wants);
@@ -116,7 +128,6 @@ export function quoteGroupTrade(
   if (giveGoods.some((good) => give[good]! > (carried[good] ?? 0) + NOISE)) {
     return refuse('bad-order');
   }
-  const offer = groupTradeOffer(host, day);
   if (Object.keys(offer.sells).length + Object.keys(offer.buys).length === 0) {
     return refuse('nothing-offered');
   }

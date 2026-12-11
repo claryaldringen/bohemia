@@ -10,6 +10,7 @@ import {
   type ExpeditionPersonState,
   type PatrolPanel,
 } from '@/lib/expedition-buttons';
+import type { PartyView } from '@/lib/journey-view';
 import type { ScenePerson } from '@/lib/person-view';
 import { ExpeditionButtons } from '../ExpeditionButtons';
 
@@ -90,6 +91,8 @@ describe('expeditionButtons', () => {
       home: 'hidden',
       attack: 'enabled',
       exit: 'hidden',
+      trade: 'hidden',
+      tradeTarget: null,
       loot: null,
     });
   });
@@ -102,6 +105,8 @@ describe('expeditionButtons', () => {
       home: 'enabled',
       attack: 'enabled',
       exit: 'hidden',
+      trade: 'hidden',
+      tradeTarget: null,
       loot: null,
     });
   });
@@ -529,5 +534,96 @@ describe('Vyjít z hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2
     expect(expeditionPersonState(undefined, 7, [inChurch], null)).toMatchObject({
       inForest: true,
     });
+  });
+});
+
+describe('Obchod skupiny (plán 2026-12-11-group-trade – Úloha 7)', () => {
+  const trade = (party: number): NonNullable<ExpeditionPersonState['trade']> => ({
+    party,
+    home: 'v-1',
+    villageId: 'v-2',
+    name: 'Lhota',
+    houseId: null,
+    carried: { meat: 10 },
+    room: 100,
+  });
+
+  it('tlačítko jen u skupiny se vsí; lidé téže skupiny jsou v cíli', () => {
+    const states = expeditionButtons([
+      person({ personId: 1, inParty: true, trade: trade(5) }),
+      person({ personId: 2, inParty: true, trade: trade(5) }),
+      person({ personId: 3, inParty: true, trade: trade(6) }),
+    ]);
+    expect(states.trade).toBe('enabled');
+    expect(states.tradeTarget).toEqual({
+      home: 'v-1',
+      hostId: 'v-2',
+      name: 'Lhota',
+      people: [1, 2],
+    });
+    expect(expeditionButtons([person({ inParty: true })]).trade).toBe('hidden');
+  });
+
+  it('rod vsi ve válce – zašedlé s důvodem', () => {
+    const states = expeditionButtons([person({ inParty: true, tradeWhy: 'at-war' })]);
+    expect(states.trade).toEqual({ disabled: 'Rod vsi je s vámi ve válce.' });
+    expect(states.tradeTarget).toBeNull();
+  });
+
+  it('člen skupiny se `trade` v pohledu má stav s obchodem', () => {
+    const view = {
+      id: 5,
+      people: [{ personId: 3, group: 1, rider: false, mounted: false, horse: null }],
+      groups: [{ id: 1, cell: { x: 0, y: 0 } }],
+      horseWork: null,
+      trade: { villageId: 'v-2', name: 'Lhota', houseId: null, home: 'v-1', carried: {}, room: 5 },
+    } as unknown as PartyView;
+    expect(expeditionPersonState(undefined, 3, [view], null)?.trade).toMatchObject({
+      party: 5,
+      villageId: 'v-2',
+    });
+  });
+
+  it('tlačítko Obchod otevře dialog a potvrzení pošle příkaz', async () => {
+    const command = vi.fn();
+    const quote = vi.fn(() =>
+      Promise.resolve({
+        prices: { grain: 0.1 },
+        sells: { grain: 500 },
+        buys: {},
+        carried: {},
+        coins: 100,
+        hostCoins: 0,
+        room: 200,
+      }),
+    );
+    await act(async () => {
+      root.render(
+        <ExpeditionButtons
+          people={[person({ personId: 1, inParty: true, trade: trade(5) })]}
+          command={command}
+          tradeQuote={quote}
+        />,
+      );
+    });
+    expect(q('expedition-trade')).not.toBeNull();
+    await act(async () => q('expedition-trade')?.click());
+    expect(quote).toHaveBeenCalledWith({
+      home: 'v-1',
+      hostId: 'v-2',
+      name: 'Lhota',
+      people: [1],
+    });
+    const plus = document.body.querySelector<HTMLElement>(
+      '[data-testid="group-trade-want-grain-plus"]',
+    );
+    await act(async () => plus?.click());
+    await act(async () =>
+      document.body.querySelector<HTMLElement>('[data-testid="group-trade-confirm"]')?.click(),
+    );
+    expect(command).toHaveBeenCalledWith(
+      { kind: 'trade', hostId: 'v-2', give: {}, wants: { grain: 10 }, maxCoins: 1 },
+      expect.anything(),
+    );
   });
 });
