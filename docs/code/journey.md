@@ -2458,6 +2458,34 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   web `journey-riders.test.ts` (dveře, žebřík, šípy na střechu, vyjití ze dveří), `church-fire.test.ts`,
   `journey-wrecks.test.ts`, `battle-fx.test.ts`.
 
+## Útok skupiny na dřevěnou stavbu (groups.md – Útok na dřevěné stavby – plán 2026-12-10-wooden-fire)
+
+Martin 10. 12. 2026: „Když dá hráč útok na palisádu, tak to znamená jen útok na určitý úsek.“
+Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návrh Clauda); boj s cílem –
+`war.md` (Cíl hloučku). Úloha 4: cíl a příkaz.
+
+- **Cíl** – `StructureTarget` (`journey-types.ts`, člen `FightTarget`): `kind: 'structure'`, ves
+  `villageId` a její rod `houseId`, `cell`, `ref` (`AttackedStructureRef` – úsek `section`, brána
+  `gate`, ohrada `pen`, modla či svatyně `idol` / `shrine`), místo `pos` a jméno vsi pro kroniku
+  nájezdu. Příkaz je `ExpeditionCommand` `attack` s cílem `{ villageId, structure }`.
+- **Ověření** – `verifyStructure` (`application/expedition.ts`) vedle `verifyBuilding`: ves a rod
+  podle `verifyRaid` (ve válce i pravým tlačítkem, v míru tlačítkem Útok – válku začne nájezd na
+  ves stavby; chráněný rod `protected`; vlastní ves a neznámá stavba či opevnění `no-target`).
+  Stav stavby je `structureStands` (village/disasters/structure-fire.ts), místo `structureSpotOf`,
+  za hradbou `shutInWalls`, dojde-li vůdce výběru `houseReachable` po mřížce mapy.
+- **Místo** (`domain/war/structure-spots.ts` – `structureSpotOf`; `forts` je `battleForts` vsi) –
+  úsek: venku (3 m před čárou hradby, jako `opening.out`) u středu stojícího dílu (`sectionSegments`)
+  nejblíž vůdci; brána: před vraty (`offsetM`); ohrada: přístřešek (první čtverec); modla a svatyně:
+  `position`. Stavba, která nestojí, nemá místo (null). Muži k místu dojdou pěšky, luk nepomůže.
+- **Důvody u kurzoru** (`structureRefusal`, `reason: 'no-target'` s `text`) – „Val se prolomit nedá.“
+  (úsek jen val), „Stavba nestojí.“, „Úsek už je prolomený.“ / „Brána už je prolomená.“ (žádný stojící
+  díl), „Ohrada je za hradbou.“ (též „Modla …“, „Svatyně …“; hradba bez jediné mezery či průlomu –
+  `shutInWalls`, brány jsou při útoku zavřené; napřed Útok na úsek nebo bránu), „Ke stavbě se nedá
+  dojít.“ (za vodou bez brodu). Roštová a komorová hradba se zničit dá (podkopem – návrh Clauda,
+  Otázka 5), žádný důvod pro ni není.
+- Krok výpravy (nájezd, dojití na místo, předání cíle boji) – Úloha 5; testy `structure-spots.test.ts`
+  (`domain/war/__tests__`), `expedition-structure.test.ts` (`application/__tests__`).
+
 ## Varování vsí před skupinou (plán 2026-12-06-groups – Úloha B5 – `domain/war/journey-alarm.ts`)
 
 - **Proč** (groups.md – body 9 a 14, Rozhodnutí plánu 14) – ves reaguje na skupinu jako na tažení:

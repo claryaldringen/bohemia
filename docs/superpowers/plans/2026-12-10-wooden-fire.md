@@ -232,9 +232,11 @@ export function structureRefusal(input: {
 
 Texty: „Úsek už je prolomený.“, „Stavba nestojí.“, „Val se prolomit nedá.“, „Ohrada je za hradbou.“, „Ke stavbě se nedá dojít.“ (u roštové a komorové hradby „Tahle hradba se zničit nedá.“ jen, odpoví-li Martin na Otázku 5 ne).
 
-- [ ] **Step 1: Testy** – `structure-spots`: úsek (venku u nejbližšího stojícího dílu), brána, ohrada, modla; `structureRefusal` po větvích. Use-case: `Útok na úsek palisády cizí vsi – cíl s ref a pos`; `brána, ohrada`; `úsek jen valu – „Val se prolomit nedá.“`; `prolomený úsek – „Úsek už je prolomený.“`; `ohrada za zavřenou hradbou – „Ohrada je za hradbou.“`; `za řekou bez brodu – „Ke stavbě se nedá dojít.“`; `mír jen tlačítkem Útok jako ves` (`verifyRaid`); `vlastní ves nejde`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (`verifyStructure` podle `verifyBuilding`: ves a rod `verifyRaid`, mřížka `gridOn`, dostupnost `houseReachable` od vůdce výběru, za hradbou `battleForts` jako `arrowRefusal`) → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (nová sekce „Útok skupiny na dřevěnou stavbu“ – Cíl a příkaz), commit `feat(game): útok na dřevěnou stavbu – cíl a příkaz`.
+- [x] **Step 1: Testy** – `structure-spots`: úsek (venku u nejbližšího stojícího dílu), brána, ohrada, modla; `structureRefusal` po větvích. Use-case: `Útok na úsek palisády cizí vsi – cíl s ref a pos`; `brána, ohrada`; `úsek jen valu – „Val se prolomit nedá.“`; `prolomený úsek – „Úsek už je prolomený.“`; `ohrada za zavřenou hradbou – „Ohrada je za hradbou.“`; `za řekou bez brodu – „Ke stavbě se nedá dojít.“`; `mír jen tlačítkem Útok jako ves` (`verifyRaid`); `vlastní ves nejde`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (`verifyStructure` podle `verifyBuilding`: ves a rod `verifyRaid`, mřížka `gridOn`, dostupnost `houseReachable` od vůdce výběru, za hradbou `battleForts` jako `arrowRefusal`) → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (nová sekce „Útok skupiny na dřevěnou stavbu“ – Cíl a příkaz), commit `feat(game): útok na dřevěnou stavbu – cíl a příkaz`.
+
+**Hotovo – odchylky:** (11. 12. 2026) `structureSpotOf` bere navíc `forts` (`battleForts` mapy vsi – tvar opevnění nejde z `VillageState` samotného) a `structureRefusal` navíc `structure` (druh stavby – text brány a modly); texty navíc „Brána už je prolomená.“, „Modla / Svatyně je za hradbou.“. „Tahle hradba se zničit nedá.“ se nepoužívá (Otázka 5 – návrh Clauda: roštová a komorová hradba se podkopává). `shutInWalls` (nová funkce v `structure-spots.ts`): za hradbou je stavba v obvodu opevnění bez jediného prolomeného, zbořeného či chybějícího dílu (brány jsou při útoku zavřené). Aby šel typecheck, `journey-parties.ts` čte `personId` jen u cíle `village`; krok výpravy se `structure` cílem (nájezd, dojití, předání boji) je Úloha 5.
 
 ---
 

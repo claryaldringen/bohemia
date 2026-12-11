@@ -2,6 +2,7 @@ import type { ChurchStock } from '../village/core/church-stores';
 import type { NewVillageEvent } from '../village/core/inbox';
 import type { GridCell } from '../village/people/world-grid';
 import type {
+  AttackedStructureRef,
   CartKind,
   HerdSpecies,
   Person,
@@ -545,6 +546,24 @@ export interface BuildingTarget {
 }
 
 /**
+ * Cíl Útoku – dřevěná stavba vsi `villageId` (rod `houseId`): úsek hradby, brána, ohrada, modla
+ * či svatyně (`ref`; plán 2026-12-10-wooden-fire – Úloha 4; groups.md – Útok na dřevěné stavby).
+ * Skupina napřed jede nájezd na ves stavby, pak dojde k místu `pos` (`structureSpotOf`) a boj
+ * u vsi nese její cíl.
+ */
+export interface StructureTarget {
+  kind: 'structure';
+  villageId: string;
+  houseId: string;
+  cell: GridCell;
+  ref: AttackedStructureRef;
+  /** Kam skupina jde (`structureSpotOf`) – boj začne, až tam hlouček stojí. */
+  pos: Pos;
+  /** Jméno vsi – kronika nájezdu (`villageTargetOf`); chybí – bez jména. */
+  name?: string;
+}
+
+/**
  * Stavba zapálená výpravou (`journey-burn.ts`): `litDay` – den výpravy, kdy stavba chytla (ves
  * dostane `building-fire` následující den, požár podle pravidel náhodného požáru). Chybí – starší
  * bod z doby, kdy se zapalovalo po člověkohodinách (do 9. 12. 2026; nese ještě práci a slámu ze
@@ -657,7 +676,13 @@ export interface DoorSeat {
  * most (`BridgeTarget`), dřevěná stavba (`BuildingTarget`), nebo kostel (`ChurchTarget`).
  */
 export type FightTarget =
-  PartyTarget | VillageTarget | CaravanTarget | BridgeTarget | BuildingTarget | ChurchTarget;
+  | PartyTarget
+  | VillageTarget
+  | CaravanTarget
+  | BridgeTarget
+  | BuildingTarget
+  | ChurchTarget
+  | StructureTarget;
 
 /**
  * Karavana kupců na mapě – fakta světa kroku (`CampaignWorld.caravansOn`; Úloha B14): kudy jede

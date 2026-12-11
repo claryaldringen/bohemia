@@ -7,7 +7,15 @@ import { villageManor, villageManorId } from '../domain/village/people/manor';
 import { isJourneyAway } from '../domain/village/people/people';
 import { homeOf as homeOfVillage, homeVillageIds, memberKey } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
-import type { HerdSpecies, Person, PersonRef, VillageState } from '../domain/village/types';
+import type {
+  AttackedStructureRef,
+  HerdSpecies,
+  Person,
+  PersonRef,
+  VillageState,
+} from '../domain/village/types';
+import { structureStands } from '../domain/village/disasters/structure-fire';
+import { villageFortifications } from '../domain/village/fortification/state/fortifications';
 import { herdIn, takeHerd } from '../domain/village/fortification/state/refugees';
 import { moveHuntAway, reserveBeaters } from '../domain/village/wildlife/hunt';
 import { sendAway } from '../domain/vassalage';
@@ -58,6 +66,7 @@ import { isArcher, isBowman } from '../domain/war/journey-arrows';
 import { memberHasBow } from '../domain/war/journey-quiver';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
 import { houseReachable } from '../domain/war/journey-plunder';
+import { shutInWalls, structureRefusal, structureSpotOf } from '../domain/war/structure-spots';
 import { forestDoorFor, forestRegionAt } from '../domain/war/forest-regions';
 import { nearestReachableForest } from '../domain/war/forest-doors';
 import { marchBridgesOf } from '../domain/war/march-grid';
@@ -127,6 +136,11 @@ export type ExpeditionCommand =
          * 2026-12-10-church-attack – Otázka 2).
          */
         | { villageId: string; churchId: number; way: 'door' | 'roof' }
+        /**
+         * Dřevěná stavba vsi `villageId` – úsek hradby, brána, ohrada, modla či svatyně (plán
+         * 2026-12-10-wooden-fire – Úloha 4; groups.md – Útok na dřevěné stavby).
+         */
+        | { villageId: string; structure: AttackedStructureRef }
         /**
          * Vlastní zajatec (ves a číslo) – padne bez boje (groups.md, řádek 40; Úloha 6 plánu
          * 2026-12-08-captives-forest-herds – `verifyCaptive`).
@@ -1175,6 +1189,10 @@ async function verifyAttack(
     const { villageId, dwellingId } = command.target;
     return verifyBuilding(deps, input, plan, at!, villageId, dwellingId, command.force);
   }
+  if ('structure' in command.target) {
+    const { villageId, structure } = command.target;
+    return verifyStructure(deps, input, plan, at!, villageId, structure, command.force);
+  }
   if ('churchId' in command.target) {
     return verifyChurch(deps, input, plan, at!, command.target, command.force);
   }
@@ -1387,6 +1405,60 @@ async function verifyBuilding(
       dwellingId,
       houseId: verdict.target.houseId,
       cell: { ...from.cell },
+      pos: at,
+    },
+  };
+}
+
+/**
+ * Útok na dřevěnou stavbu (plán 2026-12-10-wooden-fire – Úloha 4; groups.md – Útok na dřevěné
+ * stavby, Rozhodnutí plánu 1, 3 a 8): úsek hradby, brána, ohrada, modla či svatyně `ref` vsi
+ * `villageId` stojí v den výběru, jinak `no-target` s důvodem u kurzoru (`structureRefusal` –
+ * „Úsek už je prolomený.“, „Val se prolomit nedá.“, „Ohrada je za hradbou.“, „Ke stavbě se nedá
+ * dojít.“). Ves a rod podle Útoku na ves (`verifyRaid` – za války i pravým tlačítkem, v míru
+ * tlačítkem Útok; válku začne nájezd na ves stavby). Cíl je místo u stavby (`structureSpotOf`);
+ * muži k němu dojdou pěšky – luk nepomůže, střelci jen ostřelují lidi na hradbě.
+ */
+async function verifyStructure(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  plan: Plan,
+  from: CampaignPlace,
+  villageId: string,
+  ref: AttackedStructureRef,
+  force: boolean,
+): Promise<Verdict> {
+  const record = await deps.villages.find(villageId);
+  if (!record) return refused('no-target');
+  const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
+  if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
+  const state = record.state;
+  const day = plan.situation.day;
+  const stands = structureStands(state, day, ref);
+  const forts = battleForts(
+    (await deps.cells.mapOf(from.cell)).landscape,
+    villageFortifications(state),
+  );
+  const at = structureSpotOf(state, day, ref, from.pos, forts);
+  const fortified = ref.structure === 'section' || ref.structure === 'gate';
+  const known = fortified ? forts.some((f) => f.fort.id === ref.fortificationId) : true;
+  if (!known || (at === null && stands === 'ok')) return refused('no-target');
+  const shutIn = !fortified && at !== null && shutInWalls(forts, day, at);
+  const reachable =
+    at === null || houseReachable(await gridOn(deps, plan, from.cell), from.pos, at);
+  const text = structureRefusal({ structure: ref.structure, stands, reachable, shutIn });
+  if (text !== null || at === null) {
+    return { ok: false, reason: 'no-target', text: text ?? 'Stavba nestojí.' };
+  }
+  return {
+    ok: true,
+    target: {
+      kind: 'structure',
+      villageId,
+      ...(verdict.target.name === undefined ? {} : { name: verdict.target.name }),
+      houseId: verdict.target.houseId,
+      cell: { ...from.cell },
+      ref,
       pos: at,
     },
   };

@@ -326,13 +326,14 @@ function attackPeople(
     const busy = raid
       ? chosen.filter((m) => raid.parties.includes(partyOfGroup.get(m.group)!))
       : [];
-    if (raid?.battle?.outcome === 'ongoing' && t.personId !== undefined) {
+    const personId = t.kind === 'village' ? t.personId : undefined;
+    if (raid?.battle?.outcome === 'ongoing' && personId !== undefined) {
       const b = raid.battle;
       const mine = busy.flatMap((m) => {
         const f = b.fighters.find((x) => x.id === `a:${raid.people.indexOf(m.ref.personId)}`);
         return f ? [f] : [];
       });
-      strikeFoe(b, mine, `d:${t.personId}`);
+      strikeFoe(b, mine, `d:${personId}`);
     }
     rest = chosen.filter((m) => !busy.includes(m));
   }
