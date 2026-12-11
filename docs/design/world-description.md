@@ -47,19 +47,33 @@ slova citovaná s datem, ostatní návrh Clauda.
   co nejblíž původní vsi, jen uvnitř hranice světa ([world.md](../code/world.md) – Ves syna);
   popis světa k výběru místa neslouží.
 
+## Vztah k rodu (Martin 11. 12. 2026)
+
+Martin 11. 12. 2026: „Jak na mapě světa poznám, která území jsou moje, která mých vazalů, která
+neutrální a která nepřátelská?“ – na návrh Clauda „Ano“:
+
+- **Popis světa** u známé vsi doplní vztah k rodu hráče, jen když nějaký je: „naše ves“ (ves
+  vlastního rodu), „vládne jí náš vazal Bořivoj“ (vazal kdekoli pod rodem ve stromu vazalství),
+  „vládne jí náš pán Bořivoj“ (pán kdekoli nad rodem – „Pán mého pána je i můj pán“), „vládne jí
+  nepřítel Bořivoj“ (rod ve válce s rodem hráče). Ostatní vsi beze slova vztahu (neutrální). Vztah
+  je dnešní (vazalství a války teď), ves sama ze zprávy rodu (může zastarat).
+- **Vývojová mapa světa** barví sídla podle vztahu k vybranému rodu (`?house=`, výchozí vlastní):
+  vlastní, vazal, pán, nepřítel, ostatní hráči, NPC – s legendou.
+
 ## Otevřené otázky
 
 Žádné.
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                    | Kdo                                |
-| --------------------------------------------------------------------------------------------- | ---------------------------------- |
-| Grafická mapa celého světa jen ve vývojovém módu; hráč mapu nevidí, jen slovní popis          | Martin, 4. 12. 2026                |
-| Kostra světa má dvě podoby – grafickou (vývojový mód) a textovou (hráči)                      | Martin, 4. 12. 2026                |
-| Rod ví o světě z vlastních cest, z okolí svých vsí a z vyprávění kupců; znalost může zastarat | Martin, 4. 12. 2026 (návrh Clauda) |
-| Popis okolí jako text po směrech v liště vedle Kroniky („Ano, takhle“)                        | Martin, 4. 12. 2026 (návrh Clauda) |
-| Místo pro ves syna se vybere automaticky co nejblíž původní vsi                               | Martin, 4. 12. 2026                |
+| Rozhodnutí                                                                                                                                      | Kdo                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Grafická mapa celého světa jen ve vývojovém módu; hráč mapu nevidí, jen slovní popis                                                            | Martin, 4. 12. 2026                          |
+| Kostra světa má dvě podoby – grafickou (vývojový mód) a textovou (hráči)                                                                        | Martin, 4. 12. 2026                          |
+| Rod ví o světě z vlastních cest, z okolí svých vsí a z vyprávění kupců; znalost může zastarat                                                   | Martin, 4. 12. 2026 (návrh Clauda)           |
+| Popis okolí jako text po směrech v liště vedle Kroniky („Ano, takhle“)                                                                          | Martin, 4. 12. 2026 (návrh Clauda)           |
+| Místo pro ves syna se vybere automaticky co nejblíž původní vsi                                                                                 | Martin, 4. 12. 2026                          |
+| Vztah k rodu u vsí: popis řekne „náš vazal“, „náš pán“, „nepřítel“ (jen když vztah je); vývojová mapa barví sídla podle vztahu k vybranému rodu | Martin, 11. 12. 2026 („Ano“ k návrhu Clauda) |
 
 ## Rozhodnutí plánu (návrh Clauda, 5. 12. 2026 – ve hře)
 
