@@ -1548,6 +1548,19 @@ Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“. Pravid
   `groupTradeQuoteAction` přes dynamický import, ať panel netáhne serverový kód; v testech nahrazen).
 - **Věty** – `lib/group-trade-text.ts` (`tradeRefusalText`, `groupTradedText`): jeden zdroj důvodů pro dialog,
   rozkaz (`expeditionReason`), upozornění i tooltip.
+- **Rozkaz na server** – `inputOf` (`use-expedition-orders.ts`, exportovaná kvůli testu) předává příkaz `trade`
+  celý (`hostId`, `give`, `wants`, `maxCoins`); bez toho by `parseExpeditionInput` dostal jen `{ kind: 'trade' }`
+  a rozkaz by tiše zmizel.
+- **e2e `group-trade.spec.ts`** (plán 2026-12-11-group-trade – Úloha 8; projekt `worker`, vzor `group-raid.spec.ts`;
+  skupina vojvody A stojí zápisem do bodu výjezdu na mapě vsi B, scéna A ukazuje cizí mapu): (1) tlačítko Obchod
+  otevře dialog s cenami dne a nabídkou B, A koupí 30 kg obilí – po kroku workeru nesou lidé skupiny o 30 kg víc,
+  upozornění „Skupina obchodovala – koupila …“, ve schránce domovské vsi A `group-trade-paid` a ve schránce vsi B
+  `group-trade` se stejnou částkou (zpracování schránky při dopočtu dne hlídají testy jádra – herní den e2e trvá
+  ≈ 4,8 h); (2) válka rodů zápisem – tlačítko zašedlé s větou „Rod vsi je s vámi ve válce.“, po míru (válka
+  ukončená zápisem) Obchod koupí, přestože A i B jsou vazalové téhož pána C (zápisem dohod) – jídlo zdarma od
+  vazala téhož pána nepřijde, jen Obchod; (3) rod bez mincí – Potvrdit zašedlé „Rod na to nemá mince.“, s mincemi
+  a nákupem nad nosnost „Skupina to neunese.“; žádný záměr `trade` a jídlo skupiny beze změny. Snímek dialogu:
+  `E2E_SHOTS_DIR` (`obchod-skupiny.png`). Spec je v seznamu projektu `worker` v `playwright.config.ts`.
 
 ## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)
 

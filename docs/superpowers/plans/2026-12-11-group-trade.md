@@ -188,12 +188,14 @@ Martinova rozhodnutí jsou v Goal a v `groups.md` (Obchod skupiny ve vsi, body 1
 
 - Create: `apps/web/e2e/group-trade.spec.ts` (projekt `worker` v `playwright.config.ts`; vzor `group-raid.spec.ts`, `wooden-fire.spec.ts`, zápis stavu vsí a rodů jako ostatní e2e skupin)
 
-- [ ] **Step 1:** Test 1 – hráč A s mincemi ve vsi, skupina stojí na mapě vsi pána B (zápisem dohoda): tlačítko Obchod → dialog ukáže ceny dne a nabídku B; koupí jídlo; po kroku workeru je jídlo ve skupině (panel – číslo u obilí), vsi A ubylo mincí, vsi B přibylo; upozornění „Skupina obchodovala“; kronika obou vsí. Snímek do `E2E_SHOTS_DIR`.
-- [ ] **Step 2:** Test 2 – ves cizího rodu ve válce: tlačítko Obchod zašedlé s důvodem; skupina u vsi vazala jiného vazala téhož pána: jídlo zdarma nic, Obchod koupí.
-- [ ] **Step 3:** Test 3 – rod nemá mince / nevejde se: Potvrdit zašedlé s důvodem a nic se nezmění.
-- [ ] **Step 4:** Jen svůj spec sériově – PASS dvakrát po sobě; `docs/code/web-ui.md` (e2e); commit `test(web): e2e obchodu skupiny ve vsi`.
+- [x] **Step 1:** Test 1 – hráč A s mincemi ve vsi, skupina stojí na mapě vsi pána B (zápisem dohoda): tlačítko Obchod → dialog ukáže ceny dne a nabídku B; koupí jídlo; po kroku workeru je jídlo ve skupině (panel – číslo u obilí), vsi A ubylo mincí, vsi B přibylo; upozornění „Skupina obchodovala“; kronika obou vsí. Snímek do `E2E_SHOTS_DIR`.
+- [x] **Step 2:** Test 2 – ves cizího rodu ve válce: tlačítko Obchod zašedlé s důvodem; skupina u vsi vazala jiného vazala téhož pána: jídlo zdarma nic, Obchod koupí.
+- [x] **Step 3:** Test 3 – rod nemá mince / nevejde se: Potvrdit zašedlé s důvodem a nic se nezmění.
+- [x] **Step 4:** Jen svůj spec sériově – PASS dvakrát po sobě; `docs/code/web-ui.md` (e2e); commit `test(web): e2e obchodu skupiny ve vsi`.
 
 ---
+
+**Hotovo – odchylky:** (11. 12. 2026) Dynamický import `groupTradeQuoteAction` v produkčním buildu Next 16 funguje (dialog v e2e načte ceny a nabídku ze serveru), zůstává. E2E odhalilo dvě chyby, opravené zvlášť (commit `fix(web): ...`): (1) `inputOf` v `use-expedition-orders.ts` posílal příkaz `trade` jako `{ kind: 'trade' }` bez `hostId`, `give`, `wants` a `maxCoins` – server ho zahodil a rozkaz tiše zmizel; (2) `standingForTrade` odmítal hlouček s ponechaným `goal` po dojití na cíl (`arrived` zůstává `true`, `goal` se nuluje až v `stopRest`), takže tlačítko Obchod se u skupiny, která došla na místo, vůbec neukázalo (jádro: `goal !== null && !arrived`, test v `journey-trade.test.ts`; nový test `inputOf` v `use-expedition-orders.behavior.test.tsx`). Spec přidán i do seznamů projektu `worker` v `playwright.config.ts` (jinak ho žádný projekt nespustí). Test 1 neověřuje mince ve stavu vsí ani kroniku: schránka se zpracuje až při dopočtu dne a herní den e2e trvá ≈ 4,8 h (skok času hráče ani `pollVillage` ves nedopočetly), proto test ověřuje těla schránky obou vsí (`group-trade-paid` u domovské vsi A, `group-trade` se stejnou částkou u B) a upozornění; zpracování schránky a zápis kroniky hlídají testy jádra z Úlohy 4. Test 2: válka a mír jsou zápisem do tabulky `war`, vazalství téhož pána zápisem do `vassalage`; „jídlo zdarma nic“ je ověřeno tak, že jídlo skupiny před obchodem je beze změny. Test 3 po nákupu nad nosnost ověřuje i to, že neexistuje záměr `trade`. Docs: `web-ui.md` (Obchod skupiny – e2e a rozkaz na server), `journey.md` (stojící hlouček).
 
 ## Co se oproti dnešku změní
 
