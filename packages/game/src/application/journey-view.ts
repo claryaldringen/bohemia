@@ -39,6 +39,7 @@ import { fightRoster, type FightRoster } from './fight-roster';
 import { fightSeat } from './party-presence';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
+import type { TradeSpotDeps } from './group-trade';
 import type { VillageRepository } from './villages';
 import { warOpponent, type WarRepository } from './wars';
 
@@ -95,6 +96,11 @@ export interface JourneyReadDeps {
    */
   villages?: Pick<VillageRepository, 'find'>;
   cells?: Pick<CampaignCells, 'mapOf'>;
+  /**
+   * Porty ověření místa Obchodu skupiny (`tradeSpot` – táž kontrola jako příkaz `trade`; plán
+   * 2026-12-11-group-trade, Úloha 6): bez nich pohled skupiny `trade` nenese.
+   */
+  trade?: TradeSpotDeps;
 }
 
 /**

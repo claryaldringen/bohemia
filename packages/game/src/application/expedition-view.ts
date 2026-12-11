@@ -53,6 +53,7 @@ import {
   type JourneyReadDeps,
   type PatrolSpotView,
 } from './journey-view';
+import { partyTradeView, type PartyTradeView } from './group-trade';
 import type { JourneyCaravanRaid } from '../domain/war/journey-types';
 import { caravanRoster, fightRoster, raidRoster, type FightRoster } from './fight-roster';
 import type { JourneyRepository } from './journeys';
@@ -104,6 +105,15 @@ export interface PartyView {
    * neútočí a nic nenese.
    */
   raid?: PartyRaidView;
+  /**
+   * Ves na mapě skupiny, se kterou smí obchodovat (groups.md – Obchod skupiny ve vsi; plán
+   * 2026-12-11-group-trade, Úloha 6): stojí, nebojuje a rod vsi není ve válce (`tradeSpot` – táž
+   * kontrola jako příkaz), s tím, co nese a kolik unese. Chybí – skupina nestojí, není u vsi,
+   * bojuje, nebo pohled nedostal porty obchodu.
+   */
+  trade?: PartyTradeView;
+  /** Proč Obchod nejde, když skupina u vsi stojí (tooltip): rod vsi je ve válce. */
+  tradeWhy?: 'at-war';
   groups: {
     id: number;
     cell: GridCell;
@@ -454,7 +464,12 @@ export async function expeditionViewsFor(
       home: { ...state.home.cell },
       ...(state.localGrid ? { localGrid: true as const } : {}),
       homePos: { ...state.home.pos },
-      parties: state.parties.map((party) => partyView(deps, state, party, spots)),
+      parties: await Promise.all(
+        state.parties.map(async (party) => ({
+          ...partyView(deps, state, party, spots),
+          ...(deps.trade ? await partyTradeView(deps.trade, state, party.id) : {}),
+        })),
+      ),
       seen: await seenOnMaps(deps, state),
       hunt: state.hunt ? huntView(state.hunt) : null,
       fights: fightViews(state, state.fights ?? [], state.day),

@@ -158,9 +158,11 @@ Martinova rozhodnutí jsou v Goal a v `groups.md` (Obchod skupiny ve vsi, body 1
 - Modify: `packages/game/src/application/expedition-view.ts` (`PartyView.trade?: { villageId: string; name?: string; houseId: string | null } | undefined` – ves na mapě skupiny, se kterou smí obchodovat; chybí – skupina nestojí, není u vsi, ve válce, zajatec; důvod odmítnutí `tradeWhy?` pro tooltip), `application/journey-view.ts` (`carriedKg` – kolik skupina nese a kolik se vejde, ukáže web u ikony; `foodDays` už je)
 - Test: `packages/game/src/application/__tests__/expedition-view.test.ts`, `journey-view.test.ts`
 
-- [ ] **Step 1: Testy** (FAIL) – `stojící skupina u vsi vlastního rodu má trade`; `u vsi ve válce – tradeWhy`; `v pohybu / bez vsi na mapě / zajatec – bez trade`; `nesená kořist a volné místo v pohledu`; `starší bod bez polí – beze změny`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** `docs/code/journey.md` (Rozkazy a pohled), kontroly, commit `feat(game): pohled skupiny – ves, kde smí obchodovat`.
+- [x] **Step 1: Testy** (FAIL) – `stojící skupina u vsi vlastního rodu má trade`; `u vsi ve válce – tradeWhy`; `v pohybu / bez vsi na mapě / zajatec – bez trade`; `nesená kořist a volné místo v pohledu`; `starší bod bez polí – beze změny`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** `docs/code/journey.md` (Rozkazy a pohled), kontroly, commit `feat(game): pohled skupiny – ves, kde smí obchodovat`.
+
+**Hotovo – odchylky:** (11. 12. 2026) Napsáno FAIL-first (2 testy padaly na chybějící `trade` / `tradeWhy`). Testy jsou v `expedition-trade.test.ts` (sdílí svět s příkazem, takže „pohled a příkaz rozhodnou stejně“ ověřuje obojí v jednom testu), ne v `expedition-view.test.ts` / `journey-view.test.ts`. `PartyView.trade` je `PartyTradeView` z `application/group-trade.ts` s `{ villageId, name, houseId, carried, room }` (nosnost a nesené jsou přímo v něm, `journey-view.ts` dostal jen volitelný port `trade?: TradeSpotDeps` v `JourneyReadDeps`); `tradeWhy` je jen `'at-war'` (ostatní důvody – nestojí, boj – tlačítko neukážou). Nová `partyTradeView` volá `tradeSpot` (rozšířené o `houseId`), takže pohled a příkaz sdílí jednu kontrolu. Bez portu `trade` je pohled beze změny. Web port zatím nepředává (Úloha 7).
 
 ---
 

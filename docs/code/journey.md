@@ -1902,6 +1902,18 @@ chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší
   `computeWithLoads` na požádání (`MissingData`) jako ostatní. Bez portu `settlements` rod zná jen domovskou
   ves skupiny. Výprava bez příkazu Obchod nečte nic navíc. Worker ho předává v `apps/worker/src/main.ts`.
 
+### Pohled skupiny (plán 2026-12-11-group-trade – Úloha 6 – `application/group-trade.ts`, `expedition-view.ts`, `journey-view.ts`)
+
+- **`PartyView.trade`** – ves, kde smí skupina obchodovat: `{ villageId, name, houseId, carried, room }`
+  (`PartyTradeView`; `carried` = `carriedForTrade`, `room` = `roomForPurchase` – web z nich pozná, co lze prodat a
+  kolik se vejde). Chybí, když skupina nestojí (v pohybu, v budově či lese, s rozkazem, v boji – `standingForTrade`),
+  nestojí na mapě vsi nebo pohled nedostal porty obchodu (`JourneyReadDeps.trade?: TradeSpotDeps`; bez nich je
+  pohled beze změny). `PartyView.tradeWhy: 'at-war'` – skupina u vsi stojí, ale rod vsi je ve válce s rodem výpravy
+  (tooltip tlačítka Obchod); jiné důvody (nestojí, boj) se neukazují – tlačítko se neukáže.
+- **Táž kontrola jako příkaz** – `partyTradeView` vybere ves z mapy prvního stojícího hloučku skupiny a zeptá se
+  `tradeSpot` (táž funkce jako `verifyTrade` a `groupTradeQuote`), takže tlačítko a příkaz nikdy nerozhodnou jinak.
+  Pohled je jen čtení; `expeditionViewsFor` ho volá za každou skupinu výpravy.
+
 ## Vozy s jídlem (plán 2026-12-06-groups – Úloha B2 – `domain/war/journey-carts.ts`)
 
 Pravidla: groups.md – body 4, 10, 26 a Rozhodnutí plánu 16 (Vozy). Čísla `CARTS.loadKg` (nosnost),

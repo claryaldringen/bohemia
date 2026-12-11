@@ -37,7 +37,7 @@ export interface TradeSpotDeps {
 }
 
 export type TradeSpot =
-  | { ok: true; groupIds: number[]; cell: GridCell; host: VillageRecord }
+  | { ok: true; groupIds: number[]; cell: GridCell; host: VillageRecord; houseId: string | null }
   | { ok: false; reason: TradeSpotRefusal };
 
 /**
@@ -87,7 +87,7 @@ export async function tradeSpot(
         .map((m) => m.group),
     ),
   ];
-  return { ok: true, groupIds, cell: { ...cell }, host };
+  return { ok: true, groupIds, cell: { ...cell }, host, houseId: house?.id ?? null };
 }
 
 /**
@@ -176,5 +176,55 @@ export async function groupTradeQuote(
     coins,
     hostCoins: offer.coins,
     room: roomForPurchase(journey, spot.groupIds),
+  };
+}
+
+/** Ves, se kterou smí skupina obchodovat (`PartyView.trade`); nese i náhled toho, co skupina nese. */
+export interface PartyTradeView {
+  villageId: string;
+  name: string;
+  /** Rod vsi (hráč, NPC rod); null – ves bez rodu. */
+  houseId: string | null;
+  /** Co skupina nese a může prodat (`carriedForTrade`). */
+  carried: TradeGoods;
+  /** Kolik kg ještě skupina unese (`roomForPurchase`). */
+  room: number;
+}
+
+/**
+ * Pohled skupiny `partyId`: ves, kde smí obchodovat, nebo důvod `at-war` (rod vsi je ve válce –
+ * tooltip). Stojí-li skupina na mapě vsi, ptá se táž `tradeSpot` jako příkaz `verifyTrade`, takže
+ * tlačítko a příkaz nikdy nerozhodnou jinak; skupina, která nestojí, nestojí u vsi nebo bojuje,
+ * nenese nic (tlačítko se neukáže). Jen čtení.
+ */
+export async function partyTradeView(
+  deps: TradeSpotDeps,
+  journey: JourneyState,
+  partyId: number,
+): Promise<{ trade?: PartyTradeView; tradeWhy?: 'at-war' }> {
+  const groups = new Map(journey.groups.map((g) => [g.id, g]));
+  const members = journey.members.filter(
+    (m) =>
+      m.status === 'active' && m.captive === undefined && groups.get(m.group)?.party === partyId,
+  );
+  const first = members.find((m) => {
+    const g = groups.get(m.group);
+    return g !== undefined && standingForTrade(journey, g);
+  });
+  if (first === undefined || journey.localGrid === true) return {};
+  const cell = groups.get(first.group)!.cell;
+  const map = await journeyCells(deps.cells, journey).mapOf(cell);
+  const hostId = map.villageIds[0];
+  if (hostId === undefined) return {};
+  const spot = await tradeSpot(deps, journey, members, hostId);
+  if (!spot.ok) return spot.reason === 'at-war' ? { tradeWhy: 'at-war' } : {};
+  return {
+    trade: {
+      villageId: spot.host.id,
+      name: spot.host.name,
+      houseId: spot.houseId,
+      carried: carriedForTrade(journey, spot.groupIds),
+      room: roomForPurchase(journey, spot.groupIds),
+    },
   };
 }

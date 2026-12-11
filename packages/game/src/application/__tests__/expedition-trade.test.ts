@@ -11,6 +11,7 @@ import {
   type ExpeditionCommand,
   type ExpeditionDeps,
 } from '../expedition';
+import { expeditionViewsFor, type PartyView } from '../expedition-view';
 import { groupTradeQuote } from '../group-trade';
 import { InMemoryCampaigns } from './in-memory-campaigns';
 import { InMemoryHouses } from './in-memory-houses';
@@ -257,5 +258,64 @@ describe('groupTradeQuote – náhled ceny', () => {
       hostId: 'jina',
     });
     expect(quote).toEqual({ refused: 'trade-not-here' });
+  });
+});
+
+describe('pohled skupiny – kde smí obchodovat', () => {
+  async function party(w: World): Promise<PartyView> {
+    const views = await expeditionViewsFor(
+      { journeys: w.journeys, world: OFFICIAL_WORLD, trade: w.deps },
+      { playerId: 'pa' },
+    );
+    return views[0]!.parties[0]!;
+  }
+
+  it('stojící skupina u vsi cizího rodu má trade (ves, jméno, rod) i nesené a volné místo', async () => {
+    const w = await setup();
+    rewrite(w, (s) => {
+      s.lootFood = { grain: 20 } as never;
+    });
+    const p = await party(w);
+    expect(p.trade).toMatchObject({ villageId: w.brodId, name: 'Brod', houseId: w.ids.b });
+    expect(p.trade?.room).toBeGreaterThan(0);
+    expect(p.trade?.carried).toBeDefined();
+    expect(p.tradeWhy).toBeUndefined();
+  });
+
+  it('pohled a příkaz rozhodnou stejně – ves ve válce: bez trade, tradeWhy at-war', async () => {
+    const w = await setup();
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    const p = await party(w);
+    expect(p.trade).toBeUndefined();
+    expect(p.tradeWhy).toBe('at-war');
+    expect(await commandParty(w.deps, input(w, [20, 22], buy(w.brodId)))).toEqual({
+      ok: false,
+      reason: 'at-war',
+    });
+  });
+
+  it('skupina v pohybu – bez trade i důvodu', async () => {
+    const w = await setup();
+    rewrite(w, (s) => {
+      s.groups[0]!.goal = { cell: { x: 0, y: 0 }, pos: { x: 300, z: 300 } } as never;
+    });
+    const p = await party(w);
+    expect(p.trade).toBeUndefined();
+    expect(p.tradeWhy).toBeUndefined();
+  });
+
+  it('bez portů obchodu (starší volající) – pohled beze změny', async () => {
+    const w = await setup();
+    const views = await expeditionViewsFor(
+      { journeys: w.journeys, world: OFFICIAL_WORLD },
+      { playerId: 'pa' },
+    );
+    expect(views[0]!.parties[0]).not.toHaveProperty('trade');
+    expect(views[0]!.parties[0]).not.toHaveProperty('tradeWhy');
   });
 });
