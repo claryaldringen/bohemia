@@ -414,7 +414,10 @@ a 12 vesničanů (8 dobrovolníků po 0,4, 4 nucení po 0,2 = 4,0), s kovárnou 
 - **Platnost ohlášení** (Martin 7. 11. 2026: ohlášení platí jen pro jedno tažení – po návratu
   domů skončí): ohlášení kryje ohlášené mapy jen pro jedno tažení; až se tažení vrátí domů (nebo
   se rozpadne), ohlášení skončí a na další průchod se musí ohlásit znovu. Ohlášení před vysláním
-  čeká a naváže se na první vyslané tažení rodu; ohlášení jiného tažení se nepřenáší. Dřív
+  čeká a naváže se na první vyslané tažení rodu; ohlášení jiného tažení se nepřenáší. Od zrušení
+  tažení (útočí se skupinami výpravy, [skupiny](groups.md)) platí pro jednu výpravu rodu: naváže se
+  na výpravu, která běží při ohlášení (nové skupiny jdou do ní), jinak na první novou, a skončí
+  s jejím koncem – všichni doma (návrh Clauda 11. 12. 2026). Dřív
   skončí válkou mezi rody (útok i opověď, návrh Clauda); „zhruba kdy“ je jen informace pro hráče.
   Ve válce průchod ohlásit nejde. Bez odpovědi ohlášení platí (spící hráč nic nedělá); odpovědět jde jednou.
 - **Vlastní vojska** (návrh Clauda): vojsko vlastního rodu a muži pána nebo vazalů ve službě či

@@ -2313,22 +2313,28 @@ men, from)` → `{ fort, segment, at, method, hours }` | null. Mezery, průlomy 
 war.md – Pohyb (Průchod územím neutrálního rodu), vassalage.md – Svolání, Ochrana vojskem.
 
 - **Průchod** – port `application/passages.ts` (`Passage`, `PassageRepository`: `announce`, `byId`,
-  podmíněné `answer` – jen bez odpovědi a platné, `validBetween`, `openTo`, `voidBetween` v obou
-  směrech; `passageCovers(passages, cell, campaignId)` – platné ohlášení téhož tažení bez „Nevěřit“ na políčku; `Passage.campaignId` null = čeká na vyslání). Use-case
+  podmíněné `answer` – jen bez odpovědi a platné, `openTo`, `bindToJourney`, `voidOfJourney`,
+  `voidBetween` v obou směrech; `Passage.journeyId` null = čeká na výpravu rodu). Use-case
   `application/passage.ts`: `announcePassage(deps, { playerId, house, cells, eta, message, today })`
   (ne vlastní rod, ne ve válce, 1–`WAR.passage.maxCells` map, upozornění `passage-announced`,
   kronika obou rodů `passage-announced` „Bořivoj ohlásil průchod.“), `answerPassage(deps, {
 playerId, passageId, trust, message, today })` (jen oslovený rod, jednou; `passage-answered`
-  ohlašujícímu), `passagesToAnswer` (panel války). **Neškodnost:** `villageWatchers({ …, passages })`
-  – `harmless(armyPlayerId, ownerPlayerId, villageId)` je true i pro ves na ohlášené mapě (sídlo
-  `worldCell`); bez odpovědi platí (spící hráč nic nedělá), „Nevěřit“ = ves podle postoje (dny
-  nájezdu, signál hrozby). **Zrušení:** `WarDeps.passages` – `declareWar` i `startWarByAttack`
-  (přepadení po ohlášení) zavolají `voidBetween`; web `launchDeps` ho předává. **Jedno tažení**
-  (Martin 7. 11. 2026): vyslání tažení po `campaigns.create` volalo `bindToCampaign(houseId,
-campaignId)` (čekající ohlášení rodu dostanou `campaignId`); `harmless(…, campaignId)` bere jen
-  ohlášení téhož tažení; `stepCampaigns` (endPassages, `StepCampaignsDeps.passages`) po uložení
-  tažení ve fázi `done` / `disbanded` (i u už skončeného) zavolá `voidOfCampaign`. DB `schema/passage.ts`,
-  migrace `0035_passage` + `0036` (`campaign_id`), adaptér `adapters/passage-repository.ts`.
+  ohlašujícímu), `passagesToAnswer` (panel války). **Jedna výprava** (Martin 7. 11. 2026 – jedno
+  tažení; tažení se zrušila, platí pro jednu výpravu rodu – `JourneyState`, jedna běžící na hráče):
+  `announcePassage` po zápisu naváže ohlášení na běžící výpravu hráče (`PassageDeps.journeys` –
+  `activeOfPlayer`, nejnovější); bez ní čeká a převezme ho první nová výprava rodu –
+  `journeysBindingPassages(journeys, passages)` obalí úložiště výprav v `createGameDeps` a po každém
+  `create` (vyslání lidí, lov, posel, svolaní, předání) zavolá `bindToJourney(houseId, id)`.
+  `stepJourneys` (`StepJourneysDeps.passages`, `endPassages`) po uložení výpravy ve fázi `done` (i u
+  už skončené, která čeká na doručení schránky) zavolá `voidOfJourney`. **Zrušení válkou:**
+  `WarDeps.passages` – `declareWar` i `startWarByAttack` (přepadení po ohlášení, i první útok
+  skupiny – `deliverFightOutbox`) zavolají `voidBetween`; web `launchDeps` ho předává.
+  **Neškodnost:** ohlášení skupinu neškodnou nedělá – `villageWatchers` bere jen vlastní rod, pána
+  a vazaly (`isHarmlessArmy`), jinak by se nájezd na ves na ohlášené mapě obrátil (`raidTick`)
+  a útok po ohlášení hra nezakazuje. Vsi v míru skupinu nehlásí ani bez ohlášení (`threatContext`
+  – groups.md, bod 9), takže „Nevěřit“ dnes vsi nic nemění. DB `schema/passage.ts` (pole
+  `journeyId` ve sloupci `campaign_id` z doby tažení – bez migrace), migrace `0035_passage` + `0036`,
+  adaptér `adapters/passage-repository.ts`.
   **Úhlopříčná mapa** (cesta mezi mapami je čtyřsousedná – Mapu po mapě, oprava Úlohy 5): tažení
   na úhlopříčně sousední mapu jde přes kolmou sousední mapu – tamní vsi ho mohou spatřit
   a ohlášení průchodu ji musí pokrýt (`worldRoute` ji v `cells` vrací); `WAR.passage.maxCells` tak
@@ -2509,9 +2515,12 @@ expected, reply?)` (odpověď se přidá do `body` – `body || reply`); stav `c
   posel“ – vazal svolání vidí až po doručení, opakované doručení, počet od pána, chycený posel,
   konec války, po dnech cesty, NPC obešle své vazaly, hráč-vazal svolá poslem ze své vsi),
   `step-journeys.test.ts` (událost `summons` ze schránky bodu otevře dialog, do schránky vsi nejde),
-  `db/adapters/__tests__/dialog-repository.db.test.ts` (`carried`, `reveal` jednou), `passage.test.ts` (ohlášení, neškodné na ohlášené mapě, „Nevěřit“, jedna
-  odpověď, útok = přepadení a zrušení), `db/adapters/__tests__/passage-repository.db.test.ts`
-  (souběh tří odpovědí – projde jedna, zrušení v obou směrech, odpověď dialogu v těle jednou),
+  `db/adapters/__tests__/dialog-repository.db.test.ts` (`carried`, `reveal` jednou), `passage.test.ts` (ohlášení, ohlášená skupina pro ves
+  neškodná není, „Nevěřit“, jedna odpověď, útok = přepadení a zrušení, navázání na novou i běžící
+  výpravu, konec s výpravou), `step-journeys.test.ts` (skončená výprava ukončí svá ohlášení, i po
+  pádu), `db/adapters/__tests__/passage-repository.db.test.ts`
+  (souběh tří odpovědí – projde jedna, zrušení v obou směrech, navázání na výpravu jen svého rodu
+  a konec s ní, odpověď dialogu v těle jednou),
   e2e `multiplayer.spec.ts` („svolání: …“, „ochrana: …“), `domain/war/__tests__/guard-losses.test.ts`
   (hosté „bránit se“ / evakuace bez lesa = vzdání, ztráty domů, po kouscích = vcelku, padlý host = nástupnictví),
   `summons.test.ts` (NPC vazal přesně).

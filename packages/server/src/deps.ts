@@ -39,6 +39,7 @@ import {
   cedeVillages,
   checkCede,
   houseAtWarOn,
+  journeysBindingPassages,
   type CedeHooks,
   type GridCell,
   type LanguageGroup,
@@ -234,7 +235,9 @@ export function createGameDeps(
   const caravans = createCaravanRepository(db);
   // muži rodu postoupené vsi nesou stopy přepadení z map cesty (news.md – Přepadení karavany, bod 2)
   const cedeDeps = { houses, settlements, villages, locks: options.locks, caravans };
-  const journeys = createJourneyRepository(db);
+  // nová výprava převezme čekající ohlášení průchodu svého rodu (docs/code/war.md – Průchod)
+  const passages = createPassageRepository(db);
+  const journeys = journeysBindingPassages(createJourneyRepository(db), passages);
   const seedSource = seeds();
   return {
     settlements,
@@ -254,7 +257,7 @@ export function createGameDeps(
     escheats,
     wars,
     prisoners: createPrisonerRepository(db),
-    passages: createPassageRepository(db),
+    passages,
     disputes: createDisputeRepository(db),
     journeys,
     patrols: createPatrolRepository(db),

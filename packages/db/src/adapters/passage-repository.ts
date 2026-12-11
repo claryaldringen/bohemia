@@ -15,7 +15,7 @@ function toPassage(row: Row): Passage {
     message: row.message,
     announcedAt: row.announcedAt,
     announcedDay: row.announcedDay,
-    campaignId: row.campaignId,
+    journeyId: row.journeyId,
     trust: row.trust,
     reply: row.reply,
     answeredAt: row.answeredAt,
@@ -43,20 +43,6 @@ export function createPassageRepository(db: Executor): PassageRepository {
         .returning({ id: passage.id });
       return updated.length > 0;
     },
-    async validBetween(fromHouseId, toHouseId): Promise<Passage[]> {
-      const rows = await db
-        .select()
-        .from(passage)
-        .where(
-          and(
-            eq(passage.fromHouseId, fromHouseId),
-            eq(passage.toHouseId, toHouseId),
-            isNull(passage.voidedAt),
-          ),
-        )
-        .orderBy(asc(passage.announcedAt), asc(passage.id));
-      return rows.map(toPassage);
-    },
     async openTo(toHouseId): Promise<Passage[]> {
       const rows = await db
         .select()
@@ -71,25 +57,25 @@ export function createPassageRepository(db: Executor): PassageRepository {
         .orderBy(asc(passage.announcedAt), asc(passage.id));
       return rows.map(toPassage);
     },
-    async bindToCampaign(fromHouseId, campaignId): Promise<number> {
+    async bindToJourney(fromHouseId, journeyId): Promise<number> {
       const updated = await db
         .update(passage)
-        .set({ campaignId })
+        .set({ journeyId })
         .where(
           and(
             eq(passage.fromHouseId, fromHouseId),
-            isNull(passage.campaignId),
+            isNull(passage.journeyId),
             isNull(passage.voidedAt),
           ),
         )
         .returning({ id: passage.id });
       return updated.length;
     },
-    async voidOfCampaign(campaignId, at): Promise<number> {
+    async voidOfJourney(journeyId, at): Promise<number> {
       const updated = await db
         .update(passage)
         .set({ voidedAt: at })
-        .where(and(eq(passage.campaignId, campaignId), isNull(passage.voidedAt)))
+        .where(and(eq(passage.journeyId, journeyId), isNull(passage.voidedAt)))
         .returning({ id: passage.id });
       return updated.length;
     },

@@ -265,6 +265,7 @@ function passageDeps(): Parameters<typeof announcePassage>[0] {
   const deps = gameDeps();
   return {
     passages: deps.passages,
+    journeys: deps.journeys,
     houses: deps.houses,
     wars: deps.wars,
     notices: deps.notices,

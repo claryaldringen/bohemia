@@ -30,7 +30,6 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import { recordTravelReports, type TravelReportDeps } from './world-reports';
 import type { NoticeRepository } from './notices';
-import { passageCovers, type PassageRepository } from './passages';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import type { SettlementRepository } from './settlements';
 import type { VassalageRepository } from './vassalages';
@@ -221,14 +220,11 @@ export interface VillageWatchers {
   watcherOf(villageId: string): Promise<{ playerId: string; name: string } | null>;
   /**
    * Je vojsko hráče `armyPlayerId` pro ves `villageId` hráče `ownerPlayerId` neškodné (vlastní,
-   * pán, vazalové, platný ohlášený průchod její mapou bez „Nevěřit“)?
+   * pán, vazalové)? Nájezd na neškodnou ves se obrátí (`raidTick`). Ohlášený průchod ne – útok po
+   * ohlášení hra nezakazuje (war.md – Pohyb); varování vsí bere neškodnost skupin podle války
+   * (`threatContext` – v míru ves návštěvu nehlásí, groups.md – bod 9).
    */
-  harmless(
-    armyPlayerId: string,
-    ownerPlayerId: string,
-    villageId: string,
-    campaignId: string,
-  ): Promise<boolean>;
+  harmless(armyPlayerId: string, ownerPlayerId: string, villageId: string): Promise<boolean>;
 }
 
 /** Jak dopadlo jedno tažení v kole. */
@@ -483,7 +479,7 @@ export async function computeWithLoads<
       const watcher = (await deps.watchers?.watcherOf(villageId)) ?? null;
       if (watcher) {
         watchers.set(villageId, { playerId: watcher.playerId, name: record.name });
-        if (await deps.watchers?.harmless(state.playerId, watcher.playerId, villageId, state.id)) {
+        if (await deps.watchers?.harmless(state.playerId, watcher.playerId, villageId)) {
           harmlessTo.set(villageId, true);
         }
       }
@@ -761,8 +757,6 @@ export function villageWatchers(deps: {
   settlements: Pick<SettlementRepository, 'find'>;
   houses: Pick<HouseRepository, 'activeOf'>;
   vassalages: Pick<VassalageRepository, 'edgesNear'>;
-  /** Ohlášené průchody (war.md – Pohyb); bez nich ohlášené vojsko škodí jako každé cizí. */
-  passages?: Pick<PassageRepository, 'validBetween'>;
 }): VillageWatchers {
   return {
     watcherOf: async (villageId) => {
@@ -770,24 +764,14 @@ export function villageWatchers(deps: {
       const settlement = village ? await deps.settlements.find(village.settlementId) : null;
       return village && settlement ? { playerId: settlement.ownerId, name: village.name } : null;
     },
-    harmless: async (armyPlayerId, ownerPlayerId, villageId, campaignId) => {
+    harmless: async (armyPlayerId, ownerPlayerId) => {
       if (armyPlayerId === ownerPlayerId) return true;
       const [army, owner] = await Promise.all([
         deps.houses.activeOf(armyPlayerId),
         deps.houses.activeOf(ownerPlayerId),
       ]);
       if (!army || !owner) return false;
-      if (isHarmlessArmy(army.id, owner.id, await deps.vassalages.edgesNear(army.id, 8))) {
-        return true;
-      }
-      // ohlášený průchod mapou vsi – ves vojsko bere za neškodné, „Nevěřit“ = podle postoje
-      if (!deps.passages) return false;
-      const passages = await deps.passages.validBetween(army.id, owner.id);
-      if (passages.length === 0) return false;
-      const [village] = await deps.villages.stampsOfVillages([villageId]);
-      const settlement = village ? await deps.settlements.find(village.settlementId) : null;
-      const cell = settlement?.worldCell;
-      return cell !== null && cell !== undefined && passageCovers(passages, cell, campaignId);
+      return isHarmlessArmy(army.id, owner.id, await deps.vassalages.edgesNear(army.id, 8));
     },
   };
 }

@@ -1,6 +1,7 @@
 import { NEGOTIATION } from '../domain/negotiation';
 import { WAR } from '../domain/war';
 import type { House, HouseRepository } from './houses';
+import type { JourneyRepository } from './journeys';
 import { NO_HOUSE } from './negotiate';
 import { NEWCOMER_REASONS } from './newcomers';
 import { chronicleHouses, houseName, type NegotiationVillages } from './negotiation-chronicle';
@@ -11,8 +12,8 @@ import type { WarRepository } from './wars';
 
 // Ohlášení průchodu (war.md – Pohyb: Průchod územím neutrálního rodu; Martin 2. 11. 2026:
 // „Neutrálnímu rodu by mělo jít dát vědět, že chci táhnout přes jeho území. On se k tomu sice může
-// vyjádřit, ale nic to neznamená.“). Ohlášení se vsím rodu předá samo – ohlášené vojsko je pro ně
-// neškodné (`passageCovers` ve `villageWatchers`); odpověď „Nevěřit“ vrátí vsím postoj. Útok po
+// vyjádřit, ale nic to neznamená.“). Ohlášení platí pro jednu výpravu rodu (`passages.ts`). Vsi
+// rodu skupinu v míru nehlásí ani bez ohlášení (`threatContext` – groups.md, bod 9). Útok po
 // ohlášení hra nezakazuje: začne válku bez opovědi a ohlášení přestane platit (`voidBetween`).
 
 export const PASSAGE_REASONS = {
@@ -29,6 +30,8 @@ export const PASSAGE_REASONS = {
 
 export interface PassageDeps extends NegotiationVillages {
   passages: PassageRepository;
+  /** Běžící výprava hráče – ohlášení se naváže na ni (`announcePassage`). */
+  journeys: Pick<JourneyRepository, 'activeOfPlayer'>;
   houses: Pick<HouseRepository, 'activeOf' | 'byId'>;
   wars: Pick<WarRepository, 'activeBetween'>;
   notices: Pick<NoticeRepository, 'post'>;
@@ -64,7 +67,10 @@ function cleanCells(cells: readonly WorldCell[]): WorldCell[] | null {
 
 /**
  * Rod hráče ohlásí rodu `house` průchod vojska mapami `cells` zhruba v herní den `eta`. Druhý rod
- * dostane upozornění, kroniky obou rodů zápis „Bořivoj ohlásil průchod.“.
+ * dostane upozornění, kroniky obou rodů zápis „Bořivoj ohlásil průchod.“. Běží-li výprava hráče
+ * (nové skupiny jdou do ní – jedna běžící na hráče), ohlášení platí pro ni; jinak čeká na novou
+ * (`journeysBindingPassages`). Výprava se hledá až po zápisu ohlášení – výprava založená souběžně
+ * ho tak převezme sama.
  */
 export async function announcePassage(
   deps: PassageDeps,
@@ -91,7 +97,7 @@ export async function announcePassage(
   if (cells.length > WAR.passage.maxCells) return fail(PASSAGE_REASONS.tooManyCells);
   const message = cleanMessage(input.message);
   if (message === null) return fail(PASSAGE_REASONS.messageTooLong);
-  const passage = await deps.passages.announce({
+  const announced = await deps.passages.announce({
     fromHouseId: from.id,
     toHouseId: to.id,
     cells,
@@ -100,6 +106,12 @@ export async function announcePassage(
     announcedAt: deps.now(),
     announcedDay: input.today,
   });
+  // výprava hráče je nejnovější běžící (starší výpravy za ves z doby před Úlohou B9 doběhnou)
+  const running = (await deps.journeys.activeOfPlayer(input.playerId)).at(-1);
+  const passage =
+    running !== undefined && (await deps.passages.bindToJourney(from.id, running)) > 0
+      ? ((await deps.passages.byId(announced.id)) ?? announced)
+      : announced;
   const name = await houseName(deps, from);
   if (to.playerId !== null) {
     await deps.notices.post({
@@ -161,4 +173,23 @@ export async function passagesToAnswer(
 ): Promise<Passage[]> {
   const house = await deps.houses.activeOf(playerId);
   return house ? deps.passages.openTo(house.id) : [];
+}
+
+/**
+ * Úložiště výprav, jehož založení výpravy (`create` – vyslání lidí, lov, posel, svolaní, předání)
+ * naváže čekající ohlášení průchodu rodu výpravy na ni (`bindToJourney`; war.md – Pohyb: Platnost
+ * ohlášení). Composition root jím obalí úložiště výprav jednou – každá cesta, která výpravu zakládá,
+ * tak ohlášení převezme. Ostatní metody jdou beze změny na `journeys`.
+ */
+export function journeysBindingPassages(
+  journeys: JourneyRepository,
+  passages: Pick<PassageRepository, 'bindToJourney'>,
+): JourneyRepository {
+  // dědí metody `journeys` (objekt adaptéru i třída v paměti), přepíše jen `create`
+  const bound = Object.create(journeys) as JourneyRepository;
+  bound.create = async (state, createdAt): Promise<void> => {
+    await journeys.create(state, createdAt);
+    await passages.bindToJourney(state.houseId, state.id);
+  };
+  return bound;
 }

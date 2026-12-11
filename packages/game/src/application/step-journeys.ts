@@ -37,6 +37,7 @@ import { caravanPresencesOn, type CaravanPresenceDeps } from './caravan-presence
 import type { CaravanRaidTrace } from './caravan-raids';
 import { sameCell } from '../domain/village/people/world-grid';
 import { TIDINGS } from '../domain/world/rules-tidings';
+import type { PassageRepository } from './passages';
 import type { PatrolRepository } from './patrols';
 import type { PresenceRepository } from './presence';
 import { gistOf, type TravelReportDeps } from './world-reports';
@@ -164,6 +165,11 @@ export interface StepJourneysDeps {
    * tažení: konec kola zapomene, co mezi aktivními výjezdy není. Jen zrychlení – výsledek je tentýž.
    */
   memory?: CampaignMemory<JourneyState>;
+  /**
+   * Ohlášení průchodu (war.md – Pohyb: Platnost ohlášení) – skončená výprava ukončí ta, která na ni
+   * byla navázaná (`voidOfJourney`). Bez něj ohlášení platí do války.
+   */
+  passages?: Pick<PassageRepository, 'voidOfJourney'>;
 }
 
 /** Jak dopadl jeden výjezd v kole – tvar `CampaignResult` (id a výsledek kola). */
@@ -187,7 +193,7 @@ export async function stepJourneys(
   for (const journeyId of active) {
     try {
       const held = await deps.campaignLock.tryRun(journeyId, () =>
-        stepOne(deps, journeyId, toTick),
+        stepOne(deps, journeyId, toTick, input.nowMs),
       );
       results.push({ journeyId, outcome: held.ran ? held.value : 'busy' });
     } catch (error) {
@@ -198,10 +204,24 @@ export async function stepJourneys(
   return results;
 }
 
+/**
+ * Skončená výprava: ohlášení průchodu navázaná na ni přestanou platit (idempotentně – i u výpravy,
+ * která skončila v dřívějším kole a čeká jen na doručení schránky).
+ */
+async function endPassages(
+  deps: StepJourneysDeps,
+  journeyId: string,
+  state: JourneyState,
+  nowMs: number,
+): Promise<void> {
+  if (journeyFinished(state)) await deps.passages?.voidOfJourney(journeyId, new Date(nowMs));
+}
+
 async function stepOne(
   deps: StepJourneysDeps,
   journeyId: string,
   toTick: number,
+  nowMs: number,
 ): Promise<CampaignOutcome> {
   const checkpoint = await deps.journeys.checkpoint(journeyId);
   if (!checkpoint) return 'idle';
@@ -211,7 +231,11 @@ async function stepOne(
     await deliverAll(deps, checkpoint.outbox, from);
     await deps.journeys.clearOutbox(journeyId, from.tick);
   }
-  if (journeyFinished(from) || toTick <= from.tick) return 'idle';
+  if (journeyFinished(from)) {
+    await endPassages(deps, journeyId, from, nowMs);
+    return 'idle';
+  }
+  if (toTick <= from.tick) return 'idle';
 
   const intents = await deps.journeys.intentsAfter(journeyId, from.tick);
   // paměť workeru: pokračovat od posledního spočteného stavu (bez událostí – jinak by se uložil)
@@ -334,6 +358,7 @@ async function stepOne(
     outbox,
   });
   if (saved === 'stale') return 'stale';
+  await endPassages(deps, journeyId, step.state, nowMs);
   // registr hlídek podle uloženého stavu (i prázdný – hlídka odešla, výjezd skončil); null = body
   // nezjištěné (chybí mapa nebo ves u hlídky) – registr zůstane do dalšího uložení. Chyba registru
   // = `failed`; nedoručená schránka bodu se doručí v dalším kole.

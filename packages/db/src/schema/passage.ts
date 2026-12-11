@@ -13,7 +13,7 @@ import { house } from './house';
 /**
  * Ohlášený průchod vojska územím cizího rodu (war.md – Pohyb: Průchod územím neutrálního rodu).
  * Odpověď je podmíněný zápis (`answered_at IS NULL`) – ze dvou souběžných odpovědí projde jedna;
- * válka mezi rody ohlášení zruší (`voided_at`).
+ * konec výpravy rodu nebo válka mezi rody ohlášení zruší (`voided_at`).
  */
 export const passage = pgTable(
   'passage',
@@ -30,8 +30,9 @@ export const passage = pgTable(
     message: text('message').notNull(),
     announcedAt: timestamp('announced_at', { withTimezone: true }).notNull(),
     announcedDay: integer('announced_day').notNull(),
-    // tažení, pro které ohlášení platí; null – čeká na vyslání tažení rodu
-    campaignId: uuid('campaign_id'),
+    // výprava rodu (výjezd), pro kterou ohlášení platí; null – čeká na novou výpravu rodu. Sloupec
+    // a index nesou jméno z doby tažení (migrace 0036) – přejmenování by byla migrace navíc
+    journeyId: uuid('campaign_id'),
     trust: boolean('trust'),
     reply: text('reply'),
     answeredAt: timestamp('answered_at', { withTimezone: true }),
@@ -40,6 +41,6 @@ export const passage = pgTable(
   (t) => [
     index('passage_pair_idx').on(t.fromHouseId, t.toHouseId),
     index('passage_to_idx').on(t.toHouseId),
-    index('passage_campaign_idx').on(t.campaignId),
+    index('passage_campaign_idx').on(t.journeyId),
   ],
 );

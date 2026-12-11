@@ -9,7 +9,7 @@ export class InMemoryPassages implements PassageRepository {
     await Promise.resolve();
     const passage: Passage = {
       ...structuredClone(input),
-      campaignId: null,
+      journeyId: null,
       id: `passage-${this.nextId++}`,
       trust: null,
       reply: null,
@@ -34,15 +34,6 @@ export class InMemoryPassages implements PassageRepository {
     return true;
   }
 
-  async validBetween(fromHouseId: string, toHouseId: string): Promise<Passage[]> {
-    await Promise.resolve();
-    return structuredClone(
-      this.rows.filter(
-        (p) => p.fromHouseId === fromHouseId && p.toHouseId === toHouseId && p.voidedAt === null,
-      ),
-    );
-  }
-
   async openTo(toHouseId: string): Promise<Passage[]> {
     await Promise.resolve();
     return structuredClone(
@@ -52,23 +43,23 @@ export class InMemoryPassages implements PassageRepository {
     );
   }
 
-  async bindToCampaign(fromHouseId: string, campaignId: string): Promise<number> {
+  async bindToJourney(fromHouseId: string, journeyId: string): Promise<number> {
     await Promise.resolve();
     let n = 0;
     for (const p of this.rows) {
-      if (p.fromHouseId === fromHouseId && p.campaignId === null && p.voidedAt === null) {
-        p.campaignId = campaignId;
+      if (p.fromHouseId === fromHouseId && p.journeyId === null && p.voidedAt === null) {
+        p.journeyId = journeyId;
         n++;
       }
     }
     return n;
   }
 
-  async voidOfCampaign(campaignId: string, at: Date): Promise<number> {
+  async voidOfJourney(journeyId: string, at: Date): Promise<number> {
     await Promise.resolve();
     let n = 0;
     for (const p of this.rows) {
-      if (p.campaignId === campaignId && p.voidedAt === null) {
+      if (p.journeyId === journeyId && p.voidedAt === null) {
         p.voidedAt = at;
         n++;
       }

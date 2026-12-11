@@ -28,6 +28,7 @@ import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryKnowledge } from './in-memory-knowledge';
 import { InMemoryWorldReports } from './in-memory-world-reports';
 import { InMemoryNotices } from './in-memory-notices';
+import { InMemoryPassages } from './in-memory-passages';
 import { InMemoryPatrols } from './in-memory-patrols';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryVillages } from './in-memory-villages';
@@ -741,6 +742,60 @@ describe('stepJourneys', () => {
     expect(villages.inbox.events).toEqual([]);
     expect(notices.notices).toEqual([]);
     expect(await journeys.active()).toEqual([]);
+  });
+
+  it('skončená výprava ukončí ohlášení průchodu navázaná na ni; jiná výprava a čekající zůstanou (war.md – Pohyb)', async () => {
+    const { deps, journeys } = await setup();
+    const passages = new InMemoryPassages();
+    deps.passages = passages;
+    const base = {
+      toHouseId: 'h-pb',
+      cells: [EAST],
+      etaDay: SUMMER,
+      message: '',
+      announcedAt: NOW,
+      announcedDay: SUMMER,
+    };
+    for (const fromHouseId of ['h-pa', 'h-pc', 'h-pd'])
+      await passages.announce({ ...base, fromHouseId });
+    await passages.bindToJourney('h-pa', 'j1');
+    await passages.bindToJourney('h-pc', 'jiná');
+    await journeys.create(journey({ home: { ...HOME, villageId: 'zanikla' } }));
+    // výprava ještě běží – ohlášení platí
+    await rounds(deps, LAUNCH + 1, LAUNCH + 1);
+    expect((await stored(journeys)).phase).not.toBe('done');
+    expect(passages.rows.map((p) => p.voidedAt)).toEqual([null, null, null]);
+    await rounds(deps, LAUNCH + 5, LAUNCH + 401);
+    expect((await stored(journeys)).phase).toBe('done');
+    expect(passages.rows.map((p) => [p.journeyId, p.voidedAt !== null])).toEqual([
+      ['j1', true],
+      ['jiná', false],
+      [null, false],
+    ]);
+  });
+
+  it('pád mezi uložením konce výpravy a ukončením ohlášení – další kolo ho ukončí', async () => {
+    const { deps, journeys } = await setup();
+    const passages = new InMemoryPassages();
+    await passages.announce({
+      fromHouseId: 'h-pa',
+      toHouseId: 'h-pb',
+      cells: [EAST],
+      etaDay: SUMMER,
+      message: '',
+      announcedAt: NOW,
+      announcedDay: SUMMER,
+    });
+    await passages.bindToJourney('h-pa', 'j1');
+    await journeys.create(journey({ home: { ...HOME, villageId: 'zanikla' } }));
+    // první kola bez ohlášení (pád před `voidOfJourney`); schránka bodu zůstala nedoručená
+    await rounds(deps, LAUNCH + 1, LAUNCH + 401);
+    expect((await stored(journeys)).phase).toBe('done');
+    expect(passages.rows[0]?.voidedAt).toBeNull();
+    journeys.rows.get('j1')!.outbox = JSON.stringify({ villageEvents: [], notices: [] });
+    deps.passages = passages;
+    await rounds(deps, LAUNCH + 405, LAUNCH + 405);
+    expect(passages.rows[0]?.voidedAt).not.toBeNull();
   });
 
   it('domovská ves v archivu (Začít znovu) – záznam zůstal, den stojí – výjezd skončí bez událostí', async () => {

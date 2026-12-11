@@ -181,6 +181,7 @@ export async function announceWarPassageForPlayer(
   const result = await announcePassage(
     {
       passages: deps.passages,
+      journeys: deps.journeys,
       houses: deps.houses,
       wars: deps.wars,
       notices: deps.notices,

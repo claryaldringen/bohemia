@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { DAY, sender } from '../../domain/vassalage/__tests__/shipment-fixtures';
+import { msOfTick, newJourney, type JourneyState } from '../../domain/war';
+import { LAUNCH, world as warWorld } from '../../domain/war/__tests__/war-fixtures';
 import { startWarByAttack } from '../declare-war';
+import type { JourneyRepository } from '../journeys';
 import { NEWCOMER_REASONS } from '../newcomers';
-import { announcePassage, answerPassage, PASSAGE_REASONS, type PassageDeps } from '../passage';
+import {
+  announcePassage,
+  answerPassage,
+  journeysBindingPassages,
+  PASSAGE_REASONS,
+  type PassageDeps,
+} from '../passage';
 import { villageWatchers } from '../step-shared';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemoryPassages } from './in-memory-passages';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -20,7 +30,6 @@ const ARMY = 'hrac-borivoj';
 const NEUTRAL = 'hrac-ctibor';
 const NOW = new Date('2026-11-05T12:00:00Z');
 /** Rody starší než ochrana nováčka (7 dní). */
-const CAMPAIGN = 'campaign-1';
 const OLD = new Date('2026-10-01T12:00:00Z');
 
 async function world(): Promise<{
@@ -30,7 +39,10 @@ async function world(): Promise<{
   villages: InMemoryVillages;
   wars: InMemoryWars;
   houses: InMemoryHouses;
+  /** Výpravy obalené `journeysBindingPassages` (jako v composition root). */
+  journeys: JourneyRepository;
   watchers: ReturnType<typeof villageWatchers>;
+  home: string;
   armyHouse: string;
   neutralHouse: string;
   onRoute: string;
@@ -43,6 +55,7 @@ async function world(): Promise<{
   const passages = new InMemoryPassages();
   const wars = new InMemoryWars();
   const vassalages = new InMemoryVassalages();
+  const journeys = journeysBindingPassages(new InMemoryJourneys(), passages);
   const village = async (ownerId: string, x: number, name: string): Promise<string> => {
     const s = (await settlements.create({
       ownerId,
@@ -62,13 +75,15 @@ async function world(): Promise<{
   const neutral = await houses.create({ playerId: NEUTRAL, kind: 'player', createdAt: OLD });
   await houses.setLord(neutral.id, { villageId: onRoute, personId: 900 });
   return {
-    deps: { passages, houses, wars, notices, villages, now: () => NOW },
+    deps: { passages, journeys, houses, wars, notices, villages, now: () => NOW },
     passages,
     notices,
     villages,
     wars,
     houses,
-    watchers: villageWatchers({ villages, settlements, houses, vassalages, passages }),
+    journeys,
+    watchers: villageWatchers({ villages, settlements, houses, vassalages }),
+    home,
     armyHouse: army.id,
     neutralHouse: neutral.id,
     onRoute,
@@ -85,6 +100,23 @@ const announce = (w: Awaited<ReturnType<typeof world>>): ReturnType<typeof annou
     message: 'Jdeme jen kolem.',
     today: DAY,
   });
+
+/** Vyslání výpravy rodu Bořivoje (`create` přes obalené úložiště – jako expedice, lov, posel…). */
+async function sendJourney(w: Awaited<ReturnType<typeof world>>, id: string): Promise<void> {
+  const state: JourneyState = newJourney(
+    {
+      id,
+      seed: 1,
+      playerId: ARMY,
+      houseId: w.armyHouse,
+      home: { villageId: w.home, name: 'Bořivoj', cell: { x: 0, y: 0 }, pos: { x: 5, z: 5 } },
+      recruits: [],
+      startMs: msOfTick(LAUNCH, warWorld),
+    },
+    warWorld,
+  );
+  await w.journeys.create(state, NOW);
+}
 
 describe('ohlášený průchod', () => {
   it('odříznutý rod (newcomers.md) průchod neohlásí ani nedostane – ani po týdnu ochrany', async () => {
@@ -125,19 +157,20 @@ describe('ohlášený průchod', () => {
     expect(empty).toEqual({ ok: false, reason: PASSAGE_REASONS.noCells });
   });
 
-  it('ohlášené vojsko je pro ves na ohlášené mapě neškodné – ves neutíká; jinde škodí', async () => {
+  it('ohlášení skupinu pro ves na ohlášené mapě neškodnou nedělá – útok po ohlášení hra nezakazuje', async () => {
     const w = await world();
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(false);
     await announce(w);
-    await w.passages.bindToCampaign(w.armyHouse, CAMPAIGN);
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(true);
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.offRoute, CAMPAIGN)).toBe(false);
+    await sendJourney(w, 'j1');
+    expect(w.passages.rows[0]?.journeyId).toBe('j1');
+    // nájezd na ves s `harmless` by se obrátil (`raidTick`); vsi v míru skupinu nehlásí i bez
+    // ohlášení (`threatContext` – groups.md, bod 9)
+    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute)).toBe(false);
+    expect(await w.watchers.harmless(ARMY, ARMY, w.home)).toBe(true);
   });
 
   it('„Nevěřit“ – ves se zachová podle postoje; odpovědět jde jen jednou a jen oslovený rod', async () => {
     const w = await world();
     const done = await announce(w);
-    await w.passages.bindToCampaign(w.armyHouse, CAMPAIGN);
     const passageId = done.ok ? done.passage.id : '';
     const stranger = await answerPassage(w.deps, {
       playerId: ARMY,
@@ -155,7 +188,7 @@ describe('ohlášený průchod', () => {
       today: DAY,
     });
     expect(answered.ok).toBe(true);
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(false);
+    expect(w.passages.rows[0]?.trust).toBe(false);
     const again = await answerPassage(w.deps, {
       playerId: NEUTRAL,
       passageId,
@@ -171,9 +204,10 @@ describe('ohlášený průchod', () => {
     });
   });
 
-  it('útok po ohlášení = přepadení a ohlášení přestane platit pro všechny vsi rodu', async () => {
+  it('útok po ohlášení = přepadení a ohlášení přestane platit dřív než výprava skončí', async () => {
     const w = await world();
     await announce(w);
+    await sendJourney(w, 'j1');
     const warDeps = {
       ...w.deps,
       wars: w.wars,
@@ -189,28 +223,46 @@ describe('ohlášený průchod', () => {
     });
     expect(war.ok).toBe(true);
     expect((await w.wars.activeOf(w.armyHouse))[0]?.how).toBe('ambush');
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(false);
-    expect(w.passages.rows[0]?.voidedAt).toEqual(NOW);
+    expect(w.passages.rows[0]).toMatchObject({ journeyId: 'j1', voidedAt: NOW });
+    expect(await w.journeys.activeOfPlayer(ARMY)).toEqual(['j1']);
     // ve válce průchod ohlásit nejde
     expect(await announce(w)).toEqual({ ok: false, reason: PASSAGE_REASONS.atWar });
   });
 
-  it('ohlášení platí jen pro své tažení: po návratu domů ves zase jedná podle postoje', async () => {
+  it('ohlášení čeká na výpravu rodu a naváže se na první novou – i na lov nebo posla', async () => {
     const w = await world();
+    const done = await announce(w);
+    expect(done.ok && done.passage.journeyId).toBeNull();
+    // výprava jiného rodu ohlášení nepřevezme
+    expect(await w.passages.bindToJourney(w.neutralHouse, 'cizi')).toBe(0);
+    await sendJourney(w, 'j1');
+    expect(w.passages.rows[0]?.journeyId).toBe('j1');
+    // ohlášení jiné výpravy se nepřenáší
+    expect(await w.passages.bindToJourney(w.armyHouse, 'j2')).toBe(0);
+  });
+
+  it('ohlášení při běžící výpravě platí pro ni – nové skupiny jdou do ní', async () => {
+    const w = await world();
+    await sendJourney(w, 'j1');
+    const done = await announce(w);
+    expect(done.ok && done.passage.journeyId).toBe('j1');
+    expect(w.passages.rows[0]?.journeyId).toBe('j1');
+  });
+
+  it('výprava skončila – ohlášení přestalo platit, další se naváže na další výpravu', async () => {
+    const w = await world();
+    await sendJourney(w, 'j1');
     await announce(w);
-    // čekající ohlášení (tažení ještě nevyrazilo) nikoho neuklidní
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(false);
-    expect(await w.passages.bindToCampaign(w.armyHouse, CAMPAIGN)).toBe(1);
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(true);
-    // jiné tažení téhož rodu ohlášení nezdědí
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, 'campaign-2')).toBe(false);
-    // tažení skončilo (návrat / rozpad) – ohlášení přestalo platit
-    expect(await w.passages.voidOfCampaign(CAMPAIGN, NOW)).toBe(1);
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(false);
-    // na další průchod se musí ohlásit znovu a naváže se na další tažení
-    await announce(w);
-    expect(await w.passages.bindToCampaign(w.armyHouse, 'campaign-2')).toBe(1);
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, CAMPAIGN)).toBe(false);
-    expect(await w.watchers.harmless(ARMY, NEUTRAL, w.onRoute, 'campaign-2')).toBe(true);
+    expect(await w.passages.voidOfJourney('j1', NOW)).toBe(1);
+    await w.journeys.end('j1');
+    expect(await w.passages.openTo(w.neutralHouse)).toEqual([]);
+    // na další průchod se musí ohlásit znovu – bez běžící výpravy čeká
+    const again = await announce(w);
+    expect(again.ok && again.passage.journeyId).toBeNull();
+    await sendJourney(w, 'j2');
+    expect(w.passages.rows.map((p) => [p.journeyId, p.voidedAt])).toEqual([
+      ['j1', NOW],
+      ['j2', null],
+    ]);
   });
 });

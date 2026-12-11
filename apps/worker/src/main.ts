@@ -342,7 +342,6 @@ async function main(): Promise<void> {
       settlements: gameDeps.settlements,
       houses: gameDeps.houses,
       vassalages: gameDeps.vassalages,
-      passages: gameDeps.passages,
     }),
     // kdo za varovanou ves rozhoduje, kandidáti hradišť a doména hradiště (war.md – Varování) a odkud
     // ves čeká posily – hodnota mostu (docs/code/journey.md – Varování vsí před skupinou)
@@ -386,6 +385,8 @@ async function main(): Promise<void> {
     vassalages: gameDeps.vassalages,
     // mince rodu pro Obchod skupiny – vsi hráče (docs/code/journey.md – Obchod skupiny ve vsi)
     settlements: gameDeps.settlements,
+    // skončená výprava ukončí ohlášení průchodu svého rodu (docs/code/war.md – Průchod)
+    passages: gameDeps.passages,
     memory: newCampaignMemory<JourneyState>(),
   };
   const journeyLoop: JourneyLoopDeps = {

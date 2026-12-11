@@ -61,16 +61,17 @@ describe('passage repository', () => {
     expect(stored?.cells).toEqual([{ x: 1, y: -2 }]);
     expect(stored?.answeredAt).not.toBeNull();
     expect(await passages.openTo(b.id)).toEqual([]);
-    expect(await passages.validBetween(a.id, b.id)).toHaveLength(1);
+    expect((await passages.byId(announced.id))?.voidedAt).toBeNull();
     expect(await passages.voidBetween(b.id, a.id, NOW)).toBe(1);
-    expect(await passages.validBetween(a.id, b.id)).toEqual([]);
+    expect((await passages.byId(announced.id))?.voidedAt).toEqual(NOW);
     expect(await passages.voidBetween(a.id, b.id, NOW)).toBe(0);
   });
 
-  it('čekající ohlášení se naváže na tažení a s ním skončí', async () => {
+  it('čekající ohlášení se naváže na výpravu rodu a s ní skončí; válka ruší i navázané', async () => {
     const a = await newHouse('vojsko');
     const b = await newHouse('soused');
-    const campaignId = '00000000-0000-4000-8000-000000000001';
+    // sloupec `campaign_id` z doby tažení nese id výpravy (uuid)
+    const journeyId = '00000000-0000-4000-8000-000000000001';
     const base = {
       fromHouseId: a.id,
       toHouseId: b.id,
@@ -81,14 +82,21 @@ describe('passage repository', () => {
       announcedDay: 30,
     };
     const first = await passages.announce(base);
-    expect(first.campaignId).toBeNull();
-    expect(await passages.bindToCampaign(a.id, campaignId)).toBe(1);
-    expect(await passages.bindToCampaign(a.id, campaignId)).toBe(0);
-    expect((await passages.byId(first.id))?.campaignId).toBe(campaignId);
-    expect(await passages.voidOfCampaign(campaignId, NOW)).toBe(1);
-    expect(await passages.validBetween(a.id, b.id)).toEqual([]);
-    // další ohlášení čeká na další tažení
-    expect((await passages.announce(base)).campaignId).toBeNull();
+    expect(first.journeyId).toBeNull();
+    // výprava jiného rodu ohlášení nepřevezme
+    expect(await passages.bindToJourney(b.id, journeyId)).toBe(0);
+    expect(await passages.bindToJourney(a.id, journeyId)).toBe(1);
+    expect(await passages.bindToJourney(a.id, journeyId)).toBe(0);
+    expect((await passages.byId(first.id))?.journeyId).toBe(journeyId);
+    expect(await passages.voidOfJourney(journeyId, NOW)).toBe(1);
+    expect(await passages.voidOfJourney(journeyId, NOW)).toBe(0);
+    expect((await passages.byId(first.id))?.voidedAt).toEqual(NOW);
+    // další ohlášení čeká na další výpravu; válka ho zruší i navázané
+    const second = await passages.announce(base);
+    expect(second.journeyId).toBeNull();
+    expect(await passages.bindToJourney(a.id, '00000000-0000-4000-8000-000000000002')).toBe(1);
+    expect(await passages.voidBetween(a.id, b.id, NOW)).toBe(1);
+    expect((await passages.byId(second.id))?.voidedAt).toEqual(NOW);
   });
 
   it('odpověď na dialog se přidá do těla jednou; propadnutí jen otevřeného', async () => {
