@@ -384,6 +384,69 @@ describe('expeditionVisitorsOn', () => {
   });
 });
 
+describe('nájezd na ves hráče – útočníci se obránci nekreslí dvakrát', () => {
+  /** Skupina hráče `pa` u domu hostitele `pb`, vede nájezd na jeho ves; boj `outcome`. */
+  async function raidOn(
+    outcome: 'ongoing' | 'attackers-win',
+  ): Promise<Awaited<ReturnType<typeof setup>>> {
+    const w = await setup();
+    const battle = openBattle({
+      attackers: [
+        {
+          member: 10,
+          group: 0,
+          line: true,
+          mounted: false,
+          strength: 2,
+          health: 90,
+          pos: { x: 40, z: 0 },
+        },
+      ],
+      defenders: [],
+      groups: [{ id: 0, order: 'attack-all', holdAt: null }],
+      commander: null,
+      deputy: null,
+      liveCommand: false,
+    });
+    patch(w.journeys, w.id, (s) => {
+      const first = s.groups[0]!;
+      first.cell = { x: 1, y: 0 };
+      first.pos = { x: 40, z: 0 };
+      first.goal = null;
+      s.raids = [
+        {
+          id: 1,
+          target: { villageId: w.hostId, cell: { x: 1, y: 0 }, pos: { x: 0, z: 0 } },
+          houseId: s.houseId,
+          parties: [0],
+          people: [10],
+          openedTick: 1,
+          battle: { ...battle, outcome } as typeof battle,
+          loot: { foodKg: 0, herd: 0 },
+          captives: [],
+          discovered: [],
+        },
+      ];
+    });
+    return w;
+  }
+
+  it('dokud boj nájezdu běží, hosté útočníka nesou boj (scéna je kreslí jako bojovníky)', async () => {
+    const w = await raidOn('ongoing');
+    const seen = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    const attacker = seen.find((v) => !v.own)!;
+    expect(attacker.fight?.fighters).toHaveLength(1);
+  });
+
+  it('po konci boje se útočníci chovají jako dosud – hosté bez boje', async () => {
+    const w = await raidOn('attackers-win');
+    const seen = await expeditionVisitorsOn(w.deps, { playerId: 'pb', villageId: w.hostId });
+    const attacker = seen.find((v) => !v.own)!;
+    expect(attacker.fight).toBeUndefined();
+    expect(attacker.groups.length).toBeGreaterThan(0);
+  });
+});
+
 describe('expeditionVisitorsOnCell (plán 2026-12-06-groups – Úloha A4)', () => {
   const EMPTY = { x: 2, y: 0 };
 

@@ -2126,7 +2126,10 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   Clauda, pohled nese jen počet), dobytek za nimi jako stádo tažení (`drivenHerd`, krávy), nejvýš 24
   a 24; jdou a stojí s hloučkem. Dohled boje nájezdu je celý (`seesAll` jako boj skupin – návrh
   Clauda); obránce boj nájezdu ve své vsi vidí z `warSceneFor` (Úloha B5 – war.md, Varování před skupinou
-  výpravy).
+  výpravy). Útočníci nájezdu na ves hráče se obránci nekreslí dvakrát: dokud boj nájezdu běží,
+  `fightSides` (`journey-view.ts`) vrátí i nájezd na jeho ves na mapě (klíč `<výprava>:raid:<nájezd>`,
+  strana obránce) a hosté těch skupin nesou `fight` – web je jako u boje skupin skrývá a kreslí je jen
+  boj nájezdu (`campaignWar ?? fightWar` ve scéně je jeden); po konci boje a po odchodu jako dosud.
 - **Řízení mužů v nájezdu** (groups.md – Doplnění při Úloze B6; Martin 7. 12. 2026: „Obránce by
   měl řídit svoje lidi v boji stejně jako útočník…“) – útočník: `attackPeople` (`journey-parties.ts`)
   s cílem ves – lidé, jejichž skupina vede nájezd na tu ves (`raid.parties`), z něj neodejdou;

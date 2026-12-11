@@ -35,7 +35,7 @@ import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import type { JourneyRepository } from './journeys';
 import { houseName } from './negotiation-chronicle';
-import { fightRoster, type FightRoster } from './fight-roster';
+import { fightRoster, raidRoster, type FightRoster } from './fight-roster';
 import { fightSeat } from './party-presence';
 import type { PatrolPoint, PatrolRepository } from './patrols';
 import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
@@ -357,13 +357,15 @@ async function enemyHousesOf(deps: VisitorsDeps, playerId: string): Promise<Set<
 
 /**
  * Cizí boje na mapě `cell`, ve kterých má hráč lidi (Úlohy A4 a A6): napadená skupina (strana
- * obránce), nebo host boje (jeho strana) – klíč `<výprava>:<boj>`. Vlastní boje hráče ukazuje
- * pohled jeho výpravy (`ExpeditionView.fights`).
+ * obránce), nebo host boje (jeho strana) – klíč `<výprava>:<boj>`; k nim běžící nájezd na ves
+ * hráče `villageId` na mapě (strana obránce, klíč `<výprava>:raid:<nájezd>`). Vlastní boje hráče
+ * ukazuje pohled jeho výpravy (`ExpeditionView.fights`).
  */
 function fightSides(
   states: readonly JourneyState[],
   playerId: string,
   cell: GridCell,
+  villageId?: string,
 ): Map<string, { battle: BattleState; day: number; side: BattleSide; roster: FightRoster }> {
   const out = new Map<
     string,
@@ -381,6 +383,15 @@ function fightSides(
         const roster = fightRoster(state, f, playerId);
         out.set(`${state.id}:${f.id}`, { battle: f.battle, day: state.day, side, roster });
       }
+    }
+    // nájezd na ves hráče na této mapě, dokud boj běží: útočníci jsou bojovníci boje, ne hosté –
+    // scéna je jinak kreslí dvakrát (boj nájezdu z `warSceneFor` i hloučky hostů)
+    for (const raid of state.raids ?? []) {
+      const battle = raid.battle;
+      if (villageId === undefined || raid.target.villageId !== villageId) continue;
+      if (!battle || battle.outcome !== 'ongoing' || !sameCell(raid.target.cell, cell)) continue;
+      const roster = raidRoster(state, raid, playerId, playerId);
+      out.set(`${state.id}:raid:${raid.id}`, { battle, day: state.day, side: 'defend', roster });
     }
   }
   return out;
@@ -410,7 +421,7 @@ async function visitorsOf(
   const enemies = states.some((s) => s.playerId !== playerId)
     ? await enemyHousesOf(deps, playerId)
     : new Set<string>();
-  const sides = fightSides(states, playerId, cell);
+  const sides = fightSides(states, playerId, cell, villageId);
   const visitors: ExpeditionVisitor[] = [];
   for (const state of states) {
     const mine = state.playerId === playerId;
@@ -430,7 +441,10 @@ async function visitorsOf(
     for (const party of state.parties) {
       // boj na této mapě, ve kterém jsou lidé hráče a skupina v něm bojuje – ze strany lidí hráče
       const seat = fightSeat(state, party);
-      const fought = seat ? sides.get(`${seat.journeyId}:${seat.fightId}`) : undefined;
+      const raid = (state.raids ?? []).find((r) => r.parties.includes(party.id));
+      const fought =
+        (seat ? sides.get(`${seat.journeyId}:${seat.fightId}`) : undefined) ??
+        (raid ? sides.get(`${state.id}:raid:${raid.id}`) : undefined);
       const fight = fought ? warSceneBattleOf(fought.battle, fought.day, fought.side) : null;
       // hlouček v domě, v lese či v kostele nevidí nikdo – ani hráč, ukáže ho panel domu, odznak lesa
       // a panel kostela (groups.md, řádky 41–45 a 55)
