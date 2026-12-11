@@ -45,6 +45,7 @@ export * from './muster';
 export * from './supplies';
 export * from './desertion';
 export * from './battle';
+export * from './structure-spots';
 // souboj se zvěří – `Quarry` je v balíku i lom (village), ven jde jako `HuntQuarry`
 export {
   addHunters,

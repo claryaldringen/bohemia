@@ -343,10 +343,12 @@ export function structureInBattle(
 
 - Create: `apps/web/e2e/wooden-fire.spec.ts` (projekt `worker` v `playwright.config.ts`; vzor `church-attack.spec.ts`, `house-plunder.spec.ts`, palisáda zápisem jako `fortification.spec.ts`)
 
-- [ ] **Step 1:** Test 1 – ves B s hotovou palisádou zápisem (úsek o 2 dílech), bez mužů doma; hráč A (rody ve válce zápisem) dá skupině Útok na úsek → boj, muži prolamují oba díly (scéna boje), úsek padne, skupina stojí; ves B další herní den: kronika „Nepřítel prolomil palisádu.“, průlom na obou dílech. Snímek do `E2E_SHOTS_DIR`.
-- [ ] **Step 2:** Test 2 – ohrada s voly v B bez hradby: Útok na ohradu → muž ji zapálí hned, plameny ve scéně A (háček plamenů); B: kronika „Nepřítel zapálil ohradu.“, voli bez ohrady (panel vsi).
-- [ ] **Step 3:** Jen svůj spec sériově (Zásady pro agenty) – PASS dvakrát po sobě.
-- [ ] **Step 4:** `docs/code/web-ui.md` (e2e), commit `test(web): e2e útoku na úsek palisády a ohradu`. Kurzor na valu, muž navíc za padlého a vcelku = po kouscích hlídají unit testy (Úlohy 3–5).
+- [x] **Step 1:** Test 1 – ves B s hotovou palisádou zápisem (úsek o 2 dílech), bez mužů doma; hráč A (rody ve válce zápisem) dá skupině Útok na úsek → boj, muži prolamují oba díly (scéna boje), úsek padne, skupina stojí; ves B další herní den: kronika „Nepřítel prolomil palisádu.“, průlom na obou dílech. Snímek do `E2E_SHOTS_DIR`.
+- [x] **Step 2:** Test 2 – ohrada s voly v B bez hradby: Útok na ohradu → muž ji zapálí hned, plameny ve scéně A (háček plamenů); B: kronika „Nepřítel zapálil ohradu.“, voli bez ohrady (panel vsi).
+- [x] **Step 3:** Jen svůj spec sériově (Zásady pro agenty) – PASS dvakrát po sobě.
+- [x] **Step 4:** `docs/code/web-ui.md` (e2e), commit `test(web): e2e útoku na úsek palisády a ohradu`. Kurzor na valu, muž navíc za padlého a vcelku = po kouscích hlídají unit testy (Úlohy 3–5).
+
+**Hotovo – odchylky:** (11. 12. 2026) Spec má navíc Test 3 – modla (Úloha 10): muži ji podetnou, ve scéně A leží zbytek hned, kronika vsi B „podťal“, žádný oheň. Ves B v Testu 1 je bez dospělých mužů kromě vojvody a vojvoda je raněný – muž rodu brání v každém věku a jeho boj s vojvodou A je los (v jednom běhu vojvodu A zajal a skupina odešla domů). Práce v boji je v e2e ≈ 200× pomalejší, proto stojící díly úseku jsou „na dožití“ (stav ≈ 0,03). Vůl v ohradě je vycvičený nedávno (starý by po ztrátě ohrady hned šel na maso). Události `structure-destroyed` a `fortification-breach` posouvá spec na poslední den, do kterého ves B smí (jako `house-plunder.spec.ts`); upozornění v rohu se proto v e2e neukáže – text hlídá `structureDestroyedText` a unit testy. Háček `foreignVillage` nese navíc díly s průlomem, ohrady s ohněm, modly a jejich zbytky; nový háček `targetAt`. Prošlo dvakrát po sobě (3 z 3).
 
 ---
 

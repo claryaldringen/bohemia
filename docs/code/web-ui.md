@@ -1458,9 +1458,22 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
   je prolomená.“, „Ohrada / Modla / Svatyně je za hradbou.“, „Ke stavbě se nedá dojít.“, „Stavba nestojí.“. Kronika
   a upozornění: journey.md – Web. Testy: `journey-orders.test.ts`, `expedition-input.test.ts`,
   `village-notices.test.ts`, `village-view-chronicle-structure.test.ts`, `village-picking.test.ts`;
-  e2e Úloha 9. Podetnutá modla leží v pohledu útočníka i ve scéně vsi hned jako zbytek
+  e2e `e2e/wooden-fire.spec.ts` (projekt `worker`; níž). Podetnutá modla leží v pohledu útočníka i ve scéně vsi hned jako zbytek
   (`JourneyWrecks.felled` – `seenWithWrecks`, `withWrecks` v `journey-wrecks.ts`; klíč `wrecksKey`),
   bez plamenů.
+  **e2e `wooden-fire.spec.ts`** (plán 2026-12-10-wooden-fire – Úlohy 9 a 10; vzor `church-attack.spec.ts`,
+  `house-plunder.spec.ts`; tři testy, každý se dvěma hráči ve válce zápisem, ves B před skupinou A
+  uteče): (1) hotová palisáda zápisem – obvod z návrhu pro `walkway` (jako `fortification.spec.ts`,
+  jinak by vedl přes dvůr dvorce), kromě dvou dílů úseku zbořené; tlačítko Útok a klik na úsek →
+  záměr `attack` se `structure: 'section'`, muži oba díly prolomí, skupina stojí, ve scéně A průlom
+  hned, ves B (bez dospělých mužů, vojvoda raněný – muž rodu by bránil) po doručení události: kronika
+  „Nepřítel prolomil palisádu.“, oba díly
+  `breachedDay`; (2) ohrada s volem – zapálená hned (`structureFires`, plameny ve scéně A), ves B
+  „Nepřítel zapálil ohradu.“, vůl v `looseOxen`; (3) modla – podetnutá (`felled`, ne plameny), zbytek
+  ve scéně A hned, ves B „Nepřítel podťal modlu.“ bez `burned`, `sacredRuins`. Háček `foreignVillage`
+  (`e2e-hooks.ts`) nese i `forts` (díly s průlomem), `pens` (`fire`), `sacred` a `sacredRuins`.
+  Událost vsi B se přesune na poslední den, do kterého ves smí (jako u domu) – upozornění v rohu se
+  proto v e2e neukáže; text kroniky hlídá `structureDestroyedText`, upozornění unit testy.
 - **Kostel – Útok, Vejít a Vyjít** (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Úloha 11,
   Otázka 2; jádro journey.md – Útok skupiny na kostel, Budova – dům, les a kostel):
   - _Kam míří kurzor_ – `LandscapeScene.churchAt` (`ScenePointer.churchAt` – paprsek z kamery)

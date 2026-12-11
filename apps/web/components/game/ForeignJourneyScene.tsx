@@ -55,6 +55,7 @@ const E2E_KEYS = [
   'journeyFog',
   'foreignVillage',
   'churchAt',
+  'targetAt',
   'travellerSpots',
 ] as const;
 
@@ -250,6 +251,7 @@ export function ForeignJourneyScene({
     setE2EHook('journeyFog', (x, z) => scene.fogAt(x, z));
     setE2EHook('travellerSpots', () => scene.travellerSpots());
     setE2EHook('churchAt', (x, y) => scene.churchAt(x, y));
+    setE2EHook('targetAt', (x, y) => scene.villageTargetAt(x, y));
     setE2EHook('foreignVillage', () => ({
       dwellings: (shown.current?.village.dwellings ?? []).map((d) => ({
         id: d.id,
@@ -264,6 +266,20 @@ export function ForeignJourneyScene({
       churches: (shown.current?.village.churches ?? [])
         .filter((c) => c.built)
         .map((c) => ({ id: c.id, fire: c.roofFire !== undefined, burned: c.roofBurned === true })),
+      forts: (shown.current?.village.forts ?? []).map((f) => ({
+        id: f.id,
+        breached: f.segments.filter((x) => x.breachedDay !== undefined).map((x) => x.index),
+        standing: f.segments.filter((x) => x.builtDay !== null && x.breachedDay === undefined)
+          .length,
+      })),
+      pens: (shown.current?.village.pens ?? [])
+        .filter((p) => p.built)
+        .map((p) => ({ id: p.id, fire: p.burning !== undefined })),
+      sacred: (shown.current?.village.sacred?.buildings ?? []).map((b) => ({
+        id: b.id,
+        type: b.kind,
+      })),
+      sacredRuins: shown.current?.village.sacred?.ruins?.length ?? 0,
     }));
     return () => {
       for (const key of E2E_KEYS) setE2EHook(key, undefined);

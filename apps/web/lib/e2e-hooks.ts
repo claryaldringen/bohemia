@@ -118,6 +118,13 @@ export interface E2EHooks {
     bridges: { id: number; gone: string | null }[];
     /** Dostavěné kostely – `fire` střecha hoří (zapálila ji výprava), `burned` vyhořelý. */
     churches: { id: number; fire: boolean; burned: boolean }[];
+    /** Opevnění – díly s průlomem (`breachedDay`) a počet stojících dílů. */
+    forts: { id: number; breached: number[]; standing: number }[];
+    /** Hotové ohrady – `fire` hoří (zapálila ji výprava, ves se to dozví až další den). */
+    pens: { id: number; fire: boolean }[];
+    /** Modly a svatyně (id, druh) a počet zbytků podetnutých staveb (`sacred.ruins`). */
+    sacred: { id: number; type: string }[];
+    sacredRuins: number;
   };
   /**
    * Kostel pod bodem obrazovky (CSS px jako `projectToScreen`) a kam by mířil Útok
@@ -125,6 +132,8 @@ export interface E2EHooks {
    * střed lodi při náklonu kamery hry vejde zdí – střechu e2e hledá nad ním (church-attack.spec.ts).
    */
   churchAt?: (x: number, y: number) => { id: number; way: 'door' | 'roof' } | null;
+  /** Co by vybral klik na pixel plátna (CSS px) – cíl, ze kterého se pak odvodí Útok (`villageTargetAt`). */
+  targetAt?: (x: number, y: number) => { kind: string; id?: number; segment?: number } | null;
   /**
    * Posune kameru nad bod krajiny (x, z) – zvěř bývá u lesa mimo výchozí záběr; `radiusM` – vzdálenost
    * kamery (scéna cizí mapy výjezdu – snímek mlhy), `alpha` – natočení (snímek sekání mostu).
