@@ -889,6 +889,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'travel-leg':
     case 'market-turn':
     case 'summons':
+    case 'help':
       // nohy cesty jdou do registru cest, otočení výpravy vyřídí pošta (`deliverVillageMail`)
       // a svolání krok výpravy (`summonsArrived`) – do schránky je nezapíší
       return [];

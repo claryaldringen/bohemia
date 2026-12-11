@@ -398,15 +398,17 @@ export async function seatOf(
  * `days` – posel jít nemůže (`unreachable`), dorazí po dnech cesty jako pošta, `nobody` – ve vsi
  * není koho poslat, `now` – hned (bez portu posla, nebo táž ves).
  */
-type SummonsRoute =
+export type SummonsRoute =
   | { kind: 'now' }
   | { kind: 'messenger' }
   | { kind: 'days'; arrivesDay: number }
   | { kind: 'nobody' };
 
-async function carry(
+export async function carry(
   deps: SummonsDeps,
   a: {
+    /** Druh zprávy posla: `summons` (výchozí) nebo `help` (žádost o pomoc pánovi). */
+    mail?: 'summons' | 'help';
     key: string;
     vassalageId: string;
     fromVillageId: string;
@@ -423,7 +425,7 @@ async function carry(
     villageId: a.toVillageId,
     day: arrivesDay,
     ref: a.key,
-    body: { kind: 'summons', vassalageId: a.vassalageId, key: a.key },
+    body: { kind: a.mail ?? 'summons', vassalageId: a.vassalageId, key: a.key },
   };
   // posel nese zprávy vsi pána (news.md – Pravidla 2; plán zpráv – Úloha 5) i s morem vsi pána
   // a vzdáleností vsí s morem od vazala (news.md – Mor; Úloha 6)
@@ -863,8 +865,29 @@ export async function answerSummons(
   const message = input.message?.trim() ?? '';
   if (message.length > NEGOTIATION.messageMaxChars) return fail(SUMMONS_REASONS.messageTooLong);
 
-  // muži rodu schopní služby z vlastních vsí; hráč smí poslat i nevycvičené rolníky (12g) – ti jdou
-  // v doprovodu a do počtu se nepočítají, stejně jako do roku 1350 muži rodu bez koně (12l)
+  const checked = await classifyMen(deps, input);
+  if (!checked.ok) return fail(checked.reason);
+  const { byVillage, escort } = checked;
+  const lead = input.mode === 'lead' ? { playerId: input.playerId } : undefined;
+  return dispatchSummons(
+    deps,
+    { dialog, body, vassal, byVillage, escort, message, lead },
+    input.today,
+  );
+}
+
+/**
+ * Muži, které hráč posílá (Svolání, žádost o pomoc), roztříděni po vsích a na doprovod: muži rodu
+ * schopní služby z vlastních vsí; hráč smí poslat i nevycvičené rolníky (12g) – ti jdou v doprovodu
+ * a do počtu se nepočítají, stejně jako do roku 1350 muži rodu bez koně (12l).
+ */
+export async function classifyMen(
+  deps: Pick<SummonsDeps, 'settlements' | 'villages'>,
+  input: { playerId: string; men: readonly PersonRef[]; today: number },
+): Promise<
+  | { ok: true; byVillage: Map<string, number[]>; escort: PersonRef[] }
+  | { ok: false; reason: string }
+> {
   const byVillage = refsByVillage(input.men);
   const riders = countsRiders(input.today);
   const escort: PersonRef[] = [];
@@ -884,16 +907,11 @@ export async function answerSummons(
       escort.push({ villageId, personId: id });
     }
   }
-  const lead = input.mode === 'lead' ? { playerId: input.playerId } : undefined;
-  return dispatchSummons(
-    deps,
-    { dialog, body, vassal, byVillage, escort, message, lead },
-    input.today,
-  );
+  return { ok: true, byVillage, escort };
 }
 
 /** Odkazy na muže po vsích (každý muž jednou). */
-function refsByVillage(refs: readonly PersonRef[]): Map<string, number[]> {
+export function refsByVillage(refs: readonly PersonRef[]): Map<string, number[]> {
   const byVillage = new Map<string, number[]>();
   const seen = new Set<string>();
   for (const ref of refs) {
@@ -912,7 +930,7 @@ function refsByVillage(refs: readonly PersonRef[]): Map<string, number[]> {
  * skupiny (NPC vojvoda ve výpravě pána – groups.md, 12d), `home` – domov nové výpravy (chybí – ves
  * prvního muže).
  */
-interface SummonsLead {
+export interface SummonsLead {
   playerId: string;
   npcLead?: PersonRef;
   home?: string;
@@ -926,7 +944,7 @@ interface SummonsLead {
  * svými vazaly) – jen údaj, neplnění to není (groups.md, bod 29); pán dostane „Ctibor poslal
  * 3 muže.“ (`lead` – vede je sám).
  */
-async function dispatchSummons(
+export async function dispatchSummons(
   deps: SummonsDeps,
   a: {
     dialog: Dialog;
@@ -1048,27 +1066,7 @@ export async function answerNpcSummons(
   const v = await deps.vassalages.byId(body.vassalageId);
   if (!v || v.endedAt !== null) return fail(SUMMONS_REASONS.ended);
   await relayNpcSummons(deps, { npc, dialog, body, today: input.today });
-  // maximum – všichni, kdo můžou (groups.md – 12j), jinak nejvýš žádaný počet
-  const limit = body.max ? Infinity : body.men;
-  let men: PersonRef[];
-  let escort: PersonRef[] = [];
-  if (countsRiders(input.today)) {
-    const villages = await npcVillages(deps, npc, input.today, true);
-    const head = npc.lord ? { villageId: npc.lord.villageId, personId: npc.lord.personId } : null;
-    ({ men, escort } = ridersWithEscort(villages, {
-      houseId: npc.id,
-      head,
-      limit,
-      today: input.today,
-    }));
-  } else {
-    const pool = await npcServiceMen(deps, npc, input.today, true);
-    const head = pool.find(
-      (m) => m.ref.villageId === npc.lord?.villageId && m.ref.personId === npc.lord.personId,
-    );
-    const ordered = head ? [head, ...pool.filter((m) => m !== head)] : pool;
-    men = ordered.slice(0, limit).map((m) => m.ref);
-  }
+  const { men, escort } = await npcMen(deps, npc, body, input.today);
   const byVillage = refsByVillage([...men, ...escort]);
   const lead: SummonsLead | undefined = men[0]
     ? { playerId: dialog.playerId, npcLead: men[0], home: body.targetVillageId }
@@ -1080,8 +1078,42 @@ export async function answerNpcSummons(
   );
 }
 
+/**
+ * Muži NPC rodu `npc` na svolání nebo žádost o pomoc `body`: všichni, kdo můžou (`max`), jinak nejvýš
+ * žádaný počet; vojvoda první, do roku 1350 jezdci s doprovodem (viz `answerNpcSummons`).
+ */
+export async function npcMen(
+  deps: SummonsDeps,
+  npc: House,
+  body: Pick<SummonsBody, 'max' | 'men'>,
+  today: number,
+): Promise<{ men: PersonRef[]; escort: PersonRef[] }> {
+  // maximum – všichni, kdo můžou (groups.md – 12j), jinak nejvýš žádaný počet
+  const limit = body.max ? Infinity : body.men;
+  let men: PersonRef[];
+  let escort: PersonRef[] = [];
+  if (countsRiders(today)) {
+    const villages = await npcVillages(deps, npc, today, true);
+    const head = npc.lord ? { villageId: npc.lord.villageId, personId: npc.lord.personId } : null;
+    ({ men, escort } = ridersWithEscort(villages, {
+      houseId: npc.id,
+      head,
+      limit,
+      today,
+    }));
+  } else {
+    const pool = await npcServiceMen(deps, npc, today, true);
+    const head = pool.find(
+      (m) => m.ref.villageId === npc.lord?.villageId && m.ref.personId === npc.lord.personId,
+    );
+    const ordered = head ? [head, ...pool.filter((m) => m !== head)] : pool;
+    men = ordered.slice(0, limit).map((m) => m.ref);
+  }
+  return { men, escort };
+}
+
 /** Vsi, které NPC rod spravuje; `prepare` – napřed dopočítané k dnešku. */
-async function npcVillages(
+export async function npcVillages(
   deps: Pick<ServiceMenDeps, 'stewardships' | 'villages'> &
     Partial<Pick<SummonsDeps, 'prepareVillage'>>,
   npc: House,
@@ -1101,7 +1133,7 @@ async function npcVillages(
  * Muži NPC rodu schopní služby ve vsích, které spravuje, nejzdatnější první; `prepare` – vsi
  * napřed dopočítá k dnešku (před odesláním), jinak stav uložený (odhad jako přehled vazalů).
  */
-async function npcServiceMen(
+export async function npcServiceMen(
   deps: Pick<ServiceMenDeps, 'stewardships' | 'villages'> &
     Partial<Pick<SummonsDeps, 'prepareVillage'>>,
   npc: House,

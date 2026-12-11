@@ -2926,3 +2926,15 @@ svolání obešle sám. Jednou za válku a vazalství (opakované doručení ani
 nezdvojí); válka, která nevznikla (chráněný rod), nesvolá nikoho. Port `FightDeliveryDeps.help`
 (`SummonsDeps`; worker ho dává ze správcovských závislostí svolání). Svolání pánem z webu
 (`summonVassals`) beze změny.
+
+Totéž pánovi: **žádost o pomoc** (`askLordForHelp`, `application/help.ts`, plán 2026-12-11-peace-pledge –
+Úloha 4; groups.md – bod 5b) jde z napadené vsi poslem (`carry` s `mail: 'help'`, zpráva `VillageMail`
+druhu `help`) každému pánovi napadeného, jednou za válku a pána (klíč `help:<válka>:<pán>`). Pán hráč
+dostane po doručení (`helpArrived` v kroku výpravy, nebo poštou `helpByPost` / `stepHelp`) dialog `help`
+a upozornění `help-asked`: `answerHelp` pošle vybrané muže jako hosty do napadené vsi (`classifyMen`,
+`dispatchSummons` – stejná cesta jako odpověď na Svolání; napadený dostane `summons-sent`), `declineHelp`
+nic nezapíše. NPC pán žádost splní hned po doručení (úloha světa `stepHelp` → `answerNpcHelp`,
+všichni muži, kdo můžou, vede NPC velitel – `npcMen`). Tělo dialogu má tvar `SummonsBody` (`lordHouseId`
+je žadatel, `vassalHouseId` ten, kdo pomáhá, `max`), dny služby = dny domluvené v dohodě, jinak zbytek
+herního roku. Žádost s koncem války propadne (`lapseHelps`). U `fellows` dostane pán napřed `pledge`,
+pak `help` (v `routeAttack` jdou posli po slibu míru).

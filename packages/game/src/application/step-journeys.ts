@@ -52,6 +52,7 @@ import {
   type VillageWatchers,
   type LoadingDeps,
 } from './step-campaigns';
+import { helpArrived, helpByPost } from './help';
 import { summonsArrived, summonsByPost, type SummonsArrivalDeps } from './summons';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
@@ -343,7 +344,8 @@ async function deliverAll(
   outbox: CampaignOutbox,
   state: JourneyState,
 ): Promise<void> {
-  const toVillages = outbox.villageEvents.filter((e) => e.body.kind !== 'summons');
+  const byPost = (kind: string): boolean => kind === 'summons' || kind === 'help';
+  const toVillages = outbox.villageEvents.filter((e) => !byPost(e.body.kind));
   await deliverOutbox(
     deps,
     toVillages.length === outbox.villageEvents.length
@@ -351,17 +353,31 @@ async function deliverAll(
       : { ...outbox, villageEvents: toVillages },
   );
   for (const event of outbox.villageEvents) {
-    if (event.body.kind !== 'summons' || !deps.summons) continue;
-    if (event.day > state.day) {
-      const { vassalageId, key } = event.body;
+    const body = event.body;
+    if ((body.kind !== 'summons' && body.kind !== 'help') || !deps.summons) continue;
+    const late = event.day > state.day;
+    if (body.kind === 'help') {
+      const { vassalageId, key } = body;
+      if (late) await helpByPost(deps.summons, { vassalageId, key, arrivesDay: event.day });
+      else
+        await helpArrived(deps.summons, {
+          vassalageId,
+          key,
+          day: event.day,
+          caught: body.caught === true,
+        });
+      continue;
+    }
+    if (late) {
+      const { vassalageId, key } = body;
       await summonsByPost(deps.summons, { vassalageId, key, arrivesDay: event.day });
       continue;
     }
     await summonsArrived(deps.summons, {
-      vassalageId: event.body.vassalageId,
-      key: event.body.key,
+      vassalageId: body.vassalageId,
+      key: body.key,
       day: event.day,
-      caught: event.body.caught === true,
+      caught: body.caught === true,
     });
   }
   if (deps.fightDelivery) {

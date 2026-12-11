@@ -327,6 +327,10 @@ zásilky). Zprávy jen s lidmi – nese je jen ten, kdo jde ze vsi do vsi.
 - Zpět posel nese zprávy výpravy (Skupiny níž): je skupinou výpravy, takže na mapě cílové vsi s ní
   zprávy vymění a domů přinese, co znala.
 
+- **Žádost o pomoc pánovi** (`askLordForHelp` – `application/help.ts`) jde stejným `carry` (zpráva
+  `help`, stopy a pošta jako u svolání); chycený posel žádost nedonese a napadený dostane
+  `messenger-caught` (`helpArrived` s `caught`).
+
 ## Zásilky
 
 - **Tam** (`dispatchShipment` – `domain/vassalage/shipment.ts`): odesílatel se zprávami dá nosičům

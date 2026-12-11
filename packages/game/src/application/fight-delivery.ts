@@ -4,6 +4,7 @@ import { startWarByAttack, type WarDeps } from './declare-war';
 import { pledgeBroken, type PledgeDeps } from './pledge';
 import type { JourneyRepository } from './journeys';
 import { callVassals } from './call-help';
+import { askLordForHelp } from './help';
 import type { SummonsDeps } from './summons';
 import { deliverAdoptions, type UnitAdoptionDeps } from './unit-adoption';
 
@@ -40,7 +41,7 @@ export interface FightDeliveryDeps {
  *   Skončená výprava nic.
  * - **útok** (`attacks`) – druh útoku (`attackCaseOf`); `startWarByAttack` rodem útočníka
  *   `attackerHouseId` v den boje (`outside`, `fellows`; k tomu napadený pošle posly vazalům –
- *   `callVassals`; u `fellows` slib míru – `pledgeBroken`); běží-li válka, jen střet (opakované
+ *   `callVassals`, pánovi žádost o pomoc – `askLordForHelp`; u `fellows` slib míru – `pledgeBroken`); běží-li válka, jen střet (opakované
  *   doručení tak válku nezdvojí). Boj uvnitř rodu (`own`, `inside` – groups.md, bod 15) válku
  *   nezačne – prozatímně, `inside` nahradí odtržení (plán 2026-12-11-peace-pledge, Úloha 5). Chráněný
  *   nebo zaniklý rod – válka nevznikne, boj už proběhl (rozkaz ochranu ověřil).
@@ -72,15 +73,6 @@ export async function deliverFightOutbox(
       now: new Date(nowMs),
       today: attack.day,
     });
-    // napadený zvenku (i vazal vazala téhož pána) pošle posly vlastním vazalům do napadené vsi
-    if (war.ok && deps.help && attack.defenderVillageId !== undefined) {
-      await callVassals(deps.help, {
-        defenderId: attack.defenderHouseId,
-        villageId: attack.defenderVillageId,
-        warId: war.warId,
-        today: attack.day,
-      });
-    }
     if (kind === 'fellows' && commonLordId !== null && deps.pledge && war.ok) {
       await pledgeBroken(deps.pledge, {
         attackerId: attackerHouseId,
@@ -90,6 +82,18 @@ export async function deliverFightOutbox(
         now: new Date(nowMs),
         today: attack.day,
       });
+    }
+    // napadený zvenku (i vazal vazala téhož pána) pošle posly vlastním vazalům do napadené vsi
+    // a žádost o pomoc pánovi; u slibu míru má pán napřed dialog `pledge`, pak `help`
+    if (war.ok && deps.help && attack.defenderVillageId !== undefined) {
+      const call = {
+        defenderId: attack.defenderHouseId,
+        villageId: attack.defenderVillageId,
+        warId: war.warId,
+        today: attack.day,
+      };
+      await callVassals(deps.help, call);
+      await askLordForHelp(deps.help, call);
     }
   }
 }

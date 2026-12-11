@@ -12,7 +12,9 @@ export type DialogKind =
   | 'summons'
   | 'judgment'
   /** Slib míru (vassalage.md – Slib míru mezi vazaly téhož pána): pán volí výpověď. */
-  | 'pledge';
+  | 'pledge'
+  /** Žádost o pomoc (plán 2026-12-11-peace-pledge – Úloha 4): napadený vazal prosí pána o muže. */
+  | 'help';
 
 /**
  * `open` – čeká na odpověď, `answered` – hráč odpověděl, `dropped` – zmizel (dohoda skončila),

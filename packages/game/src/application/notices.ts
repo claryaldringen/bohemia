@@ -70,6 +70,12 @@ export type PlayerNoticeKind =
   | 'pledge-broken'
   | 'pledge-decided'
   | 'pledge-defied'
+  /**
+   * Žádost o pomoc (groups.md – Doplnění při Úloze B13, bod 7): `help-asked` – pánovi, že napadený
+   * vazal prosí o muže, `{ dialogId, name, targetName }`; odpověď pánovi shodně `summons-sent`
+   * napadenému.
+   */
+  | 'help-asked'
   /** Druhý rod tě zablokoval – payload `{ houseId, name }`. */
   | 'blocked'
   /** Rod ti opověděl válku (war.md – Začátek války) – payload `{ houseId, name }`. */

@@ -70,6 +70,7 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
       return 'war';
     case 'levy-pending':
     case 'summons-open':
+    case 'help-asked':
       return 'levy';
     case 'player-succession':
     case 'christianity-known':
@@ -304,6 +305,8 @@ function textOf(n: PlayerNotice): string {
       return `Uprchlíci${fromVillage(n.payload)} byli dostiženi.`;
     case 'messenger-caught':
       return `Posel${fromVillage(n.payload)} byl chycen.`;
+    case 'help-asked':
+      return `${stringOf(n.payload.name) ?? 'Tvůj vazal'} prosí o pomoc${stringOf(n.payload.targetName) ? ` ve vsi ${stringOf(n.payload.targetName)}` : ''}.`;
     case 'pledge-broken':
       return `${stringOf(n.payload.attackerName) ?? 'Tvůj vazal'} napadl ${stringOf(n.payload.defenderName) ?? 'tvého vazala'} a porušil slib míru.`;
     case 'pledge-decided': {

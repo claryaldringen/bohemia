@@ -712,6 +712,12 @@ export type MarketMailBody =
    */
   | { kind: 'summons'; vassalageId: string; key: string; caught?: true }
   /**
+   * Posel napadeného nese pánovi žádost o pomoc `key` (vazalství `vassalageId`, napadený je vazal;
+   * plán 2026-12-11-peace-pledge – Úloha 4): doručení vyřídí krok výpravy (`helpArrived` – dialog
+   * se otevře pánovi), do schránky vsi nejde. `caught` – posla chytili, žádost nedorazí.
+   */
+  | { kind: 'help'; vassalageId: string; key: string; caught?: true }
+  /**
    * Kovář nebo partner `key` (výprava `by` `'smith'` / `'kin'`, `groom` – ženich) ze vsi
    * `fromVillageId` se na rozkaz otočil domů: pošta (`turnTrip`) ji zapíše do schránky vsi, která
    * o něj žádala, když vzala jeho nepoužitý příjezd – ves dostane zprávu do kroniky (`trip-turned`).

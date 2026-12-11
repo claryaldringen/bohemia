@@ -27,6 +27,7 @@ import { returnStewardRefugees, type StewardRefugeDeps } from './refuge-return';
 import { stepStewardGuards, type StewardGuardsDeps } from './steward-guards';
 import { reconcileShipments, type ShipmentDeps } from './shipments';
 import { lapsePledges } from './pledge';
+import { lapseHelps, stepHelp } from './help';
 import { answerAbsentSummons, lapseSummons, stepSummons, type SummonsDeps } from './summons';
 import { returnStrandedPeople, type VillageMailDeps } from './village-mail';
 
@@ -199,11 +200,13 @@ async function runOrderedTasks(
   }
   if (deps.stewards) {
     await stepSummons(deps.stewards.summons, { today: input.today });
+    await stepHelp(deps.stewards.summons, { today: input.today });
     await answerAbsentSummons(deps.stewards.summons, { today: input.today });
   }
   if (deps.summons) {
     await lapseSummons(deps.summons);
     await lapsePledges(deps.summons);
+    await lapseHelps(deps.summons);
   }
   if (deps.negotiationExpiry) await expireNegotiations(deps.negotiationExpiry, input);
   if (deps.newcomers) await expireNewcomerWaits(deps.newcomers, input);

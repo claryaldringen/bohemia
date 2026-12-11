@@ -82,6 +82,7 @@ export * from './defender-presence';
 export * from './succession-credits';
 export * from './renounce';
 export * from './pledge';
+export * from './help';
 export * from './house-spare';
 export * from './shipments';
 export * from './village-mail';

@@ -1156,6 +1156,10 @@ jsou volby, které Martin nerozhodl, nebo technika; plán `docs/superpowers/plan
    5a. **Svolání vazalů napadeného** (Úloha 3; Martin 11. 12. 2026 – otázka 4 přijata podle doporučení,
    návrh Clauda): hra svolá vazaly napadeného do napadené vsi **domluveným počtem mužů** z dohody (ne
    všechny; víc smí vazal poslat sám při odpovědi), dny služby jako při svolání pánem; jednou za válku.
+   5b. **Žádost o pomoc pánovi** (Úloha 4; návrh Clauda, Martin smí vetovat – plyne z bodu 18): hra pošle
+   poslem napadeného žádost každému jeho pánovi; pán hráč dostane otázku „Pošlu muže / Nepošlu“, NPC pán
+   pošle všechny, kdo můžou. Kdo nepošle, nic neporušil. Muži jdou jako hosté do napadené vsi na dny
+   služby z dohody (bez nich do konce roku).
 7. **Beze změny do dokončení Úloh 2–5:** `own` i `inside` zůstávají boj bez války, `outside` i
    `fellows` začnou válku jako dosud (Úloha 1 jen rozliší případy).
 8. **Bez migrace DB** – dialogy a upozornění mají druh jako text, stav výprav je JSON, nová pole

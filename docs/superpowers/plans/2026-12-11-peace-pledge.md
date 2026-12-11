@@ -105,6 +105,8 @@ Body 16–19 rozhodl Martin 6. 12. 2026 („Ano, platí“, „Ano“ – návrh
 - [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test:db`, `test:slow`.
 - [x] **Step 5:** `docs/code/war.md`, `docs/code/journey.md`, `docs/code/news.md` (zpráva od posla), commit `feat(game): žádost o pomoc pánovi`.
 
+**Hotovo – odchylky:** (11. 12. 2026) Tělo dialogu `help` má tvar `SummonsBody` (`lordHouseId` = žadatel, `vassalHouseId` = pán, `max`), aby odpověď šla stejnou cestou jako Svolání (`dispatchSummons` – napadený dostane `summons-sent`, ne nové upozornění; nové je jen `help-asked` pánovi). Kvůli tomu `summons.ts` exportuje `carry` (nově s `mail: 'summons' | 'help'`), `dispatchSummons`, `classifyMen` (vytažená kontrola mužů z `answerSummons`), `npcMen` (vytažené z `answerNpcSummons`), `refsByVillage`, `npcVillages`, `npcServiceMen`; místo `musterMen` a `leadServiceMen` pán hráč muže jen pošle (`sendMen` – režim `send`), NPC pán je vede (`lead`). `answerHelp` pošle vybrané muže, `declineHelp` je samostatná akce („nepošlu“). Dny služby: dny z dohody, jinak zbytek herního roku (žádné nové číslo). Posli jdou i k více pánům napadeného (každý jeden dialog). `routeAttack` posílá posly až po slibu míru (pán dostane `pledge`, pak `help`). Chycený posel (`journey-messenger.ts`) ztratí i žádost; `stepHelp` a `lapseHelps` běží v úlohách světa vedle `stepSummons` a `lapsePledges`. Web: jen text a panel upozornění `help-asked` (dialog a tlačítka Úloha 6). Implementace vznikla před testy, „FAIL“ z Kroku 2 nebyl pozorován. `docs/code/news.md` jen krátký odstavec.
+
 ### Úloha 5: Odtržení – hlava rodu napadne vojvodu jiné vsi rodu
 
 **Files:**
