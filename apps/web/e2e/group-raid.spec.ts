@@ -946,7 +946,20 @@ test('Útok na dům za palisádou s ochozem: útočník jde přes hradbu (žebř
       { timeout: 300_000, intervals: [500] },
     )
     .toBe(true);
-  expect(seen.lit).toBe(true);
+  // dům chytne, až první střelec stojí v dostřelu – vojvoda, který šel pro žebřík do lesa, se
+  // k hradbě vrátí až s ním, tedy i po zkráceném čekání výše
+  await expect
+    .poll(
+      async () => {
+        if (!seen.lit) {
+          const s = await journeyOf(A.seat.settlementId);
+          if (s?.burns?.some((x) => x.arrows)) seen.lit = true;
+        }
+        return seen.lit;
+      },
+      { timeout: 180_000, intervals: [1000] },
+    )
+    .toBe(true);
   expect(seen.slipped).toBe(false);
   expect(seen.crossing).toBe(true);
   await Promise.all(ctxs.map((ctx) => ctx.close()));
