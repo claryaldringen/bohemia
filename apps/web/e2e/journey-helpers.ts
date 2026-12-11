@@ -237,6 +237,18 @@ export async function selectPeople(page: Page, ids: readonly number[]): Promise<
 
 /** Pravým tlačítkem pošle vybrané lidi na bod `to`; čeká, až bude vidět Domů (jsou ve výpravě). */
 export async function sendSelected(page: Page, to: Pos): Promise<void> {
+  // cíl mimo záběr (podle toho, kam test usadí ves, leží 45 m vedle obydlí i za okrajem) – kamera
+  // se k němu napřed posune
+  const visible = await page.evaluate(
+    ([px, pz]) => window.__bohemiaE2E!.projectToScreen!(px!, pz!) !== null,
+    [to.x, to.z],
+  );
+  if (!visible) {
+    await page.evaluate(([px, pz]) => window.__bohemiaE2E!.moveCameraTo!(px!, pz!), [to.x, to.z]);
+  }
+  await expect
+    .poll(async () => (await screenOf(page, to.x, to.z).catch(() => null)) !== null)
+    .toBe(true);
   const target = await screenOf(page, to.x, to.z);
   await page.mouse.click(target.x, target.y, { button: 'right' });
   await expect(page.getByTestId('expedition-home')).toBeVisible({ timeout: 30_000 });
