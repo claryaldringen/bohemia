@@ -552,7 +552,7 @@ ground)`; půda `walkGroundOf(landscape)` je pevné okno kolem místa vsi, pole 
   rastru 1 m, `balanceEarth` – hlína z úvozu do náspu), `roadsCartMinutes` / `profileCartMinutes`.
   **Plán** `wagon-road.ts`: `planWagonRoad(WagonPlanInput)` – stejně na serveru
   (`wagonPlanInputOf`) i v prohlížeči (`LandscapeScene.previewWagonRoad`), krajina s přesností
-  prohlížeče (`browserLandscape` – bit po bitu stejně), důvody česky (`WAGON_*`), kácení `wagonClearing` (průsek, pláň a zemní práce); `wagonChainStatus`
+  prohlížeče (`browserPrecision` – bit po bitu stejně), důvody česky (`WAGON_*`), kácení `wagonClearing` (průsek, pláň a zemní práce); `wagonChainStatus`
   (zemní práce k cestě – `chainEarthwork`, oba konce profilu v uzlech řetězu). **Stavba**
   `startWagonRoad` → `VillageRoads.earthworks` (`RoadEarthwork` – profil, úseky ≈ 60 m od vsi ven
   `pieces`, `constructionId`) a stavba `road` s `Construction.earthwork`; krok `wagonRoadsDay`

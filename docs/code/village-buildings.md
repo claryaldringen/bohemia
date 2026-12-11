@@ -192,6 +192,13 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   dřív (`retireOrchards`, `orchard-gone`). Scéna: velikost stromů a jablka po čtvercích,
   obnovovaný čtverec nese `renewal` a vytyčuje se jen on (`stakedSquares` v `orchard-layout.ts`).
 
+- **Sklon pod stavbou s přesností prohlížeče** (návrh Clauda 11. 12. 2026): `checkFootprintTerrain`
+  i `checkStructureTerrain` čtou výšky z `browserPrecision(landscape)` (`landscape/quantize.ts` –
+  `transferPrecision` s mezipamětí podle objektu krajiny, jako vozová cesta). Prohlížeč dostane
+  výšky na cm, server je má v plné přesnosti – bez toho by místo do 1 cm kolem meze náhled ukázal
+  jako dobré a server ho odmítl. Hláška o nerovné zemi zaokrouhlí rozdíl nahoru (`formatExcess` –
+  „0,6 m, nejvýš 0,5 m“, ne „0,5 m, nejvýš 0,5 m“). Test `placement-terrain-precision.test.ts`.
+
 - **Stavba v lese** (population.md – Stavba v lese; Martin 19. 10. 2026: „Oprav – obydlí může jít
   postavit i v lese – les se prostě vyklučí.“ a „pokud jsem pole založil v lese, tak na něm nemohu
   postavit kovárnu“; podrobnosti návrh Clauda): `placement.ts` les krajiny ani les vsi nezakazuje

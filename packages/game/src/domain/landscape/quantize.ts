@@ -18,6 +18,25 @@ export function transferPrecision(l: Landscape): Landscape {
   };
 }
 
+/** Krajiny s přesností prohlížeče podle objektu krajiny (`browserPrecision`). */
+const browserLandscapes = new WeakMap<Landscape, Landscape>();
+
+/**
+ * `transferPrecision` s mezipamětí podle objektu krajiny: kontroly, které počítá server i prohlížeč
+ * (sklon pod stavbou, vozová cesta), počítají z výšek na cm – server tak neodmítne místo, které
+ * prohlížeč ukázal jako dobré (prohlížeč dostane krajinu už v této přesnosti – převod je tam beze
+ * změny).
+ */
+export function browserPrecision(landscape: Landscape): Landscape {
+  let out = browserLandscapes.get(landscape);
+  if (!out) {
+    out = transferPrecision(landscape);
+    browserLandscapes.set(landscape, out);
+    browserLandscapes.set(out, out);
+  }
+  return out;
+}
+
 /** Osa toku (potok, řeka) ve Float32 – i s výškami stěn u toku, když je má. */
 function transferLine(line: readonly StreamPoint[]): StreamPoint[] {
   return line.map((p): StreamPoint => {

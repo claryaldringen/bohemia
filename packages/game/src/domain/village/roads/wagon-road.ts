@@ -2,7 +2,7 @@ import { cloneState } from '../core/clone';
 import {
   length2,
   obstaclesNear,
-  transferPrecision,
+  browserPrecision,
   type Landscape,
   type ObstacleKind,
   type ObstacleLayer,
@@ -307,30 +307,13 @@ function axisBox(axis: readonly PathPoint[]): {
   };
 }
 
-/** Krajiny s přesností prohlížeče podle objektu krajiny (`planGrid`). */
-const browserLandscapes = new WeakMap<Landscape, Landscape>();
-
-/**
- * Krajina s přesností prohlížeče (`transferPrecision` – výšky na cm): náhled v prohlížeči i stavba
- * na serveru tak naplánují bit po bitu stejnou trasu a cenu (prohlížeč dostane krajinu už v této
- * přesnosti – převod je tam beze změny).
- */
-function browserLandscape(landscape: Landscape): Landscape {
-  let out = browserLandscapes.get(landscape);
-  if (!out) {
-    out = transferPrecision(landscape);
-    browserLandscapes.set(landscape, out);
-  }
-  return out;
-}
-
 /** Mřížka hledání vozové cesty pro vstup a okno – terén s úpravami vsi. */
 function planGrid(
   input: WagonPlanInput,
   box: { minX: number; minZ: number; maxX: number; maxZ: number },
 ): WagonGrid {
   // terén okna (z mezipaměti podle krajiny) s překážkami krajiny – balvany a výchozy neprůchodné
-  const landscape = browserLandscape(input.landscape);
+  const landscape = browserPrecision(input.landscape);
   const window = pathTerrainOf(landscape, pathWindowFor(landscape, box));
   const withLayer = input.layer ? withObstacles(window, input.layer, input.changes) : window;
   // stojící mosty (bridges.md) – vozová cesta smí přes most; ves bez mostu týž terén

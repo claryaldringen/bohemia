@@ -19,7 +19,7 @@ export {
   type LandscapeMetrics,
 } from './band';
 export { heightAtWorld, sampleTilesAtWorld, tileCenterWorld, tileOfWorldPoint } from './world';
-export { transferPrecision } from './quantize';
+export { browserPrecision, transferPrecision } from './quantize';
 export {
   pondMaskOf,
   springsOf,

@@ -4,6 +4,7 @@ import { FOREST_CROWN_MARGIN_M, HUMNO, SACRED_BUILDINGS } from '../rules';
 import {
   type Landscape,
   type ObstacleLayer,
+  browserPrecision,
   heightAtWorld,
   obstaclesOf,
   surfaceAt,
@@ -50,6 +51,8 @@ export function checkStructureTerrain(
   limit: number | null,
   samples: readonly Point[],
 ): PlacementCheck {
+  // výšky s přesností prohlížeče – náhled i server rozhodnou stejně (`browserPrecision`)
+  const heights = browserPrecision(landscape);
   let lowest = Infinity;
   let highest = -Infinity;
   for (const [x, z] of samples) {
@@ -58,7 +61,7 @@ export function checkStructureTerrain(
     const surface = surfaceAt(landscape, tile.x, tile.y);
     if (surface === 'water') return fail(`${name} nemůže stát ve vodě.`);
     if (limit === null) continue;
-    const height = heightAtWorld(landscape, x, z);
+    const height = heightAtWorld(heights, x, z);
     lowest = Math.min(lowest, height);
     highest = Math.max(highest, height);
   }

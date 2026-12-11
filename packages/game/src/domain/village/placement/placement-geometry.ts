@@ -26,6 +26,7 @@ import {
 import { type LandSquare, PolygonIndex, villageLandSquares } from './squares';
 import {
   type Landscape,
+  browserPrecision,
   heightAtWorld,
   surfaceAt,
   tileCenterWorld,
@@ -385,6 +386,8 @@ export function checkFootprintTerrain(
   what: 'Obydlí' | 'Milíř' | 'Kostel' = 'Obydlí',
   clearForest = true,
 ): PlacementCheck {
+  // výšky s přesností prohlížeče – náhled i server rozhodnou stejně (`browserPrecision`)
+  const heights = browserPrecision(landscape);
   let lowest = Infinity;
   let highest = -Infinity;
   let offMeadow = false;
@@ -394,7 +397,7 @@ export function checkFootprintTerrain(
     const surface = surfaceAt(landscape, tile.x, tile.y);
     if (surface === 'water') return fail(`${what} nemůže stát ve vodě.`);
     if (surface !== 'meadow') offMeadow = true;
-    const height = heightAtWorld(landscape, x, z);
+    const height = heightAtWorld(heights, x, z);
     lowest = Math.min(lowest, height);
     highest = Math.max(highest, height);
   }
