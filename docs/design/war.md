@@ -158,8 +158,8 @@ přítomný hráč velí obraně sám; mřížka map s přechodem okrajem.
     den **3 zdraví a 2 % síly**; zastávka ve vsi (vlastní, neutrální, která ho pustí, nebo dobytá)
     mráz zastaví a muži se zotaví – **+10 zdraví a +5 % síly za den** (i po zimě, dokud únavu
     nedohoní – návrh Clauda). Tažení tak vede od vsi ke vsi; zimní ležení ve třetině dne odpadá,
-    tempo v zimě je jen sníh × 0,75. V kódu únavu z mrazu počítalo jen tažení – se zrušením tažení
-    (11. 12. 2026) zmizela i její čísla z `WAR.frost`; výpravy ji zatím nemají;
+    tempo v zimě je jen sníh × 0,75. Skupiny mráz nemají – „mráz vojska odpadá“ ([skupiny](groups.md), bod 5);
+    se zrušením tažení (11. 12. 2026) zmizela i čísla únavy z `WAR.frost`;
   - **píce:** koně na tažení dostávají seno, kdykoli by ho dostávali doma (listopad–březen,
     **6 kg denně**, kůň bez obilí 7 kg – [koně](horses.md)); tažení ho veze s sebou.
 
