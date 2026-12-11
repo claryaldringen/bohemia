@@ -892,6 +892,15 @@ test('panel úseku palisády – ochoz jen v úseku, Doplnit val u druhého úse
   await closeUp(page, spotOf(second!));
   await select(spotOf(second!), 'fortification-section');
   const rampart = panel.getByTestId('fort-rampart-add');
+  if (await rampart.isDisabled()) {
+    await rampart.hover({ force: true });
+    const why = await panel
+      .locator('span.tooltip-host', { has: rampart })
+      .getByRole('tooltip')
+      .first()
+      .textContent();
+    throw new Error(`Doplnit val je zakázané – důvod u tlačítka: ${why}`);
+  }
   await expect(rampart).toBeEnabled();
   await rampart.click();
   await expect
