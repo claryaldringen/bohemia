@@ -114,7 +114,7 @@ import { dayOfTick, hoursPerTick, TICKS_PER_SECOND, tickOfMs } from './ticks';
 
 // Výprava po taktech (expeditions.md; lord-control.md – Rozkazy, Na místě a návrat, Pohyb, Zásoby
 // a zima; plán 2026-11-14 – Úloha 1): čistá funkce výchozího stavu a záznamu příkazů s číslem taktu
-// jako tažení (`campaign.ts`), se kterým sdílí takty, pohyb po mapách (`movement.ts`), tempo
+// jako tažení (campaign.ts (zrušené tažení)), se kterým sdílí takty, pohyb po mapách (`movement.ts`), tempo
 // (`marchSpeed`) a svět (`CampaignWorld`). Takt po taktu: kontrola lidí a koní doma a šelmy na
 // začátku nového dne, konec práce s koňmi (`finishHorseWork`), příkazy taktu podle `seq`
 // (`applyCommand` – dělení a spojení skupin, Osedlat, Sesednout, lov, Útok), konec čekání, lov vsi

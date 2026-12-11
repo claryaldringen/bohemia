@@ -39,7 +39,7 @@ export function npcLeader(b: BattleState): Fighter | null {
 
 /**
  * Herní dny chůze z místa `from` do `to` vzdušnou čarou tempem pěšího vojska (`WAR.pace`) – cesta
- * domů tažení (`daysHome`) i dezertéra (`deserterHomeDay`); `sideM` = strana mapy políčka (m).
+ * domů tažení (`daysHome`) i dezertéra (deserterHomeDay (zrušené tažení)); `sideM` = strana mapy políčka (m).
  */
 export function walkDays(
   from: CampaignPlace,

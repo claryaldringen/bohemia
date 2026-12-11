@@ -258,7 +258,7 @@ Skupina lidí nese mor `PLAGUE.carryDays` (30) dní od nákazy (Rozhodnutí plá
   `carriesPlague`), ves s morem = `villageHasPlague` (jako souhrn vsi). Domů ji přinese
   `bringPlagueHome` (domácnosti jejích lidí – `dwellingsOfPeople`, `catchPlague`). Podrobnosti
   war.md – Mor s vojskem a zajatci, journey.md – Mor.
-  - **vojsko** (`CampaignState.plagueUntil`): nakazí se při vyslání z vsi s morem a při nájezdu na
+  - **vojsko** (CampaignState.plagueUntil): nakazí se při vyslání z vsi s morem a při nájezdu na
     ves s morem; vyplenenou ves nakazí i zavřenou (`armyBringsPlague` – `catchPlagueEvenClosed`),
     domů přinese mor mužům a odvedeným (`CampaignReturn.plague`);
   - **výjezd** (`JourneyState.plagueUntil`): pobyt na mapě vsi s morem nebo odchod z domovské mapy

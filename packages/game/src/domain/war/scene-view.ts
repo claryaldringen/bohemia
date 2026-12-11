@@ -38,12 +38,12 @@ import { inSight } from './sight';
 
 // Válka ve scéně jedné mapy (war.md – Ve scéně; scene.md – Vojsko, boj a mlha války): co z tažení
 // vidí hráč na mapě, kterou má právě ve 3D scéně – vlastní stranu celou, druhou jen v dohledu
-// vlastních očí (mlha války jako `campaignView`). Server je jediná autorita, scéna jen kreslí.
+// vlastních očí (mlha války jako campaignView (zrušené tažení)). Server je jediná autorita, scéna jen kreslí.
 
 /**
  * Bojovník pro scénu – jen co scéna kreslí (žádné `ref`, síla, cíle ani trasy). Zdraví jen u vlastní
  * strany; cizí muž nese hrubý stav (`state` – na nohou / `down`, `killed` – padlý) a počet zásahů
- * `hits` (scéna pozná ránu; přesné zdraví pohled na tažení tají – `CampaignViewForeign`).
+ * `hits` (scéna pozná ránu; přesné zdraví pohled na tažení tají – CampaignViewForeign (zrušené tažení)).
  */
 export type WarSceneFighter = Pick<
   Fighter,
@@ -188,7 +188,7 @@ export interface WarSceneMessenger {
   mounted: boolean;
 }
 
-/** Dům cílové vsi, který útočník objevil (`CampaignState.discovered`) – jen co scéna kreslí. */
+/** Dům cílové vsi, který útočník objevil (`RaidHostState.discovered`) – jen co scéna kreslí. */
 export interface WarSceneBuilding {
   id: number;
   type: DwellingType;
@@ -613,7 +613,7 @@ function alarmHeading(m: AlarmMover): Pos {
 }
 
 /**
- * Odkud strana vidí na mapě `input.cell` (mlha jako `campaignView`): oči `eyes` (u obránce domy),
+ * Odkud strana vidí na mapě `input.cell` (mlha jako campaignView (zrušené tažení)): oči `eyes` (u obránce domy),
  * vlastní bojovníci na nohou v boji na mapě a u útočníka skupiny s aktivním mužem.
  */
 function sightEyes(state: SceneHost, input: WarSceneInput, shown: BattleState | null): Pos[] {

@@ -58,7 +58,7 @@ import {
 import { memberStrength, type RaidHooks, type RaidHost } from './raid-host';
 
 // Nájezd – boj u vsi či s hlídkou, výsledek, kořist a zajetí (plán 2026-12-06-groups – Úloha B3:
-// přesun z `campaign.ts` beze změny chování). Funkce čtou jen `RaidHost` – část stavu tažení, kterou
+// přesun z campaign.ts (zrušené tažení) beze změny chování). Funkce čtou jen `RaidHost` – část stavu tažení, kterou
 // splní i skupina výpravy (Úloha B4); co nájezd nechá na hostiteli (obrat domů, velení v boji,
 // pohled na mapu), volá přes `RaidHooks`. Jen det-math (`domain/war/**`).
 

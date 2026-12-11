@@ -2,7 +2,7 @@
 // a lukem z 0 A.D. (klipy `walk-spear`, `spear-thrust`, `sword-strike`, `shield-block`,
 // `bow-draw`, `bow-release`), muži rodu na koních (`ride`, `ride-trot`), hloučky podle skupin
 // a ikona rozkazu nad skupinou. Bez Babylonu – vstup je stav jádra (`BattleState`, skupiny
-// a muži `CampaignState`) zúžený na to, co scéna kreslí; vykresluje army-renderer.ts.
+// a muži zrušené tažení) zúžený na to, co scéna kreslí; vykresluje army-renderer.ts.
 import {
   TICK_MS,
   TICKS_PER_SECOND,

@@ -345,7 +345,7 @@ export interface LoadingDeps {
 }
 
 /**
- * Dopočet s načítáním dat pro tažení i výjezd: `step` posune stav do cíle (`stepCampaign`,
+ * Dopočet s načítáním dat pro tažení i výjezd: `step` posune stav do cíle (stepCampaign (zrušené tažení),
  * `stepJourney` se zavřeným `toTick` a záměry); když takt chybí mapa nebo ves, načtou se a výpočet
  * pokračuje od zastaveného taktu (výsledek je tentýž jako s daty předem). Ves pro den `d` je její
  * uložený stav, má-li už spočtený den `d − 1` (bariéra Ú6.7 – `VillageHolds` ji dál nepustí); jinak

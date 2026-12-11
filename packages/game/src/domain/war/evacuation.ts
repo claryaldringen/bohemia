@@ -456,7 +456,7 @@ function catchersOf(s: RaidHost, f: AlarmFlight): { mounted: boolean }[] {
 }
 
 /**
- * Skupina se vzdá (Otevřené 8; mutuje): lidé podle volby ke vzdaným (`CampaignState.surrendered`,
+ * Skupina se vzdá (Otevřené 8; mutuje): lidé podle volby ke vzdaným (`RaidHostState.surrendered`,
  * výchozí odvést) – pobít padnou, odvést: vesničan do kořisti (odvedený), muž rodu a šlechtic do
  * zajetí (NPC velitel je zajme vždy – jako po nájezdu a u posla), nechat – jdou dál. Poslední muž
  * rodu vsi se nevzdá – uteče lesem a jde dál sám (návrh Clauda). Zásoby do nosnosti vojska

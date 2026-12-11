@@ -1036,7 +1036,7 @@ export interface JourneyState {
   day: number;
   /**
    * Poslední den, jehož takty jsou do `tick` všechny spočtené (`dayOfTick(tick + 1) − 1`) – mez
-   * bariéry vsí jako u tažení (`CampaignState.throughDay`); úložiště ji čte bez hodin.
+   * bariéry vsí jako u tažení (throughDay zrušeného tažení); úložiště ji čte bez hodin.
    */
   throughDay?: number;
   /** Běží, nebo skončila (žádná skupina ani lov). */
@@ -1128,7 +1128,7 @@ export interface JourneyState {
   /**
    * Varování vsí, posli a útěky před skupinami výpravy (groups.md – body 9 a 14; plán
    * 2026-12-06-groups – Úloha B5, `journey-alarm.ts`) – tytéž typy a funkce jako v tažení
-   * útočníka (`CampaignState.alarm`). Chybí – žádná ves skupinu nespatřila (i starší body).
+   * útočníka (`RaidHostState.alarm`). Chybí – žádná ves skupinu nespatřila (i starší body).
    */
   alarm?: CampaignAlarm;
   /** Nájezdy skupin na vsi (`journey-raid.ts`; Úloha B4). Chybí – žádný. */

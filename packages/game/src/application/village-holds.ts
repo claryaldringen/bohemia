@@ -17,7 +17,7 @@ export interface VillageHolds {
 
 /**
  * Mez vsi od jednoho tažení: poslední den, jehož takty má tažení v kontrolním bodu všechny
- * spočtené (`CampaignState.throughDay`; null – ves u tažení nestojí). Nedoručené události tažení do
+ * spočtené (throughDay zrušeného tažení; null – ves u tažení nestojí). Nedoručené události tažení do
  * vsi (`outboxDays` – dny událostí ve schránce, která po uložení bodu ještě čeká na doručení) mez
  * sníží pod svůj den – ves je dostane dřív, než ten den spočítá – i ves daleko od tažení (posel,
  * kronika domovské vsi). Nic nedrží – `Infinity`.

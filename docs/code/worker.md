@@ -381,7 +381,7 @@ něj (průměrně ≈ 20 taktů za kolo místo jednoho), u nájezdu ještě v **
   Paměť workeru dá vsi téže verze a jména tentýž objekt stavu (`recallVillage`; vsi, které kolo
   nenačetlo, zapomene), krajiny a mapy prázdných políček jsou sdílené (`createCampaignCells`).
 
-Zbývá **kopie celého stavu v každém taktu** (`structuredClone` v `campaignTick`, ≈ 45 % vzorků)
+Zbývá **kopie celého stavu v každém taktu** (`structuredClone` v campaignTick, ≈ 45 % vzorků)
 a čtení bodu z JSON (≈ 35 %). Kopii na hranici kola **neodstraňujeme** (návrh Clauda): cíl je
 splněn s rezervou 5×, zisk by byl ≈ 2 % jádra a takt by přišel o zahození rozpracované kopie,
 když mu uprostřed chybí mapa nebo ves (`MissingData`) – bez kopie by se musel přepočítat znovu
@@ -432,12 +432,12 @@ varované vsi NPC – oči vsi, posel a útěk „se vším“ do hradiště o p
 varování 5“ (20 tažení × 60 mužů, z toho 5 s varováním). Změřeno 10. 11. 2026 (M-série, jedno
 jádro):
 
-| scénář                 | tažení | jádro | cesta (A\*) | nejdražší sami                              |
-| ---------------------- | -----: | ----: | ----------: | ------------------------------------------- |
-| pochod                 |     20 | 4,5 % |        13 % | `structuredClone` 46 %, čtení bodu 38 %     |
-| opevněné vsi (nájezd)  |      5 | 5,4 % |         1 % | `nearestForestOf` 23 %, `campaignTick` 21 % |
-| varování               |      5 | 2,4 % |        12 % | `campaignTick` 48 %, čtení bodu 25 %        |
-| pochod 15 + varování 5 |     20 | 5,6 % |        12 % | `structuredClone` 51 %, čtení bodu 33 %     |
+| scénář                 | tažení | jádro | cesta (A\*) | nejdražší sami                            |
+| ---------------------- | -----: | ----: | ----------: | ----------------------------------------- |
+| pochod                 |     20 | 4,5 % |        13 % | `structuredClone` 46 %, čtení bodu 38 %   |
+| opevněné vsi (nájezd)  |      5 | 5,4 % |         1 % | `nearestForestOf` 23 %, campaignTick 21 % |
+| varování               |      5 | 2,4 % |        12 % | campaignTick 48 %, čtení bodu 25 %        |
+| pochod 15 + varování 5 |     20 | 5,6 % |        12 % | `structuredClone` 51 %, čtení bodu 33 %   |
 
 **Cíl plánu ≤ 6 % jádra pro 20 tažení s varováním je splněn (5,6 %)** – mezipaměť očí po dnech ani
 zkrácení dohledu (Rizika plánu) nejsou potřeba: oči vsi a doběh jsou v `TickContext` po dnech
@@ -448,23 +448,23 @@ ve varování; pod cílem 25 %.
 **Oprava 10. 11. 2026 (`perf/war-forest`):** `nearestForestOf` hledá po kbelících 8 × 8 buněk místo
 průchodu všemi středy lesa (výsledek bit po bitu týž, otisk „opevněné 5“ `669e1e4e` beze změny).
 „Opevněné 5“ (strojová zátěž kolísala, load 50–110): jádro 6,6 % → 4,8 %, takty/s 301 → 418,
-`nearestForestOf` 10 % → mimo první řádky profilu; zbytek je `campaignTick` 29 %, `distanceToSegment`
+`nearestForestOf` 10 % → mimo první řádky profilu; zbytek je campaignTick 29 %, `distanceToSegment`
 9 % (`Math.hypot` v `village/placement/polygon.ts`, bez změny výsledku nezrychlitelné).
 
 **Kopie stavu za takt (10. 11. 2026, `perf/campaign-clone`).** Worker i měření volají
-`stepCampaigns` každých 250 ms, takže `stepCampaign` počítá skoro vždy **jeden takt**: za takt ho
+`stepCampaigns` každých 250 ms, takže stepCampaign počítá skoro vždy **jeden takt**: za takt ho
 kolo volá 2× (první volání vrátí hned `waiting` – mapy si `computeCampaign` načítá v každém kole
 znovu; bez taktu, bez kopie), s vesnicí na cestě 3× (druhé spadne na `MissingData` hned v prvním
 taktu – ves; kopie se zahodí). Kopie „jednou za volání“ místo za takt by proto nepomohla.
 
-- **Úprava:** `campaignTick` kopíruje stav ručně – `cloneData` z `domain/village/core/clone.ts` (obecná
+- **Úprava:** campaignTick kopíruje stav ručně – `cloneData` z `domain/village/core/clone.ts` (obecná
   část `cloneState` vsi, bez sdílení) místo `structuredClone`: stav pochodu 60 mužů (≈ 28 kB JSON)
   ≈ 40 µs místo ≈ 210 µs. Výsledek je tentýž – jen sdílené odkazy uvnitř stavu rozdělí jako JSON
   kontrolního bodu; v testech a měření stav sdílí jen záznamy, které se nemění na místě (prázdná
   `route` bojovníků z `openBattle` – `...base`, `seenAt` varovaných vsí, `PersonRef` zajatce
   v `captives` i `loot.prisoners`). Všechny testy `packages/game` (zlaté otisky tažení, války,
-  opevnění a útěku) i otisky měření beze změny; nové testy (`campaign.test.ts`, `clone.test.ts`):
-  zmražený vstup `stepCampaign` (stejný výsledek, žádný sdílený objekt), `MissingData` uprostřed
+  opevnění a útěku) i otisky měření beze změny; nové testy (campaign.test.ts, `clone.test.ts`):
+  zmražený vstup stepCampaign (stejný výsledek, žádný sdílený objekt), `MissingData` uprostřed
   vícetaktového kroku (výsledek = stav posledního celého taktu) a `cloneData` = `structuredClone`.
 - **Proč ne předání vlastnictví** (use-case smí stav měnit na místě, při `MissingData` se vrátí
   k JSON bodu a takty přehraje; návrh Clauda – zamítnuto): `MissingData` v prvním taktu volání
@@ -487,7 +487,7 @@ jádro). Otisky beze změny:
 
 Profil po (pochod 20): `(anonymní)` 57–60 % – čtení bodu (`JSON.parse` v portu, ≈ 95 µs) a otisk
 bodu (`JSON.stringify(from)` v `stepOne`, ≈ 120 µs – v každém kole bez uložení), hledání cesty
-(`search`) 16–18 %, `cloneObject` 13–14 %; u nájezdu `cloneObject` 18 % (dřív `campaignTick` 29 %
+(`search`) 16–18 %, `cloneObject` 13–14 %; u nájezdu `cloneObject` 18 % (dřív campaignTick 29 %
 – do něj profil připisoval `structuredClone`). **Další kandidát:** otisk bodu bez
 `JSON.stringify` (verze bodu z úložiště – změna portu a adaptéru DB), pak čtení bodu jen při
 změně verze – hotovo, viz níž „Paměť kontrolního bodu“.
@@ -508,14 +508,14 @@ jeho otisk `JSON.stringify` (≈ 120 µs) – v každém kole, i když se bod 40
   z JSON se čte, jen když se verze liší (uložení, doručení událostí, jiný proces). Uložení bodu
   a doručení starého `outbox` bod z paměti zahodí (další kolo ho přečte rovnou celý), skončená
   tažení se zapomenou na konci kola. `CampaignMemo.checkpoint` = verze bodu místo jeho JSON. Bod
-  se nemění na místě – `stepCampaign` vstup nemění (takty kopírují), test se zmraženými body
+  se nemění na místě – stepCampaign vstup nemění (takty kopírují), test se zmraženými body
   (`Object.freeze` do hloubky) dá tytéž body jako bez paměti.
 - **Mapy a vsi předem** (`CampaignMemory.needs`): `computeCampaign` zapíše políčka map a vsi, na
   které se takty kola ptaly (i ves, která neexistuje), a další kolo je načte **před prvním krokem**
   stejnou cestou jako na vyžádání – mapu znovu z `CampaignCells.mapOf` (může se změnit: nové sídlo
   na políčku, nová ves), ves podle otisku (`loadVillages` – celý stav jen při jiné verzi či jménu),
   vlastníka a vztahy (`watchers`) znovu. Bariéra beze změny – `villageAt` dá ves jen s `lastDay ≥ d − 1`,
-  jinak takt čeká a ves se načte znovu. Mapa nebo ves, na kterou se takty přestaly ptát, vypadne. Dřív první `stepCampaign` kola vracel hned `waiting` (mapy) a u vsi na cestě druhý
+  jinak takt čeká a ves se načte znovu. Mapa nebo ves, na kterou se takty přestaly ptát, vypadne. Dřív první stepCampaign kola vracel hned `waiting` (mapy) a u vsi na cestě druhý
   zkopíroval stav a spadl na `MissingData` (ves) – kopie zahozena. Dotazy varování (`alarmOf`,
   `refugeHostsOf`, `domainOf`) se předem **nenačítají** – takt je potřebuje jen při vstupu vsi do
   varování, předem by šly do úložiště dotazy navíc (alarm-world.test.ts – na každou odpověď jen
@@ -601,7 +601,7 @@ cíle (17. 11. 2026, báze i „po“ měřené po sobě na klidném stroji):
   vsi má v paměti den 0 (na dni nezávisí – závěrečná revize A – M3), staví se jednou, ne každý den.
 - **Cena uvízlé entity** (závěrečná revize A – I1, odhad z měření výš, neměřeno zvlášť): skupina
   na návratu nebo výprava, která domů nedojde ani „kudy přišla“, stojí a tažení či výprava
-  neskončí – tažení končí jen po `allArrived`, velitel nedezertuje, výprava nemá jídlo ani dezerci
+  neskončí – tažení končí jen po allArrived, velitel nedezertuje, výprava nemá jídlo ani dezerci
   a žije do nového rozkazu hráče. Worker ji dál počítá takt po taktu: 344 taktů dne × ≈ 0,3–0,9 ms
   (`cloneData` celého stavu), jednou denně pokus o cestu (≈ 5 ms, s novou mřížkou ≈ 70 ms),
   u výpravy mřížka dne pro šelmy a domovská ves zůstane vzhůru (`homeDay` – stav vsi na každý

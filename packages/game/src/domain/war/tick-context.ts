@@ -54,9 +54,9 @@ export function gatherMissing<T>(items: Iterable<T>, each: (item: T) => void): v
 export interface TickOut {
   events: NewVillageEvent[];
   notices: CampaignNotice[];
-  /** Znalost mapy pro rod (`JourneyStep.knowledge`, `CampaignStep.knowledge`). */
+  /** Znalost mapy pro rod (`JourneyStep.knowledge`, dřív i krok tažení). */
   knowledge?: KnowledgeOut[];
-  /** Záměry výpravám a útoky z boje s hlídkou (`CampaignStep` – Úloha 12). */
+  /** Záměry výpravám a útoky z boje s hlídkou (dřív i tažení – Úloha 12). */
   journeyCommands?: CampaignJourneyCommand[];
   /** Záměry napadeným výpravám z boje skupin (`JourneyStep.journeyCommands` – groups Úloha A2). */
   fightCommands?: FightCommand[];

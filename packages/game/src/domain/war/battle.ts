@@ -131,7 +131,7 @@ export interface Fighter {
   /** `a:<index muže tažení>`, `d:<id člověka vsi>`. */
   id: string;
   side: BattleSide;
-  /** Útočník: index v `CampaignState.members`; obránce: id člověka vsi. */
+  /** Útočník: index v `RaidHostState.members`; obránce: id člověka vsi. */
   ref: number;
   /** Útočník: skupina tažení; obránce: skupina domů. */
   group: number;
@@ -365,7 +365,7 @@ export interface BattleState {
    * Vojvoda napadené vsi (číslo osoby), kterého hráč vzdal (záměr `lord-surrender` – war.md, Hráč
    * ve vsi a mimo ni): boj tím skončil a útočník ho zajme vždy, ať ke vzdaným zvolil cokoli.
    * Chybí – nikdo se nevzdal. Nezaměňovat s obránci vzdanými v boji (`yieldedOf`) ani s vsí vzdanou
-   * Začít znovu (`CampaignState.yielded`).
+   * Začít znovu (yielded zrušeného tažení).
    */
   lordYielded?: number;
 }

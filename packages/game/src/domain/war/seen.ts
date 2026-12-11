@@ -511,7 +511,7 @@ function unionTrail(a: [number, number][], b: [number, number][]): [number, numb
 
 /**
  * Body stopy v místech mužů po `JOURNEY.trailStepM` – seřazené, bez opakování; beze změny týž
- * seznam, jinak nový (vstup nemění). Bere ji i stopa tažení (`campaign-knowledge.ts`).
+ * seznam, jinak nový (vstup nemění). Bere ji i stopa tažení (campaign-knowledge.ts (zrušené tažení)).
  */
 export function extendTrail(trail: [number, number][], eyes: readonly Pos[]): [number, number][] {
   let out: [number, number][] | null = null;

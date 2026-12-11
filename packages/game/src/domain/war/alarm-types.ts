@@ -161,7 +161,7 @@ export interface AlarmFlight extends AlarmMover {
   lost?: number[];
 }
 
-/** Varování v tažení (`CampaignState.alarm`); chybí – žádná ves vojsko zatím nespatřila. */
+/** Varování v tažení (`RaidHostState.alarm`); chybí – žádná ves vojsko zatím nespatřila. */
 export interface CampaignAlarm {
   /** Seřazené podle `villageId`. */
   villages: AlarmVillage[];

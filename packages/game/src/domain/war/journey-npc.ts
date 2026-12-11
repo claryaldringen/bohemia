@@ -314,7 +314,7 @@ export function npcControl(b: BattleState | undefined): void {
 }
 
 /**
- * Takt NPC velitele v nájezdu (`raidStep` před `raidTick`; jako `npcIntents` tažení): důvod obratu
+ * Takt NPC velitele v nájezdu (`raidStep` před `raidTick`; jako npcIntents (zrušené tažení) tažení): důvod obratu
  * (`npcTurnReason`) vrátí – nájezd skončí a skupina velitele jde domů; jinak v běžícím boji
  * záměry velitele (`npcRaidIntents`): napadnout (`strike`), jít (`march`), vzít, co je venku
  * (`plunder`), poslat skupiny dovnitř (`set-order`), nebo se obrátit (`turn-back` – důvod). Bojovník

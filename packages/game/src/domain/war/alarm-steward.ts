@@ -46,7 +46,7 @@ import { absentTicks } from './ticks';
 // domény (od příchodu posla vsi).
 
 /**
- * Rozhodnutí za vsi ve varování v taktu `tick` (po spatření a poslech – `campaignTick`): ves, která
+ * Rozhodnutí za vsi ve varování v taktu `tick` (po spatření a poslech – campaignTick (zrušené tažení)): ves, která
  * o vojsku ví a za kterou ještě nerozhodl správce, se zařídí podle `deciderOf` – správce rozhodne
  * pravidlem, hráč nic, 'ask' zapíše dotaz na přítomnost. Ves, kde už volil hráč
  * (`decided: 'player'`), převezme správce, když za ni teď rozhoduje nastavení (`playerLeft` –
@@ -73,7 +73,7 @@ export function decideAlarms(s: RaidHost, tick: number, ctx: TickContext, out: T
   }
 }
 
-/** Záměr obránce varované vsi kromě vzdání vojvody (to umí jen tažení – `campaign.ts`). */
+/** Záměr obránce varované vsi kromě vzdání vojvody (to umí jen tažení – campaign.ts (zrušené tažení)). */
 export type DefenderAlarmBody = Exclude<AlarmIntentBody, { kind: 'lord-surrender' }>;
 
 /**

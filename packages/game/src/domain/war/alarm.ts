@@ -14,7 +14,7 @@ import { inSight } from './sight';
 
 // Varování vsí v tažení útočníka (war.md – Varování, poslové a útěk do hradiště; plán 2026-11-09 –
 // Úloha 2): ves se o vojsku dozví, až ho spatří vesničan kdekoli na mapě, kde pracuje (`lookouts.ts`),
-// a doběhne domů. Do té doby lidé pracují dál (bez `raid-day`). Stav je v `CampaignState.alarm`.
+// a doběhne domů. Do té doby lidé pracují dál (bez `raid-day`). Stav je v `RaidHostState.alarm`.
 
 /**
  * Vlastník vsi, když svět port `alarmOf` nemá, nebo ves nezná (Úloha 6) – rod neznámý, rozhoduje
@@ -52,7 +52,7 @@ export function isWarned(s: RaidHost, villageId: string, tick: number): boolean 
 /**
  * Skončilo varování vsi `villageId` před tímto tažením vzdáním jejího vojvody (war.md – Hráč ve
  * vsi a mimo ni: vzdáním „nájezd končí“; plán 2026-11-14 – Úloha 5b)? Vzdát jde jen cíl tažení
- * (`yieldingLord`) a vojsko se pak vrací s důvodem `'yielded'`, který se už nezmění. Ves před
+ * (yieldingLord (zrušené tažení)) a vojsko se pak vrací s důvodem `'yielded'`, který se už nezmění. Ves před
  * odcházejícím vojskem neutíká ani neposílá posla a nastavení za ni nerozhoduje: záměr obránce
  * k ní je jen přítomnost (`applyAlarm`) a `decideAlarms` ji přeskočí. Kdo už odešel nebo běží,
  * jde dál; ves o vojsku dál ví (`isWarned` – bariéra dnů nájezdu, dokud vojsko stojí na její mapě).
@@ -130,7 +130,7 @@ function sightVillage(
 
 /**
  * Polohy skupin s aktivním mužem podle políčka (pořadí skupin podle stavu – pevné); i pohled tažení
- * (`lookOut` – znalost rodu).
+ * (lookOut (zrušené tažení) – znalost rodu).
  */
 export function armyEyes(s: RaidHost): { cell: GridCell; eyes: Pos[] }[] {
   const byCell = new Map<string, { cell: GridCell; eyes: Pos[] }>();

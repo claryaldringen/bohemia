@@ -78,7 +78,7 @@ export interface RaidResult {
   /** Zapečetěné jámy, které útočník našel (`pitFound`) – jejich zrno je v `loot.grainKg`. */
   pitsFound: number[];
   /**
-   * Vojsko neslo mor (`CampaignState.plagueUntil` – disasters.md, Mor; plán nákaz – Úloha 11):
+   * Vojsko neslo mor (`RaidHostState.plagueUntil` – disasters.md, Mor; plán nákaz – Úloha 11):
    * vyplenená ves se nakazí i zavřená. Chybí = nenese.
    */
   plague?: true;

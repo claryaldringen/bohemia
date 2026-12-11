@@ -69,7 +69,7 @@ a jejich hloučky (`groups`).
   na `home` (`nextId` 1), takt vyslání z `startMs` (`tickOfMs`); s `order` ho použije, bez něj
   skupina stojí (`arrivedTick` = takt vyslání). `journeyFinished`; `stepJourney(state, toTick,
 intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, waiting }` – čistá,
-  vstup nemění, starší bod převede `upgradeJourney`, takt na kopii (`cloneData`) jako `stepCampaign`.
+  vstup nemění, starší bod převede `upgradeJourney`, takt na kopii (`cloneData`) jako stepCampaign.
   Takt: na začátku nového dne denní krok `homeDay` a šelmy, konec práce s koňmi (`finishHorseWork`),
   příkazy taktu (`commandOf`, `applyCommand`), konec čekání skupin, pohyb `moveGroups`. Chybí-li mapa nebo ves (`MissingData`;
   mapy potřebné hned hlídá `missingMaps`), výsledek je stav na konci posledního celého taktu
@@ -119,7 +119,7 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
   druzích), `carts` (odvedené vozy); text skládá `journeyReturnedText` (`lib/journey-return-text.ts`):
   „Krok se vrátil z nájezdu v Lhotě – 6 z 8 lidí, 2 padli. Přinesli 120 kg obilí a 3 krávy.“
   Starší upozornění bez polí mají dnešní text. `patrol-stopped` nese navíc `reason` (`blocked` /
-  `toll`), `campaign-returned` (tažení, `campaignReturnDetail` v `campaign.ts`) `target`, `sent`,
+  `toll`), `campaign-returned` (tažení, campaignReturnDetail v campaign.ts) `target`, `sent`,
   `back`, `fallen`, `wounded`, `captives`, `loot` – text `campaignReturnedText` – vůdce ze živých, padlý vojvoda mezi nimi není. Hlouček i jeho lidé
   ze stavu zmizí, skupina bez hloučků taky.
 - **Převod** – `upgradeJourney(state)` (`journey-upgrade.ts`; plán 2026-11-14 – Rozhodnutí 4): bod
@@ -136,7 +136,7 @@ intents, world)` → `JourneyStep { state, villageEvents, notices, knowledge?, w
 - **Čísla** – `JOURNEY` v `rules-war.ts`: `waitDays` 3, `predatorGroupMax` 2 (šelmy – Úloha 13),
   `trailStepM` 20 (stopa odkrytého – Úloha 6), `mountWaitS` 10 (nasednutí – Koně výpravy). Tempo a věk mužů bere výjezd z `WAR`.
 - **Sdílené s tažením** – `movement.ts`: `sendGroup`, `settleGoal` a `missingMaps` (přešly
-  z `campaign.ts` beze změny chování) vedle `stepMover`.
+  z campaign.ts beze změny chování) vedle `stepMover`.
 - **Testy** – `domain/war/__tests__/journey.test.ts` (svět v paměti): rozkazy, čekání, návrat, tempo,
   zima bez mrazu, brána, bez vedlejších účinků, vcelku = po 7 taktech přes JSON, chybějící mapa,
   člen zemře doma, domovská ves zanikne. `journey-parties.test.ts`: dvě skupiny, dělení, spojení,
@@ -394,7 +394,7 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   napřed převede `upgradeJourney`) – jedoucí skupina se tak ukládá každé kolo (≈ 1 s) a vojvoda na klik reaguje do vteřiny
   (Martin 14. 11. 2026: „kliknu do mapy… strašně dlouho mu trvá, než se rozjede“).
 - **Dopočet s načítáním** – `computeWithLoads(deps, state, step)` v `step-shared.ts` je
-  zobecněný dopočet tažení (`computeCampaign` ho volá nad `stepCampaign`, výjezd nad `stepJourney`):
+  zobecněný dopočet tažení (`computeCampaign` ho volá nad stepCampaign, výjezd nad `stepJourney`):
   chybí-li taktu mapa nebo ves (bariéra Ú6.7), načtou se a výpočet pokračuje od zastaveného taktu.
   Spící ves na mapě skupiny (vymřelá nebo opuštěná – worker ji nedopočítá, její `lastDay` stojí) se
   bere jako hotová: `villageAt` jí pro jakýkoli den vrátí uložený stav, skupina na ni nečeká (Ruling 40).
@@ -664,7 +664,7 @@ plánu 8); vojsko hlídky nevidí (Rozhodnutí plánu 9).
 Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava jen převezme ztráty.
 
 - **Příkaz** – `JourneyCommand` `{ kind: 'army-losses', party, fallen, wounded, turnHome }` posílá
-  jen tažení (`CampaignStep.journeyCommands`; hráč ho poslat nemůže – `bodyOf` v `expedition.ts`
+  jen tažení (CampaignStep.journeyCommands; hráč ho poslat nemůže – `bodyOf` v `expedition.ts`
   ho nestaví). `applyCommand` → `armyLosses`: živý člen z `fallen` je `fallen`, z `wounded`
   `wounded` a `woundedDay`; domovská ves dostane za každého `journey-casualty` s `by: 'army'` (den
   taktu, `ref` jako u šelem). S `turnHome` jde skupina `party` (je-li venku) domů – `turnHome`
@@ -674,7 +674,7 @@ Boj počítá tažení (`docs/code/war.md` – Vojsko proti hlídce); výprava j
   (`war/raid-apply.ts`): padlý jako `applyLineManFell` (kronika `death` s `cause: 'war'`, bez
   pohřbu, nástupnictví týž den), raněný `wound` (`WAR.wounded.days`, los smrti na rány).
 - **Testy** – `war/__tests__/journey-patrol.test.ts` (ztráty a návrat, poražené vojsko – hlídka
-  stojí, padli všichni – výprava skončí), `war/__tests__/patrol-campaign.test.ts`
+  stojí, padli všichni – výprava skončí), war/**tests**/patrol-campaign.test.ts
   (`applyArmyCasualty`).
 
 ## Rozkazy a pohled (Úloha 5 – `application/journey-view.ts`, `journey-order.ts`)
@@ -1228,10 +1228,10 @@ seen)`) a adaptér `createKnowledgeRepository` (`adapters/knowledge-repository.t
   mapě stopu i stavby z dřívějších výjezdů a tažení. Domovská mapa null (úložiště se neptá). Stav
   výjezdu znalost rodu nenese (kontrolní body nerostou) a v taktu workeru se nečte. Web ji dává
   v `apps/web/lib/journey.ts`.
-- **Tažení (Úloha 11 – `domain/war/campaign-knowledge.ts`)** – tažení objevuje jako výjezd
-  (`CampaignState.seen`, `lookOnMap` na cizích mapách, kde takt stav vsi čte i bez toho – stavby
+- **Tažení (Úloha 11 – domain/war/campaign-knowledge.ts)** – tažení objevuje jako výjezd
+  (CampaignState.seen, `lookOnMap` na cizích mapách, kde takt stav vsi čte i bez toho – stavby
   všech druhů včetně opevnění), na konci nájezdu vydá mapu cíle, na konci tažení všechny cizí mapy;
-  znalost dostane jen rod vůdce (`CampaignState.houseId`, u starších bodů podle hráče objevená
+  znalost dostane jen rod vůdce (CampaignState.houseId, u starších bodů podle hráče objevená
   obydlí) a útočník na mapě cíle vidí, co rod zná – podrobně `docs/code/war.md` (Živé vedení
   a pohled na tažení – Znalost rodu).
 - **Tažení ve scéně (Úloha 12b)** – zrušeno (groups.md, bod 1; Martin 6. 12. 2026): cizí mapa
@@ -2659,7 +2659,7 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
 - **Proč** (groups.md – body 9 a 14, Rozhodnutí plánu 14) – ves reaguje na skupinu jako na tažení:
   vesničan ji spatří a doběhne domů, ves pošle posla, uteče do lesa či hradiště nebo se brání
   podle postoje. Varování žije ve výpravě útočníka (`JourneyState.alarm` – `CampaignAlarm` jako
-  `CampaignState.alarm`), do vsí jdou jen události schránky. Podrobnosti varování: war.md –
+  CampaignState.alarm), do vsí jdou jen události schránky. Podrobnosti varování: war.md –
   Varování, poslové a útěk do hradiště; zapojení: war.md – Varování před skupinou výpravy.
 - **Hostitel** (`journeyAlarmHost(s, villageId?)`) – `RaidHost` z celé výpravy: hloučky (tytéž
   objekty) a lidé (`status` aktivní / padlý, `mounted`) – oči a ti, kdo chytají posly a uprchlíky;
@@ -2670,7 +2670,7 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
   skupina útočí (`attack` ves nebo nájezd), vždy; jinak jen ves rodu v `enemyHouses` (rod vsi
   z `alarmOf`, nenačtený – `MissingData`). Domovská ves, mír a ves bez rodu ne – návštěva v míru se
   neohlašuje. Totéž platí pro vsi, které cestou varuje posel.
-- **Takt** (`journeyAlarmStep` po `moveGroups`, jako `campaignTick`): `sightAlarms` →
+- **Takt** (`journeyAlarmStep` po `moveGroups`, jako campaignTick): `sightAlarms` →
   `moveMessengers` → `catchMessengers` → `decideAlarms` → `decideBridges` (správce o mostu – Obrana
   mostu správcem) → `moveFlights` → `catchFlights`; denně
   `journeyAlarmDay` (`flightFoodDay`), konec výpravy `journeyAlarmEnd` (`recallMessengers`,

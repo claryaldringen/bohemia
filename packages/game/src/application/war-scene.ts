@@ -29,7 +29,7 @@ import type { VillageRepository } from './villages';
 // Válka ve scéně vlastní mapy (war.md – Ve scéně; scene.md – Vojsko, boj a mlha války): scéna hry
 // ukazuje mapu sídla hráče – tam může stát jeho vojsko (shromaždiště, návrat, průchod) a tam ho
 // může napadnout cizí. Obránce tažení nevede ani v něm nemá muže, vidí ho tedy jen očima své vsi
-// (domy a obránci na nohou) – stejná mlha války jako `campaignView`.
+// (domy a obránci na nohou) – stejná mlha války jako campaignView (zrušené tažení).
 
 /**
  * Napadená ves v jednom herním dni: oči obránce (domy), domy pro útočníka (scéna z nich ukáže jen

@@ -358,7 +358,7 @@ export function recallMessengers(s: RaidHost, ctx: TickContext, out: TickOut): v
 /**
  * Chycení poslů po pohybu (Otevřené 4): skupina vojska s aktivním mužem na mapě posla do
  * `WAR.alarm.catchM`, nebo skupina s jezdcem, která posla vidí (`inSight`). Osud podle volby ke
- * vzdaným (`CampaignState.surrendered`, výchozí odvést): pobít – padne, odvést – vesničan do
+ * vzdaným (`RaidHostState.surrendered`, výchozí odvést): pobít – padne, odvést – vesničan do
  * kořisti (odvedený), muž rodu a šlechtic do zajetí (NPC velitel je zajme vždy – jako po nájezdu),
  * nechat – běží dál. Domů `messenger-caught` den nato, majiteli vsi upozornění. Hostitel z výpravy
  * bez volby (`captivesAsUnits` – Úloha 5 plánu 2026-12-08-captives-forest-herds): posel je vždy

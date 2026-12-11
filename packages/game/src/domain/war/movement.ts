@@ -26,9 +26,9 @@ import { marchArea } from './march-search';
 import { edgeCrossing, sideBySide, worldRoute } from './world-route';
 
 // Pohyb po mapách světa o jeden takt (plán 2026-11-09 – Rozhodnutí plánu: vytaženo z `moveGroups`
-// a `planLeg` v `campaign.ts`, ať se stejně hýbe skupina vojska, posel i skupina uprchlíků). Vyslání
+// a `planLeg` v campaign.ts (zrušené tažení), ať se stejně hýbe skupina vojska, posel i skupina uprchlíků). Vyslání
 // skupiny, posun cíle a mapy potřebné předem (`sendGroup`, `settleGoal`, `missingMaps`) sem přešly
-// z `campaign.ts` beze změny, ať je sdílí i výjezd vojvody (`journey.ts` – plán 2026-11-13). Přechod
+// z campaign.ts (zrušené tažení) beze změny, ať je sdílí i výjezd vojvody (`journey.ts` – plán 2026-11-13). Přechod
 // okraje jen do průchozí buňky sousední mapy, uvíznutí na den a přepočet rozjetých úseků po změně
 // mřížky (`replanLegs`) – plán 2026-11-16-dense-forest, Rozhodnutí 8 a 9. Paměť cesty a návrat po
 // ní (`crossings`, `retraceCrossings`) a cesta celou trasou předem (`routeLeg`) – Martin 17. 11. 2026

@@ -1890,7 +1890,7 @@ Data pohledu na serveru; co z nich ukazuje rozhraní (ikony, panely, zkratka luk
   a součet jejich šípů (doma z toulce člověka, ve výpravě z člena); bez střelců chybí.
 - **Výprava** (`application/expedition-view.ts`): `PartyView.people[].bow` (`true`) a `quiver` (`memberHasBow`,
   `memberQuiver` – plný toulec 24) jen s lukem. Jezdec luk nese, ale nestřílí.
-- **Boj ve scéně** (`domain/war/scene-view.ts`, `view.ts`): `WarSceneFighter.bow` a `CampaignViewForeign.bow` =
+- **Boj ve scéně** (`domain/war/scene-view.ts`, `view.ts`): `WarSceneFighter.bow` a CampaignViewForeign.bow =
   `canShoot` (pěší s lukem a aspoň 1 šípem – jezdec ani prázdný toulec střelec není); `WarSceneFighter.quiver`
   jen u vlastní strany (cizí toulec scéna neví).
 - **Dílna lukaře** (`lib/village-view-crafts.ts`, `VillageWorkshop`): `activity` (`training` – výcvik,

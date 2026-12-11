@@ -79,7 +79,7 @@ export interface CampaignMember {
   bowStrength?: number;
   /** Zdraví 0–100 (`WAR.combat.health`). */
   health: number;
-  /** Podíl plné síly 0–1 (mráz – `frostDay`). */
+  /** Podíl plné síly 0–1 (mráz – frostDay (zrušené tažení)). */
   vigor: number;
   /** Pěší raněný – zpomalí skupinu (war.md – Ztráty); nastaví boj (Ú6.8). */
   wounded: boolean;
@@ -91,7 +91,7 @@ export interface CampaignMember {
   group: number;
   status: CampaignMemberStatus;
   /**
-   * Dezertér šel domů hned (Martin 15. 11. 2026): den, na jehož začátku je doma (`deserterHomeDay`)
+   * Dezertér šel domů hned (Martin 15. 11. 2026): den, na jehož začátku je doma (deserterHomeDay (zrušené tažení))
    * – jeho ves dostala `away-ends` v den dezerce a konec tažení ho už nevrací (`returnOf`). Chybí –
    * nedezertoval, nebo dezertér ze staršího bodu (domů ho vrátí konec tažení jako dřív).
    */
@@ -393,7 +393,7 @@ export interface CampaignLoot {
 /**
  * Proč se tažení vrací; `routed` = útočníci v boji poraženi (war.md – Bod zlomu); `yielded` = hráč
  * napadené vsi vzdal vojvodu a nájezd skončil (war.md – Hráč ve vsi a mimo ni; záměr `lord-surrender`
- * – ne ves vzdaná Začít znovu, ta je `CampaignState.yielded` a vrací se s `order`).
+ * – ne ves vzdaná Začít znovu, ta je yielded zrušeného tažení a vrací se s `order`).
  */
 export type CampaignReturnReason = 'arrived' | 'supplies' | 'order' | 'routed' | 'yielded';
 
@@ -428,7 +428,7 @@ export type IntentBody =
    * `restart` – vůdce dal Začít znovu (war.md – Začít znovu během nájezdu; `restartGame`): obrat
    * platí, ať vede kdokoli (i NPC velitel nebo zástupce), a ze shromaždiště pošle muže domů.
    * `surrender` (jen s `restart`) – Začít znovu dal obránce: ves cíle se vzdala a připadla vůdci
-   * (`restartGame` – `surrenderRaidedVillages`). Je to záměr obránce (`isDefenderIntent` – od vůdce
+   * (`restartGame` – `surrenderRaidedVillages`). Je to záměr obránce (isDefenderIntent (zrušené tažení) – od vůdce
    * se zahodí), přítomnost vůdce nemění a tažení si zapíše `yielded`.
    */
   | { kind: 'turn-back'; reason?: CampaignReturnReason; restart?: true; surrender?: true }
@@ -519,7 +519,7 @@ export interface ReinforcementOrigin {
 }
 
 /**
- * Svět tažení – čte ho čistá `stepCampaign`, proto synchronní. `null` = data ještě nejsou
+ * Svět tažení – čte ho čistá stepCampaign (zrušené tažení), proto synchronní. `null` = data ještě nejsou
  * (nenačtená mapa, ves bez potřebného dne – bariéra Ú6.7): takt se zastaví a volající je načte
  * a pokračuje; výsledek se tím nezmění.
  */
@@ -579,7 +579,7 @@ export interface CampaignWorld {
   /**
    * Hlídky na mapě `cell` (body registru – `PatrolRepository.onCells`; plán 2026-12-05-patrols,
    * Úloha 11): výprava pěšky se u nich rozhodne (`patrolStep`); tažení se ptá jen s cílem hlídka
-   * na mapu cíle (`meetsPatrol` – Úloha 12), jinak hlídky nevidí (Rozhodnutí plánu 9). `null` = svět je ještě nenačetl (takt čeká – `MissingData` s políčkem, dopočet je načte);
+   * na mapu cíle (meetsPatrol (zrušené tažení) – Úloha 12), jinak hlídky nevidí (Rozhodnutí plánu 9). `null` = svět je ještě nenačetl (takt čeká – `MissingData` s políčkem, dopočet je načte);
    * bez dotazu žádné hlídky.
    */
   patrolsOn?(cell: GridCell): readonly PatrolPoint[] | null;

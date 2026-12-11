@@ -15,7 +15,7 @@ import type { PatrolPoint } from './patrol-types';
 import { WAR } from './rules-war';
 
 // Vojsko proti hlídce (patrols.md – Vojsko proti hlídce; plán 2026-12-05-patrols, Úloha 12): cíl
-// tažení je hlídka (`CampaignState.target.patrol`). Boj začne, jakmile kterýkoli muž vojska stojí
+// tažení je hlídka (`RaidHostState.target.patrol`). Boj začne, jakmile kterýkoli muž vojska stojí
 // v dohledu některého hloučku napadené hlídky (dohled hlídky `sightM` – Pravidla 5); hlídka bojuje
 // jako nájezd bez vsi – muži u svých hloučků jako obránci vsi, bez domů, kořisti a útočiště. Konec
 // boje vydá výpravě ztráty (`army-losses`) a útok, kterým vznikne válka (`CampaignAttack`).

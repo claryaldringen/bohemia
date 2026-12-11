@@ -135,7 +135,7 @@ export function captivePrisonerKey(journeyId: string, ref: PersonRef): string {
   return `journey:${journeyId}:${ref.villageId}:${ref.personId}`;
 }
 
-/** Co nájezd (`raidTick`) nechá na hostiteli – tažení (`campaign.ts`), později skupina výpravy. */
+/** Co nájezd (`raidTick`) nechá na hostiteli – tažení (campaign.ts (zrušené tažení)), později skupina výpravy. */
 export interface RaidHooks {
   /**
    * Nájezd končí, skupiny jdou domů: `arrived` – nikdo nebrání (neškodné vojsko, hlídka odešla)

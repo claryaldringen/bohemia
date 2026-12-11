@@ -32,7 +32,7 @@ export function armyOnCell(s: ArmyOnMap, cell: GridCell): boolean {
 
 /**
  * Jde skupina výpravy `s` teprve na ves `villageId` – má na ni Útok (i Útok na dům či kostel – nájezd
- * na ves domu či kostela, plán 2026-12-09-house-plunder, Úloha 4), nebo na ni běží nájezd (jako `armyApproaching`
+ * na ves domu či kostela, plán 2026-12-09-house-plunder, Úloha 4), nebo na ni běží nájezd (jako armyApproaching (zrušené tažení)
  * u tažení)?
  */
 export function groupApproaching(s: JourneyState, villageId: string): boolean {
@@ -81,7 +81,7 @@ export interface StewardReturnInput {
   /** Stojí vojsko některého tažení či skupina nepřítele na mapě vsi (`armyOnCell`)? */
   armyOnMap: boolean;
   /**
-   * Jde vojsko některého tažení či skupina nepřítele teprve na ves (`armyApproaching`,
+   * Jde vojsko některého tažení či skupina nepřítele teprve na ves (armyApproaching (zrušené tažení),
    * `groupApproaching`)?
    */
   approaching: boolean;

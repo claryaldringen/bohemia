@@ -143,7 +143,7 @@ function threatContext(s: JourneyState, ctx: TickContext): TickContext {
 }
 
 /**
- * Po pohybu taktu (jako `campaignTick`): spatření vsí, posli (pohyb, chycení), rozhodnutí správce
+ * Po pohybu taktu (jako campaignTick (zrušené tažení)): spatření vsí, posli (pohyb, chycení), rozhodnutí správce
  * a NPC, správce o sekaném mostu (`decideBridges`), skupiny uprchlíků (pohyb, dostižení). Bez
  * varování a bez vsi, které skupina škodí, nic dalšího. Skončená výprava nic.
  */

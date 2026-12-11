@@ -585,7 +585,7 @@ const MEMO_DAYS = 4;
 const NONE: object = {};
 
 /**
- * Mřížky pochodu napříč voláními `stepCampaign` (worker – docs/code/worker.md, Výkon – Tažení).
+ * Mřížky pochodu napříč voláními stepCampaign (zrušené tažení) (worker – docs/code/worker.md, Výkon – Tažení).
  * Klíč je identita krajiny, vrstvy překážek a stavu vsi a den: `marchGrid` je čistá a stav vsi
  * neměnný, takže tentýž objekt a den = tatáž mřížka. Objekty drží slabě (zahozená ves uvolní své
  * mřížky), na jednu trojici nejvýš `MEMO_DAYS` naposledy použitých dnů – vyhazuje se nejdéle

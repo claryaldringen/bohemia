@@ -96,7 +96,7 @@ export interface AlarmOwnerPort {
 }
 
 /**
- * Staré vojsko (war.md – Začít znovu během nájezdu): tažení vede rod `houseId` (`CampaignState`)
+ * Staré vojsko (war.md – Začít znovu během nájezdu): tažení vede rod `houseId` (zrušené tažení)
  * a ten už není živým rodem hráče `living` – hráč dal Začít znovu, nová hra tažení nevede
  * (upozornění vůdci). Bod bez rodu (starší než Úloha 11) patří živému rodu hráče.
  */

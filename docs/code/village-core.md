@@ -195,7 +195,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   s `abandon: true` – nabídka hry, Martin 18. 10. 2026 – archivuje i živé vsi; bez vsi vrátí
   sídlo beze změny, takže opakovaný i souběžný restart založí jediné sídlo). Akce ve vymřelé vsi odmítá
   `updateLivingVillage` (`VILLAGE_EXTINCT`), přejmenování taky. Web: `VillageView.extinct` /
-  `gameOver` / `starving` (konec hry zjistí `lib/village.ts` jen u vymřelé vsi), server action
+  `gameOver` / starving (konec hry zjistí `lib/village.ts` jen u vymřelé vsi), server action
   `restartGame` (bez vstupu po konci hry, `{ abandon: true }` z nabídky) a `hud/DefeatScreen.tsx`
   (Rod vymřel, jméno, roky, Začít znovu → `window.location.reload()` kvůli nové krajině). Scéna:
   neobývaná obydlí nemají dým ani zvířata a hlína u vchodu zarůstá (`ABANDONED_EARTH_ALPHA`).
@@ -310,7 +310,7 @@ minimum)` (životní minimum všem, pod ním všem stejně, zbytek po vrstvách 
   **Stupně hladu** (population.md – Hlad a vymření, Martin 19. 10. 2026): `eat` zapíše příděl do
   sklizně `VillageState.ration` (jen když ves šetří – `hungry`), `hungerLevel` v `summary.ts` →
   `VillageSummary.hunger` (`fed` / `rationing` 90–100 % / `hungry` pod `STARVATION.fedFrom` /
-  `starving`) → `VillageView.hunger`, `VillageListItem.hunger`; upozornění „Ves šetří jídlem“
+  starving) → `VillageView.hunger`, `VillageListItem.hunger`; upozornění „Ves šetří jídlem“
   (info), „Ves hladoví“, „Lidé umírají hlady“ – jen nejvyšší stupeň, ohlásí se při zhoršení (i
   z jiné vsi – `otherVillageNotices`).
 - **Na jak dlouho vystačí zásoby** (diet.md – Hlad; Martin 15. 11. 2026, D56): `foodLastsDays`
@@ -1050,7 +1050,7 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
 - **Upozornění vsi do kroniky** (absence.md – Upozornění vsi do kroniky,
   `domain/village/core/lasting-notices.ts`): podmínky trvalých stavů jsou v jádře –
   `lastingNotices(state, day)` vrací `LastingNotice[]` v pořadí `LASTING_NOTICES`: stupně hladu
-  vnořeně (`rationing` ⊂ `hungry` ⊂ `starving` z `hungerLevel`; `seed-rationing` místo
+  vnořeně (`rationing` ⊂ `hungry` ⊂ starving z `hungerLevel`; `seed-rationing` místo
   `rationing`, když ves šetří jen kvůli osivu – `VillageState.seedRation`), `stalled`
   (`constructionsStalled`), dílny bez vstupu (`no-charcoal`, `no-ore`, `no-clay`, `no-wood`,
   `carpenter-no-wood` – jen obydlené, `workshopActivity`), `pen-short` (`herdsOverRoom` – jeden stav za všechny druhy, stáda přerůstají ohrady každé jaro),

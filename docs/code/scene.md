@@ -631,7 +631,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Vojsko, boj a mlha války** (war.md – Ve scéně; `army.ts`, `battle-fx.ts`, `fog-of-war.ts`
   čisté, kreslí `army-renderer.ts`): `LandscapeScene.setWar(SceneWar | null)` – poslední snímek
   boje po taktu (`sceneBattle(BattleState)` – `Pick<>` z `Fighter`, `BattleGroup`,
-  `BattleBreach`), pochod (`sceneMarch` – muži a skupiny `CampaignState`), útěk vsi a odehnané
+  `BattleBreach`), pochod (`sceneMarch` – muži a skupiny CampaignState), útěk vsi a odehnané
   stádo (`planFlight`, `fleeWalkAt` s `gone`, `drivenHerd` ve `villager-plan.ts`, `fleeFigures`
   v `refugee-march.ts` – kdo doběhl k hustému lesu, zmizel), mlha z pohledu strany
   a konec dne. Mezi takty se muži posouvají plynule v `animate()` (`battleFigures`, podíl
