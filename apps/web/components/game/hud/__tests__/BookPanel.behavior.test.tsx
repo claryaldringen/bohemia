@@ -34,9 +34,11 @@ function render({
 }: { tab?: BookTab; tabs?: BookTabs; unread?: number; vassals?: number; waiting?: number } = {}): {
   onSelect: ReturnType<typeof vi.fn>;
   onClose: ReturnType<typeof vi.fn>;
+  onOpenChange: ReturnType<typeof vi.fn>;
 } {
   const onSelect = vi.fn();
   const onClose = vi.fn();
+  const onOpenChange = vi.fn();
   act(() =>
     root.render(
       <BookPanel
@@ -47,12 +49,13 @@ function render({
         waiting={waiting}
         onSelect={onSelect}
         onClose={onClose}
+        onOpenChange={onOpenChange}
       >
-        <p data-testid="book-content">obsah</p>
+        <p>obsah</p>
       </BookPanel>,
     ),
   );
-  return { onSelect, onClose };
+  return { onSelect, onClose, onOpenChange };
 }
 
 const tabEl = (tab: BookTab): HTMLButtonElement | null =>
@@ -164,5 +167,62 @@ describe('BookPanel', () => {
     );
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('kniha je samostatná obrazovka: otevření a zmizení oznámí volajícímu (scéna pod ní stojí)', () => {
+    const { onOpenChange } = render();
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+    act(() => root.render(<p>nic</p>));
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  describe('stránkování', () => {
+    // jsdom nemá rozložení: obsah má 5× šířku okna = 3 rozložení (šířka 500, mezera 56)
+    function mockLayout(scrollWidth: number): void {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(scrollWidth);
+    }
+    afterEach(() => vi.restoreAllMocks());
+    const number = (): string | undefined =>
+      host.querySelector('[data-testid="book-page-number"]')?.textContent?.replace(/\s/g, '');
+
+    it('šipky a klávesy ←/→ listují po rozloženích, na krajích se vypnou', () => {
+      mockLayout(500 * 3 + 56 * 2);
+      render();
+      expect(number()).toBe('1–2/6');
+      const prev = host.querySelector<HTMLButtonElement>('[data-testid="book-prev"]')!;
+      const next = host.querySelector<HTMLButtonElement>('[data-testid="book-next"]')!;
+      expect(prev.disabled).toBe(true);
+      act(() => next.click());
+      expect(number()).toBe('3–4/6');
+      act(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' })));
+      expect(number()).toBe('5–6/6');
+      expect(next.disabled).toBe(true);
+      act(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' })));
+      expect(number()).toBe('3–4/6');
+    });
+
+    it('kolečko listuje a jiná záložka začíná na první stránce', () => {
+      mockLayout(500 * 3 + 56 * 2);
+      render();
+      const flow = host.querySelector('[data-testid="book-content"]')!;
+      act(() =>
+        flow.dispatchEvent(
+          new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }),
+        ),
+      );
+      expect(number()).toBe('3–4/6');
+      render({ tab: 'world' });
+      expect(number()).toBe('1–2/6');
+    });
+
+    it('krátký obsah má jedno rozložení a šipky jsou zašedlé', () => {
+      mockLayout(500);
+      render();
+      expect(number()).toBe('1–2/2');
+      expect(host.querySelector<HTMLButtonElement>('[data-testid="book-next"]')!.disabled).toBe(
+        true,
+      );
+    });
   });
 });

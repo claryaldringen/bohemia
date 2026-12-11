@@ -43,6 +43,10 @@ export class SceneLoop {
       ? window.matchMedia('(prefers-reduced-motion: reduce)')
       : null;
   private disposed = false;
+  /** Smyčka stojí (kniha přes celé okno) – nekreslí se ani se nepočítají animace. */
+  private paused = false;
+  /** Snímek smyčky z `start` – pro obnovení po pozastavení. */
+  private frameFn: (() => void) | null = null;
 
   constructor(
     private readonly engine: AbstractEngine,
@@ -114,13 +118,40 @@ export class SceneLoop {
       this.contextLost = false;
       this.renderBurst(300);
     });
+    this.frameFn = frame;
+    if (!this.paused) this.runLoop();
+  }
+
+  private runLoop(): void {
     const tick = (): void => {
       this.loopHandle = 0;
-      if (this.disposed) return;
-      frame();
-      if (!this.disposed) this.loopHandle = requestAnimationFrame(tick);
+      if (this.disposed || this.paused) return;
+      this.frameFn?.();
+      if (!this.disposed && !this.paused) this.loopHandle = requestAnimationFrame(tick);
     };
     this.loopHandle = requestAnimationFrame(tick);
+  }
+
+  /**
+   * Pozastaví (kniha přes celé okno – docs/code/web-ui.md – Kniha) nebo obnoví smyčku. Pozastavená
+   * nezávisí na rAF vůbec; po obnovení se scéna jednou překreslí a čas kroku kamery se nepočítá
+   * přes celou pauzu.
+   */
+  setPaused(paused: boolean): void {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (paused) {
+      if (this.loopHandle !== 0) cancelAnimationFrame(this.loopHandle);
+      this.loopHandle = 0;
+      return;
+    }
+    this.lastLoopAt = null;
+    this.needsRender = true;
+    if (this.frameFn && !this.disposed && this.loopHandle === 0) this.runLoop();
+  }
+
+  get isPaused(): boolean {
+    return this.paused;
   }
 
   /** Začátek snímku smyčky: čas od minulého průchodu (s) pro pohyb kamery. */

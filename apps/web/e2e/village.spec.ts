@@ -1902,7 +1902,11 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
   await expect(panel.getByTestId('chronicle-year').first()).toHaveAttribute('data-year', /^\d+$/);
   await expect(panel.getByTestId('chronicle-older')).toHaveCount(0);
 
-  // kniha je modální uprostřed obrazovky: kliknutí mimo ji zavře, Esc zavře znovu otevřenou kroniku
+  // snímek knihy (jen s E2E_SHOTS_DIR)
+  if (process.env['E2E_SHOTS_DIR']) {
+    await page.screenshot({ path: `${process.env['E2E_SHOTS_DIR']}/book-shot.png` });
+  }
+  // kniha je samostatná obrazovka: krajina pod ní stojí; kliknutí na stůl mimo ni knihu zavře, Esc zavře znovu otevřenou kroniku
   const box = (await book.boundingBox())!;
   const viewport = page.viewportSize()!;
   expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);

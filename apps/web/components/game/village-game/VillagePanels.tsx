@@ -60,6 +60,7 @@ export function VillagePanels({
   view,
   viewRef,
   menuShown,
+  onBookVisible,
   email,
   onRestart,
   onSignOut,
@@ -81,6 +82,8 @@ export function VillagePanels({
   viewRef: RefObject<VillageView | null>;
   /** Nabídka hry je vidět (po konci hry ne). */
   menuShown: boolean;
+  /** Kniha je (ne)vidět přes celé okno – volající pozastaví a obnoví scénu pod ní. */
+  onBookVisible: (visible: boolean) => void;
   /** E-mail přihlášeného hráče (popisek odhlášení v nabídce). */
   email: string;
   /** Začít znovu z nabídky (se živou vsí). */
@@ -181,6 +184,7 @@ export function VillagePanels({
           waiting={house.view?.waiting ?? 0}
           onSelect={book.select}
           onClose={book.close}
+          onOpenChange={onBookVisible}
           // Odvody a Odúmrť (otevřené z rodu) leží nad knihou a Esc je zavře napřed
           closeOnEscape={!panels.levy.open && !house.escheats}
         >

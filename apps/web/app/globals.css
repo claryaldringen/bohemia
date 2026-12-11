@@ -32,6 +32,129 @@
       0 3px 10px rgb(0 0 0 / 0.55);
   }
 
+  /*
+   * Kniha (docs/code/web-ui.md – Kniha): samostatná obrazovka – stůl, kožené desky, dvě stránky se
+   * hřbetem uprostřed a textilní záložky na pravém okraji. Jen CSS, žádné obrázky. Stránky jsou
+   * tmavý stárnoucí pergamen (panely mají světlé písmo jako ostatní rozhraní hry).
+   */
+  .book-desk {
+    background:
+      radial-gradient(ellipse at 50% 40%, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.55) 100%),
+      repeating-linear-gradient(
+        90deg,
+        rgb(255 220 170 / 0.03) 0 3px,
+        transparent 3px 11px,
+        rgb(0 0 0 / 0.06) 11px 14px,
+        transparent 14px 29px
+      ),
+      linear-gradient(180deg, #2a1d12 0%, #1d140c 100%);
+  }
+  .book-cover {
+    border-radius: 6px 10px 10px 6px;
+    background:
+      radial-gradient(circle at 20% 15%, rgb(255 210 150 / 0.1), transparent 55%),
+      repeating-linear-gradient(45deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 5px),
+      linear-gradient(160deg, #5a3a1f 0%, #3f2813 55%, #33200f 100%);
+    box-shadow:
+      inset 0 0 0 2px #1d1209,
+      inset 0 0 0 4px rgb(214 170 100 / 0.35),
+      0 10px 40px rgb(0 0 0 / 0.7),
+      0 2px 0 #1a1008;
+  }
+  .book-pages {
+    border-radius: 3px;
+    background:
+      radial-gradient(ellipse at 50% 100%, rgb(0 0 0 / 0.28), transparent 60%),
+      repeating-linear-gradient(0deg, rgb(255 235 200 / 0.025) 0 1px, transparent 1px 4px),
+      linear-gradient(90deg, #3a2e21 0%, #43362a 46%, #43362a 54%, #3a2e21 100%);
+    box-shadow:
+      inset 0 0 0 1px #17110b,
+      inset 0 0 30px rgb(0 0 0 / 0.45),
+      3px 3px 0 #b9a47c,
+      5px 5px 0 #15100a,
+      -2px 2px 0 #b9a47c;
+  }
+  /* hřbet – stín uprostřed rozevřené knihy */
+  .book-spine {
+    pointer-events: none;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 7rem;
+    transform: translateX(-50%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(0 0 0 / 0.28) 38%,
+      rgb(0 0 0 / 0.6) 50%,
+      rgb(0 0 0 / 0.28) 62%,
+      transparent 100%
+    );
+  }
+  /* obsah teče ze sloupce do sloupce – levá a pravá stránka, listuje se po rozloženích */
+  .book-flow {
+    column-count: 2;
+    column-gap: 3.5rem;
+    column-fill: auto;
+    overflow: hidden;
+  }
+  /* vnitřní posuvníky panelů se v knize ruší – stránkuje kniha */
+  .book-flow .overflow-y-auto {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+  .book-flow li,
+  .book-flow [data-testid$='-entry'],
+  .book-flow h3 {
+    break-inside: avoid;
+  }
+  .book-tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.25rem;
+    height: 3rem;
+    margin-left: -3px;
+    border-radius: 0 9px 9px 0;
+    border: 1px solid rgb(0 0 0 / 0.65);
+    border-left: none;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.2),
+      inset 0 -2px 3px rgb(0 0 0 / 0.35),
+      2px 2px 4px rgb(0 0 0 / 0.55);
+    transition:
+      transform 140ms,
+      filter 140ms;
+    transform: translateX(-6px);
+    filter: saturate(0.8) brightness(0.8);
+  }
+  .book-tab:hover:not(:disabled) {
+    transform: translateX(-2px);
+    filter: none;
+  }
+  .book-tab[aria-selected='true'] {
+    transform: translateX(6px);
+    width: 3.75rem;
+    filter: none;
+    z-index: 1;
+  }
+  .book-tab:disabled {
+    opacity: 0.45;
+  }
+  .book-turn {
+    color: #e6cf9f;
+    border-radius: 4px;
+    padding: 0 0.5rem;
+  }
+  .book-turn:hover:not(:disabled) {
+    background: rgb(255 230 180 / 0.12);
+  }
+  .book-turn:disabled {
+    opacity: 0.25;
+  }
+
   /* Prohlubeň v panelu (portrét, slot mřížky staveb, minimapa). */
   .hud-inset {
     background: #15100b;

@@ -39,7 +39,7 @@ test('panel Svět: otevření, okolí ve větách, zavření Esc a Kronikou', as
   await expect(tab).toBeVisible();
   await expect(tab).toBeEnabled();
   const [c, w] = await Promise.all([chronicle.boundingBox(), tab.boundingBox()]);
-  expect(w!.x).toBeGreaterThan(c!.x);
+  expect(w!.y).toBeGreaterThan(c!.y); // záložky leží pod sebou na pravém okraji knihy
 
   const panel = page.getByTestId('world-panel');
   await openBook(page, 'world');

@@ -750,6 +750,14 @@ export class LandscapeScene {
     if (season) this.ambient.setSeason({ ...season.sound, ice: season.ice });
   }
 
+  /**
+   * Zastaví kreslení a animace, dokud je přes okno kniha (web-ui.md – Kniha); po obnovení se
+   * scéna jednou překreslí. Scéna se nenačítá znovu.
+   */
+  setPaused(paused: boolean): void {
+    this.loop.setPaused(paused);
+  }
+
   /** Zapne nebo vypne zvuky krajiny – volat přímo z kliknutí (prohlížeč pustí zvuk po gestu). */
   setSoundEnabled(enabled: boolean): void {
     this.soundEnabled = enabled;

@@ -2266,27 +2266,41 @@ Podoba knihy a výběr záložky jsou návrhy Clauda.
   vpravo dole pečeť s počtem čekajících věcí rodu (`house-waiting`, jen když něco čeká – dřív
   u praporu rodu, který z lišty zmizel). Bez vsi i u vymřelé vsi tam je (upozornění a rod má hráč
   vždy).
-- **Panel** (`book-panel`, závoj `book-backdrop`, křížek `book-close`): standardní `Dialog`
-  uprostřed obrazovky, stálá velikost (`h-[48rem] w-[58rem]`, nikdy větší než obrazovka); obsah
-  (`book-content`) má běžné písmo – zvětšení `zoom` 1,2 zrušeno (Martin 11. 12. 2026: „jak jsem
-  chtěl zvětšení toho okna knihy, tak se zvětšily i texty, takže výsledný efekt je nulový“) – Esc,
-  křížek a klik mimo knihu zavřou. Esc chytá `Dialog` na okně v zachytávací fázi a zastaví ho –
-  klávesy vsi (`use-village-hotkeys`, Esc zruší výběr) ho nedostanou, takže s vybraným pánem
-  zavře Esc napřed knihu a výběr zůstane (druhé Esc ho zruší). Obsluhu zavření čte posluchač přes
-  ref: kniha ji dává novou s každým vykreslením a posluchač odebraný a přidaný uprostřed stisku
-  (vykreslení po dřívějším posluchači téhož stisku) by Esc nedostal. Zamčený dialog Esc nezavře,
-  ale taky ho dál nepustí. S dialogem Odvody nebo Odúmrť (otevřené z rodu, leží nad knihou) kniha
-  Esc nechytá (`closeOnEscape`) – zavře napřed ten dialog, další Esc knihu. V záhlaví **záložky jako ikony** (`role="tab"`) v pořadí `BOOK_TABS`:
-  Upozornění (`book-tab-notices`, `bell.png`, číslo nepřečtených `book-tab-unread`), Kronika
-  (`book-tab-chronicle`, `chronicle.png`), Svět (`book-tab-world`, `world.png`) a Rod a vazalové
-  (`book-tab-house`, `house/banner.png`, vedle praporu počet vazalů `house-vassal-count`, vpravo
-  nahoře pečeť čekajících věcí `book-tab-waiting`); slova jen v popiscích („Upozornění [U]“,
-  „Kronika [J]“, „Svět“, „Rod a vazalové“; vybraná záložka popisek nemá – po kliknutí má fokus
-  a popisek by zakryl text), za záložkami titulek vybrané (i název dialogu pro čtečky). Vybraná záložka má
-  `aria-selected` a zvýraznění jako zapnutý přepínač (`.hud-icon-button[aria-selected='true']`
-  v `globals.css`). Obsah záložky jsou panely `NoticesPanel`, `ChroniclePanel`, `WorldPanel`
-  a `HousePanel` (testid `notices-panel`, `chronicle-panel`, `world-panel`, `house-panel`) – okno
-  jim dává kniha.
+- **Panel – samostatná obrazovka** (Martin 11. 12. 2026: „Ta kniha – udělej ji jako fakt reálnou
+  knihu se záložkami. Udělej to na samostatnou obrazovku – nemusí to být okno nad krajinou.
+  Ušetříme tím prostředky a získáme víc místa“; provedení je návrh Clauda). `BookPanel` je přes
+  celé okno ve stejné stránce `/game` (ne nová route – návrat by znovu načítal krajinu): stůl
+  `book-backdrop` (klik na stůl mimo knihu ji zavře), na něm kniha `book-panel` – kožené desky
+  (`.book-cover`), dvě stránky (`.book-pages`) se stínem hřbetu uprostřed (`.book-spine`), titulek
+  vybrané záložky nahoře a křížek `book-close`. Vše jen CSS v `globals.css`, žádné obrázky.
+  Stránky jsou **tmavý stárnoucí pergamen**, ne světlý: panely uvnitř mají světlé písmo jako
+  zbytek rozhraní (odchylka od původního zadání „pergamen“). Písmo je běžné velikosti (zvětšení
+  `zoom` zrušeno 11. 12. 2026 – víc místa = víc textu).
+- **Krajina pod knihou stojí:** `BookPanel` hlásí `onOpenChange(true)` při vzniku a `(false)`
+  při zániku; `VillageGame` z toho volá `LandscapeScene.setPaused` → `SceneLoop.setPaused`, který
+  zruší smyčku `requestAnimationFrame` (nekreslí se ani nepočítají animace), a po obnovení
+  nastaví `needsRender` a vynuluje čas kroku kamery – scéna se jednou překreslí, nenačítá se
+  znovu. Scéna přijde o pozastavení i při pozdějším vzniku (`useEffect` na `scene`).
+- **Stránkování:** obsah (`book-content`, `.book-flow`) je CSS sloupce (`column-count: 2`,
+  mezera 3,5 rem = hřbet, `column-fill: auto`, pevná výška, `overflow: hidden`); levý a pravý
+  sloupec je jedno rozložení, další rozložení leží vedle a listuje se `scrollLeft` o
+  `clientWidth + GUTTER_PX`. Počet rozložení (`spreadCount`) se přepočítá pozorovateli velikosti
+  a změn obsahu. Listuje se šipkami dole (`book-prev`, `book-next`),
+  klávesami ←/→ (zachytávací fáze, kamera je nedostane), kolečkem (prodleva 350 ms) a číslo
+  `book-page-number` ukazuje „1–2 / 6“. Jiná záložka začíná na první stránce; posun stránky
+  zvenčí (Playwright scrollIntoView) číslo stránky doladí `onScroll`. Vnitřní posuvníky panelů
+  (`.overflow-y-auto`) se v knize ruší (`.book-flow`), položky `li` a `*-entry` se nelámou mezi
+  sloupci. Esc zavírá kniha sama (zachytávací fáze, `closeOnEscape`; s dialogem Odvody nebo
+  Odúmrť nad knihou Esc patří napřed jemu). Obsluhu zavření čte posluchač přes ref.
+- **Záložky** jsou barevné látkové jazýčky (`.book-tab`, `role="tab"`) vyčnívající z pravého
+  okraje desek v pořadí `BOOK_TABS`, každý s ikonou oddílu a jménem v popisku (`Tooltip`,
+  vybraná záložka popisek nemá a vystupuje víc): Upozornění (`book-tab-notices`, `bell.png`,
+  číslo nepřečtených `book-tab-unread`), Kronika (`book-tab-chronicle`, `chronicle.png`), Svět
+  (`book-tab-world`, `world.png`) a Rod a vazalové (`book-tab-house`, `house/banner.png`, počet
+  vazalů `house-vassal-count`, pečeť čekajících věcí `book-tab-waiting`); popisky „Upozornění
+  [U]“, „Kronika [J]“, „Svět“, „Rod a vazalové“. Obsah záložky jsou panely `NoticesPanel`,
+  `ChroniclePanel`, `WorldPanel` a `HousePanel` (testid `notices-panel`, `chronicle-panel`,
+  `world-panel`, `house-panel`).
 - **Záložky** (`BookTabs`): Kronika jen u živé vsi; Svět u živé vsi hráče, ne u správce cizí vsi
   (`STEWARD_ONLY`), v odříznuté krajině zašedlý s důvodem `WORLD_ISOLATED` v popisku
   (`bookTabUsable`); Upozornění a Rod a vazalové vždy (prapor rodu byl v liště vždy, i před
@@ -2306,7 +2320,7 @@ Podoba knihy a výběr záložky jsou návrhy Clauda.
   vojvody zrušil; jinde Esc knihu zavírá. Příčina nenalezena – test zavírá křížkem. Data se načítají jako dřív – kronika
   a svět při otevření záložky, upozornění i se zavřenou knihou (kvůli číslu).
 - **Testy:** `lib/__tests__/book.test.ts`, `hooks/__tests__/use-book.behavior.test.tsx`,
-  `hud/__tests__/BookPanel.behavior.test.tsx`, `TopBar.test.tsx` (ikona knihy, pečeť, prapor
+  `hud/__tests__/BookPanel.behavior.test.tsx` (stránkování, záložky, pozastavení), `lib/scene/__tests__/scene-loop.pause.test.ts`, `TopBar.test.tsx` (ikona knihy, pečeť, prapor
   v liště není); e2e otevírají knihu pomocníkem `openBook(page, záložka)` (`e2e/helpers.ts`),
   `village.spec.ts` – „panel Kronika“ (první záložka Upozornění, Esc na záložce rodu s vybraným
   pánem).

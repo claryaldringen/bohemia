@@ -129,6 +129,15 @@ export function VillageGame({
 }): ReactElement {
   const decoded = useMemo(() => decodeLandscape(landscape), [landscape]);
   const [scene, setScene] = useState<LandscapeScene | null>(null);
+  // kniha přes celé okno (web-ui.md – Kniha): scéna pod ní stojí a po zavření se jednou překreslí
+  const bookVisibleRef = useRef(false);
+  const onBookVisible = (visible: boolean): void => {
+    bookVisibleRef.current = visible;
+    scene?.setPaused(visible);
+  };
+  useEffect(() => {
+    scene?.setPaused(bookVisibleRef.current);
+  }, [scene]);
   // ukazatel výkonu scény – jen s `?perf=1` (ScenePerfPanel.tsx)
   const perfOn = usePerfFlag();
   const { notices, pushNotice, mergeNotices, expireNotice } = useNoticeLines();
@@ -556,6 +565,7 @@ export function VillageGame({
             view={view}
             viewRef={viewRef}
             menuShown={menuShown}
+            onBookVisible={onBookVisible}
             email={email}
             onRestart={() => restart(true)}
             onSignOut={signOutToHome}
