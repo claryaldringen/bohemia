@@ -54,6 +54,12 @@ převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky
   ražbu mincí – přinesli kupci.“, přepadení „Kupci vyprávějí o přepadení karavany – 3 mapy na
   západ.“ (vypravěč podle zdroje, místo od vsi – Rozhraní).
 
+- Obchod skupiny ve vsi (plán 2026-12-11-group-trade, Úloha 4): zápis `group-trade`
+  (`sold`, `bought`, `coins` z pohledu vsi) vyrábí `applyGroupTrade` / `payGroupTrade` /
+  `earnGroupTrade` (`trade/group-trade-apply.ts`) hostiteli a domovské vsi; u domovské vsi jsou
+  `sold` a `bought` prázdné („Rod platil za obchod skupiny … mincí.“, „Rod dostal …“). Text
+  `groupTradeText` v `village-view-chronicle.ts`.
+
 ## Souhrn
 
 - `VillageDigest.tidings` – zprávy se `since ≤ lastDay` (svět karavan a nositelé je čtou bez celého

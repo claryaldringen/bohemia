@@ -71,6 +71,7 @@ import {
 } from '../fortification/state/refugees';
 import { markOrderReady } from '../trade/craft-orders';
 import { joinMarket } from '../trade/market';
+import { applyGroupTrade, earnGroupTrade, payGroupTrade } from '../trade/group-trade-apply';
 import { caravanMerchantsArrive, caravanTurned, tollPaid, tollSpent } from '../trade/merchants';
 import { receiveStranded } from '../trade/market-people';
 import { applyMarketResult } from '../trade/market-trip';
@@ -899,10 +900,11 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       } else state.storesKg += -body.kg;
       return [];
     case 'group-trade':
+      return applyGroupTrade(state, day, body);
     case 'group-trade-paid':
+      return payGroupTrade(state, day, body.coins);
     case 'group-trade-earned':
-      // účinky na zásoby a mince doplní Úloha 4 plánu 2026-12-11-group-trade
-      return [];
+      return earnGroupTrade(state, day, body.coins);
     case 'caravan-turned':
       return caravanTurned(state, day, body.coins, body.at);
     case 'patrol-closure':

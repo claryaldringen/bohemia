@@ -833,6 +833,13 @@ export type ChronicleEvent = { day: number } & (
    */
   | { kind: 'toll-paid'; coins: number }
   /**
+   * Obchod skupiny ve vsi (groups.md – Obchod skupiny ve vsi; plán 2026-12-11-group-trade, Úloha
+   * 4) – co skupina prodala (`sold`) a koupila (`bought`) a kolik mincí ves dostala (kladné) nebo
+   * dala (záporné; u domovské vsi to je platba rodu za obchod nebo výnos z prodeje, sold a bought
+   * jsou prázdné).
+   */
+  | { kind: 'group-trade'; sold: TradeGoods; bought: TradeGoods; coins: number }
+  /**
    * Dálková karavana se kvůli mýtu `coins` mincí otočila a jela jinudy (plán mostů – Rozhodnutí
    * plánu 5) – jen první v herním roce (`VillageState.toll`).
    */

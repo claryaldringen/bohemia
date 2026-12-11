@@ -516,6 +516,11 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
     domovská ves z `ref`, jinak null) a `dropSettledMail(villageId, eventIds)` – smaže z nich jen
     příjezdy a výsledky té vsi, verzi nemění (úklid vyřízené pošty `pruneSettledMail`); ostatní řádky
     živých vsí drží `ref` proti dvojímu zápisu a nemažou se, `stranded-people` nikdy;
+    **Obchod skupiny ve vsi** (plán 2026-12-11-group-trade, Úloha 4): těla `group-trade` (hostitel – ubere
+    `take` nejvýš do zásoby dne použití, přidá `give`, mince `coins` kladné přibudou, záporné ubudou nejvýš na
+    0), `group-trade-paid` (rod platí – mince ubudou nejvýš na 0, zbytek nikomu) a `group-trade-earned`
+    (domovská ves dostane mince) používá `trade/group-trade-apply.ts`; nemažou se (`ref` drží proti
+    dvojímu zápisu), kronika `group-trade`;
     `strandedResults()` – výsledky trhu s lidmi nebo mincemi ve
     schránkách zaniklých vsí (spí, sídlo v archivu), `dropStranded(eventIds)` – smaže vyřízené z nich,
     verzi nemění (úloha světa `returnStrandedPeople`, village-trade.md – Pošta mezi vsemi). Schránka je člen úložiště vsí (`VillageRepository.inbox`), takže ji má každý dopočet přes `updateVillage`
