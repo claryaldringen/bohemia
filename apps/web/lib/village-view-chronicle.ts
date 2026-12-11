@@ -1902,7 +1902,7 @@ export function chronicleText(
       if (event.smith) return `Na trh přišel kovář ${fromVillage(event.villageName)}.`;
       const from = event.villageName === '' ? 'ze sousední vsi' : `ze vsi ${event.villageName}`;
       return Object.values(event.goods).some((n) => (n ?? 0) > 0)
-        ? `Na trh přišla výprava ${from} – ${goodsText(event.goods)}.`
+        ? `Na trh přišla výprava ${from} a přivezla ${goodsText(event.goods)}.`
         : `Na trh přišla výprava ${from}.`;
     }
     case 'merchants-arrived':

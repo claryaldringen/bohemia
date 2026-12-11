@@ -335,7 +335,7 @@ describe('kronika – trh ve vsi (markets.md – Pravidla 3)', () => {
         },
         'X',
       ),
-    ).toBe('Na trh přišla výprava ze vsi Vlkov – 600 kg obilí, 1 klisnu.');
+    ).toBe('Na trh přišla výprava ze vsi Vlkov a přivezla 600 kg obilí, 1 klisnu.');
     expect(
       chronicleText({ day: DAY, kind: 'market-arrived', villageName: 'Vlkov', goods: {} }, 'X'),
     ).toBe('Na trh přišla výprava ze vsi Vlkov.');

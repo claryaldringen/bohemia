@@ -129,7 +129,7 @@ describe('kronika – kovář, zakázky a trh', () => {
       goods: { ironBars: 1 },
     } as const;
     expect(text({ ...arrived, smith: true })).toBe('Na trh přišel kovář z Lhoty.');
-    expect(text(arrived)).toBe('Na trh přišla výprava ze vsi Lhota – 1 kg hřiven.');
+    expect(text(arrived)).toBe('Na trh přišla výprava ze vsi Lhota a přivezla 1 kg hřiven.');
     expect(text({ ...arrived, villageName: '', goods: {} })).toBe(
       'Na trh přišla výprava ze sousední vsi.',
     );
