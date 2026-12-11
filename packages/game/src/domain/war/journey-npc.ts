@@ -5,6 +5,7 @@ import { journeyCarts } from './journey-carts';
 import { isCaptive } from './journey-homes';
 import { foodDaysLeft } from './journey-food';
 import { turnHome } from './journey-parties';
+import { successorOf } from '../village/people/succession';
 import type {
   JourneyCommand,
   JourneyMember,
@@ -24,8 +25,8 @@ import { WAR } from './rules-war';
 // (`npcCommands`). Na ves útočí jako tažení vedené NPC (`npcRaidOrders` – `npcRaidIntents`
 // z `npc-commander.ts`: nejslabší skupina obránců při 1,5násobné přesile, nejrychlejší místo
 // prolomení, nebo jen, co je venku), obrátí se domů při bodu zlomu své skupiny, ztrátě půlky lidí,
-// plné nosnosti a jídle jen na cestu domů (`npcTurnReason`); bez živého velitele jdou jeho lidé domů
-// (`npcStep`). Rozhoduje jen ze stavu výpravy a světa taktu – po kouscích jako vcelku. Jen det-math.
+// plné nosnosti a jídle jen na cestu domů (`npcTurnReason`); padlého velitele nahradí dědic, jinak skupina
+// stojí a po 3 dnech jde domů (`npcSuccession`, `npcStep`). Rozhoduje jen ze stavu výpravy a světa taktu – po kouscích jako vcelku. Jen det-math.
 
 const EPS = 1e-9;
 
@@ -94,6 +95,7 @@ export function npcCommands(s: JourneyState, command: JourneyCommand): JourneyCo
     return [command];
   }
   if (npcLedRefusal(s, command.kind, command.people) !== null) return [];
+  if (npcLeaderlessRefusal(s, command.people)) return [];
   if (command.kind !== 'order' && command.kind !== 'attack' && command.kind !== 'patrol') {
     return [command];
   }
@@ -133,16 +135,86 @@ export function npcCommands(s: JourneyState, command: JourneyCommand): JourneyCo
 }
 
 /**
- * NPC velitelé mimo nájezd (`journeyTick` po čekání skupin): skupina, jejíž velitel padl nebo z ní
- * odešel, jde domů (jako rozpad tažení bez velitele – návrh Clauda); jinak se obrátí domů ze
- * stejných důvodů jako tažení (`npcTurnReason` bez boje – půlka lidí ztracena, jídlo jen na cestu
- * domů). Skupina v nájezdu (rozhoduje `npcRaidOrders`), na cestě domů a napadená skupina (vede ji
- * boj) se nepočítá.
+ * Odmítnutí příkazu hráče `kind` lidem `people` (chybí = všem) kvůli skupině bez velitele
+ * (`JourneyParty.npcLeaderless`): její lidé hráče neposlouchají, nic. Jen true / false.
+ */
+export function npcLeaderlessRefusal(
+  s: JourneyState,
+  people: readonly number[] | undefined,
+): boolean {
+  const picked = people === undefined ? null : new Set(people);
+  for (const p of s.parties) {
+    if (!p.npcLeaderless) continue;
+    const groups = groupsOf(s, p);
+    const own = s.members.filter(
+      (m) => m.status === 'active' && !isCaptive(m) && groups.has(m.group),
+    );
+    if (own.some((m) => picked === null || picked.has(m.ref.personId))) return true;
+  }
+  return false;
+}
+
+/**
+ * Nástupnictví NPC velitele (`journeyTick` před čekáním skupin; groups.md – Padne-li velitel, Martin
+ * 11. 12. 2026): padl-li velitel skupiny (nebo z ní odešel), převezme velení jeho dědic podle
+ * nástupnictví rodu (`successorOf` ve stavu domovské vsi velitele, bez velitele samotného), je-li
+ * živý v jeho skupině – `npcLead` je dědic, skupina plní hráčovy rozkazy jako předtím. Jinak skupina
+ * stojí bez velitele (`npcLeaderless`): hlouček se zastaví, lhůta `JOURNEY.waitDays` běží od pádu
+ * (`arrivedTick`), hráč rozkazy nedává a po lhůtě jde domů jako každá skupina bez rozkazu. Ves, jejíž
+ * stav ještě není, počká na další takt. Skupina na cestě domů se nepočítá.
+ */
+export function npcSuccession(s: JourneyState, world: CampaignWorld): void {
+  for (const p of s.parties) {
+    if (!p.npcLead || p.phase !== 'out' || npcLeaderOf(s, p)) continue;
+    const lost = leadMember(s, p);
+    const villageId = lost?.ref.villageId ?? s.home.villageId;
+    const state = world.villageAt(villageId, s.day);
+    if (!state) continue;
+    const lostId = p.npcLead.personId;
+    const heir = successorOf(
+      { people: state.people.filter((x) => x.id !== lostId), ancestors: state.ancestors },
+      lostId,
+    );
+    const groups = groupsOf(s, p);
+    const mate = heir
+      ? s.members.find(
+          (m) =>
+            m.ref.personId === heir.id &&
+            m.ref.villageId === villageId &&
+            m.status === 'active' &&
+            !isCaptive(m) &&
+            groups.has(m.group),
+        )
+      : undefined;
+    if (mate) {
+      p.npcLead = { personId: mate.ref.personId };
+      delete p.npcLeaderless;
+      continue;
+    }
+    if (p.npcLeaderless) continue;
+    p.npcLeaderless = true;
+    // stojí bez velitele od pádu – lhůta čekání běží od teď (v nájezdu a v boji se nezastavuje)
+    if (p.engaged !== undefined || (s.raids ?? []).some((r) => r.parties.includes(p.id))) continue;
+    for (const g of s.groups) {
+      if (g.party !== p.id) continue;
+      g.goal = null;
+      g.arrived = true;
+    }
+    p.arrivedTick = s.tick;
+  }
+}
+
+/**
+ * NPC velitelé mimo nájezd (`journeyTick` po čekání skupin): skupina se živým velitelem se obrátí
+ * domů ze stejných důvodů jako tažení (`npcTurnReason` bez boje – půlka lidí ztracena, jídlo jen na
+ * cestu domů). Skupina bez velitele (`npcLeaderless`) jde domů po čekání jako každá (journeyTick),
+ * v nájezdu rozhoduje `npcRaidOrders`; skupina na cestě domů a napadená skupina se nepočítá.
  */
 export function npcStep(s: JourneyState, world: CampaignWorld): void {
   for (const p of s.parties) {
     if (!p.npcLead || p.phase !== 'out' || p.engaged !== undefined) continue;
     if ((s.raids ?? []).some((r) => r.parties.includes(p.id))) continue;
+    if (p.npcLeaderless) continue;
     if (!npcLeaderOf(s, p) || npcTurnReason(s, p, world, null) !== null) turnHome(s, p);
   }
 }

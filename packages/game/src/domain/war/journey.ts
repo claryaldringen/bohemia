@@ -46,7 +46,7 @@ import {
   journeyCarts,
 } from './journey-carts';
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
-import { npcCommands, npcStep } from './journey-npc';
+import { npcCommands, npcStep, npcSuccession } from './journey-npc';
 import { journeyTidings, tidingsHome } from './journey-tidings';
 import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, keepHerd, lootHome } from './journey-raid';
@@ -411,6 +411,8 @@ function journeyTick(
   if (journeyFinished(s)) return s;
   // svolaní: začátek služby na srazu, s jejím koncem domů (groups.md – 12k)
   serviceStep(s);
+  // padlého NPC velitele nahradí dědic, jinak skupina stojí bez velitele (groups.md)
+  npcSuccession(s, ctx.world);
   const wait = waitTicks(ctx.world.clock);
   for (const p of [...s.parties]) {
     // při práci s koňmi lhůta neběží – po ní začne znovu (`finishHorseWork`); při útoku na zvíře

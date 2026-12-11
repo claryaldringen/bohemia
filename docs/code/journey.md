@@ -2727,10 +2727,20 @@ s `npcLead`, Svolaní muži níž).
   skupiny velitele v boji nebo padlá či v boji prchající polovina lidí skupiny (`routed`), kořist
   jídla dosáhla nosnosti nájezdu (`arrived`), jídla zbývá jen na cestu domů (`supplies` –
   `foodDaysLeft` skupiny proti dnům chůze domů vzdušnou čarou, `walkDays` od hloučku velitele).
-- **Mimo nájezd** – `npcStep(s, world)` v taktu po čekání skupin: skupina bez živého velitele
-  (`npcLeaderOf` – padl, není v ní) jde domů (jako rozpad tažení bez velitele); jinak se obrátí ze
-  stejných důvodů bez boje. Skupina na cestě domů, v nájezdu a napadená skupina se nepočítá. V boji
-  skupin (útok na skupinu, obrana) bojuje každý sám jako u skupiny hráče.
+- **Padne-li velitel** (groups.md – Padne-li velitel; Martin 11. 12. 2026) – `npcSuccession(s, world)`
+  v `journeyTick` před čekáním skupin: skupina, jejíž velitel padl nebo z ní odešel (`npcLeaderOf`
+  null), hledá dědice – `successorOf` ve stavu domovské vsi velitele (`world.villageAt`, bez velitele
+  samotného). Je-li dědic živý člověk v jejích hloučcích, `npcLead` = dědic a skupina plní hráčovy
+  rozkazy jako dřív (platí i v nájezdu – `npcRaidLead` ho najde další takt). Jinak se nastaví
+  `JourneyParty.npcLeaderless` (volitelné – starší výpravy ho nemají): hloučky se zastaví (`goal`
+  null, mimo nájezd a boj) a `arrivedTick` = takt pádu, takže po `JOURNEY.waitDays` (3) bez rozkazu
+  jde skupina domů obyčejným čekáním; rozkazy hráče `npcLeaderlessRefusal` odmítne dřív než
+  `npcLedRefusal` (`select`: `npc-led`, text „Nemají velitele.“), bránit se smí jako každý. Ves bez
+  spočteného dne počká na další takt.
+- **Mimo nájezd** – `npcStep(s, world)` v taktu po čekání skupin: skupina se živým velitelem se obrátí
+  ze stejných důvodů jako tažení bez boje (půlka lidí, jídlo jen na cestu domů); skupina bez velitele
+  (`npcLeaderless`), na cestě domů, v nájezdu a napadená se nepočítá. V boji skupin (útok na skupinu,
+  obrana) bojuje každý sám jako u skupiny hráče.
 - **Po nájezdu** – vyhraje-li (i `plunder`), skupina stojí a čeká na rozkaz hráče jako každá
   (Rozhodnutí plánu 7); zlomená jde domů.
 - Testy: `war/__tests__/journey-npc.test.ts` (slabší ves napadne a vyhraje, velitel boje řízený

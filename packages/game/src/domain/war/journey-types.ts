@@ -396,6 +396,13 @@ export interface JourneyParty {
    */
   npcLead?: { personId: number };
   /**
+   * Velitel skupiny padl (nebo z ní odešel) a nemá dědice mezi jejími lidmi (groups.md – Padne-li
+   * velitel; `npcSuccession`): skupina stojí bez velitele, hráč jí rozkazy nedává a po
+   * `JOURNEY.waitDays` bez rozkazu (od pádu) jde domů. Chybí – velitel žije, nebo skupina nemá
+   * NPC velitele.
+   */
+  npcLeaderless?: true;
+  /**
    * Skupina je posel (groups.md, bod 27; plán 2026-12-06-groups – Úloha B15; `journey-messenger.ts`):
    * jeden člověk vsi běží k cílové vsi a nese zprávu – hráč ji neřídí. Chybí – není posel.
    */

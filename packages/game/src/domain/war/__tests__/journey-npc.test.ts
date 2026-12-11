@@ -7,7 +7,7 @@ import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { npcLedRefusal } from '../journey-npc';
 import type { JourneyCommand, JourneyIntent, JourneyState, VillageTarget } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
-import { msOfTick } from '../ticks';
+import { hoursPerTick, msOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
 import { flat, LAUNCH, SUMMER, world as clock } from './campaign-fixtures';
 
@@ -86,13 +86,16 @@ function worldOf(
   map: CampaignMap,
   state: VillageState,
   men: number,
+  lhota?: VillageState,
 ): CampaignWorld {
   const villages: Record<string, VillageState> = {
-    lhota: village(
-      Array.from({ length: men }, (_, i) => man(i + 1)),
-      undefined,
-      { lastDay: SUMMER },
-    ),
+    lhota:
+      lhota ??
+      village(
+        Array.from({ length: men }, (_, i) => man(i + 1)),
+        undefined,
+        { lastDay: SUMMER },
+      ),
     [target]: state,
   };
   return {
@@ -327,11 +330,79 @@ describe('Obrat NPC velitele mimo nájezd', () => {
     expect(player.state.parties[0]!.phase).toBe('out');
   });
 
-  it('padlý NPC velitel → jeho lidé jdou domů', () => {
+  it('padlý NPC velitel bez dědice ve skupině → skupina stojí a po 3 dnech jde domů', () => {
     const s = journey(3, { x: -580, z: 30 });
     s.members[0]!.status = 'fallen';
-    const r = run(s, [], w, LAUNCH + 2);
-    expect(r.state.parties.find((p) => p.npcLead)?.phase).toBe('returning');
+    const early = run(s, [], w, LAUNCH + 2);
+    const p = early.state.parties.find((x) => x.npcLead)!;
+    expect(p.phase).toBe('out');
+    expect(p.npcLeaderless).toBe(true);
+    const wait = Math.round((3 * 24) / hoursPerTick(clock));
+    const before = run(early.state, [], w, LAUNCH + wait - 2, () => true, 50);
+    expect(before.state.parties.find((x) => x.npcLead)?.phase).toBe('out');
+    const after = run(before.state, [], w, LAUNCH + wait + 10, () => true, 50);
+    expect(after.state.parties.find((x) => x.npcLead)?.phase).toBe('returning');
+  });
+
+  describe('dědic padlého velitele (groups.md – Padne-li velitel)', () => {
+    /** Lhota: Přemysl (1, rod), jeho syn (2, rod, hlavní manželka) a vesničan 3. */
+    const lhotaWithHeir = (): VillageState => {
+      const s = village(
+        [man(1), kin({ id: 2, age: 10, sex: 'male', father: 1 }, SUMMER), man(3)],
+        undefined,
+        { lastDay: SUMMER },
+      );
+      s.people[0]!.line = true;
+      s.people[1]!.line = true;
+      s.people[1]!.mainWifeSon = true;
+      s.people[1]!.bornDay = SUMMER - 20 * 365;
+      return s;
+    };
+    const w2 = worldOf('knezice', KNEZICE_MAP, knezice(), 3, lhotaWithHeir());
+
+    it('dědic ve skupině převezme velení a skupina plní rozkaz', () => {
+      const s = journey(3, { x: -580, z: 30 });
+      s.members[0]!.status = 'fallen';
+      const GO = { kind: 'go' as const, pos: { x: -300, z: 0 } };
+      const r = run(
+        s,
+        [command(LAUNCH + 3, 1, { kind: 'order', order: GO, people: [2, 3] })],
+        w2,
+        LAUNCH + 4,
+      );
+      const p = r.state.parties.find((x) => x.npcLead)!;
+      expect(p.npcLead).toEqual({ personId: 2 });
+      expect(p.npcLeaderless).toBeUndefined();
+      expect(p.phase).toBe('out');
+      expect(r.state.groups[0]!.goal?.pos).toEqual(GO.pos);
+    });
+
+    it('dědic není ve skupině (jiná skupina) → skupina stojí bez velitele a rozkaz se odmítne', () => {
+      const s = journey(3, { x: -580, z: 30 });
+      s.members[0]!.status = 'fallen';
+      s.groups.push({ ...structuredClone(s.groups[0]!), id: 50, party: 51 });
+      s.parties.push({ id: 51, phase: 'out', arrivedTick: s.tick });
+      s.members[1]!.group = 50;
+      const GO = { kind: 'go' as const, pos: { x: -300, z: 0 } };
+      const r = run(
+        s,
+        [command(LAUNCH + 3, 1, { kind: 'order', order: GO, people: [3] })],
+        w2,
+        LAUNCH + 4,
+      );
+      expect(r.state.parties.find((x) => x.npcLead)?.npcLeaderless).toBe(true);
+      expect(r.state.groups.find((g) => g.party !== 51)?.goal).toBeNull();
+    });
+
+    it('nájezd s padlým velitelem – velení převezme dědic', () => {
+      const w3 = worldOf('knezice', KNEZICE_MAP, knezice(), 5, lhotaWithHeir());
+      const s = journey(5, { x: -580, z: 30 });
+      const first = run(s, [ATTACK_KNEZICE], w3, END, (x) => !(x.state.raids ?? []).length);
+      expect(first.state.raids?.length).toBeGreaterThan(0);
+      first.state.members[0]!.status = 'fallen';
+      const r = run(first.state, [], w3, first.state.tick + 3);
+      expect(r.state.parties.find((x) => x.npcLead)?.npcLead).toEqual({ personId: 2 });
+    });
   });
 });
 

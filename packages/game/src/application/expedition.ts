@@ -72,7 +72,7 @@ import { nearestReachableForest } from '../domain/war/forest-doors';
 import { marchBridgesOf } from '../domain/war/march-grid';
 import { takeTravelCarts } from '../domain/war/journey-carts';
 import { takeTravelFood } from '../domain/war/journey-food';
-import { npcLedRefusal } from '../domain/war/journey-npc';
+import { npcLedRefusal, npcLeaderlessRefusal } from '../domain/war/journey-npc';
 import { recruitMember } from '../domain/war/journey-parties';
 import { mapGrid } from './map-sight';
 import { journeyCells, type CampaignRepository, type JourneyCells } from './campaigns';
@@ -667,6 +667,10 @@ async function select(
   };
   if (input.command.kind === 'strike' && !(journey?.hunt && quarryOut(journey.hunt))) {
     return { ok: false, reason: 'no-quarry' };
+  }
+  // skupina bez velitele (padl a nemá dědice) hráče neposlouchá (groups.md – Padne-li velitel)
+  if (journey && npcLeaderlessRefusal(journey, input.people)) {
+    return { ok: false, reason: 'npc-led', text: 'Nemají velitele.' };
   }
   const led = journey ? npcLedRefusal(journey, input.command.kind, input.people) : null;
   if (led !== null) {
