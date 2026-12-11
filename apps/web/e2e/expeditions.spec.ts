@@ -120,10 +120,12 @@ test('dva vesničané: Shift + klik, pravé tlačítko, výběr jede se skupinou
 
   // Domů: upozornění o návratu a oba zase pracují (`away` zmizí)
   await page.getByTestId('expedition-home').click();
-  // vůdce má od D58 jméno – „Přemysl se vrátil.“; bez vůdce „Výprava se vrátila.“
-  await expect(page.getByText(/^(Výprava|\p{Lu}\p{Ll}+) se vrátila?\.$/u)).toBeVisible({
-    timeout: 240_000,
-  });
+  // vůdce má od D58 jméno – „Přemysl se vrátil z cesty – 2 lidé.“; bez vůdce „Výprava se vrátila…“
+  await expect(page.getByText(/^(Výprava|\p{Lu}\p{Ll}+) se vrátila? z cesty/u).first()).toBeVisible(
+    {
+      timeout: 240_000,
+    },
+  );
   // výprava skončila: venku nejsou jezdci a v úložišti je hotová (`away` ve vsi zmizí s dalším
   // dopočtem vsi – ve zpomaleném světě e2e až za dlouho, proto se tu nečeká)
   await expect
@@ -423,7 +425,10 @@ test('vojvoda a syn: Osedlat, přes okraj na sousední mapu, Sesednout, Domů �
     .poll(
       async () => {
         await placeReturning(v.seat.settlementId, cellHome!, back);
-        return page.getByText('Bořivoj se vrátil.').isVisible();
+        return page
+          .getByText(/^Bořivoj se vrátil\b/)
+          .first()
+          .isVisible();
       },
       { timeout: 300_000, intervals: [1000] },
     )

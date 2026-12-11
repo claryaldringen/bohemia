@@ -366,7 +366,10 @@ test('scéna jde za vojvodou na cizí mapu: mlha, objevené stavby, rozkazy a n�
     .poll(
       async () => {
         await placeReturning(A.seat.settlementId, home, back);
-        return a.getByText('Bořivoj se vrátil.').isVisible();
+        return a
+          .getByText(/^Bořivoj se vrátil\b/)
+          .first()
+          .isVisible();
       },
       { timeout: 300_000, intervals: [1000] },
     )

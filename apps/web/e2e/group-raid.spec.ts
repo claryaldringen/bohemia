@@ -280,7 +280,11 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
     .poll(
       async () => {
         await placeReturning(A.seat.settlementId, cellA, back);
-        return a.getByText('Bořivoj se vrátil.').isVisible();
+        // upozornění říká, odkud se vrátil a s čím (journey.md – Stav a krok, `journey-returned`)
+        return a
+          .getByText(/^Bořivoj se vrátil z nájezdu na /)
+          .first()
+          .isVisible();
       },
       { timeout: 300_000, intervals: [1000] },
     )

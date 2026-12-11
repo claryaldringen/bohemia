@@ -319,7 +319,11 @@ test('Přepadení karavany kupců: Útok ve scéně, boj, kořist domů, karavan
     .poll(
       async () => {
         await placeReturning(A.seat.settlementId, cellA, back);
-        return a.getByText('Bořivoj se vrátil.').isVisible();
+        // upozornění říká, odkud se vrátil (Martin 11. 12. 2026: „upozornění … neříkají vůbec nic“)
+        return a
+          .getByText(/^Bořivoj se vrátil z přepadení karavany/)
+          .first()
+          .isVisible();
       },
       { timeout: 300_000, intervals: [1000] },
     )
