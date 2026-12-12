@@ -146,7 +146,7 @@ describe('opustit, zbourat a vrátit stavbu', () => {
     });
   });
 
-  it('dvorec opustit ani zbourat nejde', async () => {
+  it('dvorec opustit, rozebrat ani zapálit nejde', async () => {
     const { villages, villageId, manor } = await village();
     const input = {
       villageId,
@@ -155,12 +155,16 @@ describe('opustit, zbourat a vrátit stavbu', () => {
       structure: 'dwelling' as const,
       id: manor,
     };
-    // obydlí se neopouští vůbec – dvorec tím spíš (Martin 12. 12. 2026)
+    // dvorec hlásí, že je sídlo vojvody (obydlí se neopouští vůbec – Martin 12. 12. 2026)
     expect(await abandonVillageStructure({ villages }, input)).toEqual({
       ok: false,
-      reason: DWELLING_NOT_ABANDONED,
+      reason: MANOR_STAYS,
     });
     expect(await demolishVillageStructure({ villages }, input)).toEqual({
+      ok: false,
+      reason: MANOR_STAYS,
+    });
+    expect(await burnVillageStructure({ villages }, input)).toEqual({
       ok: false,
       reason: MANOR_STAYS,
     });

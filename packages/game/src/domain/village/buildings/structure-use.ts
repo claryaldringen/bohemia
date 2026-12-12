@@ -50,7 +50,7 @@ export interface UsableRef {
 
 export const STRUCTURE_MISSING = 'Taková stavba ve vsi není.';
 export const STRUCTURE_UNFINISHED = 'Rozestavěnou stavbu jde jen zrušit.';
-export const MANOR_STAYS = 'Dvorec je sídlo vojvody – opustit ani zbourat nejde.';
+export const MANOR_STAYS = 'Dvorec je sídlo vojvody – opustit, rozebrat ani zapálit nejde.';
 export const DWELLING_NOT_ABANDONED = 'Obydlí se neopouští – rozebrat či zapálit ho jde.';
 export const STRUCTURE_BUSY = 'Na stavbě se staví – nejdřív stavbu dokonči nebo zruš.';
 export const ALREADY_DISUSED = 'Stavba už je opuštěná.';
