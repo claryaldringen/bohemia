@@ -9,6 +9,7 @@ import {
   PLAYER_SUCCESSION,
 } from '../domain/village';
 import type { VillageState } from '../domain/village';
+import { ensureLordHistory } from './family-tree';
 import type { HouseRepository, PersonRef } from './houses';
 import { followLineMoves } from './player-lord';
 import type { NoticeRepository } from './notices';
@@ -22,7 +23,10 @@ import type { VillageRecord, VillageRepository } from './villages';
 // losu a den, do kterého má hráč na volbu směru (`deadlineDay`).
 
 export interface PlayerSuccessionDeps {
-  houses: Pick<HouseRepository, 'activeOf' | 'commitSuccession' | 'setLord' | 'setSenior'>;
+  houses: Pick<
+    HouseRepository,
+    'activeOf' | 'commitSuccession' | 'setLord' | 'setSenior' | 'lordHistory' | 'fillLordHistory'
+  >;
   settlements: SettlementRepository;
   villages: VillageRepository;
   notices: NoticeRepository;
@@ -54,7 +58,9 @@ export type PlayerSuccessionOutcome =
  * zapíšou jedno. Kredit se spotřebuje teprve po úspěšném zápisu, takže nejvýš jednou a jen
  * vítězným voláním; jediná cesta, jak kredit propadne bez nástupnictví, neexistuje (zápis je před
  * ním), naopak přerušení mezi zápisem a spotřebou hráči kredit ponechá. Upozornění se posílá taky
- * jen po úspěšném zápisu. Volající drží zámek hráče.
+ * jen po úspěšném zápisu. Historie hlav (family-tree.md): rod, který ji nemá, ji před zápisem
+ * dostane převodem (`ensureLordHistory`), `commitSuccession` pak uzavře vládu zemřelého jeho jménem
+ * a otevře vládu nové hlavy. Volající drží zámek hráče.
  */
 export async function resolvePlayerSuccession(
   deps: PlayerSuccessionDeps,
@@ -101,6 +107,8 @@ export async function resolvePlayerSuccession(
 
   const deadlineDay =
     chosen.kind === 'younger-son' ? deathDay + PLAYER_SUCCESSION.departDays : null;
+  // rod bez historie hlav ji napřed dostane převodem – nástupnictví pak uzavře vládu zemřelého
+  await ensureLordHistory(deps, house, new Map([[home.id, home.state]]));
   const written = await deps.houses.commitSuccession(house.id, {
     deathDay,
     lord: chosen.ref,

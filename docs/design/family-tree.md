@@ -79,14 +79,20 @@ vazalství a spory otevřou Vazalové.
   z losu, senior nebo vojvoda jiné vsi rodu ([seniorát](seniorate.md)). Rok vlády počíná dnem
   smrti předchozí hlavy a končí dnem její vlastní smrti (návrh Clauda). Hlava, která se jen
   přestěhovala do jiné vsi rodu, vládne dál – kmen se nemění.
+- **Kmen je osou stromu** (Martin 12. 12. 2026 schválil náčrt „Děd (531–558) ├ Otec (558–590)
+  │ └ Vratislav (dnes)“): hlavy rodu stojí ve stromu na svém místě pod svým otcem a nesou roky
+  vlády. Hlava je ve stromu vždy, i když po ní nezůstal nikdo živý (bezdětný strýc, který vládl);
+  hlava, o které vsi rodu nic nevědí (ves, kde vládla, už rodu nepatří), stojí v samostatné řadě
+  nad stromem (návrh Clauda).
 
 ### Žijící členové rodu
 
 - **Všichni žijící členové rodu, každý na svém místě pod svým otcem** (Martin): synové a dcery
   mužů rodu po meči – dnešní hlava, její děti a vnuci, sourozenci, strýcové a tety, bratranci
-  a sestřenice, synovci… U každého **portrét podle věku a pohlaví a věk**; jméno a vztah
-  k dnešní hlavě („syn“, „sestra“, „bratranec“) v popisku. **Ves, kde žije, strom neukazuje**
-  (Martin: „sídla můžeš vynechat“).
+  a sestřenice, synovci… U každého **portrét podle věku a pohlaví a věk**; v popisku jméno,
+  u hlav roky vlády. Vztah k dnešní hlavě („syn“, „bratranec“) se nepočítá ani neukazuje – Martin
+  o něj nežádal (návrh Clauda). **Ves, kde žije, strom neukazuje** (Martin: „sídla můžeš
+  vynechat“).
 - **Zemřelí, kteří nevládli, ve stromu nejsou – kromě spojek** (Martin): zemřelý, přes kterého vede
   cesta k někomu živému (strýc bratrance), je ve stromu jako **zašedlé jméno**. Jméno spojky hra
   zná jen u pojmenovaných mužů rodu, které si pamatuje (zemřelí muži rodu se ořezávají, kronika
@@ -99,10 +105,9 @@ vazalství a spory otevřou Vazalové.
   manželky otce); ve stromu stojí pod společným otcem. **Dítě** = otcem je muž rodu. (Návrh
   Clauda podle [příbuzenství](kinship.md).)
 - Senior rodu je ve stromu – stolec seniora je u něj.
-- Klik na portrét přepne pohled na ves, kde člověk žije (jako dnes klik na muže rodu – návrh
-  Clauda; ves se jen neukazuje).
-- Hlava rodu, která je právě na cestě do jiné vsi rodu (dosazení vojvody), je v kmeni; ve stromu
-  se ukáže, až dorazí.
+- Klik na portrét nikam nepřepíná (Martin: „sídla můžeš vynechat“ – návrh Clauda).
+- Hlava rodu, která je právě na cestě do jiné vsi rodu (dosazení vojvody), by ve stromu vypadala
+  jako zemřelá – rodokmen se ukáže, až dorazí (návrh Clauda).
 
 ### Příbuzní v jiné vsi rodu (návrh Clauda)
 
@@ -131,12 +136,15 @@ spouští 1. 1. 2027, takže se to týká jen vývojových světů.
 
 - Ves si pamatuje jen své vojvody; hlava rodu se ale může odstěhovat a po losu nastupuje
   i mladší syn, který vojvodou není. Proto si **rod** nově vede vlastní záznam hlav: jméno, den,
-  kdy začal vládnout, a den smrti. Zapíše se při každém nástupnictví hráče, v témž okamžiku jako
+  kdy začal vládnout, a den smrti – a **kdo to byl** (ves a člověk v ní v den nástupu; podle toho
+  ho strom najde i po stěhování). Zapíše se při každém nástupnictví hráče, v témž okamžiku jako
   nástupnictví samo (nikdy dvakrát).
 - **Rody, které hrají už dnes**, dostanou historii jednou, když se rodokmen poprvé otevře nebo
   když poprvé zemře hlava rodu: zemřelí vojvodové vsi, kde žije dnešní hlava; je-li ta ves vsí
   syna, i zemřelí vojvodové mateřské vsi do jejího založení. Co se zjistit nedá (hlava se
   odstěhovala po losu, vsi s jinou větví rodu), se vynechá – kmen začne později.
+- Rodokmen se skládá ze **všech vsí rodu**, ale jen když hráč otevře záložku Rod (ne při každé
+  události) – jinak by chyběly dcery zemřelých mužů rodu ve vsi, kde muž rodu nežije (návrh Clauda).
 
 ## Vazalové – strom vazalů
 
@@ -163,11 +171,11 @@ spouští 1. 1. 2027, takže se to týká jen vývojových světů.
 
 ## Rozhraní (jako v 0 A.D.)
 
-- Bez popisků a průvodce: portréty, ikony a čísla; slova (jména, vztahy, roky v textu, důvody)
-  jen v popiscích (`Tooltip`).
-- **Rod:** kmen jako svislá řada malých portrétů hlav rodu s roky, spojená čarou; vedle strom
-  žijících členů rodu po otcích – portrét a věk, manželky vedle muže, spojky zašedlé, bez vsí.
-  Dnešní hlava s praporcem, senior se stolcem.
+- Bez popisků a průvodce: portréty, ikony a čísla; slova (jména, roky v textu, důvody) jen
+  v popiscích (`Tooltip`).
+- **Rod:** strom rodu po otcích, jehož osou je kmen – hlavy rodu s roky vlády; žijící portrét
+  a věk, manželky vedle muže, spojky zašedlé, bez vsí. Hlavy, které strom nezná, v řadě nad
+  stromem. Dnešní hlava s praporcem, senior se stolcem.
 - **Vazalové:** řádek Páni (praporec) – páni a jejich páni odsazení podle patra; řádek Vazalové
   (štít) – vazalové a jejich vazalové odsazení podle patra, jako dnes. Rod bez pána má v řádku
   Páni dnešní praporec „Nezávislý“.
@@ -193,3 +201,7 @@ spouští 1. 1. 2027, takže se to týká jen vývojových světů.
 | Rod pod dvěma rody stromu: pod každým, rozvinout jednou; kruh se zastaví                          | návrh Clauda          |
 | Akce nad rody ve stromu jako dnes v řádku Hráči                                                   | návrh Clauda          |
 | Dcera provdaná do cizí vsi ve stromu není (hra nezná její věk ani zda žije)                       | návrh Clauda          |
+| Kmen je osou stromu – hlavy ve stromu s roky vlády                                                | Martin (12. 12. 2026) |
+| Hlava ve stromu vždy (i bez živých potomků); neznámá v řadě nad stromem; historie nese osobu      | návrh Clauda          |
+| Rodokmen ze všech vsí rodu, jen při otevření záložky Rod                                          | návrh Clauda          |
+| Klik na portrét nikam nepřepíná; vztah k dnešní hlavě se neukazuje                                | návrh Clauda          |

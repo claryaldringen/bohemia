@@ -117,6 +117,23 @@ describe('resolvePlayerSuccession', () => {
     expect(w.deps.notices.notices).toHaveLength(1);
   });
 
+  it('rod bez historie hlav ji napřed dostane převodem, nástupnictví pak uzavře vládu zemřelého', async () => {
+    const state = afterDeath([SONS[0]!, SONS[1]!]);
+    state.dynasty!.lords[0]!.fromDay = DAY - 3000;
+    const w = await world([state]);
+    await resolve(w);
+    await resolve(w);
+    expect(await w.deps.houses.lordHistory(w.house.id)).toEqual([
+      {
+        fromDay: DAY - 3000,
+        toDay: DAY,
+        name: 'Bořivoj',
+        lord: { villageId: w.ids[0], personId: 10 },
+      },
+      { fromDay: DAY, toDay: null, name: null, lord: { villageId: w.ids[0], personId: 20 } },
+    ]);
+  });
+
   it('los bez kreditu: nástupce, nebo mladší syn s termínem odchodu; hráč se přepne', async () => {
     const kinds = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {

@@ -1,5 +1,5 @@
 import { isLineMan } from './dynasty';
-import type { FoundedFrom, LordRecord, Person, VillageState } from '../types';
+import type { FoundedFrom, LordRecord, Person, PersonRef, VillageState } from '../types';
 
 // Rodokmen (family-tree.md – Rod – rodokmen; plán 2026-12-12-family-tree, Rozhodnutí plánu 4
 // a 8): strom rodu po otcích napříč vsemi rodu – žijící členové, zemřelí jen jako spojky – a historie
@@ -32,13 +32,31 @@ export interface FamilyTreeNode {
   name: string | null;
   /** Manželky žijícího muže rodu – hlavní první, ostatní od nejstarší. */
   wives: FamilyRelative[];
+  /** Vláda tohoto člověka – index hlavy v `heads` (`familyTreeOf`); null – rodu nevládl. */
+  reign: number | null;
 }
 
-/** Jedna vláda hlavy rodu: den začátku a konce (null – vládne) a jméno (null – bez jména). */
+/**
+ * Jedna vláda hlavy rodu: den začátku a konce (null – vládne), jméno (null – bez jména) a kdo
+ * vládl – ves a číslo osoby v den nástupu (totožnost napříč vsemi dá `canonicalRef`).
+ */
 export interface LordHistoryEntry {
   fromDay: number;
   toDay: number | null;
   name: string | null;
+  lord: PersonRef;
+}
+
+/** Hlava rodu z historie pro strom: kdo vládl a jméno z historie (null – bez jména). */
+export interface FamilyHead {
+  lord: PersonRef;
+  name: string | null;
+}
+
+/** Ves hlavy pro převod historie (`lordHistoryFromStates`). */
+export interface FamilyHeadVillage {
+  villageId: string;
+  state: Pick<VillageState, 'foundedDay' | 'dynasty' | 'foundedFrom'>;
 }
 
 /**
@@ -130,10 +148,15 @@ function olderFirst(a: TreeNode, b: TreeNode): number {
  * podle mateřské vsi (`links`), předků vsí (`ancestors`) a přesunů mužů rodu – přesunutý muž je
  * jeden uzel. Muži rodu jsou i otcové mužů rodu a zemřelí synové mužů rodu, kteří jsou otci.
  * Výstup do hloubky, kořeny a děti od nejstaršího.
+ *
+ * Kmen je osa stromu (family-tree.md – Kmen): hlavy rodu z historie (`heads`) jsou muži rodu a strom
+ * je ukáže vždy – i bez žijících potomků – s indexem vlády (`reign`); zemřelá hlava bez jména dostane
+ * jméno z historie. Hlava, o které stav vsí nic neví (osoba mimo načtené vsi), ve stromu není.
  */
 export function familyTreeOf(
   villages: readonly FamilyVillage[],
   links: FamilyLinks,
+  heads: readonly FamilyHead[] = [],
 ): FamilyTreeNode[] {
   // přesunutý muž: klíč ve vsi, odkud přišel → klíč tam, kam přišel
   const alias = new Map<string, string>();
@@ -210,6 +233,16 @@ export function familyTreeOf(
       if (r.name !== undefined) n.name ??= r.name;
     }
   }
+  // hlavy rodu z historie, které strom zná (první vláda osoby platí)
+  const reignOf = new Map<string, number>();
+  heads.forEach((h, i) => {
+    const key = keyIn(h.lord.villageId, h.lord.personId);
+    const n = nodes.get(key);
+    if (n === undefined || reignOf.has(key)) return;
+    reignOf.set(key, i);
+    n.line = true;
+    n.name ??= h.name;
+  });
   // muži rodu: nahoru po otcích, pak dolů zemřelí synové mužů rodu, kteří jsou otci
   const line = new Set<string>();
   for (const n of nodes.values()) {
@@ -231,10 +264,10 @@ export function familyTreeOf(
   }
   const isMember = (n: TreeNode): boolean =>
     n.living !== null && (isLineMan(n.living.person) || (n.father !== null && line.has(n.father)));
-  // členové a spojky nad nimi
+  // členové, hlavy a spojky nad nimi
   const shown = new Set<string>();
   for (const n of nodes.values()) {
-    if (!isMember(n)) continue;
+    if (!isMember(n) && !reignOf.has(n.key)) continue;
     let k: string | null = n.key;
     while (k !== null && !shown.has(k)) {
       shown.add(k);
@@ -259,6 +292,7 @@ export function familyTreeOf(
       living: n.living,
       name: n.living ? null : n.name,
       wives: wivesOf(n, villages, members, links),
+      reign: reignOf.get(n.key) ?? null,
     });
     for (const child of (children.get(n.key) ?? []).sort(olderFirst)) {
       visit(child, depth + 1, index);
@@ -301,41 +335,62 @@ function endedBy(lords: readonly LordRecord[], untilDay: number): LordRecord[] {
  * pro rod, který ji ještě nemá: zemřelí vojvodové mateřské vsi (`motherVillage`) do založení vsi
  * hlavy, zemřelí vojvodové vsi hlavy (`headVillage`) do začátku vlády dnešní hlavy a otevřený řádek
  * dnešní hlavy (`head` – číslo ve vsi hlavy; jméno se čte živě, proto null) od `successionDay`, jinak
- * od jejího záznamu vojvody, jinak od založení vsi. Vojvoda mateřské vsi, který se do vsi hlavy jen
- * přestěhoval (osadník – stejné id menší než `foundedFrom.firstId`), vládne dál jedním řádkem od
- * začátku vlády v mateřské vsi (family-tree.md – Kmen: hlava, která se jen přestěhovala, vládne
- * dál). Řádky se stejným dnem začátku se nezdvojí – platí pozdější (dnešní hlava zůstane vždy).
+ * od jejího záznamu vojvody (i uzavřeného – hlava právě zemřela a nástupnictví ji teprve uzavře),
+ * jinak od založení vsi. Vojvoda mateřské vsi, který se do vsi hlavy jen přestěhoval (osadník –
+ * stejné id menší než `foundedFrom.firstId`), vládne dál jedním řádkem od začátku vlády v mateřské
+ * vsi (family-tree.md – Kmen: hlava, která se jen přestěhovala, vládne dál). Každý řádek nese osobu
+ * – ves, kde vláda začala, a číslo v ní. Řádky se stejným dnem začátku se nezdvojí – platí pozdější
+ * (dnešní hlava zůstane vždy).
  */
 export function lordHistoryFromStates(input: {
-  headVillage: Pick<VillageState, 'foundedDay' | 'dynasty' | 'foundedFrom'>;
-  motherVillage: Pick<VillageState, 'dynasty'> | null;
+  headVillage: FamilyHeadVillage;
+  motherVillage: { villageId: string; state: Pick<VillageState, 'dynasty'> } | null;
   head: number;
   successionDay: number | null;
 }): LordHistoryEntry[] {
   const { headVillage, motherVillage, head, successionDay } = input;
-  const link = headVillage.foundedFrom;
-  const motherLords = endedBy(motherVillage?.dynasty?.lords ?? [], headVillage.foundedDay);
+  const v = headVillage.state;
+  const link = v.foundedFrom;
+  const motherLords = endedBy(motherVillage?.state.dynasty?.lords ?? [], v.foundedDay);
   // záznam téhož muže v mateřské vsi – jen osadník (id z číslování mateřské vsi)
   const before = (r: LordRecord): LordRecord | undefined =>
     link !== undefined && r.id < link.firstId
       ? motherLords.filter((m) => m.id === r.id).at(-1)
       : undefined;
-  const lords = headVillage.dynasty?.lords ?? [];
-  const own = lords.find((r) => r.id === head && r.toDay === undefined);
-  const start =
-    successionDay ?? (own === undefined ? headVillage.foundedDay : (before(own) ?? own).fromDay);
+  const motherRef = (id: number): PersonRef => ({
+    villageId: motherVillage?.villageId ?? headVillage.villageId,
+    personId: id,
+  });
+  const refOf = (r: LordRecord): PersonRef =>
+    before(r) === undefined
+      ? { villageId: headVillage.villageId, personId: r.id }
+      : motherRef(r.id);
+  const lords = v.dynasty?.lords ?? [];
+  const own = lords.filter((r) => r.id === head).at(-1);
+  const start = successionDay ?? (own === undefined ? v.foundedDay : (before(own) ?? own).fromDay);
   const ownLords = endedBy(lords, start);
   const moved = new Set([...ownLords, ...(own ? [own] : [])].map(before));
   const rows: LordHistoryEntry[] = [
     ...motherLords
       .filter((m) => !moved.has(m))
-      .map((m) => ({ fromDay: m.fromDay, toDay: m.toDay ?? null, name: m.name ?? null })),
+      .map((m) => ({
+        fromDay: m.fromDay,
+        toDay: m.toDay ?? null,
+        name: m.name ?? null,
+        lord: motherRef(m.id),
+      })),
     ...ownLords.map((r) => ({
       fromDay: (before(r) ?? r).fromDay,
       toDay: r.toDay ?? null,
       name: r.name ?? null,
+      lord: refOf(r),
     })),
-    { fromDay: start, toDay: null, name: null },
+    {
+      fromDay: start,
+      toDay: null,
+      name: null,
+      lord: own === undefined ? { villageId: headVillage.villageId, personId: head } : refOf(own),
+    },
   ];
   return rows.filter((r, i) => !rows.slice(i + 1).some((later) => later.fromDay === r.fromDay));
 }

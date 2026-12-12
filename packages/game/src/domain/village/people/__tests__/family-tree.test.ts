@@ -4,11 +4,12 @@ import {
   familyTreeOf,
   lordHistoryFromStates,
   personKeys,
+  type FamilyHeadVillage,
   type FamilyLinks,
   type FamilyTreeNode,
   type FamilyVillage,
 } from '../family-tree';
-import type { LineMove, LordRecord, Person, VillageState } from '../../types';
+import type { FoundedFrom, LineMove, LordRecord, Person, PersonRef } from '../../types';
 import { DAY, kin, type KinSpec } from '../../__tests__/kin-fixtures';
 
 // Rodokmen (family-tree.md – Rod – rodokmen; plán 2026-12-12-family-tree – Úloha 3): strom rodu
@@ -23,6 +24,13 @@ function fv(villageId: string, people: KinSpec[], lineMoves?: LineMove[]): Famil
 }
 
 const NO_LINKS: FamilyLinks = new Map();
+
+/** Odkaz na osobu ve vsi. */
+const ref = (villageId: string, personId: number): PersonRef => ({ villageId, personId });
+
+/** Značka vlády uzlu (index hlavy v historii). */
+const reignMark = (n: FamilyTreeNode | undefined): string =>
+  n?.reign === null || n === undefined ? '' : ` ⟨${n.reign}⟩`;
 
 describe('canonicalRef a personKeys', () => {
   it('id menší než firstId vsi syna patří mateřské vsi (i přes víc pater), větší vsi samé', () => {
@@ -203,6 +211,55 @@ describe('familyTreeOf – strom rodu po otcích (změna rozsahu, Martin 12. 12.
     ]);
   });
 
+  it('hlavy z historie nesou vládu – i bezdětná, jméno spojky z historie; neznámá osoba ne', () => {
+    const heads = [
+      { lord: ref('V', 2), name: 'Děd' },
+      { lord: ref('V', 9), name: null },
+      { lord: ref('V', 8), name: 'Spytihněv' },
+      { lord: ref('V', 10), name: null },
+      { lord: ref('Z', 4), name: 'Cizí' },
+    ];
+    const nodes = familyTreeOf([clan()], NO_LINKS, heads);
+    expect(shape(nodes).map((row, i) => row + reignMark(nodes[i]))).toEqual([
+      '†Děd ⟨0⟩',
+      '  †?',
+      '    V:13',
+      '    V:10 +V:20 +V:21 ⟨3⟩',
+      '      V:30 +V:35',
+      '        V:40',
+      '      V:31',
+      '    V:12',
+      '      V:46',
+      '  †Strýc',
+      '    V:44',
+      '  †Spytihněv ⟨2⟩',
+      '    V:45',
+      '  †Bezdětný ⟨1⟩',
+      '  V:14',
+    ]);
+  });
+
+  it('hlava, která se přestěhovala jinam (dosazený muž), nese vládu ve vsi, kde žije', () => {
+    const v: FamilyVillage = {
+      villageId: 'V',
+      state: { people: [line({ id: 10, age: 40, sex: 'male' })] },
+    };
+    const y: FamilyVillage = {
+      villageId: 'Y',
+      state: {
+        people: [line({ id: 500, age: 30, sex: 'male' })],
+        lineMoves: [
+          { fromVillageId: 'V', fromPersonId: 12, personId: 500, day: DAY - 50, fatherId: 10 },
+        ],
+      },
+    };
+    const nodes = familyTreeOf([v, y], NO_LINKS, [{ lord: ref('V', 12), name: null }]);
+    expect(nodes.map((n) => [n.living?.villageId, n.living?.person.id, n.reign])).toEqual([
+      ['V', 10, null],
+      ['Y', 500, 0],
+    ]);
+  });
+
   it('bez mužů rodu prázdný strom', () => {
     const village: FamilyVillage = {
       villageId: 'V',
@@ -214,15 +271,24 @@ describe('familyTreeOf – strom rodu po otcích (změna rozsahu, Martin 12. 12.
 
 /** Ves s vojvody a dnem založení. */
 function lordsVillage(
+  villageId: string,
   foundedDay: number,
   lords: LordRecord[],
-): Pick<VillageState, 'foundedDay' | 'dynasty'> {
-  return { foundedDay, dynasty: { lordId: null, lords } };
+  foundedFrom?: FoundedFrom,
+): FamilyHeadVillage {
+  return {
+    villageId,
+    state: {
+      foundedDay,
+      dynasty: { lordId: null, lords },
+      ...(foundedFrom ? { foundedFrom } : {}),
+    },
+  };
 }
 
 describe('lordHistoryFromStates – historie hlav rodu ze vsí', () => {
-  it('jedna ves: zemřelí vojvodové a otevřený řádek dnešní hlavy bez jména', () => {
-    const v = lordsVillage(100, [
+  it('jedna ves: zemřelí vojvodové a otevřený řádek dnešní hlavy bez jména, každý s osobou', () => {
+    const v = lordsVillage('V', 100, [
       { id: 1, name: 'Zakladatel', fromDay: 100, toDay: 900 },
       { id: 5, name: 'Bořivoj', fromDay: 900, toDay: 1800 },
       { id: 9, name: 'Vratislav', fromDay: 1800 },
@@ -230,20 +296,20 @@ describe('lordHistoryFromStates – historie hlav rodu ze vsí', () => {
     expect(
       lordHistoryFromStates({ headVillage: v, motherVillage: null, head: 9, successionDay: null }),
     ).toEqual([
-      { fromDay: 100, toDay: 900, name: 'Zakladatel' },
-      { fromDay: 900, toDay: 1800, name: 'Bořivoj' },
-      { fromDay: 1800, toDay: null, name: null },
+      { fromDay: 100, toDay: 900, name: 'Zakladatel', lord: ref('V', 1) },
+      { fromDay: 900, toDay: 1800, name: 'Bořivoj', lord: ref('V', 5) },
+      { fromDay: 1800, toDay: null, name: null, lord: ref('V', 9) },
     ]);
   });
 
   it('ves syna: vojvodové matky do založení, pak vlastní', () => {
-    const mother = lordsVillage(100, [
+    const mother = lordsVillage('M', 100, [
       { id: 1, name: 'Zakladatel', fromDay: 100, toDay: 900 },
       // vládl matce i po založení vsi syna – do kmene vsi syna nepatří
       { id: 5, name: 'Bořivoj', fromDay: 900, toDay: 1800 },
       { id: 7, fromDay: 1800 },
     ]);
-    const v = lordsVillage(1200, [
+    const v = lordsVillage('V', 1200, [
       { id: 30, name: 'Spytihněv', fromDay: 1200, toDay: 2000 },
       { id: 60, fromDay: 2000 },
     ]);
@@ -255,42 +321,59 @@ describe('lordHistoryFromStates – historie hlav rodu ze vsí', () => {
         successionDay: 2000,
       }),
     ).toEqual([
-      { fromDay: 100, toDay: 900, name: 'Zakladatel' },
-      { fromDay: 1200, toDay: 2000, name: 'Spytihněv' },
-      { fromDay: 2000, toDay: null, name: null },
+      { fromDay: 100, toDay: 900, name: 'Zakladatel', lord: ref('M', 1) },
+      { fromDay: 1200, toDay: 2000, name: 'Spytihněv', lord: ref('V', 30) },
+      { fromDay: 2000, toDay: null, name: null, lord: ref('V', 60) },
     ]);
   });
 
   it('mladší syn po losu (vojvodou je bratr): otevřený řádek od dne nástupnictví', () => {
-    const v = lordsVillage(100, [
+    const v = lordsVillage('V', 100, [
       { id: 1, fromDay: 100, toDay: 900 },
       { id: 11, name: 'Bratr', fromDay: 900 },
     ]);
     expect(
       lordHistoryFromStates({ headVillage: v, motherVillage: null, head: 12, successionDay: 900 }),
     ).toEqual([
-      { fromDay: 100, toDay: 900, name: null },
-      { fromDay: 900, toDay: null, name: null },
+      { fromDay: 100, toDay: 900, name: null, lord: ref('V', 1) },
+      { fromDay: 900, toDay: null, name: null, lord: ref('V', 12) },
     ]);
     // bez dne nástupnictví i bez vlastního záznamu – od založení vsi
     expect(
       lordHistoryFromStates({ headVillage: v, motherVillage: null, head: 12, successionDay: null }),
-    ).toEqual([{ fromDay: 100, toDay: null, name: null }]);
+    ).toEqual([{ fromDay: 100, toDay: null, name: null, lord: ref('V', 12) }]);
+  });
+
+  it('hlava právě zemřela (nástupnictví čeká): její vláda zůstane otevřená od jejího záznamu', () => {
+    const v = lordsVillage('V', 100, [
+      { id: 1, name: 'Zakladatel', fromDay: 100, toDay: 900 },
+      { id: 5, name: 'Bořivoj', fromDay: 900, toDay: 1800 },
+      // ves si už dosadila vlastního vojvodu – hráčovo nástupnictví ještě neproběhlo
+      { id: 9, fromDay: 1800 },
+    ]);
+    expect(
+      lordHistoryFromStates({ headVillage: v, motherVillage: null, head: 5, successionDay: null }),
+    ).toEqual([
+      { fromDay: 100, toDay: 900, name: 'Zakladatel', lord: ref('V', 1) },
+      { fromDay: 900, toDay: null, name: null, lord: ref('V', 5) },
+    ]);
   });
 
   it('hlava, která se jen přestěhovala (vojvoda odešel s osadníky), vládne dál jedním řádkem', () => {
-    const mother = lordsVillage(100, [
+    const mother = lordsVillage('M', 100, [
       { id: 1, name: 'Zakladatel', fromDay: 100, toDay: 900 },
       // Bořivoj odešel s osadníky zakládat V – záznam matky uzavřel odchod
       { id: 5, name: 'Bořivoj', fromDay: 900, toDay: 1200 },
     ]);
-    const v = {
-      ...lordsVillage(1200, [
+    const v = lordsVillage(
+      'V',
+      1200,
+      [
         { id: 5, name: 'Bořivoj', fromDay: 1200, toDay: 1800 },
         { id: 41, fromDay: 1800 },
-      ]),
-      foundedFrom: { villageId: 'M', firstId: 40 },
-    };
+      ],
+      { villageId: 'M', firstId: 40 },
+    );
     expect(
       lordHistoryFromStates({
         headVillage: v,
@@ -299,48 +382,48 @@ describe('lordHistoryFromStates – historie hlav rodu ze vsí', () => {
         successionDay: 1800,
       }),
     ).toEqual([
-      { fromDay: 100, toDay: 900, name: 'Zakladatel' },
-      { fromDay: 900, toDay: 1800, name: 'Bořivoj' },
-      { fromDay: 1800, toDay: null, name: null },
+      { fromDay: 100, toDay: 900, name: 'Zakladatel', lord: ref('M', 1) },
+      { fromDay: 900, toDay: 1800, name: 'Bořivoj', lord: ref('M', 5) },
+      { fromDay: 1800, toDay: null, name: null, lord: ref('V', 41) },
     ]);
     // zakladatel rodu sám odešel s celou vsí – v kmeni jednou, od začátku vlády v matce
-    const founder = {
-      ...lordsVillage(1200, [{ id: 1, fromDay: 1200 }]),
-      foundedFrom: { villageId: 'M', firstId: 40 },
-    };
+    const founder = lordsVillage('V', 1200, [{ id: 1, fromDay: 1200 }], {
+      villageId: 'M',
+      firstId: 40,
+    });
     expect(
       lordHistoryFromStates({
         headVillage: founder,
-        motherVillage: lordsVillage(100, [{ id: 1, fromDay: 100, toDay: 1200 }]),
+        motherVillage: lordsVillage('M', 100, [{ id: 1, fromDay: 100, toDay: 1200 }]),
         head: 1,
         successionDay: null,
       }),
-    ).toEqual([{ fromDay: 100, toDay: null, name: null }]);
+    ).toEqual([{ fromDay: 100, toDay: null, name: null, lord: ref('M', 1) }]);
     // bez foundedFrom (ves syna ze schránky správce) se záznamy neslučují
     expect(
       lordHistoryFromStates({
-        headVillage: lordsVillage(1200, [{ id: 1, fromDay: 1200 }]),
-        motherVillage: lordsVillage(100, [{ id: 1, fromDay: 100, toDay: 1200 }]),
+        headVillage: lordsVillage('V', 1200, [{ id: 1, fromDay: 1200 }]),
+        motherVillage: lordsVillage('M', 100, [{ id: 1, fromDay: 100, toDay: 1200 }]),
         head: 1,
         successionDay: null,
       }),
     ).toEqual([
-      { fromDay: 100, toDay: 1200, name: null },
-      { fromDay: 1200, toDay: null, name: null },
+      { fromDay: 100, toDay: 1200, name: null, lord: ref('M', 1) },
+      { fromDay: 1200, toDay: null, name: null, lord: ref('V', 1) },
     ]);
   });
 
   it('žádný duplicitní fromDay – dnešní hlava zůstane', () => {
-    const v = lordsVillage(100, [
+    const v = lordsVillage('V', 100, [
       { id: 1, name: 'Zakladatel', fromDay: 100, toDay: 100 },
       { id: 9, fromDay: 100 },
     ]);
     const rows = lordHistoryFromStates({
       headVillage: v,
-      motherVillage: lordsVillage(0, [{ id: 3, fromDay: 100, toDay: 100 }]),
+      motherVillage: lordsVillage('M', 0, [{ id: 3, fromDay: 100, toDay: 100 }]),
       head: 9,
       successionDay: null,
     });
-    expect(rows).toEqual([{ fromDay: 100, toDay: null, name: null }]);
+    expect(rows).toEqual([{ fromDay: 100, toDay: null, name: null, lord: ref('V', 9) }]);
   });
 });

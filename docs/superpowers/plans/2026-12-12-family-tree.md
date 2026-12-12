@@ -84,16 +84,20 @@ jednou a idempotentně), `domain/vassalage/tree.ts` (`treeBelow`, `treeBelowDept
 
 1. **Tabulka `house_lord`:** `house_id uuid not null references house(id) on delete cascade`,
    `from_day integer not null`, `to_day integer` (null = vládne), `name text` (null = bez jména,
-   nebo dnešní hlava – jméno se čte živě ze stavu vsi), primární klíč `(house_id, from_day)`.
+   nebo dnešní hlava – jméno se čte živě ze stavu vsi), `lord_village_id uuid not null`,
+   `lord_person_id integer not null` (kdo vládl – ves a číslo osoby v den nástupu, bez cizího
+   klíče; totožnost napříč vsemi dá `canonicalRef` – návrh Clauda po Úloze 3, migrace
+   0067 přegenerovaná), primární klíč `(house_id, from_day)`.
    Samostatná tabulka, ne sloupec rodu: `activeOf` se volá u každé akce a historie (≈ 40 vlád za
    rok) by se s ním zbytečně načítala.
 2. **Port `HouseRepository`** (`application/houses.ts`): typ `HouseLordRecord { fromDay: number;
-toDay: number | null; name: string | null }`; `lordHistory(houseId): Promise<HouseLordRecord[]>`
+toDay: number | null; name: string | null; lord: PersonRef }`; `lordHistory(houseId): Promise<HouseLordRecord[]>`
    (od nejstaršího); `fillLordHistory(houseId, records): Promise<boolean>` – vloží jen když rod
    nemá žádný řádek (jeden příkaz `INSERT … SELECT … WHERE NOT EXISTS`, `ON CONFLICT DO NOTHING`),
    true jen když vložil; `commitSuccession` dostane `deadName: string | null` a když zapíše, ve
    stejné transakci uzavře otevřený řádek (`to_day = deathDay`, `name = COALESCE(name, deadName)`)
-   a vloží nový `(deathDay, null, null)`. `setLord` historii nemění (stěhování téže osoby).
+   a vloží nový `(deathDay, null, null, lord)` s osobou nové hlavy. `setLord` historii nemění
+   (stěhování téže osoby).
 3. **Kde se mění hlava rodu (ověřeno):** jiná osoba jen v `commitSuccession`
    (`playerSuccession` – i cestou `restart-game.ts`); první hlava v `ensurePlayerLord` (null →
    muž) a NPC rod v `break-away.ts` (`create` + `setLord`). Stejná osoba v nové vsi:
@@ -139,24 +143,27 @@ m.fromPersonId) }` pro přesuny `m` ve `W.lineMoves` s `m.personId === p.id`; ot
    oba žijící podle `bornDay`, jinak podle id v číslování vsi narození) s `depth` a `fatherIndex`.
    Osoba se počítá jednou (ves + id). `links` = mapa ves → `foundedFrom` ze souhrnů všech vsí rodu
    (i nenačtených).
-9. **Načtení** (`familyTree`, po změně rozsahu): `settlements.listActive` → `villages.stampsOf` +
-   `digestsOf` (levné, jako `domainFoodOf`); celý stav (`villages.find`) pro vsi rodu, které
-   mohou nést člena nebo spojku – souhrn s muži rodu (`publicLineMen`), s `foundedFrom` / `lineFrom`
-   uvnitř rodu, a vždy V a M. Souhrn (`core/digest.ts`, `villageDigest`) nese `foundedFrom?:
-{ villageId; firstId }` a `lineFrom?: string[]` (různé `fromVillageId` z `lineMoves`) – hotovo
-   v Úloze 2; `VILLAGE_DIGEST_VERSION` se nemění. Db test / měření v Úloze 5 změří rod s víc vsemi
-   (celé stavy jsou drahé – otázka koordinátorovi: stačí, nebo souhrn s výtahem rodu).
+9. **Načtení** (`familyTree`, návrh Clauda po Úloze 3): `settlements.listActive` →
+   `villages.listBySettlement` – celé stavy **všech** vsí rodu, jen při otevření záložky Rod (ne při
+   každé události); pokryje i dcery zemřelých mužů rodu ve vsi bez muže rodu. `links` ze stavů
+   (`foundedFrom`). Souhrn (`core/digest.ts`) nese `foundedFrom` / `lineFrom` z Úlohy 2 dál, rodokmen
+   ho nepotřebuje. Měření v Úloze 5: doménový výpočet na 30 vsích po 150 lidech ≈ 14 ms
+   (in-memory); načtení celého stavu velké vsi ≈ 13 ms (village-core.md – Uložení stavu vsi), tj.
+   30 velkých vsí odhadem ≈ 0,4 s jen při otevření záložky.
 10. **Nový use-case `familyTree`, ne rozšíření `housePanel`:** `housePanel` se obnovuje při každé
     události rodu (jednání, války) a celé stavy vsí by ho zbytečně zatížily; rodokmen se načte jen
-    při otevření záložky Rod. Výstup `FamilyTreeData { trunk: { name: string | null; fromYear:
-number; toYear: number | null }[]; tree: FamilyMember[] }` (prázdný – hlava na cestě nebo rod
-    bez vsí), `FamilyMember { depth; fatherIndex: number | null; living: { villageId; personId;
-name: string | null; sex: Sex; age: number } | null; name: string | null; kin: FamilyKin;
-wives: … }` – `villageId` jen pro klik a stolec, pohled ho neukazuje (Martin: „sídla můžeš
-    vynechat“); `kin` = vztah k dnešní hlavě (`head`, `wife`, `child`, `grandchild`, `sibling`,
-    `nephew`, `uncle` – strýc i teta, `cousin`, jinak `kin`) z cesty po otcích ve stromu. Roky
-    `dateOfDayIndex(day).year` (`domain/calendar.ts`), věk `ageYears(bornDay, today)`
-    (`people/people.ts`). Jméno dnešní hlavy v kmeni živě ze stavu.
+    při otevření záložky Rod. Výstup (kmen je osou stromu – Martin 12. 12. 2026 schválil náčrt, podrobnosti návrh Clauda po Úloze 3):
+    `FamilyTreeData { unknownHeads: { name: string | null; reign: FamilyReign }[]; tree:
+FamilyMember[] }` (prázdný – hlava na cestě nebo rod bez vsí), `FamilyReign { fromYear: number;
+toYear: number | null }`, `FamilyMember { depth; fatherIndex: number | null; living: FamilyPerson
+| null; name: string | null; reign: FamilyReign | null; senior: boolean; wives: FamilyPerson[] }`,
+    `FamilyPerson { name: string | null; sex: Sex | null; age: number }`. Hlavy z historie nese strom
+    (`familyTreeOf(villages, links, heads)` – `FamilyTreeNode.reign` = index v historii; hlava je ve
+    stromu i bez živých potomků); hlava, kterou stav vsí nezná, jde do `unknownHeads` (řada nad
+    stromem). **Žádné id vsi ani osoby** – klik na portrét nikam nepřepíná (Martin: „sídla můžeš
+    vynechat“); stolec seniora nese `senior` (`House.senior`). **Vztah k dnešní hlavě (`kin`) se
+    nepočítá** – Martin o něj nežádal. Roky `dateOfDayIndex(day).year` (`domain/calendar.ts`), věk
+    `ageYears(bornDay, today)` (`people/people.ts`). Jméno dnešní hlavy živě ze stavu.
 11. **Strom vazalů – data:** `VassalageRepository.edgesAbove(houseId)` a `edgesBelow(houseId)`
     (`application/vassalages.ts`) – živé hrany po směru od rodu bez meze hloubky:
     `WITH RECURSIVE up(house_id) AS (SELECT $1 UNION SELECT v.lord_house_id FROM up JOIN vassalage v
@@ -191,14 +198,14 @@ playerId, houseId })` pro jeden rod stromu bez přímé dohody (strom bez meze b
     na `VassalsPanel.tsx` (`git mv`, i testy), řádky Rod a Jídlo domény přejdou do nové
     `FamilyPanel.tsx`. Testid zůstávají (`house-panel`, `house-lord`, `house-vassal`, …), Rod má
     `family-panel`.
-16. **Rodokmen v rozhraní** (`hud/house/FamilyTree.tsx`): kmen – svislá řada malých portrétů
-    (`man`) s roky „531–558“ / „558–“ (`family-trunk-head`, poslední s praporcem); popisek
-    „Bořivoj, vládl 531–558“ / „Vratislav, vládne od 558“ / bez jména „Vládl 531–558“. Strom rodu
-    – `family-member` s `data-kin` odsazený podle `depth` pod otcem, portrét `personPortrait({ age,
-sex })` a věk, manželky vedle muže; spojka `family-connector` zašedlá (jméno v popisku, bez
-    jména bez popisku); **bez vsi** (Martin). Popisek „Jméno, bratranec, 14 let“ (vztah podle
-    `kin` a pohlaví); klik `onSelectVillage(villageId)`; stolec seniora u člena, který je
-    `HouseView.senior`.
+16. **Rodokmen v rozhraní** (`hud/house/FamilyTree.tsx`): strom rodu, jehož osou je kmen –
+    `family-member` odsazený podle `depth` pod otcem, portrét `personPortrait({ age, sex })`
+    a věk, manželky vedle muže; hlava rodu (`reign`) s roky „531–558“ / „558–“ (dnešní hlava
+    s praporcem), popisek „Bořivoj, vládl 531–558“ / „Vratislav, vládne od 558“ / bez jména
+    „Vládl 531–558“; ostatní popisek jen jméno. Spojka `family-connector` zašedlá (jméno v popisku,
+    bez jména bez popisku); `unknownHeads` jako řada malých portrétů (`man`) s roky nad stromem
+    (`family-unknown-head`). **Bez vsi a bez vztahu k hlavě**, klik nikam nepřepíná (návrh Clauda
+    po Úloze 3); stolec seniora u člena se `senior`.
 17. **Strom vazalů v rozhraní:** řádek Páni – `treeAbove` odsazený podle patra (`AgreementEntry`
     s `depth`); patro 1 = dnešní `house-lord` s dohodou a `AgreementActions`, vyšší patra
     `house-overlord` (jen `HouseLink`); bez pánů dnešní `house-independent`. Řádek Vazalové – dnešní
@@ -276,9 +283,9 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
   do vsi hlavy jen přestěhoval (osadník se stejným id pod `foundedFrom.firstId` – i zakladatel,
   který odešel s celou vsí), má v kmeni jeden řádek od začátku vlády v mateřské vsi; bez
   `foundedFrom` se neslučuje. Docs: oddíl „Rodokmen (family-tree.md)“ v
-  `docs/code/village-people.md` – Úloha 5 ho doplní. Pro Úlohu 5: `kin` (vztah k hlavě) spočítat
-  z cesty po `fatherIndex`; výběr vsí k načtení musí zahrnout i vsi bez mužů rodu, kde žijí dcery
-  zemřelých mužů rodu (Rozhodnutí plánu 9 – otázka).
+  `docs/code/village-people.md` – Úloha 5 ho doplní. Pro Úlohu 5: výběr vsí k načtení musí zahrnout
+  i vsi bez mužů rodu, kde žijí dcery zemřelých mužů rodu (vyřešeno – načtou se všechny vsi rodu,
+  Rozhodnutí plánu 9); `kin` (vztah k hlavě) zrušený (Rozhodnutí plánu 10).
 
 ### Úloha 4: Historie hlav rodu – port, tabulka a migrace
 
@@ -317,15 +324,26 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
 - Test: `application/__tests__/family-tree.test.ts`, `application/__tests__/player-succession.test.ts`
 - Docs: `docs/code/village-people.md` – nový oddíl „Rodokmen (family-tree.md)“
 
-- [ ] **Step 1: Testy** – `familyTree`: rod bez vsi → prázdný kmen i strom; nový rod
-      → kmen 1 (zakladatel od roku založení, `toYear` null, živé jméno) a strom hlava, manželky,
-      synové s `kin`; strýc, bratranec a synovec mají `kin` podle cesty po otcích; po smrti hlavy (`playerSuccession`) kmen 2 se jménem zemřelého a roky;
-      hrající rod bez historie dostane převod jednou (druhé volání nic nevloží); načte jen
-      vsi rodu, které mohou nést člena (počítadlo `find` v in-memory: ves bez mužů rodu a bez vazby
-      se nenačte); hlava na cestě → prázdný strom; `playerSuccession` u rodu bez historie napřed převede, pak uzavře.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 3–5, 9, 10) → **Step 4:**
-      PASS + `npx vitest run` dotčených testů nástupnictví a restartu.
-- [ ] **Step 5:** docs, commit `feat(game): rodokmen rodu hráče`.
+- [x] **Step 1: Testy** (po rozhodnutích k Úloze 3) – `familyTree`: rod bez vsi → prázdná
+      historie i strom; nový rod → hlava s vládou od nástupu (`toYear` null, živé jméno), manželky
+      (hlavní první) a děti s věkem; stolec seniora (`senior`); převod historie jednou (druhé
+      otevření `fillLordHistory` nevolá); po smrti hlavy (`resolvePlayerSuccession`) zemřelý se
+      jménem a roky vlády a nástupce vládne dnes; načtou se všechny vsi rodu (dcera zemřelého syna
+      ve vsi bez mužů rodu je ve stromu); hlava z historie, kterou strom nezná → `unknownHeads`;
+      hlava na cestě → prázdný strom; měření 30 vsí po 150 lidech (vypíše čas).
+      `resolvePlayerSuccession` u rodu bez historie napřed převede, pak uzavře (s osobami).
+      Doména: `familyTreeOf(…, heads)` – hlavy s `reign` (i bezdětná, jméno spojky z historie,
+      neznámá osoba ne), hlava přestěhovaná dosazením nese vládu ve vsi, kde žije;
+      `lordHistoryFromStates` s osobami (`headVillage` / `motherVillage` jako `{ villageId, state }`)
+      a hlava, která právě zemřela, má otevřený řádek od svého záznamu.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 1–5, 9, 10; tabulka
+      `house_lord` s osobou, migrace 0067 přegenerovaná) → **Step 4:** PASS + `npx vitest run`
+      dotčených testů nástupnictví a restartu, `test:db`.
+- [x] **Step 5:** docs, commit `feat(game): rodokmen rodu hráče`.
+- Stav: hotovo. `familyTree` vrací `FamilyTreeData { unknownHeads, tree }` (Rozhodnutí plánu 10);
+  `ensureLordHistory(deps, house, loaded?)` – stavy, které volající už má, předá v `loaded`.
+  Měření: doména 30 vsí po 150 lidech ≈ 14 ms in-memory (načtení z DB změřené není – odhad
+  ≈ 13 ms na velkou ves podle village-core.md).
 
 ### Úloha 6: Strom vazalů – doména, dotazy a `housePanel`
 
@@ -397,12 +415,11 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
 - Test: `lib/__tests__/family-view.test.ts`, `hud/__tests__/FamilyPanel.behavior.test.tsx`
 - Docs: `docs/code/web-ui.md` – Rod
 
-- [ ] **Step 1: Testy** – pohled: roky „531–558“ / „558–“, popisky kmene (se jménem, bez jména,
-      dnešní hlava), popisky členů bez vsi („Vojtěch, syn, 14 let“, „sestra“, „manželka“,
-      „bratranec“, „strýc“ / „teta“), portrét podle věku a pohlaví; komponenta:
-      `family-trunk-head` v pořadí, poslední s praporcem, `family-member` s `data-kin` odsazený
-      pod otcem, zašedlá `family-connector`, stolec u seniora, klik přepne ves, popisky jen
-      v `Tooltip` (žádný viditelný text kromě čísel, žádný název vsi).
+- [ ] **Step 1: Testy** – pohled: roky „531–558“ / „558–“, popisky hlav (se jménem, bez jména,
+      dnešní hlava), popisky ostatních jen jméno (bez vsi, bez vztahu k hlavě), portrét podle věku
+      a pohlaví; komponenta: `family-member` odsazený pod otcem, hlavy s roky (dnešní s praporcem),
+      `family-unknown-head` nad stromem, zašedlá `family-connector`, stolec u seniora, klik nikam
+      nepřepíná, popisky jen v `Tooltip` (žádný viditelný text kromě čísel, žádný název vsi).
 - [ ] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 10, 16) → **Step 4:** PASS.
 - [ ] **Step 5:** docs, commit `feat(web): rodokmen v záložce Rod`.
 
@@ -433,10 +450,9 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
   `house-lord` a A jako `house-overlord`, A vidí C jako `house-subvassal`), specy s přejmenovaným
   helperem (Úloha 7)
 
-- [ ] **Step 1:** `family-tree.spec.ts` – nový hráč založí ves, otevře Rod: jeden
-      `family-trunk-head` (rok založení, praporec), `family-member` s `data-kin` `head`, `wife`
-      a `child` (zakladatelé – vojvoda s manželkami a syny), klik na syna nechá ves; Vazalové:
-      `house-independent`.
+- [ ] **Step 1:** `family-tree.spec.ts` – nový hráč založí ves, otevře Rod: hlava rodu
+      (`family-member` s rokem založení a praporcem) s manželkami a pod ní synové (zakladatelé –
+      vojvoda s manželkami a syny), žádná `family-unknown-head`; Vazalové: `house-independent`.
 - [ ] **Step 2:** e2e podle Global Constraints pro `family-tree.spec.ts`, `multiplayer.spec.ts`
       a `newcomers.spec.ts` PASS;
       pak celé `npx playwright test --workers=1` (ostatní specy s helperem Vazalové).

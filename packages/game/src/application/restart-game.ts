@@ -56,7 +56,13 @@ export interface DynastyDeps {
   /** Rody – hráčův muž odejde-li na novou mapu, jeho ves se přepíše (`followPlayerLord`). */
   houses?: Pick<
     HouseRepository,
-    'activeOf' | 'setLord' | 'setSenior' | 'commitSuccession' | 'clearPendingDeparture'
+    | 'activeOf'
+    | 'setLord'
+    | 'setSenior'
+    | 'commitSuccession'
+    | 'clearPendingDeparture'
+    | 'lordHistory'
+    | 'fillLordHistory'
   >;
   /** Upozornění mezi hráči a kredity – s rody dovolují nástupnictví hráče po smrti jeho muže. */
   notices?: NoticeRepository;

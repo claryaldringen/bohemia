@@ -25,6 +25,7 @@ export {
 } from './update-village';
 export * from './load-village';
 export * from './village-stamp';
+export * from './family-tree';
 export * from './found-village';
 export * from './name-line-man';
 export * from './player-lord';

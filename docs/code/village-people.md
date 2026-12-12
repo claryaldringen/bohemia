@@ -1181,10 +1181,36 @@ se neodtrhne nikdy (boj bez války).
   a zemřelí synové mužů rodu, kteří jsou otci (dcera zemřelého strýce). Kdo je kdo napříč vsemi:
   `canonicalRef` (id menší než `firstId` vsi z `FamilyLinks` patří mateřské vsi, přes víc pater),
   `personKeys` a přesuny mužů rodu (`LineMove` – přesunutý muž je jeden uzel, otec z přesunu,
-  nemá-li ho člověk). Stejné číslo v cizí vsi nikam nepřipojí (vlastní kořen). Ves, kde člověk
-  žije, strom nese jen pro klik a stolec – rozhraní ji neukazuje (Martin: „sídla můžeš vynechat“).
-  `lordHistoryFromStates` – historie hlav (`LordHistoryEntry`) ze stavů vsí pro rod bez historie:
-  zemřelí vojvodové mateřské vsi do založení vsi hlavy, zemřelí vojvodové vsi hlavy do začátku
-  vlády dnešní hlavy a její otevřený řádek (od `successionDay`, jinak jejího záznamu vojvody,
+  nemá-li ho člověk). Stejné číslo v cizí vsi nikam nepřipojí (vlastní kořen). **Kmen je osou
+  stromu** (Martin 12. 12. 2026 schválil náčrt): třetí parametr `heads` (`FamilyHead` – osoba
+  a jméno z historie hlav) – hlava, kterou strom zná (uzel z lidí, předků, `deceased` nebo otců),
+  je muž rodu, strom ji ukáže vždy (i bezdětnou, s cestou nahoru) a nese `reign` = index v `heads`
+  (první vláda osoby); zemřelá hlava bez jména dostane jméno z historie. Hlava, kterou strom nezná,
+  žádný uzel nemá (rodokmen ji dá do řady nad stromem). Ves, kde člověk žije, uzel nese
+  (`FamilyRelative`), use-case ji ven nepouští (Martin: „sídla můžeš vynechat“).
+  `lordHistoryFromStates` – historie hlav (`LordHistoryEntry` s osobou `lord` – ves, kde vláda
+  začala, a číslo v ní) ze stavů vsí (`headVillage` / `motherVillage` jako `{ villageId, state }`)
+  pro rod bez historie: zemřelí vojvodové mateřské vsi do založení vsi hlavy, zemřelí vojvodové vsi
+  hlavy do začátku vlády dnešní hlavy a její otevřený řádek (od `successionDay`, jinak jejího
+  záznamu vojvody – i uzavřeného, když hlava právě zemřela a nástupnictví ji teprve uzavře –,
   jinak od založení vsi); vojvoda, který se z mateřské vsi jen přestěhoval (osadník se stejným id
-  pod `firstId`), má jeden řádek; stejný den začátku se nezdvojí.
+  pod `firstId`), má jeden řádek s osobou v mateřské vsi; stejný den začátku se nezdvojí.
+- **Rodokmen rodu hráče** (plán 2026-12-12-family-tree – Úloha 5; `application/family-tree.ts`):
+  `ensureLordHistory(deps, house, loaded?)` – historie hlav rodu (`HouseRepository.lordHistory`);
+  rod bez ní ji dostane převodem `lordHistoryFromStates` z vsi hlavy (`house.lord`) a mateřské vsi
+  (`foundedFrom`, jinak `stewardDepartureMother(origin)`) jediným `fillLordHistory` (ze souběžných
+  volání uspěje jedno). Stavy, které volající má, předá v `loaded`. Volá ho `familyTree`
+  a `resolvePlayerSuccession` těsně před `commitSuccession` (ten pak uzavře vládu zemřelého – proto
+  převod nechá vládu zemřelé hlavy otevřenou). `familyTree(deps, { playerId, today })` – načte
+  celé stavy **všech** vsí rodu (`listActive` → `listBySettlement`; jen při otevření záložky Rod,
+  ne při každé události – pokryje i dcery zemřelých mužů rodu ve vsi bez muže rodu), `links` ze
+  stavů (`foundedFrom`), složí `familyTreeOf(villages, links, history)` a vrátí `FamilyTreeData`:
+  `tree` (`FamilyMember` – `depth`, `fatherIndex`, `living` jméno / pohlaví / věk `ageYears`,
+  `name` zemřelého, `reign` roky vlády `dateOfDayIndex(day).year` – `toYear` null u dnešní,
+  `senior` podle `House.senior`, `wives`) a `unknownHeads` (hlavy, které strom nezná – řada nad
+  stromem). Bez id vsí a osob (klik nikam nepřepíná) a bez vztahu k dnešní hlavě (návrh Clauda –
+  Martin o něj nežádal). Prázdný výsledek – rod bez hlavy nebo hlava na cestě (ve své vsi není;
+  strom by ji ukázal jako zemřelou). **Měření** (12. 12. 2026, in-memory test `family-tree.test.ts`
+  – „měření“): 30 vsí po 150 lidech ≈ 14 ms výpočtu (1 476 řádků stromu); načtení 30 celých
+  stavů z DB se neměřilo – podle Uložení stavu vsi (village-core.md) ≈ 13 ms na velkou ves, tedy
+  odhadem ≈ 0,4 s jen při otevření záložky.

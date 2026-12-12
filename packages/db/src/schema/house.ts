@@ -72,6 +72,10 @@ export const houseLord = pgTable(
     fromDay: integer('from_day').notNull(),
     toDay: integer('to_day'),
     name: text('name'),
+    // kdo vládl – ves a číslo osoby v den nástupu (bez cizího klíče: ves může zaniknout, historie
+    // zůstává; totožnost napříč vsemi dá rodokmen)
+    lordVillageId: uuid('lord_village_id').notNull(),
+    lordPersonId: integer('lord_person_id').notNull(),
   },
   (table) => [primaryKey({ columns: [table.houseId, table.fromDay] })],
 );

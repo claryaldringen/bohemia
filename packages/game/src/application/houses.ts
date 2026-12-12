@@ -65,12 +65,14 @@ export interface PendingDeparture {
 /**
  * Jedna vláda hlavy rodu (family-tree.md – Historie hlav rodu): od dne `fromDay` (smrt předchozí
  * hlavy) do dne `toDay` (vlastní smrt; null – vládne dnes). `name` – jméno zemřelé hlavy; null –
- * bez jména, nebo dnešní hlava (jméno se čte živě ze stavu vsi).
+ * bez jména, nebo dnešní hlava (jméno se čte živě ze stavu vsi). `lord` – kdo vládl: ves a číslo
+ * osoby v den nástupu (stěhování ho nemění – totožnost napříč vsemi dá rodokmen).
  */
 export interface HouseLordRecord {
   fromDay: number;
   toDay: number | null;
   name: string | null;
+  lord: PersonRef;
 }
 
 /** Port repozitáře rodů. */
@@ -104,7 +106,7 @@ export interface HouseRepository {
    * `successionDay` je null nebo menší než `deathDay`, nastaví `successionDay`, hlavu rodu
    * `lord` a `pendingDeparture` (null – žádný). Když zapíše, téhož okamžiku uzavře v historii hlav
    * otevřenou vládu (`toDay` = `deathDay`, chybějící jméno doplní `deadName`) a otevře novou
-   * od `deathDay`. Vrací, zda zapsal (ze souběžných volání uspěje jedno, historie se zapíše jednou).
+   * od `deathDay` s osobou `lord`. Vrací, zda zapsal (ze souběžných volání uspěje jedno, historie se zapíše jednou).
    */
   commitSuccession(
     houseId: string,

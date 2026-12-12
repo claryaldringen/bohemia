@@ -125,7 +125,7 @@ export class InMemoryHouses implements HouseRepository {
       record.name ??= input.deadName;
     }
     if (!history.some((r) => r.fromDay === input.deathDay)) {
-      history.push({ fromDay: input.deathDay, toDay: null, name: null });
+      history.push({ fromDay: input.deathDay, toDay: null, name: null, lord: { ...input.lord } });
     }
     this.lords.set(houseId, history);
     return true;
@@ -133,7 +133,9 @@ export class InMemoryHouses implements HouseRepository {
 
   async lordHistory(houseId: string): Promise<HouseLordRecord[]> {
     const history = this.lords.get(houseId) ?? [];
-    return history.map((r) => ({ ...r })).sort((a, b) => a.fromDay - b.fromDay);
+    return history
+      .map((r) => ({ ...r, lord: { ...r.lord } }))
+      .sort((a, b) => a.fromDay - b.fromDay);
   }
 
   async fillLordHistory(houseId: string, records: readonly HouseLordRecord[]): Promise<boolean> {
@@ -142,7 +144,7 @@ export class InMemoryHouses implements HouseRepository {
     // jako primární klíč (rod, den začátku): ze stejného dne začátku platí první záznam
     const unique: HouseLordRecord[] = [];
     for (const r of records) {
-      if (!unique.some((u) => u.fromDay === r.fromDay)) unique.push({ ...r });
+      if (!unique.some((u) => u.fromDay === r.fromDay)) unique.push({ ...r, lord: { ...r.lord } });
     }
     this.lords.set(houseId, unique);
     return true;

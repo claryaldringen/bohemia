@@ -127,30 +127,46 @@ export function createHouseRepository(db: Database): HouseRepository {
           .where(and(eq(houseLord.houseId, houseId), isNull(houseLord.toDay)));
         await tx
           .insert(houseLord)
-          .values({ houseId, fromDay: input.deathDay, toDay: null, name: null })
+          .values({
+            houseId,
+            fromDay: input.deathDay,
+            toDay: null,
+            name: null,
+            lordVillageId: input.lord.villageId,
+            lordPersonId: input.lord.personId,
+          })
           .onConflictDoNothing();
         return true;
       });
     },
     async lordHistory(houseId): Promise<HouseLordRecord[]> {
-      return db
-        .select({ fromDay: houseLord.fromDay, toDay: houseLord.toDay, name: houseLord.name })
+      const rows = await db
+        .select()
         .from(houseLord)
         .where(eq(houseLord.houseId, houseId))
         .orderBy(asc(houseLord.fromDay));
+      return rows.map((r) => ({
+        fromDay: r.fromDay,
+        toDay: r.toDay,
+        name: r.name,
+        lord: { villageId: r.lordVillageId, personId: r.lordPersonId },
+      }));
     },
     async fillLordHistory(houseId, records): Promise<boolean> {
       if (records.length === 0) return false;
       // Jediný příkaz: vloží jen rodu bez historie; souběžný převod narazí na primární klíč
       // (stejné řádky ze stejného stavu) a nevloží nic.
       const values = sql.join(
-        records.map((r) => sql`(${r.fromDay}::integer, ${r.toDay}::integer, ${r.name}::text)`),
+        records.map(
+          (r) =>
+            sql`(${r.fromDay}::integer, ${r.toDay}::integer, ${r.name}::text, ${r.lord.villageId}::uuid, ${r.lord.personId}::integer)`,
+        ),
         sql`, `,
       );
       const result = await db.execute(sql`
-        INSERT INTO ${houseLord} (house_id, from_day, to_day, name)
-        SELECT ${houseId}::uuid, v.from_day, v.to_day, v.name
-        FROM (VALUES ${values}) AS v(from_day, to_day, name)
+        INSERT INTO ${houseLord} (house_id, from_day, to_day, name, lord_village_id, lord_person_id)
+        SELECT ${houseId}::uuid, v.from_day, v.to_day, v.name, v.lord_village_id, v.lord_person_id
+        FROM (VALUES ${values}) AS v(from_day, to_day, name, lord_village_id, lord_person_id)
         WHERE NOT EXISTS (SELECT 1 FROM ${houseLord} WHERE house_id = ${houseId}::uuid)
         ON CONFLICT DO NOTHING
         RETURNING house_id

@@ -173,9 +173,9 @@ describe('HouseRepository (Drizzle)', () => {
       personId,
     });
     const filled = [
-      { fromDay: 100, toDay: 300, name: 'Bořivoj' },
-      { fromDay: 300, toDay: 450, name: null },
-      { fromDay: 450, toDay: null, name: null },
+      { fromDay: 100, toDay: 300, name: 'Bořivoj', lord: lord(1) },
+      { fromDay: 300, toDay: 450, name: null, lord: lord(4) },
+      { fromDay: 450, toDay: null, name: null, lord: lord(7) },
     ];
 
     it('fillLordHistory vloží jen jednou, i souběžně; lordHistory od nejstaršího', async () => {
@@ -189,7 +189,9 @@ describe('HouseRepository (Drizzle)', () => {
       expect(await houses.lordHistory(house.id)).toEqual(filled);
       // rod už historii má – jiný převod nic nepřidá
       expect(
-        await houses.fillLordHistory(house.id, [{ fromDay: 50, toDay: null, name: null }]),
+        await houses.fillLordHistory(house.id, [
+          { fromDay: 50, toDay: null, name: null, lord: lord(1) },
+        ]),
       ).toBe(false);
       expect(await houses.lordHistory(house.id)).toEqual(filled);
     });
@@ -207,14 +209,16 @@ describe('HouseRepository (Drizzle)', () => {
       ).toBe(true);
       expect(await houses.lordHistory(house.id)).toEqual([
         ...filled.slice(0, 2),
-        { fromDay: 450, toDay: 600, name: 'Vratislav' },
-        { fromDay: 600, toDay: null, name: null },
+        { fromDay: 450, toDay: 600, name: 'Vratislav', lord: lord(7) },
+        { fromDay: 600, toDay: null, name: null, lord: lord(5) },
       ]);
     });
 
     it('commitSuccession nepřepíše jméno, které řádek už má', async () => {
       const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
-      await houses.fillLordHistory(house.id, [{ fromDay: 100, toDay: null, name: 'Bořivoj' }]);
+      await houses.fillLordHistory(house.id, [
+        { fromDay: 100, toDay: null, name: 'Bořivoj', lord: lord(1) },
+      ]);
       await houses.commitSuccession(house.id, {
         deathDay: 200,
         lord: lord(2),
@@ -228,15 +232,17 @@ describe('HouseRepository (Drizzle)', () => {
         deadName: null,
       });
       expect(await houses.lordHistory(house.id)).toEqual([
-        { fromDay: 100, toDay: 200, name: 'Bořivoj' },
-        { fromDay: 200, toDay: 300, name: null },
-        { fromDay: 300, toDay: null, name: null },
+        { fromDay: 100, toDay: 200, name: 'Bořivoj', lord: lord(1) },
+        { fromDay: 200, toDay: 300, name: null, lord: lord(2) },
+        { fromDay: 300, toDay: null, name: null, lord: lord(3) },
       ]);
     });
 
     it('souběžná nástupnictví pro tutéž smrt přidají jediný řádek; starší smrt historii nemění', async () => {
       const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
-      await houses.fillLordHistory(house.id, [{ fromDay: 100, toDay: null, name: null }]);
+      await houses.fillLordHistory(house.id, [
+        { fromDay: 100, toDay: null, name: null, lord: lord(1) },
+      ]);
       const results = await Promise.all(
         [1, 2].map((personId) =>
           houses.commitSuccession(house.id, {
@@ -250,7 +256,12 @@ describe('HouseRepository (Drizzle)', () => {
       expect(results.filter(Boolean)).toHaveLength(1);
       const history = await houses.lordHistory(house.id);
       expect(history).toHaveLength(2);
-      expect(history[1]).toEqual({ fromDay: 500, toDay: null, name: null });
+      expect(history[1]).toEqual({
+        fromDay: 500,
+        toDay: null,
+        name: null,
+        lord: lord(results[0] ? 1 : 2),
+      });
       expect(
         await houses.commitSuccession(house.id, {
           deathDay: 400,

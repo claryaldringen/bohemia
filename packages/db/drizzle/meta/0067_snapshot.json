@@ -1,5 +1,5 @@
 {
-  "id": "e2ad92fa-f487-4a11-8780-113d8eeab53f",
+  "id": "953a4cef-f5b8-4eb5-80b2-c0a1f590ad6a",
   "prevId": "0f71f1c0-a7c9-4332-aa21-d557749876d5",
   "version": "7",
   "dialect": "postgresql",
@@ -1142,6 +1142,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "lord_village_id": {
+          "name": "lord_village_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lord_person_id": {
+          "name": "lord_person_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
