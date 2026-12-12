@@ -453,13 +453,15 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
   `house-lord` a A jako `house-overlord`, A vidí C jako `house-subvassal`), specy s přejmenovaným
   helperem (Úloha 7)
 
-- [ ] **Step 1:** `family-tree.spec.ts` – nový hráč založí ves, otevře Rod: hlava rodu
+- [x] **Step 1:** `family-tree.spec.ts` – nový hráč založí ves, otevře Rod: hlava rodu
       (`family-member` s rokem založení a praporcem) s manželkami a pod ní synové (zakladatelé –
       vojvoda s manželkami a syny), žádná `family-unknown-head`; Vazalové: `house-independent`.
 - [ ] **Step 2:** e2e podle Global Constraints pro `family-tree.spec.ts`, `multiplayer.spec.ts`
       a `newcomers.spec.ts` PASS;
       pak celé `npx playwright test --workers=1` (ostatní specy s helperem Vazalové).
-- [ ] **Step 3:** commit `test(e2e): rodokmen a strom vazalů`.
+      Hotovo: `family-tree.spec.ts`, `newcomers.spec.ts` a nové / upravené testy
+      `multiplayer.spec.ts` PASS; celé e2e zbývá.
+- [x] **Step 3:** commit `test(e2e): rodokmen a strom vazalů`.
 
 ### Úloha 11: Závěr
 

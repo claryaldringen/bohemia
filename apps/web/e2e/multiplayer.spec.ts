@@ -126,6 +126,57 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   await Promise.all([ctxA.close(), ctxB.close(), ctxC.close()]);
 });
 
+test('strom vazalů: řetěz A → B → C – C vidí pána B a nad ním A, A vidí C pod B', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const ctxs = await Promise.all([
+    browser.newContext(),
+    browser.newContext(),
+    browser.newContext(),
+  ]);
+  for (const ctx of ctxs) await useUniqueClientIp(ctx);
+  const [a, b, c] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page, Page];
+  for (const page of [a, b, c]) await page.setViewportSize({ width: 1280, height: 720 });
+  const emails = [
+    await registerAndEnterGame(a, 'stroma'),
+    await registerAndEnterGame(b, 'stromb'),
+    await registerAndEnterGame(c, 'stromc'),
+  ];
+  const [idA, idB, idC] = (await Promise.all(emails.map(houseIdOf))) as [string, string, string];
+
+  // řetěz dohod zapíšeme přímo (pozvánky a jednání pokrývají jiné testy)
+  for (const [lord, vassal] of [
+    [idA, idB],
+    [idB, idC],
+  ]) {
+    await query(
+      `INSERT INTO vassalage (lord_house_id, vassal_house_id, terms, origin, since_at, since_day)
+       VALUES ($1, $2, '{}', 'negotiation', now(), 1)`,
+      [lord, vassal],
+    );
+  }
+
+  // C: přímý pán B, pán pána A o patro výš (vassalage.md – Přehled pána, family-tree.md)
+  const panelC = await openVassalsPanel(c);
+  await expect(panelC.getByTestId('house-independent')).toHaveCount(0);
+  await expect(panelC.getByTestId('house-lord')).toHaveCount(1);
+  await expect(panelC.getByTestId('house-lord')).toHaveAttribute('data-house-id', idB);
+  await expect(panelC.getByTestId('house-overlord')).toHaveCount(1);
+  await expect(panelC.getByTestId('house-overlord')).toHaveAttribute('data-house-id', idA);
+  await expect(panelC.getByTestId('house-overlord-entry')).toHaveAttribute('data-depth', '2');
+
+  // A: vazal B a pod ním C
+  const panelA = await openVassalsPanel(a);
+  await expect(panelA.getByTestId('house-vassal')).toHaveCount(1);
+  await expect(panelA.getByTestId('house-vassal')).toHaveAttribute('data-house-id', idB);
+  await expect(panelA.getByTestId('house-subvassal')).toHaveCount(1);
+  await expect(panelA.getByTestId('house-subvassal')).toHaveAttribute('data-house-id', idC);
+  await expect(panelA.getByTestId('house-subvassal-entry')).toHaveAttribute('data-depth', '2');
+
+  await Promise.all(ctxs.map((ctx) => ctx.close()));
+});
+
 /**
  * Upozornění vsi hráče po dotazu na ves; `click` ho rovnou otevře. Upozornění se přináší jednou
  * a v rozhraní mizí po pár sekundách, takže po každém dotazu se čeká jen krátce na jeho zobrazení

@@ -1033,7 +1033,11 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
 - Testy: `hud/__tests__/VassalsPanel.behavior.test.tsx`, `hud/__tests__/FamilyPanel.behavior.test.tsx`,
   `lib/__tests__/house-view.test.ts`, `lib/__tests__/family-view.test.ts`,
   `village-game/__tests__/use-panels.behavior.test.tsx`; e2e `e2e/multiplayer.spec.ts` (A vydá kód → B se zaregistruje
-  s kódem → vazalství a upozornění → C vidí oba v seznamu hráčů). E2e otevírají Vazalové pomocníky
+  s kódem → vazalství a upozornění → C vidí oba v seznamu hráčů; strom vazalů – řetěz A → B → C: C vidí
+  B jako `house-lord` a A jako `house-overlord` o patro výš, A vidí C jako `house-subvassal` pod B)
+  a `e2e/family-tree.spec.ts` (nový rod: zakladatel s rokem založení a praporcem, čtyři manželky
+  vedle, čtyři synové pod ním od nejstaršího, žádná `family-unknown-head`; Vazalové
+  `house-independent`). E2e otevírají Vazalové pomocníky
   `openVassalsPanel` / `reopenVassalsPanel` (`e2e/helpers.ts` – kniha na záložce Vazalové, `reopen`
   knihu napřed zavře, ať se data načtou znovu) a Rod pomocníkem `openFamilyPanel`.
 
