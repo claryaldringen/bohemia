@@ -59,6 +59,13 @@ na návrh „Rozebrat jen tam, kde se něco vrátí“: „**Ano**“. Zbourat v
 - **Opustit** – u obydlí a dílen zrušené (Martin 12. 12. 2026 – Obydlí níž; dílna je dům
   řemeslníka – návrh Clauda), u ostatních staveb beze změny.
 - **Správce** dál jen rozebírá (přestavba, místo pro stavbu); sám nic nezapálí (návrh Clauda).
+- Podrobnosti implementace ([plán](../superpowers/plans/2026-12-12-dismantle-burn.md), návrh
+  Clauda): zapálené obydlí hoří **následující den** jako dům zapálený nepřítelem (akce jde nad vsí
+  dopočtenou do dneška); ohrada shoří hned a oheň z ní přeskočí na domy; Zapálit nemá podmínku
+  místa pro obyvatele – je to požár jako náhodný (obyvatelé k příbuzným). Nejrychlejší způsob
+  u nehořlavých: most přeseknout za práci útoku (50 člověkohodin), modlu a svatyni podetnout
+  (2 člověkohodiny), ostatní prací jako Rozebrat; most tím ztrácí dnešní Strhnout (bez klád –
+  nic se nevrací). Kronika: „Vesničané zapálili …“, ne „Nepřítel“.
 
 ## Opustit a zbourat
 
