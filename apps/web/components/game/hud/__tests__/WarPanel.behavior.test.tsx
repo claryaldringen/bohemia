@@ -59,7 +59,7 @@ describe('WarPanel – postoupení vsí v míru', () => {
       root.render(
         <WarPanel
           view={VIEW}
-          onClose={() => {}}
+
           onOfferPeace={onOfferPeace}
           ownVillages={[
             { id: 'a', name: 'Budeč', settlementId: 'm1', asleep: false },
@@ -90,7 +90,7 @@ describe('WarPanel – postoupení vsí v míru', () => {
       root.render(
         <WarPanel
           view={VIEW}
-          onClose={() => {}}
+
           onOfferPeace={() => {}}
           ownVillages={[{ id: 'a', name: 'Budeč', settlementId: 'm1', asleep: false }]}
         />,
@@ -110,7 +110,7 @@ describe('WarPanel – postoupení vsí v míru', () => {
 describe('WarPanel – lidé v poplatku', () => {
   it('muži v poplatku se pošlou ve svazku poplatku s plátcem', async () => {
     const onOfferPeace = vi.fn<(to: string, items: TermItem[], message: string | null) => void>();
-    act(() => root.render(<WarPanel view={VIEW} onClose={() => {}} onOfferPeace={onOfferPeace} />));
+    act(() => root.render(<WarPanel view={VIEW} onOfferPeace={onOfferPeace} />));
     await click('war-offer-peace');
     await act(async () => {
       const input = host.querySelector<HTMLInputElement>('[data-testid="peace-fee-men"]')!;
@@ -125,5 +125,23 @@ describe('WarPanel – lidé v poplatku', () => {
       payer: 'h-me',
       fee: { grainKg: 0, people: { men: 2, women: 0, families: 0 } },
     });
+  });
+});
+
+describe('WarPanel – obsah záložky Válka v knize', () => {
+  it('bez vlastního okna, hlavičky a křížku – nadpis, zavření a Esc obstará kniha', () => {
+    act(() => root.render(<WarPanel view={VIEW} />));
+    const panel = host.querySelector('[data-testid="war-panel"]');
+    expect(panel).not.toBeNull();
+    expect(panel?.getAttribute('role')).toBeNull();
+    expect(host.querySelector('[data-testid="war-close"]')).toBeNull();
+    expect(host.querySelectorAll('[data-testid="war-row"]')).toHaveLength(1);
+  });
+
+  it('bez války věta Nevedeš žádnou válku', () => {
+    act(() => root.render(<WarPanel view={{ ...VIEW, wars: [] }} />));
+    expect(host.querySelector('[data-testid="war-none"]')?.textContent).toBe(
+      'Nevedeš žádnou válku.',
+    );
   });
 });

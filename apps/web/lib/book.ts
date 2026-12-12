@@ -1,12 +1,13 @@
-// Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět a Rod a vazalové v jednom panelu se
+// Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod a vazalové a Válka v jednom panelu se
 // záložkami. Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit
 // do jedné knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej
-// na 1. místo“. Výběr záložky po kliku na knihu je návrh Clauda.
+// na 1. místo“; 12. 12. 2026 chtěl do knihy i panel války jako další záložku. Výběr záložky po
+// kliku na knihu je návrh Clauda.
 
 /** Záložka knihy v pořadí zleva. */
-export type BookTab = 'notices' | 'chronicle' | 'world' | 'house';
+export type BookTab = 'notices' | 'chronicle' | 'world' | 'house' | 'war';
 
-export const BOOK_TABS: readonly BookTab[] = ['notices', 'chronicle', 'world', 'house'];
+export const BOOK_TABS: readonly BookTab[] = ['notices', 'chronicle', 'world', 'house', 'war'];
 
 /** Název záložky do popisku a titulku knihy. */
 export const BOOK_TAB_NAMES: Readonly<Record<BookTab, string>> = {
@@ -14,12 +15,13 @@ export const BOOK_TAB_NAMES: Readonly<Record<BookTab, string>> = {
   chronicle: 'Kronika',
   world: 'Svět',
   house: 'Rod a vazalové',
+  war: 'Válka',
 };
 
 /**
  * Které záložky kniha má: kronika jen u živé vsi; svět u živé vsi hráče (ne u správce) a
- * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění a Rod a vazalové má kniha
- * vždy (prapor rodu byl v liště vždy, i před založením vsi).
+ * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění, Rod a vazalové a Válku má
+ * kniha vždy (prapor rodu i oštěpy války byly v liště vždy, i před založením vsi).
  */
 export interface BookTabs {
   chronicle: boolean;

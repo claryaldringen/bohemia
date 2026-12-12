@@ -105,7 +105,8 @@
     color: var(--ink-soft) !important;
   }
   .book-flow [class*='text-red-'],
-  .book-flow [class*='text-[#ff7a66]'] {
+  .book-flow [class*='text-[#ff7a66]'],
+  .book-flow [class*='text-[#e0a090]'] {
     color: #a3180a !important;
   }
   .book-flow [class*='text-[#ffb35c]'] {

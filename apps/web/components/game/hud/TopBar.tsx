@@ -1105,7 +1105,7 @@ export function TopBar({
   onSetSteward?: (villageId: string, on: boolean) => Promise<unknown>;
   /** Vývojový režim – po kliku na datum panel s tlačítky přeskoku času; bez něj null. */
   devTime: { pending: TimeSkip | null; onSkip: (skip: TimeSkip) => void } | null;
-  /** Zkřížené oštěpy (počet válek). */
+  /** Zkřížené oštěpy (počet válek) – otevřou knihu na záložce Válka; `open` – ta je otevřená. */
   war?: {
     wars: number;
     open: boolean;

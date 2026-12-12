@@ -224,6 +224,12 @@ export function VillageGame({
       toggle: () => (panels.houseOpen ? panels.closeHouse() : panels.openHouse()),
       close: panels.closeHouse,
     },
+    // záložka Válka – panel války (otevření načte rod a ohlášené průchody znovu)
+    war: {
+      open: panels.warOpen,
+      toggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
+      close: panels.closeWar,
+    },
     waiting: house.view?.waiting ?? 0,
     // kronika jen u živé vsi; svět u živé vsi hráče (ne u správce), v odříznuté krajině zašedlý
     tabs: {
@@ -458,8 +464,9 @@ export function VillageGame({
             onSetSteward={commands.toggleSteward}
             war={{
               wars: house.view?.wars.length ?? 0,
-              open: panels.warOpen,
-              onToggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
+              open: book.tab === 'war',
+              // oštěpy otevřou knihu na záložce Válka
+              onToggle: () => book.toggleTab('war'),
             }}
             lordAway={orders.away}
             book={{

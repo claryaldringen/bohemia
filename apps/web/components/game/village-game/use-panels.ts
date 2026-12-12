@@ -19,28 +19,30 @@ import { CONNECTION_FAILED } from './village-data';
 export interface Panels {
   /** Nabídka hry (F10) – po konci hry se neukáže (`menuShown` ve `VillageGame`). */
   menuOpen: boolean;
-  /** Otevře nabídku a zavře rod a panel války (umisťování a výběr zruší `VillageGame`). */
+  /** Otevře nabídku a zavře záložky rodu a války (umisťování a výběr zruší `VillageGame`). */
   showMenu: () => void;
   closeMenu: () => void;
-  /** Zavře nabídku, rod i panel války – otevřela se jiná záložka knihy (kronika, upozornění, svět). */
+  /** Zavře nabídku, rod i válku – otevřela se jiná záložka knihy (kronika, upozornění, svět). */
   closeAll: () => void;
   /** Záložka Rod a vazalové v knize je otevřená (`useHistoryPanels` – `house`). */
   houseOpen: boolean;
-  /** Otevře rod (zavře nabídku a panel války) a načte rod a odúmrti znovu. */
+  /** Otevře rod (zavře nabídku a záložku války) a načte rod a odúmrti znovu. */
   openHouse: () => void;
   closeHouse: () => void;
+  /** Záložka Válka v knize je otevřená (`useHistoryPanels` – `war`). */
   warOpen: boolean;
+  /** Otevře záložku Válka (zavře nabídku a rod) a načte rod a ohlášené průchody znovu. */
   openWar: () => void;
   closeWar: () => void;
-  /** Ohlášené průchody vojsk, na které hráč odpovídá (panel války). */
+  /** Ohlášené průchody vojsk, na které hráč odpovídá (záložka Válka). */
   passages: PassageView[];
   refreshPassages: () => Promise<void>;
   /**
-   * Ochrana vojskem zobrazené vsi (vassalage.md – Ochrana vojskem) – načte se při otevření panelu
-   * války a za otevřeného panelu znovu s každými novými daty vsi (strážní pána, kteří dorazí).
+   * Ochrana vojskem zobrazené vsi (vassalage.md – Ochrana vojskem) – načte se při otevření záložky
+   * Válka a za otevřené záložky znovu s každými novými daty vsi (strážní pána, kteří dorazí).
    */
   protection: ProtectionView | null;
-  /** Akce panelu války se serverem: chyba spojení = hláška, po úspěchu nové načtení ochrany. */
+  /** Akce záložky Válka se serverem: chyba spojení = hláška, po úspěchu nové načtení ochrany. */
   warAction: (
     run: () => Promise<{ error: string } | object>,
   ) => Promise<{ ok: true } | { error: string }>;
@@ -69,11 +71,11 @@ export interface Panels {
 }
 
 /**
- * Panely z lišty, které se střídají (web-ui.md – Panel „Rod a vazalové“, Panel války, Dialog
- * Odvody): nabídka hry, rod (záložka knihy), válka a odvody. Otevření jednoho zavře nabídku (a rod
- * s válkou jeden druhý); data panelu války a odvodů se načítají až při otevření, ochrana v panelu
- * války pak ještě s každými novými daty vsi. Ostatní záložky knihy (kronika, upozornění, svět) se
- * s nimi střídají přes `closeAll` (`useHistoryPanels`).
+ * Panely z lišty, které se střídají (web-ui.md – Panel „Rod a vazalové“, Kniha, Dialog Odvody):
+ * nabídka hry, rod a válka (záložky knihy) a odvody. Otevření jednoho zavře nabídku (a rod
+ * s válkou jeden druhý); data války a odvodů se načítají až při otevření, ochrana na záložce Válka
+ * pak ještě s každými novými daty vsi. Ostatní záložky knihy (kronika, upozornění, svět) se s nimi
+ * střídají přes `closeAll` (`useHistoryPanels`).
  */
 export function usePanels({
   refreshHouse,
@@ -85,7 +87,7 @@ export function usePanels({
   refreshHouse: () => Promise<void>;
   refreshEscheats: () => Promise<void>;
   setHouseError: (error: string | null) => void;
-  /** Zobrazená ves – nová data ze serveru (jiný otisk) obnoví ochranu v otevřeném panelu války. */
+  /** Zobrazená ves – nová data ze serveru (jiný otisk) obnoví ochranu na otevřené záložce Válka. */
   view: VillageView | null;
   viewRef: RefObject<VillageView | null>;
 }): Panels {
@@ -101,14 +103,14 @@ export function usePanels({
     void refreshEscheats();
   }, [refreshHouse, refreshEscheats, setHouseError]);
   const closeHouse = useCallback((): void => setHouseOpen(false), []);
-  // Panel války (war.md – Co hráč vidí): textový přehled válek; data jsou v pohledu na rod
+  // Záložka Válka (war.md – Co hráč vidí): textový přehled válek; data jsou v pohledu na rod
   const [passages, setPassages] = useState<PassageView[]>([]);
   const refreshPassages = useCallback(async (): Promise<void> => {
     try {
       const result = await passagesToAnswer();
       if ('passages' in result) setPassages(result.passages);
     } catch {
-      // ohlášení se ukážou při dalším otevření panelu
+      // ohlášení se ukážou při dalším otevření záložky
     }
   }, []);
   // ochrana vojskem (vassalage.md – Ochrana vojskem) – pro zobrazenou ves
@@ -122,7 +124,7 @@ export function usePanels({
       if (request !== protectionRequest.current) return;
       if ('protection' in result) setProtection(result.protection);
     } catch {
-      // ochrana se ukáže s dalšími daty vsi nebo při dalším otevření panelu
+      // ochrana se ukáže s dalšími daty vsi nebo při dalším otevření záložky
     }
   }, [viewRef]);
   const warAction = useCallback(
@@ -148,8 +150,8 @@ export function usePanels({
     void refreshPassages();
   }, [refreshHouse, refreshPassages]);
   const closeWar = useCallback((): void => setWarOpen(false), []);
-  // Ochrana je živá s daty vsi (server-events.md – Klient): při otevření panelu a za otevřeného
-  // panelu s každými novými daty zobrazené vsi (událost ze serveru, `pollVillage`) se načte znovu –
+  // Ochrana je živá s daty vsi (server-events.md – Klient): při otevření záložky a za otevřené
+  // záložky s každými novými daty zobrazené vsi (událost ze serveru, `pollVillage`) se načte znovu –
   // muž pána, který do vsi dorazí, se ukáže hned. Otisk pohledu (`stamp`) se mění jen s novými
   // daty ze serveru, ne s trasami vozů dopočtenými v prohlížeči.
   const viewKey = view ? `${view.id}|${view.stamp ?? view.dayIndex}` : null;

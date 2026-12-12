@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
   closeBook,
+  openBook,
   openHousePanel,
   registerAndEnterGame,
   reopenHousePanel,
@@ -820,10 +821,12 @@ test('válka: nový rod je pod ochranou, po jejím vypršení A opoví válku C 
   await panelA2.getByTestId('terms-message').fill('Chci na vás jít');
   await panelA2.getByTestId('terms-submit').click();
 
-  // A má v liště jednu válku a panel války s řádkem
+  // A má v liště jednu válku; oštěpy otevřou knihu na záložce Válka s řádkem
   await expect(a.getByTestId('war-count')).toHaveAttribute('data-wars', '1', { timeout: 30_000 });
   await closeBook(a); // kniha je modální – lišta pod jejím závojem kliknout nejde
   await a.getByTestId('war-toggle').click();
+  await expect(a.getByTestId('book-tab-war')).toHaveAttribute('aria-selected', 'true');
+  await expect(a.getByTestId('book-title')).toHaveText('Válka');
   await expect(a.getByTestId('war-row')).toHaveCount(1);
 
   // C dostane upozornění a vidí oštěpy s jednou válkou
@@ -879,8 +882,7 @@ test('mír: A a C jsou ve válce, C nabídne mír s poplatkem, A přijme → vá
       { timeout: 90_000 },
     )
     .toBe('1');
-  await closeBook(c); // kniha je modální – lišta pod jejím závojem kliknout nejde
-  await c.getByTestId('war-toggle').click();
+  await openBook(c, 'war');
   await c.getByTestId('war-offer-peace').click();
   // jedinou vsi rodu postoupit nejde (poslední mapa) – volba je zašedlá
   await c.getByTestId('peace-cede-side').selectOption('own');
@@ -1114,10 +1116,10 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
     [low, high],
   );
 
-  // A otevře panel války, rohem rozbalí vazaly – štít s odhadem, do roku 1350 jezdci (groups.md –
+  // A otevře knihu na záložce Válka, rohem rozbalí vazaly – štít s odhadem, do roku 1350 jezdci (groups.md –
   // 12j, 12l) – zvolí u B maximum (přepínač ∞) a svolá ho
   await pollVillage(a);
-  await a.getByTestId('war-count').click();
+  await openBook(a, 'war');
   const war = a.getByTestId('war-panel');
   await expect(war.getByTestId('war-row')).toHaveCount(1, { timeout: 30_000 });
   await war.getByTestId('war-summon').click();
@@ -1132,7 +1134,7 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   await war.getByTestId('war-summon-vassal').click();
   // Svolání nese posel ze vsi A (docs/code/war.md – Svolání): dialog vznikne na cestě a vazal ho
   // nevidí. Server actions jednoho klienta jdou za sebou, takže svolání čeká za načtením, které
-  // panel války spustil při otevření (rod, průchody, ochrana) – proto čekání na zápis.
+  // záložka Válka spustila při otevření (rod, průchody, ochrana) – proto čekání na zápis.
   const carried = (): Promise<{ id: string }[]> =>
     query<{ id: string }>(
       `SELECT id FROM dialog WHERE kind = 'summons' AND status = 'carried'
@@ -1225,10 +1227,9 @@ test('ochrana: vazal požádá pána o ochranu, pán pošle muže rodu, vazal je
     [idA, idB],
   );
 
-  // B v panelu války sepjatýma rukama požádá pána o ochranu zobrazené vsi
+  // B na záložce Válka sepjatýma rukama požádá pána o ochranu zobrazené vsi
   await pollVillage(b);
-  await closeBook(b); // kniha je modální – lišta pod jejím závojem kliknout nejde
-  await b.getByTestId('war-toggle').click();
+  await openBook(b, 'war');
   const warB = b.getByTestId('war-panel');
   await expect(warB.getByTestId('war-guards')).toHaveText('0', { timeout: 30_000 });
   await warB.getByTestId('war-request-protection').click();
@@ -1236,13 +1237,12 @@ test('ochrana: vazal požádá pána o ochranu, pán pošle muže rodu, vazal je
   await expect(warB.getByTestId('war-request-protection')).toBeDisabled({ timeout: 30_000 });
   await expect(warB.getByTestId('war-protection-error')).toHaveCount(0);
 
-  // A dostane „Ctibor žádá o ochranu.“, v panelu války pošle k vsi vazala jednoho muže rodu
+  // A dostane „Ctibor žádá o ochranu.“, na záložce Válka pošle k vsi vazala jednoho muže rodu
   await pollVillage(a);
   await expect(a.getByTestId('village-notice').filter({ hasText: 'žádá o ochranu' })).toBeVisible({
     timeout: 60_000,
   });
-  await closeBook(a); // kniha je modální – lišta pod jejím závojem kliknout nejde
-  await a.getByTestId('war-toggle').click();
+  await openBook(a, 'war');
   const warA = a.getByTestId('war-panel');
   const row = warA.getByTestId('war-guard-village').first();
   await expect(row).toBeVisible({ timeout: 30_000 });
@@ -1263,8 +1263,8 @@ test('ochrana: vazal požádá pána o ochranu, pán pošle muže rodu, vazal je
        SELECT id, $2 FROM "user" WHERE email = $1`,
     [emailB, Math.max(30, shift)],
   );
-  // panel války B zůstal otevřený od žádosti – počet strážných je živý: obnoví se s daty vsi
-  // (dotaz na ves dopočte dny cesty s novým posunem času), bez zavření a nového otevření panelu
+  // kniha B zůstala otevřená na záložce Válka od žádosti – počet strážných je živý: obnoví se s daty vsi
+  // (dotaz na ves dopočte dny cesty s novým posunem času), bez zavření a nového otevření knihy
   await expect(warB.getByTestId('war-guards')).toHaveText('0');
   await expect
     .poll(

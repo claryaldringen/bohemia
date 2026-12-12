@@ -16,7 +16,7 @@ import {
   type JourneyState,
 } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
-import { reopenHousePanel, useUniqueClientIp } from './helpers';
+import { openBook, reopenHousePanel, useUniqueClientIp } from './helpers';
 import { placeJourney, sendLord, villageWithMen } from './journey-helpers';
 import {
   crossesTo,
@@ -149,7 +149,7 @@ test('válka dvou hráčů: A nabídne mír s ročním tributem, B přijme, kron
       { timeout: 90_000 },
     )
     .toBe('1');
-  await a.getByTestId('war-toggle').click();
+  await openBook(a, 'war');
   await a.getByTestId('war-offer-peace').click();
   await a.getByTestId('peace-payer').selectOption('other');
   await a.getByTestId('peace-tribute').fill('40');

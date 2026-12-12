@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { dateOfDayIndex, type TermItem } from '@bohemia/game';
 import { formatGameDate } from '@/lib/game-date';
 import type { HouseView } from '@/lib/house-view';
@@ -17,8 +17,8 @@ const PEOPLE = [
 ] as const;
 
 // Panel války (war.md – Co hráč vidí): textový přehled válek rodu – s kým, od kdy, jak začala
-// a v jakém je stavu. Panel je textový záměrně (výjimka z pravidla „bez popisků“); mírové jednání
-// a svolání vazalů přibudou s dalšími úlohami války.
+// a v jakém je stavu. Panel je textový záměrně (výjimka z pravidla „bez popisků“). Je obsahem
+// záložky Válka v knize (web-ui.md – Kniha); nadpis, zavření a Esc obstará kniha.
 
 const ICON = '/icons/house';
 
@@ -259,7 +259,7 @@ function PassageAnnounce({
           maxLength={500}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          className="w-full rounded-sm border border-[#5c4526] bg-[#0f0b07] px-1 py-0.5 text-xs"
+          className="w-full rounded-sm border border-[#5c4526] bg-[#15100b] px-1 py-0.5 text-xs"
         />
       </Tooltip>
       {houses.map((h) => (
@@ -382,7 +382,7 @@ function ProtectionRows({
                 max={Math.max(1, protection.serviceMen)}
                 value={count}
                 onChange={(e) => setMen((m) => ({ ...m, [key]: Number(e.target.value) || 1 }))}
-                className="w-10 rounded-sm border border-[#5c4526] bg-[#0f0b07] px-1 text-xs"
+                className="w-10 rounded-sm border border-[#5c4526] bg-[#15100b] px-1 text-xs"
               />
             </Tooltip>
             <Tooltip content="Poslat muže na ochranu">
@@ -480,7 +480,6 @@ function PassageRows({
 export function WarPanel({
   view,
   error = null,
-  onClose,
   onOfferPeace,
   onSummon,
   loadSummons,
@@ -505,7 +504,6 @@ export function WarPanel({
   /** Vlastní vsi hráče (výběr vsí k postoupení v míru). */
   ownVillages?: readonly CedeVillage[];
   error?: string | null;
-  onClose: () => void;
   onOfferPeace?: (to: string, items: TermItem[], message: string | null) => void;
   /**
    * Svolá vazaly do zobrazené vsi (vassalage.md – Svolání); `men` – po vazalství počet nebo
@@ -529,38 +527,9 @@ export function WarPanel({
   const [offering, setOffering] = useState<string | null>(null);
   const [summoning, setSummoning] = useState<string | null>(null);
   const [announcing, setAnnouncing] = useState<string | null>(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.code === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   const wars = view?.wars ?? [];
   return (
-    <div
-      role="dialog"
-      aria-label="Válka"
-      data-testid="war-panel"
-      data-hud-block
-      className="hud-panel fixed top-12 right-2 z-40 w-[22rem] max-w-[calc(100vw-1rem)] p-3"
-    >
-      <div className="flex items-center gap-1.5 pb-2">
-        <Tooltip content="Válka">
-          <img src={`${ICON}/spears.png`} alt="" width={24} height={24} draggable={false} />
-        </Tooltip>
-        <Tooltip content="Zavřít">
-          <button
-            type="button"
-            aria-label="Zavřít"
-            data-testid="war-close"
-            className="hud-icon-button ml-auto flex h-6 w-6 items-center justify-center"
-            onClick={onClose}
-          >
-            <img src={`${ICON}/cross.png`} alt="" width={12} height={12} draggable={false} />
-          </button>
-        </Tooltip>
-      </div>
+    <div data-testid="war-panel">
       {!view ? (
         <div className="py-2 text-center text-sm opacity-70" aria-busy>
           …

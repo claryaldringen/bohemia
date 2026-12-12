@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { BOOK_TABS, bookTabOnOpen, bookTabUsable, type BookTab, type BookTabs } from '@/lib/book';
 
 /**
- * Panel záložky knihy – Upozornění, Kronika, Svět (`useNotices`, …), Rod a vazalové (`usePanels`);
- * otevření zavře ostatní.
+ * Panel záložky knihy – Upozornění, Kronika, Svět (`useNotices`, …), Rod a vazalové a Válka
+ * (`usePanels`); otevření zavře ostatní.
  */
 export interface BookPage {
   open: boolean;
@@ -20,15 +20,18 @@ export interface BookControl {
   toggle: () => void;
   /** Klik na záložku – zašedlou nebo chybějící neotevře. */
   select: (tab: BookTab) => void;
-  /** Zkratka záložky (J, U): otevře knihu na ní, na otevřené záložce knihu zavře. */
+  /**
+   * Zkratka záložky (J, U) a oštěpy války v liště: otevře knihu na ní, na otevřené záložce knihu
+   * zavře.
+   */
   toggleTab: (tab: BookTab) => void;
   close: () => void;
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět a Rod a vazalové v jednom panelu. Záložka
- * = otevřený panel; panely se střídají samy (otevření jednoho zavře ostatní), kniha si pamatuje
- * naposledy otevřenou záložku.
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod a vazalové a Válka v jednom panelu.
+ * Záložka = otevřený panel; panely se střídají samy (otevření jednoho zavře ostatní), kniha si
+ * pamatuje naposledy otevřenou záložku.
  */
 export function useBook({
   panels,

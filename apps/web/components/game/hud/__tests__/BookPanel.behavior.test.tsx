@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookTab, BookTabs } from '@/lib/book';
 import { BookPanel } from '../BookPanel';
 
-// Kniha (web-ui.md – Kniha): záložky Upozornění, Kronika, Svět a Rod a vazalové jako ikony, slova
-// jen v popiscích; standardní dialog (křížek, Esc, klik mimo).
+// Kniha (web-ui.md – Kniha): záložky Upozornění, Kronika, Svět, Rod a vazalové a Válka jako ikony,
+// slova jen v popiscích; standardní dialog (křížek, Esc, klik mimo).
 
 let host: HTMLDivElement;
 let root: Root;
@@ -62,11 +62,17 @@ const tabEl = (tab: BookTab): HTMLButtonElement | null =>
   host.querySelector<HTMLButtonElement>(`[data-testid="book-tab-${tab}"]`);
 
 describe('BookPanel', () => {
-  it('čtyři záložky jako ikony, Upozornění první, vybraná zvýrazněná, obsah pod nimi', () => {
+  it('pět záložek jako ikony, Upozornění první, vybraná zvýrazněná, obsah pod nimi', () => {
     render({ tab: 'world' });
     expect(
       [...host.querySelectorAll('[role="tab"]')].map((el) => el.getAttribute('data-testid')),
-    ).toEqual(['book-tab-notices', 'book-tab-chronicle', 'book-tab-world', 'book-tab-house']);
+    ).toEqual([
+      'book-tab-notices',
+      'book-tab-chronicle',
+      'book-tab-world',
+      'book-tab-house',
+      'book-tab-war',
+    ]);
     expect(host.querySelector('[data-testid="book-panel"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="book-content"]')?.textContent).toBe('obsah');
     expect(tabEl('chronicle')?.querySelector('img')?.getAttribute('src')).toBe(
@@ -82,6 +88,8 @@ describe('BookPanel', () => {
       '/icons/house/banner.png',
     );
     expect(tabEl('house')?.getAttribute('aria-label')).toBe('Rod a vazalové');
+    expect(tabEl('war')?.querySelector('img')?.getAttribute('src')).toBe('/icons/house/spears.png');
+    expect(tabEl('war')?.getAttribute('aria-label')).toBe('Válka');
     expect(tabEl('world')?.getAttribute('aria-selected')).toBe('true');
     expect(tabEl('chronicle')?.getAttribute('aria-selected')).toBe('false');
     // slova jen v popiscích: v záložce není text, jen ikona
@@ -94,6 +102,17 @@ describe('BookPanel', () => {
     expect(tip('chronicle')?.textContent).toBe('Kronika [J]');
     expect(tip('notices')?.textContent).toBe('Upozornění [U]');
     expect(tip('house')?.textContent).toBe('Rod a vazalové');
+    // válka zkratku nemá (oštěpy v liště ji neměly)
+    expect(tip('war')?.textContent).toBe('Válka');
+  });
+
+  it('Válka: nadpis kapitoly na levé stránce a název dialogu', () => {
+    render({ tab: 'war' });
+    expect(host.querySelector('[data-testid="book-title"]')?.textContent).toBe('Válka');
+    expect(host.querySelector('[data-testid="book-panel"]')?.getAttribute('aria-label')).toBe(
+      'Válka',
+    );
+    expect(tabEl('war')?.getAttribute('aria-selected')).toBe('true');
   });
 
   it('Rod a vazalové: počet vazalů u praporu, pečeť jen když něco čeká', () => {
@@ -137,6 +156,7 @@ describe('BookPanel', () => {
     expect(tabEl('world')).toBeNull();
     expect(tabEl('notices')).not.toBeNull();
     expect(tabEl('house')).not.toBeNull();
+    expect(tabEl('war')).not.toBeNull();
   });
 
   it('křížek, Esc i klik mimo knihu zavřou', () => {

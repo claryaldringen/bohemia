@@ -1672,7 +1672,7 @@ Přepínač postoje (Obrana / Evakuace) z panelu dvorce zmizel 9. 12. 2026 i se 
 akcí nastavení postoje – ves řídí hráč, za nepřítomného správce (groups.md, řádky 52–53; war.md v mapě
 kódu – Postoje vsi a včasný útěk). Ikony `war/shield-wall.png` a `war/forest.png` zůstávají
 v generátoru (`tools/blender/icons.py`). Upozornění `foreign-army` → „Cizí vojsko u vsi Kněžice!“
-(`lib/player-notices.ts`, panel války).
+(`lib/player-notices.ts`, záložka Válka v knize).
 Zavření vsi tlačítkem ve dvorci zaniklo – ves zavírají hlídky (village-contagion.md – Zavřená ves;
 plán 2026-12-05-patrols – Úloha 6).
 
@@ -2261,17 +2261,20 @@ Jádro a akce: `village-masonry.md` – Geometrie a cena kostela, Stavba kostela
   (data pohledu, výběr), `lib/scene/__tests__/church-placer.test.ts` (umisťování), `church-renderer.test.ts`
   (natočení modelu = obrys), `hud/__tests__/ChurchPanel.behavior.test.tsx` (panel rozměrů, panel a potvrzení).
 
-## Kniha – Upozornění, Kronika, Svět a Rod a vazalové (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
+## Kniha – Upozornění, Kronika, Svět, Rod a vazalové a Válka (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
 
 Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit do jedné
-knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej na 1. místo“.
-Podoba knihy a výběr záložky jsou návrhy Clauda.
+knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej na 1. místo“;
+a 12. 12. 2026 chtěl do knihy přesunout i panel války jako další záložku. Podoba knihy, výběr
+záložky, ikona a barva záložky Válka jsou návrhy Clauda.
 
 - **Lišta:** jedna ikona knihy `icons/resources/chronicle.png` (`book-toggle`, popisek „Kniha“)
   vlevo od zkřížených oštěpů války; vpravo nahoře číslo nepřečtených upozornění (`notices-unread`),
   vpravo dole pečeť s počtem čekajících věcí rodu (`house-waiting`, jen když něco čeká – dřív
   u praporu rodu, který z lišty zmizel). Bez vsi i u vymřelé vsi tam je (upozornění a rod má hráč
-  vždy).
+  vždy). Zkřížené oštěpy války (`war-toggle`, počet válek `war-count`) v liště zůstaly a otevřou
+  knihu na záložce Válka (`BookControl.toggleTab('war')`, `aria-expanded` = otevřená záložka
+  Války); samostatné okno panelu války zaniklo 12. 12. 2026.
 - **Panel – samostatná obrazovka** (Martin 11. 12. 2026: „Ta kniha – udělej ji jako fakt reálnou
   knihu se záložkami. Udělej to na samostatnou obrazovku – nemusí to být okno nad krajinou.
   Ušetříme tím prostředky a získáme víc místa“; provedení je návrh Clauda). `BookPanel` je přes
@@ -2309,34 +2312,47 @@ Podoba knihy a výběr záložky jsou návrhy Clauda.
   okraje desek v pořadí `BOOK_TABS`, každý s ikonou oddílu a jménem v popisku (`Tooltip`,
   vybraná záložka popisek nemá a vystupuje víc): Upozornění (`book-tab-notices`, `bell.png`,
   číslo nepřečtených `book-tab-unread`), Kronika (`book-tab-chronicle`, `chronicle.png`), Svět
-  (`book-tab-world`, `world.png`) a Rod a vazalové (`book-tab-house`, `house/banner.png`, počet
-  vazalů `house-vassal-count`, pečeť čekajících věcí `book-tab-waiting`); popisky „Upozornění
-  [U]“, „Kronika [J]“, „Svět“, „Rod a vazalové“. Obsah záložky jsou panely `NoticesPanel`,
-  `ChroniclePanel`, `WorldPanel` a `HousePanel` (testid `notices-panel`, `chronicle-panel`,
-  `world-panel`, `house-panel`).
+  (`book-tab-world`, `world.png`), Rod a vazalové (`book-tab-house`, `house/banner.png`, počet
+  vazalů `house-vassal-count`, pečeť čekajících věcí `book-tab-waiting`) a Válka (`book-tab-war`,
+  `house/spears.png` jako oštěpy v liště, okrová stužka); popisky „Upozornění [U]“, „Kronika [J]“,
+  „Svět“, „Rod a vazalové“, „Válka“. Obsah záložky jsou panely `NoticesPanel`, `ChroniclePanel`,
+  `WorldPanel`, `HousePanel` a `WarPanel` (testid `notices-panel`, `chronicle-panel`,
+  `world-panel`, `house-panel`, `war-panel`).
+- **Záložka Válka** (`WarPanel`, war.md – Co hráč vidí): dřív samostatné okno vpravo nahoře
+  s vlastní hlavičkou, křížkem (`war-close`) a Esc; teď jen obsah – nadpis „Válka“ (`book-title`),
+  zavření a Esc obstará kniha. Ovládací prvky a jejich testid uvnitř (`war-row`, `war-none`,
+  `war-summon`, `war-offer-peace`, `war-passage-open`, ochrana `war-guard-*`, `war-error`…) se
+  nezměnily. Vstupy s tmavým podkladem mají `bg-[#15100b]` (v knize průhledný) a chybový text
+  `text-[#e0a090]` má v `.book-flow` rudý inkoust.
 - **Záložky** (`BookTabs`): Kronika jen u živé vsi; Svět u živé vsi hráče, ne u správce cizí vsi
   (`STEWARD_ONLY`), v odříznuté krajině zašedlý s důvodem `WORLD_ISOLATED` v popisku
-  (`bookTabUsable`); Upozornění a Rod a vazalové vždy (prapor rodu byl v liště vždy, i před
-  založením vsi). `VillageGame` je skládá a předá `useHistoryPanels`.
+  (`bookTabUsable`); Upozornění, Rod a vazalové a Válka vždy (prapor rodu i oštěpy války byly
+  v liště vždy, i před založením vsi). `VillageGame` je skládá a předá `useHistoryPanels`.
 - **Výběr záložky** (`bookTabOnOpen`): klik na knihu otevře Upozornění, jsou-li nepřečtená; jinak
   Rod a vazalové, čeká-li něco v rodu (pečeť); jinak naposledy otevřenou záložku; nejde-li otevřít
   nebo kniha ještě otevřená nebyla, první otevíratelnou zleva (Upozornění). Klávesy J a U otevřou
   knihu rovnou na své záložce, opakovaný stisk na otevřené záložce knihu zavře
-  (`BookControl.toggleTab`); rod ani svět zkratku nemají (prapor v liště ji neměl).
-- **Stav:** záložka = otevřený panel (`useNotices`, `useChronicle`, `useWorldDescription` a rod
-  z `usePanels` – `houseOpen`), které se dál střídají samy (`closeOthers`, `othersOpen` – otevřený
-  rod je v `othersOpen`, otevření jiné záložky ho zavře přes `closeAll`); `useBook` z nich odvodí
+  (`BookControl.toggleTab`); rod, svět ani válka zkratku nemají (prapor ani oštěpy v liště ji
+  neměly). Oštěpy v liště se chovají jako zkratka záložky Válka.
+- **Stav:** záložka = otevřený panel (`useNotices`, `useChronicle`, `useWorldDescription`, rod
+  a válka z `usePanels` – `houseOpen`, `warOpen`), které se dál střídají samy (`closeOthers`,
+  `othersOpen` – otevřený rod i válka jsou v `othersOpen`, otevření jiné záložky je zavře přes
+  `closeAll`; `openHouse` a `openWar` zavřou jedna druhou); `useBook` z nich odvodí
   `tab`, pamatuje si
   naposledy otevřenou záložku a otevírá přes jejich `toggle`. Zavření knihy zavře všechny panely
   bez ohledu na `open` – posluchač Esc v `Dialog` může držet zavření z dřívějšího vykreslení.
   **Otevřené:** v e2e „křest rodu“ (po křtu, s vybraným vojvodou) Esc knihu nezavřel, ač výběr
   vojvody zrušil; jinde Esc knihu zavírá. Příčina nenalezena – test zavírá křížkem. Data se načítají jako dřív – kronika
-  a svět při otevření záložky, upozornění i se zavřenou knihou (kvůli číslu).
+  a svět při otevření záložky, upozornění i se zavřenou knihou (kvůli číslu), válka (rod,
+  ohlášené průchody) při otevření záložky a ochrana vojskem ještě s každými novými daty vsi.
 - **Testy:** `lib/__tests__/book.test.ts`, `hooks/__tests__/use-book.behavior.test.tsx`,
   `hud/__tests__/BookPanel.behavior.test.tsx` (stránkování, záložky, pozastavení), `lib/scene/__tests__/scene-loop.pause.test.ts`, `TopBar.test.tsx` (ikona knihy, pečeť, prapor
   v liště není); e2e otevírají knihu pomocníkem `openBook(page, záložka)` (`e2e/helpers.ts`),
   `village.spec.ts` – „panel Kronika“ (první záložka Upozornění, Esc na záložce rodu s vybraným
-  pánem).
+  pánem); záložku Války otevírají `openBook(page, 'war')` e2e `multiplayer.spec.ts` („mír“,
+  „svolání“, „ochrana“) a `multiplayer-war.spec.ts` („válka dvou hráčů“), oštěpy v liště
+  `multiplayer.spec.ts` – „válka: nový rod je pod ochranou“. Komponentově
+  `hud/__tests__/WarPanel.behavior.test.tsx` (obsah bez okna a křížku).
 
 ## Panel Kronika (absence.md – Návrat, `hud/ChroniclePanel.tsx`, `lib/chronicle-view.ts`)
 
@@ -2484,9 +2500,10 @@ Mizející řádky nahoře uprostřed (upozornění vsi, upozornění mezi hrá�
   a `z-40`). Dřív byly pod nimi: upozornění doručené za otevřené knihy (událost `notices` ho
   dočte hned, server ho tím označí za přečtené) zmizelo pod knihou a po 6 s nadobro, hráč ho
   viděl jen jako číslo u záložky Upozornění (e2e „pozvánka“ – pozvatel s otevřeným rodem).
-  Klik na řádek s otevřenou knihou: rod přepne záložku knihy, válka knihu zavře (`othersOpen`),
-  Odvody leží nad ní; varování otevírá dvorec, který leží pod knihou – `usePlayerNotices` ji
-  napřed zavře (`closeBook`, ref z `VillageGame`).
+  Klik na řádek s otevřenou knihou: rod a válka přepnou záložku knihy (`openHouse`, `openWar`;
+  kronika, upozornění a svět se zavřou přes `othersOpen`), Odvody leží nad ní; varování otevírá
+  dvorec, který leží pod knihou – `usePlayerNotices` ji napřed zavře (`closeBook`, ref
+  z `VillageGame`).
 - **Klik mimo ves** (návrh Clauda): panely vsi tam nejsou, a tak klik na řádek s cílem (`onOpen`)
   nebo na trvalé upozornění napřed vrátí scénu domů jako ⌂ (`away` – zpět ze sledování skupiny,
   známé mapy nebo tažení), pak otevře, kam upozornění vede (rod, válka, odvody, dvorec vsi

@@ -54,8 +54,8 @@ import type { Panels } from './use-panels';
 import { CONNECTION_FAILED } from './village-data';
 
 /**
- * Panely z lišty v pořadí, v jakém leží přes scénu: nabídka hry, válka, kniha (upozornění,
- * kronika, svět, rod a vazalové), odúmrť a odvody. Otevřená nabídka ostatní panely skryje. Akce
+ * Panely z lišty v pořadí, v jakém leží přes scénu: nabídka hry, kniha (upozornění, kronika, svět,
+ * rod a vazalové, válka), odúmrť a odvody. Otevřená nabídka ostatní panely skryje. Akce
  * rodu a války jdou na server přímo (`negotiate`, `warAction`), ne přes frontu akcí vsi.
  */
 export function VillagePanels({
@@ -101,7 +101,7 @@ export function VillagePanels({
   chronicle: ChronicleControl;
   noticeHistory: NoticesControl;
   world: WorldDescriptionControl;
-  /** Kniha – záložka Upozornění, Kronika, Svět nebo Rod a vazalové (web-ui.md – Kniha). */
+  /** Kniha – záložka Upozornění, Kronika, Svět, Rod a vazalové nebo Válka (web-ui.md – Kniha). */
   book: BookControl;
   onSelectVillage: (village: VillageListItem) => void;
   /** Pošle výpravu na trh; vrátí důvod odmítnutí, nebo null. */
@@ -124,71 +124,6 @@ export function VillagePanels({
           soundOn={soundOn}
           onToggleSound={onToggleSound}
           devMenu={devMenu}
-        />
-      )}
-      {panels.warOpen && !menuShown && (
-        <WarPanel
-          view={house.view}
-          error={house.error}
-          onClose={panels.closeWar}
-          ownVillages={(view?.villages ?? [])
-            .filter((v) => !v.stewarded)
-            .map((v) => ({
-              id: v.id,
-              name: v.name,
-              settlementId: v.settlementId,
-              asleep: v.extinct || v.abandoned,
-            }))}
-          onOfferPeace={(to, items, message) =>
-            negotiate(() => openNegotiation({ to, items, message }))
-          }
-          onSummon={async (warId, vassalageIds, men) => {
-            const targetVillageId = viewRef.current?.id;
-            if (!targetVillageId) return { error: CONNECTION_FAILED };
-            try {
-              const result = await summonVassals({ warId, vassalageIds, targetVillageId, men });
-              if ('error' in result) return result;
-              void refreshHouse();
-              return { ok: true };
-            } catch {
-              return { error: CONNECTION_FAILED };
-            }
-          }}
-          loadSummons={async (warId) => {
-            try {
-              const result = await summonsPanel({ warId, villageId: viewRef.current?.id ?? null });
-              return 'error' in result ? null : result.panel;
-            } catch {
-              return null;
-            }
-          }}
-          onLeadServiceMen={() => {
-            const villageId = viewRef.current?.id;
-            if (!villageId) return Promise.resolve({ error: CONNECTION_FAILED });
-            return warAction(() => leadServiceMen({ villageId }));
-          }}
-          refreshKey={view ? `${view.id}|${view.stamp ?? view.dayIndex}` : null}
-          protection={panels.protection}
-          onRequestProtection={(vassalageId) => {
-            const villageId = viewRef.current?.id;
-            if (!villageId) return Promise.resolve({ error: CONNECTION_FAILED });
-            return warAction(() => requestProtection({ vassalageId, villageId }));
-          }}
-          onSendProtection={(vassalageId, villageId, men) =>
-            warAction(() => sendProtection({ vassalageId, villageId, men }))
-          }
-          onRecallProtection={(vassalageId, villageId) =>
-            warAction(() => recallProtection({ vassalageId, villageId }))
-          }
-          onAnnouncePassage={(warId, toHouse, message) =>
-            warAction(() => announceWarPassage({ warId, house: toHouse, message }))
-          }
-          passages={panels.passages}
-          onAnswerPassage={(passageId, trust) => {
-            void answerPassage({ passageId, trust })
-              .then(() => panels.refreshPassages())
-              .catch(() => undefined);
-          }}
         />
       )}
       {book.tab !== null && !menuShown && (
@@ -275,6 +210,73 @@ export function VillagePanels({
               onSelectVillage={(villageId) => {
                 const target = view?.villages.find((v) => v.id === villageId);
                 if (target) onSelectVillage(target);
+              }}
+            />
+          )}
+          {book.tab === 'war' && (
+            <WarPanel
+              view={house.view}
+              error={house.error}
+              ownVillages={(view?.villages ?? [])
+                .filter((v) => !v.stewarded)
+                .map((v) => ({
+                  id: v.id,
+                  name: v.name,
+                  settlementId: v.settlementId,
+                  asleep: v.extinct || v.abandoned,
+                }))}
+              onOfferPeace={(to, items, message) =>
+                negotiate(() => openNegotiation({ to, items, message }))
+              }
+              onSummon={async (warId, vassalageIds, men) => {
+                const targetVillageId = viewRef.current?.id;
+                if (!targetVillageId) return { error: CONNECTION_FAILED };
+                try {
+                  const result = await summonVassals({ warId, vassalageIds, targetVillageId, men });
+                  if ('error' in result) return result;
+                  void refreshHouse();
+                  return { ok: true };
+                } catch {
+                  return { error: CONNECTION_FAILED };
+                }
+              }}
+              loadSummons={async (warId) => {
+                try {
+                  const result = await summonsPanel({
+                    warId,
+                    villageId: viewRef.current?.id ?? null,
+                  });
+                  return 'error' in result ? null : result.panel;
+                } catch {
+                  return null;
+                }
+              }}
+              onLeadServiceMen={() => {
+                const villageId = viewRef.current?.id;
+                if (!villageId) return Promise.resolve({ error: CONNECTION_FAILED });
+                return warAction(() => leadServiceMen({ villageId }));
+              }}
+              refreshKey={view ? `${view.id}|${view.stamp ?? view.dayIndex}` : null}
+              protection={panels.protection}
+              onRequestProtection={(vassalageId) => {
+                const villageId = viewRef.current?.id;
+                if (!villageId) return Promise.resolve({ error: CONNECTION_FAILED });
+                return warAction(() => requestProtection({ vassalageId, villageId }));
+              }}
+              onSendProtection={(vassalageId, villageId, men) =>
+                warAction(() => sendProtection({ vassalageId, villageId, men }))
+              }
+              onRecallProtection={(vassalageId, villageId) =>
+                warAction(() => recallProtection({ vassalageId, villageId }))
+              }
+              onAnnouncePassage={(warId, toHouse, message) =>
+                warAction(() => announceWarPassage({ warId, house: toHouse, message }))
+              }
+              passages={panels.passages}
+              onAnswerPassage={(passageId, trust) => {
+                void answerPassage({ passageId, trust })
+                  .then(() => panels.refreshPassages())
+                  .catch(() => undefined);
               }}
             />
           )}

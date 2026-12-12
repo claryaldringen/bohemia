@@ -18,6 +18,8 @@ const TAB_ICONS: Readonly<Record<BookTab, string>> = {
   chronicle: '/icons/resources/chronicle.png',
   world: '/icons/resources/world.png',
   house: '/icons/house/banner.png',
+  // zkřížené oštěpy jako u války v liště
+  war: '/icons/house/spears.png',
 };
 
 /** Barva látkového jazýčku záložky (návrh Clauda). */
@@ -26,6 +28,7 @@ const TAB_COLORS: Readonly<Record<BookTab, string>> = {
   chronicle: '#2f5d7a',
   world: '#3f6b3a',
   house: '#6a3f86',
+  war: '#7a5a24',
 };
 
 /** Mezera mezi sloupci = hřbet; musí odpovídat `column-gap` v `.book-flow` (3,5 rem). */
@@ -56,12 +59,13 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět a Rod a vazalové jako samostatná obrazovka
- * přes celé okno – kožené desky, dvě stránky se hřbetem uprostřed a barevné záložky na pravém
- * okraji (ikona, jméno v popisku, počítadla). Obsah záložky teče ze sloupce levé stránky do
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod a vazalové a Válka jako samostatná
+ * obrazovka přes celé okno – kožené desky, dvě stránky se hřbetem uprostřed a barevné záložky na
+ * pravém okraji (ikona, jméno v popisku, počítadla). Obsah záložky teče ze sloupce levé stránky do
  * sloupce pravé a dál na další rozložení; listuje se šipkami u okraje, klávesami ←/→ a kolečkem,
  * dole je číslo stránky. Krajina pod knihou se nekreslí (`onOpenChange` – scéna se pozastaví);
- * Svět v odříznuté krajině zašedne s důvodem. Obsah záložky dodá volající (`NoticesPanel`, …).
+ * Svět v odříznuté krajině zašedne s důvodem. Obsah záložky dodá volající (`NoticesPanel`, …,
+ * `WarPanel`).
  */
 export function BookPanel({
   tab,
@@ -93,7 +97,8 @@ export function BookPanel({
   closeOnEscape?: boolean;
   children: ReactNode;
 }): ReactElement {
-  // chybějící záložky (kronika bez živé vsi, svět u správce) se nekreslí; upozornění a rod vždy
+  // chybějící záložky (kronika bez živé vsi, svět u správce) se nekreslí; upozornění, rod
+  // a válka vždy
   const shown = BOOK_TABS.filter((candidate) =>
     candidate === 'chronicle' ? tabs.chronicle : candidate !== 'world' || tabs.world !== null,
   );
