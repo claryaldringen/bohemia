@@ -37,7 +37,10 @@ vazalem se může stát. Případně začíná zcela svobodný.**“
 3. **Svobodný** – Svobodný nováček níž.
 
 - **Začít znovu = nový rod** (návrh Clauda): projde stejnou cestou jako nováček bez pozvánky
-  (odříznutá krajina, volba pána nebo svobodný); jméno vojvody se dál předvyplní.
+  (odříznutá krajina, volba pána nebo svobodný); jméno vojvody se dál předvyplní. Rod, který hráč
+  se živými vsemi opustil, zůstane ve světě a vede ho NPC (Martin 12. 12. 2026 –
+  [obyvatelstvo](population.md), Rod převezme NPC); v Nabídce pánů se nenabízí – je to NPC rod
+  (Kdo se nabízí níž).
 
 Volba 2 nebo 3 padne při vstupu do hry, před stavbou vesnice (návrh Clauda – v úvodní obrazovce
 vedle jména rodu). Hlídá to i server (návrh Clauda): odříznutý hráč založí ves až po odeslané

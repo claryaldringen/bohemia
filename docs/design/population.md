@@ -593,10 +593,34 @@ jich bude moci mít více), tak pro něj hra končí – musí začínat znovu.�
 - **Začít znovu z nabídky** (Martin, 18. 10. 2026: „Měl bych mít k dispozici menu, ve kterém
   bych mohl restartovat hru.“): nabídka hry jako v 0 A.D. (tlačítko vpravo v horní liště, F10)
   má **Začít znovu**, **Odhlásit** a **Zpět do hry**. Začít znovu jde i se živou vsí – po
-  potvrzení v nabídce („Ves i rod zaniknou, začneš v nové krajině.“) jde sídlo i s živou vsí do
-  archivu (ves se dál nedopočítává) a hráč dostane nové sídelní sídlo s novou krajinou jako po
-  konci hry. Dokud ves není (zakládání), není co začínat znovu. Opakované i souběžné potvrzení
-  založí jediné nové sídlo; o všem rozhoduje server (návrh Clauda).
+  potvrzení v nabídce hráč dostane nové sídelní sídlo s novou krajinou jako po konci hry.
+  ~~Sídlo i s živou vsí jde do archivu (ves se dál nedopočítává) – „Ves i rod zaniknou, začneš
+  v nové krajině.“~~ – nahrazeno 12. 12. 2026: rod převezme NPC (bod níž). Dokud ves není
+  (zakládání), není co začínat znovu. Opakované i souběžné potvrzení založí jediné nové sídlo
+  a rod převezme NPC jednou; o všem rozhoduje server (návrh Clauda).
+- **Rod převezme NPC** (Martin 12. 12. 2026: „hráč může hru kdykoliv opustit, tj. začít znovu.
+  Jeho roli pak převezme nějaký NPC hráč.“) – platí pro Začít znovu z nabídky se živým rodem
+  kdykoli, i během nájezdu; vzdání vsi pod nájezdem ze 14. 11. 2026 tím padá ([válka](war.md) –
+  Začít znovu během nájezdu). Návrh Clauda, jak to hra provede:
+  1. **Rod zůstane ve světě, jak je** – vsi, lidé, stavby, pole, zásoby a dobytek, muži rodu,
+     vazalové, páni, dohody, války i zajatci; nic nezanikne a nic nepřejde na jiný rod. Ves pod
+     nájezdem se nevzdá – nájezd běží dál a ves se brání jako každá ves, za kterou hráč nehraje.
+  2. **Rod vede NPC hráč** – v každé vsi rodu je zapnutý [správce vsi](steward.md) a ves
+     reaguje na nebezpečí jako ves počítačového rodu (Martin 12. 12. 2026 k reakci vsi na
+     skupinu: „To záleží na hráči, ať už živém nebo NPC“). Jak rod jedná s ostatními rody:
+     [vazalství](vassalage.md) – Začít znovu.
+  3. **Výpravy rodu jdou domů** – každá skupina dostane rozkaz Domů, ať ji vede kdokoli (hráčův
+     muž, zástupce nebo NPC velitel), stejně jako dřív tažení útočníka, který dal Začít znovu;
+     kořist, dobytek a zajatce, které nese, vezme s sebou. Výprava skončí, až dojde domů. Muži
+     rodu ve službě v cizí výpravě v ní zůstanou – dohoda trvá.
+  4. **Hráč** začne nový rod jako nováček bez pozvánky ([nováčci](newcomers.md) – Tři cesty do
+     světa); jméno vojvody se předvyplní jako dosud. Starý rod je pro něj od té chvíle cizí rod –
+     nic v něm neřídí a jeho otázky a upozornění dostává NPC.
+  5. **Potvrzení v nabídce:** „Rod převezme NPC, začneš v nové krajině.“
+  6. **Po konci hry** (vymřely všechny vsi nebo rod po meči) není koho převzít – Začít znovu jako
+     dosud: staré sídlo jde do archivu, s pánem odúmrť ([vojvodova rodina](lord.md) – Konec rodu).
+  7. **Důsledek:** každé Začít znovu se živým rodem nechá ve světě jeden rod navíc, který vede
+     NPC; Martin žádnou mez neurčil a hra žádnou nemá.
 
 ### Nové obydlí (rozhoduje hráč)
 
@@ -1010,8 +1034,9 @@ hladu po ≈ 6 letech, osetá plocha ÷ pole a zásoby ÷ potřeba po 20. roce.
 | Lidé umírají hlady, ves může vymřít; bez vsí hráč začíná znovu                        | Martin (18. 10. 2026)                      |
 | Nahromaděný hlad, prahy 20 / 12 dní, smrt bez jídla do 60 / 45 dní                    | návrh Clauda                               |
 | Hlad přibývá pod 90 % přídělu, od 90 % ubývá; v hájení den pod prahem                 | návrh Clauda                               |
-| Restart: staré sídlo do archivu, nové sídelní sídlo s novou krajinou                  | návrh Clauda                               |
+| Restart po konci hry: staré sídlo do archivu, nové sídelní sídlo s novou krajinou     | návrh Clauda                               |
 | Začít znovu jde i se živou vsí – z nabídky hry (F10), po potvrzení                    | Martin (18. 10. 2026)                      |
+| Začít znovu se živým rodem: rod zůstane ve světě a vede ho NPC                        | Martin (12. 12. 2026)                      |
 | Podoba hájení: dospělí neumírají, poloviční dětská úmrtnost                           | návrh Clauda                               |
 | Kapacity 6 / 8, ceny 60 / 220 člověkodní (roční období / rok), životnosti             | návrh Clauda                               |
 | Porodnost, úmrtnost, opravy až polovina příspěvku domácnosti                          | návrh Clauda                               |

@@ -750,7 +750,16 @@ Clauda.
   nikdo v ní nežije).
 - **Začít znovu** jako dosud: sídlo i se vsí jde do archivu, hráč dostane nové sídelní sídlo
   s novou krajinou a panel „Jméno vojvody“ předvyplněný posledním jménem – nový rod se
-  zakladateli výš. Začít znovu z nabídky se živým rodem se nemění.
+  zakladateli výš. ~~Začít znovu z nabídky se živým rodem se nemění.~~
+  – nahrazeno 12. 12. 2026 (níž).
+- **Po konci rodu NPC rod nepřevezme** (plyne z Martina 12. 12. 2026 – převzít jde jen živý rod):
+  Začít znovu z nabídky se živým rodem nechá rod ve světě a vede ho NPC
+  ([obyvatelstvo](population.md) – Rod převezme NPC). Vymře-li ale rod po meči, není koho převzít
+  – rod bez mužů po meči nemá kdo vést, proto tady dál platí „Začít znovu, ves zanikne“
+  (Martin 24. 10. 2026) a s pánem odúmrť (změna 2. 11. výš). Totéž, když vymřou všechny vsi.
+- **Rod, který vede NPC, končí stejně** (návrh Clauda): vymře-li po meči, jeho vsi zaniknou, nebo
+  s pánem připadnou pánovi jako odúmrť; obrazovku porážky nikdo nevidí a jeho vsi nikdo
+  neodkládá do archivu – zůstanou ve světě a chátrají (bod níž).
 - Až bude sdílená mapa světa, zaniklá ves na ní zůstane a chátrá ([opuštěné
   stavby](abandonment.md)) – navrhne mapa světa.
 

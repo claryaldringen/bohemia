@@ -550,7 +550,34 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
 ### Začít znovu
 
 - Začne-li hráč znovu (po vymření nebo z nabídky hry – [obyvatelstvo](population.md)), nový rod
-  je nezávislý jako hráč bez pozvánky; dohody starého rodu skončily jeho vymřením (výš).
+  je nezávislý jako hráč bez pozvánky; po vymření dohody starého rodu skončily jeho vymřením
+  (výš). ~~Totéž z nabídky se živým rodem.~~ – nahrazeno 12. 12. 2026 (bod níž).
+- **Rod, který hráč opustil, převezme NPC** (Martin 12. 12. 2026: „hráč může hru kdykoliv opustit,
+  tj. začít znovu. Jeho roli pak převezme nějaký NPC hráč.“). Rod nekončí; návrh Clauda, jak to
+  hra provede:
+  - **Dohody a války trvají** – vazalství nahoru i dolů s podmínkami a pohledávkami, půjčky,
+    tribut míru, správy vsí (i správa cizí vsi, kterou rod měl – řídí ji teď NPC a držitel ji smí
+    odvolat jako dosud), války i zajatci. Rozběhnutá jednání běží dál.
+  - **NPC jedná jako počítačový rod** – Martin 10. 12. 2026: „Počítačové rody se budou chovat
+    korektně tak, aby udržovaly společenskou smlouvu feudálního systému“: na svolání přijde, na
+    žádost vazala o pomoc pošle všechny muže, kteří můžou, porušení slibu míru mezi svými vazaly
+    vyřeší výpovědí útočníkovi a sám nikoho nenapadne (Slib míru výš; [skupiny](groups.md) –
+    Doplnění při Úloze B13); pokřtí se jako počítačový rod ([křesťanství](christianity.md)).
+  - **Kde počítačový rod nic nedělá, jedná za něj formální správce jako za hráče, který
+    nehraje** ([nepřítomnost](absence.md) – Povinnosti vazala, když hráč nehraje; Opuštěný rod):
+    roční Odvody odvede po lhůtě (domluvené, nejvýš co ves může postrádat – míň je neplnění),
+    jednání, na které nikdo neodpoví, po roce vyprší, a co čeká na rozhodnutí pána (rozsudek
+    sporu, dělení odúmrti), čeká dál.
+  - **Podmínky dohody s rodem pod NPC** se mění jen jednáním (jako s hráčem, který nehraje);
+    přímá změna podmínek pánem, kterou NPC vždy přijme, platí dál jen pro povýšeného vesničana
+    (Povýšení vesničana níž – návrh Clauda).
+  - **Pozvánky a nástupnictví bez losu** patří hráči, ne rodu: nevyužitý pozvánkový kód přivede
+    nováčka k novému rodu hráče a nástupnictví za pozvané hráči zůstanou (beze změny).
+  - **Vymře-li rod pod NPC**, končí jako rod hráče: s pánem odúmrť (výš), bez pána vsi zaniknou
+    ([vojvodova rodina](lord.md) – Konec rodu).
+  - **Podrobit rod pod NPC** jde zatím jen jako hráče, který nehraje – válkou a pleněním; jednání
+    s ním vyprší. Otevřené: Otázka 1 plánu
+    [2026-12-12-restart-npc](../superpowers/plans/2026-12-12-restart-npc.md).
 
 ## Správce a tři role ve vsi (Martin 2. 11. 2026)
 

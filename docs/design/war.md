@@ -525,7 +525,8 @@ o evakuaci (defaultní nastavení).“
   dál nedrancuje (Martin 14. 11. 2026 – „Ano“). Vzdáním končí i varování vsi před tímto vojskem:
   ves před odcházejícím vojskem neutíká, neposílá posla a nastavení za ni nerozhoduje (návrh
   Clauda); kdo už odešel nebo běží, jde dál. Ves zůstává rodu; dokud zajetí trvá, vede ji dědic
-  nebo správce. „Ves připadne útočníkovi celá“ platí jen pro Začít znovu během nájezdu.
+  nebo správce. ~~„Ves připadne útočníkovi celá“ platí jen pro Začít znovu během nájezdu.~~
+  – nahrazeno 12. 12. 2026: ves se nevzdává ani při Začít znovu (Začít znovu během nájezdu níž).
 - **Nahrazuje** (Martin 14. 11. 2026: „Ok, pusť se do toho“): tři postoje vsi a „Přítomný hráč dostane upozornění a smí velet sám“
   (Obránci – postoje a útěk) a lhůtu hráče 1 herní den (Varování, poslové a útěk do hradiště).
 
@@ -735,34 +736,40 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
 
 ## Začít znovu během nájezdu (Martin 14. 11. 2026)
 
-- Martin 14. 11. 2026: „pokud to udělá hráč – agresor, tak tím jeho nájezd samozřejmě končí. Pokud
+- **Nahrazeno 12. 12. 2026** – Martin: „hráč může hru kdykoliv opustit, tj. začít znovu. Jeho roli
+  pak převezme nějaký NPC hráč.“ Rod hráče zůstane ve světě i se vsí, na kterou běží nájezd, a vede
+  ho NPC; ves se nevzdává ani nepřipadne vůdci nájezdu a nájezd běží dál proti vsi, kterou brání
+  správce. Výpravy hráče, který dal Začít znovu, dostanou rozkaz Domů, ať je vede kdokoli; muži
+  rodu ve službě v cizí výpravě v ní zůstanou (dohoda trvá). Nové pravidlo:
+  [obyvatelstvo](population.md) – Rod převezme NPC. Původní znění níž je zrušené:
+- ~~Martin 14. 11. 2026: „pokud to udělá hráč – agresor, tak tím jeho nájezd samozřejmě končí. Pokud
   to udělá hráč obránce, tak se vesnice automaticky vzdá a je považována za dobytou“ a „Pokud se
-  ves vzdá, připadne mu celá“.
-- **Útočník** (návrh Clauda): každé tažení, které hráč vede, se obrátí domů – jako po rozkazu
+  ves vzdá, připadne mu celá“.~~
+- ~~**Útočník** (návrh Clauda): každé tažení, které hráč vede, se obrátí domů – jako po rozkazu
   „Domů“, ale ať vede kdokoli (i NPC velitel nebo zástupce); vojsko, které ještě stojí ve
   shromaždišti, se rozejde domů. Muži vazalů ve službě dojdou s vojskem domů; varování, útěk do
   hradiště a evakuace obránců skončí, jako když vojsko odtáhne. Vojsku na zpáteční cestě se nic
-  nemění. Upozornění tažení (návrat, rozpad) zůstávají, nové hráč restartem nedostane.
-- **Vazal ve službě**, který dá Začít znovu, tažení pána neobrací (návrh Clauda) – jeho muži jdou
-  s vojskem dál, dokud se nevrátí (odvolat oddíl z vojska hra neumí).
-- **Obránce** – Martin 14. 11. 2026: „Pokud to udělá hráč obránce, tak se vesnice automaticky
+  nemění. Upozornění tažení (návrat, rozpad) zůstávají, nové hráč restartem nedostane.~~
+- ~~**Vazal ve službě**, který dá Začít znovu, tažení pána neobrací (návrh Clauda) – jeho muži jdou
+  s vojskem dál, dokud se nevrátí (odvolat oddíl z vojska hra neumí).~~
+- ~~**Obránce** – Martin 14. 11. 2026: „Pokud to udělá hráč obránce, tak se vesnice automaticky
   vzdá a je považována za dobytou“; na otázku, co útočník dostane: „Pokud se ves vzdá, připadne mu
-  celá“. Návrh Clauda, jak to hra provede:
-  1. **Ves pod nájezdem se vzdá** – každá ves hráče, na kterou běží nájezd (vojsko se sbírá, táhne
+  celá“. Návrh Clauda, jak to hra provede:~~
+  1. ~~**Ves pod nájezdem se vzdá** – každá ves hráče, na kterou běží nájezd (vojsko se sbírá, táhne
      nebo bojuje; na zpáteční cestě už nájezd skončil). Před archivem přejde celá mapa té vsi na
      hráče, který nájezd vede, se vším, co na ní je – lidé, stavby, zásoby, dobytek, pole, i lidé
      na cestě na novou mapu. Ostatní vsi hráče jdou do archivu jako dřív. Nájezd vojska hráče,
      který sám dal Začít znovu (staré vojsko), ves nedostane; dá-li vítěz Začít znovu dřív, než
      ves převezme, jde do archivu – nová hra ji nedostane. Mapa, na které už žádná ves nežije, se
      nevzdává a jde do archivu jako dřív (návrh Clauda – není co vzdát; upozornění na mrtvou mapu
-     by hráče jen mátlo).
-  2. **Víc nájezdů na tutéž ves** – ves dostane vůdce nájezdu, který vyrazil první (nejstarší
+     by hráče jen mátlo).~~
+  2. ~~**Víc nájezdů na tutéž ves** – ves dostane vůdce nájezdu, který vyrazil první (nejstarší
      tažení, při shodě menší id). Ostatní nájezdy na ni se obrátí domů. U víc vsí na jedné mapě
      rozhoduje nejstarší nájezd na první ves mapy, ne nejstarší nájezd na celou mapu (návrh Clauda –
-     známá odchylka: pořadí nájezdů zná hra jen po jednotlivých vsích).
-  3. **Vítězný nájezd se také obrátí domů** – cíl je teď jeho vlastní ves, vojsko si odnese, co už
-     vzalo. Vůdce dostane upozornění „Lhota se vzdala a připadla ti.“
-  4. **Rod obránce ve vsi nikoho nevede** – muži, ženy a dcery rodu zůstanou jako obyčejní lidé
+     známá odchylka: pořadí nájezdů zná hra jen po jednotlivých vsích).~~
+  3. ~~**Vítězný nájezd se také obrátí domů** – cíl je teď jeho vlastní ves, vojsko si odnese, co už
+     vzalo. Vůdce dostane upozornění „Lhota se vzdala a připadla ti.“~~
+  4. ~~**Rod obránce ve vsi nikoho nevede** – muži, ženy a dcery rodu zůstanou jako obyčejní lidé
      (neodcházejí – obránce jinou ves mít nebude), vojvoda ves nemá a řídí ji správce nového
      držitele, stejně jako ves z odúmrti; vojvodu jí pošle rod nového držitele. Muž rodu obránce,
      který do vsi teprve míří (dosazení vojvody, muži z dřívějšího postoupení), přijde jako obyčejný
@@ -772,23 +779,23 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
      nedostávají jména po předcích obránce. Opakování po pádu nic nezdvojí – ves si značku vzdání
      zapíše před převodem, takže opakovaný restart ji dovzdá témuž vůdci, i když nájezd mezitím
      skončil; obránci ves zůstane celá, dokud převod neproběhne, a dovzdání po pádu po převodu
-     dokončí převzetí novým držitelem.
-  5. **Lidé vzdané vsi pryč kvůli nájezdu** se vrátí domů, každý jednou: uprchlíci v hradišti jiné
+     dokončí převzetí novým držitelem.~~
+  5. ~~**Lidé vzdané vsi pryč kvůli nájezdu** se vrátí domů, každý jednou: uprchlíci v hradišti jiné
      vsi obránce (ta jde do archivu) hned i se zásobami a stádem, z lesa a z cizího hradiště je
      vrátí správce, až vojsko odtáhne, posel se vrátí s koncem tažení. **Hosté vzdané vsi vázaní
      na obránce** (návrh Clauda): uprchlíci jeho vsí, které jdou do archivu, patří k ukončené hře –
      zmizí z hostů a vzdaná ves je dál nekrmí; muži pána z ochrany jdou domů jako po odvolání,
-     protože dohoda skončila. Každé jednou.
-  6. **Archivovaná ves je pro tažení konečný stav** – vojsko na ni nečeká (domov hostů, posla nebo
-     uprchlíků); výjezd vojvody ji dál bere jako zaniklou.
-  7. **Staré vojsko nepatří nové hře** – tažení, které vede rod, jenž restartem skončil, nová hra
+     protože dohoda skončila. Každé jednou.~~
+  6. ~~**Archivovaná ves je pro tažení konečný stav** – vojsko na ni nečeká (domov hostů, posla nebo
+     uprchlíků); výjezd vojvody ji dál bere jako zaniklou.~~
+  7. ~~**Staré vojsko nepatří nové hře** – tažení, které vede rod, jenž restartem skončil, nová hra
      v panelu Vojsko nevidí, jeho upozornění se jí nedoručí a nemůže ho ani zobrazit (ani ve
      scéně), ani mu dávat pokyny (jedna kontrola pro všechny vstupy hráče). Vazal ve službě vidí
      tažení jen tehdy, když aspoň jeden jeho muž žije ve vsi, kterou drží – muži ze vsi v archivu
-     nebo vzdané se v panelu nové hry neukazují ani v cizím tažení. Obránce cizí vojsko vidí dál.
-  8. **Výjezd vojvody, jehož domov se vzdal** – restart ho ukončí doma: vzdaná ves (není
+     nebo vzdané se v panelu nové hry neukazují ani v cizím tažení. Obránce cizí vojsko vidí dál.~~
+  8. ~~**Výjezd vojvody, jehož domov se vzdal** – restart ho ukončí doma: vzdaná ves (není
      v archivu) dostane `away-ends` jednou a členové jsou doma jako ostatní lidé vsi, bez
-     upozornění. U domova v archivu se nic neposílá (návrh Clauda).
+     upozornění. U domova v archivu se nic neposílá (návrh Clauda).~~
 
 ## Spory a rozsudek pána (Martin 2. 11. 2026; zavádí se s válkou)
 
