@@ -197,8 +197,15 @@ a `journey-wrecks.test.ts` místo `journey-view` / `village-view`.
 - Test: `components/game/hud/__tests__/FortGate.behavior.test.tsx` (otevřená – „Zavřít bránu“, zavřená hráčem i správcem – „Otevřít bránu“, klik zavolá `onFortAction` s `gate-close` / `gate-open`, zašedlé s důvodem), `FortSection.behavior.test.tsx` beze změny
 - Docs: `docs/code/web-ui.md` (panel opevnění – brána ř. ≈ 1245, ikony ř. ≈ 2549), `docs/code/village-fortifications.md` (Akce)
 
-- [ ] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** panel a obsluha → **Step 4:** PASS.
-- [ ] **Step 5:** docs, commit `feat(web): tlačítko Zavřít a Otevřít bránu`.
+- [x] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** panel a obsluha → **Step 4:** PASS.
+- [x] **Step 5:** docs, commit `feat(web): tlačítko Zavřít a Otevřít bránu`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Obsluha je ve `village-commands.ts` (`onFortAction`), ne
+v `SelectionPanel.tsx` – tam jen prochází. Důvod zašedlého tlačítka nepočítá web sám: nová funkce
+jádra `gateCloseBlock(fort, gate)` (`state/fortification-gate-use.ts` – tytéž důvody jako
+`setGateClosed`, bez kopie stavu), `VillageFortGate.closeBlocked` z ní. Tlačítko je v panelu první
+(návrh Clauda – nejčastější volba při varování) a hlídá ho právo `war`, ostatní tlačítka brány dál
+`build`. Bez nové grafiky.
 
 ### Úloha 7: e2e a závěrečná kontrola
 

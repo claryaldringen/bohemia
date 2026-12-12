@@ -205,6 +205,20 @@ export function setGateAbandoned(
 }
 
 /**
+ * Proč bránu nejde zavřít ani otevřít (rozhraní – panel brány): zbořená `FORT_GATE_GONE`, díl
+ * brány nestojí „Brána ještě nestojí.“; jinak null. Totéž ověří `setGateClosed`.
+ */
+export function gateCloseBlock(
+  fort: Pick<Fortification, 'segments'>,
+  gate: Pick<FortGate, 'segment' | 'demolishedDay'>,
+): string | null {
+  const seg = fort.segments.find((s) => s.index === gate.segment);
+  if (!gateStands(gate)) return FORT_GATE_GONE;
+  if (!seg || !segmentBuilt(seg) || seg.demolishedDay !== undefined) return FORT_GATE_NOT_BUILT;
+  return null;
+}
+
+/**
  * Hráč bránu zavře (`closed` true) nebo otevře (fortifications.md – Kdo zavírá bránu, Martin
  * 12. 12. 2026: „Bránu zavírá hráč nebo správce ve chvíli, kdy usoudí, že příchozí mají nepřátelské
  * úmysly“): zavřená brána nikoho nepropustí. Zavření nic nestojí a netrvá; otevřít jde i bránu

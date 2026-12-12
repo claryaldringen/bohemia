@@ -1245,11 +1245,15 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   zbořené bráně konce otvoru bez přidávání bodů (`fixedRoute`, `fillFortificationGateGap` –
   village-fortifications.md – Otvor po zbořené bráně). Panel brány
   má Opustit / Vrátit (`fort-gate-abandon` / `fort-gate-restore`) a Zbořit (`fort-gate-demolish`) –
-  village-fortifications.md – Brána: Opustit a Zbořit.
+  village-fortifications.md – Brána: Opustit a Zbořit – a jako první Zavřít / Otevřít bránu
+  (`fort-gate-close` s `house/gate.png`, `fort-gate-open` s `house/gate-open.png` – i u brány
+  zavřené správcem; `VillageFortGate.closed`, zašedlé s důvodem `closeBlocked` – `gateCloseBlock`;
+  právo `war`; `FortAction` `gate-close` / `gate-open` → server action `setFortificationGateClosed`
+  ve `village-commands.ts`) – village-fortifications.md – Brána: Zavřít a Otevřít.
 - Testy: `lib/__tests__/build-items-fortification.test.ts` (návrh, tažení mění cenu, místo problému),
   `components/game/hud/__tests__/FortificationPanel.test.tsx`, `FortSection.behavior.test.tsx` (nabídka
   Vylepšit, val, příkop, postupy, obsazení, brána), `FortGate.behavior.test.tsx` (Opustit, Vrátit,
-  Zbořit, bez Postavit jinudy), `lib/__tests__/scene-fortifications.test.ts`
+  Zbořit, bez Postavit jinudy, Zavřít a Otevřít bránu), `lib/__tests__/scene-fortifications.test.ts`
   (panel úseku plotu), `lib/scene/__tests__/fort-picking.test.ts`;
   `lib/__tests__/fort-points.test.ts` (přidání, ubrání, nejméně 4 body, posun);
   e2e `e2e/fortification.spec.ts` (návrh palisády kolem zemnice přes pevnou cestu, posun bodu
@@ -2562,8 +2566,8 @@ fort-walkway,chronicle,lom`.
 všech ručních SVG; slovník `PANELS` v `tools/blender/icons.py`, 64 × 64 jako suroviny, `small`):
 
 - **`public/icons/house/*.png`** – `aid` (otevřený pytel obilí s naběračkou), `banner` (červený prapor),
-  `copy` (dva listy), `cross` (červený křížek – zrušit / zavřít), `gate` (zavřená brána se závorou)
-  a `gate-open` (dokořán) z dílů opevnění, `gift` (truhlička), `guard-send` / `guard-recall` (štít
+  `copy` (dva listy), `cross` (červený křížek – zrušit / zavřít), `gate` (zavřená brána se závorou
+  – i Zavřít bránu v panelu brány) a `gate-open` (dokořán – i Otevřít bránu) z dílů opevnění, `gift` (truhlička), `guard-send` / `guard-recall` (štít
   a červená šipka ven / zelená zpět), `hands` (klečící vesničan, klip `bind`), `handshake`, `horn`,
   `hunger` (prázdná mísa), `chain-broken`, `loan` (denáry a šipky dokola), `passage` (šlépěje přes
   mezníky – země z ikony `walk`), `pen` (brk v kalamáři), `scales` (váhy `balance` bez obilí), `seal`,

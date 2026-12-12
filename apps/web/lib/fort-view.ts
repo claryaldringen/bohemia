@@ -15,6 +15,7 @@ import {
   FORT_RAMPART_DONE,
   FORT_TOWER_DONE,
   gateAbandonBlock,
+  gateCloseBlock,
   gateClosed,
   gateDemolition,
   gateUpgrade,
@@ -292,6 +293,13 @@ export interface VillageFortGate {
   abandoned: boolean;
   /** Proč bránu nejde opustit ani vrátit (díl brány nestojí); null – jde. */
   abandonBlocked: string | null;
+  /**
+   * Kdo bránu zavřel (fortifications.md – Kdo zavírá bránu) – v panelu Otevřít místo Zavřít;
+   * chybí – otevřená.
+   */
+  closed?: 'player' | 'steward';
+  /** Proč bránu nejde zavřít ani otevřít (díl brány nestojí – `gateCloseBlock`); null – jde. */
+  closeBlocked: string | null;
   /** Zboření brány: práce a klády zpět na hromadu, nebo důvod, proč nejde. */
   demolish: FortDemolishOption;
 }
@@ -863,6 +871,8 @@ export function fortificationViews(
             tower: gateOption(ctx, fort.id, gate.segment, 'tower', FORT_TOWER_DONE),
             assault: seg ? assaultViews(fort, [seg], day, true) : [],
             abandoned: gate.abandonedDay !== undefined,
+            ...(gate.closed ? { closed: gate.closed } : {}),
+            closeBlocked: gateCloseBlock(fort, gate),
             // brána v holém valu nechátrá – Opustit nejde, Vrátit ano (D45)
             abandonBlocked:
               blocked === FORT_BUSY

@@ -180,6 +180,7 @@ describe('SelectionPanel – opevnění', () => {
         assault: [],
         abandoned: false,
         abandonBlocked: null,
+        closeBlocked: null,
         demolish: { work: 'demolish', cost: { laborManDays: 2, logs: 1 }, blocked: null },
       },
       road: { id: 40, segment: 41, roadKind: 'improved' },

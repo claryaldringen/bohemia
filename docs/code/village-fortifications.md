@@ -872,6 +872,9 @@ nepřátelské úmysly“. Implementační plán `docs/superpowers/plans/2026-12
   vstup `parseSetFortificationGateClosedInput` – `{ fortificationId, segment, closed }`),
   `setFortificationGateClosedForPlayer` přes `actOn`. Testy `state/__tests__/fortification-gate-use.test.ts`,
   `application/__tests__/fortification-gate-close.test.ts`, `village-input.test.ts`.
+- **Rozhraní** (Úloha 6) – panel brány má Zavřít bránu (`house/gate.png`) a u zavřené – i správcem –
+  Otevřít bránu (`house/gate-open.png`), slova jen v popisku; rozestavěná či zbořená brána zašedlé
+  s důvodem `gateCloseBlock(fort, gate)` (týž jako `setGateClosed`) – web-ui.md, panel opevnění.
 - **V boji** (Úloha 3) – boj začne s branami, jak je hráč nebo správce nechal, a sám je nezavírá:
   `syncGates` / `closedGatesOf` (`war/battle.ts`) každý takt vezme stojící brány se `closed` ze
   stavu bojiště (`battleFieldOf` čte ves každý krok) bez bran otevřených obránci (`openedGates` –

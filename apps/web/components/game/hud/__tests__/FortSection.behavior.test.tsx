@@ -72,6 +72,7 @@ const gate = (over: Partial<Gate['gate']> = {}): Gate => ({
     assault: ASSAULT.slice(0, 3),
     abandoned: false,
     abandonBlocked: null,
+    closeBlocked: null,
     demolish: { work: 'demolish', cost: { laborManDays: 2, logs: 1 }, blocked: null },
     ...over,
   },

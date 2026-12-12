@@ -78,7 +78,10 @@ export type FortAction =
   /** Opustit (`abandoned` true) nebo Vrátit bránu (demolition.md – Rozhodnutí). */
   | { kind: 'gate-abandon'; abandoned: boolean }
   /** Zbořit bránu – zbyde mezera (demolition.md – Rozhodnutí). */
-  | { kind: 'gate-demolish' };
+  | { kind: 'gate-demolish' }
+  /** Zavřít a Otevřít bránu (fortifications.md – Kdo zavírá bránu). */
+  | { kind: 'gate-close' }
+  | { kind: 'gate-open' };
 
 /** Zadá akci nad opevněním `fortificationId` u dílu `segment` (null – celé opevnění). */
 export type FortActionHandler = (
@@ -621,13 +624,17 @@ export function FortSectionBody({
 /** Ikony Opustit a Vrátit jako u staveb (`StructureUseButtons`), Zbořit jako u úseku. */
 const GATE_ABANDON_ICON = '/icons/resources/abandon-structure.png';
 const GATE_RESTORE_ICON = '/icons/resources/restore.png';
+/** Zavřít – zavřená brána (jako Blokovat v panelu rodu), Otevřít – otevřená brána. */
+const GATE_CLOSE_ICON = '/icons/house/gate.png';
+const GATE_OPEN_ICON = '/icons/house/gate-open.png';
 
 /**
  * Brána opevnění (klik jako na křižovatku – fortifications.md, Brány): stav a stáří dílu, ve
  * kterém stojí, a cesta, která jí vede (klik ji vybere). Druh brány je v portrétu. Příkazy:
- * klešťová brána, věž, Opustit / Vrátit a Zbořit (demolition.md – Rozhodnutí, Martin 14. 11.
- * 2026) – zbořená i shnilá opuštěná brána nechá mezeru, kterou hráč zastaví běžnou stavbou
- * opevnění od brány k bráně.
+ * Zavřít / Otevřít bránu (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026 – právo
+ * `war`), klešťová brána, věž, Opustit / Vrátit a Zbořit (demolition.md – Rozhodnutí, Martin
+ * 14. 11. 2026) – zbořená i shnilá opuštěná brána nechá mezeru, kterou hráč zastaví běžnou
+ * stavbou opevnění od brány k bráně.
  */
 export function FortGateBody({
   details,
@@ -641,7 +648,9 @@ export function FortGateBody({
 }): ReactElement {
   const { gate, road } = details;
   const denied = useRightDenied('build');
+  const warDenied = useRightDenied('war');
   const { busy, run } = useFortAction(details.id, onAction);
+  const closeName = gate.closed ? 'Otevřít bránu' : 'Zavřít bránu';
   const levels = (
     [
       ['pincer', gate.pincer, 'Klešťová brána', '/icons/resources/gate-pincer.png'],
@@ -686,6 +695,25 @@ export function FortGateBody({
     <div className="hud-split">
       {body}
       <Commands row>
+        <CommandButton
+          testId={gate.closed ? 'fort-gate-open' : 'fort-gate-close'}
+          name={closeName}
+          icon={gate.closed ? GATE_OPEN_ICON : GATE_CLOSE_ICON}
+          tooltip={
+            <span className="flex flex-col gap-0.5">
+              <span>{closeName}</span>
+              {gate.closeBlocked && (
+                <span data-testid="fort-blocked" className="font-semibold text-red-400">
+                  {gate.closeBlocked}
+                </span>
+              )}
+            </span>
+          }
+          disabled={gate.closeBlocked !== null || busy || !run}
+          busy={busy}
+          denied={warDenied}
+          onClick={() => run?.(gate.segment, { kind: gate.closed ? 'gate-open' : 'gate-close' })}
+        />
         {levels.map(([level, option, name, icon]) => (
           <CommandButton
             key={level}

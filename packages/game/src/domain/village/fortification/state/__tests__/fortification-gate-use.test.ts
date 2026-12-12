@@ -21,6 +21,7 @@ import {
   gateDemolition,
   setGateAbandoned,
   setGateClosed,
+  gateCloseBlock,
   startGateDemolition,
 } from '../fortification-gate-use';
 import { gateClosed, removeGate } from '../../gates';
@@ -227,6 +228,10 @@ describe('zavření a otevření brány', () => {
       ok: false,
       reason: 'Brána ještě nestojí.',
     });
+    // panel brány ukáže týž důvod u zašedlého Zavřít bránu (`gateCloseBlock`)
+    expect(gateCloseBlock(fortOf(s), fort.gates[0]!)).toBeNull();
+    expect(gateCloseBlock(fortOf(gone), fortOf(gone).gates[0]!)).toBe(FORT_GATE_GONE);
+    expect(gateCloseBlock(fortOf(unbuilt), fortOf(unbuilt).gates[0]!)).toBe('Brána ještě nestojí.');
     expect(setGateClosed(s, { fortificationId: fort.id + 99, segment }, true)).toEqual({
       ok: false,
       reason: FORT_UNKNOWN,

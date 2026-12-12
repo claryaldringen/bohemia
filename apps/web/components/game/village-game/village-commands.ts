@@ -33,6 +33,7 @@ import {
   upgradeFortificationGate,
   abandonFortificationGate,
   demolishFortificationGate,
+  setFortificationGateClosed,
   upgradeRoad,
 } from '@/app/game/actions';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
@@ -283,6 +284,17 @@ export function villageCommands({
           return segment === null
             ? Promise.resolve()
             : runBuildAction(() => demolishFortificationGate({ ...at, segment }));
+        case 'gate-close':
+        case 'gate-open':
+          return segment === null
+            ? Promise.resolve()
+            : runBuildAction(() =>
+                setFortificationGateClosed({
+                  ...at,
+                  segment,
+                  closed: action.kind === 'gate-close',
+                }),
+              );
       }
     },
     onFortDemolish: (fortificationId, segment) =>

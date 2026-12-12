@@ -26,6 +26,7 @@ const gate = (over: Partial<Gate['gate']> = {}): Gate => ({
     assault: [],
     abandoned: false,
     abandonBlocked: null,
+    closeBlocked: null,
     demolish: { work: 'demolish', cost: { laborManDays: 2.5, logs: 3 }, blocked: null },
     ...over,
   },
@@ -79,4 +80,33 @@ it('opuštěná brána má Vrátit, zboření s důvodem je zašedlé', async ()
   expect(button('fort-gate-demolish')?.disabled).toBe(true);
   await act(async () => button('fort-gate-restore')!.click());
   expect(onAction).toHaveBeenLastCalledWith(7, 2, { kind: 'gate-abandon', abandoned: false });
+});
+
+// Brány zavírá hráč nebo správce (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026).
+it('otevřená brána má Zavřít bránu, zavřená hráčem i správcem Otevřít bránu', async () => {
+  const onAction = vi.fn(() => Promise.resolve());
+  act(() => root.render(<FortGateBody details={gate()} onAction={onAction} />));
+  expect(button('fort-gate-open')).toBeNull();
+  expect(button('fort-gate-close')?.getAttribute('aria-label')).toBe('Zavřít bránu');
+  expect(host.querySelector('[data-testid="fort-gate-close"] img')?.getAttribute('src')).toBe(
+    '/icons/house/gate.png',
+  );
+  await act(async () => button('fort-gate-close')!.click());
+  expect(onAction).toHaveBeenLastCalledWith(7, 2, { kind: 'gate-close' });
+  for (const closed of ['player', 'steward'] as const) {
+    act(() => root.render(<FortGateBody details={gate({ closed })} onAction={onAction} />));
+    expect(button('fort-gate-close')).toBeNull();
+    expect(button('fort-gate-open')?.getAttribute('aria-label')).toBe('Otevřít bránu');
+    expect(host.querySelector('[data-testid="fort-gate-open"] img')?.getAttribute('src')).toBe(
+      '/icons/house/gate-open.png',
+    );
+    await act(async () => button('fort-gate-open')!.click());
+    expect(onAction).toHaveBeenLastCalledWith(7, 2, { kind: 'gate-open' });
+  }
+});
+
+it('rozestavěná brána – Zavřít bránu zašedlé s důvodem', () => {
+  const details = gate({ closeBlocked: 'Brána ještě nestojí.' });
+  act(() => root.render(<FortGateBody details={details} onAction={vi.fn()} />));
+  expect(button('fort-gate-close')?.disabled).toBe(true);
 });
