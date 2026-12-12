@@ -30,6 +30,36 @@ vylepšit jen celé.
 - **Anti-cíl:** lidé bez střechy kvůli bourání (Martin – obydlí jen s místem pro obyvatele).
 - **Anti-cíl:** bourání jako levný zdroj dřeva – vrátí méně, než stavba stála.
 
+## Rozebrat a Zapálit (Martin 12. 12. 2026)
+
+Martin 12. 12. 2026: „**Místo zbourat budou u každé stavby dvě tlačítka – rozebrat a zapálit.
+Rozebrat bude dělat to co dnešní zbourat – vrátí část materiálu. Zapálit se bude chovat různě –
+u budov které zapálit jdou budovu zapálí (ale může z toho vzniknout požár celé vsi), u budov které
+zapálit nejdou (např. mosty, hradby atd.) zničí stavbu nejrychlejším způsobem a materiál se
+nevrací**“ a „**Rozebrat u obilné jámy nemá smysl – co se z ní asi tak vezme za materiál?**“ –
+na návrh „Rozebrat jen tam, kde se něco vrátí“: „**Ano**“. Zbourat v dalších oddílech = Rozebrat.
+
+- **Rozebrat** – dnešní Zbourat beze změny (práce vsi, klády zpět podle stavu stavby, rozebírání
+  jde zrušit); jen tam, kde se materiál vrací: obydlí a dílny, ohrada, modla, svatyně, opevnění
+  (úseky a brány).
+- **Zapálit stavbu, která hoří** – co hoří, je stejné jako při útoku nepřítele ([skupiny](groups.md),
+  řádky 31–35; zapalování dřevěných staveb), žádný nový seznam (návrh Clauda): obydlí a dílny,
+  ohrada, střecha kostela. Jeden vesničan ji zapálí hned; je to tentýž požár jako náhodný
+  ([pohromy](disasters.md) – Požár: hašení, přeskok na stavby do 6 a 12 m, co shoří ze zásob).
+  Materiál se nevrací.
+- **Zapálit stavbu, která nehoří** – vesničané ji zničí nejrychlejším způsobem, nic se nevrací:
+  dřevěný most přesekají, úsek palisády či hradby a bránu prolomí (jako útok), modlu a svatyni
+  podetnou (jako útok); obilnou jámu zasypou, humno rozkopou, molo rozbijí, sad a vinici vykácejí,
+  hřbitov zaorají – u nich práce jako dnešní Zbourat, nic rychlejšího hra nezná (návrh Clauda).
+  Co se stane, řekne popisek tlačítka.
+- **Jen Zapálit** (nic se nevrací, Rozebrat nemá smysl): obilná jáma, humno, molo, sad, vinice,
+  hřbitov (hřbitov jako dnes až po křtu).
+- **Bez Rozebrat i Zapálit** (návrh Clauda): vlastní dvorec (sídlo vojvody) a kamenný most
+  (zničit nejde – [skupiny](groups.md), řádek 57).
+- **Opustit** – u obydlí a dílen zrušené (Martin 12. 12. 2026 – Obydlí níž; dílna je dům
+  řemeslníka – návrh Clauda), u ostatních staveb beze změny.
+- **Správce** dál jen rozebírá (přestavba, místo pro stavbu); sám nic nezapálí (návrh Clauda).
+
 ## Opustit a zbourat
 
 |        | **Opustit**                                                                    | **Zbourat**                                                                                  |
