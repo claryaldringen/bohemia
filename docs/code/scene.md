@@ -653,7 +653,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   v předchozím snímku) po intervalu rány; začnou, až k nim dojde plynulý pohyb, z místa mezi
   snímky; jen z posledních taktů v délce posunu a nejvýš 240 ran ze snímku
   (`MAX_STRIKES_PER_SNAPSHOT` – dopočet po přestávce nezahltí scénu). Šíp letí obloukem (`arrowAt`, 45 m/s), srážka zvíří prach (`dustAt`).
-  Opevnění z boje: `battleFortifications` – zavřená brána (`gatesClosed`), hotový průlom jako
+  Opevnění z boje: `battleFortifications` – zavřené brány boje po úsecích (`closedGates` – přebijí
+  stav vsi, i brána otevřená útěkem obránců; `withBattleGates` ve vsi scény), hotový průlom jako
   `breachedDay` úseku (vyvrácené kůly, rozsekaná brána – fortification-layout.ts). **Mlha
   války texturou:** mřížka 10 m (`createFog`, `revealFog` – dohled 150 m, z lesa a do lesa 50 m,
   objevené zůstane šeré), závoj je jeden přehozený mesh `fog-veil` (160 × 160 buněk, 2 m nad

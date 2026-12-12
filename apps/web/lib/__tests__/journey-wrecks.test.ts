@@ -193,3 +193,39 @@ describe('hořící ohrada a prolomený úsek od výprav', () => {
     expect(again.forts).toBe(out.forts);
   });
 });
+
+describe('brány zavřené správcem ve scéně vsi (fortifications.md – Kdo zavírá bránu)', () => {
+  const fort = {
+    id: 1,
+    segments: [
+      { index: 0, builtDay: 1, state: 1 },
+      { index: 1, builtDay: 1, state: 1 },
+      { index: 2, builtDay: null, state: 1 },
+    ],
+    gates: [
+      { segment: 0, offsetM: 5, x: 0, z: 0 },
+      { segment: 1, offsetM: 5, x: 9, z: 0, demolishedDay: 3 },
+      { segment: 2, offsetM: 5, x: 18, z: 0 },
+    ],
+    closedGates: [],
+    looks: [{ age: 1 }, { age: 1 }, { age: null }],
+  } as unknown as NonNullable<SceneVillage['forts']>[number];
+
+  it('sjednotí zavření návštěvníků; klíč ho nese', () => {
+    const w = wrecksOf([
+      { wrecks: { bridges: [], burning: [] } },
+      { wrecks: { bridges: [], burning: [], gatesShut: true } },
+    ]);
+    expect(w?.gatesShut).toBe(true);
+    expect(wrecksKey(w)).not.toBe(wrecksKey({ bridges: [], burning: [] }));
+  });
+
+  it('vlastník vidí zavřené brány hned – jen stojící na postaveném dílu', () => {
+    const v: SceneVillage = { ...village(), forts: [fort] };
+    const out = withWrecks(v, { bridges: [], burning: [], gatesShut: true });
+    expect(out.forts![0]!.closedGates).toEqual([0]);
+    expect(fort.closedGates).toEqual([]);
+    // už zavřené – týž objekt
+    expect(withWrecks(out, { bridges: [], burning: [], gatesShut: true }).forts).toBe(out.forts);
+  });
+});

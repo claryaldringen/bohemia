@@ -436,7 +436,8 @@ async function visitorsOf(
         found.burning.length +
         (found.churches?.length ?? 0) +
         (found.structures?.length ?? 0) +
-        (found.breaches?.length ?? 0) >
+        (found.breaches?.length ?? 0) +
+        (found.gatesShut ? 1 : 0) >
         0
         ? found
         : null;

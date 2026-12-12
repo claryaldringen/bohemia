@@ -186,6 +186,10 @@ describe('seenVillageOf', () => {
       without(own.dwellings, ['inhabited', 'since', 'yard', 'working']),
     );
     expect(scene.forts).toEqual(own.forts);
+    // brána, jak ji skupina viděla – zavřená hráčem (fortifications.md – Kdo zavírá bránu)
+    const shut = structuredClone(state);
+    shut.fortifications![0]!.gates = [{ segment: 1, offsetM: 3, x: 0, z: 0, closed: 'player' }];
+    expect(seenVillageOf(seenOf(shut), landscape)!.forts![0]!.closedGates).toEqual([1]);
     // mosty jako vlastní ves – pick a Útok na most na cizí mapě (bridges.md – Zničení ve válce)
     expect(scene.bridges).toEqual(own.bridges);
     expect(scene.threshingFloors?.map((f) => [f.id, f.built, f.progress])).toEqual([

@@ -174,8 +174,20 @@ schránky v `docs/code` není, proto bez zápisu do `news.md` / `world.md`.
 - Test: `apps/web/lib/__tests__/scene-fortifications.test.ts` (zavřená jen jedna brána ze dvou – křídla jen u ní; klešťová brána – vrata; val – závora), `lib/__tests__/journey-view*.test.ts` / `village-view*.test.ts` (zavření správcem vidí majitel hned, ještě než ves událost použije), `journey-scene-view.test.ts` (cizí mapa: brána, jak ji skupina viděla), `war-scene-view.test.ts` (boj – `closedGates` do scény), `fortification-showcase` beze změny vzhledu
 - Docs: `docs/code/scene-village.md` (opevnění – zavřené brány po bráně), `docs/code/journey.md` (cizí mapa, `journeyWrecks`)
 
-- [ ] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** pohled, překryv, scéna → **Step 4:** PASS (`npm run test`).
-- [ ] **Step 5:** `npm run test:e2e -- e2e/fortification.spec.ts` (scéna opevnění se nerozbila); docs, commit `feat(web): zavřená brána ve scéně`.
+- [x] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** pohled, překryv, scéna → **Step 4:** PASS (`npm run test`).
+- [x] **Step 5:** `npm run test:e2e -- e2e/fortification.spec.ts` (scéna opevnění se nerozbila); docs, commit `feat(web): zavřená brána ve scéně`.
+
+**Hotovo – odchylky:** (12. 12. 2026) `VillageFortGate.closed` pro panel až s rozhraním (Úloha 6).
+Ukázky (`DemoFort.gatesClosed`) si nechaly příznak popisu a převádějí ho na `closedGates` všech bran.
+Boj ve scéně (návrh Clauda – nejjednodušší podle kódu): opevnění do scény boje nejde přes `raidForts`
+ani `warSceneBattleOf` (ty dávají jen hradby `walls` a `closedGates` boje), ale přes ves scény –
+`LandscapeScene.setWar` / `setJourneyFight` si pamatují brány boje a `setVillage` je použije
+(`withBattleGates` → `battleFortifications` bez průlomů – ty nese stav vsi a `withWrecks`); boj bez
+hradeb (`walls` prázdné – boj v poli) brány vsi nemění, boj tažení má přednost před bojem skupin.
+Opevnění se s bojem páruje podle pořadí jako dosud (`BattleBreach.fort`). Zavření správcem vidí
+vlastník přes návštěvníky (`JourneyWrecks.gatesShut` → web `withWrecks` – stojící brány na postaveném
+dílu, `gateUsable`), útočník přes `seenWithWrecks` – testy v `alarm-gates.test.ts`
+a `journey-wrecks.test.ts` místo `journey-view` / `village-view`.
 
 ### Úloha 6: Rozhraní – Zavřít a Otevřít bránu
 

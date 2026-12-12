@@ -1150,7 +1150,12 @@ Data `SceneVillage.tornado` (den, síla, stopa, prvních pár dní vývraty) –
   obvod z bodů – fortifications.md, Obvod), body obvodu (`points`), vzhled
   úseků (`looks` – stáří v letech, stáří nástavby, podíl práce úseku ve stavbě podle
   `fortSegmentProgress` – práce jde napřed do kácení, pak úsek po úseku), co se staví (`work`),
-  výšku valu a `gatesClosed` (zatím jen ukázka – nájezd přinese F6). Vše, co scéna kreslí, se
+  výšku valu a úseky zavřených bran `closedGates` (plán 2026-12-12-gate-control – Úloha 5;
+  fortifications.md – Kdo zavírá bránu): ze stavu vsi (`gateClosed` – hráč i správce), zavřené
+  správcem dřív, než to ves ví (`journey-wrecks.ts` – `withWrecks` s `gatesShut`, stojící brány na
+  postaveném dílu – `gateUsable`), v boji u hradeb brány boje (`withBattleGates` v `setVillage` –
+  boj tažení `setWar` má přednost před bojem skupin `setJourneyFight`; boj bez hradeb `walls` brány
+  nemění, klíč `battleGatesKey`); cizí mapa z viděného opevnění. Vše, co scéna kreslí, se
   z toho odvozuje pevně podle id opevnění a pořadí kůlu (`hash01`), bez náhody.
 - **Rozmístění** (`lib/scene/fortification-layout.ts`, bez Babylonu, testy
   `fortification-layout.test.ts`): `perimeterSamples` vzorkuje vnější okraj po lomené čáře
@@ -1166,6 +1171,8 @@ Data `SceneVillage.tornado` (den, síla, stopa, prvních pár dní vývraty) –
   0,75 m (polovina pásu 1,5 m), plot 0,5 m, koruna valu 7 m.
   Brány: mezera 4 m kolem `offsetM` úseku – rovná tětiva, křídla a závora podél tečny obvodu
   u brány (`tangentAt`); zavřené brány, prolamování a průlom (scéna války) jdou po týchž úsecích.
+  Křídla, závora valu i vrata klešťové brány jsou zavřená po bráně (`gateOpen` – úsek brány
+  v `closedGates`), ne po celém opevnění.
   - **Palisáda** (`palisadeLayout`): kůl po 0,25 m (4 na metr) i po obloucích, varianta (3),
     výška 0,95–1,03 × 3,5 m, natočení a drobný náklon pevně z id a pořadí; stáří – dřevo šedne
     (`woodTint` – barva instance), posledních 30 % životnosti se kůly naklánějí, za životností

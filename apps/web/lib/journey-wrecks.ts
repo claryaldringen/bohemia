@@ -1,4 +1,4 @@
-import { breachFortification, type ExpeditionVisitor } from '@bohemia/game';
+import { breachFortification, gateUsable, type ExpeditionVisitor } from '@bohemia/game';
 
 type Wrecks = NonNullable<ExpeditionVisitor['wrecks']>;
 import { sceneSacredRuinOf } from './village-view-buildings';
@@ -24,6 +24,8 @@ export interface SceneWrecks {
   breaches?: NonNullable<Wrecks['breaches']>;
   /** Podetnuté modly a svatyně (`JourneyWrecks.felled`); žádné – chybí. */
   felled?: NonNullable<Wrecks['felled']>;
+  /** Brány vsi zavřel správce a ves to ještě neví (`JourneyWrecks.gatesShut`); jinak chybí. */
+  gatesShut?: true;
 }
 
 /** Klíč zapálené stavby (`ref`) – tentýž útok od víc návštěvníků se sloučí. */
@@ -41,6 +43,7 @@ export function wrecksOf(
   const structures = new Map<string, NonNullable<Wrecks['structures']>[number]>();
   const breaches = new Map<string, NonNullable<Wrecks['breaches']>[number]>();
   const felled = new Map<string, NonNullable<Wrecks['felled']>[number]>();
+  const gatesShut = visitors.some((v) => v.wrecks?.gatesShut === true);
   for (const v of visitors) {
     for (const id of v.wrecks?.bridges ?? []) bridges.add(id);
     for (const b of v.wrecks?.burning ?? [])
@@ -61,7 +64,8 @@ export function wrecksOf(
     churches.size === 0 &&
     structures.size === 0 &&
     breaches.size === 0 &&
-    felled.size === 0
+    felled.size === 0 &&
+    !gatesShut
   ) {
     return null;
   }
@@ -84,6 +88,7 @@ export function wrecksOf(
     ...(felled.size > 0
       ? { felled: [...felled].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, f]) => f) }
       : {}),
+    ...(gatesShut ? { gatesShut: true as const } : {}),
   };
 }
 
@@ -103,7 +108,7 @@ export function wrecksKey(w: SceneWrecks | null): string {
     )
     .join(',');
   const felled = (w.felled ?? []).map((f) => `${structureId(f.ref)}@${f.day}`).join(',');
-  return `${w.bridges.join(',')}|${days(w.burning)}${churches}${pens ? `|${pens}` : ''}${breaches ? `|${breaches}` : ''}${felled ? `|${felled}` : ''}`;
+  return `${w.bridges.join(',')}|${days(w.burning)}${churches}${pens ? `|${pens}` : ''}${breaches ? `|${breaches}` : ''}${felled ? `|${felled}` : ''}${w.gatesShut ? '|shut' : ''}`;
 }
 
 /**
@@ -112,7 +117,8 @@ export function wrecksKey(w: SceneWrecks | null): string {
  * kostel má plameny na střeše (`SceneChurch.roofFire` – jen dokud ves neví, že vyhořel). Obydlí, které
  * ves už nemá (shořelo), se přeskočí. Zapálená ohrada hoří (`ScenePen.burning` – den zapálení), prolomený
  * úsek opevnění je prolomený jako po `fortification-breach` (`breachedDay`, ohořelý `burnedDay`),
- * podetnutá modla či svatyně leží jako zbytek (`SceneSacred.ruins`, zarostlost 0).
+ * podetnutá modla či svatyně leží jako zbytek (`SceneSacred.ruins`, zarostlost 0), brány zavřené
+ * správcem jsou zavřené (`gatesShut` – stojící brány na postaveném dílu, jako `withGatesShut` v jádru).
  * Nic – `village` beze změny (týž objekt).
  */
 export function withWrecks(village: SceneVillage, w: SceneWrecks | null): SceneVillage {
@@ -155,6 +161,10 @@ export function withWrecks(village: SceneVillage, w: SceneWrecks | null): SceneV
   if (w.breaches?.length && village.forts?.length) {
     const forts = breachedForts(village.forts, w.breaches);
     if (forts !== village.forts) out = { ...out, forts };
+  }
+  if (w.gatesShut && out.forts?.length) {
+    const forts = shutForts(out.forts);
+    if (forts !== out.forts) out = { ...out, forts };
   }
   if (w.bridges.length > 0 && village.bridges?.some((b) => w.bridges.includes(b.id) && !b.gone)) {
     out = {
@@ -214,6 +224,23 @@ function breachedForts(
       return rest;
     });
     return { ...f, ...copy, ...(gateLooks ? { gateLooks } : {}) };
+  });
+  return changed ? out : forts;
+}
+
+/**
+ * Opevnění vsi s branami zavřenými správcem (`closedGates` – všechny stojící brány na postaveném
+ * dílu, `gateUsable` z jádra). Nezměnilo-li se nic, vrátí `forts` (týž objekt).
+ */
+function shutForts(forts: NonNullable<SceneVillage['forts']>): NonNullable<SceneVillage['forts']> {
+  let changed = false;
+  const out = forts.map((f) => {
+    const shut = f.gates.filter((g) => gateUsable(f, g)).map((g) => g.segment);
+    const closed = new Set(f.closedGates ?? []);
+    if (shut.every((seg) => closed.has(seg))) return f;
+    changed = true;
+    for (const seg of shut) closed.add(seg);
+    return { ...f, closedGates: [...closed].sort((a, b) => a - b) };
   });
   return changed ? out : forts;
 }

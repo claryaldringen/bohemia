@@ -15,6 +15,7 @@ import {
   FORT_RAMPART_DONE,
   FORT_TOWER_DONE,
   gateAbandonBlock,
+  gateClosed,
   gateDemolition,
   gateUpgrade,
   obstaclesOf,
@@ -110,8 +111,12 @@ export interface SceneFortification extends Pick<
    * podle nich najdou, ke které hradbě kámen nosí; chybí – nic se nestaví.
    */
   constructions?: number[];
-  /** Brány zavřené (nájezd – válka, F6); chybí – v míru otevřené. */
-  gatesClosed?: true;
+  /**
+   * Úseky (`FortGate.segment`) zavřených bran (fortifications.md – Kdo zavírá bránu): ze stavu vsi
+   * (`gateClosed`), zavřené správcem dřív, než to ves ví (`withWrecks` – `gatesShut`), v boji brány
+   * boje (scene/army.ts – `battleFortifications`); chybí – všechny otevřené.
+   */
+  closedGates?: number[];
   /**
    * Klešťová brána a věž – stejné pořadí jako `gates` (`sceneFortGates`); chybí – žádná brána
    * vylepšení nemá.
@@ -426,7 +431,7 @@ export function sceneFortification(
   looks: SceneFortSegment[],
   extra: Pick<
     SceneFortification,
-    'building' | 'work' | 'constructions' | 'gatesClosed' | 'gateLooks'
+    'building' | 'work' | 'constructions' | 'closedGates' | 'gateLooks'
   >,
 ): SceneFortification {
   const shapes = fortSegments(outline);
@@ -496,6 +501,7 @@ export function sceneFortifications(
     const gateLooks = sceneFortGates(fort, outline, day, (segment, level) =>
       gateWork.get(`${segment}:${level}`),
     );
+    const closedGates = fort.gates.filter(gateClosed).map((g) => g.segment);
     const looks = fortSegments(outline).map((shape): SceneFortSegment => {
       const s = fort.segments.find((x) => x.index === shape.index);
       const look = lookOf(s, bySegment.get(shape.index));
@@ -513,6 +519,7 @@ export function sceneFortifications(
         ...(site?.fortWork ? { work: site.fortWork } : {}),
         ...(sites.length > 0 ? { constructions: sites.map((c) => c.id) } : {}),
         ...(gateLooks ? { gateLooks } : {}),
+        ...(closedGates.length > 0 ? { closedGates } : {}),
       }),
     );
   }

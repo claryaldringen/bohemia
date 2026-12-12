@@ -92,10 +92,34 @@ describe('palisáda', () => {
       'gate-post',
       'gate-post',
     ]);
-    const closed = fortGateInstances({ ...f, gatesClosed: true });
+    const closed = fortGateInstances({ ...f, closedGates: [2] });
     const leaves = (list: typeof open): number[] =>
       list.filter((p) => p.part === 'gate-planks').map((p) => p.yaw);
     expect(leaves(open)).not.toEqual(leaves(closed));
+  });
+
+  it('zavřená jen jedna brána ze dvou – napříč jen její křídla (fortifications.md – Kdo zavírá bránu)', () => {
+    const f = fort({ gates: [{ segment: 1 }, { segment: 3 }] });
+    const near = (list: FortInstance[], gi: number): number[] => {
+      const g = f.gates[gi]!;
+      return list
+        .filter((p) => p.part === 'gate-planks' && Math.hypot(p.x - g.x, p.z - g.z) < 4)
+        .map((p) => p.yaw);
+    };
+    const open = fortGateInstances(f);
+    const one = fortGateInstances({ ...f, closedGates: [3] });
+    expect(near(one, 0)).toEqual(near(open, 0));
+    expect(near(one, 1)).not.toEqual(near(open, 1));
+    expect(near(one, 1)).toHaveLength(2);
+    // val – závora napříč jen u zavřené brány
+    const wall = fort({ kind: 'rampart', gates: [{ segment: 1 }, { segment: 3 }] });
+    const bars = (list: FortInstance[]): number[] =>
+      list.filter((p) => p.part === 'gate-bar').map((p) => p.yaw);
+    const shut = bars(fortGateInstances({ ...wall, closedGates: [1] }));
+    const free = bars(fortGateInstances(wall));
+    expect(shut).toHaveLength(2);
+    expect(shut[0]).not.toBe(free[0]);
+    expect(shut[1]).toBe(free[1]);
   });
 
   it('stáří: za životností mezery a šedší dřevo, průlom vyvrátí kůly', () => {
@@ -594,6 +618,16 @@ describe('klešťová brána a věž (plán hradeb Ú18)', () => {
     const outer = fortGateInstances(f);
     expect(outer.some((p) => p.part === 'gate-post')).toBe(true);
     expect(outer.some((p) => p.part === 'gate-planks')).toBe(false);
+  });
+
+  it('klešťová brána zavřená – vrata napříč, otevřená dovnitř', () => {
+    const f = fort({ gates: [{ segment: 1, pincer: true }] });
+    const yaws = (x: SceneFortification): number[] =>
+      pincerGateInstances(x)
+        .filter((p) => p.part === 'gate-planks')
+        .map((p) => p.yaw);
+    expect(yaws({ ...f, closedGates: [1] })).not.toEqual(yaws(f));
+    expect(yaws({ ...f, closedGates: [2] })).toEqual(yaws(f));
   });
 
   it('rozestavěná klešťová brána – ramena od ústí podle průběhu, vrata až hotová', () => {

@@ -17,6 +17,8 @@ import {
   armyDrawCalls,
   battleFigures,
   battleFortifications,
+  battleGatesKey,
+  withBattleGates,
   fighterClip,
   glideMs,
   huddleSlots,
@@ -330,10 +332,32 @@ describe('postavy boje', () => {
       12,
     );
     expect(out[0]).toEqual({
-      gatesClosed: true,
+      closedGates: [1],
       segments: [{ index: 0 }, { index: 1, breachedDay: 12 }],
     });
     expect(out[1]).toBe(forts[1]);
+  });
+
+  it('opevnění z boje: brány boje přebijí stav vsi – otevřená útěkem obránců zmizí', () => {
+    const forts = [{ segments: [{ index: 0 }, { index: 1 }], closedGates: [0, 1] }];
+    const out = battleFortifications(forts, { closedGates: ['0:1'], breaches: [] }, 12);
+    expect(out[0]).toEqual({ segments: forts[0]!.segments, closedGates: [1] });
+    const none = battleFortifications(forts, { closedGates: [], breaches: [] }, 12);
+    expect(none[0]).toEqual({ segments: forts[0]!.segments });
+    // brány boje jako ve vsi – týž objekt
+    const same = battleFortifications(forts, { closedGates: ['0:0', '0:1'], breaches: [] }, 12);
+    expect(same[0]).toBe(forts[0]);
+  });
+
+  it('ves scény s branami boje – jen boj u hradeb (`walls`), jinak beze změny', () => {
+    const fort = { segments: [{ index: 0 }], closedGates: [0] };
+    const village = { forts: [fort] };
+    const wall = { segment: 0 } as unknown as SceneBattle['walls'][number];
+    expect(withBattleGates(village, null)).toBe(village);
+    expect(withBattleGates(village, { closedGates: [], walls: [] })).toBe(village);
+    const out = withBattleGates(village, { closedGates: [], walls: [wall] });
+    expect(out.forts[0]).toEqual({ segments: fort.segments });
+    expect(battleGatesKey({ closedGates: ['0:1'], walls: [wall] })).not.toBe(battleGatesKey(null));
   });
 
   it('draw cally: druh postavy a zvířete, stíny, šípy, rozkazy a mlha', () => {

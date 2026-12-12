@@ -2389,6 +2389,12 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   `raidStep` si průlomy z `fortification-breach` výsledku pamatuje (`JourneyState.breaches`,
   `JourneyBreach`) a `seenWithWrecks` je použije na kopii opevnění (`breachFortification`, jádro
   `applyFortificationBreach`). Vše jen do dne po konci boje či zapálení – pak o tom ví ves.
+  Brány zavřené správcem při varování (plán 2026-12-12-gate-control – Úloha 5;
+  fortifications.md – Kdo zavírá bránu): `JourneyWrecks.gatesShut` platí, dokud platí překryv
+  výpravy (`stewardGatesShut` – do dne po rozhodnutí, ne po otevření); `seenWithWrecks` dá na kopii
+  viděného opevnění použitelným otevřeným branám `closed: 'steward'` (útočník na cizí mapě), vlastník
+  je vidí zavřené přes návštěvníky (`wrecks` – web `withWrecks`). Cizí mapa jinak ukazuje bránu, jak
+  ji skupina viděla (`SeenFortification.fort` – `closed` ze stavu vsi).
 - **Pohled** – `buildingBurnAt` (`PartyView.groups[].lighting`, `ExpeditionVisitor.groups[].lighting`):
   hlouček u stavby po vyhraném nájezdu (`raided`, nebo rozdělaná práce staršího bodu), kterou výprava
   ještě nezapálila (došel v tomto taktu, nebo bojuje); před nájezdem nic.

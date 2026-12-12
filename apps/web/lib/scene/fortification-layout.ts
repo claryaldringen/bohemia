@@ -1318,6 +1318,17 @@ export function fortFenceStage(fort: SceneFortification, crown: CrownLift): Fenc
 }
 
 /**
+ * Je brána úseku `segment` otevřená (`SceneFortification.closedGates` – fortifications.md – Kdo
+ * zavírá bránu)? Křídla a závora po bráně, ne po opevnění.
+ */
+function gateOpen(
+  fort: Pick<SceneFortification, 'closedGates'>,
+  segment: number | undefined,
+): boolean {
+  return segment === undefined || !fort.closedGates?.includes(segment);
+}
+
+/**
  * Brány opevnění: díly modelu – křídla, kůly a trám, závora. Brána valu stojí v průchodu bez
  * náspu (`RAMPART_PASSAGE`), takže u země i s nástavbou.
  */
@@ -1355,7 +1366,7 @@ export function fortGateInstances(fort: SceneFortification): FortInstance[] {
     const yawOf = (dx: number, dz: number): number => Math.atan2(-dz, dx);
     const tint = layer === 'rampart' ? woodTint(0, 'palisade') : woodTint(age, layer);
     const base = { lift: 0, scaleY: 1, color: tint, lean: [0, 0] as const };
-    const open = !fort.gatesClosed;
+    const open = gateOpen(fort, g.segment);
     const broken = b.breached;
     const h = (salt: number): number => hash01(fort.id, gi, salt);
     if (layer === 'rampart') {
@@ -1991,7 +2002,7 @@ export function pincerGateInstances(fort: SceneFortification): FortInstance[] {
     // vrata na vnitřním konci uličky
     const [cx, cz] = at(f.length, 0);
     const base = { lift: 0, scaleY: 1, color, lean: [0, 0] as const };
-    const open = !fort.gatesClosed;
+    const open = gateOpen(fort, fort.gates[gi]?.segment);
     for (const side of [-1, 1] as const) {
       const hx = cx + f.ux * half * side;
       const hz = cz + f.uz * half * side;

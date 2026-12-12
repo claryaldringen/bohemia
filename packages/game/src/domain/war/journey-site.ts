@@ -1,6 +1,8 @@
+import { gateUsable } from '../village/fortification';
 import type { AttackedStructureRef } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import type { TickOut } from './tick-context';
+import { stewardGatesShut } from './alarm-gates';
 import { endAttack } from './journey-fight';
 import type {
   JourneyBreach,
@@ -76,6 +78,11 @@ export interface JourneyWrecks {
   breaches?: JourneyBreach[];
   /** Podetnuté modly a svatyně (`felled` výpravy), žádné – chybí. */
   felled?: JourneyFelled[];
+  /**
+   * Brány vsi zavřel správce při varování výpravy a ves to ještě nemusí vědět
+   * (`stewardGatesShut`; fortifications.md – Kdo zavírá bránu); jinak chybí.
+   */
+  gatesShut?: true;
 }
 
 /**
@@ -101,6 +108,7 @@ export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks
     (b) => b.villageId === villageId && s.day <= b.day + 1,
   );
   const felled = (s.felled ?? []).filter((f) => f.villageId === villageId && s.day <= f.day + 1);
+  const gatesShut = stewardGatesShut(s.alarm, villageId, s.day);
   return {
     bridges,
     burning,
@@ -108,14 +116,16 @@ export function journeyWrecks(s: JourneyState, villageId: string): JourneyWrecks
     ...(structures.length > 0 ? { structures } : {}),
     ...(breaches.length > 0 ? { breaches } : {}),
     ...(felled.length > 0 ? { felled } : {}),
+    ...(gatesShut ? { gatesShut: true as const } : {}),
   };
 }
 
 /**
  * Znalost mapy `seen` se zničeným od výpravy (`journeyWrecks`): přeseknutý most má `gone: 'cut'`,
  * zapálené obydlí `burning`, dostavěný kostel se zapálenou střechou `roofFire` (den zapálení; plán
- * 2026-12-10-church-attack – vyhořelý, o kterém ves už ví, ne). Mění jen viděné stavby; nezměnilo-li
- * se nic, vrátí `seen` (týž objekt).
+ * 2026-12-10-church-attack – vyhořelý, o kterém ves už ví, ne), opevnění brány zavřené správcem
+ * (`gatesShut` – použitelné otevřené dostanou `closed: 'steward'`, jako událost `steward-gates`).
+ * Mění jen viděné stavby; nezměnilo-li se nic, vrátí `seen` (týž objekt).
  */
 export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell {
   const churches = wrecks.churches ?? [];
@@ -128,7 +138,8 @@ export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell 
     churches.length === 0 &&
     structures.length === 0 &&
     breaches.length === 0 &&
-    felled.length === 0
+    felled.length === 0 &&
+    !wrecks.gatesShut
   ) {
     return seen;
   }
@@ -174,10 +185,15 @@ export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell 
     }
     if (d.kind === 'fortification') {
       const mine = breaches.filter((b) => b.fortificationId === d.fort.id);
-      if (mine.length === 0) return p;
+      const shut = wrecks.gatesShut === true && d.fort.gates.some((g) => openUsable(d.fort, g));
+      if (mine.length === 0 && !shut) return p;
       const fort = structuredClone(d.fort);
       let hit = false;
       for (const b of mine) if (breachFortification(fort, b.day, b)) hit = true;
+      if (shut) {
+        for (const g of fort.gates) if (openUsable(fort, g)) g.closed = 'steward';
+        hit = true;
+      }
       if (!hit) return p;
       changed = true;
       return { ...p, data: { ...d, fort } };
@@ -185,6 +201,14 @@ export function seenWithWrecks(seen: SeenCell, wrecks: JourneyWrecks): SeenCell 
     return p;
   });
   return changed ? { ...seen, parts } : seen;
+}
+
+/** Otevřená brána, kterou správce zavře (`withGatesShut` – stojí na postaveném dílu). */
+function openUsable(
+  fort: Parameters<typeof gateUsable>[0],
+  gate: Parameters<typeof gateUsable>[1],
+): boolean {
+  return gate.closed === undefined && gateUsable(fort, gate);
 }
 
 function samePos(a: Pos, b: Pos): boolean {

@@ -433,7 +433,7 @@ export function withBattleDemo(
   const forts = demo.battle
     ? battleFortifications([demo.fort], sceneBattle(demo.battle, demo.walls), day)
     : demo.stage === 'flight'
-      ? [{ ...demo.fort, gatesClosed: true as const }]
+      ? [{ ...demo.fort, closedGates: demo.fort.gates.map((g) => g.segment) }]
       : [demo.fort];
   return { ...village, forts: [...(village.forts ?? []), ...forts] };
 }

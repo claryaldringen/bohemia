@@ -1113,19 +1113,21 @@ export interface SceneMoatFill {
   share: number;
 }
 
+/** Opevnění scény, jak ho mění boj (`battleFortifications`). */
+interface BattleGateFort {
+  segments: readonly { index: number; breachedDay?: number; burnedDay?: number }[];
+  closedGates?: number[];
+  moatFills?: readonly SceneMoatFill[];
+}
+
 /**
- * Brány a průlomy opevnění z boje (fortifications.md – Ve scéně): opevnění, u něhož boj zavřel
- * bránu, má brány zavřené; hotový průlom je mezera úseku (`breachedDay`) – vyvrácené kůly,
- * rozsekaná brána, po ohni ohořelé (`burnedDay`); zasypávaný vodní příkop (`moatFills`).
- * Pořadí opevnění jako ve vsi (`BattleBreach.fort`).
+ * Brány a průlomy opevnění z boje (fortifications.md – Ve scéně, Kdo zavírá bránu): zavřené jsou
+ * brány boje (`closedGates` boje – `<opevnění>:<úsek>`; přebijí stav vsi – i brána otevřená útěkem
+ * obránců); hotový průlom je mezera úseku (`breachedDay`) – vyvrácené kůly, rozsekaná brána, po
+ * ohni ohořelé (`burnedDay`); zasypávaný vodní příkop (`moatFills`). Pořadí opevnění jako ve vsi
+ * (`BattleBreach.fort`). Nezměnilo-li se u opevnění nic, týž objekt.
  */
-export function battleFortifications<
-  T extends {
-    segments: readonly { index: number; breachedDay?: number; burnedDay?: number }[];
-    gatesClosed?: true;
-    moatFills?: readonly SceneMoatFill[];
-  },
->(
+export function battleFortifications<T extends BattleGateFort>(
   forts: readonly T[],
   battle: {
     closedGates: SceneBattle['closedGates'];
@@ -1135,24 +1137,61 @@ export function battleFortifications<
   day: number,
 ): T[] {
   return forts.map((fort, i) => {
-    const closed = battle.closedGates.some((key) => key.startsWith(`${i}:`));
+    const closed = battle.closedGates.flatMap((key) => {
+      const [f, seg] = key.split(':');
+      return Number(f) === i ? [Number(seg)] : [];
+    });
+    const sameGates = sameList(closed, fort.closedGates ?? []);
     const mine = battle.breaches.filter((x) => x.fort === i);
     const broken = new Map(mine.filter((x) => x.breached).map((x) => [x.segment, x.method]));
     const fills = mine.flatMap((x) =>
       x.moat && (x.fill ?? 0) > 0 ? [{ from: x.moat.from, to: x.moat.to, share: x.fill! }] : [],
     );
-    if (!closed && broken.size === 0 && fills.length === 0) return fort;
+    if (sameGates && broken.size === 0 && fills.length === 0) return fort;
+    const out: T = { ...fort };
+    delete out.closedGates;
     return {
-      ...fort,
-      ...(closed ? { gatesClosed: true as const } : {}),
+      ...out,
+      ...(closed.length > 0 ? { closedGates: closed } : {}),
       ...(fills.length > 0 ? { moatFills: fills } : {}),
-      segments: fort.segments.map((s) => {
-        if (!broken.has(s.index) || s.breachedDay !== undefined) return s;
-        const burned = broken.get(s.index) === 'burn' && s.burnedDay === undefined;
-        return { ...s, breachedDay: day, ...(burned ? { burnedDay: day } : {}) };
-      }),
+      ...(broken.size > 0
+        ? {
+            segments: fort.segments.map((s) => {
+              if (!broken.has(s.index) || s.breachedDay !== undefined) return s;
+              const burned = broken.get(s.index) === 'burn' && s.burnedDay === undefined;
+              return { ...s, breachedDay: day, ...(burned ? { burnedDay: day } : {}) };
+            }),
+          }
+        : {}),
     };
   });
+}
+
+/** Stejné úseky bez ohledu na pořadí. */
+function sameList(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((x) => b.includes(x));
+}
+
+/** Brány boje pro scénu vsi – jen boj u hradeb (`walls`); boj v poli brány vsi nemění. */
+export type SceneBattleGates = Pick<SceneBattle, 'closedGates' | 'walls'>;
+
+/**
+ * Ves scény s branami boje (`battleFortifications` bez průlomů – ty nese stav vsi a `withWrecks`):
+ * boj u hradeb vsi zavírá a otevírá brány podle sebe; bez boje nebo boj bez hradeb – týž objekt.
+ */
+export function withBattleGates<V extends { forts?: readonly BattleGateFort[] }>(
+  village: V,
+  battle: SceneBattleGates | null,
+): V {
+  const forts = village.forts;
+  if (!battle || battle.walls.length === 0 || !forts?.length) return village;
+  const next = battleFortifications(forts, { closedGates: battle.closedGates, breaches: [] }, 0);
+  return next.every((f, i) => f === forts[i]) ? village : ({ ...village, forts: next } as V);
+}
+
+/** Klíč bran boje – scéna vsi se přestaví jen při změně. */
+export function battleGatesKey(battle: SceneBattleGates | null): string {
+  return !battle || battle.walls.length === 0 ? '' : `w|${battle.closedGates.join(',')}`;
 }
 
 /**

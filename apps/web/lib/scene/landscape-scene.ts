@@ -127,6 +127,7 @@ import { tileCenter } from './tile-at';
 import { PlacementOutlines } from './placement-outlines-view';
 import { HoldingsOverlay, type HoldingsOverlaySector } from './holdings-overlay';
 import type { SceneWar } from './army-renderer';
+import { battleGatesKey, withBattleGates, type SceneBattleGates } from './army';
 import { SelectionHighlight } from './selection-highlight';
 import type { VillageTarget } from './village-picking';
 import type { ChurchAim } from './church-aim';
@@ -267,6 +268,9 @@ export class LandscapeScene {
   private village: VillageRenderer | null = null;
   /** Zničené od výprav, o kterém ves ještě neví (`setJourneyWrecks`). */
   private wrecks: SceneWrecks | null = null;
+  /** Brány boje tažení a boje skupin u hradeb vsi scény (`withBattleGates`; tažení má přednost). */
+  private warGates: SceneBattleGates | null = null;
+  private fightGates: SceneBattleGates | null = null;
   /** Domácí zvířata vsi (ozdoba) – slepice u obydlí, stáda na loukách a v lese. */
   private livestock: VillageLivestock | null = null;
   /** Divoká zvěř u vsi (wildlife.md – Ve scéně) – terén sdílí s dobytkem. */
@@ -784,16 +788,20 @@ export class LandscapeScene {
     // karavany se dohrají ve skutečném čase, i když je data dalšího dne už nemají; psi s honci
     // lovu nejsou u dvorce
     // co výpravy ve vsi zničily dřív, než se to ves dozví – most padl, obydlí hoří (groups.md 31–35)
-    const village = withWrecks(
-      withoutHuntDogs(
-        this.activities.apply(
-          source,
-          Date.now(),
-          (day) => this.village?.gameDayWindow(day) ?? null,
+    // brány boje u hradeb – zavřené, jak je boj má (i otevřené útěkem obránců)
+    const village = withBattleGates(
+      withWrecks(
+        withoutHuntDogs(
+          this.activities.apply(
+            source,
+            Date.now(),
+            (day) => this.village?.gameDayWindow(day) ?? null,
+          ),
+          this.huntDogs,
         ),
-        this.huntDogs,
+        this.wrecks,
       ),
-      this.wrecks,
+      this.battleGates(),
     );
     // kostely vsi (churches.md – Scéna) – i se zapálenou střechou od výprav (`roofFire`); ves bez
     // kostela nic nemění
@@ -814,6 +822,20 @@ export class LandscapeScene {
    */
   setWar(war: SceneWar | null, seats?: SceneFightSeats): void {
     this.war.set(war, seats);
+    this.syncBattleGates(() => (this.warGates = war?.battle ?? null));
+  }
+
+  /** Brány boje pro ves scény – boj tažení má přednost před bojem skupin. */
+  private battleGates(): SceneBattleGates | null {
+    return battleGatesKey(this.warGates) !== '' ? this.warGates : this.fightGates;
+  }
+
+  /** Změní brány boje (`set`) a při změně přestaví ves scény. */
+  private syncBattleGates(set: () => void): void {
+    const before = battleGatesKey(this.battleGates());
+    set();
+    if (this.disposed || battleGatesKey(this.battleGates()) === before) return;
+    if (this.villageSource) this.setVillage(this.villageSource);
   }
 
   /**
@@ -822,6 +844,7 @@ export class LandscapeScene {
    */
   setJourneyFight(war: SceneWar | null, seats?: SceneFightSeats): void {
     this.war.setFight(war, seats);
+    this.syncBattleGates(() => (this.fightGates = war?.battle ?? null));
   }
 
   /**

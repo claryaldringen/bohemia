@@ -143,7 +143,9 @@ export function demoFortification(demo: DemoFort, geo: GridGeometry): SceneForti
   return sceneFortification(fort, outline, looks, {
     building: demo.work !== undefined,
     ...(demo.work ? { work: demo.work.kind } : {}),
-    ...(demo.gatesClosed ? { gatesClosed: true as const } : {}),
+    ...(demo.gatesClosed && fort.gates.length > 0
+      ? { closedGates: fort.gates.map((g) => g.segment) }
+      : {}),
     ...(gateLooks ? { gateLooks } : {}),
   });
 }

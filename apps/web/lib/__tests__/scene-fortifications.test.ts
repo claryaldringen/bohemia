@@ -16,7 +16,7 @@ import {
   type VillageState,
 } from '@bohemia/game';
 import { fortBuilds, fortStakingLines, segmentBuild } from '../scene/fortification-layout';
-import { fortificationViews } from '../fort-view';
+import { fortificationViews, sceneFortifications } from '../fort-view';
 import { pickVillageTarget } from '../scene/village-picking';
 import { sceneVillage } from '../village-view-scene';
 
@@ -318,5 +318,45 @@ describe('rozestavěné opevnění na 0 % ve scéně', () => {
     const all = zero.shapes.length;
     expect(fortStakingLines(scene(fortState(all, false)).forts![0]!)).toEqual([]);
     expect(fortStakingLines(scene(fortState(6, false)).forts![0]!)).toEqual([]);
+  });
+});
+
+describe('zavřené brány ve scéně (fortifications.md – Kdo zavírá bránu)', () => {
+  it('scéna nese úseky bran zavřených ve stavu vsi – zbořená brána ne', () => {
+    const landscape = generateLandscape(42);
+    const site = landscape.villageSite;
+    const cells: TileCell[] = [];
+    for (let j = -1; j <= 1; j++) {
+      for (let i = -1; i <= 1; i++) cells.push({ x: site.x + i, y: site.y + j });
+    }
+    const area = fortificationArea(cells, null, landscape);
+    if ('error' in area) throw new Error('plocha opevnění testu');
+    const shapes = fortSegments(areaOutline(area, 'palisade'));
+    const gate = (segment: number): Fortification['gates'][number] => ({
+      segment,
+      offsetM: 3,
+      x: 0,
+      z: 0,
+    });
+    const state: Pick<VillageState, 'fortifications' | 'constructions'> = {
+      constructions: [],
+      fortifications: [
+        {
+          id: 51,
+          grid: null,
+          cells,
+          kind: 'palisade',
+          segments: shapes.map((s) => ({ index: s.index, builtDay: DAY - 5, state: 1 })),
+          gates: [
+            { ...gate(1), closed: 'player' },
+            gate(3),
+            { ...gate(5), closed: 'steward', demolishedDay: DAY - 1 },
+          ],
+        },
+      ],
+    };
+    expect(sceneFortifications(state, landscape, DAY)[0]?.closedGates).toEqual([1]);
+    delete state.fortifications![0]!.gates[0]!.closed;
+    expect(sceneFortifications(state, landscape, DAY)[0]?.closedGates).toBeUndefined();
   });
 });

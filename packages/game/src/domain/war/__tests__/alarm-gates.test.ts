@@ -10,11 +10,13 @@ import type { AlarmOwner, AlarmVillage } from '../alarm-types';
 import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { journeyAlarmHost } from '../journey-alarm';
+import { journeyWrecks, seenWithWrecks } from '../journey-site';
 import { journeyOwnGates } from '../journey-carts';
 import type { JourneyState } from '../journey-types';
 import { marchPath } from '../march';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { battleFieldOf } from '../raid';
+import type { SeenCell } from '../seen';
 import { gridOf, tickContext } from '../tick-context';
 import { hoursPerTick, msOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
@@ -197,6 +199,31 @@ describe('správce zavře brány při varování (fortifications.md – Kdo zav�
     // překryv platí do dne po rozhodnutí
     expect(stewardGatesShut(run.state.alarm, 'knezice', day + 1)).toBe(true);
     expect(stewardGatesShut(run.state.alarm, 'knezice', day + 2)).toBe(false);
+  });
+
+  it('scéna vidí zavření správcem hned – vlastník i útočník (journeyWrecks, seenWithWrecks)', () => {
+    const run = inChunks(journey(), DECIDED, 40, worldOf());
+    const day = run.state.day;
+    expect(journeyWrecks(run.state, 'knezice').gatesShut).toBe(true);
+    expect(journeyWrecks(run.state, 'lhota').gatesShut).toBeUndefined();
+    expect(journeyWrecks({ ...run.state, day: day + 2 }, 'knezice').gatesShut).toBeUndefined();
+    // cizí mapa útočníka: brána, jak ji skupina viděla, a zavření vlastní výpravy
+    const fort = palisadeAt();
+    const seen: SeenCell = {
+      villageId: 'knezice',
+      trail: [],
+      parts: [
+        { key: 'fortification:1', pos: IN, day, data: { kind: 'fortification', fort, works: [] } },
+      ],
+    };
+    const shown = seenWithWrecks(seen, journeyWrecks(run.state, 'knezice'));
+    const data = shown.parts[0]!.data;
+    expect(data.kind === 'fortification' && data.fort.gates[0]!.closed).toBe('steward');
+    expect(fort.gates[0]!.closed).toBeUndefined();
+    // otevřená správcem – překryv už neplatí
+    const opened = structuredClone(run.state);
+    kneziceAlarm(opened)!.gates!.opened = true;
+    expect(seenWithWrecks(seen, journeyWrecks(opened, 'knezice'))).toBe(seen);
   });
 
   it('posel správce vyjde zavřenou branou vlastní vsi', () => {
