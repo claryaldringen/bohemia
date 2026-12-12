@@ -758,9 +758,14 @@ test('povýšení vesničana: hráč povýší rolníka pro druhou ves bez vojvo
     [houseId],
   );
   expect(agreements).toEqual([{ origin: 'ennoble', terms: {} }]);
+  // jen správy vsí tohoto hráče – po jiném testu (správa cizí vsi) může v DB zůstat jiná
   const stewards = await query<{ village_id: string; kind: string }>(
-    `SELECT village_id, kind FROM stewardship WHERE ended_at IS NULL`,
-    [],
+    `SELECT st.village_id, st.kind FROM stewardship st
+       JOIN village v ON v.id = st.village_id
+       JOIN settlement s ON s.id = v.settlement_id
+       JOIN "user" u ON u.id = s.owner_id
+      WHERE st.ended_at IS NULL AND u.email = $1`,
+    [email],
   );
   expect(stewards).toEqual([{ village_id: second.id, kind: 'npc' }]);
   expect((await villageState(seatA.settlementId)).people.some((p) => p.id === farmerId)).toBe(

@@ -1279,7 +1279,12 @@ test('lidé odejdou na novou mapu – po cestě umístí první zemnici', async 
   expect(east!.skeleton).toEqual(slice);
   expect(east!.layer_versions.skeleton).toBe(slice === null ? undefined : 1);
   const travelling = await villageOf(east!.id);
-  expect(travelling.state.journey?.direction).toBe('E');
+  // uhne-li ves z řeky, jdou lidé směrem cesty k ní (první krok trasy), ne nutně na východ
+  if (east!.grid_x === eastward.x && east!.grid_y === eastward.y) {
+    expect(travelling.state.journey?.direction).toBe('E');
+  } else {
+    expect(['N', 'NE', 'E', 'SE', 'S']).toContain(travelling.state.journey?.direction);
+  }
   const { departedDay, arrivalDay } = travelling.state.journey!;
   expect(arrivalDay - departedDay).toBe(previewDays);
   expect(travelling.state.people).toHaveLength(before.people.length);
