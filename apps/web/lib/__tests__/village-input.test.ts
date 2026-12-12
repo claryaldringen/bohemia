@@ -3,6 +3,7 @@ import {
   parseKnownSceneData,
   parseBaptizeInput,
   parseDemolishFortificationSectionInput,
+  parseFortDemolitionInput,
   parseSetFortificationGateClosedInput,
   parseFoundVillageInput,
   parseCells,
@@ -292,6 +293,22 @@ describe('vstupy víc vsí a přestěhování (migration.md)', () => {
     expect(parseNameLineManInput({ personId: 12, name: 5 })).toBeNull();
     expect(parseNameLineManInput({ personId: 12, name: 'x'.repeat(201) })).toBeNull();
     expect(parseNameLineManInput(null)).toBeNull();
+  });
+});
+
+describe('parseFortDemolitionInput (demolition.md – Rozebrat a Zapálit)', () => {
+  it('Rozebrat bez destroy, Zapálit s destroy true; jiné destroy a špatný díl odmítne', () => {
+    expect(parseFortDemolitionInput({ fortificationId: 3, segment: 2 })).toEqual({
+      fortificationId: 3,
+      segment: 2,
+    });
+    expect(parseFortDemolitionInput({ fortificationId: 3, segment: 2, destroy: true })).toEqual({
+      fortificationId: 3,
+      segment: 2,
+      destroy: true,
+    });
+    expect(parseFortDemolitionInput({ fortificationId: 3, segment: 2, destroy: 'ano' })).toBeNull();
+    expect(parseFortDemolitionInput({ fortificationId: 3, segment: -1, destroy: true })).toBeNull();
   });
 });
 

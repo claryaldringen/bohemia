@@ -1,5 +1,5 @@
 import type { Landscape } from '../domain/landscape';
-import { startSectionDemolition } from '../domain/village';
+import { startSectionBreach, startSectionDemolition } from '../domain/village';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -12,11 +12,17 @@ export interface DemolishFortificationSectionInput {
   fortificationId: number;
   /** Díl (`FortSegment.index`), na který hráč klikl – úsek mezi branami dohledá server. */
   segment: number;
+  /**
+   * Zapálit (demolition.md – Rozebrat a Zapálit): vesničané úsek prolomí nejrychlejším postupem
+   * útočníka, klády žádné (`startSectionBreach`); chybí = Rozebrat.
+   */
+  destroy?: boolean;
 }
 
 /**
- * Hráč zboří úsek opevnění mezi branami (demolition.md – Opevnění): plot a palisáda se rozeberou,
- * na valu napřed nástavba, pak val srovnat; brány zůstávají, klády zpět na hromadu.
+ * Hráč rozebere úsek opevnění mezi branami (demolition.md – Opevnění): plot a palisáda se
+ * rozeberou, na valu napřed nástavba, pak val srovnat; brány zůstávají, klády zpět na hromadu.
+ * Zapálit (`destroy`) úsek prolomí (demolition.md – Rozebrat a Zapálit).
  */
 export function demolishFortificationSection(
   deps: { villages: VillageRepository },
@@ -27,10 +33,11 @@ export function demolishFortificationSection(
     input.villageId,
     input.today,
     input.landscape,
-    (state) =>
-      startSectionDemolition(state, state.lastDay, input.landscape, {
-        fortificationId: input.fortificationId,
-        segment: input.segment,
-      }),
+    (state) => {
+      const target = { fortificationId: input.fortificationId, segment: input.segment };
+      return input.destroy
+        ? startSectionBreach(state, state.lastDay, input.landscape, target)
+        : startSectionDemolition(state, state.lastDay, input.landscape, target);
+    },
   );
 }

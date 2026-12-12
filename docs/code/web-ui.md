@@ -1230,7 +1230,7 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
   2 h se 4 muži“, `formatAssaultHours`), obsazení (`selection-fort-occupancy`, popisek „Obsazení
   hradby – N mužů na M m“, červeně pod 100 %), první řádek příkazů nabídka Vylepšit
   (`fort-upgrade-<druh>`), druhý Doplnit val (`fort-rampart-add`), Napustit příkop (`fort-moat`),
-  Zbořit a Přidat bránu; celé opevnění `fort-upgrade-all-<druh>`, `fort-rampart-add`, obsazení;
+  Rozebrat, Zapálit (`fort-burn`) a Přidat bránu; celé opevnění `fort-upgrade-all-<druh>`, `fort-rampart-add`, obsazení;
   brána `fort-gate-pincer`, `fort-gate-tower` a postupy přes bránu. Popisek tlačítka: název, práce,
   klády, kámen (`resources/stone.png`) a důvod červeně. Jedna obsluha `onFortAction(fortificationId,
 segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s `level`) –
@@ -1244,8 +1244,9 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   s konci v branách (`fortGapNear`, village-fortifications.md – Úsek od brány k bráně), u otvoru po
   zbořené bráně konce otvoru bez přidávání bodů (`fixedRoute`, `fillFortificationGateGap` –
   village-fortifications.md – Otvor po zbořené bráně). Panel brány
-  má Opustit / Vrátit (`fort-gate-abandon` / `fort-gate-restore`) a Zbořit (`fort-gate-demolish`) –
-  village-fortifications.md – Brána: Opustit a Zbořit – a jako první Zavřít / Otevřít bránu
+  má Opustit / Vrátit (`fort-gate-abandon` / `fort-gate-restore`), Rozebrat (`fort-gate-demolish`)
+  a Zapálit (`fort-gate-burn`) – village-fortifications.md – Brána: Opustit a Rozebrat, Zapálit
+  úsek a bránu – a jako první Zavřít / Otevřít bránu
   (`fort-gate-close` s `house/gate.png`, `fort-gate-open` s `house/gate-open.png` – i u brány
   zavřené správcem; `VillageFortGate.closed`, zašedlé s důvodem `closeBlocked` – `gateCloseBlock`;
   právo `war`; `FortAction` `gate-close` / `gate-open` → server action `setFortificationGateClosed`
@@ -1253,7 +1254,7 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
 - Testy: `lib/__tests__/build-items-fortification.test.ts` (návrh, tažení mění cenu, místo problému),
   `components/game/hud/__tests__/FortificationPanel.test.tsx`, `FortSection.behavior.test.tsx` (nabídka
   Vylepšit, val, příkop, postupy, obsazení, brána), `FortGate.behavior.test.tsx` (Opustit, Vrátit,
-  Zbořit, bez Postavit jinudy, Zavřít a Otevřít bránu), `lib/__tests__/scene-fortifications.test.ts`
+  Rozebrat, bez Postavit jinudy, Zavřít a Otevřít bránu), `lib/__tests__/scene-fortifications.test.ts`
   (panel úseku plotu), `lib/scene/__tests__/fort-picking.test.ts`;
   `lib/__tests__/fort-points.test.ts` (přidání, ubrání, nejméně 4 body, posun);
   e2e `e2e/fortification.spec.ts` (návrh palisády kolem zemnice přes pevnou cestu, posun bodu
@@ -2085,7 +2086,14 @@ popisky „Zapálit – shoří, oheň může přeskočit na domy“ / „Zapál
 nevrátí“. Hřbitov a most mají jen Zapálit (`block` = `burnBlock`). Kronika „Stavba rozebrána – N
 klád na hromadu.“, „Vesničané zapálili ohradu.“, zničené podle stavby (`STRUCTURE_DESTROYED_TEXTS` –
 „Vesničané přesekali pilíře dřevěného mostu.“, „… podťali modlu.“…), požár s `own` „Vesničané
-zapálili dům. …“. Níž popsané Zbourat = Rozebrat.
+zapálili dům. …“. Níž popsané Zbourat = Rozebrat. **Opevnění** (Úloha 5): Zbořit úseku a brány
+je Rozebrat (`fort-demolish`, `fort-gate-demolish`; srovnat val zůstává pod Rozebrat – jinak by
+val nešel odstranit vůbec), Zapálit `fort-burn` / `fort-gate-burn` (`assault-fire.png`, popisek
+„Zapálit – prolomit úsek / bránu, nic se nevrátí“ s prací, nebo důvod – `BurnTooltip`) pošle
+`FortAction` `section-burn` / `gate-burn` → server actions `demolishFortificationSection` /
+`demolishFortificationGate` s `destroy: true` (`parseFortDemolitionInput`), pohled
+`VillageFortSection.burn` / `VillageFortGate.burn` (`FortBurnOption`) – village-fortifications.md –
+Zapálit úsek a bránu. Kronika opevnění „Vojvoda … přikázal rozebrat / prolomit …“.
 
 - **Use-casy** `abandonVillageStructure`, `demolishVillageStructure`, `restoreVillageStructure`
   (`application/structure-use.ts`, vstup `{ villageId, landscape, today, structure, id }`,

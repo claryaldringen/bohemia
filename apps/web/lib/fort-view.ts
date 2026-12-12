@@ -17,6 +17,7 @@ import {
   gateAbandonBlock,
   gateCloseBlock,
   gateClosed,
+  gateBreach,
   gateDemolition,
   gateUpgrade,
   obstaclesOf,
@@ -45,6 +46,7 @@ import {
   sectionPieces,
   type SectionPiece,
   outlineOf,
+  sectionBreach,
   sectionDemolition,
   segmentBuilt,
   segmentIsOld,
@@ -201,6 +203,26 @@ export interface FortDemolishOption {
   blocked: string | null;
 }
 
+/**
+ * Zapálit úsek či bránu v panelu (demolition.md – Rozebrat a Zapálit): práce prolomení (čd; klády
+ * se nevracejí), nebo důvod, proč nejde (val, prolomené, běžící stavba).
+ */
+export interface FortBurnOption {
+  laborManDays: number;
+  blocked: string | null;
+}
+
+/** Zapálit z jádra (`sectionBreach`, `gateBreach`) – běžící stavba stejným textem jako ostatní. */
+function burnOption(plan: { laborManDays: number } | { reason: string }): FortBurnOption {
+  if ('reason' in plan) {
+    return {
+      laborManDays: 0,
+      blocked: plan.reason === FORT_BUSY ? FORT_BUSY_TEXT : plan.reason,
+    };
+  }
+  return { laborManDays: plan.laborManDays, blocked: null };
+}
+
 /** Stav dílů pro panel: hotové a všechny, nejslabší, za životností a stáří nejstaršího. */
 export interface FortPartsState {
   /** Díly (≈ 15 m) – hotové a všechny. */
@@ -259,6 +281,8 @@ export interface VillageFortSection extends FortPartsState {
   /** Délka hradby úseku mezi okraji bran (m). */
   lengthM: number;
   demolish: FortDemolishOption;
+  /** Zapálit – prolomit díly úseku bez brány. */
+  burn: FortBurnOption;
   /** Nabídka Vylepšit – vyšší stupně úseku (`sectionUpgrades`). */
   upgrades: FortUpgradeView[];
   /** Postupy útočníka přes úsek (ikony v pořadí `FORT_ASSAULT_ICONS`). */
@@ -300,8 +324,10 @@ export interface VillageFortGate {
   closed?: 'player' | 'steward';
   /** Proč bránu nejde zavřít ani otevřít (díl brány nestojí – `gateCloseBlock`); null – jde. */
   closeBlocked: string | null;
-  /** Zboření brány: práce a klády zpět na hromadu, nebo důvod, proč nejde. */
+  /** Rozebrat bránu: práce a klády zpět na hromadu, nebo důvod, proč nejde. */
   demolish: FortDemolishOption;
+  /** Zapálit – prolomit díl brány. */
+  burn: FortBurnOption;
 }
 
 /** Opevnění pro panel výběru (fortifications.md – Rozhraní). */
@@ -826,6 +852,7 @@ export function fortificationViews(
           lengthM: span?.lengthM ?? 0,
           ...partsState(fort, pieces, day),
           demolish: demolishOption(state, landscape, fort.id, segment),
+          burn: burnOption(sectionBreach(state, day, sectionInput)),
           upgrades: upgradeViews(
             sectionUpgrades(state, day, landscape, obstacles, sectionInput, ctx.walk()),
           ),
@@ -891,6 +918,9 @@ export function fortificationViews(
                     cost: { laborManDays: demolition.laborManDays, logs: demolition.logs },
                     blocked: null,
                   },
+            burn: burnOption(
+              gateBreach(state, day, { fortificationId: fort.id, segment: gate.segment }),
+            ),
           };
         }),
       ...(work

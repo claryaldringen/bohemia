@@ -40,6 +40,7 @@ const section = (over: Partial<Section['section']> = {}): Section => ({
     oldParts: 0,
     ageYears: 2,
     demolish: { work: 'demolish', cost: { laborManDays: 16, logs: 6 }, blocked: null },
+    burn: { laborManDays: 4.8, blocked: null },
     upgrades: [
       { target: 'walkway', option: { ...OK, cost: { ...OK.cost, stoneM3: 0 } } },
       {
@@ -74,6 +75,7 @@ const gate = (over: Partial<Gate['gate']> = {}): Gate => ({
     abandonBlocked: null,
     closeBlocked: null,
     demolish: { work: 'demolish', cost: { laborManDays: 2, logs: 1 }, blocked: null },
+    burn: { laborManDays: 1.2, blocked: null },
     ...over,
   },
   road: null,
@@ -170,4 +172,40 @@ it('brána: Klešťová brána pošle úroveň s dílem brány, Věž zašedlá 
   act(() => buttonOf('fort-gate-pincer').click());
   expect(onAction).not.toHaveBeenCalled();
   expect(byId('fort-gate-tower')).toBeNull();
+});
+
+it('Zapálit úsek – prolomit za práci, nic se nevrátí; val s důvodem zašedlý', () => {
+  const onAction = vi.fn(() => Promise.resolve());
+  act(() => root.render(<FortSectionBody details={section()} onAction={onAction} />));
+  expect(buttonOf('fort-burn').getAttribute('aria-label')).toBe(
+    'Zapálit – prolomit úsek, nic se nevrátí',
+  );
+  expect(byId('fort-burn')!.querySelector('img')!.getAttribute('src')).toBe(
+    '/icons/resources/assault-fire.png',
+  );
+  act(() => buttonOf('fort-burn').click());
+  expect(onAction).toHaveBeenCalledWith(7, 4, { kind: 'section-burn' });
+  onAction.mockClear();
+  act(() =>
+    root.render(
+      <FortSectionBody
+        details={section({ burn: { laborManDays: 0, blocked: 'Val se prolomit nedá.' } })}
+        onAction={onAction}
+      />,
+    ),
+  );
+  expect(buttonOf('fort-burn').disabled).toBe(true);
+  expect(host.textContent).toContain('Val se prolomit nedá.');
+  act(() => buttonOf('fort-burn').click());
+  expect(onAction).not.toHaveBeenCalled();
+});
+
+it('Zapálit bránu – klik pošle akci s dílem brány', () => {
+  const onAction = vi.fn(() => Promise.resolve());
+  act(() => root.render(<FortGateBody details={gate()} onAction={onAction} />));
+  expect(buttonOf('fort-gate-burn').getAttribute('aria-label')).toBe(
+    'Zapálit – prolomit bránu, nic se nevrátí',
+  );
+  act(() => buttonOf('fort-gate-burn').click());
+  expect(onAction).toHaveBeenCalledWith(7, 4, { kind: 'gate-burn' });
 });

@@ -31,7 +31,7 @@ import type { FortSegment, Fortification } from './types';
 // Čistá deterministická doména – stav vsi nemění.
 
 /** Úsek ještě stojí – jinudy jde jen úsek celý zbořený. */
-export const FORT_SECTION_STANDS = 'Úsek ještě stojí – napřed ho zbořte.';
+export const FORT_SECTION_STANDS = 'Úsek ještě stojí – napřed ho rozeberte.';
 /** Obvod bez brány nemá úsek od brány k bráně. */
 const FORT_REROUTE_GATELESS = 'Jinudy jde postavit jen úsek mezi branami.';
 /** Nová trasa kříží zbytek obvodu (nebo sama sebe). */

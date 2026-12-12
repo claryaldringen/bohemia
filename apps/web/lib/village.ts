@@ -1417,13 +1417,14 @@ export function addFortificationGateForPlayer(
 }
 
 /**
- * Zboření úseku opevnění mezi branami (demolition.md – Opevnění): díl, na který hráč klikl – úsek,
- * práci a klády spočítá server znovu (`sectionDemolition`).
+ * Rozebrat úsek opevnění mezi branami (demolition.md – Opevnění): díl, na který hráč klikl – úsek,
+ * práci a klády spočítá server znovu (`sectionDemolition`). `destroy` – Zapálit, úsek prolomit
+ * (`sectionBreach`; demolition.md – Rozebrat a Zapálit), stejné právo `build`.
  */
 export function demolishFortificationSectionForPlayer(
   playerId: string,
   villageId: string,
-  input: { fortificationId: number; segment: number },
+  input: { fortificationId: number; segment: number; destroy?: true },
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'demolishFortificationSection', (ctx) =>
     demolishFortificationSection(
@@ -1434,19 +1435,20 @@ export function demolishFortificationSectionForPlayer(
         today: ctx.day,
         fortificationId: input.fortificationId,
         segment: input.segment,
+        ...(input.destroy ? { destroy: true } : {}),
       },
     ),
   );
 }
 
 /**
- * Zboření brány (demolition.md – Rozhodnutí): brána dílu `segment` – práci a klády spočítá server
- * znovu (`gateDemolition`).
+ * Rozebrat bránu (demolition.md – Rozhodnutí): brána dílu `segment` – práci a klády spočítá server
+ * znovu (`gateDemolition`). `destroy` – Zapálit, díl brány prolomit (`gateBreach`).
  */
 export function demolishFortificationGateForPlayer(
   playerId: string,
   villageId: string,
-  input: { fortificationId: number; segment: number },
+  input: { fortificationId: number; segment: number; destroy?: true },
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'demolishFortificationGate', (ctx) =>
     demolishFortificationGate(
@@ -1457,6 +1459,7 @@ export function demolishFortificationGateForPlayer(
         today: ctx.day,
         fortificationId: input.fortificationId,
         segment: input.segment,
+        ...(input.destroy ? { destroy: true } : {}),
       },
     ),
   );

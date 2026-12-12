@@ -147,6 +147,11 @@ export interface FortSegmentWork {
    * (demolition.md – Čísla); celé se dají na hromadu jednou za celou stavbu. Jinak chybí.
    */
   logs?: number;
+  /**
+   * Zapálit (`Construction.fortBreach`): nejrychlejší postup dílu je oheň – průlom je ohořelý
+   * (`FortSegment.burnedDay`), u brány shoří i věž. Jinak chybí.
+   */
+  burned?: true;
 }
 
 /**

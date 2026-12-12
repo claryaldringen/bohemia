@@ -7,7 +7,7 @@ import { FortGateBody } from '../selection/fortification';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Panel brány (demolition.md – Rozhodnutí, Martin 14. 11. 2026): Opustit / Vrátit a Zbořit jako
+// Panel brány (demolition.md – Rozhodnutí, Martin 14. 11. 2026): Opustit / Vrátit, Rozebrat a Zapálit jako
 // u stavby a úseku, „Postavit jinudy“ z panelu brány zmizelo – mezeru hráč zastaví běžnou stavbou.
 
 type Gate = Extract<SelectionDetails, { kind: 'fortification-gate' }>;
@@ -28,6 +28,7 @@ const gate = (over: Partial<Gate['gate']> = {}): Gate => ({
     abandonBlocked: null,
     closeBlocked: null,
     demolish: { work: 'demolish', cost: { laborManDays: 2.5, logs: 3 }, blocked: null },
+    burn: { laborManDays: 1.2, blocked: null },
     ...over,
   },
   road: null,
@@ -50,7 +51,7 @@ afterEach(() => {
 const button = (id: string): HTMLButtonElement | null =>
   host.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
 
-it('brána má Opustit a Zbořit, Postavit jinudy ne', async () => {
+it('brána má Opustit, Rozebrat a Zapálit, Postavit jinudy ne', async () => {
   const onAction = vi.fn(() => Promise.resolve());
   act(() => root.render(<FortGateBody details={gate()} onAction={onAction} />));
   expect(button('fort-reroute')).toBeNull();
@@ -58,7 +59,7 @@ it('brána má Opustit a Zbořit, Postavit jinudy ne', async () => {
   expect(button('fort-gate-abandon')?.getAttribute('aria-label')).toBe(
     'Opustit bránu – přestane se udržovat a rozpadne se na mezeru',
   );
-  expect(button('fort-gate-demolish')?.getAttribute('aria-label')).toBe('Zbořit bránu');
+  expect(button('fort-gate-demolish')?.getAttribute('aria-label')).toBe('Rozebrat bránu');
   await act(async () => button('fort-gate-demolish')!.click());
   expect(onAction).toHaveBeenLastCalledWith(7, 2, { kind: 'gate-demolish' });
   await act(async () => button('fort-gate-abandon')!.click());

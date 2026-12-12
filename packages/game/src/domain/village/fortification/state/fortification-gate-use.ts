@@ -41,9 +41,9 @@ const FORT_GATE_CLOSED = 'Brána už je zavřená.';
 const FORT_GATE_OPEN = 'Brána už je otevřená.';
 /**
  * Brána ve valu bez hradby nechátrá – opuštěná by nikdy nezmizela (D45, návrh Clauda): Opustit
- * nejde, jen Zbořit.
+ * nejde, jen Rozebrat.
  */
-export const FORT_GATE_NO_DECAY = 'Brána v holém valu nechátrá – jde jen zbořit.';
+export const FORT_GATE_NO_DECAY = 'Brána v holém valu nechátrá – jde jen rozebrat.';
 
 /** Vstup Opustit / Vrátit / Zbořit bránu – brána dílu `segment`. */
 export interface GateUseInput {
@@ -57,8 +57,8 @@ export interface GateDemolition {
   logs: number;
 }
 
-/** Opevnění, brána a její díl ze stavu, nebo důvod. */
-function gateOf(
+/** Opevnění, brána a její díl ze stavu, nebo důvod (brána zmizela, díl nestojí). */
+export function fortGateOf(
   state: VillageState,
   input: GateUseInput,
 ): { fort: Fortification; gate: FortGate; seg: FortSegment } | { reason: string } {
@@ -110,7 +110,7 @@ export function gateDemolition(
   state: VillageState,
   input: GateUseInput,
 ): GateDemolition | { reason: string } {
-  const found = gateOf(state, input);
+  const found = fortGateOf(state, input);
   if ('reason' in found) return found;
   const { fort, gate, seg } = found;
   const busy = busySegments(
@@ -135,7 +135,11 @@ export function startGateDemolition(
 ): FortificationResult {
   const check = gateDemolition(state, input);
   if ('reason' in check) return { ok: false, reason: check.reason };
-  const found = gateOf(state, input) as { fort: Fortification; gate: FortGate; seg: FortSegment };
+  const found = fortGateOf(state, input) as {
+    fort: Fortification;
+    gate: FortGate;
+    seg: FortSegment;
+  };
   const cost = gateDemolitionCost(found.fort, found.gate, found.seg);
   const lord = currentLord(state)?.name;
   const next = cloneState(state);
@@ -188,7 +192,7 @@ export function setGateAbandoned(
   input: GateUseInput,
   abandoned: boolean,
 ): FortificationResult {
-  const found = gateOf(state, input);
+  const found = fortGateOf(state, input);
   if ('reason' in found) return { ok: false, reason: found.reason };
   if (abandoned === (found.gate.abandonedDay !== undefined)) {
     return { ok: false, reason: abandoned ? FORT_GATE_ABANDONED : FORT_GATE_IN_USE };
@@ -230,7 +234,7 @@ export function setGateClosed(
   input: GateUseInput,
   closed: boolean,
 ): FortificationResult {
-  const found = gateOf(state, input);
+  const found = fortGateOf(state, input);
   if ('reason' in found) return { ok: false, reason: found.reason };
   if (closed === (found.gate.closed !== undefined)) {
     return { ok: false, reason: closed ? FORT_GATE_CLOSED : FORT_GATE_OPEN };

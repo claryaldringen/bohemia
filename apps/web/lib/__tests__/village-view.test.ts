@@ -2048,8 +2048,8 @@ describe('kronika – zbořený úsek opevnění (demolition.md – Opevnění)'
         { day: DAY, kind: 'fortification-demolished', logs, ...(level ? { level } : {}) },
         'X',
       );
-    expect(text(12)).toBe('Úsek opevnění byl zbořen.');
-    expect(text(0)).toBe('Úsek opevnění byl zbořen.');
+    expect(text(12)).toBe('Úsek opevnění byl rozebrán.');
+    expect(text(0)).toBe('Úsek opevnění byl rozebrán.');
     expect(text(0, true)).toBe('Val úseku opevnění byl srovnán.');
   });
 });

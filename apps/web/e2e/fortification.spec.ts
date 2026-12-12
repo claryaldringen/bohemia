@@ -38,7 +38,7 @@ import {
 // vzniknou na cestě a dvojklik na obvod ukáže panel celého opevnění s délkou a branami. Posun
 // bodu přes zemnici ukáže důvod a červené místo problému, Esc návrh zahodí. Výběr a zboření úseku
 // (fortifications.md – Rozhraní, Úseky; demolition.md – Opevnění): klik na bránu vybere bránu,
-// klik na obvod zvýrazní úsek mezi okraji bran a ukáže jeho délku, dvojklik celé opevnění, Zbořit
+// klik na obvod zvýrazní úsek mezi okraji bran a ukáže jeho délku, dvojklik celé opevnění, Rozebrat a Zapálit
 // založí bourání, po dokončení je úsek mezera.
 
 test.beforeEach(async ({ context, page }) => {
@@ -351,7 +351,7 @@ test('bod tažený přes zemnici – důvod u kurzoru, červené místo problém
   await expect.poll(async () => (await fortPoints(page)).length).toBe(0);
 });
 
-test('brána, úsek a celé opevnění – klik na bránu, klik zvýrazní úsek mezi branami, dvojklik celé; Zbořit, po dokončení mezera', async ({
+test('brána, úsek a celé opevnění – klik na bránu, klik zvýrazní úsek mezi branami, dvojklik celé; Rozebrat (Zapálit vedle), po dokončení mezera', async ({
   page,
 }) => {
   // celý průběh od založení vsi po mezeru – delší než ostatní testy opevnění
@@ -504,8 +504,9 @@ test('brána, úsek a celé opevnění – klik na bránu, klik zvýrazní úsek
     await closeUp(page, spot);
   }
 
-  // znovu úsek – Zbořit
+  // znovu úsek – Rozebrat, vedle Zapálit (demolition.md – Rozebrat a Zapálit)
   clickAt = await select(spot, 'fortification-section');
+  await expect(panel.getByTestId('fort-burn')).toBeEnabled();
   const demolish = panel.getByTestId('fort-demolish');
   await expect(demolish).toBeEnabled();
   await demolish.hover();
@@ -565,7 +566,7 @@ test('brána, úsek a celé opevnění – klik na bránu, klik zvýrazní úsek
   }
 });
 
-test('úsek od brány k bráně – brána má Opustit a Zbořit bez Postavit jinudy, běžná stavba plotu u mezery, tah bodu ven, kladivo založí staveniště', async ({
+test('úsek od brány k bráně – brána má Opustit a Rozebrat bez Postavit jinudy, běžná stavba plotu u mezery, tah bodu ven, kladivo založí staveniště', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -608,7 +609,7 @@ test('úsek od brány k bráně – brána má Opustit a Zbořit bez Postavit ji
   await writeVillageState(settlementId, now);
   await pollVillage(page);
 
-  // panel brány u zbořeného úseku: Opustit a Zbořit, Postavit jinudy ne (Martin 14. 11. 2026)
+  // panel brány u zbořeného úseku: Opustit a Rozebrat, Postavit jinudy ne (Martin 14. 11. 2026)
   const panel = page.getByTestId('selection-panel');
   const mids = fortSegments(outlineOf(landscape, fort)!).map((x): Pt => [x.mid[0], x.mid[1]]);
   const c = centroid(mids);

@@ -289,6 +289,15 @@ export function villageCommands({
           return segment === null
             ? Promise.resolve()
             : runBuildAction(() => demolishFortificationGate({ ...at, segment }));
+        // Zapálit bránu a úsek – vesničané je prolomí (demolition.md – Rozebrat a Zapálit)
+        case 'gate-burn':
+          return segment === null
+            ? Promise.resolve()
+            : runBuildAction(() => demolishFortificationGate({ ...at, segment, destroy: true }));
+        case 'section-burn':
+          return segment === null
+            ? Promise.resolve()
+            : runBuildAction(() => demolishFortificationSection({ ...at, segment, destroy: true }));
         case 'gate-close':
         case 'gate-open':
           return segment === null

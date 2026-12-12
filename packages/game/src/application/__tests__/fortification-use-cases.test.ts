@@ -4,6 +4,7 @@ import {
   FORT_BUSY,
   FORT_GATE_OFF,
   FORT_NOT_FENCE,
+  FORT_SECTION_BREACHED,
   fortSections,
   squarePoints,
 } from '../../domain/village';
@@ -11,6 +12,7 @@ import { withBuiltFirstDwelling } from '../../domain/village/__tests__/village-f
 import { block, makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
 import { addFortificationGate } from '../add-fortification-gate';
 import { demolishFortificationSection } from '../demolish-fortification-section';
+import { demolishFortificationGate } from '../fortification-gate-use';
 import { foundVillageForSettlement } from '../found-village';
 import { placeFortification } from '../place-fortification';
 import { upgradeFortification } from '../upgrade-fortification';
@@ -133,6 +135,63 @@ describe('opevnění – use-casy', () => {
       ok: false,
       reason: FORT_BUSY,
     });
+  });
+
+  it('Zapálit úsek a bránu (destroy) – vesničané je prolomí, klády žádné', async () => {
+    const { villages, villageId } = await settled();
+    const placed = await placeFortification(
+      { villages },
+      {
+        villageId,
+        landscape,
+        today: TODAY + 1,
+        points: squarePoints(block(9, 9, 4, 4), null, landscape, 'palisade')!,
+        kind: 'palisade',
+      },
+    );
+    if (!placed.ok) throw new Error(placed.reason);
+    villages.edit(placed.village.id, (state) => {
+      state.constructions = state.constructions.filter((c) => c.kind !== 'fortification');
+      for (const seg of state.fortifications![0]!.segments) {
+        seg.builtDay = TODAY;
+        seg.state = 1;
+      }
+    });
+    const fort = placed.village.state.fortifications![0]!;
+    const base = { villageId, landscape, today: TODAY + 1, fortificationId: fort.id };
+    const gateSegment = fort.gates[0]!.segment;
+    const segment = (gateSegment + 1) % fort.segments.length;
+    const burnt = await demolishFortificationSection(
+      { villages },
+      { ...base, segment, destroy: true },
+    );
+    if (!burnt.ok) throw new Error(burnt.reason);
+    const c = burnt.village.state.constructions.find((x) => x.kind === 'fortification')!;
+    expect(c).toMatchObject({ fortWork: 'demolish', fortBreach: true });
+    expect(c.fortLogsAt).toBeUndefined();
+    expect(c.fortSegments!.every((w) => w.logs === undefined)).toBe(true);
+    expect(c.fortSegments!.some((w) => w.index === gateSegment)).toBe(false);
+    // brána je vlastní cíl – smí se zapálit současně s úsekem
+    const gate = await demolishFortificationGate(
+      { villages },
+      { ...base, segment: gateSegment, destroy: true },
+    );
+    if (!gate.ok) throw new Error(gate.reason);
+    const g = gate.village.state.constructions.find((x) => x.fortGate?.segment === gateSegment);
+    expect(g).toMatchObject({ fortBreach: true, fortGate: { level: 'demolish' } });
+    // prolomený úsek podruhé zapálit nejde
+    villages.edit(villageId, (state) => {
+      state.constructions = [];
+      for (const s of state.fortifications![0]!.segments) {
+        if (s.index !== gateSegment) {
+          s.breachedDay = TODAY;
+          s.state = 0;
+        }
+      }
+    });
+    expect(
+      await demolishFortificationSection({ villages }, { ...base, segment, destroy: true }),
+    ).toEqual({ ok: false, reason: FORT_SECTION_BREACHED });
   });
 
   it('upgradeFortification s cílovou hradbou vylepší úsek, druhý úsek se smí bourat současně', async () => {

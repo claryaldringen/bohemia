@@ -49,6 +49,7 @@ import { checkFortificationPlacement } from '../../placement/placement-fortifica
 import { placementVillageOf } from '../../placement/placement-village';
 import { DEMOLITION } from '../../rules/rules-buildings';
 import { FORTIFICATIONS } from '../../rules/rules-fortifications';
+import { breachFortification } from '../breach';
 import { nearestQuarry, quarryManDaysPerM3, quarryRockM } from './quarry';
 import { stoneOnHand, takeStone } from './stone';
 import type {
@@ -672,7 +673,7 @@ function directionFrom(center: Point, x: number, z: number): Direction8 {
  * Úsek začíná dílem s branou a končí před dílem další brány (`fortSections`); s jedinou branou
  * obejde obvod (`around`), bez brány konce nemá.
  */
-function fortGateNotes(
+export function fortGateNotes(
   fort: Fortification,
   shapes: readonly { mid: Point }[],
   section: { segments: readonly number[]; gateSegment: number | null },
@@ -928,9 +929,11 @@ function sectionUpgrade(
 function segmentDone(
   fort: Fortification,
   s: FortSegment,
-  c: Pick<Construction, 'fortWork' | 'startedDay' | 'fortTarget' | 'fortGate'>,
+  c: Pick<Construction, 'fortWork' | 'startedDay' | 'fortTarget' | 'fortGate' | 'fortBreach'>,
   part?: 'before' | 'after',
 ): boolean {
+  // Zapálit – díl prolomený (či mezitím zbořený), brána zůstává v průlomu
+  if (c.fortBreach) return s.breachedDay !== undefined || s.demolishedDay !== undefined;
   // vylepšení úseku s cílovou hradbou (Hradby a obrana – Druhy a postup vylepšení)
   if (sectionUpgrade(c)) return upgradeDone(fort, s, c.fortTarget, part);
   if (c.fortWork === 'level') return pieceGone(s, part);
@@ -985,6 +988,16 @@ export function workFortification(state: VillageState, c: Construction, day: num
     }
     const s = fort.segments.find((x) => x.index === w.index);
     if (!s || segmentDone(fort, s, c, w.part)) continue;
+    // Zapálit – průlom jako z boje (ohořelý, je-li nejrychlejší oheň; u brány shoří i věž)
+    if (c.fortBreach) {
+      const burned = w.burned ? [s.index] : [];
+      breachFortification(fort, day, {
+        segments: [s.index],
+        burned,
+        ...(c.fortGate ? { gatesBurned: burned } : {}),
+      });
+      continue;
+    }
     // zboření brány – brána zmizí, hradba dílu stojí dál (`removeGate`)
     if (c.fortGate?.level === 'demolish') {
       const gate = fort.gates.find((g) => g.segment === c.fortGate!.segment);
@@ -1064,6 +1077,7 @@ export function finishFortification(
       logs,
       ...(c.fortWork === 'level' ? { level: true as const } : {}),
       ...(c.fortNote ?? {}),
+      ...(c.fortBreach ? { how: 'breached' as const } : {}),
     };
   }
   if (c.fortWork === 'restore') {

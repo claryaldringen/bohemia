@@ -345,6 +345,20 @@ export function parseDemolishFortificationSectionInput(
 }
 
 /**
+ * Vstup Rozebrat a Zapálit úsek či bránu `{ fortificationId, segment, destroy? }` (demolition.md –
+ * Rozebrat a Zapálit): díl jako u zboření úseku, `destroy` true = Zapálit (prolomit), chybí =
+ * Rozebrat. Jiné `destroy` nebo špatný díl – null.
+ */
+export function parseFortDemolitionInput(
+  value: unknown,
+): { fortificationId: number; segment: number; destroy?: true } | null {
+  const target = parseDemolishFortificationSectionInput(value);
+  if (!target || !isRecord(value)) return null;
+  if (value.destroy === undefined) return target;
+  return value.destroy === true ? { ...target, destroy: true } : null;
+}
+
+/**
  * Vstup Opustit / Vrátit bránu `{ fortificationId, segment, abandoned }` (demolition.md –
  * Rozhodnutí): díl s branou a `abandoned` true = opustit, false = vrátit. Jinak null.
  */

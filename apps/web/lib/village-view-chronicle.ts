@@ -829,30 +829,37 @@ function fortPlaceText(
 }
 
 /**
- * Zbořený úsek opevnění (demolition.md – Opevnění; Martin 14. 11. 2026: „Vojvoda Lutobor přikázal
- * zbořit 26 loktů opevnění od severní brány k věži.“): délka v pražských loktech, místo podle bran
- * na koncích úseku, vojvoda v den rozkazu; srovnaný val „srovnat … valu“. Bez vojvody „Zbořili …“,
- * starší zápisy bez údajů jen „Úsek opevnění byl zbořen.“
+ * Rozebraný úsek opevnění (demolition.md – Opevnění; Martin 14. 11. 2026: „Vojvoda Lutobor přikázal
+ * zbořit 26 loktů opevnění od severní brány k věži.“ – od 12. 12. 2026 „rozebrat“): délka v loktech, místo podle bran
+ * na koncích úseku, vojvoda v den rozkazu; srovnaný val „srovnat … valu“, Zapálit „prolomit …“
+ * (`how` `breached`). Bez vojvody „Rozebrali …“, starší zápisy bez údajů jen „Úsek opevnění byl
+ * rozebrán.“
  */
 function fortDemolishedText(
   event: Extract<ChronicleEvent, { kind: 'fortification-demolished' }>,
 ): string {
   const level = event.level === true;
-  // zbořená brána (demolition.md – Rozhodnutí)
+  // Zapálit prolomí, Rozebrat rozebere (demolition.md – Rozebrat a Zapálit)
+  const breached = event.how === 'breached';
+  const [verb, done] = level
+    ? ['srovnat', 'Srovnali']
+    : breached
+      ? ['prolomit', 'Prolomili']
+      : ['rozebrat', 'Rozebrali'];
+  // rozebraná či prolomená brána (demolition.md – Rozhodnutí)
   if (event.gate === true) {
     return event.lord !== undefined
-      ? `Vojvoda ${event.lord} přikázal zbořit bránu.`
-      : 'Zbořili bránu.';
+      ? `Vojvoda ${event.lord} přikázal ${verb} bránu.`
+      : `${done} bránu.`;
   }
   if (event.lengthM === undefined) {
-    return level ? 'Val úseku opevnění byl srovnán.' : 'Úsek opevnění byl zbořen.';
+    return level ? 'Val úseku opevnění byl srovnán.' : 'Úsek opevnění byl rozebrán.';
   }
   const cubits = Math.max(1, Math.round(event.lengthM / PRAGUE_CUBIT_M));
   const length = `${formatInteger(cubits)} ${plural(cubits, 'loket', 'lokty', 'loktů')} ${level ? 'valu' : 'opevnění'}`;
   const where = fortPlaceText(event.gates, event.around === true);
-  const verb = level ? 'srovnat' : 'zbořit';
   if (event.lord !== undefined) return `Vojvoda ${event.lord} přikázal ${verb} ${length}${where}.`;
-  return `${level ? 'Srovnali' : 'Zbořili'} ${length}${where}.`;
+  return `${done} ${length}${where}.`;
 }
 
 /**

@@ -52,6 +52,7 @@ const section = (
     oldParts: 1,
     ageYears: 12,
     demolish: { work: 'demolish', cost: { laborManDays: 16, logs: 6 }, blocked: null, ...demolish },
+    burn: { laborManDays: 5, blocked: null },
     upgrades: [],
     assault: [],
     rampartAdd: null,
@@ -116,7 +117,7 @@ describe('SelectionPanel – opevnění', () => {
     expect(button(html, 'fort-gate')).toContain('aria-pressed="true"');
   });
 
-  it('celé opevnění Zbořit nemá – boří se po úsecích', () => {
+  it('celé opevnění Rozebrat nemá – rozebírá se po úsecích', () => {
     expect(button(render(fort()), 'fort-demolish')).toBeUndefined();
   });
 
@@ -134,15 +135,15 @@ describe('SelectionPanel – opevnění', () => {
     expect(html).toContain('Polský plot – úsek');
   });
 
-  it('Zbořit úsek – práce a klády zpět v popisku', () => {
+  it('Rozebrat úsek – práce a klády zpět v popisku', () => {
     const html = render(section());
     expect(button(html, 'fort-demolish')).toBeDefined();
     expect(button(html, 'fort-demolish')).not.toContain('disabled=""');
-    expect(html).toContain('aria-label="Zbořit úsek"');
+    expect(html).toContain('aria-label="Rozebrat úsek"');
     expect(html).toMatch(/data-testid="fort-demolish-logs"[^>]*>.*\+6</);
   });
 
-  it('úsek jen s bránou – Zbořit zašedlé s důvodem', () => {
+  it('úsek jen s bránou – Rozebrat zašedlé s důvodem', () => {
     const reason = 'V úseku stojí jen brána – brány zůstávají.';
     const html = render(section({ blocked: reason }));
     expect(button(html, 'fort-demolish')).toContain('disabled=""');
@@ -152,9 +153,9 @@ describe('SelectionPanel – opevnění', () => {
     expect(html).not.toContain('data-testid="fort-demolish-logs"');
   });
 
-  it('val: napřed zbořit nástavbu, pak srovnat val; bourání průběhem', () => {
+  it('val: napřed rozebrat nástavbu, pak srovnat val; bourání průběhem', () => {
     const top = render(section({}, { fortKind: 'rampart' }));
-    expect(top).toContain('aria-label="Zbořit nástavbu úseku"');
+    expect(top).toContain('aria-label="Rozebrat nástavbu úseku"');
     const level = render(
       section(
         { work: 'level', cost: { laborManDays: 30, logs: 0 } },
@@ -182,6 +183,7 @@ describe('SelectionPanel – opevnění', () => {
         abandonBlocked: null,
         closeBlocked: null,
         demolish: { work: 'demolish', cost: { laborManDays: 2, logs: 1 }, blocked: null },
+        burn: { laborManDays: 1, blocked: null },
       },
       road: { id: 40, segment: 41, roadKind: 'improved' },
     };

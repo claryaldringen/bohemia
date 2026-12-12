@@ -11,7 +11,7 @@ import { ageGroup, ageYears, isAway } from '../village/people/people';
 import { newcomerHome } from '../village/trade/people-trade';
 import { isPeopleGood } from '../village/trade/goods';
 import { addGood } from '../village/trade/trade';
-import { segmentBuilt } from '../village/fortification';
+import { breachFortification } from '../village/fortification/breach';
 import { setStewardOn } from '../village/steward/steward-state';
 import { rehomePeople } from '../village/people/transfer-people';
 import { enslaveLed } from '../village/people/slaves';
@@ -30,7 +30,6 @@ import type {
   Prisoner,
   RaidLoot,
   TradeGood,
-  Fortification,
   VillageState,
 } from '../village/types';
 import { hostGuests } from '../vassalage/guests';
@@ -578,39 +577,10 @@ export function applyFortificationBreach(
 }
 
 /**
- * Průlom na jednom opevnění `fort` (jádro `applyFortificationBreach`; pohled výpravy ho používá na
- * kopii opevnění ze znalosti mapy – `seenWithWrecks`). Vrátí, zda se něco změnilo (díl, který už
- * prolomený je, ne). Mutuje `fort`.
+ * Průlom na jednom opevnění (jádro `applyFortificationBreach`) – v opevnění vsi
+ * (`village/fortification/breach.ts`), protože ho volá i Zapálit úsek a bránu.
  */
-export function breachFortification(
-  fort: Pick<Fortification, 'segments' | 'gates'>,
-  day: number,
-  body: {
-    segments: readonly number[];
-    burned?: readonly number[];
-    gatesBurned?: readonly number[];
-  },
-): boolean {
-  let changed = false;
-  const segments = new Set(body.segments);
-  const burned = new Set(body.burned ?? []);
-  for (const s of fort.segments) {
-    // zbořený díl je už mezera – není co prolomit
-    if (!segments.has(s.index) || !segmentBuilt(s) || s.demolishedDay !== undefined) continue;
-    if (s.breachedDay === undefined) changed = true;
-    s.breachedDay ??= day;
-    s.state = 0;
-    if (burned.has(s.index)) s.burnedDay ??= day;
-  }
-  for (const index of body.gatesBurned ?? []) {
-    const gate = fort.gates.find((g) => g.segment === index);
-    if (gate?.towerDay !== undefined) {
-      delete gate.towerDay;
-      changed = true;
-    }
-  }
-  return changed;
-}
+export { breachFortification };
 
 // --- Ves útočníka -----------------------------------------------------------------------------
 

@@ -8,6 +8,7 @@ import type { SelectionDetails } from '@/lib/selection-details';
 import {
   type FortAssaultIcon,
   type FortAssaultView,
+  type FortBurnOption,
   type FortDemolishOption,
   type FortOccupancyView,
   type FortUpgradeView,
@@ -77,8 +78,11 @@ export type FortAction =
   | { kind: 'gate'; level: GateLevel }
   /** Opustit (`abandoned` true) nebo Vrátit bránu (demolition.md – Rozhodnutí). */
   | { kind: 'gate-abandon'; abandoned: boolean }
-  /** Zbořit bránu – zbyde mezera (demolition.md – Rozhodnutí). */
+  /** Rozebrat bránu – zbyde mezera (demolition.md – Rozhodnutí). */
   | { kind: 'gate-demolish' }
+  /** Zapálit bránu a úsek – vesničané je prolomí (demolition.md – Rozebrat a Zapálit). */
+  | { kind: 'gate-burn' }
+  | { kind: 'section-burn' }
   /** Zavřít a Otevřít bránu (fortifications.md – Kdo zavírá bránu). */
   | { kind: 'gate-close' }
   | { kind: 'gate-open' };
@@ -208,14 +212,38 @@ function WorkTooltip({ name, option }: { name: string; option: FortWorkOption })
   );
 }
 
-/** Název zboření v popisku: plot či palisáda, nástavba valu, nebo srovnání valu. */
+/** Název Rozebrat v popisku: plot či palisáda, nástavba valu, nebo srovnání valu. */
 function demolishName(fortKind: FortKind, work: FortDemolishOption['work']): string {
   if (work === 'level') return 'Srovnat val úseku';
-  return fortKind === 'rampart' ? 'Zbořit nástavbu úseku' : 'Zbořit úsek';
+  return fortKind === 'rampart' ? 'Rozebrat nástavbu úseku' : 'Rozebrat úsek';
+}
+
+/** Zapálit (demolition.md – Rozebrat a Zapálit): ikona jako postup Vypálit, název podle cíle. */
+const BURN_ICON = '/icons/resources/assault-fire.png';
+const SECTION_BURN_NAME = 'Zapálit – prolomit úsek, nic se nevrátí';
+const GATE_BURN_NAME = 'Zapálit – prolomit bránu, nic se nevrátí';
+
+/** Popisek Zapálit: název a práce prolomení, nebo důvod, proč nejde (červeně). */
+function BurnTooltip({ name, option }: { name: string; option: FortBurnOption }): ReactElement {
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span>{name}</span>
+      {option.blocked === null ? (
+        <span className="flex items-center gap-1 tabular-nums">
+          <img src="/icons/resources/labor.png" alt="" width={16} height={16} />
+          {formatInteger(option.laborManDays)}
+        </span>
+      ) : (
+        <span data-testid="fort-blocked" className="font-semibold text-red-400">
+          {option.blocked}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /**
- * Popisek Zbořit (demolition.md – Opevnění): název, práce a klády zpět na hromadu (bez klád nic)
+ * Popisek Rozebrat (demolition.md – Opevnění): název, práce a klády zpět na hromadu (bez klád nic)
  * a důvod, proč nejde (červeně) – u důvodu bez čísel.
  */
 function DemolishTooltip({
@@ -301,7 +329,7 @@ function CommandButton({
 /**
  * Tlačítka akcí úseku či celého opevnění (fortifications.md – Hradby a obrana, Rozhraní a scéna):
  * první řádek nabídka Vylepšit (vyšší stupně, zašedlé s důvodem), druhý Doplnit val, Napustit
- * příkop a další tlačítka panelu (`children` – Zbořit, Přidat bránu).
+ * příkop a další tlačítka panelu (`children` – Rozebrat, Zapálit, Přidat bránu).
  */
 function FortActionCommands({
   all,
@@ -516,7 +544,7 @@ export function FortificationBody({
 /**
  * Úsek opevnění mezi branami (klik – fortifications.md, Rozhraní – Úseky): délka hradby úseku,
  * díly (hotové / všechny), stav nejslabšího dílu (oranžově za životností), stáří nejstaršího,
- * průběh stavby a Zbořit úsek s prací a kládami zpět.
+ * průběh stavby, Rozebrat úsek s prací a kládami zpět a Zapálit (prolomit).
  */
 export function FortSectionBody({
   details,
@@ -610,6 +638,16 @@ export function FortSectionBody({
           denied={denied}
           onClick={demolish}
         />
+        <CommandButton
+          testId="fort-burn"
+          name={SECTION_BURN_NAME}
+          icon={BURN_ICON}
+          tooltip={<BurnTooltip name={SECTION_BURN_NAME} option={section.burn} />}
+          disabled={section.burn.blocked !== null || busy || !run}
+          busy={busy}
+          denied={denied}
+          onClick={() => run?.(segment, { kind: 'section-burn' })}
+        />
         <GateButton
           fortificationId={details.id}
           gateMode={gateMode}
@@ -621,7 +659,7 @@ export function FortSectionBody({
   );
 }
 
-/** Ikony Opustit a Vrátit jako u staveb (`StructureUseButtons`), Zbořit jako u úseku. */
+/** Ikony Opustit a Vrátit jako u staveb (`StructureUseButtons`), Rozebrat a Zapálit jako u úseku. */
 const GATE_ABANDON_ICON = '/icons/resources/abandon-structure.png';
 const GATE_RESTORE_ICON = '/icons/resources/restore.png';
 /** Zavřít – zavřená brána (jako Blokovat v panelu rodu), Otevřít – otevřená brána. */
@@ -632,7 +670,7 @@ const GATE_OPEN_ICON = '/icons/house/gate-open.png';
  * Brána opevnění (klik jako na křižovatku – fortifications.md, Brány): stav a stáří dílu, ve
  * kterém stojí, a cesta, která jí vede (klik ji vybere). Druh brány je v portrétu. Příkazy:
  * Zavřít / Otevřít bránu (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026 – právo
- * `war`), klešťová brána, věž, Opustit / Vrátit a Zbořit (demolition.md – Rozhodnutí, Martin
+ * `war`), klešťová brána, věž, Opustit / Vrátit, Rozebrat a Zapálit (demolition.md – Rozhodnutí, Martin
  * 14. 11. 2026) – zbořená i shnilá opuštěná brána nechá mezeru, kterou hráč zastaví běžnou
  * stavbou opevnění od brány k bráně.
  */
@@ -643,7 +681,7 @@ export function FortGateBody({
 }: {
   details: Extract<SelectionDetails, { kind: 'fortification-gate' }>;
   onSelectTarget?: ((target: VillageTarget) => void) | undefined;
-  /** Klešťová brána či věž, Opustit / Vrátit a Zbořit (server action) – hotovo, až se vrátí. */
+  /** Klešťová brána či věž, Opustit / Vrátit, Rozebrat a Zapálit (server action) – hotovo, až se vrátí. */
   onAction?: FortActionHandler;
 }): ReactElement {
   const { gate, road } = details;
@@ -660,7 +698,7 @@ export function FortGateBody({
   const abandonName = gate.abandoned
     ? 'Vrátit bránu – zase se bude udržovat'
     : 'Opustit bránu – přestane se udržovat a rozpadne se na mezeru';
-  const demolishName = 'Zbořit bránu';
+  const demolishName = 'Rozebrat bránu';
   const body = (
     <div className="flex min-w-0 flex-col justify-center gap-1.5">
       <div className={ROW}>
@@ -755,6 +793,16 @@ export function FortGateBody({
           busy={busy}
           denied={denied}
           onClick={() => run?.(gate.segment, { kind: 'gate-demolish' })}
+        />
+        <CommandButton
+          testId="fort-gate-burn"
+          name={GATE_BURN_NAME}
+          icon={BURN_ICON}
+          tooltip={<BurnTooltip name={GATE_BURN_NAME} option={gate.burn} />}
+          disabled={gate.burn.blocked !== null || busy || !run}
+          busy={busy}
+          denied={denied}
+          onClick={() => run?.(gate.segment, { kind: 'gate-burn' })}
         />
       </Commands>
     </div>

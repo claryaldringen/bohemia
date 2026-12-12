@@ -196,7 +196,8 @@ export const DEMOLITION = {
   /**
    * Zapálit stavbu, která nehoří (demolition.md – Rozebrat a Zapálit; plán 2026-12-12-dismantle-burn,
    * Rozhodnutí plánu 5 – návrh Clauda): práce útoku v člověkohodinách (`WOODEN_BRIDGE.cutManHours`,
-   * `FORTIFICATIONS.assault.manHours.cutFence`) na člověkodny – 10 h jako v `cutManHours`.
+   * `FORTIFICATIONS.assault.manHours.cutFence`) na člověkodny – 10 h jako v `cutManHours`; u úseku
+   * a brány opevnění hodiny nejrychlejšího postupu útočníka × 4 muži (Úloha 5 plánu).
    */
   hoursPerManDay: 10,
 } as const;
