@@ -122,8 +122,10 @@
 - Modify: `docs/design/population.md`, `docs/design/vassalage.md`, `docs/design/war.md` (poznámka „naprogramováno“ s odkazem na tento plán u Rod převezme NPC), tento plán (`- [x]`, odchylky)
 - Ověřit: `grep -rn "surrenderRaidedVillages\|finishSurrendered\|raid-yielded\|village-surrendered\|VillageSurrender" packages apps docs/code` – jen záměrné zbytky (text starých upozornění).
 
-- [ ] **Step 1:** `npm run check:docs`, celé `npm run test:e2e` jednou (sériově, paměť „Čekání na e2e port“), `test:slow`.
-- [ ] **Step 2:** commit `docs: Začít znovu – rod převezme NPC naprogramováno`.
+- [x] **Step 1:** `npm run check:docs`, celé `npm run test:e2e` jednou (sériově, paměť „Čekání na e2e port“), `test:slow`.
+- [x] **Step 2:** commit `docs: Začít znovu – rod převezme NPC naprogramováno`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Celé `npm run test:e2e` pustí koordinátor zvlášť (souběžné pracovní stromy); tady jen `village.spec.ts` (Úloha 5, 29/29). `test:slow` se nepouštěl – Úlohy 5 a 6 mění jen web, e2e a dokumenty (Úloha 4 ho pustila). `grep` na zbytky: jen záměrné – druh `village-surrendered` v `NoticeKind`, jeho text a test v `player-notices.ts` (starší záznamy) a věta o zrušení v `docs/code/war.md`; přeškrtnuté staré znění v `docs/design/population.md` zůstává jako historie. Poznámka „naprogramováno“ v `population.md` (Rod převezme NPC), `vassalage.md` (Začít znovu) a `war.md` (Začít znovu během nájezdu). Otázka 1 pro Martina zůstává otevřená.
 
 ---
 

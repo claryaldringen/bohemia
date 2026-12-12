@@ -741,7 +741,9 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   ho NPC; ves se nevzdává ani nepřipadne vůdci nájezdu a nájezd běží dál proti vsi, kterou brání
   správce. Výpravy hráče, který dal Začít znovu, dostanou rozkaz Domů, ať je vede kdokoli; muži
   rodu ve službě v cizí výpravě v ní zůstanou (dohoda trvá). Nové pravidlo:
-  [obyvatelstvo](population.md) – Rod převezme NPC. Původní znění níž je zrušené:
+  [obyvatelstvo](population.md) – Rod převezme NPC; naprogramováno 12. 12. 2026 (plán
+  [2026-12-12-restart-npc](../superpowers/plans/2026-12-12-restart-npc.md), kód `docs/code/war.md` – Začít znovu – rod převezme NPC).
+  Původní znění níž je zrušené:
 - ~~Martin 14. 11. 2026: „pokud to udělá hráč – agresor, tak tím jeho nájezd samozřejmě končí. Pokud
   to udělá hráč obránce, tak se vesnice automaticky vzdá a je považována za dobytou“ a „Pokud se
   ves vzdá, připadne mu celá“.~~

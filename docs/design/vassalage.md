@@ -578,6 +578,8 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   - **Podrobit rod pod NPC** jde zatím jen jako hráče, který nehraje – válkou a pleněním; jednání
     s ním vyprší. Otevřené: Otázka 1 plánu
     [2026-12-12-restart-npc](../superpowers/plans/2026-12-12-restart-npc.md).
+  - **Naprogramováno 12. 12. 2026** (plán 2026-12-12-restart-npc výš) – kód: `docs/code/vassalage.md`
+    – Povýšení vesničana a NPC rod.
 
 ## Správce a tři role ve vsi (Martin 2. 11. 2026)
 

@@ -622,6 +622,10 @@ jich bude moci mít více), tak pro něj hra končí – musí začínat znovu.�
   7. **Důsledek:** každé Začít znovu se živým rodem nechá ve světě jeden rod navíc, který vede
      NPC; Martin žádnou mez neurčil a hra žádnou nemá.
 
+  **Naprogramováno 12. 12. 2026** – plán
+  [2026-12-12-restart-npc](../superpowers/plans/2026-12-12-restart-npc.md); kód:
+  `docs/code/war.md` – Začít znovu – rod převezme NPC.
+
 ### Nové obydlí (rozhoduje hráč)
 
 - **Vystěhovaná domácnost má přednost** (demolition.md – Obydlí): obyvatelé opuštěného nebo
