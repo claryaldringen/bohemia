@@ -22,6 +22,7 @@ import {
   cancelUnfinishedConstruction,
   abandonVillageStructure,
   demolishVillageStructure,
+  burnVillageStructure,
   restoreVillageStructure,
   type UsableStructure,
   foundVillageForSettlement,
@@ -73,6 +74,7 @@ import {
   placeQuarry,
   placeChurchForVillage,
   roofChurchForVillage,
+  burnChurchForVillage,
   orderStoneQuarrying,
   inviteLodgeForVillage,
   inviteMasterForVillage,
@@ -701,7 +703,7 @@ export function abandonStructureForPlayer(
   );
 }
 
-/** Zbourání stavby – bourání ze společné práce vsi (structure-use.ts). */
+/** Rozebrání stavby – bourání ze společné práce vsi (structure-use.ts). */
 export function demolishStructureForPlayer(
   playerId: string,
   villageId: string,
@@ -709,6 +711,20 @@ export function demolishStructureForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'demolishStructure', (ctx) =>
     demolishVillageStructure(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/** Zapálení stavby – shoří, nebo ji vesničané zničí (structure-use.ts – `burnVillageStructure`). */
+export function burnStructureForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { structure: UsableStructure; id: number },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'burnStructure', (ctx) =>
+    burnVillageStructure(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
     ),
@@ -877,6 +893,20 @@ export function roofChurchForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'roofChurch', (ctx) =>
     roofChurchForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/** Zapálit střechu kostela `churchId` (demolition.md – Rozebrat a Zapálit; `burnChurch`). */
+export function burnChurchForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { churchId: number },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'burnChurch', (ctx) =>
+    burnChurchForVillage(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
     ),

@@ -9,6 +9,7 @@ import {
   churchRoofLogs,
   churchRoofProblem,
   churchRoofed,
+  burnChurchBlock,
   churchTypesFor,
   churchWorkProgress,
   churchyardGraves,
@@ -235,6 +236,11 @@ export interface VillageChurch {
    * (`churchRoofCost`) a proč nejde začít (`churchRoofProblem` jako na serveru; null = jde).
    */
   newRoof?: { manDays: number; logs: number; blocked: string | null };
+  /**
+   * Tlačítko Zapálit (demolition.md – Rozebrat a Zapálit): kostel se střechou – proč ho teď nejde
+   * zapálit (`burnChurchBlock`; null = jde); vyhořelý kostel a staveniště nic.
+   */
+  burn?: { blocked: string | null };
 }
 
 /** Cena a důvod nové střechy vyhořelého kostela pro panel; kostel se střechou či stavěnou střechou nic. */
@@ -291,6 +297,9 @@ export function churchesOf(state: VillageState): { churches?: VillageChurch[] } 
       ...(church ? { priest: church.priestId !== undefined } : {}),
       ...(church ? roofBurnedOf(church) : {}),
       ...(church ? newRoofOf(state, church, site) : {}),
+      ...(church && churchRoofed(church)
+        ? { burn: { blocked: burnChurchBlock(state, church.id) } }
+        : {}),
     };
   });
   return { churches };

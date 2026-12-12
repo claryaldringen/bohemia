@@ -74,6 +74,49 @@ function NewRoofButton({
   );
 }
 
+/** Ikona Zapálit – plameny u kůlů (postup Vypálit), jako u ostatních staveb. */
+const BURN_ICON = '/icons/resources/assault-fire.png';
+
+/**
+ * Zapálit střechu kostela (demolition.md – Rozebrat a Zapálit): ikona, popisek, důvod u kurzoru;
+ * dokud akce běží, stojí.
+ */
+function BurnChurchButton({
+  churchId,
+  blocked,
+  onBurn,
+}: {
+  churchId: number;
+  blocked: string | null;
+  onBurn: (churchId: number) => Promise<void>;
+}): ReactElement {
+  const [busy, setBusy] = useState(false);
+  const denied = useRightDenied('build') ?? blocked;
+  return (
+    <Tooltip
+      content="Zapálit – střecha shoří, oheň může přeskočit na domy"
+      denied={denied}
+      placement="above"
+    >
+      <button
+        type="button"
+        data-testid="church-burn"
+        aria-label="Zapálit"
+        disabled={busy || denied !== null}
+        aria-busy={busy}
+        onClick={() => {
+          if (busy) return;
+          setBusy(true);
+          void onBurn(churchId).finally(() => setBusy(false));
+        }}
+        className="hud-icon-button h-9 w-9 disabled:opacity-40"
+      >
+        <img src={BURN_ICON} alt="" width={64} height={64} className="h-full w-full" />
+      </button>
+    </Tooltip>
+  );
+}
+
 /**
  * Kostel a staveniště kostela (churches.md – Stavba, Co kostel dává): u staveniště postup po
  * druzích práce (ikona a %; u nové střechy jen krov a střecha) a stojí-li, ikona chybějícího mistra
@@ -86,17 +129,21 @@ export function ChurchBody({
   details,
   onExitChurch,
   onRoofChurch,
+  onBurnChurch,
 }: {
   details: Extract<SelectionDetails, { kind: 'church' }>;
   /** Vyjít – lidé v kostele vyjdou na dveře (`useExpeditionOrders`); chybí – tlačítko není. */
   onExitChurch?: ((churchId: number, screen: { x: number; y: number }) => void) | undefined;
   /** Postavit střechu vyhořelého kostela (server action); chybí – tlačítko není. */
   onRoofChurch?: ((churchId: number) => Promise<void>) | undefined;
+  /** Zapálit střechu kostela (server action); chybí – tlačítko není. */
+  onBurnChurch?: ((churchId: number) => Promise<void>) | undefined;
 }): ReactElement {
   const { site } = details;
   const missing = site?.blocked ? MASTER[site.blocked] : null;
   const exit = details.inside !== undefined && onExitChurch !== undefined;
   const roof = details.newRoof !== undefined && onRoofChurch !== undefined;
+  const burn = details.burn !== undefined && onBurnChurch !== undefined;
   // nová střecha vyhořelého kostela – jiná práce není
   const works = site?.roofOnly
     ? CHURCH_WORK_LABELS.filter(({ work }) => work === 'roof')
@@ -168,13 +215,20 @@ export function ChurchBody({
       </div>
     </div>
   );
-  if (!exit && !roof) return body;
+  if (!exit && !roof && !burn) return body;
   return (
     <div className="hud-split">
       {body}
       <Commands>
         {roof && (
           <NewRoofButton churchId={details.id} roof={details.newRoof!} onRoof={onRoofChurch!} />
+        )}
+        {burn && (
+          <BurnChurchButton
+            churchId={details.id}
+            blocked={details.burn!.blocked}
+            onBurn={onBurnChurch!}
+          />
         )}
         {exit && (
           <ExitButton testId="church-exit" onExit={(screen) => onExitChurch!(details.id, screen)} />

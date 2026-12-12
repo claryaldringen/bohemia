@@ -16,6 +16,8 @@ const use = (over: Partial<StructureUseView> = {}): StructureUseView => ({
   state: 'in-use',
   block: null,
   demolition: { laborManDays: 7.5, logs: 2 },
+  burn: { fire: true },
+  burnBlock: null,
   demolishing: null,
   ...over,
 });
@@ -42,14 +44,15 @@ const button = (el: HTMLElement, id: string): HTMLButtonElement | null =>
   el.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
 
 describe('StructureUseButtons', () => {
-  it('v provozu Opustit a Zbourat; během akce stojí obě (busy), pak zase jdou', async () => {
+  it('v provozu Opustit, Rozebrat a Zapálit; během akce stojí všechna (busy), pak zase jdou', async () => {
     let finish: () => void = () => {};
     const onUse = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
     const el = render(
       <StructureUseButtons use={use({ structure: 'pen' })} onStructureUse={onUse} />,
     );
     expect(button(el, 'structure-restore')).toBeNull();
-    expect(el.textContent).toContain('Zbourat – 7,5 čd, 2 klády zpět na hromadu');
+    expect(el.textContent).toContain('Rozebrat – 7,5 čd, 2 klády zpět na hromadu');
+    expect(el.textContent).toContain('Zapálit – shoří, oheň může přeskočit na domy');
     act(() => button(el, 'structure-demolish')!.click());
     expect(onUse).toHaveBeenCalledWith('demolish', 'pen', 3);
     expect(button(el, 'structure-demolish')!.disabled).toBe(true);
@@ -61,13 +64,34 @@ describe('StructureUseButtons', () => {
     expect(button(el, 'structure-abandon')!.disabled).toBe(false);
   });
 
-  it('obydlí v provozu jen Zbourat – Opustit u domů je zrušené (Martin 12. 12. 2026)', () => {
-    const el = render(<StructureUseButtons use={use()} onStructureUse={vi.fn()} />);
+  it('obydlí v provozu Rozebrat a Zapálit – Opustit u domů je zrušené (Martin 12. 12. 2026)', () => {
+    const onUse = vi.fn(() => Promise.resolve());
+    const el = render(<StructureUseButtons use={use()} onStructureUse={onUse} />);
     expect(el.querySelector('[data-testid="structure-abandon"]')).toBeNull();
     expect(el.querySelector('[data-testid="structure-demolish"]')).not.toBeNull();
+    act(() => button(el, 'structure-burn')!.click());
+    expect(onUse).toHaveBeenCalledWith('burn', 'dwelling', 3);
   });
 
-  it('opuštěná stavba Vrátit a Zbourat', () => {
+  it('obilná jáma jen Zapálit s prací (Rozebrat nemá smysl); důvod Zapálit zašední', () => {
+    const jama = use({
+      structure: 'grain-pit',
+      demolition: null,
+      burn: { fire: false, laborManDays: 5 },
+    });
+    const el = render(<StructureUseButtons use={jama} onStructureUse={vi.fn()} />);
+    expect(button(el, 'structure-demolish')).toBeNull();
+    expect(el.textContent).toContain('Zapálit – zničit za 5 čd, nic se nevrátí');
+    const blocked = render(
+      <StructureUseButtons
+        use={{ ...jama, burnBlock: 'Stavba se bourá.' }}
+        onStructureUse={vi.fn()}
+      />,
+    );
+    expect(button(blocked, 'structure-burn')!.disabled).toBe(true);
+  });
+
+  it('opuštěná stavba Vrátit a Rozebrat', () => {
     const onUse = vi.fn(() => Promise.resolve());
     const el = render(
       <StructureUseButtons
@@ -100,7 +124,7 @@ describe('StructureUseButtons', () => {
     expect(onCancel).toHaveBeenCalledWith(120);
   });
 
-  it('důvod stavby zašedí Opustit i Zbourat a ukáže se u kurzoru', () => {
+  it('důvod stavby zašedí Opustit i Rozebrat a ukáže se u kurzoru', () => {
     const reason = 'Obyvatelé nemají kam jít – v ostatních obydlích chybí 2 místa.';
     const el = render(
       <StructureUseButtons
@@ -126,13 +150,13 @@ describe('StructureUseButtons', () => {
     );
   });
 
-  it('popisek Zbourat skloňuje klády a bez klád říká „bez klád“', () => {
+  it('popisek Rozebrat skloňuje klády a bez klád říká „bez klád“', () => {
     expect(demolishLabel({ laborManDays: 10, logs: 1 })).toBe(
-      'Zbourat – 10 čd, 1 kláda zpět na hromadu',
+      'Rozebrat – 10 čd, 1 kláda zpět na hromadu',
     );
     expect(demolishLabel({ laborManDays: 2.5, logs: 5 })).toBe(
-      'Zbourat – 2,5 čd, 5 klád zpět na hromadu',
+      'Rozebrat – 2,5 čd, 5 klád zpět na hromadu',
     );
-    expect(demolishLabel({ laborManDays: 2.5, logs: 0 })).toBe('Zbourat – 2,5 čd, bez klád');
+    expect(demolishLabel({ laborManDays: 2.5, logs: 0 })).toBe('Rozebrat – 2,5 čd, bez klád');
   });
 });

@@ -1,5 +1,7 @@
 import {
-  demolitionBlock,
+  DISMANTLED,
+  burnBlock,
+  burnCost,
   demolitionCost,
   demolitionOf,
   disuseBlock,
@@ -13,8 +15,9 @@ import {
 } from '@bohemia/game';
 import type { StructureUseView } from './village-view-types';
 
-// Opustit, zbourat a vrátit stavbu v panelu výběru (demolition.md – Rozhraní): server spočítá stav
-// stavby, důvod, proč nejde, cenu bourání a průběh bourání – klient jen ukáže ikony.
+// Opustit, rozebrat, zapálit a vrátit stavbu v panelu výběru (demolition.md – Rozhraní, Rozebrat
+// a Zapálit): server spočítá stav stavby, důvody, proč nejde, cenu rozebrání a zapálení a průběh
+// bourání – klient jen ukáže ikony.
 
 /**
  * Údaje pro tlačítka stavby `ref` v den `day`; dvorec, rozestavěná ohrada a chybějící stavba null
@@ -39,14 +42,22 @@ export function structureUseView(
       state: 'demolishing',
       block: null,
       demolition: null,
-      demolishing: { constructionId: demolition.id, progress: progressOf(demolition.id) },
+      burn: null,
+      burnBlock: null,
+      demolishing: {
+        constructionId: demolition.id,
+        progress: progressOf(demolition.id),
+        ...(demolition.demolition?.destroy ? { destroy: true as const } : {}),
+      },
     };
   }
   const abandoned = isDisused(target.item);
-  // hřbitov se neopouští, jen zbourá (zaorá), smí-li zmizet (christianity.md) – důvod bourání
+  // Rozebrat jen tam, kde se vrací materiál (demolition.md – Rozebrat a Zapálit); hřbitov a most se
+  // neopouští – důvod tlačítka je důvod Zapálit
+  const dismantle = DISMANTLED.has(ref.structure);
   const block =
-    target.structure === 'cemetery'
-      ? demolitionBlock(state, ref, day)
+    target.structure === 'cemetery' || target.structure === 'bridge'
+      ? burnBlock(state, ref, day)
       : abandoned
         ? null
         : disuseBlock(state, ref, day);
@@ -54,7 +65,9 @@ export function structureUseView(
     ...base,
     state: abandoned ? 'abandoned' : 'in-use',
     block,
-    demolition: demolitionCost(state, ref, day),
+    demolition: dismantle ? demolitionCost(state, ref, day) : null,
+    burn: burnCost(state, ref, day),
+    burnBlock: burnBlock(state, ref, day),
     demolishing: null,
   };
 }

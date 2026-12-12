@@ -15,6 +15,7 @@ import {
   sendMarketExpedition,
   demolishFortificationSection,
   demolishStructure,
+  burnStructure,
   ennobleVillager,
   fillFortificationMoat,
   inviteLodge,
@@ -27,6 +28,7 @@ import {
   renameVillage,
   restoreStructure,
   roofChurch,
+  burnChurch,
   setSteward,
   turnTripHome,
   upgradeFortification,
@@ -50,10 +52,11 @@ import {
   type VillageData,
 } from './village-data';
 
-/** Opustit, zbourat a vrátit stavbu (demolition.md) – server action podle tlačítka v panelu. */
+/** Opustit, rozebrat, zapálit a vrátit stavbu (demolition.md) – server action podle tlačítka v panelu. */
 const STRUCTURE_USE_ACTIONS = {
   abandon: abandonStructure,
   demolish: demolishStructure,
+  burn: burnStructure,
   restore: restoreStructure,
 } as const;
 
@@ -69,6 +72,7 @@ export type SelectionCommands = Required<
     | 'onInviteMaster'
     | 'onOrderQuarrying'
     | 'onRoofChurch'
+    | 'onBurnChurch'
     | 'onAbandonPart'
     | 'onStructureUse'
     | 'onCancelConstruction'
@@ -245,6 +249,7 @@ export function villageCommands({
     onOrderQuarrying: (outcropId, m3) =>
       build((villageId) => orderStoneQuarrying({ villageId, outcropId, m3 })),
     onRoofChurch: (churchId) => build((villageId) => roofChurch({ villageId, churchId })),
+    onBurnChurch: (churchId) => build((villageId) => burnChurch({ villageId, churchId })),
     onAbandonPart: (partId, abandon) =>
       build((villageId) => abandonFieldParts({ villageId, partIds: [partId], abandon })),
     onStructureUse: (action, structure, id) => {

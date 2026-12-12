@@ -41,6 +41,7 @@ import {
   type TradePeople,
   type DwellingType,
   type SacredBuildingKind,
+  type UsableStructure,
 } from '@bohemia/game';
 
 import { formatGameDate } from './game-date';
@@ -508,6 +509,24 @@ export const FLOOD_LEVEL_NAMES: Record<FloodLevel, string> = {
   twoHundred: 'Dvousetletá voda',
   fiveHundred: 'Pětisetletá voda',
   thousand: 'Tisíciletá voda',
+};
+
+/**
+ * Stavba zničená vlastními lidmi nejrychlejším způsobem (Zapálit – demolition.md, Rozebrat
+ * a Zapálit); hřbitov zapíše „Zaorali starý hřbitov.“ sám, obydlí a ohrada hoří.
+ */
+const STRUCTURE_DESTROYED_TEXTS: Record<UsableStructure, string> = {
+  dwelling: 'Vesničané zničili obydlí.',
+  pen: 'Vesničané zničili ohradu.',
+  idol: 'Vesničané podťali modlu.',
+  shrine: 'Vesničané podťali svatyni.',
+  'threshing-floor': 'Vesničané rozkopali humno.',
+  pier: 'Vesničané rozbili molo.',
+  bridge: 'Vesničané přesekali pilíře dřevěného mostu.',
+  'grain-pit': 'Vesničané zasypali obilnou jámu.',
+  orchard: 'Vesničané vykáceli sad.',
+  vineyard: 'Vesničané vykáceli vinici.',
+  cemetery: 'Vesničané zaorali hřbitov.',
 };
 
 /** Zaniklý most (bridges.md – Povodeň, Kdo smí most zničit, Zničení ve válce). */
@@ -2036,10 +2055,13 @@ export function chronicleText(
     case 'structure-repaired':
       return STRUCTURE_REPAIRED_TEXTS[event.structure];
     case 'structure-demolished':
+      // Zapálit (demolition.md – Rozebrat a Zapálit): ohrada shořela, ostatní zničené bez materiálu
+      if (event.how === 'burned') return 'Vesničané zapálili ohradu.';
+      if (event.how === 'destroyed') return STRUCTURE_DESTROYED_TEXTS[event.structure];
       if (event.structure === 'bridge') return 'Most je stržený.';
       return event.logs > 0
-        ? `Stavba zbourána – ${formatInteger(event.logs)} ${plural(event.logs, 'kláda', 'klády', 'klád')} na hromadu.`
-        : 'Stavba zbourána.';
+        ? `Stavba rozebrána – ${formatInteger(event.logs)} ${plural(event.logs, 'kláda', 'klády', 'klád')} na hromadu.`
+        : 'Stavba rozebrána.';
     case 'weather':
       return weatherText(event.summer, event.winter);
     case 'fire': {
@@ -2047,8 +2069,9 @@ export function chronicleText(
         event.burnedDwellingIds.length,
         event.collapsedDwellingIds?.length ?? event.burnedDwellingIds.length,
       );
-      // požár založil nepřítel (groups.md – 31–35)
-      return event.arson ? `Nepřítel zapálil dům. ${text}` : text;
+      // požár založil nepřítel (groups.md – 31–35), nebo vlastní lidé (Zapálit – demolition.md)
+      if (event.arson) return `Nepřítel zapálil dům. ${text}`;
+      return event.own ? `Vesničané zapálili dům. ${text}` : text;
     }
     // útok na dům – vyplenění (groups.md – řádky 59 a 64)
     case 'house-plundered':
@@ -2057,7 +2080,8 @@ export function chronicleText(
     case 'church-plundered':
       return 'Nepřítel vyplenil kostel.';
     case 'church-burned':
-      return 'Nepřítel zapálil kostel.';
+      // Zapálit (demolition.md – Rozebrat a Zapálit) – vlastní lidé, ne nepřítel
+      return event.own ? 'Vesničané zapálili kostel.' : 'Nepřítel zapálil kostel.';
     case 'structure-destroyed':
       return structureDestroyedText(event);
     case 'flood':

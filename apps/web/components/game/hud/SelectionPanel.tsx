@@ -141,6 +141,7 @@ export function SelectionPanel({
   onExitHouse,
   onExitChurch,
   onRoofChurch,
+  onBurnChurch,
 }: {
   details: SelectionDetails | null;
   /** Vyjít – zajatci vybraného domu vyjdou (`useExpeditionOrders`; groups.md, řádky 44–45). */
@@ -155,6 +156,8 @@ export function SelectionPanel({
    * hotovo, až se vrátí.
    */
   onRoofChurch?: (churchId: number) => Promise<void>;
+  /** Zapálit střechu kostela (demolition.md – Rozebrat a Zapálit). */
+  onBurnChurch?: (churchId: number) => Promise<void>;
   /** Příkaz vybraným lidem – Osedlat, Sesednout, Domů (`useExpeditionOrders`); jinak chybí. */
   expeditionCommand?:
     ((c: ExpeditionCommand, screen?: { x: number; y: number }) => void) | undefined;
@@ -307,7 +310,14 @@ export function SelectionPanel({
     body = <BridgeBody details={details} />;
   } else if (details.kind === 'church') {
     portrait = <Portrait icon={churchIcon(details.type)} name={CHURCH_TYPE_NAMES[details.type]} />;
-    body = <ChurchBody details={details} onExitChurch={onExitChurch} onRoofChurch={onRoofChurch} />;
+    body = (
+      <ChurchBody
+        details={details}
+        onExitChurch={onExitChurch}
+        onRoofChurch={onRoofChurch}
+        onBurnChurch={onBurnChurch}
+      />
+    );
   } else if (details.kind === 'log-pile') {
     portrait = <Portrait icon="wood" name="Hromada klád" dir="resources" />;
     body = <LogPileBody details={details} />;

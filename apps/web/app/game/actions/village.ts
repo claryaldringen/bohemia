@@ -7,6 +7,7 @@ import {
   buildWagonRoadForPlayer,
   abandonFieldPartsForPlayer,
   abandonStructureForPlayer,
+  burnStructureForPlayer,
   demolishStructureForPlayer,
   restoreStructureForPlayer,
   cancelConstructionForPlayer,
@@ -24,6 +25,7 @@ import {
   placeQuarryForPlayer,
   placeChurchForPlayer,
   roofChurchForPlayer,
+  burnChurchForPlayer,
   inviteLodgeForPlayer,
   inviteMasterForPlayer,
   orderStoneQuarryingForPlayer,
@@ -123,6 +125,14 @@ export async function abandonStructure(input: unknown): Promise<VillageActionRes
 /** Zbourání stavby: `{ villageId, structure, id }` – vesničané ji rozeberou ze společné práce. */
 export async function demolishStructure(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseStructureUseInput, demolishStructureForPlayer);
+}
+
+/**
+ * Zapálení stavby (demolition.md – Rozebrat a Zapálit): `{ villageId, structure, id }` – hořlavá
+ * shoří, nehořlavou vesničané zničí bez materiálu. Server stavbu ověří znovu.
+ */
+export async function burnStructure(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parseStructureUseInput, burnStructureForPlayer);
 }
 
 /** Vrácení opuštěné stavby do užívání: `{ villageId, structure, id }`. */
@@ -234,6 +244,11 @@ export async function placeChurch(input: unknown): Promise<VillageActionResult> 
  */
 export async function roofChurch(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseRoofChurchInput, roofChurchForPlayer);
+}
+
+/** Zapálit střechu kostela (demolition.md – Rozebrat a Zapálit): `{ villageId, churchId }`. */
+export async function burnChurch(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parseRoofChurchInput, burnChurchForPlayer);
 }
 
 /** Hráč zadá v lomu „nalámat do zásoby“ (fortifications.md – Kámen). */

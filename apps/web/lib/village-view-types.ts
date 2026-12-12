@@ -1,7 +1,7 @@
 // Typy pohledu na ves (DTO panelu) – nabídka staveb, panel, řemesla, pole, sady.
 
 import type { ChurchBuildChoice, VillageChurch } from './church-view';
-import type { BridgeLoss, HappinessParts, VillageRight } from '@bohemia/game';
+import type { BridgeLoss, BurnCost, HappinessParts, VillageRight } from '@bohemia/game';
 import type { ViewPieces } from './view-pieces';
 import type { FortStoneSupply, VillageFortification } from './fort-view';
 import type { DwellingResident } from './person-view';
@@ -166,10 +166,23 @@ export interface StructureUseView {
    * se neopouští – důvod, proč ho nejde zbourat („Hřbitov ještě slouží.“).
    */
   block: string | null;
-  /** Bourání dnes – práce (člověkodny) a klády zpět na hromadu; bouraná stavba null. */
+  /**
+   * Rozebrat dnes – práce (člověkodny) a klády zpět na hromadu; bouraná stavba a stavba, kterou
+   * rozebrat nejde (nic by se nevrátilo – demolition.md, Rozebrat a Zapálit), null.
+   */
   demolition: { laborManDays: number; logs: number } | null;
-  /** Rozestavěné bourání – stavba ke zrušení a průběh 0–1; jinak null. */
-  demolishing: { constructionId: number; progress: number } | null;
+  /**
+   * Zapálit (demolition.md – Rozebrat a Zapálit): hořlavá stavba `{ fire: true }`, nehořlavá
+   * práce vsi; bouraná stavba null.
+   */
+  burn: BurnCost | null;
+  /** Proč stavbu teď nejde zapálit (důvod u kurzoru); jde-li, null. */
+  burnBlock: string | null;
+  /**
+   * Rozestavěné bourání – stavba ke zrušení a průběh 0–1, `destroy` – ničí se (Zapálit), ne
+   * rozebírá; jinak null.
+   */
+  demolishing: { constructionId: number; progress: number; destroy?: true } | null;
   /** Obydlí: kolik lidí z opuštěného domu tu dočasně bydlí (demolition.md – Obydlí); jen > 0. */
   lodgers?: number;
 }

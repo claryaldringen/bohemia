@@ -9,12 +9,13 @@ import { useRightDenied } from './rights';
 import { Tooltip } from './Tooltip';
 import { Bar } from './selection/parts';
 
-// Opustit, zbourat a vrátit stavbu (demolition.md – Rozhraní; Martin 8. 11. 2026: „Hráč/správce
-// může nechat stavbu opustit nebo zbourat.“): ikony v panelu vybrané stavby jako v 0 A.D. – slova
-// jen v popisku, důvod, proč nejde, u kurzoru. V provozu Opustit + Zbourat, opuštěná Vrátit +
-// Zbourat, bouraná jen Zrušit (bourání).
+// Opustit, rozebrat, zapálit a vrátit stavbu (demolition.md – Rozhraní, Rozebrat a Zapálit; Martin
+// 12. 12. 2026: „Místo zbourat budou u každé stavby dvě tlačítka – rozebrat a zapálit.“): ikony
+// v panelu vybrané stavby jako v 0 A.D. – slova jen v popisku, důvod, proč nejde, u kurzoru.
+// V provozu Opustit + Rozebrat + Zapálit, opuštěná Vrátit + Rozebrat + Zapálit, bouraná jen Zrušit.
+// Rozebrat jen tam, kde se vrací materiál; dvorec a kamenný most nemají ani jedno.
 
-export type StructureUseAction = 'abandon' | 'demolish' | 'restore';
+export type StructureUseAction = 'abandon' | 'demolish' | 'burn' | 'restore';
 
 /** Akce panelu nad stavbou – server actions; hotovo, až se vrátí. */
 export interface StructureUseActions {
@@ -30,12 +31,15 @@ export interface StructureUseActions {
 const ICONS: Record<StructureUseAction, string> = {
   abandon: '/icons/resources/abandon-structure.png',
   demolish: '/icons/resources/demolish.png',
+  // plameny u kůlů (postup Vypálit) – pochodeň v ikonách není
+  burn: '/icons/resources/assault-fire.png',
   restore: '/icons/resources/restore.png',
 };
 
 const NAMES: Record<StructureUseAction, string> = {
   abandon: 'Opustit',
-  demolish: 'Zbourat',
+  demolish: 'Rozebrat',
+  burn: 'Zapálit',
   restore: 'Vrátit',
 };
 
@@ -44,20 +48,33 @@ export function logsText(logs: number): string {
   return `${logs} ${plural(logs, 'kláda', 'klády', 'klád')}`;
 }
 
-/** Popisek Zbourat: „Zbourat – 7,5 čd, 2 klády zpět na hromadu“ (bez klád „bez klád“). */
-export function demolishLabel(cost: { laborManDays: number; logs: number }): string {
-  const labor = formatDecimal(cost.laborManDays, 1).replace(/,0$/, '');
-  const logs = cost.logs > 0 ? `${logsText(cost.logs)} zpět na hromadu` : 'bez klád';
-  return `Zbourat – ${labor} čd, ${logs}`;
+/** Člověkodny v popisku: „7,5“, „5“. */
+function laborText(manDays: number): string {
+  return formatDecimal(manDays, 1).replace(/,0$/, '');
 }
 
-const LABELS: Record<Exclude<StructureUseAction, 'demolish'>, string> = {
+/** Popisek Rozebrat: „Rozebrat – 7,5 čd, 2 klády zpět na hromadu“ (bez klád „bez klád“). */
+export function demolishLabel(cost: { laborManDays: number; logs: number }): string {
+  const logs = cost.logs > 0 ? `${logsText(cost.logs)} zpět na hromadu` : 'bez klád';
+  return `Rozebrat – ${laborText(cost.laborManDays)} čd, ${logs}`;
+}
+
+/**
+ * Popisek Zapálit: hořlavá „Zapálit – shoří, oheň může přeskočit na domy“, nehořlavá
+ * „Zapálit – zničit za 5 čd, nic se nevrátí“.
+ */
+export function burnLabel(cost: NonNullable<StructureUseView['burn']>): string {
+  if (cost.fire) return 'Zapálit – shoří, oheň může přeskočit na domy';
+  return `Zapálit – zničit za ${laborText(cost.laborManDays)} čd, nic se nevrátí`;
+}
+
+const LABELS: Record<Exclude<StructureUseAction, 'demolish' | 'burn'>, string> = {
   abandon: 'Opustit – stavba se přestane používat a začne chátrat',
   restore: 'Vrátit – stavba se zase bude používat',
 };
 
 /**
- * Tlačítka Opustit / Zbourat / Vrátit vybrané stavby. Dokud akce běží, stojí všechna (`busy`) –
+ * Tlačítka Opustit / Rozebrat / Zapálit / Vrátit vybrané stavby. Dokud akce běží, stojí všechna (`busy`) –
  * dvojklik by poslal dva pokyny. Důvod stavby (`use.block` – obyvatelé nemají kam jít…)
  * a chybějící právo `build` je zašední s důvodem u kurzoru.
  */
@@ -103,23 +120,25 @@ export function StructureUseButtons({
       </Tooltip>
     );
   };
-  const demolish = button(
-    'demolish',
-    use.demolition ? demolishLabel(use.demolition) : NAMES.demolish,
-    use.block,
+  // Rozebrat jen tam, kde se vrací materiál; Zapálit všude kromě dvorce a kamenného mostu
+  const remove = (
+    <>
+      {use.demolition && button('demolish', demolishLabel(use.demolition), use.block)}
+      {use.burn && button('burn', burnLabel(use.burn), use.burnBlock)}
+    </>
   );
-  // hřbitov se neopouští – jen Zbourat (zaorat), smí-li zmizet (christianity.md); most také
-  // (bridges.md – Kdo smí most zničit: jen Strhnout, kamenný ne)
-  if (use.structure === 'cemetery' || use.structure === 'bridge') return demolish;
+  // hřbitov se neopouští – jen Zapálit (zaorat), smí-li zmizet (christianity.md); most také
+  // (bridges.md – Kdo smí most zničit: přeseknout, kamenný ne)
+  if (use.structure === 'cemetery' || use.structure === 'bridge') return remove;
   // obydlí se neopouští (Martin 12. 12. 2026 – „U domů zrušíme tlačítko opustit – teď už je
   // zbytečné.“); Vrátit zůstává domu, který někdo opustil dřív
-  if (use.structure === 'dwelling' && use.state !== 'abandoned') return demolish;
+  if (use.structure === 'dwelling' && use.state !== 'abandoned') return remove;
   return (
     <>
       {use.state === 'abandoned'
         ? button('restore', LABELS.restore, null)
         : button('abandon', LABELS.abandon, use.block)}
-      {demolish}
+      {remove}
     </>
   );
 }
@@ -127,5 +146,6 @@ export function StructureUseButtons({
 /** Průběh bourání v těle panelu bourané stavby (prázdné, když se nebourá). */
 export function DemolitionBar({ use }: { use: StructureUseView | undefined }): ReactElement | null {
   if (!use?.demolishing) return null;
-  return <Bar value={use.demolishing.progress} name="Bourání" testId="selection-demolition" />;
+  const name = use.demolishing.destroy ? 'Ničení' : 'Rozebírání';
+  return <Bar value={use.demolishing.progress} name={name} testId="selection-demolition" />;
 }

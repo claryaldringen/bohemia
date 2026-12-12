@@ -24,6 +24,8 @@ vi.mock('@/app/game/actions', () => ({
       'sendMarketExpedition',
       'demolishFortificationSection',
       'demolishStructure',
+      'burnStructure',
+      'burnChurch',
       'ennobleVillager',
       'fillFortificationMoat',
       'inviteLodge',

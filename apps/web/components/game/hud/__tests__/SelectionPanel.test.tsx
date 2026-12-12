@@ -2136,8 +2136,10 @@ describe('SelectionPanel – víra a křest', () => {
     structure: 'cemetery',
     id: 30,
     state: 'in-use',
-    block,
-    demolition: { laborManDays: 1.5, logs: 0 },
+    block: null,
+    demolition: null,
+    burn: { fire: false, laborManDays: 1.5 },
+    burnBlock: block,
     demolishing: null,
   });
   const withUse = (details: SelectionDetails): string =>
@@ -2145,16 +2147,17 @@ describe('SelectionPanel – víra a křest', () => {
       <SelectionPanel details={details} onStructureUse={() => Promise.resolve()} />,
     );
 
-  it('hřbitov pokřtěného rodu: jen Zbourat (bez Opustit); slouží-li, zašedlé s důvodem', () => {
+  it('hřbitov pokřtěného rodu: jen Zapálit (bez Opustit a Rozebrat); slouží-li, zašedlé s důvodem', () => {
     const free = withUse(cemetery({ use: use(null) }));
-    expect(button(free, 'structure-demolish')).toBeDefined();
-    expect(button(free, 'structure-demolish')).not.toContain('disabled=""');
-    expect(free).toContain('Zbourat – 1,5 čd, bez klád');
+    expect(button(free, 'structure-burn')).toBeDefined();
+    expect(button(free, 'structure-burn')).not.toContain('disabled=""');
+    expect(free).toContain('Zapálit – zničit za 1,5 čd, nic se nevrátí');
     expect(free).not.toContain('structure-abandon');
+    expect(free).not.toContain('structure-demolish');
     const serving = withUse(cemetery({ use: use('Hřbitov ještě slouží.') }));
-    expect(button(serving, 'structure-demolish')).toContain('disabled=""');
+    expect(button(serving, 'structure-burn')).toContain('disabled=""');
     expect(serving).toContain('Hřbitov ještě slouží.');
     // pohanský rod tlačítko nemá
-    expect(withUse(cemetery())).not.toContain('structure-demolish');
+    expect(withUse(cemetery())).not.toContain('structure-burn');
   });
 });
