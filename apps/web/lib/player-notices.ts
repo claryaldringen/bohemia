@@ -20,10 +20,13 @@ import type { NoticeLine } from '@/components/game/hud/NoticeLines';
 /** Nejvýš tolik upozornění naráz (jedna odpověď dotazu). */
 export const NOTICE_BATCH = 20;
 
-/** Panel, který upozornění otevírá. „Rod a vazalové“ vznikne v úloze 1.10; dál přibudou další. */
-export type NoticePanel = 'house' | 'levy' | 'war';
+/**
+ * Panel, který upozornění otevírá: záložka knihy Vazalové (pozvánky, jednání, vazalství, spory –
+ * family-tree.md – Záložky knihy), dialog Odvody, nebo záložka Válka.
+ */
+export type NoticePanel = 'vassals' | 'levy' | 'war';
 
-/** Panel podle druhu upozornění. Zatím se nic neotevírá (panel neexistuje), mapování je hotové. */
+/** Panel podle druhu upozornění; null – upozornění nic neotevírá. */
 export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
   switch (kind) {
     case 'invite-accepted':
@@ -49,7 +52,7 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'complaint-filed':
     case 'complaint-answered':
     case 'judgment-given':
-      return 'house';
+      return 'vassals';
     case 'war-declared':
     case 'protection-ending':
     case 'passage-announced':

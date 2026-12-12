@@ -187,7 +187,7 @@ export function VillageGame({
   const closeBookRef = useRef<() => void>(() => undefined);
   const playerNotices = usePlayerNotices({
     refreshHouse: house.refresh,
-    openHouse: panels.openHouse,
+    openVassals: panels.openVassals,
     openWar: panels.openWar,
     openLevy: panels.openLevy,
     openVillage: openAlarmRef,
@@ -217,14 +217,20 @@ export function VillageGame({
   } = useHistoryPanels({
     view,
     noticeTick: playerNotices.tick,
-    othersOpen: panels.houseOpen || panels.warOpen || menuShown,
+    othersOpen: panels.houseOpen || panels.vassalsOpen || panels.warOpen || menuShown,
     closeOthers: panels.closeAll,
     hotkeys: !menuShown && !gameOver,
-    // záložka Rod a vazalové – panel rodu (otevření načte rod a odúmrti znovu)
+    // záložka Rod – muži rodu, pečeť nástupnictví a Jídlo domény (otevření načte rod znovu)
     house: {
       open: panels.houseOpen,
       toggle: () => (panels.houseOpen ? panels.closeHouse() : panels.openHouse()),
       close: panels.closeHouse,
+    },
+    // záložka Vazalové – páni, vazalové, jednání a pozvánky (otevření načte rod a odúmrti znovu)
+    vassals: {
+      open: panels.vassalsOpen,
+      toggle: () => (panels.vassalsOpen ? panels.closeVassals() : panels.openVassals()),
+      close: panels.closeVassals,
     },
     // záložka Válka – panel války (otevření načte rod a ohlášené průchody znovu)
     war: {

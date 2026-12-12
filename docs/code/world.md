@@ -811,7 +811,7 @@ Port `NegotiationRepository` (`application/negotiations.ts`), adaptér `db/adapt
 `housePanel` (`HousePanelDeps.negotiations`) přidává `negotiations` (otevřená jednání rodu, `myTurn`
 = `respondingHouse` je hráčův rod) a `actions` (u každého rodu v `others` důvody `canOpen` pro
 nabídku a žádost, `blockedByMe`) – rozhodnutí zůstává v jádře. Rozhraní: [web-ui.md](web-ui.md) –
-Jednání v panelu Rod a vazalové.
+Jednání v záložce Vazalové.
 
 ### Use-casy jednání (úloha 3.3)
 

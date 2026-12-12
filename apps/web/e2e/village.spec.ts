@@ -1987,14 +1987,14 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
   await expect(panel).toHaveCount(0);
   await page.keyboard.press('u');
   await expect(book).toHaveCount(0);
-  // s vybraným pánem ve scéně Esc napřed zavře knihu (i na záložce Rod a vazalové) a výběr
+  // s vybraným pánem ve scéně Esc napřed zavře knihu (i na záložce Vazalové) a výběr
   // zůstane; druhé Esc výběr zruší
   const lordId = (await villageState(s.settlementId)).dynasty!.lordId!;
   await page.waitForFunction(() => typeof window.__bohemiaE2E?.selectPerson === 'function');
   await page.evaluate((id) => window.__bohemiaE2E!.selectPerson!(id), lordId);
   const selection = page.getByTestId('selection-panel');
   await expect(selection).toHaveAttribute('data-kind', 'person', { timeout: 30_000 });
-  await openBook(page, 'house');
+  await openBook(page, 'vassals');
   await expect(page.getByTestId('house-panel')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(book).toHaveCount(0);

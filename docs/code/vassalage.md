@@ -753,7 +753,7 @@ se bude řešit až následně“). Rozsudek nic nevynucuje, nesplnění se jen 
 - **Panel:** `housePanel` dává `disputes` (`PanelDispute`: role, rody, text, vyjádření, `canJudge`,
   `canAnswer`) a `fellows` (spoluvazalé pro tlačítko Žaloba), jen při `HousePanelDeps.disputes`. Web:
   server actions `fileComplaintAction` / `answerComplaintAction` / `judgeDisputeAction`
-  (`lib/house.ts`, `lib/house-input.ts`), `HousePanel` – řádek Spory (váhy), u vazala v dohodě tlačítko
+  (`lib/house.ts`, `lib/house-input.ts`), `VassalsPanel` – řádek Spory (váhy), u vazala v dohodě tlačítko
   Rozsudek, `DisputeCard.tsx` (vyjádření, rozsudek), dialog rozsudku v `LevyDialog` (váhy).
 
 ## Jídlo domény – ves (`domain/vassalage/domain-food.ts`, hradiště – úloha 3)

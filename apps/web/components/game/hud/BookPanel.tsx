@@ -18,6 +18,8 @@ const TAB_ICONS: Readonly<Record<BookTab, string>> = {
   chronicle: '/icons/resources/chronicle.png',
   world: '/icons/resources/world.png',
   house: '/icons/house/banner.png',
+  // štít jako u řádku Vazalové
+  vassals: '/icons/house/shield.png',
   // zkřížené oštěpy jako u války v liště
   war: '/icons/house/spears.png',
 };
@@ -28,6 +30,7 @@ const TAB_COLORS: Readonly<Record<BookTab, string>> = {
   chronicle: '#2f5d7a',
   world: '#3f6b3a',
   house: '#6a3f86',
+  vassals: '#4a5a86',
   war: '#7a5a24',
 };
 
@@ -59,13 +62,13 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod a vazalové a Válka jako samostatná
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod, Vazalové a Válka jako samostatná
  * obrazovka přes celé okno – kožené desky, dvě stránky se hřbetem uprostřed a barevné záložky na
  * pravém okraji (ikona, jméno v popisku, počítadla). Obsah záložky teče ze sloupce levé stránky do
  * sloupce pravé a dál na další rozložení; listuje se šipkami u okraje, klávesami ←/→ a kolečkem,
  * dole je číslo stránky. Krajina pod knihou se nekreslí (`onOpenChange` – scéna se pozastaví);
  * Svět v odříznuté krajině zašedne s důvodem. Obsah záložky dodá volající (`NoticesPanel`, …,
- * `WarPanel`).
+ * `FamilyPanel`, `VassalsPanel`, `WarPanel`).
  */
 export function BookPanel({
   tab,
@@ -83,9 +86,9 @@ export function BookPanel({
   tabs: BookTabs;
   /** Nepřečtená upozornění – číslo u záložky Upozornění. */
   unread: number;
-  /** Počet vazalů – číslo u praporu záložky Rod a vazalové. */
+  /** Počet vazalů – číslo u štítu záložky Vazalové. */
   vassals: number;
-  /** Čekající věci rodu – pečeť s číslem u záložky Rod a vazalové. */
+  /** Čekající věci rodu – pečeť s číslem u záložky Vazalové. */
   waiting: number;
   onSelect: (tab: BookTab) => void;
   onClose: () => void;
@@ -97,8 +100,8 @@ export function BookPanel({
   closeOnEscape?: boolean;
   children: ReactNode;
 }): ReactElement {
-  // chybějící záložky (kronika bez živé vsi, svět u správce) se nekreslí; upozornění, rod
-  // a válka vždy
+  // chybějící záložky (kronika bez živé vsi, svět u správce) se nekreslí; upozornění, rod,
+  // vazalové a válka vždy
   const shown = BOOK_TABS.filter((candidate) =>
     candidate === 'chronicle' ? tabs.chronicle : candidate !== 'world' || tabs.world !== null,
   );
@@ -282,7 +285,7 @@ export function BookPanel({
                     draggable={false}
                     className="h-6 w-6 drop-shadow-[0_1px_1px_rgb(0_0_0/0.6)]"
                   />
-                  {candidate === 'house' && (
+                  {candidate === 'vassals' && (
                     <span
                       data-testid="house-vassal-count"
                       className="absolute right-1 bottom-0.5 text-[11px] leading-none font-semibold tabular-nums"
@@ -290,7 +293,7 @@ export function BookPanel({
                       {vassals}
                     </span>
                   )}
-                  {candidate === 'house' && waiting > 0 && (
+                  {candidate === 'vassals' && waiting > 0 && (
                     <span
                       data-testid="book-tab-waiting"
                       className="absolute top-0.5 right-1 flex items-center"

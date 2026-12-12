@@ -67,7 +67,7 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
 - **Web:** horní lišta – zkřížené oštěpy s počtem válek (`war-toggle`, `war-count`; štít s hodinami
   ochrany nového rodu zrušil Martin 5. 12. 2026), klik otevře knihu na záložce Válka (web-ui.md –
   Kniha); `WarPanel.tsx` – textový přehled válek (z `HouseView.wars`), obsah té záložky;
-  `HousePanel` – tlačítko opovědi (`house-war`, zašedlé s důvodem z `actions.war`), formulář `TermsForm`
+  `VassalsPanel` – tlačítko opovědi (`house-war`, zašedlé s důvodem z `actions.war`), formulář `TermsForm`
   s volitelným požadavkem vazalství a vzkazem; server action `declareWarOnHouse`. Ikona
   `house/spears.png`.
 
@@ -2225,7 +2225,7 @@ today })` (`hold` / `execute` / `sell` – Úloha 9, `release` zrušené, zajate
   držet / popravit / u pohana prodat – ikona otroka z trhu `icons/resources/slave.png`; poprava druhým
   stiskem; Propustit od Úlohy 9 není), vstup `parsePrisonerInput` (`house-input.ts` – i klíč
   `journey:<výprava>:<ves>:<osoba>`), formulář výkupného: `TermsContext.captives` (zajatci vsi z
-  `VillageManor.prisoners`, jen rodu protistrany – `houseId` doplní `viewOf` ve `lib/village.ts` z vsi původu), v `TermsForm` řádek `RansomRow` (výběr zajatců, cena jako zboží) a v `HousePanel`
+  `VillageManor.prisoners`, jen rodu protistrany – `houseId` doplní `viewOf` ve `lib/village.ts` z vsi původu), v `TermsForm` řádek `RansomRow` (výběr zajatců, cena jako zboží) a v `VassalsPanel`
   tlačítko `house-ransom` (směr `ransom`; zda zajatec patří protistraně, ověří server), ikony `public/icons/war/{captive,hold,release,execute}.svg`.
 - Nevykonáno (později): zajetí **útočníků** obráncem (raněné na bojišti), zajatý hráčův muž nevede tažení díky `away` (`launch-campaign`).
 - Testy: `war/__tests__/surrender.test.ts`, captives-campaign.test.ts (zajetí přes stepCampaign),

@@ -398,13 +398,13 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
   `sed`; nový `openFamilyPanel` – dialog „Rod“)
 - Docs: `docs/code/web-ui.md` – Kniha, Panel „Rod a vazalové“ → „Rod“ a „Vazalové“
 
-- [ ] **Step 1: Testy** – šest záložek v pořadí, názvy „Rod“ a „Vazalové“, ikony; odznaky na
+- [x] **Step 1: Testy** – šest záložek v pořadí, názvy „Rod“ a „Vazalové“, ikony; odznaky na
       Vazalové; čekající věci otevřou Vazalové; upozornění jednání → `vassals`; FamilyPanel ukáže
       pečeť s počtem a Jídlo domény, VassalsPanel je nemá.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 15) → **Step 4:** PASS;
+- [x] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 15) → **Step 4:** PASS;
       e2e, které čtou `house-food` (`multiplayer.spec.ts`) a `house-own-man` (`newcomers.spec.ts`),
       přepnout na `openFamilyPanel` (`house-own-man` nahradí v Úloze 8 `family-member`).
-- [ ] **Step 5:** docs, commit `feat(web): kniha – záložky Rod a Vazalové`.
+- [x] **Step 5:** docs, commit `feat(web): kniha – záložky Rod a Vazalové`.
 
 ### Úloha 8: Web – rodokmen v záložce Rod
 

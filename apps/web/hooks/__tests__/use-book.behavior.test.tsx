@@ -28,8 +28,8 @@ afterEach(() => {
 const ALL: BookTabs = { chronicle: true, world: { blocked: null } };
 
 /**
- * Panely jako `useNotices` / `useChronicle` / `useWorldDescription` / rod / válka – otevření zavře
- * ostatní.
+ * Panely jako `useNotices` / `useChronicle` / `useWorldDescription` / rod / vazalové / válka –
+ * otevření zavře ostatní.
  */
 function Harness({
   tabs,
@@ -52,6 +52,7 @@ function Harness({
       chronicle: panel('chronicle'),
       world: panel('world'),
       house: panel('house'),
+      vassals: panel('vassals'),
       war: panel('war'),
     },
     tabs,
@@ -80,10 +81,10 @@ describe('useBook', () => {
     expect(book.open).toBe(false);
   });
 
-  it('čekající věci rodu bez nepřečtených upozornění: Rod a vazalové', () => {
+  it('čekající věci rodu bez nepřečtených upozornění: Vazalové', () => {
     render(ALL, 0, 2);
     run(() => book.toggle());
-    expect(book.tab).toBe('house');
+    expect(book.tab).toBe('vassals');
     run(() => book.toggle());
     render(ALL, 1, 2);
     run(() => book.toggle());

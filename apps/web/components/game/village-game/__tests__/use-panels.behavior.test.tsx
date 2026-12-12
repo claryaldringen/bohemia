@@ -9,7 +9,8 @@ import { usePanels, type Panels } from '../use-panels';
 import { CONNECTION_FAILED } from '../village-data';
 
 // Panel Trh (markets.md – Pravidla 8): zavření všech panelů zavře i trh a zpožděná odpověď
-// staršího otevření nepřepíše novější stav ani zavřený panel.
+// staršího otevření nepřepíše novější stav ani zavřený panel. Záložky Rod a Vazalové
+// (family-tree.md – Záložky knihy) se střídají; odúmrti načte jen Vazalové.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,13 +27,14 @@ vi.mock('@/app/game/actions', () => ({
 
 let panels: Panels | null = null;
 let root: Root;
+const loads: string[] = [];
 const first = { id: 'v1', stamp: 'v1@1' } as VillageView;
 const viewRef = { current: first };
 
 function Host({ view = first }: { view?: VillageView }): ReactElement | null {
   panels = usePanels({
-    refreshHouse: () => Promise.resolve(),
-    refreshEscheats: () => Promise.resolve(),
+    refreshHouse: () => (loads.push('rod'), Promise.resolve()),
+    refreshEscheats: () => (loads.push('odúmrti'), Promise.resolve()),
     setHouseError: () => undefined,
     view,
     viewRef,
@@ -64,12 +66,36 @@ beforeEach(() => {
   getMarketOverview.mockReset();
   getMarketPeople.mockReset();
   protectionView.mockReset();
+  loads.length = 0;
   root = createRoot(document.createElement('div'));
   act(() => root.render(<Host />));
 });
 
 afterEach(() => {
   act(() => root.unmount());
+});
+
+describe('usePanels – záložky Rod a Vazalové', () => {
+  it('Rod načte rod bez odúmrtí, Vazalové rod i odúmrti; jedna zavře druhou i Válku', () => {
+    act(() => panels!.openHouse());
+    expect(panels!.houseOpen).toBe(true);
+    expect(loads).toEqual(['rod']);
+    loads.length = 0;
+    act(() => panels!.openVassals());
+    expect(panels!.vassalsOpen).toBe(true);
+    expect(panels!.houseOpen).toBe(false);
+    expect(loads).toEqual(['rod', 'odúmrti']);
+    act(() => panels!.openWar());
+    expect(panels!.warOpen).toBe(true);
+    expect(panels!.vassalsOpen).toBe(false);
+    act(() => panels!.openVassals());
+    expect(panels!.warOpen).toBe(false);
+    act(() => panels!.closeAll());
+    expect(panels!.vassalsOpen).toBe(false);
+    act(() => panels!.openVassals());
+    act(() => panels!.closeVassals());
+    expect(panels!.vassalsOpen).toBe(false);
+  });
 });
 
 describe('usePanels – panel Trh', () => {

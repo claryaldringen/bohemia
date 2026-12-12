@@ -45,7 +45,8 @@ import type { WorldDescriptionControl } from '@/hooks/use-world-description';
 import type { DevMenuControl } from '../hud/DevMenu';
 import { EscheatDialog } from '../hud/EscheatDialog';
 import { GameMenu } from '../hud/GameMenu';
-import { HousePanel } from '../hud/HousePanel';
+import { FamilyPanel } from '../hud/FamilyPanel';
+import { VassalsPanel } from '../hud/VassalsPanel';
 import { LevyDialog } from '../hud/LevyDialog';
 import { MarketPanel } from '../hud/MarketPanel';
 import { NoticesPanel } from '../hud/NoticesPanel';
@@ -169,7 +170,16 @@ export function VillagePanels({
             />
           )}
           {book.tab === 'house' && (
-            <HousePanel
+            <FamilyPanel
+              view={house.view}
+              onSelectVillage={(villageId) => {
+                const target = view?.villages.find((v) => v.id === villageId);
+                if (target) onSelectVillage(target);
+              }}
+            />
+          )}
+          {book.tab === 'vassals' && (
+            <VassalsPanel
               view={house.view}
               error={house.error}
               origin={typeof window === 'undefined' ? null : window.location.origin}
@@ -218,10 +228,6 @@ export function VillagePanels({
               }
               onDismissSteward={(villageId) => negotiate(() => dismissSteward({ villageId }))}
               onOpenLevy={() => void panels.openLevy()}
-              onSelectVillage={(villageId) => {
-                const target = view?.villages.find((v) => v.id === villageId);
-                if (target) onSelectVillage(target);
-              }}
             />
           )}
           {book.tab === 'war' && (

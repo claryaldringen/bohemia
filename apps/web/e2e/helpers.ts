@@ -98,12 +98,12 @@ export async function sceneSettled(page: Page): Promise<void> {
 }
 
 /**
- * Otevře knihu v liště (web-ui.md – Kniha) na záložce Upozornění, Kronika, Svět, Rod a vazalové
+ * Otevře knihu v liště (web-ui.md – Kniha) na záložce Upozornění, Kronika, Svět, Rod, Vazalové
  * nebo Válka: klik na knihu (je-li zavřená), pak na záložku.
  */
 export async function openBook(
   page: Page,
-  tab: 'notices' | 'chronicle' | 'world' | 'house' | 'war',
+  tab: 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'war',
 ): Promise<void> {
   const book = page.getByTestId('book-panel');
   if (!(await book.isVisible())) await page.getByTestId('book-toggle').click();
@@ -114,12 +114,23 @@ export async function openBook(
 }
 
 /**
- * Otevře knihu na záložce Rod a vazalové (data rodu se načtou při otevření záložky) a vrátí knihu
+ * Otevře knihu na záložce Vazalové (data rodu se načtou při otevření záložky) a vrátí knihu
  * – dialog nese název otevřené záložky.
  */
-export async function openHousePanel(page: Page): Promise<Locator> {
+export async function openVassalsPanel(page: Page): Promise<Locator> {
+  await openBook(page, 'vassals');
+  const panel = page.getByRole('dialog', { name: 'Vazalové' });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/**
+ * Otevře knihu na záložce Rod (muži rodu, pečeť nástupnictví, Jídlo domény – data se načtou při
+ * otevření záložky) a vrátí knihu – dialog nese název otevřené záložky.
+ */
+export async function openFamilyPanel(page: Page): Promise<Locator> {
   await openBook(page, 'house');
-  const panel = page.getByRole('dialog', { name: 'Rod a vazalové' });
+  const panel = page.getByRole('dialog', { name: 'Rod' });
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -134,8 +145,10 @@ export async function closeBook(page: Page): Promise<void> {
   await expect(book).toHaveCount(0);
 }
 
-/** Obnoví rod (data se načítají při otevření): zavře knihu a otevře ji znovu na záložce rodu. */
-export async function reopenHousePanel(page: Page): Promise<Locator> {
+/**
+ * Obnoví rod (data se načítají při otevření): zavře knihu a otevře ji znovu na záložce Vazalové.
+ */
+export async function reopenVassalsPanel(page: Page): Promise<Locator> {
   await closeBook(page);
-  return openHousePanel(page);
+  return openVassalsPanel(page);
 }

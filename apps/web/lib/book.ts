@@ -1,26 +1,35 @@
-// Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod a vazalové a Válka v jednom panelu se
+// Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod, Vazalové a Válka v jednom panelu se
 // záložkami. Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit
 // do jedné knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej
 // na 1. místo“; 12. 12. 2026 chtěl do knihy i panel války jako další záložku. Výběr záložky po
-// kliku na knihu je návrh Clauda.
+// kliku na knihu a rozdělení záložky „Rod a vazalové“ na Rod a Vazalové (family-tree.md – Záložky
+// knihy) jsou návrh Clauda.
 
 /** Záložka knihy v pořadí zleva. */
-export type BookTab = 'notices' | 'chronicle' | 'world' | 'house' | 'war';
+export type BookTab = 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'war';
 
-export const BOOK_TABS: readonly BookTab[] = ['notices', 'chronicle', 'world', 'house', 'war'];
+export const BOOK_TABS: readonly BookTab[] = [
+  'notices',
+  'chronicle',
+  'world',
+  'house',
+  'vassals',
+  'war',
+];
 
 /** Název záložky do popisku a titulku knihy. */
 export const BOOK_TAB_NAMES: Readonly<Record<BookTab, string>> = {
   notices: 'Upozornění',
   chronicle: 'Kronika',
   world: 'Svět',
-  house: 'Rod a vazalové',
+  house: 'Rod',
+  vassals: 'Vazalové',
   war: 'Válka',
 };
 
 /**
  * Které záložky kniha má: kronika jen u živé vsi; svět u živé vsi hráče (ne u správce) a
- * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění, Rod a vazalové a Válku má
+ * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění, Rod, Vazalové a Válku má
  * kniha vždy (prapor rodu i oštěpy války byly v liště vždy, i před založením vsi).
  */
 export interface BookTabs {
@@ -36,9 +45,9 @@ export function bookTabUsable(tab: BookTab, tabs: BookTabs): boolean {
 }
 
 /**
- * Záložka po kliku na knihu: nepřečtená upozornění; jinak čekající věci rodu (pečeť – jednání,
- * odvody, spory na tahu hráče); jinak naposledy otevřená; nejde-li otevřít (svět zašedl, ves
- * vymřela) nebo kniha ještě otevřená nebyla, první otevíratelná zleva.
+ * Záložka po kliku na knihu: nepřečtená upozornění; jinak Vazalové s čekajícími věcmi rodu
+ * (pečeť – jednání, odvody, spory na tahu hráče); jinak naposledy otevřená; nejde-li otevřít (svět
+ * zašedl, ves vymřela) nebo kniha ještě otevřená nebyla, první otevíratelná zleva.
  */
 export function bookTabOnOpen({
   unread,
@@ -54,7 +63,7 @@ export function bookTabOnOpen({
   tabs: BookTabs;
 }): BookTab {
   if (unread > 0) return 'notices';
-  if (waiting > 0) return 'house';
+  if (waiting > 0) return 'vassals';
   if (last !== null && bookTabUsable(last, tabs)) return last;
   return BOOK_TABS.find((tab) => bookTabUsable(tab, tabs)) ?? 'notices';
 }

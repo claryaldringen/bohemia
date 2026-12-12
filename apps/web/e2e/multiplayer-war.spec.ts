@@ -16,7 +16,7 @@ import {
   type JourneyState,
 } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
-import { openBook, reopenHousePanel, useUniqueClientIp } from './helpers';
+import { openBook, reopenVassalsPanel, useUniqueClientIp } from './helpers';
 import { placeJourney, sendLord, villageWithMen } from './journey-helpers';
 import {
   crossesTo,
@@ -157,11 +157,11 @@ test('válka dvou hráčů: A nabídne mír s ročním tributem, B přijme, kron
 
   // B vidí mírové jednání a přijme
   await pollVillage(b);
-  const panelB = b.getByRole('dialog', { name: 'Rod a vazalové' });
+  const panelB = b.getByRole('dialog', { name: 'Vazalové' });
   await expect
     .poll(
       async () => {
-        await reopenHousePanel(b);
+        await reopenVassalsPanel(b);
         return panelB.getByTestId('house-negotiation').getAttribute('data-my-turn');
       },
       { timeout: 30_000 },

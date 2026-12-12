@@ -14,14 +14,14 @@ export interface PlayerNotices {
 
 /**
  * Upozornění mezi hráči (world.md – Schránka): přicházejí v odpovědi dotazu na ves, ukážou se
- * řádkem nahoře a klik na řádek otevře záložku knihy (rod, válka), odvody nebo dvorec vsi s varováním
- * (`openVillage` – ref, funkce vzniká až u přepínání vsí). Řádek je vidět i nad otevřenou knihou;
+ * řádkem nahoře a klik na řádek otevře záložku knihy (Vazalové, Válka), odvody nebo dvorec vsi
+ * s varováním (`openVillage` – ref, funkce vzniká až u přepínání vsí). Řádek je vidět i nad otevřenou knihou;
  * dvorec leží pod ní, a tak ji klik na varování napřed zavře (`closeBook` – ref, kniha vzniká až
  * z čítače `tick`). Každá dávka obnoví pohled rodu.
  */
 export function usePlayerNotices({
   refreshHouse,
-  openHouse,
+  openVassals,
   openWar,
   openLevy,
   openVillage,
@@ -29,7 +29,7 @@ export function usePlayerNotices({
   mergeNotices,
 }: {
   refreshHouse: () => Promise<void>;
-  openHouse: () => void;
+  openVassals: () => void;
   openWar: () => void;
   openLevy: () => Promise<void>;
   openVillage: RefObject<(villageId: string) => void>;
@@ -39,11 +39,11 @@ export function usePlayerNotices({
   const [noticeTick, setNoticeTick] = useState(0);
   const openNoticePanel = useCallback(
     (panel: NoticePanel): void => {
-      if (panel === 'house') openHouse();
+      if (panel === 'vassals') openVassals();
       else if (panel === 'war') openWar();
       else void openLevy();
     },
-    [openHouse, openLevy, openWar],
+    [openVassals, openLevy, openWar],
   );
   const showPlayerNotices = useCallback(
     (received: readonly PlayerNotice[] | undefined): void => {

@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { tileCenterWorld, tileOfWorldPoint, type Person, type Pos } from '@bohemia/game';
 import { VILLAGE_STATE_SQL_COLUMNS } from '@bohemia/db/village-state';
 import { E2E_ENV } from '../playwright.config';
-import { openHousePanel, registerAndEnterGame, useUniqueClientIp } from './helpers';
+import { openVassalsPanel, registerAndEnterGame, useUniqueClientIp } from './helpers';
 import {
   addVillagers,
   journeyScene,
@@ -623,9 +623,9 @@ test('známá mapa z domova: oko u rodu otevře šerou mapu se známými stavbam
     [sb.settlementId, cellB2.x, cellB2.y],
   );
 
-  const panel = a.getByRole('dialog', { name: 'Rod a vazalové' });
+  const panel = a.getByRole('dialog', { name: 'Vazalové' });
   const openPanel = async (): Promise<void> => {
-    await openHousePanel(a);
+    await openVassalsPanel(a);
   };
   const eyeOf = (houseId: string): ReturnType<Page['locator']> =>
     panel.locator(`[data-testid="known-map-eye"][data-house-id="${houseId}"]`);

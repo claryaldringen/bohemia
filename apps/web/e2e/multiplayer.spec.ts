@@ -2,9 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   closeBook,
   openBook,
-  openHousePanel,
+  openFamilyPanel,
+  openVassalsPanel,
   registerAndEnterGame,
-  reopenHousePanel,
+  reopenVassalsPanel,
   sceneSettled,
   uniqueEmail,
   useUniqueClientIp,
@@ -27,7 +28,7 @@ import {
 } from './village-helpers';
 
 // Víc hráčů ve světě (vassalage.md): pozvánka → pozvaný je vazal pozvatele, pozvatel dostane
-// upozornění a vazala v panelu „Rod a vazalové“; cizí hráč bez pozvánky vidí oba v seznamu hráčů.
+// upozornění a vazala v záložce Vazalové; cizí hráč bez pozvánky vidí oba v seznamu hráčů.
 
 type VillageStateJson = Awaited<ReturnType<typeof villageState>>;
 
@@ -55,11 +56,13 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   // pozvánku
   const { seat } = await newPlayer(a, 'pozvatel');
   await found(a, villageSpots(seat.landscape).dwelling);
-  const panelA = await openHousePanel(a);
+  // jídlo domény v záložce Rod: řada a součet (řádek vsi přibude až se souhrnem vsi) (hillfort.md –
+  // Přehled jídla domény)
+  const familyA = await openFamilyPanel(a);
+  await expect(familyA.getByTestId('house-food')).toBeVisible();
+  await expect(familyA.getByTestId('house-food-total')).toBeVisible();
+  const panelA = await openVassalsPanel(a);
   await expect(panelA.getByTestId('house-independent')).toBeVisible();
-  // jídlo domény: řada a součet (řádek vsi přibude až se souhrnem vsi) (hillfort.md – Přehled jídla domény)
-  await expect(panelA.getByTestId('house-food')).toBeVisible();
-  await expect(panelA.getByTestId('house-food-total')).toBeVisible();
   await expect(panelA.getByTestId('house-invite-slots')).toHaveText('3');
   await panelA.getByTestId('house-invite-issue').click();
   await expect(panelA.getByTestId('house-invite-open')).toHaveCount(1);
@@ -86,7 +89,7 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   await expect(b).toHaveURL(/\/game$/);
 
   // B má A v pánech
-  const panelB = await openHousePanel(b);
+  const panelB = await openVassalsPanel(b);
   await expect(panelB.getByTestId('house-lord')).toHaveCount(1);
   await expect(panelB.getByTestId('house-independent')).toHaveCount(0);
 
@@ -94,20 +97,20 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   // vidět
   await pollVillage(a);
   await invitedNotice;
-  // počet vazalů je u praporu záložky Rod a vazalové v knize
-  const panelA2 = await openHousePanel(a);
+  // počet vazalů je u štítu záložky Vazalové v knize
+  const panelA2 = await openVassalsPanel(a);
   await expect(a.getByTestId('house-vassal-count')).toHaveText('1');
   await expect(panelA2.getByTestId('house-vassal')).toHaveCount(1);
   await expect(panelA2.getByTestId('house-invite-used')).toHaveCount(1);
 
   // C bez kódu: nezávislý, v seznamu hráčů vidí A i B
   const emailC = await registerAndEnterGame(c, 'cizinec');
-  const panelC = await openHousePanel(c);
+  const panelC = await openVassalsPanel(c);
   await expect(panelC.getByTestId('house-independent')).toBeVisible();
   await expect(panelC.getByTestId('house-other')).toHaveCount(2);
 
   // A po znovuotevření vidí i C; snímek panelu pro kontrolu vzhledu
-  const panelA3 = await reopenHousePanel(a);
+  const panelA3 = await reopenVassalsPanel(a);
   await expect(panelA3.getByTestId('house-other')).toHaveCount(1);
   await a.mouse.move(0, 400);
   if (SCREENSHOT) await a.screenshot({ path: SCREENSHOT });
@@ -194,7 +197,7 @@ test('jednání: nabídka, protinávrh, přijetí; odmítnutí s pauzou; blokov�
   const idA = await houseIdOf(emailA);
 
   // A nabídne vazalství B (pečeť + vzkaz); do dokončení odpovědi je nabídka zašedlá
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const barA = await pickPlayer(panelA, idB);
   await barA.getByTestId('house-offer').click();
   await send(panelA, 'Pojď pod můj prapor');
@@ -205,7 +208,7 @@ test('jednání: nabídka, protinávrh, přijetí; odmítnutí s pauzou; blokov�
   await expect(panelA.getByTestId('house-offer')).toHaveAttribute('data-reason', 'Jednáte už.');
 
   // B vidí nabídku se vzkazem a dá protinávrh
-  const panelB = await reopenHousePanel(b);
+  const panelB = await reopenVassalsPanel(b);
   const cardB = panelB.getByTestId('house-negotiation');
   await expect(cardB).toHaveAttribute('data-my-turn', 'true');
   await expect(cardB.getByTestId('house-negotiation-message')).toHaveText('Pojď pod můj prapor');
@@ -216,27 +219,27 @@ test('jednání: nabídka, protinávrh, přijetí; odmítnutí s pauzou; blokov�
   await expect(panelB.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'false');
 
   // A přijme protinávrh → B má A v pánech, A má B ve vazalech
-  const panelA2 = await reopenHousePanel(a);
+  const panelA2 = await reopenVassalsPanel(a);
   await expect(panelA2.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'true');
   await panelA2.getByTestId('negotiation-accept').click();
   await expect(panelA2.getByTestId('house-vassal')).toHaveCount(1);
   await expect(panelA2.getByTestId('house-negotiation')).toHaveCount(0);
-  const panelB2 = await reopenHousePanel(b);
+  const panelB2 = await reopenVassalsPanel(b);
   await expect(panelB2.getByTestId('house-lord')).toHaveCount(1);
   await expect(panelB2.getByTestId('house-independent')).toHaveCount(0);
 
   // A nabídne vazalství C; C odmítne → A má pauzu a u kurzoru důvod
-  const panelA3 = await reopenHousePanel(a);
+  const panelA3 = await reopenVassalsPanel(a);
   const barA3 = await pickPlayer(panelA3, idC);
   await barA3.getByTestId('house-offer').click();
   await send(panelA3, 'Přidej se');
   // panel rodu si stav načte jen při otevření – C ho otevře, až je nabídka uložená (jako u B)
   await expect(panelA3.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'false');
-  const panelC = await reopenHousePanel(c);
+  const panelC = await reopenVassalsPanel(c);
   await expect(panelC.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'true');
   await panelC.getByTestId('negotiation-reject').click();
   await expect(panelC.getByTestId('house-negotiation')).toHaveCount(0);
-  const panelA4 = await reopenHousePanel(a);
+  const panelA4 = await reopenVassalsPanel(a);
   const barA4 = await pickPlayer(panelA4, idC);
   await expect(barA4.getByTestId('house-offer')).toBeDisabled();
   await barA4.getByTestId('house-offer').hover({ force: true });
@@ -245,23 +248,23 @@ test('jednání: nabídka, protinávrh, přijetí; odmítnutí s pauzou; blokov�
   ).toHaveText('Odmítl – zkus zítra.');
 
   // C zablokuje A → A vidí „Zablokoval tě.“ (blokování má přednost před pauzou)
-  const panelC2 = await reopenHousePanel(c);
+  const panelC2 = await reopenVassalsPanel(c);
   const barC = await pickPlayer(panelC2, idA);
   await barC.getByTestId('house-block').click();
   // blokování je uložené, až ho panel C ukáže (lišta se po kliknutí zavře – vybrat znovu)
   await expect((await pickPlayer(panelC2, idA)).getByTestId('house-unblock')).toBeVisible();
-  const panelA5 = await reopenHousePanel(a);
+  const panelA5 = await reopenVassalsPanel(a);
   const barA5 = await pickPlayer(panelA5, idC);
   await expect(barA5.getByTestId('house-offer')).toHaveAttribute('data-reason', 'Zablokoval tě.');
   await expect(barA5.getByTestId('house-request')).toHaveAttribute('data-reason', 'Zablokoval tě.');
 
   // C blokování zruší → A smí zase nabízet
-  const panelC3 = await reopenHousePanel(c);
+  const panelC3 = await reopenVassalsPanel(c);
   const barC2 = await pickPlayer(panelC3, idA);
   await expect(barC2.getByTestId('house-block')).toHaveCount(0);
   await barC2.getByTestId('house-unblock').click();
   await expect((await pickPlayer(panelC3, idA)).getByTestId('house-block')).toBeVisible();
-  const panelA6 = await reopenHousePanel(a);
+  const panelA6 = await reopenVassalsPanel(a);
   const barA6 = await pickPlayer(panelA6, idC);
   await expect(barA6.getByTestId('house-request')).not.toHaveAttribute(
     'data-reason',
@@ -292,7 +295,7 @@ test('podmínky vazalství: ikony v panelu, nové podmínky odmítnuty, vypověz
   const idB = await houseIdOf(emailB);
 
   // A nabídne B vazalství s dávkou obilí a vojenskou službou
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const bar = await pickPlayer(panelA, idB);
   await bar.getByTestId('house-offer').click();
   await panelA.getByTestId('terms-add-tribute').click();
@@ -305,14 +308,14 @@ test('podmínky vazalství: ikony v panelu, nové podmínky odmítnuty, vypověz
   await expect(panelA.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'false');
 
   // B vidí řádky jako ikony a přijme
-  const panelB = await reopenHousePanel(b);
+  const panelB = await reopenVassalsPanel(b);
   await expect(panelB.getByTestId('term-row-tribute')).toBeVisible();
   await expect(panelB.getByTestId('term-row-service')).toContainText('2 × 20');
   await panelB.getByTestId('negotiation-accept').click();
   await expect(panelB.getByTestId('house-lord')).toHaveCount(1);
 
   // A: u B ikony podmínek
-  const panelA2 = await reopenHousePanel(a);
+  const panelA2 = await reopenVassalsPanel(a);
   const entry = panelA2.getByTestId('house-vassal-entry');
   await expect(entry.locator('[data-chip="tribute-grainKg"]')).toContainText('300');
   await expect(entry.locator('[data-chip="service"]')).toContainText('2 × 20');
@@ -326,11 +329,11 @@ test('podmínky vazalství: ikony v panelu, nové podmínky odmítnuty, vypověz
   await panelA2.getByTestId('terms-submit').click();
   // protinávrh je uložený – jinak by B panel otevřel dřív a jednání v něm nebylo
   await expect(panelA2.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'false');
-  const panelB2 = await reopenHousePanel(b);
+  const panelB2 = await reopenVassalsPanel(b);
   await expect(panelB2.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'true');
   await panelB2.getByTestId('negotiation-reject').click();
   await expect(panelB2.getByTestId('house-negotiation')).toHaveCount(0);
-  const panelA3 = await reopenHousePanel(a);
+  const panelA3 = await reopenVassalsPanel(a);
   await expect(
     panelA3.getByTestId('house-vassal-entry').locator('[data-chip="tribute-grainKg"]'),
   ).toContainText('300');
@@ -342,7 +345,7 @@ test('podmínky vazalství: ikony v panelu, nové podmínky odmítnuty, vypověz
   await panelB2.getByTestId('renounce-confirm').click();
   await expect(panelB2.getByTestId('house-independent')).toBeVisible();
   await noticeAfterPoll(a, 'skončilo vypovězením');
-  const panelA4 = await reopenHousePanel(a);
+  const panelA4 = await reopenVassalsPanel(a);
   await expect(panelA4.getByTestId('house-vassal')).toHaveCount(0);
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
@@ -364,13 +367,13 @@ test('Odvody 1. 11.: vazal ubere obilí a odešle, pán dostane upozornění a p
   const idB = await houseIdOf(emailB);
 
   // A nabídne B vazalství s dávkou obilí, B přijme
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const bar = await pickPlayer(panelA, idB);
   await bar.getByTestId('house-offer').click();
   await panelA.getByTestId('terms-add-tribute').click();
   await panelA.getByTestId('term-tribute-grainKg').fill('6');
   await panelA.getByTestId('terms-submit').click();
-  const panelB = await reopenHousePanel(b);
+  const panelB = await reopenVassalsPanel(b);
   await panelB.getByTestId('negotiation-accept').click();
   await expect(panelB.getByTestId('house-lord')).toHaveCount(1);
 
@@ -391,11 +394,11 @@ test('Odvody 1. 11.: vazal ubere obilí a odešle, pán dostane upozornění a p
   await changeVillageState(seatB.settlementId, (s) => ({ ...s, commonLaborYearly: 30 }));
 
   // pán vidí u vazala přesýpací hodiny
-  const panelA2 = await reopenHousePanel(a);
+  const panelA2 = await reopenVassalsPanel(a);
   await expect(panelA2.getByTestId('house-levy-wait')).toBeVisible();
 
   // vazal otevře dialog z pečeti, ubere obilí na 2 kg a odešle
-  const panelB2 = await reopenHousePanel(b);
+  const panelB2 = await reopenVassalsPanel(b);
   await panelB2.getByTestId('house-levy-open').click();
   const dialog = b.getByRole('dialog', { name: 'Odvody' });
   await expect(dialog).toBeVisible();
@@ -413,7 +416,7 @@ test('Odvody 1. 11.: vazal ubere obilí a odešle, pán dostane upozornění a p
     'Tuhá zima',
     { timeout: 60_000 },
   );
-  const panelA3 = await reopenHousePanel(a);
+  const panelA3 = await reopenVassalsPanel(a);
   await expect(panelA3.getByTestId('house-levy-wait')).toHaveCount(0);
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
@@ -435,11 +438,11 @@ test('pomoc na žádost: B požádá A o obilí, A dá půjčku, B přijme → z
   const idB = await houseIdOf(emailB);
 
   // A přijme B za vazala (holá přísaha)
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const bar = await pickPlayer(panelA, idB);
   await bar.getByTestId('house-offer').click();
   await panelA.getByTestId('terms-submit').click();
-  const panelB = await reopenHousePanel(b);
+  const panelB = await reopenVassalsPanel(b);
   await panelB.getByTestId('negotiation-accept').click();
   await expect(panelB.getByTestId('house-lord')).toHaveCount(1);
 
@@ -454,7 +457,7 @@ test('pomoc na žádost: B požádá A o obilí, A dá půjčku, B přijme → z
   await panelB.getByTestId('terms-submit').click();
 
   // A odpoví půjčkou se splátkou
-  const panelA2 = await reopenHousePanel(a);
+  const panelA2 = await reopenVassalsPanel(a);
   await expect(panelA2.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'true');
   await panelA2.getByTestId('negotiation-counter').click();
   await panelA2.getByTestId('terms-aid-loan').click();
@@ -462,7 +465,7 @@ test('pomoc na žádost: B požádá A o obilí, A dá půjčku, B přijme → z
   await panelA2.getByTestId('terms-submit').click();
 
   // B půjčku přijme
-  const panelB2 = await reopenHousePanel(b);
+  const panelB2 = await reopenVassalsPanel(b);
   await expect(panelB2.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'true');
   await expect(panelB2.getByTestId('term-row-loan')).toBeVisible();
   await panelB2.getByTestId('negotiation-accept').click();
@@ -564,7 +567,7 @@ test('obchod mezi hráči: A nabídne C obilí za klády, C přijme → oba maj�
   await changeVillageState(seatC.settlementId, (s) => ({ ...s, woodLogs: 10 }));
 
   // A nabídne C obchod bez vazalství: dá 6 kg obilí, dostane 4 klády
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const bar = await pickPlayer(panelA, idC);
   await bar.getByTestId('house-trade').click();
   await panelA.getByTestId('term-trade-give-grainKg').fill('6');
@@ -574,7 +577,7 @@ test('obchod mezi hráči: A nabídne C obilí za klády, C přijme → oba maj�
   await expect(panelA.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'false');
 
   // C vidí obchod z druhé strany (dá klády, dostane obilí) a přijme
-  const panelC = await reopenHousePanel(c);
+  const panelC = await reopenVassalsPanel(c);
   const card = panelC.getByTestId('house-negotiation');
   await expect(card).toHaveAttribute('data-my-turn', 'true');
   await expect(card.getByTestId('term-row-trade')).toBeVisible();
@@ -650,7 +653,7 @@ test('správa cizí vsi: A svěří B ves, B v ní postaví pole, A ho odvolá �
   );
 
   // A nabídne B vazalství i správu své vsi
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const bar = await pickPlayer(panelA, idB);
   await bar.getByTestId('house-offer').click();
   await panelA.getByTestId('terms-add-stewardship').click();
@@ -660,7 +663,7 @@ test('správa cizí vsi: A svěří B ves, B v ní postaví pole, A ho odvolá �
   await expect(panelA.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'false');
 
   // B přijme → správa vsi A je živá
-  const panelB = await reopenHousePanel(b);
+  const panelB = await reopenVassalsPanel(b);
   await expect(panelB.getByTestId('house-negotiation')).toHaveAttribute('data-my-turn', 'true');
   await expect(panelB.getByTestId('term-row-stewardship')).toBeVisible();
   await panelB.getByTestId('negotiation-accept').click();
@@ -687,7 +690,7 @@ test('správa cizí vsi: A svěří B ves, B v ní postaví pole, A ho odvolá �
   await expect.poll(async () => (await villageState(seatA.settlementId)).fields.length).toBe(1);
 
   // A odvolá B: správa skončí, vazalství trvá
-  const panelA2 = await reopenHousePanel(a);
+  const panelA2 = await reopenVassalsPanel(a);
   await panelA2.getByTestId(`steward-dismiss-${villageA!.id}`).click();
   await expect
     .poll(async () => (await query(`SELECT 1 FROM stewardship WHERE ended_at IS NULL`, [])).length)
@@ -788,7 +791,7 @@ test('povýšení vesničana: hráč povýší rolníka pro druhou ves bez vojvo
   );
 
   // v panelu rodu je NPC vazal; ves v přepínači má klíč
-  const panel = await reopenHousePanel(page);
+  const panel = await reopenVassalsPanel(page);
   await expect(panel.getByTestId('house-vassal')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.getByTestId('village-name').click();
@@ -813,7 +816,7 @@ test('válka: nový rod je pod ochranou, po jejím vypršení A opoví válku C 
   const idC = await houseIdOf(emailC);
 
   // čerstvý rod je chráněn: opověď zašedlá s důvodem
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const bar = await pickPlayer(panelA, idC);
   await expect(bar.getByTestId('house-war')).toBeDisabled();
   await expect(bar.getByTestId('house-war')).toHaveAttribute(
@@ -828,7 +831,7 @@ test('válka: nový rod je pod ochranou, po jejím vypršení A opoví válku C 
       WHERE ended_at IS NULL`,
     [],
   );
-  const panelA2 = await reopenHousePanel(a);
+  const panelA2 = await reopenVassalsPanel(a);
   const bar2 = await pickPlayer(panelA2, idC);
   await expect(bar2.getByTestId('house-war')).toBeEnabled();
   await bar2.getByTestId('house-war').click();
@@ -880,7 +883,7 @@ test('mír: A a C jsou ve válce, C nabídne mír s poplatkem, A přijme → vá
       WHERE ended_at IS NULL`,
     [],
   );
-  const panelA = await openHousePanel(a);
+  const panelA = await openVassalsPanel(a);
   const bar = await pickPlayer(panelA, idC);
   await bar.getByTestId('house-war').click();
   await panelA.getByTestId('terms-submit').click();
@@ -921,7 +924,7 @@ test('mír: A a C jsou ve válce, C nabídne mír s poplatkem, A přijme → vá
     .toBe(1);
 
   // A vidí mírové jednání a přijme
-  const panelA2 = await reopenHousePanel(a);
+  const panelA2 = await reopenVassalsPanel(a);
   const card = panelA2.getByTestId('house-negotiation');
   await expect(card).toHaveAttribute('data-my-turn', 'true');
   await expect(card.getByTestId('term-row-peace')).toBeVisible();
@@ -986,14 +989,14 @@ test('rozsudek pána: spoluvazal žaluje druhého, ten se vyjádří, pán rozho
   await changeVillageState(seatD.settlementId, (s) => ({ ...s, commonLaborYearly: 30 }));
 
   // žalobce podá žalobu na spoluvazala
-  const panelP = await openHousePanel(plaintiff);
+  const panelP = await openVassalsPanel(plaintiff);
   await panelP.getByTestId(`fellow-complain-${idD}`).click();
   await panelP.getByTestId('complaint-text').fill('Vzal mi obilí.');
   await panelP.getByTestId('complaint-submit').click();
   await expect(panelP.getByTestId('dispute-card')).toBeVisible();
 
   // obžalovaný se vyjádří
-  const panelD = await reopenHousePanel(defendant);
+  const panelD = await reopenVassalsPanel(defendant);
   await expect(panelD.getByTestId('dispute-message')).toContainText('Vzal mi obilí.');
   await panelD.getByTestId('statement-text').fill('Půjčil jsem si ho.');
   await panelD.getByTestId('statement-submit').click();
@@ -1003,7 +1006,7 @@ test('rozsudek pána: spoluvazal žaluje druhého, ten se vyjádří, pán rozho
   await expect(lord.getByTestId('village-notice').filter({ hasText: 'žaluje' })).toBeVisible({
     timeout: 60_000,
   });
-  const panelL = await reopenHousePanel(lord);
+  const panelL = await reopenVassalsPanel(lord);
   const card = panelL.getByTestId('dispute-card');
   await expect(card.getByTestId('dispute-statement')).toContainText('Půjčil jsem si ho.');
   await card.getByTestId('verdict-grainKg').fill('6');

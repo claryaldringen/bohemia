@@ -12,19 +12,19 @@ import { newcomerWaiting, type NewcomerStatusView } from '@/lib/newcomer-view';
 import { TermsForm, type TermsContext } from './TermsForm';
 import { KnownMapEye, useKnownMapList } from './KnownMapEye';
 import { Tooltip } from './Tooltip';
-import { DomainFoodRows } from './DomainFood';
-import { HouseLink, Icon, Man, PlayerAction, Portrait, Row } from './house/parts';
+import { HouseLink, Icon, PlayerAction, Portrait, Row } from './house/parts';
 import { AgreementActions, AgreementEntry } from './house/agreements';
 import { FellowComplaint } from './house/FellowComplaint';
 import { InviteRow, inviteLink } from './house/invites';
 
 export { inviteLink } from './house/invites';
 
-// Panel „Rod a vazalové“ – první verze (vassalage.md – Co hráč vidí): rod, páni, vazalové, hráči
-// podle vzdálenosti a pozvánky. Jako v 0 A.D. jen ikony s čísly, slova v popiscích; výjimkou je
-// pozvánkový kód a odkaz (text) a vzkaz v jednání (text hráče). Klik na hráče nabídne Nabídnout
-// vazalství / Požádat o přijetí / Blokovat (zašedlé s důvodem u kurzoru), otevřená jednání mají
-// kartu s tlačítky podle role (NegotiationCard).
+// Záložka Vazalové (vassalage.md – Co hráč vidí, family-tree.md – Záložky knihy): páni, vazalové,
+// hráči podle vzdálenosti a pozvánky; muži rodu, pečeť nástupnictví a Jídlo domény jsou v záložce
+// Rod (`FamilyPanel`). Jako v 0 A.D. jen ikony s čísly, slova v popiscích; výjimkou je pozvánkový
+// kód a odkaz (text) a vzkaz v jednání (text hráče). Klik na hráče nabídne Nabídnout vazalství /
+// Požádat o přijetí / Blokovat (zašedlé s důvodem u kurzoru), otevřená jednání mají kartu
+// s tlačítky podle role (NegotiationCard).
 
 /**
  * Je v jednání hráčův rod pánem? Z přísahy v podmínkách; změna podmínek existující dohody přísahu
@@ -44,18 +44,17 @@ interface Draft {
 }
 
 /**
- * Panel „Rod a vazalové“ – obsah záložky knihy (web-ui.md – Kniha; okno, Esc a zavření dává
- * kniha). `view` je null, dokud se načítá; `error` je důvod selhání česky (u kurzoru jako text pod
- * řadou pozvánek). `onIssue` vydá kód (vrací kód, nebo chybu), `onRevoke` zruší kód; po obou si
- * rodič obnoví `view`.
+ * Záložka Vazalové – obsah záložky knihy (web-ui.md – Kniha; okno, Esc a zavření dává kniha).
+ * `view` je null, dokud se načítá; `error` je důvod selhání česky (u kurzoru jako text pod řadou
+ * pozvánek). `onIssue` vydá kód (vrací kód, nebo chybu), `onRevoke` zruší kód; po obou si rodič
+ * obnoví `view`.
  */
-export function HousePanel({
+export function VassalsPanel({
   view,
   error,
   origin,
   onIssue,
   onRevoke,
-  onSelectVillage,
   onOpenNegotiation,
   onReply,
   onBlock,
@@ -80,8 +79,6 @@ export function HousePanel({
   origin: string | null;
   onIssue: () => Promise<unknown>;
   onRevoke: (code: string) => Promise<unknown>;
-  /** Klik na portrét muže rodu přepne pohled na jeho ves. */
-  onSelectVillage?: (villageId: string) => void;
   /** Odešle nabídku jednání (id rodu, podmínky, vzkaz); po ní si rodič obnoví `view`. */
   onOpenNegotiation?: (to: string, items: TermItem[], message: string | null) => Promise<unknown>;
   /** Odpoví na jednání (přijmout, odmítnout, stáhnout, protinávrh). */
@@ -157,40 +154,12 @@ export function HousePanel({
               {error}
             </span>
           )}
-          <Row label="Rod" testId="house-own" marker={<Portrait icon="people" size={22} />}>
-            {view.own.map((m, i) => (
-              <Man key={i} man={m} onSelect={(id) => onSelectVillage?.(id)} />
-            ))}
-            {view.successionCredits > 0 && (
-              <Tooltip content="Nástupnictví bez losu">
-                <span
-                  tabIndex={0}
-                  aria-label="Nástupnictví bez losu"
-                  data-testid="house-succession-credits"
-                  className="ml-auto inline-flex items-center gap-0.5"
-                >
-                  <Icon name="seal" size={24} />
-                  <span className="text-sm font-semibold tabular-nums">
-                    {view.successionCredits}
-                  </span>
-                </span>
-              </Tooltip>
-            )}
-          </Row>
           {newcomer?.phase === 'isolated' && newcomerWaiting(newcomer) && (
             <Row label="Čekání na pána" testId="house-newcomer" marker={<Icon name="hourglass" />}>
               <NewcomerWaiting
                 status={newcomer}
                 busy={busy}
                 onWithdraw={() => run(() => onStartFree?.() ?? Promise.resolve())}
-              />
-            </Row>
-          )}
-          {view.domainFood && (
-            <Row label="Jídlo domény" testId="house-food" marker={<Icon name="grain" />}>
-              <DomainFoodRows
-                food={view.domainFood}
-                renderHouse={(h, testId) => <HouseLink house={h} testId={testId} />}
               />
             </Row>
           )}

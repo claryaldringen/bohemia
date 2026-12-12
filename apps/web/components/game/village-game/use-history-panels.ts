@@ -11,11 +11,12 @@ import type { BookTabs } from '@/lib/book';
 import type { VillageView } from '@/lib/village-view';
 
 /**
- * Kniha – záložky Upozornění, Kronika, Svět, Rod a vazalové a Válka (web-ui.md – Kniha, Panel
+ * Kniha – záložky Upozornění, Kronika, Svět, Rod, Vazalové a Válka (web-ui.md – Kniha, Panel
  * Kronika, Panel Upozornění, Panel Svět, Zkratky panelů): kronika, upozornění a svět se střídají
- * navzájem i s nabídkou, rodem a válkou (`othersOpen`, `closeOthers`); rod a válka jsou panely
- * z `usePanels` (`house`, `war`) – jejich otevření je v `othersOpen`, takže ostatní záložky zavře.
- * Zkratky J a U otevřou knihu na své záložce – kronika jen u živé vsi.
+ * navzájem i s nabídkou, rodem, vazaly a válkou (`othersOpen`, `closeOthers`); Rod, Vazalové
+ * a Válka jsou panely z `usePanels` (`house`, `vassals`, `war`) – jejich otevření je
+ * v `othersOpen`, takže ostatní záložky zavře. Zkratky J a U otevřou knihu na své záložce – kronika
+ * jen u živé vsi.
  */
 export function useHistoryPanels({
   view,
@@ -25,25 +26,28 @@ export function useHistoryPanels({
   hotkeys,
   tabs,
   house,
+  vassals,
   war,
   waiting,
 }: {
   view: VillageView | null;
   /** Čítač doručených upozornění mezi hráči (`usePlayerNotices`). */
   noticeTick: number;
-  /** Je otevřená nabídka, záložka rodu nebo války? */
+  /** Je otevřená nabídka, záložka Rod, Vazalové nebo Válka? */
   othersOpen: boolean;
-  /** Zavře nabídku a záložky rodu a války. */
+  /** Zavře nabídku a záložky Rod, Vazalové a Válka. */
   closeOthers: () => void;
   /** Zkratky panelů platí (nabídka zavřená a hra neskončila). */
   hotkeys: boolean;
   /** Které záložky kniha má (kronika u živé vsi, svět u vsi hráče a zda je zašedlý). */
   tabs: BookTabs;
-  /** Záložka Rod a vazalové – panel rodu z `usePanels` (otevření načte rod znovu). */
+  /** Záložka Rod – panel z `usePanels` (otevření načte rod znovu). */
   house: BookPage;
+  /** Záložka Vazalové – panel z `usePanels` (otevření načte rod a odúmrti znovu). */
+  vassals: BookPage;
   /** Záložka Válka – panel války z `usePanels` (otevření načte rod a průchody znovu). */
   war: BookPage;
-  /** Čekající věci rodu (pečeť) – bez nepřečtených upozornění otevře kniha rod. */
+  /** Čekající věci rodu (pečeť) – bez nepřečtených upozornění otevře kniha Vazalové. */
   waiting: number;
 }): {
   chronicle: ChronicleControl;
@@ -57,7 +61,7 @@ export function useHistoryPanels({
 } {
   const closeNoticesRef = useRef<() => void>(() => undefined);
   const closeWorldRef = useRef<() => void>(() => undefined);
-  // Panel Kronika (absence.md – Návrat) – střídá se se záložkami rodu, války a nabídkou
+  // Panel Kronika (absence.md – Návrat) – střídá se se záložkami Rod, Vazalové, Válka a nabídkou
   const chronicle = useChronicle({
     villageId: view && !view.extinct ? view.id : null,
     latest: view?.chronicle[0],
@@ -101,7 +105,7 @@ export function useHistoryPanels({
   const actionNotices = villageActionNotices(view, view?.gameOver === true);
   const noticesUnread = noticeHistory.unread + actionNotices.length;
   const book = useBook({
-    panels: { notices: noticeHistory, chronicle, world, house, war },
+    panels: { notices: noticeHistory, chronicle, world, house, vassals, war },
     tabs,
     unread: noticeHistory.unread,
     waiting,

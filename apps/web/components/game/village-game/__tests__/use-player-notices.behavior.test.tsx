@@ -7,8 +7,8 @@ import type { NoticeLine } from '../../hud/NoticeLines';
 import { usePlayerNotices, type PlayerNotices } from '../use-player-notices';
 
 // Řádek upozornění je vidět i nad otevřenou knihou (web-ui.md – Řádky upozornění): klik na
-// varování otevře dvorec vsi, který leží pod knihou – kniha se proto napřed zavře; panel rodu,
-// války a odvody kniha nezakryje, ty ji nezavírají.
+// varování otevře dvorec vsi, který leží pod knihou – kniha se proto napřed zavře; záložky Vazalové
+// a Válka a odvody kniha nezakryje, ty ji nezavírají.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,7 +23,7 @@ const closeBook = { current: (): void => void calls.push('zavřít knihu') };
 function Host(): ReactElement | null {
   notices = usePlayerNotices({
     refreshHouse: () => Promise.resolve(),
-    openHouse: () => calls.push('rod'),
+    openVassals: () => calls.push('vazalové'),
     openWar: () => calls.push('válka'),
     openLevy: () => Promise.resolve(),
     openVillage,
@@ -67,10 +67,10 @@ describe('usePlayerNotices – klik na řádek', () => {
     expect(calls).toEqual(['zavřít knihu', 'ves v1']);
   });
 
-  it('pozvánka otevře rod bez zavření knihy (záložka knihy)', () => {
+  it('pozvánka otevře Vazalové bez zavření knihy (záložka knihy)', () => {
     act(() => notices!.show([notice({})]));
     lines[0]!.onOpen!();
-    expect(calls).toEqual(['rod']);
+    expect(calls).toEqual(['vazalové']);
   });
 
   it('každá dávka zvedne čítač pro panel Upozornění', () => {

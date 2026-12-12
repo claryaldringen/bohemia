@@ -19,19 +19,29 @@ import { CONNECTION_FAILED } from './village-data';
 export interface Panels {
   /** Nabídka hry (F10) – po konci hry se neukáže (`menuShown` ve `VillageGame`). */
   menuOpen: boolean;
-  /** Otevře nabídku a zavře záložky rodu a války (umisťování a výběr zruší `VillageGame`). */
+  /**
+   * Otevře nabídku a zavře záložky Rod, Vazalové a Válka (umisťování a výběr zruší `VillageGame`).
+   */
   showMenu: () => void;
   closeMenu: () => void;
-  /** Zavře nabídku, rod i válku – otevřela se jiná záložka knihy (kronika, upozornění, svět). */
+  /**
+   * Zavře nabídku a záložky Rod, Vazalové a Válka – otevřela se jiná záložka knihy (kronika,
+   * upozornění, svět).
+   */
   closeAll: () => void;
-  /** Záložka Rod a vazalové v knize je otevřená (`useHistoryPanels` – `house`). */
+  /** Záložka Rod v knize je otevřená (`useHistoryPanels` – `house`). */
   houseOpen: boolean;
-  /** Otevře rod (zavře nabídku a záložku války) a načte rod a odúmrti znovu. */
+  /** Otevře záložku Rod (zavře nabídku, Vazalové a Válku) a načte rod znovu. */
   openHouse: () => void;
   closeHouse: () => void;
+  /** Záložka Vazalové v knize je otevřená (`useHistoryPanels` – `vassals`). */
+  vassalsOpen: boolean;
+  /** Otevře záložku Vazalové (zavře nabídku, Rod a Válku) a načte rod a odúmrti znovu. */
+  openVassals: () => void;
+  closeVassals: () => void;
   /** Záložka Válka v knize je otevřená (`useHistoryPanels` – `war`). */
   warOpen: boolean;
-  /** Otevře záložku Válka (zavře nabídku a rod) a načte rod a ohlášené průchody znovu. */
+  /** Otevře záložku Válka (zavře nabídku, Rod a Vazalové) a načte rod a ohlášené průchody znovu. */
   openWar: () => void;
   closeWar: () => void;
   /** Ohlášené průchody vojsk, na které hráč odpovídá (záložka Válka). */
@@ -71,11 +81,11 @@ export interface Panels {
 }
 
 /**
- * Panely z lišty, které se střídají (web-ui.md – Panel „Rod a vazalové“, Kniha, Dialog Odvody):
- * nabídka hry, rod a válka (záložky knihy) a odvody. Otevření jednoho zavře nabídku (a rod
- * s válkou jeden druhý); data války a odvodů se načítají až při otevření, ochrana na záložce Válka
- * pak ještě s každými novými daty vsi. Ostatní záložky knihy (kronika, upozornění, svět) se s nimi
- * střídají přes `closeAll` (`useHistoryPanels`).
+ * Panely z lišty, které se střídají (web-ui.md – Kniha, Záložky Rod a Vazalové, Dialog Odvody):
+ * nabídka hry, Rod, Vazalové a Válka (záložky knihy) a odvody. Otevření jednoho zavře nabídku
+ * (a záložky Rod, Vazalové a Válka jedna druhou); data rodu, války a odvodů se načítají až při
+ * otevření, ochrana na záložce Válka pak ještě s každými novými daty vsi. Ostatní záložky knihy
+ * (kronika, upozornění, svět) se s nimi střídají přes `closeAll` (`useHistoryPanels`).
  */
 export function usePanels({
   refreshHouse,
@@ -93,16 +103,29 @@ export function usePanels({
 }): Panels {
   const [menuOpen, setMenuOpen] = useState(false);
   const [houseOpen, setHouseOpen] = useState(false);
+  const [vassalsOpen, setVassalsOpen] = useState(false);
   const [warOpen, setWarOpen] = useState(false);
+  // Záložka Rod (family-tree.md – Záložky knihy): muži rodu, pečeť nástupnictví a Jídlo domény
   const openHouse = useCallback((): void => {
     setMenuOpen(false);
+    setVassalsOpen(false);
     setWarOpen(false);
     setHouseError(null);
     setHouseOpen(true);
     void refreshHouse();
+  }, [refreshHouse, setHouseError]);
+  const closeHouse = useCallback((): void => setHouseOpen(false), []);
+  // Záložka Vazalové: páni, vazalové, jednání, spory, hráči a pozvánky – a dialog Odúmrť
+  const openVassals = useCallback((): void => {
+    setMenuOpen(false);
+    setHouseOpen(false);
+    setWarOpen(false);
+    setHouseError(null);
+    setVassalsOpen(true);
+    void refreshHouse();
     void refreshEscheats();
   }, [refreshHouse, refreshEscheats, setHouseError]);
-  const closeHouse = useCallback((): void => setHouseOpen(false), []);
+  const closeVassals = useCallback((): void => setVassalsOpen(false), []);
   // Záložka Válka (war.md – Co hráč vidí): textový přehled válek; data jsou v pohledu na rod
   const [passages, setPassages] = useState<PassageView[]>([]);
   const refreshPassages = useCallback(async (): Promise<void> => {
@@ -145,6 +168,7 @@ export function usePanels({
   const openWar = useCallback((): void => {
     setMenuOpen(false);
     setHouseOpen(false);
+    setVassalsOpen(false);
     setWarOpen(true);
     void refreshHouse();
     void refreshPassages();
@@ -225,12 +249,14 @@ export function usePanels({
   );
   const showMenu = useCallback((): void => {
     setHouseOpen(false);
+    setVassalsOpen(false);
     setWarOpen(false);
     setMenuOpen(true);
   }, []);
   const closeMenu = useCallback((): void => setMenuOpen(false), []);
   const closeAll = useCallback((): void => {
     setHouseOpen(false);
+    setVassalsOpen(false);
     setWarOpen(false);
     setMenuOpen(false);
     closeMarket();
@@ -244,6 +270,9 @@ export function usePanels({
     houseOpen,
     openHouse,
     closeHouse,
+    vassalsOpen,
+    openVassals,
+    closeVassals,
     warOpen,
     openWar,
     closeWar,

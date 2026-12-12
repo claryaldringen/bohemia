@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BOOK_TABS, bookTabOnOpen, bookTabUsable, type BookTab, type BookTabs } from '@/lib/book';
 
 /**
- * Panel záložky knihy – Upozornění, Kronika, Svět (`useNotices`, …), Rod a vazalové a Válka
+ * Panel záložky knihy – Upozornění, Kronika, Svět (`useNotices`, …), Rod, Vazalové a Válka
  * (`usePanels`); otevření zavře ostatní.
  */
 export interface BookPage {
@@ -29,7 +29,7 @@ export interface BookControl {
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod a vazalové a Válka v jednom panelu.
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod, Vazalové a Válka v jednom panelu.
  * Záložka = otevřený panel; panely se střídají samy (otevření jednoho zavře ostatní), kniha si
  * pamatuje naposledy otevřenou záložku.
  */
@@ -43,7 +43,7 @@ export function useBook({
   tabs: BookTabs;
   /** Nepřečtená upozornění – klik na knihu pak otevře jejich záložku. */
   unread: number;
-  /** Čekající věci rodu – bez nepřečtených upozornění otevře klik na knihu Rod a vazalové. */
+  /** Čekající věci rodu – bez nepřečtených upozornění otevře klik na knihu Vazalové. */
   waiting: number;
 }): BookControl {
   const tab = BOOK_TABS.find((candidate) => panels[candidate].open) ?? null;

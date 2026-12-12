@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookTab, BookTabs } from '@/lib/book';
 import { BookPanel } from '../BookPanel';
 
-// Kniha (web-ui.md – Kniha): záložky Upozornění, Kronika, Svět, Rod a vazalové a Válka jako ikony,
+// Kniha (web-ui.md – Kniha): záložky Upozornění, Kronika, Svět, Rod, Vazalové a Válka jako ikony,
 // slova jen v popiscích; standardní dialog (křížek, Esc, klik mimo).
 
 let host: HTMLDivElement;
@@ -62,7 +62,7 @@ const tabEl = (tab: BookTab): HTMLButtonElement | null =>
   host.querySelector<HTMLButtonElement>(`[data-testid="book-tab-${tab}"]`);
 
 describe('BookPanel', () => {
-  it('pět záložek jako ikony, Upozornění první, vybraná zvýrazněná, obsah pod nimi', () => {
+  it('šest záložek jako ikony, Upozornění první, vybraná zvýrazněná, obsah pod nimi', () => {
     render({ tab: 'world' });
     expect(
       [...host.querySelectorAll('[role="tab"]')].map((el) => el.getAttribute('data-testid')),
@@ -71,6 +71,7 @@ describe('BookPanel', () => {
       'book-tab-chronicle',
       'book-tab-world',
       'book-tab-house',
+      'book-tab-vassals',
       'book-tab-war',
     ]);
     expect(host.querySelector('[data-testid="book-panel"]')).not.toBeNull();
@@ -87,7 +88,11 @@ describe('BookPanel', () => {
     expect(tabEl('house')?.querySelector('img')?.getAttribute('src')).toBe(
       '/icons/house/banner.png',
     );
-    expect(tabEl('house')?.getAttribute('aria-label')).toBe('Rod a vazalové');
+    expect(tabEl('house')?.getAttribute('aria-label')).toBe('Rod');
+    expect(tabEl('vassals')?.querySelector('img')?.getAttribute('src')).toBe(
+      '/icons/house/shield.png',
+    );
+    expect(tabEl('vassals')?.getAttribute('aria-label')).toBe('Vazalové');
     expect(tabEl('war')?.querySelector('img')?.getAttribute('src')).toBe('/icons/house/spears.png');
     expect(tabEl('war')?.getAttribute('aria-label')).toBe('Válka');
     expect(tabEl('world')?.getAttribute('aria-selected')).toBe('true');
@@ -101,7 +106,8 @@ describe('BookPanel', () => {
     expect(tip('world')).toBeNull();
     expect(tip('chronicle')?.textContent).toBe('Kronika [J]');
     expect(tip('notices')?.textContent).toBe('Upozornění [U]');
-    expect(tip('house')?.textContent).toBe('Rod a vazalové');
+    expect(tip('house')?.textContent).toBe('Rod');
+    expect(tip('vassals')?.textContent).toBe('Vazalové');
     // válka zkratku nemá (oštěpy v liště ji neměly)
     expect(tip('war')?.textContent).toBe('Válka');
   });
@@ -115,19 +121,20 @@ describe('BookPanel', () => {
     expect(tabEl('war')?.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('Rod a vazalové: počet vazalů u praporu, pečeť jen když něco čeká', () => {
-    render({ tab: 'house', vassals: 2 });
-    expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
-      'Rod a vazalové',
-    );
-    expect(tabEl('house')?.querySelector('[data-testid="house-vassal-count"]')?.textContent).toBe(
+  it('Vazalové: počet vazalů u štítu, pečeť jen když něco čeká; Rod je nemá', () => {
+    render({ tab: 'vassals', vassals: 2 });
+    expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Vazalové');
+    expect(tabEl('vassals')?.querySelector('[data-testid="house-vassal-count"]')?.textContent).toBe(
       '2',
     );
     expect(host.querySelector('[data-testid="book-tab-waiting"]')).toBeNull();
     render({ tab: 'house', vassals: 2, waiting: 3 });
-    expect(tabEl('house')?.querySelector('[data-testid="book-tab-waiting"]')?.textContent).toBe(
+    expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Rod');
+    expect(tabEl('vassals')?.querySelector('[data-testid="book-tab-waiting"]')?.textContent).toBe(
       '3',
     );
+    expect(tabEl('house')?.querySelector('[data-testid="house-vassal-count"]')).toBeNull();
+    expect(tabEl('house')?.querySelector('[data-testid="book-tab-waiting"]')).toBeNull();
   });
 
   it('klik na záložku ji vybere', () => {
@@ -156,6 +163,7 @@ describe('BookPanel', () => {
     expect(tabEl('world')).toBeNull();
     expect(tabEl('notices')).not.toBeNull();
     expect(tabEl('house')).not.toBeNull();
+    expect(tabEl('vassals')).not.toBeNull();
     expect(tabEl('war')).not.toBeNull();
   });
 

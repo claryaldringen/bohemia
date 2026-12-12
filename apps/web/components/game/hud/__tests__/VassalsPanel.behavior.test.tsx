@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PanelAgreement, PanelTreeNode, PublicHouse, VassalTerms } from '@bohemia/game';
 import type { HouseLinkView, HouseView } from '@/lib/house-view';
 import { emptyBundle, withBundleValue } from '@/lib/terms-view';
-import { HousePanel, inviteLink } from '../HousePanel';
+import { VassalsPanel, inviteLink } from '../VassalsPanel';
 
-// Panel „Rod a vazalové“ (vassalage.md – Co hráč vidí): řady ikon s popisky, pozvánky s kódem,
-// odkazem a křížkem.
+// Záložka Vazalové (vassalage.md – Co hráč vidí, family-tree.md – Záložky knihy): řady ikon
+// s popisky, pozvánky s kódem, odkazem a křížkem; muži rodu, pečeť nástupnictví a Jídlo domény jsou
+// v záložce Rod (`FamilyPanel`).
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -96,10 +97,10 @@ afterEach(() => {
   host.remove();
 });
 
-const render = (over: Partial<Parameters<typeof HousePanel>[0]> = {}): void => {
+const render = (over: Partial<Parameters<typeof VassalsPanel>[0]> = {}): void => {
   act(() =>
     root.render(
-      <HousePanel
+      <VassalsPanel
         view={VIEW}
         error={null}
         origin="http://localhost:3011"
@@ -111,10 +112,21 @@ const render = (over: Partial<Parameters<typeof HousePanel>[0]> = {}): void => {
   );
 };
 
-describe('HousePanel', () => {
-  it('ukáže rod, nezávislého bez pánů, vazaly, hráče se štítem a pozvánky', () => {
-    render();
-    expect(host.querySelectorAll('[data-testid="house-own-man"]')).toHaveLength(2);
+describe('VassalsPanel', () => {
+  it('ukáže nezávislého bez pánů, vazaly, hráče se štítem a pozvánky – muže rodu, pečeť ani jídlo ne', () => {
+    render({
+      view: {
+        ...VIEW,
+        domainFood: {
+          villages: [
+            { villageId: 'v-1', name: 'Libice', growsKg: 5000, needsKg: 4000, balanceKg: 1000 },
+          ],
+          vassals: [],
+          totalKg: 1000,
+        },
+      },
+    });
+    expect(host.querySelector('[data-testid="house-panel"]')).not.toBeNull();
     expect(
       host.querySelector('[data-testid="house-independent"]')?.getAttribute('aria-label'),
     ).toBe('Nezávislý');
@@ -123,38 +135,10 @@ describe('HousePanel', () => {
     expect(host.querySelector('[data-testid="house-invite-slots"]')?.textContent).toBe('2');
     expect(host.querySelector('[data-testid="house-invite-code"]')?.textContent).toBe('BH7K-M2QX');
     expect(host.querySelector('[data-testid="house-invite-played"]')).not.toBeNull();
-  });
-
-  it('jídlo domény: sídla, vazal s popiskem Domluveno a součet; bez dat řada chybí', () => {
-    render();
+    expect(host.querySelector('[data-testid="house-own"]')).toBeNull();
+    expect(host.querySelector('[data-testid="house-own-man"]')).toBeNull();
+    expect(host.querySelector('[data-testid="house-succession-credits"]')).toBeNull();
     expect(host.querySelector('[data-testid="house-food"]')).toBeNull();
-    render({
-      view: {
-        ...VIEW,
-        domainFood: {
-          villages: [
-            { villageId: 'v-1', name: 'Libice', growsKg: 5000, needsKg: 4000, balanceKg: 1000 },
-            { villageId: 'v-2', name: 'Ves', growsKg: 3000, needsKg: 3400.4, balanceKg: -400.4 },
-          ],
-          vassals: [{ houseId: 'h-v', house: link('h-v'), grainKg: 300, cattle: 2 }],
-          totalKg: -150.4,
-        },
-      },
-    });
-    expect(host.querySelectorAll('[data-testid="house-food-village"]')).toHaveLength(2);
-    const bal = host.querySelectorAll('[data-testid="house-food-balance"]');
-    expect(bal[0]?.textContent).toBe('+1000');
-    expect(bal[0]?.getAttribute('data-bad')).toBeNull();
-    expect(bal[1]?.textContent).toBe('-400');
-    expect(bal[1]?.getAttribute('data-bad')).toBe('true');
-    expect(
-      host.querySelector('[data-testid="house-food-agreed"]')?.getAttribute('aria-label'),
-    ).toBe('Domluveno – nemusí přijít');
-    expect(host.querySelector('[data-testid="house-food-vassal-house"]')).not.toBeNull();
-    const total = host.querySelector('[data-testid="house-food-total"]');
-    expect(total?.textContent).toBe('-150');
-    expect(total?.getAttribute('data-bad')).toBe('true');
-    expect(total?.getAttribute('aria-label')).toContain('Doména – chybí');
   });
 
   it('vydání a zrušení volá akce, kopírování dá odkaz s kódem', async () => {

@@ -350,9 +350,12 @@ describe('playerNoticeLine', () => {
     expect(noticeOpener(notice({ kind: 'player-succession' }), { village, panel })).toBeUndefined();
   });
 
-  it('každý druh míří na panel (zatím jen Rod a vazalové)', () => {
-    expect(noticePanel('invite-accepted')).toBe('house');
-    expect(noticePanel('invitee-played')).toBe('house');
+  it('pozvánky, jednání, vazalství a spory míří na záložku Vazalové', () => {
+    expect(noticePanel('invite-accepted')).toBe('vassals');
+    expect(noticePanel('invitee-played')).toBe('vassals');
+    expect(noticePanel('negotiation-offer')).toBe('vassals');
+    expect(noticePanel('vassalage-renounced')).toBe('vassals');
+    expect(noticePanel('complaint-filed')).toBe('vassals');
   });
 });
 

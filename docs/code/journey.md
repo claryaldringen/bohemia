@@ -1288,7 +1288,7 @@ vidí). Znalost ve scéně tažení – Znalost rodu (Tažení ve scéně, Úloh
   nezná.“. Má-li rod víc známých map, každý další klik
   otevře další (`nextKnownCell` v `journey-view.ts` – podle souřadnic dokola); naposled otevřenou
   mapu každého rodu drží hra (`useKnownMap` – panel se při otevření mapy zruší). Seznam map
-  (`?known=villages`) se čte **jen pro otevřený panel s oky** (Rod a vazalové, Vojsko –
+  (`?known=villages`) se čte **jen pro otevřený panel s oky** (Vazalové, Vojsko –
   `useKnownMapList` se při otevření panelu přihlásí, `KnownMapActions.register`): při otevření
   panelu a po návratu ze známé mapy, na známé mapě ani na pozadí ne (dřív každý hráč každých 20 s
   – závěrečná recenze, Important 5). Dva souběžné požadavky se nesčítají (běžící dotaz další

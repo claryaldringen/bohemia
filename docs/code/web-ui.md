@@ -956,24 +956,36 @@ Návrh: [disasters.md – Co hráč vidí](../design/disasters.md). Jádro a č�
   `view.steward.built`; `SelectionPanel` ji ukáže vpravo nahoře vedle Zrušit stavbu.
 - e2e: `village.spec.ts` – „správce vsi – zapnutí a vypnutí přepínačem…“.
 
-## Panel „Rod a vazalové“ (úloha 1.10, `hud/HousePanel.tsx`)
+## Záložky Rod a Vazalové (úloha 1.10, `hud/FamilyPanel.tsx`, `hud/VassalsPanel.tsx`)
 
-- **Soubory** (refaktoring 11. 11. 2026): `HousePanel.tsx` drží stav panelu (vybraný hráč,
-  rozpracovaná nabídka, vybraná dohoda) a skládá části z `hud/house/` – `parts.tsx` (`Icon`,
+Do 12. 12. 2026 jedna záložka „Rod a vazalové“; rozdělení na **Rod**
+a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) – Záložky knihy).
+
+- **Soubory** (refaktoring 11. 11. 2026): `VassalsPanel.tsx` drží stav záložky Vazalové (vybraný
+  hráč, rozpracovaná nabídka, vybraná dohoda) a skládá části z `hud/house/` – `parts.tsx` (`Icon`,
   `Portrait`, `Row`, `Man`, `HouseLink`, `PlayerAction`, `StatusMarks`), `agreements.tsx`
   (`AgreementEntry`, `LevyMark`, `AgreementActions`), `FellowComplaint.tsx` a `invites.tsx`
-  (`InviteRow`, `inviteLink` – reexport z `HousePanel.tsx` kvůli testům).
+  (`InviteRow`, `inviteLink` – reexport z `VassalsPanel.tsx` kvůli testům). `FamilyPanel.tsx` je
+  záložka Rod (bez vlastního stavu).
 - **Kniha** (od 9. 12. 2026; Martin: „Do té knihy přidej i rod a vazaly a upozornění dej na 1.
-  místo“): panel je záložka **Rod a vazalové** knihy (`book-tab-house`, prapor `banner.png`, viz
-  Kniha níž) – vlastní ikona praporu v liště (`house-toggle`) zmizela. Počet vazalů je číslo
-  u praporu záložky (`house-vassal-count`), čekající věci (jednání a spory na tahu hráče, Odvody
-  pánům – `HouseView.waiting`) pečeť s číslem u knihy v liště (`house-waiting`) i u záložky
-  (`book-tab-waiting`). Okno, Esc a zavření dává kniha; záložka se střídá s ostatními záložkami
-  knihy, s panelem války i s nabídkou (`usePanels` – `houseOpen`, `openHouse`, `closeHouse`, předané
-  `useHistoryPanels` jako stránka knihy `house`).
-- **Panel** (`HousePanel`, `data-testid="house-panel"` – obsah knihy, dialog nese název „Rod
-  a vazalové“): řady se značkou s popiskem (pod značkou doprava – vlevo by ho posuvný obsah knihy
-  ořízl) – **Rod** (portréty mužů od 16 let, popisek „Jan, 34 let“), **Páni** (bez pánů praporec
+  místo“): **Rod** (`book-tab-house`, prapor `banner.png`) a **Vazalové** (`book-tab-vassals`,
+  štít `shield.png` jako u řádku Vazalové, jazýček `#4a5a86`), viz Kniha níž – vlastní ikona
+  praporu v liště (`house-toggle`) zmizela. Počet vazalů je číslo u štítu záložky Vazalové
+  (`house-vassal-count`), čekající věci (jednání a spory na tahu hráče, Odvody pánům –
+  `HouseView.waiting`) pečeť s číslem u knihy v liště (`house-waiting`) i u záložky Vazalové
+  (`book-tab-waiting`). Okno, Esc a zavření dává kniha; obě záložky se střídají s ostatními
+  záložkami knihy, se záložkou Válka i s nabídkou (`usePanels` – `houseOpen`, `openHouse`,
+  `closeHouse` a `vassalsOpen`, `openVassals`, `closeVassals`, předané `useHistoryPanels` jako
+  stránky knihy `house` a `vassals`). `openHouse` načte rod (`refreshHouse`), `openVassals` rod
+  a odúmrti (`refreshEscheats` – dialog Odúmrť se ukáže jen nad Vazaly).
+- **Rod** (`FamilyPanel`, `data-testid="family-panel"`, dialog „Rod“): řada **Rod** (`house-own` –
+  portréty mužů od 16 let `house-own-man`, popisek „Jan, 34 let“, klik přepne na jeho ves; vpravo
+  pečeť nástupnictví bez losu s počtem `house-succession-credits`, jen když nějaké je) a **Jídlo
+  domény** (`house-food`, viz Jídlo domény níž). Řadu mužů nahradí rodokmen
+  ([family-tree.md](../design/family-tree.md) – Rod – rodokmen).
+- **Vazalové** (`VassalsPanel`, `data-testid="house-panel"` – obsah knihy, dialog nese název
+  „Vazalové“): řady se značkou s popiskem (pod značkou doprava – vlevo by ho posuvný obsah knihy
+  ořízl) – **Páni** (bez pánů praporec
   s popiskem „Nezávislý“), **Vazalové**, **Hráči** podle vzdálenosti (portrét hlavy rodu, štít
   s počtem mužů; popisek s jménem a vzdáleností), **Pozvánky** (pečeť s volnými místy – klik vydá
   kód; kód po čtveřicích je text, tlačítko kopírovat dá do schránky `…/register?pozvanka=KOD`
@@ -981,17 +993,19 @@ Návrh: [disasters.md – Co hráč vidí](../design/disasters.md). Jádro a č�
   portrét pozvaného a ikona nástupnictví, když se rozehrál). Důvod odmítnutí (limit kódů) je
   v popisku tlačítka a pod ním. Tlačítka Vypovědět, Nabídnout vazalství, Obchod, Blokovat a jednání
   zatím nejsou.
-- **Data:** `useHouse` načte `HouseView` při otevření hry (pečeť u knihy), při otevření záložky,
-  po vydání a zrušení kódu a po každém novém upozornění mezi hráči. Klik na upozornění
-  `invite-accepted` / `invitee-played` (`noticePanel` = `'house'`) otevře knihu na záložce rodu.
+- **Data:** `useHouse` načte `HouseView` při otevření hry (pečeť u knihy), při otevření záložky
+  Rod nebo Vazalové, po vydání a zrušení kódu a po každém novém upozornění mezi hráči. Klik na
+  upozornění pozvánek, jednání, vazalství a sporů (`noticePanel` = `'vassals'`) otevře knihu na
+  záložce Vazalové (`usePlayerNotices` – `openVassals`).
 - **Ikony** `public/icons/house/` (banner, seal, shield, hourglass, cross, succession, copy, hands, handshake, pen, gate – vlastní
   kresba, CC0, zdroj v `public/icons/LICENSES.md`).
-- Testy: `hud/__tests__/HousePanel.behavior.test.tsx`, `lib/__tests__/house-view.test.ts`;
-  e2e `e2e/multiplayer.spec.ts` (A vydá kód → B se zaregistruje s kódem → vazalství a upozornění →
-  C vidí oba v seznamu hráčů). E2e otevírají rod pomocníky `openHousePanel` / `reopenHousePanel`
-  (`e2e/helpers.ts` – kniha na záložce rodu, `reopen` knihu napřed zavře, ať se data načtou znovu).
+- Testy: `hud/__tests__/VassalsPanel.behavior.test.tsx`, `hud/__tests__/FamilyPanel.behavior.test.tsx`,
+  `lib/__tests__/house-view.test.ts`; e2e `e2e/multiplayer.spec.ts` (A vydá kód → B se zaregistruje
+  s kódem → vazalství a upozornění → C vidí oba v seznamu hráčů). E2e otevírají Vazalové pomocníky
+  `openVassalsPanel` / `reopenVassalsPanel` (`e2e/helpers.ts` – kniha na záložce Vazalové, `reopen`
+  knihu napřed zavře, ať se data načtou znovu) a Rod pomocníkem `openFamilyPanel`.
 
-## Jednání v panelu Rod a vazalové (úloha 3.4)
+## Jednání v záložce Vazalové (úloha 3.4)
 
 Návrh: [vassalage.md](../design/vassalage.md) – Co hráč vidí. Rozhodnutí (kdo je na tahu, důvody
 zašednutí) jsou v `packages/game` ([world.md](world.md) – Panel, Jednání); web jen zobrazuje.
@@ -1011,7 +1025,7 @@ TermRowComponent>`** je registr řádků: nový druh podmínky = nová komponent
   úprav (role se v protinávrhu nemění).
 - **`hud/NegotiationCard.tsx`:** druhá strana, řádky, vzkaz; na tahu **Přijmout** (podaná ruka),
   **Odmítnout** (křížek), **Protinávrh** (pero, otevře `TermsForm`), jinak **Stáhnout**.
-- **`HousePanel.tsx`:** klik na hráče v řádku Hráči ukáže lištu **Nabídnout vazalství** (pečeť),
+- **`VassalsPanel.tsx`:** klik na hráče v řádku Hráči ukáže lištu **Nabídnout vazalství** (pečeť),
   **Požádat o přijetí** (sepjaté ruce), **Blokovat** (zavřená brána); zašedlé tlačítko nese důvod u
   kurzoru (`Tooltip denied`, `data-reason`). Řádek **Jednání** (pečeť) s kartami je nad Hráči.
   Chyba akce je řádek `house-error` nahoře v panelu.
@@ -1039,7 +1053,7 @@ Pravidla a use-casy: [world.md](world.md) – Vstup nováčka. Web jen zobrazuje
   s ikonou jazyka, nejvýš 5) **místo** `LineNamePanel`; jméno vojvody přijde po volbě. Panel jména
   při zakládání čeká na načtený stav nováčka (při chybě se nečeká). Důvod odmítnutí ze serveru je
   řádek `newcomer-error`. Po umístění panel zmizí.
-- **Čekání** je v panelu Rod a vazalové (`NewcomerWaiting` z `NewcomerPanel.tsx`, řádek
+- **Čekání** je v záložce Vazalové (`NewcomerWaiting` z `NewcomerPanel.tsx`, řádek
   `house-newcomer`): odpočet do konce týdne, žádosti se stavem ikonou (přesýpací hodiny / křížek),
   „Stáhnout žádosti“ = `startFreeAction`. Vlastní žádosti nováčka se mezi kartami jednání neopakují.
   „Vydat pozvánku“ u odříznutého zašedne s důvodem (`HouseView.inviteReason`, `data-reason`).
@@ -1049,13 +1063,13 @@ Pravidla a use-casy: [world.md](world.md) – Vstup nováčka. Web jen zobrazuje
 - **Jazyk rodu:** `HouseLinkView.language` – malá ikona jazyka (`LanguageIcon`) u každého rodu
   v panelu. **Minimapa** odříznutého (`Minimap isolated`) nese popisek „Odříznutá krajina“
   (`data-isolated`); mapa světa v rozhraní zatím není, krajina vsi se kreslí dál.
-- Testy: `hud/__tests__/NewcomerPanel.behavior.test.tsx`, `HousePanel.behavior.test.tsx` (čekání,
+- Testy: `hud/__tests__/NewcomerPanel.behavior.test.tsx`, `VassalsPanel.behavior.test.tsx` (čekání,
   pozvánka, ikona jazyka), `NegotiationCard.behavior.test.tsx`, `Minimap.test.tsx`; e2e
   `e2e/newcomers.spec.ts` (A se 2 vsemi zápisem do DB; B `de` vybere A, staví v odříznuté krajině,
   A přijme → vazal u mapy A; C „Svobodný“ → hned na mapě). Ostatní e2e umísťují hráče bez
   pozvánky dál zápisem (`e2e/placement.ts`).
 
-## Podmínky vazalství v panelu (úloha 4.2, `hud/TermsForm.tsx`, `hud/HousePanel.tsx`, `lib/terms-view.ts`)
+## Podmínky vazalství v panelu (úloha 4.2, `hud/TermsForm.tsx`, `hud/VassalsPanel.tsx`, `lib/terms-view.ts`)
 
 - `lib/terms-view.ts` (čistý modul): `BUNDLE_SLOTS` (11 políček svazku – obilí, seno, krávy, voli,
   koně, klády, muži, ženy, rodiny, robota; ikona a jednotka), `termChips` / `lineChips` (ikona
@@ -1066,19 +1080,19 @@ Pravidla a use-casy: [world.md](world.md) – Vstup nováčka. Web jen zobrazuje
   „kolik můžu postrádat“ (server action `houseSpare`) se načte při otevření formuláře s dávkou, kterou
   platí hráč (vazal dávku, pán odměnu), a ukáže se **šedým číslem** pod políčkem. Řádky se přidávají
   ikonami `terms-add-*`, odebírají křížkem (přísaha ne).
-- `HousePanel.tsx`: páni a vazalové jako `AgreementEntry` (portrét + ikony podmínek + zlomená pečeť
+- `VassalsPanel.tsx`: páni a vazalové jako `AgreementEntry` (portrét + ikony podmínek + zlomená pečeť
   s počtem neplnění + ikona hladu); strom pod hráčem v pořadí `orderTree`, hloubka ≥ 2 odsazená
   (`house-subvassal`, bez akcí). Klik na pána / přímého vazala → `AgreementActions`: **Nové podmínky**
   (formulář nad podmínkami dohody bez přísahy → `openNegotiation`; do přijetí platí staré) a
   **Vypovědět** (vzkaz + potvrzení druhým tlačítkem `renounce-confirm` → `renounceVassalage`).
 - Testy: `lib/__tests__/terms-view.test.ts`, `hud/__tests__/TermsForm.behavior.test.tsx`,
-  `HousePanel.behavior.test.tsx`; e2e `multiplayer.spec.ts` (podmínky, nové podmínky, vypovězení).
+  `VassalsPanel.behavior.test.tsx`; e2e `multiplayer.spec.ts` (podmínky, nové podmínky, vypovězení).
 
 ## Dialog Odvody (úloha 4.4, `hud/LevyDialog.tsx`, `lib/levies.ts`)
 
 Panel vpravo nahoře (`role="dialog"`, název „Odvody“, `data-testid="levy-dialog"`), jádro v [vassalage.md](vassalage.md) –
 Roční Odvody. Otevírá se z upozornění `levy-pending` (`noticePanel` → `'levy'`, ostatní upozornění z jednání dál `'house'`)
-a pečetí `house-levy-open` v panelu „Rod a vazalové“ (u pána s čekajícím dialogem). `VillageGame` při otevření zavolá server
+a pečetí `house-levy-open` v záložce Vazalové (u pána s čekajícím dialogem). `VillageGame` při otevření zavolá server
 action `levyDialogs()` (rozdělení po vsích se počítá až tehdy, ne s dotazem na ves), odeslání jde přes `answerLevy`.
 
 - **Řádek na pána** (`levy-<dialogId>`): prapor, jméno pána, u dialogu starého víc let přesýpací hodiny. Zboží s domluveným
@@ -1091,7 +1105,7 @@ action `levyDialogs()` (rozdělení po vsích se počítá až tehdy, ne s dotaz
   vozem s dnem příjezdu v popisku; chyba serveru (např. nad mez dopravy) se ukáže v řádku a dialog zůstane otevřený.
 - **Pán:** `PanelAgreement.levyYears` (jádro `housePanel`, port `dialogs`) → u vazala v panelu přesýpací hodiny
   (`house-levy-wait`); `HouseView.waiting` (pečeť u knihy v liště) počítá i vlastní čekající Odvody.
-- Testy: `hud/__tests__/LevyDialog.behavior.test.tsx` (posuvník, součet, Odeslat), `HousePanel.behavior.test.tsx`
+- Testy: `hud/__tests__/LevyDialog.behavior.test.tsx` (posuvník, součet, Odeslat), `VassalsPanel.behavior.test.tsx`
   (hodiny a pečeť), `house-panel.test.ts` (`levyYears`); e2e `e2e/multiplayer.spec.ts` – „Odvody 1. 11.“ (dialog se zapíše
   přímo do `bohemia_test`, vsi se dopřeje `commonLaborYearly`, snímek do `LEVY_SCREENSHOT`).
 
@@ -1125,7 +1139,7 @@ action `levyDialogs()` (rozdělení po vsích se počítá až tehdy, ne s dotaz
   od nejstaršího, `PortraitView.senior` / `.lord` kreslí stolec / praporec na portrétu, popisek
   „Jan, 34 let – Ves“. Klik na portrét → `onSelectVillage` → `switchVillage`. Pečeť s počtem
   (`house-succession-credits`, popisek „Nástupnictví bez losu“) jen při počtu > 0.
-- Testy: `lib/__tests__/house-view.test.ts`, `hud/__tests__/HousePanel.behavior.test.tsx`; e2e
+- Testy: `lib/__tests__/house-view.test.ts`, `hud/__tests__/VassalsPanel.behavior.test.tsx`; e2e
   `village.spec.ts` – „seniorát – v cizí vsi rodu stavební lišta zašedne s důvodem…“.
 
 ## Odchod mladšího syna po pohřbu (úloha 2.5, `hud/RelocationControls.tsx`)
@@ -1271,7 +1285,7 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   `loan.png` (`public/icons/LICENSES.md`), políčka zboží (`GOODS_SLOTS`), výběr vsi, u půjčky splátkový
   kalendář (rok + zboží, přidat / odebrat splátku). V „aid“ režimu formuláře není přidávání ani odebírání řádků; pán přepíná
   odpověď tlačítky **Dát zdarma** / **Půjčit se splátkami** (`terms-aid-gift`, `terms-aid-loan`).
-- `HousePanel.tsx`: u pána tlačítko **Požádat o pomoc** (`agreement-request-aid`, ikona `aid`) otevře formulář s řádkem
+- `VassalsPanel.tsx`: u pána tlačítko **Požádat o pomoc** (`agreement-request-aid`, ikona `aid`) otevře formulář s řádkem
   žádosti; `gameYear` (z `view.dayIndex`) dává výchozí rok první splátky.
 - `lib/house-input.ts`: `parseTermItems` rozumí aid řádkům (`parseSchedule`); `lib/terms-view.ts`: `aidChips`, `AID_ICONS`.
 - `LevyDialog.tsx`: řádek `kind: 'repay'` (ikona půjčky, nabízí všechno zboží – splátka jiným zbožím platí podle hodnoty).
@@ -1281,9 +1295,9 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
 - **Přepínač vsí** (`hud/VillageSwitcher.tsx`): ves cizího držitele, kterou hráč spravuje, má ikonu klíče
   (`village-key.svg`, `data-testid="steward-key"`); položka má `VillageListItem.stewarded`. Přepnutí jede přes
   cookie vybrané vsi stejně jako u vlastních vsí na jiné mapě.
-- **Panel „Rod a vazalové“** (`hud/HousePanel.tsx`): řádek „Správci vsí“ (`house-stewards`) s tlačítkem Odvolat
+- **Záložka Vazalové** (`hud/VassalsPanel.tsx`): řádek „Správci vsí“ (`house-stewards`) s tlačítkem Odvolat
   (`steward-dismiss-<villageId>`) pro držitele; `HouseView.stewardships`.
-- **Jídlo domény** (`hud/DomainFood.tsx`, `DomainFoodRows`; řada `house-food` v `HousePanel` za „Rod“, jen s `HouseView.domainFood`
+- **Jídlo domény** (`hud/DomainFood.tsx`, `DomainFoodRows`; řada `house-food` v záložce Rod (`FamilyPanel`) za řadou mužů, jen s `HouseView.domainFood`
   z `HousePanelData.domainFood`, viz [vassalage.md](vassalage.md) – Jídlo domény v panelu): řádek sídla
   (`house-food-village`: `manor.png` s jménem, `harvest.png` vypěstuje, `food.png` potřebuje, `balance.png` ± rozdíl –
   záporný červeně, `data-bad`), vazal (`house-food-vassal`: portrét rodu, obilí, dobytek, pečeť s popiskem
@@ -1663,7 +1677,7 @@ Cizí mapa ze sledování tažení (oko, mapa tažení a jejich hook) zrušena
 (groups.md, bod 1; Martin 6. 12. 2026) – `use-war-watch.ts` kreslí válku jen na mapě sídla. Zůstává cizí mapa výjezdu a výpravy:
 
 - **Výjezd vojvody** jde za vojvodou stejně – `ForeignJourneyScene` (journey.md – Scéna cizí mapy).
-  **Známá mapa z domova** (journey.md – Známá mapa): oko `KnownMapEye` u rodu v panelu Rod a vazalové
+  **Známá mapa z domova** (journey.md – Známá mapa): oko `KnownMapEye` u rodu v záložce Vazalové
   otevře táž scéna (`ForeignJourneyScene` s `known`, `GET /api/journey?known=x,y`)
   bez jezdců; stav drží `useKnownMap`, e2e `expeditions.spec.ts`.
 
@@ -2284,12 +2298,13 @@ Jádro a akce: `village-masonry.md` – Geometrie a cena kostela, Stavba kostela
   (data pohledu, výběr), `lib/scene/__tests__/church-placer.test.ts` (umisťování), `church-renderer.test.ts`
   (natočení modelu = obrys), `hud/__tests__/ChurchPanel.behavior.test.tsx` (panel rozměrů, panel a potvrzení).
 
-## Kniha – Upozornění, Kronika, Svět, Rod a vazalové a Válka (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
+## Kniha – Upozornění, Kronika, Svět, Rod, Vazalové a Válka (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
 
 Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit do jedné
 knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej na 1. místo“;
 a 12. 12. 2026 chtěl do knihy přesunout i panel války jako další záložku. Podoba knihy, výběr
-záložky, ikona a barva záložky Válka jsou návrhy Clauda.
+záložky, ikona a barva záložky Válka i rozdělení záložky „Rod a vazalové“ na Rod a Vazalové
+([family-tree.md](../design/family-tree.md) – Záložky knihy) jsou návrhy Clauda.
 
 - **Lišta:** jedna ikona knihy `icons/resources/chronicle.png` (`book-toggle`, popisek „Kniha“)
   vlevo od zkřížených oštěpů války; vpravo nahoře číslo nepřečtených upozornění (`notices-unread`),
@@ -2335,12 +2350,13 @@ záložky, ikona a barva záložky Válka jsou návrhy Clauda.
   okraje desek v pořadí `BOOK_TABS`, každý s ikonou oddílu a jménem v popisku (`Tooltip`,
   vybraná záložka popisek nemá a vystupuje víc): Upozornění (`book-tab-notices`, `bell.png`,
   číslo nepřečtených `book-tab-unread`), Kronika (`book-tab-chronicle`, `chronicle.png`), Svět
-  (`book-tab-world`, `world.png`), Rod a vazalové (`book-tab-house`, `house/banner.png`, počet
-  vazalů `house-vassal-count`, pečeť čekajících věcí `book-tab-waiting`) a Válka (`book-tab-war`,
+  (`book-tab-world`, `world.png`), Rod (`book-tab-house`, `house/banner.png`), Vazalové
+  (`book-tab-vassals`, `house/shield.png`, modrá stužka `#4a5a86`, počet vazalů
+  `house-vassal-count`, pečeť čekajících věcí `book-tab-waiting`) a Válka (`book-tab-war`,
   `house/spears.png` jako oštěpy v liště, okrová stužka); popisky „Upozornění [U]“, „Kronika [J]“,
-  „Svět“, „Rod a vazalové“, „Válka“. Obsah záložky jsou panely `NoticesPanel`, `ChroniclePanel`,
-  `WorldPanel`, `HousePanel` a `WarPanel` (testid `notices-panel`, `chronicle-panel`,
-  `world-panel`, `house-panel`, `war-panel`).
+  „Svět“, „Rod“, „Vazalové“, „Válka“. Obsah záložky jsou panely `NoticesPanel`, `ChroniclePanel`,
+  `WorldPanel`, `FamilyPanel`, `VassalsPanel` a `WarPanel` (testid `notices-panel`,
+  `chronicle-panel`, `world-panel`, `family-panel`, `house-panel`, `war-panel`).
 - **Záložka Válka** (`WarPanel`, war.md – Co hráč vidí): dřív samostatné okno vpravo nahoře
   s vlastní hlavičkou, křížkem (`war-close`) a Esc; teď jen obsah – nadpis „Válka“ (`book-title`),
   zavření a Esc obstará kniha. Ovládací prvky a jejich testid uvnitř (`war-row`, `war-none`,
@@ -2349,18 +2365,19 @@ záložky, ikona a barva záložky Válka jsou návrhy Clauda.
   `text-[#e0a090]` má v `.book-flow` rudý inkoust.
 - **Záložky** (`BookTabs`): Kronika jen u živé vsi; Svět u živé vsi hráče, ne u správce cizí vsi
   (`STEWARD_ONLY`), v odříznuté krajině zašedlý s důvodem `WORLD_ISOLATED` v popisku
-  (`bookTabUsable`); Upozornění, Rod a vazalové a Válka vždy (prapor rodu i oštěpy války byly
+  (`bookTabUsable`); Upozornění, Rod, Vazalové a Válka vždy (prapor rodu i oštěpy války byly
   v liště vždy, i před založením vsi). `VillageGame` je skládá a předá `useHistoryPanels`.
 - **Výběr záložky** (`bookTabOnOpen`): klik na knihu otevře Upozornění, jsou-li nepřečtená; jinak
-  Rod a vazalové, čeká-li něco v rodu (pečeť); jinak naposledy otevřenou záložku; nejde-li otevřít
+  Vazalové, čeká-li něco v rodu (pečeť); jinak naposledy otevřenou záložku; nejde-li otevřít
   nebo kniha ještě otevřená nebyla, první otevíratelnou zleva (Upozornění). Klávesy J a U otevřou
   knihu rovnou na své záložce, opakovaný stisk na otevřené záložce knihu zavře
-  (`BookControl.toggleTab`); rod, svět ani válka zkratku nemají (prapor ani oštěpy v liště ji
+  (`BookControl.toggleTab`); rod, vazalové, svět ani válka zkratku nemají (prapor ani oštěpy v liště ji
   neměly). Oštěpy v liště se chovají jako zkratka záložky Válka.
-- **Stav:** záložka = otevřený panel (`useNotices`, `useChronicle`, `useWorldDescription`, rod
-  a válka z `usePanels` – `houseOpen`, `warOpen`), které se dál střídají samy (`closeOthers`,
-  `othersOpen` – otevřený rod i válka jsou v `othersOpen`, otevření jiné záložky je zavře přes
-  `closeAll`; `openHouse` a `openWar` zavřou jedna druhou); `useBook` z nich odvodí
+- **Stav:** záložka = otevřený panel (`useNotices`, `useChronicle`, `useWorldDescription`, rod,
+  vazalové a válka z `usePanels` – `houseOpen`, `vassalsOpen`, `warOpen`), které se dál střídají
+  samy (`closeOthers`, `othersOpen` – otevřený rod, vazalové i válka jsou v `othersOpen`, otevření
+  jiné záložky je zavře přes `closeAll`; `openHouse`, `openVassals` a `openWar` zavřou jedna
+  druhou); `useBook` z nich odvodí
   `tab`, pamatuje si
   naposledy otevřenou záložku a otevírá přes jejich `toggle`. Zavření knihy zavře všechny panely
   bez ohledu na `open` – posluchač Esc v `Dialog` může držet zavření z dřívějšího vykreslení.
