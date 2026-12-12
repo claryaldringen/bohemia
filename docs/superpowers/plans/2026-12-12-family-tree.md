@@ -465,9 +465,9 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
 
 ### Úloha 11: Závěr
 
-- [ ] `docs/design/family-tree.md` – stav „implementováno“ s odkazy na `docs/code`;
+- [x] `docs/design/family-tree.md` – stav „implementováno“ s odkazy na `docs/code`;
       `docs/code/village-people.md`, `vassalage.md`, `world.md`, `web-ui.md` projít;
       `npm run check:docs`.
-- [ ] Hlásit koordinátorovi: migrace `0067_house_lord` čeká na `npm run db:migrate` do `bohemia`
+- [x] Hlásit koordinátorovi: migrace `0067_house_lord` čeká na `npm run db:migrate` do `bohemia`
       a `bohemia_play`; otevřené otázky návrhu 1–3.
-- [ ] Commit `docs: rodokmen a strom vazalů – stav po implementaci`.
+- [x] Commit `docs: rodokmen a strom vazalů – stav po implementaci`.

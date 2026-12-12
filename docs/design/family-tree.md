@@ -4,6 +4,11 @@ Stav: **zadání a rozsah schválil Martin 12. 12. 2026** (citace níž). Co nen
 je návrh Clauda. Plán implementace:
 [2026-12-12-family-tree.md](../superpowers/plans/2026-12-12-family-tree.md).
 
+**Implementováno (12. 12. 2026).** Mapa kódu: strom rodu a historie hlav –
+[village-people.md](../code/village-people.md) – Rodokmen; tabulka historie hlav –
+[world.md](../code/world.md) – Rod; strom vazalů – [vassalage.md](../code/vassalage.md) – Strom
+vazalů; záložky Rod a Vazalové – [web-ui.md](../code/web-ui.md) – Záložky Rod a Vazalové.
+
 Navazuje na [vojvodovu rodinu](lord.md) (Rod vojvody, Manželky), [seniorát](seniorate.md)
 (Nástupnictví hráče – kdo je hráčovým mužem), [příbuzenství](kinship.md) a
 [vazalství](vassalage.md) (Síť dohod; Přehled pána – rodokmen a strom pod sebou).
