@@ -22,7 +22,7 @@ import type { Dialog, DialogRepository } from './dialogs';
 import { holdsVillages, type House, type HouseRepository } from './houses';
 import { sendMessenger, type MessengerDeps } from './messengers';
 import { NO_HOUSE } from './negotiate';
-import { houseName, type NegotiationVillages } from './negotiation-chronicle';
+import { chronicleHouses, houseName, type NegotiationVillages } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { findPlayerVillage, firstPlayerVillage } from './player-villages';
 import { playerDays, type PlayerTimeDeps } from './player-time';
@@ -1018,13 +1018,14 @@ export async function dispatchSummons(
   // u maxima rozhoduje vazal sám, kolik pošle – „míň“ není (groups.md – 12j)
   const short = !a.body.max && sent + relayed < a.body.men;
   const lord = await deps.houses.byId(a.body.lordHouseId);
+  const vassalName = await houseName(deps, a.vassal);
   if (lord?.playerId) {
     await deps.notices.post({
       playerId: lord.playerId,
       kind: 'summons-sent',
       payload: {
         dialogId: a.dialog.id,
-        name: await houseName(deps, a.vassal),
+        name: vassalName,
         men: sent,
         ...(escort.length > 0 ? { escort: escort.length } : {}),
         // do roku 1350 jezdci (groups.md – 12l): „Ctibor poslal 2 jezdce s 5 muži.“
@@ -1036,6 +1037,18 @@ export async function dispatchSummons(
       gameDay: today,
     });
   }
+  // zpráva do kronik pána i vazala (absence.md – Upozornění jen to, na co je potřeba reagovat);
+  // u odpovědi správce (`steward`) i místo upozornění `summons-steward` vazalovi
+  await chronicleHouses(deps, lord ? [lord, a.vassal] : [a.vassal], `summons-sent:${a.dialog.id}`, {
+    day: today,
+    kind: 'summons-sent',
+    vassal: vassalName,
+    men: sent,
+    ...(escort.length > 0 ? { escort: escort.length } : {}),
+    ...(riders ? { riders: true as const } : {}),
+    ...(led !== null ? { lead: true as const } : {}),
+    ...(a.steward ? { steward: true as const } : {}),
+  });
   return { ok: true, sent, arrivesDay, short };
 }
 

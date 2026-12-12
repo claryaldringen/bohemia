@@ -2345,7 +2345,7 @@ war.md – Pohyb (Průchod územím neutrálního rodu), vassalage.md – Svolá
   (ne vlastní rod, ne ve válce, 1–`WAR.passage.maxCells` map, upozornění `passage-announced`,
   kronika obou rodů `passage-announced` „Bořivoj ohlásil průchod.“), `answerPassage(deps, {
 playerId, passageId, trust, message, today })` (jen oslovený rod, jednou; `passage-answered`
-  ohlašujícímu), `passagesToAnswer` (panel války). **Jedna výprava** (Martin 7. 11. 2026 – jedno
+  ohlašujícímu, kronika obou rodů `passage-answered` – „Ctibor nevěří ohlášení průchodu.“), `passagesToAnswer` (panel války). **Jedna výprava** (Martin 7. 11. 2026 – jedno
   tažení; tažení se zrušila, platí pro jednu výpravu rodu – `JourneyState`, jedna běžící na hráče):
   `announcePassage` po zápisu naváže ohlášení na běžící výpravu hráče (`PassageDeps.journeys` –
   `activeOfPlayer`, nejnovější); bez ní čeká a převezme ho první nová výprava rodu –
@@ -2403,7 +2403,9 @@ today })` – jen muži rodu schopní služby z vlastních vsí, podmíněné `a
   pak `sendMen` (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny
   na políčko tam i zpět, kronika `people-away`); `short` (míň, než pán chtěl, i s muži vazalů na
   jeho svolání – `forDialogId`) je jen údaj – neplnění ani kronika nejsou (groups.md, bod 29);
-  `summons-sent` pánovi. **Pošle, nebo vede** (groups.md – 12, 12d, 12e; Úloha B8):
+  `summons-sent` pánovi a kronika pána i vazala `summons-sent` (`vassal`, `men`, `escort`, `riders`,
+  `lead`, `steward` – „Ctibor poslal na svolání 3 muže.“, „Ctibor vedl na svolání 5 mužů.“; ref
+  `summons-sent:<dialog>`; absence.md – zpráva do kroniky). **Pošle, nebo vede** (groups.md – 12, 12d, 12e; Úloha B8):
   `answerSummons(…, mode)` – `SummonsMode` `send` (chybí; jako dosud – hosté pánovy vsi, pán je vezme
   do své výpravy `leadServiceMen`) nebo `lead` – `dispatchSummons` s `SummonsLead` zavolá
   `musterMen` (journey.md – Svolaní muži): muži jdou ve výpravě vazala k dvorci vsi srazu; v těle
@@ -2417,11 +2419,13 @@ today })` – jen muži rodu schopní služby z vlastních vsí, podmíněné `a
 vassalageId, villageId, message, today })` (vazal, vlastní ves – upozornění
   `protection-requested` pánovi), `sendProtection(deps, { playerId, vassalageId, villageId, men,
 today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazala – `sendMen` druhu
-  `protection` do odvolání: doma `away` bez `untilDay`, host do konce světa; `protection-sent`),
+  `protection` do odvolání: doma `away` bez `untilDay`, host do konce světa; `protection-sent`
+  a kronika vazala `protection` `sent` – „Bořivoj poslal 4 muže na ochranu.“),
   `recallProtection(deps, { playerId, vassalageId, villageId, today })` – schránka chráněné vsi
   `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za dny cesty
   tempem výprav, `sendGuardsHome`; noha zpět do registru cest – world.md, Registr cest);
-  `protection-recalled`. Odkaz `protectionRef` = `protection:<dohoda>:<ves>`.
+  `protection-recalled` a kronika vazala `protection` `recalled` („Bořivoj odvolal muže z
+  ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>`.
 - **Hosté z ochrany a ze svolání v boji** – `villageBattle` → `guardGuestsOf`: hosté cílové vsi
   druhu `protection` i `service` (svolání; `CampaignGuard.kind = 'service'`, `guests-leave` se pošle
   zvlášť pro každý druh; muž, který odešel s tažením, má `away.kind = 'campaign'` a nebrání), jejichž osoba (stav domovské vsi ke dni `d − 1` přes `villageAt`, jinak

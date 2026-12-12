@@ -150,19 +150,22 @@ export async function answerPassage(
     return fail(PASSAGE_REASONS.answered);
   }
   const from = await deps.houses.byId(passage.fromHouseId);
+  const name = await houseName(deps, house);
   if (from?.playerId) {
     await deps.notices.post({
       playerId: from.playerId,
       kind: 'passage-answered',
-      payload: {
-        passageId: passage.id,
-        name: await houseName(deps, house),
-        trust: input.trust,
-        message: reply,
-      },
+      payload: { passageId: passage.id, name, trust: input.trust, message: reply },
       gameDay: input.today,
     });
   }
+  // zpráva do kroniky obou rodů (absence.md – Upozornění jen to, na co je potřeba reagovat)
+  await chronicleHouses(deps, from ? [from, house] : [house], `passage-answered:${passage.id}`, {
+    day: input.today,
+    kind: 'passage-answered',
+    name,
+    trust: input.trust,
+  });
   return { ok: true, passage: { ...passage, trust: input.trust, reply, answeredAt: at } };
 }
 

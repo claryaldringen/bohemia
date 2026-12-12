@@ -202,6 +202,12 @@ describe('ohlášený průchod', () => {
       kind: 'passage-answered',
       payload: { trust: false, message: 'Nevěřím.' },
     });
+    // odpověď je zpráva do kroniky obou rodů (absence.md), jednou
+    const chronicle = w.villages.inbox.events.filter(
+      (e) => e.body.kind === 'chronicle' && e.body.event.kind === 'passage-answered',
+    );
+    expect(chronicle).toHaveLength(2);
+    expect(chronicle[0]!.body).toMatchObject({ event: { trust: false } });
   });
 
   it('útok po ohlášení = přepadení a ohlášení přestane platit dřív než výprava skončí', async () => {

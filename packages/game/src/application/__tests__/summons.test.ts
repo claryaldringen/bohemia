@@ -563,6 +563,16 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
       playerId: LORD,
       payload: { men: 2, steward: true },
     });
+    // zpráva do kronik pána i vazala (absence.md – Upozornění jen to, na co je potřeba reagovat)
+    const chronicle = w.villages.inbox.events.filter(
+      (e) => e.body.kind === 'chronicle' && e.body.event.kind === 'summons-sent',
+    );
+    expect(chronicle.map((e) => e.villageId).sort()).toEqual(
+      [w.lordVillage, w.vassalVillage].sort(),
+    );
+    expect(chronicle[0]!.body).toMatchObject({
+      event: { vassal: 'Ctibor', men: 2, riders: true, steward: true },
+    });
   });
 
   it('nemá-li dost mužů doma a zdravých, pošle všechny – neplnění to není (bod 29)', async () => {

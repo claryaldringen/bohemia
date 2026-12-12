@@ -334,6 +334,23 @@ describe('rozsudek', () => {
     // oběma stranám přišlo upozornění na rozsudek
     const given = w.notices.notices.filter((n) => n.kind === 'judgment-given');
     expect(given.map((n) => n.playerId).sort()).toEqual(['player-d', 'player-p']);
+    // a zpráva do kronik obou stran (absence.md – Upozornění jen to, na co je potřeba reagovat)
+    const judgment = {
+      kind: 'chronicle',
+      event: expect.objectContaining({
+        kind: 'judgment',
+        lord: 'Bořivoj',
+        plaintiff: 'Dalibor',
+        defendant: 'Ctibor',
+        verdict: 'compensation',
+      }) as unknown,
+    };
+    expect(w.posts.filter((p) => p.villageId === w.villageP)).toContainEqual(
+      expect.objectContaining({ body: expect.objectContaining(judgment) }),
+    );
+    expect(w.posts.filter((p) => p.villageId === w.villageD)).toContainEqual(
+      expect.objectContaining({ body: expect.objectContaining(judgment) }),
+    );
   });
 
   it('míň i nic: zásilka podle odpovědi, nesplnění zapíše neplnění a kroniku', async () => {

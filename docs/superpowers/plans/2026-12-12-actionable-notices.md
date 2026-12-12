@@ -115,8 +115,10 @@
 - Zápis vždy přes `chronicleHouses` **po** transakci (vzor `blocks.ts`), `ref` z id dialogu, sporu či průchodu.
 - Test: stávající testy use-casů (`judgment.test.ts`, `pledge.test.ts`, `summons.test.ts`, `protection.test.ts`, `passage.test.ts`) – schránka sídelní vsi obsahuje zápis; texty kroniky.
 
-- [ ] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `npm run test`.
-- [ ] **Step 5:** docs (`docs/code/vassalage.md`, `docs/code/war.md`), commit `feat(game): rozsudky, svolání a ochrana v kronice`.
+- [x] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `npm run test`.
+- [x] **Step 5:** docs (`docs/code/vassalage.md`, `docs/code/war.md`), commit `feat(game): rozsudky, svolání a ochrana v kronice`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Komu jde zápis (návrh Clauda): rozsudek žalobci i obžalovanému (pánovi ne – rozhodl sám), `pledge-decided` útočníkovi a napadenému (i když vypoví NPC pán), `passage-answered` **oběma** rodům jako `passage-announced` (plán: jen ohlašovateli), svolání pánovi i vazalovi, ochrana jen vazalovi. `summons-steward` nemá vlastní zápis: `dispatchSummons` píše jeden zápis `summons-sent` i pro odpověď správce (`steward` – „Správce za Ctibora poslal na svolání 2 muže.“); zápis nese i `escort`, `riders` a `lead` jako upozornění. `ref` ochrany: poslání z prvního poslaného muže (každé poslání jiní muži), odvolání z `protectionRef` a dne. Texty kroniky v novém `village-view-chronicle-vassalage.test.ts`. Testy use-casů jsem rozšířil až po implementaci – FAIL kroku 2 nebyl pozorován.
 
 ### Úloha 5: Kronika – nováčci a pozvaní
 

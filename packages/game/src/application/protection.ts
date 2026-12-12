@@ -4,7 +4,7 @@ import { lineCandidates } from '../domain/war';
 import { NEGOTIATION } from '../domain/negotiation';
 import type { HouseRepository } from './houses';
 import { NO_HOUSE } from './negotiate';
-import { houseName } from './negotiation-chronicle';
+import { chronicleHouses, houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { routeStages } from './nearby';
 import { findPlayerVillage } from './player-villages';
@@ -161,12 +161,26 @@ export async function sendProtection(
   }
   const lord = await deps.houses.byId(deal.lordId);
   const vassal = await deps.houses.byId(deal.vassalId);
-  if (vassal?.playerId && lord) {
+  const lordName = lord ? await houseName(deps, lord) : null;
+  if (vassal?.playerId && lordName !== null) {
     await deps.notices.post({
       playerId: vassal.playerId,
       kind: 'protection-sent',
-      payload: { name: await houseName(deps, lord), men: sent, villageId: input.villageId },
+      payload: { name: lordName, men: sent, villageId: input.villageId },
       gameDay: input.today,
+    });
+  }
+  // zpráva do kroniky vazala (absence.md – Upozornění jen to, na co je potřeba reagovat)
+  // `ref` z prvního poslaného muže – každé poslání jiní muži (poslaní jsou pryč)
+  const first = input.men[0];
+  if (vassal && lordName !== null && first) {
+    const ref = `${protectionRef(input.vassalageId, input.villageId)}:sent:${first.villageId}:${first.personId}`;
+    await chronicleHouses(deps, [vassal], ref, {
+      day: input.today,
+      kind: 'protection',
+      step: 'sent',
+      lord: lordName,
+      men: sent,
     });
   }
   return { ok: true, sent, arrivesDay };
@@ -281,12 +295,21 @@ export async function recallProtection(
   if (men === 0) return fail(PROTECTION_REASONS.nobody);
   const lord = await deps.houses.byId(deal.lordId);
   const vassal = await deps.houses.byId(deal.vassalId);
-  if (vassal?.playerId && lord) {
+  const lordName = lord ? await houseName(deps, lord) : null;
+  if (vassal?.playerId && lordName !== null) {
     await deps.notices.post({
       playerId: vassal.playerId,
       kind: 'protection-recalled',
-      payload: { name: await houseName(deps, lord), villageId: input.villageId },
+      payload: { name: lordName, villageId: input.villageId },
       gameDay: input.today,
+    });
+  }
+  if (vassal && lordName !== null) {
+    await chronicleHouses(deps, [vassal], `${refId}:recalled:${input.today}`, {
+      day: input.today,
+      kind: 'protection',
+      step: 'recalled',
+      lord: lordName,
     });
   }
   return { ok: true, men };

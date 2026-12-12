@@ -378,7 +378,8 @@ nenaroste), Svolání správce **před** `lapseSummons`, pak `expireNegotiations
   doručení; starší svolání bez `openedDay` od 1. 1. roku dialogu). Válka musí trvat, vazalství také (jinak nic – propadne `lapseSummons`). Dopočet
   vsí rodu, `serviceMenOf` (muži rodu doma a zdraví, nejzdatnější první), prvních `men` →
   `dispatchSummons` se `steward` (v těle odpovědi `steward: true`, pánovi `summons-sent` se
-  `steward`), vazalovi `summons-steward` (`name` = pán, `men`). NPC svolání zůstávají na
+  `steward`), vazalovi `summons-steward` (`name` = pán, `men`); do kronik obou zápis `summons-sent`
+  se `steward` („Správce za Ctibora poslal na svolání 2 muže.“). NPC svolání zůstávají na
   `stepSummons`. Skončilá dohoda svolání zahodí (`lapse`); cílová ves, která nepřijímá
   (`canReceive` – zanikla, nemá sídlo), = správce nikoho nepošle; neplnění se nezapisuje
   (groups.md, bod 29). `SummonsDialogView.stewardDay` → datum v popisku rohu
@@ -701,7 +702,11 @@ se bude řešit až následně“). Rozsudek nic nevynucuje, nesplnění se jen 
 - **`judgeDispute(deps, { playerId, disputeId, verdict, today })`:** soudí jen pán sporu, oba rody musí být
   stále jeho vazalé, bez vyjádření až po `VASSALAGE.verdictAfterMs` (1 skutečný den, `canJudgeNow`).
   `Verdict`: `compensation` (zboží bez lidí – `checkAidBundle`), `return-people`, `peace`, `dismiss`.
-  Obě strany dostanou `judgment-given` (`asDefendant`).
+  Obě strany dostanou `judgment-given` (`asDefendant`) a do kroniky zápis `judgment` (`lord`,
+  `plaintiff`, `defendant`, `verdict` – „Bořivoj rozsoudil spor Dalibora s Ctiborem: náhrada
+  zbožím.“, „Bořivoj zamítl žalobu Dalibora na Ctibora.“; `chronicleHouses`, ref
+  `judgment-given:<spor>`) – upozornění je zpráva do kroniky (absence.md – Upozornění jen to, na co
+  je potřeba reagovat).
 - **Splnění:** náhrada a vrácení lidí otevřou obžalovanému dialog `judgment` (`openOnce` s klíčem
   `judgment:<spor>`, `refId` = vazalství obžalovaného s pánem, takže s jeho koncem dialog zmizí). Odpověď
   jde stejným `answerLevy` / `answerTrade` jako obchod (celé, míň, nic → `sendShipment` z vsí rodu do
@@ -857,7 +862,9 @@ Pravidla: groups.md – Rozhodnutí 15–19 a Doplnění při Úloze B13; vassal
 - **`answerPledge(deps, { playerId, dialogId, verdict, now, today })`** – jen pán dialogu, jednou
   (podmíněné `dialogs.answer`); `attacker` / `defender` ukončí vazalství přes **`endAgreement`**
   (jádro vytažené z `renounceVassalage`: konec dohody s důvodem `pledge-broken`, upozornění stromu,
-  kroniky, dialogy a správa dohody, háčky), `none` jen zavře otázku; oběma stranám `pledge-decided`.
+  kroniky, dialogy a správa dohody, háčky), `none` jen zavře otázku; oběma stranám `pledge-decided`
+  a do jejich kronik zápis `pledge-decided` (`lord`, `attacker`, `defender`, `verdict` – „Svatoslav
+  vypověděl věrnost rodu Bořivoj.“; `postDecided`, i u NPC pána).
   Skončená dohoda – `Dohoda už neplatí.` Válka mezi vazaly běží dál.
 - **`lapsePledges`** – úloha světa (vedle `lapseSummons` v `succession-credits.ts`): otázka propadne
   s koncem války mezi útočníkem a napadeným.

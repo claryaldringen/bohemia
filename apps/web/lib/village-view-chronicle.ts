@@ -1359,6 +1359,45 @@ function instrumentalOf(name: string): string {
   return `${name}em`;
 }
 
+/** „1 muže“, „3 muže“, „5 mužů“ (4. pád). */
+function menCount(n: number): string {
+  return `${formatInteger(n)} ${n >= 1 && n <= 4 ? 'muže' : 'mužů'}`;
+}
+
+/**
+ * Odpověď vazala na Svolání (groups.md – 12h, 12l): „Ctibor poslal na svolání 3 muže.“, do roku 1350
+ * „2 jezdce s 5 muži“, vede-li je sám „vedl“, za nepřítomného „Správce za Ctibora poslal…“.
+ */
+function summonsSentText(event: Extract<ChronicleEvent, { kind: 'summons-sent' }>): string {
+  const who = event.steward ? `Správce za ${accusativeOf(event.vassal)}` : event.vassal;
+  const escort = event.escort ?? 0;
+  if (event.men + escort === 0) return `${who} na svolání nikoho neposlal.`;
+  const riders = (n: number): string =>
+    `${formatInteger(n)} ${n >= 1 && n <= 4 ? 'jezdce' : 'jezdců'}`;
+  const sent = !event.riders
+    ? menCount(event.men)
+    : event.men === 0
+      ? menCount(escort)
+      : escort === 0
+        ? riders(event.men)
+        : `${riders(event.men)} s ${formatInteger(escort)} ${escort === 1 ? 'mužem' : 'muži'}`;
+  return `${who} ${event.lead && !event.steward ? 'vedl' : 'poslal'} na svolání ${sent}.`;
+}
+
+/** Rozsudek pána ve sporu dvou vazalů (vassalage.md – Mír a spory). */
+const VERDICT_TEXTS: Record<'compensation' | 'return-people' | 'peace', string> = {
+  compensation: 'náhrada zbožím',
+  'return-people': 'vrácení lidí',
+  peace: 'mír',
+};
+
+function judgmentText(event: Extract<ChronicleEvent, { kind: 'judgment' }>): string {
+  if (event.verdict === 'dismiss') {
+    return `${event.lord} zamítl žalobu ${genitiveOf(event.plaintiff)} na ${accusativeOf(event.defendant)}.`;
+  }
+  return `${event.lord} rozsoudil spor ${genitiveOf(event.plaintiff)} s ${instrumentalOf(event.defendant)}: ${VERDICT_TEXTS[event.verdict]}.`;
+}
+
 /** Výrobky řemeslníků ve 2. pádě za množstvím („120 kg keramiky“ – crafts.md, Nákup u sousedů). */
 const PRODUCT_GENITIVES: Record<CraftProduct, string> = {
   toolsKg: 'nástrojů',
@@ -1611,8 +1650,25 @@ export function chronicleText(
       return `${event.payer} poslal tribut rodu ${event.recipient} neúplný.`;
     case 'passage-announced':
       return `${event.name} ohlásil průchod.`;
+    case 'passage-answered':
+      return event.trust
+        ? `${event.name} vzal ohlášení průchodu na vědomí.`
+        : `${event.name} nevěří ohlášení průchodu.`;
     case 'no-show':
       return `${event.name} nepřišel do války.`;
+    case 'summons-sent':
+      return summonsSentText(event);
+    case 'judgment':
+      return judgmentText(event);
+    case 'pledge-decided':
+      if (event.verdict === 'none') {
+        return `${event.lord} útok vazalů ${event.attacker} a ${event.defender} nechal být.`;
+      }
+      return `${event.lord} vypověděl věrnost rodu ${event.verdict === 'attacker' ? event.attacker : event.defender}.`;
+    case 'protection':
+      return event.step === 'sent'
+        ? `${event.lord} poslal ${menCount(event.men ?? 0)} na ochranu.`
+        : `${event.lord} odvolal muže z ochrany.`;
     case 'blocked':
       return `${event.blocker} zablokoval ${accusativeOf(event.blocked)}.`;
     case 'senior':

@@ -165,7 +165,10 @@ export async function pledgeBroken(
   });
 }
 
-/** Upozornění `pledge-decided` útočníkovi a napadenému (hráčům); `ref` dělá opakování bezpečné. */
+/**
+ * Upozornění `pledge-decided` útočníkovi a napadenému (hráčům) a zápis do jejich kronik (absence.md –
+ * Upozornění jen to, na co je potřeba reagovat); `ref` dělá opakování bezpečné.
+ */
 async function postDecided(
   deps: PledgeDeps,
   input: {
@@ -195,6 +198,14 @@ async function postDecided(
       ref: input.ref,
     });
   }
+  await chronicleHouses(deps, [input.attacker, input.defender], input.ref, {
+    day: input.today,
+    kind: 'pledge-decided',
+    lord: lordName,
+    attacker: input.attackerName,
+    defender: input.defenderName,
+    verdict: input.verdict,
+  });
 }
 
 /**

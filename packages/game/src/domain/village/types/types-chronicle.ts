@@ -415,8 +415,55 @@ export type ChronicleEvent = { day: number } & (
   | { kind: 'tribute-short'; payer: string; recipient: string }
   /** Rod `name` ohlásil průchod vojska (war.md – Pohyb); do kronik obou rodů. */
   | { kind: 'passage-announced'; name: string }
+  /**
+   * Rod `name` odpověděl na ohlášení průchodu (war.md – Pohyb): `trust` false = „Nevěřit“; do
+   * kronik obou rodů (absence.md – Upozornění jen to, na co je potřeba reagovat: zpráva do kroniky).
+   */
+  | { kind: 'passage-answered'; name: string; trust: boolean }
   /** Vazal `name` nepřišel na svolání do války (vassalage.md – Svolání); do kronik obou rodů. */
   | { kind: 'no-show'; name: string }
+  /**
+   * Vazal `vassal` odpověděl na Svolání (vassalage.md – Svolání; groups.md – 12h, 12l): poslal
+   * `men` mužů (do roku 1350 jezdců – `riders`, s doprovodem `escort`), vede je sám (`lead`), nebo
+   * za nepřítomného poslal správce (`steward`); do kronik pána i vazala.
+   */
+  | {
+      kind: 'summons-sent';
+      vassal: string;
+      men: number;
+      escort?: number;
+      riders?: true;
+      lead?: true;
+      steward?: true;
+    }
+  /**
+   * Pán `lord` rozsoudil spor žalobce `plaintiff` s obžalovaným `defendant` (vassalage.md – Mír
+   * a spory); do kronik obou stran sporu.
+   */
+  | {
+      kind: 'judgment';
+      lord: string;
+      plaintiff: string;
+      defendant: string;
+      verdict: 'compensation' | 'return-people' | 'peace' | 'dismiss';
+    }
+  /**
+   * Pán `lord` rozhodl o porušeném slibu míru (vassalage.md – Slib míru mezi vazaly): vypověděl
+   * útočníkovi (`attacker`), napadenému (`defender`), nebo útok nechal být (`none`); do kronik obou
+   * vazalů.
+   */
+  | {
+      kind: 'pledge-decided';
+      lord: string;
+      attacker: string;
+      defender: string;
+      verdict: 'attacker' | 'defender' | 'none';
+    }
+  /**
+   * Ochrana vazala (vassalage.md – Ochrana vojskem): pán `lord` poslal `men` mužů na ochranu
+   * (`sent`), nebo je odvolal (`recalled`); do kroniky vazala.
+   */
+  | { kind: 'protection'; step: 'sent' | 'recalled'; lord: string; men?: number }
   /** Rod `blocker` zablokoval rod `blocked` (vassalage.md – Meze); zapisuje se do kronik obou. */
   | { kind: 'blocked'; blocker: string; blocked: string }
   /** Vedlejší manželka odešla z přeplněného dvorce do vlastního domu (lord.md – Manželky). */

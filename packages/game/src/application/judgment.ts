@@ -244,6 +244,15 @@ export async function judgeDispute(
       gameDay: input.today,
     });
   }
+  // zpráva do kroniky obou stran (absence.md – Upozornění jen to, na co je potřeba reagovat)
+  await chronicleHouses(deps, [plaintiff, defendant], `judgment-given:${dispute.id}`, {
+    day: input.today,
+    kind: 'judgment',
+    lord: lordName,
+    plaintiff: await houseName(deps, plaintiff),
+    defendant: await houseName(deps, defendant),
+    verdict: input.verdict.kind,
+  });
   return { ok: true, dispute: { ...dispute, status: 'judged', verdict: input.verdict } };
 }
 

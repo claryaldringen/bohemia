@@ -151,5 +151,14 @@ describe('ochrana pánem', () => {
       'protection-sent',
       'protection-recalled',
     ]);
+    // poslání i odvolání jsou zprávy do kroniky vazala (absence.md), ne upozornění k reakci
+    const chronicle = villages.inbox.events.filter(
+      (e) => e.body.kind === 'chronicle' && e.body.event.kind === 'protection',
+    );
+    expect(chronicle.map((e) => e.villageId)).toEqual([vassalVillage.id, vassalVillage.id]);
+    expect(chronicle.map((e) => e.body)).toMatchObject([
+      { event: { step: 'sent', men: 2 } },
+      { event: { step: 'recalled' } },
+    ]);
   });
 });

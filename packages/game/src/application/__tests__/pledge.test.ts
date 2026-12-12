@@ -177,6 +177,16 @@ describe('slib míru', () => {
       );
       expect(await kinds(s, a.playerId)).toContain('pledge-decided');
       expect(await kinds(s, b.playerId)).toContain('pledge-decided');
+      // rozhodnutí pána je zpráva do kronik útočníka i napadeného (absence.md)
+      const decided = s.villages.inbox.events.filter(
+        (e) => e.body.kind === 'chronicle' && e.body.event.kind === 'pledge-decided',
+      );
+      expect(decided.map((e) => e.villageId).sort()).toEqual(
+        [a.lord!.villageId, b.lord!.villageId].sort(),
+      );
+      expect(decided[0]!.body).toMatchObject({
+        event: { lord: 'Svatoslav', attacker: 'Bořivoj', defender: 'Ctibor', verdict },
+      });
       // válka běží dál
       expect(await s.wars.activeBetween(a.id, b.id)).not.toBeNull();
       // podruhé už nejde
