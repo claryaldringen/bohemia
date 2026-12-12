@@ -139,6 +139,10 @@
 
 ## Otázky pro Martina
 
-Plán počítá s dnešním stavem (možnost a – nic se neprogramuje), dokud Martin neodpoví.
+**Uzavřeno Martinem 12. 12. 2026** – místo jednání: „Vesnici získám, když mi v ní stojí dvorec
+vojvody. […] Vesnici tedy ovládnu tak, že buď vypálím starý dvorec vojvody a postavím nový, nebo
+že zajmu ten původní.“ Rod pod NPC (i nepřítomný hráč) se tedy podrobí silou – zajetím či
+vypálením dvorce; samostatný návrh a plán (dvorec vojvody jako samostatná budova). Možnosti b)
+a c) níž odpadají, tento plán se nemění.
 
 1. **Jak si hráč podrobí rod, který vede NPC?** Ctibor z Lhoty dal Začít znovu, jeho rod teď vede NPC. Bořivoj z Kněžic s Lhotskými válčí, vyplenil Lhotu a chce je za vazaly. Pošle opověď s požadavkem, ale NPC nejedná – požadavek po roce vyprší, Lhotští se nepodrobí nikdy a válka po třech letech bez boje utichne (stejně je to dnes s rodem hráče, který měsíce nehraje). Možnosti: a) nechat tak – rod pod NPC se nepodrobí nikdy; b) NPC přijme požadavek (vazalství, poplatek, tribut, postoupení vsi) od rodu, jehož skupina ho v téže válce porazila v jeho vsi – obránci utekli nebo padli; c) jako b), ale jen vazalství, ostatní požadavky odmítne. **Doporučení: b)** – Martin 2. 11. 2026: „V tom ta hra vlastně spočívá“ a počítačový rod drží feudální řád („Počítačové rody se budou chovat korektně…“, Martin 10. 12. 2026): kdo ho porazí, tomu se podřídí; jinak by se svět plnil rody, které nejde podrobit. Možnost b) i c) by byla samostatná úloha (návrh do `vassalage.md`, pak kód).
