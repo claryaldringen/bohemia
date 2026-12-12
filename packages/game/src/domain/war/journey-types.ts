@@ -1514,6 +1514,12 @@ export type JourneyCommand =
   /** Nárok cizího člověka na stádo bez pasáka (Úloha 14) – zapíše ho jen doručení, z webu nejde. */
   | HerdClaim
   /**
+   * Rod výpravy převzalo NPC (population.md – Rod převezme NPC): výprava přejde na NPC účet
+   * `playerId` a každá skupina venku jde domů (`allHome`). Zapíše ho jen Začít znovu (`restartGame`)
+   * pod jménem hráče výpravy, z webu nejde.
+   */
+  | { kind: 'all-home'; playerId: string }
+  /**
    * Ves `villageId` se vzdala (war.md – Začít znovu během nájezdu): nájezdy výpravy na ni skončí
    * a jejich skupiny jdou domů (`raidYielded`). Zapíše ho jen Začít znovu obránce
    * (`surrenderRaidedVillages`) pod jménem hráče výpravy, z webu nejde.

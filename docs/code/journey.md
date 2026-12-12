@@ -2074,6 +2074,15 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   jejím jménem záměr `raid-yielded` `{ villageId }` (z webu nejde): `raidYielded` pošle skupiny
   nájezdů na tu ves domů (`turnHome` – i s NPC velitelem), nájezd bez vedení příští takt skončí
   ústupem (`withdrawn`) jako po rozkazu Domů; kořist, kterou lidé nesou, jde s nimi.
+- **Výprava rodu, který převzalo NPC** (population.md – Rod převezme NPC; plán
+  2026-12-12-restart-npc, Úloha 3) – záměr `all-home` `{ playerId }` (z webu nejde, zapíše ho jen
+  Začít znovu pod jménem hráče výpravy): `allHome` (`journey-parties.ts`) přepne `s.playerId` na NPC
+  účet a každé skupině ve fázi `out` dá `turnHome` – ať ji vede hráč, zástupce, nebo NPC velitel;
+  nájezd bez vedení příští takt skončí ústupem jako po rozkazu Domů, kořist, dobytek a zajatci jdou
+  se skupinou, výprava doma skončí (`phase: 'done'`). Skupina už na cestě domů beze změny. Záměr platí
+  jen od hráče výpravy (`intent.byPlayer === s.playerId`), druhý týž záměr už výprava nepřijme (patří
+  NPC účtu). `stepJourney` bere hráče výpravy podle taktu (`accepted` s `current.playerId`) – po
+  `all-home` platí v témže dopočtu jen záměry NPC účtu.
 - **Jídlo jen z domů** (plán 2026-12-09-house-plunder – Úloha 4; groups.md, řádky 58–64) – nájezd
   `plunder` dá hostiteli `housesOnly` (`raidHostOf`): `raidLoot` bere ze zásob vsi jen zrno
   zapečetěných jam, které útočník našel (do nosnosti – jako dřív), luštěniny, maso a sýr ne; dobytek

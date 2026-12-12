@@ -83,9 +83,11 @@
 - Test: `domain/war/__tests__/journey-raid.test.ts` (testy `raid-yielded` přepsat na `all-home`), nový případ v testu kroku výpravy (`journey.test.ts` nebo `journey-parties.test.ts`)
 - Docs: `docs/code/journey.md` (Začít znovu `:364`, Ves se vzdala `:2072` → „Výprava rodu, který převzalo NPC“)
 
-- [ ] **Step 1: Testy** – výprava se dvěma skupinami (jedna vede nájezd, druhá stojí na cizí mapě, vůdce jedné je NPC velitel): po `all-home` obě `turnHome`, nájezd skončí ústupem jako po Domů, kořist a zajatci jdou s nimi, `s.playerId` je NPC účet, výprava doma skončí (`phase 'done'`); záměr s cizím `byPlayer` se zahodí; dvakrát týž záměr nic nezdvojí; skupina už na cestě domů beze změny.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test`.
-- [ ] **Step 5:** docs, commit `feat(game): výprava rodu, který převzalo NPC, jde domů`.
+- [x] **Step 1: Testy** – výprava se dvěma skupinami (jedna vede nájezd, druhá stojí na cizí mapě, vůdce jedné je NPC velitel): po `all-home` obě `turnHome`, nájezd skončí ústupem jako po Domů, kořist a zajatci jdou s nimi, `s.playerId` je NPC účet, výprava doma skončí (`phase 'done'`); záměr s cizím `byPlayer` se zahodí; dvakrát týž záměr nic nezdvojí; skupina už na cestě domů beze změny.
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `test`.
+- [x] **Step 5:** docs, commit `feat(game): výprava rodu, který převzalo NPC, jde domů`.
+
+**Hotovo – odchylky:** (12. 12. 2026) `raid-yielded` a `raidYielded` zatím zůstávají (i s testy) – volá je `surrenderRaidedVillages`, které maže až Úloha 4; commit by jinak neprošel typecheckem. `allHome` je v `journey-parties.ts` vedle `turnHome`. Návrh Clauda: `stepJourney` filtroval cizí záměry jednou pro celý dopočet podle hráče na jeho začátku – po `all-home` uprostřed dopočtu by v témže volání prošly záměry starého hráče a záměry NPC účtu by se ztratily; filtr (`accepted`) teď běží po taktech s hráčem výpravy v tom taktu (bez `all-home` beze změny). Test: druhý `all-home` i pozdější rozkaz starého hráče výprava nepřijme. NPC velitel v testu stojí na skupině, která na cizí mapě jen stojí (kontrola: bez záměru zůstane venku). FAIL z Kroku 2 pozorován (`allHome is not a function`).
 
 ### Úloha 4: Začít znovu – rod převezme NPC, vzdání pryč
 

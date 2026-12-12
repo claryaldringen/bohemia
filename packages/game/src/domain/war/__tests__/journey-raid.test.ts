@@ -7,6 +7,7 @@ import type { CampaignAttack, CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { TickOut } from '../tick-context';
 import { isRaidRunning, openRaidAt, raidHostOf, raidYielded } from '../journey-raid';
+import { allHome as allHomeOf, turnHome } from '../journey-parties';
 import type {
   BuildingTarget,
   JourneyCommand,
@@ -669,5 +670,95 @@ describe('Ves se vzdala – Začít znovu obránce (war.md – Začít znovu bě
     const run = stepWhile(s, [yielded(s, 'p2')], () => true, 3);
     expect(run.state.raids).toHaveLength(1);
     expect(isRaidRunning(run.state.raids![0]!)).toBe(true);
+  });
+});
+
+describe('Výprava rodu, který převzalo NPC – záměr all-home (population.md – Rod převezme NPC)', () => {
+  const opened = (s: JourneyState): boolean => s.raids?.[0]?.battle !== undefined;
+  /**
+   * Dvě skupiny: muž 3 vede nájezd na Kněžice (boj trvá – zdraví) a nese 7 kg kořisti z dřívějška,
+   * muži 1 a 2 stojí na mapě Kněžic a vede je NPC velitel.
+   */
+  function twoParties(): JourneyState {
+    const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: T });
+    const start = stepWhile(journey(), [alone], (s) => !opened(s)).state;
+    for (const f of start.raids![0]!.battle!.fighters) f.health = 1000;
+    start.members.find((m) => m.ref.personId === 3)!.lootKg = 7;
+    const standing = start.parties.find((p) => !start.raids![0]!.parties.includes(p.id))!;
+    standing.npcLead = { personId: 1 };
+    return start;
+  }
+  const allHome = (s: JourneyState, byPlayer = 'p1', seq = 9): JourneyIntent => ({
+    tick: s.tick + 1,
+    seq,
+    byPlayer,
+    body: { kind: 'all-home', playerId: 'npc-h1' },
+  });
+
+  it('allHome: obě skupiny jdou domů (i ta s NPC velitelem), výprava patří NPC účtu', () => {
+    const s = twoParties();
+    expect(s.parties).toHaveLength(2);
+    expect(s.parties.every((p) => p.phase === 'out')).toBe(true);
+    allHomeOf(s, 'npc-h1');
+    expect(s.playerId).toBe('npc-h1');
+    expect(s.parties.every((p) => p.phase === 'returning' && p.attack === undefined)).toBe(true);
+    expect(s.raids![0]!.parties).toEqual([]);
+    expect(isRaidRunning(s.raids![0]!)).toBe(false);
+  });
+
+  it('záměr all-home: nájezd skončí ústupem, kořist jde domů a výprava doma skončí', () => {
+    const s = twoParties();
+    const intents = [allHome(s)];
+    const run = stepWhile(s, intents, (x) => (x.raids?.length ?? 0) > 0, 20);
+    expect(run.state.raids).toBeUndefined();
+    expect(run.state.playerId).toBe('npc-h1');
+    expect(run.state.parties.every((p) => p.phase === 'returning')).toBe(true);
+    expect(run.state.members.find((m) => m.ref.personId === 3)!.lootKg).toBe(7);
+    // výsledek do vsi jednou – boj skončil ústupem útočníků
+    expect(bodies(run, 'knezice', 'raid-result')).toHaveLength(1);
+    const home = stepWhile(run.state, intents, () => true);
+    expect(home.state.phase).toBe('done');
+    expect(journeyFinished(home.state)).toBe(true);
+  });
+
+  it('zajatci jdou se skupinou domů', () => {
+    const won = raid([ATTACK]).state;
+    expect(won.parties.some((p) => p.phase === 'out')).toBe(true);
+    const held = won.members.filter((m) => m.captive !== undefined).length;
+    expect(held).toBeGreaterThan(0);
+    const run = stepWhile(won, [allHome(won)], () => true, 1);
+    expect(run.state.parties.every((p) => p.phase === 'returning')).toBe(true);
+    expect(run.state.members.filter((m) => m.captive !== undefined)).toHaveLength(held);
+  });
+
+  it('záměr all-home od cizího hráče se zahodí – nájezd běží dál, výprava patří hráči', () => {
+    const s = twoParties();
+    const run = stepWhile(s, [allHome(s, 'p2')], () => true, 3);
+    expect(run.state.playerId).toBe('p1');
+    expect(run.state.raids).toHaveLength(1);
+    expect(isRaidRunning(run.state.raids![0]!)).toBe(true);
+    expect(run.state.parties.every((p) => p.phase === 'out')).toBe(true);
+  });
+
+  it('dvakrát týž záměr nic nezdvojí – druhý už výprava nepřijme', () => {
+    const s = twoParties();
+    const once = stepJourney(s, s.tick + 1, [allHome(s)], raidWorld);
+    const twice = stepJourney(s, s.tick + 1, [allHome(s), allHome(s, 'p1', 10)], raidWorld);
+    expect(twice.state).toEqual(once.state);
+    // záměr hráče po předání výpravy už neplatí – rozkazy dává NPC účet
+    const later = command(s.tick + 2, 11, { kind: 'attack', target: T });
+    const after = stepJourney(s, s.tick + 2, [allHome(s), later], raidWorld);
+    expect(after.state.parties.every((p) => p.phase === 'returning')).toBe(true);
+  });
+
+  it('skupina už na cestě domů zůstane beze změny', () => {
+    const s = twoParties();
+    const standing = s.parties.find((p) => p.npcLead !== undefined)!;
+    turnHome(s, standing);
+    const before = structuredClone(standing);
+    const groups = structuredClone(s.groups.filter((g) => g.party === standing.id));
+    allHomeOf(s, 'npc-h1');
+    expect(s.parties.find((p) => p.id === standing.id)).toEqual(before);
+    expect(s.groups.filter((g) => g.party === standing.id)).toEqual(groups);
   });
 });

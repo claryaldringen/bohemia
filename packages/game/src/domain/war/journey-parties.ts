@@ -1582,6 +1582,17 @@ export function turnHome(s: JourneyState, party: JourneyParty): void {
 }
 
 /**
+ * Rod výpravy převzalo NPC (population.md – Rod převezme NPC; záměr `all-home`): výprava přejde na
+ * NPC účet `playerId` a každá skupina venku jde domů (`turnHome` – ať ji vede hráč, zástupce, nebo
+ * NPC velitel). Nájezd, který skupina vedla, pak nikdo nevede a v příštím taktu skončí ústupem jako
+ * po rozkazu Domů; kořist, dobytek a zajatci jdou se skupinou. Skupina už na cestě domů beze změny.
+ */
+export function allHome(s: JourneyState, playerId: string): void {
+  s.playerId = playerId;
+  for (const p of s.parties) if (p.phase === 'out') turnHome(s, p);
+}
+
+/**
  * Hloučky skupiny `party`, pro které platí `same`, splynou do prvního z nich (pořadí `groups`):
  * jeho lidé přejdou, druhý hlouček zmizí.
  */

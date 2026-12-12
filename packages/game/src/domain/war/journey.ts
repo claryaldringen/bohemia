@@ -77,6 +77,7 @@ import { groupAtHome, groupHome, homeVillageIds, isCaptive, memberHomeId } from 
 import { quiversHome } from './journey-quiver';
 import { finishHorseWork, loseHorses } from './journey-horses';
 import {
+  allHome,
   applyCommand,
   mergeGroups,
   musterParty,
@@ -223,7 +224,8 @@ export function journeyFinished(state: JourneyState | LegacyJourneyState): boole
 
 /**
  * Dopočte výpravu ze `state` do taktu `toTick` (včetně). Starší bod převede `upgradeJourney`.
- * Záměry s taktem nejvýš `state.tick` (v minulosti) a cizí záměry se zahodí – kromě rozkazu
+ * Záměry s taktem nejvýš `state.tick` (v minulosti) a cizí záměry (podle hráče výpravy v jejich
+ * taktu – záměr `all-home` ho změní) se zahodí – kromě rozkazu
  * hráče jeho lidem v boji výpravy (`defend` – Úloha B6; platí jen jeho lidem, `defendPeople`);
  * ostatní platí přesně ve svém taktu v pořadí `seq` (`commandOf`, `applyCommand`). Chybí-li mapa nebo ves (`waiting`),
  * výsledek je stav na konci posledního celého taktu. Vstupní stav ani záměry nemění.
@@ -236,7 +238,7 @@ export function stepJourney(
 ): JourneyStep {
   const start = upgradeJourney(state);
   const pending = intents
-    .filter((i) => i.tick > start.tick && i.tick <= toTick && accepted(i, start.playerId))
+    .filter((i) => i.tick > start.tick && i.tick <= toTick)
     .sort((a, b) => a.tick - b.tick || a.seq - b.seq);
   const ctx = tickContext(world);
   const villageEvents: NewVillageEvent[] = [];
@@ -273,7 +275,10 @@ export function stepJourney(
     const out: TickOut = { events: [], notices: [], knowledge: [] };
     try {
       const before = current;
-      current = journeyTick(current, tick, pending.slice(next, end), ctx, out);
+      // hráč výpravy podle taktu – po záměru `all-home` platí jen záměry NPC účtu
+      const owner = current.playerId;
+      const now = pending.slice(next, end).filter((i) => accepted(i, owner));
+      current = journeyTick(current, tick, now, ctx, out);
       // výprava skončila – posli domů, uprchlíci dojdou (jako `finish` tažení – Úloha B5); posel
       // a svolaní muži, na jejichž záměr už nedojde, jsou doma hned
       if (journeyFinished(current) && !journeyFinished(before)) {
@@ -405,6 +410,12 @@ function journeyTick(
     // obrat platí, ať skupinu vede hráč, nebo NPC velitel
     if (command.kind === 'raid-yielded') {
       if (intent.byPlayer === s.playerId) raidYielded(s, command.villageId);
+      continue;
+    }
+    // rod převzalo NPC (Začít znovu) – jen ze Začít znovu pod jménem hráče výpravy, z webu nejde;
+    // obrat platí, ať skupinu vede hráč, nebo NPC velitel
+    if (command.kind === 'all-home') {
+      if (intent.byPlayer === s.playerId) allHome(s, command.playerId);
       continue;
     }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)
