@@ -1194,7 +1194,8 @@ se neodtrhne nikdy (boj bez války).
   hlavy do začátku vlády dnešní hlavy a její otevřený řádek (od `successionDay`, jinak jejího
   záznamu vojvody – i uzavřeného, když hlava právě zemřela a nástupnictví ji teprve uzavře –,
   jinak od založení vsi); vojvoda, který se z mateřské vsi jen přestěhoval (osadník se stejným id
-  pod `firstId`), má jeden řádek s osobou v mateřské vsi; stejný den začátku se nezdvojí.
+  pod `firstId`), má jeden řádek s osobou v mateřské vsi; vláda kratší než den zůstane, tatáž osoba
+  se stejným dnem začátku se nezdvojí (platí pozdější řádek).
 - **Rodokmen rodu hráče** (plán 2026-12-12-family-tree – Úloha 5; `application/family-tree.ts`):
   `ensureLordHistory(deps, house, loaded?)` – historie hlav rodu (`HouseRepository.lordHistory`);
   rod bez ní ji dostane převodem `lordHistoryFromStates` z vsi hlavy (`house.lord`) a mateřské vsi

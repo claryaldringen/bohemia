@@ -77,5 +77,10 @@ export const houseLord = pgTable(
     lordVillageId: uuid('lord_village_id').notNull(),
     lordPersonId: integer('lord_person_id').notNull(),
   },
-  (table) => [primaryKey({ columns: [table.houseId, table.fromDay] })],
+  // osoba v klíči: vláda kratší než den (otec i syn zemřeli týž den) má stejný den začátku jako další
+  (table) => [
+    primaryKey({
+      columns: [table.houseId, table.fromDay, table.lordVillageId, table.lordPersonId],
+    }),
+  ],
 );

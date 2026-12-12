@@ -1,5 +1,5 @@
 {
-  "id": "953a4cef-f5b8-4eb5-80b2-c0a1f590ad6a",
+  "id": "436623d7-020b-4482-a089-e7fe60d49382",
   "prevId": "0f71f1c0-a7c9-4332-aa21-d557749876d5",
   "version": "7",
   "dialect": "postgresql",
@@ -1169,9 +1169,9 @@
         }
       },
       "compositePrimaryKeys": {
-        "house_lord_house_id_from_day_pk": {
-          "name": "house_lord_house_id_from_day_pk",
-          "columns": ["house_id", "from_day"]
+        "house_lord_house_id_from_day_lord_village_id_lord_person_id_pk": {
+          "name": "house_lord_house_id_from_day_lord_village_id_lord_person_id_pk",
+          "columns": ["house_id", "from_day", "lord_village_id", "lord_person_id"]
         }
       },
       "uniqueConstraints": {},

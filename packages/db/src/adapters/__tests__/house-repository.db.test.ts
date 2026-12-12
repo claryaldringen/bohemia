@@ -88,12 +88,14 @@ describe('HouseRepository (Drizzle)', () => {
     const results = await Promise.all([
       houses.commitSuccession(house.id, {
         deathDay: 500,
+        dead: { villageId: village, personId: 0 },
         lord: { villageId: village, personId: 1 },
         pendingDeparture: { villageId: village, sonId: 1, deathDay: 500, deadlineDay: 530 },
         deadName: null,
       }),
       houses.commitSuccession(house.id, {
         deathDay: 500,
+        dead: { villageId: village, personId: 0 },
         lord: { villageId: village, personId: 2 },
         pendingDeparture: null,
         deadName: null,
@@ -105,6 +107,7 @@ describe('HouseRepository (Drizzle)', () => {
     expect(stored?.lord?.villageId).toBe(village);
     // stejný nebo dřívější den už neprojde, pozdější ano
     const again = {
+      dead: { villageId: village, personId: 0 },
       lord: { villageId: village, personId: 3 },
       pendingDeparture: null,
       deadName: null,
@@ -122,6 +125,7 @@ describe('HouseRepository (Drizzle)', () => {
     const village = '44444444-4444-4444-8444-444444444444';
     await houses.commitSuccession(house.id, {
       deathDay: 500,
+      dead: { villageId: village, personId: 0 },
       lord: { villageId: village, personId: 1 },
       pendingDeparture: { villageId: village, sonId: 1, deathDay: 500, deadlineDay: 530 },
       deadName: null,
@@ -202,6 +206,7 @@ describe('HouseRepository (Drizzle)', () => {
       expect(
         await houses.commitSuccession(house.id, {
           deathDay: 600,
+          dead: { villageId: village, personId: 0 },
           lord: lord(5),
           pendingDeparture: null,
           deadName: 'Vratislav',
@@ -221,12 +226,14 @@ describe('HouseRepository (Drizzle)', () => {
       ]);
       await houses.commitSuccession(house.id, {
         deathDay: 200,
+        dead: { villageId: village, personId: 0 },
         lord: lord(2),
         pendingDeparture: null,
         deadName: 'Jiný',
       });
       await houses.commitSuccession(house.id, {
         deathDay: 300,
+        dead: { villageId: village, personId: 0 },
         lord: lord(3),
         pendingDeparture: null,
         deadName: null,
@@ -247,6 +254,7 @@ describe('HouseRepository (Drizzle)', () => {
         [1, 2].map((personId) =>
           houses.commitSuccession(house.id, {
             deathDay: 500,
+            dead: { villageId: village, personId: 0 },
             lord: lord(personId),
             pendingDeparture: null,
             deadName: `Muž ${personId}`,
@@ -265,12 +273,41 @@ describe('HouseRepository (Drizzle)', () => {
       expect(
         await houses.commitSuccession(house.id, {
           deathDay: 400,
+          dead: { villageId: village, personId: 0 },
           lord: lord(3),
           pendingDeparture: null,
           deadName: 'Starší',
         }),
       ).toBe(false);
       expect(await houses.lordHistory(house.id)).toEqual(history);
+    });
+
+    it('hlava, která nastoupí a zemře týž den, v historii zůstane (vláda 0 dní)', async () => {
+      const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
+      await houses.setLord(house.id, lord(1));
+      await houses.fillLordHistory(house.id, [
+        { fromDay: 100, toDay: null, name: null, lord: lord(1) },
+      ]);
+      const death = (dead: number, next: number, deadName: string | null): Promise<boolean> =>
+        houses.commitSuccession(house.id, {
+          deathDay: 200,
+          dead: lord(dead),
+          lord: lord(next),
+          pendingDeparture: null,
+          deadName,
+        });
+      // otec a syn padnou v boji týž den – nastoupí syn, po něm vnuk
+      expect(await death(1, 2, 'Otec')).toBe(true);
+      expect(await death(2, 3, 'Syn')).toBe(true);
+      // opakované volání pro tutéž smrt nic nezapíše
+      expect(await death(2, 4, 'Syn')).toBe(false);
+      expect(await death(1, 4, 'Otec')).toBe(false);
+      expect((await houses.byId(house.id))?.lord).toEqual(lord(3));
+      expect(await houses.lordHistory(house.id)).toEqual([
+        { fromDay: 100, toDay: 200, name: 'Otec', lord: lord(1) },
+        { fromDay: 200, toDay: 200, name: 'Syn', lord: lord(2) },
+        { fromDay: 200, toDay: null, name: null, lord: lord(3) },
+      ]);
     });
 
     it('setLord historii nemění; konec rodu ji ponechá, smazání rodu ji smaže', async () => {

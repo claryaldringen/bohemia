@@ -8,6 +8,11 @@ import type {
 } from '../houses';
 
 /** Repozitář rodů v paměti – `create` a `end` se chovají atomicky jako databáze (unikátní index). */
+/** Tatáž osoba (ves a číslo). */
+function sameRef(a: PersonRef, b: PersonRef): boolean {
+  return a.villageId === b.villageId && a.personId === b.personId;
+}
+
 export class InMemoryHouses implements HouseRepository {
   readonly houses: House[] = [];
   /** Historie hlav podle id rodu (od nejstarší vlády). */
@@ -105,6 +110,7 @@ export class InMemoryHouses implements HouseRepository {
     houseId: string,
     input: {
       deathDay: number;
+      dead: PersonRef;
       lord: PersonRef;
       pendingDeparture: PendingDeparture | null;
       deadName: string | null;
@@ -112,7 +118,14 @@ export class InMemoryHouses implements HouseRepository {
   ): Promise<boolean> {
     await Promise.resolve();
     const house = this.houses.find((h) => h.id === houseId);
-    if (!house || (house.successionDay !== null && house.successionDay >= input.deathDay)) {
+    const sameDay =
+      house?.successionDay === input.deathDay &&
+      house.lord?.villageId === input.dead.villageId &&
+      house.lord.personId === input.dead.personId;
+    if (
+      !house ||
+      (house.successionDay !== null && house.successionDay >= input.deathDay && !sameDay)
+    ) {
       return false;
     }
     house.successionDay = input.deathDay;
@@ -124,7 +137,7 @@ export class InMemoryHouses implements HouseRepository {
       record.toDay = input.deathDay;
       record.name ??= input.deadName;
     }
-    if (!history.some((r) => r.fromDay === input.deathDay)) {
+    if (!history.some((r) => r.fromDay === input.deathDay && sameRef(r.lord, input.lord))) {
       history.push({ fromDay: input.deathDay, toDay: null, name: null, lord: { ...input.lord } });
     }
     this.lords.set(houseId, history);
@@ -133,18 +146,25 @@ export class InMemoryHouses implements HouseRepository {
 
   async lordHistory(houseId: string): Promise<HouseLordRecord[]> {
     const history = this.lords.get(houseId) ?? [];
+    // jako adaptér: od dne začátku, uzavřené před otevřenou, pak dne konce
     return history
       .map((r) => ({ ...r, lord: { ...r.lord } }))
-      .sort((a, b) => a.fromDay - b.fromDay);
+      .sort(
+        (a, b) =>
+          a.fromDay - b.fromDay ||
+          Number(a.toDay === null) - Number(b.toDay === null) ||
+          (a.toDay ?? 0) - (b.toDay ?? 0),
+      );
   }
 
   async fillLordHistory(houseId: string, records: readonly HouseLordRecord[]): Promise<boolean> {
     await Promise.resolve();
     if ((this.lords.get(houseId)?.length ?? 0) > 0 || records.length === 0) return false;
-    // jako primární klíč (rod, den začátku): ze stejného dne začátku platí první záznam
+    // jako primární klíč (rod, den začátku, osoba): ze stejného dne a osoby platí první záznam
     const unique: HouseLordRecord[] = [];
     for (const r of records) {
-      if (!unique.some((u) => u.fromDay === r.fromDay)) unique.push({ ...r, lord: { ...r.lord } });
+      if (!unique.some((u) => u.fromDay === r.fromDay && sameRef(u.lord, r.lord)))
+        unique.push({ ...r, lord: { ...r.lord } });
     }
     this.lords.set(houseId, unique);
     return true;

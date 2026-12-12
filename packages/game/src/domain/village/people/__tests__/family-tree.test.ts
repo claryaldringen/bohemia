@@ -413,7 +413,7 @@ describe('lordHistoryFromStates – historie hlav rodu ze vsí', () => {
     ]);
   });
 
-  it('žádný duplicitní fromDay – dnešní hlava zůstane', () => {
+  it('vláda 0 dní zůstane; stejná osoba se stejným dnem začátku se nezdvojí', () => {
     const v = lordsVillage('V', 100, [
       { id: 1, name: 'Zakladatel', fromDay: 100, toDay: 100 },
       { id: 9, fromDay: 100 },
@@ -424,6 +424,19 @@ describe('lordHistoryFromStates – historie hlav rodu ze vsí', () => {
       head: 9,
       successionDay: null,
     });
-    expect(rows).toEqual([{ fromDay: 100, toDay: null, name: null, lord: ref('V', 9) }]);
+    expect(rows).toEqual([
+      { fromDay: 100, toDay: 100, name: null, lord: ref('M', 3) },
+      { fromDay: 100, toDay: 100, name: 'Zakladatel', lord: ref('V', 1) },
+      { fromDay: 100, toDay: null, name: null, lord: ref('V', 9) },
+    ]);
+    // hlava zemřela v den nástupu, nástupnictví ještě neproběhlo – jediný (otevřený) řádek
+    expect(
+      lordHistoryFromStates({
+        headVillage: lordsVillage('V', 100, [{ id: 9, fromDay: 100, toDay: 100 }]),
+        motherVillage: null,
+        head: 9,
+        successionDay: null,
+      }),
+    ).toEqual([{ fromDay: 100, toDay: null, name: null, lord: ref('V', 9) }]);
   });
 });

@@ -534,8 +534,10 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   nechá vsi a vazaly pánovi jako odúmrť: `vassalage.md` – „Vymření rodu a odúmrť“.
 - **Historie hlav rodu** (family-tree.md – Historie hlav rodu, kmen rodokmenu): tabulka
   `house_lord` (`houseLord` v `schema/house.ts`, migrace `0067_house_lord`) – řádek na vládu,
-  primární klíč `(house_id, from_day)`, `to_day` null = vládne dnes, `name` jméno zemřelé hlavy
-  (null – bez jména, nebo dnešní hlava – jméno živě ze stavu vsi), `lord_village_id` +
+  primární klíč `(house_id, from_day, lord_village_id, lord_person_id)` (osoba v klíči – vláda
+  kratší než den, kdy otec i syn zemřeli týž den, má `from_day = to_day` a stejný den začátku jako
+  další), `to_day` null = vládne dnes, `name` jméno zemřelé hlavy (null – bez jména, nebo dnešní
+  hlava – jméno živě ze stavu vsi), `lord_village_id` +
   `lord_person_id` = kdo vládl (ves a číslo osoby v den nástupu, bez cizího klíče – ves může
   zaniknout; stěhování ho nemění, totožnost napříč vsemi dá rodokmen); smazání rodu řádky smaže
   (`on delete cascade`), konec rodu (`end`) je ponechá. Port `HouseRepository`: `lordHistory`
@@ -543,8 +545,10 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   jediný `INSERT … SELECT … WHERE NOT EXISTS … ON CONFLICT DO NOTHING`, true jen když vložil)
   a `commitSuccession` s `deadName`: v jedné transakci s podmíněným zápisem nástupnictví uzavře
   otevřený řádek (`to_day` = den smrti, `name = COALESCE(name, deadName)`) a vloží nový od dne
-  smrti s osobou nové hlavy (`lord`) – souběžné volání, které nástupnictví nezapíše, historii nemění. `setLord` (stěhování
-  téže osoby) historii nečte ani nepíše. V testech `InMemoryHouses.lords`. Převod a čtení:
+  smrti s osobou nové hlavy (`lord`); `dead` = zemřelá hlava – stejný den smrti projde, jen když je
+  hlavou rodu stále ona (otec i syn zemřeli týž den). `lordHistory` řadí `from_day`, pak uzavřené
+  před otevřenou (`to_day NULLS LAST`). Souběžné volání, které nástupnictví nezapíše, historii
+  nemění. `setLord` (stěhování téže osoby) historii nečte ani nepíše. V testech `InMemoryHouses.lords`. Převod a čtení:
   `ensureLordHistory` – `village-people.md` – „Rodokmen (family-tree.md)“.
 - **Rod pod NPC** (population.md – Rod převezme NPC; plán 2026-12-12-restart-npc – Úloha 1): rod,
   který hráč opustil, drží dál vsi pod **NPC účtem** – řádek `user` bez řádku `account` (přihlásit

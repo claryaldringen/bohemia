@@ -37,12 +37,14 @@ describe('InMemoryHouses – historie hlav rodu', () => {
     ]);
     await houses.commitSuccession(house.id, {
       deathDay: 200,
+      dead: lord(0),
       lord: lord(2),
       pendingDeparture: null,
       deadName: 'Jiný',
     });
     await houses.commitSuccession(house.id, {
       deathDay: 300,
+      dead: lord(0),
       lord: lord(3),
       pendingDeparture: null,
       deadName: 'Vratislav',
@@ -51,6 +53,35 @@ describe('InMemoryHouses – historie hlav rodu', () => {
       { fromDay: 100, toDay: 200, name: 'Bořivoj', lord: lord(1) },
       { fromDay: 200, toDay: 300, name: 'Vratislav', lord: lord(2) },
       { fromDay: 300, toDay: null, name: null, lord: lord(3) },
+    ]);
+  });
+
+  it('hlava, která nastoupí a zemře týž den, v historii zůstane (vláda 0 dní)', async () => {
+    const houses = new InMemoryHouses();
+    const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
+    await houses.setLord(house.id, lord(1));
+    await houses.fillLordHistory(house.id, [
+      { fromDay: 100, toDay: null, name: null, lord: lord(1) },
+    ]);
+    const death = (dead: number, next: number, deadName: string | null): Promise<boolean> =>
+      houses.commitSuccession(house.id, {
+        deathDay: 200,
+        dead: lord(dead),
+        lord: lord(next),
+        pendingDeparture: null,
+        deadName,
+      });
+    // otec a syn padnou v boji týž den – nastoupí syn, po něm vnuk
+    expect(await death(1, 2, 'Otec')).toBe(true);
+    expect(await death(2, 3, 'Syn')).toBe(true);
+    // opakované volání pro tutéž smrt nic nezapíše
+    expect(await death(2, 4, 'Syn')).toBe(false);
+    expect(await death(1, 4, 'Otec')).toBe(false);
+    expect((await houses.byId(house.id))?.lord).toEqual(lord(3));
+    expect(await houses.lordHistory(house.id)).toEqual([
+      { fromDay: 100, toDay: 200, name: 'Otec', lord: lord(1) },
+      { fromDay: 200, toDay: 200, name: 'Syn', lord: lord(2) },
+      { fromDay: 200, toDay: null, name: null, lord: lord(3) },
     ]);
   });
 
@@ -64,6 +95,7 @@ describe('InMemoryHouses – historie hlav rodu', () => {
       [1, 2].map((personId) =>
         houses.commitSuccession(house.id, {
           deathDay: 500,
+          dead: lord(0),
           lord: lord(personId),
           pendingDeparture: null,
           deadName: null,
@@ -79,6 +111,7 @@ describe('InMemoryHouses – historie hlav rodu', () => {
     expect(
       await houses.commitSuccession(house.id, {
         deathDay: 400,
+        dead: lord(0),
         lord: lord(3),
         pendingDeparture: null,
         deadName: 'Starší',

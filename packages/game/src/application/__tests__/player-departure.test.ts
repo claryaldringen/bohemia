@@ -155,6 +155,7 @@ async function afterFuneral(opts: { named?: boolean } = {}) {
   });
   await houses.commitSuccession(house.id, {
     deathDay: TODAY,
+    dead: { villageId: base.villageId, personId: 0 },
     lord: { villageId: base.villageId, personId: base.sonId },
     pendingDeparture: {
       villageId: base.villageId,

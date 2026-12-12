@@ -115,7 +115,16 @@ export function createHouseRepository(db: Database): HouseRepository {
           .where(
             and(
               eq(house.id, houseId),
-              or(isNull(house.successionDay), lt(house.successionDay, input.deathDay)),
+              or(
+                isNull(house.successionDay),
+                lt(house.successionDay, input.deathDay),
+                // otec i syn zemřeli týž den – rozhoduje se o nástupci syna, dokud je hlavou
+                and(
+                  eq(house.successionDay, input.deathDay),
+                  eq(house.lordVillageId, input.dead.villageId),
+                  eq(house.lordPersonId, input.dead.personId),
+                ),
+              ),
             ),
           )
           .returning({ id: house.id });
@@ -144,7 +153,8 @@ export function createHouseRepository(db: Database): HouseRepository {
         .select()
         .from(houseLord)
         .where(eq(houseLord.houseId, houseId))
-        .orderBy(asc(houseLord.fromDay));
+        // vláda kratší než den (začátek = konec) před tou, která týž den začala a trvá
+        .orderBy(asc(houseLord.fromDay), sql`${houseLord.toDay} ASC NULLS LAST`);
       return rows.map((r) => ({
         fromDay: r.fromDay,
         toDay: r.toDay,

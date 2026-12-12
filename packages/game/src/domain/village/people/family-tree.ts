@@ -339,8 +339,8 @@ function endedBy(lords: readonly LordRecord[], untilDay: number): LordRecord[] {
  * jinak od založení vsi. Vojvoda mateřské vsi, který se do vsi hlavy jen přestěhoval (osadník –
  * stejné id menší než `foundedFrom.firstId`), vládne dál jedním řádkem od začátku vlády v mateřské
  * vsi (family-tree.md – Kmen: hlava, která se jen přestěhovala, vládne dál). Každý řádek nese osobu
- * – ves, kde vláda začala, a číslo v ní. Řádky se stejným dnem začátku se nezdvojí – platí pozdější
- * (dnešní hlava zůstane vždy).
+ * – ves, kde vláda začala, a číslo v ní. Vláda kratší než den (začátek = konec) zůstane; tatáž
+ * osoba se stejným dnem začátku se nezdvojí – platí pozdější řádek (dnešní hlava zůstane vždy).
  */
 export function lordHistoryFromStates(input: {
   headVillage: FamilyHeadVillage;
@@ -392,5 +392,9 @@ export function lordHistoryFromStates(input: {
       lord: own === undefined ? { villageId: headVillage.villageId, personId: head } : refOf(own),
     },
   ];
-  return rows.filter((r, i) => !rows.slice(i + 1).some((later) => later.fromDay === r.fromDay));
+  const same = (a: LordHistoryEntry, b: LordHistoryEntry): boolean =>
+    a.fromDay === b.fromDay &&
+    a.lord.villageId === b.lord.villageId &&
+    a.lord.personId === b.lord.personId;
+  return rows.filter((r, i) => !rows.slice(i + 1).some((later) => same(later, r)));
 }

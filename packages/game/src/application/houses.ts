@@ -102,9 +102,10 @@ export interface HouseRepository {
   /** Zapíše, nebo (null) vymaže naposledy hlášeného seniora rodu. */
   setSenior(houseId: string, senior: PersonRef | null): Promise<void>;
   /**
-   * Podmíněný zápis nástupnictví hráče po smrti muže ve dni `deathDay` – jediný příkaz: jen když
-   * `successionDay` je null nebo menší než `deathDay`, nastaví `successionDay`, hlavu rodu
-   * `lord` a `pendingDeparture` (null – žádný). Když zapíše, téhož okamžiku uzavře v historii hlav
+   * Podmíněný zápis nástupnictví hráče po smrti muže `dead` ve dni `deathDay` – jediný příkaz: jen
+   * když `successionDay` je null nebo menší než `deathDay`, nebo rovný `deathDay` a hlavou rodu je
+   * stále `dead` (otec i syn zemřeli týž den), nastaví `successionDay`, hlavu rodu `lord`
+   * a `pendingDeparture` (null – žádný). Když zapíše, téhož okamžiku uzavře v historii hlav
    * otevřenou vládu (`toDay` = `deathDay`, chybějící jméno doplní `deadName`) a otevře novou
    * od `deathDay` s osobou `lord`. Vrací, zda zapsal (ze souběžných volání uspěje jedno, historie se zapíše jednou).
    */
@@ -112,6 +113,8 @@ export interface HouseRepository {
     houseId: string,
     input: {
       deathDay: number;
+      /** Zemřelá hlava rodu, o jejímž nástupci se rozhoduje (`House.lord` při čtení). */
+      dead: PersonRef;
       lord: PersonRef;
       pendingDeparture: PendingDeparture | null;
       /** Jméno zemřelé hlavy; null – bez jména. */

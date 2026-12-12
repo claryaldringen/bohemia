@@ -111,6 +111,7 @@ export async function resolvePlayerSuccession(
   await ensureLordHistory(deps, house, new Map([[home.id, home.state]]));
   const written = await deps.houses.commitSuccession(house.id, {
     deathDay,
+    dead: lord,
     lord: chosen.ref,
     pendingDeparture:
       deadlineDay === null

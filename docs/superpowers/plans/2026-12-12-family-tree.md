@@ -87,7 +87,8 @@ jednou a idempotentně), `domain/vassalage/tree.ts` (`treeBelow`, `treeBelowDept
    nebo dnešní hlava – jméno se čte živě ze stavu vsi), `lord_village_id uuid not null`,
    `lord_person_id integer not null` (kdo vládl – ves a číslo osoby v den nástupu, bez cizího
    klíče; totožnost napříč vsemi dá `canonicalRef` – návrh Clauda po Úloze 3, migrace
-   0067 přegenerovaná), primární klíč `(house_id, from_day)`.
+   0067 přegenerovaná), primární klíč `(house_id, from_day, lord_village_id, lord_person_id)` –
+   vláda kratší než den (otec i syn zemřeli týž den) má `from_day = to_day` (oprava po Úloze 5).
    Samostatná tabulka, ne sloupec rodu: `activeOf` se volá u každé akce a historie (≈ 40 vlád za
    rok) by se s ním zbytečně načítala.
 2. **Port `HouseRepository`** (`application/houses.ts`): typ `HouseLordRecord { fromDay: number;
@@ -96,7 +97,9 @@ toDay: number | null; name: string | null; lord: PersonRef }`; `lordHistory(hous
    nemá žádný řádek (jeden příkaz `INSERT … SELECT … WHERE NOT EXISTS`, `ON CONFLICT DO NOTHING`),
    true jen když vložil; `commitSuccession` dostane `deadName: string | null` a když zapíše, ve
    stejné transakci uzavře otevřený řádek (`to_day = deathDay`, `name = COALESCE(name, deadName)`)
-   a vloží nový `(deathDay, null, null, lord)` s osobou nové hlavy. `setLord` historii nemění
+   a vloží nový `(deathDay, null, null, lord)` s osobou nové hlavy; `commitSuccession.dead` – stejný
+   den smrti projde, jen když je hlavou rodu stále zemřelý (oprava po Úloze 5); `lordHistory` řadí
+   `from_day`, pak `to_day NULLS LAST`. `setLord` historii nemění
    (stěhování téže osoby).
 3. **Kde se mění hlava rodu (ověřeno):** jiná osoba jen v `commitSuccession`
    (`playerSuccession` – i cestou `restart-game.ts`); první hlava v `ensurePlayerLord` (null →
