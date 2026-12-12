@@ -45,11 +45,13 @@ describe('StructureUseButtons', () => {
   it('v provozu Opustit a Zbourat; během akce stojí obě (busy), pak zase jdou', async () => {
     let finish: () => void = () => {};
     const onUse = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
-    const el = render(<StructureUseButtons use={use()} onStructureUse={onUse} />);
+    const el = render(
+      <StructureUseButtons use={use({ structure: 'pen' })} onStructureUse={onUse} />,
+    );
     expect(button(el, 'structure-restore')).toBeNull();
     expect(el.textContent).toContain('Zbourat – 7,5 čd, 2 klády zpět na hromadu');
     act(() => button(el, 'structure-demolish')!.click());
-    expect(onUse).toHaveBeenCalledWith('demolish', 'dwelling', 3);
+    expect(onUse).toHaveBeenCalledWith('demolish', 'pen', 3);
     expect(button(el, 'structure-demolish')!.disabled).toBe(true);
     expect(button(el, 'structure-abandon')!.disabled).toBe(true);
     // dvojklik: druhý klik během akce nic nepošle
@@ -57,6 +59,12 @@ describe('StructureUseButtons', () => {
     expect(onUse).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect(button(el, 'structure-abandon')!.disabled).toBe(false);
+  });
+
+  it('obydlí v provozu jen Zbourat – Opustit u domů je zrušené (Martin 12. 12. 2026)', () => {
+    const el = render(<StructureUseButtons use={use()} onStructureUse={vi.fn()} />);
+    expect(el.querySelector('[data-testid="structure-abandon"]')).toBeNull();
+    expect(el.querySelector('[data-testid="structure-demolish"]')).not.toBeNull();
   });
 
   it('opuštěná stavba Vrátit a Zbourat', () => {
@@ -95,7 +103,10 @@ describe('StructureUseButtons', () => {
   it('důvod stavby zašedí Opustit i Zbourat a ukáže se u kurzoru', () => {
     const reason = 'Obyvatelé nemají kam jít – v ostatních obydlích chybí 2 místa.';
     const el = render(
-      <StructureUseButtons use={use({ block: reason })} onStructureUse={vi.fn()} />,
+      <StructureUseButtons
+        use={use({ structure: 'pen', block: reason })}
+        onStructureUse={vi.fn()}
+      />,
     );
     expect(button(el, 'structure-abandon')!.disabled).toBe(true);
     expect(button(el, 'structure-demolish')!.disabled).toBe(true);

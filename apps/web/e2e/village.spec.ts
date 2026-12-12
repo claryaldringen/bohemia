@@ -1874,7 +1874,8 @@ test('hráč zboří obydlí – lidé bydlí dočasně jinde – a opustí a vr
   // Zbourat obydlí A: pár se nastěhuje do prázdného B, z A je staveniště bourání (jen Zrušit)
   await select(homeA!, 'dwelling');
   await expect(panel.getByTestId('selection-occupants')).toHaveText('2/6', { timeout: 20_000 });
-  await expect(panel.getByTestId('structure-abandon')).toBeEnabled();
+  // obydlí se neopouští (Martin 12. 12. 2026) – jen Zbourat
+  await expect(panel.getByTestId('structure-abandon')).toHaveCount(0);
   await panel.getByTestId('structure-demolish').click();
   await expect
     .poll(async () => {

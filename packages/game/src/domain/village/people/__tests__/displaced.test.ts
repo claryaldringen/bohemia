@@ -10,14 +10,15 @@ import {
 } from '../displaced';
 import { availableSettlers, occupyEmptyDwellings } from '../households';
 import { occupants } from '../people';
-import { abandonStructure, disuseBlock } from '../../buildings/structure-use';
+import { disuseBlock } from '../../buildings/structure-use';
+import { demolishStructure } from '../../buildings/demolition';
 import type { Dwelling, DwellingType, Person, VillageState } from '../../types';
 import { DWELLINGS } from '../../rules';
 import { Y1, YEAR, village } from '../../__tests__/abandonment-fixtures';
 
 // Dočasné ubytování vystěhovaných obyvatel (demolition.md – Obydlí s obyvateli).
 
-function ok(r: ReturnType<typeof abandonStructure>): VillageState {
+function ok(r: ReturnType<typeof demolishStructure>): VillageState {
   if (!r.ok) throw new Error(r.reason);
   return r.state;
 }
@@ -68,7 +69,7 @@ describe('Vystěhování obydlí', () => {
       ['zemnice', 3],
     ]);
     expect(disuseBlock(s, { structure: 'dwelling', id: 1 })).toBeNull();
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    const next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     expect(occupants(next, 1)).toHaveLength(0);
     expect(next.dwellings.find((d) => d.id === 1)!.disusedDay).toBe(Y1);
     expect(displacedCount(next)).toBe(1);
@@ -80,7 +81,7 @@ describe('Vystěhování obydlí', () => {
     ]);
     expect(lodgingShortfall(full, 1, Y1)).toBe(1);
     expect(disuseBlock(full, { structure: 'dwelling', id: 1 })).toBe(noRoomReason(1));
-    expect(abandonStructure(full, Y1, { structure: 'dwelling', id: 1 })).toEqual({
+    expect(demolishStructure(full, Y1, { structure: 'dwelling', id: 1 })).toEqual({
       ok: false,
       reason: noRoomReason(1),
     });
@@ -123,7 +124,7 @@ describe('Vystěhování obydlí', () => {
       m(17, { sex: 'female' as const, spouseId: 16 }),
       kid(18, 16, 17),
     );
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    const next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     const hostOf = (id: number): number => next.people.find((p) => p.id === id)!.dwellingId;
     expect(new Set([16, 17, 18].map(hostOf)).size).toBe(1);
     expect(new Set([12, 13, 14].map(hostOf)).size).toBe(1);
@@ -138,7 +139,7 @@ describe('Vystěhování obydlí', () => {
       ['zemnice', 4],
       ['zemnice', 4],
     ]);
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    const next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     expect(occupants(next, 2)).toHaveLength(6);
     expect(occupants(next, 3)).toHaveLength(6);
     expect(next.displaced![0]!.people).toHaveLength(4);
@@ -150,7 +151,7 @@ describe('Vystěhování obydlí', () => {
       ['zemnice', 6],
       ['zemnice', 0],
     ]);
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    const next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     expect(occupants(next, 3)).toHaveLength(5);
     expect(next.displaced).toBeUndefined();
     expect(next.chronicle.some((e) => e.kind === 'household-relocated')).toBe(true);
@@ -162,7 +163,7 @@ describe('Vystěhování obydlí', () => {
       ['zemnice', 2],
       ['zemnice', 2],
     ]);
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    const next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     expect(displacedCount(next)).toBe(1);
     next.dwellings.push(dwelling(6, 'zemnice', 40, 40));
     occupyEmptyDwellings(next, Y1);
@@ -176,7 +177,7 @@ describe('Vystěhování obydlí', () => {
       ['zemnice', 2],
       ['zemnice', 2],
     ]);
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    const next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     next.people.find((p) => p.id === 100)!.dwellingId = 99; // oženil se do vlastního domu
     next.people = next.people.filter((p) => p.id !== 101); // zemřel
     expect(displacedCount(next)).toBe(1);
@@ -192,7 +193,7 @@ describe('Vystěhování obydlí', () => {
       ['zemnice', 2],
       ['zemnice', 2],
     ]);
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    const next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     // stejná ves bez záznamu: hosté se počítají jako členové domů, domácnost nikde nečeká
     const without = { ...next };
     delete without.displaced;
@@ -209,16 +210,16 @@ describe('Vystěhování obydlí', () => {
     s.dwellings.push(dwelling(5, 'zemnice', 30, 30));
     s.people.push(adult(200, 5), adult(201, 5));
     // 1 → rozejde se do 2 a 3? 3 je prázdné → celá domácnost 1 jde do 3
-    let next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    let next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
     expect(next.displaced).toBeUndefined();
     // dům 5 vystěhujeme do 2 (volno 4); pak z 2 odejde hostitel s cizími
-    next = ok(abandonStructure(next, Y1, { structure: 'dwelling', id: 5 }));
+    next = ok(demolishStructure(next, Y1, { structure: 'dwelling', id: 5 }));
     expect(occupants(next, 2).map((p) => p.id)).toEqual(expect.arrayContaining([200, 201]));
     const before = next.displaced!;
     expect(before.some((r) => r.household === 5)).toBe(true);
     next.dwellings.push(dwelling(7, 'zemnice', 50, 50), dwelling(8, 'zemnice', 52, 50));
     next.people.push(adult(300, 7), adult(301, 8));
-    const moved = ok(abandonStructure(next, Y1, { structure: 'dwelling', id: 2 }));
+    const moved = ok(demolishStructure(next, Y1, { structure: 'dwelling', id: 2 }));
     expect(occupants(moved, 2)).toHaveLength(0);
     const rec = moved.displaced!.find((r) => r.household === 5)!;
     expect(rec.people.every((m) => m.host !== 2)).toBe(true);

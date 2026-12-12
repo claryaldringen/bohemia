@@ -62,6 +62,9 @@ vylepšit jen celé.
 
 ## Obydlí
 
+- **Obydlí se neopouští** – Martin 12. 12. 2026: „**U domů zrušíme tlačítko opustit – teď už je
+  zbytečné.**“ U obydlí zůstává jen Zbourat; dům opuštěný dřív jde dál Vrátit (návrh Clauda).
+  Pravidlo volných míst níž platí pro zbourání.
 - **Opustit i zbourat jde obydlí jen tehdy**, když ostatní obydlí vsi (bez dvorce) mají dohromady
   dost **volných míst** pro všechny jeho obyvatele (Martin – „dočasné ubytování“). Volná místa =
   kapacita obydlí (zemnice 6, polozemnice 8) − obyvatelé. Jinak důvod u kurzoru.

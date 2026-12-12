@@ -374,6 +374,9 @@ na něj, `acceptsBurials`): od něj stojí, ale nepoužívá se. Čte ho
   voli v `looseOxen` (přejdou do jiné ohrady, až bude); stádo bez ohrady jako dnes. Obydlí
   s obyvateli jde dočasně opustit jen prázdné, volná místa v jiných obydlích
   přidá Ú2.
+- **Obydlí se neopouští** (demolition.md – Obydlí; Martin 12. 12. 2026): `abandonStructure` obydlí
+  odmítne (`DWELLING_NOT_ABANDONED`), panel (`StructureUseButtons`) u obydlí v provozu ukáže jen
+  Zbourat; bourání obydlí dál opustí (`startDemolition` → `beginDisuse`) a vystěhuje obyvatele.
 - **Vrátit** (`restoreStructure`): smaže `disusedDay`; modla, svatyně, ohrada přestanou chátrat
   (`wear = { condition }`) a stavba `repair` je opraví ze zchátralého stavu; obydlí stav nezvedá
   a znovu se osídlí.

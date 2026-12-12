@@ -13,7 +13,9 @@ import {
   STRUCTURE_BUSY,
   STRUCTURE_MISSING,
   STRUCTURE_UNFINISHED,
+  DWELLING_NOT_ABANDONED,
   abandonStructure,
+  beginDisuse,
   isDisused,
   restoreStructure,
   disuseBlock,
@@ -21,6 +23,13 @@ import {
 import type { Construction, Vineyard, VillageState } from '../../types';
 import { Y1, idol, json, pen, village } from '../../__tests__/abandonment-fixtures';
 import { horse } from '../../__tests__/horse-fixtures';
+
+/** Obydlí opuštěné dřív, než Martin 12. 12. 2026 Opustit u domů zrušil (dnes jen začátkem bourání). */
+function disused(s: VillageState, day: number, id: number): VillageState {
+  const next = structuredClone(s);
+  beginDisuse(next, day, { structure: 'dwelling', id });
+  return next;
+}
 
 // Opuštění a vrácení stavby (demolition.md – Opuštění).
 
@@ -96,7 +105,7 @@ describe('Opustit', () => {
 
   it('opuštěné obydlí: neosídlí se, nepočítá se mezi prázdná, chátrá a zanikne', () => {
     const s = fixture();
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 5 }));
+    const next = disused(s, Y1, 5);
     expect(availableSettlers(next, Y1)).toBe(availableSettlers(s, Y1) + 1);
     occupyEmptyDwellings(next, Y1);
     expect(next.people.some((p) => p.dwellingId === 5)).toBe(false);
@@ -109,6 +118,13 @@ describe('Opustit', () => {
     decayEmptyDwellings(next, Y1 + 1, occupied);
     expect(next.dwellings.some((x) => x.id === 5)).toBe(false);
     expect(next.ruins?.some((r) => r.id === 5)).toBe(true);
+  });
+
+  it('obydlí se neopouští – Opustit u domů je zrušené (Martin 12. 12. 2026)', () => {
+    expect(abandonStructure(fixture(), Y1, { structure: 'dwelling', id: 5 })).toEqual({
+      ok: false,
+      reason: DWELLING_NOT_ABANDONED,
+    });
   });
 
   it('opuštění zruší rozestavěnou přestavbu obydlí', () => {
@@ -125,7 +141,7 @@ describe('Opustit', () => {
       fieldId: null,
     };
     s.constructions = [rebuild];
-    const next = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 5 }));
+    const next = disused(s, Y1, 5);
     expect(next.constructions).toEqual([]);
   });
 
@@ -195,7 +211,7 @@ describe('Vrátit', () => {
   it('obydlí se vrátí, znovu se osídlí a stav nezvedá', () => {
     const s = fixture();
     s.dwellings.find((d) => d.id === 5)!.condition = 0.6;
-    const gone = ok(abandonStructure(s, Y1, { structure: 'dwelling', id: 5 }));
+    const gone = disused(s, Y1, 5);
     const back = ok(restoreStructure(gone, Y1 + 10, { structure: 'dwelling', id: 5 }));
     const d = back.dwellings.find((x) => x.id === 5)!;
     expect(isDisused(d)).toBe(false);

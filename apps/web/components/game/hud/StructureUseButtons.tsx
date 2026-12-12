@@ -111,6 +111,9 @@ export function StructureUseButtons({
   // hřbitov se neopouští – jen Zbourat (zaorat), smí-li zmizet (christianity.md); most také
   // (bridges.md – Kdo smí most zničit: jen Strhnout, kamenný ne)
   if (use.structure === 'cemetery' || use.structure === 'bridge') return demolish;
+  // obydlí se neopouští (Martin 12. 12. 2026 – „U domů zrušíme tlačítko opustit – teď už je
+  // zbytečné.“); Vrátit zůstává domu, který někdo opustil dřív
+  if (use.structure === 'dwelling' && use.state !== 'abandoned') return demolish;
   return (
     <>
       {use.state === 'abandoned'
