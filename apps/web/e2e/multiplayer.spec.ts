@@ -1169,10 +1169,6 @@ test('svolání: pán ve válce svolá vazala rohem, vazal dialog vidí, potvrd�
   const waitsOfB = war.getByTestId('war-summon-wait');
   await expect(waitsOfB).toHaveCount(1, { timeout: 30_000 });
   await expect(waitsOfB).toHaveAttribute('data-stage', 'messenger');
-  await a.screenshot({
-    path: '/private/tmp/claude-503/s/975266826738/scratchpad/summons-panel.png',
-    clip: { x: 880, y: 40, width: 400, height: 360 },
-  });
   // posel dojde – bez workeru (projekt chromium) ho doručení kroku výpravy zastoupí zápisem
   // (`summonsArrived`: dialog se otevře, vazal dostane upozornění, kolik mužů a kam)
   const [summons] = await carried();

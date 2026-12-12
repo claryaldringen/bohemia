@@ -13,7 +13,6 @@ import {
   type PanelAboveNode,
   type PanelTreeNode,
   type PanelPlayerActions,
-  type PersonRef,
   type PublicHouse,
 } from '@bohemia/game';
 import { houseNameOf, negotiationView, type NegotiationView } from './negotiation-view';
@@ -21,21 +20,6 @@ import { personPortrait, type PersonPortraitIcon } from './person-view';
 import { plural } from './village-format';
 
 const DAY_MS = 86_400_000;
-
-/** Muž rodu: portrét podle věku, jméno (pokud ho má) a věk – do popisku. */
-export interface PortraitView {
-  icon: PersonPortraitIcon;
-  name: string | null;
-  age: number;
-  /** Popisek: „Jan, 34 let“ (a ves, ve které žije). */
-  label: string;
-  /** Ves muže – klik na portrét přepne na ni. */
-  villageId: string;
-  /** Senior rodu – stolec. */
-  senior: boolean;
-  /** Hráčův muž – praporec. */
-  lord: boolean;
-}
 
 /** Odkaz na cizí rod: hlava rodu (portrét, jméno), počet mužů (štít) a vzdálenost. */
 export interface HouseLinkView {
@@ -145,7 +129,6 @@ export interface HouseView {
   hasHouse: boolean;
   /** Id hráčova rodu (strana podmínek jednání); prázdné bez rodu. */
   ownHouseId: string;
-  own: PortraitView[];
   /** Nevyužitá nástupnictví bez losu – pečeť s počtem (0 = bez pečeti). */
   successionCredits: number;
   lords: HouseLinkView[];
@@ -182,36 +165,6 @@ export interface HouseView {
   isolated: boolean;
   /** Důvod, proč teď nejde vydat pozvánku; null – smí. */
   inviteReason: string | null;
-}
-
-/** Počet let k popisku („1 rok“, „2 roky“, „5 let“). */
-function years(age: number): string {
-  return `${age} ${plural(age, 'rok', 'roky', 'let')}`;
-}
-
-function portraitOf(
-  man: {
-    name: string | null;
-    age: number;
-    villageName: string;
-    villageId: string;
-    personId: number;
-  },
-  marks: { senior: PersonRef | null; lord: PersonRef | null },
-): PortraitView {
-  const icon = personPortrait({ age: man.age, sex: 'male' });
-  const is = (ref: PersonRef | null): boolean =>
-    ref !== null && ref.villageId === man.villageId && ref.personId === man.personId;
-  const who = man.name !== null ? `${man.name}, ${years(man.age)}` : years(man.age);
-  return {
-    icon,
-    name: man.name,
-    age: man.age,
-    label: `${who} – ${man.villageName}`,
-    villageId: man.villageId,
-    senior: is(marks.senior),
-    lord: is(marks.lord),
-  };
 }
 
 /** Akce vůči cizímu rodu k tlačítkům (řádek Hráči i klik na rod stromu vazalů). */
@@ -293,12 +246,6 @@ export function houseView(data: HousePanelData, nowMs: number): HouseView {
     ownHouseId: data.own?.houseId ?? '',
     isolated: data.isolated,
     inviteReason: data.inviteReason,
-    // nejstarší první (seniorát je podle věku)
-    own: [...(data.own?.men ?? [])]
-      .sort((a, b) => b.age - a.age)
-      .map((m) =>
-        portraitOf(m, { senior: data.own?.senior ?? null, lord: data.own?.lord ?? null }),
-      ),
     successionCredits: data.own?.successionCredits ?? 0,
     agreements: data.agreements,
     tree: data.tree,

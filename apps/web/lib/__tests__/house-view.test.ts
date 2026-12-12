@@ -114,15 +114,7 @@ describe('houseView', () => {
       freeInviteSlots: 2,
     };
     const view = houseView(data, NOW);
-    // nejstarší první, stolec u seniora, praporec u hráčova muže, pečeť s počtem
-    expect(view.own.map((m) => [m.icon, m.label])).toEqual([
-      ['elder', '62 let – Ves'],
-      ['man', 'Jan, 34 let – Ves'],
-    ]);
-    expect(view.own.map((m) => [m.villageId, m.senior, m.lord])).toEqual([
-      ['v-2', true, false],
-      ['v-1', false, true],
-    ]);
+    // pečeť s počtem
     expect(view.successionCredits).toBe(3);
     expect(view.lords[0]).toMatchObject({ men: 2, label: 'Boleslav – 2 muži', icon: 'man' });
     expect(view.others[0]).toMatchObject({ men: 0, label: 'Rod bez jména – 0 mužů' });

@@ -44,26 +44,6 @@ const VIEW: HouseView = {
   treeAbove: [],
   status: {},
   negotiations: [],
-  own: [
-    {
-      icon: 'elder',
-      name: null,
-      age: 62,
-      label: '62 let',
-      villageId: 'v-1',
-      senior: true,
-      lord: false,
-    },
-    {
-      icon: 'man',
-      name: 'Jan',
-      age: 34,
-      label: 'Jan, 34 roky',
-      villageId: 'v-2',
-      senior: false,
-      lord: true,
-    },
-  ],
   successionCredits: 2,
   lords: [],
   vassals: [link('h-v')],
@@ -143,7 +123,6 @@ describe('VassalsPanel', () => {
     expect(host.querySelector('[data-testid="house-invite-code"]')?.textContent).toBe('BH7K-M2QX');
     expect(host.querySelector('[data-testid="house-invite-played"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="house-own"]')).toBeNull();
-    expect(host.querySelector('[data-testid="house-own-man"]')).toBeNull();
     expect(host.querySelector('[data-testid="house-succession-credits"]')).toBeNull();
     expect(host.querySelector('[data-testid="house-food"]')).toBeNull();
   });
