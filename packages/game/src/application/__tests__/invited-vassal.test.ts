@@ -145,6 +145,56 @@ describe('enterGame s pozvánkou', () => {
     expect(cellDistance(cell, lordCell)).toBeLessThanOrEqual(3);
   }, 120_000);
 
+  it('přijatá pozvánka a rozehraný pozvaný jsou zprávy do kroniky pozvatele (absence.md)', async () => {
+    const s = setup();
+    const posts: { villageId: string; body: unknown }[] = [];
+    const villages = {
+      find: (id: string) =>
+        Promise.resolve({
+          id,
+          state: { people: [{ id: 1, name: id === 'ves-host' ? 'Ctibor' : 'Bořivoj' }] },
+        }),
+      inbox: {
+        post: (event: { villageId: string; body: unknown }) => {
+          posts.push(event);
+          return Promise.resolve(null);
+        },
+      },
+    } as unknown as NonNullable<EnterGameDeps['invitation']>['villages'];
+    s.deps.invitation = { ...s.deps.invitation!, villages };
+    await enterPlaced(s.deps, 'pan', { x: 0, y: 0 });
+    const lord = (await s.houses.activeOf('pan'))!;
+    await s.houses.setLord(lord.id, { villageId: 'ves-pan', personId: 1 });
+    await inviteFor(s, 'pan', 'host');
+    await enterGame(s.deps, 'host');
+    // pozvaný ještě ves nemá – zápis jen pánovi
+    expect(posts).toEqual([
+      expect.objectContaining({
+        villageId: 'ves-pan',
+        body: { kind: 'chronicle', event: { day: 77, kind: 'invite-accepted' } },
+      }),
+    ]);
+    const host = (await s.houses.activeOf('host'))!;
+    await s.houses.setLord(host.id, { villageId: 'ves-host', personId: 1 });
+    const activity = new InMemoryActivity();
+    for (const day of ['2026-11-05', '2026-11-06', '2026-11-07']) {
+      await activity.record('host', day);
+    }
+    const deps = {
+      invites: s.invites,
+      activity,
+      credits: new InMemoryCredits(),
+      notices: new InMemoryNotices(),
+      houses: s.houses,
+      villages,
+    };
+    expect(await grantSuccessionCredits(deps, { now: NOW, today: 80 })).toBe(1);
+    expect(posts.at(-1)).toMatchObject({
+      villageId: 'ves-pan',
+      body: { event: { day: 80, kind: 'invitee-played', name: 'Ctibor' } },
+    });
+  });
+
   it('kód je jednorázový a opakovaný vstup nic nezdvojí', async () => {
     const s = setup();
     await enterPlaced(s.deps, 'pan', { x: 0, y: 0 });

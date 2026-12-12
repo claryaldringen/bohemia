@@ -464,7 +464,10 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   jinak los příští kolo) – stejné pořadí zámků jako přijetí; chyba jednoho rodu kolo nepřeruší
   (vyhodí se na konci). `acceptNegotiation` ho volá **před** změnou stavu jednání; ostatní žádosti zavře
   `closeNewcomerRequests` až po transakci (jiné řádky jednání se v ní nezamykají – bez uváznutí;
-  zaniklé `ended` → pozdější přijetí „Nováček už má pána.“, pánům `newcomer-taken`).
+  zaniklé `ended` → pozdější přijetí „Nováček už má pána.“, pánům `newcomer-taken` a po transakci
+  do kroniky `negotiation` `withdrawn`). Přísaha losem jde po transakci do kronik pána i nováčka jako
+  přísaha z jednání (`negotiation-accepted`, ref `newcomer-lot:<rod>`); přijetí žádosti pánem zapíše
+  `negotiation-accepted` už `acceptNegotiation` (žádost nese přísahu) – absence.md, zprávy do kroniky.
 - **Kostra při umístění** (world-skeleton.md – Hustota a stejné podmínky, Úloha 13): odříznuté
   sídlo je suché (bez typu – `isolatedSeatType`), `placeNewcomer` přesune shluk jen na suchá políčka
   (`placeCluster(…, seatSkeleton.isDryCell)`; seed světa z `NegotiateDeps.worldSeed` – bez něj
@@ -716,7 +719,9 @@ Pravidla: [vassalage.md](../design/vassalage.md) – Pozvaný jako vazal. Typy a
   (`consumeReservation`). Pozvatel s živým rodem a sídlem s polohou → umístění
   `{ kind: 'invited', lordSeat }` (≥ `WORLD.invitedGap` od ostatních), po založení rodu
   `vassalages.create({ origin: 'invite', terms: {} })` a pánovi upozornění `'invite-accepted'`
-  (`payload` = `houseId`, `playerId` nováčka; jméno web nezná, řádek zní „Pozvaný přijal…“).
+  (`payload` = `houseId`, `playerId` nováčka; jméno web nezná, řádek zní „Pozvaný přijal…“)
+  a do kroniky pána zápis `invite-accepted` („Pozvaný přijal pozvánku a stal se vazalem rodu.“ –
+  `InvitationDeps.villages`; pozvaný ves ještě nemá, zápis jde jen pánovi).
   Pozvatel vymřel / nemá sídlo → nezávislý, kód je i tak spotřebovaný. Hráč, který už sídlo má,
   rezervaci nevyužije; opakovaný vstup nic nezdvojí.
 - **DB** `vassalage` (migrace `0018_vassalage`; živé = `ended_at IS NULL`, `end_reason`), adaptér
@@ -731,7 +736,9 @@ Pravidla: [vassalage.md](../design/vassalage.md) – Pozvaný jako vazal. Typy a
 - **Kredity** (`application/succession-credits.ts`, tabulka `succession_credit`, unikát
   `invitee_id`): `grantSuccessionCredits(deps, { now, today })` projde **využité pozvánkové kódy**
   (`InviteRepository.listUsed`) a pozvateli připíše kredit (`grantOnce`) za každého pozvaného s
-  aspoň `INVITES.playedDays` různými dny, pošle upozornění `'invitee-played'`. Zdroj jsou kódy, ne
+  aspoň `INVITES.playedDays` různými dny, pošle upozornění `'invitee-played'` a do kroniky pozvatele
+  zápis `invitee-played` („Pozvaný Ctibor se rozehrál.“, `SuccessionCreditDeps.villages`, ref
+  `invitee-played:<pozvaný>`; bez hlavy rodu pozvaného bez jména). Zdroj jsou kódy, ne
   vazalství – kód přežije vypovězení, přechod pod jiného pána i vymření pána (pozvaný je pak
   nezávislý, kredit pozvateli přesto patří). `consumeOne(playerId, deathDay)` kredit použije
   (zatím nikdo nevolá – nástupnictví bez losu je fáze 2); `SKIP LOCKED` brání dvojímu použití.

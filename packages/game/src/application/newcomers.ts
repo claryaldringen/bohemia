@@ -13,7 +13,7 @@ import {
 } from '../domain/world';
 import type { House, HouseRepository } from './houses';
 import { openNegotiation, type NegotiateDeps } from './negotiate';
-import { houseName, noticeHouse } from './negotiation-chronicle';
+import { chronicleHouses, houseName, noticeHouse } from './negotiation-chronicle';
 import type { PlayerLock } from './locks';
 import type { NegotiationRecord, NegotiationTx } from './negotiations';
 import type { WorldCell } from './settlements';
@@ -487,6 +487,8 @@ export async function closeNewcomerRequests(
     today: number;
   },
 ): Promise<void> {
+  // zaniklá žádost jde po transakci do kroniky pána (absence.md – zpráva do kroniky)
+  const taken: { lord: House; newcomer: House; ref: string }[] = [];
   await deps.negotiations.transaction(async (tx) => {
     const open = (await tx.openOf(input.houseId)).filter(
       (r) => r.newcomer && r.initiatorHouseId === input.houseId,
@@ -506,8 +508,18 @@ export async function closeNewcomerRequests(
         { houseId: newcomer.id, name: await houseName(deps, newcomer) },
         input.today,
       );
+      taken.push({ lord, newcomer, ref: `neg:${record.id}:${record.rounds.length}:withdrawn` });
     }
   });
+  for (const t of taken) {
+    await chronicleHouses(deps, [t.lord], t.ref, {
+      day: input.today,
+      kind: 'negotiation',
+      step: 'withdrawn',
+      actor: await houseName(deps, t.newcomer),
+      other: await houseName(deps, t.lord),
+    });
+  }
 }
 
 /**
@@ -572,11 +584,27 @@ async function drawNewcomerLot(
       });
     });
   let placed = await place(chosen);
+  let lordHouseId = placed.ok ? chosen : null;
   // pán mezitím z mapy zmizel (vymřel) – nováček začne svobodný
-  if (!placed.ok && placed.reason === NEWCOMER_REASONS.lordGone) placed = await place(null);
+  if (!placed.ok && placed.reason === NEWCOMER_REASONS.lordGone) {
+    placed = await place(null);
+    lordHouseId = null;
+  }
   // přijetí pánem mohlo vyhrát dřív – jeho zavření žádostí proběhlo tam; změněná žádost –
   // los příští kolo s čerstvými žádostmi
   if (!placed.ok) return;
+  // přísaha losem jako přísaha z jednání – do kronik obou rodů (absence.md – Upozornění jen to, na
+  // co je potřeba reagovat); nováček bez vsi zápis nedostane
+  const lord = lordHouseId === null ? null : await deps.houses.byId(lordHouseId);
+  const vassal = await deps.houses.byId(house.id);
+  if (lord && vassal) {
+    await chronicleHouses(deps, [lord, vassal], `newcomer-lot:${house.id}`, {
+      day: input.today,
+      kind: 'negotiation-accepted',
+      lord: await houseName(deps, lord),
+      vassal: await houseName(deps, vassal),
+    });
+  }
   await closeNewcomerRequests(deps, {
     houseId: house.id,
     status: 'ended',

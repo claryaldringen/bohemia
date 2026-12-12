@@ -13,6 +13,7 @@ import {
 } from '../domain/world';
 import type { GridCell } from '../domain/village/people/world-grid';
 import type { House, HouseRepository } from './houses';
+import { chronicleHouses, type NegotiationVillages } from './negotiation-chronicle';
 import type { InviteRepository } from './invites';
 import type { NoticeRepository } from './notices';
 import type { VassalageRepository } from './vassalages';
@@ -41,6 +42,8 @@ export interface InvitationDeps {
   notices: NoticeRepository;
   /** Dnešní herní den (den vzniku vazalství a upozornění). */
   gameDay: () => number;
+  /** Vsi – zápis přijetí pozvánky do kroniky pána; chybí – bez zápisu. */
+  villages?: NegotiationVillages['villages'];
 }
 
 export interface EnterGameDeps {
@@ -194,6 +197,14 @@ async function becomeVassal(deps: EnterGameDeps, lord: House, vassal: House): Pr
     sinceAt: deps.now(),
     sinceDay: day,
   });
+  // zpráva do kroniky pána (absence.md – Upozornění jen to, na co je potřeba reagovat); vazal
+  // ještě ves nemá – zápis jde jen pánovi
+  if (invitation.villages) {
+    await chronicleHouses({ villages: invitation.villages }, [lord], `invite:${vassal.id}`, {
+      day,
+      kind: 'invite-accepted',
+    });
+  }
   if (lord.playerId === null) return;
   await invitation.notices.post({
     playerId: lord.playerId,

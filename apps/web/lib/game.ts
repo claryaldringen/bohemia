@@ -79,6 +79,7 @@ export function enterGameForPlayer(playerId: string): Promise<EnterGameResult> {
         invites: createInviteRepository(db),
         vassalages: createVassalageRepository(db),
         notices: createNoticeRepository(db),
+        villages: createVillageRepository(db, worldSeed()),
         gameDay: () => {
           const day = worldDayOf(Date.now(), currentWorld());
           return day.ok ? day.day : 0;

@@ -13,6 +13,12 @@ import { stepCaravans, type StepCaravansDeps } from './step-caravans';
 import type { TravelRepository } from './travel-legs';
 import type { ActivityRepository } from './activity';
 import type { HouseRepository } from './houses';
+import {
+  chronicleHouses,
+  houseName,
+  UNNAMED_HOUSE,
+  type NegotiationVillages,
+} from './negotiation-chronicle';
 import type { InviteRepository } from './invites';
 import type { NoticeRepository } from './notices';
 import { playerDays, type PlayerTimeDeps } from './player-time';
@@ -48,6 +54,8 @@ export interface SuccessionCreditDeps extends PlayerTimeDeps {
   credits: SuccessionCreditRepository;
   notices: NoticeRepository;
   houses: HouseRepository;
+  /** Vsi – zápis „Pozvaný se rozehrál“ do kroniky pozvatele; chybí – bez zápisu. */
+  villages?: NegotiationVillages['villages'];
 }
 
 /**
@@ -68,13 +76,26 @@ export async function grantSuccessionCredits(
     if ((await deps.activity.distinctDays(invite.usedBy)) < INVITES.playedDays) continue;
     if (!(await deps.credits.grantOnce(invite.issuerId, invite.usedBy, input.now))) continue;
     granted++;
+    const invitee = await deps.houses.activeOf(invite.usedBy);
+    const day = await dayOf(invite.issuerId);
     await deps.notices.post({
       playerId: invite.issuerId,
       kind: 'invitee-played',
       // jen veřejné id rodu pozvaného – id účtu cizího hráče do prohlížeče nepatří
-      payload: { houseId: (await deps.houses.activeOf(invite.usedBy))?.id ?? null },
-      gameDay: await dayOf(invite.issuerId),
+      payload: { houseId: invitee?.id ?? null },
+      gameDay: day,
     });
+    // zpráva do kroniky pozvatele (absence.md – Upozornění jen to, na co je potřeba reagovat)
+    const issuer = deps.villages ? await deps.houses.activeOf(invite.issuerId) : null;
+    if (deps.villages && issuer) {
+      const villages = { villages: deps.villages };
+      const name = invitee?.lord ? await houseName(villages, invitee) : null;
+      await chronicleHouses(villages, [issuer], `invitee-played:${invite.usedBy}`, {
+        day,
+        kind: 'invitee-played',
+        ...(name !== null && name !== UNNAMED_HOUSE ? { name } : {}),
+      });
+    }
   }
   return granted;
 }

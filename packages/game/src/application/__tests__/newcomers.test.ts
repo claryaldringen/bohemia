@@ -63,6 +63,7 @@ async function setup(
   notices: InMemoryNotices;
   negotiations: InMemoryNegotiations;
   ids: Record<string, string>;
+  posts: { villageId: string; body: unknown }[];
 }> {
   const houses = new InMemoryHouses();
   const settlements = new InMemorySettlements();
@@ -135,6 +136,7 @@ async function setup(
   });
   // nováček už staví – na obou mapách stojí ves (ves syna vznikla odchodem z vsi sídla)
   for (const own of await settlements.listActive('player-n')) settlements.withVillage.add(own.id);
+  const posts: { villageId: string; body: unknown }[] = [];
   const villages: NegotiateDeps['villages'] = {
     find: (villageId) =>
       Promise.resolve({
@@ -142,7 +144,10 @@ async function setup(
         state: { people: [{ id: 1, name: villageId.slice(-1).toUpperCase() }] },
       } as unknown as VillageRecord),
     inbox: {
-      post: () => Promise.resolve(null),
+      post: (event) => {
+        posts.push(event);
+        return Promise.resolve(null);
+      },
       pending: () => Promise.resolve([]),
       pruneUsed: () => Promise.resolve(0),
       settledMail: () => Promise.resolve([]),
@@ -167,8 +172,20 @@ async function setup(
     notices,
     negotiations,
     ids,
+    posts,
   };
 }
+
+/** Zápisy kroniky druhu `kind` ve schránkách vsí (ves → událost). */
+const chronicled = (
+  s: { posts: { villageId: string; body: unknown }[] },
+  kind: string,
+): unknown[] =>
+  s.posts.filter(
+    (p) =>
+      (p.body as { kind?: string; event?: { kind?: string } }).kind === 'chronicle' &&
+      (p.body as { event: { kind: string } }).event.kind === kind,
+  );
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
@@ -308,6 +325,21 @@ describe('umístění nováčka', () => {
     });
     expect(s.notices.notices.map((n) => n.kind)).toEqual(
       expect.arrayContaining(['newcomer-accepted', 'newcomer-taken']),
+    );
+    // přísaha a zaniklá žádost jsou zprávy do kroniky (absence.md): přijetí oběma, zánik pánovi B
+    expect(chronicled(s, 'negotiation-accepted')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ villageId: 'village-a' }),
+        expect.objectContaining({ villageId: 'village-n' }),
+      ]),
+    );
+    expect(chronicled(s, 'negotiation')).toContainEqual(
+      expect.objectContaining({
+        villageId: 'village-b',
+        body: expect.objectContaining({
+          event: expect.objectContaining({ step: 'withdrawn', actor: 'N', other: 'B' }) as unknown,
+        }) as unknown,
+      }),
     );
     // pozdější potvrzení neplatí
     expect(await accept(s, 'b')).toEqual({ ok: false, reason: NEWCOMER_REASONS.taken });
@@ -717,6 +749,14 @@ describe('expireNewcomerWaits', () => {
     ]);
     expect(s.notices.notices.filter((n) => n.kind === 'newcomer-assigned')).toHaveLength(2);
     expect(s.notices.notices.some((n) => n.kind === 'newcomer-taken')).toBe(false);
+    // přísaha losem je zpráva do kronik pána i nováčka (absence.md)
+    expect(chronicled(s, 'negotiation-accepted')).toEqual([
+      expect.objectContaining({ villageId: 'village-b' }),
+      expect.objectContaining({ villageId: 'village-n' }),
+    ]);
+    expect(chronicled(s, 'negotiation-accepted')[0]).toMatchObject({
+      body: { event: { lord: 'B', vassal: 'N' } },
+    });
     expect((await s.houses.byId(s.ids.n!))?.placedAt).toEqual(late);
   });
 

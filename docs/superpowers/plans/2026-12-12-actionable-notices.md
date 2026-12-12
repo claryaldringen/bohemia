@@ -127,8 +127,10 @@
 - Modify: `packages/game/src/application/enter-game.ts` (`invite-accepted` → `negotiation-accepted { lord; vassal }` oběma, jako přísaha z jednání), `newcomers.ts` (`newcomer-accepted`, `newcomer-assigned` → totéž; `newcomer-taken` → `negotiation` `withdrawn` pánovi), `succession-credits.ts` (`invitee-played` → nový zápis `invitee-played { name }` pánovi)
 - Test: `enter-game.test.ts`, `newcomers.test.ts`, `succession-credits.test.ts`
 
-- [ ] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `npm run test`.
-- [ ] **Step 5:** docs (`docs/code/world.md`, `docs/code/vassalage.md`), commit `feat(game): přijetí nováčka a pozvaného v kronice`.
+- [x] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS; `npm run test`.
+- [x] **Step 5:** docs (`docs/code/world.md`, `docs/code/vassalage.md`), commit `feat(game): přijetí nováčka a pozvaného v kronice`.
+
+**Hotovo – odchylky:** (12. 12. 2026) `newcomer-accepted` (pán přijal žádost) nepotřeboval nic – žádost nováčka nese přísahu, takže `acceptNegotiation` zapisuje `negotiation-accepted` do obou kronik už dnes (test to teď hlídá). `newcomer-assigned` – zápis `negotiation-accepted` jen u losu s pánem (`drawNewcomerLot`, ref `newcomer-lot:<rod>`); „Týden uplynul – začínáš svobodný.“ do kroniky nejde (nic se nestalo). `invite-accepted` nemůže být `negotiation-accepted`: pozvaný v tu chvíli nemá ves ani hlavu rodu (jméno neexistuje) – nový zápis `invite-accepted` bez jména jen pánovi („Pozvaný přijal pozvánku a stal se vazalem rodu.“). `invitee-played { name? }` – bez hlavy rodu pozvaného bez jména. Porty vsí jsou volitelné (`InvitationDeps.villages`, `SuccessionCreditDeps.villages`; web a worker je předávají). Docs jen `docs/code/world.md` (tam pozvánky a nováčci žijí). FAIL kroku 2 pozorován (3 testy).
 
 ### Úloha 6: Poplach – ves čeká na rozhodnutí hráče
 

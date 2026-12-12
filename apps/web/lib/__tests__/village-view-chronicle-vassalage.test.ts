@@ -65,6 +65,16 @@ describe('kronika – soud, slib míru, svolání, ochrana a průchod', () => {
     expect(text({ ...sent, men: 0 })).toBe('Ctibor na svolání nikoho neposlal.');
   });
 
+  it('pozvaný přijal pozvánku a rozehrál se (Úloha 5)', () => {
+    expect(text({ day: 1, kind: 'invite-accepted' })).toBe(
+      'Pozvaný přijal pozvánku a stal se vazalem rodu.',
+    );
+    expect(text({ day: 1, kind: 'invitee-played', name: 'Ctibor' })).toBe(
+      'Pozvaný Ctibor se rozehrál.',
+    );
+    expect(text({ day: 1, kind: 'invitee-played' })).toBe('Pozvaný se rozehrál.');
+  });
+
   it('ochrana a odpověď na průchod', () => {
     expect(text({ day: 1, kind: 'protection', step: 'sent', lord: 'Bořivoj', men: 4 })).toBe(
       'Bořivoj poslal 4 muže na ochranu.',

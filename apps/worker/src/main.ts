@@ -213,6 +213,7 @@ async function main(): Promise<void> {
           credits: gameDeps.successionCredits,
           notices: gameDeps.notices,
           houses: gameDeps.houses,
+          villages: gameDeps.villages,
           offsets,
           wars: {
             wars: gameDeps.wars,

@@ -383,6 +383,16 @@ export type ChronicleEvent = { day: number } & (
   | { kind: 'converted'; count: number }
   /** Pokřtěný vojvoda propustil vedlejší manželky (christianity.md – Jediná manželka). */
   | { kind: 'wives-released'; count: number; name?: string; estate?: ChronicleEstate }
+  /**
+   * Pozvaný hráč přijal pozvánku a je vazalem rodu (vassalage.md – Pozvánky a
+   * nováčci); do kroniky pána. Jméno pozvaného v tu chvíli ještě není – ves ani hlavu rodu nemá.
+   */
+  | { kind: 'invite-accepted' }
+  /**
+   * Pozvaný hráč `name` se rozehrál – pozvateli se připsal kredit nástupnictví (vassalage.md –
+   * Pozvánky a nováčci); do kroniky pozvatele. Bez jména – pozvaný ještě nemá hlavu rodu.
+   */
+  | { kind: 'invitee-played'; name?: string }
   /** Dohoda z jednání: rod `vassal` přísahal rodu `lord` (jména hlav rodů). */
   | { kind: 'negotiation-accepted'; lord: string; vassal: string }
   /** Vazalství skončilo formálním vypovězením (jména hlav rodů; text je neutrální, bez viníka). */

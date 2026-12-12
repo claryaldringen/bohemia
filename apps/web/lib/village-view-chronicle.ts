@@ -1634,6 +1634,12 @@ export function chronicleText(
       return event.count === 1 ? 'Pokřtil se 1 vesničan.' : `Pokřtilo se ${event.count} vesničanů.`;
     case 'wives-released':
       return `${lordLine(event)} propustil vedlejší manželky (${event.count}).`;
+    case 'invite-accepted':
+      return 'Pozvaný přijal pozvánku a stal se vazalem rodu.';
+    case 'invitee-played':
+      return event.name === undefined
+        ? 'Pozvaný se rozehrál.'
+        : `Pozvaný ${event.name} se rozehrál.`;
     case 'negotiation-accepted':
       return `${event.vassal} se stal vazalem ${genitiveOf(event.lord)}.`;
     case 'vassalage-renounced':
