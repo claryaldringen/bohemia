@@ -71,9 +71,6 @@ describe('negotiationView', () => {
       status: {},
       own: {
         houseId: 'h-a',
-        men: [],
-        senior: null,
-        lord: null,
         successionCredits: 0,
         hunger: null,
         shield: 0,

@@ -130,7 +130,7 @@ describe('housePanel', () => {
     const own = await housePanel(deps, { playerId: 'new', today: TODAY });
     expect(own.isolated).toBe(true);
     expect(own.inviteReason).toBe('Nejdřív musíš být na mapě světa.');
-    expect(own.own?.men.map((m) => m.name)).toEqual(['Nováček']);
+    expect(own.own?.houseId).toBe(newcomer.id);
     expect(own.others).toEqual([]);
     const lords = await housePanel(deps, { playerId: 'lord', today: TODAY });
     expect(lords.isolated).toBe(false);
@@ -140,7 +140,7 @@ describe('housePanel', () => {
     expect(lords.others.map((h) => h.houseId)).not.toContain(newcomer.id);
   });
 
-  it('páni, vazalové a ostatní se nepřekrývají, muži jsou od 16 let', async () => {
+  it('páni, vazalové a ostatní se nepřekrývají, štít počítá muže od 16 let', async () => {
     const { deps, make, vassalages } = await setup();
     const me = await make('me', 0, 0, [30, 12, 50]);
     const lord = await make('lord', 5, 0, [40]);
@@ -160,7 +160,7 @@ describe('housePanel', () => {
       });
     }
     const data = await housePanel(deps, { playerId: 'me', today: TODAY });
-    expect(data.own?.men.map((m) => m.age)).toEqual([30, 50]);
+    expect(data.own?.shield).toBe(2);
     expect(data.lords.map((h) => h.houseId)).toEqual([lord.id]);
     expect(data.vassals.map((h) => h.houseId)).toEqual([vassal.id]);
     expect(data.others.map((h) => h.houseId)).toEqual([other.id]);

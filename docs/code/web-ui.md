@@ -1170,9 +1170,9 @@ action `levyDialogs()` (rozdělení po vsích se počítá až tehdy, ne s dotaz
 - **Stolec:** `public/icons/house/throne.png` (render z Blenderu). `VillageListItem.senior`
   (`villageListItem(…, seniorVillageId)` z `House.senior`) → stolec u vsi seniora v `VillageList`
   (popisek „Senior rodu“) vedle praporce „Tvůj muž“.
-- **Panel rodu:** `PanelMan` nese `villageId` a `personId`; `housePanel` vrací `own.senior`,
-  `own.lord` a `own.successionCredits` (`SuccessionCreditRepository.unused`). Řadu portrétů mužů
-  nahradil rodokmen (sekce „Záložky Rod a Vazalové“ – `FamilyTree`). Pečeť s počtem
+- **Panel rodu:** `housePanel` vrací `own.successionCredits` (`SuccessionCreditRepository.unused`).
+  Řadu portrétů mužů nahradil rodokmen (sekce „Záložky Rod a Vazalové“ – `FamilyTree`; stolec
+  a praporec nese `familyTree`), muže rodu ani seniora `housePanel` nenačítá. Pečeť s počtem
   (`house-succession-credits`, popisek „Nástupnictví bez losu“) jen při počtu > 0.
 - Testy: `lib/__tests__/house-view.test.ts`, `hud/__tests__/VassalsPanel.behavior.test.tsx`; e2e
   `village.spec.ts` – „seniorát – v cizí vsi rodu stavební lišta zašedne s důvodem…“.

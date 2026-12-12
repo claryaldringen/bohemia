@@ -767,7 +767,7 @@ Pravidla: [vassalage.md](../design/vassalage.md) – Pozvaný jako vazal. Typy a
 ## Panel „Rod a vazalové“ – data a akce (úloha 1.10)
 
 - Use-case `housePanel(deps, { playerId, today })` (`application/house-panel.ts`) vrací
-  `HousePanelData`: `own` (id a muži vlastního rodu od 16 let), `lords` / `vassals` (`PublicHouse`
+  `HousePanelData`: `own` (id vlastního rodu, pečeť nástupnictví, hlad a štít – muži od 16 let), `lords` / `vassals` (`PublicHouse`
   z `VassalageRepository.activeOf` – páni jsou hrany, kde je rod vazalem, vazalové ty, kde je pánem),
   `others` (nejbližších `PANEL_OTHERS_LIMIT` = 12 cizích rodů bez pánů a vazalů), `invites`
   a `freeInviteSlots` (`INVITES.maxUnused` − nevyužité platné kódy). Hráč bez rodu dostane

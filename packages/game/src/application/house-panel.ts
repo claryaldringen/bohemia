@@ -8,7 +8,7 @@ import type { HungerLevel } from '../domain/village';
 import { INVITES, isInviteUnused } from '../domain/world';
 import type { ActivityRepository } from './activity';
 import type { DialogRepository } from './dialogs';
-import type { HouseRepository, PersonRef } from './houses';
+import type { HouseRepository } from './houses';
 import { INVITE_NEEDS_PLACEMENT, type InviteRepository } from './invites';
 import type { NegotiationRepository } from './negotiations';
 import type { SuccessionCreditRepository } from './succession-credits';
@@ -43,15 +43,6 @@ const PANEL_OTHERS_LIMIT = 12;
 
 /** Kolik využitých pozvánek panel ukáže (nejnovější první). */
 const PANEL_USED_INVITES = 6;
-
-/** Muž vlastního rodu v panelu (od 16 let). */
-export interface PanelMan {
-  name: string | null;
-  age: number;
-  villageName: string;
-  villageId: string;
-  personId: number;
-}
 
 /** Vydaná pozvánka: nevyužitá (platí do `validUntil`), nebo využitá pozvaným rodem. */
 export type PanelInvite =
@@ -205,13 +196,9 @@ export interface PanelDomainFood {
 export interface HousePanelData {
   /** Hráč má živý rod (bez něj je panel prázdný). */
   hasHouse: boolean;
-  /** Vlastní rod: id a muži od 16 let. */
+  /** Vlastní rod: id, pečeť nástupnictví, hlad a štít. */
   own: {
     houseId: string;
-    men: PanelMan[];
-    /** Senior rodu (stolec) a hráčův muž (praporec) – naposledy zapsaní, viz seniorate.md. */
-    senior: PersonRef | null;
-    lord: PersonRef | null;
     /** Nevyužitá nástupnictví bez losu (pečeť s počtem). */
     successionCredits: number;
     /** Nejhorší hlad ve vsích rodu (souhrn vsi), null = žádná aktivní ves. */
@@ -495,9 +482,6 @@ export async function housePanel(
   const usedHouseOf = (houseId: string | null): PublicHouse | null =>
     houseId !== null && entries.some((e) => e.house.id === houseId) ? publicOf(houseId) : null;
 
-  const ownEntry = entries.find((e) => e.house.id === own.id);
-  const ownView = ownEntry ? publicHouseOf(ownEntry, center, input.today) : null;
-
   const linked = new Set([...lordIds, ...vassalIds]);
   const nearby = seat
     ? (await deps.worldDirectory.nearestHouses(seat, PANEL_OTHERS_LIMIT + linked.size, own.id))
@@ -615,9 +599,6 @@ export async function housePanel(
     hasHouse: true,
     own: {
       houseId: own.id,
-      men: ownView?.men ?? [],
-      senior: own.senior,
-      lord: own.lord,
       successionCredits: await deps.successionCredits.unused(input.playerId),
       // vlastní rod hráč vidí přesně
       hunger: worstHunger(entries.find((e) => e.house.id === own.id)),

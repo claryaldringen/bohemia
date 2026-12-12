@@ -94,12 +94,6 @@ describe('houseView', () => {
       status: {},
       own: {
         houseId: 'h0',
-        men: [
-          { name: 'Jan', age: 34, villageName: 'Ves', villageId: 'v-1', personId: 1 },
-          { name: null, age: 62, villageName: 'Ves', villageId: 'v-2', personId: 2 },
-        ],
-        senior: { villageId: 'v-2', personId: 2 },
-        lord: { villageId: 'v-1', personId: 1 },
         successionCredits: 3,
         hunger: null,
         shield: 2,
