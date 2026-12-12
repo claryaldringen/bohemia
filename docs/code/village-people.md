@@ -1166,3 +1166,25 @@ Napadne-li hlava rodu vojvodu jiné vsi rodu, ves se odtrhne (`breakAway`, docs/
 Odtržení): do stavu vsi se zapíše `nobles` (jako u povýšeného vesničana – `dynastySenior` ji
 nepočítá, huť a křest řídí NPC rod), vojvoda vsi je hlavou nového NPC rodu. Vlastní ves hráčova muže
 se neodtrhne nikdy (boj bez války).
+
+## Rodokmen (family-tree.md)
+
+- **Strom rodu a historie hlav** ([family-tree.md](../design/family-tree.md) – Rod – rodokmen;
+  plán 2026-12-12-family-tree – Úloha 3; `people/family-tree.ts`, čisté funkce): `familyTreeOf`
+  – strom rodu po otcích ze všech předaných vsí (`FamilyVillage` – lidé, `ancestors`, rod,
+  `lineMoves`) jako řádky `FamilyTreeNode` do hloubky (`depth`, `fatherIndex`; kořeny a děti od
+  nejstaršího – oba žijící podle dne narození, jinak podle id v číslování téže vsi). **Členové** =
+  žijící muži rodu (`isLineMan`, bez povýšených – `noble`) a žijící děti mužů rodu (synové
+  i dcery – Martin 12. 12. 2026: „každý na svém místě pod svým otcem“); **spojky** = zemřelí na
+  cestě od člena nahoru (`living` null; jméno z `dynasty.deceased` nebo kroniky vojvodů, jinak
+  null); **manželky** u žijících mužů rodu (hlavní první). Muži rodu jsou i otcové mužů rodu
+  a zemřelí synové mužů rodu, kteří jsou otci (dcera zemřelého strýce). Kdo je kdo napříč vsemi:
+  `canonicalRef` (id menší než `firstId` vsi z `FamilyLinks` patří mateřské vsi, přes víc pater),
+  `personKeys` a přesuny mužů rodu (`LineMove` – přesunutý muž je jeden uzel, otec z přesunu,
+  nemá-li ho člověk). Stejné číslo v cizí vsi nikam nepřipojí (vlastní kořen). Ves, kde člověk
+  žije, strom nese jen pro klik a stolec – rozhraní ji neukazuje (Martin: „sídla můžeš vynechat“).
+  `lordHistoryFromStates` – historie hlav (`LordHistoryEntry`) ze stavů vsí pro rod bez historie:
+  zemřelí vojvodové mateřské vsi do založení vsi hlavy, zemřelí vojvodové vsi hlavy do začátku
+  vlády dnešní hlavy a její otevřený řádek (od `successionDay`, jinak jejího záznamu vojvody,
+  jinak od založení vsi); vojvoda, který se z mateřské vsi jen přestěhoval (osadník se stejným id
+  pod `firstId`), má jeden řádek; stejný den začátku se nezdvojí.

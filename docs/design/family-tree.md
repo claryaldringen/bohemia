@@ -27,6 +27,11 @@ Navazuje na [vojvodovu rodinu](lord.md) (Rod vojvody, Manželky), [seniorát](se
                  └ bratr, 30 let, Lhota
   ```
 
+- **Změna rozsahu (Martin 12. 12. 2026):** na dotaz „ve stromu jsou všichni žijící členové rodu,
+  každý na svém místě pod svým otcem; zemřelí, kteří nevládli, ve stromu nejsou, kromě případů,
+  kdy přes ně vede cesta k někomu živému (zemřelý strýc jako zašedlé jméno, aby bratranec věděl,
+  kam patří)“ Martin odpověděl „**Ano.**“ A dál: „**A sídla můžeš vynechat - jeden vojvoda může
+  vládnout klidně ve 30 vesnicích a každý týden se nacházet v jiné**“.
 - Na otázku, zda strom vazalů celý oběma směry: „**Celý strom – časem se to v politických
   jednáních bude hodit**“.
 - Rozhraní jako v 0 A.D.: bez popisků, ikony, portréty a čísla; slova jen v popiscích (Tooltip).
@@ -41,10 +46,11 @@ hráč nevidí vůbec.
 
 ## Cíle, ne-cíle
 
-- **Cíl:** rod jako rodový strom – kmen hlav rodu a dnešní generace (Martin).
+- **Cíl:** rod jako rodový strom – kmen hlav rodu a všichni žijící členové rodu, každý pod svým
+  otcem (Martin).
 - **Cíl:** vazalové zvlášť, také jako strom – celý nahoru i dolů (Martin).
-- **Ne-cíl:** zemřelí, kteří nevládli (Martin – nejsou ve stromu); vnuci, strýcové a bratranci
-  (nejsou v rozsahu, který Martin schválil – viz [Otevřené otázky](#otevřené-otázky), 1).
+- **Ne-cíl:** zemřelí, kteří nevládli – ve stromu jen jako spojka k živým (Martin); ves, kde člověk
+  žije (Martin – „sídla můžeš vynechat“).
 - **Ne-cíl:** nové akce. Strom jen ukazuje; akce nad rody zůstávají, jaké jsou dnes.
 
 ## Záložky knihy – Rod a Vazalové (návrh Clauda)
@@ -74,22 +80,33 @@ vazalství a spory otevřou Vazalové.
   smrti předchozí hlavy a končí dnem její vlastní smrti (návrh Clauda). Hlava, která se jen
   přestěhovala do jiné vsi rodu, vládne dál – kmen se nemění.
 
-### Dnešní generace
+### Žijící členové rodu
 
-- **Dnešní hlava rodu, jeho manželka, děti a sourozenci** (Martin) – s portrétem podle věku
-  a pohlaví, věkem a vsí, kde žije. Jméno, věk, ves a vztah („syn“, „sestra“, „manželka“)
-  v popisku, např. „Bořivoj, syn, 14 let – Vlkov“.
-- Uspořádání podle náčrtu: manželka vedle hlavy, pod hlavou děti od nejstaršího, pak sourozenci
-  od nejstaršího (návrh Clauda – pořadí náčrtu).
+- **Všichni žijící členové rodu, každý na svém místě pod svým otcem** (Martin): synové a dcery
+  mužů rodu po meči – dnešní hlava, její děti a vnuci, sourozenci, strýcové a tety, bratranci
+  a sestřenice, synovci… U každého **portrét podle věku a pohlaví a věk**; jméno a vztah
+  k dnešní hlavě („syn“, „sestra“, „bratranec“) v popisku. **Ves, kde žije, strom neukazuje**
+  (Martin: „sídla můžeš vynechat“).
+- **Zemřelí, kteří nevládli, ve stromu nejsou – kromě spojek** (Martin): zemřelý, přes kterého vede
+  cesta k někomu živému (strýc bratrance), je ve stromu jako **zašedlé jméno**. Jméno spojky hra
+  zná jen u pojmenovaných mužů rodu, které si pamatuje (zemřelí muži rodu se ořezávají, kronika
+  vojvodů vsí); jinak je spojka bez jména (návrh Clauda).
+- **Manželky:** u každého žijícího muže rodu ve stromu jeho manželky, hlavní první – jsou to
+  členky rodu (návrh Clauda). Děti dcery rodu patří rodu jejího muže – ve stromu nejsou (strom je
+  po otcích – Martin: „pod svým otcem“).
+- Pořadí: děti pod otcem od nejstaršího (návrh Clauda).
 - **Sourozenec** = má téhož otce nebo touž matku jako hlava rodu (i nevlastní – z vedlejší
-  manželky otce). **Dítě** = otcem je hlava rodu. (Návrh Clauda podle [příbuzenství](kinship.md).)
-- Klik na portrét přepne pohled na ves, kde člověk žije (jako dnes klik na muže rodu).
-- Hlava rodu, která je právě na cestě do jiné vsi rodu (dosazení vojvody), je v kmeni; dnešní
-  generace se ukáže, až dorazí.
+  manželky otce); ve stromu stojí pod společným otcem. **Dítě** = otcem je muž rodu. (Návrh
+  Clauda podle [příbuzenství](kinship.md).)
+- Senior rodu je ve stromu – stolec seniora je u něj.
+- Klik na portrét přepne pohled na ves, kde člověk žije (jako dnes klik na muže rodu – návrh
+  Clauda; ves se jen neukazuje).
+- Hlava rodu, která je právě na cestě do jiné vsi rodu (dosazení vojvody), je v kmeni; ve stromu
+  se ukáže, až dorazí.
 
 ### Příbuzní v jiné vsi rodu (návrh Clauda)
 
-Sourozenec nebo dítě může žít v jiné vsi rodu – syn odešel založit novou ves, bratr byl dosazen
+Člen rodu může žít v jiné vsi rodu – syn odešel založit novou ves, bratr byl dosazen
 za vojvodu do vsi bez muže rodu, nebo hlava rodu sama odešla a sourozenci zůstali doma. Lidé si
 při odchodu s osadníky nesou své příbuzné vazby, při dosazení vojvody se otec dosazeného
 zapomene. Proto si nově:
@@ -97,12 +114,17 @@ zapomene. Proto si nově:
 - **ves zapamatuje, ze které vsi rodu vzešla** (založili ji osadníci z ní),
 - **ves zapamatuje u dosazeného muže, kdo byl jeho otec a matka** ve vsi, odkud přišel.
 
-Podle toho strom pozná sourozence a děti ve všech vsích rodu.
+Podle toho strom pozná, kdo je čí otec, ve všech vsích rodu. Zemřelé rodiče žijících si ves
+pamatuje (příbuzenství – předkové), pojmenované zemřelé muže rodu jejich rod; z nich strom skládá
+spojky.
 
 ### Co strom nepozná
 
 Vsi založené a muži dosazení **před zavedením rodokmenu** si odkud a po kom nepamatují – takový
-sourozenec nebo syn v jiné vsi ve stromu chybí (návrh Clauda: dohledat to nejde). Svět se
+člen rodu v jiné vsi stojí ve stromu bez spojení s ostatními (vlastní větev nahoře) nebo chybí
+(návrh Clauda: dohledat to nejde). Dcera zemřelého muže rodu, po kterém nezůstal žádný živý muž
+rodu a jehož otec ani on nebyli vojvodou ani pojmenovaným zemřelým mužem rodu, se jako členka
+rodu nepozná. Svět se
 spouští 1. 1. 2027, takže se to týká jen vývojových světů.
 
 ## Historie hlav rodu (návrh Clauda)
@@ -143,31 +165,31 @@ spouští 1. 1. 2027, takže se to týká jen vývojových světů.
 
 - Bez popisků a průvodce: portréty, ikony a čísla; slova (jména, vztahy, roky v textu, důvody)
   jen v popiscích (`Tooltip`).
-- **Rod:** kmen jako svislá řada malých portrétů hlav rodu s roky, spojená čarou; pod poslední
-  hlavou (praporec) dnešní generace – manželka vedle, děti a sourozenci pod ním. Stolec seniora
-  zůstává u toho, kdo ve stromu je.
+- **Rod:** kmen jako svislá řada malých portrétů hlav rodu s roky, spojená čarou; vedle strom
+  žijících členů rodu po otcích – portrét a věk, manželky vedle muže, spojky zašedlé, bez vsí.
+  Dnešní hlava s praporcem, senior se stolcem.
 - **Vazalové:** řádek Páni (praporec) – páni a jejich páni odsazení podle patra; řádek Vazalové
   (štít) – vazalové a jejich vazalové odsazení podle patra, jako dnes. Rod bez pána má v řádku
   Páni dnešní praporec „Nezávislý“.
 
 ## Otevřené otázky
 
-1. **Strýcové, bratranci a senior.** Dnes záložka Rod ukazuje všechny muže rodu od 16 let
-   – i strýce Soběslava, který je seniorem rodu (stolec), a bratrance ve Lhotě. Ve stromu podle
-   schváleného rozsahu nebudou. Stačí strom, nebo má pod ním zůstat i řada všech mužů rodu jako
-   dnes? (Návrh Clauda: stačí strom; stolec se ukáže, jen je-li senior ve stromu.)
+Žádné – otázka strýců, bratranců a seniora je rozhodnutá (Martin 12. 12. 2026, viz Rozhodnutí).
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                       | Kdo                   |
-| ------------------------------------------------------------------------------------------------ | --------------------- |
-| Rod jako rodový strom, vazalové zvlášť jako strom                                                | Martin (12. 12. 2026) |
-| Rozsah rodokmenu: kmen hlav rodu se jmény a roky, dnešní generace, bez zemřelých, kteří nevládli | Martin (12. 12. 2026) |
-| Strom vazalů celý nahoru i dolů                                                                  | Martin (12. 12. 2026) |
-| Dvě záložky Rod a Vazalové, co do které patří                                                    | návrh Clauda          |
-| Historie hlav rodu v rodu, převod hrajících rodů z vojvodů vsi                                   | návrh Clauda          |
-| Ves si pamatuje mateřskou ves a rodiče dosazeného muže                                           | návrh Clauda          |
-| Rod pod dvěma rody stromu: pod každým, rozvinout jednou; kruh se zastaví                         | návrh Clauda          |
-| Akce nad rody ve stromu jako dnes v řádku Hráči                                                  | návrh Clauda          |
-| Ve stromu všechny manželky dnešní hlavy, hlavní první                                            | návrh Clauda          |
-| Dcera provdaná do cizí vsi ve stromu není (hra nezná její věk ani zda žije)                      | návrh Clauda          |
+| Rozhodnutí                                                                                        | Kdo                   |
+| ------------------------------------------------------------------------------------------------- | --------------------- |
+| Rod jako rodový strom, vazalové zvlášť jako strom                                                 | Martin (12. 12. 2026) |
+| Rozsah rodokmenu: kmen hlav rodu se jmény a roky, dnešní generace, bez zemřelých, kteří nevládli  | Martin (12. 12. 2026) |
+| Ve stromu všichni žijící členové rodu pod svým otcem; zemřelí nevládnoucí jen jako spojka k živým | Martin (12. 12. 2026) |
+| Strom neukazuje ves, kde člověk žije                                                              | Martin (12. 12. 2026) |
+| Manželky u každého žijícího muže rodu ve stromu (hlavní první) – členky rodu                      | návrh Clauda          |
+| Spojka bez známého jména je ve stromu bez jména                                                   | návrh Clauda          |
+| Strom vazalů celý nahoru i dolů                                                                   | Martin (12. 12. 2026) |
+| Dvě záložky Rod a Vazalové, co do které patří                                                     | návrh Clauda          |
+| Historie hlav rodu v rodu, převod hrajících rodů z vojvodů vsi                                    | návrh Clauda          |
+| Ves si pamatuje mateřskou ves a rodiče dosazeného muže                                            | návrh Clauda          |
+| Rod pod dvěma rody stromu: pod každým, rozvinout jednou; kruh se zastaví                          | návrh Clauda          |
+| Akce nad rody ve stromu jako dnes v řádku Hráči                                                   | návrh Clauda          |
+| Dcera provdaná do cizí vsi ve stromu není (hra nezná její věk ani zda žije)                       | návrh Clauda          |

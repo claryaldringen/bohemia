@@ -101,6 +101,7 @@ export * from './people/desecration';
 export * from './people/baptism';
 export * from './people/dynasty-names';
 export * from './people/seniority';
+export * from './people/family-tree';
 export * from './steward/steward-state';
 export * from './steward/steward-land';
 export * from './steward/steward-plan';
