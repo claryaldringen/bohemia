@@ -156,10 +156,6 @@ spouští 1. 1. 2027, takže se to týká jen vývojových světů.
    – i strýce Soběslava, který je seniorem rodu (stolec), a bratrance ve Lhotě. Ve stromu podle
    schváleného rozsahu nebudou. Stačí strom, nebo má pod ním zůstat i řada všech mužů rodu jako
    dnes? (Návrh Clauda: stačí strom; stolec se ukáže, jen je-li senior ve stromu.)
-2. **Vedlejší manželky.** Vratislav má hlavní manželku a dvě vedlejší. Mají být ve stromu všechny
-   tři, nebo jen hlavní? (Návrh Clauda: všechny – jsou to žijící členky rodu; hlavní první.)
-3. **Dcera provdaná pryč.** Vratislavova dcera Ludmila se provdala do sousední vsi na sever. Má
-   ve stromu být? Hra o ní ví jen to, kam se provdala – věk ani zda žije. (Návrh Clauda: ne.)
 
 ## Rozhodnutí
 
@@ -173,3 +169,5 @@ spouští 1. 1. 2027, takže se to týká jen vývojových světů.
 | Ves si pamatuje mateřskou ves a rodiče dosazeného muže                                           | návrh Clauda          |
 | Rod pod dvěma rody stromu: pod každým, rozvinout jednou; kruh se zastaví                         | návrh Clauda          |
 | Akce nad rody ve stromu jako dnes v řádku Hráči                                                  | návrh Clauda          |
+| Ve stromu všechny manželky dnešní hlavy, hlavní první                                            | návrh Clauda          |
+| Dcera provdaná do cizí vsi ve stromu není (hra nezná její věk ani zda žije)                      | návrh Clauda          |
