@@ -6,7 +6,7 @@
 // v jiném okně (lib/dev-login.ts), heslo v scripts/dev-account.ts.
 //
 // Spuštění z kořene repa: npm run db:seed-test-world
-//   -- --reset    rody a vsi testovacích účtů zruší (Začít znovu – restartGame) a založí znovu
+//   -- --reset    rody a vsi testovacích účtů zruší (restartGame s discard – archiv) a založí znovu
 //   -- --dry-run  jen vybere políčka a vypíše je, nic nezapíše
 // Databáze z DATABASE_URL (výchozí bohemia), svět (WORLD_START, WORLD_END, WORLD_SEED) jako worker
 // z apps/web/.env.local – proměnné z prostředí mají přednost.

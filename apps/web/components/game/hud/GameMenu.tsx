@@ -9,8 +9,11 @@ import { Tooltip } from './Tooltip';
 /** Co v nabídce právě běží na serveru – tlačítka jsou pak zamčená. */
 export type GameMenuBusy = 'restart' | 'signOut' | null;
 
-/** Varování před Začít znovu se živou vsí (nezlomitelná mezera – „v“ nezůstane na konci řádku). */
-export const RESTART_WARNING = 'Ves i rod zaniknou, začneš v\u00a0nové krajině.';
+/**
+ * Varování před Začít znovu se živou vsí – rod zůstane ve světě a vede ho NPC (nezlomitelná
+ * mezera – „v“ nezůstane na konci řádku).
+ */
+export const RESTART_WARNING = 'Rod převezme NPC, začneš v\u00a0nové krajině.';
 
 function MenuButton({
   onClick,

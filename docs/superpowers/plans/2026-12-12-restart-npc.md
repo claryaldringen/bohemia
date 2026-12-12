@@ -110,8 +110,10 @@
 - Modify: `apps/web/components/game/hud/GameMenu.tsx` (`RESTART_WARNING = 'Rod převezme NPC, začneš v nové krajině.'`), `apps/web/components/game/hud/__tests__/GameMenu.test.tsx`, `apps/web/lib/game.ts` (`restartGameForPlayer` bez `finishSurrendered`, `handOver` v závislostech, doc komentář), `apps/web/lib/player-notices.ts` (+ test – viz Rozhodnutí plánu 6), `apps/web/scripts/seed-test-world.ts` (`--reset` s `discard: true`), `apps/web/e2e/village.spec.ts` (test „nabídka hry (F10) … Začít znovu se živou vsí“: staré sídlo není v archivu, `owner_id` je `npc-<rod>`, rod `kind 'npc'`, ves má zapnutého správce, hráč má nové sídlo a předvyplněné jméno), další specy, které po Začít znovu čekají archiv (`grep -rn "archived_at\|restartGame" apps/web/e2e`)
 - Docs: `docs/code/web-ui.md` (nabídka hry, `restartGameForPlayer`), `docs/code/accounts.md` (`:89` – `--reset` s `discard`)
 
-- [ ] **Step 1:** testy komponenty a e2e upravit → FAIL → **Step 2:** implementace → **Step 3:** PASS; `cd apps/web && TEST_DATABASE=<DB> E2E_PORT=<PORT> npx playwright test e2e/village.spec.ts --workers=1`.
-- [ ] **Step 4:** docs, commit `feat(web): Začít znovu – rod převezme NPC`.
+- [x] **Step 1:** testy komponenty a e2e upravit → FAIL → **Step 2:** implementace → **Step 3:** PASS; `cd apps/web && TEST_DATABASE=<DB> E2E_PORT=<PORT> npx playwright test e2e/village.spec.ts --workers=1`.
+- [x] **Step 4:** docs, commit `feat(web): Začít znovu – rod převezme NPC`.
+
+**Hotovo – odchylky:** (12. 12. 2026) `restartGameForPlayer` a `seed-test-world --reset` s `discard: true` udělala už Úloha 4; tady jen text potvrzení (s nezlomitelnou mezerou za „v“ jako dosud), test komponenty, komentář skriptu a docs. `player-notices.ts`: výpis neumí neznámý druh přeskočit (`textOf` bez větve `default`), text `village-surrendered` proto zůstal – jen komentář a název testu („starší záznam“). e2e: Začít znovu z nabídky dávalo jen `village.spec.ts` – test nabídky hry přepsán na nové pravidlo (sídlo mimo archiv, sídelní, drží ho `npc-<rod>`; rod `kind 'npc'`, nekončí; NPC účet bez řádku `account`; ves žije a má zapnutého správce; hráč má jediný nový rod `kind 'player'` a nové sídlo s předvyplněným jménem). Obrazovky porážky („když ves vymře…“, „když vymře rod po meči…“) jsou konec hry – archiv beze změny. Jiný spec restart k úklidu nepoužívá; `expedition-surrender-lead` v `group-raid.spec.ts` je bílá vlajka vojvody (beze změny). FAIL kroku 1 nebyl pozorován – implementace (Úloha 4) předběhla testy.
 
 ### Úloha 6: Dokončení
 

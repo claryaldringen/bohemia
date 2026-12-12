@@ -64,7 +64,7 @@ describe('GameMenuPanel', () => {
   it('potvrzení varuje krátce a nabídne Začít znovu / Zrušit', () => {
     const html = render('confirm');
     expect(html).toContain(RESTART_WARNING);
-    expect(RESTART_WARNING).toBe('Ves i rod zaniknou, začneš v\u00a0nové krajině.');
+    expect(RESTART_WARNING).toBe('Rod převezme NPC, začneš v\u00a0nové krajině.');
     expect(html).toContain('aria-describedby="game-menu-warning"');
     // varování na jeden řádek – panel se kvůli němu rozšíří (w-max), nezalomí se
     expect(html).toMatch(/<p id="game-menu-warning"[^>]*class="[^"]*whitespace-nowrap/);

@@ -128,7 +128,7 @@ describe('playerNoticeLine', () => {
     expect(noticePanel('campaign-disbanded')).toBe('war');
   });
 
-  it('ves se vzdala (Začít znovu obránce) – jméno vsi, panel války', () => {
+  it('ves se vzdala (starší záznam – Začít znovu obránce do 12. 12.) – jméno vsi, panel války', () => {
     const payload = { villageId: 'v1', name: 'Lhota', campaignId: 'c1' };
     const yielded = notice({ kind: 'village-surrendered', payload });
     expect(playerNoticeLine(yielded).text).toBe('Lhota se vzdala a připadla ti.');

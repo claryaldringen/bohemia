@@ -968,7 +968,7 @@ test('když vymře rod po meči, hra skončí kronikou rodu – Začít znovu p�
   await expect(panel.getByTestId('line-name-input')).toHaveValue('Ctibor');
 });
 
-test('nabídka hry (F10) zruší umisťování a Začít znovu se živou vsí po potvrzení dá nové sídlo', async ({
+test('nabídka hry (F10) zruší umisťování a Začít znovu se živou vsí předá rod NPC a dá nové sídlo', async ({
   page,
 }) => {
   const { email, seat: s } = await newPlayer(page, 'nabidka');
@@ -976,6 +976,11 @@ test('nabídka hry (F10) zruší umisťování a Začít znovu se živou vsí po
   const grid = page.getByTestId('build-grid');
   const field = grid.getByRole('button', { name: 'Pole' });
   const menu = page.getByRole('dialog', { name: 'Nabídka' });
+  const [player] = await query<{ id: string }>('SELECT id FROM "user" WHERE email = $1', [email]);
+  const [house] = await query<{ id: string }>(
+    'SELECT id FROM house WHERE player_id = $1 AND ended_at IS NULL',
+    [player!.id],
+  );
 
   // F10 otevře nabídku jako v 0 A.D. – rozběhnuté umisťování skončí, zkratky staveb neběží.
   await field.click();
@@ -992,7 +997,7 @@ test('nabídka hry (F10) zruší umisťování a Začít znovu se živou vsí po
 
   // Se živou vsí jen po potvrzení v panelu – Zrušit vrátí k položkám a nic se nestane.
   await menu.getByRole('button', { name: 'Začít znovu' }).click();
-  await expect(menu.getByText('Ves i rod zaniknou, začneš v nové krajině.')).toBeVisible();
+  await expect(menu.getByText('Rod převezme NPC, začneš v nové krajině.')).toBeVisible();
   await menu.getByRole('button', { name: 'Zrušit' }).click();
   await expect(menu.getByRole('button', { name: 'Odhlásit' })).toBeVisible();
   expect((await seat(email)).settlementId).toBe(s.settlementId);
@@ -1018,15 +1023,31 @@ test('nabídka hry (F10) zruší umisťování a Začít znovu se živou vsí po
 
   const fresh = await seat(email);
   expect(fresh.settlementId).not.toBe(s.settlementId);
-  const [old] = await query<{ archived: boolean; is_seat: boolean }>(
-    'SELECT archived_at IS NOT NULL AS archived, is_seat FROM settlement WHERE id = $1',
+  // Starý rod zůstal ve světě a vede ho NPC (population.md – Rod převezme NPC): sídlo není
+  // v archivu, drží ho NPC účet rodu, rod je NPC a ves má zapnutého správce.
+  const npc = `npc-${house!.id}`;
+  const [old] = await query<{ archived: boolean; is_seat: boolean; owner_id: string }>(
+    'SELECT archived_at IS NOT NULL AS archived, is_seat, owner_id FROM settlement WHERE id = $1',
     [s.settlementId],
   );
-  expect(old).toEqual({ archived: true, is_seat: false });
-  // opuštěná ves zůstala v archivu, jak byla – nevymřela, jen se dál nedopočítává
-  const abandoned = await villageState(s.settlementId);
-  expect(abandoned.extinctDay).toBeUndefined();
-  expect(abandoned.people.length).toBeGreaterThan(0);
+  expect(old).toEqual({ archived: false, is_seat: true, owner_id: npc });
+  expect(
+    await query('SELECT kind, player_id, ended_at FROM house WHERE id = $1', [house!.id]),
+  ).toEqual([{ kind: 'npc', player_id: npc, ended_at: null }]);
+  // NPC účet se přihlásit nedá – nemá přihlašovací účet
+  expect(await query('SELECT 1 FROM account WHERE user_id = $1', [npc])).toEqual([]);
+  const handedOver = await villageState(s.settlementId);
+  expect(handedOver.extinctDay).toBeUndefined();
+  expect(handedOver.people.length).toBeGreaterThan(0);
+  expect(handedOver.steward?.on).toBe(true);
+  // hráč má nový rod (nováček), starý mu nepatří
+  const newHouse = await query<{ id: string; kind: string }>(
+    'SELECT id, kind FROM house WHERE player_id = $1 AND ended_at IS NULL',
+    [player!.id],
+  );
+  expect(newHouse).toHaveLength(1);
+  expect(newHouse[0]!.kind).toBe('player');
+  expect(newHouse[0]!.id).not.toBe(house!.id);
   expect(
     await query('SELECT 1 FROM village WHERE settlement_id = $1', [fresh.settlementId]),
   ).toEqual([]);

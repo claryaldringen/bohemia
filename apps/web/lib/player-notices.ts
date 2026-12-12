@@ -294,7 +294,8 @@ function textOf(n: PlayerNotice): string {
       return campaignReturnedText(n.payload);
     case 'campaign-disbanded':
       return 'Výprava se rozpadla.';
-    // Začít znovu obránce (war.md – Začít znovu během nájezdu; text návrh Clauda)
+    // jen starší záznamy – Začít znovu obránce ves vzdávalo do 12. 12. 2026, teď rod převezme NPC
+    // (population.md – Rod převezme NPC); výpis neumí neznámý druh přeskočit, text proto zůstává
     case 'village-surrendered':
       return `${stringOf(n.payload.name) ?? 'Ves'} se vzdala a připadla ti.`;
     // návrat hloučku výpravy (expeditions.md – Upozornění; lord-control.md: „Bořivoj se vrátil.“)
