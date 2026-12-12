@@ -3,6 +3,7 @@ export * from './houses';
 export * from './hand-over';
 export * from './world-directory';
 export * from './house-panel';
+export * from './house-actions';
 export * from './notices';
 export * from './negotiations';
 export * from './negotiate';

@@ -102,8 +102,6 @@ export const VASSALAGE = {
   },
   /** Do jaké hloubky sítě (kroků od obou stran) upozornění na vypovězení dojde (návrh Clauda). */
   noticeDepth: 12,
-  /** Kolik pater vazalů pod hráčem panel ukáže (Přehled pána – strom pod sebou; návrh Clauda). */
-  panelTreeDepth: 6,
   /** Rozsudek bez vyjádření: po 1 skutečném dni (ms). */
   verdictAfterMs: 86_400_000,
   /** Rozsudek „mír“ platí tolik herních let (návrh Clauda – „mír na dobu“). */

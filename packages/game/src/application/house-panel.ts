@@ -1,6 +1,5 @@
 import { canOpen, respondingHouse, type TermItem } from '../domain/negotiation';
-import { treeBelowDepths } from '../domain/vassalage/tree';
-import { VASSALAGE } from '../domain/vassalage/rules-vassalage';
+import { vassalTree } from '../domain/vassalage/tree';
 import { serviceEstimate, type ServiceEstimate } from '../domain/vassalage/service-estimate';
 import { dateOfDayIndex } from '../domain/calendar';
 import { cattleFoodKg } from '../domain/vassalage/domain-food';
@@ -100,13 +99,18 @@ export interface PanelAgreement {
   levyYears: number | null;
 }
 
-/** Rod ve stromu pod hráčem: kdo je vazalem koho, podmínky té dohody a ikony stavu. */
+/**
+ * Rod ve stromu pod hráčem: kdo je vazalem koho, podmínky té dohody a ikony stavu. Rod pod dvěma
+ * rody stromu je tu u každé dohody; jeho vazalové jen u prvního výskytu (family-tree.md – Vazalové).
+ */
 export interface PanelTreeNode {
   house: PublicHouse;
   /** 1 = přímý vazal hráče, 2 = vazal vazala… */
   depth: number;
   /** Pán, od kterého k rodu vede dohoda. */
   parentHouseId: string;
+  /** Vazalové rodu jsou výš ve stromu (nebo je to hráčův rod přes kruh) – tady se nerozvine. */
+  repeat?: true;
   vassalageId: string;
   terms: VassalTerms;
   breaches: number;
@@ -114,6 +118,20 @@ export interface PanelTreeNode {
   hunger: HungerLevel | null;
   /** Odhad mužů rodu schopných služby („6–8“ – groups.md, 12j); přesně je hráč vidí jen u sebe. */
   shield: ServiceEstimate;
+}
+
+/**
+ * Rod ve stromu nad hráčem (páni, páni pánů… až k rodům bez pána): jen veřejný pohled – podmínky
+ * cizích dohod hráč nevidí (family-tree.md – Vazalové).
+ */
+export interface PanelAboveNode {
+  house: PublicHouse;
+  /** 1 = přímý pán hráče, 2 = pán pána… */
+  depth: number;
+  /** Vazal o patro níž, jehož pánem rod je (u přímého pána hráčův rod). */
+  childHouseId: string;
+  /** Páni rodu jsou výš ve stromu (nebo je to hráčův rod přes kruh) – tady se nerozvine. */
+  repeat?: true;
 }
 
 /** Co smí hráč vůči cizímu rodu: důvod zašednutí (null = smí) u obou druhů nabídky a blokování. */
@@ -203,8 +221,10 @@ export interface HousePanelData {
   } | null;
   /** Dohody hráčova rodu s pány a vazaly, i s podmínkami a neplněním. */
   agreements: PanelAgreement[];
-  /** Strom vazalů pod hráčem do `VASSALAGE.panelTreeDepth` pater, po patrech. */
+  /** Celý strom vazalů pod hráčem (až k rodům bez vazalů), po patrech. */
   tree: PanelTreeNode[];
+  /** Celý strom pánů nad hráčem (až k rodům bez pána), po patrech. */
+  treeAbove: PanelAboveNode[];
   /** Ikony stavu přímých pánů a vazalů podle id rodu (hlad, odhad štítu). */
   status: Record<string, { hunger: HungerLevel | null; shield: ServiceEstimate }>;
   lords: PublicHouse[];
@@ -268,6 +288,7 @@ const EMPTY: HousePanelData = {
   others: [],
   agreements: [],
   tree: [],
+  treeAbove: [],
   status: {},
   invites: [],
   freeInviteSlots: 0,
@@ -392,9 +413,9 @@ export async function housePanel(
 
   const open = await deps.negotiations.transaction((tx) => tx.openOf(own.id));
 
-  // strom pod hráčem: struktura z hran sítě, podmínky z dohod pánů v něm
-  const edges = await deps.vassalages.edgesNear(own.id, VASSALAGE.panelTreeDepth);
-  const treeNodes = treeBelowDepths(edges, own.id, VASSALAGE.panelTreeDepth);
+  // strom pod hráčem: struktura z hran sítě, podmínky z dohod pánů v něm; nad hráčem jen rody
+  const treeNodes = vassalTree(await deps.vassalages.edgesBelow(own.id), own.id, 'below');
+  const aboveNodes = vassalTree(await deps.vassalages.edgesAbove(own.id), own.id, 'above');
   const recordsOf = new Map<string, Awaited<ReturnType<VassalageRepository['activeOf']>>>();
   recordsOf.set(own.id, vassalages);
   const treeRecords = new Map<string, (typeof vassalages)[number]>();
@@ -439,6 +460,7 @@ export async function housePanel(
       ...lordIds,
       ...vassalIds,
       ...treeNodes.map((n) => n.houseId),
+      ...aboveNodes.map((n) => n.houseId),
       ...open.map((n) => (n.initiatorHouseId === own.id ? n.recipientHouseId : n.initiatorHouseId)),
       ...[...usedHouseIds.values()].flatMap((id) => (id ? [id] : [])),
       ...activeWars.map((w) => warOpponent(w, own.id)),
@@ -538,9 +560,16 @@ export async function housePanel(
         terms: record.terms,
         breaches: record.breaches,
         ...statusOf(node.houseId),
+        ...(node.repeat ? { repeat: true as const } : {}),
       },
     ];
   });
+  const treeAbove = aboveNodes.map((node): PanelAboveNode => ({
+    house: publicOf(node.houseId),
+    depth: node.depth,
+    childHouseId: node.parentHouseId,
+    ...(node.repeat ? { repeat: true as const } : {}),
+  }));
 
   const negotiations = open.map((n): PanelNegotiation => {
     const otherId = n.initiatorHouseId === own.id ? n.recipientHouseId : n.initiatorHouseId;
@@ -556,46 +585,12 @@ export async function housePanel(
     };
   });
 
-  // důvody zašednutí tlačítek u cizích hráčů – pravidla `canOpen`, web je jen zobrazí
-  const actions: Record<string, PanelPlayerActions> = {};
-  await deps.negotiations.transaction(async (tx): Promise<void> => {
-    const nearEdges = await tx.vassalages.edgesNear(own.id, 1);
-    for (const other of nearby) {
-      const base = {
-        now,
-        fromAlive: true,
-        toAlive: true,
-        blockedByTarget: await tx.blocks(other.houseId, own.id),
-        negotiationOpen: (await tx.openBetween(own.id, other.houseId)) !== null,
-        rejectedByTargetAt: await tx.lastReject(own.id, other.houseId),
-        edges: nearEdges,
-      };
-      actions[other.houseId] = {
-        offer: canOpen({
-          ...base,
-          from: own.id,
-          to: other.houseId,
-          oath: { lord: own.id, vassal: other.houseId },
-        }),
-        request: canOpen({
-          ...base,
-          from: own.id,
-          to: other.houseId,
-          oath: { lord: other.houseId, vassal: own.id },
-        }),
-        blockedByMe: await tx.blocks(own.id, other.houseId),
-        war: null,
-      };
-    }
-  });
-  // opověď války: ochrana nováčka, běžící válka a jednání (war.md – Co hráč vidí)
-  if (deps.wars) {
-    for (const other of nearby) {
-      const action = actions[other.houseId];
-      if (!action) continue;
-      action.war = await warReason(deps, deps.wars, other.houseId, own.id, now);
-    }
-  }
+  const actions = await panelActionsOf(
+    deps,
+    own,
+    nearby.map((h) => h.houseId),
+    now,
+  );
 
   const invites: PanelInvite[] = [];
   for (const invite of allInvites) {
@@ -627,6 +622,7 @@ export async function housePanel(
     },
     agreements,
     tree,
+    treeAbove,
     status,
     lords: lordIds.map(publicOf),
     vassals: vassalIds.map(publicOf),
@@ -683,9 +679,70 @@ function protectionEnd(
   return until !== null && until.getTime() > now.getTime() ? until : null;
 }
 
+/** Co potřebují akce vůči cizím rodům (`panelActionsOf`). */
+export interface PanelActionsDeps {
+  negotiations: NegotiationRepository;
+  houses: Pick<HouseRepository, 'byId'>;
+  /** Bez válek tlačítko opovědi nezašedne (`war: null`). */
+  wars?: Pick<WarRepository, 'activeBetween' | 'ownAttackAt'>;
+  villages?: Pick<VillageRepository, 'find'>;
+}
+
+/**
+ * Akce hráče vůči cizím rodům – důvody zašednutí tlačítek podle pravidel `canOpen` a opovědi
+ * války; web je jen zobrazí. Řádek Hráči panelu i klik na rod stromu (`houseActions`).
+ */
+export async function panelActionsOf(
+  deps: PanelActionsDeps,
+  own: { id: string },
+  houseIds: readonly string[],
+  now: Date,
+): Promise<Record<string, PanelPlayerActions>> {
+  const actions: Record<string, PanelPlayerActions> = {};
+  await deps.negotiations.transaction(async (tx): Promise<void> => {
+    const nearEdges = await tx.vassalages.edgesNear(own.id, 1);
+    for (const houseId of houseIds) {
+      const base = {
+        now,
+        fromAlive: true,
+        toAlive: true,
+        blockedByTarget: await tx.blocks(houseId, own.id),
+        negotiationOpen: (await tx.openBetween(own.id, houseId)) !== null,
+        rejectedByTargetAt: await tx.lastReject(own.id, houseId),
+        edges: nearEdges,
+      };
+      actions[houseId] = {
+        offer: canOpen({
+          ...base,
+          from: own.id,
+          to: houseId,
+          oath: { lord: own.id, vassal: houseId },
+        }),
+        request: canOpen({
+          ...base,
+          from: own.id,
+          to: houseId,
+          oath: { lord: houseId, vassal: own.id },
+        }),
+        blockedByMe: await tx.blocks(own.id, houseId),
+        war: null,
+      };
+    }
+  });
+  // opověď války: ochrana nováčka, běžící válka a jednání (war.md – Co hráč vidí)
+  if (deps.wars) {
+    for (const houseId of houseIds) {
+      const action = actions[houseId];
+      if (!action) continue;
+      action.war = await warReason(deps, deps.wars, houseId, own.id, now);
+    }
+  }
+  return actions;
+}
+
 /** Důvod zašednutí tlačítka opovědi u rodu `targetId`; null – smí. */
 async function warReason(
-  deps: HousePanelDeps,
+  deps: PanelActionsDeps,
   wars: Pick<WarRepository, 'activeBetween' | 'ownAttackAt'>,
   targetId: string,
   ownId: string,

@@ -67,4 +67,11 @@ export interface VassalageRepository {
   reassignLord(id: string, lordHouseId: string): Promise<boolean>;
   /** Živé hrany sítě do hloubky `depth` kroků (pán i vazal) od rodu. */
   edgesNear(houseId: string, depth: number): Promise<VassalEdge[]>;
+  /**
+   * Živé hrany stromu nad rodem bez meze hloubky: dohody rodu s pány, jejich pánů s jejich pány
+   * atd. (family-tree.md – Vazalové); kruh dotaz zastaví. Hrany mimo strom nevrací.
+   */
+  edgesAbove(houseId: string): Promise<VassalEdge[]>;
+  /** Živé hrany stromu pod rodem bez meze hloubky – zrcadlo `edgesAbove` (vazalové vazalů…). */
+  edgesBelow(houseId: string): Promise<VassalEdge[]>;
 }

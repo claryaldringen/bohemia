@@ -116,5 +116,56 @@ export function createVassalageRepository(db: Executor): VassalageRepository {
         vassalHouseId: r.vassal_house_id,
       }));
     },
+    // Strom nad rodem a pod rodem (family-tree.md – Vazalové): rekurze jen po směru, bez sloupce
+    // hloubky – UNION zahodí už nalezený rod, takže kruh dotaz zastaví. LATERAL s OFFSET 0 drží
+    // krok rekurze na indexu: bez něj plánovač u malé tabulky prohledá v každém kroku celou tabulku
+    // (řetěz 1 000 rodů ≈ 200–400 ms místo ≈ 2 ms). Pořadí hran podle vzniku dohod, ať se strom při
+    // obnovení nepřeskládá.
+    async edgesAbove(houseId): Promise<VassalEdge[]> {
+      const result = await db.execute<{ lord_house_id: string; vassal_house_id: string }>(sql`
+        WITH RECURSIVE up(house_id) AS (
+          SELECT ${houseId}::uuid
+          UNION
+          SELECT n.lord_house_id FROM up
+          CROSS JOIN LATERAL (
+            SELECT v.lord_house_id FROM vassalage v
+            WHERE v.vassal_house_id = up.house_id AND v.ended_at IS NULL
+            OFFSET 0
+          ) n
+        )
+        SELECT v.lord_house_id, v.vassal_house_id
+        FROM vassalage v
+        JOIN up ON v.vassal_house_id = up.house_id
+        WHERE v.ended_at IS NULL
+        ORDER BY v.since_at, v.id
+      `);
+      return result.rows.map((r) => ({
+        lordHouseId: r.lord_house_id,
+        vassalHouseId: r.vassal_house_id,
+      }));
+    },
+    async edgesBelow(houseId): Promise<VassalEdge[]> {
+      const result = await db.execute<{ lord_house_id: string; vassal_house_id: string }>(sql`
+        WITH RECURSIVE down(house_id) AS (
+          SELECT ${houseId}::uuid
+          UNION
+          SELECT n.vassal_house_id FROM down
+          CROSS JOIN LATERAL (
+            SELECT v.vassal_house_id FROM vassalage v
+            WHERE v.lord_house_id = down.house_id AND v.ended_at IS NULL
+            OFFSET 0
+          ) n
+        )
+        SELECT v.lord_house_id, v.vassal_house_id
+        FROM vassalage v
+        JOIN down ON v.lord_house_id = down.house_id
+        WHERE v.ended_at IS NULL
+        ORDER BY v.since_at, v.id
+      `);
+      return result.rows.map((r) => ({
+        lordHouseId: r.lord_house_id,
+        vassalHouseId: r.vassal_house_id,
+      }));
+    },
   };
 }

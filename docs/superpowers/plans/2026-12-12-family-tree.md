@@ -343,16 +343,16 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
 - Docs: `docs/code/vassalage.md` (strom vazalů), `docs/design/vassalage.md` – Přehled pána (odkaz
   na family-tree.md, mez 6 pater zmizela)
 
-- [ ] **Step 1: Testy** – `treeAbove` zrcadlí `treeBelow`; `vassalTree`: rod pod dvěma pány
+- [x] **Step 1: Testy** – `treeAbove` zrcadlí `treeBelow`; `vassalTree`: rod pod dvěma pány
       dvakrát, podruhé `repeat` bez potomků; kruh A → B → C → A se zastaví (A jako `repeat`);
       12 pater bez meze; adaptér: `edgesAbove`/`edgesBelow` vrátí jen hrany stromu (hrana mimo
       strom chybí), ukončené dohody ne, kruh skončí; měření 1 000 rodů (řetěz, široký strom,
       kruh) vypsat; `housePanel`: `treeAbove` s pány pánů, uzly bez `terms`; strom dolů hlubší než
       6 pater; `houseActions` dává totéž co `actions` řádku Hráči pro týž rod; rod s přímou dohodou
       nebo vlastní rod → null.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 11–14) → **Step 4:** PASS
+- [x] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 11–14) → **Step 4:** PASS
       (`npx vitest run`, `TEST_DATABASE=bohemia_test_book npm run test:db -w @bohemia/db`).
-- [ ] **Step 5:** docs (změřené časy do `vassalage.md`), commit
+- [x] **Step 5:** docs (změřené časy do `vassalage.md`), commit
       `feat(game): celý strom vazalů nahoru i dolů`.
 
 ### Úloha 7: Web – záložky Rod a Vazalové

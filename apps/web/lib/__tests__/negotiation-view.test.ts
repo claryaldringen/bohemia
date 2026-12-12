@@ -67,6 +67,7 @@ describe('negotiationView', () => {
       domainFood: null,
       agreements: [],
       tree: [],
+      treeAbove: [],
       status: {},
       own: {
         houseId: 'h-a',

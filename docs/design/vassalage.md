@@ -412,6 +412,10 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
 - **Schopný služby** = muž rodu od 16 let, který není raněný ani už ve službě (návrh Clauda).
 - **Pán vidí celý strom pod sebou** (Martin) – vazaly, vazaly vazalů… a u každého počet mužů
   schopných služby; podle toho jedná o službu.
+- **Celý strom nahoru i dolů** (Martin 12. 12. 2026: „Celý strom - časem se to v politických
+  jednáních bude hodit“): páni až k rodům bez pána, vazalové až k rodům bez vazalů, bez meze pater
+  (dřívější mez 6 pater zmizela). Rod pod dvěma pány, kruhy a akce nad rody stromu:
+  [rodokmen a strom vazalů](family-tree.md) – Vazalové – strom vazalů.
 
 ## Povinnosti pána (Martin 2. 11. 2026)
 

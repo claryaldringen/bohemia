@@ -1,3 +1,4 @@
+import { treeAbove, treeBelow } from '../../domain/vassalage/tree';
 import type {
   BreachKind,
   NewVassalage,
@@ -103,5 +104,24 @@ export class InMemoryVassalages implements VassalageRepository {
       frontier = next;
     }
     return [...edges.values()];
+  }
+
+  async edgesAbove(houseId: string): Promise<VassalEdge[]> {
+    const edges = this.aliveEdges();
+    const tree = new Set([houseId, ...treeAbove(edges, houseId)]);
+    return edges.filter((e) => tree.has(e.vassalHouseId));
+  }
+
+  async edgesBelow(houseId: string): Promise<VassalEdge[]> {
+    const edges = this.aliveEdges();
+    const tree = new Set([houseId, ...treeBelow(edges, houseId)]);
+    return edges.filter((e) => tree.has(e.lordHouseId));
+  }
+
+  /** Živé hrany v pořadí, v jakém dohody vznikly (adaptér řadí podle `since_at`). */
+  private aliveEdges(): VassalEdge[] {
+    return this.vassalages
+      .filter((v) => v.endedAt === null)
+      .map((v) => ({ lordHouseId: v.lordHouseId, vassalHouseId: v.vassalHouseId }));
   }
 }

@@ -38,6 +38,7 @@ describe('houseView – jídlo domény', () => {
     domainFood,
     agreements: [],
     tree: [],
+    treeAbove: [],
     status: {},
     own: null,
     lords: [],
@@ -89,6 +90,7 @@ describe('houseView', () => {
       domainFood: null,
       agreements: [],
       tree: [],
+      treeAbove: [],
       status: {},
       own: {
         houseId: 'h0',
@@ -150,6 +152,7 @@ describe('houseView', () => {
         domainFood: null,
         agreements: [],
         tree: [],
+        treeAbove: [],
         status: {},
         own: null,
         lords: [],

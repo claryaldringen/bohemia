@@ -14,8 +14,8 @@ rozsudek po 1 skutečném dni. Doprava jen odkazuje na obchod (`TRADE`, `CARTS`,
 – nosič 25 kg, kláda 100 kg = 2 nosiči, vůz 400 / 800 kg s 2 vozkami, honák 10 kusů dobytka, koně
 po 4 na ohlávce (horses.md – Nákup a prodej). Pozvánky a mapa jsou v `INVITES` a `WORLD`, pauza
 jednání v `NEGOTIATION`. Úloha 4.2 přidala `termLimits` (nejvyšší dohodnutá dávka, odměna a služba – jen
-proti překlepům, skutečný strop dává výhled), `noticeDepth` (12 pater, kam dojde upozornění na
-vypovězení) a `panelTreeDepth` (6 pater stromu v panelu).
+proti překlepům, skutečný strop dává výhled) a `noticeDepth` (12 pater, kam dojde upozornění na
+vypovězení). Strom vazalů v panelu mez pater nemá (Strom vazalů níž).
 
 ## Makrokomodity (`macro.ts`)
 
@@ -273,8 +273,9 @@ záznamy; zapisují 4.4, 4.6, 6.13, 6.16).
 ## Data pro panel a výhled
 
 `housePanel` (`application/house-panel.ts`) nově nese `agreements` (dohody hráčova rodu: podmínky,
-neplnění, id pro vypovězení), `tree` (`PanelTreeNode` – vazalové pod hráčem do `panelTreeDepth` pater
-přes `treeBelowDepths`, s hloubkou, pánem, podmínkami, neplněním, hladem a štítem), `status` (hlad a
+neplnění, id pro vypovězení), `tree` (`PanelTreeNode` – celý strom vazalů pod hráčem, s hloubkou,
+pánem, podmínkami, neplněním, hladem a štítem), `treeAbove` (`PanelAboveNode` – celý strom pánů nad
+hráčem, jen veřejně; obojí viz Strom vazalů), `status` (hlad a
 štít přímých pánů a vazalů) a `own.hunger` / `own.shield`. Hlad = nejhorší `VillageDigest.hunger`
 aktivních vsí rodu, štít vlastního rodu = muži rodu od 16 let z veřejného rodokmenu (`serviceMen`;
 raněné a muže ve službě odečte F6). Cizí rod (`status`, `tree`) jen odhadem `ServiceEstimate`
@@ -300,6 +301,37 @@ počítá se **domluvené**, ne co vazal ten rok skutečně dá. `totalKg` = Σ 
   aktivní vsi (i bez `deps.villages`) `null`; panel nese i hráč s jedinou vsí.
 
 Rozhraní podmínek (ikony, formulář s výhledem, Nové podmínky, Vypovědět): [web-ui.md](web-ui.md) – „Podmínky vazalství v panelu“.
+
+## Strom vazalů (`domain/vassalage/tree.ts`, `house-panel.ts`, `house-actions.ts`, family-tree.md)
+
+Celý strom bez meze pater i počtu (Martin 12. 12. 2026: „Celý strom“): dolů vazalové až k rodům bez
+vazalů, nahoru páni až k rodům bez pána. Dřívější mez 6 pater zmizela.
+
+- **Data:** `VassalageRepository.edgesAbove(houseId)` / `edgesBelow(houseId)` – živé hrany stromu
+  po směru od rodu. Adaptér: `WITH RECURSIVE` jen po směru bez sloupce hloubky (`UNION` zahodí už
+  nalezený rod, kruh dotaz zastaví), krok rekurze `CROSS JOIN LATERAL (… OFFSET 0)`, aby šel po
+  indexu (`vassalage_vassal_alive_idx`, resp. `vassalage_pair_alive_uq`) – bez toho plánovač u malé
+  tabulky v každém kroku prohledal celou tabulku (řetěz 1 000 rodů 200–570 ms). Hrany mimo strom
+  nevrací (druhý pán rodu ve stromu dolů chybí), pořadí podle vzniku dohod (`since_at`, `id`).
+  `edgesNear` zůstává pro jednání a akce (`wouldBeMutual`).
+- **Doména:** `treeAbove` (zrcadlo `treeBelow`, každý rod jednou) a `vassalTree` (směr
+  `'above'` / `'below'`) → `VassalTreeNode { houseId, depth, parentHouseId, repeat? }` po patrech.
+  Každá dohoda je jeden výskyt: rod pod dvěma rody stromu je tam dvakrát, rozvine se jen první
+  (nejblíž kořeni, při shodě podle pořadí hran), další výskyt a kořen přes kruh nesou `repeat`
+  a dál nepokračují – výskytů je nejvýš tolik, kolik je hran.
+- **Panel:** `tree` z `vassalTree(edgesBelow, own, 'below')` s `repeat`; podmínky a neplnění z dohody
+  pána uzlu (`activeOf` jednou na pána – `recordsOf`), hlad a štít jako dřív. `treeAbove`
+  (`PanelAboveNode { house, depth, childHouseId, repeat? }`) jen `PublicHouse` – podmínky cizích
+  dohod nad hráčem nenese. Rody obou stromů jdou do adresáře (`entriesOf`) a NPC jmen
+  (`npcHeadNames`) jako ostatní rody panelu; `lords`, `vassals`, `agreements` beze změny.
+- **Akce na klik:** `panelActionsOf(deps, own, houseIds, now)` (důvody `canOpen`, blokování, opověď
+  války – `warReason`) počítá `actions` řádku Hráči; `houseActions(deps, { playerId, houseId })`
+  totéž pro jeden rod stromu – null pro vlastní rod, rod s přímou dohodou (má tlačítka dohody)
+  a hráče bez rodu. Panel tak akce pro celý strom při každém obnovení nepočítá.
+- **Změřeno (12. 12. 2026, `vassalage.db.test.ts`, vytížený stroj, 5 běhů po zahřátí):** 1 000 rodů –
+  řetěz `edgesBelow` 4–10 ms, `edgesAbove` 3–13 ms; kruh (řetěz + hrana zpět ke kořeni) `edgesBelow`
+  3–10 ms, `edgesAbove` 4–7 ms; široký strom (10 vazalů na pána, 4 patra) `edgesBelow` 4–8 ms,
+  `edgesAbove` z listu 1–8 ms.
 
 ## Roční Odvody (`application/annual-levies.ts`, `dialogs.ts`, `domain/vassalage/levy.ts`, úloha 4.4)
 

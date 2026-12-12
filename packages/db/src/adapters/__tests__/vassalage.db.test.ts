@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -118,6 +118,80 @@ describe('VassalageRepository (Drizzle)', () => {
     expect(await vassalages.edgesNear(ids[0]!, 3)).toHaveLength(2);
     expect(await vassalages.edgesNear(ids[3]!, 2)).toHaveLength(0);
   });
+
+  it('edgesAbove a edgesBelow vrátí jen živé hrany stromu, i s kruhem', async () => {
+    for (const id of ['e', 'f']) {
+      await db.insert(schema.user).values({ id, name: '', email: `${id}@example.com` });
+      ids.push((await houses.create({ playerId: id, kind: 'player', createdAt: NOW })).id);
+    }
+    const names = new Map(ids.map((id, i) => [id, String(i)]));
+    const show = (edges: { lordHouseId: string; vassalHouseId: string }[]): string[] =>
+      edges.map((e) => `${names.get(e.lordHouseId)}>${names.get(e.vassalHouseId)}`).sort();
+    await vassalages.create(edge(0, 1));
+    await vassalages.create(edge(1, 2));
+    await vassalages.create(edge(3, 1)); // druhý pán rodu 1
+    await vassalages.create(edge(3, 4)); // mimo strom rodu 2 nahoru i rodu 0 dolů
+    const ended = await vassalages.create(edge(2, 5));
+    await vassalages.end(ended.id, 'x', LATER);
+
+    expect(show(await vassalages.edgesBelow(ids[0]!))).toEqual(['0>1', '1>2']);
+    expect(show(await vassalages.edgesAbove(ids[2]!))).toEqual(['0>1', '1>2', '3>1']);
+    expect(await vassalages.edgesBelow(ids[2]!)).toEqual([]);
+    expect(await vassalages.edgesAbove(ids[0]!)).toEqual([]);
+
+    // kruh 0 → 1 → 2 → 0 dotaz zastaví
+    await vassalages.create(edge(2, 0));
+    expect(show(await vassalages.edgesBelow(ids[0]!))).toEqual(['0>1', '1>2', '2>0']);
+    expect(show(await vassalages.edgesAbove(ids[0]!))).toEqual(['0>1', '1>2', '2>0', '3>1']);
+  });
+
+  it('strom na 1 000 rodech – řetěz, široký strom a kruh (čas do docs/code/vassalage.md)', async () => {
+    await db.execute(sql`
+      INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
+      SELECT 'u' || g, '', 'u' || g || '@example.com', false, now(), now() FROM generate_series(1, 1000) g`);
+    await db.execute(sql`
+      INSERT INTO house (player_id, kind) SELECT 'u' || g, 'player' FROM generate_series(1, 1000) g`);
+    const houseOf = async (playerId: string): Promise<string> =>
+      (await db.execute<{ id: string }>(sql`SELECT id FROM house WHERE player_id = ${playerId}`))
+        .rows[0]!.id;
+    const root = await houseOf('u1');
+    const leaf = await houseOf('u1000');
+    // rody u1…u1000 s číslem g; `parent` = číslo pána rodu g
+    const link = async (parent: SQL): Promise<void> => {
+      await db.execute(sql`
+        WITH h AS (SELECT id, substr(player_id, 2)::int AS g FROM house WHERE player_id LIKE 'u%')
+        INSERT INTO vassalage (lord_house_id, vassal_house_id, origin, since_at, since_day)
+        SELECT l.id, v.id, 'invite', now(), 1 FROM h v JOIN h l ON l.g = ${parent}`);
+      await db.execute(sql`ANALYZE`);
+    };
+    const measure = async (
+      label: string,
+      query: () => Promise<unknown[]>,
+      expected: number,
+    ): Promise<void> => {
+      await query(); // zahřátí
+      const times: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        const t = performance.now();
+        expect(await query()).toHaveLength(expected);
+        times.push(performance.now() - t);
+      }
+      console.log(`${label}: ${times.map((t) => t.toFixed(1)).join(' / ')} ms`);
+    };
+
+    await link(sql`v.g - 1`); // řetěz u1 → u2 → … → u1000
+    await measure('edgesBelow(řetěz 1000 rodů)', () => vassalages.edgesBelow(root), 999);
+    await measure('edgesAbove(řetěz 1000 rodů)', () => vassalages.edgesAbove(leaf), 999);
+    await db.execute(sql`
+      INSERT INTO vassalage (lord_house_id, vassal_house_id, origin, since_at, since_day)
+      VALUES (${leaf}, ${root}, 'invite', now(), 1)`);
+    await measure('edgesBelow(kruh 1000 rodů)', () => vassalages.edgesBelow(root), 1000);
+    await measure('edgesAbove(kruh 1000 rodů)', () => vassalages.edgesAbove(root), 1000);
+    await db.execute(sql`DELETE FROM vassalage`);
+    await link(sql`(v.g - 2) / 10 + 1 AND v.g > 1`); // každý pán 10 vazalů, 4 patra
+    await measure('edgesBelow(široký strom 1000 rodů)', () => vassalages.edgesBelow(root), 999);
+    await measure('edgesAbove(list širokého stromu)', () => vassalages.edgesAbove(leaf), 3);
+  }, 60_000);
 });
 
 describe('ActivityRepository (Drizzle)', () => {

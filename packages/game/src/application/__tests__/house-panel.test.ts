@@ -303,6 +303,90 @@ describe('housePanel', () => {
     expect(again.status[me.id]!.shield).toEqual(childView.status[me.id]!.shield);
   });
 
+  it('strom nahoru až k rodům bez pána – jen veřejné údaje, bez podmínek cizích dohod', async () => {
+    const { deps, make, vassalages } = await setup();
+    const me = await make('me', 0, 0, [30]);
+    const mid = await make('mid', 1, 0, [40]);
+    const other = await make('other', 2, 0, [35]);
+    const top = await make('top', 3, 0, [50, 20]);
+    const link = (l: string, v: string, terms: VassalTerms) =>
+      vassalages.create({
+        lordHouseId: l,
+        vassalHouseId: v,
+        terms,
+        origin: 'negotiation',
+        sinceAt: NOW,
+        sinceDay: TODAY,
+      });
+    await link(mid.id, me.id, { service: { men: 2, days: 30 } });
+    await link(other.id, me.id, {});
+    await link(top.id, mid.id, { service: { men: 5, days: 60 } });
+    await link(top.id, other.id, {});
+
+    const data = await housePanel(deps, { playerId: 'me', today: TODAY });
+    expect(
+      data.treeAbove.map((n) => [n.house.houseId, n.depth, n.childHouseId, !!n.repeat]),
+    ).toEqual([
+      [mid.id, 1, me.id, false],
+      [other.id, 1, me.id, false],
+      [top.id, 2, mid.id, false],
+      [top.id, 2, other.id, true],
+    ]);
+    // pán pána nese veřejný pohled (hlava, muži od 16 let) – žádné podmínky ani id dohod
+    expect(data.treeAbove[2]?.house).toMatchObject({ houseId: top.id, villages: 1 });
+    expect(data.treeAbove[2]?.house.men).toHaveLength(2);
+    for (const node of data.treeAbove) {
+      expect(
+        Object.keys(node).every((k) => ['house', 'depth', 'childHouseId', 'repeat'].includes(k)),
+      ).toBe(true);
+    }
+    expect(data.lords.map((h) => h.houseId)).toEqual([mid.id, other.id]);
+    expect(data.tree).toEqual([]);
+  });
+
+  it('strom dolů bez meze pater; kruh se vrátí k hráči jako opakovaný rod s dohodou', async () => {
+    const { deps, make, vassalages } = await setup();
+    const me = await make('me', 0, 0, [30]);
+    const chain = [me];
+    for (let i = 1; i <= 8; i++) chain.push(await make(`v${i}`, i, 0, [30]));
+    for (let i = 0; i < 8; i++) {
+      await vassalages.create({
+        lordHouseId: chain[i]!.id,
+        vassalHouseId: chain[i + 1]!.id,
+        terms: {},
+        origin: 'negotiation',
+        sinceAt: NOW,
+        sinceDay: TODAY,
+      });
+    }
+    const ring = await vassalages.create({
+      lordHouseId: chain[8]!.id,
+      vassalHouseId: me.id,
+      terms: { service: { men: 1, days: 10 } },
+      origin: 'negotiation',
+      sinceAt: NOW,
+      sinceDay: TODAY,
+    });
+
+    const data = await housePanel(deps, { playerId: 'me', today: TODAY });
+    expect(data.tree.map((n) => [n.house.houseId, n.depth, !!n.repeat])).toEqual([
+      ...chain.slice(1).map((h, i) => [h.id, i + 1, false]),
+      [me.id, 9, true],
+    ]);
+    expect(data.tree[8]).toMatchObject({
+      parentHouseId: chain[8]!.id,
+      vassalageId: ring.id,
+      terms: { service: { men: 1, days: 10 } },
+    });
+    expect(data.treeAbove.map((n) => [n.house.houseId, n.depth, !!n.repeat])).toEqual([
+      ...chain
+        .slice(1)
+        .reverse()
+        .map((h, i) => [h.id, i + 1, false]),
+      [me.id, 9, true],
+    ]);
+  });
+
   it('pozvánky: volná místa, využitá s rozehraným pozvaným', async () => {
     const { deps, make, invites, activity } = await setup();
     await make('me', 0, 0, [30]);
