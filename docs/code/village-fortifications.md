@@ -881,6 +881,14 @@ nepřátelské úmysly“. Implementační plán `docs/superpowers/plans/2026-12
   útěk, probíjení); `battleWalls`, `fortPassages` (NPC velitel – otevřená brána je průchod za 0 h)
   a `shutInFort` čtou totéž, takže zavření i otevření hráčem uprostřed boje platí hned. Číslo 30 m
   zůstalo jen pro závod do útočiště (`refugeAttackerAtGateM`). Testy `war/__tests__/battle-gates.test.ts`.
+- **e2e** (Úloha 7) – `fortification.spec.ts` „hráč zavře bránu“ (panel brány, stav vsi, zavřená
+  křídla ve scéně i po obnovení stránky, Otevřít bránu) a `group-raid.spec.ts` „Správce zavře brány
+  při varování“ (projekt worker – záznam `gates` ve varování výpravy útočníka, událost
+  `steward-gates` ve schránce vsi, překryv ve scéně vsi hned, boj nájezdu začne se zavřenými
+  branami a útočník jde přes hradbu, po odchodu správce brány otevře – den po odchodu test
+  zkrátí zápisem `threatDay`). Scénu čtou přes háček
+  `fortGates` (`lib/e2e-hooks.ts` – nastaví ho `FortificationRenderer.update`: úseky zavřených bran
+  po opevněních, která scéna naposled kreslila).
 
 ## Otvor po zbořené bráně (`state/fortification-gate-gap.ts`; demolition.md – Rozhodnutí, D45)
 

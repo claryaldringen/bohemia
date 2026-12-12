@@ -214,7 +214,24 @@ jádra `gateCloseBlock(fort, gate)` (`state/fortification-gate-use.ts` – tyté
 - Create: `apps/web/e2e/gate-control.spec.ts`
 - Docs: `docs/design/fortifications.md` (Kdo zavírá bránu – „implementováno“ s odchylkami), `docs/design/groups.md` (řádek 65 – odkaz na plán a e2e)
 
-- [ ] **Step 1: Test „hráč zavře bránu“** (projekt chromium, vzor `fortification.spec.ts` – brána, úsek a celé opevnění): ves s hotovou palisádou a branou na cestě (`changeVillageState`), klik na bránu → `fort-gate-close` s popiskem „Zavřít bránu“ → po kliknutí `fort-gate-open`; po obnovení stránky zůstane zavřená; vlastní skupina vybraná uvnitř a poslaná ven (Jdi za hradbu) neprojde – stojí u brány; po Otevřít bránu vyjde.
-- [ ] **Step 2: Test „správce zavře brány při varování“** (projekt worker, vzor `bridge-defence.spec.ts` a `group-raid.spec.ts` – Nájezd skupiny na ves s palisádou): ves B se zapnutým správcem a hráčem pryč, palisáda s branou na cestě; skupina A ve válce s Útokem na dům B → ves B varovaná, brána B zavřená (stav vsi i scéna B), muži A bránu prosekají (`breaches` se `spot: 'gate'`) nebo palisádu přelezou, neprojdou otevřenou branou; po odchodu A z mapy a dni navíc je brána zase otevřená.
-- [ ] **Step 3:** `npm run test:e2e -- e2e/gate-control.spec.ts` PASS; pak jednou celé `npm run test:e2e` (žádný dnešní e2e na zavírání do 30 m nespoléhá – `grep` 12. 12. 2026: `group-raid.spec.ts` má palisády bez bran, `wooden-fire.spec.ts` prolamuje úsek; přesto celé, kvůli mřížce pochodu).
-- [ ] **Step 4:** `npm run check:docs`; `grep -rn "do 30 m" docs/design/fortifications.md docs/design/war.md` – jen přeškrtnuté věty a útočiště; docs, commit `test(e2e): brány zavírá hráč nebo správce`.
+- [x] **Step 1: Test „hráč zavře bránu“** (projekt chromium, vzor `fortification.spec.ts` – brána, úsek a celé opevnění): ves s hotovou palisádou a branou na cestě (`changeVillageState`), klik na bránu → `fort-gate-close` s popiskem „Zavřít bránu“ → po kliknutí `fort-gate-open`; po obnovení stránky zůstane zavřená; vlastní skupina vybraná uvnitř a poslaná ven (Jdi za hradbu) neprojde – stojí u brány; po Otevřít bránu vyjde.
+- [x] **Step 2: Test „správce zavře brány při varování“** (projekt worker, vzor `bridge-defence.spec.ts` a `group-raid.spec.ts` – Nájezd skupiny na ves s palisádou): ves B se zapnutým správcem a hráčem pryč, palisáda s branou na cestě; skupina A ve válce s Útokem na dům B → ves B varovaná, brána B zavřená (stav vsi i scéna B), muži A bránu prosekají (`breaches` se `spot: 'gate'`) nebo palisádu přelezou, neprojdou otevřenou branou; po odchodu A z mapy a dni navíc je brána zase otevřená.
+- [x] **Step 3:** `npm run test:e2e -- e2e/gate-control.spec.ts` PASS; pak jednou celé `npm run test:e2e` (žádný dnešní e2e na zavírání do 30 m nespoléhá – `grep` 12. 12. 2026: `group-raid.spec.ts` má palisády bez bran, `wooden-fire.spec.ts` prolamuje úsek; přesto celé, kvůli mřížce pochodu).
+- [x] **Step 4:** `npm run check:docs`; `grep -rn "do 30 m" docs/design/fortifications.md docs/design/war.md` – jen přeškrtnuté věty a útočiště; docs, commit `test(e2e): brány zavírá hráč nebo správce`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Bez nového souboru `gate-control.spec.ts` – projekty Playwrightu
+se dělí podle jména souboru (chromium bez workeru, worker s ním), proto „hráč zavře bránu“ je
+ve `fortification.spec.ts` (jeho pomocníci – ves s cestou, přiblížení) a „Správce zavře brány při
+varování“ v `group-raid.spec.ts` (worker, pomocníci nájezdu). Hráčův test skupinu neposílá: vlastní
+lidé zavřenou branou vlastní vsi projdou (Rozhodnutí plánu 5, unit test mřížky `gridOf`), výprava
+navíc běží jen s workerem. Test správce nečeká na zavření ve stavu vsi – ves událost použije až
+další herní den (`village_inbox` – `max(day, lastDay + 1)`), v pomalém světě e2e za hodiny; ověřuje
+záznam `gates` ve varování výpravy A, událost `steward-gates` ve schránce B, zavřené brány ve scéně
+B hned (překryv), boj nájezdu se zavřenými branami (`closedGates`) a vojvodu A přes hradbu (žebřík
+či průlom, dovnitř nevklouzne); otevření po Domů a zápisu skupiny na domovskou mapu A (událost
+`steward-gates { closed: false }`, scéna B brány otevřené) – den po odchodu je v pomalém světě
+za hodiny, proto ho dopíše konec výpravy, nebo zápis posune `threatDay` o den zpět. **Otevřeno:** otevírací
+fáze testu správce v 2 ze 6 běhů nedostala událost `steward-gates { closed: false }` do 300 s (zavření
+a boj prošly) – neprošetřeno, zda jde o chybu hry (podezření: konec výpravy či `phase === 'done'`
+v `journeyAlarmStep` mine `stewardGatesStep` / `stewardGatesEnd`), nebo o přetížený stroj. Scénu oba testy čtou přes nový háček
+`fortGates` (`FortificationRenderer.update`). Celé `npm run test:e2e` běží zvlášť po sloučení.

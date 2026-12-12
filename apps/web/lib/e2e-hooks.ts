@@ -26,6 +26,11 @@ export interface E2EHooks {
   roadHints?: () => number;
   /** Body návrhu obvodu opevnění, který hráč právě upravuje (fortifications.md – Obvod). */
   fortPoints?: () => (readonly [number, number])[];
+  /**
+   * Opevnění, která scéna vsi naposled kreslila: id a úseky zavřených bran (fortifications.md – Kdo
+   * zavírá bránu – zavřená křídla po branách).
+   */
+  fortGates?: () => { id: number; closedGates: number[] }[];
   /** Meshe porážky ve scéně (`slaughter-*`) a jestli jsou připravené ke kreslení. */
   slaughterMeshes?: () => { name: string; ready: boolean }[];
   /** Meshe divoké zvěře (`wild-*`) a kusy, které jsou teď vidět (druh, poloha) – kam kliknout. */

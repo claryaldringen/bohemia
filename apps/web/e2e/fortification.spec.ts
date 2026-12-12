@@ -25,6 +25,7 @@ import {
   found,
   newPlayer,
   pollVillage,
+  readyScene,
   villageSpots,
   villageState,
   withBuiltFirstDwelling,
@@ -906,4 +907,116 @@ test('panel úseku palisády – ochoz jen v úseku, Doplnit val u druhého úse
   await expect
     .poll(async () => (await works()).map((w) => w.fortWork).sort())
     .toEqual(['rampart', 'upgrade']);
+});
+
+// Kdo zavírá bránu (fortifications.md – Martin 12. 12. 2026: „Bránu zavírá hráč nebo správce ve
+// chvíli, kdy usoudí, že příchozí mají nepřátelské úmysly“; plán 2026-12-12-gate-control – Úloha 7):
+// hráč v panelu brány klikne Zavřít bránu – brána je zavřená ve stavu vsi i ve scéně a zůstane tak
+// i po obnovení stránky; Otevřít bránu ji zase otevře. Vlastní lidé zavřenou branou vlastní vsi
+// projdou (Rozhodnutí plánu 5 – hlídá unit test mřížky `gridOf`), proto tu skupina nechodí.
+test('hráč zavře bránu – Zavřít bránu v panelu brány, zavřená ve stavu i scéně i po obnovení, Otevřít bránu', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { settlementId, state, home, landscape } = await villageWithRoad(page, 'zavrit');
+  // hotová palisáda z návrhu kolem vsi – brány samy na obou průsečících cesty
+  const proposal = proposeFortification(
+    state,
+    state.lastDay,
+    landscape,
+    obstaclesOf(landscape),
+    'palisade',
+    { x: home[0], z: home[1] },
+  );
+  const started = startFortification(state, state.lastDay, landscape, obstaclesOf(landscape), {
+    points: proposal.points,
+    kind: 'palisade',
+  });
+  if (!started.ok) throw new Error(started.reason);
+  const built = started.state;
+  built.constructions = built.constructions.filter((c) => c.kind !== 'fortification');
+  const fort = villageFortifications(built)[0]!;
+  for (const seg of fort.segments) {
+    seg.builtDay = built.lastDay;
+    seg.state = 1;
+  }
+  expect(fort.gates).toHaveLength(2);
+  await writeVillageState(settlementId, built);
+  await pollVillage(page);
+
+  const shapes = fortSegments(outlineOf(landscape, fort)!);
+  const c = centroid(shapes.map((x): Pt => [x.mid[0], x.mid[1]]));
+  const gate = fort.gates[0]!;
+  const toC = Math.hypot(c[0] - gate.x, c[1] - gate.z);
+  const gateSpot: Pt = [
+    gate.x + ((c[0] - gate.x) / toC) * 0.4,
+    gate.z + ((c[1] - gate.z) / toC) * 0.4,
+  ];
+  const panel = page.getByTestId('selection-panel');
+  /** Přiblíží bránu a klikne na ni, dokud panel neukáže bránu. */
+  const selectGate = async (): Promise<void> => {
+    await closeUp(page, gateSpot);
+    await expect
+      .poll(
+        async () => {
+          const at = await screenOf(page, gateSpot);
+          await page.mouse.move(at.x + 2, at.y);
+          await page.mouse.click(at.x, at.y);
+          return panel.getAttribute('data-kind', { timeout: 500 }).catch(() => null);
+        },
+        { timeout: 30_000 },
+      )
+      .toBe('fortification-gate');
+  };
+  /** Úseky zavřených bran opevnění ve scéně vsi (háček rendereru opevnění). */
+  const sceneClosed = (): Promise<number[]> =>
+    page.evaluate(
+      (id) => window.__bohemiaE2E!.fortGates?.().find((f) => f.id === id)?.closedGates ?? [],
+      fort.id,
+    );
+  /** Brána v uloženém stavu vsi. */
+  const savedGate = async (): Promise<{ closed?: string } | undefined> =>
+    villageFortifications(await villageState(settlementId))[0]?.gates.find(
+      (g) => g.segment === gate.segment,
+    );
+
+  // otevřená brána: Zavřít bránu s ikonou a popiskem, scéna bránu kreslí otevřenou
+  await selectGate();
+  const close = panel.getByTestId('fort-gate-close');
+  await expect(close).toBeEnabled();
+  await close.hover({ force: true });
+  await expect(
+    panel
+      .locator('span.tooltip-host', { has: page.getByTestId('fort-gate-close') })
+      .getByRole('tooltip')
+      .first(),
+  ).toContainText('Zavřít bránu');
+  expect(await sceneClosed()).toEqual([]);
+  await close.click();
+
+  // zavřená hráčem – stav vsi, tlačítko Otevřít bránu a zavřená křídla ve scéně (jen u této brány)
+  const open = panel.getByTestId('fort-gate-open');
+  await expect(open).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await savedGate())?.closed).toBe('player');
+  await expect.poll(sceneClosed, { timeout: 30_000 }).toEqual([gate.segment]);
+
+  // po obnovení stránky zůstane zavřená
+  await page.reload();
+  await expect(readyScene(page)).toBeVisible({ timeout: 150_000 });
+  await expect.poll(sceneClosed, { timeout: 60_000 }).toEqual([gate.segment]);
+  await selectGate();
+  await expect(open).toBeEnabled();
+  await open.hover({ force: true });
+  await expect(
+    panel
+      .locator('span.tooltip-host', { has: page.getByTestId('fort-gate-open') })
+      .getByRole('tooltip')
+      .first(),
+  ).toContainText('Otevřít bránu');
+
+  // Otevřít bránu – zase otevřená ve stavu i scéně
+  await open.click();
+  await expect(close).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await savedGate())?.closed).toBeUndefined();
+  await expect.poll(sceneClosed, { timeout: 30_000 }).toEqual([]);
 });

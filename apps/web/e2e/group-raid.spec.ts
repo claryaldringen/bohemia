@@ -11,7 +11,10 @@ import {
   type ExpeditionView,
   type JourneyState,
   type Person,
+  type Road,
   type SeenCell,
+  type VillageState,
+  WAR,
 } from '@bohemia/game';
 import { E2E_ENV } from '../playwright.config';
 import { useUniqueClientIp } from './helpers';
@@ -963,5 +966,273 @@ test('Útok na dům za palisádou s ochozem: útočník jde přes hradbu (žebř
     .toBe(true);
   expect(seen.slipped).toBe(false);
   expect(seen.crossing).toBe(true);
+  await Promise.all(ctxs.map((ctx) => ctx.close()));
+});
+
+// Brány zavírá správce (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026: „Bránu zavírá hráč
+// nebo správce ve chvíli, kdy usoudí, že příchozí mají nepřátelské úmysly“; plán
+// 2026-12-12-gate-control – Úloha 7): ves B má kolem dvorce hotovou palisádu s branami na cestě,
+// vojvoda B je pryč (`away` – za ves rozhoduje správce hned). Vojvoda A stojí 30 m od východní
+// brány, rody jsou ve válce – správce při varování brány zavře: záznam ve varování výpravy A,
+// událost vsi (stav vsi ji použije až další herní den – v pomalém světě testů za hodiny) a do té
+// doby překryv – scéna B kreslí brány zavřené hned. Útok na dům B začne boj se zavřenými branami
+// a vojvoda A jde přes hradbu (žebřík nebo prolomení), ne otevřenou branou. Po odchodu A z mapy
+// správce brány otevře (událost vsi na den po odchodu) a scéna B je kreslí otevřené.
+test('Správce zavře brány při varování: boj začne se zavřenými, po odchodu nepřítele je otevře', async ({
+  browser,
+}) => {
+  const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
+  for (const ctx of ctxs) await useUniqueClientIp(ctx);
+  const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
+  for (const page of [a, b]) await page.route('**/models/**', (route) => route.abort());
+  const A = await villageWithMen(a, 'branya', 'Bořivoj');
+  // vojvoda A s lukem a jediným šípem – dům za zavřenou hradbou chce střelce (jinak důvod „Dům je za
+  // hradbou a nikdo nemá luk.“)
+  await changeVillageState(A.seat.settlementId, (st) => ({
+    ...st,
+    people: st.people.map((p) => (p.id === A.lordId ? { ...p, quiver: 1 } : p)),
+  }));
+  await pollVillage(a);
+  const { seat: seatB } = await newPlayer(b, 'branyb');
+  const dwellingB = villageSpots(seatB.landscape).dwelling;
+  await found(b, dwellingB, 'Vratislav');
+  // ves B: dostavěná zemnice, vojvoda pryč, pevná cesta přes dvorec (západ – východ) a kolem hotová
+  // palisáda z návrhu – brány samy na obou průsečících cesty
+  const stateB = await changeVillageState(seatB.settlementId, (st) => {
+    const lordId = st.dynasty!.lordId!;
+    const built = withBuiltFirstDwelling({
+      ...st,
+      woodLogs: 600,
+      people: st.people.map((p) =>
+        p.id === lordId
+          ? { ...p, away: { kind: 'craft' as const, untilDay: st.lastDay + 365 } }
+          : p,
+      ),
+    });
+    const d = built.dwellings[0]!;
+    const sq = d.plot?.square;
+    const home = sq ? { x: sq.x, z: sq.z } : { x: d.position.x, z: d.position.z };
+    const road: Road = {
+      id: built.nextId++,
+      points: [
+        { x: home.x - 60, z: home.z },
+        { x: home.x + 60, z: home.z },
+      ],
+      bornDay: built.lastDay,
+      grade: 'improved',
+      traffic: [],
+      spots: [],
+    };
+    built.roads = { ...(built.roads ?? { roads: [] }), roads: [road] } as VillageState['roads'];
+    const obstacles = obstaclesOf(seatB.landscape);
+    const proposal = proposeFortification(
+      built,
+      built.lastDay,
+      seatB.landscape,
+      obstacles,
+      'palisade',
+      home,
+    );
+    expect(proposal.check.reason).toBeNull();
+    const started = startFortification(built, built.lastDay, seatB.landscape, obstacles, {
+      points: proposal.points,
+      kind: 'palisade',
+    });
+    if (!started.ok) throw new Error(started.reason);
+    const fortified = started.state;
+    fortified.constructions = fortified.constructions.filter((c) => c.kind !== 'fortification');
+    for (const seg of villageFortifications(fortified)[0]!.segments) {
+      seg.builtDay = fortified.lastDay;
+      seg.state = 1;
+    }
+    return fortified;
+  });
+  const fortB = villageFortifications(stateB)[0]!;
+  expect(fortB.gates).toHaveLength(2);
+  const gateSegments = fortB.gates.map((g) => g.segment).sort((x, y) => x - y);
+  const ring = fortSegments(outlineOf(seatB.landscape, fortB)!).map((s) => s.mid);
+  const villageB = await villageIdOf(seatB.settlementId);
+  await query(
+    `UPDATE house SET created_at = now() - interval '60 days', placed_at = now() - interval '60 days'
+     WHERE ended_at IS NULL AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
+    [seatB.settlementId],
+  );
+  /** Úseky zavřených bran opevnění B ve scéně vsi B (háček rendereru opevnění). */
+  const sceneClosed = (): Promise<number[]> =>
+    b.evaluate(
+      (id) =>
+        [...(window.__bohemiaE2E!.fortGates?.().find((f) => f.id === id)?.closedGates ?? [])].sort(
+          (x, y) => x - y,
+        ),
+      fortB.id,
+    );
+  /** Události `steward-gates` ve schránce vsi B v pořadí zápisu (zavřít / otevřít). */
+  const gateEvents = async (): Promise<boolean[]> =>
+    (
+      await query<{ closed: boolean }>(
+        `SELECT (body->>'closed')::boolean AS closed FROM village_inbox
+         WHERE village_id = $1 AND body->>'kind' = 'steward-gates' ORDER BY seq`,
+        [villageB],
+      )
+    ).map((r) => r.closed);
+  await expect(readyScene(b)).toBeVisible({ timeout: 150_000 });
+  await expect.poll(sceneClosed, { timeout: 60_000 }).toEqual([]);
+
+  // vojvoda A 30 m vně hradby u východní brány (cesta)
+  const cellB = await cellOf(seatB.settlementId);
+  await sendLord(a, A, { x: A.dwelling.x + 45, z: A.dwelling.z });
+  const start = { x: Math.max(...ring.map((p) => p[0])) + 30, z: dwellingB.z };
+  expect(insidePolygon(start, ring)).toBe(false);
+  const placed = { tick: null as number | null };
+  await expect
+    .poll(() => placedJourney(A.seat.settlementId, cellB, start, placed), {
+      timeout: 180_000,
+      intervals: [2000],
+    })
+    .toBe(true);
+
+  // válka rodů A a B (zápisem – dnešní střet)
+  const houseOf = async (settlementId: string): Promise<string> =>
+    (
+      await query<{ id: string }>(
+        `SELECT id FROM house WHERE ended_at IS NULL
+           AND player_id = (SELECT owner_id FROM settlement WHERE id = $1)`,
+        [settlementId],
+      )
+    )[0]!.id;
+  const today = (await journeyOf(A.seat.settlementId))!.day;
+  await query(
+    `INSERT INTO war (house_low, house_high, how, started_at, started_day, last_clash_day)
+     VALUES (LEAST($1::uuid, $2::uuid), GREATEST($1::uuid, $2::uuid), 'ambush', now(), $3, $3)`,
+    [await houseOf(A.seat.settlementId), await houseOf(seatB.settlementId), today],
+  );
+
+  // správce B při varování brány zavřel: záznam ve varování výpravy A a událost vsi B
+  await expect
+    .poll(
+      async () => {
+        const v = (await journeyOf(A.seat.settlementId))?.alarm?.villages.find(
+          (x) => x.villageId === villageB,
+        );
+        return v ? `${v.decided ?? '-'}:${v.gates ? 'gates' : '-'}` : null;
+      },
+      { timeout: 180_000, intervals: [2000], message: output },
+    )
+    .toBe('steward:gates');
+  expect(await gateEvents()).toEqual([true]);
+  // scéna B kreslí obě brány zavřené hned (překryv – stav vsi zatím událost nepoužil)
+  await expect.poll(sceneClosed, { timeout: 120_000, intervals: [2000] }).toEqual(gateSegments);
+
+  // A přejde na mapu B, Útok a klik na dům B
+  const foreign = a.getByTestId('foreign-scene');
+  await expect
+    .poll(
+      async () => {
+        if ((await foreign.count()) === 0) await a.getByTestId('lord-away-badge').click();
+        return foreign.getAttribute('data-cell', { timeout: 5000 }).catch(() => null);
+      },
+      { timeout: 90_000, intervals: [3000] },
+    )
+    .toBe(`${cellB.x},${cellB.y}`);
+  await expect(readyScene(a)).toBeVisible({ timeout: 150_000 });
+  await a.evaluate(
+    ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!),
+    [dwellingB.x, dwellingB.z],
+  );
+  const attack = a.getByTestId('expedition-attack');
+  await expect(attack).toBeEnabled({ timeout: 60_000 });
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        if (s?.raids?.length) return true;
+        if (!s?.parties.some((p) => p.attack !== undefined)) {
+          if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
+          const at = await screenOf(a, dwellingB.x, dwellingB.z);
+          await a.mouse.click(at.x, at.y - 4);
+        }
+        return false;
+      },
+      { timeout: 180_000, intervals: [1000] },
+    )
+    .toBe(true);
+
+  // boj začne se zavřenými branami (brány nezavírá boj sám – jak je nechal správce) a vojvoda A se
+  // dovnitř nedostane jinak než přes hradbu: žebřík, nebo průlom (brány či zdi)
+  const seen = { gates: null as number[] | null, slipped: false, crossing: false };
+  await expect
+    .poll(
+      async () => {
+        const battle = (await journeyOf(A.seat.settlementId))?.raids?.[0]?.battle;
+        if (!battle) return seen.crossing;
+        // klíč brány boje `pořadí opevnění:úsek` – ves B má jedno opevnění
+        seen.gates ??= battle.closedGates.map((k) => Number(k.split(':')[1])).sort((x, y) => x - y);
+        const lord = battle.fighters.find((f) => f.side === 'attack');
+        if (!lord) return seen.crossing;
+        const breached = battle.breaches.some((br) => br.progress.breached);
+        if (!breached && !lord.climb && insidePolygon(lord.pos, ring)) seen.slipped = true;
+        if (lord.climb || lord.state === 'climb' || lord.state === 'breach') seen.crossing = true;
+        if (battle.breaches.length > 0) seen.crossing = true;
+        return seen.crossing;
+      },
+      { timeout: 300_000, intervals: [500], message: output },
+    )
+    .toBe(true);
+  expect(seen.gates).toEqual(gateSegments);
+  expect(seen.slipped).toBe(false);
+
+  // A odejde (Domů; skupinu na domovskou mapu A postaví zápis – cestu přes mapy nahradí): správce
+  // brány otevře – událost vsi B na den po odchodu, scéna B je kreslí otevřené
+  const cellA = await cellOf(A.seat.settlementId);
+  const home = a.getByTestId('expedition-home');
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        if (!s) return true;
+        if (s.parties[0]?.phase !== 'returning') {
+          if (await home.isVisible()) await home.click();
+          return false;
+        }
+        return placeReturning(A.seat.settlementId, cellA, {
+          x: A.dwelling.x + 45,
+          z: A.dwelling.z,
+        });
+      },
+      { timeout: 180_000, intervals: [2000], message: output },
+    )
+    .toBe(true);
+  // den po odchodu nepřítele (`returnDayAfter`) je v pomalém světě testů za hodiny: skončila-li
+  // výprava, otevření dopíše její konec (`stewardGatesEnd`); běží-li dál mimo mapu B, zápis posune
+  // den hrozby o den zpět (`threatDay`) – jako by den uběhl (zapíše jen do nezměněného bodu)
+  await expect
+    .poll(
+      async () => {
+        const events = await gateEvents();
+        if (events.length >= 2) return events;
+        const [row] = await query<{ id: string; tick: string; state: JourneyState }>(
+          `SELECT j.id, c.tick, c.state FROM journey j
+             JOIN journey_checkpoint c ON c.journey_id = j.id
+             JOIN settlement s ON s.owner_id = j.player_id
+           WHERE s.id = $1 AND j.status = 'active'`,
+          [A.seat.settlementId],
+        );
+        const gates = row?.state.alarm?.villages.find((v) => v.villageId === villageB)?.gates;
+        const onB = row?.state.groups.some((g) => g.cell.x === cellB.x && g.cell.y === cellB.y);
+        const past = (row?.state.day ?? 0) - WAR.flight.returnDays;
+        if (row && gates && !gates.opened && !onB && gates.threatDay > past) {
+          gates.threatDay = past;
+          await query(
+            'UPDATE journey_checkpoint SET state = $2 WHERE journey_id = $1 AND tick = $3',
+            [row.id, row.state, row.tick],
+          );
+        }
+        return events;
+      },
+      { timeout: 300_000, intervals: [2000], message: output },
+    )
+    .toEqual([true, false]);
+  await expect.poll(sceneClosed, { timeout: 120_000, intervals: [2000] }).toEqual([]);
+
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });

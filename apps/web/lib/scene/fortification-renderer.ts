@@ -8,6 +8,7 @@
 // klešťová brána a věž nad vraty jako díly modelu. V boji ohořelý průlom (`burnedDay` – černé
 // pahýly kůlů, spadlá ohořelá vrata) a zasypávaný kus vodního příkopu (`moatFills`). Rozmístění
 // počítá fortification-layout.ts; kreslí se jen při změně.
+import { setE2EHook } from '../e2e-hooks';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -137,6 +138,9 @@ export class FortificationRenderer {
   /** Opevnění vsi; vrátí true, když se ve scéně něco změnilo. */
   update(forts: readonly SceneFortification[]): boolean {
     if (this.disposed) return false;
+    setE2EHook('fortGates', () =>
+      forts.map((f) => ({ id: f.id, closedGates: [...(f.closedGates ?? [])] })),
+    );
     let changed = false;
     const seen = new Set<number>();
     for (const fort of forts) {
@@ -166,6 +170,7 @@ export class FortificationRenderer {
 
   dispose(): void {
     this.disposed = true;
+    setE2EHook('fortGates', undefined);
     for (const id of [...this.forts.keys()]) this.drop(id);
     this.forts.clear();
     this.context.fences.commit();

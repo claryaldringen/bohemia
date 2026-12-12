@@ -482,7 +482,11 @@ Martin 12. 12. 2026 na otázku, zda se má brána zavřít už při přiblížen
 úmysly**“. Nahrazuje „brány se zavřou, když je první útočník do 30 m“ (oddíly Obrana, Obrana bez
 násobku – Beze změny, Čísla a [válka](war.md) – Opevnění). Stav: Martinova věta platí, návrhy
 Clauda níž čekají na schválení; plán
-[2026-12-12-gate-control](../superpowers/plans/2026-12-12-gate-control.md).
+[2026-12-12-gate-control](../superpowers/plans/2026-12-12-gate-control.md). **Naprogramováno 12. 12. 2026** (e2e `fortification.spec.ts` – hráč zavře bránu, `group-raid.spec.ts` – správce
+zavře brány při varování) s odchylkami (návrh Clauda – nejjednodušší podle kódu): zavření
+správcem ves zapíše do svého stavu až další herní den (událost ve schránce), do té doby platí
+hned jako překryv – v pochodu, v boji i ve scéně vlastní vsi; za lidi rodu vsi, kteří zavřenou
+branou projdou, se počítají skupiny všech vsí rodu výpravy, nejen domovské vsi.
 
 - **Brána je otevřená, nebo zavřená** – trvalý stav každé stojící brány, i mimo boj; nová brána je
   otevřená (návrh Clauda). Zbořená brána je mezera a zavřít ji nejde (beze změny).
