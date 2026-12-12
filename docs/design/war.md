@@ -820,7 +820,11 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
     zasáhne, ochoz, souboj u žebříku, únava po valu a obsazení ≈ 5 m na obránce ([fortifications.md](fortifications.md#hradby-a-obrana-8-11-2026));
     útočník uvnitř obvodu bojuje jako u domů;
   - **útočiště** – plocha z obvodu, 10 m² na člověka a 20 m² na kus dobytka; kdo stihne doběhnout
-    a vejde se, schová se se zásobami a dobytkem; brány se zavřou, když je první útočník do 30 m;
+    a vejde se, schová se se zásobami a dobytkem; ~~brány se zavřou, když je první útočník do
+    30 m~~ – nahrazeno 12. 12. 2026 (Martin: „Bránu zavírá hráč nebo správce ve chvíli, kdy usoudí,
+    že příchozí mají nepřátelské úmysly“): boj začne s branami, jak je hráč nebo správce nechal,
+    správce je zavře při varování ([fortifications.md](fortifications.md#kdo-zavírá-bránu-martin-12-12-2026));
+    v nevarované vsi se do útočiště nedostane, kdo k bráně doběhne až po útočníkovi;
   - **postoje vsi** platí dál – opevnění je pro oba (obrana i evakuace – od 14. 11. 2026) úkrytem bližším než les; přesila
     ~~u „vzdát se“ se poměří s násobkem opevnění~~ – za opevněním se skupina nevzdá, dokud
     útočník nestojí uvnitř (8. 11. 2026);
@@ -998,7 +1002,8 @@ Martin 2. 11. 2026 – „ok“ (doplňky návrh Clauda):
 - **Zima** – vojsko venku je v zimě unavené od mrazu, zastavuje se ve vsích (návrh Clauda).
 - **Napadená ves** – prázdná pole a pastviny; při včasném útěku lidé se zásobami a stády k lesu;
   odehnané stádo jde s vojskem.
-- **Opevnění** – zavřené brány, prolamování (sekery, podhrabání) a průlom podle
+- **Opevnění** – zavřené brány (jak je hráč nebo správce nechal – 12. 12. 2026), prolamování
+  (sekery, podhrabání) a průlom podle
   [fortifications.md](fortifications.md) – Ve scéně.
 
 ## Čísla (návrh Clauda – do `rules-war.ts`, kde není uvedeno jinak)

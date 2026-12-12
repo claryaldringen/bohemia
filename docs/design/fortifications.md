@@ -339,8 +339,9 @@ místo“ (návrh Clauda) neplatí. Zásah zůstává `10 × síla útočníka` 
      ochozu polovičním. Přítomný hráč smí obránce přeskupit sám ([válka](war.md) – Obránci).
 
 - **Beze změny:** mezera (rozestavěný úsek, úsek na 0 %, průlom, zbořený díl) je průchod jako
-  otevřená brána; brány se zavřou, když je první útočník do 30 m; útočník uvnitř obvodu bojuje
-  s obránci jako u domů – hradba mu nepřekáží.
+  otevřená brána; ~~brány se zavřou, když je první útočník do 30 m~~ (nahrazeno 12. 12. 2026 –
+  bránu zavírá hráč nebo správce, [Kdo zavírá bránu](#kdo-zavírá-bránu-martin-12-12-2026));
+  útočník uvnitř obvodu bojuje s obránci jako u domů – hradba mu nepřekáží.
 - **Stav úseku** (návrh Clauda): práce i hoření prolomení se násobí stavem – palisáda na 50 % se
   prosekne za polovinu, na 0 % je mezera. Výška valu `v` (0,5–1): tempo přes val ÷ (1 + 3 × v),
   únava × (1 − 0,15 × v) – nahrazuje „násobek podle stavu“.
@@ -351,7 +352,8 @@ místo“ (návrh Clauda) neplatí. Zásah zůstává `10 × síla útočníka` 
   je-li jeho síla aspoň 1,5 × síla obránců v dohledu a postup trvá nejvýš 1 herní den práce; jinak
   vezme, co je venku, a odejde. Žebříky si vyrobí u nejbližšího lesa. Návrh Clauda k provedení:
   do postupu počítá i cestu k místu (vybere nejmenší součet cesty a postupu), 1 herní den hlídá jen
-  postup od hradby; zavřenou bránu bere jako zavřenou (zavře se, než k ní dojde); místo pro žebřík
+  postup od hradby; zavřenou bránu bere jako zavřenou ~~(zavře se, než k ní dojde)~~, otevřenou
+  jako otevřenou (12. 12. 2026 – [Kdo zavírá bránu](#kdo-zavírá-bránu-martin-12-12-2026)); místo pro žebřík
   je neobsazené i půl metru na obě strany; k místu vede skupinu kolem hradby (obchází ji po kruhu
   5 m za nejvzdálenějším rohem) a odtud napadá – postup na místě volí muži sami (nejrychlejší).
 
@@ -472,6 +474,50 @@ dřevěná věž nad samotnou branou.**“ Výklad níž Martin schválil („An
   pásem); na věž jdou 4 obránci jako první, napřed
   muži rodu; posila k vratům jde na věž, bez věže na rameno vedle vrat; ramena blokují pochod i při
   zavřené bráně.
+
+### Kdo zavírá bránu (Martin 12. 12. 2026)
+
+Martin 12. 12. 2026 na otázku, zda se má brána zavřít už při přiblížení útočící skupiny:
+„**Bránu zavírá hráč nebo správce ve chvíli, kdy usoudí, že příchozí mají nepřátelské
+úmysly**“. Nahrazuje „brány se zavřou, když je první útočník do 30 m“ (oddíly Obrana, Obrana bez
+násobku – Beze změny, Čísla a [válka](war.md) – Opevnění). Stav: Martinova věta platí, návrhy
+Clauda níž čekají na schválení; plán
+[2026-12-12-gate-control](../superpowers/plans/2026-12-12-gate-control.md).
+
+- **Brána je otevřená, nebo zavřená** – trvalý stav každé stojící brány, i mimo boj; nová brána je
+  otevřená (návrh Clauda). Zbořená brána je mezera a zavřít ji nejde (beze změny).
+- **Hráč** bránu zavře a otevře sám, kdykoli – v míru, při varování i v boji. Návrh Clauda ve
+  stylu 0 A.D.: vybraná otevřená brána má v panelu ikonu zavřené brány s popiskem „Zavřít bránu“,
+  zavřená ikonu otevřené brány s popiskem „Otevřít bránu“; nic to nestojí a platí to hned.
+- **Správce** zavře všechny brány vsi, když ves vyhlásí varování ([válka](war.md) – Varování,
+  poslové a útěk do hradiště; [skupiny](groups.md), řádek 9) a za ves rozhoduje správce, ne
+  přítomný hráč ([skupiny](groups.md), řádky 52–53) – i když boj nájezdu už běží. Návštěva v míru
+  varování nevyhlásí, brány proto zůstanou otevřené.
+- **Kdy správce brány otevře** (návrh Clauda): den po tom, co z mapy vsi odejde poslední nepřítel –
+  tentýž den, kdy vyvede lidi z útočiště domů ([skupiny](groups.md), řádek 53). Otevře jen brány,
+  které zavřel sám; bránu zavřenou hráčem nechá zavřenou. O branách rozhoduje jednou za varování,
+  jako o poslovi a útěku – bránu, kterou pak hráč otevře, v tomtéž varování znovu nezavře.
+- **Zavřená brána nepropustí cizí skupinu** – lidem rodu, kterému ves patří (skupiny hráče
+  i lidé, které ves sama posílá ven), se otevře a za nimi se zase zavře (návrh Clauda – brána se
+  zavírá proti nepříteli, ne proti vlastním). Útočník se dovnitř dostane, jen když bránu prosekne nebo vypálí, hradbu přeleze či prolomí,
+  nebo projde mezerou či průlomem – jako dnes v boji ([Přechod hradby](#přechod-hradby-návrh-clauda),
+  [Útok na úsek a bránu](#útok-na-úsek-a-bránu-martin-10-12-2026)).
+- **Boj** začne s branami, jak je hráč nebo správce nechal; samy se nezavřou. Obránci bránu otevřou
+  jako dnes (bod zlomu, probíjení – [Obrana bez násobku](#obrana-bez-násobku)) a hráč ji v boji
+  zavře či otevře tlačítkem jako jindy.
+- **Kdo jde ven z vlastního rozhodnutí vsi** (návrh Clauda): posel, průvod útěku do hradiště či
+  do lesa a muži, které správce pošle bránit most ([skupiny](groups.md), řádky 36–38), jsou lidé
+  rodu – branou vlastní vsi projdou a brána se za nimi zase zavře, jako dnes do útočiště („brány
+  se zavřou až za nimi“); obránci mostu projdou i zpátky domů.
+- **Útočiště beze změny** (návrh Clauda): lidé vsi, kteří do útočiště utíkají, nejsou skupina –
+  ve varované vsi doběhnou všichni, kdo se vejdou; v nevarované zůstane venku, kdo nedoběhne dřív,
+  než je u brány první útočník (útočník mu stojí v cestě – brána se kvůli tomu nezavírá).
+- **Práce vsi beze změny** (návrh Clauda): zavřená brána denní práci neomezuje – vesničané dál
+  chodí na pole, pastviny a do lesa za hradbou a vozy vsi jezdí jako dosud (simulace vsi brány
+  nezná); zavřená brána platí pro skupiny na mapách a pro boj.
+- **Ve scéně** (návrh Clauda): zavřená brána má zavřená křídla (u klešťové brány vrata na konci
+  uličky, u valu závoru napříč) ve scéně vlastní vsi i na cizí mapě – tam tak, jak ji skupina
+  naposledy viděla.
 
 ### Cena
 
@@ -863,6 +909,8 @@ obrana](#hradby-a-obrana-8-11-2026).
   kudy se útočník dostane dovnitř rychleji (Prolomení).
 - **Prosekat, vypálit, klešťová brána a věž** (Martin 8. 11. 2026) – [Hradby a obrana –
   Brány](#brány).
+- **Zavřít a otevřít** – bránu zavírá hráč, nebo správce při varování (Martin 12. 12. 2026) –
+  [Kdo zavírá bránu](#kdo-zavírá-bránu-martin-12-12-2026).
 
 ## Obrana
 
@@ -879,9 +927,11 @@ nepřeškrtnuté věty.
 - **Mezera** – rozestavěný úsek, úsek shnilý na nulu nebo průlom – je průchod jako otevřená
   brána: útočník jí projde bez prolamování ~~a obránci v ní mají jen násobek sousedních úseků~~
   (návrh Clauda). Rozestavěné opevnění tak brání jen tam, kde už stojí.
-- **Brány se zavřou**, když je první útočník do 30 m od brány; kdo do té doby nedoběhl, zůstane
-  venku (návrh Clauda). ~~Zavřená brána brání s násobkem svého úseku~~ – slabá je jen v tom, že se
-  prolomí rychleji (Martin 3. 11. 2026: „obránci ji zavřou a brání“).
+- ~~**Brány se zavřou**, když je první útočník do 30 m od brány~~ (nahrazeno 12. 12. 2026 – bránu
+  zavírá hráč nebo správce, [Kdo zavírá bránu](#kdo-zavírá-bránu-martin-12-12-2026)); kdo do
+  útočiště nedoběhl dřív než útočník k bráně, zůstane venku (návrh Clauda). ~~Zavřená brána brání
+  s násobkem svého úseku~~ – slabá je jen v tom, že se prolomí rychleji (Martin 3. 11. 2026:
+  „obránci ji zavřou a brání“).
 - ~~**Násobek podle stavu** (návrh Clauda): úsek bez valu `1 + (násobek − 1) × stav`, úsek valu
   podle výšky.~~ Nahrazeno: stav úseku násobí čas prolomení, výška valu zpomalení a únavu
   ([Obrana bez násobku](#obrana-bez-násobku)).
@@ -1146,8 +1196,9 @@ Podrobnosti (návrh Clauda):
   valu; mezery bran zůstanou volné. Kde už se na úseku pracuje, vytyčení ustoupí (návrh Clauda).
   Klik na obvod vybere opevnění i na 0 % – panel ukáže průběh stavby.
 - **Stáří:** kůly šednou a tmavnou, ke konci životnosti se naklánějí, za ní řídnou do mezer; val
-  se snižuje a zaobluje. Brány v míru otevřené, při nájezdu zavřené; průlom – vyvrácené kůly,
-  rozsekaná brána.
+  se snižuje a zaobluje. ~~Brány v míru otevřené, při nájezdu zavřené~~ – brány, jak je hráč nebo
+  správce nechal (12. 12. 2026 – [Kdo zavírá bránu](#kdo-zavírá-bránu-martin-12-12-2026)); průlom
+  – vyvrácené kůly, rozsekaná brána.
 - **Grafika:** vlastní modely v Blenderu (CC0) jako díly pleteného plotu – kůly musí jít po
   obloucích v instancích; 0 A.D. má palisády (CC BY-SA 3.0, Wildfire Games) jako předlohu nebo
   náhradu. Zdroj každého souboru do `LICENSES.md` vedle modelů.
@@ -1174,7 +1225,7 @@ Podrobnosti (návrh Clauda):
 | Úsek                                  | stejně dlouhé, ≈ 15 m                                                                        | návrh Clauda  |
 | Plocha                                | nejméně 900 m²                                                                               | návrh Clauda  |
 | Brána                                 | 4 m, nic navíc nestojí, nejvýš 1 na úsek                                                     | návrh Clauda  |
-| Brány se zavřou                       | první útočník do 30 m od brány                                                               | návrh Clauda  |
+| ~~Brány se zavřou~~ – útočiště        | útočník do 30 m od brány dřív než uprchlík – ten zůstane venku (12. 12. 2026)                | návrh Clauda  |
 | Prolomení (mužohodin)                 | brána plotu 0, plot 2, brána palisády 12, palisáda 96                                        | návrh Clauda  |
 | Na jedno místo prolomení              | nejvýš 4 muži, průlom 4 m                                                                    | návrh Clauda  |
 | Val útokem                            | čtvrtinové tempo přes pás                                                                    | návrh Clauda  |
@@ -1301,7 +1352,7 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
 | Bez terénu, bez obléhání hladem                                                                                                 | Martin 3. 11.         |
 | ~~Obránce × 1,5 × násobek;~~ útočník uvnitř jen × 1,5; mezera jako otevřená brána                                               | návrh Clauda          |
 | Pás uvnitř plochy, šířky a poloměry, úsek 15 m, brána 4 m zdarma, aspoň jedna brána                                             | návrh Clauda          |
-| Postoje s opevněním, ~~přesila × násobek,~~ brány se zavřou na 30 m                                                             | návrh Clauda          |
+| Postoje s opevněním, ~~přesila × násobek,~~ ~~brány se zavřou na 30 m~~ (12. 12. 2026)                                          | návrh Clauda          |
 | Útočiště – drobný dobytek čtvrt kusu, pořadí, zásoby, jámy                                                                      | návrh Clauda          |
 | Stavba po úsecích od brány, dřevo jako obydlí, robota napřed do opevnění                                                        | návrh Clauda          |
 | Přestavba úseků obyvateli, chátrání bez dřeva za 5 let, údržba a obnova valu, průlom                                            | návrh Clauda          |
@@ -1319,6 +1370,8 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
 | Tlačítko „Probít se“ zrušeno – obránce vede své muže sám (jako v 0 A.D.)                                                        | Martin 8. 12.         |
 | Čísla přechodu, souboje, krytu, únavy, obsazení 5 m, ochozu, údržby a ochrany pro správce                                       | návrh Clauda (8. 11.) |
 | Opevnění od začátku vyhradí pás pro všechna pozdější vylepšení (hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř)                 | Martin 12. 12.        |
+| Bránu zavírá a otevírá hráč, nebo správce při varování; brána zavřená i mimo boj, v boji se sama nezavře                        | Martin 12. 12.        |
+| Správce otevře své brány den po odchodu nepřítele; lidé rodu vsi zavřenou branou projdou; útočiště a práce vsi beze změny       | návrh Clauda          |
 
 ## Odpovědi Martina 3. 11. 2026
 
