@@ -360,28 +360,14 @@ export function settleFlights(s: RaidHost, ctx: TickContext, out: TickOut): void
  */
 function settle(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut): void {
   f.doneTick = s.tick;
+  const fromName = f.hostVillageId === null ? '' : (ctx.world.villageNameOf?.(f.villageId) ?? '');
+  const done = flightSettled(s.id, f, s.day, fromName);
+  villageEvent(s, out, done.villageId, done.day, done.body);
   if (f.hostVillageId === null) {
     f.status = 'hidden';
-    villageEvent(s, out, f.villageId, s.day, {
-      kind: 'refuge-hidden',
-      campaignId: s.id,
-      refId: f.refId,
-      foodKg: f.foodKg,
-      herd: { ...f.herd },
-    });
     return;
   }
   f.status = 'arrived';
-  villageEvent(s, out, f.hostVillageId, s.day + 1, {
-    kind: 'refuge-arrive',
-    campaignId: s.id,
-    refId: f.refId,
-    fromVillageId: f.villageId,
-    fromName: ctx.world.villageNameOf?.(f.villageId) ?? '',
-    people: remaining(f).map((p) => ({ ...p })),
-    foodKg: f.foodKg,
-    herd: { ...f.herd },
-  });
   // kronika domovské vsi – útěk došel (absence.md: zpráva do kroniky, upozornění jen pozorovateli)
   villageEvent(s, out, f.villageId, s.day, {
     kind: 'chronicle',
@@ -409,6 +395,46 @@ function settle(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut): vo
       gameDay: s.day,
     });
   }
+}
+
+/**
+ * Událost příchodu skupiny `f` tažení či výpravy `campaignId`, která došla v den `day` (`settle`):
+ * do lesa `refuge-hidden` domů na týž den, do hradiště `refuge-arrive` se zbylými lidmi hostiteli
+ * den nato (rozhodnutí 13; `fromName` – jméno vsi skupiny, neznámé '').
+ */
+export function flightSettled(
+  campaignId: string,
+  f: AlarmFlight,
+  day: number,
+  fromName: string,
+): { villageId: string; day: number; body: VillageEventBody } {
+  if (f.hostVillageId === null) {
+    return {
+      villageId: f.villageId,
+      day,
+      body: {
+        kind: 'refuge-hidden',
+        campaignId,
+        refId: f.refId,
+        foodKg: f.foodKg,
+        herd: { ...f.herd },
+      },
+    };
+  }
+  return {
+    villageId: f.hostVillageId,
+    day: day + 1,
+    body: {
+      kind: 'refuge-arrive',
+      campaignId,
+      refId: f.refId,
+      fromVillageId: f.villageId,
+      fromName,
+      people: remaining(f).map((p) => ({ ...p })),
+      foodKg: f.foodKg,
+      herd: { ...f.herd },
+    },
+  };
 }
 
 // --- Dostižení (Otevřené 8) ------------------------------------------------------------------

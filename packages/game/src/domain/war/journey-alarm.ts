@@ -1,17 +1,24 @@
 import { deriveSeed } from '../landscape/random';
 import { sightAlarms } from './alarm';
 import { decideBridges } from './alarm-bridge';
-import { stewardGatesEnd, stewardGatesStep } from './alarm-gates';
+import type { VillageEventBody } from '../village/core/inbox';
+import { gatesLeftShut, stewardGatesEnd, stewardGatesStep } from './alarm-gates';
 import { applyDefenderAlarm, decideAlarms } from './alarm-steward';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
 import type { CampaignMember, CampaignTarget } from './war-types';
-import { catchFlights, flightFoodDay, moveFlights, settleFlights } from './evacuation';
+import {
+  catchFlights,
+  flightFoodDay,
+  flightSettled,
+  moveFlights,
+  settleFlights,
+} from './evacuation';
 import { seizeTaken } from './journey-captives';
 import { insideGroupIds } from './journey-inside';
 import { takeSpoils } from './journey-raid';
 import type { JourneyAlarmBody, JourneyMember, JourneyState } from './journey-types';
 import { herdOnly } from './journey-animals';
-import { catchMessengers, moveMessengers, recallMessengers } from './messenger';
+import { catchMessengers, messengerBack, moveMessengers, recallMessengers } from './messenger';
 import type { RaidHost } from './raid-host';
 
 // Varování, posel a útěk před skupinami výpravy (groups.md – body 9 a 14; plán 2026-12-06-groups –
@@ -214,6 +221,46 @@ export function journeyAlarmEnd(s: JourneyState, ctx: TickContext, out: TickOut)
   settleFlights(host, ctx, out);
   stewardGatesEnd(s, host, ctx, out);
   if (host.alarm) s.alarm = host.alarm;
+}
+
+/** Událost, kterou vsi pošle výprava ukončená bez dopočtu (`journeyAlarmLeft`). */
+export interface AlarmLeftEvent {
+  /** Jednou za posla, skupinu uprchlíků a ves (přípona `ref` události – opakování nezdvojí). */
+  key: string;
+  villageId: string;
+  day: number;
+  body: VillageEventBody;
+}
+
+/**
+ * Výprava `s` končí bez dopočtu (Začít znovu po konci hry ji ukončí přímo – `restartGame`):
+ * události, které by jinak poslal její konec (`journeyAlarmEnd`), v den `day` – kdo z poslů ještě
+ * běží, je doma (`messenger-back`), skupiny uprchlíků na cestě dojdou, kam šly (`flightSettled` –
+ * do lesa `refuge-hidden`, do hradiště `refuge-arrive` den nato; `nameOf` – jméno vsi skupiny),
+ * a brány, které správce zavřel, se otevřou (`gatesLeftShut`). Zbytek cesty se nesimuluje (jako
+ * `away-ends` výpravy po Začít znovu); bez upozornění (návrh Clauda).
+ */
+export function journeyAlarmLeft(
+  s: Pick<JourneyState, 'id' | 'alarm'>,
+  day: number,
+  nameOf: (villageId: string) => string | null,
+): AlarmLeftEvent[] {
+  const out: AlarmLeftEvent[] = [];
+  for (const m of s.alarm?.messengers ?? []) {
+    if (m.status !== 'running') continue;
+    const body = messengerBack(s.id, m);
+    out.push({ key: `restart-messenger:${m.refId}`, villageId: m.fromVillageId, day, body });
+  }
+  for (const f of s.alarm?.flights ?? []) {
+    if (f.status !== 'marching') continue;
+    const done = flightSettled(s.id, f, day, nameOf(f.villageId) ?? '');
+    out.push({ key: `restart-flight:${f.refId}`, ...done });
+  }
+  for (const g of gatesLeftShut(s, day)) {
+    const body: VillageEventBody = { kind: 'steward-gates', closed: false };
+    out.push({ key: `restart-gates:${g.villageId}`, villageId: g.villageId, day: g.day, body });
+  }
+  return out;
 }
 
 /**

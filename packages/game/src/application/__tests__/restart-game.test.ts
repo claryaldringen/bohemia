@@ -13,6 +13,8 @@ import {
   type JourneyState,
 } from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
+import type { AlarmFlight, AlarmMessenger } from '../../domain/war/alarm-types';
+import type { RefugeePerson } from '../../domain/village/types';
 import { foundVillageForSettlement } from '../found-village';
 import { loadVillage } from '../load-village';
 import { placeCemetery } from '../place-cemetery';
@@ -653,6 +655,101 @@ describe('restartGame s abandon (nabídka hry)', () => {
         .filter((e) => e.body.kind === 'steward-gates')
         .map((e) => [e.villageId, e.day, e.body]);
     expect(gates()).toEqual([[foreign.id, TODAY + 1, { kind: 'steward-gates', closed: false }]]);
+  }, 30_000);
+
+  it('discard: poslové a uprchlíci cizích vsí na cestě dojdou – jako konec výpravy (`journeyAlarmEnd`)', async () => {
+    const { settlements, villages, villageId } = await playerWithVillage(false);
+    villages.archivedSettlements = settlements.archived;
+    const base = villages.records.get(villageId)!.state;
+    const foreign = (await villages.create('cizi-sidlo', 'Kněžice', base))!;
+    const host = (await villages.create('hradiste-sidlo', 'Hradec', base))!;
+    const journeys = new InMemoryJourneys();
+    const running = runningJourney(villageId);
+    const place = { cell: { x: 1, y: 0 }, pos: { x: 0, z: 0 } };
+    const mover = { ...place, route: [], leg: null, target: place };
+    const herd = { cow: 2, sheep: 0, goat: 0, pig: 0 };
+    const person = (id: number): RefugeePerson => ({ id, bornDay: 1, man: true, line: false });
+    const flight = (refId: string, hostVillageId: string | null): AlarmFlight => ({
+      ...mover,
+      refId,
+      villageId: foreign.id,
+      mode: 'people',
+      hostVillageId,
+      people: [person(3), person(4)],
+      foodKg: 40,
+      herd,
+      carts: 0,
+      status: 'marching',
+      departTick: LAUNCH,
+      lost: [4],
+    });
+    const messenger = (
+      refId: string,
+      personId: number,
+      status: 'running' | 'arrived',
+    ): AlarmMessenger => ({
+      ...mover,
+      refId,
+      fromVillageId: foreign.id,
+      personId,
+      toVillageId: host.id,
+      mounted: false,
+      status,
+      departTick: LAUNCH,
+      ...(status === 'arrived' ? { doneTick: LAUNCH + 1 } : {}),
+    });
+    running.alarm = {
+      villages: [],
+      messengers: [messenger('a1', 2, 'running'), messenger('a2', 5, 'arrived')],
+      flights: [
+        flight('a3', null),
+        flight('a4', host.id),
+        { ...flight('a5', null), status: 'hidden' },
+      ],
+      nextRef: 5,
+    };
+    await journeys.create(running);
+    const deps = {
+      settlements,
+      villages,
+      landscapes,
+      worldSeed: 4242,
+      houses: new InMemoryHouses(),
+      ...noArmies(),
+      journeys,
+      now: () => NOW,
+    };
+    const input = { playerId: PLAYER, today: TODAY, abandon: true, discard: true };
+    expect((await restartGame(deps, input)).ok).toBe(true);
+    const sent = villages.inbox.events
+      .filter((e) => e.body.kind !== 'away-ends')
+      .map((e) => [e.villageId, e.day, e.body]);
+    expect(sent).toEqual([
+      [
+        foreign.id,
+        TODAY + 1,
+        { kind: 'messenger-back', campaignId: 'j1', refId: 'a1', personId: 2 },
+      ],
+      [
+        foreign.id,
+        TODAY + 1,
+        { kind: 'refuge-hidden', campaignId: 'j1', refId: 'a3', foodKg: 40, herd },
+      ],
+      [
+        host.id,
+        TODAY + 2,
+        {
+          kind: 'refuge-arrive',
+          campaignId: 'j1',
+          refId: 'a4',
+          fromVillageId: foreign.id,
+          fromName: 'Kněžice',
+          people: [person(3)],
+          foodKg: 40,
+          herd,
+        },
+      ],
+    ]);
   }, 30_000);
 });
 

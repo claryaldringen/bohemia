@@ -2695,7 +2695,12 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
   `moveMessengers` → `catchMessengers` → `decideAlarms` → `decideBridges` (správce o mostu – Obrana
   mostu správcem) → `moveFlights` → `catchFlights`; denně
   `journeyAlarmDay` (`flightFoodDay`), konec výpravy `journeyAlarmEnd` (`recallMessengers`,
-  `settleFlights`). Upozornění `army-warned` (`campaignId` = id výpravy) jde přes
+  `settleFlights`, `stewardGatesEnd`). Konec bez dopočtu (Začít znovu po konci hry – `restartGame`,
+  `endJourneyAtHome`) pošle vsím totéž přes `journeyAlarmLeft`: běžící posel `messenger-back`
+  (`messengerBack`), skupina na cestě `refuge-hidden` / `refuge-arrive` (`flightSettled` – sdílené
+  se `settle`; jméno vsi skupiny ze `stampsOfVillages`), brány `steward-gates` (`gatesLeftShut`) –
+  vše na den po Začít znovu (`refuge-arrive` den nato), ref `journey:<id>:restart-messenger:<ref>`,
+  `restart-flight:<ref>`, `restart-gates:<ves>`; bez upozornění (návrh Clauda). Upozornění `army-warned` (`campaignId` = id výpravy) jde přes
   `CampaignWorld.watcherOf` – worker dá výpravě `watchers` jako tažení. Kořist z chycených poslů
   a dostižených uprchlíků převezme výprava (`takeBack` → `takeSpoils` z `journey-raid.ts` – jídlo
   lidem v pořadí výpravy a vozům do nosnosti, dobytek, u staršího bodu odvedení a zajatci do stáda).
@@ -2865,8 +2870,9 @@ nepřátelské úmysly“ (fortifications.md – Kdo zavírá bránu).
   (`partiesOn` v `stewardGatesEnd` se v kole workeru ptá na mapu vsi poprvé – `MissingData`), takt se
   po dočtení spočte znovu (dřív zůstal stav `done` bez událostí taktu – otevření i `away-ends` se
   ztratily a brány zůstaly zavřené napořád). Začít znovu po konci hry výpravu ukončí bez dopočtu
-  (`restartGame` – `endJourneyAtHome`): otevření pošle sám (`gatesLeftShut`, ref
-  `journey:<id>:restart-gates:<ves>`, den `max(dnes + 1, returnDayAfter(threatDay))`).
+  (`restartGame` – `endJourneyAtHome`): otevření pošle sám (`journeyAlarmLeft` → `gatesLeftShut`,
+  ref `journey:<id>:restart-gates:<ves>`, den `max(dnes + 1, returnDayAfter(threatDay))`) spolu
+  s návratem poslů a příchodem uprchlíků (Varování vsí před skupinou – Takt).
 - **Ves** – `steward-gates` (`inbox.ts` → `stewardGates` v `fortification/gate-state.ts`): zavře
   použitelné otevřené brány (`closed: 'steward'`), otevře jen zavřené správcem; brána hráče
   zůstane. Idempotentní.
@@ -2874,8 +2880,8 @@ nepřátelské úmysly“ (fortifications.md – Kdo zavírá bránu).
   projdou, hráč u hry nic, po kouscích, otevření po odchodu a na konci výpravy, použití ve vsi;
   `workerRounds` – kola jako ve workeru s dočítáním `partiesOn`: přechod na jinou mapu, Domů,
   `all-home`, smrt na mapě vsi, `gatesLeftShut`; jiná výprava se `shutGates` na mapě vsi zdrží
-  otevření, cizí bez něj ne), `party-presence.test.ts` (`shutGates` ve faktech) a `restart-game.test.ts` (discard otevře brány cizí
-  vsi).
+  otevření, cizí bez něj ne), `party-presence.test.ts` (`shutGates` ve faktech) a
+  `restart-game.test.ts` (discard otevře brány cizí vsi; poslové a uprchlíci cizích vsí dojdou).
 
 ## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – domain/war/campaign-to-journey.ts)
 

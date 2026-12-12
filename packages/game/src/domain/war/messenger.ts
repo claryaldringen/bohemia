@@ -1,3 +1,4 @@
+import type { VillageEventBody } from '../village/core/inbox';
 import { villageCentre } from '../village/people/departure';
 import type { Prisoner } from '../village/types';
 import type { GridCell } from '../village/people/world-grid';
@@ -333,12 +334,16 @@ function warnByMessenger(
 
 /** Posel se vrací domů – `messenger-back` na den návratu (vrací se tak dlouho, jak běžel). */
 function comeBack(s: RaidHost, m: AlarmMessenger, ctx: TickContext, out: TickOut): void {
-  villageEvent(s, out, m.fromVillageId, dayOfTick(messengerBackTick(m), ctx.world.clock), {
-    kind: 'messenger-back',
-    campaignId: s.id,
-    refId: m.refId,
-    personId: m.personId,
-  });
+  const day = dayOfTick(messengerBackTick(m), ctx.world.clock);
+  villageEvent(s, out, m.fromVillageId, day, messengerBack(s.id, m));
+}
+
+/** Návrat posla `m` tažení či výpravy `campaignId` domů (`messenger-back` do `fromVillageId`). */
+export function messengerBack(
+  campaignId: string,
+  m: AlarmMessenger,
+): Extract<VillageEventBody, { kind: 'messenger-back' }> {
+  return { kind: 'messenger-back', campaignId, refId: m.refId, personId: m.personId };
 }
 
 /** Posel nedoběhne (nemá kudy, tažení skončilo) – vrátí se domů (návrh Clauda). */

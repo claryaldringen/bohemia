@@ -1,6 +1,6 @@
 import type { WorldClock } from '../domain/calendar';
 import { INTENT_LEAD_TICKS, tickOfMs, type JourneyCommand } from '../domain/war';
-import { gatesLeftShut } from '../domain/war/alarm-gates';
+import { journeyAlarmLeft } from '../domain/war/journey-alarm';
 import { homeVillageIds } from '../domain/war/journey-homes';
 import type { Landscape } from '../domain/landscape';
 import {
@@ -293,10 +293,11 @@ const ALL_HOME_ATTEMPTS = 3;
 /**
  * Domovská ves výjezdu po konci hry: výjezd skončí doma, ves dostane `away-ends` jednou (`ref`
  * výjezdu) a členové jsou doma jako ostatní lidé vsi (návrh Clauda; bez upozornění). U domova
- * v archivu se nic neposílá – ves se už nedopočítá. Cizí ves, jejíž brány kvůli výpravě zavřel
- * správce, je otevře (`gatesLeftShut` – jako konec výpravy, `stewardGatesEnd`), jinak by zůstaly
- * zavřené napořád. Pošle se před `end`, takže pád mezi nimi opakovaný restart dopíše (stejný `ref`
- * událost nezdvojí).
+ * v archivu se nic neposílá – ves se už nedopočítá. Cizím vsím pošle, co by jinak poslal konec
+ * výpravy (`journeyAlarmLeft` – jako `journeyAlarmEnd`): posli, kteří ještě běží, jsou doma,
+ * uprchlíci na cestě dojdou do lesa či hradiště a brány, které kvůli výpravě zavřel správce, se
+ * otevřou – jinak by lidé zůstali pryč a brány zavřené napořád. Pošle se před `end`, takže pád mezi
+ * nimi opakovaný restart dopíše (stejný `ref` událost nezdvojí).
  */
 async function endJourneyAtHome(
   deps: Pick<RestartGameDeps, 'journeys' | 'villages'>,
@@ -320,15 +321,16 @@ async function endJourneyAtHome(
       body: { kind: 'away-ends', refId: journeyId, untilDay: day },
     });
   }
-  for (const { villageId, day } of gatesLeftShut(point.state, today + 1)) {
+  // jména vsí uprchlíků (`refuge-arrive` – kronika hradiště)
+  const fled = [...new Set((point.state.alarm?.flights ?? []).map((f) => f.villageId))];
+  const names = new Map(
+    (fled.length > 0 ? await deps.villages.stampsOfVillages(fled) : []).map((v) => [v.id, v.name]),
+  );
+  const left = journeyAlarmLeft(point.state, today + 1, (id) => names.get(id) ?? null);
+  for (const { key, villageId, day, body } of left) {
     const [village] = await deps.villages.stampsOfVillages([villageId]);
     if (!village || (await deps.villages.archivedOf([villageId])).includes(villageId)) continue;
-    await deps.villages.inbox.post({
-      villageId,
-      day,
-      ref: `journey:${journeyId}:restart-gates:${villageId}`,
-      body: { kind: 'steward-gates', closed: false },
-    });
+    await deps.villages.inbox.post({ villageId, day, ref: `journey:${journeyId}:${key}`, body });
   }
 }
 
