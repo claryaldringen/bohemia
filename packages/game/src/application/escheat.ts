@@ -19,7 +19,7 @@ import {
 } from '../domain/village';
 import type { DialogRepository } from './dialogs';
 import { settlementLandscape } from './enter-game';
-import type { HouseRepository } from './houses';
+import { holdsVillages, type HouseRepository } from './houses';
 import { onHouseEnded } from './loan-house-ended';
 import type { LoanRepository } from './loans';
 import type { PlayerLock } from './locks';
@@ -135,8 +135,9 @@ export async function endHouse(
   const living = (await deps.villages.stampsOf(settlements.map((s) => s.id))).filter(
     (s) => !s.asleep,
   );
-  if (house.kind === 'npc') {
-    // NPC rod nedrží vsi ani vazaly: ves se vrací držiteli, dohoda s pánem končí
+  if (house.kind === 'npc' && !holdsVillages(house)) {
+    // povýšený vesničan nedrží vsi ani vazaly: ves se vrací držiteli, dohoda s pánem končí; rod
+    // pod NPC (NPC účet se vsemi – hand-over.ts) končí jako rod hráče
     await onNpcHouseEnded(deps, houseId, now);
     for (const v of lordAgreements) await deps.dialogs.dropFor(v.id);
   } else if (

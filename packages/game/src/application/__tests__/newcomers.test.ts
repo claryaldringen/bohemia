@@ -37,6 +37,7 @@ import { targetSettlement } from '../new-village';
 import type { VillageRecord, VillageRepository } from '../villages';
 import type { DirectoryEntry } from '../world-directory';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemoryNegotiations } from './in-memory-negotiations';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemoryPlayerLock } from './in-memory-locks';
@@ -746,5 +747,21 @@ describe('expireNewcomerWaits', () => {
     expect(seats.every((x) => x.worldCell !== null && !x.localCell)).toBe(true);
     // přijetí buď vyhrálo, nebo dostalo „už má pána“ – nikdy obojí
     expect(accepted.ok || (!accepted.ok && accepted.reason === NEWCOMER_REASONS.taken)).toBe(true);
+  });
+});
+
+describe('rod pod NPC v nabídce pánů (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  it('pán, kterého po žádosti převzal NPC, se v losu nepočítá – nováček začne svobodný', async () => {
+    const s = await setup();
+    await requestLords(s.deps, { playerId: 'player-n', houseIds: [s.ids.b!], now: NOW, today: 1 });
+    await new InMemoryHandOver({ houses: s.houses, settlements: s.settlements }).handOverToNpc({
+      houseId: s.ids.b!,
+      fromPlayerId: lordOf(s, 'b'),
+      now: NOW,
+    });
+    const late = new Date(NOW.getTime() + NEWCOMERS.waitDays * DAY_MS);
+    await expireNewcomerWaits(s.deps, { now: late, today: TODAY });
+    expect(s.vassalages.vassalages).toHaveLength(0);
+    expect((await s.houses.byId(s.ids.n!))?.placedAt).toEqual(late);
   });
 });

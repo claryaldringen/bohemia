@@ -193,7 +193,10 @@ export async function setNpcTerms(
   if (!vassalage || vassalage.endedAt !== null || vassalage.lordHouseId !== house.id) {
     return { ok: false, reason: NOT_NPC_VASSAL };
   }
-  if (vassal?.kind !== 'npc') return { ok: false, reason: NOT_NPC_VASSAL };
+  // jen povýšený vesničan (`ennoble`); rod pod NPC (hand-over.ts) jedná jako hráč – podmínky jednáním
+  if (vassal?.kind !== 'npc' || vassalage.origin !== 'ennoble') {
+    return { ok: false, reason: NOT_NPC_VASSAL };
+  }
   const bad = checkTermLines(linesOfTerms(input.terms));
   if (bad) return { ok: false, reason: bad };
   const updated = await deps.vassalages.updateTerms(vassalage.id, input.terms, vassalage.version);

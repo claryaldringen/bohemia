@@ -5,7 +5,7 @@ import {
   houseFaithSeed,
   npcBaptismYear,
 } from '../domain/village/people/faith';
-import type { House, HouseRepository } from './houses';
+import { holdsVillages, type House, type HouseRepository } from './houses';
 import { chronicleHouses } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
 import { playerDay, type TimeOffsetRepository } from './player-time';
@@ -30,7 +30,12 @@ export interface RodBaptizedDeps {
 export interface ChristianityDeps extends RodBaptizedDeps {
   houses: Pick<
     HouseRepository,
-    'byId' | 'playerHousesSince' | 'waitingNewcomers' | 'markChristianityKnown' | 'markBaptized'
+    | 'byId'
+    | 'playerHousesSince'
+    | 'waitingNewcomers'
+    | 'npcHoldingHouses'
+    | 'markChristianityKnown'
+    | 'markBaptized'
   >;
   vassalages: Pick<VassalageRepository, 'allActive'>;
   notices: Pick<NoticeRepository, 'post'>;
@@ -129,7 +134,8 @@ export async function sendRodBaptized(
 ): Promise<void> {
   const house = await deps.houses.byId(houseId);
   if (!house) return;
-  const npc = house.kind === 'npc';
+  // rod pod NPC (holdsVillages) má vsi jako hráč – vojvoda ve své vsi, bez příznaku NPC rodu vsi
+  const npc = house.kind === 'npc' && !holdsVillages(house);
   for (const villageId of await houseVillageIds(deps, house)) {
     const lord = !npc && house.lord?.villageId === villageId;
     try {
@@ -160,10 +166,18 @@ async function playerHouses(deps: ChristianityDeps): Promise<House[]> {
   return houses.filter((h) => !seen.has(h.id) && seen.add(h.id));
 }
 
-/** Živé NPC rody (každý je vazalem – povýšení), kromě už načtených rodů `known`. */
+/**
+ * Živé NPC rody – povýšení vesničané (každý je vazalem) a rody pod NPC (NPC účet se vsemi –
+ * hand-over.ts) – kromě už načtených rodů `known`.
+ */
 async function npcHouses(deps: ChristianityDeps, known: House[]): Promise<House[]> {
   const seen = new Set(known.map((h) => h.id));
   const npcs: House[] = [];
+  for (const house of await deps.houses.npcHoldingHouses()) {
+    if (seen.has(house.id)) continue;
+    seen.add(house.id);
+    npcs.push(house);
+  }
   for (const v of await deps.vassalages.allActive()) {
     if (seen.has(v.vassalHouseId)) continue;
     seen.add(v.vassalHouseId);
@@ -197,7 +211,7 @@ async function announceKnown(
 }
 
 async function houseVillageIds(deps: RodBaptizedDeps, house: House): Promise<string[]> {
-  if (house.kind === 'npc') {
+  if (house.kind === 'npc' && !holdsVillages(house)) {
     const run = await deps.stewardships.listByStewardHouse(house.id);
     return run.filter((s) => isNpcRun(s.kind)).map((s) => s.villageId);
   }

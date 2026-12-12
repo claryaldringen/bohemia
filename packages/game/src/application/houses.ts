@@ -133,4 +133,6 @@ export interface HouseRepository {
    * (pojistka losu po týdnu od založení – newcomers.md).
    */
   waitingNewcomers(): Promise<House[]>;
+  /** Živé rody pod NPC – `kind 'npc'` s NPC účtem (`holdsVillages`, hand-over.ts). */
+  npcHoldingHouses(): Promise<House[]>;
 }

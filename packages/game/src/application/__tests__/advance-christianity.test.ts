@@ -14,6 +14,7 @@ import { runWorldTasks } from '../succession-credits';
 import { InMemoryActivity } from './in-memory-activity';
 import { InMemoryCredits } from './in-memory-credits';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemoryInvites } from './in-memory-invites';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -383,5 +384,32 @@ describe('runWorldTasks – zapojení', () => {
       { now: new Date('2027-06-01T00:00:00Z'), today: firstDay(870) },
     );
     expect(w.houses.houses.some((h) => h.christianityKnownYear !== null)).toBe(true);
+  });
+});
+
+describe('rod pod NPC (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  it('pokřtí se po losu NPC do svých vsí jako rod hráče; v losu hráčů ani upozornění není', async () => {
+    const w = await world(2, 0, firstDay(520));
+    const handedHouse = w.players[1]!;
+    const handed = await new InMemoryHandOver({
+      houses: w.houses,
+      settlements: w.deps.settlements as InMemorySettlements,
+    }).handOverToNpc({
+      houseId: handedHouse.id,
+      fromPlayerId: 'hrac-1',
+      now: atDay(firstDay(600)),
+    });
+    await advanceChristianity(w.deps, firstDay(1400));
+    await advanceChristianity(w.deps, firstDay(1400) + 1);
+    const house = (await w.houses.byId(handedHouse.id))!;
+    expect(house.christianityKnownYear).not.toBeNull();
+    expect(house.baptizedDay).not.toBeNull();
+    expect(w.notices.notices.filter((n) => n.playerId === handed!.npcPlayerId)).toEqual([]);
+    const events = w.villages.inbox.events.filter(
+      (e) => e.body.kind === 'rod-baptized' && e.body.houseId === handedHouse.id,
+    );
+    expect(events.map((e) => [e.villageId, e.body])).toEqual([
+      [w.seats.get(handedHouse.id), { kind: 'rod-baptized', houseId: handedHouse.id, lord: true }],
+    ]);
   });
 });

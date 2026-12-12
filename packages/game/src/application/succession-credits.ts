@@ -26,7 +26,7 @@ import { sendDomainFood, type DomainFoodDeps } from './domain-food';
 import { returnStewardRefugees, type StewardRefugeDeps } from './refuge-return';
 import { stepStewardGuards, type StewardGuardsDeps } from './steward-guards';
 import { reconcileShipments, type ShipmentDeps } from './shipments';
-import { lapsePledges } from './pledge';
+import { lapsePledges, stepPledges, type StepPledgesDeps } from './pledge';
 import { lapseHelps, stepHelp } from './help';
 import { answerAbsentSummons, lapseSummons, stepSummons, type SummonsDeps } from './summons';
 import { returnStrandedPeople, type VillageMailDeps } from './village-mail';
@@ -92,6 +92,11 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
   wars?: QuietWarsDeps & ProtectionNoticeDeps;
   /** Svolání bez odpovědi se s koncem války zavře (vassalage.md – Svolání; groups.md, bod 29). */
   summons?: Parameters<typeof lapseSummons>[0];
+  /**
+   * Otázku slibu míru, kterou zdědil rod pod NPC, rozhodne NPC výpovědí útočníkovi
+   * (`stepPledges` – plán 2026-12-12-restart-npc, Úloha 2).
+   */
+  pledges?: StepPledgesDeps;
   /** Nováček po týdnu čekání dostane pána losem, nebo začne svobodný (newcomers.md). */
   newcomers?: NewcomerWorldDeps;
   /** Jídlo domény po žních (hillfort.md – Jídlo domény): vsi držitele si rozdělí přebytek. */
@@ -203,6 +208,7 @@ async function runOrderedTasks(
     await stepHelp(deps.stewards.summons, { today: input.today });
     await answerAbsentSummons(deps.stewards.summons, { today: input.today });
   }
+  if (deps.pledges) await stepPledges(deps.pledges, input);
   if (deps.summons) {
     await lapseSummons(deps.summons);
     await lapsePledges(deps.summons);

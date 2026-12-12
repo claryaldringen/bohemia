@@ -10,6 +10,7 @@ import { createDatabase } from '../../client';
 import { testDatabaseUrl } from '../../test-database';
 import { schema } from '../../index';
 import { createAlarmOwners } from '../alarm-owners';
+import { createHandOverRepository } from '../hand-over-repository';
 import { createHouseRepository } from '../house-repository';
 import { createSettlementRepository } from '../settlement-repository';
 import { createStewardshipRepository } from '../stewardship-repository';
@@ -154,5 +155,21 @@ describe('createAlarmOwners', () => {
     );
     expect(ids(await port.refugeHostsOf(v.q1!))).toEqual(['q3']);
     expect(ids(await port.domainOf(v.p1!))).toEqual(['p1', 'p2']);
+  });
+});
+
+describe('createAlarmOwners – rod pod NPC (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  it('ves rodu, který převzal NPC účet, je ve varování NPC a patří jeho rodu', async () => {
+    const handed = await createHandOverRepository(db).handOverToNpc({
+      houseId: house.n!,
+      fromPlayerId: 'n',
+      now: NOW,
+    });
+    expect(await port.ownerOf(v.n1!)).toEqual({
+      playerId: handed!.npcPlayerId,
+      npc: true,
+      houseId: house.n,
+    });
+    expect(ids(await port.domainOf(v.n1!))).toEqual(['n1']);
   });
 });

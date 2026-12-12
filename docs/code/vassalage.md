@@ -621,6 +621,19 @@ villageId })` (vlastní ves → hráč sám, spravovaná cizí → `settlement.o
   (`updateTerms`, NPC vždy přijme a plní přesně); roční Odvody NPC přeskočí (`playerId === null`), takže nic
   nevypovídá ani neposílá míň. `dismissSteward` ukončí jen správu – vazalství trvá (NPC rod je vazal bez vsi).
   `onNpcHouseEnded(deps, houseId, at)` (háček po vzoru `onHouseEnded`) vrátí správy držiteli a ukončí dohodu.
+- **Rod pod NPC** (population.md – Rod převezme NPC; plán 2026-12-12-restart-npc – Úloha 2): rod, který
+  hráč opustil, je také `kind: 'npc'`, ale drží vsi pod NPC účtem (`holdsVillages` – `world.md`, Rod).
+  Kde `kind === 'npc'` dřív znamenalo „bez vsí“, rozhoduje `holdsVillages`: `endHouse` – rod pod NPC
+  končí jako rod hráče (s pánem odúmrť, bez pána vsi zaniknou), `onNpcHouseEnded` jen povýšený
+  vesničan; muži na svolání a pomoc (`npcVillages`, `npcServiceMen`, `npcMen` v `summons.ts`) z vlastních
+  vsí jako u hráče (muži rodu vsi), svolání NPC vazala se plní hned (`npcDialogIds` podle `kind`);
+  žádost o pomoc drží NPC účet (`askLordForHelp`); `setNpcTerms` jen u vazalství `origin: 'ennoble'`;
+  pánem nováčka (`placeNewcomer`, los `expireNewcomerWaits`) je jen rod `kind 'player'`. Otázku slibu
+  míru, kterou rod zdědil, rozhodne úloha světa `stepPledges` výpovědí útočníkovi (`answerPledge` pod NPC
+  účtem; worker `pledges` v `runWorldTasks`). Roční Odvody se otevřou NPC účtu a po lhůtě je odvede
+  `answerAbsentLevies` jako za hráče, který nehraje. Adaptéry hledají rod držitele sídla bez filtru
+  druhu (`alarm-owners`, `knowledge-repository`, `world-directory` – mimo `offerCandidates`,
+  `world-report-repository`).
 - **Testy:** `domain/vassalage/__tests__/ennoble.test.ts` (pravidlo, příjezd po 1 / 3 / 10 dnech = vcelku, výcvik
   synů), `application/__tests__/ennoble.test.ts` (rok, NPC termíny, odvolání, vymření), db `claimEnnoble`, e2e
   `multiplayer.spec.ts` „povýšení vesničana“.

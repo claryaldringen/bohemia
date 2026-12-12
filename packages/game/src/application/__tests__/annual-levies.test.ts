@@ -25,6 +25,7 @@ import { sendCorvee } from '../shipments';
 import { ABSENT_VASSAL, dispatchCorvee, type MacroBundle } from '../../domain/vassalage';
 import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemoryPlayerLock } from './in-memory-locks';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -590,5 +591,24 @@ describe('posun času hráče (accounts.md – Posun času v úlohách světa)',
     expect(prepared.every((day) => day === due)).toBe(true);
     expect(w.notices.notices.find((n) => n.kind === 'levy-steward')?.gameDay).toBe(due);
     expect(w.shipments.rows[0]).toMatchObject({ sentDay: due });
+  });
+});
+
+describe('rod pod NPC jako vazal (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  it('Odvody se otevřou NPC účtu a po lhůtě je odvede správce jako za hráče, který nehraje', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    const vassal = (await w.houses.activeOf(VASSAL))!;
+    const handed = await new InMemoryHandOver({
+      houses: w.houses,
+      settlements: w.deps.shipments.settlements as InMemorySettlements,
+      dialogs: w.dialogs,
+    }).handOverToNpc({ houseId: vassal.id, fromPlayerId: VASSAL, now: new Date(0) });
+    expect(await openAnnualDialogs(w.deps, { today: NOV_1 })).toBe(1);
+    expect(w.dialogs.rows[0]).toMatchObject({ playerId: handed!.npcPlayerId, kind: 'levy' });
+    const due = NOV_1 + ABSENT_VASSAL.levyAnswerDays;
+    expect(await answerAbsentLevies(w.deps, { today: due })).toBe(1);
+    expect(w.dialogs.rows[0]!.status).toBe('answered');
+    expect(w.shipments.rows[0]).toMatchObject({ toVillageId: w.lordVillage });
   });
 });

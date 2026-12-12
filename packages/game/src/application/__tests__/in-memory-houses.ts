@@ -56,6 +56,10 @@ export class InMemoryHouses implements HouseRepository {
     return house.newcomerSince;
   }
 
+  async npcHoldingHouses(): Promise<House[]> {
+    return this.houses.filter((h) => h.kind === 'npc' && h.playerId !== null && this.alive(h));
+  }
+
   async waitingNewcomers(): Promise<House[]> {
     return this.houses.filter((h) => h.kind === 'player' && this.alive(h) && h.placedAt === null);
   }

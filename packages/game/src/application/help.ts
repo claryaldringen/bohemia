@@ -1,12 +1,14 @@
 import { dateOfDayIndex, dayIndexOf } from '../domain/calendar';
 import type { PersonRef } from '../domain/village';
 import type { Dialog } from './dialogs';
+import { holdsVillages } from './houses';
 import { houseName } from './negotiation-chronicle';
 import { playerDays } from './player-time';
 import {
   carry,
   classifyMen,
   dispatchSummons,
+  npcLeadPlayer,
   npcMen,
   refsByVillage,
   seatOf,
@@ -74,8 +76,9 @@ export async function askLordForHelp(
     if (edge.vassalHouseId !== defender.id) continue;
     const lord = await deps.houses.byId(edge.lordHouseId);
     if (!lord || lord.endedAt !== null) continue;
-    // dialog drží pán hráč; dialog NPC pána (nikdo ho neuvidí) drží napadený hráč
-    const holder = lord.kind === 'npc' ? defender.playerId : lord.playerId;
+    // dialog drží pán hráč i rod pod NPC (NPC účet); dialog povýšeného vesničana (nikdo ho
+    // neuvidí) drží napadený hráč
+    const holder = holdsVillages(lord) ? lord.playerId : defender.playerId;
     if (holder === null) continue;
     const key = `help:${war.id}:${lord.id}`;
     if ((await deps.dialogs.listFor(edge.id, 'help')).some((d) => d.key === key)) continue;
@@ -286,7 +289,11 @@ export async function answerNpcHelp(
   const { men, escort } = await npcMen(deps, npc, body, input.today);
   const byVillage = refsByVillage([...men, ...escort]);
   const lead = men[0]
-    ? { playerId: dialog.playerId, npcLead: men[0], home: body.targetVillageId }
+    ? {
+        playerId: await npcLeadPlayer(deps, body, dialog),
+        npcLead: men[0],
+        home: body.targetVillageId,
+      }
     : undefined;
   return dispatchSummons(
     deps,

@@ -557,9 +557,11 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   všech vsí rodu, `ref` `rod-baptized:<rod>:<ves>`), pak `markBaptized`. Vsi rodu: NPC rod –
   spravované vsi (`listByStewardHouse`, `npc`), hráč – všechny vsi aktivních sídel i ty, které řídí
   NPC rod, ves vojvody (`House.lord`) s `lord`. Co ves s událostí udělá (`baptizeVillage`) a křest
-  hráčova rodu (`baptizeLord`, ves vojvody pokřtí hned): `village-people.md` – Křest a víra. Výpis rodů
-  bez nové metody portu: hráčovy `playerHousesSince(new Date(0))` a `waitingNewcomers()`, NPC přes
-  `vassalages.allActive()`. Rod hráče losuje do roku **svého dne**
+  hráčova rodu (`baptizeLord`, ves vojvody pokřtí hned): `village-people.md` – Křest a víra. Výpis rodů:
+  hráčovy `playerHousesSince(new Date(0))` a `waitingNewcomers()` (jen `kind 'player'`), NPC přes
+  `vassalages.allActive()` a rody pod NPC přes `HouseRepository.npcHoldingHouses()` (plán
+  2026-12-12-restart-npc – Úloha 2): rod pod NPC se pokřtí po losu NPC (`npcBaptismYear`, den světa,
+  bez upozornění) a událost `rod-baptized` jde do jeho vsí jako u hráče (vojvoda `lord`, bez `npc`). Rod hráče losuje do roku **svého dne**
   (`playerDay(den světa, offsets.offsetOf(hráč))` – posun času hráče, `accounts.md`), NPC rod do
   roku dne světa; upozornění i zápis do kroniky nesou den hráče. Worker drží v paměti (`done`:
   `ChristianityMemory`) po rodu rok jeho dne, za který už losoval, a rok světa, za který prošel

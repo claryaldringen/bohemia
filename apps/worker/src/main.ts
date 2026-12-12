@@ -221,6 +221,17 @@ async function main(): Promise<void> {
             notices: gameDeps.notices,
           },
           summons: { dialogs: gameDeps.dialogs, wars: gameDeps.wars },
+          // zděděný slib míru rodu pod NPC (docs/code/vassalage.md – Rod pod NPC)
+          pledges: {
+            houses: gameDeps.houses,
+            vassalages: gameDeps.vassalages,
+            notices: gameDeps.notices,
+            villages: gameDeps.villages,
+            dialogs: gameDeps.dialogs,
+            stewardships: gameDeps.stewardships,
+            wars: gameDeps.wars,
+            passages: gameDeps.passages,
+          },
           newcomers: {
             houses: gameDeps.houses,
             negotiations: gameDeps.negotiations,

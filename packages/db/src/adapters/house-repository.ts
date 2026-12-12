@@ -183,6 +183,14 @@ export function createHouseRepository(db: Database): HouseRepository {
         .where(eq(house.id, houseId));
       return row && row.placedAt === null ? row.since : null;
     },
+    async npcHoldingHouses(): Promise<House[]> {
+      const rows = await db
+        .select()
+        .from(house)
+        .where(and(eq(house.kind, 'npc'), isNotNull(house.playerId), isNull(house.endedAt)))
+        .orderBy(house.id);
+      return rows.map(toHouse);
+    },
     async waitingNewcomers(): Promise<House[]> {
       const rows = await db
         .select()

@@ -343,7 +343,12 @@ export async function placeNewcomer(
   }
   const lord = input.lordHouseId ? await deps.houses.byId(input.lordHouseId) : null;
   const lordSeat =
-    lord && lord.endedAt === null && lord.playerId !== null && lord.placedAt !== null
+    // pánem nováčka je jen rod hráče – rod pod NPC (hand-over.ts) se nenabízí ani nelosuje
+    lord &&
+    lord.endedAt === null &&
+    lord.kind === 'player' &&
+    lord.playerId !== null &&
+    lord.placedAt !== null
       ? await tx.placement.seatCell(lord.playerId)
       : null;
   if (input.lordHouseId !== null && (!lord || !lordSeat)) return fail(NEWCOMER_REASONS.lordGone);
@@ -543,7 +548,9 @@ async function drawNewcomerLot(
   const lords: string[] = [];
   for (const id of [...new Set(open.map((r) => r.recipientHouseId))].sort()) {
     const lord = await deps.houses.byId(id);
-    if (lord && lord.endedAt === null && lord.placedAt !== null) lords.push(id);
+    if (lord && lord.endedAt === null && lord.kind === 'player' && lord.placedAt !== null) {
+      lords.push(id);
+    }
   }
   const seed = deriveSeed(accountSeed(deps.worldSeed, house.playerId ?? house.id), 'lot');
   const chosen = lords.length > 0 ? (lords[seed % lords.length] ?? null) : null;

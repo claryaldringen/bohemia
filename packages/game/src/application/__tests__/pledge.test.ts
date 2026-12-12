@@ -4,10 +4,12 @@ import { msOfTick, newJourney, type CampaignOutbox } from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
 import { deliverFightOutbox, type FightDeliveryDeps } from '../fight-delivery';
 import type { House } from '../houses';
-import { answerPledge, lapsePledges, type PledgeBody } from '../pledge';
+import { answerPledge, lapsePledges, stepPledges, type PledgeBody } from '../pledge';
 import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryDisputes } from './in-memory-disputes';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryHandOver } from './in-memory-hand-over';
+import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryNotices } from './in-memory-notices';
 import { InMemoryStewardships } from './in-memory-stewardships';
@@ -301,5 +303,27 @@ describe('slib míru', () => {
     await s.wars.end(war.id, 'peace', new Date(NOW));
     expect(await lapsePledges({ dialogs: s.dialogs, wars: s.wars })).toBe(1);
     expect(await s.dialogs.listOpen(lord.playerId!)).toEqual([]);
+  });
+});
+
+describe('slib míru – rod pod NPC (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  it('zděděnou otázku rozhodne úloha světa výpovědí útočníkovi, jednou', async () => {
+    const s = await setup();
+    const lord = await s.mk('Svatoslav', 'player');
+    const a = await s.mk('Bořivoj', 'player', lord);
+    const b = await s.mk('Ctibor', 'player', lord);
+    await s.hit(a, b);
+    const handed = await new InMemoryHandOver({
+      houses: s.houses,
+      settlements: new InMemorySettlements(),
+      dialogs: s.dialogs,
+    }).handOverToNpc({ houseId: lord.id, fromPlayerId: lord.playerId!, now: new Date(NOW) });
+    const { id } = await openDialog(s, handed!.npcPlayerId);
+    const deps = { ...s.deps.pledge!, dialogs: s.dialogs };
+    const input = { now: new Date(NOW), today: DAY + 1 };
+    expect(await stepPledges(deps, input)).toBe(1);
+    expect(await livingVassals(s, lord)).toEqual([b.id]);
+    expect((await s.dialogs.byId(id))?.status).toBe('answered');
+    expect(await stepPledges(deps, input)).toBe(0);
   });
 });

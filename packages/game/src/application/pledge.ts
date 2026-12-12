@@ -324,6 +324,38 @@ export async function answerPledge(
   return { ok: true };
 }
 
+/** Závislosti úlohy světa `stepPledges`. */
+export interface StepPledgesDeps extends PledgeDeps {
+  dialogs: PledgeDeps['dialogs'] & Pick<DialogRepository, 'openOfKind' | 'lapse'>;
+}
+
+/**
+ * Úloha světa: otázku slibu míru, kterou zdědil rod pod NPC (hráč začal znovu – hand-over.ts),
+ * rozhodne NPC jako NPC pán – výpovědí útočníkovi (`answerPledge` s verdiktem `attacker` pod NPC
+ * účtem, který dialog drží). Podmíněná odpověď nic nezdvojí; dohoda už neplatí → otázka propadne.
+ * Vrací počet rozhodnutých.
+ */
+export async function stepPledges(
+  deps: StepPledgesDeps,
+  input: { now: Date; today: number },
+): Promise<number> {
+  let decided = 0;
+  for (const dialog of await deps.dialogs.openOfKind('pledge')) {
+    const lord = await deps.houses.byId((dialog.body as unknown as PledgeBody).lordId);
+    if (!isAlive(lord) || lord.kind !== 'npc') continue;
+    const result = await answerPledge(deps, {
+      playerId: dialog.playerId,
+      dialogId: dialog.id,
+      verdict: 'attacker',
+      now: input.now,
+      today: input.today,
+    });
+    if (result.ok) decided++;
+    else if (result.reason === PLEDGE_REASONS.noLive) await deps.dialogs.lapse(dialog.id);
+  }
+  return decided;
+}
+
 /**
  * Úloha světa: otázka slibu míru s koncem války mezi útočníkem a napadeným propadne (válka už
  * neběží, není o čem rozhodovat). Opakování nic nezdvojí (podmíněné `lapse`). Vrací počet propadlých.

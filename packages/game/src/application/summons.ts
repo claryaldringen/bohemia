@@ -19,7 +19,7 @@ import {
 } from '../domain/war';
 import { cellDistance } from '../domain/world/placement';
 import type { Dialog, DialogRepository } from './dialogs';
-import type { House, HouseRepository } from './houses';
+import { holdsVillages, type House, type HouseRepository } from './houses';
 import { sendMessenger, type MessengerDeps } from './messengers';
 import { NO_HOUSE } from './negotiate';
 import { houseName, type NegotiationVillages } from './negotiation-chronicle';
@@ -371,7 +371,8 @@ export async function summonFrom(deps: SummonsDeps, call: SummonsCall): Promise<
     }
     opened.push(dialog);
     if (route.kind !== 'now') continue;
-    if (vassal.playerId === null) npcDialogIds.push(dialog.id);
+    // NPC vazal (povýšený vesničan i rod pod NPC – hand-over.ts) plní hned
+    if (vassal.kind === 'npc') npcDialogIds.push(dialog.id);
     else await announceSummons(deps, dialog, today);
   }
   if (opened.length === 0) return fail(skipped[0]?.reason ?? SUMMONS_REASONS.noVassals);
@@ -1069,7 +1070,11 @@ export async function answerNpcSummons(
   const { men, escort } = await npcMen(deps, npc, body, input.today);
   const byVillage = refsByVillage([...men, ...escort]);
   const lead: SummonsLead | undefined = men[0]
-    ? { playerId: dialog.playerId, npcLead: men[0], home: body.targetVillageId }
+    ? {
+        playerId: await npcLeadPlayer(deps, body, dialog),
+        npcLead: men[0],
+        home: body.targetVillageId,
+      }
     : undefined;
   return dispatchSummons(
     deps,
@@ -1096,7 +1101,7 @@ export async function npcMen(
     const villages = await npcVillages(deps, npc, today, true);
     const head = npc.lord ? { villageId: npc.lord.villageId, personId: npc.lord.personId } : null;
     ({ men, escort } = ridersWithEscort(villages, {
-      houseId: npc.id,
+      houseId: npcLine(npc),
       head,
       limit,
       today,
@@ -1112,18 +1117,45 @@ export async function npcMen(
   return { men, escort };
 }
 
-/** Vsi, které NPC rod spravuje; `prepare` – napřed dopočítané k dnešku. */
+/**
+ * Do čí výpravy přijde NPC vojvoda se svými muži (groups.md – 12d: „ve výpravě pána“): hráč rodu,
+ * který svolal nebo prosí (`lordHouseId`); NPC rod bez účtu (předávané svolání) – držitel dialogu.
+ * Svolání drží rod pod NPC sám (hand-over.ts), výprava ale patří tomu, kdo muže dostane – jako dřív.
+ */
+export async function npcLeadPlayer(
+  deps: Pick<SummonsDeps, 'houses'>,
+  body: Pick<SummonsBody, 'lordHouseId'>,
+  dialog: Pick<Dialog, 'playerId'>,
+): Promise<string> {
+  return (await deps.houses.byId(body.lordHouseId))?.playerId ?? dialog.playerId;
+}
+
+/**
+ * Čí muži jdou ze vsí NPC rodu: rod pod NPC (`holdsVillages` – hand-over.ts) muži rodu vsi jako
+ * hráč (null), povýšený vesničan muži svého rodu.
+ */
+function npcLine(npc: House): string | null {
+  return holdsVillages(npc) ? null : npc.id;
+}
+
+/**
+ * Vsi NPC rodu: rod pod NPC své vsi (jako hráč), povýšený vesničan ty, které spravuje; `prepare` –
+ * napřed dopočítané k dnešku.
+ */
 export async function npcVillages(
-  deps: Pick<ServiceMenDeps, 'stewardships' | 'villages'> &
+  deps: Pick<ServiceMenDeps, 'settlements' | 'stewardships' | 'villages'> &
     Partial<Pick<SummonsDeps, 'prepareVillage'>>,
   npc: House,
   today: number,
   prepare: boolean,
 ): Promise<VillageRecord[]> {
+  const ids = holdsVillages(npc)
+    ? (await playerVillageRecords(deps, npc.playerId)).map((v) => v.id)
+    : (await deps.stewardships.listByStewardHouse(npc.id)).map((s) => s.villageId);
   const out: VillageRecord[] = [];
-  for (const s of await deps.stewardships.listByStewardHouse(npc.id)) {
-    if (prepare) await deps.prepareVillage?.(s.villageId, today);
-    const village = await deps.villages.find(s.villageId);
+  for (const id of ids) {
+    if (prepare) await deps.prepareVillage?.(id, today);
+    const village = await deps.villages.find(id);
     if (village) out.push(village);
   }
   return out;
@@ -1134,7 +1166,7 @@ export async function npcVillages(
  * napřed dopočítá k dnešku (před odesláním), jinak stav uložený (odhad jako přehled vazalů).
  */
 export async function npcServiceMen(
-  deps: Pick<ServiceMenDeps, 'stewardships' | 'villages'> &
+  deps: Pick<ServiceMenDeps, 'settlements' | 'stewardships' | 'villages'> &
     Partial<Pick<SummonsDeps, 'prepareVillage'>>,
   npc: House,
   today: number,
@@ -1142,7 +1174,7 @@ export async function npcServiceMen(
 ): Promise<ServiceMan[]> {
   const pool: ServiceMan[] = [];
   for (const village of await npcVillages(deps, npc, today, prepare)) {
-    pool.push(...villageServiceMen(village, today, npc.id));
+    pool.push(...villageServiceMen(village, today, npcLine(npc)));
   }
   return pool.sort((x, y) => y.strength - x.strength);
 }

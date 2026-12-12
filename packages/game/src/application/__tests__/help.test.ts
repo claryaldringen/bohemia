@@ -22,6 +22,7 @@ import {
 } from '../help';
 import { summonsBody, SUMMONS_REASONS, type SummonsDeps } from '../summons';
 import { InMemoryDialogs } from './in-memory-dialogs';
+import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemoryDisputes } from './in-memory-disputes';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryJourneys } from './in-memory-journeys';
@@ -425,5 +426,25 @@ describe('doručení boje pošle žádost pánovi', () => {
     await hit(w.vassal.v.id);
     await hit(w.vassal.v.id);
     expect((await w.dialogs.listOpen(LORD)).map((d) => d.kind)).toEqual(['help']);
+  });
+});
+
+describe('rod pod NPC jako pán (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  it('žádost vazala splní pod NPC účtem: všichni, kdo můžou, z vlastních vsí rodu', async () => {
+    const w = await setup();
+    const handed = await new InMemoryHandOver({
+      houses: w.houses,
+      settlements: w.deps.settlements as InMemorySettlements,
+      dialogs: w.dialogs,
+    }).handOverToNpc({ houseId: w.lord.h.id, fromPlayerId: LORD, now: NOW });
+    const [dialog] = await w.ask();
+    expect(dialog?.playerId).toBe(handed!.npcPlayerId);
+    await stepHelp(w.deps, { today: DAY });
+    expect((await w.dialogs.byId(dialog!.id))!.status).toBe('answered');
+    const served = (await w.villages.find(w.lord.v.id))!.state.people.filter(
+      (p) => p.away?.kind === 'service' && p.line,
+    );
+    // vojvoda první, pak jezdci s doprovodem – na čtvrtého doprovod ve vsi nezbyl (groups.md – 12l)
+    expect(served.map((p) => p.id).sort()).toEqual([900, 931, 932]);
   });
 });

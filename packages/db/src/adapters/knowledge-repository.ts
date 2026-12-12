@@ -63,7 +63,7 @@ export function createKnowledgeRepository(db: Database): KnowledgeRepository {
           LEFT JOIN settlement s
             ON s.grid_x = k.grid_x AND s.grid_y = k.grid_y AND s.archived_at IS NULL
           LEFT JOIN house h
-            ON h.player_id = s.owner_id AND h.kind = 'player' AND h.ended_at IS NULL
+            ON h.player_id = s.owner_id AND h.ended_at IS NULL
          WHERE k.house_id = ${houseId}
          ORDER BY k.grid_x, k.grid_y`);
       return result.rows.map((row) => ({

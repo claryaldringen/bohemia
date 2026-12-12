@@ -21,6 +21,7 @@ import {
 import { closeDynastyDay, type DynastyDeps } from '../restart-game';
 import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryEscheats } from './in-memory-escheats';
+import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryLoans } from './in-memory-loans';
 import { InMemoryPlayerLock } from './in-memory-locks';
@@ -462,6 +463,48 @@ describe('dohody a rod bez pána', () => {
     expect((await w.houses.byId(npc.id))?.endedAt).toEqual(NOW);
     expect(await w.stewardships.of(record.id)).toBeNull();
     expect((await w.vassalages.byId(agreement.id))?.endedAt).not.toBeNull();
+  });
+});
+
+describe('rod pod NPC – konec jako rod hráče (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  /** Rod `mrtvy` převezme NPC účet; zavře den dynastie nad jeho vsemi. */
+  async function handedOver(lords: number) {
+    const w = await world({ lords });
+    const result = await new InMemoryHandOver(w).handOverToNpc({
+      houseId: w.dead.id,
+      fromPlayerId: DEAD,
+      now: NOW,
+    });
+    const npc = result!.npcPlayerId;
+    const close = async (): Promise<boolean> => {
+      const active = await w.settlements.listActive(npc);
+      const list = (await Promise.all(w.records.map((r) => w.villages.find(r.id)))).filter(
+        (v) => v !== null,
+      );
+      return (
+        await closeDynastyDay(w.dynastyDeps, { settlements: active, villages: list, today: DAY })
+      ).gameOver;
+    };
+    return { ...w, npc, close };
+  }
+
+  it('s pánem – odúmrť, vsi čekají na pána; ne konec NPC rodu bez vsí', async () => {
+    const w = await handedOver(1);
+    expect(await w.close()).toBe(true);
+    expect(w.escheats.rows).toHaveLength(1);
+    expect(w.settlements.pending.get(w.maps[0]!.id)).toBe(LORD);
+    expect((await w.vassalages.activeOf(w.vassal.id)).map((v) => v.lordHouseId)).toEqual([
+      w.dead.id,
+    ]);
+    expect((await w.houses.byId(w.dead.id))?.endedAt).toEqual(NOW);
+  });
+
+  it('bez pána – vsi zaniknou, vazalové nezávislí', async () => {
+    const w = await handedOver(0);
+    expect(await w.close()).toBe(true);
+    expect(w.escheats.rows).toHaveLength(0);
+    expect(await w.vassalages.activeOf(w.vassal.id)).toEqual([]);
+    expect((await w.villages.find(w.records[0]!.id))?.state.abandonedDay).toBe(DAY - 10);
   });
 });
 

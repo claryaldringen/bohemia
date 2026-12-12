@@ -1689,8 +1689,9 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   vstupuje, a pro posla a útěk; neznámá ves = neznámý rod – Hráč ve vsi a mimo ni: Opravy po
   závěrečné recenzi). Adaptér
   `db/adapters/alarm-owners.ts` (`createAlarmOwners`; test `alarm-owners.db.test.ts`): rod vsi =
-  živý rod hráče, kterému patří sídlo vsi (`settlement.owner_id` → `house`), `npc` = ves spravuje
-  NPC rod (živá `stewardship` druhu `npc` – rozhoduje pravidlo správce; návrh Clauda), hráč bez rodu
+  živý rod hráče nebo rod pod NPC, kterému patří sídlo vsi (`settlement.owner_id` → `house`), `npc` =
+  ves spravuje NPC rod (živá `stewardship` druhu `npc` – rozhoduje pravidlo správce; návrh Clauda)
+  nebo ji drží rod pod NPC (`house.kind = 'npc'` – plán 2026-12-12-restart-npc, Úloha 2), hráč bez rodu
   `houseId: null`, neznámá ves null; `refugeHostsOf` = vsi rodu kromě ní a přímých pánů (živé hrany
   `vassalage`, jeden stupeň) do `WAR.alarm.refugeMaxCells`, `domainOf` = vsi rodu (i ona) a přímých
   vazalů – vazal vazala ne; obojí bez archivovaných sídel, spících vsí a vsí bez políčka, od

@@ -3,8 +3,9 @@ import { WAR, type AlarmOwner, type AlarmOwnerPort, type VillageCell } from '@bo
 import type { Database } from '../client';
 
 // Kdo za varovanou ves rozhoduje a kam se utíká (war.md – Varování, poslové a útěk do hradiště;
-// plán 2026-11-09 – Úloha 6, Otevřené 1, 5, 6). Rod vsi = živý rod hráče, kterému patří sídlo vsi
-// (`settlement.owner_id` → `house`); páni a vazalové přes živé hrany `vassalage` – jen jeden stupeň.
+// plán 2026-11-09 – Úloha 6, Otevřené 1, 5, 6). Rod vsi = živý rod hráče nebo rod pod NPC (NPC účet –
+// hand-over.ts), kterému patří sídlo vsi (`settlement.owner_id` → `house`); páni a vazalové přes
+// živé hrany `vassalage` – jen jeden stupeň. Ves rodu pod NPC reaguje jako ves NPC rodu (`npc`).
 // Vsi bez políčka světa, v archivovaném sídle a spící (vymřelé, opuštěné – `village.asleep`) se
 // nepočítají. Stav vsi se nečte.
 
@@ -16,7 +17,7 @@ const me = (villageId: string): SQL => sql`
     SELECT v.id, s.grid_x AS x, s.grid_y AS y, h.id AS house
     FROM village v
     JOIN settlement s ON s.id = v.settlement_id
-    JOIN house h ON h.player_id = s.owner_id AND h.kind = 'player' AND h.ended_at IS NULL
+    JOIN house h ON h.player_id = s.owner_id AND h.ended_at IS NULL
     WHERE v.id = ${villageId}::uuid AND s.grid_x IS NOT NULL AND s.grid_y IS NOT NULL
   )`;
 
@@ -24,7 +25,7 @@ const me = (villageId: string): SQL => sql`
 const villagesOf = (where: SQL): SQL => sql`
   SELECT v.id, s.grid_x AS x, s.grid_y AS y
   FROM houses
-  JOIN house h ON h.id = houses.id AND h.kind = 'player' AND h.ended_at IS NULL
+  JOIN house h ON h.id = houses.id AND h.ended_at IS NULL
   JOIN settlement s ON s.owner_id = h.player_id AND s.archived_at IS NULL
     AND s.grid_x IS NOT NULL AND s.grid_y IS NOT NULL
   JOIN village v ON v.settlement_id = s.id AND NOT v.asleep
@@ -48,14 +49,14 @@ export function createAlarmOwners(db: Database): AlarmOwnerPort {
         lord_id: number | null;
       }>(sql`
         SELECT s.owner_id, h.id AS house_id,
-               EXISTS (
+               (coalesce(h.kind = 'npc', false) OR EXISTS (
                  SELECT 1 FROM stewardship st
                  WHERE st.village_id = v.id AND st.ended_at IS NULL AND st.kind IN ('npc', 'breakaway')
-               ) AS npc,
+               )) AS npc,
                CASE WHEN h.lord_village_id = v.id THEN h.lord_person_id END AS lord_id
         FROM village v
         JOIN settlement s ON s.id = v.settlement_id
-        LEFT JOIN house h ON h.player_id = s.owner_id AND h.kind = 'player' AND h.ended_at IS NULL
+        LEFT JOIN house h ON h.player_id = s.owner_id AND h.ended_at IS NULL
         WHERE v.id = ${villageId}::uuid
       `);
       const row = result.rows[0];

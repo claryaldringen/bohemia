@@ -132,11 +132,7 @@ export function createWorldReportRepository(db: Database): WorldReportRepository
           .innerJoin(village, eq(village.settlementId, settlement.id))
           .leftJoin(
             house,
-            and(
-              eq(house.playerId, settlement.ownerId),
-              eq(house.kind, 'player'),
-              sql`${house.endedAt} IS NULL`,
-            ),
+            and(eq(house.playerId, settlement.ownerId), sql`${house.endedAt} IS NULL`),
           )
           .where(
             and(
@@ -189,11 +185,7 @@ export function createWorldReportRepository(db: Database): WorldReportRepository
         .innerJoin(settlement, eq(settlement.id, village.settlementId))
         .innerJoin(
           house,
-          and(
-            eq(house.playerId, settlement.ownerId),
-            eq(house.kind, 'player'),
-            sql`${house.endedAt} IS NULL`,
-          ),
+          and(eq(house.playerId, settlement.ownerId), sql`${house.endedAt} IS NULL`),
         )
         .where(and(inArray(village.id, ids), sql`${settlement.archivedAt} IS NULL`));
       for (const row of rows) result.set(row.villageId, row.houseId);

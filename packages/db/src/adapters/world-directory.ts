@@ -34,7 +34,7 @@ export function createWorldDirectory(db: Database): WorldDirectory {
         )
         .where(
           and(
-            eq(house.kind, 'player'),
+            // i rod pod NPC (NPC účet – hand-over.ts); povýšený vesničan sídlo nemá
             isNull(house.endedAt),
             // odříznutý nováček (newcomers.md) na mapě světa není – nikdo ho nevidí
             isNotNull(house.placedAt),
@@ -61,7 +61,6 @@ export function createWorldDirectory(db: Database): WorldDirectory {
         )
         .where(
           and(
-            eq(house.kind, 'player'),
             isNull(house.endedAt),
             inArray(house.id, houseIds),
             sql`${settlement.gridX} IS NOT NULL AND ${settlement.gridY} IS NOT NULL`,
@@ -83,14 +82,7 @@ export function createWorldDirectory(db: Database): WorldDirectory {
             isNull(settlement.archivedAt),
           ),
         )
-        .where(
-          and(
-            eq(house.kind, 'player'),
-            isNull(house.endedAt),
-            isNull(house.placedAt),
-            inArray(house.id, houseIds),
-          ),
-        );
+        .where(and(isNull(house.endedAt), isNull(house.placedAt), inArray(house.id, houseIds)));
       return entriesFor(
         db,
         rows.map((r) => ({ ...r, gridX: r.gridX ?? 0, gridY: r.gridY ?? 0 })),

@@ -13,6 +13,7 @@ import {
 import { ennobleVillager, NOT_NPC_VASSAL, onNpcHouseEnded, setNpcTerms } from '../ennoble';
 import { dismissSteward } from '../stewardships';
 import { InMemoryHouses } from './in-memory-houses';
+import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemorySettlements } from './in-memory-settlements';
 import { InMemoryStewardships } from './in-memory-stewardships';
 import { InMemoryVassalages } from './in-memory-vassalages';
@@ -239,5 +240,33 @@ describe('NPC rod', () => {
     expect(returned).toEqual([w.target.id]);
     expect(await w.stewardships.of(w.target.id)).toBeNull();
     expect((await w.vassalages.byId(w.vassalage.id))?.endedAt).toEqual(at);
+  });
+
+  it('rod pod NPC (plán 2026-12-12-restart-npc – Úloha 2): pán mu podmínky přímo měnit nesmí – jen povýšenému vesničanovi', async () => {
+    const w = await ennobled();
+    const vassal = await w.houses.create({
+      playerId: 'vazal',
+      kind: 'player',
+      createdAt: new Date(0),
+    });
+    const agreement = await w.vassalages.create({
+      lordHouseId: w.house.id,
+      vassalHouseId: vassal.id,
+      terms: {},
+      origin: 'negotiation',
+      sinceAt: new Date(0),
+      sinceDay: 1,
+    });
+    await new InMemoryHandOver({
+      houses: w.houses,
+      settlements: new InMemorySettlements(),
+    }).handOverToNpc({ houseId: vassal.id, fromPlayerId: 'vazal', now: new Date(0) });
+    const terms = { service: { men: 2, days: 30 } };
+    expect(
+      await setNpcTerms(w.deps, { playerId: PLAYER, vassalageId: agreement.id, terms }),
+    ).toEqual({ ok: false, reason: NOT_NPC_VASSAL });
+    expect(
+      await setNpcTerms(w.deps, { playerId: PLAYER, vassalageId: w.vassalage.id, terms }),
+    ).toEqual({ ok: true });
   });
 });

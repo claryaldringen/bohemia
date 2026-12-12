@@ -25,6 +25,7 @@ import { dayIndexOf, OFFICIAL_WORLD } from '../../domain/calendar';
 import type { CampaignMap, JourneyMail, JourneyState } from '../../domain/war';
 import { land } from '../../domain/war/__tests__/battle-fixtures';
 import { InMemoryDialogs } from './in-memory-dialogs';
+import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryPlayerLock } from './in-memory-locks';
@@ -1331,5 +1332,39 @@ describe('na koho se čeká (groups.md – bod 29)', () => {
       { villageId: w.vassalVillage, name: 'Dub', stage: 'answer' },
       { villageId: w.subVillage, name: 'Bor', stage: 'answer' },
     ]);
+  });
+});
+
+describe('rod pod NPC jako vazal (plán 2026-12-12-restart-npc – Úloha 2)', () => {
+  it('svolání pána splní hned muži z vlastních vsí rodu, bez dialogu', async () => {
+    const w = await world();
+    const houses = w.deps.houses as InMemoryHouses;
+    const vassal = (await houses.activeOf(VASSAL))!;
+    const record = (await w.villages.find(w.vassalVillage))!;
+    await w.villages.save(w.vassalVillage, mount(record.state, [901, 902, 903]), record.version);
+    const handed = await new InMemoryHandOver({
+      houses,
+      settlements: w.settlements,
+      dialogs: w.dialogs,
+    }).handOverToNpc({ houseId: vassal.id, fromPlayerId: VASSAL, now: NOW });
+    const summoned = await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+    if (!summoned.ok) throw new Error(summoned.reason);
+    expect(summoned.npcDialogIds).toHaveLength(1);
+    const dialogId = summoned.npcDialogIds[0]!;
+    expect((await w.dialogs.byId(dialogId))?.playerId).toBe(handed!.npcPlayerId);
+    expect(await answerNpcSummons(w.deps, { dialogId, today: DAY })).toMatchObject({
+      ok: true,
+      sent: 2,
+    });
+    const served = (await w.villages.find(w.vassalVillage))!.state.people.filter(
+      (p) => p.away?.kind === 'service' && p.line,
+    );
+    expect(served).toHaveLength(2);
   });
 });
