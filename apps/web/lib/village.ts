@@ -59,6 +59,7 @@ import {
   demolishFortificationSection,
   demolishFortificationGate,
   abandonFortificationGate,
+  setFortificationGateClosed,
   rerouteFortificationSection,
   fillFortificationGateGap,
   addFortificationRampart,
@@ -1441,6 +1442,30 @@ export function abandonFortificationGateForPlayer(
         fortificationId: input.fortificationId,
         segment: input.segment,
         abandoned: input.abandoned,
+      },
+    ),
+  );
+}
+
+/**
+ * Zavřít (`closed` true) nebo Otevřít bránu dílu `segment` (fortifications.md – Kdo zavírá bránu,
+ * Martin 12. 12. 2026) – brána se zavírá proti nepříteli, právo `war`.
+ */
+export function setFortificationGateClosedForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { fortificationId: number; segment: number; closed: boolean },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'setFortificationGateClosed', (ctx) =>
+    setFortificationGateClosed(
+      { villages: villages() },
+      {
+        villageId: ctx.villageId,
+        landscape: ctx.landscape,
+        today: ctx.day,
+        fortificationId: input.fortificationId,
+        segment: input.segment,
+        closed: input.closed,
       },
     ),
   );

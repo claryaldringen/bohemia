@@ -35,6 +35,10 @@ const FORT_GATE_NOT_BUILT = 'Brána ještě nestojí.';
 const FORT_GATE_ABANDONED = 'Brána už je opuštěná.';
 /** Vrátit bránu, která opuštěná není. */
 const FORT_GATE_IN_USE = 'Brána není opuštěná.';
+/** Zavřít bránu, která už zavřená je. */
+const FORT_GATE_CLOSED = 'Brána už je zavřená.';
+/** Otevřít bránu, která už otevřená je. */
+const FORT_GATE_OPEN = 'Brána už je otevřená.';
 /**
  * Brána ve valu bez hradby nechátrá – opuštěná by nikdy nezmizela (D45, návrh Clauda): Opustit
  * nejde, jen Zbořit.
@@ -197,5 +201,31 @@ export function setGateAbandoned(
     .gates.find((g) => g.segment === input.segment)!;
   if (abandoned) gate.abandonedDay = day;
   else delete gate.abandonedDay;
+  return { ok: true, state: next };
+}
+
+/**
+ * Hráč bránu zavře (`closed` true) nebo otevře (fortifications.md – Kdo zavírá bránu, Martin
+ * 12. 12. 2026: „Bránu zavírá hráč nebo správce ve chvíli, kdy usoudí, že příchozí mají nepřátelské
+ * úmysly“): zavřená brána nikoho nepropustí. Zavření nic nestojí a netrvá; otevřít jde i bránu
+ * zavřenou správcem. Zbořená (`FORT_GATE_GONE`) ani rozestavěná brána stav nemá, opuštěná stojí,
+ * dokud nespadne – zavřít jde. Vstupní stav nemění.
+ */
+export function setGateClosed(
+  state: VillageState,
+  input: GateUseInput,
+  closed: boolean,
+): FortificationResult {
+  const found = gateOf(state, input);
+  if ('reason' in found) return { ok: false, reason: found.reason };
+  if (closed === (found.gate.closed !== undefined)) {
+    return { ok: false, reason: closed ? FORT_GATE_CLOSED : FORT_GATE_OPEN };
+  }
+  const next = cloneState(state);
+  const gate = villageFortifications(next)
+    .find((f) => f.id === input.fortificationId)!
+    .gates.find((g) => g.segment === input.segment)!;
+  if (closed) gate.closed = 'player';
+  else delete gate.closed;
   return { ok: true, state: next };
 }

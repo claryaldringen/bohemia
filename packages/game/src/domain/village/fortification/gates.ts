@@ -40,11 +40,22 @@ export interface FortGate {
    * Chybí = brána stojí.
    */
   demolishedDay?: number;
+  /**
+   * Zavřená brána (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026: „Bránu zavírá hráč
+   * nebo správce ve chvíli, kdy usoudí, že příchozí mají nepřátelské úmysly“): kdo ji zavřel –
+   * správce otevře jen brány, které zavřel sám. Chybí = otevřená.
+   */
+  closed?: 'player' | 'steward';
 }
 
 /** Stojí brána (není zbořená ani shnilá na mezeru)? */
 export function gateStands(gate: Pick<FortGate, 'demolishedDay'>): boolean {
   return gate.demolishedDay === undefined;
+}
+
+/** Stojí brána a je zavřená (fortifications.md – Kdo zavírá bránu)? */
+export function gateClosed(gate: Pick<FortGate, 'closed' | 'demolishedDay'>): boolean {
+  return gate.closed !== undefined && gateStands(gate);
 }
 
 /**
@@ -54,6 +65,7 @@ export function gateStands(gate: Pick<FortGate, 'demolishedDay'>): boolean {
 export function removeGate(gate: FortGate, day: number): void {
   gate.demolishedDay = day;
   delete gate.abandonedDay;
+  delete gate.closed;
   delete gate.pincerDay;
   delete gate.towerDay;
   delete gate.towerExtraAgeDays;

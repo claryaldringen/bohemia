@@ -357,6 +357,18 @@ export function parseAbandonFortificationGateInput(
 }
 
 /**
+ * Vstup Zavřít / Otevřít bránu `{ fortificationId, segment, closed }` (fortifications.md – Kdo
+ * zavírá bránu): díl s branou a `closed` true = zavřít, false = otevřít. Jinak null.
+ */
+export function parseSetFortificationGateClosedInput(
+  value: unknown,
+): { fortificationId: number; segment: number; closed: boolean } | null {
+  const gate = parseDemolishFortificationSectionInput(value);
+  if (!gate || !isRecord(value) || typeof value.closed !== 'boolean') return null;
+  return { ...gate, closed: value.closed };
+}
+
+/**
  * Vstup stavby úseku jinudy `{ fortificationId, segment, points, target }` (demolition.md –
  * Rozhodnutí): díl ve zbořeném úseku, body nové trasy `[x, z]` mezi branami (bez konců, i žádný)
  * a hradba nového úseku. Tvar a umístění ověří server s důvodem pro hráče. Jinak null.

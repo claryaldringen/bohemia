@@ -852,6 +852,27 @@ Opustit a Zbořit.
   `onFortAction` (`gate-abandon`, `gate-demolish`). Testy
   `state/__tests__/fortification-gate-use.test.ts`, `hud/__tests__/FortGate.behavior.test.tsx`.
 
+## Brána: Zavřít a Otevřít (`state/fortification-gate-use.ts`; fortifications.md – Kdo zavírá bránu)
+
+Martin 12. 12. 2026: „Bránu zavírá hráč nebo správce ve chvíli, kdy usoudí, že příchozí mají
+nepřátelské úmysly“. Implementační plán `docs/superpowers/plans/2026-12-12-gate-control.md`.
+
+- **Stav** (`FortGate.closed?: 'player' | 'steward'`, volitelné – chybí = otevřená, starší vsi beze
+  změny, bez převodu): kdo bránu zavřel – správce otevře jen své. **`gateClosed(gate)`** (`gates.ts`)
+  – brána stojí a je zavřená. `removeGate` `closed` smaže – mezera po bráně stav nemá.
+- **Zavřít / Otevřít** – `setGateClosed(state, { fortificationId, segment }, closed)`: zavřít
+  otevřenou → `closed: 'player'`, otevřít zavřenou (i správcem) → bez `closed`; zavření nic nestojí
+  a netrvá. Jen stojící postavená brána (`FORT_GATE_GONE`, „Brána ještě nestojí.“, neznámá
+  `FORT_UNKNOWN`); opuštěná stojí, dokud nespadne – zavřít jde. Totéž podruhé – důvod „Brána už je
+  zavřená.“ / „Brána už je otevřená.“. Kronika ani upozornění nic (návrh Clauda – drobná akce jako
+  otevřít ohradu).
+- **Akce** – use-case `setFortificationGateClosed` (`application/fortification-gate-use.ts`,
+  `updateLivingVillage` pod zámkem vsi), právo **`war`** jako volby při varování (`ACTION_RIGHTS`;
+  obrana je válka), server action `setFortificationGateClosed` (`app/game/actions/fortification.ts`,
+  vstup `parseSetFortificationGateClosedInput` – `{ fortificationId, segment, closed }`),
+  `setFortificationGateClosedForPlayer` přes `actOn`. Testy `state/__tests__/fortification-gate-use.test.ts`,
+  `application/__tests__/fortification-gate-close.test.ts`, `village-input.test.ts`.
+
 ## Otvor po zbořené bráně (`state/fortification-gate-gap.ts`; demolition.md – Rozhodnutí, D45)
 
 Martin 14. 11. 2026: „mezeru hráč zastaví stejně – běžnou stavbou od brány k bráně (nebo od konce

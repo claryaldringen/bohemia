@@ -20,8 +20,11 @@ import {
   FORT_GATE_GONE,
   gateDemolition,
   setGateAbandoned,
+  setGateClosed,
   startGateDemolition,
 } from '../fortification-gate-use';
+import { gateClosed, removeGate } from '../../gates';
+import { FORT_UNKNOWN } from '../fortifications';
 import type { Construction, Fortification, VillageState } from '../../../types';
 import { block, makeLandscape } from '../../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../../__tests__/village-fixtures';
@@ -161,5 +164,86 @@ describe('opuštění brány', () => {
     const back = setGateAbandoned(r.state, DAY + 1, input, false);
     if (!back.ok) throw new Error(back.reason);
     expect(fortOf(back.state).gates[0]!.abandonedDay).toBeUndefined();
+  });
+});
+
+// Kdo zavírá bránu (fortifications.md, Martin 12. 12. 2026): „Bránu zavírá hráč nebo správce ve
+// chvíli, kdy usoudí, že příchozí mají nepřátelské úmysly“ – brána má trvalý stav otevřená /
+// zavřená, hráč ho mění tlačítkem v panelu brány.
+describe('zavření a otevření brány', () => {
+  it('zavřít otevřenou bránu – zavřel hráč, vstupní stav beze změny', () => {
+    const s = built();
+    const fort = fortOf(s);
+    const input = { fortificationId: fort.id, segment: fort.gates[0]!.segment };
+    const r = setGateClosed(s, input, true);
+    if (!r.ok) throw new Error(r.reason);
+    expect(fortOf(r.state).gates[0]!.closed).toBe('player');
+    expect(gateClosed(fortOf(r.state).gates[0]!)).toBe(true);
+    expect(fortOf(s).gates[0]!.closed).toBeUndefined();
+    expect(gateClosed(fortOf(s).gates[0]!)).toBe(false);
+  });
+
+  it('otevřít bránu zavřenou hráčem i správcem; podruhé totéž – důvod', () => {
+    const s = built();
+    const fort = fortOf(s);
+    const input = { fortificationId: fort.id, segment: fort.gates[0]!.segment };
+    expect(setGateClosed(s, input, false)).toEqual({
+      ok: false,
+      reason: 'Brána už je otevřená.',
+    });
+    for (const by of ['player', 'steward'] as const) {
+      const shut = structuredClone(s);
+      fortOf(shut).gates[0]!.closed = by;
+      expect(setGateClosed(shut, input, true)).toEqual({
+        ok: false,
+        reason: 'Brána už je zavřená.',
+      });
+      const r = setGateClosed(shut, input, false);
+      if (!r.ok) throw new Error(r.reason);
+      expect('closed' in fortOf(r.state).gates[0]!).toBe(false);
+      expect(fortOf(shut).gates[0]!.closed).toBe(by);
+    }
+  });
+
+  it('opuštěnou bránu zavřít jde – stojí, dokud nespadne', () => {
+    const s = built();
+    const fort = fortOf(s);
+    fort.gates[0]!.abandonedDay = DAY;
+    const r = setGateClosed(s, { fortificationId: fort.id, segment: fort.gates[0]!.segment }, true);
+    expect(r.ok).toBe(true);
+  });
+
+  it('zbořenou ani rozestavěnou bránu zavřít nejde, neznámá brána – důvod', () => {
+    const s = built();
+    const fort = fortOf(s);
+    const segment = fort.gates[0]!.segment;
+    const input = { fortificationId: fort.id, segment };
+    const gone = structuredClone(s);
+    removeGate(fortOf(gone).gates[0]!, DAY);
+    expect(setGateClosed(gone, input, true)).toEqual({ ok: false, reason: FORT_GATE_GONE });
+    const unbuilt = structuredClone(s);
+    fortOf(unbuilt).segments.find((x) => x.index === segment)!.builtDay = null;
+    expect(setGateClosed(unbuilt, input, true)).toEqual({
+      ok: false,
+      reason: 'Brána ještě nestojí.',
+    });
+    expect(setGateClosed(s, { fortificationId: fort.id + 99, segment }, true)).toEqual({
+      ok: false,
+      reason: FORT_UNKNOWN,
+    });
+    const other = fort.segments.find((x) => !fort.gates.some((g) => g.segment === x.index))!;
+    expect(setGateClosed(s, { fortificationId: fort.id, segment: other.index }, true)).toEqual({
+      ok: false,
+      reason: FORT_UNKNOWN,
+    });
+  });
+
+  it('zbořená brána zapomene, že byla zavřená', () => {
+    const s = built();
+    const gate = fortOf(s).gates[0]!;
+    gate.closed = 'steward';
+    removeGate(gate, DAY);
+    expect('closed' in gate).toBe(false);
+    expect(gateClosed(gate)).toBe(false);
   });
 });

@@ -145,6 +145,9 @@ export const ACTION_RIGHTS = {
   // obrana je válka: jen držitel vsi
   commandAlarm: 'war',
   returnFromRefuge: 'war',
+  // Zavřít a Otevřít bránu (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026) – brána se
+  // zavírá proti nepříteli: obrana je válka, právo jako volby při varování
+  setFortificationGateClosed: 'war',
 } as const satisfies Record<string, VillageRight>;
 
 /** Jméno akce nad vsí. */

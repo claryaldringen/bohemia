@@ -1,5 +1,5 @@
 import type { Landscape } from '../domain/landscape';
-import { setGateAbandoned, startGateDemolition } from '../domain/village';
+import { setGateAbandoned, setGateClosed, startGateDemolition } from '../domain/village';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -54,6 +54,29 @@ export function abandonFortificationGate(
         state.lastDay,
         { fortificationId: input.fortificationId, segment: input.segment },
         input.abandoned,
+      ),
+  );
+}
+
+/**
+ * Hráč bránu zavře (`closed` true) nebo otevře (fortifications.md – Kdo zavírá bránu, Martin
+ * 12. 12. 2026): zavřená brána nikoho nepropustí. Pod zámkem vsi; právo `war` hlídá vstupní bod
+ * (`ACTION_RIGHTS.setFortificationGateClosed`, jako volby při varování).
+ */
+export function setFortificationGateClosed(
+  deps: { villages: VillageRepository },
+  input: FortificationGateInput & { closed: boolean },
+): Promise<VillageResult> {
+  return updateLivingVillage(
+    deps.villages,
+    input.villageId,
+    input.today,
+    input.landscape,
+    (state) =>
+      setGateClosed(
+        state,
+        { fortificationId: input.fortificationId, segment: input.segment },
+        input.closed,
       ),
   );
 }

@@ -58,9 +58,16 @@
 - Test: `state/__tests__/fortification-gate-use.test.ts`, `application/__tests__/fortification-gate-use.test.ts` (nebo nový `fortification-gate-close.test.ts`), `apps/web/lib/__tests__/village-input*.test.ts`
 - Docs: `docs/code/village-fortifications.md` – nový oddíl „Brána: Zavřít a Otevřít (`state/fortification-gate-use.ts`; fortifications.md – Kdo zavírá bránu)“
 
-- [ ] **Step 1: Testy** – zavřít otevřenou → `closed: 'player'`, vstupní stav beze změny; otevřít zavřenou hráčem i správcem → bez `closed`; podruhé totéž → důvod; zbořená → `FORT_GATE_GONE`; rozestavěná → „Brána ještě nestojí.“; neznámé opevnění / úsek → důvod jako `setGateAbandoned`; zboření brány (`removeGate`) `closed` smaže. Use-case: cizí hráč bez práva `war` odmítnut, `villageId` cizí vsi odmítnut, uloží se pod zámkem vsi. Parser: chybějící / špatné pole → null.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace podle Rozhodnutí plánu 1–2 → **Step 4:** PASS (`npm run test`).
-- [ ] **Step 5:** docs, commit `feat(game): hráč zavře a otevře bránu`.
+- [x] **Step 1: Testy** – zavřít otevřenou → `closed: 'player'`, vstupní stav beze změny; otevřít zavřenou hráčem i správcem → bez `closed`; podruhé totéž → důvod; zbořená → `FORT_GATE_GONE`; rozestavěná → „Brána ještě nestojí.“; neznámé opevnění / úsek → důvod jako `setGateAbandoned`; zboření brány (`removeGate`) `closed` smaže. Use-case: cizí hráč bez práva `war` odmítnut, `villageId` cizí vsi odmítnut, uloží se pod zámkem vsi. Parser: chybějící / špatné pole → null.
+- [x] **Step 2:** FAIL → **Step 3:** implementace podle Rozhodnutí plánu 1–2 → **Step 4:** PASS (`npm run test`).
+- [x] **Step 5:** docs, commit `feat(game): hráč zavře a otevře bránu`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Use-case `setFortificationGateClosed` nebere `playerId` –
+právo `war` ověřuje vstupní bod (`actOn` s `ACTION_RIGHTS.setFortificationGateClosed`) jako u všech
+akcí nad vsí; hráče bez práva odmítne obecný test `rights.test.ts` (prochází všechny klíče),
+test use-casu hlídá právo `war` a ves akce (návrh Clauda – vzor `abandonFortificationGate`).
+Parser `parseSetFortificationGateClosedInput` nemá `villageId` – ten čte `villageAction` jako
+u ostatních vstupů. Tlačítka v `village-commands.ts` až s rozhraním (Úloha 6).
 
 ### Úloha 2: Mřížka pochodu a kdo projde
 

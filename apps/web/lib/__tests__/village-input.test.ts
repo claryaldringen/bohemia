@@ -3,6 +3,7 @@ import {
   parseKnownSceneData,
   parseBaptizeInput,
   parseDemolishFortificationSectionInput,
+  parseSetFortificationGateClosedInput,
   parseFoundVillageInput,
   parseCells,
   parsePlaceDwellingInput,
@@ -304,6 +305,26 @@ describe('parseDemolishFortificationSectionInput (demolition.md – Opevnění)'
     expect(parseDemolishFortificationSectionInput({ fortificationId: 3, segment: 1.5 })).toBeNull();
     expect(parseDemolishFortificationSectionInput({ fortificationId: 0, segment: 2 })).toBeNull();
     expect(parseDemolishFortificationSectionInput({ fortificationId: 3 })).toBeNull();
+  });
+});
+
+describe('parseSetFortificationGateClosedInput (fortifications.md – Kdo zavírá bránu)', () => {
+  it('díl s branou a closed true / false; chybějící nebo špatné pole → null', () => {
+    expect(
+      parseSetFortificationGateClosedInput({ fortificationId: 3, segment: 2, closed: true }),
+    ).toEqual({ fortificationId: 3, segment: 2, closed: true });
+    expect(
+      parseSetFortificationGateClosedInput({ fortificationId: 3, segment: 0, closed: false }),
+    ).toEqual({ fortificationId: 3, segment: 0, closed: false });
+    expect(parseSetFortificationGateClosedInput({ fortificationId: 3, segment: 2 })).toBeNull();
+    expect(
+      parseSetFortificationGateClosedInput({ fortificationId: 3, segment: 2, closed: 'ano' }),
+    ).toBeNull();
+    expect(
+      parseSetFortificationGateClosedInput({ fortificationId: 0, segment: 2, closed: true }),
+    ).toBeNull();
+    expect(parseSetFortificationGateClosedInput({ segment: 2, closed: true })).toBeNull();
+    expect(parseSetFortificationGateClosedInput(null)).toBeNull();
   });
 });
 

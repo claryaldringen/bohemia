@@ -7,6 +7,7 @@ import {
   demolishFortificationSectionForPlayer,
   demolishFortificationGateForPlayer,
   abandonFortificationGateForPlayer,
+  setFortificationGateClosedForPlayer,
   rerouteFortificationSectionForPlayer,
   fillFortificationGateGapForPlayer,
   addFortificationRampartForPlayer,
@@ -20,6 +21,7 @@ import {
   parseAddFortificationGateInput,
   parseDemolishFortificationSectionInput,
   parseAbandonFortificationGateInput,
+  parseSetFortificationGateClosedInput,
   parseRerouteFortificationSectionInput,
   parseFillFortificationGateGapInput,
   parseFortificationRampartInput,
@@ -85,6 +87,18 @@ export async function abandonFortificationGate(input: unknown): Promise<VillageA
     input,
     parseAbandonFortificationGateInput,
     abandonFortificationGateForPlayer,
+  );
+}
+
+/**
+ * Zavřít / Otevřít bránu (fortifications.md – Kdo zavírá bránu): `{ villageId, fortificationId,
+ * segment, closed }` – server bránu i právo ověří znovu.
+ */
+export async function setFortificationGateClosed(input: unknown): Promise<VillageActionResult> {
+  return villageAction(
+    input,
+    parseSetFortificationGateClosedInput,
+    setFortificationGateClosedForPlayer,
   );
 }
 
