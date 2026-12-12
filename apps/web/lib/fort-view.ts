@@ -31,6 +31,7 @@ import {
   FORT_DAYS_PER_YEAR,
   fortBandPieces,
   FORT_BUSY,
+  NOTHING_TO_DISMANTLE,
   fortBlockingSegments,
   fortSections,
   gatePincerStands,
@@ -900,9 +901,10 @@ export function fortificationViews(
             abandoned: gate.abandonedDay !== undefined,
             ...(gate.closed ? { closed: gate.closed } : {}),
             closeBlocked: gateCloseBlock(fort, gate),
-            // brána v holém valu nechátrá – Opustit nejde, Vrátit ano (D45)
+            // brána v holém valu nechátrá – Opustit nejde, Vrátit ano (D45); Rozebrat, které nic
+            // nevrátí (brána plotu), Opustit nebrání
             abandonBlocked:
-              blocked === FORT_BUSY
+              blocked === FORT_BUSY || blocked === NOTHING_TO_DISMANTLE
                 ? null
                 : (blocked ??
                   (gate.abandonedDay === undefined && seg ? gateAbandonBlock(fort, seg) : null)),

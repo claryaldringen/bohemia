@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dayIndexOf,
   FORT_GATE_LOW,
+  NOTHING_TO_DISMANTLE,
   fortificationArea,
   areaOutline,
   fortSegments,
@@ -183,6 +184,9 @@ describe('rozestavěné opevnění na 0 % ve scéně', () => {
     expect(first.assault[1]!.hours4).toBeGreaterThan(0);
     expect(first.moat).toBeNull();
     expect(view!.gateViews[0]!.pincer?.blocked).toBe(FORT_GATE_LOW);
+    // brána plotu rozebraná nevrátí ani kládu: Rozebrat zašedlé, Opustit jde (Martin 12. 12. 2026)
+    expect(view!.gateViews[0]!.demolish.blocked).toBe(NOTHING_TO_DISMANTLE);
+    expect(view!.gateViews[0]!.abandonBlocked).toBeNull();
     expect(view!.upgrades.map((u) => u.target)).toEqual(targets);
     expect(view!.occupancy.lengthM).toBeCloseTo(view!.lengthM, 6);
   });

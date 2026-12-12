@@ -566,7 +566,7 @@ test('brána, úsek a celé opevnění – klik na bránu, klik zvýrazní úsek
   }
 });
 
-test('úsek od brány k bráně – brána má Opustit a Rozebrat bez Postavit jinudy, běžná stavba plotu u mezery, tah bodu ven, kladivo založí staveniště', async ({
+test('úsek od brány k bráně – brána plotu má Opustit a Zapálit bez Postavit jinudy, běžná stavba plotu u mezery, tah bodu ven, kladivo založí staveniště', async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -609,7 +609,8 @@ test('úsek od brány k bráně – brána má Opustit a Rozebrat bez Postavit j
   await writeVillageState(settlementId, now);
   await pollVillage(page);
 
-  // panel brány u zbořeného úseku: Opustit a Rozebrat, Postavit jinudy ne (Martin 14. 11. 2026)
+  // panel brány u zbořeného úseku: Opustit a Zapálit, Postavit jinudy ne (Martin 14. 11. 2026);
+  // brána plotu by rozebraná nevrátila ani kládu – Rozebrat zašedlé (Martin 12. 12. 2026)
   const panel = page.getByTestId('selection-panel');
   const mids = fortSegments(outlineOf(landscape, fort)!).map((x): Pt => [x.mid[0], x.mid[1]]);
   const c = centroid(mids);
@@ -632,7 +633,8 @@ test('úsek od brány k bráně – brána má Opustit a Rozebrat bez Postavit j
     )
     .toBe('fortification-gate');
   await expect(panel.getByTestId('fort-gate-abandon')).toBeEnabled();
-  await expect(panel.getByTestId('fort-gate-demolish')).toBeEnabled();
+  await expect(panel.getByTestId('fort-gate-demolish')).toBeDisabled();
+  await expect(panel.getByTestId('fort-gate-burn')).toBeEnabled();
   await expect(panel.getByTestId('fort-reroute')).toHaveCount(0);
   await page.keyboard.press('Escape');
 
