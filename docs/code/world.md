@@ -610,6 +610,13 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   pozvánku, úloha 1.8), `invitee-played` (pozvaný se rozehrál, úloha 1.9). Text k druhu je v
   `apps/web/lib/player-notices.ts` (`playerNoticeLine`); nový druh = nová větev v `textOf` i
   `noticePanel` (kompilátor ohlídá úplnost).
+- **K reakci, nebo do kroniky** (absence.md – Upozornění jen to, na co je potřeba reagovat; plán
+  2026-12-12-actionable-notices – Rozhodnutí 1): `noticeNeedsAction(kind)` (`switch` bez `default`
+  – nový druh musí autor zařadit) a `ACTION_NOTICE_KINDS`. K reakci jsou nebezpečí (opověď,
+  cizí vojsko, varování, napadená skupina, přepadení karavany, hlídka nepustila), věci čekající
+  na odpověď (jednání, nováček, žaloba, pomoc, ochrana, svolání, odvody, slib míru, průchod, konec
+  ochrany) a nástupnictví; ostatní druhy patří do kroniky. Řádek nahoře se doručí u obou;
+  záložka Upozornění knihy ukáže jen druhy k reakci (`page` s `kinds`).
 - **Doručení v odpovědi dotazu na ves:** upozornění se nepushují a nemají vlastní akci (server
   actions jednoho klienta jedou ve frontě po jedné). `poll` v `useVillageSync` posílá
   `getVillageView({ …, withNotices: true })`; odpověď (`VillageView` i `VillageUnchanged`, ne

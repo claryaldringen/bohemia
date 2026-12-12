@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import {
   NOTICES_KEPT_PER_PLAYER,
   type NoticeRepository,
@@ -42,7 +42,8 @@ export function createNoticeRepository(db: Executor): NoticeRepository {
         ),
       );
     },
-    async page(playerId, beforeId, limit): Promise<PlayerNotice[]> {
+    async page(playerId, beforeId, limit, kinds): Promise<PlayerNotice[]> {
+      if (kinds !== undefined && kinds.length === 0) return [];
       const rows = await db
         .select()
         .from(playerNotice)
@@ -50,6 +51,7 @@ export function createNoticeRepository(db: Executor): NoticeRepository {
           and(
             eq(playerNotice.playerId, playerId),
             beforeId === null ? undefined : lt(playerNotice.id, beforeId),
+            kinds === undefined ? undefined : inArray(playerNotice.kind, [...kinds]),
           ),
         )
         .orderBy(desc(playerNotice.id))

@@ -2527,6 +2527,11 @@ se neukládají a panel je nemá.
 - **Data:** server action `getNotices({ before? })` → `NoticeRepository.page` (nejnovější první,
   `NOTICE_PAGE_SIZE` = 30 + řádek navíc pro `olderThan`) → `noticePage`; hráč je jen ze session,
   cizí upozornění se vrátit nedají. Stránkování **nic neoznačuje za přečtené**.
+- **Jen k reakci** (Martin 12. 12. 2026: „V upozorněních by měly být věci, na které je potřeba
+  reagovat“; absence.md): `getNotices` žádá jen druhy `ACTION_NOTICE_KINDS` (world.md –
+  Upozornění mezi hráči), filtr je v dotazu, takže stránkování i číslo nepřečtených počítají jen
+  je. Zprávy do kroniky (návraty, výsledky jednání, rozsudky…) záložka neukáže – starší uložené
+  také ne, převod netřeba (návrh Clauda); mizející řádek nahoře zůstává.
 - **Nepřečtené:** `read_at` v DB znamená „doručeno jako řádek nahoře“ (`takeUnread` při dotazu na
   ves), takže pro panel nestačí. Panel si pamatuje poslední viděné `id` v `localStorage`
   (`bohemia:notices-seen`, jen tento prohlížeč); otevřený panel vše do nejnovějšího považuje za

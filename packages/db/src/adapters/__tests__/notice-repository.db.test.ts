@@ -115,6 +115,19 @@ describe('NoticeRepository (Drizzle)', () => {
     expect((await notices.page('p1', null, 1))[0]!.readAt).toBeNull();
   });
 
+  it('page s druhy vynechá ostatní druhy a stránkuje jen mezi vybranými', async () => {
+    const kinds = ['war-declared', 'journey-returned', 'negotiation-offer', 'journey-returned'];
+    for (const [i, kind] of kinds.entries()) {
+      await notices.post({ ...base, playerId: 'p1', kind: kind as 'war-declared', gameDay: i });
+    }
+    const wanted = ['war-declared', 'negotiation-offer'] as const;
+    const first = await notices.page('p1', null, 1, wanted);
+    expect(first.map((n) => n.gameDay)).toEqual([2]);
+    const second = await notices.page('p1', first[0]!.id, 5, wanted);
+    expect(second.map((n) => n.gameDay)).toEqual([0]);
+    expect(await notices.page('p1', null, 10)).toHaveLength(4);
+  });
+
   it('post nechá hráči nejvýš NOTICES_KEPT_PER_PLAYER nejnovějších, cizí hráče nechá být', async () => {
     await notices.post({ ...base, playerId: 'p2', kind: 'invite-accepted' });
     await db.execute(sql`

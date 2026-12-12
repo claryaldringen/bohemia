@@ -3,6 +3,7 @@ import {
   type NewPlayerNotice,
   type NoticeRepository,
   type PlayerNotice,
+  type PlayerNoticeKind,
 } from '../notices';
 
 /** Repozitář upozornění v paměti; čas dodává `clock` (v testech pevný). */
@@ -31,10 +32,20 @@ export class InMemoryNotices implements NoticeRepository {
     }
   }
 
-  async page(playerId: string, beforeId: number | null, limit: number): Promise<PlayerNotice[]> {
+  async page(
+    playerId: string,
+    beforeId: number | null,
+    limit: number,
+    kinds?: readonly PlayerNoticeKind[],
+  ): Promise<PlayerNotice[]> {
     await Promise.resolve();
     return this.notices
-      .filter((n) => n.playerId === playerId && (beforeId === null || n.id < beforeId))
+      .filter(
+        (n) =>
+          n.playerId === playerId &&
+          (beforeId === null || n.id < beforeId) &&
+          (kinds === undefined || kinds.includes(n.kind)),
+      )
       .sort((a, b) => b.id - a.id)
       .slice(0, limit)
       .map((n) => ({ ...n }));

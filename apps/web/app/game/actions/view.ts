@@ -1,6 +1,6 @@
 'use server';
 
-import { NOT_PLAYER_VILLAGE } from '@bohemia/game';
+import { ACTION_NOTICE_KINDS, NOT_PLAYER_VILLAGE } from '@bohemia/game';
 import { chooseLanguageForPlayer, gameDeps, playerToday } from '@/lib/game';
 import {
   NOTICE_BATCH,
@@ -196,14 +196,18 @@ export async function getChronicle(input: unknown): Promise<ChroniclePage | { er
 
 /**
  * Stránka historie upozornění mezi hráči (panel Upozornění): `{ before? }`. Jen upozornění
- * přihlášeného hráče (id hráče je ze session, ne ze vstupu); nic neoznačuje za přečtené.
+ * přihlášeného hráče (id hráče je ze session, ne ze vstupu) a jen druhy k reakci
+ * (`ACTION_NOTICE_KINDS` – absence.md, zprávy do kroniky záložka nezobrazí); nic neoznačuje za
+ * přečtené.
  */
 export async function getNotices(input: unknown): Promise<NoticePage | { error: string }> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };
   const ask = parseNoticeAsk(input);
   if (ask === null) return { error: INVALID_INPUT };
-  return noticePage(await gameDeps().notices.page(id, ask.before, NOTICE_PAGE_SIZE + 1));
+  return noticePage(
+    await gameDeps().notices.page(id, ask.before, NOTICE_PAGE_SIZE + 1, ACTION_NOTICE_KINDS),
+  );
 }
 
 /**

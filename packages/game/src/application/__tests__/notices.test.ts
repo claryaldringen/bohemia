@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ACTION_NOTICE_KINDS, noticeNeedsAction } from '../notices';
 import { InMemoryNotices } from './in-memory-notices';
 
 const base = { payload: {}, gameDay: 1 } as const;
@@ -40,5 +41,55 @@ describe('NoticeRepository (v paměti)', () => {
     expect((await repo.takeUnread('p1', 2)).map((n) => n.id)).toEqual([4]);
     expect(await repo.takeUnread('p1', 2)).toEqual([]);
     expect((await repo.takeUnread('p2', 2)).map((n) => n.id)).toEqual([2]);
+  });
+
+  it('page s druhy vrátí jen upozornění těch druhů a stránkuje mezi nimi', async () => {
+    const repo = new InMemoryNotices();
+    for (const kind of ['war-declared', 'journey-returned', 'negotiation-offer'] as const) {
+      await repo.post({ ...base, playerId: 'a', kind });
+    }
+    const kinds = ['war-declared', 'negotiation-offer'] as const;
+    const first = await repo.page('a', null, 1, kinds);
+    expect(first.map((n) => n.kind)).toEqual(['negotiation-offer']);
+    const older = await repo.page('a', first[0]!.id, 5, kinds);
+    expect(older.map((n) => n.kind)).toEqual(['war-declared']);
+    expect(await repo.page('a', null, 5)).toHaveLength(3);
+  });
+});
+
+describe('noticeNeedsAction (absence.md – Upozornění jen to, na co je potřeba reagovat)', () => {
+  it('návraty, výsledky jednání a rozsudky jdou do kroniky', () => {
+    for (const kind of [
+      'journey-returned',
+      'campaign-returned',
+      'negotiation-accepted',
+      'negotiation-rejected',
+      'judgment-given',
+      'christianity-known',
+      'group-traded',
+    ] as const) {
+      expect(noticeNeedsAction(kind)).toBe(false);
+    }
+  });
+
+  it('nebezpečí, čekající odpověď a nástupnictví jsou k reakci', () => {
+    for (const kind of [
+      'war-declared',
+      'foreign-army',
+      'negotiation-offer',
+      'complaint-answered',
+      'help-asked',
+      'levy-pending',
+      'player-succession',
+    ] as const) {
+      expect(noticeNeedsAction(kind)).toBe(true);
+    }
+  });
+
+  it('ACTION_NOTICE_KINDS jsou právě druhy k reakci, každý jednou', () => {
+    expect(ACTION_NOTICE_KINDS.every(noticeNeedsAction)).toBe(true);
+    expect(new Set(ACTION_NOTICE_KINDS).size).toBe(ACTION_NOTICE_KINDS.length);
+    expect(ACTION_NOTICE_KINDS).toContain('war-declared');
+    expect(ACTION_NOTICE_KINDS).not.toContain('journey-returned');
   });
 });

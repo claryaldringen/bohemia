@@ -178,7 +178,13 @@ export interface NoticeRepository {
    * Stránka historie (panel Upozornění): přečtená i nepřečtená upozornění hráče od nejnovějšího,
    * jen s `id` menším než `beforeId` (null = od nejnovějšího), nejvýš `limit`. Nic neoznačuje.
    */
-  page(playerId: string, beforeId: number | null, limit: number): Promise<PlayerNotice[]>;
+  page(
+    playerId: string,
+    beforeId: number | null,
+    limit: number,
+    /** Jen upozornění těchto druhů (záložka knihy – `ACTION_NOTICE_KINDS`); chybí – všechny. */
+    kinds?: readonly PlayerNoticeKind[],
+  ): Promise<PlayerNotice[]>;
 }
 
 /**
@@ -186,3 +192,140 @@ export interface NoticeRepository {
  * Přečtená se nemažou – jen se označí; hranice jen brání neomezenému růstu tabulky.
  */
 export const NOTICES_KEPT_PER_PLAYER = 500;
+
+/**
+ * Je upozornění k reakci (absence.md – Upozornění jen to, na co je potřeba reagovat; Martin 12. 12.
+ * 2026: „V upozorněních by měly být věci, na které je potřeba reagovat“)? K reakci jsou nebezpečí,
+ * věci, které čekají na odpověď hráče, a nástupnictví; ostatní zprávy patří do kroniky a záložka
+ * Upozornění v knize je nezobrazí (mizející řádek nahoře zůstává). Zařazení druhů, které návrh
+ * nejmenuje, je návrh Clauda (plán 2026-12-12-actionable-notices – Rozhodnutí 1). Bez `default` –
+ * nový druh musí autor zařadit.
+ */
+export function noticeNeedsAction(kind: PlayerNoticeKind): boolean {
+  switch (kind) {
+    // nebezpečí
+    case 'war-declared':
+    case 'foreign-army':
+    case 'army-warned':
+    case 'party-attacked':
+    // přepadení karavany – Martin 8. 12. 2026: „Chci upozornění“ (nebezpečí na stezkách)
+    case 'caravan-raid':
+    // hlouček stojí u hlídky a čeká na rozkaz
+    case 'patrol-stopped':
+    // někdo čeká na odpověď
+    case 'negotiation-offer':
+    case 'negotiation-counter':
+    case 'newcomer-request':
+    // nováčka všichni odmítli – volí znovu
+    case 'newcomer-rejected-all':
+    case 'complaint-filed':
+    case 'complaint-answered':
+    case 'help-asked':
+    case 'protection-requested':
+    case 'summons-open':
+    case 'levy-pending':
+    case 'pledge-broken':
+    case 'passage-announced':
+    case 'protection-ending':
+    // rod – hráč hraje za jiného muže
+    case 'player-succession':
+      return true;
+    // do kroniky – návraty, útěk, výsledky jednání, nováčci, soud, odvody, vazalství, svolání…
+    case 'campaign-returned':
+    case 'campaign-disbanded':
+    case 'journey-returned':
+    case 'refuge-arrived':
+    case 'refuge-caught':
+    case 'messenger-caught':
+    case 'negotiation-accepted':
+    case 'negotiation-rejected':
+    case 'negotiation-withdrawn':
+    case 'negotiation-expired':
+    case 'invite-accepted':
+    case 'newcomer-accepted':
+    case 'newcomer-assigned':
+    case 'newcomer-taken':
+    case 'invitee-played':
+    case 'judgment-given':
+    case 'pledge-decided':
+    case 'pledge-defied':
+    case 'levy-sent':
+    case 'levy-steward':
+    case 'vassalage-renounced':
+    case 'breakaway':
+    case 'blocked':
+    case 'summons-sent':
+    case 'summons-lapsed':
+    case 'summons-steward':
+    case 'protection-sent':
+    case 'protection-recalled':
+    case 'passage-answered':
+    case 'group-traded':
+    case 'group-trade-refused':
+    case 'christianity-known':
+    case 'village-surrendered':
+      return false;
+  }
+}
+
+/** Všechny druhy upozornění – pořadí jen pro výčet (`ACTION_NOTICE_KINDS`). */
+const ALL_NOTICE_KINDS: Readonly<Record<PlayerNoticeKind, true>> = {
+  'invite-accepted': true,
+  'newcomer-request': true,
+  'newcomer-accepted': true,
+  'newcomer-rejected-all': true,
+  'newcomer-assigned': true,
+  'newcomer-taken': true,
+  'invitee-played': true,
+  'player-succession': true,
+  'negotiation-offer': true,
+  'negotiation-counter': true,
+  'negotiation-accepted': true,
+  'negotiation-rejected': true,
+  'negotiation-withdrawn': true,
+  'negotiation-expired': true,
+  'vassalage-renounced': true,
+  'levy-sent': true,
+  'levy-pending': true,
+  'levy-steward': true,
+  'complaint-filed': true,
+  'complaint-answered': true,
+  'judgment-given': true,
+  'pledge-broken': true,
+  'pledge-decided': true,
+  'pledge-defied': true,
+  'help-asked': true,
+  breakaway: true,
+  blocked: true,
+  'war-declared': true,
+  'protection-ending': true,
+  'passage-announced': true,
+  'passage-answered': true,
+  'summons-open': true,
+  'summons-sent': true,
+  'summons-lapsed': true,
+  'summons-steward': true,
+  'protection-requested': true,
+  'protection-sent': true,
+  'protection-recalled': true,
+  'village-surrendered': true,
+  'christianity-known': true,
+  'caravan-raid': true,
+  'campaign-returned': true,
+  'foreign-army': true,
+  'campaign-disbanded': true,
+  'army-warned': true,
+  'refuge-arrived': true,
+  'refuge-caught': true,
+  'messenger-caught': true,
+  'journey-returned': true,
+  'patrol-stopped': true,
+  'party-attacked': true,
+  'group-traded': true,
+  'group-trade-refused': true,
+};
+
+/** Druhy upozornění k reakci – filtr stránky záložky Upozornění (`NoticeRepository.page`). */
+export const ACTION_NOTICE_KINDS: readonly PlayerNoticeKind[] = (
+  Object.keys(ALL_NOTICE_KINDS) as PlayerNoticeKind[]
+).filter(noticeNeedsAction);
