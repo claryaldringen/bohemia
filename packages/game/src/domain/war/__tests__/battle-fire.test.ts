@@ -5,12 +5,23 @@ import type { Dwelling, Person, VillageState } from '../../village/types';
 import { quiverOf } from '../arrows';
 import { WAR } from '../rules-war';
 import { arrowRefusal, shutInFort } from '../battle-fire';
+import type { Fortification } from '../../village/fortification/types';
+import { inBowRange } from '../journey-arrows';
 import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { BuildingTarget, JourneyState } from '../journey-types';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
-import { attacker, battle, defender, field, fighter, palisade, run } from './battle-fixtures';
+import {
+  attacker,
+  battle,
+  defender,
+  field,
+  fighter,
+  fortOf,
+  palisade,
+  run,
+} from './battle-fixtures';
 import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 // Zápalné šípy v boji nájezdu – dům za hradbou (groups.md – řádky 59, 60, 62; Útok na dům –
@@ -78,8 +89,8 @@ const HOUSE: Dwelling = {
   position: { x: 0, z: 0, rotation: 0 },
 };
 
-/** Kněžice za palisádou bez brány: čtyři muži a žena v domě 7 uprostřed, zrno v domě. */
-function knezice(): VillageState {
+/** Kněžice za hradbou `fort` (výchozí palisáda bez brány): čtyři muži a žena v domě 7 uprostřed, zrno v domě. */
+function knezice(fort: Fortification = palisade(false)): VillageState {
   const people: Person[] = [
     ...[1, 3, 4, 5].map((id) => kin({ id, age: 30, sex: 'male', home: 7 }, SUMMER)),
     kin({ id: 2, age: 28, sex: 'female', home: 7 }, SUMMER),
@@ -88,19 +99,19 @@ function knezice(): VillageState {
     lastDay: SUMMER,
     storesKg: 500,
     grainPits: [],
-    fortifications: [palisade(false)],
+    fortifications: [fort],
   });
 }
 
-/** Lhota: muži 1–3, `line` – muži rodu (luk mají jen oni). */
-function worldOf(line: readonly number[]): CampaignWorld {
+/** Lhota: muži 1–3, `line` – muži rodu (luk mají jen oni); Kněžice za hradbou `fort`. */
+function worldOf(line: readonly number[], fort?: Fortification): CampaignWorld {
   const people = [1, 2, 3].map((id) => {
     const p = kin({ id, age: 30, sex: 'male' }, SUMMER);
     if (line.includes(id)) p.line = true;
     return p;
   });
   const lhota = village(people, undefined, { lastDay: SUMMER });
-  const target = knezice();
+  const target = knezice(fort);
   return {
     clock,
     landscapeOf: (cell) => (cell.x === 1 && cell.y === 0 ? TARGET_MAP : MEADOW),
@@ -214,6 +225,25 @@ describe('zápalné šípy v boji nájezdu', () => {
     expect(state.burns).toHaveLength(1);
     const f = state.raids![0]!.battle!.fighters.find((x) => x.side === 'attack' && x.bow)!;
     expect(quiverOf(f)).toBe(before - 1);
+  });
+
+  it('od 1. taktu boje: jediný šíp vojvody jde do domu, ne do obránce na ochozu', () => {
+    const world = worldOf([1], fortOf('walkway'));
+    let state = journey([1]);
+    state.members[0]!.quiver = 1;
+    for (let i = 0; i < 3000 && !state.raids?.[0]?.battle && !journeyFinished(state); i++) {
+      state = stepJourney(state, state.tick + 1, [], world).state;
+    }
+    const b = state.raids![0]!.battle!;
+    expect(b.ticks).toBe(1);
+    const lord = fighter(b, 'a:0');
+    const guards = b.fighters.filter((f) => f.side === 'defend');
+    // dům i obránce na ochozu (3–60 m) má vojvoda v dostřelu – bez cíle dům by střílel na lidi
+    expect(inBowRange(lord.pos, T.pos)).toBe(true);
+    expect(guards.some((f) => inBowRange(lord.pos, f.pos))).toBe(true);
+    expect(state.burns).toEqual([expect.objectContaining({ dwellingId: 7, arrows: true })]);
+    expect(quiverOf(lord)).toBe(0);
+    expect(guards.every((f) => f.hits === undefined)).toBe(true);
   });
 
   it('bez muže rodu v boji nikdo na dům nestřílí', () => {

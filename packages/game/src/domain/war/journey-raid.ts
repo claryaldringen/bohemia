@@ -316,6 +316,9 @@ export function raidStep(
       leaveBattle(host);
     },
     syncControl: () => (npc ? npcControl(host.battle) : undefined),
+    // dům za hradbou: cíl `fireAt` (nebo zapálení) ještě před střelbou taktu – i v prvním taktu
+    // boje, který postaví až `raidTick`, tak střelec nevystřelí šíp pro dům na lidi
+    beforeTick: () => fireInBattle(s, raid, host, ctx, out),
     lookAtTarget: () => undefined,
   };
   let npcHome = false;
@@ -331,7 +334,8 @@ export function raidStep(
       leaveBattle(host);
     } else {
       raidTick(host, tick, ctx, out, hooks);
-      // dům za hradbou zapalují střelci už v boji (plán 2026-12-09-house-plunder – Úloha 8)
+      // dům za hradbou zapalují střelci už v boji (plán 2026-12-09-house-plunder – Úloha 8): i po
+      // taktu – střelec, který do dostřelu došel, ho zapálí hned; konec boje `fireAt` smaže
       fireInBattle(s, raid, host, ctx, out);
       // dřevěná stavba, jejíž cíl padl, skupinu z boje vyvede (plán 2026-12-10-wooden-fire – Úloha 5)
       structureInBattle(s, raid, host, ctx, out);

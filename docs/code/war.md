@@ -811,7 +811,8 @@ minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true,
   campaign.ts z nich volá `raidTick`, `battleFieldOf`, `leaveBattle`, `reportRaid`, `post`,
   `targetOnMap`, `sameRef` a při vzdání vojvody `raidHeader` a `capturedPrisoners`.
 - **`RaidHooks`** – co `raidTick` nechá na hostiteli: `turnBack(reason)` (obrat domů – `arrived`,
-  `routed`), `syncControl()` (kdo z útočníků v boji poslouchá – živé vedení, NPC velitel)
+  `routed`), `syncControl()` (kdo z útočníků v boji poslouchá – živé vedení, NPC velitel),
+  `beforeTick()` (před každým `battleTick`, i v prvním taktu – výprava v něm volá `fireInBattle`)
   a `lookAtTarget(eyes)` (pohled bojujících na mapu cíle – znalost rodu). Tažení je předá
   z campaignTick (`turnBack`, `syncControl`, `lookAtTarget` z campaign-knowledge.ts); volají
   se ve stejném pořadí jako dřív.
@@ -925,7 +926,11 @@ clock, people?, others?)` →
   (`withinWalls`) a to opevnění nemá v tomto stavu boje otvor – `battleWalls(field, b)` (`battle.ts`
   – stěny taktu s průlomy `breachedForts`, zavřenými branami `closedGates` a zasypaným příkopem)
   nemá `openings`. Otevřená brána, mezera nebo průlom – dům se plení až po boji.
-- **Takt** – `fireInBattle(s, raid, host, ctx, out)` v `raidStep` po `raidTick`: skupiny nájezdu
+- **Takt** – `fireInBattle(s, raid, host, ctx, out)` v `raidStep` dvakrát: před střelbou taktu
+  (háček `RaidHooks.beforeTick` v `raidTick` – po postavení bojiště, před `battleTick`) a po
+  `raidTick`. `fireAt` tak platí **od 1. taktu boje** – dřív se volalo jen po taktu a střelec v
+  prvním taktu vystřelil šíp, který patřil domu, na obránce na ochozu (s jediným šípem pak dům
+  nechytl); střelec, který do dostřelu dojde během taktu, dům zapálí hned po něm. Skupiny nájezdu
   s cílem dům vsi nájezdu (`BuildingTarget`), který výprava ještě nezapálila (`burns`) a který je za
   hradbou; střelci jsou útočníci s lukem a aspoň jedním šípem v boji (`canShoot`, `inFight`) z hloučků
   skupiny, kteří nestojí na žebříku (`onLadder`) – i ten, kdo prolamuje nebo jde pro žebřík (u hradby
@@ -943,7 +948,8 @@ clock, people?, others?)` →
   a jde na místo střelby (`approach` s klíčem `fire` – průchody a objížďky jako jinam).
 - **Testy** – `battle-fire.test.ts` (`shutInFort` – brána otevřená a zavřená, venku, bez hradby;
   střelec s `fireAt` nestřílí a jde na místo, bez něj střílí; dům za palisádou bez brány zapálí
-  střelec ještě v boji se zásobami a stojí ho jeden šíp, bez muže rodu nikdo, vcelku = po kouscích;
+  střelec ještě v boji se zásobami a stojí ho jeden šíp; u palisády s ochozem jde jediný šíp
+  vojvody do domu už v 1. taktu, ne do obránce v dostřelu; bez muže rodu nikdo, vcelku = po kouscích;
   důvod „… a nikdo nemá šípy.“).
 - **Mimo boj** (`journey-arrows.ts`) – střelec je člověk výpravy s lukem a šípem (`isArcher`;
   `isBowman` – luk bez ohledu na šípy, scéna a důvod u kurzoru); `arrowStep` ubere šíp prvnímu

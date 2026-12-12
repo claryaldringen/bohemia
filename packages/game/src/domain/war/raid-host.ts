@@ -144,6 +144,11 @@ export interface RaidHooks {
   turnBack(reason: 'arrived' | 'routed'): void;
   /** Kdo z útočníků v boji poslouchá pokyny (hráč, NPC velitel) – před každým taktem boje. */
   syncControl(): void;
+  /**
+   * Před každým taktem boje, po `syncControl` – boj už stojí, i v prvním taktu (výprava: střelci
+   * dostanou cíl dům za hradbou dřív, než vystřelí – `fireInBattle`).
+   */
+  beforeTick(): void;
   /** Pohled bojujících útočníků `eyes` na mapu cíle (znalost rodu) – po objevení staveb. */
   lookAtTarget(eyes: readonly Pos[]): void;
 }

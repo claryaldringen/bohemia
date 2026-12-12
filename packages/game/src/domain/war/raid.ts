@@ -106,6 +106,7 @@ export function raidTick(
     }
   }
   hooks.syncControl();
+  hooks.beforeTick();
   battleTick(s.battle, field, tickRandom(s.seed, tick, 'battle'));
   discover(s, s.battle, field, ctx);
   hooks.lookAtTarget(attackEyes(s.battle));
