@@ -102,6 +102,11 @@ a kroniku.“
     vypršelé; nováček přijat či přidělen, pozvaný se rozehrál; rozsudek, odeslané odvody,
     vypovězené vazalství, odtržení vsi; splněné či vypršelé svolání, obchod skupiny, mír, výkupné,
     vrácení lidí, poznané křesťanství.
+  - Naprogramováno 12. 12. 2026 (plán `docs/superpowers/plans/2026-12-12-actionable-notices.md`):
+    záložka Upozornění ukáže jen uložená upozornění k reakci a nad nimi stavy, které trvají;
+    zprávy do kroniky zapisuje jádro do kroniky rodu. Přepadení karavany zůstává v Upozorněních
+    (Martin 8. 12. 2026: „Chci upozornění“). „Chybí osivo“ je v kronice jako událost – trvalý stav
+    pohled vsi nemá.
 - **Upozornění vsi do kroniky** (Martin 9. 11. 2026: „Ano, ať se zapisují do kroniky“;
   implementováno): trvalé stavy vsi z upozornění (hlad a šetření jídlem, chybějící suroviny
   dílen, koně bez obilí, stáda bez místa…) zapíše simulace do kroniky vsi **při začátku a konci

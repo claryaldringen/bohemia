@@ -496,6 +496,13 @@ test('pomoc na žádost: B požádá A o obilí, A dá půjčku, B přijme → z
      VALUES ($1, 'levy-pending', '{"lordName":"Pán","years":1,"loan":true}'::jsonb, 0)`,
     [owner!.player_id],
   );
+  // zpráva do kroniky (pozvaný se rozehrál) do záložky Upozornění nepatří (absence.md – Upozornění
+  // jen to, na co je potřeba reagovat)
+  await query(
+    `INSERT INTO player_notice (player_id, kind, payload, game_day)
+     VALUES ($1, 'invitee-played', '{}'::jsonb, 0)`,
+    [owner!.player_id],
+  );
   await closeBook(b);
   await pollVillage(b);
   await b.getByTestId('village-notice').filter({ hasText: 'splátky' }).click();
@@ -513,9 +520,16 @@ test('pomoc na žádost: B požádá A o obilí, A dá půjčku, B přijme → z
   await expect(noticesPanel).toBeVisible();
   const entry = noticesPanel.getByTestId('notice-entry').filter({ hasText: 'splátku půjčky' });
   await expect(entry).toHaveAttribute('data-unread', 'true');
+  await expect(
+    noticesPanel.getByTestId('notice-entry').filter({ hasText: 'rozehrál' }),
+  ).toHaveCount(0);
+  // stavy vsi k reakci (např. stáda se nevejdou do ohrad) číslo u knihy počítají, dokud trvají
+  // (web-ui.md – Panel Upozornění); přečtené uložené upozornění už ne
+  const states = await noticesPanel.getByTestId('notice-action').count();
   await b.getByTestId('book-close').click();
   await expect(noticesPanel).toHaveCount(0);
-  await expect(b.getByTestId('notices-unread')).toHaveCount(0);
+  if (states === 0) await expect(b.getByTestId('notices-unread')).toHaveCount(0);
+  else await expect(b.getByTestId('notices-unread')).toHaveText(String(states));
   // zkratka U otevře knihu na Upozorněních a druhým stiskem ji zavře
   await b.keyboard.press('u');
   await expect(noticesPanel).toBeVisible();

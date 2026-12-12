@@ -41,13 +41,15 @@
    | `player-succession` (rod)                                                                                                                                                                                                                                        | `invite-accepted`, `newcomer-accepted`, `newcomer-assigned`, `newcomer-taken`, `invitee-played` (nováčci a pozvaní)                                       |
    | `newcomer-rejected-all` – nováček musí zvolit znovu (návrh Clauda)                                                                                                                                                                                               | `judgment-given`, `pledge-decided`, `pledge-defied`, `levy-sent`, `levy-steward`, `vassalage-renounced`, `breakaway`, `blocked` (soud, odvody, vazalství) |
    | `patrol-stopped` – hlouček stojí u hlídky a čeká na rozkaz (návrh Clauda)                                                                                                                                                                                        | `summons-sent`, `summons-lapsed`, `summons-steward`, `protection-sent`, `protection-recalled`, `passage-answered` (svolání, ochrana, průchod)             |
-   | `caravan-raid` – Martin 8. 12. 2026 o přepadení: „Chci upozornění“; nebezpečí na stezkách kolem vsi (návrh Clauda, otázka pro Martina)                                                                                                                           | `group-traded`, `group-trade-refused`, `christianity-known`, `village-surrendered` (jen starší záznamy)                                                   |
+   | `caravan-raid` – Martin 8. 12. 2026 o přepadení: „Chci upozornění“ – zůstává v Upozorněních (rozhodnuto, viz Rozhodnutí 7)                                                                                                                                       | `group-traded`, `group-trade-refused`, `christianity-known`, `village-surrendered` (jen starší záznamy)                                                   |
 
 2. **Starší uložená upozornění druhů „do kroniky“ se v knize prostě nezobrazí, převod netřeba.** Filtr je v dotazu (`page` s druhy), takže starší i nové řádky téhož druhu se chovají stejně; řádky v tabulce zůstanou (strop `NOTICES_KEPT_PER_PLAYER` je časem smaže). Převádět je do kroniky zpětně nemá smysl: většina druhů v kronice už je (Tabulka „Už v kronice“ níž), u ostatních jde o zprávy před spuštěním světa (dev a testovací data) – po ostrém spuštění vznikají zápisy kroniky rovnou (Úlohy 3–5).
 3. **Mizející řádky nahoře zůstanou, jak jsou** – upozornění vsi (`village-notices.ts`) i doručená upozornění mezi hráči (`takeUnread` → `playerNoticeLine`). Řádek je okamžitá zpráva u hry, která sama zmizí a nic neukládá; Martinova výtka mířila na záložku knihy, kde zpráva zůstává.
 4. **Stavy vsi v záložce** jsou nad uloženými upozorněními v pořadí: muž rodu čeká na jméno, mladší syn volí, kam odejde, ves při poplachu čeká na rozhodnutí (Úloha 6), trvalé problémy vsi a rodina čeká na dům. Problémy jsou podmnožina `villageNotices(view)`: `rationing` (i „Ves šetří na osivo“), `hungry`, `starving`, `stalled`, `no-charcoal`, `no-ore`, `no-clay`, `no-wood`, `carpenter-no-wood`, `emergency-threshing`, `threshing-floor-short`, `cemetery-full`, `pen-short`, `oxen-short`, `horses-short`, `full-household` (rodina čeká na dům). „Chybí osivo“ (`seed-short`) je v pohledu jen jednorázová událost kroniky, ne trvající stav – do záložky nejde (odchylka od výčtu návrhu; trvalý stav by byl nové pole pohledu).
 5. **Klik na stav:** jméno → panel jména (`openLineName`), odchod → zavře knihu (panel odchodu je nahoře ve vsi vidět, dokud odchod čeká), poplach → panel dvorce s varováním; problémy vsi nic neotevírají.
 6. **Číslo u knihy** = nepřečtená uložená upozornění „k reakci“ + počet stavů vsi, které trvají (stav se počítá, dokud trvá – „Ukazují se, dokud trvají, a číslo u knihy je počítá“). Knihu rovnou na Upozorněních ale otevře jen nové uložené upozornění, ne trvající stav.
+
+7. **Přepadení karavany (`caravan-raid`) zůstává v Upozorněních** – Martin 8. 12. 2026: „Chci upozornění“. V kronice vsi je navíc jako zpráva (`tiding`), záložka ho ukazuje jako nebezpečí.
 
 ### Už v kronice (nezdvojovat)
 
@@ -152,8 +154,10 @@ Dnes se hráči ukáže uložené upozornění `army-warned` (zůstává v zálo
 
 - Modify: `apps/web/e2e/multiplayer.spec.ts` („pomoc na žádost“ – kniha ukáže upozornění k reakci; zpráva do kroniky v záložce není), `apps/web/e2e/village.spec.ts` (záložka Upozornění ukáže „Syn vojvody čeká na jméno“ a klik otevře panel jména)
 
-- [ ] **Step 1:** e2e dotčené specy (`E2E_PORT=3018 TEST_DATABASE=bohemia_test_arch npx playwright test <soubory> --workers=1 --reporter=line`).
-- [ ] **Step 2:** `docs/design/absence.md` – poznámka „naprogramováno“ u odrážky; commit `test(web): upozornění k reakci v e2e`.
+- [x] **Step 1:** e2e dotčené specy (`E2E_PORT=3018 TEST_DATABASE=bohemia_test_arch npx playwright test <soubory> --workers=1 --reporter=line`).
+- [x] **Step 2:** `docs/design/absence.md` – poznámka „naprogramováno“ u odrážky; commit `test(web): upozornění k reakci v e2e`.
+
+**Hotovo – odchylky:** (12. 12. 2026) `village.spec.ts` „jména rodu“ (stav jména v záložce, klik otevře panel jména) přidala už Úloha 2. `multiplayer.spec.ts` „pomoc na žádost“ vloží vedle splátky (k reakci) i zprávu do kroniky `invitee-played` a ověří, že ji záložka neukáže; po zavření knihy už nečeká číslo 0 – trvající stavy vsi (v testu stáda bez místa v ohradách) číslo počítají dál (Úloha 2), přečtená splátka ne. e2e „jména rodu“, „panel Kronika“ a „pomoc na žádost“ prošly; stav poplachu e2e nemá (varování potřebuje výpravu útočníka – pokrývají ho unit testy `alarmAwaitsPlayer` a `villageActionNotices`). Přepadení karavany zapsáno jako Rozhodnutí 7, otázka pro Martina odpadla.
 
 ## Co se oproti dnešku změní
 
@@ -163,4 +167,4 @@ Dnes se hráči ukáže uložené upozornění `army-warned` (zůstává v zálo
 
 ## Otázky pro Martina
 
-1. Přepadení karavany (`caravan-raid`) zůstává v Upozorněních jako nebezpečí (8. 12. 2026: „Chci upozornění“) – nebo patří do kroniky (tam už je jako zpráva vsi)?
+Žádné – přepadení karavany rozhodl Martin 8. 12. 2026 („Chci upozornění“, Rozhodnutí 7).
