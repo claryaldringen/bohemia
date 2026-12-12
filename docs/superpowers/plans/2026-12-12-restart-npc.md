@@ -54,9 +54,11 @@
 - Modify: `packages/game/src/application/houses.ts` (`holdsVillages(house)`), `packages/game/src/application/index.ts`, `packages/db/src/adapters/index.ts`, `packages/server/src/deps.ts` (`handOver` v závislostech hry)
 - Docs: `docs/code/village-people.md` (rod – NPC účet), `docs/code/world.md` (rod hráče – rod pod NPC)
 
-- [ ] **Step 1: Testy (db)** – rod hráče se dvěma sídly (sídelní, čekající převod), výpravou, otevřeným a neseným dialogem a správou cizí vsi: po `handOverToNpc` je rod `kind 'npc'` s `player_id` `npc-<rod>`, `listActive(hráč)` prázdné, `findSeat(hráč)` null, `listActive(npc)` obě sídla (sídelní první), čekající sídlo čeká na NPC, `activeOfPlayer(hráč)` prázdné, dialogy patří NPC, správa `kind 'npc'`, `activeOf(hráč)` null, `lastPremiumType(hráč)` beze změny; NPC účet nemá řádek `account`; druhé volání vrátí `null` a nic nezmění; souběžná dvě volání dají jeden NPC účet.
-- [ ] **Step 2:** FAIL → **Step 3:** adaptér v jedné transakci (`db.transaction`), in-memory obdoba → **Step 4:** PASS; `npm run test:db`, `npm run test`.
-- [ ] **Step 5:** docs, commit `feat(db): předání rodu NPC účtu`.
+- [x] **Step 1: Testy (db)** – rod hráče se dvěma sídly (sídelní, čekající převod), výpravou, otevřeným a neseným dialogem a správou cizí vsi: po `handOverToNpc` je rod `kind 'npc'` s `player_id` `npc-<rod>`, `listActive(hráč)` prázdné, `findSeat(hráč)` null, `listActive(npc)` obě sídla (sídelní první), čekající sídlo čeká na NPC, `activeOfPlayer(hráč)` prázdné, dialogy patří NPC, správa `kind 'npc'`, `activeOf(hráč)` null, `lastPremiumType(hráč)` beze změny; NPC účet nemá řádek `account`; druhé volání vrátí `null` a nic nezmění; souběžná dvě volání dají jeden NPC účet.
+- [x] **Step 2:** FAIL → **Step 3:** adaptér v jedné transakci (`db.transaction`), in-memory obdoba → **Step 4:** PASS; `npm run test:db`, `npm run test`.
+- [x] **Step 5:** docs, commit `feat(db): předání rodu NPC účtu`.
+
+**Hotovo – odchylky:** (12. 12. 2026) `HouseRepository.activeOf` v adaptéru filtroval `kind = 'player'`, takže NPC účet by svůj rod nenašel (in-memory filtr neměl) – návrh Clauda: `activeOf` hledá bez filtru druhu (povýšený vesničan má `player_id` null, nenajde se nikdy) a test ověří i `activeOf(npc)`. Další adaptéry spojují rod se sídlem přes `player_id = owner_id` s `kind = 'player'` (`knowledge-repository`, `world-directory`, `world-report-repository`, `alarm-owners`) – řeší Úloha 2. `InMemoryJourneys.owners` hraje sloupec `journey.player_id` (stav výpravy předání nemění – záměr `all-home` z Úlohy 3 se pak ověří proti `playerId` stavu). Přibyl krátký unit test in-memory obdoby (`hand-over.test.ts`). FAIL z Kroku 2 pozorován (chyběl modul adaptéru, pak `activeOf(npc)`).
 
 ### Úloha 2: NPC rod, který drží vsi
 

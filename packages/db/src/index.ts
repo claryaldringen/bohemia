@@ -7,6 +7,7 @@ export {
   createActivityRepository,
   createPresenceRepository,
   createHouseRepository,
+  createHandOverRepository,
   createAccountLanguages,
   createAccountProviders,
   createShipmentRepository,

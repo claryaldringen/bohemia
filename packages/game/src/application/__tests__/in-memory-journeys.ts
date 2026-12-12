@@ -11,6 +11,7 @@ function versionOf(row: { tick: number; state: string; outbox: string | null }):
 /** Id běžící výpravy hráče z domovské vsi, jinak null. */
 function activeInRows(
   rows: ReadonlyMap<string, { status: 'active' | 'done'; state: string }>,
+  owners: ReadonlyMap<string, string>,
   playerId: string,
   villageId: string | null,
 ): string | null {
@@ -19,7 +20,7 @@ function activeInRows(
   for (const [id, r] of rows) {
     if (r.status !== 'active') continue;
     const s = JSON.parse(r.state) as JourneyState;
-    if (s.playerId !== playerId) continue;
+    if ((owners.get(id) ?? s.playerId) !== playerId) continue;
     if (s.home.villageId === villageId) return id;
     first ??= id;
   }
@@ -33,6 +34,11 @@ export class InMemoryJourneys implements JourneyRepository {
     { status: 'active' | 'done'; tick: number; state: string; outbox: string | null }
   >();
   readonly intents: (JourneyIntent & { journeyId: string })[] = [];
+  /**
+   * Držitel výpravy po předání rodu NPC (sloupec `journey.player_id` v DB – `InMemoryHandOver`);
+   * bez záznamu platí `playerId` ze stavu jako při založení.
+   */
+  readonly owners = new Map<string, string>();
   /** Kolikrát se uložil kontrolní bod. */
   saves = 0;
   /** Další `create` selže touto chybou (test vrácení mužů). */
@@ -43,11 +49,11 @@ export class InMemoryJourneys implements JourneyRepository {
     if (this.failCreate) return Promise.reject(this.failCreate);
     // jedna běžící výprava na dvojici hráč × domovská ves; jedna na hráče (index v DB od Úlohy B9
     // plánu 2026-12-06-groups) hlídá jen DB – testy tu drží i starší výpravy za ves (`per_village`)
-    const same = [...this.rows.values()].some((r) => {
+    const same = [...this.rows].some(([id, r]) => {
       const s = JSON.parse(r.state) as JourneyState;
       return (
         r.status === 'active' &&
-        s.playerId === state.playerId &&
+        (this.owners.get(id) ?? s.playerId) === state.playerId &&
         s.home.villageId === state.home.villageId
       );
     });
@@ -70,7 +76,7 @@ export class InMemoryJourneys implements JourneyRepository {
   }
 
   activeIn(playerId: string, villageId: string): Promise<string | null> {
-    return Promise.resolve(activeInRows(this.rows, playerId, villageId));
+    return Promise.resolve(activeInRows(this.rows, this.owners, playerId, villageId));
   }
 
   activeOfPlayer(playerId: string): Promise<string[]> {
@@ -78,8 +84,9 @@ export class InMemoryJourneys implements JourneyRepository {
     return Promise.resolve(
       [...this.rows]
         .filter(
-          ([, r]) =>
-            r.status === 'active' && (JSON.parse(r.state) as JourneyState).playerId === playerId,
+          ([id, r]) =>
+            r.status === 'active' &&
+            (this.owners.get(id) ?? (JSON.parse(r.state) as JourneyState).playerId) === playerId,
         )
         .map(([id]) => id),
     );

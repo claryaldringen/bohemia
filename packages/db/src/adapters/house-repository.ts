@@ -36,10 +36,12 @@ export function toHouse(row: HouseRow): House {
 /** Drizzle adaptér portu HouseRepository. */
 export function createHouseRepository(db: Database): HouseRepository {
   async function activeOf(playerId: string): Promise<House | null> {
+    // bez filtru druhu: i rod pod NPC (`kind 'npc'` s NPC účtem – hand-over.ts); povýšený
+    // vesničan má `player_id` null, takže se tu nikdy nenajde
     const [row] = await db
       .select()
       .from(house)
-      .where(and(eq(house.playerId, playerId), eq(house.kind, 'player'), isNull(house.endedAt)))
+      .where(and(eq(house.playerId, playerId), isNull(house.endedAt)))
       .limit(1);
     return row ? toHouse(row) : null;
   }

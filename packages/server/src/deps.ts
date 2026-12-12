@@ -25,6 +25,7 @@ import {
   createVassalageRepository,
   createAccountLanguages,
   createHouseRepository,
+  createHandOverRepository,
   createInviteRepository,
   createNoticeRepository,
   createWorldDirectory,
@@ -75,6 +76,7 @@ import type {
   Pause,
   PlayerLock,
   HouseRepository,
+  HouseHandOverRepository,
   InviteRepository,
   NoticeRepository,
   RandomSource,
@@ -130,6 +132,8 @@ export function createPlayerLocks(
 export interface GameDeps {
   settlements: SettlementRepository;
   houses: HouseRepository;
+  /** Předání rodu NPC účtu při Začít znovu (`docs/code/world.md` – Rod pod NPC). */
+  handOver: HouseHandOverRepository;
   /** Upozornění mezi hráči (doručují se dotazováním – `docs/code/world.md`). */
   notices: NoticeRepository;
   /** Pozvánkové kódy (vydání, rezervace při registraci – `docs/code/world.md`). */
@@ -242,6 +246,7 @@ export function createGameDeps(
   return {
     settlements,
     houses,
+    handOver: createHandOverRepository(db),
     notices: createNoticeRepository(db),
     invites: createInviteRepository(db),
     vassalages,

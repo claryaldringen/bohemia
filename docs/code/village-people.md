@@ -427,7 +427,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   rod). Hráč má nejvýš jeden živý rod (`ended_at IS NULL`, unikátní `house_player_alive_idx`);
   `create` pro hráče se živým rodem vrátí ten existující. `enterGame` zajistí rod po vstupu,
   `restartGame` živý rod ukončí (`ended_at`, `ended_day` = herní den restartu) a další `enterGame`
-  založí nový. `lord_village_id` / `lord_person_id` = hlava rodu (`setLord`).
+  založí nový. `lord_village_id` / `lord_person_id` = hlava rodu (`setLord`). Rod, který hráč
+  opustil, vede NPC účet (`npc-<houseId>`, `kind 'npc'`, `holdsVillages`) – předání
+  `HouseHandOverRepository.handOverToNpc`: `world.md` – Rod (Rod pod NPC).
 - **Hráčův muž a vlastní ves** (seniorate.md, úloha 2.1): `House.lord` = hráčův muž (ves + číslo
   osoby), `playerLordOf` ho čte. `ensurePlayerLord` (`application/player-lord.ts`) je převod
   rozehrané hry – jen dokud je `house.lord` prázdný: mužem je vojvoda první vsi se správcem

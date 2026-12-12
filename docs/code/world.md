@@ -529,6 +529,20 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   `house.succession_day`, upozornění `'player-succession'`): `village-people.md` – „Nástupnictví hráče“.
   Konec rodu (hráčova i NPC) jde jediným místem `endHouse` (`application/escheat.ts`) – rod s pánem
   nechá vsi a vazaly pánovi jako odúmrť: `vassalage.md` – „Vymření rodu a odúmrť“.
+- **Rod pod NPC** (population.md – Rod převezme NPC; plán 2026-12-12-restart-npc – Úloha 1): rod,
+  který hráč opustil, drží dál vsi pod **NPC účtem** – řádek `user` bez řádku `account` (přihlásit
+  se nejde), id `npcAccountId(houseId)` = `npc-<houseId>`, jméno „NPC“, e-mail
+  `npc-<houseId>@npc.invalid`. Poznávací znak je rod: `kind 'npc'` a `holdsVillages(house)`
+  (`playerId` není null; povýšený vesničan má null). Předání = port `HouseHandOverRepository`
+  (`application/hand-over.ts`), adaptér `db/adapters/hand-over-repository.ts`: jedna transakce se
+  zámkem řádku rodu – NPC účet (`ON CONFLICT DO NOTHING`), rod `player_id` → NPC a `kind` →
+  `'npc'`, nearchivovaná sídla hráče (i sídelní; předávané jinému čeká dál na téhož příjemce)
+  a sídla čekající na hráče (`pending_owner_id`), živé výpravy (`journey.player_id` – stav výpravy
+  se nemění), otevřené a nesené dialogy, živé správy cizích vsí, kde rod je správcem
+  (`kind 'player'` → `'npc'`). Rod hráči nepatří → `null` (opakování i souběh). Typ prémiové
+  krajiny (`premium_owner_id`), upozornění, pozvánky, nástupnictví bez losu a posun času zůstávají
+  hráči. `HouseRepository.activeOf` hledá bez filtru druhu – vrátí i rod pod NPC podle NPC účtu.
+  V testech `InMemoryHandOver` (`InMemoryJourneys.owners` = sloupec `journey.player_id`).
 - Křesťanství rodu (`christianity.md`): `house.christianity_known_year` (objev, nezmizí) a
   `house.baptized_day` (křest); `HouseRepository.markChristianityKnown` / `markBaptized` zapisují
   podmíněně (jen poprvé, křest až po objevu). Roční úloha světa `advanceChristianity`

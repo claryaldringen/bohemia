@@ -1,5 +1,6 @@
 export * from './settlements';
 export * from './houses';
+export * from './hand-over';
 export * from './world-directory';
 export * from './house-panel';
 export * from './notices';

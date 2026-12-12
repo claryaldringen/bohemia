@@ -40,6 +40,17 @@ export interface House {
 }
 
 /**
+ * Drží rod vsi? Rod hráče ano, rod pod NPC (`kind 'npc'` s NPC účtem – hand-over.ts) také;
+ * povýšený vesničan (NPC rod bez účtu, `playerId` null) ne. Rod pod NPC = `kind 'npc'`
+ * a `holdsVillages`.
+ */
+export function holdsVillages<T extends Pick<House, 'playerId'>>(
+  house: T,
+): house is T & { playerId: string } {
+  return house.playerId !== null;
+}
+
+/**
  * Odchod mladšího syna po pohřbu (seniorate.md – Nástupnictví hráče, bod 4): syn `sonId` ve vsi
  * `villageId`, po smrti otce ve dni `deathDay`; hráč má na volbu směru do dne `deadlineDay`, pak
  * výprava vyrazí sama.
@@ -53,7 +64,7 @@ export interface PendingDeparture {
 
 /** Port repozitáře rodů. */
 export interface HouseRepository {
-  /** Živý rod hráče, nebo null. */
+  /** Živý rod hráče, nebo rod pod NPC, který drží NPC účet `playerId` (hand-over.ts); jinak null. */
   activeOf(playerId: string): Promise<House | null>;
   byId(id: string): Promise<House | null>;
   /**
