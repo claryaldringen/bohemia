@@ -171,6 +171,11 @@ pojistka typu – obydlí a ohrada vždy hoří.
 Rozebrat (žádné zvláštní pole `dismantle`); u hřbitova a mostu je `block` důvod Zapálit. Opraveny
 dva testy use-casu, které padaly už před úlohou (Opustit obydlí – zrušené commitem 006a516b7).
 
+**Neověřeno (12. 12. 2026):** e2e `village.spec.ts -g "zboří obydlí"` (doplněná kontrola
+`structure-burn`) ani `npm run test:slow` na vytíženém stroji nedoběhly – slow test
+`market-neighbours-years` spadl na časový limit (19 min), zbytek nedoběhl. Zlatý otisk vsi se
+změnit nemá: `fireDay` bez vlastního zapálení dává tentýž zápis jako dřív. Pustit před sloučením.
+
 ### Úloha 4: Kostel – Zapálit střechu
 
 **Files:** `disasters/church-fire.ts` (`burnChurch` – `igniteChurch` na `day + 1` s vlastním
