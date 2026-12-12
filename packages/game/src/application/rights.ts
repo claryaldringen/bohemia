@@ -79,6 +79,8 @@ export const ACTION_RIGHTS = {
   placeChurch: 'build',
   // nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5)
   roofChurch: 'build',
+  // Zapálit střechu kostela (demolition.md – Rozebrat a Zapálit) – jako Rozebrat
+  burnChurch: 'build',
   // pozvání stavební huti a mistra (stone-masonry.md) – rozhodnutí rodu jako křest vojvody
   inviteLodge: 'ennoble',
   inviteMaster: 'ennoble',
@@ -108,6 +110,8 @@ export const ACTION_RIGHTS = {
   // opustit, zbourat a vrátit stavbu (demolition.md – Opustit a zbourat) – jako stavba
   abandonStructure: 'build',
   demolishStructure: 'build',
+  // Zapálit (demolition.md – Rozebrat a Zapálit) – jako Rozebrat
+  burnStructure: 'build',
   restoreStructure: 'build',
   // první zemnice nové vsi po příchodu lidí – stavba
   settleJourney: 'build',

@@ -4,7 +4,7 @@ import { packObstacles, type ObstacleLayer, type ObstaclePlacement } from '../..
 import { foundVillage } from '../../core/actions';
 import { applyBuildIntent, type BuildIntent } from '../../buildings/build-intent';
 import { CEMETERY } from '../../rules';
-import { demolishStructure, demolitionBlock } from '../../buildings/demolition';
+import { burnBlock, burnStructure } from '../../buildings/burn';
 import {
   CEMETERY_IN_USE,
   cemeteryMayGo,
@@ -234,12 +234,10 @@ describe('hřbitov po křtu', () => {
   it('zbourání: plný ano a zapíše se jednou, s volným místem a pohřbem loni ne', () => {
     const ref = { structure: 'cemetery' as const, id: 900 };
     const used = withCemetery(baptized(), cemetery(3, DAY - YEAR));
-    expect(demolitionBlock(used, ref, DAY)).toBe(CEMETERY_IN_USE);
-    expect(demolitionBlock(withCemetery(pagan(), cemetery(56, null)), ref, DAY)).toBe(
-      CEMETERY_IN_USE,
-    );
+    expect(burnBlock(used, ref, DAY)).toBe(CEMETERY_IN_USE);
+    expect(burnBlock(withCemetery(pagan(), cemetery(56, null)), ref, DAY)).toBe(CEMETERY_IN_USE);
     const full = withCemetery(baptized(), cemetery(CEMETERY.gravesPerSquare, null));
-    const started = demolishStructure(full, DAY, ref);
+    const started = burnStructure(full, DAY, ref);
     if (!started.ok) throw new Error(started.reason);
     const done = advanceVillage(started.state, DAY + 60, layer, landscape);
     expect(done.cemeteries ?? []).toEqual([]);

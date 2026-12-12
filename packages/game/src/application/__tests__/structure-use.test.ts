@@ -13,6 +13,7 @@ import { makeLandscape } from '../../domain/village/__tests__/placement-fixtures
 import { foundVillageForSettlement } from '../found-village';
 import {
   abandonVillageStructure,
+  burnVillageStructure,
   demolishVillageStructure,
   restoreVillageStructure,
 } from '../structure-use';
@@ -104,20 +105,27 @@ describe('opustit, zbourat a vrátit stavbu', () => {
     expect((await saved(villages, villageId)).pens![0]!.disusedDay).toBeUndefined();
   });
 
-  it('obydlí: Opustit nejde (Martin 12. 12. 2026), Zbourat – lidé bydlí v prázdném obydlí', async () => {
+  it('obydlí se neopouští (Martin 12. 12. 2026); Rozebrat – lidé bydlí v prázdném obydlí', async () => {
     const { villages, villageId, a, b } = await village();
     const input = { villageId, landscape, today: TODAY + 1, structure: 'dwelling' as const, id: a };
     expect(await abandonVillageStructure({ villages }, input)).toEqual({
       ok: false,
       reason: DWELLING_NOT_ABANDONED,
     });
-
     expect((await demolishVillageStructure({ villages }, input)).ok).toBe(true);
     const state = await saved(villages, villageId);
     expect(state.people.filter((p) => p.dwellingId === a)).toEqual([]);
     expect(state.people.filter((p) => p.dwellingId === b)).toHaveLength(2);
     expect(state.constructions.filter((c) => c.kind === 'demolition')).toHaveLength(1);
     expect(demolitionOf(state, { structure: 'dwelling', id: a })).toBeDefined();
+  });
+
+  it('Zapálit obydlí: ves dopočtená do dneška, dům hoří následující den (vlastní lidé)', async () => {
+    const { villages, villageId, a } = await village();
+    const input = { villageId, landscape, today: TODAY + 1, structure: 'dwelling' as const, id: a };
+    expect((await burnVillageStructure({ villages }, input)).ok).toBe(true);
+    const state = await saved(villages, villageId);
+    expect(state.disasters?.arson).toMatchObject({ day: state.lastDay + 1, own: [a] });
   });
 
   it('dvakrát Zbourat naráz: druhý „Stavba se už bourá.“, ves má jedno bourání', async () => {
@@ -147,9 +155,10 @@ describe('opustit, zbourat a vrátit stavbu', () => {
       structure: 'dwelling' as const,
       id: manor,
     };
+    // obydlí se neopouští vůbec – dvorec tím spíš (Martin 12. 12. 2026)
     expect(await abandonVillageStructure({ villages }, input)).toEqual({
       ok: false,
-      reason: MANOR_STAYS,
+      reason: DWELLING_NOT_ABANDONED,
     });
     expect(await demolishVillageStructure({ villages }, input)).toEqual({
       ok: false,

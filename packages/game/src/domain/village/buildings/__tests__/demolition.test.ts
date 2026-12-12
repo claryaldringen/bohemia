@@ -11,6 +11,7 @@ import {
   isDemolitionFinished,
 } from '../demolition';
 import { BUILD_COSTS } from '../costs';
+import { burnStructure } from '../burn';
 import { PEN } from '../../livestock/oxen';
 import { advanceVillage } from '../../core/simulate';
 import { restoreStructure } from '../structure-use';
@@ -178,7 +179,7 @@ describe('Zbourat – průběh', () => {
   });
 });
 
-describe('Zbourat – vinice', () => {
+describe('Zapálit – vinice (vykácet; Rozebrat nejde – demolition.md, Rozebrat a Zapálit)', () => {
   it('cena je výsadba bez klád; po dokončení vinice zmizí a klády nepřibudou', () => {
     const s = fixture();
     s.vineyards = [
@@ -198,7 +199,7 @@ describe('Zbourat – vinice', () => {
     const cost = demolitionCost(s, ref, Y1)!;
     expect(cost.logs).toBe(0);
     expect(cost.laborManDays).toBeGreaterThan(0);
-    const started = ok(demolishStructure(s, Y1, ref));
+    const started = ok(burnStructure(s, Y1, ref));
     expect(started.vineyards![0]!.disusedDay).toBe(Y1);
     const after = advanceVillage(started, Y1 + 400, null);
     expect(after.vineyards).toBeUndefined();

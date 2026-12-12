@@ -298,6 +298,11 @@ export interface Construction {
 export interface DemolitionTarget {
   structure: UsableStructure;
   id: number;
+  /**
+   * Zapálit stavbu, která nehoří (demolition.md – Rozebrat a Zapálit; `burn.ts`): zničit
+   * nejrychlejším způsobem, nic se nevrátí. Chybí = Rozebrat.
+   */
+  destroy?: true;
 }
 export interface StructureRepair {
   structure: AbandonedStructure;

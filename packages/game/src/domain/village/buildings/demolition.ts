@@ -24,9 +24,9 @@ import {
   workshopCost,
   workshopTrees,
 } from '../rules';
+import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import {
   MANOR_STAYS,
-  STONE_BRIDGE_STAYS,
   STRUCTURE_MISSING,
   beginDisuse,
   disuseBlock,
@@ -39,8 +39,9 @@ import { addLogs } from '../forest/wood';
 import { abandonCamp } from '../crafts/burner-camp';
 import { clearWildTrees } from './wild-orchard';
 import { readySquares } from './cemetery';
-import { CEMETERY_IN_USE, cemeteryMayGo, recordDesecration } from '../people/desecration';
-import type { ChronicleEvent, Construction, VillageState } from '../types';
+import { recordDesecration } from '../people/desecration';
+import { fallSacred } from './abandonment';
+import type { ChronicleEvent, Construction, UsableStructure, VillageState } from '../types';
 
 // Bourání stavby (docs/design/demolition.md – Bourání; Martin 8. 11. 2026: „Hráč/správce může nechat
 // stavbu opustit nebo zbourat.“). Bourání je stavba `demolition` ze společné práce vsi jako oprava:
@@ -52,6 +53,21 @@ export { demolitionOf } from './disused';
 
 export const ALREADY_DEMOLISHING = 'Stavba se už bourá.';
 export { DEMOLISHING } from './structure-use';
+
+/**
+ * Stavby, které jde Rozebrat – vrátí se z nich materiál (demolition.md – Rozebrat a Zapálit; Martin
+ * 12. 12. 2026: „Rozebrat u obilné jámy nemá smysl“ – na návrh „Rozebrat jen tam, kde se něco
+ * vrátí“: „Ano“). Opevnění má vlastní Rozebrat (`startSectionDemolition`). Ostatní jen Zapálit
+ * (`burn.ts`); rozdělané bourání ze starších vsí doběhne.
+ */
+export const DISMANTLED: ReadonlySet<UsableStructure> = new Set<UsableStructure>([
+  'dwelling',
+  'pen',
+  'idol',
+  'shrine',
+]);
+
+export const NOTHING_TO_DISMANTLE = 'Rozebrat nejde – nic by se nevrátilo.';
 
 /** Cena stavby z nabídky (člověkodny) a počet stromů, ze kterých je. */
 function buildPrice(target: Exclude<Target, { structure: 'bridge' }>): {
@@ -134,15 +150,29 @@ function placeOf(target: Target): { x: number; z: number } {
 
 /**
  * Cena bourání: člověkodny (`laborShare` ceny stavby z nabídky) a klády, které by dalo v den `day`
- * (`floor(logShare × stromy × stav)`); stavba, která není, null.
+ * (`floor(logShare × stromy × stav)`); stavba, která není, null. `destroy` – Zapálit stavby, která
+ * nehoří (`burn.ts`): nejrychlejší způsob útoku, klády žádné – most přeseknout
+ * (`WOODEN_BRIDGE.cutManHours`), modlu a svatyni podetnout (`FORTIFICATIONS.assault.manHours.cutFence`),
+ * ostatní práce jako Rozebrat (plán 2026-12-12-dismantle-burn – Rozhodnutí plánu 5).
  */
 export function demolitionCost(
   state: VillageState,
   ref: UsableRef,
   day: number,
+  destroy = false,
 ): { laborManDays: number; logs: number } | null {
   const target = targetOf(state, ref);
   if (!target) return null;
+  if (destroy) {
+    if (target.structure === 'bridge') {
+      return { laborManDays: WOODEN_BRIDGE.cutManHours / DEMOLITION.hoursPerManDay, logs: 0 };
+    }
+    if (target.structure === 'idol' || target.structure === 'shrine') {
+      const hours = FORTIFICATIONS.assault.manHours.cutFence;
+      return { laborManDays: hours / DEMOLITION.hoursPerManDay, logs: 0 };
+    }
+    return { laborManDays: DEMOLITION.laborShare * buildPrice(target).laborManDays, logs: 0 };
+  }
   // most se strhne za `teardownManDaysPerM` na metr a klády se nevrací (bridges.md – Kdo smí most
   // zničit; Rozhodnutí plánu 16)
   if (target.structure === 'bridge') {
@@ -158,7 +188,7 @@ export function demolitionCost(
   };
 }
 
-/** Důvod, proč stavbu nejde zbourat (česky pro hráče); null = jde. */
+/** Důvod, proč stavbu nejde rozebrat (česky pro hráče); null = jde. */
 export function demolitionBlock(
   state: VillageState,
   ref: UsableRef,
@@ -168,30 +198,29 @@ export function demolitionBlock(
   if (!target) return STRUCTURE_MISSING;
   if (demolitionOf(state, ref)) return ALREADY_DEMOLISHING;
   if (isManorTarget(state, target)) return MANOR_STAYS;
-  // most se neopouští – strhne se rovnou, i hotový; kamenný jen povodeň (bridges.md – Kdo smí
-  // most zničit)
-  if (target.structure === 'bridge')
-    return target.item.kind === 'stone' ? STONE_BRIDGE_STAYS : null;
-  // hřbitov zbourá (zaorá) jen pokřtěný rod, a to plný nebo nepoužívaný (christianity.md)
-  if (target.structure === 'cemetery') {
-    return cemeteryMayGo(state, target.item, day) ? null : CEMETERY_IN_USE;
-  }
-  if (target.item.disusedDay !== undefined) return null;
+  if (!DISMANTLED.has(ref.structure) || target.structure === 'bridge') return NOTHING_TO_DISMANTLE;
+  if (target.structure === 'cemetery' || target.item.disusedDay !== undefined) return null;
   // stavba se napřed opustí (obyvatelé se rozejdou, ohrada nesmí být ve stavbě)
   return disuseBlock(state, ref, day);
 }
 
 /**
  * Založí bourání (mutuje klon, bez kontrol – použije i správce): stavba se opustí, pokud ještě není,
- * a ze společné práce vznikne stavba `demolition`.
+ * a ze společné práce vznikne stavba `demolition`. `destroy` – Zapálit stavby, která nehoří
+ * (`burn.ts`; správce nikdy): jiná cena a konec, klády žádné.
  */
-export function startDemolition(next: VillageState, day: number, ref: UsableRef): void {
+export function startDemolition(
+  next: VillageState,
+  day: number,
+  ref: UsableRef,
+  destroy = false,
+): void {
   const target = targetOf(next, ref);
   if (!target || demolitionOf(next, ref)) return;
   if (target.structure !== 'bridge' && target.item.disusedDay === undefined) {
     beginDisuse(next, day, ref);
   }
-  const cost = demolitionCost(next, ref, day);
+  const cost = demolitionCost(next, ref, day, destroy);
   if (!cost) return;
   const at = placeOf(target);
   next.constructions.push({
@@ -204,11 +233,11 @@ export function startDemolition(next: VillageState, day: number, ref: UsableRef)
     position: { x: at.x, z: at.z, rotation: 0 },
     dwellingId: null,
     fieldId: null,
-    demolition: { structure: ref.structure, id: ref.id },
+    demolition: { structure: ref.structure, id: ref.id, ...(destroy ? { destroy: true } : {}) },
   });
 }
 
-/** Hráč zboří stavbu: opustí ji a založí bourání; vstupní stav nemění. */
+/** Hráč stavbu rozebere: opustí ji a založí bourání; vstupní stav nemění. */
 export function demolishStructure(state: VillageState, day: number, ref: UsableRef): BuildResult {
   const reason = demolitionBlock(state, ref, day);
   if (reason) return { ok: false, reason };
@@ -247,13 +276,28 @@ export function finishDemolition(
     if (occupants(next, target.item.id).length > 0) vacateDwelling(next, day, target.item.id);
     if (occupants(next, target.item.id).length > 0) return null;
   }
-  const logs = demolitionCost(next, ref, day)?.logs ?? 0;
+  const destroy = ref.destroy === true;
+  const logs = demolitionCost(next, ref, day, destroy)?.logs ?? 0;
   const at = placeOf(target);
+  const done: ChronicleEvent = {
+    day,
+    kind: 'structure-demolished',
+    structure: ref.structure,
+    id: ref.id,
+    logs,
+    ...(destroy ? { how: 'destroyed' as const } : {}),
+  };
   if (target.structure === 'bridge') {
-    // stržený most zůstane v seznamu se `goneDay` a `torn` (kronika, účet mostů); klády se nevracejí
+    // stržený most zůstane v seznamu se `goneDay` a `torn` (kronika, účet mostů); klády se nevracejí;
+    // Zapálit most přesekne (`cut` – jako útok, bridges.md – Zničení ve válce)
     target.item.goneDay = day;
-    target.item.gone = 'torn';
-    return { day, kind: 'structure-demolished', structure: ref.structure, id: ref.id, logs: 0 };
+    target.item.gone = destroy ? 'cut' : 'torn';
+    return done;
+  }
+  if (destroy && (target.structure === 'idol' || target.structure === 'shrine')) {
+    // podťatá modla padne jako po útoku – zbytek (`sacredRuins`), bez klád (structure-fire.ts)
+    fallSacred(next, day, [target.item]);
+    return done;
   }
   if (target.structure === 'dwelling') {
     // zemnice uhlíře u milíře se nebourá – zůstane opuštěná (workshops.md – Uhlíř – zemnice
@@ -297,5 +341,5 @@ export function finishDemolition(
     next.sacredBuildings = (next.sacredBuildings ?? []).filter((b) => b.id !== ref.id);
   }
   addLogs(next, logs, at);
-  return { day, kind: 'structure-demolished', structure: ref.structure, id: ref.id, logs };
+  return done;
 }

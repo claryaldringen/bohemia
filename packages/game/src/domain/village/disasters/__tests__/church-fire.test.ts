@@ -10,6 +10,7 @@ import { communionTodayL } from '../../people/wine-drink';
 import { DWELLING_FOOTPRINT_M } from '../../rules';
 import { FIRE } from '../../rules/rules-disasters';
 import { fireDay } from '../fire';
+import { CHURCH_ROOFLESS, burnChurch } from '../church-fire';
 import { applyCampaignReturn, noLoot, sumLoot } from '../../../war/raid-apply';
 import type { Church, Dwelling, Person, VillageState } from '../../types';
 import { DAY, kin, trackedVillage } from '../../__tests__/kin-fixtures';
@@ -314,5 +315,33 @@ describe('vosk z kořisti doma', () => {
     expect(v.wineL).toBe(306);
     expect(sumLoot({ ...noLoot(), waxKg: 1 }, { ...noLoot(), waxKg: 2 }).waxKg).toBe(3);
     expect(sumLoot(noLoot(), noLoot()).waxKg).toBeUndefined();
+  });
+});
+
+describe('Zapálit kostel hráčem (plán 2026-12-12-dismantle-burn – Úloha 4)', () => {
+  it('střecha shoří hned, svíčky a víno s ní, kronika s own; podruhé „už nemá střechu“', () => {
+    const state = churchVillage();
+    const stock = churchStock(state, WINTER, 50);
+    const r = burnChurch(state, WINTER, 50);
+    if (!r.ok) throw new Error(r.reason);
+    expect(state.churches![0]!.roofBurnedDay).toBeUndefined();
+    expect(r.state.churches![0]!.roofBurnedDay).toBe(WINTER);
+    expect(r.state.wares!.waxKg).toBeCloseTo(3 - stock.waxKg, 9);
+    expect(r.state.chronicle.at(-1)).toMatchObject({
+      kind: 'church-burned',
+      churchId: 50,
+      own: true,
+    });
+    expect(burnChurch(r.state, WINTER, 50)).toEqual({ ok: false, reason: CHURCH_ROOFLESS });
+  });
+
+  it('dům u kostela chytne následující den jako zapálený vlastními lidmi', () => {
+    const near = [besideChurch(9, 1), besideChurch(10, 2), besideChurch(11, 3)];
+    const r = burnChurch(churchVillage(11, near), WINTER, 50);
+    if (!r.ok) throw new Error(r.reason);
+    const arson = r.state.disasters?.arson;
+    expect(arson?.day).toBe(WINTER + 1);
+    expect(arson?.dwellingIds.length).toBeGreaterThan(0);
+    expect(arson?.own).toEqual(arson?.dwellingIds);
   });
 });

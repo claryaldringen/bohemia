@@ -19,7 +19,7 @@ import type { Position, VillageState } from '../../types';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 import { applyBuildIntent, type BuildIntent } from '../build-intent';
 import { cancelConstruction } from '../cancel-construction';
-import { demolishStructure } from '../demolition';
+import { burnStructure } from '../burn';
 import { abandonStructure, restoreStructure } from '../structure-use';
 
 // Stavba mola (boats.md – Molo; plán Monoxyly a molo, Úloha 3) jako stavba humna: cena předem,
@@ -157,7 +157,7 @@ describe('applyBuildIntent – molo', () => {
     expect(restored.ok).toBe(true);
     if (!restored.ok) return;
     expect(builtPiers(restored.state)).toHaveLength(1);
-    const demolition = demolishStructure(state, state.lastDay, ref);
+    const demolition = burnStructure(state, state.lastDay, ref);
     expect(demolition.ok).toBe(true);
     if (!demolition.ok) return;
     const job = demolition.state.constructions.find((x) => x.kind === 'demolition')!;

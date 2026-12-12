@@ -12,7 +12,8 @@ import {
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 import { applyBuildIntent, type BuildIntent } from '../../buildings/build-intent';
 import { cancelConstruction } from '../../buildings/cancel-construction';
-import { demolishStructure, demolitionCost } from '../../buildings/demolition';
+import { NOTHING_TO_DISMANTLE, demolishStructure } from '../../buildings/demolition';
+import { burnCost, burnStructure } from '../../buildings/burn';
 import { abandonStructure } from '../../buildings/structure-use';
 import { foundVillage } from '../../core/actions';
 import { NOT_YET_KNOWN } from '../../core/discoveries';
@@ -20,7 +21,8 @@ import { advanceVillage } from '../../core/simulate';
 import { villageDigest } from '../../core/digest';
 import { finishConstructions } from '../../core/simulate-build';
 import { bridgeSpanAt, checkBridgePlacement } from '../../placement/placement-bridge';
-import { WOODEN_BRIDGE, bridgeCost, bridgeLengthM } from '../../rules/rules-bridges';
+import { WOODEN_BRIDGE, bridgeCost } from '../../rules/rules-bridges';
+import { DEMOLITION } from '../../rules/rules-buildings';
 import { trailFordsBridged } from '../../trade/trail-crossing';
 import type { VillageState } from '../../types';
 import { bridgeFootprint } from '../bridge-footprint';
@@ -189,25 +191,29 @@ describe('stržení mostu', () => {
     return state;
   }
 
-  it('Strhnout stojí WOODEN_BRIDGE.teardownManDaysPerM na metr, klády nevrací, most zůstane gone torn', () => {
+  it('Zapálit most přesekne za práci útoku, klády nevrací, most zůstane gone cut; Rozebrat ne', () => {
     const state = built();
     const bridge = standingBridges(state)[0]!;
     const ref = { structure: 'bridge' as const, id: bridge.id };
-    expect(demolitionCost(state, ref, state.lastDay)).toEqual({
-      laborManDays: WOODEN_BRIDGE.teardownManDaysPerM * bridgeLengthM(bridge.ends),
-      logs: 0,
+    expect(burnCost(state, ref, state.lastDay)).toEqual({
+      fire: false,
+      laborManDays: WOODEN_BRIDGE.cutManHours / DEMOLITION.hoursPerManDay,
     });
-    const result = demolishStructure(state, state.lastDay, ref);
+    expect(demolishStructure(state, state.lastDay, ref)).toEqual({
+      ok: false,
+      reason: NOTHING_TO_DISMANTLE,
+    });
+    const result = burnStructure(state, state.lastDay, ref);
     if (!result.ok) throw new Error(result.reason);
     const job = result.state.constructions.at(-1)!;
-    expect(job).toMatchObject({ kind: 'demolition', demolition: ref });
+    expect(job).toMatchObject({ kind: 'demolition', demolition: { ...ref, destroy: true } });
     // do dokončení stojí most dál
     expect(standingBridges(result.state)).toHaveLength(1);
     const logs = result.state.woodLogs ?? 0;
     job.done = job.cost;
     finishConstructions(result.state, state.lastDay + 3, landscape);
     expect(standingBridges(result.state)).toEqual([]);
-    expect(villageBridges(result.state)[0]).toMatchObject({ id: bridge.id, gone: 'torn' });
+    expect(villageBridges(result.state)[0]).toMatchObject({ id: bridge.id, gone: 'cut' });
     expect(villageBridges(result.state)[0]!.goneDay).toBe(state.lastDay + 3);
     expect(result.state.woodLogs ?? 0).toBe(logs);
   });
@@ -216,9 +222,9 @@ describe('stržení mostu', () => {
     const state = built();
     const ref = { structure: 'bridge' as const, id: standingBridges(state)[0]!.id };
     expect(abandonStructure(state, state.lastDay, ref)).toMatchObject({ ok: false });
-    const result = demolishStructure(state, state.lastDay, ref);
+    const result = burnStructure(state, state.lastDay, ref);
     if (!result.ok) throw new Error(result.reason);
-    expect(demolishStructure(result.state, state.lastDay, ref)).toMatchObject({ ok: false });
+    expect(burnStructure(result.state, state.lastDay, ref)).toMatchObject({ ok: false });
   });
 });
 

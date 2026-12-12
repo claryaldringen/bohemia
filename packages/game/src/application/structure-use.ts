@@ -1,6 +1,7 @@
 import type { Landscape } from '../domain/landscape';
 import {
   abandonStructure as abandonStructureRule,
+  burnStructure as burnStructureRule,
   demolishStructure as demolishStructureRule,
   restoreStructure as restoreStructureRule,
   type BuildResult,
@@ -62,6 +63,17 @@ export function demolishVillageStructure(
   input: StructureUseInput,
 ): Promise<VillageResult> {
   return useStructure(demolishStructureRule, deps, input);
+}
+
+/**
+ * Hráč stavbu zapálí (demolition.md – Rozebrat a Zapálit): hořlavá shoří (obydlí následující den
+ * jako požár, ohrada hned), nehořlavou vesničané zničí ze společné práce bez materiálu.
+ */
+export function burnVillageStructure(
+  deps: { villages: VillageRepository },
+  input: StructureUseInput,
+): Promise<VillageResult> {
+  return useStructure(burnStructureRule, deps, input);
 }
 
 /** Hráč opuštěnou stavbu vrátí – zase se používá (bouranou nejdřív zruší bouráním). */

@@ -2073,6 +2073,20 @@ a jediná věta jsou v `lib/premium-view.ts` (`PREMIUM_TEXTS`, `PREMIUM_ASSET_TE
 
 ## Opustit, zbourat a vrátit stavbu (Ú10 bourání, `hud/StructureUseButtons.tsx`)
 
+**Rozebrat a Zapálit** (demolition.md – Rozebrat a Zapálit, Martin 12. 12. 2026; plán
+2026-12-12-dismantle-burn – Úloha 3): Zbourat se jmenuje **Rozebrat** a je jen u staveb
+`DISMANTLED` (pohled `demolition` jinde null, tlačítko chybí). Nové **Zapálit** – use-case
+`burnVillageStructure`, právo `burnStructure` → `'build'`, `burnStructureForPlayer`, server action
+`burnStructure`, `villageCommands` akce `burn`. Pohled `StructureUseView.burn` (`burnCost` –
+`{ fire: true }` / `{ fire: false, laborManDays }`, dvorec a kamenný most null), `burnBlock`
+(`burnBlock`), `demolishing.destroy` (průběh „Ničení“, jinak „Rozebírání“). Ikona
+`assault-fire.png` (plameny u kůlů – pochodeň v ikonách není), `data-testid` `structure-burn`,
+popisky „Zapálit – shoří, oheň může přeskočit na domy“ / „Zapálit – zničit za 5 čd, nic se
+nevrátí“. Hřbitov a most mají jen Zapálit (`block` = `burnBlock`). Kronika „Stavba rozebrána – N
+klád na hromadu.“, „Vesničané zapálili ohradu.“, zničené podle stavby (`STRUCTURE_DESTROYED_TEXTS` –
+„Vesničané přesekali pilíře dřevěného mostu.“, „… podťali modlu.“…), požár s `own` „Vesničané
+zapálili dům. …“. Níž popsané Zbourat = Rozebrat.
+
 - **Use-casy** `abandonVillageStructure`, `demolishVillageStructure`, `restoreVillageStructure`
   (`application/structure-use.ts`, vstup `{ villageId, landscape, today, structure, id }`,
   `updateLivingVillage` – ves se nejdřív dopočítá). Jména s `Village`, protože doménová pravidla

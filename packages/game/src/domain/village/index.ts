@@ -593,6 +593,8 @@ export * from './steward/founding';
 export * from './steward/steward-son';
 export * from './buildings/structure-use';
 export * from './buildings/demolition';
+export * from './buildings/burn';
+export { CHURCH_ROOFLESS, burnChurch, burnChurchBlock } from './disasters/church-fire';
 export { beesFlying } from './wares/wares';
 export {
   isVineyardPlanted,

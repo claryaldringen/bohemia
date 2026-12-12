@@ -12,7 +12,7 @@ import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 import { applyBuildIntent } from '../../buildings/build-intent';
 import { cancelConstruction } from '../../buildings/cancel-construction';
 import { CHURCH_NO_QUARRY, masonryJobOf, masonryMaterials } from '../../buildings/church-build';
-import { demolishStructure, demolitionBlock } from '../../buildings/demolition';
+import { burnBlock, burnStructure } from '../../buildings/burn';
 import { STONE_BRIDGE_STAYS } from '../../buildings/structure-use';
 import { foundVillage } from '../../core/actions';
 import { NOT_YET_KNOWN } from '../../core/discoveries';
@@ -193,8 +193,8 @@ describe('stavba v simulaci', () => {
     expect(helpers.length).toBeGreaterThan(0);
     // kamenný most strhnout nejde (bridges.md – Kdo smí most zničit)
     const ref = { structure: 'bridge' as const, id: bridge.id };
-    expect(demolitionBlock(s, ref)).toBe(STONE_BRIDGE_STAYS);
-    expect(demolishStructure(s, s.lastDay, ref)).toEqual({ ok: false, reason: STONE_BRIDGE_STAYS });
+    expect(burnBlock(s, ref)).toBe(STONE_BRIDGE_STAYS);
+    expect(burnStructure(s, s.lastDay, ref)).toEqual({ ok: false, reason: STONE_BRIDGE_STAYS });
   });
 
   it('vcelku = po kouscích přes 1. 11. a 1. 4.', () => {

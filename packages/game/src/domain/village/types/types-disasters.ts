@@ -188,6 +188,11 @@ export interface DisasterState {
     day: number;
     dwellingIds: number[];
     left?: { dwellingId: number; food: HouseStock }[];
+    /**
+     * Z nich obydlí zapálená vlastními lidmi na pokyn hráče (Zapálit – demolition.md, Rozebrat
+     * a Zapálit; `burn.ts`); chybí = žádné.
+     */
+    own?: number[];
   };
   /** Ochrana dílů před počasím, jednou za rok 1. 4. (jen ves se `weatherSeed`). */
   protection?: PartProtections;

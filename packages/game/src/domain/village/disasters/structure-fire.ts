@@ -161,7 +161,7 @@ export function mergeStructureDestroyed(events: readonly ChronicleEvent[]): Chro
 }
 
 /** Obrys hotových čtverců ohrady (15 × 15 m, natočené mřížkou ohrady) pro přeskok ohně. */
-function penOutline(
+export function penOutline(
   pen: Parameters<typeof builtPenSquares>[0] & { grid?: { rotation: number } },
 ): Point[][] {
   const rotation = pen.grid?.rotation ?? 0;

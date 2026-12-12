@@ -6,6 +6,7 @@ import {
   type ChurchType,
   type Position,
 } from '../domain/village';
+import { burnChurch } from '../domain/village/disasters/church-fire';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -81,5 +82,23 @@ export function roofChurchForVillage(
         kind: 'church-roof',
         churchId: input.churchId,
       }),
+  );
+}
+
+/**
+ * Hráč zapálí střechu kostela (demolition.md – Rozebrat a Zapálit; plán 2026-12-12-dismantle-burn –
+ * Úloha 4): ves se nejdřív dopočítá do dneška, střecha shoří hned (`burnChurch`), domy, na které
+ * oheň přeskočí, hoří následující den. Vstup jako Postavit střechu.
+ */
+export function burnChurchForVillage(
+  deps: { villages: VillageRepository },
+  input: RoofChurchInput,
+): Promise<VillageResult> {
+  return updateLivingVillage(
+    deps.villages,
+    input.villageId,
+    input.today,
+    input.landscape,
+    (state) => burnChurch(state, state.lastDay, input.churchId),
   );
 }

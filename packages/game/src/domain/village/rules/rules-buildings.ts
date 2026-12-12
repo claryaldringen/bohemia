@@ -193,6 +193,12 @@ export const DEMOLITION = {
   laborShare: 0.25,
   logShare: 0.5,
   rampartLaborShare: 0.25,
+  /**
+   * Zapálit stavbu, která nehoří (demolition.md – Rozebrat a Zapálit; plán 2026-12-12-dismantle-burn,
+   * Rozhodnutí plánu 5 – návrh Clauda): práce útoku v člověkohodinách (`WOODEN_BRIDGE.cutManHours`,
+   * `FORTIFICATIONS.assault.manHours.cutFence`) na člověkodny – 10 h jako v `cutManHours`.
+   */
+  hoursPerManDay: 10,
 } as const;
 
 // abandonment.md – Chátrání (Martin 18. 10. 2026: „stavby, kam nikdo nechodí, budou postupně

@@ -1065,8 +1065,18 @@ export type ChronicleEvent = { day: number } & (
    * Rozhodnutí plánu 15), zapálení útočníkem; stržení obráncem je `structure-demolished`.
    */
   | { kind: 'bridge-lost'; bridgeId: number; bridge: BridgeKind; cause: BridgeLoss }
-  /** Stavba zbourána (demolition.md – Bourání): `logs` klád na hromadě u cesty. */
-  | { kind: 'structure-demolished'; structure: UsableStructure; id: number; logs: number }
+  /**
+   * Stavba rozebrána (demolition.md – Bourání): `logs` klád na hromadě u cesty. `how` – Zapálit
+   * (demolition.md – Rozebrat a Zapálit): `burned` shořela (ohrada), `destroyed` zničená
+   * nejrychlejším způsobem; chybí = rozebrána.
+   */
+  | {
+      kind: 'structure-demolished';
+      structure: UsableStructure;
+      id: number;
+      logs: number;
+      how?: 'burned' | 'destroyed';
+    }
   /**
    * Ukázalo se počasí roku kraje (disasters.md – Léto, Zima, „Kdy je vidět“): zlá zima, nebo
    * neobvyklé léto (mokré žně jsou 1. 6. deštivé léto, 15. 7. mokré žně).
@@ -1081,6 +1091,8 @@ export type ChronicleEvent = { day: number } & (
       startedDwellingId: number;
       /** Požár založil nepřítel – útok skupiny na stavbu (groups.md – 34); náhodný chybí. */
       arson?: true;
+      /** Požár založili vlastní lidé – Zapálit (demolition.md – Rozebrat a Zapálit); jinak chybí. */
+      own?: true;
       burnedDwellingIds: number[];
       /** Z nich zřícená (dům na nulu) – ostatní stojí ohořelé; chybí v kronice uložené dřív (všechna). */
       collapsedDwellingIds?: number[];
@@ -1112,7 +1124,14 @@ export type ChronicleEvent = { day: number } & (
    * Rozhodnutí plánu 9; `igniteChurch`): střecha shořela a zřítila se, s ní svíčky (kg vosku) a víno
    * (l) kostela; chybí = nic. Domy, na které oheň přeskočil, zapíše požár téhož dne (`fire`).
    */
-  | { kind: 'church-burned'; churchId: number; lostWaxKg?: number; lostWineL?: number }
+  | {
+      kind: 'church-burned';
+      churchId: number;
+      lostWaxKg?: number;
+      lostWineL?: number;
+      /** Zapálili vlastní lidé (Zapálit – demolition.md, Rozebrat a Zapálit); nepřítel chybí. */
+      own?: true;
+    }
   /**
    * Nepřítel zničil stavbu vsi (plán 2026-12-10-wooden-fire – Úloha 2; `destroyStructure`):
    * `structure` je druh hradby úseku (`WallKind`), `gate`, `pen`, `idol` nebo `shrine`; `id` je

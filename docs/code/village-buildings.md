@@ -410,6 +410,29 @@ správce Ú6), `demolitionOf` (v `disused.ts`, kvůli cyklům), `demolitionNeed`
   kde by při dokončení ještě někdo bydlel (nemělo by nastat), se znovu vystěhuje, a nejde-li to,
   zůstane stát. Web zatím jen jméno „Bourání“ a text kroniky, panely a scéna dál Ú10 a Ú11.
 
+## Rozebrat a Zapálit
+
+[demolition.md](../design/demolition.md) – Rozebrat a Zapálit (Martin 12. 12. 2026); plán
+`docs/superpowers/plans/2026-12-12-dismantle-burn.md`. Rozebrat = dnešní bourání (`demolishStructure`),
+jen u `DISMANTLED` (obydlí i dílna, ohrada, modla, svatyně); ostatní `demolitionBlock` odmítne
+`NOTHING_TO_DISMANTLE`, rozdělané bourání starších vsí doběhne. Modul `burn.ts`:
+
+- `burnMode(state, target)` – `fire` (obydlí, ohrada), `destroy` (ostatní), null (dvorec, kamenný
+  most); `burnCost` (`{ fire: true }` nebo `{ fire: false, laborManDays }`), `burnBlock` (dvorec,
+  kamenný most, už se bourá, hřbitov `cemeteryMayGo`, rozestavěná ohrada, humno a molo, běžící
+  výsadba sadu a vinice, obydlí zapálené na zítřek `ALREADY_BURNING`), `burnStructure` (hráč; vstup
+  nemění; správce ho nevolá).
+- **Obydlí** – `igniteDwelling(next, day + 1, id, undefined, true)`: požár následující den jako
+  dům zapálený nepřítelem (`fireDay`, kronika `fire` s `own`), bez podmínky místa pro obyvatele.
+- **Ohrada** – shoří hned (`releaseAnimals`, `removePen`), oheň z obrysu (`penOutline`) přeskočí na
+  domy (`spreadFrom` na den `day + 1`, `igniteDwelling` s `own`); kronika `structure-demolished`
+  s `how: 'burned'`.
+- **Nehořlavá** – `startDemolition(next, day, ref, true)`: stavba `demolition` s
+  `DemolitionTarget.destroy`; `demolitionCost(…, destroy)` – most `WOODEN_BRIDGE.cutManHours`,
+  modla a svatyně `FORTIFICATIONS.assault.manHours.cutFence` (÷ `DEMOLITION.hoursPerManDay`),
+  ostatní `laborShare` × cena; klády 0. `finishDemolition`: most `gone: 'cut'`, modla a svatyně
+  `fallSacred` (zbytek), ostatní jako bourání; kronika `structure-demolished` s `how: 'destroyed'`.
+
 ## Humno, obilná jáma a sad – opuštění, bourání a chátrání
 
 [demolition.md](../design/demolition.md) – Rozhodnutí (Martin 8. 11. 2026). `ThreshingFloor`,

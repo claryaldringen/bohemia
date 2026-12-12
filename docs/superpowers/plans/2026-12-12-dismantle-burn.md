@@ -125,16 +125,23 @@ destroy)`; `demolitionCost` s `destroy`; `finishDemolition` – konec `destroy`)
 - Docs: `docs/code/village-buildings.md` – nový oddíl „Rozebrat a Zapálit“; `village-disasters.md`
   – Požár (`arson.own`)
 
-- [ ] **Step 1: Testy** – obydlí: `burnStructure` → zítřejší `arson` s `own`, vstupní stav beze
+- [x] **Step 1: Testy** – obydlí: `burnStructure` → zítřejší `arson` s `own`, vstupní stav beze
       změny, druhý pokyn „Obydlí už hoří.“, `fireDay` zítřka obydlí spálí a kronika má `own`, ne
       `arson`; ohrada hned zmizí, zvířata bez ohrady, kronika `how: 'burned'`, klády 0; most → stavba
       `demolition` s `destroy`, cena 5 čd, po dokončení `gone: 'cut'`, klády 0; modla → 0,2 čd, po
       dokončení zbytek (`sacredRuins`), klády 0; obilná jáma → cena jako dnešní bourání, klády 0;
       dvorec a kamenný most odmítnuty; `demolishStructure` u jámy, mostu, sadu odmítnut
       `NOTHING_TO_DISMANTLE`, u obydlí a modly projde.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace podle Rozhodnutí plánu 1–6 → **Step 4:** PASS.
-- [ ] **Step 5:** `npm run test:slow -w @bohemia/game` (zlaté otisky beze změny), docs, commit
+- [x] **Step 2:** FAIL → **Step 3:** implementace podle Rozhodnutí plánu 1–6 → **Step 4:** PASS.
+- [x] **Step 5:** `npm run test:slow -w @bohemia/game` (zlaté otisky beze změny), docs, commit
       `feat(game): Zapálit stavbu vsi a Rozebrat jen s materiálem`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Bez odchylek od Rozhodnutí plánu. Navíc
+`demolitionBlock` u mostu a hřbitova vrací `NOTHING_TO_DISMANTLE` (dřív kamenný most
+`STONE_BRIDGE_STAYS`, hřbitov `CEMETERY_IN_USE` – ty teď dává `burnBlock`); testy staveb bez
+Rozebrat (`farm-structures-disuse`, `build-pier`, `bridge-build`, `stone-bridge`, `desecration`)
+přešly na `burnStructure`. Kronika zničeného obydlí a ohrady prací („Vesničané zničili …“) je jen
+pojistka typu – obydlí a ohrada vždy hoří.
 
 ### Úloha 3: Use-case, právo a rozhraní – Rozebrat a Zapálit u staveb vsi
 
@@ -152,13 +159,17 @@ destroy)`; `demolitionCost` s `destroy`; `finishDemolition` – konec `destroy`)
   kronika), `application/__tests__/` (use-case), e2e `village.spec.ts -g "zboří obydlí"`
 - Docs: `docs/code/web-ui.md` (panel stavby), `docs/code/village-buildings.md`
 
-- [ ] **Step 1: Testy** – tlačítka: obydlí Rozebrat + Zapálit, jáma jen Zapálit, dvorec nic,
+- [x] **Step 1: Testy** – tlačítka: obydlí Rozebrat + Zapálit, jáma jen Zapálit, dvorec nic,
       důvod u kurzoru; popisky „Rozebrat – 7,5 čd, 2 klády zpět na hromadu“, „Zapálit – stavba shoří,
       oheň může přeskočit na domy“, „Zapálit – zničit za 5 čd, nic se nevrátí“; pohled: `dismantle`,
       `burn`, `burnBlock`; kronika: texty Rozhodnutí plánu 9.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS + e2e `village.spec.ts -g
+- [x] **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS + e2e `village.spec.ts -g
 "zboří obydlí"` (testid `structure-demolish` zůstává, nový `structure-burn`).
-- [ ] **Step 5:** docs, commit `feat(web): Rozebrat a Zapálit v panelu stavby`.
+- [x] **Step 5:** docs, commit `feat(web): Rozebrat a Zapálit v panelu stavby`.
+
+**Hotovo – odchylky:** (12. 12. 2026) `StructureUseView.demolition` je null i u staveb bez
+Rozebrat (žádné zvláštní pole `dismantle`); u hřbitova a mostu je `block` důvod Zapálit. Opraveny
+dva testy use-casu, které padaly už před úlohou (Opustit obydlí – zrušené commitem 006a516b7).
 
 ### Úloha 4: Kostel – Zapálit střechu
 
@@ -167,10 +178,18 @@ zapálením; kronika `church-burned.own`), `application/` (use-case pod právem 
 `apps/web/components/game/hud/selection/church.tsx` (tlačítko Zapálit, `assault-fire.png`),
 kronika „Vesničané zapálili kostel.“; testy `church-fire.test.ts`, `ChurchPanel.behavior.test.tsx`.
 
-- [ ] **Step 1:** Testy – střecha shoří následující den, oheň přeskočí na domy, svíčky a víno
+- [x] **Step 1:** Testy – střecha shoří následující den, oheň přeskočí na domy, svíčky a víno
       shoří; kostel bez střechy podruhé „Kostel už nemá střechu.“; kronika bez „Nepřítel“.
-- [ ] **Step 2–4:** FAIL → implementace → PASS.
-- [ ] **Step 5:** docs (`village-masonry.md`, `web-ui.md`), commit `feat: Zapálit střechu kostela`.
+- [x] **Step 2–4:** FAIL → implementace → PASS.
+- [x] **Step 5:** docs (`village-masonry.md`, `web-ui.md`), commit `feat: Zapálit střechu kostela`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Střecha shoří hned (den akce), jen domy, na které oheň
+přeskočí, hoří následující den (`igniteChurch(…, own)`). Důvod Postavit střechu u stavěné střechy
+není potřeba – kostel se stavěnou střechou střechu nemá (`CHURCH_ROOFLESS`). Kronika ani
+`village-masonry.md` – popis je v `village-disasters.md` (Požár kostela). **Úlohy 2–4 jsou ve dvou
+commitech po vrstvách** (`feat(game)` – doména a use-casy, `feat(web)` – rozhraní): soubory jako
+`village-commands.ts`, `rights.ts` a typy kroniky mění všechny tři úlohy a rozdělit je po úlohách
+by šlo jen interaktivním `git add -p` (návrh Clauda).
 
 ### Úloha 5: Opevnění – Rozebrat a Zapálit (prolomit) úsek a bránu
 

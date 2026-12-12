@@ -230,13 +230,15 @@ function arsonToday(state: VillageState, day: number): number[] {
  * neumírají. Došky muži zapálí hned. `left` – dům napřed vyplenili (groups.md – řádky 59 a 64; Martin
  * 9. 12. 2026: „Co nepoberou, nechají v domě.“): shoří s tím, co v něm zůstalo (kg, víno l), ne
  * s podílem podle obyvatel (odnesené ves ztratila plením – `house-plunder`); soused, na kterého
- * oheň přeskočí, shoří se svými. Idempotentní pro týž den a obydlí.
+ * oheň přeskočí, shoří se svými. Idempotentní pro týž den a obydlí. `own` – zapálili vlastní lidé
+ * na pokyn hráče (Zapálit – `burn.ts`; `arson.own`), kronika pak neříká „Nepřítel“.
  */
 export function igniteDwelling(
   state: VillageState,
   day: number,
   dwellingId: number,
   left?: HouseStock,
+  own = false,
 ): ChronicleEvent[] {
   const disasters = (state.disasters ??= {});
   const arson =
@@ -244,6 +246,7 @@ export function igniteDwelling(
   if (left && !arson.left?.some((x) => x.dwellingId === dwellingId)) {
     (arson.left ??= []).push({ dwellingId, food: { ...left } });
   }
+  if (own && !arson.own?.includes(dwellingId)) (arson.own ??= []).push(dwellingId);
   if (arson.dwellingIds.includes(dwellingId)) return [];
   arson.dwellingIds.push(dwellingId);
   return [];
@@ -324,7 +327,11 @@ export function fireDay(
     const from = spreadFire(state.dwellings, id, state.seed, day, greenery, used);
     for (const b of from) if (!burning.includes(b)) burning.push(b);
   }
-  return [burnDown(state, day, startId, burning, used, lit.length > 0, leftToday(state, day))];
+  // zapálili vlastní lidé (Zapálit), nebo nepřítel – kronika podle toho, kdo zapálil
+  const own = new Set(state.disasters?.arson?.day === day ? (state.disasters.arson.own ?? []) : []);
+  const enemy = lit.some((id) => !own.has(id));
+  const ownOnly = lit.length > 0 && !enemy;
+  return [burnDown(state, day, startId, burning, used, enemy, leftToday(state, day), ownOnly)];
 }
 
 /**
@@ -345,6 +352,7 @@ function burnDown(
   efficiency: number,
   arson = false,
   left: ReadonlyMap<number, HouseStock> = new Map(),
+  own = false,
 ): ChronicleEvent {
   const damage = 1 - FIRE.firefighting.damageShare * efficiency;
   const total = state.dwellings.length;
@@ -389,6 +397,7 @@ function burnDown(
     kind: 'fire',
     startedDwellingId: startId,
     ...(arson ? { arson: true as const } : {}),
+    ...(own ? { own: true as const } : {}),
     burnedDwellingIds: [...burningIds],
     collapsedDwellingIds: destroyed.map((d) => d.id),
     lostGrainKg: Math.round(lostGrain),

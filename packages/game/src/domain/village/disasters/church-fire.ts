@@ -14,6 +14,8 @@ import { churchStock, type ChurchStock } from '../core/church-stores';
 import type { Point } from '../placement/polygon';
 import type { ChronicleEvent, VillageState } from '../types';
 import { igniteDwelling, spreadFrom } from './fire';
+import { cloneState } from '../core/clone';
+import type { BuildResult } from '../buildings/build-intent';
 
 /** Kostel `churchId` vyplenila výprava `journeyId`: odnesla svíčky `waxKg` a víno `wineL`. */
 export interface ChurchPlunder {
@@ -61,13 +63,15 @@ export function applyChurchPlunder(
  * napřed vyplenili – jen to, co v něm zůstalo) ubudou ze zásob vsi a oheň přeskočí na domy
  * (`spreadFrom` – zasažené domy hoří týž den jako zapálené nepřítelem). Kostel, který nestojí
  * nebo už vyhořel, nehoří – idempotentní pro týž den a kostel. Vrací zápis do kroniky „Nepřítel
- * zapálil kostel.“. Mutuje stav.
+ * zapálil kostel.“. Mutuje stav. `own` – zapálili vlastní lidé (Zapálit – `burnChurch`): domy, na
+ * které oheň přeskočí, hoří následující den (`igniteDwelling` s `own`), kronika s `own`.
  */
 export function igniteChurch(
   state: VillageState,
   day: number,
   churchId: number,
   left?: ChurchStock,
+  own = false,
 ): ChronicleEvent[] {
   const church = state.churches?.find((c) => c.id === churchId);
   if (church === undefined || !churchRoofed(church)) return [];
@@ -80,14 +84,43 @@ export function igniteChurch(
     part.map((p): Point => [p.x, p.z]),
   );
   const seed = deriveSeed(state.seed, `church-fire:${churchId}`);
-  for (const id of spreadFrom(state, day, outline, seed)) igniteDwelling(state, day, id);
+  const fireDay = own ? day + 1 : day;
+  for (const id of spreadFrom(state, fireDay, outline, seed)) {
+    igniteDwelling(state, fireDay, id, undefined, own);
+  }
   return [
     {
       day,
       kind: 'church-burned',
       churchId,
+      ...(own ? { own: true as const } : {}),
       ...(lost.waxKg > EPS ? { lostWaxKg: lost.waxKg } : {}),
       ...(lost.wineL > EPS ? { lostWineL: lost.wineL } : {}),
     },
   ];
+}
+
+export const CHURCH_MISSING = 'Takový kostel ve vsi není.';
+export const CHURCH_ROOFLESS = 'Kostel už nemá střechu.';
+
+/** Důvod, proč kostel `churchId` nejde zapálit (česky pro hráče); null = jde. */
+export function burnChurchBlock(state: VillageState, churchId: number): string | null {
+  const church = state.churches?.find((c) => c.id === churchId);
+  if (church === undefined) return CHURCH_MISSING;
+  return churchRoofed(church) ? null : CHURCH_ROOFLESS;
+}
+
+/**
+ * Hráč zapálí střechu kostela (demolition.md – Rozebrat a Zapálit; Martin 12. 12. 2026: „u budov
+ * které zapálit jdou budovu zapálí (ale může z toho vzniknout požár celé vsi)“; plán
+ * 2026-12-12-dismantle-burn – Úloha 4): jeden vesničan ji zapálí hned – střecha se zřítí, svíčky
+ * a víno kostela shoří a oheň přeskočí na domy jako při útoku (`igniteChurch` s `own`; domy hoří
+ * následující den). Zdi stojí, novou střechu hráč postaví jako po útoku. Vstupní stav nemění.
+ */
+export function burnChurch(state: VillageState, day: number, churchId: number): BuildResult {
+  const reason = burnChurchBlock(state, churchId);
+  if (reason) return { ok: false, reason };
+  const next = cloneState(state);
+  next.chronicle.push(...igniteChurch(next, day, churchId, undefined, true));
+  return { ok: true, state: next };
 }

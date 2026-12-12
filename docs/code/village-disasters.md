@@ -365,6 +365,9 @@ day, dwellingId, left)`: zapíše `disasters.arson` (`{ day, dwellingIds, left? 
   i ves bez počasí; další zapálená obydlí téhož dne šíří oheň také (`spreadFire` od každého).
   Dopad, hašení a lidé jako u náhodného požáru; zápis kroniky `fire` má `arson: true`. Záznam
   staršího dne `fireDay` smaže.
+- **Zapálit vlastními lidmi** (demolition.md – Rozebrat a Zapálit; `buildings/burn.ts`) –
+  `igniteDwelling(…, own = true)` přidá obydlí i do `arson.own`; požár jde stejně, jen kronika
+  `fire` má `own: true` místo `arson`, jsou-li všechna zapálená obydlí dne vlastní.
 
 ### Požár kostela (groups.md – Rozhodnutí Martina 34 a 55–56)
 
@@ -392,6 +395,14 @@ churchId, left)`: střecha se zřítí vždy (`Church.roofBurnedDay` = den; haš
   (střecha, svíčky a víno kostela, se zbytkem `left`, idempotence, kostel nestojí či vyhořel),
   pásma přeskoku, dům hoří týž den, kostel bez střechy neslouží (pokrytí, svíčky, přijímání,
   pohřeb, kněz), vosk z kořisti doma (`RaidLoot.waxKg` → `addGood('wax')` v `applyCampaignReturn`).
+
+- **Zapálit hráčem** (demolition.md – Rozebrat a Zapálit; plán 2026-12-12-dismantle-burn – Úloha
+  4): `burnChurch(state, day, churchId)` (důvod `burnChurchBlock` – kostel není `CHURCH_MISSING`,
+  bez střechy `CHURCH_ROOFLESS`) volá `igniteChurch(…, own = true)`: střecha shoří hned (den `day`),
+  domy, na které oheň přeskočí, hoří následující den (`igniteDwelling` s `own`), kronika
+  `church-burned` s `own` („Vesničané zapálili kostel.“). Use-case `burnChurchForVillage`
+  (`application/place-church.ts`), právo `burnChurch` → `build`, tlačítko `church-burn` v panelu
+  kostela (`BurnChurchButton`, ikona `assault-fire.png`; pohled `VillageChurch.burn`).
 
 ### Stavba zničená útokem (groups.md – Útok na dřevěné stavby)
 

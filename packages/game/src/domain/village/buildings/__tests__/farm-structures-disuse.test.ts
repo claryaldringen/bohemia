@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { abandonmentCheck, abandonmentDay } from '../abandonment';
-import { demolishStructure, demolitionCost, demolitionOf, finishDemolition } from '../demolition';
+import { demolitionCost, demolitionOf, finishDemolition } from '../demolition';
+import { burnStructure } from '../burn';
 import { settleGrainPits } from '../../fields/grain-pits';
 import { orchardExpectedYieldKg } from '../orchard';
 import { advanceVillage } from '../../core/simulate';
@@ -131,7 +132,7 @@ describe('Humno', () => {
     const s = farm();
     const ref = { structure: 'threshing-floor', id: 60 } as const;
     expect(demolitionCost(s, ref, Y1)).toEqual({ laborManDays: HUMNO.laborManDays / 4, logs: 0 });
-    const r = demolishStructure(s, Y1, ref);
+    const r = burnStructure(s, Y1, ref);
     if (!r.ok) throw new Error(r.reason);
     const c = demolitionOf(r.state, ref)!;
     expect(builtThreshingFloorCount(r.state)).toBe(1);
@@ -170,7 +171,7 @@ describe('Obilná jáma', () => {
     const s = village(Y1);
     s.grainPits = [pit(80)];
     const ref = { structure: 'grain-pit', id: 80 } as const;
-    const r = demolishStructure(s, Y1, ref);
+    const r = burnStructure(s, Y1, ref);
     if (!r.ok) throw new Error(r.reason);
     finishDemolition(r.state, Y1 + 1, demolitionOf(r.state, ref)!);
     expect(r.state.grainPits).toHaveLength(0);
@@ -216,7 +217,7 @@ describe('Sad', () => {
       laborManDays: ORCHARD.plantingPerHa * 1 * 0.25,
       logs: 0,
     });
-    const r = demolishStructure(s, Y1, ref);
+    const r = burnStructure(s, Y1, ref);
     if (!r.ok) throw new Error(r.reason);
     const event = finishDemolition(r.state, Y1 + 2, demolitionOf(r.state, ref)!);
     expect(event).toMatchObject({ kind: 'structure-demolished', structure: 'orchard', logs: 0 });
