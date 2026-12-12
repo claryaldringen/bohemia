@@ -1,6 +1,7 @@
 import type { Point } from '../placement/polygon';
 import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import type { GridGeometry } from '../placement/square-grid';
+import type { FortPieceRange } from './band';
 import { fortOutlineOf } from './convert';
 import { selfCrossing } from './curve';
 import { gatePartView } from './gate-parts';
@@ -291,5 +292,30 @@ export function sectionIsGap(
   return pieces.every((piece) => {
     const seg = fort.segments.find((s) => s.index === piece.index);
     return !seg || !pieceStands(seg, piece.part);
+  });
+}
+
+/**
+ * Kusy úseku s dílem brány `gateSegment`, ve kterých nic nestojí (zbořené či nedostavěné – stavba
+ * je postaví znovu), jako kusy obvodu `outline` (`FortPieceRange`, poloha na obvodu): tam se
+ * kontroluje vyhrazený pás cílové hradby (`checkFortificationPlacement` – `reserve`; Martin
+ * 12. 12. 2026). Stejné kusy jako mezery stavby úseku (`startSectionUpgrade`) – úsek vedený jinudy
+ * ukazuje důvod u kurzoru dřív, než ho server odmítne.
+ */
+export function sectionGapRanges(
+  fort: Fortification,
+  outline: FortOutline,
+  gateSegment: number,
+): FortPieceRange[] {
+  const shapes = fortSegments(outline);
+  const lengths = shapes.map((s) => s.lengthM);
+  return sectionPieces(lengths, fort.gates, gateSegment).flatMap((piece) => {
+    const seg = fort.segments.find((s) => s.index === piece.index);
+    if (!seg || pieceStands(seg, piece.part)) return [];
+    const start = shapes[piece.index]?.startM ?? 0;
+    const end = start + (lengths[piece.index] ?? 0);
+    return piece.part === 'after'
+      ? [{ index: piece.index, fromM: end - piece.lengthM, toM: end }]
+      : [{ index: piece.index, fromM: start, toM: start + piece.lengthM }];
   });
 }

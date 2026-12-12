@@ -142,9 +142,11 @@ Dřívější obvod po čtvercích zůstal jen pro převod (`squares-outline.ts`
   `true` – celý obvod, pohled na ves bez dílů staveb). Šířka po dílech: stojící díl podle svých
   vrstev (`segmentBand`, nejméně pás druhu opevnění), díl s rozdělaným vylepšením pás cílové hradby
   (na valu `wallOnRampartBandM`), mezera stavěná znovu pás cílové hradby bez valu; s `reserve`
-  nejméně vyhrazený pás dílu (i kusů dílu s branou) dovnitř i ven přes křivku. Bez `reserve` jen
-  stojící pás – paseka v lese (`clearedForestOf`). `checkFootprintFree` (`placement-land.ts`) ho
-  bere u každé stavby s půdorysem (`PlacementVillage.fortifications`, důvod
+  nejméně vyhrazený pás dílu (i kusů dílu s branou) dovnitř i ven přes křivku – mezera (i kus
+  dílu s branou) stavěná znovu vyhrazený pás cílové hradby (`reservedBand(runTarget(run))` – hradba
+  bez valu i v mezeře valu, jak ji postaví `completeUpgrade`), zbořený díl bez stavby nic. Bez
+  `reserve` jen stojící pás – paseka v lese (`clearedForestOf`). `checkFootprintFree`
+  (`placement-land.ts`) ho bere u každé stavby s půdorysem (`PlacementVillage.fortifications`, důvod
   `OVERLAPS_FORTIFICATION` „Stojí tu opevnění.“) – obydlí a pozemky (`checkDwellingPlacement`,
   `checkPlotPlacement`), dílny, milíř a zemnice uhlíře, ohrady (`checkPenPlacement`), modla
   a svatyně, kostel, molo, most, lom a místo klešťové brány (bez vlastního opevnění). Pole, sady,
@@ -156,12 +158,16 @@ Dřívější obvod po čtvercích zůstal jen pro převod (`squares-outline.ts`
   (komorová 8 m, nejméně `rampartOutside.minInM`) a ven `rampartOutside.outM` (7 m); val na křivce
   dovnitř nejširší `wallOnRampartBandM` (komorová 15 m, nejméně `bandM.rampart`), ven 0. Díl ho
   čte podle `segmentKind` a `rampartOutside` (`segmentReserve`). Platí v `fortificationBand`,
-  v `checkFortificationPlacement` nového opevnění (parametr `reserve`, výchozí bez `only`) a v
-  odstupu návrhu. Neplatí pro stěny a pěšiny (`segmentBlockKind`, `fortification-paths`), scénu,
-  paseku ani kontrolu vylepšení, doplnění valu, znovupostavení mezery a staršího
-  `startFortificationUpgrade` (plot → palisáda, `reserve` false) – stavby, které ve vyhrazeném
-  pásu stojí u starších vsí, zůstanou a vylepšení u nich selže jako dřív. Převod stavu netřeba.
-  Testy `fortification/__tests__/reserved-band.test.ts`.
+  v `checkFortificationPlacement` nového opevnění (parametr `reserve`, výchozí bez `only` – celý
+  obvod), v odstupu návrhu a u mezer stavěných znovu i úseku vedeného jinudy (`reserve` jako kusy
+  obvodu `FortPieceRange { index, fromM, toM }` – vyhrazený pás jen v nich, jinde pás `only`;
+  dotyk s jiným opevněním kusy vyhrazeného pásu proti křivkám ostatních, `touchedOther`; návrh
+  Clauda podle Martinovy věty). Neplatí pro stěny a pěšiny (`segmentBlockKind`,
+  `fortification-paths`), scénu, paseku ani kontrolu vylepšení stojícího dílu, nástavby, doplnění
+  valu a staršího `startFortificationUpgrade` (plot → palisáda, `reserve` false) – stavby, které
+  ve vyhrazeném pásu stojí u starších vsí, zůstanou a vylepšení u nich selže jako dřív. Převod
+  stavu netřeba. Testy `fortification/__tests__/reserved-band.test.ts` a `reroute.test.ts`
+  („úsek jinudy a mezera – vyhrazený pás“).
 
 ## Druhy hradeb a vrstvy úseku (`life.ts`, `band.ts`, `stone.ts`)
 
@@ -758,9 +764,15 @@ points, target: WallKind }, walk?)`: jen když na opevnění nic neběží (`FOR
   cenu nové (ohyb cílového druhu a pás jen na dílech úseku, rok, ochoz jen vylepšením palisády,
   klády a kámen předem, stavba `upgrade` s `fortTarget`). Zrušená stavba nechá novou trasu jako
   mezeru (zbořený úsek – jde znovu jinudy i Vylepšit). Val s příkopem se k nové trase doplní
-  potom (doplnění valu). Ani když se u vsi bojuje (`FORT_UNDER_ATTACK` „U hradby se bojuje – teď
-  ji nejde přestavět.“): cizí vojsko dnes na mapě vsi (`raidHiding`, ve view `fortContested` –
-  tlačítko zašedlé), nebo podle use-casu nedoručená událost boje ve schránce
+  potom (doplnění valu). **Vyhrazený pás** (návrh Clauda podle Martinovy věty z 12. 12. 2026 –
+  úsek jinudy i mezera stavěná znovu jsou stavba opevnění): kusy mezer (`base.kind === 'gap'`,
+  okno `range`) jdou do `checkFortificationPlacement` jako `reserve` (`FortPieceRange`) – krajina,
+  voda, stavby, výchoz, posvátná místa a dotyk s jiným opevněním celým vyhrazeným pásem cílové
+  hradby (`reservedBand(target)` – 8 m dovnitř, 7 m ven) dovnitř i ven, překážky a díly polí jen
+  pás cílové hradby (`only`); totéž u znovupostavení mezery přes Vylepšit. Vylepšení stojících
+  dílů a nástavba měří dál jen pás cíle. Ani když se u vsi bojuje (`FORT_UNDER_ATTACK` „U hradby
+  se bojuje – teď ji nejde přestavět.“): cizí vojsko dnes na mapě vsi (`raidHiding`, ve view
+  `fortContested` – tlačítko zašedlé), nebo podle use-casu nedoručená událost boje ve schránce
   (`contestsFortification` – průlom s čísly dílů, `raid-day`, `raid-result`) či tažení proti vsi
   (`CampaignRepository.active` + `checkpoint`) – bitva i průlom nesou čísla dílů starého tvaru.
 - `rerouteProposal(fort, geo, section)` – návrh pro editor: okraj brány, body obvodu v úseku
@@ -779,7 +791,10 @@ points: [x, z][], target }` – body mezi konci, `parseRerouteFortificationSecti
   `fort-points` z `use-build-mode.ts`), jinak nový obvod. Editor bodů s pevnými konci
   (`FortPointsEditor`): body jsou otevřená trasa, konce v okrajích bran nejdou chytit ani ubrat,
   klik na čáru nového úseku přidá bod jen mezi konce (`insertPoint(…, open)`); náhled
-  `fortReroutePreview` – čára nového úseku, důvod u kurzoru, cena hradby podle délky úseku; val
+  `fortReroutePreview` – čára nového úseku, důvod u kurzoru (vyhrazený pás v kusech mezer
+  nového úseku – `sectionGapRanges(fort, outline, gateSegment)` v `reroute.ts`, stejné kusy jako
+  server, takže úsek těsně podél obydlí ukáže „Opevnění nevede přes obydlí.“), cena hradby podle
+  délky úseku; val
   mezeru nezastaví (`FORT_GAP_RAMPART` „Mezeru zastaví hradba – val se k ní doplní potom.“),
   roštová a komorová před svým rokem (`wallYearReason`). Kladivo / Enter pošle body mezi konci
   do `rerouteFortificationSection` s druhem z rozcestníku. Zbořená brána je konec úseku jako

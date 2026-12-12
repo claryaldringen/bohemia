@@ -17,7 +17,15 @@ import {
   FORT_UNDER_ATTACK,
   startSectionReroute,
 } from '../state/fortification-reroute';
+import {
+  checkFortificationPlacement,
+  FORT_OVER_BUILDING,
+} from '../../placement/placement-fortifications';
+import { freeShape } from '../../placement/placement-geometry';
+import { checkFootprintFree } from '../../placement/placement-land';
+import { placementVillageOf } from '../../placement/placement-village';
 import type { Point } from '../../placement/polygon';
+import { FORTIFICATIONS } from '../../rules/rules-fortifications';
 import type { Construction, Fortification, VillageState } from '../../types';
 import { block, makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
@@ -30,9 +38,11 @@ import {
   FORT_SECTION_STANDS,
   rerouteFortification,
   rerouteProposal,
+  sectionGapRanges,
   sectionIsGap,
   type FortReroute,
 } from '../reroute';
+import { startSectionUpgrade } from '../state/fortification-upgrade';
 import { FORT_GATE_HALF_M, fortSectionSpans } from '../section-spans';
 import { sectionOf } from '../sections';
 import { fortSegments, nearestOnPath } from '../segments';
@@ -380,5 +390,104 @@ describe('úsek jinudy – stavba', () => {
     expect(contestsFortification({ kind: 'fortification-breach' })).toBe(true);
     expect(contestsFortification({ kind: 'raid-day' })).toBe(true);
     expect(contestsFortification({ kind: 'threat-signal' })).toBe(false);
+  });
+});
+
+/** Bod `outM` vně křivky uprostřed úseku s branou `gateSegment` (od středu opevnění). */
+function outsideMiddle(fort: Fortification, gateSegment: number, outM: number): Point {
+  const outline = outlineOf(landscape, fort)!;
+  const span = fortSectionSpans(
+    shapesOf(fort).map((x) => x.lengthM),
+    fort.gates,
+  ).find((x) => x.gateSegment === gateSegment)!;
+  const c = outlineCenter(outline);
+  const [x, z] = outlinePointAt(outline, span.fromM + span.lengthM / 2);
+  const len = Math.sqrt((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z));
+  return [x + ((x - c.x) / len) * outM, z + ((z - c.z) / len) * outM];
+}
+
+/** Ves s dalším obydlím na bodu `p` – vně pásu palisády, ve vyhrazeném pásu (val vně 7 m). */
+function withDwellingAt(s: VillageState, p: Point): VillageState {
+  const next = structuredClone(s);
+  const first = next.dwellings[0]!;
+  next.dwellings.push({ ...first, id: 9001, position: { x: p[0], z: p[1], rotation: 0 } });
+  return next;
+}
+
+/** Čtverec 1 × 1 m kolem bodu `p`. */
+function squareAt(p: Point): Point[] {
+  return [
+    [p[0] - 0.5, p[1] - 0.5],
+    [p[0] + 0.5, p[1] - 0.5],
+    [p[0] + 0.5, p[1] + 0.5],
+    [p[0] - 0.5, p[1] + 0.5],
+  ];
+}
+
+// Martin 12. 12. 2026: „stavba opevnění ať je rovnou tak široká, aby se tam vešly všechna pozdější
+// vylepšení“ – úsek vedený jinudy i mezera stavěná znovu jsou stavba opevnění (návrh Clauda).
+describe('úsek jinudy a mezera – vyhrazený pás', () => {
+  const OUT_M = FORTIFICATIONS.rampartOutside.outM - 1;
+
+  it('úsek vedený těsně podél obydlí – důvod u kurzoru i na serveru, pás palisády by prošel', () => {
+    const s = demolishedMiddle();
+    const old = fortOf(s);
+    const points = routeOut(old, old.gates[1]!.segment, 10);
+    const { fort: next, gateSegment } = reroute(s, points);
+    const near = withDwellingAt(s, outsideMiddle(next, gateSegment, OUT_M));
+    // náhled úseku (`fortReroutePreview`): mezery nového úseku vyhrazeným pásem palisády
+    const outline = outlineOf(landscape, next)!;
+    const inner = sectionOf(next, gateSegment)!.segments.slice(1);
+    const only = new Map(inner.map((i) => [i, FORTIFICATIONS.bandM.palisade]));
+    const ranges = sectionGapRanges(next, outline, gateSegment);
+    // celé díly úseku a kusy obou dílů s branou do úseku
+    expect(ranges).toHaveLength(inner.length + 2);
+    for (const i of [...inner, gateSegment]) expect(ranges.some((r) => r.index === i)).toBe(true);
+    const village = { ...placementVillageOf(near, DAY + 2), fortifications: [] };
+    const check = (reserve: boolean | typeof ranges) =>
+      checkFortificationPlacement(
+        landscape,
+        village,
+        EMPTY,
+        next.points ?? [],
+        'palisade',
+        only,
+        undefined,
+        reserve,
+      );
+    expect(check(false).ok).toBe(true);
+    expect(check(ranges).reason).toBe(FORT_OVER_BUILDING);
+    // server: stavba úseku jinudy
+    const r = startSectionReroute(near, DAY + 2, landscape, EMPTY, {
+      fortificationId: old.id,
+      segment: old.gates[1]!.segment + 1,
+      points,
+      target: 'palisade',
+    });
+    expect(r).toEqual({ ok: false, reason: FORT_OVER_BUILDING });
+  });
+
+  it('mezera s obydlím ve vyhrazeném pásu – důvod; bez obydlí mezera při stavbě pás zabere', () => {
+    const s = demolishedMiddle();
+    const old = fortOf(s);
+    const gate = old.gates[1]!.segment;
+    const at = outsideMiddle(old, gate, OUT_M);
+    const input = { fortificationId: old.id, segment: gate + 1, target: 'palisade' as const };
+    const near = withDwellingAt(s, at);
+    expect(startSectionUpgrade(near, DAY + 2, landscape, EMPTY, input)).toEqual({
+      ok: false,
+      reason: FORT_OVER_BUILDING,
+    });
+    // zbořená mezera bez stavby místo neblokuje (hráč ji zbořil schválně)
+    const free = (state: VillageState): string | null =>
+      checkFootprintFree(landscape, placementVillageOf(state, DAY + 2), [freeShape(squareAt(at))])
+        .reason;
+    expect(free(s)).toBeNull();
+    // stavěná znovu zabírá vyhrazený pás, hotová stojí jako ostatní díly
+    const r = startSectionUpgrade(s, DAY + 2, landscape, EMPTY, input);
+    if (!r.ok) throw new Error(r.reason);
+    expect(free(r.state)).toBe('Stojí tu opevnění.');
+    finish(r.state, DAY + 30);
+    expect(free(r.state)).toBe('Stojí tu opevnění.');
   });
 });

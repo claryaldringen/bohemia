@@ -810,12 +810,19 @@ obrana](#hradby-a-obrana-8-11-2026).
     se nepostaví obydlí, pozemek, dílna, ohrada, humno, modla, svatyně, kostel, lom, milíř,
     zemnice uhlíře, molo ani most. Pole, sady a vinice smějí jako dosud – širší hradba či val
     vezme jejich díly, až se staví.
+  - **Úsek vedený jinudy a znovupostavení mezery** jsou stavba opevnění, takže podle Martinovy
+    věty taky zaberou vyhrazený pás (návrh Clauda): nová trasa od brány k bráně i mezera stavěná
+    znovu se kontrolují celým vyhrazeným pásem hradby, kterou hráč staví (hradba bez valu – 8 m
+    dovnitř, 7 m ven; v mezeře valu taky, mezera dostane hradbu bez valu), jen v kusech, které se
+    staví. Úsek vedený těsně podél obydlí tak ukáže u kurzoru „Opevnění nevede přes obydlí.“
+    Po dobu stavby kus zabírá vyhrazený pás jiným stavbám, hotový stojí jako ostatní úseky.
+    Zbořená mezera, na které nic neběží, místo neblokuje – hráč ji zbořil schválně.
   - **Neplatí pro chůzi a scénu:** chodci, vozy a stáda se řídí skutečně stojící hradbou, scéna
     kreslí jen ji; překážky (stromy, keře, kameny) se kácí jen v pásu, jak se staví, a paseka
     v lese má šířku stojícího úseku.
-  - **Vylepšení, doplnění valu a znovupostavení mezery** se kontrolují dál jen pásem cílové
-    hradby (návrh Clauda): stavby, které u starších vsí ve vyhrazeném pásu už stojí, zůstanou
-    a vylepšení u nich selže jako dřív. Zbořený úsek (mezera) nic nevyhrazuje.
+  - **Vylepšení stojícího úseku (ochoz, roštová, komorová), nástavba valu a doplnění valu vně**
+    se kontrolují dál jen pásem cílové hradby (návrh Clauda): stavby, které u starších vsí ve
+    vyhrazeném pásu už stojí, zůstanou a vylepšení u nich selže jako dřív.
 
 - **Délka obvodu** = délka křivky – jedno číslo pro všechny druhy, hráč ho vidí u kurzoru (návrh
   Clauda).
@@ -1160,6 +1167,7 @@ Podrobnosti (návrh Clauda):
 | Útočiště                              | 10 m² na člověka, 20 m² na kus (ovce, koza, prase čtvrt)                                     | návrh Clauda  |
 | Pás                                   | plot 1 m, palisáda 1,5 m, val 10 m (příkop 4, val 6)                                         | návrh Clauda  |
 | Vyhrazený pás                         | hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř (12. 12. 2026, Obvod – Vyhrazený pás)         | Martin        |
+| Vyhrazený pás úseku jinudy a mezery   | stavba znovu i nová trasa celým vyhrazeným pásem hradby, jen v kusech, které se staví        | návrh Clauda  |
 | Nejmenší poloměr ohybu                | plot 1,25 m, palisáda 3 m, val 8 m (na vnějším okraji)                                       | návrh Clauda  |
 | Odstup návrhu od jádra                | šířka vyhrazeného pásu + 3 m; správce po 5 m víc, nevejde-li se útočiště                     | návrh Clauda  |
 | Body obvodu                           | nejvýš ≈ 15 m od sebe, nejméně 4                                                             | návrh Clauda  |

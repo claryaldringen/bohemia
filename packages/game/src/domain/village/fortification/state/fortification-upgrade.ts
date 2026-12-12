@@ -17,6 +17,7 @@ import {
   wallYearReason,
   WALL_ORDER,
   type FortCost,
+  type FortPieceRange,
   type UpgradeBase,
 } from '..';
 import {
@@ -181,9 +182,10 @@ function targetBand(base: UpgradeBase, target: WallKind, outside: boolean): numb
  * Hradby a obrana, Druhy a postup vylepšení): rok (roštová 790, komorová 830), ochoz jen na stojící
  * palisádu, díly úseku nesmí mít jinou běžící stavbu (`FORT_BUSY`), širší pás cílové hradby
  * (ohyb úseku, překážky, voda, stavby – `checkFortificationPlacement` jen na dílech, kde se pás
- * rozšíří, a na mezerách); překážky osadníci odstraní hned, široké hradby vezmou díly polí
- * a sadů. Klády a kámen předem (`pushWork`). Stavba `upgrade` (bez valu) nebo `top` (na valu)
- * s `fortTarget`; stará hradba stojí a brání, dokud díl není hotový. Vstupní stav nemění.
+ * rozšíří, a na mezerách – ty celým vyhrazeným pásem cílové hradby, `reservedBand`); překážky
+ * osadníci odstraní hned, široké hradby vezmou díly polí a sadů. Klády a kámen předem
+ * (`pushWork`). Stavba `upgrade` (bez valu) nebo `top` (na valu) s `fortTarget`; stará hradba
+ * stojí a brání, dokud díl není hotový. Vstupní stav nemění.
  */
 export function startSectionUpgrade(
   state: VillageState,
@@ -214,6 +216,12 @@ export function startSectionUpgrade(
   // pás cílové hradby: kontrola jen dílů, kde se pás rozšíří, a mezer (pás uvolnily jiným stavbám)
   const only = new Map<number, number>();
   const ranges: [number, number][] = [];
+  // mezera (i úsek vedený jinudy) je stavba opevnění – vyhrazený pás cílové hradby (Martin
+  // 12. 12. 2026: „stavba opevnění ať je rovnou tak široká, aby se tam vešly všechna pozdější
+  // vylepšení“; návrh Clauda: i u stavby znovu); vylepšení stojícího dílu jen pás cíle
+  const reserve: FortPieceRange[] = pieces
+    .filter((p) => p.base.kind === 'gap')
+    .map((p) => ({ index: p.index, fromM: p.range[0], toM: p.range[1] }));
   for (const p of pieces) {
     const outside = p.base.kind !== 'gap' && segmentRampart(fort, p.view)?.outside === true;
     const width = targetBand(p.base, input.target, outside);
@@ -237,6 +245,7 @@ export function startSectionUpgrade(
       input.target,
       only,
       ranges,
+      reserve,
     );
     if (!check.ok) return { ok: false, reason: check.reason ?? 'Sem taková hradba nepatří.' };
     cleared = { ids: check.obstacleIds, trees: check.clearedTrees };

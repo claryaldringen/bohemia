@@ -10,6 +10,7 @@ import {
   outlineBend,
   reservedBand,
   type FortOutline,
+  type FortPieceRange,
 } from '../fortification';
 import { type TakenLand } from '../buildings/land-taken';
 import { obstacleStatus, outcropUnder, squareObstacles } from '../core/obstacles';
@@ -95,13 +96,15 @@ function closerThan(a: readonly Point[], b: readonly Point[], limit: number): bo
 
 /**
  * Obvody jiných opevnění vsi, kterých se obvod `outline` dotkne (nebo leží uvnitř, či kolem) –
- * prázdné, když se nedotkne ničeho.
+ * prázdné, když se nedotkne ničeho. `outM` – pás přes křivku ven po celém obvodu, `pieces` – kusy
+ * vyhrazeného pásu jen části obvodu (mezera stavěná znovu).
  */
 function touchedOther(
   landscape: Landscape,
   village: PlacementVillage | null,
   outline: FortOutline,
   outM = 0,
+  pieces: readonly Point[][] = [],
 ): Point[][] {
   const others = village?.fortifications ?? [];
   return others.flatMap((f) => {
@@ -109,7 +112,10 @@ function touchedOther(
     if (!other) return [];
     const touches =
       polygonsOverlap(outline.polyline, other.polyline) ||
-      closerThan(outline.polyline, other.polyline, TOUCH_MARGIN_M + outM);
+      closerThan(outline.polyline, other.polyline, TOUCH_MARGIN_M + outM) ||
+      pieces.some(
+        (p) => polygonsOverlap(p, other.polyline) || closerThan(p, other.polyline, TOUCH_MARGIN_M),
+      );
     return touches ? [other.polyline] : [];
   });
 }
@@ -146,7 +152,8 @@ function validPoints(points: readonly Point[]): boolean {
  * `only` – nové opevnění): krajina, voda, stavby, skalní výchoz, posvátné místo a dotyk s jiným
  * opevněním v celém vyhrazeném pásu druhu (`reservedBand`, i ven přes křivku – Martin 12. 12.
  * 2026: „stavba opevnění ať je rovnou tak široká, aby se tam vešly všechna pozdější vylepšení“);
- * překážky a díly polí bere jen pás, jak se postaví. Stav nemění.
+ * kusy obvodu (`FortPieceRange` – mezera stavěná znovu, úsek vedený jinudy) totéž jen v těchto
+ * kusech, jinde pás `only`. Překážky a díly polí bere jen pás, jak se postaví. Stav nemění.
  */
 export function checkFortificationPlacement(
   landscape: Landscape,
@@ -156,7 +163,7 @@ export function checkFortificationPlacement(
   kind: FortKind,
   only?: ReadonlyMap<number, number | FortBandSpan>,
   bendRanges?: readonly (readonly [number, number])[],
-  reserve = only === undefined,
+  reserve: boolean | readonly FortPieceRange[] = only === undefined,
 ): FortPlacementCheck {
   if (!validPoints(points)) return { ...fail(FORT_BAD_POINTS), ...NONE };
   const outline = fortificationOutline(points, kind);
@@ -191,23 +198,36 @@ export function checkFortificationPlacement(
         ).map((p) => p.corners),
       )
     : fortBandPolygons(outline);
-  // vyhrazený pás druhu – kontroluje se celý, staví se jen `band`
-  const reserved = reserve ? reservedBand(kind) : null;
-  const checked = reserved
-    ? outline.segmentStarts
-        .slice(1)
-        .flatMap((_, index) =>
-          spanPieces(outline, -reserved.outM, reserved.inM, index).map((p) => p.corners),
-        )
-    : band;
+  // vyhrazený pás druhu – kontroluje se celý (u kusů obvodu jen v nich), staví se jen `band`
+  const reserved = reservedBand(kind);
+  const ranges: readonly FortPieceRange[] =
+    reserve === true
+      ? outline.segmentStarts
+          .slice(1)
+          .map((_, index) => ({ index, fromM: -Infinity, toM: Infinity }))
+      : reserve === false
+        ? []
+        : reserve;
+  const reservedPieces = ranges.flatMap((r) =>
+    spanPieces(outline, -reserved.outM, reserved.inM, r.index, r.fromM, r.toM).map(
+      (p) => p.corners,
+    ),
+  );
+  const checked = reserve === true ? reservedPieces : [...band, ...reservedPieces];
   if (!bandInside(landscape, checked)) return { ...fail(FORT_OUTSIDE), ...shaped };
   // val vně hradby (i vyhrazený) se nesmí dotknout jiného opevnění ani vnějším okrajem
   const outM = Math.max(
     0,
-    reserved?.outM ?? 0,
+    reserve === true ? reserved.outM : 0,
     ...[...(only?.values() ?? [])].map((w) => (typeof w === 'number' ? 0 : w.outM)),
   );
-  const touched = touchedOther(landscape, village, outline, outM);
+  const touched = touchedOther(
+    landscape,
+    village,
+    outline,
+    outM,
+    reserve === true ? [] : reservedPieces,
+  );
   if (touched.length > 0) {
     return { ...fail(FORT_TOUCHES, { footprints: touched }), ...shaped };
   }

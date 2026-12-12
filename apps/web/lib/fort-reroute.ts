@@ -21,6 +21,7 @@ import {
   outlinePointAt,
   rerouteFortification,
   rerouteProposal,
+  sectionGapRanges,
   sectionIsGap,
   sectionOf,
   fortSections,
@@ -262,6 +263,7 @@ export function fortReroutePreview(
       if (!only.has(seg.index)) only.set(seg.index, segmentBand(next, seg).inM);
     }
   }
+  // nový úsek je stavba opevnění – vyhrazený pás cílové hradby (Martin 12. 12. 2026)
   const check = checkFortificationPlacement(
     landscape,
     { ...village, fortifications: (village.fortifications ?? []).filter((f) => f.id !== fort.id) },
@@ -269,6 +271,8 @@ export function fortReroutePreview(
     next.points ?? [],
     target,
     only,
+    undefined,
+    sectionGapRanges(next, outline, rerouted.gateSegment),
   );
   if (!check.ok)
     return { ...fail(check.reason ?? 'Sem taková hradba nepatří.', check.where), outline: [line] };

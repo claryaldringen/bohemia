@@ -251,6 +251,13 @@ export interface FortSpan {
   outM: number;
 }
 
+/** Kus obvodu – díl `index` mezi polohami `fromM` a `toM` na obvodu (m od začátku obvodu). */
+export interface FortPieceRange {
+  index: number;
+  fromM: number;
+  toM: number;
+}
+
 /** Nejširší hradba bez valu (komorová 8 m), nejméně pás valu vně dovnitř (`minInM`). */
 const WALL_RESERVE_IN_M = Math.max(
   FORTIFICATIONS.rampartOutside.minInM,
@@ -292,7 +299,9 @@ function segmentReserve(
  * bez dílů, pohled na ves) – nedostavěný díl po zrušení stavby i zbořený díl je mezera
  * (fortifications.md – Cena a stavba; demolition.md – Opevnění). Šířka po dílech (`bandWidthOf`),
  * s `reserve` (výchozí) celý vyhrazený pás dílu (`reservedBand` – Martin 12. 12. 2026: jiná stavba
- * se do něj nepostaví, aby se vylepšení vešlo); bez něj jen pás, jak stojí (paseka v lese).
+ * se do něj nepostaví, aby se vylepšení vešlo) – mezera stavěná znovu (i úsek vedený jinudy) pás
+ * hradby, kterou stavba postaví, zbořený díl bez stavby nic; bez něj jen pás, jak stojí (paseka
+ * v lese).
  */
 export function fortificationBand(
   geo: GridGeometry,
@@ -326,15 +335,19 @@ export function fortificationBand(
         if (!rebuilt && view.demolishedDay === undefined) {
           out = Math.max(out, segmentBand(fort, view).outM);
         }
-        if (reserve && view.demolishedDay === undefined) {
-          const r = segmentReserve(fort, view);
+        // zbořený kus, na kterém nic neběží, místo neblokuje; stavěný znovu vyhradí pás cíle
+        const ownTarget = rebuilt ? runTarget(own) : null;
+        if (reserve && (view.demolishedDay === undefined || ownTarget !== null)) {
+          const r = ownTarget !== null ? reservedBand(ownTarget) : segmentReserve(fort, view);
           width = Math.max(width, r.inM);
           out = Math.max(out, r.outM);
         }
       }
     }
     if (reserve) {
-      const r = segmentReserve(fort, s);
+      // mezera stavěná znovu – vyhrazený pás hradby bez valu, kterou postaví (`completeUpgrade`)
+      const target = gapRebuilt ? runTarget(run) : null;
+      const r = target !== null ? reservedBand(target) : segmentReserve(fort, s);
       width = Math.max(width, r.inM);
       out = Math.max(out, r.outM);
     }

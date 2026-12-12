@@ -158,4 +158,31 @@ describe('vyhrazený pás opevnění', () => {
     expect(bare.some((b) => polygonsOverlap(squareAt(mid(5)), b))).toBe(false);
     expect(bare.some((b) => polygonsOverlap(squareAt(mid(1)), b))).toBe(true);
   });
+
+  it('mezera ve valu stavěná znovu vyhradí pás hradby bez valu – i ven přes křivku', () => {
+    const s = manorVillage();
+    const proposal = proposeFortification(s, DAY, landscape, EMPTY, 'rampart', { x: 0, z: 0 });
+    const r = startFortification(s, DAY, landscape, EMPTY, {
+      points: proposal.points,
+      kind: 'rampart',
+    });
+    if (!r.ok) throw new Error(r.reason);
+    const fort = structuredClone(villageFortifications(r.state)[0]!);
+    for (const seg of fort.segments) seg.builtDay = DAY;
+    fort.segments[0]!.demolishedDay = DAY + 1;
+    const outline = outlineOf(landscape, fort)!;
+    const line = bandLine(outline, 0, -5);
+    const outside = squareAt(line[Math.floor(line.length / 2)]!);
+    const covers = (band: Point[][]): boolean => band.some((b) => polygonsOverlap(outside, b));
+    // zbořená mezera bez stavby nic, val na křivce ven nic
+    expect(covers(fortificationBand(landscape, fort, null))).toBe(false);
+    // stavba mezery znovu (hradba bez valu – `completeUpgrade`): val vně 7 m ven
+    const runs = {
+      byIndex: new Map([[0, { work: 'upgrade' as const, target: 'palisade' as const }]]),
+      byPart: new Map(),
+      all: null,
+    };
+    expect(reservedBand('palisade').outM).toBeGreaterThan(5);
+    expect(covers(fortificationBand(landscape, fort, runs))).toBe(true);
+  });
 });
