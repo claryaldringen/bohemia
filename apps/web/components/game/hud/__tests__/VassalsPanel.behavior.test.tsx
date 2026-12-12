@@ -2,7 +2,13 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PanelAgreement, PanelTreeNode, PublicHouse, VassalTerms } from '@bohemia/game';
+import type {
+  PanelAboveNode,
+  PanelAgreement,
+  PanelTreeNode,
+  PublicHouse,
+  VassalTerms,
+} from '@bohemia/game';
 import type { HouseLinkView, HouseView } from '@/lib/house-view';
 import { emptyBundle, withBundleValue } from '@/lib/terms-view';
 import { VassalsPanel, inviteLink } from '../VassalsPanel';
@@ -35,6 +41,7 @@ const VIEW: HouseView = {
   domainFood: null,
   agreements: [],
   tree: [],
+  treeAbove: [],
   status: {},
   negotiations: [],
   own: [
@@ -365,6 +372,153 @@ describe('podmínky vazalství v panelu', () => {
     click('agreement-renounce');
     click('renounce-confirm');
     expect(onRenounce).toHaveBeenLastCalledWith('va-3', null);
+  });
+});
+
+describe('strom vazalů v záložce (family-tree.md – Vazalové)', () => {
+  const house = (houseId: string): PublicHouse =>
+    ({
+      houseId,
+      lordName: houseId,
+      men: [{ name: houseId, age: 30 }],
+      distance: 2,
+    }) as unknown as PublicHouse;
+  const agreement = (id: string, other: string, side: 'lord' | 'vassal'): PanelAgreement => ({
+    vassalageId: id,
+    lordHouseId: side === 'vassal' ? 'h-me' : other,
+    vassalHouseId: side === 'vassal' ? other : 'h-me',
+    otherHouseId: other,
+    other: side,
+    terms: {},
+    breaches: 0,
+    sinceDay: 1,
+    levyYears: null,
+  });
+  const below = (h: string, parent: string, depth: number, repeat = false): PanelTreeNode => ({
+    house: house(h),
+    depth,
+    parentHouseId: parent,
+    vassalageId: `${parent}>${h}`,
+    terms: {},
+    breaches: 0,
+    hunger: null,
+    shield: { low: 1, high: 1 },
+    ...(repeat ? { repeat: true as const } : {}),
+  });
+  const above = (h: string, child: string, depth: number, repeat = false): PanelAboveNode => ({
+    house: house(h),
+    depth,
+    childHouseId: child,
+    ...(repeat ? { repeat: true as const } : {}),
+  });
+  // hráč h-me: pán h-l (jeho pán h-ll), vazal h-v (jeho vazalové h-w a přes kruh h-me)
+  const TREE: HouseView = {
+    ...VIEW,
+    lords: [link('h-l')],
+    vassals: [link('h-v')],
+    others: [],
+    agreements: [agreement('h-me>h-v', 'h-v', 'vassal'), agreement('h-l>h-me', 'h-l', 'lord')],
+    tree: [below('h-v', 'h-me', 1), below('h-w', 'h-v', 2), below('h-me', 'h-v', 2, true)],
+    treeAbove: [above('h-l', 'h-me', 1), above('h-ll', 'h-l', 2), above('h-me', 'h-ll', 3, true)],
+  };
+  const ACTIONS = {
+    offer: null,
+    request: 'Rod už má pána.',
+    blocked: false,
+    war: 'Rod je pod ochranou ještě 3 dny.',
+  };
+  const depthOf = (testId: string): (string | null)[] =>
+    [...host.querySelectorAll(`[data-testid="${testId}-entry"]`)].map((e) =>
+      e.getAttribute('data-depth'),
+    );
+
+  it('páni nahoru: přímý pán s dohodou, pán pána odsazený o patro, opakovaný rod se značkou', () => {
+    render({ view: TREE });
+    const lords = host.querySelector('[data-testid="house-lords"]')!;
+    expect(lords.querySelector('[data-testid="house-independent"]')).toBeNull();
+    expect(depthOf('house-lord')).toEqual(['1']);
+    expect(depthOf('house-overlord')).toEqual(['2', '3']);
+    const repeat = lords.querySelectorAll('[data-testid="house-repeat"]');
+    expect(repeat).toHaveLength(1);
+    expect(repeat[0]!.getAttribute('aria-label')).toBe('Jeho páni jsou výš ve stromu');
+    expect(repeat[0]!.closest('[data-depth]')?.getAttribute('data-depth')).toBe('3');
+  });
+
+  it('vazalové dolů: opakovaný rod se značkou a popiskem „Jeho vazalové jsou výš ve stromu“', () => {
+    render({ view: TREE });
+    const vassals = host.querySelector('[data-testid="house-vassals"]')!;
+    expect(depthOf('house-vassal')).toEqual(['1']);
+    expect(depthOf('house-subvassal')).toEqual(['2', '2']);
+    const repeat = vassals.querySelectorAll('[data-testid="house-repeat"]');
+    expect(repeat).toHaveLength(1);
+    expect(repeat[0]!.getAttribute('aria-label')).toBe('Jeho vazalové jsou výš ve stromu');
+    expect(
+      repeat[0]!
+        .closest('[data-depth]')
+        ?.querySelector('[data-house-id]')
+        ?.getAttribute('data-house-id'),
+    ).toBe('h-me');
+  });
+
+  it('bez pánů zůstane praporec Nezávislý', () => {
+    render({ view: { ...TREE, lords: [], treeAbove: [], agreements: [] } });
+    expect(host.querySelector('[data-testid="house-independent"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="house-overlord"]')).toBeNull();
+  });
+
+  it('klik na rod stromu bez dohody načte akce a ukáže tlačítka jako v řádku Hráči', async () => {
+    const onHouseActions = vi.fn(async () => ACTIONS);
+    const onBlock = vi.fn(async () => undefined);
+    render({ view: TREE, onHouseActions, onBlock });
+    await act(async () => {
+      host
+        .querySelector<HTMLElement>('[data-testid="house-subvassal"][data-house-id="h-w"]')!
+        .click();
+    });
+    expect(onHouseActions).toHaveBeenCalledWith('h-w');
+    const block = host.querySelector('[data-testid="house-actions"]')!;
+    expect(block).not.toBeNull();
+    expect(block.querySelector('[data-testid="house-offer"]')?.getAttribute('data-reason')).toBe(
+      null,
+    );
+    expect(block.querySelector('[data-testid="house-request"]')?.getAttribute('data-reason')).toBe(
+      'Rod už má pána.',
+    );
+    expect(block.querySelector('[data-testid="house-war"]')?.getAttribute('data-reason')).toBe(
+      'Rod je pod ochranou ještě 3 dny.',
+    );
+    await act(async () => {
+      block.querySelector<HTMLButtonElement>('[data-testid="house-block"]')!.click();
+    });
+    expect(onBlock).toHaveBeenCalledWith('h-w');
+    expect(host.querySelector('[data-testid="house-actions"]')).toBeNull();
+    // pán pána – tytéž akce
+    await act(async () => {
+      host
+        .querySelector<HTMLElement>('[data-testid="house-overlord"][data-house-id="h-ll"]')!
+        .click();
+    });
+    expect(onHouseActions).toHaveBeenLastCalledWith('h-ll');
+    expect(host.querySelector('[data-testid="house-actions"]')).not.toBeNull();
+  });
+
+  it('přímý pán a vazal mají dál tlačítka dohody; vlastní rod přes kruh nic nenačte', async () => {
+    const onHouseActions = vi.fn(async () => ACTIONS);
+    render({ view: TREE, onHouseActions });
+    act(() => host.querySelector<HTMLElement>('[data-testid="house-vassal"]')!.click());
+    expect(host.querySelector('[data-testid="agreement-actions"]')).not.toBeNull();
+    act(() => host.querySelector<HTMLElement>('[data-testid="house-lord"]')!.click());
+    expect(host.querySelector('[data-testid="agreement-actions"]')).not.toBeNull();
+    await act(async () => {
+      host
+        .querySelector<HTMLElement>('[data-testid="house-subvassal"][data-house-id="h-me"]')
+        ?.click();
+      host
+        .querySelector<HTMLElement>('[data-testid="house-overlord"][data-house-id="h-me"]')
+        ?.click();
+    });
+    expect(onHouseActions).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-testid="house-actions"]')).toBeNull();
   });
 });
 

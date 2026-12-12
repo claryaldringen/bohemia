@@ -33,6 +33,7 @@ const VIEW: HouseView = {
   domainFood: null,
   agreements: [],
   tree: [],
+  treeAbove: [],
   status: {},
   negotiations: [],
   own: [

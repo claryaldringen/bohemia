@@ -11,6 +11,7 @@ import {
   fileComplaint,
   judgeDispute,
   type Verdict,
+  houseActions,
   housePanel,
   houseSpareOutlook,
   issueInvite,
@@ -33,7 +34,7 @@ import { exclusivePlayer } from './exclusive';
 import { getPlayerLock } from './db';
 import type { NegotiationAnswer } from './house-input';
 import { familyView, type FamilyView } from './family-view';
-import { houseView, type HouseView } from './house-view';
+import { houseView, playerActionsView, type HouseView, type PlayerActionsView } from './house-view';
 import { newcomerStatusView, type NewcomerStatusView } from './newcomer-view';
 import type { TermItem } from '@bohemia/game';
 
@@ -66,6 +67,18 @@ export async function familyTreeForPlayer(
   const today = await playerToday(playerId);
   if (!today.ok) return { error: today.error };
   return familyView(await familyTree(gameDeps(), { playerId, today: today.day }));
+}
+
+/**
+ * Akce hráče vůči rodu stromu vazalů, se kterým nemá přímou dohodu (family-tree.md – Vazalové):
+ * tytéž důvody zašednutí jako v řádku Hráči; null pro vlastní rod a rod s přímou dohodou.
+ */
+export async function houseActionsForPlayer(
+  playerId: string,
+  houseId: string,
+): Promise<{ actions: PlayerActionsView | null }> {
+  const actions = await houseActions(gameDeps(), { playerId, houseId });
+  return { actions: actions ? playerActionsView(actions) : null };
 }
 
 /** Vydá pozvánku; vrací kód (bez pomlčky) k zobrazení, nebo důvod odmítnutí česky. */

@@ -10,6 +10,7 @@ import {
   type PanelAgreement,
   type PanelDispute,
   type Verdict,
+  type PanelAboveNode,
   type PanelTreeNode,
   type PanelPlayerActions,
   type PersonRef,
@@ -158,6 +159,8 @@ export interface HouseView {
   agreements: PanelAgreement[];
   /** Strom vazalů pod hráčem po patrech (hloubka, pán, podmínky, hlad, štít). */
   tree: PanelTreeNode[];
+  /** Strom pánů nad hráčem po patrech (hloubka, vazal o patro níž) – jen veřejné údaje. */
+  treeAbove: PanelAboveNode[];
   /**
    * Hlad a štít (muži schopní služby) hráčova rodu a jeho přímých pánů a vazalů podle id rodu – cizí
    * rody jen odhadem (groups.md – 12j), vlastní přesně (`low` = `high`).
@@ -211,6 +214,16 @@ function portraitOf(
   };
 }
 
+/** Akce vůči cizímu rodu k tlačítkům (řádek Hráči i klik na rod stromu vazalů). */
+export function playerActionsView(actions: PanelPlayerActions): PlayerActionsView {
+  return {
+    offer: actions.offer,
+    request: actions.request,
+    blocked: actions.blockedByMe,
+    war: actions.war,
+  };
+}
+
 /** Rod jako odkaz: hlava rodu je muž se jménem `lordName`, jinak nejstarší muž. */
 export function houseLinkOf(house: PublicHouse, actions?: PanelPlayerActions): HouseLinkView {
   const lord =
@@ -228,37 +241,46 @@ export function houseLinkOf(house: PublicHouse, actions?: PanelPlayerActions): H
     distance: house.distance,
     language: house.language,
     label: `${name} – ${men} ${plural(men, 'muž', 'muži', 'mužů')}`,
-    ...(actions
-      ? {
-          actions: {
-            offer: actions.offer,
-            request: actions.request,
-            blocked: actions.blockedByMe,
-            war: actions.war,
-          },
-        }
-      : {}),
+    ...(actions ? { actions: playerActionsView(actions) } : {}),
   };
 }
 
 /**
- * Strom vazalů do pořadí k zobrazení: každý rod hned pod svým pánem (do hloubky), sourozenci podle
- * pořadí v datech. Uzly, jejichž pán ve stromu chybí, jdou na konec.
+ * Strom do pořadí k zobrazení: každý rod hned pod rodem o patro blíž hráči (do hloubky), sourozenci
+ * podle pořadí v datech. Do opakovaného výskytu (`repeat`) se nesestupuje – jeho rody patří pod
+ * rozvinutý výskyt (family-tree.md – Vazalové). Uzly, jejichž rod o patro blíž chybí, jdou na konec.
  */
-export function orderTree(tree: readonly PanelTreeNode[], rootHouseId: string): PanelTreeNode[] {
-  const out: PanelTreeNode[] = [];
-  const seen = new Set<PanelTreeNode>();
-  const walk = (parentId: string): void => {
+function orderBy<T extends { house: PublicHouse; repeat?: true }>(
+  tree: readonly T[],
+  rootHouseId: string,
+  closerOf: (node: T) => string,
+): T[] {
+  const out: T[] = [];
+  const seen = new Set<T>();
+  const walk = (closerId: string): void => {
     for (const node of tree) {
-      if (node.parentHouseId !== parentId || seen.has(node)) continue;
+      if (closerOf(node) !== closerId || seen.has(node)) continue;
       seen.add(node);
       out.push(node);
-      walk(node.house.houseId);
+      if (!node.repeat) walk(node.house.houseId);
     }
   };
   walk(rootHouseId);
   for (const node of tree) if (!seen.has(node)) out.push(node);
   return out;
+}
+
+/** Strom vazalů pod hráčem do pořadí k zobrazení: každý vazal hned pod svým pánem. */
+export function orderTree(tree: readonly PanelTreeNode[], rootHouseId: string): PanelTreeNode[] {
+  return orderBy(tree, rootHouseId, (node) => node.parentHouseId);
+}
+
+/** Strom pánů nad hráčem do pořadí k zobrazení: každý pán hned pod svým vazalem. */
+export function orderTreeAbove(
+  tree: readonly PanelAboveNode[],
+  rootHouseId: string,
+): PanelAboveNode[] {
+  return orderBy(tree, rootHouseId, (node) => node.childHouseId);
 }
 
 /** Pohled na panel; `nowMs` je skutečný čas serveru (dny do konce platnosti pozvánek). */
@@ -280,6 +302,7 @@ export function houseView(data: HousePanelData, nowMs: number): HouseView {
     successionCredits: data.own?.successionCredits ?? 0,
     agreements: data.agreements,
     tree: data.tree,
+    treeAbove: data.treeAbove,
     status: {
       ...data.status,
       ...(data.own

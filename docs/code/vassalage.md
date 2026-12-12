@@ -320,7 +320,8 @@ vazalů, nahoru páni až k rodům bez pána. Dřívější mez 6 pater zmizela.
   (nejblíž kořeni, při shodě podle pořadí hran), další výskyt a kořen přes kruh nesou `repeat`
   a dál nepokračují – výskytů je nejvýš tolik, kolik je hran.
 - **Panel:** `tree` z `vassalTree(edgesBelow, own, 'below')` s `repeat`; podmínky a neplnění z dohody
-  pána uzlu (`activeOf` jednou na pána – `recordsOf`), hlad a štít jako dřív. `treeAbove`
+  pána uzlu (`activeOf` jednou na pána – `recordsOf`; páruje se podle hrany pán > vazal – `edgeKey`,
+  takže rod pod dvěma pány má u každého výskytu svou dohodu), hlad a štít jako dřív. `treeAbove`
   (`PanelAboveNode { house, depth, childHouseId, repeat? }`) jen `PublicHouse` – podmínky cizích
   dohod nad hráčem nenese. Rody obou stromů jdou do adresáře (`entriesOf`) a NPC jmen
   (`npcHeadNames`) jako ostatní rody panelu; `lords`, `vassals`, `agreements` beze změny.

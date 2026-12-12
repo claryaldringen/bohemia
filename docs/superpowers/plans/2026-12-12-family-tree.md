@@ -437,12 +437,12 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
 - Test: `lib/__tests__/house-view.test.ts`, `hud/__tests__/VassalsPanel.behavior.test.tsx`
 - Docs: `docs/code/web-ui.md` – Vazalové
 
-- [ ] **Step 1: Testy** – pán pána jako `house-overlord` odsazený o patro; bez pánů
+- [x] **Step 1: Testy** – pán pána jako `house-overlord` odsazený o patro; bez pánů
       `house-independent`; opakovaný rod se značkou a popiskem, bez potomků; klik na rod stromu
       bez dohody načte akce a ukáže `house-actions` (Nabídnout, Požádat, Blokovat, Válka s důvody);
       přímý pán a vazal mají dál `AgreementActions`.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 17) → **Step 4:** PASS.
-- [ ] **Step 5:** docs, commit `feat(web): strom vazalů v záložce Vazalové`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 17) → **Step 4:** PASS.
+- [x] **Step 5:** docs, commit `feat(web): strom vazalů v záložce Vazalové`.
 
 ### Úloha 10: E2E
 

@@ -18,6 +18,7 @@ import {
   declareWarOnHouse,
   dismissSteward,
   fileComplaintAction,
+  houseActions,
   houseSpare,
   judgeDisputeAction,
   openNegotiation,
@@ -219,6 +220,10 @@ export function VillagePanels({
               }
               onDismissSteward={(villageId) => negotiate(() => dismissSteward({ villageId }))}
               onOpenLevy={() => void panels.openLevy()}
+              onHouseActions={async (target) => {
+                const result = await houseActions({ target });
+                return 'actions' in result ? result.actions : null;
+              }}
             />
           )}
           {book.tab === 'war' && (

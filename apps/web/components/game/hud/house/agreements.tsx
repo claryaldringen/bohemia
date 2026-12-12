@@ -28,6 +28,7 @@ export function AgreementEntry({
   villageName,
   selected,
   levy = null,
+  repeat = null,
   onClick,
 }: {
   house: HouseLinkView;
@@ -40,6 +41,8 @@ export function AgreementEntry({
   selected: boolean;
   /** Čeká dialog Odvody: pán vidí přesýpací hodiny, vazal pečeť, která dialog otevře. */
   levy?: { role: 'lord' | 'vassal'; years: number; onOpen?: () => void } | null;
+  /** Opakovaný výskyt rodu ve stromu (family-tree.md – Vazalové): popisek značky, null = bez ní. */
+  repeat?: string | null;
   onClick?: () => void;
 }): ReactElement {
   return (
@@ -50,6 +53,13 @@ export function AgreementEntry({
       style={{ paddingLeft: depth > 1 ? (depth - 1) * 16 : 0 }}
     >
       <HouseLink house={house} testId={testId} selected={selected} onClick={onClick} />
+      {repeat && (
+        <Tooltip content={repeat}>
+          <span tabIndex={0} aria-label={repeat} data-testid="house-repeat" className="inline-flex">
+            <Icon name="copy" size={18} />
+          </span>
+        </Tooltip>
+      )}
       <KnownMapEye houseId={house.houseId} />
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {terms && termChips(terms, villageName).map((c) => <Chip key={c.key} chip={c} />)}

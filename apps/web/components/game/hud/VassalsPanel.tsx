@@ -2,7 +2,14 @@
 
 import { Fragment, useState, type ReactElement } from 'react';
 import type { MacroSpare, TermItem, Verdict } from '@bohemia/game';
-import { houseLinkOf, orderTree, type HouseLinkView, type HouseView } from '@/lib/house-view';
+import {
+  houseLinkOf,
+  orderTree,
+  orderTreeAbove,
+  type HouseLinkView,
+  type HouseView,
+  type PlayerActionsView,
+} from '@/lib/house-view';
 import { openingTerms, openingTrade, termRows, type NegotiationView } from '@/lib/negotiation-view';
 import { emptyBundle } from '@/lib/terms-view';
 import { DisputeCard } from './DisputeCard';
@@ -24,7 +31,12 @@ export { inviteLink } from './house/invites';
 // Rod (`FamilyPanel`). Jako v 0 A.D. jen ikony s čísly, slova v popiscích; výjimkou je pozvánkový
 // kód a odkaz (text) a vzkaz v jednání (text hráče). Klik na hráče nabídne Nabídnout vazalství /
 // Požádat o přijetí / Blokovat (zašedlé s důvodem u kurzoru), otevřená jednání mají kartu
-// s tlačítky podle role (NegotiationCard).
+// s tlačítky podle role (NegotiationCard). Páni i vazalové jsou celý strom (family-tree.md –
+// Vazalové): klik na rod stromu bez přímé dohody načte tytéž akce jako v řádku Hráči.
+
+/** Popisky značky opakovaného rodu ve stromu (family-tree.md – Vazalové). */
+const REPEAT_ABOVE = 'Jeho páni jsou výš ve stromu';
+const REPEAT_BELOW = 'Jeho vazalové jsou výš ve stromu';
 
 /**
  * Je v jednání hráčův rod pánem? Z přísahy v podmínkách; změna podmínek existující dohody přísahu
@@ -35,6 +47,32 @@ function lordIsOwnIn(n: NegotiationView, view: HouseView): boolean {
     if (row.item.kind === 'oath') return row.item.lord === view.ownHouseId;
   }
   return view.agreements.some((a) => a.otherHouseId === n.other.houseId && a.other === 'vassal');
+}
+
+/** Výskyt pána ve stromu nad hráčem: klíč hrany (pán > vazal), rod, patro a opakování. */
+interface LordEntry {
+  key: string;
+  house: HouseLinkView;
+  depth: number;
+  repeat: boolean;
+}
+
+/** Páni nad hráčem po patrech k zobrazení (pán pána hned pod svým vazalem); bez stromu přímí páni. */
+function lordsTree(view: HouseView): LordEntry[] {
+  if (view.treeAbove.length === 0) {
+    return view.lords.map((house) => ({
+      key: `up:${house.houseId}`,
+      house,
+      depth: 1,
+      repeat: false,
+    }));
+  }
+  return orderTreeAbove(view.treeAbove, view.ownHouseId).map((node) => ({
+    key: `up:${node.house.houseId}>${node.childHouseId}`,
+    house: houseLinkOf(node.house),
+    depth: node.depth,
+    repeat: node.repeat === true,
+  }));
 }
 
 /** Rozpracovaná nabídka: komu a v které roli je hráč (pán / vazal). */
@@ -72,6 +110,7 @@ export function VassalsPanel({
   gameYear,
   newcomer = null,
   onStartFree,
+  onHouseActions,
 }: {
   view: HouseView | null;
   error: string | null;
@@ -112,6 +151,8 @@ export function VassalsPanel({
   newcomer?: NewcomerStatusView | null;
   /** Stáhne žádosti nováčka a začne svobodný. */
   onStartFree?: () => Promise<unknown>;
+  /** Akce vůči rodu stromu bez přímé dohody (na klik); null = žádné. Bez ní rody stromu klik nemají. */
+  onHouseActions?: (houseId: string) => Promise<PlayerActionsView | null>;
 }): ReactElement {
   useKnownMapList();
   const [busy, setBusy] = useState(false);
@@ -120,6 +161,11 @@ export function VassalsPanel({
   const [draft, setDraft] = useState<Draft | null>(null);
   // vybraná dohoda (pán nebo přímý vazal) – akce Nové podmínky a Vypovědět
   const [pickedAgreement, setPickedAgreement] = useState<string | null>(null);
+  // vybraný výskyt rodu ve stromu bez přímé dohody (klíč hrany) a jeho akce, až dorazí ze serveru
+  const [treePick, setTreePick] = useState<{
+    key: string;
+    actions: PlayerActionsView | null;
+  } | null>(null);
   const villageName = (id: string): string | null =>
     villages.find((v) => v.id === id)?.name ?? null;
   const contextFor = (houseId: string, lordIsOwn: boolean): TermsContext => ({
@@ -137,6 +183,171 @@ export function VassalsPanel({
     setBusy(true);
     void task().finally(() => setBusy(false));
   };
+  // rod stromu bez přímé dohody (ani hráčův rod přes kruh): klik načte akce jako v řádku Hráči
+  const treeClick = (key: string, houseId: string): (() => void) | undefined => {
+    if (!view || !onHouseActions || houseId === view.ownHouseId) return undefined;
+    if (view.agreements.some((a) => a.otherHouseId === houseId)) return undefined;
+    return () => {
+      setDraft(null);
+      setPickedId(null);
+      if (treePick?.key === key) {
+        setTreePick(null);
+        return;
+      }
+      setTreePick({ key, actions: null });
+      void onHouseActions(houseId)
+        .then((actions) => setTreePick((cur) => (cur?.key === key ? { key, actions } : cur)))
+        .catch(() => setTreePick((cur) => (cur?.key === key ? null : cur)));
+    };
+  };
+  const treeActions = (key: string, h: HouseLinkView): ReactElement | null =>
+    view && treePick?.key === key && treePick.actions
+      ? actionsBlock(view.ownHouseId, h, treePick.actions, () => setTreePick(null))
+      : null;
+  // tlačítka akcí vůči cizímu rodu (řádek Hráči i klik na rod stromu vazalů); `close` zavře výběr
+  const actionsBlock = (
+    ownHouseId: string,
+    h: HouseLinkView,
+    actions: PlayerActionsView,
+    close: () => void,
+  ): ReactElement => (
+    <div
+      key={`actions-${h.houseId}`}
+      data-testid="house-actions"
+      className="flex w-full flex-col gap-1.5"
+    >
+      <div className="flex items-center gap-1.5">
+        <PlayerAction
+          label="Nabídnout vazalství"
+          icon="seal"
+          testId="house-offer"
+          reason={actions.offer}
+          busy={busy}
+          onClick={() => setDraft({ house: h, direction: 'offer' })}
+        />
+        <PlayerAction
+          label="Požádat o přijetí"
+          icon="hands"
+          testId="house-request"
+          reason={actions.request}
+          busy={busy}
+          onClick={() => setDraft({ house: h, direction: 'request' })}
+        />
+        <PlayerAction
+          label="Obchod"
+          icon="cart"
+          testId="house-trade"
+          reason={actions.blocked ? 'Zablokován.' : null}
+          busy={busy}
+          onClick={() => setDraft({ house: h, direction: 'trade' })}
+        />
+        {captives.some((c) => c.houseId === h.houseId) && (
+          <PlayerAction
+            label="Výkupné zajatců"
+            icon="seal"
+            testId="house-ransom"
+            reason={null}
+            busy={busy}
+            onClick={() => setDraft({ house: h, direction: 'ransom' })}
+          />
+        )}
+        <PlayerAction
+          label="Opovědět válku"
+          icon="spears"
+          testId="house-war"
+          reason={actions.war}
+          busy={busy}
+          onClick={() => setDraft({ house: h, direction: 'war' })}
+        />
+        {actions.blocked ? (
+          <PlayerAction
+            label="Odblokovat"
+            icon="gate-open"
+            testId="house-unblock"
+            reason={null}
+            busy={busy}
+            onClick={() => {
+              close();
+              run(() => onUnblock?.(h.houseId) ?? Promise.resolve());
+            }}
+          />
+        ) : (
+          <PlayerAction
+            label="Blokovat"
+            icon="gate"
+            testId="house-block"
+            reason={null}
+            busy={busy}
+            onClick={() => {
+              close();
+              run(() => onBlock?.(h.houseId) ?? Promise.resolve());
+            }}
+          />
+        )}
+      </div>
+      {draft && draft.house.houseId === h.houseId && (
+        <TermsForm
+          key={`${h.houseId}-${draft.direction}`}
+          rows={termRows(
+            draft.direction === 'trade'
+              ? openingTrade(ownHouseId, villages[0]?.id ?? null)
+              : draft.direction === 'war'
+                ? []
+                : draft.direction === 'ransom'
+                  ? [
+                      {
+                        kind: 'ransom',
+                        prisonerIds: [],
+                        price: { ...emptyBundle(), grainKg: 100 },
+                      },
+                    ]
+                  : openingTerms(draft.direction, ownHouseId, h.houseId),
+            ownHouseId,
+            h,
+          )}
+          submitLabel={
+            draft.direction === 'offer'
+              ? 'Nabídnout vazalství'
+              : draft.direction === 'trade'
+                ? 'Nabídnout obchod'
+                : draft.direction === 'war'
+                  ? 'Opovědět válku'
+                  : draft.direction === 'ransom'
+                    ? 'Nabídnout výkupné'
+                    : 'Požádat o přijetí'
+          }
+          submitIcon={
+            draft.direction === 'offer'
+              ? 'seal'
+              : draft.direction === 'trade'
+                ? 'cart'
+                : draft.direction === 'war'
+                  ? 'spears'
+                  : draft.direction === 'ransom'
+                    ? 'seal'
+                    : 'hands'
+          }
+          allowEmpty={draft.direction === 'war'}
+          busy={busy}
+          context={{
+            ...contextFor(h.houseId, draft.direction === 'offer'),
+            ...(draft.direction === 'war' ? { demandFor: h.houseId } : {}),
+          }}
+          onCancel={() => setDraft(null)}
+          onSubmit={(items, message) => {
+            const war = draft.direction === 'war';
+            setDraft(null);
+            close();
+            run(() =>
+              war
+                ? (onDeclareWar?.(h.houseId, items, message) ?? Promise.resolve())
+                : (onOpenNegotiation?.(h.houseId, items, message) ?? Promise.resolve()),
+            );
+          }}
+        />
+      )}
+    </div>
+  );
   // vlastní žádosti odříznutého nováčka ukazuje čekání (stav ikonou), ne karty jednání
   const negotiations = (view?.negotiations ?? []).filter(
     (n) => !(view?.isolated && n.newcomer && !n.myTurn),
@@ -171,13 +382,34 @@ export function VassalsPanel({
                 </span>
               </Tooltip>
             ) : (
-              view.lords.map((h) => {
+              lordsTree(view).map(({ key, house: h, depth, repeat }) => {
+                if (depth > 1) {
+                  // pán pána a výš: jen veřejné údaje, klik nabídne akce jako v řádku Hráči
+                  return (
+                    <Fragment key={key}>
+                      <AgreementEntry
+                        house={h}
+                        testId="house-overlord"
+                        depth={depth}
+                        terms={null}
+                        breaches={0}
+                        hunger={null}
+                        villageName={villageName}
+                        selected={treePick?.key === key}
+                        repeat={repeat ? REPEAT_ABOVE : null}
+                        onClick={treeClick(key, h.houseId)}
+                      />
+                      {treeActions(key, h)}
+                    </Fragment>
+                  );
+                }
                 const agreement = view.agreements.find((x) => x.otherHouseId === h.houseId);
                 return (
-                  <Fragment key={h.houseId}>
+                  <Fragment key={key}>
                     <AgreementEntry
                       house={h}
                       testId="house-lord"
+                      depth={1}
                       terms={agreement?.terms ?? null}
                       breaches={0}
                       hunger={null}
@@ -257,12 +489,13 @@ export function VassalsPanel({
             <Row label="Vazalové" testId="house-vassals" marker={<Icon name="shield" />}>
               {(view.tree.length > 0 ? orderTree(view.tree, view.ownHouseId) : []).map((node) => {
                 const h = houseLinkOf(node.house);
+                const key = `down:${node.parentHouseId}>${node.house.houseId}`;
                 const agreement =
                   node.depth === 1
                     ? view.agreements.find((x) => x.vassalageId === node.vassalageId)
                     : undefined;
                 return (
-                  <Fragment key={node.vassalageId}>
+                  <Fragment key={key}>
                     <AgreementEntry
                       house={h}
                       testId={node.depth === 1 ? 'house-vassal' : 'house-subvassal'}
@@ -276,16 +509,22 @@ export function VassalsPanel({
                           ? { role: 'lord', years: agreement.levyYears }
                           : null
                       }
-                      selected={agreement !== undefined && pickedAgreement === node.vassalageId}
+                      repeat={node.repeat ? REPEAT_BELOW : null}
+                      selected={
+                        agreement !== undefined
+                          ? pickedAgreement === node.vassalageId
+                          : treePick?.key === key
+                      }
                       onClick={
                         agreement
                           ? () =>
                               setPickedAgreement(
                                 pickedAgreement === node.vassalageId ? null : node.vassalageId,
                               )
-                          : undefined
+                          : treeClick(key, h.houseId)
                       }
                     />
+                    {treeActions(key, h)}
                     {agreement && pickedAgreement === node.vassalageId && (
                       <AgreementActions
                         key={node.vassalageId}
@@ -386,6 +625,7 @@ export function VassalsPanel({
                       h.actions
                         ? () => {
                             setDraft(null);
+                            setTreePick(null);
                             setPickedId(pickedId === h.houseId ? null : h.houseId);
                           }
                         : undefined
@@ -395,145 +635,9 @@ export function VassalsPanel({
                 </span>
               ))}
               {view.others.map((h) =>
-                h.actions && pickedId === h.houseId ? (
-                  <div
-                    key={`actions-${h.houseId}`}
-                    data-testid="house-actions"
-                    className="flex w-full flex-col gap-1.5"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <PlayerAction
-                        label="Nabídnout vazalství"
-                        icon="seal"
-                        testId="house-offer"
-                        reason={h.actions.offer}
-                        busy={busy}
-                        onClick={() => setDraft({ house: h, direction: 'offer' })}
-                      />
-                      <PlayerAction
-                        label="Požádat o přijetí"
-                        icon="hands"
-                        testId="house-request"
-                        reason={h.actions.request}
-                        busy={busy}
-                        onClick={() => setDraft({ house: h, direction: 'request' })}
-                      />
-                      <PlayerAction
-                        label="Obchod"
-                        icon="cart"
-                        testId="house-trade"
-                        reason={h.actions.blocked ? 'Zablokován.' : null}
-                        busy={busy}
-                        onClick={() => setDraft({ house: h, direction: 'trade' })}
-                      />
-                      {captives.some((c) => c.houseId === h.houseId) && (
-                        <PlayerAction
-                          label="Výkupné zajatců"
-                          icon="seal"
-                          testId="house-ransom"
-                          reason={null}
-                          busy={busy}
-                          onClick={() => setDraft({ house: h, direction: 'ransom' })}
-                        />
-                      )}
-                      <PlayerAction
-                        label="Opovědět válku"
-                        icon="spears"
-                        testId="house-war"
-                        reason={h.actions.war}
-                        busy={busy}
-                        onClick={() => setDraft({ house: h, direction: 'war' })}
-                      />
-                      {h.actions.blocked ? (
-                        <PlayerAction
-                          label="Odblokovat"
-                          icon="gate-open"
-                          testId="house-unblock"
-                          reason={null}
-                          busy={busy}
-                          onClick={() => {
-                            setPickedId(null);
-                            run(() => onUnblock?.(h.houseId) ?? Promise.resolve());
-                          }}
-                        />
-                      ) : (
-                        <PlayerAction
-                          label="Blokovat"
-                          icon="gate"
-                          testId="house-block"
-                          reason={null}
-                          busy={busy}
-                          onClick={() => {
-                            setPickedId(null);
-                            run(() => onBlock?.(h.houseId) ?? Promise.resolve());
-                          }}
-                        />
-                      )}
-                    </div>
-                    {draft && draft.house.houseId === h.houseId && (
-                      <TermsForm
-                        key={`${h.houseId}-${draft.direction}`}
-                        rows={termRows(
-                          draft.direction === 'trade'
-                            ? openingTrade(view.ownHouseId, villages[0]?.id ?? null)
-                            : draft.direction === 'war'
-                              ? []
-                              : draft.direction === 'ransom'
-                                ? [
-                                    {
-                                      kind: 'ransom',
-                                      prisonerIds: [],
-                                      price: { ...emptyBundle(), grainKg: 100 },
-                                    },
-                                  ]
-                                : openingTerms(draft.direction, view.ownHouseId, h.houseId),
-                          view.ownHouseId,
-                          h,
-                        )}
-                        submitLabel={
-                          draft.direction === 'offer'
-                            ? 'Nabídnout vazalství'
-                            : draft.direction === 'trade'
-                              ? 'Nabídnout obchod'
-                              : draft.direction === 'war'
-                                ? 'Opovědět válku'
-                                : draft.direction === 'ransom'
-                                  ? 'Nabídnout výkupné'
-                                  : 'Požádat o přijetí'
-                        }
-                        submitIcon={
-                          draft.direction === 'offer'
-                            ? 'seal'
-                            : draft.direction === 'trade'
-                              ? 'cart'
-                              : draft.direction === 'war'
-                                ? 'spears'
-                                : draft.direction === 'ransom'
-                                  ? 'seal'
-                                  : 'hands'
-                        }
-                        allowEmpty={draft.direction === 'war'}
-                        busy={busy}
-                        context={{
-                          ...contextFor(h.houseId, draft.direction === 'offer'),
-                          ...(draft.direction === 'war' ? { demandFor: h.houseId } : {}),
-                        }}
-                        onCancel={() => setDraft(null)}
-                        onSubmit={(items, message) => {
-                          const war = draft.direction === 'war';
-                          setDraft(null);
-                          setPickedId(null);
-                          run(() =>
-                            war
-                              ? (onDeclareWar?.(h.houseId, items, message) ?? Promise.resolve())
-                              : (onOpenNegotiation?.(h.houseId, items, message) ??
-                                Promise.resolve()),
-                          );
-                        }}
-                      />
-                    )}
-                  </div>
-                ) : null,
+                h.actions && pickedId === h.houseId
+                  ? actionsBlock(view.ownHouseId, h, h.actions, () => setPickedId(null))
+                  : null,
               )}
             </Row>
           )}

@@ -1011,6 +1011,19 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
   portrét pozvaného a ikona nástupnictví, když se rozehrál). Důvod odmítnutí (limit kódů) je
   v popisku tlačítka a pod ním. Tlačítka Vypovědět, Nabídnout vazalství, Obchod, Blokovat a jednání
   zatím nejsou.
+- **Strom vazalů** ([family-tree.md](../design/family-tree.md) – Vazalové – strom vazalů): řádek
+  **Páni** je celý strom nahoru (`HouseView.treeAbove` v pořadí `orderTreeAbove` – pán pána hned
+  pod svým vazalem, odsazený podle patra, `lordsTree`): patro 1 je dnešní `house-lord` s dohodou
+  a `AgreementActions`, vyšší patra `house-overlord` (`AgreementEntry` bez podmínek – jen veřejné
+  údaje). Řádek **Vazalové** je celý strom dolů (`orderTree`). Oba pořádky (`orderBy`) do
+  opakovaného výskytu (`repeat`) nesestupují – jeho rody patří pod rozvinutý výskyt. Opakovaný rod
+  nese značku `copy.png` (`house-repeat`) s popiskem „Jeho páni jsou výš ve stromu“, resp. „Jeho
+  vazalové jsou výš ve stromu“. Klik na rod stromu bez přímé dohody (ani hráčův rod přes kruh) zavolá
+  server action `houseActions` (`{ target }` → `houseActionsForPlayer` → use-case `houseActions`;
+  hráč jen ze session) a pod výskytem ukáže tentýž blok `house-actions` jako řádek Hráči
+  (`actionsBlock`, `playerActionsView`); výběr v řádku Hráči a ve stromu se navzájem zavírá. Klíče
+  výskytů jsou hrany (`up:pán>vazal`, `down:pán>vazal`) – rod pod dvěma pány má u každého výskytu
+  podmínky své dohody (`housePanel` páruje dohody podle hrany).
 - **Data:** `useHouse` načte `HouseView` při otevření hry (pečeť u knihy), při otevření záložky
   Rod nebo Vazalové, po vydání a zrušení kódu a po každém novém upozornění mezi hráči. Klik na
   upozornění pozvánek, jednání, vazalství a sporů (`noticePanel` = `'vassals'`) otevře knihu na
@@ -1101,7 +1114,7 @@ Pravidla a use-casy: [world.md](world.md) – Vstup nováčka. Web jen zobrazuje
   ikonami `terms-add-*`, odebírají křížkem (přísaha ne).
 - `VassalsPanel.tsx`: páni a vazalové jako `AgreementEntry` (portrét + ikony podmínek + zlomená pečeť
   s počtem neplnění + ikona hladu); strom pod hráčem v pořadí `orderTree`, hloubka ≥ 2 odsazená
-  (`house-subvassal`, bez akcí). Klik na pána / přímého vazala → `AgreementActions`: **Nové podmínky**
+  (`house-subvassal`, bez tlačítek dohody – klik dá akce jako v řádku Hráči, viz Strom vazalů výš). Klik na pána / přímého vazala → `AgreementActions`: **Nové podmínky**
   (formulář nad podmínkami dohody bez přísahy → `openNegotiation`; do přijetí platí staré) a
   **Vypovědět** (vzkaz + potvrzení druhým tlačítkem `renounce-confirm` → `renounceVassalage`).
 - Testy: `lib/__tests__/terms-view.test.ts`, `hud/__tests__/TermsForm.behavior.test.tsx`,

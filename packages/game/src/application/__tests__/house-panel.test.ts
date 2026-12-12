@@ -387,6 +387,34 @@ describe('housePanel', () => {
     ]);
   });
 
+  it('rod pod dvěma pány stromu má u každého výskytu podmínky své dohody', async () => {
+    const { deps, make, vassalages } = await setup();
+    const me = await make('me', 0, 0, [30]);
+    const a = await make('a', 1, 0, [30]);
+    const b = await make('b', 2, 0, [30]);
+    const x = await make('x', 3, 0, [30]);
+    const swear = (lord: { id: string }, vassal: { id: string }, men: number) =>
+      vassalages.create({
+        lordHouseId: lord.id,
+        vassalHouseId: vassal.id,
+        terms: men > 0 ? { service: { men, days: 10 } } : {},
+        origin: 'negotiation',
+        sinceAt: NOW,
+        sinceDay: TODAY,
+      });
+    await swear(me, a, 0);
+    await swear(me, b, 0);
+    const ax = await swear(a, x, 1);
+    const bx = await swear(b, x, 2);
+
+    const data = await housePanel(deps, { playerId: 'me', today: TODAY });
+    const xs = data.tree.filter((n) => n.house.houseId === x.id);
+    expect(xs.map((n) => [n.parentHouseId, n.vassalageId, n.terms, !!n.repeat])).toEqual([
+      [a.id, ax.id, { service: { men: 1, days: 10 } }, false],
+      [b.id, bx.id, { service: { men: 2, days: 10 } }, true],
+    ]);
+  });
+
   it('pozvánky: volná místa, využitá s rozehraným pozvaným', async () => {
     const { deps, make, invites, activity } = await setup();
     await make('me', 0, 0, [30]);

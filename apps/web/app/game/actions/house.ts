@@ -4,6 +4,7 @@ import {
   answerNegotiationForPlayer,
   blockHouseForPlayer,
   unblockHouseForPlayer,
+  houseActionsForPlayer,
   housePanelForPlayer,
   familyTreeForPlayer,
   houseSpareForPlayer,
@@ -24,7 +25,7 @@ import {
 import { type NewcomerStatusView } from '@/lib/newcomer-view';
 import { decidePrisonerForPlayer } from '@/lib/prisoners';
 import { type FamilyView } from '@/lib/family-view';
-import { type HouseView } from '@/lib/house-view';
+import { type HouseView, type PlayerActionsView } from '@/lib/house-view';
 import { type MacroSpare } from '@bohemia/game';
 import {
   parseBlockInput,
@@ -60,6 +61,20 @@ export async function familyTree(): Promise<FamilyView | { error: string }> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };
   return familyTreeForPlayer(id);
+}
+
+/**
+ * Akce vůči rodu stromu vazalů na klik (family-tree.md – Vazalové): `{ target }` (id rodu) →
+ * `{ actions }`, null pro vlastní rod a rod s přímou dohodou. Hráč jen ze session.
+ */
+export async function houseActions(
+  input: unknown,
+): Promise<{ actions: PlayerActionsView | null } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const parsed = parseBlockInput(input);
+  if (parsed === null) return { error: INVALID_INPUT };
+  return houseActionsForPlayer(id, parsed.target);
 }
 
 /** Vydá novou pozvánku (nejvýš tři nevyužité): `{ code }` bez pomlčky, nebo důvod česky. */

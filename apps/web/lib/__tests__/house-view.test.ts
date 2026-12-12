@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { HousePanelData, PublicHouse } from '@bohemia/game';
+import type { HousePanelData, PanelAboveNode, PanelTreeNode, PublicHouse } from '@bohemia/game';
 import { parseRevokeInviteInput } from '../house-input';
-import { houseView } from '../house-view';
+import { houseView, orderTree, orderTreeAbove, playerActionsView } from '../house-view';
 
 const NOW = Date.parse('2026-11-05T12:00:00Z');
 const house = (houseId: string, lordName: string | null, ages: number[]): PublicHouse => ({
@@ -164,6 +164,96 @@ describe('houseView', () => {
       NOW,
     );
     expect(view.invites[0]?.label).toBe('Platí ještě 1 den');
+  });
+});
+
+describe('strom vazalů (family-tree.md – Vazalové)', () => {
+  const below = (h: string, parent: string, depth: number, repeat = false): PanelTreeNode => ({
+    house: house(h, h, [30]),
+    depth,
+    parentHouseId: parent,
+    vassalageId: `${parent}>${h}`,
+    terms: {},
+    breaches: 0,
+    hunger: null,
+    shield: { low: 1, high: 1 },
+    ...(repeat ? { repeat: true as const } : {}),
+  });
+  const above = (h: string, child: string, depth: number, repeat = false): PanelAboveNode => ({
+    house: house(h, h, [30]),
+    depth,
+    childHouseId: child,
+    ...(repeat ? { repeat: true as const } : {}),
+  });
+
+  it('každý rod hned pod svým pánem; do opakovaného výskytu se nesestupuje', () => {
+    // X je přímý vazal (rozvinutý) i vazal A (opakovaný); procházení narazí na opakovaný dřív
+    const tree = [
+      below('A', 'R', 1),
+      below('X', 'R', 1),
+      below('X', 'A', 2, true),
+      below('Y', 'X', 2),
+    ];
+    expect(orderTree(tree, 'R').map((n) => [n.house.houseId, n.parentHouseId])).toEqual([
+      ['A', 'R'],
+      ['X', 'A'],
+      ['X', 'R'],
+      ['Y', 'X'],
+    ]);
+  });
+
+  it('kruh: kořen jako opakovaný rod strom neopakuje', () => {
+    const tree = [below('A', 'R', 1), below('R', 'A', 2, true)];
+    expect(orderTree(tree, 'R').map((n) => n.house.houseId)).toEqual(['A', 'R']);
+  });
+
+  it('páni nahoru: pán pána hned pod svým vazalem, opakovaný bez pánů', () => {
+    const tree = [
+      above('L1', 'R', 1),
+      above('L2', 'R', 1),
+      above('L2', 'L1', 2, true),
+      above('T', 'L2', 2),
+    ];
+    expect(orderTreeAbove(tree, 'R').map((n) => [n.house.houseId, n.childHouseId])).toEqual([
+      ['L1', 'R'],
+      ['L2', 'L1'],
+      ['L2', 'R'],
+      ['T', 'L2'],
+    ]);
+  });
+
+  it('pohled nese strom pánů; akce rodu jako v řádku Hráči', () => {
+    const treeAbove = [above('L1', 'R', 1)];
+    const view = houseView(
+      {
+        hasHouse: true,
+        isolated: false,
+        inviteReason: null,
+        negotiations: [],
+        actions: {},
+        stewardships: [],
+        wars: [],
+        protectedUntil: null,
+        disputes: [],
+        fellows: [],
+        domainFood: null,
+        agreements: [],
+        tree: [],
+        treeAbove,
+        status: {},
+        own: null,
+        lords: [],
+        vassals: [],
+        others: [],
+        invites: [],
+        freeInviteSlots: 0,
+      },
+      NOW,
+    );
+    expect(view.treeAbove).toEqual(treeAbove);
+    expect(
+      playerActionsView({ offer: null, request: 'Už má pána.', blockedByMe: true, war: null }),
+    ).toEqual({ offer: null, request: 'Už má pána.', blocked: true, war: null });
   });
 });
 

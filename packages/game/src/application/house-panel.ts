@@ -418,6 +418,9 @@ export async function housePanel(
   const aboveNodes = vassalTree(await deps.vassalages.edgesAbove(own.id), own.id, 'above');
   const recordsOf = new Map<string, Awaited<ReturnType<VassalageRepository['activeOf']>>>();
   recordsOf.set(own.id, vassalages);
+  // podmínky podle hrany (pán > vazal): rod pod dvěma pány stromu má u každého výskytu svou dohodu
+  const edgeKey = (node: { parentHouseId: string; houseId: string }): string =>
+    `${node.parentHouseId}>${node.houseId}`;
   const treeRecords = new Map<string, (typeof vassalages)[number]>();
   for (const node of treeNodes) {
     let list = recordsOf.get(node.parentHouseId);
@@ -428,7 +431,7 @@ export async function housePanel(
     const record = list.find(
       (v) => v.lordHouseId === node.parentHouseId && v.vassalHouseId === node.houseId,
     );
-    if (record) treeRecords.set(node.houseId, record);
+    if (record) treeRecords.set(edgeKey(node), record);
   }
 
   const allInvites = await deps.invites.listOf(input.playerId);
@@ -549,7 +552,7 @@ export async function housePanel(
   });
 
   const tree = treeNodes.flatMap((node): PanelTreeNode[] => {
-    const record = treeRecords.get(node.houseId);
+    const record = treeRecords.get(edgeKey(node));
     if (!record) return [];
     return [
       {
