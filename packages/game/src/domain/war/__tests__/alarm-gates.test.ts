@@ -12,13 +12,13 @@ import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { journeyAlarmHost } from '../journey-alarm';
 import { journeyWrecks, seenWithWrecks } from '../journey-site';
 import { journeyOwnGates } from '../journey-carts';
-import type { JourneyIntent, JourneyState } from '../journey-types';
+import type { JourneyIntent, JourneyState, PartyPresence } from '../journey-types';
 import { marchPath } from '../march';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { battleFieldOf } from '../raid';
 import type { SeenCell } from '../seen';
 import type { GridCell } from '../../village/people/world-grid';
-import { gridOf, tickContext } from '../tick-context';
+import { gridOf, sameCell, tickContext } from '../tick-context';
 import { hoursPerTick, msOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
@@ -365,6 +365,81 @@ describe('správce otevře brány den po odchodu nepřítele', () => {
       { kind: 'steward-gates', closed: true },
       { kind: 'steward-gates', closed: false },
     ]);
+  });
+});
+
+describe('správce otevře brány až po odchodu posledního, kvůli komu je zavřel', () => {
+  const ticksPerDay = Math.ceil(24 / hoursPerTick(clock));
+
+  /** Skupina výpravy `j2` jiného rodu na mapě Kněžic; `shutGates` – správce Kněžic kvůli ní zavřel. */
+  const stayer = (shutGates?: string[]): PartyPresence => ({
+    journeyId: 'j2',
+    partyId: 1,
+    playerId: 'p3',
+    houseId: 'h3',
+    villageId: 'hrad',
+    fight: null,
+    groups: [{ cell: { ...CELL }, pos: { x: 600, z: 250 }, members: [1, 2] }],
+    ...(shutGates ? { shutGates } : {}),
+  });
+
+  /**
+   * Výprava `j1` zavře brány Kněžic, pak odejde na `leave` (Lhota – skončí doma) a `stayDays` dní
+   * po odchodu stojí na mapě skupina `other`; pak odejde i ona a běží se ještě 3 dny.
+   */
+  function bothLeave(
+    other: PartyPresence,
+    leave: GridCell,
+    stayDays: number,
+  ): { state: JourneyState; events: NewVillageEvent[]; leftDay: number; endedFirst: boolean } {
+    let here = true;
+    const w: CampaignWorld = {
+      ...worldOf(),
+      partiesOn: (cell) => (here && sameCell(cell, CELL) ? [other] : []),
+    };
+    const first = inChunks(journey(), DECIDED, 40, w);
+    const events = [...first.events];
+    const state = first.state;
+    for (const g of state.groups) {
+      g.cell = { ...leave };
+      g.pos = sameCell(leave, HOME.cell) ? { ...HOME.pos } : { x: 0, z: 0 };
+    }
+    const stay = inChunks(state, state.tick + stayDays * ticksPerDay, 1, w);
+    events.push(...stay.events);
+    const leftDay = stay.state.day;
+    const endedFirst = journeyFinished(stay.state);
+    here = false;
+    const rest = inChunks(stay.state, stay.state.tick + 3 * ticksPerDay, 1, w);
+    events.push(...rest.events);
+    return { state: rest.state, events, leftDay, endedFirst };
+  }
+
+  it('výprava odejde, jiná, kvůli které správce zavřel, zůstane – otevře den po jejím odchodu', () => {
+    const r = bothLeave(stayer(['knezice']), { x: 0, y: 1 }, 3);
+    expect(gateEvents(r.events)).toEqual([
+      { kind: 'steward-gates', closed: true },
+      { kind: 'steward-gates', closed: false },
+    ]);
+    const open = r.events.find(
+      (e) => e.villageId === 'knezice' && e.body.kind === 'steward-gates' && !e.body.closed,
+    )!;
+    expect(open.day).toBe(r.leftDay + 1);
+    expect(kneziceAlarm(r.state)!.gates!.threatDay).toBe(r.leftDay);
+  });
+
+  it('výprava skončí doma, jiná, kvůli které správce zavřel, zůstane – otevření nechá na ní', () => {
+    const r = bothLeave(stayer(['knezice']), HOME.cell, 3);
+    expect(r.endedFirst).toBe(true);
+    expect(gateEvents(r.events)).toEqual([{ kind: 'steward-gates', closed: true }]);
+    expect(kneziceAlarm(r.state)!.gates!.opened).toBeUndefined();
+  });
+
+  it('skupina jiného rodu, kvůli které správce nezavřel, otevření nezdrží', () => {
+    const r = bothLeave(stayer(), { x: 0, y: 1 }, 3);
+    const open = r.events.find(
+      (e) => e.villageId === 'knezice' && e.body.kind === 'steward-gates' && !e.body.closed,
+    )!;
+    expect(open.day).toBeLessThan(r.leftDay);
   });
 });
 

@@ -2851,12 +2851,15 @@ nepřátelské úmysly“ (fortifications.md – Kdo zavírá bránu).
   obránci mostu – `journeyOwnGates`) jdou i přes překryv s branami své vsi otevřenými (`gridOf`
   bere překryv jako zavřenou bránu).
 - **Otevře** – `stewardGatesStep` v `journeyAlarmStep` po `decideBridges`: dokud na mapě vsi stojí
-  nepřítel (`enemyStays` – hlouček výpravy s živým mužem, nebo skupina jiné výpravy téhož rodu
-  z `partiesOn`; nenačtená – `MissingData`), `threatDay = s.day`; v den `returnDayAfter(threatDay)`
-  pošle `steward-gates { closed: false }` a zapíše `opened`. Výprava skončila dřív
-  (`journeyAlarmEnd` → `stewardGatesEnd`) – otevření na `max(dnes, returnDayAfter(threatDay))`,
-  nestojí-li na mapě vsi jiná výprava téhož rodu (tu nechá jejímu varování). Jiné rody mají vlastní
-  výpravu a vlastní varování (návrh Clauda). Všechny konce výpravy (Domů, konec nájezdu, dezerce,
+  nepřítel (`enemyStays` – hlouček výpravy s živým mužem, nebo `othersStay`: skupina jiné výpravy
+  z `partiesOn` téhož rodu, nebo výpravy, kvůli které správce brány té vsi také zavřel – fakta
+  `PartyPresence.shutGates` z jejího bodu, záznamy `gates` bez `opened`; nenačtená – `MissingData`),
+  `threatDay = s.day`; v den `returnDayAfter(threatDay)` pošle `steward-gates { closed: false }`
+  a zapíše `opened`. Výprava skončila dřív (`journeyAlarmEnd` → `stewardGatesEnd`) – otevření na
+  `max(dnes, returnDayAfter(threatDay))`, nestojí-li na mapě vsi taková jiná výprava (`othersStay`
+  – tu nechá jejímu varování; výprava se `shutGates` má vlastní záznam, otevře tedy ona). Dva
+  nepřátelé na mapě: brány otevře až den po odchodu posledního; skupina, kvůli které správce
+  nezavřel (ves o ní neví), otevření nezdrží (návrh Clauda). Všechny konce výpravy (Domů, konec nájezdu, dezerce,
   smrt či zajetí posledních lidí, `all-home` po Začít znovu) vedou přes `settleDone` / zánik domova
   do `stepJourney` → `journeyAlarmEnd`; takt platí, až doběhne i ten – čeká-li konec na data
   (`partiesOn` v `stewardGatesEnd` se v kole workeru ptá na mapu vsi poprvé – `MissingData`), takt se
@@ -2870,7 +2873,8 @@ nepřátelské úmysly“ (fortifications.md – Kdo zavírá bránu).
 - Testy `war/__tests__/alarm-gates.test.ts` (zavření, překryv v mřížce a boji, posel vyjde, lidé vsi
   projdou, hráč u hry nic, po kouscích, otevření po odchodu a na konci výpravy, použití ve vsi;
   `workerRounds` – kola jako ve workeru s dočítáním `partiesOn`: přechod na jinou mapu, Domů,
-  `all-home`, smrt na mapě vsi, `gatesLeftShut`) a `restart-game.test.ts` (discard otevře brány cizí
+  `all-home`, smrt na mapě vsi, `gatesLeftShut`; jiná výprava se `shutGates` na mapě vsi zdrží
+  otevření, cizí bez něj ne), `party-presence.test.ts` (`shutGates` ve faktech) a `restart-game.test.ts` (discard otevře brány cizí
   vsi).
 
 ## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – domain/war/campaign-to-journey.ts)

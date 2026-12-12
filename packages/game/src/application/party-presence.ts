@@ -141,6 +141,10 @@ function factsOf(s: JourneyState, groups: readonly JourneyGroup[]): PresenceGrou
 
 /** Fakta skupiny `p` výpravy `s` s hloučky `groups`. */
 function presenceOf(s: JourneyState, p: JourneyParty, groups: PresenceGroup[]): PartyPresence {
+  // vsi, jejichž brány kvůli výpravě zavřel správce (`stewardGatesStep` jiné výpravy na jejich mapě)
+  const shutGates = (s.alarm?.villages ?? [])
+    .filter((v) => v.gates !== undefined && v.gates.opened !== true)
+    .map((v) => v.villageId);
   return {
     journeyId: s.id,
     partyId: p.id,
@@ -151,6 +155,7 @@ function presenceOf(s: JourneyState, p: JourneyParty, groups: PresenceGroup[]): 
     ...(p.joining ? { joining: { ...p.joining } } : {}),
     groups,
     home: structuredClone(s.home),
+    ...(shutGates.length > 0 ? { shutGates } : {}),
   };
 }
 

@@ -18,8 +18,8 @@ import {
 // Brány správcem (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026: „Bránu zavírá hráč
 // nebo správce ve chvíli, kdy usoudí, že příchozí mají nepřátelské úmysly“; plán
 // 2026-12-12-gate-control – Rozhodnutí plánu 4, 10 a 11): správce zavře brány vsi, když za ni
-// při varování rozhoduje (`decideVillage`), a den po odchodu nepřítele z mapy vsi je otevře
-// (`returnDayAfter` – tentýž den, kdy vyvede lidi z útočiště). Stav vsi mění jen ves (událost
+// při varování rozhoduje (`decideVillage`), a den po odchodu posledního nepřítele z mapy vsi je
+// otevře (`returnDayAfter` – tentýž den, kdy vyvede lidi z útočiště). Stav vsi mění jen ves (událost
 // `steward-gates`); do dne po rozhodnutí platí zavření ve výpravě útočníka hned jako překryv
 // (`stewardGatesShut` → `withGatesShut` v `gridOf` a `battleFieldOf`). Jen det-math.
 
@@ -57,8 +57,9 @@ export function stewardGatesShut(
 
 /**
  * Po rozhodnutích správce v taktu (`journeyAlarmStep`): dokud na mapě vsi stojí nepřítel
- * (`enemyStays`), posouvá se `threatDay`; v den `returnDayAfter(threatDay)` správce brány otevře
- * (`steward-gates { closed: false }`, jednou – `opened`).
+ * (`enemyStays` – i jiná výprava, kvůli které správce brány zavřel), posouvá se `threatDay`; v den
+ * `returnDayAfter(threatDay)` správce brány otevře (`steward-gates { closed: false }`, jednou –
+ * `opened`).
  */
 export function stewardGatesStep(
   s: JourneyState,
@@ -69,7 +70,7 @@ export function stewardGatesStep(
   for (const v of host.alarm?.villages ?? []) {
     const g = v.gates;
     if (!g || g.opened) continue;
-    if (enemyStays(s, alarmCellOf(v), ctx)) {
+    if (enemyStays(s, v.villageId, alarmCellOf(v), ctx)) {
       g.threatDay = s.day;
       continue;
     }
@@ -81,8 +82,9 @@ export function stewardGatesStep(
 
 /**
  * Výprava skončila (`journeyAlarmEnd`) a správce brány ještě neotevřel: otevře je v den
- * `returnDayAfter(threatDay)` (nejdřív dnes), nestojí-li na mapě vsi jiná výprava téhož rodu – tu
- * nechá rozhodnout její vlastní varování (vlastní záznam `gates`).
+ * `returnDayAfter(threatDay)` (nejdřív dnes), nestojí-li na mapě vsi jiná výprava téhož rodu nebo
+ * výprava, kvůli které správce brány také zavřel (`othersStay`) – tu nechá rozhodnout její vlastní
+ * varování (vlastní záznam `gates`).
  */
 export function stewardGatesEnd(
   s: JourneyState,
@@ -92,7 +94,7 @@ export function stewardGatesEnd(
 ): void {
   for (const v of host.alarm?.villages ?? []) {
     const g = v.gates;
-    if (!g || g.opened || kinStays(s, alarmCellOf(v), ctx)) continue;
+    if (!g || g.opened || othersStay(s, v.villageId, alarmCellOf(v), ctx)) continue;
     villageEvent(host, out, v.villageId, openDay(g, s.day), {
       kind: 'steward-gates',
       closed: false,
@@ -121,18 +123,26 @@ function openDay(g: NonNullable<AlarmVillage['gates']>, today: number): number {
 }
 
 /**
- * Stojí na mapě `cell` nepřítel vsi – hlouček výpravy s živým mužem, nebo skupina jiné výpravy
- * téhož rodu (`kinStays`)? Jiné rody mají vlastní výpravu s vlastním varováním (návrh Clauda).
+ * Stojí na mapě `cell` vsi `villageId` nepřítel vsi – hlouček výpravy s živým mužem, nebo skupina
+ * jiné výpravy, která vsi brání otevřít (`othersStay`)?
  */
-function enemyStays(s: JourneyState, cell: GridCell, ctx: TickContext): boolean {
+function enemyStays(s: JourneyState, villageId: string, cell: GridCell, ctx: TickContext): boolean {
   const live = new Set(
     s.members.filter((m) => m.status === 'active' && m.captive === undefined).map((m) => m.group),
   );
-  return s.groups.some((g) => sameCell(g.cell, cell) && live.has(g.id)) || kinStays(s, cell, ctx);
+  return (
+    s.groups.some((g) => sameCell(g.cell, cell) && live.has(g.id)) ||
+    othersStay(s, villageId, cell, ctx)
+  );
 }
 
-/** Stojí na mapě `cell` skupina jiné výpravy rodu výpravy (`partiesOn`; nenačtené – takt čeká)? */
-function kinStays(s: JourneyState, cell: GridCell, ctx: TickContext): boolean {
+/**
+ * Stojí na mapě `cell` vsi `villageId` skupina jiné výpravy téhož rodu, nebo jiné výpravy, kvůli
+ * které správce brány vsi zavřel a ještě neotevřel (`PartyPresence.shutGates` – každý nepřítel, o
+ * kterém ves ví: skupina rodu ve válce s rodem vsi i útočník, kvůli kterému ves vyhlásila varování;
+ * návrh Clauda)? Skupina, o které ves neví, otevření nezdrží. Nenačtené (`partiesOn`) – takt čeká.
+ */
+function othersStay(s: JourneyState, villageId: string, cell: GridCell, ctx: TickContext): boolean {
   const on = ctx.world.partiesOn;
   if (on === undefined) return false;
   const found = on(cell);
@@ -140,7 +150,7 @@ function kinStays(s: JourneyState, cell: GridCell, ctx: TickContext): boolean {
   return outsidePresences(found).some(
     (p) =>
       p.journeyId !== s.id &&
-      p.houseId === s.houseId &&
+      (p.houseId === s.houseId || p.shutGates?.includes(villageId) === true) &&
       p.groups.some((g) => sameCell(g.cell, cell) && g.members.length > 0),
   );
 }

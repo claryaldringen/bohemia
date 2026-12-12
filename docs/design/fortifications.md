@@ -498,8 +498,11 @@ branou projdou, se počítají skupiny všech vsí rodu výpravy, nejen domovsk�
   přítomný hráč ([skupiny](groups.md), řádky 52–53) – i když boj nájezdu už běží. Návštěva v míru
   varování nevyhlásí, brány proto zůstanou otevřené.
 - **Kdy správce brány otevře** (návrh Clauda): den po tom, co z mapy vsi odejde poslední nepřítel –
-  tentýž den, kdy vyvede lidi z útočiště domů ([skupiny](groups.md), řádek 53). Otevře jen brány,
-  které zavřel sám; bránu zavřenou hráčem nechá zavřenou. O branách rozhoduje jednou za varování,
+  tentýž den, kdy vyvede lidi z útočiště domů ([skupiny](groups.md), řádek 53). Nepřítel je každá
+  skupina, kvůli které správce brány zavřel – skupina rodu ve válce s rodem vsi i útočník, kvůli
+  kterému ves vyhlásila varování; stojí-li na mapě dva nepřátelé a jeden odejde, brány zůstanou
+  zavřené, dokud neodejde i druhý. Skupina, o které ves neví, otevření
+  nezdrží (návrh Clauda 12. 12. 2026). Otevře jen brány, které zavřel sám; bránu zavřenou hráčem nechá zavřenou. O branách rozhoduje jednou za varování,
   jako o poslovi a útěku – bránu, kterou pak hráč otevře, v tomtéž varování znovu nezavře.
 - **Zavřená brána nepropustí cizí skupinu** – lidem rodu, kterému ves patří (skupiny hráče
   i lidé, které ves sama posílá ven), se otevře a za nimi se zase zavře (návrh Clauda – brána se

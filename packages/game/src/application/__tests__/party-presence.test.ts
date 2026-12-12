@@ -7,6 +7,7 @@ import {
   runWoods,
   woodsIntent,
 } from '../../domain/war/__tests__/forest-fixtures';
+import type { AlarmVillage } from '../../domain/war/alarm-types';
 import { forestViews } from '../expedition-view';
 import { presencesIn } from '../party-presence';
 
@@ -44,6 +45,40 @@ describe('presencesIn – jezdci hloučku', () => {
     const riders = p!.groups.flatMap((g) => g.riders ?? []);
     expect(riders).toEqual([{ personId: 1, horseId: 51 }, { personId: 2 }]);
     expect(p!.groups.flatMap((g) => g.members).sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  it('vsi, jejichž brány kvůli výpravě zavřel správce a neotevřel – `shutGates` (Kdo zavírá bránu)', () => {
+    const s = newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: { villageId: 'lhota', name: 'Lhota', cell: CELL, pos: { x: 5, z: 5 } },
+        recruits: [
+          { ref: { villageId: 'lhota', personId: 1 }, lord: true, strength: 1, fight: 50 },
+        ],
+        startMs: msOfTick(LAUNCH, world),
+      },
+      world,
+    );
+    expect(presencesIn(s, CELL)[0]).not.toHaveProperty('shutGates');
+    const alarmed = (villageId: string, gates?: { opened?: true }): AlarmVillage => ({
+      villageId,
+      owner: { playerId: null, npc: true, houseId: 'h2' },
+      seenTick: LAUNCH,
+      seenAt: { cell: CELL, pos: { x: 0, z: 0 } },
+      warnTick: LAUNCH,
+      by: 'villager',
+      ...(gates ? { gates: { day: 1, tick: LAUNCH, threatDay: 1, ...gates } } : {}),
+    });
+    s.alarm = {
+      villages: [alarmed('a', {}), alarmed('b', { opened: true }), alarmed('c')],
+      messengers: [],
+      flights: [],
+      nextRef: 0,
+    };
+    expect(presencesIn(s, CELL)[0]!.shutGates).toEqual(['a']);
   });
 
   it('skupina bez jezdců – fakta beze změny (bez `riders`)', () => {

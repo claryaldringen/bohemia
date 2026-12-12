@@ -867,6 +867,12 @@ export interface PartyPresence {
    * nezajmou, jen odejdou z boje.
    */
   home?: CampaignVillage;
+  /**
+   * Vsi, jejichž brány kvůli výpravě zavřel správce a ještě je neotevřel (`AlarmVillage.gates` bez
+   * `opened`; fortifications.md – Kdo zavírá bránu): správce jiné výpravy na mapě takové vsi brány
+   * neotevře, dokud tu skupina stojí (`stewardGatesStep`). Chybí – žádné.
+   */
+  shutGates?: string[];
 }
 
 /**
