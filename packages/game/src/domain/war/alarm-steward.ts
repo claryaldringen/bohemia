@@ -1,4 +1,5 @@
 import type { Landscape } from '../landscape';
+import { stewardShutGates } from './alarm-gates';
 import { villageGate } from '../village/people/departure';
 import type { VillageState } from '../village/types';
 import {
@@ -228,6 +229,8 @@ function decideVillage(
       ...(choice.unarmedOnly ? { unarmedOnly: true as const } : {}),
     });
   }
+  // brány vsi zavře (fortifications.md – Kdo zavírá bránu; plán 2026-12-12-gate-control – Úloha 4)
+  stewardShutGates(s, v, tick, home, out);
   v.decided = 'steward';
 }
 

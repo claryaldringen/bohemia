@@ -24,6 +24,7 @@ import {
   villageHasPlague,
 } from '../village/disasters/plague-carriers';
 import { stewardDefends } from './flight';
+import { withGatesShut } from './gate-overlay';
 import { refugeRout } from './rout';
 import { planDefense, type RefugeLoad } from './stance';
 import {
@@ -151,13 +152,16 @@ export function battleFieldOf(s: RaidHost, ctx: TickContext): BattleField {
   const map = ctx.world.landscapeOf(s.target.cell);
   if (map === null) throw new MissingData([{ ...s.target.cell }], []);
   const grid = gridOf(s.target.cell, s.day, ctx);
-  const key = `${s.target.villageId}@${s.day}`;
+  // brány zavřené správcem výpravy, které ves ještě nezná (`ctx.gatesShut` – překryv)
+  const shut = ctx.gatesShut?.(s.target.villageId, s.day) === true;
+  const key = `${s.target.villageId}@${s.day}${shut ? ':shut' : ''}`;
   const onMap = targetOnMap(s, map);
   let forts = onMap ? ctx.forts.get(key) : [];
   if (!forts) {
     const village = ctx.world.villageAt(s.target.villageId, s.day);
     if (village === null) throw new MissingData([], [s.target.villageId]);
-    forts = battleForts(map.landscape, village.fortifications ?? []);
+    const gated = shut ? withGatesShut(village) : village;
+    forts = battleForts(map.landscape, gated.fortifications ?? []);
     ctx.forts.set(key, forts);
     ctx.fuel.set(key, forts.length > 0 ? fuelOf(village) : []);
   }

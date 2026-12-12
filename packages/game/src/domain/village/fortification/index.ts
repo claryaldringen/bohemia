@@ -16,6 +16,7 @@ export * from './segments';
 export * from './sections';
 export * from './section-spans';
 export * from './gates';
+export * from './gate-state';
 export * from './cost';
 export * from './band';
 export * from './walls';

@@ -1,4 +1,4 @@
-import { gateClosed, gateStands } from '../village/fortification';
+import { gateClosed, gateUsable } from '../village/fortification';
 import type { VillageState } from '../village/types';
 
 // Brány jinak, než jak je ves nechala (fortifications.md – Kdo zavírá bránu; plán
@@ -38,12 +38,13 @@ export function withGatesOpen(state: VillageState): VillageState {
 }
 
 /**
- * Ves se všemi stojícími branami zavřenými (otevřené zavřel správce – `closed: 'steward'`) – bez
- * otevřené stojící brány tentýž stav. Vstup nemění.
+ * Ves se všemi použitelnými branami zavřenými (otevřené zavřel správce – `closed: 'steward'`, jako
+ * událost `steward-gates` – `stewardGates`) – bez otevřené použitelné brány tentýž stav. Vstup
+ * nemění.
  */
 export function withGatesShut(state: VillageState): VillageState {
   const forts = state.fortifications ?? [];
-  if (!forts.some((f) => f.gates.some((g) => gateStands(g) && g.closed === undefined))) {
+  if (!forts.some((f) => f.gates.some((g) => g.closed === undefined && gateUsable(f, g)))) {
     return state;
   }
   const known = shut.get(state);
@@ -53,7 +54,7 @@ export function withGatesShut(state: VillageState): VillageState {
     fortifications: forts.map((f) => ({
       ...f,
       gates: f.gates.map((g) =>
-        gateStands(g) && g.closed === undefined ? { ...g, closed: 'steward' as const } : g,
+        g.closed === undefined && gateUsable(f, g) ? { ...g, closed: 'steward' as const } : g,
       ),
     })),
   };

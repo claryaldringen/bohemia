@@ -1,4 +1,5 @@
 import type { WorldClock } from '../calendar';
+import { stewardGatesShut } from './alarm-gates';
 import { cloneData } from '../village/core/clone';
 import {
   carriesPlague,
@@ -351,6 +352,8 @@ function journeyTick(
   const { seen, ...rest } = state;
   const s: JourneyState = cloneData(rest);
   if (seen) s.seen = seen;
+  // zavření bran správcem platí v mřížce a boji výpravy hned (`stewardGatesShut` – překryv)
+  ctx.gatesShut = (villageId, day): boolean => stewardGatesShut(s.alarm, villageId, day);
   s.tick = tick;
   const day = dayOfTick(tick, ctx.world.clock);
   s.throughDay = dayOfTick(tick + 1, ctx.world.clock) - 1;

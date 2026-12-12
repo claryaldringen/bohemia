@@ -2826,6 +2826,37 @@ step-journeys-bridge-defence.test.ts` (worker: nová výprava hráče vsi s obr�
   vznikne i tak – ženy utečou do lesa jednotkami). Rozhodnutí a napadení přijdou v témže taktu jako
   Útok (pár taktů po něm) – test čeká na zpracování záměru (takt bodu), ne na uložený Útok na most.
 
+## Brány správcem (plán 2026-12-12-gate-control – `domain/war/alarm-gates.ts`)
+
+Martin 12. 12. 2026: „Bránu zavírá hráč nebo správce ve chvíli, kdy usoudí, že příchozí mají
+nepřátelské úmysly“ (fortifications.md – Kdo zavírá bránu).
+
+- **Zavře** – `decideVillage` (`alarm-steward.ts`), když za ves při varování rozhoduje správce, po
+  poslovi a útěku zavolá `stewardShutGates`: ves s bránou, o které správce rozhoduje
+  (`stewardHasGate` – použitelná brána nezavřená hráčem; `gateUsable` – stojí na postaveném dílu),
+  dostane `steward-gates { closed: true }` na dnešek a varování záznam
+  `AlarmVillage.gates = { day, tick, threatDay }` (volitelné). Rozhoduje jednou – záznam už je,
+  hráč u hry nebo 'ask' → nic.
+- **Překryv** – ves událost použije nejpozději další den; do té doby platí zavření ve výpravě
+  útočníka hned: `journeyTick` nastaví `ctx.gatesShut` = `stewardGatesShut(s.alarm, ves, den)`
+  (záznam bez `opened` a `den ≤ gates.day + 1`), `gridOf` / `mapGrid` pak berou ves z
+  `withGatesShut` (paměť klíčem `:shut`) a `battleFieldOf` opevnění z ní (`ctx.forts` klíčem
+  `:shut`) – boj začne se zavřenými branami. Lidé vsi (posel, průvod útěku – `alarmOwnGates`,
+  obránci mostu – `journeyOwnGates`) jdou i přes překryv s branami své vsi otevřenými (`gridOf`
+  bere překryv jako zavřenou bránu).
+- **Otevře** – `stewardGatesStep` v `journeyAlarmStep` po `decideBridges`: dokud na mapě vsi stojí
+  nepřítel (`enemyStays` – hlouček výpravy s živým mužem, nebo skupina jiné výpravy téhož rodu
+  z `partiesOn`; nenačtená – `MissingData`), `threatDay = s.day`; v den `returnDayAfter(threatDay)`
+  pošle `steward-gates { closed: false }` a zapíše `opened`. Výprava skončila dřív
+  (`journeyAlarmEnd` → `stewardGatesEnd`) – otevření na `max(dnes, returnDayAfter(threatDay))`,
+  nestojí-li na mapě vsi jiná výprava téhož rodu (tu nechá jejímu varování). Jiné rody mají vlastní
+  výpravu a vlastní varování (návrh Clauda).
+- **Ves** – `steward-gates` (`inbox.ts` → `stewardGates` v `fortification/gate-state.ts`): zavře
+  použitelné otevřené brány (`closed: 'steward'`), otevře jen zavřené správcem; brána hráče
+  zůstane. Idempotentní.
+- Testy `war/__tests__/alarm-gates.test.ts` (zavření, překryv v mřížce a boji, posel vyjde, lidé vsi
+  projdou, hráč u hry nic, po kouscích, otevření po odchodu a na konci výpravy, použití ve vsi).
+
 ## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – domain/war/campaign-to-journey.ts)
 
 Běžící tažení mimo boj a nájezd převede worker na výpravu se stejným id (`docs/code/war.md` – Převod

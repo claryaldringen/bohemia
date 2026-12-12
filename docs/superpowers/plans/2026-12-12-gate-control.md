@@ -140,10 +140,31 @@ v `battle-gates.test.ts`; únik z buňky stěny netřeba). Dnešní testy, kter�
 - Test: `domain/war/__tests__/alarm-gates.test.ts` – správce (ves bez hráče, NPC rod, hráč pryč déle než `absentTicks`) při varování zavře: záznam `gates`, událost `steward-gates` s `ref` podle výpravy a vsi, mřížka výpravy hned bez průchodu branou, boj začne se zavřenými; hráč u hry (`deciderOf` = player) – nic; 'ask' – nic, dokud nerozhodne správce; takt dvakrát / po kouscích = jedna událost; ves bez stojící brány – žádná událost; nepřítel na mapě – `threatDay` se posouvá; den `returnDayAfter(threatDay)` po odchodu – `steward-gates { closed: false }` jednou; konec výpravy s nepřítelem na mapě – nic, bez něj – otevření dopsané; překryv po dni `day + 1` už neplatí (stav vsi rozhoduje). `domain/village/core/__tests__/inbox*.test.ts` – `steward-gates` zavře jen stojící otevřené, otevře jen `'steward'` (brána hráče zůstane), zbořená beze změny; idempotentní.
 - Docs: `docs/code/journey.md` (nový oddíl „Brány správcem (plán 2026-12-12-gate-control – `domain/war/alarm-gates.ts`)“ za Obranou mostu správcem), `docs/code/war.md` (Varování – rozhodnutí správce), `docs/code/news.md` nebo `docs/code/world.md` (Schránka vsi – nový druh události, je-li tam výčet)
 
-- [ ] **Step 1: Testy** podle seznamu.
-- [ ] **Step 2:** FAIL → **Step 3:** záznam a událost v `decideVillage`, použití ve vsi, překryv v `gridOf` a `battleFieldOf`.
-- [ ] **Step 4:** otevření (`stewardGatesStep`, konec výpravy) → PASS; `npm run test`.
-- [ ] **Step 5:** docs, commit `feat(game): správce zavře brány při varování`.
+- [x] **Step 1: Testy** podle seznamu.
+- [x] **Step 2:** FAIL → **Step 3:** záznam a událost v `decideVillage`, použití ve vsi, překryv v `gridOf` a `battleFieldOf`.
+- [x] **Step 4:** otevření (`stewardGatesStep`, konec výpravy) → PASS; `npm run test`.
+- [x] **Step 5:** docs, commit `feat(game): správce zavře brány při varování`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Překryv nese `TickContext.gatesShut` (nastaví ho `journeyTick`
+na `stewardGatesShut(s.alarm, …)` – záznam bez `opened`, nejdéle do dne po rozhodnutí); `mapGrid`
+a `battleFieldOf` z něj berou `withGatesShut` (paměti s klíčem `:shut`), bez pole
+`BattleField.gatesShut` (viz Úloha 3). `gridOf` s lidmi vsi bere překryv jako zavřenou bránu – jinak
+by posel správce z vsi nevyšel (test „posel správce vyjde zavřenou branou vlastní vsi“ to hlídá).
+Správce zavírá a ves zavře jen **použitelné** brány (stojí na postaveném dílu – `gateUsable`
+v novém `fortification/gate-state.ts`, jako akce hráče); záznam a událost dostane ves, má-li bránu
+nezavřenou hráčem (`stewardHasGate`) – i když už ji zavřel správce jiné výpravy, aby ji ta výprava
+po odchodu svého nepřítele otevřela. Nepřítel na mapě vsi (`enemyStays`, návrh Clauda – nejjednodušší
+podle kódu): hlouček výpravy útočníka s živým mužem, nebo skupina jiné výpravy téhož rodu
+(`partiesOn`); `enemyOn` z `journey-hide.ts` se nehodí – je psaný pro výpravu obránce (vynechává
+rod výpravy, `enemyHouses` jsou nepřátelé útočníka). Jiné rody mají vlastní výpravu s vlastním
+varováním a záznamem. Známá mez navíc ke 4: stojí-li na mapě zároveň nepřítel jiného rodu, otevře
+správce první výpravy brány už po odchodu svého nepřítele. Hradiště varované poslem rozhoduje
+o svých branách samo (jeho mapa nepřítele nemá – otevře den po rozhodnutí). Testy jsou v jednom
+souboru `alarm-gates.test.ts` (i použití `steward-gates` ve vsi – ne v `inbox.test.ts`, chybí tam
+fixtura opevnění) a doplňují testy, které Úloha 2 nedala: posel správce vyjde zavřenou branou,
+průvod útěku (`alarmOwnGates`) a obránci mostu (`journeyOwnGates` rodu vsi) projdou oba směry
+mřížkou s překryvem i s branou zavřenou správcem ve stavu vsi, cizí výprava ne. Výčet druhů událostí
+schránky v `docs/code` není, proto bez zápisu do `news.md` / `world.md`.
 
 ### Úloha 5: Pohled a scéna
 

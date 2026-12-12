@@ -1916,7 +1916,8 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   vlastní útočiště `refugeHostOf` (hotové opevnění s plochou) → `stewardAlarmChoice` →
   `sendMessenger(…, { by: 'steward' })` (`messengerOf` bez volby – vesničan pěšky, bez vesničana muž
   rodu, na koni umí-li jezdit; Martin „Ano“), pak `departFlight(…, { by: 'steward', unarmedOnly? })`
-  (`all` → `forest`; posel ve skupině nejde; při obraně jen neozbrojení – `unarmedOf` – s celým stádem, návrh Clauda 9. 12. 2026). `decided = 'steward'` i když nic nešlo – správce
+  (`all` → `forest`; posel ve skupině nejde; při obraně jen neozbrojení – `unarmedOf` – s celým stádem, návrh Clauda 9. 12. 2026),
+  pak zavře brány vsi (`stewardShutGates` – `journey.md`, Brány správcem). `decided = 'steward'` i když nic nešlo – správce
   rozhoduje jednou. Ves varovaná poslem správce v témž taktu rozhodne v témž taktu (smyčka přes nové
   vsi). **Hradiště hráče** (NPC dál `hillfortHeard` při příchodu) rozešle posly do domény
   (`warnDomain(…, null)`) od příchodu prvního posla vsi (`heardTick` – z `messengers`) podle

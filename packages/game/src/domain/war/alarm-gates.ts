@@ -1,0 +1,125 @@
+import { stewardHasGate } from '../village/fortification';
+import type { GridCell } from '../village/people/world-grid';
+import type { VillageState } from '../village/types';
+import { alarmCellOf } from './alarm';
+import type { AlarmVillage, CampaignAlarm } from './alarm-types';
+import { returnDayAfter } from './flight';
+import { outsidePresences } from './journey-inside';
+import type { JourneyState } from './journey-types';
+import type { RaidHost } from './raid-host';
+import {
+  MissingData,
+  sameCell,
+  villageEvent,
+  type TickContext,
+  type TickOut,
+} from './tick-context';
+
+// Brány správcem (fortifications.md – Kdo zavírá bránu, Martin 12. 12. 2026: „Bránu zavírá hráč
+// nebo správce ve chvíli, kdy usoudí, že příchozí mají nepřátelské úmysly“; plán
+// 2026-12-12-gate-control – Rozhodnutí plánu 4, 10 a 11): správce zavře brány vsi, když za ni
+// při varování rozhoduje (`decideVillage`), a den po odchodu nepřítele z mapy vsi je otevře
+// (`returnDayAfter` – tentýž den, kdy vyvede lidi z útočiště). Stav vsi mění jen ves (událost
+// `steward-gates`); do dne po rozhodnutí platí zavření ve výpravě útočníka hned jako překryv
+// (`stewardGatesShut` → `withGatesShut` v `gridOf` a `battleFieldOf`). Jen det-math.
+
+/**
+ * Správce zavře brány vsi `v` (po poslovi a útěku v `decideVillage`): ves s bránou, o které
+ * rozhoduje (`stewardHasGate` – použitelná, nezavřená hráčem), dostane událost
+ * `steward-gates { closed: true }` na dnešek a varování záznam `gates`. Rozhoduje jednou – záznam
+ * už je, nebo ves bránu nemá → nic.
+ */
+export function stewardShutGates(
+  s: RaidHost,
+  v: AlarmVillage,
+  tick: number,
+  village: Pick<VillageState, 'fortifications'>,
+  out: TickOut,
+): void {
+  if (v.gates || !stewardHasGate(village)) return;
+  v.gates = { day: s.day, tick, threatDay: s.day };
+  villageEvent(s, out, v.villageId, s.day, { kind: 'steward-gates', closed: true });
+}
+
+/**
+ * Platí ve výpravě s varováním `alarm` zavření bran vsi `villageId` správcem v den `day`, které
+ * ves ještě nemusí znát (událost na den rozhodnutí – ves ji použije nejpozději další den; vzor
+ * `journeyWrecks`)? Po otevření správcem už ne.
+ */
+export function stewardGatesShut(
+  alarm: CampaignAlarm | undefined,
+  villageId: string,
+  day: number,
+): boolean {
+  const g = alarm?.villages.find((v) => v.villageId === villageId)?.gates;
+  return g !== undefined && g.opened === undefined && day <= g.day + 1;
+}
+
+/**
+ * Po rozhodnutích správce v taktu (`journeyAlarmStep`): dokud na mapě vsi stojí nepřítel
+ * (`enemyStays`), posouvá se `threatDay`; v den `returnDayAfter(threatDay)` správce brány otevře
+ * (`steward-gates { closed: false }`, jednou – `opened`).
+ */
+export function stewardGatesStep(
+  s: JourneyState,
+  host: RaidHost,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  for (const v of host.alarm?.villages ?? []) {
+    const g = v.gates;
+    if (!g || g.opened) continue;
+    if (enemyStays(s, alarmCellOf(v), ctx)) {
+      g.threatDay = s.day;
+      continue;
+    }
+    if (s.day < returnDayAfter(g.threatDay)) continue;
+    villageEvent(host, out, v.villageId, s.day, { kind: 'steward-gates', closed: false });
+    g.opened = true;
+  }
+}
+
+/**
+ * Výprava skončila (`journeyAlarmEnd`) a správce brány ještě neotevřel: otevře je v den
+ * `returnDayAfter(threatDay)` (nejdřív dnes), nestojí-li na mapě vsi jiná výprava téhož rodu – tu
+ * nechá rozhodnout její vlastní varování (vlastní záznam `gates`).
+ */
+export function stewardGatesEnd(
+  s: JourneyState,
+  host: RaidHost,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  for (const v of host.alarm?.villages ?? []) {
+    const g = v.gates;
+    if (!g || g.opened || kinStays(s, alarmCellOf(v), ctx)) continue;
+    const day = Math.max(s.day, returnDayAfter(g.threatDay));
+    villageEvent(host, out, v.villageId, day, { kind: 'steward-gates', closed: false });
+    g.opened = true;
+  }
+}
+
+/**
+ * Stojí na mapě `cell` nepřítel vsi – hlouček výpravy s živým mužem, nebo skupina jiné výpravy
+ * téhož rodu (`kinStays`)? Jiné rody mají vlastní výpravu s vlastním varováním (návrh Clauda).
+ */
+function enemyStays(s: JourneyState, cell: GridCell, ctx: TickContext): boolean {
+  const live = new Set(
+    s.members.filter((m) => m.status === 'active' && m.captive === undefined).map((m) => m.group),
+  );
+  return s.groups.some((g) => sameCell(g.cell, cell) && live.has(g.id)) || kinStays(s, cell, ctx);
+}
+
+/** Stojí na mapě `cell` skupina jiné výpravy rodu výpravy (`partiesOn`; nenačtené – takt čeká)? */
+function kinStays(s: JourneyState, cell: GridCell, ctx: TickContext): boolean {
+  const on = ctx.world.partiesOn;
+  if (on === undefined) return false;
+  const found = on(cell);
+  if (found === null) throw new MissingData([{ ...cell }], []);
+  return outsidePresences(found).some(
+    (p) =>
+      p.journeyId !== s.id &&
+      p.houseId === s.houseId &&
+      p.groups.some((g) => sameCell(g.cell, cell) && g.members.length > 0),
+  );
+}

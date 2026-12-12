@@ -11,7 +11,7 @@ import type {
   CampaignWorld,
   UnitAdoption,
 } from './war-types';
-import { hasClosedGate, withGatesOpen } from './gate-overlay';
+import { hasClosedGate, withGatesOpen, withGatesShut } from './gate-overlay';
 import { mapFordsClosed, marchGrid, type MarchGrid, type Pos } from './march-grid';
 import type { Lookout } from './lookouts';
 import type { KnowledgeOut } from './seen';
@@ -78,6 +78,12 @@ export interface TickContext {
   lookouts: Map<string, Lookout[]>;
   /** Takty doběhu od oka do středu vsi (`runTicks`) podle klíče `ves@den:oko`. */
   runs: Map<string, number>;
+  /**
+   * Zavřel správce ve výpravě kroku brány vsi a ves to ještě nemusí vědět (`stewardGatesShut`;
+   * plán 2026-12-12-gate-control – Rozhodnutí plánu 4)? Mřížka i bojiště pak berou ves s branami
+   * zavřenými (`withGatesShut`). Chybí – ne (pohled, jiné volání než krok výpravy).
+   */
+  gatesShut?: (villageId: string, day: number) => boolean;
 }
 
 /** Prázdný kontext jednoho volání kroku (`stepJourney`). */
@@ -150,7 +156,9 @@ export function gridOf(cell: GridCell, day: number, ctx: TickContext, own?: OwnG
   const villageId = ctx.world.landscapeOf(cell)!.villageIds[0];
   if (villageId === undefined) return base;
   const village = ctx.world.villageAt(villageId, day)!;
-  if (!hasClosedGate(village) || !ownsVillage(own, villageId, ctx)) return base;
+  // zavřená brána ve stavu vsi, nebo zavřená správcem ve výpravě (překryv)
+  const closed = hasClosedGate(village) || ctx.gatesShut?.(villageId, day) === true;
+  if (!closed || !ownsVillage(own, villageId, ctx)) return base;
   return mapGrid(cell, day, ctx, true);
 }
 
@@ -163,19 +171,24 @@ function ownsVillage(own: OwnGates, villageId: string, ctx: TickContext): boolea
   return owner.houseId === own.houseId;
 }
 
-/** Mřížka mapy (`gridOf`); `open` – brány vsi na mapě otevřené (`withGatesOpen`). */
+/**
+ * Mřížka mapy (`gridOf`); `open` – brány vsi na mapě otevřené (`withGatesOpen`), jinak zavřené
+ * správcem výpravy, platí-li překryv (`ctx.gatesShut` → `withGatesShut`).
+ */
 function mapGrid(cell: GridCell, day: number, ctx: TickContext, open: boolean): MarchGrid {
-  const key = `${cellKey(cell)}@${day}${open ? ':open' : ''}`;
-  const cached = ctx.grids.get(key);
-  if (cached) return cached;
   const map = ctx.world.landscapeOf(cell);
   if (map === null) throw new MissingData([{ ...cell }], []);
   const villageId = map.villageIds[0];
+  const shut = !open && villageId !== undefined && ctx.gatesShut?.(villageId, day) === true;
+  const key = `${cellKey(cell)}@${day}${open ? ':open' : shut ? ':shut' : ''}`;
+  const cached = ctx.grids.get(key);
+  if (cached) return cached;
   let village = null;
   if (villageId !== undefined) {
     village = ctx.world.villageAt(villageId, day);
     if (village === null) throw new MissingData([], [villageId]);
     if (open) village = withGatesOpen(village);
+    else if (shut) village = withGatesShut(village);
   }
   const continuations = continuationsOf(map, village, day);
   const fordsClosed = mapFordsClosed(map, village, day);

@@ -25,6 +25,7 @@ import { answerSmithAsk } from '../livestock/smith-visit';
 import { answerKinAsk } from '../people/kin-match';
 import { applyJourneyCasualty } from '../wildlife/beast-casualty';
 import { applyHuntResult, endHuntAway } from '../wildlife/hunt';
+import { stewardGates } from '../fortification/gate-state';
 import { pruneThreats } from '../fortification/threat';
 import {
   applyArmyCasualty,
@@ -520,6 +521,13 @@ export type VillageEventBody =
    */
   | { kind: 'patrol-closure'; closed: boolean; by: 'lord' | 'steward' }
   /**
+   * Správce zavřel brány vsi při varování (`closed`), nebo je den po odchodu nepřítele otevřel
+   * (fortifications.md – Kdo zavírá bránu; plán 2026-12-12-gate-control – Úloha 4; zapisuje krok
+   * výpravy útočníka – `alarm-gates.ts`): zavře použitelné otevřené brány (`closed: 'steward'`),
+   * otevře jen zavřené správcem (`stewardGates`). Idempotentní.
+   */
+  | { kind: 'steward-gates'; closed: boolean }
+  /**
    * Výprava vsi pěšky zaplatila mýto hlídce `key` (`patrolKey`; patrols.md – Rozhodnutí plánu 8;
    * plán 2026-12-05-patrols – Úloha 11; zapisuje krok výpravy `patrolStep` s `ref`
    * `journey:<id>:<takt>:spent:<hlouček>:<klíč hlídky>`): `coins` mincí ubude, nejvýš na 0
@@ -910,6 +918,9 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return caravanTurned(state, day, body.coins, body.at);
     case 'patrol-closure':
       return patrolClosure(state, day, body.closed, body.by);
+    case 'steward-gates':
+      stewardGates(state, body.closed);
+      return [];
     case 'tidings':
       // zápisy do kroniky přidá `hearTidings` sám
       hearTidings(state, body.tidings, day, body.source);

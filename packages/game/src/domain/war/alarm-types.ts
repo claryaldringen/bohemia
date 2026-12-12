@@ -81,6 +81,12 @@ export interface AlarmVillage {
    * `alarmTaken`). Chybí – žádné.
    */
   bridges?: { bridgeId: number; tick: number; defend: boolean; people?: number[] }[];
+  /**
+   * Správce zavřel brány vsi (plán 2026-12-12-gate-control – Úloha 4; `stewardShutGates`): den
+   * a takt rozhodnutí, poslední den s nepřítelem na mapě vsi (`threatDay` – otevře den po něm) a zda
+   * je už otevřel (`opened`). Chybí – správce o branách nerozhodl (ves bez brány, rozhodl hráč).
+   */
+  gates?: { day: number; tick: number; threatDay: number; opened?: true };
 }
 
 /** Kdo se hýbe po mapách jako skupina vojska: políčko, poloha, zbývající políčka, úsek a cíl. */

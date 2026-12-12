@@ -1,6 +1,7 @@
 import { deriveSeed } from '../landscape/random';
 import { sightAlarms } from './alarm';
 import { decideBridges } from './alarm-bridge';
+import { stewardGatesEnd, stewardGatesStep } from './alarm-gates';
 import { applyDefenderAlarm, decideAlarms } from './alarm-steward';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
 import type { CampaignMember, CampaignTarget } from './war-types';
@@ -172,6 +173,8 @@ export function journeyAlarmStep(
   decideAlarms(host, tick, actx, out);
   // správce o mostu, který skupina seká – brání, nebo nechá padnout (plán 2026-12-10-bridge-defence)
   decideBridges(s, host, tick, actx, out);
+  // správce otevře brány, které zavřel, den po odchodu nepřítele (plán 2026-12-12-gate-control)
+  stewardGatesStep(s, host, actx, out);
   moveFlights(host, actx, out);
   catchFlights(host, actx, out);
   takeBack(s, host, tick, ctx, out);
@@ -202,13 +205,14 @@ export function journeyAlarmDay(s: JourneyState): void {
 
 /**
  * Výprava skončila (jako `finish` tažení): posli se vrátí domů, skupiny uprchlíků dojdou, kam šly
- * (`recallMessengers`, `settleFlights`).
+ * (`recallMessengers`, `settleFlights`), správce otevře brány, které zavřel (`stewardGatesEnd`).
  */
 export function journeyAlarmEnd(s: JourneyState, ctx: TickContext, out: TickOut): void {
   if (!s.alarm) return;
   const host = journeyAlarmHost(s);
   recallMessengers(host, ctx, out);
   settleFlights(host, ctx, out);
+  stewardGatesEnd(s, host, ctx, out);
   if (host.alarm) s.alarm = host.alarm;
 }
 
