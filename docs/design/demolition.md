@@ -48,7 +48,7 @@ na návrh „Rozebrat jen tam, kde se něco vrátí“: „**Ano**“. Zbourat v
   ([pohromy](disasters.md) – Požár: hašení, přeskok na stavby do 6 a 12 m, co shoří ze zásob).
   Materiál se nevrací.
 - **Zapálit stavbu, která nehoří** – vesničané ji zničí nejrychlejším způsobem, nic se nevrací:
-  dřevěný most přesekají, úsek palisády či hradby a bránu prolomí (jako útok), modlu a svatyni
+  dřevěný most přesekají, úsek palisády či hradby a bránu strhnou (konec jako Rozebrat, níž – Opevnění), modlu a svatyni
   podetnou (jako útok); obilnou jámu zasypou, humno rozkopou, molo rozbijí, sad a vinici vykácejí,
   hřbitov zaorají – u nich práce jako dnešní Zbourat, nic rychlejšího hra nezná (návrh Clauda).
   Co se stane, řekne popisek tlačítka.
@@ -103,8 +103,8 @@ nejrychlejším způsobem.
 | Kamenný most                             | ne      | ne       | ne            | zničit nejde ([skupiny](groups.md), řádek 57)                                 |
 | Kostel                                   | ne      | ne       | střecha shoří | jako zapálení nepřítelem                                                      |
 | Hřbitov                                  | ne      | ne       | po křtu       | zaorat – níž, Hřbitov                                                         |
-| Opevnění – úsek mezi branami             | –       | ano      | prolomit      | val bez nástavby: Rozebrat = srovnat, Zapálit ne – níž, Opevnění              |
-| Opevnění – brána                         | ano     | ano      | prolomit      | brána v holém valu prolomit nejde                                             |
+| Opevnění – úsek mezi branami             | –       | ano      | strhnout      | holý val: Rozebrat ne, Zapálit = srovnat – níž, Opevnění                      |
+| Opevnění – brána                         | ano     | ano      | strhnout      | v holém valu bez věže Rozebrat ne                                             |
 
 ## Obydlí
 
@@ -163,15 +163,24 @@ nejrychlejším způsobem.
 - Zbořený díl obyvatelé nepřestaví ani neudržují a jeho pás jiným stavbám uvolní; vylepšení celého
   opevnění ho vynechá. Obvod bez brány zbořený celý zmizí. Zrušené zboření: zbořené díly zůstanou
   a jejich klády přijdou na hromadu (návrh Clauda).
-- **Zapálit** úsek či bránu (Martin 12. 12. 2026 – Rozebrat a Zapálit výš; Úloha 5 plánu, návrh
-  Clauda): vesničané díly prolomí nejrychlejším postupem útočníka ([opevnění](fortifications.md) –
-  Přechod hradby: sekat, vypálit, odkopat, podkopat) se 4 muži na místo – práce = hodiny postupu ×
-  4 muži, na člověkodny po 10 h; palisáda vypálit ≈ 4,8 čd na díl, plot přesekat 0,2 čd, brána
-  palisády přesekat 1,2 čd. Klády žádné. Výsledek je **průlom jako z boje** (ohořelý, je-li
-  nejrychlejší oheň; vypálená brána i s věží) – obyvatelé ho přestaví jako každý průlom. Úsek bez
-  dílu s branou (brána je vlastní cíl, jako u útoku skupiny). **Val se prolomit nedá** – úsek jen
-  z valu a bránu v holém valu Zapálit nemají; val dál srovná jen Rozebrat (návrh Clauda – jinak
-  by val nešel odstranit vůbec).
+- **Zapálit** úsek či bránu (návrh Clauda podle Martina 12. 12. 2026: „u budov které zapálit nejdou
+  (např. mosty, hradby atd.) zničí stavbu nejrychlejším způsobem a materiál se nevrací“ – hradby jsou
+  výslovně mezi stavbami, které zapálit nejdou, takže je Zapálit **zničí**, ne jen prolomí, aby je
+  vesničané znovu postavili):
+  - **Konec jako Rozebrat** – plot a palisáda: díl pryč; val s nástavbou: jen nástavba; holý val:
+    srovnat, příkop pryč; brána zmizí. Jen **klády 0**. Nic se samo nepřestaví (zbořený díl
+    obyvatelé nestaví).
+  - **Práce = nejrychlejší způsob zevnitř:** na každém dílu menší z práce Rozebrat a nejrychlejšího
+    postupu útočníka na dřevěnou hradbu ([opevnění](fortifications.md) – Přechod hradby: sekat,
+    vypálit, odkopat, podkopat) se 4 muži, **bez zasypání vodního příkopu** (vesničané jsou uvnitř)
+    – hodiny × 4 muži, na člověkodny po 10 h. Kde žádný postup nepasuje (holý val, brána v holém
+    valu), práce Rozebrat. Palisáda ≈ 4,8 čd na díl (vypálit), plot 0,2 čd, brána palisády 1,2 čd.
+  - **Rozebrat jen tam, kde se něco vrátí:** holý val Rozebrat nemá (důvod „Rozebrat nejde – nic by
+    se nevrátilo.“), jen Zapálit = srovnat za dnešní práci, bez klád. Totéž brána v holém valu bez
+    klešťové brány a věže.
+  - **Nulová práce** (brána plotu – přesekat nic nestojí) se provede hned, bez stavby, jako ohrada.
+  - Kronika slovem podle stavby: „Vojvoda … přikázal strhnout 26 loktů opevnění …“, bez vojvody
+    „Vesničané strhli …“, „Vesničané srovnali … valu“, „… strhli bránu.“
 
 ## Správce
 
@@ -186,8 +195,8 @@ nejrychlejším způsobem.
 - U vybrané stavby ikony **Opustit**, **Rozebrat** (cena práce a klády zpět v popisku – jen kde se
   materiál vrací), **Zapálit** (plameny u kůlů jako postup Vypálit; popisek „Zapálit – shoří, oheň
   může přeskočit na domy“, „Zapálit – zničit za N čd, nic se nevrátí“, u opevnění „Zapálit –
-  prolomit úsek / bránu, nic se nevrátí“ s prací), u opuštěné **Vrátit**. Důvod, proč nejde,
-  u kurzoru (např. „Val se prolomit nedá.“, „Rozebrat nejde – nic by se nevrátilo.“).
+  zničit úsek / bránu, nic se nevrátí“, „Zapálit – srovnat val úseku, nic se nevrátí“ s prací), u opuštěné **Vrátit**. Důvod, proč nejde,
+  u kurzoru (např. „Rozebrat nejde – nic by se nevrátilo.“).
 - Bouraná stavba má ve scéně lešení rozebírání jako rozestavěná stavba pozpátku; opuštěná chátrá
   podle dnešních stupňů rozpadu.
 - Bouraná stavba má v panelu průběh bourání a jen tlačítko **Zrušit** (bourání); u obydlí, ve kterém
@@ -197,13 +206,13 @@ nejrychlejším způsobem.
 
 ## Čísla (návrh Clauda – do `rules-buildings.ts`, `DEMOLITION`)
 
-| Co                        | Hodnota                                                                  |
-| ------------------------- | ------------------------------------------------------------------------ |
-| Práce Rozebrat            | 0,25 × práce stavby                                                      |
-| Klády zpět                | 0,5 × klády stavby × stav stavby (0–1), dolů na celé                     |
-| Srovnat val (Rozebrat)    | 0,25 × práce valu, klády žádné                                           |
-| Zapálit nehořlavou stavbu | práce útoku v člověkohodinách / 10 h na člověkoden (`hoursPerManDay`)    |
-| Zapálit úsek a bránu      | hodiny nejrychlejšího postupu útočníka se 4 muži × 4 / 10 h, klády žádné |
+| Co                        | Hodnota                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| Práce Rozebrat            | 0,25 × práce stavby                                                                          |
+| Klády zpět                | 0,5 × klády stavby × stav stavby (0–1), dolů na celé                                         |
+| Srovnat val (Rozebrat)    | 0,25 × práce valu, klády žádné                                                               |
+| Zapálit nehořlavou stavbu | práce útoku v člověkohodinách / 10 h na člověkoden (`hoursPerManDay`)                        |
+| Zapálit úsek a bránu      | menší z práce Rozebrat a postupu útočníka zevnitř (hodiny se 4 muži × 4 / 10 h), klády žádné |
 
 ## Rozhodnutí
 

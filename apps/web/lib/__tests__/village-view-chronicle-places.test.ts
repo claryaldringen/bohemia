@@ -146,20 +146,25 @@ describe('kronika – zbořené opevnění z rozkazu (D41)', () => {
     expect(chronicleText(demolished(), 'X')).toBe('Úsek opevnění byl rozebrán.');
   });
 
-  it('Zapálit – prolomený úsek a brána (demolition.md – Rozebrat a Zapálit)', () => {
-    const breached = (extra: object): ChronicleEvent =>
-      demolished({ logs: 0, how: 'breached', ...extra });
+  it('Zapálit – vesničané hradbu strhnou, val srovnají (demolition.md – Rozebrat a Zapálit)', () => {
+    const destroyed = (extra: object): ChronicleEvent =>
+      demolished({ logs: 0, how: 'destroyed', ...extra });
     expect(
       chronicleText(
-        breached({ lord: 'Lutobor', lengthM: 15.4, gates: [{ direction: 'N' }, { tower: true }] }),
+        destroyed({ lord: 'Lutobor', lengthM: 15.4, gates: [{ direction: 'N' }, { tower: true }] }),
         'X',
       ),
-    ).toBe('Vojvoda Lutobor přikázal prolomit 26 loktů opevnění od severní brány k věži.');
-    expect(chronicleText(breached({ lengthM: 0.5 }), 'X')).toBe('Prolomili 1 loket opevnění.');
-    expect(chronicleText(breached({ lord: 'Lutobor', lengthM: 3, gate: true }), 'X')).toBe(
-      'Vojvoda Lutobor přikázal prolomit bránu.',
+    ).toBe('Vojvoda Lutobor přikázal strhnout 26 loktů opevnění od severní brány k věži.');
+    expect(chronicleText(destroyed({ lengthM: 0.5 }), 'X')).toBe(
+      'Vesničané strhli 1 loket opevnění.',
     );
-    expect(chronicleText(breached({ gate: true }), 'X')).toBe('Prolomili bránu.');
+    expect(chronicleText(destroyed({ level: true, lengthM: 30 }), 'X')).toBe(
+      'Vesničané srovnali 51 loktů valu.',
+    );
+    expect(chronicleText(destroyed({ gate: true }), 'X')).toBe('Vesničané strhli bránu.');
+    expect(chronicleText(destroyed({ lord: 'Lutobor', gate: true }), 'X')).toBe(
+      'Vojvoda Lutobor přikázal strhnout bránu.',
+    );
     expect(chronicleText(demolished({ gate: true }), 'X')).toBe('Rozebrali bránu.');
   });
 });

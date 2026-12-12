@@ -157,6 +157,28 @@ export function assaultHours(step: AssaultStep, men: number, fuelDistanceM: numb
   return (step.manHours + step.fillManHours + fuel) / workers + burn;
 }
 
+/** Postupy, které hradbu zničí (žebřík a přelézt ji jen přejdou). */
+const BREAKING: ReadonlySet<AssaultMethod> = new Set(['cut', 'burn', 'dig', 'mine']);
+
+/**
+ * Mužohodiny nejrychlejšího postupu, který hradbu místa zničí, zevnitř (Zapálit – demolition.md,
+ * Rozebrat a Zapálit): postupy útočníka bez zasypání vodního příkopu (vesničané jsou uvnitř),
+ * otepi z dříví vsi do 100 m, nejrychlejší se 4 muži (`assaultHours`) – hodiny × 4 muži. Null –
+ * hradba na místě nestojí (holý val, mezera).
+ */
+export function insideBreakManHours(layers: CrossingLayers): number | null {
+  const dry: CrossingLayers = layers.rampart
+    ? { ...layers, rampart: { ...layers.rampart, water: false } }
+    : layers;
+  let best: number | null = null;
+  for (const s of assaultSteps(dry)) {
+    if (!BREAKING.has(s.method)) continue;
+    const hours = assaultHours(s, A.maxMen, 0);
+    if (best === null || hours < best) best = hours;
+  }
+  return best === null ? null : best * A.maxMen;
+}
+
 /** Podíl práce, po kterém jsou kopáči podkopu pod zemí a obránci je nezasáhnou. */
 export function mineUnderground(done: number, required: number): boolean {
   return required > 0 && done >= required * A.undergroundShare - 1e-9;

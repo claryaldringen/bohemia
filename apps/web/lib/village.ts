@@ -1418,8 +1418,8 @@ export function addFortificationGateForPlayer(
 
 /**
  * Rozebrat úsek opevnění mezi branami (demolition.md – Opevnění): díl, na který hráč klikl – úsek,
- * práci a klády spočítá server znovu (`sectionDemolition`). `destroy` – Zapálit, úsek prolomit
- * (`sectionBreach`; demolition.md – Rozebrat a Zapálit), stejné právo `build`.
+ * práci a klády spočítá server znovu (`sectionDemolition`). `destroy` – Zapálit, úsek zničit bez klád
+ * (demolition.md – Rozebrat a Zapálit), stejné právo `build`.
  */
 export function demolishFortificationSectionForPlayer(
   playerId: string,
@@ -1443,7 +1443,7 @@ export function demolishFortificationSectionForPlayer(
 
 /**
  * Rozebrat bránu (demolition.md – Rozhodnutí): brána dílu `segment` – práci a klády spočítá server
- * znovu (`gateDemolition`). `destroy` – Zapálit, díl brány prolomit (`gateBreach`).
+ * znovu (`gateDemolition`). `destroy` – Zapálit, bránu zničit bez klád.
  */
 export function demolishFortificationGateForPlayer(
   playerId: string,

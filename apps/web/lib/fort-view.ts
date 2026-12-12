@@ -17,7 +17,6 @@ import {
   gateAbandonBlock,
   gateCloseBlock,
   gateClosed,
-  gateBreach,
   gateDemolition,
   gateUpgrade,
   obstaclesOf,
@@ -46,7 +45,6 @@ import {
   sectionPieces,
   type SectionPiece,
   outlineOf,
-  sectionBreach,
   sectionDemolition,
   segmentBuilt,
   segmentIsOld,
@@ -203,24 +201,20 @@ export interface FortDemolishOption {
   blocked: string | null;
 }
 
-/**
- * Zapálit úsek či bránu v panelu (demolition.md – Rozebrat a Zapálit): práce prolomení (čd; klády
- * se nevracejí), nebo důvod, proč nejde (val, prolomené, běžící stavba).
- */
-export interface FortBurnOption {
-  laborManDays: number;
-  blocked: string | null;
-}
-
-/** Zapálit z jádra (`sectionBreach`, `gateBreach`) – běžící stavba stejným textem jako ostatní. */
-function burnOption(plan: { laborManDays: number } | { reason: string }): FortBurnOption {
-  if ('reason' in plan) {
-    return {
-      laborManDays: 0,
-      blocked: plan.reason === FORT_BUSY ? FORT_BUSY_TEXT : plan.reason,
-    };
-  }
-  return { laborManDays: plan.laborManDays, blocked: null };
+/** Zapálit bránu (`gateDemolition` s `destroy`): práce, klády 0, nebo důvod. */
+function gateBurnOption(
+  state: VillageState,
+  fortificationId: number,
+  segment: number,
+): FortDemolishOption {
+  const plan = gateDemolition(state, { fortificationId, segment, destroy: true });
+  return 'reason' in plan
+    ? {
+        work: 'demolish',
+        cost: { laborManDays: 0, logs: 0 },
+        blocked: plan.reason === FORT_BUSY ? FORT_BUSY_TEXT : plan.reason,
+      }
+    : { work: 'demolish', cost: { laborManDays: plan.laborManDays, logs: 0 }, blocked: null };
 }
 
 /** Stav dílů pro panel: hotové a všechny, nejslabší, za životností a stáří nejstaršího. */
@@ -281,8 +275,8 @@ export interface VillageFortSection extends FortPartsState {
   /** Délka hradby úseku mezi okraji bran (m). */
   lengthM: number;
   demolish: FortDemolishOption;
-  /** Zapálit – prolomit díly úseku bez brány. */
-  burn: FortBurnOption;
+  /** Zapálit – konec jako Rozebrat, klády 0, práce nejrychlejším způsobem zevnitř. */
+  burn: FortDemolishOption;
   /** Nabídka Vylepšit – vyšší stupně úseku (`sectionUpgrades`). */
   upgrades: FortUpgradeView[];
   /** Postupy útočníka přes úsek (ikony v pořadí `FORT_ASSAULT_ICONS`). */
@@ -326,8 +320,8 @@ export interface VillageFortGate {
   closeBlocked: string | null;
   /** Rozebrat bránu: práce a klády zpět na hromadu, nebo důvod, proč nejde. */
   demolish: FortDemolishOption;
-  /** Zapálit – prolomit díl brány. */
-  burn: FortBurnOption;
+  /** Zapálit – brána zmizí jako po Rozebrat, klády 0. */
+  burn: FortDemolishOption;
 }
 
 /** Opevnění pro panel výběru (fortifications.md – Rozhraní). */
@@ -569,8 +563,13 @@ function demolishOption(
   landscape: Landscape,
   fortificationId: number,
   segment: number,
+  destroy = false,
 ): FortDemolishOption {
-  const plan = sectionDemolition(state, landscape, { fortificationId, segment });
+  const plan = sectionDemolition(state, landscape, {
+    fortificationId,
+    segment,
+    ...(destroy ? { destroy: true as const } : {}),
+  });
   if ('reason' in plan) {
     return {
       work: 'demolish',
@@ -852,7 +851,8 @@ export function fortificationViews(
           lengthM: span?.lengthM ?? 0,
           ...partsState(fort, pieces, day),
           demolish: demolishOption(state, landscape, fort.id, segment),
-          burn: burnOption(sectionBreach(state, day, sectionInput)),
+          // Zapálit (demolition.md – Rozebrat a Zapálit)
+          burn: demolishOption(state, landscape, fort.id, segment, true),
           upgrades: upgradeViews(
             sectionUpgrades(state, day, landscape, obstacles, sectionInput, ctx.walk()),
           ),
@@ -918,9 +918,7 @@ export function fortificationViews(
                     cost: { laborManDays: demolition.laborManDays, logs: demolition.logs },
                     blocked: null,
                   },
-            burn: burnOption(
-              gateBreach(state, day, { fortificationId: fort.id, segment: gate.segment }),
-            ),
+            burn: gateBurnOption(state, fort.id, gate.segment),
           };
         }),
       ...(work

@@ -52,7 +52,7 @@ const section = (
     oldParts: 1,
     ageYears: 12,
     demolish: { work: 'demolish', cost: { laborManDays: 16, logs: 6 }, blocked: null, ...demolish },
-    burn: { laborManDays: 5, blocked: null },
+    burn: { work: 'demolish', cost: { laborManDays: 5, logs: 0 }, blocked: null },
     upgrades: [],
     assault: [],
     rampartAdd: null,
@@ -183,7 +183,7 @@ describe('SelectionPanel – opevnění', () => {
         abandonBlocked: null,
         closeBlocked: null,
         demolish: { work: 'demolish', cost: { laborManDays: 2, logs: 1 }, blocked: null },
-        burn: { laborManDays: 1, blocked: null },
+        burn: { work: 'demolish', cost: { laborManDays: 1, logs: 0 }, blocked: null },
       },
       road: { id: 40, segment: 41, roadKind: 'improved' },
     };

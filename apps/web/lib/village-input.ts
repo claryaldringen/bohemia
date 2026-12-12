@@ -346,7 +346,7 @@ export function parseDemolishFortificationSectionInput(
 
 /**
  * Vstup Rozebrat a Zapálit úsek či bránu `{ fortificationId, segment, destroy? }` (demolition.md –
- * Rozebrat a Zapálit): díl jako u zboření úseku, `destroy` true = Zapálit (prolomit), chybí =
+ * Rozebrat a Zapálit): díl jako u zboření úseku, `destroy` true = Zapálit (zničit bez klád), chybí =
  * Rozebrat. Jiné `destroy` nebo špatný díl – null.
  */
 export function parseFortDemolitionInput(

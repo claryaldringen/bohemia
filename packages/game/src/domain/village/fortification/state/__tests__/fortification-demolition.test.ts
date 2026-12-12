@@ -16,6 +16,7 @@ import { sectionPieces } from '../../section-spans';
 import { sectionOf } from '../../sections';
 import { segmentIsOld, segmentTop } from '../../life';
 import { cancelConstruction } from '../../../buildings/cancel-construction';
+import { NOTHING_TO_DISMANTLE } from '../../../buildings/demolition';
 import {
   addGateToFortification,
   dropFortificationWork,
@@ -259,7 +260,7 @@ describe('zboření plotu a palisády', () => {
 });
 
 describe('zboření valu', () => {
-  it('val s plotem: 1. Zbořit jen nástavbu, 2. Zbořit srovná val (čtvrtina práce, bez klád)', () => {
+  it('val s plotem: 1. Rozebrat jen nástavbu, 2. Rozebrat nejde, Zapálit srovná val (čtvrtina práce, bez klád)', () => {
     let s = toppedRampart('fence');
     const fort = fortOf(s);
     const gateSeg = fort.gates[0]!.segment;
@@ -305,7 +306,11 @@ describe('zboření valu', () => {
     // díl s branou nástavbu drží
     expect(segmentTop(after, after.segments[gateSeg]!)).toBe('fence');
 
-    const second = sectionDemolition(s, landscape, input);
+    // holý val nic nevrátí – Rozebrat nemá, jen Zapálit = srovnat (demolition.md – Rozebrat
+    // a Zapálit, návrh Clauda)
+    expect(sectionDemolition(s, landscape, input)).toEqual({ reason: NOTHING_TO_DISMANTLE });
+    const burn = { ...input, destroy: true as const };
+    const second = sectionDemolition(s, landscape, burn);
     const rampart = FORTIFICATIONS.costPer100M.rampart;
     const level = pieces.reduce(
       (sum, x) => sum + DEMOLITION.rampartLaborShare * rampart.laborManDays * (x.lengthM / 100),
@@ -313,7 +318,7 @@ describe('zboření valu', () => {
     );
     expect(second).toMatchObject({ work: 'level', logs: 0 });
     expect('laborManDays' in second && second.laborManDays).toBeCloseTo(level, 9);
-    r = startSectionDemolition(s, DAY + 11, landscape, input);
+    r = startSectionDemolition(s, DAY + 11, landscape, burn);
     if (!r.ok) throw new Error(r.reason);
     s = r.state;
     const before = woodLogs(s);
@@ -326,6 +331,7 @@ describe('zboření valu', () => {
       lengthM: Math.round(pieces.reduce((sum, x) => sum + x.lengthM, 0) * 100) / 100,
       gates: [{}, {}],
       around: true,
+      how: 'destroyed',
     });
     expect(woodLogs(s)).toBe(before);
     // jediná brána: její díl má zbořený kus před bránou i za ní, brána bez hradby zmizí s opevněním

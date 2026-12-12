@@ -49,7 +49,8 @@ import { checkFortificationPlacement } from '../../placement/placement-fortifica
 import { placementVillageOf } from '../../placement/placement-village';
 import { DEMOLITION } from '../../rules/rules-buildings';
 import { FORTIFICATIONS } from '../../rules/rules-fortifications';
-import { breachFortification } from '../breach';
+import { crossingLayers, insideBreakManHours, type CrossingLayers } from '../assault';
+import { NOTHING_TO_DISMANTLE } from '../../buildings/demolition';
 import { nearestQuarry, quarryManDaysPerM3, quarryRockM } from './quarry';
 import { stoneOnHand, takeStone } from './stone';
 import type {
@@ -622,6 +623,11 @@ export interface SectionDemolitionInput {
   fortificationId: number;
   /** Díl (`FortSegment.index`) v úseku – úsek je z dílů vždy znovu spočítaný (`sectionOf`). */
   segment: number;
+  /**
+   * Zapálit (demolition.md – Rozebrat a Zapálit): konec jako Rozebrat, klády žádné, práce dílu
+   * nejrychlejším způsobem zevnitř (`destroyCost`). Chybí = Rozebrat.
+   */
+  destroy?: true;
 }
 
 /** Co zboření úseku udělá: práce (čd) a klády zpět na hromadu. */
@@ -713,6 +719,7 @@ function demolitionPlan(
   state: VillageState,
   geo: Pick<Landscape, 'size' | 'cellSizeM'>,
   input: SectionDemolitionInput,
+  day: number,
 ): DemolitionPlan | { reason: string } {
   const fort = villageFortifications(state).find((f) => f.id === input.fortificationId);
   if (!fort) return { reason: FORT_UNKNOWN };
@@ -740,30 +747,35 @@ function demolitionPlan(
   // nástavbu valu zbourá jen celý díl, kus dílu s branou se srovná až při srovnání valu
   const tops = rampart ? parts.filter((p) => p.part === undefined && topStands(fort, p.seg)) : [];
   const work: 'demolish' | 'level' = rampart && tops.length === 0 ? 'level' : 'demolish';
+  // val bez nástavby nic nevrátí – Rozebrat nemá, jen Zapálit = srovnat (návrh Clauda)
+  if (work === 'level' && !input.destroy) return { reason: NOTHING_TO_DISMANTLE };
   const targets = rampart && work === 'demolish' ? tops : parts;
+  const destroy = input.destroy === true;
   let labor = 0;
   let logs = 0;
   const segments: FortSegmentWork[] = targets.map(({ seg, part, lengthM }) => {
     const at = part === undefined ? {} : { part };
     // zboření stojí podíl práce stavby komplet (demolition.md – Čísla; Hradby a obrana – Cena)
     if (work === 'level') {
-      const cost = fortificationFullCost('rampart', lengthM).laborManDays;
-      labor += DEMOLITION.rampartLaborShare * cost;
-      return { index: seg.index, ...at, cost: DEMOLITION.rampartLaborShare * cost };
+      const cost =
+        DEMOLITION.rampartLaborShare * fortificationFullCost('rampart', lengthM).laborManDays;
+      labor += cost;
+      return { index: seg.index, ...at, cost };
     }
     // kus dílu s branou má svou hradbu (`gatePartView`)
     const piece = part === undefined ? seg : gatePartView(seg, part);
     const top = rampart ? (segmentWall(fort, piece)?.kind ?? null) : null;
-    const cost = fortificationFullCost(top ?? segmentKind(fort, piece), lengthM);
-    const segLogs = DEMOLITION.logShare * cost.logs * piece.state;
-    labor += DEMOLITION.laborShare * cost.laborManDays;
+    const full = fortificationFullCost(top ?? segmentKind(fort, piece), lengthM);
+    const dismantle = DEMOLITION.laborShare * full.laborManDays;
+    if (destroy) {
+      const cost = destroyCost(dismantle, crossingLayers(fort, piece, day, false));
+      labor += cost;
+      return { index: seg.index, ...at, cost };
+    }
+    const segLogs = DEMOLITION.logShare * full.logs * piece.state;
+    labor += dismantle;
     logs += segLogs;
-    return {
-      index: seg.index,
-      ...at,
-      cost: DEMOLITION.laborShare * cost.laborManDays,
-      logs: segLogs,
-    };
+    return { index: seg.index, ...at, cost: dismantle, logs: segLogs };
   });
   const middle = shapes[targets[Math.floor(targets.length / 2)]!.seg.index];
   const at = middle ? { x: middle.mid[0], z: middle.mid[1] } : villageAnchor(state);
@@ -777,15 +789,28 @@ function demolitionPlan(
 }
 
 /**
- * Co by zboření úseku s dílem `input.segment` stálo a vrátilo (popisek tlačítka Zbořit), nebo
- * důvod, proč nejde (`FORT_BUSY`, `FORT_SECTION_GONE`, `FORT_SECTION_GATE_ONLY`).
+ * Práce Zapálit dílu (demolition.md – Rozebrat a Zapálit; návrh Clauda): nejrychlejší způsob
+ * zevnitř – menší z práce Rozebrat `dismantle` a nejrychlejšího postupu útočníka na hradbu bez
+ * zasypání příkopu (`insideBreakManHours` na člověkodny `DEMOLITION.hoursPerManDay`); kde žádný
+ * nepasuje (holý val), práce Rozebrat.
+ */
+export function destroyCost(dismantle: number, layers: CrossingLayers): number {
+  const manHours = insideBreakManHours(layers);
+  return manHours === null ? dismantle : Math.min(dismantle, manHours / DEMOLITION.hoursPerManDay);
+}
+
+/**
+ * Co by Rozebrat (či Zapálit – `input.destroy`) úseku s dílem `input.segment` stálo a vrátilo
+ * (popisek tlačítka) ke dni `day` (chybí – `state.lastDay`), nebo důvod, proč nejde (`FORT_BUSY`,
+ * `FORT_SECTION_GONE`, `FORT_SECTION_GATE_ONLY`, `NOTHING_TO_DISMANTLE` – Rozebrat holého valu).
  */
 export function sectionDemolition(
   state: VillageState,
   geo: Pick<Landscape, 'size' | 'cellSizeM'>,
   input: SectionDemolitionInput,
+  day: number = state.lastDay,
 ): SectionDemolition | { reason: string } {
-  const plan = demolitionPlan(state, geo, input);
+  const plan = demolitionPlan(state, geo, input, day);
   if ('reason' in plan) return plan;
   return { work: plan.work, laborManDays: plan.laborManDays, logs: plan.logs };
 }
@@ -802,11 +827,11 @@ export function startSectionDemolition(
   geo: Pick<Landscape, 'size' | 'cellSizeM'>,
   input: SectionDemolitionInput,
 ): FortificationResult {
-  const plan = demolitionPlan(state, geo, input);
+  const plan = demolitionPlan(state, geo, input, day);
   if ('reason' in plan) return { ok: false, reason: plan.reason };
   const lord = currentLord(state)?.name;
   const next = cloneState(state);
-  next.constructions.push({
+  const c: Construction = {
     id: next.nextId++,
     kind: 'fortification',
     startedDay: day,
@@ -819,11 +844,26 @@ export function startSectionDemolition(
     fortificationId: input.fortificationId,
     fortWork: plan.work,
     fortSegments: plan.segments,
-    ...(plan.work === 'demolish' ? { fortLogsAt: plan.at } : {}),
+    ...(plan.work === 'demolish' && !input.destroy ? { fortLogsAt: plan.at } : {}),
+    ...(input.destroy ? { fortDestroy: true as const } : {}),
     // kronika: vojvoda v den rozkazu (Martin 14. 11. 2026)
     fortNote: { ...(lord === undefined ? {} : { lord }), ...plan.note },
-  });
+  };
+  addFortificationWork(next, c, day);
   return { ok: true, state: next };
+}
+
+/**
+ * Založí stavbu opevnění `c` (mutuje stav); práce 0 (Zapálit brány plotu – přesekat nic nestojí)
+ * se provede hned bez stavby jako ohrada u Zapálit staveb vsi (`finishFortification` + kronika).
+ */
+export function addFortificationWork(state: VillageState, c: Construction, day: number): void {
+  if (c.cost > EPSILON) {
+    state.constructions.push(c);
+    return;
+  }
+  const event = finishFortification(state, c, day);
+  if (event) state.chronicle.push(event);
 }
 
 /**
@@ -929,11 +969,9 @@ function sectionUpgrade(
 function segmentDone(
   fort: Fortification,
   s: FortSegment,
-  c: Pick<Construction, 'fortWork' | 'startedDay' | 'fortTarget' | 'fortGate' | 'fortBreach'>,
+  c: Pick<Construction, 'fortWork' | 'startedDay' | 'fortTarget' | 'fortGate'>,
   part?: 'before' | 'after',
 ): boolean {
-  // Zapálit – díl prolomený (či mezitím zbořený), brána zůstává v průlomu
-  if (c.fortBreach) return s.breachedDay !== undefined || s.demolishedDay !== undefined;
   // vylepšení úseku s cílovou hradbou (Hradby a obrana – Druhy a postup vylepšení)
   if (sectionUpgrade(c)) return upgradeDone(fort, s, c.fortTarget, part);
   if (c.fortWork === 'level') return pieceGone(s, part);
@@ -988,16 +1026,6 @@ export function workFortification(state: VillageState, c: Construction, day: num
     }
     const s = fort.segments.find((x) => x.index === w.index);
     if (!s || segmentDone(fort, s, c, w.part)) continue;
-    // Zapálit – průlom jako z boje (ohořelý, je-li nejrychlejší oheň; u brány shoří i věž)
-    if (c.fortBreach) {
-      const burned = w.burned ? [s.index] : [];
-      breachFortification(fort, day, {
-        segments: [s.index],
-        burned,
-        ...(c.fortGate ? { gatesBurned: burned } : {}),
-      });
-      continue;
-    }
     // zboření brány – brána zmizí, hradba dílu stojí dál (`removeGate`)
     if (c.fortGate?.level === 'demolish') {
       const gate = fort.gates.find((g) => g.segment === c.fortGate!.segment);
@@ -1077,7 +1105,7 @@ export function finishFortification(
       logs,
       ...(c.fortWork === 'level' ? { level: true as const } : {}),
       ...(c.fortNote ?? {}),
-      ...(c.fortBreach ? { how: 'breached' as const } : {}),
+      ...(c.fortDestroy ? { how: 'destroyed' as const } : {}),
     };
   }
   if (c.fortWork === 'restore') {

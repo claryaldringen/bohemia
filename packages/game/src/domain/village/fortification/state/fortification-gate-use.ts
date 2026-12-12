@@ -10,11 +10,15 @@ import {
   segmentWall,
   type FortGate,
 } from '..';
+import { NOTHING_TO_DISMANTLE } from '../../buildings/demolition';
 import { currentLord } from '../../people/dynasty';
+import { crossingLayers } from '../assault';
 import { DEMOLITION } from '../../rules/rules-buildings';
 import { FORTIFICATIONS } from '../../rules/rules-fortifications';
 import type { Fortification, FortSegment, VillageState } from '../../types';
 import {
+  addFortificationWork,
+  destroyCost,
   FORT_BUSY,
   FORT_UNKNOWN,
   villageFortifications,
@@ -43,12 +47,17 @@ const FORT_GATE_OPEN = 'Brána už je otevřená.';
  * Brána ve valu bez hradby nechátrá – opuštěná by nikdy nezmizela (D45, návrh Clauda): Opustit
  * nejde, jen Rozebrat.
  */
-export const FORT_GATE_NO_DECAY = 'Brána v holém valu nechátrá – jde jen rozebrat.';
+export const FORT_GATE_NO_DECAY = 'Brána v holém valu nechátrá – opustit ji nejde.';
 
 /** Vstup Opustit / Vrátit / Zbořit bránu – brána dílu `segment`. */
 export interface GateUseInput {
   fortificationId: number;
   segment: number;
+  /**
+   * Zapálit (demolition.md – Rozebrat a Zapálit): brána zmizí jako po Rozebrat, klády žádné, práce
+   * nejrychlejším způsobem zevnitř (`destroyCost`). Chybí = Rozebrat.
+   */
+  destroy?: true;
 }
 
 /** Co zboření brány udělá: práce (čd) a klády zpět na hromadu. */
@@ -77,7 +86,12 @@ export function fortGateOf(
  * dílu (holý val `rampartLaborShare` práce valu, klády žádné); klešťová brána a věž padnou s ní
  * – jejich práce a klády stejně (návrh Clauda). Klády necelé.
  */
-function gateDemolitionCost(fort: Fortification, gate: FortGate, seg: FortSegment): GateDemolition {
+function gateDemolitionCost(
+  fort: Fortification,
+  gate: FortGate,
+  seg: FortSegment,
+  destroy: { day: number } | null,
+): GateDemolition {
   const width = FORTIFICATIONS.gate.widthM;
   const wall = segmentWall(fort, seg);
   const kind = fort.kind === 'rampart' ? (wall?.kind ?? null) : segmentKind(fort, seg);
@@ -99,16 +113,26 @@ function gateDemolitionCost(fort: Fortification, gate: FortGate, seg: FortSegmen
     labor += DEMOLITION.laborShare * FORTIFICATIONS.tower.laborManDays;
     logs += DEMOLITION.logShare * FORTIFICATIONS.tower.wood;
   }
+  // Zapálit: nejrychlejší způsob zevnitř (bránu přesekat či vypálit), klády žádné
+  if (destroy) {
+    return {
+      laborManDays: destroyCost(labor, crossingLayers(fort, seg, destroy.day, true)),
+      logs: 0,
+    };
+  }
   return { laborManDays: labor, logs };
 }
 
 /**
- * Co by zboření brány stálo a vrátilo (popisek tlačítka Zbořit), nebo důvod, proč nejde
- * (`FORT_GATE_GONE`, `FORT_BUSY` – na dílu brány běží stavba). Klády dolů na celé. Stav nemění.
+ * Co by Rozebrat (či Zapálit – `input.destroy`) brány stálo a vrátilo (popisek tlačítka) ke dni
+ * `day` (chybí – `state.lastDay`), nebo důvod, proč nejde (`FORT_GATE_GONE`, `FORT_BUSY` – na dílu
+ * brány běží stavba, `NOTHING_TO_DISMANTLE` – Rozebrat, které nic nevrátí: brána v holém valu).
+ * Klády dolů na celé. Stav nemění.
  */
 export function gateDemolition(
   state: VillageState,
   input: GateUseInput,
+  day: number = state.lastDay,
 ): GateDemolition | { reason: string } {
   const found = fortGateOf(state, input);
   if ('reason' in found) return found;
@@ -119,8 +143,11 @@ export function gateDemolition(
     fort.segments.map((s) => s.index),
   );
   if (busy.has(seg.index)) return { reason: FORT_BUSY };
-  const cost = gateDemolitionCost(fort, gate, seg);
-  return { laborManDays: cost.laborManDays, logs: Math.floor(cost.logs + 1e-9) };
+  const cost = gateDemolitionCost(fort, gate, seg, input.destroy ? { day } : null);
+  const logs = Math.floor(cost.logs + 1e-9);
+  // Rozebrat jen tam, kde se něco vrátí (demolition.md – Rozebrat a Zapálit; návrh Clauda)
+  if (!input.destroy && logs <= 0) return { reason: NOTHING_TO_DISMANTLE };
+  return { laborManDays: cost.laborManDays, logs };
 }
 
 /**
@@ -133,38 +160,49 @@ export function startGateDemolition(
   day: number,
   input: GateUseInput,
 ): FortificationResult {
-  const check = gateDemolition(state, input);
+  const check = gateDemolition(state, input, day);
   if ('reason' in check) return { ok: false, reason: check.reason };
   const found = fortGateOf(state, input) as {
     fort: Fortification;
     gate: FortGate;
     seg: FortSegment;
   };
-  const cost = gateDemolitionCost(found.fort, found.gate, found.seg);
+  const cost = gateDemolitionCost(
+    found.fort,
+    found.gate,
+    found.seg,
+    input.destroy ? { day } : null,
+  );
   const lord = currentLord(state)?.name;
   const next = cloneState(state);
-  next.constructions.push({
-    id: next.nextId++,
-    kind: 'fortification',
-    startedDay: day,
-    cost: cost.laborManDays,
-    done: 0,
-    dwellingType: null,
-    position: null,
-    dwellingId: null,
-    fieldId: null,
-    fortificationId: input.fortificationId,
-    fortWork: 'demolish',
-    fortSegments: [{ index: input.segment, cost: cost.laborManDays, logs: cost.logs }],
-    fortGate: { segment: input.segment, level: 'demolish' },
-    fortLogsAt: { x: found.gate.x, z: found.gate.z },
-    // kronika: vojvoda v den rozkazu, zbořená brána
-    fortNote: {
-      ...(lord === undefined ? {} : { lord }),
-      lengthM: FORTIFICATIONS.gate.widthM,
-      gate: true,
+  addFortificationWork(
+    next,
+    {
+      id: next.nextId++,
+      kind: 'fortification',
+      startedDay: day,
+      cost: cost.laborManDays,
+      done: 0,
+      dwellingType: null,
+      position: null,
+      dwellingId: null,
+      fieldId: null,
+      fortificationId: input.fortificationId,
+      fortWork: 'demolish',
+      fortSegments: [{ index: input.segment, cost: cost.laborManDays, logs: cost.logs }],
+      fortGate: { segment: input.segment, level: 'demolish' },
+      ...(input.destroy
+        ? { fortDestroy: true as const }
+        : { fortLogsAt: { x: found.gate.x, z: found.gate.z } }),
+      // kronika: vojvoda v den rozkazu, zbořená brána
+      fortNote: {
+        ...(lord === undefined ? {} : { lord }),
+        lengthM: FORTIFICATIONS.gate.widthM,
+        gate: true,
+      },
     },
-  });
+    day,
+  );
   return { ok: true, state: next };
 }
 

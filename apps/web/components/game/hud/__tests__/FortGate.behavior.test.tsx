@@ -28,7 +28,7 @@ const gate = (over: Partial<Gate['gate']> = {}): Gate => ({
     abandonBlocked: null,
     closeBlocked: null,
     demolish: { work: 'demolish', cost: { laborManDays: 2.5, logs: 3 }, blocked: null },
-    burn: { laborManDays: 1.2, blocked: null },
+    burn: { work: 'demolish', cost: { laborManDays: 1.2, logs: 0 }, blocked: null },
     ...over,
   },
   road: null,

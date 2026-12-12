@@ -853,45 +853,41 @@ Opustit a Zbořit (od 12. 12. 2026 Rozebrat – demolition.md, Rozebrat a Zapál
   `onFortAction` (`gate-abandon`, `gate-demolish`). Testy
   `state/__tests__/fortification-gate-use.test.ts`, `hud/__tests__/FortGate.behavior.test.tsx`.
 
-## Zapálit úsek a bránu (`state/fortification-breach.ts`; demolition.md – Rozebrat a Zapálit)
+## Zapálit úsek a bránu (`fortifications.ts`, `fortification-gate-use.ts`; demolition.md – Rozebrat a Zapálit)
 
 Martin 12. 12. 2026: „u budov které zapálit nejdou (např. mosty, hradby atd.) zničí stavbu
-nejrychlejším způsobem a materiál se nevrací“ (plán `2026-12-12-dismantle-burn`, Úloha 5 – návrh
-Clauda): vesničané díly prolomí nejrychlejším postupem útočníka, výsledek je průlom jako z boje.
+nejrychlejším způsobem a materiál se nevrací“ – hradby zapálit nejdou, Zapálit je **zničí** (návrh
+Clauda): konec přesně jako Rozebrat, jen klády 0; nic se samo nepřestaví.
 
-- **Cena** (`fastestBreach`): na každém dílu postupy místa `assaultSteps(crossingLayers(…))` – jen
-  ty, které hradbu prolomí (sekat, vypálit, odkopat, podkopat; žebřík a přelézt ne), nejrychlejší
-  podle `assaultHours(step, 4, 0)` (otepi z dříví vsi do 100 m); práce = hodiny × 4 muži
-  (`FORTIFICATIONS.assault.maxMen`) / `DEMOLITION.hoursPerManDay` (10 h). Palisáda bez valu –
-  vypálit 4,8 čd na díl, plot – přesekat 0,2 čd, brána palisády – přesekat 1,2 čd; poloviční
-  hradba poloviční práce (stav jako u útoku). Klády nikdy.
-- **Úsek** – `sectionBreach(state, day, input)` → `{ laborManDays }` nebo důvod:
-  `FORT_RAMPART_NO_BREACH` „Val se prolomit nedá.“ (úsek jen val – `structureStands` `rampart`),
-  `FORT_SECTION_BREACHED` „Úsek už je prolomený.“, `FORT_SECTION_GONE`, `FORT_BUSY`. Díly úseku
-  bez dílu s branou se stojící hradbou (`sectionSegments` jako cíl útoku skupiny – brána je
-  vlastní cíl). `startSectionBreach(state, day, geo, input)` – stavba `fortification`
-  s `fortWork: 'demolish'` a **`fortBreach: true`**, `FortSegmentWork` dílů s prací (`burned` –
-  nejrychlejší je oheň), bez `fortLogsAt`, `fortNote` jako u Rozebrat (`fortGateNotes`).
-- **Brána** – `gateBreach` / `startGateBreach(state, day, input)`: díl brány (`fortGateOf` –
-  brána stojí, díl stojí), `FORT_GATE_BREACHED` „Brána už je prolomená.“, `FORT_BUSY`, brána
-  v holém valu `FORT_RAMPART_NO_BREACH`; stavba s `fortGate: { segment, level: 'demolish' }`
-  a `fortBreach`.
-- **Práce** (`workFortification`, `segmentDone`): s `fortBreach` je díl hotový, když je prolomený
-  (či mezitím zbořený); dojde-li na něj práce, **`breachFortification`** (`fortification/breach.ts`
-  – jádro průlomu, které volá i boj `applyFortificationBreach` a pohled výpravy; `war/raid-apply.ts`
-  ho jen znovu vyváží) – `breachedDay`, stav 0, `burnedDay` u ohně, u brány s ohněm shoří věž.
-  Brána nezmizí – je v průlomu jako po útoku. Konec (`finishFortification` → `settleDemolition`)
-  bez klád, kronika `fortification-demolished` s **`how: 'breached'`** („Vojvoda … přikázal
-  prolomit … opevnění …“ / „… prolomit bránu.“, bez vojvody „Prolomili …“). Zrušení nechá
-  prolomené díly prolomené. Průlom obyvatelé přestaví jako každý (`decideFortRebuilds`).
+- **Vstup** `SectionDemolitionInput.destroy` / `GateUseInput.destroy` (`true` = Zapálit). Plán
+  úseku `demolitionPlan` má stejné cíle jako Rozebrat (plot a palisáda – díl pryč, val
+  s nástavbou – jen nástavba, holý val – srovnat, příkop pryč) a stejný konec (`workFortification`,
+  `finishFortification`, `settleDemolition`); stavba nese **`Construction.fortDestroy`**, díly bez
+  `logs`, bez `fortLogsAt`; kronika `fortification-demolished` s **`how: 'destroyed'`**
+  („Vojvoda … přikázal strhnout … opevnění …“, bez vojvody „Vesničané strhli …“ / „Vesničané
+  srovnali … valu“, brána „… strhnout bránu“).
+- **Práce dílu** (`destroyCost(dismantle, layers)`): menší z práce Rozebrat dílu a nejrychlejšího
+  postupu útočníka na hradbu zevnitř – **`insideBreakManHours(layers)`** (`assault.ts`): postupy
+  `assaultSteps`, které hradbu zničí (sekat, vypálit, odkopat, podkopat), **bez zasypání vodního
+  příkopu** (vesničané jsou uvnitř), `assaultHours(krok, 4, 0)` × 4 muži, na člověkodny
+  `DEMOLITION.hoursPerManDay`. Kde žádný postup nepasuje (holý val, brána v holém valu), práce
+  Rozebrat. Palisáda bez valu ≤ 4,8 čd na díl (vypálit), plot 0,2 čd, brána palisády 1,2 čd.
+  Den pro stav hradby – `day` (`sectionDemolition` / `gateDemolition` bez dne `state.lastDay`).
+- **Rozebrat jen tam, kde se něco vrátí:** holý val (`level`) a brána, která nic nevrátí (holý val
+  bez klešťové brány a věže) mají místo Rozebrat důvod `NOTHING_TO_DISMANTLE` („Rozebrat nejde –
+  nic by se nevrátilo.“) – jen Zapálit. Brána v holém valu: Opustit nejde (`FORT_GATE_NO_DECAY`
+  „Brána v holém valu nechátrá – opustit ji nejde.“).
+- **Nulová práce** (brána plotu – přesekat 0 čh): `addFortificationWork` stavbu nezaloží,
+  `finishFortification` proběhne hned a událost jde rovnou do kroniky (jako ohrada u staveb vsi).
 - **Akce** – use-casy `demolishFortificationSection` a `demolishFortificationGate` s `destroy: true`
-  (právo `build` jako Rozebrat), vstup `parseFortDemolitionInput` (`destroy` true, jinak chybí).
-  Pohled `VillageFortSection.burn` a `VillageFortGate.burn` (`FortBurnOption { laborManDays,
-blocked }` – `burnOption`); panel `fort-burn` / `fort-gate-burn` (ikona `assault-fire.png`,
-  popisek „Zapálit – prolomit úsek / bránu, nic se nevrátí“ s prací, nebo důvod – `BurnTooltip`),
-  akce `section-burn` / `gate-burn` (`onFortAction`). Testy
-  `state/__tests__/fortification-breach.test.ts`, `application/__tests__/fortification-use-cases.test.ts`,
-  `hud/__tests__/FortSection.behavior.test.tsx`.
+  (právo `build`), vstup `parseFortDemolitionInput`. Pohled `VillageFortSection.burn`
+  a `VillageFortGate.burn` (`FortDemolishOption` s kládami 0 – `demolishOption(…, true)`,
+  `gateBurnOption`); panel `fort-burn` / `fort-gate-burn` (ikona `assault-fire.png`, popisek
+  „Zapálit – zničit úsek / nástavbu úseku / bránu, nic se nevrátí“, „Zapálit – srovnat val úseku,
+  nic se nevrátí“ s prací, nebo důvod – `BurnTooltip`), akce `section-burn` / `gate-burn`
+  (`onFortAction`). Jádro průlomu z boje `breachFortification` je v `fortification/breach.ts`
+  (Zapálit ho nepoužívá). Testy `state/__tests__/fortification-destroy.test.ts`,
+  `application/__tests__/fortification-use-cases.test.ts`, `hud/__tests__/FortSection.behavior.test.tsx`.
 
 ## Brána: Zavřít a Otevřít (`state/fortification-gate-use.ts`; fortifications.md – Kdo zavírá bránu)
 

@@ -8,7 +8,6 @@ import type { SelectionDetails } from '@/lib/selection-details';
 import {
   type FortAssaultIcon,
   type FortAssaultView,
-  type FortBurnOption,
   type FortDemolishOption,
   type FortOccupancyView,
   type FortUpgradeView,
@@ -80,7 +79,7 @@ export type FortAction =
   | { kind: 'gate-abandon'; abandoned: boolean }
   /** Rozebrat bránu – zbyde mezera (demolition.md – Rozhodnutí). */
   | { kind: 'gate-demolish' }
-  /** Zapálit bránu a úsek – vesničané je prolomí (demolition.md – Rozebrat a Zapálit). */
+  /** Zapálit bránu a úsek – vesničané je zničí bez klád (demolition.md – Rozebrat a Zapálit). */
   | { kind: 'gate-burn' }
   | { kind: 'section-burn' }
   /** Zavřít a Otevřít bránu (fortifications.md – Kdo zavírá bránu). */
@@ -220,18 +219,25 @@ function demolishName(fortKind: FortKind, work: FortDemolishOption['work']): str
 
 /** Zapálit (demolition.md – Rozebrat a Zapálit): ikona jako postup Vypálit, název podle cíle. */
 const BURN_ICON = '/icons/resources/assault-fire.png';
-const SECTION_BURN_NAME = 'Zapálit – prolomit úsek, nic se nevrátí';
-const GATE_BURN_NAME = 'Zapálit – prolomit bránu, nic se nevrátí';
+const GATE_BURN_NAME = 'Zapálit – zničit bránu, nic se nevrátí';
 
-/** Popisek Zapálit: název a práce prolomení, nebo důvod, proč nejde (červeně). */
-function BurnTooltip({ name, option }: { name: string; option: FortBurnOption }): ReactElement {
+/** Název Zapálit úseku: hradba či nástavba valu zničit, holý val srovnat; nic se nevrátí. */
+function burnNameOf(fortKind: FortKind, work: FortDemolishOption['work']): string {
+  if (work === 'level') return 'Zapálit – srovnat val úseku, nic se nevrátí';
+  return fortKind === 'rampart'
+    ? 'Zapálit – zničit nástavbu úseku, nic se nevrátí'
+    : 'Zapálit – zničit úsek, nic se nevrátí';
+}
+
+/** Popisek Zapálit: název a práce, nebo důvod, proč nejde (červeně). */
+function BurnTooltip({ name, option }: { name: string; option: FortDemolishOption }): ReactElement {
   return (
     <span className="flex flex-col gap-0.5">
       <span>{name}</span>
       {option.blocked === null ? (
         <span className="flex items-center gap-1 tabular-nums">
           <img src="/icons/resources/labor.png" alt="" width={16} height={16} />
-          {formatInteger(option.laborManDays)}
+          {formatInteger(option.cost.laborManDays)}
         </span>
       ) : (
         <span data-testid="fort-blocked" className="font-semibold text-red-400">
@@ -544,7 +550,7 @@ export function FortificationBody({
 /**
  * Úsek opevnění mezi branami (klik – fortifications.md, Rozhraní – Úseky): délka hradby úseku,
  * díly (hotové / všechny), stav nejslabšího dílu (oranžově za životností), stáří nejstaršího,
- * průběh stavby, Rozebrat úsek s prací a kládami zpět a Zapálit (prolomit).
+ * průběh stavby, Rozebrat úsek s prací a kládami zpět a Zapálit (zničit bez klád).
  */
 export function FortSectionBody({
   details,
@@ -574,6 +580,7 @@ export function FortSectionBody({
   };
   const old = section.oldParts > 0;
   const name = demolishName(details.fortKind, section.demolish.work);
+  const burnName = burnNameOf(details.fortKind, section.burn.work);
   return (
     <div className="hud-split">
       <div className="flex min-w-0 flex-col justify-center gap-1.5">
@@ -640,9 +647,9 @@ export function FortSectionBody({
         />
         <CommandButton
           testId="fort-burn"
-          name={SECTION_BURN_NAME}
+          name={burnName}
           icon={BURN_ICON}
-          tooltip={<BurnTooltip name={SECTION_BURN_NAME} option={section.burn} />}
+          tooltip={<BurnTooltip name={burnName} option={section.burn} />}
           disabled={section.burn.blocked !== null || busy || !run}
           busy={busy}
           denied={denied}

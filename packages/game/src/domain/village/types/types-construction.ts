@@ -223,11 +223,11 @@ export interface Construction {
    */
   fortGate?: { segment: number; level: 'pincer' | 'tower' | 'demolish' | 'fill' | 'rebuild' };
   /**
-   * Zapálit úsek či bránu (`fortWork` `demolish` – demolition.md, Rozebrat a Zapálit): vesničané
-   * díly prolomí nejrychlejším postupem útočníka (`startSectionBreach`, `startGateBreach`) – průlom
-   * jako z boje (`breachFortification`), klády žádné. Jinak chybí.
+   * Zapálit úsek či bránu (`fortWork` `demolish` / `level` – demolition.md, Rozebrat a Zapálit):
+   * konec jako Rozebrat, klády žádné, práce nejrychlejším způsobem zevnitř (`startSectionDemolition`,
+   * `startGateDemolition` s `destroy`). Chybí = Rozebrat.
    */
-  fortBreach?: true;
+  fortDestroy?: true;
   /**
    * Úseky stavby opevnění v pořadí práce (od brány nejblíž dvorci po směru hodin) a práce každého
    * (čd). Práce stavby jde napřed do kácení dřeva (`wood`), pak do úseků jeden po druhém – úsek je

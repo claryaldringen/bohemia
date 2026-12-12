@@ -4,7 +4,6 @@ import {
   FORT_BUSY,
   FORT_GATE_OFF,
   FORT_NOT_FENCE,
-  FORT_SECTION_BREACHED,
   fortSections,
   squarePoints,
 } from '../../domain/village';
@@ -137,7 +136,7 @@ describe('opevnění – use-casy', () => {
     });
   });
 
-  it('Zapálit úsek a bránu (destroy) – vesničané je prolomí, klády žádné', async () => {
+  it('Zapálit úsek a bránu (destroy) – stavba bourání bez klád, konec jako Rozebrat', async () => {
     const { villages, villageId } = await settled();
     const placed = await placeFortification(
       { villages },
@@ -167,31 +166,24 @@ describe('opevnění – use-casy', () => {
     );
     if (!burnt.ok) throw new Error(burnt.reason);
     const c = burnt.village.state.constructions.find((x) => x.kind === 'fortification')!;
-    expect(c).toMatchObject({ fortWork: 'demolish', fortBreach: true });
+    expect(c).toMatchObject({ fortWork: 'demolish', fortDestroy: true });
     expect(c.fortLogsAt).toBeUndefined();
     expect(c.fortSegments!.every((w) => w.logs === undefined)).toBe(true);
-    expect(c.fortSegments!.some((w) => w.index === gateSegment)).toBe(false);
-    // brána je vlastní cíl – smí se zapálit současně s úsekem
+    // dvojklik: druhý požadavek narazí na běžící bourání
+    expect(
+      await demolishFortificationSection({ villages }, { ...base, segment, destroy: true }),
+    ).toEqual({ ok: false, reason: FORT_BUSY });
+    villages.edit(villageId, (state) => {
+      state.constructions = [];
+    });
     const gate = await demolishFortificationGate(
       { villages },
       { ...base, segment: gateSegment, destroy: true },
     );
     if (!gate.ok) throw new Error(gate.reason);
     const g = gate.village.state.constructions.find((x) => x.fortGate?.segment === gateSegment);
-    expect(g).toMatchObject({ fortBreach: true, fortGate: { level: 'demolish' } });
-    // prolomený úsek podruhé zapálit nejde
-    villages.edit(villageId, (state) => {
-      state.constructions = [];
-      for (const s of state.fortifications![0]!.segments) {
-        if (s.index !== gateSegment) {
-          s.breachedDay = TODAY;
-          s.state = 0;
-        }
-      }
-    });
-    expect(
-      await demolishFortificationSection({ villages }, { ...base, segment, destroy: true }),
-    ).toEqual({ ok: false, reason: FORT_SECTION_BREACHED });
+    expect(g).toMatchObject({ fortDestroy: true, fortGate: { level: 'demolish' } });
+    expect(g?.fortLogsAt).toBeUndefined();
   });
 
   it('upgradeFortification s cílovou hradbou vylepší úsek, druhý úsek se smí bourat současně', async () => {

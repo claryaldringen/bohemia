@@ -831,20 +831,21 @@ function fortPlaceText(
 /**
  * Rozebraný úsek opevnění (demolition.md – Opevnění; Martin 14. 11. 2026: „Vojvoda Lutobor přikázal
  * zbořit 26 loktů opevnění od severní brány k věži.“ – od 12. 12. 2026 „rozebrat“): délka v loktech, místo podle bran
- * na koncích úseku, vojvoda v den rozkazu; srovnaný val „srovnat … valu“, Zapálit „prolomit …“
- * (`how` `breached`). Bez vojvody „Rozebrali …“, starší zápisy bez údajů jen „Úsek opevnění byl
+ * na koncích úseku, vojvoda v den rozkazu; srovnaný val „srovnat … valu“, Zapálit „strhnout …“
+ * (`how` `destroyed`; bez vojvody „Vesničané strhli / srovnali …“). Bez vojvody „Rozebrali …“, starší zápisy bez údajů jen „Úsek opevnění byl
  * rozebrán.“
  */
 function fortDemolishedText(
   event: Extract<ChronicleEvent, { kind: 'fortification-demolished' }>,
 ): string {
   const level = event.level === true;
-  // Zapálit prolomí, Rozebrat rozebere (demolition.md – Rozebrat a Zapálit)
-  const breached = event.how === 'breached';
+  // Zapálit zničí – hradbu strhnou, val srovnají; Rozebrat rozebere (demolition.md – Rozebrat
+  // a Zapálit)
+  const destroyed = event.how === 'destroyed';
   const [verb, done] = level
-    ? ['srovnat', 'Srovnali']
-    : breached
-      ? ['prolomit', 'Prolomili']
+    ? ['srovnat', destroyed ? 'Vesničané srovnali' : 'Srovnali']
+    : destroyed
+      ? ['strhnout', 'Vesničané strhli']
       : ['rozebrat', 'Rozebrali'];
   // rozebraná či prolomená brána (demolition.md – Rozhodnutí)
   if (event.gate === true) {

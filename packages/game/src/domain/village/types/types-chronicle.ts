@@ -615,10 +615,10 @@ export type ChronicleEvent = { day: number } & (
       /** Zbořená brána (demolition.md – Rozhodnutí); chybí = úsek. */
       gate?: true;
       /**
-       * Zapálit (demolition.md – Rozebrat a Zapálit): úsek či brána prolomené, klády žádné; chybí =
-       * rozebrané či srovnané.
+       * Zapálit (demolition.md – Rozebrat a Zapálit): vesničané úsek či bránu zničili (strhli,
+       * val srovnali), klády žádné; chybí = Rozebrat.
        */
-      how?: 'breached';
+      how?: 'destroyed';
     }
   /** Hráč zrušil rozestavěnou stavbu (cancel-construction.ts); dřevo se vrátilo na hromadu. */
   | {

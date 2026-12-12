@@ -58,7 +58,7 @@ export async function addFortificationGate(input: unknown): Promise<VillageActio
 /**
  * Rozebrat úsek opevnění mezi branami (demolition.md – Opevnění): `{ villageId, fortificationId,
  * segment, destroy? }` – díl, na který hráč klikl; úsek dohledá server. `destroy` true = Zapálit
- * (prolomit – demolition.md, Rozebrat a Zapálit).
+ * (zničit bez klád – demolition.md, Rozebrat a Zapálit).
  */
 export async function demolishFortificationSection(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseFortDemolitionInput, demolishFortificationSectionForPlayer);
@@ -66,7 +66,7 @@ export async function demolishFortificationSection(input: unknown): Promise<Vill
 
 /**
  * Rozebrat bránu (demolition.md – Rozhodnutí): `{ villageId, fortificationId, segment, destroy? }`
- * – díl s branou; zbyde mezera. `destroy` true = Zapálit (díl brány prolomit).
+ * – díl s branou; zbyde mezera. `destroy` true = Zapálit (zničit bez klád).
  */
 export async function demolishFortificationGate(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseFortDemolitionInput, demolishFortificationGateForPlayer);

@@ -10,7 +10,7 @@ nevrací“ a „Rozebrat u obilné jámy nemá smysl“ – na návrh „Rozebr
 „Ano“. Dnešní Zbourat se přejmenuje na **Rozebrat** a zůstane jen u obydlí a dílen, ohrady, modly,
 svatyně a opevnění. Nové **Zapálit**: hořlavou stavbu (obydlí a dílna, ohrada, střecha kostela)
 jeden vesničan hned zapálí – tentýž požár jako náhodný; nehořlavou vesničané zničí nejrychlejším
-způsobem bez materiálu (most přeseknout, úsek a bránu prolomit, modlu a svatyni podetnout, ostatní
+způsobem bez materiálu (most přeseknout, úsek a bránu strhnout (konec jako Rozebrat), modlu a svatyni podetnout, ostatní
 prací jako dnešní Zbourat).
 
 **Architecture:** Zapálit je nová herní akce `burnStructure` v doméně (`buildings/burn.ts`) vedle
@@ -196,7 +196,7 @@ commitech po vrstvách** (`feat(game)` – doména a use-casy, `feat(web)` – r
 `village-commands.ts`, `rights.ts` a typy kroniky mění všechny tři úlohy a rozdělit je po úlohách
 by šlo jen interaktivním `git add -p` (návrh Clauda).
 
-### Úloha 5: Opevnění – Rozebrat a Zapálit (prolomit) úsek a bránu
+### Úloha 5: Opevnění – Rozebrat a Zapálit úsek a bránu
 
 **Files:** `fortification/state/fortifications.ts` (`startSectionDemolition` – režim `breach`:
 stavba opevnění `fortWork: 'breach'`, cena = nejrychlejší postup útočníka `assaultSteps` ×
@@ -214,10 +214,12 @@ jako `breachFortification`), brána obdobně (`gate-breach`), `application/forti
 - [x] **Step 3–4:** FAIL → implementace → PASS.
 - [x] **Step 5:** e2e `fortification.spec.ts` (Zbořit → Rozebrat), docs
       (`village-fortifications.md`, `web-ui.md`), commit `feat: Rozebrat a Zapálit u opevnění`.
-      Hotovo 12. 12. 2026: jádro průlomu přesunuto do `village/fortification/breach.ts` (ves
-      z války importuje už dnes – `core/inbox.ts`, `refugees.ts` –, jádro ale patří k opevnění); Zapálit = `fortBreach`
-      na stavbě `demolish`; srovnat val zůstává pod Rozebrat (návrh Clauda – jinak by val nešel
-      odstranit vůbec, Zapálit ho neprolomí).
+      Hotovo 12. 12. 2026; opraveno týž den (návrh Clauda podle Martina:
+      hradby zapálit nejdou, Zapálit je zničí): Zapálit = konec jako Rozebrat, klády 0, práce dílu
+      menší z Rozebrat a postupu útočníka zevnitř bez zasypání příkopu (`destroyCost`,
+      `Construction.fortDestroy`); holý val a brána bez klád Rozebrat nemají; nulová práce hned.
+      Průlom (původní Step 2) se nepoužívá; jádro `breachFortification` zůstalo přesunuté
+      v `village/fortification/breach.ts`.
 
 ### Úloha 6: Závěr
 

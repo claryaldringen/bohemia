@@ -2087,13 +2087,14 @@ nevrátí“. Hřbitov a most mají jen Zapálit (`block` = `burnBlock`). Kronik
 klád na hromadu.“, „Vesničané zapálili ohradu.“, zničené podle stavby (`STRUCTURE_DESTROYED_TEXTS` –
 „Vesničané přesekali pilíře dřevěného mostu.“, „… podťali modlu.“…), požár s `own` „Vesničané
 zapálili dům. …“. Níž popsané Zbourat = Rozebrat. **Opevnění** (Úloha 5): Zbořit úseku a brány
-je Rozebrat (`fort-demolish`, `fort-gate-demolish`; srovnat val zůstává pod Rozebrat – jinak by
-val nešel odstranit vůbec), Zapálit `fort-burn` / `fort-gate-burn` (`assault-fire.png`, popisek
-„Zapálit – prolomit úsek / bránu, nic se nevrátí“ s prací, nebo důvod – `BurnTooltip`) pošle
+je Rozebrat (`fort-demolish`, `fort-gate-demolish`; holý val a brána bez klád zašedlé s důvodem
+„Rozebrat nejde – nic by se nevrátilo.“), Zapálit `fort-burn` / `fort-gate-burn` (`assault-fire.png`,
+popisek „Zapálit – zničit úsek / bránu, nic se nevrátí“, u holého valu „Zapálit – srovnat val
+úseku, nic se nevrátí“, s prací, nebo důvod – `BurnTooltip`) pošle
 `FortAction` `section-burn` / `gate-burn` → server actions `demolishFortificationSection` /
 `demolishFortificationGate` s `destroy: true` (`parseFortDemolitionInput`), pohled
-`VillageFortSection.burn` / `VillageFortGate.burn` (`FortBurnOption`) – village-fortifications.md –
-Zapálit úsek a bránu. Kronika opevnění „Vojvoda … přikázal rozebrat / prolomit …“.
+`VillageFortSection.burn` / `VillageFortGate.burn` (`FortDemolishOption`) – village-fortifications.md –
+Zapálit úsek a bránu. Kronika opevnění „Vojvoda … přikázal rozebrat / strhnout …“.
 
 - **Use-casy** `abandonVillageStructure`, `demolishVillageStructure`, `restoreVillageStructure`
   (`application/structure-use.ts`, vstup `{ villageId, landscape, today, structure, id }`,
@@ -2457,8 +2458,8 @@ nová pravidla (návrh Clauda).
     nedá (návrh Clauda).
   - **Rozebrané opevnění** (`fortification-demolished` s `lord`, `lengthM`, `gates`, `around` –
     z `Construction.fortNote` v den rozkazu): „Vojvoda Lutobor přikázal rozebrat 26 loktů opevnění od
-    severní brány k věži.“ (Martin 14. 11. 2026 ještě „zbořit“; Zapálit – `how: 'breached'` –
-    „přikázal prolomit …“) – pražský loket 0,5927 m, brána s dostavěnou věží je věž, světová strana
+    severní brány k věži.“ (Martin 14. 11. 2026 ještě „zbořit“; Zapálit – `how: 'destroyed'` –
+    „přikázal strhnout …“, bez vojvody „Vesničané strhli / srovnali …“) – pražský loket 0,5927 m, brána s dostavěnou věží je věž, světová strana
     od středu obvodu jen u víc bran téhož druhu; jediná brána „od brány dokola zpět k bráně“, bez
     brány bez místa; val bez nástavby „přikázal srovnat … loktů valu“; bez vojvody „Zbořili …“,
     starší zápis „Úsek opevnění byl zbořen.“ (klády na hromadu věta neuvádí).

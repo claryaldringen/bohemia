@@ -1,10 +1,5 @@
 import type { Landscape } from '../domain/landscape';
-import {
-  setGateAbandoned,
-  setGateClosed,
-  startGateBreach,
-  startGateDemolition,
-} from '../domain/village';
+import { setGateAbandoned, setGateClosed, startGateDemolition } from '../domain/village';
 import { updateLivingVillage } from './update-village';
 import type { VillageRepository, VillageResult } from './villages';
 
@@ -22,7 +17,7 @@ export interface FortificationGateInput {
 /**
  * Hráč rozebere bránu opevnění (demolition.md – Rozhodnutí, Martin 14. 11. 2026): zbyde mezera
  * šířky brány, hradba kolem stojí, klády zpět na hromadu. Zapálit (`destroy` – demolition.md,
- * Rozebrat a Zapálit) díl brány prolomí, klády žádné.
+ * Rozebrat a Zapálit) bránu zničí stejně, klády žádné.
  */
 export function demolishFortificationGate(
   deps: { villages: VillageRepository },
@@ -33,12 +28,12 @@ export function demolishFortificationGate(
     input.villageId,
     input.today,
     input.landscape,
-    (state) => {
-      const target = { fortificationId: input.fortificationId, segment: input.segment };
-      return input.destroy
-        ? startGateBreach(state, state.lastDay, target)
-        : startGateDemolition(state, state.lastDay, target);
-    },
+    (state) =>
+      startGateDemolition(state, state.lastDay, {
+        fortificationId: input.fortificationId,
+        segment: input.segment,
+        ...(input.destroy ? { destroy: true as const } : {}),
+      }),
   );
 }
 
