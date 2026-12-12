@@ -3,6 +3,7 @@ import { dayIndexOf } from '../../domain/calendar';
 import {
   ALREADY_DEMOLISHING,
   DEMOLISHING,
+  DWELLING_NOT_ABANDONED,
   MANOR_STAYS,
   demolitionOf,
   type VillageState,
@@ -103,16 +104,18 @@ describe('opustit, zbourat a vrátit stavbu', () => {
     expect((await saved(villages, villageId)).pens![0]!.disusedDay).toBeUndefined();
   });
 
-  it('obydlí: Opustit – lidé bydlí v prázdném obydlí; opuštěné pak jde zbourat', async () => {
+  it('obydlí: Opustit nejde (Martin 12. 12. 2026), Zbourat – lidé bydlí v prázdném obydlí', async () => {
     const { villages, villageId, a, b } = await village();
     const input = { villageId, landscape, today: TODAY + 1, structure: 'dwelling' as const, id: a };
-    expect((await abandonVillageStructure({ villages }, input)).ok).toBe(true);
-    const abandoned = await saved(villages, villageId);
-    expect(abandoned.people.filter((p) => p.dwellingId === a)).toEqual([]);
-    expect(abandoned.people.filter((p) => p.dwellingId === b)).toHaveLength(2);
+    expect(await abandonVillageStructure({ villages }, input)).toEqual({
+      ok: false,
+      reason: DWELLING_NOT_ABANDONED,
+    });
 
     expect((await demolishVillageStructure({ villages }, input)).ok).toBe(true);
     const state = await saved(villages, villageId);
+    expect(state.people.filter((p) => p.dwellingId === a)).toEqual([]);
+    expect(state.people.filter((p) => p.dwellingId === b)).toHaveLength(2);
     expect(state.constructions.filter((c) => c.kind === 'demolition')).toHaveLength(1);
     expect(demolitionOf(state, { structure: 'dwelling', id: a })).toBeDefined();
   });

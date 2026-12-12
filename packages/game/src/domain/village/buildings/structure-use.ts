@@ -258,7 +258,12 @@ export function releaseAnimals(next: VillageState, pen: Pen): void {
  * tlačítko opustit – teď už je zbytečné.“) – zbourat ho jde dál (`startDemolition`).
  */
 export function abandonStructure(state: VillageState, day: number, ref: UsableRef): BuildResult {
-  if (ref.structure === 'dwelling') return { ok: false, reason: DWELLING_NOT_ABANDONED };
+  if (ref.structure === 'dwelling') {
+    const target = targetOf(state, ref);
+    // dvorec ani zbourat nejde – důvod dvorce, ne „zbourat ho jde“
+    const manor = target !== null && isManorTarget(state, target);
+    return { ok: false, reason: manor ? MANOR_STAYS : DWELLING_NOT_ABANDONED };
+  }
   const reason = disuseBlock(state, ref);
   if (reason) return { ok: false, reason };
   const next = cloneState(state);
