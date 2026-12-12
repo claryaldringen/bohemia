@@ -1,4 +1,5 @@
 import { segmentIsGap } from '../village/fortification/defense';
+import { gateClosed } from '../village/fortification/gates';
 import { villagePens } from '../village/livestock/oxen';
 import type { AttackedStructureRef, VillageState } from '../village/types';
 import { sectionSegments, structureStands } from '../village/disasters/structure-fire';
@@ -80,16 +81,18 @@ export function structureSpotOf(
 }
 
 /**
- * Leží `pos` uvnitř hradby, která nemá žádný otvor (zbořený či prolomený díl)? Brány jsou při
- * útoku zavřené (obránci je zavřou – `closeGates`), proto se počítají jako stěna. Za takovou
- * hradbou ohrada, modla ani svatyně nejdou zapálit či podetnout – napřed úsek nebo brána.
+ * Leží `pos` uvnitř hradby, která nemá žádný otvor (zbořený či prolomený díl, otevřená nebo
+ * zbořená brána)? Bránu zavírá hráč nebo správce (fortifications.md – Kdo zavírá bránu), sama se
+ * nezavře – stěnou je jen zavřená (`gateClosed`); kudy jde otevřenou, řeší mřížka pochodu. Za
+ * takovou hradbou ohrada, modla ani svatyně nejdou zapálit či podetnout – napřed úsek nebo brána.
  */
 export function shutInWalls(forts: readonly BattleFort[], day: number, pos: Pos): boolean {
   return forts.some(
     (bf) =>
       bf.shapes.length > 0 &&
       withinWalls(bf, pos) &&
-      !bf.fort.segments.some((s) => segmentIsGap(bf.fort, s, day)),
+      !bf.fort.segments.some((s) => segmentIsGap(bf.fort, s, day)) &&
+      bf.fort.gates.every(gateClosed),
   );
 }
 

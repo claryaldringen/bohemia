@@ -9,7 +9,7 @@ import {
   hasGateParts,
   type GatePart,
 } from './gate-parts';
-import { gateChord, type FortGate } from './gates';
+import { gateChord, gateClosed, type FortGate } from './gates';
 import { layerBuilt, segmentIsOpen, segmentRampart, segmentState } from './life';
 import { fortOutlineOf } from './convert';
 import { outlinePointAt, type FortOutline } from './outline';
@@ -62,8 +62,8 @@ export interface Gap {
 }
 
 /**
- * Průchody obvodem (Obrana – Mezera): otevřené brány stojících úseků (zavřené jsou v
- * `closedGates` – indexy úseků), a celé úseky, které nestojí – rozestavěné, shnilé či zbořené
+ * Průchody obvodem (Obrana – Mezera): otevřené brány stojících úseků (zavřené jsou zavřené ve
+ * stavu vsi – `FortGate.closed` –, nebo v `closedGates` – indexy úseků), a celé úseky, které nestojí – rozestavěné, shnilé či zbořené
  * (`gap`, celou délkou úseku) a prolomené (`breach`, šířka průlomu 4 m).
  */
 export function fortGaps(
@@ -115,7 +115,8 @@ export function fortGaps(
     }
     // zbořená brána je mezera – zavřít nejde (demolition.md – Rozhodnutí)
     const gone = gate !== undefined && gate.demolishedDay !== undefined;
-    if (gate && (gone || !closedGates.has(seg.index))) {
+    // zavřená brána ze stavu vsi (fortifications.md – Kdo zavírá bránu) i z `closedGates`
+    if (gate && (gone || !(closedGates.has(seg.index) || gateClosed(gate)))) {
       gaps.push({
         kind: gone ? 'gap' : 'gate',
         segment: seg.index,

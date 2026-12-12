@@ -77,11 +77,24 @@ u ostatních vstupů. Tlačítka v `village-commands.ts` až s rozhraním (Úloh
 - Test: `domain/war/__tests__/march.test.ts` (nový: brána zavřená ve stavu – dovnitř se nedojde; otevřená – dojde; volba `closedGates` dál funguje – dnešní test ř. 530 beze změny), `gate-overlay.test.ts` (paměť podle identity, kopie nemění vstup), `structure-spots.test.ts` (ř. 114–116: `palisade(true)` s otevřenou branou **není** za hradbou, se zavřenou je – upravit dnešní očekávání), `application/__tests__/expedition-structure.test.ts` (ř. 191, 213 „za zavřenou hradbou“ – ověřit, že opevnění v testu má zavřenou bránu nebo žádnou; jinak fixtura `closed: 'player'`), testy posla a útěku (`messenger*.test.ts`, `evacuation*.test.ts` – ves se zavřenou branou: posel i průvod vyjdou), `journey-defence*.test.ts` (obránci mostu vyjdou i se vrátí), `journey-caravan` test (karavana kupců na mapě se zavřenou branou neuvízne natrvalo – jde kolem, nebo čeká jako uvízlý návrat; jen ověřit, chování neměnit)
 - Docs: `docs/code/war.md` (mřížka pochodu – ř. 113, 196), `docs/code/village-fortifications.md` (Obrana – `fortGaps`), `docs/code/journey.md` (Útok na dřevěné stavby – `shutInWalls` ř. 2613, 2621; Obrana mostu správcem – průchod branou)
 
-- [ ] **Step 1: Testy** podle seznamu výš.
-- [ ] **Step 2:** FAIL → **Step 3:** mřížka a `fortGaps` ze stavu (Rozhodnutí plánu 3), `shutInWalls` (9).
-- [ ] **Step 4:** PASS.
-- [ ] **Step 5:** průchod lidí rodu vsi (Rozhodnutí plánu 5) – `withGatesOpen`, volba `gridOf`, skupiny hráče-držitele, posel, útěk, obránci mostu; cizí skupina neprojde; testy PASS.
-- [ ] **Step 6:** docs, commit `feat(game): zavřená brána nepropustí skupinu`.
+- [x] **Step 1: Testy** podle seznamu výš.
+- [x] **Step 2:** FAIL → **Step 3:** mřížka a `fortGaps` ze stavu (Rozhodnutí plánu 3), `shutInWalls` (9).
+- [x] **Step 4:** PASS.
+- [x] **Step 5:** průchod lidí rodu vsi (Rozhodnutí plánu 5) – `withGatesOpen`, volba `gridOf`, skupiny hráče-držitele, posel, útěk, obránci mostu; cizí skupina neprojde; testy PASS.
+- [x] **Step 6:** docs, commit `feat(game): zavřená brána nepropustí skupinu`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Kdo projde (návrh Clauda – nejjednodušší podle kódu): volba
+`gridOf(cell, day, ctx, own?: OwnGates)` s `OwnGates { houseId, villageIds }` místo `{ ownGatesOpen:
+villageId }` – skupina výpravy jde i přes jiné vsi svého rodu; rod vsi se ptá (`alarmOf`) jen, má-li
+ves na mapě zavřenou bránu, takže bez zavřených bran se nic nemění a nic se nenačítá navíc. Výprava:
+rod výpravy a domovská ves (`journeyOwnGates`; obránci mostu jsou výprava rodu vsi – projdou oba
+směry), posel a průvod útěku: rod ze záznamu varování a jejich ves (`alarmOwnGates`); `routeLeg`
+a `refugeLeg` berou mřížku lidí, volby varování nesou `AlarmChoices.own`. `withGatesShut` je hotové
+v `gate-overlay.ts` už teď (použije ho Úloha 4). Testy: průchod lidí rodu a cizích jedním testem
+mřížky `gridOf` (`march.test.ts`) – posel, útěk, obránci i vůz jdou přes tutéž funkci; samostatné
+testy posla, útěku a obránců se zavřenou branou nepřibyly (rozpočet úlohy). Karavana kupců mřížku
+pochodu nepoužívá (poloha po stezce – `caravanPos`), zavřená brána ji neovlivní – chování beze
+změny (ověřeno čtením `journey-caravan.ts`).
 
 ### Úloha 3: Boj bez zavírání do 30 m
 

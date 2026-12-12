@@ -112,7 +112,7 @@ describe('structureSpotOf', () => {
 
 describe('shutInWalls', () => {
   it('ohrada v celé hradbě je za hradbou, s průlomem nebo mimo ne', () => {
-    const fort = palisade(true);
+    const fort = palisade(false);
     expect(shutInWalls(forts(fort), DAY, { x: 0, z: 0 })).toBe(true);
     expect(shutInWalls(forts(fort), DAY, { x: 0, z: -100 })).toBe(false);
     const broken: Fortification = {
@@ -120,6 +120,18 @@ describe('shutInWalls', () => {
       segments: fort.segments.map((s, i) => (i === 1 ? { ...s, breachedDay: 1 } : s)),
     };
     expect(shutInWalls(forts(broken), DAY, { x: 0, z: 0 })).toBe(false);
+  });
+
+  // Kdo zavírá bránu (fortifications.md, Martin 12. 12. 2026): brána se sama nezavře – otevřená
+  // je otvor (dostupnost řeší mřížka), zavřená stěna
+  it('otevřená brána je otvor, zavřená stěna', () => {
+    const open = palisade(true);
+    expect(shutInWalls(forts(open), DAY, { x: 0, z: 0 })).toBe(false);
+    const closed: Fortification = {
+      ...open,
+      gates: open.gates.map((g) => ({ ...g, closed: 'player' as const })),
+    };
+    expect(shutInWalls(forts(closed), DAY, { x: 0, z: 0 })).toBe(true);
   });
 });
 

@@ -1,7 +1,7 @@
 import { villageCentre } from '../village/people/departure';
 import type { AlarmOwner, AlarmVillage, CampaignAlarm } from './alarm-types';
 import { cellKey, gatherMissing, gridOf, MissingData, villageEvent } from './tick-context';
-import type { TickContext, TickOut } from './tick-context';
+import type { OwnGates, TickContext, TickOut } from './tick-context';
 import type { IntentBody } from './war-types';
 import type { RaidHost } from './raid-host';
 import { villageLookouts, runTicks, type Lookout } from './lookouts';
@@ -64,6 +64,14 @@ export function alarmEnded(s: RaidHost, villageId: string): boolean {
 /** Záznam varování vsi v tažení; chybí – ves vojsko nespatřila. */
 export function alarmVillage(s: RaidHost, villageId: string): AlarmVillage | null {
   return s.alarm?.villages.find((v) => v.villageId === villageId) ?? null;
+}
+
+/**
+ * Lidé vsi `villageId` (posel, průvod útěku) projdou zavřenou branou vsí svého rodu (fortifications.md
+ * – Kdo zavírá bránu; plán 2026-12-12-gate-control – Rozhodnutí plánu 5): rod ze záznamu varování.
+ */
+export function alarmOwnGates(s: RaidHost, villageId: string): OwnGates {
+  return { houseId: alarmVillage(s, villageId)?.owner.houseId ?? null, villageIds: [villageId] };
 }
 
 /**

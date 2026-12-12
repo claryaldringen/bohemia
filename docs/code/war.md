@@ -109,6 +109,19 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
 Čistá doména, jen det-math (`domain/war/**` v `eslint.config.mjs`); čísla ve `WAR.pace`,
 `WAR.march`, `WAR.snowPace`, `WAR.frost` a `rampartPace(výška)` (`fortification/assault.ts`).
 
+- **Zavřená brána a lidé rodu vsi** (fortifications.md – Kdo zavírá bránu; plán
+  2026-12-12-gate-control – Rozhodnutí plánu 5, návrh Clauda: brána se zavírá proti nepříteli, ne
+  proti vlastním) – `gridOf(cell, day, ctx, own?)` (`tick-context.ts`): s `OwnGates { houseId,
+villageIds }` a zavřenou branou vsi na mapě, která lidem `own` patří (ves v `villageIds`, nebo rod
+  vsi z `alarmOf` = `houseId`; nenačtený rod `MissingData`), mřížka vsi s branami otevřenými
+  (`withGatesOpen`, `domain/war/gate-overlay.ts` – kopie jen pro čtení, paměť podle identity stavu;
+  `withGatesShut` – všechny stojící zavřené, pro správce). Bez zavřené brány tatáž mřížka, rod se
+  neptá. Kdo projde: skupiny výpravy (`gridForGroup` → `journeyOwnGates` – rod výpravy a domovská
+  ves; i obránci mostu `defends`, oba směry; vůz `cartGridOf(…, own)`), posel (`moveMessengers`)
+  a průvod útěku (`moveFlights`, `refugeLeg(…, own)`, volby `alarmChoices` → `AlarmChoices.own`) přes
+  `alarmOwnGates(s, villageId)` (rod ze záznamu varování) a `ownGridFn(own)` (`movement.ts`;
+  `routeLeg` bere `gridFor`). Cizí skupiny (i spojenci) zavřenou branou neprojdou; uvízlý návrat čeká
+  (`stuckDay`). Test `march.test.ts` („zavřenou branou projdou lidé rodu vsi, cizí ne“).
 - **Mřížka** (plán 2026-11-16-dense-forest – Rozhodnutí 1–4, Úloha 4) – `domain/war/march-grid.ts`:
   `marchGrid(landscape, obstacles, village, { day, closedGates, fordsClosed, bridges })` → `MarchGrid` (buňky
   `WAR.march.cellM` = 2,5 m přes celou mapu 1 920 m, 768 × 768 – brána měření; `pace` = násobek
@@ -193,7 +206,8 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
      a val se stojící nástavbou neprůchodné, val bez nástavby tempem `rampartPace(výška dílu)` =
      1 ÷ (1 + 3 × v) (plný val ¼) – buňka, která zůstala hustým lesem bez průseku (bez vrstvy
      překážek pasek není), jen `MARCH_RAMPART` s tempem 0, val průchod lesem neotevře; průchozí
-     otevřené brány (zavřené v `closedGates`) a mezery
+     otevřené brány (zavřené ve stavu vsi – `FortGate.closed`, fortifications.md – Kdo zavírá
+     bránu – a v `closedGates`, boj a testy) a mezery
      (`segmentIsGap` – nedostavěný, shnilý, prolomený úsek celým pásem). Buňky přes `fortWalls`
      a `fortWallCells` (pěšiny); buňka, které se dotkne průchod, stěnou není.
 

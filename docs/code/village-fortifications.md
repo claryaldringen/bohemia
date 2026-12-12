@@ -962,7 +962,8 @@ od 8. 11. 2026 `assault.ts` (Přechod hradby níž; boj – `docs/code/war.md`, 
   plot / palisáda shnilé na 0). `fortsContaining(geo, forts, body)` – pro každý bod pořadí
   opevnění, uvnitř jehož obvodu (křivky) leží, jinak null; obvod každého opevnění jednou (vzdání
   za opevněním a NPC velitel – `docs/code/war.md`). `fortGaps(geo, fort, day, closedGates)` –
-  otevřené brány (`closedGates` = indexy úseků se zavřenou bránou), `gap` a `breach` (4 m).
+  otevřené brány (zavřená ve stavu vsi – `gateClosed` – nebo v `closedGates` = indexy úseků se
+  zavřenou bránou), `gap` a `breach` (4 m).
 - **`refuge.ts`** – `refugeCapacity(geo, fort)` = `innerAreaM2`; `refugeAdmit(capacityM2, arrivals,
 gateCloseTick)` (bere plochu místo opevnění): příchozí po zavření brány venku; ostatní podle
   přednosti lidé → koně a voli → skot → drobný dobytek (uvnitř skupiny podle taktu příchodu);

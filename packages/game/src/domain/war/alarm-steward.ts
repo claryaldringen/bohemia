@@ -4,6 +4,7 @@ import type { VillageState } from '../village/types';
 import {
   alarmCellOf,
   alarmEnded,
+  alarmOwnGates,
   alarmVillage,
   armyEyes,
   isWarned,
@@ -12,7 +13,7 @@ import {
 } from './alarm';
 import type { AlarmVillage } from './alarm-types';
 import { gridOf, MissingData, sameCell } from './tick-context';
-import type { TickContext, TickOut } from './tick-context';
+import type { OwnGates, TickContext, TickOut } from './tick-context';
 import type { CampaignPlace } from './war-types';
 import { memberStrength, type RaidHost } from './raid-host';
 import { alarmTaken, departFlight, withoutTaken } from './evacuation';
@@ -268,6 +269,8 @@ export interface AlarmChoices {
   village: CampaignPlace;
   /** Krajina mapy vsi (vlastní útočiště – `refugeHostOf`). */
   landscape: Landscape;
+  /** Lidé vsi projdou zavřenou branou vsí svého rodu (`alarmOwnGates`; Rozhodnutí plánu 5). */
+  own?: OwnGates;
 }
 
 /**
@@ -290,11 +293,12 @@ export function alarmChoices(
   const home = withoutTaken(state, alarmTaken(s, v.villageId, s.day, ctx.world.clock));
   const { hosts } = refugeHosts(s, v.villageId, cell, ctx);
   const village = { cell, pos: villageGate(state, map.landscape) };
+  const own = alarmOwnGates(s, v.villageId);
   const options = refugeOptions({
     state: home,
     day: s.day,
     village,
-    grid: gridOf(cell, s.day, ctx),
+    grid: gridOf(cell, s.day, ctx, own),
     seenAt: v.seenAt,
     sinceSeenTicks: tick - v.seenTick,
     hosts,
@@ -302,7 +306,7 @@ export function alarmChoices(
     fled: v.flight !== undefined,
     ...(messengerId === undefined ? {} : { messengerId }),
   });
-  return { options, home, village, landscape: map.landscape };
+  return { options, home, village, landscape: map.landscape, own };
 }
 
 /**

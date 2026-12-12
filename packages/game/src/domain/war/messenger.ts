@@ -4,6 +4,7 @@ import type { GridCell } from '../village/people/world-grid';
 import {
   addVillage,
   alarmCellOf,
+  alarmOwnGates,
   alarmVillage,
   cellsBetween,
   hostCandidates,
@@ -23,7 +24,7 @@ import {
 } from './tick-context';
 import type { TickContext, TickOut } from './tick-context';
 import { captivePrisonerKey, type RaidHost } from './raid-host';
-import { stepMover } from './movement';
+import { ownGridFn, stepMover } from './movement';
 import { guardPrisonerKey } from './raid-apply';
 import { alarmTaken, messengerBackTick, withoutTaken } from './evacuation';
 import { messengerOf, messengerSpeed, refugeOptions, refugeRoute } from './refuge-choice';
@@ -67,7 +68,7 @@ export function sendMessenger(
     state: home,
     day: s.day,
     village: { cell, pos: centre },
-    grid: gridOf(cell, s.day, ctx),
+    grid: gridOf(cell, s.day, ctx, alarmOwnGates(s, villageId)),
     seenAt: av.seenAt,
     sinceSeenTicks: s.tick - av.seenTick,
     hosts,
@@ -152,7 +153,9 @@ export function moveMessengers(s: RaidHost, ctx: TickContext, out: TickOut): voi
   for (const m of [...(s.alarm?.messengers ?? [])]) {
     if (m.status !== 'running') continue;
     const stepM = messengerSpeed(m.mounted, s.day) / TICKS_PER_SECOND;
-    const step = stepMover(m, m.target.pos, stepM, s.day, ctx);
+    // posel projde zavřenou branou vsí svého rodu (Rozhodnutí plánu 5)
+    const own = ownGridFn(alarmOwnGates(s, m.fromVillageId));
+    const step = stepMover(m, m.target.pos, stepM, s.day, ctx, own);
     if (step === 'crossed') warnMap(s, m, ctx, out);
     else if (step === 'arrived') {
       m.status = 'arrived';

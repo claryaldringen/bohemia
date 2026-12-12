@@ -1,5 +1,12 @@
 import { directionBetween, type GridCell } from '../village/people/world-grid';
-import { cellKey, gatherMissing, gridOf, sameCell, type TickContext } from './tick-context';
+import {
+  cellKey,
+  gatherMissing,
+  gridOf,
+  sameCell,
+  type OwnGates,
+  type TickContext,
+} from './tick-context';
 import type {
   CampaignGroup,
   CampaignLeg,
@@ -74,6 +81,14 @@ export type MoverStep = 'moved' | 'crossed' | 'arrived' | 'stuck';
  * neprůchodný – groups.md, bod 26).
  */
 export type GridFn = (cell: GridCell, day: number, ctx: TickContext) => MarchGrid;
+
+/**
+ * Mřížka pochodu lidí `own` – zavřenou branou vsi svého rodu projdou (`gridOf` s `OwnGates`;
+ * fortifications.md – Kdo zavírá bránu, plán 2026-12-12-gate-control – Rozhodnutí plánu 5).
+ */
+export function ownGridFn(own: OwnGates): GridFn {
+  return (cell, day, ctx) => gridOf(cell, day, ctx, own);
+}
 
 /**
  * Úsek po mapě: k okraji ve směru dalšího políčka trasy, nebo k cíli `goal` (poloha na poslední
@@ -181,8 +196,9 @@ export function routeLeg(
   goal: Pos,
   day: number,
   ctx: TickContext,
+  gridFor: GridFn = gridOf,
 ): CampaignLeg | null {
-  gatherMissing([m.cell, ...m.route], (cell) => gridOf(cell, day, ctx));
+  gatherMissing([m.cell, ...m.route], (cell) => gridFor(cell, day, ctx));
   const probe: Mover = {
     cell: { ...m.cell },
     pos: { ...m.pos },
@@ -191,7 +207,7 @@ export function routeLeg(
   };
   let first: CampaignLeg | null = null;
   for (;;) {
-    const leg = planMoverLeg(probe, goal, day, ctx);
+    const leg = planMoverLeg(probe, goal, day, ctx, gridFor);
     if (leg === null) return null;
     first ??= leg;
     const next = probe.route.shift();

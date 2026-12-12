@@ -78,14 +78,14 @@ export const ALARM_BLOCKED: Readonly<Record<AlarmViewBlock, string>> = {
  * (`departFlight`). Jiný důvod (lidé už odešli, pán nemá hradiště) zůstane. Pohled i příkaz.
  */
 function withRefugeRoute(
-  choices: Pick<AlarmChoices, 'options' | 'village'>,
+  choices: Pick<AlarmChoices, 'options' | 'village' | 'own'>,
   day: number,
   ctx: TickContext,
 ): RefugeOptions {
   const o = choices.options;
   const open = (x: AlarmOption): boolean => x.blocked === null || x.blocked === 'too-late';
   if (!open(o.people) && !open(o.all)) return o;
-  if (refugeLeg(choices.village, o, day, ctx) !== null) return o;
+  if (refugeLeg(choices.village, o, day, ctx, choices.own) !== null) return o;
   const cut = (x: AlarmOption): AlarmOption => (open(x) ? { blocked: 'no-route' } : x);
   return { ...o, people: cut(o.people), all: cut(o.all) };
 }

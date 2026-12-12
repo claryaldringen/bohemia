@@ -5,7 +5,7 @@ import { oxenHome } from '../village/livestock/oxen';
 import type { GridCell } from '../village/people/world-grid';
 import { CARTS, DRAFT_OXEN } from '../village/rules';
 import type { CartKind, VillageState } from '../village/types';
-import { cellKey, gridOf, type TickContext } from './tick-context';
+import { cellKey, gridOf, type OwnGates, type TickContext } from './tick-context';
 import { forestInterior, withoutClearings } from './dense-forest';
 import type { AdoptedCart } from './war-types';
 import type { JourneyCart, JourneyCartLoad, JourneyGroup, JourneyState } from './journey-types';
@@ -180,9 +180,24 @@ export function eatFromCarts(carts: readonly JourneyCart[], kg: number): number 
   return eaten;
 }
 
-/** Mřížka pochodu pro pohyb hloučku `group`: s vozem `cartGridOf`, jinak `gridOf`. */
-export function gridForGroup(s: Pick<JourneyState, 'carts'>, group: number): GridFn {
-  return journeyCarts(s).some((c) => c.group === group) ? cartGridOf : gridOf;
+/**
+ * Mřížka pochodu pro pohyb hloučku `group`: s vozem `cartGridOf`, jinak `gridOf`. Lidé rodu výpravy
+ * projdou zavřenou branou vsí svého rodu (`journeyOwnGates`; fortifications.md – Kdo zavírá bránu,
+ * plán 2026-12-12-gate-control – Rozhodnutí plánu 5) – i obránci mostu (`defends`), oba směry.
+ */
+export function gridForGroup(
+  s: Pick<JourneyState, 'carts' | 'houseId' | 'home'>,
+  group: number,
+): GridFn {
+  const own = journeyOwnGates(s);
+  return journeyCarts(s).some((c) => c.group === group)
+    ? (cell, day, ctx) => cartGridOf(cell, day, ctx, own)
+    : (cell, day, ctx) => gridOf(cell, day, ctx, own);
+}
+
+/** Lidé výpravy – rod výpravy a domovská ves (`OwnGates`). */
+export function journeyOwnGates(s: Pick<JourneyState, 'houseId' | 'home'>): OwnGates {
+  return { houseId: s.houseId, villageIds: [s.home.villageId] };
 }
 
 /**
@@ -192,11 +207,18 @@ export function gridForGroup(s: Pick<JourneyState, 'carts'>, group: number): Gri
  * a mostů (`MARCH_ROAD`, `MARCH_BRIDGE`). Voda bez brodu, sráz, skály a stavby už neprůchodné jsou.
  * Paměť jako `gridOf` (políčko a den v `ctx.grids`). Paseky nejsou det-math – jen server.
  */
-export function cartGridOf(cell: GridCell, day: number, ctx: TickContext): MarchGrid {
-  const key = `cart:${cellKey(cell)}@${day}`;
+export function cartGridOf(
+  cell: GridCell,
+  day: number,
+  ctx: TickContext,
+  own?: OwnGates,
+): MarchGrid {
+  // brány vlastní vsi otevřené (`gridOf` s `own`) – jiná mřížka, jiný klíč
+  const grid = gridOf(cell, day, ctx, own);
+  const open = own !== undefined && grid !== gridOf(cell, day, ctx);
+  const key = `cart:${cellKey(cell)}@${day}${open ? ':open' : ''}`;
   const cached = ctx.grids.get(key);
   if (cached) return cached;
-  const grid = gridOf(cell, day, ctx);
   // mapu i ves načetl už `gridOf` (jinak `MissingData`)
   const map = ctx.world.landscapeOf(cell)!;
   const villageId = map.villageIds[0];

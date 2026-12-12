@@ -12,17 +12,17 @@ import type {
   RefugeePerson,
   VillageState,
 } from '../village/types';
-import { alarmCellOf, alarmVillage, isWarned, refugeHosts } from './alarm';
+import { alarmCellOf, alarmOwnGates, alarmVillage, isWarned, refugeHosts } from './alarm';
 import { forestAdoption, forestAsUnits, unarmedOf } from './alarm-forest';
 import type { AlarmFlight, AlarmMessenger, CampaignAlarm } from './alarm-types';
 import { gridOf, MissingData, sameCell, villageEvent, villageStart } from './tick-context';
-import type { TickContext, TickOut } from './tick-context';
+import type { OwnGates, TickContext, TickOut } from './tick-context';
 import type { CampaignLeg, CampaignPlace } from './war-types';
 import { captivePrisonerKey, type RaidHost } from './raid-host';
 import { isOverpowered } from './flight';
 import { nearestReachableForest } from './forest-doors';
 import { marchSpeed, type GroupPace } from './march';
-import { routeLeg, stepMover } from './movement';
+import { ownGridFn, routeLeg, stepMover } from './movement';
 import { guardPrisonerKey, lootCapacity, lootTotals, noLoot, sumLoot } from './raid-apply';
 import { flightLoad, refugeOptions, type RefugeOptions } from './refuge-choice';
 import { WAR } from './rules-war';
@@ -142,11 +142,13 @@ export function refugeLeg(
   options: Pick<RefugeOptions, 'host' | 'route'>,
   day: number,
   ctx: TickContext,
+  own?: OwnGates,
 ): CampaignLeg | null {
   const host = options.host;
   if (!host) return null;
   const route = options.route.slice(1).map((c) => ({ ...c }));
-  return routeLeg({ cell: village.cell, pos: village.pos, route }, host.center, day, ctx);
+  const grids = own === undefined ? gridOf : ownGridFn(own);
+  return routeLeg({ cell: village.cell, pos: village.pos, route }, host.center, day, ctx, grids);
 }
 
 /**
@@ -184,7 +186,7 @@ export function departFlight(
   const home = withoutTaken(state, alarmTaken(s, villageId, s.day, ctx.world.clock));
   // útěk vychází od branky dvorce – jako tažení a výprava (oprava Úlohy 5)
   const centre = villageStart(state, cell, ctx);
-  const grid = gridOf(cell, s.day, ctx);
+  const grid = gridOf(cell, s.day, ctx, alarmOwnGates(s, villageId));
   // les hradiště nepotřebuje – jeho kandidáty (a jejich stav) čte jen útěk do hradiště
   const { hosts, ids } =
     mode === 'forest' ? { hosts: [], ids: [] } : refugeHosts(s, villageId, cell, ctx);
@@ -214,7 +216,7 @@ export function departFlight(
     if (!host) return false;
     target = { cell: { ...host.cell }, pos: { ...host.center } };
     route = options.route.slice(1).map((c) => ({ ...c }));
-    leg = refugeLeg({ cell, pos: centre }, options, s.day, ctx);
+    leg = refugeLeg({ cell, pos: centre }, options, s.day, ctx, alarmOwnGates(s, villageId));
     if (leg === null) return false;
     hostVillageId = host.villageId;
     av.hosts = ids;
@@ -334,7 +336,9 @@ export function moveFlights(s: RaidHost, ctx: TickContext, out: TickOut): void {
   for (const f of s.alarm?.flights ?? []) {
     if (f.status !== 'marching') continue;
     const stepM = marchSpeed(flightPace(f), s.day) / TICKS_PER_SECOND;
-    const step = stepMover(f, f.target.pos, stepM, s.day, ctx);
+    // průvod projde zavřenou branou vsí svého rodu (Rozhodnutí plánu 5)
+    const own = ownGridFn(alarmOwnGates(s, f.villageId));
+    const step = stepMover(f, f.target.pos, stepM, s.day, ctx, own);
     if (step === 'arrived') settle(s, f, ctx, out);
   }
 }

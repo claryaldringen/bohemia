@@ -11,6 +11,7 @@ import type {
   CampaignWorld,
   UnitAdoption,
 } from './war-types';
+import { hasClosedGate, withGatesOpen } from './gate-overlay';
 import { mapFordsClosed, marchGrid, type MarchGrid, type Pos } from './march-grid';
 import type { Lookout } from './lookouts';
 import type { KnowledgeOut } from './seen';
@@ -125,12 +126,46 @@ export function villageStart(state: VillageState, cell: GridCell, ctx: TickConte
 }
 
 /**
+ * Kdo projde zavřenou branou vlastní vsi (fortifications.md – Kdo zavírá bránu; plán
+ * 2026-12-12-gate-control – Rozhodnutí plánu 5, návrh Clauda: brána se zavírá proti nepříteli, ne
+ * proti vlastním): lidé rodu `houseId` (rod vsi z `alarmOf`) a vsí `villageIds` (domov lidí – platí
+ * i bez portu rodů). Cizí skupiny (i spojenci) zavřenou branou neprojdou.
+ */
+export interface OwnGates {
+  houseId: string | null;
+  villageIds: readonly string[];
+}
+
+/**
  * Mřížka pochodu mapy políčka v den `day` – krajina, překážky, první ves na mapě, osy pokračování
  * zemských stezek sousedních vsí dostavěných před tím dnem (`continuationsOf`) a povodeň mapy
- * (`mapFordsClosed` – brody zavřené, most převede).
+ * (`mapFordsClosed` – brody zavřené, most převede). Zavřená brána je stěna (`FortGate.closed`);
+ * `own` – lidé rodu vsi jdou s branami vlastní vsi otevřenými (`withGatesOpen`; rod vsi se ptá jen,
+ * má-li ves zavřenou bránu).
  */
-export function gridOf(cell: GridCell, day: number, ctx: TickContext): MarchGrid {
-  const key = `${cellKey(cell)}@${day}`;
+export function gridOf(cell: GridCell, day: number, ctx: TickContext, own?: OwnGates): MarchGrid {
+  const base = mapGrid(cell, day, ctx, false);
+  if (own === undefined) return base;
+  // mapu i ves načetl už `mapGrid` (jinak `MissingData`)
+  const villageId = ctx.world.landscapeOf(cell)!.villageIds[0];
+  if (villageId === undefined) return base;
+  const village = ctx.world.villageAt(villageId, day)!;
+  if (!hasClosedGate(village) || !ownsVillage(own, villageId, ctx)) return base;
+  return mapGrid(cell, day, ctx, true);
+}
+
+/** Patří ves `villageId` lidem `own`? Rod vsi svět ještě nenačetl – `MissingData`. */
+function ownsVillage(own: OwnGates, villageId: string, ctx: TickContext): boolean {
+  if (own.villageIds.includes(villageId)) return true;
+  if (own.houseId === null || ctx.world.alarmOf === undefined) return false;
+  const owner = ctx.world.alarmOf(villageId);
+  if (owner === null) throw new MissingData([], [villageId]);
+  return owner.houseId === own.houseId;
+}
+
+/** Mřížka mapy (`gridOf`); `open` – brány vsi na mapě otevřené (`withGatesOpen`). */
+function mapGrid(cell: GridCell, day: number, ctx: TickContext, open: boolean): MarchGrid {
+  const key = `${cellKey(cell)}@${day}${open ? ':open' : ''}`;
   const cached = ctx.grids.get(key);
   if (cached) return cached;
   const map = ctx.world.landscapeOf(cell);
@@ -140,6 +175,7 @@ export function gridOf(cell: GridCell, day: number, ctx: TickContext): MarchGrid
   if (villageId !== undefined) {
     village = ctx.world.villageAt(villageId, day);
     if (village === null) throw new MissingData([], [villageId]);
+    if (open) village = withGatesOpen(village);
   }
   const continuations = continuationsOf(map, village, day);
   const fordsClosed = mapFordsClosed(map, village, day);

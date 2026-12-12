@@ -5,6 +5,7 @@ import { fordsClosedOn, villageFordsClosed } from '../village/disasters/ford-clo
 import {
   fortPincerArms,
   fortWalls,
+  gateClosed,
   gatePartPieces,
   layerBuilt,
   moatDitchPieces,
@@ -118,8 +119,9 @@ export interface Pos {
 }
 
 /**
- * Volby mřížky: den stavu opevnění (výchozí `village.lastDay`), zavřené brány (indexy úseků)
- * a osy pokračování zemských stezek sousedních vsí na této mapě (`trailContinuations` – průsek
+ * Volby mřížky: den stavu opevnění (výchozí `village.lastDay`), zavřené brány navíc k branám
+ * zavřeným ve stavu vsi (`FortGate.closed` – fortifications.md, Kdo zavírá bránu; indexy úseků –
+ * boj, testy) a osy pokračování zemských stezek sousedních vsí na této mapě (`trailContinuations` – průsek
  * jako pevná cesta; plán 2026-11-16-dense-forest – Rozhodnutí 13). Prohlížeč osy dostane jako data.
  */
 export interface MarchGridOptions {
@@ -268,7 +270,8 @@ function fortCells(
       wall.push(seg);
     }
   }
-  const gates = fort.gates.filter((g) => !closed.has(g.segment));
+  // zavřená brána – ze stavu vsi (fortifications.md – Kdo zavírá bránu) nebo z voleb (boj, testy)
+  const gates = fort.gates.filter((g) => !closed.has(g.segment) && !gateClosed(g));
   const open = new Set<number>();
   const cellsOf = (segments: FortSegment[], withGates: boolean): number[] => {
     if (segments.length === 0) return [];

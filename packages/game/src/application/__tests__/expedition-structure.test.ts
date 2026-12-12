@@ -134,10 +134,17 @@ const structureAt = (
   force = false,
 ): ExpeditionCommand => ({ kind: 'attack', target: { villageId, structure }, force });
 
-/** Čerstvě dostavěná palisáda (nechátrá do dne výběru). */
-function fresh(gate: boolean): Fortification {
+/**
+ * Čerstvě dostavěná palisáda (nechátrá do dne výběru); `closed` – brána zavřená hráčem
+ * (fortifications.md – Kdo zavírá bránu: sama se nezavře).
+ */
+function fresh(gate: boolean, closed = false): Fortification {
   const fort = palisade(gate);
-  return { ...fort, segments: fort.segments.map((s) => ({ ...s, builtDay: TODAY })) };
+  return {
+    ...fort,
+    segments: fort.segments.map((s) => ({ ...s, builtDay: TODAY })),
+    gates: closed ? fort.gates.map((g) => ({ ...g, closed: 'player' as const })) : fort.gates,
+  };
 }
 
 const SECTION: AttackedStructureRef = { structure: 'section', fortificationId: 1, segment: 0 };
@@ -199,7 +206,7 @@ describe('commandParty – Útok na dřevěnou stavbu', () => {
       target: { kind: 'structure', ref: PEN, pos: { x: 300, z: 0 } },
     });
     const w2 = await setup();
-    const inside = await brod(w2, fresh(true));
+    const inside = await brod(w2, fresh(true, true));
     await war(w2);
     expect(
       await commandParty(w2.deps, attackInput(w2, [20, 22], structureAt(inside, PEN))),
@@ -227,7 +234,7 @@ describe('commandParty – Útok na dřevěnou stavbu', () => {
       });
     }
     const w2 = await setup();
-    const inside = await brod(w2, fresh(true), [
+    const inside = await brod(w2, fresh(true, true), [
       { id: 40, kind: 'idol', position: { x: 0, z: 0, rotation: 0 }, builtDay: TODAY - 50 },
     ]);
     await war(w2);

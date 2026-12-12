@@ -46,6 +46,8 @@ import {
   type MarchPath,
 } from '../march';
 import { lineOfSight } from '../march-smooth';
+import { gridOf, tickContext } from '../tick-context';
+import type { CampaignWorld } from '../war-types';
 import { WAR } from '../rules-war';
 import { isMarchWinter } from '../season';
 
@@ -534,6 +536,44 @@ describe('do opevněné vsi (fortifications.md – Obrana, Prolomení)', () => {
     expect(
       marchPath(marchGrid(flat(), null, fortVillage(f), { closedGates: closed }), OUT, IN),
     ).toBeNull();
+  });
+
+  // Kdo zavírá bránu (fortifications.md, Martin 12. 12. 2026): stav brány je ve stavu vsi
+  it('brána zavřená ve stavu vsi – dovnitř se nedojde; otevřená – dojde', () => {
+    const f = fort('palisade', undefined, true);
+    expect(marchPath(marchGrid(flat(), null, fortVillage(f)), OUT, IN)).not.toBeNull();
+    const shut = { ...f, gates: f.gates.map((g) => ({ ...g, closed: 'steward' as const })) };
+    expect(marchPath(marchGrid(flat(), null, fortVillage(shut)), OUT, IN)).toBeNull();
+  });
+
+  // Rozhodnutí plánu 5 (plán 2026-12-12-gate-control, návrh Clauda): lidé rodu, kterému ves patří,
+  // projdou zavřenou branou vlastní vsi; cizí (i spojenci) ne
+  it('zavřenou branou projdou lidé rodu vsi, cizí ne', () => {
+    const f = fort('palisade', undefined, true);
+    const shut = { ...f, gates: f.gates.map((g) => ({ ...g, closed: 'player' as const })) };
+    const state = fortVillage(shut);
+    const land = flat();
+    const world = {
+      landscapeOf: () => ({ landscape: land, obstacles: null, villageIds: ['ves'] }),
+      villageAt: () => state,
+      alarmOf: (id: string) => ({
+        playerId: null,
+        npc: false,
+        houseId: id === 'ves' ? 'rod' : null,
+      }),
+    } as unknown as CampaignWorld;
+    const ctx = tickContext(world);
+    const cell = { x: 0, y: 0 };
+    const reach = (own?: Parameters<typeof gridOf>[3]): boolean =>
+      marchPath(gridOf(cell, 10, ctx, own), OUT, IN) !== null;
+    expect(reach()).toBe(false);
+    expect(reach({ houseId: 'jiny-rod', villageIds: ['jina-ves'] })).toBe(false);
+    expect(reach({ houseId: 'rod', villageIds: [] })).toBe(true);
+    expect(reach({ houseId: null, villageIds: ['ves'] })).toBe(true);
+    // bez zavřené brány tatáž mřížka pro všechny
+    const open = fortVillage(f);
+    const ctx2 = tickContext({ ...world, villageAt: () => open } as CampaignWorld);
+    expect(gridOf(cell, 10, ctx2, { houseId: 'rod', villageIds: [] })).toBe(gridOf(cell, 10, ctx2));
   });
 
   it('mezerou – prolomený a nedostavěný úsek', () => {

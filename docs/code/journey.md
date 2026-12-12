@@ -2624,7 +2624,9 @@ Pravidla – groups.md, Útok na dřevěné stavby – rozhodnutí plánu (návr
 - **Důvody u kurzoru** (`structureRefusal`, `reason: 'no-target'` s `text`) – „Val se prolomit nedá.“
   (úsek jen val), „Stavba nestojí.“, „Úsek už je prolomený.“ / „Brána už je prolomená.“ (žádný stojící
   díl), „Ohrada je za hradbou.“ (též „Modla …“, „Svatyně …“; hradba bez jediné mezery či průlomu –
-  `shutInWalls`, brány jsou při útoku zavřené; napřed Útok na úsek nebo bránu), „Ke stavbě se nedá
+  `shutInWalls` – stěnou je jen zavřená brána (`gateClosed`; fortifications.md – Kdo zavírá bránu:
+  sama se nezavře), otevřená či zbořená je otvor a dostupnost řeší `houseReachable`; napřed Útok na
+  úsek nebo bránu), „Ke stavbě se nedá
   dojít.“ (za vodou bez brodu). Roštová a komorová hradba se zničit dá (podkopem – návrh Clauda,
   Otázka 5), žádný důvod pro ni není.
 - Testy cíle a příkazu: `structure-spots.test.ts` (`domain/war/__tests__`), `expedition-structure.test.ts`
@@ -2750,6 +2752,9 @@ groups.md, řádky 36–38 a 53; Rozhodnutí plánu 1–9. Správce pošle ozbro
 most jako skupinu hráče vsi (rozhodnutí – `domain/war/alarm-bridge.ts`; skupina, předání a návrat –
 `journey-defence.ts`).
 
+- **Průchod branou** – obránci jsou lidé rodu vsi: zavřenou branou vlastní vsi projdou oba směry
+  (`gridForGroup` → `journeyOwnGates`; war.md – Zavřená brána a lidé rodu vsi; plán
+  2026-12-12-gate-control – Rozhodnutí plánu 5).
 - **Kdy** (`decideBridges` v `journeyAlarmStep` hned po `decideAlarms`) – ves ve varování výpravy
   útočníka (`warnTick` ≤ takt, ne `alarmEnded`), jejíž stojící dřevěný most (`marchBridgesOf`,
   `kind: 'wood'`, výprava ho nepřesekala – `bridgeCuts[].fell`) má některá skupina výpravy pod
