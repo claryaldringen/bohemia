@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import path from 'node:path';
 import { createDatabase } from '../../client';
@@ -90,11 +90,13 @@ describe('HouseRepository (Drizzle)', () => {
         deathDay: 500,
         lord: { villageId: village, personId: 1 },
         pendingDeparture: { villageId: village, sonId: 1, deathDay: 500, deadlineDay: 530 },
+        deadName: null,
       }),
       houses.commitSuccession(house.id, {
         deathDay: 500,
         lord: { villageId: village, personId: 2 },
         pendingDeparture: null,
+        deadName: null,
       }),
     ]);
     expect(results.filter(Boolean)).toHaveLength(1);
@@ -102,7 +104,11 @@ describe('HouseRepository (Drizzle)', () => {
     expect(stored?.successionDay).toBe(500);
     expect(stored?.lord?.villageId).toBe(village);
     // stejný nebo dřívější den už neprojde, pozdější ano
-    const again = { lord: { villageId: village, personId: 3 }, pendingDeparture: null };
+    const again = {
+      lord: { villageId: village, personId: 3 },
+      pendingDeparture: null,
+      deadName: null,
+    };
     expect(await houses.commitSuccession(house.id, { deathDay: 500, ...again })).toBe(false);
     expect(await houses.commitSuccession(house.id, { deathDay: 400, ...again })).toBe(false);
     expect(await houses.commitSuccession(house.id, { deathDay: 900, ...again })).toBe(true);
@@ -118,6 +124,7 @@ describe('HouseRepository (Drizzle)', () => {
       deathDay: 500,
       lord: { villageId: village, personId: 1 },
       pendingDeparture: { villageId: village, sonId: 1, deathDay: 500, deadlineDay: 530 },
+      deadName: null,
     });
     expect((await houses.byId(house.id))?.pendingDeparture?.deadlineDay).toBe(530);
     expect(await houses.clearPendingDeparture(house.id, 2)).toBe(false);
@@ -157,6 +164,114 @@ describe('HouseRepository (Drizzle)', () => {
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(await houses.markBaptized(house.id, 200)).toBe(false);
     expect((await houses.byId(house.id))?.baptizedDay).toBe(100);
+  });
+
+  describe('historie hlav rodu', () => {
+    const village = '55555555-5555-4555-8555-555555555555';
+    const lord = (personId: number): { villageId: string; personId: number } => ({
+      villageId: village,
+      personId,
+    });
+    const filled = [
+      { fromDay: 100, toDay: 300, name: 'Bořivoj' },
+      { fromDay: 300, toDay: 450, name: null },
+      { fromDay: 450, toDay: null, name: null },
+    ];
+
+    it('fillLordHistory vloží jen jednou, i souběžně; lordHistory od nejstaršího', async () => {
+      const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
+      expect(await houses.lordHistory(house.id)).toEqual([]);
+      const results = await Promise.all([
+        houses.fillLordHistory(house.id, filled),
+        houses.fillLordHistory(house.id, filled),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+      expect(await houses.lordHistory(house.id)).toEqual(filled);
+      // rod už historii má – jiný převod nic nepřidá
+      expect(
+        await houses.fillLordHistory(house.id, [{ fromDay: 50, toDay: null, name: null }]),
+      ).toBe(false);
+      expect(await houses.lordHistory(house.id)).toEqual(filled);
+    });
+
+    it('commitSuccession uzavře otevřený řádek jménem zemřelého a otevře nový', async () => {
+      const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
+      await houses.fillLordHistory(house.id, filled);
+      expect(
+        await houses.commitSuccession(house.id, {
+          deathDay: 600,
+          lord: lord(5),
+          pendingDeparture: null,
+          deadName: 'Vratislav',
+        }),
+      ).toBe(true);
+      expect(await houses.lordHistory(house.id)).toEqual([
+        ...filled.slice(0, 2),
+        { fromDay: 450, toDay: 600, name: 'Vratislav' },
+        { fromDay: 600, toDay: null, name: null },
+      ]);
+    });
+
+    it('commitSuccession nepřepíše jméno, které řádek už má', async () => {
+      const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
+      await houses.fillLordHistory(house.id, [{ fromDay: 100, toDay: null, name: 'Bořivoj' }]);
+      await houses.commitSuccession(house.id, {
+        deathDay: 200,
+        lord: lord(2),
+        pendingDeparture: null,
+        deadName: 'Jiný',
+      });
+      await houses.commitSuccession(house.id, {
+        deathDay: 300,
+        lord: lord(3),
+        pendingDeparture: null,
+        deadName: null,
+      });
+      expect(await houses.lordHistory(house.id)).toEqual([
+        { fromDay: 100, toDay: 200, name: 'Bořivoj' },
+        { fromDay: 200, toDay: 300, name: null },
+        { fromDay: 300, toDay: null, name: null },
+      ]);
+    });
+
+    it('souběžná nástupnictví pro tutéž smrt přidají jediný řádek; starší smrt historii nemění', async () => {
+      const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
+      await houses.fillLordHistory(house.id, [{ fromDay: 100, toDay: null, name: null }]);
+      const results = await Promise.all(
+        [1, 2].map((personId) =>
+          houses.commitSuccession(house.id, {
+            deathDay: 500,
+            lord: lord(personId),
+            pendingDeparture: null,
+            deadName: `Muž ${personId}`,
+          }),
+        ),
+      );
+      expect(results.filter(Boolean)).toHaveLength(1);
+      const history = await houses.lordHistory(house.id);
+      expect(history).toHaveLength(2);
+      expect(history[1]).toEqual({ fromDay: 500, toDay: null, name: null });
+      expect(
+        await houses.commitSuccession(house.id, {
+          deathDay: 400,
+          lord: lord(3),
+          pendingDeparture: null,
+          deadName: 'Starší',
+        }),
+      ).toBe(false);
+      expect(await houses.lordHistory(house.id)).toEqual(history);
+    });
+
+    it('setLord historii nemění; konec rodu ji ponechá, smazání rodu ji smaže', async () => {
+      const house = await houses.create({ playerId: 'p1', kind: 'player', createdAt: NOW });
+      await houses.fillLordHistory(house.id, filled);
+      await houses.setLord(house.id, lord(9));
+      expect(await houses.lordHistory(house.id)).toEqual(filled);
+      expect(await houses.end(house.id, NOW, 700)).toBe(true);
+      expect(await houses.lordHistory(house.id)).toEqual(filled);
+      await db.delete(schema.house).where(eq(schema.house.id, house.id));
+      expect(await db.select().from(schema.houseLord)).toEqual([]);
+    });
   });
 
   it('NPC rod nemá hráče', async () => {

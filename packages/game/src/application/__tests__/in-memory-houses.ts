@@ -1,9 +1,17 @@
 import type { LanguageGroup } from '../../domain/world';
-import type { House, HouseRepository, PendingDeparture, PersonRef } from '../houses';
+import type {
+  House,
+  HouseLordRecord,
+  HouseRepository,
+  PendingDeparture,
+  PersonRef,
+} from '../houses';
 
 /** Repozitář rodů v paměti – `create` a `end` se chovají atomicky jako databáze (unikátní index). */
 export class InMemoryHouses implements HouseRepository {
   readonly houses: House[] = [];
+  /** Historie hlav podle id rodu (od nejstarší vlády). */
+  readonly lords = new Map<string, HouseLordRecord[]>();
   private nextId = 1;
 
   async activeOf(playerId: string): Promise<House | null> {
@@ -95,7 +103,12 @@ export class InMemoryHouses implements HouseRepository {
 
   async commitSuccession(
     houseId: string,
-    input: { deathDay: number; lord: PersonRef; pendingDeparture: PendingDeparture | null },
+    input: {
+      deathDay: number;
+      lord: PersonRef;
+      pendingDeparture: PendingDeparture | null;
+      deadName: string | null;
+    },
   ): Promise<boolean> {
     await Promise.resolve();
     const house = this.houses.find((h) => h.id === houseId);
@@ -105,6 +118,33 @@ export class InMemoryHouses implements HouseRepository {
     house.successionDay = input.deathDay;
     house.lord = input.lord;
     house.pendingDeparture = input.pendingDeparture;
+    const history = this.lords.get(houseId) ?? [];
+    for (const record of history) {
+      if (record.toDay !== null) continue;
+      record.toDay = input.deathDay;
+      record.name ??= input.deadName;
+    }
+    if (!history.some((r) => r.fromDay === input.deathDay)) {
+      history.push({ fromDay: input.deathDay, toDay: null, name: null });
+    }
+    this.lords.set(houseId, history);
+    return true;
+  }
+
+  async lordHistory(houseId: string): Promise<HouseLordRecord[]> {
+    const history = this.lords.get(houseId) ?? [];
+    return history.map((r) => ({ ...r })).sort((a, b) => a.fromDay - b.fromDay);
+  }
+
+  async fillLordHistory(houseId: string, records: readonly HouseLordRecord[]): Promise<boolean> {
+    await Promise.resolve();
+    if ((this.lords.get(houseId)?.length ?? 0) > 0 || records.length === 0) return false;
+    // jako primární klíč (rod, den začátku): ze stejného dne začátku platí první záznam
+    const unique: HouseLordRecord[] = [];
+    for (const r of records) {
+      if (!unique.some((u) => u.fromDay === r.fromDay)) unique.push({ ...r });
+    }
+    this.lords.set(houseId, unique);
     return true;
   }
 

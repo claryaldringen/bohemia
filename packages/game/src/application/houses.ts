@@ -62,6 +62,17 @@ export interface PendingDeparture {
   deadlineDay: number;
 }
 
+/**
+ * Jedna vláda hlavy rodu (family-tree.md – Historie hlav rodu): od dne `fromDay` (smrt předchozí
+ * hlavy) do dne `toDay` (vlastní smrt; null – vládne dnes). `name` – jméno zemřelé hlavy; null –
+ * bez jména, nebo dnešní hlava (jméno se čte živě ze stavu vsi).
+ */
+export interface HouseLordRecord {
+  fromDay: number;
+  toDay: number | null;
+  name: string | null;
+}
+
 /** Port repozitáře rodů. */
 export interface HouseRepository {
   /** Živý rod hráče, nebo rod pod NPC, který drží NPC účet `playerId` (hand-over.ts); jinak null. */
@@ -82,7 +93,7 @@ export interface HouseRepository {
   }): Promise<House>;
   /** Ukončí rod; true jen když rod byl živý (z více souběžných volání uspěje jedno). */
   end(houseId: string, at: Date, day: number): Promise<boolean>;
-  /** Zapíše, nebo (null) vymaže hlavu rodu. */
+  /** Zapíše, nebo (null) vymaže hlavu rodu. Historii hlav nemění (stěhování téže osoby). */
   setLord(houseId: string, lord: PersonRef | null): Promise<void>;
   /** Změní jazyk rodu (jen při volbě před založením vsi – languages.ts). */
   setLanguage(houseId: string, language: LanguageGroup): Promise<void>;
@@ -91,13 +102,27 @@ export interface HouseRepository {
   /**
    * Podmíněný zápis nástupnictví hráče po smrti muže ve dni `deathDay` – jediný příkaz: jen když
    * `successionDay` je null nebo menší než `deathDay`, nastaví `successionDay`, hlavu rodu
-   * `lord` a `pendingDeparture` (null – žádný). Vrací, zda zapsal (ze souběžných volání
-   * uspěje jedno).
+   * `lord` a `pendingDeparture` (null – žádný). Když zapíše, téhož okamžiku uzavře v historii hlav
+   * otevřenou vládu (`toDay` = `deathDay`, chybějící jméno doplní `deadName`) a otevře novou
+   * od `deathDay`. Vrací, zda zapsal (ze souběžných volání uspěje jedno, historie se zapíše jednou).
    */
   commitSuccession(
     houseId: string,
-    input: { deathDay: number; lord: PersonRef; pendingDeparture: PendingDeparture | null },
+    input: {
+      deathDay: number;
+      lord: PersonRef;
+      pendingDeparture: PendingDeparture | null;
+      /** Jméno zemřelé hlavy; null – bez jména. */
+      deadName: string | null;
+    },
   ): Promise<boolean>;
+  /** Historie hlav rodu od nejstarší vlády (family-tree.md – Historie hlav rodu). */
+  lordHistory(houseId: string): Promise<HouseLordRecord[]>;
+  /**
+   * Převod historie rodu, který hraje bez ní: zapíše `records`, jen když rod nemá žádný záznam;
+   * true jen když zapsal (ze souběžných volání uspěje jedno).
+   */
+  fillLordHistory(houseId: string, records: readonly HouseLordRecord[]): Promise<boolean>;
   /**
    * Smaže čekající odchod syna `sonId` (podmíněně – jen když je to ten odchod); true jen když
    * smazal (ze souběžných volání uspěje jedno).

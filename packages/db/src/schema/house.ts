@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import type { LanguageGroup, PendingDeparture } from '@bohemia/game';
 import { user } from './auth';
 
@@ -46,4 +55,23 @@ export const house = pgTable(
       .on(table.playerId)
       .where(sql`${table.endedAt} IS NULL AND ${table.kind} = 'player'`),
   ],
+);
+
+/**
+ * Historie hlav rodu (family-tree.md – Historie hlav rodu): jeden řádek na vládu. `from_day` =
+ * herní den smrti předchozí hlavy, `to_day` = den vlastní smrti (null – vládne dnes), `name` =
+ * jméno zemřelé hlavy (null – bez jména, nebo dnešní hlava, jejíž jméno se čte živě ze stavu vsi).
+ * Samostatná tabulka, ne sloupec rodu – `activeOf` u každé akce historii nenačítá.
+ */
+export const houseLord = pgTable(
+  'house_lord',
+  {
+    houseId: uuid('house_id')
+      .notNull()
+      .references(() => house.id, { onDelete: 'cascade' }),
+    fromDay: integer('from_day').notNull(),
+    toDay: integer('to_day'),
+    name: text('name'),
+  },
+  (table) => [primaryKey({ columns: [table.houseId, table.fromDay] })],
 );

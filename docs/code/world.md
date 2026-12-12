@@ -532,6 +532,17 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   `house.succession_day`, upozornění `'player-succession'`): `village-people.md` – „Nástupnictví hráče“.
   Konec rodu (hráčova i NPC) jde jediným místem `endHouse` (`application/escheat.ts`) – rod s pánem
   nechá vsi a vazaly pánovi jako odúmrť: `vassalage.md` – „Vymření rodu a odúmrť“.
+- **Historie hlav rodu** (family-tree.md – Historie hlav rodu, kmen rodokmenu): tabulka
+  `house_lord` (`houseLord` v `schema/house.ts`, migrace `0067_house_lord`) – řádek na vládu,
+  primární klíč `(house_id, from_day)`, `to_day` null = vládne dnes, `name` jméno zemřelé hlavy
+  (null – bez jména, nebo dnešní hlava – jméno živě ze stavu vsi); smazání rodu řádky smaže
+  (`on delete cascade`), konec rodu (`end`) je ponechá. Port `HouseRepository`: `lordHistory`
+  (od nejstarší vlády, typ `HouseLordRecord`), `fillLordHistory` (převod rodu bez historie –
+  jediný `INSERT … SELECT … WHERE NOT EXISTS … ON CONFLICT DO NOTHING`, true jen když vložil)
+  a `commitSuccession` s `deadName`: v jedné transakci s podmíněným zápisem nástupnictví uzavře
+  otevřený řádek (`to_day` = den smrti, `name = COALESCE(name, deadName)`) a vloží nový od dne
+  smrti – souběžné volání, které nástupnictví nezapíše, historii nemění. `setLord` (stěhování
+  téže osoby) historii nečte ani nepíše. V testech `InMemoryHouses.lords`.
 - **Rod pod NPC** (population.md – Rod převezme NPC; plán 2026-12-12-restart-npc – Úloha 1): rod,
   který hráč opustil, drží dál vsi pod **NPC účtem** – řádek `user` bez řádku `account` (přihlásit
   se nejde), id `npcAccountId(houseId)` = `npc-<houseId>`, jméno „NPC“, e-mail

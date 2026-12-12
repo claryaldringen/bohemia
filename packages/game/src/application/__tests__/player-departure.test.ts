@@ -162,6 +162,7 @@ async function afterFuneral(opts: { named?: boolean } = {}) {
       deathDay: TODAY,
       deadlineDay: TODAY + PLAYER_SUCCESSION.departDays,
     },
+    deadName: 'Otec',
   });
   return { ...base, houses, house, deps: { ...base.deps, houses } };
 }

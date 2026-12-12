@@ -108,6 +108,7 @@ export async function resolvePlayerSuccession(
       deadlineDay === null
         ? null
         : { villageId: chosen.ref.villageId, sonId: chosen.ref.personId, deathDay, deadlineDay },
+    deadName: record?.name ?? null,
   });
   // souběžné volání už rozhodlo – jeho výsledek platí, tady nic dalšího (kredit ani upozornění)
   if (!written) return { kind: 'alive' };

@@ -1,7 +1,7 @@
-import { and, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
-import type { House, HouseRepository } from '@bohemia/game';
+import { and, asc, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import type { House, HouseLordRecord, HouseRepository } from '@bohemia/game';
 import type { Database } from '../client';
-import { house } from '../schema';
+import { house, houseLord } from '../schema';
 
 type HouseRow = typeof house.$inferSelect;
 
@@ -101,23 +101,61 @@ export function createHouseRepository(db: Database): HouseRepository {
         .where(eq(house.id, houseId));
     },
     async commitSuccession(houseId, input): Promise<boolean> {
-      // Jediný podmíněný UPDATE: ze souběžných volání pro tutéž smrt zapíše jen jedno.
-      const rows = await db
-        .update(house)
-        .set({
-          successionDay: input.deathDay,
-          lordVillageId: input.lord.villageId,
-          lordPersonId: input.lord.personId,
-          pendingDeparture: input.pendingDeparture ?? sql`NULL`,
-        })
-        .where(
-          and(
-            eq(house.id, houseId),
-            or(isNull(house.successionDay), lt(house.successionDay, input.deathDay)),
-          ),
-        )
-        .returning({ id: house.id });
-      return rows.length > 0;
+      return db.transaction(async (tx) => {
+        // Podmíněný UPDATE rodu: ze souběžných volání pro tutéž smrt zapíše jen jedno (druhé
+        // čeká na zámek řádku a podmínku už nesplní) – historie hlav se tak zapíše jednou.
+        const rows = await tx
+          .update(house)
+          .set({
+            successionDay: input.deathDay,
+            lordVillageId: input.lord.villageId,
+            lordPersonId: input.lord.personId,
+            pendingDeparture: input.pendingDeparture ?? sql`NULL`,
+          })
+          .where(
+            and(
+              eq(house.id, houseId),
+              or(isNull(house.successionDay), lt(house.successionDay, input.deathDay)),
+            ),
+          )
+          .returning({ id: house.id });
+        if (rows.length === 0) return false;
+        // uzavře vládu zemřelé hlavy (jméno, které řádek už má, zůstane) a otevře novou
+        await tx
+          .update(houseLord)
+          .set({ toDay: input.deathDay, name: sql`COALESCE(${houseLord.name}, ${input.deadName})` })
+          .where(and(eq(houseLord.houseId, houseId), isNull(houseLord.toDay)));
+        await tx
+          .insert(houseLord)
+          .values({ houseId, fromDay: input.deathDay, toDay: null, name: null })
+          .onConflictDoNothing();
+        return true;
+      });
+    },
+    async lordHistory(houseId): Promise<HouseLordRecord[]> {
+      return db
+        .select({ fromDay: houseLord.fromDay, toDay: houseLord.toDay, name: houseLord.name })
+        .from(houseLord)
+        .where(eq(houseLord.houseId, houseId))
+        .orderBy(asc(houseLord.fromDay));
+    },
+    async fillLordHistory(houseId, records): Promise<boolean> {
+      if (records.length === 0) return false;
+      // Jediný příkaz: vloží jen rodu bez historie; souběžný převod narazí na primární klíč
+      // (stejné řádky ze stejného stavu) a nevloží nic.
+      const values = sql.join(
+        records.map((r) => sql`(${r.fromDay}::integer, ${r.toDay}::integer, ${r.name}::text)`),
+        sql`, `,
+      );
+      const result = await db.execute(sql`
+        INSERT INTO ${houseLord} (house_id, from_day, to_day, name)
+        SELECT ${houseId}::uuid, v.from_day, v.to_day, v.name
+        FROM (VALUES ${values}) AS v(from_day, to_day, name)
+        WHERE NOT EXISTS (SELECT 1 FROM ${houseLord} WHERE house_id = ${houseId}::uuid)
+        ON CONFLICT DO NOTHING
+        RETURNING house_id
+      `);
+      return result.rows.length > 0;
     },
     async claimEnnoble(houseId, year): Promise<boolean> {
       // Podmíněný UPDATE: povýšení letos zapíše jen jedno ze souběžných volání.

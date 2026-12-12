@@ -294,15 +294,15 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
 - Test: `packages/db/src/adapters/__tests__/house-repository.db.test.ts`
 - Docs: `docs/code/world.md` – Rod (historie hlav)
 
-- [ ] **Step 1: Testy (db + in-memory)** – `fillLordHistory` vloží a podruhé (i souběžně
+- [x] **Step 1: Testy (db + in-memory)** – `fillLordHistory` vloží a podruhé (i souběžně
       `Promise.all`) vrátí false a nic nepřidá; `commitSuccession` uzavře otevřený řádek
       (`toDay`, `name` z `deadName`, existující jméno nepřepíše) a přidá nový; souběžná dvě
       volání pro tutéž smrt – jeden nový řádek; neúspěšný `commitSuccession` (starší smrt) historii
       nezmění; `setLord` historii nemění; konec rodu (`end`) řádky ponechá, smazání rodu je smaže.
-- [ ] **Step 2:** FAIL → **Step 3:** schéma, `db:generate`, adaptér a in-memory (Rozhodnutí
+- [x] **Step 2:** FAIL → **Step 3:** schéma, `db:generate`, adaptér a in-memory (Rozhodnutí
       plánu 1, 2) → **Step 4:** PASS – `test:db` s `TEST_DATABASE=bohemia_test_book` (Global
       Constraints). Migraci do `bohemia`/`bohemia_play` **nepouštět** – hlásit koordinátorovi.
-- [ ] **Step 5:** docs, commit `feat(db): historie hlav rodu`.
+- [x] **Step 5:** docs, commit `feat(db): historie hlav rodu`.
 
 ### Úloha 5: Use-casy – převod historie, nástupnictví a `familyTree`
 
