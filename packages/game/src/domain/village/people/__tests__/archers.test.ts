@@ -48,8 +48,8 @@ describe('převod archery-bows', () => {
     expect(later.people.find((p) => p.id === 3)?.hasBow).toBeUndefined();
   });
 
-  it('je na konci VILLAGE_MIGRATIONS a prochází migrateVillage', () => {
-    expect(VILLAGE_MIGRATIONS.at(-1)!.id).toBe('archery-bows');
+  it('je předposlední ve VILLAGE_MIGRATIONS (za ním zrušená značka vzdání) a prochází migrateVillage', () => {
+    expect(VILLAGE_MIGRATIONS.at(-2)!.id).toBe('archery-bows');
     const v = village([man(1, 30)]);
     const next = migrateVillage(v, { obstacles: null, landscape: null });
     expect(next.people[0]!.hasBow).toBe(true);

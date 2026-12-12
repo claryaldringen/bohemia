@@ -6,7 +6,7 @@ import type { Person, VillageState } from '../../village/types';
 import type { CampaignAttack, CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import type { TickOut } from '../tick-context';
-import { isRaidRunning, openRaidAt, raidHostOf, raidYielded } from '../journey-raid';
+import { openRaidAt, raidHostOf } from '../journey-raid';
 import { allHome as allHomeOf, turnHome } from '../journey-parties';
 import type {
   BuildingTarget,
@@ -613,66 +613,6 @@ describe('Druhá skupina téže výpravy se přidá k běžícímu nájezdu (gro
   });
 });
 
-describe('Ves se vzdala – Začít znovu obránce (war.md – Začít znovu během nájezdu)', () => {
-  const opened = (s: JourneyState): boolean => s.raids?.[0]?.battle !== undefined;
-  /** Jeden muž proti vsi, boj trvá (zdraví) a muž 1 nese 7 kg kořisti z dřívějška. */
-  function fighting(): JourneyState {
-    const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: T });
-    const start = stepWhile(journey(), [alone], (s) => !opened(s)).state;
-    for (const f of start.raids![0]!.battle!.fighters) f.health = 1000;
-    start.members.find((m) => m.ref.personId === 3)!.lootKg = 7;
-    return start;
-  }
-  const yielded = (s: JourneyState, byPlayer = 'p1'): JourneyIntent => ({
-    tick: s.tick + 1,
-    seq: 9,
-    byPlayer,
-    body: { kind: 'raid-yielded', villageId: 'knezice' },
-  });
-
-  it('isRaidRunning: vede ho skupina a boj není rozhodnutý', () => {
-    const r = fighting().raids![0]!;
-    expect(isRaidRunning(r)).toBe(true);
-    expect(isRaidRunning({ ...r, parties: [] })).toBe(false);
-    expect(isRaidRunning({ ...r, raidDay: SUMMER })).toBe(false);
-    expect(isRaidRunning({ ...r, battle: { ...r.battle!, outcome: 'attackers' } })).toBe(false);
-    expect(isRaidRunning({ ...r, battle: undefined })).toBe(true);
-  });
-
-  it('raidYielded: skupiny nájezdu na tu ves jdou domů, nájezd na jinou ves ne', () => {
-    const s = fighting();
-    const other = { ...structuredClone(s.raids![0]!), id: 99, parties: [77] };
-    other.target = { ...other.target, villageId: 'jina' };
-    s.raids!.push(other);
-    raidYielded(s, 'knezice');
-    const raider = s.parties.find((p) => p.id !== 77 && p.phase === 'returning');
-    expect(raider).toBeDefined();
-    expect(raider!.attack).toBeUndefined();
-    expect(s.raids![0]!.parties).toEqual([]);
-    expect(isRaidRunning(s.raids![0]!)).toBe(false);
-    expect(s.raids![1]!.parties).toEqual([77]);
-  });
-
-  it('záměr raid-yielded: nájezd skončí ústupem, skupina jde domů a kořist nese dál', () => {
-    const s = fighting();
-    const [led] = s.raids![0]!.parties;
-    const run = stepWhile(s, [yielded(s)], (x) => (x.raids?.length ?? 0) > 0, 20);
-    expect(run.state.raids).toBeUndefined();
-    expect(run.state.parties.find((p) => p.id === led)?.phase).toBe('returning');
-    expect(run.state.members.find((m) => m.ref.personId === 3)!.lootKg).toBe(7);
-    // výsledek do vsi jednou – boj skončil ústupem útočníků
-    const result = bodies(run, 'knezice', 'raid-result');
-    expect(result).toHaveLength(1);
-  });
-
-  it('záměr raid-yielded od cizího hráče se zahodí – nájezd běží dál', () => {
-    const s = fighting();
-    const run = stepWhile(s, [yielded(s, 'p2')], () => true, 3);
-    expect(run.state.raids).toHaveLength(1);
-    expect(isRaidRunning(run.state.raids![0]!)).toBe(true);
-  });
-});
-
 describe('Výprava rodu, který převzalo NPC – záměr all-home (population.md – Rod převezme NPC)', () => {
   const opened = (s: JourneyState): boolean => s.raids?.[0]?.battle !== undefined;
   /**
@@ -703,7 +643,6 @@ describe('Výprava rodu, který převzalo NPC – záměr all-home (population.m
     expect(s.playerId).toBe('npc-h1');
     expect(s.parties.every((p) => p.phase === 'returning' && p.attack === undefined)).toBe(true);
     expect(s.raids![0]!.parties).toEqual([]);
-    expect(isRaidRunning(s.raids![0]!)).toBe(false);
   });
 
   it('záměr all-home: nájezd skončí ústupem, kořist jde domů a výprava doma skončí', () => {
@@ -736,7 +675,7 @@ describe('Výprava rodu, který převzalo NPC – záměr all-home (population.m
     const run = stepWhile(s, [allHome(s, 'p2')], () => true, 3);
     expect(run.state.playerId).toBe('p1');
     expect(run.state.raids).toHaveLength(1);
-    expect(isRaidRunning(run.state.raids![0]!)).toBe(true);
+    expect(run.state.raids![0]!.parties).toHaveLength(1);
     expect(run.state.parties.every((p) => p.phase === 'out')).toBe(true);
   });
 

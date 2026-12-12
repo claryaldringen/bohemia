@@ -1,12 +1,17 @@
 import type { WorldClock } from '../domain/calendar';
+import { INTENT_LEAD_TICKS, tickOfMs, type JourneyCommand } from '../domain/war';
 import { homeVillageIds } from '../domain/war/journey-homes';
 import type { Landscape } from '../domain/landscape';
 import {
   abandonForLineEnd,
   isGameOver,
   isLineExtinct,
+  isStewardOn,
+  isVillageAsleep,
   isVillageDormant,
   lineEndDay,
+  setStewardOn,
+  withSteward,
 } from '../domain/village';
 import {
   endExtinctNobles,
@@ -15,7 +20,8 @@ import {
   livingLords,
   type EndHouseDeps,
 } from './escheat';
-import type { HouseRepository } from './houses';
+import { npcAccountId, type HouseHandOverRepository } from './hand-over';
+import type { House, HouseRepository } from './houses';
 import type { JourneyRepository } from './journeys';
 import type { MovingRaids } from './moving-tidings';
 import type { RouteMapDeps } from './nearby';
@@ -26,7 +32,6 @@ import { enterGame, settlementLandscape, type EnterGameDeps } from './enter-game
 import { loadVillage } from './load-village';
 import { updateVillage } from './update-village';
 import type { LandscapeSource, Settlement, SettlementRepository } from './settlements';
-import { surrenderRaidedVillages, type SurrenderedMap } from './surrender-village';
 import type {
   Pause,
   ProgressReport,
@@ -250,44 +255,45 @@ export const DYNASTY_ALIVE = 'Rod ještě žije – hra pokračuje.';
 
 export interface RestartGameInput extends DynastyInput {
   /**
-   * Začít znovu i se živou vsí (nabídka hry – Martin, 18. 10. 2026): ves i rod zaniknou.
+   * Začít znovu i se živým rodem (nabídka hry – Martin, 12. 12. 2026: „hráč může hru kdykoliv
+   * opustit, tj. začít znovu. Jeho roli pak převezme nějaký NPC hráč.“): rod převezme NPC.
    * Bez něj jen po konci hry (obrazovka porážky).
    */
   abandon?: boolean;
+  /**
+   * Jen skripty (testovací svět `--reset`), web ho nepřijme: živé vsi jdou do archivu a rod skončí
+   * jako po konci hry – po skriptu nezůstanou rody pod NPC.
+   */
+  discard?: boolean;
 }
 
 export type RestartGameResult =
-  | {
-      ok: true;
-      settlement: Settlement;
-      landscape: Landscape;
-      /**
-       * Vsi pod nájezdem, které se vzdaly vůdci nájezdu (`surrenderRaidedVillages`) – po uvolnění
-       * zámku hráče je převezme nový držitel (`finishCeded`), jinak worker.
-       */
-      surrendered: SurrenderedMap[];
-    }
-  | { ok: false; reason: string };
+  { ok: true; settlement: Settlement; landscape: Landscape } | { ok: false; reason: string };
 
 export type RestartGameDeps = DynastyDeps &
   EnterGameDeps & {
     /**
-     * Výjezdy vojvody – běžící výjezd hráče restart ukončí (`JourneyRepository.end`); nájezdy skupin
-     * na vsi hráče se při vzdání obrátí domů (`surrenderRaidedVillages`).
+     * Výjezdy vojvody – po konci hry je restart ukončí (`JourneyRepository.end`); rodu, který
+     * převezme NPC, dostanou záměr `all-home` (Domů).
      */
     journeys: Pick<
       JourneyRepository,
-      'activeOfPlayer' | 'end' | 'checkpoint' | 'activeAlarming' | 'intentsAfter' | 'addIntent'
+      'activeOfPlayer' | 'end' | 'checkpoint' | 'intentsAfter' | 'addIntent'
     >;
-    /** Hodiny světa – cesty stráží a hostů domů při vzdání vsi. */
+    /** Hodiny světa – takt záměru `all-home`. */
     world: WorldClock;
+    /** Předání živého rodu NPC účtu (population.md – Rod převezme NPC). */
+    handOver: HouseHandOverRepository;
   };
 
+/** Kolikrát se zkusí zapsat záměr `all-home`, když se kontrolní bod výpravy mezitím posunul. */
+const ALL_HOME_ATTEMPTS = 3;
+
 /**
- * Domovská ves výjezdu přešla vzdáním (není v archivu) a dopočítává se dál: výjezd skončí doma,
- * ves dostane `away-ends` jednou (`ref` výjezdu) a členové jsou doma jako ostatní lidé vsi
- * (návrh Clauda; bez upozornění). U domova v archivu se nic neposílá – ves se už nedopočítá. Pošle
- * se před `end`, takže pád mezi nimi opakovaný restart dopíše (stejný `ref` událost nezdvojí).
+ * Domovská ves výjezdu po konci hry: výjezd skončí doma, ves dostane `away-ends` jednou (`ref`
+ * výjezdu) a členové jsou doma jako ostatní lidé vsi (návrh Clauda; bez upozornění). U domova
+ * v archivu se nic neposílá – ves se už nedopočítá. Pošle se před `end`, takže pád mezi nimi
+ * opakovaný restart dopíše (stejný `ref` událost nezdvojí).
  */
 async function endJourneyAtHome(
   deps: Pick<RestartGameDeps, 'journeys' | 'villages'>,
@@ -314,41 +320,108 @@ async function endJourneyAtHome(
 }
 
 /**
- * Začít znovu: všechna aktivní sídla hráče i se všemi vsemi jdou do archivu a vznikne nové sídelní sídlo
- * s novým seedem krajiny – pak hráč zakládá ves jako nový (první zemnice). Bez `abandon` jen po
- * konci hry (vymřely všechny vsi), živá ves restart odmítne; s `abandon` (hráč to potvrdil
- * v nabídce) se archivují i živé vsi. Když hráč ještě žádnou ves nemá (ani vymřelou – třeba
- * druhý souběžný nebo opakovaný restart už proběhl), vrátí jeho sídlo beze změny.
+ * Rod hráče převezme NPC (population.md – Rod převezme NPC; plán 2026-12-12-restart-npc): ve všech
+ * živých vsích se zapne správce (zapnutý se nepřepisuje), každá výprava hráče dostane záměr
+ * `all-home` (Domů – `allHome`) a rod se vším předá NPC účtu v jedné transakci
+ * (`handOverToNpc`). Rod zůstane ve světě celý – vsi, lidé, vazalové, dohody, války, zajatci; ves
+ * pod nájezdem se nevzdává. Každý krok jde zopakovat (pád mezi kroky – opakovaný restart).
+ */
+async function handOverHouse(
+  deps: RestartGameDeps,
+  house: House,
+  input: RestartGameInput,
+  status: DynastyStatus,
+): Promise<void> {
+  const npcPlayerId = npcAccountId(house.id);
+  for (const village of status.villages) {
+    if (isVillageAsleep(village.state) || isStewardOn(village.state)) continue;
+    const settlement = status.settlements.find((s) => s.id === village.settlementId);
+    if (!settlement) continue;
+    await updateVillage(
+      deps.villages,
+      village.id,
+      input.today,
+      settlementLandscape(settlement, deps.landscapes),
+      (state) => {
+        const next = structuredClone(withSteward(state));
+        setStewardOn(next, input.today, true);
+        return { ok: true, state: next };
+      },
+      deps.pause,
+    );
+  }
+  for (const journeyId of await deps.journeys.activeOfPlayer(input.playerId)) {
+    await sendJourneyHome(deps, journeyId, npcPlayerId);
+  }
+  await deps.handOver.handOverToNpc({
+    houseId: house.id,
+    fromPlayerId: input.playerId,
+    now: deps.now(),
+  });
+}
+
+/**
+ * Záměr `all-home` výpravě `journeyId` pod jménem hráče výpravy na takt teď + `INTENT_LEAD_TICKS`,
+ * nejdřív za kontrolním bodem. Odmítne-li ho úložiště (bod se mezitím posunul), zkusí první takt
+ * za bodem, nejvýš `ALL_HOME_ATTEMPTS`×. Skončenou výpravu, výpravu, která už NPC účtu patří, nebo
+ * s čekajícím `all-home` (opakovaný restart po pádu) nechá být.
+ */
+async function sendJourneyHome(
+  deps: Pick<RestartGameDeps, 'journeys' | 'world' | 'now'>,
+  journeyId: string,
+  npcPlayerId: string,
+): Promise<void> {
+  const body: JourneyCommand = { kind: 'all-home', playerId: npcPlayerId };
+  let tick = tickOfMs(deps.now().getTime(), deps.world) + INTENT_LEAD_TICKS;
+  for (let attempt = 0; attempt < ALL_HOME_ATTEMPTS; attempt++) {
+    const point = await deps.journeys.checkpoint(journeyId);
+    if (!point || point.state.phase === 'done' || point.state.playerId === npcPlayerId) return;
+    const pending = await deps.journeys.intentsAfter(journeyId, point.state.tick);
+    if (pending.some((i) => i.body.kind === 'all-home')) return;
+    tick = Math.max(tick, point.state.tick + 1);
+    const added = await deps.journeys.addIntent(journeyId, {
+      tick,
+      byPlayer: point.state.playerId,
+      body,
+    });
+    if (added) return;
+  }
+}
+
+/**
+ * Začít znovu. Se živým rodem (`abandon` – hráč to potvrdil v nabídce) rod převezme NPC
+ * (`handOverHouse`) a hráč začne nový rod jako nováček (`enterGame` – nové sídelní sídlo s novým
+ * seedem krajiny, zakládá ves od první zemnice). Bez `abandon` jen po konci hry (vymřely všechny
+ * vsi nebo rod po meči) – živý rod restart odmítne. Po konci hry (a se `discard` ze skriptů
+ * i živé) jdou všechna aktivní sídla hráče do archivu, běžící výjezdy skončí a rod skončí přes
+ * `endHouse` (odúmrť). Hráč bez rodu (starší data) jde do archivu i se živou vsí – není koho předat
+ * (návrh Clauda). Když hráč ještě žádnou ves nemá (druhý souběžný nebo opakovaný restart už
+ * proběhl), vrátí jeho sídlo beze změny. Volající drží zámek hráče.
  *
- * Běžící výjezd vojvody restart ukončí (`JourneyRepository.end` – bez událostí do vsí a bez
+ * Běžící výjezd po konci hry restart ukončí (`JourneyRepository.end` – bez událostí do vsí a bez
  * znalosti): jeho domovská ves je v archivu a dál se nedopočítá, takže by na ni výjezd čekal
- * navždy, držel bariéru a nová hra by nesměla vyslat (návrh Clauda) – skončí s ním i nájezd, který
- * jeho skupiny vedou (war.md, Začít znovu během nájezdu). Ves pod nájezdem skupiny cizí výpravy se
- * před archivem vzdá a připadne vůdci nájezdu celá (`surrenderRaidedVillages`). Konec
- * moru archivované vsi sousedům nikdo neroznese – zprávu o něm po roce zapomenou (news.md – Mor,
- * bod 2). Volající drží zámek hráče.
+ * navždy, držel bariéru a nová hra by nesměla vyslat (návrh Clauda). Konec moru archivované vsi
+ * sousedům nikdo neroznese – zprávu o něm po roce zapomenou (news.md – Mor, bod 2).
  */
 export async function restartGame(
   deps: RestartGameDeps,
   input: RestartGameInput,
 ): Promise<RestartGameResult> {
   const status = await dynastyStatus(deps, input);
-  if (!input.abandon && status.villages.length > 0 && !status.gameOver) {
+  const alive = status.villages.length > 0 && !status.gameOver;
+  if (alive && !input.abandon && !input.discard) {
     return { ok: false, reason: DYNASTY_ALIVE };
   }
-  // bez abandon sem dojde jen hráč, pro kterého hra skončila (vsi vymřely nebo rod vymřel), nebo
-  // hráč bez vsi
-  let surrendered: SurrenderedMap[] = [];
+  const house = alive && !input.discard ? await deps.houses.activeOf(input.playerId) : null;
+  if (house) {
+    await handOverHouse(deps, house, input, status);
+    const { settlement, landscape } = await enterGame(deps, input.playerId);
+    return { ok: true, settlement, landscape };
+  }
+  // sem dojde hráč, pro kterého hra skončila (vsi vymřely nebo rod vymřel), `discard`, hráč bez
+  // rodu, nebo hráč bez vsi
   if (status.villages.length > 0) {
-    // ves pod nájezdem se vzdá a připadne vůdci nájezdu celá – před archivem (war.md)
-    surrendered = await surrenderRaidedVillages(deps, {
-      playerId: input.playerId,
-      today: input.today,
-      nowMs: deps.now().getTime(),
-      settlements: status.settlements,
-      villages: status.villages,
-    });
-    // jen sídla, která hráč ještě drží – vsi odúmrti už patří pánovi, vzdané vůdci nájezdu
+    // jen sídla, která hráč ještě drží – vsi odúmrti už patří pánovi
     for (const settlement of await deps.settlements.listActive(input.playerId)) {
       await deps.settlements.archive(settlement.id);
     }
@@ -361,16 +434,16 @@ export async function restartGame(
   }
   if (status.villages.length > 0) {
     // rod skončil – `enterGame` níže založí nový (staré dohody zanikly vymřením)
-    const house = await deps.houses.activeOf(input.playerId);
-    if (house) {
+    const ended = await deps.houses.activeOf(input.playerId);
+    if (ended) {
       const at = deps.now();
       const ending = endingOf(deps);
-      if (ending) await endHouse(ending, { houseId: house.id, day: input.today, now: at });
-      else if (await deps.houses.end(house.id, at, input.today)) {
-        await endNegotiationsOf(deps.negotiations, house.id, at);
+      if (ending) await endHouse(ending, { houseId: ended.id, day: input.today, now: at });
+      else if (await deps.houses.end(ended.id, at, input.today)) {
+        await endNegotiationsOf(deps.negotiations, ended.id, at);
       }
     }
   }
   const { settlement, landscape } = await enterGame(deps, input.playerId);
-  return { ok: true, settlement, landscape, surrendered };
+  return { ok: true, settlement, landscape };
 }

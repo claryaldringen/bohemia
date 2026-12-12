@@ -217,12 +217,11 @@ export function isHolderArrival(
  * Ves převzal nový držitel (vrací nový stav, vstup nemění): epocha držitele +1 (muži rodu, kteří
  * do vsi míří od dřívějšího držitele, přijdou jako obyčejní lidé – `isHolderArrival`), ves zapomene
  * vyslance, na kterého čekala (`awaitingLord` – při dopočtu ho založí znovu pro rod nového
- * držitele, `withAwaitingLord`), i značku vzdání.
+ * držitele, `withAwaitingLord`).
  */
 export function forNewHolder(state: VillageState): VillageState {
   const next: VillageState = { ...state, holderEpoch: holderEpochOf(state) + 1 };
   delete next.awaitingLord;
-  delete next.surrender;
   return next;
 }
 

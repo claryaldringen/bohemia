@@ -185,8 +185,7 @@ async function sendMenAway(
 /**
  * Opakované postoupení, když vsi už od postupujícího odešly: nový držitel převezme, co na něj
  * čeká (pád mezi kroky převodu), a ve vsích map s postoupenými vsemi má zapnutého správce (pád
- * před zapnutím). Mapy, které nový držitel nedrží, se nemění. Volá ho i web po Začít znovu obránce
- * (vzdané vsi – `RestartGameResult.surrendered`), až uvolní zámek obránce; volající zámek nedrží.
+ * před zapnutím). Mapy, které nový držitel nedrží, se nemění; volající zámek nedrží.
  */
 export async function finishCeded(
   deps: CedeDeps,
@@ -198,27 +197,6 @@ export async function finishCeded(
   const { ceded } = splitMaps(await mapsOf(deps, toPlayerId), villageIds);
   for (const map of ceded) {
     for (const village of map.villages) await enableSteward(deps, village.id, today);
-  }
-}
-
-/**
- * Vzdané mapy po Začít znovu obránce (`RestartGameResult.surrendered`) převezmou jejich noví
- * držitelé (`finishCeded`, volající zámek nedrží). Chyba převzetí restart nezmaří – předá se
- * `onError` (zalogovat) a převzetí dokončí worker (`acceptHolderTransfers`); další mapy se
- * převezmou dál.
- */
-export async function finishSurrendered(
-  deps: CedeDeps,
-  maps: readonly { villageIds: readonly string[]; toPlayerId: string }[],
-  today: number,
-  onError: (toPlayerId: string, error: unknown) => void,
-): Promise<void> {
-  for (const map of maps) {
-    try {
-      await finishCeded(deps, map.villageIds, map.toPlayerId, today);
-    } catch (error) {
-      onError(map.toPlayerId, error);
-    }
   }
 }
 

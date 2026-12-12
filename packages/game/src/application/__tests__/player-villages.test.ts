@@ -133,7 +133,7 @@ describe('víc vsí a konec hry', () => {
     expect((await dynastyStatus(deps, { playerId: PLAYER, today: TODAY + 3 })).gameOver).toBe(true);
   });
 
-  it('restartGame archivuje všechna sídla hráče a založí nové sídelní', async () => {
+  it('restartGame s discard archivuje všechna sídla hráče a založí nové sídelní', async () => {
     const { settlements, villages, settlementId, villageId } = await playerWithVillage();
     const map = await settlements.create({
       ownerId: PLAYER,
@@ -150,9 +150,10 @@ describe('víc vsí a konec hry', () => {
         houses: new InMemoryHouses(),
         journeys: new InMemoryJourneys(),
         world: OFFICIAL_WORLD,
+        handOver: { handOverToNpc: () => Promise.reject(new Error('bez rodu')) },
         now: () => NOW,
       },
-      { playerId: PLAYER, today: TODAY + 1, abandon: true },
+      { playerId: PLAYER, today: TODAY + 1, abandon: true, discard: true },
     );
     expect(result.ok).toBe(true);
     expect(settlements.archived).toEqual(new Set([settlementId, map!.id]));

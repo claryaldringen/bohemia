@@ -287,7 +287,7 @@ cesty bit po bitu jako dřív.
   k dni odchodu (`tidingsToCarry` – dokud ves `plague` má, pozorování ke dni odchodu, takže dlouhý mor
   nezastará); odesílatele, jméno, políčko a vzdálenost od příjemce doplní doručovatel
   (`resolveTidings`). Osadníci mor staré vsi o sobě nenesou (nová ves by ho měla za svůj). Konec vsi
-  ani sídlo v archivu (Začít znovu, mapa vzdaná skončenému rodu) nic nerozesílají – sousedé zprávu
+  ani sídlo v archivu (Začít znovu po konci hry) nic nerozesílají – sousedé zprávu
   bez novější po `TIDINGS.plagueDays` zapomenou.
 - **Nositelé** – výprava na trh tam i zpět, posel, zásilka, svolání (docs/code/news.md – Pošta,
   Posel, Zásilky), karavana (Karavany, Nositelé moru – Karavana). Pošta do 3 map skončila

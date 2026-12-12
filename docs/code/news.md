@@ -380,7 +380,7 @@ o moru.
 - **Převod** – `plague-news-tidings` (`withPlagueNewsTidings`, konec `VILLAGE_MIGRATIONS`) a starší
   událost `plague-news` ve schránce (`applyPlagueNews` se dnem události).
 - Pošta do 3 map (rozeslání po prstencích, konec moru před archivem, konec vymřelé vsi) skončila;
-  `restartGame` a `acceptHolderTransfers` nic nerozesílají.
+  `restartGame` (archiv po konci hry, předání rodu NPC) a `acceptHolderTransfers` nic nerozesílají.
 
 ## Skupiny
 

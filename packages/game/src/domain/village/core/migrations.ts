@@ -378,6 +378,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   { id: 'plague-news-tidings', since: '2026-12-09', run: withPlagueNewsTidings },
   // luk je věc (archery.md – Pravidla 9): muži rodu od 14 let si luk nechají a mají plný toulec
   { id: 'archery-bows', since: '2026-12-10', run: withArcheryBows },
+  // Začít znovu už ves nevzdává – rod převezme NPC (population.md – Rod převezme NPC; plán
+  // 2026-12-12-restart-npc, Úloha 4): značka vzdání vsi ze stavu pryč
+  { id: 'surrender-dropped', since: '2026-12-12', run: withoutSurrenderMark },
 ];
 
 /**
@@ -464,6 +467,17 @@ export function withoutDefenseStance(state: VillageState): VillageState {
   if (!('defense' in state)) return state;
   const next: VillageState & { defense?: unknown } = { ...state };
   delete next.defense;
+  return next;
+}
+
+/**
+ * Zrušená značka vzdání vsi (`surrender` – Začít znovu obránce, war.md – Začít znovu během nájezdu,
+ * nahrazeno) ze stavu pryč; na mělké kopii, jen když ji ves má.
+ */
+export function withoutSurrenderMark(state: VillageState): VillageState {
+  if (!('surrender' in state)) return state;
+  const next: VillageState & { surrender?: unknown } = { ...state };
+  delete next.surrender;
   return next;
 }
 

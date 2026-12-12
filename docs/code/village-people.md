@@ -417,7 +417,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   správce – sídlo s jinou vsí → null); `add` (další ves sídla) je pryč. Use-casy berou
   `villageId`; `findPlayerVillage` ověří, že ves patří hráči (sídlo mezi jeho aktivními),
   `firstPlayerVillage` = výchozí ves (sídelní sídlo první). `dynastyStatus` projde všechny vsi
-  všech aktivních sídel (konec hry až po vymření všech), `restartGame` archivuje všechna sídla.
+  všech aktivních sídel (konec hry až po vymření všech), `restartGame` po konci hry archivuje
+  všechna sídla (se živým rodem ho předá NPC – war.md, Začít znovu – rod převezme NPC).
   `foundVillageForSettlement` sídlo s vsí odmítne (`ALREADY_FOUNDED`); druhá ves
   hráče na téže mapě není – `village-site.ts` má jen
   `freeVillageSite(landscape, obstacles)` pro příjezd vsi na cestě se správcem.
@@ -426,8 +427,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `house-repository.ts`, migrace `0014` převedla každého hráče s aktivním sídlem na jeden živý
   rod). Hráč má nejvýš jeden živý rod (`ended_at IS NULL`, unikátní `house_player_alive_idx`);
   `create` pro hráče se živým rodem vrátí ten existující. `enterGame` zajistí rod po vstupu,
-  `restartGame` živý rod ukončí (`ended_at`, `ended_day` = herní den restartu) a další `enterGame`
-  založí nový. `lord_village_id` / `lord_person_id` = hlava rodu (`setLord`). Rod, který hráč
+  `restartGame` po konci hry rod ukončí (`ended_at`, `ended_day` = herní den restartu), živý rod
+  předá NPC účtu (`handOverHouse`), a další `enterGame` založí nový. `lord_village_id` / `lord_person_id` = hlava rodu (`setLord`). Rod, který hráč
   opustil, vede NPC účet (`npc-<houseId>`, `kind 'npc'`, `holdsVillages`) – předání
   `HouseHandOverRepository.handOverToNpc`: `world.md` – Rod (Rod pod NPC).
 - **Hráčův muž a vlastní ves** (seniorate.md, úloha 2.1): `House.lord` = hráčův muž (ves + číslo

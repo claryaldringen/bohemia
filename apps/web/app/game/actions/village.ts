@@ -366,7 +366,7 @@ export async function renameVillage(input: unknown): Promise<VillageActionResult
 /**
  * Začít znovu – nové sídlo s novou krajinou. Bez vstupu (obrazovka porážky) jen po konci hry
  * (vymřely všechny vsi – ověří use-case); `{ abandon: true }` (potvrzení v nabídce hry) i se
- * živými vsemi, které i s rodem zaniknou. Po úspěchu klient načte stránku znovu.
+ * živými vsemi – rod převezme NPC. Po úspěchu klient načte stránku znovu.
  */
 export async function restartGame(input?: unknown): Promise<{ ok: true } | { error: string }> {
   const id = await playerId();

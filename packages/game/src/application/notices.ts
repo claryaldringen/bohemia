@@ -113,8 +113,9 @@ export type PlayerNoticeKind =
   | 'protection-sent'
   | 'protection-recalled'
   /**
-   * Ves se vzdala a připadla ti (war.md – Začít znovu během nájezdu: obránce dal Začít znovu,
-   * `surrenderRaidedVillages`) – payload `{ villageId, name, campaignId }` (tvůj nájezd na ni).
+   * Ves se vzdala a připadla ti – jen starší záznamy (Začít znovu obránce ves vzdávalo do 12. 12.
+   * 2026, teď rod převezme NPC – population.md); nový nevznikne. Payload `{ villageId, name,
+   * journeyId }`.
    */
   | 'village-surrendered'
   /**

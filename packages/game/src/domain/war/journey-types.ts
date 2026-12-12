@@ -1518,13 +1518,7 @@ export type JourneyCommand =
    * `playerId` a každá skupina venku jde domů (`allHome`). Zapíše ho jen Začít znovu (`restartGame`)
    * pod jménem hráče výpravy, z webu nejde.
    */
-  | { kind: 'all-home'; playerId: string }
-  /**
-   * Ves `villageId` se vzdala (war.md – Začít znovu během nájezdu): nájezdy výpravy na ni skončí
-   * a jejich skupiny jdou domů (`raidYielded`). Zapíše ho jen Začít znovu obránce
-   * (`surrenderRaidedVillages`) pod jménem hráče výpravy, z webu nejde.
-   */
-  | { kind: 'raid-yielded'; villageId: string };
+  | { kind: 'all-home'; playerId: string };
 
 /** Proč zajatec z výpravy zmizel (`captive-out`). */
 export type CaptiveOutWhy = 'died' | 'executed' | 'sold' | 'released';

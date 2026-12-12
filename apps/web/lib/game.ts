@@ -34,7 +34,6 @@ import {
   dynastyForVillage,
   enterGame,
   findPlayerVillage,
-  finishSurrendered,
   firstPlayerVillage,
   lockOwnerOf as lockOwnerOfVillage,
   pragueDateOf,
@@ -412,19 +411,20 @@ export function gameDeps(): GameDeps {
 }
 
 /**
- * Začít znovu (use-case `restartGame`): staré sídlo jde do archivu, hráč dostane nové s novou
- * krajinou a zakládá ves od první zemnice. Bez `abandon` jen po konci hry (obrazovka porážky),
- * s `abandon` i se živou vsí (potvrzení v nabídce hry). Chyba česky pro hráče.
+ * Začít znovu (use-case `restartGame`): hráč dostane nové sídlo s novou krajinou a zakládá ves od
+ * první zemnice. Bez `abandon` jen po konci hry (obrazovka porážky – staré sídlo jde do archivu),
+ * s `abandon` i se živou vsí (potvrzení v nabídce hry) – rod převezme NPC (population.md – Rod
+ * převezme NPC). Chyba česky pro hráče.
  */
 export async function restartGameForPlayer(
   playerId: string,
   options: { abandon: boolean } = { abandon: false },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   // den se načte až uvnitř zámku – akce za skokem v čase dostane den po skoku
-  const result = await exclusivePlayer(getPlayerLock(), playerId, async () => {
+  return exclusivePlayer(getPlayerLock(), playerId, async () => {
     const today = await playerToday(playerId);
     if (!today.ok) return today;
-    // hodiny světa – nájezd, který hráč vede, se obrátí domů (záměr na takt teď + 2)
+    // hodiny světa – výpravy rodu dostanou Domů (záměr na takt teď + 2)
     const restarted = await restartGame(
       { ...dynastyDeps(), world: currentWorld() },
       {
@@ -433,18 +433,8 @@ export async function restartGameForPlayer(
         abandon: options.abandon,
       },
     );
-    return restarted.ok
-      ? { ok: true as const, surrendered: restarted.surrendered, day: today.day }
-      : { ok: false as const, error: restarted.reason };
+    return restarted.ok ? { ok: true as const } : { ok: false as const, error: restarted.reason };
   });
-  if (!result.ok) return { ok: false, error: result.error };
-  // vsi pod nájezdem se vzdaly vůdci nájezdu – převezme je pod svým zámkem až teď (zámky dvou hráčů
-  // nikdy naráz); restart už proběhl, takže chyba převzetí se jen zaloguje a dokončí ho worker
-  // (`acceptHolderTransfers`)
-  await finishSurrendered(dynastyDeps(), result.surrendered, result.day, (toPlayerId, error) => {
-    console.error(`Převzetí vzdané vsi hráčem ${toPlayerId} selhalo – dokončí ho worker:`, error);
-  });
-  return { ok: true };
 }
 
 /** Oznámí průběh přeskoku času prohlížeči hráče (server-events.md – Přeskok času). */

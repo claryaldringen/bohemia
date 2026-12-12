@@ -190,10 +190,12 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`extinction.ts`) – cizí kupci z jejího trhu přitom odjedou (village-trade.md – Cizí kupci ve vsi).
   **Konec hry** (`extinction.ts`: `isGameOver` – hráč má vsi a žádná
   nežije, obecně pro víc vsí): use-case `dynastyStatus` (vsi aktivních sídel dopočítané do
-  dneška) a `restartGame` (archivuje aktivní sídla přes `SettlementRepository.archive`, pak
-  `enterGame` založí nové sídelní sídlo s novým seedem; se živou vsí `DYNASTY_ALIVE`,
-  s `abandon: true` – nabídka hry, Martin 18. 10. 2026 – archivuje i živé vsi; bez vsi vrátí
-  sídlo beze změny, takže opakovaný i souběžný restart založí jediné sídlo). Akce ve vymřelé vsi odmítá
+  dneška) a `restartGame` (po konci hry archivuje aktivní sídla přes
+  `SettlementRepository.archive`, pak `enterGame` založí nové sídelní sídlo s novým seedem; se živou
+  vsí `DYNASTY_ALIVE`, s `abandon: true` – nabídka hry – rod převezme NPC a hráč začne nový rod
+  (Martin 12. 12. 2026; war.md – Začít znovu – rod převezme NPC); `discard: true` jen ze skriptů
+  archivuje i živé vsi; bez vsi vrátí sídlo beze změny, takže opakovaný i souběžný restart založí
+  jediné sídlo). Akce ve vymřelé vsi odmítá
   `updateLivingVillage` (`VILLAGE_EXTINCT`), přejmenování taky. Web: `VillageView.extinct` /
   `gameOver` / starving (konec hry zjistí `lib/village.ts` jen u vymřelé vsi), server action
   `restartGame` (bez vstupu po konci hry, `{ abandon: true }` z nabídky) a `hud/DefeatScreen.tsx`
@@ -1220,6 +1222,7 @@ založení (`foundVillage` / `foundedState`), převod ji doplní jen starším v
 | `point-roads` – `withoutPointRoads`                   | úseky cest z jediného bodu pryč (oprava 8. 12. 2026)         | ano (při každém)   | –                        | ne                            | oba     |
 | `plague-news-tidings` – `withPlagueNewsTidings`       | `plagueNews` jako zprávy, odchozí `plague-news` pryč (news)  | ano                | –                        | ne                            | oba     |
 | `archery-bows` – `withArcheryBows`                    | muži rodu od 14 let `hasBow`, značka `archeryBows` (archery) | ano (značka)       | –                        | ano (`foundVillage`, 10. 12.) | oba     |
+| `surrender-dropped` – `withoutSurrenderMark`          | zrušená značka vzdání vsi `surrender` pryč (restart-npc)     | ano (při každém)   | –                        | ne                            | oba     |
 
 „Zakládá novou ves“ = jedná na právě založené vsi; v závorce, kde tu část nová ves dostane při
 založení. „Při každém“ = bez příznaku, hlídá podmínku při každém průchodu (levné).

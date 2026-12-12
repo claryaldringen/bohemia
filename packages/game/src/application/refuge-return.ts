@@ -159,8 +159,7 @@ export interface DepartFromHostDeps {
 /**
  * Uprchlíci vsi `home` odejdou z hradiště `host` domů (`departRefuge`, pak `refuge-back` domů za
  * odhad cesty a smazání záznamu odchodu). Volající drží zámek držitele hradiště – hráč a správce
- * přes `returnRefugees`, Začít znovu obránce sám (hradiště je jeho ves, která jde do archivu –
- * `surrenderRaidedVillages`). Vojsko se neověřuje; opakování po pádu dopíše událost ze záznamu
+ * přes `returnRefugees`. Vojsko se neověřuje; opakování po pádu dopíše událost ze záznamu
  * odchodu (`refugeLeaving`), druhou nezapíše.
  */
 export async function departFromHost(

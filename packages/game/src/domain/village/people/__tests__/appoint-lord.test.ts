@@ -235,20 +235,18 @@ describe('settleAppointee', () => {
   });
 });
 
-describe('příchod mužů rodu, který ves už nedrží (war.md – Začít znovu během nájezdu)', () => {
-  it('ves přešla na nového držitele – epocha +1, vyslanec i značka vzdání zapomenuty, vstup beze změny', () => {
+describe('příchod mužů rodu, který ves už nedrží', () => {
+  it('ves přešla na nového držitele – epocha +1, vyslanec zapomenut, vstup beze změny', () => {
     const state: VillageState = {
       ...lordlessVillage(),
       awaitingLord: {
         sinceDay: DAY - 10,
         appointee: { fromVillageId: 'w', personId: 12, arrivesDay: DAY + 4 },
       },
-      surrender: { byPlayer: 'd', toPlayerId: 'a', campaignId: 'c1', day: DAY },
     };
     const next = forNewHolder(state);
     expect(next.holderEpoch).toBe(1);
     expect(next.awaitingLord).toBeUndefined();
-    expect(next.surrender).toBeUndefined();
     expect(state.awaitingLord?.appointee).toBeDefined();
     expect(forNewHolder(next).holderEpoch).toBe(2);
     expect(holderStamp(state)).toEqual({});

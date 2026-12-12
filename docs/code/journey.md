@@ -361,8 +361,10 @@ per_village`) místo dvojice hráč × ves níž. Sloupec `per_village` – star
   běžících výprav podle `created_at`, `id`; `onCell` čte políčko hloučku z `state->'groups'` (`@>`),
   výprava se dvěma hloučky se najde přes kterékoli z jejich políček. Skončený výjezd
   (`phase: 'done'`) přepne `status` na `done`; s nedoručenými událostmi ho `active()` vrací dál.
-- **Začít znovu** – `restartGame` ukončí všechny běžící výpravy hráče (`activeOfPlayer` →
-  `JourneyRepository.end`, každá domovská ves dostane vlastní `away-ends`; pohled a rozkaz webu zatím berou první výpravu
+- **Začít znovu** – se živým rodem dostane každá výprava hráče záměr `all-home` a s rodem přejde
+  na NPC účet (war.md – Začít znovu – rod převezme NPC; Výprava rodu, který převzalo NPC níž). Po
+  konci hry (a s `discard`) `restartGame` ukončí všechny běžící výpravy hráče (`activeOfPlayer` →
+  `JourneyRepository.end`, každá domovská ves mimo archiv dostane vlastní `away-ends`; pohled a rozkaz webu zatím berou první výpravu
   hráče, `musterExpedition` kontroluje `activeIn` pro vysílající ves). `end` (návrh Clauda):
   bod dostane `phase: 'done'` a prázdnou schránku, výjezd `status: 'done'` – bez událostí do vsí
   a bez znalosti. Domovská ves je v archivu a dál se nedopočítá, výjezd by na ni jinak čekal
@@ -2069,11 +2071,6 @@ riders)` (čisté): vůz jede po stopě středu nakreslených mužů hloučku (`
   `takeSpoils`, skupiny bez útoku – zlomené domů (`turnHome`), jinak stojí a čekají; skupina s cílem
   dům po vyhraném boji (`outcome` `attackers`) cíl nechá s `BuildingTarget.raided` (útočníci drží
   ves – dům se plení a zapaluje).
-- **Ves se vzdala** (war.md – Začít znovu během nájezdu) – běžící nájezd (`isRaidRunning` – vede ho
-  skupina, boj nerozhodnutý) najde Začít znovu obránce (`surrenderRaidedVillages`) a pošle výpravě
-  jejím jménem záměr `raid-yielded` `{ villageId }` (z webu nejde): `raidYielded` pošle skupiny
-  nájezdů na tu ves domů (`turnHome` – i s NPC velitelem), nájezd bez vedení příští takt skončí
-  ústupem (`withdrawn`) jako po rozkazu Domů; kořist, kterou lidé nesou, jde s nimi.
 - **Výprava rodu, který převzalo NPC** (population.md – Rod převezme NPC; plán
   2026-12-12-restart-npc, Úloha 3) – záměr `all-home` `{ playerId }` (z webu nejde, zapíše ho jen
   Začít znovu pod jménem hráče výpravy): `allHome` (`journey-parties.ts`) přepne `s.playerId` na NPC

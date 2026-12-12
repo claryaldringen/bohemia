@@ -392,8 +392,7 @@ export interface CampaignLoot {
 
 /**
  * Proč se tažení vrací; `routed` = útočníci v boji poraženi (war.md – Bod zlomu); `yielded` = hráč
- * napadené vsi vzdal vojvodu a nájezd skončil (war.md – Hráč ve vsi a mimo ni; záměr `lord-surrender`
- * – ne ves vzdaná Začít znovu, ta je yielded zrušeného tažení a vrací se s `order`).
+ * napadené vsi vzdal vojvodu a nájezd skončil (war.md – Hráč ve vsi a mimo ni; záměr `lord-surrender`).
  */
 export type CampaignReturnReason = 'arrived' | 'supplies' | 'order' | 'routed' | 'yielded';
 
@@ -423,15 +422,8 @@ export interface CampaignGuard {
 export type IntentBody =
   | { kind: 'set-out' }
   | { kind: 'march'; to: CampaignPlace }
-  /**
-   * Obrat domů; `reason` dává NPC velitel (bod zlomu, jídlo, nosnost), hráč obrací rozkazem.
-   * `restart` – vůdce dal Začít znovu (war.md – Začít znovu během nájezdu; `restartGame`): obrat
-   * platí, ať vede kdokoli (i NPC velitel nebo zástupce), a ze shromaždiště pošle muže domů.
-   * `surrender` (jen s `restart`) – Začít znovu dal obránce: ves cíle se vzdala a připadla vůdci
-   * (`restartGame` – `surrenderRaidedVillages`). Je to záměr obránce (isDefenderIntent (zrušené tažení) – od vůdce
-   * se zahodí), přítomnost vůdce nemění a tažení si zapíše `yielded`.
-   */
-  | { kind: 'turn-back'; reason?: CampaignReturnReason; restart?: true; surrender?: true }
+  /** Obrat domů; `reason` dává NPC velitel (bod zlomu, jídlo, nosnost), hráč obrací rozkazem. */
+  | { kind: 'turn-back'; reason?: CampaignReturnReason }
   /** Rozkaz skupině (war.md – Změna rozkazu); `at` = místo pro „držet místo“. */
   | { kind: 'set-order'; group: number; order: GroupOrder; at?: Pos }
   /** Velitel v boji napadne muže (id bojovníka – `Fighter.id`). */

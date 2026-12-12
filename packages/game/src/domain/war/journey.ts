@@ -49,7 +49,7 @@ import { addMessenger, deliverMessages, messengerPace, messengerTick } from './j
 import { npcCommands, npcStep, npcSuccession } from './journey-npc';
 import { journeyTidings, tidingsHome } from './journey-tidings';
 import { serviceStep, waitsForService } from './journey-service';
-import { defendRaid, keepHerd, lootHome, raidYielded } from './journey-raid';
+import { defendRaid, keepHerd, lootHome } from './journey-raid';
 import { captivesOf, returnPayload } from './journey-return';
 import {
   addAnimals,
@@ -404,12 +404,6 @@ function journeyTick(
     // nárok cizího člověka na stádo bez pasáka – jen z doručení pod jménem hráče výpravy (Úloha 14)
     if (command.kind === 'herd-claim') {
       if (intent.byPlayer === s.playerId && giveHerd(s, command, tick, out)) given = true;
-      continue;
-    }
-    // ves se vzdala (Začít znovu obránce) – jen ze Začít znovu pod jménem hráče výpravy, z webu nejde;
-    // obrat platí, ať skupinu vede hráč, nebo NPC velitel
-    if (command.kind === 'raid-yielded') {
-      if (intent.byPlayer === s.playerId) raidYielded(s, command.villageId);
       continue;
     }
     // rod převzalo NPC (Začít znovu) – jen ze Začít znovu pod jménem hráče výpravy, z webu nejde;

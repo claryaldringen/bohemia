@@ -364,8 +364,7 @@ export interface BattleState {
   /**
    * Vojvoda napadené vsi (číslo osoby), kterého hráč vzdal (záměr `lord-surrender` – war.md, Hráč
    * ve vsi a mimo ni): boj tím skončil a útočník ho zajme vždy, ať ke vzdaným zvolil cokoli.
-   * Chybí – nikdo se nevzdal. Nezaměňovat s obránci vzdanými v boji (`yieldedOf`) ani s vsí vzdanou
-   * Začít znovu (yielded zrušeného tažení).
+   * Chybí – nikdo se nevzdal. Nezaměňovat s obránci vzdanými v boji (`yieldedOf`).
    */
   lordYielded?: number;
 }

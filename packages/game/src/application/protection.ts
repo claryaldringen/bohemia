@@ -176,8 +176,7 @@ export async function sendProtection(
  * Muži pána z ochrany `refId` ze vsi `homeId` odejdou z chráněné vsi `hostId` domů: ta je dnes
  * propustí (`guests-leave`) a doma jsou za dny cesty tempem výprav (`away-ends` – `returnLegDays`
  * úseků `route.stages` od domova k chráněné vsi; bez trasy – sídlo bez mapy světa – hned). Cesta
- * odvolání pánem (`recallProtection`) i konce ochrany při vzdání vsi (Začít znovu obránce –
- * `surrenderRaidedVillages`); `refs` – klíče obou událostí (opakování nic nezdvojí). Noha zpět jde do
+ * odvolání pánem (`recallProtection`); `refs` – klíče obou událostí (opakování nic nezdvojí). Noha zpět jde do
  * registru cest (`guardsLegPlan`; plán 2026-12-05-travel-tempo – Úloha 6), končí v den `away-ends`.
  */
 export async function sendGuardsHome(

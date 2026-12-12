@@ -484,8 +484,7 @@ hostName, refId })` (vstupní stav nemění): `sendAway` s `away = { kind: 'labo
     propuštění; `conclude` s `resume` při stejném zapsaném rozhodnutí dopíše události vsí
     (jedinečné `ref`), stejně propuštění v míru;
   - postoupení (`cedeVillages`): příchody mužů mají `ref`, vsi už u nového držitele dokončí
-    `finishCeded` (převzetí a zapnutí správce; exportovaný – po Začít znovu obránce ho volá web
-    pro vsi, které se vzdaly vůdci nájezdu – war.md, Začít znovu během nájezdu);
+    `finishCeded` (převzetí a zapnutí správce);
   - dialogy poplatku a obchodu: `openOnce` s klíčem `fee:` / `trade:<jednání>:<rod>`;
   - kronika: `chronicleHouses` s klíčem `neg:<jednání>:<kola>:…` / `war-peace:<jednání>`.
 - Testy: `acceptance-outbox.test.ts` (pád v prvním účinku, po něm, před smazáním, selhání pomoci,
@@ -643,7 +642,7 @@ villageId })` (vlastní ves → hráč sám, spravovaná cizí → `settlement.o
 Pravidla: [vassalage.md](../design/vassalage.md) – Vymření rodu – odúmrť.
 
 - **`endHouse(deps, { houseId, day, now })`** – jediné místo konce rodu (hráčova i NPC). Volá ho
-  `closeDynastyDay` při konci hry (web i worker, pod zámkem hráče), `restartGame` (i s `abandon`) a pro NPC
+  `closeDynastyDay` při konci hry (web i worker, pod zámkem hráče), `restartGame` po konci hry (a s `discard` ze skriptů; živý rod s `abandon` nekončí – převezme ho NPC) a pro NPC
   rody `endExtinctNobles` (ves s `nobles`, kde NPC rod nemá muže po meči – `extinctNobleHouse`). Závislosti
   přicházejí v `DynastyDeps.ending` (`createGameDeps`); bez nich se rod ukončí jako dřív.
 - **Rozběhnuté věci** (review bod 3): otevřená jednání → `ended` (`endNegotiationsOf`), všechny otevřené

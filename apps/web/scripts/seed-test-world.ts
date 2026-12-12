@@ -627,8 +627,8 @@ async function todayOf(db: Database, playerId: string): Promise<number> {
 }
 
 /**
- * Začít znovu (`restartGame` s `abandon`) – sídla a vsi do archivu, rod skončí, běžící výjezdy
- * a nájezdy jako ve hře. Odříznuté sídlo a rod, které Začít znovu založí, testovací svět nepotřebuje
+ * Začít znovu (`restartGame` s `discard` – jen skripty) – sídla a vsi do archivu, rod skončí (rod
+ * nepřevezme NPC), běžící výjezdy skončí. Odříznuté sídlo a rod, které Začít znovu založí, testovací svět nepotřebuje
  * (zakládá rod rovnou na mapě světa) – sídlo jde do archivu a rod skončí (`endHouse`).
  */
 async function resetAccount(deps: GameDeps, playerId: string, today: number): Promise<boolean> {
@@ -637,7 +637,7 @@ async function resetAccount(deps: GameDeps, playerId: string, today: number): Pr
   }
   const restarted = await restartGame(
     { ...deps, world: currentWorld() },
-    { playerId, today, abandon: true },
+    { playerId, today, abandon: true, discard: true },
   );
   if (!restarted.ok) throw new Error(restarted.reason);
   await deps.settlements.archive(restarted.settlement.id);

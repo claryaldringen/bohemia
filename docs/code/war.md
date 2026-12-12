@@ -438,8 +438,8 @@ outside, day)` → `MemberDelta` (`health`, `vigor` = podíl plné síly): v zim
 > součástky taktu v `tick-context.ts` (`TickContext`, `MissingData`, `gridOf`), pole hostitele
 > nájezdu `RaidHostState` v `raid-host.ts`, boj a nájezd. Sekce níž popisují tažení, jak
 > fungovalo – jména, která v kódu už nejsou, jsou bez zpětných apostrofů. Pohled obránce (`warSceneFor`, `alarm-view.ts`) čte jen
-> výpravy; vzdání vsi po Začít znovu (`surrender-village.ts`) už nemá zdroj nájezdů (dřív jen
-> tažení) – zbyla jen dokončení podle značky ve vsi (návrh Clauda).
+> výpravy; vzdání vsi po Začít znovu zrušil plán 2026-12-12-restart-npc (rod převezme NPC – Začít
+> znovu – rod převezme NPC níž).
 
 Plán 2026-11-03 – rozhodnutí 12; Review bod 5. Čísla ve `WAR.campaign`.
 
@@ -459,8 +459,7 @@ Plán 2026-11-03 – rozhodnutí 12; Review bod 5. Čísla ve `WAR.campaign`.
   zahodí úseky v prvním taktu na kopii, `replanLegs` – Pohyb vojska, Rozjeté úseky), `supplies.foodKg`,
   `loot { foodKg, herd }`, `captives`, `liveCommand`, `discovered`, `returnReason`).
   CampaignIntent { tick, seq, byPlayer, body }, `IntentBody` = `set-out` | `march { to }` (jen
-  `liveCommand`, ve fázi pochodu; v boji pošle velitele) | `turn-back` (`restart` – Začít znovu během
-  nájezdu) | `set-order` | `strike`
+  `liveCommand`, ve fázi pochodu; v boji pošle velitele) | `turn-back` | `set-order` | `strike`
   (Ú6.8 – Boj muž po muži).
 - **Krok** – domain/war/campaign.ts: newCampaign(input, clock) (muži ve shromaždišti, skupiny
   podle `member.group`), stepCampaign(state, toTick, intents, world) → `{ state, villageEvents,
@@ -2679,95 +2678,70 @@ alarm.owner.lordId, den)` (`people` ve `WarSceneDefender` z téže mezipaměti);
   ves B má ve scéně vojsko – `data-war-men` na plátně, útěk do lesa se stádem – `armyStats`
   `army-cow` = ovce v lese, vojsko doma u A, B ho pak nevidí).
 
-## Začít znovu během nájezdu (14. 11. 2026)
+## Začít znovu – rod převezme NPC (12. 12. 2026)
 
-design/war.md – Začít znovu během nájezdu (útočník i obránce).
+design/population.md – Rod převezme NPC; design/war.md – Začít znovu během nájezdu (nahrazeno);
+plán 2026-12-12-restart-npc. Martin 12. 12. 2026: „hráč může hru kdykoliv opustit, tj. začít
+znovu. Jeho roli pak převezme nějaký NPC hráč.“
 
-- **Restart útočníka** – `restartGame` (`application/restart-game.ts`) po archivu sídel ukončí
-  běžící výpravy hráče (`activeOfPlayer` → `endJourneyAtHome` a `JourneyRepository.end` – bez
-  událostí do vsí a bez znalosti); s výpravou skončí i nájezd, který její skupiny vedou. Volá se
-  i bez vsí – opakovaný restart po pádu výpravy dokončí. Nové upozornění nevzniká. Starý záměr
-  tažení `turn-back` s `restart` / `surrender` (isSurrenderIntent v `alarm.ts`) zůstal v doméně
-  tažení, nikdo ho už nepíše (tažení zrušil plán 2026-12-06-groups, Úloha B12).
+- **Živý rod** – `restartGame` (`application/restart-game.ts`) s `abandon` a živým rodem hráče
+  (`houses.activeOf`) volá `handOverHouse`: ve všech živých vsích zapne správce (`updateVillage`
+  - `withSteward` / `setStewardOn`; spící a už zapnutá ves se nepřepisuje) → každé výpravě hráče
+    (`activeOfPlayer`) záměr `all-home` `{ playerId: npcAccountId(rod) }` (`sendJourneyHome`) pod
+    jménem hráče výpravy na takt `tickOfMs(now) + INTENT_LEAD_TICKS`, nejdřív za bodem; odmítne-li
+    ho `addIntent` (bod se posunul), zkusí první takt za bodem (nejvýš `ALL_HOME_ATTEMPTS` = 3×);
+    skončená výprava, výprava, jejíž stav už patří NPC účtu, nebo čekající `all-home` (`intentsAfter`
+    – opakovaný restart) nic → `handOver.handOverToNpc` (jedna transakce – village-people.md, NPC
+    účet) → `enterGame` (nový rod a sídelní sídlo – hráč je nováček). Krok výpravy viz journey.md –
+    Výprava rodu, který převzalo NPC. Ves pod nájezdem se **nevzdává** – nájezd běží dál proti vsi,
+    kterou brání správce; vůdce nedostane nic. Nic se neoznamuje ani nezapisuje do kronik.
+- **Opakování po pádu** – správce zapnutý se nepřepíše, čekající `all-home` se nezdvojí, předání
+  podruhé vrátí `null` a pád po předání najde hráče bez vsí (`dynastyStatus` prázdný) – restart jen
+  založí nový rod (`enterGame`, jediný). Hráč bez rodu (starší data) jde do archivu jako po konci
+  hry – není koho předat (návrh Clauda).
+- **Konec hry** (vsi vymřely nebo rod po meči) a `discard: true` (jen skripty – `seed-test-world
+--reset`; parser webu ho nepřijme) – jako dřív: sídla hráče do archivu, běžící výjezdy
+  `endJourneyAtHome` (`away-ends` jen domovu mimo archiv, `ref` `journey:<id>:restart`) a
+  `JourneyRepository.end` (bez událostí do vsí a bez znalosti; volá se i bez vsí – opakovaný
+  restart po pádu výpravu dokončí), rod skončí přes `endHouse` (odúmrť). `RestartGameDeps` má
+  `journeys` (`activeOfPlayer`, `end`, `checkpoint`, `intentsAfter`, `addIntent`), `world` (takt
+  záměru) a `handOver`.
+- **Vzdání vsi zrušeno** – surrender-village.ts, RestartGameResult.surrendered,
+  finishSurrendered, dovzdání v `acceptHolderTransfers`, surrenderVillage, záměr raid-yielded
+  a isRaidRunning jsou pryč; značku VillageState.surrender smaže převod `surrender-dropped`
+  (village-core.md – Převody). Druh upozornění `village-surrendered` zůstal jen pro starší
+  záznamy (text v `apps/web/lib/player-notices.ts`), nový nevznikne. Starý záměr tažení
+  `turn-back` už nemá příznaky `restart` / `surrender`. Bílá vlajka vojvody (`lord-surrender`)
+  a vzdaní v boji beze změny.
 - **Archivovaná ves domova** – políčko archivovaného sídla je pro tažení prázdné
   (`createCampaignCells` – `holderAt` vidí jen nearchivovaná sídla), vojsko na archivovanou ves
   nečeká; `computeWithLoads` archiv pro tažení dál nečte.
-- **Obránce** – `surrenderRaidedVillages` (`application/surrender-village.ts`) volá `restartGame`
-  před archivem (pod zámkem obránce) se sídly a vsemi z `dynastyStatus`:
-  - mapa bez živé vsi (`isVillageAsleep` u všech) se nevzdává – archiv; putující ves se vzdává;
-  - nájezd = nájezd skupiny cizí výpravy na ves mapy (`runningRaids`): výpravy
-    z `JourneyRepository.activeAlarming(ves)` (napadená ves je ve varování vždy), bod přes
-    `upgradeJourney`, výprava neskončila (`phase` ≠ `done`) a není obránce (útok na vlastní ves),
-    `JourneyState.raids` s `target.villageId` = ves a `isRaidRunning` (`domain/war/journey-raid.ts`
-    – nájezd vede aspoň jedna skupina, `parties` neprázdné, výsledek do vsi ještě nešel – `raidDay`
-    chybí – a boj chybí nebo je `ongoing`; skončený nájezd ve stavu není – `finishRaid`). Pořadí:
-    `openedTick`, při shodě menší id výpravy, pak id nájezdu. Vítěz (`winnerOf`): ze značky vzdání
-    téhož hráče ve vsi (`VillageState.surrender` – i když nájezd mezitím skončil), jinak nejstarší
-    nájezd; vůdce (`JourneyState.playerId`) musí mít živý rod výpravy (`houseId`; výprava vůdce,
-    který dal Začít znovu, skončila – viz Restart útočníka);
-  - kroky v pořadí: značka `surrender` `{ byPlayer, toPlayerId, houseId, campaignId, day }` ve
-    vsích mapy (`withMark`, stejná se nepřepíše; `campaignId` nese id výpravy – jméno pole z doby
-    tažení) → obrat domů všem běžícím nájezdům na vsi mapy (`turnRaidHome`, každá výprava × ves
-    jednou): záměr `raid-yielded` `{ villageId }` pod jménem hráče výpravy na takt
-    `tickOfMs(now) + INTENT_LEAD_TICKS`, nejdřív za bodem; odmítne-li ho `addIntent` (bod se
-    posunul), zkusí první takt za bodem (nejvýš `TURN_BACK_ATTEMPTS` = 3×); skončená výprava nic;
-    čeká-li už záměr téže vsi (`intentsAfter` – opakovaný restart), nepíše se znovu. Krok výpravy
-    ho bere jen od hráče výpravy (`journeyTick`, z webu nejde) a zavolá `raidYielded`: skupiny
-    nájezdů na ves jdou domů (`turnHome` – i s NPC velitelem; `leaveFights` je z `raid.parties`
-    vyvede), příští takt `raidStep` nájezd bez vedení ukončí ústupem (`leaveBattle` – `withdrawn`,
-    `raid-result` do vsi jednou, `finishRaid`); kořist, kterou lidé nesou (`lootKg`), stádo
-    a zajatci jdou se skupinou domů, jiné nájezdy výpravy běží dál → `guestsLeave` (uprchlíci vsí
-    obránce, které jdou do archivu, ve vzdané vsi – `departFromHost`; muži pána z ochrany –
-    `sendGuardsHome` z `protection.ts`, klíče `restart-guard:<ves>:<domov>`
-    a `restart-guard-home:…`) a `refugeesHome` (uprchlíci vsi v hradišti jiné vsi obránce, která
-    jde do archivu – `departFromHost`, `refuge-back:<refId>` jednou) → `transferHolder` (false –
-    mapa se nevzdala, nehlásí se) → `updateVillage` se `surrenderVillage` (`domain/vassalage/
-escheat.ts` – `escheatVillage` + konec vlády vojvody dnem vzdání, `endedDay`, bez
-    `deceased`; kronika „konec rodu“ se nezapíše) → upozornění `village-surrendered`
-    `{ villageId, name, journeyId }` s klíčem `surrenderNoticeRef` =
-    `restart-surrender:<výprava>:<ves>` (starší upozornění nesou id tažení; text a panel války
-    v `apps/web/lib/player-notices.ts`). Vrací `SurrenderedMap[]` (`RestartGameResult.surrendered`);
-    web (`restartGameForPlayer`) po uvolnění zámku obránce zavolá `finishSurrendered`
-    (`cede-village.ts` – `finishCeded` na mapu, chyba se zaloguje) – jinak převezme worker.
-    `RestartGameDeps.journeys` má i `activeAlarming`, `intentsAfter` a `addIntent`.
-  - **Skupina na cestě k vsi** (útok ještě nezačal – `openRaidAt`) nájezd není: mapa bez běžícího
-    nájezdu jde do archivu a skupiny na cestě se neobracejí (návrh Clauda – pravidlo mluví
-    o běžícím nájezdu).
-  - **Převzetí** (`acceptHolderTransfers` v `application/escheat.ts`, pro každý převod): mapa se
-    značkou vzdání pro hráče, jehož rod není živý nebo není rodem ze značky (vítěz dal Začít
-    znovu), jde do archivu (`settlements.archive`); jinak každá ves `adoptVillage` – se značkou
-    pro hráče `surrenderVillage` (dovzdání po pádu po převodu) a upozornění se stejným klíčem,
-    `withHolderFaith`, `forNewHolder` (`holderEpoch` +1, bez `awaitingLord` a značky).
-  - **Muži rodu na cestě** – `lord-arrives` / `noble-arrives` nesou `holderEpoch` cílové vsi
-    (`holderStamp` – `appointLords`, `sendMenAway` v `cede-village.ts`, `ennoble`);
-    `settleAppointee` a `settleNoble` (`isHolderArrival` v `domain/village/people/appoint-lord.ts`
-    – jediná kontrola) přijmou jinou epochu jako obyčejné lidi (`settleStrangers` – bez `line`
-    a `noble`, obydlí mimo dvorec, jídlo do zásob, ves čeká dál). `appointLords` vyslance ze vsi
-    mimo rod hráče nepošle a ves ho zapomene (`forgetAppointee`) – do cizí (archivované) vsi
-    nezapíše.
+- **Muži rodu na cestě** – `lord-arrives` / `noble-arrives` nesou `holderEpoch` cílové vsi
+  (`holderStamp` – `appointLords`, `sendMenAway` v `cede-village.ts`, `ennoble`);
+  `settleAppointee` a `settleNoble` (`isHolderArrival` v `domain/village/people/appoint-lord.ts`
+  – jediná kontrola) přijmou jinou epochu jako obyčejné lidi (`settleStrangers` – bez `line`
+  a `noble`, obydlí mimo dvorec, jídlo do zásob, ves čeká dál). `appointLords` vyslance ze vsi
+  mimo rod hráče nepošle a ves ho zapomene (`forgetAppointee`) – do cizí (archivované) vsi
+  nezapíše. Převzetí (`acceptHolderTransfers`) – `withHolderFaith`, `forNewHolder` (`holderEpoch`
+  +1, bez `awaitingLord`).
 - **Archiv v loaderu** – `computeWithLoads(…, { archivedFinal: true })` (jen `computeCampaign`):
   `villageAt` vsi, na jejíž den by takt čekal, prověří archiv (líně jako `villageGone` –
   `archive.wanted` → `VillageRepository.archivedOf`) a pro ves archivovaného sídla vrátí uložený
   stav pro jakýkoli den (jako spící ves – Ruling 40). Výjezd (bez volby) dál `villageAt` null
   a `villageGone`.
 - **Staré vojsko** – `ledByEndedHouse(houseId, živý rod)` (`application/campaigns.ts`): tažení
-  s `houseId`, které není živým rodem hráče. seznam tažení (zrušený panel Vojsko) ho vůdci nevracel; `deliverOutbox(deps, outbox, leader)`
-  upozornění vůdci ze starého vojska zahodí (rod se hledá, jen když nějaké jde vůdci; `stepOne`
-  předává stav tažení, výjezd ne). Scéna (`warSceneOnMap`, pohled `attack` ve `warScene`) jde přes kontrolu
-  `mayHandleCampaign(deps, state, playerId)` (HandleCampaignDeps): vůdce – rod tažení je živý rod
-  hráče; vazal – aspoň jeden jeho muž žije ve vsi, kterou hráč drží (sídlo vsi ze
-  `stampsOfVillages` je v `settlements.listActive` – ne archiv, ne vzdaná ani čekající na převod).
-  Pohled obránce (`defend`) kontrolu nemá – cizí vojsko vidí dál.
-- **Výjezd vzdané vsi** – `restartGame` před `journeys.end` zavolá `endJourneyAtHome`: je-li domov
-  výjezdu v úložišti a ne v archivu (vzdal se), pošle mu `away-ends` s `ref` `journey:<id>:restart`;
-  u domova v archivu nic.
-- **Testy** – `domain/war/__tests__/journey-raid.test.ts` (Ves se vzdala: `isRaidRunning`,
-  `raidYielded` – jen nájezd na tu ves, záměr `raid-yielded` – ústup, skupina domů s kořistí,
-  výsledek do vsi jednou, od cizího hráče zahozen), `application/__tests__/restart-game.test.ts`
-  (Začít znovu obránce: mapa vůdci se značkou, obratem a upozorněním, dva nájezdy – starší podle
-  začátku, pád po převodu a pád před převodem – nic se nezdvojí, vůdce bez živého rodu, bez
-  nájezdu / skupiny už jdou domů / vlastní výprava = archiv, mapa bez živé vsi; výjezd hráče
-  skončí), domain/war/**tests**/campaign-restart.test.ts (starý záměr tažení).
+  s `houseId`, které není živým rodem hráče. `deliverOutbox(deps, outbox, leader)` upozornění
+  vůdci ze starého vojska zahodí. Scéna (`warSceneOnMap`, pohled `attack` ve `warScene`) jde přes
+  kontrolu `mayHandleCampaign(deps, state, playerId)` (HandleCampaignDeps): vůdce – rod tažení je
+  živý rod hráče; vazal – aspoň jeden jeho muž žije ve vsi, kterou hráč drží. Pohled obránce
+  (`defend`) kontrolu nemá – cizí vojsko vidí dál.
+- **Testy** – `domain/war/__tests__/journey-raid.test.ts` (záměr `all-home`: obě skupiny domů
+  i s NPC velitelem, nájezd ústupem, kořist a zajatci se skupinou, výprava doma skončí, od cizího
+  hráče zahozen, druhý záměr a pozdější rozkaz starého hráče neplatí, skupina na cestě domů beze
+  změny), `application/__tests__/restart-game.test.ts` (rod pod NPC: vsi se správcem, dohody,
+  válka a jednání trvají, výprava s `all-home`, nový rod hráče; ves pod nájezdem se nevzdá; pád
+  po správci / před předáním / po předání – nic se nezdvojí; `discard` a konec hry – archiv;
+  souběžné restarty – jeden rod pod NPC), `core/__tests__/migrations.test.ts` (`surrender-dropped`).
 
 ## Hráč ve vsi a mimo ni (14. 11. 2026)
 
@@ -2905,8 +2879,8 @@ hráč 700 taktů, nepřítomný v taktu dotazu + 2, odchod, volba hráče, pam�
 - **Scéna:** vojvoda doma vidí celé vojsko (`warSceneFor` – `seesAll`) jen, když ho tažení dnes
   neodvedlo (`alarmTaken` – posel, uprchlíci, zajetí; `WarSceneDeps.world`).
 - **Dezerce:** raněný, který leží na bojišti (`down`), neuteče – los ho mine (`desert`).
-- **Vzdaný vojvoda v boji** je `BattleState.lordYielded` (dřív `yielded` – plete se s
-  CampaignState.yielded, ves vzdaná Začít znovu); návrat `'yielded'` beze změny.
+- **Vzdaný vojvoda v boji** je `BattleState.lordYielded` (dřív `yielded` – pletl se s
+  CampaignState.yielded zrušeného tažení); návrat `'yielded'` beze změny.
 
 **Živé vedení bez rozkazu – dezerce z hladu (Úloha 10).** Spec: war.md – Zásoby tažení, bod Živé
 vedení bez rozkazu (Martin 14. 11. 2026). Živě vedené tažení se samo neobrátí ani nenapadne (to dělá
