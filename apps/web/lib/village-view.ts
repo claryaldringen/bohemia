@@ -631,6 +631,8 @@ export interface VillageViewContext {
   rights?: VillageRightsView;
   /** Čekající odchod mladšího syna po pohřbu (`House.pendingDeparture`) – ukáže se v jeho vsi. */
   pendingDeparture?: PendingDeparture | null;
+  /** Varovaná ves čeká na rozhodnutí hráče (`alarmAwaitsPlayer`). */
+  alarmPending?: boolean;
   /** Vojvoda vsi se smí nechat pokřtít (`VillageAccess.baptizable` – christianity.md). */
   baptizable?: boolean;
   /**
@@ -837,6 +839,7 @@ export function buildVillageView(
       context.pendingDeparture && context.pendingDeparture.villageId === record.id
         ? pendingDepartureView(state, context.pendingDeparture, day, leave)
         : null,
+    ...(context.alarmPending ? { alarmPending: true as const } : {}),
     rights: context.rights ?? { allowed: [...ALL_RIGHTS], reason: null },
     gameOver,
     ...(gameOver && context.lineEnded ? { lineEnded: context.lineEnded } : {}),

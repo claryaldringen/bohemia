@@ -1946,6 +1946,13 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   Volby počítá táž doména jako pravidlo správce: `alarmChoices(s, v, tick, ctx, messengerId?)`
   (`alarm-steward.ts` – stav bez toho, co tažení dnes odvedlo, kandidáti hradišť, mřížka, spatření,
   běžící posel a odešlá skupina → `refugeOptions`; `decideVillage` ho volá bit po bitu stejně).
+  **Ves čeká na rozhodnutí** (absence.md – Upozornění jen to, na co je potřeba reagovat; plán
+  2026-12-12-actionable-notices – Úloha 6): `alarmAwaitsPlayer(deps, { playerId, villageId })` –
+  nejnovější varování vsi hráče (jako pohled), poplach neskončil a `AlarmVillage.decided` chybí (za
+  ves nerozhodl hráč ani správce); bez výpočtu voleb, jen uložený bod výpravy. Pohled vsi
+  (`lib/village.ts` – `viewOf`, správce cizí vsi ne) nese `alarmPending`, záložka Upozornění z něj
+  ukáže stav. Rozhodnutí zapíše až bod výpravy – dokud ves čeká, signál `alarm` téže vsi dočte
+  pohled vsi (`use-village-sync`), pak už ne.
   `villageAlarmView(deps, { playerId, villageId, today })` – vidí, kdo ves vidí (`villageAccess`;
   odchylka od plánu, ten chtěl právo `war` – rozhraní Ú13 zašedne ikony důvodem práva), cizí null;
   tažení z `activeAlarming` s nejnovějším varováním vsi, za kterou rozhoduje držitel

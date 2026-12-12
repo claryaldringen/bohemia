@@ -40,6 +40,7 @@ import {
   type MarketVillage,
   type TradePeople,
   huntRunningIn,
+  alarmAwaitsPlayer,
   type DeclareHuntResult,
   forceBadYear,
   forceDisaster,
@@ -313,9 +314,14 @@ async function viewOf(
     : [];
   // lov vsi už běží ve výpravě vsi, nebo čeká jeho záměr (tlačítko lovu zašedne s „Lov už běží“)
   const huntOn = await huntRunningIn(gameDeps(), ctx.playerId, current.id);
+  // varovaná ves čeká na rozhodnutí hráče – stav v záložce Upozornění (správce cizí vsi ne)
+  const alarmPending =
+    !stewarding &&
+    (await alarmAwaitsPlayer(gameDeps(), { playerId: ctx.playerId, villageId: current.id }));
   // správce vidí jen zobrazenou ves: konec rodu, mapy a ostatní vsi držitele mu nepatří
   const view = buildVillageView(await shownToActor(ctx, current), ctx.landscape, ctx.day, {
     huntRunning: huntOn,
+    alarmPending,
     gameOver: stewarding ? false : status.gameOver,
     lineEnded: !stewarding && status.gameOver ? lineEndView(status.villages) : null,
     villages: await switcherItems(ctx, status, access?.senior?.villageId),

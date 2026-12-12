@@ -1548,6 +1548,23 @@ describe('villageActionNotices – stavy vsi k reakci v záložce Upozornění (
     expect(villageActionNotices(away)).toEqual([]);
   });
 
+  it('varovaná ves čeká na rozhodnutí – klik otevře dvorec (Úloha 6)', () => {
+    expect(villageActionNotices(view({ alarmPending: true }))).toEqual([
+      {
+        key: 'alarm',
+        kind: 'alarm',
+        tone: 'warn',
+        text: 'Cizí vojsko – ves čeká na rozhodnutí',
+        open: 'alarm',
+      },
+    ]);
+    // pořadí: odchod, poplach, problémy vsi
+    const both = villageActionNotices(
+      view({ alarmPending: true, pendingDeparture: departure, hunger: 'hungry' }),
+    );
+    expect(both.map((n) => n.kind)).toEqual(['departure', 'alarm', 'hungry']);
+  });
+
   it('trvalé problémy vsi a rodina čeká na dům ano, zprávy ne', () => {
     const notices = villageActionNotices(
       view({ hunger: 'hungry', constructionsStalled: true, fullHousehold: true }),

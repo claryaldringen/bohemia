@@ -390,6 +390,20 @@ async function domainOf(deps: AlarmViewDeps, found: FoundAlarm): Promise<DomainT
  * dnech, koho lze poslat, posel a skupina; hradiště hráče i vsi domény. Ves s lidmi na útěku – i po
  * skončeném tažení – Vrátit se.
  */
+/**
+ * Čeká varovaná ves hráče na rozhodnutí (absence.md – Upozornění jen to, na co je potřeba reagovat;
+ * plán 2026-12-12-actionable-notices – Úloha 6)? Ves o vojsku ví (nejnovější varování), poplach
+ * neskončil a za ves ještě nikdo nerozhodl – ani hráč, ani správce (`AlarmVillage.decided`). Bez
+ * výpočtu voleb – stačí uložený stav výpravy, takže se smí ptát s každým pohledem na ves.
+ */
+export async function alarmAwaitsPlayer(
+  deps: Pick<AlarmViewDeps, 'journeys'>,
+  input: { playerId: string; villageId: string },
+): Promise<boolean> {
+  const found = await latestAlarm(deps, input.villageId, input.playerId);
+  return found !== null && found.av.decided === undefined;
+}
+
 export async function villageAlarmView(
   deps: AlarmViewDeps,
   input: { playerId: string; villageId: string; today: number },

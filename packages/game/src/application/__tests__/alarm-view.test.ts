@@ -6,7 +6,12 @@ import type { GridCell } from '../../domain/village/people/world-grid';
 import { msOfTick, tickOfMs } from '../../domain/war';
 import { land, palisade } from '../../domain/war/__tests__/battle-fixtures';
 import { raidHost, SUMMER, world } from '../../domain/war/__tests__/war-fixtures';
-import { commandAlarm, villageAlarmView, type CommandAlarmDeps } from '../alarm-view';
+import {
+  alarmAwaitsPlayer,
+  commandAlarm,
+  villageAlarmView,
+  type CommandAlarmDeps,
+} from '../alarm-view';
 import { newJourney } from '../../domain/war/journey';
 import { InMemoryJourneys } from './in-memory-journeys';
 import { InMemoryHouses } from './in-memory-houses';
@@ -127,7 +132,9 @@ const view = (w: World, playerId = 'p2', villageId = w.a) =>
 
 describe('varování ve výpravě útočníka (plán 2026-12-06-groups – Úloha B5)', () => {
   /** Totéž varování vsi A jako u tažení, jen ve výpravě `j1` hráče p1 (skupina na mapě A). */
-  async function withJourney(): Promise<{ w: World; journeys: InMemoryJourneys; now: number }> {
+  async function withJourney(
+    decided?: 'player' | 'steward',
+  ): Promise<{ w: World; journeys: InMemoryJourneys; now: number }> {
     const w = await setup();
     const s = raidHost({ target: { villageId: w.a, cell: { ...A }, pos: { x: 700, z: 0 } } });
     const j = newJourney(
@@ -155,6 +162,7 @@ describe('varování ve výpravě útočníka (plán 2026-12-06-groups – Úloh
           warnTick: j.tick,
           by: 'villager',
           hosts: [w.c],
+          ...(decided ? { decided } : {}),
         },
       ],
       messengers: [],
@@ -173,6 +181,19 @@ describe('varování ve výpravě útočníka (plán 2026-12-06-groups – Úloh
     expect(v).toMatchObject({ campaignId: 'j1', warned: true });
     expect(v?.options.forest.blocked).toBeNull();
     expect(v?.yieldLord).toBeNull();
+  });
+
+  it('ves čeká na rozhodnutí, dokud za ni nikdo nerozhodl (záložka Upozornění)', async () => {
+    const { w } = await withJourney();
+    const input = { playerId: 'p2', villageId: w.a };
+    expect(await alarmAwaitsPlayer(w.deps, input)).toBe(true);
+    // cizí hráč ani ves bez varování nečekají
+    expect(await alarmAwaitsPlayer(w.deps, { ...input, playerId: 'p1' })).toBe(false);
+    expect(await alarmAwaitsPlayer(w.deps, { ...input, villageId: w.c })).toBe(false);
+    for (const decided of ['player', 'steward'] as const) {
+      const done = await withJourney(decided);
+      expect(await alarmAwaitsPlayer(done.w.deps, { ...input, villageId: done.w.a })).toBe(false);
+    }
   });
 
   it('příkaz obránce jde jako záměr do výpravy útočníka (takt teď + 2)', async () => {

@@ -141,8 +141,10 @@ Dnes se hráči ukáže uložené upozornění `army-warned` (zůstává v zálo
 - Modify: `apps/web/lib/village-view-types.ts` + skladba pohledu (`alarmPending: boolean` – ves je varovaná, `decided` chybí a rozhoduje hráč – `deciderOf` → `player` / `ask`), `apps/web/lib/action-notices.ts` (stav `alarm`, klik otevře dvorec – `openAlarmRef`)
 - Test: skladba pohledu, `action-notices.test.ts`
 
-- [ ] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
-- [ ] **Step 5:** docs (`docs/code/war.md` – Varování, `docs/code/web-ui.md`), commit `feat(web): poplach čeká na hráče v záložce Upozornění`.
+- [x] **Step 1: Testy** → **Step 2:** FAIL → **Step 3:** implementace → **Step 4:** PASS.
+- [x] **Step 5:** docs (`docs/code/war.md` – Varování, `docs/code/web-ui.md`), commit `feat(web): poplach čeká na hráče v záložce Upozornění`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Stav počítá jádro – nový use-case `alarmAwaitsPlayer(deps, { playerId, villageId })` v `application/alarm-view.ts` (nejnovější varování vsi hráče jako pohled, poplach neskončil, `AlarmVillage.decided` chybí), ne skladba pohledu na webu. Místo `deciderOf` stačí „nikdo nerozhodl“: správce, který rozhoduje, zapíše `decided` v témž taktu, kdy ves varování dostala; když na hráče čeká (`waitedForPlayer`), hráč pořád smí rozhodnout. Pohled nese `alarmPending?: true` (volitelné – fixtury pohledu se nemění); správce cizí vsi ho nedostane. Text stavu „Cizí vojsko – ves čeká na rozhodnutí“ (návrh Clauda), klik otevře dvorec (`openAlarmRef`). Rozhodnutí zapíše až bod výpravy, proto `use-village-sync` dočte pohled na signál `alarm` téže vsi – jen dokud ves čeká. FAIL kroku 2 pozorován u testu jádra.
 
 ### Úloha 7: e2e a dokončení
 

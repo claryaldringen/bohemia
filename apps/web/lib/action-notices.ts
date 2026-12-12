@@ -36,20 +36,20 @@ export const ACTION_VILLAGE_NOTICES: ReadonlySet<NoticeKind> = new Set<NoticeKin
 export interface ActionNotice {
   /** Klíč řádku (React) – druh stavu. */
   key: string;
-  kind: 'line-name' | 'departure' | NoticeKind;
+  kind: 'line-name' | 'departure' | 'alarm' | NoticeKind;
   tone: 'info' | 'warn';
   text: string;
   /** Kolik mužů rodu čeká na jméno (jen `line-name` s víc než jedním). */
   count?: number;
-  /** Co klik otevře: panel jména, panel odchodu; null – nic (problém vsi). */
-  open: 'line-name' | 'departure' | null;
+  /** Co klik otevře: panel jména, panel odchodu, dvorec s varováním; null – nic (problém vsi). */
+  open: 'line-name' | 'departure' | 'alarm' | null;
   /** Muž rodu pro panel jména (`line-name`). */
   personId?: number;
 }
 
 /**
  * Stavy vsi `view`, které čekají na hráče: muž rodu bez jména, mladší syn volí, kam odejde,
- * a trvalé problémy vsi (`ACTION_VILLAGE_NOTICES`). Bez vsi, u vymřelé vsi a po konci hry nic.
+ * varovaná ves čeká na rozhodnutí a trvalé problémy vsi (`ACTION_VILLAGE_NOTICES`). Bez vsi, u vymřelé vsi a po konci hry nic.
  */
 export function villageActionNotices(view: VillageView | null, gameOver = false): ActionNotice[] {
   if (!view || view.extinct || gameOver) return [];
@@ -76,6 +76,16 @@ export function villageActionNotices(view: VillageView | null, gameOver = false)
       tone: 'warn',
       text: `Mladší syn volí, kam odejde – zbývá ${days} ${plural(days, 'den', 'dny', 'dní')}`,
       open: 'departure',
+    });
+  }
+  // varovaná ves čeká, co hráč rozhodne (Úloha 6) – klik otevře dvorec s varováním
+  if (view.alarmPending) {
+    out.push({
+      key: 'alarm',
+      kind: 'alarm',
+      tone: 'warn',
+      text: 'Cizí vojsko – ves čeká na rozhodnutí',
+      open: 'alarm',
     });
   }
   for (const notice of villageNotices(view)) {

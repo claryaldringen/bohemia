@@ -238,6 +238,13 @@ export function useVillageSync({
     refreshWhen(() => villageEventIsNews(viewRef.current, event));
   });
   useServerEvent('notices', refreshNow);
+  // varovaná ves čeká na rozhodnutí (Úloha 6): rozhodnutí hráče či správce zapíše až bod výpravy
+  // – dokud ves čeká, signál `alarm` téže vsi dočte pohled (pak už ne)
+  useServerEvent('alarm', (event) => {
+    refreshWhen(
+      () => viewRef.current?.alarmPending === true && viewRef.current.id === event.villageId,
+    );
+  });
   useServerResync(refreshNow);
 
   // Hlídač dne (Rozhodnutí 8): nový den oznámí uložení vsi workerem. Když pohled nového dne

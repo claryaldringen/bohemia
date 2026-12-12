@@ -591,12 +591,14 @@ export function VillageGame({
             noticeHistory={noticeHistory}
             noticesUnread={noticesUnread}
             actionNotices={actionNotices}
-            // stav k reakci: kniha se zavře (panel odchodu je ve vsi vidět), jméno otevře panel jména
+            // stav k reakci: kniha se zavře (panel odchodu je ve vsi vidět), jméno otevře panel jména,
+            // poplach dvorec s varováním
             onActionNotice={(action) => {
               book.close();
               if (action.open === 'line-name' && action.personId !== undefined) {
                 naming.openLineName(action.personId);
               }
+              if (action.open === 'alarm' && view) openAlarmRef.current(view.id);
             }}
             world={worldPanel}
             book={book}

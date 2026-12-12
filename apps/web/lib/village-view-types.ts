@@ -772,6 +772,11 @@ export interface VillageView {
   /** Hráč v kůži mladšího syna po pohřbu volí směr odchodu (seniorate.md, bod 4); jinak null. */
   pendingDeparture: PendingDepartureView | null;
   /**
+   * Varovaná ves čeká, co hráč rozhodne (war.md – Varování, poslové a útěk do hradiště): ví
+   * o vojsku a za ves ještě nikdo nerozhodl (`alarmAwaitsPlayer`); chybí – nečeká.
+   */
+  alarmPending?: true;
+  /**
    * Konec hry – hráči vymřely všechny vsi (ne jen tahle). Rozhraní ukáže obrazovku porážky
    * s tlačítkem Začít znovu.
    */

@@ -2536,7 +2536,9 @@ se neukládají a panel je nemá.
   2026-12-12-actionable-notices – Úloha 2): nad uloženými upozorněními sekce `notices-now`
   (řádky `notice-action` s `data-kind`) se stavy, které čekají na hráče, dokud trvají – muž rodu
   čeká na jméno (`lineNameNotice`, počet v závorce), mladší syn volí, kam odejde
-  (`pendingDeparture` bez výjezdu, zbývající dny) a trvalé problémy vsi z `villageNotices`
+  (`pendingDeparture` bez výjezdu, zbývající dny), varovaná ves čeká na rozhodnutí
+  (`VillageView.alarmPending` – „Cizí vojsko – ves čeká na rozhodnutí“, Úloha 6; klik otevře dvorec
+  s varováním přes `openAlarmRef`) a trvalé problémy vsi z `villageNotices`
   (`ACTION_VILLAGE_NOTICES`: šetření jídlem a na osivo, hlad, umírání hlady, stavby stojí, dílny bez
   uhlí, rudy, hlíny či dřeva, tesař bez klád, humno, plný hřbitov, ohrady a rodina čeká na dům).
   Klik (`notice-action-open`, jen u stavu s panelem) zavře knihu – jméno navíc otevře panel jména
