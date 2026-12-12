@@ -12,7 +12,7 @@ export const BRIDGE_NAMES = { wood: 'Dřevěný most', stone: 'Kamenný most' } 
 
 /**
  * Most (bridges.md): staveniště s průběhem stavby; hotový ukáže délku, stav dřeva dřevěného mostu
- * a průběh opravy – jen ikony a čísla, slova v popiscích (Zbourat je mezi tlačítky panelu).
+ * a průběh opravy – jen ikony a čísla, slova v popiscích (Zapálit je mezi tlačítky panelu).
  */
 export function BridgeBody({
   details,

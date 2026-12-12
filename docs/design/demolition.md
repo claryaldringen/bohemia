@@ -83,19 +83,28 @@ na návrh „Rozebrat jen tam, kde se něco vrátí“: „**Ano**“. Zbourat v
   Clauda; jinak by se opuštěná stavba opravovala sama).
 - Kronika vsi: „Stavba opuštěna.“, „Stavba zbourána – N klád na hromadu.“
 
-## Co jde opustit a zbourat
+## Co jde opustit, rozebrat a zapálit
 
-| Stavba                                   | Opustit | Zbourat    | Poznámka                                       |
-| ---------------------------------------- | ------- | ---------- | ---------------------------------------------- |
-| Obydlí (zemnice, polozemnice) s pozemkem | ano     | ano        | jen s místem pro obyvatele – níž               |
-| Dvorec                                   | ne      | ne         | sídlo vojvody (návrh Clauda)                   |
-| Dílny (hrnčíř, kovář, tesař, uhlíř)      | ano     | ano        | řemeslo stojí, dokud nemá dílnu                |
-| Ohrada                                   | ano     | ano        | stádo zůstane ve vsi jako bez ohrady           |
-| Humno, obilná jáma                       | ano     | ano        | obilí z jámy se přesune do ostatních zásob vsi |
-| Sad                                      | ano     | ano        | zbourat = vykácet, klády žádné (Martin: „C“)   |
-| Modla, svatyně                           | ano     | ano        | štěstí vsi, jako by nestály                    |
-| Hřbitov                                  | ne      | po křtu    | níž – Hřbitov                                  |
-| Opevnění                                 | –       | po úsecích | níž – Opevnění                                 |
+Stav po implementaci ([plán](../superpowers/plans/2026-12-12-dismantle-burn.md), 12. 12. 2026):
+**Rozebrat** vrací materiál, **Zapálit** nikdy – hořlavá stavba shoří, nehořlavou vesničané zničí
+nejrychlejším způsobem.
+
+| Stavba                                   | Opustit | Rozebrat | Zapálit       | Poznámka                                                                      |
+| ---------------------------------------- | ------- | -------- | ------------- | ----------------------------------------------------------------------------- |
+| Obydlí (zemnice, polozemnice) s pozemkem | ne      | ano      | shoří         | Rozebrat jen s místem pro obyvatele (níž); zapálené hoří následující den      |
+| Dvorec                                   | ne      | ne       | ne            | sídlo vojvody (návrh Clauda)                                                  |
+| Dílny (hrnčíř, kovář, tesař, uhlíř)      | ne      | ano      | shoří         | dílna je dům řemeslníka (návrh Clauda); řemeslo stojí, dokud nemá dílnu       |
+| Ohrada                                   | ano     | ano      | shoří         | shoří hned, oheň může přeskočit na domy; stádo zůstane ve vsi jako bez ohrady |
+| Humno, obilná jáma                       | ano     | ne       | rozkopat      | práce jako Rozebrat; obilí z jámy se přesune do ostatních zásob vsi           |
+| Molo                                     | ano     | ne       | rozbít        | práce jako Rozebrat                                                           |
+| Sad, vinice                              | ano     | ne       | vykácet       | klády žádné (Martin: „C“); ne během výsadby                                   |
+| Modla, svatyně                           | ano     | ano      | podetnout     | 2 člověkohodiny jako útok; zbytek jako po pádu, štěstí vsi přestane           |
+| Dřevěný most                             | ne      | ne       | přeseknout    | 50 člověkohodin jako útok (dřív Strhnout)                                     |
+| Kamenný most                             | ne      | ne       | ne            | zničit nejde ([skupiny](groups.md), řádek 57)                                 |
+| Kostel                                   | ne      | ne       | střecha shoří | jako zapálení nepřítelem                                                      |
+| Hřbitov                                  | ne      | ne       | po křtu       | zaorat – níž, Hřbitov                                                         |
+| Opevnění – úsek mezi branami             | –       | ano      | prolomit      | val bez nástavby: Rozebrat = srovnat, Zapálit ne – níž, Opevnění              |
+| Opevnění – brána                         | ano     | ano      | prolomit      | brána v holém valu prolomit nejde                                             |
 
 ## Obydlí
 
@@ -129,8 +138,8 @@ na návrh „Rozebrat jen tam, kde se něco vrátí“: „**Ano**“. Zbourat v
 - **Úsek pro hráče = část obvodu mezi dvěma sousedními branami** (Martin – „podobně jako cesta“).
   Obvod s jedinou branou má jeden úsek. Dnešní díly po ≈ 15 m zůstávají uvnitř jednotkou stavby,
   stáří a průlomu ([opevnění](fortifications.md) – Obvod; návrh Clauda).
-- Kliknutím na obvod hráč vybere úsek mezi branami (zvýrazní se) – tlačítka **Vylepšit**
-  a **Zbořit**.
+- Kliknutím na obvod hráč vybere úsek mezi branami (zvýrazní se) – tlačítka **Vylepšit**,
+  **Rozebrat** (dřív Zbořit) a **Zapálit**.
 - **Vylepšit** podle dnešních druhů a cen za délku úseku: plot → palisáda, val → val s plotem nebo
   val s palisádou, val s plotem → val s palisádou ([opevnění](fortifications.md) – Druhy). Od 8. 11. 2026 stupně plot → palisáda → palisáda s ochozem → roštová → komorová hradba a doplnění
   valu s příkopem i ke stojící hradbě (Martin) – [opevnění – Druhy a postup
@@ -154,10 +163,19 @@ na návrh „Rozebrat jen tam, kde se něco vrátí“: „**Ano**“. Zbourat v
 - Zbořený díl obyvatelé nepřestaví ani neudržují a jeho pás jiným stavbám uvolní; vylepšení celého
   opevnění ho vynechá. Obvod bez brány zbořený celý zmizí. Zrušené zboření: zbořené díly zůstanou
   a jejich klády přijdou na hromadu (návrh Clauda).
+- **Zapálit** úsek či bránu (Martin 12. 12. 2026 – Rozebrat a Zapálit výš; Úloha 5 plánu, návrh
+  Clauda): vesničané díly prolomí nejrychlejším postupem útočníka ([opevnění](fortifications.md) –
+  Přechod hradby: sekat, vypálit, odkopat, podkopat) se 4 muži na místo – práce = hodiny postupu ×
+  4 muži, na člověkodny po 10 h; palisáda vypálit ≈ 4,8 čd na díl, plot přesekat 0,2 čd, brána
+  palisády přesekat 1,2 čd. Klády žádné. Výsledek je **průlom jako z boje** (ohořelý, je-li
+  nejrychlejší oheň; vypálená brána i s věží) – obyvatelé ho přestaví jako každý průlom. Úsek bez
+  dílu s branou (brána je vlastní cíl, jako u útoku skupiny). **Val se prolomit nedá** – úsek jen
+  z valu a bránu v holém valu Zapálit nemají; val dál srovná jen Rozebrat (návrh Clauda – jinak
+  by val nešel odstranit vůbec).
 
 ## Správce
 
-- Opustit, Zbourat, Vrátit a úseky opevnění patří k právu **stavět** – smí je hráč i hráč jako
+- Opustit, Rozebrat, Zapálit, Vrátit a úseky opevnění patří k právu **stavět** – smí je hráč i hráč jako
   správce cizí vsi ([vazalství](vassalage.md)).
 - **NPC správce** (steward.md – Přestavba): kde dnes dožilé obydlí **přestěhuje** na lepší místo
   plánu, postaví tam nový dům a po jeho dostavění starý **zbourá**. Jiné stavby ani opevnění sám
@@ -165,22 +183,27 @@ na návrh „Rozebrat jen tam, kde se něco vrátí“: „**Ano**“. Zbourat v
 
 ## Rozhraní (jako v 0 A.D.)
 
-- U vybrané stavby ikony **Opustit**, **Zbourat** (cena práce a klády zpět v popisku), u opuštěné
-  **Vrátit**. Důvod, proč nejde, u kurzoru.
+- U vybrané stavby ikony **Opustit**, **Rozebrat** (cena práce a klády zpět v popisku – jen kde se
+  materiál vrací), **Zapálit** (plameny u kůlů jako postup Vypálit; popisek „Zapálit – shoří, oheň
+  může přeskočit na domy“, „Zapálit – zničit za N čd, nic se nevrátí“, u opevnění „Zapálit –
+  prolomit úsek / bránu, nic se nevrátí“ s prací), u opuštěné **Vrátit**. Důvod, proč nejde,
+  u kurzoru (např. „Val se prolomit nedá.“, „Rozebrat nejde – nic by se nevrátilo.“).
 - Bouraná stavba má ve scéně lešení rozebírání jako rozestavěná stavba pozpátku; opuštěná chátrá
   podle dnešních stupňů rozpadu.
 - Bouraná stavba má v panelu průběh bourání a jen tlačítko **Zrušit** (bourání); u obydlí, ve kterém
   dočasně bydlí lidé z opuštěného domu, ikona s jejich počtem (návrh Clauda).
-- Dvorec (i zemnice zakladatelů, dokud je dvorcem) tlačítka Opustit a Zbourat nemá vůbec – nejde to
-  nikdy, zašedlé ikony by jen zabíraly místo (návrh Clauda).
+- Dvorec (i zemnice zakladatelů, dokud je dvorcem) a kamenný most tlačítka Opustit, Rozebrat
+  a Zapálit nemají vůbec – nejde to nikdy, zašedlé ikony by jen zabíraly místo (návrh Clauda).
 
 ## Čísla (návrh Clauda – do `rules-buildings.ts`, `DEMOLITION`)
 
-| Co            | Hodnota                                              |
-| ------------- | ---------------------------------------------------- |
-| Práce bourání | 0,25 × práce stavby                                  |
-| Klády zpět    | 0,5 × klády stavby × stav stavby (0–1), dolů na celé |
-| Zbořit val    | 0,25 × práce valu, klády žádné                       |
+| Co                        | Hodnota                                                                  |
+| ------------------------- | ------------------------------------------------------------------------ |
+| Práce Rozebrat            | 0,25 × práce stavby                                                      |
+| Klády zpět                | 0,5 × klády stavby × stav stavby (0–1), dolů na celé                     |
+| Srovnat val (Rozebrat)    | 0,25 × práce valu, klády žádné                                           |
+| Zapálit nehořlavou stavbu | práce útoku v člověkohodinách / 10 h na člověkoden (`hoursPerManDay`)    |
+| Zapálit úsek a bránu      | hodiny nejrychlejšího postupu útočníka se 4 muži × 4 / 10 h, klády žádné |
 
 ## Rozhodnutí
 

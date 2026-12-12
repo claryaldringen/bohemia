@@ -116,6 +116,6 @@ Bridges.md – Dál návrh Clauda (dřevěný chátrá a opravuje se jako ostatn
 
 bridges.md – Rozhraní; plán Mosty, mýto a karavany – Úloha 16 (čísla scény a 1,5 m nad hladinou – návrh Clauda). Podrobnosti – `scene-village.md` (Most ve scéně) a `web-ui.md` (Most v nabídce staveb).
 
-- **Pohled:** `VillageView.bridges` (`VillageBridge` – druh `bridgeKind`, délka, průběh stavby, stav dřeva, oprava, `use` jen s Zbourat; `bridgesOf` ve `village-view-buildings.ts`) a `stoneBridgeBlocked`. `SceneVillage.bridges` (`SceneBridge`) nese `ends` – kontrola umístění v prohlížeči i cesty v prohlížeči mosty vidí.
+- **Pohled:** `VillageView.bridges` (`VillageBridge` – druh `bridgeKind`, délka, průběh stavby, stav dřeva, oprava, `use` jen se Zapálit; `bridgesOf` ve `village-view-buildings.ts`) a `stoneBridgeBlocked`. `SceneVillage.bridges` (`SceneBridge`) nese `ends` – kontrola umístění v prohlížeči i cesty v prohlížeči mosty vidí.
 - **Scéna:** `scene/bridge-layout.ts` + `bridge-renderer.ts` (dřevěný – piloty, nosníky, prkna, zábradlí; kamenný – pilíře, klenby, parapet; zbytky po zániku), umisťování `scene/bridge-placer.ts`.
 - **Testy:** `lib/scene/__tests__/bridge-layout.test.ts`, `lib/__tests__/bridges-view.test.ts`.

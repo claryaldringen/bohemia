@@ -206,17 +206,21 @@ jako `breachFortification`), brána obdobně (`gate-breach`), `application/forti
 `apps/web/lib/village-input.ts`; testy `state/__tests__/fortification-demolition*.test.ts`,
 `FortSection.behavior.test.tsx`, e2e `fortification.spec.ts`.
 
-- [ ] **Step 1:** Zjistit, zda `breachFortification` (domain/war) jde volat z vsi bez závislosti
+- [x] **Step 1:** Zjistit, zda `breachFortification` (domain/war) jde volat z vsi bez závislosti
       vsi na válce (případně přesunout jádro průlomu do `fortification/`).
-- [ ] **Step 2:** Testy – úsek se Zapálit prolomí (mezera jako průlom, opravitelná jako průlom),
+- [x] **Step 2:** Testy – úsek se Zapálit prolomí (mezera jako průlom, opravitelná jako průlom),
       klády 0, cena podle nejrychlejšího postupu; brána prolomená; val sám zapálit nejde
       („Val se prolomit nedá.“ jako u útoku).
-- [ ] **Step 3–4:** FAIL → implementace → PASS.
-- [ ] **Step 5:** e2e `fortification.spec.ts` (Zbořit → Rozebrat), docs
+- [x] **Step 3–4:** FAIL → implementace → PASS.
+- [x] **Step 5:** e2e `fortification.spec.ts` (Zbořit → Rozebrat), docs
       (`village-fortifications.md`, `web-ui.md`), commit `feat: Rozebrat a Zapálit u opevnění`.
+      Hotovo 12. 12. 2026: jádro průlomu přesunuto do `village/fortification/breach.ts` (ves
+      z války importuje už dnes – `core/inbox.ts`, `refugees.ts` –, jádro ale patří k opevnění); Zapálit = `fortBreach`
+      na stavbě `demolish`; srovnat val zůstává pod Rozebrat (návrh Clauda – jinak by val nešel
+      odstranit vůbec, Zapálit ho neprolomí).
 
 ### Úloha 6: Závěr
 
-- [ ] `demolition.md` – tabulka „Co jde opustit a zbourat“ podle nového stavu, Rozhraní (Rozebrat,
+- [x] `demolition.md` – tabulka „Co jde opustit a zbourat“ podle nového stavu, Rozhraní (Rozebrat,
       Zapálit), odkaz na plán; `docs/code` projít grepem na „Zbourat“ v textech pro hráče.
-- [ ] Commit `docs: Rozebrat a Zapálit – stav po implementaci`.
+- [x] Commit `docs: Rozebrat a Zapálit – stav po implementaci`.

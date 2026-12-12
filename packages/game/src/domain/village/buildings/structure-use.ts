@@ -51,7 +51,7 @@ export interface UsableRef {
 export const STRUCTURE_MISSING = 'Taková stavba ve vsi není.';
 export const STRUCTURE_UNFINISHED = 'Rozestavěnou stavbu jde jen zrušit.';
 export const MANOR_STAYS = 'Dvorec je sídlo vojvody – opustit ani zbourat nejde.';
-export const DWELLING_NOT_ABANDONED = 'Obydlí se neopouští – zbourat ho jde.';
+export const DWELLING_NOT_ABANDONED = 'Obydlí se neopouští – rozebrat či zapálit ho jde.';
 export const STRUCTURE_BUSY = 'Na stavbě se staví – nejdřív stavbu dokonči nebo zruš.';
 export const ALREADY_DISUSED = 'Stavba už je opuštěná.';
 export const DEMOLISHING = 'Stavba se bourá – nejdřív bourání zruš.';
@@ -255,7 +255,7 @@ export function releaseAnimals(next: VillageState, pen: Pen): void {
 
 /**
  * Opustí stavbu; vstupní stav nemění. Obydlí se neopouští (Martin 12. 12. 2026 – „U domů zrušíme
- * tlačítko opustit – teď už je zbytečné.“) – zbourat ho jde dál (`startDemolition`).
+ * tlačítko opustit – teď už je zbytečné.“) – rozebrat ho jde dál (`startDemolition`).
  */
 export function abandonStructure(state: VillageState, day: number, ref: UsableRef): BuildResult {
   if (ref.structure === 'dwelling') {

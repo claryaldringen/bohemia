@@ -2115,10 +2115,10 @@ Zapálit úsek a bránu. Kronika opevnění „Vojvoda … přikázal rozebrat /
   nikdy, zašedlé ikony by jen zabíraly místo). Dvorcem je i zemnice zakladatelů –
   `isManorTarget` v doméně čte `villageManorId`, ne jen typ `dvorec`.
 - **Tlačítka** `StructureUseButtons` vpravo nahoře v `SelectionPanel` (vedle značky správce): v
-  provozu Opustit + Zbourat, opuštěná Vrátit + Zbourat, bouraná jen Zrušit
+  provozu Opustit + Rozebrat + Zapálit, opuštěná Vrátit + Rozebrat + Zapálit, bouraná jen Zrušit
   (`CancelConstructionButton` s `demolishing.constructionId`). Ikony `abandon-structure.png`,
-  `demolish.png`, `restore.png` (render `tools/blender/icons.py`). Popisky „Opustit – stavba se přestane používat a začne
-  chátrat“, „Zbourat – 7,5 čd, 2 klády zpět na hromadu“ (bez klád „bez klád“), „Vrátit – stavba se
+  `demolish.png`, `assault-fire.png`, `restore.png` (render `tools/blender/icons.py`). Popisky „Opustit – stavba se přestane používat a začne
+  chátrat“, „Rozebrat – 7,5 čd, 2 klády zpět na hromadu“ (bez klád „bez klád“), „Vrátit – stavba se
   zase bude používat“. `block` a chybějící právo `build` zašední s důvodem u kurzoru; během akce
   stojí všechna tlačítka (`busy`). `data-testid`: `structure-abandon`, `structure-demolish`,
   `structure-restore`. `villageCommands` posílá `onStructureUse` přes `runBuildAction`.
@@ -2455,9 +2455,10 @@ nová pravidla (návrh Clauda).
     první výsadby sadu; voda, les, pastva, louka, dub, háj a kraj mapy od založení vsi; křižovatka
     a jiná cesta nic neurčí); konec, jehož stáří stav nezná (pole, milíř, rudiště, hliniště), roky
     nedá (návrh Clauda).
-  - **Zbořené opevnění** (`fortification-demolished` s `lord`, `lengthM`, `gates`, `around` –
-    z `Construction.fortNote` v den rozkazu): „Vojvoda Lutobor přikázal zbořit 26 loktů opevnění od
-    severní brány k věži.“ – pražský loket 0,5927 m, brána s dostavěnou věží je věž, světová strana
+  - **Rozebrané opevnění** (`fortification-demolished` s `lord`, `lengthM`, `gates`, `around` –
+    z `Construction.fortNote` v den rozkazu): „Vojvoda Lutobor přikázal rozebrat 26 loktů opevnění od
+    severní brány k věži.“ (Martin 14. 11. 2026 ještě „zbořit“; Zapálit – `how: 'breached'` –
+    „přikázal prolomit …“) – pražský loket 0,5927 m, brána s dostavěnou věží je věž, světová strana
     od středu obvodu jen u víc bran téhož druhu; jediná brána „od brány dokola zpět k bráně“, bez
     brány bez místa; val bez nástavby „přikázal srovnat … loktů valu“; bez vojvody „Zbořili …“,
     starší zápis „Úsek opevnění byl zbořen.“ (klády na hromadu věta neuvádí).

@@ -437,7 +437,7 @@ PIER.widthM` 0,45 m nad hladinou, kůly sahají pod hladinu, paluba začíná ta
   z ozdobného přístaviště; kreslí ho `BoatRenderer` a dílna tesaře – Molo a čluny níž).
 - Výběr: klik na půdorys `pierFootprint` (`village-picking.ts`, cíl `{ kind: 'pier', id }`),
   obrys v `selection-highlight.ts`, panel `PierBody` (`selection/pier.tsx` – průběh stavby; Opustit /
-  Zbourat jako u humna).
+  Zapálit jako u humna).
 - Ukázka `/dev/buildings` – čtverec Molo (`showcasePier`).
 
 ### Molo a čluny (boats.md – Monoxyly; plán Monoxyly a molo – Úloha 11)
@@ -494,7 +494,7 @@ PIER.widthM` 0,45 m nad hladinou, kůly sahají pod hladinu, paluba začíná ta
   Čekající stavba (`PendingSite` `bridge`) je hned staveniště ve scéně.
 - Výběr: klik na pás `bridgeFootprint` (`village-picking.ts`, cíl `{ kind: 'bridge', id }`), obrys
   v `selection-highlight.ts`, panel `BridgeBody` (`selection/bridge.tsx` – průběh stavby, délka, stav dřeva
-  `Wear`, oprava `RepairBar`); tlačítko jen **Zbourat** (`StructureUseButtons` – most se neopouští; kamenný
+  `Wear`, oprava `RepairBar`); tlačítko jen **Zapálit** (`StructureUseButtons` – most se neopouští; kamenný
   odmítne server `STONE_BRIDGE_STAYS`, důvod u kurzoru).
 
 ## Humno ve scéně (production-chains.md – Humno, Obilné jámy; úloha 5 výrobních řetězů)

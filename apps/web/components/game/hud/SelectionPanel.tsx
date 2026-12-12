@@ -103,7 +103,7 @@ export { ROAD_KIND_ICONS } from './selection/roads';
  * vylepšení (`onUpgradeRoad`), vozová cesta (`onBuildWagonRoad` s náhledem `wagonPlan`)
  * a výsadba jabloní (`onPlantRoadApples`). Obydlí a víc vybraných
  * obydlí: Odejít (`onLeave` – migration.md); staveniště: Zrušit (`onCancelConstruction`).
- * Obydlí, ohrada, modla a svatyně: Opustit / Zbourat / Vrátit (`onStructureUse` – demolition.md),
+ * Obydlí, ohrada, modla a svatyně: Opustit / Rozebrat / Zapálit / Vrátit (`onStructureUse` – demolition.md),
  * bouraná stavba Zrušit bourání.
  */
 export function SelectionPanel({
@@ -532,7 +532,7 @@ export function SelectionPanel({
       />
     );
   }
-  // Opustit / Zbourat / Vrátit (demolition.md – Rozhraní) u obydlí, ohrady, modly a svatyně
+  // Opustit / Rozebrat / Zapálit / Vrátit (demolition.md – Rozhraní) u obydlí, ohrady, modly a svatyně
   const structureUse =
     details.kind === 'dwelling' ||
     details.kind === 'pen' ||
