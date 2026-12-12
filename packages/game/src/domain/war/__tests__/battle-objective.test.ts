@@ -116,8 +116,7 @@ describe('cíl úseku – jen díly úseku', () => {
     const f = fieldOf([palisade(true)], { forest: forestSouth });
     const west = segmentNear(f, WEST);
     const b = start(f, wallOf([west]));
-    // brána zůstává otevřená (otevřeli ji obránci) – otvor je v opevnění po celý boj
-    b.openedGates = [`0:${palisade(true).gates[0]!.segment}`];
+    // brána je otevřená (nikdo ji nezavřel) – otvor je v opevnění po celý boj
     expect(battleWalls(f, b).openings[0]!.length).toBeGreaterThan(0);
     let worked = 0;
     run(b, f, 400, () => {
@@ -279,8 +278,6 @@ describe('cíl světla (ohrada)', () => {
   it('nestřelec dojde otevřenou branou a zapálí; hlouček pak má `lit`', () => {
     const f = fieldOf([palisade(true)]);
     const b = start(f, light, { men: 2, defenders: false });
-    // obránci bránu otevřeli (jinak se při příchodu útočníků zavře – `closeGates`)
-    b.openedGates = [`0:${palisade(true).gates[0]!.segment}`];
     const g = b.groups[0]!;
     expect(objectiveDone(b, f, battleWalls(f, b), g)).toBe(false);
     run(b, f, 3000);

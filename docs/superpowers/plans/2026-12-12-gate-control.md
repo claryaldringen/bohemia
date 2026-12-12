@@ -112,10 +112,25 @@ změny (ověřeno čtením `journey-caravan.ts`).
   - web `war-scene-view.test.ts`, `army.test.ts`, `battle-fx.test.ts`, `siege-scene.test.ts`, `journey-scene.test.ts` – jen předávají `closedGates` boje, beze změny.
 - Docs: `docs/code/war.md` (stav boje ř. 600, stěny taktu ř. 908, `closeGates` ř. 1068, útočiště ř. 1524), `docs/code/village-fortifications.md` (Brána: Opustit a Zbořit – „bitva ji nezavře (`closeGates` …)“ ř. 839; Obrana, útočiště a prolomení ř. 943–957)
 
-- [ ] **Step 1: Testy** – upravit dnešní podle seznamu, nové napsat.
-- [ ] **Step 2:** FAIL → **Step 3:** `syncGates`, `fortPassages`, NPC velitel, přejmenování čísla.
-- [ ] **Step 4:** PASS; `npm run test`, `npm run test:slow` (zlatý otisk vsi beze změny).
-- [ ] **Step 5:** `grep -rn "closeGates\|gatesCloseWithinM\|zavře se, než" packages apps docs/code` – nic; docs, commit `feat(game): boj začne s branami, jak je hráč nebo správce nechal`.
+- [x] **Step 1: Testy** – upravit dnešní podle seznamu, nové napsat.
+- [x] **Step 2:** FAIL → **Step 3:** `syncGates`, `fortPassages`, NPC velitel, přejmenování čísla.
+- [x] **Step 4:** PASS; `npm run test`, `npm run test:slow` (zlatý otisk vsi beze změny).
+- [x] **Step 5:** `grep -rn "closeGates\|gatesCloseWithinM\|zavře se, než" packages apps docs/code` – nic; docs, commit `feat(game): boj začne s branami, jak je hráč nebo správce nechal`.
+
+**Hotovo – odchylky:** (12. 12. 2026) Bez pole `BattleField.gatesShut` (návrh Clauda – nejjednodušší
+podle kódu): boj čte brány jen ze stavu opevnění bojiště (`closedGatesOf` – `gateClosed` bez
+`openedGates`), překryv správce dá Úloha 4 rovnou do opevnění bojiště (`withGatesShut` v
+`battleFieldOf`), takže `syncGates(b, forts)` nemá parametr `shut`. Totéž čtou `battleWalls`
+(`shutInFort`, `journey-structure.ts`) a `fortPassages` – zavření hráčem platí hned, i před prvním
+taktem; test `battle-fire.test.ts` proto bránu zavírá ve fixtuře místo ručního `b.closedGates`.
+NPC velitel změnu nepotřeboval: `fastestApproach` se počítá při každém rozhodnutí znovu
+(`npc-commander.ts`), zavřený průchod tak sám vypadne a otevřená brána je průchod `open` za 0 h
+(i pro `passageOpen`). Kdo stál v bráně, když se zavřela, zůstane na své straně čáry (test
+v `battle-gates.test.ts`; únik z buňky stěny netřeba). Dnešní testy, které počítaly se zavřením do
+30 m, mají bránu zavřenou hráčem ve fixtuře (`palisade(gate, closed)`, `pincerFort(tower, closed)`,
+`hradek(closed)`) – navíc proti seznamu `breach.test.ts` (vypálení brány), `npc-assault.test.ts`
+(klešťová brána), `journey-npc.test.ts` (prosekne bránu) a ukázka Bitva ve webu
+(`app/dev/landscape/dev-battle.ts` – bránu zavřel hráč, jinak by útočníci prošli otevřenou branou).
 
 ### Úloha 4: Správce zavře brány při varování a otevře je po odchodu nepřítele
 

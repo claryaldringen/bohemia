@@ -18,6 +18,7 @@ import {
   segmentWall,
   type AssaultStep,
   type FortSegmentShape,
+  gateClosed,
 } from '../village/fortification';
 import type { Fortification, FortSegment } from '../village/fortification/types';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
@@ -327,10 +328,15 @@ export interface BattleState {
   /** Velitel a zástupce tažení (id bojovníků). */
   commander: string | null;
   deputy: string | null;
-  /** Zavřené brány `<opevnění>:<úsek>` (fortifications.md – Brány se zavřou). */
+  /**
+   * Zavřené brány `<opevnění>:<úsek>` v posledním taktu (scéna) – brány zavřené ve stavu bojiště
+   * (`FortGate.closed` – hráč, správce; fortifications.md – Kdo zavírá bránu) bez `openedGates`;
+   * každý takt je přepočte `syncGates`, boj sám bránu nezavře.
+   */
   closedGates: string[];
   /**
-   * Brány, které otevřeli obránci – útěk při bodu zlomu, probíjení; už se nezavřou. Chybí = žádná.
+   * Brány, které otevřeli obránci – útěk při bodu zlomu, probíjení; zůstanou otevřené, i když jsou
+   * ve stavu vsi zavřené. Chybí = žádná.
    */
   openedGates?: string[];
   /** Kdy naposled dopadl šíp přes hradbu na obránce opevnění (opevnění → takt); kryt pod palbou. */
@@ -747,7 +753,8 @@ function moatFills(b: BattleState): MoatFill[] {
  * branami a zasypaným příkopem (jako takt boje). Stav nemění.
  */
 export function battleWalls(field: BattleField, b: BattleState): Walls {
-  return wallsOf(breachedForts(field, b), new Set(b.closedGates), field.day, moatFills(b));
+  const forts = breachedForts(field, b);
+  return wallsOf(forts, new Set(closedGatesOf(forts, b)), field.day, moatFills(b));
 }
 
 function wallsOf(
@@ -1164,21 +1171,27 @@ function breakpoints(b: BattleState, field: BattleField, forts: readonly BattleF
   fortBreakpoints(b, field, forts);
 }
 
-/** Brány se zavřou, když je první útočník do 30 m (fortifications.md – Obrana; útočiště Ú6.9). */
-function closeGates(b: BattleState, forts: readonly BattleFort[]): void {
-  const r2 = FORTIFICATIONS.gatesCloseWithinM * FORTIFICATIONS.gatesCloseWithinM;
+/**
+ * Zavřené brány bojiště `<opevnění>:<úsek>` (fortifications.md – Kdo zavírá bránu; plán
+ * 2026-12-12-gate-control – Rozhodnutí plánu 7): stojící brány zavřené ve stavu bojiště
+ * (`gateClosed` – hráč, správce i jeho překryv ve výpravě), kromě bran, které otevřeli obránci
+ * (`openedGates`). Zbořená brána je mezera (demolition.md – Rozhodnutí). Boj sám bránu nezavře.
+ */
+function closedGatesOf(forts: readonly BattleFort[], b: BattleState): string[] {
+  const opened = new Set(b.openedGates ?? []);
+  const out: string[] = [];
   forts.forEach((bf, fi) => {
     for (const gate of bf.fort.gates) {
-      // zbořená brána je mezera – nemá co zavřít (demolition.md – Rozhodnutí)
-      if (gate.demolishedDay !== undefined) continue;
       const key = `${fi}:${gate.segment}`;
-      if (b.closedGates.includes(key) || (b.openedGates ?? []).includes(key)) continue;
-      const near = b.fighters.some(
-        (f) => f.side === 'attack' && inFight(f) && dist2(f.pos, gate) <= r2,
-      );
-      if (near) b.closedGates.push(key);
+      if (gateClosed(gate) && !opened.has(key)) out.push(key);
     }
   });
+  return out;
+}
+
+/** Brány taktu podle stavu bojiště (`closedGatesOf`) – zavření i otevření hráčem platí hned. */
+function syncGates(b: BattleState, forts: readonly BattleFort[]): void {
+  b.closedGates = closedGatesOf(forts, b);
 }
 
 const A = FORTIFICATIONS.assault;
@@ -1417,7 +1430,8 @@ export interface FortPassage {
  * Průchody opevněním bojiště pro NPC velitele (`npc-assault.ts` – plán hradeb, Úloha 20): mezery
  * a průlomy boje (`openings`) a na každém opevnění nejrychlejší místo prolomení – stejné stěny
  * a volba jako v taktu (`wallsOf`, `chooseSpot` – i nejvýš `maxMen` u vrat klešťové brány); brány
- * zavřené – zavřou se, než k nim vojsko dojde. U klešťové brány stojí velitel před ústím uličky.
+ * jako v taktu (`closedGatesOf`) – otevřená brána je průchod za 0 h. U klešťové brány stojí velitel
+ * před ústím uličky.
  * Stav ani bojiště nemění.
  */
 export function fortPassages(
@@ -1432,16 +1446,8 @@ export function fortPassages(
     upgradeBreaches(b);
   }
   const forts = breachedForts(field, b);
-  const closed = new Set<string>();
-  // brány, které otevřeli obránci (útěk, probíjení), zůstanou otevřené
-  const opened = new Set(b.openedGates ?? []);
-  forts.forEach((bf, fi) => {
-    for (const g of bf.fort.gates) {
-      if (g.demolishedDay !== undefined) continue;
-      if (!opened.has(`${fi}:${g.segment}`)) closed.add(`${fi}:${g.segment}`);
-    }
-  });
-  const walls = wallsOf(forts, closed, field.day, moatFills(b));
+  // brány jako v taktu – zavřené ve stavu bojiště, otevřené obránci zůstanou otevřené
+  const walls = wallsOf(forts, new Set(closedGatesOf(forts, b)), field.day, moatFills(b));
   const out: FortPassage[] = [];
   forts.forEach((_, fi) => {
     for (const o of walls.openings[fi] ?? []) {
@@ -1959,8 +1965,8 @@ function takeHit(t: Fighter, damage: number, w: TickWorld, rng: Random): void {
 }
 
 /**
- * Jeden takt boje (war.md – Boj). Mění `b` na místě (volající má kopii taktu). Pořadí: brány,
- * bod zlomu, pohyb mužů v pevném pořadí, práce na průlomech, rány (los, zda padne, v pořadí mužů –
+ * Jeden takt boje (war.md – Boj). Mění `b` na místě (volající má kopii taktu). Pořadí: brány
+ * podle stavu bojiště (`syncGates`), bod zlomu, pohyb mužů v pevném pořadí, práce na průlomech, rány (los, zda padne, v pořadí mužů –
  * zblízka 1 : 1, šíp podle `bowShot`; zásahy se sečtou a použijí až po všech ranách – kdo padne,
  * v tomto taktu ještě udeřil), výsledek.
  */
@@ -1969,7 +1975,7 @@ export function battleTick(b: BattleState, field: BattleField, rng: Random): voi
   b.ticks++;
   upgradeBreaches(b);
   const forts = breachedForts(field, b);
-  closeGates(b, forts);
+  syncGates(b, forts);
   // bod zlomu – před stěnami taktu: útěk a probíjení otevřou brány (`rout.ts`)
   breakpoints(b, field, forts);
   breakoutStep(b, forts);

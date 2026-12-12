@@ -836,7 +836,7 @@ Opustit a Zbořit.
   s branou (sdílejí vrstvy dílu) – po zmizení brány je obyvatelé přestaví jako každou hradbu
   (`pieceLength` bez šířky zbořené brány).
 - **Jinde:** `fortGaps` – zbořená brána je `gap` šířky brány i při zavřených branách; bitva ji
-  nezavře (`closeGates`, `fortPassages` – zavřené brány vynechají `demolishedDay`), takže tětiva je
+  nezavře (`closedGatesOf` v `battle.ts` – `gateClosed` vynechá `demolishedDay`), takže tětiva je
   pořád průchod; scéna nekreslí křídla ani kůly (`fortGateInstances`), klik ji nevybere
   (`fortTargetAt`, `targetExists`), panel brán ji nemá (`gateViews`).
 - **Správce** (D28 bod 4): brány ani mezery dnes nestaví ani neopravuje – přestavby dělají obyvatelé
@@ -872,6 +872,12 @@ nepřátelské úmysly“. Implementační plán `docs/superpowers/plans/2026-12
   vstup `parseSetFortificationGateClosedInput` – `{ fortificationId, segment, closed }`),
   `setFortificationGateClosedForPlayer` přes `actOn`. Testy `state/__tests__/fortification-gate-use.test.ts`,
   `application/__tests__/fortification-gate-close.test.ts`, `village-input.test.ts`.
+- **V boji** (Úloha 3) – boj začne s branami, jak je hráč nebo správce nechal, a sám je nezavírá:
+  `syncGates` / `closedGatesOf` (`war/battle.ts`) každý takt vezme stojící brány se `closed` ze
+  stavu bojiště (`battleFieldOf` čte ves každý krok) bez bran otevřených obránci (`openedGates` –
+  útěk, probíjení); `battleWalls`, `fortPassages` (NPC velitel – otevřená brána je průchod za 0 h)
+  a `shutInFort` čtou totéž, takže zavření i otevření hráčem uprostřed boje platí hned. Číslo 30 m
+  zůstalo jen pro závod do útočiště (`refugeAttackerAtGateM`). Testy `war/__tests__/battle-gates.test.ts`.
 
 ## Otvor po zbořené bráně (`state/fortification-gate-gap.ts`; demolition.md – Rozhodnutí, D45)
 
@@ -965,7 +971,9 @@ od 8. 11. 2026 `assault.ts` (Přechod hradby níž; boj – `docs/code/war.md`, 
   otevřené brány (zavřená ve stavu vsi – `gateClosed` – nebo v `closedGates` = indexy úseků se
   zavřenou bránou), `gap` a `breach` (4 m).
 - **`refuge.ts`** – `refugeCapacity(geo, fort)` = `innerAreaM2`; `refugeAdmit(capacityM2, arrivals,
-gateCloseTick)` (bere plochu místo opevnění): příchozí po zavření brány venku; ostatní podle
+gateCloseTick)` (bere plochu místo opevnění): kdo přijde, až je útočník u brány (do 30 m –
+  `refugeAttackerAtGateM`; boj sám bránu nezavírá – fortifications.md,
+  Kdo zavírá bránu), zůstane venku; ostatní podle
   přednosti lidé → koně a voli → skot → drobný dobytek (uvnitř skupiny podle taktu příchodu);
   `homeInside` lidé nic nenesou, zvenku 25 / 10 kg (`carriedKg`).
 - **Prolomení** – dřívější soubor prolomení je pryč (plán hradeb Úloha 14) – nahradil ho `assault.ts`, testy

@@ -253,8 +253,11 @@ export const FORTIFICATIONS = {
     lifeYears: 20,
     upkeepManDaysYear: 1,
   },
-  /** Brány se zavřou, když je první útočník do 30 m od brány (Obrana; návrh Clauda). */
-  gatesCloseWithinM: 30,
+  /**
+   * Útočník je u brány dřív než uprchlík, když je do 30 m od ní – od té chvíle se do útočiště nikdo
+   * nedostane (Obrana – útočiště; Kdo zavírá bránu – boj sám bránu nezavře; návrh Clauda).
+   */
+  refugeAttackerAtGateM: 30,
   /**
    * Průlom je 4 m široký (Prolomení; návrh Clauda) – i zasypaný kus vodního příkopu; práce
    * a nejvýš 4 muži na místo jsou v `assault` (Přechod hradby).

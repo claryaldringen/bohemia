@@ -45,8 +45,11 @@ function knezice(): VillageState {
   );
 }
 
-/** Hrádek: pět mužů a žena v domě 70 m od středu palisády s bránou (útočiště), zásoby a dobytek. */
-function hradek(): VillageState {
+/**
+ * Hrádek: pět mužů a žena v domě 70 m od středu palisády s bránou (útočiště), zásoby a dobytek;
+ * `closed` – brána zavřená hráčem (fortifications.md – Kdo zavírá bránu).
+ */
+function hradek(closed = false): VillageState {
   return village(
     [1, 2, 3, 4, 5]
       .map((id) => man(id, 1))
@@ -59,7 +62,7 @@ function hradek(): VillageState {
         herds: { sheep: 10, goat: 4, pig: 2, cow: 3 },
         young: { sheep: 2, goat: 0, pig: 0, cow: 1 },
       },
-      fortifications: [palisade(true)],
+      fortifications: [palisade(true, closed)],
     },
   );
 }
@@ -300,7 +303,7 @@ describe('NPC velitel u hradby přes skupinu (plán hradeb, Úloha 20)', () => {
       const w = worldOf(
         'hradek',
         { landscape: land((_tx, ty) => ty < 61), obstacles: null, villageIds: ['hradek'] },
-        hradek(),
+        hradek(true),
         9,
       );
       let last: JourneyState | null = null;

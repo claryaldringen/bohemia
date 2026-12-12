@@ -88,7 +88,8 @@ export interface BattleDemo {
 
 /**
  * Palisáda kolem místa vsi s branou na jižní straně (jádro – plocha, obvod a brány); útok na
- * hradbu – palisáda s ochozem.
+ * hradbu – palisáda s ochozem. Bránu zavřel hráč (boj sám bránu nezavírá – fortifications.md,
+ * Kdo zavírá bránu).
  */
 function palisade(
   l: Landscape,
@@ -114,7 +115,7 @@ function palisade(
       points: outline.points,
       kind,
       segments: fortSegments(outline).map((s) => ({ index: s.index, builtDay: 0, state: 1 })),
-      gates,
+      gates: gates.map((g) => ({ ...g, closed: 'player' as const })),
     },
     gate,
     outline,

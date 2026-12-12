@@ -131,7 +131,7 @@ function freeLadderTop(c: Ctx, bf: BattleFort, fi: number, shape: FortSegmentSha
  * jako v boji (`fortPassages` – `wallsOf`, `chooseSpot`: brána a stěna podle `assaultSteps` se
  * `min(4, muži)`, oheň jen s otepi z lesa či dříví vsi), k tomu přelézt plot a žebříky jen na
  * neobsazeném místě (volný žebřík u hradby jen výstup, jinak výroba – 4 h jednoho muže –, cesta
- * do nejbližšího lesa a zpět a výstup). Brány zavřené – zavřou se, než k nim vojsko dojde. Vybere
+ * do nejbližšího lesa a zpět a výstup). Brány jako v boji – otevřená brána je průchod. Vybere
  * nejmenší součet cesty k místu a postupu (při shodě první v pořadí); `hours` je jen postup. Null
  * – bez mužů nebo bez opevnění.
  */
@@ -326,7 +326,7 @@ export function approachStep(field: BattleField, from: Pos, way: Approach): Pos 
 /**
  * Je průchod opevněním otevřený (plán hradeb, Úloha 20 – návrh Clauda)? Lezec nahoře na hradbě
  * (vrchol žebříku, přetahuje, slézá dovnitř), útočník už uvnitř obvodu, nebo mezera či průlom
- * (`fortPassages` – `open`; brány zavřené).
+ * (`fortPassages` – `open`; i otevřená brána).
  */
 export function passageOpen(field: BattleField, b: BattleState): boolean {
   const attackers = b.fighters.filter((f) => f.side === 'attack' && inFight(f));

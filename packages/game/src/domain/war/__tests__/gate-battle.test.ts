@@ -34,9 +34,12 @@ import {
 // k vratům klešťové brány se vejdou nejvýš 4, obránci na ramenech zasahují útočníky v uličce z obou
 // stran, z věže luk do 80 m a dohled 250 m; ramena blokují pochod i při zavřené bráně.
 
-/** Palisáda s klešťovou branou na jihu (hotová ve dni 0), volitelně s věží nad vraty. */
-function pincerFort(tower = false): Fortification {
-  const fort = palisade(true);
+/**
+ * Palisáda s klešťovou branou na jihu (hotová ve dni 0), volitelně s věží nad vraty; `closed` –
+ * vrata zavřená hráčem (fortifications.md – Kdo zavírá bránu).
+ */
+function pincerFort(tower = false, closed = false): Fortification {
+  const fort = palisade(true, closed);
   fort.gates = [{ ...fort.gates[0]!, pincerDay: 0, ...(tower ? { towerDay: 0 } : {}) }];
   return fort;
 }
@@ -63,7 +66,7 @@ describe('klešťová brána na bojišti', () => {
   });
 
   it('k vratům klešťové brány pracuje nejvýš 4 – prolamují vrata na konci uličky', () => {
-    const f = field([pincerFort()]);
+    const f = field([pincerFort(false, true)]);
     const p = pincerOf(f);
     const b = battle({
       attackers: Array.from({ length: 8 }, (_, i) => attacker(i, { x: 0, z: -100 })),
@@ -85,7 +88,7 @@ describe('klešťová brána na bojišti', () => {
   });
 
   it('obránci na ramenech zasahují útočníka v uličce z obou stran', () => {
-    const f = field([pincerFort()]);
+    const f = field([pincerFort(false, true)]);
     const p = pincerOf(f);
     const posts = wallPosts(f.forts, 2, DAY);
     expect(posts).toHaveLength(2);
@@ -97,7 +100,6 @@ describe('klešťová brána na bojišti', () => {
       attackers: [attacker(0, pincerPoint(p, 0, p.endM - 1))],
       defenders: posts.map((q, i) => defender(i + 1, q, { post: q, onWall: true })),
     });
-    b.closedGates.push(`0:${p.segment}`);
     const aimed = new Set<string>();
     run(b, f, 80, () => {
       for (const d of b.fighters) if (d.side === 'defend' && d.aim === 'a:0') aimed.add(d.id);

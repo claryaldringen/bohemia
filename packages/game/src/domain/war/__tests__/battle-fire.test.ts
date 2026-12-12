@@ -20,12 +20,12 @@ import { flat, LAUNCH, SUMMER, world as clock } from './war-fixtures';
 
 describe('dům za hradbou', () => {
   it('shutInFort: uvnitř palisády bez otvoru ano; otevřená brána, venku nebo bez hradby ne', () => {
-    const gated = field([palisade(true)]);
     const b = battle({ attackers: [attacker(0, { x: 200, z: 0 })], defenders: [] });
-    expect(shutInFort(gated, b, { x: 0, z: 0 })).toBe(false);
-    b.closedGates.push(`0:${palisade(true).gates[0]!.segment}`);
-    expect(shutInFort(gated, b, { x: 0, z: 0 })).toBe(true);
-    expect(shutInFort(gated, b, { x: 200, z: 0 })).toBe(false);
+    expect(shutInFort(field([palisade(true)]), b, { x: 0, z: 0 })).toBe(false);
+    // brána zavřená ve stavu vsi platí hned, ještě před prvním taktem
+    const shut = field([palisade(true, true)]);
+    expect(shutInFort(shut, b, { x: 0, z: 0 })).toBe(true);
+    expect(shutInFort(shut, b, { x: 200, z: 0 })).toBe(false);
     expect(shutInFort(field([palisade(false)]), b, { x: 0, z: 0 })).toBe(true);
     expect(shutInFort(field([]), b, { x: 0, z: 0 })).toBe(false);
   });

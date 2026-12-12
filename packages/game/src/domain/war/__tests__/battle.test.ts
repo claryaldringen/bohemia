@@ -390,7 +390,8 @@ describe('vzdání v boji (groups.md – řádek 43)', () => {
 describe('útok na palisádu (fortifications.md – Obrana, Prolomení)', () => {
   /** Herní hodiny práce na průlomu – od první práce do průlomu. */
   function breachHours(gate: boolean, assault?: GroupAssault): { hours: number; b: BattleState } {
-    const f = field([palisade(gate)]);
+    // brána zavřená hráčem (fortifications.md – Kdo zavírá bránu)
+    const f = field([palisade(gate, true)]);
     const b = battle({
       attackers: Array.from({ length: 4 }, (_, i) => attacker(i, { x: 0, z: -100 })),
       defenders: [defender(1, { x: 0, z: 0 }, { atHouseOnly: true, strength: 0.1 })],
@@ -407,7 +408,7 @@ describe('útok na palisádu (fortifications.md – Obrana, Prolomení)', () => 
     return { hours: (done - first + 1) * f.hoursPerTick, b };
   }
 
-  it('brána se 4 muži ≈ 3 herní hodiny – brána se před nimi zavře', () => {
+  it('zavřená brána se 4 muži ≈ 3 herní hodiny', () => {
     const { hours, b } = breachHours(true);
     expect(b.closedGates).toHaveLength(1);
     expect(b.breaches.map((x) => x.spot)).toEqual(['gate']);

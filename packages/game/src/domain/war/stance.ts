@@ -114,10 +114,14 @@ const none = (): Record<HerdSpecies, number> => ({ sheep: 0, goat: 0, pig: 0, co
 const ticksFor = (m: number): number =>
   Math.ceil((m / WAR.pace.metersPerSecond) * TICKS_PER_SECOND);
 
-/** Takt, od kterého se do opevnění nikdo nedostane: první útočník do 30 m od brány. */
+/**
+ * Takt, od kterého se do opevnění nikdo nedostane: první útočník do 30 m od brány – je u ní dřív
+ * než uprchlík (závod k bráně; fortifications.md – Kdo zavírá bránu: bránu zavírá hráč nebo správce,
+ * boj sám ne – plán 2026-12-12-gate-control, Rozhodnutí plánu 6).
+ */
 function gateCloseTick(bf: BattleFort, attackers: readonly Sighted[]): number {
   if (bf.fort.gates.length === 0 || attackers.length === 0) return Infinity;
-  const r = FORTIFICATIONS.gatesCloseWithinM;
+  const r = FORTIFICATIONS.refugeAttackerAtGateM;
   let best = Infinity;
   for (const gate of bf.fort.gates) {
     for (const a of attackers) {

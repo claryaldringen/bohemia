@@ -194,7 +194,7 @@ describe('nejrychlejší postup přes hradbu (fastestApproach)', () => {
   });
 
   it('klešťová brána: velitel stojí před ústím uličky, žebříky ne přes ramena', () => {
-    const fort = palisade(true);
+    const fort = palisade(true, true);
     fort.gates = [{ ...fort.gates[0]!, pincerDay: 0 }];
     const f = field([fort]);
     const b = siege(f, 10, wallPosts(f.forts, 6));

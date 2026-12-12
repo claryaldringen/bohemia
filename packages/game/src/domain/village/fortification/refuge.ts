@@ -17,7 +17,10 @@ export type ArrivalKind = 'adult' | 'child' | 'horse' | 'ox' | 'cow' | 'sheep' |
 export interface Arrival {
   kind: ArrivalKind;
   count: number;
-  /** Takt příchodu; po zavření brány se dovnitř nikdo nedostane. */
+  /**
+   * Takt příchodu; od taktu, kdy je útočník u brány (do 30 m – `refugeAttackerAtGateM`; boj sám
+   * bránu nezavře – fortifications.md, Kdo zavírá bránu), se dovnitř nikdo nedostane.
+   */
   tick: number;
   /** Lidé z domů uvnitř obvodu – zásoby jejich domů jsou v bezpečí a nic nenesou. */
   homeInside?: boolean;
@@ -25,7 +28,7 @@ export interface Arrival {
 
 export interface RefugeResult {
   admitted: Arrival[];
-  /** Kdo zůstal venku – po zavření brány nebo bez místa. */
+  /** Kdo zůstal venku – útočník byl u brány dřív, nebo bez místa. */
   outside: Arrival[];
   capacityM2: number;
   usedM2: number;

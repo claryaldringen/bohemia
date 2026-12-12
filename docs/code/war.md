@@ -613,7 +613,11 @@ group, order, at)` – před bitvou kdykoli, v boji jen na doslech (jinak false)
   `deputy`, `closedGates` `<opevnění>:<úsek>`, `breaches` (`BattleBreach` – místo, `at`, postup,
   fáze, `BreachProgress` – viz Prolomení v boji), `outcome` `ongoing` | `attackers` | `defenders` | `withdrawn`. `openBattle`
   (útočníci u skupin, obránci u domů), `battleTick(b, field, rng)` mění `b` na místě:
-  brány do 30 m od útočníka se zavřou (ne ty, které otevřeli obránci – `openedGates`) → bod zlomu
+  brány podle stavu bojiště (`syncGates` – `closedGatesOf`: stojící brány zavřené ve stavu vsi,
+  `FortGate.closed` – hráč, správce i jeho překryv ve výpravě; ne ty, které otevřeli obránci –
+  `openedGates`; boj sám bránu nezavře – fortifications.md, Kdo zavírá bránu; plán
+  2026-12-12-gate-control, Úloha 3; `battleWalls` a `fortPassages` čtou totéž, takže zavření
+  i otevření hráčem platí hned a kdo stál v bráně, zůstane na své straně) → bod zlomu
   (padlí a ranění ÷ `entered`, 30 % útok, 45 % obrana; velitel neuteče sám; obránci za hradbou po
   opevněních jen ze ztrát v útoku – [Kryt pod palbou, bod zlomu za hradbou a
   probíjení](#kryt-pod-palbou-bod-zlomu-za-hradbou-a-probíjení-9-11-2026)) a probíjení → stěny
@@ -1078,7 +1082,8 @@ beze změny (`fightStep` větví na `objectiveStep` hned za `fireAt`, před `ent
   obvodu kratším směrem k nejdál vidět rohu opevnění (3 m ven); jinak by kolmo na stěnu stál a
   otevřenou branou by zašel dovnitř. Jen v cestě za cílem (`startBreach`, `walkTo`, `breachStepOf`).
 - **Světlo** (ohrada) – nestřelec jde jen průchodem (`approach(…, passOnly)`; bez průchodu stojí,
-  hradbu nepřelézá ani neprolamuje; zavře-li se brána v boji – `closeGates` –, stojí před ní) a muž
+  hradbu nepřelézá ani neprolamuje; zavře-li hráč či správce bránu v boji – `syncGates` –, stojí
+  před ní) a muž
   do `WAR.burn.reachM` od přístřešku, který zrovna nebojuje, zapálí: `BattleGroup.lit` = takt.
 - **Sekání** (modla a svatyně – Martin 10. 12. 2026: „Podetnout“) – nestřelec jde jen průchodem
   k modle (`ObjectiveWorld.chop` → `chopSacred` v `battle.ts`) a do 1,5 m od ní se přidá k průlomu
@@ -1533,8 +1538,10 @@ from)` totéž jen mezi dveřmi ve stejné souvislé oblasti (`marchAreas`, O(1)
   (vlastní rod, pán a vazalové = strom `treeBelow` na kterékoli straně).
 - `domain/war/stance.ts` – `planDefense` se zavolá **jednou při otevření boje** (`villageBattle`):
   1. s opevněním s plochou jdou **všichni** přítomní lidé a dobytek napřed do útočiště – nejbližší
-     opevnění, doběh tempem vojska, brány se zavřou, jakmile je první útočník do 30 m (takt
-     `gateCloseTick`), `refugeAdmit` rozhodne, kdo se vejde. Muži uvnitř obsadí hradbu
+     opevnění, doběh tempem vojska, dovnitř se nikdo nedostane, jakmile je první útočník do 30 m
+     od brány – je u ní dřív než uprchlík (takt `gateCloseTick`, `refugeAttackerAtGateM`; bránu
+     boj sám nezavírá – plán 2026-12-12-gate-control, Rozhodnutí plánu 6), `refugeAdmit` rozhodne,
+     kdo se vejde. Muži uvnitř obsadí hradbu
      (`wallPosts` – [Obránci na hradbě](#obránci-na-hradbě-hradby-ú12)), zbytek je záloha ve středu,
      ženy a starší nebojují. Skupina uvnitř se podle postoje nevzdává (14. 11. 2026 zrušen postoj
      `surrender` a pravidlo vzdání za opevněním smazány); bod zlomu a `rout` platí dál;

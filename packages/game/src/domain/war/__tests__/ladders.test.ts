@@ -108,7 +108,7 @@ describe('žebřík přes neobsazenou hradbu (Přechod hradby)', () => {
     const wall = lone(palisade(false));
     run(wall.b, wall.f, 30);
     expect(fighter(wall.b, 'a:0').climb?.phase).toBe('make');
-    const f = field([palisade(true)], forestSouth);
+    const f = field([palisade(true, true)], forestSouth);
     const b = battle({
       attackers: Array.from({ length: 4 }, (_, i) => attacker(i, { x: 0, z: -100 })),
       defenders: [defender(1, { x: 0, z: 0 }, { atHouseOnly: true, strength: 0.1 })],
@@ -157,7 +157,7 @@ describe('postup zvolený hráčem (Martin 8. 11. 2026 – „ano“)', () => {
   });
 
   it('skupina s rozkazem žebříky leze i u brány, kde je sekání rychlejší', () => {
-    const f = field([palisade(true)], forestSouth);
+    const f = field([palisade(true, true)], forestSouth);
     const b = battle({
       attackers: Array.from({ length: 4 }, (_, i) => attacker(i, { x: 0, z: -100 })),
       defenders: [defender(1, { x: 0, z: 0 }, { atHouseOnly: true, strength: 0.1 })],

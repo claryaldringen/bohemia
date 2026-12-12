@@ -119,7 +119,7 @@ describe('oheň (Přechod hradby – Oheň)', () => {
   });
 
   it('bránu palisády vypálí za 6 h – otepi 2 h, hoří 4 h', () => {
-    const f = fieldAt([palisade(true)], { forest: forestSouth });
+    const f = fieldAt([palisade(true, true)], { forest: forestSouth });
     const b = start(f, 'burn');
     const h = timed(b, f, 1500);
     const br = b.breaches[0]!;

@@ -45,8 +45,11 @@ export function land(forest: (tx: number, ty: number) => boolean = () => false):
   };
 }
 
-/** Palisáda 4 × 4 políčka kolem středu, hotová ve dni 0; volitelně brána na jihu. */
-export function palisade(gate: boolean): Fortification {
+/**
+ * Palisáda 4 × 4 políčka kolem středu, hotová ve dni 0; volitelně brána na jihu – `closed`: zavřená
+ * hráčem (fortifications.md – Kdo zavírá bránu).
+ */
+export function palisade(gate: boolean, closed = false): Fortification {
   const cells: TileCell[] = [];
   for (let y = 62; y < 66; y++) for (let x = 62; x < 66; x++) cells.push({ x, y });
   const area = fortificationArea(cells, null, { size: SIZE, cellSizeM: 15 });
@@ -60,7 +63,7 @@ export function palisade(gate: boolean): Fortification {
     cells,
     kind: 'palisade',
     segments: fortSegments(outline).map((s) => ({ index: s.index, builtDay: 0, state: 1 })),
-    gates,
+    gates: closed ? gates.map((g) => ({ ...g, closed: 'player' as const })) : gates,
   };
 }
 
