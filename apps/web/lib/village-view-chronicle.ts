@@ -1512,6 +1512,10 @@ export function chronicleText(
         : `Lidé odešli do hradiště ${event.villageName}.`;
     case 'refuge-hidden':
       return 'Lidé se ukryli v lese.';
+    case 'refuge-arrived':
+      return event.villageName === ''
+        ? 'Lidé došli do hradiště.'
+        : `Lidé došli do hradiště ${event.villageName}.`;
     case 'refuge-caught':
       return `Vojsko dostihlo uprchlíky: ${[
         event.killed > 0 ? `padli ${formatInteger(event.killed)}` : '',

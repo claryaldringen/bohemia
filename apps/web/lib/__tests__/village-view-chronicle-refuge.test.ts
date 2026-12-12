@@ -14,6 +14,10 @@ describe('kronika – útěk do hradiště a posel', () => {
     );
     expect(text({ day: 1, kind: 'refuge-left', people: 12 })).toBe('Lidé odešli do hradiště.');
     expect(text({ day: 1, kind: 'refuge-hidden', people: 12 })).toBe('Lidé se ukryli v lese.');
+    // došli do hradiště – zpráva do kroniky místo upozornění (absence.md); maskované jméno prázdné
+    const arrived = { day: 1, kind: 'refuge-arrived', people: 12, villageId: 'c' } as const;
+    expect(text({ ...arrived, villageName: 'Vyšehrad' })).toBe('Lidé došli do hradiště Vyšehrad.');
+    expect(text({ ...arrived, villageName: '' })).toBe('Lidé došli do hradiště.');
     expect(
       text({ day: 1, kind: 'guests-came', away: 'refuge', people: 5, villageName: 'Lhota' }),
     ).toBe('Ze vsi Lhota přišlo 5 lidí do útočiště.');

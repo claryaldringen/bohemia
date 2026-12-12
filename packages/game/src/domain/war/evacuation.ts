@@ -382,6 +382,17 @@ function settle(s: RaidHost, f: AlarmFlight, ctx: TickContext, out: TickOut): vo
     foodKg: f.foodKg,
     herd: { ...f.herd },
   });
+  // kronika domovské vsi – útěk došel (absence.md: zpráva do kroniky, upozornění jen pozorovateli)
+  villageEvent(s, out, f.villageId, s.day, {
+    kind: 'chronicle',
+    event: {
+      day: s.day,
+      kind: 'refuge-arrived',
+      people: remaining(f).length,
+      villageId: f.hostVillageId,
+      villageName: ctx.world.villageNameOf?.(f.hostVillageId) ?? '',
+    },
+  });
   const watcher = ctx.world.watcherOf?.(f.villageId);
   if (watcher && watcher.playerId !== s.playerId) {
     const hostName = ctx.world.villageNameOf?.(f.hostVillageId) ?? null;

@@ -5,7 +5,7 @@ import type { Person, RefugeePerson, VillageState } from '../../village/types';
 import type { GridCell } from '../../village/people/world-grid';
 import type { AlarmFlight } from '../alarm-types';
 import type { CampaignMap, CampaignWorld } from '../war-types';
-import { catchFlights } from '../evacuation';
+import { catchFlights, settleFlights } from '../evacuation';
 import { tickContext, type TickOut } from '../tick-context';
 import { captivePrisonerKey, type RaidHost } from '../raid-host';
 import { MarchGridMemo } from '../march-grid';
@@ -162,6 +162,29 @@ describe('dostižení skupiny (Otevřené 8)', () => {
     };
     return s;
   }
+
+  it('skupina došla do hradiště – kronika domovské vsi (absence.md: zpráva do kroniky)', () => {
+    const s = crossing(null, null);
+    const out: TickOut = { events: [], notices: [] };
+    settleFlights(s, tickContext(worldWith(sameA)), out);
+    expect(flightOf(s).status).toBe('arrived');
+    const home = out.events.filter((e) => e.villageId === 'a' && e.body.kind === 'chronicle');
+    expect(home.map((e) => e.body)).toEqual([
+      {
+        kind: 'chronicle',
+        event: {
+          day: s.day,
+          kind: 'refuge-arrived',
+          people: 6,
+          villageId: 'c',
+          villageName: 'Hradec',
+        },
+      },
+    ]);
+    expect(out.events.some((e) => e.villageId === 'c' && e.body.kind === 'refuge-arrive')).toBe(
+      true,
+    );
+  });
 
   it('výprava bez volby (Úloha 5 plánu zajetí): dostižení jsou zajatci jednotky – taken, refuge-caught s klíčem jednotky', () => {
     const start = crossing({ x: 0, z: 20 }, { x: 0, z: -20 });

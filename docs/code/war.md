@@ -1796,8 +1796,11 @@ Clauda“). Co se hýbe v taktech (vesničan běžící domů, posel, skupina up
   jde dál. Skupina do lesa jí doma (Ú7) – vynechá se. **Cesta** (`moveFlights` po poslech):
   `stepMover` tempem `marchSpeed` (pěší, ranění pomaleji, dobytek a vozy tempem stáda); v lese
   `hidden` + `refuge-hidden` domů na týž den (zásoby a stádo, které donesli), v hradišti `arrived` +
-  `refuge-arrive` hostiteli den nato (zbylí lidé, zásoby po jídle, stádo; `fromName`) a majiteli
-  upozornění `refuge-arrived` (`hostName`). Nemá-li cestou kudy (mapa se od odchodu změnila), stojí
+  `refuge-arrive` hostiteli den nato (zbylí lidé, zásoby po jídle, stádo; `fromName`), domovské
+  vsi týž den zápis kroniky `refuge-arrived` (`people`, `villageId` a `villageName` hradiště – tělo
+  schránky `chronicle`; „Lidé došli do hradiště Hradec.“, jméno maskuje `mask-village-names.ts`)
+  a pozorovateli upozornění `refuge-arrived` (`hostName`) – to je zpráva do kroniky, záložka
+  Upozornění ho neukáže (absence.md – Upozornění jen to, na co je potřeba reagovat). Nemá-li cestou kudy (mapa se od odchodu změnila), stojí
   a další den to zkusí znovu (`stuckDay`) – do hradiště se nepřenese (Martin 17. 11. 2026); tažení
   skončí (`finish` → `settleFlights`) – skupina dojde, kam šla (návrh Clauda – zbytek cesty se
   nesimuluje).
