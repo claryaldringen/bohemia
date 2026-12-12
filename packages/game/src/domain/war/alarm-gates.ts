@@ -93,10 +93,31 @@ export function stewardGatesEnd(
   for (const v of host.alarm?.villages ?? []) {
     const g = v.gates;
     if (!g || g.opened || kinStays(s, alarmCellOf(v), ctx)) continue;
-    const day = Math.max(s.day, returnDayAfter(g.threatDay));
-    villageEvent(host, out, v.villageId, day, { kind: 'steward-gates', closed: false });
+    villageEvent(host, out, v.villageId, openDay(g, s.day), {
+      kind: 'steward-gates',
+      closed: false,
+    });
     g.opened = true;
   }
+}
+
+/**
+ * Výprava `s` končí bez dopočtu (Začít znovu po konci hry ji ukončí přímo – `restartGame`): brány,
+ * které kvůli ní správce zavřel a ještě neotevřel – ves `villageId` je otevře v den `day` (jako
+ * `stewardGatesEnd`; skupiny příbuzných se neřeší – končí všechny výpravy hráče).
+ */
+export function gatesLeftShut(
+  s: Pick<JourneyState, 'alarm'>,
+  today: number,
+): { villageId: string; day: number }[] {
+  return (s.alarm?.villages ?? []).flatMap((v) =>
+    v.gates && !v.gates.opened ? [{ villageId: v.villageId, day: openDay(v.gates, today) }] : [],
+  );
+}
+
+/** Den otevření bran po konci výpravy: den po odchodu nepřítele (`returnDayAfter`), nejdřív `today`. */
+function openDay(g: NonNullable<AlarmVillage['gates']>, today: number): number {
+  return Math.max(today, returnDayAfter(g.threatDay));
 }
 
 /**

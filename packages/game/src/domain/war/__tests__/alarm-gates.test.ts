@@ -5,18 +5,19 @@ import { applyInboxDay, type NewVillageEvent, type VillageEvent } from '../../vi
 import type { Fortification } from '../../village/fortification/types';
 import type { TileCell, VillageState } from '../../village/types';
 import { alarmOwnGates } from '../alarm';
-import { stewardGatesShut } from '../alarm-gates';
+import { gatesLeftShut, stewardGatesShut } from '../alarm-gates';
 import type { AlarmOwner, AlarmVillage } from '../alarm-types';
 import type { CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
 import { journeyAlarmHost } from '../journey-alarm';
 import { journeyWrecks, seenWithWrecks } from '../journey-site';
 import { journeyOwnGates } from '../journey-carts';
-import type { JourneyState } from '../journey-types';
+import type { JourneyIntent, JourneyState } from '../journey-types';
 import { marchPath } from '../march';
 import { MarchGridMemo, type Pos } from '../march-grid';
 import { battleFieldOf } from '../raid';
 import type { SeenCell } from '../seen';
+import type { GridCell } from '../../village/people/world-grid';
 import { gridOf, tickContext } from '../tick-context';
 import { hoursPerTick, msOfTick } from '../ticks';
 import { land, palisade } from './battle-fixtures';
@@ -157,6 +158,56 @@ function inChunks(
   return { state, events };
 }
 
+type Runner = (
+  start: JourneyState,
+  toTick: number,
+  every: number,
+  w: CampaignWorld,
+  intents?: readonly JourneyIntent[],
+) => { state: JourneyState; events: NewVillageEvent[] };
+
+/**
+ * Jako `computeWithLoads` ve workeru: každé kolo `every` taktů má vlastní svět skupin jiných výprav
+ * (`partiesOn` – mapa, na kterou se kolo ptá poprvé, vrátí null a takt čeká; dočtená je prázdná)
+ * a po dočtení pokračuje ze stavu, který krok vrátil s `waiting`. Mezi koly kontrolní bod přes JSON.
+ */
+function workerRounds(
+  start: JourneyState,
+  toTick: number,
+  every: number,
+  w: CampaignWorld,
+  intents: readonly JourneyIntent[] = [],
+): { state: JourneyState; events: NewVillageEvent[] } {
+  const key = (c: GridCell): string => `${c.x},${c.y}`;
+  let state = start;
+  const events: NewVillageEvent[] = [];
+  while (state.tick < toTick && !journeyFinished(state)) {
+    const known = new Set<string>();
+    const asked = new Set<string>();
+    const world: CampaignWorld = {
+      ...w,
+      partiesOn: (cell) => {
+        if (known.has(key(cell))) return [];
+        asked.add(key(cell));
+        return null;
+      },
+    };
+    const target = Math.min(toTick, state.tick + every);
+    let round = state;
+    for (let load = 0; load < 8; load++) {
+      const step = stepJourney(round, target, intents, world);
+      events.push(...step.villageEvents);
+      round = step.state;
+      if (!step.waiting) break;
+      expect(asked.size).toBeGreaterThan(0);
+      for (const k of asked) known.add(k);
+      asked.clear();
+    }
+    state = JSON.parse(JSON.stringify(round)) as JourneyState;
+  }
+  return { state, events };
+}
+
 /** Události bran Kněžic (hradiště varované poslem rozhoduje o svých branách samo). */
 const gateEvents = (events: readonly NewVillageEvent[]): unknown[] =>
   events
@@ -260,36 +311,38 @@ describe('správce zavře brány při varování (fortifications.md – Kdo zav�
   });
 });
 
-describe('správce otevře brány den po odchodu nepřítele', () => {
-  /** Rozhodnutí, pak dny s výpravou na mapě (`stay`) a odchod hloučků z mapy (`leave`). */
-  function afterLeave(
-    leave: { x: number; y: number },
-    stayDays: number,
-  ): {
-    state: JourneyState;
-    events: NewVillageEvent[];
-    decidedDay: number;
-  } {
-    const w = worldOf();
-    const first = inChunks(journey(), DECIDED, 40, w);
-    const decidedDay = first.state.day;
-    const ticksPerDay = Math.ceil(24 / hoursPerTick(clock));
-    let state = first.state;
-    const events = [...first.events];
-    const stay = inChunks(state, state.tick + stayDays * ticksPerDay, 40, w);
-    state = stay.state;
-    events.push(...stay.events);
-    expect(gateEvents(events)).toEqual([{ kind: 'steward-gates', closed: true }]);
-    expect(kneziceAlarm(state)?.gates?.threatDay).toBe(state.day);
-    for (const g of state.groups) {
-      g.cell = { ...leave };
-      g.pos = leave.x === HOME.cell.x && leave.y === HOME.cell.y ? { ...HOME.pos } : { x: 0, z: 0 };
-    }
-    const rest = inChunks(state, state.tick + 3 * ticksPerDay, 40, w);
-    events.push(...rest.events);
-    return { state: rest.state, events, decidedDay };
+/** Rozhodnutí, pak dny s výpravou na mapě (`stay`) a odchod hloučků z mapy (`leave`). */
+function afterLeave(
+  leave: { x: number; y: number },
+  stayDays: number,
+  run: Runner = inChunks,
+): {
+  state: JourneyState;
+  events: NewVillageEvent[];
+  decidedDay: number;
+} {
+  const w = worldOf();
+  const first = run(journey(), DECIDED, 40, w);
+  const decidedDay = first.state.day;
+  const ticksPerDay = Math.ceil(24 / hoursPerTick(clock));
+  let state = first.state;
+  const events = [...first.events];
+  const stay = run(state, state.tick + stayDays * ticksPerDay, 40, w);
+  state = stay.state;
+  events.push(...stay.events);
+  expect(gateEvents(events)).toEqual([{ kind: 'steward-gates', closed: true }]);
+  expect(kneziceAlarm(state)?.gates?.threatDay).toBe(state.day);
+  for (const g of state.groups) {
+    g.cell = { ...leave };
+    g.pos = leave.x === HOME.cell.x && leave.y === HOME.cell.y ? { ...HOME.pos } : { x: 0, z: 0 };
   }
+  // po odchodu kolo po taktu – ve `workerRounds` padne konec výpravy na první takt kola
+  const rest = run(state, state.tick + 3 * ticksPerDay, 1, w);
+  events.push(...rest.events);
+  return { state: rest.state, events, decidedDay };
+}
 
+describe('správce otevře brány den po odchodu nepřítele', () => {
   it('výprava odejde z mapy – otevře jednou v den po odchodu, nepřítel na mapě posouvá den', () => {
     const r = afterLeave({ x: 0, y: 1 }, 2);
     expect(gateEvents(r.events)).toEqual([
@@ -312,6 +365,74 @@ describe('správce otevře brány den po odchodu nepřítele', () => {
       { kind: 'steward-gates', closed: true },
       { kind: 'steward-gates', closed: false },
     ]);
+  });
+});
+
+describe('otevření brán na každé cestě konce výpravy – svět jako ve workeru (`workerRounds`)', () => {
+  const ticksPerDay = Math.ceil(24 / hoursPerTick(clock));
+  const OPEN = { kind: 'steward-gates', closed: false };
+  const SHUT = { kind: 'steward-gates', closed: true };
+
+  /** Otevření brán Kněžic a konec výpravy pro Lhotu (`away-ends`) – každé právě jednou. */
+  function expectOpenedOnce(r: { state: JourneyState; events: NewVillageEvent[] }): void {
+    expect(gateEvents(r.events)).toEqual([SHUT, OPEN]);
+    expect(kneziceAlarm(r.state)?.gates?.opened).toBe(true);
+    const open = r.events.find(
+      (e) => e.villageId === 'knezice' && e.body.kind === 'steward-gates' && !e.body.closed,
+    )!;
+    expect(open.day).toBeGreaterThan(kneziceAlarm(r.state)!.gates!.threatDay);
+  }
+
+  it('výprava odejde z mapy (přechod na jinou mapu) – otevře den po odchodu', () => {
+    const r = afterLeave({ x: 0, y: 1 }, 1, workerRounds);
+    expect(journeyFinished(r.state)).toBe(false);
+    expectOpenedOnce(r);
+  });
+
+  it.each([
+    ['Domů', { kind: 'home' as const }],
+    ['Začít znovu – rod převezme NPC (`all-home`)', { kind: 'all-home' as const, playerId: 'npc' }],
+  ])('%s – skupina dojde domů, otevře jednou', (_, body) => {
+    const w = worldOf();
+    const first = workerRounds(journey(), DECIDED, 40, w);
+    const intent: JourneyIntent = { tick: DECIDED + 1, seq: 1, byPlayer: 'p1', body };
+    const r = workerRounds(first.state, DECIDED + 20 * ticksPerDay, 1, w, [intent]);
+    expect(journeyFinished(r.state)).toBe(true);
+    expectOpenedOnce({ state: r.state, events: [...first.events, ...r.events] });
+    expect(r.events.filter((e) => e.body.kind === 'away-ends')).toHaveLength(1);
+  });
+
+  it('smrt (i zajetí – muž výpravu opustí) na mapě vsi – výprava skončí, otevře jednou', () => {
+    const base = worldOf();
+    const first = workerRounds(journey(), DECIDED, 40, base);
+    const day = first.state.day;
+    // lidé výpravy ve své vsi už nejsou – další den padnou (`homeDay`), výprava bez lidí skončí
+    const empty = village([kin({ id: 9, age: 30, sex: 'male' }, SUMMER)], undefined, {
+      lastDay: SUMMER,
+    });
+    const w: CampaignWorld = {
+      ...base,
+      villageAt: (id, d) => (id === 'lhota' && d > day ? empty : base.villageAt(id, d)),
+    };
+    const r = workerRounds(first.state, DECIDED + 5 * ticksPerDay, 1, w);
+    expect(journeyFinished(r.state)).toBe(true);
+    expect(r.state.groups.every((g) => g.cell.x === CELL.x && g.cell.y === CELL.y)).toBe(true);
+    expectOpenedOnce({ state: r.state, events: [...first.events, ...r.events] });
+  });
+
+  it('konec hry (Začít znovu ukončí výpravu bez dopočtu) – `gatesLeftShut`', () => {
+    const first = workerRounds(journey(), DECIDED, 40, worldOf());
+    const g = kneziceAlarm(first.state)!.gates!;
+    expect(gatesLeftShut(first.state, g.threatDay - 5)).toEqual([
+      { villageId: 'knezice', day: g.threatDay + 1 },
+    ]);
+    expect(gatesLeftShut(first.state, g.threatDay + 9)).toEqual([
+      { villageId: 'knezice', day: g.threatDay + 9 },
+    ]);
+    const opened = structuredClone(first.state);
+    kneziceAlarm(opened)!.gates!.opened = true;
+    expect(gatesLeftShut(opened, g.threatDay)).toEqual([]);
+    expect(gatesLeftShut({}, g.threatDay)).toEqual([]);
   });
 });
 

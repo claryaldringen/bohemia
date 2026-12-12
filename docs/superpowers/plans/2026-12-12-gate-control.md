@@ -230,8 +230,17 @@ záznam `gates` ve varování výpravy A, událost `steward-gates` ve schránce 
 B hned (překryv), boj nájezdu se zavřenými branami (`closedGates`) a vojvodu A přes hradbu (žebřík
 či průlom, dovnitř nevklouzne); otevření po Domů a zápisu skupiny na domovskou mapu A (událost
 `steward-gates { closed: false }`, scéna B brány otevřené) – den po odchodu je v pomalém světě
-za hodiny, proto ho dopíše konec výpravy, nebo zápis posune `threatDay` o den zpět. **Otevřeno:** otevírací
-fáze testu správce v 2 ze 6 běhů nedostala událost `steward-gates { closed: false }` do 300 s (zavření
-a boj prošly) – neprošetřeno, zda jde o chybu hry (podezření: konec výpravy či `phase === 'done'`
-v `journeyAlarmStep` mine `stewardGatesStep` / `stewardGatesEnd`), nebo o přetížený stroj. Scénu oba testy čtou přes nový háček
+za hodiny, proto ho dopíše konec výpravy, nebo zápis posune `threatDay` o den zpět. **Vyřešeno (chyba
+hry):** otevírací fáze testu správce v 2 ze 6 běhů nedostala `steward-gates { closed: false }` – výprava
+A skončila doma (Domů) dřív, než zápis posunul `threatDay`, a v taktu konce se `stewardGatesEnd` ptal
+na skupiny jiných výprav na mapě B (`partiesOn`) v kole workeru poprvé; `MissingData` z
+`journeyAlarmEnd` vrátil z `stepJourney` už skončený stav (`current` přiřazený před koncem), takt
+se po dočtení nespočetl znovu a jeho události (otevření bran i `away-ends`) se ztratily – brány by
+zůstaly zavřené napořád. Oprava: takt platí, až doběhne i konec výpravy. Druhá díra: Začít znovu po
+konci hry ukončí výpravy bez dopočtu – otevření teď pošle `endJourneyAtHome` (`gatesLeftShut`).
+Unit testy `alarm-gates.test.ts` (`workerRounds` – kola jako ve workeru: přechod na jinou mapu,
+Domů, `all-home`, smrt na mapě vsi) a `restart-game.test.ts`. K tomu chyba testu: zápis skupiny na
+mapu A (`placeReturning`) přepíše worker, který bod uloží ze stejného taktu (`saveCheckpoint` hlídá
+jen takt) – skupina pak šla domů přes mapu B hodiny a test `threatDay` neposunul; test teď čeká, až
+další čtení bodu najde skupinu na mapě A. Scénu oba testy čtou přes nový háček
 `fortGates` (`FortificationRenderer.update`). Celé `npm run test:e2e` běží zvlášť po sloučení.

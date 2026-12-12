@@ -275,17 +275,20 @@ export function stepJourney(
     while (end < pending.length && pending[end]!.tick === tick) end++;
     const out: TickOut = { events: [], notices: [], knowledge: [] };
     try {
-      const before = current;
       // hráč výpravy podle taktu – po záměru `all-home` platí jen záměry NPC účtu
       const owner = current.playerId;
       const now = pending.slice(next, end).filter((i) => accepted(i, owner));
-      current = journeyTick(current, tick, now, ctx, out);
+      const after = journeyTick(current, tick, now, ctx, out);
       // výprava skončila – posli domů, uprchlíci dojdou (jako `finish` tažení – Úloha B5); posel
       // a svolaní muži, na jejichž záměr už nedojde, jsou doma hned
-      if (journeyFinished(current) && !journeyFinished(before)) {
-        journeyAlarmEnd(current, ctx, out);
-        strandedIntents(current, intents, tick, out);
+      if (journeyFinished(after)) {
+        journeyAlarmEnd(after, ctx, out);
+        strandedIntents(after, intents, tick, out);
       }
+      // takt platí, až doběhne i konec výpravy – čeká-li konec na data (`MissingData`, např.
+      // `partiesOn` v `stewardGatesEnd`), takt se po dočtení spočte znovu; jinak by skončená výprava
+      // zůstala bez událostí taktu (otevření bran, `away-ends`) a konec by se už nedopočetl
+      current = after;
     } catch (error) {
       if (!(error instanceof MissingData)) throw error;
       const waiting = { cells: error.cells, villageIds: error.villageIds };

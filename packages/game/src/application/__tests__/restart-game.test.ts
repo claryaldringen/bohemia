@@ -606,6 +606,54 @@ describe('restartGame s abandon (nabídka hry)', () => {
     expect(save).toBe('stale');
     expect(await journeys.activeOfPlayer(PLAYER)).toEqual([]);
   }, 30_000);
+
+  it('discard: cizí ves, jejíž brány kvůli výjezdu zavřel správce, je otevře (fortifications.md – Kdo zavírá bránu)', async () => {
+    const { settlements, villages, villageId } = await playerWithVillage(false);
+    villages.archivedSettlements = settlements.archived;
+    const foreign = (await villages.create(
+      'cizi-sidlo',
+      'Kněžice',
+      villages.records.get(villageId)!.state,
+    ))!;
+    const journeys = new InMemoryJourneys();
+    const running = runningJourney(villageId);
+    // správce Kněžic zavřel brány před třemi dny, výjezd je ještě neotevřel
+    running.alarm = {
+      villages: [
+        {
+          villageId: foreign.id,
+          owner: { playerId: null, npc: true, houseId: 'h-2' },
+          seenTick: LAUNCH,
+          seenAt: { cell: { x: 1, y: 0 }, pos: { x: 0, z: 0 } },
+          warnTick: LAUNCH,
+          by: 'villager',
+          decided: 'steward',
+          gates: { day: TODAY - 3, tick: LAUNCH, threatDay: TODAY - 3 },
+        },
+      ],
+      messengers: [],
+      flights: [],
+      nextRef: 0,
+    };
+    await journeys.create(running);
+    const deps = {
+      settlements,
+      villages,
+      landscapes,
+      worldSeed: 4242,
+      houses: new InMemoryHouses(),
+      ...noArmies(),
+      journeys,
+      now: () => NOW,
+    };
+    const input = { playerId: PLAYER, today: TODAY, abandon: true, discard: true };
+    expect((await restartGame(deps, input)).ok).toBe(true);
+    const gates = (): unknown[] =>
+      villages.inbox.events
+        .filter((e) => e.body.kind === 'steward-gates')
+        .map((e) => [e.villageId, e.day, e.body]);
+    expect(gates()).toEqual([[foreign.id, TODAY + 1, { kind: 'steward-gates', closed: false }]]);
+  }, 30_000);
 });
 
 /** Běžící výjezd hráče z jeho vsi `villageId` (vojvoda je osoba 1). */

@@ -2856,12 +2856,22 @@ nepřátelské úmysly“ (fortifications.md – Kdo zavírá bránu).
   pošle `steward-gates { closed: false }` a zapíše `opened`. Výprava skončila dřív
   (`journeyAlarmEnd` → `stewardGatesEnd`) – otevření na `max(dnes, returnDayAfter(threatDay))`,
   nestojí-li na mapě vsi jiná výprava téhož rodu (tu nechá jejímu varování). Jiné rody mají vlastní
-  výpravu a vlastní varování (návrh Clauda).
+  výpravu a vlastní varování (návrh Clauda). Všechny konce výpravy (Domů, konec nájezdu, dezerce,
+  smrt či zajetí posledních lidí, `all-home` po Začít znovu) vedou přes `settleDone` / zánik domova
+  do `stepJourney` → `journeyAlarmEnd`; takt platí, až doběhne i ten – čeká-li konec na data
+  (`partiesOn` v `stewardGatesEnd` se v kole workeru ptá na mapu vsi poprvé – `MissingData`), takt se
+  po dočtení spočte znovu (dřív zůstal stav `done` bez událostí taktu – otevření i `away-ends` se
+  ztratily a brány zůstaly zavřené napořád). Začít znovu po konci hry výpravu ukončí bez dopočtu
+  (`restartGame` – `endJourneyAtHome`): otevření pošle sám (`gatesLeftShut`, ref
+  `journey:<id>:restart-gates:<ves>`, den `max(dnes + 1, returnDayAfter(threatDay))`).
 - **Ves** – `steward-gates` (`inbox.ts` → `stewardGates` v `fortification/gate-state.ts`): zavře
   použitelné otevřené brány (`closed: 'steward'`), otevře jen zavřené správcem; brána hráče
   zůstane. Idempotentní.
 - Testy `war/__tests__/alarm-gates.test.ts` (zavření, překryv v mřížce a boji, posel vyjde, lidé vsi
-  projdou, hráč u hry nic, po kouscích, otevření po odchodu a na konci výpravy, použití ve vsi).
+  projdou, hráč u hry nic, po kouscích, otevření po odchodu a na konci výpravy, použití ve vsi;
+  `workerRounds` – kola jako ve workeru s dočítáním `partiesOn`: přechod na jinou mapu, Domů,
+  `all-home`, smrt na mapě vsi, `gatesLeftShut`) a `restart-game.test.ts` (discard otevře brány cizí
+  vsi).
 
 ## Převedené tažení (plán 2026-12-06-groups – Úloha B10 – domain/war/campaign-to-journey.ts)
 

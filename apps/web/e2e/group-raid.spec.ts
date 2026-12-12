@@ -1194,10 +1194,12 @@ test('Správce zavře brány při varování: boj začne se zavřenými, po odch
           if (await home.isVisible()) await home.click();
           return false;
         }
-        return placeReturning(A.seat.settlementId, cellA, {
-          x: A.dwelling.x + 45,
-          z: A.dwelling.z,
-        });
+        // zápis bodu přepíše worker, který ho uloží ze stejného taktu (`saveCheckpoint` hlídá jen
+        // takt) – skupina by šla domů přes mapu B hodiny; hotovo, až další čtení najde skupinu na A
+        const group = s.groups[0];
+        if (group?.cell.x === cellA.x && group.cell.y === cellA.y) return true;
+        await placeReturning(A.seat.settlementId, cellA, { x: A.dwelling.x + 45, z: A.dwelling.z });
+        return false;
       },
       { timeout: 180_000, intervals: [2000], message: output },
     )
