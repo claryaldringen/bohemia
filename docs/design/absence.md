@@ -83,6 +83,25 @@ a kroniku.“
   sloučit do jedné knihy se záložkami“): Kronika, Svět a Upozornění jsou záložky jedné knihy
   v liště; číslo nepřečtených upozornění je u knihy a klik na ni je otevře, jinak naposledy
   otevřenou záložku (návrh Clauda). Kód: `docs/code/web-ui.md` – Kniha.
+- **Upozornění jen to, na co je potřeba reagovat** – Martin 12. 12. 2026: „**V upozornění je teď
+  jen, že se někdo vrátil, což je informace k hovnu a nechápu, proč tam je. V upozorněních by
+  měly být věci, na které je potřeba reagovat**“; rozdělení níž je návrh Clauda, Martin: „Ano,
+  sedí“ (doplněno na jeho otázku „Co narození a pojmenování syna?“). Ostatní zprávy jdou do
+  Kroniky – zprávy rodu, které nepatří ke konkrétní vsi, do kroniky sídelní vsi.
+  - **V Upozorněních:**
+    - nebezpečí – opověď války, cizí vojsko u vsi, varování před skupinou, napadená skupina;
+    - někdo čeká na odpověď – nabídka nebo protinávrh v jednání, nováček žádá o přijetí, žaloba
+      a odpověď obžalovaného (pán soudí), vazal prosí o pomoc či o ochranu, svolání, odvody
+      k potvrzení, porušený slib míru (pán rozhoduje), ohlášený průchod, končí ochrana;
+    - rod – hráčův muž zemřel a hráč hraje za jiného, syn či vojvoda čeká na jméno, mladší syn po
+      pohřbu volí, kam odejde (lhůta), rodina čeká na dům;
+    - ves – při poplachu se ptá, co dělat (rozhoduje hráč, ne správce); problémy, dokud trvají:
+      šetří jídlem, hladoví, umírají hlady, stavba stojí, dílna nemá uhlí, rudu, hlínu či dřevo,
+      chybí osivo, chybí humno před žněmi, plný hřbitov, ohrady nestačí.
+  - **Do Kroniky:** návraty výprav, tažení, útěku a posla; jednání přijato, odmítnuto, stažené či
+    vypršelé; nováček přijat či přidělen, pozvaný se rozehrál; rozsudek, odeslané odvody,
+    vypovězené vazalství, odtržení vsi; splněné či vypršelé svolání, obchod skupiny, mír, výkupné,
+    vrácení lidí, poznané křesťanství.
 - **Upozornění vsi do kroniky** (Martin 9. 11. 2026: „Ano, ať se zapisují do kroniky“;
   implementováno): trvalé stavy vsi z upozornění (hlad a šetření jídlem, chybějící suroviny
   dílen, koně bez obilí, stáda bez místa…) zapíše simulace do kroniky vsi **při začátku a konci
