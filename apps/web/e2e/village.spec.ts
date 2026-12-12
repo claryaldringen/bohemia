@@ -1374,7 +1374,22 @@ test('mladší syn po pohřbu zvolí směr – výprava vyrazí hned, mateřská
   await expect.poll(async () => (await maps()).length, { timeout: 30_000 }).toBe(2);
   const [, east] = await maps();
   const travelling = await villageOf(east!.id);
-  expect(travelling.state.journey).toMatchObject({ direction: 'E', lordId: sonId });
+  // Na východním políčku může téct řeka kostry – ves syna pak vznikne na nejbližším suchém
+  // a lidé jdou směrem cesty k němu (new-village.ts – targetSettlement); kam test hráče usadí,
+  // záleží na ostatních testech.
+  const grid = async (id: string): Promise<{ x: number; y: number }> =>
+    (
+      await query<{ x: number; y: number }>(
+        'SELECT grid_x AS x, grid_y AS y FROM settlement WHERE id = $1',
+        [id],
+      )
+    )[0]!;
+  const [from, to] = [await grid(s.settlementId), await grid(east!.id)];
+  const eastNeighbour = to.x === from.x + 1 && to.y === from.y;
+  expect(travelling.state.journey).toMatchObject({ lordId: sonId });
+  if (eastNeighbour) expect(travelling.state.journey?.direction).toBe('E');
+  else
+    expect(Math.max(Math.abs(to.x - from.x - 1), Math.abs(to.y - from.y))).toBeLessThanOrEqual(2);
   // výprava vyrazila hned, správce na cestě vypnutý; hráčův muž přešel na novou ves
   expect(travelling.state.steward?.on).toBe(false);
   const [house] = await query<{ lord_village_id: string; pending: unknown }>(
