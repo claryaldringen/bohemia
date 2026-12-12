@@ -10,14 +10,16 @@ import { CONNECTION_FAILED } from '../village-data';
 
 // Panel Trh (markets.md – Pravidla 8): zavření všech panelů zavře i trh a zpožděná odpověď
 // staršího otevření nepřepíše novější stav ani zavřený panel. Záložky Rod a Vazalové
-// (family-tree.md – Záložky knihy) se střídají; odúmrti načte jen Vazalové.
+// (family-tree.md – Záložky knihy) se střídají; odúmrti načte jen Vazalové, rodokmen jen Rod.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const getMarketOverview = vi.fn();
 const getMarketPeople = vi.fn();
 const protectionView = vi.fn();
+const familyTree = vi.fn();
 vi.mock('@/app/game/actions', () => ({
+  familyTree: (): Promise<unknown> => familyTree(),
   getMarketOverview: (input: unknown): Promise<unknown> => getMarketOverview(input),
   getMarketPeople: (input: unknown): Promise<unknown> => getMarketPeople(input),
   levyDialogs: vi.fn(),
@@ -28,6 +30,7 @@ vi.mock('@/app/game/actions', () => ({
 let panels: Panels | null = null;
 let root: Root;
 const loads: string[] = [];
+const houseErrors: (string | null)[] = [];
 const first = { id: 'v1', stamp: 'v1@1' } as VillageView;
 const viewRef = { current: first };
 
@@ -35,7 +38,7 @@ function Host({ view = first }: { view?: VillageView }): ReactElement | null {
   panels = usePanels({
     refreshHouse: () => (loads.push('rod'), Promise.resolve()),
     refreshEscheats: () => (loads.push('odúmrti'), Promise.resolve()),
-    setHouseError: () => undefined,
+    setHouseError: (error) => void houseErrors.push(error),
     view,
     viewRef,
   });
@@ -66,7 +69,10 @@ beforeEach(() => {
   getMarketOverview.mockReset();
   getMarketPeople.mockReset();
   protectionView.mockReset();
+  familyTree.mockReset();
+  familyTree.mockImplementation(() => (loads.push('rodokmen'), new Promise(() => undefined)));
   loads.length = 0;
+  houseErrors.length = 0;
   root = createRoot(document.createElement('div'));
   act(() => root.render(<Host />));
 });
@@ -76,10 +82,10 @@ afterEach(() => {
 });
 
 describe('usePanels – záložky Rod a Vazalové', () => {
-  it('Rod načte rod bez odúmrtí, Vazalové rod i odúmrti; jedna zavře druhou i Válku', () => {
+  it('Rod načte rod a rodokmen bez odúmrtí, Vazalové rod i odúmrti; jedna zavře druhou i Válku', () => {
     act(() => panels!.openHouse());
     expect(panels!.houseOpen).toBe(true);
-    expect(loads).toEqual(['rod']);
+    expect(loads).toEqual(['rod', 'rodokmen']);
     loads.length = 0;
     act(() => panels!.openVassals());
     expect(panels!.vassalsOpen).toBe(true);
@@ -95,6 +101,32 @@ describe('usePanels – záložky Rod a Vazalové', () => {
     act(() => panels!.openVassals());
     act(() => panels!.closeVassals());
     expect(panels!.vassalsOpen).toBe(false);
+  });
+
+  it('rodokmen z odpovědi; pozdní odpověď staršího otevření nepřepíše novější', async () => {
+    expect(panels!.family).toBeNull();
+    const older = deferred();
+    const newer = deferred();
+    familyTree.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+    act(() => panels!.openHouse());
+    act(() => panels!.openHouse());
+    const fresh = { unknownHeads: [], rows: [] };
+    await act(async () => newer.resolve(fresh));
+    expect(panels!.family).toBe(fresh);
+    await act(async () =>
+      older.resolve({ unknownHeads: [{ reign: '500–', label: 'x' }], rows: [] }),
+    );
+    expect(panels!.family).toBe(fresh);
+  });
+
+  it('chyba rodokmenu česky, nedostupný server je chyba spojení', async () => {
+    familyTree.mockResolvedValueOnce({ error: 'Svět teď neběží.' });
+    await act(async () => panels!.openHouse());
+    expect(houseErrors).toEqual([null, 'Svět teď neběží.']);
+    houseErrors.length = 0;
+    familyTree.mockRejectedValueOnce(new Error('síť'));
+    await act(async () => panels!.openHouse());
+    expect(houseErrors).toEqual([null, CONNECTION_FAILED]);
   });
 });
 

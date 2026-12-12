@@ -6,6 +6,7 @@ import {
   dismissSteward,
   counterNegotiation,
   declareWar,
+  familyTree,
   answerComplaint,
   fileComplaint,
   judgeDispute,
@@ -31,6 +32,7 @@ import { gameDeps, playerToday } from './game';
 import { exclusivePlayer } from './exclusive';
 import { getPlayerLock } from './db';
 import type { NegotiationAnswer } from './house-input';
+import { familyView, type FamilyView } from './family-view';
 import { houseView, type HouseView } from './house-view';
 import { newcomerStatusView, type NewcomerStatusView } from './newcomer-view';
 import type { TermItem } from '@bohemia/game';
@@ -52,6 +54,18 @@ export async function housePanelForPlayer(
     { playerId, today: today.day },
   );
   return houseView(data, Date.now());
+}
+
+/**
+ * Rodokmen hráčova rodu pro záložku Rod (family-tree.md – Rod – rodokmen): use-case `familyTree`
+ * načte stavy všech vsí rodu – jen při otevření záložky. Bez herního dne chyba česky.
+ */
+export async function familyTreeForPlayer(
+  playerId: string,
+): Promise<FamilyView | { error: string }> {
+  const today = await playerToday(playerId);
+  if (!today.ok) return { error: today.error };
+  return familyView(await familyTree(gameDeps(), { playerId, today: today.day }));
 }
 
 /** Vydá pozvánku; vrací kód (bez pomlčky) k zobrazení, nebo důvod odmítnutí česky. */

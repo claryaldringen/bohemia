@@ -963,10 +963,10 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
 
 - **Soubory** (refaktoring 11. 11. 2026): `VassalsPanel.tsx` drží stav záložky Vazalové (vybraný
   hráč, rozpracovaná nabídka, vybraná dohoda) a skládá části z `hud/house/` – `parts.tsx` (`Icon`,
-  `Portrait`, `Row`, `Man`, `HouseLink`, `PlayerAction`, `StatusMarks`), `agreements.tsx`
+  `Portrait`, `Row`, `HouseLink`, `PlayerAction`, `StatusMarks`), `agreements.tsx`
   (`AgreementEntry`, `LevyMark`, `AgreementActions`), `FellowComplaint.tsx` a `invites.tsx`
   (`InviteRow`, `inviteLink` – reexport z `VassalsPanel.tsx` kvůli testům). `FamilyPanel.tsx` je
-  záložka Rod (bez vlastního stavu).
+  záložka Rod (bez vlastního stavu), rodokmen kreslí `hud/house/FamilyTree.tsx`.
 - **Kniha** (od 9. 12. 2026; Martin: „Do té knihy přidej i rod a vazaly a upozornění dej na 1.
   místo“): **Rod** (`book-tab-house`, prapor `banner.png`) a **Vazalové** (`book-tab-vassals`,
   štít `shield.png` jako u řádku Vazalové, jazýček `#4a5a86`), viz Kniha níž – vlastní ikona
@@ -976,13 +976,31 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
   (`book-tab-waiting`). Okno, Esc a zavření dává kniha; obě záložky se střídají s ostatními
   záložkami knihy, se záložkou Válka i s nabídkou (`usePanels` – `houseOpen`, `openHouse`,
   `closeHouse` a `vassalsOpen`, `openVassals`, `closeVassals`, předané `useHistoryPanels` jako
-  stránky knihy `house` a `vassals`). `openHouse` načte rod (`refreshHouse`), `openVassals` rod
-  a odúmrti (`refreshEscheats` – dialog Odúmrť se ukáže jen nad Vazaly).
-- **Rod** (`FamilyPanel`, `data-testid="family-panel"`, dialog „Rod“): řada **Rod** (`house-own` –
-  portréty mužů od 16 let `house-own-man`, popisek „Jan, 34 let“, klik přepne na jeho ves; vpravo
-  pečeť nástupnictví bez losu s počtem `house-succession-credits`, jen když nějaké je) a **Jídlo
-  domény** (`house-food`, viz Jídlo domény níž). Řadu mužů nahradí rodokmen
-  ([family-tree.md](../design/family-tree.md) – Rod – rodokmen).
+  stránky knihy `house` a `vassals`). `openHouse` načte rod (`refreshHouse`) a rodokmen
+  (`refreshFamily`), `openVassals` rod a odúmrti (`refreshEscheats` – dialog Odúmrť se ukáže jen
+  nad Vazaly).
+- **Rod** (`FamilyPanel`, `data-testid="family-panel"`, dialog „Rod“): řada **Rod** (`house-own`,
+  značka u horního okraje – `Row` s `align="start"`) – rodokmen a vpravo pečeť nástupnictví bez
+  losu s počtem `house-succession-credits`, jen když nějaké je –, a **Jídlo domény** (`house-food`,
+  viz Jídlo domény níž). Chyba načtení česky nahoře (`family-error`).
+- **Rodokmen** ([family-tree.md](../design/family-tree.md) – Rod – rodokmen, Rozhraní;
+  `hud/house/FamilyTree.tsx`, `data-testid="family-tree"`): strom rodu po otcích, jehož osou je
+  kmen, odsazený po patrech s čarami (`data-guide` – `pipe` svislice předka s mladším
+  sourozencem, `tee` odbočka, `last` poslední dítě, `blank`). Řádek je žijící člen rodu
+  (`family-member` – portrét podle věku a pohlaví, věk číslem `family-age`, manželky vedle muže
+  `family-wife`, hlavní první), zemřelá hlava rodu (`family-head`) nebo spojka (`family-connector`
+  – zemřelý, přes kterého vede cesta k živým); zemřelí mají zašedlý portrét muže (`data-dead`).
+  Hlavy nesou roky vlády číslem (`family-reign` – „531–558“, dnešní „590–“), dnešní hlava praporec
+  (`family-lord-mark`), senior stolec (`family-senior-mark`); každý řádek nese `data-depth`.
+  Hlavy, které strom nezná, jsou řada malých zašedlých portrétů s roky nad stromem
+  (`family-unknown-head`). Popisky jen v `Tooltip`: hlavy „Bořivoj, vládl 531–558“ / „Vratislav,
+  vládne od 590“ / bez jména „Vládl 531–558“, ostatní jen jméno, bez jména bez popisku. Bez vsi
+  a bez vztahu k hlavě; klik nikam nepřepíná (Martin 12. 12. 2026: „sídla můžeš vynechat“).
+  **Data:** server action `familyTree` (`app/game/actions/house.ts`) → `familyTreeForPlayer`
+  (`lib/house.ts` – use-case `familyTree`) → `familyView` (`lib/family-view.ts` – popisky, roky
+  `reignYears`, portréty `personPortrait`, čáry); načte se jen při otevření záložky Rod
+  (`usePanels` – `family`, `refreshFamily`; pozdní odpověď staršího otevření novější nepřepíše,
+  chyba do `setHouseError`).
 - **Vazalové** (`VassalsPanel`, `data-testid="house-panel"` – obsah knihy, dialog nese název
   „Vazalové“): řady se značkou s popiskem (pod značkou doprava – vlevo by ho posuvný obsah knihy
   ořízl) – **Páni** (bez pánů praporec
@@ -1000,7 +1018,8 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
 - **Ikony** `public/icons/house/` (banner, seal, shield, hourglass, cross, succession, copy, hands, handshake, pen, gate – vlastní
   kresba, CC0, zdroj v `public/icons/LICENSES.md`).
 - Testy: `hud/__tests__/VassalsPanel.behavior.test.tsx`, `hud/__tests__/FamilyPanel.behavior.test.tsx`,
-  `lib/__tests__/house-view.test.ts`; e2e `e2e/multiplayer.spec.ts` (A vydá kód → B se zaregistruje
+  `lib/__tests__/house-view.test.ts`, `lib/__tests__/family-view.test.ts`,
+  `village-game/__tests__/use-panels.behavior.test.tsx`; e2e `e2e/multiplayer.spec.ts` (A vydá kód → B se zaregistruje
   s kódem → vazalství a upozornění → C vidí oba v seznamu hráčů). E2e otevírají Vazalové pomocníky
   `openVassalsPanel` / `reopenVassalsPanel` (`e2e/helpers.ts` – kniha na záložce Vazalové, `reopen`
   knihu napřed zavře, ať se data načtou znovu) a Rod pomocníkem `openFamilyPanel`.

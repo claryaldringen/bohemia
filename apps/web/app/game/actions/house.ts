@@ -5,6 +5,7 @@ import {
   blockHouseForPlayer,
   unblockHouseForPlayer,
   housePanelForPlayer,
+  familyTreeForPlayer,
   houseSpareForPlayer,
   renounceVassalageForPlayer,
   dismissStewardForPlayer,
@@ -22,6 +23,7 @@ import {
 } from '@/lib/house';
 import { type NewcomerStatusView } from '@/lib/newcomer-view';
 import { decidePrisonerForPlayer } from '@/lib/prisoners';
+import { type FamilyView } from '@/lib/family-view';
 import { type HouseView } from '@/lib/house-view';
 import { type MacroSpare } from '@bohemia/game';
 import {
@@ -48,6 +50,16 @@ export async function housePanel(): Promise<HouseView | { error: string }> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };
   return housePanelForPlayer(id);
+}
+
+/**
+ * Rodokmen rodu hráče pro záložku Rod (family-tree.md – Rod – rodokmen): strom rodu, jehož osou je
+ * kmen, bez vsí. Bez vstupu; hráč jen ze session.
+ */
+export async function familyTree(): Promise<FamilyView | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  return familyTreeForPlayer(id);
 }
 
 /** Vydá novou pozvánku (nejvýš tři nevyužité): `{ code }` bez pomlčky, nebo důvod česky. */

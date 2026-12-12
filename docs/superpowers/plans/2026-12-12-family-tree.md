@@ -418,13 +418,13 @@ motherVillage, head, successionDay })` – `head` je číslo hlavy ve vsi hlavy,
 - Test: `lib/__tests__/family-view.test.ts`, `hud/__tests__/FamilyPanel.behavior.test.tsx`
 - Docs: `docs/code/web-ui.md` – Rod
 
-- [ ] **Step 1: Testy** – pohled: roky „531–558“ / „558–“, popisky hlav (se jménem, bez jména,
+- [x] **Step 1: Testy** – pohled: roky „531–558“ / „558–“, popisky hlav (se jménem, bez jména,
       dnešní hlava), popisky ostatních jen jméno (bez vsi, bez vztahu k hlavě), portrét podle věku
       a pohlaví; komponenta: `family-member` odsazený pod otcem, hlavy s roky (dnešní s praporcem),
       `family-unknown-head` nad stromem, zašedlá `family-connector`, stolec u seniora, klik nikam
       nepřepíná, popisky jen v `Tooltip` (žádný viditelný text kromě čísel, žádný název vsi).
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 10, 16) → **Step 4:** PASS.
-- [ ] **Step 5:** docs, commit `feat(web): rodokmen v záložce Rod`.
+- [x] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 10, 16) → **Step 4:** PASS.
+- [x] **Step 5:** docs, commit `feat(web): rodokmen v záložce Rod`.
 
 ### Úloha 9: Web – strom vazalů v záložce Vazalové
 

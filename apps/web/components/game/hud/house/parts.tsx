@@ -1,7 +1,7 @@
 'use client';
 
 import { type ReactElement, type ReactNode } from 'react';
-import type { HouseLinkView, PortraitView } from '@/lib/house-view';
+import type { HouseLinkView } from '@/lib/house-view';
 import { breachLabel, hungerLabel } from '@/lib/terms-view';
 import type { HungerLevel } from '@bohemia/game';
 import { LanguageIcon } from '../LanguageChoice';
@@ -35,17 +35,20 @@ export function Row({
   label,
   marker,
   testId,
+  align = 'center',
   children,
 }: {
   label: string;
   marker: ReactNode;
   testId: string;
+  /** Značka u horního okraje (`start` – vysoký obsah jako rodokmen), jinak uprostřed. */
+  align?: 'center' | 'start';
   children: ReactNode;
 }): ReactElement {
   return (
     <div
       data-testid={testId}
-      className="flex items-center gap-2 border-t border-[#5c4526] py-2 first:border-t-0"
+      className={`flex gap-2 border-t border-[#5c4526] py-2 first:border-t-0 ${align === 'start' ? 'items-start' : 'items-center'}`}
     >
       <Tooltip content={label} placement="below-right">
         <span
@@ -58,55 +61,6 @@ export function Row({
       </Tooltip>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{children}</div>
     </div>
-  );
-}
-
-/**
- * Muž rodu: portrét (klik přepne na jeho ves), u seniora stolec, u hráčova muže praporec
- * (seniorate.md – Co hráč vidí).
- */
-export function Man({
-  man,
-  onSelect,
-}: {
-  man: PortraitView;
-  onSelect: (villageId: string) => void;
-}): ReactElement {
-  return (
-    <Tooltip content={man.label}>
-      <button
-        type="button"
-        aria-label={man.label}
-        data-testid="house-own-man"
-        data-village={man.villageId}
-        data-senior={man.senior || undefined}
-        data-lord={man.lord || undefined}
-        onClick={() => onSelect(man.villageId)}
-        className="relative inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-[#f3cf86]"
-      >
-        <Portrait icon={man.icon} />
-        {man.senior && (
-          <img
-            src={`${ICON}/throne.png`}
-            alt=""
-            data-testid="house-senior-mark"
-            width={18}
-            height={18}
-            className="absolute -top-1.5 -right-1.5 h-[18px] w-[18px]"
-          />
-        )}
-        {man.lord && (
-          <img
-            src={`${ICON}/banner.png`}
-            alt=""
-            data-testid="house-lord-mark"
-            width={18}
-            height={18}
-            className="absolute -bottom-1.5 -left-1.5 h-[18px] w-[18px]"
-          />
-        )}
-      </button>
-    </Tooltip>
   );
 }
 

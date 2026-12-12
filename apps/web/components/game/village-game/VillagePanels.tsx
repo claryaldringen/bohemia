@@ -35,7 +35,6 @@ import {
 import type { BookControl } from '@/hooks/use-book';
 import type { ChronicleControl } from '@/hooks/use-chronicle';
 import type { NoticesControl } from '@/hooks/use-notices';
-import type { VillageListItem } from '@/lib/village-list';
 import type { VillageView } from '@/lib/village-view';
 import type { ActionNotice } from '@/lib/action-notices';
 import { BookPanel } from '../hud/BookPanel';
@@ -80,7 +79,6 @@ export function VillagePanels({
   onActionNotice,
   world,
   book,
-  onSelectVillage,
   onSendMarket,
   onOrderArms,
   onOfferSlaves,
@@ -113,7 +111,6 @@ export function VillagePanels({
   world: WorldDescriptionControl;
   /** Kniha – záložka Upozornění, Kronika, Svět, Rod a vazalové nebo Válka (web-ui.md – Kniha). */
   book: BookControl;
-  onSelectVillage: (village: VillageListItem) => void;
   /** Pošle výpravu na trh; vrátí důvod odmítnutí, nebo null. */
   onSendMarket: (targetVillageId: string, order: MarketOrder) => Promise<string | null>;
   /** Objedná zbroj u cizích kupců (počet kusů, 0 = nic); vrátí důvod odmítnutí, nebo null. */
@@ -170,13 +167,7 @@ export function VillagePanels({
             />
           )}
           {book.tab === 'house' && (
-            <FamilyPanel
-              view={house.view}
-              onSelectVillage={(villageId) => {
-                const target = view?.villages.find((v) => v.id === villageId);
-                if (target) onSelectVillage(target);
-              }}
-            />
+            <FamilyPanel view={house.view} family={panels.family} error={house.error} />
           )}
           {book.tab === 'vassals' && (
             <VassalsPanel

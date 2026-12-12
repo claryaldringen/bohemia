@@ -608,7 +608,6 @@ export function VillageGame({
             }}
             world={worldPanel}
             book={book}
-            onSelectVillage={switchVillage}
             onSendMarket={commands.sendMarket}
             onOrderArms={commands.orderArms}
             onOfferSlaves={commands.offerSlaves}

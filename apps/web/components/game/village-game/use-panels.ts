@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { LevyDialogView, MarketVillage, TradePeople } from '@bohemia/game';
 import {
+  familyTree,
   getMarketOverview,
   getMarketPeople,
   levyDialogs,
@@ -10,6 +11,7 @@ import {
   protectionView,
 } from '@/app/game/actions';
 import type { MarketPeopleAnswer } from '@/components/game/hud/use-market-people';
+import type { FamilyView } from '@/lib/family-view';
 import type { ProtectionView } from '@/lib/protection';
 import type { PassageView, SummonsDialogView } from '@/lib/summons';
 import type { PledgeDialogView } from '@/lib/pledges';
@@ -31,9 +33,14 @@ export interface Panels {
   closeAll: () => void;
   /** Záložka Rod v knize je otevřená (`useHistoryPanels` – `house`). */
   houseOpen: boolean;
-  /** Otevře záložku Rod (zavře nabídku, Vazalové a Válku) a načte rod znovu. */
+  /** Otevře záložku Rod (zavře nabídku, Vazalové a Válku) a načte rod a rodokmen znovu. */
   openHouse: () => void;
   closeHouse: () => void;
+  /**
+   * Rodokmen záložky Rod (family-tree.md – Rod – rodokmen) – načte se jen při otevření záložky;
+   * null, dokud se načítá poprvé. Chyba jde do chyby rodu (`setHouseError`).
+   */
+  family: FamilyView | null;
   /** Záložka Vazalové v knize je otevřená (`useHistoryPanels` – `vassals`). */
   vassalsOpen: boolean;
   /** Otevře záložku Vazalové (zavře nabídku, Rod a Válku) a načte rod a odúmrti znovu. */
@@ -105,7 +112,22 @@ export function usePanels({
   const [houseOpen, setHouseOpen] = useState(false);
   const [vassalsOpen, setVassalsOpen] = useState(false);
   const [warOpen, setWarOpen] = useState(false);
-  // Záložka Rod (family-tree.md – Záložky knihy): muži rodu, pečeť nástupnictví a Jídlo domény
+  // Záložka Rod (family-tree.md – Záložky knihy): rodokmen, pečeť nástupnictví a Jídlo domény;
+  // rodokmen čte celé stavy vsí rodu, proto jen při otevření záložky (Rozhodnutí plánu 10)
+  const [family, setFamily] = useState<FamilyView | null>(null);
+  // číslo posledního dotazu – pozdní odpověď staršího otevření novější rodokmen nepřepíše
+  const familyRequest = useRef(0);
+  const refreshFamily = useCallback(async (): Promise<void> => {
+    const request = ++familyRequest.current;
+    try {
+      const result = await familyTree();
+      if (request !== familyRequest.current) return;
+      if ('error' in result) setHouseError(result.error);
+      else setFamily(result);
+    } catch {
+      if (request === familyRequest.current) setHouseError(CONNECTION_FAILED);
+    }
+  }, [setHouseError]);
   const openHouse = useCallback((): void => {
     setMenuOpen(false);
     setVassalsOpen(false);
@@ -113,7 +135,8 @@ export function usePanels({
     setHouseError(null);
     setHouseOpen(true);
     void refreshHouse();
-  }, [refreshHouse, setHouseError]);
+    void refreshFamily();
+  }, [refreshHouse, refreshFamily, setHouseError]);
   const closeHouse = useCallback((): void => setHouseOpen(false), []);
   // Záložka Vazalové: páni, vazalové, jednání, spory, hráči a pozvánky – a dialog Odúmrť
   const openVassals = useCallback((): void => {
@@ -270,6 +293,7 @@ export function usePanels({
     houseOpen,
     openHouse,
     closeHouse,
+    family,
     vassalsOpen,
     openVassals,
     closeVassals,

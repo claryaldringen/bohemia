@@ -123,7 +123,7 @@ test('nováček vybere pána, staví v odříznuté krajině, pán přijme; svob
     'Nejdřív musíš být na mapě světa.',
   );
   const familyB = await openFamilyPanel(b);
-  await expect(familyB.getByTestId('house-own-man')).not.toHaveCount(0);
+  await expect(familyB.getByTestId('family-member')).not.toHaveCount(0);
 
   // A: žádost nováčka jen Přijmout / Odmítnout, bez protinávrhu
   const panelA = await reopenVassalsPanel(a);
