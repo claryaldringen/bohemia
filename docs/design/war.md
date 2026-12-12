@@ -402,10 +402,12 @@ a 12 vesničanů (8 dobrovolníků po 0,4, 4 nucení po 0,2 = 4,0), s kovárnou 
   vesnici opevňovat ani neuteče s vesničany do lesa**“:
   - **ohlášení průchodu** – vzkaz rodu (které mapy, zhruba kdy); odpověď je vzkaz a nic
     nezavazuje;
-  - ohlášení se vsím rodu **předá samo** – ohlášené vojsko berou za neškodné, nebrání se ani
-    neutíkají; neutrální hráč smí v odpovědi zvolit **Nevěřit** a jeho vsi se pak zachovají
-    podle postoje (návrh Clauda – spící hráč nemusí nic dělat);
-  - **bez ohlášení** se ves zachová podle postoje (Obránci);
+  - ohlášení se vsím rodu **předá samo**; neutrální hráč smí v odpovědi zvolit **Nevěřit**
+    (spící hráč nemusí nic dělat);
+  - **jak ves na skupinu bez ohlášení (či s ohlášením, kterému hráč nevěří) zareaguje** –
+    Martin 12. 12. 2026: „**To záleží na hráči, ať už živém nebo NPC**“: hra za ves nerozhoduje,
+    živý hráč se rozhodne sám, za nepřítomného správce. Správce v míru reaguje, až když skupina
+    zaútočí ([skupiny](groups.md), řádek 9 – návrh Clauda); postoj vsi je zrušený (Obránci);
   - kronika věcně: „Bořivoj ohlásil průchod.“, „Vojsko Bořivoje prošlo kolem Kněžic.“
 - **Útok po ohlášeném průchodu** hra nezakazuje – Martin 3. 11. 2026: „**Ať se o tom (stejně jako
   o všem) udělá záznam, ale řešení bude na hráčích**“. Kronika zapíše jen události (ohlášený
