@@ -5,6 +5,7 @@ import {
   otherVillageNotices,
   villageNotices,
 } from '../village-notices';
+import { villageActionNotices } from '../action-notices';
 import type { VillageListItem } from '../village-list';
 import type { VillageView } from '../village-view';
 
@@ -1478,5 +1479,81 @@ describe('lukař bez hrotů (archery.md – Lukař)', () => {
     expect(villageNotices(view({ crafts }))).toEqual([
       { kind: 'bowyer-no-heads', tone: 'warn', text: 'Lukař čeká na hroty' },
     ]);
+  });
+});
+
+describe('villageActionNotices – stavy vsi k reakci v záložce Upozornění (absence.md)', () => {
+  const unnamed = (lord: boolean): VillageView['dynasty'] => ({
+    lordId: 1,
+    unnamed: [
+      { id: 7, age: 2, lord },
+      { id: 9, age: 0, lord: false },
+    ],
+    taken: [],
+    waitingHome: [],
+    sons: [],
+  });
+  const departure = {
+    sonId: 4,
+    daysLeft: 3,
+    needsName: false,
+    taken: [],
+    dwellingIds: [],
+    people: 2,
+    foodKg: 0,
+    cart: null,
+    horse: false,
+    directions: [],
+  };
+
+  it('bez vsi, u vymřelé vsi a po konci hry nic', () => {
+    expect(villageActionNotices(null)).toEqual([]);
+    expect(villageActionNotices(view())).toEqual([]);
+    expect(
+      villageActionNotices(
+        view({
+          extinct: { foundedYear: 512, extinctYear: 587, years: 74 },
+          dynasty: unnamed(false),
+        }),
+      ),
+    ).toEqual([]);
+    expect(villageActionNotices(view({ dynasty: unnamed(false) }), true)).toEqual([]);
+  });
+
+  it('muž rodu bez jména – počet a panel jména na prvního ve frontě', () => {
+    expect(villageActionNotices(view({ dynasty: unnamed(false) }))).toEqual([
+      {
+        key: 'line-name',
+        kind: 'line-name',
+        tone: 'warn',
+        text: 'Syn vojvody čeká na jméno',
+        count: 2,
+        open: 'line-name',
+        personId: 7,
+      },
+    ]);
+  });
+
+  it('mladší syn volí odchod – zbývající dny; po vyražení výjezdu už ne', () => {
+    expect(villageActionNotices(view({ pendingDeparture: departure }))).toEqual([
+      {
+        key: 'departure',
+        kind: 'departure',
+        tone: 'warn',
+        text: 'Mladší syn volí, kam odejde – zbývá 3 dny',
+        open: 'departure',
+      },
+    ]);
+    const away = view({ pendingDeparture: departure, journey: {} as VillageView['journey'] });
+    expect(villageActionNotices(away)).toEqual([]);
+  });
+
+  it('trvalé problémy vsi a rodina čeká na dům ano, zprávy ne', () => {
+    const notices = villageActionNotices(
+      view({ hunger: 'hungry', constructionsStalled: true, fullHousehold: true }),
+    );
+    expect(notices.map((n) => n.kind)).toEqual(['hungry', 'stalled', 'full-household']);
+    expect(notices.every((n) => n.open === null)).toBe(true);
+    expect(notices[0]).toMatchObject({ text: 'Ves hladoví', tone: 'warn' });
   });
 });

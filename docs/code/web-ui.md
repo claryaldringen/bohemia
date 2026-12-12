@@ -2532,6 +2532,19 @@ se neukládají a panel je nemá.
   Upozornění mezi hráči), filtr je v dotazu, takže stránkování i číslo nepřečtených počítají jen
   je. Zprávy do kroniky (návraty, výsledky jednání, rozsudky…) záložka neukáže – starší uložené
   také ne, převod netřeba (návrh Clauda); mizející řádek nahoře zůstává.
+- **Stavy vsi k reakci** (`lib/action-notices.ts` – `villageActionNotices`, plán
+  2026-12-12-actionable-notices – Úloha 2): nad uloženými upozorněními sekce `notices-now`
+  (řádky `notice-action` s `data-kind`) se stavy, které čekají na hráče, dokud trvají – muž rodu
+  čeká na jméno (`lineNameNotice`, počet v závorce), mladší syn volí, kam odejde
+  (`pendingDeparture` bez výjezdu, zbývající dny) a trvalé problémy vsi z `villageNotices`
+  (`ACTION_VILLAGE_NOTICES`: šetření jídlem a na osivo, hlad, umírání hlady, stavby stojí, dílny bez
+  uhlí, rudy, hlíny či dřeva, tesař bez klád, humno, plný hřbitov, ohrady a rodina čeká na dům).
+  Klik (`notice-action-open`, jen u stavu s panelem) zavře knihu – jméno navíc otevře panel jména
+  (`openLineName`), panel odchodu je ve vsi vidět sám. Číslo u knihy (`noticesUnread` z
+  `useHistoryPanels`) = nepřečtená uložená + stavy, i když hráč záložku viděl (stav se počítá,
+  dokud trvá); knihu na záložce Upozornění ale otevře jen nové uložené upozornění (`useBook`
+  dostává `noticeHistory.unread`) – trvalý stav jako šetření jídlem by jinak nedovolil otevřít
+  naposledy otevřenou záložku; mizející řádky nahoře beze změny (návrh Clauda).
 - **Nepřečtené:** `read_at` v DB znamená „doručeno jako řádek nahoře“ (`takeUnread` při dotazu na
   ves), takže pro panel nestačí. Panel si pamatuje poslední viděné `id` v `localStorage`
   (`bohemia:notices-seen`, jen tento prohlížeč); otevřený panel vše do nejnovějšího považuje za

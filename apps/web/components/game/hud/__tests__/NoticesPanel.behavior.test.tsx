@@ -86,3 +86,59 @@ describe('panel Upozornění', () => {
     expect(host.querySelector('[data-testid="notices-error"]')?.textContent).toContain('Spojení');
   });
 });
+
+describe('NoticesPanel – stavy vsi k reakci', () => {
+  it('stavy jsou nad uloženými; klik na stav s panelem volá onAction, problém vsi není tlačítko', () => {
+    const onAction = vi.fn();
+    act(() =>
+      root.render(
+        <NoticesPanel
+          page={page}
+          highlightAfter={0}
+          loading={false}
+          error={null}
+          onOlder={vi.fn()}
+          actions={[
+            {
+              key: 'line-name',
+              kind: 'line-name',
+              tone: 'warn',
+              text: 'Syn vojvody čeká na jméno',
+              count: 2,
+              open: 'line-name',
+              personId: 7,
+            },
+            { key: 'hungry', kind: 'hungry', tone: 'warn', text: 'Ves hladoví', open: null },
+          ]}
+          onAction={onAction}
+        />,
+      ),
+    );
+    const now = host.querySelector('[data-testid="notices-now"]');
+    expect(now).not.toBeNull();
+    const first = host.querySelector('[data-testid="notices-panel"]')!.firstElementChild;
+    expect(first).toBe(now);
+    const items = [...host.querySelectorAll('[data-testid="notice-action"]')];
+    expect(items.map((i) => i.getAttribute('data-kind'))).toEqual(['line-name', 'hungry']);
+    expect(items[0]!.textContent).toContain('(2)');
+    const buttons = host.querySelectorAll('[data-testid="notice-action-open"]');
+    expect(buttons).toHaveLength(1);
+    act(() => (buttons[0] as HTMLButtonElement).click());
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ kind: 'line-name' }));
+  });
+
+  it('bez stavů žádná sekce', () => {
+    act(() =>
+      root.render(
+        <NoticesPanel
+          page={page}
+          highlightAfter={0}
+          loading={false}
+          error={null}
+          onOlder={vi.fn()}
+        />,
+      ),
+    );
+    expect(host.querySelector('[data-testid="notices-now"]')).toBeNull();
+  });
+});

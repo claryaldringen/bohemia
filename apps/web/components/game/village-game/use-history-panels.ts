@@ -6,6 +6,7 @@ import { useChronicle, type ChronicleControl } from '@/hooks/use-chronicle';
 import { useNotices, type NoticesControl } from '@/hooks/use-notices';
 import { useWorldDescription, type WorldDescriptionControl } from '@/hooks/use-world-description';
 import { usePanelHotkeys } from '@/hooks/use-panel-hotkeys';
+import { villageActionNotices, type ActionNotice } from '@/lib/action-notices';
 import type { BookTabs } from '@/lib/book';
 import type { VillageView } from '@/lib/village-view';
 
@@ -49,6 +50,10 @@ export function useHistoryPanels({
   noticeHistory: NoticesControl;
   world: WorldDescriptionControl;
   book: BookControl;
+  /** Stavy vsi k reakci (záložka Upozornění, absence.md) – ukazují se, dokud trvají. */
+  actionNotices: ActionNotice[];
+  /** Číslo u knihy: nepřečtená uložená upozornění k reakci + stavy vsi k reakci. */
+  noticesUnread: number;
 } {
   const closeNoticesRef = useRef<() => void>(() => undefined);
   const closeWorldRef = useRef<() => void>(() => undefined);
@@ -90,6 +95,11 @@ export function useHistoryPanels({
   }, [noticeHistory.close, world.close]);
   // Kniha v liště – záložka = otevřený panel; po kliku nepřečtená upozornění, jinak čekající věci
   // rodu, jinak naposledy otevřená
+  // stavy vsi k reakci se počítají do čísla u knihy, dokud trvají (absence.md); knihu na
+  // Upozorněních otevřou jen nová uložená upozornění – trvalý stav (šetření jídlem…) by jinak
+  // nedovolil otevřít naposledy otevřenou záložku (návrh Clauda)
+  const actionNotices = villageActionNotices(view, view?.gameOver === true);
+  const noticesUnread = noticeHistory.unread + actionNotices.length;
   const book = useBook({
     panels: { notices: noticeHistory, chronicle, world, house, war },
     tabs,
@@ -98,5 +108,5 @@ export function useHistoryPanels({
   });
   // Zkratky J (Kronika) a U (Upozornění) otevřou knihu na své záložce – kronika jen u živé vsi
   usePanelHotkeys(book.toggleTab, hotkeys);
-  return { chronicle, noticeHistory, world, book };
+  return { chronicle, noticeHistory, world, book, actionNotices, noticesUnread };
 }

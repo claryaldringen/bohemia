@@ -37,6 +37,7 @@ import type { ChronicleControl } from '@/hooks/use-chronicle';
 import type { NoticesControl } from '@/hooks/use-notices';
 import type { VillageListItem } from '@/lib/village-list';
 import type { VillageView } from '@/lib/village-view';
+import type { ActionNotice } from '@/lib/action-notices';
 import { BookPanel } from '../hud/BookPanel';
 import { ChroniclePanel } from '../hud/ChroniclePanel';
 import { WorldPanel } from '../hud/WorldPanel';
@@ -73,6 +74,9 @@ export function VillagePanels({
   house,
   chronicle,
   noticeHistory,
+  noticesUnread,
+  actionNotices,
+  onActionNotice,
   world,
   book,
   onSelectVillage,
@@ -100,6 +104,11 @@ export function VillagePanels({
   house: House;
   chronicle: ChronicleControl;
   noticeHistory: NoticesControl;
+  /** Číslo u záložky Upozornění – nepřečtená uložená + stavy vsi k reakci. */
+  noticesUnread: number;
+  /** Stavy vsi k reakci nad uloženými upozorněními (absence.md). */
+  actionNotices: readonly ActionNotice[];
+  onActionNotice: (action: ActionNotice) => void;
   world: WorldDescriptionControl;
   /** Kniha – záložka Upozornění, Kronika, Svět, Rod a vazalové nebo Válka (web-ui.md – Kniha). */
   book: BookControl;
@@ -130,7 +139,7 @@ export function VillagePanels({
         <BookPanel
           tab={book.tab}
           tabs={book.tabs}
-          unread={noticeHistory.unread}
+          unread={noticesUnread}
           vassals={house.view?.vassals.length ?? 0}
           waiting={house.view?.waiting ?? 0}
           onSelect={book.select}
@@ -155,6 +164,8 @@ export function VillagePanels({
               loading={noticeHistory.loading}
               error={noticeHistory.error}
               onOlder={noticeHistory.loadOlder}
+              actions={actionNotices}
+              onAction={onActionNotice}
             />
           )}
           {book.tab === 'house' && (

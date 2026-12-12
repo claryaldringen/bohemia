@@ -212,6 +212,8 @@ export function VillageGame({
     noticeHistory,
     world: worldPanel,
     book,
+    actionNotices,
+    noticesUnread,
   } = useHistoryPanels({
     view,
     noticeTick: playerNotices.tick,
@@ -471,7 +473,7 @@ export function VillageGame({
             lordAway={orders.away}
             book={{
               open: book.open,
-              unread: noticeHistory.unread,
+              unread: noticesUnread,
               waiting: house.view?.waiting ?? 0,
               onToggle: book.toggle,
             }}
@@ -587,6 +589,15 @@ export function VillageGame({
             house={house}
             chronicle={chronicle}
             noticeHistory={noticeHistory}
+            noticesUnread={noticesUnread}
+            actionNotices={actionNotices}
+            // stav k reakci: kniha se zavře (panel odchodu je ve vsi vidět), jméno otevře panel jména
+            onActionNotice={(action) => {
+              book.close();
+              if (action.open === 'line-name' && action.personId !== undefined) {
+                naming.openLineName(action.personId);
+              }
+            }}
             world={worldPanel}
             book={book}
             onSelectVillage={switchVillage}

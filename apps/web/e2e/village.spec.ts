@@ -346,7 +346,14 @@ test('jména rodu – vojvoda před první zemnicí, syn bez jména čeká upozo
   await pollVillage(page);
   const notice = page.getByTestId('pinned-notice');
   await expect(notice).toHaveText('Syn vojvody čeká na jméno', { timeout: 20_000 });
-  await notice.click();
+  // stav k reakci je i v záložce Upozornění knihy a číslo u knihy ho počítá (absence.md –
+  // Upozornění jen to, na co je potřeba reagovat); klik zavře knihu a otevře panel jména
+  await expect(page.getByTestId('notices-unread')).toBeVisible();
+  await openBook(page, 'notices');
+  const action = page.getByTestId('notice-action').filter({ hasText: 'Syn vojvody čeká na jméno' });
+  await expect(action).toHaveAttribute('data-kind', 'line-name');
+  await action.getByTestId('notice-action-open').click();
+  await expect(page.getByTestId('book-panel')).toHaveCount(0);
   await expect(panel).toHaveAttribute('data-lord', 'false');
   await input.fill('Ctibor');
   await input.press('Enter');
