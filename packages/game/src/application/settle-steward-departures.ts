@@ -154,13 +154,20 @@ async function createVillage(
       milli === undefined
         ? travelDays
         : migrationLegDays(migrationLeg(milli, route.between), record.id);
-    const state = travellingVillage(settlers, record.seed, record.id, {
-      direction: route.direction,
-      departedDay: record.id,
-      arrivalDay: record.id + days,
-      // syn odešel z vsi s morem (plán nákaz – Úloha 11)
-      ...(record.plague ? { plagueUntil: plagueCarriedUntil(undefined, record.id) } : {}),
-    });
+    const state = travellingVillage(
+      settlers,
+      record.seed,
+      record.id,
+      {
+        direction: route.direction,
+        departedDay: record.id,
+        arrivalDay: record.id + days,
+        // syn odešel z vsi s morem (plán nákaz – Úloha 11)
+        ...(record.plague ? { plagueUntil: plagueCarriedUntil(undefined, record.id) } : {}),
+      },
+      undefined,
+      mother.village.id,
+    );
     const known = await withFoundingKnowledge(deps, target.settlement.id, state, record.id);
     const village = await deps.villages.addOnce(target.settlement.id, record.name, {
       ...known,

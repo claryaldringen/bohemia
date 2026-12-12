@@ -18,7 +18,7 @@ import { ageYears, isAway } from './people';
 import { APPOINT_LORD } from '../rules/rules-lord';
 import { successorOf } from './succession';
 import { ARRIVAL_HOME, rehomePeople } from './transfer-people';
-import type { ChronicleEvent, Person, VillageState } from '../types';
+import type { ChronicleEvent, LineMove, Person, VillageState } from '../types';
 
 /** Kolik posledních přesunů mužů rodu si ves pamatuje (`VillageState.lineMoves`). */
 const LINE_MOVES_KEPT = 20;
@@ -256,9 +256,18 @@ function addFood(state: VillageState, food: LeavingFood): void {
   if (food.applesKg > 0) state.applesKg = (state.applesKg ?? 0) + food.applesKg;
 }
 
+/** Otec a matka člověka (čísla v jeho vsi) – jen ti, které má. */
+function parentsOf(person: Person | undefined): Pick<LineMove, 'fatherId' | 'motherId'> {
+  return {
+    ...(person?.fatherId === undefined ? {} : { fatherId: person.fatherId }),
+    ...(person?.motherId === undefined ? {} : { motherId: person.motherId }),
+  };
+}
+
 /**
  * Družina dorazila do vsi (mutuje stav): lidé dostanou nová místní id (`nextId`), vazby uvnitř
- * družiny se převedou, rodiče mimo družinu se zapomenou (jejich id patří jiné vsi), jídlo se přidá
+ * družiny se převedou, rodiče mimo družinu se zapomenou (jejich id patří jiné vsi – rodiče muže si
+ * pamatuje jeho přesun v `lineMoves`, family-tree.md), jídlo se přidá
  * do zásob a rodina se nastěhuje do dvorce (`moveIntoManor`). Ves bez vojvody tím dostane muže jako
  * vojvodu (`dynasty.lordId`, kronika rodu, konec čekání, kronika „Vojvodou je …“). Má-li ves
  * vojvodu už (dosazení přišlo pozdě – rozhodnutí návrhu Clauda: lidé už z domova odešli, tak je ves
@@ -274,6 +283,9 @@ export function settleAppointee(
   holderEpoch?: number,
 ): ChronicleEvent[] {
   if (!isHolderArrival(state, holderEpoch)) return settleStrangers(state, party);
+  // rodiče muže ve vsi, odkud přišel – nová id je zapomenou, přesun si je zapamatuje
+  // (family-tree.md – Příbuzní v jiné vsi rodu)
+  const parents = parentsOf(party.people.find((p) => p.id === party.manId));
   const { arrivals, idMap: ids } = rehomePeople(state, party.people);
   state.people.push(...arrivals);
   const manId = ids.get(party.manId)!;
@@ -288,7 +300,7 @@ export function settleAppointee(
   if (fromVillageId !== undefined) {
     const moves = [
       ...(state.lineMoves ?? []),
-      { fromVillageId, fromPersonId: party.manId, personId: manId, day },
+      { fromVillageId, fromPersonId: party.manId, personId: manId, day, ...parents },
     ];
     state.lineMoves = moves.slice(-LINE_MOVES_KEPT);
   }

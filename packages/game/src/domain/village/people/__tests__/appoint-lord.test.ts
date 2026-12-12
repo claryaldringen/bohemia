@@ -227,6 +227,33 @@ describe('settleAppointee', () => {
     expect(state.people.filter((x) => x.id >= 500)).toHaveLength(5);
   });
 
+  it('přesun si pamatuje rodiče muže ve vsi, odkud přišel; bez nich je nezapíše (plán rodokmenu)', () => {
+    const state = lordlessVillage();
+    settleAppointee(state, DAY + 4, party(), 'w');
+    expect(state.lineMoves?.at(-1)).toStrictEqual({
+      fromVillageId: 'w',
+      fromPersonId: 12,
+      personId: 500,
+      day: DAY + 4,
+      fatherId: 10,
+    });
+    const withMother = party();
+    withMother.people.find((p) => p.id === 12)!.motherId = 9;
+    const second = lordlessVillage();
+    settleAppointee(second, DAY + 4, withMother, 'w');
+    expect(second.lineMoves?.at(-1)).toMatchObject({ fatherId: 10, motherId: 9 });
+    const orphan = party();
+    delete orphan.people.find((p) => p.id === 12)!.fatherId;
+    const third = lordlessVillage();
+    settleAppointee(third, DAY + 4, orphan, 'w');
+    expect(third.lineMoves?.at(-1)).toStrictEqual({
+      fromVillageId: 'w',
+      fromPersonId: 12,
+      personId: 500,
+      day: DAY + 4,
+    });
+  });
+
   it('družinu nesdílí se vstupem (hluboká kopie)', () => {
     const p = party();
     const before = JSON.stringify(p);

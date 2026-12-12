@@ -13,7 +13,7 @@ import { trailExitsOf, type TrailExit } from '../trade/trail-exits';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { DisasterState, FloodRecord } from '../types/types-disasters';
 import type { CaravanLedgerEntry, NearbySingle } from '../types/types-market';
-import type { VillageState } from '../types/types-state';
+import type { FoundedFrom, VillageState } from '../types/types-state';
 import type { Tiding } from '../../world/tidings';
 
 // Souhrn vsi (plán workeru – Mimo plán: souhrn vsi pro přepínač): co pohled a akce potřebují
@@ -155,6 +155,17 @@ export interface VillageDigest extends LineFacts {
    * Chybí = žádné, nebo souhrn uložený dřív; verze tvaru se nemění.
    */
   caravanLedger?: CaravanLedgerEntry[];
+  /**
+   * Mateřská ves (`VillageState.foundedFrom` – plán rodokmenu 2026-12-12, Rozhodnutí plánu 9):
+   * rodokmen podle ní pozná, které vsi rodu načíst a čí je které id. Chybí = ves nevzešla
+   * odjinud, nebo souhrn uložený dřív; verze tvaru se nemění.
+   */
+  foundedFrom?: FoundedFrom;
+  /**
+   * Vsi, odkud přišli muži rodu (`VillageState.lineMoves` – různé `fromVillageId` v pořadí
+   * přesunů; tamtéž). Chybí = žádný přesun, nebo souhrn uložený dřív; verze tvaru se nemění.
+   */
+  lineFrom?: string[];
 }
 
 /** Poslední místní pohroma v kronice; žádná – undefined. */
@@ -241,7 +252,15 @@ export function villageDigest(state: VillageState): VillageDigest {
       : {}),
     ...(state.caravanLedger ? { caravanLedger: state.caravanLedger } : {}),
     ...tidingsOf(state),
+    ...(state.foundedFrom ? { foundedFrom: state.foundedFrom } : {}),
+    ...lineFromOf(state),
   };
+}
+
+/** Různé vsi, odkud přišli muži rodu, v pořadí přesunů – bez přesunů nic. */
+function lineFromOf(state: VillageState): Pick<VillageDigest, 'lineFrom'> {
+  const from = [...new Set((state.lineMoves ?? []).map((m) => m.fromVillageId))];
+  return from.length > 0 ? { lineFrom: from } : {};
 }
 
 /** Zprávy známé do dne vsi – bez nich nic. */

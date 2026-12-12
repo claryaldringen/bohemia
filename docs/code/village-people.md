@@ -32,6 +32,18 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   jako jinde. Ostatní kontroly rozpadu (`householdBreaksUp` u odchodu rodin, lidí k sousedům
   a sňatků se sousedy) beze změny.
 
+- **Odkud ves vzešla a rodiče přesunutého muže** ([family-tree.md](../design/family-tree.md) –
+  Příbuzní v jiné vsi rodu; plán 2026-12-12-family-tree – Úloha 2): `VillageState.foundedFrom`
+  (`FoundedFrom` – mateřská ves a `firstId`) zapíše `travellingVillage` (parametr
+  `fromVillageId`) při odchodu do nové vsi (`leaveVillage`, `settleStewardDepartures`);
+  `firstId` = první id číslování nové vsi (`settlersMaxId` + 1) – menší id (osadníci, předkové
+  i jejich rodiče) patří číslování mateřské vsi. Založení z osadníků ho přenese jako `origin`
+  (`settleJourney`, `stewardArrival`). Dosazený muž (`settleAppointee`) má v `LineMove` i
+  `fatherId` / `motherId` – rodiče ve vsi, odkud přišel (nová id je zapomenou). Mateřskou ves
+  syna založeného ze schránky správce dřív zná i klíč založení (`stewardDepartureMother`).
+  Souhrn vsi (`villageDigest`) nese `foundedFrom` a `lineFrom` (různé vsi přesunů mužů rodu).
+  Simulace nic z toho nečte; dřívější vsi se nepřevádějí (chybí = ves vznikla jinak).
+
 - **Otroci** ([markets.md](../design/markets.md) – Pravidla 7, Rozhodnutí plánu 5; Martin 22. 11. 2026:
   „Od zajetí bude prostě vedený jako otrok“; `people/slaves.ts`): `Person.slave` (chybí = svobodný) –
   odvedený pohan od usazení ve vsi vítěze (`enslaveLed` ze `settleLed` v `war/raid-apply.ts`,

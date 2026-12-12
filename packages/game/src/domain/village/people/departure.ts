@@ -803,6 +803,12 @@ export function travellingVillage(
    * řídí ves správce podle `settlers.stewarded`.
    */
   stewardOnTheWay: boolean = settlers.stewarded === true,
+  /**
+   * Mateřská ves rodu, ze které osadníci odešli (family-tree.md – Příbuzní v jiné vsi rodu): ves si
+   * ji zapamatuje s prvním vlastním id (`foundedFrom`) – nová ves čísluje za osadníky. Chybí – ves
+   * mateřskou ves nezná.
+   */
+  fromVillageId?: string,
 ): VillageState {
   const householdId = settlersMaxId(settlers) + 1;
   const { food, whole } = settlers;
@@ -862,6 +868,9 @@ export function travellingVillage(
       ...(settlers.stewarded ? { stewarded: true as const } : {}),
       ...(whole ? { whole: true as const } : {}),
     },
+    ...(fromVillageId === undefined
+      ? {}
+      : { foundedFrom: { villageId: fromVillageId, firstId: householdId } }),
   };
   if (whole) addCarriedStocks(state, whole.stocks);
   if (whole?.heaps) carryHeaps(state, whole.heaps);

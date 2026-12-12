@@ -218,14 +218,16 @@ settlersMaxId(settlers) + 1 }`), `people/appoint-lord.ts` (`settleAppointee` –
   `application/__tests__/leave-village*.test.ts` (nová ves nese `foundedFrom`)
 - Docs: `docs/code/village-people.md` – Příbuzenství (odkud ves vzešla, rodiče přesunutého muže)
 
-- [ ] **Step 1: Testy** – ves syna (správce i odchod hráče) má `foundedFrom` (mateřská ves
+- [x] **Step 1: Testy** – ves syna (správce i odchod hráče) má `foundedFrom` (mateřská ves
       a `firstId`) a přežije příjezd a založení; `firstId` > id všech osadníků i předků; dosazený muž
       má v `lineMoves` `fatherId`/`motherId` z původní vsi (bez nich, když je neměl);
       `stewardDepartureMother('steward-son:abc:3') === 'abc'`, jiný klíč null; souhrn nese
       `foundedFrom` a `lineFrom` (unikátní, v pořadí přesunů), bez nich pole chybí.
-- [ ] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 6, 7, 9) → **Step 4:** PASS.
-- [ ] **Step 5:** `npm run test:slow -w @bohemia/game` (zlaté otisky beze změny), docs, commit
+- [x] **Step 2:** FAIL → **Step 3:** implementace (Rozhodnutí plánu 6, 7, 9) → **Step 4:** PASS.
+- [x] **Step 5:** `npm run test:slow -w @bohemia/game` (zlaté otisky beze změny), docs, commit
       `feat(game): ves si pamatuje mateřskou ves a rodiče dosazeného muže`.
+- Stav: `travellingVillage` dostane jen `fromVillageId` (6. parametr) a `firstId` si spočte sama
+  (`settlersMaxId` + 1 – týž `householdId`, od kterého nová ves čísluje).
 
 ### Úloha 3: Doména rodokmenu
 

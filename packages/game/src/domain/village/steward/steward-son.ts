@@ -459,6 +459,15 @@ export function stewardDepartureOrigin(villageId: string, id: number): string {
   return `steward-son:${villageId}:${id}`;
 }
 
+/**
+ * Mateřská ves z klíče založení (`stewardDepartureOrigin`) – pro vsi syna založené před
+ * `foundedFrom` (family-tree.md – Historie hlav rodu). Jiný klíč nebo žádný – null.
+ */
+export function stewardDepartureMother(origin: string | undefined): string | null {
+  const match = origin === undefined ? null : /^steward-son:(.+):\d+$/.exec(origin);
+  return match?.[1] ?? null;
+}
+
 // --- příjezd vsi na cestě se správcem --------------------------------------------------
 
 /**
@@ -503,6 +512,7 @@ export function stewardArrival(
     ...founded.state,
     chronicle: [...state.chronicle, ...founded.state.chronicle],
     ...(state.origin === undefined ? {} : { origin: state.origin }),
+    ...(state.foundedFrom === undefined ? {} : { foundedFrom: state.foundedFrom }),
     ...(state.merchantStops === undefined ? {} : { merchantStops: state.merchantStops }),
   };
 }

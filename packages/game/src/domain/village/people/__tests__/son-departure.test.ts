@@ -181,6 +181,30 @@ describe('poměrná část vsi (sonShare)', () => {
     }
   });
 
+  it('ves syna si pamatuje mateřskou ves a první vlastní id (plán rodokmenu, Úloha 2)', () => {
+    const journey = { direction: 'N' as const, departedDay: DAY, arrivalDay: DAY + 2 };
+    const son = departWithSon(lordVillage(), DAY, 30, { villageName: 'Lhota' });
+    expect(travellingVillage(son.settlers, 9, DAY, journey)).not.toHaveProperty('foundedFrom');
+    const travelling = travellingVillage(son.settlers, 9, DAY, journey, undefined, 'mother');
+    const firstId = travelling.foundedFrom!.firstId;
+    expect(travelling.foundedFrom).toEqual({ villageId: 'mother', firstId });
+    // osadníci, předkové i jejich rodiče patří číslování mateřské vsi
+    const settlerIds = [
+      ...son.settlers.people.flatMap((p) => [p.id, p.fatherId ?? 0, p.motherId ?? 0]),
+      ...son.settlers.ancestors.map((a) => a.id),
+      ...son.settlers.emigrants.map((e) => e.id),
+    ];
+    expect(Math.max(...settlerIds)).toBeLessThan(firstId);
+    // nová ves čísluje od firstId – lidé narození po založení mají id aspoň firstId
+    const founded = foundVillage({
+      seed: 3,
+      day: DAY,
+      dwellingPosition: { x: -50, z: -50, rotation: 0 },
+      settlers: settlersOf(travelling),
+    });
+    expect(founded.nextId).toBeGreaterThanOrEqual(firstId);
+  });
+
   it('dva synové po sobě berou stejný díl původní vsi', () => {
     const first = departWithSon(lordVillage(), DAY, 30, { villageName: 'Lhota' });
     expect(first.settlers.people).toHaveLength(10);

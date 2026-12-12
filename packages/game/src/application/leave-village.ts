@@ -177,6 +177,7 @@ export async function leaveVillage(
           ...(departed.plague ? { plagueUntil: plagueCarriedUntil(undefined, departed.day) } : {}),
         },
         input.afterFuneral?.stewardOnTheWay ?? false,
+        input.villageId,
       ),
       departed.day,
     ),
@@ -386,6 +387,7 @@ export async function settleJourney(
         ...founded.state,
         chronicle: [...state.chronicle, ...founded.state.chronicle],
         ...(state.origin === undefined ? {} : { origin: state.origin }),
+        ...(state.foundedFrom === undefined ? {} : { foundedFrom: state.foundedFrom }),
         ...(state.merchantStops === undefined ? {} : { merchantStops: state.merchantStops }),
       },
     };

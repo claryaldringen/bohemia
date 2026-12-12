@@ -240,3 +240,22 @@ describe('villageDigest – vyúčtování kupců karavan (plán kupecké ekonom
     expect(villageDigest(s).v).toBe(VILLAGE_DIGEST_VERSION);
   });
 });
+
+describe('villageDigest – odkud ves vzešla (plán rodokmenu, Úloha 2)', () => {
+  it('souhrn nese mateřskou ves a vsi přesunů mužů rodu (unikátní, v pořadí); bez nich pole nemá', () => {
+    const s = village(SEP_15);
+    const plain = villageDigest(s);
+    expect('foundedFrom' in plain).toBe(false);
+    expect('lineFrom' in plain).toBe(false);
+    s.foundedFrom = { villageId: 'mother', firstId: 40 };
+    s.lineMoves = [
+      { fromVillageId: 'b', fromPersonId: 3, personId: 50, day: SEP_15 - 9 },
+      { fromVillageId: 'a', fromPersonId: 4, personId: 51, day: SEP_15 - 5 },
+      { fromVillageId: 'b', fromPersonId: 7, personId: 52, day: SEP_15 - 1 },
+    ];
+    const digest = villageDigest(s);
+    expect(digest.foundedFrom).toEqual({ villageId: 'mother', firstId: 40 });
+    expect(digest.lineFrom).toEqual(['b', 'a']);
+    expect(digest.v).toBe(VILLAGE_DIGEST_VERSION);
+  });
+});

@@ -28,6 +28,8 @@ import {
   stewardArrival,
   stewardCrowded,
   stewardDeparture,
+  stewardDepartureMother,
+  stewardDepartureOrigin,
   stewardExpedition,
   stewardFieldRoom,
   stewardSonDay,
@@ -388,6 +390,16 @@ function nonFinite(value: unknown, path = 'stav'): string[] {
   return Object.entries(value).flatMap(([key, v]) => nonFinite(v, `${path}.${key}`));
 }
 
+describe('mateřská ves z klíče založení (plán rodokmenu, Úloha 2)', () => {
+  it('klíč ze schránky odchodu syna dá mateřskou ves, jiný klíč null', () => {
+    expect(stewardDepartureMother('steward-son:abc:3')).toBe('abc');
+    expect(stewardDepartureMother(stewardDepartureOrigin('v-1', 812))).toBe('v-1');
+    expect(stewardDepartureMother(undefined)).toBeNull();
+    expect(stewardDepartureMother('newcomer')).toBeNull();
+    expect(stewardDepartureMother('steward-son:abc')).toBeNull();
+  });
+});
+
 describe('ves na cestě se správcem (příjezd)', () => {
   /** Syn odejde ze vsi na novou mapu (krajina `fertile`) – ves na cestě 2 dny. */
   function travelling(): VillageState {
@@ -449,6 +461,16 @@ describe('ves na cestě se správcem (příjezd)', () => {
         expect(json(rest)).toBe(json(whole));
       }
     }
+  });
+
+  it('mateřská ves (foundedFrom) přejde příjezdem do založené vsi (plán rodokmenu, Úloha 2)', () => {
+    const t = travelling();
+    const without = stewardArrival(t, AUG31 + 2, fertile, fertileObstacles)!;
+    expect(without).not.toHaveProperty('foundedFrom');
+    const foundedFrom = { villageId: 'mother', firstId: 77 };
+    expect(
+      stewardArrival({ ...t, foundedFrom }, AUG31 + 2, fertile, fertileObstacles),
+    ).toStrictEqual({ ...without, foundedFrom });
   });
 
   it('zastávky kupců nové mapy přejdou příjezdem do založené vsi (markets.md, Rozhodnutí plánu 4, bod 5)', () => {

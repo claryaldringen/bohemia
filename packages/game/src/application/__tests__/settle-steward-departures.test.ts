@@ -235,6 +235,10 @@ describe('settleStewardDepartures – vybavení schránky', () => {
     expect(village.settlementId).not.toBe(seatId);
     expect(village.name).toBe('Lhota');
     expect(village.state.origin).toBe(stewardDepartureOrigin(villageId, DAY));
+    // ves syna si pamatuje mateřskou ves (plán rodokmenu, Úloha 2)
+    expect(village.state.foundedFrom?.villageId).toBe(villageId);
+    const ids = village.state.people.map((p) => p.id);
+    expect(Math.max(...ids)).toBeLessThan(village.state.foundedFrom!.firstId);
     expect(isVillageTravelling(village.state)).toBe(true);
     expect(await deps.villages.listBySettlement(seatId)).toHaveLength(1);
     const mother = (await deps.villages.find(villageId))!.state;
@@ -340,6 +344,8 @@ describe('settleStewardDepartures – vybavení schránky', () => {
     expect(loaded!.state.dynasty?.lordId).toBe(30);
     expect(loaded!.state.steward?.on).toBe(true);
     expect(loaded!.state.foundedDay).toBe(DAY + 2);
+    expect(loaded!.state.foundedFrom).toEqual(village!.state.foundedFrom);
+    expect(loaded!.state.foundedFrom?.villageId).toBe(villageId);
   });
 
   it('nová mapa na stezce (markets.md, Rozhodnutí plánu 4, bod 11): po příjezdu hotová stezka a zastávky kupců', async () => {

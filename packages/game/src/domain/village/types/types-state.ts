@@ -977,6 +977,19 @@ export interface VillageState {
    * záznamu): podle něj úložiště ves nezaloží dvakrát. Simulace ho nečte. Chybí – ves vznikla jinak.
    */
   origin?: string;
+  /**
+   * Ves založili osadníci z jiné vsi rodu (family-tree.md – Příbuzní v jiné vsi rodu): mateřská ves
+   * a první id číslování této vsi – osadníci si nesou id z mateřské vsi, takže id menší než
+   * `firstId` (i otec a matka) patří číslování mateřské vsi. Zapisuje odchod (`travellingVillage`),
+   * simulace ho nečte. Chybí – ves vznikla jinak (i vsi založené před rodokmenem).
+   */
+  foundedFrom?: FoundedFrom;
+}
+
+/** Odkud ves vzešla (`VillageState.foundedFrom`). */
+export interface FoundedFrom {
+  villageId: string;
+  firstId: number;
 }
 
 /** Rod vojvody ve vsi (lord.md – Rod vojvody). */
@@ -1001,12 +1014,18 @@ export interface DeceasedLineMan {
   fatherId?: number;
 }
 
-/** Přesun muže rodu do vsi: odkud (ves a číslo osoby) a pod jakým číslem tu žije. */
+/**
+ * Přesun muže rodu do vsi: odkud (ves a číslo osoby) a pod jakým číslem tu žije; otec a matka
+ * muže ve vsi `fromVillageId` (family-tree.md – Příbuzní v jiné vsi rodu – rodiče se při přesunu
+ * zapomenou). Rodiče chybí – muž je neměl, nebo přesun z doby před rodokmenem.
+ */
 export interface LineMove {
   fromVillageId: string;
   fromPersonId: number;
   personId: number;
   day: number;
+  fatherId?: number;
+  motherId?: number;
 }
 
 /** Čekání vsi bez muže rodu na vojvodu z jiné vsi (`VillageState.awaitingLord`). */

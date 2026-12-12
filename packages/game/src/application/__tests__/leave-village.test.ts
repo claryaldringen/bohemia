@@ -845,6 +845,35 @@ describe('leaveVillage – syn vojvody s poměrnou částí vsi', () => {
   });
 });
 
+describe('leaveVillage – mateřská ves (plán rodokmenu, Úloha 2)', () => {
+  it('nová ves si pamatuje mateřskou ves a první vlastní id i po založení', async () => {
+    const { deps, villageId, sonId } = await lordPlayer();
+    const result = await leaveVillage(deps, {
+      playerId: PLAYER,
+      villageId,
+      today: TODAY + 1,
+      sonId,
+      destination: { kind: 'map', direction: 'N' },
+    });
+    if (!result.ok) throw new Error(result.reason);
+    const foundedFrom = result.to.state.foundedFrom!;
+    expect(foundedFrom.villageId).toBe(villageId);
+    const ids = [
+      ...result.to.state.people.map((p) => p.id),
+      ...(result.to.state.ancestors ?? []).map((a) => a.id),
+    ];
+    expect(Math.max(...ids)).toBeLessThan(foundedFrom.firstId);
+    const settled = await settleJourney(deps, {
+      playerId: PLAYER,
+      villageId: result.to.id,
+      today: result.to.state.journey!.arrivalDay,
+      dwelling: at(0, 0),
+    });
+    if (!settled.ok) throw new Error(settled.reason);
+    expect(settled.village.state.foundedFrom).toEqual(foundedFrom);
+  });
+});
+
 describe('leaveVillage – mince a zbroj (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
   /** 40 mincí a meč do zásob vsi. */
   function enrich(deps: { villages: InMemoryVillages }, villageId: string): void {
