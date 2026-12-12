@@ -84,7 +84,9 @@ kterého se dá palisáda aktivně bránit**“ a vzniká jen vylepšením palis
 | –      | val s příkopem     | samotný, pod kterýkoli stupeň, i dodatečně            | 10 m                   | 8 m           |
 
 Šířky a ohyby nových druhů jsou návrh Clauda podle rešerše (ochoz 1,5 m pod špičkami kůlů,
-roštová ≈ 7 m, komorová ≈ 8 m, komory po 5–6 m).
+roštová ≈ 7 m, komorová ≈ 8 m, komory po 5–6 m). Opevnění od začátku vyhradí pás nejširšího
+stupně, kam se úsek dostane – hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř (Martin 12. 12. 2026,
+[Obvod – Vyhrazený pás](#obvod)).
 
 - **Úsek má dvě vrstvy** (návrh Clauda): hradbu (stupeň 1–5, nebo žádnou) a val s příkopem (je –
   není, suchý – s vodou). Val stačí i sám (Martin 3. 11. 2026) a **doplnit ho jde i pod stojící
@@ -759,8 +761,10 @@ obrana](#hradby-a-obrana-8-11-2026).
   lidi, zásoby a dobytek, úrodu ne). **Terén návrh nebere v úvahu** – svah ani voda obranu
   nemění; terén využije hráč posunem bodů (Martin 7. 11. 2026 – „1“).
   - Nejkratší hladký obvod = vypouklý obal jádra odsunutý o odstup – rovné úseky a oblouky kolem
-    krajních staveb (návrh Clauda). Odstup = šířka pásu + 3 m, mezi pásem a stavbou projde
-    člověk i vůz (návrh Clauda).
+    krajních staveb (návrh Clauda). Odstup = šířka vyhrazeného pásu dovnitř + 3 m (Vyhrazený
+    pás níž), mezi pásem a stavbou projde člověk i vůz (návrh Clauda). Jádro bere celý pozemek
+    dvorce i s dvorem (návrh Clauda – dřív jen políčko domu, návrh pak vedl těsně podél plotu
+    dvora).
   - Druhé opevnění v téže vsi: návrh obejme stavby jádra, které ještě nejsou uvnitř jiného; když
     žádná nezbývá, nebo ves jádro nemá, je návrh kruh o poloměru 20 m u kurzoru a hráč ho
     táhne, kam chce (návrh Clauda).
@@ -778,15 +782,40 @@ obrana](#hradby-a-obrana-8-11-2026).
 - **Pás opevnění** leží uvnitř obvodu podél křivky – křivka je jeho vnější okraj (návrh Clauda),
   takže mimo ni se nic nemění:
 
-  | Druh                           | Šířka pásu                            | Nejmenší poloměr ohybu |
-  | ------------------------------ | ------------------------------------- | ---------------------- |
-  | polský plot                    | 1 m                                   | 1,25 m (jako pozemek)  |
-  | palisáda                       | 1,5 m                                 | 3 m                    |
-  | val s příkopem (i s nástavbou) | 10 m – příkop 4 m vně, val 6 m u paty | 8 m                    |
+  | Druh                           | Šířka pásu                            | Vyhrazený pás (dovnitř / ven) | Nejmenší poloměr ohybu |
+  | ------------------------------ | ------------------------------------- | ----------------------------- | ---------------------- |
+  | polský plot                    | 1 m                                   | 8 / 7 m                       | 1,25 m (jako pozemek)  |
+  | palisáda                       | 1,5 m                                 | 8 / 7 m                       | 3 m                    |
+  | val s příkopem (i s nástavbou) | 10 m – příkop 4 m vně, val 6 m u paty | 15 / 0 m                      | 8 m                    |
 
   Poloměr se měří na vnějším okraji v obou směrech ohybu; kde je ohyb ostřejší, než šířka pásu
   dovolí, sejde se vnitřní okraj pásu do rohu (návrh Clauda). Pás a ohyb nových druhů a hradby na
   valu (8. 11. 2026) – [Druhy a postup vylepšení](#druhy-a-postup-vylepšení).
+
+- **Vyhrazený pás** – Martin 12. 12. 2026: „**Ano, stavba opevnění ať je rovnou tak široká, aby
+  se tam vešly všechna pozdější vylepšení i když polský plot nebo palisáda jsou na začátku
+  tenké**“. Důvod: navržená palisáda vedla u dvorce těsně podél plotu dvora a ochoz (pás 5,5 m)
+  pak na tom úseku nešel postavit („Opevnění nevede přes obydlí.“). Opevnění každého druhu proto
+  od začátku zabírá pás, do kterého se vejde nejširší stav, kam se úsek vylepšením dostane – čísla
+  se odvozují z pásů druhů, nová nejsou (návrh Clauda):
+  - **hradba bez valu** (plot, palisáda, s ochozem, roštová, komorová): dovnitř 8 m – komorová
+    hradba, nejvyšší stupeň, jde z každého; ven 7 m – val s příkopem doplněný vně (příkop 4 m
+    a vnější svah 3 m). Totéž úsek, kterému už val vně doplnili;
+  - **val s příkopem** (val na křivce, i s hradbou na koruně): dovnitř 15 m – komorová hradba na
+    valu; ven nic – val už stojí, vně se nic nedoplňuje. Obě geometrie se nesčítají: hradba bez
+    valu na korunu nevyleze a pod val na křivce se vně nic nedoplní.
+  - **Kde platí:** kontrola nového opevnění (krajina sídla, voda, stavby, skalní výchoz,
+    posvátný dub a háj i dotyk s jiným opevněním – v celém vyhrazeném pásu, i vně křivky), návrh
+    obvodu (odstup) a místo pro jiné stavby: do vyhrazeného pásu stojícího nebo stavěného úseku
+    se nepostaví obydlí, pozemek, dílna, ohrada, humno, modla, svatyně, kostel, lom, milíř,
+    zemnice uhlíře, molo ani most. Pole, sady a vinice smějí jako dosud – širší hradba či val
+    vezme jejich díly, až se staví.
+  - **Neplatí pro chůzi a scénu:** chodci, vozy a stáda se řídí skutečně stojící hradbou, scéna
+    kreslí jen ji; překážky (stromy, keře, kameny) se kácí jen v pásu, jak se staví, a paseka
+    v lese má šířku stojícího úseku.
+  - **Vylepšení, doplnění valu a znovupostavení mezery** se kontrolují dál jen pásem cílové
+    hradby (návrh Clauda): stavby, které u starších vsí ve vyhrazeném pásu už stojí, zůstanou
+    a vylepšení u nich selže jako dřív. Zbořený úsek (mezera) nic nevyhrazuje.
 
 - **Délka obvodu** = délka křivky – jedno číslo pro všechny druhy, hráč ho vidí u kurzoru (návrh
   Clauda).
@@ -1130,8 +1159,9 @@ Podrobnosti (návrh Clauda):
 | Údržba valu                           | 2 čd na 100 m ročně; obnova pod 0,75 za ½ ceny                                               | návrh Clauda  |
 | Útočiště                              | 10 m² na člověka, 20 m² na kus (ovce, koza, prase čtvrt)                                     | návrh Clauda  |
 | Pás                                   | plot 1 m, palisáda 1,5 m, val 10 m (příkop 4, val 6)                                         | návrh Clauda  |
+| Vyhrazený pás                         | hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř (12. 12. 2026, Obvod – Vyhrazený pás)         | Martin        |
 | Nejmenší poloměr ohybu                | plot 1,25 m, palisáda 3 m, val 8 m (na vnějším okraji)                                       | návrh Clauda  |
-| Odstup návrhu od jádra                | šířka pásu + 3 m; správce po 5 m víc, nevejde-li se útočiště                                 | návrh Clauda  |
+| Odstup návrhu od jádra                | šířka vyhrazeného pásu + 3 m; správce po 5 m víc, nevejde-li se útočiště                     | návrh Clauda  |
 | Body obvodu                           | nejvýš ≈ 15 m od sebe, nejméně 4                                                             | návrh Clauda  |
 | Úsek                                  | stejně dlouhé, ≈ 15 m                                                                        | návrh Clauda  |
 | Plocha                                | nejméně 900 m²                                                                               | návrh Clauda  |
@@ -1280,6 +1310,7 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
 | Brány prosekat nebo vypálit; klešťová brána a věž od palisády výš                                                               | Martin 8. 11.         |
 | Tlačítko „Probít se“ zrušeno – obránce vede své muže sám (jako v 0 A.D.)                                                        | Martin 8. 12.         |
 | Čísla přechodu, souboje, krytu, únavy, obsazení 5 m, ochozu, údržby a ochrany pro správce                                       | návrh Clauda (8. 11.) |
+| Opevnění od začátku vyhradí pás pro všechna pozdější vylepšení (hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř)                 | Martin 12. 12.        |
 
 ## Odpovědi Martina 3. 11. 2026
 

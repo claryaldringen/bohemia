@@ -1,5 +1,11 @@
 import type { Landscape, ObstacleLayer } from '../../../landscape';
-import { circlePoints, fortOutlineOf, hullOffsetPoints, type FortShapeSource } from '..';
+import {
+  circlePoints,
+  fortOutlineOf,
+  hullOffsetPoints,
+  reservedBand,
+  type FortShapeSource,
+} from '..';
 import {
   checkFortificationPlacement,
   type FortPlacementCheck,
@@ -14,11 +20,12 @@ import {
   type GridGeometry,
 } from '../../placement/square-grid';
 import { threshingFloorFootprint } from '../../fields/threshing-floors';
+import { plotCells } from '../../placement/plot-cells';
 import type { FortKind, Position, RoadPoint, VillageState } from '../../types';
 
 // Návrh obvodu opevnění (fortifications.md – Obvod, Správce – Obvod správce): jádro vsi = obrysy
 // obydlí s pozemky (i dvorce a dílny), hum, obilných jam a ohrad; pole a sady zůstanou venku.
-// Návrh = vypouklý obal jádra odsunutý o šířku pásu + 3 m (`hullOffsetPoints`); neprojde-li
+// Návrh = vypouklý obal jádra odsunutý o šířku vyhrazeného pásu + 3 m (`hullOffsetPoints`); neprojde-li
 // kontrolou, odstup roste po 1 m. Druhé opevnění obejme jen stavby jádra mimo jiná opevnění,
 // bez nich kruh 20 m u kurzoru. Správce stejně, ale útočiště musí pojmout lidi a dobytek + 20 %.
 
@@ -46,7 +53,7 @@ export interface FortCoreSource {
   readonly fortifications?: readonly FortShapeSource[];
 }
 
-/** Obrysy staveb jádra vsi ve světě – v pevném pořadí stavu vsi. */
+/** Obrysy staveb jádra vsi ve světě (pozemek dvorce i s dvorem) – v pevném pořadí stavu vsi. */
 export function fortificationCore(state: FortCoreSource, geo: GridGeometry): Point[][] {
   const out: Point[][] = [];
   for (const d of state.dwellings) {
@@ -54,7 +61,8 @@ export function fortificationCore(state: FortCoreSource, geo: GridGeometry): Poi
       const sq = d.plot.square;
       out.push(rotatedSquareCorners(sq.x, sq.z, geo.cellSizeM, sq.rotation));
     } else if (d.plot) {
-      out.push(squareCorners(geo, undefined, d.plot.cell));
+      // i dvůr dvorce (`yard`) – jinak návrh vede těsně podél jeho plotu
+      for (const cell of plotCells(d.plot)) out.push(squareCorners(geo, undefined, cell));
     } else {
       out.push(
         rotatedSquareCorners(d.position.x, d.position.z, HOUSE_SQUARE_M, d.position.rotation ?? 0),
@@ -93,9 +101,12 @@ function freeCore(state: FortCoreSource, geo: GridGeometry): Point[][] {
   });
 }
 
-/** Výchozí odstup návrhu od jádra – šířka pásu + 3 m. */
+/**
+ * Výchozí odstup návrhu od jádra – šířka vyhrazeného pásu dovnitř + 3 m (`reservedBand`; Martin
+ * 12. 12. 2026 – pozdější vylepšení se vejdou i u dvorce).
+ */
 function baseOffset(kind: FortKind): number {
-  return FORTIFICATIONS.bandM[kind] + FORTIFICATIONS.proposal.clearanceM;
+  return reservedBand(kind).inM + FORTIFICATIONS.proposal.clearanceM;
 }
 
 /**

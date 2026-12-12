@@ -142,7 +142,9 @@ export const FORTIFICATIONS = {
   } satisfies Record<FortKind, number>,
   /**
    * Pás hradby na valu (Hradby a obrana – Druhy; návrh Clauda) – m: plot a palisáda 10 jako
-   * samotný val, s ochozem 12,5, roštová 14, komorová 15.
+   * samotný val, s ochozem 12,5, roštová 14, komorová 15. Nejširší (15) je i vyhrazený pás valu
+   * (Obvod – Vyhrazený pás, `reservedBand`); u hradby bez valu nejširší `bandM` (8) a val vně
+   * `rampartOutside.outM` (7).
    */
   wallOnRampartBandM: {
     fence: 10,
@@ -208,9 +210,10 @@ export const FORTIFICATIONS = {
     minAreaM2: 900,
   },
   /**
-   * Návrh obvodu (Obvod, Správce – Obvod správce; návrh Clauda): odstup od jádra = šířka pásu
-   * + 3 m; neprojde-li kontrolou, odstup po 1 m víc (nejvýš o 20 m); správce po 5 m, dokud se
-   * nevejde útočiště. Bez jádra kruh o poloměru 20 m.
+   * Návrh obvodu (Obvod, Správce – Obvod správce; návrh Clauda): odstup od jádra = šířka
+   * vyhrazeného pásu dovnitř (Obvod – Vyhrazený pás, `reservedBand`; Martin 12. 12. 2026) + 3 m;
+   * neprojde-li kontrolou, odstup po 1 m víc (nejvýš o 20 m); správce po 5 m, dokud se nevejde
+   * útočiště. Bez jádra kruh o poloměru 20 m.
    */
   proposal: {
     clearanceM: 3,

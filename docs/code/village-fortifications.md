@@ -51,10 +51,13 @@ Dřívější obvod po čtvercích zůstal jen pro převod (`squares-outline.ts`
   směru hodin) odsunutý o odstup: u rohu obalu oblouk (tečny a střed; oblouk nad 45° nebo
   s tětivou nad 15 m se dál půlí – směry půlením, bez úhlů), na rovných kusech body po nejvýš
   15 m. `circlePoints(center, r)` – kruh po nejvýš 15 m, od severu.
-- **`fortificationCore(state, geo)`** – obrysy jádra: pozemky obydlí (i dvorce a dílny; obydlí bez
-  pozemku čtverec 10 m), humna (`threshingFloorFootprint`), obilné jámy (2 m) a čtverce ohrad.
+- **`fortificationCore(state, geo)`** – obrysy jádra: pozemky obydlí (i dvorce a dílny; dvorec
+  i s dvorem – `plotCells`, dřív jen políčko domu; obydlí bez pozemku čtverec 10 m), humna
+  (`threshingFloorFootprint`), obilné jámy (2 m) a čtverce ohrad.
 - **`proposeFortification(state, day, landscape, obstacles, kind, at)`** – jádro bez staveb uvnitř
-  jiného opevnění; odstup šířka pásu + 3 m, neprojde-li `checkFortificationPlacement`, po 1 m víc
+  jiného opevnění; odstup šířka vyhrazeného pásu dovnitř + 3 m (`reservedBand(kind).inM` – plot
+  a palisáda 11 m, val 18 m; Martin 12. 12. 2026), neprojde-li `checkFortificationPlacement`
+  (celým vyhrazeným pásem), po 1 m víc
   (nejvýš +20 m – `FORTIFICATIONS.proposal`); nic neprojde → návrh s výchozím odstupem a důvodem.
   Bez jádra kruh 20 m kolem `at`. `proposeFortificationIn(landscape, village, …)` – totéž nad
   `PlacementVillage` (+ obilné jámy); volá ho prohlížeč (`build-items.ts` – web-ui.md, Opevnění).
@@ -134,13 +137,31 @@ Dřívější obvod po čtvercích zůstal jen pro převod (`squares-outline.ts`
   pás nemá mezery); kde se vnitřní rohy zkříží (ohyb ostřejší, než pás dovolí), trojúhelník – vnitřní
   okraj se sejde do rohu. Kusy přesahují o 5 cm, ať úsečka po společné hraně neprojde mezi nimi.
   `fortBandPieces` / `fortBandPolygons` – celý obvod.
-- **`fortificationBand(geo, fort, building)`** – pás, který zabírá místo jiným stavbám: hotové
-  nezbořené díly a díly, na kterých běží stavba (`building` = `fortRuns` po dílech; `true` – celý
-  obvod, pohled na ves bez dílů staveb). Šířka po dílech: stojící díl podle svých vrstev
-  (`segmentBand`, nejméně pás druhu opevnění), díl s rozdělaným vylepšením pás cílové hradby (na valu
-  `wallOnRampartBandM`), mezera stavěná znovu pás cílové hradby bez valu. `checkFootprintFree` (`placement-land.ts`)
-  ho bere u každé stavby s půdorysem (`PlacementVillage.fortifications`, důvod
-  `OVERLAPS_FORTIFICATION` „Stojí tu opevnění.“).
+- **`fortificationBand(geo, fort, building, reserve = true)`** – pás, který zabírá místo jiným
+  stavbám: hotové nezbořené díly a díly, na kterých běží stavba (`building` = `fortRuns` po dílech;
+  `true` – celý obvod, pohled na ves bez dílů staveb). Šířka po dílech: stojící díl podle svých
+  vrstev (`segmentBand`, nejméně pás druhu opevnění), díl s rozdělaným vylepšením pás cílové hradby
+  (na valu `wallOnRampartBandM`), mezera stavěná znovu pás cílové hradby bez valu; s `reserve`
+  nejméně vyhrazený pás dílu (i kusů dílu s branou) dovnitř i ven přes křivku. Bez `reserve` jen
+  stojící pás – paseka v lese (`clearedForestOf`). `checkFootprintFree` (`placement-land.ts`) ho
+  bere u každé stavby s půdorysem (`PlacementVillage.fortifications`, důvod
+  `OVERLAPS_FORTIFICATION` „Stojí tu opevnění.“) – obydlí a pozemky (`checkDwellingPlacement`,
+  `checkPlotPlacement`), dílny, milíř a zemnice uhlíře, ohrady (`checkPenPlacement`), modla
+  a svatyně, kostel, molo, most, lom a místo klešťové brány (bez vlastního opevnění). Pole, sady,
+  vinice a cesty ho neberou (pole a sad vezme širší hradba až stavbou – `giveWayToBuilding`).
+- **Vyhrazený pás** (`reservedBand(kind, outside?)`; fortifications.md – Obvod, Vyhrazený pás;
+  Martin 12. 12. 2026: „stavba opevnění ať je rovnou tak široká, aby se tam vešly všechna
+  pozdější vylepšení“) – `FortSpan { inM, outM }` nejširšího stavu, kam se díl vylepšením dostane,
+  odvozený z čísel druhů: hradba bez valu i s valem vně (`outside`) dovnitř nejširší `bandM`
+  (komorová 8 m, nejméně `rampartOutside.minInM`) a ven `rampartOutside.outM` (7 m); val na křivce
+  dovnitř nejširší `wallOnRampartBandM` (komorová 15 m, nejméně `bandM.rampart`), ven 0. Díl ho
+  čte podle `segmentKind` a `rampartOutside` (`segmentReserve`). Platí v `fortificationBand`,
+  v `checkFortificationPlacement` nového opevnění (parametr `reserve`, výchozí bez `only`) a v
+  odstupu návrhu. Neplatí pro stěny a pěšiny (`segmentBlockKind`, `fortification-paths`), scénu,
+  paseku ani kontrolu vylepšení, doplnění valu, znovupostavení mezery a staršího
+  `startFortificationUpgrade` (plot → palisáda, `reserve` false) – stavby, které ve vyhrazeném
+  pásu stojí u starších vsí, zůstanou a vylepšení u nich selže jako dřív. Převod stavu netřeba.
+  Testy `fortification/__tests__/reserved-band.test.ts`.
 
 ## Druhy hradeb a vrstvy úseku (`life.ts`, `band.ts`, `stone.ts`)
 
@@ -310,7 +331,9 @@ crewPerM3, carryPerM3, breakPerM3, loadM3 }` → `CartJobsDay.stone` (`breakPerM
   Obilné jámy kontrola nezná – stejně jako u ostatních staveb (`placementVillageOf`). Val vezme
   kusy polí a sadů pod pásem (`takenLandUnder`), stejně široké hradby – s ochozem, roštová
   a komorová (pás 5,5–8 m; návrh Clauda); plot a palisáda ne – překážky dílů pod nimi patří poli
-  a sadu.
+  a sadu. Nové opevnění (`reserve`, výchozí bez `only`): krajina, dotyk (o `outM` dál), voda,
+  stavby, výchoz a posvátná místa v celém vyhrazeném pásu druhu (`reservedBand` – `spanPieces`
+  přes křivku); překážky a díly polí jen v pásu druhu, jak se postaví.
 - **`startFortification(state, day, landscape, obstacles, { points, kind }, walk?)`** – napřed
   `walkway` → `FORT_WALKWAY_NEW` a rok (`wallYearReason` podle `day` = `state.lastDay` akce), pak
   kontrola umístění; brány samy (`autoGates` s osami všech pevných cest vsi `state.roads.roads`,

@@ -491,7 +491,8 @@ export function startFortificationUpgrade(
         reason: fort.kind === 'palisade' ? FORT_ALREADY_PALISADE : FORT_NOT_FENCE,
       };
     }
-    // širší pás palisády – kontrola bez sebe sama (vlastní pás plotu ji neblokuje)
+    // širší pás palisády – kontrola bez sebe sama (vlastní pás plotu ji neblokuje); vylepšení
+    // stojícího obvodu jen pásem palisády, ne vyhrazeným (stavby v něm u starších vsí zůstaly)
     const village = placement ?? placementVillageOf(state, day);
     const check = checkFortificationPlacement(
       landscape,
@@ -499,6 +500,9 @@ export function startFortificationUpgrade(
       obstacles,
       outlineOf(landscape, fort)?.points ?? [],
       'palisade',
+      undefined,
+      undefined,
+      false,
     );
     if (!check.ok || !check.outline) {
       return { ok: false, reason: check.reason ?? 'Sem palisáda nepatří.' };

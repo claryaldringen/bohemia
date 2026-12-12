@@ -3,9 +3,10 @@ import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import type { GridGeometry } from '../placement/square-grid';
 import { fortOutlineOf, type FortShapeSource } from './convert';
 import { gatePartView, GATE_PARTS, hasGateParts } from './gate-parts';
-import { segmentBuilt, segmentKind, segmentWall } from './life';
+import { segmentBuilt, segmentKind, segmentWall, WALL_ORDER } from './life';
 import { runOn, runTarget, type FortRuns, type FortSegmentRun } from './runs';
 import { runEnd, type FortOutline } from './outline';
+import type { FortKind } from '../types';
 import type { FortGatePart, FortSegment, Fortification } from './types';
 
 // Pás opevnění (fortifications.md – Obvod): leží uvnitř obvodu podél křivky, křivka je jeho vnější
@@ -244,16 +245,60 @@ function bandWidthOf(
   );
 }
 
+/** Pás od křivky – dovnitř (`inM`) a ven (`outM`), m. */
+export interface FortSpan {
+  inM: number;
+  outM: number;
+}
+
+/** Nejširší hradba bez valu (komorová 8 m), nejméně pás valu vně dovnitř (`minInM`). */
+const WALL_RESERVE_IN_M = Math.max(
+  FORTIFICATIONS.rampartOutside.minInM,
+  ...WALL_ORDER.map((k) => FORTIFICATIONS.bandM[k]),
+);
+
+/** Nejširší pás valu na křivce – holý val, nebo hradba na jeho koruně (komorová 15 m). */
+const RAMPART_RESERVE_IN_M = Math.max(
+  FORTIFICATIONS.bandM.rampart,
+  ...WALL_ORDER.map((k) => FORTIFICATIONS.wallOnRampartBandM[k]),
+);
+
+/**
+ * Vyhrazený pás druhu (fortifications.md – Obvod, Vyhrazený pás; Martin 12. 12. 2026: „stavba
+ * opevnění ať je rovnou tak široká, aby se tam vešly všechna pozdější vylepšení“): nejširší stav,
+ * kam se díl vylepšením dostane – nejvyšší stupeň (komorová hradba) jde z každého. Val na křivce
+ * (`kind` val, ne vně): hradby jen na koruně – pás nejširší hradby na valu (`wallOnRampartBandM`),
+ * ven nic. Hradba bez valu i s valem doplněným vně (`outside`): dovnitř nejširší hradba bez valu
+ * (`bandM`, nejméně `rampartOutside.minInM`), ven val doplněný vně (`rampartOutside.outM`). Návrh
+ * Clauda: obě geometrie se nesčítají – val na křivce vně nic nedoplní, hradba bez valu na korunu
+ * nevyleze.
+ */
+export function reservedBand(kind: FortKind, outside = false): FortSpan {
+  if (kind === 'rampart' && !outside) return { inM: RAMPART_RESERVE_IN_M, outM: 0 };
+  return { inM: WALL_RESERVE_IN_M, outM: FORTIFICATIONS.rampartOutside.outM };
+}
+
+/** Vyhrazený pás dílu (`reservedBand`) – podle druhu základu dílu a valu vně. */
+function segmentReserve(
+  fort: BandFortification,
+  segment: Pick<FortSegment, 'kind' | 'rampartOutside'>,
+): FortSpan {
+  return reservedBand(segmentKind(fort, segment), segment.rampartOutside === true);
+}
+
 /**
  * Pás opevnění, který zabírá místo jiným stavbám: hotové nezbořené díly, a díly, na kterých běží
  * stavba (`building` – práce staveb po dílech `fortRuns`; `true` – celý obvod, jen „staví se“
  * bez dílů, pohled na ves) – nedostavěný díl po zrušení stavby i zbořený díl je mezera
- * (fortifications.md – Cena a stavba; demolition.md – Opevnění). Šířka po dílech (`bandWidthOf`).
+ * (fortifications.md – Cena a stavba; demolition.md – Opevnění). Šířka po dílech (`bandWidthOf`),
+ * s `reserve` (výchozí) celý vyhrazený pás dílu (`reservedBand` – Martin 12. 12. 2026: jiná stavba
+ * se do něj nepostaví, aby se vylepšení vešlo); bez něj jen pás, jak stojí (paseka v lese).
  */
 export function fortificationBand(
   geo: GridGeometry,
   fort: BandFortification,
   building: boolean | FortRuns | null,
+  reserve = true,
 ): Point[][] {
   const outline = fortOutlineOf(geo, fort);
   if (!outline) return [];
@@ -281,7 +326,17 @@ export function fortificationBand(
         if (!rebuilt && view.demolishedDay === undefined) {
           out = Math.max(out, segmentBand(fort, view).outM);
         }
+        if (reserve && view.demolishedDay === undefined) {
+          const r = segmentReserve(fort, view);
+          width = Math.max(width, r.inM);
+          out = Math.max(out, r.outM);
+        }
       }
+    }
+    if (reserve) {
+      const r = segmentReserve(fort, s);
+      width = Math.max(width, r.inM);
+      out = Math.max(out, r.outM);
     }
     for (const p of spanPieces(outline, -out, width, s.index)) pieces.push(p.corners);
   }

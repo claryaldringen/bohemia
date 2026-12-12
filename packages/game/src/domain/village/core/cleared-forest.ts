@@ -206,7 +206,7 @@ export interface ClearingSources {
  * stavbami v lese – vyklízené plochy obydlí a dílen i s pruhem pod korunami (i rozestavěných),
  * natočené pozemky, půdorysy model a svatyní s pruhem, milířiště s pruhem pod korunami a pás
  * opevnění – každého úseku, i rozestavěného či zbořeného, v šířce stojícího úseku
- * (`fortificationBand` celého obvodu): stromy v pásu se kácí už se zahájením stavby
+ * (`fortificationBand` celého obvodu bez vyhrazeného pásu): stromy v pásu se kácí už se zahájením stavby
  * (`startFortification`), takže pás je paseka a hustý les u něj končí (plán
  * 2026-11-16-dense-forest – Rozhodnutí 1, paseky pod stavbami v lese; návrh Clauda).
  */
@@ -249,7 +249,7 @@ export function clearedForestOf(
     ),
     ...sources.sacred.flatMap((b) => forestClearingsOf({ sacred: b.kind, position: b.position })),
     ...sources.kilns.map((k) => kilnCircle(k, radius)),
-    ...sources.fortifications.flatMap((f) => fortificationBand(l, f, true)),
+    ...sources.fortifications.flatMap((f) => fortificationBand(l, f, true, false)),
   ];
   return clearedForest(l, layer, sources.obstacles, squares, areas);
 }

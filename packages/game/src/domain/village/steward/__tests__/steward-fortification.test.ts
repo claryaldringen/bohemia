@@ -267,6 +267,9 @@ describe('steward-fortification – opevnění podle hrozby', () => {
 
   it('vlastní plot správce se vylepší na palisádu jen s přínosem rozdílu ochrany', () => {
     const s = threatened();
+    // obvod s vyhrazeným pásem je delší (Martin 12. 12. 2026 – odstup 8 + 3 m místo 1,5 + 3 m):
+    // přínos rozdílu plot → palisáda převáží cenu až s větším stádem
+    s.livestock!.herds.cow += 75;
     fortificationStep(s, ctxOf(day));
     const fort = s.fortifications![0]!;
     // dostavěný plot (druh vynutíme – krok si vybírá podle hodnoty)
@@ -336,6 +339,8 @@ describe('steward-fortification – opevnění podle hrozby', () => {
   it('po kouscích (1, 3, 10 dní) stejně jako vcelku', { timeout: 120_000 }, () => {
     // stádo navíc až po dopočtu – ves by přebytek dobytka nad místo v ohradách prodala
     const start = rich(advanceVillage(structuredClone(grown), day - 1, obstacles, landscape));
+    // obvod s vyhrazeným pásem je delší (Martin 12. 12. 2026) – palisáda se vyplatí s větším stádem
+    start.livestock!.herds.cow += 75;
     // modla a svatyně, které ves za další rok postaví, leží podle rozvrhu vsi – s ohradami u domů
     // (přednost ohrad a sadu v plánu, 9. 11. 2026) je obvod kolem jádra křížil; test měří opevnění
     // a dopočet po kouscích, ne polohu posvátných míst (jako steward-extras)

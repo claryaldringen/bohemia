@@ -8,6 +8,7 @@ import {
   fortOutlineOf,
   fortShapeError,
   outlineBend,
+  reservedBand,
   type FortOutline,
 } from '../fortification';
 import { type TakenLand } from '../buildings/land-taken';
@@ -141,7 +142,11 @@ function validPoints(points: readonly Point[]): boolean {
  * a palisádou nechají poli), val a široké hradby vezmou kusy polí a sadů pod pásem (`takenLand`,
  * varování „Pole se zmenší“). `only` – stojící obvod, kontrola jen dílů (vylepšení, doplnění valu):
  * šířka pásu dovnitř, nebo pás přes křivku (`FortBandSpan` – val vně hradby); ohyb jen v dílech
- * `only`, s `bendRanges` jen v těchto kusech obvodu (kus dílu s branou). Stav nemění.
+ * `only`, s `bendRanges` jen v těchto kusech obvodu (kus dílu s branou). `reserve` (výchozí bez
+ * `only` – nové opevnění): krajina, voda, stavby, skalní výchoz, posvátné místo a dotyk s jiným
+ * opevněním v celém vyhrazeném pásu druhu (`reservedBand`, i ven přes křivku – Martin 12. 12.
+ * 2026: „stavba opevnění ať je rovnou tak široká, aby se tam vešly všechna pozdější vylepšení“);
+ * překážky a díly polí bere jen pás, jak se postaví. Stav nemění.
  */
 export function checkFortificationPlacement(
   landscape: Landscape,
@@ -151,6 +156,7 @@ export function checkFortificationPlacement(
   kind: FortKind,
   only?: ReadonlyMap<number, number | FortBandSpan>,
   bendRanges?: readonly (readonly [number, number])[],
+  reserve = only === undefined,
 ): FortPlacementCheck {
   if (!validPoints(points)) return { ...fail(FORT_BAD_POINTS), ...NONE };
   const outline = fortificationOutline(points, kind);
@@ -185,10 +191,20 @@ export function checkFortificationPlacement(
         ).map((p) => p.corners),
       )
     : fortBandPolygons(outline);
-  if (!bandInside(landscape, band)) return { ...fail(FORT_OUTSIDE), ...shaped };
-  // val vně hradby se nesmí dotknout jiného opevnění ani vnějším okrajem
+  // vyhrazený pás druhu – kontroluje se celý, staví se jen `band`
+  const reserved = reserve ? reservedBand(kind) : null;
+  const checked = reserved
+    ? outline.segmentStarts
+        .slice(1)
+        .flatMap((_, index) =>
+          spanPieces(outline, -reserved.outM, reserved.inM, index).map((p) => p.corners),
+        )
+    : band;
+  if (!bandInside(landscape, checked)) return { ...fail(FORT_OUTSIDE), ...shaped };
+  // val vně hradby (i vyhrazený) se nesmí dotknout jiného opevnění ani vnějším okrajem
   const outM = Math.max(
     0,
+    reserved?.outM ?? 0,
     ...[...(only?.values() ?? [])].map((w) => (typeof w === 'number' ? 0 : w.outM)),
   );
   const touched = touchedOther(landscape, village, outline, outM);
@@ -196,7 +212,7 @@ export function checkFortificationPlacement(
     return { ...fail(FORT_TOUCHES, { footprints: touched }), ...shaped };
   }
   const waterTiles = new Set<number>();
-  for (const polygon of band) {
+  for (const polygon of checked) {
     for (const t of tilesUnder(landscape, polygon)) {
       if (surfaceAt(landscape, t % landscape.size, Math.floor(t / landscape.size)) === 'water') {
         waterTiles.add(t);
@@ -214,7 +230,7 @@ export function checkFortificationPlacement(
       );
     return { ...fail(FORT_OVER_WATER, { footprints }), ...shaped };
   }
-  const shapes = band.map(freeShape);
+  const shapes = checked.map(freeShape);
   const free = checkFootprintFree(landscape, village, shapes, DWELLING_LAND);
   if (!free.ok) {
     const overDwelling =
@@ -225,7 +241,7 @@ export function checkFortificationPlacement(
     };
   }
   const status = obstacleStatus(village?.obstacleChanges);
-  if (band.some((polygon) => outcropUnder(obstacles, status, polygon))) {
+  if (checked.some((polygon) => outcropUnder(obstacles, status, polygon))) {
     return { ...fail('Stojí tu skalní výchoz – ten osadníci neodstraní.'), ...shaped };
   }
   const sites = sacredSitesFor(village, obstacles);
