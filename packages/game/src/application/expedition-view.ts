@@ -172,6 +172,12 @@ export interface PartyView {
      */
     church?: { villageId: string; churchId: number };
     /**
+     * Hlouček je v obydlí (dům, dílna, dvorec – vlastní vsi i cizí k dispozici; `JourneyGroup.inside`,
+     * plán Dobývání budov – Úloha 4): ves a obydlí; ozbrojení uvnitř nikdo nevidí ani nenapadne,
+     * scéna je nekreslí. Chybí – není v obydlí.
+     */
+    house?: { villageId: string; dwellingId: number };
+    /**
      * Kusy dobytka hloučku (`JourneyAnimal` – id a druh; plán 2026-12-08-captives-forest-herds,
      * Úloha 15): scéna je kreslí po kusech v šiku za hloučkem (`herdFormation`), klik vybere kus.
      * Bez kusů chybí.
@@ -760,6 +766,9 @@ function partyView(
         ...(g.inside?.kind === 'forest' ? { forest: g.inside.forestId } : {}),
         ...(g.inside?.kind === 'church'
           ? { church: { villageId: g.inside.villageId, churchId: g.inside.churchId } }
+          : {}),
+        ...(g.inside?.kind === 'house'
+          ? { house: { villageId: g.inside.villageId, dwellingId: g.inside.dwellingId } }
           : {}),
         ...animalsView(state, g.id),
       };

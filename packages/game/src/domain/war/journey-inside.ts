@@ -3,12 +3,15 @@ import { churchRoofed } from '../village/buildings/church-roof';
 import { dwellingGatePoint } from '../village/paths/network-grid';
 import { isLineMan } from '../village/people/dynasty';
 import { sameCell, type GridCell } from '../village/people/world-grid';
-import type { Church } from '../village/types';
+import { DWELLINGS } from '../village/rules';
+import type { CaptureRef, Church } from '../village/types';
+import { atWarWith, buildingsAtHand } from './building-access';
+import { fightStrength } from './fight-strength';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
 import { haulAtDoor, leaveCartsAtForest, unloadOnExit } from './journey-cart-stand';
 import { standingGroup } from './journey-captives';
-import { homeOf, isCaptive, memberKey } from './journey-homes';
+import { homeOf, homeVillageIds, isCaptive, memberHomeId, memberKey } from './journey-homes';
 import type {
   EnterTarget,
   GroupInside,
@@ -60,15 +63,15 @@ export function partyInside(s: Pick<JourneyState, 'groups'>, p: Pick<JourneyPart
   return own.length > 0 && own.every(isInside);
 }
 
-/** Hloučky v domech (id) – jedí ve vsi jako hosté, ne z výpravy (`eatOnRoad`). */
+/** Hloučky v domech (id) – zajatci v nich jedí ve vsi jako hosté, ne z výpravy (`eatOnRoad`). */
 export function houseGroupIds(s: Pick<JourneyState, 'groups'>): Set<number> {
   return new Set(s.groups.filter((g) => g.inside?.kind === 'house').map((g) => g.id));
 }
 
 /**
- * Skupina `p` je celá v lese či v kostele a jsou s ní živí vlastní lidé (ne jen zajatci) – stojí,
- * dokud ji hráč nevyvede, čekání jí neběží (Úloha 10 plánu – vejít je rozkaz; kostel – Úloha 6 plánu
- * 2026-12-10-church-attack).
+ * Skupina `p` je celá v lese, v kostele či v obydlí a jsou s ní živí vlastní lidé (ne jen zajatci) –
+ * stojí, dokud ji hráč nevyvede, čekání jí neběží (Úloha 10 plánu – vejít je rozkaz; kostel – Úloha 6
+ * plánu 2026-12-10-church-attack; ozbrojení v obydlí – Úloha 4 plánu Dobývání budov).
  */
 export function partyHidden(
   s: Pick<JourneyState, 'groups' | 'members'>,
@@ -76,7 +79,7 @@ export function partyHidden(
 ): boolean {
   const own = s.groups.filter((g) => g.party === p.id);
   const hides = (g: JourneyGroup): boolean =>
-    g.inside?.kind === 'forest' || g.inside?.kind === 'church';
+    g.inside?.kind === 'forest' || g.inside?.kind === 'church' || g.inside?.kind === 'house';
   if (own.length === 0 || !own.every(hides)) return false;
   const ids = new Set(own.map((g) => g.id));
   return s.members.some((m) => ids.has(m.group) && m.status === 'active' && !isCaptive(m));
@@ -210,7 +213,7 @@ export function settleInside(s: JourneyState, tick: number, ctx: TickContext, ou
   for (const g of [...s.groups]) {
     const inside = g.inside;
     if (inside?.kind === 'house') {
-      if (houseDoor(s, inside.villageId, inside.dwellingId, ctx) === null) {
+      if (houseDoor(s, inside.villageId, inside.dwellingId, ctx, g.cell) === null) {
         leave(s, g, tick, ctx, out);
       }
       continue;
@@ -238,9 +241,58 @@ export function settleInside(s: JourneyState, tick: number, ctx: TickContext, ou
 }
 
 /**
- * Hlouček `g` došel ke dveřím domu `t` (Úloha 7): stojí-li na mapě vsi domu a dům stojí, jeho živí
- * zajatci jdou do domu v nové skupině (`inside`, stojí na dveřích; `captive-housed` vsi domu za
- * každého), ostatní stojí u dveří.
+ * Ozbrojený člen výpravy (plán Dobývání budov – Úloha 4; Rozhodnutí plánu 8): osoba ze stavu jeho vsi
+ * v den výpravy, která se podle `fightStrength` bije (`armed` – muž rodu, muž v letech obránce); žena,
+ * dítě, stařec a zajatec ne. Ves ještě nenačtená – `MissingData`.
+ */
+export function isArmedMember(s: JourneyState, m: JourneyMember, ctx: TickContext): boolean {
+  if (isCaptive(m)) return false;
+  const villageId = memberHomeId(s, m);
+  const village = ctx.world.villageAt(villageId, s.day);
+  if (village === null) throw new MissingData([], [villageId]);
+  const person = village.people.find((x) => x.id === m.ref.personId);
+  return person !== undefined && fightStrength(village, person, s.day, null).armed === true;
+}
+
+/** Fakta skupin výprav na mapě `cell`; svět bez dotazu – žádné, nenačtené – `MissingData`. */
+export function factsOn(cell: GridCell, ctx: TickContext): readonly PartyPresence[] {
+  const on = ctx.world.partiesOn;
+  if (on === undefined) return [];
+  const found = on(cell);
+  if (found === null) throw new MissingData([{ ...cell }], []);
+  return found;
+}
+
+/**
+ * Obydlí `dwellingId` vsi `villageId` na mapě `cell` má výprava k dispozici (plán Dobývání budov –
+ * Úloha 4; Rozhodnutí plánu 1 a 8): ves je na mapě, její rod je ve válce s rodem výpravy
+ * (`atWarWith`) a uvnitř nejsou lidé jiného rodu (`buildingsAtHand`). Vlastní ves výpravy se neptá.
+ */
+export function houseAtHand(
+  s: JourneyState,
+  villageId: string,
+  dwellingId: number,
+  cell: GridCell,
+  ctx: TickContext,
+): boolean {
+  if (homeVillageIds(s).includes(villageId)) return true;
+  const map = ctx.world.landscapeOf(cell);
+  if (map === null) throw new MissingData([{ ...cell }], []);
+  if (!map.villageIds.includes(villageId) || !atWarWith(villageId, ctx.world)) return false;
+  const village = ctx.world.villageAt(villageId, s.day);
+  if (village === null) throw new MissingData([], [villageId]);
+  return buildingsAtHand(s, villageId, village, factsOn(cell, ctx)).some(
+    (r) => r.kind === 'dwelling' && r.dwellingId === dwellingId,
+  );
+}
+
+/**
+ * Hlouček `g` došel ke dveřím domu `t` (Úloha 7 plánu 2026-12-08-captives-forest-herds; Úloha 4 plánu
+ * Dobývání budov): stojí-li na mapě vsi domu a dům stojí (cizí ves – i k dispozici, `houseAtHand`),
+ * jdou do domu v nové skupině (`inside`, stojí na dveřích) zajatci vlastní vsi, bez meze (`captive-housed`
+ * vsi domu za každého), a ozbrojení (`isArmedMember`), kolik se jich vejde (`DWELLINGS[type].capacity`
+ * bez lidí výprav, kteří už uvnitř jsou); neozbrojení, ozbrojení nad kapacitu, zajatci v cizí vsi
+ * a dobytek stojí u dveří.
  */
 function enterHouse(
   s: JourneyState,
@@ -250,26 +302,68 @@ function enterHouse(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  if (!sameCell(g.cell, homeOf(s, t.villageId).cell)) return;
-  const door = houseDoor(s, t.villageId, t.dwellingId, ctx);
+  const own = homeVillageIds(s).includes(t.villageId);
+  const cell = own ? homeOf(s, t.villageId).cell : g.cell;
+  if (!sameCell(g.cell, cell)) return;
+  if (!houseAtHand(s, t.villageId, t.dwellingId, cell, ctx)) return;
+  const door = houseDoor(s, t.villageId, t.dwellingId, ctx, cell);
   if (door === null) return;
+  const dwelling = ctx.world
+    .villageAt(t.villageId, s.day)!
+    .dwellings.find((x) => x.id === t.dwellingId)!;
   const alive = s.members.filter((m) => m.group === g.id && m.status === 'active');
-  const captives = alive.filter(isCaptive);
-  if (captives.length === 0) return;
+  const free = DWELLINGS[dwelling.type].capacity - houseOccupants(s, t, cell, ctx);
+  const armed = alive
+    .filter((m) => !isCaptive(m) && isArmedMember(s, m, ctx))
+    .slice(0, Math.max(0, free));
+  const going = new Set([...(own ? alive.filter(isCaptive) : []), ...armed]);
+  if (going.size === 0) return;
   const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
   s.parties.push(party);
+  const apart =
+    going.size < alive.length ||
+    (s.animals ?? []).some((a) => a.group === g.id) ||
+    (s.carts ?? []).some((c) => c.group === g.id);
   let into = g;
-  if (captives.length < alive.length) {
+  if (apart) {
     into = standingGroup(s.nextId++, party.id, g.cell, door);
     s.groups.push(into);
-    for (const m of captives) m.group = into.id;
+    for (const m of going) m.group = into.id;
   } else {
     g.party = party.id;
     stand(g, door);
   }
-  const inside: GroupInside = { ...t, door: { ...door }, enteredTick: tick };
-  into.inside = inside;
-  for (const m of captives) housed(s, m, inside, out);
+  const place: GroupInside = { ...t, door: { ...door }, enteredTick: tick };
+  into.inside = place;
+  for (const m of going) if (isCaptive(m)) housed(s, m, place, out);
+}
+
+/**
+ * Kolik lidí výprav je už v obydlí cíle `t` na mapě `cell` (bez zajatců): živí lidé hloučků této
+ * výpravy v něm a lidé jiných výprav v něm podle faktů mapy (`houseGroupsIn`).
+ */
+function houseOccupants(
+  s: JourneyState,
+  t: Extract<EnterTarget, { kind: 'house' }>,
+  cell: GridCell,
+  ctx: TickContext,
+): number {
+  const ids = new Set(
+    s.groups
+      .filter(
+        (g) =>
+          g.inside?.kind === 'house' &&
+          g.inside.villageId === t.villageId &&
+          g.inside.dwellingId === t.dwellingId,
+      )
+      .map((g) => g.id),
+  );
+  const own = s.members.filter(
+    (m) => m.status === 'active' && !isCaptive(m) && ids.has(m.group),
+  ).length;
+  return houseGroupsIn(factsOn(cell, ctx), t.villageId, t.dwellingId)
+    .flatMap((p) => p.groups)
+    .reduce((n, x) => n + x.members.length, own);
 }
 
 /**
@@ -440,21 +534,25 @@ export function exitGroups(
 }
 
 /**
- * Střecha kostela `churchId` vsi `villageId` hoří (záměr `smoke-out` – plán 2026-12-10-church-attack,
- * Rozhodnutí plánu 8, Úloha 7; groups.md, řádky 35 a 56): všechny hloučky výpravy v něm vyjdou
- * v tomto taktu dveřmi (jako Vyjít – stojí, čekání jim běží od teď); oheň sám nikoho nezabije. Kdo
- * do kostela teprve jde (`entering`), dojde ke dveřím a zůstane venku – do hořícího kostela nikdo
- * nevejde (Review Focus 2).
+ * Střecha budovy `building` (kostel, nebo obydlí) vsi `villageId` hoří (záměr `smoke-out` – plán
+ * 2026-12-10-church-attack, Rozhodnutí plánu 8, Úloha 7; plán Dobývání budov – Úloha 4; groups.md,
+ * řádky 35 a 56): všechny hloučky výpravy v ní vyjdou v tomto taktu dveřmi (jako Vyjít – stojí,
+ * čekání jim běží od teď); oheň sám nikoho nezabije. Kdo do budovy teprve jde (`entering`), dojde ke
+ * dveřím a zůstane venku – do hořící budovy nikdo nevejde (Review Focus 2).
  */
 export function smokeOut(
   s: JourneyState,
   villageId: string,
-  churchId: number,
+  building: CaptureRef,
   ctx: TickContext,
   out: TickOut,
 ): void {
-  const here = (x: EnterTarget | GroupInside | undefined): boolean =>
-    x?.kind === 'church' && x.villageId === villageId && x.churchId === churchId;
+  const here = (x: EnterTarget | GroupInside | undefined): boolean => {
+    if (x === undefined || x.kind === 'forest' || x.villageId !== villageId) return false;
+    return building.kind === 'church'
+      ? x.kind === 'church' && x.churchId === building.churchId
+      : x.kind === 'house' && x.dwellingId === building.dwellingId;
+  };
   for (const g of [...s.groups]) {
     if (here(g.inside)) leave(s, g, s.tick, ctx, out);
     else if (here(g.entering)) delete g.entering;

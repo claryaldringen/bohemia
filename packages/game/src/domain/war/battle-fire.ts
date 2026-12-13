@@ -88,7 +88,7 @@ export function fireInBattle(
     const shooter = shooters.find((f) => inBowRange(f.pos, t.pos));
     if (shooter) {
       shooter.quiver = quiverOf(shooter) - 1;
-      lightBuilding(s, t, out, burnLeft(s, t, ctx), true, burnedEquipment(s, t, ctx));
+      lightBuilding(s, t, ctx, out, burnLeft(s, t, ctx), true, burnedEquipment(s, t, ctx));
       clearFire(b.fighters, t.dwellingId);
       continue;
     }

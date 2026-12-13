@@ -63,6 +63,7 @@ import {
 } from '../domain/war';
 import { battleForts } from '../domain/war/battle';
 import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
+import { buildingsAtHand } from '../domain/war/building-access';
 import { isArcher, isBowman } from '../domain/war/journey-arrows';
 import { memberHasBow } from '../domain/war/journey-quiver';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
@@ -153,10 +154,11 @@ export type ExpeditionCommand =
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
   | { kind: 'surrender'; order: SurrenderOrder }
   /**
-   * Vejít do domu `dwellingId` vsi `villageId` (groups.md, řádky 41–45 – jako garrison v 0 A.D.):
-   * vybraní (členové výpravy a zajatci) jdou ke dveřím, zajatci vejdou, vlastní lidé stojí venku;
-   * dům musí být ve vsi výpravy a stát (`verifyHouse` – jinak `no-house`). Lidé ze vsi ve výběru
-   * zůstanou doma (návrh Clauda – do domu nejdou). Hustý les (`kind: 'forest'` – místo kliknutí
+   * Vejít do domu `dwellingId` vsi `villageId` (groups.md, řádky 41–45 – jako garrison v 0 A.D.;
+   * plán Dobývání budov – Úloha 4): vybraní (členové výpravy, zajatci a lidé ze vsi výpravy) jdou ke
+   * dveřím, zajatci vlastní vsi a ozbrojení vejdou (kolik se vejde), ostatní stojí venku; dům musí
+   * být ve vsi výpravy, nebo v cizí vsi ve válce bez lidí jiného rodu uvnitř, a stát (`verifyHouse` –
+   * jinak `no-house`). Hustý les (`kind: 'forest'` – místo kliknutí
    * `pos` na mapě `cell`; groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
    * vybraní i s lidmi ze vsi jdou ke dveřím lesa a vejdou (`verifyForest`). Kostel vlastní vsi
    * (`kind: 'church'`; groups.md, řádek 55; Úloha 6 plánu 2026-12-10-church-attack): vybraní i s lidmi
@@ -205,6 +207,19 @@ const isForest = (
 const isChurch = (
   target: Extract<ExpeditionCommand, { kind: 'enter' }>['target'],
 ): target is ChurchEnterTarget => 'kind' in target && target.kind === 'church';
+
+/** Cíl Vejít je dům (ne les ani kostel) vsi výpravy `journey`. */
+function isOwnHouse(
+  target: Extract<ExpeditionCommand, { kind: 'enter' }>['target'],
+  journey: JourneyState,
+): target is { villageId: string; dwellingId: number } {
+  return (
+    !isForest(target) &&
+    !isChurch(target) &&
+    typeof target.villageId === 'string' &&
+    homeVillageIds(journey).includes(target.villageId)
+  );
+}
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
@@ -979,7 +994,11 @@ function chooseFor(
   if (command.kind === 'enter' && (isForest(command.target) || isChurch(command.target))) {
     return { members: split.members, recruits: split.recruits };
   }
-  // Vejít do domu a Vyjít – jen lidé výpravy, lidé ze vsi zůstanou doma (návrh Clauda)
+  // Vejít do domu vlastní vsi výpravy – i lidé ze vsi (vejdou ozbrojení; plán Dobývání budov –
+  // Úloha 4); do cizí budovy a Vyjít – jen lidé výpravy
+  if (command.kind === 'enter' && journey !== null && isOwnHouse(command.target, journey)) {
+    return { members: split.members, recruits: split.recruits };
+  }
   if (command.kind === 'enter' || command.kind === 'exit') {
     return { members: split.members, recruits: [] };
   }
@@ -1095,8 +1114,10 @@ async function verifyOrder(
 }
 
 /**
- * Vejít (groups.md, řádky 41–42): dům `dwellingId` je ve vsi výpravy (`homeVillageIds`) a stojí
- * v jejím stavu (obydlí, dílna i dvorec – jako `houseDoor` jádra); jinak `no-house`.
+ * Vejít (groups.md, řádky 41–42; plán Dobývání budov – Úloha 4): dům `dwellingId` je ve vsi výpravy
+ * (`homeVillageIds`) a stojí v jejím stavu (obydlí, dílna i dvorec – jako `houseDoor` jádra); nebo je
+ * v cizí vsi na mapě vůdce výběru, rod vsi je ve válce s rodem výpravy a uvnitř nejsou lidé jiného
+ * rodu (`houseAtHandOn` – jako `buildingsAtHand` jádra); jinak `no-house`.
  */
 async function verifyHouse(
   deps: ExpeditionDeps,
@@ -1104,11 +1125,43 @@ async function verifyHouse(
   target: { villageId: string; dwellingId: number },
 ): Promise<ExpeditionRefusal | null> {
   const journey = plan.situation.journey;
-  if (!journey || !homeVillageIds(journey).includes(target.villageId)) return 'no-house';
+  if (!journey || typeof target.villageId !== 'string') return 'no-house';
   const own = plan.situation.own.village;
   const state =
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
-  return state?.dwellings.some((d) => d.id === target.dwellingId) ? null : 'no-house';
+  if (!state?.dwellings.some((d) => d.id === target.dwellingId)) return 'no-house';
+  if (homeVillageIds(journey).includes(target.villageId)) return null;
+  return (await houseAtHandOn(deps, plan, journey, target)) ? null : 'no-house';
+}
+
+/**
+ * Obydlí cizí vsi je k dispozici (`verifyHouse`): ves je na mapě vůdce výběru (nejde-li o výpravu
+ * místní mřížky), její rod je ve válce s rodem výpravy (`wars.activeBetween`; ves bez hráče a bez
+ * rodu válku nemá) a ve faktech mapy (`partiesOnCell`) v něm nejsou hloučky jiného rodu – poražení
+ * u dveří se nepočítají (`buildingsAtHand`).
+ */
+async function houseAtHandOn(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  journey: JourneyState,
+  target: { villageId: string; dwellingId: number },
+): Promise<boolean> {
+  if (journey.localGrid) return false;
+  const places = placesOf(plan);
+  const leader = partyLeader(places.map((p) => p.who));
+  const cell = places.find((p) => p.who === leader)?.at.cell;
+  if (!cell) return false;
+  const map = await deps.cells.mapOf(cell);
+  if (!map.villageIds.includes(target.villageId)) return false;
+  const host = await deps.villages.find(target.villageId);
+  const settlement = host ? await deps.settlements.find(host.settlementId) : null;
+  const house = settlement ? await deps.houses.activeOf(settlement.ownerId) : null;
+  if (!host || !house || house.id === journey.houseId) return false;
+  if ((await deps.wars.activeBetween(journey.houseId, house.id)) === null) return false;
+  const facts = await partiesOnCell(deps, cell, journey.id);
+  return buildingsAtHand(journey, target.villageId, host.state, facts).some(
+    (r) => r.kind === 'dwelling' && r.dwellingId === target.dwellingId,
+  );
 }
 
 /**

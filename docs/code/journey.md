@@ -3324,14 +3324,14 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   – dům, nebo les `forestId` na mapě `cell`; dveře `door`, `enteredTick`, u lesa `byAlarm` pro
   Úlohu 12). Obojí volitelné, starší body beze změny.
 - **Vejít** – příkaz `enter { people?, captives?, target }` (`enterHouse` v `journey-parties.ts`):
-  jen dům vsi výpravy (`homeVillageIds` – dům cizí vsi či rodu se zahodí), který stojí (`houseDoor`
+  dům vsi výpravy (`homeVillageIds`; cizí ves jen k dispozici – Ozbrojení v domě níž), který stojí (`houseDoor`
   – brána obydlí ze stavu vsi `villageAt` a krajiny mapy vsi, `dwellingGatePoint` jako síť pěšin:
   kus před koncem šíje, na pozemku před brankou – ne střed domu; ves či mapa nenačtená – `MissingData`). Vybraní jako u `order`
   (`orderPeople` teď vrací skupinu) jdou Jdi ke dveřím, hloučky skupiny nesou `entering`; nový
   rozkaz ho smaže (`orderParty`).
 - **Po pohybu** (`settleInside` za `moveGroups`): došlý hlouček s `entering` na mapě vsi domu –
   jeho živí zajatci vejdou v nové skupině (stojí na dveřích, `inside`; celý hlouček ze zajatců vejde
-  sám), vlastní lidé stojí u dveří (do domu nevcházejí – návrh Clauda); ves domu dostane
+  sám), neozbrojení lidé stojí u dveří (ozbrojení vejdou od Úlohy 4 plánu Dobývání budov); ves domu dostane
   `captive-housed` za každého (klíč zajetí, výprava, dům, ves a číslo, jméno, `noble` – muž rodu,
   `pagan` – bez křtu, den narození, den zajetí). Hlouček uvnitř, jehož dům zanikl (shořel, zbořen,
   ves zanikla), vyjde (Review Focus 1).
@@ -3484,6 +3484,38 @@ Otázka 4 (návrh Clauda 10. 12. 2026 – jen tolik lidí, kolik má kostel mís
   skupinu je nenajde, `churchGroupsIn`, varování a objevování, Vyjít, vyhořelý kostel a zaniklá ves,
   vcelku = po kouscích), `application/__tests__/party-presence.test.ts` (fakta s `church`),
   `expedition-church.test.ts` (Vejít – záměr, lidé ze vsi, `no-church`).
+
+### Ozbrojení v domě (plán Dobývání budov – Úloha 4 – `domain/war/journey-inside.ts`)
+
+Spec: [building-capture.md](../design/building-capture.md) – Lidé v budově, Rozhodnutí plánu 7–9.
+
+- **Kdo vejde** – `isArmedMember(s, m, ctx)`: osoba ze stavu vsi člověka v den výpravy s
+  `fightStrength(…).armed` (muž rodu, muž v letech obránce); žena, dítě, stařec a zajatec ne (ves
+  nenačtená – `MissingData`). Dům vlastní vsi výpravy: zajatci vejdou jako dřív bez meze
+  (`captive-housed`), k nim ozbrojení, kolik se vejde – `DWELLINGS[typ].capacity` (zemnice 6,
+  polozemnice, srub a vypletený 8, dvorec 10, `dvorec-srub` 12; dílna je obydlí řemeslníka, bere
+  kapacitu obydlí) minus živí lidé výprav v domě (`houseOccupants` – vlastní hloučky a fakta
+  `houseGroupsIn`; zajatci a obyvatelé se nepočítají). Neozbrojení, ozbrojení nad kapacitu a dobytek
+  (i vozy) stojí venku u dveří ve své skupině, vcházející hlouček je v nové skupině `inside` na dveřích.
+- **Cizí budova** – `houseAtHand(s, villageId, dwellingId, cell, ctx)`: vlastní ves vždy, jinak ves je
+  na mapě, její rod je ve válce s rodem výpravy (`atWarWith`) a uvnitř nejsou lidé jiného rodu
+  (`buildingsAtHand` z faktů `partiesOn`). Příkaz `enter` (`enterHouse` v `journey-parties.ts`) ji
+  ověří při vydání (mapa prvního z vybraných – `cellOfChosen`; lidé ze vsi ve výběru jen do domu
+  vlastní vsi), `settleInside` znovu při dojití; zajatci v cizí vsi venku. Skupina, jejíž hloučky
+  jsou všechny uvnitř (`partyHidden` teď i dům s vlastními lidmi, ne jen se zajatci), nečeká.
+  Uvnitř dům nikdo nevidí ani nenapadne (`outsidePresences` – fakta s `house`); `eatOnRoad` vynechá
+  jen zajatce v domě, ozbrojení jedí, co nesou. Hlouček uvnitř cizího domu, který zanikl, vyjde
+  (`houseDoor` s mapou hloučku).
+- **Hořící střecha** – `smokeOut(s, villageId, building: CaptureRef, ctx, out)` zobecnil kostelní
+  `smokeOut`: hloučky výpravy v kostele či obydlí vyjdou v tomto taktu dveřmi, kdo teprve jde, zůstane
+  venku, nikdo neuhoří. `light` v `journey-burn.ts` (každé zapálení obydlí – Útok s Ctrl, zápalné
+  šípy, požár v bitvě) ho zavolá pro vlastní hloučky a jiným výpravám s hloučky v obydlí (`houseGroupsIn`)
+  pošle záměr `smoke-out { villageId, dwellingId }` (`JourneyCommand` má variantu `churchId` i
+  `dwellingId`; `journey.ts` ho zařadí podle klíče).
+- **Use-case a pohled** – `verifyHouse` (`expedition.ts`): dům ve vsi výpravy, nebo v cizí vsi na mapě
+  vůdce výběru s válkou rodu a bez lidí jiného rodu uvnitř (`houseAtHandOn` – `wars.activeBetween`,
+  `partiesOnCell`, `buildingsAtHand`); jinak `no-house`. `PartyView.groups[].house` – hlouček je
+  v obydlí (scéna ho nekreslí). Správce lidi do domu neposílá (`alarm-forest.ts` jen les).
 
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 

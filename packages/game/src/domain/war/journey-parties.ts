@@ -22,7 +22,14 @@ import {
   villageOfPerson,
 } from './journey-homes';
 import { forestDoorFor, forestRegionAt } from './forest-regions';
-import { churchDoorOf, exitGroups, houseDoor, insideGroupIds, sameInside } from './journey-inside';
+import {
+  churchDoorOf,
+  exitGroups,
+  houseAtHand,
+  houseDoor,
+  insideGroupIds,
+  sameInside,
+} from './journey-inside';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
@@ -920,10 +927,12 @@ function leadGroups(s: JourneyState): Set<number> {
 }
 
 /**
- * Vejít do domu (groups.md, řádek 40; Úloha 7 plánu 2026-12-08-captives-forest-herds): jen dům vsi
- * výpravy (`homeVillageIds` – dům cizí vsi či cizího rodu se zahodí), který stojí (`houseDoor`).
- * Vybraní (jako `order`) jdou ke dveřím rozkazem Jdi a hloučky jejich skupiny nesou `entering` – po
- * dojití zajatci vejdou, ostatní stojí u dveří (`settleInside`).
+ * Vejít do domu (groups.md, řádek 40; Úloha 7 plánu 2026-12-08-captives-forest-herds; Úloha 4 plánu
+ * Dobývání budov): dům vsi výpravy (`homeVillageIds`), nebo obydlí cizí vsi k dispozici
+ * (`houseAtHand` – válka a uvnitř nikdo jiného rodu; ves na mapě prvního z vybraných), který stojí
+ * (`houseDoor`); jinak se příkaz zahodí. Vybraní (jako `order`, do domu vlastní vsi i lidé ze vsi
+ * `recruits`) jdou ke dveřím rozkazem Jdi a hloučky jejich skupiny nesou `entering` – po dojití
+ * vejdou zajatci a ozbrojení, ostatní stojí u dveří (`settleInside`).
  */
 function enterHouse(
   s: JourneyState,
@@ -932,21 +941,35 @@ function enterHouse(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  if (!homeVillageIds(s).includes(t.villageId)) return;
-  const door = houseDoor(s, t.villageId, t.dwellingId, ctx);
+  const own = homeVillageIds(s).includes(t.villageId);
+  const cell = own ? homeOf(s, t.villageId).cell : cellOfChosen(s, command);
+  if (cell === null) return;
+  if (!houseAtHand(s, t.villageId, t.dwellingId, cell, ctx)) return;
+  const door = houseDoor(s, t.villageId, t.dwellingId, ctx, cell);
   if (door === null) return;
   const party = orderPeople(
     s,
     {
       kind: 'order',
-      order: { kind: 'go', pos: door, cell: { ...homeOf(s, t.villageId).cell } },
-      ...(command.people === undefined ? {} : { people: command.people }),
-      ...(command.captives === undefined ? {} : { captives: command.captives }),
+      order: { kind: 'go', pos: door, cell: { ...cell } },
+      ...pick(command),
+      ...(own && command.recruits !== undefined ? { recruits: command.recruits } : {}),
+      ...(own && command.home !== undefined ? { home: command.home } : {}),
     },
     out,
   );
   if (party === null) return;
   for (const g of s.groups) if (g.party === party.id) g.entering = { ...t };
+}
+
+/** Mapa, na které stojí první z vybraných lidí `command` (cizí ves, do jejíhož domu jdou); jinak null. */
+function cellOfChosen(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'enter' }>,
+): GridCell | null {
+  const first = chosenMembers(s, command.people)[0];
+  const g = first === undefined ? undefined : s.groups.find((x) => x.id === first.group);
+  return g === undefined ? null : { ...g.cell };
 }
 
 /**

@@ -1554,11 +1554,13 @@ export type JourneyCommand =
     }
   | { kind: 'exit'; people?: number[]; captives?: PersonRef[] }
   /**
-   * Střecha kostela `churchId` vsi `villageId` hoří (plán 2026-12-10-church-attack – Rozhodnutí plánu
-   * 8, Úloha 7): všechny hloučky výpravy v něm vyjdou dveřmi (`smokeOut`). Zapíše ho jen doručení
-   * záměru útočníka (`deliverFightOutbox`) pod jménem hráče výpravy, z webu nejde.
+   * Střecha kostela `churchId`, nebo obydlí `dwellingId` vsi `villageId` hoří (plán
+   * 2026-12-10-church-attack – Rozhodnutí plánu 8, Úloha 7; plán Dobývání budov – Úloha 4): všechny
+   * hloučky výpravy v něm vyjdou dveřmi (`smokeOut`). Zapíše ho jen doručení záměru útočníka
+   * (`deliverFightOutbox`) pod jménem hráče výpravy, z webu nejde.
    */
   | { kind: 'smoke-out'; villageId: string; churchId: number }
+  | { kind: 'smoke-out'; villageId: string; dwellingId: number }
   /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */
   | AdoptBody
   /**

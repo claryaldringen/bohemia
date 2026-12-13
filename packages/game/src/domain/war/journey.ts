@@ -7,7 +7,7 @@ import {
   villageHasPlague,
 } from '../village/disasters/plague-carriers';
 import type { NewVillageEvent } from '../village/core/inbox';
-import type { HerdSpecies, VillageState } from '../village/types';
+import type { CaptureRef, HerdSpecies, VillageState } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import {
   cellKey,
@@ -404,8 +404,13 @@ function journeyTick(
     // hořící střecha kostela – jen z doručení záměru útočníka pod jménem hráče výpravy (plán
     // 2026-12-10-church-attack, Úloha 7)
     if (command.kind === 'smoke-out') {
-      if (intent.byPlayer === s.playerId)
-        smokeOut(s, command.villageId, command.churchId, ctx, out);
+      if (intent.byPlayer === s.playerId) {
+        const building: CaptureRef =
+          'churchId' in command
+            ? { kind: 'church', churchId: command.churchId }
+            : { kind: 'dwelling', dwellingId: command.dwellingId };
+        smokeOut(s, command.villageId, building, ctx, out);
+      }
       continue;
     }
     // nárok cizího člověka na stádo bez pasáka – jen z doručení pod jménem hráče výpravy (Úloha 14)

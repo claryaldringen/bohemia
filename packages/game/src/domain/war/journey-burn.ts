@@ -5,7 +5,7 @@ import { equipmentAtHand, goneFromBuilding } from './building-access';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { arrowStep } from './journey-arrows';
 import { endAttack, mannedGroups } from './journey-fight';
-import { houseDoor } from './journey-inside';
+import { factsOn, houseDoor, houseGroupsIn, smokeOut } from './journey-inside';
 import { houseFood, houseReachable, plunderersIn, plunderHouse } from './journey-plunder';
 import { approachVillage, villageTargetOf } from './journey-raid';
 import { atSite, menAtSite } from './journey-site';
@@ -78,7 +78,7 @@ export function approachBuilding(
     const shot = arrowStep(s, own, t, gridOf(t.cell, s.day, ctx));
     if (shot === 'going') return;
     if (shot === 'lit')
-      lightBuilding(s, t, out, burnLeft(s, t, ctx), true, burnedEquipment(s, t, ctx));
+      lightBuilding(s, t, ctx, out, burnLeft(s, t, ctx), true, burnedEquipment(s, t, ctx));
     endAttack(s, p, out);
     return;
   }
@@ -95,7 +95,7 @@ export function approachBuilding(
     if (p.engaged !== undefined) return;
     const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
     if (plunderersIn(s, at).length === 0) return;
-    light(s, t, job, out, burnLeft(s, t, ctx), false, undefined, burnedEquipment(s, t, ctx));
+    light(s, t, job, ctx, out, burnLeft(s, t, ctx), false, undefined, burnedEquipment(s, t, ctx));
     endAttack(s, p, out);
     return;
   }
@@ -106,7 +106,7 @@ export function approachBuilding(
     if (plunderersIn(s, at).length === 0) return;
     left = plunderHouse(s, t, at, ctx, out).left;
   }
-  light(s, t, job, out, left, false, houseDoor(s, t.villageId, t.dwellingId, ctx, t.cell));
+  light(s, t, job, ctx, out, left, false, houseDoor(s, t.villageId, t.dwellingId, ctx, t.cell));
   endAttack(s, p, out);
 }
 
@@ -149,12 +149,13 @@ function reachable(
 export function lightBuilding(
   s: JourneyState,
   t: BuildingTarget,
+  ctx: TickContext,
   out: TickOut,
   left: HouseStock,
   arrows: true,
   burned?: BuildingGoods,
 ): void {
-  light(s, t, undefined, out, left, arrows, undefined, burned);
+  light(s, t, undefined, ctx, out, left, arrows, undefined, burned);
 }
 
 /**
@@ -213,6 +214,7 @@ function light(
   s: JourneyState,
   t: BuildingTarget,
   job: JourneyBurn | undefined,
+  ctx: TickContext,
   out: TickOut,
   left?: HouseStock,
   arrows = false,
@@ -248,4 +250,26 @@ function light(
       ...(burned ? { burned: structuredClone(burned) } : {}),
     },
   });
+  smokeOutHouse(s, t, ctx, out);
+}
+
+/**
+ * Střecha obydlí cíle `t` hoří (plán Dobývání budov – Úloha 4): lidé výpravy v něm vyjdou hned
+ * (`smokeOut`), jiným výpravám s hloučky v něm (fakta `houseGroupsIn`) jde záměr `smoke-out`
+ * s `dwellingId` – vyjdou dveřmi v taktu doručení, nikdo neuhoří.
+ */
+function smokeOutHouse(s: JourneyState, t: BuildingTarget, ctx: TickContext, out: TickOut): void {
+  const building = { kind: 'dwelling', dwellingId: t.dwellingId } as const;
+  smokeOut(s, t.villageId, building, ctx, out);
+  const journeys = new Set(
+    houseGroupsIn(factsOn(t.cell, ctx), t.villageId, t.dwellingId).map((p) => p.journeyId),
+  );
+  for (const journeyId of journeys) {
+    if (journeyId === s.id) continue;
+    (out.fightCommands ??= []).push({
+      journeyId,
+      tick: s.tick,
+      body: { kind: 'smoke-out', villageId: t.villageId, dwellingId: t.dwellingId },
+    });
+  }
 }
