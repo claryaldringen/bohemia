@@ -11,6 +11,7 @@ import { gridOf, MissingData, type TickContext, type TickOut } from './tick-cont
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
 import { haulAtDoor, leaveCartsAtForest, unloadOnExit } from './journey-cart-stand';
 import { standingGroup } from './journey-captives';
+import { settleMembers } from './journey-settle';
 import { homeOf, homeVillageIds, isCaptive, memberHomeId, memberKey } from './journey-homes';
 import type {
   EnterTarget,
@@ -246,7 +247,7 @@ export function settleInside(s: JourneyState, tick: number, ctx: TickContext, ou
  * dítě, stařec a zajatec ne. Ves ještě nenačtená – `MissingData`.
  */
 export function isArmedMember(s: JourneyState, m: JourneyMember, ctx: TickContext): boolean {
-  if (isCaptive(m)) return false;
+  if (isCaptive(m) || m.disarmed === true) return false;
   const villageId = memberHomeId(s, m);
   const village = ctx.world.villageAt(villageId, s.day);
   if (village === null) throw new MissingData([], [villageId]);
@@ -301,7 +302,7 @@ export function buildingAtHand(
 
 /**
  * Hlouček `g` došel ke dveřím domu `t` (Úloha 7 plánu 2026-12-08-captives-forest-herds; Úloha 4 plánu
- * Dobývání budov): stojí-li na mapě vsi domu a dům stojí (cizí ves – i k dispozici, `houseAtHand`),
+ * Dobývání budov; Úloha 3 plánu Dobytí vsi – neozbrojení se napřed nastěhují, `settleMembers`): stojí-li na mapě vsi domu a dům stojí (cizí ves – i k dispozici, `houseAtHand`),
  * jdou do domu v nové skupině (`inside`, stojí na dveřích) zajatci vlastní vsi, bez meze (`captive-housed`
  * vsi domu za každého), a ozbrojení (`isArmedMember`), kolik se jich vejde (`DWELLINGS[type].capacity`
  * bez lidí výprav, kteří už uvnitř jsou); neozbrojení, ozbrojení nad kapacitu, zajatci v cizí vsi
@@ -318,6 +319,9 @@ function enterHouse(
   const own = homeVillageIds(s).includes(t.villageId);
   const cell = own ? homeOf(s, t.villageId).cell : g.cell;
   if (!sameCell(g.cell, cell)) return;
+  // neozbrojení se nastěhují do obydlí vsi rodu (i mimo domovské vsi výpravy), pak ozbrojení
+  const settled = settleMembers(s, g, t, tick, ctx, out);
+  if (settled.length > 0 && !s.groups.includes(g)) return;
   if (!houseAtHand(s, t.villageId, t.dwellingId, cell, ctx)) return;
   const door = houseDoor(s, t.villageId, t.dwellingId, ctx, cell);
   if (door === null) return;

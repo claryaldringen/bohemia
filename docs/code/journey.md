@@ -3552,6 +3552,37 @@ Spec: [building-capture.md](../design/building-capture.md) – Lidé v budově, 
   `partiesOnCell`, `buildingsAtHand`); jinak `no-house`. `PartyView.groups[].house` – hlouček je
   v obydlí (scéna ho nekreslí). Správce lidi do domu neposílá (`alarm-forest.ts` jen les).
 
+### Nastěhovat se (plán Dobytí vsi, fáze 1 – Úloha 3 – `domain/war/journey-settle.ts`)
+
+Martin 13. 12. 2026: neozbrojený člověk poslaný do domu se tam nastěhuje, „jediný požadavek je, aby
+v domě bylo místo“; „Manželky neřešíme“. V `enterHouse` (`journey-inside.ts`) napřed `settleMembers`,
+pak ozbrojení jako v Ozbrojení v domě; příkaz Vejít (`journey-parties.ts`) přijme i obydlí vsi rodu,
+která není domovská, na mapě, kde stojí vybraní (`houseVillageOn`).
+
+- **Kdo** (`mayMoveIn`): živý člen hloučku, ne zajatec, ne muž rodu (`line`), neozbrojený
+  (`isArmedMember` false – žena, chlapec, stařec, odzbrojený) a nebydlí ve sídle své vsi
+  (`villageSeatId` – dvorec, jinak dům vojvody; návrh Clauda: rodina vojvody zůstane, jinak by šel
+  i vojvoda). Pořadí `s.members`.
+- **Kam**: obydlí (i dvorec a dílna, jen ne kostel) vsi rodu výpravy na mapě hloučku (`houseVillageOn`:
+  `CampaignMap.villageIds` a `alarmOf(v).houseId === s.houseId`). Obydlí cizího rodu až fáze 3.
+- **Místo** (`dwellingRoom`): `DWELLINGS[type].capacity − dwellingResidents − JourneyState.movedIn`
+  s vsí, která den `untilDay` ještě nezapsala (`lastDay < untilDay`); každý nastěhovaný bere jedno místo,
+  rodina za ním jde bez ověření. Kdo se nevejde, stojí u dveří.
+- **Události** na den výpravy + 1 (`out.events`, pořadí): táž ves `away-ends` (`personIds`, `quivers` z
+  `quiversHome`) a `moved-in`; jiná ves rodu `move-out` do vsi `toVillageId` s
+  `arrivesDay = den + APPOINT_LORD.daysPerMapStep × cellDistance(domov člověka, mapa hloučku)`.
+  Zbylé jídlo člověka jde do vsi odkud (`bringFoodHome`). Člen z výpravy zmizí, hlouček bez lidí,
+  dobytka a vozů také.
+- **`JourneyState.movedIn`** (`JourneyMoveIn` – ves, obydlí, `untilDay`, počet): v téže vsi
+  `untilDay` = den + 1, v jiné `arrivesDay` (ves o nich ví až od příjezdu rodiny; návrh Clauda).
+  `forgetMovedIn` (`journey.ts`, denní krok vedle `forgetTaken`) zápis zapomene, jakmile ves
+  `untilDay` zapsala nebo zanikla.
+- Zajatci vcházejí jako dnes (`captive-housed`), nastěhování se jich netýká.
+
+Testy: `domain/war/__tests__/journey-settle.test.ts` s fixturami `settle-fixtures.ts` (vlastní ves,
+plné obydlí, `movedIn` do zápisu vsi, jiná ves rodu, muž rodu a žena ze dvorce, dvorec, mír, zajatci,
+odzbrojený, příkaz Vejít, 1 / 7 / 40 taktů přes JSON).
+
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 
 Spec: [groups.md](../design/groups.md) – Rozhodnutí Martina, řádky 40, 41, 50 a 51; Zajetí, les
@@ -3737,8 +3768,8 @@ a toulec u člověka). NPC velitel `disarm` nedává (`npcCommands` ho nechá pr
 Odzbrojený je do konce výpravy neozbrojený: `memberFightStrength` (`fight-strength.ts`) mu dá sílu
 `WAR.strength.defenderOther` bez `armed` a bez luku, v boji, na lovu (`newHunterOf`) ani zápalnými šípy (`isBowman`) nestřílí (`attackerBow` vrací {}, `archersOfMembers`
 ho vynechá a fakta hloučku nesou `PartyPresence.groups[].disarmed` → `PartySpot.disarmed` v `partyDefenders`).
-Vzdá se, jakmile ho dostihne ozbrojený (jako každý neozbrojený). **Odloženo:** úprava funkce Ozbrojený člen v `journey-inside.ts`
-(Vejít – dobývání budov) v této větvi ještě není; až se sloučí, musí pro ozbrojeného vracet false pro `disarmed`.
+Vzdá se, jakmile ho dostihne ozbrojený (jako každý neozbrojený). `isArmedMember` (`journey-inside.ts`) pro odzbrojeného vrací false – vejde
+do obydlí jako neozbrojený a nastěhuje se (Nastěhovat se, Budova).
 Testy: `domain/war/__tests__/journey-disarm.test.ts`.
 
 ## Vybavení budov k dispozici (plán Dobývání budov – Úloha 2 – `domain/war/building-access.ts`)

@@ -906,6 +906,19 @@ export interface JourneyTaken {
 }
 
 /**
+ * Neozbrojený, který se nastěhoval do obydlí `dwellingId` vsi `villageId` (village-conquest.md –
+ * Nastěhovat se): ves o něm ví až od dne `untilDay`, do té doby se jeho místo v obydlí počítá
+ * (`dwellingRoom`). `forgetMovedIn` zápis zapomene, jakmile ves den `untilDay` zapíše.
+ */
+export interface JourneyMoveIn {
+  villageId: string;
+  dwellingId: number;
+  /** Den, od kterého ves nastěhované zná (`moved-in` / příjezd `household-arrives`). */
+  untilDay: number;
+  people: number;
+}
+
+/**
  * Poražení u dveří obydlí `dwellingId` vsi `villageId` (jako `JourneyChurch.beaten` u kostela):
  * skupiny jiných výprav, nad kterými výprava vyhrála boj u dveří – budovu neblokují (plán Dobývání
  * budov – Úloha 2, Rozhodnutí plánu 1).
@@ -1262,6 +1275,8 @@ export interface JourneyState {
   churches?: JourneyChurch[];
   /** Vzaté vybavení budov, které ves ještě nezapsala (`forgetTaken`; Úloha 2). Chybí – nic. */
   taken?: JourneyTaken[];
+  /** Nastěhovaní, které ves ještě nezapsala (`forgetMovedIn`; Nastěhovat se). Chybí – nikdo. */
+  movedIn?: JourneyMoveIn[];
   /** Poražení u dveří obydlí (Úloha 2). Chybí – žádní. */
   doors?: JourneyDoor[];
   /**
