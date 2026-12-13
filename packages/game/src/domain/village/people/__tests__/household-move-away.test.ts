@@ -109,7 +109,14 @@ describe('applyMoveOut', () => {
     expect(body.household.herds!.sheep).toBeCloseTo(6, 6);
     expect(a.livestock!.herds.sheep).toBeCloseTo(2, 6);
     expect(chronicle).toEqual([
-      { day: 100, kind: 'moved-in', people: 3, name: 'Bořivoj', toVillage: 'Brod' },
+      {
+        day: 100,
+        kind: 'moved-in',
+        people: 3,
+        name: 'Bořivoj',
+        toVillage: 'Brod',
+        otherVillage: 'left',
+      },
     ]);
   });
 
@@ -343,7 +350,7 @@ describe('závěrečná recenze – muži rodu, kořist, vůz', () => {
     applyMoveOut(a, 100, moveOut);
     expect(a.carts ?? []).toEqual([]);
     const draft = DRAFT_OXEN['two-wheel'];
-    expect(a.pens[0]!.oxen ?? []).toHaveLength(2 - draft);
+    expect(a.pens![0]!.oxen ?? []).toHaveLength(2 - draft);
     const mail = a.outbox!.find((o) => o.body.kind === 'household-arrives')!;
     if (mail.body.kind !== 'household-arrives') throw new Error('pošta');
     // voli s nejdelší zbývající službou (nejpozději vycvičení) – jako `takeShare`

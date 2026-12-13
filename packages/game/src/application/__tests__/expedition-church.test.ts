@@ -417,10 +417,10 @@ function riverAt(x: number): StreamPoint[] {
 }
 
 // Vejít do domu vlastní vsi – lidé ze vsi ve výběru jdou ozbrojení (plán Dobývání budov – Úloha 4,
-// Rozhodnutí plánu 8) i neozbrojení (plán Dobytí vsi – Úloha 5, Rozhodnutí 8): žena a chlapec jdou
-// ke dveřím obydlí své vsi, kde se nastěhují, je-li místo (nebo zůstanou stát – rodina ze dvorce).
+// Rozhodnutí plánu 8) i neozbrojení (plán Dobytí vsi – Úloha 5, Rozhodnutí 8), kteří se smí nastěhovat;
+// žena vojvody (11) je rodina ze dvorce – nenastěhuje se, a tak ani nevyjde (závěrečná recenze, Minor 3).
 describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
-  it('Vejít do domu – lidé ze vsi ve výběru jdou ozbrojení i neozbrojení', async () => {
+  it('Vejít do domu – lidé ze vsi ve výběru jdou ozbrojení, rodina ze dvorce zůstane', async () => {
     const w = await setup();
     const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
     const before = w.journeys.intents.length;
@@ -431,7 +431,7 @@ describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
     expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
     const [body] = intentBodies(w).slice(before) as Record<string, unknown>[];
     expect((body!.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId)).toEqual([
-      11, 12,
+      12,
     ]);
   });
 
@@ -444,13 +444,9 @@ describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
     });
     expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
     const state = (await w.journeys.checkpoint('jny-1'))!.state;
-    expect(state.members.map((m) => m.ref.personId)).toEqual([11, 12]);
+    expect(state.members.map((m) => m.ref.personId)).toEqual([12]);
     expect(intentBodies(w)).toEqual([
-      {
-        kind: 'enter',
-        people: [11, 12],
-        target: { kind: 'house', villageId: w.homeId, dwellingId },
-      },
+      { kind: 'enter', people: [12], target: { kind: 'house', villageId: w.homeId, dwellingId } },
     ]);
   });
 });

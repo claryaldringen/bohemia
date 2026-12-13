@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { commandParty, musterExpedition, type ExpeditionCommand } from '../expedition';
+import type { VillageState } from '../../domain/village/types';
 import { OUTSIDE, edit, input, setup, type World } from './expedition-settle-world';
+import type { InMemoryVillages } from './in-memory-villages';
 
 // Odzbrojit a Vejít neozbrojených (plán Dobytí vsi, fáze 1 – Úloha 5; village-conquest.md – Odzbrojit
 // a nastěhovat se): Odzbrojit jde všude (předletové rozhodnutí N3), Vejít neozbrojených do obydlí
@@ -74,5 +76,73 @@ describe('commandParty – Vejít neozbrojených do obydlí vsi rodu', () => {
   it('ozbrojení muži do vlastního obydlí jdou i do plného (vejde se, kolik se vejde)', async () => {
     const w = await setup(true);
     expect(await verdict(w, ENTER(w.homeId), [20, 22])).toEqual({ ok: true });
+  });
+});
+
+describe('závěrečná recenze – ověření jako krok', () => {
+  /** Upraví stav Lhoty v paměti (bez verze – jen pro ověření příkazu). */
+  const editVillage = (w: World, change: (s: VillageState) => void): void => {
+    const villages = w.deps.villages as InMemoryVillages;
+    change(villages.records.get(w.homeId)!.state);
+  };
+
+  it('Odzbrojit lidí uvnitř obydlí – nobody, v boji – engaged (Minor 2)', async () => {
+    const w = await setup();
+    edit(w, (s) => {
+      for (const g of s.groups) {
+        g.inside = {
+          kind: 'house',
+          villageId: w.homeId,
+          dwellingId: OUTSIDE,
+          door: { ...g.pos },
+          enteredTick: s.tick,
+        };
+      }
+    });
+    expect(await verdict(w, { kind: 'disarm' }, [20, 22])).toEqual({ ok: false, reason: 'nobody' });
+    const v = await setup();
+    edit(v, (s) => {
+      for (const p of s.parties) p.engaged = { fightId: 'f1' } as never;
+    });
+    expect(await verdict(v, { kind: 'disarm' }, [20, 22])).toEqual({
+      ok: false,
+      reason: 'engaged',
+    });
+  });
+
+  it('opuštěné obydlí – Vejít neozbrojených no-house (I2)', async () => {
+    const w = await setup();
+    edit(w, (s) => {
+      for (const m of s.members) m.disarmed = true;
+    });
+    editVillage(w, (s) => {
+      s.dwellings.find((d) => d.id === OUTSIDE)!.disusedDay = 1;
+    });
+    expect(await verdict(w, ENTER(w.homeId), [20, 22])).toEqual({ ok: false, reason: 'no-house' });
+  });
+
+  it('člověk z vsi jiného rodu než výprava se nenastěhuje – nobody (C3)', async () => {
+    const w = await setup();
+    edit(w, (s) => {
+      for (const m of s.members) m.disarmed = true;
+      s.houseId = 'jiny-rod';
+    });
+    expect(await verdict(w, ENTER(w.homeId), [20, 22])).toEqual({ ok: false, reason: 'nobody' });
+  });
+
+  it('uprchlý zajatec se nenastěhuje – nobody (I1)', async () => {
+    const w = await setup();
+    edit(w, (s) => {
+      for (const m of s.members) {
+        m.disarmed = true;
+        m.escapee = 'pr1';
+      }
+    });
+    expect(await verdict(w, ENTER(w.homeId), [20, 22])).toEqual({ ok: false, reason: 'nobody' });
+  });
+
+  it('žena vojvody ze dvorce nevyjde jen stát u dveří – nobody (Minor 3)', async () => {
+    const w = await setup();
+    expect(await verdict(w, ENTER(w.homeId), [11])).toEqual({ ok: false, reason: 'nobody' });
   });
 });

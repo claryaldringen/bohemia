@@ -23,4 +23,35 @@ describe('kronika nastěhování', () => {
       'Domácnost se přestěhovala do jiného domu.',
     );
   });
+
+  it('„s rodinou“ jen s rodinou, chybějící jméno vsi není stěhování v téže vsi (Minor 7)', () => {
+    expect(textOf({ day: 1, kind: 'moved-in', people: 3, name: 'Dobrava', female: true })).toBe(
+      'Dobrava se s rodinou přestěhovala do jiného domu.',
+    );
+    expect(
+      textOf({ day: 1, kind: 'moved-in', people: 1, name: 'Bořivoj', toVillage: 'Brod' }),
+    ).toBe('Bořivoj odešel do vsi Brod.');
+    expect(
+      textOf({ day: 1, kind: 'moved-in', people: 1, name: 'Bořivoj', fromVillage: 'Lhota' }),
+    ).toBe('Ze vsi Lhota přišel Bořivoj.');
+    expect(
+      textOf({ day: 1, kind: 'moved-in', people: 2, name: 'Bořivoj', otherVillage: 'left' }),
+    ).toBe('Bořivoj odešel s rodinou do jiné vsi.');
+    expect(
+      textOf({ day: 1, kind: 'moved-in', people: 2, name: 'Bořivoj', otherVillage: 'came' }),
+    ).toBe('Z jiné vsi přišel Bořivoj s rodinou.');
+    expect(
+      textOf({
+        day: 1,
+        kind: 'moved-in',
+        people: 1,
+        name: 'Dobrava',
+        female: true,
+        toVillage: 'Brod',
+      }),
+    ).toBe('Dobrava odešla do vsi Brod.');
+    expect(textOf({ day: 1, kind: 'moved-in', people: 2, otherVillage: 'left' })).toBe(
+      'Domácnost odešla do jiné vsi.',
+    );
+  });
 });

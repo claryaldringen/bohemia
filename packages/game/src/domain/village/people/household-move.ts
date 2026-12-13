@@ -236,7 +236,7 @@ export function applyMoveOut(
       },
     },
   ];
-  return [movedEvent(day, mover, people.length, { toVillage: body.toName })];
+  return [movedEvent(day, mover, people.length, { toVillage: body.toName }, 'left')];
 }
 
 /** Zprávy vsi, které rodina nese (jako osadníci – bez moru vsi o sobě samé); chybí – ves mimo zprávy. */
@@ -245,12 +245,13 @@ function tidingsOf(state: VillageState, day: number): TidingFact[] | undefined {
   return tidingsToCarry(state, day).filter((f) => f.kind !== 'plague' || f.villageId !== '');
 }
 
-/** Zápis kroniky `moved-in` s jménem nastěhovaného. */
+/** Zápis kroniky `moved-in` stěhování mezi vsemi (`otherVillage`) s jménem nastěhovaného. */
 function movedEvent(
   day: number,
   mover: Partial<Pick<Person, 'name' | 'sex'>>,
   people: number,
   village: { toVillage?: string | undefined; fromVillage?: string | undefined },
+  otherVillage: 'left' | 'came',
 ): ChronicleEvent {
   return {
     day,
@@ -260,6 +261,7 @@ function movedEvent(
     ...(mover.name !== undefined && mover.sex === 'female' ? { female: true as const } : {}),
     ...(village.toVillage === undefined ? {} : { toVillage: village.toVillage }),
     ...(village.fromVillage === undefined ? {} : { fromVillage: village.fromVillage }),
+    otherVillage,
   };
 }
 
@@ -322,5 +324,5 @@ export function settleHousehold(
   }
   if (household.loot !== undefined) addLoot(state, household.loot, day);
   const mover = people.find((p) => p.id === household.moverId);
-  return [movedEvent(day, mover ?? {}, arrivals.length, { fromVillage: body.fromName })];
+  return [movedEvent(day, mover ?? {}, arrivals.length, { fromVillage: body.fromName }, 'came')];
 }

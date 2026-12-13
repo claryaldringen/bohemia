@@ -10,12 +10,25 @@ import type { JourneyMember, JourneyState } from './journey-types';
 // nastěhování (`moved-in`, `household-arrives`). Odzbrojený je po návratu domů obyčejný vesničan.
 
 /**
+ * Dá se odzbrojit (Odzbrojit; jedna odpověď pro krok, ověření příkazu i pohled): má zbraň –
+ * ozbrojený muž nebo luk – a není zajatec, muž rodu ani už odzbrojený.
+ */
+export function isDisarmable(
+  m: Pick<JourneyMember, 'captive' | 'line' | 'disarmed' | 'female' | 'bornDay' | 'hasBow'>,
+  day: number,
+): boolean {
+  return (
+    !isCaptive(m) &&
+    m.line !== true &&
+    m.disarmed !== true &&
+    (memberArmed(m, day) || memberHasBow(m))
+  );
+}
+
+/**
  * Odzbrojit (mutuje): `chosen` jsou aktivní lidé vybraní příkazem (`chosenMembers`); odzbrojí se
- * každý se zbraní (ozbrojený muž nebo luk), kdo nejsou zajatci ani muži rodu. Kdo už odzbrojený je, zůstane.
+ * každý, kdo se dá odzbrojit (`isDisarmable`).
  */
 export function disarm(s: JourneyState, chosen: readonly JourneyMember[]): void {
-  for (const m of chosen) {
-    if (isCaptive(m) || m.line === true || !(memberArmed(m, s.day) || memberHasBow(m))) continue;
-    m.disarmed = true;
-  }
+  for (const m of chosen) if (isDisarmable(m, s.day)) m.disarmed = true;
 }

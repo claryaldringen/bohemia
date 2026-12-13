@@ -55,6 +55,11 @@ export interface ExpeditionPersonState {
    */
   inForest?: true;
   /**
+   * Je uvnitř obydlí (`PartyView.groups[].house` – Vejít, plán Dobývání budov): Odzbrojit jen venku;
+   * chybí – venku.
+   */
+  inHouse?: true;
+  /**
    * Ves, kde jeho skupina stojí a smí obchodovat (`PartyView.trade` – groups.md, Obchod skupiny ve
    * vsi; plán 2026-12-11-group-trade, Úloha 7), s číslem skupiny; chybí – neobchoduje.
    */
@@ -182,8 +187,8 @@ export interface AttackAim {
 /**
  * Stavy tlačítek pro vybrané lidi. Osedlat – je-li vybraný jezdec, který nesedí na koni (zašedlé,
  * když všichni takoví jsou mimo domovskou mapu a kůň je v ohradě, nebo jejich skupina právě sedlá);
- * Sesednout – sedí-li někdo na koni; Odzbrojit – je-li mezi vybranými venku někdo s `disarmable`
- * (zbraň, ne muž rodu; jde všude, dům řeší až Vejít); Domů – je-li někdo ve skupině; Útok u každého
+ * Sesednout – sedí-li někdo na koni; Odzbrojit – je-li mezi vybranými venku (ne v domě) a mimo boj
+ * někdo s `disarmable` (zbraň, ne muž rodu; jde všude, dům řeší až Vejít); Domů – je-li někdo ve skupině; Útok u každého
  * člověka (doma, ve skupině i v cizím boji – obránce řídí své lidi jako útočník, Úloha B6). Lidé
  * v hustém lese mají jen Vyjít (`exit`).
  */
@@ -206,8 +211,13 @@ export function expeditionButtons(
   let dismount: ButtonState = 'hidden';
   if (mounted.length > 0)
     dismount = mounted.some((p) => p.striking) ? { disabled: STRIKING_REASON } : 'enabled';
-  // zbraň se odloží všude; dům a místo v něm řeší až Vejít (server)
-  const disarm: ButtonState = people.some((p) => p.disarmable === true) ? 'enabled' : 'hidden';
+  // zbraň se odloží všude, ale jen venku a mimo boj (jako `verifyDisarm` serveru); dům a místo
+  // v něm řeší až Vejít (server)
+  const disarm: ButtonState = people.some(
+    (p) => p.disarmable === true && p.inHouse !== true && p.engaged !== true,
+  )
+    ? 'enabled'
+    : 'hidden';
   let attack: ButtonState = 'hidden';
   // zajatec nemůže útočit (groups.md, řádek 39)
   if (people.some((p) => p.captive !== true)) attack = 'enabled';
@@ -255,6 +265,7 @@ export function expeditionPersonState(
       ...(group?.forest === undefined && group?.church === undefined
         ? {}
         : { inForest: true as const }),
+      ...(group?.house === undefined ? {} : { inHouse: true as const }),
       ...(party.trade ? { trade: { ...party.trade, party: party.id } } : {}),
       ...(party.tradeWhy ? { tradeWhy: party.tradeWhy } : {}),
       ...(party.take ? { take: { ...party.take, party: party.id } } : {}),

@@ -527,7 +527,8 @@ export type ChronicleEvent = { day: number } & (
   /**
    * Domácnost se nastěhovala do obydlí (village-conquest.md – Odzbrojit a nastěhovat se): `people`
    * je počet přestěhovaných, `name` (a `female`) nastěhovaný, který o domě rozhodl. `toVillage` –
-   * odešel s rodinou do jiné vsi rodu, `fromVillage` – odtamtud přišel; bez obou v téže vsi.
+   * odešel s rodinou do jiné vsi rodu, `fromVillage` – odtamtud přišel; `otherVillage` – stěhování
+   * mezi vsemi (odešel / přišel), i když jméno vsi chybí; bez nich v téže vsi.
    */
   | {
       kind: 'moved-in';
@@ -536,6 +537,7 @@ export type ChronicleEvent = { day: number } & (
       female?: true;
       toVillage?: string;
       fromVillage?: string;
+      otherVillage?: 'left' | 'came';
     }
   | { kind: 'household-merged'; fromDwellingId: number; toDwellingId: number }
   /**

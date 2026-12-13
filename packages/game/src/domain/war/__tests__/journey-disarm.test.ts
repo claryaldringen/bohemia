@@ -8,6 +8,7 @@ import { isArcher } from '../journey-arrows';
 import { newJourney } from '../journey';
 import { applyCommand } from '../journey-parties';
 import type { TickContext, TickOut } from '../tick-context';
+import { isDisarmable } from '../journey-disarm';
 import { archersOfMembers, attackerBow, quiversHome } from '../journey-quiver';
 import type { JourneyRecruit, JourneyState } from '../journey-types';
 import { WAR } from '../rules-war';
@@ -70,6 +71,18 @@ describe('isDefenderMan a memberArmed', () => {
     expect(arm({ bornDay: bornYearsAgo(60) })).toBe(false);
     expect(arm({ bornDay: bornYearsAgo(30), disarmed: true })).toBe(false);
     expect(arm({ line: true, disarmed: true })).toBe(false);
+  });
+});
+
+describe('isDisarmable – jedna odpověď pro krok, ověření i pohled (Minor 10)', () => {
+  it('ozbrojený muž a kdokoli s lukem ano; muž rodu, zajatec (i s lukem) a odzbrojený ne', () => {
+    const can = (m: Parameters<typeof isDisarmable>[0]): boolean => isDisarmable(m, DAY);
+    expect(can({ bornDay: bornYearsAgo(30) })).toBe(true);
+    expect(can({ bornDay: bornYearsAgo(30), female: true, hasBow: true })).toBe(true);
+    expect(can({ bornDay: bornYearsAgo(30), female: true })).toBe(false);
+    expect(can({ line: true })).toBe(false);
+    expect(can({ bornDay: bornYearsAgo(30), hasBow: true, captive: {} as never })).toBe(false);
+    expect(can({ bornDay: bornYearsAgo(30), disarmed: true })).toBe(false);
   });
 });
 

@@ -4,7 +4,6 @@ import { ageGroupOf } from '../domain/village/people/people';
 import type { CaptureRef, HerdSpecies, QuarryKind } from '../domain/village/types';
 import { homeVillageIds } from '../domain/war/journey-homes';
 import { buildingsAtHandOn } from './building-hand';
-import { houseVillageHere } from './house-here';
 import {
   battleForts,
   commandOf,
@@ -42,7 +41,7 @@ import { cellKey } from '../domain/war/tick-context';
 import { headsIn, herdOf } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { arrowsAt } from '../domain/war/journey-arrows';
-import { memberArmed } from '../domain/war/fight-strength';
+import { isDisarmable } from '../domain/war/journey-disarm';
 import { memberHasBow, memberQuiver } from '../domain/war/journey-quiver';
 import { buildingBurnAt } from '../domain/war/journey-burn';
 import { churchWorkAt, type ChurchAttackWork } from '../domain/war/journey-church';
@@ -137,11 +136,6 @@ export interface PartyView {
     pos: Pos;
     goal: CampaignPlace | null;
     arrived: boolean;
-    /**
-     * Hlouček stojí na mapě, kde má rod výpravy ves (`houseVillageHere` – tam se neozbrojení Vejít
-     * nastěhují); chybí – jinde, výprava místní mřížky, nebo pohled nedostal porty obchodu.
-     */
-    houseHere?: true;
     /**
      * Kde a v kterém taktu hlouček naposledy stál, než vyrazil po současném úseku (`groupSetOut`) –
      * scéna podle něj ví, kdy se stojící hlouček rozjel; stojí – chybí.
@@ -493,7 +487,6 @@ export async function expeditionViewsFor(
       deps.patrols && state.parties.some((p) => patrolBlocks(p.patrol))
         ? patrolSpotViews(await deps.patrols.ofVillage(state.home.villageId))
         : null;
-    const houseCells = await houseCellsOf(deps, state);
     views.push({
       journeyId: state.id,
       villageId: state.home.villageId,
@@ -506,7 +499,7 @@ export async function expeditionViewsFor(
       homePos: { ...state.home.pos },
       parties: await Promise.all(
         state.parties.map(async (party) => ({
-          ...partyView(deps, state, party, spots, houseCells),
+          ...partyView(deps, state, party, spots),
           ...(deps.trade ? await partyTradeView(deps.trade, state, party.id) : {}),
           ...(deps.trade ? await takeViewOf(deps, state, party.id) : {}),
         })),
@@ -523,20 +516,6 @@ export async function expeditionViewsFor(
     });
   }
   return views;
-}
-
-/** Klíče map hloučků výpravy, kde má její rod ves (`PartyView.groups[].houseHere`); bez portů obchodu žádné. */
-async function houseCellsOf(deps: JourneyReadDeps, state: JourneyState): Promise<Set<string>> {
-  const cells = new Set<string>();
-  if (!deps.trade) return cells;
-  const checked = new Set<string>();
-  for (const g of state.groups) {
-    const key = cellKey(g.cell);
-    if (checked.has(key)) continue;
-    checked.add(key);
-    if ((await houseVillageHere(deps.trade, state, g.cell)) !== null) cells.add(key);
-  }
-  return cells;
 }
 
 /** `PartyView.take` skupiny `partyId` (`partyTakeView`), nebo nic. */
@@ -801,7 +780,6 @@ function partyView(
   state: JourneyState,
   party: JourneyParty,
   spots: ReadonlyMap<string, PatrolSpotView> | null,
-  houseCells: ReadonlySet<string>,
 ): PartyView {
   const groups = state.groups.filter((g) => g.party === party.id);
   const active = membersOf(state, party.id).filter((m) => m.status === 'active');
@@ -841,7 +819,6 @@ function partyView(
         pos: { ...g.pos },
         goal: g.goal ? structuredClone(g.goal) : null,
         arrived: g.arrived,
-        ...(houseCells.has(cellKey(g.cell)) ? { houseHere: true as const } : {}),
         ...(setOut ? { setOut } : {}),
         ...(patrol ? { patrol } : {}),
         ...(cutting ? { cutting } : {}),
@@ -902,9 +879,7 @@ function personView(m: JourneyMember, day: number): PartyView['people'][number] 
     female: m.female === true,
     // bez dne narození (starší bod) je to vojvoda nebo družina – dospělí
     child: m.bornDay !== undefined && ageGroupOf(m.bornDay, day) === 'child',
-    ...((memberArmed(m, day) || memberHasBow(m)) && m.line !== true && m.disarmed !== true
-      ? { disarmable: true as const }
-      : {}),
+    ...(isDisarmable(m, day) ? { disarmable: true as const } : {}),
     ...(memberHasBow(m) ? { bow: true as const, quiver: memberQuiver(m) } : {}),
   };
 }

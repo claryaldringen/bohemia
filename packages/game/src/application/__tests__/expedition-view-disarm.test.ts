@@ -4,7 +4,7 @@ import { expeditionViewsFor } from '../expedition-view';
 import { edit, setup, type World } from './expedition-settle-world';
 
 // Pohled na Odzbrojit a Vejít neozbrojených (plán Dobytí vsi, fáze 1 – Úloha 5): kdo se dá odzbrojit
-// (`PartyView.people[].disarmable`) a že hlouček stojí na mapě vsi rodu (`groups[].houseHere`).
+// (`PartyView.people[].disarmable`); `groups[].houseHere` předletové rozhodnutí N3 zrušilo.
 
 const viewOf = async (w: World): ReturnType<typeof expeditionViewsFor> =>
   expeditionViewsFor({ ...w.deps, journeys: w.journeys, trade: w.deps }, { playerId: 'pa' });
@@ -28,25 +28,9 @@ describe('expeditionViewsFor – Odzbrojit a Vejít neozbrojených', () => {
     ]);
   });
 
-  it('houseHere – hlouček na mapě vsi rodu; na mapě bez vsi rodu chybí', async () => {
+  it('pohled nemá houseHere (předletové rozhodnutí N3 ho zrušilo)', async () => {
     const w = await setup();
     const [view] = await viewOf(w);
-    expect(view!.parties[0]!.groups[0]!.houseHere).toBe(true);
-    const none = await setup();
-    none.deps.cells = {
-      mapOf: (c) => w.deps.cells.mapOf(c).then((m) => ({ ...m, villageIds: [] })),
-      villageMapOf: w.deps.cells.villageMapOf,
-    };
-    const [bare] = await viewOf(none);
-    expect(bare!.parties[0]!.groups[0]!.houseHere).toBeUndefined();
-  });
-
-  it('bez portů obchodu houseHere chybí', async () => {
-    const w = await setup();
-    const [view] = await expeditionViewsFor(
-      { journeys: w.journeys, world: w.deps.world },
-      { playerId: 'pa' },
-    );
-    expect(view!.parties[0]!.groups[0]!.houseHere).toBeUndefined();
+    expect('houseHere' in view!.parties[0]!.groups[0]!).toBe(false);
   });
 });
