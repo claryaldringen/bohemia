@@ -9,6 +9,7 @@ import type { TradePeople, VillageState } from '../village/types';
 import { boatLegDays } from '../village/trade/travel-stages';
 import {
   addMacro,
+  combineMacro,
   macroGoodsOf,
   minMacro,
   noMacroGoods,
@@ -18,7 +19,7 @@ import {
 } from './macro';
 import { coinsOf, goldOf, ironBarsOf, wineOf } from './macro';
 import { VASSALAGE } from './rules-vassalage';
-import { villageSpare } from './spare';
+import { villageBalance, villageSpare } from './spare';
 
 // Doprava dávek (vassalage.md – Doprava a cílová ves; Martin 2. 11. 2026: „U každé komodity uvažuj
 // i náklady na dopravu…“; výpočet návrh Clauda): kolik ves zvládne dovézt do cílové vsi volnou
@@ -256,6 +257,38 @@ export function domainSpare(
   commitments: MacroCommitments,
 ): MacroSpare {
   return spareOf(villages, commitments, null);
+}
+
+/**
+ * Bilance domény (záložka Doména): součet `villageBalance` živých vsí po odečtení dávek pánům,
+ * bez ořezu na nulu – schodek jedné vsi se odečte od přebytku jiné. Vstupní stavy nemění.
+ */
+export function domainBalance(
+  villages: readonly Pick<HouseVillage, 'state' | 'day'>[],
+  commitments: MacroCommitments,
+): MacroSpare {
+  let total = noMacroGoods();
+  const people: TradePeople = { families: 0, men: 0, women: 0 };
+  let laborDays = 0;
+  for (const v of villages) {
+    if (v.state.extinctDay !== undefined || v.state.abandonedDay !== undefined) continue;
+    const balance = villageBalance(v.state, v.day ?? v.state.lastDay);
+    total = combineMacro(total, balance, (x, y) => x + y);
+    people.families += balance.people.families;
+    people.men += balance.people.men;
+    people.women += balance.people.women;
+    laborDays += balance.laborDays;
+  }
+  const owed = commitments.people;
+  return {
+    ...combineMacro(total, commitments, (x, y) => x - y),
+    people: {
+      families: Math.max(0, people.families - (owed?.families ?? 0)),
+      men: Math.max(0, people.men - (owed?.men ?? 0)),
+      women: Math.max(0, people.women - (owed?.women ?? 0)),
+    },
+    laborDays: laborDays - (commitments.laborDays ?? 0),
+  };
 }
 
 function spareOf<V extends Pick<HouseVillage, 'state' | 'day'>>(

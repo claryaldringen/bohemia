@@ -1335,13 +1335,19 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
 - **Záložka Doména** (`hud/DomainPanel.tsx`, `data-testid="domain-panel"`, dialog „Doména“, `book-tab-domain`,
   ikona `manor.png`, jazýček `#5a6b2e`; Martin 13. 12. 2026: „A takovou tu hospodářskou statistiku vyhoď z vazalů
   a udělej na ni samostatnou stránku doména. Zobrazuj tam pouze přebytek, ale za to u všech komodit.“): jen
-  **přebytek** vlastních vsí rodu po odečtení dávek pánům, jedna ikona s číslem na každé políčko svazku
-  (`BUNDLE_SLOTS` z `lib/terms-view.ts` – obilí, seno, krávy, mladí a vycvičení voli, koně, klády, kámen, víno, mince,
-  zlato, hřivny, muži, ženy, rodiny, robota; `domain-spare-item`, `data-slot`), i s nulou (ztlumená), nikdy záporné;
-  slova jen v `Tooltip` („<komodita> – přebytek domény“). Výhled si panel načte sám při otevření záložky přes
-  `load` (server action `domainSpare` → `domainSpareForPlayer` → `domainSpareOutlook`, viz
-  [vassalage.md](vassalage.md) – Výhled); chyba `domain-error`. Panel z `usePanels` (`domainOpen`, `openDomain`,
-  `closeDomain`) se střídá s ostatními záložkami; e2e `openDomainPanel` (`e2e/helpers.ts`).
+  **tabulka přes obě strany knihy** (Martin 13. 12. 2026: „roztáhni tu tabulku tak, ať jsou jednotlivé položky
+  nad sebou a hezky se to odečítá“): sloupce = komodity (`BUNDLE_SLOTS` z `lib/terms-view.ts`, ikona v záhlaví,
+  název jen v `Tooltip`), řádky = sídla (`domain-village-row`) a dole řádek součtu po dávkách pánům
+  (`domain-total-row`, oddělený čarou); jedna buňka na komoditu (`domain-spare-item`, `data-slot`), čísla vpravo
+  pod sebou (`table-fixed`), nula ztlumená, **schodek záporným číslem červeně** (`data-negative`). Šířka knihy
+  se řeší rozdělením na dva bloky `domain-table` po 8 komoditách (`PER_PAGE`; druhý má `break-before-column`,
+  takže leží na pravé straně), každý s vlastním záhlavím ikon, řádky sídel a součtu. **Přepínač** nahoře
+  (`domain-mode`, `data-mode`, dvě ikonová tlačítka s `aria-pressed`): „Zásoba nad pojistku“ × „Roční přebytek“;
+  ten se zatím nepočítá, buňky jsou pomlčky (`data-pending`, popisek „Počítá se.“). Výhled si panel načte sám
+  při otevření i přepnutí přes `load(mode)` (server action `domainSpare({ mode })` → `domainSpareForPlayer` →
+  `domainSpareOutlook`, viz [vassalage.md](vassalage.md) – Přehled domény); chyba `domain-error`. Panel z
+  `usePanels` (`domainOpen`, `openDomain`, `closeDomain`) se střídá s ostatními záložkami; e2e `openDomainPanel`
+  (`e2e/helpers.ts`).
   Jídlo domény (řádky vsí, vazalů a součet) z panelu rodu zmizelo – `HousePanelData.domainFood` už není.
 - **Nabídka** (`hud/TermsForm.tsx`): u nabídky vazalství přidá pán tlačítkem klíče (`terms-add-stewardship`)
   řádek „Svěřit správu vsi“ s výběrem své vsi (`term-stewardship-select`); `lib/house-input.ts` ho parsuje.

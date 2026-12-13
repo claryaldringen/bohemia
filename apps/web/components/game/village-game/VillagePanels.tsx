@@ -230,10 +230,10 @@ export function VillagePanels({
           )}
           {book.tab === 'domain' && (
             <DomainPanel
-              load={async () => {
+              load={async (mode) => {
                 try {
-                  const result = await domainSpare();
-                  return 'spare' in result ? result : null;
+                  const result = await domainSpare({ mode });
+                  return 'villages' in result ? result : null;
                 } catch {
                   return null;
                 }

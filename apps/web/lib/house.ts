@@ -25,6 +25,7 @@ import {
   revokeInvite,
   withdrawNegotiation,
   type HousePanelData,
+  type DomainSpareMode,
   type DomainVillageSpare,
   type MacroSpare,
   type NegotiateResult,
@@ -236,12 +237,18 @@ export async function houseSpareForPlayer(
   return result.ok ? { spare: result.spare } : { error: result.reason };
 }
 
-/** Přebytek domény hráčova rodu (záložka Doména) – počítá se jen na vyžádání. */
+/** Přehled domény hráčova rodu (záložka Doména) – počítá se jen na vyžádání. */
 export async function domainSpareForPlayer(
   playerId: string,
-): Promise<{ spare: MacroSpare; villages: DomainVillageSpare[] } | { error: string }> {
-  const result = await domainSpareOutlook(gameDeps(), { playerId });
-  return result.ok ? { spare: result.spare, villages: result.villages } : { error: result.reason };
+  mode: DomainSpareMode = 'stock',
+): Promise<
+  | { mode: DomainSpareMode; spare: MacroSpare | null; villages: DomainVillageSpare[] }
+  | { error: string }
+> {
+  const result = await domainSpareOutlook(gameDeps(), { playerId, mode });
+  return result.ok
+    ? { mode: result.mode, spare: result.spare, villages: result.villages }
+    : { error: result.reason };
 }
 
 /** Hráč za svůj rod vypoví dohodu (jako pán i jako vazal); platí hned. */

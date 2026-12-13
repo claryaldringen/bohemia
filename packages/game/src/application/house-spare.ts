@@ -1,8 +1,8 @@
 import { addMacro, noMacroGoods, type MacroGoods } from '../domain/vassalage/macro';
 import type { MacroSpare } from '../domain/vassalage/macro';
 import type { HouseVillage } from '../domain/vassalage/transport';
-import { domainSpare, houseSpare } from '../domain/vassalage/transport';
-import { villageSpare } from '../domain/vassalage/spare';
+import { domainBalance, houseSpare } from '../domain/vassalage/transport';
+import { villageBalance } from '../domain/vassalage/spare';
 import type { VillageState } from '../domain/village/types';
 import type { HouseRepository } from './houses';
 import type { SettlementRepository } from './settlements';
@@ -100,26 +100,36 @@ async function tributeOwed(
   return { ...goods, people, laborDays };
 }
 
-/** Přebytek jedné vsi domény (řádek záložky Doména) – hrubý, před dávkami pánům. */
+/**
+ * Režim záložky Doména: `stock` – zásoba nad pojistku (dnes, i se schodkem), `yearly` – roční
+ * přebytek (zatím se nepočítá, hodnoty jsou `null`; výpočet se doplní v `domainSpareOutlook`).
+ */
+export type DomainSpareMode = 'stock' | 'yearly';
+
+/** Bilance jedné vsi domény (řádek záložky Doména); `null` = režim se zatím nepočítá. */
 export interface DomainVillageSpare {
   villageId: string;
   name: string;
-  spare: MacroSpare;
+  spare: MacroSpare | null;
 }
 
 export type DomainSpareResult =
-  { ok: true; spare: MacroSpare; villages: DomainVillageSpare[] } | { ok: false; reason: string };
+  | { ok: true; mode: DomainSpareMode; spare: MacroSpare | null; villages: DomainVillageSpare[] }
+  | { ok: false; reason: string };
 
 /**
- * Přebytek domény hráčova rodu (záložka Doména – Martin 13. 12. 2026): řádek každé živé vsi rodu
- * (`villageSpare`, seřazené podle jména a id, vymřelé a opuštěné vsi chybí) a součet bez dopravy
- * po odečtení dávek, které rod odvádí pánům. Dávky pánům se odečítají jen ze součtu (nejsou vázané
- * na ves); řádky vsí jsou hrubé. Vazalové se nepřičítají. Počítá se jen na vyžádání.
+ * Bilance domény hráčova rodu (záložka Doména – Martin 13. 12. 2026): řádek každé živé vsi rodu
+ * (`villageBalance` – jako `villageSpare`, ale se schodkem místo nuly; seřazené podle jména a id,
+ * vymřelé a opuštěné vsi chybí) a součet bilancí po odečtení dávek, které rod odvádí pánům (dávky
+ * se odečítají jen ze součtu, řádky vsí jsou hrubé). Vazalové se nepřičítají. Režim `yearly` (roční
+ * přebytek) zatím vrací vsi bez hodnot – místo pro jeho výpočet je větev `mode === 'yearly'`.
+ * Počítá se jen na vyžádání.
  */
 export async function domainSpareOutlook(
   deps: Pick<HouseSpareDeps, 'houses' | 'settlements' | 'villages' | 'vassalages'>,
-  input: { playerId: string },
+  input: { playerId: string; mode?: DomainSpareMode },
 ): Promise<DomainSpareResult> {
+  const mode = input.mode ?? 'stock';
   const own = await deps.houses.activeOf(input.playerId);
   if (!own) return { ok: false, reason: NO_HOUSE };
   const all: { id: string; name: string; state: VillageState }[] = [];
@@ -128,17 +138,30 @@ export async function domainSpareOutlook(
       all.push({ id: village.id, name: village.name, state: village.state });
     }
   }
-  const rows: DomainVillageSpare[] = all
+  const live = all
     .filter((v) => v.state.extinctDay === undefined && v.state.abandonedDay === undefined)
-    .map((v) => ({
-      villageId: v.id,
-      name: v.name,
-      spare: villageSpare(v.state, v.state.lastDay),
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'cs') || a.villageId.localeCompare(b.villageId));
-  const total = domainSpare(
+    .sort((a, b) => a.name.localeCompare(b.name, 'cs') || a.id.localeCompare(b.id));
+  if (mode === 'yearly') {
+    // roční přebytek se zatím nepočítá – žádná vymyšlená čísla
+    return {
+      ok: true,
+      mode,
+      spare: null,
+      villages: live.map((v) => ({ villageId: v.id, name: v.name, spare: null })),
+    };
+  }
+  const total = domainBalance(
     all.map((v) => ({ state: v.state })),
     await tributeOwed(deps, own.id, null),
   );
-  return { ok: true, spare: total, villages: rows };
+  return {
+    ok: true,
+    mode,
+    spare: total,
+    villages: live.map((v) => ({
+      villageId: v.id,
+      name: v.name,
+      spare: villageBalance(v.state, v.state.lastDay),
+    })),
+  };
 }
