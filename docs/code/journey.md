@@ -2977,9 +2977,23 @@ s `npcLead`, Svolaní muži níž).
   ze stejných důvodů jako tažení bez boje (půlka lidí, jídlo jen na cestu domů); skupina bez velitele
   (`npcLeaderless`), na cestě domů, v nájezdu a napadená se nepočítá. V boji skupin (útok na skupinu,
   obrana) bojuje každý sám jako u skupiny hráče.
-- **Po nájezdu** – vyhraje-li (i `plunder`), skupina stojí a čeká na rozkaz hráče jako každá
-  (Rozhodnutí plánu 7); zlomená jde domů.
-- Testy: `war/__tests__/journey-npc.test.ts` (slabší ves napadne a vyhraje, velitel boje řízený
+- **Po nájezdu** – zlomená skupina jde domů; skupina hráče po výhře stojí a čeká na rozkaz (Rozhodnutí
+  plánu 7). Skupina se živým NPC velitelem, která ves vyhrála (i `plunder`), dostane od `finishRaid`
+  `JourneyParty.npcRaided` (`villageId`, `done`, `at`) a bere budovy vsi (plán Dobývání budov –
+  Úloha 9; building-capture.md – NPC velitel; Rozhodnutí plánu 14, `domain/war/journey-npc-plunder.ts`):
+  `npcPlunderStep` (v `journeyTick` hned za `npcStep`) vybere budovu v pořadí `CAPTURE.npcOrder`
+  (kostel, dvorec, dílny, obydlí; `enterableBuildings`), v druhu tu s nejbližšími dveřmi k hloučku
+  velitele (`houseDoor`, `churchDoorOf`; remíza nižší id), i s lidmi uvnitř, a pošle ji Útokem `enter`
+  (`BuildingTarget` / `ChurchTarget` s `mode: 'enter'` a `raided` – boj u dveří jako u hráče).
+  Skončí-li útok, naloží u budovy `at` (do `WAR.burn.reachM` od místa útoku) její vybavení –
+  `takeGoodsHere` s `only: [at]` a zbožím v pořadí `npcGoodsOrder` (mince a zlato napřed, pak cena
+  `groupTradeOffer` ÷ `carryKg`, remíza `TRADE_GOODS`; suroviny ne) – a zapíše ji do `done`; budova,
+  ke které nedošli, nebo prohraný boj – do `done` bez nakládky. Plno (`roomForPurchase`), nic dalšího,
+  ztráty (`routed`), ves zanikla – `turnHome` a `npcRaided` zmizí. `npcStep` skupinu s `npcRaided`
+  nevrací pro jídlo na cestu (jí z budov vsi). Nezapaluje. `takeGoodsHere` s `only` odečítá už vzaté
+  od všech budov k dispozici a teprve pak vybírá (jinak by se vzaté z jiné budovy odečetlo ze zvolené).
+- Testy: `war/__tests__/journey-npc-plunder.test.ts` (pořadí budov, odvoz od nejcennějšího za kg, bez
+  zapalování, boj u dveří, skupina hráče stojí, po kouscích), `war/__tests__/journey-npc.test.ts` (slabší ves napadne a vyhraje, velitel boje řízený
   NPC, po kouscích; slabší skupina se obrátí bez boje, skupina hráče bojuje; silná ves za palisádou –
   jen, co je venku; silnější skupina u palisády – brána proseknutá, dovnitř, výhra; jídlo jen na cestu
   domů, padlý velitel; rozkaz části, Osedlat, výběr s dalšími lidmi),

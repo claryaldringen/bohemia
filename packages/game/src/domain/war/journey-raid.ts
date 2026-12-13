@@ -11,7 +11,7 @@ import { MissingData, villageEvent, type TickContext, type TickOut } from './tic
 import { fightStrength } from './fight-strength';
 import { journeyCarts } from './journey-carts';
 import { homeVillage, riderHorse } from './journey-horses';
-import { npcControl, npcRaidLead, npcRaidOrders } from './journey-npc';
+import { npcControl, npcLeaderOf, npcRaidLead, npcRaidOrders } from './journey-npc';
 import { stopRest, strikeFoe, turnHome } from './journey-parties';
 import type {
   JourneyCommand,
@@ -655,7 +655,11 @@ function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
     else {
       if (won && (p.attack?.kind === 'building' || p.attack?.kind === 'church')) {
         p.attack = { ...p.attack, raided: true };
-      } else delete p.attack;
+      } else {
+        delete p.attack;
+        // skupina se živým NPC velitelem vyhrála ves – bere její budovy (`npcPlunderStep`)
+        if (won && npcLeaderOf(s, p)) p.npcRaided = { villageId: raid.target.villageId, done: [] };
+      }
       stopRest(s, p, out);
     }
   }

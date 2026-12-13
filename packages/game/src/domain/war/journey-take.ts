@@ -76,10 +76,11 @@ export function takeGoodsHere(
   }
   const facts = world.partiesOn === undefined ? [] : world.partiesOn(cell);
   if (facts === null) throw new MissingData([{ ...cell }], []);
-  const refs = buildingsAtHand(s, villageId, village, facts).filter(
-    (ref) => only === undefined || only.some((o) => sameRef(o, ref)),
+  const refs = buildingsAtHand(s, villageId, village, facts);
+  // už vzaté (`taken`) se odečítá od všech budov k dispozici v jejich pořadí; teprve pak výběr `only`
+  const stock = stockAtHand(s, villageId, village, refs).filter(
+    (x) => only === undefined || only.some((o) => sameRef(o, x.ref)),
   );
-  const stock = stockAtHand(s, villageId, village, refs);
   const available = within(wants, sumGoods(stock));
   if (isEmpty(available)) return 'nothing';
   // napřed to, co se vejde (`loadTaken` mutuje náklad), pak totéž ubrat z budov

@@ -405,6 +405,13 @@ export interface JourneyParty {
    */
   npcLeaderless?: true;
   /**
+   * NPC velitel vyhrál nájezd na ves `villageId` a bere její budovy (plán Dobývání budov – Úloha 9;
+   * `journey-npc-plunder.ts`): `done` jsou budovy, které už prošel (naložil, nebo se k nim nedostal),
+   * `at` ta, ke které teď míří (Útok `enter`). Pořadí `CAPTURE.npcOrder`; plno nebo nic dalšího –
+   * skupina jde domů a pole zmizí. Chybí – skupina po nájezdu jen stojí.
+   */
+  npcRaided?: { villageId: string; done: CaptureRef[]; at?: CaptureRef };
+  /**
    * Skupina je posel (groups.md, bod 27; plán 2026-12-06-groups – Úloha B15; `journey-messenger.ts`):
    * jeden člověk vsi běží k cílové vsi a nese zprávu – hráč ji neřídí. Chybí – není posel.
    */

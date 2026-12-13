@@ -49,6 +49,7 @@ import {
 import { addFetch, fetchTick } from './journey-fetch';
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep, npcSuccession } from './journey-npc';
+import { npcPlunderStep } from './journey-npc-plunder';
 import { journeyTidings, tidingsHome } from './journey-tidings';
 import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, keepHerd, lootHome } from './journey-raid';
@@ -479,6 +480,8 @@ function journeyTick(
   }
   // NPC velitelé mimo nájezd – obrat domů (Úloha B7)
   npcStep(s, ctx.world);
+  // NPC velitel po vyhraném nájezdu bere budovy vsi a odváží (Úloha 9 plánu Dobývání budov)
+  npcPlunderStep(s, tick, ctx, out);
   huntStep(s, tick, ctx, out);
   // útoky a boje skupin (plán 2026-12-06-groups – Úloha A1): ztráty jako u lovu
   if (!journeyFinished(s) && fightTick(s, tick, ctx, out)) afterLosses(s, out);

@@ -26,7 +26,7 @@ import { WAR } from './rules-war';
 // z `npc-commander.ts`: nejslabší skupina obránců při 1,5násobné přesile, nejrychlejší místo
 // prolomení, nebo jen, co je venku), obrátí se domů při bodu zlomu své skupiny, ztrátě půlky lidí,
 // plné nosnosti a jídle jen na cestu domů (`npcTurnReason`); padlého velitele nahradí dědic, jinak skupina
-// stojí a po 3 dnech jde domů (`npcSuccession`, `npcStep`). Rozhoduje jen ze stavu výpravy a světa taktu – po kouscích jako vcelku. Jen det-math.
+// stojí a po 3 dnech jde domů (`npcSuccession`, `npcStep`). Po vyhraném nájezdu bere budovy vsi – i kostely – a odváží (`journey-npc-plunder.ts`). Rozhoduje jen ze stavu výpravy a světa taktu – po kouscích jako vcelku. Jen det-math.
 
 const EPS = 1e-9;
 
@@ -215,6 +215,8 @@ export function npcStep(s: JourneyState, world: CampaignWorld): void {
     if (!p.npcLead || p.phase !== 'out' || p.engaged !== undefined) continue;
     if ((s.raids ?? []).some((r) => r.parties.includes(p.id))) continue;
     if (p.npcLeaderless) continue;
+    // bere budovy vsi (`npcPlunderStep`) – jí z jejich zásob, obrat podle ztrát řeší tam
+    if (p.npcRaided) continue;
     if (!npcLeaderOf(s, p) || npcTurnReason(s, p, world, null) !== null) turnHome(s, p);
   }
 }
