@@ -78,7 +78,7 @@ export interface JourneyView {
 }
 
 export interface JourneyReadDeps {
-  journeys: Pick<JourneyRepository, 'activeOfPlayer' | 'checkpoint'>;
+  journeys: Pick<JourneyRepository, 'activeOfPlayer' | 'checkpoint' | 'onCell'>;
   world: WorldClock;
   /**
    * Úložiště znalosti rodu (Úloha 11) – jeden dotaz na pohled (mapa skupiny); bez něj jen čerstvé

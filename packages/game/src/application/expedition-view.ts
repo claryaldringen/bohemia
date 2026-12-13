@@ -1,7 +1,9 @@
 import type { GridCell } from '../domain/village/people/world-grid';
 import { sameCell } from '../domain/village/people/world-grid';
 import { ageGroupOf } from '../domain/village/people/people';
-import type { HerdSpecies, QuarryKind } from '../domain/village/types';
+import type { CaptureRef, HerdSpecies, QuarryKind } from '../domain/village/types';
+import { homeVillageIds } from '../domain/war/journey-homes';
+import { buildingsAtHandOn } from './building-hand';
 import {
   battleForts,
   commandOf,
@@ -302,6 +304,12 @@ export interface ExpeditionView {
    * uvnitř. Chybí – nikdo v kostele není.
    */
   churches?: ChurchShelterView[];
+  /**
+   * Budovy cizích vsí ve válce, které má výprava k dispozici (plán Dobývání budov – Úloha 6;
+   * Rozhodnutí plánu 1) – podle vsí na mapách, kde stojí její hloučky: tlačítko Zapálit je zašedlé
+   * u budovy mimo ně. Chybí – žádná ves ve válce na mapě, nebo pohled bez portů `trade`.
+   */
+  atHand?: { villageId: string; buildings: CaptureRef[] }[];
 }
 
 /** Kostel s lidmi výpravy uvnitř (`ExpeditionView.churches`). */
@@ -490,9 +498,40 @@ export async function expeditionViewsFor(
       ...herdView(state),
       ...forestViews(state),
       ...churchViews(state),
+      ...(await atHandViews(deps, state)),
     });
   }
   return views;
+}
+
+/**
+ * Budovy cizích vsí ve válce k dispozici na mapách hloučků výpravy (`ExpeditionView.atHand`; jako
+ * Vejít a Zapálit – `buildingsAtHandOn`): vsi v pořadí hloučků a vsí map, bez vlastních vsí výpravy
+ * a bez vsí bez budov k dispozici. Bez portů `trade` nic.
+ */
+async function atHandViews(
+  deps: JourneyReadDeps,
+  state: JourneyState,
+): Promise<{ atHand?: { villageId: string; buildings: CaptureRef[] }[] }> {
+  if (!deps.trade || state.localGrid) return {};
+  const own = new Set(homeVillageIds(state));
+  const seen: GridCell[] = [];
+  const atHand: { villageId: string; buildings: CaptureRef[] }[] = [];
+  for (const g of state.groups) {
+    if (seen.some((c) => sameCell(c, g.cell))) continue;
+    seen.push(g.cell);
+    for (const villageId of (await deps.trade.cells.mapOf(g.cell)).villageIds) {
+      if (own.has(villageId) || atHand.some((a) => a.villageId === villageId)) continue;
+      const hand = await buildingsAtHandOn(
+        { ...deps.trade, journeys: deps.journeys },
+        state,
+        g.cell,
+        villageId,
+      );
+      if (hand.ok && hand.refs.length > 0) atHand.push({ villageId, buildings: hand.refs });
+    }
+  }
+  return atHand.length > 0 ? { atHand } : {};
 }
 
 /**

@@ -3,6 +3,7 @@ import type { NewVillageEvent } from '../village/core/inbox';
 import type { GridCell } from '../village/people/world-grid';
 import type {
   AttackedStructureRef,
+  CaptureRef,
   CartKind,
   CraftRaw,
   HerdSpecies,
@@ -670,6 +671,11 @@ export interface ChurchTarget {
    * dveře a kořist, `roof` – rovnou zapálit. Prázdný kostel vždy napřed vyplení (Rozhodnutí plánu 7).
    */
   way: 'door' | 'roof';
+  /**
+   * Zapálit tlačítkem (plán Dobývání budov – Úloha 6): střechu zapálí muž u dveří, bez šípů a žebříku
+   * (`mode: 'burn'`, `way: 'roof'`). Chybí – Útok s Ctrl šípy či žebříkem.
+   */
+  hand?: true;
   /**
    * Co Útok dělá (plán 2026-12-13-building-capture – Úloha 3): `enter` – dojít ke dveřím, lidi
    * uvnitř porazit u dveří, nic neodnést ani nezapálit; `burn` (Ctrl) – zapálit bez plenění.
@@ -1566,6 +1572,12 @@ export type JourneyCommand =
    */
   | { kind: 'smoke-out'; villageId: string; churchId: number }
   | { kind: 'smoke-out'; villageId: string; dwellingId: number }
+  /**
+   * Zapálit tlačítkem (plán Dobývání budov – Úloha 6; building-capture.md – Zapálit): nejbližší
+   * schopný muž výpravy na mapě vsi `villageId` (`torchBearer`) dojde k budově `building` k dispozici
+   * a v taktu příchodu ji zapálí (`setFire`); nikdo schopný – nic. Bez výběru lidí.
+   */
+  | { kind: 'set-fire'; villageId: string; building: CaptureRef }
   /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */
   | AdoptBody
   /**

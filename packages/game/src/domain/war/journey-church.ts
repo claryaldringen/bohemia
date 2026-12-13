@@ -8,7 +8,7 @@ import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
 import { afterFire, defendersOf, fightAtDoor } from './journey-door-fight';
 import { endAttack, mannedGroups } from './journey-fight';
-import { churchGroupsIn } from './journey-inside';
+import { churchGroupsIn, smokeOut } from './journey-inside';
 import { sameTarget } from './journey-parties';
 import { houseReachable, loadGoods, plunderersIn } from './journey-plunder';
 import { approachVillage, villageTargetOf } from './journey-raid';
@@ -103,6 +103,10 @@ export function approachChurch(
     enterChurch(s, p, own, t, job, tick, ctx, out);
     return;
   }
+  if (t.hand === true) {
+    torchChurch(s, p, own, t, ctx, out);
+    return;
+  }
   // lidé v kostele – dveře jsou zavřené: útok na zeď či dveře je napřed vyrazí, na střechu zapálí;
   // poražení u dveří (`beaten`) se nepočítají – kdo z nich zůstal (ranění), dostane jen kouř
   const present = defendersIn(s, t, ctx);
@@ -169,6 +173,33 @@ function enterChurch(
   const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
   if (plunderersIn(s, at).length === 0) return;
   endAttack(s, p, out);
+}
+
+/**
+ * Zapálit tlačítkem (`hand`; plán Dobývání budov – Úloha 6): muž dojde ke dveřím (`menAtSite`, ke
+ * dveřím se nedá dojít – útok skončí) a v taktu příchodu střechu zapálí (`lightChurch` – shoří se
+ * svíčkami a vínem, co v kostele zůstalo; lidem uvnitř `smoke-out`). Je-li kostel plný cizích lidí,
+ * útok počká, až vyjdou (`afterChurchFire`); jinak skončí. Mění stav na místě.
+ */
+function torchChurch(
+  s: JourneyState,
+  p: JourneyParty,
+  own: readonly JourneyGroup[],
+  t: ChurchTarget,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (!doorReachable(s, own, t, ctx)) {
+    endAttack(s, p, out);
+    return;
+  }
+  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
+  const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
+  if (plunderersIn(s, at).length === 0) return;
+  const present = defendersIn(s, t, ctx);
+  lightChurch(s, t, out, burnLeft(s, t, ctx), 'hand', present);
+  smokeOut(s, t.villageId, { kind: 'church', churchId: t.churchId }, ctx, out);
+  if (present.length === 0) endAttack(s, p, out);
 }
 
 /**
@@ -313,7 +344,7 @@ export function lightChurch(
   t: ChurchTarget,
   out: TickOut,
   left: ChurchStock,
-  how: 'arrows' | 'ladder',
+  how: 'arrows' | 'ladder' | 'hand',
   inside: readonly PartyTarget[] = [],
 ): void {
   markChurch(s, t, {

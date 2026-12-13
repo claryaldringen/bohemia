@@ -56,6 +56,7 @@ import { inFight } from './orders';
 import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol-types';
 import { addLootArms, applyQuivers } from './journey-quiver';
 import { WAR } from './rules-war';
+import { setFire } from './journey-set-fire';
 import { tradeAtVillage } from './journey-trade';
 import { edgeCrossing } from './world-route';
 
@@ -163,6 +164,9 @@ export function applyCommand(
       break;
     case 'exit':
       exitGroups(s, command, s.tick, ctx, out);
+      break;
+    case 'set-fire':
+      setFire(s, command, ctx, out);
       break;
     case 'surrender':
       // Pobít / Odvést / Nechat zaniká (groups.md, řádek 40 – vzdaní jsou zajatci; plán
@@ -659,7 +663,7 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
  * které boj neopouštějí (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat), platí i napadené
  * skupině (`engagedToo` – jako útočníkovi v boji; Úloha B6, návrh Clauda); v pořadí `members`.
  */
-function chosenMembers(
+export function chosenMembers(
   s: JourneyState,
   people: readonly number[] | undefined,
   engagedToo = false,

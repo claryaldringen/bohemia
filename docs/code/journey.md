@@ -3739,3 +3739,43 @@ plánu 1–5. Čisté funkce nad stavem výpravy a vsi, bez I/O.
   jedna položka s `house`; `outsidePresences` je vynechá (nikdo je nevidí ani nenapadne), `houseGroupsIn`
   (`journey-inside.ts`) je najde.
 - Fixtury testů: `domain/war/__tests__/capture-fixtures.ts` (cizí ves Kněžice, výprava Lhoty, běh po kouscích).
+
+## Na místě – jídlo z budov a Zapálit (plán Dobývání budov – Úloha 6 – `domain/war/journey-building-food.ts`, `journey-set-fire.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy, Zapálit; technika (návrh Clauda):
+Rozhodnutí plánu 9 a 10, Rozhodnutí koordinátora 13. 12. 2026 („věc, která ve hře nedává smysl, je
+chyba“ – Zapálit nepůsobí z dálky).
+
+- **Jídlo z budov** (`eatFromBuildings(s, world, out)`, volá `roadFoodDay` před `eatOnRoad`): na každé
+  mapě hloučků výpravy, kde stojí cizí ves ve válce (`atWarWith`; vlastní vsi výpravy ne), jedí lidé
+  se zásobou `foodKg` (ne zajatci) v pořadí `members` napřed z budovy, ve které jsou (`inside`), pak
+  z ostatních budov `buildingsAtHand` (zásoby `stockAtHand`, tedy bez už vzatého), z každé poměrně
+  ze všech jedlých druhů (`FOOD_GOODS`; víno v litrech jako kg – `edibleLootKg`). Každé budově,
+  ze které se jedlo, jedno `building-taken` s `eaten` (`takeFromBuildings`). Vrací snědené kg po
+  číslech lidí; `eatOnRoad(s, day, fed)` jim odečte potřebu a ze svého jedí jen zbytek. Ves v míru,
+  budova s cizími lidmi, nebo nic jedlého – jedí, co nesou.
+- **Zapálit** (`JourneyCommand` `set-fire { villageId, building }`; `applyCommand` → `setFire`):
+  budova musí být k dispozici (`buildingAtHand` – ves je na mapě výpravy, válka, nikdo cizí uvnitř;
+  vlastní ves se nezapaluje) a stát (obydlí; kostel se střechou). Muže vybírá `torchBearer(s, cell,
+at, grid)` – živý, nezraněný, ne zajatec, ne uvnitř budovy, skupina nebojuje (`engaged`, boje
+  `fights`), hlouček na mapě vsi, který k budově dojde (`houseReachable`); nejbližší, při shodě první
+  v `members`. Sdílí ho `application/expedition.ts` (`commandSetFire`), takže hráč vidí důvod
+  předem. Výběr po vzoru `chosenMembers` (rozkazy neslyší dezertér, posel, napadená skupina); není
+  to `pickMessenger` – ten vybírá z lidí vsi, ne z výpravy na mapě.
+- **Chůze, ne zázrak:** `setFire` zadá vybranému muži obyčejný Útok (`applyCommand` `attack`) na
+  budovu s `mode: 'burn'` a `raided: true` (válka už je). Muž dojde do `WAR.burn.reachM` a budova
+  chytne v taktu příchodu – obydlí cestou Útoku s Ctrl (`approachBuilding`: `building-fire` s tím,
+  co v budově je, `burned` = vybavení bez jídla, lidé výpravy uvnitř vyjdou), kostel `hand: true`
+  (`ChurchTarget.hand`, `torchChurch` v `journey-church.ts`: dveře, `church-fire` se svíčkami
+  a vínem, bez šípů a žebříku; `lightChurch` s `how: 'hand'`). Nikdo schopný – příkaz nic neudělá.
+- **Use-case** (`commandSetFire` v `application/expedition.ts`; `ExpeditionCommand` `set-fire`): bez
+  výběru lidí (`input.people` prázdné), vyřízený před `select`. Odmítnutí: `not-at-war` (rod vsi
+  není ve válce – `buildingsAtHandOn`), `no-target` (výprava mimo mapu vsi, budova mimo dosah
+  či nestojí, ke kostelu / domu nikdo nedojde, nebo „Nikdo nemůže zapálit.“, když nikdo schopný
+  není). Záměr `set-fire` nese ves a budovu, muže vybere krok výpravy.
+- **Budovy k dispozici** (`application/building-hand.ts` – `buildingsAtHandOn`): jedno místo pro
+  Vejít (`buildingAtHandOn`), Zapálit a pohled. `ExpeditionView.atHand?: { villageId; buildings }[]`
+  – vsi ve válce na mapách hloučků výpravy s aspoň jednou budovou k dispozici (čte se z portů
+  `JourneyReadDeps.trade` a `journeys.onCell`; bez nich chybí). UI zašedne Zapálit u budovy mimo ně.
+- Testy: `domain/war/__tests__/journey-building-food.test.ts`, `journey-set-fire.test.ts`,
+  `application/__tests__/expedition-set-fire.test.ts`.
