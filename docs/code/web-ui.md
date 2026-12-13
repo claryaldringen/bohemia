@@ -599,8 +599,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   v schránce B žádné `building-fire` ani `house-plunder`); Obchod v režimu Odvoz (`group-take`, `group-trade-want-<zboží>`),
   upozornění „Skupina odvezla …“, `building-taken` ve schránce B a (po přesunu události na poslední den
   jako u mostu) zápis kroniky. Klik na jiný dům vsi vybere cizí budovu (`selection-panel[data-kind=foreign-building]`),
-  `foreign-burn` pošle `set-fire` a nejbližší muž dojde a zapálí (tento krok je zatím vypnutý –
-  `E2E_FOREIGN_PANEL=1`, panel se po kliknutí neobjeví; otevřený nález). Test 2 (zatím `fixme`): ozbrojení muži B vejdou do vlastního
+  `foreign-burn` pošle `set-fire` a nejbližší muž dojde a zapálí. Test 2: ozbrojení muži B vejdou do vlastního
   domu (pravé tlačítko, `insideHouse`) a Útok A bojuje u dveří (`fights[].door.dwellingId`). Útok s Ctrl:
   `page.keyboard.down('Control')` kolem kliknutí (`building-burn.spec.ts`, `church-attack.spec.ts`);
   `house-plunder.spec.ts` ověřuje odvoz Obchodem místo plenění. Snímky: `E2E_SHOTS_DIR`.
@@ -1490,7 +1489,9 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
 - **Zajatci v domě** (groups.md, řádky 41–45 – garrison v 0 A.D.; journey.md – Budova – dům, les a kostel):
   s vybranými zajatci (i s vlastními lidmi) je pravé tlačítko na obydlí (i dílna a dvorec) Vejít –
   `houseClick` (`lib/scene/journey-orders.ts`) s domem vsi scény, patří-li výpravě zajatců
-  (`useExpeditionOrders` – `houseRef`, obydlí `dwellings` ze scény vsi): stojící dům – záměr
+  (`useExpeditionOrders` – `houseRef`, obydlí `dwellings` ze scény vsi); s vlastními lidmi bez zajatců
+  vždy (building-capture.md – Rozhodnutí plánu 8 – kdo vejde, lidé ze vsi jen ozbrojení, rozhodne server
+  i bez běžící výpravy – `ownHouseVillages`): stojící dům – záměr
   `enter` (kurzor vejití `ENTER_CURSOR` – pouta `war/captive-cursor.png`), staveniště či bouraný
   dům „Dům nestojí.“, cizí mapa „Cizí dům.“ (kurzor zákazu, důvod u kurzoru po kliknutí). Zajatci
   v domě (`CaptiveView.inside`) ve scéně nejsou (`sceneJourneysOf` hlouček vynechá), z výběru
@@ -1603,8 +1604,8 @@ atHand)` (kurzor `ENTER_CURSOR` / `CHURCH_CURSOR`, před Útokem); jinak za vál
     hutí a stavbyvedoucím aktivní a klik založí staveniště `roofOnly` s id kostela. Test 2: ženy B
     v kostele, skupina A (muži rodu – luky) zápisem před dveřmi, rody ve válce zápisem; tlačítko
     Útok a klik na střechu – bod nad korunou zdi najde háček `churchAt` (`LandscapeScene.churchAt`
-    cizí mapy; klik na střed lodi při náklonu kamery hry vejde zdí – `door`), kliká se jen, dokud
-    poslední záměr Útoku není Útok na střechu. Po vyhraném nájezdu šípy zapálí střechu
+    cizí mapy; klik na střed lodi při náklonu kamery hry vejde zdí – `door`), s Ctrl, kliká se jen,
+    dokud poslední záměr Útoku není Útok na střechu (cíl záměru `mode: 'burn'`). Po vyhraném nájezdu šípy zapálí střechu
     (`JourneyChurch.arrows`, bez plenění), ženy dostanou `smoke-out`, v kostele nezůstane nikdo a po
     dostižení se vzdají (zajatkyně ve výpravě A – aspoň jedna: která na útěku nikomu nepadne do
     rány, uteče – po boji útok skončí a skupina jde domů; 10. 12. 2026 ve dvou z pěti běhů zajali
@@ -1641,7 +1642,8 @@ Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“. Pravid
   otevře dialog s cenami dne a nabídkou B, A koupí 30 kg obilí – po kroku workeru nesou lidé skupiny o 30 kg víc,
   upozornění „Skupina obchodovala – koupila …“, ve schránce domovské vsi A `group-trade-paid` a ve schránce vsi B
   `group-trade` se stejnou částkou (zpracování schránky při dopočtu dne hlídají testy jádra – herní den e2e trvá
-  ≈ 4,8 h); (2) válka rodů zápisem – tlačítko zašedlé s větou „Rod vsi je s vámi ve válce.“, po míru (válka
+  ≈ 4,8 h); (2) válka rodů zápisem – Obchod otevře Odvoz (`group-take`, Dáš prázdná – building-capture.md,
+  Rozhodnutí plánu 12; Esc dialog zavře i s výběrem, vojvodu vybere znovu odznak), po míru (válka
   ukončená zápisem) Obchod koupí, přestože A i B jsou vazalové téhož pána C (zápisem dohod) – jídlo zdarma od
   vazala téhož pána nepřijde, jen Obchod; (3) rod bez mincí – Potvrdit zašedlé „Rod na to nemá mince.“, s mincemi
   a nákupem nad nosnost „Skupina to neunese.“; žádný záměr `trade` a jídlo skupiny beze změny. Snímek dialogu:
@@ -1668,9 +1670,11 @@ rozhraní jen sestaví objednávku.
   a ves se přepočte při dalším obnovení pohledu.
 - **Výběr cizí budovy** – na cizí mapě vsi ve válce klik na obydlí či kostel z `ExpeditionView.atHand`
   (`foreignBuildingAt`, `foreignJourneySelection` s příznakem budovy) ji vybere; `useExpeditionOrders.foreignBuilding`
-  (ves, budova, počet lidí hráče uvnitř – `housedPeople` / `churchPeople`) předá `SelectionPanel` (`foreignBuilding`),
-  který vykreslí `selection/foreign.tsx` (`ForeignBuildingPanel`: lidé uvnitř a `SetFireButton` – příkaz `set-fire`).
-  Budova mimo `atHand` se nevybírá. Návrat na ves výběr zruší. O cizí budově se jinak nic neukazuje (typ ani
+  (ves, budova, počet lidí hráče uvnitř – `housedPeople` / `churchPeople`) vykreslí `ForeignJourneyScene` (scéna vsi
+  i s `SelectionPanel` je při sledování vojvody odpojená) jako `selection/foreign.tsx` (`ForeignBuildingPanel`: lidé
+  uvnitř a `SetFireButton` – příkaz `set-fire`). Zapálit jde bez vybraných lidí (vybraná je budova):
+  `useExpeditionOrders.send` pošle `set-fire` s `people: []` za ves scény (`parseExpeditionInput` ho bez
+  lidí pustí) a muže vybere krok výpravy (`commandSetFire`). Budova mimo `atHand` se nevybírá. Návrat na ves výběr zruší. O cizí budově se jinak nic neukazuje (typ ani
   obyvatele hráč nezná).
 
 ## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)

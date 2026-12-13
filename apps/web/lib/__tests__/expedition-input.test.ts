@@ -411,6 +411,21 @@ describe('parseExpeditionInput', () => {
     }
   });
 
+  // Zapálit z panelu cizí budovy – vybraná je budova, muže vybere krok výpravy (people prázdné)
+  it('set-fire projde i bez lidí; jiný příkaz bez lidí ne', () => {
+    const fire = {
+      kind: 'set-fire',
+      villageId: 'v',
+      building: { kind: 'dwelling', dwellingId: 5 },
+    };
+    expect(parseExpeditionInput(input({ people: [], command: fire }))).toEqual({
+      villageId: ID,
+      people: [],
+      command: fire,
+    });
+    expect(parseExpeditionInput(input({ people: [] }))).toBeNull();
+  });
+
   it('Útok na dům s burn projde, s way či jiným burn než true ne', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     const target = { villageId: 'v7', dwellingId: 4, burn: true };

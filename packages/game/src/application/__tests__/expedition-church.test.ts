@@ -50,7 +50,7 @@ interface World {
   gate: Pos;
 }
 
-async function setup(): Promise<World> {
+async function setup(running = true): Promise<World> {
   const settlements = new InMemorySettlements();
   const villages = new InMemoryVillages();
   const houses = new InMemoryHouses();
@@ -78,6 +78,8 @@ async function setup(): Promise<World> {
     wars,
   };
   const w = { deps, journeys, wars, villages, homeId: home.id };
+  // bez běžící výpravy (ves bez lidí venku)
+  if (!running) return { ...w, ids: { a: a.id, b: b.id }, gate: { x: 0, z: 0 } };
   // výprava Lhoty: vesničané 20 a 22 stojí u branky (bod bez kroku workeru)
   const go = await musterExpedition(
     deps,
@@ -429,6 +431,21 @@ describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
     const [body] = intentBodies(w).slice(before) as Record<string, unknown>[];
     expect((body!.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId)).toEqual([
       12,
+    ]);
+  });
+
+  it('Vejít do domu bez běžící výpravy – ozbrojení ze vsi vyjdou do vlastního domu', async () => {
+    const w = await setup(false);
+    const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
+    const input = attackInput(w, [11, 12, 14], {
+      kind: 'enter',
+      target: { villageId: w.homeId, dwellingId },
+    });
+    expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    const state = (await w.journeys.checkpoint('jny-1'))!.state;
+    expect(state.members.map((m) => m.ref.personId)).toEqual([12]);
+    expect(intentBodies(w)).toEqual([
+      { kind: 'enter', people: [12], target: { kind: 'house', villageId: w.homeId, dwellingId } },
     ]);
   });
 });

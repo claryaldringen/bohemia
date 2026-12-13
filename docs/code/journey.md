@@ -3546,7 +3546,8 @@ Spec: [building-capture.md](../design/building-capture.md) – Lidé v budově, 
   šípy, požár v bitvě) ho zavolá pro vlastní hloučky a jiným výpravám s hloučky v obydlí (`houseGroupsIn`)
   pošle záměr `smoke-out { villageId, dwellingId }` (`JourneyCommand` má variantu `churchId` i
   `dwellingId`; `journey.ts` ho zařadí podle klíče).
-- **Use-case a pohled** – `verifyHouse` (`expedition.ts`): dům ve vsi výpravy, nebo v cizí vsi na mapě
+- **Use-case a pohled** – `verifyHouse` (`expedition.ts`): dům ve vsi výpravy (bez běžící výpravy ve vsi
+  výběru – `ownHouseVillages`; ozbrojení lidé ze vsi pak vyjdou nově, `chooseFor`), nebo v cizí vsi na mapě
   vůdce výběru s válkou rodu a bez lidí jiného rodu uvnitř (`buildingAtHandOn` – `wars.activeBetween`,
   `partiesOnCell`, `buildingsAtHand`); jinak `no-house`. `PartyView.groups[].house` – hlouček je
   v obydlí (scéna ho nekreslí). Správce lidi do domu neposílá (`alarm-forest.ts` jen les).

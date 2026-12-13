@@ -550,7 +550,10 @@ export function useExpeditionOrders({
       // lidé v kostele)
       chosen?: { villageId: string; refs?: readonly CaptiveRef[]; people?: readonly number[] },
     ): boolean => {
-      const people = chosen ? [...(chosen.people ?? [])] : idsRef.current;
+      // Zapálit z panelu cizí budovy jde bez výběru lidí (vybraná je budova) – muže vybere krok
+      // výpravy (`commandSetFire`); ves výpravy, za kterou scéna jde
+      const fire = c.kind === 'set-fire';
+      const people = fire ? [] : chosen ? [...(chosen.people ?? [])] : idsRef.current;
       const captured = chosen
         ? chosen.refs
           ? { villageId: chosen.villageId, refs: chosen.refs }
@@ -562,16 +565,18 @@ export function useExpeditionOrders({
       const refs = captured && CAPTIVE_COMMANDS.has(c.kind) ? [...captured.refs] : null;
       // kusy dobytka (Úloha 15): s lidmi v jejich rozkazu, samotné – vede je pasák (ves výpravy kusů)
       const herd = chosen ? null : herdRef.current;
-      const herdOnly = people.length === 0 && !refs && herd !== null;
+      const herdOnly = !fire && people.length === 0 && !refs && herd !== null;
       // samotní zajatci – ves výpravy, která je vězní; samotné kusy – ves jejich výpravy; s vlastními
       // lidmi ves lidí
-      const village = chosen
-        ? chosen.villageId
-        : herdOnly
-          ? herd.villageId
-          : people.length === 0
-            ? (captured?.villageId ?? null)
-            : homeRef.current;
+      const village = fire
+        ? homeRef.current
+        : chosen
+          ? chosen.villageId
+          : herdOnly
+            ? herd.villageId
+            : people.length === 0
+              ? (captured?.villageId ?? null)
+              : homeRef.current;
       const animals = herdOfCommand(
         c,
         herd?.pick ?? null,
@@ -583,7 +588,11 @@ export function useExpeditionOrders({
         showError('Bez pasáka.', screen);
         return false;
       }
-      if ((people.length === 0 && !refs && !herdOnly) || village === null || sending.current) {
+      if (
+        (people.length === 0 && !refs && !herdOnly && !fire) ||
+        village === null ||
+        sending.current
+      ) {
         return false;
       }
       sending.current = true;
@@ -709,8 +718,9 @@ export function useExpeditionOrders({
   const active = ids.length > 0 || captives !== null || herd !== null;
   // jen zajatci – poslouchají rozkaz, na zvíře ani na nepřítele nejdou (groups.md, řádek 39)
   const onlyCaptivesRef = useRef(false);
-  // dům pro Vejít (groups.md, řádky 41–45): ves scény, patří-li výpravě vybraných zajatců; na cizí
-  // mapě nic (cizí dům); bez zajatců ve výběru null – pravé tlačítko na dům je Jdi sem
+  // dům pro Vejít (groups.md, řádky 41–45): ves scény, patří-li výpravě vybraných zajatců, s vlastními
+  // lidmi bez zajatců vždy (building-capture.md – Rozhodnutí plánu 8: kdo vejde – lidé ze vsi jen
+  // ozbrojení –, rozhodne server); na cizí mapě nic (cizí dům); jen kusy dobytka null – Jdi sem
   const houseRef = useRef<{
     villageId: string;
     dwellings: readonly { id: number; built: boolean }[];
@@ -731,8 +741,11 @@ export function useExpeditionOrders({
     onlyCaptivesRef.current = ids.length === 0 && (captives !== null || herd !== null);
     withCaptivesRef.current = captives !== null;
     const view = captives ? views.find((v) => v.villageId === captives.villageId) : undefined;
+    const ownHouse = captives
+      ? view !== undefined && viewOfVillage(view, villageId ?? '')
+      : ids.length > 0;
     houseRef.current =
-      !watching && villageId !== null && view && viewOfVillage(view, villageId)
+      !watching && villageId !== null && ownHouse
         ? { villageId, dwellings: dwellings ?? [] }
         : null;
   }, [ids, captives, herd, views, watching, villageId, dwellings]);
@@ -825,9 +838,10 @@ export function useExpeditionOrders({
       const church = churchClick(hit, aim, null, atHand);
       return church?.kind === 'enter' ? { command: church.command, cursor: CHURCH_CURSOR } : null;
     };
-    // dům pod kurzorem pro Vejít – jen s vybranými zajatci (`houseClick`)
+    // dům pod kurzorem pro Vejít – s vybranými zajatci, nebo s vlastními lidmi na domě vsi scény
+    // (`houseClick`)
     const houseAt = (screen: { x: number; y: number }): ReturnType<typeof houseClick> =>
-      withCaptivesRef.current
+      withCaptivesRef.current || houseRef.current !== null
         ? houseClick(orderScene.villageTargetAt(screen.x, screen.y), houseRef.current)
         : null;
     // kostel vsi scény pod kurzorem pro Vejít – jen s vlastními lidmi ve výběru (`churchClick`);
@@ -868,11 +882,14 @@ export function useExpeditionOrders({
           if (!sending.current) send({ kind: 'attack', target: enemy, force: false }, screen);
           return;
         }
-        // se zajatci pravé tlačítko na dům = Vejít (groups.md, řádky 41–45); cizí či nestojící –
-        // důvod u kurzoru
+        // pravé tlačítko na dům = Vejít (groups.md, řádky 41–45; building-capture.md – Rozhodnutí
+        // plánu 8); cizí či nestojící – důvod u kurzoru
         const house = houseAt(screen);
         if (house?.kind === 'refuse') showError(house.text, screen);
-        if (house?.kind === 'enter' && !sending.current) send(house.command, screen);
+        if (house?.kind === 'enter') {
+          if (refusalRef.current !== null) showError(refusalRef.current, screen);
+          else if (!sending.current) send(house.command, screen);
+        }
         if (house) return;
         // vybraní lidé a pravé tlačítko na vlastní kostel = Vejít (groups.md, řádek 55 – garrison
         // v 0 A.D.); vyhořelý – důvod u kurzoru
@@ -943,7 +960,7 @@ export function useExpeditionOrders({
           const burning = target !== null && 'burn' in target && target.burn === true;
           return burning ? BURN_CURSOR : ATTACK_CURSOR;
         }
-        // se zajatci nad domem: kurzor vejití, nad cizím či nestojícím zákaz (důvod až po kliknutí)
+        // nad domem pro Vejít: kurzor vejití, nad cizím či nestojícím zákaz (důvod až po kliknutí)
         const house = screen === null ? null : houseAt(screen);
         if (house) {
           setNote((prev) => (prev?.tone === 'info' ? null : prev));

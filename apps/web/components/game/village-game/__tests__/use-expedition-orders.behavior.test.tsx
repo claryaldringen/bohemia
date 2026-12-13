@@ -468,7 +468,7 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
     });
   });
 
-  it('staveniště – důvod u kurzoru a nic se nepošle; bez zajatců je dům rozkaz Jdi sem', async () => {
+  it('staveniště – důvod u kurzoru a nic se nepošle', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     villageUnderCursor = { kind: 'dwelling', id: 7 };
     const { mode } = mount(captives, [person(5, 30)], { views: [withCaptive()] });
@@ -477,13 +477,29 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
     await flush();
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest!.note?.text).toBe('Dům nestojí.');
+  });
+
+  // vlastní lidé bez zajatců (building-capture.md – Rozhodnutí plánu 8): Vejít do domu vsi scény;
+  // kdo vejde (lidé ze vsi jen ozbrojení), rozhodne server
+  it('vybraní lidé bez zajatců – pravé tlačítko na vlastní stojící dům je Vejít', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
     villageUnderCursor = { kind: 'dwelling', id: 4 };
-    const people = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    await act(async () => people.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
+    const { mode } = mount({ kind: 'people', ids: [5, 6] }, [person(5, 30), person(6, 40)]);
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe(ENTER_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
-    expect(commandExpedition).toHaveBeenCalledWith(
-      expect.objectContaining({ people: [5], command: expect.objectContaining({ kind: 'go' }) }),
-    );
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [5, 6],
+      animals: [],
+      command: enter,
+    });
+    villageUnderCursor = { kind: 'dwelling', id: 7 };
+    commandExpedition.mockClear();
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
+    await flush();
+    expect(commandExpedition).not.toHaveBeenCalled();
+    expect(latest!.note?.text).toBe('Dům nestojí.');
   });
 
   it('Vyjít z panelu domu pošle exit se zajatci domu; zajatci v domě už nejsou ve výběru', async () => {
@@ -1121,6 +1137,24 @@ describe('useExpeditionOrders – výběr cizí budovy (plán Dobývání budov 
       villageId: 'vw',
       building: { kind: 'dwelling', dwellingId: 4 },
       inside: 0,
+    });
+  });
+
+  it('Zapálit z panelu cizí budovy pošle set-fire bez vybraných lidí – muže vybere výprava', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    const house: VillageTarget = { kind: 'dwelling', id: 4 };
+    const { abroad, props } = mountPick(true, { kind: 'people', ids: [5] });
+    act(() => abroad.select(house));
+    act(() => root.render(<Probe {...props} selection={house} />));
+    const building = { kind: 'dwelling', dwellingId: 4 } as const;
+    await act(async () =>
+      latest!.command({ kind: 'set-fire', villageId: 'vw', building }, { x: 1, y: 1 }),
+    );
+    await flush();
+    expect(commandExpedition).toHaveBeenCalledWith({
+      villageId: 'v1',
+      people: [],
+      command: { kind: 'set-fire', villageId: 'vw', building },
     });
   });
 

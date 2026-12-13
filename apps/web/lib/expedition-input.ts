@@ -426,13 +426,15 @@ export function parseExpeditionInput(raw: unknown): {
   const animals = withAnimals ? parseAnimals(raw.animals) : null;
   const villageAnimals = withHerd ? parseVillageAnimals(raw.villageAnimals) : null;
   if ((withAnimals && animals === null) || (withHerd && villageAnimals === null)) return null;
-  // bez lidí jen zajatci, nebo kusy výpravy (pasáka najde server); kusy vsi jdou jen s lidmi
+  const command = parseCommand(raw.command);
+  // bez lidí jen zajatci, nebo kusy výpravy (pasáka najde server); kusy vsi jdou jen s lidmi;
+  // Zapálit z panelu cizí budovy (vybraná je budova – muže vybere krok výpravy)
   const noPeople =
-    (withCaptives || (animals !== null && animals.length > 0)) && villageAnimals === null;
+    ((withCaptives || (animals !== null && animals.length > 0)) && villageAnimals === null) ||
+    command?.kind === 'set-fire';
   const people =
     noPeople && Array.isArray(raw.people) && raw.people.length === 0 ? [] : parsePeople(raw.people);
   const carts = withCarts ? parseCarts(raw.carts) : [];
-  const command = parseCommand(raw.command);
   if (villageId === null || people === null || carts === null || command === null) return null;
   if (withCaptives && captives === null) return null;
   return {

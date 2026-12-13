@@ -492,7 +492,6 @@ export function VillageGame({
             isolated={house.view?.isolated === true}
           />
           <SelectionPanel
-            foreignBuilding={orders.foreignBuilding}
             details={selectionDetails(
               view,
               sceneVillage,

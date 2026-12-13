@@ -29,8 +29,8 @@ import {
 // Test 1 – skupina vojvody A po vyhraném nájezdu na ves B: Útok na kovárnu skončí u dílny (nic se
 // nenaloží ani nezapálí), Obchod u skupiny ve vsi ve válce ukáže Odvoz (Dáš prázdná, Dostaneš hřivny)
 // a skupina odveze (`group-took`), ves B to druhý den zná z kroniky („Nepřítel odvezl zásoby z dílny.“);
-// klik na jiný dům vsi má ukázat panel cizí budovy a Zapálit poslat nejbližšího muže, který dům zapálí
-// (`building-fire`; zatím vypnuto – `E2E_FOREIGN_PANEL=1`, otevřený nález). Test 2 (zatím `fixme`) – ozbrojení muži B vejdou do vlastního domu (pravé tlačítko), Útok A
+// klik na jiný dům vsi ukáže panel cizí budovy a Zapálit pošle nejbližšího muže, který dům zapálí
+// (`building-fire`). Test 2 – ozbrojení muži B vejdou do vlastního domu (pravé tlačítko), Útok A
 // na dům bojuje u dveří (`fight.door.dwellingId`). Rody jsou ve válce (zápisem) jako v house-plunder.spec.ts.
 // Útok s Ctrl a Útok na kostel hlídají building-burn.spec.ts a church-attack.spec.ts. Snímky: `E2E_SHOTS_DIR`.
 
@@ -407,59 +407,27 @@ test('Útok na kovárnu se probije ke dveřím a nic nebere; Obchod odveze, Zap�
     )
     .toBe(true);
 
-  // OTEVŘENÉ (Úloha 12): klik na jiný dům vsi ve scéně cizí mapy panel cizí budovy zatím nevybral
-  // (atHand obsahuje dům, `selection-panel` se neobjeví) – zapíná se `E2E_FOREIGN_PANEL=1`, dokud se
-  // příčina (výběr cizí budovy ve scéně / `useExpeditionOrders.foreignBuilding`) nevyřeší.
-  if (process.env['E2E_FOREIGN_PANEL'] === '1') {
-    // klik na jiný dům vsi: panel cizí budovy s Zapálit; nejbližší schopný muž dojde a zapálí
-    const panel = a.getByTestId('selection-panel');
-    const handOf = (): Promise<string> =>
-      a.evaluate(async () => {
-        const response = await fetch('/api/journey', { cache: 'no-store' });
-        const body = (await response.json()) as { views?: { atHand?: unknown }[] };
-        return JSON.stringify(body.views?.map((v) => v.atHand));
-      });
-    let nudge = 0;
-    const probes: string[] = [];
-    await expect(async () => {
-      await expect
-        .poll(
-          async () => {
-            nudge = (nudge + 1) % 3;
-            const at = await screenOf(a, otherB.position.x, otherB.position.z);
-            await a.mouse.click(at.x, at.y + (nudge - 1) * 8);
-            probes.push(
-              JSON.stringify(
-                await a.evaluate(
-                  ([x, y]) => ({
-                    at: [x, y],
-                    target: window.__bohemiaE2E!.targetAt?.(x!, y!) ?? null,
-                    village: window.__bohemiaE2E!.foreignVillage?.().dwellings.map((d) => d.id),
-                  }),
-                  [at.x, at.y + (nudge - 1) * 8],
-                ),
-              ),
-            );
-            return panel.getAttribute('data-kind', { timeout: 500 }).catch(() => null);
-          },
-          { timeout: 60_000, intervals: [1000] },
-        )
-        .toBe('foreign-building');
+  // klik na jiný dům vsi: panel cizí budovy s Zapálit; nejbližší schopný muž dojde a zapálí
+  const panel = a.getByTestId('selection-panel');
+  await expect
+    .poll(
+      async () => {
+        const at = await screenOf(a, otherB.position.x, otherB.position.z);
+        await a.mouse.click(at.x, at.y);
+        return panel.getAttribute('data-kind', { timeout: 500 }).catch(() => null);
+      },
+      { timeout: 60_000, intervals: [1000] },
+    )
+    .toBe('foreign-building');
+  if (SHOTS) await a.screenshot({ path: `${SHOTS}/panel-cizi-budovy.png`, scale: 'css' });
+  await panel.getByTestId('foreign-burn').click();
+  await expect
+    .poll(async () => (await inboxDays(villageB, 'building-fire')).length, {
+      timeout: 300_000,
+      intervals: [1000],
+      message: output,
     })
-      .toPass({ timeout: 70_000 })
-      .catch(async (error: unknown) => {
-        throw new Error(`${String(error)}\n${await handOf()}\n${probes.slice(0, 3).join('\n')}`);
-      });
-    if (SHOTS) await a.screenshot({ path: `${SHOTS}/panel-cizi-budovy.png`, scale: 'css' });
-    await panel.getByTestId('foreign-burn').click();
-    await expect
-      .poll(async () => (await inboxDays(villageB, 'building-fire')).length, {
-        timeout: 300_000,
-        intervals: [1000],
-        message: output,
-      })
-      .toBe(1);
-  }
+    .toBe(1);
   await Promise.all(w.ctxs.map((ctx) => ctx.close()));
 });
 
@@ -483,10 +451,7 @@ async function insideHouse(
     .sort((x, y) => x - y);
 }
 
-// OTEVŘENÉ (Úloha 12): ozbrojení muži B se po pravém tlačítku na vlastní dům do domu nedostanou
-// (`insideHouse` zůstane prázdné 300 s) – zjistit, zda chybí příkaz Vejít ve výběru vojvody a mužů,
-// nebo test klikne vedle; boj u dveří hlídají unit testy (journey-house-door).
-test.fixme('Ozbrojení muži B vejdou do vlastního domu; Útok A s nimi bojuje u dveří', async ({
+test('Ozbrojení muži B vejdou do vlastního domu; Útok A s nimi bojuje u dveří', async ({
   browser,
 }) => {
   const w = await warScene(browser, 'dve', false);
