@@ -605,26 +605,33 @@ Platí pro nový hřbitov i rozšíření, tedy pro hráče i správce (`cemeter
 po křtu rovnou končí). Nabídka staveb: `buildOptions` dá po křtu hřbitovu `look` s ikonou
 `hrbitov-kriz` a bez kostela i bez staveniště `blocked`.
 
-## Obsazená budova – zásoby
+## Vybavení budovy
 
-Dobývání budov ([building-capture.md](../design/building-capture.md) – Co se vyplení, Obsazená
-budova). Úloha 1 plánu zakládá jen typy a čtení zásob, obsazení samo přijde v dalších úlohách.
+Dobývání budov ([building-capture.md](../design/building-capture.md) – Vybavení budovy). Budova
+nemá žádný stav „obsazená“ – výprava z ní zásoby odveze nebo je sní a ves se o tom dozví schránkou.
 
-- **Typy** (`village/types/types-capture.ts`): `CaptureRef` (obydlí nebo kostel), `BuildingGoods`
-  (`goods` – zboží trhu, `raw` – `CraftRaw`: hlína, ruda, houba, hroty, klády) a `BuildingCapture`
-  (`houseId`, `journeyId`, `day`, `held`). Volitelné `Dwelling.captured` a `Church.captured` – chybí
-  = budovu nikdo nedrží, převod stavu žádný.
+- **Typy** (`village/types/types-capture.ts`): `CaptureRef` (budova, do které se dá vejít – obydlí
+  nebo kostel), `BuildingGoods` (`goods` – zboží trhu, `raw` – `CraftRaw`: hlína, ruda, houba,
+  hroty, klády). Žádné nové pole `Dwelling` ani `Church`.
 - **Tabulky** `CAPTURE` (`rules/rules-capture.ts`, jen přiřazení, žádné nové číslo): `craftGoods`
-  (zboží dílny podle řemesla), `craftRaw` (suroviny dílny, které nejsou zboží – výchozí volba plánu,
-  Otázka 1: zůstávají v budově; změna je jen tady), `manorGoods` (mince, meče, košile, přilby)
-  a `npcOrder` (dílny, dvorec, obydlí – pro NPC velitele).
-- **`buildingStock(state, day, ref, { keptGrainKg? })`** (`core/building-stores.ts`): obydlí jídlo
-  domu (`houseStock`, i s osivem), dílna navíc výrobky řemesla – sdílená zásoba vsi (hrnce, hřivny,
-  uhlí kováře, nástroje, zlato, luky a šípy) stejným dílem mezi stojící dílny, které s ní zacházejí
-  a nejsou `outOfUse` (zlato dělí rýžovník, šperkař a mincíř dohromady), uhlíř uhlí svých milířů,
-  vlastní suroviny dílny (ruda, hlína, klády) celé, houbu a hroty vsi dílem; dvorec jídlo, mince,
-  zbroj a zboží řemesel, jejichž stojící dílnu ves nemá. Kostel `churchStock`. Obsazená budova
-  vrací kopii `captured.held`, budova, která nestojí, nic. `keptGrainKg` (zrno odnesené při útěku)
-  se odečte z obilí obydlí.
-- **`isCaptured`, `outOfUse`** (`buildings/disused.ts`): `outOfUse` = opuštěná (`isDisused`) nebo
-  obsazená.
+  (zboží dílny podle řemesla), `craftRaw` (suroviny dílny, které nejsou zboží – odvážejí se obchodem,
+  Martin 13. 12. 2026), `manorGoods` (mince, meče, košile, přilby) a `npcOrder` (kostel, dvorec,
+  dílny, obydlí – pro NPC velitele a pořadí `enterableBuildings`).
+- **`buildingStock(state, day, ref, { keptGrainKg?, withoutSeed? })`** (`core/building-stores.ts`):
+  obydlí jídlo domu (`houseStock`; `withoutSeed` bez osiva jako plenění), dílna navíc výrobky
+  řemesla – sdílená zásoba vsi (hrnce, hřivny, uhlí kováře, nástroje, zlato, luky a šípy) stejným
+  dílem mezi stojící dílny, které s ní zacházejí a nejsou opuštěné (`isDisused`; zlato dělí
+  rýžovník, šperkař a mincíř dohromady), uhlíř uhlí svých milířů, vlastní suroviny dílny (ruda,
+  hlína, klády) celé, houbu a hroty vsi dílem; dvorec jídlo, mince, zbroj a zboží řemesel, jejichž
+  stojící dílnu ves nemá. Kostel `churchStock`; budova, která nestojí, nic. `keptGrainKg` (zrno
+  odnesené při útěku, `JourneyState.keptGrain`) se odečte z obilí obydlí.
+- **`buildingKind`, `enterableBuildings`** (`core/building-stores.ts`): druh budovy (`church`,
+  `manor`, `workshop`, `dwelling`) a stojící budovy, do kterých se dá vejít (kostel jen se střechou),
+  v pořadí `CAPTURE.npcOrder`, v každém druhu podle id.
+- **Suroviny** (`crafts/craft-raw.ts`): `takeCraftRaw` ubere hlínu, rudu a klády z dílny budovy
+  a houbu a hroty ze zásob řemesel; `addCraftRaw` je přičte doma (houba a hroty do `crafts`, ostatní
+  do první stojící dílny řemesla podle id). Ves bez dílny toho řemesla je uloží do
+  `VillageState.rawStore` (návrh Clauda – ztrátu bez důvodu nenabízet) a nově postavená dílna si je
+  vezme (`claimStoredRaw` v `simulate-build.ts`).
+- **`isDisused`** (`buildings/disused.ts`) je jediné měřítko nepoužívané budovy (stav „obsazená“
+  neexistuje).

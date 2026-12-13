@@ -3,7 +3,6 @@
 
 import type { Craft, Workshop } from './types-crafts';
 import type { PlotSquare, TileCell } from './types-land';
-import type { BuildingCapture } from './types-capture';
 import type { MasonCraft, MasonryXp } from './types-masonry';
 
 // Stav vsi – JSON-serializovatelný (objekty, pole, čísla, řetězce, null).
@@ -401,11 +400,6 @@ export interface Dwelling {
    * stavba se používá. Vrátit stavbu = záznam smazat.
    */
   disusedDay?: number;
-  /**
-   * Obsazení cizím rodem (building-capture.md – Obsazená budova): budovu drží výprava útočníka
-   * a ves ji nepoužívá; `held` je, co v ní zůstalo. Chybí = budovu nikdo nedrží.
-   */
-  captured?: BuildingCapture;
   /**
    * Letošní sklizeň zahrádky pozemku (fields.md – Zahrádka u obydlí): kg čistých luštěnin,
    * zapsané 31. 7. Chybí = obydlí letos nesklízelo (zemnice, prázdné obydlí, vsi uložené dřív).

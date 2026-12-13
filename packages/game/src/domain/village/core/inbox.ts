@@ -53,6 +53,7 @@ import {
   type CaptiveSold,
   type CaptivesTaken,
 } from '../../war/captives';
+import { applyBuildingTaken, mergeBuildingTaken, type BuildingTaken } from './building-taken';
 import { applyHousePlunder, mergeHousePlunders, type HousePlunder } from '../../war/plunder-apply';
 import { personHasBow } from '../../war/fight-strength';
 import { WAR } from '../../war/rules-war';
@@ -263,6 +264,12 @@ export type VillageEventBody =
    * a dům jeden zápis).
    */
   | ({ kind: 'house-plunder' } & HousePlunder)
+  /**
+   * Skupina výpravy `journeyId` odvezla nebo snědla zásoby z budovy (plán Dobývání budov – Úloha 1;
+   * `applyBuildingTaken`): ves o ně přijde hned, kronika „Nepřítel odvezl zásoby z …“ (za den
+   * a budovu jeden zápis).
+   */
+  | ({ kind: 'building-taken' } & BuildingTaken)
   /**
    * Skupina výpravy `journeyId` odnesla z kostela `churchId` svíčky a víno (groups.md – řádky
    * 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 2; `applyChurchPlunder`): ves o ně
@@ -609,7 +616,7 @@ export function applyInboxDay(
   const today = events.filter((e) => e.day === day).sort((a, b) => a.seq - b.seq);
   for (const event of today) chronicle.push(...applyEvent(state, day, event.body));
   // vyplenění téhož domu po taktech – v kronice jeden zápis za den a dům
-  return mergeStructureDestroyed(mergeHousePlunders(chronicle));
+  return mergeStructureDestroyed(mergeBuildingTaken(mergeHousePlunders(chronicle)));
 }
 
 /** Nepřítomnosti, které končí událostí `away-ends` a k zavřené vsi čekají za vsí už v ní. */
@@ -769,6 +776,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return igniteDwelling(state, day, body.dwellingId, body.left);
     case 'house-plunder':
       return applyHousePlunder(state, day, body);
+    case 'building-taken':
+      return applyBuildingTaken(state, day, body);
     case 'church-plunder':
       return applyChurchPlunder(state, day, body);
     case 'church-fire':

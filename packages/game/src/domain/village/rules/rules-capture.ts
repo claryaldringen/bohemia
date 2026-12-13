@@ -8,14 +8,14 @@ export const CAPTURE: {
   /** Zboží, které drží dílna řemesla (výrobky; sdílená zásoba vsi se dělí mezi dílny řemesla). */
   craftGoods: Readonly<Record<Craft, readonly TradeGood[]>>;
   /**
-   * Suroviny dílny, které nejsou zboží (plán – Otázka 1, výchozí volba návrhu Clauda 13. 12. 2026:
-   * zůstávají v budově); řemeslo bez záznamu žádné nemá.
+   * Suroviny dílny, které nejsou zboží; řemeslo bez záznamu žádné nemá. Suroviny se odvážejí
+   * obchodem (Martin 13. 12. 2026: „to se přece teď řeší tím obchodem“).
    */
   craftRaw: Readonly<Partial<Record<Craft, readonly (keyof CraftRaw)[]>>>;
   /** Zboží dvorce navíc k jídlu (building-capture.md – Co se vyplení: mince a zbroj vsi). */
   manorGoods: readonly TradeGood[];
-  /** Pořadí, v jakém NPC velitel vybírá budovy k obsazení (building-capture.md – NPC velitel). */
-  npcOrder: readonly ('workshop' | 'manor' | 'dwelling')[];
+  /** Pořadí, v jakém NPC velitel vybírá budovy k odvozu zásob (building-capture.md – NPC velitel). */
+  npcOrder: readonly ('church' | 'workshop' | 'manor' | 'dwelling')[];
 } = {
   craftGoods: {
     potter: ['pottery'],
@@ -34,5 +34,5 @@ export const CAPTURE: {
     carpenter: ['timber'],
   },
   manorGoods: ['coins', 'swords', 'mailShirts', 'helmets'],
-  npcOrder: ['workshop', 'manor', 'dwelling'],
+  npcOrder: ['church', 'manor', 'workshop', 'dwelling'],
 };

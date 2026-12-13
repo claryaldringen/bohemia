@@ -2,6 +2,7 @@
 import type { Landscape, ObstacleLayer } from '../../landscape';
 import { constructionLaborFactor, constructionWoodShare } from '../crafts/carpentry';
 import { villageCemeteries } from '../buildings/cemetery';
+import { claimStoredRaw } from '../crafts/craft-raw';
 import { newWorkshop } from '../crafts/crafts';
 import {
   decayEmptyDwelling,
@@ -678,6 +679,7 @@ export function finishConstructions(
         : {}),
     };
     state.dwellings.push(dwelling);
+    if (dwelling.workshop) claimStoredRaw(state, dwelling.workshop);
     finishSiteRoad(state.roads, c.id, `dwelling:${dwelling.id}`);
     if (isStewardBuilt(state, c.id)) markStewardBuilt(state, dwelling.id);
     state.chronicle.push(finishedEvent(day, c, dwelling.id));

@@ -9,6 +9,7 @@ import type {
 } from './types-chronicle';
 import type { Boat, BoatDemandState, Pier } from './types-boats';
 import type { Bridge } from './types-bridges';
+import type { CraftRaw } from './types-capture';
 import type { Discovery } from '../../world/rules-discoveries';
 import type { Tiding, TidingFact } from '../../world/tidings';
 import type { StewardState } from './types-steward';
@@ -606,6 +607,12 @@ export interface VillageState {
   fieldFood?: FieldFoodYear;
   /** Zásoby výrobků řemeslníků (crafts.md) – u vsí uložených před řemesly chybí (= 0). */
   crafts?: CraftStocks;
+  /**
+   * Suroviny dílny odvezené domů (hlína, ruda, klády), když ves dílnu toho řemesla nemá (plán
+   * Dobývání budov – Předletové rozhodnutí F1; návrh Clauda – ztrátu bez důvodu nenabízet): počkají
+   * na dílnu, nově postavená dílna řemesla si je vezme. Chybí = nic.
+   */
+  rawStore?: Partial<CraftRaw>;
   /**
    * Nástroje ve vybavení domácností (kg – production-chains.md, Nástroje jako vybavení
    * domácností): nejsou zásoba vsi, opotřebují se v užívání a kovář je doplňuje z hřiven; nákup

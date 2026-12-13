@@ -4,6 +4,8 @@
 import type { BridgeKind, BridgeLoss } from './types-bridges';
 import type { ConstructionKind, LandTaker } from './types-construction';
 import type { Craft } from './types-crafts';
+import type { CaptureRef, CraftRaw } from './types-capture';
+import type { BuildingKind } from '../core/building-stores';
 import type { ChurchWork, MasonCraft } from './types-masonry';
 import type { AbandonedStructure, Crop, TileCell, UsableStructure } from './types-land';
 import type { HerdSpecies, PenSpecies } from './types-livestock';
@@ -118,6 +120,11 @@ export interface RaidLoot {
    * nejí se, doma přibude do zásoby vosku. Chybí – žádný.
    */
   waxKg?: number;
+  /**
+   * Suroviny dílny odvezené z budovy (hlína, ruda, klády, houba, hroty – plán Dobývání budov,
+   * Rozhodnutí plánu 5): doma do dílen a zásob řemesel (`addCraftRaw`). Chybí – žádné.
+   */
+  raw?: CraftRaw;
   livestock: Record<HerdSpecies, number>;
   /**
    * Šípy a luky z bojiště (archery.md – Pravidla 5.4 a 6.20): zbytek po doplnění toulců a luky
@@ -1119,6 +1126,19 @@ export type ChronicleEvent = { day: number } & (
    * sečte – `mergeHousePlunders`).
    */
   | { kind: 'house-plundered'; dwellingId: number; food: HouseStock }
+  /**
+   * Nepřítel odvezl (nebo snědl – `eaten`) zásoby z budovy `building` (plán Dobývání budov –
+   * Úloha 1; `applyBuildingTaken`): co ves opravdu ztratila; za den a budovu jeden zápis
+   * (`mergeBuildingTaken`).
+   */
+  | {
+      kind: 'building-taken';
+      building: CaptureRef;
+      what: BuildingKind;
+      goods: TradeGoods;
+      raw?: CraftRaw;
+      eaten?: true;
+    }
   /**
    * Nepřítel vyplenil kostel `churchId` (groups.md – řádky 55–56; plán 2026-12-10-church-attack –
    * Rozhodnutí plánu 2; `applyChurchPlunder`): kolik svíček (kg vosku) a vína (l) ves ztratila.

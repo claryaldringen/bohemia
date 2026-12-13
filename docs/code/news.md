@@ -468,3 +468,10 @@ odkud odchází, ke dni odchodu – jako ostatní nositelé.
   mapa, mimo cestu, po odchodu a starší než rok nic, předání přes `settleSuccessionOf`),
   `application/__tests__/ennoble.test.ts`, `application/__tests__/peace.test.ts` (postoupení; obojí
   i se stopami na cestě).
+
+## Kronika – odvoz zásob z budov
+
+Zápis `building-taken` (`building`, `what` = `church` / `manor` / `workshop` / `dwelling`, `goods`,
+`raw?`, `eaten?`; schránka – village-core.md) vykreslí `chronicleText` (`apps/web/lib/village-view-chronicle.ts`):
+„Nepřítel odvezl zásoby z dílny / dvorce / domu / kostela.“, při `eaten` „Nepřítel snědl jídlo z …“.
+Za den, budovu a druh jeden řádek (`mergeBuildingTaken`).

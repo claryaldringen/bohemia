@@ -2,7 +2,6 @@
 // Rozcestník je `types.ts`; tento soubor jen drží část typů.
 // Návrhy: docs/design/stone-masonry.md, docs/design/churches.md.
 
-import type { BuildingCapture } from './types-capture';
 import type { Position } from './types-people';
 
 /** Okruh stavební huti (stone-masonry.md – Stavební huť); určí typy kostelů (churches.md). */
@@ -149,8 +148,6 @@ export interface Church {
   readonly decoratedDay?: number;
   /** Kněz kostela (id osoby); chybí = kněz ještě nepřišel nebo zemřel a nový je na cestě. */
   readonly priestId?: number;
-  /** Obsazení cizím rodem (building-capture.md); chybí = kostel nikdo nedrží. */
-  readonly captured?: BuildingCapture;
   /** Den, kdy do kostela dorazí nový kněz (po dostavění nebo po smrti kněze); chybí = kněz je, nebo se den ještě nezapsal. */
   readonly priestArrivalDay?: number;
   /** Hroby na hřbitůvku (nejstarší první); hrob starší než `CHURCH.graveReuseYears` se uvolní. */

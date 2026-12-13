@@ -464,6 +464,14 @@ seq, body }`, `NewVillageEvent` (bez `id` a `seq`, s jedinečným `ref` – idem
   s dnem použití) a `{ kind: 'lord-arrives'; party; fromVillageId }` (příjezd dosazeného vojvody –
   `settleAppointee`, village-people.md – Dosazení vojvody do vsi bez muže rodu); nový druh = nová
   větev v `applyEvent` (kompilátor ohlídá úplnost).
+  - **Vzaté vybavení budovy** (plán Dobývání budov, Úloha 1; village-buildings.md – Vybavení budovy):
+    tělo `{ kind: 'building-taken' } & BuildingTaken` (`core/building-taken.ts`) – výprava napsala,
+    co z budovy odvezla nebo snědla (`goods`, `raw`, `eaten`). `applyBuildingTaken` ubere jen ze
+    zdrojů, ze kterých `buildingStock` budovu počítá, nejvýš co tam je (jídlo a víno přes
+    `applyHousePlunder`, vosk a víno kostela přes `applyChurchPlunder`, uhlí uhlíře z milířů,
+    ostatní zboží `addGood`, suroviny `takeCraftRaw`), zrno jen mimo zapečetěné jámy; vrací zápis
+    kroniky `building-taken` (nic nebo budova nestojí – žádný). `mergeBuildingTaken` sloučí zápisy
+    téhož dne, budovy a druhu (odvezeno / snědeno) do jednoho řádku.
   - **Trh** (markets.md – Rozhodnutí plánu 2, bod 6; village-trade.md – Trh ve vsi): těla
     `MarketMailBody` – `{ kind: 'market-arrive'; arrival }` (výprava přijela na trh vsi –
     `joinMarket`) a `{ kind: 'market-result'; result }` (výsledek trhu pro domovskou ves výpravy –

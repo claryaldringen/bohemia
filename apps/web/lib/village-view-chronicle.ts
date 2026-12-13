@@ -2084,6 +2084,16 @@ export function chronicleText(
     // útok na dům – vyplenění (groups.md – řádky 59 a 64)
     case 'house-plundered':
       return 'Nepřítel vyplenil dům.';
+    // odvoz a snědení zásob z budovy (plán Dobývání budov)
+    case 'building-taken': {
+      const from = {
+        church: 'kostela',
+        manor: 'dvorce',
+        workshop: 'dílny',
+        dwelling: 'domu',
+      }[event.what];
+      return event.eaten ? `Nepřítel snědl jídlo z ${from}.` : `Nepřítel odvezl zásoby z ${from}.`;
+    }
     // útok na kostel – vyplenění a zapálení střechy (groups.md – řádky 34 a 55–56)
     case 'church-plundered':
       return 'Nepřítel vyplenil kostel.';
