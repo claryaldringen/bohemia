@@ -1091,7 +1091,9 @@ function chooseFor(
       const person = home.people.find((x) => x.id === r.ref.personId);
       return person !== undefined && fightStrength(home, person, day, null).armed === true;
     });
-    return { members: split.members, recruits: armed };
+    // s lidmi výpravy ve výběru zůstanou lidé ze vsi doma (jeden záměr bez zámku vsi); sami ve výběru
+    // (bez člověka výpravy) jdou jako nováčci
+    return { members: split.members, recruits: split.members.length > 0 ? [] : armed };
   }
   if (command.kind === 'enter' || command.kind === 'exit') {
     return { members: split.members, recruits: [] };

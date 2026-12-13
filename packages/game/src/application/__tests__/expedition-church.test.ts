@@ -421,7 +421,7 @@ describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
     const w = await setup();
     const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
     const before = w.journeys.intents.length;
-    const input = attackInput(w, [11, 12, 14, 20, 22], {
+    const input = attackInput(w, [11, 12, 14], {
       kind: 'enter',
       target: { villageId: w.homeId, dwellingId },
     });
