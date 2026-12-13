@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { Person } from '../../village/types';
 import { memberFightStrength, memberArmed } from '../fight-strength';
+import { marchGrid } from '../march-grid';
+import { partyDefenders } from '../patrol-fight';
+import { isArcher } from '../journey-arrows';
 import { newJourney } from '../journey';
 import { applyCommand } from '../journey-parties';
 import type { TickContext, TickOut } from '../tick-context';
@@ -9,7 +12,7 @@ import { archersOfMembers, attackerBow, quiversHome } from '../journey-quiver';
 import type { JourneyRecruit, JourneyState } from '../journey-types';
 import { WAR } from '../rules-war';
 import { msOfTick } from '../ticks';
-import { LAUNCH, SUMMER, world as clock } from './war-fixtures';
+import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
 
 // Odzbrojit (village-conquest.md – Odzbrojit a nastěhovat se; N3): vybraní muži odloží zbraně
 // a bojují jako neozbrojení. Luk a toulec si člen nechá u sebe, do zásob vsi přejdou až při
@@ -119,5 +122,45 @@ describe('příkaz disarm', () => {
   it('návrat domů vrátí toulec i odzbrojenému (luk v zásobách vsi je až po nastěhování)', () => {
     const s = disarmRun(journeyOf([recruit(7, { hasBow: true, quiver: 5 })]), [7]);
     expect(quiversHome(s.members)).toEqual({ '7': 5 });
+  });
+});
+
+describe('odzbrojený – další místa, kde se střílí', () => {
+  it('nestřílí zápalné šípy (isArcher)', () => {
+    const s = disarmRun(
+      journeyOf([recruit(7, { hasBow: true }), recruit(8, { hasBow: true })]),
+      [7],
+    );
+    expect(s.members.map((m) => isArcher(m))).toEqual([false, true]);
+  });
+  it('odzbrojí i chlapce a starce s lukem, ale ne bez zbraně a ne muže rodu s lukem', () => {
+    const s = disarmRun(
+      journeyOf([
+        recruit(1, { bornDay: bornYearsAgo(10), hasBow: true }),
+        recruit(2, { bornDay: bornYearsAgo(60), hasBow: true }),
+        recruit(3, { bornDay: bornYearsAgo(10) }),
+        recruit(4, { female: true, hasBow: true }),
+        recruit(5, { line: true, hasBow: true }),
+      ]),
+    );
+    expect(s.members.filter((m) => m.disarmed).map((m) => m.ref.personId)).toEqual([1, 2, 4]);
+  });
+  it('disarmed přežije JSON a hlouček o něm nese fakt', () => {
+    const s = disarmRun(journeyOf([recruit(7), recruit(8)]), [7]);
+    const back = JSON.parse(JSON.stringify(s)) as JourneyState;
+    expect(back.members.map((m) => m.disarmed)).toEqual([true, undefined]);
+  });
+  it('partyDefenders – odzbrojený bojuje jako neozbrojený, ozbrojený soused ne', () => {
+    const adult = (id: number): Person => ({
+      ...kin({ id, age: 30, sex: 'male' }, DAY),
+      hasBow: true,
+    });
+    const home = village([adult(7), adult(8)], []);
+    const grid = marchGrid(MEADOW.landscape, null, home, { day: DAY });
+    const pos = { x: 20, z: 20 };
+    const [a, b] = partyDefenders(home, [{ pos, members: [7, 8], disarmed: [7] }], DAY, grid);
+    expect(a).toMatchObject({ personId: 7, strength: WAR.strength.defenderOther, bow: false });
+    expect(a!.armed).toBeUndefined();
+    expect(b!.armed).toBe(true);
   });
 });

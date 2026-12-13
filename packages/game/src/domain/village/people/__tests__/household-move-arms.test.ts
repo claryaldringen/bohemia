@@ -53,6 +53,25 @@ describe('moved-in – luk a toulec do zásob vsi', () => {
   });
 });
 
+describe('moved-in nese toulec člena výpravy (quivers)', () => {
+  it('šípy do zásob jsou ze skutečného toulce z výpravy, ne z Person.quiver', () => {
+    const s: VillageState = village(
+      [man(10, 3, { away: AWAY, hasBow: true, quiver: 24 })],
+      [zemnice(3), zemnice(5)],
+    );
+    applyInboxDay(s, 100, [
+      eventOf({
+        kind: 'moved-in',
+        journeyId: 'j1',
+        personId: 10,
+        dwellingId: 5,
+        quivers: { '10': 4 },
+      }),
+    ]);
+    expect(s.arms).toEqual({ bows: 1, arrows: 4 });
+  });
+});
+
 describe('move-out a household-arrives – luk a toulec do zásob nové vsi', () => {
   const moveOut = {
     kind: 'move-out',

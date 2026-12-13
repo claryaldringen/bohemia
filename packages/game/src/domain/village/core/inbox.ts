@@ -225,7 +225,14 @@ export type VillageEventBody =
    * Neozbrojený člověk výpravy `journeyId` se nastěhoval do obydlí `dwellingId` této vsi
    * (village-conquest.md – Odzbrojit a nastěhovat se; `moveHouseholdInto`): s ním celá domácnost.
    */
-  | { kind: 'moved-in'; journeyId: string; personId: number; dwellingId: number }
+  | {
+      kind: 'moved-in';
+      journeyId: string;
+      personId: number;
+      dwellingId: number;
+      /** Toulce lidí z výpravy (id osoby → šípy) – nastěhovaný odevzdá skutečný toulec; chybí – jak je ve vsi. */
+      quivers?: Record<string, number>;
+    }
   /**
    * Neozbrojený člověk výpravy `journeyId` se nastěhoval do obydlí `dwellingId` jiné vsi rodu
    * `toVillageId` (`toName`; `applyMoveOut`): jeho domácnost doma odejde s poměrným dílem zásob a zvířat
@@ -776,6 +783,10 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'journey-horse':
       return applyJourneyHorse(state, day, body);
     case 'moved-in':
+      bringQuivers(
+        state.people.filter((p) => p.id === body.personId && p.away?.refId === body.journeyId),
+        body.quivers,
+      );
       return moveHouseholdInto(state, day, body.personId, body.dwellingId);
     case 'move-out':
       bringQuivers(

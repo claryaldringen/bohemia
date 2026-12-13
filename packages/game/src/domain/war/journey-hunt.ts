@@ -149,6 +149,7 @@ export function joinHunt(s: JourneyState, party: number, tick: number): void {
 /** Člověk výpravy jako útočník souboje na místě `pos`. */
 function newHunterOf(m: JourneyMember, pos: { x: number; z: number }): NewHunter {
   const mounted = m.mounted && m.horse === 'ridden';
+  const bow = memberHasBow(m) && m.disarmed !== true;
   return {
     personId: m.ref.personId,
     pos: { x: pos.x, z: pos.z },
@@ -159,8 +160,9 @@ function newHunterOf(m: JourneyMember, pos: { x: number; z: number }): NewHunter
     lineMan: m.line === true,
     health: m.health,
     // luk a toulec člověka výpravy – jen co se liší od výchozího (luk má muž rodu, toulec plný)
-    ...(memberHasBow(m) !== (m.line === true) ? { hasBow: memberHasBow(m) } : {}),
-    ...(memberHasBow(m) && m.quiver !== undefined ? { quiver: m.quiver } : {}),
+    // odzbrojený luk nese, ale nestřílí
+    ...(bow !== (m.line === true) ? { hasBow: bow } : {}),
+    ...(bow && m.quiver !== undefined ? { quiver: m.quiver } : {}),
     ...(m.bowStrength !== undefined ? { bowStrength: m.bowStrength } : {}),
   };
 }
