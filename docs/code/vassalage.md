@@ -291,11 +291,16 @@ se **jen na vyžádání** (server action `houseSpare`), načítá stavy vsí ro
 pánům. Akce serveru: `houseSpare`, `renounceVassalage` (`apps/web/app/game/actions.ts`,
 `lib/house.ts`, vstupy `lib/house-input.ts`).
 
-**Přebytek domény** (záložka Doména, Martin 13. 12. 2026): `domainSpareOutlook(deps, { playerId })`
-(`application/house-spare.ts`) – součet `villageSpare` živých vsí rodu **bez dopravy** (`domainSpare` v
-`domain/vassalage/transport.ts`, tytéž počty jako `houseSpare` s neomezenou dopravou) bez všech dávek,
-které rod odvádí pánům (`tributeOwed`); vazalové se nepřičítají. Server action `domainSpare`
-(`lib/house.ts` – `domainSpareForPlayer`), jen na vyžádání při otevření záložky. Dřívější „Jídlo domény
+**Přebytek domény** (záložka Doména, Martin 13. 12. 2026: „myslel jsem, že tam ty jednotlivá sídla
+pod sebou necháš“): `domainSpareOutlook(deps, { playerId })` (`application/house-spare.ts`) vrací
+`{ spare, villages }`. `villages` = řádek každé živé vsi rodu (`DomainVillageSpare` – id, jméno,
+`villageSpare`; vymřelé a opuštěné chybí; řazeno podle jména, pak id). `spare` = součet `villageSpare`
+živých vsí **bez dopravy** (`domainSpare` v `domain/vassalage/transport.ts`) **po odečtení dávek,
+které rod odvádí pánům** (`tributeOwed`); vazalové se nepřičítají. **Dávky pánům se odečítají jen
+ze součtu** (návrh Clauda: dávka není vázaná na ves odesílatele, takže ji nelze poctivě rozložit
+na řádky) – řádky sídel jsou hrubý přebytek, řádek součtu pod nimi je čistý. Server action
+`domainSpare` (`lib/house.ts` – `domainSpareForPlayer`), jen na vyžádání při otevření záložky;
+`DomainPanel` kreslí řádky (`domain-village-row`) a součet (`domain-total-row`). Dřívější „Jídlo domény
 v panelu“ (`HousePanelData.domainFood`) zrušeno – nahradila ho záložka Doména.
 
 Rozhraní podmínek (ikony, formulář s výhledem, Nové podmínky, Vypovědět): [web-ui.md](web-ui.md) – „Podmínky vazalství v panelu“.

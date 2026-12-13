@@ -22,7 +22,12 @@ function village(): VillageState {
   return s;
 }
 
-function deps(state: VillageState, lordLogs: number, house = true): HouseSpareDeps {
+function deps(
+  state: VillageState,
+  lordLogs: number,
+  house = true,
+  extra?: VillageState,
+): HouseSpareDeps {
   const tribute = {
     ...noMacroGoods(),
     logs: lordLogs,
@@ -32,7 +37,12 @@ function deps(state: VillageState, lordLogs: number, house = true): HouseSpareDe
   return {
     houses: { activeOf: async () => (house ? { id: 'me' } : null) },
     settlements: { listActive: async () => [{ id: 's1', worldCell: { x: 1, y: 1 } }] },
-    villages: { listBySettlement: async () => [{ id: 'v1', state }] },
+    villages: {
+      listBySettlement: async () => [
+        ...(extra ? [{ id: 'v2', name: 'Zadní', state: extra }] : []),
+        { id: 'v1', name: 'Přední', state },
+      ],
+    },
     vassalages: {
       activeOf: async () => [
         { vassalHouseId: 'me', lordHouseId: 'lord', terms: { tribute } },
@@ -52,5 +62,26 @@ describe('domainSpareOutlook', () => {
   it('bez živého rodu vrátí důvod', async () => {
     const out = await domainSpareOutlook(deps(village(), 0, false), { playerId: 'p' });
     expect(out.ok).toBe(false);
+  });
+
+  it('vrátí řádek každé živé vsi (seřazené podle jména) a součet po dávkách pánům', async () => {
+    const a = village();
+    const b = village();
+    b.woodLogs = 100;
+    const out = await domainSpareOutlook(deps(a, 10, true, b), { playerId: 'p' });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.villages.map((v) => v.name)).toEqual(['Přední', 'Zadní']);
+    expect(out.villages[0]?.spare.logs).toBe(villageSpare(a, DAY).logs);
+    expect(out.villages[1]?.spare.logs).toBe(villageSpare(b, DAY).logs);
+    // řádky jsou hrubé, součet je po odečtu dávek pánům
+    expect(out.spare.logs).toBe(villageSpare(a, DAY).logs + villageSpare(b, DAY).logs - 10);
+  });
+
+  it('vymřelou ves mezi řádky nedá', async () => {
+    const dead = village();
+    dead.extinctDay = DAY;
+    const out = await domainSpareOutlook(deps(village(), 0, true, dead), { playerId: 'p' });
+    expect(out.ok && out.villages.map((v) => v.villageId)).toEqual(['v1']);
   });
 });

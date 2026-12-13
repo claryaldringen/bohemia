@@ -27,7 +27,7 @@ import { type NewcomerStatusView } from '@/lib/newcomer-view';
 import { decidePrisonerForPlayer } from '@/lib/prisoners';
 import { type FamilyView } from '@/lib/family-view';
 import { type HouseView, type PlayerActionsView } from '@/lib/house-view';
-import { type MacroSpare } from '@bohemia/game';
+import { type DomainVillageSpare, type MacroSpare } from '@bohemia/game';
 import {
   parseBlockInput,
   parsePrisonerInput,
@@ -214,8 +214,10 @@ export async function houseSpare(
   return houseSpareForPlayer(id, parsed);
 }
 
-/** Přebytek domény rodu (záložka Doména): `{ spare }` – vlastní vsi bez dávek pánům. */
-export async function domainSpare(): Promise<{ spare: MacroSpare } | { error: string }> {
+/** Přebytek domény rodu (záložka Doména): `{ spare, villages }` – součet vlastních vsí po dávkách pánům a řádky vsí. */
+export async function domainSpare(): Promise<
+  { spare: MacroSpare; villages: DomainVillageSpare[] } | { error: string }
+> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };
   return domainSpareForPlayer(id);

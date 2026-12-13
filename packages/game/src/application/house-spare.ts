@@ -2,6 +2,7 @@ import { addMacro, noMacroGoods, type MacroGoods } from '../domain/vassalage/mac
 import type { MacroSpare } from '../domain/vassalage/macro';
 import type { HouseVillage } from '../domain/vassalage/transport';
 import { domainSpare, houseSpare } from '../domain/vassalage/transport';
+import { villageSpare } from '../domain/vassalage/spare';
 import type { VillageState } from '../domain/village/types';
 import type { HouseRepository } from './houses';
 import type { SettlementRepository } from './settlements';
@@ -99,22 +100,45 @@ async function tributeOwed(
   return { ...goods, people, laborDays };
 }
 
+/** Přebytek jedné vsi domény (řádek záložky Doména) – hrubý, před dávkami pánům. */
+export interface DomainVillageSpare {
+  villageId: string;
+  name: string;
+  spare: MacroSpare;
+}
+
+export type DomainSpareResult =
+  { ok: true; spare: MacroSpare; villages: DomainVillageSpare[] } | { ok: false; reason: string };
+
 /**
- * Přebytek domény hráčova rodu (záložka Doména – Martin 13. 12. 2026): součet přebytků vlastních
- * vsí rodu bez dopravy, bez dávek, které rod odvádí pánům. Vazalové se nepřičítají. Počítá se jen
- * na vyžádání.
+ * Přebytek domény hráčova rodu (záložka Doména – Martin 13. 12. 2026): řádek každé živé vsi rodu
+ * (`villageSpare`, seřazené podle jména a id, vymřelé a opuštěné vsi chybí) a součet bez dopravy
+ * po odečtení dávek, které rod odvádí pánům. Dávky pánům se odečítají jen ze součtu (nejsou vázané
+ * na ves); řádky vsí jsou hrubé. Vazalové se nepřičítají. Počítá se jen na vyžádání.
  */
 export async function domainSpareOutlook(
   deps: Pick<HouseSpareDeps, 'houses' | 'settlements' | 'villages' | 'vassalages'>,
   input: { playerId: string },
-): Promise<HouseSpareResult> {
+): Promise<DomainSpareResult> {
   const own = await deps.houses.activeOf(input.playerId);
   if (!own) return { ok: false, reason: NO_HOUSE };
-  const villages: { state: VillageState }[] = [];
+  const all: { id: string; name: string; state: VillageState }[] = [];
   for (const settlement of await deps.settlements.listActive(input.playerId)) {
     for (const village of await deps.villages.listBySettlement(settlement.id)) {
-      villages.push({ state: village.state });
+      all.push({ id: village.id, name: village.name, state: village.state });
     }
   }
-  return { ok: true, spare: domainSpare(villages, await tributeOwed(deps, own.id, null)) };
+  const rows: DomainVillageSpare[] = all
+    .filter((v) => v.state.extinctDay === undefined && v.state.abandonedDay === undefined)
+    .map((v) => ({
+      villageId: v.id,
+      name: v.name,
+      spare: villageSpare(v.state, v.state.lastDay),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'cs') || a.villageId.localeCompare(b.villageId));
+  const total = domainSpare(
+    all.map((v) => ({ state: v.state })),
+    await tributeOwed(deps, own.id, null),
+  );
+  return { ok: true, spare: total, villages: rows };
 }

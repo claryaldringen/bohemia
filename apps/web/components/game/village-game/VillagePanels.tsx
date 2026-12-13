@@ -233,7 +233,7 @@ export function VillagePanels({
               load={async () => {
                 try {
                   const result = await domainSpare();
-                  return 'spare' in result ? result.spare : null;
+                  return 'spare' in result ? result : null;
                 } catch {
                   return null;
                 }

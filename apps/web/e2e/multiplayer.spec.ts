@@ -59,7 +59,11 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   // záložka Doména: přebytek všech komodit (Martin 13. 12. 2026); jídlo domény z Rodu odešlo
   const domainA = await openDomainPanel(a);
   await expect(domainA.getByTestId('domain-spare-item').first()).toBeVisible();
-  await expect(domainA.getByTestId('domain-spare-item')).toHaveCount(16);
+  // jedno sídlo pod sebou + řádek součtu domény, v každém 16 komodit
+  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(1);
+  await expect(
+    domainA.getByTestId('domain-total-row').getByTestId('domain-spare-item'),
+  ).toHaveCount(16);
   await expect(domainA.getByTestId('domain-error')).toHaveCount(0);
   if (process.env.DOMAIN_SHOT) await a.screenshot({ path: process.env.DOMAIN_SHOT });
   const panelA = await openVassalsPanel(a);

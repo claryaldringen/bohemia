@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MacroSpare } from '@bohemia/game';
 import { BUNDLE_SLOTS, emptyBundle, formatAmount } from '@/lib/terms-view';
-import { DomainPanel } from '../DomainPanel';
+import { DomainPanel, type DomainSpareView } from '../DomainPanel';
 
 // Záložka Doména (Martin 13. 12. 2026): jen přebytek vlastních vsí rodu, u všech komodit; ikony
 // s čísly, slova jen v popiscích.
@@ -23,7 +23,7 @@ afterEach(() => {
   host.remove();
 });
 
-async function render(load: () => Promise<MacroSpare | null>): Promise<void> {
+async function render(load: () => Promise<DomainSpareView | null>): Promise<void> {
   await act(async () => {
     root.render(<DomainPanel load={load} />);
   });
@@ -39,21 +39,41 @@ const SPARE: MacroSpare = {
   laborDays: 90,
 };
 
+const VIEW: DomainSpareView = {
+  spare: SPARE,
+  villages: [
+    { villageId: 'v1', name: 'Vlkov', spare: { ...emptyBundle(), grainKg: 1000, logs: 5 } },
+    { villageId: 'v2', name: 'Lhota', spare: { ...emptyBundle(), grainKg: 234, logs: 2 } },
+  ],
+};
+
 describe('DomainPanel', () => {
   it('ukáže přebytek všech komodit jako ikony s čísly', async () => {
-    const load = vi.fn(async () => SPARE);
+    const load = vi.fn(async () => VIEW);
     await render(load);
     expect(load).toHaveBeenCalledTimes(1);
-    const items = [...host.querySelectorAll('[data-testid="domain-spare-item"]')];
-    // jedna ikona na každé políčko svazku (komodity, lidé, robota) – i s nulou
-    expect(items).toHaveLength(BUNDLE_SLOTS.length);
+    // řádek každého sídla a řádek součtu, v každém ikona na každé políčko svazku (i s nulou)
+    const rows = [...host.querySelectorAll('[data-testid="domain-village-row"]')];
+    expect(rows.map((r) => r.getAttribute('data-village'))).toEqual(['v1', 'v2']);
+    expect(rows[0]?.textContent).toContain('Vlkov');
+    const own = (id: string, key: string): string | null =>
+      host.querySelector(`[data-village="${id}"] [data-slot="${key}"]`)?.textContent ?? null;
+    expect(own('v1', 'grainKg')).toBe(formatAmount(1000));
+    expect(own('v2', 'logs')).toBe('2');
+    const totalRow = host.querySelector('[data-testid="domain-total-row"]');
+    expect(totalRow?.querySelectorAll('[data-testid="domain-spare-item"]')).toHaveLength(
+      BUNDLE_SLOTS.length,
+    );
+    expect(host.querySelectorAll('[data-testid="domain-spare-item"]')).toHaveLength(
+      BUNDLE_SLOTS.length * 3,
+    );
     const text = (key: string): string | null =>
-      host.querySelector(`[data-slot="${key}"]`)?.textContent ?? null;
+      totalRow?.querySelector(`[data-slot="${key}"]`)?.textContent ?? null;
     expect(text('grainKg')).toBe(formatAmount(1234));
     expect(text('logs')).toBe('7');
     expect(text('coins')).toBe('0');
     expect(text('men')).toBe('4');
-    expect(host.querySelector('[data-slot="grainKg"]')?.getAttribute('aria-label')).toBe(
+    expect(totalRow?.querySelector('[data-slot="grainKg"]')?.getAttribute('aria-label')).toBe(
       `Přebytek domény: obilí ${formatAmount(1234)} kg`,
     );
     // žádný nadpis textem a žádné záporné číslo
