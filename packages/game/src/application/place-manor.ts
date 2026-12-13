@@ -67,3 +67,23 @@ export function stoneManorForVillage(
       }),
   );
 }
+
+/**
+ * Hráč zahájí novou střechu vyhořelého kamenného dvorce (manor.md – Druhy dvorce, Požár; ves se
+ * nejdřív dopočítá do dneška): zdi stojí, bez platby předem; stav dvorce hlídá `applyBuildIntent`.
+ */
+export function stoneManorRoofForVillage(
+  deps: { villages: VillageRepository },
+  input: StoneManorInput,
+): Promise<VillageResult> {
+  return updateLivingVillage(
+    deps.villages,
+    input.villageId,
+    input.today,
+    input.landscape,
+    (state) =>
+      applyBuildIntent(state, state.lastDay, input.landscape, obstaclesOf(input.landscape), {
+        kind: 'stone-manor-roof',
+      }),
+  );
+}

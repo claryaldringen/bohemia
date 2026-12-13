@@ -54,6 +54,7 @@ export * from './buildings/log-house';
 export * from './buildings/vineyard-year';
 export * from './buildings/bridge-year';
 export * from './people/manor';
+export * from './people/manor-look';
 export * from './people/seat';
 export * from './people/lord';
 export { churchCoverage, type ChurchCoverage } from './people/church-life';
@@ -168,6 +169,7 @@ export * from './people/appoint-lord';
 export * from './people/lodge';
 export * from './people/lodge-life';
 export * from './buildings/church-build';
+export * from './buildings/stone-manor';
 export { churchRoofed } from './buildings/church-roof';
 export * from './bridges/stone-bridge';
 export {

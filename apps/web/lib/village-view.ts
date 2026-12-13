@@ -840,7 +840,7 @@ export function buildVillageView(
         (c.kind === 'rebuild'
           ? (state.dwellings.find((d) => d.id === c.dwellingId)?.workshop?.craft ?? null)
           : null),
-      dwellingId: c.kind === 'rebuild' ? c.dwellingId : null,
+      dwellingId: c.kind === 'rebuild' || c.kind === 'stone-manor' ? c.dwellingId : null,
       relocates: state.constructions.find((x) => x.id === c.id)?.relocates ?? null,
       penId: state.constructions.find((x) => x.id === c.id)?.penId ?? null,
       cancellable: state.constructions.some((x) => x.id === c.id && isCancellable(x)),

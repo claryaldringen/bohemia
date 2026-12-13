@@ -14,6 +14,7 @@ import {
   nextScheduledMerchants,
   GOLD,
   isVillageClosed,
+  NOT_YET_KNOWN,
   JEWELLER,
   oxenHome,
   roundGold,
@@ -25,7 +26,16 @@ import {
   type ArmsGood,
   type MarketTripCheck,
   type TradeGoods,
+  CHURCH,
+  manorLook,
+  stoneManorBlocked,
+  stoneManorCost,
+  stoneManorRoofCost,
+  stoneManorRoofProblem,
   villageManor,
+  villageSeat,
+  type ChurchCost,
+  type Dwelling,
   type VillageState,
 } from '@bohemia/game';
 import {
@@ -73,8 +83,35 @@ export interface PrisonerView {
   houseId?: string;
 }
 
+/** Jméno a ikona sídla vsi (ikona = soubor `/icons/build/<icon>.png`). */
+export interface ManorLookView {
+  name: string;
+  icon: string;
+}
+
+/**
+ * Přestavba dvorce na kámen (manor.md – Druhy dvorce): cena do popisku tlačítka. U shořelého
+ * kamenného dvorce (`roof`) je to nová střecha – jen práce a dřevo na krov (vápno a kámen 0).
+ */
+export interface StoneManorView {
+  /** Proč tlačítko nejde (česky u kurzoru), nebo null. */
+  blocked: string | null;
+  /** Součet člověkodnů prací (příprava staveniště závisí na místě, nepočítá se). */
+  laborManDays: number;
+  limeT: number;
+  stoneM3: number;
+  /** Klády na krov (`woodKg` ÷ `CHURCH.woodKgPerLog` nahoru). */
+  logs: number;
+  /** Nová střecha vyhořelého kamenného dvorce místo přestavby. */
+  roof?: true;
+}
+
 /** Dvorec vojvody pro panel výběru. */
 export interface VillageManor {
+  /** Jméno a ikona sídla (dvorec, srubový dvorec, rychta, kamenný dvorec, dům vojvody). */
+  look: ManorLookView;
+  /** Přestavět na kámen / postavit střechu; chybí, když ves novinku nezná nebo není co stavět. */
+  stone?: StoneManorView;
   /** Zajatci držení ve vsi; bez zajatců chybí. */
   prisoners?: PrisonerView[];
   /** Lov: důvod odepření česky, nebo null (lze vyhlásit; hunting.md – Pravidla 2). */
@@ -195,7 +232,7 @@ function marketField(state: VillageState, day: number): VillageManor['market'] {
 
 /** Obyvatelé dvorce s rolí a dovednostmi (muži rodiny od 7 let vždy, i s nulami). */
 export function manorFamily(state: VillageState, day: number): ManorMember[] {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (!manor) return [];
   const trainees = new Set(lordFamily(state, day).trainees.map((p) => p.id));
   return scenePersons(state, day)
@@ -230,20 +267,70 @@ function slavesField(state: VillageState): { slaves?: { all: number; baptized: n
   return all > 0 ? { slaves: { all, baptized } } : {};
 }
 
-/** Dvorec vsi pro pohled na ves; dokud stojí jen staveniště první zemnice, null. */
+/** Ikona domu vojvody (sídlo bez dvorce) – ikona jeho typu. */
+function seatLook(state: VillageState, day: number, seat: Dwelling): ManorLookView {
+  const look = villageManor(state)?.id === seat.id ? manorLook(state, day) : null;
+  if (!look) return { name: 'Dům vojvody', icon: seat.type };
+  if (look.rychta) return { name: 'Rychta', icon: 'rychta' };
+  if (look.stone) return { name: 'Kamenný dvorec', icon: 'dvorec-kamen' };
+  return {
+    name: 'Dvorec vojvody',
+    icon: look.type,
+  };
+}
+
+const sumWork = (cost: ChurchCost): number => Object.values(cost.work).reduce((a, b) => a + b, 0);
+const logsOf = (cost: ChurchCost): number => Math.ceil(cost.woodKg / CHURCH.woodKgPerLog);
+
+/** Přestavba na kámen nebo nová střecha (`StoneManorView`); jinak undefined. */
+function stoneField(state: VillageState, day: number): { stone?: StoneManorView } {
+  const manor = villageManor(state);
+  if (manor) {
+    if (manor.stone) return {};
+    const blocked = stoneManorBlocked(state, day);
+    if (blocked === NOT_YET_KNOWN) return {};
+    const cost = stoneManorCost();
+    return {
+      stone: {
+        blocked,
+        laborManDays: sumWork(cost),
+        limeT: cost.limeT,
+        stoneM3: cost.stoneM3,
+        logs: logsOf(cost),
+      },
+    };
+  }
+  // shořelý kamenný dvorec: zdi stojí, sídlo je dům vojvody, zbývá nová střecha
+  if (!state.dwellings.some((d) => d.stone === true && d.roofBurnedDay !== undefined)) return {};
+  const cost = stoneManorRoofCost();
+  return {
+    stone: {
+      blocked: stoneManorRoofProblem(state),
+      laborManDays: sumWork(cost),
+      limeT: 0,
+      stoneM3: 0,
+      logs: logsOf(cost),
+      roof: true,
+    },
+  };
+}
+
+/** Sídlo vsi (dvorec, jinak dům vojvody) pro pohled na ves; bez sídla null. */
 export function manorView(
   state: VillageState,
   day: number,
   /** Lov vsi už běží ve výpravě (`huntRunning` use-case). */
   huntRunning = false,
 ): VillageManor | null {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (!manor || state.extinctDay !== undefined) return null;
   const fence = state.constructions.find(
     (c) => c.kind === 'manor-fence' && c.dwellingId === manor.id,
   );
   return {
     dwellingId: manor.id,
+    look: seatLook(state, day, manor),
+    ...stoneField(state, day),
     ...(fence ? { fence: { done: fence.done, cost: fence.cost } } : {}),
     ...(state.prisoners?.length
       ? {

@@ -1262,7 +1262,7 @@ function selectionKinds(
     const household = view?.households.find((h) => h.dwellingId === target.id);
     if (!household) return null;
     const rebuild = view?.constructions.find(
-      (c) => c.kind === 'rebuild' && c.dwellingId === target.id,
+      (c) => (c.kind === 'rebuild' || c.kind === 'stone-manor') && c.dwellingId === target.id,
     );
     const housed = view ? housedCaptives(parties, view.id, household.dwellingId) : 0;
     return {

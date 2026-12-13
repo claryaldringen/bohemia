@@ -74,6 +74,8 @@ import {
   placeQuarry,
   placeChurchForVillage,
   placeManorForVillage,
+  stoneManorForVillage,
+  stoneManorRoofForVillage,
   roofChurchForVillage,
   burnChurchForVillage,
   orderStoneQuarrying,
@@ -896,6 +898,35 @@ export function placeManorForPlayer(
     placeManorForVillage(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/**
+ * Přestavba dvorce na kámen (manor.md – Druhy dvorce) – bez ceny předem; novinku, huť, lom a stav
+ * dvorce ověří use-case.
+ */
+export function stoneManorForPlayer(
+  playerId: string,
+  villageId: string,
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'stoneManor', (ctx) =>
+    stoneManorForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day },
+    ),
+  );
+}
+
+/** Nová střecha shořelého kamenného dvorce (manor.md – Druhy dvorce, Požár). */
+export function stoneManorRoofForPlayer(
+  playerId: string,
+  villageId: string,
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'roofManor', (ctx) =>
+    stoneManorRoofForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day },
     ),
   );
 }

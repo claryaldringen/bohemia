@@ -28,6 +28,8 @@ import {
   renameVillage,
   restoreStructure,
   roofChurch,
+  rebuildManorInStone,
+  roofManor,
   burnChurch,
   setSteward,
   turnTripHome,
@@ -72,6 +74,8 @@ export type SelectionCommands = Required<
     | 'onInviteMaster'
     | 'onOrderQuarrying'
     | 'onRoofChurch'
+    | 'onRebuildInStone'
+    | 'onRoofManor'
     | 'onBurnChurch'
     | 'onAbandonPart'
     | 'onStructureUse'
@@ -249,6 +253,8 @@ export function villageCommands({
     onOrderQuarrying: (outcropId, m3) =>
       build((villageId) => orderStoneQuarrying({ villageId, outcropId, m3 })),
     onRoofChurch: (churchId) => build((villageId) => roofChurch({ villageId, churchId })),
+    onRebuildInStone: () => build((villageId) => rebuildManorInStone({ villageId })),
+    onRoofManor: () => build((villageId) => roofManor({ villageId })),
     onBurnChurch: (churchId) => build((villageId) => burnChurch({ villageId, churchId })),
     onAbandonPart: (partId, abandon) =>
       build((villageId) => abandonFieldParts({ villageId, partIds: [partId], abandon })),

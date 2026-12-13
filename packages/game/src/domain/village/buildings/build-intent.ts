@@ -17,7 +17,7 @@ import { PAGAN_PLACES_FORBIDDEN } from '../people/faith';
 import { BUILD_COSTS, buildAffordability, workshopCosts } from './costs';
 import { workshopBlocked } from '../crafts/gold-crafts';
 import { buildManor, type ManorIntent } from './build-manor';
-import { startStoneManor, stoneManorBlocked } from './stone-manor';
+import { startStoneManor, startStoneManorRoof, stoneManorBlocked } from './stone-manor';
 import { dwellingYearReason, isHouseType, type HouseType } from './log-house';
 import {
   startFortification,
@@ -137,6 +137,11 @@ export const REPLACEMENT_BLOCKED = 'Tahle domácnost si teď nový dům stavět 
 /** Přestavba dvorce vsi na kámen (manor.md – Druhy dvorce); dvorec je ve stavu vsi. */
 export interface StoneManorIntent {
   kind: 'stone-manor';
+}
+
+/** Nová střecha vyhořelého kamenného dvorce (manor.md – Druhy dvorce, Požár). */
+export interface StoneManorRoofIntent {
+  kind: 'stone-manor-roof';
 }
 
 /** Nové obydlí – volná poloha (zemnice), nebo pozemek (polozemnice, `PLOT_TYPES`). */
@@ -357,6 +362,7 @@ export type BuildIntent =
   | DwellingIntent
   | ManorIntent
   | StoneManorIntent
+  | StoneManorRoofIntent
   | ReplacementIntent
   | WorkshopIntent
   | SacredIntent
@@ -495,6 +501,8 @@ function applyIntent(
       if (blocked !== null) return { ok: false, reason: blocked };
       return startStoneManor(state, day, landscape, obstacles);
     }
+    case 'stone-manor-roof':
+      return startStoneManorRoof(state, day, obstacles);
     case 'replacement':
       return buildReplacement(state, day, landscape, obstacles, intent, place);
     case 'workshop':

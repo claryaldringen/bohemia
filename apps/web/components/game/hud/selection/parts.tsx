@@ -12,6 +12,7 @@ export function Portrait({
   name,
   dir = 'build',
   src,
+  fallback,
 }: {
   icon: string;
   name: string;
@@ -19,6 +20,8 @@ export function Portrait({
   dir?: 'build' | 'resources' | 'premium';
   /** Jiný obrázek – celá cesta (brána opevnění z `public/icons/house/`). */
   src?: string;
+  /** Náhradní obrázek (celá cesta), dokud soubor ikony nevznikl (ikona dvorce – úloha 7). */
+  fallback?: string;
 }): ReactElement {
   return (
     <div className="flex min-w-20 shrink-0 flex-col items-center gap-1">
@@ -29,6 +32,13 @@ export function Portrait({
           width={128}
           height={128}
           className="h-full w-full"
+          {...(fallback
+            ? {
+                onError: (e) => {
+                  if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback;
+                },
+              }
+            : {})}
         />
       </div>
       <h2 className="text-center font-serif text-sm leading-tight whitespace-nowrap text-[#f3dfb0]">

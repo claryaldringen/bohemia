@@ -55,6 +55,7 @@ const residentsOf = (ages: number[]): DwellingResident[] =>
 
 const manor: VillageManor = {
   dwellingId: 3,
+  look: { name: 'Dvorec vojvody', icon: 'dvorec' },
   // ves u stezky – za 12 dní přijedou kupci
   market: {
     stock: {},

@@ -420,6 +420,20 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `manorPlacementCost(…, type)`, `use-pending-sites.buildManor` volá `foundVillage` (nová ves),
   `settleJourney` (po příjezdu) nebo server action `placeManor` (`parsePlaceManorInput`,
   `placeManorForPlayer`); zkratka Z zůstává zemnicí – dvorec místo ní jen při zakládání vsi. Stavba,
+  **Panel dvorce na sídle vsi** (manor.md – Rozhraní; `manorView` v `lib/manor-view.ts`): panel
+  stojí na `villageSeat` – dvorci, jinak domě vojvody (`VillageManor.dwellingId`, rodina a lov
+  zůstanou). `VillageManor.look` (`ManorLookView` – jméno a ikona z `manorLook`): „Rychta“ (ikona
+  `rychta`, od novinky rychta každý dvorec i kamenný), „Kamenný dvorec“ (`dvorec-kamen`), „Dvorec
+  vojvody“ (ikona typu), „Dům vojvody“ (ikona typu domu); `Portrait` má `fallback` na ikonu typu,
+  dokud soubor ikony nevznikne. `VillageManor.stone` (`StoneManorView` – cena z `stoneManorCost`:
+  čd, vápno, kámen, klády; důvod `stoneManorBlocked`) chybí, když ves novinku nezná nebo je dvorec
+  kamenný; ikona `manor-stone` (Přestavět na kámen, server action `rebuildManorInStone` →
+  `stoneManorForPlayer`, právo `build`) je v `ManorUpgrades` (`onRebuildInStone`), cena a důvod
+  jen v `Tooltip`. U shořelého kamenného dvorce (sídlo je dům vojvody) nese `stone.roof` cenu
+  střechy (`stoneManorRoofCost`, `stoneManorRoofProblem`) a místo přestavby je `manor-roof`
+  (Postavit střechu, `roofManor` → záměr `stone-manor-roof`, `stoneManorRoofForVillage`). Kronika:
+  „Dvorec je kamenný.“ / „Dvorec má novou střechu.“, staveniště `stone-manor` se v panelu
+  dvorce ukáže jako řádek Přestavba (`rebuild` z `constructions`).
   kterou nejde zahájit z jiného důvodu než surovin (druhá svatyně), má v `BuildOption.blocked`
   důvod – v popisku červeně. Panel výběru umí i posvátný dub, háj, modlu a svatyni (ikona,
   kolik přidávají štěstí, průběh stavby a duby ke kácení); u posvátného dubu i jeho stáří

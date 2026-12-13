@@ -17,6 +17,7 @@ import type { Dwelling, Person, VillageState } from '../../types';
 import { cancelConstruction } from '../cancel-construction';
 import { repairNeedPerDay, wantsRebuild } from '../dwellings';
 import { manorBuildProblem, MANOR_STANDS } from '../build-manor';
+import { applyBuildIntent } from '../build-intent';
 import { startStoneManor, startStoneManorRoof } from '../stone-manor';
 
 // Kamenný dvorec – stavba v simulaci, dokončení, nechátrá, požár (manor.md – Druhy dvorce).
@@ -215,6 +216,19 @@ describe('kamenný dvorec – požár a nová střecha', () => {
     expect(villageSeatId(end)).toBe(m.id);
     expect(currentLord(end)!.dwellingId).toBe(m.id);
     expect(end.constructions.some((c) => c.kind === 'stone-manor')).toBe(false);
+  });
+
+  it('záměr stone-manor-roof jde přes applyBuildIntent jako startStoneManorRoof', () => {
+    const s = burnt();
+    const r = applyBuildIntent(s, s.lastDay, landscape, EMPTY, { kind: 'stone-manor-roof' });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.constructions.find((c) => c.kind === 'stone-manor')!.stoneManor!.roofOnly).toBe(
+      true,
+    );
+    const ok = withStoneManorAndHouse();
+    expect(
+      applyBuildIntent(ok, ok.lastDay, landscape, EMPTY, { kind: 'stone-manor-roof' }).ok,
+    ).toBe(false);
   });
 
   it('nová střecha nejde na dvorci se střechou ani bez stavbyvedoucího', () => {

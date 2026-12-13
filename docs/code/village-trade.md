@@ -62,7 +62,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   přestavbě). Starší ves bez dvora (dvorec bez `plot.yard`, první zemnice bez `plot`) se přestaví
   jako dřív na dvou políčkách (`relocationPlot`), plot dvora se nestaví (test
   `manor-yard-rebuild.test.ts`).
-  Panel: portrét „Dvorec vojvody“ a vylepšení vsi (`hud/ManorPanel.tsx`, data `lib/manor-view.ts`).
+  Panel: portrét a jméno sídla (`VillageManor.look` – dvorec, Rychta, Kamenný dvorec, Dům vojvody), vylepšení vsi a Přestavět na kámen (`hud/ManorPanel.tsx`, data `lib/manor-view.ts`; web-ui.md – Panel dvorce na sídle vsi).
   Ikona `icons/build/dvorec.png`, ukázka **Dvorec vojvody** na `/dev/buildings`.
   **Druh a rychta:** `manorLook(state, day)` (`people/manor-look.ts`) dá `{ type, stone, rychta }`
   (ves bez dvorce null); `rychta` = ves zná novinku `rychta` (rok 1200) – jméno „Rychta“ u každého

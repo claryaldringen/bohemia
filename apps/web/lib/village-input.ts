@@ -660,6 +660,11 @@ export function parseEnnobleInput(
     : null;
 }
 
+/** Vstup příkazu jen s `villageId` (ten čte `villageAction`), jinak null. */
+export function parseVillageOnlyInput(value: unknown): Record<string, never> | null {
+  return isRecord(value) ? {} : null;
+}
+
 /** Vstup křtu vojvody `{}` (jen `villageId`, který čte `villageAction` – christianity.md), jinak null. */
 export function parseBaptizeInput(value: unknown): Record<string, never> | null {
   return isRecord(value) ? {} : null;

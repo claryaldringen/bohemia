@@ -38,6 +38,8 @@ export interface ManorActions {
   onBuildTrail?: (direction: Direction8) => Promise<void>;
   /** Vyhlásí lov s honci na zítřek (server action) – vrátí důvod odepření, nebo null. */
   onDeclareHunt?: () => Promise<string | null | void>;
+  onRebuildInStone?: (() => Promise<void>) | undefined;
+  onRoofManor?: (() => Promise<void>) | undefined;
   onDecidePrisoner?: (id: string, action: PrisonerAction) => Promise<string | null | void>;
   /** Otevře panel Trh (markets.md – Pravidla 9) – otevření a data panelu řeší `usePanels`. */
   onOpenMarket?: () => void;
@@ -61,6 +63,8 @@ export function DwellingBody({
   onPreviewSon,
   onBuildTrail,
   onDeclareHunt,
+  onRebuildInStone,
+  onRoofManor,
   onDecidePrisoner,
   onOpenMarket,
   alarm,
@@ -144,6 +148,8 @@ export function DwellingBody({
               manor={details.manor}
               onBuildTrail={onBuildTrail}
               onDeclareHunt={onDeclareHunt}
+              {...(onRebuildInStone ? { onRebuildInStone } : {})}
+              {...(onRoofManor ? { onRoofManor } : {})}
               onDecidePrisoner={onDecidePrisoner}
               {...(onOpenMarket ? { onOpenMarket } : {})}
             />

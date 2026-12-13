@@ -83,6 +83,7 @@ describe('lov a psi na dvorci', () => {
   it('dvorec v panelu obydlí nese řádek lovu', () => {
     const manor: VillageManor = {
       dwellingId: 1,
+      look: { name: 'Dvorec vojvody', icon: 'dvorec' },
       market: {
         stock: {},
         homeCarts: [],

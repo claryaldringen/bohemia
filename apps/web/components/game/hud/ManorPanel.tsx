@@ -2,10 +2,11 @@ import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { MERCHANTS, type Direction8, type TrailOption } from '@bohemia/game';
 import { usePanelOptions } from '@/hooks/use-panel-options';
 import { useDismiss } from '@/hooks/use-dismiss';
-import type { VillageManor } from '@/lib/manor-view';
+import type { StoneManorView, VillageManor } from '@/lib/manor-view';
 import { DIRECTION_NAMES, goodsNames } from '@/lib/trade-names';
 import { formatDecimal, formatInteger, plural } from '@/lib/village-format';
 import { useRightDenied } from './rights';
+import { logsText } from './StructureUseButtons';
 import { Tooltip } from './Tooltip';
 import { PrisonersPanel, type PrisonerAction } from './PrisonersPanel';
 import { Stat } from './selection/parts';
@@ -215,6 +216,70 @@ function SlavesStat({ slaves }: { slaves: { all: number; baptized: number } }): 
   );
 }
 
+/** Ikona kamenného dvorce; dokud soubor nevznikne (úloha 7), nastoupí ikona dvorce. */
+const STONE_MANOR_ICON = '/icons/build/dvorec-kamen.png';
+const STONE_MANOR_FALLBACK = '/icons/build/dvorec.png';
+/** Ikona Postavit střechu – krov a střecha. */
+const ROOF_ICON = '/icons/build/tesar.png';
+
+/**
+ * Přestavět na kámen, u shořelého kamenného dvorce Postavit střechu (manor.md – Rozhraní): ikona,
+ * cena v popisku (čd, vápno, kámen, klády), důvod, proč nejde, u kurzoru. Dokud příkaz běží, stojí.
+ */
+function StoneManorButton({
+  stone,
+  onRebuild,
+  onRoof,
+}: {
+  stone: StoneManorView;
+  onRebuild?: () => Promise<void>;
+  onRoof?: () => Promise<void>;
+}): ReactElement {
+  const [busy, setBusy] = useState(false);
+  const rightDenied = useRightDenied('build');
+  const roof = stone.roof === true;
+  const act = roof ? onRoof : onRebuild;
+  const denied = rightDenied ?? stone.blocked;
+  const work = `${formatInteger(Math.ceil(stone.laborManDays))} čd`;
+  const label = roof
+    ? `Postavit střechu – ${work} a ${logsText(stone.logs)}`
+    : `Přestavět na kámen – ${work}, ${formatDecimal(stone.limeT, 1)} t vápna, ${formatInteger(Math.ceil(stone.stoneM3))} m³ kamene a ${logsText(stone.logs)}`;
+  return (
+    <Tooltip placement="above" denied={denied} content={label}>
+      <button
+        type="button"
+        data-testid={roof ? 'manor-roof' : 'manor-stone'}
+        aria-label={roof ? 'Postavit střechu' : 'Přestavět na kámen'}
+        aria-busy={busy}
+        disabled={!act || busy || denied !== null}
+        onClick={() => {
+          if (!act || busy) return;
+          setBusy(true);
+          void act().finally(() => setBusy(false));
+        }}
+        className={iconButton(busy)}
+      >
+        <img
+          src={roof ? ROOF_ICON : STONE_MANOR_ICON}
+          alt=""
+          width={40}
+          height={40}
+          className="h-full w-full"
+          {...(roof
+            ? {}
+            : {
+                onError: (e) => {
+                  if (!e.currentTarget.src.endsWith(STONE_MANOR_FALLBACK)) {
+                    e.currentTarget.src = STONE_MANOR_FALLBACK;
+                  }
+                },
+              })}
+        />
+      </button>
+    </Tooltip>
+  );
+}
+
 /**
  * Vylepšení vsi ve dvorci: tlačítko zemské stezky (otevře růžici směrů), lov a vojsko. Růžice se
  * otevře nad panelem výběru (`hud-popup` – panel se nezvětší) a zavře ji stisk myši mimo ni.
@@ -225,6 +290,8 @@ export function ManorUpgrades({
   onDeclareHunt,
   onDecidePrisoner,
   onOpenMarket,
+  onRebuildInStone,
+  onRoofManor,
 }: {
   manor: VillageManor;
   onBuildTrail?: (direction: Direction8) => Promise<void>;
@@ -233,6 +300,10 @@ export function ManorUpgrades({
   onDecidePrisoner?: (id: string, action: PrisonerAction) => Promise<string | null | void>;
   /** Otevře panel Trh (markets.md – Pravidla 9); bez obsluhy je tlačítko zašedlé. */
   onOpenMarket?: () => void;
+  /** Přestavět dvorec na kámen (manor.md – Druhy dvorce). */
+  onRebuildInStone?: () => Promise<void>;
+  /** Nová střecha shořelého kamenného dvorce. */
+  onRoofManor?: () => Promise<void>;
 }): ReactElement {
   const [open, setOpen] = useState<'trail' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -322,6 +393,13 @@ export function ManorUpgrades({
           />
         </button>
       </Tooltip>
+      {manor.stone && (
+        <StoneManorButton
+          stone={manor.stone}
+          {...(onRebuildInStone ? { onRebuild: onRebuildInStone } : {})}
+          {...(onRoofManor ? { onRoof: onRoofManor } : {})}
+        />
+      )}
       {manor.fence && <FenceStat fence={manor.fence} />}
       <MerchantsStat market={manor.market} />
       {manor.slaves && <SlavesStat slaves={manor.slaves} />}

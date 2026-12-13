@@ -804,7 +804,7 @@ export function finishedEvent(
     dwellingId,
     fieldId: c.kind === 'field' ? c.fieldId : null,
     ...(c.craft && c.kind === 'dwelling' ? { craft: c.craft } : {}),
-    ...(c.church?.roofOnly ? { churchRoof: true as const } : {}),
+    ...(c.church?.roofOnly || c.stoneManor?.roofOnly ? { churchRoof: true as const } : {}),
   };
 }
 

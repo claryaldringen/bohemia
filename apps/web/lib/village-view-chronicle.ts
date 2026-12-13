@@ -691,6 +691,10 @@ function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finis
     // nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5)
     return event.churchRoof ? 'Kostel má novou střechu.' : 'Kostel je dostavěný.';
   }
+  if (kind === 'stone-manor') {
+    // nová střecha shořelého kamenného dvorce (manor.md – Požár)
+    return event.churchRoof ? 'Dvorec má novou střechu.' : 'Dvorec je kamenný.';
+  }
   if (kind === 'quarrying') return 'Kámen je nalámaný a leží na hromadě u cesty.';
   return 'Pole je založené – dá se osévat.';
 }
@@ -710,6 +714,7 @@ function cancelledText(kind: ConstructionKind, craft?: Craft, species?: PenSpeci
   if (kind === 'fortification') return 'Stavba opevnění se zrušila – hotové úseky stojí.';
   if (kind === 'quarry') return 'Stavba lomu se zrušila.';
   if (kind === 'church') return 'Stavba kostela se zrušila.';
+  if (kind === 'stone-manor') return 'Přestavba dvorce na kámen se zrušila.';
   if (kind === 'quarrying') return 'Lámání kamene se zrušilo – co se nalámalo, leží na hromadě.';
   return 'Stavba se zrušila.';
 }
@@ -2233,6 +2238,7 @@ export function constructionLabel(c: ConstructionSummary): string {
   if (c.kind === 'threshing-floor') return 'Humno';
   if (c.kind === 'pier') return 'Molo';
   if (c.kind === 'bridge') return 'Most';
+  if (c.kind === 'stone-manor') return 'Přestavba na kamenný dvorec';
   if (c.kind === 'fortification') return 'Opevnění';
   if (c.kind === 'demolition') return 'Bourání';
   if (c.kind === 'repair') return `Oprava – ${REPAIR_NAMES[c.repair?.structure ?? 'idol']}`;
