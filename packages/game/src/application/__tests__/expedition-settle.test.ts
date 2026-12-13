@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { commandParty, musterExpedition, type ExpeditionCommand } from '../expedition';
+import { OUTSIDE, edit, input, setup, type World } from './expedition-settle-world';
+
+// Odzbrojit a Vejít neozbrojených (plán Dobytí vsi, fáze 1 – Úloha 5; village-conquest.md – Odzbrojit
+// a nastěhovat se): Odzbrojit jde všude (předletové rozhodnutí N3), Vejít neozbrojených do obydlí
+// vsi rodu chce jen volné místo (Martin 13. 12. 2026) – jinak `house-full`.
+
+const ENTER = (villageId: string): ExpeditionCommand => ({
+  kind: 'enter',
+  target: { villageId, dwellingId: OUTSIDE },
+});
+
+/** Příkaz jako ve hře: nejdřív členům výpravy, jdou-li s nimi lidé ze vsi, pod zámkem `musterExpedition`. */
+async function verdict(w: World, command: ExpeditionCommand, people: number[]): Promise<unknown> {
+  const asked = input(w, command, people);
+  const first = await commandParty(w.deps, asked);
+  const r =
+    !first.ok && first.reason === 'recruits' ? await musterExpedition(w.deps, asked) : first;
+  return r.ok ? { ok: true } : { ok: false, reason: r.reason };
+}
+
+describe('commandParty – Odzbrojit', () => {
+  it('ozbrojení muži výpravy – záměr disarm s jejich čísly, kdekoli na mapě', async () => {
+    const w = await setup();
+    expect(await verdict(w, { kind: 'disarm' }, [20, 22])).toEqual({ ok: true });
+    expect(w.journeys.intents.at(-1)!.body).toEqual({ kind: 'disarm', people: [20, 22] });
+  });
+
+  it('bez ozbrojených – nobody (lidé ze vsi, už odzbrojení)', async () => {
+    const w = await setup();
+    expect(await verdict(w, { kind: 'disarm' }, [21])).toEqual({ ok: false, reason: 'nobody' });
+    edit(w, (s) => {
+      for (const m of s.members) m.disarmed = true;
+    });
+    expect(await verdict(w, { kind: 'disarm' }, [20, 22])).toEqual({
+      ok: false,
+      reason: 'nobody',
+    });
+  });
+});
+
+describe('commandParty – Vejít neozbrojených do obydlí vsi rodu', () => {
+  it('neozbrojená vesničanka jde do obydlí své vsi, je-li místo', async () => {
+    const w = await setup();
+    expect(await verdict(w, ENTER(w.homeId), [21])).toEqual({ ok: true });
+    expect(w.journeys.intents.at(-1)!.body).toMatchObject({
+      kind: 'enter',
+      target: { kind: 'house', villageId: w.homeId, dwellingId: OUTSIDE },
+      recruits: [expect.objectContaining({ ref: { villageId: w.homeId, personId: 21 } })],
+    });
+  });
+
+  it('plné obydlí – house-full', async () => {
+    const w = await setup(true);
+    expect(await verdict(w, ENTER(w.homeId), [21])).toEqual({ ok: false, reason: 'house-full' });
+  });
+
+  it('odzbrojení členové výpravy: místo ověří stejně jako krok (nastěhovaní, které ves nezapsala)', async () => {
+    const w = await setup();
+    edit(w, (s) => {
+      for (const m of s.members) m.disarmed = true;
+    });
+    expect(await verdict(w, ENTER(w.homeId), [20, 22])).toEqual({ ok: true });
+    edit(w, (s) => {
+      s.movedIn = [{ villageId: w.homeId, dwellingId: OUTSIDE, untilDay: 10 ** 7, people: 2 }];
+    });
+    expect(await verdict(w, ENTER(w.homeId), [20, 22])).toEqual({
+      ok: false,
+      reason: 'house-full',
+    });
+  });
+
+  it('ozbrojení muži do vlastního obydlí jdou i do plného (vejde se, kolik se vejde)', async () => {
+    const w = await setup(true);
+    expect(await verdict(w, ENTER(w.homeId), [20, 22])).toEqual({ ok: true });
+  });
+});

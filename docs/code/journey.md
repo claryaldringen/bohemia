@@ -3777,6 +3777,28 @@ Vzdá se, jakmile ho dostihne ozbrojený (jako každý neozbrojený). `isArmedMe
 do obydlí jako neozbrojený a nastěhuje se (Nastěhovat se, Budova).
 Testy: `domain/war/__tests__/journey-disarm.test.ts`.
 
+### Use-case a pohled: Odzbrojit a Vejít neozbrojených (plán Dobytí vsi, fáze 1 – Úloha 5 – `application/expedition.ts`, `expedition-view.ts`, `house-here.ts`)
+
+- **`ExpeditionCommand` `{ kind: 'disarm' }`** – `chooseFor` pošle dál jen členy výpravy (lidé ze vsi nemají co
+  odložit), `verifyDisarm` chce někoho, kdo se dá odzbrojit (`disarmable`: zbraň – `memberArmed` nebo luk –
+  a ne muž rodu, zajatec ani už odzbrojený), jinak `nobody`. **Žádné `no-house-here`** (předletové rozhodnutí N3 –
+  Odzbrojit jde všude). `bodyOf` zapíše `{ kind: 'disarm', people }`.
+- **Vejít neozbrojených** (`verifyHouse`) – `settlingOnly(plan)`: ve výběru je někdo a nikdo není ozbrojený
+  (`memberArmed` členů, `recruitArmed` lidí ze vsi); pak se do obydlí vsi výpravy nebo jiné vsi rodu na mapě
+  hloučku (`houseVillageHere`) ověří místo (`houseRoomRefusal`), jinak `house-full`. Místo je **totéž počítání jako
+  krok** (`settleMembers`): `dwellingRoom` jádra (kapacita − obyvatelé − `JourneyState.movedIn`, které ves
+  nezapsala) minus lidé výprav uvnitř – vlastní (`GroupInside`) i cizí z faktů mapy (`houseGroupsIn`,
+  `partiesOnCell`). Bez výpravy kapacita − `dwellingResidents`. S ozbrojenými ve výběru zůstává dosavadní
+  pravidlo (vejde se, kolik se vejde, bez `house-full`). Dvorec a dílna jsou obydlí jako ostatní (N1), kostel
+  ne. Neozbrojený člen i s plným domem u dveří dál stojí, rodinu ze sídla vsi krok nenastěhuje (`mayMoveIn`).
+- **Lidé ze vsi** (`chooseFor`) jdou s `enter` do obydlí **své vsi** ozbrojení i neozbrojení (Rozhodnutí plánu 8,
+  Martin 13. 12. 2026); s člověkem výpravy ve výběru zůstávají doma (jeden záměr bez zámku vsi).
+- **Pohled:** `PartyView.people[].disarmable` (`personView`: zbraň, ne muž rodu ani odzbrojený) a
+  `PartyView.groups[].houseHere` (`houseCellsOf` – hlouček na mapě vsi rodu, `houseVillageHere`; bez portů
+  `trade` chybí, jako `atHand`). Web: důvod u kurzoru `house-full` – „Dům je plný.“ (`HOUSE_FULL`).
+- Testy: `application/__tests__/expedition-settle.test.ts`, `expedition-view-disarm.test.ts` (svět
+  `expedition-settle-world.ts`), upravené `expedition-church.test.ts` (neozbrojení ze vsi s Vejít).
+
 ## Vybavení budov k dispozici (plán Dobývání budov – Úloha 2 – `domain/war/building-access.ts`)
 
 Pravidla: `docs/design/building-capture.md` – Vybavení budovy; technika (návrh Clauda): Rozhodnutí
