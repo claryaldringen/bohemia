@@ -253,6 +253,11 @@ export type VillageEventBody =
       quivers?: Record<string, number>;
       /** Kořist, kterou nastěhovaný nesl (`takeMembersLoot`) – dorazí s rodinou; chybí – žádná. */
       loot?: RaidLoot;
+      /**
+       * Epocha držitele cílové vsi, když se nastěhoval (`holderStamp`); převezme-li ves mezitím jiný
+       * držitel, muži rodu přijdou jako obyčejní lidé (`isHolderArrival`). Chybí – 0.
+       */
+      holderEpoch?: number;
     }
   /**
    * Kůň jezdce na výpravě (expeditions.md – Kůň; `applyJourneyHorse`): jezdec s `away` výpravy

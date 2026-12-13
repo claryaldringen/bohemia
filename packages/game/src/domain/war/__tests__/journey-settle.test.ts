@@ -320,4 +320,12 @@ describe('Nastěhovat se', () => {
     expect(r.state.herd?.group).toBe(second!.id);
     expect(r.events.filter((e) => e.body.kind === 'campaign-return')).toEqual([]);
   });
+
+  it('move-out nese epochu držitele cílové vsi (holderStamp) (I-1)', () => {
+    const world = houseWorld({});
+    world.villageAt('brod', SUMMER)!.holderEpoch = 3;
+    const r = run(world, settleParty({ women: 1 }, { villageId: 'brod', dwellingId: 4 }), 80);
+    const out = eventsOf(r.events, 'lhota').find((e) => e.body.kind === 'move-out')!;
+    expect(out.body).toMatchObject({ kind: 'move-out', holderEpoch: 3 });
+  });
 });

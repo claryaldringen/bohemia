@@ -3,6 +3,7 @@ import { villageSeatId } from '../village/people/seat';
 import { dwellingResidents } from '../village/people/people';
 import type { GridCell } from '../village/people/world-grid';
 import { APPOINT_LORD } from '../village/rules/rules-lord';
+import { holderStamp } from '../village/people/appoint-lord';
 import { DWELLINGS } from '../village/rules';
 import { dwellingStands } from '../village/people/household-move';
 import type { VillageState } from '../village/types';
@@ -204,6 +205,8 @@ export function settleMembers(
         ...(quivers ? { quivers } : {}),
         // kořist dorazí s rodinou (`MovingHousehold.loot`)
         ...(loot === null ? {} : { loot }),
+        // držitel cílové vsi teď – převezme-li ji mezitím jiný, muži rodu nepřijdou jako muži rodu
+        ...holderStamp(village),
       });
       // ves obydlí o nich ví až od příjezdu rodiny
       writeMoveIn(s, t.villageId, t.dwellingId, arrivesDay);

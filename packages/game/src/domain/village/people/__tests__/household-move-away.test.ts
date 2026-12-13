@@ -364,4 +364,33 @@ describe('závěrečná recenze – muži rodu, kořist, vůz', () => {
     expect(b.carts).toEqual([expect.objectContaining({ kind: 'two-wheel', builtDay: 40 })]);
     expect(b.looseOxen).toHaveLength(draft);
   });
+
+  it('ves mezitím převzal jiný držitel – muži rodu přijdou jako obyčejní lidé, bez lineMoves (I-1)', () => {
+    const b = villageWith([zemnice(4)], [man(1, 4)], { holderEpoch: 1 });
+    settleHousehold(b, 105, lineBody());
+    expect(b.people.some((p) => p.line === true)).toBe(false);
+    expect(b.lineMoves ?? []).toEqual([]);
+  });
+
+  it('move-out nese epochu cílové vsi, applyMoveOut ji i epochu vlastní vsi dá do pošty (I-1)', () => {
+    const a = villageWith([zemnice(3)], [man(10, 3, { away: { kind: 'journey', refId: 'j1' } })], {
+      holderEpoch: 2,
+    });
+    applyMoveOut(a, 100, { ...moveOut, holderEpoch: 5 });
+    const mail = a.outbox!.find((o) => o.body.kind === 'household-arrives')!;
+    expect(mail.body).toMatchObject({ holderEpoch: 5, fromHolderEpoch: 2 });
+  });
+
+  it('vrácená rodina (back) – epocha vlastní vsi rozhodne, lineMoves míří na vlastní ves (m-1)', () => {
+    const own = villageWith([zemnice(3)], [man(1, 3)], { holderEpoch: 2 });
+    // pošta u vrácené rodiny dává jako odesílatele vlastní ves (`village-mail.ts`)
+    const body = { ...lineBody(), back: true as const, fromVillageId: 'lhota', fromHolderEpoch: 2 };
+    settleHousehold(own, 105, body);
+    expect(own.people.some((p) => p.line === true && p.id !== 1)).toBe(true);
+    expect(own.lineMoves?.map((m) => m.fromVillageId)).toEqual(['lhota']);
+    const moved = villageWith([zemnice(3)], [man(1, 3)], { holderEpoch: 3 });
+    settleHousehold(moved, 105, body);
+    expect(moved.people.some((p) => p.line === true && p.id !== 1)).toBe(false);
+    expect(moved.lineMoves ?? []).toEqual([]);
+  });
 });

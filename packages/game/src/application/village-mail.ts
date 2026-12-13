@@ -476,7 +476,8 @@ export async function deliverVillageMail(
             villageId,
             day: Math.max(mail.day, village.state.lastDay),
             ref: `${mail.ref}:back`,
-            body: { ...rest, back: true, fromVillageId: mail.villageId },
+            // lidé nesou čísla vlastní vsi – odesílatelem je ona (`lineMoves` – `followLineMoves`)
+            body: { ...rest, back: true, fromVillageId: villageId },
           };
           if (await post(deps, back)) written++;
         }

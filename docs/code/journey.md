@@ -3580,7 +3580,8 @@ která není domovská, na mapě, kde stojí vybraní (`houseVillageOn`).
   rodina za ním jde bez ověření. Kdo se nevejde, stojí u dveří.
 - **Události** na den výpravy + 1 (`out.events`, pořadí): táž ves `away-ends` (`personIds`, `quivers` z
   `quiversHome`) a `moved-in`; jiná ves rodu `move-out` do vsi `toVillageId` s
-  `arrivesDay = den + APPOINT_LORD.daysPerMapStep × cellDistance(domov člověka, mapa hloučku)`.
+  `arrivesDay = den + APPOINT_LORD.daysPerMapStep × cellDistance(domov člověka, mapa hloučku)`
+  a epochou držitele cílové vsi (`holderStamp` – village-people.md, Nastěhování do jiné vsi rodu).
   Zbylé jídlo člověka jde do vsi odkud (`bringFoodHome`). Člen z výpravy zmizí hned (díl šípů
   z bojišť dalšího se počítá ze zbylých), hlouček bez lidí, dobytka a vozů také.
 - **Náklad nastěhovaného** (Martin 25. 11. 2026: „Pokud se lidé někam stěhují, berou si úplně vše“):

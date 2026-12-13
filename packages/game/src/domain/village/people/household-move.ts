@@ -23,7 +23,13 @@ import type {
   VillageState,
 } from '../types';
 import { addLoot } from '../../war/raid-apply';
-import { addLeavingFood, parentsOf, recordLineMove } from './appoint-lord';
+import {
+  addLeavingFood,
+  holderEpochOf,
+  isHolderArrival,
+  parentsOf,
+  recordLineMove,
+} from './appoint-lord';
 import { takeHerds, type LeavingFood } from './departure';
 import { removePeople } from './kinship';
 import { hostDwellingId } from './lodge';
@@ -233,6 +239,8 @@ export function applyMoveOut(
         // odesílatele doplní pošta (`deliverVillageMail`) – doména id vlastní vsi nezná
         fromVillageId: '',
         ...(tidings === undefined ? {} : { tidings }),
+        ...(body.holderEpoch === undefined ? {} : { holderEpoch: body.holderEpoch }),
+        ...(holderEpochOf(state) === 0 ? {} : { fromHolderEpoch: holderEpochOf(state) }),
       },
     },
   ];
@@ -270,7 +278,9 @@ function movedEvent(
  * v obydlí `dwellingId`, stojí-li (`dwellingStands`), jinak v `newcomerHome`, jinak v hostitelském
  * (`hostDwellingId`); vrácená rodina (`back` – cíl zanikl) jde rovnou do `newcomerHome`. Ves je
  * téhož rodu, proto muži rodu a šlechtici zůstávají, čím jsou, a muži rodu se zapíší do `lineMoves`
- * (jako dosazený vojvoda – `settleAppointee`; podle toho je rod najde). Zásoby jdou do zásob vsi,
+ * (jako dosazený vojvoda – `settleAppointee`; podle toho je rod najde) – jen nepřevzal-li ves mezitím
+ * jiný držitel (`isHolderArrival` s epochou cíle, u vrácené rodiny vlastní vsi), jinak přijdou jako
+ * obyčejní lidé bez `lineMoves` (`settleStrangers`). Zásoby jdou do zásob vsi,
  * zvířata do stád (dospělí `herdIn`, mláďata do `livestock.young`), vůz do vozů a voli bez ohrady
  * (`looseOxen`), kořist nastěhovaného do zásob (`addLoot`). Vrací zápis kroniky.
  */
@@ -281,10 +291,23 @@ export function settleHousehold(
 ): ChronicleEvent[] {
   const { household } = body;
   const people = structuredClone(household.people);
+  // ves mezitím převzal jiný držitel (vrácená rodina – vlastní ves): muži rodu a šlechtici přijdou
+  // jako obyčejní lidé, jako družina `settleStrangers` (`isHolderArrival`)
+  const holder = isHolderArrival(
+    state,
+    body.back === true ? body.fromHolderEpoch : body.holderEpoch,
+  );
+  if (!holder) {
+    for (const p of people) {
+      delete p.line;
+      delete p.noble;
+    }
+  }
   const { arrivals, idMap } = rehomePeople(state, people);
   state.people.push(...arrivals);
-  // muži rodu z jiné vsi rodu – nová id si rod najde podle přesunu (family-tree.md)
-  if (body.fromVillageId !== '') {
+  // muži rodu z jiné vsi rodu – nová id si rod najde podle přesunu (family-tree.md); u vrácené
+  // rodiny je odesílatelem vlastní ves, takže přesun míří z ní (`followLineMoves`)
+  if (holder && body.fromVillageId !== '') {
     for (const p of household.people) {
       const id = idMap.get(p.id);
       if (p.line !== true || id === undefined) continue;

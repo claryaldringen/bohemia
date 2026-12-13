@@ -1198,7 +1198,8 @@ Obydlí je ve vsi rodu na téže mapě (nebo na sousední): domácnost jde pošt
 Rozhodnutí plánu 4–6).
 
 - Tělo schránky `move-out` (`journeyId`, `personId`, `toVillageId`, `toName`, `dwellingId`,
-  `arrivesDay`, `quivers`) zavolá `applyMoveOut` (mutuje): jde **nastěhovaný a jeho domácnost, kdo je
+  `arrivesDay`, `quivers`, `loot`, `holderEpoch` – epocha držitele cílové vsi z výpravy, `holderStamp`)
+  zavolá `applyMoveOut` (mutuje): jde **nastěhovaný a jeho domácnost, kdo je
   doma** – kdo je pryč s jinou výpravou, zůstane (jeho `away` by v nové vsi nikdo neukončil). Místo
   se ověřuje jen pro nastěhovaného (výprava v den vstupu), rodina jde i do plného domu.
 - **Co si berou** (Martin 25. 11. 2026: „Pokud se lidé někam stěhují, berou si úplně vše“): poměrný
@@ -1213,11 +1214,19 @@ Rozhodnutí plánu 4–6).
   z výpravy (`quivers`, `bringQuivers` jako u `away-ends`). Nastěhovanému zmizí `away` výpravy.
 - Do `outbox` přibude pošta `household-arrives` (`ref` a `key` `move:<výprava>:<člověk>`, den
   `arrivesDay` = den příjezdu rodiny `APPOINT_LORD.daysPerMapStep × vzdálenost`; zprávy vsi
-  v den odchodu v těle `tidings`). Odesílatele (`fromVillageId`, `fromName`) doplní pošta.
-  Kronika odesílatele `moved-in` s `toVillage`.
+  v den odchodu v těle `tidings`; `holderEpoch` cíle z `move-out` a `fromHolderEpoch` – epocha vsi
+  odkud). Odesílatele (`fromVillageId`, `fromName`) doplní pošta; vrácené rodině (`back`) dá jako
+  odesílatele vlastní ves – lidé nesou její čísla (`village-mail.ts`). Kronika odesílatele `moved-in`
+  s `toVillage`.
 - `settleHousehold(state, day, body)` (mutuje) v cíli: nová id (`rehomePeople`); ves je téhož rodu,
   proto `line` a `noble` zůstanou a muži rodu se zapíší do `lineMoves` (`recordLineMove`, jako dosazený
-  vojvoda – `settleAppointee`; pošta bez odesílatele je nezapíše); obydlí `dwellingId`, stojí-li
+  vojvoda – `settleAppointee`; pošta bez odesílatele je nezapíše) – jen platí-li `isHolderArrival`
+  s epochou cíle (u vrácené rodiny `fromHolderEpoch` vlastní vsi). Převzal-li ves mezitím jiný držitel
+  (`forNewHolder`), přijdou jako obyčejní lidé bez `line`, `noble` a `lineMoves` (jako `settleStrangers`).
+  Vrácená rodina zapíše přesun z vlastní vsi, takže hlavu rodu najde `followLineMoves`
+  (`application/player-lord.ts`); ten bere jako „na cestě“ i čekající `household-arrives` s mužem
+  (původní id v `household.people`, ves v `fromVillageId`), takže hlavu rodu na cestě worker neuzná za
+  mrtvou; obydlí `dwellingId`, stojí-li
   (`dwellingStands`), jinak `newcomerHome`, jinak `hostDwellingId`; jídlo do zásob (`addLeavingFood`),
   zvířata do stád (dospělí `herdIn`, letošní mláďata do `livestock.young`), vůz do vozů (`addCart`
   se stářím) a voli do `looseOxen`, kořist do zásob (`addLoot`). `back` – vrácená rodina jde rovnou do

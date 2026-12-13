@@ -58,7 +58,12 @@ describe('pošta household-arrives', () => {
     const back = (await inboxOf(w, w.h)).filter((e) => e.body.kind === 'household-arrives');
     expect(back).toEqual([
       expect.objectContaining({
-        body: expect.objectContaining({ kind: 'household-arrives', back: true }),
+        // lidé nesou čísla vlastní vsi – odesílatelem vrácené rodiny je ona (m-1, `lineMoves`)
+        body: expect.objectContaining({
+          kind: 'household-arrives',
+          back: true,
+          fromVillageId: w.h,
+        }),
       }),
     ]);
     expect((await inboxOf(w, w.m)).filter((e) => e.body.kind === 'household-arrives')).toEqual([]);

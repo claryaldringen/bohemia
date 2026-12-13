@@ -689,7 +689,7 @@ export type MarketMailBody =
    * a nastěhovat se; `applyMoveOut` → `settleHousehold`): `key` = `ref` pošty (`move:<výprava>:<člověk>`),
    * `dwellingId` obydlí cíle, kam se nastěhovali; `fromVillageId` a `fromName` doplní pošta.
    * `back` – cílová ves zanikla, rodina se vrací odesílateli (jako `stranded-people`) a usadí se
-   * v nejvhodnějším obydlí. `tidings` – zprávy vsi odkud v den odchodu (jako `lord-arrives`).
+   * v nejvhodnějším obydlí; odesílatelem (`fromVillageId`) je pak vlastní ves – lidé nesou její čísla. `tidings` – zprávy vsi odkud v den odchodu (jako `lord-arrives`).
    */
   | {
       kind: 'household-arrives';
@@ -700,6 +700,10 @@ export type MarketMailBody =
       fromName?: string;
       back?: true;
       tidings?: TidingFact[];
+      /** Epocha držitele cílové vsi z `move-out` (`isHolderArrival` v cíli). Chybí – 0. */
+      holderEpoch?: number;
+      /** Epocha držitele vsi odkud v den odchodu – rozhodne u vrácené rodiny (`back`). Chybí – 0. */
+      fromHolderEpoch?: number;
     }
   | { kind: 'guests-plague'; personIds: number[]; until: number }
   /**
