@@ -23,6 +23,7 @@ import {
 } from './journey-homes';
 import { forestDoorFor, forestRegionAt } from './forest-regions';
 import { churchDoorOf, exitGroups, houseDoor, insideGroupIds, sameInside } from './journey-inside';
+import { disarm } from './journey-disarm';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
@@ -112,6 +113,9 @@ export function applyCommand(
       break;
     case 'dismount':
       dismount(s, command, ctx);
+      break;
+    case 'disarm':
+      disarm(s, chosenMembers(s, command.people));
       break;
     case 'hunt':
       addHome(s, command.home);

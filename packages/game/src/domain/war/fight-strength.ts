@@ -4,6 +4,7 @@ import { villageHappiness } from '../village/people/happiness';
 import { ageYears } from '../village/people/people';
 import { AGE, BOWYER } from '../village/rules';
 import type { Horse, Person, VillageState } from '../village/types';
+import type { JourneyMember } from './journey-types';
 import { WAR } from './rules-war';
 import { bowSkillOf, lineManStrength, villagerStrength } from './strength';
 
@@ -101,11 +102,45 @@ export function fightStrength(
   }
   const bow = bowOf(person);
   const kit = bowyerKit(home, person, day);
-  const age = ageYears(person.bornDay, day);
-  const man = person.sex === 'male' && age >= WAR.defenderAges.manFrom && age < AGE.elder;
-  if (man) {
+  if (isDefenderMan(person, day)) {
     const strength = villagerStrength(false, villageHappiness(home));
     return { strength, line: false, armed: true, ...bow, ...(kit ?? {}) };
   }
   return { strength: WAR.strength.defenderOther, line: false, ...bow, ...(kit ?? {}) };
+}
+
+/** Muž v letech obránce (`WAR.defenderAges.manFrom` až pod `AGE.elder`) – jedno místo pro `fightStrength` i výpravu. */
+export function isDefenderMan(person: Pick<Person, 'sex' | 'bornDay'>, day: number): boolean {
+  const age = ageYears(person.bornDay, day);
+  return person.sex === 'male' && age >= WAR.defenderAges.manFrom && age < AGE.elder;
+}
+
+/**
+ * Síla člena výpravy: odzbrojený (village-conquest.md – Odzbrojit) je neozbrojený – síla
+ * `WAR.strength.defenderOther`, bez `armed` a bez luku (luk a toulec má dál u sebe, ale nestřílí);
+ * jinak `fightStrength`.
+ */
+export function memberFightStrength(
+  m: Pick<JourneyMember, 'disarmed'>,
+  home: Parameters<typeof fightStrength>[0],
+  person: Person,
+  day: number,
+  horse: Horse | null,
+): FightStrength {
+  if (m.disarmed === true) return { strength: WAR.strength.defenderOther, line: false };
+  return fightStrength(home, person, day, horse);
+}
+
+/**
+ * Ozbrojený člen podle údajů výpravy (pohled): ne zajatec, ne odzbrojený, muž rodu nebo muž
+ * v letech obránce (`isDefenderMan`; člen bez dne narození je neozbrojený).
+ */
+export function memberArmed(
+  m: Pick<JourneyMember, 'line' | 'female' | 'bornDay' | 'disarmed' | 'captive'>,
+  day: number,
+): boolean {
+  if (m.captive !== undefined || m.disarmed === true) return false;
+  if (m.line === true) return true;
+  if (m.female === true || m.bornDay === undefined) return false;
+  return isDefenderMan({ sex: 'male', bornDay: m.bornDay }, day);
 }

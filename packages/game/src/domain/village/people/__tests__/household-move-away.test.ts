@@ -159,7 +159,7 @@ describe('applyMoveOut', () => {
     expect(kept.riderId).toBeUndefined();
   });
 
-  it('toulec nastěhovaného s lukem přejde na hodnotu z výpravy (quivers)', () => {
+  it('toulec nastěhovaného s lukem přejde na hodnotu z výpravy (quivers) a spolu s lukem do zásob nové vsi', () => {
     const a = villageWith(
       [zemnice(3), zemnice(7)],
       [man(10, 3, { away: { kind: 'journey', refId: 'j1' }, quiver: 5 }), man(20, 7)],
@@ -168,7 +168,8 @@ describe('applyMoveOut', () => {
     applyInboxDay(a, 100, [eventOf(100, { ...moveOut, quivers: { '10': 9 } })]);
     const body = a.outbox![0]!.body;
     if (body.kind !== 'household-arrives') throw new Error('Pošta household-arrives chybí.');
-    expect(body.household.people[0]!.quiver).toBe(9);
+    expect(body.household.arms).toEqual({ bows: 1, arrows: 9 });
+    expect(body.household.people[0]!.quiver).toBeUndefined();
   });
 
   it('člověk není – nic', () => {

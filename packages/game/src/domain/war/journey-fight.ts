@@ -14,7 +14,7 @@ import {
 import { cellKey, gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { beatAtDoor, doorHeld, doorQueue, leaveDoor } from './church-door-fight';
 import type { Defender } from './defenders';
-import { fightStrength } from './fight-strength';
+import { memberFightStrength } from './fight-strength';
 import { homeVillage, riderHorse } from './journey-horses';
 import { chooseFoe, sameTarget, standApart, stopRest, turnHome } from './journey-parties';
 import { approachBridge } from './journey-bridge';
@@ -574,7 +574,8 @@ export function attackersOf(
       own === home ? people.get(m.ref.personId) : own?.people.find((x) => x.id === m.ref.personId);
     if (!own || !person || !sameCell(g.cell, cell)) continue;
     const horse = m.mounted ? (riderHorse(own, person.id, m.horseId, s.day)?.horse ?? null) : null;
-    const { strength, line, bowSkill, bowStrength, armed } = fightStrength(
+    const { strength, line, bowSkill, bowStrength, armed } = memberFightStrength(
+      m,
       own,
       person,
       s.day,

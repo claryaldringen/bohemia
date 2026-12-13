@@ -3633,3 +3633,21 @@ claim.tick)` v `journey.ts`, stejně jako `groupSetOut` pro scénu: zpět po sou
   podruhé nic), `step-journeys-fight.test.ts` (nárok a předání přes worker jednou – stojící stádo
   i stádo, které jde domů kolem cizích lidí),
   `packages/db` `journey-repository.db.test.ts` (`herdsOnCell` z bodů výprav).
+
+## Odzbrojit (village-conquest.md – Odzbrojit a nastěhovat se – `domain/war/journey-disarm.ts`)
+
+Příkaz `{ kind: 'disarm'; people? }` (`journey-parties.ts`, `case 'disarm'`) – vybraní lidé (`chosenMembers`:
+aktivní, ne zajatci, ne uvnitř budovy) odloží zbraně. **Jde všude** (předletové rozhodnutí N3, návrh
+Clauda – žádná podmínka domu, žádná událost do vsi, žádné `arms-laid`). `disarm(s, chosen)` nastaví
+`JourneyMember.disarmed = true` ozbrojeným (`memberArmed` – muž v letech obránce `isDefenderMan`), kdo není muž
+rodu ani zajatec; ostatní (žena, chlapec, stařec, muž rodu) zůstanou beze změny, opakovaný příkaz nic nemění.
+Luk a toulec si člen **nechá u sebe** (`hasBow`, `quiver` zůstávají – návrat domů je vrátí `away-ends.quivers`
+jako dnes); do `arms` vsi je odevzdá až nastěhovaný (`moved-in`, `household-arrives` – village-people.md, Luk
+a toulec u člověka). NPC velitel `disarm` nedává (`npcCommands` ho nechá projít beze změny).
+
+Odzbrojený je do konce výpravy neozbrojený: `memberFightStrength` (`fight-strength.ts`) mu dá sílu
+`WAR.strength.defenderOther` bez `armed` a bez luku, v boji nestřílí (`attackerBow` vrací {}, `archersOfMembers`
+ho vynechá a fakta hloučku nesou `PartyPresence.groups[].disarmed` → `PartySpot.disarmed` v `partyDefenders`).
+Vzdá se, jakmile ho dostihne ozbrojený (jako každý neozbrojený). **Odloženo:** úprava funkce Ozbrojený člen v `journey-inside.ts`
+(Vejít – dobývání budov) v této větvi ještě není; až se sloučí, musí pro ozbrojeného vracet false pro `disarmed`.
+Testy: `domain/war/__tests__/journey-disarm.test.ts`.

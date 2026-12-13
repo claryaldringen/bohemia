@@ -97,6 +97,12 @@ export interface JourneyMember {
   /** Muž rodu (`isLineMan`) – na lovu nosí luk a padlý zemře 1 : 3; chybí = vesničan. */
   line?: true;
   /**
+   * Odzbrojený (příkaz `disarm`; village-conquest.md – Odzbrojit a nastěhovat se): do konce výpravy
+   * neozbrojený (`memberFightStrength`), nestřílí. Luk a toulec má dál u sebe – do zásob vsi je
+   * odevzdá až při nastěhování. Chybí – ne.
+   */
+  disarmed?: true;
+  /**
    * Má luk (archery.md – Pravidla 1; `Person.hasBow` při vyslání). Chybí – bod uložený před
    * toulcem: luk má muž rodu (`line`; `memberHasBow`). Zapisuje se jen, liší-li se od toho.
    */
@@ -853,6 +859,8 @@ export interface PartyPresence {
     members: number[];
     riders?: PartyRider[];
     archers?: PartyArcher[];
+    /** Odzbrojení lidé hloučku (`JourneyMember.disarmed`) – bojují jako neozbrojení. */
+    disarmed?: number[];
   }[];
   /**
    * Hloučky skupiny v kostele `churchId` vsi `villageId` (plán 2026-12-10-church-attack – Úloha 6):
@@ -1361,6 +1369,8 @@ export type JourneyCommand =
   | { kind: 'recall'; cells: GridCell[] }
   | { kind: 'saddle'; people?: number[]; recruits?: JourneyRecruit[]; home?: CampaignVillage }
   | { kind: 'dismount'; people?: number[] }
+  /** Odzbrojit (village-conquest.md): vybraní ozbrojení muži (ne muži rodu) odloží zbraně – `disarm`. */
+  | { kind: 'disarm'; people?: number[] }
   /** Lov vsi `home` (Úloha B9 – chybí = `home` výpravy). */
   | { kind: 'hunt'; start: HuntStart; home?: CampaignVillage }
   | { kind: 'strike'; people?: number[]; recruits?: JourneyRecruit[]; home?: CampaignVillage }

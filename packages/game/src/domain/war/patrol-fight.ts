@@ -5,7 +5,7 @@ import { MissingData, sameCell, type TickContext } from './tick-context';
 import type { CampaignAttack, CampaignJourneyCommand } from './war-types';
 import type { RaidHost } from './raid-host';
 import type { Defender } from './defenders';
-import { fightStrength } from './fight-strength';
+import { memberFightStrength } from './fight-strength';
 import { riderHorse } from './journey-horses';
 import { quiversOf } from './journey-quiver';
 import type { LootArms, PartyArcher, PartyRider } from './journey-types';
@@ -66,6 +66,11 @@ export interface PartySpot {
    * (`fightStrength` – bod registru hlídek, starší fakta).
    */
   archers?: readonly PartyArcher[];
+  /**
+   * Odzbrojení lidé hloučku (`JourneyMember.disarmed`; village-conquest.md – Odzbrojit): bojují
+   * jako neozbrojení – síla `defenderOther`, bez luku. Chybí – nikdo.
+   */
+  disarmed?: readonly number[];
 }
 
 /**
@@ -98,7 +103,8 @@ export function partyDefenders(
       taken.add(id);
       const mounted = horses.has(id);
       const horse = mounted ? (riderHorse(home, id, horses.get(id), day)?.horse ?? null) : null;
-      const { strength, line, bowSkill, bowStrength, armed, ...kit } = fightStrength(
+      const { strength, line, bowSkill, bowStrength, armed, ...kit } = memberFightStrength(
+        { ...(spot.disarmed?.includes(id) ? { disarmed: true as const } : {}) },
         home,
         p,
         day,

@@ -8,7 +8,7 @@ import { fireInBattle } from './battle-fire';
 import { structureInBattle } from './journey-structure';
 import type { CampaignLoot, CampaignMember, CampaignVillage } from './war-types';
 import { MissingData, villageEvent, type TickContext, type TickOut } from './tick-context';
-import { fightStrength } from './fight-strength';
+import { memberFightStrength } from './fight-strength';
 import { journeyCarts } from './journey-carts';
 import { homeVillage, riderHorse } from './journey-horses';
 import { npcControl, npcRaidLead, npcRaidOrders } from './journey-npc';
@@ -93,7 +93,7 @@ export function raidHostOf(
     const person = own === home ? people.get(id) : own?.people.find((p) => p.id === id);
     const horse =
       m?.mounted && own && person ? (riderHorse(own, id, m.horseId, s.day)?.horse ?? null) : null;
-    const power = own && person ? fightStrength(own, person, s.day, horse) : null;
+    const power = own && person ? memberFightStrength(m ?? {}, own, person, s.day, horse) : null;
     const status =
       !m || !person || m.status !== 'active'
         ? 'fallen'

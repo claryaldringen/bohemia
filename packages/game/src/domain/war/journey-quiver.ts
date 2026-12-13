@@ -28,8 +28,10 @@ export function setMemberQuiver(m: JourneyMember, quiver: number): void {
 
 /** Luk a toulec člověka výpravy do útočníka boje – jen co se liší od výchozího (luk = muž rodu, plný). */
 export function attackerBow(
-  m: Pick<JourneyMember, 'hasBow' | 'line' | 'quiver'>,
+  m: Pick<JourneyMember, 'hasBow' | 'line' | 'quiver' | 'disarmed'>,
 ): Pick<BattleAttacker, 'bow' | 'quiver'> {
+  // odzbrojený luk nese, ale nestřílí
+  if (m.disarmed === true) return {};
   const bow = memberHasBow(m);
   return {
     ...(bow !== (m.line === true) ? { bow } : {}),
@@ -42,10 +44,12 @@ export function attackerBow(
  * hlouček od výchozího stavu (luk má právě muž rodu, toulec plný), jinak null.
  */
 export function archersOfMembers(men: readonly JourneyMember[]): PartyArcher[] | null {
-  const plain = men.every((m) => m.hasBow === undefined && m.quiver === undefined);
+  const plain = men.every(
+    (m) => m.hasBow === undefined && m.quiver === undefined && m.disarmed === undefined,
+  );
   if (plain) return null;
   return men
-    .filter((m) => memberHasBow(m))
+    .filter((m) => memberHasBow(m) && m.disarmed !== true)
     .map((m) => ({ personId: m.ref.personId, quiver: memberQuiver(m) }));
 }
 

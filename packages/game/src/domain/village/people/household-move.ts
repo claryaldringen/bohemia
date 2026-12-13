@@ -16,6 +16,7 @@ import { addLeavingFood } from './appoint-lord';
 import { takeHerds, type LeavingFood } from './departure';
 import { removePeople } from './kinship';
 import { hostDwellingId } from './lodge';
+import { personHasBow, personQuiver } from '../../war/fight-strength';
 import { occupants } from './people';
 import { ARRIVAL_HOME, rehomePeople } from './transfer-people';
 
@@ -36,6 +37,32 @@ export function dwellingStands(
   return state.dwellings.some((d) => d.id === dwellingId && !isDisused(d));
 }
 
+/** Luk a šípy odložené člověkem při nastěhování (`arms` vsi) – `bows` je 1, šípy z jeho toulce. */
+export interface LaidArms {
+  bows: number;
+  arrows: number;
+}
+
+/**
+ * Nastěhovaný odevzdá luk a toulec (village-conquest.md – Odzbrojit; N3: odzbrojený si je nesl
+ * u sebe, do zásob vsi přejdou až teď): člověku zmizí `hasBow` i toulec, vrací, co odložil. Bez luku
+ * – null.
+ */
+export function layDownBow(person: Person): LaidArms | null {
+  if (!personHasBow(person)) return null;
+  const laid = { bows: 1, arrows: personQuiver(person) };
+  delete person.hasBow;
+  delete person.quiver;
+  return laid;
+}
+
+/** Přičte odložený luk a šípy do zásob vsi (`arms`). */
+function addArms(state: VillageState, laid: LaidArms): void {
+  const arms = (state.arms ??= {});
+  arms.bows = (arms.bows ?? 0) + laid.bows;
+  arms.arrows = (arms.arrows ?? 0) + laid.arrows;
+}
+
 /**
  * Nastěhování v téže vsi (mutuje): celá domácnost člověka `personId` do obydlí `dwellingId`, i ti,
  * kdo jsou pryč (id se nemění). Místo ověřila výprava v den vstupu – rodina jde i do plného domu
@@ -53,6 +80,8 @@ export function moveHouseholdInto(
   if (!dwellingStands(state, dwellingId)) return [];
   const household = householdOf(state, personId);
   for (const p of household) p.dwellingId = dwellingId;
+  const laid = layDownBow(mover);
+  if (laid !== null) addArms(state, laid);
   return [
     {
       day,
@@ -75,6 +104,8 @@ export interface MovingHousehold {
   food: LeavingFood;
   /** Kusy dobytka (dospělí i letošní mláďata dohromady); chybí = žádné. */
   herds?: Partial<Record<HerdSpecies, number>>;
+  /** Luk a šípy nastěhovaného (`layDownBow`) – nová ves je přidá do zásob; chybí = žádné. */
+  arms?: LaidArms;
 }
 
 /**
@@ -145,7 +176,13 @@ export function applyMoveOut(
   });
   removePeople(state, ids);
   const tidings = tidingsOf(state, day);
-  const household: MovingHousehold = { moverId: mover.id, people, ...share };
+  const laid = layDownBow(people.find((p) => p.id === mover.id) ?? mover);
+  const household: MovingHousehold = {
+    moverId: mover.id,
+    people,
+    ...share,
+    ...(laid === null ? {} : { arms: laid }),
+  };
   const ref = `move:${body.journeyId}:${body.personId}`;
   state.outbox = [
     ...(state.outbox ?? []),
@@ -219,6 +256,7 @@ export function settleHousehold(
     for (const p of arrivals) if (p.dwellingId === ARRIVAL_HOME) p.dwellingId = home;
   }
   addLeavingFood(state, household.food);
+  if (household.arms !== undefined) addArms(state, household.arms);
   if (household.herds !== undefined) herdIn(state, household.herds);
   const mover = people.find((p) => p.id === household.moverId);
   return [movedEvent(day, mover ?? {}, arrivals.length, { fromVillage: body.fromName })];

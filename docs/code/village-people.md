@@ -1158,6 +1158,12 @@ rod a lukař“). Lukař se přidá s řemeslem (Úloha 8 a 10) do `isVillageArc
   (`sweepField` – `RaidResult.field`, `bowsTaken`, kořist útočníka); `bowsTaken` proto nic neodečítá.
 - **Hosté z ochrany** se vrací domů s toulcem z boje (`GuardLosses.quivers`, `guard-losses` i bez ztrát).
 - **Odchod celé vsi** nese `arms` (luky a šípy) i lidi s lukem – `CARRIED_STOCKS`.
+- **Odložený luk (Odzbrojit – journey.md; N3)** – odzbrojený člen výpravy luk a toulec nese u sebe, ves je
+  nemění. Nastěhovaný je odevzdá do zásob své nové vsi: `layDownBow` (`people/household-move.ts`) – člověku
+  zmizí `hasBow` a `quiver`, do `arms` jde 1 luk a šípy z toulce (`personQuiver`; `away-ends.quivers` toulec
+  před tím přinesly). V téže vsi to dělá `moved-in` (`moveHouseholdInto`), do jiné vsi rodu `applyMoveOut`
+  vloží odložené do `MovingHousehold.arms` a `settleHousehold` je přičte do `arms` cílové vsi. Člen
+  domácnosti, který nebyl nastěhovaný, si luk nechá.
 - **Testy** – `people/__tests__/archers.test.ts`, `war/__tests__/raid-archery.test.ts`.
 
 ## Rod uvnitř – odtržení vojvody (plán 2026-12-11-peace-pledge – Úloha 5)

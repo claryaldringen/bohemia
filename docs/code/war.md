@@ -18,6 +18,9 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
 
 ## Síla
 
+- **Odzbrojený člen výpravy** (`memberFightStrength`, `isDefenderMan`, `memberArmed` – `fight-strength.ts`): síla
+  `WAR.strength.defenderOther`, bez `armed` a bez luku; `journey-raid.ts`, `journey-fight.ts` i `patrol-fight.ts`
+  berou sílu člena přes `memberFightStrength` (journey.md – Odzbrojit).
 - `domain/war/rules-war.ts` – `WAR` (čísla war.md – Čísla; čísla opevnění jsou ve `FORTIFICATIONS`).
 - `domain/war/strength.ts` – `militaryExperience` ((boj + luk) ÷ 2), `lineManStrength` (muž rodu,
   kůň přes `riderPower`), `villagerStrength` (0,4, nucený × 0,5, štěstí přes `happinessLaborFactor`),
