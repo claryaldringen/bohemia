@@ -14,6 +14,7 @@ import { currentLord, isLineMan, isDynastyTracked, moveIntoManor, wivesOf } from
 import { isVillageExtinct } from '../core/extinction';
 import { removePeople } from './kinship';
 import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import { ageYears, isAway } from './people';
 import { APPOINT_LORD } from '../rules/rules-lord';
 import { successorOf } from './succession';
@@ -238,7 +239,7 @@ function settleStrangers(state: VillageState, party: AppointeeParty): ChronicleE
   const { arrivals } = rehomePeople(state, party.people);
   state.people.push(...arrivals);
   // nejstarší obydlí mimo dvorec, jinak dvorec
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   const home = state.dwellings.find((d) => d.id !== manor)?.id ?? manor;
   for (const p of arrivals) {
     if (p.dwellingId === ARRIVAL_HOME && home !== undefined && home !== null) p.dwellingId = home;

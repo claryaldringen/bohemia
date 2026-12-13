@@ -40,7 +40,7 @@ import {
 } from '..';
 import type { Point } from '../../placement/polygon';
 import { giveWayToBuilding } from '../../buildings/land-taken';
-import { villageManorId } from '../../people/manor';
+import { villageSeatId } from '../../people/seat';
 import { currentLord } from '../../people/dynasty';
 import { DIRECTION_VECTORS } from '../../trade/trail-axis';
 import { obstacleChangesAt, recordClearedObstacles } from '../../core/obstacles';
@@ -177,7 +177,7 @@ export function gateRoadCrossings(
 
 /** Kotva vsi – dvorec, bez něj střed obydlí (fortifications.md – Brány); bez obydlí střed mapy. */
 export function villageAnchor(state: VillageState): RoadPoint {
-  const manorId = villageManorId(state);
+  const manorId = villageSeatId(state);
   const manor = manorId === null ? undefined : state.dwellings.find((d) => d.id === manorId);
   if (manor) return { x: manor.position.x, z: manor.position.z };
   if (state.dwellings.length === 0) return { x: 0, z: 0 };

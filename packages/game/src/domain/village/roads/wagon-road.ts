@@ -7,7 +7,7 @@ import {
   type ObstacleKind,
   type ObstacleLayer,
 } from '../../landscape';
-import { villageManor } from '../people/manor';
+import { villageSeat } from '../people/seat';
 import {
   obstacleChangesAt,
   obstacleStatus,
@@ -1070,7 +1070,7 @@ export function villageWagonEarthworks(state: VillageState): WagonPlanEarthwork[
 
 /** Střed vsi pro směr stavby – dvorec, jinak těžiště obydlí; bez obydlí null. */
 export function wagonHome(state: VillageState): PathPoint | null {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (manor) return { x: manor.position.x, z: manor.position.z };
   if (state.dwellings.length === 0) return null;
   return {

@@ -4,7 +4,7 @@
 
 import { currentLord } from './dynasty';
 import { householdHead } from './households';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import type { ChronicleEstate, ChroniclePerson, Person, VillageState } from '../types';
 
 type EstateState = Pick<
@@ -36,7 +36,7 @@ function estateOf(state: EstateState, p: Person, day: number): ChronicleEstate {
   if (p.mason) return { title: p.mason, kin: 'head' };
   const lord = currentLord(state);
   if (lord && p.spouseId === lord.id) return { title: 'voivode', kin: 'wife' };
-  const manor = villageManorId(state) === p.dwellingId;
+  const manor = villageSeatId(state) === p.dwellingId;
   const title: ChronicleEstate['title'] = manor
     ? 'voivode'
     : (state.dwellings.find((d) => d.id === p.dwellingId)?.workshop?.craft ?? 'farmer');

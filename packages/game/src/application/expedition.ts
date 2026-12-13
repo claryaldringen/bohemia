@@ -3,7 +3,8 @@ import type { Landscape } from '../domain/landscape';
 import { churchDoor } from '../domain/village/buildings/church-geometry';
 import { churchRoofed } from '../domain/village/buildings/church-roof';
 import { villageGate } from '../domain/village/people/departure';
-import { villageManor, villageManorId } from '../domain/village/people/manor';
+import { villageManorId } from '../domain/village/people/manor';
+import { villageSeat } from '../domain/village/people/seat';
 import { isJourneyAway } from '../domain/village/people/people';
 import { homeOf as homeOfVillage, homeVillageIds, memberKey } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
@@ -2099,7 +2100,7 @@ function takeAnimals(
  * (`declare-hunt.ts`).
  */
 export function journeyHome(state: VillageState, cell: GridCell, landscape: Landscape): Pos {
-  if (villageManor(state)) return villageGate(state, landscape);
+  if (villageSeat(state)) return villageGate(state, landscape);
   const manorId = villageManorId(state);
   const site =
     manorId === null

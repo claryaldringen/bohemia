@@ -17,7 +17,7 @@ import {
   isInjured,
   isVillageArcher,
   MASON_CRAFTS,
-  villageManorId,
+  villageSeatId,
   recruitOf,
   onExpedition,
   personHasBow,
@@ -211,7 +211,7 @@ export function scenePersons(
     ...(p.mason ? { master: p.mason } : p.priest ? { master: 'priest' as const } : {}),
   }));
   const roles = personRoles(people, {
-    manor: villageManorId(state),
+    manor: villageSeatId(state),
     lordId: state.dynasty?.lordId ?? null,
     craft: (home) => crafts.get(home) ?? null,
   });

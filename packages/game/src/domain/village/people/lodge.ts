@@ -7,7 +7,7 @@ import { lacksLord } from './appoint-lord';
 import { displacedCount } from './displaced';
 import { rodBaptized } from './faith';
 import { isEmptyLogHouse } from './log-house-settle';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 
 // Stavební huť – pozvání a příchod mistrů (stone-masonry.md – Stavební huť). Mistři a kněz jsou
 // obyčejné osoby vsi (`Person.mason`, `Person.priest`): jedí ze zásob vsi, ale se vsí nepracují.
@@ -101,7 +101,7 @@ function emptyLogHouseId(state: VillageState): number | undefined {
 
 /** Hostitel pro mistra bez obydlí: dvorec vojvody, jinak první obydlí v provozu. */
 function hostDwellingId(state: VillageState): number | undefined {
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   if (manor !== null && state.dwellings.some((d) => d.id === manor)) return manor;
   return state.dwellings.filter((d) => !isDisused(d)).sort((a, b) => a.id - b.id)[0]?.id;
 }

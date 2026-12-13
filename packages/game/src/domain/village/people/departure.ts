@@ -25,7 +25,7 @@ import {
   type CarriedStocks,
 } from './belongings';
 import { removePeople } from './kinship';
-import { villageManor } from './manor';
+import { villageSeat } from './seat';
 import { dwellingGatePoint } from '../paths/network-grid';
 import { ageGroup, ageYears, hidesInForest, onExpedition } from './people';
 import { relocationBlock } from './relocation';
@@ -937,7 +937,7 @@ export function settlersOf(state: VillageState): Settlers {
 
 /** Odkud ves vychází na cestu: dvorec, jinak první obydlí či staveniště; bez nich střed mapy. */
 export function villageCentre(state: VillageState): { x: number; z: number } {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   const position =
     manor?.position ??
     state.dwellings[0]?.position ??
@@ -954,7 +954,7 @@ export function villageCentre(state: VillageState): { x: number; z: number } {
  * kudy ze vsi ven). Bez hotového dvorce `villageCentre`.
  */
 export function villageGate(state: VillageState, landscape: Landscape): { x: number; z: number } {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (!manor) return villageCentre(state);
   const gate = dwellingGatePoint(landscape, {
     type: manor.type,

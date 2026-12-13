@@ -4,7 +4,7 @@ import { guestsLeavePlague } from '../village/disasters/plague-trips';
 import { isVillageClosed, quarantineReturn } from '../village/disasters/village-closed';
 import { isDynastyTracked, lineMen } from '../village/people/dynasty';
 import { chroniclePerson } from '../village/people/estate';
-import { villageManorId } from '../village/people/manor';
+import { villageSeatId } from '../village/people/seat';
 import { ageYears, isAway, laborPerDay } from '../village/people/people';
 import type {
   AwayKind,
@@ -252,7 +252,7 @@ export function endAway(
  * Stav nemění.
  */
 export function corveeWorkers(state: VillageState, day: number): Person[] {
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   const line = isDynastyTracked(state) ? new Set(lineMen(state).map((p) => p.id)) : new Set();
   const kept = (p: Person): boolean =>
     line.has(p.id) || (p.spouseId !== undefined && line.has(p.spouseId));

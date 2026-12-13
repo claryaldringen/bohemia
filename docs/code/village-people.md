@@ -108,7 +108,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   - **Testy:** `people/__tests__/log-house-settle.test.ts` (i vcelku = po kouscích, vypletený dům
     a stěhování do lepšího).
 
-- **Vojvodova rodina** ([lord.md](../design/lord.md)): `lord.ts` – `lordFamily` (ves bez rodu:
+- **Vojvodova rodina** ([lord.md](../design/lord.md)): `lord.ts` – `lordFamily` (dvorec = sídlo vsi, `villageSeatId`: ves bez dvorce – `manorId: null` – ji drží od domu vojvody, bez vojvody nikdo; ves bez rodu:
   vojvoda = `householdHead` dvorce, jen muž – dvorec vdovy vojvodu nemá; `trainees` potomci po
   meči od 7 let, `household` ženy rodiny, `others` zbytek – zeť pracuje se vsí; ves s rodem viz
   Rod vojvody – Výcvik), `trainingHours` (vojvoda

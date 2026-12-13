@@ -10,7 +10,7 @@ import { relineRoad } from '../paths/road-lining';
 // lesem, ať se les vykácí.“) – kácení je práce úseku, posvátným dubům a hájům se trasa vyhne.
 // Čisté funkce bez I/O – trasu počítá jen server (prohlížeč dostane uložené osy).
 import type { Landscape, ObstacleLayer } from '../../landscape';
-import { villageManor } from '../people/manor';
+import { villageSeat } from '../people/seat';
 import { obstacleChangesAt } from '../core/obstacles';
 import {
   PathHeap,
@@ -474,7 +474,7 @@ export function planTrail(
   obstacles: ObstacleLayer | null,
   walk?: Walk,
 ): TrailPlan {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (!manor) return { ok: false, reason: NO_MANOR };
   const existing = villageTrails(state).find((t) => t.direction === direction);
   if (existing) {

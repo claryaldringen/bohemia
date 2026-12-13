@@ -4,7 +4,7 @@
 import {
   trailExitsOf,
   trailWorkFront,
-  villageManor,
+  villageSeat,
   villageTrails,
   type RoadGrade,
   type VillageState,
@@ -74,10 +74,13 @@ export function sceneTrailEdgePieces(
 
 /** Osa stezky – úseky za sebou, každý otočený tak, aby navazoval na předchozí (od dvorce). */
 export function sceneTrails(
-  state: Pick<VillageState, 'trails' | 'roads' | 'dwellings' | 'manorId' | 'constructions'>,
+  state: Pick<
+    VillageState,
+    'trails' | 'roads' | 'dwellings' | 'manorId' | 'constructions' | 'people' | 'dynasty'
+  >,
 ): SceneTrail[] {
   const roads = new Map((state.roads?.roads ?? []).map((r) => [r.id, r]));
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   return villageTrails(state).map((trail) => {
     const points: { x: number; z: number }[] = [];
     let at = manor ? { x: manor.position.x, z: manor.position.z } : null;

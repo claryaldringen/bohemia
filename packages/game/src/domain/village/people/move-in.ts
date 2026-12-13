@@ -1,7 +1,7 @@
 // Nastěhování rodiny do obydlí s kronikou (kinship.md – Domácnosti; lord.md – Manželky – Rozhraní).
 // Samostatný modul pod `households.ts` a `log-house-settle.ts`, aby se navzájem neimportovaly.
 import { isDynastyTracked, isLineMan, isSecondaryWife } from './dynasty';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import type { ChronicleEvent, Person, VillageState } from '../types';
 
 /**
@@ -18,7 +18,7 @@ export function moveIn(
   const fromManor =
     first !== undefined &&
     isDynastyTracked(state) &&
-    villageManorId(state) === first.dwellingId &&
+    villageSeatId(state) === first.dwellingId &&
     first.dwellingId !== dwellingId;
   for (const p of people) p.dwellingId = dwellingId;
   state.chronicle.push({ day, kind: 'household-founded', dwellingId } satisfies ChronicleEvent);

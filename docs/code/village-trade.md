@@ -18,6 +18,17 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `simulate-plan.ts` = obydlená obydlí a dvorec, `DayPeople.repaired`), dožilý se přestaví i prázdný
   (`decideRebuilds`). **Sídlo vsi** (`people/seat.ts` – `villageSeatId`, `villageSeat`): dvorec,
   bez něj dům vojvody (`currentLord`), bez vojvody null.
+  **Kdo čte sídlo, kdo budovu:** kotvy vsi na mapě (`villageGate`, `villageCentre`, `manorArea`,
+  `journeyHome`, stezka `planTrail` / `restoredTrailPieces` / `continuationsOf`, `decideBridges`,
+  vůz `wagonHome`, vchody `manorPoint`, hromady `logArrivalPoint`, jáma na obilí, `villageCenter`,
+  `villageAnchor`, web `sceneTrails`) čtou `villageSeat`; domácnost vojvody a přesuny
+  (`lordFamily`, `manorLabor`, `settlingFamilies`, `estateOf`, `graveRank`, `isTrackedManor`,
+  `hostDwellingId`, `moveIn`, `hosts`, `sonShare`, `settleStrangers`, `huntPool`, `corveeWorkers`,
+  `newcomerHome`, `givingDwellings`, web `wedding-view`, `person-view`) čtou `villageSeatId`;
+  `holdsManor` (`dynasty.ts` neimportuje `seat.ts` – cyklus) bere `villageManorId ?? lord.dwellingId`.
+  Budova zůstává u `villageManor(Id)`: `decideRebuilds`, `isManorTarget` (`structure-use.ts` –
+  opustit, rozebrat, zapálit dvorec), `waxNeedKg`, `moveIntoManor`, `founderOf`,
+  `settleAppointee`, `moveSuccessor`, `withPrisonerDwellings`, `manor-view.ts`.
   **Pozemek dvou políček:** `DwellingPlot.yard` (dvůr stranou vedle políčka domu, varianta
   `center`, dům vchodem ke dvoru – `yardRotation`, `plotCells` v `plot-cells.ts`, `copyPlot`),
   `checkPlotPlacement` u dvorce dvůr vyžaduje, `relocationPlot(…, 'dvorec')` hledá dvojici volných
