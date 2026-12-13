@@ -60,8 +60,8 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 1. **Napřed boj o ves** – beze změny ([skupiny](groups.md) – Útok na dům, bod 1): Útok na budovu
    otevře nájezd na její ves (v míru začne válku), k budově se jde, až útočníci ves drží.
 2. **Dostupná budova** – ke dveřím vede cesta po mapě jako dnes (bod 5); za zavřenou hradbou, až
-   jsou útočníci uvnitř. Na budovu, ke které se dojít nedá, střílí střelci zápalné šípy (Zapálit
-   tlačítkem níž).
+   jsou útočníci uvnitř. Na budovu, ke které se dojít nedá, Útok bez Ctrl odmítne, s Ctrl ji zapálí střelci šípy (Zapálit
+   níž).
 3. **Lidé uvnitř** – dveře obydlí, dvorce a dílny nejsou překážka (Martin 13. 12. 2026), útočníci
    rovnou bojují u dveří; dveře kostela vyrazí jako dnes (12 mužohodin, nejvýš 4 muži). U dveří se
    bije jeden útočník proti dvěma obráncům, ostatní čekají ve frontě ([skupiny](groups.md) – Útok
@@ -112,8 +112,8 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 
 - **Tlačítkem** (Martin 13. 12. 2026: „Pokud dům obsadím, můžu ho přece sám zapálit tlačítkem“):
   budova, kterou má hráč k dispozici, má v panelu tlačítko Zapálit jako u vlastních staveb
-  ([bourání](demolition.md) – Rozebrat a Zapálit); budova chytne hned, ves požár odpočítá další den
-  jako dnes.
+  ([bourání](demolition.md) – Rozebrat a Zapálit); nejbližší schopný muž hráče na mapě k ní dojde
+  a zapálí ji – chytne, jakmile dojde (návrh Clauda); ves požár odpočítá další den jako dnes.
 - **Útokem s Ctrl rovnou** (Martin 13. 12. 2026: „útok s Ctrl může budovu skutečně rovnou zapálit -
   některé budovy budou na dobývání příliš složité a bude jednodušší je zapálit, např. kostel ve
   kterém se opevnili obránci vsi nebo dvorec vojvody, ve kterém se opevnili obránci“): bez
