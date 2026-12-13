@@ -275,14 +275,27 @@ export function houseAtHand(
   cell: GridCell,
   ctx: TickContext,
 ): boolean {
+  return buildingAtHand(s, villageId, { kind: 'dwelling', dwellingId }, cell, ctx);
+}
+
+/** Budova `ref` (obydlí, nebo kostel) vsi `villageId` je k dispozici (`houseAtHand`). */
+export function buildingAtHand(
+  s: JourneyState,
+  villageId: string,
+  ref: CaptureRef,
+  cell: GridCell,
+  ctx: TickContext,
+): boolean {
   if (homeVillageIds(s).includes(villageId)) return true;
   const map = ctx.world.landscapeOf(cell);
   if (map === null) throw new MissingData([{ ...cell }], []);
   if (!map.villageIds.includes(villageId) || !atWarWith(villageId, ctx.world)) return false;
   const village = ctx.world.villageAt(villageId, s.day);
   if (village === null) throw new MissingData([], [villageId]);
-  return buildingsAtHand(s, villageId, village, factsOn(cell, ctx)).some(
-    (r) => r.kind === 'dwelling' && r.dwellingId === dwellingId,
+  return buildingsAtHand(s, villageId, village, factsOn(cell, ctx)).some((r) =>
+    ref.kind === 'church'
+      ? r.kind === 'church' && r.churchId === ref.churchId
+      : r.kind === 'dwelling' && r.dwellingId === ref.dwellingId,
   );
 }
 
@@ -381,13 +394,18 @@ function enterChurch(
   tick: number,
   ctx: TickContext,
 ): void {
-  const cell = homeOf(s, t.villageId).cell;
+  const own = homeVillageIds(s).includes(t.villageId);
+  const cell = own ? homeOf(s, t.villageId).cell : g.cell;
   if (!sameCell(g.cell, cell)) return;
   const church = standingChurch(s, t.villageId, t.churchId, ctx);
   if (church === null) return;
+  // cizí kostel jen k dispozici a jen ozbrojení (plán Dobývání budov – Úloha 4)
+  if (!buildingAtHand(s, t.villageId, { kind: 'church', churchId: t.churchId }, cell, ctx)) return;
   const alive = s.members.filter((m) => m.group === g.id && m.status === 'active');
   const free = churchCapacity(church.type, church.dims) - churchOccupants(s, t, cell, ctx);
-  const going = alive.filter((m) => !isCaptive(m)).slice(0, Math.max(0, free));
+  const going = alive
+    .filter((m) => !isCaptive(m) && (own || isArmedMember(s, m, ctx)))
+    .slice(0, Math.max(0, free));
   const staying = alive.filter((m) => !going.includes(m));
   const herd = (s.animals ?? []).filter((a) => a.group === g.id);
   if (going.length === 0) {

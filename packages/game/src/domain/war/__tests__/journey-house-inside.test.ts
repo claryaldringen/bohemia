@@ -155,7 +155,7 @@ const NEAR_HOUSE: Pos = { x: buildingTarget(2).pos.x + 3, z: buildingTarget(2).p
 function enterRun(
   world: () => CampaignWorld,
   from: JourneyState,
-  target: ReturnType<typeof house>,
+  target: ReturnType<typeof house> | { kind: 'church'; villageId: string; churchId: number },
   ticks: number,
   chunk = ticks,
 ): { state: JourneyState; text: string } {
@@ -184,6 +184,29 @@ describe('Vejít do budovy cizí vsi', () => {
       80,
     );
     expect(inside(held.state, 'house')).toBe(0);
+  });
+
+  it('ozbrojení vejdou do cizího kostela, který mají k dispozici', () => {
+    const church = { kind: 'church', villageId: 'knezice', churchId: 50 } as const;
+    const free = enterRun(() => worldOf(enemyVillage()), party(4, NEAR), church, 400);
+    expect(inside(free.state, 'church')).toBe(4);
+    const peace = enterRun(
+      () => worldOf(enemyVillage(), { peace: true }),
+      party(4, NEAR),
+      church,
+      400,
+    );
+    expect(inside(peace.state, 'church')).toBe(0);
+    const held = enterRun(
+      () =>
+        worldOf(enemyVillage(), {
+          facts: [presenceIn({ kind: 'church', churchId: 50 }, 'h-knezice')],
+        }),
+      party(4, NEAR),
+      church,
+      400,
+    );
+    expect(inside(held.state, 'church')).toBe(0);
   });
 
   it('bez války nikdo nevejde', () => {

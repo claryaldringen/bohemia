@@ -9,6 +9,7 @@ import { homeOf as homeOfVillage, homeVillageIds, memberKey } from '../domain/wa
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type {
   AttackedStructureRef,
+  CaptureRef,
   HerdSpecies,
   Person,
   PersonRef,
@@ -64,6 +65,7 @@ import {
 import { battleForts } from '../domain/war/battle';
 import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
 import { buildingsAtHand } from '../domain/war/building-access';
+import { fightStrength } from '../domain/war/fight-strength';
 import { isArcher, isBowman } from '../domain/war/journey-arrows';
 import { memberHasBow } from '../domain/war/journey-quiver';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
@@ -714,7 +716,7 @@ async function select(
     return { ok: false, reason: 'npc-led', text: led ? `Vede je ${led}.` : 'Vede je jiný.' };
   }
   const split = splitPeople(situation, input.people, input.command);
-  const chosen = chooseFor(input.command, split, journey);
+  const chosen = chooseFor(input.command, split, journey, own.village.state, situation.day);
   // zajatci s vlastními lidmi – jen rozkaz, Vejít a Vyjít, v témž záměru (Jdi sem, Domů)
   const held =
     journey && refs && CAPTIVE_COMMANDS.has(input.command.kind) ? heldCaptives(journey, refs) : [];
@@ -982,6 +984,8 @@ function chooseFor(
   command: ExpeditionCommand,
   split: Chosen,
   journey: JourneyState | null,
+  home: VillageState,
+  day: number,
 ): Chosen {
   const all = ['order', 'strike', 'patrol', 'attack'] as const;
   if ((all as readonly string[]).includes(command.kind)) {
@@ -997,7 +1001,12 @@ function chooseFor(
   // Vejít do domu vlastní vsi výpravy – i lidé ze vsi (vejdou ozbrojení; plán Dobývání budov –
   // Úloha 4); do cizí budovy a Vyjít – jen lidé výpravy
   if (command.kind === 'enter' && journey !== null && isOwnHouse(command.target, journey)) {
-    return { members: split.members, recruits: split.recruits };
+    // lidé ze vsi do domu jen ozbrojení (Rozhodnutí plánu 8 – `fightStrength(…).armed`)
+    const armed = split.recruits.filter((r) => {
+      const person = home.people.find((x) => x.id === r.ref.personId);
+      return person !== undefined && fightStrength(home, person, day, null).armed === true;
+    });
+    return { members: split.members, recruits: armed };
   }
   if (command.kind === 'enter' || command.kind === 'exit') {
     return { members: split.members, recruits: [] };
@@ -1117,7 +1126,7 @@ async function verifyOrder(
  * Vejít (groups.md, řádky 41–42; plán Dobývání budov – Úloha 4): dům `dwellingId` je ve vsi výpravy
  * (`homeVillageIds`) a stojí v jejím stavu (obydlí, dílna i dvorec – jako `houseDoor` jádra); nebo je
  * v cizí vsi na mapě vůdce výběru, rod vsi je ve válce s rodem výpravy a uvnitř nejsou lidé jiného
- * rodu (`houseAtHandOn` – jako `buildingsAtHand` jádra); jinak `no-house`.
+ * rodu (`buildingAtHandOn` – jako `buildingsAtHand` jádra); jinak `no-house`.
  */
 async function verifyHouse(
   deps: ExpeditionDeps,
@@ -1131,7 +1140,8 @@ async function verifyHouse(
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
   if (!state?.dwellings.some((d) => d.id === target.dwellingId)) return 'no-house';
   if (homeVillageIds(journey).includes(target.villageId)) return null;
-  return (await houseAtHandOn(deps, plan, journey, target)) ? null : 'no-house';
+  const ref: CaptureRef = { kind: 'dwelling', dwellingId: target.dwellingId };
+  return (await buildingAtHandOn(deps, plan, journey, target.villageId, ref)) ? null : 'no-house';
 }
 
 /**
@@ -1140,11 +1150,12 @@ async function verifyHouse(
  * rodu válku nemá) a ve faktech mapy (`partiesOnCell`) v něm nejsou hloučky jiného rodu – poražení
  * u dveří se nepočítají (`buildingsAtHand`).
  */
-async function houseAtHandOn(
+async function buildingAtHandOn(
   deps: ExpeditionDeps,
   plan: Plan,
   journey: JourneyState,
-  target: { villageId: string; dwellingId: number },
+  villageId: string,
+  ref: CaptureRef,
 ): Promise<boolean> {
   if (journey.localGrid) return false;
   const places = placesOf(plan);
@@ -1152,15 +1163,17 @@ async function houseAtHandOn(
   const cell = places.find((p) => p.who === leader)?.at.cell;
   if (!cell) return false;
   const map = await deps.cells.mapOf(cell);
-  if (!map.villageIds.includes(target.villageId)) return false;
-  const host = await deps.villages.find(target.villageId);
+  if (!map.villageIds.includes(villageId)) return false;
+  const host = await deps.villages.find(villageId);
   const settlement = host ? await deps.settlements.find(host.settlementId) : null;
   const house = settlement ? await deps.houses.activeOf(settlement.ownerId) : null;
   if (!host || !house || house.id === journey.houseId) return false;
   if ((await deps.wars.activeBetween(journey.houseId, house.id)) === null) return false;
   const facts = await partiesOnCell(deps, cell, journey.id);
-  return buildingsAtHand(journey, target.villageId, host.state, facts).some(
-    (r) => r.kind === 'dwelling' && r.dwellingId === target.dwellingId,
+  return buildingsAtHand(journey, villageId, host.state, facts).some((r) =>
+    ref.kind === 'church'
+      ? r.kind === 'church' && r.churchId === ref.churchId
+      : r.kind === 'dwelling' && r.dwellingId === ref.dwellingId,
   );
 }
 
@@ -1181,11 +1194,19 @@ async function verifyChurchEnter(
   const journey = plan.situation.journey;
   const own = plan.situation.own.village;
   const villages = journey ? homeVillageIds(journey) : [own.id];
-  if (!villages.includes(target.villageId)) return 'no-church';
   const state =
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
   const church = state?.churches?.find((c) => c.id === target.churchId);
-  return church !== undefined && churchRoofed(church) ? null : 'no-church';
+  if (church === undefined || !churchRoofed(church)) return 'no-church';
+  if (villages.includes(target.villageId)) return null;
+  // cizí kostel k dispozici (plán Dobývání budov – Úloha 4)
+  if (!journey) return 'no-church';
+  return (await buildingAtHandOn(deps, plan, journey, target.villageId, {
+    kind: 'church',
+    churchId: target.churchId,
+  }))
+    ? null
+    : 'no-church';
 }
 
 /**
@@ -2038,6 +2059,7 @@ function bodyOf(
       return {
         kind: 'enter',
         people,
+        ...fresh,
         ...(captives === undefined ? {} : { captives }),
         target: { kind: 'house', villageId, dwellingId },
       };

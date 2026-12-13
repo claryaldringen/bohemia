@@ -3525,6 +3525,7 @@ Spec: [building-capture.md](../design/building-capture.md) – Lidé v budově, 
   Uvnitř dům nikdo nevidí ani nenapadne (`outsidePresences` – fakta s `house`); `eatOnRoad` vynechá
   jen zajatce v domě, ozbrojení jedí, co nesou. Hlouček uvnitř cizího domu, který zanikl, vyjde
   (`houseDoor` s mapou hloučku).
+- **Cizí kostel** – `buildingAtHand` (zobecněné `houseAtHand`) platí i pro kostel: `enterChurch` v jádru i `verifyChurchEnter` (`no-church`) pustí do cizího kostela k dispozici jen ozbrojené (`isArmedMember`); lidé ze vsi do cizí budovy nejdou. Do domu vlastní vsi se ve výběru berou jen ozbrojení lidé ze vsi (`chooseFor` – `fightStrength(…).armed`).
 - **Hořící střecha** – `smokeOut(s, villageId, building: CaptureRef, ctx, out)` zobecnil kostelní
   `smokeOut`: hloučky výpravy v kostele či obydlí vyjdou v tomto taktu dveřmi, kdo teprve jde, zůstane
   venku, nikdo neuhoří. `light` v `journey-burn.ts` (každé zapálení obydlí – Útok s Ctrl, zápalné
@@ -3532,7 +3533,7 @@ Spec: [building-capture.md](../design/building-capture.md) – Lidé v budově, 
   pošle záměr `smoke-out { villageId, dwellingId }` (`JourneyCommand` má variantu `churchId` i
   `dwellingId`; `journey.ts` ho zařadí podle klíče).
 - **Use-case a pohled** – `verifyHouse` (`expedition.ts`): dům ve vsi výpravy, nebo v cizí vsi na mapě
-  vůdce výběru s válkou rodu a bez lidí jiného rodu uvnitř (`houseAtHandOn` – `wars.activeBetween`,
+  vůdce výběru s válkou rodu a bez lidí jiného rodu uvnitř (`buildingAtHandOn` – `wars.activeBetween`,
   `partiesOnCell`, `buildingsAtHand`); jinak `no-house`. `PartyView.groups[].house` – hlouček je
   v obydlí (scéna ho nekreslí). Správce lidi do domu neposílá (`alarm-forest.ts` jen les).
 

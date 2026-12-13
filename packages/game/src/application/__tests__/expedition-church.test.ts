@@ -350,6 +350,34 @@ describe('commandParty – Vejít do kostela', () => {
     ]);
   });
 
+  it('ozbrojení vejdou do cizího kostela, který mají k dispozici', async () => {
+    const w = await setup();
+    const foreign = await brod(w, church(w));
+    // bez války kostel k dispozici není
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], enterChurch(foreign)))).toEqual({
+      ok: false,
+      reason: 'no-church',
+    });
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], enterChurch(foreign)))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    expect(intentBodies(w).slice(before)).toEqual([
+      {
+        kind: 'enter',
+        people: [20, 22],
+        target: { kind: 'church', villageId: foreign, churchId: 50 },
+      },
+    ]);
+  });
+
   it('kostel cizí vsi, neznámý či vyhořelý – no-church, nic se nezapíše', async () => {
     const w = await setup();
     ownChurch(w);
@@ -385,3 +413,22 @@ function riverAt(x: number): StreamPoint[] {
     bankRight: 0,
   }));
 }
+
+// Vejít do domu vlastní vsi – lidé ze vsi ve výběru jdou jen ozbrojení (plán Dobývání budov – Úloha 4,
+// Rozhodnutí plánu 8): vojvoda a jeho syn jsou muži rodu, žena a chlapec ne.
+describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
+  it('Vejít do domu – lidé ze vsi ve výběru jdou jen ozbrojení', async () => {
+    const w = await setup();
+    const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
+    const before = w.journeys.intents.length;
+    const input = attackInput(w, [11, 12, 14, 20, 22], {
+      kind: 'enter',
+      target: { villageId: w.homeId, dwellingId },
+    });
+    expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    const [body] = intentBodies(w).slice(before) as Record<string, unknown>[];
+    expect((body!.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId)).toEqual([
+      12,
+    ]);
+  });
+});

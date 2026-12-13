@@ -23,6 +23,7 @@ import {
 } from './journey-homes';
 import { forestDoorFor, forestRegionAt } from './forest-regions';
 import {
+  buildingAtHand,
   churchDoorOf,
   exitGroups,
   houseAtHand,
@@ -986,17 +987,20 @@ function enterChurch(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  if (!homeVillageIds(s).includes(t.villageId)) return;
+  const own = homeVillageIds(s).includes(t.villageId);
+  const cell = own ? homeOf(s, t.villageId).cell : cellOfChosen(s, command);
+  if (cell === null) return;
+  if (!buildingAtHand(s, t.villageId, { kind: 'church', churchId: t.churchId }, cell, ctx)) return;
   const door = churchDoorOf(s, t.villageId, t.churchId, ctx);
   if (door === null) return;
   const party = orderPeople(
     s,
     {
       kind: 'order',
-      order: { kind: 'go', pos: door, cell: { ...homeOf(s, t.villageId).cell } },
+      order: { kind: 'go', pos: door, cell: { ...cell } },
       ...pick(command),
-      ...(command.recruits === undefined ? {} : { recruits: command.recruits }),
-      ...(command.home === undefined ? {} : { home: command.home }),
+      ...(own && command.recruits !== undefined ? { recruits: command.recruits } : {}),
+      ...(own && command.home !== undefined ? { home: command.home } : {}),
     },
     out,
   );
