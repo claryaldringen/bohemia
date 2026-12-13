@@ -23,6 +23,8 @@
 
 ## Global Constraints
 
+> **Předletová oprava (F2):** věta, že správce dvorec nestaví, neplatí – správce (i NPC rodu) staví nový dvorec ve vsi bez dvorce; přestavbu na kámen ne (Otázky pro Martina, bod 2).
+
 **Jazyk a commity**
 
 - Česky v UI, dokumentaci a komentářích, identifikátory anglicky. V češtině jen „–“ s mezerami, nikdy „—“.
@@ -281,6 +283,8 @@ it('ves bez rodu bez dvorce – null', () => {
 
 ### Task 2: Volající přejdou na sídlo vsi
 
+> **Předletové rozhodnutí:** (F5) do tabulky volajících patří i `structure-use.ts` (`villageManor(Id)`).
+
 **Files:**
 
 - Modify (volba podle tabulky): `application/expedition.ts`, `domain/village/people/departure.ts`, `domain/war/expedition-people.ts`, `domain/war/alarm-bridge.ts`, `domain/war/trail-continuation.ts`, `domain/village/trade/trail.ts`, `trade/trail-axis.ts`, `roads/wagon-road.ts`, `paths/building-entrances.ts`, `forest/log-piles.ts`, `fields/grain-pit-site.ts`, `crafts/craft-buying.ts`, `fortification/state/fortifications.ts`, `people/lord.ts`, `people/dynasty.ts`, `people/dynasty-housing.ts`, `people/estate.ts`, `people/burials.ts`, `people/families.ts`, `people/lodge.ts`, `people/move-in.ts`, `people/displaced.ts`, `people/son-departure.ts`, `people/appoint-lord.ts`, `wildlife/hunt-party.ts`, `domain/vassalage/guests.ts`, `trade/people-trade.ts`
@@ -359,6 +363,8 @@ it('stojící dvorec – sídlo a výsledky jako dřív', () => {
 ---
 
 ### Task 3: Postavit dvorec z nabídky staveb
+
+> **Předletová rozhodnutí:** (F2) přidej správce: ve vsi bez dvorce (ani rozestavěného) založí stavbu dvorce jako ostatní obydlí za nepřítomného hráče (vzor `steward/npc-masonry.ts` / zakládání obydlí správcem), přestavbu na kámen nikdy; test `správce ve vsi bez dvorce založí dvorec, kámen ne`. (F6) `buildings/log-house.ts` (`manorTypeOn`) patří do Files.
 
 **Files:**
 
@@ -475,6 +481,8 @@ it('ves bez vojvody – dvorec stojí a nechátrá', () => {
 ---
 
 ### Task 4: Novinky, druh dvorce a kamenný dvorec – cena a zahájení
+
+> **Předletové rozhodnutí:** (F10) nové novinky přidej na konec `DISCOVERIES` (ne za `mint`), aby se nehnul zlatý otisk vsi; uprav podle toho test pořadí a pusť i `npm run test:slow`.
 
 **Files:**
 
@@ -607,6 +615,8 @@ it('druh a rychta', () => {
 
 ### Task 5: Kamenný dvorec – stavba v simulaci, dokončení, nechátrá
 
+> **Předletové rozhodnutí:** (F1 – rozhodnutá otázka 1) shořelý kamenný dvorec nezmizí: zdi stojí, dvorec dostane příznak shořelé střechy jako kostel (`roofBurnedDay` – vzor `buildings/church-roof.ts`, `disasters/church-fire.ts`), nikdo v něm nebydlí (rodina k příbuzným jako po požáru domu), sídlo vsi přejde na dům vojvody, a hráč smí dát postavit novou střechu za práci a dřevo střechy (obdoba střechy kostela); po dostavění je zase dvorcem a vojvoda se vrátí. Testy: `shořelý kamenný dvorec – zdi stojí, sídlo na domě vojvody`, `nová střecha – dvorec zase slouží`. (F4) test zrušení stavby nejdřív nanosí kámen (`stoneFromPileM3` > 0), jinak by nic neověřil.
+
 **Files:**
 
 - Modify: `packages/game/src/domain/village/buildings/church-build.ts` (`masonryJobOf` – větev `c.stoneManor` → `{ site, cost: stoneManorCost() }`; `Pick` i se `stoneManor`)
@@ -693,6 +703,8 @@ it('zrušení vrátí nezazděný kámen; shoří-li dvorec, staveniště zanikn
 ---
 
 ### Task 6: Web – panel na sídle, jméno a vzhled, Přestavět na kámen
+
+> **Předletová rozhodnutí:** (F1) panel shořelého kamenného dvorce má tlačítko Postavit střechu (cena předem, důvod u kurzoru) místo Přestavět; (F7) po novince rychta se každý dvorec (i kamenný) jmenuje Rychta a má ikonu rychty.
 
 **Files:**
 
@@ -799,6 +811,8 @@ it('ikony rychta a dvorec-kamen existují', () => {
 
 ### Task 8: Scéna – kamenný dvorec, jeho staveniště a rychta
 
+> **Předletové rozhodnutí:** (F1) kamenný dvorec se shořelou střechou se kreslí bez střechy (jako vyhořelý kostel); (F7) po novince rychta model rychty pro každý druh dvorce.
+
 **Files:**
 
 - Modify: `apps/web/lib/village-view-scene.ts` (scéna obydlí nese `look?: 'stone' | 'rychta'` z `manorLook`; staveniště `stone-manor` jako scénní staveniště huti s `progress` a `scaffold`)
@@ -868,6 +882,8 @@ it('obrys kamenného dvorce sedí na obrysu srubového dvorce ve světě (i nato
 ---
 
 ### Task 10: Dveře dvorce v boji u dveří
+
+> **Předletové rozhodnutí:** (F3) v testu přejmenuj lokální konstantu, ať nezastiňuje `MANOR` z rules; (F8) úloha počká na sloučení dobývání budov.
 
 > Stojí na plánu dobývání budov – začíná až po jeho sloučení (Tasky 2, 3 a 5). Ostatní úlohy tohoto plánu na něm nezávisí.
 
