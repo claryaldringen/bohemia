@@ -244,6 +244,8 @@ function floodDwellings(
   const destroyed: Dwelling[] = [];
   const dwellingIds: number[] = [];
   for (const d of state.dwellings) {
+    // kamenný dvorec povodeň nebere střechu (manor.md – Druhy dvorce; Martin 13. 12. 2026)
+    if (d.stone) continue;
     const band = floodBand(depths.get(d.id) ?? 0);
     if (!band) continue;
     dwellingIds.push(d.id);

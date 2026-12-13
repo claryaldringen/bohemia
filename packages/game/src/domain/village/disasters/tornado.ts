@@ -337,6 +337,8 @@ function damageDwellings(
   const destroyed: Dwelling[] = [];
   const dwellingIds: number[] = [];
   for (const d of hit) {
+    // kamenný dvorec smršť nepoškodí ani nezboří (manor.md – Druhy dvorce; Martin 13. 12. 2026)
+    if (d.stone) continue;
     dwellingIds.push(d.id);
     const damage = d.type === 'zemnice' ? rule.zemnice : rule.building;
     d.condition = Math.max(0, d.condition - damage);

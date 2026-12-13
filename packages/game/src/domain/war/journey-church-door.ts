@@ -1,7 +1,9 @@
+import type { GridCell } from '../village/people/world-grid';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import { plunderersIn } from './journey-plunder';
 import { atSite } from './journey-site';
-import type { ChurchTarget, JourneyChurch, JourneyGroup, JourneyState } from './journey-types';
+import type { JourneyGroup, JourneyState } from './journey-types';
+import type { Pos } from './march-grid';
 import { WAR } from './rules-war';
 
 // Dveře kostela (groups.md – řádek 56; plán 2026-12-10-church-attack – Rozhodnutí plánu 5, Úloha 8):
@@ -12,34 +14,43 @@ import { WAR } from './rules-war';
 // (`plunderersIn`). Práce běží po taktech jako sekání pilíře mostu (`journey-bridge.ts`): za takt
 // přibude `hoursPerTick` za každého muže, rozdělaná práce zůstává ve stavu výpravy
 // (`JourneyChurch.doorManHours`), takže krok po 1 / 7 / 40 taktech dá týž výsledek. Obránci za
-// zavřenými dveřmi práci nebrání. Jen det-math.
-
-/** Mužohodiny vyražení dveří – brána palisády. */
-const DOOR_MAN_HOURS = FORTIFICATIONS.assault.manHours.cutGate.palisade;
+// zavřenými dveřmi práci nebrání. Stejnou práci dělají útočníci na dveřích dvorce s lidmi uvnitř
+// (`journey-burn.ts`; manor.md – Druhy dvorce, Dveře) – `doorWork` je společná, mužohodiny dává volající.
+// Jen det-math.
 
 /** Technická mez, ne pravidlo: šum plovoucí čárky při součtu mužohodin po taktech. */
 const EPS = 1e-9;
 
+/** Místo dveří: mapa a bod (cíl útoku na kostel i na budovu). */
+type DoorSite = { cell: GridCell; pos: Pos };
+
+/** Záznam práce na dveřích (`JourneyChurch`, `JourneyDoor`). */
+interface DoorJob {
+  doorManHours?: number;
+  doorBroken?: true;
+}
+
 /**
- * Takt práce na dveřích kostela cíle `t` (záznam výpravy `job`): muži hloučků `own`, kteří stojí
- * u dveří (do `WAR.burn.reachM`), nejvýš `FORTIFICATIONS.assault.maxMen`, živí, nezranění a ne
- * zajatci, přidají mužohodiny taktu (`hoursPerTick` za muže) do `doorManHours`; dosáhne-li práce
- * `cutGate.palisade`, dveře jsou vyražené (`doorBroken`). Vrátí, zda jsou dveře vyražené (i dřív).
+ * Takt práce na dveřích místa `at` (záznam výpravy `job`): muži hloučků `own`, kteří stojí u dveří
+ * (do `WAR.burn.reachM`), nejvýš `FORTIFICATIONS.assault.maxMen`, živí, nezranění a ne zajatci,
+ * přidají mužohodiny taktu (`hoursPerTick` za muže) do `doorManHours`; dosáhne-li práce
+ * `needManHours`, dveře jsou vyražené (`doorBroken`). Vrátí, zda jsou dveře vyražené (i dřív).
  * Mutuje `job`.
  */
-export function doorStep(
+export function doorWork(
   s: JourneyState,
   own: readonly JourneyGroup[],
-  t: ChurchTarget,
-  job: JourneyChurch,
+  at: DoorSite,
+  job: DoorJob,
+  needManHours: number,
   hoursPerTick: number,
 ): boolean {
   if (job.doorBroken) return true;
-  const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
-  const men = Math.min(plunderersIn(s, at).length, FORTIFICATIONS.assault.maxMen);
+  const here = own.filter((g) => atSite(g, at, WAR.burn.reachM)).map((g) => g.id);
+  const men = Math.min(plunderersIn(s, here).length, FORTIFICATIONS.assault.maxMen);
   if (men === 0) return false;
-  job.doorManHours = Math.min(DOOR_MAN_HOURS, (job.doorManHours ?? 0) + men * hoursPerTick);
-  if (job.doorManHours < DOOR_MAN_HOURS - EPS) return false;
+  job.doorManHours = Math.min(needManHours, (job.doorManHours ?? 0) + men * hoursPerTick);
+  if (job.doorManHours < needManHours - EPS) return false;
   job.doorBroken = true;
   return true;
 }

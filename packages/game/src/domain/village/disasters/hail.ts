@@ -213,6 +213,8 @@ function hitOrchards(
 function hitRoofs(state: VillageState, strip: HailStrip): number[] {
   const hit: number[] = [];
   for (const d of state.dwellings) {
+    // kamenný dvorec nechátrá a nic by mu stav nevrátilo – kroupy mu střechu nesnižují (návrh Clauda)
+    if (d.stone) continue;
     const zone = hailZone(strip, d.position.x, d.position.z);
     if (!zone) continue;
     const years = HAIL.roofYears * zoneWeight(zone);

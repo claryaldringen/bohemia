@@ -1,7 +1,7 @@
 # Dvorec vojvody – samostatná budova
 
-> **Stav:** schváleno (Martin 13. 12. 2026: „ano“). **Implementováno (13. 12. 2026)** bez dveří (Task 10 –
-> vyrážení dveří dvorce a „Dvě vsi na mapě“ čekají na dobývání budov a dobytí vsi, viz plán). Navazuje na [obchod](trade.md) (Dvorec vojvody),
+> **Stav:** schváleno (Martin 13. 12. 2026: „ano“). **Implementováno (13. 12. 2026)** celé kromě
+> „Dvě vsi na mapě“ (čeká na dobytí vsi, viz plán). Navazuje na [obchod](trade.md) (Dvorec vojvody),
 > [vojvodovu rodinu](lord.md), [dobývání budov](building-capture.md), [dobytí vsi](village-conquest.md)
 > a [novinky](discoveries.md).
 
@@ -63,6 +63,11 @@ je sídlo vojvody, ne klíč k vlastnictví vsi.
   muži u dveří; pak boj u dveří jeden útočník proti dvěma obráncům ([dobývání
   budov](building-capture.md)). Žádný další bonus obráncům. Dveře zemnice s dvorem jako dřevěný
   dvorec (návrh Clauda – je to dvorec od prvního dne).
+- **Povodeň a vichřice** (Martin 13. 12. 2026): na otázku, zda má povodeň nebo vichřice brát
+  kamennému dvorci střechu, odpověděl: „to by musela být opravdu velká povodeň“. Kamenný dvorec
+  proto povodeň ani smršť nepoškodí a nezboří (jako kostel, který obydlím není). Kroupy mu
+  střechu také nesnižují (návrh Clauda – kamenný dvorec nechátrá a nic by mu ubraný stav
+  nevrátilo). Dřevěný dvorec škodu bere jako každé obydlí; oheň kamenný dvorec bere (Požár).
 - **Kamenný dvorec** (Martin 13. 12. 2026): tlačítko Přestavět na kámen v panelu dvorce, až ves zná
   novinku kamenný dvorec (prostřední rok vzniku 950 – [novinky](discoveries.md); novinky přinášejí
   lidé). Staví se jako kostel – stavební huť, vápno, kámen z lomu, zedníci, cena předem
@@ -146,7 +151,7 @@ v kódu.
 11. **Novinky** `stoneManor` (950) a `rychta` (1200) bez návaznosti.
 12. **Vzhled:** kamenný dvorec procedurálně stejnými meshemi jako kostel (stavba po fázích), rychta
     model z Blenderu a ikony obou druhů.
-13. **Dveře** (Task 10, zatím neimplementováno): vyrážejí se jen u dvorce s lidmi jiného rodu uvnitř;
+13. **Dveře** (Task 10, implementováno): vyrážejí se jen u dvorce s lidmi jiného rodu uvnitř;
     dřevěný 4 mužohodiny, kamenný 12, nejvýš 4 muži.
 14. **Panel na domě vojvody** (ves bez dvorce): portrét typu domu a jméno „Dům vojvody“; lov,
     zajatci, trh i výcvik zůstanou, Přestavět na kámen má jen dvorec.

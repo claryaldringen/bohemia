@@ -236,6 +236,24 @@ describe('škody podle síly', () => {
     expect(s.chronicle.some((e) => e.kind === 'death')).toBe(false);
   });
 
+  it('F2: kamenný dvorec smršť nezboří ani nepoškodí (Martin 13. 12. 2026)', () => {
+    const s = village();
+    const home = s.dwellings[0]!;
+    // kontrola: bez kamene by se dvorec ve stejné smršti zřítil
+    const wood = village();
+    wood.dwellings[0]!.type = 'dvorec-srub';
+    force(wood, DAY, 'F2');
+    tornadoDay(wood, DAY, null, null);
+    expect(wood.dwellings.find((d) => d.id === home.id)?.condition ?? 0).toBeLessThan(1);
+    home.type = 'dvorec-srub';
+    home.stone = true;
+    force(s, DAY, 'F2');
+    const events = tornadoEvents(s, tornadoDay(s, DAY, null, null));
+    for (const e of events) expect(e.collapsedDwellingIds).toEqual([]);
+    expect(events.flatMap((e) => e.dwellingIds)).not.toContain(home.id);
+    expect(s.dwellings.find((d) => d.id === home.id)?.condition).toBe(1);
+  });
+
   it('F3 zabíjí ≈ 1 % obyvatel zasažených obydlí, F2 nikoho', () => {
     let deaths = 0;
     let people = 0;

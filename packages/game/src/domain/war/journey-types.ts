@@ -908,6 +908,10 @@ export interface JourneyDoor {
   villageId: string;
   dwellingId: number;
   beaten: PartyTarget[];
+  /** Rozdělaná práce na dveřích dvorce (mužohodiny; manor.md – Dveře). Chybí – nikdo nepracoval. */
+  doorManHours?: number;
+  /** Dveře dvorce jsou vyražené – následuje boj u dveří. Chybí – zavřené (nebo obyčejné obydlí). */
+  doorBroken?: true;
 }
 
 /**

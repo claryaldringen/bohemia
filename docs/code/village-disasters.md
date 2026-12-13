@@ -210,7 +210,8 @@ kroupami částečně chránit“). Jádro: `hail.ts`, čísla `HAIL` v `rules-d
 - **Střechy** – obydlí a dílny v pruhu: stav − `roofYears` ÷ `emptyLifespanYears` (rok
   chátrání prázdné stavby; okraj půl roku). Stav neklesne pod
   `HAIL.roofMinCondition` (0,05) – kroupy samy stavbu nezboří, prázdná dožije běžným chátráním
-  (návrh Clauda). Obydlí s lidmi a dílny: ubraný rok života je trvalý, obnova jako po běžném
+  (návrh Clauda). Kamenný dvorec (`Dwelling.stone`) kroupy nesnižují (`hitRoofs` ho přeskočí, není v
+  `dwellingIds`) – nechátrá, takže by mu ubraný stav nic nevrátilo (návrh Clauda; Martin 13. 12. 2026 o povodni a vichřici). Obydlí s lidmi a dílny: ubraný rok života je trvalý, obnova jako po běžném
   chátrání (návrh Clauda).
 - **Kronika** – `hail` (`partIds`, `dwellingIds`, `meadowShare`, `appleShare`); text
   v `village-view-chronicle.ts`.
@@ -251,7 +252,9 @@ vody, P1) v `rules-disasters.ts`.
 - **Stavby** – obydlí a dílny: stav −0,1 / 0,3 / 0,6, zemnice −0,3 / 0,6 / zřítí se. Na nule
   spadnou jako po požáru (`collapseDwellings` ve `fire.ts` – obyvatelé k příbuzným, stavby vázané
   na dům padají, zbytek jámy; poslední obydlí vsi zůstane se stavem 0,1). Obydlený dům opraví
-  ves jako po chátrání.
+  ves jako po chátrání. **Kamenný dvorec** (`Dwelling.stone`) povodeň nebere střechu ani ho
+  nezboří (`floodDwellings` ho přeskočí, nejde ani do `dwellingIds`; Martin 13. 12. 2026 – „to by
+  musela být opravdu velká povodeň“, [manor.md](../design/manor.md) – Druhy dvorce).
 - **Úmrtí** – od 3 m (pětisetletá a tisíciletá) každý obyvatel zatopeného obydlí s šancí 2 %
   (proud `'flood-death:' + day`, obydlí a lidé podle id) – `death` s `cause: 'flood'`, pohřeb,
   nástupnictví `dynastyDay`. Úmrtí se losují před poškozením staveb.
@@ -508,6 +511,8 @@ vzácné tornádo je dobré“; rešerše §6). Jádro: `tornado.ts`, stopy v `d
     nebo × 1,
   - **stavby** se středem v pásu – stav −0,15 / 0,4 / zřítí se, zemnice −0,05 / 0,15 / 0,4 / zřítí
     se; na nule `collapseDwellings` (zbytek jámy, obyvatelé k příbuzným, poslední obydlí zůstane).
+    Kamenný dvorec (`Dwelling.stone`) smršť nepoškodí ani nezboří (`damageDwellings` ho přeskočí;
+    Martin 13. 12. 2026), seno a úmrtí v zasažených obydlích ho počítají dál.
 - **Kronika** – `tornado` (`strength`, `partIds`, `dwellingIds`, `collapsedDwellingIds`,
   `uprootedTrees`, `orchardSquares`, `roadApples`, `meadowShare`, `lostHayKg`) jen když vsi něco
   poničila; text „Silná smršť – zbořené stavby: 3, vyvrácené stromy: 140…“ (od F2 „Silná“) a „…

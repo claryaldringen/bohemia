@@ -2468,7 +2468,7 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 
 ### Boj u dveří obydlí (plán Dobývání budov – Úloha 5; building-capture.md – Útok = probít se dovnitř, bod 3)
 
-Domy, dílny a dvorce mají dveře otevřené – nic se nevyráží. `approachBuilding` (`journey-burn.ts`)
+Domy a dílny mají dveře otevřené – nic se nevyráží; dvorec s lidmi uvnitř ne (Dveře dvorce níž). `approachBuilding` (`journey-burn.ts`)
 v režimu `enter` zjistí lidi uvnitř (`unbeatenInside` – fakta `houseGroupsIn` jiných výprav bez
 poražených u dveří, `JourneyState.doors[].beaten`) a dveře dostupné (`houseReachable`) a jde rovnou
 na boj u dveří: sdílený `fightAtDoor` (`journey-door-fight.ts`, týž jako u kostela) – hloučky jdou ke
@@ -2482,6 +2482,19 @@ nenaloží ani nezapálí. Nikdo z lidí uvnitř nemůže bojovat (ranění) –
 `burn` (Útok s Ctrl) s lidmi uvnitř: dům se zapálí (`light`), do `JourneyBurn.defenders` se zapíšou
 skupiny z faktů, `smokeOutHouse` je vyžene a útok pokračuje (`afterFire`, sdílený s kostelem) první
 skupinou, která stojí venku; do té doby počká, kdo je ještě uvnitř, a bez lidí venku skončí.
+
+**Dveře dvorce** (plán Dvorec jako samostatná budova – Úloha 10; manor.md – Druhy dvorce, Dveře;
+Martin 13. 12. 2026): dvorec vsi (`villageManorId`) s lidmi jiného rodu uvnitř má dveře zavřené.
+V režimu `enter` před `fightAtDoor` volá `approachBuilding` `manorDoorOpen` (`journey-burn.ts`):
+`manorDoorManHours` (`people/manor.ts`) dá dřevěnému dvorci `MANOR.doorManHours` (4), kamennému
+(`Dwelling.stone`) `FORTIFICATIONS.assault.manHours.cutGate.palisade` (12), obyčejnému obydlí
+a dílně 0 – ty jdou rovnou do boje jako dřív. Hloučky jdou ke dveřím (`menAtSite`), výprava si
+zapíše `JourneyDoor` (`doorManHours`, `doorBroken`; záznam dostane i `beaten`) a `doorWork`
+(`journey-church-door.ts` – společné s kostelem, kostel volá s `cutGate.palisade`) přidá za takt
+`hoursPerTick` za každého z nejvýš `FORTIFICATIONS.assault.maxMen` (4) mužů u dveří. Rozdělaná
+práce zůstává ve stavu (vcelku = po kouscích). Vyražené dveře (`doorBroken`) → boj u dveří beze
+změny; prázdný dvorec se nevyráží a útok skončí u dveří. Útok s Ctrl dvorec zapálí rovnou jako
+každé obydlí, NPC velitel jde týmž `approachBuilding`. Testy: `war/__tests__/journey-manor-door.test.ts`.
 
 ## Útok skupiny na kostel (groups.md – řádky 55–56 – `domain/war/journey-church.ts`)
 
@@ -2520,7 +2533,7 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   zmizela, kostel nestojí nebo vyhořel – útok skončí bez události. Dokud cíl nemá `raided`, jde skupina nájezdem na ves kostela
   (`approachVillage` nad `villageTargetOf` – místo nájezdu jsou dveře); po vyhraném boji cíl
   zůstane s `raided` (`finishRaid`), po prohraném jde domů. Napadená skupina (`engaged`) stojí.
-- **Dveře** (`doorStep` – `journey-church-door.ts`; groups.md – řádek 56; Rozhodnutí plánu 5,
+- **Dveře** (`doorWork` – `journey-church-door.ts`; groups.md – řádek 56; Rozhodnutí plánu 5,
   Úloha 8) – v kostele jsou lidé jiných výprav (`defendersIn`), útok jde na zeď či dveře
   (`way: 'door'`) a ke dveřím se dá dojít (`houseReachable`): dveře jsou zavřené a útočníci je
   vyrazí prací jako bránu palisády (fortifications.md – Přechod hradby). Hloučky jdou ke dveřím

@@ -207,6 +207,21 @@ describe('škody podle terénu', () => {
     expect((s.ruins ?? []).length).toBeGreaterThan(0);
   });
 
+  it('kamenný dvorec povodeň nebere střechu ani ho nezboří (Martin 13. 12. 2026)', () => {
+    const s = village(7, FOUNDED, 64, [{ id: 904, tx: 57, type: 'dvorec-srub' }]);
+    const manor = s.dwellings.find((d) => d.id === 904)!;
+    manor.stone = true;
+    forceFlood(s, 'hundred');
+    const [event] = floodDay(s, FLOOD_DAY, landscape);
+    expect(event?.kind === 'flood' ? event.dwellingIds : []).not.toContain(904);
+    expect(s.dwellings.find((d) => d.id === 904)?.condition).toBe(1);
+    // srubový dvorec bez kamene ve stejné vodě škodu má
+    const wood = village(7, FOUNDED, 64, [{ id: 904, tx: 57, type: 'dvorec-srub' }]);
+    forceFlood(wood, 'hundred');
+    floodDay(wood, FLOOD_DAY, landscape);
+    expect(wood.dwellings.find((d) => d.id === 904)!.condition).toBeLessThan(1);
+  });
+
   it('jámy: do zatopené zateče – zrno −25 %, zásoby s ním; suchá jáma nic', () => {
     const s = village();
     const pit = (id: number, tx: number): GrainPit => ({

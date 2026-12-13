@@ -64,8 +64,10 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 2. **Dostupná budova** – ke dveřím vede cesta po mapě jako dnes (bod 5); za zavřenou hradbou, až
    jsou útočníci uvnitř. Na budovu, ke které se dojít nedá, Útok bez Ctrl odmítne, s Ctrl ji zapálí střelci šípy (Zapálit
    níž).
-3. **Lidé uvnitř** – dveře obydlí, dvorce a dílny nejsou překážka (Martin 13. 12. 2026), útočníci
-   rovnou bojují u dveří; dveře kostela vyrazí jako dnes (12 mužohodin, nejvýš 4 muži). U dveří se
+3. **Lidé uvnitř** – dveře obydlí a dílny nejsou překážka (Martin 13. 12. 2026), útočníci
+   rovnou bojují u dveří; dveře kostela vyrazí jako dnes (12 mužohodin, nejvýš 4 muži), dveře
+   dvorce s lidmi uvnitř podle [dvorce](manor.md) (dřevěný 4 mužohodiny, kamenný 12, nejvýš 4 muži;
+   Martin 13. 12. 2026). U dveří se
    bije jeden útočník proti dvěma obráncům, ostatní čekají ve frontě ([skupiny](groups.md) – Útok
    na kostel, body 5–6). Neozbrojení uvnitř se vzdají (zajatci) jako dnes venku.
 4. **Pak** jsou útočníci uvnitř a vybavení budovy mají k dispozici (níž). Nic se samo nenaloží
@@ -207,7 +209,8 @@ Rozhodnutí při přípravě plánu a při jeho provádění (návrh Clauda):
 | V nepřátelské vsi k dispozici vybavení všech prázdných budov a budov s mými lidmi                                             | Martin (13. 12. 2026) |
 | Lidé hráče na mapě nepřátelské vsi jedí napřed jídlo z budov, které má k dispozici                                            | Martin (13. 12. 2026) |
 | Co nikdo nevzal, je dál vsi                                                                                                   | Martin (13. 12. 2026) |
-| Dveře dvorce a dílny jako u obydlí; kapacita dílny jako obydlí stejné stavby                                                  | návrh Clauda          |
+| Dveře dílny jako u obydlí; kapacita dílny jako obydlí stejné stavby                                                           | návrh Clauda          |
+| Dveře dvorce: dřevěný 4 mužohodiny, kamenný 12 ([dvorec](manor.md))                                                           | Martin (13. 12. 2026) |
 | Výrobky řemesla, které ves nemá, leží ve dvorci                                                                               | návrh Clauda          |
 | NPC odváží od nejcennějšího za kg                                                                                             | návrh Clauda          |
 | Kostel: Útok kamkoli = probít se, střecha × dveře nahradí Ctrl                                                                | návrh Clauda          |

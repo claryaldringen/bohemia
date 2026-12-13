@@ -166,6 +166,19 @@ describe('den krupobití', () => {
     expect(applesAfterHail(state, at(511, 9, 1))).toBe(1);
   });
 
+  it('kroupy kamennému dvorci nesnižují stav – nechátrá, nic by ho nevrátilo (návrh Clauda)', () => {
+    const state = village();
+    const dwelling = state.dwellings[0]!;
+    dwelling.type = 'dvorec-srub';
+    dwelling.stone = true;
+    const day = at(510, 6, 10);
+    forceHail(state, day);
+    const event = hailDay(state, day, null);
+    expect(dwelling.condition).toBe(1);
+    expect(event?.kind === 'hail' ? event.dwellingIds : []).not.toContain(dwelling.id);
+    expect(event?.kind).toBe('hail');
+  });
+
   it('kroupy prázdnou stavbu nezboří a sad se páruje se čtverci podle pořadí', () => {
     const state = village();
     const dwelling = state.dwellings[0]!;

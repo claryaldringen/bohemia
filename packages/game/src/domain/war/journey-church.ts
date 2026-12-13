@@ -1,10 +1,11 @@
 import { churchRoofed } from '../village/buildings/church-roof';
 import { churchStock, type ChurchStock } from '../village/core/church-stores';
+import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { goneFromBuilding } from './building-access';
 import { arrowStep, inBowRange, isBowman } from './journey-arrows';
-import { doorStep } from './journey-church-door';
+import { doorWork } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
 import { afterFire, defendersOf, fightAtDoor } from './journey-door-fight';
 import { endAttack, mannedGroups } from './journey-fight';
@@ -44,7 +45,7 @@ import { hoursPerTick } from './ticks';
 // (Úloha 6 – `journey-inside.ts`): kostel s lidmi jiných výprav uvnitř (fakta `churchGroupsIn`) má
 // zavřené dveře. Útok na střechu (`way: 'roof'` – Otázka 2) ho nevyplení a střechu rovnou zapálí,
 // svíčky a víno shoří celé; útok na zeď či dveře (`way: 'door'`) napřed vyrazí dveře jako bránu
-// palisády (`doorStep` – Úloha 8; Rozhodnutí plánu 5), pak boj u dveří s lidmi v kostele
+// palisády (`doorWork` – Úloha 8; Rozhodnutí plánu 5), pak boj u dveří s lidmi v kostele
 // (`openDoorFight` – Úloha 9; Rozhodnutí plánu 6 – fronta `church-door-fight.ts`): vyhrají-li
 // útočníci, skupina je poražená (`JourneyChurch.beaten`) a kostel se plení a zapálí jako prázdný
 // (kdo v něm zůstal – ranění –, dostane kouř); prohrají-li, jdou domů. Odejdou-li lidé z kostela,
@@ -220,7 +221,7 @@ function burnLeft(s: JourneyState, t: ChurchTarget, ctx: TickContext): ChurchSto
 /**
  * Zavřené dveře kostela cíle `t` (lidé uvnitř, útok `way: 'door'`; Rozhodnutí plánu 5): hloučky
  * `own` jdou ke dveřím (`menAtSite`, `WAR.burn.reachM` – jako plenění); stojí-li u nich někdo,
- * výprava si kostel zapíše (`JourneyChurch.doorManHours`) a muži u dveří pracují (`doorStep` – po
+ * výprava si kostel zapíše (`JourneyChurch.doorManHours`) a muži u dveří pracují (`doorWork` – po
  * taktech, nejvýš `FORTIFICATIONS.assault.maxMen`). Mění stav na místě.
  */
 function breakDoor(
@@ -234,7 +235,14 @@ function breakDoor(
   if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
   const known = churchOf(s, t);
   markChurch(s, t, { doorManHours: known?.doorManHours ?? 0 });
-  doorStep(s, own, t, churchOf(s, t)!, hoursPerTick(ctx.world.clock));
+  doorWork(
+    s,
+    own,
+    t,
+    churchOf(s, t)!,
+    FORTIFICATIONS.assault.manHours.cutGate.palisade,
+    hoursPerTick(ctx.world.clock),
+  );
 }
 
 /**

@@ -1,10 +1,12 @@
 import { FOOD_GOODS } from '../village/core/building-stores';
 import { HOUSE_FOODS, type HouseStock } from '../village/core/house-stores';
 import { sameCell } from '../village/people/world-grid';
+import { manorDoorManHours } from '../village/people/manor';
 import { equipmentAtHand, goneFromBuilding } from './building-access';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { arrowStep } from './journey-arrows';
 import { afterFire, defendersOf, fightAtDoor } from './journey-door-fight';
+import { doorWork } from './journey-church-door';
 import { endAttack, mannedGroups } from './journey-fight';
 import { factsOn, houseDoor, houseGroupsIn, smokeOut } from './journey-inside';
 import { houseFood, houseReachable, plunderersIn, plunderHouse } from './journey-plunder';
@@ -23,6 +25,7 @@ import type {
 import type { BuildingGoods } from '../village/types';
 import type { Pos } from './march-grid';
 import { WAR } from './rules-war';
+import { hoursPerTick } from './ticks';
 
 // Útok skupiny na dům (groups.md – Rozhodnutí Martina 31–35, Doplnění – Došky, Kdy se zapálí;
 // řádek 58 – nájezd na ves a útok na dům je totéž): skupina s cílem obydlí (`BuildingTarget` – i dílna
@@ -95,8 +98,10 @@ export function approachBuilding(
   }
   const inside = unbeatenInside(s, t, ctx);
   if (enter && inside.length > 0) {
-    // lidé v domě: bez vyrážení dveří rovnou boj u dveří (`fightAtDoor`)
+    // lidé v domě: bez vyrážení dveří rovnou boj u dveří (`fightAtDoor`); dvorec má dveře zavřené –
+    // napřed je muži vyrazí (`breakManorDoor`; manor.md – Druhy dvorce, Dveře)
     if (p.engaged !== undefined) return;
+    if (!manorDoorOpen(s, own, t, ctx, out, p)) return;
     const at = houseDoor(s, t.villageId, t.dwellingId, ctx, t.cell) ?? t.pos;
     const door = { villageId: t.villageId, dwellingId: t.dwellingId, at: { x: at.x, z: at.z } };
     const present = houseGroupsIn(factsOn(t.cell, ctx), t.villageId, t.dwellingId);
@@ -234,6 +239,36 @@ function unbeatenInside(s: JourneyState, t: BuildingTarget, ctx: TickContext): P
   return defendersOf(houseGroupsIn(factsOn(t.cell, ctx), t.villageId, t.dwellingId), s.id).filter(
     (d) => !beaten.some((x) => sameTarget(x, d)),
   );
+}
+
+/**
+ * Dveře dvorce cíle `t` s lidmi uvnitř (manor.md – Druhy dvorce, Dveře; Martin 13. 12. 2026): dokud
+ * nejsou vyražené, muži hloučků `own` jdou ke dveřím (`menAtSite`) a pracují (`doorWork` –
+ * `manorDoorManHours`, nejvýš `FORTIFICATIONS.assault.maxMen`); rozdělaná práce zůstává
+ * v `JourneyDoor`, takže krok po 1 / 7 / 40 taktech dá týž výsledek. Vrátí, zda je boj u dveří
+ * na řadě – obyčejné obydlí a dílna (0 mužohodin) i vyražené dveře ano. Mění stav na místě.
+ */
+function manorDoorOpen(
+  s: JourneyState,
+  own: readonly JourneyGroup[],
+  t: BuildingTarget,
+  ctx: TickContext,
+  out: TickOut,
+  p: JourneyParty,
+): boolean {
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  const need = manorDoorManHours(village, t.dwellingId);
+  if (need === 0) return true;
+  const known = s.doors?.find((d) => d.villageId === t.villageId && d.dwellingId === t.dwellingId);
+  if (known?.doorBroken) return true;
+  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return false;
+  let job = known;
+  if (job === undefined) {
+    job = { villageId: t.villageId, dwellingId: t.dwellingId, beaten: [] };
+    (s.doors ??= []).push(job);
+  }
+  return doorWork(s, own, t, job, need, hoursPerTick(ctx.world.clock));
 }
 
 function burnOf(s: JourneyState, t: BuildingTarget): JourneyBurn | undefined {

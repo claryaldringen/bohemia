@@ -5,6 +5,8 @@
 // typ `dvorec` (od roku 800 srubový) – zemnice na dvoře na místě uvnitř téhož plotu, dokud plot
 // dvora běží, se nepřestavuje (simulate-build.ts – `decideRebuilds`). Odtud jdou vylepšení vsi (zemská stezka,
 // obchod). Čisté funkce bez I/O.
+import { FORTIFICATIONS } from '../rules/rules-fortifications';
+import { MANOR } from '../rules/rules-people';
 import type { Dwelling, VillageState } from '../types';
 
 /**
@@ -126,4 +128,18 @@ export function withManorBuilding(state: VillageState): VillageState {
   if (typeof state.manorId !== 'number') return state;
   if (villageManorId(state) !== null || burntManor(state) !== undefined) return state;
   return { ...state, manorId: null };
+}
+
+/**
+ * Mužohodiny vyražení dveří obydlí `dwellingId` (manor.md – Druhy dvorce, Dveře): dvorec vsi
+ * dřevěný `MANOR.doorManHours`, kamenný (`stone`) jako brána palisády (`cutGate.palisade`); jiné
+ * obydlí 0 – nemá co vyrážet, boj u dveří začne hned (building-capture.md – Lidé uvnitř).
+ */
+export function manorDoorManHours(
+  village: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions'>,
+  dwellingId: number,
+): number {
+  if (!isManor(village, dwellingId)) return 0;
+  const dwelling = village.dwellings.find((d) => d.id === dwellingId);
+  return dwelling?.stone ? FORTIFICATIONS.assault.manHours.cutGate.palisade : MANOR.doorManHours;
 }
