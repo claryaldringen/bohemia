@@ -50,7 +50,7 @@ interface World {
   gate: Pos;
 }
 
-async function setup(): Promise<World> {
+async function setup(running = true): Promise<World> {
   const settlements = new InMemorySettlements();
   const villages = new InMemoryVillages();
   const houses = new InMemoryHouses();
@@ -78,6 +78,8 @@ async function setup(): Promise<World> {
     wars,
   };
   const w = { deps, journeys, wars, villages, homeId: home.id };
+  // bez běžící výpravy (ves bez lidí venku)
+  if (!running) return { ...w, ids: { a: a.id, b: b.id }, gate: { x: 0, z: 0 } };
   // výprava Lhoty: vesničané 20 a 22 stojí u branky (bod bez kroku workeru)
   const go = await musterExpedition(
     deps,
@@ -141,9 +143,13 @@ function archer22(w: World, quiver?: number, mounted = false): void {
 const churchAt = (
   villageId: string,
   churchId = 50,
-  way: 'door' | 'roof' = 'door',
+  burn = false,
   force = false,
-): ExpeditionCommand => ({ kind: 'attack', target: { villageId, churchId, way }, force });
+): ExpeditionCommand => ({
+  kind: 'attack',
+  target: { villageId, churchId, ...(burn ? { burn: true as const } : {}) },
+  force,
+});
 
 describe('commandParty – Útok na kostel', () => {
   it('kostel rodu ve válce: cíl dveře a střed lodi, kudy podle kliku; v míru jen tlačítkem Útok', async () => {
@@ -157,7 +163,7 @@ describe('commandParty – Útok na kostel', () => {
     });
     // v míru tlačítkem Útok – Útok na kostel je nájezd, válku začne (Rozhodnutí plánu 1)
     expect(
-      (await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 50, 'roof', true)))).ok,
+      (await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 50, true, true)))).ok,
     ).toBe(true);
     const door = churchDoor(c.type, c.dims, c.position);
     expect(intentBodies(w).at(-1)).toEqual({
@@ -173,6 +179,7 @@ describe('commandParty – Útok na kostel', () => {
         pos: { x: door.x, z: door.z },
         roof: { x: c.position.x, z: c.position.z },
         way: 'roof',
+        mode: 'burn',
       },
     });
     await w.wars.start({
@@ -182,7 +189,9 @@ describe('commandParty – Útok na kostel', () => {
       how: 'declared',
     });
     expect((await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).ok).toBe(true);
-    expect(intentBodies(w).at(-1)).toMatchObject({ target: { kind: 'church', way: 'door' } });
+    expect(intentBodies(w).at(-1)).toMatchObject({
+      target: { kind: 'church', way: 'door', mode: 'enter' },
+    });
   });
 
   it('neznámý kostel – no-target; vyhořelý – „Kostel už vyhořel.“', async () => {
@@ -215,7 +224,7 @@ describe('commandParty – Útok na kostel', () => {
       startedDay: 1,
       how: 'declared',
     });
-    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).toEqual({
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 50, true)))).toEqual({
       ok: false,
       reason: 'no-target',
       text: 'Není les na žebřík a nikdo nemá luk.',
@@ -232,7 +241,7 @@ describe('commandParty – Útok na kostel', () => {
       startedDay: 1,
       how: 'declared',
     });
-    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).toEqual({
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 50, true)))).toEqual({
       ok: false,
       reason: 'no-target',
       text: 'Není les na žebřík a nikdo nemá šípy.',
@@ -249,7 +258,7 @@ describe('commandParty – Útok na kostel', () => {
       startedDay: 1,
       how: 'declared',
     });
-    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).toEqual({
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 50, true)))).toEqual({
       ok: false,
       reason: 'no-target',
       text: 'Není les na žebřík a nikdo nemá pěšího s lukem.',
@@ -267,7 +276,9 @@ describe('commandParty – Útok na kostel', () => {
       startedDay: 1,
       how: 'declared',
     });
-    expect((await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id)))).ok).toBe(true);
+    expect((await commandParty(w.deps, attackInput(w, [20, 22], churchAt(id, 50, true)))).ok).toBe(
+      true,
+    );
     expect(intentBodies(w).at(-1)).toMatchObject({ target: { kind: 'church', churchId: 50 } });
     // řeka bez brodu mezi výpravou a kostelem: les je dosažitelný, kostel ne
     const water = await setup();
@@ -281,7 +292,9 @@ describe('commandParty – Útok na kostel', () => {
       startedDay: 1,
       how: 'declared',
     });
-    expect(await commandParty(water.deps, attackInput(water, [20, 22], churchAt(across)))).toEqual({
+    expect(
+      await commandParty(water.deps, attackInput(water, [20, 22], churchAt(across, 50, true))),
+    ).toEqual({
       ok: false,
       reason: 'no-target',
       text: 'Kostel je za vodou a nikdo nemá luk.',
@@ -339,6 +352,34 @@ describe('commandParty – Vejít do kostela', () => {
     ]);
   });
 
+  it('ozbrojení vejdou do cizího kostela, který mají k dispozici', async () => {
+    const w = await setup();
+    const foreign = await brod(w, church(w));
+    // bez války kostel k dispozici není
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], enterChurch(foreign)))).toEqual({
+      ok: false,
+      reason: 'no-church',
+    });
+    await w.wars.start({
+      houses: [w.ids.a, w.ids.b],
+      startedAt: OLD,
+      startedDay: 1,
+      how: 'declared',
+    });
+    const before = w.journeys.intents.length;
+    expect(await commandParty(w.deps, attackInput(w, [20, 22], enterChurch(foreign)))).toEqual({
+      ok: true,
+      journeyId: 'jny-1',
+    });
+    expect(intentBodies(w).slice(before)).toEqual([
+      {
+        kind: 'enter',
+        people: [20, 22],
+        target: { kind: 'church', villageId: foreign, churchId: 50 },
+      },
+    ]);
+  });
+
   it('kostel cizí vsi, neznámý či vyhořelý – no-church, nic se nezapíše', async () => {
     const w = await setup();
     ownChurch(w);
@@ -374,3 +415,37 @@ function riverAt(x: number): StreamPoint[] {
     bankRight: 0,
   }));
 }
+
+// Vejít do domu vlastní vsi – lidé ze vsi ve výběru jdou jen ozbrojení (plán Dobývání budov – Úloha 4,
+// Rozhodnutí plánu 8): vojvoda a jeho syn jsou muži rodu, žena a chlapec ne.
+describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
+  it('Vejít do domu – lidé ze vsi ve výběru jdou jen ozbrojení', async () => {
+    const w = await setup();
+    const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
+    const before = w.journeys.intents.length;
+    const input = attackInput(w, [11, 12, 14], {
+      kind: 'enter',
+      target: { villageId: w.homeId, dwellingId },
+    });
+    expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    const [body] = intentBodies(w).slice(before) as Record<string, unknown>[];
+    expect((body!.recruits as { ref: { personId: number } }[]).map((r) => r.ref.personId)).toEqual([
+      12,
+    ]);
+  });
+
+  it('Vejít do domu bez běžící výpravy – ozbrojení ze vsi vyjdou do vlastního domu', async () => {
+    const w = await setup(false);
+    const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
+    const input = attackInput(w, [11, 12, 14], {
+      kind: 'enter',
+      target: { villageId: w.homeId, dwellingId },
+    });
+    expect(await musterExpedition(w.deps, input)).toEqual({ ok: true, journeyId: 'jny-1' });
+    const state = (await w.journeys.checkpoint('jny-1'))!.state;
+    expect(state.members.map((m) => m.ref.personId)).toEqual([12]);
+    expect(intentBodies(w)).toEqual([
+      { kind: 'enter', people: [12], target: { kind: 'house', villageId: w.homeId, dwellingId } },
+    ]);
+  });
+});

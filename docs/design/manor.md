@@ -1,6 +1,7 @@
 # Dvorec vojvody – samostatná budova
 
-> **Stav:** schváleno (Martin 13. 12. 2026: „ano“), čeká na plán a implementaci. Navazuje na [obchod](trade.md) (Dvorec vojvody),
+> **Stav:** schváleno (Martin 13. 12. 2026: „ano“). **Implementováno (13. 12. 2026)** bez dveří (Task 10 –
+> vyrážení dveří dvorce a „Dvě vsi na mapě“ čekají na dobývání budov a dobytí vsi, viz plán). Navazuje na [obchod](trade.md) (Dvorec vojvody),
 > [vojvodovu rodinu](lord.md), [dobývání budov](building-capture.md), [dobytí vsi](village-conquest.md)
 > a [novinky](discoveries.md).
 
@@ -112,3 +113,56 @@ je sídlo vojvody, ne klíč k vlastnictví vsi.
 | Kamenný dvorec: zdivo na obrysu srubového, cena výpočtem jako kostel, 12 míst      | návrh Clauda                       |
 | Postavený dvorec podle doby (dvorec / srubový)                                     | návrh Clauda                       |
 | Nastěhovaný dobyvatel ve dvorci nepřátelské vsi – dvorec jeho vsi                  | návrh Clauda                       |
+
+## Rozhodnutí plánu (návrh Clauda, 13. 12. 2026)
+
+Technika a volby, které plynou ze specu. Plán jede s výchozí volbou a změna je vždy jedno místo
+v kódu.
+
+1. **Dvorec zůstává obydlím s rolí** `manorId`. Lidé, kapacita, požár, rozpad i boj u dveří jdou
+   beze změny přes obydlí; nový druh entity by zdvojil půl simulace a otisk by nevydržel.
+2. **Ves bez dvorce je `manorId: null`** (explicitně). Ves uložená před dvorcem (`manorId` chybí)
+   dostane nejstarší obydlí jako dnes; převod `manor-building` jen převede neplatné číslo na `null`.
+3. **Sídlo vsi** = dvorec (i staveniště první zemnice), jinak obydlí vojvody, jinak nic (od středu
+   vsi). Domácnost vojvody a kotva vsi na mapě jdou přes sídlo, budova (přestavba, Opustit, Zapálit)
+   přes dvorec.
+4. **Prázdný dvorec** se nerozpadá a opravují ho muži vsi (Martin 24. 10. 2026); dožilý se přestaví
+   i prázdný.
+5. **Postavit dvorec:** záměr `manor`, druh podle doby (dvorec, od roubení srubový), pozemek dvou
+   políček, cena dům + plot dvora jako při založení (dvorec 348 čd a 41 stromů, srubový 468 čd
+   a 54 stromů). Odmítne ves, kde dvorec stojí nebo se už staví. Po dostavění se vojvoda nastěhuje.
+6. **Kamenný dvorec je příznak `Dwelling.stone`** na `dvorec-srub`, ne nový druh obydlí – kapacita
+   12, půdorys a dřevo srubového.
+7. **Cena kamenného dvorce** stejnými vzorci jako kostel: loď 7 × 11 m, zeď 4 m, sedlová střecha
+   45°, bez výzdoby (119,2 m³ zdiva, zdi 429 čd, základy 119 čd, střecha 91 čd, plus lámání, vápno
+   a písek).
+8. **Stavba huti jako kamenný most:** bez platby předem, pec ve dvoře, kámen z hromad a lomu.
+   Důvody, proč nejde, v pořadí: novinka (jinak se tlačítko neukáže), ves bez dvorce, už kamenný,
+   přestavba běží, dvorec bez dvora, huť, lom.
+9. **Kamenný dvorec nechátrá**, shoří jako obydlí (střecha; zdi zůstanou, dvorec neslouží, dokud hráč
+   nedá postavit novou střechu).
+10. **Rychta** je jméno a vzhled (`manorLook` v den pohledu); model jen u srubového dvorce, kamenný
+    si nechá kámen.
+11. **Novinky** `stoneManor` (950) a `rychta` (1200) bez návaznosti.
+12. **Vzhled:** kamenný dvorec procedurálně stejnými meshemi jako kostel (stavba po fázích), rychta
+    model z Blenderu a ikony obou druhů.
+13. **Dveře** (Task 10, zatím neimplementováno): vyrážejí se jen u dvorce s lidmi jiného rodu uvnitř;
+    dřevěný 4 mužohodiny, kamenný 12, nejvýš 4 muži.
+14. **Panel na domě vojvody** (ves bez dvorce): portrét typu domu a jméno „Dům vojvody“; lov,
+    zajatci, trh i výcvik zůstanou, Přestavět na kámen má jen dvorec.
+15. **Kronika:** „Dvorec je dostavěný.“ a „Dvorec je kamenný.“; ztráta dvorce vlastní zápis nemá.
+
+## Otázky
+
+Rozhodnuto (návrh Clauda, 13. 12. 2026 – Martin smí vetovat):
+
+1. **Shořelý kamenný dvorec** – zdi zůstanou stát jako u kostela; dvorec neslouží, dokud hráč nedá
+   postavit novou střechu za práci a dřevo střechy.
+2. **Správce a nový dvorec** – správce (i NPC rodu) postaví nový dvorec ve vsi bez dvorce jako
+   ostatní obydlí za nepřítomného hráče; přestavbu na kámen nikdy.
+3. **Správce a střecha vyhořelého kamenného dvorce** – správce (i NPC rodu) postaví novou střechu
+   vyhořelého kamenného dvorce, jako NPC opravuje střechu vyhořelého kostela; jinak by ves bez
+   hráče zůstala bez dvorce natrvalo (nový dvorec vedle stojících zdí se nestaví). Tlačítko
+   Postavit střechu je i v panelu vyhořelého dvorce samotného (jde ho vybrat ve scéně), ne jen na
+   sídle vsi – ves bez vojvody sídlo nemá. Dosazený vojvoda a cizí družina se do vyhořelého dvorce
+   nenastěhují, nastěhují se do prvního obyvatelného obydlí. Vrátit na vyhořelý dvorec nejde.

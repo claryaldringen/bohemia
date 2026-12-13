@@ -13,7 +13,9 @@ export type Discovery =
   | 'mint'
   | 'threeField'
   | 'deepGold'
-  | 'stoneBridge';
+  | 'stoneBridge'
+  | 'stoneManor'
+  | 'rychta';
 
 /**
  * Prostřední rok vzniku novinky (discoveries.md – Novinky): polovina světů ji má dřív, polovina
@@ -47,6 +49,10 @@ export const DISCOVERY_YEARS: Readonly<Record<Discovery, number>> = {
   deepGold: 1100,
   // bridges.md (Martin 4. 12. 2026) – kamenný most (mechanika mostu zatím není)
   stoneBridge: 1130,
+  // manor.md – Druhy dvorce: kamenný dvorec (zdivo na obrysu srubového dvorce)
+  stoneManor: 950,
+  // manor.md – Druhy dvorce: rychta (jiné jméno a vzhled srubového dvorce; Martin 13. 12. 2026)
+  rychta: 1200,
 };
 
 /** Novinky v pevném pořadí (tabulka návrhu – podle prostředního roku). */
@@ -61,6 +67,9 @@ export const DISCOVERIES: readonly Discovery[] = [
   'threeField',
   'deepGold',
   'stoneBridge',
+  // nové novinky na konci, aby se nehnul zlatý otisk vsi (seed novinky je z jejího jména)
+  'stoneManor',
+  'rychta',
 ];
 
 /**

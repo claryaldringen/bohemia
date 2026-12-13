@@ -72,6 +72,7 @@ describe('BookPanel', () => {
       'book-tab-world',
       'book-tab-house',
       'book-tab-vassals',
+      'book-tab-domain',
       'book-tab-war',
     ]);
     expect(host.querySelector('[data-testid="book-panel"]')).not.toBeNull();
@@ -93,6 +94,10 @@ describe('BookPanel', () => {
       '/icons/house/shield.png',
     );
     expect(tabEl('vassals')?.getAttribute('aria-label')).toBe('Vazalové');
+    expect(tabEl('domain')?.querySelector('img')?.getAttribute('src')).toBe(
+      '/icons/resources/manor.png',
+    );
+    expect(tabEl('domain')?.getAttribute('aria-label')).toBe('Doména');
     expect(tabEl('war')?.querySelector('img')?.getAttribute('src')).toBe('/icons/house/spears.png');
     expect(tabEl('war')?.getAttribute('aria-label')).toBe('Válka');
     expect(tabEl('world')?.getAttribute('aria-selected')).toBe('true');

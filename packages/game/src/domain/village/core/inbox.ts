@@ -53,6 +53,7 @@ import {
   type CaptiveSold,
   type CaptivesTaken,
 } from '../../war/captives';
+import { applyBuildingTaken, mergeBuildingTaken, type BuildingTaken } from './building-taken';
 import { applyHousePlunder, mergeHousePlunders, type HousePlunder } from '../../war/plunder-apply';
 import { personHasBow } from '../../war/fight-strength';
 import { WAR } from '../../war/rules-war';
@@ -98,6 +99,7 @@ import type {
   RefugeePerson,
   ShipmentBody,
   AttackedStructureRef,
+  BuildingGoods,
   ThreatSignal,
   TollPlace,
   TradeGoods,
@@ -285,13 +287,30 @@ export type VillageEventBody =
    * 5): shoří s tím, co v něm zůstalo (kg, víno l), ne s podílem podle obyvatel; chybí – se zásobami
    * domu podle obyvatel. Idempotentní.
    */
-  | { kind: 'building-fire'; journeyId: string; dwellingId: number; left?: HouseStock }
+  | {
+      kind: 'building-fire';
+      journeyId: string;
+      dwellingId: number;
+      left?: HouseStock;
+      /**
+       * Zapálení Útokem s Ctrl (plán Dobývání budov – Úloha 3): vybavení kromě jídla, které shoří
+       * s budovou – výrobky a suroviny dílny, mince a zbroj dvorce (bez už vzatého); ves o ně
+       * přijde stejně jako při `building-taken`. Chybí – shoří jen jídlo (`left`).
+       */
+      burned?: BuildingGoods;
+    }
   /**
    * Skupina výpravy `journeyId` odnesla z domu `dwellingId` zásoby `food` (groups.md – řádky 59, 61
    * a 64; `applyHousePlunder`): ves o ně přijde hned, kronika „Nepřítel vyplenil dům.“ (za den
    * a dům jeden zápis).
    */
   | ({ kind: 'house-plunder' } & HousePlunder)
+  /**
+   * Skupina výpravy `journeyId` odvezla nebo snědla zásoby z budovy (plán Dobývání budov – Úloha 1;
+   * `applyBuildingTaken`): ves o ně přijde hned, kronika „Nepřítel odvezl zásoby z …“ (za den
+   * a budovu jeden zápis).
+   */
+  | ({ kind: 'building-taken' } & BuildingTaken)
   /**
    * Skupina výpravy `journeyId` odnesla z kostela `churchId` svíčky a víno (groups.md – řádky
    * 55–56; plán 2026-12-10-church-attack – Rozhodnutí plánu 2; `applyChurchPlunder`): ves o ně
@@ -629,6 +648,25 @@ export type NewVillageEvent = Omit<VillageEvent, 'id' | 'seq'> & { ref: string }
  * simulace. Vrací zápisy do kroniky (volající je přidá do `state.chronicle`). Vstupní události
  * nemění.
  */
+/** `building-fire` – požár obydlí; vybavení kromě jídla (`burned`) si ves zapíše a ubude při požáru. */
+function igniteWithEquipment(
+  state: VillageState,
+  day: number,
+  body: Extract<VillageEventBody, { kind: 'building-fire' }>,
+): ChronicleEvent[] {
+  const events = igniteDwelling(state, day, body.dwellingId, body.left);
+  // vybavení neubývá hned – ubude jednou při požáru, podle poškození (`burnDown`)
+  const arson = state.disasters?.arson;
+  if (body.burned && arson && !arson.equipment?.some((x) => x.dwellingId === body.dwellingId)) {
+    (arson.equipment ??= []).push({
+      dwellingId: body.dwellingId,
+      journeyId: body.journeyId,
+      goods: structuredClone(body.burned),
+    });
+  }
+  return events;
+}
+
 export function applyInboxDay(
   state: VillageState,
   day: number,
@@ -638,7 +676,7 @@ export function applyInboxDay(
   const today = events.filter((e) => e.day === day).sort((a, b) => a.seq - b.seq);
   for (const event of today) chronicle.push(...applyEvent(state, day, event.body));
   // vyplenění téhož domu po taktech – v kronice jeden zápis za den a dům
-  return mergeStructureDestroyed(mergeHousePlunders(chronicle));
+  return mergeStructureDestroyed(mergeBuildingTaken(mergeHousePlunders(chronicle)));
 }
 
 /** Nepřítomnosti, které končí událostí `away-ends` a k zavřené vsi čekají za vsí už v ní. */
@@ -809,9 +847,11 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'bridge-cut':
       return cutBridge(state, day, body.bridgeId);
     case 'building-fire':
-      return igniteDwelling(state, day, body.dwellingId, body.left);
+      return igniteWithEquipment(state, day, body);
     case 'house-plunder':
       return applyHousePlunder(state, day, body);
+    case 'building-taken':
+      return applyBuildingTaken(state, day, body);
     case 'church-plunder':
       return applyChurchPlunder(state, day, body);
     case 'church-fire':

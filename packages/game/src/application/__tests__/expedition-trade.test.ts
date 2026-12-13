@@ -23,7 +23,8 @@ import { InMemoryWars } from './in-memory-wars';
 // ověření stojící skupiny na mapě vsi, války a tvaru objednávky; záměr `trade` a náhled ceny.
 
 const DAY_MS = 86_400_000;
-const NOW = new Date(OFFICIAL_WORLD.startMs + 400 * DAY_MS);
+// 100 dní od začátku světa: pohled `take` (`stockAtHand`) počítá herní datum, a to musí být do roku 1500
+const NOW = new Date(OFFICIAL_WORLD.startMs + 100 * DAY_MS);
 const OLD = new Date(NOW.getTime() - 400 * DAY_MS);
 
 /** Lhota: vesničané 20 a 22 (muži), jedna kobyla. */

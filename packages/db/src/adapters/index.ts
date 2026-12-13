@@ -13,7 +13,7 @@ export { createInboxRepository } from './inbox-repository';
 export { createNoticeRepository } from './notice-repository';
 export { createSettlementRepository } from './settlement-repository';
 export { createTimeOffsetRepository } from './time-offset-repository';
-export { createVillageRepository, newVillageRow } from './village-repository';
+export { createVillageRepository, createVillageYearLog, newVillageRow } from './village-repository';
 export { createActivityRepository } from './activity-repository';
 export { createPresenceRepository } from './presence-repository';
 export { createSuccessionCreditRepository } from './succession-credit-repository';

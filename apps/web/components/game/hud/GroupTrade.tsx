@@ -2,15 +2,20 @@
 
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import {
+  goodsWeightKg,
   groupTradeGoods,
+  isPeopleGood,
   previewGroupTrade,
+  TRADE_GOODS,
+  type CraftRaw,
   type GroupTradeView,
+  type PartyTakeView,
   type TradeGood,
   type TradeGoods,
 } from '@bohemia/game';
 import type { TradeTarget } from '@/lib/expedition-buttons';
 import { tradeRefusalText } from '@/lib/group-trade-text';
-import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
+import { RAW_NAMES, TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import { formatCoinPrice, formatInteger } from '@/lib/village-format';
 import { Dialog } from './Dialog';
 import { Stepper } from './Stepper';
@@ -40,7 +45,19 @@ export type GroupTradeAnswer = GroupTradeView | { error: string };
 
 /** Ikona zboží s popiskem názvu. */
 function GoodIcon({ good, size }: { good: TradeGood; size: number }): ReactElement {
-  const { name, icon } = TRADE_GOOD_NAMES[good];
+  return <NamedIcon {...TRADE_GOOD_NAMES[good]} size={size} />;
+}
+
+/** Ikona s popiskem názvu (zboží i surovina dílny). */
+function NamedIcon({
+  name,
+  icon,
+  size,
+}: {
+  name: string;
+  icon: string;
+  size: number;
+}): ReactElement {
   return (
     <Tooltip content={name} placement="above">
       <img
@@ -86,18 +103,17 @@ function GoodRow({
   price: number;
   onChange: (value: number) => void;
 }): ReactElement {
-  const { name, unit } = TRADE_GOOD_NAMES[good];
+  const { unit } = TRADE_GOOD_NAMES[good];
   return (
-    <div data-testid={`group-trade-${side}-${good}`} className="flex items-center gap-1.5">
-      <GoodIcon good={good} size={24} />
-      <Stepper
-        testId={`group-trade-${side}-${good}`}
-        value={value}
-        max={max}
-        step={stepOf(good)}
-        label={`${name} (${unit})`}
-        onChange={onChange}
-      />
+    <ItemRow
+      side={side}
+      id={good}
+      meta={TRADE_GOOD_NAMES[good]}
+      step={stepOf(good)}
+      value={value}
+      max={max}
+      onChange={onChange}
+    >
       <span className="text-xs tabular-nums">
         <Tooltip content={`Cena za ${unit}`} placement="above">
           <span className="flex items-center gap-1" tabIndex={0}>
@@ -106,6 +122,42 @@ function GoodRow({
           </span>
         </Tooltip>
       </span>
+    </ItemRow>
+  );
+}
+
+/** Řádek položky: ikona, krokovač a (u obchodu) cena; `id` je zboží nebo klíč suroviny. */
+function ItemRow({
+  side,
+  id,
+  meta,
+  step,
+  value,
+  max,
+  onChange,
+  children,
+}: {
+  side: Side;
+  id: string;
+  meta: { name: string; unit: string; icon: string };
+  step: number;
+  value: number;
+  max: number;
+  onChange: (value: number) => void;
+  children?: ReactNode;
+}): ReactElement {
+  return (
+    <div data-testid={`group-trade-${side}-${id}`} className="flex items-center gap-1.5">
+      <NamedIcon name={meta.name} icon={meta.icon} size={24} />
+      <Stepper
+        testId={`group-trade-${side}-${id}`}
+        value={value}
+        max={max}
+        step={step}
+        label={`${meta.name} (${meta.unit})`}
+        onChange={onChange}
+      />
+      {children}
     </div>
   );
 }
@@ -119,6 +171,7 @@ export function GroupTrade({
   target,
   loadQuote,
   onConfirm,
+  onTake,
   onClose,
 }: {
   target: TradeTarget;
@@ -127,12 +180,15 @@ export function GroupTrade({
     order: { give: TradeGoods; wants: TradeGoods; maxCoins: number },
     screen: { x: number; y: number },
   ) => void;
+  /** Potvrzení odvozu (cíl s `take` – ves ve válce): pošle `take-goods`. */
+  onTake?: (order: { wants: TradeGoods; raw?: CraftRaw }, screen: { x: number; y: number }) => void;
   onClose: () => void;
 }): ReactElement {
   const [answer, setAnswer] = useState<GroupTradeAnswer | null>(null);
   const [give, setGive] = useState<TradeGoods>({});
   const [wants, setWants] = useState<TradeGoods>({});
   useEffect(() => {
+    if (target.take !== undefined) return; // odvoz se na ceny neptá
     let live = true;
     loadQuote(target).then(
       (a) => {
@@ -162,6 +218,9 @@ export function GroupTrade({
           ? tradeRefusalText(preview.reason)
           : null;
   const disabled = view === null || preview === null || !preview.ok;
+  if (target.take !== undefined && onTake !== undefined) {
+    return <TakeDialog take={target.take} onTake={onTake} onClose={onClose} />;
+  }
   return (
     <Dialog
       title="Obchod"
@@ -283,6 +342,134 @@ export function GroupTrade({
             </div>
           </>
         )}
+      </div>
+    </Dialog>
+  );
+}
+
+/** Co se z odvozu vejde: nic, nebo důvod (jako `no-room` kroku výpravy). */
+const TAKE_NO_ROOM = 'Skupina to neunese.';
+
+/**
+ * Odvoz vybavení budov vsi ve válce (plán Dobývání budov – Úloha 11; building-capture.md – Vybavení
+ * budovy): Dáš je prázdná (odvoz nic neplatí ani nedává), Dostaneš je vybavení k dispozici – zboží
+ * i suroviny dílen s ikonami – a volné místo skupiny. Co a kolik se opravdu odveze, rozhodne krok
+ * výpravy nad stavem vsi; dialog jen sestaví objednávku.
+ */
+function TakeDialog({
+  take,
+  onTake,
+  onClose,
+}: {
+  take: PartyTakeView;
+  onTake: (order: { wants: TradeGoods; raw?: CraftRaw }, screen: { x: number; y: number }) => void;
+  onClose: () => void;
+}): ReactElement {
+  const [wants, setWants] = useState<TradeGoods>({});
+  const [raw, setRaw] = useState<CraftRaw>({});
+  const goods = TRADE_GOODS.filter((g) => !isPeopleGood(g) && (take.atHand.goods[g] ?? 0) > 0);
+  const rawKeys = (Object.keys(RAW_NAMES) as (keyof CraftRaw)[]).filter(
+    (k) => (take.atHand.raw?.[k] ?? 0) > 0,
+  );
+  const empty = Object.keys(wants).length + Object.keys(raw).length === 0;
+  const weight = goodsWeightKg(wants, raw);
+  const tooHeavy = weight > take.room + 1e-9;
+  const reason = empty ? 'Vyber, co odvézt.' : tooHeavy ? TAKE_NO_ROOM : null;
+  return (
+    <Dialog
+      title="Odvoz"
+      icon={
+        <img src="/icons/resources/cart.png" alt="" width={24} height={24} className="h-6 w-6" />
+      }
+      onClose={onClose}
+      widthClass="w-[34rem]"
+      testId="group-trade"
+    >
+      <div className="flex flex-col gap-2 text-[#ecdfc4]" data-testid="group-take">
+        <div className="flex gap-2">
+          <Column side="give">{null}</Column>
+          <Column side="want">
+            {goods.map((g) => (
+              <ItemRow
+                key={g}
+                side="want"
+                id={g}
+                meta={TRADE_GOOD_NAMES[g]}
+                step={stepOf(g)}
+                value={wants[g] ?? 0}
+                max={take.atHand.goods[g] ?? 0}
+                onChange={(v) => setWants((cur) => without(cur, g, v))}
+              />
+            ))}
+            {rawKeys.map((k) => (
+              <ItemRow
+                key={k}
+                side="want"
+                id={k}
+                meta={RAW_NAMES[k]}
+                step={RAW_NAMES[k].unit === 'kg' ? 10 : 1}
+                value={raw[k] ?? 0}
+                max={take.atHand.raw?.[k] ?? 0}
+                onChange={(v) =>
+                  setRaw((cur) => {
+                    const next = { ...cur };
+                    if (v > 0) next[k] = v;
+                    else delete next[k];
+                    return next;
+                  })
+                }
+              />
+            ))}
+          </Column>
+        </div>
+        <div className="flex items-center gap-3 whitespace-nowrap">
+          <Tooltip content="Volné místo (kg)" placement="above">
+            <span
+              data-testid="group-take-room"
+              className="flex items-center gap-1 text-sm tabular-nums"
+              tabIndex={0}
+            >
+              <img src="/icons/resources/cart.png" alt="" width={18} height={18} />
+              {formatInteger(Math.floor(take.room))}
+            </span>
+          </Tooltip>
+          <span className="ml-auto">
+            <Tooltip
+              placement="above-left"
+              content={
+                reason === null ? (
+                  'Odvézt'
+                ) : (
+                  <span className="font-semibold text-red-400">{reason}</span>
+                )
+              }
+            >
+              <button
+                type="button"
+                data-testid="group-trade-confirm"
+                aria-label="Odvézt"
+                disabled={reason !== null}
+                onClick={(e) => {
+                  if (reason !== null) return;
+                  onTake(
+                    { wants, ...(Object.keys(raw).length > 0 ? { raw } : {}) },
+                    { x: e.clientX, y: e.clientY },
+                  );
+                  onClose();
+                }}
+                className="hud-inset h-10 w-10 overflow-hidden rounded disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale"
+              >
+                <img
+                  src="/icons/resources/cart.png"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-full w-full"
+                />
+              </button>
+            </Tooltip>
+          </span>
+        </div>
       </div>
     </Dialog>
   );

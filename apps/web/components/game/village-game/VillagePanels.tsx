@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactElement, RefObject } from 'react';
+import type { ComponentProps, ReactElement, RefObject } from 'react';
 import { dateOfDayIndex, type MarketOrder } from '@bohemia/game';
 import type { ArmsOrderGood } from '@/lib/manor-view';
 import {
@@ -20,6 +20,7 @@ import {
   fileComplaintAction,
   houseActions,
   houseSpare,
+  domainSpare,
   judgeDisputeAction,
   openNegotiation,
   proposeEscheat,
@@ -47,6 +48,7 @@ import { EscheatDialog } from '../hud/EscheatDialog';
 import { GameMenu } from '../hud/GameMenu';
 import { FamilyPanel } from '../hud/FamilyPanel';
 import { VassalsPanel } from '../hud/VassalsPanel';
+import { DomainPanel } from '../hud/DomainPanel';
 import { LevyDialog } from '../hud/LevyDialog';
 import { MarketPanel } from '../hud/MarketPanel';
 import { NoticesPanel } from '../hud/NoticesPanel';
@@ -83,6 +85,7 @@ export function VillagePanels({
   onSendMarket,
   onOrderArms,
   onOfferSlaves,
+  onFetchMarket,
 }: {
   view: VillageView | null;
   viewRef: RefObject<VillageView | null>;
@@ -117,6 +120,7 @@ export function VillagePanels({
   /** Objedná zbroj u cizích kupců (počet kusů, 0 = nic); vrátí důvod odmítnutí, nebo null. */
   onOrderArms: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   onOfferSlaves: (count: number) => Promise<string | null>;
+  onFetchMarket: ComponentProps<typeof MarketPanel>['onFetch'];
 }): ReactElement {
   const { negotiate, refresh: refreshHouse, refreshEscheats } = house;
   const { warAction } = panels;
@@ -226,6 +230,18 @@ export function VillagePanels({
               }}
             />
           )}
+          {book.tab === 'domain' && (
+            <DomainPanel
+              load={async (mode, year) => {
+                try {
+                  const result = await domainSpare(year === undefined ? { mode } : { mode, year });
+                  return 'villages' in result ? result : null;
+                } catch {
+                  return null;
+                }
+              }}
+            />
+          )}
           {book.tab === 'war' && (
             <WarPanel
               view={house.view}
@@ -327,6 +343,7 @@ export function VillagePanels({
           onPeople={panels.market.askPeople}
           onOrderArms={onOrderArms}
           onOfferSlaves={onOfferSlaves}
+          onFetch={onFetchMarket}
           onClose={panels.closeMarket}
         />
       )}

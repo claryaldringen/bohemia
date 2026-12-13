@@ -39,7 +39,7 @@ import {
 import type { VillageChurch } from './church-view';
 import type { PremiumSource } from './premium-view';
 import type { LeaveDirection } from './departure-view';
-import type { VillageManor } from './manor-view';
+import type { StoneManorView, VillageManor } from './manor-view';
 import type { FieldDamageView, WildlifeSpeciesView } from './wildlife-view';
 import { partLossRows, type PartLossRow, type PartProtectionView } from './disasters-view';
 import type { VillageHorses } from './horse-view';
@@ -222,6 +222,8 @@ type SelectionKinds =
       workshop: SelectionWorkshop | null;
       /** Dvorec vojvody (trade.md) – vylepšení vsi; obyčejné obydlí null. */
       manor: VillageManor | null;
+      /** Vyhořelý kamenný dvorec: nová střecha (`VillageView.burntManor`); jiné obydlí chybí. */
+      roofManor?: StoneManorView;
       /** Zásoby zboží vsi na dvorci (hides-honey.md); jiné obydlí nebo ves bez zboží null. */
       wares?: WaresView | null;
       /** Svíčky na dvorci (hides-honey.md – Spotřeba vosku – svíčky); jiné obydlí nebo ves bez potřeby chybí. */
@@ -247,6 +249,11 @@ type SelectionKinds =
        * nikdo – chybí.
        */
       captives?: number;
+      /**
+       * Lidé výprav v domě (`PartyView.groups[].house`; plán Dobývání budov – Úloha 4): ikona
+       * s počtem a Vyjít; nikdo – chybí.
+       */
+      inside?: number;
     }
   | {
       /** Víc vybraných lidí (Shift + klik, klik na člena skupiny – expeditions.md, Výběr). */
@@ -1262,9 +1269,10 @@ function selectionKinds(
     const household = view?.households.find((h) => h.dwellingId === target.id);
     if (!household) return null;
     const rebuild = view?.constructions.find(
-      (c) => c.kind === 'rebuild' && c.dwellingId === target.id,
+      (c) => (c.kind === 'rebuild' || c.kind === 'stone-manor') && c.dwellingId === target.id,
     );
     const housed = view ? housedCaptives(parties, view.id, household.dwellingId) : 0;
+    const within = view ? housedPeople(parties, view.id, household.dwellingId) : 0;
     return {
       kind: 'dwelling',
       id: household.dwellingId,
@@ -1288,6 +1296,9 @@ function selectionKinds(
         : null,
       workshop: view ? workshopDetails(view, household.dwellingId) : null,
       manor: view?.manor?.dwellingId === household.dwellingId ? view.manor : null,
+      ...(view?.burntManor?.dwellingId === household.dwellingId
+        ? { roofManor: view.burntManor.stone }
+        : {}),
       ...(view?.manor?.dwellingId === household.dwellingId ? { wares: view.wares } : {}),
       ...(view?.manor?.dwellingId === household.dwellingId && view.candles
         ? { candles: view.candles }
@@ -1302,6 +1313,7 @@ function selectionKinds(
         : {}),
       ...(household.use ? { use: household.use } : {}),
       ...(housed > 0 ? { captives: housed } : {}),
+      ...(within > 0 ? { inside: within } : {}),
     };
   }
   if (target.kind === 'cemetery') {
@@ -1834,7 +1846,11 @@ function herdCounts(pick: HerdPick, parties: readonly PartyView[]): HerdCounts |
  * Kolik lidí výprav je v kostele `churchId` vsi `villageId` (groups.md, řádek 55; plán
  * 2026-12-10-church-attack, Úloha 11): lidé hloučků s `church` (zajatci zůstávají u dveří venku).
  */
-function churchPeople(parties: readonly PartyView[], villageId: string, churchId: number): number {
+export function churchPeople(
+  parties: readonly PartyView[],
+  villageId: string,
+  churchId: number,
+): number {
   let count = 0;
   for (const party of parties) {
     const inside = new Set(
@@ -1844,6 +1860,29 @@ function churchPeople(parties: readonly PartyView[], villageId: string, churchId
             g.church !== undefined &&
             g.church.villageId === villageId &&
             g.church.churchId === churchId,
+        )
+        .map((g) => g.id),
+    );
+    count += party.people.filter((p) => inside.has(p.group)).length;
+  }
+  return count;
+}
+
+/** Kolik lidí výprav je v domě `dwellingId` vsi `villageId` (hloučky s `house`; zajatci ne). */
+export function housedPeople(
+  parties: readonly PartyView[],
+  villageId: string,
+  dwellingId: number,
+): number {
+  let count = 0;
+  for (const party of parties) {
+    const inside = new Set(
+      party.groups
+        .filter(
+          (g) =>
+            g.house !== undefined &&
+            g.house.villageId === villageId &&
+            g.house.dwellingId === dwellingId,
         )
         .map((g) => g.id),
     );

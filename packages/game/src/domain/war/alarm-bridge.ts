@@ -1,4 +1,4 @@
-import { villageManor } from '../village/people/manor';
+import { villageSeat } from '../village/people/seat';
 import type { Bridge, VillageState } from '../village/types';
 import { alarmEnded } from './alarm';
 import { alarmChoices, deciderOf } from './alarm-steward';
@@ -147,7 +147,7 @@ function decideBridge(
     return;
   }
   const { options, home, village, landscape } = alarmChoices(host, v, tick, ctx);
-  const gate = villageManor(home) ? village.pos : null;
+  const gate = villageSeat(home) ? village.pos : null;
   const value = bridgeValue({
     grid: gridOf(village.cell, s.day, ctx),
     ends: bridge.ends,

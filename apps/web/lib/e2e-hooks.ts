@@ -132,11 +132,10 @@ export interface E2EHooks {
     sacredRuins: number;
   };
   /**
-   * Kostel pod bodem obrazovky (CSS px jako `projectToScreen`) a kam by mířil Útok
-   * (`LandscapeScene.churchAt`): střecha `roof`, nebo zeď či dveře `door`; mimo kostel null. Klik na
-   * střed lodi při náklonu kamery hry vejde zdí – střechu e2e hledá nad ním (church-attack.spec.ts).
+   * Kostel pod bodem obrazovky (CSS px jako `projectToScreen`) pro Útok (`LandscapeScene.churchAt`);
+   * mimo kostel null. Střecha, zeď i dveře jsou týž kostel – kudy se útočí, určuje Ctrl.
    */
-  churchAt?: (x: number, y: number) => { id: number; way: 'door' | 'roof' } | null;
+  churchAt?: (x: number, y: number) => { id: number } | null;
   /** Co by vybral klik na pixel plátna (CSS px) – cíl, ze kterého se pak odvodí Útok (`villageTargetAt`). */
   targetAt?: (x: number, y: number) => { kind: string; id?: number; segment?: number } | null;
   /**

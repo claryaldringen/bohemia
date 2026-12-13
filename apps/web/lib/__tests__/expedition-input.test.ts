@@ -113,7 +113,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { captive: { villageId: '', personId: 1 } }, force: true },
       { kind: 'attack', target: { captive: { villageId: 'v', personId: 1 }, x: 1 }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -132,7 +132,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { caravanKey: 'k', personId: 1 }, force: true },
       { kind: 'attack', target: { caravanKey: 'k', villageId: 'v' }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -149,7 +149,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { villageId: '', dwellingId: 4 }, force: true },
       { kind: 'attack', target: { villageId: 'v7', dwellingId: 4, bridgeId: 1 }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -202,7 +202,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { villageId: 'v7', bridgeId: 3, personId: 1 }, force: true },
       { kind: 'attack', target: { bridgeId: 3 }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -228,7 +228,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { ...target, x: 1 }, force: true },
       { kind: 'attack', target, force: true, x: 1 },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -365,10 +365,12 @@ describe('parseExpeditionInput', () => {
     }
   });
 
-  it('Útok na kostel (Úloha 11 plánu 2026-12-10-church-attack): ves, kostel a kudy; jinak null', () => {
+  it('Útok na kostel (plán Dobývání budov – Úloha 3): ves, kostel a burn; jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
-    for (const way of ['door', 'roof']) {
-      const target = { villageId: 'v7', churchId: 2, way };
+    for (const target of [
+      { villageId: 'v7', churchId: 2 },
+      { villageId: 'v7', churchId: 2, burn: true },
+    ]) {
       expect(command({ kind: 'attack', target, force: false })).toEqual({
         kind: 'attack',
         target,
@@ -376,14 +378,67 @@ describe('parseExpeditionInput', () => {
       });
     }
     for (const target of [
-      { villageId: 'v7', churchId: 2 },
-      { villageId: 'v7', churchId: 2, way: 'window' },
-      { villageId: 'v7', churchId: -1, way: 'roof' },
-      { villageId: 'v7', churchId: 1.5, way: 'roof' },
-      { villageId: '', churchId: 2, way: 'roof' },
-      { villageId: 'v7', churchId: 2, way: 'roof', dwellingId: 1 },
+      { villageId: 'v7', churchId: 2, way: 'roof' },
+      { villageId: 'v7', churchId: 2, burn: false },
+      { villageId: 'v7', churchId: 2, burn: 'yes' },
+      { villageId: 'v7', churchId: -1 },
+      { villageId: 'v7', churchId: 1.5, burn: true },
+      { villageId: '', churchId: 2 },
+      { villageId: 'v7', churchId: 2, burn: true, dwellingId: 1 },
     ]) {
       expect(command({ kind: 'attack', target, force: true })).toBeUndefined();
+    }
+  });
+
+  it('set-fire jen s vsí a budovou (obydlí nebo kostel), nic navíc', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    for (const building of [
+      { kind: 'church', churchId: 1 },
+      { kind: 'dwelling', dwellingId: 5 },
+    ]) {
+      const c = { kind: 'set-fire', villageId: 'v', building };
+      expect(command(c)).toEqual(c);
+    }
+    for (const bad of [
+      { kind: 'set-fire', villageId: 'v' },
+      { kind: 'set-fire', building: { kind: 'church', churchId: 1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'church', churchId: -1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'dwelling', dwellingId: 1, x: 1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'field', id: 1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'church', churchId: 1 }, burn: 1 },
+    ]) {
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
+    }
+  });
+
+  // Zapálit z panelu cizí budovy – vybraná je budova, muže vybere krok výpravy (people prázdné)
+  it('set-fire projde i bez lidí; jiný příkaz bez lidí ne', () => {
+    const fire = {
+      kind: 'set-fire',
+      villageId: 'v',
+      building: { kind: 'dwelling', dwellingId: 5 },
+    };
+    expect(parseExpeditionInput(input({ people: [], command: fire }))).toEqual({
+      villageId: ID,
+      people: [],
+      command: fire,
+    });
+    expect(parseExpeditionInput(input({ people: [] }))).toBeNull();
+  });
+
+  it('Útok na dům s burn projde, s way či jiným burn než true ne', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    const target = { villageId: 'v7', dwellingId: 4, burn: true };
+    expect(command({ kind: 'attack', target, force: true })).toEqual({
+      kind: 'attack',
+      target,
+      force: true,
+    });
+    for (const bad of [
+      { ...target, burn: 1 },
+      { ...target, way: 'roof' },
+    ]) {
+      expect(command({ kind: 'attack', target: bad, force: true })).toBeUndefined();
     }
   });
 
@@ -450,6 +505,44 @@ describe('Obchod skupiny (plán 2026-12-11-group-trade – Úloha 7)', () => {
       null,
     ]) {
       expect(parseTradeQuoteInput(bad)).toBeNull();
+    }
+  });
+});
+
+describe('Odvézt (plán Dobývání budov – Úloha 11)', () => {
+  const take = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    kind: 'take-goods',
+    villageId: 'v-2',
+    wants: { coins: 3 },
+    raw: { clayKg: 4 },
+    ...over,
+  });
+  const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+
+  it('platný příkaz projde beze změny, raw smí chybět', () => {
+    expect(command(take())).toEqual(take());
+    const noRaw = take();
+    delete noRaw.raw;
+    expect(command(noRaw)).toEqual(noRaw);
+    expect(command(take({ wants: {}, raw: { timber: 2 } }))).toEqual(
+      take({ wants: {}, raw: { timber: 2 } }),
+    );
+  });
+
+  it('cizí klíč, záporné a necelé číslo, nic k odvozu, nic navíc, špatná ves – null', () => {
+    for (const bad of [
+      take({ wants: { coins: -1 } }),
+      take({ wants: { sword: 1 } }),
+      take({ wants: {}, raw: { mud: 1 } }),
+      take({ wants: {}, raw: { timber: 1.5 } }),
+      take({ wants: { coins: Infinity } }),
+      take({ wants: {}, raw: {} }),
+      take({ extra: 1 }),
+      take({ villageId: '' }),
+      take({ villageId: undefined }),
+      take({ raw: [] }),
+    ]) {
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 });

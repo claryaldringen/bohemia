@@ -16,6 +16,8 @@ import {
 import { PAGAN_PLACES_FORBIDDEN } from '../people/faith';
 import { BUILD_COSTS, buildAffordability, workshopCosts } from './costs';
 import { workshopBlocked } from '../crafts/gold-crafts';
+import { buildManor, type ManorIntent } from './build-manor';
+import { startStoneManor, startStoneManorRoof, stoneManorBlocked } from './stone-manor';
 import { dwellingYearReason, isHouseType, type HouseType } from './log-house';
 import {
   startFortification,
@@ -131,6 +133,16 @@ export const UNKNOWN_DIRECTION = 'Neznámý směr stezky.';
 export { NO_ROAD, NO_UPGRADE };
 /** Domácnost si teď nový dům stavět nemůže (`relocationBlock`) – náhradu zakládá jen správce. */
 export const REPLACEMENT_BLOCKED = 'Tahle domácnost si teď nový dům stavět nemůže.';
+
+/** Přestavba dvorce vsi na kámen (manor.md – Druhy dvorce); dvorec je ve stavu vsi. */
+export interface StoneManorIntent {
+  kind: 'stone-manor';
+}
+
+/** Nová střecha vyhořelého kamenného dvorce (manor.md – Druhy dvorce, Požár). */
+export interface StoneManorRoofIntent {
+  kind: 'stone-manor-roof';
+}
 
 /** Nové obydlí – volná poloha (zemnice), nebo pozemek (polozemnice, `PLOT_TYPES`). */
 export interface DwellingIntent {
@@ -348,6 +360,9 @@ export type BuildIntent =
   | FortificationRampartIntent
   | FortificationMoatIntent
   | DwellingIntent
+  | ManorIntent
+  | StoneManorIntent
+  | StoneManorRoofIntent
   | ReplacementIntent
   | WorkshopIntent
   | SacredIntent
@@ -479,6 +494,15 @@ function applyIntent(
       });
     case 'dwelling':
       return buildDwelling(state, day, landscape, obstacles, intent, place);
+    case 'manor':
+      return buildManor(state, day, landscape, obstacles, intent, place);
+    case 'stone-manor': {
+      const blocked = stoneManorBlocked(state, day);
+      if (blocked !== null) return { ok: false, reason: blocked };
+      return startStoneManor(state, day, landscape, obstacles);
+    }
+    case 'stone-manor-roof':
+      return startStoneManorRoof(state, day, obstacles);
     case 'replacement':
       return buildReplacement(state, day, landscape, obstacles, intent, place);
     case 'workshop':

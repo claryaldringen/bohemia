@@ -22,6 +22,8 @@ const TAB_ICONS: Readonly<Record<BookTab, string>> = {
   vassals: '/icons/house/shield.png',
   // zkřížené oštěpy jako u války v liště
   war: '/icons/house/spears.png',
+  // panské sídlo jako u vsi v obchodu
+  domain: '/icons/resources/manor.png',
 };
 
 /** Barva látkového jazýčku záložky (návrh Clauda). */
@@ -31,6 +33,7 @@ const TAB_COLORS: Readonly<Record<BookTab, string>> = {
   world: '#3f6b3a',
   house: '#6a3f86',
   vassals: '#4a5a86',
+  domain: '#5a6b2e',
   war: '#7a5a24',
 };
 
@@ -62,7 +65,7 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod, Vazalové a Válka jako samostatná
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod, Vazalové, Doména a Válka jako samostatná
  * obrazovka přes celé okno – kožené desky, dvě stránky se hřbetem uprostřed a barevné záložky na
  * pravém okraji (ikona, jméno v popisku, počítadla). Obsah záložky teče ze sloupce levé stránky do
  * sloupce pravé a dál na další rozložení; listuje se šipkami u okraje, klávesami ←/→ a kolečkem,
@@ -353,7 +356,8 @@ export function BookPanel({
             <div
               ref={flowRef}
               data-testid="book-content"
-              className="book-flow absolute inset-0"
+              // Doména je jedna tabulka přes oba listy – bez sloupců, svisle se posouvá
+              className={`book-flow absolute inset-0 ${tab === 'domain' ? 'book-flow-wide' : ''}`}
               onScroll={(event) => {
                 // Playwright a posun fokusu mohou odvinout stránku samy – číslo stránky doladí
                 const el = event.currentTarget;

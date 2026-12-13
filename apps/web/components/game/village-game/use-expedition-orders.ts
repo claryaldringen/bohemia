@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SEAT_CELL,
   inManorArea,
+  type CaptureRef,
   patrolBlocks,
   type ExpeditionCommand,
   type ExpeditionView,
@@ -14,7 +15,12 @@ import {
 } from '@bohemia/game';
 import { commandExpedition } from '@/app/game/actions/journey';
 import { useExpeditions, type ExpeditionsHandle } from '@/hooks/use-journey';
-import { foreignJourneySelection, watchedJourneyCell } from '@/lib/journey-scene-view';
+import {
+  foreignBuildingAt,
+  foreignJourneySelection,
+  watchedJourneyCell,
+} from '@/lib/journey-scene-view';
+import { churchPeople, housedPeople } from '@/lib/selection-details';
 import {
   expeditionPersonState,
   patrolPanelState,
@@ -112,6 +118,12 @@ export const CHURCH_CURSOR = "url('/icons/war/church-cursor.png') 16 16, pointer
  */
 export const ATTACK_CURSOR = 'crosshair';
 
+/**
+ * Kurzor Útoku s Ctrl nad cizí budovou – plamen: Útok ji rovnou zapálí (plán Dobývání budov – Úloha
+ * 10; `war/assault-fire` zmenšený, bez popisku).
+ */
+export const BURN_CURSOR = "url('/icons/war/burn-cursor.png') 16 16, pointer";
+
 /** Jak dlouho zůstane důvod odmítnutí u kurzoru (ms). */
 const NOTE_MS = 2500;
 
@@ -132,7 +144,16 @@ export interface ForeignLordScene {
   village?: { villageId: string; atWar: boolean } | null;
 }
 
+/** Vybraná cizí budova k dispozici výpravě: ves, budova a kolik lidí hráče je uvnitř. */
+export interface ForeignBuildingSelection {
+  villageId: string;
+  building: CaptureRef;
+  inside: number;
+}
+
 export interface ExpeditionOrders {
+  /** Vybraná cizí budova (panel Zapálit); null – žádná. */
+  foreignBuilding: ForeignBuildingSelection | null;
   /** Skupina člověka venku (ve výpravě jeho vsi) – klik na člena skupiny vybere celou skupinu. */
   partyOf: PartyOf;
   /** Zajatci skupiny zajatce vlastní výpravy – klik na zajatce vybere zajatce jeho skupiny. */
@@ -188,6 +209,17 @@ export function inputOf(c: ExpeditionCommand): unknown {
   if (c.kind === 'patrol') return { kind: 'patrol', settings: c.settings };
   if (c.kind === 'attack') return { kind: 'attack', target: c.target, force: c.force };
   if (c.kind === 'enter') return { kind: 'enter', target: c.target };
+  if (c.kind === 'set-fire') {
+    return { kind: 'set-fire', villageId: c.villageId, building: c.building };
+  }
+  if (c.kind === 'take-goods') {
+    return {
+      kind: 'take-goods',
+      villageId: c.villageId,
+      wants: c.wants,
+      ...(c.raw === undefined ? {} : { raw: c.raw }),
+    };
+  }
   if (c.kind === 'trade') {
     return { kind: 'trade', hostId: c.hostId, give: c.give, wants: c.wants, maxCoins: c.maxCoins };
   }
@@ -401,6 +433,12 @@ export function useExpeditionOrders({
   }, [following, watching]);
   const back = useCallback((): void => setFollowing(false), []);
 
+  // Vybraná cizí budova k dispozici (klik na obydlí či kostel vsi ve válce na cizí mapě)
+  const [foreignPick, setForeignPick] = useState<{
+    target: VillageTarget;
+    villageId: string;
+    building: CaptureRef;
+  } | null>(null);
   // Výběr klikem ve scéně cizí mapy jako ve vsi (celá skupina, Shift přidá)
   const foreignScene = foreign?.scene ?? null;
   const selectedRef = useRef(selection);
@@ -409,11 +447,26 @@ export function useExpeditionOrders({
   }, [selection]);
   useEffect(() => {
     if (!foreignScene) return;
-    return foreignScene.onSelect((target, additive, double) =>
+    return foreignScene.onSelect((target, additive, double) => {
+      // cizí budova k dispozici výpravě se vybere (panel Zapálit – plán Dobývání budov, Úloha 11)
+      const hand = foreignBuildingAt(
+        target,
+        foreignVillageRef.current?.villageId ?? null,
+        viewsRef.current.flatMap((v) => v.atHand ?? []),
+      );
+      setForeignPick(hand === null || target === null ? null : { target, ...hand });
       setSelected(
-        foreignJourneySelection(selectedRef.current, target, additive, double, partyOf, captivesOf),
-      ),
-    );
+        foreignJourneySelection(
+          selectedRef.current,
+          target,
+          additive,
+          double,
+          partyOf,
+          captivesOf,
+          hand !== null,
+        ),
+      );
+    });
   }, [foreignScene, setSelected, partyOf, captivesOf]);
   // vybraní lidé mají i na cizí mapě kroužek, který jede s nimi (journey.md – Výběr)
   useEffect(() => {
@@ -423,6 +476,29 @@ export function useExpeditionOrders({
         : null,
     );
   }, [foreignScene, selection]);
+
+  const foreignBuilding = useMemo((): ForeignBuildingSelection | null => {
+    if (foreignPick === null || watching === null || selection === null) return null;
+    const same =
+      (selection.kind === 'dwelling' || selection.kind === 'church') &&
+      selection.kind === foreignPick.target.kind &&
+      selection.id === (foreignPick.target as { id: number }).id;
+    if (!same) return null;
+    const { villageId, building } = foreignPick;
+    const parties = views.flatMap((v) => v.parties);
+    const inside =
+      building.kind === 'dwelling'
+        ? housedPeople(parties, villageId, building.dwellingId)
+        : churchPeople(parties, villageId, building.churchId);
+    return { villageId, building, inside };
+  }, [foreignPick, watching, selection, views]);
+  // po návratu na ves se výběr cizí budovy zruší (id patří cizí vsi)
+  useEffect(() => {
+    if (foreignPick !== null && watching === null) {
+      setForeignPick(null);
+      setSelected(null);
+    }
+  }, [foreignPick, watching, setSelected]);
 
   // Popisek u kurzoru
   const [note, setNote] = useState<CursorNote | null>(null);
@@ -474,7 +550,10 @@ export function useExpeditionOrders({
       // lidé v kostele)
       chosen?: { villageId: string; refs?: readonly CaptiveRef[]; people?: readonly number[] },
     ): boolean => {
-      const people = chosen ? [...(chosen.people ?? [])] : idsRef.current;
+      // Zapálit z panelu cizí budovy jde bez výběru lidí (vybraná je budova) – muže vybere krok
+      // výpravy (`commandSetFire`); ves výpravy, za kterou scéna jde
+      const fire = c.kind === 'set-fire';
+      const people = fire ? [] : chosen ? [...(chosen.people ?? [])] : idsRef.current;
       const captured = chosen
         ? chosen.refs
           ? { villageId: chosen.villageId, refs: chosen.refs }
@@ -486,16 +565,18 @@ export function useExpeditionOrders({
       const refs = captured && CAPTIVE_COMMANDS.has(c.kind) ? [...captured.refs] : null;
       // kusy dobytka (Úloha 15): s lidmi v jejich rozkazu, samotné – vede je pasák (ves výpravy kusů)
       const herd = chosen ? null : herdRef.current;
-      const herdOnly = people.length === 0 && !refs && herd !== null;
+      const herdOnly = !fire && people.length === 0 && !refs && herd !== null;
       // samotní zajatci – ves výpravy, která je vězní; samotné kusy – ves jejich výpravy; s vlastními
       // lidmi ves lidí
-      const village = chosen
-        ? chosen.villageId
-        : herdOnly
-          ? herd.villageId
-          : people.length === 0
-            ? (captured?.villageId ?? null)
-            : homeRef.current;
+      const village = fire
+        ? homeRef.current
+        : chosen
+          ? chosen.villageId
+          : herdOnly
+            ? herd.villageId
+            : people.length === 0
+              ? (captured?.villageId ?? null)
+              : homeRef.current;
       const animals = herdOfCommand(
         c,
         herd?.pick ?? null,
@@ -507,7 +588,11 @@ export function useExpeditionOrders({
         showError('Bez pasáka.', screen);
         return false;
       }
-      if ((people.length === 0 && !refs && !herdOnly) || village === null || sending.current) {
+      if (
+        (people.length === 0 && !refs && !herdOnly && !fire) ||
+        village === null ||
+        sending.current
+      ) {
         return false;
       }
       sending.current = true;
@@ -553,9 +638,11 @@ export function useExpeditionOrders({
       const village = villageIdRef.current;
       if (village === null) return;
       for (const exit of houseExits(viewsRef.current, village, dwellingId)) {
+        // zajatci i lidé výprav v domě vyjdou jedním záměrem (lidé jsou ozbrojení, plán Dobývání budov)
         send({ kind: 'exit' }, screen, undefined, {
           villageId: exit.villageId,
-          refs: exit.captives,
+          ...(exit.captives.length > 0 ? { refs: exit.captives } : {}),
+          ...(exit.people ? { people: exit.people } : {}),
         });
       }
     },
@@ -631,8 +718,9 @@ export function useExpeditionOrders({
   const active = ids.length > 0 || captives !== null || herd !== null;
   // jen zajatci – poslouchají rozkaz, na zvíře ani na nepřítele nejdou (groups.md, řádek 39)
   const onlyCaptivesRef = useRef(false);
-  // dům pro Vejít (groups.md, řádky 41–45): ves scény, patří-li výpravě vybraných zajatců; na cizí
-  // mapě nic (cizí dům); bez zajatců ve výběru null – pravé tlačítko na dům je Jdi sem
+  // dům pro Vejít (groups.md, řádky 41–45): ves scény, patří-li výpravě vybraných zajatců, s vlastními
+  // lidmi bez zajatců vždy (building-capture.md – Rozhodnutí plánu 8: kdo vejde – lidé ze vsi jen
+  // ozbrojení –, rozhodne server); na cizí mapě nic (cizí dům); jen kusy dobytka null – Jdi sem
   const houseRef = useRef<{
     villageId: string;
     dwellings: readonly { id: number; built: boolean }[];
@@ -653,8 +741,11 @@ export function useExpeditionOrders({
     onlyCaptivesRef.current = ids.length === 0 && (captives !== null || herd !== null);
     withCaptivesRef.current = captives !== null;
     const view = captives ? views.find((v) => v.villageId === captives.villageId) : undefined;
+    const ownHouse = captives
+      ? view !== undefined && viewOfVillage(view, villageId ?? '')
+      : ids.length > 0;
     houseRef.current =
-      !watching && villageId !== null && view && viewOfVillage(view, villageId)
+      !watching && villageId !== null && ownHouse
         ? { villageId, dwellings: dwellings ?? [] }
         : null;
   }, [ids, captives, herd, views, watching, villageId, dwellings]);
@@ -700,6 +791,7 @@ export function useExpeditionOrders({
     const targetAt = (
       screen: { x: number; y: number },
       force: boolean,
+      burn = false,
     ): ReturnType<typeof attackTarget> => {
       const party = attackTarget(
         orderScene.journeyAt(screen.x, screen.y),
@@ -720,15 +812,36 @@ export function useExpeditionOrders({
       const aim = village ? orderScene.churchAt(screen.x, screen.y) : null;
       return (
         bridgeAttackTarget(hit, bridge, force) ??
-        churchAttackTarget(hit, aim, village, force) ??
-        buildingAttackTarget(hit, village, force) ??
+        churchAttackTarget(hit, aim, village, force, burn) ??
+        buildingAttackTarget(hit, village, force, burn) ??
         structureAttackTarget(hit, village, force) ??
         villageAttackTarget(hit, village, force)
       );
     };
-    // dům pod kurzorem pro Vejít – jen s vybranými zajatci (`houseClick`)
+    // cizí budova k dispozici (`ExpeditionView.atHand`) pod kurzorem: pravé tlačítko je Vejít, ne
+    // Útok (plán Dobývání budov – Rozhodnutí plánu 13); jen s vlastními lidmi a na cizí mapě
+    // Ctrl (Útok rovnou zapálí) a zaměřování Útoku mají přednost – Vejít se pak nenabízí
+    const handAt = (
+      screen: { x: number; y: number },
+      ctrl: boolean,
+    ): { command: ExpeditionCommand; cursor: string } | null => {
+      const village = foreignVillageRef.current;
+      if (!village || onlyCaptivesRef.current || ctrl || aimingRef.current) return null;
+      const atHand = viewsRef.current
+        .flatMap((v) => v.atHand ?? [])
+        .filter((a) => a.villageId === village.villageId);
+      if (atHand.length === 0) return null;
+      const hit = orderScene.villageTargetAt(screen.x, screen.y);
+      const house = houseClick(hit, null, atHand);
+      if (house?.kind === 'enter') return { command: house.command, cursor: ENTER_CURSOR };
+      const aim = orderScene.churchAt(screen.x, screen.y);
+      const church = churchClick(hit, aim, null, atHand);
+      return church?.kind === 'enter' ? { command: church.command, cursor: CHURCH_CURSOR } : null;
+    };
+    // dům pod kurzorem pro Vejít – s vybranými zajatci, nebo s vlastními lidmi na domě vsi scény
+    // (`houseClick`)
     const houseAt = (screen: { x: number; y: number }): ReturnType<typeof houseClick> =>
-      withCaptivesRef.current
+      withCaptivesRef.current || houseRef.current !== null
         ? houseClick(orderScene.villageTargetAt(screen.x, screen.y), houseRef.current)
         : null;
     // kostel vsi scény pod kurzorem pro Vejít – jen s vlastními lidmi ve výběru (`churchClick`);
@@ -741,7 +854,7 @@ export function useExpeditionOrders({
       return churchClick(orderScene.villageTargetAt(screen.x, screen.y), aim, own);
     };
     orderScene.setOrderMode({
-      order: (point, screen) => {
+      order: (point, screen, mods) => {
         const { watching, orderCell, orderMapSizeM, send, showError } = modeRef.current;
         // pravé tlačítko zaměřování Útoku zruší
         if (aimingRef.current) {
@@ -755,17 +868,28 @@ export function useExpeditionOrders({
           strike(screen);
           return;
         }
-        // pravé tlačítko na lidi rodu ve válce = Útok (groups.md – Rozhodnutí Martina, bod 2)
-        const enemy = captivesOnly ? null : targetAt(screen, false);
+        // pravé tlačítko na cizí budovu k dispozici = Vejít
+        const hand = handAt(screen, mods.ctrl);
+        if (hand) {
+          if (refusalRef.current !== null) showError(refusalRef.current, screen);
+          else if (!sending.current) send(hand.command, screen);
+          return;
+        }
+        // pravé tlačítko na lidi rodu ve válce či jeho budovu = Útok (groups.md – Rozhodnutí
+        // Martina, bod 2); s Ctrl budovu rovnou zapálí
+        const enemy = captivesOnly ? null : targetAt(screen, false, mods.ctrl);
         if (enemy) {
           if (!sending.current) send({ kind: 'attack', target: enemy, force: false }, screen);
           return;
         }
-        // se zajatci pravé tlačítko na dům = Vejít (groups.md, řádky 41–45); cizí či nestojící –
-        // důvod u kurzoru
+        // pravé tlačítko na dům = Vejít (groups.md, řádky 41–45; building-capture.md – Rozhodnutí
+        // plánu 8); cizí či nestojící – důvod u kurzoru
         const house = houseAt(screen);
         if (house?.kind === 'refuse') showError(house.text, screen);
-        if (house?.kind === 'enter' && !sending.current) send(house.command, screen);
+        if (house?.kind === 'enter') {
+          if (refusalRef.current !== null) showError(refusalRef.current, screen);
+          else if (!sending.current) send(house.command, screen);
+        }
         if (house) return;
         // vybraní lidé a pravé tlačítko na vlastní kostel = Vejít (groups.md, řádek 55 – garrison
         // v 0 A.D.); vyhořelý – důvod u kurzoru
@@ -804,29 +928,39 @@ export function useExpeditionOrders({
         if (click.kind === 'refuse') showError(click.text, screen);
         if (click.kind === 'send') send({ kind: 'order', order: click.order }, screen);
       },
-      primary: (_point, screen) => {
+      primary: (_point, screen, mods) => {
         if (!aimingRef.current) return false;
         // levý klik zaměřování: člověk skupiny, karavana, most, ves, nebo zvíře lovu; do prázdna jen
         // zruší
         setAiming(false);
         if (sending.current) return true;
-        const target = targetAt(screen, true);
+        const target = targetAt(screen, true, mods.ctrl);
         if (target) modeRef.current.send({ kind: 'attack', target, force: true }, screen);
         else if (!modeRef.current.watching && orderScene.quarryAt(screen.x, screen.y)) {
           strike(screen);
         }
         return true;
       },
-      hover: (point, screen) => {
+      hover: (point, screen, mods) => {
         const { orderMapSizeM } = modeRef.current;
-        // zaměřování Útoku a člověk skupiny rodu ve válce pod kurzorem: kurzor Útoku
-        const enemy =
-          screen !== null && !onlyCaptivesRef.current && targetAt(screen, false) !== null;
-        if (aimingRef.current || enemy) {
+        // cizí budova k dispozici: kurzor vejití (kostela)
+        const hand = screen === null ? null : handAt(screen, mods.ctrl);
+        if (hand) {
           setNote((prev) => (prev?.tone === 'info' ? null : prev));
-          return ATTACK_CURSOR;
+          return hand.cursor;
         }
-        // se zajatci nad domem: kurzor vejití, nad cizím či nestojícím zákaz (důvod až po kliknutí)
+        // zaměřování Útoku a člověk skupiny či budova rodu ve válce pod kurzorem: kurzor Útoku,
+        // s Ctrl nad cizí budovou plamen (zapálit)
+        const target =
+          screen !== null && !onlyCaptivesRef.current
+            ? targetAt(screen, aimingRef.current, mods.ctrl)
+            : null;
+        if (aimingRef.current || target !== null) {
+          setNote((prev) => (prev?.tone === 'info' ? null : prev));
+          const burning = target !== null && 'burn' in target && target.burn === true;
+          return burning ? BURN_CURSOR : ATTACK_CURSOR;
+        }
+        // nad domem pro Vejít: kurzor vejití, nad cizím či nestojícím zákaz (důvod až po kliknutí)
         const house = screen === null ? null : houseAt(screen);
         if (house) {
           setNote((prev) => (prev?.tone === 'info' ? null : prev));
@@ -989,6 +1123,7 @@ export function useExpeditionOrders({
     [lord, lordBack, lordSelected, selectFromPanel, partyOf],
   );
   return {
+    foreignBuilding,
     note,
     watching,
     followed,

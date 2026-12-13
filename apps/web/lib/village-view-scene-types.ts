@@ -2,6 +2,7 @@
 
 import { Landscape } from '@bohemia/game';
 import type { SceneChurch } from './church-view';
+import type { SceneStoneManor } from './stone-manor-view';
 import type { CartWorld, LogStack, TradeGoods, UsableStructure, WalkNetField } from '@bohemia/game';
 import type { Building, PathFortification, Bridge, BridgeKind, BridgeLoss } from '@bohemia/game';
 import type { SceneFortification } from './fort-view';
@@ -124,6 +125,12 @@ export interface SceneVillage {
      * variantu podle polohy (`dwellingShape`).
      */
     plainShape?: true;
+    /**
+     * Vzhled dvorce vsi (`manorLook`): `stone` – kamenný dvorec (nebo přestavba na kámen, jakmile
+     * se zdi zvedají; srub se pak nekreslí a zdivo kreslí `stoneManors`), `rychta` – model rychty
+     * srubového dvorce. Bez údaje model podle typu.
+     */
+    look?: 'stone' | 'rychta';
   }[];
   /**
    * Zbytky jam po zaniklých obydlích (population.md – Po zániku): typ, poloha, den zániku
@@ -327,6 +334,11 @@ export interface SceneVillage {
    * bez kostela bez údaje.
    */
   churches?: SceneChurch[];
+  /**
+   * Kamenný dvorec a jeho staveniště (manor.md – Druhy dvorce; `sceneStoneManors`): zdivo kreslí
+   * meshe kostela na obrysu srubového dvorce. Ves bez kamenného dvorce bez údaje.
+   */
+  stoneManors?: SceneStoneManor[];
   /**
    * Lomy vsi – dostavěné i rozestavěné (fortifications.md – Kámen, Lom jako plocha u skal): střed
    * a natočení plochy, `rock` – kde lamači lámou (bod na okraji výchozu), směr do skály

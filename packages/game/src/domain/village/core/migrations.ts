@@ -26,7 +26,7 @@ import { craftCoverage } from '../crafts/crafts';
 import { withKinship } from '../people/kinship';
 import { withRoadLogPiles } from '../forest/log-piles-migration';
 import { withoutSowingHelp } from '../people/lord';
-import { villageManorId, withManor } from '../people/manor';
+import { villageManorId, withManor, withManorBuilding } from '../people/manor';
 import { withoutSurplusCrops } from '../fields/merge-surplus';
 import { withObstacleClearing } from './obstacles';
 import { withOxen } from '../livestock/oxen';
@@ -381,6 +381,9 @@ export const VILLAGE_MIGRATIONS: readonly VillageMigration[] = [
   // Začít znovu už ves nevzdává – rod převezme NPC (population.md – Rod převezme NPC; plán
   // 2026-12-12-restart-npc, Úloha 4): značka vzdání vsi ze stavu pryč
   { id: 'surrender-dropped', since: '2026-12-12', run: withoutSurrenderMark },
+  // dvorec je samostatná budova – zaniklý dvorec se nenahradí nejstarším obydlím, ves je bez dvorce
+  // (manor.md – Jeden dvorec, pevná budova)
+  { id: 'manor-building', since: '2026-12-13', run: withManorBuilding },
 ];
 
 /**

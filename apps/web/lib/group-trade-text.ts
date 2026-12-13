@@ -1,4 +1,4 @@
-import type { GroupTradeReason, TradeGoods, TradeSpotRefusal } from '@bohemia/game';
+import type { FetchSent, GroupTradeReason, TradeGoods, TradeSpotRefusal } from '@bohemia/game';
 import { coinsText, goodsText } from './trade-names';
 
 // Věty Obchodu skupiny ve vsi (groups.md – Obchod skupiny ve vsi; plán 2026-12-11-group-trade –
@@ -66,4 +66,20 @@ export function groupTradedText(
   return `Skupina obchodovala – ${parts.join(', ')}${
     coins.length > 0 ? (parts.length > 0 ? '; ' : '') + coins[0] : ''
   }.`;
+}
+
+/** Důvod, proč výprava pro věci nevyrazila (`FetchSent`); odešla – null. */
+export function fetchSentText(sent: FetchSent): string | null {
+  switch (sent) {
+    case 'sent':
+      return null;
+    case 'nobody':
+      return 'Ves nemá dost volných lidí.';
+    case 'not-at-war':
+      return 'Rod vsi s vámi není ve válce.';
+    case 'bad':
+      return 'Tohle nejde.';
+    case 'unreachable':
+      return 'Tam se nedá dojít.';
+  }
 }

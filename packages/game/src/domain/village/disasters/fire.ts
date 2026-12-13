@@ -2,6 +2,7 @@
 // řetězově na sousedy, stavba shoří i se zásobami domu; lidé neumírají, bydlí u příbuzných.
 
 import { dateOfDayIndex } from '../../calendar';
+import { applyBuildingTaken } from '../core/building-taken';
 import { takeVillageMeatKg } from '../core/meat-stocks';
 import type { Landscape } from '../../landscape';
 import { createRandom, deriveSeed } from '../../landscape/random';
@@ -16,12 +17,14 @@ import { dwellingFootprint } from '../placement/placement-geometry';
 import { occupants } from '../people/people';
 import { convexDistance, pointInPolygon, type Point } from '../placement/polygon';
 import { FIRE } from '../rules/rules-disasters';
+import { returnChurchStone } from '../buildings/church-build';
 import { recordRuins } from '../buildings/ruins';
 import { abandonCamp } from '../crafts/burner-camp';
 import { looseGrainKg } from '../fields/grain-pits';
 import { HOUSE_FOODS, houseShares, type HouseFood, type HouseStock } from '../core/house-stores';
 import { obstacleChangesAt, obstacleStatus, type ObstacleStatus } from '../core/obstacles';
 import { villageLandSquares } from '../placement/squares';
+import type { BuildingGoods } from '../types/types-capture';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { Dwelling, VillageState } from '../types';
 import { weatherOf } from './weather';
@@ -252,6 +255,25 @@ export function igniteDwelling(
   return [];
 }
 
+/** Vybavení obydlí zapálených dnes (`disasters.arson.equipment`) – ubude při požáru. */
+function equipmentToday(
+  state: VillageState,
+  day: number,
+): readonly { dwellingId: number; journeyId: string; goods: BuildingGoods }[] {
+  const arson = state.disasters?.arson;
+  return arson?.day === day ? (arson.equipment ?? []) : [];
+}
+
+/** Množství krát `share` (poškození 0–1). */
+function scaled<K extends string>(
+  have: Partial<Record<K, number>>,
+  share: number,
+): Partial<Record<K, number>> {
+  const out: Partial<Record<K, number>> = {};
+  for (const key of Object.keys(have) as K[]) out[key] = (have[key] ?? 0) * share;
+  return out;
+}
+
 /** Co dnes zůstalo ve vypleněných obydlích (`disasters.arson.left`) – shoří přesně to. */
 function leftToday(state: VillageState, day: number): ReadonlyMap<number, HouseStock> {
   const arson = state.disasters?.arson;
@@ -390,7 +412,24 @@ function burnDown(
   // stohy stojí u staveb – seno ubude o podíl shořelých staveb jako dřív
   const lostHay = (state.hay?.kg ?? 0) * (burnt.length / total) * hit;
   if (state.hay) state.hay.kg -= lostHay;
-  const lostCrafts = burnWorkshopStocks(state, burnt, damage);
+  // vybavení zapálené budovy (Útok s Ctrl, šípy) ubude jednou, podle poškození – zásoby její dílny
+  // pak `burnWorkshopStocks` znovu nebere
+  const equipped = new Set<number>();
+  for (const e of equipmentToday(state, day)) {
+    if (!burnt.some((d) => d.id === e.dwellingId)) continue;
+    equipped.add(e.dwellingId);
+    applyBuildingTaken(state, day, {
+      journeyId: e.journeyId,
+      building: { kind: 'dwelling', dwellingId: e.dwellingId },
+      goods: scaled(e.goods.goods, hit),
+      ...(e.goods.raw ? { raw: scaled(e.goods.raw, hit) } : {}),
+    });
+  }
+  const lostCrafts = burnWorkshopStocks(
+    state,
+    burnt.filter((d) => !equipped.has(d.id)),
+    damage,
+  );
   collapseDwellings(state, day, destroyed);
   return {
     day,
@@ -454,33 +493,52 @@ function leftLoss(
  * Na místě zůstane zbytek jámy jako po rozpadu. Mutuje stav i `destroyed` (bez ušetřeného).
  */
 export function collapseDwellings(state: VillageState, day: number, destroyed: Dwelling[]): void {
-  if (destroyed.length === 0) return;
-  if (destroyed.length === state.dwellings.length) {
-    const spared = destroyed.reduce((best, d) =>
+  // kamenný dvorec nezmizí, shoří mu jen střecha (manor.md – Druhy dvorce, Požár; návrh Clauda
+  // 13. 12. 2026, jako kostel): zdi stojí, nikdo v něm nebydlí, sídlem je dům vojvody. Už vyhořelý
+  // znovu nehoří.
+  const roofed = destroyed.filter((d) => d.stone === true);
+  for (const d of roofed) destroyed.splice(destroyed.indexOf(d), 1);
+  const fresh = roofed.filter((d) => d.roofBurnedDay === undefined);
+  if (destroyed.length === 0 && fresh.length === 0) return;
+  // poslední stojící obydlí se nezboří úplně (a vyhořelému dvorci nezhoří střecha) – lidé by
+  // neměli kam
+  const habitable = state.dwellings.filter((d) => d.roofBurnedDay === undefined);
+  if (destroyed.length + fresh.length === habitable.length) {
+    const all = [...destroyed, ...fresh];
+    const spared = all.reduce((best, d) =>
       occupants(state, d.id).length > occupants(state, best.id).length ? d : best,
     );
     spared.condition = 0.1;
-    destroyed.splice(destroyed.indexOf(spared), 1);
-    if (destroyed.length === 0) return;
+    if (destroyed.includes(spared)) destroyed.splice(destroyed.indexOf(spared), 1);
+    else fresh.splice(fresh.indexOf(spared), 1);
+    if (destroyed.length === 0 && fresh.length === 0) return;
   }
   const gone = new Set(destroyed.map((d) => d.id));
-  const homes = state.dwellings.filter((d) => !gone.has(d.id));
-  for (const d of destroyed) {
+  const lost = new Set([...gone, ...fresh.map((d) => d.id)]);
+  const homes = state.dwellings.filter((d) => !lost.has(d.id) && d.roofBurnedDay === undefined);
+  for (const d of [...destroyed, ...fresh]) {
     const members = occupants(state, d.id);
     if (members.length === 0) continue;
     const target = evacuationTarget(state, day, members, d.id, homes);
     if (target) for (const p of members) p.dwellingId = target.id;
   }
+  for (const d of fresh) {
+    d.roofBurnedDay = day;
+    d.disusedDay = day;
+    d.condition = 1;
+  }
   state.constructions = state.constructions.filter((c) => {
-    const lost = c.dwellingId !== null && gone.has(c.dwellingId);
-    if (lost && c.wood) addLogs(state, c.wood.fromPile, c.position);
-    return !lost;
+    const burnt = c.dwellingId !== null && gone.has(c.dwellingId);
+    if (burnt && c.wood) addLogs(state, c.wood.fromPile, c.position);
+    // přestavba dvorce na kámen shořela s dvorcem – nezazděný kámen se vrátí na hromadu
+    if (burnt && c.stoneManor) returnChurchStone(state, c);
+    return !burnt;
   });
   recordRuins(state, destroyed, day, true);
   // zemnice uhlíře u milíře v lese neshoří – zůstane opuštěná (workshops.md – Uhlíř – zemnice
   // u milíře)
   for (const d of destroyed) abandonCamp(state, d, day);
-  state.dwellings = homes;
+  state.dwellings = state.dwellings.filter((d) => !gone.has(d.id));
 }
 
 /**

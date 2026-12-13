@@ -52,11 +52,13 @@ const HOUSE = { kind: 'house', villageId: 'lhota', dwellingId: 5 } as const;
 const man = (id: number): Person => kin({ id, age: 30, sex: 'male' }, SUMMER);
 const woman = (id: number): Person => kin({ id, age: 30, sex: 'female' }, SUMMER);
 
-function villages(): Record<string, VillageState> {
+/** `unarmed` – lidé Lhoty jsou ženy (neozbrojení do domu nevcházejí – Úloha 4 plánu Dobývání budov). */
+function villages(unarmed = false): Record<string, VillageState> {
   const house = dwelling(5);
   house.position = { ...HOUSE_AT };
+  const own = unarmed ? woman : man;
   return {
-    lhota: village([man(1), man(2), man(3)], [dwelling(1), house]),
+    lhota: village([own(1), own(2), own(3)], [dwelling(1), house]),
     brod: village([woman(2), woman(3)]),
   };
 }
@@ -143,15 +145,15 @@ function housedRun(vs = villages()): ReturnType<typeof run> & { world: CampaignW
 }
 
 describe('Vejít do domu vlastní vsi', () => {
-  it('zajatci dojdou ke dveřím a vejdou, vlastní lidé stojí u dveří; ves captive-housed', () => {
+  it('zajatci dojdou ke dveřím a vejdou, neozbrojení stojí u dveří; ves captive-housed', () => {
     expect(Math.hypot(DOOR.x - HOUSE_AT.x, DOOR.z - HOUSE_AT.z)).toBeGreaterThan(2);
-    const { state, events, world } = housedRun();
+    const { state, events, world } = housedRun(villages(true));
     const [g] = insideOf(state);
     expect(g?.inside).toEqual({ ...HOUSE, door: DOOR, enteredTick: state.tick });
     expect(g?.pos).toEqual(DOOR);
     const inside = state.members.filter((m) => m.group === g?.id).map(memberKey);
     expect(inside).toEqual(['brod:2', 'brod:3']);
-    // vlastní lidé (šli z domova dál) dojdou ke dveřím a stojí venku, ve své skupině
+    // neozbrojení (šli z domova dál) dojdou ke dveřím a stojí venku, ve své skupině
     const at = run(state, [], world, (s) => !groupOf(s, 'lhota:1').arrived).state;
     const own = groupOf(at, 'lhota:1');
     expect(own.entering).toBeUndefined();

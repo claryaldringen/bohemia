@@ -300,7 +300,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Modely:** každý typ obydlí má vlastní model – `ConstructionKind` i `ModelKey` jsou přímo
   `DwellingType` (bez mapování na polozemnici a dvorec). `srub.glb` / `srub-construction.glb`
   a `dvorec-srub.glb` / `dvorec-srub-construction.glb` (`build_log_house` v `dwellings.py`, pátý
-  argument `srub`) se načtou jako dvorec až s prvním takovým obydlím ve vsi nebo s duchem při
+  argument `srub`; týmž během vzniká i `rychta.glb` – `LOG_HOUSES['rychta']`, `model_only`, bez dílů staveniště) se načtou jako dvorec až s prvním takovým obydlím ve vsi nebo s duchem při
   umisťování (`LAZY_DWELLING_TYPES`, `lazyDwellingUrls`, `loadLazyDwelling`, `ghostModel`). Díly
   srubu mají kosti variant rozměrů (`shapeableAs` – předpona `srub`), srubový dvorec ne (předpona
   `dvorec`). Střecha srubu přečnívá vpředu 0,8 m, vzadu jen 0,45 m (`back_overhang`, `ShiftedParts`
@@ -1368,6 +1368,15 @@ Model se skládá **jen z `churchParts`** jádra (`church-geometry.ts`, viz `doc
   `houseFireState` (s domy, na které oheň přeskočil). Muži u kostela, žebřík a šípy – journey.md
   (Útok skupiny na kostel – Scéna).
 - **Panel:** `VillageChurch.coverage` (`churchCoverage` z jádra, celá ves) – ikona lidí s % u dostavěného kostela (`selection-church-coverage`); hroby `obsazené / celkem` s volnými v popisku.
+
+## Kamenný dvorec a rychta ve scéně (manor.md – Druhy dvorce; plán 2026-12-13-manor-building – Úloha 8)
+
+- **Vzhled obydlí:** `SceneDwelling.look` (`'stone' | 'rychta'`, `village-view-scene.ts` z `manorLook`): dvorec vsi s `Dwelling.stone` je `stone`, srubový dvorec po novince `rychta` je `rychta` (kamenný si nechá kámen, zemnice ve dvoře a starý `dvorec` svůj vzhled). Přestavba na kámen (`stone-manor`) dá obydlí `look: 'stone'` ve chvíli, kdy zdi začnou růst (`walls > 0`) – zdivo stojí na obrysu srubu a ten se přestane kreslit; v základech srub ještě stojí. `dwellingKey` nese `look`.
+- **Klíč modelu:** `lib/scene/stone-manor.ts` (čisté) – `dwellingModelKey(d)` = `'stone'` (bez GLB), `'rychta'` (jen srubový dvorec) nebo typ obydlí; `houseModelOf` ho používá, `ModelKey` má navíc `'rychta'`. `LAZY_DWELLING_TYPES` obsahuje `rychta` (jen `rychta.glb`, `lazyDwellingUrls('rychta').site` je `null` – bez staveniště, stavěl se jako dvorec); `updateModels` instance `'stone'` nekreslí.
+- **Zdivo:** `stoneManorWorldParts(position)` – `stoneManorParts()` a poloha otočená o +90° (`rotation + π/2`): osa lodi (místní +x) jde podél hřebene dvorce (místní z obydlí) a západní vchod lodi padne na vchod srubového dvorce (+z). Obrys zdí = obrys `DWELLING_FOOTPRINT_M['dvorec-srub']` (test `stone-manor.test.ts`).
+- **Data:** `SceneVillage.stoneManors` (`sceneStoneManors` v `lib/stone-manor-view.ts`): hotové kamenné dvorce (`built`, `progress` celý, `roofBurned` při `Dwelling.roofBurnedDay`) a staveniště přestavby (`progress` z `masonryWorkProgress`, po tisícinách). Nová střecha vyhořelého dvorce (`roofOnly`) se jako u kostela kreslí vyhořelý, dokud není hotová. Id = id obydlí dvorce.
+- **Kreslení:** `lib/scene/stone-manor-renderer.ts` – `StoneManorRenderer.update(list)` (vrací true při změně, klíč = JSON dvorce), `count()`, `dispose()`; meshe `churchMeshData` + `churchScaffoldData` z `church-mesh.ts` a jeden PBR materiál s `applyGammaFog` jako kostel (holý kámen, `decor` 0, lešení při `0 < walls < 1`); vyhořelý přes `burnedChurchMesh` – bez střechy, ohořelé zdi jako vyhořelý kostel (Otázka 1 plánu). Pata na nejvyšším rohu obrysu (`stoneManorBaseHeight`). Vytváří ho `VillageRenderer`, volá ho z `update` vsi.
+- **Rychta:** model `rychta.glb` (Úloha 7) místo `dvorec-srub.glb`; rychta kamenného dvorce je jeho kamenné zdivo (jméno „Rychta“ v panelu, vzhled kámen – návrh Clauda: rychta je jen jméno, kámen má přednost před modelem). Staveniště pec, jáma a písník kamenného dvorce se zatím nekreslí (zdivo, lešení a fáze ano).
 
 ## Hořící ohrada a prolomený úsek ve scéně (plán 2026-12-10-wooden-fire – Úloha 8; `lib/scene/structure-fire.ts`)
 

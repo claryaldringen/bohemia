@@ -8,9 +8,14 @@ import {
   legacyNeighbourName,
   type Person,
   type VillageState,
+  MASON_CRAFTS,
+  STONE_MANOR_NO_LODGE,
+  stoneManorCost,
+  stoneManorRoofCost,
+  NOT_YET_KNOWN,
 } from '@bohemia/game';
 import { sceneExpeditions } from '../caravan-view';
-import { manorFamily, manorView } from '../manor-view';
+import { burntManorView, manorFamily, manorView } from '../manor-view';
 import { buildVillageView } from '../village-view';
 
 // Dvorec vojvody a karavany ve scéně (trade.md) – panel obchodu se sousedy zmizel (markets.md).
@@ -412,5 +417,136 @@ describe('prodej otroků v pohledu dvorce (markets.md – Rozhodnutí plánu 5, 
     expect(manorView(s, DAY)!.market.slaveSale).toBeNull();
     s.slavesForSale = 3;
     expect(manorView(s, DAY)!.market.slaveSale).toEqual({ stock: 0, forSale: 3, price: 4 });
+  });
+});
+
+// Sídlo vsi, jméno a vzhled dvorce a přestavba na kámen (manor.md – Rozhraní).
+
+const YEAR_DAY = (year: number): number => dayIndexOf({ year, month: 3, day: 1 });
+const sumOf = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
+
+/** Ves se srubovým dvorcem se dvorem a vojvodou v domě 900, roku `year` (novinky podle roku). */
+function villageWithManor(year: number): VillageState {
+  const s = village();
+  const day = YEAR_DAY(year);
+  s.lastDay = day;
+  s.dwellings[0] = {
+    ...s.dwellings[0]!,
+    type: 'dvorec-srub',
+    plot: { cell: { x: 4, y: 4 }, variant: 'center', yard: { x: 5, y: 4 } },
+  };
+  s.dynasty = { lordId: 500, lords: [] };
+  s.discoveries = { logHouse: 800, stoneManor: 950, rychta: 1200 };
+  return s;
+}
+
+/** Totéž s huť, stavbyvedoucími a lomem – přestavba na kámen jde. */
+function withLodgeAndQuarry(year: number): VillageState {
+  const s = villageWithManor(year);
+  let id = 700;
+  for (const mason of MASON_CRAFTS) {
+    s.people.push({
+      id: id++,
+      bornDay: s.lastDay - 30 * 365,
+      dwellingId: s.dwellings[0]!.id,
+      sex: 'male',
+      faith: 'christian',
+      mason,
+    });
+  }
+  s.lodge = { circle: 'carolingian', invitedDay: s.lastDay - 60 };
+  s.quarries = [{ outcropId: 7, x: 300, z: 0, rotation: 0, builtDay: s.lastDay - 10 }];
+  return s;
+}
+
+describe('sídlo a vzhled dvorce (manor.md – Rozhraní)', () => {
+  it('ves bez dvorce – panel na domě vojvody', () => {
+    const s = villageWithManor(1000);
+    s.manorId = null;
+    s.dwellings = s.dwellings.filter((d) => d.id === 900);
+    const v = manorView(s, s.lastDay)!;
+    expect(v.dwellingId).toBe(900);
+    expect(v.look).toEqual({ name: 'Dům vojvody', icon: 'polozemnice' });
+    expect(v.stone).toBeUndefined();
+    expect(v.family?.length).toBeGreaterThan(0);
+  });
+
+  it('dvorec, srubový dvorec a rychta – jméno a ikona', () => {
+    const early = villageWithManor(900);
+    early.dwellings[0] = { ...early.dwellings[0]!, type: 'dvorec' };
+    expect(manorView(early, early.lastDay)!.look).toEqual({
+      name: 'Dvorec vojvody',
+      icon: 'dvorec',
+    });
+    const log = villageWithManor(1000);
+    expect(manorView(log, log.lastDay)!.look).toEqual({
+      name: 'Dvorec vojvody',
+      icon: 'dvorec-srub',
+    });
+    const rychta = villageWithManor(1250);
+    expect(manorView(rychta, rychta.lastDay)!.look).toEqual({ name: 'Rychta', icon: 'rychta' });
+  });
+
+  it('kamenný dvorec – jméno a ikona kamene, po novince rychta i on je Rychta', () => {
+    const s = villageWithManor(1000);
+    s.dwellings[0] = { ...s.dwellings[0]!, stone: true };
+    expect(manorView(s, s.lastDay)!.look).toEqual({ name: 'Kamenný dvorec', icon: 'dvorec-kamen' });
+    expect(manorView(s, s.lastDay)!.stone).toBeUndefined();
+    const late = villageWithManor(1250);
+    late.dwellings[0] = { ...late.dwellings[0]!, stone: true };
+    expect(manorView(late, late.lastDay)!.look).toEqual({ name: 'Rychta', icon: 'rychta' });
+  });
+});
+
+describe('Přestavět na kámen v pohledu dvorce', () => {
+  it('bez novinky chybí, bez huti důvod, s hutí a lomem cena', () => {
+    const early = villageWithManor(900);
+    expect(manorView(early, early.lastDay)!.stone).toBeUndefined();
+    const noLodge = villageWithManor(1000);
+    expect(manorView(noLodge, noLodge.lastDay)!.stone?.blocked).toBe(STONE_MANOR_NO_LODGE);
+    const ready = withLodgeAndQuarry(1000);
+    const stone = manorView(ready, ready.lastDay)!.stone!;
+    expect(NOT_YET_KNOWN).not.toBe(stone.blocked);
+    expect(stone.blocked).toBeNull();
+    expect(stone.laborManDays).toBeCloseTo(sumOf(Object.values(stoneManorCost().work)), 6);
+    expect(stone.limeT).toBeCloseTo(stoneManorCost().limeT, 6);
+    expect(stone.stoneM3).toBeCloseTo(stoneManorCost().stoneM3, 6);
+    expect(stone.logs).toBe(Math.ceil(stoneManorCost().woodKg / 100));
+    expect(stone.roof).toBeUndefined();
+  });
+
+  it('shořelý kamenný dvorec – panel na domě vojvody nese Postavit střechu', () => {
+    const s = withLodgeAndQuarry(1000);
+    s.dwellings[0] = { ...s.dwellings[0]!, stone: true, roofBurnedDay: s.lastDay };
+    s.manorId = s.dwellings[0]!.id; // vyhořelý dvorec drží roli dál
+    s.people = s.people.map((p) =>
+      p.dwellingId === s.dwellings[0]!.id ? { ...p, dwellingId: 900 } : p,
+    );
+    const v = manorView(s, s.lastDay)!;
+    expect(v.dwellingId).toBe(900);
+    expect(v.stone?.roof).toBe(true);
+    expect(v.stone?.blocked).toBeNull();
+    expect(v.stone?.laborManDays).toBeCloseTo(sumOf(Object.values(stoneManorRoofCost().work)), 6);
+    expect(v.stone?.limeT).toBe(0);
+    expect(v.stone?.stoneM3).toBe(0);
+    // střechu staví muži vsi, huť není potřeba
+    delete s.lodge;
+    expect(manorView(s, s.lastDay)!.stone?.blocked).toBeNull();
+  });
+
+  it('shořelý dvorec nese tlačítko střechy i sám, ve vsi bez vojvody (bez sídla)', () => {
+    const s = withLodgeAndQuarry(1000);
+    const burnt = s.dwellings[0]!;
+    s.dwellings[0] = { ...burnt, stone: true, roofBurnedDay: s.lastDay };
+    s.manorId = burnt.id;
+    s.people = [];
+    expect(manorView(s, s.lastDay)).toBeNull();
+    const v = burntManorView(s)!;
+    expect(v.dwellingId).toBe(burnt.id);
+    expect(v.stone.roof).toBe(true);
+    expect(v.stone.blocked).toBeNull();
+    // dvorec, který stojí, panel střechy nemá
+    const whole = withLodgeAndQuarry(1000);
+    expect(burntManorView(whole)).toBeUndefined();
   });
 });

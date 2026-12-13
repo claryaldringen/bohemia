@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { dayIndexOf } from '../../../calendar';
 import { packObstacles } from '../../../landscape';
 import { foundVillage } from '../../core/actions';
-import { isManor, keepManor, villageManor, villageManorId, withManor } from '../manor';
+import {
+  isManor,
+  keepManor,
+  villageManor,
+  villageManorId,
+  withManor,
+  withManorBuilding,
+} from '../manor';
+import { VILLAGE_MIGRATIONS } from '../../core/migrations';
+import { decayEmptyDwellings, decideRebuilds } from '../../core/simulate-build';
+import { occupiedDwellings, repairedDwellings } from '../../core/simulate-plan';
 import {
   checkPlotPlacement,
   dwellingPlot,
@@ -70,17 +80,6 @@ describe('kdo je dvorec', () => {
     expect(s.manorId).toBeUndefined();
     // převedená ves se vrací beze změny
     expect(withManor(migrated)).toBe(migrated);
-  });
-
-  it('po zániku dvorce se dvorcem stane nejstarší obydlí (keepManor)', () => {
-    const s = village();
-    const other = addDwelling(s, DAY - 50);
-    s.dwellings = s.dwellings.filter((d) => d.id !== 1);
-    keepManor(s);
-    expect(s.manorId).toBe(other);
-    s.dwellings = [];
-    keepManor(s);
-    expect(s.manorId).toBeUndefined();
   });
 });
 
@@ -194,5 +193,73 @@ describe('pozemek dvorce', () => {
     );
     expect(site?.plot).toEqual({ cell, variant: 'center', yard: { x: 8, y: 7 } });
     expect(site?.position.rotation).toBeCloseTo(Math.PI);
+  });
+});
+
+describe('dvorec nepřeskakuje (manor.md – Jeden dvorec, pevná budova)', () => {
+  const lordVillage = (): VillageState =>
+    withBuiltFirstDwelling(foundVillage({ seed: 3, day: DAY, dwellingPosition: HOME, lord: {} }));
+  it('po zániku dvorce je ves bez dvorce – keepManor zapíše null, role nepřeskočí', () => {
+    const s = lordVillage();
+    addDwelling(s, DAY - 50);
+    s.dwellings = s.dwellings.filter((d) => d.id !== 1);
+    keepManor(s);
+    expect(s.manorId).toBeNull();
+    expect(villageManorId(s)).toBeNull();
+    expect(villageManor(s)).toBeNull();
+    keepManor(s);
+    expect(s.manorId).toBeNull();
+  });
+  it('ves bez manorId dostane dnešní dvorec – nejstarší obydlí (beze změny)', () => {
+    const s = lordVillage();
+    delete s.manorId;
+    const older = addDwelling(s, DAY - 400);
+    keepManor(s);
+    expect(s.manorId).toBe(older);
+  });
+  it('převod manor-building: zaniklý → null; stojící, null i chybějící týž objekt; poslední v seznamu', () => {
+    const standing = lordVillage();
+    expect(withManorBuilding(standing)).toBe(standing);
+    const lost = lordVillage();
+    lost.dwellings = lost.dwellings.filter((d) => d.id !== 1);
+    const once = withManorBuilding(lost);
+    expect(once.manorId).toBeNull();
+    expect(withManorBuilding(once)).toBe(once);
+    expect(withManor(once)).toBe(once);
+    const legacy = lordVillage();
+    delete legacy.manorId;
+    expect(withManorBuilding(legacy)).toBe(legacy);
+    expect(VILLAGE_MIGRATIONS.at(-1)?.id).toBe('manor-building');
+  });
+});
+
+describe('prázdný dvorec (manor.md – opravují ho muži vsi)', () => {
+  const lordVillage = (): VillageState =>
+    withBuiltFirstDwelling(foundVillage({ seed: 3, day: DAY, dwellingPosition: HOME, lord: {} }));
+  it('nechátrá, prázdný dům ano; opravy počítají s dvorcem', () => {
+    const s = lordVillage();
+    const house = addDwelling(s, DAY - 400);
+    const empty = addDwelling(s, DAY - 400);
+    for (const p of s.people) p.dwellingId = house;
+    expect(repairedDwellings(s).map((d) => d.id)).toEqual([1, house]);
+    decayEmptyDwellings(s, DAY + 400, new Set(repairedDwellings(s).map((d) => d.id)));
+    expect(s.dwellings.find((d) => d.id === 1)?.condition).toBe(1);
+    expect(s.dwellings.find((d) => d.id === empty)!.condition).toBeLessThan(1);
+  });
+  it('dožilý prázdný dvorec se přestaví na dvorec', () => {
+    const s = lordVillage();
+    const house = addDwelling(s, DAY);
+    for (const p of s.people) p.dwellingId = house;
+    const day = DAY + Math.ceil(DWELLINGS.zemnice.lifespanYears * 366);
+    decideRebuilds(s, day, null, null);
+    expect(s.constructions).toContainEqual(
+      expect.objectContaining({ kind: 'rebuild', dwellingId: 1, dwellingType: 'dvorec' }),
+    );
+  });
+  it('obydlený dvorec – opravy beze změny (repairedDwellings = occupiedDwellings)', () => {
+    const s = lordVillage();
+    addDwelling(s, DAY - 10, {});
+    s.people[0]!.dwellingId = s.dwellings.at(-1)!.id;
+    expect(repairedDwellings(s)).toEqual(occupiedDwellings(s));
   });
 });

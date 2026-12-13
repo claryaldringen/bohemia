@@ -263,7 +263,7 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
 - **Domov výjezdu** (`journeyHome`) – `home.pos`, odkud skupina vyjede a kam ji Domů a návrat po
   čekání vedou, je **branka pozemku dvorce** (`dwellingGatePoint` – odkud z něj vychází síť pěšin;
   dvorec bez pozemku: před vchodem domu; dokud zakladatelé první zemnici staví, její staveniště;
-  ves bez obydlí – `villagePlace`). Dřív střed dvorce: mřížka pochodu blokuje celý pozemek i
+  ves bez obydlí – `villagePlace`; ves bez dvorce vyjíždí od branky sídla `villageSeat` – domu vojvody, bez vojvody od středu vsi `villageCentre`). Dřív střed dvorce: mřížka pochodu blokuje celý pozemek i
   s brankou, trasa proto vedla ze středu domu rovně zdí k nejbližší volné buňce a kolem pozemku –
   Vlkov k místu 42 m za dvorem 102 m obloukem, z branky 18,8 m rovně (D49, Martin 15. 11. 2026:
   „vyběhl boční stěnou domu a velkým obloukem…“; výprava založená dřív má domov uložený ve stavu). Hráč staví ves, kde chce – místo vsi krajiny
@@ -2316,10 +2316,25 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 - **Cíl** – `FightTarget` je i `BuildingTarget` (`kind: 'building'`, ves `villageId` a její jméno
   `name`, obydlí `dwellingId`, rod `houseId`, mapa `cell`, střed stavby `pos`; `raided` – nájezd na
   ves domu skupina vyhrála).
+- **Co Útok dělá – `mode`** (plán Dobývání budov – Úloha 3; building-capture.md – Útok = probít se
+  dovnitř): `BuildingTarget.mode` – `enter` (Útok bez Ctrl): po vyhraném nájezdu muži dojdou ke
+  dveřím (`WAR.burn.reachM`), nic nenaloží ani nezapálí a útok skončí; dům, ke kterému se nedá dojít
+  (`houseReachable`), útok skončí bez události; `burn` (Útok s Ctrl): muž u domu ho zapálí bez
+  plenění (`building-fire.left` = `burnLeft` – zásoby domu s osivem minus už vzaté,
+  `goneFromBuilding` v `building-access.ts`), dům za vodou zapálí střelci zápalnými šípy jako dřív;
+  chybí (starší bod) – vyplení a zapálí jako dřív (odstavec Krok níž). Jsou-li v obydlí lidé jiné
+  výpravy, viz Boj u dveří obydlí níž. Cíl s `enter` nestřílí ani
+  v boji o ves (`fireInBattle`) a pohled (`buildingBurnAt`) mu pochodeň nekreslí. `building-fire.left` nese jídlo domu
+  (`HouseStock`), nové volitelné `burned` (`BuildingGoods`, `burnedEquipment` →
+  `equipmentAtHand`) ostatní vybavení bez už vzatého – výrobky a suroviny dílny, mince a zbroj
+  dvorce; ves o ně při požáru přijde stejnou cestou jako u `building-taken`
+  (`igniteWithEquipment` v `inbox.ts`). Starší zpráva bez `burned` – shoří jen jídlo.
 - **Příkaz** (`application/expedition.ts` – `verifyBuilding`) – `ExpeditionCommand` `attack`
-  s cílem `{ villageId, dwellingId }`: obydlí stojí ve stavu vsi, jinak `no-target`; ves a rod
+  s cílem `{ villageId, dwellingId, burn? }`: obydlí stojí ve stavu vsi, jinak `no-target`; ves a rod
   podle Útoku na ves (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; groups.md,
-  řádek 58). Válku začne nájezd.
+  řádek 58). Válku začne nájezd. Bez `burn` je cíl `mode: 'enter'` a dům, ke kterému vůdce nedojde,
+  se odmítne důvodem `DOOR_UNREACHABLE` („Ke dveřím se nedá dojít.“); s `burn` je `mode: 'burn'`
+  a platí dřívější pravidla šípů („Dům je za vodou a nikdo nemá luk.“).
 - **Krok** (`approachBuilding` z `fightTick`, jen skupina mimo boj a mimo nájezd) – **napřed
   nájezd** (groups.md, řádek 58 – nájezd na ves a útok na dům je totéž; plán 2026-12-09-house-plunder
   – Úloha 4): dokud cíl nemá `raided`, jde skupina nájezdem na ves domu (`approachVillage` nad
@@ -2451,6 +2466,23 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   `house-plunder.spec.ts` (projekt `worker` – po vyhraném nájezdu dům vypleněn a zapálen, kořist ve
   výpravě, muži s nákladem ve scéně, kronika vsi „Nepřítel vyplenil dům.“ a požár).
 
+### Boj u dveří obydlí (plán Dobývání budov – Úloha 5; building-capture.md – Útok = probít se dovnitř, bod 3)
+
+Domy, dílny a dvorce mají dveře otevřené – nic se nevyráží. `approachBuilding` (`journey-burn.ts`)
+v režimu `enter` zjistí lidi uvnitř (`unbeatenInside` – fakta `houseGroupsIn` jiných výprav bez
+poražených u dveří, `JourneyState.doors[].beaten`) a dveře dostupné (`houseReachable`) a jde rovnou
+na boj u dveří: sdílený `fightAtDoor` (`journey-door-fight.ts`, týž jako u kostela) – hloučky jdou ke
+dveřím (`menAtSite`), `openDoorFight` otevře boj s `JourneyFight.door` = `{ villageId, dwellingId,
+at }` (dveře z `houseDoor`), fronta `doorQueue` (1 útočník proti 2 obráncům – `WAR.churchDoor.attackers`
+a `FORTIFICATIONS.defense.gateMen`; `doorHeld` pozná obydlí podle `house` ve faktech). `p.attack`
+zůstává stavba. Neozbrojení uvnitř se vzdají, jakmile je dostihne ozbrojený (zajetí jako v boji
+skupin). Konec (`endFight`): útočníci prohráli – domů; vyhráli – skupina je poražená (`markBeaten`
+do `JourneyState.doors`), `buildingsAtHand` budovu uvolní, útok skončí (`endAttack`), nic se
+nenaloží ani nezapálí. Nikdo z lidí uvnitř nemůže bojovat (ranění) – skupina je poražená bez boje.
+`burn` (Útok s Ctrl) s lidmi uvnitř: dům se zapálí (`light`), do `JourneyBurn.defenders` se zapíšou
+skupiny z faktů, `smokeOutHouse` je vyžene a útok pokračuje (`afterFire`, sdílený s kostelem) první
+skupinou, která stojí venku; do té doby počká, kdo je ještě uvnitř, a bez lidí venku skončí.
+
 ## Útok skupiny na kostel (groups.md – řádky 55–56 – `domain/war/journey-church.ts`)
 
 Martin 8. 12. 2026: kostel má šindelovou střechu, lze ji zapálit po žebříku nebo zápalnými šípy;
@@ -2467,6 +2499,14 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   kostela skupina vyhrála). `way` rozhoduje jen u kostela s lidmi uvnitř: `roof` – rovnou zapálit
   (Vykouření), `door` – napřed vyrazit dveře (Dveře); prázdný kostel se vždy napřed vyplení
   (Rozhodnutí plánu 7).
+- **Co Útok dělá – `mode`** (plán Dobývání budov – Úloha 3): `ChurchTarget.mode` – `enter` (Útok bez
+  Ctrl, `way: 'door'`): lidé uvnitř – dveře se vyrazí a u nich se bojuje jako dřív (`enterChurch`),
+  po výhře nebo v prázdném kostele muži dojdou ke dveřím a útok skončí bez kořisti a bez ohně; ke
+  dveřím se nedá dojít – útok skončí bez události; `burn` (Ctrl, `way: 'roof'`): bez plenění šípy
+  nebo žebřík jako dřív, `church-fire.left` = `burnLeft` (svíčky a víno minus už vzaté); chybí
+  (starší bod) – podle `way` jako dřív. Příkaz `{ villageId, churchId, burn? }` – bez `burn` stačí
+  dojít ke dveřím (`DOOR_UNREACHABLE`), luk ani les nejsou třeba; s `burn` platí dřívější důvody.
+
 - **Příkaz** (`application/expedition.ts` – `verifyChurch`) – `ExpeditionCommand` `attack` s cílem
   `{ villageId, churchId, way }`: kostel stojí ve stavu vsi (`VillageState.churches`), jinak
   `no-target`; vyhořelý (`churchRoofed`) `no-target` „Kostel už vyhořel.“. Ves a rod podle Útoku na
@@ -2493,13 +2533,14 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   v dalším taktu boj u dveří (Boj u dveří); odejdou-li lidé z kostela (během práce i po vyražení),
   kostel je prázdný – plení se a zapálí jako prázdný (rozdělané dveře zůstanou v záznamu).
   Nedojdou-li muži ke dveřím (kostel za vodou), střecha se rovnou zapálí (Vykouření).
-- **Boj u dveří** (`fightAtDoor` → `openDoorFight` v `journey-fight.ts`, fronta `doorQueue`
+- **Boj u dveří** (`churchDoorFight` → `fightAtDoor` v `journey-door-fight.ts` → `openDoorFight` v
+  `journey-fight.ts`, fronta `doorQueue`
   v `church-door-fight.ts`; groups.md – řádek 56; Rozhodnutí plánu 6, Úloha 9) – dveře vyražené
   a v kostele pořád lidé jiné výpravy (`defendersIn` bez skupin poražených u dveří –
   `JourneyChurch.beaten`): hloučky jdou ke dveřím (`menAtSite`) a s první skupinou z kostela (fakta
   `churchGroupsIn`) se otevře boj skupin (`newFight` – `engaged`, `attacks`, `party-attacked` jako
   Útok na skupinu; obránci `spotDefenders` z hloučků na dveřích) s `JourneyFight.door`
-  (`DoorSeat` – ves, kostel, dveře `at`). `p.attack` zůstává kostel. Bojuje-li ta skupina v boji
+  (`DoorSeat` – ves, kostel či obydlí `dwellingId`, dveře `at`). `p.attack` zůstává kostel. Bojuje-li ta skupina v boji
   jiné výpravy, útočníci u dveří čekají; běží-li boj výpravy u týchž dveří, skupina se přidá. Před
   každým taktem boje fronta (`doorQueue` – u dveří 1 útočník proti 2 obráncům,
   `WAR.churchDoor.attackers` a `FORTIFICATIONS.defense.gateMen`; Otázka 3 čeká na Martina – do
@@ -2508,7 +2549,7 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   (útočníci v pořadí boje, obránci napřed muži rodu). Žádný bonus síly. Vzdání a zajetí jako v boji
   skupin (groups.md, řádky 39–43 – `seizeYielded` hledá dvorec cíle i ve faktech kostela). Konec
   (`endFight`): útočníci prohráli – domů (`turnHome`, kostel se neplení ani nezapálí); vyhráli –
-  skupina z kostela je poražená (`beatAtDoor` – `JourneyChurch.beaten`), útok na kostel jde dál:
+  skupina z kostela je poražená (`beatAtDoor` → `markBeaten` – `JourneyChurch.beaten`), útok na kostel jde dál:
   v dalším taktu kořist a zapálení jako u prázdného kostela; kdo podle faktů v kostele zůstal
   (ranění, či fakta zatím starší), dostane `smoke-out` a útok po zapálení počká, až vyjdou
   (Vykouření). Nikdo z lidí v kostele nemůže bojovat (ranění – `openDoorFight` vrátí
@@ -2936,9 +2977,23 @@ s `npcLead`, Svolaní muži níž).
   ze stejných důvodů jako tažení bez boje (půlka lidí, jídlo jen na cestu domů); skupina bez velitele
   (`npcLeaderless`), na cestě domů, v nájezdu a napadená se nepočítá. V boji skupin (útok na skupinu,
   obrana) bojuje každý sám jako u skupiny hráče.
-- **Po nájezdu** – vyhraje-li (i `plunder`), skupina stojí a čeká na rozkaz hráče jako každá
-  (Rozhodnutí plánu 7); zlomená jde domů.
-- Testy: `war/__tests__/journey-npc.test.ts` (slabší ves napadne a vyhraje, velitel boje řízený
+- **Po nájezdu** – zlomená skupina jde domů; skupina hráče po výhře stojí a čeká na rozkaz (Rozhodnutí
+  plánu 7). Skupina se živým NPC velitelem, která ves vyhrála (i `plunder`), dostane od `finishRaid`
+  `JourneyParty.npcRaided` (`villageId`, `done`, `at`) a bere budovy vsi (plán Dobývání budov –
+  Úloha 9; building-capture.md – NPC velitel; Rozhodnutí plánu 14, `domain/war/journey-npc-plunder.ts`):
+  `npcPlunderStep` (v `journeyTick` hned za `npcStep`) vybere budovu v pořadí `CAPTURE.npcOrder`
+  (kostel, dvorec, dílny, obydlí; `enterableBuildings`), v druhu tu s nejbližšími dveřmi k hloučku
+  velitele (`houseDoor`, `churchDoorOf`; remíza nižší id), i s lidmi uvnitř, a pošle ji Útokem `enter`
+  (`BuildingTarget` / `ChurchTarget` s `mode: 'enter'` a `raided` – boj u dveří jako u hráče).
+  Skončí-li útok, naloží u budovy `at` (do `WAR.burn.reachM` od místa útoku) její vybavení –
+  `takeGoodsHere` s `only: [at]` a zbožím v pořadí `npcGoodsOrder` (mince a zlato napřed, pak cena
+  `groupTradeOffer` ÷ `carryKg`, remíza `TRADE_GOODS`; suroviny ne) – a zapíše ji do `done`; budova,
+  ke které nedošli, nebo prohraný boj – do `done` bez nakládky. Plno (`roomForPurchase`), nic dalšího,
+  ztráty (`routed`), ves zanikla – `turnHome` a `npcRaided` zmizí. `npcStep` skupinu s `npcRaided`
+  nevrací pro jídlo na cestu (jí z budov vsi). Nezapaluje. `takeGoodsHere` s `only` odečítá už vzaté
+  od všech budov k dispozici a teprve pak vybírá (jinak by se vzaté z jiné budovy odečetlo ze zvolené).
+- Testy: `war/__tests__/journey-npc-plunder.test.ts` (pořadí budov, odvoz od nejcennějšího za kg, bez
+  zapalování, boj u dveří, skupina hráče stojí, po kouscích), `war/__tests__/journey-npc.test.ts` (slabší ves napadne a vyhraje, velitel boje řízený
   NPC, po kouscích; slabší skupina se obrátí bez boje, skupina hráče bojuje; silná ves za palisádou –
   jen, co je venku; silnější skupina u palisády – brána proseknutá, dovnitř, výhra; jídlo jen na cestu
   domů, padlý velitel; rozkaz části, Osedlat, výběr s dalšími lidmi),
@@ -3302,14 +3357,14 @@ a dobytek – rozhodnutí plánu 12; [forest.md](../design/forest.md) – Hustý
   – dům, nebo les `forestId` na mapě `cell`; dveře `door`, `enteredTick`, u lesa `byAlarm` pro
   Úlohu 12). Obojí volitelné, starší body beze změny.
 - **Vejít** – příkaz `enter { people?, captives?, target }` (`enterHouse` v `journey-parties.ts`):
-  jen dům vsi výpravy (`homeVillageIds` – dům cizí vsi či rodu se zahodí), který stojí (`houseDoor`
+  dům vsi výpravy (`homeVillageIds`; cizí ves jen k dispozici – Ozbrojení v domě níž), který stojí (`houseDoor`
   – brána obydlí ze stavu vsi `villageAt` a krajiny mapy vsi, `dwellingGatePoint` jako síť pěšin:
   kus před koncem šíje, na pozemku před brankou – ne střed domu; ves či mapa nenačtená – `MissingData`). Vybraní jako u `order`
   (`orderPeople` teď vrací skupinu) jdou Jdi ke dveřím, hloučky skupiny nesou `entering`; nový
   rozkaz ho smaže (`orderParty`).
 - **Po pohybu** (`settleInside` za `moveGroups`): došlý hlouček s `entering` na mapě vsi domu –
   jeho živí zajatci vejdou v nové skupině (stojí na dveřích, `inside`; celý hlouček ze zajatců vejde
-  sám), vlastní lidé stojí u dveří (do domu nevcházejí – návrh Clauda); ves domu dostane
+  sám), neozbrojení lidé stojí u dveří (ozbrojení vejdou od Úlohy 4 plánu Dobývání budov); ves domu dostane
   `captive-housed` za každého (klíč zajetí, výprava, dům, ves a číslo, jméno, `noble` – muž rodu,
   `pagan` – bez křtu, den narození, den zajetí). Hlouček uvnitř, jehož dům zanikl (shořel, zbořen,
   ves zanikla), vyjde (Review Focus 1).
@@ -3462,6 +3517,40 @@ Otázka 4 (návrh Clauda 10. 12. 2026 – jen tolik lidí, kolik má kostel mís
   skupinu je nenajde, `churchGroupsIn`, varování a objevování, Vyjít, vyhořelý kostel a zaniklá ves,
   vcelku = po kouscích), `application/__tests__/party-presence.test.ts` (fakta s `church`),
   `expedition-church.test.ts` (Vejít – záměr, lidé ze vsi, `no-church`).
+
+### Ozbrojení v domě (plán Dobývání budov – Úloha 4 – `domain/war/journey-inside.ts`)
+
+Spec: [building-capture.md](../design/building-capture.md) – Lidé v budově, Rozhodnutí plánu 7–9.
+
+- **Kdo vejde** – `isArmedMember(s, m, ctx)`: osoba ze stavu vsi člověka v den výpravy s
+  `fightStrength(…).armed` (muž rodu, muž v letech obránce); žena, dítě, stařec a zajatec ne (ves
+  nenačtená – `MissingData`). Dům vlastní vsi výpravy: zajatci vejdou jako dřív bez meze
+  (`captive-housed`), k nim ozbrojení, kolik se vejde – `DWELLINGS[typ].capacity` (zemnice 6,
+  polozemnice, srub a vypletený 8, dvorec 10, `dvorec-srub` 12; dílna je obydlí řemeslníka, bere
+  kapacitu obydlí) minus živí lidé výprav v domě (`houseOccupants` – vlastní hloučky a fakta
+  `houseGroupsIn`; zajatci a obyvatelé se nepočítají). Neozbrojení, ozbrojení nad kapacitu a dobytek
+  (i vozy) stojí venku u dveří ve své skupině, vcházející hlouček je v nové skupině `inside` na dveřích.
+- **Cizí budova** – `houseAtHand(s, villageId, dwellingId, cell, ctx)`: vlastní ves vždy, jinak ves je
+  na mapě, její rod je ve válce s rodem výpravy (`atWarWith`) a uvnitř nejsou lidé jiného rodu
+  (`buildingsAtHand` z faktů `partiesOn`). Příkaz `enter` (`enterHouse` v `journey-parties.ts`) ji
+  ověří při vydání (mapa prvního z vybraných – `cellOfChosen`; lidé ze vsi ve výběru jen do domu
+  vlastní vsi), `settleInside` znovu při dojití; zajatci v cizí vsi venku. Skupina, jejíž hloučky
+  jsou všechny uvnitř (`partyHidden` teď i dům s vlastními lidmi, ne jen se zajatci), nečeká.
+  Uvnitř dům nikdo nevidí ani nenapadne (`outsidePresences` – fakta s `house`); `eatOnRoad` vynechá
+  jen zajatce v domě, ozbrojení jedí, co nesou. Hlouček uvnitř cizího domu, který zanikl, vyjde
+  (`houseDoor` s mapou hloučku).
+- **Cizí kostel** – `buildingAtHand` (zobecněné `houseAtHand`) platí i pro kostel: `enterChurch` v jádru i `verifyChurchEnter` (`no-church`) pustí do cizího kostela k dispozici jen ozbrojené (`isArmedMember`); lidé ze vsi do cizí budovy nejdou. Do domu vlastní vsi se ve výběru berou jen ozbrojení lidé ze vsi (`chooseFor` – `fightStrength(…).armed`).
+- **Hořící střecha** – `smokeOut(s, villageId, building: CaptureRef, ctx, out)` zobecnil kostelní
+  `smokeOut`: hloučky výpravy v kostele či obydlí vyjdou v tomto taktu dveřmi, kdo teprve jde, zůstane
+  venku, nikdo neuhoří. `light` v `journey-burn.ts` (každé zapálení obydlí – Útok s Ctrl, zápalné
+  šípy, požár v bitvě) ho zavolá pro vlastní hloučky a jiným výpravám s hloučky v obydlí (`houseGroupsIn`)
+  pošle záměr `smoke-out { villageId, dwellingId }` (`JourneyCommand` má variantu `churchId` i
+  `dwellingId`; `journey.ts` ho zařadí podle klíče).
+- **Use-case a pohled** – `verifyHouse` (`expedition.ts`): dům ve vsi výpravy (bez běžící výpravy ve vsi
+  výběru – `ownHouseVillages`; ozbrojení lidé ze vsi pak vyjdou nově, `chooseFor`), nebo v cizí vsi na mapě
+  vůdce výběru s válkou rodu a bez lidí jiného rodu uvnitř (`buildingAtHandOn` – `wars.activeBetween`,
+  `partiesOnCell`, `buildingsAtHand`); jinak `no-house`. `PartyView.groups[].house` – hlouček je
+  v obydlí (scéna ho nekreslí). Správce lidi do domu neposílá (`alarm-forest.ts` jen les).
 
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 
@@ -3640,7 +3729,7 @@ Příkaz `{ kind: 'disarm'; people? }` (`journey-parties.ts`, `case 'disarm'`) �
 aktivní, ne zajatci, ne uvnitř budovy) odloží zbraně. **Jde všude** (předletové rozhodnutí N3, návrh
 Clauda – žádná podmínka domu, žádná událost do vsi, žádné `arms-laid`). `disarm(s, chosen)` nastaví
 `JourneyMember.disarmed = true` každému, kdo má zbraň (`memberArmed` – muž v letech obránce `isDefenderMan` –
-nebo luk), kdo není muž rodu ani zajatec (i chlapec či stařec s lukem; rozhodnutí koordinátora); ostatní beze zbraně a muž rodu zůstanou beze změny, opakovaný příkaz nic nemění.
+nebo luk), kdo není muž rodu ani zajatec (i chlapec či stařec s lukem; návrh Clauda); ostatní beze zbraně a muž rodu zůstanou beze změny, opakovaný příkaz nic nemění.
 Luk a toulec si člen **nechá u sebe** (`hasBow`, `quiver` zůstávají – návrat domů je vrátí `away-ends.quivers`
 jako dnes); do `arms` vsi je odevzdá až nastěhovaný (`moved-in` s `quivers` ze skutečného toulce, `household-arrives` – village-people.md, Luk
 a toulec u člověka). NPC velitel `disarm` nedává (`npcCommands` ho nechá projít beze změny).
@@ -3651,3 +3740,153 @@ ho vynechá a fakta hloučku nesou `PartyPresence.groups[].disarmed` → `PartyS
 Vzdá se, jakmile ho dostihne ozbrojený (jako každý neozbrojený). **Odloženo:** úprava funkce Ozbrojený člen v `journey-inside.ts`
 (Vejít – dobývání budov) v této větvi ještě není; až se sloučí, musí pro ozbrojeného vracet false pro `disarmed`.
 Testy: `domain/war/__tests__/journey-disarm.test.ts`.
+
+## Vybavení budov k dispozici (plán Dobývání budov – Úloha 2 – `domain/war/building-access.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy; technika (návrh Clauda): Rozhodnutí
+plánu 1–5. Čisté funkce nad stavem výpravy a vsi, bez I/O.
+
+- **`atWarWith(villageId, world)`** – rod vsi ve válce s rodem výpravy (`alarmOf` + `enemyHouses`);
+  ves bez rodu válku nemá, nenačtený rod – `MissingData`. Jediný predikát války: používá ho i
+  `tradeAtVillage` (`journey-trade.ts`, odmítnutí `war`).
+- **`buildingsAtHand`** – `enterableBuildings` vsi bez budov, ve kterých stojí hloučky jiného rodu
+  (fakta `PartyPresence.house` / `church`, `p.houseId !== s.houseId`); poražení u dveří (`JourneyState.doors`,
+  `JourneyChurch.beaten`) budovu neblokují. Válku ověřuje volající. Spící (vymřelá, opuštěná) ves
+  nevydává nic (`isVillageAsleep` → prázdný seznam, návrh Clauda): nepřijímá schránku, takže by
+  `building-taken` nikdy neubylo a po `forgetTaken` by zásoby vznikly znovu; stejně `fetchGoodsOf`
+  (přehled trhu) u ní fetch nenese. **`wholeGoods`** – vybavení k nabídnutí hráči (`atHand` pohledu
+  odvozu, `MarketVillage.fetch`) dolů na celé kusy u kusového zboží (zlato, luky, klády…) a kusových
+  surovin (hroty, klády): klient i server (`cleanTake`) se shodnou, zlomek zůstane v budově.
+- **`stockAtHand`** – `buildingStock` (`withoutSeed`, `keptGrain` vsi) minus `JourneyState.taken`
+  té vsi se dnem > `village.lastDay` (ves to ještě nezapsala; i ves dopočtená přesně ke dni výpravy
+  vzaté ještě nezná), odečtené v pořadí budov. `sumGoods` vybavení sečte.
+- **`takeFromBuildings`** – ubere z budov v pořadí, nejvýš co v nich je; každé budově jedno
+  `building-taken` na `max(s.day, lastDay) + 1` (`lastDay` = `village.lastDay`; `ref`
+  `journey:<id>:<takt>:<n>`, `leader` z `s.leaderName`) a zápis do `taken` (jeden záznam na ves a den).
+  `eaten` – snědli to. Den zápisu musí být tentýž, na který schránka zprávu posune: zpráva pro už
+  spočtený den připadne na `lastDay + 1`, a ves dopočtená dál než výprava by jinak (`taken.day` ≤
+  `lastDay`) ukazovala vzaté jako nevzaté a výprava by vzala totéž podruhé (Úloha 7 – opraveno).
+- **`loadTaken`** – nakládá po druzích v zadaném pořadí do `roomForPurchase`: obilí napřed do jídla
+  lidí (`foodKg`), jídlo, víno a vosk do kořisti (`loadGoods`), ostatní zboží, mince, zlato a suroviny
+  do nákladu stáda (`JourneyHerd.goods`, `.raw`; smí ho nést jen hlouček stáda – jinak se druh
+  přeskočí). Mince a zlato neváží (vždy celé), kusové zboží a suroviny (hroty, klády) jdou celými kusy.
+- **`forgetTaken`** – na začátku dne výpravy (`journey.ts`, před `roadFoodDay`) zapomene `taken` se
+  dnem < `s.day`.
+- **Suroviny v nosnosti** (`journey-trade-load.ts`): `RAW_UNIT_KG` (hlína, ruda, houba kg, hrot
+  `ARROWHEAD.ironG` / 1000, kláda `TRADE_GOOD_VALUES.logs.carryKg`), `rawWeightKg`;
+  `roomForPurchase` a `goodsWeightKg` počítají i `JourneyHerd.raw`. Domů jdou v `campaign-return`
+  (`lootHome` – `JourneyHerd.raw` do `RaidLoot.raw`).
+- **Hloučky v obydlí ve faktech** (`application/party-presence.ts` – `presencesIn`): za každé obydlí
+  jedna položka s `house`; `outsidePresences` je vynechá (nikdo je nevidí ani nenapadne), `houseGroupsIn`
+  (`journey-inside.ts`) je najde.
+- Fixtury testů: `domain/war/__tests__/capture-fixtures.ts` (cizí ves Kněžice, výprava Lhoty, běh po kouscích).
+
+## Na místě – jídlo z budov a Zapálit (plán Dobývání budov – Úloha 6 – `domain/war/journey-building-food.ts`, `journey-set-fire.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy, Zapálit; technika (návrh Clauda):
+Rozhodnutí plánu 9 a 10, Rozhodnutí 13. 12. 2026 (návrh Clauda) („věc, která ve hře nedává smysl, je
+chyba“ – Zapálit nepůsobí z dálky).
+
+- **Jídlo z budov** (`eatFromBuildings(s, world, out)`, volá `roadFoodDay` před `eatOnRoad`): na každé
+  mapě hloučků výpravy, kde stojí cizí ves ve válce (`atWarWith`; vlastní vsi výpravy ne), jedí lidé
+  se zásobou `foodKg` (ne zajatci) v pořadí `members` napřed z budovy, ve které jsou (`inside`), pak
+  z ostatních budov `buildingsAtHand` (zásoby `stockAtHand`, tedy bez už vzatého), z každé poměrně
+  ze všech jedlých druhů (`FOOD_GOODS`; víno v litrech jako kg – `edibleLootKg`). Každé budově,
+  ze které se jedlo, jedno `building-taken` s `eaten` (`takeFromBuildings`). Vrací snědené kg po
+  číslech lidí; `eatOnRoad(s, day, fed)` jim odečte potřebu a ze svého jedí jen zbytek. Ves v míru,
+  budova s cizími lidmi, nebo nic jedlého – jedí, co nesou.
+- **Zapálit** (`JourneyCommand` `set-fire { villageId, building }`; `applyCommand` → `setFire`):
+  budova musí být k dispozici (`buildingAtHand` – ves je na mapě výpravy, válka, nikdo cizí uvnitř;
+  vlastní ves se nezapaluje) a stát (obydlí; kostel se střechou). Muže vybírá `torchBearer(s, cell,
+at, grid)` – živý, nezraněný, ne zajatec, ne uvnitř budovy, skupina nebojuje (`engaged`, boje
+  `fights`), hlouček na mapě vsi, který k budově dojde (`houseReachable`); nejbližší, při shodě první
+  v `members`. Sdílí ho `application/expedition.ts` (`commandSetFire`), takže hráč vidí důvod
+  předem. Výběr po vzoru `chosenMembers` (rozkazy neslyší dezertér, posel, napadená skupina); není
+  to `pickMessenger` – ten vybírá z lidí vsi, ne z výpravy na mapě.
+- **Chůze, ne zázrak:** `setFire` zadá vybranému muži obyčejný Útok (`applyCommand` `attack`) na
+  budovu s `mode: 'burn'` a `raided: true` (válka už je). Muž dojde do `WAR.burn.reachM` a budova
+  chytne v taktu příchodu – obydlí cestou Útoku s Ctrl (`approachBuilding`: `building-fire` s tím,
+  co v budově je, `burned` = vybavení bez jídla, lidé výpravy uvnitř vyjdou), kostel `hand: true`
+  (`ChurchTarget.hand`, `torchChurch` v `journey-church.ts`: dveře, `church-fire` se svíčkami
+  a vínem, bez šípů a žebříku; `lightChurch` s `how: 'hand'`). Nikdo schopný – příkaz nic neudělá.
+- **Use-case** (`commandSetFire` v `application/expedition.ts`; `ExpeditionCommand` `set-fire`): bez
+  výběru lidí (`input.people` prázdné), vyřízený před `select`. Odmítnutí: `not-at-war` (rod vsi
+  není ve válce – `buildingsAtHandOn`), `no-target` (výprava mimo mapu vsi, budova mimo dosah
+  či nestojí, ke kostelu / domu nikdo nedojde, nebo „Nikdo nemůže zapálit.“, když nikdo schopný
+  není). Záměr `set-fire` nese ves a budovu, muže vybere krok výpravy.
+- **Budovy k dispozici** (`application/building-hand.ts` – `buildingsAtHandOn`): jedno místo pro
+  Vejít (`buildingAtHandOn`), Zapálit a pohled. `ExpeditionView.atHand?: { villageId; buildings }[]`
+  – vsi ve válce na mapách hloučků výpravy s aspoň jednou budovou k dispozici (čte se z portů
+  `JourneyReadDeps.trade` a `journeys.onCell`; bez nich chybí). UI zašedne Zapálit u budovy mimo ně.
+- Testy: `domain/war/__tests__/journey-building-food.test.ts`, `journey-set-fire.test.ts`,
+  `application/__tests__/expedition-set-fire.test.ts`.
+
+## Odvoz z budov skupinou (plán Dobývání budov – Úloha 7 – `domain/war/journey-take.ts`, `application/building-take.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy (Odvézt); Martin 13. 12. 2026: suroviny
+dílen se odvážejí taky, co se nevejde, zůstane v budově.
+
+- **Příkaz** `take-goods { people?, villageId, wants: TradeGoods, raw?: CraftRaw }` (`applyCommand` →
+  `takeAtVillage`): z vybraných lidí odvážejí stojící hloučky (`standingForTrade`) na mapě prvního
+  z nich; ves mapy musí být `villageId`. Bez placení a bez mincí rodu – jen náklad skupiny.
+  Upozornění `group-took` (`{ journeyId, villageId, goods, raw? }`) nebo `group-take-refused`
+  (`{ journeyId, villageId, reason }`, `TakeReason`: `busy`, `npc-led`, `no-host`, `peace`,
+  `nothing`, `no-room`).
+- **`takeGoodsHere(s, groupIds, villageId, wants, order, ctx, out, only?)`** – společné jádro (odvoz
+  skupinou, výprava pro věci, NPC): válka (`atWarWith`), ves ke dni výpravy (`villageAt(…, s.day)`),
+  `buildingsAtHand` (volitelně jen budovy `only`) → `stockAtHand` → `wants` oříznuté na to, co je
+  v budovách → `loadTaken` (co se vejde, v pořadí `order`) → `takeFromBuildings` jen to, co se
+  naložilo (se `village.lastDay`). Nic v budovách – `nothing`, nic se nevešlo – `no-room`.
+- **Souběh s dopočtem vsi:** zpráva `building-taken` jde na `max(s.day, lastDay) + 1`, tedy přesně na
+  den, na který ji schránka zapíše; `stockAtHand` odečítá `taken` se dnem > `lastDay` a `forgetTaken`
+  zápis zapomene až po dni výpravy za ním. Součet vsi a nákladu se při opakovaném odvozu nemění
+  (testy `journey-take.test.ts` – ves spočtená do dne odvozu i dál než výprava;
+  `step-journeys-take.test.ts` – skutečná schránka).
+- **Use-case** (`commandParty` → `verifyTake`; `ExpeditionCommand` `take-goods`): `takeSpot`
+  (`application/building-take.ts`) – skupina stojí na mapě vsi (`trade-not-here`), rod vsi je ve
+  válce (`not-at-war`, přes `buildingsAtHandOn`); tvar objednávky `cleanTake` (zboží z `TRADE_GOODS`
+  bez lidí, mince a zlato smí, kusové zboží a hroty a klády jen celé; jinak `trade-bad`). Záměr nese
+  očištěné `wants` a `raw`. Výběr lidí jako Obchod (jen lidé výpravy, ne noví ze vsi).
+- **Pohled:** `PartyView.take?: PartyTakeView { home, villageId, name, atHand, carried, room }`
+  (`partyTakeView` – táž `takeSpot` jako příkaz; `atHand` = `sumGoods(stockAtHand)` budov k
+  dispozici). Web ho začne číst v Úloze 11. Věty upozornění: `apps/web/lib/player-notices.ts`.
+- Testy: `domain/war/__tests__/journey-take.test.ts`, `application/__tests__/expedition-take.test.ts`,
+  `step-journeys-take.test.ts`.
+
+## Výprava pro věci (plán Dobývání budov – Úloha 8 – `domain/war/journey-fetch.ts`, `application/fetch-party.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy (Odvézt, cesta 2); Rozhodnutí plánu 11
+(návrh Clauda). Hráč z blízké vlastní vsi vyšle lidi a vozy pro vybavení budov vsi ve válce – co
+vzít, vybere doma předem (zboží z `TRADE_GOODS` i suroviny dílen). Výprava je skupina na mapě jako
+posel, cestou ji jde napadnout.
+
+- **Stav:** `JourneyParty.fetch?: JourneyFetch { to, wants, raw?, loaded? }` (`journey-types.ts`; nové
+  volitelné pole, převod stavu žádný). `loaded` = hotovo (naložila, nic neměla k dispozici, nebo ji
+  napadli). Hráč ji neřídí – `chosenMembers`, `chosenCaptives` i `leadGroups` ji vynechávají jako
+  posla (`p.fetch`); značka zůstává celý život skupiny.
+- **Příkaz** `fetch { recruits, carts, to, wants, raw?, home? }` (`journey.ts` – jen záměr pod
+  jménem hráče výpravy, z webu nejde): `addFetch` založí novou skupinu doma (lidé s vozy, `joinCarts`)
+  a rozkaz Jdi k `to.pos` pochodem (bez tempa posla). `newFetchJourney` – nová výprava jen s ní
+  (`newJourney` se skupinou 0 a rozkazem Jdi, `parties[0].fetch`).
+- **Krok** (`fetchTick`, v taktu hned za `messengerTick`): napadená (`engaged`) – `loaded`, nic
+  nenaloží; po boji (`loaded`, bez `engaged`, `phase` `out`) `turnHome`. Všechny hloučky došly na mapu
+  cíle (`arrived`, `sameCell`) – `takeGoodsHere(s, hloučky, to.villageId, wants, TRADE_GOODS, ctx,
+out)` (válka, budovy k dispozici bez cizích lidí uvnitř, co unese; co se nevejde, zůstane v budově),
+  pak vždy `loaded` a `turnHome` – ať se naložilo cokoli (mír nebo nic k dispozici = domů prázdná).
+  Doma se náklad stane kořistí (`campaign-return`), jako u každé výpravy.
+- **Lidé** (`pickFetchCrew(state, day, villageId, n, taken)`): `n` volných lidí v pořadí
+  `pickMessenger` (opakovaně, s přibývajícími čísly `taken`), vždy pěšky (`onFoot`); nestačí – null.
+- **Odeslání** (`sendFetchParty`, `FetchSent`: `sent`, `nobody`, `not-at-war`, `bad`, `unreachable`):
+  `cleanTake` (jinak `bad`), cíl z `marketOverview` (nevlastní, nezablokovaný, jinak `unreachable`),
+  válka mezi rody (`wars.activeBetween`, jinak `not-at-war`); posádka `marketCrew({}, wants,
+vozy, rawLoad(raw))` – vozy `tradeCarts` (se spřežením, čtyřkoláky napřed), lidé `pickFetchCrew`, jídlo na cestu
+  `takeTravelFood`, `sendAway` (`journey`, `fed`), `takeTravelCarts`; vše v jednom zápisu vsi
+  (`editVillage`). Suroviny posádku určují (návrh Clauda, bez nového čísla): `rawLoad` je převede na kg (`RAW_UNIT_KG`, bez klád) a klády kusově do nákladu zpět (`marketCrew` – čtvrtý parametr), takže objednaná ruda nebo klády jdou unést.
+  Běžící výprava vsi – záměr `fetch` (nejdřív za jejím bodem), jinak `newFetchJourney`; nevyjde-li
+  zápis, lidé a vozy jsou doma (`release`). Skončí-li výprava dřív, než skupina vyjde,
+  `strandedIntents` vrátí lidi i vozy (`away-ends` s `personIds` a `cartIds`).
+- **Přehled trhu:** `MarketDeps.fetch?: FetchViewDeps { wars }`; `MarketVillage.fetch?: BuildingGoods`
+  u vsi ve válce s rodem hráče (součet `buildingStock` všech `enterableBuildings` bez osiva) –
+  kolik bude opravdu k dispozici, ukáže až mapa vsi (lidé uvnitř budov). Bez portu a u správce
+  chybí.
+- Testy: `domain/war/__tests__/journey-fetch.test.ts`, `application/__tests__/fetch-party.test.ts`.

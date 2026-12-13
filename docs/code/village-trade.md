@@ -9,6 +9,38 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`DwellingType`; hráč ho nestaví – `BuildableDwellingType` = zemnice a polozemnice v nabídce,
   stěhování a vstupu server actions): kapacita 10, cena a dřevo polozemnice × 1,5 (`DWELLINGS`,
   `DWELLING_TREES`, `MANOR`), dožilý dvorec `decideRebuilds` přestaví vždy na `dvorec`.
+  **Role nepřeskakuje** ([manor.md](../design/manor.md) – Jeden dvorec, pevná budova): zanikne-li
+  dvorec, `keepManor` zapíše `manorId: null` (ves bez dvorce) a `villageManorId` / `villageManor`
+  vrací null; `manorId` bez údaje (starší ves, ručně skládané stavy) dál znamená nejstarší obydlí a
+  `keepManor` ho jednou zapíše. Převod `manor-building` (`withManorBuilding`, konec
+  `VILLAGE_MIGRATIONS`) neplatné číselné `manorId` převede na `null`, stojící dvorec vrací týž
+  objekt. **Prázdný dvorec** nechátrá a opravují ho muži vsi (`repairedDwellings` v
+  `simulate-plan.ts` = obydlená obydlí a dvorec, `DayPeople.repaired`), dožilý se přestaví i prázdný
+  (`decideRebuilds`). **Sídlo vsi** (`people/seat.ts` – `villageSeatId`, `villageSeat`): dvorec,
+  bez něj dům vojvody (`currentLord`), bez vojvody null.
+  **Postavit dvorec** ([manor.md](../design/manor.md) – Ves bez dvorce; `buildings/build-manor.ts`):
+  záměr `{ kind: 'manor', position, plot }` (`ManorIntent`) ve vsi bez dvorce (`manorBuildProblem` –
+  `MANOR_STANDS`, `MANOR_BUILDING`); druh `manorTypeOn` (`ManorDwellingType`, od roubení srubový),
+  cena `manorBuildCost` = dům + plot dvora (dvorec 348 čd a 41 stromů, srubový 468 čd a 54),
+  pozemek dvou políček `checkManorPlacement`, staveniště `kind: 'dwelling'` bez `dwellingId`
+  s `manorFence` jako při založení. `finishConstructions` (`isNewManor`) po dostavění zapíše
+  `manorId` a vojvodu nastěhuje `moveLordIntoManor` (`people/succession.ts`, tentýž krok jako
+  nástupnictví); bez vojvody dvorec stojí prázdný a nechátrá; kronika „Dvorec je dostavěný.“
+  (`construction-finished` s `manor`). Use-case `placeManorForVillage` (`application/place-manor.ts`),
+  právo `placeManor` = `build`. **Správce** (`steward/steward-manor.ts` – `manorStep`, krok dne před
+  obydlím): ves bez dvorce a bez jeho staveniště založí dvorec na nejbližší louce od středu vsi
+  (`meadowTilesNearCentre`, `STEWARD.slotTries` pokusů, veto hráče); přestavbu na kámen nikdy.
+  **Kdo čte sídlo, kdo budovu:** kotvy vsi na mapě (`villageGate`, `villageCentre`, `manorArea`,
+  `journeyHome`, stezka `planTrail` / `restoredTrailPieces` / `continuationsOf`, `decideBridges`,
+  vůz `wagonHome`, vchody `manorPoint`, hromady `logArrivalPoint`, jáma na obilí, `villageCenter`,
+  `villageAnchor`, web `sceneTrails`) čtou `villageSeat`; domácnost vojvody a přesuny
+  (`lordFamily`, `manorLabor`, `settlingFamilies`, `estateOf`, `graveRank`, `isTrackedManor`,
+  `hostDwellingId`, `moveIn`, `hosts`, `sonShare`, `settleStrangers`, `huntPool`, `corveeWorkers`,
+  `newcomerHome`, `givingDwellings`, web `wedding-view`, `person-view`) čtou `villageSeatId`;
+  `holdsManor` (`dynasty.ts` neimportuje `seat.ts` – cyklus) bere `villageManorId ?? lord.dwellingId`.
+  Budova zůstává u `villageManor(Id)`: `decideRebuilds`, `isManorTarget` (`structure-use.ts` –
+  opustit, rozebrat, zapálit dvorec), `waxNeedKg`, `moveIntoManor`, `founderOf`,
+  `settleAppointee`, `moveLordIntoManor`, `withPrisonerDwellings`, `manor-view.ts`.
   **Pozemek dvou políček:** `DwellingPlot.yard` (dvůr stranou vedle políčka domu, varianta
   `center`, dům vchodem ke dvoru – `yardRotation`, `plotCells` v `plot-cells.ts`, `copyPlot`),
   `checkPlotPlacement` u dvorce dvůr vyžaduje, `relocationPlot(…, 'dvorec')` hledá dvojici volných
@@ -30,8 +62,14 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   přestavbě). Starší ves bez dvora (dvorec bez `plot.yard`, první zemnice bez `plot`) se přestaví
   jako dřív na dvou políčkách (`relocationPlot`), plot dvora se nestaví (test
   `manor-yard-rebuild.test.ts`).
-  Panel: portrét „Dvorec vojvody“ a vylepšení vsi (`hud/ManorPanel.tsx`, data `lib/manor-view.ts`).
+  Panel: portrét a jméno sídla (`VillageManor.look` – dvorec, Rychta, Kamenný dvorec, Dům vojvody), vylepšení vsi a Přestavět na kámen (`hud/ManorPanel.tsx`, data `lib/manor-view.ts`; web-ui.md – Panel dvorce na sídle vsi).
   Ikona `icons/build/dvorec.png`, ukázka **Dvorec vojvody** na `/dev/buildings`.
+  **Druh a rychta:** `manorLook(state, day)` (`people/manor-look.ts`) dá `{ type, stone, rychta }`
+  (ves bez dvorce null); `rychta` = ves zná novinku `rychta` (rok 1200) – jméno „Rychta“ u každého
+  druhu, model rychty jen srubový dvorec (`type === 'dvorec-srub' && !stone`; `rychta.glb` z
+  `LOG_HOUSES['rychta']` v `tools/blender/dwellings.py` – stejný obrys 7 × 11 m, kamenná podezdívka,
+  podsíň se sloupy, polovalbová střecha; ikony `rychta.png`, `dvorec-kamen.png` z `icons.py`), kamenný dvorec
+  (`Dwelling.stone`, [village-masonry.md](village-masonry.md) – Kamenný dvorec) si nechá kámen.
 
 - **Dvorec od prvního dne – cena a místo** (trade.md – Dvůr od prvního dne; plán
   `docs/superpowers/plans/2026-12-10-manor-yard.md`, úlohy 2 a 3): `MANOR.yardFenceM` = 90 m obvodu dvora (`rules-people.ts`);
@@ -428,6 +466,8 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
   - **Stav:** `market`, `outbox` a `news` jsou volitelné a zapíšou se až při prvním použití –
     ves bez návštěv simuluje stejně (zlaté otisky beze změny), převod se nepřidává. Zaniklá ves se
     nesimuluje a schránku nepoužije.
+- **Odvoz z vsi ve válce** – výprava pro věci z vlastní vsi místo trhu (`sendFetchParty`, přehled
+  nese `MarketVillage.fetch`): `journey.md` – Výprava pro věci.
 - **Výprava na trh** (markets.md – Pravidla 2 a 3, Rozhodnutí plánu 2, body 1, 2 a 6;
   `trade/market-trip.ts`, typy `MarketOrder`, `MarketTarget`, `MarketTrip` v `types-market.ts`,
   čísla `MARKET.minStayDays`, tempo `TRAVEL`). Výprava domovské vsi je druh karavany

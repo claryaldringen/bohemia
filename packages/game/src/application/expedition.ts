@@ -3,12 +3,15 @@ import type { Landscape } from '../domain/landscape';
 import { churchDoor } from '../domain/village/buildings/church-geometry';
 import { churchRoofed } from '../domain/village/buildings/church-roof';
 import { villageGate } from '../domain/village/people/departure';
-import { villageManor, villageManorId } from '../domain/village/people/manor';
+import { villageManorId } from '../domain/village/people/manor';
+import { villageSeat } from '../domain/village/people/seat';
 import { isJourneyAway } from '../domain/village/people/people';
 import { homeOf as homeOfVillage, homeVillageIds, memberKey } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type {
   AttackedStructureRef,
+  CaptureRef,
+  CraftRaw,
   HerdSpecies,
   Person,
   PersonRef,
@@ -63,6 +66,10 @@ import {
 } from '../domain/war';
 import { battleForts } from '../domain/war/battle';
 import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
+import { torchBearer } from '../domain/war/journey-set-fire';
+import { buildingsAtHandOn } from './building-hand';
+import { cleanTake, takeSpot } from './building-take';
+import { fightStrength } from '../domain/war/fight-strength';
 import { isArcher, isBowman } from '../domain/war/journey-arrows';
 import { memberHasBow } from '../domain/war/journey-quiver';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
@@ -131,13 +138,13 @@ export type ExpeditionCommand =
         /** Dřevěný most `bridgeId` vsi `villageId` – přeseknout pilíře (bridges.md – Zničení ve válce). */
         | { villageId: string; bridgeId: number }
         /** Obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) – Útok na dům (groups.md – 31–35, 58). */
-        | { villageId: string; dwellingId: number }
+        | { villageId: string; dwellingId: number; burn?: true }
         /**
-         * Kostel `churchId` vsi `villageId` – Útok na kostel (groups.md – 55–56); `way` – klik na
-         * střechu (`roof` – rovnou zapálit), nebo na zeď či dveře (`door`; plán
-         * 2026-12-10-church-attack – Otázka 2).
+         * Kostel `churchId` vsi `villageId` – Útok na kostel (groups.md – 55–56); `burn` – Útok
+         * s Ctrl rovnou zapálí, bez něj se skupina probije dveřmi (building-capture.md – Útok =
+         * probít se dovnitř; plán Dobývání budov – Úloha 3).
          */
-        | { villageId: string; churchId: number; way: 'door' | 'roof' }
+        | { villageId: string; churchId: number; burn?: true }
         /**
          * Dřevěná stavba vsi `villageId` – úsek hradby, brána, ohrada, modla či svatyně (plán
          * 2026-12-10-wooden-fire – Úloha 4; groups.md – Útok na dřevěné stavby).
@@ -153,10 +160,11 @@ export type ExpeditionCommand =
   /** Pobít / Odvést / Nechat – co skupiny vybraných udělají po nájezdu se vzdanými (Úloha B4). */
   | { kind: 'surrender'; order: SurrenderOrder }
   /**
-   * Vejít do domu `dwellingId` vsi `villageId` (groups.md, řádky 41–45 – jako garrison v 0 A.D.):
-   * vybraní (členové výpravy a zajatci) jdou ke dveřím, zajatci vejdou, vlastní lidé stojí venku;
-   * dům musí být ve vsi výpravy a stát (`verifyHouse` – jinak `no-house`). Lidé ze vsi ve výběru
-   * zůstanou doma (návrh Clauda – do domu nejdou). Hustý les (`kind: 'forest'` – místo kliknutí
+   * Vejít do domu `dwellingId` vsi `villageId` (groups.md, řádky 41–45 – jako garrison v 0 A.D.;
+   * plán Dobývání budov – Úloha 4): vybraní (členové výpravy, zajatci a lidé ze vsi výpravy) jdou ke
+   * dveřím, zajatci vlastní vsi a ozbrojení vejdou (kolik se vejde), ostatní stojí venku; dům musí
+   * být ve vsi výpravy, nebo v cizí vsi ve válce bez lidí jiného rodu uvnitř, a stát (`verifyHouse` –
+   * jinak `no-house`). Hustý les (`kind: 'forest'` – místo kliknutí
    * `pos` na mapě `cell`; groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
    * vybraní i s lidmi ze vsi jdou ke dveřím lesa a vejdou (`verifyForest`). Kostel vlastní vsi
    * (`kind: 'church'`; groups.md, řádek 55; Úloha 6 plánu 2026-12-10-church-attack): vybraní i s lidmi
@@ -180,7 +188,20 @@ export type ExpeditionCommand =
       give: TradeGoods;
       wants: TradeGoods;
       maxCoins: number;
-    };
+    }
+  /**
+   * Zapálit tlačítkem (plán Dobývání budov – Úloha 6; building-capture.md – Zapálit): budova
+   * `building` cizí vsi `villageId` ve válce, která je k dispozici – bez výběru lidí jde nejbližší
+   * schopný muž výpravy na její mapě (`torchBearer`) a v taktu příchodu ji zapálí (`commandSetFire`;
+   * rod mimo válku `not-at-war`, budova mimo dosah nebo nikdo schopný `no-target`).
+   */
+  | { kind: 'set-fire'; villageId: string; building: CaptureRef }
+  /**
+   * Odvézt (plán Dobývání budov – Úloha 7; building-capture.md – Vybavení budovy): stojící skupina
+   * na mapě vsi `villageId` ve válce si naloží nejvýš `wants` a `raw` z budov k dispozici bez placení.
+   * Use-case ověří jen místo a tvar (`verifyTake`), co se vejde, rozhodne krok výpravy (`takeAtVillage`).
+   */
+  | { kind: 'take-goods'; villageId: string; wants: TradeGoods; raw?: CraftRaw };
 
 /** Vejít do hustého lesa pod místem kliknutí `pos` na mapě `cell` (`ExpeditionCommand` – `enter`). */
 export interface ForestEnterTarget {
@@ -205,6 +226,24 @@ const isForest = (
 const isChurch = (
   target: Extract<ExpeditionCommand, { kind: 'enter' }>['target'],
 ): target is ChurchEnterTarget => 'kind' in target && target.kind === 'church';
+
+/** Cíl Vejít je dům (ne les ani kostel) vsi výpravy (`ownHouseVillages`). */
+function isOwnHouse(
+  target: Extract<ExpeditionCommand, { kind: 'enter' }>['target'],
+  villages: readonly string[],
+): target is { villageId: string; dwellingId: number } {
+  return (
+    !isForest(target) &&
+    !isChurch(target) &&
+    typeof target.villageId === 'string' &&
+    villages.includes(target.villageId)
+  );
+}
+
+/** Vsi výpravy (`homeVillageIds`); bez běžící výpravy ves výběru – lidé ze vsi vyjdou nově. */
+function ownHouseVillages(journey: JourneyState | null, ownId: string): readonly string[] {
+  return journey ? homeVillageIds(journey) : [ownId];
+}
 
 /**
  * Proč příkaz nejde: důvod člověka (`ExpeditionPersonRefusal`; na zvíře i žena – `woman` – nikdo
@@ -337,6 +376,8 @@ export async function commandParty(
   deps: ExpeditionDeps,
   input: ExpeditionInput,
 ): Promise<ExpeditionResult | { ok: false; reason: 'recruits' }> {
+  // Zapálit jde bez výběru lidí – muže vybere krok výpravy (`setFire`)
+  if (input.command.kind === 'set-fire') return commandSetFire(deps, input, input.command);
   // jen zajatci – jen rozkaz; s vlastními lidmi jdou v jejich záměru (`select` – `Chosen.captives`)
   if (input.captives !== undefined && input.people.length === 0) {
     return commandCaptives(deps, input);
@@ -354,6 +395,81 @@ export async function commandParty(
   if (!result.ok && result.reason === 'recruits') return result;
   const defended = await defendRaid(deps, input, raid);
   return result.ok || !defended.ok ? result : defended;
+}
+
+/**
+ * Zapálit (`set-fire`; plán Dobývání budov – Úloha 6): běžící výprava hráče stojí na mapě vsi
+ * `villageId` (jinak `no-target`), rod vsi je ve válce s rodem výpravy (`not-at-war`), budova
+ * `building` je k dispozici (`buildingsAtHandOn`), stojí (obydlí; kostel se střechou) a nejbližší
+ * schopný muž k ní dojde (`torchBearer`) – jinak `no-target`, s textem „Nikdo nemůže zapálit.“, když
+ * jde o muže. Záměr `set-fire` nese jen ves a budovu, muže vybere krok výpravy.
+ */
+async function commandSetFire(
+  deps: ExpeditionDeps,
+  input: ExpeditionInput,
+  command: Extract<ExpeditionCommand, { kind: 'set-fire' }>,
+): Promise<ExpeditionResult> {
+  const { villageId, building } = command;
+  if (typeof villageId !== 'string' || !validBuilding(building)) return NOBODY;
+  const own = await findPlayerVillage(deps, input);
+  if (!own) return { ok: false, reason: 'no-village' };
+  const id = await deps.journeys.activeIn(input.playerId, own.village.id);
+  const point = id === null ? null : await deps.journeys.checkpoint(id);
+  if (id === null || !point) return NOBODY;
+  const journey = upgradeJourney(point.state);
+  if (journey.localGrid || homeVillageIds(journey).includes(villageId)) return refused('no-target');
+  let cell: GridCell | null = null;
+  for (const g of journey.groups) {
+    if ((await deps.cells.mapOf(g.cell)).villageIds.includes(villageId)) {
+      cell = g.cell;
+      break;
+    }
+  }
+  if (cell === null) return refused('no-target');
+  const hand = await buildingsAtHandOn(deps, journey, cell, villageId);
+  if (!hand.ok) return refused(hand.reason === 'not-at-war' ? 'not-at-war' : 'no-target');
+  if (!hand.refs.some((r) => sameBuilding(r, building))) return refused('no-target');
+  const at = await buildingDoorOf(deps, villageId, building);
+  if (at === null) return refused('no-target');
+  const grid = await mapGrid(deps, cell, own.village.state.lastDay);
+  if (torchBearer(journey, cell, at, grid) === null) {
+    return { ok: false, reason: 'no-target', text: 'Nikdo nemůže zapálit.' };
+  }
+  const queued = await queue(deps, input, id, journey.tick, [], [], null);
+  return queued ? journeyOk(id) : NOBODY;
+}
+
+/** Tvar budovy v příkazu Zapálit – obydlí, nebo kostel s celým číslem. */
+function validBuilding(b: unknown): b is CaptureRef {
+  if (typeof b !== 'object' || b === null) return false;
+  const x = b as { kind?: unknown; dwellingId?: unknown; churchId?: unknown };
+  return (
+    (x.kind === 'dwelling' && Number.isSafeInteger(x.dwellingId)) ||
+    (x.kind === 'church' && Number.isSafeInteger(x.churchId))
+  );
+}
+
+function sameBuilding(a: CaptureRef, b: CaptureRef): boolean {
+  return a.kind === 'church'
+    ? b.kind === 'church' && a.churchId === b.churchId
+    : b.kind === 'dwelling' && a.dwellingId === b.dwellingId;
+}
+
+/** Dveře kostela, nebo střed obydlí `building` vsi `villageId` (kam muž dojde); nestojí – null. */
+async function buildingDoorOf(
+  deps: ExpeditionDeps,
+  villageId: string,
+  building: CaptureRef,
+): Promise<Pos | null> {
+  const state = (await deps.villages.find(villageId))?.state;
+  if (building.kind === 'dwelling') {
+    const d = state?.dwellings.find((x) => x.id === building.dwellingId);
+    return d ? { x: d.position.x, z: d.position.z } : null;
+  }
+  const church = state?.churches?.find((c) => c.id === building.churchId);
+  if (church === undefined || !churchRoofed(church)) return null;
+  const door = churchDoor(church.type, church.dims, church.position);
+  return { x: door.x, z: door.z };
 }
 
 /**
@@ -609,6 +725,9 @@ type Verdict = { ok: true; target: FightTarget | null } | ExpeditionRefused;
 
 const refused = (reason: ExpeditionRefusal): ExpeditionRefused => ({ ok: false, reason });
 
+/** Důvod u kurzoru: Útok bez Ctrl na budovu, ke které vůdce výběru po mapě nedojde. */
+export const DOOR_UNREACHABLE = 'Ke dveřím se nedá dojít.';
+
 function journeyOk(journeyId: string): { ok: true; journeyId: string } {
   return { ok: true, journeyId };
 }
@@ -696,7 +815,7 @@ async function select(
     return { ok: false, reason: 'npc-led', text: led ? `Vede je ${led}.` : 'Vede je jiný.' };
   }
   const split = splitPeople(situation, input.people, input.command);
-  const chosen = chooseFor(input.command, split, journey);
+  const chosen = chooseFor(input.command, split, journey, own.village, situation.day);
   // zajatci s vlastními lidmi – jen rozkaz, Vejít a Vyjít, v témž záměru (Jdi sem, Domů)
   const held =
     journey && refs && CAPTIVE_COMMANDS.has(input.command.kind) ? heldCaptives(journey, refs) : [];
@@ -964,6 +1083,8 @@ function chooseFor(
   command: ExpeditionCommand,
   split: Chosen,
   journey: JourneyState | null,
+  home: { id: string; state: VillageState },
+  day: number,
 ): Chosen {
   const all = ['order', 'strike', 'patrol', 'attack'] as const;
   if ((all as readonly string[]).includes(command.kind)) {
@@ -976,14 +1097,27 @@ function chooseFor(
   if (command.kind === 'enter' && (isForest(command.target) || isChurch(command.target))) {
     return { members: split.members, recruits: split.recruits };
   }
-  // Vejít do domu a Vyjít – jen lidé výpravy, lidé ze vsi zůstanou doma (návrh Clauda)
+  // Vejít do domu vlastní vsi výpravy – i lidé ze vsi (vejdou ozbrojení; plán Dobývání budov –
+  // Úloha 4), bez běžící výpravy do domu vsi výběru; do cizí budovy a Vyjít – jen lidé výpravy
+  if (command.kind === 'enter' && isOwnHouse(command.target, ownHouseVillages(journey, home.id))) {
+    // lidé ze vsi do domu jen ozbrojení (Rozhodnutí plánu 8 – `fightStrength(…).armed`)
+    const armed = split.recruits.filter((r) => {
+      const person = home.state.people.find((x) => x.id === r.ref.personId);
+      return person !== undefined && fightStrength(home.state, person, day, null).armed === true;
+    });
+    // s lidmi výpravy ve výběru zůstanou lidé ze vsi doma (jeden záměr bez zámku vsi); sami ve výběru
+    // (bez člověka výpravy) jdou jako nováčci
+    return { members: split.members, recruits: split.members.length > 0 ? [] : armed };
+  }
   if (command.kind === 'enter' || command.kind === 'exit') {
     return { members: split.members, recruits: [] };
   }
   const members = split.members.filter((m) => !busy.has(partyOf.get(m.group)!));
   if (command.kind === 'dismount' || command.kind === 'surrender') return { members, recruits: [] };
   // Obchod – jen lidé výpravy, noví lidé ze vsi neobchodují (skupina stojí venku)
-  if (command.kind === 'trade') return { members: split.members, recruits: [] };
+  if (command.kind === 'trade' || command.kind === 'take-goods') {
+    return { members: split.members, recruits: [] };
+  }
   return { members, recruits: split.recruits.filter((r) => r.horseId !== undefined) };
 }
 
@@ -1038,6 +1172,11 @@ async function verifyOther(
       return null;
     case 'trade':
       return verifyTrade(deps, plan, input.command);
+    case 'take-goods':
+      return verifyTake(deps, plan, input.command);
+    case 'set-fire':
+      // jde bez výběru lidí (`commandSetFire`)
+      return 'nobody';
     default:
       // typy druh vyčerpaly, za běhu přijde cokoli od klienta
       input.command satisfies never;
@@ -1062,6 +1201,25 @@ async function verifyTrade(
   }
   if (validTradeOrder(command) === null) return 'trade-bad';
   const spot = await tradeSpot(deps, journey, plan.chosen.members, command.hostId);
+  return spot.ok ? null : spot.reason;
+}
+
+/**
+ * Odvézt (plán Dobývání budov – Úloha 7): tvar objednávky (`cleanTake` – `trade-bad`), skupina
+ * výpravy stojí na mapě vsi `villageId` (`takeSpot` – `trade-not-here`) a rod vsi je ve válce
+ * s rodem výpravy (`not-at-war`). Co a kolik se odveze, rozhodne až krok výpravy nad stavem vsi.
+ */
+async function verifyTake(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  command: Extract<ExpeditionCommand, { kind: 'take-goods' }>,
+): Promise<ExpeditionRefusal | null> {
+  const journey = plan.situation.journey;
+  if (!journey || plan.chosen.members.length === 0 || typeof command.villageId !== 'string') {
+    return 'nobody';
+  }
+  if (cleanTake(command) === null) return 'trade-bad';
+  const spot = await takeSpot(deps, journey, plan.chosen.members, command.villageId);
   return spot.ok ? null : spot.reason;
 }
 
@@ -1092,8 +1250,11 @@ async function verifyOrder(
 }
 
 /**
- * Vejít (groups.md, řádky 41–42): dům `dwellingId` je ve vsi výpravy (`homeVillageIds`) a stojí
- * v jejím stavu (obydlí, dílna i dvorec – jako `houseDoor` jádra); jinak `no-house`.
+ * Vejít (groups.md, řádky 41–42; plán Dobývání budov – Úloha 4): dům `dwellingId` je ve vsi výpravy
+ * (`homeVillageIds`; bez výpravy – ves výběru) a stojí v jejím stavu (obydlí, dílna i dvorec – jako
+ * `houseDoor` jádra); nebo je v cizí vsi na mapě vůdce výběru, rod vsi je ve válce s rodem výpravy
+ * a uvnitř nejsou lidé jiného rodu (`buildingAtHandOn` – jako `buildingsAtHand` jádra); jinak
+ * `no-house`.
  */
 async function verifyHouse(
   deps: ExpeditionDeps,
@@ -1101,11 +1262,37 @@ async function verifyHouse(
   target: { villageId: string; dwellingId: number },
 ): Promise<ExpeditionRefusal | null> {
   const journey = plan.situation.journey;
-  if (!journey || !homeVillageIds(journey).includes(target.villageId)) return 'no-house';
+  if (typeof target.villageId !== 'string') return 'no-house';
   const own = plan.situation.own.village;
   const state =
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
-  return state?.dwellings.some((d) => d.id === target.dwellingId) ? null : 'no-house';
+  if (!state?.dwellings.some((d) => d.id === target.dwellingId)) return 'no-house';
+  if (ownHouseVillages(journey, own.id).includes(target.villageId)) return null;
+  if (!journey) return 'no-house';
+  const ref: CaptureRef = { kind: 'dwelling', dwellingId: target.dwellingId };
+  return (await buildingAtHandOn(deps, plan, journey, target.villageId, ref)) ? null : 'no-house';
+}
+
+/**
+ * Obydlí cizí vsi je k dispozici (`verifyHouse`): ves je na mapě vůdce výběru (nejde-li o výpravu
+ * místní mřížky), její rod je ve válce s rodem výpravy (`wars.activeBetween`; ves bez hráče a bez
+ * rodu válku nemá) a ve faktech mapy (`partiesOnCell`) v něm nejsou hloučky jiného rodu – poražení
+ * u dveří se nepočítají (`buildingsAtHand`).
+ */
+async function buildingAtHandOn(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  journey: JourneyState,
+  villageId: string,
+  ref: CaptureRef,
+): Promise<boolean> {
+  if (journey.localGrid) return false;
+  const places = placesOf(plan);
+  const leader = partyLeader(places.map((p) => p.who));
+  const cell = places.find((p) => p.who === leader)?.at.cell;
+  if (!cell) return false;
+  const hand = await buildingsAtHandOn(deps, journey, cell, villageId);
+  return hand.ok && hand.refs.some((r) => sameBuilding(r, ref));
 }
 
 /**
@@ -1125,11 +1312,19 @@ async function verifyChurchEnter(
   const journey = plan.situation.journey;
   const own = plan.situation.own.village;
   const villages = journey ? homeVillageIds(journey) : [own.id];
-  if (!villages.includes(target.villageId)) return 'no-church';
   const state =
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
   const church = state?.churches?.find((c) => c.id === target.churchId);
-  return church !== undefined && churchRoofed(church) ? null : 'no-church';
+  if (church === undefined || !churchRoofed(church)) return 'no-church';
+  if (villages.includes(target.villageId)) return null;
+  // cizí kostel k dispozici (plán Dobývání budov – Úloha 4)
+  if (!journey) return 'no-church';
+  return (await buildingAtHandOn(deps, plan, journey, target.villageId, {
+    kind: 'church',
+    churchId: target.churchId,
+  }))
+    ? null
+    : 'no-church';
 }
 
 /**
@@ -1225,8 +1420,17 @@ async function verifyAttack(
     return verifyBridge(deps, input, plan, at!, villageId, bridgeId, command.force);
   }
   if ('dwellingId' in command.target) {
-    const { villageId, dwellingId } = command.target;
-    return verifyBuilding(deps, input, plan, at!, villageId, dwellingId, command.force);
+    const { villageId, dwellingId, burn } = command.target;
+    return verifyBuilding(
+      deps,
+      input,
+      plan,
+      at!,
+      villageId,
+      dwellingId,
+      command.force,
+      burn === true,
+    );
   }
   if ('structure' in command.target) {
     const { villageId, structure } = command.target;
@@ -1440,6 +1644,7 @@ async function verifyBuilding(
   villageId: string,
   dwellingId: number,
   force: boolean,
+  burn: boolean,
 ): Promise<Verdict> {
   const record = await deps.villages.find(villageId);
   const dwelling = record?.state.dwellings.find((d) => d.id === dwellingId);
@@ -1448,10 +1653,10 @@ async function verifyBuilding(
   if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
   const at = { x: dwelling.position.x, z: dwelling.position.z };
   // dům za vodou zapálí jen střelci (groups.md – řádky 60 a 62; plán 2026-12-09-house-plunder – Úloha 7)
-  if (
-    !houseReachable(await gridOn(deps, plan, from.cell), from.pos, at) &&
-    !placesOf(plan).some(({ who }) => isArcher(who))
-  ) {
+  // – jen Útokem s Ctrl; bez něj se ke dveřím musí dojít (building-capture.md – Útok)
+  const reachable = houseReachable(await gridOn(deps, plan, from.cell), from.pos, at);
+  if (!reachable && !burn) return { ok: false, reason: 'no-target', text: DOOR_UNREACHABLE };
+  if (!reachable && !placesOf(plan).some(({ who }) => isArcher(who))) {
     // za hradbou, nebo za vodou (plán 2026-12-09-house-plunder – Úloha 11)
     const geo = (await deps.cells.mapOf(from.cell)).landscape;
     const forts = battleForts(geo, record?.state.fortifications ?? []);
@@ -1471,6 +1676,7 @@ async function verifyBuilding(
       houseId: verdict.target.houseId,
       cell: { ...from.cell },
       pos: at,
+      mode: burn ? 'burn' : 'enter',
     },
   };
 }
@@ -1545,10 +1751,11 @@ async function verifyChurch(
   input: ExpeditionInput,
   plan: Plan,
   from: CampaignPlace,
-  target: { villageId: string; churchId: number; way: 'door' | 'roof' },
+  target: { villageId: string; churchId: number; burn?: true },
   force: boolean,
 ): Promise<Verdict> {
-  const { villageId, churchId, way } = target;
+  const { villageId, churchId } = target;
+  const burn = target.burn === true;
   const record = await deps.villages.find(villageId);
   const church = record?.state.churches?.find((c) => c.id === churchId);
   if (!church) return refused('no-target');
@@ -1556,7 +1763,13 @@ async function verifyChurch(
   const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
   if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
   const door = churchDoor(church.type, church.dims, church.position);
-  if (!placesOf(plan).some(({ who }) => isArcher(who))) {
+  if (!burn) {
+    // Útok bez Ctrl: ke dveřím se musí dát dojít, luk ani žebřík netřeba
+    const grid = await gridOn(deps, plan, from.cell);
+    if (!houseReachable(grid, from.pos, { x: door.x, z: door.z })) {
+      return { ok: false, reason: 'no-target', text: DOOR_UNREACHABLE };
+    }
+  } else if (!placesOf(plan).some(({ who }) => isArcher(who))) {
     // bez luku jen žebříkem z lesa – ke kostelu i k lesu se musí dát dojít
     const grid = await gridOn(deps, plan, from.cell);
     const at = { x: door.x, z: door.z };
@@ -1582,7 +1795,8 @@ async function verifyChurch(
       cell: { ...from.cell },
       pos: { x: door.x, z: door.z },
       roof: { x: church.position.x, z: church.position.z },
-      way,
+      way: burn ? 'roof' : 'door',
+      mode: burn ? 'burn' : 'enter',
     },
   };
 }
@@ -1963,6 +2177,7 @@ function bodyOf(
       return {
         kind: 'enter',
         people,
+        ...fresh,
         ...(captives === undefined ? {} : { captives }),
         target: { kind: 'house', villageId, dwellingId },
       };
@@ -1975,7 +2190,26 @@ function bodyOf(
       if (order === null) throw new Error('Obchod bez ověřené objednávky');
       return { kind: 'trade', people, hostId: command.hostId, ...order };
     }
+    case 'take-goods': {
+      // cleanTake prošlo v `verifyTake` – záměr nese jen očištěné tvary
+      const order = cleanTake(command);
+      if (order === null) throw new Error('Odvézt bez ověřené objednávky');
+      return { kind: 'take-goods', people, villageId: command.villageId, ...order };
+    }
+    case 'set-fire':
+      return {
+        kind: 'set-fire',
+        villageId: command.villageId,
+        building: cleanBuilding(command.building),
+      };
   }
+}
+
+/** Budova bez polí navíc od klienta (do záměru jde jen tvar `CaptureRef`). */
+function cleanBuilding(b: CaptureRef): CaptureRef {
+  return b.kind === 'church'
+    ? { kind: 'church', churchId: b.churchId }
+    : { kind: 'dwelling', dwellingId: b.dwellingId };
 }
 
 /** Rozkaz bez polí navíc od klienta (do záměru i bodu jde jen tvar `JourneyOrder`). */
@@ -1999,8 +2233,8 @@ function cleanOrder(order: JourneyOrder): JourneyOrder {
  * `journeyId` zmizí – jen jim, členové výpravy se vracejí jejím `away-ends`; vozy `carts` jsou zase
  * doma (`journeyId` zmizí); jídlo na cestu a obilí z vozů `foodKg` jde zpět do zásob.
  */
-async function release(
-  villages: VillageRepository,
+export async function release(
+  villages: Pick<VillageRepository, 'find' | 'save'>,
   villageId: string,
   journeyId: string,
   sent: {
@@ -2099,7 +2333,7 @@ function takeAnimals(
  * (`declare-hunt.ts`).
  */
 export function journeyHome(state: VillageState, cell: GridCell, landscape: Landscape): Pos {
-  if (villageManor(state)) return villageGate(state, landscape);
+  if (villageSeat(state)) return villageGate(state, landscape);
   const manorId = villageManorId(state);
   const site =
     manorId === null

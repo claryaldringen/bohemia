@@ -2,6 +2,7 @@ import type { VillageEventBody } from '../village/core/inbox';
 import { sameCell } from '../village/people/world-grid';
 import type { VillageState } from '../village/types';
 import { quoteGroupTrade, type GroupTradeRefusal } from '../village/trade/group-trade';
+import { atWarWith } from './building-access';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { memberHomeId } from './journey-homes';
 import { noteErrand } from './journey-return';
@@ -84,9 +85,7 @@ export function tradeAtVillage(
   if (map === null) throw new MissingData([{ ...cell }], []);
   const hostId = map.villageIds[0];
   if (hostId === undefined || hostId !== command.hostId || !world.alarmOf) return refuse('no-host');
-  const owner = world.alarmOf(hostId);
-  if (owner === null) throw new MissingData([], [hostId]);
-  if (owner.houseId !== null && world.enemyHouses?.has(owner.houseId)) return refuse('war');
+  if (atWarWith(hostId, world)) return refuse('war');
   const host = world.villageAt(hostId, s.day);
   if (host === null) {
     if (world.villageGone?.(hostId)) return refuse('no-host');

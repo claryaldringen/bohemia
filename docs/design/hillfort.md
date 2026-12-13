@@ -132,11 +132,32 @@ přirozený cíl nájezdu – zásoby celé domény na jednom místě – a dův
 
 ## Přehled jídla domény (rozhraní jako 0 A.D.)
 
+> **Nahrazeno záložkou Doména** (13. 12. 2026): přehled jídla domény v panelu rodu zmizel, místo něj
+> je záložka knihy Doména s přebytkem vlastních vsí u všech komodit. Martin: „A takovou tu
+> hospodářskou statistiku vyhoď z vazalů a udělej na ni samostatnou stránku doména. Zobrazuj tam
+> pouze přebytek, ale za to u všech komodit.“ Text níž je historický.
+
 - V panelu rodu řádek za každé sídlo domény: kolik vypěstuje (průměrná sklizeň), kolik potřebuje
   (strava lidí a zvířat), rozdíl – přebytek, nebo chybí. Ikony s čísly, slova jen v popiscích.
 - Řádek za každého vazala: domluvené dávky jídla – popisek „Domluveno – nemusí přijít“
   (Martin).
 - Součet domény: kolik zbývá nebo chybí – hráč vidí, jestli doména uživí další elitu.
+
+## Záložka Doména – přebytek a roční přírůstek (13. 12. 2026)
+
+- Tabulka sídel pod sebou a řádek součtu domény, schodek záporně červeně (Martin 13. 12. 2026:
+  „roztáhni tu tabulku tak, ať jsou jednotlivé položky nad sebou a hezky se to odečítá“,
+  „některé vsi měly záporný přebytek“). Přepínač „Zásoba nad pojistku“ × „Roční přebytek“
+  (Martin: „Ať tam je na to přepínač.“).
+- **Roční přebytek = přírůstek vsi za rok.** Martin 13. 12. 2026: „Dej tam select s jednotlivými
+  roky – třeba 50 let zpátky. Za minulé roky hodnoty známe, za letošní rok dáme ten odhad…“ –
+  „Prosím tě, prostě spočítej přírůstek obce za rok – to nejlíp značí ekonomickou výkonnost.“
+  Přírůstek = o kolik se za rok změnila zásoba každé položky (obilí, seno, dobytek, koně, klády,
+  kámen, víno, mince, zlato, hřivny, muži, ženy, rodiny, robota); odvody, obchod ani zásilky se
+  nepřičítají – je to prostě změna zásob. Zásoby se na konci každého roku ukládají do deníku vsí.
+- Výběr roku: letošek a 50 let zpátky. Letošek = přírůstek od začátku roku do dneška („letos
+  zatím“ – návrh Clauda); rok bez záznamů má prázdné buňky. Robota = změna společné práce, kterou
+  ves za rok zvládne (návrh Clauda). Kód: `docs/code/vassalage.md` – Přehled domény.
 
 ## Opevnění hradiště
 

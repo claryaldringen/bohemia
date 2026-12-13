@@ -12,6 +12,7 @@ import { ManorUpgrades } from '../ManorPanel';
 
 const manor = (): VillageManor => ({
   dwellingId: 1,
+  look: { name: 'Dvorec vojvody', icon: 'dvorec' },
   market: {
     stock: {},
     homeCarts: [],

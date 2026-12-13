@@ -239,7 +239,7 @@ test('Útok na zemnici cizí vsi: muži ji zapálí, výprava ji vidí hořet, v
     [dwellingB.x, dwellingB.z],
   );
 
-  // tlačítko Útok a klik na zemnici B – zapálit
+  // tlačítko Útok a klik na zemnici B s Ctrl – zapálit
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
   await expect
@@ -249,7 +249,10 @@ test('Útok na zemnici cizí vsi: muži ji zapálí, výprava ji vidí hořet, v
         if (s?.parties.some((p) => p.attack?.kind === 'building') || s?.burns?.length) return true;
         if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
         const at = await screenOf(a, dwellingB.x, dwellingB.z);
+        // Útok s Ctrl budovu rovnou zapálí (building-capture.md – Útok); bez Ctrl by se jen probili ke dveřím
+        await a.keyboard.down('Control');
         await a.mouse.click(at.x, at.y - 10);
+        await a.keyboard.up('Control');
         return false;
       },
       { timeout: 180_000, intervals: [3000] },

@@ -23,6 +23,7 @@ import {
   sowingFurrowEfficiency,
 } from '../livestock/plough-trip';
 import { villageLaborFactor } from '../people/happiness';
+import { villageManorId } from '../people/manor';
 import { familyHomes, lordApartIds, manorLabor, trainingFamily } from '../people/lord';
 import { villageHoldings, workOrder } from '../fields/holdings';
 import { flaxNeedKg } from '../fields/flax';
@@ -1270,6 +1271,16 @@ export function villageProductivity(state: VillageState, coverage: CraftCoverage
 export function occupiedDwellings(state: VillageState): Dwelling[] {
   const occupied = new Set(state.people.map((p) => p.dwellingId));
   return state.dwellings.filter((d) => occupied.has(d.id));
+}
+
+/**
+ * Obydlí, která opravují muži vsi (manor.md – Jeden dvorec): obydlená a dvorec i prázdný (nechátrá,
+ * dožilý se přestaví). V pořadí `state.dwellings`.
+ */
+export function repairedDwellings(state: VillageState): Dwelling[] {
+  const occupied = new Set(state.people.map((p) => p.dwellingId));
+  const manorId = villageManorId(state);
+  return state.dwellings.filter((d) => occupied.has(d.id) || d.id === manorId);
 }
 
 /**

@@ -5,19 +5,22 @@ import {
   marketPeopleForPlayer,
   offerSlavesForPlayer,
   orderArmsForPlayer,
+  sendFetchPartyForPlayer,
   sendMarketExpeditionForPlayer,
   turnTripHomeForPlayer,
   type VillageActionResult,
 } from '@/lib/village';
 import {
   parseArmsOrderInput,
+  parseFetchPartyInput,
   parseMarketExpeditionInput,
   parseMarketPeopleInput,
   parseSlaveOfferInput,
   parseTurnTripHomeInput,
   villageIdOf,
 } from '@/lib/village-input';
-import type { MarketTripPeople, MarketVillage } from '@bohemia/game';
+import { withVillageCache } from '@bohemia/server';
+import type { FetchSent, MarketTripPeople, MarketVillage } from '@bohemia/game';
 import { INVALID_INPUT, NOT_SIGNED_IN, playerId, villageAction } from './_shared';
 
 /** Přehled vsí, kam smí výprava na trh (markets.md – Pravidla 8): `{ villageId }`. */
@@ -83,4 +86,18 @@ export async function orderArms(input: unknown): Promise<VillageActionResult> {
  */
 export async function offerSlaves(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parseSlaveOfferInput, offerSlavesForPlayer);
+}
+
+/**
+ * Výprava pro věci z vlastní vsi do vsi ve válce s rodem (plán Dobývání budov – Úloha 11):
+ * `{ villageId, targetId, wants, raw? }`. Vrací výsledek use-casu (`FetchSent`); špatný vstup,
+ * nepřihlášený hráč a odmítnutá akce (právo, zámek) jsou `bad` – panel ukáže důvod u kurzoru.
+ */
+export async function sendFetchPartyAction(input: unknown): Promise<FetchSent> {
+  const id = await playerId();
+  const villageId = villageIdOf(input);
+  const parsed = parseFetchPartyInput(input);
+  if (id === null || villageId === null || parsed === null) return 'bad';
+  const result = await withVillageCache(() => sendFetchPartyForPlayer(id, villageId, parsed));
+  return 'refused' in result ? result.refused : 'error' in result ? 'bad' : 'sent';
 }

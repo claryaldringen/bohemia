@@ -10,7 +10,7 @@ import { isHouseType } from '../buildings/log-house';
 import { createRandom, deriveSeed, type Random } from '../../landscape/random';
 import { keptByLine } from '../people/dynasty';
 import { familiesOf, unmarriedHeir } from '../people/households';
-import { villageManorId } from '../people/manor';
+import { villageSeatId } from '../people/seat';
 import { isSingle } from '../people/marriage';
 import { householdBreaksUp, isAway, isFertile, occupants } from '../people/people';
 import { DWELLINGS, PEOPLE_TRADE } from '../rules';
@@ -57,7 +57,7 @@ function crowding(state: VillageState, dwelling: Dwelling): number {
 
 /** Obydlí, ze kterých ves smí lidi dát – bez dvorce vojvody, od nejvíc přeplněného, pak id. */
 function givingDwellings(state: VillageState): Dwelling[] {
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   return state.dwellings
     .filter((d) => d.id !== manor)
     .sort((a, b) => crowding(state, b) - crowding(state, a) || a.id - b.id);
@@ -284,7 +284,7 @@ export function newcomerHome(state: VillageState, family: boolean): number | und
     );
     if (empty) return empty.id;
   }
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   const lived = byId.filter((d) => occupied.has(d.id));
   const pool = lived.length > 0 ? lived : byId;
   // pořadí: ne dílna, (rodina) ne dvorec, nejvíc volných míst, nižší id

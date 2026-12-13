@@ -9,6 +9,7 @@ import {
 import { formatGameDate } from './game-date';
 import { groupTradedText, tradeRefusalText, type TradeRefusal } from './group-trade-text';
 import { campaignReturnedText, journeyReturnedText } from './journey-return-text';
+import { goodsText } from './trade-names';
 import { LEVY_UNITS } from './levy-labels';
 import { raidWhere } from './raid-news';
 import type { NoticeLine } from '@/components/game/hud/NoticeLines';
@@ -69,6 +70,8 @@ export function noticePanel(kind: PlayerNoticeKind): NoticePanel | null {
     case 'party-attacked':
     case 'group-traded':
     case 'group-trade-refused':
+    case 'group-took':
+    case 'group-take-refused':
     case 'army-warned':
     case 'refuge-arrived':
     case 'refuge-caught':
@@ -176,6 +179,42 @@ function tradeReasonOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = tradeRefusalText(value as TradeRefusal);
   return typeof text === 'string' ? text.charAt(0).toLowerCase() + text.slice(1) : null;
+}
+
+/** Důvod, proč skupina nic neodvezla (`TakeReason`). */
+function takeReasonText(value: unknown): string | null {
+  switch (value) {
+    case 'busy':
+      return 'teď nemůže.';
+    case 'npc-led':
+      return 'skupinu vede jiný.';
+    case 'no-host':
+      return 'tady není ves.';
+    case 'peace':
+      return 'rod vsi s vámi není ve válce.';
+    case 'nothing':
+      return 'nic takového tu není.';
+    case 'no-room':
+      return 'skupina to neunese.';
+    default:
+      return null;
+  }
+}
+
+/** Suroviny dílen z payloadu (`CraftRaw`) jako věta; nic – prázdný řetězec. */
+function rawText(value: unknown): string {
+  if (typeof value !== 'object' || value === null) return '';
+  const names: Record<string, string> = {
+    clayKg: 'kg hlíny',
+    oreKg: 'kg rudy',
+    bloomKg: 'kg železné lupy',
+    arrowheads: 'hrotů',
+    timber: 'klád',
+  };
+  return Object.entries(value)
+    .filter(([, n]) => typeof n === 'number' && Number.isFinite(n) && n > 0)
+    .map(([key, n]) => `${Math.round(n as number)} ${names[key] ?? key}`)
+    .join(', ');
 }
 
 function stringOf(value: unknown): string | null {
@@ -332,6 +371,17 @@ function textOf(n: PlayerNotice): string {
     case 'group-trade-refused': {
       const why = tradeReasonOf(n.payload.reason);
       return why === null ? 'Skupina neobchodovala.' : `Skupina neobchodovala – ${why}`;
+    }
+    // odvoz vybavení budov skupinou (plán Dobývání budov – Úloha 7; text návrh Clauda)
+    case 'group-took': {
+      const what = [goodsText(goodsOf(n.payload.goods)), rawText(n.payload.raw)].filter(
+        (x) => x !== '',
+      );
+      return what.length === 0 ? 'Skupina nic neodvezla.' : `Skupina odvezla ${what.join(', ')}.`;
+    }
+    case 'group-take-refused': {
+      const why = takeReasonText(n.payload.reason);
+      return why === null ? 'Skupina nic neodvezla.' : `Skupina nic neodvezla – ${why}`;
     }
     case 'party-attacked':
       return `${otherName(n.payload)} napadl naše lidi!`;

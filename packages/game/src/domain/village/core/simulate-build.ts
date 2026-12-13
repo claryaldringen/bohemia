@@ -2,6 +2,7 @@
 import type { Landscape, ObstacleLayer } from '../../landscape';
 import { constructionLaborFactor, constructionWoodShare } from '../crafts/carpentry';
 import { villageCemeteries } from '../buildings/cemetery';
+import { claimStoredRaw } from '../crafts/craft-raw';
 import { newWorkshop } from '../crafts/crafts';
 import {
   decayEmptyDwelling,
@@ -21,8 +22,10 @@ import {
 import { finishArd, finishPen, penChronicleNote } from '../livestock/oxen';
 import { recordClearedObstacles } from './obstacles';
 import { mergeRoadChains } from '../paths/roads';
+import { finishStoneManor, isStoneManorFinished } from '../buildings/stone-manor';
 import { builtSiteKey, finishSiteRoad } from '../paths/site-roads';
 import { currentLord } from '../people/dynasty';
+import { moveLordIntoManor } from '../people/succession';
 import { chronicleRoadEnds } from '../paths/road-chronicle';
 import { roadEndsNetwork } from '../paths/road-ends';
 import { villageNetWalk } from '../paths/village';
@@ -89,7 +92,7 @@ import { fieldGridOf } from '../placement/squares';
 import { stewardReplace } from '../steward/steward-rebuild';
 import { isStewardBuilt, markStewardBuilt } from '../steward/steward-state';
 import { clearWoodAt } from '../forest/woods';
-import { forestBonusUntil, occupiedDwellings } from './simulate-plan';
+import { forestBonusUntil, repairedDwellings } from './simulate-plan';
 
 /**
  * Opuštěná obydlí se neopravují ani nepřestavují: rozestavěná přestavba prázdného obydlí se
@@ -145,6 +148,8 @@ export function constructionNeed(
   if (c.kind === 'church') return churchNeedToday(state, c, day, cart);
   // kamenný most se staví jako kostel (bridges.md – Cena)
   if (c.stoneBridge) return churchNeedToday(state, c, day, cart);
+  // kamenný dvorec se staví jako kostel (manor.md – Druhy dvorce)
+  if (c.stoneManor) return churchNeedToday(state, c, day, cart);
   if (c.kind !== 'field') {
     const stone = cart ? constructionStoneWork(c) : null;
     return stone ? stoneWorkNeed(c, stone, cart) : Math.max(0, c.cost - c.done);
@@ -349,7 +354,7 @@ export function invest(
     workRepair(state, c, amount, completes);
     return null;
   }
-  if (c.kind === 'church' || c.stoneBridge) {
+  if (c.kind === 'church' || c.stoneBridge || c.stoneManor) {
     // příprava staveniště (kácení napřed – forest.md), pak práce mistrů po druzích; kamenný most
     // jako kostel (bridges.md – Cena)
     const work = churchWorkDay(state, c, amount, day, cart);
@@ -458,6 +463,8 @@ export function isFinished(state: VillageState, c: Construction, founding: Found
   if (c.kind === 'church') return isChurchFinished(state, c);
   // kamenný most je dostavěný se zdmi (bez střechy a výzdoby)
   if (c.stoneBridge) return masonryWalled(c);
+  // kamenný dvorec je dostavěný po střeše (bez výzdoby)
+  if (c.stoneManor) return isStoneManorFinished(c);
   return c.done >= c.cost;
 }
 
@@ -492,6 +499,12 @@ export function finishConstructions(
     }
     if (c.kind === 'church') {
       finishChurch(state, c, day);
+      continue;
+    }
+    if (c.kind === 'stone-manor') {
+      // dvorec je kamenný (nebo má novou střechu) – manor.md – Druhy dvorce
+      finishStoneManor(state, day, c);
+      state.chronicle.push(finishedEvent(day, c, c.dwellingId));
       continue;
     }
     inheritStewardMark(state, c);
@@ -662,6 +675,7 @@ export function finishConstructions(
       continue;
     }
     if (c.position === null) throw new Error(`Stavba obydlí ${c.id} nemá polohu.`);
+    const newManor = c.dwellingId === null && isNewManor(state, c);
     const dwelling: Dwelling = {
       id: c.dwellingId ?? state.nextId++,
       type: c.dwellingType,
@@ -678,15 +692,25 @@ export function finishConstructions(
         : {}),
     };
     state.dwellings.push(dwelling);
+    if (dwelling.workshop) claimStoredRaw(state, dwelling.workshop);
     finishSiteRoad(state.roads, c.id, `dwelling:${dwelling.id}`);
     if (isStewardBuilt(state, c.id)) markStewardBuilt(state, dwelling.id);
-    state.chronicle.push(finishedEvent(day, c, dwelling.id));
+    state.chronicle.push({
+      ...finishedEvent(day, c, dwelling.id),
+      ...(newManor ? { manor: true as const } : {}),
+    });
     // nový dům domácnosti: domácnost se přestěhuje do nového domu (migration.md); náhrada správce
     // starý dům zbourá (demolition.md – Správce), rozestavěné přestěhování ze starší vsi ho nechá
     // stát prázdný; jinak nové obydlí osídlí rodina ženatého syna (kinship.md – Domácnosti)
     if (c.relocates !== undefined) {
       moveRelocatedHousehold(state, day, c, dwelling.id);
       if (c.replaces) replaced.push(c.relocates);
+    } else if (newManor) {
+      // dvorec postavený ve vsi bez dvorce: stane se dvorcem vsi a vojvoda se do něj nastěhuje
+      // (manor.md – Ves bez dvorce); bez vojvody stojí prázdný a osídlí se jako každé prázdné obydlí
+      state.manorId = dwelling.id;
+      const lord = currentLord(state);
+      if (lord) moveLordIntoManor(state, lord, day);
     } else if (c.dwellingId === null) settleNewDwelling(state, day, dwelling.id);
     // plot dvora vyhrazený při založení se staví hned po zemnici (trade.md – Dvůr od prvního dne)
     if (c.manorFence)
@@ -697,6 +721,16 @@ export function finishConstructions(
   for (const id of replaced) demolishReplaced(state, day, id);
   // vylepšený úsek se stejným stupněm jako soused v uzlu bez odbočky se s ním spojí (roads.md)
   if (roadUpgraded && state.roads) mergeRoadChains(state.roads, state.constructions, state.trails);
+}
+
+/** Je stavba nový dvorec ve vsi bez dvorce (`buildManor`), ne zemnice zakladatelů? */
+function isNewManor(state: VillageState, c: Construction): boolean {
+  return (
+    c.relocates === undefined &&
+    c.dwellingType !== null &&
+    isManorType(c.dwellingType) &&
+    villageManorId(state) === null
+  );
 }
 
 /** Stavba plotu dvora po dostavěné zemnici – cena a dřevo z `Construction.manorFence`. */
@@ -772,7 +806,7 @@ export function finishedEvent(
     dwellingId,
     fieldId: c.kind === 'field' ? c.fieldId : null,
     ...(c.craft && c.kind === 'dwelling' ? { craft: c.craft } : {}),
-    ...(c.church?.roofOnly ? { churchRoof: true as const } : {}),
+    ...(c.church?.roofOnly || c.stoneManor?.roofOnly ? { churchRoof: true as const } : {}),
   };
 }
 
@@ -792,10 +826,11 @@ export function decideRebuilds(
   obstacles: ObstacleLayer | null,
   landscape: Landscape | null,
 ): void {
-  // dvorec s rozestavěným plotem dvora se nepřestavuje (trade.md – Dvůr od prvního dne)
+  // dvorec s rozestavěným plotem dvora nebo přestavbou na kámen se nepřestavuje (trade.md – Dvůr
+  // od prvního dne; manor.md – Druhy dvorce)
   const rebuilding = new Set(
     state.constructions
-      .filter((c) => c.kind === 'rebuild' || c.kind === 'manor-fence')
+      .filter((c) => c.kind === 'rebuild' || c.kind === 'manor-fence' || c.kind === 'stone-manor')
       .map((c) => c.dwellingId),
   );
   // domácnost, která si staví nový dům, starý nepřestavuje (migration.md)
@@ -803,7 +838,7 @@ export function decideRebuilds(
   // „má na to“ podle ročního průměru – v zimě (výmlat) ani o žních ves nezchudne (Martin)
   const yearlyCommon = yearlyCommonLabor(state);
   const manorId = villageManorId(state);
-  for (const d of occupiedDwellings(state)) {
+  for (const d of repairedDwellings(state)) {
     if (rebuilding.has(d.id) || !wantsRebuild(d, day)) continue;
     // dílna zůstane dílnou stejného typu na svém místě (crafts.md), dvorec vojvody se přestaví na
     // dvorec (trade.md), ostatní podle práce a dřeva

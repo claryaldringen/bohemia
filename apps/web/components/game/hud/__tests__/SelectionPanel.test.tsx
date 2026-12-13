@@ -884,6 +884,7 @@ describe('SelectionPanel – rozvržení', () => {
         type: 'dvorec',
         manor: {
           dwellingId: 3,
+          look: { name: 'Dvorec vojvody', icon: 'dvorec' },
           market: {
             stock: {},
             homeCarts: [],
@@ -920,6 +921,7 @@ describe('SelectionPanel – rozvržení', () => {
         type: 'dvorec',
         manor: {
           dwellingId: 3,
+          look: { name: 'Dvorec vojvody', icon: 'dvorec' },
           market: {
             stock: {},
             homeCarts: [],

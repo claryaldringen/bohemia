@@ -649,7 +649,14 @@ export type CampaignNoticeKind =
    * resp. `{ journeyId, hostId, reason }` (odmítnuto – `reason` je důvod pro hráče).
    */
   | 'group-traded'
-  | 'group-trade-refused';
+  | 'group-trade-refused'
+  /**
+   * Odvoz vybavení budov skupinou (plán Dobývání budov – Úloha 7): hráči skupiny, payload
+   * `{ journeyId, villageId, goods, raw? }` (naloženo), resp. `{ journeyId, villageId, reason }`
+   * (odmítnuto – `TakeReason`).
+   */
+  | 'group-took'
+  | 'group-take-refused';
 
 /** Upozornění pro hráče z taktu tažení nebo výjezdu. */
 export interface CampaignNotice {

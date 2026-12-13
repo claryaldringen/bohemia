@@ -26,29 +26,20 @@ const ray = (origin: [number, number, number], direction: [number, number, numbe
 });
 
 describe('churchAim', () => {
-  it('shora na loď – střecha', () => {
-    expect(churchAim([church()], ray([0, 50, 0], [0, -1, 0]), flat)).toEqual({
-      id: 2,
-      way: 'roof',
-    });
+  it('shora na loď – kostel', () => {
+    expect(churchAim([church()], ray([0, 50, 0], [0, -1, 0]), flat)).toEqual({ id: 2 });
   });
 
-  it('kamera z boku pod 45° – zeď pod korunou dveře, nad korunou střecha', () => {
+  it('kamera z boku pod 45° – zeď i střecha jsou kostel (kudy, určuje Ctrl)', () => {
     // paprsek y = 1 − x trefí západní zeď (x ≈ −4,8) ve výšce ≈ 5,8 m – pod korunou 7,3 m
-    expect(churchAim([church()], ray([-30, 31, 0], [1, -1, 0]), flat)).toEqual({
-      id: 2,
-      way: 'door',
-    });
+    expect(churchAim([church()], ray([-30, 31, 0], [1, -1, 0]), flat)).toEqual({ id: 2 });
     // paprsek y = 10 − x vejde do kostela shora (koruna i hřeben jsou pod ním)
-    expect(churchAim([church()], ray([-30, 40, 0], [1, -1, 0]), flat)).toEqual({
-      id: 2,
-      way: 'roof',
-    });
+    expect(churchAim([church()], ray([-30, 40, 0], [1, -1, 0]), flat)).toEqual({ id: 2 });
   });
 
   it('vodorovný paprsek – nízko zeď, nad korunou střecha (nejen po krocích výšky)', () => {
-    expect(churchAim([church()], ray([-40, 2, 0.4], [1, 0, 0]), flat)?.way).toBe('door');
-    expect(churchAim([church()], ray([-40, 8, 0.4], [1, 0, 0]), flat)?.way).toBe('roof');
+    expect(churchAim([church()], ray([-40, 2, 0.4], [1, 0, 0]), flat)).toEqual({ id: 2 });
+    expect(churchAim([church()], ray([-40, 8, 0.4], [1, 0, 0]), flat)).toEqual({ id: 2 });
     expect(churchAim([church()], ray([-40, 30, 0.4], [1, 0, 0]), flat)).toBeNull();
   });
 
@@ -58,14 +49,13 @@ describe('churchAim', () => {
     expect(churchAim([], ray([0, 50, 0], [0, -1, 0]), flat)).toBeNull();
     expect(churchAim([church({ roofBurned: true })], ray([0, 50, 0], [0, -1, 0]), flat)).toEqual({
       id: 2,
-      way: 'roof',
     });
   });
 
   it('natočený a posunutý kostel na kopci; ze dvou za sebou vyhraje bližší kameře', () => {
     const far = church({ id: 5, position: { x: 40, z: 0, rotation: Math.PI / 2 } });
     const hill = (): number => 20;
-    expect(churchAim([far], ray([40, 80, 3], [0, -1, 0]), hill)).toEqual({ id: 5, way: 'roof' });
+    expect(churchAim([far], ray([40, 80, 3], [0, -1, 0]), hill)).toEqual({ id: 5 });
     expect(churchAim([far], ray([40, 80, 8], [0, -1, 0]), hill)).toBeNull();
     const both = [far, church({ id: 3 })];
     expect(churchAim(both, ray([-40, 3, 0], [1, 0, 0]), flat)?.id).toBe(3);

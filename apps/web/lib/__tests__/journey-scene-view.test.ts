@@ -18,6 +18,7 @@ import {
   type VillageState,
 } from '@bohemia/game';
 import {
+  foreignBuildingAt,
   foreignJourneySelection,
   journeyCellOf,
   seenSceneKey,
@@ -480,5 +481,44 @@ describe('foreignJourneySelection – výběr klikem na cizí mapě', () => {
     expect(foreignJourneySelection(LORD, box, true)).toEqual({ kind: 'people', ids: [7, 9, 11] });
     const away = { kind: 'people', ids: [3], villageId: 'v2' } as const;
     expect(foreignJourneySelection(LORD, away, true)).toEqual(away);
+  });
+});
+
+describe('foreignBuildingAt – výběr cizí budovy k dispozici (plán Dobývání budov – Úloha 11)', () => {
+  const atHand = [
+    {
+      villageId: 'knezice',
+      buildings: [
+        { kind: 'dwelling', dwellingId: 5 },
+        { kind: 'church', churchId: 2 },
+      ],
+    },
+  ] as const;
+
+  it('obydlí a kostel k dispozici ve vsi mapy se vyberou', () => {
+    expect(foreignBuildingAt({ kind: 'dwelling', id: 5 }, 'knezice', atHand)).toEqual({
+      villageId: 'knezice',
+      building: { kind: 'dwelling', dwellingId: 5 },
+    });
+    expect(foreignBuildingAt({ kind: 'church', id: 2 }, 'knezice', atHand)).toEqual({
+      villageId: 'knezice',
+      building: { kind: 'church', churchId: 2 },
+    });
+  });
+
+  it('budova mimo atHand, jiná ves, jiný cíl a mapa bez vsi – nic', () => {
+    expect(foreignBuildingAt({ kind: 'dwelling', id: 6 }, 'knezice', atHand)).toBeNull();
+    expect(foreignBuildingAt({ kind: 'dwelling', id: 5 }, 'lhota', atHand)).toBeNull();
+    expect(foreignBuildingAt({ kind: 'person', id: 5 }, 'knezice', atHand)).toBeNull();
+    expect(foreignBuildingAt({ kind: 'dwelling', id: 5 }, null, atHand)).toBeNull();
+    expect(foreignBuildingAt(null, 'knezice', atHand)).toBeNull();
+  });
+
+  it('klik na budovu k dispozici ji vybere jen s příznakem budovy; jinak je to klik do prázdna', () => {
+    const house = { kind: 'dwelling', id: 5 } as const;
+    expect(foreignJourneySelection(null, house, false, false, undefined, undefined, true)).toEqual(
+      house,
+    );
+    expect(foreignJourneySelection(null, house, false)).toBeNull();
   });
 });

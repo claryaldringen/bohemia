@@ -137,7 +137,9 @@ Návrh Clauda (11. 11. 2026):
 
 ## Kdy se implementuje
 
-Mistři bez stavby jen čekají a jediná zděná stavba je zatím kostel (Martin). Huť, zkušenost a vápno
+Mistři bez stavby jen čekají a zděné stavby jsou kostel, kamenný most a kamenný dvorec
+([dvorec](manor.md) – Druhy dvorce; třetí zděná stavba huti, 13. 12. 2026, návrh Clauda – staví se
+jako kostel, bez platby předem). Původně byl zděný jen kostel (Martin). Huť, zkušenost a vápno
 se proto implementují **spolu s kostelem** – po schválení jeho návrhu (návrh Clauda).
 
 ## Otevřené otázky

@@ -198,6 +198,14 @@ Podrobnosti (návrh Clauda, 10. 12. 2026 – [skupiny](groups.md), Útok na kost
   kostela; kněz zůstává ve vsi. Útok na vyhořelý kostel kurzor odmítne („Kostel už vyhořel.“), do
   kostela bez střechy nikdo nevejde.
 
+Od 13. 12. 2026 ([dobývání budov](building-capture.md), návrh Clauda): **Útok na kostel = probít se dovnitř** – klik kamkoli
+na kostel jsou dveře (lidé uvnitř: dveře se vyrazí a bojuje se u nich jako dnes; prázdný kostel: muži
+dojdou ke dveřím a útok skončí), nic se samo nevyplení ani nezapálí. **Střechu zapálí Útok s Ctrl**
+(šípy nebo žebřík z lesa jako dnes; co je uvnitř, shoří, lidé vyjdou) nebo tlačítko Zapálit
+u kostela, který má hráč k dispozici. Svíčky a víno odveze Obchod skupiny (Odvoz); **NPC velitel**
+kostel po vyhraném nájezdu vybírá jako první a nepálí. Do cizího kostela k dispozici smějí
+Vejít ozbrojení lidé hráče.
+
 ## Scéna
 
 Model kostela se skládá z rozměrů (loď, apsidy nebo kněžiště, boční lodě a atrium baziliky,

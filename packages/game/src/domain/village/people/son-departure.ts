@@ -11,7 +11,7 @@ import {
 import { currentLord, isLineMan, wivesOf } from './dynasty';
 import { SON_NAME_MISSING } from './dynasty-names';
 import { villageHorses } from '../livestock/horses';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import { ageYears, onExpedition } from './people';
 import type { PlacementCheck } from '../placement/placement';
 import { relocatingHouseholds } from './relocation';
@@ -180,7 +180,7 @@ export function sonShare(
   const target = state.people.length / sharers;
   const family = sonFamily(state, son);
   const familyIds = new Set(family.map((p) => p.id));
-  const manorId = villageManorId(state);
+  const manorId = villageSeatId(state);
   const excluded = new Set<number>(relocatingHouseholds(state));
   if (manorId !== null) excluded.add(manorId);
   if (lord) excluded.add(lord.dwellingId);
@@ -257,7 +257,7 @@ export function sonDeparturePreview(
   const leavers = state.people.filter((p) => leaving.has(p.id));
   const cart = leavingCart(state, day)?.cart.kind ?? null;
   const food = leavingFood(state, leavers, day, cart);
-  const manorId = villageManorId(state);
+  const manorId = villageSeatId(state);
   const outline = new Set(share.dwellingIds);
   for (const p of leavers) if (p.dwellingId !== manorId) outline.add(p.dwellingId);
   return {

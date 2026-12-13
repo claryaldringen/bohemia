@@ -1,7 +1,9 @@
 import type { GridCell } from '../domain/village/people/world-grid';
 import { sameCell } from '../domain/village/people/world-grid';
 import { ageGroupOf } from '../domain/village/people/people';
-import type { HerdSpecies, QuarryKind } from '../domain/village/types';
+import type { CaptureRef, HerdSpecies, QuarryKind } from '../domain/village/types';
+import { homeVillageIds } from '../domain/war/journey-homes';
+import { buildingsAtHandOn } from './building-hand';
 import {
   battleForts,
   commandOf,
@@ -53,6 +55,7 @@ import {
   type JourneyReadDeps,
   type PatrolSpotView,
 } from './journey-view';
+import { partyTakeView, type PartyTakeView } from './building-take';
 import { partyTradeView, type PartyTradeView } from './group-trade';
 import type { JourneyCaravanRaid } from '../domain/war/journey-types';
 import { caravanRoster, fightRoster, raidRoster, type FightRoster } from './fight-roster';
@@ -120,6 +123,12 @@ export interface PartyView {
   trade?: PartyTradeView;
   /** Proč Obchod nejde, když skupina u vsi stojí (tooltip): rod vsi je ve válce. */
   tradeWhy?: 'at-war';
+  /**
+   * Vybavení budov vsi ve válce na mapě skupiny, které smí odvézt (plán Dobývání budov – Úloha 7;
+   * `takeSpot` – táž kontrola jako příkaz): co je k dispozici, co nese a kolik unese. Chybí – skupina
+   * nestojí, není u vsi ve válce, nebo pohled nedostal porty obchodu.
+   */
+  take?: PartyTakeView;
   groups: {
     id: number;
     cell: GridCell;
@@ -171,6 +180,12 @@ export interface PartyView {
      * nekreslí. Chybí – není v kostele.
      */
     church?: { villageId: string; churchId: number };
+    /**
+     * Hlouček je v obydlí (dům, dílna, dvorec – vlastní vsi i cizí k dispozici; `JourneyGroup.inside`,
+     * plán Dobývání budov – Úloha 4): ves a obydlí; ozbrojení uvnitř nikdo nevidí ani nenapadne,
+     * scéna je nekreslí. Chybí – není v obydlí.
+     */
+    house?: { villageId: string; dwellingId: number };
     /**
      * Kusy dobytka hloučku (`JourneyAnimal` – id a druh; plán 2026-12-08-captives-forest-herds,
      * Úloha 15): scéna je kreslí po kusech v šiku za hloučkem (`herdFormation`), klik vybere kus.
@@ -296,6 +311,12 @@ export interface ExpeditionView {
    * uvnitř. Chybí – nikdo v kostele není.
    */
   churches?: ChurchShelterView[];
+  /**
+   * Budovy cizích vsí ve válce, které má výprava k dispozici (plán Dobývání budov – Úloha 6;
+   * Rozhodnutí plánu 1) – podle vsí na mapách, kde stojí její hloučky: tlačítko Zapálit je zašedlé
+   * u budovy mimo ně. Chybí – žádná ves ve válce na mapě, nebo pohled bez portů `trade`.
+   */
+  atHand?: { villageId: string; buildings: CaptureRef[] }[];
 }
 
 /** Kostel s lidmi výpravy uvnitř (`ExpeditionView.churches`). */
@@ -474,6 +495,7 @@ export async function expeditionViewsFor(
         state.parties.map(async (party) => ({
           ...partyView(deps, state, party, spots),
           ...(deps.trade ? await partyTradeView(deps.trade, state, party.id) : {}),
+          ...(deps.trade ? await takeViewOf(deps, state, party.id) : {}),
         })),
       ),
       seen: await seenOnMaps(deps, state),
@@ -484,9 +506,50 @@ export async function expeditionViewsFor(
       ...herdView(state),
       ...forestViews(state),
       ...churchViews(state),
+      ...(await atHandViews(deps, state)),
     });
   }
   return views;
+}
+
+/** `PartyView.take` skupiny `partyId` (`partyTakeView`), nebo nic. */
+async function takeViewOf(
+  deps: JourneyReadDeps,
+  state: JourneyState,
+  partyId: number,
+): Promise<{ take?: PartyTakeView }> {
+  const take = await partyTakeView({ ...deps.trade!, journeys: deps.journeys }, state, partyId);
+  return take === undefined ? {} : { take };
+}
+
+/**
+ * Budovy cizích vsí ve válce k dispozici na mapách hloučků výpravy (`ExpeditionView.atHand`; jako
+ * Vejít a Zapálit – `buildingsAtHandOn`): vsi v pořadí hloučků a vsí map, bez vlastních vsí výpravy
+ * a bez vsí bez budov k dispozici. Bez portů `trade` nic.
+ */
+async function atHandViews(
+  deps: JourneyReadDeps,
+  state: JourneyState,
+): Promise<{ atHand?: { villageId: string; buildings: CaptureRef[] }[] }> {
+  if (!deps.trade || state.localGrid) return {};
+  const own = new Set(homeVillageIds(state));
+  const seen: GridCell[] = [];
+  const atHand: { villageId: string; buildings: CaptureRef[] }[] = [];
+  for (const g of state.groups) {
+    if (seen.some((c) => sameCell(c, g.cell))) continue;
+    seen.push(g.cell);
+    for (const villageId of (await deps.trade.cells.mapOf(g.cell)).villageIds) {
+      if (own.has(villageId) || atHand.some((a) => a.villageId === villageId)) continue;
+      const hand = await buildingsAtHandOn(
+        { ...deps.trade, journeys: deps.journeys },
+        state,
+        g.cell,
+        villageId,
+      );
+      if (hand.ok && hand.refs.length > 0) atHand.push({ villageId, buildings: hand.refs });
+    }
+  }
+  return atHand.length > 0 ? { atHand } : {};
 }
 
 /**
@@ -760,6 +823,9 @@ function partyView(
         ...(g.inside?.kind === 'forest' ? { forest: g.inside.forestId } : {}),
         ...(g.inside?.kind === 'church'
           ? { church: { villageId: g.inside.villageId, churchId: g.inside.churchId } }
+          : {}),
+        ...(g.inside?.kind === 'house'
+          ? { house: { villageId: g.inside.villageId, dwellingId: g.inside.dwellingId } }
           : {}),
         ...animalsView(state, g.id),
       };

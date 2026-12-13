@@ -101,6 +101,11 @@ export interface MasonrySite {
    * klenby (čd); jde před vším.
    */
   readonly prepManDays: number;
+  /**
+   * Nová střecha vyhořelého kamenného dvorce (manor.md – Druhy dvorce, Požár): zdi stojí, staví se
+   * jen krov a střecha. Chybí = stavba celého zdiva. Kostel má vlastní `ChurchSite.roofOnly`.
+   */
+  readonly roofOnly?: true;
 }
 
 /** Staveniště kostela (churches.md – Stavba; `Construction.church`): typ a rozměry navíc. */

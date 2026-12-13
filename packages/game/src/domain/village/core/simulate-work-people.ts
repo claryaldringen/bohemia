@@ -41,7 +41,12 @@ import {
   planTaskHauls,
 } from './simulate-hauls';
 import { boatHaulsOn } from '../crafts/boat-hauls';
-import { DayTask, occupiedDwellings, villageProductivity } from './simulate-plan';
+import {
+  DayTask,
+  occupiedDwellings,
+  repairedDwellings,
+  villageProductivity,
+} from './simulate-plan';
 import type {
   DayCartJobs,
   DayCartPlan,
@@ -90,7 +95,8 @@ export function dayCartPlan(ctx: WorkDay, tasks: DayTaskList, afield: boolean): 
 export function dayPeople(ctx: WorkDay): DayPeople {
   const { state, day, obstacles, coverage, landscape } = ctx;
   const households = occupiedDwellings(state);
-  const repairNeeds = households.map((d) => repairNeedPerDay(d, day));
+  const repaired = repairedDwellings(state);
+  const repairNeeds = repaired.map((d) => repairNeedPerDay(d, day));
   const repairNeed = repairNeeds.reduce((sum, n) => sum + n, 0);
   const productivity = villageProductivity(state, coverage);
   // řemeslník, který dnes nemá v dílně co dělat (plná zásoba, chybí vstup), pracuje se vsí
@@ -153,6 +159,7 @@ export function dayPeople(ctx: WorkDay): DayPeople {
   );
   return {
     households,
+    repaired,
     repairNeeds,
     repairNeed,
     productivity,

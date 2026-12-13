@@ -7,7 +7,7 @@ import {
   villageHasPlague,
 } from '../village/disasters/plague-carriers';
 import type { NewVillageEvent } from '../village/core/inbox';
-import type { HerdSpecies, VillageState } from '../village/types';
+import type { CaptureRef, HerdSpecies, VillageState } from '../village/types';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import {
   cellKey,
@@ -46,8 +46,10 @@ import {
   joinCarts,
   journeyCarts,
 } from './journey-carts';
+import { addFetch, fetchTick } from './journey-fetch';
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep, npcSuccession } from './journey-npc';
+import { npcPlunderStep, stopPlundering } from './journey-npc-plunder';
 import { journeyTidings, tidingsHome } from './journey-tidings';
 import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, keepHerd, lootHome } from './journey-raid';
@@ -62,6 +64,7 @@ import {
   herdParty,
 } from './journey-animals';
 import { claimStandingCarts, loadStep, loadingAtDoor } from './journey-cart-stand';
+import { forgetTaken } from './building-access';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
@@ -385,6 +388,11 @@ function journeyTick(
       if (intent.byPlayer === s.playerId) addMessenger(s, command);
       continue;
     }
+    // výprava pro věci z vlastní vsi – jen od pošty vsi pod jménem hráče výpravy (Úloha 8)
+    if (command.kind === 'fetch') {
+      if (intent.byPlayer === s.playerId) addFetch(s, command, out);
+      continue;
+    }
     // svolaní muži – jen ze svolání pod jménem hráče výpravy, z webu takový příkaz nejde (Úloha B8)
     if (command.kind === 'muster') {
       if (intent.byPlayer === s.playerId) musterParty(s, command, out);
@@ -403,8 +411,13 @@ function journeyTick(
     // hořící střecha kostela – jen z doručení záměru útočníka pod jménem hráče výpravy (plán
     // 2026-12-10-church-attack, Úloha 7)
     if (command.kind === 'smoke-out') {
-      if (intent.byPlayer === s.playerId)
-        smokeOut(s, command.villageId, command.churchId, ctx, out);
+      if (intent.byPlayer === s.playerId) {
+        const building: CaptureRef =
+          'churchId' in command
+            ? { kind: 'church', churchId: command.churchId }
+            : { kind: 'dwelling', dwellingId: command.dwellingId };
+        smokeOut(s, command.villageId, building, ctx, out);
+      }
       continue;
     }
     // nárok cizího člověka na stádo bez pasáka – jen z doručení pod jménem hráče výpravy (Úloha 14)
@@ -420,7 +433,11 @@ function journeyTick(
     }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)
     const commands = intent.byPlayer === s.playerId ? npcCommands(s, command) : [command];
-    for (const c of commands) applyCommand(s, c, ctx, out, intent.byPlayer);
+    for (const c of commands) {
+      // Jdi a Stráž NPC skupině po nájezdu ukončí odvoz (Úloha 9)
+      if (c.kind === 'order' || c.kind === 'patrol') stopPlundering(s, c.people);
+      applyCommand(s, c, ctx, out, intent.byPlayer);
+    }
     if (command.kind === 'army-losses') losses = true;
   }
   // ztráty skupiny v boji s vojskem či jinou výpravou (Úloha 12, groups Úloha A2): hloučky bez
@@ -467,12 +484,16 @@ function journeyTick(
   }
   // NPC velitelé mimo nájezd – obrat domů (Úloha B7)
   npcStep(s, ctx.world);
+  // NPC velitel po vyhraném nájezdu bere budovy vsi a odváží (Úloha 9 plánu Dobývání budov)
+  npcPlunderStep(s, tick, ctx, out);
   huntStep(s, tick, ctx, out);
   // útoky a boje skupin (plán 2026-12-06-groups – Úloha A1): ztráty jako u lovu
   if (!journeyFinished(s) && fightTick(s, tick, ctx, out)) afterLosses(s, out);
   const atHome = s.groups.filter((g) => groupAtHome(s, g)).map((g) => g.id);
   // posel nasedne, napadený zprávu ztratí; po pohybu ten, kdo došel, zprávu doručí (Úloha B15)
   messengerTick(s, out);
+  // výprava pro věci došlá k cíli naloží a jde domů, napadená jde po boji domů (Úloha 8)
+  fetchTick(s, ctx, out);
   // hlouček v budově, který dostal cíl (návrat, dezerce), napřed vyjde (Úloha 10)
   leaveWhenSent(s, ctx, out);
   // lidé po výstupu z lesa nosí náklad nad nosnost zpět na vůz (groups.md, doplnění 10. 12. 2026)
@@ -588,6 +609,8 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
     if (m.status !== 'active' || village === undefined || isCaptive(m)) continue;
     if (!village.people.some((p) => p.id === m.ref.personId)) m.status = 'fallen';
   }
+  // vzaté vybavení budov, které ves už zapsala nebo má zapsat dnes, výprava dál nepočítá
+  forgetTaken(s);
   roadFoodDay(s, villages, ctx.world, out);
   // zajatci v domě rok ode dne zajetí se smíří (groups.md, řádek 41 – Úloha 8)
   reconcileHouseCaptives(s, ctx, out);

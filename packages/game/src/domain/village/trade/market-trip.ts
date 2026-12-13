@@ -185,9 +185,9 @@ function positiveGoods(goods: TradeGoods): TradeGoods {
  * (`shipment.ts`): na každý započatý náklad čtyřkoláku `CARTS.tradeCrew` lidí, na vozy výpravy
  * nezáleží.
  */
-function legCrew(goods: TradeGoods, carts: readonly CartKind[]): number {
-  let kg = 0;
-  let logs = 0;
+function legCrew(goods: TradeGoods, carts: readonly CartKind[], extra: RawLoad = {}): number {
+  let kg = extra.kg ?? 0;
+  let logs = extra.logs ?? 0;
   let stone = 0;
   let heads = 0;
   let horses = 0;
@@ -216,22 +216,32 @@ function legCrew(goods: TradeGoods, carts: readonly CartKind[]): number {
   return carts.length * CARTS.tradeCrew + porters + logCarriers + stoneCrew + drovers;
 }
 
+/** Suroviny dílen na jedné cestě navíc ke zboží: kg (hlína, ruda, houba, hroty) a klády (ks). */
+export interface RawLoad {
+  kg?: number;
+  logs?: number;
+}
+
 /**
  * Jedna jízda (Rozhodnutí 2): vozy z `carts` (v pořadí tradeCarts) vezou kg zboží a klády,
  * CARTS.tradeCrew lidí s každým vozem; zbytek nosiči TRADE.porterKg, klády bez vozu
  * TRADE.logCarriers, honáci TRADE.headsPerDrover / horsesPerDrover, kámen po nákladech čtyřkoláku
  * jako u zásilky vazala; porters = max(cesta tam s give, zpět s wants), aspoň 1; zvolí počet vozů
- * s nejméně lidmi, při shodě méně vozů.
+ * s nejméně lidmi, při shodě méně vozů. `wantsRaw` – suroviny dílen v nákladu zpět (výprava pro věci).
  */
 export function marketCrew(
   give: TradeGoods,
   wants: TradeGoods,
   carts: readonly CartKind[],
+  wantsRaw: RawLoad = {},
 ): { porters: number; carts: number } {
-  let best = { porters: Math.max(1, legCrew(give, []), legCrew(wants, [])), carts: 0 };
+  let best = {
+    porters: Math.max(1, legCrew(give, []), legCrew(wants, [], wantsRaw)),
+    carts: 0,
+  };
   for (let n = 1; n <= carts.length; n++) {
     const used = carts.slice(0, n);
-    const porters = Math.max(1, legCrew(give, used), legCrew(wants, used));
+    const porters = Math.max(1, legCrew(give, used), legCrew(wants, used, wantsRaw));
     if (porters < best.porters) best = { porters, carts: n };
   }
   return best;

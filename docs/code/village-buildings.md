@@ -13,7 +13,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (jen < 1) a `SceneVillage.ruins` (`overgrowth` 0–1 – `ruinOvergrowth`). Scéna:
   `dwelling-decay.ts` (čisté funkce, testy) – stupeň podle stavu `decayStage` (≥ 70 % celý, ≥ 45
   sešlý, ≥ 20 propadá se, pod 20 zřícený); rozpadá se jen prázdné obydlí (`dwellingDecayStage` –
-  obydlené je vždy celé, i znovu osídlený zchátralý dům), `DECAY_LOOKS` (kryt jámy střechou, hlína
+  obydlené je vždy celé, i znovu osídlený zchátralý dům); **prázdný dvorec se nerozpadá** (`repairedDwellings` – opravují ho muži vsi, `decayEmptyDwellings` ho vynechá), `DECAY_LOOKS` (kryt jámy střechou, hlína
   u vchodu, plot a záhony pozemku, kopřivy),
   `ruinLook` (hloubka prohlubně, trámy `ruin` / `ruin-late`, kopřivy – po krocích 5 %),
   `ruinHollowData` / `ruinHollowY` (zarostlá prohlubeň – síť přes obdélník jámy s úzkým lemem za
@@ -433,6 +433,13 @@ jen u `DISMANTLED` (obydlí i dílna, ohrada, modla, svatyně); ostatní `demoli
   ostatní `laborShare` × cena; klády 0. `finishDemolition`: most `gone: 'cut'`, modla a svatyně
   `fallSacred` (zbytek), ostatní jako bourání; kronika `structure-demolished` s `how: 'destroyed'`.
 
+## Kamenný dvorec nechátrá
+
+`Dwelling.stone` (typ `dvorec-srub`, [manor.md](../design/manor.md) – Druhy dvorce): `wantsRebuild`
+false, `repairNeedPerDay` 0 a `decayEmptyDwelling` nic (`buildings/dwellings.ts`) – ani prázdný
+nechátrá, shořelá střecha čeká na novou (`roofBurnedDay`). Postup stavby, požár a nová střecha:
+[village-masonry.md](village-masonry.md) – Kamenný dvorec.
+
 ## Humno, obilná jáma a sad – opuštění, bourání a chátrání
 
 [demolition.md](../design/demolition.md) – Rozhodnutí (Martin 8. 11. 2026). `ThreshingFloor`,
@@ -604,3 +611,34 @@ hřbitůvku nějakého kostela (i staveniště, `churchyardWorld`) blíž než j
 Platí pro nový hřbitov i rozšíření, tedy pro hráče i správce (`cemeteryStep` bez dostavěného kostela
 po křtu rovnou končí). Nabídka staveb: `buildOptions` dá po křtu hřbitovu `look` s ikonou
 `hrbitov-kriz` a bez kostela i bez staveniště `blocked`.
+
+## Vybavení budovy
+
+Dobývání budov ([building-capture.md](../design/building-capture.md) – Vybavení budovy). Budova
+nemá žádný stav „obsazená“ – výprava z ní zásoby odveze nebo je sní a ves se o tom dozví schránkou.
+
+- **Typy** (`village/types/types-capture.ts`): `CaptureRef` (budova, do které se dá vejít – obydlí
+  nebo kostel), `BuildingGoods` (`goods` – zboží trhu, `raw` – `CraftRaw`: hlína, ruda, houba,
+  hroty, klády). Žádné nové pole `Dwelling` ani `Church`.
+- **Tabulky** `CAPTURE` (`rules/rules-capture.ts`, jen přiřazení, žádné nové číslo): `craftGoods`
+  (zboží dílny podle řemesla), `craftRaw` (suroviny dílny, které nejsou zboží – odvážejí se obchodem,
+  Martin 13. 12. 2026), `manorGoods` (mince, meče, košile, přilby) a `npcOrder` (kostel, dvorec,
+  dílny, obydlí – pro NPC velitele a pořadí `enterableBuildings`).
+- **`buildingStock(state, day, ref, { keptGrainKg?, withoutSeed? })`** (`core/building-stores.ts`):
+  obydlí jídlo domu (`houseStock`; `withoutSeed` bez osiva jako plenění), dílna navíc výrobky
+  řemesla – sdílená zásoba vsi (hrnce, hřivny, uhlí kováře, nástroje, zlato, luky a šípy) stejným
+  dílem mezi stojící dílny, které s ní zacházejí a nejsou opuštěné (`isDisused`; zlato dělí
+  rýžovník, šperkař a mincíř dohromady), uhlíř uhlí svých milířů, vlastní suroviny dílny (ruda,
+  hlína, klády) celé, houbu a hroty vsi dílem; dvorec jídlo, mince, zbroj a zboží řemesel, jejichž
+  stojící dílnu ves nemá. Kostel `churchStock`; budova, která nestojí, nic. `keptGrainKg` (zrno
+  odnesené při útěku, `JourneyState.keptGrain`) se odečte z obilí obydlí.
+- **`buildingKind`, `enterableBuildings`** (`core/building-stores.ts`): druh budovy (`church`,
+  `manor`, `workshop`, `dwelling`) a stojící budovy, do kterých se dá vejít (kostel jen se střechou),
+  v pořadí `CAPTURE.npcOrder`, v každém druhu podle id.
+- **Suroviny** (`crafts/craft-raw.ts`): `takeCraftRaw` ubere hlínu, rudu a klády z dílny budovy
+  a houbu a hroty ze zásob řemesel; `addCraftRaw` je přičte doma (houba a hroty do `crafts`, ostatní
+  do první stojící dílny řemesla podle id). Ves bez dílny toho řemesla je uloží do
+  `VillageState.rawStore` (návrh Clauda – ztrátu bez důvodu nenabízet) a nově postavená dílna si je
+  vezme (`claimStoredRaw` v `simulate-build.ts`).
+- **`isDisused`** (`buildings/disused.ts`) je jediné měřítko nepoužívané budovy (stav „obsazená“
+  neexistuje).

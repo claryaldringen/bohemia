@@ -9,6 +9,7 @@ import type {
 } from './types-chronicle';
 import type { Boat, BoatDemandState, Pier } from './types-boats';
 import type { Bridge } from './types-bridges';
+import type { CraftRaw } from './types-capture';
 import type { Discovery } from '../../world/rules-discoveries';
 import type { Tiding, TidingFact } from '../../world/tidings';
 import type { StewardState } from './types-steward';
@@ -607,6 +608,12 @@ export interface VillageState {
   /** Zásoby výrobků řemeslníků (crafts.md) – u vsí uložených před řemesly chybí (= 0). */
   crafts?: CraftStocks;
   /**
+   * Suroviny dílny odvezené domů (hlína, ruda, klády), když ves dílnu toho řemesla nemá (plán
+   * Dobývání budov – Předletové rozhodnutí F1; návrh Clauda – ztrátu bez důvodu nenabízet): počkají
+   * na dílnu, nově postavená dílna řemesla si je vezme. Chybí = nic.
+   */
+  rawStore?: Partial<CraftRaw>;
+  /**
    * Nástroje ve vybavení domácností (kg – production-chains.md, Nástroje jako vybavení
    * domácností): nejsou zásoba vsi, opotřebují se v užívání a kovář je doplňuje z hřiven; nákup
    * u sousedů uložený na cestě je s návratem přidá sem. Pokrytí potřeby nástroji = vybavení ÷ potřeba (`craftCoverage`). Ves
@@ -732,9 +739,10 @@ export interface VillageState {
   /**
    * Dvorec vojvody (trade.md – Dvorec vojvody): id obydlí (= domácnosti), které je dvorcem vsi –
    * v nové vsi první zemnice zakladatelů, ve starší vsi nejstarší obydlí (`withManor`). Odtud jdou
-   * vylepšení vsi. Chybí u vsí uložených dřív – doplní ho `withManor` nebo první dopočítaný den.
+   * vylepšení vsi. `null` = ves bez dvorce (dvorec zanikl, role nepřeskakuje – manor.md – Jeden dvorec,
+   * pevná budova). Chybí u vsí uložených dřív – doplní ho `withManor` nebo první dopočítaný den.
    */
-  manorId?: number;
+  manorId?: number | null;
   /**
    * Dočasně ubytované domácnosti (demolition.md – Obydlí s obyvateli): obyvatelé opuštěného nebo
    * zbouraného obydlí bydlí v cizích obydlích (`Person.dwellingId` = hostitel). Záznam drží, kdo

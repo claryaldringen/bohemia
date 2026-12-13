@@ -3,7 +3,9 @@ import type { NewVillageEvent } from '../village/core/inbox';
 import type { GridCell } from '../village/people/world-grid';
 import type {
   AttackedStructureRef,
+  CaptureRef,
   CartKind,
+  CraftRaw,
   HerdSpecies,
   Person,
   PersonRef,
@@ -409,10 +411,23 @@ export interface JourneyParty {
    */
   npcLeaderless?: true;
   /**
+   * NPC velitel vyhrál nájezd na ves `villageId` a bere její budovy (plán Dobývání budov – Úloha 9;
+   * `journey-npc-plunder.ts`): `done` jsou budovy, které už prošel (naložil, nebo se k nim nedostal),
+   * `at` ta, ke které teď míří (Útok `enter`). Pořadí `CAPTURE.npcOrder`; plno nebo nic dalšího –
+   * skupina jde domů a pole zmizí. Chybí – skupina po nájezdu jen stojí.
+   */
+  npcRaided?: { villageId: string; done: CaptureRef[]; at?: CaptureRef };
+  /**
    * Skupina je posel (groups.md, bod 27; plán 2026-12-06-groups – Úloha B15; `journey-messenger.ts`):
    * jeden člověk vsi běží k cílové vsi a nese zprávu – hráč ji neřídí. Chybí – není posel.
    */
   messenger?: JourneyMessenger;
+  /**
+   * Skupina je výprava pro věci z vlastní vsi (plán Dobývání budov – Úloha 8; `journey-fetch.ts`):
+   * lidé a vozy dojdou k dvorci cílové vsi ve válce, naloží vybrané vybavení budov a jdou domů – hráč ji
+   * neřídí (jako posla), jde ji napadnout. Chybí – není výprava pro věci.
+   */
+  fetch?: JourneyFetch;
   /**
    * Obránci mostu, které poslal správce (plán 2026-12-10-bridge-defence – Úloha 4; groups.md, řádky
    * 38 a 53; `journey-defence.ts`): brání most `bridgeId` vsi `villageId` před rodem `threat`;
@@ -437,6 +452,18 @@ export interface JourneyMessenger {
    */
   tidings?: TidingFact[];
   caught?: true;
+}
+
+/**
+ * Výprava pro věci: cílová ves `to` (dvorec na její mapě), co chce (`wants` – zboží z `TRADE_GOODS`,
+ * `raw` – suroviny dílen) a `loaded` – hotovo (naložila, nebo nic nenaložila a jde domů, nebo ji
+ * napadli).
+ */
+export interface JourneyFetch {
+  to: CampaignVillage;
+  wants: TradeGoods;
+  raw?: CraftRaw;
+  loaded?: true;
 }
 
 /** Zpráva, kterou nese posel – událost do schránky vsi `villageId` (den = den doručení). */
@@ -556,6 +583,12 @@ export interface BuildingTarget {
    * (`approachBuilding` → `approachVillage`).
    */
   raided?: true;
+  /**
+   * Co Útok dělá (plán 2026-12-13-building-capture – Úloha 3; building-capture.md – Útok = probít se
+   * dovnitř): `enter` – dojít ke dveřím, v budově s lidmi se probít, nic nenaložit ani nezapálit;
+   * `burn` (Ctrl) – zapálit bez plenění. Chybí – starší bod: vyplení a zapálí jako dřív.
+   */
+  mode?: 'enter' | 'burn';
 }
 
 /**
@@ -597,6 +630,12 @@ export interface JourneyBurn {
    * starší bod.
    */
   at?: { cell: GridCell; house: Pos; door?: Pos };
+  /**
+   * Skupiny jiných výprav, které byly v obydlí v taktu zapálení Útokem s Ctrl (fakta mapy) – útok
+   * jde po zapálení za první z nich, která vyšla (`afterFire`; plán Dobývání budov – Úloha 5). Chybí
+   * – nikdo nebyl uvnitř.
+   */
+  defenders?: PartyTarget[];
 }
 
 /**
@@ -663,6 +702,17 @@ export interface ChurchTarget {
    * dveře a kořist, `roof` – rovnou zapálit. Prázdný kostel vždy napřed vyplení (Rozhodnutí plánu 7).
    */
   way: 'door' | 'roof';
+  /**
+   * Zapálit tlačítkem (plán Dobývání budov – Úloha 6): střechu zapálí muž u dveří, bez šípů a žebříku
+   * (`mode: 'burn'`, `way: 'roof'`). Chybí – Útok s Ctrl šípy či žebříkem.
+   */
+  hand?: true;
+  /**
+   * Co Útok dělá (plán 2026-12-13-building-capture – Úloha 3): `enter` – dojít ke dveřím, lidi
+   * uvnitř porazit u dveří, nic neodnést ani nezapálit; `burn` (Ctrl) – zapálit bez plenění.
+   * Chybí – starší bod podle `way`.
+   */
+  mode?: 'enter' | 'burn';
   /** Jméno vsi – kronika nájezdu na ves kostela (`villageTargetOf`). */
   name?: string;
   /** Nájezd na ves kostela skupina vyhrála – kostel se plení a zapaluje (jako u domu). */
@@ -717,15 +767,14 @@ export interface JourneyChurch {
 }
 
 /**
- * Boj u vyražených dveří kostela `churchId` vsi `villageId` (`JourneyFight.door`; plán
- * 2026-12-10-church-attack – Rozhodnutí plánu 6, Úloha 9 – `church-door-fight.ts`): `at` – dveře
- * (`ChurchTarget.pos`), u nich bojuje jen pár mužů, ostatní čekají ve frontě (`Fighter.waiting`).
+ * Boj u dveří kostela `churchId` (po vyražení; `JourneyFight.door`; plán 2026-12-10-church-attack –
+ * Rozhodnutí plánu 6, Úloha 9 – `church-door-fight.ts`) nebo obydlí `dwellingId` (dům, dílna, dvorec –
+ * bez vyrážení; plán Dobývání budov – Úloha 5) vsi `villageId`: `at` – dveře, u nich bojuje jen pár
+ * mužů, ostatní čekají ve frontě (`Fighter.waiting`).
  */
-export interface DoorSeat {
-  villageId: string;
-  churchId: number;
-  at: Pos;
-}
+export type DoorSeat =
+  | { villageId: string; churchId: number; at: Pos }
+  | { villageId: string; dwellingId: number; at: Pos };
 
 /**
  * Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), karavana kupců (Úloha B14), nebo dřevěný
@@ -834,8 +883,37 @@ export interface JourneyHerd {
    * v `campaign-return` (`RaidLoot.goods`). Chybí – žádné.
    */
   goods?: TradeGoods;
+  /**
+   * Suroviny dílen odvezené z cizích budov (plán Dobývání budov – Úloha 2; Rozhodnutí plánu 5): váží
+   * v nosnosti, jdou za hloučkem a domů v `campaign-return` (`RaidLoot.raw`). Chybí – žádné.
+   */
+  raw?: CraftRaw;
   people?: Person[];
   prisoners?: Prisoner[];
+}
+
+/**
+ * Co výprava vzala z budov vsi `villageId` a ves o tom ještě neví (plán Dobývání budov – Úloha 2;
+ * Rozhodnutí plánu 2): `day` – den, na který jde `building-taken` do schránky vsi (den výpravy + 1).
+ * Dokud ves ten den nezapsala (`VillageState.lastDay` < `day`), výprava vzaté odečítá od vybavení
+ * (`stockAtHand`); `forgetTaken` zapomene zápisy starší než den výpravy.
+ */
+export interface JourneyTaken {
+  villageId: string;
+  day: number;
+  goods: TradeGoods;
+  raw?: CraftRaw;
+}
+
+/**
+ * Poražení u dveří obydlí `dwellingId` vsi `villageId` (jako `JourneyChurch.beaten` u kostela):
+ * skupiny jiných výprav, nad kterými výprava vyhrála boj u dveří – budovu neblokují (plán Dobývání
+ * budov – Úloha 2, Rozhodnutí plánu 1).
+ */
+export interface JourneyDoor {
+  villageId: string;
+  dwellingId: number;
+  beaten: PartyTarget[];
 }
 
 /**
@@ -869,6 +947,12 @@ export interface PartyPresence {
    * dveřích kostela. Chybí – skupina venku.
    */
   church?: { villageId: string; churchId: number };
+  /**
+   * Hloučky skupiny v obydlí `dwellingId` vsi `villageId` (plán Dobývání budov – Úloha 2): fakta
+   * jen pro dobývání budovy (`houseGroupsIn`, `buildingsAtHand`) – nikdo jiný je nevidí ani nenapadne
+   * (`outsidePresences`). Chybí – skupina venku nebo v kostele.
+   */
+  house?: { villageId: string; dwellingId: number };
   /**
    * Dvorec domovské vsi výpravy (`villageId`) – kam jde domů ten, koho z této skupiny zajmou, až půjde
    * sám (Úloha 4 plánu 2026-12-08-captives-forest-herds). Chybí (fakta bez něj) – vzdaní se
@@ -1176,6 +1260,10 @@ export interface JourneyState {
   felled?: JourneyFelled[];
   /** Vypleněné a zapálené kostely (`journey-church.ts`; groups.md – 55–56). Chybí – žádný. */
   churches?: JourneyChurch[];
+  /** Vzaté vybavení budov, které ves ještě nezapsala (`forgetTaken`; Úloha 2). Chybí – nic. */
+  taken?: JourneyTaken[];
+  /** Poražení u dveří obydlí (Úloha 2). Chybí – žádní. */
+  doors?: JourneyDoor[];
   /**
    * Zrno, které lidé vsi odnesli při útěku do lesa či do nedobytého útočiště (kg podle vsi) – konec
    * vyhraného nájezdu `plunder` (`keptGrainKg`; plán 2026-12-09-house-plunder – Rozhodnutí plánu 4):
@@ -1462,6 +1550,20 @@ export type JourneyCommand =
        */
       serviceDays?: number;
     }
+  /**
+   * Výprava pro věci z vlastní vsi – nová skupina lidí z vlastní vsi s vozy (Úloha 8 plánu Dobývání
+   * budov; `addFetch`): jde k dvorci cílové vsi `to` pro `wants` a `raw`.
+   */
+  | {
+      kind: 'fetch';
+      recruits: JourneyRecruit[];
+      carts: JourneyCartLoad[];
+      to: CampaignVillage;
+      wants: TradeGoods;
+      raw?: CraftRaw;
+      /** Ves lidí, je-li jiná než `home` výpravy (Úloha B9). */
+      home?: CampaignVillage;
+    }
   /** Posel ze vsi se zprávou – nová skupina o jednom člověku (Úloha B15; `addMessenger`). */
   | {
       kind: 'messenger';
@@ -1512,11 +1614,31 @@ export type JourneyCommand =
     }
   | { kind: 'exit'; people?: number[]; captives?: PersonRef[] }
   /**
-   * Střecha kostela `churchId` vsi `villageId` hoří (plán 2026-12-10-church-attack – Rozhodnutí plánu
-   * 8, Úloha 7): všechny hloučky výpravy v něm vyjdou dveřmi (`smokeOut`). Zapíše ho jen doručení
-   * záměru útočníka (`deliverFightOutbox`) pod jménem hráče výpravy, z webu nejde.
+   * Střecha kostela `churchId`, nebo obydlí `dwellingId` vsi `villageId` hoří (plán
+   * 2026-12-10-church-attack – Rozhodnutí plánu 8, Úloha 7; plán Dobývání budov – Úloha 4): všechny
+   * hloučky výpravy v něm vyjdou dveřmi (`smokeOut`). Zapíše ho jen doručení záměru útočníka
+   * (`deliverFightOutbox`) pod jménem hráče výpravy, z webu nejde.
    */
   | { kind: 'smoke-out'; villageId: string; churchId: number }
+  | { kind: 'smoke-out'; villageId: string; dwellingId: number }
+  /**
+   * Zapálit tlačítkem (plán Dobývání budov – Úloha 6; building-capture.md – Zapálit): nejbližší
+   * schopný muž výpravy na mapě vsi `villageId` (`torchBearer`) dojde k budově `building` k dispozici
+   * a v taktu příchodu ji zapálí (`setFire`); nikdo schopný – nic. Bez výběru lidí.
+   */
+  | { kind: 'set-fire'; villageId: string; building: CaptureRef }
+  /**
+   * Odvoz skupinou (plán Dobývání budov – Úloha 7; building-capture.md – Vybavení budovy, Odvézt):
+   * stojící hlouček na mapě vsi `villageId` ve válce si naloží nejvýš `wants` (zboží) a `raw`
+   * (suroviny dílen) z budov k dispozici – bez placení (`takeAtVillage`).
+   */
+  | {
+      kind: 'take-goods';
+      people?: number[];
+      villageId: string;
+      wants: TradeGoods;
+      raw?: CraftRaw;
+    }
   /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */
   | AdoptBody
   /**

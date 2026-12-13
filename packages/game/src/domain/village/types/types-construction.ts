@@ -22,6 +22,11 @@ export type ConstructionKind =
    * bez polohy – práce a dřevo vyhrazené při založení (`Construction.manorFence`).
    */
   | 'manor-fence'
+  /**
+   * Přestavba dvorce na kámen (manor.md – Druhy dvorce): `dwellingId` je dvorec, staveniště huti
+   * v `Construction.stoneManor`.
+   */
+  | 'stone-manor'
   | 'field'
   | 'cemetery'
   | 'orchard'
@@ -295,6 +300,8 @@ export interface Construction {
    * `bridge` druhu `stone`.
    */
   stoneBridge?: MasonrySite;
+  /** Staveniště huti kamenného dvorce (manor.md – Druhy dvorce); jen u stavby `stone-manor`. */
+  stoneManor?: MasonrySite;
 }
 /**
  * Oprava stavby (abandonment.md – Oprava): druh a id stavby (modla a svatyně – id stavby,

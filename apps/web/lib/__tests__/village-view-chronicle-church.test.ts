@@ -63,3 +63,17 @@ describe('kronika – útok na kostel', () => {
     );
   });
 });
+
+describe('kronika – kamenný dvorec (manor.md – Druhy dvorce)', () => {
+  it('přestavba na kámen a nová střecha shořelého dvorce', () => {
+    const done: ChronicleEvent = {
+      day: 90,
+      kind: 'construction-finished',
+      constructionKind: 'stone-manor',
+      dwellingId: 5,
+      fieldId: null,
+    };
+    expect(chronicleText(done, 'Ves')).toBe('Dvorec je kamenný.');
+    expect(chronicleText({ ...done, churchRoof: true }, 'Ves')).toBe('Dvorec má novou střechu.');
+  });
+});

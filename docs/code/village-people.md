@@ -108,7 +108,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   - **Testy:** `people/__tests__/log-house-settle.test.ts` (i vcelku = po kouscích, vypletený dům
     a stěhování do lepšího).
 
-- **Vojvodova rodina** ([lord.md](../design/lord.md)): `lord.ts` – `lordFamily` (ves bez rodu:
+- **Vojvodova rodina** ([lord.md](../design/lord.md)): `lord.ts` – `lordFamily` (dvorec = sídlo vsi, `villageSeatId`: ves bez dvorce – `manorId: null` – ji drží od domu vojvody, bez vojvody nikdo; ves bez rodu:
   vojvoda = `householdHead` dvorce, jen muž – dvorec vdovy vojvodu nemá; `trainees` potomci po
   meči od 7 let, `household` ženy rodiny, `others` zbytek – zeť pracuje se vsí; ves s rodem viz
   Rod vojvody – Výcvik), `trainingHours` (vojvoda
@@ -221,7 +221,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     `dynastyDay` po `populationDay` = `ensureMainWives` + `succeedLord`. Zemřel-li vojvoda,
     `successorOf`: nejstarší syn s `mainWifeSon` (i chlapec, i po smrti matky) → nejstarší syn →
     nejstarší vnuk po meči (otec i z `ancestors`) → nejstarší muž rodu; bez náhody. Stěhování do
-    dvorce (`moveSuccessor`): nezletilý (do 16 let) s matkou, je-li svobodná a bydlí s ním, a jejími
+    dvorce (`moveLordIntoManor`): nezletilý (do 16 let) s matkou, je-li svobodná a bydlí s ním, a jejími
     dětmi do 16 let; dospělý s hlavní manželkou, jejími svobodnými dětmi a svými dětmi bez matky
     v domě, vedlejší manželky z jeho domu se svobodnými dětmi jen, vejdou-li se (od nižšího id).
     `lords` – `toDay` starému, nový záznam, kronika `lord`; bez muže rodu `lordId = null`.

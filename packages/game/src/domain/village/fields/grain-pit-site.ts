@@ -10,7 +10,7 @@ import {
 import { workshopKilns } from '../crafts/charcoal';
 import { GRAIN_PITS, MILIR, WAGON_ROAD } from '../rules';
 import { FLOOD } from '../rules/rules-disasters';
-import { villageManor } from '../people/manor';
+import { villageSeat } from '../people/seat';
 import { obstacleChangesAt, obstacleStatus } from '../core/obstacles';
 import {
   editedHeight,
@@ -77,7 +77,7 @@ const FLAT = { offsetM: 12, perRow: 5 } as const;
 export function grainPitCenter(state: VillageState): { x: number; z: number } {
   const floor = builtThreshingFloors(state)[0] ?? villageThreshingFloors(state)[0];
   if (floor) return { x: floor.position.x, z: floor.position.z };
-  const manor = villageManor(state) ?? state.dwellings[0];
+  const manor = villageSeat(state) ?? state.dwellings[0];
   if (manor) return { x: manor.position.x, z: manor.position.z };
   const site = state.constructions.find((c) => c.position !== null);
   return site?.position ? { x: site.position.x, z: site.position.z } : { x: 0, z: 0 };

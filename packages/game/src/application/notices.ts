@@ -262,6 +262,8 @@ export function noticeNeedsAction(kind: PlayerNoticeKind): boolean {
     case 'passage-answered':
     case 'group-traded':
     case 'group-trade-refused':
+    case 'group-took':
+    case 'group-take-refused':
     case 'christianity-known':
     case 'village-surrendered':
       return false;
@@ -323,6 +325,8 @@ const ALL_NOTICE_KINDS: Readonly<Record<PlayerNoticeKind, true>> = {
   'party-attacked': true,
   'group-traded': true,
   'group-trade-refused': true,
+  'group-took': true,
+  'group-take-refused': true,
 };
 
 /** Druhy upozornění k reakci – filtr stránky záložky Upozornění (`NoticeRepository.page`). */

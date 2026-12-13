@@ -4,7 +4,7 @@ import { commandOf } from './journey-upgrade';
 import { messengerTidings } from './journey-messenger';
 
 /**
- * Záměry posla (`messenger` – `sendMessenger`) a svolaných mužů (`muster` – `musterMen`), na které
+ * Záměry posla (`messenger` – `sendMessenger`), svolaných mužů (`muster` – `musterMen`) a výpravy pro věci (`fetch` – `sendFetchParty`), na které
  * skončená výprava `s` už nedojde (návrh Clauda): ves lidi poslala pryč s výpravou, ale výprava
  * skončila v taktu `tick` dřív, než se záměr provedl. Lidé záměru se vrátí domů hned – jejich vsi
  * dostanou `away-ends` s `personIds` na den po konci (jako `everyoneHome`) – a zprávu posla donese
@@ -32,7 +32,8 @@ export function strandedIntents(
       (out.adoptions ??= []).push({ ...again, body: command });
       continue;
     }
-    if (command.kind !== 'messenger' && command.kind !== 'muster') continue;
+    if (command.kind !== 'messenger' && command.kind !== 'muster' && command.kind !== 'fetch')
+      continue;
     const recruits = command.kind === 'messenger' ? [command.recruit] : command.recruits;
     const byVillage = new Map<string, number[]>();
     for (const r of recruits) {
@@ -55,6 +56,10 @@ export function strandedIntents(
           refId: s.id,
           untilDay: day,
           personIds,
+          // vozy výpravy pro věci se vrátí s lidmi (Úloha 8)
+          ...(command.kind === 'fetch' && command.carts.length > 0
+            ? { cartIds: command.carts.map((c) => c.cartId) }
+            : {}),
           ...(Object.keys(quivers).length > 0 ? { quivers } : {}),
         },
       });

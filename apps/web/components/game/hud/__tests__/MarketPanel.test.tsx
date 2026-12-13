@@ -2,7 +2,14 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { dayIndexOf, type MarketOrder, type MarketVillage, type TradePeople } from '@bohemia/game';
+import {
+  dayIndexOf,
+  type CraftRaw,
+  type TradeGoods,
+  type MarketOrder,
+  type MarketVillage,
+  type TradePeople,
+} from '@bohemia/game';
 import type { ArmsOrderGood, VillageManor } from '@/lib/manor-view';
 import type { VillageRightsView } from '@/lib/village-view-types';
 import { MarketPanel } from '../MarketPanel';
@@ -55,6 +62,7 @@ interface MountProps {
   onOrderArms?: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   onOfferSlaves?: (count: number) => Promise<string | null>;
   rights?: VillageRightsView | null;
+  onFetch?: (id: string, order: { wants: TradeGoods; raw?: CraftRaw }) => Promise<string | null>;
 }
 
 /** Server odpoví, že odejdou všichni vybraní a volných dospělých je dost. */
@@ -73,6 +81,7 @@ async function render(props: MountProps): Promise<void> {
           onPeople={props.onPeople ?? allLeave}
           onOrderArms={props.onOrderArms ?? (() => Promise.resolve(null))}
           onOfferSlaves={props.onOfferSlaves ?? (() => Promise.resolve(null))}
+          onFetch={props.onFetch ?? (() => Promise.resolve(null))}
           onClose={() => undefined}
         />
       </RightsProvider>,
@@ -878,5 +887,40 @@ describe('prodej otroků ve vlastní vsi (plán 5 – Rozhodnutí 8)', () => {
     await click(byId(host, 'market-give-slaves-plus'));
     await click(byId(host, 'market-give-slaves-plus'));
     expect(byId(host, 'market-give-slaves-count')!.textContent).toBe('2');
+  });
+});
+
+describe('výprava pro věci (plán Dobývání budov – Úloha 11)', () => {
+  const enemy = (): MarketVillage =>
+    village({
+      villageId: 'v-knezice',
+      name: 'Kněžice',
+      own: false,
+      fetch: { goods: { ironBars: 40, coins: 3 }, raw: { oreKg: 30 } },
+    });
+
+  it('cíl s fetch nabídne Odvoz: Dáš prázdná, Dostaneš vybavení; pošle onFetch', async () => {
+    const onFetch = vi.fn().mockResolvedValue(null);
+    const host = await mount({ villages: [enemy()], onFetch });
+    await click(host.querySelector('[data-testid="market-village"] button'));
+    expect(byId(host, 'market-fetch')).not.toBeNull();
+    expect(byId(host, 'market-fetch-give-column')?.querySelectorAll('button')).toHaveLength(0);
+    expect(byId(host, 'market-stay')).toBeNull();
+    for (let i = 0; i < 4; i++) await click(byId(host, 'market-fetch-want-ironBars-plus'));
+    expect(byId(host, 'market-fetch-send')?.hasAttribute('disabled')).toBe(false);
+    await click(byId(host, 'market-fetch-send'));
+    expect(onFetch).toHaveBeenCalledWith('v-knezice', { wants: { ironBars: 40 } });
+  });
+
+  it('bez výběru je odeslání zašedlé; ves bez fetch má obyčejný trh', async () => {
+    const host = await mount({
+      villages: [enemy(), village({ villageId: 'v-2', name: 'Dolany', own: false })],
+    });
+    const buttons = host.querySelectorAll('[data-testid="market-village"] button');
+    await click(buttons[0] ?? null);
+    expect(byId(host, 'market-fetch-send')?.hasAttribute('disabled')).toBe(true);
+    await click(buttons[1] ?? null);
+    expect(byId(host, 'market-fetch')).toBeNull();
+    expect(byId(host, 'market-send')).not.toBeNull();
   });
 });

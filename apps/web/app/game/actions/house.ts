@@ -8,6 +8,7 @@ import {
   housePanelForPlayer,
   familyTreeForPlayer,
   houseSpareForPlayer,
+  domainSpareForPlayer,
   renounceVassalageForPlayer,
   dismissStewardForPlayer,
   issueInviteForPlayer,
@@ -20,6 +21,7 @@ import {
   answerComplaintForPlayer,
   judgeDisputeForPlayer,
   revokeInviteForPlayer,
+  type DomainSpareData,
   type NegotiationActionResult,
 } from '@/lib/house';
 import { type NewcomerStatusView } from '@/lib/newcomer-view';
@@ -211,6 +213,21 @@ export async function houseSpare(
   const parsed = parseSpareInput(input);
   if (parsed === null) return { error: INVALID_INPUT };
   return houseSpareForPlayer(id, parsed);
+}
+
+/**
+ * Přehled domény rodu (záložka Doména): `{ mode?: 'stock' | 'yearly', year? }` (chybí = zásoba;
+ * `year` – rok ročního přírůstku, chybí = letošek). Vrátí `{ mode, spare, villages }` – v režimu
+ * `stock` bilance vsí a součet po dávkách pánům, v režimu `yearly` přírůstek vsí za rok a k tomu
+ * `year` a `currentYear`.
+ */
+export async function domainSpare(input?: unknown): Promise<DomainSpareData | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const raw = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const mode = raw.mode === 'yearly' ? 'yearly' : 'stock';
+  const year = typeof raw.year === 'number' && Number.isInteger(raw.year) ? raw.year : undefined;
+  return domainSpareForPlayer(id, mode, year);
 }
 
 /** Vypoví dohodu: `{ vassalageId, message? }`; platí hned, upozorní celý strom. */

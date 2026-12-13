@@ -52,7 +52,8 @@ import {
 // Postavit střechu – zašedlé bez stavbyvedoucího huti, s ním aktivní a staveniště nové střechy.
 // Test 2 – ženy B v kostele (jako v testu 1), skupina vojvody A (muži rodu mají luk) stojí zápisem
 // před kostelem, rody jsou ve válce (zápisem jako house-plunder.spec.ts). A přejde na cizí mapu,
-// tlačítko Útok a klik na střechu kostela – nájezd na ves, po vyhraném boji šípy zapálí střechu;
+// tlačítko Útok a klik na střechu kostela s Ctrl (bez Ctrl by se jen probili ke dveřím, building-capture.md) –
+// nájezd na ves, po vyhraném boji šípy zapálí střechu;
 // ženy dostanou kouř (`smoke-out`), vyjdou dveřmi a po dostižení se vzdají. Ves B: kronika
 // „Nepřítel zapálil kostel.“, kostel bez střechy. Scéna A ukáže hořící střechu hned po zapálení
 // (háček `foreignVillage`; vyhořelý kostel by A uviděl až další herní den – záznam stavby se týž den
@@ -524,13 +525,15 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
   const { x: cx, z: cz } = B.church.position;
   await a.evaluate(([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!, 60), [cx, cz]);
 
-  // tlačítko Útok a klik na střechu kostela B (nad korunou zdi – klik na střed lodi při náklonu
+  // tlačítko Útok a klik s Ctrl na střechu kostela B (nad korunou zdi – klik na střed lodi při náklonu
   // kamery vejde zdí); kliká se jen, dokud záměr Útoku na střechu neodešel
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
+  // záměr nese `mode: 'burn'` (vstup `burn: true` – plán Dobývání budov, Rozhodnutí plánu 6)
   const toRoof = (body: Record<string, unknown>): boolean => {
-    const target = body['target'] as { kind?: string; churchId?: number; way?: string } | undefined;
-    return target?.kind === 'church' && target.churchId === B.church.id && target.way === 'roof';
+    const target = body['target'] as
+      { kind?: string; churchId?: number; mode?: string } | undefined;
+    return target?.kind === 'church' && target.churchId === B.church.id && target.mode === 'burn';
   };
   await expect
     .poll(
@@ -544,7 +547,7 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
             if (!at) return null;
             const hits: number[] = [];
             for (let dy = 0; dy < 300; dy += 2) {
-              if (at(px!, py! - dy)?.way === 'roof') hits.push(dy);
+              if (at(px!, py! - dy) !== null) hits.push(dy);
             }
             if (hits.length === 0) return null;
             return { x: px!, y: py! - hits[Math.floor(hits.length / 2)]! };
@@ -553,7 +556,10 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
         );
         if (!roof) return false;
         if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
+        // Ctrl + klik na kostel = Útok rovnou zapálí (plán Dobývání budov – Úloha 10)
+        await a.keyboard.down('Control');
         await a.mouse.click(roof.x, roof.y);
+        await a.keyboard.up('Control');
         return false;
       },
       { timeout: 180_000, intervals: [3000], message: output },

@@ -1,6 +1,7 @@
 // Kamenné zdivo a kostely (číselná pravidla; návrhy: docs/design/stone-masonry.md,
 // docs/design/churches.md). Čísla bez Martina jsou návrh Clauda (11. 11. 2026).
 
+import { DWELLING_FOOTPRINT_M } from './rules-buildings';
 import type { ChurchType, ChurchWork, MasonCraft, MasonryCircle } from '../types/types-masonry';
 
 export const LODGE = {
@@ -184,3 +185,10 @@ export const CHURCH_WORK_CRAFT: Readonly<Record<ChurchWork, MasonCraft>> = {
   roof: 'builder',
   decor: 'plasterer',
 };
+
+// manor.md – Druhy dvorce (Kamenný dvorec): zdivo na obrysu srubového dvorce (7 × 11 m), zeď tak
+// vysoká, jak nejmíň smí kostel – jen pojmenuje existující čísla, žádné nové.
+export const STONE_MANOR = {
+  footprint: DWELLING_FOOTPRINT_M['dvorec-srub'],
+  wallHeightM: CHURCH.limits.height.min,
+} as const;

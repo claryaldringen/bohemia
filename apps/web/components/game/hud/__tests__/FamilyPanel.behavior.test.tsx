@@ -7,7 +7,7 @@ import type { HouseLinkView, HouseView } from '@/lib/house-view';
 import { FamilyPanel } from '../FamilyPanel';
 
 // Záložka Rod (family-tree.md – Záložky knihy, Rod – rodokmen): rodokmen, jehož osou je kmen (hlavy
-// s roky vlády), pečeť nástupnictví bez losu s počtem a Jídlo domény; řádky vazalství jsou
+// s roky vlády), pečeť nástupnictví bez losu s počtem (Jídlo domény je v záložce Doména); řádky vazalství jsou
 // v záložce Vazalové. Jako v 0 A.D. – portréty a čísla, slova jen v popiscích.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,7 +30,6 @@ const VIEW: HouseView = {
   wars: [],
   disputes: [],
   fellows: [],
-  domainFood: null,
   agreements: [],
   tree: [],
   treeAbove: [],
@@ -250,36 +249,6 @@ describe('FamilyPanel', () => {
   it('bez nástupnictví bez losu pečeť chybí', () => {
     render({ view: { ...VIEW, successionCredits: 0 } });
     expect(q('house-succession-credits')).toBeNull();
-  });
-
-  it('jídlo domény: sídla, vazal s popiskem Domluveno a součet; bez dat řada chybí', () => {
-    render();
-    expect(q('house-food')).toBeNull();
-    render({
-      view: {
-        ...VIEW,
-        domainFood: {
-          villages: [
-            { villageId: 'v-1', name: 'Libice', growsKg: 5000, needsKg: 4000, balanceKg: 1000 },
-            { villageId: 'v-2', name: 'Ves', growsKg: 3000, needsKg: 3400.4, balanceKg: -400.4 },
-          ],
-          vassals: [{ houseId: 'h-v', house: link('h-v'), grainKg: 300, cattle: 2 }],
-          totalKg: -150.4,
-        },
-      },
-    });
-    expect(host.querySelectorAll('[data-testid="house-food-village"]')).toHaveLength(2);
-    const bal = host.querySelectorAll('[data-testid="house-food-balance"]');
-    expect(bal[0]?.textContent).toBe('+1000');
-    expect(bal[0]?.getAttribute('data-bad')).toBeNull();
-    expect(bal[1]?.textContent).toBe('-400');
-    expect(bal[1]?.getAttribute('data-bad')).toBe('true');
-    expect(q('house-food-agreed')?.getAttribute('aria-label')).toBe('Domluveno – nemusí přijít');
-    expect(q('house-food-vassal-house')).not.toBeNull();
-    const total = q('house-food-total');
-    expect(total?.textContent).toBe('-150');
-    expect(total?.getAttribute('data-bad')).toBe('true');
-    expect(total?.getAttribute('aria-label')).toContain('Doména – chybí');
   });
 
   it('řádky vazalství (páni, vazalové, hráči, pozvánky) v Rodu nejsou', () => {

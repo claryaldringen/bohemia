@@ -1,4 +1,6 @@
 import {
+  cleanTake,
+  type CraftRaw,
   BAD_YEAR_KINDS,
   FORCED_DISASTER_KINDS,
   type BadYearKind,
@@ -516,6 +518,22 @@ export function parsePlaceChurchInput(
   return { type: type as ChurchType, dims, position };
 }
 
+/**
+ * Vstup stavby dvorce `{ position, plot }` – pozemek dvou políček musí mít dvůr (`plot.yard`
+ * – celočíselné políčko), jinak null (manor.md – Ves bez dvorce).
+ */
+export function parsePlaceManorInput(
+  value: unknown,
+): { position: Position; plot: DwellingPlot } | null {
+  if (!isRecord(value)) return null;
+  const position = parsePosition(value.position);
+  const plot = parsePlot(value.plot);
+  if (position === null || plot === null || plot.square || !isRecord(value.plot)) return null;
+  const yard = parseCell(value.plot.yard);
+  if (yard === null || !Number.isInteger(yard.x) || !Number.isInteger(yard.y)) return null;
+  return { position, plot: { ...plot, yard } };
+}
+
 /** Vstup nové střechy vyhořelého kostela `{ churchId }` (id kostela – celé kladné), jinak null. */
 export function parseRoofChurchInput(value: unknown): { churchId: number } | null {
   if (!isRecord(value)) return null;
@@ -644,6 +662,11 @@ export function parseEnnobleInput(
     : null;
 }
 
+/** Vstup příkazu jen s `villageId` (ten čte `villageAction`), jinak null. */
+export function parseVillageOnlyInput(value: unknown): Record<string, never> | null {
+  return isRecord(value) ? {} : null;
+}
+
 /** Vstup křtu vojvody `{}` (jen `villageId`, který čte `villageAction` – christianity.md), jinak null. */
 export function parseBaptizeInput(value: unknown): Record<string, never> | null {
   return isRecord(value) ? {} : null;
@@ -703,6 +726,21 @@ export function parseMarketPeopleInput(value: unknown): TradePeople | null {
   // otroci (plán 5) jsou volitelní – chybí = bez pole; jinak celé nezáporné číslo
   if (slaves === undefined) return { families, men, women };
   return count(slaves) ? { families, men, women, slaves } : null;
+}
+
+/**
+ * Vstup výpravy pro věci `{ targetId, wants, raw? }` (plán Dobývání budov – Úloha 11): neprázdné id
+ * cílové vsi (nejvýš 64 znaků) a objednávka podle `cleanTake` (zboží obchodu a suroviny dílen,
+ * kladná konečná množství, kusové celé); jinak null. Jestli ves ve válce má co dát, hlídá jádro.
+ */
+export function parseFetchPartyInput(
+  value: unknown,
+): { targetId: string; wants: TradeGoods; raw?: CraftRaw } | null {
+  if (!isRecord(value)) return null;
+  const { targetId } = value;
+  if (typeof targetId !== 'string' || targetId.length === 0 || targetId.length > 64) return null;
+  const order = cleanTake({ wants: value.wants, raw: value.raw });
+  return order === null ? null : { targetId, ...order };
 }
 
 /**

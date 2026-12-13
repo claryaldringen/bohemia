@@ -8,6 +8,7 @@ import type { VillageState } from '../village/types';
 import { MissingData, type TickOut } from './tick-context';
 import type { CampaignWorld } from './war-types';
 import { eatFromCarts, journeyCarts, moveCarts } from './journey-carts';
+import { eatFromBuildings } from './journey-building-food';
 import { houseGroupIds } from './journey-inside';
 import { edibleLootKg, spendLoot } from './journey-raid';
 import { turnHome } from './journey-parties';
@@ -91,7 +92,7 @@ export function roadFoodDay(
 ): void {
   for (const [villageId, village] of villages) refillAtHome(s, villageId, village, out);
   refillOnRoad(s, world, out);
-  const hungry = eatOnRoad(s, s.day);
+  const hungry = eatOnRoad(s, s.day, eatFromBuildings(s, world, out));
   const gone = hungerDeserters(s, s.day, hungry);
   if (gone.length > 0) desert(s, gone);
 }
@@ -202,19 +203,22 @@ function refill(members: readonly JourneyMember[], availableKg: number, day: num
 
 /**
  * Den jídla na cestě: každý živý člověk se zásobou sní denní potřebu své věkové skupiny
- * (`foodNeedOf`) – napřed ze svého, co chybí, z vozů svého hloučku (Úloha B2 – `eatFromCarts`).
- * Vrací id lidí, kterým jídlo dnes nestačilo (hladoví). Zajatec vlastní jídlo nemá (jí z kořisti
+ * (`foodNeedOf`) – bez toho, co už snědl z budov k dispozici (`fed` – `eatFromBuildings`), napřed ze
+ * svého, co chybí, z vozů svého hloučku (Úloha B2 – `eatFromCarts`). Vrací id lidí, kterým jídlo dnes nestačilo (hladoví). Zajatec vlastní jídlo nemá (jí z kořisti
  * a vozů hloučku), z vesnic si nebere a hlad ho nevyžene (Úloha 4 plánu
  * 2026-12-08-captives-forest-herds – groups.md, Zajetí, les a dobytek – rozhodnutí plánu 7).
  */
-function eatOnRoad(s: JourneyState, day: number): Set<number> {
+function eatOnRoad(s: JourneyState, day: number, fed: ReadonlyMap<number, number>): Set<number> {
   const hungry = new Set<number>();
   const carts = journeyCarts(s);
-  // uvnitř domu jí ze zásob vsi (host `captive` – Úloha 7), v lese, co nese (Úloha 10)
+  // zajatec uvnitř domu jí ze zásob vsi (host `captive` – Úloha 7), ozbrojený v domě, v kostele
+  // a v lese, co nese (Úloha 10; Úloha 4 plánu Dobývání budov)
   const inside = houseGroupIds(s);
   for (const m of s.members) {
-    if (m.status !== 'active' || m.foodKg === undefined || inside.has(m.group)) continue;
-    const need = foodNeedOf(m.bornDay, day);
+    if (m.status !== 'active' || m.foodKg === undefined) continue;
+    if (isCaptive(m) && inside.has(m.group)) continue;
+    // z budov k dispozici už snědl `fed` (Úloha 6 plánu Dobývání budov) – zbytek potřeby ze svého
+    const need = Math.max(0, foodNeedOf(m.bornDay, day) - (fed.get(m.ref.personId) ?? 0));
     const own = Math.min(m.foodKg, need);
     const left = m.foodKg - own;
     m.foodKg = left > EPS ? left : 0;

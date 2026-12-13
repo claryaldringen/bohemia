@@ -1,6 +1,13 @@
 // Názvy pro dvorec vojvody, zemské stezky a obchod (docs/design/trade.md) – směry, zboží a jeho
 // ikony. Čistý modul, smí i do prohlížeče.
-import type { Direction8, NewcomerGroup, TradeGood, TradeGoods, TradePeople } from '@bohemia/game';
+import type {
+  CraftRaw,
+  Direction8,
+  NewcomerGroup,
+  TradeGood,
+  TradeGoods,
+  TradePeople,
+} from '@bohemia/game';
 import { formatGrams, formatInteger } from './village-format';
 
 /** Směry – zkratka, název, šipka a „odkud“ (sever nahoře, +z). */
@@ -16,6 +23,18 @@ export const DIRECTION_NAMES: Record<
   SW: { short: 'JZ', name: 'jihozápad', arrow: '↙', from: 'z jihozápadu' },
   W: { short: 'Z', name: 'západ', arrow: '←', from: 'ze západu' },
   NW: { short: 'SZ', name: 'severozápad', arrow: '↖', from: 'ze severozápadu' },
+};
+
+/**
+ * Suroviny dílen, které nejsou zboží trhu (`CraftRaw` – plán Dobývání budov, Úloha 11): název,
+ * jednotka a ikona v `public/icons/resources/` (odvoz vybavení budov).
+ */
+export const RAW_NAMES: Record<keyof CraftRaw, { name: string; unit: TradeUnit; icon: string }> = {
+  clayKg: { name: 'Hlína', unit: 'kg', icon: 'clay' },
+  oreKg: { name: 'Ruda', unit: 'kg', icon: 'ore' },
+  bloomKg: { name: 'Železná lupa', unit: 'kg', icon: 'bloom' },
+  arrowheads: { name: 'Hroty', unit: 'ks', icon: 'hrot' },
+  timber: { name: 'Klády', unit: 'ks', icon: 'wood' },
 };
 
 /** Jednotka zboží v obchodu – kilogramy, kusy, krychlové metry (kámen), nebo litry (víno). */

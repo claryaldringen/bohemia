@@ -37,8 +37,10 @@ import {
   checkThreshingFloorPlacement,
   checkWorkshopPlacement,
   dwellingLaborManDays,
+  manorBuildCost,
   manorFenceCost,
   MANOR_FOUNDING_COST,
+  type ManorDwellingType,
   workshopLaborManDays,
   workshopTrees,
   fieldPartsFromCells,
@@ -218,11 +220,13 @@ export type BuildItem =
        * dům a dvůr vedle něj; `position` prošlého umístění je poloha domu (stojí tam zemnice).
        */
       placement: 'manor';
+      /** `type` – druh dvorce ve vsi bez dvorce (`BuildOption.dwellingType`); při založení zemnice. */
       check(
         landscape: Landscape,
         village: PlacementVillage,
         plot: DwellingPlot,
         woodLogs: number,
+        type?: ManorDwellingType,
       ): PlotCheck;
     })
   | (BuildItemBase & {
@@ -1200,9 +1204,14 @@ export function manorPlacementCost(
   check: Pick<DwellingPlacementCheck, 'obstacleCost' | 'obstacleIds' | 'clearedTrees'>,
   woodLogs: number,
   obstacles: ObstacleLayer = obstaclesOf(landscape),
+  type: 'zemnice' | ManorDwellingType = 'zemnice',
 ): PlacementCost {
+  const trees =
+    type === 'zemnice'
+      ? (MANOR_FOUNDING_COST.upfront.wood ?? 0)
+      : (manorBuildCost(type).upfront.wood ?? 0);
   const plan = planDwellingWoodFrom(
-    'zemnice',
+    type,
     position,
     {
       logs: woodLogs,
@@ -1213,13 +1222,13 @@ export function manorPlacementCost(
       obstacles,
       clearedTrees: check.clearedTrees,
       clearedIds: check.obstacleIds,
-      trees: MANOR_FOUNDING_COST.upfront.wood ?? 0,
+      trees,
       walk: placementWalk(landscape, village),
     },
   );
   return {
     laborManDays:
-      dwellingLaborManDays('zemnice', check.obstacleCost, plan) + manorFenceCost().laborManDays,
+      dwellingLaborManDays(type, check.obstacleCost, plan) + manorFenceCost().laborManDays,
     trees: plan.fell.length,
   };
 }
@@ -1233,13 +1242,21 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
     hotkey: NO_HOTKEY,
     hotkeyLabel: 'Z',
     placement: 'manor',
-    check: (landscape, village, plot, woodLogs) => {
+    check: (landscape, village, plot, woodLogs, type) => {
       const check = checkManorPlacement(landscape, village, plot);
       return {
         ...check,
         cost:
           check.ok && check.position
-            ? manorPlacementCost(landscape, village, check.position, check, woodLogs)
+            ? manorPlacementCost(
+                landscape,
+                village,
+                check.position,
+                check,
+                woodLogs,
+                obstaclesOf(landscape),
+                type,
+              )
             : null,
       };
     },

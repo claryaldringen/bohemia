@@ -1,6 +1,11 @@
 /** Společné stavební prvky panelu výběru – portrét, řádky ikon s čísly, ukazatele, příkazy. */
 import { type ReactElement, type ReactNode } from 'react';
-import { CRAFT_NAMES, type DwellingType } from '@bohemia/game';
+import {
+  CRAFT_NAMES,
+  type CaptureRef,
+  type DwellingType,
+  type ExpeditionCommand,
+} from '@bohemia/game';
 import { VillageTarget } from '@/lib/scene/village-picking';
 import { formatDecimal, formatInteger, formatPercent } from '@/lib/village-format';
 import { CRAFT_LOOKS, DWELLING_NAMES, type Craft } from '@/lib/village-view';
@@ -330,6 +335,57 @@ export function ExitButton({
       >
         <img
           src="/icons/house/gate-open.png"
+          alt=""
+          width={64}
+          height={64}
+          className="h-full w-full"
+        />
+      </button>
+    </Tooltip>
+  );
+}
+
+/**
+ * Cizí budova v panelu (building-capture.md – Zapálit): ves budovy, je-li k dispozici výpravě
+ * (`ExpeditionView.atHand`), a příkaz vybraným lidem (`useExpeditionOrders.command`).
+ */
+export interface ForeignBuilding {
+  villageId: string;
+  atHand: boolean;
+  onCommand: (c: ExpeditionCommand, screen: { x: number; y: number }) => void;
+}
+
+/**
+ * Zapálit cizí budovu k dispozici (plán Dobývání budov – Úloha 10): ikona plamene, slovo jen
+ * v popisku; pošle `set-fire` (jeden vesničan zapálí hned, bez chůze – důvod odmítnutí u tlačítka).
+ * Mimo `atHand` tlačítko není.
+ */
+export function SetFireButton({
+  foreign,
+  building,
+}: {
+  foreign: ForeignBuilding;
+  building: CaptureRef;
+}): ReactElement | null {
+  if (!foreign.atHand) return null;
+  return (
+    <Tooltip content="Zapálit – shoří, oheň může přeskočit na domy" placement="above">
+      <button
+        type="button"
+        data-testid="foreign-burn"
+        aria-label="Zapálit"
+        className="hud-icon-button h-9 w-9"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          foreign.onCommand(
+            { kind: 'set-fire', villageId: foreign.villageId, building },
+            { x: r.left + r.width / 2, y: r.top },
+          );
+          e.currentTarget.blur();
+        }}
+      >
+        <img
+          src="/icons/resources/assault-fire.png"
           alt=""
           width={64}
           height={64}

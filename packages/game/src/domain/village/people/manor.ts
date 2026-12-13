@@ -40,19 +40,41 @@ function foundersSite(state: Pick<VillageState, 'constructions'>): number | null
 
 /**
  * Id dvorce vsi (id obydlí = domácnosti): uložený `manorId`, když to obydlí stojí (nebo se staví
- * první zemnice zakladatelů s tím id); jinak nejstarší obydlí (`oldestDwelling`), bez obydlí
- * domácnost zakladatelů na staveništi. Ves bez obydlí i bez staveniště null. Deterministicky ze
- * stavu – starší ves bez `manorId` dostane vždy totéž obydlí.
+ * první zemnice zakladatelů s tím id); uložený dvorec, který nestojí, ani `null` role nepřeskočí
+ * (null – ves bez dvorce, manor.md – Jeden dvorec). Ves bez údaje (`manorId` chybí) nejstarší
+ * obydlí (`oldestDwelling`), bez obydlí domácnost zakladatelů na staveništi, jinak null.
+ * Deterministicky ze stavu.
  */
 export function villageManorId(
   state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions'>,
 ): number | null {
   const stored = state.manorId;
+  if (stored === null) return null;
   if (stored !== undefined) {
-    if (state.dwellings.some((d) => d.id === stored)) return stored;
+    // kamenný dvorec s vyhořelou střechou neslouží – role čeká (`manorId` zůstává), sídlem je dům
+    // vojvody (manor.md – Druhy dvorce, Požár)
+    const dwelling = state.dwellings.find((d) => d.id === stored);
+    if (dwelling) return dwelling.roofBurnedDay === undefined ? stored : null;
     if (foundersSite(state) === stored) return stored;
+    return null;
   }
   return oldestDwelling(state)?.id ?? foundersSite(state);
+}
+
+/**
+ * Kamenný dvorec s vyhořelou střechou, který drží roli (uložený `manorId`): zdi stojí, nikdo v něm
+ * nebydlí a role čeká na novou střechu (manor.md – Druhy dvorce, Požár). Jinak undefined. Jediné
+ * místo, které tohle ví – stavba dvorce, střecha, správce i pohled se ptají tady.
+ */
+export function burntManor(
+  state: Pick<VillageState, 'manorId' | 'dwellings'>,
+): Dwelling | undefined {
+  return state.dwellings.find((d) => d.id === state.manorId && d.roofBurnedDay !== undefined);
+}
+
+/** Je v obydlí možné bydlet? Vyhořelému (bez střechy) ne – příchozí se do něj nestěhují. */
+export function isHabitable(d: Pick<Dwelling, 'roofBurnedDay'>): boolean {
+  return d.roofBurnedDay === undefined;
 }
 
 /** Hotové obydlí, které je dvorcem vsi; dokud zakladatelé první zemnici staví, null. */
@@ -82,11 +104,26 @@ export function withManor(state: VillageState): VillageState {
 }
 
 /**
- * Krok dne (mutuje stav): drží `manorId` platné – po zániku dvorce (prázdný dům se rozpadl) se
- * dvorcem stane nejstarší obydlí, starší ves dvorec dostane.
+ * Krok dne (mutuje stav): starší ves bez `manorId` dostane dnešní dvorec (nejstarší obydlí, bez
+ * obydlí nic); uložený dvorec, který nestojí a nestaví se, se nahradí `null` – role nepřeskakuje
+ * na jiné obydlí (manor.md – Jeden dvorec, pevná budova).
  */
 export function keepManor(state: VillageState): void {
   const id = villageManorId(state);
-  if (id === null) delete state.manorId;
-  else state.manorId = id;
+  if (state.manorId === undefined) {
+    if (id !== null) state.manorId = id;
+    return;
+  }
+  // vyhořelý kamenný dvorec stojí dál a roli drží (čeká na novou střechu)
+  if (id === null && burntManor(state) === undefined) state.manorId = null;
+}
+
+/**
+ * Převod `manor-building`: neplatné číselné `manorId` (dvorec už nestojí) → `null`, ves bez dvorce.
+ * Ves se stojícím dvorcem, s `null` i bez údaje se vrací beze změny (stejný objekt).
+ */
+export function withManorBuilding(state: VillageState): VillageState {
+  if (typeof state.manorId !== 'number') return state;
+  if (villageManorId(state) !== null || burntManor(state) !== undefined) return state;
+  return { ...state, manorId: null };
 }

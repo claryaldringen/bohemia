@@ -28,6 +28,7 @@ import { GameView } from './GameView';
 import { LordAwayBadge } from './hud/LordAwayBadge';
 import { ExpeditionButtons } from './hud/ExpeditionButtons';
 import { JourneyCursorNote } from './hud/JourneyCursorNote';
+import { ForeignBuildingPanel } from './hud/selection/foreign';
 import { Tooltip } from './hud/Tooltip';
 import { journeySceneHook } from './village-game/use-journey-scene';
 import type { ExpeditionOrders } from './village-game/use-expedition-orders';
@@ -321,6 +322,19 @@ export function ForeignJourneyScene({
           />
         )}
       </div>
+      {/* vybraná cizí budova k dispozici výpravě (building-capture.md – Zapálit): scéna vsi se při
+          sledování vojvody odpojí i s panelem výběru – panel cizí budovy patří sem */}
+      {orders?.foreignBuilding && (
+        <ForeignBuildingPanel
+          foreign={{
+            villageId: orders.foreignBuilding.villageId,
+            atHand: true,
+            onCommand: orders.command,
+          }}
+          building={orders.foreignBuilding.building}
+          inside={orders.foreignBuilding.inside}
+        />
+      )}
       {orders && <JourneyCursorNote note={orders.note} />}
     </div>
   );

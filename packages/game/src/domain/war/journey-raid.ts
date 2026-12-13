@@ -11,7 +11,7 @@ import { MissingData, villageEvent, type TickContext, type TickOut } from './tic
 import { memberFightStrength } from './fight-strength';
 import { journeyCarts } from './journey-carts';
 import { homeVillage, riderHorse } from './journey-horses';
-import { npcControl, npcRaidLead, npcRaidOrders } from './journey-npc';
+import { npcControl, npcLeaderOf, npcRaidLead, npcRaidOrders } from './journey-npc';
 import { stopRest, strikeFoe, turnHome } from './journey-parties';
 import type {
   JourneyCommand,
@@ -655,7 +655,11 @@ function finishRaid(s: JourneyState, raid: JourneyRaid, out: TickOut): void {
     else {
       if (won && (p.attack?.kind === 'building' || p.attack?.kind === 'church')) {
         p.attack = { ...p.attack, raided: true };
-      } else delete p.attack;
+      } else {
+        delete p.attack;
+        // skupina se živým NPC velitelem vyhrála ves – bere její budovy (`npcPlunderStep`)
+        if (won && npcLeaderOf(s, p)) p.npcRaided = { villageId: raid.target.villageId, done: [] };
+      }
       stopRest(s, p, out);
     }
   }
@@ -829,6 +833,7 @@ export function lootHome(
     loot ??= emptyLoot();
     for (const sp of SPECIES) loot.livestock[sp] = herd.livestock[sp];
     if (herd.goods && Object.keys(herd.goods).length > 0) loot.goods = { ...herd.goods };
+    if (herd.raw && Object.keys(herd.raw).length > 0) loot.raw = { ...herd.raw };
     delete s.herd;
   }
   if (loot === null) return null;

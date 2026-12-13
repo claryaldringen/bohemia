@@ -121,6 +121,8 @@ const DISCOVERY_NAMES: Record<Discovery, string> = {
   threeField: 'trojpolí',
   deepGold: 'hlubinné dobývání zlata',
   stoneBridge: 'kamenný most',
+  stoneManor: 'kamenný dvorec',
+  rychta: 'rychta',
 };
 
 /**
@@ -664,6 +666,7 @@ function roadUpgradeText(
 
 function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finished' }>): string {
   const { constructionKind: kind, craft, wagon } = event;
+  if (event.manor) return 'Dvorec je dostavěný.';
   if (wagon) return 'Vozová cesta je hotová – vůz po ní jede rychleji.';
   if (craft && (kind === 'dwelling' || kind === 'rebuild')) {
     return kind === 'dwelling' ? WORKSHOP_FINISHED[craft] : 'Dokončili přestavbu dílny.';
@@ -688,6 +691,10 @@ function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finis
     // nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5)
     return event.churchRoof ? 'Kostel má novou střechu.' : 'Kostel je dostavěný.';
   }
+  if (kind === 'stone-manor') {
+    // nová střecha shořelého kamenného dvorce (manor.md – Požár)
+    return event.churchRoof ? 'Dvorec má novou střechu.' : 'Dvorec je kamenný.';
+  }
   if (kind === 'quarrying') return 'Kámen je nalámaný a leží na hromadě u cesty.';
   return 'Pole je založené – dá se osévat.';
 }
@@ -707,6 +714,7 @@ function cancelledText(kind: ConstructionKind, craft?: Craft, species?: PenSpeci
   if (kind === 'fortification') return 'Stavba opevnění se zrušila – hotové úseky stojí.';
   if (kind === 'quarry') return 'Stavba lomu se zrušila.';
   if (kind === 'church') return 'Stavba kostela se zrušila.';
+  if (kind === 'stone-manor') return 'Přestavba dvorce na kámen se zrušila.';
   if (kind === 'quarrying') return 'Lámání kamene se zrušilo – co se nalámalo, leží na hromadě.';
   return 'Stavba se zrušila.';
 }
@@ -2086,6 +2094,16 @@ export function chronicleText(
     // útok na dům – vyplenění (groups.md – řádky 59 a 64)
     case 'house-plundered':
       return 'Nepřítel vyplenil dům.';
+    // odvoz a snědení zásob z budovy (plán Dobývání budov)
+    case 'building-taken': {
+      const from = {
+        church: 'kostela',
+        manor: 'dvorce',
+        workshop: 'dílny',
+        dwelling: 'domu',
+      }[event.what];
+      return event.eaten ? `Nepřítel snědl jídlo z ${from}.` : `Nepřítel odvezl zásoby z ${from}.`;
+    }
     // útok na kostel – vyplenění a zapálení střechy (groups.md – řádky 34 a 55–56)
     case 'church-plundered':
       return 'Nepřítel vyplenil kostel.';
@@ -2232,6 +2250,7 @@ export function constructionLabel(c: ConstructionSummary): string {
   if (c.kind === 'threshing-floor') return 'Humno';
   if (c.kind === 'pier') return 'Molo';
   if (c.kind === 'bridge') return 'Most';
+  if (c.kind === 'stone-manor') return 'Přestavba na kamenný dvorec';
   if (c.kind === 'fortification') return 'Opevnění';
   if (c.kind === 'demolition') return 'Bourání';
   if (c.kind === 'repair') return `Oprava – ${REPAIR_NAMES[c.repair?.structure ?? 'idol']}`;

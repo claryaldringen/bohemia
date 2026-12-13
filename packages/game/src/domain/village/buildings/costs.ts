@@ -23,6 +23,7 @@ import type {
   BuildableDwellingType,
   Craft,
   DwellingType,
+  ManorDwellingType,
   SacredBuildingKind,
   VillageState,
 } from '../types';
@@ -308,3 +309,16 @@ export const MANOR_FOUNDING_COST: BuildCost = {
   perHa: false,
   upfront: { wood: (BUILD_COSTS.zemnice.upfront.wood ?? 0) + manorFenceCost().trees },
 };
+
+/**
+ * Cena nového dvorce postaveného z nabídky ve vsi bez dvorce (manor.md – Ves bez dvorce): dům
+ * podle doby (`type`) a plot dvora jako při založení (kácení přičte stavba).
+ */
+export function manorBuildCost(type: ManorDwellingType): BuildCost {
+  const fence = manorFenceCost();
+  return {
+    laborManDays: DWELLINGS[type].cost + fence.laborManDays,
+    perHa: false,
+    upfront: { wood: DWELLING_TREES[type] + fence.trees },
+  };
+}

@@ -2,7 +2,7 @@
 // odcházejí z dvorce): kdo dům drží, kdo smí odejít a pořadí domácností podle přeplnění. Samostatný
 // modul pod `households.ts` a `dynasty-housing.ts`, aby se navzájem neimportovaly. Čisté funkce.
 import { currentLord, isDynastyTracked } from './dynasty';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import { ageYears, householdBreaksUp, occupants } from './people';
 import { AGE, DWELLINGS } from '../rules';
 import type { Dwelling, Person, VillageState } from '../types';
@@ -28,7 +28,7 @@ function wivesHere(husband: Person, members: readonly Person[]): Person[] {
 
 /** Je `dwelling` dvorec vsi, která sleduje rod vojvody? */
 export function isTrackedManor(state: VillageState, dwelling: Dwelling): boolean {
-  return isDynastyTracked(state) && villageManorId(state) === dwelling.id;
+  return isDynastyTracked(state) && villageSeatId(state) === dwelling.id;
 }
 
 /** Svobodný v domácnosti – nemá v ní manžela / manželku. */

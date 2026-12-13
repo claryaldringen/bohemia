@@ -343,7 +343,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   stavbu neblokuje – hřbitov blízko obydlí nebo vody, obydlí blízko hřbitova, posvátný dub nebo
   háj zůstane stát; když umístění nejde, místo ceny krátký červený důvod). Kromě důvodu a varování u kurzoru žádná slova ani souhrny – **výjimka:** v panelu obchodu dvě
   hlavičky sloupců „Dáš“ a „Dostaneš“ (se šipkou ze vsi ven / do vsi, jako „Prodat“ a „Koupit“
-  v 0 A.D. – Martin 19. 10. 2026, trade.md – Rozhraní). Popisky = `hud/Tooltip.tsx`, jeden krátký
+  v 0 A.D. – Martin 19. 10. 2026, trade.md – Rozhraní). Popisky = `hud/Tooltip.tsx` (bublina je `position: fixed` s polohou z obdélníku kotvy při najetí/fokusu – `tooltipStyle` – takže ji neořízne `overflow: hidden` předka, např. okraj knihy), jeden krátký
   název (u staveb i cena); popisek ukáže jen jeho vlastní obal, takže popisky uvnitř jiného se neukážou
   naráz. Vzhled panelů: třídy `hud-*` v `app/globals.css` (tlačítko se slovy
   `hud-button`). Komponenty se testují statickým renderem (`react-dom/server`, JSX převádí
@@ -414,7 +414,26 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `MANOR_FOUNDING_COST` – 78 čd a 21 stromů, zemnice a plot dvora; položka katalogu `manor`,
   `placement: 'manor'`, kontrola `checkManorPlacement`, cena u kurzoru `manorPlacementCost` –
   práce zemnice a plotu, překážky obou políček a kácení všech 21 stromů najednou) a jeden klik spustí
-  umisťování (trade.md – Dvůr od prvního dne). Stavba,
+  umisťování (trade.md – Dvůr od prvního dne). **Dvorec ve vsi bez dvorce** (manor.md – Ves bez
+  dvorce): `VillageView.build.manor` (`manorOption` v `village-view.ts`) jen když ves dvorec nemá
+  ani nestaví – cena `manorBuildCost`, druh `BuildOption.dwellingType` podle doby; kurzor počítá
+  `manorPlacementCost(…, type)`, `use-pending-sites.buildManor` volá `foundVillage` (nová ves),
+  `settleJourney` (po příjezdu) nebo server action `placeManor` (`parsePlaceManorInput`,
+  `placeManorForPlayer`); zkratka Z zůstává zemnicí – dvorec místo ní jen při zakládání vsi. Stavba,
+  **Panel dvorce na sídle vsi** (manor.md – Rozhraní; `manorView` v `lib/manor-view.ts`): panel
+  stojí na `villageSeat` – dvorci, jinak domě vojvody (`VillageManor.dwellingId`, rodina a lov
+  zůstanou). `VillageManor.look` (`ManorLookView` – jméno a ikona z `manorLook`): „Rychta“ (ikona
+  `rychta`, od novinky rychta každý dvorec i kamenný), „Kamenný dvorec“ (`dvorec-kamen`), „Dvorec
+  vojvody“ (ikona typu), „Dům vojvody“ (ikona typu domu); `Portrait` má `fallback` na ikonu typu,
+  dokud soubor ikony nevznikne. `VillageManor.stone` (`StoneManorView` – cena z `stoneManorCost`:
+  čd, vápno, kámen, klády; důvod `stoneManorBlocked`) chybí, když ves novinku nezná nebo je dvorec
+  kamenný; ikona `manor-stone` (Přestavět na kámen, server action `rebuildManorInStone` →
+  `stoneManorForPlayer`, právo `build`) je v `ManorUpgrades` (`onRebuildInStone`), cena a důvod
+  jen v `Tooltip`. U shořelého kamenného dvorce (sídlo je dům vojvody) nese `stone.roof` cenu
+  střechy (`stoneManorRoofCost`, `stoneManorRoofProblem`) a místo přestavby je `manor-roof`
+  (Postavit střechu, `roofManor` → záměr `stone-manor-roof`, `stoneManorRoofForVillage`). Kronika:
+  „Dvorec je kamenný.“ / „Dvorec má novou střechu.“, staveniště `stone-manor` se v panelu
+  dvorce ukáže jako řádek Přestavba (`rebuild` z `constructions`).
   kterou nejde zahájit z jiného důvodu než surovin (druhá svatyně), má v `BuildOption.blocked`
   důvod – v popisku červeně. Panel výběru umí i posvátný dub, háj, modlu a svatyni (ikona,
   kolik přidávají štěstí, průběh stavby a duby ke kácení); u posvátného dubu i jeho stáří
@@ -592,6 +611,17 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   (barvu náhledu na canvasu test nečte), server je uloží se `sunny` jen u prvního a panel
   `vineyard-square` ukáže `selection-sunny` jen u něj; vinice přepsaná na šestiletou a skok na
   1. 11. – kronika zapíše `vintage` a v liště je `village-wine`. Hrozny na voze: `CARGO_LABELS.grapes`.
+- **e2e dobývání budov (`building-capture.spec.ts`, projekt `worker`; plán 2026-12-13-building-capture):**
+  `warScene` – hráči A a B s vojvodou a dvěma muži (`villageWithMen`), rody ve válce zápisem do `war`,
+  skupina A 40 m od domu B (`placeStopped`), B s druhým obydlím s kovárnou (`freeHomes`, `crafts.ironBarsKg`).
+  Útok bez Ctrl skončí u dveří (`nearTarget` = skupina do 12 m, žádný `parties[].attack`, `burns` prázdné,
+  v schránce B žádné `building-fire` ani `house-plunder`); Obchod v režimu Odvoz (`group-take`, `group-trade-want-<zboží>`),
+  upozornění „Skupina odvezla …“, `building-taken` ve schránce B a (po přesunu události na poslední den
+  jako u mostu) zápis kroniky. Klik na jiný dům vsi vybere cizí budovu (`selection-panel[data-kind=foreign-building]`),
+  `foreign-burn` pošle `set-fire` a nejbližší muž dojde a zapálí. Test 2: ozbrojení muži B vejdou do vlastního
+  domu (pravé tlačítko, `insideHouse`) a Útok A bojuje u dveří (`fights[].door.dwellingId`). Útok s Ctrl:
+  `page.keyboard.down('Control')` kolem kliknutí (`building-burn.spec.ts`, `church-attack.spec.ts`);
+  `house-plunder.spec.ts` ověřuje odvoz Obchodem místo plenění. Snímky: `E2E_SHOTS_DIR`.
 - **e2e nákazy (`contagion.spec.ts`):** dev mód (`UPDATE "user" SET dev_mode`), vynucení v Vývojářském
   menu (`dev-force-plague` / `cattle-plague` / `locusts`) a skok `dev-skip-month`. Mor: kronika má zápis
   `plague` (za měsíc už doznívá, upozornění „Mor!“ je přechodné a skokem se přeskočí – hlídá ho
@@ -981,8 +1011,8 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
   nad Vazaly).
 - **Rod** (`FamilyPanel`, `data-testid="family-panel"`, dialog „Rod“): řada **Rod** (`house-own`,
   značka u horního okraje – `Row` s `align="start"`) – rodokmen a vpravo pečeť nástupnictví bez
-  losu s počtem `house-succession-credits`, jen když nějaké je –, a **Jídlo domény** (`house-food`,
-  viz Jídlo domény níž). Chyba načtení česky nahoře (`family-error`).
+  losu s počtem `house-succession-credits`, jen když nějaké je –. Jídlo domény odešlo do záložky
+  Doména (viz níž). Chyba načtení česky nahoře (`family-error`).
 - **Rodokmen** ([family-tree.md](../design/family-tree.md) – Rod – rodokmen, Rozhraní;
   `hud/house/FamilyTree.tsx`, `data-testid="family-tree"`): strom rodu po otcích, jehož osou je
   kmen, odsazený po patrech s čarami (`data-guide` – `pipe` svislice předka s mladším
@@ -1332,12 +1362,29 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   cookie vybrané vsi stejně jako u vlastních vsí na jiné mapě.
 - **Záložka Vazalové** (`hud/VassalsPanel.tsx`): řádek „Správci vsí“ (`house-stewards`) s tlačítkem Odvolat
   (`steward-dismiss-<villageId>`) pro držitele; `HouseView.stewardships`.
-- **Jídlo domény** (`hud/DomainFood.tsx`, `DomainFoodRows`; řada `house-food` v záložce Rod (`FamilyPanel`) za řadou mužů, jen s `HouseView.domainFood`
-  z `HousePanelData.domainFood`, viz [vassalage.md](vassalage.md) – Jídlo domény v panelu): řádek sídla
-  (`house-food-village`: `manor.png` s jménem, `harvest.png` vypěstuje, `food.png` potřebuje, `balance.png` ± rozdíl –
-  záporný červeně, `data-bad`), vazal (`house-food-vassal`: portrét rodu, obilí, dobytek, pečeť s popiskem
-  „Domluveno – nemusí přijít“, `house-food-agreed`) a součet (`house-food-total`, „Doména – zbývá“ / „Doména – chybí“).
-  Čísla kg zaokrouhlená na celé; slova jen v `Tooltip`.
+- **Záložka Doména** (`hud/DomainPanel.tsx`, `data-testid="domain-panel"`, dialog „Doména“, `book-tab-domain`,
+  ikona `manor.png`, jazýček `#5a6b2e`; Martin 13. 12. 2026: „A takovou tu hospodářskou statistiku vyhoď z vazalů
+  a udělej na ni samostatnou stránku doména. Zobrazuj tam pouze přebytek, ale za to u všech komodit.“): jen
+  **tabulka přes obě strany knihy** (Martin 13. 12. 2026: „roztáhni tu tabulku tak, ať jsou jednotlivé položky
+  nad sebou a hezky se to odečítá“): sloupce = komodity (`BUNDLE_SLOTS` z `lib/terms-view.ts`, ikona v záhlaví,
+  název jen v `Tooltip`), řádky = sídla (`domain-village-row`) a dole řádek součtu po dávkách pánům
+  (`domain-total-row`, oddělený čarou); jedna buňka na komoditu (`domain-spare-item`, `data-slot`), čísla vpravo
+  pod sebou (`table-fixed`), nula ztlumená, **schodek záporným číslem červeně** (`data-negative`). Tabulka je
+  **jedna** (`domain-table`, 16 komodit + sloupec sídla) přes celý rozevřený list: `BookPanel` dá obsahu
+  záložky Doména třídu `book-flow-wide` (jeden sloupec místo dvou, `overflow-y: auto` – víc sídel se posouvá
+  svisle uvnitř listu), hřbet zůstává jen kresbou pod tabulkou. **Přepínač** nahoře
+  (`domain-mode`, `data-mode`, dvě ikonová tlačítka s `aria-pressed`): „Zásoba nad pojistku“ × „Roční přebytek“;
+  v ročním režimu je vedle přepínače **výběr roku** (Martin 13. 12. 2026: „Dej tam select s jednotlivými roky –
+  třeba 50 let zpátky.“; `domain-year`, `<select>` ve stylu ostatních voleb, popisek „Rok“ jen v `Tooltip`,
+  volby jsou jen čísla roků – letošek a `YEARS_BACK` = 50 let před ním, letošek z `currentYear` výhledu).
+  Tabulka pak ukazuje roční přírůstek sídel a součet domény (popisky „přírůstek“ / „úbytek“, u letoška
+  „letos zatím“, jinak „v roce N“; úbytek červeně jako schodek). Rok bez záznamů: pomlčky (`data-empty`,
+  popisek „Za tento rok nejsou záznamy.“). Výhled si panel načte sám při otevření, přepnutí i výběru roku
+  přes `load(mode, year?)` (server action `domainSpare({ mode, year? })` → `domainSpareForPlayer` →
+  `domainSpareOutlook`, viz [vassalage.md](vassalage.md) – Přehled domény); chyba `domain-error`. Panel z
+  `usePanels` (`domainOpen`, `openDomain`, `closeDomain`) se střídá s ostatními záložkami; e2e `openDomainPanel`
+  (`e2e/helpers.ts`).
+  Jídlo domény (řádky vsí, vazalů a součet) z panelu rodu zmizelo – `HousePanelData.domainFood` už není.
 - **Nabídka** (`hud/TermsForm.tsx`): u nabídky vazalství přidá pán tlačítkem klíče (`terms-add-stewardship`)
   řádek „Svěřit správu vsi“ s výběrem své vsi (`term-stewardship-select`); `lib/house-input.ts` ho parsuje.
 - Server: akce správce jdou stejnými server actions jako vlastní (`actOn` → `guardedAction`); právo i zámek
@@ -1478,7 +1525,9 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
 - **Zajatci v domě** (groups.md, řádky 41–45 – garrison v 0 A.D.; journey.md – Budova – dům, les a kostel):
   s vybranými zajatci (i s vlastními lidmi) je pravé tlačítko na obydlí (i dílna a dvorec) Vejít –
   `houseClick` (`lib/scene/journey-orders.ts`) s domem vsi scény, patří-li výpravě zajatců
-  (`useExpeditionOrders` – `houseRef`, obydlí `dwellings` ze scény vsi): stojící dům – záměr
+  (`useExpeditionOrders` – `houseRef`, obydlí `dwellings` ze scény vsi); s vlastními lidmi bez zajatců
+  vždy (building-capture.md – Rozhodnutí plánu 8 – kdo vejde, lidé ze vsi jen ozbrojení, rozhodne server
+  i bez běžící výpravy – `ownHouseVillages`): stojící dům – záměr
   `enter` (kurzor vejití `ENTER_CURSOR` – pouta `war/captive-cursor.png`), staveniště či bouraný
   dům „Dům nestojí.“, cizí mapa „Cizí dům.“ (kurzor zákazu, důvod u kurzoru po kliknutí). Zajatci
   v domě (`CaptiveView.inside`) ve scéně nejsou (`sceneJourneysOf` hlouček vynechá), z výběru
@@ -1539,15 +1588,32 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
     půdorysem po hřeben (`roofRise` – půl vnější šířky, u kužele vnější poloměr; sklon 45° jako
     `church-mesh.ts`); vstup paprsku do hranolu (Cyrus–Beck – i vodorovný paprsek) nad korunou zdi
     části (pata na nejvyšší zemi pod půdorysem jako `ChurchRenderer` + `FOUNDATION_LIFT_M` + výška
-    části) je střecha (`way: 'roof'`), níž zeď či dveře (`door`).
-  - _Útok_ – `churchAttackTarget(hit, aim, village, force)` (`journey-orders.ts`) v `targetAt`
+    části) je kostel; střecha × dveře se nerozlišuje (`ChurchAim` nese jen `id`, `way` zmizel –
+    kudy se útočí, určuje Ctrl, viz _Útok s Ctrl_).
+  - _Útok_ – `churchAttackTarget(hit, aim, village, force, burn)` (`journey-orders.ts`) v `targetAt`
     `useExpeditionOrders` (za mostem, před domem): kostel cizí vsi cizí mapy – tlačítkem Útok
     kdykoli (v míru nájezd začne válku), pravým tlačítkem za války (kurzor Útoku); cíl `{ villageId,
-churchId, way }` (`parseAttack` – `way` jen `door` / `roof`, nic navíc). Člověk, spřežení, vůz či
+churchId, burn? }` (`parseAttack` – `burn` jen `true`, nic navíc). Člověk, spřežení, vůz či
     obydlí pod kurzorem (`BEFORE_CHURCH`) má přednost. Vyhořelý kostel, chybějící luk a les na
     žebřík odmítne server s důvodem u kurzoru („Kostel už vyhořel.“, „Není les na žebřík a nikdo
     nemá luk.“, „Kostel je za vodou a nikdo nemá luk.“ – `verifyChurch`). Staveniště kostela je dál
     Útok na ves (`VILLAGE_KINDS`).
+  - _Útok s Ctrl, Vejít do cizí budovy, Zapálit_ (plán Dobývání budov – Úloha 10; building-capture.md –
+    Rozhraní): `ScenePointer` předává `OrderMode.order`, `primary` i `hover` třetí argument `mods:
+{ ctrl }` (`ctrlKey || metaKey` – na macOS je Ctrl + klik pravé tlačítko; Ctrl se hlídá i na
+    `keydown` / `keyup` okna, takže se kurzor překreslí bez pohybu myši). Útok na obydlí
+    (`buildingAttackTarget(…, burn)`) a kostel s Ctrl nese `burn: true` (server ho probije dveřmi bez
+    Ctrl, s Ctrl zapálí); kurzor nad cizí budovou je `ATTACK_CURSOR`, s Ctrl `BURN_CURSOR` (plamen
+    `war/burn-cursor.png`, z `resources/assault-fire.png`), nad mostem, plotem a ostatním beze změny.
+    Pravé tlačítko na cizí budovu k dispozici (`ExpeditionView.atHand` vsi cizí mapy – `handAt`
+    v `useExpeditionOrders`) je Vejít: `houseClick(hit, null, atHand)` / `churchClick(hit, aim, null,
+atHand)` (kurzor `ENTER_CURSOR` / `CHURCH_CURSOR`, před Útokem); jinak za války Útok. Vyjít
+    z domu (`houseExits`) vezme i lidi hloučků `PartyView.groups[].house` (`people`), panel domu
+    ukáže `selection-house-inside`. Panel cizí budovy (`foreign` v `DwellingBody` a `ChurchBody` –
+    `ForeignBuilding`, `SetFireButton` v `selection/parts.tsx`): k dispozici tlačítko Zapálit
+    (ikona plamene, popisek „Zapálit – shoří, oheň může přeskočit na domy“) → `set-fire`
+    (`parseSetFire` v `expedition-input.ts`: ves a budova `dwelling` / `church`, nic navíc); mimo
+    `atHand` tlačítko není.
   - _Vejít_ – s vybranými vlastními lidmi (ne samotnými zajatci) je pravé tlačítko na kostel vsi
     scény (ne na cizí mapě – tam je kostel jako dosud) Vejít: `churchClick(hit, aim, own)` – kostel
     se střechou → záměr `enter` s `{ kind: 'church', villageId, churchId }` (`parseChurch`; kurzor
@@ -1574,8 +1640,8 @@ churchId, way }` (`parseAttack` – `way` jen `door` / `roof`, nic navíc). Člo
     hutí a stavbyvedoucím aktivní a klik založí staveniště `roofOnly` s id kostela. Test 2: ženy B
     v kostele, skupina A (muži rodu – luky) zápisem před dveřmi, rody ve válce zápisem; tlačítko
     Útok a klik na střechu – bod nad korunou zdi najde háček `churchAt` (`LandscapeScene.churchAt`
-    cizí mapy; klik na střed lodi při náklonu kamery hry vejde zdí – `door`), kliká se jen, dokud
-    poslední záměr Útoku není Útok na střechu. Po vyhraném nájezdu šípy zapálí střechu
+    cizí mapy; klik na střed lodi při náklonu kamery hry vejde zdí – `door`), s Ctrl, kliká se jen,
+    dokud poslední záměr Útoku není Útok na střechu (cíl záměru `mode: 'burn'`). Po vyhraném nájezdu šípy zapálí střechu
     (`JourneyChurch.arrows`, bez plenění), ženy dostanou `smoke-out`, v kostele nezůstane nikdo a po
     dostižení se vzdají (zajatkyně ve výpravě A – aspoň jedna: která na útěku nikomu nepadne do
     rány, uteče – po boji útok skončí a skupina jde domů; 10. 12. 2026 ve dvou z pěti běhů zajali
@@ -1612,11 +1678,40 @@ Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“. Pravid
   otevře dialog s cenami dne a nabídkou B, A koupí 30 kg obilí – po kroku workeru nesou lidé skupiny o 30 kg víc,
   upozornění „Skupina obchodovala – koupila …“, ve schránce domovské vsi A `group-trade-paid` a ve schránce vsi B
   `group-trade` se stejnou částkou (zpracování schránky při dopočtu dne hlídají testy jádra – herní den e2e trvá
-  ≈ 4,8 h); (2) válka rodů zápisem – tlačítko zašedlé s větou „Rod vsi je s vámi ve válce.“, po míru (válka
+  ≈ 4,8 h); (2) válka rodů zápisem – Obchod otevře Odvoz (`group-take`, Dáš prázdná – building-capture.md,
+  Rozhodnutí plánu 12; Esc dialog zavře i s výběrem, vojvodu vybere znovu odznak), po míru (válka
   ukončená zápisem) Obchod koupí, přestože A i B jsou vazalové téhož pána C (zápisem dohod) – jídlo zdarma od
   vazala téhož pána nepřijde, jen Obchod; (3) rod bez mincí – Potvrdit zašedlé „Rod na to nemá mince.“, s mincemi
   a nákupem nad nosnost „Skupina to neunese.“; žádný záměr `trade` a jídlo skupiny beze změny. Snímek dialogu:
   `E2E_SHOTS_DIR` (`obchod-skupiny.png`). Spec je v seznamu projektu `worker` v `playwright.config.ts`.
+
+### Odvoz Obchodem, výprava pro věci a výběr cizí budovy (plán Dobývání budov – Úloha 11)
+
+Spec: building-capture.md – Vybavení budovy (Odvézt), Rozhraní. Rozhoduje server (`takeSpot`, krok výpravy),
+rozhraní jen sestaví objednávku.
+
+- **Odvoz skupiny** – `ExpeditionPersonState.take` (z `PartyView.take` s číslem skupiny, `partyTakeView`) má přednost
+  před `trade`: `expeditionButtons` dá Obchod `enabled` i ve válce (jinak by byl zašedlý `at-war`) a `tradeTarget.take`
+  nese pohled. `GroupTrade` s `target.take` se na ceny neptá (`loadQuote` se nevolá) a ukáže `TakeDialog`: **Dáš** je
+  prázdná, **Dostaneš** je vybavení k dispozici (`atHand.goods` z `TRADE_GOODS` bez lidí + `atHand.raw` s ikonami
+  `RAW_NAMES` v `lib/trade-names.ts`), volné místo (ikona vozu, `room`), potvrzení zašedlé při prázdném výběru
+  a při `goodsWeightKg > room` („Skupina to neunese.“). Potvrzení pošle `onTake` → příkaz `take-goods`
+  (`inputOf` ho předává i s `raw`; `parseExpeditionInput` → `parseTakeGoods` přes `cleanTake` jádra).
+- **Výprava pro věci** – `MarketVillage.fetch` (přehled trhu nese port `fetch: { wars }` – `marketOverviewForPlayer`)
+  přepne v `MarketPanel` cíl na `FetchBlock` (test id `market-fetch*`): Dáš prázdná, Dostaneš `fetch`, bez dnů na trhu
+  a bez náhledu nosičů. Odeslání: `onFetch` (`commands.sendFetch`, `VillagePanels.onFetchMarket`) →
+  `sendFetchPartyAction` (`app/game/actions/market.ts`, vstup `parseFetchPartyInput`, odpověď `FetchSent`) →
+  `sendFetchPartyForPlayer` (`lib/village.ts`, zámek hráče a právo `trade` jako výprava na trh). Důvody
+  odmítnutí: `fetchSentText` (`lib/group-trade-text.ts`). Akce nevrací pohled na ves – lidé a vozy odejdou
+  a ves se přepočte při dalším obnovení pohledu.
+- **Výběr cizí budovy** – na cizí mapě vsi ve válce klik na obydlí či kostel z `ExpeditionView.atHand`
+  (`foreignBuildingAt`, `foreignJourneySelection` s příznakem budovy) ji vybere; `useExpeditionOrders.foreignBuilding`
+  (ves, budova, počet lidí hráče uvnitř – `housedPeople` / `churchPeople`) vykreslí `ForeignJourneyScene` (scéna vsi
+  i s `SelectionPanel` je při sledování vojvody odpojená) jako `selection/foreign.tsx` (`ForeignBuildingPanel`: lidé
+  uvnitř a `SetFireButton` – příkaz `set-fire`). Zapálit jde bez vybraných lidí (vybraná je budova):
+  `useExpeditionOrders.send` pošle `set-fire` s `people: []` za ves scény (`parseExpeditionInput` ho bez
+  lidí pustí) a muže vybere krok výpravy (`commandSetFire`). Budova mimo `atHand` se nevybírá. Návrat na ves výběr zruší. O cizí budově se jinak nic neukazuje (typ ani
+  obyvatele hráč nezná).
 
 ## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)
 

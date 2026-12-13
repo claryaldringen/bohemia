@@ -91,7 +91,8 @@ export function markElite(state: VillageState): void {
 export function holdsManor(state: VillageState, p: Person, day: number): boolean {
   if (!isDynastyTracked(state) || p.dwellingId !== currentLord(state)?.dwellingId) return false;
   const lord = currentLord(state);
-  const manor = villageManorId(state);
+  // dvorec, a když ves dvorec nemá, dům vojvody (seat.ts importuje tento soubor – cyklus)
+  const manor = villageManorId(state) ?? lord?.dwellingId ?? null;
   if (!lord || manor === null || lord.dwellingId !== manor) return false;
   return p.id === lord.id || (p.id === lord.motherId && ageYears(lord.bornDay, day) < AGE.fertile);
 }

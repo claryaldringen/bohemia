@@ -22,7 +22,15 @@ import {
   villageOfPerson,
 } from './journey-homes';
 import { forestDoorFor, forestRegionAt } from './forest-regions';
-import { churchDoorOf, exitGroups, houseDoor, insideGroupIds, sameInside } from './journey-inside';
+import {
+  buildingAtHand,
+  churchDoorOf,
+  exitGroups,
+  houseAtHand,
+  houseDoor,
+  insideGroupIds,
+  sameInside,
+} from './journey-inside';
 import { disarm } from './journey-disarm';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
@@ -49,6 +57,8 @@ import { inFight } from './orders';
 import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol-types';
 import { addLootArms, applyQuivers } from './journey-quiver';
 import { WAR } from './rules-war';
+import { setFire } from './journey-set-fire';
+import { takeAtVillage } from './journey-take';
 import { tradeAtVillage } from './journey-trade';
 import { edgeCrossing } from './world-route';
 
@@ -131,6 +141,9 @@ export function applyCommand(
     case 'trade':
       tradeAtVillage(s, command, chosenMembers(s, command.people), ctx, out);
       break;
+    case 'take-goods':
+      takeAtVillage(s, command, chosenMembers(s, command.people), ctx, out);
+      break;
     case 'army-losses':
       armyLosses(s, command, out);
       break;
@@ -159,6 +172,9 @@ export function applyCommand(
       break;
     case 'exit':
       exitGroups(s, command, s.tick, ctx, out);
+      break;
+    case 'set-fire':
+      setFire(s, command, ctx, out);
       break;
     case 'surrender':
       // Pobít / Odvést / Nechat zaniká (groups.md, řádek 40 – vzdaní jsou zajatci; plán
@@ -649,13 +665,13 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
 /**
  * Komu příkaz hráče platí: živí lidé výpravy z `people` (chybí = všichni), jejichž skupina hráče
  * poslouchá – nejsou to dezertéři (`deserter` – plán 2026-12-06-groups, Úloha B1) ani posel se zprávou
- * (`messenger` – Úloha B15) ani svolaní po konci služby (`serviceOver` – groups.md, 12k) a skupina není
+ * (`messenger` – Úloha B15) ani výprava pro věci (`fetch` – Úloha 8) ani svolaní po konci služby (`serviceOver` – groups.md, 12k) a skupina není
  * napadená (bez `engaged`; rozkaz, Útok a lov jí dává hráč záměrem `defend` do výpravy boje); zajatci
  * nikdy – neútočí, nehlídají, nesedlají (Úloha 4 – Jdi a Domů jim dává `chosenCaptives`). Příkazy,
  * které boj neopouštějí (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat), platí i napadené
  * skupině (`engagedToo` – jako útočníkovi v boji; Úloha B6, návrh Clauda); v pořadí `members`.
  */
-function chosenMembers(
+export function chosenMembers(
   s: JourneyState,
   people: readonly number[] | undefined,
   engagedToo = false,
@@ -664,7 +680,11 @@ function chosenMembers(
     s.parties
       .filter(
         (p) =>
-          (p.engaged !== undefined && !engagedToo) || p.deserter || p.serviceOver || p.messenger,
+          (p.engaged !== undefined && !engagedToo) ||
+          p.deserter ||
+          p.serviceOver ||
+          p.messenger ||
+          p.fetch,
       )
       .map((p) => p.id),
   );
@@ -697,7 +717,7 @@ function chosenCaptives(
       ? null
       : new Set(command.captives.map((ref) => memberKey({ ref })));
   const deaf = new Set(
-    s.parties.filter((p) => p.engaged !== undefined || p.messenger).map((p) => p.id),
+    s.parties.filter((p) => p.engaged !== undefined || p.messenger || p.fetch).map((p) => p.id),
   );
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   const inside = insideGroupIds(s);
@@ -917,17 +937,21 @@ export function herdersOf(s: JourneyState, animals: readonly number[]): JourneyM
 function leadGroups(s: JourneyState): Set<number> {
   const deaf = new Set(
     s.parties
-      .filter((p) => p.engaged !== undefined || p.deserter || p.serviceOver || p.messenger)
+      .filter(
+        (p) => p.engaged !== undefined || p.deserter || p.serviceOver || p.messenger || p.fetch,
+      )
       .map((p) => p.id),
   );
   return new Set(s.groups.filter((g) => !g.inside && !deaf.has(g.party)).map((g) => g.id));
 }
 
 /**
- * Vejít do domu (groups.md, řádek 40; Úloha 7 plánu 2026-12-08-captives-forest-herds): jen dům vsi
- * výpravy (`homeVillageIds` – dům cizí vsi či cizího rodu se zahodí), který stojí (`houseDoor`).
- * Vybraní (jako `order`) jdou ke dveřím rozkazem Jdi a hloučky jejich skupiny nesou `entering` – po
- * dojití zajatci vejdou, ostatní stojí u dveří (`settleInside`).
+ * Vejít do domu (groups.md, řádek 40; Úloha 7 plánu 2026-12-08-captives-forest-herds; Úloha 4 plánu
+ * Dobývání budov): dům vsi výpravy (`homeVillageIds`), nebo obydlí cizí vsi k dispozici
+ * (`houseAtHand` – válka a uvnitř nikdo jiného rodu; ves na mapě prvního z vybraných), který stojí
+ * (`houseDoor`); jinak se příkaz zahodí. Vybraní (jako `order`, do domu vlastní vsi i lidé ze vsi
+ * `recruits`) jdou ke dveřím rozkazem Jdi a hloučky jejich skupiny nesou `entering` – po dojití
+ * vejdou zajatci a ozbrojení, ostatní stojí u dveří (`settleInside`).
  */
 function enterHouse(
   s: JourneyState,
@@ -936,21 +960,35 @@ function enterHouse(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  if (!homeVillageIds(s).includes(t.villageId)) return;
-  const door = houseDoor(s, t.villageId, t.dwellingId, ctx);
+  const own = homeVillageIds(s).includes(t.villageId);
+  const cell = own ? homeOf(s, t.villageId).cell : cellOfChosen(s, command);
+  if (cell === null) return;
+  if (!houseAtHand(s, t.villageId, t.dwellingId, cell, ctx)) return;
+  const door = houseDoor(s, t.villageId, t.dwellingId, ctx, cell);
   if (door === null) return;
   const party = orderPeople(
     s,
     {
       kind: 'order',
-      order: { kind: 'go', pos: door, cell: { ...homeOf(s, t.villageId).cell } },
-      ...(command.people === undefined ? {} : { people: command.people }),
-      ...(command.captives === undefined ? {} : { captives: command.captives }),
+      order: { kind: 'go', pos: door, cell: { ...cell } },
+      ...pick(command),
+      ...(own && command.recruits !== undefined ? { recruits: command.recruits } : {}),
+      ...(own && command.home !== undefined ? { home: command.home } : {}),
     },
     out,
   );
   if (party === null) return;
   for (const g of s.groups) if (g.party === party.id) g.entering = { ...t };
+}
+
+/** Mapa, na které stojí první z vybraných lidí `command` (cizí ves, do jejíhož domu jdou); jinak null. */
+function cellOfChosen(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'enter' }>,
+): GridCell | null {
+  const first = chosenMembers(s, command.people)[0];
+  const g = first === undefined ? undefined : s.groups.find((x) => x.id === first.group);
+  return g === undefined ? null : { ...g.cell };
 }
 
 /**
@@ -967,17 +1005,20 @@ function enterChurch(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  if (!homeVillageIds(s).includes(t.villageId)) return;
+  const own = homeVillageIds(s).includes(t.villageId);
+  const cell = own ? homeOf(s, t.villageId).cell : cellOfChosen(s, command);
+  if (cell === null) return;
+  if (!buildingAtHand(s, t.villageId, { kind: 'church', churchId: t.churchId }, cell, ctx)) return;
   const door = churchDoorOf(s, t.villageId, t.churchId, ctx);
   if (door === null) return;
   const party = orderPeople(
     s,
     {
       kind: 'order',
-      order: { kind: 'go', pos: door, cell: { ...homeOf(s, t.villageId).cell } },
+      order: { kind: 'go', pos: door, cell: { ...cell } },
       ...pick(command),
-      ...(command.recruits === undefined ? {} : { recruits: command.recruits }),
-      ...(command.home === undefined ? {} : { home: command.home }),
+      ...(own && command.recruits !== undefined ? { recruits: command.recruits } : {}),
+      ...(own && command.home !== undefined ? { home: command.home } : {}),
     },
     out,
   );

@@ -14,6 +14,7 @@ import {
   houseActions,
   housePanel,
   houseSpareOutlook,
+  domainSpareOutlook,
   issueInvite,
   openNegotiation,
   rejectNegotiation,
@@ -24,6 +25,8 @@ import {
   revokeInvite,
   withdrawNegotiation,
   type HousePanelData,
+  type DomainSpareMode,
+  type DomainSpareResult,
   type MacroSpare,
   type NegotiateResult,
   type IssueInviteResult,
@@ -232,6 +235,35 @@ export async function houseSpareForPlayer(
 ): Promise<{ spare: MacroSpare } | { error: string }> {
   const result = await houseSpareOutlook(gameDeps(), { playerId, ...input });
   return result.ok ? { spare: result.spare } : { error: result.reason };
+}
+
+/** Přehled domény pro web: řádky sídel a součet; v ročním režimu i vybraný a letošní rok. */
+export type DomainSpareData = Pick<
+  Extract<DomainSpareResult, { ok: true }>,
+  'mode' | 'spare' | 'villages' | 'year' | 'currentYear'
+>;
+
+/**
+ * Přehled domény hráčova rodu (záložka Doména) – počítá se jen na vyžádání. `year` – rok ročního
+ * přírůstku (chybí = letošek); letošní rok je herní den hráče.
+ */
+export async function domainSpareForPlayer(
+  playerId: string,
+  mode: DomainSpareMode = 'stock',
+  year?: number,
+): Promise<DomainSpareData | { error: string }> {
+  const today = mode === 'yearly' ? await playerToday(playerId) : null;
+  const result = await domainSpareOutlook(gameDeps(), {
+    playerId,
+    mode,
+    ...(year === undefined ? {} : { year }),
+    ...(today?.ok ? { today: today.day } : {}),
+  });
+  if (!result.ok) return { error: result.reason };
+  const { mode: shown, spare, villages, year: picked, currentYear } = result;
+  return picked === undefined || currentYear === undefined
+    ? { mode: shown, spare, villages }
+    : { mode: shown, spare, villages, year: picked, currentYear };
 }
 
 /** Hráč za svůj rod vypoví dohodu (jako pán i jako vazal); platí hned. */

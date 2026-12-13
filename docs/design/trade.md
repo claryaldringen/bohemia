@@ -37,6 +37,9 @@ a smysl přebytkům (obilí, sýr, maso, klády po mýcení) – jen se surovina
 
 ## Dvorec vojvody
 
+- **Role dvorce nepřeskakuje** (Martin 13. 12. 2026): dvorec je samostatná budova a jeden na ves, ves
+  bez dvorce ho smí postavit z nabídky staveb a dvorec se smí přestavět na kámen – podrobnosti
+  v [dvorec](manor.md).
 - **Dvůr od prvního dne** (Martin 10. 12. 2026: „první obytná stavba ať je dvorec vojvody. I když
   to bude zemnice, tak celý ten dvorec musí být obehnaný polským plotem tak, aby se jeho plocha už
   neměnila“; „Ano“ k výkladu Clauda a „ano“ k jedné stavbě se zemnicí napřed): první obydlí, které

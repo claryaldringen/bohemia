@@ -2,11 +2,13 @@ import { churchRoofed } from '../village/buildings/church-roof';
 import { churchStock, type ChurchStock } from '../village/core/church-stores';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
+import { goneFromBuilding } from './building-access';
 import { arrowStep, inBowRange, isBowman } from './journey-arrows';
 import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
-import { approach, endAttack, mannedGroups, openDoorFight } from './journey-fight';
-import { churchGroupsIn, outsidePresences } from './journey-inside';
+import { afterFire, defendersOf, fightAtDoor } from './journey-door-fight';
+import { endAttack, mannedGroups } from './journey-fight';
+import { churchGroupsIn, smokeOut } from './journey-inside';
 import { sameTarget } from './journey-parties';
 import { houseReachable, loadGoods, plunderersIn } from './journey-plunder';
 import { approachVillage, villageTargetOf } from './journey-raid';
@@ -85,7 +87,7 @@ export function approachChurch(
   const t = p.attack as ChurchTarget;
   const job = churchOf(s, t);
   if (job?.litDay !== undefined) {
-    afterFire(s, p, t, job, tick, ctx, out);
+    afterChurchFire(s, p, t, job, tick, ctx, out);
     return;
   }
   if (!churchStands(s, t, ctx)) {
@@ -97,17 +99,27 @@ export function approachChurch(
     return;
   }
   if (p.engaged !== undefined) return;
+  if (t.mode === 'enter') {
+    enterChurch(s, p, own, t, job, tick, ctx, out);
+    return;
+  }
+  if (t.hand === true) {
+    torchChurch(s, p, own, t, ctx, out);
+    return;
+  }
   // lidé v kostele – dveře jsou zavřené: útok na zeď či dveře je napřed vyrazí, na střechu zapálí;
   // poražení u dveří (`beaten`) se nepočítají – kdo z nich zůstal (ranění), dostane jen kouř
   const present = defendersIn(s, t, ctx);
   const inside = present.filter((d) => !(job?.beaten ?? []).some((x) => sameTarget(x, d)));
-  if (inside.length > 0 && t.way === 'door' && doorReachable(s, own, t, ctx)) {
+  const byDoor = t.mode === undefined && t.way === 'door';
+  if (inside.length > 0 && byDoor && doorReachable(s, own, t, ctx)) {
     if (!job?.doorBroken) breakDoor(s, p, own, t, ctx, out);
-    else fightAtDoor(s, p, own, t, inside[0]!, tick, ctx, out);
+    else churchDoorFight(s, p, own, t, inside[0]!, tick, ctx, out);
     return;
   }
   let left: ChurchStock | undefined = job?.left;
-  if (inside.length === 0 && !job?.plundered && doorReachable(s, own, t, ctx)) {
+  if (t.mode === 'burn') left = burnLeft(s, t, ctx);
+  else if (inside.length === 0 && !job?.plundered && doorReachable(s, own, t, ctx)) {
     // prázdný kostel: muž u dveří – naložit, kolik unesou, zbytek shoří se střechou
     if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
     const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
@@ -127,6 +139,82 @@ export function approachChurch(
   if (how !== null) lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), how, present);
   // lidé uvnitř – útok počká, až vyjdou (`afterFire`)
   if (how === null || present.length === 0) endAttack(s, p, out);
+}
+
+/**
+ * Útok bez Ctrl (`mode: 'enter'`; plán Dobývání budov – Úloha 3): lidé v kostele (bez poražených
+ * u dveří) – vyrazit dveře a boj u dveří jako dřív; ke dveřím se nedá dojít – útok skončí bez
+ * události. Kostel prázdný nebo po výhře u dveří: muži dojdou ke dveřím a útok skončí – nic se
+ * nenaloží ani nezapálí. Mění stav na místě.
+ */
+function enterChurch(
+  s: JourneyState,
+  p: JourneyParty,
+  own: readonly JourneyGroup[],
+  t: ChurchTarget,
+  job: JourneyChurch | undefined,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (!doorReachable(s, own, t, ctx)) {
+    endAttack(s, p, out);
+    return;
+  }
+  const inside = defendersIn(s, t, ctx).filter(
+    (d) => !(job?.beaten ?? []).some((x) => sameTarget(x, d)),
+  );
+  if (inside.length > 0) {
+    if (!job?.doorBroken) breakDoor(s, p, own, t, ctx, out);
+    else churchDoorFight(s, p, own, t, inside[0]!, tick, ctx, out);
+    return;
+  }
+  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
+  const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
+  if (plunderersIn(s, at).length === 0) return;
+  endAttack(s, p, out);
+}
+
+/**
+ * Zapálit tlačítkem (`hand`; plán Dobývání budov – Úloha 6): muž dojde ke dveřím (`menAtSite`, ke
+ * dveřím se nedá dojít – útok skončí) a v taktu příchodu střechu zapálí (`lightChurch` – shoří se
+ * svíčkami a vínem, co v kostele zůstalo; lidem uvnitř `smoke-out`). Je-li kostel plný cizích lidí,
+ * útok počká, až vyjdou (`afterChurchFire`); jinak skončí. Mění stav na místě.
+ */
+function torchChurch(
+  s: JourneyState,
+  p: JourneyParty,
+  own: readonly JourneyGroup[],
+  t: ChurchTarget,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (!doorReachable(s, own, t, ctx)) {
+    endAttack(s, p, out);
+    return;
+  }
+  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
+  const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
+  if (plunderersIn(s, at).length === 0) return;
+  const present = defendersIn(s, t, ctx);
+  lightChurch(s, t, out, burnLeft(s, t, ctx), 'hand', present);
+  smokeOut(s, t.villageId, { kind: 'church', churchId: t.churchId }, ctx, out);
+  if (present.length === 0) endAttack(s, p, out);
+}
+
+/**
+ * Svíčky a víno kostela cíle `t`, které shoří při Útoku s Ctrl: zásoby kostela (`churchStock`) minus
+ * to, co výprava z kostela už vzala a ves o tom ještě neví (`goneFromBuilding`).
+ */
+function burnLeft(s: JourneyState, t: ChurchTarget, ctx: TickContext): ChurchStock {
+  const stock = churchStockOf(s, t, ctx);
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  const gone = goneFromBuilding(s, t.villageId, village, { kind: 'church', churchId: t.churchId });
+  return {
+    waxKg: Math.max(0, stock.waxKg - (gone.wax ?? 0)),
+    wineL: Math.max(0, stock.wineL - (gone.wine ?? 0)),
+  };
 }
 
 /**
@@ -150,14 +238,11 @@ function breakDoor(
 }
 
 /**
- * Boj u vyražených dveří kostela cíle `t` se skupinou `d` z kostela (Rozhodnutí plánu 6, Úloha 9):
- * hloučky `own` jdou ke dveřím (`menAtSite`); stojí-li tam někdo, otevře se boj u dveří
- * (`openDoorFight` – lidé skupiny z faktů mapy, fronta `doorQueue`). Bojuje-li skupina v boji jiné
- * výpravy, útočníci počkají u dveří. Nikdo z lidí v kostele nemůže bojovat (ranění) – skupina je
- * poražená (`beaten`; v dalším taktu kořist a zapálení); útočníci nemají nikoho k boji – útok
- * skončí. Mění stav na místě.
+ * Boj u vyražených dveří kostela cíle `t` se skupinou `d` z kostela (Rozhodnutí plánu 6, Úloha 9;
+ * společná část `fightAtDoor` v `journey-door-fight.ts`). Skupina, která nemůže bojovat (ranění), je
+ * poražená (`beaten`; v dalším taktu kořist a zapálení).
  */
-function fightAtDoor(
+function churchDoorFight(
   s: JourneyState,
   p: JourneyParty,
   own: readonly JourneyGroup[],
@@ -167,28 +252,17 @@ function fightAtDoor(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
-  const x = churchGroupsIn(factsOn(t.cell, ctx), t.villageId, t.churchId).find((y) =>
-    sameTarget(y, d),
-  );
-  if (x === undefined || (x.fight !== null && x.fight.journeyId !== s.id)) return;
+  const inside = churchGroupsIn(factsOn(t.cell, ctx), t.villageId, t.churchId);
   const door = { villageId: t.villageId, churchId: t.churchId, at: { ...t.pos } };
-  const start = openDoorFight(s, p, d, t.cell, x, door, tick, ctx, out);
-  if (start === 'no-defenders') {
-    const job = churchOf(s, t)!;
-    (job.beaten ??= []).push({ ...d });
-  } else if (start === 'no-attackers') endAttack(s, p, out);
+  fightAtDoor(s, p, own, t, inside, door, d, tick, ctx, out);
 }
 
 /**
- * Po zapálení (Rozhodnutí plánu 8): první skupina z `JourneyChurch.defenders`, která podle faktů mapy
- * stojí venku s lidmi na mapě kostela, je nový cíl – Útok na skupinu (`approach` v tomto taktu:
- * v dohledu boj, jinak k ní jdou); ozbrojení se brání, neozbrojení se po dostižení vzdají (groups.md,
- * řádek 43 – `yield.ts`). Je-li některá ještě v kostele (`smoke-out` k ní nedošel), útok počká; nikdo
- * uvnitř ani venku (výprava skončila, odešli z mapy) – útok skončí. Starší bod bez `defenders` – útok
- * skončí jako dřív.
+ * Po zapálení (Rozhodnutí plánu 8): útok jde za první skupinou z `JourneyChurch.defenders`, která
+ * vyšla z kostela (`afterFire` v `journey-door-fight.ts`); starší bod bez `defenders` – útok skončí
+ * jako dřív.
  */
-function afterFire(
+function afterChurchFire(
   s: JourneyState,
   p: JourneyParty,
   t: ChurchTarget,
@@ -197,19 +271,9 @@ function afterFire(
   ctx: TickContext,
   out: TickOut,
 ): void {
-  const defenders = job.defenders ?? [];
-  const facts = defenders.length > 0 ? factsOn(t.cell, ctx) : [];
-  const outside = outsidePresences(facts).filter((x) =>
-    x.groups.some((g) => sameCell(g.cell, t.cell) && g.members.length > 0),
-  );
-  const next = defenders.find((d) => outside.some((x) => sameTarget(x, d)));
-  if (next !== undefined) {
-    p.attack = { ...next };
-    approach(s, p, tick, ctx, out);
-    return;
-  }
-  const inside = churchGroupsIn(facts, t.villageId, t.churchId);
-  if (!defenders.some((d) => inside.some((x) => sameTarget(x, d)))) endAttack(s, p, out);
+  const inside = (facts: readonly PartyPresence[]): PartyPresence[] =>
+    churchGroupsIn(facts, t.villageId, t.churchId);
+  afterFire(s, p, t.cell, job.defenders, inside, tick, ctx, out);
 }
 
 /**
@@ -217,13 +281,7 @@ function afterFire(
  * skupinu, každá jednou (pořadí z fakt). Vlastní výprava se nepočítá – kostel cizí vsi.
  */
 function defendersIn(s: JourneyState, t: ChurchTarget, ctx: TickContext): PartyTarget[] {
-  const found: PartyTarget[] = [];
-  for (const x of churchGroupsIn(factsOn(t.cell, ctx), t.villageId, t.churchId)) {
-    if (x.journeyId === s.id || found.some((d) => sameTarget(d, x))) continue;
-    const { journeyId, partyId, playerId, houseId, villageId } = x;
-    found.push({ kind: 'party', journeyId, partyId, playerId, houseId, villageId });
-  }
-  return found;
+  return defendersOf(churchGroupsIn(factsOn(t.cell, ctx), t.villageId, t.churchId), s.id);
 }
 
 /** Fakta skupin výprav na mapě `cell` (i v kostele); svět bez dotazu – žádné, nenačtené – `MissingData`. */
@@ -286,7 +344,7 @@ export function lightChurch(
   t: ChurchTarget,
   out: TickOut,
   left: ChurchStock,
-  how: 'arrows' | 'ladder',
+  how: 'arrows' | 'ladder' | 'hand',
   inside: readonly PartyTarget[] = [],
 ): void {
   markChurch(s, t, {

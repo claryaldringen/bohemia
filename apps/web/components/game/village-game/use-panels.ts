@@ -51,6 +51,11 @@ export interface Panels {
   /** Otevře záložku Válka (zavře nabídku, Rod a Vazalové) a načte rod a ohlášené průchody znovu. */
   openWar: () => void;
   closeWar: () => void;
+  /** Záložka Doména v knize je otevřená (`useHistoryPanels` – `domain`). */
+  domainOpen: boolean;
+  /** Otevře záložku Doména (zavře nabídku, Rod, Vazalové a Válku). */
+  openDomain: () => void;
+  closeDomain: () => void;
   /** Ohlášené průchody vojsk, na které hráč odpovídá (záložka Válka). */
   passages: PassageView[];
   refreshPassages: () => Promise<void>;
@@ -112,6 +117,7 @@ export function usePanels({
   const [houseOpen, setHouseOpen] = useState(false);
   const [vassalsOpen, setVassalsOpen] = useState(false);
   const [warOpen, setWarOpen] = useState(false);
+  const [domainOpen, setDomainOpen] = useState(false);
   // Záložka Rod (family-tree.md – Záložky knihy): rodokmen, pečeť nástupnictví a Jídlo domény;
   // rodokmen čte celé stavy vsí rodu, proto jen při otevření záložky (Rozhodnutí plánu 10)
   const [family, setFamily] = useState<FamilyView | null>(null);
@@ -132,6 +138,7 @@ export function usePanels({
     setMenuOpen(false);
     setVassalsOpen(false);
     setWarOpen(false);
+    setDomainOpen(false);
     setHouseError(null);
     setHouseOpen(true);
     void refreshHouse();
@@ -143,6 +150,7 @@ export function usePanels({
     setMenuOpen(false);
     setHouseOpen(false);
     setWarOpen(false);
+    setDomainOpen(false);
     setHouseError(null);
     setVassalsOpen(true);
     void refreshHouse();
@@ -193,10 +201,20 @@ export function usePanels({
     setHouseOpen(false);
     setVassalsOpen(false);
     setWarOpen(true);
+    setDomainOpen(false);
     void refreshHouse();
     void refreshPassages();
   }, [refreshHouse, refreshPassages]);
   const closeWar = useCallback((): void => setWarOpen(false), []);
+  // Záložka Doména (Martin 13. 12. 2026): přebytek vlastních vsí rodu; panel si výhled načte sám
+  const openDomain = useCallback((): void => {
+    setMenuOpen(false);
+    setHouseOpen(false);
+    setVassalsOpen(false);
+    setWarOpen(false);
+    setDomainOpen(true);
+  }, []);
+  const closeDomain = useCallback((): void => setDomainOpen(false), []);
   // Ochrana je živá s daty vsi (server-events.md – Klient): při otevření záložky a za otevřené
   // záložky s každými novými daty zobrazené vsi (událost ze serveru, `pollVillage`) se načte znovu –
   // muž pána, který do vsi dorazí, se ukáže hned. Otisk pohledu (`stamp`) se mění jen s novými
@@ -274,6 +292,7 @@ export function usePanels({
     setHouseOpen(false);
     setVassalsOpen(false);
     setWarOpen(false);
+    setDomainOpen(false);
     setMenuOpen(true);
   }, []);
   const closeMenu = useCallback((): void => setMenuOpen(false), []);
@@ -281,6 +300,7 @@ export function usePanels({
     setHouseOpen(false);
     setVassalsOpen(false);
     setWarOpen(false);
+    setDomainOpen(false);
     setMenuOpen(false);
     closeMarket();
   }, [closeMarket]);
@@ -300,6 +320,9 @@ export function usePanels({
     warOpen,
     openWar,
     closeWar,
+    domainOpen,
+    openDomain,
+    closeDomain,
     passages,
     refreshPassages,
     protection,

@@ -101,15 +101,19 @@ export const villageYear = pgTable(
     hungryDays: integer('hungry_days').notNull(),
     fieldM2: integer('field_m2').notNull(),
     sownM2: integer('sown_m2').notNull(),
-    // stáda, správce, stavby, odchody synů, pohromy
+    // stáda, správce, stavby, odchody synů, pohromy, zásoby na konci roku
     data: jsonb('data').$type<VillageYearData>().notNull(),
     writtenAt: timestamp('written_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [primaryKey({ columns: [table.villageId, table.year] })],
 );
 
-/** Část řádku deníku, která nemá vlastní sloupec. */
+/**
+ * Část řádku deníku, která nemá vlastní sloupec. Zásoby vsi na konci roku (`stock` – roční
+ * přírůstek v záložce Doména) řádky zapsané před 13. 12. 2026 nemají.
+ */
 export type VillageYearData = Pick<
   VillageYearRow,
   'herds' | 'stewardOn' | 'built' | 'sonsLeft' | 'disasters' | 'chronicleFull'
->;
+> &
+  Partial<Pick<VillageYearRow, 'stock'>>;

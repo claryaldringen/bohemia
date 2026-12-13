@@ -11,6 +11,7 @@ import { ageGroup, ageYears, isAway } from '../village/people/people';
 import { newcomerHome } from '../village/trade/people-trade';
 import { isPeopleGood } from '../village/trade/goods';
 import { addGood } from '../village/trade/trade';
+import { addCraftRaw } from '../village/crafts/craft-raw';
 import { breachFortification } from '../village/fortification/breach';
 import { setStewardOn } from '../village/steward/steward-state';
 import { rehomePeople } from '../village/people/transfer-people';
@@ -731,6 +732,8 @@ function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   if ((loot.wineL ?? 0) > 0) state.wineL = (state.wineL ?? 0) + loot.wineL!;
   // svíčky z vypleněného kostela do zásoby vosku (plán 2026-12-10-church-attack – Rozhodnutí 10)
   if ((loot.waxKg ?? 0) > 0) addGood(state, 'wax', loot.waxKg!, day);
+  // suroviny dílen odvezené z budov (plán Dobývání budov, Rozhodnutí plánu 5)
+  if (loot.raw) addCraftRaw(state, loot.raw);
   // šípy a luky z bojiště do zásoby vsi (archery.md – Pravidla 5.4 a 6.17)
   addArms(state, loot);
   // zboží karavany kupců (Úloha B14) jako koupené – vozy nové, voli do ohrad, mince do měšce vsi

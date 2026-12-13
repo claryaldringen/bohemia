@@ -1,5 +1,6 @@
 import {
   cleanPatrolSettings,
+  cleanTake,
   validPatrolSettings,
   validTradeOrder,
   type ExpeditionCommand,
@@ -102,8 +103,8 @@ function parseCarts(value: unknown): number[] | null {
  * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
  * nezáporná celá čísla, `force` boolean; nebo Útok na ves `target: { villageId, personId? }`, na
  * karavanu kupců `target: { caravanKey }`, na most vsi `target: { villageId, bridgeId }`, na
- * dřevěnou stavbu `target: { villageId, dwellingId }`, nebo na kostel `target: { villageId,
- * churchId, way }`; jinak null.
+ * dřevěnou stavbu `target: { villageId, dwellingId, burn? }`, nebo na kostel `target: { villageId,
+ * churchId, burn? }` (`burn: true` – Útok s Ctrl rovnou zapálí); jinak null.
  */
 function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target, force } = value;
@@ -134,16 +135,20 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     if (villageId.length === 0 || villageId.length > 64) return null;
     return { kind: 'attack', target: { villageId, bridgeId }, force };
   }
-  // Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka 2): `{ villageId, churchId, way }`
-  // – jako most, kostel nezáporné celé číslo, `way` střecha (`roof`) či dveře (`door`), nic navíc
+  // Útok na kostel (plán Dobývání budov – Úloha 3): `{ villageId, churchId, burn? }` – jako most,
+  // kostel nezáporné celé číslo, `burn` jen `true` (Útok s Ctrl), nic navíc
   if ('churchId' in target) {
-    const { villageId, churchId, way } = target;
-    if (Object.keys(target).length !== 3 || typeof villageId !== 'string' || !id(churchId)) {
+    const { villageId, churchId, burn } = target;
+    if (Object.keys(target).length !== (burn === undefined ? 2 : 3)) return null;
+    if (typeof villageId !== 'string' || !id(churchId) || (burn !== undefined && burn !== true)) {
       return null;
     }
     if (villageId.length === 0 || villageId.length > 64) return null;
-    if (way !== 'door' && way !== 'roof') return null;
-    return { kind: 'attack', target: { villageId, churchId, way }, force };
+    return {
+      kind: 'attack',
+      target: { villageId, churchId, ...(burn === true ? { burn } : {}) },
+      force,
+    };
   }
   // Útok na dřevěnou stavbu (plán 2026-12-10-wooden-fire): `{ villageId, structure }` – úsek či
   // brána s `fortificationId` a `segment`, ohrada, modla a svatyně s `id`, nic navíc
@@ -174,15 +179,20 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     }
     return null;
   }
-  // Útok na stavbu (groups.md – 31–35): `{ villageId, dwellingId }` – jako most, obydlí nezáporné
-  // celé číslo, nic navíc
+  // Útok na stavbu (groups.md – 31–35): `{ villageId, dwellingId, burn? }` – jako most, obydlí
+  // nezáporné celé číslo, `burn` jen `true` (Útok s Ctrl), nic navíc
   if ('dwellingId' in target) {
-    const { villageId, dwellingId } = target;
-    if (Object.keys(target).length !== 2 || typeof villageId !== 'string' || !id(dwellingId)) {
+    const { villageId, dwellingId, burn } = target;
+    if (Object.keys(target).length !== (burn === undefined ? 2 : 3)) return null;
+    if (typeof villageId !== 'string' || !id(dwellingId) || (burn !== undefined && burn !== true)) {
       return null;
     }
     if (villageId.length === 0 || villageId.length > 64) return null;
-    return { kind: 'attack', target: { villageId, dwellingId }, force };
+    return {
+      kind: 'attack',
+      target: { villageId, dwellingId, ...(burn === true ? { burn } : {}) },
+      force,
+    };
   }
   // Útok na ves (Úloha B4b): `{ villageId, personId? }` – neprázdné id vsi (nejvýš 64 znaků),
   // vesničan v boji nájezdu (řízení mužů v nájezdu) nezáporné celé číslo, nic navíc
@@ -240,6 +250,37 @@ function parseChurch(target: Record<string, unknown>): ExpeditionCommand | null 
   return { kind: 'enter', target: { kind: 'church', villageId, churchId: churchId as number } };
 }
 
+/** Nezáporné celé číslo (id budovy). */
+const idOf = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+
+/**
+ * Zapálit cizí budovu (plán Dobývání budov – Úloha 10): `{ kind: 'set-fire', villageId, building }`
+ * – id vsi neprázdný řetězec (nejvýš 64 znaků), budova `{ kind: 'dwelling', dwellingId }` nebo
+ * `{ kind: 'church', churchId }` s nezáporným celým číslem, nic navíc; jinak null.
+ */
+function parseSetFire(value: Record<string, unknown>): ExpeditionCommand | null {
+  const { villageId, building } = value;
+  if (Object.keys(value).length !== 3 || !isRecord(building)) return null;
+  if (typeof villageId !== 'string' || villageId.length === 0 || villageId.length > 64) return null;
+  if (Object.keys(building).length !== 2) return null;
+  const { kind } = building;
+  if (kind === 'dwelling' && idOf(building.dwellingId)) {
+    return {
+      kind: 'set-fire',
+      villageId,
+      building: { kind, dwellingId: building.dwellingId as number },
+    };
+  }
+  if (kind === 'church' && idOf(building.churchId)) {
+    return {
+      kind: 'set-fire',
+      villageId,
+      building: { kind, churchId: building.churchId as number },
+    };
+  }
+  return null;
+}
+
 /**
  * Vejít do hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
  * `{ kind: 'forest', cell: { x, y }, pos: { x, z } }` – mapa celá čísla, místo kliknutí konečná
@@ -287,6 +328,19 @@ function parseTrade(value: Record<string, unknown>): ExpeditionCommand | null {
 }
 
 /**
+ * Odvézt (plán Dobývání budov – Úloha 11): `{ kind: 'take-goods', villageId, wants, raw? }` bez
+ * dalších klíčů; zboží obchodu (mince, zlato) a suroviny dílen, kladná konečná množství, kusové
+ * celé (`cleanTake` – táž kontrola jako use-case); jinak null.
+ */
+function parseTakeGoods(value: Record<string, unknown>): ExpeditionCommand | null {
+  if (Object.keys(value).length !== (value.raw === undefined ? 3 : 4)) return null;
+  const villageId = hostIdOf(value.villageId);
+  const order = cleanTake({ wants: value.wants, raw: value.raw });
+  if (villageId === null || order === null) return null;
+  return { kind: 'take-goods', villageId, ...order };
+}
+
+/**
  * Náhled ceny Obchodu `{ villageId, people, hostId }` (domovská ves výpravy, lidé skupiny a ves, kde
  * skupina stojí) bez dalších klíčů; jinak null.
  */
@@ -312,6 +366,8 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
   if (value.kind === 'attack') return parseAttack(value);
   if (value.kind === 'enter') return parseEnter(value);
   if (value.kind === 'trade') return parseTrade(value);
+  if (value.kind === 'set-fire') return parseSetFire(value);
+  if (value.kind === 'take-goods') return parseTakeGoods(value);
   if (
     value.kind === 'saddle' ||
     value.kind === 'dismount' ||
@@ -370,13 +426,15 @@ export function parseExpeditionInput(raw: unknown): {
   const animals = withAnimals ? parseAnimals(raw.animals) : null;
   const villageAnimals = withHerd ? parseVillageAnimals(raw.villageAnimals) : null;
   if ((withAnimals && animals === null) || (withHerd && villageAnimals === null)) return null;
-  // bez lidí jen zajatci, nebo kusy výpravy (pasáka najde server); kusy vsi jdou jen s lidmi
+  const command = parseCommand(raw.command);
+  // bez lidí jen zajatci, nebo kusy výpravy (pasáka najde server); kusy vsi jdou jen s lidmi;
+  // Zapálit z panelu cizí budovy (vybraná je budova – muže vybere krok výpravy)
   const noPeople =
-    (withCaptives || (animals !== null && animals.length > 0)) && villageAnimals === null;
+    ((withCaptives || (animals !== null && animals.length > 0)) && villageAnimals === null) ||
+    command?.kind === 'set-fire';
   const people =
     noPeople && Array.isArray(raw.people) && raw.people.length === 0 ? [] : parsePeople(raw.people);
   const carts = withCarts ? parseCarts(raw.carts) : [];
-  const command = parseCommand(raw.command);
   if (villageId === null || people === null || carts === null || command === null) return null;
   if (withCaptives && captives === null) return null;
   return {

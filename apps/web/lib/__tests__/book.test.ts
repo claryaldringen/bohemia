@@ -9,12 +9,21 @@ const none: BookTabs = { chronicle: false, world: null };
 
 describe('BOOK_TABS – pořadí záložek', () => {
   it('Upozornění první, pak Kronika, Svět, Rod, Vazalové (family-tree.md) a Válka', () => {
-    expect(BOOK_TABS).toEqual(['notices', 'chronicle', 'world', 'house', 'vassals', 'war']);
+    expect(BOOK_TABS).toEqual([
+      'notices',
+      'chronicle',
+      'world',
+      'house',
+      'vassals',
+      'domain',
+      'war',
+    ]);
   });
 
   it('názvy záložek Rod a Vazalové', () => {
     expect(BOOK_TAB_NAMES.house).toBe('Rod');
     expect(BOOK_TAB_NAMES.vassals).toBe('Vazalové');
+    expect(BOOK_TAB_NAMES.domain).toBe('Doména');
   });
 });
 

@@ -63,6 +63,7 @@ import {
   clampChurchDims,
 } from './church-geometry';
 import { churchRoofed } from './church-roof';
+import { stoneManorCost, stoneManorRoofCost } from './stone-manor';
 import { giveWayToBuilding, type TakenLand } from './land-taken';
 
 const EPS = 1e-9;
@@ -94,6 +95,20 @@ export function mastersPresent(state: Pick<VillageState, 'people'>): ReadonlySet
   const out = new Set<MasonCraft>();
   for (const p of state.people) if (p.mason !== undefined && !p.away) out.add(p.mason);
   return out;
+}
+
+/**
+ * Mistři, kteří na staveništi pracují: nová střecha vyhořelého kamenného dvorce je tesařská práce
+ * mužů vsi (manor.md – Druhy dvorce, Požár; návrh Clauda), huť k ní není potřeba – stavbyvedoucího
+ * dělají vesničané. Ostatní stavby (i střecha kostela) mají jen mistry huti.
+ */
+export function siteMasters(
+  state: Pick<VillageState, 'people'>,
+  site: MasonrySite,
+): ReadonlySet<MasonCraft> {
+  const masters = mastersPresent(state);
+  if (!site.roofOnly || 'type' in site || masters.has('builder')) return masters;
+  return new Set<MasonCraft>([...masters, 'builder']);
 }
 
 /**
@@ -134,11 +149,18 @@ export interface MasonryJob {
   readonly cost: ChurchCost;
 }
 
-/** Zděná stavba huti `c` (kostel, kamenný most); jiná stavba null. */
+/** Zděná stavba huti `c` (kostel, kamenný most, kamenný dvorec); jiná stavba null. */
 export function masonryJobOf(
-  c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge'>,
+  c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge' | 'stoneManor'>,
 ): MasonryJob | null {
   if (c.church) return churchJob(c.church);
+  // kamenný dvorec (manor.md – Druhy dvorce); nová střecha po požáru jen díl střechy
+  if (c.stoneManor) {
+    return {
+      site: c.stoneManor,
+      cost: c.stoneManor.roofOnly ? stoneManorRoofCost() : stoneManorCost(),
+    };
+  }
   if (c.stoneBridge && c.bridge) {
     return { site: c.stoneBridge, cost: stoneBridgeCost(bridgeLengthM(c.bridge.ends)) };
   }
@@ -432,11 +454,11 @@ function allocate(
  * a i v den bez práce na stavbě – výsledek nezávisí na tom, kolik práce stavba ten den dostala.
  */
 export function churchMorning(state: VillageState, day: number): void {
-  const masters = mastersPresent(state);
   for (const c of state.constructions) {
     const job = masonryJobOf(c);
     if (!job) continue;
     const { site } = job;
+    const masters = siteMasters(state, site);
     if (site.burnUntilDay !== undefined && day >= site.burnUntilDay) {
       site.limeT += site.burnT ?? 0;
       delete site.burnT;
@@ -465,7 +487,7 @@ export function churchNeedToday(
 ): number {
   const job = masonryJobOf(c);
   if (!job) return 0;
-  const masters = mastersPresent(state);
+  const masters = siteMasters(state, job.site);
   if (!masters.has('builder')) return 0;
   const prep = Math.max(0, job.site.prepManDays - c.done);
   return prep + allocate(job, masters, day, Infinity, false, cart).used;
@@ -486,7 +508,7 @@ export function churchWorkDay(
 ): ChurchWorkResult {
   const job = masonryJobOf(c);
   if (!job) return { used: 0, byWork: {} };
-  const masters = mastersPresent(state);
+  const masters = siteMasters(state, job.site);
   if (!masters.has('builder')) return { used: 0, byWork: {} };
   const prep = Math.min(manDays, Math.max(0, job.site.prepManDays - c.done));
   c.done += prep;
@@ -507,7 +529,7 @@ export function churchBlocked(state: VillageState, site: ChurchSite): MasonCraft
 /** Proč zděná stavba huti stojí (kostel, kamenný most) – jako `churchBlocked`. */
 export function masonryBlocked(state: VillageState, job: MasonryJob): MasonCraft | null {
   const { site } = job;
-  const masters = mastersPresent(state);
+  const masters = siteMasters(state, site);
   if (!masters.has('builder')) return 'builder';
   const { work } = churchTotals(job);
   const order: readonly ChurchWork[] = [
@@ -605,7 +627,9 @@ export function returnChurchStone(state: VillageState, c: Construction): void {
  * Jsou zdi a základy zděné stavby huti hotové (postup 1)? Kamenný most je tím dostavěný (nemá
  * střechu ani výzdobu); jiná stavba false.
  */
-export function masonryWalled(c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge'>): boolean {
+export function masonryWalled(
+  c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge' | 'stoneManor'>,
+): boolean {
   const job = masonryJobOf(c);
   if (!job) return false;
   const progress = masonryWorkProgress(job);

@@ -690,6 +690,15 @@ Martin 2. 11. 2026 – „ok“ (podrobnosti návrh Clauda):
   jsou (díl vosku a vína vsi podle spotřeby kostela – [kostely](churches.md), Kostel ve válce),
   stejně jako zásoby domu: každý 25 kg u sebe, zbytek na vozy s místem, co nepoberou, shoří se
   střechou. **Vosk váží v nosnosti**, cestou se nejí a doma přibude k vosku vsi (návrh Clauda, 10. 12. 2026 – [skupiny](groups.md), Útok na kostel – rozhodnutí plánu).
+- **Vybavení budov** (od 13. 12. 2026 – [dobývání budov](building-capture.md), návrh Clauda; Martin 13. 12. 2026: „Útok na dům znamená
+  probít se dovnitř a mít k dispozici vybavení domu“) – Útok na dům, dílnu, dvorec a kostel nic samo
+  nenaloží ani nezapálí; za války má hráč na mapě vsi k dispozici vybavení budov bez cizích lidí.
+  **Odveze** ho Obchodem (Dáš prázdná, Dostaneš vybavení – dílna výrobky a suroviny řemesla, dvorec
+  mince a zbroj, obydlí jídlo, kostel svíčky a víno) nebo výpravou pro věci z vlastní vsi; jeho lidé
+  z něj napřed jedí; ves o vzaté přijde (kronika „Nepřítel odvezl zásoby z dílny.“). **NPC velitel**
+  po vyhraném nájezdu bere budovy kostel, dvorec, dílny, obydlí a odváží od nejcennějšího za kg,
+  dokud kořist nedosáhne nosnosti; nezapaluje. Co dnešní řádky o plenění „naráz“ a zapálení po něm
+  říkají, platí jen pro starší rozběhnuté útoky a pro Útok s Ctrl (budova shoří i s vybavením).
 - **Nehlídaný dobytek a koně** mimo útočiště opevnění – stádo zpomalí návrat na polovinu
   (18. 10.). Zásoby, dobytek a jámy v útočišti, které útočník nedobyl, zůstanou obráncům
   ([fortifications.md](fortifications.md) – Útočiště). Mimo ves je dobytek po kusech a jde za

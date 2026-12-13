@@ -51,16 +51,33 @@ export type GatePick = (point: { x: number; z: number } | null) => void;
  * `hover` vrátí tvar kurzoru (CSS), `order` dostane bod, nebo null mimo terén.
  */
 export interface OrderMode {
-  order: (point: { x: number; z: number } | null, screen: { x: number; y: number }) => void;
+  order: (
+    point: { x: number; z: number } | null,
+    screen: { x: number; y: number },
+    mods: OrderMods,
+  ) => void;
   /**
    * Levé kliknutí (zaměřování Útoku – plán 2026-12-06-groups, Úloha A4): true – kliknutí patří
    * režimu a nevybírá; false nebo chybí – běžný výběr.
    */
-  primary?: (point: { x: number; z: number } | null, screen: { x: number; y: number }) => boolean;
+  primary?: (
+    point: { x: number; z: number } | null,
+    screen: { x: number; y: number },
+    mods: OrderMods,
+  ) => boolean;
   hover: (
     point: { x: number; z: number } | null,
     screen: { x: number; y: number } | null,
+    mods: OrderMods,
   ) => string;
+}
+
+/**
+ * Stisknuté klávesy při rozkazu (plán Dobývání budov – Úloha 10): `ctrl` – Ctrl nebo Cmd (na macOS je
+ * Ctrl + klik pravé tlačítko), Útok pak rovnou zapálí.
+ */
+export interface OrderMods {
+  ctrl: boolean;
 }
 
 /** Vstupy kurzoru – části scény vznikají postupně v `setLandscape`, proto přes getter. */
@@ -166,6 +183,8 @@ export class ScenePointer {
   private hovered: TileInfo | null = null;
   private pointerMoved = false;
   private pointerInside = false;
+  /** Je stisknutý Ctrl (nebo Cmd)? Kurzor se při změně znovu vybere i bez pohybu myši. */
+  private ctrl = false;
   /** Obdélník výběru bojovníků tažením (Úloha B6): začátek a rámeček nad plátnem; jinak null. */
   private box: { x: number; y: number; el: HTMLDivElement | null } | null = null;
   /** Paprsek pro pick terénu pod kurzorem (bez alokace při každém pohybu myši). */
@@ -177,6 +196,10 @@ export class ScenePointer {
     canvas.addEventListener('pointerleave', this.onPointerLeave);
     canvas.addEventListener('pointerdown', this.onPointerDown);
     canvas.addEventListener('pointerup', this.onPointerUp);
+    // klávesy Ctrl a Cmd mění kurzor Útoku (zapálit) i bez pohybu myši
+    window.addEventListener('keydown', this.onKey);
+    window.addEventListener('keyup', this.onKey);
+    window.addEventListener('blur', this.onBlur);
   }
 
   onTileHover(listener: HoverListener): () => void {
@@ -239,6 +262,7 @@ export class ScenePointer {
       this.deps.canvas.style.cursor = this.orderMode.hover(
         point ? { x: point[0], z: point[1] } : null,
         point ? { x: pointerX, y: pointerY } : null,
+        { ctrl: this.ctrl },
       );
     }
     const tile = point ? tileAt(l, point[0], point[1]) : null;
@@ -264,10 +288,27 @@ export class ScenePointer {
     canvas.removeEventListener('pointerleave', this.onPointerLeave);
     canvas.removeEventListener('pointerdown', this.onPointerDown);
     canvas.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('keydown', this.onKey);
+    window.removeEventListener('keyup', this.onKey);
+    window.removeEventListener('blur', this.onBlur);
     this.endBox();
   }
 
+  /** Ctrl či Cmd se stiskl nebo pustil – kurzor Útoku se překreslí (zapálení), i když myš stojí. */
+  private readonly onKey = (event: KeyboardEvent): void => {
+    this.setCtrl(event.ctrlKey || event.metaKey);
+  };
+
+  private readonly onBlur = (): void => this.setCtrl(false);
+
+  private setCtrl(ctrl: boolean): void {
+    if (ctrl === this.ctrl) return;
+    this.ctrl = ctrl;
+    if (this.orderMode) this.repick();
+  }
+
   private readonly onPointerMove = (event: PointerEvent): void => {
+    this.setCtrl(event.ctrlKey || event.metaKey);
     this.pointerInside = true;
     this.pointerMoved = true;
     if (this.box) this.drawBox(event.offsetX, event.offsetY);
@@ -303,7 +344,7 @@ export class ScenePointer {
     this.pointerInside = false;
     this.pointerMoved = false;
     this.deps.placement()?.setCursor(null, null);
-    this.orderMode?.hover(null, null);
+    this.orderMode?.hover(null, null, { ctrl: this.ctrl });
     this.emit(null);
   };
 
@@ -352,12 +393,15 @@ export class ScenePointer {
     }
     if (this.orderMode && event.button === 2) {
       const ground = this.pickGround(at.x, at.y);
-      this.orderMode.order(ground ? { x: ground[0], z: ground[1] } : null, at);
+      this.orderMode.order(ground ? { x: ground[0], z: ground[1] } : null, at, {
+        ctrl: event.ctrlKey || event.metaKey,
+      });
       return;
     }
     if (event.button === 0 && this.orderMode?.primary) {
       const ground = this.pickGround(at.x, at.y);
-      if (this.orderMode.primary(ground ? { x: ground[0], z: ground[1] } : null, at)) return;
+      const mods = { ctrl: event.ctrlKey || event.metaKey };
+      if (this.orderMode.primary(ground ? { x: ground[0], z: ground[1] } : null, at, mods)) return;
     }
     if (event.button === 0) {
       this.lastClick = nextClick(this.lastClick, { ...at, at: event.timeStamp });

@@ -1,4 +1,5 @@
 import type {
+  CaptureRef,
   Construction,
   GridCell,
   JourneyView,
@@ -64,19 +65,46 @@ export function foreignJourneySelection(
   double = false,
   partyOf?: PartyOf,
   captivesOf?: CaptivesOf,
+  building = false,
 ): VillageTarget | null {
   const kind = clicked?.kind;
   return nextSelection(
     current,
-    // člověk, obdélník přes vlastní bojovníky v boji (Úloha B6), zajatec, nebo kus dobytka výpravy
+    // člověk, obdélník přes vlastní bojovníky v boji (Úloha B6), zajatec, nebo kus dobytka výpravy;
+    // cizí budova jen k dispozici výpravě (`building` – `foreignBuildingAt`, Úloha 11)
     kind === 'person' || kind === 'people' || kind === 'captives' || kind === 'animals'
       ? clicked
-      : null,
+      : building && (kind === 'dwelling' || kind === 'church')
+        ? clicked
+        : null,
     additive,
     double,
     partyOf,
     captivesOf,
   );
+}
+
+/**
+ * Cizí budova, kterou má výprava k dispozici (`ExpeditionView.atHand`; plán Dobývání budov – Úloha 11):
+ * klik na obydlí či kostel vsi `villageId` na cizí mapě; ves a budova z `atHand`, jinak null (budova
+ * mimo `atHand` se nevybírá – nejde zapálit ani vejít).
+ */
+export function foreignBuildingAt(
+  target: VillageTarget | null,
+  villageId: string | null,
+  atHand: readonly { villageId: string; buildings: readonly CaptureRef[] }[],
+): { villageId: string; building: CaptureRef } | null {
+  if (target === null || villageId === null) return null;
+  const buildings = atHand.filter((a) => a.villageId === villageId).flatMap((a) => a.buildings);
+  if (target.kind === 'dwelling') {
+    const hit = buildings.find((b) => b.kind === 'dwelling' && b.dwellingId === target.id);
+    return hit ? { villageId, building: hit } : null;
+  }
+  if (target.kind === 'church') {
+    const hit = buildings.find((b) => b.kind === 'church' && b.churchId === target.id);
+    return hit ? { villageId, building: hit } : null;
+  }
+  return null;
 }
 
 /** Prolomené díly opevnění ze znalosti (`~wood` v klíči) – změna průlomu přestaví scénu. */

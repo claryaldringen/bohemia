@@ -2,7 +2,7 @@
 // úseků stezky z geometrie sítě pevných cest (převod starších vsí). Bez závislosti na síti cest
 // (`paths/roads`), ať ji může použít i převod v `withMergedRoads`.
 import type { Landscape } from '../../landscape';
-import { villageManor } from '../people/manor';
+import { villageSeat } from '../people/seat';
 import { DWELLING_PATH_BOX_M } from '../paths/network-grid';
 import { EDGE_MARGIN_M } from '../paths/terrain';
 import { plotCells } from '../placement/plot-cells';
@@ -212,7 +212,10 @@ function trailLost(trail: Trail, ids: ReadonlySet<number>): boolean {
  * stupeň z cesty, práce 0 (stezka je hotová). Podle id stezky; stezka bez spojení chybí.
  */
 export function restoredTrailPieces(
-  state: Pick<VillageState, 'roads' | 'trails' | 'manorId' | 'dwellings' | 'constructions'>,
+  state: Pick<
+    VillageState,
+    'roads' | 'trails' | 'manorId' | 'dwellings' | 'constructions' | 'people' | 'dynasty'
+  >,
   landscape: Pick<Landscape, 'size' | 'cellSizeM'>,
 ): Map<number, TrailPiece[]> {
   const restored = new Map<number, TrailPiece[]>();
@@ -220,7 +223,7 @@ export function restoredTrailPieces(
   const ids = new Set(roads.map((r) => r.id));
   const lost = (state.trails ?? []).filter((t) => trailLost(t, ids));
   if (lost.length === 0) return restored;
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (!manor) return restored;
   const start = trailStart(landscape, manor);
   for (const trail of lost) {

@@ -3,13 +3,12 @@
 import type { ReactElement } from 'react';
 import type { FamilyView } from '@/lib/family-view';
 import type { HouseView } from '@/lib/house-view';
-import { DomainFoodRows } from './DomainFood';
 import { Tooltip } from './Tooltip';
 import { FamilyTree } from './house/FamilyTree';
-import { HouseLink, Icon, Portrait, Row } from './house/parts';
+import { Icon, Portrait, Row } from './house/parts';
 
 // Záložka Rod (family-tree.md – Záložky knihy, Rod – rodokmen): rodokmen, jehož osou je kmen,
-// pečeť s počtem nástupnictví bez losu a Jídlo domény. Řádky vazalství (páni, vazalové, jednání,
+// a pečeť s počtem nástupnictví bez losu. Jídlo domény odešlo do záložky Doména (Martin 13. 12. 2026). Řádky vazalství (páni, vazalové, jednání,
 // spory, hráči, pozvánky) jsou v záložce Vazalové (`VassalsPanel`). Jako v 0 A.D. jen portréty,
 // ikony a čísla, slova v popiscích.
 
@@ -65,14 +64,6 @@ export function FamilyPanel({
               )}
             </div>
           </Row>
-          {view.domainFood && (
-            <Row label="Jídlo domény" testId="house-food" marker={<Icon name="grain" />}>
-              <DomainFoodRows
-                food={view.domainFood}
-                renderHouse={(h, testId) => <HouseLink house={h} testId={testId} />}
-              />
-            </Row>
-          )}
         </>
       )}
     </div>

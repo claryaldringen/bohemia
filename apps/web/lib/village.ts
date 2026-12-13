@@ -29,6 +29,7 @@ import {
   newcomerFoundingReason,
   declareHuntInVillage,
   marketOverview,
+  sendFetchParty,
   marketTripPeople,
   sendMarketExpedition,
   turnTripHome,
@@ -38,7 +39,10 @@ import {
   type ArmsGood,
   type MarketOrder,
   type MarketTripPeople,
+  type CraftRaw,
+  type FetchSent,
   type MarketVillage,
+  type TradeGoods,
   type TradePeople,
   huntRunningIn,
   alarmAwaitsPlayer,
@@ -73,6 +77,9 @@ import {
   placeThreshingFloor,
   placeQuarry,
   placeChurchForVillage,
+  placeManorForVillage,
+  stoneManorForVillage,
+  stoneManorRoofForVillage,
   roofChurchForVillage,
   burnChurchForVillage,
   orderStoneQuarrying,
@@ -883,6 +890,52 @@ export function placeChurchForPlayer(
 }
 
 /**
+ * Dvorec ve vsi bez dvorce (manor.md – Ves bez dvorce): poloha domu a pozemek dvou políček;
+ * dřevo předem, místo i „už stojí“ ověří use-case.
+ */
+export function placeManorForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { position: Position; plot: DwellingPlot },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'placeManor', (ctx) =>
+    placeManorForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/**
+ * Přestavba dvorce na kámen (manor.md – Druhy dvorce) – bez ceny předem; novinku, huť, lom a stav
+ * dvorce ověří use-case.
+ */
+export function stoneManorForPlayer(
+  playerId: string,
+  villageId: string,
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'stoneManor', (ctx) =>
+    stoneManorForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day },
+    ),
+  );
+}
+
+/** Nová střecha shořelého kamenného dvorce (manor.md – Druhy dvorce, Požár). */
+export function stoneManorRoofForPlayer(
+  playerId: string,
+  villageId: string,
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'roofManor', (ctx) =>
+    stoneManorRoofForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day },
+    ),
+  );
+}
+
+/**
  * Nová střecha vyhořelého kostela `churchId` (plán 2026-12-10-church-attack, Otázka 5) – bez ceny
  * předem; kostel a huť ověří use-case.
  */
@@ -1112,13 +1165,42 @@ export function marketOverviewForPlayer(
   return withVillageCache(async () => {
     const ctx = await context(playerId, villageId);
     if (!ctx.ok) return { error: ctx.error };
-    const all = await marketOverview(gameDeps(), {
-      playerId: ctx.playerId,
-      actorId: ctx.actorId,
-      villageId: ctx.villageId,
-    });
+    const deps = gameDeps();
+    const all = await marketOverview(
+      // `fetch` – u vsí ve válce přehled nese vybavení budov pro výpravu pro věci (Úloha 11)
+      { ...deps, fetch: { wars: deps.wars } },
+      { playerId: ctx.playerId, actorId: ctx.actorId, villageId: ctx.villageId },
+    );
     return all ?? { error: NOT_PLAYER_VILLAGE };
   });
+}
+
+/**
+ * Výprava pro věci z vlastní vsi do vsi `targetId` ve válce s rodem (plán Dobývání budov – Úloha 11;
+ * `sendFetchParty`) pod zámkem hráče, právo `trade` (jako výprava na trh). Odešla – pohled na ves;
+ * jinak výsledek use-casu (`FetchSent`).
+ */
+export async function sendFetchPartyForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { targetId: string; wants: TradeGoods; raw?: CraftRaw },
+): Promise<VillageActionResult | { refused: Exclude<FetchSent, 'sent'> }> {
+  const done = await guardedAction(playerId, villageId, 'sendMarketExpedition', async (ctx) => {
+    const deps = gameDeps();
+    if (!deps.messengers) return 'unreachable' as const;
+    return sendFetchParty(
+      { ...deps.messengers, ...deps },
+      {
+        playerId: ctx.playerId,
+        villageId: ctx.villageId,
+        targetId: input.targetId,
+        wants: input.wants,
+        ...(input.raw ? { raw: input.raw } : {}),
+      },
+    );
+  });
+  if (!done.ok) return done.result;
+  return done.value === 'sent' ? viewOf(done.ctx) : { refused: done.value };
 }
 
 /**

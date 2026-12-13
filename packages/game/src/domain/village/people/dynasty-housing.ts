@@ -12,7 +12,7 @@ import {
   unmarriedHere,
   type Family,
 } from './families';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import { householdBreaksUp, occupants } from './people';
 import { DWELLINGS } from '../rules';
 import type { Dwelling, Person, VillageState } from '../types';
@@ -116,7 +116,7 @@ export function secondaryWifeFamilies(
 export function settlingFamilies(state: VillageState, day: number): Family[] {
   const others = leavingFamilies(state, day);
   if (!isDynastyTracked(state)) return others;
-  const manorId = villageManorId(state);
+  const manorId = villageSeatId(state);
   const manor = state.dwellings.find((d) => d.id === manorId);
   const fromManor = manor ? departingFamilies(state, manor, day) : [];
   const sons = fromManor.filter((f) => f.people[0] && isLineMan(f.people[0]));

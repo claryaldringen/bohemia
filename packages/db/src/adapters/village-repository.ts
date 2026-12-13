@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import {
   contagionMapAt,
   discoveryYearsAt,
@@ -12,7 +12,9 @@ import {
   type VillageRecord,
   type VillageRepository,
   type VillageStamp,
+  type VillageYearLog,
   type VillageYearRow,
+  type VillageYearStock,
 } from '@bohemia/game';
 import type { Database } from '../client';
 import { createInboxRepository } from './inbox-repository';
@@ -93,6 +95,7 @@ function yearValues(villageId: string, r: VillageYearRow): typeof villageYear.$i
       sonsLeft: r.sonsLeft,
       disasters: r.disasters,
       chronicleFull: r.chronicleFull,
+      stock: r.stock,
     },
   };
 }
@@ -451,4 +454,32 @@ export function isUniqueViolation(error: unknown): boolean {
     e = (e as { cause?: unknown }).cause;
   }
   return false;
+}
+
+/**
+ * Čtení deníku vsí (`VillageYearLog`): zásoby vsí na konci roků z `village_year.data.stock` –
+ * roční přírůstek v záložce Doména. Řádky zapsané před ukládáním zásob vynechá.
+ */
+export function createVillageYearLog(db: Database): VillageYearLog {
+  return {
+    async stocksOf(villageIds, fromYear, toYear): Promise<VillageYearStock[]> {
+      if (villageIds.length === 0) return [];
+      const rows = await db
+        .select({
+          villageId: villageYear.villageId,
+          year: villageYear.year,
+          data: villageYear.data,
+        })
+        .from(villageYear)
+        .where(
+          and(
+            inArray(villageYear.villageId, [...villageIds]),
+            between(villageYear.year, fromYear, toYear),
+          ),
+        );
+      return rows.flatMap((r) =>
+        r.data.stock ? [{ villageId: r.villageId, year: r.year, stock: r.data.stock }] : [],
+      );
+    },
+  };
 }

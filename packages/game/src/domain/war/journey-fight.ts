@@ -537,7 +537,7 @@ export function openDoorFight(
     const defenders = targetDefenders(s, t, spotsOf(presence, cell), field, ctx);
     if (defenders.length === 0) return 'no-defenders';
     const fight = newFight(s, p, t, cell, attackers, defenders, tick, out);
-    fight.door = { villageId: door.villageId, churchId: door.churchId, at: { ...door.at } };
+    fight.door = { ...door, at: { ...door.at } };
   }
   delete p.joining;
   stopRest(s, p, out);
@@ -859,7 +859,8 @@ export function sweepOwn(s: JourneyState, fight: FightBody, yielded = true): Fie
  * (`releaseTarget` – i se zajetím vzdaných, Úloha 4 plánu 2026-12-08-captives-forest-herds).
  * Útočníci zlomení (`defenders`) – skupiny boje jdou domů (`turnHome`). Boj u dveří kostela
  * vyhraný (Úloha 9) – skupina z kostela je poražená (`beatAtDoor`) a útok na kostel jde dál (kořist
- * a zapálení – `approachChurch`). Jinak (vyhráli, nebo boj skončil bez nich) zaútočí na další skupinu
+ * a zapálení – `approachChurch`); u obydlí (Úloha 5 plánu Dobývání budov) je poražená v
+ * `JourneyState.doors` a útok skončí. Jinak (vyhráli, nebo boj skončil bez nich) zaútočí na další skupinu
  * rodu ve válce v dohledu (`nextTarget`), nebo stojí a po `JOURNEY.waitDays` jdou domů. Vrátí, zda
  * někdo z výpravy odešel do zajetí (`afterLosses`).
  */
@@ -873,6 +874,11 @@ function endFight(s: JourneyState, fight: JourneyFight, ctx: TickContext, out: T
       continue;
     }
     if (fight.door !== undefined && p.attack?.kind === 'church') continue;
+    // obydlí: poražení jsou v `doors`, budova je k dispozici – muži u dveří nic nenaloží (`enter`)
+    if (fight.door !== undefined && p.attack?.kind === 'building') {
+      endAttack(s, p, out);
+      continue;
+    }
     // Stráž, která útočila sama, další cíl nehledá – vrátí se na místo (`endAttack`)
     const next = p.guardAt !== undefined ? null : nextTarget(s, p, fight, ctx);
     if (next) p.attack = next;

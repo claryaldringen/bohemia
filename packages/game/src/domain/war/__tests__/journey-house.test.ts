@@ -55,7 +55,8 @@ function villages(brod = true): Record<string, VillageState> {
   const house = dwelling(5);
   house.position = { ...HOUSE_AT };
   return {
-    lhota: village([man(1), man(2), man(3)], [dwelling(1), house]),
+    // ženy: neozbrojení do domu nevcházejí (Úloha 4 plánu Dobývání budov)
+    lhota: village([woman(1), woman(2), woman(3)], [dwelling(1), house]),
     ...(brod ? { brod: village([woman(2), woman(3)]) } : {}),
   };
 }

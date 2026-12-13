@@ -251,7 +251,7 @@ test('Obchod skupiny: nákup obilí od cizí vsi, mince rodu, upozornění a kro
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });
 
-test('Obchod skupiny: ves ve válce – tlačítko zašedlé; vazal téhož pána – jídlo zdarma nic, Obchod koupí', async ({
+test('Obchod skupiny: ves ve válce – Odvoz; vazal téhož pána – jídlo zdarma nic, Obchod koupí', async ({
   browser,
 }) => {
   const { ctxs, a, A, seatB } = await groupAtNeighbour(browser, 'obchodv', 500);
@@ -273,7 +273,8 @@ test('Obchod skupiny: ves ve válce – tlačítko zašedlé; vazal téhož pán
     );
   }
   const foodBefore = await carriedFoodKg(A.seat.settlementId);
-  // válka rodů A a B (zápisem): tlačítko Obchod zašedlé s důvodem
+  // válka rodů A a B (zápisem): Obchod je Odvoz – Dáš prázdná (building-capture.md – Rozhodnutí
+  // plánu 12; dřív zašedlé tlačítko)
   const today = (await journeyOf(A.seat.settlementId))!.day;
   await query(
     `INSERT INTO war (house_low, house_high, how, started_at, started_day, last_clash_day)
@@ -281,12 +282,47 @@ test('Obchod skupiny: ves ve válce – tlačítko zašedlé; vazal téhož pán
     [houseA, houseB, today],
   );
   const button = a.getByTestId('expedition-trade');
-  await expect(button).toBeDisabled({ timeout: 120_000 });
-  await expect(tipOf(a, 'expedition-trade')).toContainText('Rod vsi je s vámi ve válce.');
+  const dialogs = a.getByTestId('group-trade');
+  const odvoz = dialogs.getByTestId('group-take');
+  // Esc zavře dialog (a zruší výběr) – vojvodu vybere znovu odznak
+  const closeDialog = async (): Promise<void> => {
+    await a.keyboard.press('Escape');
+    await expect(dialogs).toHaveCount(0);
+    await a.getByTestId('lord-away-badge').click();
+  };
+  await expect
+    .poll(
+      async () => {
+        if ((await odvoz.count()) > 0) return true;
+        // obchod otevřený, než výprava o válce věděla – zavřít a zkusit znovu
+        if ((await dialogs.count()) > 0) await closeDialog();
+        else if (await button.isEnabled().catch(() => false)) await button.click();
+        return false;
+      },
+      { timeout: 120_000, intervals: [2000] },
+    )
+    .toBe(true);
+  await expect(
+    dialogs.locator('[data-testid^="group-trade-give-"][data-testid$="-count"]'),
+  ).toHaveCount(0);
+  await closeDialog();
 
   // mír (válka skončí) – Obchod se odemkne a koupí; jídlo zdarma od vazala téhož pána nepřišlo
   await query(`UPDATE war SET status = 'peace', ended_at = now() WHERE status = 'active'`, []);
-  const dialog = await openTrade(a);
+  // tlačítko je aktivní v obou režimech – Odvoz otevřený, než výprava o míru věděla, zavřít a znovu
+  await expect
+    .poll(
+      async () => {
+        if ((await dialogs.getByTestId('group-trade-prices').count()) > 0) return true;
+        if ((await dialogs.count()) > 0) await closeDialog();
+        else if (await button.isEnabled().catch(() => false)) await button.click();
+        return false;
+      },
+      { timeout: 120_000, intervals: [2000] },
+    )
+    .toBe(true);
+  const dialog = dialogs;
+  await expect(dialog.getByTestId('group-trade-want-grain')).toBeVisible();
   expect(await carriedFoodKg(A.seat.settlementId)).toBe(foodBefore);
   const plus = dialog.getByTestId('group-trade-want-grain-plus');
   await plus.click();
