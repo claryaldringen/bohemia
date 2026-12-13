@@ -807,12 +807,13 @@ export function useExpeditionOrders({
     };
     // cizí budova k dispozici (`ExpeditionView.atHand`) pod kurzorem: pravé tlačítko je Vejít, ne
     // Útok (plán Dobývání budov – Rozhodnutí plánu 13); jen s vlastními lidmi a na cizí mapě
-    const handAt = (screen: {
-      x: number;
-      y: number;
-    }): { command: ExpeditionCommand; cursor: string } | null => {
+    // Ctrl (Útok rovnou zapálí) a zaměřování Útoku mají přednost – Vejít se pak nenabízí
+    const handAt = (
+      screen: { x: number; y: number },
+      ctrl: boolean,
+    ): { command: ExpeditionCommand; cursor: string } | null => {
       const village = foreignVillageRef.current;
-      if (!village || onlyCaptivesRef.current) return null;
+      if (!village || onlyCaptivesRef.current || ctrl || aimingRef.current) return null;
       const atHand = viewsRef.current
         .flatMap((v) => v.atHand ?? [])
         .filter((a) => a.villageId === village.villageId);
@@ -854,7 +855,7 @@ export function useExpeditionOrders({
           return;
         }
         // pravé tlačítko na cizí budovu k dispozici = Vejít
-        const hand = handAt(screen);
+        const hand = handAt(screen, mods.ctrl);
         if (hand) {
           if (refusalRef.current !== null) showError(refusalRef.current, screen);
           else if (!sending.current) send(hand.command, screen);
@@ -926,7 +927,7 @@ export function useExpeditionOrders({
       hover: (point, screen, mods) => {
         const { orderMapSizeM } = modeRef.current;
         // cizí budova k dispozici: kurzor vejití (kostela)
-        const hand = screen === null ? null : handAt(screen);
+        const hand = screen === null ? null : handAt(screen, mods.ctrl);
         if (hand) {
           setNote((prev) => (prev?.tone === 'info' ? null : prev));
           return hand.cursor;

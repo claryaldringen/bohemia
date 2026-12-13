@@ -1037,6 +1037,32 @@ describe('useExpeditionOrders – cizí budova (plán Dobývání budov – Úlo
     );
   });
 
+  it('Ctrl + pravé tlačítko na budovu k dispozici – Útok s burn, ne Vejít; kurzor zapálení', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    const mode = mountForeign(true);
+    expect(mode()?.hover(at, px, CTRL)).toBe(BURN_CURSOR);
+    await act(async () => mode()?.order(at, px, CTRL));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: {
+          kind: 'attack',
+          target: { villageId: 'vw', dwellingId: 4, burn: true },
+          force: false,
+        },
+      }),
+    );
+  });
+
+  it('zaměřování Útoku nad budovou k dispozici – kurzor Útoku, s Ctrl zapálení (ne vejití)', () => {
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    const mode = mountForeign(true);
+    act(() => latest!.attack.toggle());
+    expect(mode()?.hover(at, px, NO)).toBe(ATTACK_CURSOR);
+    expect(mode()?.hover(at, px, CTRL)).toBe(BURN_CURSOR);
+  });
+
   it('Útok na kostel s Ctrl – burn bez way', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     churchUnderCursor = { id: 2 };
