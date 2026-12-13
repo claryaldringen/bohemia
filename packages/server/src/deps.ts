@@ -31,6 +31,7 @@ import {
   createWorldDirectory,
   createSettlementRepository,
   createVillageRepository,
+  createVillageYearLog,
   createWorldQueue,
   type Database,
   type PlayerLockOptions,
@@ -83,6 +84,7 @@ import type {
   WorldDirectory,
   SettlementRepository,
   VillageRepository,
+  VillageYearLog,
   WorldQueue,
 } from '@bohemia/game';
 import { cachedVillages } from './village-cache';
@@ -199,6 +201,8 @@ export interface GameDeps {
   /** Jazyk účtu hráče – rod ho dostane při založení (`enterGame`). */
   accountLanguage: (playerId: string) => Promise<LanguageGroup>;
   villages: VillageRepository;
+  /** Deník vsí – zásoby na konci roků (roční přírůstek v záložce Doména). */
+  villageYears: VillageYearLog;
   landscapes: LandscapeSource;
   pause: Pause;
   seeds: { nextSeed: () => number };
@@ -291,6 +295,7 @@ export function createGameDeps(
     now,
     accountLanguage: (playerId) => accounts.languageOf(playerId),
     villages,
+    villageYears: createVillageYearLog(db),
     landscapes: options.landscapes,
     pause: options.pause,
     seeds: seedSource,

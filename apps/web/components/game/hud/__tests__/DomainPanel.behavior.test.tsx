@@ -23,7 +23,7 @@ afterEach(() => {
   host.remove();
 });
 
-type Load = (mode: DomainSpareMode) => Promise<DomainSpareView | null>;
+type Load = (mode: DomainSpareMode, year?: number) => Promise<DomainSpareView | null>;
 
 async function render(load: Load): Promise<void> {
   await act(async () => {
@@ -54,7 +54,23 @@ const YEARLY: DomainSpareView = {
   mode: 'yearly',
   spare: null,
   villages: VIEW.villages.map((v) => ({ ...v, spare: null })),
+  year: 600,
+  currentYear: 600,
 };
+
+/** Roční přírůstek roku `year`: Vlkov přibral obilí, Lhota ubrala; letošek 600. */
+function yearly(year: number): DomainSpareView {
+  return {
+    mode: 'yearly',
+    spare: { ...emptyBundle(), grainKg: 300, logs: 1 },
+    villages: [
+      { villageId: 'v1', name: 'Vlkov', spare: { ...emptyBundle(), grainKg: 500, logs: 1 } },
+      { villageId: 'v2', name: 'Lhota', spare: { ...emptyBundle(), grainKg: -200 } },
+    ],
+    year,
+    currentYear: 600,
+  };
+}
 
 const cellsOf = (el: Element | null | undefined): Element[] => [
   ...(el?.querySelectorAll('[data-testid="domain-spare-item"]') ?? []),
@@ -65,14 +81,17 @@ describe('DomainPanel', () => {
     const load = vi.fn<Load>(async () => VIEW);
     await render(load);
     expect(load).toHaveBeenCalledWith('stock');
-    // záhlaví: jedna ikona na každou komoditu (název jen v popisku), na dvou stranách knihy
+    // záhlaví: jedna ikona na každou komoditu (název jen v popisku), jedna tabulka přes celý list
     const heads = [...host.querySelectorAll('thead th[data-slot]')];
     expect(heads.map((h) => h.getAttribute('data-slot'))).toEqual(BUNDLE_SLOTS.map((s) => s.key));
     expect(heads[0]?.querySelector('[aria-label="Obilí"]')).not.toBeNull();
-    expect(host.querySelectorAll('[data-testid="domain-table"]')).toHaveLength(2);
-    // sídla pod sebou (v obou blocích), v každém bloku jen jeho komodity
+    expect(host.querySelectorAll('[data-testid="domain-table"]')).toHaveLength(1);
+    // 16 sloupců komodit + první sloupec sídla
+    expect(host.querySelectorAll('thead th')).toHaveLength(BUNDLE_SLOTS.length + 1);
+    expect(BUNDLE_SLOTS).toHaveLength(16);
+    // sídla pod sebou
     const rows = [...host.querySelectorAll('[data-testid="domain-village-row"]')];
-    expect(rows.map((r) => r.getAttribute('data-village'))).toEqual(['v1', 'v2', 'v1', 'v2']);
+    expect(rows.map((r) => r.getAttribute('data-village'))).toEqual(['v1', 'v2']);
     expect(rows[0]?.textContent).toContain('Vlkov');
     // jedna buňka na komoditu a řádek, celkem 3 řádky × 16 komodit
     expect(host.querySelectorAll('[data-testid="domain-spare-item"]')).toHaveLength(
@@ -82,8 +101,9 @@ describe('DomainPanel', () => {
       host.querySelector(`[data-village="${id}"] [data-slot="${key}"]`)?.textContent ?? null;
     expect(own('v1', 'grainKg')).toBe(formatAmount(1000));
     expect(own('v2', 'logs')).toBe('2');
-    // součet: všech 16 komodit (obě strany knihy)
+    // součet: všech 16 komodit (jeden řádek)
     const totalRows = [...host.querySelectorAll('[data-testid="domain-total-row"]')];
+    expect(totalRows).toHaveLength(1);
     const totals = totalRows.flatMap(cellsOf);
     expect(totals.map((c) => c.getAttribute('data-slot'))).toEqual(BUNDLE_SLOTS.map((s) => s.key));
     const text = (key: string): string | null =>
@@ -121,12 +141,14 @@ describe('DomainPanel', () => {
     expect(logs?.className).not.toContain('text-red');
   });
 
-  it('přepínač přepne režim a zavolá načtení s režimem; roční režim ukáže pomlčky', async () => {
+  it('přepínač přepne režim a zavolá načtení s režimem; rok bez záznamů ukáže pomlčky', async () => {
     const load = vi.fn<Load>(async (mode) => (mode === 'yearly' ? YEARLY : VIEW));
     await render(load);
     const modes = [...host.querySelectorAll('[data-testid="domain-mode"]')];
     expect(modes.map((m) => m.getAttribute('data-mode'))).toEqual(['stock', 'yearly']);
     expect(modes[0]?.getAttribute('aria-pressed')).toBe('true');
+    // výběr roku jen v ročním režimu
+    expect(host.querySelector('[data-testid="domain-year"]')).toBeNull();
     await act(async () => {
       (modes[1] as HTMLElement).click();
     });
@@ -138,14 +160,53 @@ describe('DomainPanel', () => {
     ).toBe('true');
     const items = [...host.querySelectorAll('[data-testid="domain-spare-item"]')];
     expect(items).toHaveLength(BUNDLE_SLOTS.length * 3);
-    expect(items.every((c) => c.hasAttribute('data-pending') && c.textContent === '–')).toBe(true);
-    expect(items[0]?.getAttribute('aria-label')).toContain('Počítá se.');
+    expect(items.every((c) => c.hasAttribute('data-empty') && c.textContent === '–')).toBe(true);
+    expect(items[0]?.getAttribute('aria-label')).toContain('Za tento rok nejsou záznamy.');
     await act(async () => {
       (modes[0] as HTMLElement).click();
     });
     expect(load).toHaveBeenLastCalledWith('stock');
     expect(host.querySelector('[data-village="v1"] [data-slot="grainKg"]')?.textContent).toBe(
       formatAmount(1000),
+    );
+    expect(host.querySelector('[data-testid="domain-year"]')).toBeNull();
+  });
+
+  it('výběr roku: letošek a 50 let zpátky; vybraný rok načte přírůstek sídel a součet', async () => {
+    const load = vi.fn<Load>(async (mode, year) =>
+      mode === 'yearly' ? yearly(year ?? 600) : VIEW,
+    );
+    await render(load);
+    await act(async () => {
+      (host.querySelector('[data-mode="yearly"]') as HTMLElement).click();
+    });
+    const select = host.querySelector<HTMLSelectElement>('[data-testid="domain-year"]');
+    expect(select).not.toBeNull();
+    const years = [...(select?.options ?? [])].map((o) => o.value);
+    expect(years).toHaveLength(51);
+    expect(years[0]).toBe('600');
+    expect(years[50]).toBe('550');
+    expect(select?.value).toBe('600');
+    // letošek: přírůstek zatím (popisek), úbytek červeně
+    const v1 = host.querySelector('[data-village="v1"] [data-slot="grainKg"]');
+    expect(v1?.textContent).toBe(formatAmount(500));
+    expect(v1?.getAttribute('aria-label')).toBe(
+      `Přírůstek sídla Vlkov letos zatím: obilí ${formatAmount(500)} kg`,
+    );
+    const v2 = host.querySelector('[data-village="v2"] [data-slot="grainKg"]');
+    expect(v2?.textContent).toBe(formatAmount(-200));
+    expect(v2?.className).toContain('text-red-400');
+    await act(async () => {
+      if (!select) return;
+      select.value = '590';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(load).toHaveBeenLastCalledWith('yearly', 590);
+    expect(host.querySelector<HTMLSelectElement>('[data-testid="domain-year"]')?.value).toBe('590');
+    const total = host.querySelector('[data-testid="domain-total-row"] [data-slot="grainKg"]');
+    expect(total?.textContent).toBe(formatAmount(300));
+    expect(total?.getAttribute('aria-label')).toBe(
+      `Přírůstek domény v roce 590: obilí ${formatAmount(300)} kg`,
     );
   });
 

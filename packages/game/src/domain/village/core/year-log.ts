@@ -1,4 +1,6 @@
 import { dateOfDayIndex, dayIndexOf } from '../../calendar';
+import type { MacroSpare } from '../../vassalage/macro';
+import { villageInventory } from '../../vassalage/stock';
 import { ageGroup } from '../people/people';
 import type { ConstructionKind } from '../types/types-construction';
 import type { HerdSpecies } from '../types/types-livestock';
@@ -48,6 +50,12 @@ export interface VillageYearRow {
   disasters: Record<string, number>;
   /** Kronika měla 500 událostí – počty mohou být dolní odhad. */
   chronicleFull: boolean;
+  /**
+   * Skutečné zásoby vsi na konci roku ve všech 16 položkách tabulky Domény (`villageInventory`) – roční
+   * přírůstek vsi je rozdíl dvou po sobě jdoucích let (Martin 13. 12. 2026: „prostě spočítej
+   * přírůstek obce za rok“). Řádky zapsané dřív je nemají.
+   */
+  stock: MacroSpare;
 }
 
 /** První den roku `year` (index herního dne). */
@@ -175,5 +183,6 @@ export function villageYearRow(end: VillageState): VillageYearRow {
     sonsLeft,
     disasters,
     chronicleFull: end.chronicle.length >= CHRONICLE_FULL,
+    stock: villageInventory(end, day),
   };
 }

@@ -40,6 +40,7 @@ export {
   createSettlementRepository,
   createTimeOffsetRepository,
   createVillageRepository,
+  createVillageYearLog,
   newVillageRow,
   createWorldQueue,
   createAlarmOwners,

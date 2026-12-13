@@ -356,7 +356,8 @@ export function BookPanel({
             <div
               ref={flowRef}
               data-testid="book-content"
-              className="book-flow absolute inset-0"
+              // Doména je jedna tabulka přes oba listy – bez sloupců, svisle se posouvá
+              className={`book-flow absolute inset-0 ${tab === 'domain' ? 'book-flow-wide' : ''}`}
               onScroll={(event) => {
                 // Playwright a posun fokusu mohou odvinout stránku samy – číslo stránky doladí
                 const el = event.currentTarget;
