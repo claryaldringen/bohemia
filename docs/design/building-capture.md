@@ -26,8 +26,8 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 
 - Martin 12. 12. 2026: „pokud je ta budova dostupná, vojáci se pokusí probít dovnitř a budovu vyplenit.“
 - Martin 12. 12. 2026 (bez námitky k návrhu Clauda): budovy, do kterých se dá vejít (dům, dvorec, dílna,
-  kostel), dobývá Útok; ohrada, modla, most, palisáda jako dnes. (Zapálení Útokem s Ctrl nahradilo
-  tlačítko Zapálit – Martin 13. 12. 2026.)
+  kostel), dobývá Útok; ohrada, modla, most, palisáda jako dnes. (Zapálit jde tlačítkem i Útokem s Ctrl –
+  Martin 13. 12. 2026.)
 - Martin 13. 12. 2026 k tomu, kdo může být v domě: „a“ – lidé se smějí zavřít v domě, dvorci i dílně jako
   v kostele (Vejít, boj u dveří jeden útočník proti dvěma obráncům, hořící střecha je vyžene ven);
   správce lidi do domů sám neposílá.
@@ -108,29 +108,36 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 - **Správce** lidi do budov sám neposílá (Martin 13. 12. 2026); **hořící střecha** je vyžene ven –
   nikdo neuhoří (jako kostel, bod 8).
 
-### Zapálit tlačítkem
+### Zapálit
 
-- **Zapálit** (Martin 13. 12. 2026: „Pokud dům obsadím, můžu ho přece sám zapálit tlačítkem“): kdo
-  má budovu k dispozici, má v jejím panelu tlačítko Zapálit jako u vlastních staveb
+- **Tlačítkem** (Martin 13. 12. 2026: „Pokud dům obsadím, můžu ho přece sám zapálit tlačítkem“):
+  budova, kterou má hráč k dispozici, má v panelu tlačítko Zapálit jako u vlastních staveb
   ([bourání](demolition.md) – Rozebrat a Zapálit); budova chytne hned, ves požár odpočítá další den
-  jako dnes. Lidé uvnitř vyjdou, jakmile střecha chytne. Útok s Ctrl se nezavádí.
-- **Budova, ke které se nedá dojít** (za vodou, za zavřenou hradbou v boji): Útok ji zapálí
-  zápalnými šípy, má-li skupina střelce – jako dnes ([skupiny](groups.md) – Útok na dům, bod 9;
-  kostel – Útok na kostel, bod 3); jinak důvod u kurzoru jako dnes (návrh Clauda – jinak by na ni
-  nešlo nic).
-- **Kostel** – Útok kamkoli na kostel = probít se (dveře); rozlišení střecha × dveře zmizí (návrh
-  Clauda); zapálit tlačítkem jako ostatní budovy.
+  jako dnes.
+- **Útokem s Ctrl rovnou** (Martin 13. 12. 2026: „útok s Ctrl může budovu skutečně rovnou zapálit -
+  některé budovy budou na dobývání příliš složité a bude jednodušší je zapálit, např. kostel ve
+  kterém se opevnili obránci vsi nebo dvorec vojvody, ve kterém se opevnili obránci“): bez
+  probíjení dovnitř – doškovou střechu zapálí muž do 10 m, střelci zápalnými šípy z dostřelu,
+  střechu kostela šípy nebo muž se žebříkem z lesa – jako dnešní zapálení ([skupiny](groups.md) –
+  Útok na dům, body 9–10; Útok na kostel, bod 3). Nic se nevyplení – co je uvnitř, shoří. Lidé uvnitř
+  vyjdou, jakmile střecha chytne (Útok na kostel, bod 8).
+- **Budova, ke které se nedá dojít** (za vodou, za zavřenou hradbou v boji): Útok bez Ctrl ji
+  odmítne důvodem u kurzoru („Ke dveřím se nedá dojít.“); s Ctrl ji zapálí střelci šípy jako dnes
+  (návrh Clauda).
+- **Kostel** – Útok kamkoli na kostel = probít se dveřmi; rozlišení střecha × dveře nahradí Ctrl
+  (návrh Clauda).
 
 ### NPC velitel
 
-- Po vyhraném boji se probíjí do budov **napřed dílny**, pak dvorec, pak obydlí (Martin 13. 12.
-  2026), v každé skupině od nejbližší, a odveze z nich vybavení od nejcennějšího za kg, dokud
-  kořist nedosáhne nosnosti; pak jde domů jako dnes. Nezapaluje, kostely nenapadá (beze změny).
+- Po vyhraném boji se probíjí do budov podle toho, kde je nejvíc cenností (Martin 13. 12. 2026:
+  „nejvíc cenností bude v kostele, pak ve dvorci, pak v dílnách a pak až v prostých obydlích“) –
+  **kostel, dvorec, dílny, obydlí**, v každé skupině od nejbližší, a odveze z nich vybavení od
+  nejcennějšího za kg, dokud kořist nedosáhne nosnosti; pak jde domů jako dnes. Nezapaluje (beze
+  změny). Dnešní „NPC velitel kostely nenapadá“ tím padá.
 
 ## Rozhraní (jako v 0 A.D.)
 
-- **Kurzor Útoku** na budovu = probít se (na nedostupnou se střelci = zápalné šípy). Důvody u kurzoru
-  jako dnes.
+- **Kurzor Útoku** na budovu = probít se; s Ctrl kurzor zapálení. Důvody u kurzoru jako dnes.
 - **Zapálit** – tlačítko v panelu budovy, kterou mají lidé hráče k dispozici.
 - **Obchod** v panelu skupiny na mapě vsi, se kterou je rod ve válce, otevře dialog odvozu
   (Dostaneš = vybavení budov, které má hráč k dispozici, Dáš prázdná).
@@ -155,7 +162,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 | Lidé se smějí zavřít v domě, dvorci a dílně jako v kostele; správce je tam neposílá                                           | Martin (13. 12. 2026) |
 | Dveře obydlí nejsou překážka; kostel vyrážení jako dnes                                                                       | Martin (13. 12. 2026) |
 | V dílně výrobky a suroviny řemesla, víc dílen po stejném dílu; mince a zbroj ve dvorci                                        | Martin (13. 12. 2026) |
-| NPC velitel napřed dílny                                                                                                      | Martin (13. 12. 2026) |
+| NPC velitel: kostel, dvorec, dílny, obydlí (kde je nejvíc cenností)                                                           | Martin (13. 12. 2026) |
 | Neozbrojený poslaný do obydlí se nastěhuje – jen do obydlí, kde nikdo nebydlí                                                 | Martin (13. 12. 2026) |
 | V nepřátelské vsi k dispozici vybavení všech prázdných budov a budov s mými lidmi                                             | Martin (13. 12. 2026) |
 | Lidé hráče na mapě nepřátelské vsi jedí napřed jídlo z budov, které má k dispozici                                            | Martin (13. 12. 2026) |
@@ -163,6 +170,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 | Dveře dvorce a dílny jako u obydlí; kapacita dílny jako obydlí stejné stavby                                                  | návrh Clauda          |
 | Výrobky řemesla, které ves nemá, leží ve dvorci                                                                               | návrh Clauda          |
 | NPC odváží od nejcennějšího za kg                                                                                             | návrh Clauda          |
-| Kostel: Útok kamkoli = probít se                                                                                              | návrh Clauda          |
-| Zapálit tlačítkem, kdo budovu má k dispozici; bez Útoku s Ctrl                                                                | Martin (13. 12. 2026) |
-| Nedostupnou budovu Útok zapálí šípy jako dnes                                                                                 | návrh Clauda          |
+| Kostel: Útok kamkoli = probít se, střecha × dveře nahradí Ctrl                                                                | návrh Clauda          |
+| Zapálit tlačítkem, kdo budovu má k dispozici                                                                                  | Martin (13. 12. 2026) |
+| Útok s Ctrl budovu rovnou zapálí bez probíjení                                                                                | Martin (13. 12. 2026) |
+| Nedostupnou budovu Útok bez Ctrl odmítne, s Ctrl ji zapálí šípy                                                               | návrh Clauda          |
