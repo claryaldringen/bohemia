@@ -1,9 +1,11 @@
 # Dobývání budov – probít se dovnitř a mít k dispozici vybavení
 
-> **Stav:** schváleno (Martin 13. 12. 2026: „Ano, schvaluji“) – přepracováno na dům bez stavu
-> „obsazený“; čeká na plán a implementaci. Navazuje na
+> **Stav:** implementováno (13. 12. 2026) – schváleno Martinem 13. 12. 2026 („Ano, schvaluji“),
+> přepracováno na dům bez stavu „obsazený“. Navazuje na
 > [skupiny](groups.md) (Útok na dům, Útok na kostel, Obchod skupiny ve vsi), [bourání](demolition.md)
 > (Rozebrat a Zapálit) a [válku](war.md) (Kořist). Dobytí vsi: [village-conquest.md](village-conquest.md).
+> Kód: [docs/code/web-ui.md](../code/web-ui.md) (rozhraní), [docs/code/war.md](../code/war.md),
+> [docs/code/journey.md](../code/journey.md) a [docs/code/village-buildings.md](../code/village-buildings.md).
 
 ## Proč
 
@@ -44,8 +46,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
   hráč pomocí "obchodu" odveze pryč nebo ho nechá na místě k dispozici svým lidem, je jedno.
   Příklad - v domě je nějaké jídlo, tak vojáci na místě spotřebovávají to.“
 - Martin 13. 12. 2026: „Když hráč pošle neozbrojeného člověka do nějakého domu, ten dům se stane obydlím
-  toho člověka. To platí napříč celou hrou“; nastěhovat se jde jen do domu, kde už nikdo nebydlí
-  („b“).
+  toho člověka. To platí napříč celou hrou“; jediný požadavek je, aby v domě bylo místo.
 - Martin 13. 12. 2026: „Dům je dům, tomu je jedno, kdo se v něm nalézá a co s ním dělá“ – dům nemá stav
   obsazený / neobsazený.
 
@@ -61,8 +62,8 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 1. **Napřed boj o ves** – beze změny ([skupiny](groups.md) – Útok na dům, bod 1): Útok na budovu
    otevře nájezd na její ves (v míru začne válku), k budově se jde, až útočníci ves drží.
 2. **Dostupná budova** – ke dveřím vede cesta po mapě jako dnes (bod 5); za zavřenou hradbou, až
-   jsou útočníci uvnitř. Na budovu, ke které se dojít nedá, střílí střelci zápalné šípy (Zapálit
-   tlačítkem níž).
+   jsou útočníci uvnitř. Na budovu, ke které se dojít nedá, Útok bez Ctrl odmítne, s Ctrl ji zapálí střelci šípy (Zapálit
+   níž).
 3. **Lidé uvnitř** – dveře obydlí, dvorce a dílny nejsou překážka (Martin 13. 12. 2026), útočníci
    rovnou bojují u dveří; dveře kostela vyrazí jako dnes (12 mužohodin, nejvýš 4 muži). U dveří se
    bije jeden útočník proti dvěma obráncům, ostatní čekají ve frontě ([skupiny](groups.md) – Útok
@@ -103,7 +104,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
   stavby – návrh Clauda). Uvnitř je nikdo nevidí, jedí jídlo budovy, pak co nesou, ven jdou
   rozkazem Vyjít.
 - **Neozbrojený, kterého hráč pošle do obydlí, se v něm nastěhuje** (Martin 13. 12. 2026) – jen do
-  obydlí, kde už nikdo nebydlí („b“), a jen na volné místo. Podrobně: [dobytí
+  obydlí, kde je volné místo (Martin 13. 12. 2026). Podrobně: [dobytí
   vsi](village-conquest.md) – Nastěhovat se.
 - **Zajatci** v domě jsou vězni jako dnes.
 - **Správce** lidi do budov sám neposílá (Martin 13. 12. 2026); **hořící střecha** je vyžene ven –
@@ -113,8 +114,8 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 
 - **Tlačítkem** (Martin 13. 12. 2026: „Pokud dům obsadím, můžu ho přece sám zapálit tlačítkem“):
   budova, kterou má hráč k dispozici, má v panelu tlačítko Zapálit jako u vlastních staveb
-  ([bourání](demolition.md) – Rozebrat a Zapálit); budova chytne hned, ves požár odpočítá další den
-  jako dnes.
+  ([bourání](demolition.md) – Rozebrat a Zapálit); nejbližší schopný muž hráče na mapě k ní dojde
+  a zapálí ji – chytne, jakmile dojde (návrh Clauda); ves požár odpočítá další den jako dnes.
 - **Útokem s Ctrl rovnou** (Martin 13. 12. 2026: „útok s Ctrl může budovu skutečně rovnou zapálit -
   některé budovy budou na dobývání příliš složité a bude jednodušší je zapálit, např. kostel ve
   kterém se opevnili obránci vsi nebo dvorec vojvody, ve kterém se opevnili obránci“): bez
@@ -152,6 +153,44 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 2. ~~Obsazená budova se stavem ve vsi~~ (původní návrh) – zrušeno: dům nemá stav obsazený
    (Martin 13. 12. 2026).
 
+## Rozhodnutí plánu (návrh Clauda)
+
+Technika a volby, které plynou z návrhu; zapsal je plán 2026-12-13-building-capture a koordinátor
+(13. 12. 2026 – Martin smí vetovat).
+
+1. **K dispozici** (`buildingsAtHand`) – válka jako u obchodu skupiny (`alarmOf` + `enemyHouses`; ves bez rodu ve válce není); budova stojí (obydlí, dílna, dvorec, kostel se střechou); uvnitř nejsou hloučky jiného rodu (`PartyPresence.houseId` ≠ rod výpravy). „Jeho lidé“ = celý rod. Obyvatelé vsi (simulace) se nepočítají – jako dnes u kostela (`churchOccupants`). Poražení u dveří (`JourneyState.doors`, `JourneyChurch.beaten`) se nepočítají; zranění obránci, kteří po prohraném boji zůstali uvnitř, uvnitř zůstanou a budovu neblokují.
+2. **Lhůta schránky** – ves se o vzatém dozví `building-taken` na den výpravy + 1; výprava zapíše vzaté do `JourneyState.taken` (po vsích a dnech) a odečítá ho, dokud ves den nezapsala (`village.lastDay`); zápisy se dnem < den výpravy zapomene (bariéra `villageAt`). Dvě různé výpravy v týž den – ves vydá nejvýš, co má (jako dnes obchod skupiny).
+3. **Vybavení** = `buildingStock` bez osiva a bez zrna z útěku (`keptGrain`) – jako dnešní plenění; podíl budovy se počítá ze zásob vsi v den výpravy (co ves vyrobí nebo jinde ztratí, mění i podíl – jako dnes u plenění domu). Zapálit a Ctrl – budova shoří i s osivem (jako dnes šípy).
+4. **Odvoz** bere po budovách v pořadí `enterableBuildings`, každé budově jedno `building-taken`; co se nevejde, zůstane v budově (Martin 9. 12. 2026: „Co nepoberou, nechají v domě.“) – po druzích v pořadí `TRADE_GOODS`, poslední díl do zbytku nosnosti, kusové zboží celými kusy; mince a zlato neváží (vždy celé). Obilí napřed do jídla lidí, jídlo, víno a vosk do kořisti, ostatní zboží, mince, zlato a suroviny do nákladu stáda (smí ho nést jen hlouček stáda – jako `purchaseFits`).
+5. **Suroviny** (`CraftRaw` – Martin 13. 12. 2026: „to se přece teď řeší tím obchodem“) – na straně Dostaneš; hmotnost: hlína, ruda, houba v kg, hrot `ARROWHEAD.ironG` / 1000 kg, kláda `TRADE_GOOD_VALUES.logs.carryKg`; doma houba a hroty do zásob řemesel (`crafts`), hlína, ruda a klády do první stojící dílny řemesla podle `CAPTURE.craftRaw` (podle id) – bez ní Otázka 1.
+6. **Útok** – cíl nese `mode`: bez Ctrl `enter`, s Ctrl `burn`, bez `mode` starší bod. Boj o ves i s Ctrl jako dnes (spec, bod 1). `enter`: prázdná budova – dojdou ke dveřím, útok skončí; lidé uvnitř – boj u dveří (kostel napřed vyrazí), po výhře útok skončí; dveře nedostupné (zjistí až krok) – útok skončí bez události. `burn`: obydlí zapálí muž do 10 m, za vodou šípy; kostel šípy nebo žebřík; nic se nevyplení.
+7. **Ctrl na obydlí s lidmi uvnitř** – jako kostel (groups.md – Útok na kostel, bod 8): lidé vyjdou (`smoke-out`), útok přejde na první jejich skupinu, která stojí venku.
+8. **Vejít** – ozbrojení (`fightStrength(…).armed` – muž rodu, muž v letech obránce) do obydlí, dílny a dvorce vlastní vsi výpravy a do budovy cizí vsi, která je k dispozici; do vlastního kostela jako dnes (vlastní lidé, kolik se vejde). Lidé ze vsi ve výběru jdou jen ozbrojení. Neozbrojení do obydlí nevejdou (stojí u dveří) – nastěhování je v plánu dobytí vsi. Zajatci jen do obydlí vlastní vsi jako dnes (bez meze). Kapacita minus lidé výprav uvnitř; zajatci a obyvatelé se nepočítají.
+9. **Jídlo** – v budově vlastní vsi jedí jako dnes na mapě vlastní vsi (jídlo budovy = zásoby vsi, `refillAtHome`); na mapě vsi ve válce jedí lidé (ne zajatci, jen se zásobou `foodKg` – jako dnes) napřed z budovy, ve které jsou, pak z ostatních budov k dispozici v jejich pořadí, poměrně ze všech jedlých druhů (bez vosku – jako `edibleLootKg`), teprve pak, co nesou.
+10. **Zapálit tlačítkem** – budova k dispozici a na mapě její vsi stojí živý člověk výpravy (ne zajatec); nejbližší schopný muž k ní dojde a zapálí ji, chytne, jakmile dojde (rozhodnutí koordinátora – „nikdo nechodí“ ve hře nedává smysl); shoří s tím, co v ní je; lidé výpravy uvnitř vyjdou.
+11. **Výprava pro věci** – skupina výpravy (`JourneyParty.fetch`), kterou hráč neřídí (jako posel – je vidět a dá se napadnout): lidé a vozy z vlastní vsi (posádka jako výprava na trh – `marketCrew`, lidé v pořadí `pickMessenger`), dojde k dvorci cílové vsi, naloží vybrané, kolik je k dispozici a unese, a jde domů; mezitím mír nebo nic k dispozici – domů prázdná; napadená – po boji domů. Cíl: ves z přehledu trhu, se kterou je rod ve válce (Otázka 2).
+12. **Odvoz skupinou** – nový příkaz `take-goods` (obchod `trade` s vsí ve válce dál odmítá `at-war`); v panelu je místo zašedlého Obchodu (`tradeWhy`) Obchod v režimu odvozu (`PartyView.take`).
+13. **Pravé tlačítko** na cizí budovu: k dispozici → Vejít; jinak za války Útok (jako dnes). Tlačítko Útok je vždy Útok. **Ctrl** = `ctrlKey || metaKey` (na macOS je Ctrl + klik pravé tlačítko).
+14. **NPC velitel** – po vyhraném nájezdu (`npcRaided`) bere budovy v pořadí `CAPTURE.npcOrder` (kostel, dvorec, dílny, obydlí), v každém druhu nejbližší dveřmi k hloučku velitele (remíza nižší id), i s lidmi uvnitř (boj u dveří); u budovy naloží její vybavení od nejcennějšího za kg (cena `groupTradeOffer` ÷ `TRADE_GOOD_VALUES[good].carryKg`, mince a zlato napřed, suroviny ne – nemají cenu) do `roomForPurchase`; plno nebo nic dalšího → `turnHome`. Nezapaluje.
+15. **Kronika vsi** – „Nepřítel odvezl zásoby z domu.“ (dílny / dvorce / kostela), snědené „Nepřítel snědl jídlo z domu.“ (…); za den a budovu jeden řádek.
+
+Rozhodnutí koordinátora při přípravě plánu a při jeho provádění (návrh Clauda):
+
+- **Suroviny doma se uloží vždy** – i když ves dílnu toho řemesla nemá, hlína počká na hrnčíře
+  (`VillageState.rawStore`, nově postavená dílna si z něj vezme); ztráta bez důvodu by ve hře nedávala smysl.
+- **Výprava pro věci je skupina na mapě** – je vidět, jde ji cestou napadnout a do budovy, kde se
+  zavřeli obránci, se musí probít jako každá skupina.
+- **Zapálit tlačítkem posílá nejbližšího schopného muže** (bod 10) – spec se v tom opravil, dřívější
+  „chytne hned“ platí jen pro Ctrl.
+- **Nedostupnou budovu Útok bez Ctrl odmítne** („Ke dveřím se nedá dojít.“), s Ctrl zapálí šípy.
+- **Ctrl odečte už vzaté** a pálí vše, co v budově zbylo, i osivo; co výprava vzala a ves o tom ještě
+  neví (`taken`), shořet nemůže.
+- **Ozbrojení lidé ze vsi vejdou do vlastního domu jen ve výběru bez členů výprav** (smíšený výběr –
+  vesničané zůstanou doma, jeden záměr bez zámku vsi).
+- **Odvoz jde jen z budov k dispozici**; vzaté zboží se odečítá, dokud ves den nezapsala.
+- **Cizí budovu v panelu ukáže lehký panel** (`ForeignBuildingPanel`) – o cizí budově hráč zná jen to,
+  že stojí, a kolik jeho lidí je uvnitř; Zapálit je v něm jen u budovy k dispozici.
+
 ## Rozhodnutí
 
 | Rozhodnutí                                                                                                                    | Kdo                   |
@@ -164,7 +203,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 | Dveře obydlí nejsou překážka; kostel vyrážení jako dnes                                                                       | Martin (13. 12. 2026) |
 | V dílně výrobky a suroviny řemesla, víc dílen po stejném dílu; mince a zbroj ve dvorci                                        | Martin (13. 12. 2026) |
 | NPC velitel: kostel, dvorec, dílny, obydlí (kde je nejvíc cenností)                                                           | Martin (13. 12. 2026) |
-| Neozbrojený poslaný do obydlí se nastěhuje – jen do obydlí, kde nikdo nebydlí                                                 | Martin (13. 12. 2026) |
+| Neozbrojený poslaný do obydlí se nastěhuje – jediný požadavek je volné místo                                                  | Martin (13. 12. 2026) |
 | V nepřátelské vsi k dispozici vybavení všech prázdných budov a budov s mými lidmi                                             | Martin (13. 12. 2026) |
 | Lidé hráče na mapě nepřátelské vsi jedí napřed jídlo z budov, které má k dispozici                                            | Martin (13. 12. 2026) |
 | Co nikdo nevzal, je dál vsi                                                                                                   | Martin (13. 12. 2026) |
@@ -175,3 +214,25 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 | Zapálit tlačítkem, kdo budovu má k dispozici                                                                                  | Martin (13. 12. 2026) |
 | Útok s Ctrl budovu rovnou zapálí bez probíjení                                                                                | Martin (13. 12. 2026) |
 | Nedostupnou budovu Útok bez Ctrl odmítne, s Ctrl ji zapálí šípy                                                               | návrh Clauda          |
+
+## Co se oproti dnešku změní
+
+- **Útok na dům, dílnu, dvorec a kostel** – po boji o ves se útočníci probijí dovnitř (obydlí bez vyrážení,
+  kostel jako dnes), nic se samo nenaloží ani nezapálí. Kostel: klik kamkoli = dveře, střechu zapálí Ctrl.
+- **Útok s Ctrl** budovu rovnou zapálí – co je uvnitř, shoří; nedostupnou budovu bez Ctrl Útok odmítne
+  „Ke dveřím se nedá dojít.“.
+- **Za války** má hráč na mapě vsi k dispozici vybavení budov bez cizích lidí: odveze ho Obchodem (Dáš
+  prázdná) nebo výpravou pro věci z vlastní vsi, jeho lidé z něj jedí, budovu zapálí tlačítkem.
+- **Lidé** se smějí zavřít v domě, dílně a dvorci (ozbrojení); útočníci se s nimi bijí u dveří jeden na dva;
+  hořící střecha je vyžene.
+- **NPC velitel** po vyhraném nájezdu vybírá kostel, dvorec, dílny a obydlí a odváží od nejcennějšího.
+- **Beze změny:** boj o ves, Útok na ostatní stavby, starší rozběhnuté útoky, šípy, žebřík, správce.
+
+## Otázky pro Martina
+
+Rozhodnuto koordinátorem (návrh Clauda, 13. 12. 2026 – Martin smí vetovat):
+
+1. ~~**Suroviny doma bez dílny**~~ – uloží se vždy (hlína počká, až si ves hrnčířství postaví); ztráta bez
+   důvodu by ve hře nedávala smysl.
+2. ~~**Výprava pro věci je vidět na mapě**~~ – ano, je to skupina s vozy na cestě; cestou ji jde napadnout
+   a do budovy, kde se zavřeli obránci, se musí probít jako každá skupina.

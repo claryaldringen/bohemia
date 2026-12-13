@@ -623,13 +623,15 @@ a v [pohromách](disasters.md) (Požár – Co shoří). Volby, které Martin ne
 5. **Dostupný dům** (řádek 62) – z místa skupiny ke dveřím domu vede cesta po mapě (brody, mosty,
    otevřené a prolomené brány); v běžícím boji nájezdu je dům za hradbou, leží-li uvnitř opevnění
    bez otvoru (zavřené brány, žádný průlom).
-6. **Plenění naráz** (Doplnění při 63–64, zjednodušeno 9. 12. 2026) – jak k domu po vyhraném boji
+6. ~~**Plenění naráz** (Doplnění při 63–64, zjednodušeno 9. 12. 2026) – jak k domu po vyhraném boji
    dojde první muž skupiny (živý, nezraněný, ne zajatec, nebojuje – jako zapalování), muži a vozy
    skupiny u domu odnesou naráz, co poberou, a dům hned zapálí. Chození dovnitř a ven je jen obraz
-   ve scéně.
-7. **Bez hromady** (Martin 9. 12. 2026: „Ať nedělají hromadu před domem, ale pokud mají vozy s místem, ať to nosí rovnou na vozy a 25kg ať si každý nechá u sebe. Co nepoberou, nechají v domě.“) – každý muž si nechá 25 kg u sebe, zbytek jde rovnou
+   ve scéně.~~
+   – nahrazeno ([building-capture.md](building-capture.md) – Útok = probít se dovnitř: po nájezdu muži dojdou ke dveřím, nic nenaloží ani nezapálí).
+7. ~~**Bez hromady** (Martin 9. 12. 2026: „Ať nedělají hromadu před domem, ale pokud mají vozy s místem, ať to nosí rovnou na vozy a 25kg ať si každý nechá u sebe. Co nepoberou, nechají v domě.“) – každý muž si nechá 25 kg u sebe, zbytek jde rovnou
    na vozy s volným místem; ves o odnesené přijde hned (kronika „Nepřítel vyplenil dům.“). Co
-   nepoberou, zůstane v domě a shoří s ním.
+   nepoberou, zůstane v domě a shoří s ním.~~
+   – nahrazeno ([building-capture.md](building-capture.md) – Vybavení budovy: odvoz Obchodem, nic se samo nenaloží).
 8. ~~Ves si hromadu vezme zpět~~ – odpadá (bez hromady).
 9. **Zápalné šípy** (řádky 59, 60, 62) – střílí muži rodu (živí a nezranění, ne zajatci) z místa,
    ze kterého na dům dostřelí (luk 3–60 m – [válka](war.md), Souboj mužů; [luk a šípy](archery.md), Rozhodnutí plánu 1) a kam dojdou;
@@ -639,10 +641,11 @@ a v [pohromách](disasters.md) (Požár – Co shoří). Volby, které Martin ne
    mezitím ne. Bez střelce důvod u kurzoru „Dům je za vodou a nikdo nemá luk.“ (za hradbou
    „Dům je za hradbou a nikdo nemá luk.“). Šípy nic nevynesou – dům shoří i se zásobami. Šindel se
    rozhodne se šindelovou střechou (Martin 9. 12. 2026: „Šindelovou střechu přidáme později“).
-10. **Zapálení** – po plenění (dům prázdný) i šípy jde jako dnešní zapálení (ves požár odpočítá
+10. ~~**Zapálení** – po plenění (dům prázdný) i šípy jde jako dnešní zapálení (ves požár odpočítá
     následující den); vypleněný dům shoří bez zásob – ves je ztratila plením, soused, na kterého
     oheň přeskočí, shoří se svými. Zapálení je okamžité (muž do 10 m, střelec v dostřelu) – útok
-    skončí, skupina stojí.
+    skončí, skupina stojí.~~
+    – nahrazeno ([building-capture.md](building-capture.md) – Zapálit: Ctrl rovnou, jinak tlačítkem a nejbližší muž dojde).
 11. **Útok na dům v míru** (řádek 58) – tlačítko Útok na obydlí je Útok na dům i v míru (nájezd
     začne válku), pravé tlačítko na obydlí za války také; zvláštní zapálení obydlí za války se ruší.
 
@@ -672,23 +675,25 @@ válce). Volby, které Martin nerozhodl (návrh Clauda, 10. 12. 2026):
    otevře nájezd na jeho ves (v míru začne válku); kostel se plení a zapaluje až po vyhraném boji.
    Lidé zavření v kostele v boji nájezdu nejsou (jsou za zavřenými dveřmi) – bojuje se s nimi jen
    u dveří. Dřív byl klik na kostel Útok na ves.
-2. **Prázdný kostel** – dveře nikdo nezavřel: jak ke dveřím dojde první muž skupiny, odnesou naráz
+2. ~~**Prázdný kostel** – dveře nikdo nezavřel: jak ke dveřím dojde první muž skupiny, odnesou naráz
    svíčky a víno na přijímání jako při plenění domu (každý 25 kg u sebe, zbytek na vozy s místem;
-   co nepoberou, shoří se střechou), pak střechu zapálí.
-3. **Jak se zapálí střecha** (řádek 55) – má-li skupina střelce (muže rodu s lukem), zapálí
+   co nepoberou, shoří se střechou), pak střechu zapálí.~~
+   – nahrazeno ([building-capture.md](building-capture.md) – Vybavení budovy: prázdný kostel se neplení, svíčky a víno se odvážejí Obchodem).
+3. ~~**Jak se zapálí střecha** (řádek 55) – má-li skupina střelce (muže rodu s lukem), zapálí
    střechu zápalnými šípy z dostřelu na střed hlavní lodi, hned jak první střelec stojí v dostřelu
    (jako dům – Útok na dům, bod 9). Jinak jeden muž dojde k nejbližšímu dosažitelnému okraji
    hustého lesa, za 4 h vyrobí žebřík (jako žebřík na hradbu – [opevnění](fortifications.md),
    Přechod hradby), donese ho ke zdi kostela a v taktu příchodu střechu zapálí; naštípání
    a zapálení šindele nemá dobu práce (Martin 9. 12. 2026: „Hodinové zapalování došků je píčovina,
    osmihodinové zapalování šindele také“). Bez lesa na žebřík i bez střelce Útok odmítne kurzorem
-   „Není les na žebřík a nikdo nemá luk.“.
+   „Není les na žebřík a nikdo nemá luk.“.~~
+   – nahrazeno ([building-capture.md](building-capture.md) – Zapálit: střechu šípy či žebříkem jen Útok s Ctrl nebo tlačítko).
 4. **Lidé do kostela** (řádek 55) – Vejít jako do domu a do lesa (pravé tlačítko s výběrem na
    vlastní kostel, i lidé ze vsi): jen do kostela vlastní vsi se střechou; vejdou vlastní lidé,
    zajatci zůstanou u dveří (jako u lesa); kolik se jich vejde – otázka 4 níž. Uvnitř je nikdo
    nevidí ani nenapadne Útokem na skupinu (jako les – řádek 45), jedí, co nesou, nečekají (vejít je
    rozkaz) a vyjdou rozkazem Vyjít. Správce kostel nepoužívá (volí obranu, hradiště či les –
-   řádek 53, beze změny); NPC velitel kostely nenapadá.
+   řádek 53, beze změny); ~~NPC velitel kostely nenapadá~~ – nahrazeno ([building-capture.md](building-capture.md) – NPC velitel).
 5. **Dveře** (řádek 56) – kostel s lidmi uvnitř má zavřené dveře; útočníci je vyrazí prací jako
    bránu palisády: 12 mužohodin, nejvýš 4 muži u dveří (živí, nezranění, ne zajatci, nebojují),
    práce přibývá po taktech jako při sekání pilíře mostu. Obránci za zavřenými dveřmi práci
@@ -700,8 +705,9 @@ válce). Volby, které Martin nerozhodl (návrh Clauda, 10. 12. 2026):
    v boji skupin (řádky 39–43). Výhoda úzkého vchodu je jen ta fronta – obránce u dveří nemá žádný
    bonus síly. Vyhrají-li útočníci, odnesou svíčky a víno (bod 2) a zapálí; prohrají-li, jdou domů
    jako po prohraném boji skupin.
-7. **Dveře, nebo rovnou střecha** – otázka 2 níž: rozhodne hráč kliknutím. Prázdný kostel vždy
-   napřed vyplení.
+7. ~~**Dveře, nebo rovnou střecha** – otázka 2 níž: rozhodne hráč kliknutím. Prázdný kostel vždy
+   napřed vyplení.~~
+   – nahrazeno ([building-capture.md](building-capture.md) – Kostel: klik kamkoli = dveře, střechu zapálí Ctrl).
 8. **Hořící střecha** (řádky 35 a 56) – lidé v kostele vyjdou dveřmi (jako Vyjít), jakmile střecha
    chytne – nikdo neuhoří (oheň sám nikoho nezabije), i když se zrovna bojuje u dveří. Útok
    skupiny pak přejde na ty, kdo vyšli: ozbrojení se brání, neozbrojení se vzdají hned, jak je

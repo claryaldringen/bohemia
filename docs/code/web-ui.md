@@ -592,6 +592,18 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   (barvu náhledu na canvasu test nečte), server je uloží se `sunny` jen u prvního a panel
   `vineyard-square` ukáže `selection-sunny` jen u něj; vinice přepsaná na šestiletou a skok na
   1. 11. – kronika zapíše `vintage` a v liště je `village-wine`. Hrozny na voze: `CARGO_LABELS.grapes`.
+- **e2e dobývání budov (`building-capture.spec.ts`, projekt `worker`; plán 2026-12-13-building-capture):**
+  `warScene` – hráči A a B s vojvodou a dvěma muži (`villageWithMen`), rody ve válce zápisem do `war`,
+  skupina A 40 m od domu B (`placeStopped`), B s druhým obydlím s kovárnou (`freeHomes`, `crafts.ironBarsKg`).
+  Útok bez Ctrl skončí u dveří (`nearTarget` = skupina do 12 m, žádný `parties[].attack`, `burns` prázdné,
+  v schránce B žádné `building-fire` ani `house-plunder`); Obchod v režimu Odvoz (`group-take`, `group-trade-want-<zboží>`),
+  upozornění „Skupina odvezla …“, `building-taken` ve schránce B a (po přesunu události na poslední den
+  jako u mostu) zápis kroniky. Klik na jiný dům vsi vybere cizí budovu (`selection-panel[data-kind=foreign-building]`),
+  `foreign-burn` pošle `set-fire` a nejbližší muž dojde a zapálí (tento krok je zatím vypnutý –
+  `E2E_FOREIGN_PANEL=1`, panel se po kliknutí neobjeví; otevřený nález). Test 2 (zatím `fixme`): ozbrojení muži B vejdou do vlastního
+  domu (pravé tlačítko, `insideHouse`) a Útok A bojuje u dveří (`fights[].door.dwellingId`). Útok s Ctrl:
+  `page.keyboard.down('Control')` kolem kliknutí (`building-burn.spec.ts`, `church-attack.spec.ts`);
+  `house-plunder.spec.ts` ověřuje odvoz Obchodem místo plenění. Snímky: `E2E_SHOTS_DIR`.
 - **e2e nákazy (`contagion.spec.ts`):** dev mód (`UPDATE "user" SET dev_mode`), vynucení v Vývojářském
   menu (`dev-force-plague` / `cattle-plague` / `locusts`) a skok `dev-skip-month`. Mor: kronika má zápis
   `plague` (za měsíc už doznívá, upozornění „Mor!“ je přechodné a skokem se přeskočí – hlídá ho
