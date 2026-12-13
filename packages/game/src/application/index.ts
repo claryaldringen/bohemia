@@ -62,6 +62,7 @@ export * from './place-bridge';
 export * from './quarry';
 export * from './invite-lodge';
 export * from './place-church';
+export * from './place-manor';
 export * from './upgrade-road';
 export * from './build-wagon-road';
 export * from './build-trail';

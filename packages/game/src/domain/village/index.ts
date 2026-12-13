@@ -157,6 +157,7 @@ export {
 } from './buildings/orchard';
 export * from './core/actions';
 export * from './buildings/build-intent';
+export * from './buildings/build-manor';
 export * from './core/simulate';
 // převody starších vsí – jeden seznam pro načtení i dopočet (village-core.md – Převody starších vsí)
 export * from './core/migrations';

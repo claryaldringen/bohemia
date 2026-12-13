@@ -38,6 +38,10 @@ import {
   HAY_WINTER_MONTHS,
   foundingCostPerHa,
   manorArea,
+  manorBuildCost,
+  manorBuildProblem,
+  manorTypeOn,
+  villageManorId,
   type BuildKind,
   type CraftCoverage,
   type Direction8,
@@ -542,7 +546,7 @@ function buildOptions(
   landscape: Landscape,
   coverage: CraftCoverage,
   day: number,
-): Record<BuildKind, BuildOption> {
+): Record<BuildKind, BuildOption> & { manor?: BuildOption } {
   const obstacles = obstaclesOf(landscape);
   const stock = villageStock(state, obstacles);
   // lom jen u skal – mapa bez skalního výchozu ho nemá (fortifications.md – Lom jako plocha u skal)
@@ -606,7 +610,40 @@ function buildOptions(
       );
     return [kind, option];
   });
-  return Object.fromEntries(entries) as Record<BuildKind, BuildOption>;
+  return {
+    ...(Object.fromEntries(entries) as Record<BuildKind, BuildOption>),
+    ...manorOption(state, day, stock),
+  };
+}
+
+/**
+ * Dvorec z nabídky staveb (manor.md – Ves bez dvorce): jen ve vsi bez dvorce a bez jeho
+ * staveniště; druh a cenu dává doba (`manorTypeOn`, `manorBuildCost`).
+ */
+function manorOption(
+  state: VillageState,
+  day: number,
+  stock: Record<StockResource, number>,
+): { manor?: BuildOption } {
+  if (villageManorId(state) !== null || manorBuildProblem(state) !== null) return {};
+  const type = manorTypeOn(day, state);
+  const cost = manorBuildCost(type);
+  const { affordable, missing } = affordability(stock, cost.upfront);
+  return {
+    manor: {
+      laborManDays: cost.laborManDays,
+      perHa: false,
+      perSquare: false,
+      upfront: STOCK_RESOURCES.flatMap((resource) => {
+        const amount = cost.upfront[resource] ?? 0;
+        return amount > 0 ? [{ resource, amount, missing: missing[resource] ?? 0 }] : [];
+      }),
+      blocked: null,
+      affordable,
+      look: { icon: 'dvorec', name: 'Dvorec vojvody' },
+      dwellingType: type,
+    },
+  };
 }
 
 /** Co pohled na jednu ves sám neví – zjistí ho vstupní bod přes `dynastyStatus`. */

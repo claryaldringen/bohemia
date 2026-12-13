@@ -414,7 +414,12 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `MANOR_FOUNDING_COST` – 78 čd a 21 stromů, zemnice a plot dvora; položka katalogu `manor`,
   `placement: 'manor'`, kontrola `checkManorPlacement`, cena u kurzoru `manorPlacementCost` –
   práce zemnice a plotu, překážky obou políček a kácení všech 21 stromů najednou) a jeden klik spustí
-  umisťování (trade.md – Dvůr od prvního dne). Stavba,
+  umisťování (trade.md – Dvůr od prvního dne). **Dvorec ve vsi bez dvorce** (manor.md – Ves bez
+  dvorce): `VillageView.build.manor` (`manorOption` v `village-view.ts`) jen když ves dvorec nemá
+  ani nestaví – cena `manorBuildCost`, druh `BuildOption.dwellingType` podle doby; kurzor počítá
+  `manorPlacementCost(…, type)`, `use-pending-sites.buildManor` volá `foundVillage` (nová ves),
+  `settleJourney` (po příjezdu) nebo server action `placeManor` (`parsePlaceManorInput`,
+  `placeManorForPlayer`); zkratka Z zůstává zemnicí – dvorec místo ní jen při zakládání vsi. Stavba,
   kterou nejde zahájit z jiného důvodu než surovin (druhá svatyně), má v `BuildOption.blocked`
   důvod – v popisku červeně. Panel výběru umí i posvátný dub, háj, modlu a svatyni (ikona,
   kolik přidávají štěstí, průběh stavby a duby ke kácení); u posvátného dubu i jeho stáří

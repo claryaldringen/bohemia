@@ -664,6 +664,7 @@ function roadUpgradeText(
 
 function finishedText(event: Extract<ChronicleEvent, { kind: 'construction-finished' }>): string {
   const { constructionKind: kind, craft, wagon } = event;
+  if (event.manor) return 'Dvorec je dostavěný.';
   if (wagon) return 'Vozová cesta je hotová – vůz po ní jede rychleji.';
   if (craft && (kind === 'dwelling' || kind === 'rebuild')) {
     return kind === 'dwelling' ? WORKSHOP_FINISHED[craft] : 'Dokončili přestavbu dílny.';

@@ -322,7 +322,7 @@ export function useBuildMode({
     let variant = requestedVariant;
     // dokud se nepojmenuje vojvoda, ves se nezakládá – ani zkratkou, ani klikem mimo panel jména
     // při zakládání vsi je zemnice (zkratka Z) dvorec – hráč ji tam nestaví samostatně
-    if (kind === 'zemnice' && 'manor' in options) kind = 'manor';
+    if (kind === 'zemnice' && 'manor' in options && (!view || view.journey)) kind = 'manor';
     if (!scene || foundingName || !(kind in options)) return;
     // seniorát: stavět v cizí vsi rodu smí jen senior (zkratka nesmí obejít zašedlé tlačítko)
     if (rightDeniedReason(view?.rights, 'build') !== null) return;
@@ -559,7 +559,13 @@ export function useBuildMode({
           kind: 'manor',
           check: (plot) =>
             checkWithDesecration(placementScene(), (village) =>
-              item.check(decoded, village, plot, viewRef.current?.woodLogs ?? 0),
+              item.check(
+                decoded,
+                village,
+                plot,
+                viewRef.current?.woodLogs ?? 0,
+                viewRef.current?.build.manor?.dwellingType,
+              ),
             ),
         },
         (result) => {

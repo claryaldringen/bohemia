@@ -52,6 +52,7 @@ import {
   trailOptions,
   villageNetWalk,
   HUNT_DENIED_TEXT,
+  manorBuildCost,
 } from '@bohemia/game';
 import { manorView } from '../manor-view';
 import {
@@ -1066,6 +1067,42 @@ describe('buildVillageView', () => {
     const short = buildVillageView(record(s), landscape, DAY).build.zemnice;
     expect(short.affordable).toBe(false);
     expect(short.upfront[0]).toEqual({ resource: 'wood', amount: 7, missing: 2 });
+  });
+
+  it('dvorec v nabídce jen ve vsi bez dvorce a bez jeho staveniště (manor.md – Ves bez dvorce)', () => {
+    const s = settled();
+    s.woodLogs = 60;
+    expect(buildVillageView(record(s), landscape, DAY).build.manor).toBeUndefined();
+    const without = { ...s, manorId: null };
+    const option = buildVillageView(record(without), landscape, DAY).build.manor!;
+    const cost = manorBuildCost('dvorec');
+    expect(option.dwellingType).toBe('dvorec');
+    expect(option.laborManDays).toBe(cost.laborManDays);
+    expect(option.upfront).toEqual([{ resource: 'wood', amount: cost.upfront.wood, missing: 0 }]);
+    expect(option.affordable).toBe(true);
+    // od roubení srubový dvorec
+    const day800 = dayIndexOf({ year: 800, month: 1, day: 1 });
+    const late = buildVillageView(record({ ...without, lastDay: day800 }), landscape, day800);
+    expect(late.build.manor?.dwellingType).toBe('dvorec-srub');
+    // dvorec se už staví
+    const building = {
+      ...without,
+      constructions: [
+        ...without.constructions,
+        {
+          id: 900,
+          kind: 'dwelling' as const,
+          startedDay: DAY,
+          cost: 100,
+          done: 0,
+          dwellingType: 'dvorec' as const,
+          position: { x: 0, z: 0, rotation: 0 },
+          dwellingId: null,
+          fieldId: null,
+        },
+      ],
+    };
+    expect(buildVillageView(record(building), landscape, DAY).build.manor).toBeUndefined();
   });
 
   it('nadzemní dům je do roku 800 zašedlý „Od roku 800“, od 1. 1. 800 povolený (log-house.md)', () => {

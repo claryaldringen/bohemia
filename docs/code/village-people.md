@@ -221,7 +221,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     `dynastyDay` po `populationDay` = `ensureMainWives` + `succeedLord`. Zemřel-li vojvoda,
     `successorOf`: nejstarší syn s `mainWifeSon` (i chlapec, i po smrti matky) → nejstarší syn →
     nejstarší vnuk po meči (otec i z `ancestors`) → nejstarší muž rodu; bez náhody. Stěhování do
-    dvorce (`moveSuccessor`): nezletilý (do 16 let) s matkou, je-li svobodná a bydlí s ním, a jejími
+    dvorce (`moveLordIntoManor`): nezletilý (do 16 let) s matkou, je-li svobodná a bydlí s ním, a jejími
     dětmi do 16 let; dospělý s hlavní manželkou, jejími svobodnými dětmi a svými dětmi bez matky
     v domě, vedlejší manželky z jeho domu se svobodnými dětmi jen, vejdou-li se (od nižšího id).
     `lords` – `toDay` starému, nový záznam, kronika `lord`; bez muže rodu `lordId = null`.

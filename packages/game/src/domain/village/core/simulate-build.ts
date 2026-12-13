@@ -23,6 +23,7 @@ import { recordClearedObstacles } from './obstacles';
 import { mergeRoadChains } from '../paths/roads';
 import { builtSiteKey, finishSiteRoad } from '../paths/site-roads';
 import { currentLord } from '../people/dynasty';
+import { moveLordIntoManor } from '../people/succession';
 import { chronicleRoadEnds } from '../paths/road-chronicle';
 import { roadEndsNetwork } from '../paths/road-ends';
 import { villageNetWalk } from '../paths/village';
@@ -662,6 +663,7 @@ export function finishConstructions(
       continue;
     }
     if (c.position === null) throw new Error(`Stavba obydlí ${c.id} nemá polohu.`);
+    const newManor = c.dwellingId === null && isNewManor(state, c);
     const dwelling: Dwelling = {
       id: c.dwellingId ?? state.nextId++,
       type: c.dwellingType,
@@ -680,13 +682,22 @@ export function finishConstructions(
     state.dwellings.push(dwelling);
     finishSiteRoad(state.roads, c.id, `dwelling:${dwelling.id}`);
     if (isStewardBuilt(state, c.id)) markStewardBuilt(state, dwelling.id);
-    state.chronicle.push(finishedEvent(day, c, dwelling.id));
+    state.chronicle.push({
+      ...finishedEvent(day, c, dwelling.id),
+      ...(newManor ? { manor: true as const } : {}),
+    });
     // nový dům domácnosti: domácnost se přestěhuje do nového domu (migration.md); náhrada správce
     // starý dům zbourá (demolition.md – Správce), rozestavěné přestěhování ze starší vsi ho nechá
     // stát prázdný; jinak nové obydlí osídlí rodina ženatého syna (kinship.md – Domácnosti)
     if (c.relocates !== undefined) {
       moveRelocatedHousehold(state, day, c, dwelling.id);
       if (c.replaces) replaced.push(c.relocates);
+    } else if (newManor) {
+      // dvorec postavený ve vsi bez dvorce: stane se dvorcem vsi a vojvoda se do něj nastěhuje
+      // (manor.md – Ves bez dvorce); bez vojvody stojí prázdný a osídlí se jako každé prázdné obydlí
+      state.manorId = dwelling.id;
+      const lord = currentLord(state);
+      if (lord) moveLordIntoManor(state, lord, day);
     } else if (c.dwellingId === null) settleNewDwelling(state, day, dwelling.id);
     // plot dvora vyhrazený při založení se staví hned po zemnici (trade.md – Dvůr od prvního dne)
     if (c.manorFence)
@@ -697,6 +708,16 @@ export function finishConstructions(
   for (const id of replaced) demolishReplaced(state, day, id);
   // vylepšený úsek se stejným stupněm jako soused v uzlu bez odbočky se s ním spojí (roads.md)
   if (roadUpgraded && state.roads) mergeRoadChains(state.roads, state.constructions, state.trails);
+}
+
+/** Je stavba nový dvorec ve vsi bez dvorce (`buildManor`), ne zemnice zakladatelů? */
+function isNewManor(state: VillageState, c: Construction): boolean {
+  return (
+    c.relocates === undefined &&
+    c.dwellingType !== null &&
+    isManorType(c.dwellingType) &&
+    villageManorId(state) === null
+  );
 }
 
 /** Stavba plotu dvora po dostavěné zemnici – cena a dřevo z `Construction.manorFence`. */

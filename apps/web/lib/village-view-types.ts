@@ -1,7 +1,13 @@
 // Typy pohledu na ves (DTO panelu) – nabídka staveb, panel, řemesla, pole, sady.
 
 import type { ChurchBuildChoice, VillageChurch } from './church-view';
-import type { BridgeLoss, BurnCost, HappinessParts, VillageRight } from '@bohemia/game';
+import type {
+  BridgeLoss,
+  BurnCost,
+  HappinessParts,
+  ManorDwellingType,
+  VillageRight,
+} from '@bohemia/game';
 import type { ViewPieces } from './view-pieces';
 import type { FortStoneSupply, VillageFortification } from './fort-view';
 import type { DwellingResident } from './person-view';
@@ -112,6 +118,8 @@ export interface BuildOption {
    * (churches.md – Typy podle okruhu huti); bez údaje z katalogu staveb.
    */
   look?: { icon: string; name: string };
+  /** Dvorec ve vsi bez dvorce: druh podle doby (`manorTypeOn`) – cena u kurzoru a ikona staveniště. */
+  dwellingType?: ManorDwellingType;
   /**
    * Cena druhu v rozcestníku, který se od stavby liší (ohrada koní: vyšší plot a koně zaplacení
    * předem z přebytku (hřivny, zvířata, obilí) – horses.md, Koně se stavbou ohrady); u řemeslné
@@ -677,7 +685,7 @@ export interface VillageView {
   /** Některá rodina se může oddělit a nečeká na ni žádné obydlí (upozornění „Rodina čeká na dům“). */
   fullHousehold: boolean;
   /** Nabídka staveb – hráč staví kdy chce, předem musí ves mít suroviny a lidi k osídlení. */
-  build: Record<BuildKind, BuildOption>;
+  build: Record<BuildKind, BuildOption> & { manor?: BuildOption };
   /**
    * Malý a velký kostel okruhu huti v nabídce staveb (churches.md – Typy podle okruhu huti) – typ
    * a proč nejde začít (bez huti `CHURCH_NO_LODGE`, bez lomu `CHURCH_NO_QUARRY`).

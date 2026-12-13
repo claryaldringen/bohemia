@@ -16,6 +16,7 @@ import {
 import { PAGAN_PLACES_FORBIDDEN } from '../people/faith';
 import { BUILD_COSTS, buildAffordability, workshopCosts } from './costs';
 import { workshopBlocked } from '../crafts/gold-crafts';
+import { buildManor, type ManorIntent } from './build-manor';
 import { dwellingYearReason, isHouseType, type HouseType } from './log-house';
 import {
   startFortification,
@@ -348,6 +349,7 @@ export type BuildIntent =
   | FortificationRampartIntent
   | FortificationMoatIntent
   | DwellingIntent
+  | ManorIntent
   | ReplacementIntent
   | WorkshopIntent
   | SacredIntent
@@ -479,6 +481,8 @@ function applyIntent(
       });
     case 'dwelling':
       return buildDwelling(state, day, landscape, obstacles, intent, place);
+    case 'manor':
+      return buildManor(state, day, landscape, obstacles, intent, place);
     case 'replacement':
       return buildReplacement(state, day, landscape, obstacles, intent, place);
     case 'workshop':

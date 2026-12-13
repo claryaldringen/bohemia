@@ -577,6 +577,8 @@ export type ChronicleEvent = { day: number } & (
       fieldId: number | null;
       /** Dostavěná řemeslná dílna (crafts.md); u ostatních staveb chybí. */
       craft?: Craft;
+      /** Dostavěný nový dvorec ve vsi bez dvorce (manor.md – Ves bez dvorce); jinak chybí. */
+      manor?: true;
       /** Dostavěná vozová cesta (roads.md – Vozová cesta); u ostatních staveb chybí. */
       wagon?: true;
       /** Jabloně u cesty – konce cesty v den výsadby; u ostatních staveb a starších zápisů chybí. */

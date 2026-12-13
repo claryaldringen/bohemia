@@ -24,6 +24,7 @@ import {
   placeThreshingFloorForPlayer,
   placeQuarryForPlayer,
   placeChurchForPlayer,
+  placeManorForPlayer,
   roofChurchForPlayer,
   burnChurchForPlayer,
   inviteLodgeForPlayer,
@@ -62,6 +63,7 @@ import {
   parsePlaceBridgeInput,
   parsePlaceThreshingFloorInput,
   parsePlaceChurchInput,
+  parsePlaceManorInput,
   parseRoofChurchInput,
   parseOrderQuarryingInput,
   parsePlaceWorkshopInput,
@@ -237,6 +239,11 @@ export async function placeQuarry(input: unknown): Promise<VillageActionResult> 
  */
 export async function placeChurch(input: unknown): Promise<VillageActionResult> {
   return villageAction(input, parsePlaceChurchInput, placeChurchForPlayer);
+}
+
+/** Stavba dvorce ve vsi bez dvorce (manor.md – Ves bez dvorce): `{ villageId, position, plot }`. */
+export async function placeManor(input: unknown): Promise<VillageActionResult> {
+  return villageAction(input, parsePlaceManorInput, placeManorForPlayer);
 }
 
 /**

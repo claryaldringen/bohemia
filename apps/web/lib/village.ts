@@ -73,6 +73,7 @@ import {
   placeThreshingFloor,
   placeQuarry,
   placeChurchForVillage,
+  placeManorForVillage,
   roofChurchForVillage,
   burnChurchForVillage,
   orderStoneQuarrying,
@@ -876,6 +877,23 @@ export function placeChurchForPlayer(
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'placeChurch', (ctx) =>
     placeChurchForVillage(
+      { villages: villages() },
+      { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
+    ),
+  );
+}
+
+/**
+ * Dvorec ve vsi bez dvorce (manor.md – Ves bez dvorce): poloha domu a pozemek dvou políček;
+ * dřevo předem, místo i „už stojí“ ověří use-case.
+ */
+export function placeManorForPlayer(
+  playerId: string,
+  villageId: string,
+  input: { position: Position; plot: DwellingPlot },
+): Promise<VillageActionResult> {
+  return actOn(playerId, villageId, 'placeManor', (ctx) =>
+    placeManorForVillage(
       { villages: villages() },
       { villageId: ctx.villageId, landscape: ctx.landscape, today: ctx.day, ...input },
     ),

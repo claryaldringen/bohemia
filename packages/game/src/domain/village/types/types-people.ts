@@ -11,13 +11,15 @@ import type { MasonCraft, MasonryXp } from './types-masonry';
  * s vypletenými stěnami, od roku 750) a roubený (`srub`, log-house.md – Dům, od roku 800) –
  * a dvorec vojvody – do roku 800 `dvorec` (trade.md – Dvorec vojvody: delší a vyšší polozemnice
  * se zdobenými štíty na pozemku dvou políček), od roku 800 nadzemní `dvorec-srub` (log-house.md –
- * Dvorec od roku 800). Dvorec hráč nestaví – vznikne jen přestavbou dvorce vsi
+ * Dvorec od roku 800). Dvorec vznikne přestavbou dvorce vsi nebo ho hráč postaví ve vsi bez dvorce
  * (`VillageState.manorId`, typ podle dne `manorTypeOn`).
  */
 export type DwellingType =
   'zemnice' | 'polozemnice' | 'vypleteny' | 'srub' | 'dvorec' | 'dvorec-srub';
 /** Obydlí, která hráč staví z nabídky staveb (dvorec ne – trade.md). */
 export type BuildableDwellingType = Exclude<DwellingType, 'dvorec' | 'dvorec-srub'>;
+/** Druh dvorce vsi – `dvorec`, od roku 800 nadzemní `dvorec-srub` (manor.md – Druhy dvorce). */
+export type ManorDwellingType = Extract<DwellingType, 'dvorec' | 'dvorec-srub'>;
 export type FieldSurface = 'meadow' | 'shrub' | 'forest';
 export interface Position {
   x: number;
