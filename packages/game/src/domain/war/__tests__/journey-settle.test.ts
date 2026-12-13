@@ -49,7 +49,10 @@ describe('Nastěhovat se', () => {
     expect(kinds(eventsOf(r.events, 'lhota')).filter((k) => k !== 'journey-food')).toEqual([
       'away-ends',
       'moved-in',
+      // poslední hlouček se nastěhoval – výprava bez skupin končí (`everyoneHome`)
+      'away-ends',
     ]);
+    expect(r.state.phase).toBe('done');
     const moved = eventsOf(r.events, 'lhota').find((e) => e.body.kind === 'moved-in')!;
     expect(moved).toMatchObject({
       day: ENTERED_DAY + 1,
@@ -99,7 +102,8 @@ describe('Nastěhovat se', () => {
       settleParty({ women: 1 }, { villageId: 'brod', dwellingId: 4 }),
       80,
     );
-    expect(eventsOf(r.events, 'lhota').filter((e) => e.body.kind !== 'journey-food')).toEqual([
+    // `away-ends` bez lidí je konec výpravy (poslední hlouček se nastěhoval)
+    expect(eventsOf(r.events, 'lhota').filter((e) => e.body.kind === 'move-out')).toEqual([
       expect.objectContaining({
         day: ENTERED_DAY + 1,
         body: {

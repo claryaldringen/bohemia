@@ -182,9 +182,10 @@ export interface AttackAim {
 /**
  * Stavy tlačítek pro vybrané lidi. Osedlat – je-li vybraný jezdec, který nesedí na koni (zašedlé,
  * když všichni takoví jsou mimo domovskou mapu a kůň je v ohradě, nebo jejich skupina právě sedlá);
- * Sesednout – sedí-li někdo na koni; Domů – je-li někdo ve skupině; Útok u každého člověka (doma,
- * ve skupině i v cizím boji – obránce řídí své lidi jako útočník, Úloha B6). Lidé v hustém lese
- * mají jen Vyjít (`exit`).
+ * Sesednout – sedí-li někdo na koni; Odzbrojit – je-li mezi vybranými venku někdo s `disarmable`
+ * (zbraň, ne muž rodu; jde všude, dům řeší až Vejít); Domů – je-li někdo ve skupině; Útok u každého
+ * člověka (doma, ve skupině i v cizím boji – obránce řídí své lidi jako útočník, Úloha B6). Lidé
+ * v hustém lese mají jen Vyjít (`exit`).
  */
 export function expeditionButtons(
   chosen: readonly ExpeditionPersonState[],

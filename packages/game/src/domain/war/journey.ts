@@ -502,6 +502,8 @@ function journeyTick(
   moveGroups(s, ctx, out);
   // došlí ke dveřím vejdou, z domu, který zanikl, a z vykáceného lesa vyjdou (Úlohy 7 a 10)
   settleInside(s, tick, ctx, out);
+  // poslední hlouček se nastěhoval (`settleMembers`) – výprava bez skupin končí, neběží-li lov
+  if (s.groups.length === 0) settleDone(s, out);
   // stáda bez pasáka stojí, kdo k nim přijde, toho následují, po 3 dnech domů (Úloha 13)
   animalsTick(s, tick, ctx);
   // kdo stojí u cizího stáda bez pasáka, pošle jeho výpravě nárok (Úloha 14)

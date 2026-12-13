@@ -28,6 +28,11 @@ describe('parseExpeditionInput', () => {
     expect(parseExpeditionInput(input({ command: { kind: 'dismount' } }))?.command).toEqual({
       kind: 'dismount',
     });
+    // Odzbrojit (plán Dobytí vsi, fáze 1) – bez dalších polí
+    expect(parseExpeditionInput(input({ command: { kind: 'disarm' } }))?.command).toEqual({
+      kind: 'disarm',
+    });
+    expect(parseExpeditionInput(input({ command: { kind: 'disarm', x: 1 } }))).toBeNull();
     // útok na vyhnané zvíře lovu
     expect(parseExpeditionInput(input({ command: { kind: 'strike' } }))?.command).toEqual({
       kind: 'strike',

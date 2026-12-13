@@ -523,6 +523,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `woman` „Na lov chodí jen muži“, `young` „Na lov až od 14 let“, `no-quarry` „Zvíře tu není“).
   Klient odmítne jen výběr, ve kterém nemůže nikdo (důvod prvního); smíšený výběr rozhodne server.
   Osedlat a Sesednout útočníka v souboji jsou zašedlé (`striking` v `ExpeditionPersonState`).
+  Tlačítko **Odzbrojit** (`expedition-disarm`) a e2e `e2e/settle-in.spec.ts`: [journey.md](journey.md) – Odzbrojit.
   `useJourneyScene` předává scéně lov vsi (`sceneHuntOf` → `setHunt`) vedle výprav – nový pohled
   každý takt jen předá, `setHunt(null)` až při odpojení nebo výměně scény (úklid mezi takty by
   zahodil plynulý pohyb zvířete a prach zásahu a přestavěl ves).

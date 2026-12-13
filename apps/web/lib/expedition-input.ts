@@ -356,7 +356,7 @@ export function parseTradeQuoteInput(
 }
 
 /**
- * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Útok na zvíře,
+ * Příkaz: Jdi sem (i s mapou `cell`), Přes okraj, Domů, Osedlat, Sesednout, Odzbrojit, Útok na zvíře,
  * nastavení hlídky (`patrol` – platné `PatrolSettings` jen s poli tvaru, nebo null), Útok na
  * skupinu, ves či stavbu (`parseAttack`), Vejít do domu, lesa či kostela (`parseEnter`) a Vyjít;
  * jinak null. Pobít / Odvést / Nechat zrušeno (groups.md, řádek 39 – vzdaný je zajatec).
@@ -371,6 +371,7 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
   if (
     value.kind === 'saddle' ||
     value.kind === 'dismount' ||
+    value.kind === 'disarm' ||
     value.kind === 'strike' ||
     value.kind === 'exit'
   ) {

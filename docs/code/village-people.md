@@ -1190,6 +1190,7 @@ se v něm nastěhuje a jeho rodina za ním (`people/household-move.ts`).
 - Schránka vsi: tělo `moved-in` (`journeyId`, `personId`, `dwellingId`) zavolá `moveHouseholdInto`
   v `applyEvent` (`core/inbox.ts`); vcelku = po kouscích (den události je den použití).
 - Kronika `moved-in` – viz news.md – Kronika.
+- E2e: `apps/web/e2e/settle-in.spec.ts` (journey.md – Odzbrojit, E2e).
 
 ### Nastěhování do jiné vsi rodu
 

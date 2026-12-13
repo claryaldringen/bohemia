@@ -3804,6 +3804,10 @@ Testy: `domain/war/__tests__/journey-disarm.test.ts`.
   `trade` chybí, jako `atHand`). Web: důvod u kurzoru `house-full` – „Dům je plný.“ (`HOUSE_FULL`).
 - Testy: `application/__tests__/expedition-settle.test.ts`, `expedition-view-disarm.test.ts` (svět
   `expedition-settle-world.ts`), upravené `expedition-church.test.ts` (neozbrojení ze vsi s Vejít).
+- **Konec výpravy po nastěhování** – nastěhoval-li se poslední hlouček, `journey.ts` po `settleInside` zavolá `settleDone` (výprava bez skupin a bez lovu končí, ves dostane `away-ends` bez lidí); bez toho by prázdná výprava zůstala aktivní a držela ves na svém dni. Web: `parseCommand` (`lib/expedition-input.ts`) přijímá `{ kind: 'disarm' }`.
+- **E2e** – `apps/web/e2e/settle-in.spec.ts` (projekt `worker`): žena z výpravy vejde pravým tlačítkem do prázdného
+  obydlí vsi a bydlí v něm i s dítětem (panel domu ukáže obyvatele); vesničan s lukem – Odzbrojit (tlačítko
+  zmizí, luk má u sebe), pak vejde do obydlí a luk přibude do zásob vsi (panel dvorce, `wares-bows`).
 
 ## Vybavení budov k dispozici (plán Dobývání budov – Úloha 2 – `domain/war/building-access.ts`)
 
