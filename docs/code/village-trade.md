@@ -428,6 +428,8 @@ ves>:<id výpravy>`, `stayDays`, `travelDays`, zboží `goods` – koně i tady 
   - **Stav:** `market`, `outbox` a `news` jsou volitelné a zapíšou se až při prvním použití –
     ves bez návštěv simuluje stejně (zlaté otisky beze změny), převod se nepřidává. Zaniklá ves se
     nesimuluje a schránku nepoužije.
+- **Odvoz z vsi ve válce** – výprava pro věci z vlastní vsi místo trhu (`sendFetchParty`, přehled
+  nese `MarketVillage.fetch`): `journey.md` – Výprava pro věci.
 - **Výprava na trh** (markets.md – Pravidla 2 a 3, Rozhodnutí plánu 2, body 1, 2 a 6;
   `trade/market-trip.ts`, typy `MarketOrder`, `MarketTarget`, `MarketTrip` v `types-market.ts`,
   čísla `MARKET.minStayDays`, tempo `TRAVEL`). Výprava domovské vsi je druh karavany

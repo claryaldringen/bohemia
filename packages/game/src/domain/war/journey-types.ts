@@ -410,6 +410,12 @@ export interface JourneyParty {
    */
   messenger?: JourneyMessenger;
   /**
+   * Skupina je výprava pro věci z vlastní vsi (plán Dobývání budov – Úloha 8; `journey-fetch.ts`):
+   * lidé a vozy dojdou k dvorci cílové vsi ve válce, naloží vybrané vybavení budov a jdou domů – hráč ji
+   * neřídí (jako posla), jde ji napadnout. Chybí – není výprava pro věci.
+   */
+  fetch?: JourneyFetch;
+  /**
    * Obránci mostu, které poslal správce (plán 2026-12-10-bridge-defence – Úloha 4; groups.md, řádky
    * 38 a 53; `journey-defence.ts`): brání most `bridgeId` vsi `villageId` před rodem `threat`;
    * `threatDay` – den, kdy na mapě skupiny naposled stál nepřítel (rod `threat` nebo rod ve válce).
@@ -433,6 +439,18 @@ export interface JourneyMessenger {
    */
   tidings?: TidingFact[];
   caught?: true;
+}
+
+/**
+ * Výprava pro věci: cílová ves `to` (dvorec na její mapě), co chce (`wants` – zboží z `TRADE_GOODS`,
+ * `raw` – suroviny dílen) a `loaded` – hotovo (naložila, nebo nic nenaložila a jde domů, nebo ji
+ * napadli).
+ */
+export interface JourneyFetch {
+  to: CampaignVillage;
+  wants: TradeGoods;
+  raw?: CraftRaw;
+  loaded?: true;
 }
 
 /** Zpráva, kterou nese posel – událost do schránky vsi `villageId` (den = den doručení). */
@@ -1514,6 +1532,20 @@ export type JourneyCommand =
        * služby nesou konec služby v `recruits` (`serviceUntil`). Chybí – nejsou svolaní.
        */
       serviceDays?: number;
+    }
+  /**
+   * Výprava pro věci z vlastní vsi – nová skupina lidí z vlastní vsi s vozy (Úloha 8 plánu Dobývání
+   * budov; `addFetch`): jde k dvorci cílové vsi `to` pro `wants` a `raw`.
+   */
+  | {
+      kind: 'fetch';
+      recruits: JourneyRecruit[];
+      carts: JourneyCartLoad[];
+      to: CampaignVillage;
+      wants: TradeGoods;
+      raw?: CraftRaw;
+      /** Ves lidí, je-li jiná než `home` výpravy (Úloha B9). */
+      home?: CampaignVillage;
     }
   /** Posel ze vsi se zprávou – nová skupina o jednom člověku (Úloha B15; `addMessenger`). */
   | {

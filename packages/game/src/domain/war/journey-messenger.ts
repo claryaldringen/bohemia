@@ -72,7 +72,7 @@ export function pickMessenger(
 }
 
 /** Posel pěšky – bez koně (na koni jede jen muž rodu – Martin 9. 11. 2026). */
-function onFoot(recruit: JourneyRecruit): JourneyRecruit {
+export function onFoot(recruit: JourneyRecruit): JourneyRecruit {
   const out = { ...recruit };
   delete out.horseId;
   delete out.strengthMounted;

@@ -3814,3 +3814,41 @@ dílen se odvážejí taky, co se nevejde, zůstane v budově.
   dispozici). Web ho začne číst v Úloze 11. Věty upozornění: `apps/web/lib/player-notices.ts`.
 - Testy: `domain/war/__tests__/journey-take.test.ts`, `application/__tests__/expedition-take.test.ts`,
   `step-journeys-take.test.ts`.
+
+## Výprava pro věci (plán Dobývání budov – Úloha 8 – `domain/war/journey-fetch.ts`, `application/fetch-party.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy (Odvézt, cesta 2); Rozhodnutí plánu 11
+(návrh Clauda). Hráč z blízké vlastní vsi vyšle lidi a vozy pro vybavení budov vsi ve válce – co
+vzít, vybere doma předem (zboží z `TRADE_GOODS` i suroviny dílen). Výprava je skupina na mapě jako
+posel, cestou ji jde napadnout.
+
+- **Stav:** `JourneyParty.fetch?: JourneyFetch { to, wants, raw?, loaded? }` (`journey-types.ts`; nové
+  volitelné pole, převod stavu žádný). `loaded` = hotovo (naložila, nic neměla k dispozici, nebo ji
+  napadli). Hráč ji neřídí – `chosenMembers`, `chosenCaptives` i `leadGroups` ji vynechávají jako
+  posla (`p.fetch`); značka zůstává celý život skupiny.
+- **Příkaz** `fetch { recruits, carts, to, wants, raw?, home? }` (`journey.ts` – jen záměr pod
+  jménem hráče výpravy, z webu nejde): `addFetch` založí novou skupinu doma (lidé s vozy, `joinCarts`)
+  a rozkaz Jdi k `to.pos` pochodem (bez tempa posla). `newFetchJourney` – nová výprava jen s ní
+  (`newJourney` se skupinou 0 a rozkazem Jdi, `parties[0].fetch`).
+- **Krok** (`fetchTick`, v taktu hned za `messengerTick`): napadená (`engaged`) – `loaded`, nic
+  nenaloží; po boji (`loaded`, bez `engaged`, `phase` `out`) `turnHome`. Všechny hloučky došly na mapu
+  cíle (`arrived`, `sameCell`) – `takeGoodsHere(s, hloučky, to.villageId, wants, TRADE_GOODS, ctx,
+out)` (válka, budovy k dispozici bez cizích lidí uvnitř, co unese; co se nevejde, zůstane v budově),
+  pak vždy `loaded` a `turnHome` – ať se naložilo cokoli (mír nebo nic k dispozici = domů prázdná).
+  Doma se náklad stane kořistí (`campaign-return`), jako u každé výpravy.
+- **Lidé** (`pickFetchCrew(state, day, villageId, n, taken)`): `n` volných lidí v pořadí
+  `pickMessenger` (opakovaně, s přibývajícími čísly `taken`), vždy pěšky (`onFoot`); nestačí – null.
+- **Odeslání** (`sendFetchParty`, `FetchSent`: `sent`, `nobody`, `not-at-war`, `bad`, `unreachable`):
+  `cleanTake` (jinak `bad`), cíl z `marketOverview` (nevlastní, nezablokovaný, jinak `unreachable`),
+  válka mezi rody (`wars.activeBetween`, jinak `not-at-war`); posádka `marketCrew({}, wants,
+vozy)` – vozy `tradeCarts` (se spřežením, čtyřkoláky napřed), lidé `pickFetchCrew`, jídlo na cestu
+  `takeTravelFood`, `sendAway` (`journey`, `fed`), `takeTravelCarts`; vše v jednom zápisu vsi
+  (`editVillage`). Suroviny do velikosti posádky nepočítají (co se nevejde, zůstane v budově).
+  Běžící výprava vsi – záměr `fetch` (nejdřív za jejím bodem), jinak `newFetchJourney`; nevyjde-li
+  zápis, lidé a vozy jsou doma (`release`). Skončí-li výprava dřív, než skupina vyjde,
+  `strandedIntents` vrátí lidi i vozy (`away-ends` s `personIds` a `cartIds`).
+- **Přehled trhu:** `MarketDeps.fetch?: FetchViewDeps { wars }`; `MarketVillage.fetch?: BuildingGoods`
+  u vsi ve válce s rodem hráče (součet `buildingStock` všech `enterableBuildings` bez osiva) –
+  kolik bude opravdu k dispozici, ukáže až mapa vsi (lidé uvnitř budov). Bez portu a u správce
+  chybí.
+- Testy: `domain/war/__tests__/journey-fetch.test.ts`, `application/__tests__/fetch-party.test.ts`.

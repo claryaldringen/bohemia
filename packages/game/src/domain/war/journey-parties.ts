@@ -661,7 +661,7 @@ function setPatrol(s: JourneyState, command: Extract<JourneyCommand, { kind: 'pa
 /**
  * Komu příkaz hráče platí: živí lidé výpravy z `people` (chybí = všichni), jejichž skupina hráče
  * poslouchá – nejsou to dezertéři (`deserter` – plán 2026-12-06-groups, Úloha B1) ani posel se zprávou
- * (`messenger` – Úloha B15) ani svolaní po konci služby (`serviceOver` – groups.md, 12k) a skupina není
+ * (`messenger` – Úloha B15) ani výprava pro věci (`fetch` – Úloha 8) ani svolaní po konci služby (`serviceOver` – groups.md, 12k) a skupina není
  * napadená (bez `engaged`; rozkaz, Útok a lov jí dává hráč záměrem `defend` do výpravy boje); zajatci
  * nikdy – neútočí, nehlídají, nesedlají (Úloha 4 – Jdi a Domů jim dává `chosenCaptives`). Příkazy,
  * které boj neopouštějí (Stráž, Osedlat, Sesednout, Pobít / Odvést / Nechat), platí i napadené
@@ -676,7 +676,11 @@ export function chosenMembers(
     s.parties
       .filter(
         (p) =>
-          (p.engaged !== undefined && !engagedToo) || p.deserter || p.serviceOver || p.messenger,
+          (p.engaged !== undefined && !engagedToo) ||
+          p.deserter ||
+          p.serviceOver ||
+          p.messenger ||
+          p.fetch,
       )
       .map((p) => p.id),
   );
@@ -709,7 +713,7 @@ function chosenCaptives(
       ? null
       : new Set(command.captives.map((ref) => memberKey({ ref })));
   const deaf = new Set(
-    s.parties.filter((p) => p.engaged !== undefined || p.messenger).map((p) => p.id),
+    s.parties.filter((p) => p.engaged !== undefined || p.messenger || p.fetch).map((p) => p.id),
   );
   const partyOfGroup = new Map(s.groups.map((g) => [g.id, g.party]));
   const inside = insideGroupIds(s);
@@ -929,7 +933,9 @@ export function herdersOf(s: JourneyState, animals: readonly number[]): JourneyM
 function leadGroups(s: JourneyState): Set<number> {
   const deaf = new Set(
     s.parties
-      .filter((p) => p.engaged !== undefined || p.deserter || p.serviceOver || p.messenger)
+      .filter(
+        (p) => p.engaged !== undefined || p.deserter || p.serviceOver || p.messenger || p.fetch,
+      )
       .map((p) => p.id),
   );
   return new Set(s.groups.filter((g) => !g.inside && !deaf.has(g.party)).map((g) => g.id));

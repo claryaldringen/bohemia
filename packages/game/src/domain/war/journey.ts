@@ -46,6 +46,7 @@ import {
   joinCarts,
   journeyCarts,
 } from './journey-carts';
+import { addFetch, fetchTick } from './journey-fetch';
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep, npcSuccession } from './journey-npc';
 import { journeyTidings, tidingsHome } from './journey-tidings';
@@ -386,6 +387,11 @@ function journeyTick(
       if (intent.byPlayer === s.playerId) addMessenger(s, command);
       continue;
     }
+    // výprava pro věci z vlastní vsi – jen od pošty vsi pod jménem hráče výpravy (Úloha 8)
+    if (command.kind === 'fetch') {
+      if (intent.byPlayer === s.playerId) addFetch(s, command);
+      continue;
+    }
     // svolaní muži – jen ze svolání pod jménem hráče výpravy, z webu takový příkaz nejde (Úloha B8)
     if (command.kind === 'muster') {
       if (intent.byPlayer === s.playerId) musterParty(s, command, out);
@@ -479,6 +485,8 @@ function journeyTick(
   const atHome = s.groups.filter((g) => groupAtHome(s, g)).map((g) => g.id);
   // posel nasedne, napadený zprávu ztratí; po pohybu ten, kdo došel, zprávu doručí (Úloha B15)
   messengerTick(s, out);
+  // výprava pro věci došlá k cíli naloží a jde domů, napadená jde po boji domů (Úloha 8)
+  fetchTick(s, ctx, out);
   // hlouček v budově, který dostal cíl (návrat, dezerce), napřed vyjde (Úloha 10)
   leaveWhenSent(s, ctx, out);
   // lidé po výstupu z lesa nosí náklad nad nosnost zpět na vůz (groups.md, doplnění 10. 12. 2026)

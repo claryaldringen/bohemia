@@ -2225,8 +2225,8 @@ function cleanOrder(order: JourneyOrder): JourneyOrder {
  * `journeyId` zmizí – jen jim, členové výpravy se vracejí jejím `away-ends`; vozy `carts` jsou zase
  * doma (`journeyId` zmizí); jídlo na cestu a obilí z vozů `foodKg` jde zpět do zásob.
  */
-async function release(
-  villages: VillageRepository,
+export async function release(
+  villages: Pick<VillageRepository, 'find' | 'save'>,
   villageId: string,
   journeyId: string,
   sent: {

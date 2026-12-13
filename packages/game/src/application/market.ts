@@ -9,6 +9,9 @@ import {
   type MarketTarget,
   type VillageNews,
 } from '../domain/village';
+import { buildingStock, enterableBuildings } from '../domain/village/core/building-stores';
+import { sumGoods } from '../domain/war/building-access';
+import type { BuildingGoods } from '../domain/village/types';
 import { cellDistance, ringCells } from '../domain/world/placement';
 import { insideWorldOrFrame } from '../domain/world/skeleton/world-mask';
 import { createSkeletonCache, type RiverPath } from '../domain/world/skeleton';
@@ -27,6 +30,7 @@ import {
   type RouteMapDeps,
 } from './nearby';
 import type { PatrolRepository } from './patrols';
+import type { WarRepository } from './wars';
 import { crossesIsolation, placeOf, settlementCell, stepToward, sleeps } from './shipments';
 import { updateLivingVillage, VILLAGE_TRAVELLING } from './update-village';
 import { deliverVillageMailSafely, type VillageMailDeps } from './village-mail';
@@ -60,6 +64,16 @@ export interface MarketDeps extends VillageMailDeps, TravelReportDeps, RouteMapD
    * Rozhodnutí plánu 7). Chybí (testy) – cesta bez hlídek.
    */
   patrols?: Pick<PatrolRepository, 'onCells'>;
+  /**
+   * Porty výpravy pro věci (plán Dobývání budov – Úloha 8): s nimi přehled nese u vsí ve válce
+   * `MarketVillage.fetch`. Chybí (testy, správce) – bez něj.
+   */
+  fetch?: FetchViewDeps;
+}
+
+/** Co potřebuje přehled trhu k pohledu na vybavení vsí ve válce (`MarketVillage.fetch`). */
+export interface FetchViewDeps {
+  wars: Pick<WarRepository, 'activeBetween'>;
 }
 
 /** Ves v přehledu trhu. */
@@ -87,6 +101,12 @@ export interface MarketVillage {
    * člunem (`MarketTarget.river`); chybí = ves na téže řece neleží.
    */
   river?: RiverPath;
+  /**
+   * Vybavení budov vsi ve válce s rodem hráče (`enterableBuildings` bez osiva) – pro výpravu pro
+   * věci z vlastní vsi (`sendFetchParty`); chybí – ves není ve válce, nebo přehled nemá `fetch`.
+   * Kolik z toho bude opravdu k dispozici, ukáže až mapa vsi (lidé uvnitř budov).
+   */
+  fetch?: BuildingGoods;
 }
 
 /** Ves přehledu s polohou – pro odeslání (`firstStep`, `MarketTarget.crossings`). */
@@ -95,6 +115,28 @@ interface Candidate {
   cell: GridCell;
   /** Přejezdy map cesty za domovem (`crossingsOfRoutes`); odříznutý rod – chybí (typické mapy). */
   crossings?: number[];
+}
+
+/**
+ * Vybavení budov vsi `record` držitele `ownerId`, je-li jeho rod ve válce s rodem `houseId`
+ * (`enterableBuildings` v pořadí jádra, bez osiva – `buildingStock`); jinak null.
+ */
+async function fetchGoodsOf(
+  view: FetchViewDeps,
+  deps: Pick<MarketDeps, 'houses'>,
+  houseId: string,
+  ownerId: string,
+  record: VillageRecord,
+): Promise<BuildingGoods | null> {
+  const enemy = await deps.houses.activeOf(ownerId);
+  if (!enemy || enemy.id === houseId) return null;
+  if ((await view.wars.activeBetween(houseId, enemy.id)) === null) return null;
+  const state = record.state;
+  return sumGoods(
+    enterableBuildings(state).map((ref) => ({
+      goods: buildingStock(state, state.lastDay, ref, { withoutSeed: true }),
+    })),
+  );
 }
 
 /** Zpráva domovské vsi o vsi `villageId`. */
@@ -138,6 +180,7 @@ async function houseNameOf(deps: MarketDeps, holderId: string): Promise<string |
 async function collect(
   deps: MarketDeps,
   input: { playerId: string; villageId: string; actorId?: string },
+  withFetch = false,
 ): Promise<Candidate[] | null> {
   const home = await deps.villages.find(input.villageId);
   if (!home) return null;
@@ -197,6 +240,7 @@ async function collect(
     houseName: string | null;
     own: boolean;
     seen: MarketVillage['seen'];
+    ownerId: string;
   }[] = [];
   const names = new Map<string, string | null>();
   for (const [id, seen] of ids) {
@@ -224,6 +268,7 @@ async function collect(
       houseName: names.get(place.ownerId) ?? null,
       own,
       seen,
+      ownerId: place.ownerId,
     });
   }
   // přejezdy map všech cest jedním dotazem (travel.md – Pravidla 1); odříznutý rod mapu světa
@@ -237,7 +282,10 @@ async function collect(
   const out: Candidate[] = [];
   const skeleton =
     deps.worldSeed === undefined || homePlace.isolated ? null : createSkeletonCache(deps.worldSeed);
-  for (const [i, { id, record, cell, houseName, own, seen }] of found.entries()) {
+  // vybavení vsí ve válce – jen vlastník přehledu, ne správce (`withFetch`)
+  const myHouse =
+    withFetch && deps.fetch && !steward ? await deps.houses.activeOf(input.playerId) : null;
+  for (const [i, { id, record, cell, houseName, own, seen, ownerId }] of found.entries()) {
     const cells = cellDistance(homePlace.cell, cell);
     const route = crossings?.[i];
     const stages = marketTargetStages(home.state, {
@@ -247,6 +295,10 @@ async function collect(
     const river =
       skeleton && cells > 0
         ? riverBetween(skeleton.worldSeed, homePlace.cell, cell, cells, skeleton)
+        : null;
+    const equipment =
+      myHouse && !own && deps.fetch
+        ? await fetchGoodsOf(deps.fetch, deps, myHouse.id, ownerId, record)
         : null;
     out.push({
       cell,
@@ -264,6 +316,7 @@ async function collect(
         news: newsOf(home, id),
         seen,
         ...(river ? { river } : {}),
+        ...(equipment ? { fetch: equipment } : {}),
       },
     });
   }
@@ -311,7 +364,7 @@ export async function marketOverview(
   deps: MarketDeps,
   input: { playerId: string; villageId: string; actorId?: string },
 ): Promise<MarketVillage[] | null> {
-  return (await collect(deps, input))?.map((c) => c.village) ?? null;
+  return (await collect(deps, input, true))?.map((c) => c.village) ?? null;
 }
 
 /**
