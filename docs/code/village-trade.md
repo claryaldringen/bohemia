@@ -66,7 +66,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   Ikona `icons/build/dvorec.png`, ukázka **Dvorec vojvody** na `/dev/buildings`.
   **Druh a rychta:** `manorLook(state, day)` (`people/manor-look.ts`) dá `{ type, stone, rychta }`
   (ves bez dvorce null); `rychta` = ves zná novinku `rychta` (rok 1200) – jméno „Rychta“ u každého
-  druhu, model rychty jen srubový dvorec (`type === 'dvorec-srub' && !stone`), kamenný dvorec
+  druhu, model rychty jen srubový dvorec (`type === 'dvorec-srub' && !stone`; `rychta.glb` z
+  `LOG_HOUSES['rychta']` v `tools/blender/dwellings.py` – stejný obrys 7 × 11 m, kamenná podezdívka,
+  podsíň se sloupy, polovalbová střecha; ikony `rychta.png`, `dvorec-kamen.png` z `icons.py`), kamenný dvorec
   (`Dwelling.stone`, [village-masonry.md](village-masonry.md) – Kamenný dvorec) si nechá kámen.
 
 - **Dvorec od prvního dne – cena a místo** (trade.md – Dvůr od prvního dne; plán

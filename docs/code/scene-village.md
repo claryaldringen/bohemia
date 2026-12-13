@@ -300,7 +300,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Modely:** každý typ obydlí má vlastní model – `ConstructionKind` i `ModelKey` jsou přímo
   `DwellingType` (bez mapování na polozemnici a dvorec). `srub.glb` / `srub-construction.glb`
   a `dvorec-srub.glb` / `dvorec-srub-construction.glb` (`build_log_house` v `dwellings.py`, pátý
-  argument `srub`) se načtou jako dvorec až s prvním takovým obydlím ve vsi nebo s duchem při
+  argument `srub`; týmž během vzniká i `rychta.glb` – `LOG_HOUSES['rychta']`, `model_only`, bez dílů staveniště) se načtou jako dvorec až s prvním takovým obydlím ve vsi nebo s duchem při
   umisťování (`LAZY_DWELLING_TYPES`, `lazyDwellingUrls`, `loadLazyDwelling`, `ghostModel`). Díly
   srubu mají kosti variant rozměrů (`shapeableAs` – předpona `srub`), srubový dvorec ne (předpona
   `dvorec`). Střecha srubu přečnívá vpředu 0,8 m, vzadu jen 0,45 m (`back_overhang`, `ShiftedParts`
