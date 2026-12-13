@@ -1,6 +1,6 @@
 # Dvorec vojvody – samostatná budova
 
-> **Stav:** návrh k odsouhlasení (13. 12. 2026). Navazuje na [obchod](trade.md) (Dvorec vojvody),
+> **Stav:** schváleno (Martin 13. 12. 2026: „ano“), čeká na plán a implementaci. Navazuje na [obchod](trade.md) (Dvorec vojvody),
 > [vojvodovu rodinu](lord.md), [dobývání budov](building-capture.md), [dobytí vsi](village-conquest.md)
 > a [novinky](discoveries.md).
 
