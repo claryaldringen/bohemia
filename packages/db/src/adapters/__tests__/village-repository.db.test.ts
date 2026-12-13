@@ -12,6 +12,7 @@ import {
   discoveryYearsAt,
   foundVillage,
   isVillageAbandoned,
+  noMacroGoods,
   isVillageExtinct,
   newSteward,
   settleStewardDepartures,
@@ -21,6 +22,7 @@ import {
   trailStops,
   villageDigest,
   type GridCell,
+  type MacroSpare,
   type SkeletonSlice,
   type VillageRecord,
   type VillageState,
@@ -30,13 +32,18 @@ import { createDatabase } from '../../client';
 import { testDatabaseUrl } from '../../test-database';
 import { schema } from '../../index';
 import { createSettlementRepository } from '../settlement-repository';
-import { createVillageRepository, newVillageRow } from '../village-repository';
+import {
+  createVillageRepository,
+  createVillageYearLog,
+  newVillageRow,
+} from '../village-repository';
 import { encodeVillageState } from '../village-state-codec';
 
 const db = createDatabase(testDatabaseUrl());
 /** Seed světa – z jeho kostry jsou zastávky stezek. */
 const WORLD_SEED = 7;
 const villages = createVillageRepository(db, WORLD_SEED);
+const yearLog = createVillageYearLog(db);
 const DAY = dayIndexOf({ year: 503, month: 4, day: 12 });
 const UNKNOWN = '00000000-0000-0000-0000-000000000000';
 let settlementId = '';
@@ -729,7 +736,14 @@ describe('createVillageRepository', () => {
   });
 
   describe('deník vsí', () => {
-    const row = (year: number, births: number): VillageYearRow => ({
+    const stock = (grainKg: number): MacroSpare => ({
+      ...noMacroGoods(),
+      grainKg,
+      cattle: { cows: 3, youngOxen: 1, trainedOxen: 2 },
+      people: { families: 2, men: 5, women: 4 },
+      laborDays: 120,
+    });
+    const row = (year: number, births: number, grainKg = 4000): VillageYearRow => ({
       year,
       day: 365 * (year - 500) + 364,
       adults: 12,
@@ -748,6 +762,7 @@ describe('createVillageRepository', () => {
       sonsLeft: 0,
       disasters: { hail: 1 },
       chronicleFull: false,
+      stock: stock(grainKg),
     });
     const rowsOf = (id: string): Promise<(typeof schema.villageYear.$inferSelect)[]> =>
       db
@@ -776,6 +791,29 @@ describe('createVillageRepository', () => {
       const created = (await villages.create(settlementId, 'Libice', state()))!;
       expect(await villages.save(created.id, state(), 99, [row(500, 5)])).toBeNull();
       expect(await rowsOf(created.id)).toHaveLength(0);
+    });
+
+    it('stocksOf vrátí zásoby vsí za rozsah roků; řádek bez zásob (starší) vynechá', async () => {
+      const a = (await villages.create(settlementId, 'Libice', state()))!;
+      const b = await villageOnMap(1, 'Budeč', state());
+      await villages.save(a.id, state(), 1, [row(500, 1, 100), row(501, 1, 200), row(502, 1, 300)]);
+      await villages.save(b.id, state(), 1, [row(501, 1, 50)]);
+      // řádek zapsaný před ukládáním zásob – `data` bez `stock`
+      await db.execute(
+        sql`UPDATE village_year SET data = data - 'stock' WHERE village_id = ${b.id}`,
+      );
+      await villages.save(b.id, state(), 2, [row(502, 1, 70)]);
+      const got = await yearLog.stocksOf([a.id, b.id, UNKNOWN], 501, 502);
+      const sorted = got
+        .map((r) => [r.villageId === a.id ? 'a' : 'b', r.year, r.stock.grainKg])
+        .sort((x, y) => String(x[0]).localeCompare(String(y[0])) || Number(x[1]) - Number(y[1]));
+      expect(sorted).toEqual([
+        ['a', 501, 200],
+        ['a', 502, 300],
+        ['b', 502, 70],
+      ]);
+      expect(got.find((r) => r.villageId === a.id)?.stock).toEqual(stock(200));
+      expect(await yearLog.stocksOf([], 500, 502)).toEqual([]);
     });
 
     it('smazání vsi smaže i její deník', async () => {

@@ -1344,8 +1344,13 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   záložky Doména třídu `book-flow-wide` (jeden sloupec místo dvou, `overflow-y: auto` – víc sídel se posouvá
   svisle uvnitř listu), hřbet zůstává jen kresbou pod tabulkou. **Přepínač** nahoře
   (`domain-mode`, `data-mode`, dvě ikonová tlačítka s `aria-pressed`): „Zásoba nad pojistku“ × „Roční přebytek“;
-  ten se zatím nepočítá, buňky jsou pomlčky (`data-pending`, popisek „Počítá se.“). Výhled si panel načte sám
-  při otevření i přepnutí přes `load(mode)` (server action `domainSpare({ mode })` → `domainSpareForPlayer` →
+  v ročním režimu je vedle přepínače **výběr roku** (Martin 13. 12. 2026: „Dej tam select s jednotlivými roky –
+  třeba 50 let zpátky.“; `domain-year`, `<select>` ve stylu ostatních voleb, popisek „Rok“ jen v `Tooltip`,
+  volby jsou jen čísla roků – letošek a `YEARS_BACK` = 50 let před ním, letošek z `currentYear` výhledu).
+  Tabulka pak ukazuje roční přírůstek sídel a součet domény (popisky „přírůstek“ / „úbytek“, u letoška
+  „letos zatím“, jinak „v roce N“; úbytek červeně jako schodek). Rok bez záznamů: pomlčky (`data-empty`,
+  popisek „Za tento rok nejsou záznamy.“). Výhled si panel načte sám při otevření, přepnutí i výběru roku
+  přes `load(mode, year?)` (server action `domainSpare({ mode, year? })` → `domainSpareForPlayer` →
   `domainSpareOutlook`, viz [vassalage.md](vassalage.md) – Přehled domény); chyba `domain-error`. Panel z
   `usePanels` (`domainOpen`, `openDomain`, `closeDomain`) se střídá s ostatními záložkami; e2e `openDomainPanel`
   (`e2e/helpers.ts`).

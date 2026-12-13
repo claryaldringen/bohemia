@@ -1287,4 +1287,10 @@ Martin 1. 11. 2026: „na tohle asi ser, podle mě bude stačit logovat hru“ (
 - `updateVillage` dopočítává po kouscích končících na přelomu roku (`nextYearEnd`; stav je týž jako bez dělení) a řádky předá `VillageRepository.save(…, yearRows)`; adaptér je zapíše v téže transakci jako stav (`ON CONFLICT (village_id, year) DO UPDATE` – opakovaný zápis řádek přepíše). Worker i web jdou stejnou cestou. Cena zápisu: jeden upsert za ves a rok, v měření v řádu jednotek ms na save (v šumu).
 - Počty událostí se čtou z kroniky (max. 500 událostí) – při přetečení je `chronicleFull` a počty jsou dolní odhad. Nejnižší zásoby za rok se nesledují (stav na konci roku jen).
 - Spotřeba obilí není ve stavu: příkaz ji dopočítá jako zásoby loni + sklizeň – zásoby letos (jen když je řádek loňska). Dostavěné stavby jsou všechny, ne jen správcovy.
+- **Zásoby na konci roku** (`VillageYearRow.stock`, od 13. 12. 2026 – roční přírůstek v záložce Doména,
+  `docs/code/vassalage.md` – Přehled domény): skutečné zásoby vsi všech 16 položek tabulky Domény
+  (`villageInventory` v `domain/vassalage/stock.ts` – obilí i ve snopech, seno, krávy, voli, koně, klády,
+  kámen, víno, mince, zlato, hřivny, muži, ženy, rodiny, robota). Ukládají se do `data.stock` (bez migrace
+  DB); řádky zapsané dřív ji nemají (`VillageYearData.stock` volitelné). Čte je `VillageYearLog.stocksOf`
+  (`createVillageYearLog`). Deník je výstup, ne stav – zlatý otisk vsi se nemění.
 - Výpis: `npm run village-log -- --village <id|jméno> [--player <id>] [--from rok]` (bez filtrů všechny vsi; `DATABASE_URL` jinak `bohemia`).

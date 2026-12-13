@@ -21,13 +21,14 @@ import {
   answerComplaintForPlayer,
   judgeDisputeForPlayer,
   revokeInviteForPlayer,
+  type DomainSpareData,
   type NegotiationActionResult,
 } from '@/lib/house';
 import { type NewcomerStatusView } from '@/lib/newcomer-view';
 import { decidePrisonerForPlayer } from '@/lib/prisoners';
 import { type FamilyView } from '@/lib/family-view';
 import { type HouseView, type PlayerActionsView } from '@/lib/house-view';
-import { type DomainSpareMode, type DomainVillageSpare, type MacroSpare } from '@bohemia/game';
+import { type MacroSpare } from '@bohemia/game';
 import {
   parseBlockInput,
   parsePrisonerInput,
@@ -215,23 +216,18 @@ export async function houseSpare(
 }
 
 /**
- * Přehled domény rodu (záložka Doména): `{ mode?: 'stock' | 'yearly' }` (chybí = zásoba). Vrátí
- * `{ mode, spare, villages }` – bilance vsí a součet po dávkách pánům; v režimu `yearly` zatím
- * `null` hodnoty.
+ * Přehled domény rodu (záložka Doména): `{ mode?: 'stock' | 'yearly', year? }` (chybí = zásoba;
+ * `year` – rok ročního přírůstku, chybí = letošek). Vrátí `{ mode, spare, villages }` – v režimu
+ * `stock` bilance vsí a součet po dávkách pánům, v režimu `yearly` přírůstek vsí za rok a k tomu
+ * `year` a `currentYear`.
  */
-export async function domainSpare(
-  input?: unknown,
-): Promise<
-  | { mode: DomainSpareMode; spare: MacroSpare | null; villages: DomainVillageSpare[] }
-  | { error: string }
-> {
+export async function domainSpare(input?: unknown): Promise<DomainSpareData | { error: string }> {
   const id = await playerId();
   if (id === null) return { error: NOT_SIGNED_IN };
-  const mode =
-    typeof input === 'object' && input !== null && (input as { mode?: unknown }).mode === 'yearly'
-      ? 'yearly'
-      : 'stock';
-  return domainSpareForPlayer(id, mode);
+  const raw = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+  const mode = raw.mode === 'yearly' ? 'yearly' : 'stock';
+  const year = typeof raw.year === 'number' && Number.isInteger(raw.year) ? raw.year : undefined;
+  return domainSpareForPlayer(id, mode, year);
 }
 
 /** Vypoví dohodu: `{ vassalageId, message? }`; platí hned, upozorní celý strom. */

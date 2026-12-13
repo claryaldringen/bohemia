@@ -143,6 +143,22 @@ přirozený cíl nájezdu – zásoby celé domény na jednom místě – a dův
   (Martin).
 - Součet domény: kolik zbývá nebo chybí – hráč vidí, jestli doména uživí další elitu.
 
+## Záložka Doména – přebytek a roční přírůstek (13. 12. 2026)
+
+- Tabulka sídel pod sebou a řádek součtu domény, schodek záporně červeně (Martin 13. 12. 2026:
+  „roztáhni tu tabulku tak, ať jsou jednotlivé položky nad sebou a hezky se to odečítá“,
+  „některé vsi měly záporný přebytek“). Přepínač „Zásoba nad pojistku“ × „Roční přebytek“
+  (Martin: „Ať tam je na to přepínač.“).
+- **Roční přebytek = přírůstek vsi za rok.** Martin 13. 12. 2026: „Dej tam select s jednotlivými
+  roky – třeba 50 let zpátky. Za minulé roky hodnoty známe, za letošní rok dáme ten odhad…“ –
+  „Prosím tě, prostě spočítej přírůstek obce za rok – to nejlíp značí ekonomickou výkonnost.“
+  Přírůstek = o kolik se za rok změnila zásoba každé položky (obilí, seno, dobytek, koně, klády,
+  kámen, víno, mince, zlato, hřivny, muži, ženy, rodiny, robota); odvody, obchod ani zásilky se
+  nepřičítají – je to prostě změna zásob. Zásoby se na konci každého roku ukládají do deníku vsí.
+- Výběr roku: letošek a 50 let zpátky. Letošek = přírůstek od začátku roku do dneška („letos
+  zatím“ – návrh Clauda); rok bez záznamů má prázdné buňky. Robota = změna společné práce, kterou
+  ves za rok zvládne (návrh Clauda). Kód: `docs/code/vassalage.md` – Přehled domény.
+
 ## Opevnění hradiště
 
 Roštová a komorová hradba (Martin) – nový druh [opevnění](fortifications.md) nad val s palisádou,
