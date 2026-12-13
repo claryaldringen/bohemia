@@ -145,4 +145,41 @@ describe('závěrečná recenze – ověření jako krok', () => {
     const w = await setup();
     expect(await verdict(w, ENTER(w.homeId), [11])).toEqual({ ok: false, reason: 'nobody' });
   });
+
+  it('samí zajatci vejdou do plného vlastního obydlí jako dřív – nejsou osadníci, místo se jim nepočítá', async () => {
+    const w = await setup(true);
+    edit(w, (st) => {
+      const group = { ...structuredClone(st.groups[0]!), id: 50, party: 9 };
+      st.groups.push(group);
+      st.parties.push({ ...structuredClone(st.parties[0]!), id: 9 });
+      for (const personId of [40, 41]) {
+        st.members.push({
+          ...structuredClone(st.members[0]!),
+          ref: { villageId: 'v-brod', personId },
+          group: 50,
+          female: true,
+          captive: {
+            prisonerId: `journey:jny-1:v-brod:${personId}`,
+            home: null,
+            captorVillageId: w.homeId,
+            sinceDay: 1,
+            person: structuredClone(st.members[0]!.captive?.person ?? ({} as never)),
+          },
+        });
+      }
+    });
+    const asked = {
+      ...input(w, ENTER(w.homeId), []),
+      captives: [
+        { villageId: 'v-brod', personId: 40 },
+        { villageId: 'v-brod', personId: 41 },
+      ],
+    };
+    expect(await commandParty(w.deps, asked)).toMatchObject({ ok: true });
+    expect(w.journeys.intents.at(-1)!.body).toMatchObject({
+      kind: 'enter',
+      target: { kind: 'house' },
+      captives: [expect.anything(), expect.anything()],
+    });
+  });
 });

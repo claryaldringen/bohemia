@@ -1353,6 +1353,11 @@ function settlingOnly(plan: Plan): boolean {
   const day = situation.journey?.day ?? situation.day;
   const state = situation.own.village.state;
   if (chosen.members.length + chosen.recruits.length === 0) return false;
+  // samí zajatci nejsou osadníci – vejdou jako dnes a místo v domě se jim nepočítá (pořadí u dveří:
+  // zajatci, neozbrojení, ozbrojení; village-conquest.md)
+  if (chosen.recruits.length === 0 && chosen.members.every((m) => m.captive !== undefined)) {
+    return false;
+  }
   return (
     chosen.members.every((m) => !memberArmed(m, day)) &&
     chosen.recruits.every((r) => !recruitArmed(state, r, situation.day))
