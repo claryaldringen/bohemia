@@ -50,6 +50,7 @@ import {
   type ShedModel,
   type WorkshopModel,
 } from './workshop-layout';
+import { dwellingModelKey, type DwellingModelKey } from './stone-manor';
 
 export const MODEL_BASE_URL = '/models/dwellings/';
 /** Modely a díly staveniště řemeslných dílen a milíře (tools/blender/crafts.py). */
@@ -68,21 +69,29 @@ export const DWELLING_TYPES: readonly DwellingType[] = ['zemnice', 'polozemnice'
  * od roku 800 (log-house.md, „srub“) a vypletený dům od roku 750 („vypleteny“) – `<typ>.glb`
  * a `<typ>-construction.glb`.
  */
-export const LAZY_DWELLING_TYPES = ['dvorec', 'srub', 'dvorec-srub', 'vypleteny'] as const;
+export const LAZY_DWELLING_TYPES = [
+  'dvorec',
+  'srub',
+  'dvorec-srub',
+  'vypleteny',
+  'rychta',
+] as const;
 export type LazyDwellingType = (typeof LAZY_DWELLING_TYPES)[number];
 /** Načítá se model až s prvním takovým obydlím (`LAZY_DWELLING_TYPES`)? */
 export function isLazyDwelling(key: string): key is LazyDwellingType {
   return (LAZY_DWELLING_TYPES as readonly string[]).includes(key);
 }
 /** Model obydlí a díly jeho staveniště (`LAZY_DWELLING_TYPES`). */
-export function lazyDwellingUrls(type: LazyDwellingType): { model: string; site: string } {
+export function lazyDwellingUrls(type: LazyDwellingType): { model: string; site: string | null } {
   return {
     model: `${MODEL_BASE_URL}${type}.glb`,
-    site: `${MODEL_BASE_URL}${type}-construction.glb`,
+    // rychta je jen vzhled hotového srubového dvorce – staveniště nemá (stavěl se jako dvorec)
+    site: type === 'rychta' ? null : `${MODEL_BASE_URL}${type}-construction.glb`,
   };
 }
 /** Hotový model ve vsi: obydlí, řemeslná dílna (crafts.md), nebo milíř uhlíře. */
-export type ModelKey = DwellingType | WorkshopModel | ShedModel | 'milir' | 'milir-zemnice';
+export type ModelKey =
+  DwellingType | 'rychta' | WorkshopModel | ShedModel | 'milir' | 'milir-zemnice';
 export const CRAFT_MODEL_KEYS: readonly (WorkshopModel | ShedModel | 'milir' | 'milir-zemnice')[] =
   [
     'hrncir',
@@ -312,9 +321,10 @@ export function siteKind(d: Pick<SceneDwelling, 'type' | 'craft'>): SiteKind {
 
 /** Model domu obydlí: dům nadzemní dílny je model domu toho typu, dnešní dílna model řemesla. */
 export function houseModelOf(
-  d: Pick<SceneDwelling, 'type' | 'craft'>,
-): DwellingType | WorkshopModel {
-  return d.craft ? workshopModelKeys(d.craft, d.type).house : d.type;
+  d: Pick<SceneDwelling, 'type' | 'craft' | 'look'>,
+): DwellingModelKey | WorkshopModel {
+  // dvorec vsi: kámen (procedurálně), nebo rychta; dílna nikdy
+  return d.craft ? workshopModelKeys(d.craft, d.type).house : dwellingModelKey(d);
 }
 
 /** Staveniště nadzemní dílny: průběh domu a díly přístřešku; jiná stavba null. */
@@ -394,7 +404,9 @@ export function dwellingKey(d: SceneDwelling): string {
     : Math.round(d.progress * 50);
   // tvar (varianta rozměrů) je čistá funkce polohy, varianty pozemku a příznaku dnešního tvaru
   const shape = `${d.plot?.variant ?? ''}${d.plainShape ? '/plain' : ''}`;
-  return [d.type, d.craft ?? '', p.x, p.z, p.rotation, d.built, look, shape].join('|');
+  return [d.type, d.look ?? '', d.craft ?? '', p.x, p.z, p.rotation, d.built, look, shape].join(
+    '|',
+  );
 }
 
 /** Nastaví instance meshe; bez instancí ho vypne (jinak by se vykreslil samotný model v počátku). */

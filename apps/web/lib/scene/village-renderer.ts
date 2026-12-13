@@ -95,6 +95,8 @@ import type { PenLayout } from './pen-layout';
 import { SACRED_SITE_KIND, sacredBuildingKey } from './sacred-layout';
 import { SacredRenderer } from './sacred-renderer';
 import { ChurchRenderer } from './church-renderer';
+import { StoneManorRenderer } from './stone-manor-renderer';
+import { dwellingModelKey } from './stone-manor';
 import type { SceneChurch } from '../church-view';
 import type { SlaughterPlan } from './slaughter-plan';
 import { SlaughterRenderer } from './slaughter-renderer';
@@ -296,6 +298,8 @@ export class VillageRenderer {
   private readonly sacred: SacredRenderer;
   private readonly churches: ChurchRenderer;
   private readonly churchSites: ChurchSiteRenderer;
+  /** Kamenný dvorec a jeho staveniště (zdivo meshemi kostela). */
+  private readonly stoneManors: StoneManorRenderer;
   /** Kostely vsi naposled předané scéně – dým pece staveniště. */
   private churchList: readonly SceneChurch[] = [];
   private readonly fields: FieldRenderer;
@@ -435,6 +439,10 @@ export class VillageRenderer {
       decalHeight: context.decalHeight,
       addShadowCaster: (mesh) => context.addShadowCaster(mesh),
     });
+    this.stoneManors = new StoneManorRenderer(scene, {
+      decalHeight: context.decalHeight,
+      addShadowCaster: (mesh) => context.addShadowCaster(mesh),
+    });
     this.fields = new FieldRenderer(scene, context);
     this.wild = new WildGrowthRenderer(scene, {
       groundHeight: context.groundHeight,
@@ -525,6 +533,7 @@ export class VillageRenderer {
     const sacred = this.sacred.update(village.sacred);
     const pens = this.updatePens(village);
     const training = this.training.update(trainingGroundOf(village));
+    const stoneManors = this.stoneManors.update(village.stoneManors ?? []);
     const models = this.updateModels();
     const sites = this.updateConstruction();
     const decay = this.updateDecay();
@@ -558,7 +567,8 @@ export class VillageRenderer {
       yards ||
       wares ||
       plague ||
-      locusts
+      locusts ||
+      stoneManors
     );
   }
 
@@ -1018,12 +1028,10 @@ export class VillageRenderer {
     const promise = (async () => {
       await this.loadModel(type, urls.model);
       try {
-        const parts = await loadModelParts(
-          this.scene,
-          urls.site,
-          'village-site-',
-          prepareDwellingMaterial,
-        );
+        const parts =
+          urls.site === null
+            ? null
+            : await loadModelParts(this.scene, urls.site, 'village-site-', prepareDwellingMaterial);
         for (const [name, mesh] of parts ?? []) {
           // díly nadzemního domu dostanou kosti variant rozměrů, dvorce ne (shapeableAs)
           shapeableAs(mesh, name);
@@ -1199,6 +1207,7 @@ export class VillageRenderer {
     this.sacred.dispose();
     this.churches.dispose();
     this.churchSites.dispose();
+    this.stoneManors.dispose();
     this.penAnimals.dispose();
     this.teams.dispose();
     this.carts.dispose();
@@ -2108,7 +2117,10 @@ export class VillageRenderer {
         continue;
       }
       const keys = d.craft ? workshopModelKeys(d.craft, d.type) : null;
-      push(keys ? keys.house : d.type, {
+      const model = keys ? keys.house : dwellingModelKey(d);
+      // kamenný dvorec (a srub pod stavbou zdí) nemá model – zdivo kreslí `StoneManorRenderer`
+      if (model === 'stone') continue;
+      push(model, {
         x: d.position.x,
         y: this.baseHeight(d),
         z: d.position.z,
