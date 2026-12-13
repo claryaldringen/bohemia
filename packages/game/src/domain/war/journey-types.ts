@@ -598,6 +598,12 @@ export interface JourneyBurn {
    * starší bod.
    */
   at?: { cell: GridCell; house: Pos; door?: Pos };
+  /**
+   * Skupiny jiných výprav, které byly v obydlí v taktu zapálení Útokem s Ctrl (fakta mapy) – útok
+   * jde po zapálení za první z nich, která vyšla (`afterFire`; plán Dobývání budov – Úloha 5). Chybí
+   * – nikdo nebyl uvnitř.
+   */
+  defenders?: PartyTarget[];
 }
 
 /**
@@ -724,15 +730,14 @@ export interface JourneyChurch {
 }
 
 /**
- * Boj u vyražených dveří kostela `churchId` vsi `villageId` (`JourneyFight.door`; plán
- * 2026-12-10-church-attack – Rozhodnutí plánu 6, Úloha 9 – `church-door-fight.ts`): `at` – dveře
- * (`ChurchTarget.pos`), u nich bojuje jen pár mužů, ostatní čekají ve frontě (`Fighter.waiting`).
+ * Boj u dveří kostela `churchId` (po vyražení; `JourneyFight.door`; plán 2026-12-10-church-attack –
+ * Rozhodnutí plánu 6, Úloha 9 – `church-door-fight.ts`) nebo obydlí `dwellingId` (dům, dílna, dvorec –
+ * bez vyrážení; plán Dobývání budov – Úloha 5) vsi `villageId`: `at` – dveře, u nich bojuje jen pár
+ * mužů, ostatní čekají ve frontě (`Fighter.waiting`).
  */
-export interface DoorSeat {
-  villageId: string;
-  churchId: number;
-  at: Pos;
-}
+export type DoorSeat =
+  | { villageId: string; churchId: number; at: Pos }
+  | { villageId: string; dwellingId: number; at: Pos };
 
 /**
  * Cíl Útoku – skupina jiné výpravy, cizí ves (Úloha B4), karavana kupců (Úloha B14), nebo dřevěný

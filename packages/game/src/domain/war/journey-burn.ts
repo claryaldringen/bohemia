@@ -4,9 +4,11 @@ import { sameCell } from '../village/people/world-grid';
 import { equipmentAtHand, goneFromBuilding } from './building-access';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { arrowStep } from './journey-arrows';
+import { afterFire, defendersOf, fightAtDoor } from './journey-door-fight';
 import { endAttack, mannedGroups } from './journey-fight';
 import { factsOn, houseDoor, houseGroupsIn, smokeOut } from './journey-inside';
 import { houseFood, houseReachable, plunderersIn, plunderHouse } from './journey-plunder';
+import { sameTarget } from './journey-parties';
 import { approachVillage, villageTargetOf } from './journey-raid';
 import { atSite, menAtSite } from './journey-site';
 import type {
@@ -15,6 +17,8 @@ import type {
   JourneyGroup,
   JourneyParty,
   JourneyState,
+  PartyPresence,
+  PartyTarget,
 } from './journey-types';
 import type { BuildingGoods } from '../village/types';
 import type { Pos } from './march-grid';
@@ -59,7 +63,14 @@ export function approachBuilding(
   if (own.length === 0) return;
   const t = p.attack as BuildingTarget;
   const job = burnOf(s, t);
-  if (job?.litDay !== undefined || !buildingStands(s, t, ctx)) {
+  if (job?.litDay !== undefined) {
+    // zapálený dům s lidmi uvnitř: útok jde za těmi, kdo vyšli (`afterFire`)
+    const inside = (facts: readonly PartyPresence[]): PartyPresence[] =>
+      houseGroupsIn(facts, t.villageId, t.dwellingId);
+    afterFire(s, p, t.cell, job.defenders, inside, tick, ctx, out);
+    return;
+  }
+  if (!buildingStands(s, t, ctx)) {
     endAttack(s, p, out);
     return;
   }
@@ -82,21 +93,43 @@ export function approachBuilding(
     endAttack(s, p, out);
     return;
   }
+  const inside = unbeatenInside(s, t, ctx);
+  if (enter && inside.length > 0) {
+    // lidé v domě: bez vyrážení dveří rovnou boj u dveří (`fightAtDoor`)
+    if (p.engaged !== undefined) return;
+    const at = houseDoor(s, t.villageId, t.dwellingId, ctx, t.cell) ?? t.pos;
+    const door = { villageId: t.villageId, dwellingId: t.dwellingId, at: { x: at.x, z: at.z } };
+    const present = houseGroupsIn(factsOn(t.cell, ctx), t.villageId, t.dwellingId);
+    fightAtDoor(s, p, own, t, present, door, inside[0]!, tick, ctx, out);
+    return;
+  }
   if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
   let left: HouseStock | undefined;
   if (enter) {
-    // Útok bez Ctrl: muži stojí u dveří – nic nenaloží ani nezapálí (lidé uvnitř – Úlohy 4–5)
+    // Útok bez Ctrl: muži stojí u dveří – nic nenaloží ani nezapálí
     if (p.engaged !== undefined) return;
     endAttack(s, p, out);
     return;
   }
   if (t.mode === 'burn') {
-    // Útok s Ctrl: bez plenění, dům shoří se vším, co v něm je (bez už vzatého)
+    // Útok s Ctrl: bez plenění, dům shoří se vším, co v něm je (bez už vzatého); lidé uvnitř
+    // vyjdou střechou a útok jde za nimi (`afterFire`)
     if (p.engaged !== undefined) return;
     const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
     if (plunderersIn(s, at).length === 0) return;
-    light(s, t, job, ctx, out, burnLeft(s, t, ctx), false, undefined, burnedEquipment(s, t, ctx));
-    endAttack(s, p, out);
+    light(
+      s,
+      t,
+      job,
+      ctx,
+      out,
+      burnLeft(s, t, ctx),
+      false,
+      undefined,
+      burnedEquipment(s, t, ctx),
+      inside,
+    );
+    if (inside.length === 0) endAttack(s, p, out);
     return;
   }
   if (job === undefined) {
@@ -189,6 +222,20 @@ export function burnLeft(s: JourneyState, t: BuildingTarget, ctx: TickContext): 
   return left;
 }
 
+/**
+ * Skupiny jiných výprav v obydlí cíle `t` podle faktů mapy (`houseGroupsIn`) jako cíle Útoku na
+ * skupinu, bez poražených u dveří (`JourneyState.doors`) – ty budovu neblokují. Vlastní výprava se
+ * nepočítá.
+ */
+function unbeatenInside(s: JourneyState, t: BuildingTarget, ctx: TickContext): PartyTarget[] {
+  const beaten =
+    s.doors?.find((d) => d.villageId === t.villageId && d.dwellingId === t.dwellingId)?.beaten ??
+    [];
+  return defendersOf(houseGroupsIn(factsOn(t.cell, ctx), t.villageId, t.dwellingId), s.id).filter(
+    (d) => !beaten.some((x) => sameTarget(x, d)),
+  );
+}
+
 function burnOf(s: JourneyState, t: BuildingTarget): JourneyBurn | undefined {
   return (s.burns ?? []).find((b) => b.villageId === t.villageId && b.dwellingId === t.dwellingId);
 }
@@ -220,6 +267,7 @@ function light(
   arrows = false,
   door?: Pos | null,
   burned?: BuildingGoods,
+  defenders: readonly PartyTarget[] = [],
 ): void {
   const at = {
     cell: { ...t.cell },
@@ -229,6 +277,7 @@ function light(
   if (job) {
     job.litDay = s.day;
     job.at = at;
+    if (defenders.length > 0) job.defenders = defenders.map((d) => ({ ...d }));
   } else {
     (s.burns ??= []).push({
       villageId: t.villageId,
@@ -236,6 +285,7 @@ function light(
       litDay: s.day,
       ...(arrows ? { arrows: true as const } : {}),
       at,
+      ...(defenders.length > 0 ? { defenders: defenders.map((d) => ({ ...d })) } : {}),
     });
   }
   out.events.push({
