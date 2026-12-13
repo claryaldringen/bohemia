@@ -1203,19 +1203,27 @@ Rozhodnutí plánu 4–6).
   se ověřuje jen pro nastěhovaného (výprava v den vstupu), rodina jde i do plného domu.
 - **Co si berou** (Martin 25. 11. 2026: „Pokud se lidé někam stěhují, berou si úplně vše“): poměrný
   díl všech zásob a zvířat podle počtu lidí (`takeHouseholdShare` – obilí bez rezervy osiva, maso,
-  sýr, luštěniny, ovoce a snopy; stáda i letošní mláďata), jako při dnešním stěhování
-  (migration.md), ale **bez stropu 25 kg na člověka** – `leavingFood` se tu nepoužije.
+  sýr, luštěniny, ovoce a snopy; stáda i letošní mláďata) a volný vůz s voly (`leavingCart` /
+  `takeLeavingCart` – `MovingHousehold.cart`), jako při dnešním stěhování části lidí (migration.md,
+  `takeShare`), ale **bez stropu 25 kg na člověka** – `leavingFood` se tu nepoužije. Osivo je v dílu
+  obilí; rezerva osiva vsi zůstává vsi odkud (pole zůstávají jí) a zásoby a vybavení (nástroje, zboží,
+  mince – `CARRIED_STOCKS`) si jako dnes část lidí nebere, odnáší je jen celá ves (`takeEverything`;
+  návrh Clauda). Kořist, kterou nastěhovaný nesl z výpravy (`move-out.loot`), jde v `MovingHousehold.loot`.
 - Kůň nastěhovaného zůstane v ohradě vsi odkud a ztratí jezdce; toulec s lukem dostane hodnotu
   z výpravy (`quivers`, `bringQuivers` jako u `away-ends`). Nastěhovanému zmizí `away` výpravy.
 - Do `outbox` přibude pošta `household-arrives` (`ref` a `key` `move:<výprava>:<člověk>`, den
   `arrivesDay` = den příjezdu rodiny `APPOINT_LORD.daysPerMapStep × vzdálenost`; zprávy vsi
   v den odchodu v těle `tidings`). Odesílatele (`fromVillageId`, `fromName`) doplní pošta.
   Kronika odesílatele `moved-in` s `toVillage`.
-- `settleHousehold(state, day, body)` (mutuje) v cíli: nová id (`rehomePeople`), `line` a `noble`
-  zmizí (jako u cizinců), obydlí `dwellingId`, stojí-li (`dwellingStands`), jinak `newcomerHome`,
-  jinak `hostDwellingId`; jídlo do zásob (`addLeavingFood`), zvířata do stád (`herdIn` – mláďata
-  jako dospělá). `back` – vrácená rodina jde rovnou do `newcomerHome`. Kronika `moved-in`
-  s `fromVillage`. Zprávy vsi odkud ves uslyší se zdrojem `movers` (`withMoverTidings`).
+- `settleHousehold(state, day, body)` (mutuje) v cíli: nová id (`rehomePeople`); ves je téhož rodu,
+  proto `line` a `noble` zůstanou a muži rodu se zapíší do `lineMoves` (`recordLineMove`, jako dosazený
+  vojvoda – `settleAppointee`; pošta bez odesílatele je nezapíše); obydlí `dwellingId`, stojí-li
+  (`dwellingStands`), jinak `newcomerHome`, jinak `hostDwellingId`; jídlo do zásob (`addLeavingFood`),
+  zvířata do stád (dospělí `herdIn`, letošní mláďata do `livestock.young`), vůz do vozů (`addCart`
+  se stářím) a voli do `looseOxen`, kořist do zásob (`addLoot`). `back` – vrácená rodina jde rovnou do
+  `newcomerHome`. Kronika `moved-in` s `fromVillage` a `otherVillage: 'came'` (odesílatel
+  `otherVillage: 'left'` – kronika pozná stěhování mezi vsemi i bez jména vsi). Zprávy vsi odkud ves
+  uslyší se zdrojem `movers` (`withMoverTidings`).
 - Součet lidí se nemění: odešli z A = přišli do B (test `household-move-away.test.ts`).
 
 ## Rodokmen (family-tree.md)

@@ -150,8 +150,10 @@ vede NPC a nejedná, si tak nikdo nepodrobí.
 
 ## Rozhraní (jako v 0 A.D.)
 
-- **Odzbrojit** – tlačítko v panelu skupiny (ikona odložených zbraní), popisek jen v `Tooltip`;
-  důvod u kurzoru, proč nejde (ve výběru není nikdo ozbrojený).
+- **Odzbrojit** – tlačítko v panelu skupiny (ikona odložených zbraní), popisek jen v `Tooltip`.
+  Není-li ve výběru venku a mimo boj nikdo, kdo se dá odzbrojit, tlačítko se neukáže (skryté
+  místo zašedlého s důvodem – návrh Clauda: ve fázi 1 není jiný důvod než „nikdo“, a tak by
+  zašedlé tlačítko jen překáželo).
 - **Dvě vsi na mapě** – lidé a budovy každé vsi nesou barvu a prapor svého rodu; nová ves se
   objeví v seznamu vsí hráče, zaniklá zmizí. Kronika a upozornění jako dnes.
 
@@ -162,29 +164,37 @@ rozpis: `docs/superpowers/plans/2026-12-13-village-conquest.md` – Rozhodnutí 
 [journey.md](../code/journey.md) – Odzbrojit, [village-people.md](../code/village-people.md) –
 Nastěhování. Ověřuje to e2e `apps/web/e2e/settle-in.spec.ts`.
 
-1. **Kdo se nastěhuje:** živý člen výpravy, neozbrojený (žena, dítě, stařec, odzbrojený), ne zajatec,
-   ne muž rodu a ne ten, kdo ve své vsi bydlí ve dvorci (za ženou vojvody se nestěhuje vojvoda).
-2. **Kam:** do kteréhokoli stojícího obydlí vsi rodu na mapě hloučku, i do dílny a do dvorce (Martin 13. 12. 2026: „jediný požadavek je, aby v domě bylo místo“); místo = kapacita obydlí minus
+1. **Kdo se nastěhuje:** živý člen výpravy, neozbrojený (žena, dítě, stařec, odzbrojený), ne zajatec
+   ani uprchlý zajatec (ten jde napřed domů), ne muž rodu a ne ten, kdo ve své vsi bydlí ve dvorci
+   (za ženou vojvody se nestěhuje vojvoda). Jeho domovská ves musí patřit rodu výpravy – svolaného
+   muže vazala smí pán odzbrojit (na čas), ale nenastěhuje ho; jinak by jeho rodina a díl zásob
+   vazalovy vsi přešly k pánovi bez vazalova souhlasu (návrh Clauda).
+2. **Kam:** do kteréhokoli stojícího, neopuštěného obydlí vsi rodu na mapě hloučku, i do dílny a do dvorce (Martin 13. 12. 2026: „jediný požadavek je, aby v domě bylo místo“); místo = kapacita obydlí minus
    obyvatelé a už nastěhovaní, jedno společné počítání pro ozbrojené i neozbrojené. Žádná mez
    počtu nastěhovaných, žádná doba stěhování v téže vsi.
 3. **Pořadí u dveří:** napřed zajatci, pak neozbrojení v pořadí výpravy, pak ozbrojení; kdo se
    nevejde, stojí u dveří.
 4. **Rodina:** domácnost nastěhovaného (lidé se stejným obydlím) přijde za ním celá, i ti, kdo jsou
    pryč, a i do plného domu, jako manželka za mužem. Do jiné vsi rodu na mapě jde poštou nastěhovaný
-   a ti, kdo jsou doma.
+   a ti, kdo jsou doma; muži rodu v ní zůstanou muži rodu (ves je téhož rodu).
 5. **Co si rodina vezme:** všechno, co je její (Martin 25. 11. 2026: „Pokud se lidé někam stěhují,
-   berou si úplně vše“) – díl zásob a zvířata, jako při stěhování ([migration.md](migration.md)).
+   berou si úplně vše“) – díl zásob a zvířata a volný vůz s voly, jako při stěhování části lidí
+   ([migration.md](migration.md)), a kořist, kterou nastěhovaný nesl z výpravy. Rezerva osiva
+   zůstává vsi odkud (pole zůstávají jí) a zásoby a vybavení (nástroje, zboží, mince) si jako dnes
+   část lidí nebere – ty odnáší jen celá ves (návrh Clauda).
 6. **Odzbrojit jde všude** (návrh Clauda – žádná podmínka domu): vybraný člen výpravy s lukem nebo
    zbraní, který není muž rodu ani zajatec, je do konce výpravy neozbrojený (síla neozbrojeného,
-   nestřílí, vzdá se ozbrojenému). **Luk a toulec nese u sebe**, dokud se nenastěhuje nebo nevrátí
-   domů; teprve pak luk a šípy přejdou do zásob vsi (Martin 13. 12. 2026 k nákladu zbraní: „asi
-   zbytečné“ řešit zvlášť). Žádné Vyzbrojit.
+   nestřílí, vzdá se ozbrojenému). Odzbrojit jde jen u lidí venku a mimo boj. **Luk a toulec nese
+   u sebe**: když se nastěhuje, luk a šípy přejdou do zásob jeho nové vsi; když se vrátí domů, má je
+   dál u sebe jako dřív (Martin 13. 12. 2026 k nákladu zbraní: „asi zbytečné“ řešit zvlášť). Žádné
+   Vyzbrojit.
 7. **Správce nikoho nestěhuje** a odzbrojený muž je po návratu domů obyčejný vesničan podle dnešních
    pravidel.
 8. **Lidé ze vsi** (ne z výpravy) jdou s Vejít do obydlí své vsi ozbrojení i neozbrojení (Martin 13. 12. 2026: „To platí napříč celou hrou“).
 
-Rozhraní: tlačítko **Odzbrojit** je v panelu vybraných lidí jen tehdy, je-li venku vybraný někdo, kdo
-se dá odzbrojit; zaplněný dům odmítne Vejít důvodem „Dům je plný.“
+Rozhraní: tlačítko **Odzbrojit** je v panelu vybraných lidí jen tehdy, je-li venku a mimo boj
+vybraný někdo, kdo se dá odzbrojit (jinak skryté); zaplněný dům odmítne Vejít důvodem „V domě není
+místo.“
 
 ### Otázky (nic z toho nemění pravidla výše)
 

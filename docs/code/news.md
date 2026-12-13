@@ -62,9 +62,12 @@ převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky
 
 - Nastěhování (village-conquest.md, plán dobytí vsi – Úloha 1): zápis `moved-in` (`people` =
   počet přestěhovaných, `name` / `female` nastěhovaný, volitelně `toVillage` / `fromVillage` pro
-  stěhování mezi vsemi rodu) píše `moveHouseholdInto` (`people/household-move.ts`, tělo schránky
-  `moved-in`). Text `movedInText` v `village-view-chronicle.ts`: „Bořivoj se s rodinou přestěhoval
-  do jiného domu.“, bez jména „Domácnost se přestěhovala do jiného domu.“.
+  stěhování mezi vsemi rodu a `otherVillage` – `'left'` / `'came'`, i když jméno vsi chybí) píše
+  `moveHouseholdInto` (`people/household-move.ts`, tělo schránky `moved-in`), mezi vsemi `applyMoveOut`
+  a `settleHousehold`. Text `movedInText` v `village-view-chronicle.ts`: „Bořivoj se s rodinou
+  přestěhoval do jiného domu.“ („s rodinou“ jen při `people > 1`, i u ženy), „Dobrava odešla do vsi
+  Brod.“, bez jména vsi „… do jiné vsi.“ / „Z jiné vsi přišel …“, bez jména člověka „Domácnost se
+  přestěhovala do jiného domu.“.
 
 ## Souhrn
 
