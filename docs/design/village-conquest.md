@@ -54,7 +54,7 @@ vede NPC a nejedná, si tak nikdo nepodrobí.
    odešli, se nepočítají (návrh Clauda).
 2. **Ves dobyvatele vznikne** (Martin 13. 12. 2026: „Když hráč pošle neozbrojeného člověka do
    nějakého domu, ten dům se stane obydlím toho člověka“), když hráč pošle prvního svého
-   neozbrojeného člověka do obydlí na mapě nepřátelské vsi, kde už nikdo nebydlí (Martin 13. 12. 2026 – „b“; Nastěhovat se níž). Je to nová ves jeho rodu na téže mapě se stejným
+   neozbrojeného člověka do obydlí na mapě nepřátelské vsi (Nastěhovat se níž). Je to nová ves jeho rodu na téže mapě se stejným
    jménem (návrh Clauda).
 3. **Pole a sady využívají obě vsi** (Martin 13. 12. 2026: „Lidé obvykle mají tendenci získat co
    největší užitek z minima práce, takže pokud někde bude dozrálé obilí, pokusí se ho sklidit
@@ -90,9 +90,8 @@ vede NPC a nejedná, si tak nikdo nepodrobí.
 - **Nastěhovat se** (Martin 13. 12. 2026, platí v celé hře): neozbrojený člověk, kterého hráč pošle
   do obydlí (Vejít), se v něm nastěhuje – obydlí je odteď jeho domov a on je člověkem vsi, ke které
   obydlí patří (nebo zakládá ves rodu na nepřátelské mapě – bod 2).
-  - **Kam:** v cizí (nepřátelské) vsi jen do obydlí, kde už nikdo nebydlí (Martin 13. 12. 2026 –
-    „b“ – rodina v lese tam pořád bydlí); ve vsi vlastního rodu do obydlí s volným místem (návrh
-    Clauda). Vždy jen na volné místo podle kapacity.
+  - **Kam:** do kteréhokoli obydlí, kde je volné místo podle kapacity (Martin 13. 12. 2026: „jediný
+    požadavek je, aby v domě bylo místo“ – dřívější „jen do domu, kde nikdo nebydlí“ zrušil).
   - **Rodina** (Martin 13. 12. 2026 – „a“): domácnost nastěhovaného přijde za ním a vezme, co je její
     (jako dnes stěhování mezi vsemi rodu – [stěhování](migration.md)).
   - **Ozbrojený**, který vejde do budovy, se nenastěhuje – zavře se v ní a brání ji ([dobývání
@@ -160,23 +159,23 @@ vede NPC a nejedná, si tak nikdo nepodrobí.
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                         | Kdo                           |
-| -------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Pravidlo „ves drží ten, komu stojí dvorec“ zrušené                                                 | Martin (12. 12. 2026)         |
-| Ves jsou lidé na mapě; na jedné mapě smějí žít dvě vsi dvou pánů                                   | Martin (13. 12. 2026)         |
-| Pole využívají obě vsi; lidé obou pánů za války na sebe útočí                                      | Martin (13. 12. 2026)         |
-| Vojáky jde odzbrojit, usadí se a hospodaří; ozbrojení nepracují, jedí, pak dezertují               | Martin (12. 12. 2026)         |
-| Lidé v lese bez vůdce: silnější zaútočí, slabší vydrží a pak se podrobí                            | Martin (12. 12. 2026)         |
-| Rod bez poslední vsi končí                                                                         | Martin (12. 12. 2026)         |
-| Rodina usazeného vojáka se přestěhuje celá                                                         | Martin (13. 12. 2026)         |
-| Zajatí lidé vsi se stanou vesničany vítěze, muži poraženého rodu zůstanou zajatci                  | Martin (13. 12. 2026)         |
-| Ves trvá, dokud na mapě žije její člověk (i v lese); zajatci a padlí se nepočítají                 | návrh Clauda                  |
-| Ves dobyvatele vznikne prvním nastěhovaným neozbrojeným člověkem                                   | Martin (13. 12. 2026)         |
-| Neozbrojený poslaný do obydlí se nastěhuje (celá hra); v cizí vsi jen do obydlí, kde nikdo nebydlí | Martin (13. 12. 2026)         |
-| Ve vsi vlastního rodu nastěhovat na volné místo; zbraně na nepřátelské mapě jako náklad            | návrh Clauda                  |
-| Dozrálé pole sklízí kdokoli z obou vsí; jámy zná a používá jen ves, která je vykopala              | Martin (13. 12. 2026)         |
-| Konec jedné vsi: mapa a vše, co zbylo, druhé vsi; jámy zaniklé vsi zůstanou skryté                 | návrh Clauda                  |
-| Zajatce mimo mapu smí vítěz propustit; lidé z výpravy jako lidé v lese                             | návrh Clauda                  |
-| Nová ves: správce zapnutý, čeká na vojvodu; muž rodu se nenastěhuje jako vesničan                  | návrh Clauda                  |
-| Mírová mapa smí mít jen jednoho pána                                                               | Martin (13. 12. 2026)         |
-| Vazalství trvá, válka zánikem vsi nekončí, správa zaniklé vsi skončí                               | Martin (13. 12. 2026 – „ano“) |
+| Rozhodnutí                                                                             | Kdo                           |
+| -------------------------------------------------------------------------------------- | ----------------------------- |
+| Pravidlo „ves drží ten, komu stojí dvorec“ zrušené                                     | Martin (12. 12. 2026)         |
+| Ves jsou lidé na mapě; na jedné mapě smějí žít dvě vsi dvou pánů                       | Martin (13. 12. 2026)         |
+| Pole využívají obě vsi; lidé obou pánů za války na sebe útočí                          | Martin (13. 12. 2026)         |
+| Vojáky jde odzbrojit, usadí se a hospodaří; ozbrojení nepracují, jedí, pak dezertují   | Martin (12. 12. 2026)         |
+| Lidé v lese bez vůdce: silnější zaútočí, slabší vydrží a pak se podrobí                | Martin (12. 12. 2026)         |
+| Rod bez poslední vsi končí                                                             | Martin (12. 12. 2026)         |
+| Rodina usazeného vojáka se přestěhuje celá                                             | Martin (13. 12. 2026)         |
+| Zajatí lidé vsi se stanou vesničany vítěze, muži poraženého rodu zůstanou zajatci      | Martin (13. 12. 2026)         |
+| Ves trvá, dokud na mapě žije její člověk (i v lese); zajatci a padlí se nepočítají     | návrh Clauda                  |
+| Ves dobyvatele vznikne prvním nastěhovaným neozbrojeným člověkem                       | Martin (13. 12. 2026)         |
+| Neozbrojený poslaný do obydlí se nastěhuje (celá hra); jediný požadavek je volné místo | Martin (13. 12. 2026)         |
+| Zbraně odzbrojených na nepřátelské mapě jako náklad                                    | návrh Clauda                  |
+| Dozrálé pole sklízí kdokoli z obou vsí; jámy zná a používá jen ves, která je vykopala  | Martin (13. 12. 2026)         |
+| Konec jedné vsi: mapa a vše, co zbylo, druhé vsi; jámy zaniklé vsi zůstanou skryté     | návrh Clauda                  |
+| Zajatce mimo mapu smí vítěz propustit; lidé z výpravy jako lidé v lese                 | návrh Clauda                  |
+| Nová ves: správce zapnutý, čeká na vojvodu; muž rodu se nenastěhuje jako vesničan      | návrh Clauda                  |
+| Mírová mapa smí mít jen jednoho pána                                                   | Martin (13. 12. 2026)         |
+| Vazalství trvá, válka zánikem vsi nekončí, správa zaniklé vsi skončí                   | Martin (13. 12. 2026 – „ano“) |

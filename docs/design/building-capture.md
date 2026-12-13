@@ -44,8 +44,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
   hráč pomocí "obchodu" odveze pryč nebo ho nechá na místě k dispozici svým lidem, je jedno.
   Příklad - v domě je nějaké jídlo, tak vojáci na místě spotřebovávají to.“
 - Martin 13. 12. 2026: „Když hráč pošle neozbrojeného člověka do nějakého domu, ten dům se stane obydlím
-  toho člověka. To platí napříč celou hrou“; nastěhovat se jde jen do domu, kde už nikdo nebydlí
-  („b“).
+  toho člověka. To platí napříč celou hrou“; jediný požadavek je, aby v domě bylo místo.
 - Martin 13. 12. 2026: „Dům je dům, tomu je jedno, kdo se v něm nalézá a co s ním dělá“ – dům nemá stav
   obsazený / neobsazený.
 
@@ -103,7 +102,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
   stavby – návrh Clauda). Uvnitř je nikdo nevidí, jedí jídlo budovy, pak co nesou, ven jdou
   rozkazem Vyjít.
 - **Neozbrojený, kterého hráč pošle do obydlí, se v něm nastěhuje** (Martin 13. 12. 2026) – jen do
-  obydlí, kde už nikdo nebydlí („b“), a jen na volné místo. Podrobně: [dobytí
+  obydlí, kde je volné místo (Martin 13. 12. 2026). Podrobně: [dobytí
   vsi](village-conquest.md) – Nastěhovat se.
 - **Zajatci** v domě jsou vězni jako dnes.
 - **Správce** lidi do budov sám neposílá (Martin 13. 12. 2026); **hořící střecha** je vyžene ven –
@@ -164,7 +163,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 | Dveře obydlí nejsou překážka; kostel vyrážení jako dnes                                                                       | Martin (13. 12. 2026) |
 | V dílně výrobky a suroviny řemesla, víc dílen po stejném dílu; mince a zbroj ve dvorci                                        | Martin (13. 12. 2026) |
 | NPC velitel: kostel, dvorec, dílny, obydlí (kde je nejvíc cenností)                                                           | Martin (13. 12. 2026) |
-| Neozbrojený poslaný do obydlí se nastěhuje – jen do obydlí, kde nikdo nebydlí                                                 | Martin (13. 12. 2026) |
+| Neozbrojený poslaný do obydlí se nastěhuje – jediný požadavek je volné místo                                                  | Martin (13. 12. 2026) |
 | V nepřátelské vsi k dispozici vybavení všech prázdných budov a budov s mými lidmi                                             | Martin (13. 12. 2026) |
 | Lidé hráče na mapě nepřátelské vsi jedí napřed jídlo z budov, které má k dispozici                                            | Martin (13. 12. 2026) |
 | Co nikdo nevzal, je dál vsi                                                                                                   | Martin (13. 12. 2026) |
