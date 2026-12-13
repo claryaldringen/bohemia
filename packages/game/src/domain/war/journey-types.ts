@@ -1578,6 +1578,18 @@ export type JourneyCommand =
    * a v taktu příchodu ji zapálí (`setFire`); nikdo schopný – nic. Bez výběru lidí.
    */
   | { kind: 'set-fire'; villageId: string; building: CaptureRef }
+  /**
+   * Odvoz skupinou (plán Dobývání budov – Úloha 7; building-capture.md – Vybavení budovy, Odvézt):
+   * stojící hlouček na mapě vsi `villageId` ve válce si naloží nejvýš `wants` (zboží) a `raw`
+   * (suroviny dílen) z budov k dispozici – bez placení (`takeAtVillage`).
+   */
+  | {
+      kind: 'take-goods';
+      people?: number[];
+      villageId: string;
+      wants: TradeGoods;
+      raw?: CraftRaw;
+    }
   /** Předání lidí od jiné výpravy – zapíše ho jen doručení (`deliverAdoptions`), z webu nejde. */
   | AdoptBody
   /**

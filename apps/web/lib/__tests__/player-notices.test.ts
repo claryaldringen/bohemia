@@ -411,6 +411,26 @@ describe('obchod skupiny ve vsi', () => {
     expect(refused('no-room')).toBe('Skupina neobchodovala – skupina to neunese.');
     expect(refused(undefined)).toBe('Skupina neobchodovala.');
   });
+
+  it('odvoz vybavení budov skupinou – co odvezla a proč nic', () => {
+    const took = playerNoticeLine(
+      notice({
+        kind: 'group-took',
+        payload: { journeyId: 'j', villageId: 'v2', goods: { coins: 12 }, raw: { oreKg: 30 } },
+      }),
+    );
+    expect(took.text).toMatch(/^Skupina odvezla .*12.*, 30 kg rudy\.$/);
+    const refused = (reason: unknown): string =>
+      playerNoticeLine(
+        notice({
+          kind: 'group-take-refused',
+          payload: { journeyId: 'j', villageId: 'v2', reason },
+        }),
+      ).text;
+    expect(refused('nothing')).toBe('Skupina nic neodvezla – nic takového tu není.');
+    expect(refused('no-room')).toBe('Skupina nic neodvezla – skupina to neunese.');
+    expect(refused(undefined)).toBe('Skupina nic neodvezla.');
+  });
 });
 
 describe('isVillageNone', () => {

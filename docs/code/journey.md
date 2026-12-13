@@ -3723,8 +3723,11 @@ plánu 1–5. Čisté funkce nad stavem výpravy a vsi, bez I/O.
   té vsi se dnem > `village.lastDay` (ves to ještě nezapsala; i ves dopočtená přesně ke dni výpravy
   vzaté ještě nezná), odečtené v pořadí budov. `sumGoods` vybavení sečte.
 - **`takeFromBuildings`** – ubere z budov v pořadí, nejvýš co v nich je; každé budově jedno
-  `building-taken` na `s.day + 1` (`ref` `journey:<id>:<takt>:<n>`, `leader` z `s.leaderName`) a zápis do
-  `taken` (jeden záznam na ves a den). `eaten` – snědli to.
+  `building-taken` na `max(s.day, lastDay) + 1` (`lastDay` = `village.lastDay`; `ref`
+  `journey:<id>:<takt>:<n>`, `leader` z `s.leaderName`) a zápis do `taken` (jeden záznam na ves a den).
+  `eaten` – snědli to. Den zápisu musí být tentýž, na který schránka zprávu posune: zpráva pro už
+  spočtený den připadne na `lastDay + 1`, a ves dopočtená dál než výprava by jinak (`taken.day` ≤
+  `lastDay`) ukazovala vzaté jako nevzaté a výprava by vzala totéž podruhé (Úloha 7 – opraveno).
 - **`loadTaken`** – nakládá po druzích v zadaném pořadí do `roomForPurchase`: obilí napřed do jídla
   lidí (`foodKg`), jídlo, víno a vosk do kořisti (`loadGoods`), ostatní zboží, mince, zlato a suroviny
   do nákladu stáda (`JourneyHerd.goods`, `.raw`; smí ho nést jen hlouček stáda – jinak se druh
@@ -3779,3 +3782,35 @@ at, grid)` – živý, nezraněný, ne zajatec, ne uvnitř budovy, skupina neboj
   `JourneyReadDeps.trade` a `journeys.onCell`; bez nich chybí). UI zašedne Zapálit u budovy mimo ně.
 - Testy: `domain/war/__tests__/journey-building-food.test.ts`, `journey-set-fire.test.ts`,
   `application/__tests__/expedition-set-fire.test.ts`.
+
+## Odvoz z budov skupinou (plán Dobývání budov – Úloha 7 – `domain/war/journey-take.ts`, `application/building-take.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy (Odvézt); Martin 13. 12. 2026: suroviny
+dílen se odvážejí taky, co se nevejde, zůstane v budově.
+
+- **Příkaz** `take-goods { people?, villageId, wants: TradeGoods, raw?: CraftRaw }` (`applyCommand` →
+  `takeAtVillage`): z vybraných lidí odvážejí stojící hloučky (`standingForTrade`) na mapě prvního
+  z nich; ves mapy musí být `villageId`. Bez placení a bez mincí rodu – jen náklad skupiny.
+  Upozornění `group-took` (`{ journeyId, villageId, goods, raw? }`) nebo `group-take-refused`
+  (`{ journeyId, villageId, reason }`, `TakeReason`: `busy`, `npc-led`, `no-host`, `peace`,
+  `nothing`, `no-room`).
+- **`takeGoodsHere(s, groupIds, villageId, wants, order, ctx, out, only?)`** – společné jádro (odvoz
+  skupinou, výprava pro věci, NPC): válka (`atWarWith`), ves ke dni výpravy (`villageAt(…, s.day)`),
+  `buildingsAtHand` (volitelně jen budovy `only`) → `stockAtHand` → `wants` oříznuté na to, co je
+  v budovách → `loadTaken` (co se vejde, v pořadí `order`) → `takeFromBuildings` jen to, co se
+  naložilo (se `village.lastDay`). Nic v budovách – `nothing`, nic se nevešlo – `no-room`.
+- **Souběh s dopočtem vsi:** zpráva `building-taken` jde na `max(s.day, lastDay) + 1`, tedy přesně na
+  den, na který ji schránka zapíše; `stockAtHand` odečítá `taken` se dnem > `lastDay` a `forgetTaken`
+  zápis zapomene až po dni výpravy za ním. Součet vsi a nákladu se při opakovaném odvozu nemění
+  (testy `journey-take.test.ts` – ves spočtená do dne odvozu i dál než výprava;
+  `step-journeys-take.test.ts` – skutečná schránka).
+- **Use-case** (`commandParty` → `verifyTake`; `ExpeditionCommand` `take-goods`): `takeSpot`
+  (`application/building-take.ts`) – skupina stojí na mapě vsi (`trade-not-here`), rod vsi je ve
+  válce (`not-at-war`, přes `buildingsAtHandOn`); tvar objednávky `cleanTake` (zboží z `TRADE_GOODS`
+  bez lidí, mince a zlato smí, kusové zboží a hroty a klády jen celé; jinak `trade-bad`). Záměr nese
+  očištěné `wants` a `raw`. Výběr lidí jako Obchod (jen lidé výpravy, ne noví ze vsi).
+- **Pohled:** `PartyView.take?: PartyTakeView { home, villageId, name, atHand, carried, room }`
+  (`partyTakeView` – táž `takeSpot` jako příkaz; `atHand` = `sumGoods(stockAtHand)` budov k
+  dispozici). Web ho začne číst v Úloze 11. Věty upozornění: `apps/web/lib/player-notices.ts`.
+- Testy: `domain/war/__tests__/journey-take.test.ts`, `application/__tests__/expedition-take.test.ts`,
+  `step-journeys-take.test.ts`.

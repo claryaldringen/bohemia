@@ -55,6 +55,7 @@ import {
   type JourneyReadDeps,
   type PatrolSpotView,
 } from './journey-view';
+import { partyTakeView, type PartyTakeView } from './building-take';
 import { partyTradeView, type PartyTradeView } from './group-trade';
 import type { JourneyCaravanRaid } from '../domain/war/journey-types';
 import { caravanRoster, fightRoster, raidRoster, type FightRoster } from './fight-roster';
@@ -122,6 +123,12 @@ export interface PartyView {
   trade?: PartyTradeView;
   /** Proč Obchod nejde, když skupina u vsi stojí (tooltip): rod vsi je ve válce. */
   tradeWhy?: 'at-war';
+  /**
+   * Vybavení budov vsi ve válce na mapě skupiny, které smí odvézt (plán Dobývání budov – Úloha 7;
+   * `takeSpot` – táž kontrola jako příkaz): co je k dispozici, co nese a kolik unese. Chybí – skupina
+   * nestojí, není u vsi ve válce, nebo pohled nedostal porty obchodu.
+   */
+  take?: PartyTakeView;
   groups: {
     id: number;
     cell: GridCell;
@@ -488,6 +495,7 @@ export async function expeditionViewsFor(
         state.parties.map(async (party) => ({
           ...partyView(deps, state, party, spots),
           ...(deps.trade ? await partyTradeView(deps.trade, state, party.id) : {}),
+          ...(deps.trade ? await takeViewOf(deps, state, party.id) : {}),
         })),
       ),
       seen: await seenOnMaps(deps, state),
@@ -502,6 +510,16 @@ export async function expeditionViewsFor(
     });
   }
   return views;
+}
+
+/** `PartyView.take` skupiny `partyId` (`partyTakeView`), nebo nic. */
+async function takeViewOf(
+  deps: JourneyReadDeps,
+  state: JourneyState,
+  partyId: number,
+): Promise<{ take?: PartyTakeView }> {
+  const take = await partyTakeView({ ...deps.trade!, journeys: deps.journeys }, state, partyId);
+  return take === undefined ? {} : { take };
 }
 
 /**

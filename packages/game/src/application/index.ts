@@ -131,6 +131,7 @@ export * from './steward-guards';
 export * from './expedition';
 export * from './journey-view';
 export * from './expedition-view';
+export * from './building-take';
 export * from './group-trade';
 export * from './fight-roster';
 export * from './map-sight';

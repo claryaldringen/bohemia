@@ -37,6 +37,7 @@ export {
 export { quarryOut } from './journey-hunt';
 export { goodsWeightKg } from './journey-trade-load';
 export type { GroupTradeReason } from './journey-trade';
+export type { TakeReason } from './journey-take';
 export { caravanPos, takeCaravanSpoils } from './journey-caravan';
 export { horseWorkTicks, pickGroom, riderHorse } from './journey-horses';
 export * from './expedition-people';

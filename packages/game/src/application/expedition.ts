@@ -10,6 +10,7 @@ import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type {
   AttackedStructureRef,
   CaptureRef,
+  CraftRaw,
   HerdSpecies,
   Person,
   PersonRef,
@@ -66,6 +67,7 @@ import { battleForts } from '../domain/war/battle';
 import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
 import { torchBearer } from '../domain/war/journey-set-fire';
 import { buildingsAtHandOn } from './building-hand';
+import { cleanTake, takeSpot } from './building-take';
 import { fightStrength } from '../domain/war/fight-strength';
 import { isArcher, isBowman } from '../domain/war/journey-arrows';
 import { memberHasBow } from '../domain/war/journey-quiver';
@@ -192,7 +194,13 @@ export type ExpeditionCommand =
    * schopný muž výpravy na její mapě (`torchBearer`) a v taktu příchodu ji zapálí (`commandSetFire`;
    * rod mimo válku `not-at-war`, budova mimo dosah nebo nikdo schopný `no-target`).
    */
-  | { kind: 'set-fire'; villageId: string; building: CaptureRef };
+  | { kind: 'set-fire'; villageId: string; building: CaptureRef }
+  /**
+   * Odvézt (plán Dobývání budov – Úloha 7; building-capture.md – Vybavení budovy): stojící skupina
+   * na mapě vsi `villageId` ve válce si naloží nejvýš `wants` a `raw` z budov k dispozici bez placení.
+   * Use-case ověří jen místo a tvar (`verifyTake`), co se vejde, rozhodne krok výpravy (`takeAtVillage`).
+   */
+  | { kind: 'take-goods'; villageId: string; wants: TradeGoods; raw?: CraftRaw };
 
 /** Vejít do hustého lesa pod místem kliknutí `pos` na mapě `cell` (`ExpeditionCommand` – `enter`). */
 export interface ForestEnterTarget {
@@ -1101,7 +1109,9 @@ function chooseFor(
   const members = split.members.filter((m) => !busy.has(partyOf.get(m.group)!));
   if (command.kind === 'dismount' || command.kind === 'surrender') return { members, recruits: [] };
   // Obchod – jen lidé výpravy, noví lidé ze vsi neobchodují (skupina stojí venku)
-  if (command.kind === 'trade') return { members: split.members, recruits: [] };
+  if (command.kind === 'trade' || command.kind === 'take-goods') {
+    return { members: split.members, recruits: [] };
+  }
   return { members, recruits: split.recruits.filter((r) => r.horseId !== undefined) };
 }
 
@@ -1156,6 +1166,8 @@ async function verifyOther(
       return null;
     case 'trade':
       return verifyTrade(deps, plan, input.command);
+    case 'take-goods':
+      return verifyTake(deps, plan, input.command);
     case 'set-fire':
       // jde bez výběru lidí (`commandSetFire`)
       return 'nobody';
@@ -1183,6 +1195,25 @@ async function verifyTrade(
   }
   if (validTradeOrder(command) === null) return 'trade-bad';
   const spot = await tradeSpot(deps, journey, plan.chosen.members, command.hostId);
+  return spot.ok ? null : spot.reason;
+}
+
+/**
+ * Odvézt (plán Dobývání budov – Úloha 7): tvar objednávky (`cleanTake` – `trade-bad`), skupina
+ * výpravy stojí na mapě vsi `villageId` (`takeSpot` – `trade-not-here`) a rod vsi je ve válce
+ * s rodem výpravy (`not-at-war`). Co a kolik se odveze, rozhodne až krok výpravy nad stavem vsi.
+ */
+async function verifyTake(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  command: Extract<ExpeditionCommand, { kind: 'take-goods' }>,
+): Promise<ExpeditionRefusal | null> {
+  const journey = plan.situation.journey;
+  if (!journey || plan.chosen.members.length === 0 || typeof command.villageId !== 'string') {
+    return 'nobody';
+  }
+  if (cleanTake(command) === null) return 'trade-bad';
+  const spot = await takeSpot(deps, journey, plan.chosen.members, command.villageId);
   return spot.ok ? null : spot.reason;
 }
 
@@ -2150,6 +2181,12 @@ function bodyOf(
       const order = validTradeOrder(command);
       if (order === null) throw new Error('Obchod bez ověřené objednávky');
       return { kind: 'trade', people, hostId: command.hostId, ...order };
+    }
+    case 'take-goods': {
+      // cleanTake prošlo v `verifyTake` – záměr nese jen očištěné tvary
+      const order = cleanTake(command);
+      if (order === null) throw new Error('Odvézt bez ověřené objednávky');
+      return { kind: 'take-goods', people, villageId: command.villageId, ...order };
     }
     case 'set-fire':
       return {

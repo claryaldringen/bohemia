@@ -57,6 +57,7 @@ import { cleanPatrolSettings, patrolBlocks, validPatrolSettings } from './patrol
 import { addLootArms, applyQuivers } from './journey-quiver';
 import { WAR } from './rules-war';
 import { setFire } from './journey-set-fire';
+import { takeAtVillage } from './journey-take';
 import { tradeAtVillage } from './journey-trade';
 import { edgeCrossing } from './world-route';
 
@@ -135,6 +136,9 @@ export function applyCommand(
       break;
     case 'trade':
       tradeAtVillage(s, command, chosenMembers(s, command.people), ctx, out);
+      break;
+    case 'take-goods':
+      takeAtVillage(s, command, chosenMembers(s, command.people), ctx, out);
       break;
     case 'army-losses':
       armyLosses(s, command, out);

@@ -26,10 +26,10 @@ import type { CampaignWorld } from './war-types';
 const EPS = 1e-9;
 
 /** Suroviny dílen v pevném pořadí (nakládání, odečítání). */
-const RAW_KEYS = Object.keys(RAW_UNIT_KG) as (keyof CraftRaw)[];
+export const RAW_KEYS = Object.keys(RAW_UNIT_KG) as (keyof CraftRaw)[];
 
 /** Kusové suroviny (hroty a klády) se nakládají celé. */
-const PIECE_RAW: ReadonlySet<keyof CraftRaw> = new Set(['arrowheads', 'timber']);
+export const PIECE_RAW: ReadonlySet<keyof CraftRaw> = new Set(['arrowheads', 'timber']);
 
 /**
  * Rod vsi `villageId` je ve válce s rodem výpravy (`alarmOf` + `enemyHouses`, jako obchod skupiny –
@@ -187,7 +187,8 @@ export function equipmentAtHand(
   return { goods, ...(hasRaw ? { raw: { ...have.goods.raw } } : {}) };
 }
 
-function sameRef(a: CaptureRef, b: CaptureRef): boolean {
+/** Táž budova? */
+export function sameRef(a: CaptureRef, b: CaptureRef): boolean {
   return a.kind === 'church'
     ? b.kind === 'church' && a.churchId === b.churchId
     : b.kind === 'dwelling' && a.dwellingId === b.dwellingId;
@@ -231,7 +232,10 @@ function noteTaken(s: JourneyState, villageId: string, day: number, got: Buildin
 
 /**
  * Ubere `want` z budov `stock` v jejich pořadí, nejvýš co v nich je; každé budově `building-taken`
- * na `s.day + 1` (ref `journey:<id>:<takt>:<n>`, `leader` z `s.leaderName`), zápis do `taken`.
+ * na `max(s.day, lastDay) + 1` (ref `journey:<id>:<takt>:<n>`, `leader` z `s.leaderName`), zápis
+ * do `taken`. `lastDay` – poslední spočtený den vsi: schránka posune zprávu pro už spočtený den na
+ * `lastDay + 1`, a `stockAtHand` vzaté odečítá, dokud ho ves nezapíše (`taken.day > lastDay`) –
+ * den zápisu proto musí být tentýž (jinak by ves dál před výpravou ukazovala vzaté jako nevzaté).
  * `eaten` – snědli to. Vrátí vzaté. Mutuje stav výpravy a `out`.
  */
 export function takeFromBuildings(
@@ -241,11 +245,12 @@ export function takeFromBuildings(
   want: BuildingGoods,
   out: TickOut,
   eaten?: true,
+  lastDay?: number,
 ): BuildingGoods {
   const goodsLeft: TradeGoods = { ...want.goods };
   const rawLeft: CraftRaw = { ...want.raw };
   const all: BuildingGoods = { goods: {} };
-  const day = s.day + 1;
+  const day = Math.max(s.day, lastDay ?? s.day) + 1;
   for (const { ref, goods: have } of stock) {
     const got: BuildingGoods = { goods: {} };
     const raw: CraftRaw = {};

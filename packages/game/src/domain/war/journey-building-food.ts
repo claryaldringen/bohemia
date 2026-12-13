@@ -90,7 +90,15 @@ export function eatFromBuildings(
     for (const b of left) {
       if (Object.keys(b.eaten).length === 0) continue;
       const want: BuildingGoods = { goods: b.eaten };
-      takeFromBuildings(s, villageId, [{ ref: b.ref, goods: b.have }], want, out, true);
+      takeFromBuildings(
+        s,
+        villageId,
+        [{ ref: b.ref, goods: b.have }],
+        want,
+        out,
+        true,
+        village.lastDay,
+      );
     }
   }
   return fed;
