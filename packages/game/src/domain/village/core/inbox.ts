@@ -98,6 +98,7 @@ import type {
   RefugeePerson,
   ShipmentBody,
   AttackedStructureRef,
+  BuildingGoods,
   ThreatSignal,
   TollPlace,
   TradeGoods,
@@ -257,7 +258,18 @@ export type VillageEventBody =
    * 5): shoří s tím, co v něm zůstalo (kg, víno l), ne s podílem podle obyvatel; chybí – se zásobami
    * domu podle obyvatel. Idempotentní.
    */
-  | { kind: 'building-fire'; journeyId: string; dwellingId: number; left?: HouseStock }
+  | {
+      kind: 'building-fire';
+      journeyId: string;
+      dwellingId: number;
+      left?: HouseStock;
+      /**
+       * Zapálení Útokem s Ctrl (plán Dobývání budov – Úloha 3): vybavení kromě jídla, které shoří
+       * s budovou – výrobky a suroviny dílny, mince a zbroj dvorce (bez už vzatého); ves o ně
+       * přijde stejně jako při `building-taken`. Chybí – shoří jen jídlo (`left`).
+       */
+      burned?: BuildingGoods;
+    }
   /**
    * Skupina výpravy `journeyId` odnesla z domu `dwellingId` zásoby `food` (groups.md – řádky 59, 61
    * a 64; `applyHousePlunder`): ves o ně přijde hned, kronika „Nepřítel vyplenil dům.“ (za den
@@ -607,6 +619,24 @@ export type NewVillageEvent = Omit<VillageEvent, 'id' | 'seq'> & { ref: string }
  * simulace. Vrací zápisy do kroniky (volající je přidá do `state.chronicle`). Vstupní události
  * nemění.
  */
+/** `building-fire` – požár obydlí a ztráta vybavení kromě jídla (`burned`; zápis kroniky se zahodí). */
+function igniteWithEquipment(
+  state: VillageState,
+  day: number,
+  body: Extract<VillageEventBody, { kind: 'building-fire' }>,
+): ChronicleEvent[] {
+  const events = igniteDwelling(state, day, body.dwellingId, body.left);
+  if (body.burned) {
+    applyBuildingTaken(state, day, {
+      journeyId: body.journeyId,
+      building: { kind: 'dwelling', dwellingId: body.dwellingId },
+      goods: body.burned.goods,
+      ...(body.burned.raw ? { raw: body.burned.raw } : {}),
+    });
+  }
+  return events;
+}
+
 export function applyInboxDay(
   state: VillageState,
   day: number,
@@ -773,7 +803,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
     case 'bridge-cut':
       return cutBridge(state, day, body.bridgeId);
     case 'building-fire':
-      return igniteDwelling(state, day, body.dwellingId, body.left);
+      return igniteWithEquipment(state, day, body);
     case 'house-plunder':
       return applyHousePlunder(state, day, body);
     case 'building-taken':

@@ -1,4 +1,4 @@
-import { buildingStock, enterableBuildings } from '../village/core/building-stores';
+import { buildingStock, enterableBuildings, FOOD_GOODS } from '../village/core/building-stores';
 import { isPieceGood, TRADE_GOODS } from '../village/trade/goods';
 import { TRADE_GOOD_VALUES } from '../village/rules';
 import type {
@@ -159,6 +159,32 @@ export function goneFromBuilding(
     if (diff > EPS) gone[good] = diff;
   }
   return gone;
+}
+
+/**
+ * Vybavení budovy `ref` kromě jídla (výrobky a suroviny dílny, mince a zbroj dvorce), které shoří
+ * s budovou při Útoku s Ctrl: `stockAtHand` bez jídla (`FOOD_GOODS`), tedy bez už vzatého. Nic –
+ * undefined.
+ */
+export function equipmentAtHand(
+  s: JourneyState,
+  villageId: string,
+  village: VillageState,
+  ref: CaptureRef,
+): BuildingGoods | undefined {
+  const have = stockAtHand(s, villageId, village, enterableBuildings(village)).find((x) =>
+    sameRef(x.ref, ref),
+  );
+  if (!have) return undefined;
+  const food: ReadonlySet<TradeGood> = new Set(Object.values(FOOD_GOODS));
+  const goods: TradeGoods = {};
+  for (const good of TRADE_GOODS) {
+    const amount = have.goods.goods[good] ?? 0;
+    if (!food.has(good) && amount > EPS) goods[good] = amount;
+  }
+  const hasRaw = Object.keys(have.goods.raw ?? {}).length > 0;
+  if (Object.keys(goods).length === 0 && !hasRaw) return undefined;
+  return { goods, ...(hasRaw ? { raw: { ...have.goods.raw } } : {}) };
 }
 
 function sameRef(a: CaptureRef, b: CaptureRef): boolean {

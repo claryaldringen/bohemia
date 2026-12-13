@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { houseStock } from '../../village/core/house-stores';
+import { applyInboxDay } from '../../village/core/inbox';
+import { villageGoodStock } from '../../village/trade/trade';
 import { churchStock } from '../../village/core/church-stores';
 import type { Pos } from '../march-grid';
 import type { StreamPoint } from '../../landscape';
@@ -118,6 +120,62 @@ describe('Útok na dům – mode', () => {
       left: { grainKg: number };
     };
     expect(body.left.grainKg).toBe(0);
+  });
+});
+
+describe('Ctrl – shoří celé vybavení', () => {
+  const nearOf = (id: number): Pos => ({
+    x: buildingTarget(id).pos.x + 3,
+    z: buildingTarget(id).pos.z,
+  });
+  const burnedOf = (id: number, taken?: boolean): unknown => {
+    const start = party(4, nearOf(id), { attack: buildingTarget(id, { mode: 'burn' }) });
+    if (taken) start.taken = [{ villageId: 'knezice', day: start.day + 1, goods: { coins: 5 } }];
+    const r = run(worldOf(enemyVillage()), start, 5);
+    return (r.events.find((e) => e.body.kind === 'building-fire')!.body as { burned?: unknown })
+      .burned;
+  };
+
+  it('Ctrl – shoří i výrobky dílny a mince dvorce, bez už vzatého', () => {
+    expect(burnedOf(5)).toEqual({ goods: { ironBars: 40 }, raw: { oreKg: 30 } });
+    expect(burnedOf(1)).toEqual({ goods: { coins: 12, swords: 2 } });
+    // mince, které výprava už vzala, podruhé neshoří
+    expect(burnedOf(1, true)).toEqual({ goods: { coins: 7, swords: 2 } });
+  });
+
+  it('ves po požáru o výrobky dílny a mince dvorce přijde', () => {
+    const v = enemyVillage();
+    const iron = villageGoodStock(v, 'ironBars', SUMMER);
+    applyInboxDay(v, SUMMER, [
+      {
+        id: 'a',
+        villageId: 'knezice',
+        day: SUMMER,
+        seq: 0,
+        body: {
+          kind: 'building-fire',
+          journeyId: 'j1',
+          dwellingId: 5,
+          burned: { goods: { ironBars: 40 }, raw: { oreKg: 30 } },
+        },
+      },
+      {
+        id: 'b',
+        villageId: 'knezice',
+        day: SUMMER,
+        seq: 1,
+        body: {
+          kind: 'building-fire',
+          journeyId: 'j1',
+          dwellingId: 1,
+          burned: { goods: { coins: 12, swords: 2 } },
+        },
+      },
+    ]);
+    expect(iron).toBeGreaterThan(0);
+    expect(villageGoodStock(v, 'ironBars', SUMMER)).toBe(0);
+    expect(villageGoodStock(v, 'coins', SUMMER)).toBe(0);
+    expect(villageGoodStock(v, 'swords', SUMMER)).toBe(0);
   });
 });
 

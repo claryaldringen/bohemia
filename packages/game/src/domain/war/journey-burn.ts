@@ -1,7 +1,7 @@
 import { FOOD_GOODS } from '../village/core/building-stores';
 import { HOUSE_FOODS, type HouseStock } from '../village/core/house-stores';
 import { sameCell } from '../village/people/world-grid';
-import { goneFromBuilding } from './building-access';
+import { equipmentAtHand, goneFromBuilding } from './building-access';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { arrowStep } from './journey-arrows';
 import { endAttack, mannedGroups } from './journey-fight';
@@ -16,6 +16,7 @@ import type {
   JourneyParty,
   JourneyState,
 } from './journey-types';
+import type { BuildingGoods } from '../village/types';
 import type { Pos } from './march-grid';
 import { WAR } from './rules-war';
 
@@ -76,7 +77,8 @@ export function approachBuilding(
     if (p.engaged !== undefined) return;
     const shot = arrowStep(s, own, t, gridOf(t.cell, s.day, ctx));
     if (shot === 'going') return;
-    if (shot === 'lit') lightBuilding(s, t, out, burnLeft(s, t, ctx), true);
+    if (shot === 'lit')
+      lightBuilding(s, t, out, burnLeft(s, t, ctx), true, burnedEquipment(s, t, ctx));
     endAttack(s, p, out);
     return;
   }
@@ -93,7 +95,7 @@ export function approachBuilding(
     if (p.engaged !== undefined) return;
     const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
     if (plunderersIn(s, at).length === 0) return;
-    light(s, t, job, out, burnLeft(s, t, ctx), false);
+    light(s, t, job, out, burnLeft(s, t, ctx), false, undefined, burnedEquipment(s, t, ctx));
     endAttack(s, p, out);
     return;
   }
@@ -150,13 +152,29 @@ export function lightBuilding(
   out: TickOut,
   left: HouseStock,
   arrows: true,
+  burned?: BuildingGoods,
 ): void {
-  light(s, t, undefined, out, left, arrows);
+  light(s, t, undefined, out, left, arrows, undefined, burned);
 }
 
 /**
- * Co shoří s domem cíle `t`, který nikdo nevyplenil (Útok s Ctrl, zápalné šípy): zásoby domu s osivem
- * (`houseFood`) minus to, co výprava z domu už vzala a ves o tom ještě neví (`goneFromBuilding`).
+ * Vybavení domu cíle `t` kromě jídla (výrobky a suroviny dílny, mince a zbroj dvorce; bez už
+ * vzatého), které shoří s ním při Útoku s Ctrl (`building-fire.burned`); nic – undefined.
+ */
+export function burnedEquipment(
+  s: JourneyState,
+  t: BuildingTarget,
+  ctx: TickContext,
+): BuildingGoods | undefined {
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  return equipmentAtHand(s, t.villageId, village, { kind: 'dwelling', dwellingId: t.dwellingId });
+}
+
+/**
+ * Co z jídla shoří s domem cíle `t`, který nikdo nevyplenil (Útok s Ctrl, zápalné šípy): zásoby domu
+ * s osivem (`houseFood`) minus to, co výprava z domu už vzala a ves o tom ještě neví
+ * (`goneFromBuilding`).
  */
 export function burnLeft(s: JourneyState, t: BuildingTarget, ctx: TickContext): HouseStock {
   const left: HouseStock = { ...houseFood(s, t, ctx) };
@@ -199,6 +217,7 @@ function light(
   left?: HouseStock,
   arrows = false,
   door?: Pos | null,
+  burned?: BuildingGoods,
 ): void {
   const at = {
     cell: { ...t.cell },
@@ -226,6 +245,7 @@ function light(
       journeyId: s.id,
       dwellingId: t.dwellingId,
       ...(left ? { left: { ...left } } : {}),
+      ...(burned ? { burned: structuredClone(burned) } : {}),
     },
   });
 }

@@ -2323,9 +2323,11 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   plenění (`building-fire.left` = `burnLeft` – zásoby domu s osivem minus už vzaté,
   `goneFromBuilding` v `building-access.ts`), dům za vodou zapálí střelci zápalnými šípy jako dřív;
   chybí (starší bod) – vyplení a zapálí jako dřív (odstavec Krok níž). Cíl s `enter` nestřílí ani
-  v boji o ves (`fireInBattle`) a pohled (`buildingBurnAt`) mu pochodeň nekreslí. Do události jde jen
-  jídlo domu (`HouseStock`); výrobky dílny a mince ves ztratí požárem podle dřívějších pravidel
-  (návrh Clauda; Úloha 12 to zapíše do building-capture.md).
+  v boji o ves (`fireInBattle`) a pohled (`buildingBurnAt`) mu pochodeň nekreslí. `building-fire.left` nese jídlo domu
+  (`HouseStock`), nové volitelné `burned` (`BuildingGoods`, `burnedEquipment` →
+  `equipmentAtHand`) ostatní vybavení bez už vzatého – výrobky a suroviny dílny, mince a zbroj
+  dvorce; ves o ně při požáru přijde stejnou cestou jako u `building-taken`
+  (`igniteWithEquipment` v `inbox.ts`). Starší zpráva bez `burned` – shoří jen jídlo.
 - **Příkaz** (`application/expedition.ts` – `verifyBuilding`) – `ExpeditionCommand` `attack`
   s cílem `{ villageId, dwellingId, burn? }`: obydlí stojí ve stavu vsi, jinak `no-target`; ves a rod
   podle Útoku na ves (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; groups.md,
