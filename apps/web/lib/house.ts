@@ -14,6 +14,7 @@ import {
   houseActions,
   housePanel,
   houseSpareOutlook,
+  domainSpareOutlook,
   issueInvite,
   openNegotiation,
   rejectNegotiation,
@@ -231,6 +232,14 @@ export async function houseSpareForPlayer(
   input: { toHouseId: string; targetVillageId?: string },
 ): Promise<{ spare: MacroSpare } | { error: string }> {
   const result = await houseSpareOutlook(gameDeps(), { playerId, ...input });
+  return result.ok ? { spare: result.spare } : { error: result.reason };
+}
+
+/** Přebytek domény hráčova rodu (záložka Doména) – počítá se jen na vyžádání. */
+export async function domainSpareForPlayer(
+  playerId: string,
+): Promise<{ spare: MacroSpare } | { error: string }> {
+  const result = await domainSpareOutlook(gameDeps(), { playerId });
   return result.ok ? { spare: result.spare } : { error: result.reason };
 }
 

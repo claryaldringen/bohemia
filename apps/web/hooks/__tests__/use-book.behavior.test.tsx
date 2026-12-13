@@ -53,6 +53,7 @@ function Harness({
       world: panel('world'),
       house: panel('house'),
       vassals: panel('vassals'),
+      domain: panel('domain'),
       war: panel('war'),
     },
     tabs,

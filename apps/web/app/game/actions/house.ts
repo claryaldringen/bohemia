@@ -8,6 +8,7 @@ import {
   housePanelForPlayer,
   familyTreeForPlayer,
   houseSpareForPlayer,
+  domainSpareForPlayer,
   renounceVassalageForPlayer,
   dismissStewardForPlayer,
   issueInviteForPlayer,
@@ -211,6 +212,13 @@ export async function houseSpare(
   const parsed = parseSpareInput(input);
   if (parsed === null) return { error: INVALID_INPUT };
   return houseSpareForPlayer(id, parsed);
+}
+
+/** Přebytek domény rodu (záložka Doména): `{ spare }` – vlastní vsi bez dávek pánům. */
+export async function domainSpare(): Promise<{ spare: MacroSpare } | { error: string }> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  return domainSpareForPlayer(id);
 }
 
 /** Vypoví dohodu: `{ vassalageId, message? }`; platí hned, upozorní celý strom. */

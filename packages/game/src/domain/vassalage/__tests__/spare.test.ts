@@ -19,7 +19,7 @@ import { noMacroGoods } from '../macro';
 import { VASSALAGE } from '../rules-vassalage';
 import { found } from '../../village/core/__tests__/simulate-fixtures';
 import { peopleOffer, villageSpare } from '../spare';
-import { houseSpare, landTransportLimit, transportLimit } from '../transport';
+import { domainSpare, houseSpare, landTransportLimit, transportLimit } from '../transport';
 import { stagesOf } from './shipment-fixtures';
 
 // Výhled „kolik můžu postrádat“ (vassalage.md – Dávky, Výhled; Doprava a cílová ves). Ves ve tvaru
@@ -167,6 +167,27 @@ describe('doprava a výhled rodu (transportLimit, houseSpare)', () => {
       people: { families: 0, men: 0, women: 0 },
       laborDays: 0,
     });
+  });
+});
+
+describe('přebytek domény (domainSpare – záložka Doména)', () => {
+  it('je přebytek vsí bez dopravy a bez závazků ho zmenšují', () => {
+    const s = vlkov();
+    const spare = villageSpare(s, NOV_1);
+    const free = domainSpare([{ state: s }], noMacroGoods());
+    expect(free.logs).toBe(spare.logs);
+    expect(free.grainKg).toBe(spare.grainKg);
+    expect(free.logs).toBeGreaterThan(transportLimit(s, NOV_1, stagesOf(1)).logs);
+    const bound = domainSpare([{ state: s }], { ...noMacroGoods(), logs: 10, hayKg: 1e9 });
+    expect(bound.logs).toBe(spare.logs - 10);
+    expect(bound.hayKg).toBe(0);
+  });
+
+  it('vymřelá ves nic nedá a součet jde přes vsi', () => {
+    const s = vlkov();
+    const dead = { ...vlkov(), extinctDay: NOV_1 - 1 };
+    const two = domainSpare([{ state: s }, { state: s }, { state: dead }], noMacroGoods());
+    expect(two.logs).toBe(2 * villageSpare(s, NOV_1).logs);
   });
 });
 

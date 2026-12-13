@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { dayIndexOf } from '../../domain/calendar';
+import { villageSpare } from '../../domain/vassalage/spare';
+import { noMacroGoods } from '../../domain/vassalage/macro';
+import { foundVillage } from '../../domain/village/core/actions';
+import { withBuiltFirstDwelling } from '../../domain/village/__tests__/village-fixtures';
+import type { VillageState } from '../../domain/village/types';
+import { domainSpareOutlook, type HouseSpareDeps } from '../house-spare';
+
+// Přebytek domény (záložka Doména – Martin 13. 12. 2026): vlastní vsi rodu bez dopravy, bez dávek
+// pánům.
+
+const DAY = dayIndexOf({ year: 600, month: 11, day: 1 });
+
+function village(): VillageState {
+  const s = withBuiltFirstDwelling(
+    foundVillage({ seed: 11, day: DAY, dwellingPosition: { x: 0, z: 0, rotation: 0 } }),
+  );
+  s.lastDay = DAY;
+  s.storesKg = 4_345;
+  s.woodLogs = 3_655;
+  return s;
+}
+
+function deps(state: VillageState, lordLogs: number, house = true): HouseSpareDeps {
+  const tribute = {
+    ...noMacroGoods(),
+    logs: lordLogs,
+    people: { families: 0, men: 0, women: 0 },
+    laborDays: 0,
+  };
+  return {
+    houses: { activeOf: async () => (house ? { id: 'me' } : null) },
+    settlements: { listActive: async () => [{ id: 's1', worldCell: { x: 1, y: 1 } }] },
+    villages: { listBySettlement: async () => [{ id: 'v1', state }] },
+    vassalages: {
+      activeOf: async () => [
+        { vassalHouseId: 'me', lordHouseId: 'lord', terms: { tribute } },
+        { vassalHouseId: 'son', lordHouseId: 'me', terms: { tribute } },
+      ],
+    },
+  } as unknown as HouseSpareDeps;
+}
+
+describe('domainSpareOutlook', () => {
+  it('sečte přebytek vsí rodu a odečte dávky pánům, ne vazalů', async () => {
+    const s = village();
+    const out = await domainSpareOutlook(deps(s, 10), { playerId: 'p' });
+    expect(out.ok && out.spare.logs).toBe(villageSpare(s, DAY).logs - 10);
+  });
+
+  it('bez živého rodu vrátí důvod', async () => {
+    const out = await domainSpareOutlook(deps(village(), 0, false), { playerId: 'p' });
+    expect(out.ok).toBe(false);
+  });
+});

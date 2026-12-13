@@ -110,20 +110,6 @@ export interface StewardshipView {
   steward: HouseLinkView | null;
 }
 
-/** Jídlo domény v panelu (hillfort.md – Přehled jídla domény); čísla v kg obilí. */
-export interface DomainFoodView {
-  villages: {
-    villageId: string;
-    name: string;
-    growsKg: number;
-    needsKg: number;
-    balanceKg: number;
-  }[];
-  /** Vazal s domluvenou dávkou; rod nemusí být v seznamu vazalů (pak `house` chybí). */
-  vassals: { houseId: string; house: HouseLinkView | null; grainKg: number; cattle: number }[];
-  totalKg: number;
-}
-
 export interface HouseView {
   /** Hráč má živý rod. */
   hasHouse: boolean;
@@ -157,8 +143,6 @@ export interface HouseView {
   disputes: DisputeView[];
   /** Spoluvazalové – tlačítko žaloby. */
   fellows: FellowView[];
-  /** Jídlo domény; null – řada se neukáže. */
-  domainFood: DomainFoodView | null;
   /** Čekající věci (jednání a spory na tahu hráče, Odvody pánům) – pečeť u knihy v liště. */
   waiting: number;
   /** Rod je odříznutý nováček – ještě není na mapě světa (newcomers.md). */
@@ -328,19 +312,6 @@ export function houseView(data: HousePanelData, nowMs: number): HouseView {
       canAnswer: d.canAnswer,
     })),
     fellows: data.fellows.map((f) => ({ house: houseLinkOf(f.house), name: houseNameOf(f.house) })),
-    domainFood: data.domainFood
-      ? {
-          villages: data.domainFood.villages.map((v) => ({
-            ...v,
-            balanceKg: v.growsKg - v.needsKg,
-          })),
-          vassals: data.domainFood.vassals.map((v) => {
-            const house = data.vassals.find((h) => h.houseId === v.houseId);
-            return { ...v, house: house ? houseLinkOf(house) : null };
-          }),
-          totalKg: data.domainFood.totalKg,
-        }
-      : null,
     waiting:
       negotiations.filter((n) => n.myTurn).length +
       data.disputes.filter((d) => d.canJudge || d.canAnswer).length +

@@ -1,7 +1,8 @@
 import { addMacro, noMacroGoods, type MacroGoods } from '../domain/vassalage/macro';
 import type { MacroSpare } from '../domain/vassalage/macro';
 import type { HouseVillage } from '../domain/vassalage/transport';
-import { houseSpare } from '../domain/vassalage/transport';
+import { domainSpare, houseSpare } from '../domain/vassalage/transport';
+import type { VillageState } from '../domain/village/types';
 import type { HouseRepository } from './houses';
 import type { SettlementRepository } from './settlements';
 import type { VassalageRepository } from './vassalages';
@@ -72,12 +73,21 @@ export async function houseSpareOutlook(
     }
   }
 
-  // závazky k jiným pánům: jejich roční dávky
+  const commitments = await tributeOwed(deps, own.id, input.toHouseId);
+  return { ok: true, spare: houseSpare(villages, commitments) };
+}
+
+/** Roční dávky, které rod `houseId` odvádí jiným pánům než `exceptLord` (makrokomodity, lidé, robota). */
+async function tributeOwed(
+  deps: Pick<HouseSpareDeps, 'vassalages'>,
+  houseId: string,
+  exceptLord: string | null,
+): Promise<MacroGoods & Pick<MacroSpare, 'people' | 'laborDays'>> {
   let goods: MacroGoods = noMacroGoods();
   const people = { families: 0, men: 0, women: 0 };
   let laborDays = 0;
-  for (const v of await deps.vassalages.activeOf(own.id)) {
-    if (v.vassalHouseId !== own.id || v.lordHouseId === input.toHouseId) continue;
+  for (const v of await deps.vassalages.activeOf(houseId)) {
+    if (v.vassalHouseId !== houseId || v.lordHouseId === exceptLord) continue;
     const tribute = v.terms.tribute;
     if (!tribute) continue;
     goods = addMacro(goods, tribute);
@@ -86,5 +96,25 @@ export async function houseSpareOutlook(
     people.women += tribute.people.women;
     laborDays += tribute.laborDays;
   }
-  return { ok: true, spare: houseSpare(villages, { ...goods, people, laborDays }) };
+  return { ...goods, people, laborDays };
+}
+
+/**
+ * Přebytek domény hráčova rodu (záložka Doména – Martin 13. 12. 2026): součet přebytků vlastních
+ * vsí rodu bez dopravy, bez dávek, které rod odvádí pánům. Vazalové se nepřičítají. Počítá se jen
+ * na vyžádání.
+ */
+export async function domainSpareOutlook(
+  deps: Pick<HouseSpareDeps, 'houses' | 'settlements' | 'villages' | 'vassalages'>,
+  input: { playerId: string },
+): Promise<HouseSpareResult> {
+  const own = await deps.houses.activeOf(input.playerId);
+  if (!own) return { ok: false, reason: NO_HOUSE };
+  const villages: { state: VillageState }[] = [];
+  for (const settlement of await deps.settlements.listActive(input.playerId)) {
+    for (const village of await deps.villages.listBySettlement(settlement.id)) {
+      villages.push({ state: village.state });
+    }
+  }
+  return { ok: true, spare: domainSpare(villages, await tributeOwed(deps, own.id, null)) };
 }

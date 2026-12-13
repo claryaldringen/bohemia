@@ -241,6 +241,28 @@ export function houseSpare(
   villages: readonly HouseVillage[],
   commitments: MacroCommitments,
 ): MacroSpare {
+  return spareOf(villages, commitments, (v, day) =>
+    transportLimit(v.state, day, v.stages, v.river),
+  );
+}
+
+/**
+ * Přebytek domény (hráčovy vsi) bez dopravy – záložka Doména (Martin 13. 12. 2026): součet
+ * `villageSpare` živých vsí bez závazků `commitments`. Stejné počty jako `houseSpare` s neomezenou
+ * dopravou. Vstupní stavy nemění.
+ */
+export function domainSpare(
+  villages: readonly Pick<HouseVillage, 'state' | 'day'>[],
+  commitments: MacroCommitments,
+): MacroSpare {
+  return spareOf(villages, commitments, null);
+}
+
+function spareOf<V extends Pick<HouseVillage, 'state' | 'day'>>(
+  villages: readonly V[],
+  commitments: MacroCommitments,
+  carryOf: ((v: V, day: number) => MacroGoods) | null,
+): MacroSpare {
   let goods = noMacroGoods();
   const people: TradePeople = { families: 0, men: 0, women: 0 };
   let laborDays = 0;
@@ -248,8 +270,8 @@ export function houseSpare(
     if (v.state.extinctDay !== undefined || v.state.abandonedDay !== undefined) continue;
     const day = v.day ?? v.state.lastDay;
     const spare = villageSpare(v.state, day);
-    const carry = transportLimit(v.state, day, v.stages, v.river);
-    goods = addMacro(goods, minMacro(macroGoodsOf(spare), carry));
+    const own = macroGoodsOf(spare);
+    goods = addMacro(goods, carryOf ? minMacro(own, carryOf(v, day)) : own);
     people.families += spare.people.families;
     people.men += spare.people.men;
     people.women += spare.people.women;

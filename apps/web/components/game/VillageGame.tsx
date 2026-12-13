@@ -217,7 +217,8 @@ export function VillageGame({
   } = useHistoryPanels({
     view,
     noticeTick: playerNotices.tick,
-    othersOpen: panels.houseOpen || panels.vassalsOpen || panels.warOpen || menuShown,
+    othersOpen:
+      panels.houseOpen || panels.vassalsOpen || panels.domainOpen || panels.warOpen || menuShown,
     closeOthers: panels.closeAll,
     hotkeys: !menuShown && !gameOver,
     // záložka Rod – muži rodu, pečeť nástupnictví a Jídlo domény (otevření načte rod znovu)
@@ -231,6 +232,12 @@ export function VillageGame({
       open: panels.vassalsOpen,
       toggle: () => (panels.vassalsOpen ? panels.closeVassals() : panels.openVassals()),
       close: panels.closeVassals,
+    },
+    // záložka Doména – přebytek vlastních vsí rodu (panel si výhled načte sám)
+    domain: {
+      open: panels.domainOpen,
+      toggle: () => (panels.domainOpen ? panels.closeDomain() : panels.openDomain()),
+      close: panels.closeDomain,
     },
     // záložka Válka – panel války (otevření načte rod a ohlášené průchody znovu)
     war: {

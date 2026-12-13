@@ -981,8 +981,8 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
   nad Vazaly).
 - **Rod** (`FamilyPanel`, `data-testid="family-panel"`, dialog „Rod“): řada **Rod** (`house-own`,
   značka u horního okraje – `Row` s `align="start"`) – rodokmen a vpravo pečeť nástupnictví bez
-  losu s počtem `house-succession-credits`, jen když nějaké je –, a **Jídlo domény** (`house-food`,
-  viz Jídlo domény níž). Chyba načtení česky nahoře (`family-error`).
+  losu s počtem `house-succession-credits`, jen když nějaké je –. Jídlo domény odešlo do záložky
+  Doména (viz níž). Chyba načtení česky nahoře (`family-error`).
 - **Rodokmen** ([family-tree.md](../design/family-tree.md) – Rod – rodokmen, Rozhraní;
   `hud/house/FamilyTree.tsx`, `data-testid="family-tree"`): strom rodu po otcích, jehož osou je
   kmen, odsazený po patrech s čarami (`data-guide` – `pipe` svislice předka s mladším
@@ -1332,12 +1332,17 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   cookie vybrané vsi stejně jako u vlastních vsí na jiné mapě.
 - **Záložka Vazalové** (`hud/VassalsPanel.tsx`): řádek „Správci vsí“ (`house-stewards`) s tlačítkem Odvolat
   (`steward-dismiss-<villageId>`) pro držitele; `HouseView.stewardships`.
-- **Jídlo domény** (`hud/DomainFood.tsx`, `DomainFoodRows`; řada `house-food` v záložce Rod (`FamilyPanel`) za řadou mužů, jen s `HouseView.domainFood`
-  z `HousePanelData.domainFood`, viz [vassalage.md](vassalage.md) – Jídlo domény v panelu): řádek sídla
-  (`house-food-village`: `manor.png` s jménem, `harvest.png` vypěstuje, `food.png` potřebuje, `balance.png` ± rozdíl –
-  záporný červeně, `data-bad`), vazal (`house-food-vassal`: portrét rodu, obilí, dobytek, pečeť s popiskem
-  „Domluveno – nemusí přijít“, `house-food-agreed`) a součet (`house-food-total`, „Doména – zbývá“ / „Doména – chybí“).
-  Čísla kg zaokrouhlená na celé; slova jen v `Tooltip`.
+- **Záložka Doména** (`hud/DomainPanel.tsx`, `data-testid="domain-panel"`, dialog „Doména“, `book-tab-domain`,
+  ikona `manor.png`, jazýček `#5a6b2e`; Martin 13. 12. 2026: „A takovou tu hospodářskou statistiku vyhoď z vazalů
+  a udělej na ni samostatnou stránku doména. Zobrazuj tam pouze přebytek, ale za to u všech komodit.“): jen
+  **přebytek** vlastních vsí rodu po odečtení dávek pánům, jedna ikona s číslem na každé políčko svazku
+  (`BUNDLE_SLOTS` z `lib/terms-view.ts` – obilí, seno, krávy, mladí a vycvičení voli, koně, klády, kámen, víno, mince,
+  zlato, hřivny, muži, ženy, rodiny, robota; `domain-spare-item`, `data-slot`), i s nulou (ztlumená), nikdy záporné;
+  slova jen v `Tooltip` („<komodita> – přebytek domény“). Výhled si panel načte sám při otevření záložky přes
+  `load` (server action `domainSpare` → `domainSpareForPlayer` → `domainSpareOutlook`, viz
+  [vassalage.md](vassalage.md) – Výhled); chyba `domain-error`. Panel z `usePanels` (`domainOpen`, `openDomain`,
+  `closeDomain`) se střídá s ostatními záložkami; e2e `openDomainPanel` (`e2e/helpers.ts`).
+  Jídlo domény (řádky vsí, vazalů a součet) z panelu rodu zmizelo – `HousePanelData.domainFood` už není.
 - **Nabídka** (`hud/TermsForm.tsx`): u nabídky vazalství přidá pán tlačítkem klíče (`terms-add-stewardship`)
   řádek „Svěřit správu vsi“ s výběrem své vsi (`term-stewardship-select`); `lib/house-input.ts` ho parsuje.
 - Server: akce správce jdou stejnými server actions jako vlastní (`actOn` → `guardedAction`); právo i zámek
