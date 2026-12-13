@@ -98,6 +98,7 @@ describe('vylepšení vsi ve dvorci', () => {
       <ManorUpgrades
         manor={{
           dwellingId: 1,
+          look: { name: 'Dvorec vojvody', icon: 'dvorec' },
           market: {
             stock: {},
             homeCarts: [],
@@ -122,8 +123,9 @@ describe('vylepšení vsi ve dvorci', () => {
   });
 
   it('tlačítko Obchod otevře panel Trh; bez obsluhy je zašedlé', () => {
-    const manor = {
+    const manor: VillageManor = {
       dwellingId: 1,
+      look: { name: 'Dvorec vojvody', icon: 'dvorec' },
       market: {
         stock: {},
         homeCarts: [],
@@ -153,6 +155,7 @@ describe('vylepšení vsi ve dvorci', () => {
 describe('plot dvora během stavby (trade.md – Dvůr od prvního dne)', () => {
   const manor: VillageManor = {
     dwellingId: 1,
+    look: { name: 'Dvorec vojvody', icon: 'dvorec' },
     market: {
       stock: {},
       homeCarts: [],
@@ -189,6 +192,7 @@ describe('cizí kupci ve dvorci (markets.md – Rozhodnutí plánu 4, bod 12)', 
       <ManorUpgrades
         manor={{
           dwellingId: 1,
+          look: { name: 'Dvorec vojvody', icon: 'dvorec' },
           huntDenied: null,
           market: {
             stock: {},
@@ -245,6 +249,7 @@ describe('tlačítko lovu ve dvorci', () => {
       <ManorUpgrades
         manor={{
           dwellingId: 1,
+          look: { name: 'Dvorec vojvody', icon: 'dvorec' },
           huntDenied,
           market: {
             stock: {},
@@ -325,6 +330,7 @@ describe('otroci ve dvorci (markets.md – Pravidla 7)', () => {
       <ManorUpgrades
         manor={{
           dwellingId: 1,
+          look: { name: 'Dvorec vojvody', icon: 'dvorec' },
           huntDenied: null,
           ...(slaves ? { slaves } : {}),
           market: {

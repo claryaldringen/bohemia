@@ -2,7 +2,7 @@ import { cloneState } from '../core/clone';
 import { isDisused } from '../buildings/disused';
 import { isLogHouse } from './log-house-settle';
 import { familiesOf } from './families';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import { occupants } from './people';
 import { DWELLINGS } from '../rules';
 import type { Dwelling, Person, VillageState } from '../types';
@@ -35,7 +35,7 @@ export function housingPlaces(state: Pick<VillageState, 'dwellings'>): number {
 }
 
 function hosts(state: VillageState, exceptId: number): Dwelling[] {
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   return state.dwellings.filter(
     (d) =>
       d.id !== exceptId &&

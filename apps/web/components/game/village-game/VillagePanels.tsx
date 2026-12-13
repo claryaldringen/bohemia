@@ -20,6 +20,7 @@ import {
   fileComplaintAction,
   houseActions,
   houseSpare,
+  domainSpare,
   judgeDisputeAction,
   openNegotiation,
   proposeEscheat,
@@ -47,6 +48,7 @@ import { EscheatDialog } from '../hud/EscheatDialog';
 import { GameMenu } from '../hud/GameMenu';
 import { FamilyPanel } from '../hud/FamilyPanel';
 import { VassalsPanel } from '../hud/VassalsPanel';
+import { DomainPanel } from '../hud/DomainPanel';
 import { LevyDialog } from '../hud/LevyDialog';
 import { MarketPanel } from '../hud/MarketPanel';
 import { NoticesPanel } from '../hud/NoticesPanel';
@@ -225,6 +227,18 @@ export function VillagePanels({
               onHouseActions={async (target) => {
                 const result = await houseActions({ target });
                 return 'actions' in result ? result.actions : null;
+              }}
+            />
+          )}
+          {book.tab === 'domain' && (
+            <DomainPanel
+              load={async (mode) => {
+                try {
+                  const result = await domainSpare({ mode });
+                  return 'villages' in result ? result : null;
+                } catch {
+                  return null;
+                }
               }}
             />
           )}

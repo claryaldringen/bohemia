@@ -435,7 +435,8 @@ describe('mohyly v simulaci', () => {
   /** Stará ves se hřbitovem a starými hroby – lidé umírají. */
   function aging(): VillageState {
     const s = village(DAY);
-    s.manorId = 1;
+    // dvorec drží obydlí 4 – role nepřeskakuje, prázdný dvorec by mohyly dvorce nedostal (manor.md)
+    s.manorId = 4;
     // po hájení (prvních 30 let) – staří lidé umírají
     s.foundedDay = DAY - Math.ceil(60 * YEAR);
     for (const p of s.people) p.bornDay -= Math.ceil(35 * YEAR);

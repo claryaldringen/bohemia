@@ -1,7 +1,9 @@
 import { addMacro, noMacroGoods, type MacroGoods } from '../domain/vassalage/macro';
 import type { MacroSpare } from '../domain/vassalage/macro';
 import type { HouseVillage } from '../domain/vassalage/transport';
-import { houseSpare } from '../domain/vassalage/transport';
+import { domainBalance, houseSpare } from '../domain/vassalage/transport';
+import { villageBalance } from '../domain/vassalage/spare';
+import type { VillageState } from '../domain/village/types';
 import type { HouseRepository } from './houses';
 import type { SettlementRepository } from './settlements';
 import type { VassalageRepository } from './vassalages';
@@ -72,12 +74,21 @@ export async function houseSpareOutlook(
     }
   }
 
-  // závazky k jiným pánům: jejich roční dávky
+  const commitments = await tributeOwed(deps, own.id, input.toHouseId);
+  return { ok: true, spare: houseSpare(villages, commitments) };
+}
+
+/** Roční dávky, které rod `houseId` odvádí jiným pánům než `exceptLord` (makrokomodity, lidé, robota). */
+async function tributeOwed(
+  deps: Pick<HouseSpareDeps, 'vassalages'>,
+  houseId: string,
+  exceptLord: string | null,
+): Promise<MacroGoods & Pick<MacroSpare, 'people' | 'laborDays'>> {
   let goods: MacroGoods = noMacroGoods();
   const people = { families: 0, men: 0, women: 0 };
   let laborDays = 0;
-  for (const v of await deps.vassalages.activeOf(own.id)) {
-    if (v.vassalHouseId !== own.id || v.lordHouseId === input.toHouseId) continue;
+  for (const v of await deps.vassalages.activeOf(houseId)) {
+    if (v.vassalHouseId !== houseId || v.lordHouseId === exceptLord) continue;
     const tribute = v.terms.tribute;
     if (!tribute) continue;
     goods = addMacro(goods, tribute);
@@ -86,5 +97,71 @@ export async function houseSpareOutlook(
     people.women += tribute.people.women;
     laborDays += tribute.laborDays;
   }
-  return { ok: true, spare: houseSpare(villages, { ...goods, people, laborDays }) };
+  return { ...goods, people, laborDays };
+}
+
+/**
+ * Režim záložky Doména: `stock` – zásoba nad pojistku (dnes, i se schodkem), `yearly` – roční
+ * přebytek (zatím se nepočítá, hodnoty jsou `null`; výpočet se doplní v `domainSpareOutlook`).
+ */
+export type DomainSpareMode = 'stock' | 'yearly';
+
+/** Bilance jedné vsi domény (řádek záložky Doména); `null` = režim se zatím nepočítá. */
+export interface DomainVillageSpare {
+  villageId: string;
+  name: string;
+  spare: MacroSpare | null;
+}
+
+export type DomainSpareResult =
+  | { ok: true; mode: DomainSpareMode; spare: MacroSpare | null; villages: DomainVillageSpare[] }
+  | { ok: false; reason: string };
+
+/**
+ * Bilance domény hráčova rodu (záložka Doména – Martin 13. 12. 2026): řádek každé živé vsi rodu
+ * (`villageBalance` – jako `villageSpare`, ale se schodkem místo nuly; seřazené podle jména a id,
+ * vymřelé a opuštěné vsi chybí) a součet bilancí po odečtení dávek, které rod odvádí pánům (dávky
+ * se odečítají jen ze součtu, řádky vsí jsou hrubé). Vazalové se nepřičítají. Režim `yearly` (roční
+ * přebytek) zatím vrací vsi bez hodnot – místo pro jeho výpočet je větev `mode === 'yearly'`.
+ * Počítá se jen na vyžádání.
+ */
+export async function domainSpareOutlook(
+  deps: Pick<HouseSpareDeps, 'houses' | 'settlements' | 'villages' | 'vassalages'>,
+  input: { playerId: string; mode?: DomainSpareMode },
+): Promise<DomainSpareResult> {
+  const mode = input.mode ?? 'stock';
+  const own = await deps.houses.activeOf(input.playerId);
+  if (!own) return { ok: false, reason: NO_HOUSE };
+  const all: { id: string; name: string; state: VillageState }[] = [];
+  for (const settlement of await deps.settlements.listActive(input.playerId)) {
+    for (const village of await deps.villages.listBySettlement(settlement.id)) {
+      all.push({ id: village.id, name: village.name, state: village.state });
+    }
+  }
+  const live = all
+    .filter((v) => v.state.extinctDay === undefined && v.state.abandonedDay === undefined)
+    .sort((a, b) => a.name.localeCompare(b.name, 'cs') || a.id.localeCompare(b.id));
+  if (mode === 'yearly') {
+    // roční přebytek se zatím nepočítá – žádná vymyšlená čísla
+    return {
+      ok: true,
+      mode,
+      spare: null,
+      villages: live.map((v) => ({ villageId: v.id, name: v.name, spare: null })),
+    };
+  }
+  const total = domainBalance(
+    all.map((v) => ({ state: v.state })),
+    await tributeOwed(deps, own.id, null),
+  );
+  return {
+    ok: true,
+    mode,
+    spare: total,
+    villages: live.map((v) => ({
+      villageId: v.id,
+      name: v.name,
+      spare: villageBalance(v.state, v.state.lastDay),
+    })),
+  };
 }

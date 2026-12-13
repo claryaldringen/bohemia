@@ -302,3 +302,33 @@ export function villageSpare(state: VillageState, day: number): MacroSpare {
     laborDays: laborDaysSpare(state),
   };
 }
+
+/**
+ * Bilance vsi pro záložku Doména (Martin 13. 12. 2026: „některé vsi měly záporný přebytek“): stejné
+ * vzorce jako `villageSpare`, jen bez ořezu na nulu tam, kde záporná hodnota dává smysl – obilí
+ * (zásoby a zrno snopů bez pojistky, i ve vsi v hladu), seno (zásoba bez zimní potřeby), víno nad
+ * roční potřebu, hřivny nad zásobu kováře a robota po odečtení rozestavěných staveb. Kusy
+ * k prodeji, klády, kámen, mince, zlato a lidé zůstávají na nule a víc. Pro nabídky dávek se
+ * nepoužívá (ty berou `villageSpare`). Vstupní stav nemění.
+ */
+export function villageBalance(state: VillageState, day: number): MacroSpare {
+  const coverage = craftCoverage(state, day);
+  const outlook = stewardOutlook(state, day, coverage);
+  const spare = villageSpare(state, day);
+  const keep = winterHayAvailable(1);
+  const hayNeed = keep > 0 ? winterHayNeedKg(state, day, coverage.tools) / keep : Infinity;
+  const building = state.constructions.reduce((sum, c) => sum + Math.max(0, c.cost - c.done), 0);
+  const wineStock = state.wineL ?? 0;
+  return {
+    ...spare,
+    grainKg: Math.floor(
+      grainOnHandKg(state) -
+        (grainReserveKg(state, day, outlook) + tripFoodOwedKg(state, day)) +
+        EPSILON,
+    ),
+    hayKg: Number.isFinite(hayNeed) ? Math.floor(villageHayKg(state) - hayNeed + EPSILON) : 0,
+    wineL: wineStock > 0 ? Math.floor(wineStock - wineYearNeedL(state, day) + EPSILON) : 0,
+    ironBarsKg: Math.floor(ironBarsKg(state) - smithBarsTargetKg(state, day) + EPSILON),
+    laborDays: Math.floor(yearlyCommonLabor(state) * DAYS_PER_YEAR - building + EPSILON),
+  };
+}

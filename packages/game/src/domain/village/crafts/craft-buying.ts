@@ -18,7 +18,7 @@ import { seasonHayYieldKg } from '../livestock/hay';
 import { villageFoodCosts } from '../livestock/husbandry';
 import { villageLaborFactor } from '../people/happiness';
 import { lordApartIds } from '../people/lord';
-import { villageManor } from '../people/manor';
+import { villageSeat } from '../people/seat';
 import { laborPerDay } from '../people/people';
 import { CRAFT_BUYING, CRAFT_NEEDS, LEGUMES, TRADE, WOOD_TOOLS } from '../rules';
 import { sellPrice } from '../trade/trade';
@@ -79,7 +79,7 @@ export interface PurchaseRoute {
 
 /** Odkud se jde: dvorec vojvody, jinak první obydlí nebo staveniště; jinak střed mapy. */
 function villageCenter(state: VillageState): { x: number; z: number } {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (manor) return manor.position;
   const first =
     state.dwellings[0]?.position ?? state.constructions.find((c) => c.position)?.position;

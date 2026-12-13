@@ -41,6 +41,8 @@ později. Dřív to byl pevný rok, od kterého věc šla všude.
 | trojpolí (jen pokřtěný rod)        | 1150           | [pole](fields.md) – Trojpolní soustava (navržena), [křesťanství](christianity.md)  |
 | hlubinné zlato                     | 1100           | [prémiové krajiny](premium-landscapes.md) – těžba zatím není, rok jen do kalibrace |
 | kamenný most                       | 1130           | [mosty](bridges.md) – mechanika mostu zatím není                                   |
+| kamenný dvorec                     | 950            | [dvorec](manor.md) – Druhy dvorce                                                  |
+| rychta (jméno a vzhled dvorce)     | 1200           | [dvorec](manor.md) – Druhy dvorce                                                  |
 | chomout (koně do těžkého pluhu)    | 1250           | [pole](fields.md) – Trojpolní soustava, Koně v pluhu (navrženo)                    |
 
 ## Pravidla
@@ -113,20 +115,21 @@ prostředního roku – zlaté otisky vsí se nemění. Dřívější text v [hi
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                               | Kdo                 |
-| ---------------------------------------------------------------------------------------- | ------------------- |
-| Novinky jako objev křesťanství (roční los, exponenciální šance)                          | Martin, 4. 12. 2026 |
-| ~~Šíření po mapách: rok na každý prstenec okolních map~~ (od 8. 12. 2026 news.md)        | Martin, 4. 12. 2026 |
-| Nováček bez výrazného zpoždění – odříznutý zná novinku od vzniku                         | Martin, 4. 12. 2026 |
-| Trojpolí od roku 1150 (dřív 1100)                                                        | Martin, 4. 12. 2026 |
-| Hlubinné zlato od roku 1100                                                              | Martin, 4. 12. 2026 |
-| Chomout ≈ 1250 – koně do těžkého pluhu                                                   | Martin, 4. 12. 2026 |
-| Dřevěný most 800, kamenný 1130                                                           | Martin, 4. 12. 2026 |
-| ~~Políčko vzniku do 6 políček od středu světa~~, rok z tabulky − 299 + t                 | návrh Clauda        |
-| Důvod „Zatím neznámé“, zápis do kroniky                                                  | návrh Clauda        |
-| Návaznost: srub po vypleteném domě, komorová hradba po roštové, kamenný most po dřevěném | Martin, 4. 12. 2026 |
-| Nová ves zná, co stará ves (~~dřívější z obou roků – nová mapa~~ od 8. 12. 2026)         | Martin, 4. 12. 2026 |
-| Další novinky nepřidávat (kostel, zdivo, vozy, kování, monoxyly)                         | Martin, 4. 12. 2026 |
-| Rok mapy = max(vlastní, rok mapy předchozí novinky)                                      | návrh Clauda        |
-| ~~Stará ves si ponechá novinky, jejichž pevný rok prožila~~ (od 8. 12. 2026 news.md)     | návrh Clauda        |
-| Novinky přinášejí lidé a karavany z ciziny ([news.md](news.md))                          | Martin, 8. 12. 2026 |
+| Rozhodnutí                                                                               | Kdo                  |
+| ---------------------------------------------------------------------------------------- | -------------------- |
+| Novinky jako objev křesťanství (roční los, exponenciální šance)                          | Martin, 4. 12. 2026  |
+| ~~Šíření po mapách: rok na každý prstenec okolních map~~ (od 8. 12. 2026 news.md)        | Martin, 4. 12. 2026  |
+| Nováček bez výrazného zpoždění – odříznutý zná novinku od vzniku                         | Martin, 4. 12. 2026  |
+| Trojpolí od roku 1150 (dřív 1100)                                                        | Martin, 4. 12. 2026  |
+| Hlubinné zlato od roku 1100                                                              | Martin, 4. 12. 2026  |
+| Chomout ≈ 1250 – koně do těžkého pluhu                                                   | Martin, 4. 12. 2026  |
+| Dřevěný most 800, kamenný 1130                                                           | Martin, 4. 12. 2026  |
+| ~~Políčko vzniku do 6 políček od středu světa~~, rok z tabulky − 299 + t                 | návrh Clauda         |
+| Důvod „Zatím neznámé“, zápis do kroniky                                                  | návrh Clauda         |
+| Návaznost: srub po vypleteném domě, komorová hradba po roštové, kamenný most po dřevěném | Martin, 4. 12. 2026  |
+| Nová ves zná, co stará ves (~~dřívější z obou roků – nová mapa~~ od 8. 12. 2026)         | Martin, 4. 12. 2026  |
+| Další novinky nepřidávat (kostel, zdivo, vozy, kování, monoxyly)                         | Martin, 4. 12. 2026  |
+| Rok mapy = max(vlastní, rok mapy předchozí novinky)                                      | návrh Clauda         |
+| ~~Stará ves si ponechá novinky, jejichž pevný rok prožila~~ (od 8. 12. 2026 news.md)     | návrh Clauda         |
+| Novinky přinášejí lidé a karavany z ciziny ([news.md](news.md))                          | Martin, 8. 12. 2026  |
+| Kamenný dvorec 950, rychta 1200 ([manor.md](manor.md))                                   | Martin, 12. 12. 2026 |

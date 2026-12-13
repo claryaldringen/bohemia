@@ -865,6 +865,7 @@ describe('advanceVillage – obydlí', () => {
     const day = at(600, 10, 1);
     const s0 = withoutFields(day);
     s0.dwellings.push({ id: 50, type: 'zemnice', builtDay: day, condition: 1, position: POSITION });
+    s0.manorId = 50; // dvorec je obydlí 50 – prázdný dvorec se nerozpadá a přestaví (manor.md)
     for (const p of s0.people) p.dwellingId = 50; // obydlí 1 zůstalo prázdné
     s0.constructions.push({
       id: 90,

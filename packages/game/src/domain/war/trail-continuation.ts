@@ -1,6 +1,6 @@
 import type { Landscape, ObstacleLayer } from '../landscape';
 import { trailTerrain, type PathTerrain } from '../village/paths/terrain';
-import { villageManor } from '../village/people/manor';
+import { villageSeat } from '../village/people/seat';
 import { GRID_STEPS, type GridCell } from '../village/people/world-grid';
 import { landscapeTrailLines } from '../village/trade/premium-route';
 import { nearestTrailCell, sacredMask, traceRoute, walkAll } from '../village/trade/trail';
@@ -200,7 +200,7 @@ export function continuationsOf(
 ): readonly (readonly RoadPoint[])[] {
   const entries = (map.trailEntries ?? []).filter((e) => e.builtDay < day).map((e) => e.point);
   if (entries.length === 0) return NO_CONTINUATIONS;
-  const manor = village ? villageManor(village) : null;
+  const manor = village ? villageSeat(village) : null;
   const gate = manor ? trailStart(map.landscape, manor) : null;
   return trailContinuations(map.landscape, map.obstacles, entries, gate);
 }

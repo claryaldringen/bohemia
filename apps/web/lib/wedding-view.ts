@@ -9,7 +9,7 @@ import {
   DIRECTION_VECTORS,
   NEIGHBOR_DIRECTIONS,
   ageYears,
-  villageManorId,
+  villageSeatId,
   type ChronicleEvent,
   type Landscape,
   type NeighborDirection,
@@ -132,12 +132,12 @@ export function weddingCompanions(seed: number): { sex: Sex; age: number }[] {
 
 /** Kde je obydlí (bez obydlí střed vsi – dvorec, první obydlí). */
 function dwellingPoint(
-  state: Pick<VillageState, 'dwellings' | 'manorId' | 'constructions'>,
+  state: Pick<VillageState, 'dwellings' | 'manorId' | 'constructions' | 'people' | 'dynasty'>,
   id: number,
 ): { x: number; z: number } {
   const own = state.dwellings.find((d) => d.id === id);
   if (own) return own.position;
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   const fallback = state.dwellings.find((d) => d.id === manor) ?? state.dwellings[0];
   return fallback?.position ?? { x: 0, z: 0 };
 }
@@ -196,7 +196,7 @@ function housesOf(e: WeddingEvent): {
 export function sceneWeddings(
   state: Pick<
     VillageState,
-    'chronicle' | 'people' | 'seed' | 'dwellings' | 'manorId' | 'constructions'
+    'chronicle' | 'people' | 'seed' | 'dwellings' | 'manorId' | 'constructions' | 'dynasty'
   >,
   day: number,
   landscape: Pick<Landscape, 'size' | 'cellSizeM'>,
@@ -207,7 +207,7 @@ export function sceneWeddings(
   );
   if (recent.length === 0) return [];
   const people = new Map(state.people.map((p) => [p.id, p]));
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   const perDay = new Map<number, number>();
   return recent.map((e) => {
     const n = perDay.get(e.day) ?? 0;

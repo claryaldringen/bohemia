@@ -10,6 +10,7 @@ import {
   parseCells,
   parsePlaceDwellingInput,
   parsePlaceFieldInput,
+  parsePlaceManorInput,
   parsePlaceSacredInput,
   parsePlaceThreshingFloorInput,
   parsePlaceWorkshopInput,
@@ -626,5 +627,25 @@ describe('parseFetchPartyInput (plán Dobývání budov – Úloha 11)', () => {
     ]) {
       expect(parseFetchPartyInput(bad)).toBeNull();
     }
+  });
+});
+
+describe('parsePlaceManorInput (manor.md – Ves bez dvorce)', () => {
+  const position = { x: 1, z: 2, rotation: 0 };
+  const plot = { cell: { x: 4, y: 5 }, variant: 'center', yard: { x: 5, y: 5 } };
+  it('přijme polohu a pozemek se dvorem', () => {
+    expect(parsePlaceManorInput({ position, plot })).toEqual({ position, plot });
+  });
+  it('odmítne pozemek bez dvora, natočený pozemek a neplatný dvůr', () => {
+    expect(
+      parsePlaceManorInput({ position, plot: { cell: plot.cell, variant: 'center' } }),
+    ).toBeNull();
+    expect(
+      parsePlaceManorInput({ position, plot: { ...plot, square: { x: 1, z: 2, rotation: 0 } } }),
+    ).toBeNull();
+    expect(
+      parsePlaceManorInput({ position, plot: { ...plot, yard: { x: 5.5, y: 5 } } }),
+    ).toBeNull();
+    expect(parsePlaceManorInput({ plot })).toBeNull();
   });
 });

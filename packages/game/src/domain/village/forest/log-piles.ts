@@ -4,7 +4,7 @@
 // (`LogStack`) – cesty se mění, hromada se nestěhuje. Jen přesné operace (deterministická vrstva –
 // dopočet po kouscích musí dát totéž místo).
 
-import { villageManor } from '../people/manor';
+import { villageSeat } from '../people/seat';
 import { LOG_PILES } from '../rules';
 import type { RoadPoint, VillageState } from '../types';
 
@@ -97,7 +97,7 @@ function roundCm(v: number): number {
  * dvorci, bez něj prvnímu obydlí nebo staveništi obydlí; bez nich střed mapy (návrh Clauda).
  */
 export function logArrivalPoint(state: VillageState): { x: number; z: number } {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   const position =
     manor?.position ??
     state.dwellings[0]?.position ??

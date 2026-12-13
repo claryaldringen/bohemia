@@ -90,6 +90,8 @@ export interface DayCartPlan {
 /** Kdo dnes pracuje se vsí, řemeslníci, rodina vojvody a voda domácností. */
 export interface DayPeople {
   readonly households: ReturnType<typeof occupiedDwellings>;
+  /** Obydlí, která opravují muži vsi – obydlená a dvorec i prázdný (manor.md – Jeden dvorec). */
+  readonly repaired: ReturnType<typeof occupiedDwellings>;
   readonly repairNeeds: number[];
   readonly repairNeed: number;
   readonly productivity: number;

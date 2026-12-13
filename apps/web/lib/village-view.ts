@@ -38,6 +38,10 @@ import {
   HAY_WINTER_MONTHS,
   foundingCostPerHa,
   manorArea,
+  manorBuildCost,
+  manorBuildProblem,
+  manorTypeOn,
+  villageManorId,
   type BuildKind,
   type CraftCoverage,
   type Direction8,
@@ -113,7 +117,7 @@ import {
   sowingSeedView,
   vineyardSquareView,
 } from './village-view-fields';
-import { manorView } from './manor-view';
+import { burntManorView, manorView } from './manor-view';
 import { wildlifeView, type VillageWildlife } from './wildlife-view';
 import { disasterChronicleFields, weatherView, type WeatherView } from './disasters-view';
 import { personPortrait, scenePersons, type DwellingResident } from './person-view';
@@ -542,7 +546,7 @@ function buildOptions(
   landscape: Landscape,
   coverage: CraftCoverage,
   day: number,
-): Record<BuildKind, BuildOption> {
+): Record<BuildKind, BuildOption> & { manor?: BuildOption } {
   const obstacles = obstaclesOf(landscape);
   const stock = villageStock(state, obstacles);
   // lom jen u skal – mapa bez skalního výchozu ho nemá (fortifications.md – Lom jako plocha u skal)
@@ -606,7 +610,40 @@ function buildOptions(
       );
     return [kind, option];
   });
-  return Object.fromEntries(entries) as Record<BuildKind, BuildOption>;
+  return {
+    ...(Object.fromEntries(entries) as Record<BuildKind, BuildOption>),
+    ...manorOption(state, day, stock),
+  };
+}
+
+/**
+ * Dvorec z nabídky staveb (manor.md – Ves bez dvorce): jen ve vsi bez dvorce a bez jeho
+ * staveniště; druh a cenu dává doba (`manorTypeOn`, `manorBuildCost`).
+ */
+function manorOption(
+  state: VillageState,
+  day: number,
+  stock: Record<StockResource, number>,
+): { manor?: BuildOption } {
+  if (villageManorId(state) !== null || manorBuildProblem(state) !== null) return {};
+  const type = manorTypeOn(day, state);
+  const cost = manorBuildCost(type);
+  const { affordable, missing } = affordability(stock, cost.upfront);
+  return {
+    manor: {
+      laborManDays: cost.laborManDays,
+      perHa: false,
+      perSquare: false,
+      upfront: STOCK_RESOURCES.flatMap((resource) => {
+        const amount = cost.upfront[resource] ?? 0;
+        return amount > 0 ? [{ resource, amount, missing: missing[resource] ?? 0 }] : [];
+      }),
+      blocked: null,
+      affordable,
+      look: { icon: 'dvorec', name: 'Dvorec vojvody' },
+      dwellingType: type,
+    },
+  };
 }
 
 /** Co pohled na jednu ves sám neví – zjistí ho vstupní bod přes `dynastyStatus`. */
@@ -803,7 +840,7 @@ export function buildVillageView(
         (c.kind === 'rebuild'
           ? (state.dwellings.find((d) => d.id === c.dwellingId)?.workshop?.craft ?? null)
           : null),
-      dwellingId: c.kind === 'rebuild' ? c.dwellingId : null,
+      dwellingId: c.kind === 'rebuild' || c.kind === 'stone-manor' ? c.dwellingId : null,
       relocates: state.constructions.find((x) => x.id === c.id)?.relocates ?? null,
       penId: state.constructions.find((x) => x.id === c.id)?.penId ?? null,
       cancellable: state.constructions.some((x) => x.id === c.id && isCancellable(x)),
@@ -933,6 +970,7 @@ export function buildVillageView(
     purchases: purchaseViews(state),
     lastMarriageDay: lastMarriageDay(state),
     manor: manorView(state, day, context.huntRunning ?? false),
+    ...burntManorField(state),
     ...wildlifeField(state, day),
     ...weatherField(state, day),
     ...contagionField(state),
@@ -944,6 +982,12 @@ export function buildVillageView(
 }
 
 /** Dvorec pro kurzor „Domů“ (`manorArea`); ves bez hotového dvorce – bez pole. */
+/** Vyhořelý kamenný dvorec pro jeho panel (`VillageView.burntManor`). */
+function burntManorField(state: VillageState): Pick<VillageView, 'burntManor'> {
+  const burnt = burntManorView(state);
+  return burnt ? { burntManor: burnt } : {};
+}
+
 function manorAreaField(
   state: VillageState,
   landscape: Landscape,

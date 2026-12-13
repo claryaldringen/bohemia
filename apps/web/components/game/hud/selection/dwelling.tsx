@@ -6,7 +6,7 @@ import { type SelectionDetails } from '@/lib/selection-details';
 import type { DwellingResident } from '@/lib/person-view';
 import { Tooltip } from '../Tooltip';
 import { StewardToggle } from '../StewardToggle';
-import { ManorUpgrades } from '../ManorPanel';
+import { ManorUpgrades, StoneManorButton } from '../ManorPanel';
 import { AlarmButtons, type AlarmActions } from '../AlarmButtons';
 import type { PrisonerAction } from '../PrisonersPanel';
 import { LeaveControls } from '../RelocationControls';
@@ -38,6 +38,8 @@ export interface ManorActions {
   onBuildTrail?: (direction: Direction8) => Promise<void>;
   /** Vyhlásí lov s honci na zítřek (server action) – vrátí důvod odepření, nebo null. */
   onDeclareHunt?: () => Promise<string | null | void>;
+  onRebuildInStone?: (() => Promise<void>) | undefined;
+  onRoofManor?: (() => Promise<void>) | undefined;
   onDecidePrisoner?: (id: string, action: PrisonerAction) => Promise<string | null | void>;
   /** Otevře panel Trh (markets.md – Pravidla 9) – otevření a data panelu řeší `usePanels`. */
   onOpenMarket?: () => void;
@@ -61,6 +63,8 @@ export function DwellingBody({
   onPreviewSon,
   onBuildTrail,
   onDeclareHunt,
+  onRebuildInStone,
+  onRoofManor,
   onDecidePrisoner,
   onOpenMarket,
   alarm,
@@ -86,7 +90,11 @@ export function DwellingBody({
   const exit =
     (details.captives !== undefined || details.inside !== undefined) && onExitHouse !== undefined;
   const commands =
-    details.manor !== null || details.leave !== null || steward !== undefined || exit;
+    details.manor !== null ||
+    details.roofManor !== undefined ||
+    details.leave !== null ||
+    steward !== undefined ||
+    exit;
   return (
     <div className="hud-split">
       <div className="flex min-w-0 flex-col justify-center gap-1.5">
@@ -155,9 +163,14 @@ export function DwellingBody({
               manor={details.manor}
               onBuildTrail={onBuildTrail}
               onDeclareHunt={onDeclareHunt}
+              {...(onRebuildInStone ? { onRebuildInStone } : {})}
+              {...(onRoofManor ? { onRoofManor } : {})}
               onDecidePrisoner={onDecidePrisoner}
               {...(onOpenMarket ? { onOpenMarket } : {})}
             />
+          )}
+          {details.roofManor && (
+            <StoneManorButton stone={details.roofManor} {...(onRoofManor ? { onRoofManor } : {})} />
           )}
           {details.manor && alarm && <AlarmButtons {...alarm} />}
           {details.leave && <LeaveControls leave={details.leave} onLeave={onLeave} />}

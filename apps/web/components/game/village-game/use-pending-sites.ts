@@ -22,6 +22,7 @@ import {
   placeThreshingFloor,
   placeWorkshop,
   settleJourney,
+  placeManor,
 } from '@/app/game/actions';
 import {
   placementVillageFromScene,
@@ -126,27 +127,33 @@ export function usePendingSites({
   };
 
   const buildManor = (position: Position, plot: DwellingPlot): void => {
-    // staveniště zemnice na pozemku dvorce hned zabírá obě políčka v kontrole umístění
+    const view = viewRef.current;
+    // ve vsi bez dvorce (manor.md – Ves bez dvorce) je staveniště dvorec podle doby, při zakládání
+    // vsi zemnice; v obou případech hned zabírá obě políčka pozemku v kontrole umístění
     const entry: PendingSite = {
       kind: 'dwelling',
       id: -1 - pendingId.current++,
-      type: 'zemnice',
+      type: view && !view.journey ? (view.build.manor?.dwellingType ?? 'zemnice') : 'zemnice',
       position,
       plot: scenePlot(decoded, plot),
     };
     setPendingList([...pendingRef.current, entry]);
-    const villageId = viewRef.current?.id ?? null;
+    const villageId = view?.id ?? null;
     const yard = plot.yard;
-    void runBuildAction(() =>
-      villageId === null
-        ? foundVillage({
-            name: suggestVillageName(seed),
-            dwelling: position,
-            ...(yard ? { yard } : {}),
-            ...(founderNameRef.current !== null ? { lordName: founderNameRef.current } : {}),
-          })
-        : settleJourney({ villageId, dwelling: position, ...(yard ? { yard } : {}) }),
-    ).finally(() => setPendingList(pendingRef.current.filter((d) => d.id !== entry.id)));
+    void runBuildAction(() => {
+      if (villageId === null) {
+        return foundVillage({
+          name: suggestVillageName(seed),
+          dwelling: position,
+          ...(yard ? { yard } : {}),
+          ...(founderNameRef.current !== null ? { lordName: founderNameRef.current } : {}),
+        });
+      }
+      // lidé na cestě po příjezdu umisťují první zemnici, ves bez dvorce staví nový dvorec
+      return view?.journey
+        ? settleJourney({ villageId, dwelling: position, ...(yard ? { yard } : {}) })
+        : placeManor({ villageId, position, plot });
+    }).finally(() => setPendingList(pendingRef.current.filter((d) => d.id !== entry.id)));
   };
 
   /** Zahájí stavbu řemeslné dílny (crafts.md) – staveniště hned ve scéně. */

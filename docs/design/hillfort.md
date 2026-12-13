@@ -132,6 +132,11 @@ přirozený cíl nájezdu – zásoby celé domény na jednom místě – a dův
 
 ## Přehled jídla domény (rozhraní jako 0 A.D.)
 
+> **Nahrazeno záložkou Doména** (13. 12. 2026): přehled jídla domény v panelu rodu zmizel, místo něj
+> je záložka knihy Doména s přebytkem vlastních vsí u všech komodit. Martin: „A takovou tu
+> hospodářskou statistiku vyhoď z vazalů a udělej na ni samostatnou stránku doména. Zobrazuj tam
+> pouze přebytek, ale za to u všech komodit.“ Text níž je historický.
+
 - V panelu rodu řádek za každé sídlo domény: kolik vypěstuje (průměrná sklizeň), kolik potřebuje
   (strava lidí a zvířat), rozdíl – přebytek, nebo chybí. Ikony s čísly, slova jen v popiscích.
 - Řádek za každého vazala: domluvené dávky jídla – popisek „Domluveno – nemusí přijít“

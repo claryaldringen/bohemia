@@ -3,7 +3,7 @@ import { horsePens, isGrainHorse, penHorses } from '../village/livestock/horses'
 import { builtDwellingBuilding, inBuilding, type Building } from '../village/paths/network-grid';
 import { currentLord, isLineMan } from '../village/people/dynasty';
 import { villageHappiness } from '../village/people/happiness';
-import { villageManor } from '../village/people/manor';
+import { villageSeat } from '../village/people/seat';
 import { ageYears, isAway, isInjured } from '../village/people/people';
 import { BOWYER } from '../village/rules';
 import { HUNT } from '../village/rules/rules-wildlife';
@@ -151,7 +151,7 @@ export function ridingHorseOf(state: VillageState, personId: number, day: number
  * hotového dvorce null.
  */
 export function manorArea(state: VillageState, landscape: Landscape): Building | null {
-  const manor = villageManor(state);
+  const manor = villageSeat(state);
   if (!manor) return null;
   const area = builtDwellingBuilding(landscape, {
     type: manor.type,

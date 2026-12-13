@@ -3,10 +3,11 @@
 // do jedné knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej
 // na 1. místo“; 12. 12. 2026 chtěl do knihy i panel války jako další záložku. Výběr záložky po
 // kliku na knihu a rozdělení záložky „Rod a vazalové“ na Rod a Vazalové (family-tree.md – Záložky
-// knihy) jsou návrh Clauda.
+// knihy) jsou návrh Clauda. 13. 12. 2026 přibyla záložka Doména (přebytek vlastních vsí rodu):
+// „A takovou tu hospodářskou statistiku vyhoď z vazalů a udělej na ni samostatnou stránku doména.“
 
 /** Záložka knihy v pořadí zleva. */
-export type BookTab = 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'war';
+export type BookTab = 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'domain' | 'war';
 
 export const BOOK_TABS: readonly BookTab[] = [
   'notices',
@@ -14,6 +15,7 @@ export const BOOK_TABS: readonly BookTab[] = [
   'world',
   'house',
   'vassals',
+  'domain',
   'war',
 ];
 
@@ -24,6 +26,7 @@ export const BOOK_TAB_NAMES: Readonly<Record<BookTab, string>> = {
   world: 'Svět',
   house: 'Rod',
   vassals: 'Vazalové',
+  domain: 'Doména',
   war: 'Válka',
 };
 

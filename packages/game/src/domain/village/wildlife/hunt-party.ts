@@ -1,7 +1,7 @@
 // Lovci rodu a kolik psů dvorec chce (wildlife.md – Lov rodu: Kdo; Psi – smečka dvorce).
 import { lineMen } from '../people/dynasty';
 import type { LordFamily } from '../people/lord';
-import { villageManorId } from '../people/manor';
+import { villageSeatId } from '../people/seat';
 import { ageGroup, ageYears, isInjured } from '../people/people';
 import { HUNT, MANOR_DOGS } from '../rules/rules-wildlife';
 import type { Person, VillageState } from '../types';
@@ -26,7 +26,7 @@ export function huntPool(
   const manorMen = new Set(family.trainees.map((p) => p.id));
   const fit = family.trainees.filter((p) => !isInjured(p, day));
   const manor = fit.filter((p) => ageYears(p.bornDay, day) >= HUNT.riderFromAge);
-  const manorId = villageManorId(state);
+  const manorId = villageSeatId(state);
   const away = lineMen(state).filter(
     (p) =>
       !manorMen.has(p.id) &&

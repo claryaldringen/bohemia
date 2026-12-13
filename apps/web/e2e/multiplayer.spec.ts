@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import {
   closeBook,
   openBook,
-  openFamilyPanel,
+  openDomainPanel,
   openVassalsPanel,
   registerAndEnterGame,
   reopenVassalsPanel,
@@ -56,11 +56,23 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   // pozvánku
   const { seat } = await newPlayer(a, 'pozvatel');
   await found(a, villageSpots(seat.landscape).dwelling);
-  // jídlo domény v záložce Rod: řada a součet (řádek vsi přibude až se souhrnem vsi) (hillfort.md –
-  // Přehled jídla domény)
-  const familyA = await openFamilyPanel(a);
-  await expect(familyA.getByTestId('house-food')).toBeVisible();
-  await expect(familyA.getByTestId('house-food-total')).toBeVisible();
+  // záložka Doména: přebytek všech komodit (Martin 13. 12. 2026); jídlo domény z Rodu odešlo
+  const domainA = await openDomainPanel(a);
+  await expect(domainA.getByTestId('domain-spare-item').first()).toBeVisible();
+  // tabulka na dvou stranách knihy (8 + 8 komodit): řádek sídla a řádek součtu v každém bloku
+  await expect(domainA.getByTestId('domain-table')).toHaveCount(2);
+  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(2);
+  await expect(
+    domainA.getByTestId('domain-total-row').getByTestId('domain-spare-item'),
+  ).toHaveCount(16);
+  // přepínač na roční přebytek: zatím pomlčky, zpět na zásobu čísla
+  await domainA.locator('[data-testid="domain-mode"][data-mode="yearly"]').click();
+  await expect(domainA.locator('[data-pending]').first()).toBeVisible();
+  await domainA.locator('[data-testid="domain-mode"][data-mode="stock"]').click();
+  await expect(domainA.locator('[data-pending]')).toHaveCount(0);
+  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(2);
+  await expect(domainA.getByTestId('domain-error')).toHaveCount(0);
+  if (process.env.DOMAIN_SHOT) await a.screenshot({ path: process.env.DOMAIN_SHOT });
   const panelA = await openVassalsPanel(a);
   await expect(panelA.getByTestId('house-independent')).toBeVisible();
   await expect(panelA.getByTestId('house-invite-slots')).toHaveText('3');

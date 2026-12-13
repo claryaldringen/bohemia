@@ -36,6 +36,7 @@ import { bridgeRebuildStep } from './steward-bridge';
 import { extraSteps } from './steward-extras';
 import { HOUSE_TYPES_BEST_FIRST, dwellingYearReason, type HouseType } from '../buildings/log-house';
 import { logHouseCovered, logHouseStep } from './steward-log-house';
+import { manorStep } from './steward-manor';
 import { needSteps } from './steward-needs';
 import { stewardMarketStep } from './steward-market';
 import {
@@ -166,6 +167,8 @@ function decideDay(
   bridgeRebuildStep(state, ctx);
   // nadzemní dům před obydlím – rodina z pořadí, pro kterou srub čeká, polozemnici nedostane
   logHouseStep(state, ctx);
+  // ves bez dvorce (zanikl) si postaví nový, než přidá další obydlí (steward-manor.ts)
+  manorStep(state, ctx);
   dwellingStep(state, ctx);
   extraSteps(state, ctx);
 }
@@ -417,7 +420,12 @@ export function tileCell(landscape: Landscape, tile: number): { x: number; y: nu
 }
 
 /** Políčko je pod vetem hráče pro tento druh stavby. */
-function vetoed(state: VillageState, ctx: StewardContext, kind: string, tile: number): boolean {
+export function vetoed(
+  state: VillageState,
+  ctx: Pick<StewardContext, 'day' | 'landscape'>,
+  kind: string,
+  tile: number,
+): boolean {
   const cell = tileCell(ctx.landscape, tile);
   return (state.steward?.vetoes ?? []).some(
     (v) => v.kind === kind && v.untilDay >= ctx.day && v.cell.x === cell.x && v.cell.y === cell.y,

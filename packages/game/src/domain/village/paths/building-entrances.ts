@@ -4,7 +4,7 @@
 // (`network-targets.ts`, paths.md – Vchody). Deterministická vrstva (jen přesná aritmetika –
 // soubor hlídá ESLint jako síť pěšin).
 
-import { villageManor } from '../people/manor';
+import { villageSeat } from '../people/seat';
 import type { VillageState } from '../types';
 import {
   bridgeEntrance,
@@ -88,12 +88,14 @@ export interface StructurePoint {
  * Dvorec vsi pro vchod lomu a mostu (nejblíž dvorci); bez něj první obydlí nebo staveniště, bez
  * nich počátek – jako `villageCentre`.
  */
-function manorPoint(state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions'>): {
+function manorPoint(
+  state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions' | 'people' | 'dynasty'>,
+): {
   x: number;
   z: number;
 } {
   const p =
-    villageManor(state)?.position ??
+    villageSeat(state)?.position ??
     state.dwellings[0]?.position ??
     state.constructions.find((c) => c.position !== null)?.position ??
     null;
@@ -112,7 +114,15 @@ function manorPoint(state: Pick<VillageState, 'manorId' | 'dwellings' | 'constru
 export function villageStructurePoints(
   state: Pick<
     VillageState,
-    'churches' | 'piers' | 'quarries' | 'bridges' | 'constructions' | 'dwellings' | 'manorId'
+    | 'churches'
+    | 'piers'
+    | 'quarries'
+    | 'bridges'
+    | 'constructions'
+    | 'dwellings'
+    | 'manorId'
+    | 'people'
+    | 'dynasty'
   >,
 ): StructurePoint[] {
   const out: StructurePoint[] = [];

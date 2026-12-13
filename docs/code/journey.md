@@ -263,7 +263,7 @@ untilTick, pen }`: vesničan `groomId` (null = nikdo doma), jezdci (id osob), ta
 - **Domov výjezdu** (`journeyHome`) – `home.pos`, odkud skupina vyjede a kam ji Domů a návrat po
   čekání vedou, je **branka pozemku dvorce** (`dwellingGatePoint` – odkud z něj vychází síť pěšin;
   dvorec bez pozemku: před vchodem domu; dokud zakladatelé první zemnici staví, její staveniště;
-  ves bez obydlí – `villagePlace`). Dřív střed dvorce: mřížka pochodu blokuje celý pozemek i
+  ves bez obydlí – `villagePlace`; ves bez dvorce vyjíždí od branky sídla `villageSeat` – domu vojvody, bez vojvody od středu vsi `villageCentre`). Dřív střed dvorce: mřížka pochodu blokuje celý pozemek i
   s brankou, trasa proto vedla ze středu domu rovně zdí k nejbližší volné buňce a kolem pozemku –
   Vlkov k místu 42 m za dvorem 102 m obloukem, z branky 18,8 m rovně (D49, Martin 15. 11. 2026:
   „vyběhl boční stěnou domu a velkým obloukem…“; výprava založená dřív má domov uložený ve stavu). Hráč staví ves, kde chce – místo vsi krajiny

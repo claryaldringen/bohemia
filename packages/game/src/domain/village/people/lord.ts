@@ -9,7 +9,7 @@ import { bowyerTrainees } from '../crafts/bowyer';
 import { isBowyerMan } from './archers';
 import { householdHead } from './households';
 import { adultDailyMin, householdMinimum, SUMMER_CHORES, type DayChores } from '../core/labor';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import { ageGroup, ageYears, isAway, isInjured, laborPerDay } from './people';
 import { dailyMinPerHousehold } from '../core/productivity';
 import { AGE, ARMS_CAPS, BOWYER, HORSES, LORD, type ArmsSource } from '../rules';
@@ -74,7 +74,7 @@ type Hours = { bow: number; combat: number; riding: number };
  * pod 7 let) jsou `others`. Kdo dvorec opustil, v rodině není.
  */
 export function lordFamily(state: LordView, day: number): LordFamily {
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   if (isDynastyTracked(state)) return dynastyFamily(state, manor, day);
   const lord = manor === null ? undefined : householdHead(state.people, manor, day);
   // vojvoda je nejstarší muž dvorce (lord.md – Kdo je vojvodova rodina); dvorec vdovy vojvodu nemá
@@ -487,7 +487,7 @@ export function manorLabor(
   family: LordFamily = lordFamily(state, day),
   chores: DayChores = SUMMER_CHORES,
 ): ManorLabor {
-  const manor = villageManorId(state);
+  const manor = villageSeatId(state);
   const labor = (people: readonly Person[]): number =>
     people.reduce((sum, p) => sum + laborPerDay(p, day), 0) * Math.max(0, productivity);
   // denní minimum domácnosti obydlí `home` (s chůzí pro vodu) po starších

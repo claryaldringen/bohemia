@@ -414,7 +414,26 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   `MANOR_FOUNDING_COST` – 78 čd a 21 stromů, zemnice a plot dvora; položka katalogu `manor`,
   `placement: 'manor'`, kontrola `checkManorPlacement`, cena u kurzoru `manorPlacementCost` –
   práce zemnice a plotu, překážky obou políček a kácení všech 21 stromů najednou) a jeden klik spustí
-  umisťování (trade.md – Dvůr od prvního dne). Stavba,
+  umisťování (trade.md – Dvůr od prvního dne). **Dvorec ve vsi bez dvorce** (manor.md – Ves bez
+  dvorce): `VillageView.build.manor` (`manorOption` v `village-view.ts`) jen když ves dvorec nemá
+  ani nestaví – cena `manorBuildCost`, druh `BuildOption.dwellingType` podle doby; kurzor počítá
+  `manorPlacementCost(…, type)`, `use-pending-sites.buildManor` volá `foundVillage` (nová ves),
+  `settleJourney` (po příjezdu) nebo server action `placeManor` (`parsePlaceManorInput`,
+  `placeManorForPlayer`); zkratka Z zůstává zemnicí – dvorec místo ní jen při zakládání vsi. Stavba,
+  **Panel dvorce na sídle vsi** (manor.md – Rozhraní; `manorView` v `lib/manor-view.ts`): panel
+  stojí na `villageSeat` – dvorci, jinak domě vojvody (`VillageManor.dwellingId`, rodina a lov
+  zůstanou). `VillageManor.look` (`ManorLookView` – jméno a ikona z `manorLook`): „Rychta“ (ikona
+  `rychta`, od novinky rychta každý dvorec i kamenný), „Kamenný dvorec“ (`dvorec-kamen`), „Dvorec
+  vojvody“ (ikona typu), „Dům vojvody“ (ikona typu domu); `Portrait` má `fallback` na ikonu typu,
+  dokud soubor ikony nevznikne. `VillageManor.stone` (`StoneManorView` – cena z `stoneManorCost`:
+  čd, vápno, kámen, klády; důvod `stoneManorBlocked`) chybí, když ves novinku nezná nebo je dvorec
+  kamenný; ikona `manor-stone` (Přestavět na kámen, server action `rebuildManorInStone` →
+  `stoneManorForPlayer`, právo `build`) je v `ManorUpgrades` (`onRebuildInStone`), cena a důvod
+  jen v `Tooltip`. U shořelého kamenného dvorce (sídlo je dům vojvody) nese `stone.roof` cenu
+  střechy (`stoneManorRoofCost`, `stoneManorRoofProblem`) a místo přestavby je `manor-roof`
+  (Postavit střechu, `roofManor` → záměr `stone-manor-roof`, `stoneManorRoofForVillage`). Kronika:
+  „Dvorec je kamenný.“ / „Dvorec má novou střechu.“, staveniště `stone-manor` se v panelu
+  dvorce ukáže jako řádek Přestavba (`rebuild` z `constructions`).
   kterou nejde zahájit z jiného důvodu než surovin (druhá svatyně), má v `BuildOption.blocked`
   důvod – v popisku červeně. Panel výběru umí i posvátný dub, háj, modlu a svatyni (ikona,
   kolik přidávají štěstí, průběh stavby a duby ke kácení); u posvátného dubu i jeho stáří
@@ -992,8 +1011,8 @@ a **Vazalové** je návrh Clauda ([family-tree.md](../design/family-tree.md) –
   nad Vazaly).
 - **Rod** (`FamilyPanel`, `data-testid="family-panel"`, dialog „Rod“): řada **Rod** (`house-own`,
   značka u horního okraje – `Row` s `align="start"`) – rodokmen a vpravo pečeť nástupnictví bez
-  losu s počtem `house-succession-credits`, jen když nějaké je –, a **Jídlo domény** (`house-food`,
-  viz Jídlo domény níž). Chyba načtení česky nahoře (`family-error`).
+  losu s počtem `house-succession-credits`, jen když nějaké je –. Jídlo domény odešlo do záložky
+  Doména (viz níž). Chyba načtení česky nahoře (`family-error`).
 - **Rodokmen** ([family-tree.md](../design/family-tree.md) – Rod – rodokmen, Rozhraní;
   `hud/house/FamilyTree.tsx`, `data-testid="family-tree"`): strom rodu po otcích, jehož osou je
   kmen, odsazený po patrech s čarami (`data-guide` – `pipe` svislice předka s mladším
@@ -1343,12 +1362,23 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   cookie vybrané vsi stejně jako u vlastních vsí na jiné mapě.
 - **Záložka Vazalové** (`hud/VassalsPanel.tsx`): řádek „Správci vsí“ (`house-stewards`) s tlačítkem Odvolat
   (`steward-dismiss-<villageId>`) pro držitele; `HouseView.stewardships`.
-- **Jídlo domény** (`hud/DomainFood.tsx`, `DomainFoodRows`; řada `house-food` v záložce Rod (`FamilyPanel`) za řadou mužů, jen s `HouseView.domainFood`
-  z `HousePanelData.domainFood`, viz [vassalage.md](vassalage.md) – Jídlo domény v panelu): řádek sídla
-  (`house-food-village`: `manor.png` s jménem, `harvest.png` vypěstuje, `food.png` potřebuje, `balance.png` ± rozdíl –
-  záporný červeně, `data-bad`), vazal (`house-food-vassal`: portrét rodu, obilí, dobytek, pečeť s popiskem
-  „Domluveno – nemusí přijít“, `house-food-agreed`) a součet (`house-food-total`, „Doména – zbývá“ / „Doména – chybí“).
-  Čísla kg zaokrouhlená na celé; slova jen v `Tooltip`.
+- **Záložka Doména** (`hud/DomainPanel.tsx`, `data-testid="domain-panel"`, dialog „Doména“, `book-tab-domain`,
+  ikona `manor.png`, jazýček `#5a6b2e`; Martin 13. 12. 2026: „A takovou tu hospodářskou statistiku vyhoď z vazalů
+  a udělej na ni samostatnou stránku doména. Zobrazuj tam pouze přebytek, ale za to u všech komodit.“): jen
+  **tabulka přes obě strany knihy** (Martin 13. 12. 2026: „roztáhni tu tabulku tak, ať jsou jednotlivé položky
+  nad sebou a hezky se to odečítá“): sloupce = komodity (`BUNDLE_SLOTS` z `lib/terms-view.ts`, ikona v záhlaví,
+  název jen v `Tooltip`), řádky = sídla (`domain-village-row`) a dole řádek součtu po dávkách pánům
+  (`domain-total-row`, oddělený čarou); jedna buňka na komoditu (`domain-spare-item`, `data-slot`), čísla vpravo
+  pod sebou (`table-fixed`), nula ztlumená, **schodek záporným číslem červeně** (`data-negative`). Šířka knihy
+  se řeší rozdělením na dva bloky `domain-table` po 8 komoditách (`PER_PAGE`; druhý má `break-before-column`,
+  takže leží na pravé straně), každý s vlastním záhlavím ikon, řádky sídel a součtu. **Přepínač** nahoře
+  (`domain-mode`, `data-mode`, dvě ikonová tlačítka s `aria-pressed`): „Zásoba nad pojistku“ × „Roční přebytek“;
+  ten se zatím nepočítá, buňky jsou pomlčky (`data-pending`, popisek „Počítá se.“). Výhled si panel načte sám
+  při otevření i přepnutí přes `load(mode)` (server action `domainSpare({ mode })` → `domainSpareForPlayer` →
+  `domainSpareOutlook`, viz [vassalage.md](vassalage.md) – Přehled domény); chyba `domain-error`. Panel z
+  `usePanels` (`domainOpen`, `openDomain`, `closeDomain`) se střídá s ostatními záložkami; e2e `openDomainPanel`
+  (`e2e/helpers.ts`).
+  Jídlo domény (řádky vsí, vazalů a součet) z panelu rodu zmizelo – `HousePanelData.domainFood` už není.
 - **Nabídka** (`hud/TermsForm.tsx`): u nabídky vazalství přidá pán tlačítkem klíče (`terms-add-stewardship`)
   řádek „Svěřit správu vsi“ s výběrem své vsi (`term-stewardship-select`); `lib/house-input.ts` ho parsuje.
 - Server: akce správce jdou stejnými server actions jako vlastní (`actOn` → `guardedAction`); právo i zámek

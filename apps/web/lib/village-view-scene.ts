@@ -1,6 +1,7 @@
 // Sestavení dat scény vsi, rozdělení práce dne a data pro kontrolu umístění.
 
 import { sceneChurches } from './church-view';
+import { sceneStoneManors } from './stone-manor-view';
 import { manorFenceProgress } from './manor-fence-scene';
 import { sceneVineyards } from './village-view-scene-vineyards';
 import { pileCorners, stoneStackSite } from './scene/log-pile-layout';
@@ -115,6 +116,8 @@ import {
   pathFortificationsOf,
   type DwellingPlot,
   type DwellingRuin,
+  manorLook,
+  villageManor,
 } from '@bohemia/game';
 import { demolitionKey, demolitionLooks, demolitionSiteProgress } from './demolition-view';
 import { sceneGrainPits } from './grain-pit-view';
@@ -148,6 +151,19 @@ export function sceneVillage(
   const yardOf = (d: (typeof state.dwellings)[number]): SceneCraftYard | null =>
     occupied.has(d.id) ? craftYard(state, d, day, smithies) : null;
   const demolishing = demolitionLooks(state, summary);
+  // kamenný dvorec a přestavba na kámen (manor.md – Druhy dvorce); srub se přestane kreslit, jakmile
+  // zdi začnou růst (zdivo stojí na jeho obrysu)
+  const stoneManors = sceneStoneManors(state);
+  const stoneWalls = new Set(
+    stoneManors.filter((m) => !m.built && m.progress.walls > 0).map((m) => m.id),
+  );
+  const manorId = villageManor(state)?.id;
+  const look = manorLook(state, day);
+  const looksOf = (d: (typeof state.dwellings)[number]): { look?: 'stone' | 'rychta' } => {
+    if (d.stone === true || stoneWalls.has(d.id)) return { look: 'stone' };
+    if (d.id === manorId && look?.rychta && d.type === 'dvorec-srub') return { look: 'rychta' };
+    return {};
+  };
   const built = state.dwellings.map((d) => {
     // bouraný dům je staveniště pozpátku pod id stavby bourání (demolition-view.ts)
     const demolition = demolishing.get(demolitionKey('dwelling', d.id));
@@ -174,6 +190,7 @@ export function sceneVillage(
       built: true,
       progress: 1,
       inhabited: occupied.has(d.id),
+      ...looksOf(d),
       ...(d.plot ? { plot: scenePlot(landscape, d.plot) } : {}),
       ...(fence !== undefined && fence < 1 ? { fence } : {}),
       since: d.builtDay,
@@ -419,6 +436,7 @@ export function sceneVillage(
     ...(stoneStacks.length > 0 ? { stoneStacks } : {}),
     ...(quarries.length > 0 ? { quarries } : {}),
     ...(churches.length > 0 ? { churches } : {}),
+    ...(stoneManors.length > 0 ? { stoneManors } : {}),
     ...(demolitions.length > 0 ? { demolitions } : {}),
     ...(labor ? { labor } : {}),
     ...(sacred ? { sacred } : {}),

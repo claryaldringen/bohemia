@@ -514,7 +514,8 @@ function afterWorkDay(
   // hned s první stojící stavbou a rudiště prvním dnem kopání (building-paths.md – Rozhodnutí
   // Martina, 5. 12. 2026)
   placesDay(state, day, landscape, obstacles);
-  // dvorec vojvody – po zániku dvorce nejstarší obydlí, starší ves dvorec dostane (trade.md)
+  // dvorec vojvody – role nepřeskakuje: po zániku dvorce je ves bez dvorce (`manorId: null`), starší
+  // ves bez údaje dvorec dostane (trade.md; manor.md – Jeden dvorec, pevná budova)
   keepManor(state);
   decideRebuilds(state, day, obstacles, landscape);
   // přestavba dožilých úseků opevnění a obnova valu – hned za přestavbami obydlí (fortifications.md –

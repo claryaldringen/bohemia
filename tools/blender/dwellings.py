@@ -43,6 +43,9 @@ a díly staveniště dvorec-construction.glb – uzly „dvorec-…“) se expor
   blender -b --factory-startup --python tools/blender/dwellings.py -- \
       /tmp/dwelling-atlas - apps/web/public/models/dwellings /tmp/dvorec-renders dvorec
 
+Rychta (rychta.glb – jiný vzhled dvorce: kamenná podezdívka, podsíň se sloupy, polovalbová střecha,
+manor.md – Druhy dvorce) vzniká tímtéž během „srub“, jen její model; díly staveniště nemá.
+
 Nadzemní dům (srub.glb, díly staveniště srub-construction.glb – uzly „srub-…“) a srubový dvorec od
 roku 800 (dvorec-srub.glb, dvorec-srub-construction.glb – uzly „dvorec-srub-…“; branku pozemku
 má dál dvorec-gate.glb) se exportují zvlášť pátým argumentem „srub“ – ostatní GLB se nepřepíšou,
@@ -75,7 +78,7 @@ ATLAS, PROPS, OUT, RENDER = args[0], args[1], args[2], args[3]
 # pátý argument „decay“ = jen díly rozpadu obydlí (decay.glb), ostatní GLB se nepřepisují;
 # „dvorec“ = jen dvorec vojvody (dvorec.glb, dvorec-gate.glb, dvorec-construction.glb);
 # „srub“ = jen nadzemní dům a srubový dvorec (srub.glb, srub-construction.glb, dvorec-srub.glb,
-# dvorec-srub-construction.glb)
+# dvorec-srub-construction.glb) a rychta (rychta.glb)
 DECAY_ONLY = len(args) > 4 and args[4] == "decay"
 DVOREC_ONLY = len(args) > 4 and args[4] == "dvorec"
 LOG_ONLY = len(args) > 4 and args[4] == "srub"
@@ -1001,6 +1004,17 @@ LOG_HOUSES = {
         slope=0.8, th=0.34, x_eave=3.75, overhang=0.9, kozy=(2.3, 0.62), ny=10, wide=True,
         manor=True, n_rafters=9, post_ys=3,
     ),
+    # Rychta (manor.md – Druhy dvorce: jen jiné jméno a vzhled, Martin 13. 12. 2026): stejné
+    # vnější půlrozměry jako dvorec-srub (7 × 11 m), ale vyšší kamenná podezdívka (base 0,5 m),
+    # podsíň se sloupy před předním štítem (střecha vpředu přečnívá o 1,6 m a nese ji čtveřice
+    # sloupů), polovalbová střecha (hřeben na obou koncích zkrácený, `hip` = o kolik), hladké
+    # štíty bez řezeb a koňských hlav. Jen hotový model – díly staveniště nemá (staví se jako dvorec).
+    "rychta": dict(
+        o=(3.2, 5.2), t=0.22, n=9, base=0.5, door_cut=8, doors=(-1, 1),
+        slope=0.8, th=0.34, x_eave=3.75, overhang=1.6, back_overhang=0.4, kozy=(2.3, 0.62), ny=10,
+        wide=True, manor=False, n_rafters=9, post_ys=3,
+        plinth=True, porch=True, hip=(1.4, 0.35), model_only=True,
+    ),
 }
 
 
@@ -1067,6 +1081,61 @@ class ShiftedParts:
         self.marks = {}
 
 
+def plinth_and_porch(b, ox, oy, base, doors):
+    """Rychta: kamenná podezdívka po obvodu až do `base` (u dveří přerušená), před předním vchodem
+    kamenná podlaha podsíně a dva schody (oblast „earth“ atlasu jako základové kameny)."""
+    w = 0.34  # tloušťka podezdívky
+    out = 0.06  # o kolik přečnívá před líc stěny
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * (ox + out), sx * (ox - w)))
+        b.box(xa, xb, -oy - out, oy + out, -0.1, base, "earth")
+    for sy in (-1, 1):
+        y0, y1 = sorted((sy * (oy + out), sy * (oy - w)))
+        if sy in doors:
+            for sx in (-1, 1):
+                xa, xb = sorted((sx * (ox + out), sx * (DOOR + 0.05)))
+                b.box(xa, xb, y0, y1, -0.1, base, "earth")
+        else:
+            b.box(-ox - out, ox + out, y0, y1, -0.1, base, "earth")
+    for sy in doors:
+        # podlaha podsíně (vpředu delší, vzadu jen schod) a schody před ní
+        run = 1.4 if sy < 0 else 0.0
+        y0, y1 = sorted((sy * (oy + out), sy * (oy + out + (run or 0.25))))
+        b.box(-3.5 if run else -0.9, 3.5 if run else 0.9, y0, y1, -0.1, 0.34, "earth")
+        ys0, ys1 = sorted((sy * (oy + out + (run or 0.25)), sy * (oy + out + (run or 0.25) + (0.3 if run else 0.25))))
+        b.box(-1.0 if run else -0.8, 1.0 if run else 0.8, ys0, ys1, -0.1, 0.17, "earth")
+
+
+def porch_columns(b, ox, oy, base, z_in, x_eave, front):
+    """Rychta: čtyři sloupy podsíně (kulatiny na kamenných patkách) pod předním přesahem střechy,
+    nahoře jedna vaznice po celé šířce – sedí na spodní ploše došků (`z_in`)."""
+    y = -(oy + 0.06 + 1.3)
+    xs = (-3.2, -1.7, 1.7, 3.2)
+    tops = []
+    for x in xs:
+        zt = z_in(x) + 0.02
+        b.box(x - 0.2, x + 0.2, y - 0.2, y + 0.2, -0.1, 0.34, "earth")  # patka
+        b.beam((x, y, 0.34), (x, y, zt), 0.24)
+        tops.append((x, zt))
+    for (xa, za), (xb, zb) in zip(tops, tops[1:]):
+        b.beam((xa, y, za - 0.1), (xb, y, zb - 0.1), 0.18)
+    for x, zt in tops:  # vzpěry z hlavy sloupu k nosnému trámu stěny
+        b.beam((x, y, zt - 0.05), (x, -(oy + 0.1), zt - 0.05), 0.14)
+
+
+def half_hip(roof, half_len, z_top, z_ridge, hip_front, hip_back):
+    """Polovalba: u hřebene se čela došků posunou dovnitř (nahoře o `hip_*`, u okapu vůbec), takže
+    z obou štítů vznikne nahoře šikmá plocha a hřeben je kratší o hip_front + hip_back."""
+    span = z_ridge - z_top
+    for b, start in roof.marks.values():
+        for v in b.verts[start:]:
+            t = min(1.0, max(0.0, (v.z - z_top) / span))
+            if abs(v.y + half_len) < 1e-6:
+                v.y += hip_front * t
+            elif abs(v.y - half_len) < 1e-6:
+                v.y -= hip_back * t
+
+
 def build_log_house(part, kind, stages=False):
     """Nadzemní dům (kind „srub“) nebo srubový dvorec („dvorec-srub“). Části podle fází stavby:
     stakes (kolíky), stones (základové kameny), logs-1 … logs-N (věnce kmenů), doors (ostění),
@@ -1086,8 +1155,11 @@ def build_log_house(part, kind, stages=False):
     roof = ShiftedParts(part, (back - front) / 2, skip=("posts",))
     door_open_top = base + m * t - t / 2  # horní hrana otvoru dveří (spodek prvního plného věnce)
 
-    # kameny pod stěnami
-    log_foundation(part("stones"), ox, oy, doors)
+    # kameny pod stěnami (rychta: místo nich souvislá kamenná podezdívka s podsíní)
+    if g.get("plinth"):
+        plinth_and_porch(part("stones"), ox, oy, base, doors)
+    else:
+        log_foundation(part("stones"), ox, oy, doors)
 
     # věnce kmenů: podélné (okapní) věnce v úrovni base + t/2 + k t, štítové o půl kmene výš –
     # na nárožích se střídavě překrývají a přečnívají
@@ -1137,7 +1209,11 @@ def build_log_house(part, kind, stages=False):
     z_in = thatch_roof(roof, half_len, z_ridge, slope, x_eave, th, ny=g["ny"], kozy=g["kozy"], wide=g["wide"])
     if g["manor"]:
         horse_heads(roof("carving"), half_len, z_ridge, slope, g["kozy"])
+    if g.get("hip"):
+        half_hip(roof, half_len, z_top, z_ridge, *g["hip"])
     roof.apply()
+    if g.get("porch"):
+        porch_columns(part("posts-porch"), ox, oy, base, z_in, g["x_eave"], front)
 
     apex = z_in(0)
     zv = apex - (0.5 if not g["manor"] else 0.7)  # nad zv tmavý dýmník
@@ -2315,6 +2391,8 @@ def log_main():
         d = obj.dimensions
         print(f"STAT {kind}: {tri_count(obj)} tris, {d.x:.2f} x {d.y:.2f} x {d.z:.2f} m")
         houses[kind] = obj
+        if LOG_HOUSES[kind].get("model_only"):
+            continue
         sp = Parts(kind)
         build_log_house(sp, kind, stages=True)
         stage_objs = sp.build(mat)
@@ -2331,13 +2409,15 @@ def log_main():
         terrain = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "apps", "web", "public", "textures", "terrain")
         setup_world(os.path.join(terrain, "grass.jpg"))
         os.makedirs(RENDER, exist_ok=True)
-        srub, manor = houses["srub"], houses["dvorec-srub"]
+        srub, manor, rychta = houses["srub"], houses["dvorec-srub"], houses["rychta"]
         render([srub], os.path.join(RENDER, "srub_front.png"), (-7.5, -11.5, 5.2), (0.3, 0, 1.6), size=(900, 600))
         render([srub], os.path.join(RENDER, "srub_back.png"), (9.5, 9.0, 6.0), (0, 0, 1.6), size=(900, 600))
         render([srub], os.path.join(RENDER, "srub_close.png"), (-2.4, -8.6, 3.9), (0.05, -2.7, 0.6), size=(900, 600), lens=30)
         render([manor], os.path.join(RENDER, "dvorec-srub_front.png"), (-12.5, -17.5, 8.5), (0.3, 0, 2.0), size=(900, 600))
         render([manor], os.path.join(RENDER, "dvorec-srub_back.png"), (14.0, 15.0, 9.0), (0, 0, 2.0), size=(900, 600))
         render([manor], os.path.join(RENDER, "dvorec-srub_side.png"), (24.0, -4.0, 6.0), (0, 0, 2.2), size=(900, 600), lens=40)
+        render([rychta], os.path.join(RENDER, "rychta_front.png"), (-12.5, -17.5, 8.5), (0.3, 0, 2.0), size=(900, 600))
+        render([rychta], os.path.join(RENDER, "rychta_back.png"), (14.0, 15.0, 9.0), (0, 0, 2.0), size=(900, 600))
         srub.location = (-6.0, 0, 0)
         manor.location = (6.5, 0, 0)
         render([srub, manor], os.path.join(RENDER, "both_game_angle.png"), (0, -26, 23.0), (0, 0, 0.5), size=(1000, 600))

@@ -141,6 +141,8 @@ export function SelectionPanel({
   onExitHouse,
   onExitChurch,
   onRoofChurch,
+  onRebuildInStone,
+  onRoofManor,
   onBurnChurch,
 }: {
   details: SelectionDetails | null;
@@ -156,6 +158,9 @@ export function SelectionPanel({
    * hotovo, až se vrátí.
    */
   onRoofChurch?: (churchId: number) => Promise<void>;
+  /** Přestavět dvorec na kámen / nová střecha shořelého kamenného dvorce (manor.md). */
+  onRebuildInStone?: () => Promise<void>;
+  onRoofManor?: () => Promise<void>;
   /** Zapálit střechu kostela (demolition.md – Rozebrat a Zapálit). */
   onBurnChurch?: (churchId: number) => Promise<void>;
   /** Příkaz vybraným lidem – Osedlat, Sesednout, Domů (`useExpeditionOrders`); jinak chybí. */
@@ -503,7 +508,7 @@ export function SelectionPanel({
   } else {
     // dvorec vojvody (trade.md) – i když je to zatím zemnice zakladatelů
     portrait = details.manor ? (
-      <Portrait icon={details.type} name="Dvorec vojvody" />
+      <Portrait icon={details.manor.look.icon} name={details.manor.look.name} />
     ) : details.lordWifeHome ? (
       // dům vedlejší manželky jmenuje vojvodu – slova jen v popisku (lord.md – Kde se jméno ukazuje)
       <Tooltip content={details.lordWifeHome} placement="above">
@@ -525,6 +530,8 @@ export function SelectionPanel({
         onDeclareHunt={onDeclareHunt}
         onDecidePrisoner={onDecidePrisoner}
         onOpenMarket={onOpenMarket}
+        onRebuildInStone={onRebuildInStone}
+        onRoofManor={onRoofManor}
         alarm={alarm}
         steward={details.steward}
         onSetSteward={onSetSteward}

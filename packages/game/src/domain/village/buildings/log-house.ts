@@ -3,7 +3,7 @@
 // (`srub`) s novinkou `logHouse` a dvorec postavený nebo přestavěný od té doby je nadzemní srub
 // (`dvorec-srub`) – rok poznání podle mapy (discoveries.md). Čisté funkce bez I/O.
 import { DWELLING_QUALITY } from '../rules';
-import type { DwellingType } from '../types';
+import type { DwellingType, ManorDwellingType } from '../types';
 import { knowsDiscovery, NOT_YET_KNOWN, type KnownDiscoveries } from '../core/discoveries';
 
 /** Nadzemní dům, který staví hráč a správce – vypletený nebo roubený (srub). */
@@ -41,7 +41,7 @@ export function bestHouseTypeOn(day: number, known: KnownDiscoveries): HouseType
 }
 
 /** Je typ obydlí dvorcem vojvody – `dvorec`, nebo nadzemní `dvorec-srub`? */
-export function isManorType(type: DwellingType): type is 'dvorec' | 'dvorec-srub' {
+export function isManorType(type: DwellingType): type is ManorDwellingType {
   return type === 'dvorec' || type === 'dvorec-srub';
 }
 
@@ -49,6 +49,6 @@ export function isManorType(type: DwellingType): type is 'dvorec' | 'dvorec-srub
  * Typ dvorce postaveného nebo přestavěného v den `day` (log-house.md – Dvorec): nadzemní srub,
  * když ves zná roubení (`logHouse`), dřív `dvorec`.
  */
-export function manorTypeOn(day: number, known: KnownDiscoveries): 'dvorec' | 'dvorec-srub' {
+export function manorTypeOn(day: number, known: KnownDiscoveries): ManorDwellingType {
   return knowsDiscovery(known, 'logHouse', day) ? 'dvorec-srub' : 'dvorec';
 }

@@ -1,5 +1,5 @@
 import { householdHead } from './households';
-import { villageManorId } from './manor';
+import { villageSeatId } from './seat';
 import { cemeteryEntrance, type Entrance } from '../paths/entrances';
 import { ageGroup, ageYears } from './people';
 import { GRAVE_PLACES, GRAVE_RANK_MOUNDS, GRAVE_RANKS, MOUND_SIZES } from '../rules';
@@ -87,7 +87,7 @@ export function graveRank(
   person: Person,
   day: number,
 ): GraveRank {
-  if (person.dwellingId === villageManorId(state)) {
+  if (person.dwellingId === villageSeatId(state)) {
     if (isChild(person, day)) return 'manor-child';
     return isHouseholdHead(state.people, person, day) ? 'voivode' : 'manor-adult';
   }

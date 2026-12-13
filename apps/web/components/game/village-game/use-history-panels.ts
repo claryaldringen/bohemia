@@ -27,6 +27,7 @@ export function useHistoryPanels({
   tabs,
   house,
   vassals,
+  domain,
   war,
   waiting,
 }: {
@@ -45,6 +46,8 @@ export function useHistoryPanels({
   house: BookPage;
   /** Záložka Vazalové – panel z `usePanels` (otevření načte rod a odúmrti znovu). */
   vassals: BookPage;
+  /** Záložka Doména – panel z `usePanels` (přebytek vlastních vsí rodu). */
+  domain: BookPage;
   /** Záložka Válka – panel války z `usePanels` (otevření načte rod a průchody znovu). */
   war: BookPage;
   /** Čekající věci rodu (pečeť) – bez nepřečtených upozornění otevře kniha Vazalové. */
@@ -105,7 +108,7 @@ export function useHistoryPanels({
   const actionNotices = villageActionNotices(view, view?.gameOver === true);
   const noticesUnread = noticeHistory.unread + actionNotices.length;
   const book = useBook({
-    panels: { notices: noticeHistory, chronicle, world, house, vassals, war },
+    panels: { notices: noticeHistory, chronicle, world, house, vassals, domain, war },
     tabs,
     unread: noticeHistory.unread,
     waiting,

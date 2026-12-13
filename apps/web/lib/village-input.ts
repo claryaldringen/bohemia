@@ -518,6 +518,22 @@ export function parsePlaceChurchInput(
   return { type: type as ChurchType, dims, position };
 }
 
+/**
+ * Vstup stavby dvorce `{ position, plot }` – pozemek dvou políček musí mít dvůr (`plot.yard`
+ * – celočíselné políčko), jinak null (manor.md – Ves bez dvorce).
+ */
+export function parsePlaceManorInput(
+  value: unknown,
+): { position: Position; plot: DwellingPlot } | null {
+  if (!isRecord(value)) return null;
+  const position = parsePosition(value.position);
+  const plot = parsePlot(value.plot);
+  if (position === null || plot === null || plot.square || !isRecord(value.plot)) return null;
+  const yard = parseCell(value.plot.yard);
+  if (yard === null || !Number.isInteger(yard.x) || !Number.isInteger(yard.y)) return null;
+  return { position, plot: { ...plot, yard } };
+}
+
 /** Vstup nové střechy vyhořelého kostela `{ churchId }` (id kostela – celé kladné), jinak null. */
 export function parseRoofChurchInput(value: unknown): { churchId: number } | null {
   if (!isRecord(value)) return null;
@@ -644,6 +660,11 @@ export function parseEnnobleInput(
   return personId !== null && typeof target === 'string' && target.length > 0 && target.length <= 64
     ? { personId, targetVillageId: target }
     : null;
+}
+
+/** Vstup příkazu jen s `villageId` (ten čte `villageAction`), jinak null. */
+export function parseVillageOnlyInput(value: unknown): Record<string, never> | null {
+  return isRecord(value) ? {} : null;
 }
 
 /** Vstup křtu vojvody `{}` (jen `villageId`, který čte `villageAction` – christianity.md), jinak null. */

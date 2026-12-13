@@ -291,14 +291,28 @@ se **jen na vyžádání** (server action `houseSpare`), načítá stavy vsí ro
 pánům. Akce serveru: `houseSpare`, `renounceVassalage` (`apps/web/app/game/actions.ts`,
 `lib/house.ts`, vstupy `lib/house-input.ts`).
 
-**Jídlo domény v panelu** (`HousePanelData.domainFood`, `PanelDomainFood`, hradiště – úloha 9):
-`domainFoodOf` vezme aktivní sídla hráče (`listActive` → `villages.stampsOf` bez `asleep` →
-`digestsOf` → `digest.food`); ves bez souhrnu současné verze nebo bez lidí řádek nemá. Vazalové
-= dohody s `other === 'vassal'` a `terms.tribute` s obilím nebo dobytkem (kusy = součet tří druhů);
-počítá se **domluvené**, ne co vazal ten rok skutečně dá. `totalKg` = Σ (`growsKg` − `needsKg`)
+**Přehled domény** (záložka Doména, Martin 13. 12. 2026: „myslel jsem, že tam ty jednotlivá sídla
+pod sebou necháš“, „některé vsi měly záporný přebytek“, „Ať tam je na to přepínač“):
+`domainSpareOutlook(deps, { playerId, mode? })` (`application/house-spare.ts`) vrací
+`{ mode, spare, villages }`; `mode: DomainSpareMode = 'stock' | 'yearly'` (chybí = `stock`).
 
-- obilí vazalů + `cattleFoodKg` (dobytek masem, návrh Clauda – jako při rozdělení). Bez rodu nebo bez
-  aktivní vsi (i bez `deps.villages`) `null`; panel nese i hráč s jedinou vsí.
+- **`stock` (zásoba nad pojistku):** `villages` = řádek každé živé vsi rodu (`DomainVillageSpare` – id, jméno,
+  `spare`; vymřelé a opuštěné chybí; řazeno podle jména, pak id) s **bilancí** `villageBalance`
+  (`domain/vassalage/spare.ts`) – stejné vzorce jako `villageSpare`, ale **bez ořezu na nulu** tam, kde záporná
+  hodnota dává smysl: obilí (`grainOnHandKg` − pojistka − dluh z výprav, i ve vsi v hladu), seno (zásoba − zimní
+  potřeba), víno nad roční potřebu, hřivny pod zásobu kováře a robota po odečtení rozestavěných staveb. Kusy
+  dobytka a koní k prodeji, klády, kámen, mince, zlato a lidé zůstávají nejméně 0. `villageSpare` se **nemění**
+  (ořezává a bere ho nabídka dávek). `spare` = součet bilancí vsí **bez dopravy** (`domainBalance` v
+  `domain/vassalage/transport.ts`, schodek jedné vsi se odečte od přebytku jiné) **po odečtení dávek, které
+  rod odvádí pánům** (`tributeOwed`; lidé a vazalové beze změny, nejméně 0). **Dávky pánům se odečítají jen ze
+  součtu** (dávka není vázaná na ves odesílatele) – řádky sídel jsou hrubá bilance, řádek součtu čistý.
+- **`yearly` (roční přebytek):** zatím se nepočítá – `spare` i `villages[].spare` jsou `null`. Roční výpočet se
+  doplní na jednom místě, ve větvi `mode === 'yearly'` v `domainSpareOutlook` (typy `DomainSpareView`,
+  server action a panel už režim nesou).
+
+Server action `domainSpare({ mode })` (`app/game/actions/house.ts` → `domainSpareForPlayer` v `lib/house.ts`), jen
+na vyžádání při otevření záložky a při přepnutí režimu. Dřívější „Jídlo domény v panelu“
+(`HousePanelData.domainFood`) zrušeno – nahradila ho záložka Doména.
 
 Rozhraní podmínek (ikony, formulář s výhledem, Nové podmínky, Vypovědět): [web-ui.md](web-ui.md) – „Podmínky vazalství v panelu“.
 

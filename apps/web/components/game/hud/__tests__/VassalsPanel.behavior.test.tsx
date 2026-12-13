@@ -38,7 +38,6 @@ const VIEW: HouseView = {
   wars: [],
   disputes: [],
   fellows: [],
-  domainFood: null,
   agreements: [],
   tree: [],
   treeAbove: [],
@@ -100,19 +99,8 @@ const render = (over: Partial<Parameters<typeof VassalsPanel>[0]> = {}): void =>
 };
 
 describe('VassalsPanel', () => {
-  it('ukáže nezávislého bez pánů, vazaly, hráče se štítem a pozvánky – muže rodu, pečeť ani jídlo ne', () => {
-    render({
-      view: {
-        ...VIEW,
-        domainFood: {
-          villages: [
-            { villageId: 'v-1', name: 'Libice', growsKg: 5000, needsKg: 4000, balanceKg: 1000 },
-          ],
-          vassals: [],
-          totalKg: 1000,
-        },
-      },
-    });
+  it('ukáže nezávislého bez pánů, vazaly, hráče se štítem a pozvánky – muže rodu ani pečeť ne', () => {
+    render();
     expect(host.querySelector('[data-testid="house-panel"]')).not.toBeNull();
     expect(
       host.querySelector('[data-testid="house-independent"]')?.getAttribute('aria-label'),
@@ -124,7 +112,6 @@ describe('VassalsPanel', () => {
     expect(host.querySelector('[data-testid="house-invite-played"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="house-own"]')).toBeNull();
     expect(host.querySelector('[data-testid="house-succession-credits"]')).toBeNull();
-    expect(host.querySelector('[data-testid="house-food"]')).toBeNull();
   });
 
   it('vydání a zrušení volá akce, kopírování dá odkaz s kódem', async () => {

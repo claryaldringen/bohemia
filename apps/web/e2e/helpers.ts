@@ -98,12 +98,12 @@ export async function sceneSettled(page: Page): Promise<void> {
 }
 
 /**
- * Otevře knihu v liště (web-ui.md – Kniha) na záložce Upozornění, Kronika, Svět, Rod, Vazalové
- * nebo Válka: klik na knihu (je-li zavřená), pak na záložku.
+ * Otevře knihu v liště (web-ui.md – Kniha) na záložce Upozornění, Kronika, Svět, Rod, Vazalové,
+ * Doména nebo Válka: klik na knihu (je-li zavřená), pak na záložku.
  */
 export async function openBook(
   page: Page,
-  tab: 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'war',
+  tab: 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'domain' | 'war',
 ): Promise<void> {
   const book = page.getByTestId('book-panel');
   if (!(await book.isVisible())) await page.getByTestId('book-toggle').click();
@@ -125,12 +125,23 @@ export async function openVassalsPanel(page: Page): Promise<Locator> {
 }
 
 /**
- * Otevře knihu na záložce Rod (muži rodu, pečeť nástupnictví, Jídlo domény – data se načtou při
+ * Otevře knihu na záložce Rod (rodokmen, pečeť nástupnictví – data se načtou při
  * otevření záložky) a vrátí knihu – dialog nese název otevřené záložky.
  */
 export async function openFamilyPanel(page: Page): Promise<Locator> {
   await openBook(page, 'house');
   const panel = page.getByRole('dialog', { name: 'Rod' });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/**
+ * Otevře knihu na záložce Doména (přebytek vlastních vsí rodu – výhled se načte při otevření
+ * záložky) a vrátí knihu – dialog nese název otevřené záložky.
+ */
+export async function openDomainPanel(page: Page): Promise<Locator> {
+  await openBook(page, 'domain');
+  const panel = page.getByRole('dialog', { name: 'Doména' });
   await expect(panel).toBeVisible();
   return panel;
 }

@@ -8,6 +8,7 @@ import {
   housePanelForPlayer,
   familyTreeForPlayer,
   houseSpareForPlayer,
+  domainSpareForPlayer,
   renounceVassalageForPlayer,
   dismissStewardForPlayer,
   issueInviteForPlayer,
@@ -26,7 +27,7 @@ import { type NewcomerStatusView } from '@/lib/newcomer-view';
 import { decidePrisonerForPlayer } from '@/lib/prisoners';
 import { type FamilyView } from '@/lib/family-view';
 import { type HouseView, type PlayerActionsView } from '@/lib/house-view';
-import { type MacroSpare } from '@bohemia/game';
+import { type DomainSpareMode, type DomainVillageSpare, type MacroSpare } from '@bohemia/game';
 import {
   parseBlockInput,
   parsePrisonerInput,
@@ -211,6 +212,26 @@ export async function houseSpare(
   const parsed = parseSpareInput(input);
   if (parsed === null) return { error: INVALID_INPUT };
   return houseSpareForPlayer(id, parsed);
+}
+
+/**
+ * Přehled domény rodu (záložka Doména): `{ mode?: 'stock' | 'yearly' }` (chybí = zásoba). Vrátí
+ * `{ mode, spare, villages }` – bilance vsí a součet po dávkách pánům; v režimu `yearly` zatím
+ * `null` hodnoty.
+ */
+export async function domainSpare(
+  input?: unknown,
+): Promise<
+  | { mode: DomainSpareMode; spare: MacroSpare | null; villages: DomainVillageSpare[] }
+  | { error: string }
+> {
+  const id = await playerId();
+  if (id === null) return { error: NOT_SIGNED_IN };
+  const mode =
+    typeof input === 'object' && input !== null && (input as { mode?: unknown }).mode === 'yearly'
+      ? 'yearly'
+      : 'stock';
+  return domainSpareForPlayer(id, mode);
 }
 
 /** Vypoví dohodu: `{ vassalageId, message? }`; platí hned, upozorní celý strom. */

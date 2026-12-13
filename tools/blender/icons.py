@@ -19,7 +19,8 @@ z `apps/web/public/models/pen/`, kráva ze stáda vsi, stoh sena), cesta, cesta-
 cesta-upravena, hat a cesta-vozova (druhy pevné cesty – pás cesty, vyježděná se dvěma kolejemi,
 upravená širší, hať a lávka z `apps/web/public/models/roads/`, vozová cesta se zpevněnými
 kolejemi v úvozu)
-dvorec-srub (dvorec ze srubu), a jablone (jabloně s jablky střídavě podél cesty – tlačítko „Vysadit jabloně“), stezka (zemská
+dvorec-srub (dvorec ze srubu), rychta (jiný vzhled dvorce – `rychta.glb`), dvorec-kamen (kamenný dvorec z kvádrů –
+manor.md), a jablone (jabloně s jablky střídavě podél cesty – tlačítko „Vysadit jabloně“), stezka (zemská
 stezka od brány dvorce – trade.md), obchod (pytle obilí, hrnce, klády a sýr) a rudiste (jámy
 s vodou a valem, hromádka bahenní rudy a motyka – crafts.md, Uhlí a ruda kováře), humno (mlat pod
 širým nebem bez přístřešku, stoh slámy a cepy – production-chains.md, Humno), hliniste (jámy
@@ -3007,6 +3008,7 @@ BUILD = {
     "dvorec": lambda: icon_dwelling("dvorec"),
     "srub": lambda: icon_dwelling("srub", pit=False),
     "dvorec-srub": lambda: icon_dwelling("dvorec-srub", pit=False),
+    "rychta": lambda: icon_dwelling("rychta", pit=False),
     "vypleteny": lambda: icon_dwelling("vypleteny", pit=False),
     "pole": icon_pole,
     "hrbitov": icon_hrbitov,
@@ -5675,6 +5677,47 @@ def _wall_blocks(bm, x0, x1, y, z0, rows, h=0.34, depth=0.5):
             if hi - lo > 0.05:
                 box(bm, ((lo + hi) / 2, y, z0 + h * (r + 0.5)), (hi - lo - 0.04, depth, h - 0.04))
             x += w
+
+
+def icon_dvorec_kamen():
+    """Kamenný dvorec (manor.md – Druhy dvorce): jednoduchý dům z kvádrů s kamenem huti a sedlovou střechou,
+    stejný obrys (7 × 11 m, vchod na kratší straně dole) a úhel jako ikona `dvorec-srub`. Stavíme s hřebenem
+    podél X a nakonec otočíme tak, aby vchod mířil do -Y."""
+    ox, oy, rows, h = 2.6, 1.6, 5, 0.34  # polodélka podél hřebene, pološířka, řady kvádrů, výška řady
+    wall, roof, door = bmesh.new(), bmesh.new(), bmesh.new()
+    for sy in (-1, 1):  # dlouhé stěny
+        _wall_blocks(wall, -ox, ox, sy * (oy - 0.25), 0, rows, h=h)
+    for sx in (-1, 1):  # štítové stěny: kvádry v řadách podél Y
+        for r in range(rows):
+            off = 0.35 if r % 2 else 0.0
+            y = -oy - off
+            while y < oy:
+                lo, hi = max(y, -oy), min(y + 0.7, oy)
+                if hi - lo > 0.05:
+                    box(wall, (sx * (ox - 0.25), (lo + hi) / 2, h * (r + 0.5)), (0.5, hi - lo - 0.04, h - 0.04))
+                y += 0.7
+    zw = rows * h
+    for sx in (-1, 1):  # štíty: tři zkracující se řady kvádrů až po hřeben
+        for r in range(3):
+            w = (oy + 0.25) * (1 - (r + 1) * h / 1.0) - 0.05
+            box(wall, (sx * (ox - 0.25), 0, zw + h * (r + 0.5)), (0.5, 2 * w, h - 0.04))
+    box(door, (ox + 0.03, 0, 0.5), (0.1, 0.7, 1.0))
+    _roof(roof, (0, 0, zw), 2 * oy + 0.5, 2 * ox + 0.6, 1.0)
+    rot = Euler((0, 0, -math.pi / 2)).to_matrix()
+    for bm in (wall, roof, door):
+        for v in bm.verts:
+            v.co = rot @ v.co
+    objs = [to_obj(wall, "wall", _stone(), smooth=False),
+            to_obj(roof, "roof", wood_mat("roof", (0.4, 0.26, 0.12)), smooth=False),
+            to_obj(door, "door", wood_mat("door", (0.3, 0.19, 0.09)), smooth=False)]
+    ground(9.5, mat("g", tex=f"{TEX}/grass-dirt.jpg", scale=0.22, tint=(0.8, 0.74, 0.6)), z=0.0, fade=0.6)
+    sun(az=-55, el=46)
+    pts = [Vector((p.x, p.y, max(p.z, 0.0))) for p in world_points(objs)]
+    camera(pts + [Vector((0, 0, -0.2))], az=32, el=33, margin=1.14, shift=(0, -0.02))
+    return True
+
+
+BUILD["dvorec-kamen"] = icon_dvorec_kamen
 
 
 def icon_lodge():

@@ -50,7 +50,7 @@ describe('převod cen v mincích (bod 3)', () => {
   });
 
   it('druhý převod nic nezmění; za převodem jen lužní les, novinky, kupci z karavan, seed nákaz, zavření tlačítkem, cesty ke stavbám, místa s cestou, cesty k polím, cesty ke kostelu, molu, lomu a mostu, trasy pryč, novinky jen ze zpráv, úseky z jediného bodu pryč, zajatci ve dvorci, zrušený postoj vsi, zprávy o moru, luky mužů rodu a zrušená značka vzdání a běží v migrateVillage', () => {
-    expect(VILLAGE_MIGRATIONS.slice(-18).map((m) => m.id)).toEqual([
+    expect(VILLAGE_MIGRATIONS.slice(-19, -1).map((m) => m.id)).toEqual([
       'coin-rate',
       'oak-forest',
       'discoveries',

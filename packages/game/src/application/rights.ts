@@ -77,6 +77,11 @@ export const ACTION_RIGHTS = {
   placeQuarry: 'build',
   // stavba kostela (churches.md – Stavba)
   placeChurch: 'build',
+  // nový dvorec ve vsi bez dvorce (manor.md – Ves bez dvorce)
+  placeManor: 'build',
+  // přestavba dvorce na kámen a nová střecha shořelého kamenného dvorce (manor.md – Druhy dvorce)
+  stoneManor: 'build',
+  roofManor: 'build',
   // nová střecha vyhořelého kostela (plán 2026-12-10-church-attack, Otázka 5)
   roofChurch: 'build',
   // Zapálit střechu kostela (demolition.md – Rozebrat a Zapálit) – jako Rozebrat

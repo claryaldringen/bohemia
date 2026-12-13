@@ -54,20 +54,21 @@ function unmarriedChildren(
  * bez ní sám. Dospělý s hlavní manželkou a jejími svobodnými dětmi z jeho domu, se svými svobodnými
  * dětmi, jejichž matka v domě nebydlí, a s vedlejšími manželkami z domu se svobodnými dětmi, jen
  * vejdou-li se do dvorce (od nejdéle vdané – nižší id). Ostatní zůstávají v jeho domě (dědic podle
- * kinship.md). Nástupce v dvorci nebo ves bez dvorce – nikdo. Mutuje stav.
+ * kinship.md). Nástupce v dvorci nebo ves bez dvorce – nikdo. Mutuje stav. Stejně se do nového
+ * dvorce nastěhuje vojvoda po jeho dostavění (manor.md – Ves bez dvorce).
  */
-function moveSuccessor(state: VillageState, heir: Person, day: number): void {
+export function moveLordIntoManor(state: VillageState, lord: Person, day: number): void {
   const manorId = villageManorId(state);
   const manor = state.dwellings.find((d) => d.id === manorId);
-  const from = heir.dwellingId;
+  const from = lord.dwellingId;
   if (!manor || from === manor.id) return;
-  const moving = new Set<number>([heir.id]);
+  const moving = new Set<number>([lord.id]);
   const add = (people: readonly Person[]): void => {
     for (const p of people) moving.add(p.id);
   };
-  if (ageYears(heir.bornDay, day) < AGE.fertile) {
+  if (ageYears(lord.bornDay, day) < AGE.fertile) {
     const mother = state.people.find(
-      (p) => p.id === heir.motherId && p.dwellingId === from && p.spouseId === undefined,
+      (p) => p.id === lord.motherId && p.dwellingId === from && p.spouseId === undefined,
     );
     if (mother) {
       add([mother]);
@@ -80,7 +81,7 @@ function moveSuccessor(state: VillageState, heir: Person, day: number): void {
       );
     }
   } else {
-    const main = mainWifeOf(state, heir);
+    const main = mainWifeOf(state, lord);
     const mainHere = main !== undefined && main.dwellingId === from ? main : undefined;
     const inHome = new Set(state.people.filter((p) => p.dwellingId === from).map((p) => p.id));
     if (mainHere) {
@@ -92,11 +93,11 @@ function moveSuccessor(state: VillageState, heir: Person, day: number): void {
       unmarriedChildren(
         state,
         from,
-        (c) => c.fatherId === heir.id && (c.motherId === undefined || !inHome.has(c.motherId)),
+        (c) => c.fatherId === lord.id && (c.motherId === undefined || !inHome.has(c.motherId)),
       ),
     );
     let room = DWELLINGS[manor.type].capacity - occupants(state, manor.id).length - moving.size;
-    for (const wife of wivesOf(state, heir)) {
+    for (const wife of wivesOf(state, lord)) {
       if (wife === mainHere || wife.dwellingId !== from) continue;
       const family = [wife, ...unmarriedChildren(state, from, (c) => c.motherId === wife.id)];
       if (family.length > room) continue;
@@ -109,7 +110,7 @@ function moveSuccessor(state: VillageState, heir: Person, day: number): void {
 
 /**
  * Nástupnictví (lord.md – Nástupnictví): zemřel-li vojvoda (nebo ves odešel), nastoupí
- * `successorOf` a přestěhuje se do dvorce (`moveSuccessor`). Kronika rodu (`dynasty.lords`) uzavře
+ * `successorOf` a přestěhuje se do dvorce (`moveLordIntoManor`). Kronika rodu (`dynasty.lords`) uzavře
  * starého vojvodu a přidá nového, kronika vsi `lord`. Bez muže rodu (smrt, odchod) `lordId = null`,
  * `endedDay` a kronika `line-ended` se jménem posledního vojvody (lord.md – Konec rodu) – ves žije
  * dál jako ves bez vojvody, hru ukončí až `isLineExtinct` přes všechny vsi hráče. Mutuje stav.
@@ -130,7 +131,7 @@ export function succeedLord(state: VillageState, day: number): ChronicleEvent[] 
     const lastName = last?.name === undefined ? {} : { name: last.name };
     return [{ day, kind: 'line-ended', ...lastName }];
   }
-  moveSuccessor(state, heir, day);
+  moveLordIntoManor(state, heir, day);
   dynasty.lordId = heir.id;
   const name = heir.name === undefined ? {} : { name: heir.name };
   dynasty.lords.push({ id: heir.id, ...name, fromDay: day });
