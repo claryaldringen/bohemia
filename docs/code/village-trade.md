@@ -64,6 +64,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `manor-yard-rebuild.test.ts`).
   Panel: portrét „Dvorec vojvody“ a vylepšení vsi (`hud/ManorPanel.tsx`, data `lib/manor-view.ts`).
   Ikona `icons/build/dvorec.png`, ukázka **Dvorec vojvody** na `/dev/buildings`.
+  **Druh a rychta:** `manorLook(state, day)` (`people/manor-look.ts`) dá `{ type, stone, rychta }`
+  (ves bez dvorce null); `rychta` = ves zná novinku `rychta` (rok 1200) – jméno „Rychta“ u každého
+  druhu, model rychty jen srubový dvorec (`type === 'dvorec-srub' && !stone`), kamenný dvorec
+  (`Dwelling.stone`, [village-masonry.md](village-masonry.md) – Kamenný dvorec) si nechá kámen.
 
 - **Dvorec od prvního dne – cena a místo** (trade.md – Dvůr od prvního dne; plán
   `docs/superpowers/plans/2026-12-10-manor-yard.md`, úlohy 2 a 3): `MANOR.yardFenceM` = 90 m obvodu dvora (`rules-people.ts`);

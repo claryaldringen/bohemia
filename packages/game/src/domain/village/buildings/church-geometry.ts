@@ -286,7 +286,18 @@ function roofArea(part: ChurchPart, t: number): number {
 
 /** Cena kostela z objemu zdiva (churches.md – Velikost a cena). */
 export function churchCost(type: ChurchType, dims: ChurchDims): ChurchCost {
-  const parts = churchParts(type, dims);
+  return partsCost(churchParts(type, dims));
+}
+
+/**
+ * Cena zděné stavby z jejích částí (churches.md – Velikost a cena): zdivo, základy, střecha,
+ * vápno, písek a dřevo; výzdoba jen s `decor` (výchozí – kostel; kamenný dvorec ji nemá).
+ */
+export function partsCost(
+  parts: readonly ChurchPart[],
+  options: { decor?: boolean } = {},
+): ChurchCost {
+  const decor = options.decor ?? true;
   const w = CHURCH.work;
   let wallsM3 = 0;
   let foundationM3 = 0;
@@ -298,7 +309,7 @@ export function churchCost(type: ChurchType, dims: ChurchDims): ChurchCost {
     wallsM3 += len * part.height * t;
     foundationM3 += len * CHURCH.wall.foundationDepthM * t;
     roofM2 += roofArea(part, t);
-    if (part.kind !== 'atrium') decorM2 += innerWallLength(part) * part.height;
+    if (decor && part.kind !== 'atrium') decorM2 += innerWallLength(part) * part.height;
   }
   const masonryM3 = wallsM3 + foundationM3;
   const limeT = masonryM3 * MORTAR.limeTPerMasonryM3;

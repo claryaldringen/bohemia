@@ -13,7 +13,8 @@ import { plotHousePosition } from '../../domain/village/placement/placement-geom
 import { makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../domain/village/__tests__/village-fixtures';
 import { tileCenterWorld, obstaclesOf } from '../../domain/landscape';
-import { placeManorForVillage } from '../place-manor';
+import { MANOR_MISSING } from '../../domain/village/buildings/stone-manor';
+import { placeManorForVillage, stoneManorForVillage } from '../place-manor';
 import { InMemoryVillages } from './in-memory-villages';
 
 // Postavit dvorec ve vsi bez dvorce (manor.md – Ves bez dvorce) s in-memory porty.
@@ -87,5 +88,19 @@ describe('placeManorForVillage', () => {
     const full = await setup(true);
     const refused = await placeManorForVillage(full, { ...input, villageId: full.villageId });
     expect(refused).toEqual({ ok: false, reason: MANOR_STANDS });
+  });
+});
+
+describe('stoneManorForVillage', () => {
+  it('odmítne s důvodem (ves bez dvorce) a nic neuloží', async () => {
+    const full = await setup(false);
+    const record = full.villages.records.get(full.villageId)!;
+    record.state = { ...record.state, discoveries: { stoneManor: 500 } };
+    const r = await stoneManorForVillage(full, {
+      villageId: full.villageId,
+      today: DAY,
+      landscape,
+    });
+    expect(r).toEqual({ ok: false, reason: MANOR_MISSING });
   });
 });

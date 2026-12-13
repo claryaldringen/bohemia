@@ -121,6 +121,8 @@ const DISCOVERY_NAMES: Record<Discovery, string> = {
   threeField: 'trojpolí',
   deepGold: 'hlubinné dobývání zlata',
   stoneBridge: 'kamenný most',
+  stoneManor: 'kamenný dvorec',
+  rychta: 'rychta',
 };
 
 /**

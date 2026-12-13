@@ -362,6 +362,11 @@ export interface DwellingPlot {
 export interface Dwelling {
   id: number;
   type: DwellingType;
+  /**
+   * Kamenný dvorec (manor.md – Druhy dvorce): zdivo na obrysu srubového dvorce – typ zůstává
+   * `dvorec-srub` (kapacita, půdorys, dřevo). Jinde chybí.
+   */
+  stone?: true;
   builtDay: number;
   condition: number /* 0–1 */;
   position: Position;

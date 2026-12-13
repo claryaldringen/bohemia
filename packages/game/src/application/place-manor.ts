@@ -40,3 +40,30 @@ export function placeManorForVillage(
       }),
   );
 }
+
+export interface StoneManorInput {
+  villageId: string;
+  /** Dnešní herní den (index dne). */
+  today: number;
+  landscape: Landscape;
+}
+
+/**
+ * Hráč zahájí přestavbu dvorce na kámen (ves se nejdřív dopočítá do dneška): novinka, huť, lom
+ * i stav dvorce hlídá `applyBuildIntent`; bez splnění vrátí důvod. Bez platby předem.
+ */
+export function stoneManorForVillage(
+  deps: { villages: VillageRepository },
+  input: StoneManorInput,
+): Promise<VillageResult> {
+  return updateLivingVillage(
+    deps.villages,
+    input.villageId,
+    input.today,
+    input.landscape,
+    (state) =>
+      applyBuildIntent(state, state.lastDay, input.landscape, obstaclesOf(input.landscape), {
+        kind: 'stone-manor',
+      }),
+  );
+}

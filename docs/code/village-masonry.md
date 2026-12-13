@@ -79,6 +79,29 @@ Typy: `types/types-masonry.ts` (`ChurchType`, `ChurchDims`, `ChurchCost`, `Churc
   (`church-plot.ts`), vzorky terénu v `placement-church.ts` a pec a písník v `startChurch`.
   Krok rozměrů `CHURCH_DIMS_STEP_M` (0,5 m – `clampChurchDims` i tlačítka +/−).
 
+## Kamenný dvorec – cena a zahájení
+
+Přestavba dvorce na kámen ([manor.md](../design/manor.md) – Druhy dvorce, Kamenný dvorec). Kamenný
+dvorec je příznak `Dwelling.stone` na obydlí `dvorec-srub` (kapacita, půdorys, dřevo zůstanou
+srubového dvorce), novinka `stoneManor` (rok 950, na konci `DISCOVERIES` – kvůli zlatému otisku vsi).
+
+- **Cena** jako kostel, bez výzdoby: `STONE_MANOR` (`rules/rules-masonry.ts`) jen pojmenuje obrys
+  `DWELLING_FOOTPRINT_M['dvorec-srub']` (7 × 11 m) a výšku zdi `CHURCH.limits.height.min` (4 m).
+  `stoneManorParts()` = jedna `nave` (vnitřní míry 5,56 × 9,56 m, sedlová střecha, vchod v −x),
+  `stoneManorCost()` = `partsCost(stoneManorParts(), { decor: false })` (`buildings/church-geometry.ts`,
+  z něj teď bere `churchCost` beze změny výsledku): 119,2 m³ zdiva, zdi 429 čd, základy 119 čd,
+  střecha 91 čd.
+- **Zahájení** (`buildings/stone-manor.ts`, test `buildings/__tests__/stone-manor.test.ts`):
+  `stoneManorBlocked` = novinka (`NOT_YET_KNOWN`), pak `stoneManorStartProblem` v pořadí ves bez
+  dvorce, už kamenný, přestavba běží (`rebuild` nebo `stone-manor`), dvorec bez dvora, bez
+  stavbyvedoucího huti, bez lomu. `startStoneManor` (vzor `startStoneBridge`) založí stavbu
+  `stone-manor` s `dwellingId` a polohou dvorce a `Construction.stoneManor: MasonrySite`: bez ceny
+  předem, pec ve středu políčka dvora (`plotCells`), písník u nejbližší vody, nejbližší lom, dřevo
+  z hromady a zbytek ke kácení (`prepManDays`), celková práce `masonryStagesTotal`. Záměr
+  `{ kind: 'stone-manor' }` (`StoneManorIntent`) jde přes `applyBuildIntent`, use-case
+  `stoneManorForVillage` (`application/place-manor.ts`). Práce dne, dostavění a požár staveniště
+  přijdou v dalších úlohách plánu.
+
 ## Stavba kostela
 
 Doména `buildings/church-build.ts` (testy `buildings/__tests__/church-build.test.ts`), umístění
