@@ -1,6 +1,7 @@
 # Dobývání budov – probít se dovnitř a mít k dispozici vybavení
 
-> **Stav:** přepracováno 13. 12. 2026 (dům bez stavu „obsazený“), k odsouhlasení. Navazuje na
+> **Stav:** schváleno (Martin 13. 12. 2026: „Ano, schvaluji“) – přepracováno na dům bez stavu
+> „obsazený“; čeká na plán a implementaci. Navazuje na
 > [skupiny](groups.md) (Útok na dům, Útok na kostel, Obchod skupiny ve vsi), [bourání](demolition.md)
 > (Rozebrat a Zapálit) a [válku](war.md) (Kořist). Dobytí vsi: [village-conquest.md](village-conquest.md).
 
