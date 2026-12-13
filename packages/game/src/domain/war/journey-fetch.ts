@@ -98,10 +98,25 @@ export function newFetchJourney(
 export function addFetch(
   s: JourneyState,
   command: Extract<JourneyCommand, { kind: 'fetch' }>,
+  out: TickOut,
 ): void {
   const keys = new Set(s.members.map(memberKey));
   const recruits = command.recruits.filter((r) => !keys.has(memberKey(r)));
-  if (recruits.length === 0) return;
+  if (recruits.length === 0) {
+    // druhé doručení téhož záměru: vozy, které výprava nemá, jsou zase doma (lidé už ve výpravě jsou)
+    const known = new Set((s.carts ?? []).map((c) => c.cartId));
+    const lost = command.carts.filter((c) => !known.has(c.cartId)).map((c) => c.cartId);
+    const villageId = command.recruits[0]?.ref.villageId;
+    if (lost.length > 0 && villageId !== undefined) {
+      out.events.push({
+        villageId,
+        day: s.day + 1,
+        ref: `journey:${s.id}:fetch-carts:${lost.join(',')}`,
+        body: { kind: 'away-ends', refId: s.id, untilDay: s.day + 1, personIds: [], cartIds: lost },
+      });
+    }
+    return;
+  }
   addHome(s, command.home);
   const home = homeOf(s, recruits[0]!.ref.villageId);
   const party: JourneyParty = {

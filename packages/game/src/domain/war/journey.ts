@@ -390,7 +390,7 @@ function journeyTick(
     }
     // výprava pro věci z vlastní vsi – jen od pošty vsi pod jménem hráče výpravy (Úloha 8)
     if (command.kind === 'fetch') {
-      if (intent.byPlayer === s.playerId) addFetch(s, command);
+      if (intent.byPlayer === s.playerId) addFetch(s, command, out);
       continue;
     }
     // svolaní muži – jen ze svolání pod jménem hráče výpravy, z webu takový příkaz nejde (Úloha B8)

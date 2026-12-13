@@ -8,6 +8,7 @@ import { msOfTick } from '../ticks';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import type { CraftRaw, TradeGoods } from '../../village/types';
 import {
+  after,
   CELL,
   chunksAgree,
   enemyVillage,
@@ -136,18 +137,56 @@ describe('Výprava pro věci', () => {
 
   it('do běžící výpravy přijde záměrem fetch jako nová skupina s vozy', () => {
     const base = fetchJourney({ wants: { coins: 12 }, carts: 0, men: 1 });
-    addFetch(base, {
-      kind: 'fetch',
-      recruits: recruits(2, 5),
-      carts: [{ cartId: 9, kind: 'two-wheel', foodKg: 0 }],
-      to: TO,
-      wants: { ironBars: 40 },
-    });
+    addFetch(
+      base,
+      {
+        kind: 'fetch',
+        recruits: recruits(2, 5),
+        carts: [{ cartId: 9, kind: 'two-wheel', foodKg: 0 }],
+        to: TO,
+        wants: { ironBars: 40 },
+      },
+      { events: [], notices: [] } as TickOut,
+    );
     expect(base.parties).toHaveLength(2);
     expect(base.parties[1]!.fetch).toMatchObject({ wants: { ironBars: 40 } });
     expect(base.members.filter((m) => m.group === base.groups[1]!.id)).toHaveLength(2);
     expect(base.carts?.map((c) => c.cartId)).toEqual([9]);
     expect(base.groups[1]!.goal).not.toBeNull();
+  });
+
+  it('záměr jen s lidmi, kteří už ve výpravě jsou, vrátí vsi vozy', () => {
+    const base = fetchJourney({ wants: { coins: 12 }, carts: 0, men: 1 });
+    const out = { events: [], notices: [] } as TickOut;
+    addFetch(
+      base,
+      {
+        kind: 'fetch',
+        recruits: recruits(1, 1),
+        carts: [{ cartId: 9, kind: 'two-wheel', foodKg: 0 }],
+        to: TO,
+        wants: { ironBars: 40 },
+      },
+      out,
+    );
+    expect(base.parties).toHaveLength(1);
+    expect(base.carts ?? []).toEqual([]);
+    expect(out.events.map((e) => e.body)).toMatchObject([
+      { kind: 'away-ends', refId: 'j1', cartIds: [9] },
+    ]);
+    expect(out.events[0]!.villageId).toBe('lhota');
+  });
+
+  it('co se nevejde, zůstane v budově – naloží jen do nosnosti', () => {
+    const w = worldOf(enemyVillage());
+    // jeden muž bez vozu unese jen 25 kg (`WAR.carryKg.man`): hřivny váží víc
+    const r = run(w, fetchJourney({ wants: { ironBars: 40 }, carts: 0, men: 1 }), 6000, 50);
+    const got = brought(r).ironBars ?? 0;
+    expect(got).toBeGreaterThan(0);
+    expect(got).toBeLessThan(40);
+    const taken = r.events.filter((e) => e.body.kind === 'building-taken' && e.body.eaten !== true);
+    const left = after(enemyVillage(), r.events, Math.max(...taken.map((e) => e.day)));
+    expect(left.crafts?.ironBarsKg).toBeCloseTo(40 - got, 5);
   });
 
   it('vcelku = po kouscích 1 / 7 / 40 přes JSON', () =>
