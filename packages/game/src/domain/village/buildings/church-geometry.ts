@@ -335,9 +335,14 @@ export function partsCost(
  * a střecha (`work.roof`) a dřevo na krov; zdivo, vápno, písek ani výzdoba se znovu nedělají.
  */
 export function churchRoofCost(type: ChurchType, dims: ChurchDims): ChurchCost {
+  return partsRoofCost(churchParts(type, dims));
+}
+
+/** Cena jen střechy z částí stavby (krov a střecha, dřevo na krov); bez zdiva, vápna i výzdoby. */
+export function partsRoofCost(parts: readonly ChurchPart[]): ChurchCost {
   const w = CHURCH.work;
   let roofM2 = 0;
-  for (const part of churchParts(type, dims)) roofM2 += roofArea(part, wallThickness(part.height));
+  for (const part of parts) roofM2 += roofArea(part, wallThickness(part.height));
   const work: Record<ChurchWork, number> = {
     foundation: 0,
     quarry: 0,

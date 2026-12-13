@@ -433,6 +433,13 @@ jen u `DISMANTLED` (obydlí i dílna, ohrada, modla, svatyně); ostatní `demoli
   ostatní `laborShare` × cena; klády 0. `finishDemolition`: most `gone: 'cut'`, modla a svatyně
   `fallSacred` (zbytek), ostatní jako bourání; kronika `structure-demolished` s `how: 'destroyed'`.
 
+## Kamenný dvorec nechátrá
+
+`Dwelling.stone` (typ `dvorec-srub`, [manor.md](../design/manor.md) – Druhy dvorce): `wantsRebuild`
+false, `repairNeedPerDay` 0 a `decayEmptyDwelling` nic (`buildings/dwellings.ts`) – ani prázdný
+nechátrá, shořelá střecha čeká na novou (`roofBurnedDay`). Postup stavby, požár a nová střecha:
+[village-masonry.md](village-masonry.md) – Kamenný dvorec.
+
 ## Humno, obilná jáma a sad – opuštění, bourání a chátrání
 
 [demolition.md](../design/demolition.md) – Rozhodnutí (Martin 8. 11. 2026). `ThreshingFloor`,

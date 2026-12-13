@@ -99,8 +99,37 @@ srubového dvorce), novinka `stoneManor` (rok 950, na konci `DISCOVERIES` – kv
   předem, pec ve středu políčka dvora (`plotCells`), písník u nejbližší vody, nejbližší lom, dřevo
   z hromady a zbytek ke kácení (`prepManDays`), celková práce `masonryStagesTotal`. Záměr
   `{ kind: 'stone-manor' }` (`StoneManorIntent`) jde přes `applyBuildIntent`, use-case
-  `stoneManorForVillage` (`application/place-manor.ts`). Práce dne, dostavění a požár staveniště
-  přijdou v dalších úlohách plánu.
+  `stoneManorForVillage` (`application/place-manor.ts`).
+
+### Kamenný dvorec – stavba, dokončení, chátrání, požár
+
+- **Stavba po fázích jako kamenný most:** `masonryJobOf` vrací pro `c.stoneManor` `{ site, cost:
+stoneManorCost() }` (s `roofOnly` `stoneManorRoofCost()`); každé místo, které čte `c.stoneBridge`
+  (`simulate-build.ts` – potřeba dne, práce, `isFinished`; `churchSitesBefore` v
+  `simulate-work-apply.ts`; `cancel-construction.ts`; `quarry-move.ts`), čte i `c.stoneManor`. Pořadí
+  práce dne, pec, vůz s kamenem, zkušenost pomocníků a přesun lomu jdou beze změny. Stavba jde
+  zrušit (`CANCELLABLE`); `returnChurchStone` vrátí nezazděný kámen.
+- **Dokončení:** `isStoneManorFinished` (základy, zdi a střecha hotové – výzdoba je 0),
+  `finishStoneManor` (`buildings/stone-manor.ts`): obydlí dvorce má `type: 'dvorec-srub'`,
+  `stone: true`, `builtDay` = den dokončení, `condition` 1; id, lidé a pozemek zůstanou. Kronika
+  `construction-finished` s `constructionKind: 'stone-manor'` a `dwellingId` (`finishConstructions`).
+  Naměřeno (`started()` v `stone-manor-build.test.ts`, 5 mistrů huti a 9 lidí, bez výzdoby): stavba
+  skončí za zhruba 870 dní od zahájení (≈ 2,4 roku, v krocích po 30 dnech).
+- **Nechátrá:** `wantsRebuild` je pro `stone` vždy false, `repairNeedPerDay` 0, `decayEmptyDwelling`
+  kamenný dvorec nesníží (`buildings/dwellings.ts`). Během přestavby na kámen se dožilý dvorec
+  nepřestavuje (`decideRebuilds` přidá do `rebuilding` i stavbu `stone-manor`).
+- **Požár** (`collapseDwellings`, `disasters/fire.ts`): kamenný dvorec nezmizí – shoří mu střecha
+  (`Dwelling.roofBurnedDay`, jako `Church.roofBurnedDay`), zdi stojí a dvorec je opuštěný
+  (`disusedDay`). Lidé jdou k příbuzným jako po požáru domu, `villageManorId` je pak null (uložené
+  `manorId` se nemění – role čeká; `keepManor` a převod `manor-building` ho nepřepíšou), takže sídlem
+  vsi je dům vojvody (`villageSeatId`). Poslední stojící obydlí vsi se nezboří – vyhořelý dvorec se
+  nepočítá mezi obývatelná. Přestavba na kámen vázaná na zničený dřevěný dvorec zanikne a nezazděný
+  kámen se vrátí (`returnChurchStone`).
+- **Nová střecha** (`startStoneManorRoof`, `stoneManorRoofProblem`): staveniště `stone-manor` se
+  `stoneManor.roofOnly` – jen krov a střecha (`partsRoofCost`, dřevo střechy z hromady a zbytek ke
+  kácení), bez lomu, pece a písníku; podmínka stavbyvedoucí huti. Po dostavění `finishStoneManor`
+  smaže `roofBurnedDay` i `disusedDay`, `villageManorId` je zase dvorec a vojvoda se do něj nastěhuje
+  (`moveLordIntoManor`). Tlačítko ve webu a záměr jsou až v úloze o rozhraní.
 
 ## Stavba kostela
 

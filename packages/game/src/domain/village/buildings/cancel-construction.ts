@@ -42,6 +42,8 @@ const CANCELLABLE: ReadonlySet<ConstructionKind> = new Set([
   'threshing-floor',
   'pier',
   'bridge',
+  // přestavba dvorce na kámen a nová střecha po požáru (manor.md – Druhy dvorce)
+  'stone-manor',
   'road',
   'fortification',
   // zrušené bourání: stavba zůstane opuštěná (demolition.md – Bourání)
@@ -104,9 +106,9 @@ function dropSite(next: VillageState, c: Construction): void {
   } else if (c.kind === 'fortification') {
     // hotové úseky stojí, nehotové zmizí (fortifications.md – Cena a stavba)
     dropFortificationWork(next, c);
-  } else if (c.kind === 'church' || c.stoneBridge) {
-    // nezazděný kámen staveniště se složí na hromadu (churches.md – Stavba; kamenný most jako
-    // kostel – bridges.md; návrh Clauda)
+  } else if (c.kind === 'church' || c.stoneBridge || c.stoneManor) {
+    // nezazděný kámen staveniště se složí na hromadu (churches.md – Stavba; kamenný most a dvorec
+    // jako kostel – bridges.md, manor.md; návrh Clauda)
     returnChurchStone(next, c);
   }
 }

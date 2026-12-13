@@ -19,11 +19,19 @@ import {
   claimedObstacles,
 } from '../forest/wood';
 import { obstacleChangesAt } from '../core/obstacles';
-import { villageManor } from '../people/manor';
+import { currentLord } from '../people/dynasty';
+import { villageManor, villageManorId } from '../people/manor';
+import { moveLordIntoManor } from '../people/succession';
 import { CHURCH, STONE_MANOR } from '../rules';
-import { wallThickness, partsCost, type ChurchPart } from './church-geometry';
-import { CHURCH_NO_QUARRY, masonryStagesTotal, mastersPresent } from './church-build';
-import type { ChurchCost, MasonrySite, VillageState } from '../types';
+import { wallThickness, partsCost, partsRoofCost, type ChurchPart } from './church-geometry';
+import {
+  CHURCH_NO_QUARRY,
+  masonryJobOf,
+  masonryStagesTotal,
+  masonryWorkProgress,
+  mastersPresent,
+} from './church-build';
+import type { ChurchCost, Construction, Dwelling, MasonrySite, VillageState } from '../types';
 
 const EPS = 1e-9;
 
@@ -64,6 +72,11 @@ export function stoneManorParts(): ChurchPart[] {
 /** Cena kamenného dvorce – jako kostel, bez výzdoby (dvorec není kostel). */
 export function stoneManorCost(): ChurchCost {
   return partsCost(stoneManorParts(), { decor: false });
+}
+
+/** Cena nové střechy vyhořelého kamenného dvorce – jen krov a střecha (jako `churchRoofCost`). */
+export function stoneManorRoofCost(): ChurchCost {
+  return partsRoofCost(stoneManorParts());
 }
 
 /**
@@ -144,6 +157,119 @@ export function startStoneManor(
     quarryDistanceM: quarry.distanceM,
     ...(rockM !== undefined ? { quarryRockM: rockM } : {}),
     stoneFromPileM3: fromPile,
+    prepManDays: woodFellingCost(wood),
+  };
+  next.constructions.push({
+    id: next.nextId++,
+    kind: 'stone-manor',
+    startedDay: day,
+    cost: masonry.prepManDays + masonryStagesTotal({ site: masonry, cost }),
+    done: 0,
+    dwellingType: null,
+    position,
+    dwellingId: manor.id,
+    fieldId: null,
+    ...(wood.trees > 0 ? { wood } : {}),
+    stoneManor: masonry,
+  });
+  return { ok: true, state: next };
+}
+
+/** Zdi, základy a střecha kamenného dvorce jsou hotové (výzdoba je 0). Jiná stavba false. */
+export function isStoneManorFinished(c: Pick<Construction, 'stoneManor'>): boolean {
+  const job = masonryJobOf(c);
+  if (!job || !c.stoneManor) return false;
+  const progress = masonryWorkProgress(job);
+  return progress.foundation >= 1 - EPS && progress.walls >= 1 - EPS && progress.roof >= 1 - EPS;
+}
+
+/**
+ * Dostavěný kamenný dvorec (mutuje stav): obydlí dvorce má `type: 'dvorec-srub'`, `stone: true`,
+ * `builtDay` = den dokončení a `condition` 1 (id, lidé i pozemek zůstanou). Nová střecha po požáru
+ * (`roofOnly`) vrátí dvorec do služby – zmizí `roofBurnedDay` i `disusedDay` a vojvoda se do něj
+ * nastěhuje jako po dostavění nového dvorce (`moveLordIntoManor`). Zápis do kroniky dělá volající
+ * (`finishedEvent` – `constructionKind: 'stone-manor'`, `dwellingId`).
+ */
+export function finishStoneManor(state: VillageState, day: number, c: Construction): void {
+  const dwelling = state.dwellings.find((d) => d.id === c.dwellingId);
+  if (!dwelling) return;
+  dwelling.type = 'dvorec-srub';
+  dwelling.stone = true;
+  dwelling.builtDay = day;
+  dwelling.condition = 1;
+  if (dwelling.roofBurnedDay === undefined) return;
+  delete dwelling.roofBurnedDay;
+  delete dwelling.disusedDay;
+  const lord = currentLord(state);
+  if (lord && villageManorId(state) === dwelling.id) moveLordIntoManor(state, lord, day);
+}
+
+/** Dvorec nemá shořelou střechu. */
+export const MANOR_ROOFED = 'Dvorec má střechu.';
+/** Na dvorci se už staví. */
+export const MANOR_ROOF_BUSY = 'Na dvorci se už staví.';
+
+/** Kamenný dvorec s vyhořelou střechou; jinak undefined. */
+function burntManor(state: Pick<VillageState, 'dwellings'>): Dwelling | undefined {
+  return state.dwellings.find((d) => d.stone === true && d.roofBurnedDay !== undefined);
+}
+
+/**
+ * Proč nejde stavět nová střecha dvorce: žádný vyhořelý kamenný dvorec (`MANOR_ROOFED`), na něm
+ * už běží staveniště (`MANOR_ROOF_BUSY`), ves nemá stavbyvedoucího huti (`STONE_MANOR_NO_LODGE`);
+ * jinak null. Jako `churchRoofProblem`.
+ */
+export function stoneManorRoofProblem(
+  state: Pick<VillageState, 'dwellings' | 'constructions' | 'people' | 'lodge'>,
+): string | null {
+  const manor = burntManor(state);
+  if (!manor) return MANOR_ROOFED;
+  if (state.constructions.some((c) => c.dwellingId === manor.id)) return MANOR_ROOF_BUSY;
+  if (!state.lodge || !mastersPresent(state).has('builder')) return STONE_MANOR_NO_LODGE;
+  return null;
+}
+
+/**
+ * Zahájí novou střechu vyhořelého kamenného dvorce (vstupní stav nemění; manor.md – Druhy dvorce,
+ * Požár – návrh Clauda 13. 12. 2026: „za práci a dřevo střechy jako u kostela“). Zdi stojí, zbývá
+ * krov a střecha (`stoneManorRoofCost`); dřevo z hromady, zbytek se vyhradí ke kácení. Bez platby
+ * předem, lom ani pec se nepoužijí.
+ */
+export function startStoneManorRoof(
+  state: VillageState,
+  day: number,
+  obstacles: ObstacleLayer | null,
+): { ok: true; state: VillageState } | { ok: false; reason: string } {
+  validateActionDay(state, day);
+  const problem = stoneManorRoofProblem(state);
+  if (problem) return { ok: false, reason: problem };
+  const manor = burntManor(state)!;
+  const position = { ...manor.position };
+  const cost = stoneManorRoofCost();
+  const plan = planWoodFrom(
+    Math.ceil(cost.woodKg / CHURCH.woodKgPerLog - EPS),
+    position,
+    {
+      logs: woodLogs(state),
+      changes: () => obstacleChangesAt(state, day),
+      claimed: () => claimedObstacles(state),
+    },
+    { obstacles, clearedTrees: 0, clearedIds: [] },
+  );
+  const next = cloneState(state);
+  const wood = takeWood(next, plan, position);
+  const at = { x: position.x, z: position.z };
+  const masonry: MasonrySite = {
+    roofOnly: true,
+    done: {},
+    limeT: 0,
+    kilnDone: 0,
+    // střecha nepotřebuje lom, pec ani písník (práce na nich je nulová) – místa jsou místo dvorce
+    kiln: at,
+    sandPit: { ...at },
+    quarryId: -1,
+    quarryDistanceM: 0,
+    stoneFromPileM3: 0,
     prepManDays: woodFellingCost(wood),
   };
   next.constructions.push({

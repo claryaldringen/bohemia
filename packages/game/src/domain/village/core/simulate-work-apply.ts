@@ -530,8 +530,8 @@ function churchSitesBefore(
   state: WorkDay['state'],
   day: number,
 ): Map<number, Partial<Record<ChurchWork, number>>> | null {
-  // kamenný most se staví jako kostel (bridges.md – Cena)
-  if (!state.constructions.some((c) => c.church || c.stoneBridge)) return null;
+  // kamenný most a kamenný dvorec se staví jako kostel (bridges.md – Cena)
+  if (!state.constructions.some((c) => c.church || c.stoneBridge || c.stoneManor)) return null;
   churchMorning(state, day);
   const before = new Map<number, Partial<Record<ChurchWork, number>>>();
   for (const c of state.constructions) {

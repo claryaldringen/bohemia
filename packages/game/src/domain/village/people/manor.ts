@@ -51,11 +51,19 @@ export function villageManorId(
   const stored = state.manorId;
   if (stored === null) return null;
   if (stored !== undefined) {
-    if (state.dwellings.some((d) => d.id === stored)) return stored;
+    // kamenný dvorec s vyhořelou střechou neslouží – role čeká (`manorId` zůstává), sídlem je dům
+    // vojvody (manor.md – Druhy dvorce, Požár)
+    const dwelling = state.dwellings.find((d) => d.id === stored);
+    if (dwelling) return dwelling.roofBurnedDay === undefined ? stored : null;
     if (foundersSite(state) === stored) return stored;
     return null;
   }
   return oldestDwelling(state)?.id ?? foundersSite(state);
+}
+
+/** Drží uložený `manorId` kamenný dvorec s vyhořelou střechou (zdi stojí, role čeká)? */
+function manorRoofBurnt(state: Pick<VillageState, 'manorId' | 'dwellings'>): boolean {
+  return state.dwellings.some((d) => d.id === state.manorId && d.roofBurnedDay !== undefined);
 }
 
 /** Hotové obydlí, které je dvorcem vsi; dokud zakladatelé první zemnici staví, null. */
@@ -95,7 +103,8 @@ export function keepManor(state: VillageState): void {
     if (id !== null) state.manorId = id;
     return;
   }
-  if (id === null) state.manorId = null;
+  // vyhořelý kamenný dvorec stojí dál a roli drží (čeká na novou střechu)
+  if (id === null && !manorRoofBurnt(state)) state.manorId = null;
 }
 
 /**
@@ -104,6 +113,6 @@ export function keepManor(state: VillageState): void {
  */
 export function withManorBuilding(state: VillageState): VillageState {
   if (typeof state.manorId !== 'number') return state;
-  if (villageManorId(state) !== null) return state;
+  if (villageManorId(state) !== null || manorRoofBurnt(state)) return state;
   return { ...state, manorId: null };
 }

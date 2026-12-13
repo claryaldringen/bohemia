@@ -43,6 +43,10 @@ export function manorBuildProblem(
   state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions'>,
 ): string | null {
   if (villageManorId(state) !== null) return MANOR_STANDS;
+  // vyhořelý kamenný dvorec drží roli dál (zdi stojí) – druhý dvorec se nestaví
+  if (state.dwellings.some((d) => d.id === state.manorId && d.roofBurnedDay !== undefined)) {
+    return MANOR_STANDS;
+  }
   const building = state.constructions.some(
     (c) =>
       c.kind === 'dwelling' &&

@@ -16,6 +16,7 @@ import { dwellingFootprint } from '../placement/placement-geometry';
 import { occupants } from '../people/people';
 import { convexDistance, pointInPolygon, type Point } from '../placement/polygon';
 import { FIRE } from '../rules/rules-disasters';
+import { returnChurchStone } from '../buildings/church-build';
 import { recordRuins } from '../buildings/ruins';
 import { abandonCamp } from '../crafts/burner-camp';
 import { looseGrainKg } from '../fields/grain-pits';
@@ -454,33 +455,52 @@ function leftLoss(
  * Na místě zůstane zbytek jámy jako po rozpadu. Mutuje stav i `destroyed` (bez ušetřeného).
  */
 export function collapseDwellings(state: VillageState, day: number, destroyed: Dwelling[]): void {
-  if (destroyed.length === 0) return;
-  if (destroyed.length === state.dwellings.length) {
-    const spared = destroyed.reduce((best, d) =>
+  // kamenný dvorec nezmizí, shoří mu jen střecha (manor.md – Druhy dvorce, Požár; návrh Clauda
+  // 13. 12. 2026, jako kostel): zdi stojí, nikdo v něm nebydlí, sídlem je dům vojvody. Už vyhořelý
+  // znovu nehoří.
+  const roofed = destroyed.filter((d) => d.stone === true);
+  for (const d of roofed) destroyed.splice(destroyed.indexOf(d), 1);
+  const fresh = roofed.filter((d) => d.roofBurnedDay === undefined);
+  if (destroyed.length === 0 && fresh.length === 0) return;
+  // poslední stojící obydlí se nezboří úplně (a vyhořelému dvorci nezhoří střecha) – lidé by
+  // neměli kam
+  const habitable = state.dwellings.filter((d) => d.roofBurnedDay === undefined);
+  if (destroyed.length + fresh.length === habitable.length) {
+    const all = [...destroyed, ...fresh];
+    const spared = all.reduce((best, d) =>
       occupants(state, d.id).length > occupants(state, best.id).length ? d : best,
     );
     spared.condition = 0.1;
-    destroyed.splice(destroyed.indexOf(spared), 1);
-    if (destroyed.length === 0) return;
+    if (destroyed.includes(spared)) destroyed.splice(destroyed.indexOf(spared), 1);
+    else fresh.splice(fresh.indexOf(spared), 1);
+    if (destroyed.length === 0 && fresh.length === 0) return;
   }
   const gone = new Set(destroyed.map((d) => d.id));
-  const homes = state.dwellings.filter((d) => !gone.has(d.id));
-  for (const d of destroyed) {
+  const lost = new Set([...gone, ...fresh.map((d) => d.id)]);
+  const homes = state.dwellings.filter((d) => !lost.has(d.id) && d.roofBurnedDay === undefined);
+  for (const d of [...destroyed, ...fresh]) {
     const members = occupants(state, d.id);
     if (members.length === 0) continue;
     const target = evacuationTarget(state, day, members, d.id, homes);
     if (target) for (const p of members) p.dwellingId = target.id;
   }
+  for (const d of fresh) {
+    d.roofBurnedDay = day;
+    d.disusedDay = day;
+    d.condition = 1;
+  }
   state.constructions = state.constructions.filter((c) => {
-    const lost = c.dwellingId !== null && gone.has(c.dwellingId);
-    if (lost && c.wood) addLogs(state, c.wood.fromPile, c.position);
-    return !lost;
+    const burnt = c.dwellingId !== null && gone.has(c.dwellingId);
+    if (burnt && c.wood) addLogs(state, c.wood.fromPile, c.position);
+    // přestavba dvorce na kámen shořela s dvorcem – nezazděný kámen se vrátí na hromadu
+    if (burnt && c.stoneManor) returnChurchStone(state, c);
+    return !burnt;
   });
   recordRuins(state, destroyed, day, true);
   // zemnice uhlíře u milíře v lese neshoří – zůstane opuštěná (workshops.md – Uhlíř – zemnice
   // u milíře)
   for (const d of destroyed) abandonCamp(state, d, day);
-  state.dwellings = homes;
+  state.dwellings = state.dwellings.filter((d) => !gone.has(d.id));
 }
 
 /**

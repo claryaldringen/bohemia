@@ -367,6 +367,13 @@ export interface Dwelling {
    * `dvorec-srub` (kapacita, půdorys, dřevo). Jinde chybí.
    */
   stone?: true;
+  /**
+   * Den, kdy kamennému dvorci shořela střecha (manor.md – Druhy dvorce, Požár; návrh Clauda
+   * 13. 12. 2026, jako `Church.roofBurnedDay`): zdi stojí, nikdo v něm nebydlí (dvorec je
+   * zároveň opuštěný – `disusedDay`), sídlem vsi je dům vojvody, dokud hráč nedá postavit novou
+   * střechu. Jinde chybí.
+   */
+  roofBurnedDay?: number;
   builtDay: number;
   condition: number /* 0–1 */;
   position: Position;

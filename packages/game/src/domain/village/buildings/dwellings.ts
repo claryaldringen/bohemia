@@ -34,6 +34,8 @@ function fractionalAge(dwelling: Dwelling, day: number): number {
 
 /** Potřebné opravy za den (člověkodny): roční potřeba na konci životnosti × (věk / životnost)² / 365. */
 export function repairNeedPerDay(dwelling: Dwelling, day: number): number {
+  // kamenný dvorec nechátrá (manor.md – Druhy dvorce), jako kostel a kamenný most
+  if (dwelling.stone) return 0;
   const spec = DWELLINGS[dwelling.type];
   const ratio = fractionalAge(dwelling, day) / spec.lifespanYears;
   return (spec.repairAtEndOfLifePerYear * ratio ** 2) / DAYS_PER_COST_YEAR;
@@ -58,6 +60,8 @@ export function applyRepairs(dwelling: Dwelling, workDone: number, need: number)
  * neklesne pod 0; po znovuosídlení stav dál neklesá (obyvatelé dům opravují), ale ani se nezvedá.
  */
 export function decayEmptyDwelling(dwelling: Dwelling, day: number): void {
+  // zdi kamenného dvorce stojí i prázdné – po požáru čekají na novou střechu
+  if (dwelling.stone) return;
   applyRepairs(dwelling, 0, repairNeedPerDay(dwelling, day));
   const perDay = 1 / (DWELLINGS[dwelling.type].emptyLifespanYears * DAYS_PER_YEAR);
   dwelling.condition = Math.max(0, dwelling.condition - perDay);
@@ -68,6 +72,7 @@ export function decayEmptyDwelling(dwelling: Dwelling, day: number): void {
  * nechátrá, na nulu spadne jen prázdný (ten zanikne).
  */
 export function wantsRebuild(dwelling: Dwelling, day: number): boolean {
+  if (dwelling.stone) return false;
   return fractionalAge(dwelling, day) >= DWELLINGS[dwelling.type].lifespanYears;
 }
 

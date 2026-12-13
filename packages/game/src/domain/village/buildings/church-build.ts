@@ -63,6 +63,7 @@ import {
   clampChurchDims,
 } from './church-geometry';
 import { churchRoofed } from './church-roof';
+import { stoneManorCost, stoneManorRoofCost } from './stone-manor';
 import { giveWayToBuilding, type TakenLand } from './land-taken';
 
 const EPS = 1e-9;
@@ -134,11 +135,18 @@ export interface MasonryJob {
   readonly cost: ChurchCost;
 }
 
-/** Zděná stavba huti `c` (kostel, kamenný most); jiná stavba null. */
+/** Zděná stavba huti `c` (kostel, kamenný most, kamenný dvorec); jiná stavba null. */
 export function masonryJobOf(
-  c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge'>,
+  c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge' | 'stoneManor'>,
 ): MasonryJob | null {
   if (c.church) return churchJob(c.church);
+  // kamenný dvorec (manor.md – Druhy dvorce); nová střecha po požáru jen díl střechy
+  if (c.stoneManor) {
+    return {
+      site: c.stoneManor,
+      cost: c.stoneManor.roofOnly ? stoneManorRoofCost() : stoneManorCost(),
+    };
+  }
   if (c.stoneBridge && c.bridge) {
     return { site: c.stoneBridge, cost: stoneBridgeCost(bridgeLengthM(c.bridge.ends)) };
   }
@@ -605,7 +613,9 @@ export function returnChurchStone(state: VillageState, c: Construction): void {
  * Jsou zdi a základy zděné stavby huti hotové (postup 1)? Kamenný most je tím dostavěný (nemá
  * střechu ani výzdobu); jiná stavba false.
  */
-export function masonryWalled(c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge'>): boolean {
+export function masonryWalled(
+  c: Pick<Construction, 'church' | 'stoneBridge' | 'bridge' | 'stoneManor'>,
+): boolean {
   const job = masonryJobOf(c);
   if (!job) return false;
   const progress = masonryWorkProgress(job);
