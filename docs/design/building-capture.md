@@ -80,20 +80,19 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
   - **dvorec** – jídlo jako obydlí, mince a zbroj vsi (Martin 13. 12. 2026) a výrobky řemesel, jejichž
     dílnu ves nemá (návrh Clauda);
   - **kostel** – svíčky a víno na přijímání (Útok na kostel, bod 2 a otázka 1).
-- **K dispozici má** vybavení ten, jehož lidé jsou v budově nebo stojí u jejích dveří a uvnitř
-  není nikdo, kdo by budovu bránil (ozbrojený nepřítel). Je to stav lidí, ne domu – kdo odejde,
-  nic nedrží; kdo přijde, probije se znovu (návrh Clauda podle Martina 13. 12. 2026).
+- **K dispozici** (Martin 13. 12. 2026: „pokud jsem v cizí vsi se kterou jsem v nepřátelství, mám
+  k dispozici všechny zdroje v prázdných nebo mými lidmi obsazených stavbách“): na mapě vsi, se
+  kterou je rod ve válce, má hráč vybavení všech budov, ve kterých nikdo není nebo jsou v nich jeho
+  lidé. Budovu, ve které se zavřeli jiní lidé, má k dispozici, až se do ní probije (Útok výš).
 - **Odvézt** – obchod bez placení (Martin 13. 12. 2026): na straně Dostaneš je vybavení budovy (i
   suroviny), hráč vybere, Dáš zůstane prázdná. Dvě cesty:
-  1. **skupina u budovy** – Obchod v panelu skupiny; muži a vozy naloží vybrané, hráč pak část
-     skupiny pošle s nákladem domů;
-  2. **výprava z blízké vlastní vsi** – jako výprava na trh s cílem v té budově; co vzít, se vybere
-     doma předem, výprava s vozy dojde, probije se, je-li třeba, naloží a vrátí se.
-- **Nechat na místě** (Martin 13. 12. 2026: „vojáci na místě spotřebovávají to“): lidé, kteří mají
-  budovu k dispozici, jedí napřed jídlo budovy, teprve pak, co nesou (návrh Clauda – jedí ti, kdo
-  jsou v budově nebo u jejích dveří).
-- **Ves o vybavení přijde**, jakmile ho útočníci odvezou nebo snědí – co zůstane, je dál její (návrh
-  Clauda; dům nemá stav, zásoby patří vsi, dokud je někdo nevezme).
+  1. **skupina ve vsi** – Obchod v panelu skupiny nabídne vybavení všech budov, které má hráč ve vsi
+     k dispozici; muži a vozy naloží vybrané, hráč pak část skupiny pošle s nákladem domů;
+  2. **výprava z blízké vlastní vsi** – jako výprava na trh s cílem v té vsi; co vzít, se vybere
+     doma předem, výprava s vozy dojde, naloží a vrátí se.
+- **Nechat na místě** (Martin 13. 12. 2026: „vojáci na místě spotřebovávají to“): lidé hráče na
+  mapě té vsi jedí napřed jídlo z budov, které má k dispozici, teprve pak, co nesou (Martin 13. 12. 2026 – „viz bod 1“).
+- **Ves o vybavení přijde**, jakmile ho útočníci odvezou nebo snědí – co zůstane, je dál její (Martin 13. 12. 2026 – „ano“).
 
 ### Lidé v budově
 
@@ -133,14 +132,14 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 - **Kurzor Útoku** na budovu = probít se (na nedostupnou se střelci = zápalné šípy). Důvody u kurzoru
   jako dnes.
 - **Zapálit** – tlačítko v panelu budovy, kterou mají lidé hráče k dispozici.
-- **Obchod** v panelu skupiny u budovy, kterou mají její lidé k dispozici, otevře dialog odvozu
-  (Dostaneš = vybavení budovy, Dáš prázdná).
+- **Obchod** v panelu skupiny na mapě vsi, se kterou je rod ve válce, otevře dialog odvozu
+  (Dostaneš = vybavení budov, které má hráč k dispozici, Dáš prázdná).
 - **Vejít** pravým tlačítkem s výběrem na budovu.
 
 ## Přístupy (návrh Clauda)
 
-1. **Přístup jako stav lidí** (doporučeno): kdo má budovu k dispozici, spočítá krok výpravy z toho,
-   kde jeho lidé stojí a kdo je uvnitř; ves se o odvezeném a snědeném dozví schránkou jako dnes
+1. **Přístup z války a z toho, kdo je uvnitř** (doporučeno): krok výpravy spočítá, které budovy vsi
+   má hráč k dispozici (válka, budova prázdná nebo s jeho lidmi); ves se o odvezeném a snědeném dozví schránkou jako dnes
    o plenění domu. Dům žádný stav nemá.
 2. ~~Obsazená budova se stavem ve vsi~~ (původní návrh) – zrušeno: dům nemá stav obsazený
    (Martin 13. 12. 2026).
@@ -158,9 +157,9 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 | V dílně výrobky a suroviny řemesla, víc dílen po stejném dílu; mince a zbroj ve dvorci                                        | Martin (13. 12. 2026) |
 | NPC velitel napřed dílny                                                                                                      | Martin (13. 12. 2026) |
 | Neozbrojený poslaný do obydlí se nastěhuje – jen do obydlí, kde nikdo nebydlí                                                 | Martin (13. 12. 2026) |
-| Vybavení má k dispozici, kdo je v budově nebo u dveří a uvnitř ho nikdo nebrání                                               | návrh Clauda          |
-| Jedí ti, kdo jsou v budově nebo u dveří, napřed jídlo budovy                                                                  | návrh Clauda          |
-| Co nikdo nevzal, je dál vsi                                                                                                   | návrh Clauda          |
+| V nepřátelské vsi k dispozici vybavení všech prázdných budov a budov s mými lidmi                                             | Martin (13. 12. 2026) |
+| Lidé hráče na mapě nepřátelské vsi jedí napřed jídlo z budov, které má k dispozici                                            | Martin (13. 12. 2026) |
+| Co nikdo nevzal, je dál vsi                                                                                                   | Martin (13. 12. 2026) |
 | Dveře dvorce a dílny jako u obydlí; kapacita dílny jako obydlí stejné stavby                                                  | návrh Clauda          |
 | Výrobky řemesla, které ves nemá, leží ve dvorci                                                                               | návrh Clauda          |
 | NPC odváží od nejcennějšího za kg                                                                                             | návrh Clauda          |
