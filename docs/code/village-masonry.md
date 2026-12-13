@@ -127,7 +127,9 @@ stoneManorCost() }` (s `roofOnly` `stoneManorRoofCost()`); každé místo, kter�
   kámen se vrátí (`returnChurchStone`).
 - **Nová střecha** (`startStoneManorRoof`, `stoneManorRoofProblem`): staveniště `stone-manor` se
   `stoneManor.roofOnly` – jen krov a střecha (`partsRoofCost`, dřevo střechy z hromady a zbytek ke
-  kácení), bez lomu, pece a písníku; podmínka stavbyvedoucí huti. Po dostavění `finishStoneManor`
+  kácení), bez lomu, pece a písníku; huť není potřeba – je to tesařská práce mužů vsi
+  (`siteMasters` v `church-build.ts` přidá stavbě `roofOnly` kamenného dvorce obor stavbyvedoucího), jinak
+  by ves bez huti uvázla v domě vojvody. Střecha kostela beze změny (huť vyžaduje). Po dostavění `finishStoneManor`
   smaže `roofBurnedDay` i `disusedDay`, `villageManorId` je zase dvorec a vojvoda se do něj nastěhuje
   (`moveLordIntoManor`). Tlačítko ve webu a záměr jsou až v úloze o rozhraní.
 

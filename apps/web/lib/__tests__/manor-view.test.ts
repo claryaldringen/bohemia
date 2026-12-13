@@ -529,7 +529,8 @@ describe('Přestavět na kámen v pohledu dvorce', () => {
     expect(v.stone?.laborManDays).toBeCloseTo(sumOf(Object.values(stoneManorRoofCost().work)), 6);
     expect(v.stone?.limeT).toBe(0);
     expect(v.stone?.stoneM3).toBe(0);
+    // střechu staví muži vsi, huť není potřeba
     delete s.lodge;
-    expect(manorView(s, s.lastDay)!.stone?.blocked).toBe(STONE_MANOR_NO_LODGE);
+    expect(manorView(s, s.lastDay)!.stone?.blocked).toBeNull();
   });
 });

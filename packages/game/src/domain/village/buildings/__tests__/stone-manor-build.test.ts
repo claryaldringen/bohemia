@@ -18,7 +18,7 @@ import { cancelConstruction } from '../cancel-construction';
 import { repairNeedPerDay, wantsRebuild } from '../dwellings';
 import { manorBuildProblem, MANOR_STANDS } from '../build-manor';
 import { applyBuildIntent } from '../build-intent';
-import { startStoneManor, startStoneManorRoof } from '../stone-manor';
+import { startStoneManor, startStoneManorRoof, stoneManorRoofProblem } from '../stone-manor';
 
 // Kamenný dvorec – stavba v simulaci, dokončení, nechátrá, požár (manor.md – Druhy dvorce).
 
@@ -144,6 +144,19 @@ describe('kamenný dvorec – stavba', () => {
     }
   });
 
+  it('vcelku = po kouscích 1 / 7 / 40 dní až do dokončení stavby (≈ 870 dní)', () => {
+    const s = started();
+    const to = s.lastDay + 900;
+    const whole = advanceVillage(s, to, EMPTY, landscape);
+    expect(villageManor(whole)!.stone).toBe(true);
+    for (const step of [1, 7, 40]) {
+      let c = s;
+      while (c.lastDay < to)
+        c = advanceVillage(c, Math.min(to, c.lastDay + step), EMPTY, landscape);
+      expect(stateFingerprint(c)).toBe(stateFingerprint(whole));
+    }
+  }, 120_000);
+
   it('kamenný dvorec nechátrá – ani po 200 letech se nepřestaví, oprava 0', () => {
     const base = withLodgeAndQuarry(1000);
     const m = { ...villageManor(base)!, type: 'dvorec-srub' as const, stone: true as const };
@@ -231,13 +244,55 @@ describe('kamenný dvorec – požár a nová střecha', () => {
     ).toBe(false);
   });
 
-  it('nová střecha nejde na dvorci se střechou ani bez stavbyvedoucího', () => {
+  it('nová střecha nejde na dvorci se střechou ani při běžící stavbě', () => {
     const ok = withStoneManorAndHouse();
     expect(startStoneManorRoof(ok, ok.lastDay, EMPTY).ok).toBe(false);
     const b = burnt();
     // vyhořelý dvorec drží roli – druhý dvorec se nestaví
     expect(manorBuildProblem(b)).toBe(MANOR_STANDS);
-    delete b.lodge;
-    expect(startStoneManorRoof(b, b.lastDay, EMPTY).ok).toBe(false);
+    const r = startStoneManorRoof(b, b.lastDay, EMPTY);
+    if (!r.ok) throw new Error(r.reason);
+    expect(startStoneManorRoof(r.state, r.state.lastDay, EMPTY).ok).toBe(false);
+  });
+
+  it('ves bez huti s vyhořelým kamenným dvorcem postaví střechu a dvorec zase slouží', () => {
+    const s = burnt();
+    delete s.lodge;
+    s.people = s.people.filter((p) => p.mason === undefined);
+    expect(stoneManorRoofProblem(s)).toBeNull();
+    const r = startStoneManorRoof(s, s.lastDay, EMPTY);
+    if (!r.ok) throw new Error(r.reason);
+    const end = advanceVillage(r.state, r.state.lastDay + 3 * YEAR, EMPTY, landscape);
+    const done = end.dwellings.find((d) => d.id === manorDwelling(s).id)!;
+    expect(done.roofBurnedDay).toBeUndefined();
+    expect(villageManorId(end)).toBe(done.id);
+    expect(end.constructions.some((c) => c.kind === 'stone-manor')).toBe(false);
+  });
+
+  it('nová střecha: vcelku = po kouscích 1 / 7 / 40 dní', () => {
+    const s = burnt();
+    const r = startStoneManorRoof(s, s.lastDay, EMPTY);
+    if (!r.ok) throw new Error(r.reason);
+    const to = r.state.lastDay + 400;
+    const whole = advanceVillage(r.state, to, EMPTY, landscape);
+    for (const step of [1, 7, 40]) {
+      let c = r.state;
+      while (c.lastDay < to)
+        c = advanceVillage(c, Math.min(to, c.lastDay + step), EMPTY, landscape);
+      expect(stateFingerprint(c)).toBe(stateFingerprint(whole));
+    }
+  }, 60_000);
+
+  it('zrušení nové střechy: staveniště zmizí, dvorec zůstane vyhořelý, dřevo se vrátí', () => {
+    const s = burnt();
+    const r = startStoneManorRoof(s, s.lastDay, EMPTY);
+    if (!r.ok) throw new Error(r.reason);
+    const site = r.state.constructions.find((c) => c.kind === 'stone-manor')!;
+    const cancelled = cancelConstruction(r.state, r.state.lastDay, site.id);
+    expect(cancelled.constructions.some((c) => c.kind === 'stone-manor')).toBe(false);
+    expect(cancelled.dwellings.find((d) => d.id === manorDwelling(s).id)!.roofBurnedDay).toBe(
+      s.lastDay,
+    );
+    expect(cancelled.woodLogs).toBe(s.woodLogs);
   });
 });

@@ -216,16 +216,15 @@ function burntManor(state: Pick<VillageState, 'dwellings'>): Dwelling | undefine
 
 /**
  * Proč nejde stavět nová střecha dvorce: žádný vyhořelý kamenný dvorec (`MANOR_ROOFED`), na něm
- * už běží staveniště (`MANOR_ROOF_BUSY`), ves nemá stavbyvedoucího huti (`STONE_MANOR_NO_LODGE`);
- * jinak null. Jako `churchRoofProblem`.
+ * už běží staveniště (`MANOR_ROOF_BUSY`), jinak null.
+ * Huť není potřeba – střechu staví muži vsi (`siteMasters`; ves bez huti jinak uvázne v domě vojvody).
  */
 export function stoneManorRoofProblem(
-  state: Pick<VillageState, 'dwellings' | 'constructions' | 'people' | 'lodge'>,
+  state: Pick<VillageState, 'dwellings' | 'constructions'>,
 ): string | null {
   const manor = burntManor(state);
   if (!manor) return MANOR_ROOFED;
   if (state.constructions.some((c) => c.dwellingId === manor.id)) return MANOR_ROOF_BUSY;
-  if (!state.lodge || !mastersPresent(state).has('builder')) return STONE_MANOR_NO_LODGE;
   return null;
 }
 

@@ -98,6 +98,20 @@ export function mastersPresent(state: Pick<VillageState, 'people'>): ReadonlySet
 }
 
 /**
+ * Mistři, kteří na staveništi pracují: nová střecha vyhořelého kamenného dvorce je tesařská práce
+ * mužů vsi (manor.md – Druhy dvorce, Požár; návrh Clauda), huť k ní není potřeba – stavbyvedoucího
+ * dělají vesničané. Ostatní stavby (i střecha kostela) mají jen mistry huti.
+ */
+export function siteMasters(
+  state: Pick<VillageState, 'people'>,
+  site: MasonrySite,
+): ReadonlySet<MasonCraft> {
+  const masters = mastersPresent(state);
+  if (!site.roofOnly || 'type' in site || masters.has('builder')) return masters;
+  return new Set<MasonCraft>([...masters, 'builder']);
+}
+
+/**
  * Proč kostel typu `type` nejde začít: ves bez stavbyvedoucího huti (`CHURCH_NO_LODGE`), typ mimo
  * okruh huti (`CHURCH_WRONG_TYPE`), ves bez dostavěného lomu (`CHURCH_NO_QUARRY`); jinak null.
  */
@@ -440,11 +454,11 @@ function allocate(
  * a i v den bez práce na stavbě – výsledek nezávisí na tom, kolik práce stavba ten den dostala.
  */
 export function churchMorning(state: VillageState, day: number): void {
-  const masters = mastersPresent(state);
   for (const c of state.constructions) {
     const job = masonryJobOf(c);
     if (!job) continue;
     const { site } = job;
+    const masters = siteMasters(state, site);
     if (site.burnUntilDay !== undefined && day >= site.burnUntilDay) {
       site.limeT += site.burnT ?? 0;
       delete site.burnT;
@@ -473,7 +487,7 @@ export function churchNeedToday(
 ): number {
   const job = masonryJobOf(c);
   if (!job) return 0;
-  const masters = mastersPresent(state);
+  const masters = siteMasters(state, job.site);
   if (!masters.has('builder')) return 0;
   const prep = Math.max(0, job.site.prepManDays - c.done);
   return prep + allocate(job, masters, day, Infinity, false, cart).used;
@@ -494,7 +508,7 @@ export function churchWorkDay(
 ): ChurchWorkResult {
   const job = masonryJobOf(c);
   if (!job) return { used: 0, byWork: {} };
-  const masters = mastersPresent(state);
+  const masters = siteMasters(state, job.site);
   if (!masters.has('builder')) return { used: 0, byWork: {} };
   const prep = Math.min(manDays, Math.max(0, job.site.prepManDays - c.done));
   c.done += prep;
@@ -515,7 +529,7 @@ export function churchBlocked(state: VillageState, site: ChurchSite): MasonCraft
 /** Proč zděná stavba huti stojí (kostel, kamenný most) – jako `churchBlocked`. */
 export function masonryBlocked(state: VillageState, job: MasonryJob): MasonCraft | null {
   const { site } = job;
-  const masters = mastersPresent(state);
+  const masters = siteMasters(state, site);
   if (!masters.has('builder')) return 'builder';
   const { work } = churchTotals(job);
   const order: readonly ChurchWork[] = [
