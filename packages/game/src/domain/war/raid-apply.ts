@@ -724,7 +724,7 @@ function addArms(state: VillageState, add: { arrows?: number; bows?: number }): 
 }
 
 /** Kořist do zásob a stád (dobytek jako dospělé kusy). */
-function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
+export function addLoot(state: VillageState, loot: RaidLoot, day: number): void {
   state.storesKg += Math.max(0, loot.grainKg);
   if (loot.legumesKg > 0) state.legumesKg = (state.legumesKg ?? 0) + loot.legumesKg;
   if (loot.meatKg > 0) state.meatKg = (state.meatKg ?? 0) + loot.meatKg;

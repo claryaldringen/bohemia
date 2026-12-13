@@ -4,6 +4,7 @@ import { advanceVillage } from '../../core/simulate';
 import type { Dwelling, Horse, Pen, Person, VillageState } from '../../types';
 import { dwelling, kin, village } from '../../__tests__/kin-fixtures';
 import { applyMoveOut, settleHousehold, type MovingHousehold } from '../household-move';
+import { DRAFT_OXEN } from '../../rules';
 
 // Stěhování rodiny do jiné vsi rodu (village-conquest.md – Odzbrojit a nastěhovat se; Rozhodnutí
 // plánu 4–6): nastěhovaný a jeho domácnost doma odejdou s poměrným dílem zásob a zvířat.
@@ -283,5 +284,77 @@ describe('součet lidí a schránka', () => {
     expect(doneA.outbox).toHaveLength(1);
     const doneB = advanceVillage(b0, b0.lastDay + 7, null, null, inB);
     expect(doneB.people.filter((p) => p.dwellingId === 4)).toHaveLength(3);
+  });
+});
+
+describe('závěrečná recenze – muži rodu, kořist, vůz', () => {
+  const lineBody = (): Extract<VillageEventBody, { kind: 'household-arrives' }> => {
+    const body = arrivesBody({ ids: [10, 11] });
+    body.household.people[0]!.line = true;
+    body.household.people[0]!.fatherId = 1;
+    return body;
+  };
+
+  it('muž rodu zůstane mužem rodu a zapíše se do lineMoves (C1)', () => {
+    const b = villageWith([zemnice(4)], [man(1, 4)]);
+    settleHousehold(b, 105, lineBody());
+    const arrived = b.people.filter((p) => p.id !== 1);
+    const lineMan = arrived.find((p) => p.line === true);
+    expect(lineMan).toBeDefined();
+    expect(b.lineMoves).toEqual([
+      { fromVillageId: 'lhota', fromPersonId: 10, personId: lineMan!.id, day: 105, fatherId: 1 },
+    ]);
+  });
+
+  it('kořist z výpravy jde s rodinou – move-out → household-arrives → zásoby cílové vsi (C2)', () => {
+    const a = villageWith([zemnice(3)], [man(10, 3, { away: { kind: 'journey', refId: 'j1' } })]);
+    const loot = {
+      grainKg: 50,
+      legumesKg: 0,
+      meatKg: 10,
+      cheeseKg: 0,
+      livestock: { sheep: 0, goat: 0, pig: 0, cow: 0 },
+    };
+    applyMoveOut(a, 100, { ...moveOut, loot });
+    const mail = a.outbox!.find((o) => o.body.kind === 'household-arrives')!;
+    expect(mail.body.kind === 'household-arrives' && mail.body.household.loot).toEqual(loot);
+    const b = villageWith([zemnice(4)], [man(1, 4)], { storesKg: 0 });
+    if (mail.body.kind !== 'household-arrives') throw new Error('pošta');
+    settleHousehold(b, 105, { ...mail.body, fromVillageId: 'lhota' });
+    expect(b.storesKg).toBeCloseTo(50);
+    expect(b.meatKg).toBeCloseTo(10);
+  });
+
+  it('volný vůz s voly odejde s rodinou jako při stěhování části lidí (I3)', () => {
+    const pen = {
+      id: 1,
+      species: 'team',
+      cell: { x: 0, z: 0 },
+      x: 0,
+      z: 0,
+      builtDay: 0,
+      oxen: [{ trainedDay: 10 }, { trainedDay: 20 }],
+    } as unknown as Pen;
+    const a = villageWith(
+      [zemnice(3), zemnice(7)],
+      [man(10, 3, { away: { kind: 'journey', refId: 'j1' } }), woman(11, 3), man(20, 7)],
+      { pens: [pen], carts: [{ id: 1, kind: 'two-wheel', builtDay: 40 }] },
+    );
+    applyMoveOut(a, 100, moveOut);
+    expect(a.carts ?? []).toEqual([]);
+    const draft = DRAFT_OXEN['two-wheel'];
+    expect(a.pens[0]!.oxen ?? []).toHaveLength(2 - draft);
+    const mail = a.outbox!.find((o) => o.body.kind === 'household-arrives')!;
+    if (mail.body.kind !== 'household-arrives') throw new Error('pošta');
+    // voli s nejdelší zbývající službou (nejpozději vycvičení) – jako `takeShare`
+    expect(mail.body.household.cart).toEqual({
+      kind: 'two-wheel',
+      builtDay: 40,
+      oxen: [{ trainedDay: 20 }, { trainedDay: 10 }].slice(0, draft),
+    });
+    const b = villageWith([zemnice(4)], [man(1, 4)]);
+    settleHousehold(b, 105, { ...mail.body, fromVillageId: 'lhota' });
+    expect(b.carts).toEqual([expect.objectContaining({ kind: 'two-wheel', builtDay: 40 })]);
+    expect(b.looseOxen).toHaveLength(draft);
   });
 });

@@ -97,6 +97,7 @@ import type {
   Person,
   PersonRef,
   RefugeePerson,
+  RaidLoot,
   ShipmentBody,
   AttackedStructureRef,
   BuildingGoods,
@@ -250,6 +251,8 @@ export type VillageEventBody =
       dwellingId: number;
       arrivesDay: number;
       quivers?: Record<string, number>;
+      /** Kořist, kterou nastěhovaný nesl (`takeMembersLoot`) – dorazí s rodinou; chybí – žádná. */
+      loot?: RaidLoot;
     }
   /**
    * Kůň jezdce na výpravě (expeditions.md – Kůň; `applyJourneyHorse`): jezdec s `away` výpravy

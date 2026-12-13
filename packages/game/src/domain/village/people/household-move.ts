@@ -2,6 +2,7 @@
 // Samostatný modul vedle `move-in.ts`: ten zakládá novou domácnost (`household-founded`), tady se
 // celá stávající domácnost přesune do jiného domu (`moved-in`).
 import { isDisused } from '../buildings/disused';
+import { addCart, leavingCart, takeLeavingCart } from '../crafts/carts';
 import { takeVillageMeatKg } from '../core/meat-stocks';
 import { tidingsToCarry } from '../core/tidings';
 import { reservedSeedKg } from '../fields/seed';
@@ -12,8 +13,17 @@ import { horsePens, penHorses } from '../livestock/horses';
 import { newcomerHome } from '../trade/people-trade';
 import type { TidingFact } from '../../world/tidings';
 import type { VillageEventBody } from '../core/inbox';
-import type { ChronicleEvent, HerdSpecies, Person, VillageState } from '../types';
-import { addLeavingFood } from './appoint-lord';
+import type {
+  CartKind,
+  ChronicleEvent,
+  HerdSpecies,
+  Ox,
+  Person,
+  RaidLoot,
+  VillageState,
+} from '../types';
+import { addLoot } from '../../war/raid-apply';
+import { addLeavingFood, parentsOf, recordLineMove } from './appoint-lord';
 import { takeHerds, type LeavingFood } from './departure';
 import { removePeople } from './kinship';
 import { hostDwellingId } from './lodge';
@@ -109,19 +119,29 @@ export interface MovingHousehold {
   young?: Partial<Record<HerdSpecies, number>>;
   /** Luk a šípy nastěhovaného (`layDownBow`) – nová ves je přidá do zásob; chybí = žádné. */
   arms?: LaidArms;
+  /**
+   * Volný vůz s voly, který si vezmou (`leavingCart` – jako část lidí při stěhování, migration.md –
+   * Vůz při odchodu); chybí = žádný.
+   */
+  cart?: { kind: CartKind; builtDay: number; oxen: Ox[] };
+  /** Kořist, kterou nesl nastěhovaný z výpravy (`move-out.loot`); chybí = žádná. */
+  loot?: RaidLoot;
 }
 
 /**
  * Díl zásob a zvířat, který patří lidem `leavers` (mutuje stav; Martin 25. 11. 2026: „Pokud se
- * lidé někam stěhují, berou si úplně vše“ – jako dnes při stěhování, migration.md, ale bez stropu
- * 25 kg na člověka: nejde o cestu s nůší, ves je blízko): poměrný díl podle počtu lidí ze všech
- * zásob (obilí bez rezervy osiva vsi, maso, sýr, luštěniny, ovoce, snopy) a stád.
+ * lidé někam stěhují, berou si úplně vše“ – jako dnes při stěhování části lidí, migration.md –
+ * `takeShare`, ale bez stropu 25 kg na člověka: nejde o cestu s nůší, ves je blízko): poměrný díl
+ * podle počtu lidí ze všech zásob (obilí, maso, sýr, luštěniny, ovoce, snopy) a stád a volný vůz
+ * s voly (`leavingCart`). Osivo je v dílu obilí; rezerva osiva vsi zůstává jí – pole zůstávají ve
+ * vsi odkud (návrh Clauda). Zásoby a vybavení (nástroje, zboží řemesel, mince…) si jako dnes část
+ * lidí nebere – ty odnáší jen celá ves (`takeEverything`).
  */
 function takeHouseholdShare(
   state: VillageState,
   leavers: readonly Person[],
   day: number,
-): Pick<MovingHousehold, 'food' | 'herds' | 'young'> {
+): Pick<MovingHousehold, 'food' | 'herds' | 'young' | 'cart'> {
   const fraction = state.people.length > 0 ? leavers.length / state.people.length : 0;
   const sheaves = sheavesOutlook(state, day);
   const ownStoresKg = Math.max(0, Math.max(0, state.storesKg) - reservedSeedKg(state));
@@ -145,10 +165,16 @@ function takeHouseholdShare(
     if (adults > 0) herds[species] = adults;
     if (taken.young[species] > 0) young[species] = taken.young[species];
   }
+  // volný vůz s voly (migration.md – Vůz při odchodu), jako `takeShare` části lidí
+  const cart = leavingCart(state, day);
+  if (cart) takeLeavingCart(state, cart);
   return {
     food,
     ...(Object.keys(herds).length > 0 ? { herds } : {}),
     ...(Object.keys(young).length > 0 ? { young } : {}),
+    ...(cart
+      ? { cart: { kind: cart.cart.kind, builtDay: cart.cart.builtDay, oxen: cart.oxen } }
+      : {}),
   };
 }
 
@@ -190,6 +216,7 @@ export function applyMoveOut(
     people,
     ...share,
     ...(laid === null ? {} : { arms: laid }),
+    ...(body.loot === undefined ? {} : { loot: structuredClone(body.loot) }),
   };
   const ref = `move:${body.journeyId}:${body.personId}`;
   state.outbox = [
@@ -239,9 +266,11 @@ function movedEvent(
 /**
  * Rodina přišla (mutuje; `household-arrives`): lidé dostanou nová id (`rehomePeople`), bydlí
  * v obydlí `dwellingId`, stojí-li (`dwellingStands`), jinak v `newcomerHome`, jinak v hostitelském
- * (`hostDwellingId`); vrácená rodina (`back` – cíl zanikl) jde rovnou do `newcomerHome`. Nejsou
- * už muži rodu ani šlechtici (jako cizinci – `settleStrangers`). Zásoby jdou do zásob vsi, zvířata
- * do stád (dospělí `herdIn`, mláďata do `livestock.young`). Vrací zápis kroniky.
+ * (`hostDwellingId`); vrácená rodina (`back` – cíl zanikl) jde rovnou do `newcomerHome`. Ves je
+ * téhož rodu, proto muži rodu a šlechtici zůstávají, čím jsou, a muži rodu se zapíší do `lineMoves`
+ * (jako dosazený vojvoda – `settleAppointee`; podle toho je rod najde). Zásoby jdou do zásob vsi,
+ * zvířata do stád (dospělí `herdIn`, mláďata do `livestock.young`), vůz do vozů a voli bez ohrady
+ * (`looseOxen`), kořist nastěhovaného do zásob (`addLoot`). Vrací zápis kroniky.
  */
 export function settleHousehold(
   state: VillageState,
@@ -250,12 +279,22 @@ export function settleHousehold(
 ): ChronicleEvent[] {
   const { household } = body;
   const people = structuredClone(household.people);
-  for (const p of people) {
-    delete p.line;
-    delete p.noble;
-  }
-  const { arrivals } = rehomePeople(state, people);
+  const { arrivals, idMap } = rehomePeople(state, people);
   state.people.push(...arrivals);
+  // muži rodu z jiné vsi rodu – nová id si rod najde podle přesunu (family-tree.md)
+  if (body.fromVillageId !== '') {
+    for (const p of household.people) {
+      const id = idMap.get(p.id);
+      if (p.line !== true || id === undefined) continue;
+      recordLineMove(state, {
+        fromVillageId: body.fromVillageId,
+        fromPersonId: p.id,
+        personId: id,
+        day,
+        ...parentsOf(p),
+      });
+    }
+  }
   const home =
     body.back !== true && dwellingStands(state, body.dwellingId)
       ? body.dwellingId
@@ -272,6 +311,16 @@ export function settleHousehold(
       young[species] += Math.max(0, n);
     }
   }
+  if (household.cart !== undefined) {
+    addCart(state, household.cart.kind, household.cart.builtDay);
+    if (household.cart.oxen.length > 0) {
+      state.looseOxen = [
+        ...(state.looseOxen ?? []),
+        ...household.cart.oxen.map((ox) => ({ ...ox })),
+      ];
+    }
+  }
+  if (household.loot !== undefined) addLoot(state, household.loot, day);
   const mover = people.find((p) => p.id === household.moverId);
   return [movedEvent(day, mover ?? {}, arrivals.length, { fromVillage: body.fromName })];
 }

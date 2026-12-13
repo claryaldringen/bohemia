@@ -11,11 +11,15 @@ import {
   houseWorld,
   MANOR_WIFE,
   settleParty,
+  VASSAL_WOMAN,
+  VRBNO_HOME,
   withSecondEnter,
   WOMAN,
   type HouseWorld,
 } from './settle-fixtures';
 import { SUMMER } from './war-fixtures';
+import { kin } from '../../village/__tests__/kin-fixtures';
+import type { Person } from '../../village/types';
 
 // Nastěhovat se (plán Dobytí vsi, fáze 1 – Úloha 3; village-conquest.md – Odzbrojit a nastěhovat se):
 // neozbrojení u dveří obydlí vsi rodu výpravy z ní zmizí a vsi člověka jdou události (`moved-in`,
@@ -36,6 +40,7 @@ const inside = (s: JourneyState): number => {
   const ids = new Set(s.groups.filter((g) => g.inside?.kind === 'house').map((g) => g.id));
   return s.members.filter((m) => m.status === 'active' && ids.has(m.group)).length;
 };
+const kinPerson = (id: number): Person => kin({ id, age: 20, sex: 'female', home: 1 }, SUMMER);
 const kinds = (events: readonly NewVillageEvent[]): string[] => events.map((e) => e.body.kind);
 
 describe('Nastěhovat se', () => {
@@ -233,5 +238,86 @@ describe('Nastěhovat se', () => {
     const r = run(houseWorld({}), two, 80);
     expect(movedIn(r.events)).toHaveLength(1);
     expect(outside(r.state)).toBe(1);
+  });
+
+  it('uprchlý zajatec se nenastěhuje – napřed jde domů (I1)', () => {
+    const s = settleParty({ women: 1 }, { villageId: 'lhota', dwellingId: 5 });
+    s.members[0]!.escapee = 'pr1';
+    const r = run(houseWorld({}), s, 80);
+    expect(movedIn(r.events)).toHaveLength(0);
+    expect(outside(r.state)).toBe(1);
+  });
+
+  it('do opuštěného obydlí se nikdo nenastěhuje (I2)', () => {
+    const r = run(
+      houseWorld({ disused: [5] }),
+      settleParty({ women: 1 }, { villageId: 'lhota', dwellingId: 5 }),
+      80,
+    );
+    expect(movedIn(r.events)).toHaveLength(0);
+    expect(r.state.members).toHaveLength(1);
+  });
+
+  it('svolaná žena vazala (ves jiného rodu) se do obydlí vsi pána nenastěhuje (C3)', () => {
+    const s = settleParty({ women: 1 }, { villageId: 'lhota', dwellingId: 5 });
+    s.members[0]!.ref = { villageId: 'vrbno', personId: VASSAL_WOMAN };
+    s.homes = {
+      vrbno: { ...VRBNO_HOME, cell: { ...VRBNO_HOME.cell }, pos: { ...VRBNO_HOME.pos } },
+    };
+    const r = run(houseWorld({}), s, 80);
+    expect(movedIn(r.events)).toHaveLength(0);
+    expect(eventsOf(r.events, 'vrbno').filter((e) => e.body.kind === 'move-out')).toEqual([]);
+    expect(r.state.members.map((m) => m.ref.personId)).toEqual([VASSAL_WOMAN]);
+  });
+
+  it('kořist nastěhovaných a stádo zmizelého hloučku dojdou do vsi právě jednou (C2)', () => {
+    const s = settleParty({ women: 2 }, { villageId: 'lhota', dwellingId: 5 });
+    const g = s.groups[0]!;
+    s.members[0]!.lootKg = 60;
+    s.members[1]!.lootKg = 40;
+    s.lootFood = { grainKg: 80, legumesKg: 0, meatKg: 20, cheeseKg: 0 };
+    const led = kinPerson(77);
+    s.herd = {
+      group: g.id,
+      livestock: { sheep: 3, goat: 0, pig: 0, cow: 0 },
+      people: [led],
+    };
+    const r = run(houseWorld({}), s, 80);
+    expect(movedIn(r.events)).toHaveLength(2);
+    const returns = eventsOf(r.events, 'lhota').filter((e) => e.body.kind === 'campaign-return');
+    const loots = returns.map((e) => (e.body.kind === 'campaign-return' ? e.body.result : null)!);
+    const sum = (k: 'grainKg' | 'meatKg'): number =>
+      loots.reduce((n, x) => n + (x.loot?.[k] ?? 0), 0);
+    expect(sum('grainKg')).toBeCloseTo(80);
+    expect(sum('meatKg')).toBeCloseTo(20);
+    expect(loots.reduce((n, x) => n + (x.loot?.livestock.sheep ?? 0), 0)).toBe(3);
+    expect(loots.flatMap((x) => x.people ?? []).map((p) => p.id)).toEqual([77]);
+    expect(r.state.lootFood).toBeUndefined();
+    expect(r.state.herd).toBeUndefined();
+    expect(r.state.phase).toBe('done');
+  });
+
+  it('kořist nastěhovaného do jiné vsi rodu jde s rodinou (move-out nese loot) (C2)', () => {
+    const s = settleParty({ women: 1 }, { villageId: 'brod', dwellingId: 4 });
+    s.members[0]!.lootKg = 50;
+    s.lootFood = { grainKg: 50, legumesKg: 0, meatKg: 0, cheeseKg: 0 };
+    const r = run(houseWorld({}), s, 80);
+    const out = eventsOf(r.events, 'lhota').find((e) => e.body.kind === 'move-out')!;
+    expect(out.body).toMatchObject({ kind: 'move-out', loot: { grainKg: 50 } });
+    expect(r.events.filter((e) => e.body.kind === 'campaign-return')).toEqual([]);
+    expect(r.state.lootFood).toBeUndefined();
+  });
+
+  it('stádo hloučku, který se celý nastěhoval, převezme jiný hlouček výpravy (C2)', () => {
+    const base = settleParty({ women: 1 }, { villageId: 'lhota', dwellingId: 5 });
+    const s = withSecondEnter(base, { kind: 'house', villageId: 'lhota', dwellingId: 5 });
+    const [first, second] = s.groups;
+    // druhý hlouček nemá kam vejít – zůstane stát venku
+    delete second!.entering;
+    s.herd = { group: first!.id, livestock: { sheep: 2, goat: 0, pig: 0, cow: 0 } };
+    const r = run(houseWorld({}), s, 80);
+    expect(movedIn(r.events)).toHaveLength(1);
+    expect(r.state.herd?.group).toBe(second!.id);
+    expect(r.events.filter((e) => e.body.kind === 'campaign-return')).toEqual([]);
   });
 });

@@ -18,6 +18,16 @@ import { LAUNCH, SUMMER, flat, world as clock } from './war-fixtures';
 
 export const LHOTA_CELL: GridCell = { x: 0, y: 0 };
 export const BROD_CELL: GridCell = { x: 2, y: 0 };
+/** Ves vazala `vrbno` (rod 'h3') – její muži jdou s výpravou pána jako svolaní (C3). */
+export const VRBNO_CELL: GridCell = { x: 3, y: 0 };
+/** Žena z Vrbna (osoba 50, zemnice 7). */
+export const VASSAL_WOMAN = 50;
+export const VRBNO_HOME = {
+  villageId: 'vrbno',
+  name: 'Vrbno',
+  cell: VRBNO_CELL,
+  pos: { x: 880, z: 0 },
+};
 const HOME = { villageId: 'lhota', name: 'Lhota', cell: LHOTA_CELL, pos: { x: 880, z: 0 } };
 
 /** První žena z výpravy (osoba 10 Lhoty). */
@@ -60,32 +70,57 @@ function brodVillage(): VillageState {
   });
 }
 
+function vrbnoVillage(): VillageState {
+  return village(
+    [person(1, 7, 40, 'male'), person(VASSAL_WOMAN, 7, 30, 'female')],
+    [{ ...dwelling(7), position: at(100) }],
+    { manorId: null, lastDay: SUMMER },
+  );
+}
+
 export interface HouseWorld extends CampaignWorld {
   /** Tentýž svět, kde ves zapsala den `day` (`lastDay`). */
   advanced(day: number): HouseWorld;
 }
 
-/** Svět s `lhota`, `brod` a `knezice`; `residents` – kolik cizích obyvatel má obydlí Lhoty, `peace` – bez války. */
+/**
+ * Svět s `lhota`, `brod`, `knezice` a vsí vazala `vrbno`; `residents` – kolik cizích obyvatel má
+ * obydlí Lhoty, `peace` – bez války, `disused` – opuštěná obydlí Lhoty (`disusedDay`).
+ */
 export function houseWorld(
-  opts: { residents?: Record<number, number>; peace?: true; lastDay?: number } = {},
+  opts: {
+    residents?: Record<number, number>;
+    peace?: true;
+    lastDay?: number;
+    disused?: readonly number[];
+  } = {},
 ): HouseWorld {
   const lhota = lhotaVillage(opts.residents ?? {});
+  for (const d of lhota.dwellings) if (opts.disused?.includes(d.id)) d.disusedDay = SUMMER - 30;
   const brod = brodVillage();
   const knezice = enemyVillage();
-  for (const v of [lhota, brod]) if (opts.lastDay !== undefined) v.lastDay = opts.lastDay;
+  const vrbno = vrbnoVillage();
+  for (const v of [lhota, brod, vrbno]) if (opts.lastDay !== undefined) v.lastDay = opts.lastDay;
   const maps: Record<string, CampaignMap> = {
     lhota: { landscape: flat(), obstacles: null, villageIds: ['lhota'] },
     brod: { landscape: flat(), obstacles: null, villageIds: ['brod'] },
     knezice: { landscape: flat(), obstacles: null, villageIds: ['knezice'] },
+    vrbno: { landscape: flat(), obstacles: null, villageIds: ['vrbno'] },
   };
   const cells: Record<string, GridCell> = {
     lhota: LHOTA_CELL,
     brod: BROD_CELL,
     knezice: KNEZICE_CELL,
+    vrbno: VRBNO_CELL,
   };
-  const states: Record<string, VillageState> = { lhota, brod, knezice };
-  const houses: Record<string, string> = { lhota: 'h1', brod: 'h1', knezice: 'h2' };
-  const names: Record<string, string> = { lhota: 'Lhota', brod: 'Brod', knezice: 'Kněžice' };
+  const states: Record<string, VillageState> = { lhota, brod, knezice, vrbno };
+  const houses: Record<string, string> = { lhota: 'h1', brod: 'h1', knezice: 'h2', vrbno: 'h3' };
+  const names: Record<string, string> = {
+    lhota: 'Lhota',
+    brod: 'Brod',
+    knezice: 'Kněžice',
+    vrbno: 'Vrbno',
+  };
   const w: HouseWorld = {
     clock,
     landscapeOf: (c) =>
@@ -98,7 +133,11 @@ export function houseWorld(
     villageGone: (id) => !(id in states),
     alarmOf: (id) =>
       id in houses
-        ? { playerId: id === 'knezice' ? 'p2' : 'p1', npc: false, houseId: houses[id]! }
+        ? {
+            playerId: id === 'knezice' ? 'p2' : id === 'vrbno' ? 'p3' : 'p1',
+            npc: false,
+            houseId: houses[id]!,
+          }
         : null,
     villageNameOf: (id) => names[id] ?? null,
     enemyHouses: new Set(opts.peace ? [] : ['h2']),

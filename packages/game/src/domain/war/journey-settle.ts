@@ -4,11 +4,14 @@ import { dwellingResidents } from '../village/people/people';
 import type { GridCell } from '../village/people/world-grid';
 import { APPOINT_LORD } from '../village/rules/rules-lord';
 import { DWELLINGS } from '../village/rules';
+import { dwellingStands } from '../village/people/household-move';
 import type { VillageState } from '../village/types';
 import type { NewVillageEvent } from '../village/core/inbox';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { bringFoodHome } from './journey-food';
 import { homeOf, isCaptive } from './journey-homes';
+import { carriesPlague } from '../village/disasters/plague-carriers';
+import { keepHerd, lootHome, sendLoot, takeMembersLoot } from './journey-raid';
 import { houseOccupants, isArmedMember } from './journey-inside';
 import { quiversHome } from './journey-quiver';
 import type { EnterTarget, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
@@ -64,22 +67,46 @@ export function dwellingRoom(
   dwellingId: number,
 ): number {
   const dwelling = village.dwellings.find((d) => d.id === dwellingId);
-  if (dwelling === undefined) return 0;
+  // opuštěné obydlí (i vyhořelý dvorec) je pro ves totéž co žádné (`dwellingStands`)
+  if (dwelling === undefined || !dwellingStands(village, dwellingId)) return 0;
   const taken =
     dwellingResidents(village, dwellingId) + pendingMovedIn(s, villageId, village, dwellingId);
   return Math.max(0, DWELLINGS[dwelling.type].capacity - taken);
 }
 
-/** Může se člen výpravy nastěhovat (Rozhodnutí plánu 1)? Živý, ne zajatec, neozbrojený, ne muž rodu a nebydlí ve svém sídle. */
+/**
+ * Smí se člen výpravy nastěhovat (Rozhodnutí plánu 1; závěrečná recenze C3, I1)? Jedna odpověď pro
+ * krok i ověření příkazu, bez otázky na zbraň (tu zná každý po svém): živý, ne zajatec ani uprchlý
+ * zajatec (ten jde napřed domů – `captive-returns`), ne muž rodu, jeho domovská ves `home` je rodu
+ * výpravy (`homeHouseId` – svolaný muž vazala ne: jeho rodina a díl zásob vazalovy vsi by přešly
+ * k pánovi) a nebydlí v jejím sídle (rodina vojvody – jinak by s ní šel i vojvoda).
+ */
+export function maySettleIn(
+  s: Pick<JourneyState, 'houseId'>,
+  m: Pick<JourneyMember, 'status' | 'captive' | 'escapee' | 'line' | 'ref'>,
+  home: VillageState,
+  homeHouseId: string | null,
+): boolean {
+  if (!settlerByRole(m)) return false;
+  if (homeHouseId === null || homeHouseId !== s.houseId) return false;
+  const person = home.people.find((p) => p.id === m.ref.personId);
+  return person !== undefined && person.dwellingId !== villageSeatId(home);
+}
+
+/** Část `maySettleIn`, která nepotřebuje ves: živý, ne zajatec, uprchlý zajatec ani muž rodu. */
+function settlerByRole(m: Pick<JourneyMember, 'status' | 'captive' | 'escapee' | 'line'>): boolean {
+  return m.status === 'active' && !isCaptive(m) && m.escapee === undefined && m.line !== true;
+}
+
+/** Může se člen výpravy nastěhovat (`maySettleIn`) a je neozbrojený (`isArmedMember`)? */
 function mayMoveIn(s: JourneyState, m: JourneyMember, ctx: TickContext): boolean {
-  if (m.status !== 'active' || isCaptive(m) || m.line === true) return false;
-  if (isArmedMember(s, m, ctx)) return false;
+  if (!settlerByRole(m) || isArmedMember(s, m, ctx)) return false;
   const home = ctx.world.villageAt(m.ref.villageId, s.day);
   if (home === null) throw new MissingData([], [m.ref.villageId]);
-  const person = home.people.find((p) => p.id === m.ref.personId);
-  if (person === undefined) return false;
-  // rodina vojvody (sídlo vsi – dvorec, jinak jeho dům) zůstává; jinak by s ní šel i vojvoda
-  return person.dwellingId !== villageSeatId(home);
+  const alarmOf = ctx.world.alarmOf;
+  const owner = alarmOf === undefined ? undefined : alarmOf.call(ctx.world, m.ref.villageId);
+  if (owner === null) throw new MissingData([], [m.ref.villageId]);
+  return maySettleIn(s, m, home, owner?.houseId ?? null);
 }
 
 /** Zapíše do `s.movedIn` jednoho nastěhovaného (stejná ves, obydlí a den se sloučí). */
@@ -103,8 +130,10 @@ function writeMoveIn(
  * (`dwellingRoom`, každý nastěhovaný jedno). Kandidáti jdou v pořadí `s.members`, kdo se nevejde, stojí
  * u dveří. Nastěhovaný z výpravy zmizí (jeho zbylé jídlo jde domů) a vsi člověka jdou události na den
  * výpravy + 1: táž ves `away-ends` a `moved-in`, jiná ves rodu `move-out` s `arrivesDay`
- * (`APPOINT_LORD.daysPerMapStep` za každou mapu vzdálenosti). Hlouček bez lidí, dobytka a vozů
- * zmizí. Vrací nastěhované.
+ * (`APPOINT_LORD.daysPerMapStep` za každou mapu vzdálenosti). Co nastěhovaný nese (`takeMembersLoot`),
+ * jde s ním: v téže vsi `campaign-return`, do jiné vsi v `move-out` s rodinou. Hlouček bez lidí,
+ * dobytka a vozů zmizí; jeho stádo převezme jiný hlouček (`keepHerd`), jinak dojde do vsi obydlí.
+ * Vrací nastěhované.
  */
 export function settleMembers(
   s: JourneyState,
@@ -117,8 +146,9 @@ export function settleMembers(
   if (houseVillageOn(s, g.cell, ctx) !== t.villageId) return [];
   const village = ctx.world.villageAt(t.villageId, s.day);
   if (village === null) throw new MissingData([], [t.villageId]);
-  if (!village.dwellings.some((d) => d.id === t.dwellingId)) return [];
-  // nastěhovat se jde do každého obydlí včetně dvorce a dílny, jen ne do kostela (Rozhodnutí plánu 2)
+  // nastěhovat se jde do každého stojícího obydlí včetně dvorce a dílny, ne do opuštěného
+  // (`dwellingStands` – jako ves) ani do kostela (Rozhodnutí plánu 2)
+  if (!dwellingStands(village, t.dwellingId)) return [];
   const settled: JourneyMember[] = [];
   const day = s.day + 1;
   const event = (villageId: string, body: NewVillageEvent['body']): void => {
@@ -140,6 +170,9 @@ export function settleMembers(
     }
     const homeId = m.ref.villageId;
     const quivers = quiversHome([m]);
+    // co nese, jde s ním (Martin 25. 11. 2026: „Pokud se lidé někam stěhují, berou si úplně vše“):
+    // kořist (`lootKg` – díl `lootFood`) a díl šípů a luků z bojišť
+    const loot = takeMembersLoot(s, [m], 0);
     if (homeId === t.villageId) {
       event(homeId, {
         kind: 'away-ends',
@@ -154,6 +187,7 @@ export function settleMembers(
         personId: m.ref.personId,
         dwellingId: t.dwellingId,
       });
+      if (loot !== null) sendLoot(s, homeId, loot, undefined, false, out);
       writeMoveIn(s, t.villageId, t.dwellingId, day);
     } else {
       const arrivesDay =
@@ -168,20 +202,31 @@ export function settleMembers(
         dwellingId: t.dwellingId,
         arrivesDay,
         ...(quivers ? { quivers } : {}),
+        // kořist dorazí s rodinou (`MovingHousehold.loot`)
+        ...(loot === null ? {} : { loot }),
       });
       // ves obydlí o nich ví až od příjezdu rodiny
       writeMoveIn(s, t.villageId, t.dwellingId, arrivesDay);
     }
     bringFoodHome(s, [m], out, 0, homeId);
+    // hned ze stavu – díl šípů z bojišť dalšího nastěhovaného se počítá ze zbylých lidí
+    s.members = s.members.filter((x) => x !== m);
     settled.push(m);
   }
   if (settled.length === 0) return settled;
-  s.members = s.members.filter((m) => !settled.includes(m));
   const left =
     s.members.some((m) => m.group === g.id) ||
     (s.animals ?? []).some((a) => a.group === g.id) ||
     (s.carts ?? []).some((c) => c.group === g.id);
-  if (!left) s.groups = s.groups.filter((x) => x !== g);
+  if (!left) {
+    s.groups = s.groups.filter((x) => x !== g);
+    // stádo zmizelého hloučku (dobytek, zboží, odvedení, zajatci) převezme jiný hlouček
+    // (`keepHerd`); žádný není – dojde do vsi obydlí, u jehož dveří stojí
+    if (s.herd?.group === g.id) {
+      if (s.groups.length > 0) keepHerd(s);
+      else lootHome(s, g, [], 0, carriesPlague(s.plagueUntil, day), out, t.villageId);
+    }
+  }
   return settled;
 }
 
