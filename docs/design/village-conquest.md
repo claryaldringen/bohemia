@@ -1,6 +1,7 @@
 # Dobytí vsi – dvě vsi na jedné mapě
 
-> **Stav:** návrh k odsouhlasení (13. 12. 2026 – dvě vsi na jedné mapě, dům bez stavu obsazený). Navazuje na [dobývání budov](building-capture.md)
+> **Stav:** schváleno (Martin 13. 12. 2026: „ano“) – dvě vsi na jedné mapě, dům bez stavu
+> obsazený; čeká na plán a implementaci. Navazuje na [dobývání budov](building-capture.md)
 > (probít se, vybavení budov), [skupiny](groups.md) (les, zajetí, dezerce), [stěhování](migration.md),
 > [seniorát](seniorate.md) (ves bez muže rodu) a [vazalství](vassalage.md) (postoupení vsí).
 > Dvorec jako samostatná budova je další návrh.
