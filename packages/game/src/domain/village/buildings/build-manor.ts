@@ -8,7 +8,7 @@ import { checkManorPlacement } from '../placement/placement-manor';
 import { canonicalPlot } from '../placement/placement-geometry';
 import type { PlacementVillage } from '../placement/placement-types';
 import { villageNetWalk } from '../paths/village';
-import { villageManorId } from '../people/manor';
+import { burntManor, villageManorId } from '../people/manor';
 import { recordSpared } from '../people/sacred';
 import { dwellingBuildLabor } from '../rules';
 import type { Construction, DwellingPlot, Position, VillageState } from '../types';
@@ -44,7 +44,7 @@ export function manorBuildProblem(
 ): string | null {
   if (villageManorId(state) !== null) return MANOR_STANDS;
   // vyhořelý kamenný dvorec drží roli dál (zdi stojí) – druhý dvorec se nestaví
-  if (state.dwellings.some((d) => d.id === state.manorId && d.roofBurnedDay !== undefined)) {
+  if (burntManor(state)) {
     return MANOR_STANDS;
   }
   const building = state.constructions.some(

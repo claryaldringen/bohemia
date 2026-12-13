@@ -39,7 +39,7 @@ import {
 import type { VillageChurch } from './church-view';
 import type { PremiumSource } from './premium-view';
 import type { LeaveDirection } from './departure-view';
-import type { VillageManor } from './manor-view';
+import type { StoneManorView, VillageManor } from './manor-view';
 import type { FieldDamageView, WildlifeSpeciesView } from './wildlife-view';
 import { partLossRows, type PartLossRow, type PartProtectionView } from './disasters-view';
 import type { VillageHorses } from './horse-view';
@@ -222,6 +222,8 @@ type SelectionKinds =
       workshop: SelectionWorkshop | null;
       /** Dvorec vojvody (trade.md) – vylepšení vsi; obyčejné obydlí null. */
       manor: VillageManor | null;
+      /** Vyhořelý kamenný dvorec: nová střecha (`VillageView.burntManor`); jiné obydlí chybí. */
+      roofManor?: StoneManorView;
       /** Zásoby zboží vsi na dvorci (hides-honey.md); jiné obydlí nebo ves bez zboží null. */
       wares?: WaresView | null;
       /** Svíčky na dvorci (hides-honey.md – Spotřeba vosku – svíčky); jiné obydlí nebo ves bez potřeby chybí. */
@@ -1288,6 +1290,9 @@ function selectionKinds(
         : null,
       workshop: view ? workshopDetails(view, household.dwellingId) : null,
       manor: view?.manor?.dwellingId === household.dwellingId ? view.manor : null,
+      ...(view?.burntManor?.dwellingId === household.dwellingId
+        ? { roofManor: view.burntManor.stone }
+        : {}),
       ...(view?.manor?.dwellingId === household.dwellingId ? { wares: view.wares } : {}),
       ...(view?.manor?.dwellingId === household.dwellingId && view.candles
         ? { candles: view.candles }

@@ -160,3 +160,9 @@ Rozhodnuto (návrh Clauda, 13. 12. 2026 – Martin smí vetovat):
    postavit novou střechu za práci a dřevo střechy.
 2. **Správce a nový dvorec** – správce (i NPC rodu) postaví nový dvorec ve vsi bez dvorce jako
    ostatní obydlí za nepřítomného hráče; přestavbu na kámen nikdy.
+3. **Správce a střecha vyhořelého kamenného dvorce** – správce (i NPC rodu) postaví novou střechu
+   vyhořelého kamenného dvorce, jako NPC opravuje střechu vyhořelého kostela; jinak by ves bez
+   hráče zůstala bez dvorce natrvalo (nový dvorec vedle stojících zdí se nestaví). Tlačítko
+   Postavit střechu je i v panelu vyhořelého dvorce samotného (jde ho vybrat ve scéně), ne jen na
+   sídle vsi – ves bez vojvody sídlo nemá. Dosazený vojvoda a cizí družina se do vyhořelého dvorce
+   nenastěhují, nastěhují se do prvního obyvatelného obydlí. Vrátit na vyhořelý dvorec nejde.

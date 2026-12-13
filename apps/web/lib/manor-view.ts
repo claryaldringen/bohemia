@@ -32,6 +32,7 @@ import {
   stoneManorCost,
   stoneManorRoofCost,
   stoneManorRoofProblem,
+  burntManor,
   villageManor,
   villageSeat,
   type ChurchCost,
@@ -301,7 +302,12 @@ function stoneField(state: VillageState, day: number): { stone?: StoneManorView 
     };
   }
   // shořelý kamenný dvorec: zdi stojí, sídlo je dům vojvody, zbývá nová střecha
-  if (!state.dwellings.some((d) => d.stone === true && d.roofBurnedDay !== undefined)) return {};
+  return roofField(state);
+}
+
+/** Nová střecha vyhořelého kamenného dvorce (`StoneManorView.roof`); bez vyhořelého dvorce prázdné. */
+function roofField(state: VillageState): { stone?: StoneManorView } {
+  if (!burntManor(state)) return {};
   const cost = stoneManorRoofCost();
   return {
     stone: {
@@ -313,6 +319,18 @@ function stoneField(state: VillageState, day: number): { stone?: StoneManorView 
       roof: true,
     },
   };
+}
+
+/**
+ * Vyhořelý kamenný dvorec pro jeho vlastní panel (manor.md – Rozhraní): tlačítko Postavit střechu
+ * je na dvorci samotném, i ve vsi bez vojvody (bez sídla `manorView` nic nevrací). Jinak undefined.
+ */
+export function burntManorView(
+  state: VillageState,
+): { dwellingId: number; stone: StoneManorView } | undefined {
+  const manor = burntManor(state);
+  const stone = roofField(state).stone;
+  return manor && stone ? { dwellingId: manor.id, stone } : undefined;
 }
 
 /** Sídlo vsi (dvorec, jinak dům vojvody) pro pohled na ves; bez sídla null. */

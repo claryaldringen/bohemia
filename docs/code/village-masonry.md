@@ -131,7 +131,13 @@ stoneManorCost() }` (s `roofOnly` `stoneManorRoofCost()`); každé místo, kter�
   (`siteMasters` v `church-build.ts` přidá stavbě `roofOnly` kamenného dvorce obor stavbyvedoucího), jinak
   by ves bez huti uvázla v domě vojvody. Střecha kostela beze změny (huť vyžaduje). Po dostavění `finishStoneManor`
   smaže `roofBurnedDay` i `disusedDay`, `villageManorId` je zase dvorec a vojvoda se do něj nastěhuje
-  (`moveLordIntoManor`). Tlačítko ve webu a záměr jsou až v úloze o rozhraní.
+  (`moveLordIntoManor`). Tlačítko je v panelu vyhořelého dvorce samotného (`VillageView.burntManor`,
+  `burntManorView` v `manor-view.ts`; `details.roofManor` → `StoneManorButton`), ne jen na sídle vsi –
+  ves bez vojvody sídlo nemá. Kontrolu „vyhořelý kamenný dvorec“ dělá jediná funkce `burntManor`
+  (`people/manor.ts`), `isHabitable` vybírá domov pro příchozí (`settleAppointee`, `settleStrangers`
+  – do vyhořelých zdí se nestěhují). Správce i NPC rod ji staví v `manorStep` (`stone-manor-roof`,
+  návrh Clauda 13. 12. 2026). `restoreStructure` vyhořelý dvorec nevrátí (`MANOR_STAYS`). Zrušení
+  nového dvorce vrací i klády plotu dvora (`returnConstructionWood` – `manorFence`).
 
 ## Stavba kostela
 

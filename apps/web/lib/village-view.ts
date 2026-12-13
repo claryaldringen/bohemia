@@ -117,7 +117,7 @@ import {
   sowingSeedView,
   vineyardSquareView,
 } from './village-view-fields';
-import { manorView } from './manor-view';
+import { burntManorView, manorView } from './manor-view';
 import { wildlifeView, type VillageWildlife } from './wildlife-view';
 import { disasterChronicleFields, weatherView, type WeatherView } from './disasters-view';
 import { personPortrait, scenePersons, type DwellingResident } from './person-view';
@@ -970,6 +970,7 @@ export function buildVillageView(
     purchases: purchaseViews(state),
     lastMarriageDay: lastMarriageDay(state),
     manor: manorView(state, day, context.huntRunning ?? false),
+    ...burntManorField(state),
     ...wildlifeField(state, day),
     ...weatherField(state, day),
     ...contagionField(state),
@@ -981,6 +982,12 @@ export function buildVillageView(
 }
 
 /** Dvorec pro kurzor „Domů“ (`manorArea`); ves bez hotového dvorce – bez pole. */
+/** Vyhořelý kamenný dvorec pro jeho panel (`VillageView.burntManor`). */
+function burntManorField(state: VillageState): Pick<VillageView, 'burntManor'> {
+  const burnt = burntManorView(state);
+  return burnt ? { burntManor: burnt } : {};
+}
+
 function manorAreaField(
   state: VillageState,
   landscape: Landscape,

@@ -218,6 +218,22 @@ describe('settleAppointee', () => {
     expect(state.storesKg).toBeCloseTo(10 + p.food.grainKg, 5);
   });
 
+  it('vyhořelý kamenný dvorec není domov – dosazený vojvoda i cizí družina do obydlí se střechou', () => {
+    const burnt = (): VillageState => {
+      const s = lordlessVillage();
+      Object.assign(s.dwellings[0]!, { stone: true, roofBurnedDay: DAY - 5, disusedDay: DAY - 5 });
+      return s;
+    };
+    const state = burnt();
+    settleAppointee(state, DAY + 4, party());
+    const arrived = state.people.filter((x) => x.id >= 500);
+    expect(arrived).toHaveLength(5);
+    expect(arrived.every((x) => x.dwellingId === 2)).toBe(true);
+    const strangers = forNewHolder(burnt());
+    settleAppointee(strangers, DAY + 4, party(), 'w');
+    expect(strangers.people.filter((x) => x.id >= 500).every((x) => x.dwellingId === 2)).toBe(true);
+  });
+
   it('ves, která už vojvodu má, družinu jen přijme (kronika line-arrived)', () => {
     const state = lordVillage();
     state.nextId = 500;

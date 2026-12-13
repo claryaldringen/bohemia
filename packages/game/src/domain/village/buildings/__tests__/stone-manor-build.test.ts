@@ -18,6 +18,7 @@ import { cancelConstruction } from '../cancel-construction';
 import { repairNeedPerDay, wantsRebuild } from '../dwellings';
 import { manorBuildProblem, MANOR_STANDS } from '../build-manor';
 import { applyBuildIntent } from '../build-intent';
+import { MANOR_STAYS, restoreStructure } from '../structure-use';
 import { startStoneManor, startStoneManorRoof, stoneManorRoofProblem } from '../stone-manor';
 
 // Kamenný dvorec – stavba v simulaci, dokončení, nechátrá, požár (manor.md – Druhy dvorce).
@@ -242,6 +243,14 @@ describe('kamenný dvorec – požár a nová střecha', () => {
     expect(
       applyBuildIntent(ok, ok.lastDay, landscape, EMPTY, { kind: 'stone-manor-roof' }).ok,
     ).toBe(false);
+  });
+
+  it('Vrátit na vyhořelý kamenný dvorec nejde – čeká na novou střechu', () => {
+    const s = burnt();
+    const m = manorDwelling(s);
+    m.disusedDay = s.lastDay;
+    const r = restoreStructure(s, s.lastDay, { structure: 'dwelling', id: m.id });
+    expect(r).toEqual({ ok: false, reason: MANOR_STAYS });
   });
 
   it('nová střecha nejde na dvorci se střechou ani při běžící stavbě', () => {

@@ -88,6 +88,9 @@ export function moveRelocatedHousehold(
  * vrátí“). Neskácené vyhrazené stromy se zrušením stavby uvolní samy.
  */
 export function returnConstructionWood(state: VillageState, c: Construction): void {
+  // plot dvora nového dvorce se do zrušení nestavěl – jeho dřevo se vrací celé
+  if (c.manorFence)
+    addLogs(state, c.manorFence.wood.fromPile + c.manorFence.wood.felled, c.position);
   if (!c.wood) return;
   const progress = c.cost > 0 ? Math.min(1, c.done / c.cost) : 0;
   const builtIn = Math.floor(c.wood.trees * progress);

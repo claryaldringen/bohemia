@@ -508,11 +508,7 @@ export function SelectionPanel({
   } else {
     // dvorec vojvody (trade.md) – i když je to zatím zemnice zakladatelů
     portrait = details.manor ? (
-      <Portrait
-        icon={details.manor.look.icon}
-        name={details.manor.look.name}
-        fallback={`/icons/build/${details.type}.png`}
-      />
+      <Portrait icon={details.manor.look.icon} name={details.manor.look.name} />
     ) : details.lordWifeHome ? (
       // dům vedlejší manželky jmenuje vojvodu – slova jen v popisku (lord.md – Kde se jméno ukazuje)
       <Tooltip content={details.lordWifeHome} placement="above">

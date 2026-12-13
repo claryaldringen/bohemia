@@ -63,7 +63,7 @@ import {
   type FieldCapacity,
 } from '@bohemia/game';
 
-import { type VillageManor } from './manor-view';
+import { type StoneManorView, type VillageManor } from './manor-view';
 import type { FieldDamageView, VillageWildlife } from './wildlife-view';
 import type {
   DisasterChronicleEntry,
@@ -891,6 +891,8 @@ export interface VillageView {
    * a obchod se sousedy; dokud zakladatelé první zemnici staví, null.
    */
   manor: VillageManor | null;
+  /** Vyhořelý kamenný dvorec (zdi bez střechy) s cenou nové střechy; jinak chybí. */
+  burntManor?: { dwellingId: number; stone: StoneManorView };
   /** Zásoby zboží – kůže, kožešiny, med, vosk (hides-honey.md); null = ves žádné nemá. */
   wares: VillageSummary['wares'];
   /** Divoká zvěř vsi – hrubé stavy druhů a podklady upozornění (wildlife.md); chybí = ještě není. */

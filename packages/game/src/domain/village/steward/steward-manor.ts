@@ -1,7 +1,7 @@
 import { tileCenterWorld } from '../../landscape';
 import { manorBuildProblem } from '../buildings/build-manor';
 import { CANNOT_AFFORD, NO_WOOD } from '../buildings/build-intent';
-import { villageManorId } from '../people/manor';
+import { burntManor, villageManorId } from '../people/manor';
 import { manorPlotAt } from '../placement/placement-manor';
 import { placementVillageOf } from '../placement/placement-village';
 import { CHURCH } from '../rules/rules-masonry';
@@ -13,7 +13,7 @@ import { meadowTilesNearCentre } from './steward-land';
 // Správce a nový dvorec (manor.md – Ves bez dvorce; Otázka 2, návrh Clauda 13. 12. 2026): ves bez
 // dvorce (ani rozestavěného), jejíž dvorec zanikl, si ho za nepřítomného hráče postaví jako
 // ostatní obydlí – cena předem, dřevo, veto hráče. Přestavbu na kámen správce nikdy nezačne –
-// je to drahá volba hráče. Rozhoduje jen v den správce, výsledek nezávisí na kouscích dopočtu.
+// je to drahá volba hráče; novou střechu vyhořelého kamenného dvorce ale ano (nejde o volbu, zdi stojí). Rozhoduje jen v den správce, výsledek nezávisí na kouscích dopočtu.
 
 type ManorContext = Pick<StewardContext, 'day' | 'landscape' | 'obstacles'>;
 
@@ -26,6 +26,9 @@ export function manorStep(state: VillageState, ctx: ManorContext): boolean {
   // ves po příjezdu bez obydlí, opuštěná a vymřelá dvorec nezakládá (staví ji hráč, nebo nic)
   if (state.dwellings.length === 0 || state.extinctDay !== undefined) return false;
   if (state.abandonedDay !== undefined) return false;
+  // vyhořelý kamenný dvorec: nová střecha jako u vyhořelého kostela (návrh Clauda 13. 12. 2026 –
+  // jinak by ves bez hráče zůstala bez dvorce natrvalo; nový dvorec se vedle zdí nestaví)
+  if (burntManor(state)) return startStewardBuild(state, ctx, { kind: 'stone-manor-roof' }).ok;
   if (villageManorId(state) !== null || manorBuildProblem(state) !== null) return false;
   const village = placementVillageOf(state, ctx.day);
   const tiles = meadowTilesNearCentre(state, ctx.day, ctx.landscape, CHURCH.npc.searchTiles);

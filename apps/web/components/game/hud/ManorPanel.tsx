@@ -216,9 +216,8 @@ function SlavesStat({ slaves }: { slaves: { all: number; baptized: number } }): 
   );
 }
 
-/** Ikona kamenného dvorce; dokud soubor nevznikne (úloha 7), nastoupí ikona dvorce. */
+/** Ikona kamenného dvorce. */
 const STONE_MANOR_ICON = '/icons/build/dvorec-kamen.png';
-const STONE_MANOR_FALLBACK = '/icons/build/dvorec.png';
 /** Ikona Postavit střechu – krov a střecha. */
 const ROOF_ICON = '/icons/build/tesar.png';
 
@@ -226,7 +225,7 @@ const ROOF_ICON = '/icons/build/tesar.png';
  * Přestavět na kámen, u shořelého kamenného dvorce Postavit střechu (manor.md – Rozhraní): ikona,
  * cena v popisku (čd, vápno, kámen, klády), důvod, proč nejde, u kurzoru. Dokud příkaz běží, stojí.
  */
-function StoneManorButton({
+export function StoneManorButton({
   stone,
   onRebuild,
   onRoof,
@@ -265,15 +264,6 @@ function StoneManorButton({
           width={40}
           height={40}
           className="h-full w-full"
-          {...(roof
-            ? {}
-            : {
-                onError: (e) => {
-                  if (!e.currentTarget.src.endsWith(STONE_MANOR_FALLBACK)) {
-                    e.currentTarget.src = STONE_MANOR_FALLBACK;
-                  }
-                },
-              })}
         />
       </button>
     </Tooltip>

@@ -58,6 +58,21 @@ describe('správce a dvorec', () => {
     expect(s.constructions.filter((c) => (c.kind as string) === 'stone-manor')).toHaveLength(0);
   });
 
+  it('vyhořelý kamenný dvorec: správce postaví novou střechu (ne nový dvorec)', () => {
+    const s = withoutManor();
+    const manor = s.dwellings[0]!;
+    s.manorId = manor.id;
+    Object.assign(manor, { type: 'dvorec-srub', stone: true, roofBurnedDay: DAY - 3 });
+    expect(manorStep(s, ctx)).toBe(true);
+    const site = s.constructions.find((c) => c.kind === 'stone-manor');
+    expect(site?.stoneManor?.roofOnly).toBe(true);
+    expect(site?.dwellingId).toBe(manor.id);
+    expect(isStewardBuilt(s, site!.id)).toBe(true);
+    expect(s.constructions.some((c) => c.dwellingType === 'dvorec')).toBe(false);
+    // běžící střecha se nezačíná podruhé
+    expect(manorStep(s, ctx)).toBe(false);
+  });
+
   it('ves se dvorcem nic nestaví', () => {
     const s = withBuiltFirstDwelling(
       foundVillage({ seed: 3, day: DAY, dwellingPosition: { x: -100, z: -20, rotation: 0 } }),

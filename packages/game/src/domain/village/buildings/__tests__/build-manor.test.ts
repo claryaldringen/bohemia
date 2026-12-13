@@ -12,6 +12,8 @@ import { plotHousePosition } from '../../placement/placement-geometry';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 import type { Dwelling, Position, VillageState } from '../../types';
+import { cancelConstruction } from '../cancel-construction';
+import { woodLogs } from '../../forest/wood';
 import { MANOR_BUILDING, MANOR_STANDS, manorBuildProblem } from '../build-manor';
 import { applyBuildIntent } from '../build-intent';
 import { manorBuildCost } from '../costs';
@@ -107,6 +109,18 @@ describe('postavit dvorec', () => {
     expect(site.plot?.yard).toBeDefined();
     expect(site.manorFence).toBeDefined();
     expect(villageManorId(r.state)).toBeNull();
+  });
+
+  it('zrušení nového dvorce vrátí dřevo domu i plotu dvora', () => {
+    const { s } = withoutManor();
+    const before = woodLogs(s);
+    const r = applyBuildIntent(s, s.lastDay, landscape, EMPTY, { kind: 'manor', ...manorSite(s) });
+    if (!r.ok) throw new Error(r.reason);
+    const site = r.state.constructions.find((c) => c.dwellingType === 'dvorec')!;
+    expect(site.manorFence!.wood.fromPile).toBeGreaterThan(0);
+    expect(woodLogs(r.state)).toBeLessThan(before);
+    const back = cancelConstruction(r.state, r.state.lastDay, site.id);
+    expect(woodLogs(back)).toBe(before);
   });
 
   it('od novinky roubení srubový dvorec', () => {

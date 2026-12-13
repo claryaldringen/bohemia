@@ -13,7 +13,7 @@ import {
 import { currentLord, isLineMan, isDynastyTracked, moveIntoManor, wivesOf } from './dynasty';
 import { isVillageExtinct } from '../core/extinction';
 import { removePeople } from './kinship';
-import { villageManorId } from './manor';
+import { isHabitable, villageManorId } from './manor';
 import { villageSeatId } from './seat';
 import { ageYears, isAway } from './people';
 import { APPOINT_LORD } from '../rules/rules-lord';
@@ -240,7 +240,7 @@ function settleStrangers(state: VillageState, party: AppointeeParty): ChronicleE
   state.people.push(...arrivals);
   // nejstarší obydlí mimo dvorec, jinak dvorec
   const manor = villageSeatId(state);
-  const home = state.dwellings.find((d) => d.id !== manor)?.id ?? manor;
+  const home = state.dwellings.find((d) => d.id !== manor && isHabitable(d))?.id ?? manor;
   for (const p of arrivals) {
     if (p.dwellingId === ARRIVAL_HOME && home !== undefined && home !== null) p.dwellingId = home;
   }
@@ -293,7 +293,7 @@ export function settleAppointee(
   const man = state.people.find((p) => p.id === manId)!;
   moveIntoManor(state, man);
   // ves bez dvorce (bez obydlí) – příchozí zůstanou ve vsi v nejstarším obydlí, je-li
-  const home = villageManorId(state) ?? state.dwellings[0]?.id;
+  const home = villageManorId(state) ?? state.dwellings.find(isHabitable)?.id;
   if (home !== undefined) {
     for (const p of arrivals) if (p.dwellingId === ARRIVAL_HOME) p.dwellingId = home;
   }

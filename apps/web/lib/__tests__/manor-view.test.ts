@@ -15,7 +15,7 @@ import {
   NOT_YET_KNOWN,
 } from '@bohemia/game';
 import { sceneExpeditions } from '../caravan-view';
-import { manorFamily, manorView } from '../manor-view';
+import { burntManorView, manorFamily, manorView } from '../manor-view';
 import { buildVillageView } from '../village-view';
 
 // Dvorec vojvody a karavany ve scéně (trade.md) – panel obchodu se sousedy zmizel (markets.md).
@@ -518,7 +518,7 @@ describe('Přestavět na kámen v pohledu dvorce', () => {
   it('shořelý kamenný dvorec – panel na domě vojvody nese Postavit střechu', () => {
     const s = withLodgeAndQuarry(1000);
     s.dwellings[0] = { ...s.dwellings[0]!, stone: true, roofBurnedDay: s.lastDay };
-    s.manorId = null;
+    s.manorId = s.dwellings[0]!.id; // vyhořelý dvorec drží roli dál
     s.people = s.people.map((p) =>
       p.dwellingId === s.dwellings[0]!.id ? { ...p, dwellingId: 900 } : p,
     );
@@ -532,5 +532,21 @@ describe('Přestavět na kámen v pohledu dvorce', () => {
     // střechu staví muži vsi, huť není potřeba
     delete s.lodge;
     expect(manorView(s, s.lastDay)!.stone?.blocked).toBeNull();
+  });
+
+  it('shořelý dvorec nese tlačítko střechy i sám, ve vsi bez vojvody (bez sídla)', () => {
+    const s = withLodgeAndQuarry(1000);
+    const burnt = s.dwellings[0]!;
+    s.dwellings[0] = { ...burnt, stone: true, roofBurnedDay: s.lastDay };
+    s.manorId = burnt.id;
+    s.people = [];
+    expect(manorView(s, s.lastDay)).toBeNull();
+    const v = burntManorView(s)!;
+    expect(v.dwellingId).toBe(burnt.id);
+    expect(v.stone.roof).toBe(true);
+    expect(v.stone.blocked).toBeNull();
+    // dvorec, který stojí, panel střechy nemá
+    const whole = withLodgeAndQuarry(1000);
+    expect(burntManorView(whole)).toBeUndefined();
   });
 });

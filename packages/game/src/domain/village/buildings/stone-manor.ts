@@ -20,7 +20,7 @@ import {
 } from '../forest/wood';
 import { obstacleChangesAt } from '../core/obstacles';
 import { currentLord } from '../people/dynasty';
-import { villageManor, villageManorId } from '../people/manor';
+import { burntManor, villageManor, villageManorId } from '../people/manor';
 import { moveLordIntoManor } from '../people/succession';
 import { CHURCH, STONE_MANOR } from '../rules';
 import { wallThickness, partsCost, partsRoofCost, type ChurchPart } from './church-geometry';
@@ -31,7 +31,7 @@ import {
   masonryWorkProgress,
   mastersPresent,
 } from './church-build';
-import type { ChurchCost, Construction, Dwelling, MasonrySite, VillageState } from '../types';
+import type { ChurchCost, Construction, MasonrySite, VillageState } from '../types';
 
 const EPS = 1e-9;
 
@@ -209,18 +209,13 @@ export const MANOR_ROOFED = 'Dvorec má střechu.';
 /** Na dvorci se už staví. */
 export const MANOR_ROOF_BUSY = 'Na dvorci se už staví.';
 
-/** Kamenný dvorec s vyhořelou střechou; jinak undefined. */
-function burntManor(state: Pick<VillageState, 'dwellings'>): Dwelling | undefined {
-  return state.dwellings.find((d) => d.stone === true && d.roofBurnedDay !== undefined);
-}
-
 /**
  * Proč nejde stavět nová střecha dvorce: žádný vyhořelý kamenný dvorec (`MANOR_ROOFED`), na něm
  * už běží staveniště (`MANOR_ROOF_BUSY`), jinak null.
  * Huť není potřeba – střechu staví muži vsi (`siteMasters`; ves bez huti jinak uvázne v domě vojvody).
  */
 export function stoneManorRoofProblem(
-  state: Pick<VillageState, 'dwellings' | 'constructions'>,
+  state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions'>,
 ): string | null {
   const manor = burntManor(state);
   if (!manor) return MANOR_ROOFED;

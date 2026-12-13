@@ -282,6 +282,8 @@ export function restoreStructure(state: VillageState, day: number, ref: UsableRe
   const target = targetOf(state, ref);
   if (!target) return { ok: false, reason: STRUCTURE_MISSING };
   if (!isDisused(target.item)) return { ok: false, reason: NOT_DISUSED };
+  // vyhořelý kamenný dvorec se nevrací do služby – zdi bez střechy, čeká na novou střechu
+  if (isManorTarget(state, target)) return { ok: false, reason: MANOR_STAYS };
   // stavba, kterou vesničané právě bourají, se nevrací (demolition.md – Bourání)
   if (demolitionOf(state, ref)) return { ok: false, reason: DEMOLISHING };
   const next = cloneState(state);

@@ -6,7 +6,7 @@ import { type SelectionDetails } from '@/lib/selection-details';
 import type { DwellingResident } from '@/lib/person-view';
 import { Tooltip } from '../Tooltip';
 import { StewardToggle } from '../StewardToggle';
-import { ManorUpgrades } from '../ManorPanel';
+import { ManorUpgrades, StoneManorButton } from '../ManorPanel';
 import { AlarmButtons, type AlarmActions } from '../AlarmButtons';
 import type { PrisonerAction } from '../PrisonersPanel';
 import { LeaveControls } from '../RelocationControls';
@@ -88,7 +88,11 @@ export function DwellingBody({
   const tone = details.overcrowded ? 'text-red-400' : details.full ? 'text-[#f3cf86]' : '';
   const exit = details.captives !== undefined && onExitHouse !== undefined;
   const commands =
-    details.manor !== null || details.leave !== null || steward !== undefined || exit;
+    details.manor !== null ||
+    details.roofManor !== undefined ||
+    details.leave !== null ||
+    steward !== undefined ||
+    exit;
   return (
     <div className="hud-split">
       <div className="flex min-w-0 flex-col justify-center gap-1.5">
@@ -153,6 +157,9 @@ export function DwellingBody({
               onDecidePrisoner={onDecidePrisoner}
               {...(onOpenMarket ? { onOpenMarket } : {})}
             />
+          )}
+          {details.roofManor && (
+            <StoneManorButton stone={details.roofManor} {...(onRoofManor ? { onRoofManor } : {})} />
           )}
           {details.manor && alarm && <AlarmButtons {...alarm} />}
           {details.leave && <LeaveControls leave={details.leave} onLeave={onLeave} />}
