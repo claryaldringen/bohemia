@@ -9,7 +9,7 @@ import type { NewVillageEvent } from '../village/core/inbox';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { bringFoodHome } from './journey-food';
 import { homeOf, isCaptive } from './journey-homes';
-import { isArmedMember } from './journey-inside';
+import { houseOccupants, isArmedMember } from './journey-inside';
 import { quiversHome } from './journey-quiver';
 import type { EnterTarget, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
 
@@ -36,6 +36,22 @@ export function houseVillageOn(s: JourneyState, cell: GridCell, ctx: TickContext
   return null;
 }
 
+/** Nastěhovaní z výpravy, které ves obydlí ještě nezapsala (`movedIn` s `village.lastDay < untilDay`). */
+export function pendingMovedIn(
+  s: JourneyState,
+  villageId: string,
+  village: VillageState,
+  dwellingId: number,
+): number {
+  let n = 0;
+  for (const m of s.movedIn ?? []) {
+    if (m.villageId === villageId && m.dwellingId === dwellingId && village.lastDay < m.untilDay) {
+      n += m.people;
+    }
+  }
+  return n;
+}
+
 /**
  * Volná místa obydlí `dwellingId` vsi `villageId`: `DWELLINGS[type].capacity − dwellingResidents`
  * a nastěhovaní, které ves ještě nezapsala (`JourneyState.movedIn` se `village.lastDay < untilDay`);
@@ -49,12 +65,8 @@ export function dwellingRoom(
 ): number {
   const dwelling = village.dwellings.find((d) => d.id === dwellingId);
   if (dwelling === undefined) return 0;
-  let taken = dwellingResidents(village, dwellingId);
-  for (const m of s.movedIn ?? []) {
-    if (m.villageId === villageId && m.dwellingId === dwellingId && village.lastDay < m.untilDay) {
-      taken += m.people;
-    }
-  }
+  const taken =
+    dwellingResidents(village, dwellingId) + pendingMovedIn(s, villageId, village, dwellingId);
   return Math.max(0, DWELLINGS[dwelling.type].capacity - taken);
 }
 
@@ -119,7 +131,13 @@ export function settleMembers(
   };
   for (const m of s.members.filter((x) => x.group === g.id)) {
     if (!mayMoveIn(s, m, ctx)) continue;
-    if (dwellingRoom(s, t.villageId, village, t.dwellingId) <= 0) break;
+    // lidé výprav uvnitř (`houseOccupants`) zabírají místo stejně jako nastěhovaní
+    if (
+      dwellingRoom(s, t.villageId, village, t.dwellingId) - houseOccupants(s, t, g.cell, ctx) <=
+      0
+    ) {
+      break;
+    }
     const homeId = m.ref.villageId;
     const quivers = quiversHome([m]);
     if (homeId === t.villageId) {

@@ -37,9 +37,9 @@ function lhotaVillage(residents: Record<number, number>): VillageState {
     { ...person(1, 1, 30, 'male'), line: true },
     person(MANOR_WIFE, 1, 28, 'female'),
   ];
-  for (let i = 0; i < 4; i++) people.push(person(WOMAN + i, 3, 30, 'female'));
+  for (let i = 0; i < 6; i++) people.push(person(WOMAN + i, 3, 30, 'female'));
   for (let i = 0; i < 2; i++) people.push(person(20 + i, 3, 10, 'male'));
-  for (let i = 0; i < 3; i++) people.push(person(30 + i, 3, 30, 'male'));
+  for (let i = 0; i < 6; i++) people.push(person(30 + i, 3, 30, 'male'));
   people.push({ ...person(40, 3, 30, 'male'), line: true });
   for (const [dwellingId, n] of Object.entries(residents)) {
     for (let i = 0; i < n; i++)

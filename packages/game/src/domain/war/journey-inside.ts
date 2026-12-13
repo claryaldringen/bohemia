@@ -11,7 +11,7 @@ import { gridOf, MissingData, type TickContext, type TickOut } from './tick-cont
 import { doorForest, forestExit, forestRegionAt } from './forest-regions';
 import { haulAtDoor, leaveCartsAtForest, unloadOnExit } from './journey-cart-stand';
 import { standingGroup } from './journey-captives';
-import { settleMembers } from './journey-settle';
+import { pendingMovedIn, settleMembers } from './journey-settle';
 import { homeOf, homeVillageIds, isCaptive, memberHomeId, memberKey } from './journey-homes';
 import type {
   EnterTarget,
@@ -319,21 +319,30 @@ function enterHouse(
   const own = homeVillageIds(s).includes(t.villageId);
   const cell = own ? homeOf(s, t.villageId).cell : g.cell;
   if (!sameCell(g.cell, cell)) return;
-  // neozbrojení se nastěhují do obydlí vsi rodu (i mimo domovské vsi výpravy), pak ozbrojení
-  const settled = settleMembers(s, g, t, tick, ctx, out);
-  if (settled.length > 0 && !s.groups.includes(g)) return;
-  if (!houseAtHand(s, t.villageId, t.dwellingId, cell, ctx)) return;
-  const door = houseDoor(s, t.villageId, t.dwellingId, ctx, cell);
-  if (door === null) return;
-  const dwelling = ctx.world
-    .villageAt(t.villageId, s.day)!
-    .dwellings.find((x) => x.id === t.dwellingId)!;
+  const atHand = houseAtHand(s, t.villageId, t.dwellingId, cell, ctx);
+  const door = atHand ? houseDoor(s, t.villageId, t.dwellingId, ctx, cell) : null;
+  const place: GroupInside | null =
+    door === null ? null : { ...t, door: { ...door }, enteredTick: tick };
+  // pořadí u dveří: zajatci vlastní vsi, pak se nastěhují neozbrojení (i do vsi rodu mimo domovské
+  // vsi výpravy), pak ozbrojení (Rozhodnutí plánu 3)
+  const captives =
+    own && place !== null
+      ? s.members.filter((m) => m.group === g.id && m.status === 'active' && isCaptive(m))
+      : [];
+  for (const m of captives) housed(s, m, place!, out);
+  settleMembers(s, g, t, tick, ctx, out);
+  if (!s.groups.includes(g) || place === null || door === null) return;
+  const village = ctx.world.villageAt(t.villageId, s.day)!;
+  const dwelling = village.dwellings.find((x) => x.id === t.dwellingId)!;
   const alive = s.members.filter((m) => m.group === g.id && m.status === 'active');
-  const free = DWELLINGS[dwelling.type].capacity - houseOccupants(s, t, cell, ctx);
+  const free =
+    DWELLINGS[dwelling.type].capacity -
+    houseOccupants(s, t, cell, ctx) -
+    pendingMovedIn(s, t.villageId, village, t.dwellingId);
   const armed = alive
     .filter((m) => !isCaptive(m) && isArmedMember(s, m, ctx))
     .slice(0, Math.max(0, free));
-  const going = new Set([...(own ? alive.filter(isCaptive) : []), ...armed]);
+  const going = new Set([...captives, ...armed]);
   if (going.size === 0) return;
   const party: JourneyParty = { id: s.nextId++, phase: 'out', arrivedTick: tick };
   s.parties.push(party);
@@ -350,16 +359,14 @@ function enterHouse(
     g.party = party.id;
     stand(g, door);
   }
-  const place: GroupInside = { ...t, door: { ...door }, enteredTick: tick };
   into.inside = place;
-  for (const m of going) if (isCaptive(m)) housed(s, m, place, out);
 }
 
 /**
  * Kolik lidí výprav je už v obydlí cíle `t` na mapě `cell` (bez zajatců): živí lidé hloučků této
  * výpravy v něm a lidé jiných výprav v něm podle faktů mapy (`houseGroupsIn`).
  */
-function houseOccupants(
+export function houseOccupants(
   s: JourneyState,
   t: Extract<EnterTarget, { kind: 'house' }>,
   cell: GridCell,

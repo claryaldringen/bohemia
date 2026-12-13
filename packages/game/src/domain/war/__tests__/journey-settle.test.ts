@@ -205,4 +205,29 @@ describe('Nastěhovat se', () => {
     );
     expect(movedIn(step.villageEvents)).toHaveLength(1);
   });
+
+  it('nastěhovaní, které ves nezapsala, zabírají místo ozbrojeným ve stejném hloučku (zemnice 6)', () => {
+    const r = run(
+      houseWorld({}),
+      settleParty({ women: 5, armed: 2 }, { villageId: 'lhota', dwellingId: 5 }),
+      80,
+    );
+    expect(movedIn(r.events)).toHaveLength(5);
+    expect(inside(r.state)).toBe(1); // 6 − 5 nastěhovaných
+    expect(outside(r.state)).toBe(1);
+  });
+
+  it('dům s ozbrojenými uvnitř: nastěhuje se jen tolik neozbrojených, kolik zbývá místa', () => {
+    const first = run(
+      houseWorld({}),
+      settleParty({ armed: 5 }, { villageId: 'lhota', dwellingId: 5 }),
+      80,
+    );
+    expect(inside(first.state)).toBe(5);
+    const target = { kind: 'house', villageId: 'lhota', dwellingId: 5 } as const;
+    const two = withSecondEnter(withSecondEnter(first.state, target, 11), target, 12);
+    const r = run(houseWorld({}), two, 80);
+    expect(movedIn(r.events)).toHaveLength(1);
+    expect(outside(r.state)).toBe(1);
+  });
 });

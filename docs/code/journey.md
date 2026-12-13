@@ -3577,6 +3577,11 @@ která není domovská, na mapě, kde stojí vybraní (`houseVillageOn`).
   `untilDay` = den + 1, v jiné `arrivesDay` (ves o nich ví až od příjezdu rodiny; návrh Clauda).
   `forgetMovedIn` (`journey.ts`, denní krok vedle `forgetTaken`) zápis zapomene, jakmile ves
   `untilDay` zapsala nebo zanikla.
+- **Jedno počítání míst:** nastěhovaní (`dwellingRoom` minus lidé výprav uvnitř, `houseOccupants`)
+  i ozbrojení uvnitř (kapacita minus `houseOccupants` minus `pendingMovedIn`) berou z téže kapacity.
+  Pořadí u dveří: zajatci (`captive-housed`), nastěhovaní, ozbrojení.
+- Místo drží `movedIn` jen po dobu výpravy: skončí-li dřív, než ves den zapíše (v jiné vsi rodu dřív
+  než `arrivesDay`), zápis zmizí s ní a místo se přestane držet.
 - Zajatci vcházejí jako dnes (`captive-housed`), nastěhování se jich netýká.
 
 Testy: `domain/war/__tests__/journey-settle.test.ts` s fixturami `settle-fixtures.ts` (vlastní ves,
