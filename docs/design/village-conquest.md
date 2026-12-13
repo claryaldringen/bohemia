@@ -133,7 +133,9 @@ vede NPC a nejedná, si tak nikdo nepodrobí.
   půjdou do jiné vsi pána (návrh Clauda).
 - **Válka** zánikem vsi neskončí, mír dál jen jednáním (Martin 13. 12. 2026 – „ano“). **Mírová
   mapa smí mít jen jednoho pána** (Martin 13. 12. 2026: „nelze - mírová mapa smí mít jen jednoho
-  pána“) – co mír udělá, když na mapě žijí obě vsi, je otevřená otázka.
+  pána“) – mír uzavřený, když na mapě žijí obě vsi, musí určit, čí mapa bude a za jakou protihodnotu (Martin 13. 12. 2026: „Dohodnou se čí bude lhota a za jakou protihodnotu“) – nová podmínka jednání
+  vedle dnešních (mince, dávky, výkupné); lidé vsi, která mapu opouští, se přestěhují do jiné vsi
+  svého rodu, a nemá-li rod jinou ves, stanou se vesničany pána mapy (návrh Clauda).
 - **Správa** zaniklé vsi skončí: hráč – správce cizí vsi ji přestane spravovat; povýšený vesničan
   zůstane vazalem bez vsi (jako po odvolání – návrh Clauda).
 - **Beze změny:** ochrana nového hráče a nové vsi (v ochraně Útok nejde), slib míru mezi vazaly
@@ -179,6 +181,8 @@ vede NPC a nejedná, si tak nikdo nepodrobí.
 | Konec jedné vsi: mapa a vše, co zbylo, druhé vsi                                                                                            | Martin (13. 12. 2026)                               |
 | Jámy zaniklé vsi zůstanou skryté                                                                                                            | Martin (13. 12. 2026)                               |
 | Zajatci odvedení jinam zůstanou zajatci jako dnes                                                                                           | Martin (13. 12. 2026)                               |
-| Nová ves: správce zapnutý, čeká na vojvodu; muž rodu se nenastěhuje jako vesničan                                                           | návrh Clauda                                        |
+| Nová ves jako každá ves rodu: rozhoduje správce, dokud rod nepošle vojvodu; muž rodu se stane vojvodou                                      | návrh Clauda                                        |
 | Mírová mapa smí mít jen jednoho pána                                                                                                        | Martin (13. 12. 2026)                               |
+| Mír při dvou vsích na mapě určí, čí mapa bude a za jakou protihodnotu                                                                       | Martin (13. 12. 2026)                               |
+| Lidé vsi, která mapu opouští, do jiné vsi rodu, jinak vesničany pána mapy                                                                   | návrh Clauda                                        |
 | Vazalství trvá, válka zánikem vsi nekončí, správa zaniklé vsi skončí                                                                        | Martin (13. 12. 2026 – „ano“)                       |
