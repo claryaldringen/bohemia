@@ -24,29 +24,29 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 
 ## Rozhodnutí Martina
 
-- 12. 12. 2026: „pokud je ta budova dostupná, vojáci se pokusí probít dovnitř a budovu vyplenit.“
-- 12. 12. 2026 (bez námitky k návrhu Clauda): budovy, do kterých se dá vejít (dům, dvorec, dílna,
-          kostel), dobývá Útok; ohrada, modla, most, palisáda jako dnes. (Zapálení Útokem s Ctrl nahradilo
-          tlačítko Zapálit – Martin 13. 12. 2026.)
-- 13. 12. 2026 k tomu, kdo může být v domě: „a“ – lidé se smějí zavřít v domě, dvorci i dílně jako
-          v kostele (Vejít, boj u dveří jeden útočník proti dvěma obráncům, hořící střecha je vyžene ven);
-          správce lidi do domů sám neposílá.
-- 13. 12. 2026 ke dveřím: „Kostel má zpravidla mohutné pevné dubové dveře. Obytné haty slovanů měly
-          dvířka na kožených pantech, prakticky to nebyla překážka.“
-- 13. 12. 2026 k dílnám: „Tak v dílnách obvykle bývají ty nejcennější věci. NPC vojevůdce by dokonce
-          měl plenit dílny přednostně“ – v dílně jsou výrobky a suroviny jejího řemesla; mince a zbroj ve
-          dvorci.
-- 13. 12. 2026 k odvozu: „Udělejme to jako varantu obchodu - s tím, že nemusí být dosaženo kladného
-          salda. Buď můžu z obsazené vesnice vyslat výpravu s věcmi a nebo můžu z nějaké své blízké
-          vesnice vyslat výpravu pro věci“; k surovinám: „to se přece teď řeší tím obchodem“.
-- 13. 12. 2026: „Útok na dům znamená probít se dovnitř a mít k dispozici vybavení domu. Jestli ho
-          hráč pomocí "obchodu" odveze pryč nebo ho nechá na místě k dispozici svým lidem, je jedno.
-          Příklad - v domě je nějaké jídlo, tak vojáci na místě spotřebovávají to.“
-- 13. 12. 2026: „Když hráč pošle neozbrojeného člověka do nějakého domu, ten dům se stane obydlím
-          toho člověka. To platí napříč celou hrou“; nastěhovat se jde jen do domu, kde už nikdo nebydlí
-          („b“).
-- 13. 12. 2026: „Dům je dům, tomu je jedno, kdo se v něm nalézá a co s ním dělá“ – dům nemá stav
-          obsazený / neobsazený.
+- Martin 12. 12. 2026: „pokud je ta budova dostupná, vojáci se pokusí probít dovnitř a budovu vyplenit.“
+- Martin 12. 12. 2026 (bez námitky k návrhu Clauda): budovy, do kterých se dá vejít (dům, dvorec, dílna,
+  kostel), dobývá Útok; ohrada, modla, most, palisáda jako dnes. (Zapálení Útokem s Ctrl nahradilo
+  tlačítko Zapálit – Martin 13. 12. 2026.)
+- Martin 13. 12. 2026 k tomu, kdo může být v domě: „a“ – lidé se smějí zavřít v domě, dvorci i dílně jako
+  v kostele (Vejít, boj u dveří jeden útočník proti dvěma obráncům, hořící střecha je vyžene ven);
+  správce lidi do domů sám neposílá.
+- Martin 13. 12. 2026 ke dveřím: „Kostel má zpravidla mohutné pevné dubové dveře. Obytné haty slovanů měly
+  dvířka na kožených pantech, prakticky to nebyla překážka.“
+- Martin 13. 12. 2026 k dílnám: „Tak v dílnách obvykle bývají ty nejcennější věci. NPC vojevůdce by dokonce
+  měl plenit dílny přednostně“ – v dílně jsou výrobky a suroviny jejího řemesla; mince a zbroj ve
+  dvorci.
+- Martin 13. 12. 2026 k odvozu: „Udělejme to jako varantu obchodu - s tím, že nemusí být dosaženo kladného
+  salda. Buď můžu z obsazené vesnice vyslat výpravu s věcmi a nebo můžu z nějaké své blízké
+  vesnice vyslat výpravu pro věci“; k surovinám: „to se přece teď řeší tím obchodem“.
+- Martin 13. 12. 2026: „Útok na dům znamená probít se dovnitř a mít k dispozici vybavení domu. Jestli ho
+  hráč pomocí "obchodu" odveze pryč nebo ho nechá na místě k dispozici svým lidem, je jedno.
+  Příklad - v domě je nějaké jídlo, tak vojáci na místě spotřebovávají to.“
+- Martin 13. 12. 2026: „Když hráč pošle neozbrojeného člověka do nějakého domu, ten dům se stane obydlím
+  toho člověka. To platí napříč celou hrou“; nastěhovat se jde jen do domu, kde už nikdo nebydlí
+  („b“).
+- Martin 13. 12. 2026: „Dům je dům, tomu je jedno, kdo se v něm nalézá a co s ním dělá“ – dům nemá stav
+  obsazený / neobsazený.
 
 ## Pravidla
 
