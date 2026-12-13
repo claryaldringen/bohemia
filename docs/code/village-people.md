@@ -1185,6 +1185,32 @@ se v něm nastěhuje a jeho rodina za ním (`people/household-move.ts`).
   v `applyEvent` (`core/inbox.ts`); vcelku = po kouscích (den události je den použití).
 - Kronika `moved-in` – viz news.md – Kronika.
 
+### Nastěhování do jiné vsi rodu
+
+Obydlí je ve vsi rodu na téže mapě (nebo na sousední): domácnost jde poštou (`people/household-move.ts`,
+Rozhodnutí plánu 4–6).
+
+- Tělo schránky `move-out` (`journeyId`, `personId`, `toVillageId`, `toName`, `dwellingId`,
+  `arrivesDay`, `quivers`) zavolá `applyMoveOut` (mutuje): jde **nastěhovaný a jeho domácnost, kdo je
+  doma** – kdo je pryč s jinou výpravou, zůstane (jeho `away` by v nové vsi nikdo neukončil). Místo
+  se ověřuje jen pro nastěhovaného (výprava v den vstupu), rodina jde i do plného domu.
+- **Co si berou** (Martin 25. 11. 2026: „Pokud se lidé někam stěhují, berou si úplně vše“): poměrný
+  díl všech zásob a zvířat podle počtu lidí (`takeHouseholdShare` – obilí bez rezervy osiva, maso,
+  sýr, luštěniny, ovoce a snopy; stáda i letošní mláďata), jako při dnešním stěhování
+  (migration.md), ale **bez stropu 25 kg na člověka** – `leavingFood` se tu nepoužije.
+- Kůň nastěhovaného zůstane v ohradě vsi odkud a ztratí jezdce; toulec s lukem dostane hodnotu
+  z výpravy (`quivers`, `bringQuivers` jako u `away-ends`). Nastěhovanému zmizí `away` výpravy.
+- Do `outbox` přibude pošta `household-arrives` (`ref` a `key` `move:<výprava>:<člověk>`, den
+  `arrivesDay` = den příjezdu rodiny `APPOINT_LORD.daysPerMapStep × vzdálenost`; zprávy vsi
+  v den odchodu v těle `tidings`). Odesílatele (`fromVillageId`, `fromName`) doplní pošta.
+  Kronika odesílatele `moved-in` s `toVillage`.
+- `settleHousehold(state, day, body)` (mutuje) v cíli: nová id (`rehomePeople`), `line` a `noble`
+  zmizí (jako u cizinců), obydlí `dwellingId`, stojí-li (`dwellingStands`), jinak `newcomerHome`,
+  jinak `hostDwellingId`; jídlo do zásob (`addLeavingFood`), zvířata do stád (`herdIn` – mláďata
+  jako dospělá). `back` – vrácená rodina jde rovnou do `newcomerHome`. Kronika `moved-in`
+  s `fromVillage`. Zprávy vsi odkud ves uslyší se zdrojem `movers` (`withMoverTidings`).
+- Součet lidí se nemění: odešli z A = přišli do B (test `household-move-away.test.ts`).
+
 ## Rodokmen (family-tree.md)
 
 - **Strom rodu a historie hlav** ([family-tree.md](../design/family-tree.md) – Rod – rodokmen;

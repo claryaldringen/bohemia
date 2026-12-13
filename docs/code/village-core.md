@@ -481,7 +481,10 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
     se vším do vlastní schránky na den plánovaného návratu (den příjezdu + pobyt + cesta – lidé
     jsou doma v plánovaný den, návrh Clauda), výsledek pro zmizelou domovskou ves se zahodí – jen
     lidé a mince z něj jdou zpět k hostiteli (`stranded-people` – `receiveStranded`; domov zaniklý až
-    s výsledkem ve schránce – úloha světa `returnStrandedPeople`), dotazy plánu 3 do zaniklé
+    s výsledkem ve schránce – úloha světa `returnStrandedPeople`), rodina nastěhovaného do jiné vsi
+    rodu (`household-arrives`, `ref` `move:<výprava>:<člověk>`; village-people.md – Nastěhování do
+    jiné vsi rodu) do zaniklé cílové vsi jde zpět odesílateli (`ref` `<ref>:back`, `back: true`, den
+    nejméně `lastDay` odesílatele; spí-li i on, nebo je-li už vrácená, zahodí se), dotazy plánu 3 do zaniklé
     vsi se zahodí (village-trade.md – Pošta mezi vsemi, Zaniklé vsi a zprávy plánu 3).
     `hasVillageMail(state)` – neprázdný `outbox` (i spící vsi) nebo výprava živé vsi na trh po termínu
     bez výsledku; jen s ní se doručuje po dopočtu (`advancePlayer`, `dynastyForVillage`, `advanceDynasty` – za

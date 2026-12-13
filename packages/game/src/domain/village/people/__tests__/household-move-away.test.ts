@@ -1,0 +1,253 @@
+import { describe, expect, it } from 'vitest';
+import { applyInboxDay, type VillageEvent, type VillageEventBody } from '../../core/inbox';
+import { advanceVillage } from '../../core/simulate';
+import type { Dwelling, Horse, Pen, Person, VillageState } from '../../types';
+import { dwelling, kin, village } from '../../__tests__/kin-fixtures';
+import { applyMoveOut, settleHousehold, type MovingHousehold } from '../household-move';
+
+// Stěhování rodiny do jiné vsi rodu (village-conquest.md – Odzbrojit a nastěhovat se; Rozhodnutí
+// plánu 4–6): nastěhovaný a jeho domácnost doma odejdou s poměrným dílem zásob a zvířat.
+
+const zemnice = (id: number): Dwelling => dwelling(id, 'zemnice');
+
+type PersonExtra = Partial<Pick<Person, 'name' | 'away' | 'spouseId' | 'line' | 'quiver'>>;
+
+function man(id: number, home: number, extra: PersonExtra = {}): Person {
+  return { ...kin({ id, age: 30, sex: 'male', home }), ...extra };
+}
+function woman(id: number, home: number, extra: PersonExtra = {}): Person {
+  return { ...kin({ id, age: 28, sex: 'female', home }), ...extra };
+}
+function child(id: number, home: number): Person {
+  return kin({ id, age: 4, sex: 'male', home });
+}
+const herds = (
+  sheep: number,
+): { herds: Record<string, number>; young: Record<string, number> } => ({
+  herds: { sheep, goat: 0, pig: 0, cow: 0 },
+  young: { sheep: 0, goat: 0, pig: 0, cow: 0 },
+});
+function villageWith(
+  dwellings: Dwelling[],
+  people: Person[],
+  extra: Partial<VillageState> = {},
+): VillageState {
+  return village(people, dwellings, extra);
+}
+function eventOf(day: number, body: VillageEventBody, id = `e${day}`): VillageEvent {
+  return { id, villageId: 'v', day, seq: 1, body };
+}
+
+const moveOut = {
+  kind: 'move-out',
+  journeyId: 'j1',
+  personId: 10,
+  toVillageId: 'brod',
+  toName: 'Brod',
+  dwellingId: 4,
+  arrivesDay: 105,
+} as const;
+
+/** Tělo příchodu rodiny `ids` z Lhoty; `grainKg` jídla, `sheep` ovcí. */
+function arrivesBody(opts: {
+  ids: number[];
+  grainKg?: number;
+  sheep?: number;
+  back?: true;
+}): Extract<VillageEventBody, { kind: 'household-arrives' }> {
+  const household: MovingHousehold = {
+    moverId: opts.ids[0]!,
+    people: opts.ids.map((id) => ({ ...man(id, 3), spouseId: undefined, line: undefined })),
+    food: { grainKg: opts.grainKg ?? 0, meatKg: 0, cheeseKg: 0, legumesKg: 0, applesKg: 0 },
+    ...(opts.sheep === undefined ? {} : { herds: { sheep: opts.sheep, goat: 0, pig: 0, cow: 0 } }),
+  };
+  for (const p of household.people) {
+    delete p.spouseId;
+    delete p.line;
+  }
+  return {
+    kind: 'household-arrives',
+    key: 'move:j1:10',
+    household,
+    dwellingId: 4,
+    fromVillageId: 'lhota',
+    fromName: 'Lhota',
+    ...(opts.back ? { back: true as const } : {}),
+  };
+}
+
+describe('applyMoveOut', () => {
+  it('domácnost odejde i s poměrným dílem zásob a zvířat a ves pošle household-arrives na den příjezdu', () => {
+    const a = villageWith(
+      [zemnice(3), zemnice(7)],
+      [
+        man(10, 3, { name: 'Bořivoj', away: { kind: 'journey', refId: 'j1' } }),
+        woman(11, 3),
+        child(12, 3),
+        man(20, 7),
+      ],
+      { storesKg: 1000, meatKg: 80, livestock: herds(8) },
+    );
+    const chronicle = applyMoveOut(a, 100, moveOut);
+    expect(a.people.map((p) => p.id)).toEqual([20]);
+    expect(a.outbox).toHaveLength(1);
+    expect(a.outbox![0]).toMatchObject({
+      villageId: 'brod',
+      day: 105,
+      ref: 'move:j1:10',
+      body: { kind: 'household-arrives', dwellingId: 4, household: { moverId: 10 } },
+    });
+    const body = a.outbox![0]!.body;
+    if (body.kind !== 'household-arrives') throw new Error('Pošta household-arrives chybí.');
+    expect(body.household.people.map((p) => p.id)).toEqual([10, 11, 12]);
+    // tři ze čtyř lidí – tři čtvrtiny všeho (žádný strop 25 kg na člověka)
+    expect(body.household.food.grainKg).toBeCloseTo(750, 6);
+    expect(body.household.food.meatKg).toBeCloseTo(60, 6);
+    expect(a.storesKg).toBeCloseTo(250, 6);
+    expect(a.meatKg).toBeCloseTo(20, 6);
+    expect(body.household.herds!.sheep).toBeCloseTo(6, 6);
+    expect(a.livestock!.herds.sheep).toBeCloseTo(2, 6);
+    expect(chronicle).toEqual([
+      { day: 100, kind: 'moved-in', people: 3, name: 'Bořivoj', toVillage: 'Brod' },
+    ]);
+  });
+
+  it('člen domácnosti pryč s jinou výpravou zůstane ve vsi; nastěhovaný pryč není', () => {
+    const a = villageWith(
+      [zemnice(3)],
+      [
+        man(10, 3, { away: { kind: 'journey', refId: 'j1' } }),
+        man(13, 3, { away: { kind: 'labor', refId: 'r1' } }),
+        woman(11, 3),
+      ],
+    );
+    applyMoveOut(a, 100, moveOut);
+    expect(a.people.map((p) => p.id)).toEqual([13]);
+    const body = a.outbox![0]!.body;
+    if (body.kind !== 'household-arrives') throw new Error('Pošta household-arrives chybí.');
+    expect(body.household.people.map((p) => p.id)).toEqual([10, 11]);
+    expect(body.household.people.some((p) => p.away !== undefined)).toBe(false);
+  });
+
+  it('kůň jezdce zůstane v ohradě vsi a přestane mít jezdce', () => {
+    const horse: Horse = {
+      id: 77,
+      sex: 'male',
+      bornDay: 0,
+      riderId: 10,
+    } as Horse;
+    const a = villageWith(
+      [zemnice(3), zemnice(7)],
+      [man(10, 3, { away: { kind: 'journey', refId: 'j1', horseId: 77 } }), man(20, 7)],
+      {
+        pens: [
+          {
+            id: 1,
+            species: 'horse',
+            horses: [horse],
+            cell: { x: 0, z: 0 },
+            x: 0,
+            z: 0,
+            builtDay: 0,
+          },
+        ] as unknown as Pen[],
+      },
+    );
+    applyMoveOut(a, 100, moveOut);
+    const kept = a.pens![0]!.horses![0]!;
+    expect(kept.id).toBe(77);
+    expect(kept.riderId).toBeUndefined();
+  });
+
+  it('toulec nastěhovaného s lukem přejde na hodnotu z výpravy (quivers)', () => {
+    const a = villageWith(
+      [zemnice(3), zemnice(7)],
+      [man(10, 3, { away: { kind: 'journey', refId: 'j1' }, quiver: 5 }), man(20, 7)],
+    );
+    a.people[0]!.hasBow = true;
+    applyInboxDay(a, 100, [eventOf(100, { ...moveOut, quivers: { '10': 9 } })]);
+    const body = a.outbox![0]!.body;
+    if (body.kind !== 'household-arrives') throw new Error('Pošta household-arrives chybí.');
+    expect(body.household.people[0]!.quiver).toBe(9);
+  });
+
+  it('člověk není – nic', () => {
+    const a = villageWith([zemnice(3)], [man(20, 3)]);
+    expect(applyMoveOut(a, 100, moveOut)).toEqual([]);
+    expect(a.outbox).toBeUndefined();
+    expect(a.people).toHaveLength(1);
+  });
+});
+
+describe('settleHousehold', () => {
+  it('nová id, obydlí 4, jídlo a zvířata do zásob, kronika s fromVillage', () => {
+    const b = villageWith([zemnice(4)], [man(1, 4)], {
+      storesKg: 0,
+      nextId: 50,
+      livestock: herds(2),
+    });
+    const chronicle = settleHousehold(
+      b,
+      105,
+      arrivesBody({ ids: [10, 11, 12], grainKg: 75, sheep: 6 }),
+    );
+    expect(b.people.filter((p) => p.dwellingId === 4).map((p) => p.id)).toEqual([1, 50, 51, 52]);
+    expect(b.storesKg).toBe(75);
+    expect(b.livestock!.herds.sheep).toBeCloseTo(8, 6);
+    expect(chronicle[0]).toMatchObject({ kind: 'moved-in', people: 3, fromVillage: 'Lhota' });
+  });
+
+  it('obydlí 4 mezitím nestojí – rodina do newcomerHome', () => {
+    const b = villageWith([zemnice(8)], [man(1, 8)]);
+    settleHousehold(b, 105, arrivesBody({ ids: [10, 11] }));
+    expect(b.people.filter((p) => p.id >= 1000).map((p) => p.dwellingId)).toEqual([8, 8]);
+  });
+
+  it('back – vrácená rodina jde rovnou do newcomerHome, ne do obydlí 4', () => {
+    const b = villageWith([zemnice(4), zemnice(8)], [man(1, 4)]);
+    settleHousehold(b, 105, arrivesBody({ ids: [10, 11], back: true }));
+    expect(b.people.filter((p) => p.id >= 1000).map((p) => p.dwellingId)).toEqual([8, 8]);
+  });
+
+  it('žádné obydlí nestojí – rodina nemá kam, nic se nezapíše a nic nespadne', () => {
+    const b = villageWith([{ ...zemnice(4), disusedDay: 90 }], []);
+    expect(() => settleHousehold(b, 105, arrivesBody({ ids: [10] }))).not.toThrow();
+  });
+});
+
+describe('součet lidí a schránka', () => {
+  it('součet lidí se nemění – A před = A po + příchozí v B', () => {
+    const a = villageWith([zemnice(3), zemnice(7)], [man(10, 3), woman(11, 3), man(20, 7)]);
+    const b = villageWith([zemnice(4)], [man(1, 4)]);
+    const before = a.people.length + b.people.length;
+    applyMoveOut(a, 100, moveOut);
+    const mail = a.outbox![0]!.body;
+    if (mail.kind !== 'household-arrives') throw new Error('Pošta household-arrives chybí.');
+    settleHousehold(b, 105, structuredClone(mail));
+    expect(a.people.length + b.people.length).toBe(before);
+  });
+
+  it('vcelku = po kouscích – A s move-out i B s household-arrives po 1 a 7 dnech', () => {
+    const a0 = villageWith([zemnice(3), zemnice(7)], [man(10, 3), woman(11, 3), man(20, 7)], {
+      storesKg: 500,
+    });
+    const b0 = villageWith([zemnice(4)], [man(1, 4)], { nextId: 50 });
+    const outA = [eventOf(a0.lastDay + 2, moveOut, 'out')];
+    const inB = [eventOf(b0.lastDay + 4, arrivesBody({ ids: [10, 11], grainKg: 40 }), 'in')];
+    for (const [start, inbox] of [
+      [a0, outA],
+      [b0, inB],
+    ] as const) {
+      const whole = advanceVillage(start, start.lastDay + 7, null, null, inbox);
+      let daily = start;
+      for (let i = 1; i <= 7; i++)
+        daily = advanceVillage(daily, start.lastDay + i, null, null, inbox);
+      expect(daily).toEqual(whole);
+    }
+    const doneA = advanceVillage(a0, a0.lastDay + 7, null, null, outA);
+    expect(doneA.people.map((p) => p.id)).toEqual([20]);
+    expect(doneA.outbox).toHaveLength(1);
+    const doneB = advanceVillage(b0, b0.lastDay + 7, null, null, inB);
+    expect(doneB.people.filter((p) => p.dwellingId === 4)).toHaveLength(3);
+  });
+});

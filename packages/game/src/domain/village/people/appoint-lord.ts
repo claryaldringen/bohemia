@@ -243,12 +243,12 @@ function settleStrangers(state: VillageState, party: AppointeeParty): ChronicleE
   for (const p of arrivals) {
     if (p.dwellingId === ARRIVAL_HOME && home !== undefined && home !== null) p.dwellingId = home;
   }
-  addFood(state, party.food);
+  addLeavingFood(state, party.food);
   return [];
 }
 
 /** Jídlo družiny přibude do zásob vsi (mutuje stav). */
-function addFood(state: VillageState, food: LeavingFood): void {
+export function addLeavingFood(state: VillageState, food: LeavingFood): void {
   state.storesKg += food.grainKg;
   state.meatKg = (state.meatKg ?? 0) + food.meatKg;
   if (food.cheeseKg > 0) state.cheeseKg = (state.cheeseKg ?? 0) + food.cheeseKg;
@@ -296,7 +296,7 @@ export function settleAppointee(
   if (home !== undefined) {
     for (const p of arrivals) if (p.dwellingId === ARRIVAL_HOME) p.dwellingId = home;
   }
-  addFood(state, party.food);
+  addLeavingFood(state, party.food);
   if (fromVillageId !== undefined) {
     const moves = [
       ...(state.lineMoves ?? []),

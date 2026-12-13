@@ -536,7 +536,7 @@ type SettlersLoad = Pick<
 >;
 
 /** Podíl `share` každého stáda a letošních mláďat odejde (mutuje stav). */
-function takeHerds(state: VillageState, share: number): Pick<Settlers, 'herds' | 'young'> {
+export function takeHerds(state: VillageState, share: number): Pick<Settlers, 'herds' | 'young'> {
   const herds = Object.fromEntries(HERDS.map((s) => [s, 0])) as Record<HerdSpecies, number>;
   const young = Object.fromEntries(HERDS.map((s) => [s, 0])) as Record<HerdSpecies, number>;
   if (state.livestock) {

@@ -100,7 +100,7 @@ function emptyLogHouseId(state: VillageState): number | undefined {
 }
 
 /** Hostitel pro mistra bez obydlí: dvorec vojvody, jinak první obydlí v provozu. */
-function hostDwellingId(state: VillageState): number | undefined {
+export function hostDwellingId(state: VillageState): number | undefined {
   const manor = villageManorId(state);
   if (manor !== null && state.dwellings.some((d) => d.id === manor)) return manor;
   return state.dwellings.filter((d) => !isDisused(d)).sort((a, b) => a.id - b.id)[0]?.id;

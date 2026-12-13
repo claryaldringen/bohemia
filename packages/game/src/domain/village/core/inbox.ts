@@ -81,7 +81,7 @@ import type { TidingFact } from '../../world/tidings';
 import { hearTidings } from './tidings';
 import { noteRaidTraces } from './raid-traces';
 import { addCart } from '../crafts/carts';
-import { moveHouseholdInto } from '../people/household-move';
+import { applyMoveOut, moveHouseholdInto, settleHousehold } from '../people/household-move';
 import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
 import type {
   AwayKind,
@@ -226,6 +226,22 @@ export type VillageEventBody =
    * (village-conquest.md – Odzbrojit a nastěhovat se; `moveHouseholdInto`): s ním celá domácnost.
    */
   | { kind: 'moved-in'; journeyId: string; personId: number; dwellingId: number }
+  /**
+   * Neozbrojený člověk výpravy `journeyId` se nastěhoval do obydlí `dwellingId` jiné vsi rodu
+   * `toVillageId` (`toName`; `applyMoveOut`): jeho domácnost doma odejde s poměrným dílem zásob a zvířat
+   * a ves pošle poštu `household-arrives` na `arrivesDay`. Kůň zůstane v ohradě, `quivers` (id osoby
+   * → šípy) jako u `away-ends` vrátí toulec.
+   */
+  | {
+      kind: 'move-out';
+      journeyId: string;
+      personId: number;
+      toVillageId: string;
+      toName?: string;
+      dwellingId: number;
+      arrivesDay: number;
+      quivers?: Record<string, number>;
+    }
   /**
    * Kůň jezdce na výpravě (expeditions.md – Kůň; `applyJourneyHorse`): jezdec s `away` výpravy
    * `journeyId` jede na koni `horseId` z ohrady (kůň je venku – chov a porážka ho přeskočí);
@@ -761,6 +777,14 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       return applyJourneyHorse(state, day, body);
     case 'moved-in':
       return moveHouseholdInto(state, day, body.personId, body.dwellingId);
+    case 'move-out':
+      bringQuivers(
+        state.people.filter((p) => p.id === body.personId && p.away?.refId === body.journeyId),
+        body.quivers,
+      );
+      return applyMoveOut(state, day, body);
+    case 'household-arrives':
+      return withMoverTidings(state, day, body.tidings, settleHousehold(state, day, body));
     case 'journey-plague':
       return journeyBringsPlague(state, day, body.fromName);
     case 'hunt-result':
