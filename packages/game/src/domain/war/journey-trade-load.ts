@@ -1,5 +1,5 @@
-import { CARTS, TRADE_GOOD_VALUES } from '../village/rules';
-import type { TradeGood, TradeGoods } from '../village/types';
+import { ARROWHEAD, CARTS, TRADE_GOOD_VALUES } from '../village/rules';
+import type { CraftRaw, TradeGood, TradeGoods } from '../village/types';
 import { groupTradeGoods } from '../village/trade/group-trade';
 import { journeyCarts } from './journey-carts';
 import { loadGoods, plunderersIn } from './journey-plunder';
@@ -18,7 +18,7 @@ import type { JourneyCart, JourneyMember, JourneyState, LootFood } from './journ
 const EPS = 1e-9;
 
 /** Zboží skupiny, které jde do skladby kořisti `lootFood`, a její klíč. */
-const LOOT_KEY: Partial<Record<TradeGood, keyof LootFood>> = {
+export const LOOT_KEY: Partial<Record<TradeGood, keyof LootFood>> = {
   grain: 'grainKg',
   legumes: 'legumesKg',
   meat: 'meatKg',
@@ -33,6 +33,29 @@ const GOODS: readonly TradeGood[] = groupTradeGoods();
 /** Hmotnost množství `amount` zboží `good` (kg). */
 const weightOf = (good: TradeGood, amount: number): number =>
   amount * TRADE_GOOD_VALUES[good].carryKg;
+
+/**
+ * Hmotnost suroviny `key` za jednotku (kg): hlína, ruda a houba v kg, hrot `ARROWHEAD.ironG` / 1000,
+ * kláda `TRADE_GOOD_VALUES.logs.carryKg` (plán Dobývání budov, Rozhodnutí plánu 5).
+ */
+export const RAW_UNIT_KG: Readonly<Record<keyof CraftRaw, number>> = {
+  clayKg: 1,
+  oreKg: 1,
+  bloomKg: 1,
+  arrowheads: ARROWHEAD.ironG / 1000,
+  timber: TRADE_GOOD_VALUES.logs.carryKg,
+};
+
+/** Hmotnost surovin `raw` (kg). */
+export function rawWeightKg(raw: CraftRaw | undefined): number {
+  let kg = 0;
+  if (raw) {
+    for (const key of Object.keys(RAW_UNIT_KG) as (keyof CraftRaw)[]) {
+      kg += (raw[key] ?? 0) * RAW_UNIT_KG[key];
+    }
+  }
+  return kg;
+}
 
 /** Vozy hloučků `groups`. */
 function cartsOf(s: JourneyState, groups: ReadonlySet<number>): JourneyCart[] {
@@ -102,7 +125,8 @@ export function carriedForTrade(s: JourneyState, groupIds: readonly number[]): T
 
 /**
  * Kolik kg ještě hloučky `groups` unesou: volné místo lidí (`roomOf` – plenitelé) a vozů, bez
- * hmotnosti nákladu stáda (zboží obchodu v `JourneyHerd.goods` nese nosnost jako kořist).
+ * hmotnosti nákladu stáda (zboží obchodu v `JourneyHerd.goods` a suroviny v `JourneyHerd.raw` nesou
+ * nosnost jako kořist).
  */
 export function roomForPurchase(s: JourneyState, groupIds: readonly number[]): number {
   const groups = new Set(groupIds);
@@ -113,12 +137,13 @@ export function roomForPurchase(s: JourneyState, groupIds: readonly number[]): n
   }
   const cargo = herdGoods(s, groups);
   if (cargo) for (const good of GOODS) kg -= weightOf(good, cargo[good] ?? 0);
+  if (s.herd && groups.has(s.herd.group)) kg -= rawWeightKg(s.herd.raw);
   return Math.max(0, kg);
 }
 
-/** Hmotnost zboží `goods` (kg). */
-export function goodsWeightKg(goods: TradeGoods): number {
-  let kg = 0;
+/** Hmotnost zboží `goods` a surovin `raw` (kg). */
+export function goodsWeightKg(goods: TradeGoods, raw?: CraftRaw): number {
+  let kg = rawWeightKg(raw);
   for (const good of GOODS) kg += weightOf(good, goods[good] ?? 0);
   return kg;
 }

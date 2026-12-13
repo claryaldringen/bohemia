@@ -62,6 +62,7 @@ import {
   herdParty,
 } from './journey-animals';
 import { claimStandingCarts, loadStep, loadingAtDoor } from './journey-cart-stand';
+import { forgetTaken } from './building-access';
 import { bringFoodHome, roadFoodDay } from './journey-food';
 import { huntHome, huntTick, startHunt } from './journey-hunt';
 import { captiveOut, leaveHouse, reconcileHouseCaptives } from './journey-house';
@@ -588,6 +589,8 @@ function homeDay(s: JourneyState, ctx: TickContext, out: TickOut): void {
     if (m.status !== 'active' || village === undefined || isCaptive(m)) continue;
     if (!village.people.some((p) => p.id === m.ref.personId)) m.status = 'fallen';
   }
+  // vzaté vybavení budov, které ves už zapsala nebo má zapsat dnes, výprava dál nepočítá
+  forgetTaken(s);
   roadFoodDay(s, villages, ctx.world, out);
   // zajatci v domě rok ode dne zajetí se smíří (groups.md, řádek 41 – Úloha 8)
   reconcileHouseCaptives(s, ctx, out);

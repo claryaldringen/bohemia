@@ -170,12 +170,23 @@ function doorOf(church: Church): Pos {
 }
 
 /**
- * Fakta skupin venku – bez hloučků v kostele (`PartyPresence.church`): ty nikdo nevidí ani nenapadne
- * (Útok na skupinu, Stráž, varování; groups.md, řádek 45 – jako les; Úloha 6 plánu
- * 2026-12-10-church-attack).
+ * Fakta skupin venku – bez hloučků v kostele (`PartyPresence.church`) a v obydlí (`house`): ty nikdo
+ * nevidí ani nenapadne (Útok na skupinu, Stráž, varování; groups.md, řádek 45 – jako les; Úloha 6
+ * plánu 2026-12-10-church-attack, Úloha 2 plánu Dobývání budov).
  */
 export function outsidePresences(presences: readonly PartyPresence[]): PartyPresence[] {
-  return presences.filter((p) => p.church === undefined);
+  return presences.filter((p) => p.church === undefined && p.house === undefined);
+}
+
+/** Hloučky výprav v obydlí `dwellingId` vsi `villageId` z faktů mapy (jen pro dobývání budovy). */
+export function houseGroupsIn(
+  presences: readonly PartyPresence[],
+  villageId: string,
+  dwellingId: number,
+): PartyPresence[] {
+  return presences.filter(
+    (p) => p.house?.villageId === villageId && p.house.dwellingId === dwellingId,
+  );
 }
 
 /** Hloučky výprav v kostele `churchId` vsi `villageId` z faktů mapy (jen pro Útok na kostel). */

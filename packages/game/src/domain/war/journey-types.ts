@@ -4,6 +4,7 @@ import type { GridCell } from '../village/people/world-grid';
 import type {
   AttackedStructureRef,
   CartKind,
+  CraftRaw,
   HerdSpecies,
   Person,
   PersonRef,
@@ -828,8 +829,37 @@ export interface JourneyHerd {
    * v `campaign-return` (`RaidLoot.goods`). Chybí – žádné.
    */
   goods?: TradeGoods;
+  /**
+   * Suroviny dílen odvezené z cizích budov (plán Dobývání budov – Úloha 2; Rozhodnutí plánu 5): váží
+   * v nosnosti, jdou za hloučkem a domů v `campaign-return` (`RaidLoot.raw`). Chybí – žádné.
+   */
+  raw?: CraftRaw;
   people?: Person[];
   prisoners?: Prisoner[];
+}
+
+/**
+ * Co výprava vzala z budov vsi `villageId` a ves o tom ještě neví (plán Dobývání budov – Úloha 2;
+ * Rozhodnutí plánu 2): `day` – den, na který jde `building-taken` do schránky vsi (den výpravy + 1).
+ * Dokud ves ten den nezapsala (`VillageState.lastDay` < `day`), výprava vzaté odečítá od vybavení
+ * (`stockAtHand`); `forgetTaken` zapomene zápisy starší než den výpravy.
+ */
+export interface JourneyTaken {
+  villageId: string;
+  day: number;
+  goods: TradeGoods;
+  raw?: CraftRaw;
+}
+
+/**
+ * Poražení u dveří obydlí `dwellingId` vsi `villageId` (jako `JourneyChurch.beaten` u kostela):
+ * skupiny jiných výprav, nad kterými výprava vyhrála boj u dveří – budovu neblokují (plán Dobývání
+ * budov – Úloha 2, Rozhodnutí plánu 1).
+ */
+export interface JourneyDoor {
+  villageId: string;
+  dwellingId: number;
+  beaten: PartyTarget[];
 }
 
 /**
@@ -861,6 +891,12 @@ export interface PartyPresence {
    * dveřích kostela. Chybí – skupina venku.
    */
   church?: { villageId: string; churchId: number };
+  /**
+   * Hloučky skupiny v obydlí `dwellingId` vsi `villageId` (plán Dobývání budov – Úloha 2): fakta
+   * jen pro dobývání budovy (`houseGroupsIn`, `buildingsAtHand`) – nikdo jiný je nevidí ani nenapadne
+   * (`outsidePresences`). Chybí – skupina venku nebo v kostele.
+   */
+  house?: { villageId: string; dwellingId: number };
   /**
    * Dvorec domovské vsi výpravy (`villageId`) – kam jde domů ten, koho z této skupiny zajmou, až půjde
    * sám (Úloha 4 plánu 2026-12-08-captives-forest-herds). Chybí (fakta bez něj) – vzdaní se
@@ -1168,6 +1204,10 @@ export interface JourneyState {
   felled?: JourneyFelled[];
   /** Vypleněné a zapálené kostely (`journey-church.ts`; groups.md – 55–56). Chybí – žádný. */
   churches?: JourneyChurch[];
+  /** Vzaté vybavení budov, které ves ještě nezapsala (`forgetTaken`; Úloha 2). Chybí – nic. */
+  taken?: JourneyTaken[];
+  /** Poražení u dveří obydlí (Úloha 2). Chybí – žádní. */
+  doors?: JourneyDoor[];
   /**
    * Zrno, které lidé vsi odnesli při útěku do lesa či do nedobytého útočiště (kg podle vsi) – konec
    * vyhraného nájezdu `plunder` (`keptGrainKg`; plán 2026-12-09-house-plunder – Rozhodnutí plánu 4):

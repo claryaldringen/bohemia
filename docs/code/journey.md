@@ -3633,3 +3633,35 @@ claim.tick)` v `journey.ts`, stejně jako `groupSetOut` pro scénu: zpět po sou
   podruhé nic), `step-journeys-fight.test.ts` (nárok a předání přes worker jednou – stojící stádo
   i stádo, které jde domů kolem cizích lidí),
   `packages/db` `journey-repository.db.test.ts` (`herdsOnCell` z bodů výprav).
+
+## Vybavení budov k dispozici (plán Dobývání budov – Úloha 2 – `domain/war/building-access.ts`)
+
+Pravidla: `docs/design/building-capture.md` – Vybavení budovy; technika (návrh Clauda): Rozhodnutí
+plánu 1–5. Čisté funkce nad stavem výpravy a vsi, bez I/O.
+
+- **`atWarWith(villageId, world)`** – rod vsi ve válce s rodem výpravy (`alarmOf` + `enemyHouses`);
+  ves bez rodu válku nemá, nenačtený rod – `MissingData`. Jediný predikát války: používá ho i
+  `tradeAtVillage` (`journey-trade.ts`, odmítnutí `war`).
+- **`buildingsAtHand`** – `enterableBuildings` vsi bez budov, ve kterých stojí hloučky jiného rodu
+  (fakta `PartyPresence.house` / `church`, `p.houseId !== s.houseId`); poražení u dveří (`JourneyState.doors`,
+  `JourneyChurch.beaten`) budovu neblokují. Válku ověřuje volající.
+- **`stockAtHand`** – `buildingStock` (`withoutSeed`, `keptGrain` vsi) minus `JourneyState.taken`
+  té vsi se dnem > `village.lastDay` (ves to ještě nezapsala; i ves dopočtená přesně ke dni výpravy
+  vzaté ještě nezná), odečtené v pořadí budov. `sumGoods` vybavení sečte.
+- **`takeFromBuildings`** – ubere z budov v pořadí, nejvýš co v nich je; každé budově jedno
+  `building-taken` na `s.day + 1` (`ref` `journey:<id>:<takt>:<n>`, `leader` z `s.leaderName`) a zápis do
+  `taken` (jeden záznam na ves a den). `eaten` – snědli to.
+- **`loadTaken`** – nakládá po druzích v zadaném pořadí do `roomForPurchase`: obilí napřed do jídla
+  lidí (`foodKg`), jídlo, víno a vosk do kořisti (`loadGoods`), ostatní zboží, mince, zlato a suroviny
+  do nákladu stáda (`JourneyHerd.goods`, `.raw`; smí ho nést jen hlouček stáda – jinak se druh
+  přeskočí). Mince a zlato neváží (vždy celé), kusové zboží a suroviny (hroty, klády) jdou celými kusy.
+- **`forgetTaken`** – na začátku dne výpravy (`journey.ts`, před `roadFoodDay`) zapomene `taken` se
+  dnem < `s.day`.
+- **Suroviny v nosnosti** (`journey-trade-load.ts`): `RAW_UNIT_KG` (hlína, ruda, houba kg, hrot
+  `ARROWHEAD.ironG` / 1000, kláda `TRADE_GOOD_VALUES.logs.carryKg`), `rawWeightKg`;
+  `roomForPurchase` a `goodsWeightKg` počítají i `JourneyHerd.raw`. Domů jdou v `campaign-return`
+  (`lootHome` – `JourneyHerd.raw` do `RaidLoot.raw`).
+- **Hloučky v obydlí ve faktech** (`application/party-presence.ts` – `presencesIn`): za každé obydlí
+  jedna položka s `house`; `outsidePresences` je vynechá (nikdo je nevidí ani nenapadne), `houseGroupsIn`
+  (`journey-inside.ts`) je najde.
+- Fixtury testů: `domain/war/__tests__/capture-fixtures.ts` (cizí ves Kněžice, výprava Lhoty, běh po kouscích).

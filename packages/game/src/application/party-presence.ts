@@ -74,14 +74,16 @@ export async function herdsOnCell(
  * ve kterém skupina je, a její strana (`fightSeat`), `joining` – boj, ke kterému se chce přidat
  * (groups.md, bod 30; Úloha A6). Hloučky skupiny v kostele jsou ve faktech zvlášť – za každý kostel
  * jedna položka s `church` (plán 2026-12-10-church-attack – Úloha 6; jen pro Útok na kostel,
- * ostatní je vynechají – `outsidePresences`).
+ * ostatní je vynechají – `outsidePresences`), stejně hloučky v obydlí – za každé obydlí jedna položka
+ * s `house` (plán Dobývání budov – Úloha 2; `houseGroupsIn`).
  */
 export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
   if (s.phase === 'done' || s.localGrid) return [];
   const out: PartyPresence[] = [];
   for (const p of s.parties) {
     const here = s.groups.filter((g) => g.party === p.id && sameCell(g.cell, cell));
-    // hlouček v budově (dům, hustý les, kostel) nikdo nevidí ani nenapadne (groups.md, řádek 45)
+    // hlouček v budově (dům, hustý les, kostel) nikdo nevidí ani nenapadne (groups.md, řádek 45);
+    // les mezi fakty není, kostel a dům jsou zvlášť (`church`, `house`)
     const groups = factsOf(
       s,
       here.filter((g) => g.inside === undefined),
@@ -105,6 +107,25 @@ export function presencesIn(s: JourneyState, cell: GridCell): PartyPresence[] {
         ),
       );
       if (inside.length > 0) out.push({ ...presenceOf(s, p, inside), church });
+    }
+    // lidé v obydlí – fakta pro dobývání budovy (Úloha 2 plánu Dobývání budov), po obydlích
+    const houses = new Map<string, { villageId: string; dwellingId: number }>();
+    for (const g of here) {
+      if (g.inside?.kind !== 'house') continue;
+      const { villageId, dwellingId } = g.inside;
+      houses.set(`${villageId}:${dwellingId}`, { villageId, dwellingId });
+    }
+    for (const house of houses.values()) {
+      const inside = factsOf(
+        s,
+        here.filter(
+          (g) =>
+            g.inside?.kind === 'house' &&
+            g.inside.villageId === house.villageId &&
+            g.inside.dwellingId === house.dwellingId,
+        ),
+      );
+      if (inside.length > 0) out.push({ ...presenceOf(s, p, inside), house });
     }
   }
   return out;

@@ -829,6 +829,7 @@ export function lootHome(
     loot ??= emptyLoot();
     for (const sp of SPECIES) loot.livestock[sp] = herd.livestock[sp];
     if (herd.goods && Object.keys(herd.goods).length > 0) loot.goods = { ...herd.goods };
+    if (herd.raw && Object.keys(herd.raw).length > 0) loot.raw = { ...herd.raw };
     delete s.herd;
   }
   if (loot === null) return null;
