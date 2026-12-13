@@ -529,8 +529,9 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
   const toRoof = (body: Record<string, unknown>): boolean => {
-    const target = body['target'] as { kind?: string; churchId?: number; way?: string } | undefined;
-    return target?.kind === 'church' && target.churchId === B.church.id && target.way === 'roof';
+    const target = body['target'] as
+      { kind?: string; churchId?: number; burn?: boolean } | undefined;
+    return target?.kind === 'church' && target.churchId === B.church.id && target.burn === true;
   };
   await expect
     .poll(
@@ -544,7 +545,7 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
             if (!at) return null;
             const hits: number[] = [];
             for (let dy = 0; dy < 300; dy += 2) {
-              if (at(px!, py! - dy)?.way === 'roof') hits.push(dy);
+              if (at(px!, py! - dy) !== null) hits.push(dy);
             }
             if (hits.length === 0) return null;
             return { x: px!, y: py! - hits[Math.floor(hits.length / 2)]! };
@@ -553,7 +554,10 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
         );
         if (!roof) return false;
         if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
+        // Ctrl + klik na kostel = Útok rovnou zapálí (plán Dobývání budov – Úloha 10)
+        await a.keyboard.down('Control');
         await a.mouse.click(roof.x, roof.y);
+        await a.keyboard.up('Control');
         return false;
       },
       { timeout: 180_000, intervals: [3000], message: output },

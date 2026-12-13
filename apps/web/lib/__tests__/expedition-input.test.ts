@@ -390,6 +390,27 @@ describe('parseExpeditionInput', () => {
     }
   });
 
+  it('set-fire jen s vsí a budovou (obydlí nebo kostel), nic navíc', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    for (const building of [
+      { kind: 'church', churchId: 1 },
+      { kind: 'dwelling', dwellingId: 5 },
+    ]) {
+      const c = { kind: 'set-fire', villageId: 'v', building };
+      expect(command(c)).toEqual(c);
+    }
+    for (const bad of [
+      { kind: 'set-fire', villageId: 'v' },
+      { kind: 'set-fire', building: { kind: 'church', churchId: 1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'church', churchId: -1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'dwelling', dwellingId: 1, x: 1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'field', id: 1 } },
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'church', churchId: 1 }, burn: 1 },
+    ]) {
+      expect(command(bad)).toBeUndefined();
+    }
+  });
+
   it('Útok na dům s burn projde, s way či jiným burn než true ne', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
     const target = { villageId: 'v7', dwellingId: 4, burn: true };

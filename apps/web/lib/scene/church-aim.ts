@@ -3,14 +3,13 @@ import type { SceneChurch } from '../church-view';
 import { FOUNDATION_LIFT_M } from './church-mesh';
 import type { Ray } from './village-picking';
 
-// Kostel pod kurzorem pro Útok a Vejít (plán 2026-12-10-church-attack – Úloha 11; Otázka 2 –
-// Útok kliknutím na střechu = rovnou zapálit, na zeď či dveře = vyrazit dveře). Čistá geometrie bez
-// Babylonu – paprsek z kamery dodá scéna jako čísla.
+// Kostel pod kurzorem pro Útok a Vejít (plán 2026-12-10-church-attack – Úloha 11). Kudy se útočí,
+// nerozlišuje místo kliknutí: Útok se probije dveřmi, s Ctrl zapálí (plán Dobývání budov – Úloha 10).
+// Čistá geometrie bez Babylonu – paprsek z kamery dodá scéna jako čísla.
 
-/** Kostel pod kurzorem: id a kam paprsek trefil – střecha (`roof`), nebo zeď či dveře (`door`). */
+/** Kostel pod kurzorem (střecha, zeď i dveře jsou týž kostel). */
 export interface ChurchAim {
   id: number;
-  way: 'door' | 'roof';
 }
 
 interface Point2 {
@@ -80,11 +79,10 @@ function prismEntry(
 }
 
 /**
- * Kostel, který paprsek `ray` trefí nejblíž kameře (jen dostavěný – `built`; vyhořelému stojí zdi),
- * a kudy: vejde-li paprsek do části nad korunou její zdi (podezdívka `FOUNDATION_LIFT_M` + výška
- * části nad patou kostela – nejvyšší zem pod půdorysem jako `ChurchRenderer`), je to střecha, níž zeď
- * či dveře. Části jsou svislé hranoly nad vnějším obrysem (`churchFootprintWorld`) od nejnižší země
- * pod půdorysem po hřeben (`roofRise`). Staveniště a prázdno null.
+ * Kostel, který paprsek `ray` trefí nejblíž kameře (jen dostavěný – `built`; vyhořelému stojí zdi).
+ * Části jsou svislé hranoly nad vnějším obrysem (`churchFootprintWorld`) od nejnižší země pod
+ * půdorysem po hřeben (`roofRise`; koruna zdi = podezdívka `FOUNDATION_LIFT_M` + výška části nad
+ * patou kostela – nejvyšší zem pod půdorysem jako `ChurchRenderer`). Staveniště a prázdno null.
  */
 export function churchAim(
   churches: readonly SceneChurch[],
@@ -113,8 +111,7 @@ export function churchAim(
       const crown = base + FOUNDATION_LIFT_M + part.height;
       const t = prismEntry(ray, outline, low, crown + roofRise(part));
       if (t === null || (best !== null && t >= best.t)) continue;
-      const y = ray.origin.y + ray.direction.y * t;
-      best = { aim: { id: church.id, way: y >= crown - 1e-9 ? 'roof' : 'door' }, t };
+      best = { aim: { id: church.id }, t };
     }
   }
   return best?.aim ?? null;

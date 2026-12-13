@@ -1539,15 +1539,32 @@ tlačítka na panelu bude moci zaútočit na cokoli živého“). Pravidla a ov�
     půdorysem po hřeben (`roofRise` – půl vnější šířky, u kužele vnější poloměr; sklon 45° jako
     `church-mesh.ts`); vstup paprsku do hranolu (Cyrus–Beck – i vodorovný paprsek) nad korunou zdi
     části (pata na nejvyšší zemi pod půdorysem jako `ChurchRenderer` + `FOUNDATION_LIFT_M` + výška
-    části) je střecha (`way: 'roof'`), níž zeď či dveře (`door`).
-  - _Útok_ – `churchAttackTarget(hit, aim, village, force)` (`journey-orders.ts`) v `targetAt`
+    části) je kostel; střecha × dveře se nerozlišuje (`ChurchAim` nese jen `id`, `way` zmizel –
+    kudy se útočí, určuje Ctrl, viz _Útok s Ctrl_).
+  - _Útok_ – `churchAttackTarget(hit, aim, village, force, burn)` (`journey-orders.ts`) v `targetAt`
     `useExpeditionOrders` (za mostem, před domem): kostel cizí vsi cizí mapy – tlačítkem Útok
     kdykoli (v míru nájezd začne válku), pravým tlačítkem za války (kurzor Útoku); cíl `{ villageId,
-churchId, way }` (`parseAttack` – `way` jen `door` / `roof`, nic navíc). Člověk, spřežení, vůz či
+churchId, burn? }` (`parseAttack` – `burn` jen `true`, nic navíc). Člověk, spřežení, vůz či
     obydlí pod kurzorem (`BEFORE_CHURCH`) má přednost. Vyhořelý kostel, chybějící luk a les na
     žebřík odmítne server s důvodem u kurzoru („Kostel už vyhořel.“, „Není les na žebřík a nikdo
     nemá luk.“, „Kostel je za vodou a nikdo nemá luk.“ – `verifyChurch`). Staveniště kostela je dál
     Útok na ves (`VILLAGE_KINDS`).
+  - _Útok s Ctrl, Vejít do cizí budovy, Zapálit_ (plán Dobývání budov – Úloha 10; building-capture.md –
+    Rozhraní): `ScenePointer` předává `OrderMode.order`, `primary` i `hover` třetí argument `mods:
+{ ctrl }` (`ctrlKey || metaKey` – na macOS je Ctrl + klik pravé tlačítko; Ctrl se hlídá i na
+    `keydown` / `keyup` okna, takže se kurzor překreslí bez pohybu myši). Útok na obydlí
+    (`buildingAttackTarget(…, burn)`) a kostel s Ctrl nese `burn: true` (server ho probije dveřmi bez
+    Ctrl, s Ctrl zapálí); kurzor nad cizí budovou je `ATTACK_CURSOR`, s Ctrl `BURN_CURSOR` (plamen
+    `war/burn-cursor.png`, z `resources/assault-fire.png`), nad mostem, plotem a ostatním beze změny.
+    Pravé tlačítko na cizí budovu k dispozici (`ExpeditionView.atHand` vsi cizí mapy – `handAt`
+    v `useExpeditionOrders`) je Vejít: `houseClick(hit, null, atHand)` / `churchClick(hit, aim, null,
+atHand)` (kurzor `ENTER_CURSOR` / `CHURCH_CURSOR`, před Útokem); jinak za války Útok. Vyjít
+    z domu (`houseExits`) vezme i lidi hloučků `PartyView.groups[].house` (`people`), panel domu
+    ukáže `selection-house-inside`. Panel cizí budovy (`foreign` v `DwellingBody` a `ChurchBody` –
+    `ForeignBuilding`, `SetFireButton` v `selection/parts.tsx`): k dispozici tlačítko Zapálit
+    (ikona plamene, popisek „Zapálit – shoří, oheň může přeskočit na domy“) → `set-fire`
+    (`parseSetFire` v `expedition-input.ts`: ves a budova `dwelling` / `church`, nic navíc); mimo
+    `atHand` tlačítko není.
   - _Vejít_ – s vybranými vlastními lidmi (ne samotnými zajatci) je pravé tlačítko na kostel vsi
     scény (ne na cizí mapě – tam je kostel jako dosud) Vejít: `churchClick(hit, aim, own)` – kostel
     se střechou → záměr `enter` s `{ kind: 'church', villageId, churchId }` (`parseChurch`; kurzor

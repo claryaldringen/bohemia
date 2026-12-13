@@ -18,6 +18,8 @@ vi.mock('@/app/game/actions/journey', () => ({
 }));
 
 import {
+  ATTACK_CURSOR,
+  BURN_CURSOR,
   CHURCH_CURSOR,
   ENTER_CURSOR,
   FOREST_CURSOR,
@@ -25,6 +27,7 @@ import {
   inputOf,
   useExpeditionOrders,
   type ExpeditionOrders,
+  type ForeignLordScene,
   type LordAway,
 } from '../use-expedition-orders';
 
@@ -123,6 +126,7 @@ function Probe(props: {
   views?: readonly ExpeditionView[];
   lord?: LordAway | null;
   raidFighters?: ReadonlySet<number>;
+  foreign?: ForeignLordScene;
 }): null {
   latest = useExpeditionOrders({
     villageId: 'v1',
@@ -140,6 +144,7 @@ function Probe(props: {
     // jako VillageGame – nová funkce při každém vykreslení
     onCommanded: () => undefined,
     ...(props.raidFighters ? { raidFighters: props.raidFighters } : {}),
+    ...(props.foreign ? { foreign: props.foreign } : {}),
   });
   return null;
 }
@@ -207,7 +212,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
   it('se dvěma vybranými pošle jedno volání s oběma lidmi a mapou scény', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     const { mode } = mount({ kind: 'people', ids: [5, 6] }, [person(5, 30), person(6, 20)]);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledTimes(1);
     expect(commandExpedition).toHaveBeenCalledWith({
@@ -221,7 +226,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
   it('vybraný vůz (Úloha B2) jede s rozkazem – volání nese id vozů', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     const { mode } = mount({ kind: 'people', ids: [5], carts: [7] }, [person(5, 30)]);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -238,7 +243,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
       { kind: 'people', ids: [5], herd: { journeyId: 'j1', ids: [3], village: { sheep: [0, 1] } } },
       [person(5, 30)],
     );
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -254,8 +259,8 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     commandExpedition.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
     act(() => {
-      mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 });
-      mode()?.order({ x: 11, z: 21 }, { x: 1, y: 1 });
+      mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false });
+      mode()?.order({ x: 11, z: 21 }, { x: 1, y: 1 }, { ctrl: false });
     });
     expect(commandExpedition).toHaveBeenCalledTimes(1);
     await act(async () => finish({ ok: true }));
@@ -263,7 +268,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
 
   it('dítě do 12 let: důvod u kurzoru a žádné volání', async () => {
     const { mode } = mount({ kind: 'person', id: 8 }, [person(8, 8, 'young')]);
-    act(() => mode()?.order({ x: 10, z: 20 }, { x: 5, y: 6 }));
+    act(() => mode()?.order({ x: 10, z: 20 }, { x: 5, y: 6 }, { ctrl: false }));
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest?.note).toMatchObject({
       text: 'Od 12 let.',
@@ -277,7 +282,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     const { mode } = mount({ kind: 'person', id: 8 }, [person(8, 8, 'young')], {
       raidFighters: new Set([8]),
     });
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 5, y: 6 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 5, y: 6 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -294,7 +299,7 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
       person(5, 30),
       person(6, 20),
     ]);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 7, y: 8 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 7, y: 8 }, { ctrl: false }));
     await flush();
     expect(latest?.note).toMatchObject({ text: 'Tam nedojde.', tone: 'error' });
     expect(setSelected).not.toHaveBeenCalled();
@@ -308,7 +313,10 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
     // snímek po snímku nad okrajovým pásem: šipka přechodu a popisek u kurzoru
     for (let i = 0; i < 3; i++) {
       act(
-        () => void expect(mode()?.hover({ x: -950, z: i }, { x: 10 + i, y: 10 })).toBe('w-resize'),
+        () =>
+          void expect(mode()?.hover({ x: -950, z: i }, { x: 10 + i, y: 10 }, { ctrl: false })).toBe(
+            'w-resize',
+          ),
       );
     }
     expect(latest?.note).toMatchObject({ text: 'Na sousední mapu', tone: 'info' });
@@ -319,8 +327,8 @@ describe('useExpeditionOrders – pravé tlačítko pro vybrané lidi', () => {
   it('klik do okrajového pásu po najetí pošle Přes okraj; důvod odmítnutí zůstane u kurzoru', async () => {
     commandExpedition.mockResolvedValue({ error: 'Tam nedojde.' });
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    act(() => void mode()?.hover({ x: 0, z: -950 }, { x: 4, y: 4 }));
-    await act(async () => mode()?.order({ x: 0, z: -950 }, { x: 4, y: 4 }));
+    act(() => void mode()?.hover({ x: 0, z: -950 }, { x: 4, y: 4 }, { ctrl: false }));
+    await act(async () => mode()?.order({ x: 0, z: -950 }, { x: 4, y: 4 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -364,7 +372,7 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
   it('pravé tlačítko pošle rozkaz zajatcům – ves výpravy, lidé prázdní, zajatci vsí a číslem', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     const { mode } = mount(captives, [person(5, 30)], { views: [withCaptive()] });
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -395,7 +403,7 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
   it('lidé se zajatci – Jdi sem jedním rozkazem: ves lidí, lidé i zajatci', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     const { mode } = mount(mixed, [person(5, 30)], { views: [withCaptive()] });
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -412,8 +420,8 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
     commandExpedition.mockResolvedValue({ ok: true });
     hitUnderCursor = { journeyId: 'jb', partyId: 2, own: false, personId: null, atWar: true };
     const { mode } = mount(mixed, [person(5, 30)], { views: [withCaptive()] });
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -429,8 +437,8 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
     commandExpedition.mockResolvedValue({ ok: true });
     villageUnderCursor = { kind: 'dwelling', id: 4 };
     const { mode } = mount(captives, [person(5, 30)], { views: [withCaptive()] });
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(ENTER_CURSOR);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe(ENTER_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenLastCalledWith({
       villageId: 'v1',
@@ -439,7 +447,7 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
       command: enter,
     });
     const both = mount(mixed, [person(5, 30)], { views: [withCaptive()] });
-    await act(async () => both.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => both.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenLastCalledWith({
       villageId: 'v1',
@@ -454,14 +462,14 @@ describe('useExpeditionOrders – zajatci (Úloha 6 plánu 2026-12-08-captives-f
     commandExpedition.mockResolvedValue({ ok: true });
     villageUnderCursor = { kind: 'dwelling', id: 7 };
     const { mode } = mount(captives, [person(5, 30)], { views: [withCaptive()] });
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(FORBIDDEN_CURSOR);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe(FORBIDDEN_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest!.note?.text).toBe('Dům nestojí.');
     villageUnderCursor = { kind: 'dwelling', id: 4 };
     const people = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    await act(async () => people.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => people.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith(
       expect.objectContaining({ people: [5], command: expect.objectContaining({ kind: 'go' }) }),
@@ -490,7 +498,7 @@ describe('useExpeditionOrders – útok na zvíře lovu', () => {
     commandExpedition.mockResolvedValue({ ok: true });
     quarryUnderCursor = true;
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledTimes(1);
     expect(commandExpedition).toHaveBeenCalledWith({
@@ -504,7 +512,7 @@ describe('useExpeditionOrders – útok na zvíře lovu', () => {
     commandExpedition.mockResolvedValue({ error: 'Na lov chodí jen muži.' });
     quarryUnderCursor = true;
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 4, y: 5 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 4, y: 5 }, { ctrl: false }));
     await flush();
     expect(latest?.note).toMatchObject({
       text: 'Na lov chodí jen muži.',
@@ -516,7 +524,7 @@ describe('useExpeditionOrders – útok na zvíře lovu', () => {
   it('dítě do 12 let: důvod lovu bez volání serveru', () => {
     quarryUnderCursor = true;
     const { mode } = mount({ kind: 'person', id: 8 }, [person(8, 8, 'young')]);
-    act(() => mode()?.order({ x: 10, z: 20 }, { x: 5, y: 6 }));
+    act(() => mode()?.order({ x: 10, z: 20 }, { x: 5, y: 6 }, { ctrl: false }));
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest?.note).toMatchObject({ text: 'Na lov až od 14 let.' });
   });
@@ -527,7 +535,7 @@ describe('useExpeditionOrders – útok na zvíře lovu', () => {
     const woman: ScenePerson = { ...person(6, 25), sex: 'female' };
     const girl: ScenePerson = { ...person(7, 9, 'young'), sex: 'female' };
     const { mode } = mount({ kind: 'people', ids: [6, 7, 5] }, [woman, girl, person(5, 30)]);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     // kdo z výběru smí, rozhodne server – klient odmítá, jen když nemůže nikdo
     expect(commandExpedition).toHaveBeenCalledTimes(1);
@@ -553,14 +561,14 @@ describe('useExpeditionOrders – dvě vsi hráče, stejné id osoby (id je jedi
   it('rozkaz člověku jiné vsi jde do jeho vsi, člověku vsi scény do vsi scény', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     const far = mount({ kind: 'person', id: 7, villageId: 'v2' }, [person(7, 30)], { views });
-    await act(async () => far.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => far.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenLastCalledWith(
       expect.objectContaining({ villageId: 'v2', people: [7] }),
     );
     expect(latest?.followed?.journeyId).toBe('j2');
     const near = mount({ kind: 'person', id: 7 }, [person(7, 30)], { views });
-    await act(async () => near.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => near.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenLastCalledWith(
       expect.objectContaining({ villageId: 'v1', people: [7] }),
@@ -607,18 +615,18 @@ describe('useExpeditionOrders – kurzor nad místem, kam se nedá dojít', () =
   it('louka za hustým lesem (bez spojení) má kurzor zákazu, průchozí místo ne', () => {
     const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)], {}, grid());
     // les x = 0 .. 20; start (-50, 0) u domu
-    expect(mode()?.hover({ x: 40, z: 0 }, { x: 1, y: 1 })).toBe('not-allowed');
-    expect(mode()?.hover({ x: -20, z: 30 }, { x: 1, y: 1 })).toBe('');
+    expect(mode()?.hover({ x: 40, z: 0 }, { x: 1, y: 1 }, { ctrl: false })).toBe('not-allowed');
+    expect(mode()?.hover({ x: -20, z: 30 }, { x: 1, y: 1 }, { ctrl: false })).toBe('');
     // okraj mapy: západní okraj je dosažitelný (šipka přechodu), východní za lesem ne
-    expect(mode()?.hover({ x: -950, z: 0 }, { x: 1, y: 1 })).toBe('w-resize');
-    expect(mode()?.hover({ x: 950, z: 0 }, { x: 1, y: 1 })).toBe('not-allowed');
+    expect(mode()?.hover({ x: -950, z: 0 }, { x: 1, y: 1 }, { ctrl: false })).toBe('w-resize');
+    expect(mode()?.hover({ x: 950, z: 0 }, { x: 1, y: 1 }, { ctrl: false })).toBe('not-allowed');
   });
 
   it('hustý les s vybranými lidmi – kurzor Vejít, pravé tlačítko pošle enter s lesem (Úloha 11)', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)], {}, grid());
-    expect(mode()?.hover({ x: 10, z: 0 }, { x: 1, y: 1 })).toBe(FOREST_CURSOR);
-    await act(async () => mode()?.order({ x: 10, z: 0 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 0 }, { x: 1, y: 1 }, { ctrl: false })).toBe(FOREST_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 0 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -634,10 +642,10 @@ describe('useExpeditionOrders – kurzor nad místem, kam se nedá dojít', () =
   it('nad dvorcem je s člověkem výpravy kurzor Domů, s lidmi doma ne (Martin 18. 11. 2026)', () => {
     const views = [expedition('v1', 'j1', [5])];
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)], { views });
-    expect(mode()?.hover({ x: 102, z: 97 }, { x: 1, y: 1 })).toBe(HOME_CURSOR);
-    expect(mode()?.hover({ x: 120, z: 100 }, { x: 1, y: 1 })).toBe('');
+    expect(mode()?.hover({ x: 102, z: 97 }, { x: 1, y: 1 }, { ctrl: false })).toBe(HOME_CURSOR);
+    expect(mode()?.hover({ x: 120, z: 100 }, { x: 1, y: 1 }, { ctrl: false })).toBe('');
     const home = mount({ kind: 'person', id: 6 }, [person(6, 30)], { views });
-    expect(home.mode()?.hover({ x: 102, z: 97 }, { x: 1, y: 1 })).toBe('');
+    expect(home.mode()?.hover({ x: 102, z: 97 }, { x: 1, y: 1 }, { ctrl: false })).toBe('');
   });
 });
 
@@ -720,8 +728,8 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     commandExpedition.mockResolvedValue({ ok: true });
     hitUnderCursor = ENEMY;
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -734,8 +742,8 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     commandExpedition.mockResolvedValue({ ok: true });
     hitUnderCursor = { ...ENEMY, atWar: false };
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).not.toBe('crosshair');
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).not.toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledTimes(1);
     const sent = commandExpedition.mock.calls[0]![0] as { command: { kind: string } };
@@ -753,11 +761,13 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
       atWar: false,
     };
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    expect(mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(false);
+    expect(mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe(false);
     act(() => latest!.attack.toggle());
     expect(latest!.attack.active).toBe(true);
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
-    await act(async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe('crosshair');
+    await act(
+      async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }),
+    );
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -776,7 +786,9 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     quarryUnderCursor = true;
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
     act(() => latest!.attack.toggle());
-    await act(async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(
+      async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }),
+    );
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -790,12 +802,12 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     act(() => latest!.attack.toggle());
     let consumed: boolean | undefined;
     act(() => {
-      consumed = mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 });
+      consumed = mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false });
     });
     expect(consumed).toBe(true);
     expect(latest!.attack.active).toBe(false);
     act(() => latest!.attack.toggle());
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     expect(latest!.attack.active).toBe(false);
     expect(commandExpedition).not.toHaveBeenCalled();
   });
@@ -805,8 +817,10 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     caravanUnderCursor = 'caravan:501:3';
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
     act(() => latest!.attack.toggle());
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe('crosshair');
-    await act(async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe('crosshair');
+    await act(
+      async () => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }),
+    );
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -819,8 +833,8 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     commandExpedition.mockResolvedValue({ ok: true });
     caravanUnderCursor = 'caravan:501:3';
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)]);
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).not.toBe('crosshair');
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).not.toBe('crosshair');
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     const sent = commandExpedition.mock.calls[0]![0] as { command: { kind: string } };
     expect(sent.command.kind).toBe('go');
@@ -831,7 +845,7 @@ describe('useExpeditionOrders – Útok na skupinu (plán 2026-12-06-groups – 
     hitUnderCursor = { journeyId: 'j1', partyId: 0, own: true, personId: 5, atWar: false };
     const { mode } = mount({ kind: 'person', id: 5 }, [person(5, 30)], { views });
     act(() => latest!.attack.toggle());
-    act(() => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    act(() => void mode()?.primary?.({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest!.attack.active).toBe(false);
   });
@@ -843,10 +857,10 @@ describe('useExpeditionOrders – kostel (plán 2026-12-10-church-attack – Úl
   it('pravé tlačítko na vlastní kostel – Vejít (kurzor kostela); střecha i zeď', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     villageUnderCursor = { kind: 'church', id: 2 };
-    churchUnderCursor = { id: 2, way: 'roof' };
+    churchUnderCursor = { id: 2 };
     const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)]);
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(CHURCH_CURSOR);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe(CHURCH_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).toHaveBeenCalledWith({
       villageId: 'v1',
@@ -858,16 +872,16 @@ describe('useExpeditionOrders – kostel (plán 2026-12-10-church-attack – Úl
 
   it('vyhořelý kostel – kurzor zákazu a „Kostel nestojí.“ bez volání; dítě – důvod člověka', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
-    churchUnderCursor = { id: 3, way: 'door' };
+    churchUnderCursor = { id: 3 };
     const { mode } = mount({ kind: 'people', ids: [5] }, [person(5, 30)]);
-    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 })).toBe(FORBIDDEN_CURSOR);
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    expect(mode()?.hover({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false })).toBe(FORBIDDEN_CURSOR);
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest!.note?.text).toBe('Kostel nestojí.');
-    churchUnderCursor = { id: 2, way: 'door' };
+    churchUnderCursor = { id: 2 };
     const child = mount({ kind: 'person', id: 6 }, [person(6, 8, 'young')]);
-    await act(async () => child.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => child.mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     expect(commandExpedition).not.toHaveBeenCalled();
     expect(latest!.note?.text).not.toBe('Kostel nestojí.');
@@ -875,7 +889,7 @@ describe('useExpeditionOrders – kostel (plán 2026-12-10-church-attack – Úl
 
   it('samotní zajatci jdou ke kostelu jako dosud (Jdi sem) – do kostela nevejdou', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
-    churchUnderCursor = { id: 2, way: 'door' };
+    churchUnderCursor = { id: 2 };
     const captive = { kind: 'captives', journeyId: 'j1', refs: [{ villageId: 'vk', personId: 5 }] };
     const view = expedition('v1', 'j1', []);
     view.parties[0]!.captives = [
@@ -891,7 +905,7 @@ describe('useExpeditionOrders – kostel (plán 2026-12-10-church-attack – Úl
       },
     ];
     const { mode } = mount(captive as VillageTarget, [], { views: [view] });
-    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }));
+    await act(async () => mode()?.order({ x: 10, z: 20 }, { x: 1, y: 1 }, { ctrl: false }));
     await flush();
     const sent = commandExpedition.mock.calls[0]![0] as { command: { kind: string } };
     expect(sent.command.kind).toBe('go');
@@ -929,5 +943,104 @@ describe('useExpeditionOrders – kostel (plán 2026-12-10-church-attack – Úl
       command: inputOf(command),
     });
     expect(parsed?.command).toEqual(command);
+  });
+});
+
+describe('useExpeditionOrders – cizí budova (plán Dobývání budov – Úloha 10)', () => {
+  const at = { x: 10, z: 20 };
+  const px = { x: 1, y: 1 };
+  const NO = { ctrl: false };
+  const CTRL = { ctrl: true };
+
+  /** Vojvoda 5 na cizí mapě vsi `vw` (ve válce); scéna ji ukazuje po `away.onSelect`. */
+  function mountForeign(atHand: boolean, building = { kind: 'dwelling' as const, dwellingId: 4 }) {
+    const home = fakeScene();
+    const abroad = fakeScene();
+    const view = expedition('v1', 'j1', [5]);
+    view.parties[0]!.people[0]!.lord = true;
+    view.parties[0]!.groups[0]!.cell = { x: 3, y: 3 };
+    if (atHand) view.atHand = [{ villageId: 'vw', buildings: [building] }];
+    const foreign = {
+      scene: abroad.scene,
+      mapSizeM: 1920,
+      village: { villageId: 'vw', atWar: true },
+    };
+    const props = {
+      selection: { kind: 'people', ids: [5] } as VillageTarget,
+      persons: [person(5, 30)],
+      scene: home.scene,
+      setSelected: vi.fn(),
+      views: [view],
+      lord: { id: 5, name: 'Vojvoda', away: true },
+      foreign,
+    };
+    act(() => root.render(<Probe {...props} />));
+    act(() => latest!.away!.onSelect());
+    return abroad.mode;
+  }
+
+  it('kurzor nad cizí budovou – Útok, s Ctrl zapálení; nad mostem s Ctrl beze změny', () => {
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    const mode = mountForeign(false);
+    expect(latest!.watching).not.toBeNull();
+    expect(mode()?.hover(at, px, NO)).toBe(ATTACK_CURSOR);
+    expect(mode()?.hover(at, px, CTRL)).toBe(BURN_CURSOR);
+    villageUnderCursor = { kind: 'bridge', id: 1 };
+    expect(mode()?.hover(at, px, CTRL)).not.toBe(BURN_CURSOR);
+  });
+
+  it('pravé tlačítko na budovu se zavřenými cizími lidmi – Útok, s Ctrl Útok s burn', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    const mode = mountForeign(false);
+    await act(async () => mode()?.order(at, px, NO));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: { kind: 'attack', target: { villageId: 'vw', dwellingId: 4 }, force: false },
+      }),
+    );
+    await act(async () => mode()?.order(at, px, CTRL));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: {
+          kind: 'attack',
+          target: { villageId: 'vw', dwellingId: 4, burn: true },
+          force: false,
+        },
+      }),
+    );
+  });
+
+  it('pravé tlačítko na cizí budovu k dispozici – Vejít (kurzor vejití)', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    const mode = mountForeign(true);
+    expect(mode()?.hover(at, px, NO)).toBe(ENTER_CURSOR);
+    await act(async () => mode()?.order(at, px, NO));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: { kind: 'enter', target: { villageId: 'vw', dwellingId: 4 } },
+      }),
+    );
+  });
+
+  it('Útok na kostel s Ctrl – burn bez way', async () => {
+    commandExpedition.mockResolvedValue({ ok: true });
+    churchUnderCursor = { id: 2 };
+    const mode = mountForeign(false);
+    await act(async () => mode()?.order(at, px, CTRL));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: {
+          kind: 'attack',
+          target: { villageId: 'vw', churchId: 2, burn: true },
+          force: false,
+        },
+      }),
+    );
   });
 });

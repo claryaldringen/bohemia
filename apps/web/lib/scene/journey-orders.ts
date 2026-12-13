@@ -1,5 +1,6 @@
 import type {
   CaptiveView,
+  CaptureRef,
   Direction8,
   ExpeditionCommand,
   GridCell,
@@ -219,10 +220,11 @@ export function buildingAttackTarget(
   hit: VillageTarget | null,
   village: { villageId: string; atWar: boolean } | null,
   force: boolean,
+  burn = false,
 ): AttackTarget | null {
   if (hit?.kind !== 'dwelling' || !village) return null;
   if (!force && !village.atWar) return null;
-  return { villageId: village.villageId, dwellingId: hit.id };
+  return { villageId: village.villageId, dwellingId: hit.id, ...(burn ? { burn: true } : {}) };
 }
 
 /**
@@ -279,8 +281,8 @@ const BEFORE_CHURCH: ReadonlySet<VillageTarget['kind']> = new Set<VillageTarget[
 /**
  * Cíl Útoku z kostela pod kurzorem (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Úloha
  * 11, Otázka 2): dostavěný kostel cizí vsi scény (`aim` – `LandscapeScene.churchAt`, paprsek
- * z kamery) – Útok se probije dveřmi, rovnou zapálit umí až Ctrl (Úloha 10; `way` z mířidla se tu
- * nepoužije).
+ * z kamery) – Útok se probije dveřmi, s Ctrl (`burn`) rovnou zapálí (plán Dobývání budov – Úloha
+ * 10; kudy paprsek kostel trefil, se nerozlišuje).
  * Tlačítkem Útok (`force`) kdykoli (v míru nájezd začne válku), pravým tlačítkem za války – jako
  * Útok na dům. Člověk či dům před kostelem (`hit` – `BEFORE_CHURCH`) má přednost. Zda kostel stojí,
  * má střechu a jak se dá zapálit, ověří server (`verifyChurch` – důvod u kurzoru).
@@ -290,10 +292,27 @@ export function churchAttackTarget(
   aim: ChurchAim | null,
   village: { villageId: string; atWar: boolean } | null,
   force: boolean,
+  burn = false,
 ): AttackTarget | null {
   if (!aim || !village || (hit !== null && BEFORE_CHURCH.has(hit.kind))) return null;
   if (!force && !village.atWar) return null;
-  return { villageId: village.villageId, churchId: aim.id };
+  return { villageId: village.villageId, churchId: aim.id, ...(burn ? { burn: true } : {}) };
+}
+
+/** Budovy cizích vsí k dispozici výpravě (`ExpeditionView.atHand`). */
+export type AtHand = readonly { villageId: string; buildings: readonly CaptureRef[] }[];
+
+/** Ves, ve které je budova `ref` k dispozici (první shoda); jinak null. */
+function handVillage(atHand: AtHand | undefined, ref: CaptureRef): string | null {
+  for (const entry of atHand ?? []) {
+    const found = entry.buildings.some((b) =>
+      ref.kind === 'dwelling'
+        ? b.kind === 'dwelling' && b.dwellingId === ref.dwellingId
+        : b.kind === 'church' && b.churchId === ref.churchId,
+    );
+    if (found) return entry.villageId;
+  }
+  return null;
 }
 
 /**
@@ -311,12 +330,23 @@ export function churchClick(
     villageId: string;
     churches: readonly { id: number; built: boolean; roofBurned?: true }[];
   } | null,
+  atHand?: AtHand,
 ):
   | { kind: 'enter'; command: Extract<ExpeditionCommand, { kind: 'enter' }> }
   | { kind: 'refuse'; text: string }
   | null {
-  if (!aim || !own || (hit !== null && BEFORE_CHURCH.has(hit.kind))) return null;
+  if (!aim || (hit !== null && BEFORE_CHURCH.has(hit.kind))) return null;
   const churchId = aim.id;
+  if (!own) {
+    // cizí kostel k dispozici výpravě (plán Dobývání budov – Rozhodnutí plánu 13): Vejít
+    const villageId = handVillage(atHand, { kind: 'church', churchId });
+    return villageId === null
+      ? null
+      : {
+          kind: 'enter',
+          command: { kind: 'enter', target: { kind: 'church', villageId, churchId } },
+        };
+  }
   const church = own.churches.find((c) => c.id === churchId);
   if (!church?.built || church.roofBurned) return { kind: 'refuse', text: CHURCH_GONE };
   return {
@@ -364,18 +394,31 @@ export function churchExits(
 /**
  * Pravé tlačítko vybraných se zajatci na obydlí `hit` (groups.md, řádky 41–42 a 44–45 – garrison
  * v 0 A.D.; i dílna a dvorec): dům vsi `house` (ves scény, patří-li výpravě zajatců), který stojí –
- * Vejít; staveniště či bouraný dům – „Dům nestojí.“; dům bez `house` (cizí mapa, jiná ves) – „Cizí
- * dům.“ Jiný cíl – null (rozkaz jako dosud).
+ * Vejít; staveniště či bouraný dům – „Dům nestojí.“; dům bez `house` (cizí mapa, jiná ves) – Vejít,
+ * je-li k dispozici (`atHand`), jinak „Cizí dům.“ (s `atHand` bez shody null). Jiný cíl – null
+ * (rozkaz jako dosud).
  */
 export function houseClick(
   hit: VillageTarget | null,
   house: { villageId: string; dwellings: readonly { id: number; built: boolean }[] } | null,
+  atHand?: AtHand,
 ):
   | { kind: 'enter'; command: Extract<ExpeditionCommand, { kind: 'enter' }> }
   | { kind: 'refuse'; text: string }
   | null {
   if (hit?.kind !== 'dwelling') return null;
-  if (!house) return { kind: 'refuse', text: HOUSE_FOREIGN };
+  if (!house) {
+    // cizí obydlí k dispozici výpravě (plán Dobývání budov – Rozhodnutí plánu 13): Vejít; s `atHand`
+    // bez shody null (za války Útok), bez `atHand` důvod „Cizí dům.“
+    const villageId = handVillage(atHand, { kind: 'dwelling', dwellingId: hit.id });
+    if (villageId !== null) {
+      return {
+        kind: 'enter',
+        command: { kind: 'enter', target: { villageId, dwellingId: hit.id } },
+      };
+    }
+    return atHand === undefined ? { kind: 'refuse', text: HOUSE_FOREIGN } : null;
+  }
   if (!house.dwellings.some((d) => d.id === hit.id && d.built)) {
     return { kind: 'refuse', text: HOUSE_GONE };
   }
@@ -387,24 +430,44 @@ export function houseClick(
 
 /**
  * Vyjít z panelu domu (groups.md, řádky 44–45 – ungarrison): zajatci v domě `dwellingId` vsi
- * `villageId` (`CaptiveView.inside`) po výpravách – ves výpravy (vstup příkazu) a jejich ves
- * a číslo; v domě nikdo – [].
+ * `villageId` (`CaptiveView.inside`) a lidé hloučků v domě (`PartyView.groups[].house`; plán
+ * Dobývání budov – Úloha 4) po výpravách – ves výpravy (vstup příkazu), zajatci (ves a číslo)
+ * a čísla lidí (`people` jen s lidmi); v domě nikdo – [].
  */
 export function houseExits(
   views: readonly {
     villageId: string;
-    parties: readonly { captives?: readonly CaptiveView[] }[];
+    parties: readonly {
+      captives?: readonly CaptiveView[];
+      groups?: readonly { id: number; house?: { villageId: string; dwellingId: number } }[];
+      people?: readonly { personId: number; group: number }[];
+    }[];
   }[],
   villageId: string,
   dwellingId: number,
-): { villageId: string; captives: PersonRef[] }[] {
-  const out: { villageId: string; captives: PersonRef[] }[] = [];
+): { villageId: string; captives: PersonRef[]; people?: number[] }[] {
+  const out: { villageId: string; captives: PersonRef[]; people?: number[] }[] = [];
   for (const view of views) {
     const captives = view.parties
       .flatMap((p) => p.captives ?? [])
       .filter((c) => c.inside?.villageId === villageId && c.inside.dwellingId === dwellingId)
       .map((c) => ({ villageId: c.villageId, personId: c.personId }));
-    if (captives.length > 0) out.push({ villageId: view.villageId, captives });
+    const people = view.parties.flatMap((party) => {
+      const inside = new Set(
+        (party.groups ?? [])
+          .filter(
+            (g) =>
+              g.house !== undefined &&
+              g.house.villageId === villageId &&
+              g.house.dwellingId === dwellingId,
+          )
+          .map((g) => g.id),
+      );
+      return (party.people ?? []).filter((p) => inside.has(p.group)).map((p) => p.personId);
+    });
+    if (captives.length > 0 || people.length > 0) {
+      out.push({ villageId: view.villageId, captives, ...(people.length > 0 ? { people } : {}) });
+    }
   }
   return out;
 }

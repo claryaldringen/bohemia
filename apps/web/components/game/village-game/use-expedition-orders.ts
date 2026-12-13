@@ -112,6 +112,12 @@ export const CHURCH_CURSOR = "url('/icons/war/church-cursor.png') 16 16, pointer
  */
 export const ATTACK_CURSOR = 'crosshair';
 
+/**
+ * Kurzor Útoku s Ctrl nad cizí budovou – plamen: Útok ji rovnou zapálí (plán Dobývání budov – Úloha
+ * 10; `war/assault-fire` zmenšený, bez popisku).
+ */
+export const BURN_CURSOR = "url('/icons/war/burn-cursor.png') 16 16, pointer";
+
 /** Jak dlouho zůstane důvod odmítnutí u kurzoru (ms). */
 const NOTE_MS = 2500;
 
@@ -188,6 +194,9 @@ export function inputOf(c: ExpeditionCommand): unknown {
   if (c.kind === 'patrol') return { kind: 'patrol', settings: c.settings };
   if (c.kind === 'attack') return { kind: 'attack', target: c.target, force: c.force };
   if (c.kind === 'enter') return { kind: 'enter', target: c.target };
+  if (c.kind === 'set-fire') {
+    return { kind: 'set-fire', villageId: c.villageId, building: c.building };
+  }
   if (c.kind === 'trade') {
     return { kind: 'trade', hostId: c.hostId, give: c.give, wants: c.wants, maxCoins: c.maxCoins };
   }
@@ -553,9 +562,11 @@ export function useExpeditionOrders({
       const village = villageIdRef.current;
       if (village === null) return;
       for (const exit of houseExits(viewsRef.current, village, dwellingId)) {
+        // zajatci i lidé výprav v domě vyjdou jedním záměrem (lidé jsou ozbrojení, plán Dobývání budov)
         send({ kind: 'exit' }, screen, undefined, {
           villageId: exit.villageId,
-          refs: exit.captives,
+          ...(exit.captives.length > 0 ? { refs: exit.captives } : {}),
+          ...(exit.people ? { people: exit.people } : {}),
         });
       }
     },
@@ -700,6 +711,7 @@ export function useExpeditionOrders({
     const targetAt = (
       screen: { x: number; y: number },
       force: boolean,
+      burn = false,
     ): ReturnType<typeof attackTarget> => {
       const party = attackTarget(
         orderScene.journeyAt(screen.x, screen.y),
@@ -720,11 +732,30 @@ export function useExpeditionOrders({
       const aim = village ? orderScene.churchAt(screen.x, screen.y) : null;
       return (
         bridgeAttackTarget(hit, bridge, force) ??
-        churchAttackTarget(hit, aim, village, force) ??
-        buildingAttackTarget(hit, village, force) ??
+        churchAttackTarget(hit, aim, village, force, burn) ??
+        buildingAttackTarget(hit, village, force, burn) ??
         structureAttackTarget(hit, village, force) ??
         villageAttackTarget(hit, village, force)
       );
+    };
+    // cizí budova k dispozici (`ExpeditionView.atHand`) pod kurzorem: pravé tlačítko je Vejít, ne
+    // Útok (plán Dobývání budov – Rozhodnutí plánu 13); jen s vlastními lidmi a na cizí mapě
+    const handAt = (screen: {
+      x: number;
+      y: number;
+    }): { command: ExpeditionCommand; cursor: string } | null => {
+      const village = foreignVillageRef.current;
+      if (!village || onlyCaptivesRef.current) return null;
+      const atHand = viewsRef.current
+        .flatMap((v) => v.atHand ?? [])
+        .filter((a) => a.villageId === village.villageId);
+      if (atHand.length === 0) return null;
+      const hit = orderScene.villageTargetAt(screen.x, screen.y);
+      const house = houseClick(hit, null, atHand);
+      if (house?.kind === 'enter') return { command: house.command, cursor: ENTER_CURSOR };
+      const aim = orderScene.churchAt(screen.x, screen.y);
+      const church = churchClick(hit, aim, null, atHand);
+      return church?.kind === 'enter' ? { command: church.command, cursor: CHURCH_CURSOR } : null;
     };
     // dům pod kurzorem pro Vejít – jen s vybranými zajatci (`houseClick`)
     const houseAt = (screen: { x: number; y: number }): ReturnType<typeof houseClick> =>
@@ -741,7 +772,7 @@ export function useExpeditionOrders({
       return churchClick(orderScene.villageTargetAt(screen.x, screen.y), aim, own);
     };
     orderScene.setOrderMode({
-      order: (point, screen) => {
+      order: (point, screen, mods) => {
         const { watching, orderCell, orderMapSizeM, send, showError } = modeRef.current;
         // pravé tlačítko zaměřování Útoku zruší
         if (aimingRef.current) {
@@ -755,8 +786,16 @@ export function useExpeditionOrders({
           strike(screen);
           return;
         }
-        // pravé tlačítko na lidi rodu ve válce = Útok (groups.md – Rozhodnutí Martina, bod 2)
-        const enemy = captivesOnly ? null : targetAt(screen, false);
+        // pravé tlačítko na cizí budovu k dispozici = Vejít
+        const hand = handAt(screen);
+        if (hand) {
+          if (refusalRef.current !== null) showError(refusalRef.current, screen);
+          else if (!sending.current) send(hand.command, screen);
+          return;
+        }
+        // pravé tlačítko na lidi rodu ve válce či jeho budovu = Útok (groups.md – Rozhodnutí
+        // Martina, bod 2); s Ctrl budovu rovnou zapálí
+        const enemy = captivesOnly ? null : targetAt(screen, false, mods.ctrl);
         if (enemy) {
           if (!sending.current) send({ kind: 'attack', target: enemy, force: false }, screen);
           return;
@@ -804,27 +843,37 @@ export function useExpeditionOrders({
         if (click.kind === 'refuse') showError(click.text, screen);
         if (click.kind === 'send') send({ kind: 'order', order: click.order }, screen);
       },
-      primary: (_point, screen) => {
+      primary: (_point, screen, mods) => {
         if (!aimingRef.current) return false;
         // levý klik zaměřování: člověk skupiny, karavana, most, ves, nebo zvíře lovu; do prázdna jen
         // zruší
         setAiming(false);
         if (sending.current) return true;
-        const target = targetAt(screen, true);
+        const target = targetAt(screen, true, mods.ctrl);
         if (target) modeRef.current.send({ kind: 'attack', target, force: true }, screen);
         else if (!modeRef.current.watching && orderScene.quarryAt(screen.x, screen.y)) {
           strike(screen);
         }
         return true;
       },
-      hover: (point, screen) => {
+      hover: (point, screen, mods) => {
         const { orderMapSizeM } = modeRef.current;
-        // zaměřování Útoku a člověk skupiny rodu ve válce pod kurzorem: kurzor Útoku
-        const enemy =
-          screen !== null && !onlyCaptivesRef.current && targetAt(screen, false) !== null;
-        if (aimingRef.current || enemy) {
+        // cizí budova k dispozici: kurzor vejití (kostela)
+        const hand = screen === null ? null : handAt(screen);
+        if (hand) {
           setNote((prev) => (prev?.tone === 'info' ? null : prev));
-          return ATTACK_CURSOR;
+          return hand.cursor;
+        }
+        // zaměřování Útoku a člověk skupiny či budova rodu ve válce pod kurzorem: kurzor Útoku,
+        // s Ctrl nad cizí budovou plamen (zapálit)
+        const target =
+          screen !== null && !onlyCaptivesRef.current
+            ? targetAt(screen, aimingRef.current, mods.ctrl)
+            : null;
+        if (aimingRef.current || target !== null) {
+          setNote((prev) => (prev?.tone === 'info' ? null : prev));
+          const burning = target !== null && 'burn' in target && target.burn === true;
+          return burning ? BURN_CURSOR : ATTACK_CURSOR;
         }
         // se zajatci nad domem: kurzor vejití, nad cizím či nestojícím zákaz (důvod až po kliknutí)
         const house = screen === null ? null : houseAt(screen);

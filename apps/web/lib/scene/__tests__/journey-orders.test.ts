@@ -290,8 +290,8 @@ describe('structureAttackTarget (plán 2026-12-10-wooden-fire – Úloha 7)', ()
 describe('Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka 2)', () => {
   const WAR = { villageId: 'knezice', atWar: true };
   const PEACE = { villageId: 'knezice', atWar: false };
-  const ROOF = { id: 2, way: 'roof' } as const;
-  const WALL = { id: 2, way: 'door' } as const;
+  const ROOF = { id: 2 } as const;
+  const WALL = { id: 2 } as const;
 
   it('Útok na kostel nenese kudy – probíjí se dveřmi (zapálit umí až Ctrl, Úloha 10)', () => {
     const church = { kind: 'church', id: 2 } as const;
@@ -325,6 +325,28 @@ describe('Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka
     expect(churchAttackTarget({ kind: 'dwelling', id: 3 }, ROOF, WAR, true)).toBeNull();
   });
 
+  it('Ctrl na dům a kostel pošle burn, bez Ctrl bez burn a bez way', () => {
+    const v = { villageId: 'v', atWar: true };
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 5 }, v, true, true)).toEqual({
+      villageId: 'v',
+      dwellingId: 5,
+      burn: true,
+    });
+    expect(buildingAttackTarget({ kind: 'dwelling', id: 5 }, v, true, false)).toEqual({
+      villageId: 'v',
+      dwellingId: 5,
+    });
+    expect(churchAttackTarget(null, { id: 1 }, v, true, false)).toEqual({
+      villageId: 'v',
+      churchId: 1,
+    });
+    expect(churchAttackTarget(null, { id: 1 }, v, true, true)).toEqual({
+      villageId: 'v',
+      churchId: 1,
+      burn: true,
+    });
+  });
+
   it('staveniště kostela zůstává Útokem na ves', () => {
     expect(villageAttackTarget({ kind: 'church', id: 9 }, WAR, false)).toEqual({
       villageId: 'knezice',
@@ -347,21 +369,21 @@ describe('Vejít do kostela a Vyjít (groups.md, řádek 55; plán 2026-12-10-ch
   });
 
   it('pravé tlačítko na vlastní kostel se střechou – Vejít (střecha i zeď)', () => {
-    expect(churchClick(null, { id: 2, way: 'roof' }, own)).toEqual(enter(2));
-    expect(churchClick({ kind: 'church', id: 2 }, { id: 2, way: 'door' }, own)).toEqual(enter(2));
+    expect(churchClick(null, { id: 2 }, own)).toEqual(enter(2));
+    expect(churchClick({ kind: 'church', id: 2 }, { id: 2 }, own)).toEqual(enter(2));
   });
 
   it('vyhořelý kostel – „Kostel nestojí.“; staveniště (pod kurzorem jen výběr) – rozkaz jako dosud', () => {
     const gone = { kind: 'refuse', text: 'Kostel nestojí.' };
-    expect(churchClick(null, { id: 3, way: 'door' }, own)).toEqual(gone);
+    expect(churchClick(null, { id: 3 }, own)).toEqual(gone);
     expect(churchClick({ kind: 'church', id: 4 }, null, own)).toBeNull();
   });
 
   it('cizí kostel (cizí mapa), jiný cíl a člověk před kostelem – null (rozkaz jako dosud)', () => {
-    expect(churchClick({ kind: 'church', id: 2 }, { id: 2, way: 'roof' }, null)).toBeNull();
+    expect(churchClick({ kind: 'church', id: 2 }, { id: 2 }, null)).toBeNull();
     expect(churchClick({ kind: 'field', id: 2 }, null, own)).toBeNull();
     expect(churchClick(null, null, own)).toBeNull();
-    expect(churchClick({ kind: 'person', id: 7 }, { id: 2, way: 'door' }, own)).toBeNull();
+    expect(churchClick({ kind: 'person', id: 7 }, { id: 2 }, own)).toBeNull();
   });
 
   it('Vyjít – lidé hloučků v kostele po výpravách (ves výpravy a čísla); jiný kostel a venku ne', () => {
@@ -443,6 +465,48 @@ describe('Vejít a Vyjít (groups.md, řádky 41–45 – garrison v 0 A.D.)', (
     });
     expect(houseClick({ kind: 'field', id: 4 }, house)).toBeNull();
     expect(houseClick(null, house)).toBeNull();
+  });
+
+  it('pravé tlačítko na cizí budovu k dispozici – Vejít; jinak null (za války Útok)', () => {
+    const atHand = [
+      {
+        villageId: 'v',
+        buildings: [
+          { kind: 'dwelling' as const, dwellingId: 5 },
+          { kind: 'church' as const, churchId: 1 },
+        ],
+      },
+    ];
+    expect(houseClick({ kind: 'dwelling', id: 5 }, null, atHand)).toEqual({
+      kind: 'enter',
+      command: { kind: 'enter', target: { villageId: 'v', dwellingId: 5 } },
+    });
+    expect(houseClick({ kind: 'dwelling', id: 6 }, null, atHand)).toBeNull();
+    expect(churchClick(null, { id: 1 }, null, atHand)).toEqual({
+      kind: 'enter',
+      command: { kind: 'enter', target: { kind: 'church', villageId: 'v', churchId: 1 } },
+    });
+    expect(churchClick(null, { id: 2 }, null, atHand)).toBeNull();
+    expect(churchClick({ kind: 'person', id: 7 }, { id: 1 }, null, atHand)).toBeNull();
+  });
+
+  it('Vyjít – lidé hloučků v domě po výpravách (ves výpravy a čísla)', () => {
+    const views = [
+      {
+        villageId: 'v1',
+        parties: [
+          {
+            groups: [{ id: 0, house: { villageId: 'w', dwellingId: 4 } }, { id: 1 }],
+            people: [
+              { personId: 8, group: 0 },
+              { personId: 9, group: 1 },
+            ],
+          },
+        ],
+      },
+    ];
+    expect(houseExits(views, 'w', 4)).toEqual([{ villageId: 'v1', captives: [], people: [8] }]);
+    expect(houseExits(views, 'w', 5)).toEqual([]);
   });
 
   it('Vyjít – zajatci domu po výpravách (ves výpravy, ves a číslo); jiný dům a venku ne', () => {

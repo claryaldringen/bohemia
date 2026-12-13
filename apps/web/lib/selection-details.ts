@@ -247,6 +247,11 @@ type SelectionKinds =
        * nikdo – chybí.
        */
       captives?: number;
+      /**
+       * Lidé výprav v domě (`PartyView.groups[].house`; plán Dobývání budov – Úloha 4): ikona
+       * s počtem a Vyjít; nikdo – chybí.
+       */
+      inside?: number;
     }
   | {
       /** Víc vybraných lidí (Shift + klik, klik na člena skupiny – expeditions.md, Výběr). */
@@ -1265,6 +1270,7 @@ function selectionKinds(
       (c) => c.kind === 'rebuild' && c.dwellingId === target.id,
     );
     const housed = view ? housedCaptives(parties, view.id, household.dwellingId) : 0;
+    const within = view ? housedPeople(parties, view.id, household.dwellingId) : 0;
     return {
       kind: 'dwelling',
       id: household.dwellingId,
@@ -1302,6 +1308,7 @@ function selectionKinds(
         : {}),
       ...(household.use ? { use: household.use } : {}),
       ...(housed > 0 ? { captives: housed } : {}),
+      ...(within > 0 ? { inside: within } : {}),
     };
   }
   if (target.kind === 'cemetery') {
@@ -1844,6 +1851,29 @@ function churchPeople(parties: readonly PartyView[], villageId: string, churchId
             g.church !== undefined &&
             g.church.villageId === villageId &&
             g.church.churchId === churchId,
+        )
+        .map((g) => g.id),
+    );
+    count += party.people.filter((p) => inside.has(p.group)).length;
+  }
+  return count;
+}
+
+/** Kolik lidí výprav je v domě `dwellingId` vsi `villageId` (hloučky s `house`; zajatci ne). */
+function housedPeople(
+  parties: readonly PartyView[],
+  villageId: string,
+  dwellingId: number,
+): number {
+  let count = 0;
+  for (const party of parties) {
+    const inside = new Set(
+      party.groups
+        .filter(
+          (g) =>
+            g.house !== undefined &&
+            g.house.villageId === villageId &&
+            g.house.dwellingId === dwellingId,
         )
         .map((g) => g.id),
     );

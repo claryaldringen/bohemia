@@ -249,6 +249,37 @@ function parseChurch(target: Record<string, unknown>): ExpeditionCommand | null 
   return { kind: 'enter', target: { kind: 'church', villageId, churchId: churchId as number } };
 }
 
+/** Nezáporné celé číslo (id budovy). */
+const idOf = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0;
+
+/**
+ * Zapálit cizí budovu (plán Dobývání budov – Úloha 10): `{ kind: 'set-fire', villageId, building }`
+ * – id vsi neprázdný řetězec (nejvýš 64 znaků), budova `{ kind: 'dwelling', dwellingId }` nebo
+ * `{ kind: 'church', churchId }` s nezáporným celým číslem, nic navíc; jinak null.
+ */
+function parseSetFire(value: Record<string, unknown>): ExpeditionCommand | null {
+  const { villageId, building } = value;
+  if (Object.keys(value).length !== 3 || !isRecord(building)) return null;
+  if (typeof villageId !== 'string' || villageId.length === 0 || villageId.length > 64) return null;
+  if (Object.keys(building).length !== 2) return null;
+  const { kind } = building;
+  if (kind === 'dwelling' && idOf(building.dwellingId)) {
+    return {
+      kind: 'set-fire',
+      villageId,
+      building: { kind, dwellingId: building.dwellingId as number },
+    };
+  }
+  if (kind === 'church' && idOf(building.churchId)) {
+    return {
+      kind: 'set-fire',
+      villageId,
+      building: { kind, churchId: building.churchId as number },
+    };
+  }
+  return null;
+}
+
 /**
  * Vejít do hustého lesa (groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
  * `{ kind: 'forest', cell: { x, y }, pos: { x, z } }` – mapa celá čísla, místo kliknutí konečná
@@ -321,6 +352,7 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
   if (value.kind === 'attack') return parseAttack(value);
   if (value.kind === 'enter') return parseEnter(value);
   if (value.kind === 'trade') return parseTrade(value);
+  if (value.kind === 'set-fire') return parseSetFire(value);
   if (
     value.kind === 'saddle' ||
     value.kind === 'dismount' ||
