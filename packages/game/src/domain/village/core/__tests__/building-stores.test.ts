@@ -181,6 +181,18 @@ describe('buildingStock', () => {
     expect(buildingStock(s, DAY, ref(1)).goods.bows).toBeUndefined();
   });
 
+  it('dvorec ve vsi bez dílen zlata, kováře a lukaře drží každou sdílenou zásobu jen jednou', () => {
+    const s = manorVillage();
+    s.dwellings = s.dwellings.filter(
+      (d) => d.workshop === undefined || d.workshop.craft === 'burner',
+    );
+    s.crafts = { ...s.crafts!, arrowheads: 9 };
+    const manor = buildingStock(s, DAY, ref(1));
+    expect(manor.goods.gold).toBe(10);
+    expect(manor.goods).toMatchObject({ ironBars: 40, charcoal: 20, bows: 3, arrowBundles: 2 });
+    expect(manor.raw).toEqual({ bloomKg: 6, arrowheads: 9 });
+  });
+
   it('kostel – svíčky a víno jako dnes', () => {
     const s = manorVillage();
     const stock = churchStock(s, DAY, 50);

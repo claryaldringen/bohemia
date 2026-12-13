@@ -85,6 +85,8 @@ function craftStock(
   const goods: TradeGoods = {};
   const raw: CraftRaw = {};
   const active = activeCrafts(state);
+  // sdílená zásoba (zlato dělí tři řemesla) se dvorci přičte jednou, ne za každé řemeslo
+  const heldByManor = new Set<string>();
   const own = dwelling.workshop && !outOfUse(dwelling) ? dwelling.workshop : undefined;
   for (const craft of Object.keys(CAPTURE.craftGoods) as Craft[]) {
     for (const good of CAPTURE.craftGoods[craft]) {
@@ -102,7 +104,11 @@ function craftStock(
       const total = sharedAmount(state, day, craft, good);
       // zboží řemesla, které ves nemá (kupované), leží ve dvorci
       if (own && own.craft === craft) add(goods, good, total / holders.length);
-      else if (isManor && holders.length === 0) add(goods, good, total);
+      else if (isManor && holders.length === 0) {
+        const key = good === 'charcoal' ? `${good}:${craft}` : good;
+        if (!heldByManor.has(key)) add(goods, good, total);
+        heldByManor.add(key);
+      }
     }
   }
   for (const craft of Object.keys(CAPTURE.craftRaw) as Craft[]) {
