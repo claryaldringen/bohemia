@@ -19,6 +19,7 @@ import { MarchGridMemo, marchGrid, type Pos } from '../march-grid';
 import { partyDefenders } from '../patrol-fight';
 import { OPEN_DIRECTION, type PatrolSettings } from '../patrol-types';
 import { JOURNEY, WAR } from '../rules-war';
+import { isArmed, yieldsNow } from '../yield';
 import { lineManStrength, villagerStrength } from '../strength';
 import { dayOfTick, hoursPerTick, msOfTick } from '../ticks';
 import { LAUNCH, MEADOW, SUMMER, world as clock } from './war-fixtures';
@@ -401,6 +402,23 @@ describe('Útok skupiny výpravy', () => {
       strength: villagerStrength(false, villageHappiness(brod)),
       mounted: false,
     });
+  });
+
+  it('odzbrojený útočník bojuje jako neozbrojený a vzdá se, jakmile ho dostihne ozbrojený', () => {
+    const w = worldOf([presence('j2', 7, 'h2', 'brod', NEAR, [11, 12])], villages());
+    const start = journey([2, 3]);
+    start.members[0]!.disarmed = true;
+    const s = stepJourney(start, LAUNCH + 1, [attack(LAUNCH + 1, 1, T)], w).state;
+    const fighters = s.fights![0]!.battle.fighters;
+    const disarmed = fighters.find((x) => x.id === 'a:2')!;
+    const other = fighters.find((x) => x.id === 'a:3')!;
+    expect(isArmed(disarmed)).toBe(false);
+    expect(disarmed.strength).toBe(WAR.strength.defenderOther);
+    expect(isArmed(other)).toBe(true);
+    const foe = { ...fighters.find((x) => x.side !== disarmed.side)!, armed: true as const };
+    foe.pos = { ...disarmed.pos };
+    expect(yieldsNow(disarmed, [disarmed, foe], WAR.combat.meleeM)).toBe(true);
+    expect(yieldsNow(other, [other, foe], WAR.combat.meleeM)).toBe(false);
   });
 
   it('hlídka napadená vojskem (bez fakt o koních) bojuje dál pěšky', () => {
