@@ -166,6 +166,4 @@ test('rychta – od novinky se srubový dvorec jmenuje Rychta', async ({ page })
   await pollVillage(page);
   const panel = await openManor(page, spots.dwelling);
   await expect(panel.getByRole('heading', { name: 'Rychta' })).toBeVisible({ timeout: 60_000 });
-  const shot = process.env['MANOR_SHOT'];
-  if (shot) await page.screenshot({ path: shot });
 });
