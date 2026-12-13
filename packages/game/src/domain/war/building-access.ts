@@ -131,6 +131,42 @@ export function stockAtHand(
   });
 }
 
+/**
+ * Co z budovy `ref` výprava už vzala a ves to ještě nezapsala: vybavení bez osiva (`buildingStock`)
+ * minus `stockAtHand` (v pořadí `enterableBuildings`), po druzích zboží. Nic nevzala – prázdné.
+ * Zapálení Útokem s Ctrl od toho odečte, co v budově ještě je (plán Dobývání budov – Úloha 3).
+ */
+export function goneFromBuilding(
+  s: JourneyState,
+  villageId: string,
+  village: VillageState,
+  ref: CaptureRef,
+): TradeGoods {
+  const gone: TradeGoods = {};
+  if (!(s.taken ?? []).some((t) => t.villageId === villageId && t.day > village.lastDay)) {
+    return gone;
+  }
+  const kept = s.keptGrain?.[villageId];
+  const full = buildingStock(village, s.day, ref, {
+    withoutSeed: true,
+    ...(kept !== undefined ? { keptGrainKg: kept } : {}),
+  });
+  const have = stockAtHand(s, villageId, village, enterableBuildings(village)).find((x) =>
+    sameRef(x.ref, ref),
+  );
+  for (const good of TRADE_GOODS) {
+    const diff = (full.goods[good] ?? 0) - (have?.goods.goods[good] ?? 0);
+    if (diff > EPS) gone[good] = diff;
+  }
+  return gone;
+}
+
+function sameRef(a: CaptureRef, b: CaptureRef): boolean {
+  return a.kind === 'church'
+    ? b.kind === 'church' && a.churchId === b.churchId
+    : b.kind === 'dwelling' && a.dwellingId === b.dwellingId;
+}
+
 /** Součet vybavení budov `list` (zboží a suroviny). */
 export function sumGoods(list: readonly { goods: BuildingGoods }[]): BuildingGoods {
   const goods: TradeGoods = {};

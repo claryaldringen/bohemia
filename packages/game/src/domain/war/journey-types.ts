@@ -551,6 +551,12 @@ export interface BuildingTarget {
    * (`approachBuilding` → `approachVillage`).
    */
   raided?: true;
+  /**
+   * Co Útok dělá (plán 2026-12-13-building-capture – Úloha 3; building-capture.md – Útok = probít se
+   * dovnitř): `enter` – dojít ke dveřím, v budově s lidmi se probít, nic nenaložit ani nezapálit;
+   * `burn` (Ctrl) – zapálit bez plenění. Chybí – starší bod: vyplení a zapálí jako dřív.
+   */
+  mode?: 'enter' | 'burn';
 }
 
 /**
@@ -658,6 +664,12 @@ export interface ChurchTarget {
    * dveře a kořist, `roof` – rovnou zapálit. Prázdný kostel vždy napřed vyplení (Rozhodnutí plánu 7).
    */
   way: 'door' | 'roof';
+  /**
+   * Co Útok dělá (plán 2026-12-13-building-capture – Úloha 3): `enter` – dojít ke dveřím, lidi
+   * uvnitř porazit u dveří, nic neodnést ani nezapálit; `burn` (Ctrl) – zapálit bez plenění.
+   * Chybí – starší bod podle `way`.
+   */
+  mode?: 'enter' | 'burn';
   /** Jméno vsi – kronika nájezdu na ves kostela (`villageTargetOf`). */
   name?: string;
   /** Nájezd na ves kostela skupina vyhrála – kostel se plení a zapaluje (jako u domu). */

@@ -131,13 +131,13 @@ export type ExpeditionCommand =
         /** Dřevěný most `bridgeId` vsi `villageId` – přeseknout pilíře (bridges.md – Zničení ve válce). */
         | { villageId: string; bridgeId: number }
         /** Obydlí `dwellingId` vsi `villageId` (i dílna a dvorec) – Útok na dům (groups.md – 31–35, 58). */
-        | { villageId: string; dwellingId: number }
+        | { villageId: string; dwellingId: number; burn?: true }
         /**
-         * Kostel `churchId` vsi `villageId` – Útok na kostel (groups.md – 55–56); `way` – klik na
-         * střechu (`roof` – rovnou zapálit), nebo na zeď či dveře (`door`; plán
-         * 2026-12-10-church-attack – Otázka 2).
+         * Kostel `churchId` vsi `villageId` – Útok na kostel (groups.md – 55–56); `burn` – Útok
+         * s Ctrl rovnou zapálí, bez něj se skupina probije dveřmi (building-capture.md – Útok =
+         * probít se dovnitř; plán Dobývání budov – Úloha 3).
          */
-        | { villageId: string; churchId: number; way: 'door' | 'roof' }
+        | { villageId: string; churchId: number; burn?: true }
         /**
          * Dřevěná stavba vsi `villageId` – úsek hradby, brána, ohrada, modla či svatyně (plán
          * 2026-12-10-wooden-fire – Úloha 4; groups.md – Útok na dřevěné stavby).
@@ -608,6 +608,9 @@ const NOBODY = { ok: false, reason: 'nobody' } as const;
 type Verdict = { ok: true; target: FightTarget | null } | ExpeditionRefused;
 
 const refused = (reason: ExpeditionRefusal): ExpeditionRefused => ({ ok: false, reason });
+
+/** Důvod u kurzoru: Útok bez Ctrl na budovu, ke které vůdce výběru po mapě nedojde. */
+export const DOOR_UNREACHABLE = 'Ke dveřím se nedá dojít.';
 
 function journeyOk(journeyId: string): { ok: true; journeyId: string } {
   return { ok: true, journeyId };
@@ -1225,8 +1228,17 @@ async function verifyAttack(
     return verifyBridge(deps, input, plan, at!, villageId, bridgeId, command.force);
   }
   if ('dwellingId' in command.target) {
-    const { villageId, dwellingId } = command.target;
-    return verifyBuilding(deps, input, plan, at!, villageId, dwellingId, command.force);
+    const { villageId, dwellingId, burn } = command.target;
+    return verifyBuilding(
+      deps,
+      input,
+      plan,
+      at!,
+      villageId,
+      dwellingId,
+      command.force,
+      burn === true,
+    );
   }
   if ('structure' in command.target) {
     const { villageId, structure } = command.target;
@@ -1440,6 +1452,7 @@ async function verifyBuilding(
   villageId: string,
   dwellingId: number,
   force: boolean,
+  burn: boolean,
 ): Promise<Verdict> {
   const record = await deps.villages.find(villageId);
   const dwelling = record?.state.dwellings.find((d) => d.id === dwellingId);
@@ -1448,10 +1461,10 @@ async function verifyBuilding(
   if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
   const at = { x: dwelling.position.x, z: dwelling.position.z };
   // dům za vodou zapálí jen střelci (groups.md – řádky 60 a 62; plán 2026-12-09-house-plunder – Úloha 7)
-  if (
-    !houseReachable(await gridOn(deps, plan, from.cell), from.pos, at) &&
-    !placesOf(plan).some(({ who }) => isArcher(who))
-  ) {
+  // – jen Útokem s Ctrl; bez něj se ke dveřím musí dojít (building-capture.md – Útok)
+  const reachable = houseReachable(await gridOn(deps, plan, from.cell), from.pos, at);
+  if (!reachable && !burn) return { ok: false, reason: 'no-target', text: DOOR_UNREACHABLE };
+  if (!reachable && !placesOf(plan).some(({ who }) => isArcher(who))) {
     // za hradbou, nebo za vodou (plán 2026-12-09-house-plunder – Úloha 11)
     const geo = (await deps.cells.mapOf(from.cell)).landscape;
     const forts = battleForts(geo, record?.state.fortifications ?? []);
@@ -1471,6 +1484,7 @@ async function verifyBuilding(
       houseId: verdict.target.houseId,
       cell: { ...from.cell },
       pos: at,
+      mode: burn ? 'burn' : 'enter',
     },
   };
 }
@@ -1545,10 +1559,11 @@ async function verifyChurch(
   input: ExpeditionInput,
   plan: Plan,
   from: CampaignPlace,
-  target: { villageId: string; churchId: number; way: 'door' | 'roof' },
+  target: { villageId: string; churchId: number; burn?: true },
   force: boolean,
 ): Promise<Verdict> {
-  const { villageId, churchId, way } = target;
+  const { villageId, churchId } = target;
+  const burn = target.burn === true;
   const record = await deps.villages.find(villageId);
   const church = record?.state.churches?.find((c) => c.id === churchId);
   if (!church) return refused('no-target');
@@ -1556,7 +1571,13 @@ async function verifyChurch(
   const verdict = await verifyRaid(deps, input, plan, from.cell, villageId, force);
   if (!verdict.ok || verdict.target?.kind !== 'village') return verdict;
   const door = churchDoor(church.type, church.dims, church.position);
-  if (!placesOf(plan).some(({ who }) => isArcher(who))) {
+  if (!burn) {
+    // Útok bez Ctrl: ke dveřím se musí dát dojít, luk ani žebřík netřeba
+    const grid = await gridOn(deps, plan, from.cell);
+    if (!houseReachable(grid, from.pos, { x: door.x, z: door.z })) {
+      return { ok: false, reason: 'no-target', text: DOOR_UNREACHABLE };
+    }
+  } else if (!placesOf(plan).some(({ who }) => isArcher(who))) {
     // bez luku jen žebříkem z lesa – ke kostelu i k lesu se musí dát dojít
     const grid = await gridOn(deps, plan, from.cell);
     const at = { x: door.x, z: door.z };
@@ -1582,7 +1603,8 @@ async function verifyChurch(
       cell: { ...from.cell },
       pos: { x: door.x, z: door.z },
       roof: { x: church.position.x, z: church.position.z },
-      way,
+      way: burn ? 'roof' : 'door',
+      mode: burn ? 'burn' : 'enter',
     },
   };
 }

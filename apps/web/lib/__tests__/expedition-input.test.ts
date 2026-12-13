@@ -365,10 +365,12 @@ describe('parseExpeditionInput', () => {
     }
   });
 
-  it('Útok na kostel (Úloha 11 plánu 2026-12-10-church-attack): ves, kostel a kudy; jinak null', () => {
+  it('Útok na kostel (plán Dobývání budov – Úloha 3): ves, kostel a burn; jinak null', () => {
     const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
-    for (const way of ['door', 'roof']) {
-      const target = { villageId: 'v7', churchId: 2, way };
+    for (const target of [
+      { villageId: 'v7', churchId: 2 },
+      { villageId: 'v7', churchId: 2, burn: true },
+    ]) {
       expect(command({ kind: 'attack', target, force: false })).toEqual({
         kind: 'attack',
         target,
@@ -376,14 +378,31 @@ describe('parseExpeditionInput', () => {
       });
     }
     for (const target of [
-      { villageId: 'v7', churchId: 2 },
-      { villageId: 'v7', churchId: 2, way: 'window' },
-      { villageId: 'v7', churchId: -1, way: 'roof' },
-      { villageId: 'v7', churchId: 1.5, way: 'roof' },
-      { villageId: '', churchId: 2, way: 'roof' },
-      { villageId: 'v7', churchId: 2, way: 'roof', dwellingId: 1 },
+      { villageId: 'v7', churchId: 2, way: 'roof' },
+      { villageId: 'v7', churchId: 2, burn: false },
+      { villageId: 'v7', churchId: 2, burn: 'yes' },
+      { villageId: 'v7', churchId: -1 },
+      { villageId: 'v7', churchId: 1.5, burn: true },
+      { villageId: '', churchId: 2 },
+      { villageId: 'v7', churchId: 2, burn: true, dwellingId: 1 },
     ]) {
       expect(command({ kind: 'attack', target, force: true })).toBeUndefined();
+    }
+  });
+
+  it('Útok na dům s burn projde, s way či jiným burn než true ne', () => {
+    const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+    const target = { villageId: 'v7', dwellingId: 4, burn: true };
+    expect(command({ kind: 'attack', target, force: true })).toEqual({
+      kind: 'attack',
+      target,
+      force: true,
+    });
+    for (const bad of [
+      { ...target, burn: 1 },
+      { ...target, way: 'roof' },
+    ]) {
+      expect(command({ kind: 'attack', target: bad, force: true })).toBeUndefined();
     }
   });
 

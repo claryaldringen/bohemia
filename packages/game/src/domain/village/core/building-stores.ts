@@ -27,7 +27,7 @@ import { houseStock, type HouseFood } from './house-stores';
 // Kostel svíčky a víno (`churchStock`). Suroviny dílny, které nejsou zboží (`CAPTURE.craftRaw`),
 // jsou zvlášť v `raw`.
 
-const FOOD_GOODS: Readonly<Record<HouseFood, TradeGood>> = {
+export const FOOD_GOODS: Readonly<Record<HouseFood, TradeGood>> = {
   grainKg: 'grain',
   legumesKg: 'legumes',
   meatKg: 'meat',

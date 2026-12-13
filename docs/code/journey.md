@@ -2316,10 +2316,22 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
 - **Cíl** – `FightTarget` je i `BuildingTarget` (`kind: 'building'`, ves `villageId` a její jméno
   `name`, obydlí `dwellingId`, rod `houseId`, mapa `cell`, střed stavby `pos`; `raided` – nájezd na
   ves domu skupina vyhrála).
+- **Co Útok dělá – `mode`** (plán Dobývání budov – Úloha 3; building-capture.md – Útok = probít se
+  dovnitř): `BuildingTarget.mode` – `enter` (Útok bez Ctrl): po vyhraném nájezdu muži dojdou ke
+  dveřím (`WAR.burn.reachM`), nic nenaloží ani nezapálí a útok skončí; dům, ke kterému se nedá dojít
+  (`houseReachable`), útok skončí bez události; `burn` (Útok s Ctrl): muž u domu ho zapálí bez
+  plenění (`building-fire.left` = `burnLeft` – zásoby domu s osivem minus už vzaté,
+  `goneFromBuilding` v `building-access.ts`), dům za vodou zapálí střelci zápalnými šípy jako dřív;
+  chybí (starší bod) – vyplení a zapálí jako dřív (odstavec Krok níž). Cíl s `enter` nestřílí ani
+  v boji o ves (`fireInBattle`) a pohled (`buildingBurnAt`) mu pochodeň nekreslí. Do události jde jen
+  jídlo domu (`HouseStock`); výrobky dílny a mince ves ztratí požárem podle dřívějších pravidel
+  (návrh Clauda; Úloha 12 to zapíše do building-capture.md).
 - **Příkaz** (`application/expedition.ts` – `verifyBuilding`) – `ExpeditionCommand` `attack`
-  s cílem `{ villageId, dwellingId }`: obydlí stojí ve stavu vsi, jinak `no-target`; ves a rod
+  s cílem `{ villageId, dwellingId, burn? }`: obydlí stojí ve stavu vsi, jinak `no-target`; ves a rod
   podle Útoku na ves (`verifyRaid` – za války i pravým tlačítkem, v míru tlačítkem Útok; groups.md,
-  řádek 58). Válku začne nájezd.
+  řádek 58). Válku začne nájezd. Bez `burn` je cíl `mode: 'enter'` a dům, ke kterému vůdce nedojde,
+  se odmítne důvodem `DOOR_UNREACHABLE` („Ke dveřím se nedá dojít.“); s `burn` je `mode: 'burn'`
+  a platí dřívější pravidla šípů („Dům je za vodou a nikdo nemá luk.“).
 - **Krok** (`approachBuilding` z `fightTick`, jen skupina mimo boj a mimo nájezd) – **napřed
   nájezd** (groups.md, řádek 58 – nájezd na ves a útok na dům je totéž; plán 2026-12-09-house-plunder
   – Úloha 4): dokud cíl nemá `raided`, jde skupina nájezdem na ves domu (`approachVillage` nad
@@ -2467,6 +2479,14 @@ jako bránu palisády (`journey-church-door.ts` – Dveře); Úloha 9: boj u dve
   kostela skupina vyhrála). `way` rozhoduje jen u kostela s lidmi uvnitř: `roof` – rovnou zapálit
   (Vykouření), `door` – napřed vyrazit dveře (Dveře); prázdný kostel se vždy napřed vyplení
   (Rozhodnutí plánu 7).
+- **Co Útok dělá – `mode`** (plán Dobývání budov – Úloha 3): `ChurchTarget.mode` – `enter` (Útok bez
+  Ctrl, `way: 'door'`): lidé uvnitř – dveře se vyrazí a u nich se bojuje jako dřív (`enterChurch`),
+  po výhře nebo v prázdném kostele muži dojdou ke dveřím a útok skončí bez kořisti a bez ohně; ke
+  dveřím se nedá dojít – útok skončí bez události; `burn` (Ctrl, `way: 'roof'`): bez plenění šípy
+  nebo žebřík jako dřív, `church-fire.left` = `burnLeft` (svíčky a víno minus už vzaté); chybí
+  (starší bod) – podle `way` jako dřív. Příkaz `{ villageId, churchId, burn? }` – bez `burn` stačí
+  dojít ke dveřím (`DOOR_UNREACHABLE`), luk ani les nejsou třeba; s `burn` platí dřívější důvody.
+
 - **Příkaz** (`application/expedition.ts` – `verifyChurch`) – `ExpeditionCommand` `attack` s cílem
   `{ villageId, churchId, way }`: kostel stojí ve stavu vsi (`VillageState.churches`), jinak
   `no-target`; vyhořelý (`churchRoofed`) `no-target` „Kostel už vyhořel.“. Ves a rod podle Útoku na

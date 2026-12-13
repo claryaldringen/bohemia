@@ -279,7 +279,8 @@ const BEFORE_CHURCH: ReadonlySet<VillageTarget['kind']> = new Set<VillageTarget[
 /**
  * Cíl Útoku z kostela pod kurzorem (groups.md – řádky 55–56; plán 2026-12-10-church-attack – Úloha
  * 11, Otázka 2): dostavěný kostel cizí vsi scény (`aim` – `LandscapeScene.churchAt`, paprsek
- * z kamery) – klik na střechu (`way: 'roof'`) rovnou zapálit, na zeď či dveře (`door`) vyrazit dveře.
+ * z kamery) – Útok se probije dveřmi, rovnou zapálit umí až Ctrl (Úloha 10; `way` z mířidla se tu
+ * nepoužije).
  * Tlačítkem Útok (`force`) kdykoli (v míru nájezd začne válku), pravým tlačítkem za války – jako
  * Útok na dům. Člověk či dům před kostelem (`hit` – `BEFORE_CHURCH`) má přednost. Zda kostel stojí,
  * má střechu a jak se dá zapálit, ověří server (`verifyChurch` – důvod u kurzoru).
@@ -292,7 +293,7 @@ export function churchAttackTarget(
 ): AttackTarget | null {
   if (!aim || !village || (hit !== null && BEFORE_CHURCH.has(hit.kind))) return null;
   if (!force && !village.atWar) return null;
-  return { villageId: village.villageId, churchId: aim.id, way: aim.way };
+  return { villageId: village.villageId, churchId: aim.id };
 }
 
 /**

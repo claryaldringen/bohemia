@@ -1,5 +1,7 @@
-import type { HouseStock } from '../village/core/house-stores';
+import { FOOD_GOODS } from '../village/core/building-stores';
+import { HOUSE_FOODS, type HouseStock } from '../village/core/house-stores';
 import { sameCell } from '../village/people/world-grid';
+import { goneFromBuilding } from './building-access';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
 import { arrowStep } from './journey-arrows';
 import { endAttack, mannedGroups } from './journey-fight';
@@ -64,17 +66,37 @@ export function approachBuilding(
     approachVillage(s, p, tick, ctx, out, villageTargetOf(t, t.name));
     return;
   }
+  const enter = t.mode === 'enter';
   if (job === undefined && !reachable(s, own, t, ctx)) {
-    // dům za vodou: zápalné šípy (Úloha 7) – dům shoří se vším, co v něm je
+    // dům za vodou: bez Ctrl útok skončí; jinak zápalné šípy (Úloha 7) – dům shoří se vším, co v něm je
+    if (enter) {
+      endAttack(s, p, out);
+      return;
+    }
     if (p.engaged !== undefined) return;
     const shot = arrowStep(s, own, t, gridOf(t.cell, s.day, ctx));
     if (shot === 'going') return;
-    if (shot === 'lit') lightBuilding(s, t, out, houseFood(s, t, ctx), true);
+    if (shot === 'lit') lightBuilding(s, t, out, burnLeft(s, t, ctx), true);
     endAttack(s, p, out);
     return;
   }
   if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
   let left: HouseStock | undefined;
+  if (enter) {
+    // Útok bez Ctrl: muži stojí u dveří – nic nenaloží ani nezapálí (lidé uvnitř – Úlohy 4–5)
+    if (p.engaged !== undefined) return;
+    endAttack(s, p, out);
+    return;
+  }
+  if (t.mode === 'burn') {
+    // Útok s Ctrl: bez plenění, dům shoří se vším, co v něm je (bez už vzatého)
+    if (p.engaged !== undefined) return;
+    const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
+    if (plunderersIn(s, at).length === 0) return;
+    light(s, t, job, out, burnLeft(s, t, ctx), false);
+    endAttack(s, p, out);
+    return;
+  }
   if (job === undefined) {
     // po nájezdu: muž u domu – naložit, kolik unesou, zbytek shoří s domem
     if (p.engaged !== undefined) return;
@@ -95,7 +117,7 @@ export function approachBuilding(
  */
 export function buildingBurnAt(s: JourneyState, g: JourneyGroup): Pos | null {
   const t = s.parties.find((p) => p.id === g.party)?.attack;
-  if (t?.kind !== 'building' || !atSite(g, t, WAR.burn.reachM)) return null;
+  if (t?.kind !== 'building' || t.mode === 'enter' || !atSite(g, t, WAR.burn.reachM)) return null;
   const job = burnOf(s, t);
   if (job?.litDay !== undefined || (job === undefined && !t.raided)) return null;
   return { x: t.pos.x, z: t.pos.z };
@@ -130,6 +152,22 @@ export function lightBuilding(
   arrows: true,
 ): void {
   light(s, t, undefined, out, left, arrows);
+}
+
+/**
+ * Co shoří s domem cíle `t`, který nikdo nevyplenil (Útok s Ctrl, zápalné šípy): zásoby domu s osivem
+ * (`houseFood`) minus to, co výprava z domu už vzala a ves o tom ještě neví (`goneFromBuilding`).
+ */
+export function burnLeft(s: JourneyState, t: BuildingTarget, ctx: TickContext): HouseStock {
+  const left: HouseStock = { ...houseFood(s, t, ctx) };
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  const gone = goneFromBuilding(s, t.villageId, village, {
+    kind: 'dwelling',
+    dwellingId: t.dwellingId,
+  });
+  for (const key of HOUSE_FOODS) left[key] = Math.max(0, left[key] - (gone[FOOD_GOODS[key]] ?? 0));
+  return left;
 }
 
 function burnOf(s: JourneyState, t: BuildingTarget): JourneyBurn | undefined {

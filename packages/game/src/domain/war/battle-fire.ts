@@ -8,8 +8,7 @@ import {
 import { canShoot, quiverOf } from './arrows';
 import type { TickContext, TickOut } from './tick-context';
 import { arrowSpot, inBowRange } from './journey-arrows';
-import { lightBuilding } from './journey-burn';
-import { houseFood } from './journey-plunder';
+import { burnLeft, lightBuilding } from './journey-burn';
 import { onLadder } from './ladders';
 import type { BuildingTarget, JourneyRaid, JourneyState } from './journey-types';
 import type { Pos } from './march-grid';
@@ -59,6 +58,7 @@ export function fireInBattle(
     (p) =>
       raid.parties.includes(p.id) &&
       p.attack?.kind === 'building' &&
+      p.attack.mode !== 'enter' &&
       p.attack.villageId === raid.target.villageId,
   );
   if (b.outcome !== 'ongoing' || targets.length === 0) {
@@ -88,7 +88,7 @@ export function fireInBattle(
     const shooter = shooters.find((f) => inBowRange(f.pos, t.pos));
     if (shooter) {
       shooter.quiver = quiverOf(shooter) - 1;
-      lightBuilding(s, t, out, houseFood(s, t, ctx), true);
+      lightBuilding(s, t, out, burnLeft(s, t, ctx), true);
       clearFire(b.fighters, t.dwellingId);
       continue;
     }

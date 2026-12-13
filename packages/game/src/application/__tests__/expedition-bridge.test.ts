@@ -247,9 +247,14 @@ describe('commandParty – Útok na stavbu', () => {
     w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
     return v.id;
   }
-  const burnAt = (villageId: string, dwellingId: number, force = false): ExpeditionCommand => ({
+  const burnAt = (
+    villageId: string,
+    dwellingId: number,
+    force = false,
+    burn = false,
+  ): ExpeditionCommand => ({
     kind: 'attack',
-    target: { villageId, dwellingId },
+    target: { villageId, dwellingId, ...(burn ? { burn: true as const } : {}) },
     force,
   });
 
@@ -282,6 +287,7 @@ describe('commandParty – Útok na stavbu', () => {
         houseId: w.ids.b,
         cell: ORIGIN,
         pos: { x: house.position.x, z: house.position.z },
+        mode: 'enter',
       },
     });
     expect(await commandParty(w.deps, attackInput(w, [20], burnAt(id, 999)))).toEqual({
@@ -317,7 +323,9 @@ describe('commandParty – Útok na stavbu', () => {
     };
     w.deps.cells = { mapOf: () => Promise.resolve(map), villageMapOf: () => Promise.resolve(map) };
     await startWar(w, w.ids.b);
-    expect(await commandParty(w.deps, attackInput(w, [20], burnAt(id, house.id)))).toEqual({
+    expect(
+      await commandParty(w.deps, attackInput(w, [20], burnAt(id, house.id, false, true))),
+    ).toEqual({
       ok: false,
       reason: 'no-target',
       text: 'Dům je za vodou a nikdo nemá luk.',
@@ -327,9 +335,9 @@ describe('commandParty – Útok na stavbu', () => {
     const st = JSON.parse(row.state) as JourneyState;
     st.members.find((m) => m.ref.personId === 22)!.line = true;
     row.state = JSON.stringify(st);
-    expect((await commandParty(w.deps, attackInput(w, [20, 22], burnAt(id, house.id)))).ok).toBe(
-      true,
-    );
+    expect(
+      (await commandParty(w.deps, attackInput(w, [20, 22], burnAt(id, house.id, false, true)))).ok,
+    ).toBe(true);
     expect(intentBodies(w).at(-1)).toMatchObject({
       kind: 'attack',
       target: { kind: 'building', dwellingId: house.id, pos: { x: 400, z: 0 } },

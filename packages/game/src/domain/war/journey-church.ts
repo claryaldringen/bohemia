@@ -2,6 +2,7 @@ import { churchRoofed } from '../village/buildings/church-roof';
 import { churchStock, type ChurchStock } from '../village/core/church-stores';
 import { sameCell, type GridCell } from '../village/people/world-grid';
 import { gridOf, MissingData, type TickContext, type TickOut } from './tick-context';
+import { goneFromBuilding } from './building-access';
 import { arrowStep, inBowRange, isBowman } from './journey-arrows';
 import { doorStep } from './journey-church-door';
 import { ladderStep } from './journey-church-ladder';
@@ -97,17 +98,23 @@ export function approachChurch(
     return;
   }
   if (p.engaged !== undefined) return;
+  if (t.mode === 'enter') {
+    enterChurch(s, p, own, t, job, tick, ctx, out);
+    return;
+  }
   // lidé v kostele – dveře jsou zavřené: útok na zeď či dveře je napřed vyrazí, na střechu zapálí;
   // poražení u dveří (`beaten`) se nepočítají – kdo z nich zůstal (ranění), dostane jen kouř
   const present = defendersIn(s, t, ctx);
   const inside = present.filter((d) => !(job?.beaten ?? []).some((x) => sameTarget(x, d)));
-  if (inside.length > 0 && t.way === 'door' && doorReachable(s, own, t, ctx)) {
+  const byDoor = t.mode === undefined && t.way === 'door';
+  if (inside.length > 0 && byDoor && doorReachable(s, own, t, ctx)) {
     if (!job?.doorBroken) breakDoor(s, p, own, t, ctx, out);
     else fightAtDoor(s, p, own, t, inside[0]!, tick, ctx, out);
     return;
   }
   let left: ChurchStock | undefined = job?.left;
-  if (inside.length === 0 && !job?.plundered && doorReachable(s, own, t, ctx)) {
+  if (t.mode === 'burn') left = burnLeft(s, t, ctx);
+  else if (inside.length === 0 && !job?.plundered && doorReachable(s, own, t, ctx)) {
     // prázdný kostel: muž u dveří – naložit, kolik unesou, zbytek shoří se střechou
     if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
     const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
@@ -127,6 +134,55 @@ export function approachChurch(
   if (how !== null) lightChurch(s, t, out, left ?? churchStockOf(s, t, ctx), how, present);
   // lidé uvnitř – útok počká, až vyjdou (`afterFire`)
   if (how === null || present.length === 0) endAttack(s, p, out);
+}
+
+/**
+ * Útok bez Ctrl (`mode: 'enter'`; plán Dobývání budov – Úloha 3): lidé v kostele (bez poražených
+ * u dveří) – vyrazit dveře a boj u dveří jako dřív; ke dveřím se nedá dojít – útok skončí bez
+ * události. Kostel prázdný nebo po výhře u dveří: muži dojdou ke dveřím a útok skončí – nic se
+ * nenaloží ani nezapálí. Mění stav na místě.
+ */
+function enterChurch(
+  s: JourneyState,
+  p: JourneyParty,
+  own: readonly JourneyGroup[],
+  t: ChurchTarget,
+  job: JourneyChurch | undefined,
+  tick: number,
+  ctx: TickContext,
+  out: TickOut,
+): void {
+  if (!doorReachable(s, own, t, ctx)) {
+    endAttack(s, p, out);
+    return;
+  }
+  const inside = defendersIn(s, t, ctx).filter(
+    (d) => !(job?.beaten ?? []).some((x) => sameTarget(x, d)),
+  );
+  if (inside.length > 0) {
+    if (!job?.doorBroken) breakDoor(s, p, own, t, ctx, out);
+    else fightAtDoor(s, p, own, t, inside[0]!, tick, ctx, out);
+    return;
+  }
+  if (menAtSite(s, p, own, t, WAR.burn.reachM, out) === 0) return;
+  const at = own.filter((g) => atSite(g, t, WAR.burn.reachM)).map((g) => g.id);
+  if (plunderersIn(s, at).length === 0) return;
+  endAttack(s, p, out);
+}
+
+/**
+ * Svíčky a víno kostela cíle `t`, které shoří při Útoku s Ctrl: zásoby kostela (`churchStock`) minus
+ * to, co výprava z kostela už vzala a ves o tom ještě neví (`goneFromBuilding`).
+ */
+function burnLeft(s: JourneyState, t: ChurchTarget, ctx: TickContext): ChurchStock {
+  const stock = churchStockOf(s, t, ctx);
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  const gone = goneFromBuilding(s, t.villageId, village, { kind: 'church', churchId: t.churchId });
+  return {
+    waxKg: Math.max(0, stock.waxKg - (gone.wax ?? 0)),
+    wineL: Math.max(0, stock.wineL - (gone.wine ?? 0)),
+  };
 }
 
 /**

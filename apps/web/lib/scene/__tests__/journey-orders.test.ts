@@ -293,23 +293,20 @@ describe('Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka
   const ROOF = { id: 2, way: 'roof' } as const;
   const WALL = { id: 2, way: 'door' } as const;
 
-  it('klik na střechu = rovnou zapálit, na zeď či dveře = vyrazit dveře', () => {
+  it('Útok na kostel nenese kudy – probíjí se dveřmi (zapálit umí až Ctrl, Úloha 10)', () => {
     const church = { kind: 'church', id: 2 } as const;
     expect(churchAttackTarget(church, ROOF, WAR, false)).toEqual({
       villageId: 'knezice',
       churchId: 2,
-      way: 'roof',
     });
     expect(churchAttackTarget(null, WALL, WAR, true)).toEqual({
       villageId: 'knezice',
       churchId: 2,
-      way: 'door',
     });
     // pod paprskem je i zem (pole, hřbitov) – kostel nad ní vyhraje
     expect(churchAttackTarget({ kind: 'cemetery', id: 1 }, ROOF, WAR, false)).toEqual({
       villageId: 'knezice',
       churchId: 2,
-      way: 'roof',
     });
   });
 
@@ -318,7 +315,6 @@ describe('Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka
     expect(churchAttackTarget(null, ROOF, PEACE, true)).toEqual({
       villageId: 'knezice',
       churchId: 2,
-      way: 'roof',
     });
   });
 

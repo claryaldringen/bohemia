@@ -102,8 +102,8 @@ function parseCarts(value: unknown): number[] | null {
  * partyId, personId? }, force }` – id výpravy neprázdný řetězec (nejvýš 64 znaků), skupina a člověk
  * nezáporná celá čísla, `force` boolean; nebo Útok na ves `target: { villageId, personId? }`, na
  * karavanu kupců `target: { caravanKey }`, na most vsi `target: { villageId, bridgeId }`, na
- * dřevěnou stavbu `target: { villageId, dwellingId }`, nebo na kostel `target: { villageId,
- * churchId, way }`; jinak null.
+ * dřevěnou stavbu `target: { villageId, dwellingId, burn? }`, nebo na kostel `target: { villageId,
+ * churchId, burn? }` (`burn: true` – Útok s Ctrl rovnou zapálí); jinak null.
  */
 function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
   const { target, force } = value;
@@ -134,16 +134,20 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     if (villageId.length === 0 || villageId.length > 64) return null;
     return { kind: 'attack', target: { villageId, bridgeId }, force };
   }
-  // Útok na kostel (plán 2026-12-10-church-attack – Úloha 11, Otázka 2): `{ villageId, churchId, way }`
-  // – jako most, kostel nezáporné celé číslo, `way` střecha (`roof`) či dveře (`door`), nic navíc
+  // Útok na kostel (plán Dobývání budov – Úloha 3): `{ villageId, churchId, burn? }` – jako most,
+  // kostel nezáporné celé číslo, `burn` jen `true` (Útok s Ctrl), nic navíc
   if ('churchId' in target) {
-    const { villageId, churchId, way } = target;
-    if (Object.keys(target).length !== 3 || typeof villageId !== 'string' || !id(churchId)) {
+    const { villageId, churchId, burn } = target;
+    if (Object.keys(target).length !== (burn === undefined ? 2 : 3)) return null;
+    if (typeof villageId !== 'string' || !id(churchId) || (burn !== undefined && burn !== true)) {
       return null;
     }
     if (villageId.length === 0 || villageId.length > 64) return null;
-    if (way !== 'door' && way !== 'roof') return null;
-    return { kind: 'attack', target: { villageId, churchId, way }, force };
+    return {
+      kind: 'attack',
+      target: { villageId, churchId, ...(burn === true ? { burn } : {}) },
+      force,
+    };
   }
   // Útok na dřevěnou stavbu (plán 2026-12-10-wooden-fire): `{ villageId, structure }` – úsek či
   // brána s `fortificationId` a `segment`, ohrada, modla a svatyně s `id`, nic navíc
@@ -174,15 +178,20 @@ function parseAttack(value: Record<string, unknown>): ExpeditionCommand | null {
     }
     return null;
   }
-  // Útok na stavbu (groups.md – 31–35): `{ villageId, dwellingId }` – jako most, obydlí nezáporné
-  // celé číslo, nic navíc
+  // Útok na stavbu (groups.md – 31–35): `{ villageId, dwellingId, burn? }` – jako most, obydlí
+  // nezáporné celé číslo, `burn` jen `true` (Útok s Ctrl), nic navíc
   if ('dwellingId' in target) {
-    const { villageId, dwellingId } = target;
-    if (Object.keys(target).length !== 2 || typeof villageId !== 'string' || !id(dwellingId)) {
+    const { villageId, dwellingId, burn } = target;
+    if (Object.keys(target).length !== (burn === undefined ? 2 : 3)) return null;
+    if (typeof villageId !== 'string' || !id(dwellingId) || (burn !== undefined && burn !== true)) {
       return null;
     }
     if (villageId.length === 0 || villageId.length > 64) return null;
-    return { kind: 'attack', target: { villageId, dwellingId }, force };
+    return {
+      kind: 'attack',
+      target: { villageId, dwellingId, ...(burn === true ? { burn } : {}) },
+      force,
+    };
   }
   // Útok na ves (Úloha B4b): `{ villageId, personId? }` – neprázdné id vsi (nejvýš 64 znaků),
   // vesničan v boji nájezdu (řízení mužů v nájezdu) nezáporné celé číslo, nic navíc
