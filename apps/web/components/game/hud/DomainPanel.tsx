@@ -30,9 +30,6 @@ export interface DomainSpareView {
 const FAILED = 'Přebytek domény se nepodařilo načíst.';
 const PENDING = 'Počítá se.';
 
-/** Počet komodit na jedné straně knihy – tabulka se rozdělí na dva bloky se záhlavím ikon. */
-const PER_PAGE = 8;
-
 const MODES: readonly { mode: DomainSpareMode; icon: TermIcon; label: string }[] = [
   { mode: 'stock', icon: { set: 'resources', name: 'sheaves' }, label: 'Zásoba nad pojistku' },
   { mode: 'yearly', icon: { set: 'resources', name: 'date' }, label: 'Roční přebytek' },
@@ -64,7 +61,6 @@ export function DomainPanel({
 
   // tabulka patří k režimu, který je právě vybraný (při přepnutí se načítá nový výhled)
   const shown = view && view.mode === mode ? view : null;
-  const blocks = [BUNDLE_SLOTS.slice(0, PER_PAGE), BUNDLE_SLOTS.slice(PER_PAGE)];
   return (
     <div data-testid="domain-panel">
       <div className="flex items-center gap-1 pb-2" role="group" aria-label="Režim přehledu">
@@ -98,37 +94,26 @@ export function DomainPanel({
           …
         </div>
       )}
-      {shown &&
-        blocks.map((slots, index) => (
-          <DomainTable
-            key={index}
-            view={shown}
-            slots={slots}
-            // druhý blok začíná na pravé straně knihy
-            className={index > 0 ? 'break-before-column' : ''}
-          />
-        ))}
+      {shown && <DomainTable view={shown} slots={BUNDLE_SLOTS} />}
     </div>
   );
 }
 
-/** Jeden blok tabulky (jedna strana knihy): záhlaví ikon, řádky sídel a řádek součtu. */
+/** Tabulka přes celý rozevřený list: záhlaví ikon, řádky sídel a řádek součtu. */
 function DomainTable({
   view,
   slots,
-  className,
 }: {
   view: DomainSpareView;
   slots: readonly BundleSlot[];
-  className: string;
 }): ReactElement {
   return (
     <table
       data-testid="domain-table"
-      className={`w-full table-fixed break-inside-avoid border-collapse text-sm tabular-nums ${className}`}
+      className="w-full table-fixed border-collapse text-sm tabular-nums"
     >
       <colgroup>
-        <col style={{ width: '5.5rem' }} />
+        <col style={{ width: '8rem' }} />
         {slots.map((s) => (
           <col key={s.key} />
         ))}

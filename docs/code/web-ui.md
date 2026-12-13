@@ -343,7 +343,7 @@ villageId)`. Z levných otisků (`stampsOf` – `last_day`, `asleep`) se dopočt
   stavbu neblokuje – hřbitov blízko obydlí nebo vody, obydlí blízko hřbitova, posvátný dub nebo
   háj zůstane stát; když umístění nejde, místo ceny krátký červený důvod). Kromě důvodu a varování u kurzoru žádná slova ani souhrny – **výjimka:** v panelu obchodu dvě
   hlavičky sloupců „Dáš“ a „Dostaneš“ (se šipkou ze vsi ven / do vsi, jako „Prodat“ a „Koupit“
-  v 0 A.D. – Martin 19. 10. 2026, trade.md – Rozhraní). Popisky = `hud/Tooltip.tsx`, jeden krátký
+  v 0 A.D. – Martin 19. 10. 2026, trade.md – Rozhraní). Popisky = `hud/Tooltip.tsx` (bublina je `position: fixed` s polohou z obdélníku kotvy při najetí/fokusu – `tooltipStyle` – takže ji neořízne `overflow: hidden` předka, např. okraj knihy), jeden krátký
   název (u staveb i cena); popisek ukáže jen jeho vlastní obal, takže popisky uvnitř jiného se neukážou
   naráz. Vzhled panelů: třídy `hud-*` v `app/globals.css` (tlačítko se slovy
   `hud-button`). Komponenty se testují statickým renderem (`react-dom/server`, JSX převádí
@@ -1339,9 +1339,10 @@ segment | null, FortAction)` (`upgrade` s `target`, `rampart`, `moat`, `gate` s 
   nad sebou a hezky se to odečítá“): sloupce = komodity (`BUNDLE_SLOTS` z `lib/terms-view.ts`, ikona v záhlaví,
   název jen v `Tooltip`), řádky = sídla (`domain-village-row`) a dole řádek součtu po dávkách pánům
   (`domain-total-row`, oddělený čarou); jedna buňka na komoditu (`domain-spare-item`, `data-slot`), čísla vpravo
-  pod sebou (`table-fixed`), nula ztlumená, **schodek záporným číslem červeně** (`data-negative`). Šířka knihy
-  se řeší rozdělením na dva bloky `domain-table` po 8 komoditách (`PER_PAGE`; druhý má `break-before-column`,
-  takže leží na pravé straně), každý s vlastním záhlavím ikon, řádky sídel a součtu. **Přepínač** nahoře
+  pod sebou (`table-fixed`), nula ztlumená, **schodek záporným číslem červeně** (`data-negative`). Tabulka je
+  **jedna** (`domain-table`, 16 komodit + sloupec sídla) přes celý rozevřený list: `BookPanel` dá obsahu
+  záložky Doména třídu `book-flow-wide` (jeden sloupec místo dvou, `overflow-y: auto` – víc sídel se posouvá
+  svisle uvnitř listu), hřbet zůstává jen kresbou pod tabulkou. **Přepínač** nahoře
   (`domain-mode`, `data-mode`, dvě ikonová tlačítka s `aria-pressed`): „Zásoba nad pojistku“ × „Roční přebytek“;
   ten se zatím nepočítá, buňky jsou pomlčky (`data-pending`, popisek „Počítá se.“). Výhled si panel načte sám
   při otevření i přepnutí přes `load(mode)` (server action `domainSpare({ mode })` → `domainSpareForPlayer` →

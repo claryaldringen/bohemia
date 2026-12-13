@@ -59,9 +59,9 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   // záložka Doména: přebytek všech komodit (Martin 13. 12. 2026); jídlo domény z Rodu odešlo
   const domainA = await openDomainPanel(a);
   await expect(domainA.getByTestId('domain-spare-item').first()).toBeVisible();
-  // tabulka na dvou stranách knihy (8 + 8 komodit): řádek sídla a řádek součtu v každém bloku
-  await expect(domainA.getByTestId('domain-table')).toHaveCount(2);
-  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(2);
+  // jedna tabulka přes celý list (16 komodit): řádek sídla a řádek součtu
+  await expect(domainA.getByTestId('domain-table')).toHaveCount(1);
+  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(1);
   await expect(
     domainA.getByTestId('domain-total-row').getByTestId('domain-spare-item'),
   ).toHaveCount(16);
@@ -70,8 +70,17 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   await expect(domainA.locator('[data-pending]').first()).toBeVisible();
   await domainA.locator('[data-testid="domain-mode"][data-mode="stock"]').click();
   await expect(domainA.locator('[data-pending]')).toHaveCount(0);
-  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(2);
+  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(1);
   await expect(domainA.getByTestId('domain-error')).toHaveCount(0);
+  // bublina u ikony v pravém sloupci není oříznutá okrajem knihy (je mimo ořez, fixní)
+  const lastHead = domainA.locator('thead th[data-slot]').last();
+  await lastHead.locator('[tabindex]').hover();
+  const tip = lastHead.locator('[role="tooltip"]');
+  await expect(tip).toBeVisible();
+  const tipBox = (await tip.boundingBox())!;
+  const bookBox = (await a.getByTestId('book-panel').boundingBox())!;
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(1280);
+  expect(tipBox.y).toBeGreaterThan(bookBox.y);
   if (process.env.DOMAIN_SHOT) await a.screenshot({ path: process.env.DOMAIN_SHOT });
   const panelA = await openVassalsPanel(a);
   await expect(panelA.getByTestId('house-independent')).toBeVisible();

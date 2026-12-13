@@ -65,14 +65,17 @@ describe('DomainPanel', () => {
     const load = vi.fn<Load>(async () => VIEW);
     await render(load);
     expect(load).toHaveBeenCalledWith('stock');
-    // záhlaví: jedna ikona na každou komoditu (název jen v popisku), na dvou stranách knihy
+    // záhlaví: jedna ikona na každou komoditu (název jen v popisku), jedna tabulka přes celý list
     const heads = [...host.querySelectorAll('thead th[data-slot]')];
     expect(heads.map((h) => h.getAttribute('data-slot'))).toEqual(BUNDLE_SLOTS.map((s) => s.key));
     expect(heads[0]?.querySelector('[aria-label="Obilí"]')).not.toBeNull();
-    expect(host.querySelectorAll('[data-testid="domain-table"]')).toHaveLength(2);
-    // sídla pod sebou (v obou blocích), v každém bloku jen jeho komodity
+    expect(host.querySelectorAll('[data-testid="domain-table"]')).toHaveLength(1);
+    // 16 sloupců komodit + první sloupec sídla
+    expect(host.querySelectorAll('thead th')).toHaveLength(BUNDLE_SLOTS.length + 1);
+    expect(BUNDLE_SLOTS).toHaveLength(16);
+    // sídla pod sebou
     const rows = [...host.querySelectorAll('[data-testid="domain-village-row"]')];
-    expect(rows.map((r) => r.getAttribute('data-village'))).toEqual(['v1', 'v2', 'v1', 'v2']);
+    expect(rows.map((r) => r.getAttribute('data-village'))).toEqual(['v1', 'v2']);
     expect(rows[0]?.textContent).toContain('Vlkov');
     // jedna buňka na komoditu a řádek, celkem 3 řádky × 16 komodit
     expect(host.querySelectorAll('[data-testid="domain-spare-item"]')).toHaveLength(
@@ -82,8 +85,9 @@ describe('DomainPanel', () => {
       host.querySelector(`[data-village="${id}"] [data-slot="${key}"]`)?.textContent ?? null;
     expect(own('v1', 'grainKg')).toBe(formatAmount(1000));
     expect(own('v2', 'logs')).toBe('2');
-    // součet: všech 16 komodit (obě strany knihy)
+    // součet: všech 16 komodit (jeden řádek)
     const totalRows = [...host.querySelectorAll('[data-testid="domain-total-row"]')];
+    expect(totalRows).toHaveLength(1);
     const totals = totalRows.flatMap(cellsOf);
     expect(totals.map((c) => c.getAttribute('data-slot'))).toEqual(BUNDLE_SLOTS.map((s) => s.key));
     const text = (key: string): string | null =>
