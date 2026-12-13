@@ -64,4 +64,24 @@ describe('správce a dvorec', () => {
     );
     expect(manorStep(s, ctx)).toBe(false);
   });
+
+  it('vymřelá, opuštěná ves a ves po příjezdu bez obydlí dvorec nezakládá', () => {
+    const extinct = withoutManor();
+    extinct.extinctDay = DAY;
+    expect(manorStep(extinct, ctx)).toBe(false);
+    const abandoned = withoutManor();
+    abandoned.abandonedDay = DAY;
+    expect(manorStep(abandoned, ctx)).toBe(false);
+    const arrived = withoutManor();
+    arrived.dwellings = [];
+    expect(manorStep(arrived, ctx)).toBe(false);
+  });
+
+  it('bez dřeva správce nezkouší další místa a nic nezačne', () => {
+    const s = withoutManor();
+    s.woodLogs = 0;
+    s.logStacks = [];
+    expect(manorStep(s, ctx)).toBe(false);
+    expect(s.constructions.some((c) => c.dwellingType === 'dvorec')).toBe(false);
+  });
 });

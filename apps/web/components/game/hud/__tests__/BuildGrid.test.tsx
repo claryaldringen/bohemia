@@ -208,6 +208,19 @@ describe('BuildGrid – rozcestník obydlí', () => {
     expect(isBuildAffordable(dwellingHubOption(build), 'zemnice')).toBe(true);
   });
 
+  it('dvorec ve vsi bez dvorce nemá zkratku Z (ta patří zemnici)', () => {
+    const html = renderToStaticMarkup(
+      <BuildGrid
+        options={{ manor: { ...FOUNDING_MANOR_OPTION, dwellingType: 'dvorec' } }}
+        active={null}
+        disabled={false}
+        onBuild={() => undefined}
+      />,
+    );
+    expect(labels(html)).toEqual(['Dvorec vojvody']);
+    expect(html).not.toContain('aria-keyshortcuts="Z"');
+  });
+
   it('při zakládání vsi je v mřížce jediné tlačítko Dvorec vojvody s cenou zemnice a plotu', () => {
     const html = renderToStaticMarkup(
       <BuildGrid

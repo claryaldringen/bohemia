@@ -82,7 +82,7 @@ function BuildTooltip({
       <span className="font-serif text-sm font-semibold text-[#f3dfb0]">
         {variant ? buildVariantName(item, variant) : (option?.look?.name ?? item.name)}
       </span>
-      {!variant && (
+      {!variant && !manorFromMenu(item, option) && (
         <>
           {' '}
           <span className="text-[#bfa77a]">[{item.hotkeyLabel}]</span>
@@ -353,7 +353,7 @@ export function BuildGrid({
                   tooltip={<BuildTooltip item={item} option={option} />}
                   pressed={active === item.kind || activeHub === item.kind}
                   disabled={disabled || (option !== null && !itemAffordable(item, option))}
-                  hotkey={item.hotkeyLabel}
+                  hotkey={manorFromMenu(item, option) ? undefined : item.hotkeyLabel}
                   onClick={() => onBuild(item.kind)}
                 />
               );
@@ -364,4 +364,9 @@ export function BuildGrid({
       </ul>
     </nav>
   );
+}
+
+/** Dvorec z nabídky staveb ve vsi bez dvorce (manor.md) – zkratka Z patří zemnici, ne jemu. */
+function manorFromMenu(item: { kind: string }, option: BuildOption | null | undefined): boolean {
+  return item.kind === 'manor' && option?.dwellingType !== undefined;
 }

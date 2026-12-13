@@ -23,6 +23,9 @@ type ManorContext = Pick<StewardContext, 'day' | 'landscape' | 'obstacles'>;
  * dvorem podle `manorPlotAt`). Vrací, zda stavba začala.
  */
 export function manorStep(state: VillageState, ctx: ManorContext): boolean {
+  // ves po příjezdu bez obydlí, opuštěná a vymřelá dvorec nezakládá (staví ji hráč, nebo nic)
+  if (state.dwellings.length === 0 || state.extinctDay !== undefined) return false;
+  if (state.abandonedDay !== undefined) return false;
   if (villageManorId(state) !== null || manorBuildProblem(state) !== null) return false;
   const village = placementVillageOf(state, ctx.day);
   const tiles = meadowTilesNearCentre(state, ctx.day, ctx.landscape, CHURCH.npc.searchTiles);

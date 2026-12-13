@@ -13,6 +13,7 @@ import { recordSpared } from '../people/sacred';
 import { dwellingBuildLabor } from '../rules';
 import type { Construction, DwellingPlot, Position, VillageState } from '../types';
 import { planDwellingWood, takeWood, woodFellingCost } from '../forest/wood';
+import { NO_WOOD } from './build-intent';
 import { manorFenceCost } from './costs';
 import { manorTypeOn } from './log-house';
 
@@ -26,8 +27,6 @@ export const MANOR_STANDS = 'Dvorec už stojí.';
 export const MANOR_BUILDING = 'Dvorec se už staví.';
 /** Neplatný pozemek dvorce (natočený nebo bez dvora). */
 export const MANOR_BAD_PLOT = 'Dvorec potřebuje pozemek se dvorem.';
-/** Na stavbu chybí dřevo – klády ani stromy ke kácení nestačí. */
-const MANOR_NO_WOOD = 'Na stavbu chybí dřevo – klády ani stromy ke kácení nestačí.';
 
 /** Záměr stavby dvorce: poloha domu a pozemek dvou políček (dům, dvůr). */
 export interface ManorIntent {
@@ -84,7 +83,7 @@ export function buildManor(
     clearedIds: check.obstacleIds,
     walk,
   });
-  if (plan.missing > 0) return { ok: false, reason: MANOR_NO_WOOD };
+  if (plan.missing > 0) return { ok: false, reason: NO_WOOD };
   recordClearedObstacles(next, check.obstacleIds, day);
   const wood = takeWood(next, plan, position);
   const site: Construction = {
@@ -112,7 +111,7 @@ export function buildManor(
     clearedIds: check.obstacleIds,
     walk,
   });
-  if (fencePlan.missing > 0) return { ok: false, reason: MANOR_NO_WOOD };
+  if (fencePlan.missing > 0) return { ok: false, reason: NO_WOOD };
   const fenceWood = takeWood(next, fencePlan, position);
   site.manorFence = { cost: fence.laborManDays + woodFellingCost(fenceWood), wood: fenceWood };
   recordSpared(next, check.spared, day);

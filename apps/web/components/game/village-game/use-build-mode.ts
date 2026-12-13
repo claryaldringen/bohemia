@@ -564,7 +564,7 @@ export function useBuildMode({
                 village,
                 plot,
                 viewRef.current?.woodLogs ?? 0,
-                viewRef.current?.build.manor?.dwellingType,
+                viewRef.current?.journey ? undefined : viewRef.current?.build.manor?.dwellingType,
               ),
             ),
         },
