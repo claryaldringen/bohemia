@@ -27,15 +27,14 @@ import {
   withBuiltFirstDwelling,
 } from './village-helpers';
 
-// Útok na dům – plenění a zapálení (groups.md – řádky 58–64; plán 2026-12-09-house-plunder – Úlohy
-// 10–11), hra s workerem: skupina vojvody A stojí na mapě vsi B u jejího domu. A přejde na cizí mapu
-// (portrét v liště), tlačítko Útok a klik na dům – Útok na dům je nájezd na ves: po vyhraném boji muž,
-// který dojde k domu, ho naráz vyplení (lidé si nechají po 25 kg, zbytek vozy) a hned zapálí. Ve scéně
-// A pak pár mužů chodí ke dveřím a zpět s nákladem (jen animace – hra cesty nepočítá), dokud dům
-// nevzplane. Ves B přijde o odnesené (kronika „Nepřítel vyplenil dům.“) a dům jí shoří. Rody jsou ve
-// válce (zápisem) jako v building-burn.spec.ts; události se jako u mostu přesunou na poslední den, do
-// kterého ves smí. Zápalné šípy (dům za vodou) hlídají unit testy – krajina e2e řeku nemá.
-// Snímek mužů u dveří: `E2E_SHOTS_DIR`.
+// Útok na dům cizí vsi (groups.md – Útok na dům; building-capture.md – Útok = probít se dovnitř),
+// hra s workerem: skupina vojvody A stojí na mapě vsi B u jejího domu. A přejde na cizí mapu
+// (portrét v liště), tlačítko Útok a klik na dům – po vyhraném nájezdu na ves muži dojdou ke dveřím
+// a útok skončí: nic se samo nenaloží ani nezapálí. Zásoby domu odveze Obchod skupiny (Odvoz –
+// Dáš prázdná, Dostaneš obilí): skupina nese (`group-took`), ves B má `building-taken` a druhý den
+// v kronice „Nepřítel odvezl zásoby z domu.“, dům jí stojí. Rody jsou ve válce (zápisem) jako
+// v building-burn.spec.ts; události se jako u mostu přesunou na poslední den, do kterého ves smí.
+// Snímek Odvozu: `E2E_SHOTS_DIR`.
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
 const SHOTS = process.env['E2E_SHOTS_DIR'];
@@ -162,7 +161,7 @@ async function placeStopped(
   }
 }
 
-test('Útok na dům cizí vsi: po boji ho muži vyplení a zapálí, nesou kořist, ves přijde o zásoby', async ({
+test('Útok na dům cizí vsi: muži se probijí ke dveřím, nic nezapálí; zásoby odveze Obchod', async ({
   browser,
 }) => {
   const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
@@ -245,14 +244,24 @@ test('Útok na dům cizí vsi: po boji ho muži vyplení a zapálí, nesou koři
     [dwellingB.x, dwellingB.z],
   );
 
-  // tlačítko Útok a klik na dům B – nájezd na ves, po vyhraném boji plenění a zapálení
+  // tlačítko Útok a klik na dům B – nájezd na ves, po vyhraném boji muži dojdou ke dveřím domu
+  // a útok skončí (building-capture.md – Útok = probít se dovnitř): nic se nenaloží ani nezapálí
+  const nearHouse = (s: JourneyState): boolean =>
+    s.groups.some(
+      (g) =>
+        g.cell.x === cellB.x &&
+        g.cell.y === cellB.y &&
+        Math.hypot(g.pos.x - house.position.x, g.pos.z - house.position.z) < 12,
+    );
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
   await expect
     .poll(
       async () => {
         const s = await journeyOf(A.seat.settlementId);
-        if (s?.parties.some((p) => p.attack?.kind === 'building') || s?.burns?.length) return true;
+        if (s?.parties.some((p) => p.attack?.kind === 'building') || (s && nearHouse(s))) {
+          return true;
+        }
         if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
         const at = await screenOf(a, dwellingB.x, dwellingB.z);
         await a.mouse.click(at.x, at.y - 10);
@@ -261,54 +270,52 @@ test('Útok na dům cizí vsi: po boji ho muži vyplení a zapálí, nesou koři
       { timeout: 180_000, intervals: [3000] },
     )
     .toBe(true);
-
-  // dům vypleněn a zapálen v jednom taktu: ves B má `house-plunder` i `building-fire`
+  await expect
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        return s !== null && nearHouse(s) && !s.parties.some((p) => p.attack !== undefined);
+      },
+      { timeout: 600_000, intervals: [2000] },
+    )
+    .toBe(true);
   const inbox = (kind: string): Promise<{ day: number }[]> =>
     query<{ day: number }>(
       `SELECT day FROM village_inbox WHERE village_id = $1 AND body->>'kind' = $2`,
       [villageB, kind],
     );
+  expect((await journeyOf(A.seat.settlementId))?.burns ?? []).toHaveLength(0);
+  expect(await inbox('building-fire')).toHaveLength(0);
+  expect(await inbox('house-plunder')).toHaveLength(0);
+
+  // kořist odveze Obchod skupiny (Odvoz): Dáš prázdná, Dostaneš obilí z domu
+  const trade = a.getByTestId('expedition-trade');
+  await expect(trade).toBeEnabled({ timeout: 90_000 });
+  await trade.click();
+  const dialog = a.getByTestId('group-trade');
+  await expect(dialog.getByTestId('group-take')).toBeVisible({ timeout: 60_000 });
+  const plus = dialog.getByTestId('group-trade-want-grain-plus');
+  for (let i = 0; i < 3; i++) await plus.click();
+  if (SHOTS) {
+    await a.screenshot({ path: `${SHOTS}/odvoz-domu.png`, scale: 'css' });
+  }
+  await dialog.getByTestId('group-trade-confirm').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(a.getByText(/^Skupina odvezla .*\.$/)).toBeVisible({ timeout: 240_000 });
   await expect
-    .poll(async () => (await inbox('building-fire')).length, {
-      timeout: 600_000,
+    .poll(async () => (await inbox('building-taken')).length, {
+      timeout: 120_000,
       intervals: [1000],
     })
     .toBe(1);
-  expect(await inbox('house-plunder')).toHaveLength(1);
-  // worker stojí – výprava zůstane v den zapálení (scéna ukazuje plenění, dokud dům nevzplane)
+  expect(await inbox('building-fire')).toHaveLength(0);
+
+  // událost na poslední den, do kterého ves smí, a ten den ves dopočte znovu (jako u mostu)
   await pauseWorker(A.seat.settlementId, villageB);
   const held = (await journeyOf(A.seat.settlementId))!;
-  // útočníci nesou kořist (lidé po 25 kg, zbytek vozy) – ve výpravě
-  const loot = held.members.reduce((kg, m) => kg + (m.lootKg ?? 0), 0);
-  expect(loot).toBeGreaterThan(0);
-  expect(held.lootFood?.grainKg ?? 0).toBeGreaterThan(0);
-  const burn = held.burns?.find((x) => x.dwellingId === house.id);
-  expect(burn).toMatchObject({ litDay: held.day, at: { house: { x: house.position.x } } });
-  expect(burn?.at?.door).toBeDefined();
-
-  // scéna A: pár mužů chodí ke dveřím a zpět s nákladem, než dům vzplane (e2e běží s omezeným
-  // pohybem – nosiči stojí ve dveřích a s nákladem v půli cesty)
-  const door = burn!.at!.door!;
-  const carrying = async (): Promise<boolean> => {
-    const riders = (await a.evaluate(() => window.__bohemiaE2E?.journeyScene?.()))?.riders ?? [];
-    return riders.some((r) => r.work === 'carry' || Math.hypot(r.x - door.x, r.z - door.z) < 0.5);
-  };
-  await expect.poll(carrying, { timeout: 90_000, intervals: [500] }).toBe(true);
-  if (SHOTS) {
-    await a.evaluate(([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!, 28), [door.x, door.z]);
-    await expect.poll(carrying, { timeout: 30_000, intervals: [250] }).toBe(true);
-    await a.waitForTimeout(1500);
-    await a.screenshot({
-      path: `${SHOTS}/pleneni-domu.png`,
-      clip: { x: 400, y: 200, width: 480, height: 300 },
-    });
-  }
-
-  // události na poslední den, do kterého ves smí, a ten den ves dopočte znovu (jako u mostu)
   const lastHeld = held.throughDay ?? held.day - 1;
   await query(
-    `UPDATE village_inbox SET day = $2 WHERE village_id = $1
-       AND body->>'kind' IN ('building-fire', 'house-plunder')`,
+    `UPDATE village_inbox SET day = $2 WHERE village_id = $1 AND body->>'kind' = 'building-taken'`,
     [villageB, lastHeld],
   );
   await changeVillageStateById(villageB, (st) => ({
@@ -317,24 +324,19 @@ test('Útok na dům cizí vsi: po boji ho muži vyplení a zapálí, nesou koři
   }));
   worker?.kill('SIGCONT');
 
-  // ves B: vyplenění a požár od nepřítele v kronice, dům poničený
+  // ves B: odvoz zásob v kronice, dům stojí
   await expect
     .poll(
       async () => {
         await pollVillage(b);
         const st = await villageStateById(villageB);
-        const kinds = (st.chronicle ?? []).map((e) =>
-          e.kind === 'fire' && e.arson === true ? 'arson' : e.kind,
-        );
-        return kinds.includes('house-plundered') && kinds.includes('arson');
+        return (st.chronicle ?? []).some((e) => e.kind === 'building-taken');
       },
       { timeout: 180_000, intervals: [2000] },
     )
     .toBe(true);
   const after = await villageStateById(villageB);
-  const plundered = (after.chronicle ?? []).find((e) => e.kind === 'house-plundered');
-  expect(plundered?.kind === 'house-plundered' && plundered.food.grainKg).toBeGreaterThan(0);
-  expect(after.dwellings.find((d) => d.id === house.id)?.condition ?? 0).toBeLessThan(0.2);
+  expect(after.dwellings.find((d) => d.id === house.id)?.condition ?? 0).toBeGreaterThan(0.5);
 
   await Promise.all(ctxs.map((ctx) => ctx.close()));
 });

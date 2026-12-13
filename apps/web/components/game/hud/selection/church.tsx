@@ -7,7 +7,7 @@ import { formatInteger } from '@/lib/village-format';
 import { useRightDenied } from '../rights';
 import { logsText } from '../StructureUseButtons';
 import { Tooltip } from '../Tooltip';
-import { Commands, ExitButton, ROW, SetFireButton, Stat, type ForeignBuilding } from './parts';
+import { Commands, ExitButton, ROW, Stat } from './parts';
 
 /** Druhy práce na kostele v pořadí stavby – ikona a popisek (churches.md – Stavba). */
 export const CHURCH_WORK_LABELS: readonly { work: ChurchWork; src: string; name: string }[] = [
@@ -130,11 +130,8 @@ export function ChurchBody({
   onExitChurch,
   onRoofChurch,
   onBurnChurch,
-  foreign,
 }: {
   details: Extract<SelectionDetails, { kind: 'church' }>;
-  /** Kostel cizí vsi: Zapálit, je-li k dispozici (`ExpeditionView.atHand`); chybí – vlastní kostel. */
-  foreign?: ForeignBuilding | undefined;
   /** Vyjít – lidé v kostele vyjdou na dveře (`useExpeditionOrders`); chybí – tlačítko není. */
   onExitChurch?: ((churchId: number, screen: { x: number; y: number }) => void) | undefined;
   /** Postavit střechu vyhořelého kostela (server action); chybí – tlačítko není. */
@@ -218,8 +215,7 @@ export function ChurchBody({
       </div>
     </div>
   );
-  const fire = foreign?.atHand === true;
-  if (!exit && !roof && !burn && !fire) return body;
+  if (!exit && !roof && !burn) return body;
   return (
     <div className="hud-split">
       {body}
@@ -233,9 +229,6 @@ export function ChurchBody({
             blocked={details.burn!.blocked}
             onBurn={onBurnChurch!}
           />
-        )}
-        {foreign && (
-          <SetFireButton foreign={foreign} building={{ kind: 'church', churchId: details.id }} />
         )}
         {exit && (
           <ExitButton testId="church-exit" onExit={(screen) => onExitChurch!(details.id, screen)} />

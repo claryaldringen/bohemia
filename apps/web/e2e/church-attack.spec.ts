@@ -52,7 +52,8 @@ import {
 // Postavit střechu – zašedlé bez stavbyvedoucího huti, s ním aktivní a staveniště nové střechy.
 // Test 2 – ženy B v kostele (jako v testu 1), skupina vojvody A (muži rodu mají luk) stojí zápisem
 // před kostelem, rody jsou ve válce (zápisem jako house-plunder.spec.ts). A přejde na cizí mapu,
-// tlačítko Útok a klik na střechu kostela – nájezd na ves, po vyhraném boji šípy zapálí střechu;
+// tlačítko Útok a klik na střechu kostela s Ctrl (bez Ctrl by se jen probili ke dveřím, building-capture.md) –
+// nájezd na ves, po vyhraném boji šípy zapálí střechu;
 // ženy dostanou kouř (`smoke-out`), vyjdou dveřmi a po dostižení se vzdají. Ves B: kronika
 // „Nepřítel zapálil kostel.“, kostel bez střechy. Scéna A ukáže hořící střechu hned po zapálení
 // (háček `foreignVillage`; vyhořelý kostel by A uviděl až další herní den – záznam stavby se týž den
@@ -524,7 +525,7 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
   const { x: cx, z: cz } = B.church.position;
   await a.evaluate(([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!, 60), [cx, cz]);
 
-  // tlačítko Útok a klik na střechu kostela B (nad korunou zdi – klik na střed lodi při náklonu
+  // tlačítko Útok a klik s Ctrl na střechu kostela B (nad korunou zdi – klik na střed lodi při náklonu
   // kamery vejde zdí); kliká se jen, dokud záměr Útoku na střechu neodešel
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });

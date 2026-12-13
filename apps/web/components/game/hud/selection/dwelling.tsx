@@ -10,16 +10,7 @@ import { ManorUpgrades } from '../ManorPanel';
 import { AlarmButtons, type AlarmActions } from '../AlarmButtons';
 import type { PrisonerAction } from '../PrisonersPanel';
 import { LeaveControls } from '../RelocationControls';
-import {
-  Stat,
-  Bar,
-  ROW,
-  Commands,
-  ExitButton,
-  SetFireButton,
-  WoodToFell,
-  type ForeignBuilding,
-} from './parts';
+import { Stat, Bar, ROW, Commands, ExitButton, WoodToFell } from './parts';
 import { ManorHunt } from './wildlife';
 import { WaresStock } from './wares';
 import { WorkshopRow, BuyingRow } from './crafts';
@@ -76,11 +67,8 @@ export function DwellingBody({
   steward,
   onSetSteward,
   onExitHouse,
-  foreign,
 }: {
   details: Extract<SelectionDetails, { kind: 'dwelling' }>;
-  /** Obydlí cizí vsi: Zapálit, je-li k dispozici (`ExpeditionView.atHand`); chybí – vlastní obydlí. */
-  foreign?: ForeignBuilding | undefined;
   /**
    * Vyjít (groups.md, řádky 44–45 – ungarrison v 0 A.D.): zajatci domu vyjdou na dveře; důvod
    * odmítnutí u `screen`. Chybí – tlačítko není.
@@ -97,9 +85,8 @@ export function DwellingBody({
   // Vyjít mají zajatci i ozbrojení lidé výprav uvnitř (plán Dobývání budov – Úloha 4)
   const exit =
     (details.captives !== undefined || details.inside !== undefined) && onExitHouse !== undefined;
-  const fire = foreign?.atHand === true;
   const commands =
-    details.manor !== null || details.leave !== null || steward !== undefined || exit || fire;
+    details.manor !== null || details.leave !== null || steward !== undefined || exit;
   return (
     <div className="hud-split">
       <div className="flex min-w-0 flex-col justify-center gap-1.5">
@@ -174,12 +161,6 @@ export function DwellingBody({
           )}
           {details.manor && alarm && <AlarmButtons {...alarm} />}
           {details.leave && <LeaveControls leave={details.leave} onLeave={onLeave} />}
-          {foreign && (
-            <SetFireButton
-              foreign={foreign}
-              building={{ kind: 'dwelling', dwellingId: details.id }}
-            />
-          )}
           {exit && (
             <ExitButton testId="house-exit" onExit={(screen) => onExitHouse(details.id, screen)} />
           )}

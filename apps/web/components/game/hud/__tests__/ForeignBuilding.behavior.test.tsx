@@ -2,9 +2,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultChurchDims, type ExpeditionCommand } from '@bohemia/game';
+import type { ExpeditionCommand } from '@bohemia/game';
 import type { SelectionDetails } from '@/lib/selection-details';
-import { ChurchBody } from '../selection/church';
 import { DwellingBody } from '../selection/dwelling';
 import { ForeignBuildingPanel } from '../selection/foreign';
 
@@ -46,18 +45,6 @@ const dwelling = (over: Partial<Extract<SelectionDetails, { kind: 'dwelling' }>>
     ...over,
   }) as Extract<SelectionDetails, { kind: 'dwelling' }>;
 
-const church: Extract<SelectionDetails, { kind: 'church' }> = {
-  kind: 'church',
-  id: 1,
-  type: 'rotunda',
-  dims: defaultChurchDims('rotunda'),
-  built: true,
-  decorated: false,
-  capacity: 44,
-  coverage: 0.6,
-  graves: { used: 0, total: 60 },
-};
-
 const foreign = (atHand: boolean, sent: ExpeditionCommand[]) => ({
   villageId: 'v',
   atHand,
@@ -67,30 +54,7 @@ const foreign = (atHand: boolean, sent: ExpeditionCommand[]) => ({
 const burn = (): HTMLButtonElement | null =>
   container.querySelector<HTMLButtonElement>('button[aria-label="Zapálit"]');
 
-describe('cizí budova v panelu', () => {
-  it('obydlí k dispozici – Zapálit pošle set-fire; mimo atHand tlačítko není', () => {
-    const sent: ExpeditionCommand[] = [];
-    act(() => root.render(<DwellingBody details={dwelling()} foreign={foreign(true, sent)} />));
-    expect(burn()?.textContent).toBe('');
-    act(() => burn()!.click());
-    expect(sent).toEqual([
-      { kind: 'set-fire', villageId: 'v', building: { kind: 'dwelling', dwellingId: 5 } },
-    ]);
-    act(() => root.render(<DwellingBody details={dwelling()} foreign={foreign(false, sent)} />));
-    expect(burn()).toBeNull();
-  });
-
-  it('kostel k dispozici – Zapálit pošle set-fire na kostel; bez foreign tlačítko není', () => {
-    const sent: ExpeditionCommand[] = [];
-    act(() => root.render(<ChurchBody details={church} foreign={foreign(true, sent)} />));
-    act(() => burn()!.click());
-    expect(sent).toEqual([
-      { kind: 'set-fire', villageId: 'v', building: { kind: 'church', churchId: 1 } },
-    ]);
-    act(() => root.render(<ChurchBody details={church} />));
-    expect(burn()).toBeNull();
-  });
-
+describe('vlastní obydlí v panelu', () => {
   it('vlastní ozbrojení uvnitř domu – Vyjít (i bez zajatců)', () => {
     const onExitHouse = vi.fn();
     act(() =>
