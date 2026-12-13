@@ -529,10 +529,11 @@ test('Útok na střechu kostela: nájezd, střecha chytne, lidé z kostela vyjdo
   // kamery vejde zdí); kliká se jen, dokud záměr Útoku na střechu neodešel
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
+  // záměr nese `mode: 'burn'` (vstup `burn: true` – plán Dobývání budov, Rozhodnutí plánu 6)
   const toRoof = (body: Record<string, unknown>): boolean => {
     const target = body['target'] as
-      { kind?: string; churchId?: number; burn?: boolean } | undefined;
-    return target?.kind === 'church' && target.churchId === B.church.id && target.burn === true;
+      { kind?: string; churchId?: number; mode?: string } | undefined;
+    return target?.kind === 'church' && target.churchId === B.church.id && target.mode === 'burn';
   };
   await expect
     .poll(
