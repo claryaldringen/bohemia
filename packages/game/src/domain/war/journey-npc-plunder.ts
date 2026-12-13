@@ -67,10 +67,19 @@ function doorOf(
     : houseDoor(s, villageId, ref.dwellingId, ctx, cell);
 }
 
-/** Střed obydlí `dwellingId` – místo, ke kterému míří Útok `enter` (jinak null). */
-function dwellingSite(village: VillageState, dwellingId: number): Pos | null {
-  const d = village.dwellings.find((x) => x.id === dwellingId);
-  return d ? { x: d.position.x, z: d.position.z } : null;
+/**
+ * Rozkaz hráče NPC skupině (Jdi, Stráž – `order`, `patrol`): skupina přestane plenit, `npcRaided`
+ * zmizí a splní, co hráč řekl. Příkaz bez `people` platí všem; jinak skupinám jejich lidí.
+ */
+export function stopPlundering(s: JourneyState, people: readonly number[] | undefined): void {
+  for (const p of s.parties) {
+    if (!p.npcRaided) continue;
+    const groups = new Set(s.groups.filter((g) => g.party === p.id).map((g) => g.id));
+    const hit = s.members.some(
+      (m) => groups.has(m.group) && (people === undefined || people.includes(m.ref.personId)),
+    );
+    if (hit) delete p.npcRaided;
+  }
 }
 
 /** Kdo nad budovou skončil: skupina jde domů, `npcRaided` mizí. */
@@ -106,14 +115,13 @@ function aim(
     p.attack = target;
     return;
   }
-  const dwelling = village.dwellings.find((d) => d.id === ref.dwellingId);
   const target: BuildingTarget = {
     kind: 'building',
     villageId,
     dwellingId: ref.dwellingId,
     houseId,
     cell: { ...cell },
-    pos: dwelling ? { x: dwelling.position.x, z: dwelling.position.z } : { ...door },
+    pos: { ...door },
     raided: true,
     mode: 'enter',
   };
@@ -174,8 +182,8 @@ export function npcPlunderStep(
     }
     if (r.at) {
       const door = doorOf(s, r.villageId, r.at, cell, ctx);
-      // místo útoku `enter`: u kostela dveře, u obydlí střed stavby (jako cíl Útoku)
-      const site = door && r.at.kind === 'dwelling' ? dwellingSite(village, r.at.dwellingId) : door;
+      // místo útoku `enter` jsou dveře budovy (`aim` míří na ně)
+      const site = door;
       const near = site
         ? groups.filter(
             (g) =>

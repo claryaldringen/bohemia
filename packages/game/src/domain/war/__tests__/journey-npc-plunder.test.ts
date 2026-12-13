@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { CaptureRef } from '../../village/types';
 import type { JourneyState } from '../journey-types';
+import { stepJourney } from '../journey';
 import {
+  CELL,
+  FAR,
   chunksAgree,
   enemyVillage,
   NEAR,
@@ -96,4 +99,38 @@ describe('NPC velitel – odvoz z budov po nájezdu', () => {
     expect(chunksAgree(() => worldOf(enemyVillage()), npcAfterRaid(4, { carts: 4 }), 1200)).toBe(
       true,
     ));
+});
+
+describe('NPC velitel – opravy po recenzi', () => {
+  it('Jdi po nájezdu – NPC skupina přestane plenit a jde, kam hráč řekl', () => {
+    const w = worldOf(enemyVillage());
+    const s = npcAfterRaid(4, { carts: 4 });
+    const step = stepJourney(
+      s,
+      s.tick + 1,
+      [
+        {
+          tick: s.tick + 1,
+          seq: 1,
+          byPlayer: 'p1',
+          body: { kind: 'order', order: { kind: 'go', cell: CELL, pos: FAR } },
+        },
+      ],
+      w,
+    );
+    const r = run(w, step.state, 300);
+    expect(r.state.parties[0]!.npcRaided).toBeUndefined();
+    expect(r.state.parties[0]!.attack).toBeUndefined();
+    expect(takenOf(r)).toEqual([]);
+  });
+
+  it('dvorec-srub – dveře daleko od středu, nakládka se neztratí', () => {
+    const v = enemyVillage();
+    v.churches = [];
+    v.dwellings[0]!.type = 'dvorec-srub';
+    const r = run(worldOf(v), npcAfterRaid(4, { carts: 4 }), 600);
+    expect(
+      takenOf(r).some((b) => b.building.kind === 'dwelling' && b.building.dwellingId === 1),
+    ).toBe(true);
+  });
 });

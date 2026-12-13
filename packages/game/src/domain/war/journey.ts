@@ -49,7 +49,7 @@ import {
 import { addFetch, fetchTick } from './journey-fetch';
 import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
 import { npcCommands, npcStep, npcSuccession } from './journey-npc';
-import { npcPlunderStep } from './journey-npc-plunder';
+import { npcPlunderStep, stopPlundering } from './journey-npc-plunder';
 import { journeyTidings, tidingsHome } from './journey-tidings';
 import { serviceStep, waitsForService } from './journey-service';
 import { defendRaid, keepHerd, lootHome } from './journey-raid';
@@ -433,7 +433,11 @@ function journeyTick(
     }
     // skupina s NPC velitelem – rozkaz jen celé skupině, NPC skupina zvlášť (Úloha B7)
     const commands = intent.byPlayer === s.playerId ? npcCommands(s, command) : [command];
-    for (const c of commands) applyCommand(s, c, ctx, out, intent.byPlayer);
+    for (const c of commands) {
+      // Jdi a Stráž NPC skupině po nájezdu ukončí odvoz (Úloha 9)
+      if (c.kind === 'order' || c.kind === 'patrol') stopPlundering(s, c.people);
+      applyCommand(s, c, ctx, out, intent.byPlayer);
+    }
     if (command.kind === 'army-losses') losses = true;
   }
   // ztráty skupiny v boji s vojskem či jinou výpravou (Úloha 12, groups Úloha A2): hloučky bez
