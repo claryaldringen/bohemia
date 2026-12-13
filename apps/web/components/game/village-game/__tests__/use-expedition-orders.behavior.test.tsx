@@ -1053,6 +1053,23 @@ describe('useExpeditionOrders – cizí budova (plán Dobývání budov – Úlo
     );
   });
 
+  it('nepřítel ve válce před budovou k dispozici – pravé tlačítko je Útok na něj, ne Vejít', async () => {
+    // obránce v boji u cizí vsi klikne na útočníka, za kterým stojí dům té vsi (e2e group-attack):
+    // postava pod kurzorem má přednost před stavbou za ní jako u výběru (`pickTarget`)
+    commandExpedition.mockResolvedValue({ ok: true });
+    villageUnderCursor = { kind: 'dwelling', id: 4 };
+    hitUnderCursor = { journeyId: 'jb', partyId: 2, own: false, personId: null, atWar: true };
+    const mode = mountForeign(true);
+    expect(mode()?.hover(at, px, NO)).toBe(ATTACK_CURSOR);
+    await act(async () => mode()?.order(at, px, NO));
+    await flush();
+    expect(commandExpedition).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: { kind: 'attack', target: { journeyId: 'jb', partyId: 2 }, force: false },
+      }),
+    );
+  });
+
   it('Ctrl + pravé tlačítko na budovu k dispozici – Útok s burn, ne Vejít; kurzor zapálení', async () => {
     commandExpedition.mockResolvedValue({ ok: true });
     villageUnderCursor = { kind: 'dwelling', id: 4 };

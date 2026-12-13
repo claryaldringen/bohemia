@@ -1608,7 +1608,10 @@ churchId, burn? }` (`parseAttack` – `burn` jen `true`, nic navíc). Člověk, 
     `war/burn-cursor.png`, z `resources/assault-fire.png`), nad mostem, plotem a ostatním beze změny.
     Pravé tlačítko na cizí budovu k dispozici (`ExpeditionView.atHand` vsi cizí mapy – `handAt`
     v `useExpeditionOrders`) je Vejít: `houseClick(hit, null, atHand)` / `churchClick(hit, aim, null,
-atHand)` (kurzor `ENTER_CURSOR` / `CHURCH_CURSOR`, před Útokem); jinak za války Útok. Vyjít
+atHand)` (kurzor `ENTER_CURSOR` / `CHURCH_CURSOR`, před Útokem); jinak za války Útok. Člověk
+    skupiny rodu ve válce pod kurzorem (`journeyAt` → `attackTarget`) má přednost před budovou za ním
+    – Útok na něj (bojovníky skupin `villageTargetAt` nevidí a paprsek by trefil dům; obránce v boji
+    u cizí vsi – e2e `group-attack.spec.ts`). Vyjít
     z domu (`houseExits`) vezme i lidi hloučků `PartyView.groups[].house` (`people`), panel domu
     ukáže `selection-house-inside`. Panel cizí budovy (`foreign` v `DwellingBody` a `ChurchBody` –
     `ForeignBuilding`, `SetFireButton` v `selection/parts.tsx`): k dispozici tlačítko Zapálit
