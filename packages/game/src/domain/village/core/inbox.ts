@@ -619,19 +619,20 @@ export type NewVillageEvent = Omit<VillageEvent, 'id' | 'seq'> & { ref: string }
  * simulace. Vrací zápisy do kroniky (volající je přidá do `state.chronicle`). Vstupní události
  * nemění.
  */
-/** `building-fire` – požár obydlí a ztráta vybavení kromě jídla (`burned`; zápis kroniky se zahodí). */
+/** `building-fire` – požár obydlí; vybavení kromě jídla (`burned`) si ves zapíše a ubude při požáru. */
 function igniteWithEquipment(
   state: VillageState,
   day: number,
   body: Extract<VillageEventBody, { kind: 'building-fire' }>,
 ): ChronicleEvent[] {
   const events = igniteDwelling(state, day, body.dwellingId, body.left);
-  if (body.burned) {
-    applyBuildingTaken(state, day, {
+  // vybavení neubývá hned – ubude jednou při požáru, podle poškození (`burnDown`)
+  const arson = state.disasters?.arson;
+  if (body.burned && arson && !arson.equipment?.some((x) => x.dwellingId === body.dwellingId)) {
+    (arson.equipment ??= []).push({
+      dwellingId: body.dwellingId,
       journeyId: body.journeyId,
-      building: { kind: 'dwelling', dwellingId: body.dwellingId },
-      goods: body.burned.goods,
-      ...(body.burned.raw ? { raw: body.burned.raw } : {}),
+      goods: structuredClone(body.burned),
     });
   }
   return events;

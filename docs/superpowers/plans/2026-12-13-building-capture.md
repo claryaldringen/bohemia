@@ -63,7 +63,7 @@ Technika a volby, které plynou ze specu. Úloha 12 je zapíše do `building-cap
 
 > **Předletová rozhodnutí:** (F1) suroviny bez dílny se ukládají do nového volitelného `VillageState.rawStore?: Partial<CraftRaw>`; nově postavená dílna řemesla si z něj vezme. Sjednoť test (`… bez hrnčíře se hlína uloží` – `rawStore.clayKg`), Interfaces i Rozhodnutí plánu 5 – „propadne“ nikde nezůstane.
 
-> **Rozhodnutí koordinátora (návrh Clauda – ztrátu bez důvodu nenabízet):** suroviny odvezené domů se uloží vždy, i když ves dílnu toho řemesla nemá (hlína počká na hrnčíře) – test `kořist doma – … bez hrnčíře hlína propadne` se mění na `… bez hrnčíře se hlína uloží` (`crafts.clayKg` přibude).
+> **Rozhodnutí (návrh Clauda – ztrátu bez důvodu nenabízet):** suroviny odvezené domů se uloží vždy, i když ves dílnu toho řemesla nemá (hlína počká na hrnčíře) – test `kořist doma – … bez hrnčíře hlína propadne` se mění na `… bez hrnčíře se hlína uloží` (`crafts.clayKg` přibude).
 
 **Files:**
 
@@ -837,9 +837,9 @@ it('vcelku = po kouscích 1 / 7 / 40 přes JSON', () => {
 
 ### Task 6: Na místě – jídlo z budov a Zapálit tlačítkem
 
-> **Předletové rozhodnutí:** (F8) platí poznámka koordinátora výš – chůze nejbližšího schopného muže, budova chytne v taktu příchodu; testy úlohy uprav na tuto chůzi (spec se opraví v Úloze 12: „nejbližší schopný muž dojde a zapálí“). Rozhodnutí plánu 10 o zapálení bez chůze tím padá. (F14) výběr muže sdílej s `pickMessenger` (žádná kopie).
+> **Předletové rozhodnutí:** (F8) platí poznámka návrhu Clauda výš – chůze nejbližšího schopného muže, budova chytne v taktu příchodu; testy úlohy uprav na tuto chůzi (spec se opraví v Úloze 12: „nejbližší schopný muž dojde a zapálí“). Rozhodnutí plánu 10 o zapálení bez chůze tím padá. (F14) výběr muže sdílej s `pickMessenger` (žádná kopie).
 
-> **Rozhodnutí koordinátora (návrh Clauda – věc, která ve hře nedává smysl, je chyba):** Zapálit tlačítkem pošle k budově nejbližšího schopného muže výpravy na mapě (živý, nezraněný, ne zajatec, nebojuje); budova chytne, až dojde do `WAR.burn.reachM` (10 m) – jako zapálení Útokem s Ctrl. Nikdo schopný na mapě → `no-target` „Nikdo nemůže zapálit.“. Test: `set-fire – nejbližší muž dojde a zapálí, budova chytne až v taktu příchodu`.
+> **Rozhodnutí (návrh Clauda – věc, která ve hře nedává smysl, je chyba):** Zapálit tlačítkem pošle k budově nejbližšího schopného muže výpravy na mapě (živý, nezraněný, ne zajatec, nebojuje); budova chytne, až dojde do `WAR.burn.reachM` (10 m) – jako zapálení Útokem s Ctrl. Nikdo schopný na mapě → `no-target` „Nikdo nemůže zapálit.“. Test: `set-fire – nejbližší muž dojde a zapálí, budova chytne až v taktu příchodu`.
 
 **Files:**
 
@@ -1513,7 +1513,7 @@ it('parseExpeditionInput take-goods – cizí klíč a záporné číslo odmítn
 
 ## Otázky pro Martina
 
-Rozhodnuto koordinátorem (návrh Clauda, 13. 12. 2026 – Martin smí vetovat):
+Rozhodnuto (návrh Clauda, 13. 12. 2026 – Martin smí vetovat):
 
 1. ~~**Suroviny doma bez dílny**~~ – uloží se vždy (hlína počká, až si ves hrnčířství postaví); ztráta bez důvodu by ve hře nedávala smysl.
 2. ~~**Výprava pro věci je vidět na mapě**~~ – ano, je to skupina s vozy na cestě; cestou ji jde napadnout a do budovy, kde se zavřeli obránci, se musí probít jako každá skupina.

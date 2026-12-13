@@ -1,4 +1,5 @@
 import { buildingStock, enterableBuildings, FOOD_GOODS } from '../village/core/building-stores';
+import { isVillageAsleep } from '../village/people/departure';
 import { isPieceGood, TRADE_GOODS } from '../village/trade/goods';
 import { TRADE_GOOD_VALUES } from '../village/rules';
 import type {
@@ -61,7 +62,9 @@ function beatenAt(s: JourneyState, villageId: string, ref: CaptureRef, p: PartyP
 
 /**
  * `enterableBuildings` bez budov s hloučky jiného rodu (fakta `house` / `church`); poražení u dveří
- * se nepočítají. Válku ověřuje volající (`atWarWith`).
+ * se nepočítají. Válku ověřuje volající (`atWarWith`). Spící (vymřelá, opuštěná) ves nevydává nic:
+ * nepřijímá schránku, takže by vzaté `building-taken` nikdy neubylo a po `forgetTaken` by zásoby
+ * vznikly znovu (návrh Clauda – zásoby nevzniknou ani nezmizí).
  */
 export function buildingsAtHand(
   s: JourneyState,
@@ -69,6 +72,7 @@ export function buildingsAtHand(
   village: VillageState,
   facts: readonly PartyPresence[],
 ): CaptureRef[] {
+  if (isVillageAsleep(village)) return [];
   return enterableBuildings(village).filter(
     (ref) =>
       !facts.some(
@@ -205,6 +209,27 @@ export function sumGoods(list: readonly { goods: BuildingGoods }[]): BuildingGoo
     for (const key of RAW_KEYS) {
       if ((g.raw?.[key] ?? 0) > 0) raw[key] = (raw[key] ?? 0) + g.raw![key]!;
     }
+  }
+  return { goods, ...(Object.keys(raw).length > 0 ? { raw } : {}) };
+}
+
+/**
+ * Vybavení k nabídnutí hráči: kusové zboží (zlato, luky, klády…) a kusové suroviny (hroty, klády)
+ * dolů na celé kusy – objednávka je smí jen celé (`cleanTake`), klient i server se tak shodnou.
+ * Nulové druhy vypadnou.
+ */
+export function wholeGoods(have: BuildingGoods): BuildingGoods {
+  const goods: TradeGoods = {};
+  for (const good of TRADE_GOODS) {
+    const amount = have.goods[good] ?? 0;
+    const whole = isPieceGood(good) ? Math.floor(amount + EPS) : amount;
+    if (whole > 0) goods[good] = whole;
+  }
+  const raw: CraftRaw = {};
+  for (const key of RAW_KEYS) {
+    const amount = have.raw?.[key] ?? 0;
+    const whole = PIECE_RAW.has(key) ? Math.floor(amount + EPS) : amount;
+    if (whole > 0) raw[key] = whole;
   }
   return { goods, ...(Object.keys(raw).length > 0 ? { raw } : {}) };
 }

@@ -10,6 +10,7 @@ import {
   type JourneyCartLoad,
   type JourneyRecruit,
 } from '../domain/war';
+import { RAW_UNIT_KG } from '../domain/war/journey-trade-load';
 import { takeTravelCarts } from '../domain/war/journey-carts';
 import { newFetchJourney, pickFetchCrew } from '../domain/war/journey-fetch';
 import { takeTravelFood } from '../domain/war/journey-food';
@@ -26,6 +27,15 @@ import type { WarRepository } from './wars';
 // s rodem pro vybavení jejích budov – co vzít, vybere doma předem. Výprava je skupina na mapě (jako
 // posel – `JourneyParty.fetch`), dojde k dvorci, naloží (`fetchTick`) a vrátí se. Lidé a vozy jsou
 // pryč s výpravou vsi (`away` `journey`, `Cart.journeyId`) jako při výpravě na trh.
+
+/** Suroviny objednávky pro posádku: kg bez klád, klády kusově. */
+function rawLoad(raw: CraftRaw | undefined): { kg: number; logs: number } {
+  let kg = 0;
+  for (const key of Object.keys(RAW_UNIT_KG) as (keyof CraftRaw)[]) {
+    if (key !== 'timber') kg += (raw?.[key] ?? 0) * RAW_UNIT_KG[key];
+  }
+  return { kg, logs: raw?.timber ?? 0 };
+}
 
 /** Co potřebuje odeslání: přehled trhu (cíl, válka s vsí), výpravy a registr válek. */
 export type FetchDeps = MarketDeps & MessengerDeps & { wars: Pick<WarRepository, 'activeBetween'> };
@@ -109,10 +119,12 @@ export async function sendFetchParty(
     (state) => {
       const day = state.lastDay;
       const wagons = tradeCarts(state, day);
+      // suroviny se počítají do nákladu zpět (návrh Clauda) – ruda a klády musí jít unést
       const crew = marketCrew(
         {},
         order.wants,
         wagons.map((c) => c.kind),
+        rawLoad(order.raw),
       );
       const people = pickFetchCrew(state, day, sender.id, crew.porters, taken);
       if (people === null) return 'nobody';

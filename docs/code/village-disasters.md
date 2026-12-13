@@ -333,7 +333,7 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
   – přesně zbytek × min(1, poškození), ne podíl podle obyvatel; nejvýš co ves má). Kronika `fire` nese
   i `lostLegumesKg` a `lostWineL` (jen nad 0). Seno ubude o podíl shořelých staveb ze všech
   obydlí jako dřív (stohy, níž); shořelá kovárna odnese podíl uhlí, hřiven a houby, hrnčířství podíl keramiky
-  (`burnWorkshopStocks`, podíl = 1 ÷ počet dílen řemesla; milíř stojí venku, uhlíř o nic nepřijde).
+  (`burnWorkshopStocks`, podíl = 1 ÷ počet dílen řemesla; milíř stojí venku, uhlíř o nic nepřijde). Dílnu, jejíž vybavení nese `building-fire.burned` (`arson.equipment`), `burnWorkshopStocks` přeskočí: její podíl ubude jednou, přes `applyBuildingTaken`, krát poškození (hašení) – ne při příchodu události a ne podruhé.
   Poslední stojící obydlí vsi se nezboří (zůstane se stavem 0,1). Nikdo neumírá.
   **Žádná automatická přestavba** (Martin 27. 10. 2026: „dům musí postavit hráč“): vyhořelý dům
   zůstane zbytkem jámy (`recordRuins`, ruina ve scéně jako po rozpadu) a rodina bydlí u příbuzných,
@@ -354,7 +354,7 @@ z + ':' + na)`, nezávisí na pořadí průchodu): každá nově hořící stavb
 ### Zapálení nepřítelem (groups.md – Rozhodnutí Martina 34)
 
 - **Událost** `building-fire` (`inbox.ts`; výprava – `journey-burn.ts`) → `igniteDwelling(state,
-day, dwellingId, left)`: zapíše `disasters.arson` (`{ day, dwellingIds, left? }`); došky muži
+day, dwellingId, left)`: zapíše `disasters.arson` (`{ day, dwellingIds, left?, equipment? }`); došky muži
   zapálí hned. `left` (dům napřed vyplenili – groups.md, řádky 59 a 64; plán
   2026-12-09-house-plunder – Úloha 5; Martin 9. 12. 2026: „Co nepoberou, nechají v domě.“) – co
   v domě po plenění zůstalo (kg, víno l, i osivo domu) – přidá `{ dwellingId, food }` do

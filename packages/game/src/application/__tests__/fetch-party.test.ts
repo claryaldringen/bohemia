@@ -112,6 +112,23 @@ describe('Výprava pro věci – odeslání', () => {
     expect(cartsAway).toHaveLength(crew.carts);
   });
 
+  it('posádka se počítá i se surovinami – 300 kg rudy neunese jeden nosič', async () => {
+    const w = await setup();
+    const kinds = cartKinds(w) as Parameters<typeof marketCrew>[2];
+    const crew = marketCrew({}, {}, kinds, { kg: 300 });
+    expect(crew.porters).toBeGreaterThan(1);
+    expect(
+      await sendFetchParty(w.deps, {
+        playerId: 'pa',
+        villageId: w.lhota,
+        targetId: w.knezice,
+        wants: {},
+        raw: { oreKg: 300 },
+      }),
+    ).toBe('sent');
+    expect(awayPeople(w, w.lhota)).toBe(crew.porters);
+  });
+
   it('do běžící výprava přijde záměrem fetch', async () => {
     const w = await setup();
     const sent = await sendFetchParty(w.deps, {

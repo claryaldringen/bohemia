@@ -11,6 +11,7 @@ import {
   stockAtHand,
   sumGoods,
   takeFromBuildings,
+  wholeGoods,
 } from '../building-access';
 import { roomForPurchase } from '../journey-trade-load';
 import { lootHome } from '../journey-raid';
@@ -49,6 +50,12 @@ describe('buildingsAtHand', () => {
     );
   });
 
+  it('spící (vymřelá, opuštěná) ves nevydává nic – schránku nepřijme, vzaté by se zapomnělo', () => {
+    const s = party(4, NEAR);
+    expect(buildingsAtHand(s, 'knezice', { ...enemyVillage(), extinctDay: 1 }, [])).toEqual([]);
+    expect(buildingsAtHand(s, 'knezice', { ...enemyVillage(), abandonedDay: 1 }, [])).toEqual([]);
+  });
+
   it('poražení u dveří budovu neblokují', () => {
     const s = party(4, NEAR);
     const x = presenceIn(manor, 'h-knezice');
@@ -61,6 +68,17 @@ describe('buildingsAtHand', () => {
     const x = presenceIn(church, 'h-knezice');
     s.churches = [{ villageId: 'knezice', churchId: 50, beaten: [targetOf(x)] }];
     expect(buildingsAtHand(s, 'knezice', enemyVillage(), [x])).toContainEqual(church);
+  });
+});
+
+describe('wholeGoods', () => {
+  it('kusové zboží a kusové suroviny dolů na celé, kg a víno beze změny, nuly vypadnou', () => {
+    expect(
+      wholeGoods({
+        goods: { gold: 37.45, bows: 2.5, grain: 12.5, hides: 0.4 },
+        raw: { arrowheads: 9.6, oreKg: 3.5, timber: 0.2 },
+      }),
+    ).toEqual({ goods: { gold: 37, bows: 2, grain: 12.5 }, raw: { arrowheads: 9, oreKg: 3.5 } });
   });
 });
 

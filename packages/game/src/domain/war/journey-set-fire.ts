@@ -18,7 +18,7 @@ import type { MarchGrid, Pos } from './march-grid';
 import { dist2 } from './orders';
 
 // Zapálit tlačítkem (plán Dobývání budov – Úloha 6; building-capture.md – Zapálit; Rozhodnutí
-// koordinátora 13. 12. 2026 – návrh Clauda: věc, která ve hře nedává smysl, je chyba): budova cizí
+// plánu 13. 12. 2026 – rozhodnutí plánu: věc, která ve hře nedává smysl, je chyba): budova cizí
 // vsi, kterou má výprava k dispozici, se nezapálí z dálky – k budově jde nejbližší schopný muž
 // výpravy na mapě vsi (`torchBearer`; jako Útok s Ctrl na vybraného muže: `applyCommand` `attack`
 // s cílem `mode: 'burn'`) a budova chytne v taktu, kdy dojde do `WAR.burn.reachM`; shoří s tím, co

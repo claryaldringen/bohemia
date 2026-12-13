@@ -4,6 +4,7 @@ import { packObstacles, type ObstaclePlacement } from '../../../landscape';
 import { foundVillage } from '../../core/actions';
 import { applyInboxDay, type VillageEventBody } from '../../core/inbox';
 import { DWELLING_FOOTPRINT_M } from '../../rules';
+import { FIRE } from '../../rules/rules-disasters';
 import { craftHouseholds } from '../../crafts/crafts';
 import { evacuationTarget } from '../../people/population';
 import {
@@ -487,6 +488,33 @@ describe('po požáru', () => {
     state.disasters = { override: { fire: { [DAY + 1]: 2 } } };
     fireDay(state, DAY + 1, null, null);
     expect(state.crafts?.potteryKg).toBe(0);
+  });
+
+  it('vybavení zapálené dílny ubude jednou (ne znovu zásobou dílen) a podle hašení', () => {
+    const mk = (): VillageState => {
+      const a = house(1, 0, 0, { workshop: { craft: 'smith' } as Dwelling['workshop'] });
+      const b = house(2, 300, 0, { workshop: { craft: 'smith' } as Dwelling['workshop'] });
+      const state = village([a, b]);
+      state.crafts = { charcoalKg: 300, potteryKg: 0 };
+      state.people = [{ id: 1, bornDay: born(30), dwellingId: 2, sex: 'male' }];
+      const body: VillageEventBody = {
+        kind: 'building-fire',
+        journeyId: 'j1',
+        dwellingId: 1,
+        burned: { goods: { charcoal: 150 } },
+      };
+      applyInboxDay(state, DAY, [{ id: 'e1', villageId: 'v', day: DAY, seq: 1, body }]);
+      return state;
+    };
+    // před požárem nic neubylo
+    expect(mk().crafts?.charcoalKg).toBe(300);
+    const full = mk();
+    fireDay(full, DAY, null, null, 0);
+    expect(full.crafts?.charcoalKg).toBe(150);
+    // hašení: shoří jen podíl poškození (1 − 0,5 × účinnost)
+    const halved = mk();
+    fireDay(halved, DAY, null, null, 1);
+    expect(halved.crafts?.charcoalKg).toBeCloseTo(300 - 150 * (1 - FIRE.firefighting.damageShare));
   });
 
   it('vyhořelý dům zůstane ruinou, rodinu pod střechu přijme až dům, který postaví hráč', () => {

@@ -1,6 +1,7 @@
 // Počasí kraje a přírodní pohromy (disasters.md) – JSON-serializovatelné typy.
 
 import type { HouseStock } from '../core/house-stores';
+import type { BuildingGoods } from './types-capture';
 
 /** Léto roku (disasters.md – Léto). */
 export type SummerWeather = 'good' | 'normal' | 'dry' | 'drought' | 'wet' | 'wetHarvest';
@@ -193,6 +194,12 @@ export interface DisasterState {
      * a Zapálit; `burn.ts`); chybí = žádné.
      */
     own?: number[];
+    /**
+     * Vybavení kromě jídla, které shoří s obydlím (Útok s Ctrl, zápalné šípy – `building-fire.burned`):
+     * ubude až při požáru, jednou a podle poškození (hašení); zásoby dílny tohoto obydlí pak
+     * `burnWorkshopStocks` znovu nebere. Chybí = žádné.
+     */
+    equipment?: { dwellingId: number; journeyId: string; goods: BuildingGoods }[];
   };
   /** Ochrana dílů před počasím, jednou za rok 1. 4. (jen ves se `weatherSeed`). */
   protection?: PartProtections;

@@ -3733,7 +3733,12 @@ plánu 1–5. Čisté funkce nad stavem výpravy a vsi, bez I/O.
   `tradeAtVillage` (`journey-trade.ts`, odmítnutí `war`).
 - **`buildingsAtHand`** – `enterableBuildings` vsi bez budov, ve kterých stojí hloučky jiného rodu
   (fakta `PartyPresence.house` / `church`, `p.houseId !== s.houseId`); poražení u dveří (`JourneyState.doors`,
-  `JourneyChurch.beaten`) budovu neblokují. Válku ověřuje volající.
+  `JourneyChurch.beaten`) budovu neblokují. Válku ověřuje volající. Spící (vymřelá, opuštěná) ves
+  nevydává nic (`isVillageAsleep` → prázdný seznam, návrh Clauda): nepřijímá schránku, takže by
+  `building-taken` nikdy neubylo a po `forgetTaken` by zásoby vznikly znovu; stejně `fetchGoodsOf`
+  (přehled trhu) u ní fetch nenese. **`wholeGoods`** – vybavení k nabídnutí hráči (`atHand` pohledu
+  odvozu, `MarketVillage.fetch`) dolů na celé kusy u kusového zboží (zlato, luky, klády…) a kusových
+  surovin (hroty, klády): klient i server (`cleanTake`) se shodnou, zlomek zůstane v budově.
 - **`stockAtHand`** – `buildingStock` (`withoutSeed`, `keptGrain` vsi) minus `JourneyState.taken`
   té vsi se dnem > `village.lastDay` (ves to ještě nezapsala; i ves dopočtená přesně ke dni výpravy
   vzaté ještě nezná), odečtené v pořadí budov. `sumGoods` vybavení sečte.
@@ -3761,7 +3766,7 @@ plánu 1–5. Čisté funkce nad stavem výpravy a vsi, bez I/O.
 ## Na místě – jídlo z budov a Zapálit (plán Dobývání budov – Úloha 6 – `domain/war/journey-building-food.ts`, `journey-set-fire.ts`)
 
 Pravidla: `docs/design/building-capture.md` – Vybavení budovy, Zapálit; technika (návrh Clauda):
-Rozhodnutí plánu 9 a 10, Rozhodnutí koordinátora 13. 12. 2026 („věc, která ve hře nedává smysl, je
+Rozhodnutí plánu 9 a 10, Rozhodnutí 13. 12. 2026 (návrh Clauda) („věc, která ve hře nedává smysl, je
 chyba“ – Zapálit nepůsobí z dálky).
 
 - **Jídlo z budov** (`eatFromBuildings(s, world, out)`, volá `roadFoodDay` před `eatOnRoad`): na každé
@@ -3856,9 +3861,9 @@ out)` (válka, budovy k dispozici bez cizích lidí uvnitř, co unese; co se nev
 - **Odeslání** (`sendFetchParty`, `FetchSent`: `sent`, `nobody`, `not-at-war`, `bad`, `unreachable`):
   `cleanTake` (jinak `bad`), cíl z `marketOverview` (nevlastní, nezablokovaný, jinak `unreachable`),
   válka mezi rody (`wars.activeBetween`, jinak `not-at-war`); posádka `marketCrew({}, wants,
-vozy)` – vozy `tradeCarts` (se spřežením, čtyřkoláky napřed), lidé `pickFetchCrew`, jídlo na cestu
+vozy, rawLoad(raw))` – vozy `tradeCarts` (se spřežením, čtyřkoláky napřed), lidé `pickFetchCrew`, jídlo na cestu
   `takeTravelFood`, `sendAway` (`journey`, `fed`), `takeTravelCarts`; vše v jednom zápisu vsi
-  (`editVillage`). Suroviny do velikosti posádky nepočítají (co se nevejde, zůstane v budově).
+  (`editVillage`). Suroviny posádku určují (návrh Clauda, bez nového čísla): `rawLoad` je převede na kg (`RAW_UNIT_KG`, bez klád) a klády kusově do nákladu zpět (`marketCrew` – čtvrtý parametr), takže objednaná ruda nebo klády jdou unést.
   Běžící výprava vsi – záměr `fetch` (nejdřív za jejím bodem), jinak `newFetchJourney`; nevyjde-li
   zápis, lidé a vozy jsou doma (`release`). Skončí-li výprava dřív, než skupina vyjde,
   `strandedIntents` vrátí lidi i vozy (`away-ends` s `personIds` a `cartIds`).

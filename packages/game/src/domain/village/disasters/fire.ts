@@ -2,6 +2,7 @@
 // řetězově na sousedy, stavba shoří i se zásobami domu; lidé neumírají, bydlí u příbuzných.
 
 import { dateOfDayIndex } from '../../calendar';
+import { applyBuildingTaken } from '../core/building-taken';
 import { takeVillageMeatKg } from '../core/meat-stocks';
 import type { Landscape } from '../../landscape';
 import { createRandom, deriveSeed } from '../../landscape/random';
@@ -22,6 +23,7 @@ import { looseGrainKg } from '../fields/grain-pits';
 import { HOUSE_FOODS, houseShares, type HouseFood, type HouseStock } from '../core/house-stores';
 import { obstacleChangesAt, obstacleStatus, type ObstacleStatus } from '../core/obstacles';
 import { villageLandSquares } from '../placement/squares';
+import type { BuildingGoods } from '../types/types-capture';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { Dwelling, VillageState } from '../types';
 import { weatherOf } from './weather';
@@ -252,6 +254,25 @@ export function igniteDwelling(
   return [];
 }
 
+/** Vybavení obydlí zapálených dnes (`disasters.arson.equipment`) – ubude při požáru. */
+function equipmentToday(
+  state: VillageState,
+  day: number,
+): readonly { dwellingId: number; journeyId: string; goods: BuildingGoods }[] {
+  const arson = state.disasters?.arson;
+  return arson?.day === day ? (arson.equipment ?? []) : [];
+}
+
+/** Množství krát `share` (poškození 0–1). */
+function scaled<K extends string>(
+  have: Partial<Record<K, number>>,
+  share: number,
+): Partial<Record<K, number>> {
+  const out: Partial<Record<K, number>> = {};
+  for (const key of Object.keys(have) as K[]) out[key] = (have[key] ?? 0) * share;
+  return out;
+}
+
 /** Co dnes zůstalo ve vypleněných obydlích (`disasters.arson.left`) – shoří přesně to. */
 function leftToday(state: VillageState, day: number): ReadonlyMap<number, HouseStock> {
   const arson = state.disasters?.arson;
@@ -390,7 +411,24 @@ function burnDown(
   // stohy stojí u staveb – seno ubude o podíl shořelých staveb jako dřív
   const lostHay = (state.hay?.kg ?? 0) * (burnt.length / total) * hit;
   if (state.hay) state.hay.kg -= lostHay;
-  const lostCrafts = burnWorkshopStocks(state, burnt, damage);
+  // vybavení zapálené budovy (Útok s Ctrl, šípy) ubude jednou, podle poškození – zásoby její dílny
+  // pak `burnWorkshopStocks` znovu nebere
+  const equipped = new Set<number>();
+  for (const e of equipmentToday(state, day)) {
+    if (!burnt.some((d) => d.id === e.dwellingId)) continue;
+    equipped.add(e.dwellingId);
+    applyBuildingTaken(state, day, {
+      journeyId: e.journeyId,
+      building: { kind: 'dwelling', dwellingId: e.dwellingId },
+      goods: scaled(e.goods.goods, hit),
+      ...(e.goods.raw ? { raw: scaled(e.goods.raw, hit) } : {}),
+    });
+  }
+  const lostCrafts = burnWorkshopStocks(
+    state,
+    burnt.filter((d) => !equipped.has(d.id)),
+    damage,
+  );
   collapseDwellings(state, day, destroyed);
   return {
     day,

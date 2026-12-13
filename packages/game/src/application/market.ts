@@ -10,7 +10,8 @@ import {
   type VillageNews,
 } from '../domain/village';
 import { buildingStock, enterableBuildings } from '../domain/village/core/building-stores';
-import { sumGoods } from '../domain/war/building-access';
+import { isVillageAsleep } from '../domain/village/people/departure';
+import { sumGoods, wholeGoods } from '../domain/war/building-access';
 import type { BuildingGoods } from '../domain/village/types';
 import { cellDistance, ringCells } from '../domain/world/placement';
 import { insideWorldOrFrame } from '../domain/world/skeleton/world-mask';
@@ -132,10 +133,14 @@ async function fetchGoodsOf(
   if (!enemy || enemy.id === houseId) return null;
   if ((await view.wars.activeBetween(houseId, enemy.id)) === null) return null;
   const state = record.state;
-  return sumGoods(
-    enterableBuildings(state).map((ref) => ({
-      goods: buildingStock(state, state.lastDay, ref, { withoutSeed: true }),
-    })),
+  // spící ves nevydává nic (`buildingsAtHand`); kusové zboží jen celé (jako objednávka)
+  if (isVillageAsleep(state)) return null;
+  return wholeGoods(
+    sumGoods(
+      enterableBuildings(state).map((ref) => ({
+        goods: buildingStock(state, state.lastDay, ref, { withoutSeed: true }),
+      })),
+    ),
   );
 }
 

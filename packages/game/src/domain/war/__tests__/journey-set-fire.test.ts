@@ -20,7 +20,7 @@ import {
 } from './capture-fixtures';
 import { SUMMER } from './war-fixtures';
 
-// Zapálit tlačítkem (plán Dobývání budov – Úloha 6; Rozhodnutí koordinátora 13. 12. 2026 – návrh
+// Zapálit tlačítkem (plán Dobývání budov – Úloha 6; Rozhodnutí plánu 13. 12. 2026 – návrh
 // Clauda: věc, která ve hře nedává smysl, je chyba): nejbližší schopný muž výpravy na mapě vsi dojde
 // do `WAR.burn.reachM` a budova chytne v taktu příchodu; nikdo schopný – nic.
 

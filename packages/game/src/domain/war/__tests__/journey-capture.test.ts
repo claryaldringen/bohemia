@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { houseStock } from '../../village/core/house-stores';
 import { applyInboxDay } from '../../village/core/inbox';
+import { fireDay } from '../../village/disasters/fire';
 import { villageGoodStock } from '../../village/trade/trade';
 import { churchStock } from '../../village/core/church-stores';
 import type { Pos } from '../march-grid';
@@ -173,6 +174,10 @@ describe('Ctrl – shoří celé vybavení', () => {
       },
     ]);
     expect(iron).toBeGreaterThan(0);
+    // vybavení neubude hned – ubude při požáru (jednou, bez hašení celé)
+    expect(villageGoodStock(v, 'ironBars', SUMMER)).toBe(iron);
+    v.weatherSeed = 12345;
+    fireDay(v, SUMMER, null, null, 0);
     expect(villageGoodStock(v, 'ironBars', SUMMER)).toBe(0);
     expect(villageGoodStock(v, 'coins', SUMMER)).toBe(0);
     expect(villageGoodStock(v, 'swords', SUMMER)).toBe(0);

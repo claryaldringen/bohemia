@@ -8,7 +8,13 @@ import type {
   TradeGoods,
 } from '../domain/village/types';
 import type { JourneyMember, JourneyState } from '../domain/war';
-import { PIECE_RAW, RAW_KEYS, stockAtHand, sumGoods } from '../domain/war/building-access';
+import {
+  PIECE_RAW,
+  RAW_KEYS,
+  stockAtHand,
+  sumGoods,
+  wholeGoods,
+} from '../domain/war/building-access';
 import { standingForTrade } from '../domain/war/journey-trade';
 import { carriedForTrade, roomForPurchase } from '../domain/war/journey-trade-load';
 import { buildingsAtHandOn, type BuildingHandDeps } from './building-hand';
@@ -162,7 +168,7 @@ export async function partyTakeView(
     home: journey.home.villageId,
     villageId,
     name: host.name,
-    atHand: sumGoods(stockAtHand(journey, villageId, host.state, spot.refs)),
+    atHand: wholeGoods(sumGoods(stockAtHand(journey, villageId, host.state, spot.refs))),
     carried: carriedForTrade(journey, spot.groupIds),
     room: roomForPurchase(journey, spot.groupIds),
   };

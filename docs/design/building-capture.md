@@ -155,7 +155,7 @@ body 6–10). Hráč nemá jak dům jen vybrat a nechat stát, ani v něm nechat
 
 ## Rozhodnutí plánu (návrh Clauda)
 
-Technika a volby, které plynou z návrhu; zapsal je plán 2026-12-13-building-capture a koordinátor
+Technika a volby, které plynou z návrhu; zapsal je plán 2026-12-13-building-capture (návrh Clauda)
 (13. 12. 2026 – Martin smí vetovat).
 
 1. **K dispozici** (`buildingsAtHand`) – válka jako u obchodu skupiny (`alarmOf` + `enemyHouses`; ves bez rodu ve válce není); budova stojí (obydlí, dílna, dvorec, kostel se střechou); uvnitř nejsou hloučky jiného rodu (`PartyPresence.houseId` ≠ rod výpravy). „Jeho lidé“ = celý rod. Obyvatelé vsi (simulace) se nepočítají – jako dnes u kostela (`churchOccupants`). Poražení u dveří (`JourneyState.doors`, `JourneyChurch.beaten`) se nepočítají; zranění obránci, kteří po prohraném boji zůstali uvnitř, uvnitř zůstanou a budovu neblokují.
@@ -167,14 +167,14 @@ Technika a volby, které plynou z návrhu; zapsal je plán 2026-12-13-building-c
 7. **Ctrl na obydlí s lidmi uvnitř** – jako kostel (groups.md – Útok na kostel, bod 8): lidé vyjdou (`smoke-out`), útok přejde na první jejich skupinu, která stojí venku.
 8. **Vejít** – ozbrojení (`fightStrength(…).armed` – muž rodu, muž v letech obránce) do obydlí, dílny a dvorce vlastní vsi výpravy a do budovy cizí vsi, která je k dispozici; do vlastního kostela jako dnes (vlastní lidé, kolik se vejde). Lidé ze vsi ve výběru jdou jen ozbrojení. Neozbrojení do obydlí nevejdou (stojí u dveří) – nastěhování je v plánu dobytí vsi. Zajatci jen do obydlí vlastní vsi jako dnes (bez meze). Kapacita minus lidé výprav uvnitř; zajatci a obyvatelé se nepočítají.
 9. **Jídlo** – v budově vlastní vsi jedí jako dnes na mapě vlastní vsi (jídlo budovy = zásoby vsi, `refillAtHome`); na mapě vsi ve válce jedí lidé (ne zajatci, jen se zásobou `foodKg` – jako dnes) napřed z budovy, ve které jsou, pak z ostatních budov k dispozici v jejich pořadí, poměrně ze všech jedlých druhů (bez vosku – jako `edibleLootKg`), teprve pak, co nesou.
-10. **Zapálit tlačítkem** – budova k dispozici a na mapě její vsi stojí živý člověk výpravy (ne zajatec); nejbližší schopný muž k ní dojde a zapálí ji, chytne, jakmile dojde (rozhodnutí koordinátora – „nikdo nechodí“ ve hře nedává smysl); shoří s tím, co v ní je; lidé výpravy uvnitř vyjdou.
+10. **Zapálit tlačítkem** – budova k dispozici a na mapě její vsi stojí živý člověk výpravy (ne zajatec); nejbližší schopný muž k ní dojde a zapálí ji, chytne, jakmile dojde (návrh Clauda – „nikdo nechodí“ ve hře nedává smysl); shoří s tím, co v ní je; lidé výpravy uvnitř vyjdou.
 11. **Výprava pro věci** – skupina výpravy (`JourneyParty.fetch`), kterou hráč neřídí (jako posel – je vidět a dá se napadnout): lidé a vozy z vlastní vsi (posádka jako výprava na trh – `marketCrew`, lidé v pořadí `pickMessenger`), dojde k dvorci cílové vsi, naloží vybrané, kolik je k dispozici a unese, a jde domů; mezitím mír nebo nic k dispozici – domů prázdná; napadená – po boji domů. Cíl: ves z přehledu trhu, se kterou je rod ve válce (Otázka 2).
 12. **Odvoz skupinou** – nový příkaz `take-goods` (obchod `trade` s vsí ve válce dál odmítá `at-war`); v panelu je místo zašedlého Obchodu (`tradeWhy`) Obchod v režimu odvozu (`PartyView.take`).
 13. **Pravé tlačítko** na cizí budovu: k dispozici → Vejít; jinak za války Útok (jako dnes). Tlačítko Útok je vždy Útok. **Ctrl** = `ctrlKey || metaKey` (na macOS je Ctrl + klik pravé tlačítko).
 14. **NPC velitel** – po vyhraném nájezdu (`npcRaided`) bere budovy v pořadí `CAPTURE.npcOrder` (kostel, dvorec, dílny, obydlí), v každém druhu nejbližší dveřmi k hloučku velitele (remíza nižší id), i s lidmi uvnitř (boj u dveří); u budovy naloží její vybavení od nejcennějšího za kg (cena `groupTradeOffer` ÷ `TRADE_GOOD_VALUES[good].carryKg`, mince a zlato napřed, suroviny ne – nemají cenu) do `roomForPurchase`; plno nebo nic dalšího → `turnHome`. Nezapaluje.
 15. **Kronika vsi** – „Nepřítel odvezl zásoby z domu.“ (dílny / dvorce / kostela), snědené „Nepřítel snědl jídlo z domu.“ (…); za den a budovu jeden řádek.
 
-Rozhodnutí koordinátora při přípravě plánu a při jeho provádění (návrh Clauda):
+Rozhodnutí při přípravě plánu a při jeho provádění (návrh Clauda):
 
 - **Suroviny doma se uloží vždy** – i když ves dílnu toho řemesla nemá, hlína počká na hrnčíře
   (`VillageState.rawStore`, nově postavená dílna si z něj vezme); ztráta bez důvodu by ve hře nedávala smysl.
@@ -230,7 +230,7 @@ Rozhodnutí koordinátora při přípravě plánu a při jeho provádění (náv
 
 ## Otázky pro Martina
 
-Rozhodnuto koordinátorem (návrh Clauda, 13. 12. 2026 – Martin smí vetovat):
+Rozhodnuto (návrh Clauda, 13. 12. 2026 – Martin smí vetovat):
 
 1. ~~**Suroviny doma bez dílny**~~ – uloží se vždy (hlína počká, až si ves hrnčířství postaví); ztráta bez
    důvodu by ve hře nedávala smysl.
