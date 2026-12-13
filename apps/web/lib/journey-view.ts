@@ -114,7 +114,7 @@ export function nextKnownCell(
 export const HOUSE_GONE = 'Dům nestojí.';
 export const HOUSE_FOREIGN = 'Cizí dům.';
 /** Důvod u kurzoru při Vejít neozbrojených (plán Dobytí vsi, fáze 1): v obydlí není volné místo. */
-export const HOUSE_FULL = 'Dům je plný.';
+export const HOUSE_FULL = 'V domě není místo.';
 /** Důvod u kurzoru při Vejít do lesa: pod kliknutím už hustý les není (vykácen). */
 export const FOREST_GONE = 'Tady není hustý les.';
 /**

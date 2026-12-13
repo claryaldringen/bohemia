@@ -22,16 +22,24 @@ export type { ButtonState, ExpeditionPersonState };
 const ICONS = {
   saddle: '/icons/expedition/saddle.png',
   dismount: '/icons/expedition/dismount.png',
+  disarm: '/icons/expedition/disarm.png',
   home: '/icons/war/alarm-return.png',
   // Vyjít z hustého lesa – otevřená brána jako Vyjít z domu (groups.md, řádky 44–45 – ungarrison)
   exit: '/icons/house/gate-open.png',
 } as const;
 
-const LABELS = { saddle: 'Osedlat', dismount: 'Sesednout', home: 'Domů', exit: 'Vyjít' } as const;
+const LABELS = {
+  saddle: 'Osedlat',
+  dismount: 'Sesednout',
+  disarm: 'Odzbrojit',
+  home: 'Domů',
+  exit: 'Vyjít',
+} as const;
 
 const COMMANDS: Record<keyof typeof ICONS, ExpeditionCommand> = {
   saddle: { kind: 'saddle' },
   dismount: { kind: 'dismount' },
+  disarm: { kind: 'disarm' },
   home: { kind: 'order', order: { kind: 'home' } },
   exit: { kind: 'exit' },
 };
@@ -232,7 +240,7 @@ export function ExpeditionButtons({
 }): ReactElement | null {
   const states = expeditionButtons(people);
   const [trading, setTrading] = useState<TradeTarget | null>(null);
-  const kinds = (['saddle', 'dismount', 'home', 'exit'] as const).filter(
+  const kinds = (['saddle', 'dismount', 'disarm', 'home', 'exit'] as const).filter(
     (k) => states[k] !== 'hidden',
   );
   const attacks = attack !== null && states.attack !== 'hidden';

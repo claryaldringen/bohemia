@@ -66,6 +66,11 @@ export interface ExpeditionPersonState {
    * Úloha 11), s číslem skupiny; Obchod pak jde režimem odvozu. Chybí – neodváží.
    */
   take?: PartyTakeView & { party: number };
+  /**
+   * Má zbraň a dá se odzbrojit (`PartyView.people[].disarmable` – plán Dobytí vsi, fáze 1);
+   * chybí – nikoho k odzbrojení.
+   */
+  disarmable?: true;
 }
 
 /** Důvod zašedlého Osedlat a Sesednout u útočníka v souboji se zvěří. */
@@ -77,6 +82,8 @@ export type ButtonState = 'hidden' | 'enabled' | { disabled: string };
 export interface ExpeditionButtonStates {
   saddle: ButtonState;
   dismount: ButtonState;
+  /** Odzbrojit – je-li ve výběru ozbrojený (kdekoli); jinak skryté (plán Dobytí vsi, fáze 1). */
+  disarm: ButtonState;
   home: ButtonState;
   /** Útok (plán 2026-12-06-groups – Úloha A4); jen zajatci – skrytý. */
   attack: ButtonState;
@@ -198,12 +205,15 @@ export function expeditionButtons(
   let dismount: ButtonState = 'hidden';
   if (mounted.length > 0)
     dismount = mounted.some((p) => p.striking) ? { disabled: STRIKING_REASON } : 'enabled';
+  // zbraň se odloží všude; dům a místo v něm řeší až Vejít (server)
+  const disarm: ButtonState = people.some((p) => p.disarmable === true) ? 'enabled' : 'hidden';
   let attack: ButtonState = 'hidden';
   // zajatec nemůže útočit (groups.md, řádek 39)
   if (people.some((p) => p.captive !== true)) attack = 'enabled';
   return {
     saddle,
     dismount,
+    disarm,
     home: people.some((p) => p.inParty) ? 'enabled' : 'hidden',
     attack,
     exit,
@@ -247,6 +257,7 @@ export function expeditionPersonState(
       ...(party.trade ? { trade: { ...party.trade, party: party.id } } : {}),
       ...(party.tradeWhy ? { tradeWhy: party.tradeWhy } : {}),
       ...(party.take ? { take: { ...party.take, party: party.id } } : {}),
+      ...(member.disarmable ? { disarmable: true as const } : {}),
     };
   }
   if (!person?.expedition || person.expedition.inParty) return null;

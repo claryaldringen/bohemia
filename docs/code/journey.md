@@ -980,6 +980,12 @@ inParty, atHomeMap, horseWork }`, `ButtonState` = `'hidden' | 'enabled' | { disa
   toho člověka), meč (`house/sword.png`) se součtem síly a tlačítka (`SelectionDetails` `people` =
   `{ people: { id, portrait, role }[], strength, states }`). Příkaz jde přes `useExpeditionOrders`
   `command`; test id `expedition-saddle` / `expedition-dismount` / `expedition-home`.
+  **Odzbrojit** (plán Dobytí vsi, fáze 1): za Sesednout, ikona `expedition/disarm.png` (meč a luk
+  na zemi), test id `expedition-disarm`, příkaz `{ kind: 'disarm' }`. Stav v `expeditionButtons`:
+  `disarm` je `'enabled'`, je-li mezi vybranými venku někdo s `ExpeditionPersonState.disarmable`
+  (z `PartyView.people[].disarmable`), jinak `'hidden'` – lidé v lese a v kostele mají jen Vyjít.
+  Odzbrojit jde všude (návrh Clauda); dům a místo v něm řeší až Vejít – důvod `house-full`
+  v `expeditionReason` / `HOUSE_FULL`: „V domě není místo.“.
   `LordAwayBadge` v horní liště:
   portrét vojvody s podkovou, klik vybere jeho skupinu. Panel muže na cestě ukazuje `journeyActivity`
   (`selectionDetails(…, journey)`). Pohled vsi nese `dynasty.journeyAway` (`dynasty-view.ts`).
