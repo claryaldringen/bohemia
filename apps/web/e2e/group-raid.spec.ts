@@ -46,7 +46,8 @@ import {
 // nepřítele, groups.md, řádek 53; síla jako u NPC velitele – `stewardDefends`). A přejde
 // na cizí mapu (portrét v liště), tlačítko Útok a klik na dům B – Útok na dům je nájezd (groups.md,
 // řádek 58), válka prvním útokem. Tlačítka Pobít / Odvést / Nechat nejsou (vzdaný je zajatec –
-// groups.md, řádek 39), po boji muži dům vyplení – kořist v panelu, Domů a návrat.
+// groups.md, řádek 39), po boji muži dojdou ke dveřím domu a nic nenaloží ani nezapálí
+// (building-capture.md – Útok = probít se dovnitř), Domů a návrat.
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
 let worker: ChildProcess | null = null;
@@ -166,7 +167,7 @@ async function pauseWorker(
   }
 }
 
-test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ browser }) => {
+test('Útok skupiny na cizí ves: boj, muži u dveří domu, návrat', async ({ browser }) => {
   const ctxs = await Promise.all([browser.newContext(), browser.newContext()]);
   for (const ctx of ctxs) await useUniqueClientIp(ctx);
   const [a, b] = (await Promise.all(ctxs.map((ctx) => ctx.newPage()))) as [Page, Page];
@@ -230,10 +231,12 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
     [dwellingB.x, dwellingB.z],
   );
 
-  // tlačítko Útok a klik na dům B – Útok na dům: nájezd na ves, po vyhraném boji plenění domu. Kliká
-  // se jen, dokud záměr Útoku na dům neodešel: nájezd se otevře, až skupina k domu dojde, a další
-  // klik mezitím může trefit jinou věc vsi (vesničana B na útěku) – Útok na ves je nájezd bez plenění
-  // (jídlo jen z domů – plán 2026-12-09-house-plunder, Rozhodnutí plánu 2) a kořist jídla by nebyla
+  // tlačítko Útok a klik na dům B – Útok na dům je napřed nájezd na ves (building-capture.md – Útok =
+  // probít se dovnitř, bod 1), po vyhraném boji muži dojdou ke dveřím domu. Kliká se jen, dokud záměr
+  // Útoku na dům neodešel: nájezd se otevře, až skupina k domu dojde, a další klik mezitím může trefit
+  // jinou věc vsi (vesničana B na útěku). Ves B utekla – nájezd na prázdnou ves skončí za pár taktů
+  // a může proběhnout mezi dvěma dotazy, proto stačí jeho záznam v činech skupiny (`errands` – zapíše
+  // ho otevření nájezdu)
   const attack = a.getByTestId('expedition-attack');
   await expect(attack).toBeEnabled({ timeout: 60_000 });
   await expect
@@ -243,7 +246,7 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
           (i) => (i.body.target as { kind?: string } | undefined)?.kind === 'building',
         );
         const s = await journeyOf(A.seat.settlementId);
-        if (sent && (s?.raids?.length || s?.burns?.length)) {
+        if (sent && (s?.raids?.length || s?.errands?.some((e) => e.kind === 'raid'))) {
           await pauseWorker(A.seat.settlementId);
           return true;
         }
@@ -262,7 +265,7 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
   await expect(a.getByTestId('expedition-surrender-lead')).toHaveCount(0);
   worker?.kill('SIGCONT');
 
-  // válka prvním útokem a po boji kořist v panelu (ikona s číslem)
+  // válka prvním útokem
   await expect
     .poll(
       async () => {
@@ -278,13 +281,29 @@ test('Útok skupiny na cizí ves: boj, kořist v panelu, návrat', async ({ brow
       { timeout: 180_000, intervals: [2000] },
     )
     .toBe(1);
-  const loot = a.getByTestId('expedition-loot-food');
+
+  // po boji muži stojí u dveří domu B a útok skončil – nic se samo nenaloží ani nezapálí
+  // (building-capture.md – Útok = probít se dovnitř, bod 4; dřív dům vyplenili a kořist byla
+  // v panelu). Zásoby domu teď odveze Obchod skupiny – hlídá house-plunder.spec.ts
+  const nearHouse = (s: JourneyState): boolean =>
+    s.groups.some(
+      (g) =>
+        g.cell.x === cellB.x &&
+        g.cell.y === cellB.y &&
+        Math.hypot(g.pos.x - dwellingB.x, g.pos.z - dwellingB.z) < 12,
+    );
   await expect
-    .poll(async () => Number((await loot.textContent({ timeout: 1000 }).catch(() => '0')) ?? 0), {
-      timeout: 300_000,
-      intervals: [2000],
-    })
-    .toBeGreaterThan(0);
+    .poll(
+      async () => {
+        const s = await journeyOf(A.seat.settlementId);
+        return s !== null && nearHouse(s) && !s.parties.some((p) => p.attack !== undefined);
+      },
+      { timeout: 300_000, intervals: [2000] },
+    )
+    .toBe(true);
+  const after = (await journeyOf(A.seat.settlementId))!;
+  expect(after.burns ?? []).toHaveLength(0);
+  expect(after.members.reduce((kg, m) => kg + (m.lootKg ?? 0), 0)).toBe(0);
 
   // Domů: skupina (zápisem do bodu) na domovské mapě u místa, kam vojvoda vyrazil – scéna se vrátí
   // na ves, po dojetí upozornění o návratu
