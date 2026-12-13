@@ -151,7 +151,7 @@ vede NPC a nejedná, si tak nikdo nepodrobí.
 ## Rozhraní (jako v 0 A.D.)
 
 - **Odzbrojit** – tlačítko v panelu skupiny (ikona odložených zbraní), popisek jen v `Tooltip`;
-  důvod u kurzoru, proč nejde („Rod tu nemá dům.“).
+  důvod u kurzoru, proč nejde (ve výběru není nikdo ozbrojený).
 - **Dvě vsi na mapě** – lidé a budovy každé vsi nesou barvu a prapor svého rodu; nová ves se
   objeví v seznamu vsí hráče, zaniklá zmizí. Kronika a upozornění jako dnes.
 
