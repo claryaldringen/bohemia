@@ -47,6 +47,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!worker) return;
+  // test zastavený uprostřed (worker stojí – SIGSTOP) – jinak by SIGTERM nedošel
+  worker.kill('SIGCONT');
   worker.kill('SIGTERM');
   const code = await Promise.race([
     exited,
