@@ -61,6 +61,8 @@ Technika a volby, které plynou ze specu. Úloha 12 je zapíše do `building-cap
 
 ### Task 1: Ves – vybavení budovy bez obsazení a schránka vzatého vybavení
 
+> **Předletová rozhodnutí:** (F1) suroviny bez dílny se ukládají do nového volitelného `VillageState.rawStore?: Partial<CraftRaw>`; nově postavená dílna řemesla si z něj vezme. Sjednoť test (`… bez hrnčíře se hlína uloží` – `rawStore.clayKg`), Interfaces i Rozhodnutí plánu 5 – „propadne“ nikde nezůstane.
+
 > **Rozhodnutí koordinátora (návrh Clauda – ztrátu bez důvodu nenabízet):** suroviny odvezené domů se uloží vždy, i když ves dílnu toho řemesla nemá (hlína počká na hrnčíře) – test `kořist doma – … bez hrnčíře hlína propadne` se mění na `… bez hrnčíře se hlína uloží` (`crafts.clayKg` přibude).
 
 **Files:**
@@ -275,6 +277,8 @@ it('kronika – odvezené a snědené podle druhu budovy', () => {
 
 ### Task 2: Výprava – vybavení k dispozici
 
+> **Předletová rozhodnutí:** (F2) test volá `lootHome` se všemi povinnými argumenty; (F3) `roomForPurchase` a `goodsWeightKg` počítají i hmotnost `JourneyHerd.raw` – `war/journey-trade-load.ts` patří do Files a má test „po odvozu surovin skupina neunese víc než nosnost“; (F4) podmínka, kdy ves vzaté už přijala, musí sedět i pro ves dopočtenou přesně ke dni výpravy – test `ves dopočtená k témuž dni – výprava nevezme dvakrát`; (F14) kontrolu války vytkni do jednoho predikátu sdíleného s `tradeAtVillage` (žádná kopie).
+
 **Files:**
 
 - Create: `packages/game/src/domain/war/building-access.ts`, `packages/game/src/domain/war/__tests__/capture-fixtures.ts`
@@ -466,6 +470,8 @@ it('hlouček v obydlí je ve faktech s house a mezi venkovními není', () => {
 
 ### Task 3: Útok – probít se, s Ctrl zapálit
 
+> **Předletové rozhodnutí:** (F5) zapálení Útokem s Ctrl odečte už vzaté (`taken`) stejně jako `setFire` a v požáru shoří celé vybavení budovy – jídlo, výrobky a suroviny dílny, mince a zbroj dvorce, svíčky a víno kostela (spec: „co je uvnitř, shoří“); test `Ctrl – shoří i výrobky dílny a mince dvorce, bez už vzatého`.
+
 **Files:**
 
 - Modify: `war/journey-types.ts` (`BuildingTarget.mode?: 'enter' | 'burn'`, `ChurchTarget.mode?: 'enter' | 'burn'`), `war/journey-burn.ts` (`approachBuilding`, `buildingBurnAt` jen bez `enter`), `war/journey-church.ts` (`approachChurch`), `war/battle-fire.ts` (`fireInBattle` – cíl s `mode: 'enter'` nestřílí), `application/expedition.ts` (vstup Útoku `{ villageId; dwellingId; burn?: true }` a `{ villageId; churchId; burn?: true }` – `way` ze vstupu pryč; `verifyBuilding`, `verifyChurch`), `apps/web/lib/expedition-input.ts` (`parseExpeditionInput` – `burn: true`, vstup s `way` odmítne), `apps/web/lib/scene/journey-orders.ts` (`churchAttackTarget` bez `way`)
@@ -611,6 +617,8 @@ it('parseExpeditionInput – attack s burn projde, s way odmítne', () => {
 
 ### Task 4: Lidé v budově – Vejít, kapacita, hořící střecha
 
+> **Předletové rozhodnutí:** (F6) použij existující `smokeOut` (zobecni na `CaptureRef`, ne nová `applySmokeOut`); (F7) test „správce lidi do domu neposílá“ je pojistka proti regresi (nemusí být RED) – označ ho tak v komentáři.
+
 **Files:**
 
 - Modify: `war/journey-inside.ts` (`enterHouse` – Rozhodnutí plánu 8, i budova cizí vsi k dispozici; `enterChurch` i cizí kostel k dispozici – jen ozbrojení; `isArmedMember`; `houseOccupants`; `smokeOut(s, villageId, building: CaptureRef, ctx, out)`; `partyHidden` i obydlí s vlastními lidmi; `houseGroupIds` jen hloučky zajatců), `war/journey-food.ts` (`eatOnRoad` vynechá jen zajatce v domě), `war/journey-types.ts` (`JourneyCommand` `smoke-out` i `{ kind: 'smoke-out'; villageId: string; dwellingId: number }`), `war/journey.ts` (dispatch `smoke-out` s `dwellingId`), `war/journey-burn.ts` (`light` – `smoke-out` výpravám s hloučky v obydlí podle `houseGroupsIn`, vlastní hloučky vyjdou hned), `war/journey-parties.ts` (příkaz `enter` – dům vsi výpravy nebo budova k dispozici), `application/expedition.ts` (`verifyHouse`, `verifyChurchEnter` – i budova cizí vsi k dispozici; lidé ze vsi do domu jen ozbrojení), `application/expedition-view.ts` (`PartyView.groups[].house?: { villageId: string; dwellingId: number }`)
@@ -741,6 +749,8 @@ it('Vejít do cizí budovy k dispozici je záměr enter, do budovy s cizími lid
 
 ### Task 5: Boj u dveří obydlí
 
+> **Předletové rozhodnutí:** (F11) test `neozbrojení uvnitř se vzdají, jakmile útočníci projdou dveřmi` (ženy a děti zavřené v obydlí bez ozbrojených → zajatci, budova k dispozici).
+
 **Files:**
 
 - Modify: `war/journey-types.ts` (`DoorSeat` = `{ villageId; churchId; at }` | `{ villageId; dwellingId; at }`; `JourneyBurn.defenders?: PartyTarget[]`), `war/journey-fight.ts` (`openDoorFight` zkopíruje seat obou druhů; konec boje u dveří obydlí nechá útok běžet jako u kostela), `war/church-door-fight.ts` (`doorHeld` i `house`; `beatAtDoor` u obydlí do `JourneyState.doors`), `war/journey-burn.ts` (`approachBuilding` `enter`: lidé uvnitř – `houseGroupsIn` jiného rodu bez `doors.beaten` – a dveře dostupné → hloučky ke dveřím (`menAtSite`) a `openDoorFight` bez vyrážení; po výhře útok skončí; `burn` s lidmi uvnitř – zapsat `defenders` a po zapálení útok na první skupinu venku jako `afterFire` kostela), `application/expedition-view.ts` (boj nese `door` obou druhů)
@@ -826,6 +836,8 @@ it('vcelku = po kouscích 1 / 7 / 40 přes JSON', () => {
 ---
 
 ### Task 6: Na místě – jídlo z budov a Zapálit tlačítkem
+
+> **Předletové rozhodnutí:** (F8) platí poznámka koordinátora výš – chůze nejbližšího schopného muže, budova chytne v taktu příchodu; testy úlohy uprav na tuto chůzi (spec se opraví v Úloze 12: „nejbližší schopný muž dojde a zapálí“). Rozhodnutí plánu 10 o zapálení bez chůze tím padá. (F14) výběr muže sdílej s `pickMessenger` (žádná kopie).
 
 > **Rozhodnutí koordinátora (návrh Clauda – věc, která ve hře nedává smysl, je chyba):** Zapálit tlačítkem pošle k budově nejbližšího schopného muže výpravy na mapě (živý, nezraněný, ne zajatec, nebojuje); budova chytne, až dojde do `WAR.burn.reachM` (10 m) – jako zapálení Útokem s Ctrl. Nikdo schopný na mapě → `no-target` „Nikdo nemůže zapálit.“. Test: `set-fire – nejbližší muž dojde a zapálí, budova chytne až v taktu příchodu`.
 
@@ -1325,6 +1337,8 @@ it('vcelku = po kouscích 1 / 7 / 40 přes JSON', () =>
 
 ### Task 10: Web – Útok s Ctrl, kurzory, Vejít a Zapálit
 
+> **Předletové rozhodnutí:** (F9) test „… s cizími lidmi – Útok“ musí ověřit, že pravé tlačítko na budovu se zavřenými cizími lidmi pošle Útok (ne jen `null`).
+
 **Files:**
 
 - Create: `apps/web/public/icons/war/burn-cursor.png` (`resources/assault-fire.png` zmenšený `sips -z 32 32`), zápis do `apps/web/public/icons/LICENSES.md`
@@ -1471,6 +1485,8 @@ it('parseExpeditionInput take-goods – cizí klíč a záporné číslo odmítn
 ---
 
 ### Task 12: e2e, návrh a dokumentace
+
+> **Předletové rozhodnutí:** (F10) ve specu oprav bod 2 sekce Útok: na nedostupnou budovu Útok bez Ctrl odmítne, s Ctrl zapálí šípy; (F8) Zapálit tlačítkem – nejbližší schopný muž dojde a zapálí.
 
 **Files:**
 
