@@ -820,13 +820,17 @@ export function useExpeditionOrders({
     };
     // cizí budova k dispozici (`ExpeditionView.atHand`) pod kurzorem: pravé tlačítko je Vejít, ne
     // Útok (plán Dobývání budov – Rozhodnutí plánu 13); jen s vlastními lidmi a na cizí mapě
-    // Ctrl (Útok rovnou zapálí) a zaměřování Útoku mají přednost – Vejít se pak nenabízí
+    // Ctrl (Útok rovnou zapálí) a zaměřování Útoku mají přednost – Vejít se pak nenabízí; přednost
+    // má i člověk skupiny rodu ve válce pod kurzorem (Útok na něj) – postava před stavbou za ní jako
+    // u výběru (`pickTarget`), bojovníky skupin `villageTargetAt` nevidí
     const handAt = (
       screen: { x: number; y: number },
       ctrl: boolean,
     ): { command: ExpeditionCommand; cursor: string } | null => {
       const village = foreignVillageRef.current;
       if (!village || onlyCaptivesRef.current || ctrl || aimingRef.current) return null;
+      const foe = orderScene.journeyAt(screen.x, screen.y);
+      if (attackTarget(foe, ownJourneysRef.current, false) !== null) return null;
       const atHand = viewsRef.current
         .flatMap((v) => v.atHand ?? [])
         .filter((a) => a.villageId === village.villageId);
