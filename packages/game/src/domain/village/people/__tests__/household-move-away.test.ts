@@ -216,6 +216,39 @@ describe('settleHousehold', () => {
   });
 });
 
+describe('stěhování – zvířata', () => {
+  it('mláďata dorazí jako mláďata', () => {
+    const a = villageWith(
+      [zemnice(3), zemnice(7)],
+      [man(10, 3), woman(11, 3), man(20, 7), man(21, 7)],
+      {
+        livestock: {
+          herds: { sheep: 8, goat: 4, pig: 0, cow: 0 },
+          young: { sheep: 4, goat: 2, pig: 0, cow: 0 },
+        },
+      },
+    );
+    const b = villageWith([zemnice(4)], [man(1, 4)], {
+      livestock: {
+        herds: { sheep: 1, goat: 0, pig: 0, cow: 0 },
+        young: { sheep: 0, goat: 0, pig: 0, cow: 0 },
+      },
+    });
+    applyMoveOut(a, 100, moveOut);
+    // dva ze čtyř lidí – polovina
+    expect(a.livestock!.herds.sheep).toBeCloseTo(4, 6);
+    expect(a.livestock!.young.sheep).toBeCloseTo(2, 6);
+    expect(a.livestock!.young.goat).toBeCloseTo(1, 6);
+    const mail = a.outbox![0]!.body;
+    if (mail.kind !== 'household-arrives') throw new Error('Pošta household-arrives chybí.');
+    settleHousehold(b, 105, structuredClone(mail));
+    expect(b.livestock!.herds.sheep).toBeCloseTo(5, 6);
+    expect(b.livestock!.herds.goat).toBeCloseTo(2, 6);
+    expect(b.livestock!.young.sheep).toBeCloseTo(2, 6);
+    expect(b.livestock!.young.goat).toBeCloseTo(1, 6);
+  });
+});
+
 describe('součet lidí a schránka', () => {
   it('součet lidí se nemění – A před = A po + příchozí v B', () => {
     const a = villageWith([zemnice(3), zemnice(7)], [man(10, 3), woman(11, 3), man(20, 7)]);

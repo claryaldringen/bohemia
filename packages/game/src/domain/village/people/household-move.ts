@@ -7,6 +7,7 @@ import { tidingsToCarry } from '../core/tidings';
 import { reservedSeedKg } from '../fields/seed';
 import { sheavesOutlook, takeSheaves } from '../fields/threshing';
 import { herdIn } from '../fortification/state/refugees';
+import { ensureLivestock } from '../livestock/livestock';
 import { horsePens, penHorses } from '../livestock/horses';
 import { newcomerHome } from '../trade/people-trade';
 import type { TidingFact } from '../../world/tidings';
@@ -104,6 +105,8 @@ export interface MovingHousehold {
   food: LeavingFood;
   /** Kusy dobytka (dospělí i letošní mláďata dohromady); chybí = žádné. */
   herds?: Partial<Record<HerdSpecies, number>>;
+  /** Letošní mláďata stád (zůstanou mláďaty); chybí = žádná. */
+  young?: Partial<Record<HerdSpecies, number>>;
   /** Luk a šípy nastěhovaného (`layDownBow`) – nová ves je přidá do zásob; chybí = žádné. */
   arms?: LaidArms;
 }
@@ -118,7 +121,7 @@ function takeHouseholdShare(
   state: VillageState,
   leavers: readonly Person[],
   day: number,
-): Pick<MovingHousehold, 'food' | 'herds'> {
+): Pick<MovingHousehold, 'food' | 'herds' | 'young'> {
   const fraction = state.people.length > 0 ? leavers.length / state.people.length : 0;
   const sheaves = sheavesOutlook(state, day);
   const ownStoresKg = Math.max(0, Math.max(0, state.storesKg) - reservedSeedKg(state));
@@ -137,11 +140,16 @@ function takeHouseholdShare(
   takeSheaves(state, sheaves.grainKg > 0 ? fraction : 0, sheaves.legumesKg > 0 ? fraction : 0);
   const taken = takeHerds(state, fraction);
   const herds: Partial<Record<HerdSpecies, number>> = {};
+  const young: Partial<Record<HerdSpecies, number>> = {};
   for (const [species, adults] of Object.entries(taken.herds) as [HerdSpecies, number][]) {
-    const heads = adults + taken.young[species];
-    if (heads > 0) herds[species] = heads;
+    if (adults > 0) herds[species] = adults;
+    if (taken.young[species] > 0) young[species] = taken.young[species];
   }
-  return { food, ...(Object.keys(herds).length > 0 ? { herds } : {}) };
+  return {
+    food,
+    ...(Object.keys(herds).length > 0 ? { herds } : {}),
+    ...(Object.keys(young).length > 0 ? { young } : {}),
+  };
 }
 
 /**
@@ -233,7 +241,7 @@ function movedEvent(
  * v obydlí `dwellingId`, stojí-li (`dwellingStands`), jinak v `newcomerHome`, jinak v hostitelském
  * (`hostDwellingId`); vrácená rodina (`back` – cíl zanikl) jde rovnou do `newcomerHome`. Nejsou
  * už muži rodu ani šlechtici (jako cizinci – `settleStrangers`). Zásoby jdou do zásob vsi, zvířata
- * do stád (mláďata jako dospělá – `herdIn`). Vrací zápis kroniky.
+ * do stád (dospělí `herdIn`, mláďata do `livestock.young`). Vrací zápis kroniky.
  */
 export function settleHousehold(
   state: VillageState,
@@ -258,6 +266,12 @@ export function settleHousehold(
   addLeavingFood(state, household.food);
   if (household.arms !== undefined) addArms(state, household.arms);
   if (household.herds !== undefined) herdIn(state, household.herds);
+  if (household.young !== undefined) {
+    const young = ensureLivestock(state).young;
+    for (const [species, n] of Object.entries(household.young) as [HerdSpecies, number][]) {
+      young[species] += Math.max(0, n);
+    }
+  }
   const mover = people.find((p) => p.id === household.moverId);
   return [movedEvent(day, mover ?? {}, arrivals.length, { fromVillage: body.fromName })];
 }
