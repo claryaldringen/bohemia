@@ -8,6 +8,7 @@ import {
   MARKET,
   TRADE_GOODS,
   type Craft,
+  type CraftRaw,
   type MarketOrder,
   type MarketPrices,
   type MarketVillage,
@@ -18,7 +19,7 @@ import {
 import { formatDayMonth, formatGameDate } from '@/lib/game-date';
 import type { ArmsOrderGood, VillageManor } from '@/lib/manor-view';
 import { marketPreview, type MarketTripPhase } from '@/lib/market-view';
-import { TRADE_GOOD_NAMES } from '@/lib/trade-names';
+import { RAW_NAMES, TRADE_GOOD_NAMES } from '@/lib/trade-names';
 import {
   formatCoinPrice,
   formatFactor,
@@ -368,18 +369,172 @@ function GoodRow({
 }
 
 /** Sloupec s hlavičkou „Dáš“ (ze vsi ven) / „Dostaneš“ (do vsi). */
-function Column({ side, children }: { side: Side; children: ReactNode }): ReactElement {
+function Column({
+  side,
+  children,
+  testId = `market-${side}-column`,
+}: {
+  side: Side;
+  children: ReactNode;
+  testId?: string;
+}): ReactElement {
   return (
     <div
       className="hud-inset flex max-h-64 min-w-0 flex-1 flex-col gap-1 overflow-y-auto rounded p-1.5"
       role="group"
       aria-label={side === 'give' ? 'Dáš' : 'Dostaneš'}
-      data-testid={`market-${side}-column`}
+      data-testid={testId}
     >
       <h3 className="px-0.5 pb-0.5 text-sm font-semibold whitespace-nowrap text-[#e8cf94]">
         {side === 'give' ? <>→ Dáš</> : <>Dostaneš →</>}
       </h3>
       {children}
+    </div>
+  );
+}
+
+/** Co smí výprava pro věci odvézt: zboží a suroviny dílen, nebo nic. */
+type FetchOrder = { wants: TradeGoods; raw?: CraftRaw };
+
+/**
+ * Výprava pro věci (plán Dobývání budov – Úloha 11; building-capture.md – Vybavení budovy): cíl je
+ * ves ve válce s rodem. Dáš je prázdná, Dostaneš je vybavení budov vsi (`MarketVillage.fetch`) –
+ * kolik z toho bude opravdu k dispozici, ukáže mapa vsi; výprava jede s posádkou z vlastní vsi, jak
+ * ji vybere jádro. Slova jen v popiscích.
+ */
+function FetchBlock({
+  village,
+  denied,
+  onFetch,
+}: {
+  village: MarketVillage & { fetch: NonNullable<MarketVillage['fetch']> };
+  denied: string | null;
+  onFetch: (targetVillageId: string, order: FetchOrder) => Promise<string | null>;
+}): ReactElement {
+  const [wants, setWants] = useState<TradeGoods>({});
+  const [raw, setRaw] = useState<CraftRaw>({});
+  const [reason, setReason] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const stock = village.fetch;
+  const goods = TRADE_GOODS.filter((g) => (stock.goods[g] ?? 0) > 0);
+  const rawKeys = (Object.keys(RAW_NAMES) as (keyof CraftRaw)[]).filter(
+    (k) => (stock.raw?.[k] ?? 0) > 0,
+  );
+  const empty = Object.keys(wants).length + Object.keys(raw).length === 0;
+  const send = (): void => {
+    if (busy || empty) return;
+    setBusy(true);
+    void onFetch(village.villageId, {
+      wants,
+      ...(Object.keys(raw).length > 0 ? { raw } : {}),
+    })
+      .then((failure) => {
+        setReason(failure);
+        if (failure === null) {
+          setWants({});
+          setRaw({});
+        }
+      })
+      .finally(() => setBusy(false));
+  };
+  const row = (
+    id: string,
+    meta: { name: string; unit: string; icon: string },
+    value: number,
+    max: number,
+    step: number,
+    onChange: (value: number) => void,
+  ): ReactElement => (
+    <div key={id} data-testid={`market-fetch-want-${id}`} className="flex items-center gap-1.5">
+      <Tooltip content={meta.name} placement="above">
+        <img src={`/icons/resources/${meta.icon}.png`} alt="" width={24} height={24} />
+      </Tooltip>
+      <Stepper
+        testId={`market-fetch-want-${id}`}
+        value={value}
+        max={max}
+        step={step}
+        label={`${meta.name} (${meta.unit})`}
+        onChange={(v) => {
+          setReason(null);
+          onChange(v);
+        }}
+      />
+    </div>
+  );
+  return (
+    <div data-testid="market-fetch" className="flex flex-col gap-2">
+      <div className="flex gap-2">
+        <Column side="give" testId="market-fetch-give-column">
+          {null}
+        </Column>
+        <Column side="want" testId="market-fetch-want-column">
+          {goods.map((g) =>
+            row(
+              g,
+              TRADE_GOOD_NAMES[g],
+              wants[g] ?? 0,
+              stock.goods[g] ?? 0,
+              TRADE_GOOD_NAMES[g].unit === 'kg' ? 10 : 1,
+              (v) => setWants((cur) => without(cur, g, v)),
+            ),
+          )}
+          {rawKeys.map((k) =>
+            row(
+              k,
+              RAW_NAMES[k],
+              raw[k] ?? 0,
+              stock.raw?.[k] ?? 0,
+              RAW_NAMES[k].unit === 'kg' ? 10 : 1,
+              (v) =>
+                setRaw((cur) => {
+                  const next = { ...cur };
+                  if (v > 0) next[k] = v;
+                  else delete next[k];
+                  return next;
+                }),
+            ),
+          )}
+        </Column>
+      </div>
+      <div className="flex items-center whitespace-nowrap">
+        <span className="ml-auto">
+          <Tooltip
+            placement="above-left"
+            denied={denied}
+            content={
+              empty ? (
+                <span className="font-semibold text-red-400">Vyber, co přivézt.</span>
+              ) : (
+                'Vyslat výpravu pro věci'
+              )
+            }
+          >
+            <button
+              type="button"
+              data-testid="market-fetch-send"
+              aria-label="Vyslat výpravu pro věci"
+              disabled={denied !== null || busy || empty}
+              aria-busy={busy}
+              onClick={send}
+              className="hud-inset h-10 w-10 overflow-hidden rounded disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale"
+            >
+              <img
+                src="/icons/resources/cart.png"
+                alt=""
+                width={40}
+                height={40}
+                className="h-full w-full"
+              />
+            </button>
+          </Tooltip>
+        </span>
+      </div>
+      {reason && (
+        <p data-testid="market-fetch-error" className="text-sm font-semibold text-red-400">
+          {reason}
+        </p>
+      )}
     </div>
   );
 }
@@ -409,6 +564,7 @@ export function MarketPanel({
   onPeople,
   onOrderArms,
   onOfferSlaves,
+  onFetch,
   onClose,
 }: {
   villages: MarketVillage[] | null;
@@ -419,6 +575,8 @@ export function MarketPanel({
   onPeople: (people: TradePeople) => Promise<MarketPeopleAnswer>;
   onOrderArms: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   onOfferSlaves: (count: number) => Promise<string | null>;
+  /** Výprava pro věci do vsi ve válce (`MarketVillage.fetch`); vrátí důvod odmítnutí (nebo null). */
+  onFetch: (targetVillageId: string, order: FetchOrder) => Promise<string | null>;
   onClose: () => void;
 }): ReactElement {
   const denied = useRightDenied('trade');
@@ -502,104 +660,115 @@ export function MarketPanel({
           ))}
         </div>
         {target && <Report village={target} today={market.day} />}
-        <div className="flex gap-2">
-          <Column side="give">
-            {stocked.map((g) => (
-              <GoodRow
-                key={g}
-                side="give"
-                good={g}
-                value={give[g] ?? 0}
-                max={giveMax(g)}
-                coinGrams={market.coinGrams}
-                jewelleryG={market.jewelleryG}
-                jewelleryFactor={market.jewelleryFactor}
-                onChange={(v) => edit(() => setGive((cur) => without(cur, g, v)))}
-              />
-            ))}
-          </Column>
-          <Column side="want">
-            {/* mince se na seznam nedávají (markets.md – Rozhodnutí plánu 4, bod 1) */}
-            {TRADE_GOODS.filter((g) => g !== COIN_GOOD).map((g) => (
-              <GoodRow
-                key={g}
-                side="want"
-                good={g}
-                value={wants[g] ?? 0}
-                max={Number.MAX_SAFE_INTEGER}
-                coinGrams={market.coinGrams}
-                jewelleryG={market.jewelleryG}
-                jewelleryFactor={market.jewelleryFactor}
-                onChange={(v) => edit(() => setWants((cur) => without(cur, g, v)))}
-              />
-            ))}
-          </Column>
-        </div>
-        <div className="flex items-center gap-3 whitespace-nowrap">
-          <Tooltip content="Dny na trhu" placement="above">
-            <span data-testid="market-stay" className="flex items-center gap-1.5" tabIndex={0}>
-              <img src="/icons/resources/date.png" alt="" width={20} height={20} />
-              <Stepper
-                testId="market-stay"
-                value={stayDays}
-                min={MARKET.minStayDays}
-                label="Dny na trhu"
-                onChange={(v) => edit(() => setStayDays(v))}
-              />
-            </span>
-          </Tooltip>
-          {showPreview && preview.reason === null && (
-            <span data-testid="market-preview" className="flex items-center gap-3 text-sm">
-              <Figure icon="people" name="Nosiči">
-                {preview.porters}
-              </Figure>
-              {preview.boats > 0 && (
-                <Figure icon="monoxyl" name="Monoxyly – náklad 400 kg, pluje jeden člověk">
-                  {preview.boats}
-                </Figure>
+        {target?.fetch ? (
+          <FetchBlock
+            key={target.villageId}
+            village={{ ...target, fetch: target.fetch }}
+            denied={denied}
+            onFetch={onFetch}
+          />
+        ) : (
+          <>
+            <div className="flex gap-2">
+              <Column side="give">
+                {stocked.map((g) => (
+                  <GoodRow
+                    key={g}
+                    side="give"
+                    good={g}
+                    value={give[g] ?? 0}
+                    max={giveMax(g)}
+                    coinGrams={market.coinGrams}
+                    jewelleryG={market.jewelleryG}
+                    jewelleryFactor={market.jewelleryFactor}
+                    onChange={(v) => edit(() => setGive((cur) => without(cur, g, v)))}
+                  />
+                ))}
+              </Column>
+              <Column side="want">
+                {/* mince se na seznam nedávají (markets.md – Rozhodnutí plánu 4, bod 1) */}
+                {TRADE_GOODS.filter((g) => g !== COIN_GOOD).map((g) => (
+                  <GoodRow
+                    key={g}
+                    side="want"
+                    good={g}
+                    value={wants[g] ?? 0}
+                    max={Number.MAX_SAFE_INTEGER}
+                    coinGrams={market.coinGrams}
+                    jewelleryG={market.jewelleryG}
+                    jewelleryFactor={market.jewelleryFactor}
+                    onChange={(v) => edit(() => setWants((cur) => without(cur, g, v)))}
+                  />
+                ))}
+              </Column>
+            </div>
+            <div className="flex items-center gap-3 whitespace-nowrap">
+              <Tooltip content="Dny na trhu" placement="above">
+                <span data-testid="market-stay" className="flex items-center gap-1.5" tabIndex={0}>
+                  <img src="/icons/resources/date.png" alt="" width={20} height={20} />
+                  <Stepper
+                    testId="market-stay"
+                    value={stayDays}
+                    min={MARKET.minStayDays}
+                    label="Dny na trhu"
+                    onChange={(v) => edit(() => setStayDays(v))}
+                  />
+                </span>
+              </Tooltip>
+              {showPreview && preview.reason === null && (
+                <span data-testid="market-preview" className="flex items-center gap-3 text-sm">
+                  <Figure icon="people" name="Nosiči">
+                    {preview.porters}
+                  </Figure>
+                  {preview.boats > 0 && (
+                    <Figure icon="monoxyl" name="Monoxyly – náklad 400 kg, pluje jeden člověk">
+                      {preview.boats}
+                    </Figure>
+                  )}
+                  {preview.carts > 0 && (
+                    <Figure icon="cart" name="Vozy">
+                      {preview.carts}
+                    </Figure>
+                  )}
+                  <Figure icon="hourglass" name="Dní pryč">
+                    {preview.awayDays}
+                  </Figure>
+                </span>
               )}
-              {preview.carts > 0 && (
-                <Figure icon="cart" name="Vozy">
-                  {preview.carts}
-                </Figure>
-              )}
-              <Figure icon="hourglass" name="Dní pryč">
-                {preview.awayDays}
-              </Figure>
-            </span>
-          )}
-          <span className="ml-auto">
-            <Tooltip
-              placement="above-left"
-              denied={denied}
-              content={
-                sendReason === null ? (
-                  'Vyslat výpravu'
-                ) : (
-                  <span className="font-semibold text-red-400">{sendReason}</span>
-                )
-              }
-            >
-              <button
-                type="button"
-                data-testid="market-send"
-                aria-label="Vyslat výpravu"
-                disabled={sendDisabled}
-                aria-busy={busy}
-                onClick={send}
-                className="hud-inset h-10 w-10 overflow-hidden rounded disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale"
-              >
-                <img
-                  src="/icons/build/obchod.png"
-                  alt=""
-                  width={40}
-                  height={40}
-                  className="h-full w-full"
-                />
-              </button>
-            </Tooltip>
-          </span>
-        </div>
+              <span className="ml-auto">
+                <Tooltip
+                  placement="above-left"
+                  denied={denied}
+                  content={
+                    sendReason === null ? (
+                      'Vyslat výpravu'
+                    ) : (
+                      <span className="font-semibold text-red-400">{sendReason}</span>
+                    )
+                  }
+                >
+                  <button
+                    type="button"
+                    data-testid="market-send"
+                    aria-label="Vyslat výpravu"
+                    disabled={sendDisabled}
+                    aria-busy={busy}
+                    onClick={send}
+                    className="hud-inset h-10 w-10 overflow-hidden rounded disabled:cursor-not-allowed disabled:opacity-45 disabled:grayscale"
+                  >
+                    <img
+                      src="/icons/build/obchod.png"
+                      alt=""
+                      width={40}
+                      height={40}
+                      className="h-full w-full"
+                    />
+                  </button>
+                </Tooltip>
+              </span>
+            </div>
+          </>
+        )}
         {serverError && (
           <p data-testid="market-error" className="text-sm font-semibold text-red-400">
             {serverError}

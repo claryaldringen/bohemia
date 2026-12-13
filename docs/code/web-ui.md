@@ -1635,6 +1635,32 @@ Martin 11. 12. 2026: „Ano, ale můžu si jídlo od bořivoje koupit“. Pravid
   a nákupem nad nosnost „Skupina to neunese.“; žádný záměr `trade` a jídlo skupiny beze změny. Snímek dialogu:
   `E2E_SHOTS_DIR` (`obchod-skupiny.png`). Spec je v seznamu projektu `worker` v `playwright.config.ts`.
 
+### Odvoz Obchodem, výprava pro věci a výběr cizí budovy (plán Dobývání budov – Úloha 11)
+
+Spec: building-capture.md – Vybavení budovy (Odvézt), Rozhraní. Rozhoduje server (`takeSpot`, krok výpravy),
+rozhraní jen sestaví objednávku.
+
+- **Odvoz skupiny** – `ExpeditionPersonState.take` (z `PartyView.take` s číslem skupiny, `partyTakeView`) má přednost
+  před `trade`: `expeditionButtons` dá Obchod `enabled` i ve válce (jinak by byl zašedlý `at-war`) a `tradeTarget.take`
+  nese pohled. `GroupTrade` s `target.take` se na ceny neptá (`loadQuote` se nevolá) a ukáže `TakeDialog`: **Dáš** je
+  prázdná, **Dostaneš** je vybavení k dispozici (`atHand.goods` z `TRADE_GOODS` bez lidí + `atHand.raw` s ikonami
+  `RAW_NAMES` v `lib/trade-names.ts`), volné místo (ikona vozu, `room`), potvrzení zašedlé při prázdném výběru
+  a při `goodsWeightKg > room` („Skupina to neunese.“). Potvrzení pošle `onTake` → příkaz `take-goods`
+  (`inputOf` ho předává i s `raw`; `parseExpeditionInput` → `parseTakeGoods` přes `cleanTake` jádra).
+- **Výprava pro věci** – `MarketVillage.fetch` (přehled trhu nese port `fetch: { wars }` – `marketOverviewForPlayer`)
+  přepne v `MarketPanel` cíl na `FetchBlock` (test id `market-fetch*`): Dáš prázdná, Dostaneš `fetch`, bez dnů na trhu
+  a bez náhledu nosičů. Odeslání: `onFetch` (`commands.sendFetch`, `VillagePanels.onFetchMarket`) →
+  `sendFetchPartyAction` (`app/game/actions/market.ts`, vstup `parseFetchPartyInput`, odpověď `FetchSent`) →
+  `sendFetchPartyForPlayer` (`lib/village.ts`, zámek hráče a právo `trade` jako výprava na trh). Důvody
+  odmítnutí: `fetchSentText` (`lib/group-trade-text.ts`). Akce nevrací pohled na ves – lidé a vozy odejdou
+  a ves se přepočte při dalším obnovení pohledu.
+- **Výběr cizí budovy** – na cizí mapě vsi ve válce klik na obydlí či kostel z `ExpeditionView.atHand`
+  (`foreignBuildingAt`, `foreignJourneySelection` s příznakem budovy) ji vybere; `useExpeditionOrders.foreignBuilding`
+  (ves, budova, počet lidí hráče uvnitř – `housedPeople` / `churchPeople`) předá `SelectionPanel` (`foreignBuilding`),
+  který vykreslí `selection/foreign.tsx` (`ForeignBuildingPanel`: lidé uvnitř a `SetFireButton` – příkaz `set-fire`).
+  Budova mimo `atHand` se nevybírá. Návrat na ves výběr zruší. O cizí budově se jinak nic neukazuje (typ ani
+  obyvatele hráč nezná).
+
 ## Hustý les ve scéně (plán 2026-12-08-captives-forest-herds – Úloha 11, `lib/scene/forest-garrison.ts`)
 
 Spec: groups.md, řádky 44–46 (les jako budova – garrison v 0 A.D.); jádro – journey.md – Budova –

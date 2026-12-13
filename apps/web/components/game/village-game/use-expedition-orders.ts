@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SEAT_CELL,
   inManorArea,
+  type CaptureRef,
   patrolBlocks,
   type ExpeditionCommand,
   type ExpeditionView,
@@ -14,7 +15,12 @@ import {
 } from '@bohemia/game';
 import { commandExpedition } from '@/app/game/actions/journey';
 import { useExpeditions, type ExpeditionsHandle } from '@/hooks/use-journey';
-import { foreignJourneySelection, watchedJourneyCell } from '@/lib/journey-scene-view';
+import {
+  foreignBuildingAt,
+  foreignJourneySelection,
+  watchedJourneyCell,
+} from '@/lib/journey-scene-view';
+import { churchPeople, housedPeople } from '@/lib/selection-details';
 import {
   expeditionPersonState,
   patrolPanelState,
@@ -138,7 +144,16 @@ export interface ForeignLordScene {
   village?: { villageId: string; atWar: boolean } | null;
 }
 
+/** Vybraná cizí budova k dispozici výpravě: ves, budova a kolik lidí hráče je uvnitř. */
+export interface ForeignBuildingSelection {
+  villageId: string;
+  building: CaptureRef;
+  inside: number;
+}
+
 export interface ExpeditionOrders {
+  /** Vybraná cizí budova (panel Zapálit); null – žádná. */
+  foreignBuilding: ForeignBuildingSelection | null;
   /** Skupina člověka venku (ve výpravě jeho vsi) – klik na člena skupiny vybere celou skupinu. */
   partyOf: PartyOf;
   /** Zajatci skupiny zajatce vlastní výpravy – klik na zajatce vybere zajatce jeho skupiny. */
@@ -196,6 +211,14 @@ export function inputOf(c: ExpeditionCommand): unknown {
   if (c.kind === 'enter') return { kind: 'enter', target: c.target };
   if (c.kind === 'set-fire') {
     return { kind: 'set-fire', villageId: c.villageId, building: c.building };
+  }
+  if (c.kind === 'take-goods') {
+    return {
+      kind: 'take-goods',
+      villageId: c.villageId,
+      wants: c.wants,
+      ...(c.raw === undefined ? {} : { raw: c.raw }),
+    };
   }
   if (c.kind === 'trade') {
     return { kind: 'trade', hostId: c.hostId, give: c.give, wants: c.wants, maxCoins: c.maxCoins };
@@ -410,6 +433,12 @@ export function useExpeditionOrders({
   }, [following, watching]);
   const back = useCallback((): void => setFollowing(false), []);
 
+  // Vybraná cizí budova k dispozici (klik na obydlí či kostel vsi ve válce na cizí mapě)
+  const [foreignPick, setForeignPick] = useState<{
+    target: VillageTarget;
+    villageId: string;
+    building: CaptureRef;
+  } | null>(null);
   // Výběr klikem ve scéně cizí mapy jako ve vsi (celá skupina, Shift přidá)
   const foreignScene = foreign?.scene ?? null;
   const selectedRef = useRef(selection);
@@ -418,11 +447,26 @@ export function useExpeditionOrders({
   }, [selection]);
   useEffect(() => {
     if (!foreignScene) return;
-    return foreignScene.onSelect((target, additive, double) =>
+    return foreignScene.onSelect((target, additive, double) => {
+      // cizí budova k dispozici výpravě se vybere (panel Zapálit – plán Dobývání budov, Úloha 11)
+      const hand = foreignBuildingAt(
+        target,
+        foreignVillageRef.current?.villageId ?? null,
+        viewsRef.current.flatMap((v) => v.atHand ?? []),
+      );
+      setForeignPick(hand === null || target === null ? null : { target, ...hand });
       setSelected(
-        foreignJourneySelection(selectedRef.current, target, additive, double, partyOf, captivesOf),
-      ),
-    );
+        foreignJourneySelection(
+          selectedRef.current,
+          target,
+          additive,
+          double,
+          partyOf,
+          captivesOf,
+          hand !== null,
+        ),
+      );
+    });
   }, [foreignScene, setSelected, partyOf, captivesOf]);
   // vybraní lidé mají i na cizí mapě kroužek, který jede s nimi (journey.md – Výběr)
   useEffect(() => {
@@ -432,6 +476,29 @@ export function useExpeditionOrders({
         : null,
     );
   }, [foreignScene, selection]);
+
+  const foreignBuilding = useMemo((): ForeignBuildingSelection | null => {
+    if (foreignPick === null || watching === null || selection === null) return null;
+    const same =
+      (selection.kind === 'dwelling' || selection.kind === 'church') &&
+      selection.kind === foreignPick.target.kind &&
+      selection.id === (foreignPick.target as { id: number }).id;
+    if (!same) return null;
+    const { villageId, building } = foreignPick;
+    const parties = views.flatMap((v) => v.parties);
+    const inside =
+      building.kind === 'dwelling'
+        ? housedPeople(parties, villageId, building.dwellingId)
+        : churchPeople(parties, villageId, building.churchId);
+    return { villageId, building, inside };
+  }, [foreignPick, watching, selection, views]);
+  // po návratu na ves se výběr cizí budovy zruší (id patří cizí vsi)
+  useEffect(() => {
+    if (foreignPick !== null && watching === null) {
+      setForeignPick(null);
+      setSelected(null);
+    }
+  }, [foreignPick, watching, setSelected]);
 
   // Popisek u kurzoru
   const [note, setNote] = useState<CursorNote | null>(null);
@@ -1038,6 +1105,7 @@ export function useExpeditionOrders({
     [lord, lordBack, lordSelected, selectFromPanel, partyOf],
   );
   return {
+    foreignBuilding,
     note,
     watching,
     followed,

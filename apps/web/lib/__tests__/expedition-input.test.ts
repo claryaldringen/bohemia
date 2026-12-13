@@ -113,7 +113,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { captive: { villageId: '', personId: 1 } }, force: true },
       { kind: 'attack', target: { captive: { villageId: 'v', personId: 1 }, x: 1 }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -132,7 +132,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { caravanKey: 'k', personId: 1 }, force: true },
       { kind: 'attack', target: { caravanKey: 'k', villageId: 'v' }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -149,7 +149,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { villageId: '', dwellingId: 4 }, force: true },
       { kind: 'attack', target: { villageId: 'v7', dwellingId: 4, bridgeId: 1 }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -202,7 +202,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { villageId: 'v7', bridgeId: 3, personId: 1 }, force: true },
       { kind: 'attack', target: { bridgeId: 3 }, force: true },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -228,7 +228,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'attack', target: { ...target, x: 1 }, force: true },
       { kind: 'attack', target, force: true, x: 1 },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -407,7 +407,7 @@ describe('parseExpeditionInput', () => {
       { kind: 'set-fire', villageId: 'v', building: { kind: 'field', id: 1 } },
       { kind: 'set-fire', villageId: 'v', building: { kind: 'church', churchId: 1 }, burn: 1 },
     ]) {
-      expect(command(bad)).toBeUndefined();
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 
@@ -490,6 +490,44 @@ describe('Obchod skupiny (plán 2026-12-11-group-trade – Úloha 7)', () => {
       null,
     ]) {
       expect(parseTradeQuoteInput(bad)).toBeNull();
+    }
+  });
+});
+
+describe('Odvézt (plán Dobývání budov – Úloha 11)', () => {
+  const take = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    kind: 'take-goods',
+    villageId: 'v-2',
+    wants: { coins: 3 },
+    raw: { clayKg: 4 },
+    ...over,
+  });
+  const command = (c: unknown): unknown => parseExpeditionInput(input({ command: c }))?.command;
+
+  it('platný příkaz projde beze změny, raw smí chybět', () => {
+    expect(command(take())).toEqual(take());
+    const noRaw = take();
+    delete noRaw.raw;
+    expect(command(noRaw)).toEqual(noRaw);
+    expect(command(take({ wants: {}, raw: { timber: 2 } }))).toEqual(
+      take({ wants: {}, raw: { timber: 2 } }),
+    );
+  });
+
+  it('cizí klíč, záporné a necelé číslo, nic k odvozu, nic navíc, špatná ves – null', () => {
+    for (const bad of [
+      take({ wants: { coins: -1 } }),
+      take({ wants: { sword: 1 } }),
+      take({ wants: {}, raw: { mud: 1 } }),
+      take({ wants: {}, raw: { timber: 1.5 } }),
+      take({ wants: { coins: Infinity } }),
+      take({ wants: {}, raw: {} }),
+      take({ extra: 1 }),
+      take({ villageId: '' }),
+      take({ villageId: undefined }),
+      take({ raw: [] }),
+    ]) {
+      expect(parseExpeditionInput(input({ command: bad }))).toBeNull();
     }
   });
 });

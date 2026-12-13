@@ -627,3 +627,64 @@ describe('Obchod skupiny (plán 2026-12-11-group-trade – Úloha 7)', () => {
     );
   });
 });
+
+describe('Odvoz – Obchod skupiny ve vsi ve válce (plán Dobývání budov – Úloha 11)', () => {
+  const take = {
+    home: 'lhota',
+    villageId: 'knezice',
+    name: 'Kněžice',
+    atHand: { goods: { coins: 12, ironBars: 40 }, raw: { oreKg: 30 } },
+    carried: {},
+    room: 75,
+    party: 4,
+  };
+
+  it('za války je Obchod aktivní s režimem odvozu; bez vybavení k odvozu zašedlý důvod války', () => {
+    expect(expeditionButtons([person({ take, tradeWhy: 'at-war' })]).trade).toBe('enabled');
+    expect(expeditionButtons([person({ take, tradeWhy: 'at-war' })]).tradeTarget).toEqual({
+      home: 'lhota',
+      hostId: 'knezice',
+      name: 'Kněžice',
+      people: [1],
+      take: { ...take, party: undefined },
+    });
+    expect(expeditionButtons([person({ tradeWhy: 'at-war' })]).trade).toEqual({
+      disabled: 'Rod vsi je s vámi ve válce.',
+    });
+  });
+
+  it('dialog pošle take-goods se zbožím i surovinami a nic z toho neposílá jako trade', async () => {
+    const command = vi.fn();
+    await act(async () => {
+      root.render(
+        <ExpeditionButtons
+          people={[person({ take, tradeWhy: 'at-war' })]}
+          command={command}
+          tradeQuote={() => Promise.reject(new Error('Odvoz se na cenu neptá'))}
+        />,
+      );
+    });
+    expect(q('expedition-trade')?.disabled).toBe(false);
+    await act(async () => {
+      q('expedition-trade')?.click();
+    });
+    const click = async (id: string, times = 1): Promise<void> => {
+      for (let i = 0; i < times; i++) {
+        await act(async () => {
+          document.body.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)?.click();
+        });
+      }
+    };
+    await click('group-trade-want-coins-plus', 12);
+    await click('group-trade-want-oreKg-plus', 3);
+    // Dáš je prázdná
+    expect(
+      document.body.querySelectorAll('[data-testid^="group-trade-give-"][data-testid$="-plus"]'),
+    ).toHaveLength(0);
+    await click('group-trade-confirm');
+    expect(command).toHaveBeenCalledWith(
+      { kind: 'take-goods', villageId: 'knezice', wants: { coins: 12 }, raw: { oreKg: 30 } },
+      expect.anything(),
+    );
+  });
+});

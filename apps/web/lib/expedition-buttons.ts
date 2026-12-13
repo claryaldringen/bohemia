@@ -4,6 +4,7 @@ import {
   type GridCell,
   type MemberHorse,
   type PartyRaidView,
+  type PartyTakeView,
   type PartyTradeView,
   type PatrolSettings,
 } from '@bohemia/game';
@@ -60,6 +61,11 @@ export interface ExpeditionPersonState {
   trade?: PartyTradeView & { party: number };
   /** Proč Obchod nejde, když skupina u vsi stojí (`PartyView.tradeWhy`): rod vsi je ve válce. */
   tradeWhy?: 'at-war';
+  /**
+   * Vybavení budov vsi ve válce, u které jeho skupina stojí (`PartyView.take` – plán Dobývání budov,
+   * Úloha 11), s číslem skupiny; Obchod pak jde režimem odvozu. Chybí – neodváží.
+   */
+  take?: PartyTakeView & { party: number };
 }
 
 /** Důvod zašedlého Osedlat a Sesednout u útočníka v souboji se zvěří. */
@@ -90,6 +96,8 @@ export interface TradeTarget {
   hostId: string;
   name: string;
   people: number[];
+  /** Vybavení k odvozu (ves ve válce): dialog Obchodu je odvoz – Dáš prázdná, Dostaneš vybavení. */
+  take?: PartyTakeView;
 }
 
 /**
@@ -99,6 +107,20 @@ export interface TradeTarget {
 function tradeStates(
   people: readonly ExpeditionPersonState[],
 ): Pick<ExpeditionButtonStates, 'trade' | 'tradeTarget'> {
+  const taking = people.find((p) => p.take !== undefined)?.take;
+  if (taking !== undefined) {
+    const { party, ...view } = taking;
+    return {
+      trade: 'enabled',
+      tradeTarget: {
+        home: view.home,
+        hostId: view.villageId,
+        name: view.name,
+        people: people.filter((p) => p.take?.party === party).map((p) => p.personId),
+        take: view,
+      },
+    };
+  }
   const first = people.find((p) => p.trade !== undefined)?.trade;
   if (first !== undefined) {
     return {
@@ -224,6 +246,7 @@ export function expeditionPersonState(
         : { inForest: true as const }),
       ...(party.trade ? { trade: { ...party.trade, party: party.id } } : {}),
       ...(party.tradeWhy ? { tradeWhy: party.tradeWhy } : {}),
+      ...(party.take ? { take: { ...party.take, party: party.id } } : {}),
     };
   }
   if (!person?.expedition || person.expedition.inParty) return null;

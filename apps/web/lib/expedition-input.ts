@@ -1,5 +1,6 @@
 import {
   cleanPatrolSettings,
+  cleanTake,
   validPatrolSettings,
   validTradeOrder,
   type ExpeditionCommand,
@@ -327,6 +328,19 @@ function parseTrade(value: Record<string, unknown>): ExpeditionCommand | null {
 }
 
 /**
+ * Odvézt (plán Dobývání budov – Úloha 11): `{ kind: 'take-goods', villageId, wants, raw? }` bez
+ * dalších klíčů; zboží obchodu (mince, zlato) a suroviny dílen, kladná konečná množství, kusové
+ * celé (`cleanTake` – táž kontrola jako use-case); jinak null.
+ */
+function parseTakeGoods(value: Record<string, unknown>): ExpeditionCommand | null {
+  if (Object.keys(value).length !== (value.raw === undefined ? 3 : 4)) return null;
+  const villageId = hostIdOf(value.villageId);
+  const order = cleanTake({ wants: value.wants, raw: value.raw });
+  if (villageId === null || order === null) return null;
+  return { kind: 'take-goods', villageId, ...order };
+}
+
+/**
  * Náhled ceny Obchodu `{ villageId, people, hostId }` (domovská ves výpravy, lidé skupiny a ves, kde
  * skupina stojí) bez dalších klíčů; jinak null.
  */
@@ -353,6 +367,7 @@ function parseCommand(value: unknown): ExpeditionCommand | null {
   if (value.kind === 'enter') return parseEnter(value);
   if (value.kind === 'trade') return parseTrade(value);
   if (value.kind === 'set-fire') return parseSetFire(value);
+  if (value.kind === 'take-goods') return parseTakeGoods(value);
   if (
     value.kind === 'saddle' ||
     value.kind === 'dismount' ||

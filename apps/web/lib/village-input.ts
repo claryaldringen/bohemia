@@ -1,4 +1,6 @@
 import {
+  cleanTake,
+  type CraftRaw,
   BAD_YEAR_KINDS,
   FORCED_DISASTER_KINDS,
   type BadYearKind,
@@ -703,6 +705,21 @@ export function parseMarketPeopleInput(value: unknown): TradePeople | null {
   // otroci (plán 5) jsou volitelní – chybí = bez pole; jinak celé nezáporné číslo
   if (slaves === undefined) return { families, men, women };
   return count(slaves) ? { families, men, women, slaves } : null;
+}
+
+/**
+ * Vstup výpravy pro věci `{ targetId, wants, raw? }` (plán Dobývání budov – Úloha 11): neprázdné id
+ * cílové vsi (nejvýš 64 znaků) a objednávka podle `cleanTake` (zboží obchodu a suroviny dílen,
+ * kladná konečná množství, kusové celé); jinak null. Jestli ves ve válce má co dát, hlídá jádro.
+ */
+export function parseFetchPartyInput(
+  value: unknown,
+): { targetId: string; wants: TradeGoods; raw?: CraftRaw } | null {
+  if (!isRecord(value)) return null;
+  const { targetId } = value;
+  if (typeof targetId !== 'string' || targetId.length === 0 || targetId.length > 64) return null;
+  const order = cleanTake({ wants: value.wants, raw: value.raw });
+  return order === null ? null : { targetId, ...order };
 }
 
 /**

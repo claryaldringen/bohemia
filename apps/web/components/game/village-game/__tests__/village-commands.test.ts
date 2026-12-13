@@ -22,6 +22,7 @@ vi.mock('@/app/game/actions', () => ({
       'decidePrisonerAction',
       'declareHunt',
       'sendMarketExpedition',
+      'sendFetchPartyAction',
       'demolishFortificationSection',
       'demolishStructure',
       'burnStructure',

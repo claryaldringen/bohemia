@@ -83,8 +83,10 @@ function fakeScene(grid: MarchGrid | null = null): {
   scene: LandscapeScene;
   mode: () => OrderMode | null;
   modeSets: () => number;
+  select: (target: VillageTarget | null) => void;
 } {
   let mode: OrderMode | null = null;
+  let selectListener: ((t: VillageTarget | null, add: boolean, dbl: boolean) => void) | null = null;
   // kolikrát se režim rozkazu zapnul – skutečná scéna při každém zapnutí vrátí kurzor na výchozí
   let sets = 0;
   const scene = {
@@ -100,10 +102,18 @@ function fakeScene(grid: MarchGrid | null = null): {
       mode = m;
       if (m) sets++;
     },
-    onSelect: () => () => undefined,
+    onSelect: (listener: (t: VillageTarget | null, add: boolean, dbl: boolean) => void) => {
+      selectListener = listener;
+      return () => undefined;
+    },
     setSelection: () => undefined,
   } as unknown as LandscapeScene;
-  return { scene, mode: () => mode, modeSets: () => sets };
+  return {
+    scene,
+    mode: () => mode,
+    modeSets: () => sets,
+    select: (target) => selectListener?.(target, false, false),
+  };
 }
 
 let latest: ExpeditionOrders | null = null;
@@ -1042,5 +1052,58 @@ describe('useExpeditionOrders – cizí budova (plán Dobývání budov – Úlo
         },
       }),
     );
+  });
+});
+
+describe('useExpeditionOrders – výběr cizí budovy (plán Dobývání budov – Úloha 11)', () => {
+  /** Vojvoda na cizí mapě vsi `vw`; obydlí 4 je k dispozici jen s `atHand`. */
+  function mountPick(atHand: boolean, selection: VillageTarget) {
+    const home = fakeScene();
+    const abroad = fakeScene();
+    const view = expedition('v1', 'j1', [5]);
+    view.parties[0]!.people[0]!.lord = true;
+    view.parties[0]!.groups[0]!.cell = { x: 3, y: 3 };
+    if (atHand) {
+      view.atHand = [{ villageId: 'vw', buildings: [{ kind: 'dwelling', dwellingId: 4 }] }];
+    }
+    const setSelected = vi.fn();
+    const props = {
+      selection,
+      persons: [person(5, 30)],
+      scene: home.scene,
+      setSelected,
+      views: [view],
+      lord: { id: 5, name: 'Vojvoda', away: true },
+      foreign: {
+        scene: abroad.scene,
+        mapSizeM: 1920,
+        village: { villageId: 'vw', atWar: true },
+      },
+    };
+    act(() => root.render(<Probe {...props} />));
+    act(() => latest!.away!.onSelect());
+    return { abroad, setSelected, props };
+  }
+
+  it('klik na obydlí k dispozici ho vybere a panel dostane ves, budovu a lidi uvnitř', () => {
+    const house: VillageTarget = { kind: 'dwelling', id: 4 };
+    const { abroad, setSelected, props } = mountPick(true, { kind: 'people', ids: [5] });
+    act(() => abroad.select(house));
+    expect(setSelected).toHaveBeenLastCalledWith(house);
+    act(() => root.render(<Probe {...props} selection={house} />));
+    expect(latest!.foreignBuilding).toEqual({
+      villageId: 'vw',
+      building: { kind: 'dwelling', dwellingId: 4 },
+      inside: 0,
+    });
+  });
+
+  it('budova mimo atHand se nevybere a panel cizí budovy není', () => {
+    const house: VillageTarget = { kind: 'dwelling', id: 4 };
+    const { abroad, setSelected, props } = mountPick(false, { kind: 'people', ids: [5] });
+    act(() => abroad.select(house));
+    expect(setSelected).toHaveBeenLastCalledWith(null);
+    act(() => root.render(<Probe {...props} selection={house} />));
+    expect(latest!.foreignBuilding).toBeNull();
   });
 });

@@ -120,3 +120,52 @@ describe('GroupTrade', () => {
     expect(q('group-trade-error')?.textContent).toBe('Tady se neobchoduje.');
   });
 });
+
+describe('GroupTrade – režim odvozu (plán Dobývání budov – Úloha 11)', () => {
+  const take = {
+    home: 'lhota',
+    villageId: 'knezice',
+    name: 'Kněžice',
+    atHand: { goods: { coins: 12, ironBars: 40 }, raw: { oreKg: 30, timber: 4 } },
+    carried: {},
+    room: 75,
+  };
+  async function mountTake(room = 75, onTake: (o: unknown) => void = vi.fn()): Promise<void> {
+    await act(async () => {
+      root.render(
+        <GroupTrade
+          target={{ ...target, take: { ...take, room } }}
+          loadQuote={() => Promise.reject(new Error('Odvoz se na cenu neptá'))}
+          onConfirm={vi.fn()}
+          onTake={onTake}
+          onClose={vi.fn()}
+        />,
+      );
+    });
+  }
+
+  it('Dáš je prázdná, Dostaneš nabízí vybavení i suroviny, volné místo je vidět', async () => {
+    await mountTake();
+    expect(q('group-trade-give-column')?.querySelectorAll('button')).toHaveLength(0);
+    for (const id of ['coins', 'ironBars', 'oreKg', 'timber']) {
+      expect(q(`group-trade-want-${id}-plus`)).not.toBeNull();
+    }
+    expect(q('group-trade-want-grain-plus')).toBeNull();
+    expect(q('group-take-room')?.textContent).toContain('75');
+  });
+
+  it('víc, než skupina unese, a prázdný výběr nejdou potvrdit; vejde-li se, pošle objednávku', async () => {
+    const onTake = vi.fn();
+    await mountTake(30, onTake);
+    expect((q('group-trade-confirm') as HTMLButtonElement).disabled).toBe(true);
+    await click('group-trade-want-ironBars-plus', 3); // 30 kg vejde
+    await click('group-trade-want-ironBars-plus'); // 40 kg – nad 30
+    expect((q('group-trade-confirm') as HTMLButtonElement).disabled).toBe(true);
+    expect(tip('group-trade-confirm')).toContain('Skupina to neunese.');
+    await click('group-trade-want-ironBars-minus');
+    await click('group-trade-want-timber-plus', 2);
+    await click('group-trade-want-timber-minus', 2);
+    await click('group-trade-confirm');
+    expect(onTake).toHaveBeenCalledWith({ wants: { ironBars: 30 } }, expect.anything());
+  });
+});

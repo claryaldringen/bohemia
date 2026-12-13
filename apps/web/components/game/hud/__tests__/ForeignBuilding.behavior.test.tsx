@@ -6,6 +6,7 @@ import { defaultChurchDims, type ExpeditionCommand } from '@bohemia/game';
 import type { SelectionDetails } from '@/lib/selection-details';
 import { ChurchBody } from '../selection/church';
 import { DwellingBody } from '../selection/dwelling';
+import { ForeignBuildingPanel } from '../selection/foreign';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -98,5 +99,38 @@ describe('cizí budova v panelu', () => {
     const exit = container.querySelector<HTMLButtonElement>('[data-testid="house-exit"]')!;
     act(() => exit.click());
     expect(onExitHouse).toHaveBeenCalledWith(5, expect.objectContaining({ x: expect.any(Number) }));
+  });
+});
+
+describe('vybraná cizí budova (plán Dobývání budov – Úloha 11)', () => {
+  it('k dispozici – počet lidí uvnitř a Zapálit; mimo atHand jen počet', () => {
+    const sent: ExpeditionCommand[] = [];
+    act(() =>
+      root.render(
+        <ForeignBuildingPanel
+          foreign={foreign(true, sent)}
+          building={{ kind: 'church', churchId: 3 }}
+          inside={2}
+        />,
+      ),
+    );
+    expect(container.querySelector('[data-testid="selection-foreign-inside"]')?.textContent).toBe(
+      '2',
+    );
+    act(() => burn()!.click());
+    expect(sent).toEqual([
+      { kind: 'set-fire', villageId: 'v', building: { kind: 'church', churchId: 3 } },
+    ]);
+    act(() =>
+      root.render(
+        <ForeignBuildingPanel
+          foreign={foreign(false, sent)}
+          building={{ kind: 'dwelling', dwellingId: 5 }}
+          inside={0}
+        />,
+      ),
+    );
+    expect(burn()).toBeNull();
+    expect(container.querySelector('[data-testid="selection-foreign-inside"]')).toBeNull();
   });
 });

@@ -1841,7 +1841,11 @@ function herdCounts(pick: HerdPick, parties: readonly PartyView[]): HerdCounts |
  * Kolik lidí výprav je v kostele `churchId` vsi `villageId` (groups.md, řádek 55; plán
  * 2026-12-10-church-attack, Úloha 11): lidé hloučků s `church` (zajatci zůstávají u dveří venku).
  */
-function churchPeople(parties: readonly PartyView[], villageId: string, churchId: number): number {
+export function churchPeople(
+  parties: readonly PartyView[],
+  villageId: string,
+  churchId: number,
+): number {
   let count = 0;
   for (const party of parties) {
     const inside = new Set(
@@ -1860,7 +1864,7 @@ function churchPeople(parties: readonly PartyView[], villageId: string, churchId
 }
 
 /** Kolik lidí výprav je v domě `dwellingId` vsi `villageId` (hloučky s `house`; zajatci ne). */
-function housedPeople(
+export function housedPeople(
   parties: readonly PartyView[],
   villageId: string,
   dwellingId: number,

@@ -1,6 +1,8 @@
 import { type ReactElement } from 'react';
 import { CARAVAN_WHO, CaravanBody } from './selection/caravan';
 import { ChurchBody } from './selection/church';
+import type { ForeignBuildingSelection } from '../village-game/use-expedition-orders';
+import { ForeignBuildingPanel } from './selection/foreign';
 import {
   CART_NAMES,
   RoadUpgrade,
@@ -108,6 +110,7 @@ export { ROAD_KIND_ICONS } from './selection/roads';
  */
 export function SelectionPanel({
   details,
+  foreignBuilding,
   onSelectTarget,
   onCancelConstruction,
   onLeave,
@@ -144,6 +147,8 @@ export function SelectionPanel({
   onBurnChurch,
 }: {
   details: SelectionDetails | null;
+  /** Vybraná cizí budova k dispozici výpravě (`useExpeditionOrders`) – má přednost před `details`. */
+  foreignBuilding?: ForeignBuildingSelection | null | undefined;
   /** Vyjít – zajatci vybraného domu vyjdou (`useExpeditionOrders`; groups.md, řádky 44–45). */
   onExitHouse?: ((dwellingId: number, screen: { x: number; y: number }) => void) | undefined;
   /**
@@ -209,6 +214,20 @@ export function SelectionPanel({
   ManorActions &
   Pick<StructureUseActions, 'onStructureUse'>): ReactElement | null {
   const [panelRef, scroll] = useOverflowScroll();
+  // cizí budova k dispozici výpravě (plán Dobývání budov – Úloha 11): vlastní panel – Zapálit a lidé
+  if (foreignBuilding) {
+    return (
+      <ForeignBuildingPanel
+        foreign={{
+          villageId: foreignBuilding.villageId,
+          atHand: true,
+          onCommand: (c, screen) => expeditionCommand?.(c, screen),
+        }}
+        building={foreignBuilding.building}
+        inside={foreignBuilding.inside}
+      />
+    );
+  }
   if (!details) return null;
   let portrait: ReactElement;
   let body: ReactElement;

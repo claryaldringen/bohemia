@@ -1,5 +1,5 @@
 import type { ComponentProps, RefObject } from 'react';
-import type { Direction8, MarketOrder } from '@bohemia/game';
+import type { CraftRaw, Direction8, MarketOrder, TradeGoods } from '@bohemia/game';
 import type { ArmsOrderGood } from '@/lib/manor-view';
 import {
   abandonFieldParts,
@@ -13,6 +13,7 @@ import {
   decidePrisonerAction,
   declareHunt,
   sendMarketExpedition,
+  sendFetchPartyAction,
   demolishFortificationSection,
   demolishStructure,
   burnStructure,
@@ -41,6 +42,7 @@ import {
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import type { VillageTarget } from '@/lib/scene/village-picking';
 import { DIRECTION_NAMES } from '@/lib/trade-names';
+import { fetchSentText } from '@/lib/group-trade-text';
 import { keepShownVillage } from '@/lib/village-list';
 import type { VillageView } from '@/lib/village-view';
 import type { NoticeLine } from '../hud/NoticeLines';
@@ -106,6 +108,11 @@ export interface VillageCommands {
   orderArms: (good: ArmsOrderGood, amount: number) => Promise<string | null>;
   /** Nabídka otroků na trhu vlastní vsi (počet, 0 = nic); vrací důvod odmítnutí, nebo null. */
   offerSlaves: (count: number) => Promise<string | null>;
+  /** Výprava pro věci z vlastní vsi do vsi ve válce (Odvoz); vrátí důvod odmítnutí (nebo null). */
+  sendFetch: (
+    targetVillageId: string,
+    order: { wants: TradeGoods; raw?: CraftRaw },
+  ) => Promise<string | null>;
   /** Obsluhy panelu výběru. */
   selection: SelectionCommands;
 }
@@ -350,6 +357,18 @@ export function villageCommands({
       : Promise.resolve(null);
   };
 
+  const sendFetch = (
+    targetId: string,
+    order: { wants: TradeGoods; raw?: CraftRaw },
+  ): Promise<string | null> => {
+    const villageId = viewRef.current?.id;
+    if (!villageId) return Promise.resolve(null);
+    return sendFetchPartyAction({ villageId, targetId, ...order }).then(
+      (sent) => reported(fetchSentText(sent)),
+      () => reported(CONNECTION_FAILED),
+    );
+  };
+
   const orderArms = (good: ArmsOrderGood, amount: number): Promise<string | null> => {
     const villageId = viewRef.current?.id;
     return villageId
@@ -368,6 +387,7 @@ export function villageCommands({
     rename,
     toggleSteward,
     sendMarket,
+    sendFetch,
     orderArms,
     offerSlaves,
     ennoble,

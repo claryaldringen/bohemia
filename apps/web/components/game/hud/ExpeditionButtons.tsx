@@ -297,6 +297,9 @@ export function ExpeditionButtons({
           onConfirm={(order, screen) =>
             command({ kind: 'trade', hostId: trading.hostId, ...order }, screen)
           }
+          onTake={(order, screen) =>
+            command({ kind: 'take-goods', villageId: trading.hostId, ...order }, screen)
+          }
           onClose={() => setTrading(null)}
         />
       )}

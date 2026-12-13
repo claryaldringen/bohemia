@@ -492,6 +492,7 @@ export function VillageGame({
             isolated={house.view?.isolated === true}
           />
           <SelectionPanel
+            foreignBuilding={orders.foreignBuilding}
             details={selectionDetails(
               view,
               sceneVillage,
@@ -611,6 +612,7 @@ export function VillageGame({
             onSendMarket={commands.sendMarket}
             onOrderArms={commands.orderArms}
             onOfferSlaves={commands.offerSlaves}
+            onFetchMarket={commands.sendFetch}
           />
           {view?.journey && <JourneyBanner journey={view.journey} />}
           {view?.pendingDeparture && !view.journey && (
