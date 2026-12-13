@@ -2,6 +2,7 @@ export * from './macro';
 export * from './rules-vassalage';
 export * from './rules-absence';
 export * from './spare';
+export * from './stock';
 export * from './transport';
 export * from './tree';
 export * from './terms';

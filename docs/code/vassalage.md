@@ -293,8 +293,8 @@ pánům. Akce serveru: `houseSpare`, `renounceVassalage` (`apps/web/app/game/act
 
 **Přehled domény** (záložka Doména, Martin 13. 12. 2026: „myslel jsem, že tam ty jednotlivá sídla
 pod sebou necháš“, „některé vsi měly záporný přebytek“, „Ať tam je na to přepínač“):
-`domainSpareOutlook(deps, { playerId, mode? })` (`application/house-spare.ts`) vrací
-`{ mode, spare, villages }`; `mode: DomainSpareMode = 'stock' | 'yearly'` (chybí = `stock`).
+`domainSpareOutlook(deps, { playerId, mode?, year?, today? })` (`application/house-spare.ts`, porty
+`DomainSpareDeps` – i deník vsí `villageYears`) vrací `{ mode, spare, villages }`; `mode: DomainSpareMode = 'stock' | 'yearly'` (chybí = `stock`).
 
 - **`stock` (zásoba nad pojistku):** `villages` = řádek každé živé vsi rodu (`DomainVillageSpare` – id, jméno,
   `spare`; vymřelé a opuštěné chybí; řazeno podle jména, pak id) s **bilancí** `villageBalance`
@@ -306,12 +306,26 @@ pod sebou necháš“, „některé vsi měly záporný přebytek“, „Ať tam
   `domain/vassalage/transport.ts`, schodek jedné vsi se odečte od přebytku jiné) **po odečtení dávek, které
   rod odvádí pánům** (`tributeOwed`; lidé a vazalové beze změny, nejméně 0). **Dávky pánům se odečítají jen ze
   součtu** (dávka není vázaná na ves odesílatele) – řádky sídel jsou hrubá bilance, řádek součtu čistý.
-- **`yearly` (roční přebytek):** zatím se nepočítá – `spare` i `villages[].spare` jsou `null`. Roční výpočet se
-  doplní na jednom místě, ve větvi `mode === 'yearly'` v `domainSpareOutlook` (typy `DomainSpareView`,
-  server action a panel už režim nesou).
+- **`yearly` (roční přírůstek, Martin 13. 12. 2026: „Dej tam select s jednotlivými roky – třeba 50 let
+  zpátky. Za minulé roky hodnoty známe, za letošní rok dáme ten odhad…“ – „prostě spočítej přírůstek obce za
+  rok – to nejlíp značí ekonomickou výkonnost“):** vstup `year?` (chybí nebo není v minulosti = letošek) a
+  `today?` (herní den hráče – letošní rok; chybí = rok nejpozději dopočtené vsi). Výsledek nese navíc `year`
+  a `currentYear`. Přírůstek vsi = **změna skutečných zásob** všech 16 položek (`villageInventory` v
+  `domain/vassalage/stock.ts`, rozdíl `stockGrowth`): zásoby na konci roku − zásoby na konci předchozího roku
+  z deníku vsí (`VillageYearLog.stocksOf(villageIds, year − 1, year)` – port v `application/villages.ts`,
+  adaptér `createVillageYearLog` v `packages/db/src/adapters/village-repository.ts`, čte `village_year.data.stock`).
+  **Letošek** („letos zatím“ – návrh Clauda) = dnešní zásoby vsi (`villageInventory(state, state.lastDay)`) −
+  zásoby z konce loňska. Ves bez obou údajů má `spare: null` (pomlčky), `spare` = součet přírůstků vsí s údaji
+  (`sumSpare`; `null`, když žádná nemá). Odvody, obchod ani zásilky se nepřičítají a dávky pánům se
+  neodečítají (už odešly ze zásob). Zásoby (`villageInventory`, celá čísla dolů): obilí i zrno ve snopech,
+  seno, krávy stáda, voli v ohradách (mladí × vycvičení), koně, klády, kámen, víno, mince, zlato, hřivny;
+  lidé – dospělí muži a ženy (i starci, děti ne) a rodiny = ženatí muži se ženou ve vsi; robota = společná
+  práce vsi za rok `yearlyCommonLabor × 365` bez odečtu rozestavěných staveb (návrh Clauda) – přírůstek
+  roboty je tedy změna roční kapacity práce vsi.
 
-Server action `domainSpare({ mode })` (`app/game/actions/house.ts` → `domainSpareForPlayer` v `lib/house.ts`), jen
-na vyžádání při otevření záložky a při přepnutí režimu. Dřívější „Jídlo domény v panelu“
+Server action `domainSpare({ mode, year? })` (`app/game/actions/house.ts` → `domainSpareForPlayer` v
+`lib/house.ts`, letošní rok z `playerToday`), jen na vyžádání při otevření záložky, při přepnutí režimu a při
+výběru roku. Dřívější „Jídlo domény v panelu“
 (`HousePanelData.domainFood`) zrušeno – nahradila ho záložka Doména.
 
 Rozhraní podmínek (ikony, formulář s výhledem, Nové podmínky, Vypovědět): [web-ui.md](web-ui.md) – „Podmínky vazalství v panelu“.

@@ -10,6 +10,7 @@ import type { VillageInbox } from './inbox';
 import type { NearbyRefresh } from './nearby';
 import type { RaidNotices } from './raid-notices';
 import type { DiscoveryYears } from '../domain/world/discoveries';
+import type { MacroSpare } from '../domain/vassalage/macro';
 
 /** Uložená ves – stav simulace s verzí pro optimistické zamykání. */
 export interface VillageRecord {
@@ -197,3 +198,26 @@ export type ProgressReport = (progress: ComputeProgress) => void;
 
 /** Výsledek herní akce nad vsí – ves po akci, nebo důvod odmítnutí česky pro hráče. */
 export type VillageResult = { ok: true; village: VillageRecord } | { ok: false; reason: string };
+
+/** Zásoby vsi na konci roku z deníku vsí (`VillageYearRow.stock`). */
+export interface VillageYearStock {
+  villageId: string;
+  year: number;
+  stock: MacroSpare;
+}
+
+/**
+ * Port: čtení deníku vsí (tabulka `village_year`, zapisuje ho `VillageRepository.save`) – zásoby
+ * vsí na konci roků pro roční přírůstek v záložce Doména (vassalage.md – Přehled domény).
+ */
+export interface VillageYearLog {
+  /**
+   * Zásoby vsí `villageIds` na konci roků `fromYear` až `toYear` (včetně). Rok bez řádku nebo
+   * řádek zapsaný před ukládáním zásob ve výsledku chybí; pořadí není dané.
+   */
+  stocksOf(
+    villageIds: readonly string[],
+    fromYear: number,
+    toYear: number,
+  ): Promise<VillageYearStock[]>;
+}

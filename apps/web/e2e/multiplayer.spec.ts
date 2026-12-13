@@ -59,19 +59,80 @@ test('pozvánka: pozvaný je vazal, pozvatel má vazala a upozornění, cizí hr
   // záložka Doména: přebytek všech komodit (Martin 13. 12. 2026); jídlo domény z Rodu odešlo
   const domainA = await openDomainPanel(a);
   await expect(domainA.getByTestId('domain-spare-item').first()).toBeVisible();
-  // tabulka na dvou stranách knihy (8 + 8 komodit): řádek sídla a řádek součtu v každém bloku
-  await expect(domainA.getByTestId('domain-table')).toHaveCount(2);
-  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(2);
+  // jedna tabulka přes celý list (16 komodit): řádek sídla a řádek součtu
+  await expect(domainA.getByTestId('domain-table')).toHaveCount(1);
+  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(1);
   await expect(
     domainA.getByTestId('domain-total-row').getByTestId('domain-spare-item'),
   ).toHaveCount(16);
-  // přepínač na roční přebytek: zatím pomlčky, zpět na zásobu čísla
+  // přepínač na roční přebytek (Martin 13. 12. 2026: „Dej tam select s jednotlivými roky – třeba
+  // 50 let zpátky.“): výběr roku – letošek a 50 let zpátky; nová ves záznamy z loňska nemá – pomlčky
   await domainA.locator('[data-testid="domain-mode"][data-mode="yearly"]').click();
-  await expect(domainA.locator('[data-pending]').first()).toBeVisible();
+  const yearSelect = domainA.getByTestId('domain-year');
+  await expect(yearSelect.locator('option')).toHaveCount(51);
+  const thisYear = Number(await yearSelect.inputValue());
+  await expect(domainA.locator('[data-empty]').first()).toBeVisible();
+  // zásoby z konce loňska v deníku vsí → letos zatím přírůstek (méně klád než loni = úbytek)
+  const domainVillage = await domainA
+    .getByTestId('domain-village-row')
+    .getAttribute('data-village');
+  const lastYearStock = {
+    grainKg: 0,
+    hayKg: 0,
+    cattle: { cows: 0, youngOxen: 0, trainedOxen: 0 },
+    horses: 0,
+    logs: 999,
+    stoneM3: 0,
+    wineL: 0,
+    coins: 0,
+    goldG: 0,
+    ironBarsKg: 0,
+    people: { families: 0, men: 0, women: 0 },
+    laborDays: 0,
+  };
+  await query(
+    `INSERT INTO village_year (village_id, year, day, adults, children, births, deaths,
+       deaths_hunger, harvest_kg, stores_kg, hungry_days, field_m2, sown_m2, data)
+     VALUES ($1, $2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, $3)`,
+    [
+      domainVillage,
+      thisYear - 1,
+      JSON.stringify({
+        herds: { sheep: 0, goat: 0, pig: 0, cow: 0 },
+        stewardOn: false,
+        built: {},
+        sonsLeft: 0,
+        disasters: {},
+        chronicleFull: false,
+        stock: lastYearStock,
+      }),
+    ],
+  );
+  // loňský rok záznam z předloňska nemá – pomlčky; letošek čísla
+  await yearSelect.selectOption(String(thisYear - 1));
+  await expect(domainA.locator('[data-empty]').first()).toBeVisible();
+  await yearSelect.selectOption(String(thisYear));
+  await expect(domainA.locator('[data-empty]')).toHaveCount(0);
+  await expect(
+    domainA.getByTestId('domain-village-row').locator('[data-slot="logs"][data-negative]'),
+  ).toBeVisible();
+  if (process.env.DOMAIN_YEARLY_SHOT) {
+    await a.screenshot({ path: process.env.DOMAIN_YEARLY_SHOT });
+  }
   await domainA.locator('[data-testid="domain-mode"][data-mode="stock"]').click();
-  await expect(domainA.locator('[data-pending]')).toHaveCount(0);
-  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(2);
+  await expect(domainA.getByTestId('domain-year')).toHaveCount(0);
+  await expect(domainA.locator('[data-empty]')).toHaveCount(0);
+  await expect(domainA.getByTestId('domain-village-row')).toHaveCount(1);
   await expect(domainA.getByTestId('domain-error')).toHaveCount(0);
+  // bublina u ikony v pravém sloupci není oříznutá okrajem knihy (je mimo ořez, fixní)
+  const lastHead = domainA.locator('thead th[data-slot]').last();
+  await lastHead.locator('[tabindex]').hover();
+  const tip = lastHead.locator('[role="tooltip"]');
+  await expect(tip).toBeVisible();
+  const tipBox = (await tip.boundingBox())!;
+  const bookBox = (await a.getByTestId('book-panel').boundingBox())!;
+  expect(tipBox.x + tipBox.width).toBeLessThanOrEqual(1280);
+  expect(tipBox.y).toBeGreaterThan(bookBox.y);
   if (process.env.DOMAIN_SHOT) await a.screenshot({ path: process.env.DOMAIN_SHOT });
   const panelA = await openVassalsPanel(a);
   await expect(panelA.getByTestId('house-independent')).toBeVisible();

@@ -1,13 +1,35 @@
-import type { ReactElement, ReactNode } from 'react';
+'use client';
 
-const PLACEMENT = {
-  below: 'top-full left-1/2 mt-1.5 -translate-x-1/2',
-  above: 'bottom-full left-1/2 mb-1.5 -translate-x-1/2',
-  'above-left': 'right-0 bottom-full mb-1.5',
-  'below-left': 'top-full right-0 mt-1.5',
-  'below-right': 'top-full left-0 mt-1.5',
-  left: 'right-full top-1/2 mr-2 -translate-y-1/2',
-} as const;
+import { useRef, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+
+/** Odsazení bubliny od kotvy (px). */
+const GAP = 6;
+
+/**
+ * Poloha bubliny vůči kotvě. Bublina je `position: fixed`, takže ji neořízne `overflow: hidden`
+ * žádného předka (okraj knihy, panel); souřadnice vyjdou z obdélníku kotvy a posun o vlastní
+ * rozměr obstará `transform`, takže bublinu není třeba předem měřit.
+ */
+export function tooltipStyle(placement: Placement, rect: DOMRect): CSSProperties {
+  const midX = rect.left + rect.width / 2;
+  const midY = rect.top + rect.height / 2;
+  switch (placement) {
+    case 'below':
+      return { left: midX, top: rect.bottom + GAP, transform: 'translateX(-50%)' };
+    case 'above':
+      return { left: midX, top: rect.top - GAP, transform: 'translate(-50%, -100%)' };
+    case 'above-left':
+      return { left: rect.right, top: rect.top - GAP, transform: 'translate(-100%, -100%)' };
+    case 'below-left':
+      return { left: rect.right, top: rect.bottom + GAP, transform: 'translateX(-100%)' };
+    case 'below-right':
+      return { left: rect.left, top: rect.bottom + GAP };
+    case 'left':
+      return { left: rect.left - GAP - 2, top: midY, transform: 'translate(-100%, -50%)' };
+  }
+}
+
+type Placement = 'below' | 'above' | 'above-left' | 'below-left' | 'below-right' | 'left';
 
 /**
  * Popisek při najetí myší nebo fokusu (jako v 0 A.D.) – krátký název, u staveb i cena.
@@ -26,7 +48,7 @@ export function Tooltip({
   children,
 }: {
   content: ReactNode;
-  placement?: keyof typeof PLACEMENT;
+  placement?: Placement;
   /** Obal přes celou šířku (tlačítko nabídky), jinak jen kolem obsahu. */
   block?: boolean;
   /** Popisek se neukáže – např. tlačítko s otevřenou nabídkou by jím nabídku zakrylo. */
@@ -35,13 +57,29 @@ export function Tooltip({
   denied?: string | null;
   children: ReactNode;
 }): ReactElement {
+  const host = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  // při najetí nebo fokusu se bublina přišpendlí k aktuální poloze kotvy
+  const place = (): void => {
+    if (!host.current || !tip.current) return;
+    const style = tooltipStyle(placement, host.current.getBoundingClientRect());
+    tip.current.style.left = `${style.left}px`;
+    tip.current.style.top = `${style.top}px`;
+    tip.current.style.transform = style.transform ?? '';
+  };
   return (
-    <span className={`tooltip-host relative ${block ? 'flex' : 'inline-flex'}`}>
+    <span
+      ref={host}
+      onMouseEnter={place}
+      onFocus={place}
+      className={`tooltip-host relative ${block ? 'flex' : 'inline-flex'}`}
+    >
       {children}
       {!off && (
         <span
+          ref={tip}
           role="tooltip"
-          className={`hud-tooltip pointer-events-none absolute z-40 hidden w-max max-w-64 px-2 whitespace-normal py-1 text-xs leading-snug ${PLACEMENT[placement]}`}
+          className="hud-tooltip pointer-events-none fixed z-[60] hidden w-max max-w-64 px-2 whitespace-normal py-1 text-xs leading-snug"
         >
           {denied === null ? (
             content

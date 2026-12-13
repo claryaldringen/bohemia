@@ -162,6 +162,12 @@
     column-fill: auto;
     overflow: hidden;
   }
+  /* obsah přes celý rozevřený list (Doména) – jeden sloupec přes hřbet, delší obsah se posouvá svisle */
+  .book-flow.book-flow-wide {
+    column-count: 1;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
   /* vnitřní posuvníky panelů se v knize ruší – stránkuje kniha */
   .book-flow .overflow-y-auto {
     overflow: visible !important;
