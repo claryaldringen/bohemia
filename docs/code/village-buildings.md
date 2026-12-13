@@ -604,3 +604,27 @@ hřbitůvku nějakého kostela (i staveniště, `churchyardWorld`) blíž než j
 Platí pro nový hřbitov i rozšíření, tedy pro hráče i správce (`cemeteryStep` bez dostavěného kostela
 po křtu rovnou končí). Nabídka staveb: `buildOptions` dá po křtu hřbitovu `look` s ikonou
 `hrbitov-kriz` a bez kostela i bez staveniště `blocked`.
+
+## Obsazená budova – zásoby
+
+Dobývání budov ([building-capture.md](../design/building-capture.md) – Co se vyplení, Obsazená
+budova). Úloha 1 plánu zakládá jen typy a čtení zásob, obsazení samo přijde v dalších úlohách.
+
+- **Typy** (`village/types/types-capture.ts`): `CaptureRef` (obydlí nebo kostel), `BuildingGoods`
+  (`goods` – zboží trhu, `raw` – `CraftRaw`: hlína, ruda, houba, hroty, klády) a `BuildingCapture`
+  (`houseId`, `journeyId`, `day`, `held`). Volitelné `Dwelling.captured` a `Church.captured` – chybí
+  = budovu nikdo nedrží, převod stavu žádný.
+- **Tabulky** `CAPTURE` (`rules/rules-capture.ts`, jen přiřazení, žádné nové číslo): `craftGoods`
+  (zboží dílny podle řemesla), `craftRaw` (suroviny dílny, které nejsou zboží – výchozí volba plánu,
+  Otázka 1: zůstávají v budově; změna je jen tady), `manorGoods` (mince, meče, košile, přilby)
+  a `npcOrder` (dílny, dvorec, obydlí – pro NPC velitele).
+- **`buildingStock(state, day, ref, { keptGrainKg? })`** (`core/building-stores.ts`): obydlí jídlo
+  domu (`houseStock`, i s osivem), dílna navíc výrobky řemesla – sdílená zásoba vsi (hrnce, hřivny,
+  uhlí kováře, nástroje, zlato, luky a šípy) stejným dílem mezi stojící dílny, které s ní zacházejí
+  a nejsou `outOfUse` (zlato dělí rýžovník, šperkař a mincíř dohromady), uhlíř uhlí svých milířů,
+  vlastní suroviny dílny (ruda, hlína, klády) celé, houbu a hroty vsi dílem; dvorec jídlo, mince,
+  zbroj a zboží řemesel, jejichž stojící dílnu ves nemá. Kostel `churchStock`. Obsazená budova
+  vrací kopii `captured.held`, budova, která nestojí, nic. `keptGrainKg` (zrno odnesené při útěku)
+  se odečte z obilí obydlí.
+- **`isCaptured`, `outOfUse`** (`buildings/disused.ts`): `outOfUse` = opuštěná (`isDisused`) nebo
+  obsazená.

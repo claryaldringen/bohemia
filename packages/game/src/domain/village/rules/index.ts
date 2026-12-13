@@ -27,3 +27,4 @@ export * from './rules-wares';
 export * from './rules-wine';
 export * from './rules-bridges';
 export * from './rules-contagion';
+export * from './rules-capture';
