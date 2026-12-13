@@ -89,7 +89,7 @@ import { fieldGridOf } from '../placement/squares';
 import { stewardReplace } from '../steward/steward-rebuild';
 import { isStewardBuilt, markStewardBuilt } from '../steward/steward-state';
 import { clearWoodAt } from '../forest/woods';
-import { forestBonusUntil, occupiedDwellings } from './simulate-plan';
+import { forestBonusUntil, repairedDwellings } from './simulate-plan';
 
 /**
  * Opuštěná obydlí se neopravují ani nepřestavují: rozestavěná přestavba prázdného obydlí se
@@ -803,7 +803,7 @@ export function decideRebuilds(
   // „má na to“ podle ročního průměru – v zimě (výmlat) ani o žních ves nezchudne (Martin)
   const yearlyCommon = yearlyCommonLabor(state);
   const manorId = villageManorId(state);
-  for (const d of occupiedDwellings(state)) {
+  for (const d of repairedDwellings(state)) {
     if (rebuilding.has(d.id) || !wantsRebuild(d, day)) continue;
     // dílna zůstane dílnou stejného typu na svém místě (crafts.md), dvorec vojvody se přestaví na
     // dvorec (trade.md), ostatní podle práce a dřeva

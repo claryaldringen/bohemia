@@ -466,7 +466,7 @@ function buildDay(
 ): Omit<CommonWork, 'weedMen' | 'extraMow' | 'wares' | 'game'> & { freeLabor: number } {
   const { state, day, coverage, landscape, daylight, demand } = ctx;
   const { access } = carts;
-  const { households, repairNeeds, repairNeed, productivity, resting } = people;
+  const { repaired, repairNeeds, repairNeed, productivity, resting } = people;
   let { common, men } = labor;
   // kostely (churches.md – Stavba): vypálené vápno ráno, hotová práce před stavbami pro zkušenost
   // pomocníků; ves bez kostela nic
@@ -513,12 +513,12 @@ function buildDay(
   // a oprava); ves bez opevnění nic nespotřebuje
   const upkeep = fortUpkeep(state, afterBuild.left, landscape).used;
   const freeLabor = afterBuild.left - upkeep;
-  const repairs = households.map((d, i) => {
+  const repairs = repaired.map((d, i) => {
     const need = repairNeeds[i] ?? 0;
     const manDays = repairNeed > 0 ? (afterBuild.repairs * need) / repairNeed : 0;
     return { dwellingId: d.id, manDays };
   });
-  decayEmptyDwellings(state, day, new Set(households.map((d) => d.id)));
+  decayEmptyDwellings(state, day, new Set(repaired.map((d) => d.id)));
   return { corvee, help, constructions, repairs, freeLabor };
 }
 

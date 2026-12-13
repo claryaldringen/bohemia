@@ -159,6 +159,7 @@ describe('náhrada domu správcem (demolition.md – Správce)', () => {
 describe('dostavěné přestěhování ze starší vsi (bez replaces)', () => {
   it('domácnost se přestěhuje do nového domu, starý zůstane prázdný, nebourá se a chátrá', () => {
     const s = settled();
+    s.manorId = null; // starý dům není dvorec – prázdný dvorec nechátrá (manor.md – Jeden dvorec)
     const from = household(s);
     const people = occupants(s, from).map((p) => p.id);
     const started = legacyRelocation(s, from);

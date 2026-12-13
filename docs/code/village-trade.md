@@ -9,6 +9,15 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (`DwellingType`; hráč ho nestaví – `BuildableDwellingType` = zemnice a polozemnice v nabídce,
   stěhování a vstupu server actions): kapacita 10, cena a dřevo polozemnice × 1,5 (`DWELLINGS`,
   `DWELLING_TREES`, `MANOR`), dožilý dvorec `decideRebuilds` přestaví vždy na `dvorec`.
+  **Role nepřeskakuje** ([manor.md](../design/manor.md) – Jeden dvorec, pevná budova): zanikne-li
+  dvorec, `keepManor` zapíše `manorId: null` (ves bez dvorce) a `villageManorId` / `villageManor`
+  vrací null; `manorId` bez údaje (starší ves, ručně skládané stavy) dál znamená nejstarší obydlí a
+  `keepManor` ho jednou zapíše. Převod `manor-building` (`withManorBuilding`, konec
+  `VILLAGE_MIGRATIONS`) neplatné číselné `manorId` převede na `null`, stojící dvorec vrací týž
+  objekt. **Prázdný dvorec** nechátrá a opravují ho muži vsi (`repairedDwellings` v
+  `simulate-plan.ts` = obydlená obydlí a dvorec, `DayPeople.repaired`), dožilý se přestaví i prázdný
+  (`decideRebuilds`). **Sídlo vsi** (`people/seat.ts` – `villageSeatId`, `villageSeat`): dvorec,
+  bez něj dům vojvody (`currentLord`), bez vojvody null.
   **Pozemek dvou políček:** `DwellingPlot.yard` (dvůr stranou vedle políčka domu, varianta
   `center`, dům vchodem ke dvoru – `yardRotation`, `plotCells` v `plot-cells.ts`, `copyPlot`),
   `checkPlotPlacement` u dvorce dvůr vyžaduje, `relocationPlot(…, 'dvorec')` hledá dvojici volných

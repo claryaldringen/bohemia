@@ -732,9 +732,10 @@ export interface VillageState {
   /**
    * Dvorec vojvody (trade.md – Dvorec vojvody): id obydlí (= domácnosti), které je dvorcem vsi –
    * v nové vsi první zemnice zakladatelů, ve starší vsi nejstarší obydlí (`withManor`). Odtud jdou
-   * vylepšení vsi. Chybí u vsí uložených dřív – doplní ho `withManor` nebo první dopočítaný den.
+   * vylepšení vsi. `null` = ves bez dvorce (dvorec zanikl, role nepřeskakuje – manor.md – Jeden dvorec,
+   * pevná budova). Chybí u vsí uložených dřív – doplní ho `withManor` nebo první dopočítaný den.
    */
-  manorId?: number;
+  manorId?: number | null;
   /**
    * Dočasně ubytované domácnosti (demolition.md – Obydlí s obyvateli): obyvatelé opuštěného nebo
    * zbouraného obydlí bydlí v cizích obydlích (`Person.dwellingId` = hostitel). Záznam drží, kdo

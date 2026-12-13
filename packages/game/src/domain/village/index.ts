@@ -54,6 +54,7 @@ export * from './buildings/log-house';
 export * from './buildings/vineyard-year';
 export * from './buildings/bridge-year';
 export * from './people/manor';
+export * from './people/seat';
 export * from './people/lord';
 export { churchCoverage, type ChurchCoverage } from './people/church-life';
 export * from './people/arms-caps';
