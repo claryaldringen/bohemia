@@ -517,6 +517,19 @@ export type ChronicleEvent = { day: number } & (
   /** Zemřel poslední člověk – ves vymřela (population.md – Hlad a vymření). */
   | { kind: 'village-extinct' }
   | { kind: 'household-founded'; dwellingId: number }
+  /**
+   * Domácnost se nastěhovala do obydlí (village-conquest.md – Odzbrojit a nastěhovat se): `people`
+   * je počet přestěhovaných, `name` (a `female`) nastěhovaný, který o domě rozhodl. `toVillage` –
+   * odešel s rodinou do jiné vsi rodu, `fromVillage` – odtamtud přišel; bez obou v téže vsi.
+   */
+  | {
+      kind: 'moved-in';
+      people: number;
+      name?: string;
+      female?: true;
+      toVillage?: string;
+      fromVillage?: string;
+    }
   | { kind: 'household-merged'; fromDwellingId: number; toDwellingId: number }
   /**
    * Svatba ve vsi (kinship.md – Sňatky) – nevěsta (s vlastními dětmi do 16 let) z domu `from` se

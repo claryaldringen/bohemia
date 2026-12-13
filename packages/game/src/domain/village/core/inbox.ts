@@ -81,6 +81,7 @@ import type { TidingFact } from '../../world/tidings';
 import { hearTidings } from './tidings';
 import { noteRaidTraces } from './raid-traces';
 import { addCart } from '../crafts/carts';
+import { moveHouseholdInto } from '../people/household-move';
 import { admitsGuests, guestsBringPlague, receiveGuestsPlague } from '../disasters/plague-trips';
 import type {
   AwayKind,
@@ -220,6 +221,11 @@ export type VillageEventBody =
    * nakazí se domácnost ze seedu vsi a dne, zavřená ves nic. `fromName` – domovská ves výjezdu.
    */
   | { kind: 'journey-plague'; journeyId: string; fromName?: string }
+  /**
+   * Neozbrojený člověk výpravy `journeyId` se nastěhoval do obydlí `dwellingId` této vsi
+   * (village-conquest.md – Odzbrojit a nastěhovat se; `moveHouseholdInto`): s ním celá domácnost.
+   */
+  | { kind: 'moved-in'; journeyId: string; personId: number; dwellingId: number }
   /**
    * Kůň jezdce na výpravě (expeditions.md – Kůň; `applyJourneyHorse`): jezdec s `away` výpravy
    * `journeyId` jede na koni `horseId` z ohrady (kůň je venku – chov a porážka ho přeskočí);
@@ -753,6 +759,8 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
         : applyJourneyCasualty(state, day, { ...body, by: body.by });
     case 'journey-horse':
       return applyJourneyHorse(state, day, body);
+    case 'moved-in':
+      return moveHouseholdInto(state, day, body.personId, body.dwellingId);
     case 'journey-plague':
       return journeyBringsPlague(state, day, body.fromName);
     case 'hunt-result':

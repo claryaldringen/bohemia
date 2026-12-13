@@ -1167,6 +1167,24 @@ Odtržení): do stavu vsi se zapíše `nobles` (jako u povýšeného vesničana 
 nepočítá, huť a křest řídí NPC rod), vojvoda vsi je hlavou nového NPC rodu. Vlastní ves hráčova muže
 se neodtrhne nikdy (boj bez války).
 
+## Nastěhování (village-conquest.md – Odzbrojit a nastěhovat se)
+
+Neozbrojený člověk, kterého hráč pošle do obydlí (i dílny a dvorce – dílna je obydlí řemeslníka),
+se v něm nastěhuje a jeho rodina za ním (`people/household-move.ts`).
+
+- `householdOf(state, personId)` – domácnost člověka: lidé se stejným `dwellingId` v pořadí id
+  (člověk s `ARRIVAL_HOME` je sám za sebe, člověk není – `[]`).
+- `dwellingStands(state, dwellingId)` – obydlí stojí a není opuštěné (`isDisused`).
+- `moveHouseholdInto(state, day, personId, dwellingId)` (mutuje) – celá domácnost, i ti, kdo jsou
+  pryč (výprava, robota; id se nemění), dostane `dwellingId`. Obydlí nestojí, člověk není nebo už
+  v obydlí bydlí – nic a `[]`. **Místo se tu neověřuje**: ověřila ho výprava v den vstupu jen pro
+  nastěhovaného a rodina přijde i do plného domu, jako manželka za mužem (Martin 13. 12. 2026:
+  „jediný požadavek je, aby v domě bylo místo“; plán dobytí vsi – Rozhodnutí 4). Nepoužívá `moveIn`
+  (`people/move-in.ts`) – ten zakládá novou domácnost (`household-founded`).
+- Schránka vsi: tělo `moved-in` (`journeyId`, `personId`, `dwellingId`) zavolá `moveHouseholdInto`
+  v `applyEvent` (`core/inbox.ts`); vcelku = po kouscích (den události je den použití).
+- Kronika `moved-in` – viz news.md – Kronika.
+
 ## Rodokmen (family-tree.md)
 
 - **Strom rodu a historie hlav** ([family-tree.md](../design/family-tree.md) – Rod – rodokmen;

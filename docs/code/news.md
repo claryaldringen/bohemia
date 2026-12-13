@@ -60,6 +60,12 @@ převod a osadníci (Úloha 3), přepadení (Úloha 4), pošta, posel a zásilky
   `sold` a `bought` prázdné („Rod platil za obchod skupiny … mincí.“, „Rod dostal …“). Text
   `groupTradeText` v `village-view-chronicle.ts`.
 
+- Nastěhování (village-conquest.md, plán dobytí vsi – Úloha 1): zápis `moved-in` (`people` =
+  počet přestěhovaných, `name` / `female` nastěhovaný, volitelně `toVillage` / `fromVillage` pro
+  stěhování mezi vsemi rodu) píše `moveHouseholdInto` (`people/household-move.ts`, tělo schránky
+  `moved-in`). Text `movedInText` v `village-view-chronicle.ts`: „Bořivoj se s rodinou přestěhoval
+  do jiného domu.“, bez jména „Domácnost se přestěhovala do jiného domu.“.
+
 ## Souhrn
 
 - `VillageDigest.tidings` – zprávy se `since ≤ lastDay` (svět karavan a nositelé je čtou bez celého
