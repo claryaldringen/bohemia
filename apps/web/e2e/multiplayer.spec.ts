@@ -230,6 +230,10 @@ test('strom vazalů: řetěz A → B → C – C vidí pána B a nad ním A, A v
     );
   }
 
+  // první snímek scény blokuje stránku na několik sekund (sceneSettled) – dotaz na rod při
+  // otevření záložky by pak nestihl odpovědět v limitu kroku, a tak se čeká na scény předem
+  await Promise.all([sceneSettled(a), sceneSettled(c)]);
+
   // C: přímý pán B, pán pána A o patro výš (vassalage.md – Přehled pána, family-tree.md)
   const panelC = await openVassalsPanel(c);
   await expect(panelC.getByTestId('house-independent')).toHaveCount(0);
