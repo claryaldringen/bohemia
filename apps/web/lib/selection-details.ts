@@ -196,6 +196,14 @@ type FortPanelBase = Pick<VillageFortification, 'id' | 'fortKind' | 'top'>;
 
 type SelectionKinds =
   | {
+      /**
+       * Obydlí druhé vsi na sdílené mapě (`VillageView.mapShare`): panel cizí budovy bez akcí –
+       * jako obydlí ve válce (`ForeignBuildingPanel`), o cizím domě hráč zná jen to, že stojí.
+       */
+      kind: 'neighbour-dwelling';
+      id: number;
+    }
+  | {
       kind: 'dwelling';
       id: number;
       type: DwellingType;
@@ -1252,6 +1260,9 @@ function selectionKinds(
   if (target.kind === 'dwelling') {
     const dwelling = scene.dwellings.find((d) => d.id === target.id);
     if (!dwelling) return null;
+    if (view?.mapShare?.otherDwellingIds.includes(dwelling.id)) {
+      return { kind: 'neighbour-dwelling', id: dwelling.id };
+    }
     if (!dwelling.built) {
       // staveniště ve scéně ukazuje jen stavbu – panel celý průběh i s kácením dřeva
       const construction = view?.constructions.find((c) => c.id === dwelling.id);

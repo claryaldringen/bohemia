@@ -239,6 +239,10 @@ export function SelectionPanel({
       />
     );
     body = <WildlifeBody details={details} />;
+  } else if (details.kind === 'neighbour-dwelling') {
+    // obydlí druhé vsi na téže mapě: cizí budova bez akcí a údajů (jako `ForeignBuildingPanel`)
+    portrait = <Portrait icon="manor" name="Cizí obydlí" dir="resources" />;
+    body = <div data-testid="neighbour-dwelling-panel" />;
   } else if (details.kind === 'visitor') {
     // cizí vojvoda na výjezdu (lord-control.md – Soused): jméno vojvody, rod a kolik jich jede
     portrait = <Portrait icon="horse" name={details.leader} dir="resources" />;

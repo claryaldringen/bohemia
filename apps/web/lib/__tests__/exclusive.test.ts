@@ -4,6 +4,7 @@ import {
   EXCLUSIVE_WARN_MS,
   exclusive,
   exclusivePlayer,
+  exclusivePlayers,
   exclusivePlayerShared,
   exclusiveShared,
   pendingExclusiveKeys,
@@ -286,5 +287,48 @@ describe('exclusivePlayer – zámek v DB uvnitř fronty', () => {
     expect(results).toEqual([9, 9, 9, 9, 9]);
     expect(lock.calls).toBe(1);
     expect(village.computes).toBe(1);
+  });
+});
+
+describe('exclusivePlayers – zámky dvou pánů', () => {
+  it('bere fronty a zámky všech hráčů v pořadí id', async () => {
+    const taken: string[] = [];
+    const lock: PlayerLock = {
+      run: async <T>(playerId: string, run: () => Promise<T>): Promise<T> => {
+        taken.push(playerId);
+        return run();
+      },
+      tryRun: () => Promise.resolve({ ran: false }),
+    };
+    expect(await exclusivePlayers(lock, ['b', 'a'], () => Promise.resolve('ok'))).toBe('ok');
+    expect(taken).toEqual(['a', 'b']);
+    taken.length = 0;
+    await exclusivePlayers(lock, ['a', 'b'], () => Promise.resolve(1));
+    expect(taken).toEqual(['a', 'b']);
+  });
+
+  it('druhá operace nad týmž hráčem čeká na celou dvojici a fronty se uklidí', async () => {
+    const lock = new RecordingLock();
+    let finish: () => void = () => undefined;
+    const pair = exclusivePlayers(
+      lock,
+      ['a', 'b'],
+      () => new Promise<string>((resolve) => (finish = (): void => resolve('dvojice'))),
+    );
+    await new Promise((resolve) => setImmediate(resolve)); // dvojice drží obě fronty
+    const single = exclusivePlayer(lock, 'b', () => Promise.resolve('b sám'));
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(lock.calls).toBe(2); // zámky a, b; b sám čeká ve frontě
+    finish();
+    expect(await pair).toBe('dvojice');
+    expect(await single).toBe('b sám');
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(pendingExclusiveKeys()).toBe(0);
+  });
+
+  it('jediný hráč je totéž co exclusivePlayer', async () => {
+    const lock = new RecordingLock();
+    expect(await exclusivePlayers(lock, ['a', 'a'], () => Promise.resolve('x'))).toBe('x');
+    expect(lock.calls).toBe(1);
   });
 });

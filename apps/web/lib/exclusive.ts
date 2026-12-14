@@ -10,7 +10,7 @@
 // bere až uvnitř fronty (`exclusivePlayer`). Pořadí je vždy fronta v procesu → zámek v DB a worker
 // zámek jen zkouší, takže čekání do kruhu (deadlock) nevznikne.
 
-import type { PlayerLock } from '@bohemia/game';
+import { runUnderLocks, type PlayerLock } from '@bohemia/game';
 
 type Tail = Promise<void>;
 
@@ -130,6 +130,25 @@ export function exclusivePlayer<T>(
   run: () => Promise<T>,
 ): Promise<T> {
   return exclusive(playerLockKey(playerId), () => locks.run(playerId, run));
+}
+
+/**
+ * Operace nad vsemi více hráčů (dvojice vsí na jedné mapě – oba páni): fronty v procesu všech
+ * hráčů po id (vždy v témže pořadí, takže se na sebe nečeká do kruhu), uvnitř zámky v DB
+ * (`runUnderLocks`, také po id). Jediný hráč je totéž co `exclusivePlayer`.
+ */
+export function exclusivePlayers<T>(
+  locks: PlayerLock,
+  playerIds: readonly string[],
+  run: () => Promise<T>,
+): Promise<T> {
+  const ordered = [...new Set(playerIds)].sort();
+  const enter = (index: number): Promise<T> => {
+    const playerId = ordered[index];
+    if (playerId === undefined) return runUnderLocks(locks, ordered, run);
+    return exclusive(playerLockKey(playerId), () => enter(index + 1));
+  };
+  return enter(0);
 }
 
 /** Jako `exclusivePlayer`, ale se sdílením volání téhož `variant` (`exclusiveShared`). */

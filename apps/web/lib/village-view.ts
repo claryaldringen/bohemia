@@ -1,5 +1,6 @@
 import {
   ALL_RIGHTS,
+  ownsOnMap,
   rodBaptized,
   CEMETERY_AT_CHURCH_ONLY,
   PEN_BY_SPECIES,
@@ -682,6 +683,8 @@ export interface VillageViewContext {
    * pohled hráče (server ji počítá s otiskem mapy chůze, ne každý den); bez údaje žádná.
    */
   walkNet?: boolean;
+  /** Id druhé vsi na sdílené mapě (`VillageRepository.findMap`); bez něj `otherVillageId` je ''. */
+  mapPartnerVillageId?: string;
 }
 
 /**
@@ -971,6 +974,7 @@ export function buildVillageView(
     lastMarriageDay: lastMarriageDay(state),
     manor: manorView(state, day, context.huntRunning ?? false),
     ...burntManorField(state),
+    ...mapShareField(state, context),
     ...wildlifeField(state, day),
     ...weatherField(state, day),
     ...contagionField(state),
@@ -978,6 +982,22 @@ export function buildVillageView(
     ...kilnsField(state, day),
     ...grainPitsField(state, day, summary),
     ...junctionsField(state, day, landscape),
+  };
+}
+
+/** Dvojice vsí na mapě: id druhé vsi a její obydlí (`ownsOnMap`); jediná ves bez pole. */
+function mapShareField(
+  state: VillageState,
+  context: VillageViewContext,
+): Pick<VillageView, 'mapShare'> {
+  const share = state.mapShare;
+  if (share === undefined) return {};
+  return {
+    mapShare: {
+      host: share.host,
+      otherVillageId: context.mapPartnerVillageId ?? '',
+      otherDwellingIds: state.dwellings.filter((d) => !ownsOnMap(state, d)).map((d) => d.id),
+    },
   };
 }
 

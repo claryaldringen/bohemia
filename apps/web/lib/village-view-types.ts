@@ -891,6 +891,12 @@ export interface VillageView {
    * a obchod se sousedy; dokud zakladatelé první zemnici staví, null.
    */
   manor: VillageManor | null;
+  /**
+   * Ves sdílí mapu s druhou vsí (village-core.md – Dvě vsi na jedné mapě): zda je tahle ves hostem,
+   * id druhé vsi a obydlí na mapě, která patří druhé vsi (ve scéně cizí obydlí bez akcí). Jediná
+   * ves na mapě pole nemá.
+   */
+  mapShare?: { host: boolean; otherVillageId: string; otherDwellingIds: readonly number[] };
   /** Vyhořelý kamenný dvorec (zdi bez střechy) s cenou nové střechy; jinak chybí. */
   burntManor?: { dwellingId: number; stone: StoneManorView };
   /** Zásoby zboží – kůže, kožešiny, med, vosk (hides-honey.md); null = ves žádné nemá. */

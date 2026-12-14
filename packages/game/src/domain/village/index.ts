@@ -162,6 +162,7 @@ export * from './buildings/build-manor';
 export * from './core/simulate';
 // převody starších vsí – jeden seznam pro načtení i dopočet (village-core.md – Převody starších vsí)
 export * from './core/migrations';
+export * from './core/map-owner';
 export * from './core/map-share';
 export * from './core/advance-map';
 export * from './core/inbox';

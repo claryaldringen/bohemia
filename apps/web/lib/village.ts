@@ -127,7 +127,7 @@ import {
   type WallKind,
 } from '@bohemia/game';
 import { getDatabase, getPlayerLock } from './db';
-import { exclusivePlayer } from './exclusive';
+import { exclusivePlayer, exclusivePlayers } from './exclusive';
 import { cachedVillages, currentWorld, withVillageCache, worldSeed } from '@bohemia/server';
 import {
   currentStewardViewStampOfPlayer,
@@ -140,6 +140,7 @@ import {
   landscapeOfSettlement,
   playerToday,
   lockOwnerOf,
+  lockOwnersOf,
   playerVillage,
   requireVillageRight,
   stewardedVillagesOf,
@@ -241,10 +242,12 @@ async function guardedAction<T>(
 > {
   // zámek vsi je zámek jejího držitele: správce cizí vsi jede pod zámkem držitele, ne pod vlastním
   // (jeden zámek, nikdy vnořený); den a práva se čtou až uvnitř
-  const holderId = await lockOwnerOf(playerId, villageId);
-  const inside = await exclusivePlayer(
+  // dvojice vsí na jedné mapě: zámky obou pánů hned (zámek není reentrantní)
+  const lockOwners = await lockOwnersOf(playerId, villageId);
+  const holderId = lockOwners[0] ?? playerId;
+  const inside = await exclusivePlayers(
     getPlayerLock(),
-    holderId,
+    lockOwners,
     async (): Promise<
       | { kind: 'done'; ctx: Extract<Context, { ok: true }>; value: T }
       | { kind: 'error'; error: string }
@@ -327,6 +330,13 @@ async function viewOf(
   const alarmPending =
     !stewarding &&
     (await alarmAwaitsPlayer(gameDeps(), { playerId: ctx.playerId, villageId: current.id }));
+  // druhá ves na sdílené mapě (cizí obydlí ve scéně)
+  const pair = current.state.mapShare ? await villages().findMap(current.id) : null;
+  const mapPartnerVillageId = pair
+    ? pair.host.id === current.id
+      ? pair.guest.id
+      : pair.host.id
+    : undefined;
   // správce vidí jen zobrazenou ves: konec rodu, mapy a ostatní vsi držitele mu nepatří
   const view = buildVillageView(await shownToActor(ctx, current), ctx.landscape, ctx.day, {
     huntRunning: huntOn,
@@ -341,6 +351,7 @@ async function viewOf(
     ...(access?.baptizable ? { baptizable: true } : {}),
     trailContinuations,
     walkNet: true,
+    ...(mapPartnerVillageId === undefined ? {} : { mapPartnerVillageId }),
     ownMaps: stewarding
       ? {}
       : ownMapsAround(status.settlements, status.villages, current.settlementId),

@@ -58,7 +58,7 @@ import {
   villageAccess,
 } from '@bohemia/game';
 import { getDatabase, getPlayerLock } from './db';
-import { exclusivePlayer, exclusivePlayerShared } from './exclusive';
+import { exclusivePlayer, exclusivePlayers, exclusivePlayerShared } from './exclusive';
 import { formatWorldState } from './game-date';
 import { clearSkipProgress, reportSkipProgress } from './skip-progress';
 
@@ -250,6 +250,26 @@ export function lockOwnerOf(actorId: string, villageId: string): Promise<string>
   );
 }
 
+/**
+ * Hráči, jejichž zámky platí pro akci hráče `actorId` ve vsi `villageId`: držitel vsi (`lockOwnerOf`)
+ * a vlastník druhé vsi na téže mapě, je-li (dvojice vsí – zámek není reentrantní, proto se berou
+ * oba hned na začátku). Ves bez druhé vsi: jen držitel jako dnes.
+ */
+export async function lockOwnersOf(actorId: string, villageId: string): Promise<string[]> {
+  const holderId = await lockOwnerOf(actorId, villageId);
+  const partner = await mapPartnerOwnerOf(villageId);
+  return partner === null || partner === holderId ? [holderId] : [holderId, partner];
+}
+
+/** Držitel druhé vsi na mapě vsi `villageId`; null = jediná ves na mapě (nebo bez portu). */
+async function mapPartnerOwnerOf(villageId: string): Promise<string | null> {
+  const { villages } = playerVillagesDeps();
+  const record = await villages.find(villageId);
+  if (!record || !villages.mapPartnerOwnersOf) return null;
+  const owners = await villages.mapPartnerOwnersOf([record.settlementId]);
+  return owners.get(record.settlementId) ?? null;
+}
+
 /** Správy cizích vsí (repozitář nad databází). */
 export function stewardships(): ReturnType<typeof createStewardshipRepository> {
   return createStewardshipRepository(getDatabase());
@@ -387,8 +407,15 @@ export function dynastyOfPlayer(
 ): Promise<DynastyView> {
   // dotazy se stejným dnem a vsí sdílejí jeden dopočet; uvnitř fronty zámek hráče v DB
   // (exclusive.ts)
-  return exclusivePlayerShared(getPlayerLock(), playerId, `${today}:${villageId}`, () =>
-    dynastyOfPlayerLocked(playerId, today, villageId),
+  return mapPartnerOwnerOf(villageId).then((partner) =>
+    partner === null || partner === playerId
+      ? exclusivePlayerShared(getPlayerLock(), playerId, `${today}:${villageId}`, () =>
+          dynastyOfPlayerLocked(playerId, today, villageId),
+        )
+      : // dvojice vsí na mapě: zámky obou pánů (bez sdílení volání – dvojice je vzácná)
+        exclusivePlayers(getPlayerLock(), [playerId, partner], () =>
+          dynastyOfPlayerLocked(playerId, today, villageId),
+        ),
   );
 }
 

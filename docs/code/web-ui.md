@@ -2897,3 +2897,20 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
   `pledge-defied`, `help-asked` a `breakaway` mají texty lidskou řečí; popisek odtržené vsi
   v seznamu vsí je ikona `breakaway-key` (`lib/village-list.ts`). Test:
   `hud/__tests__/LevyDialog.pledge.behavior.test.tsx`. e2e je Úloha 7.
+
+## Ves na sdílené mapě (fáze 2 dobývání vsí, `lib/game.ts`, `lib/exclusive.ts`, `lib/village-view.ts`)
+
+Dvě vsi dvou pánů na jedné mapě (village-core.md – Dvě vsi na jedné mapě). Jediná ves na mapě se
+chová jako dřív.
+
+- **Zámky obou pánů:** `lockOwnersOf(actorId, villageId)` (`lib/game.ts`) vrací `[držitel vsi
+  (lockOwnerOf), vlastník druhé vsi na mapě]` podle `VillageRepository.mapPartnerOwnersOf`; bez druhé
+  vsi jen držitele. `guardedAction` (`lib/village.ts`) i `dynastyOfPlayer` (pohled) berou zámky všech
+  držitelů hned na začátku – zámek není reentrantní, uvnitř se na žádný další nečeká.
+- **`exclusivePlayers(locks, playerIds, run)`** (`lib/exclusive.ts`): fronty v procesu všech hráčů
+  po id a uvnitř `runUnderLocks` (zámky v DB po id). Jediný hráč je totéž co `exclusivePlayer`.
+- **Pohled:** `VillageView.mapShare?` = `{ host, otherVillageId, otherDwellingIds }` (`mapShareField`
+  ve `village-view.ts`; id druhé vsi dodá `VillageViewContext.mapPartnerVillageId` z `findMap`,
+  obydlí druhé vsi jsou ta, která `ownsOnMap` vsi nepřisoudí). Ves bez `mapShare` pole nemá.
+- **Scéna:** `selectionDetails` vrátí pro obydlí z `otherDwellingIds` druh `neighbour-dwelling` –
+  `SelectionPanel` ukáže panel cizí budovy bez akcí (portrét „Cizí obydlí“, bez údajů).
