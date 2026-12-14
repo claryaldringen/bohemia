@@ -21,6 +21,7 @@ import type {
 } from './journey-types';
 import { homeOf, isCaptive, memberHomeId } from './journey-homes';
 import { GROUP, WAR } from './rules-war';
+import { mapHostId } from './map-host';
 
 // Jídlo skupiny na cestu (groups.md – body 4, 10, 21–23; plán 2026-12-06-groups – Úloha B1): kdo
 // odchází ze vsi, vezme si obilí na `GROUP.foodDays` dní podle potřeby své věkové skupiny, nejvýš
@@ -151,7 +152,7 @@ function refillOnRoad(s: JourneyState, world: CampaignWorld, out: TickOut): void
     if (short.length === 0) continue;
     const map = world.landscapeOf(g.cell);
     if (map === null) throw new MissingData([{ ...g.cell }], []);
-    const villageId = map.villageIds[0];
+    const villageId = mapHostId(map);
     if (villageId === undefined) continue;
     const guests = short.filter((m) => memberHomeId(s, m) !== villageId);
     if (guests.length === 0) continue;

@@ -331,6 +331,17 @@ je hráč pošle“). Výprava je jedna na hráče; ves člověka je `ref.villag
   vsí), `expedition.test.ts` (druhá ves – záměr s `home`, `clash`), `journey-repository.db.test.ts`,
   `village-holds.db.test.ts`, e2e `group-muster.spec.ts`.
 
+### Dvě vsi na jedné mapě (plán Dobytí vsi, fáze 2 – Úloha 14)
+
+- `CampaignMap.villageIds` nese obě vsi, **host (ves sídla mapy) první**, druhá ves za ním
+  (`campaign-cells.ts` – `settlementMap` pro sídlo s `mapSettlementId` vezme krajinu a vsi sídla mapy,
+  vsi seřadí podle `coSettlementsOf`; `landOf` i `villageMapOf` dávají totéž). Mapa s jednou vsí
+  se nemění.
+- `domain/war/map-host.ts`: `mapHostId(map)` – ves, která drží mapu (mřížka, cesty, terén, zvěř,
+  zprávy mapy, trh a jídlo na cestě, výběr zboží z budov hosta); `buildingVillageId(map, dwelling)` –
+  ves obydlí podle `villageId` značky, bez ní host. Všechna dřívější místa `villageIds[0]` volají
+  `mapHostId`; druhou ves jako obchodníka nebo zdroj jídla přinese fáze 3.
+
 ## Úložiště (Úloha 3 – `packages/db`)
 
 - **Výprava jedna na hráče** (Úloha B9 plánu 2026-12-06-groups, migrace `0062_journey_per_player`):

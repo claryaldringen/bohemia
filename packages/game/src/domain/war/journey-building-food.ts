@@ -7,6 +7,7 @@ import { homeVillageIds, isCaptive } from './journey-homes';
 import type { JourneyGroup, JourneyMember, JourneyState } from './journey-types';
 import { MissingData, type TickOut } from './tick-context';
 import type { CampaignWorld } from './war-types';
+import { mapHostId } from './map-host';
 
 // Jídlo z budov na místě (plán Dobývání budov – Úloha 6; building-capture.md – Vybavení budovy,
 // Rozhodnutí plánu 9): lidé výpravy na mapě vsi ve válce (ne zajatci, jen se zásobou `foodKg`) sní
@@ -52,7 +53,7 @@ export function eatFromBuildings(
     seen.push(g.cell);
     const map = world.landscapeOf(g.cell);
     if (map === null) throw new MissingData([{ ...g.cell }], []);
-    const villageId = map.villageIds[0];
+    const villageId = mapHostId(map);
     if (villageId === undefined || home.has(villageId) || !atWarWith(villageId, world)) continue;
     const village = world.villageAt(villageId, s.day);
     if (village === null) {

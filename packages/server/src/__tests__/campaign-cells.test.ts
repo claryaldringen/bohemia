@@ -5,9 +5,11 @@ import {
   trailEntriesOf,
   trailExitsOf,
   type NeighbourTrailExits,
+  type Settlement,
   type TrailExit,
   type VillageRecord,
   type VillageState,
+  CURRENT_LAYER_VERSIONS,
 } from '@bohemia/game';
 import { createCampaignCells } from '../campaign-cells';
 
@@ -22,6 +24,7 @@ const NO_SETTLEMENTS = {
   holderAt: () => Promise.resolve(null),
   listActive: () => Promise.resolve([]),
   find: () => Promise.resolve(null),
+  coSettlementsOf: () => Promise.resolve([]),
 };
 
 function cells(): ReturnType<typeof createCampaignCells> {
@@ -205,5 +208,56 @@ describe('createCampaignCells – vstupy zemských stezek sousedů (plán 2026-1
 
   it('bez zdroje výstupů žádné vstupy', async () => {
     expect((await cells().mapOf(CELL)).trailEntries).toEqual([]);
+  }, 60_000);
+});
+
+describe('createCampaignCells – dvě vsi na jedné mapě (plán Dobytí vsi, fáze 2 – Úloha 14)', () => {
+  const CELL = CELLS[0]!;
+  const settlement = (id: string, mapSettlementId: string | null): Settlement => ({
+    id,
+    ownerId: mapSettlementId === null ? 'pán' : 'host',
+    isSeat: mapSettlementId === null,
+    landscapeSeed: 1,
+    layerVersions: CURRENT_LAYER_VERSIONS,
+    worldCell: CELL,
+    mapSettlementId,
+    createdAt: new Date(0),
+  });
+  const hostSettlement = settlement('s-host', null);
+  const guestSettlement = settlement('s-guest', 's-host');
+  const stamps = [
+    { id: 'v-guest', settlementId: 's-guest' },
+    { id: 'v-host', settlementId: 's-host' },
+  ];
+
+  async function twoVillages(): Promise<ReturnType<typeof createCampaignCells>> {
+    const { landscape } = await cells().mapOf(CELL);
+    return createCampaignCells({
+      settlements: {
+        holderAt: () => Promise.resolve('pán'),
+        listActive: () => Promise.resolve([hostSettlement]),
+        find: (id) =>
+          Promise.resolve([hostSettlement, guestSettlement].find((s) => s.id === id) ?? null),
+        coSettlementsOf: () => Promise.resolve([guestSettlement]),
+      },
+      villages: {
+        stampsOf: () => Promise.resolve(stamps as never),
+        stampsOfVillages: (ids) =>
+          Promise.resolve(stamps.filter((v) => ids.includes(v.id)) as never),
+        find: () => Promise.resolve(null),
+      },
+      landscapes: { landscapeOf: () => landscape },
+      worldSeed: 4242,
+    });
+  }
+
+  it('mapa s druhou vsí má obě vsi, host první', async () => {
+    const map = await (await twoVillages()).mapOf(CELL);
+    expect(map.villageIds).toEqual(['v-host', 'v-guest']);
+  }, 60_000);
+
+  it('mapa vsi druhého sídla je mapa sídla mapy', async () => {
+    const map = await (await twoVillages()).villageMapOf('v-guest');
+    expect(map.villageIds).toEqual(['v-host', 'v-guest']);
   }, 60_000);
 });

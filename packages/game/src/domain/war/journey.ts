@@ -117,6 +117,7 @@ import { patrolBlocks } from './patrol-types';
 import { JOURNEY } from './rules-war';
 import { lookOnMap, type KnowledgeOut } from './seen';
 import { dayOfTick, hoursPerTick, TICKS_PER_SECOND, tickOfMs } from './ticks';
+import { mapHostId } from './map-host';
 
 // Výprava po taktech (expeditions.md; lord-control.md – Rozkazy, Na místě a návrat, Pohyb, Zásoby
 // a zima; plán 2026-11-14 – Úloha 1): čistá funkce výchozího stavu a záznamu příkazů s číslem taktu
@@ -748,7 +749,7 @@ function predators(s: JourneyState, ctx: TickContext, out: TickOut): void {
       if ((grid.flags[marchCellAt(grid, g.pos)]! & MARCH_FOREST) === 0) return;
       const map = ctx.world.landscapeOf(g.cell);
       if (map === null) throw new MissingData([{ ...g.cell }], []);
-      const villageId = map.villageIds[0];
+      const villageId = mapHostId(map);
       const village = villageId === undefined ? null : ctx.world.villageAt(villageId, s.day);
       if (villageId !== undefined && village === null) throw new MissingData([], [villageId]);
       const members = s.members.filter((m) => m.group === g.id);
@@ -971,7 +972,8 @@ function discover(s: JourneyState, ctx: TickContext, out: TickOut): void {
   }
   gatherMissing(maps.entries(), ([key, { cell, eyes, stays }]) => {
     const grid = gridOf(cell, s.day, ctx);
-    const villageId = ctx.world.landscapeOf(cell)?.villageIds[0];
+    const land = ctx.world.landscapeOf(cell);
+    const villageId = land === null ? undefined : mapHostId(land);
     const village = villageId === undefined ? null : ctx.world.villageAt(villageId, s.day);
     if (villageId !== undefined && village === null) throw new MissingData([], [villageId]);
     // pobyt na mapě vsi s morem – výjezd ho nese domů (disasters.md – Mor; plán nákaz – Úloha 11)

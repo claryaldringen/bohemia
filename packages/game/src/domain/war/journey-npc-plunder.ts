@@ -16,6 +16,7 @@ import type { BuildingTarget, ChurchTarget, JourneyParty, JourneyState } from '.
 import type { Pos } from './march-grid';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { WAR } from './rules-war';
+import { mapHostId } from './map-host';
 
 // NPC velitel po vyhraném nájezdu (plán Dobývání budov – Úloha 9; building-capture.md – NPC velitel,
 // Rozhodnutí plánu 14; Martin: „nejvíc cenností bude v kostele, pak ve dvorci, pak v dílnách a pak až
@@ -168,7 +169,7 @@ export function npcPlunderStep(
     const map = world.landscapeOf(cell);
     if (map === null) throw new MissingData([{ ...cell }], []);
     const houseId = world.alarmOf?.(r.villageId)?.houseId ?? null;
-    if (map.villageIds[0] !== r.villageId || houseId === null) {
+    if (mapHostId(map) !== r.villageId || houseId === null) {
       finish(s, p);
       continue;
     }

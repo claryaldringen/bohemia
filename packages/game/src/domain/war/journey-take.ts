@@ -15,6 +15,7 @@ import { npcLedRefusal } from './journey-npc';
 import { standingForTrade } from './journey-trade';
 import type { JourneyCommand, JourneyMember, JourneyState } from './journey-types';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
+import { mapHostId } from './map-host';
 
 // Odvoz skupinou (plán Dobývání budov – Úloha 7; building-capture.md – Vybavení budovy, Odvézt):
 // příkaz `take-goods` naloží stojícím hloučkům na mapě vsi ve válce vybavení budov, které má výprava
@@ -67,7 +68,7 @@ export function takeGoodsHere(
   const cell = first.cell;
   const map = world.landscapeOf(cell);
   if (map === null) throw new MissingData([{ ...cell }], []);
-  if (map.villageIds[0] !== villageId || !world.alarmOf) return 'no-host';
+  if (mapHostId(map) !== villageId || !world.alarmOf) return 'no-host';
   if (!atWarWith(villageId, world)) return 'peace';
   const village = world.villageAt(villageId, s.day);
   if (village === null) {

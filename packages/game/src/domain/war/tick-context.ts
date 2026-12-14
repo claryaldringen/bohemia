@@ -17,6 +17,7 @@ import type { Lookout } from './lookouts';
 import type { KnowledgeOut } from './seen';
 import { continuationsOf } from './trail-continuation';
 import type { RaidHost } from './raid-host';
+import { mapHostId } from './map-host';
 
 // Společné součástky taktu výpravy (`journey.ts`) a varování (`alarm.ts`): kontext taktu, mřížky
 // pochodu, data, která chybí, a události do vsí. Vznikly pro tažení (plán 2026-11-09), po jeho
@@ -153,7 +154,7 @@ export function gridOf(cell: GridCell, day: number, ctx: TickContext, own?: OwnG
   const base = mapGrid(cell, day, ctx, false);
   if (own === undefined) return base;
   // mapu i ves načetl už `mapGrid` (jinak `MissingData`)
-  const villageId = ctx.world.landscapeOf(cell)!.villageIds[0];
+  const villageId = mapHostId(ctx.world.landscapeOf(cell)!);
   if (villageId === undefined) return base;
   const village = ctx.world.villageAt(villageId, day)!;
   // zavřená brána ve stavu vsi, nebo zavřená správcem ve výpravě (překryv)
@@ -178,7 +179,7 @@ function ownsVillage(own: OwnGates, villageId: string, ctx: TickContext): boolea
 function mapGrid(cell: GridCell, day: number, ctx: TickContext, open: boolean): MarchGrid {
   const map = ctx.world.landscapeOf(cell);
   if (map === null) throw new MissingData([{ ...cell }], []);
-  const villageId = map.villageIds[0];
+  const villageId = mapHostId(map);
   const shut = !open && villageId !== undefined && ctx.gatesShut?.(villageId, day) === true;
   const key = `${cellKey(cell)}@${day}${open ? ':open' : shut ? ':shut' : ''}`;
   const cached = ctx.grids.get(key);

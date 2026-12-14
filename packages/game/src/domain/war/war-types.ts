@@ -473,7 +473,10 @@ export type IntentBody =
 export interface CampaignMap {
   landscape: Landscape;
   obstacles: ObstacleLayer | null;
-  /** Vsi na mapě – mřížka pochodu bere cesty a opevnění první z nich (víc vsí doplní Ú6.7). */
+  /**
+   * Vsi na mapě, host (ves sídla mapy) první, druhá ves za ním (`mapHostId`, `buildingVillageId` –
+   * `map-host.ts`): mřížka pochodu bere cesty a opevnění hosta.
+   */
   villageIds: readonly string[];
   /**
    * Vstupy hotových zemských stezek sousedních vsí na tuto mapu (`trailEntriesOf` – trade.md,

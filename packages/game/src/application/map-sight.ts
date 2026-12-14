@@ -5,6 +5,7 @@ import type { CampaignCells } from './campaigns';
 import type { HouseRepository } from './houses';
 import type { KnowledgeRepository } from './knowledge';
 import type { VillageRepository } from './villages';
+import { mapHostId } from '../domain/war/map-host';
 
 // Dohled a znalost cizí mapy (war.md – Mlha války; journey.md – Dohled): mřížka pochodu mapy
 // políčka v den (dohled v lese) a co rod hráče o mapě ví – pro válku ve scéně a výpravy.
@@ -47,7 +48,7 @@ export async function mapGrid(deps: MapGridDeps, cell: GridCell, day: number): P
   const cached = deps.grids?.get(key);
   if (cached) return cached;
   const map = await deps.cells.mapOf(cell);
-  const villageId = map.villageIds[0];
+  const villageId = mapHostId(map);
   const village = villageId === undefined ? null : await deps.villages.find(villageId);
   const state = village?.state ?? null;
   const grid = marchGrid(map.landscape, map.obstacles, state, {

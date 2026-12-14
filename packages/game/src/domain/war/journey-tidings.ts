@@ -6,6 +6,7 @@ import { cellKey, MissingData, type TickContext, type TickOut } from './tick-con
 import type { CampaignVillage, RaidTraceSpot } from './war-types';
 import { herdOnly } from './journey-animals';
 import type { JourneyGroup, JourneyState } from './journey-types';
+import { mapHostId } from './map-host';
 
 // Zprávy výpravy (docs/design/news.md – Pravidla 1–2: skupiny; plán zpráv 2026-12-08 – Úloha 7,
 // Rozhodnutí plánu 3): zprávy drží celá výprava (`JourneyState.tidings`). Stojí-li některý její
@@ -30,7 +31,8 @@ export function journeyTidings(s: JourneyState, ctx: TickContext, out: TickOut):
   const maps = new Map<string, GridCell>();
   for (const g of groups) maps.set(cellKey(g.cell), g.cell);
   for (const cell of maps.values()) {
-    const villageId = ctx.world.landscapeOf(cell)?.villageIds[0];
+    const land = ctx.world.landscapeOf(cell);
+    const villageId = land === null ? undefined : mapHostId(land);
     if (villageId === undefined || s.talked?.villageIds.includes(villageId)) continue;
     const village = ctx.world.villageAt(villageId, s.day);
     if (village === null) {

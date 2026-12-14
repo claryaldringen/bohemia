@@ -9,6 +9,7 @@ import { noteErrand } from './journey-return';
 import { npcLedRefusal } from './journey-npc';
 import { carriedForTrade, loadPurchase, purchaseFits, unloadGoods } from './journey-trade-load';
 import type { JourneyCommand, JourneyGroup, JourneyMember, JourneyState } from './journey-types';
+import { mapHostId } from './map-host';
 
 // Obchod skupiny ve vsi v kroku výpravy (groups.md – Obchod skupiny ve vsi, body 1–5; plán
 // 2026-12-11-group-trade – Úloha 3, Rozhodnutí plánu 1, 3, 4, 7, 8 a 12; návrh Clauda). Příkaz
@@ -83,7 +84,7 @@ export function tradeAtVillage(
 
   const map = world.landscapeOf(cell);
   if (map === null) throw new MissingData([{ ...cell }], []);
-  const hostId = map.villageIds[0];
+  const hostId = mapHostId(map);
   if (hostId === undefined || hostId !== command.hostId || !world.alarmOf) return refuse('no-host');
   if (atWarWith(hostId, world)) return refuse('war');
   const host = world.villageAt(hostId, s.day);

@@ -60,7 +60,7 @@ const NEIGHBOURS = 8;
  * sídla, bez vstupů stezek (místní mřížka sousedy ve světě nemá).
  */
 export function createCampaignCells(deps: {
-  settlements: Pick<SettlementRepository, 'holderAt' | 'listActive' | 'find'>;
+  settlements: Pick<SettlementRepository, 'holderAt' | 'listActive' | 'find' | 'coSettlementsOf'>;
   /**
    * Otisky – id vsí sídla bez načtení jejich stavu (`stampsOf`), sídlo vsi (`stampsOfVillages`);
    * celá ves jen pro výstupy bez souhrnu.
@@ -97,14 +97,34 @@ export function createCampaignCells(deps: {
     return trailEntriesOf(cell, neighbours);
   }
 
-  /** Mapa sídla – krajina z uloženého seedu a vsi sídla, bez vstupů stezek. */
+  /**
+   * Mapa sídla – krajina z uloženého seedu a vsi sídla, bez vstupů stezek. Sídlo s odkazem
+   * (`mapSettlementId` – druhá ves na jedné mapě, plán Dobytí vsi, fáze 2) vezme mapu sídla mapy:
+   * krajinu a `villageIds` obou vsí, host první, druhá ves v pořadí založení.
+   */
   async function settlementMap(settlement: Settlement): Promise<CampaignMap> {
-    const landscape = settlementLandscape(settlement, deps.landscapes);
-    const villages = await deps.villages.stampsOf([settlement.id]);
+    let host = settlement;
+    if (settlement.mapSettlementId != null) {
+      const found = await deps.settlements.find(settlement.mapSettlementId);
+      if (!found) {
+        throw new Error(
+          `Sídlo mapy ${settlement.mapSettlementId} není aktivní – mapu nelze načíst.`,
+        );
+      }
+      host = found;
+    }
+    const landscape = settlementLandscape(host, deps.landscapes);
+    const co = await deps.settlements.coSettlementsOf(host.id);
+    const order = [host.id, ...co.map((c) => c.id)];
+    const stamps = await deps.villages.stampsOf(order);
+    // vsi seřazené podle sídel (host první); uvnitř sídla zůstává pořadí otisků
+    const villageIds = order.flatMap((id) =>
+      stamps.filter((v) => v.settlementId === id).map((v) => v.id),
+    );
     return {
       landscape,
       obstacles: obstaclesOf(landscape),
-      villageIds: villages.map((v) => v.id),
+      villageIds,
       trailEntries: [],
     };
   }

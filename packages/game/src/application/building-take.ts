@@ -18,6 +18,7 @@ import {
 import { standingForTrade } from '../domain/war/journey-trade';
 import { carriedForTrade, roomForPurchase } from '../domain/war/journey-trade-load';
 import { buildingsAtHandOn, type BuildingHandDeps } from './building-hand';
+import { mapHostId } from '../domain/war/map-host';
 
 // Odvoz vybavení budov skupinou – ověření místa a pohled (plán Dobývání budov – Úloha 7;
 // building-capture.md – Vybavení budovy, Odvézt). `takeSpot` je jedno místo, kde se pozná, zda
@@ -59,7 +60,7 @@ export async function takeSpot(
   const first = ready[0];
   if (first === undefined) return { ok: false, reason: 'trade-not-here' };
   const cell = byGroup.get(first.group)!.cell;
-  if ((await deps.cells.mapOf(cell)).villageIds[0] !== villageId) {
+  if (mapHostId(await deps.cells.mapOf(cell)) !== villageId) {
     return { ok: false, reason: 'trade-not-here' };
   }
   const hand = await buildingsAtHandOn(deps, journey, cell, villageId);
@@ -158,7 +159,7 @@ export async function partyTakeView(
   });
   if (first === undefined || journey.localGrid === true) return undefined;
   const cell = groups.get(first.group)!.cell;
-  const villageId = (await deps.cells.mapOf(cell)).villageIds[0];
+  const villageId = mapHostId(await deps.cells.mapOf(cell));
   if (villageId === undefined) return undefined;
   const spot = await takeSpot(deps, journey, members, villageId);
   if (!spot.ok) return undefined;

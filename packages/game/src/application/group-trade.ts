@@ -21,6 +21,7 @@ import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
 import type { WarRepository } from './wars';
 import type { VillageRecord } from './villages';
 import type { JourneyRepository } from './journeys';
+import { mapHostId } from '../domain/war/map-host';
 
 // Obchod skupiny ve vsi – ověření a náhled ceny (groups.md – Obchod skupiny ve vsi; plán
 // 2026-12-11-group-trade – Úloha 5, Rozhodnutí plánu 1, 7 a 8; návrh Clauda). `tradeSpot` je jedno
@@ -73,7 +74,7 @@ export async function tradeSpot(
   if (first === undefined) return { ok: false, reason: 'trade-not-here' };
   const cell = byGroup.get(first.group)!.cell;
   const map = await journeyCells(deps.cells, journey).mapOf(cell);
-  if (map.villageIds[0] !== hostId) return { ok: false, reason: 'trade-not-here' };
+  if (mapHostId(map) !== hostId) return { ok: false, reason: 'trade-not-here' };
   const host = await deps.villages.find(hostId);
   if (!host) return { ok: false, reason: 'trade-not-here' };
   const settlement = await deps.settlements.find(host.settlementId);
@@ -245,7 +246,7 @@ export async function partyTradeView(
   if (first === undefined || journey.localGrid === true) return {};
   const cell = groups.get(first.group)!.cell;
   const map = await journeyCells(deps.cells, journey).mapOf(cell);
-  const hostId = map.villageIds[0];
+  const hostId = mapHostId(map);
   if (hostId === undefined) return {};
   const spot = await tradeSpot(deps, journey, members, hostId);
   if (!spot.ok) return spot.reason === 'at-war' ? { tradeWhy: 'at-war' } : {};

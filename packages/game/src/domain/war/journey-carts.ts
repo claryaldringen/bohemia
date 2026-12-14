@@ -11,6 +11,7 @@ import type { AdoptedCart } from './war-types';
 import type { JourneyCart, JourneyCartLoad, JourneyGroup, JourneyState } from './journey-types';
 import { MARCH_BRIDGE, MARCH_ROAD, type MarchGrid } from './march-grid';
 import type { GridFn } from './movement';
+import { mapHostId } from './map-host';
 
 // Vozy s jídlem ve skupině (groups.md – body 4, 10 a 26; plán 2026-12-06-groups – Úloha B2): Martin
 // 6. 12. 2026: „Skupina sebou také může mít vozy s jídlem čímže se doba strávená na cestě dá
@@ -221,7 +222,7 @@ export function cartGridOf(
   if (cached) return cached;
   // mapu i ves načetl už `gridOf` (jinak `MissingData`)
   const map = ctx.world.landscapeOf(cell)!;
-  const villageId = map.villageIds[0];
+  const villageId = mapHostId(map);
   const village = villageId === undefined ? null : ctx.world.villageAt(villageId, day);
   const all = forestInterior(map.landscape, grid, 0);
   const forest =
