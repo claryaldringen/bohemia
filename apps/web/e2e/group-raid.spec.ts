@@ -388,6 +388,11 @@ test('Varování před skupinou rodu ve válce: ves B ji spatří a uteče do le
   await expect
     .poll(
       async () => {
+        // kamera B nemusí po načtení mířit na obydlí (dvorec je samostatná stavba)
+        await b.evaluate(
+          ([x, z]) => window.__bohemiaE2E!.moveCameraTo!(x!, z!),
+          [dwellingB.x, dwellingB.z],
+        );
         const point = await b.evaluate(
           (p) => window.__bohemiaE2E!.projectToScreen!(p.x, p.z),
           dwellingB,
