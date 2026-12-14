@@ -136,7 +136,9 @@ export function heapRadius(done: number): number {
 }
 
 /** Staveniště kostela ke kreslení (bez dostavěných). */
-function yards(churches: readonly SceneChurch[]): SceneChurchSite[] {
+type SiteHolder = { readonly site?: SceneChurchSite | undefined };
+
+function yards(churches: readonly SiteHolder[]): SceneChurchSite[] {
   return churches.flatMap((c) => (c.site ? [c.site] : []));
 }
 
@@ -144,10 +146,7 @@ function yards(churches: readonly SceneChurch[]): SceneChurchSite[] {
  * Jámy staveniště: pec (kamenný věnec kolem tmavého dna; do dostavění pece jen výkop bez věnce),
  * vápenná jáma s valem a písník ve žluté barvě písku.
  */
-export function churchSitePits(
-  churches: readonly SceneChurch[],
-  height: HeightFn,
-): ColoredGeometry {
+export function churchSitePits(churches: readonly SiteHolder[], height: HeightFn): ColoredGeometry {
   const out = empty();
   for (const site of yards(churches)) {
     const { kiln, sandPit } = site;
@@ -206,7 +205,7 @@ export function churchSitePits(
 
 /** Hromady kamene (šedé) a písku (žluté) u staveniště – jen kde už se pracovalo. */
 export function churchSiteHeaps(
-  churches: readonly SceneChurch[],
+  churches: readonly SiteHolder[],
   height: HeightFn,
 ): ColoredGeometry {
   const out = empty();
@@ -245,7 +244,7 @@ export function churchSiteHeaps(
  * oheň na dně pece (jen při pálení). Barvy jsou bez stínování (materiál svítí sám).
  */
 export function churchSiteGlow(
-  churches: readonly SceneChurch[],
+  churches: readonly SiteHolder[],
   height: HeightFn,
 ): { lime: ColoredGeometry; fire: ColoredGeometry } {
   const lime = empty();

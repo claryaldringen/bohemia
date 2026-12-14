@@ -16,7 +16,7 @@ type Point = { x: number; z: number };
  * a poloměr hromady (m); bez místa null.
  */
 export function stoneDestination(
-  village: Pick<SceneVillage, 'churches' | 'forts' | 'stoneStacks' | 'home'>,
+  village: Pick<SceneVillage, 'churches' | 'stoneManors' | 'forts' | 'stoneStacks' | 'home'>,
   center: Point,
   construction: number | undefined,
   from: Point,
@@ -25,6 +25,13 @@ export function stoneDestination(
   const church = id === undefined ? undefined : village.churches?.find((c) => c.id === id);
   if (church)
     return church.site ? { at: stoneHeapAt(church.site), r: heapRadius(church.site.stone) } : null;
+  // kamenný dvorec ve stavbě má hromadu kamene jako kostel (stejné `stoneHeapAt`)
+  const stoneManor =
+    id === undefined ? undefined : village.stoneManors?.find((m) => m.constructionId === id);
+  if (stoneManor)
+    return stoneManor.site
+      ? { at: stoneHeapAt(stoneManor.site), r: heapRadius(stoneManor.site.stone) }
+      : null;
   const fort =
     id === undefined ? undefined : village.forts?.find((f) => f.constructions?.includes(id));
   if (fort) {

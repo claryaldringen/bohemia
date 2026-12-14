@@ -58,7 +58,8 @@ export class StoneManorRenderer {
     const seen = new Set<number>();
     for (const manor of list) {
       seen.add(manor.id);
-      const key = JSON.stringify(manor);
+      // staveniště (pec, hromady) kreslí `ChurchSiteRenderer` – zdi kvůli němu nepřestavovat
+      const key = JSON.stringify({ ...manor, site: undefined });
       if (this.views.get(manor.id)?.key === key) continue;
       this.drop(manor.id);
       this.views.set(manor.id, { key, meshes: this.build(manor) });

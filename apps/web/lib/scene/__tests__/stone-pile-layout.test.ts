@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneCart } from '../../village-view-scene-types';
 import { withStoneCartHeaps } from '../../village-view-crafts';
+import { heapRadius, stoneHeapAt } from '../church-site-layout';
 import { stoneDestination } from '../stone-destination';
 import {
   MAX_PILES_PER_STACK,
@@ -63,6 +64,29 @@ describe('hromady kamení na volném místě (site z dat scény – stoneStackSi
     expect([cx, cz]).toEqual([10, 5]);
     expect(stoneLayout({ stoneStacks: [{ ...stack, site: null }] })).toEqual({ a: [], b: [] });
     expect([...stoneLayout({ stoneStacks: [stack] }).b][0]!.x).toBeCloseTo(-1.3, 9);
+  });
+
+  it('kámen pro kamenný dvorec ve stavbě jde na hromadu u jeho staveniště jako u kostela', () => {
+    const home = { x: 2, z: 0 };
+    const site = {
+      kiln: { x: 40, z: 40 },
+      sandPit: { x: 60, z: 60 },
+      limeT: 0,
+      burning: false,
+      kilnBuilt: false,
+      stone: 0.5,
+      sand: 0,
+      quarryId: 1,
+    };
+    const village = {
+      stoneStacks: [{ ...stack, site: { x: 10, z: 5, rotation: 0 } }],
+      stoneManors: [{ id: 3, constructionId: 9, site }],
+      home,
+    } as unknown as Parameters<typeof stoneDestination>[0];
+    expect(stoneDestination(village, home, 9, { x: 50, z: 50 })).toEqual({
+      at: stoneHeapAt(site),
+      r: heapRadius(0.5),
+    });
   });
 
   it('nosiči i vůz s kamenem míří k nakreslené hromadě; nekreslí-li se, ke kotvě jako dřív', () => {

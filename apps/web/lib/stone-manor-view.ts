@@ -1,6 +1,7 @@
 // Kamenný dvorec pro scénu (manor.md – Druhy dvorce, Kamenný dvorec): typy odvozené z jádra, bez
 // vlastních čísel. Dostavěný kamenný dvorec je obydlí s příznakem `stone`; přestavba na kámen je
 // stavba `stone-manor` (zdivo roste na obrysu stojícího srubu, rodina v něm bydlí celou stavbu).
+import { sceneMasonrySiteOf, type SceneChurchSite } from './church-view';
 import { masonryJobOf, masonryWorkProgress, type Position, type VillageState } from '@bohemia/game';
 
 /** Postup stavby po fázích 0–1 (základy, zdi, střecha) – výzdoba u dvorce není. */
@@ -21,6 +22,10 @@ export interface SceneStoneManor {
   built: boolean;
   /** Střecha vyhořela (`Dwelling.roofBurnedDay`): stojí jen zdi, kreslí se bez střechy. */
   roofBurned?: true;
+  /** Id stavby `stone-manor` (cíl vozu s kamenem a nosičů); jen staveniště. */
+  constructionId?: number;
+  /** Staveniště: pec, vápenná jáma, písník a hromady (jako u kostela); hotový dvorec je nemá. */
+  site?: SceneChurchSite;
 }
 
 const DONE: SceneStoneManorProgress = { foundation: 1, walls: 1, roof: 1 };
@@ -62,6 +67,8 @@ export function sceneStoneManors(
         roof: thousandths(p.roof),
       },
       built: false,
+      constructionId: c.id,
+      site: sceneMasonrySiteOf(c.stoneManor, p),
     });
   }
   return out;
