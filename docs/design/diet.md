@@ -335,7 +335,9 @@ jenom v zimě, v létě se maso rychle kazí“):
   nevytlačí. Menší stádo v létě potřebuje méně sena a ves méně poseká: seno 31. 10. o 128 kg
   (≈ 1,5 %) méně a protože kozy dostávají seno poslední, přes zimu 8,34 kozy proti 9,73 (−14 %;
   zlatá ves po opravném kole D98 – při stejném seně 9,69 proti 9,73; dřív před D98 ≈ 100 kg a 9,2
-  proti 9,3). Příčinou je seč podle stáda po letní porážce, ne maso – otázka pro Martina, zda má
+  proti 9,3; od 14. 12. 2026 po opravě prvního páru volů 3 937 proti 5 880 kg, tedy −33 %, zimní stádo
+  při stejném seně beze změny – rozdíl sena je zimní krmení 18 poražených koz, test ho hlídá tím,
+  nikoli procentem). Příčinou je seč podle stáda po letní porážce, ne maso – otázka pro Martina, zda má
   seč počítat letní kusy „jako by žily“ (jako odhad zimy). Ve zlaté vsi stačí práce na žeň i seč,
   takže porážka před žní
   dávala totéž – rozdíl ukáže ves, které práce ve žních nestačí. Dřívější čísla (≈ 104

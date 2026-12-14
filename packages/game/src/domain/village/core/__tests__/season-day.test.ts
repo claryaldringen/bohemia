@@ -9,6 +9,7 @@ import { advanceVillage } from '../simulate';
 import { seasonDay } from '../simulate-plan';
 import type { CropWork, VillageState } from '../../types';
 import { NO_CRAFTS } from '../productivity';
+import { ableTeams, withOxen } from '../../livestock/oxen';
 import {
   addToCropWork,
   createSeason,
@@ -332,4 +333,75 @@ describe('výběr dílů jen s místem na čele (fields.md – Postup práce po 
     expect(full).toBeGreaterThan(0);
     expect(room).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe('jař se orá, je-li spřežení', () => {
+  // oxen.md – Jen rádlo, Jař se orá, je-li spřežení (návrh Clauda 14. 12. 2026): plán k 1. 9. kope, protože spřežení
+  // ještě nebylo; spřežení hotové před prvním dílem jaře ale jař orá
+  function springVillage(): VillageState {
+    const s = village(8, at(601, 3, 15));
+    s.season = createSeason({ winter: [], spring: [] }, at(600, 9, 1), NO_CRAFTS.tools, false);
+    s.pens = [
+      {
+        id: 900,
+        species: 'team',
+        cell: { x: 3, y: 4 },
+        x: 50,
+        z: 60,
+        builtDay: at(599, 1, 1),
+        team: { readyDay: at(601, 3, 1) },
+        training: null,
+      },
+    ];
+    return s;
+  }
+
+  it('spřežení hotové před prvním dílem jaře – jař se orá, ne kope', () => {
+    const s = withOxen(springVillage());
+    s.ards = 1;
+    expect(ableTeams(s, at(601, 3, 15))).toBe(1);
+    expect(springCrop(s.season!).plough).toBeUndefined();
+    seasonDay(s, at(601, 3, 15), NO_CRAFTS);
+    expect(springCrop(s.season!).plough).toBeDefined();
+    expect(s.season!.ard).toBe(true);
+  });
+
+  it('díly, které se k jaři přidaly už v listopadu, zůstanou kopané; další přibývají orané (smíšený plán)', () => {
+    const s = withOxen(springVillage());
+    s.ards = 1;
+    const dug = s.parts.slice(0, 1);
+    addToCropWork(springCrop(s.season!), dug, at(600, 11, 5), NO_CRAFTS.tools);
+    sowParts(dug, 'spring');
+    // díl je v listopadu vykopaný a zasetý
+    const before = springCrop(s.season!);
+    before.done.dig = before.required.dig;
+    before.done.sow = before.required.sow;
+    const digRequired = before.required.dig;
+    expect(springCrop(s.season!).plough).toBeUndefined();
+    for (let d = 15; d <= 25; d++) seasonDay(s, at(601, 3, d), NO_CRAFTS);
+    const spring = springCrop(s.season!);
+    expect(spring.plough).toBeDefined();
+    // kopání dosavadních dílů se nemění, váha kopaných dílů je ve smíšeném plánu
+    expect(spring.required.dig).toBeGreaterThanOrEqual(digRequired);
+    expect(spring.plough!.digWeight).toBeGreaterThan(0);
+    expect(spring.plough!.partIds.some((id) => dug.some((p) => p.id === id))).toBe(false);
+    // díly, které přibyly po převodu, se orají
+    expect(spring.plough!.partIds.length).toBeGreaterThan(0);
+    expect(s.season!.ard).toBe(true);
+  });
+
+  it('po dubnu se jař nepřepíná', () => {
+    const s = withOxen(springVillage());
+    s.ards = 1;
+    seasonDay(s, at(601, 5, 20), NO_CRAFTS);
+    expect(springCrop(s.season!).plough).toBeUndefined();
+    expect(s.season!.ard).toBeUndefined();
+  });
+
+  it('bez spřežení jař dál kope', () => {
+    const s = springVillage();
+    s.pens = [];
+    seasonDay(s, at(601, 3, 15), NO_CRAFTS);
+    expect(springCrop(s.season!).plough).toBeUndefined();
+  });
 });

@@ -3,6 +3,7 @@ import { dateOfDayIndex, dayIndexOf } from '../../../calendar';
 import { goldenWorld } from '../../core/__tests__/village-golden-fixture';
 import { advanceVillage } from '../../core/simulate';
 import { summerWinterInput } from '../husbandry';
+import { HAY, HAY_WINTER_DAYS } from '../hay';
 import { summerSlaughterCandidates } from '../summer-slaughter';
 import type { HerdSpecies, VillageState } from '../../types';
 import { withRoomyPens } from '../../__tests__/village-fixtures';
@@ -52,9 +53,6 @@ describe('letní porážka ve zlaté vsi', () => {
     const takenApril = april.livestock!.summerSlaughtered ?? {};
     const on = run(false);
     const off = run(true);
-    // seno k 31. 10.: menší stádo v létě potřebuje méně sena, seč je o kousek menší (zlatá ves po
-    // D98 kolo 1, 18. 11. 2026: 8 681 proti 8 809 kg)
-    expect(on.october.hay!.kg).toBeGreaterThan(0.97 * off.october.hay!.kg);
     // stádo přes zimu se srovnává při stejném seně: kozy dostávají seno poslední, takže by na nich
     // ležel celý rozdíl sena (128 kg ≈ 1,4 kozy – 14 %) a test by měřil seč, ne letní porážku
     // (D98 kolo 1, 18. 11. 2026 – dřív se srovnávalo i s jiným senem)
@@ -64,6 +62,13 @@ describe('letní porážka ve zlaté vsi', () => {
     const onWinter = at(sameHay, 11, 2);
     const taken = on.october.livestock!.summerSlaughtered ?? {};
     expect(SPECIES.reduce((sum, sp) => sum + (taken[sp] ?? 0), 0)).toBeGreaterThan(0);
+    // seno k 31. 10.: ves nekosí seno pro kozy, které v létě porazí (seč podle stáda po letní
+    // porážce – diet.md, Důsledky k vědomí; prasata seno nejedí), takže rozdíl sena je nejvýš
+    // zimní krmení poražených koz (+ jedna navíc na zaokrouhlení) – nezávisí na velikosti seče
+    const goatHay = HAY.dailyKg.goat * HAY_WINTER_DAYS;
+    expect(off.october.hay!.kg - on.october.hay!.kg).toBeLessThanOrEqual(
+      ((taken.goat ?? 0) + 1) * goatHay,
+    );
     for (const sp of SPECIES) {
       expect(taken[sp] ?? 0).toBeLessThanOrEqual(
         Math.floor(first[sp] + (takenApril[sp] ?? 0) + 1e-9),

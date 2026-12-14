@@ -595,7 +595,7 @@ export interface OxenGoal {
  * tolik telat, kolik chybí, kolik se jich vejde do hotových ohrad volů, kolik jich je ve stádu krav
  * nad chovnými kravami (`goal.breedingCows` – telata jen z přírůstku, stádo pod cíl neklesne; jinak
  * výcvik počká na mláďata 1. 4.) a v zimě kolik jich seno uživí do konce března. Výjimka: páry
- * k orbě, které ves chce (ves orá nebo má rádlo, ale voli mimo posledních 2 let služby netvoří
+ * k orbě, které ves chce (voli mimo posledních 2 let služby netvoří
  * všech `goal.ploughPairs` párů), vezmou telata, dokud zůstane chovný pár krav
  * (LIVESTOCK.breedingMin) – ať ves neorá motykou a krávy na mléko rostou až po volech
  * (oxen.md – Co nejvíc sena a co největší stáda, bod 5). Rádlo se vyrobí,
@@ -655,13 +655,11 @@ function calvesForTraining(state: VillageState, day: number, goal: OxenGoal): nu
   // telata jen z přírůstku nad chovnými kravami; páry k rádlům, které ves chce (`goal.ploughPairs`),
   // mají přednost – telata se pro ně vezmou, dokud zůstane chovný pár krav (návrh Clauda 20. 10.
   // 2026 pro poslední pár; Martin 21. 11. 2026 pro všechny páry: „ano“ – krávy na mléko rostou až
-  // po volech); i po rozpadu páru, když ves má rádlo (návrh Clauda, schválený Martinem 24. 10. 2026)
+  // po volech). Platí i pro první pár bez rádla – rádlo se vyrobí až s výcvikem (`oxenTraining`),
+  // podmínka rádla by pár nikdy nezačala (návrh Clauda 14. 12. 2026)
   const lasting = lastingOxen(state, day);
   const pairsOxen = goal.ploughPairs * DRAFT_OXEN.ard;
-  const pairsShort =
-    goal.ploughPairs > 0 &&
-    (ableTeams(state, day) > 0 || villageArds(state) > 0) &&
-    lasting < pairsOxen;
+  const pairsShort = goal.ploughPairs > 0 && lasting < pairsOxen;
   const spare = Math.floor(cows - goal.breedingCows + EPSILON);
   const urgent = pairsShort
     ? Math.min(pairsOxen - lasting, Math.floor(cows - LIVESTOCK.breedingMin + EPSILON))

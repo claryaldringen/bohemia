@@ -345,7 +345,7 @@ oxen)` – jen ve vsi bez výrostků (`youngsterCount` 0), potřeba nejvýš `HE
   – orba plánu se ráno převede na totéž pokrytí nástroji (`seasonPloughAtTools` – village-fields.md,
   Orba při dnešním pokrytí nástroji). Ztráta posledního spřežení:
   `finishSeasonByHoe` → `ploughToHoe` – letošní práci všech plodin dokončí motyka
-  (kopání s hotovým podílem, kam došla orba). Starší
+  (kopání s hotovým podílem, kam došla orba); opačně `springToPlough` (core/simulate-plan.ts, den po dni v `seasonJoins`): jař se v lednu až dubnu přepne z kopání na orbu, jakmile je pár s rádlem – díly už v plánu zůstanou kopané (`PloughWork.digWeight`, smíšený plán), nové se orají (návrh Clauda 14. 12. 2026). Starší
   plán s částí kopanou motykou doběhne (`digWeight`). **Co nejdelší brázda** (oxen.md; Martin 19. 10. 2026): `plough-blocks.ts` – `ploughLayout` rozloží díly plodiny na bloky (sousední díly
   pole) a pásy podél osy bloku (`furrowAxis` – delší průměrná brázda, Martin: i sever – jih;
   ve scéně textury a koruna dílu orby podél brázdy – `DecalPiece.rows`), bloky od
@@ -374,7 +374,7 @@ oxen)` – jen ve vsi bez výrostků (`youngsterCount` 0), potřeba nejvýš `HE
   – výcvik 2 roky, služba 10 let), 6 volů na čtverec (`PEN_PLACES_PER_SQUARE.team`, `oxPlaces`),
   rádla `VillageState.ards`, potah `DRAFT_OXEN` (rádlo 2, čtyřkolák 2, dvoukolák 1); páry s rádlem
   `ableTeams` / `ploughPairsHome`, výcvik `oxenTraining` / `trainTeamsWhenReady` k cíli `OxenGoal`
-  (`oxenTrainingTarget`, páry, telata jen nad `breedingCows` – `calvesForTraining`, veřejně
+  (`oxenTrainingTarget`, páry, telata jen nad `breedingCows` – `calvesForTraining`; páry k rádlům, které ves chce, mají přednost i bez rádla – návrh Clauda 14. 12. 2026, veřejně
   `trainableCalves` pro seno; krávy navíc na telata
   `oxenCalvesWanted` v `minCows`), převod starých vsí `withOxen` (spřežení = 2 voli, výcvik = 2 telata – čtení
   přes `oxenOf` funguje i bez převodu). `draft.ts`: páry k rádlům k 1. 9. (potřeba `DraftState.ploughNeed` – kolik párů
