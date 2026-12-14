@@ -97,7 +97,7 @@ import { SacredRenderer } from './sacred-renderer';
 import { ChurchRenderer } from './church-renderer';
 import { StoneManorRenderer } from './stone-manor-renderer';
 import { dwellingModelKey } from './stone-manor';
-import type { SceneChurch } from '../church-view';
+import type { SceneChurch, SceneChurchSite } from '../church-view';
 import type { SlaughterPlan } from './slaughter-plan';
 import { SlaughterRenderer } from './slaughter-renderer';
 import { ROUND_SITE_M, constructionState, sitePropPlace } from './village-construction';
@@ -302,6 +302,8 @@ export class VillageRenderer {
   private readonly stoneManors: StoneManorRenderer;
   /** Kostely vsi naposled předané scéně – dým pece staveniště. */
   private churchList: readonly SceneChurch[] = [];
+  /** Staveniště rozestavěných kamenných dvorců (pec, jáma, písník, hromady). */
+  private manorSiteList: readonly SceneChurchSite[] = [];
   private readonly fields: FieldRenderer;
   /** Keře a stromky na zarůstajícím přílohu a les vsi (fields.md – Zarůstání). */
   private readonly wild: WildGrowthRenderer;
@@ -534,6 +536,8 @@ export class VillageRenderer {
     const pens = this.updatePens(village);
     const training = this.training.update(trainingGroundOf(village));
     const stoneManors = this.stoneManors.update(village.stoneManors ?? []);
+    this.manorSiteList = (village.stoneManors ?? []).flatMap((m) => (m.site ? [m.site] : []));
+    const manorYards = this.updateChurchSites();
     const models = this.updateModels();
     const sites = this.updateConstruction();
     const decay = this.updateDecay();
@@ -568,7 +572,8 @@ export class VillageRenderer {
       wares ||
       plague ||
       locusts ||
-      stoneManors
+      stoneManors ||
+      manorYards
     );
   }
 
@@ -1170,9 +1175,14 @@ export class VillageRenderer {
   setChurches(list: readonly SceneChurch[]): boolean {
     this.churchList = list;
     const walls = this.churches.setChurches(list);
-    const yards = this.churchSites.update(list);
+    const yards = this.updateChurchSites();
     const smoke = this.updateSmokeSources();
     return walls || yards || smoke;
+  }
+
+  /** Staveniště kostelů a kamenných dvorců ve stavbě; vrátí true při změně. */
+  private updateChurchSites(): boolean {
+    return this.churchSites.update(this.churchList, this.manorSiteList);
   }
 
   sacredBaseHeight(kind: SacredBuildingKind, position: SceneDwelling['position']): number {
@@ -1825,6 +1835,17 @@ export class VillageRenderer {
         kind: 'milir',
       });
     }
+    // vápenná pec staveniště kamenného dvorce při pálení – stejně jako u kostela
+    this.manorSiteList.forEach((site, i) => {
+      if (!site.burning) return;
+      sources.push({
+        seed: CHURCH_KILN_SMOKE_SEED + 100000 + i,
+        x: site.kiln.x,
+        y: this.context.groundHeight(site.kiln.x, site.kiln.z) + 0.6,
+        z: site.kiln.z,
+        kind: 'milir',
+      });
+    });
     // ohniště hotových svatyní – občas dým jako z obydlí (happiness.md)
     sources.push(...this.sacred.smokeSources());
     // pálení paseky a doutnající spálenina (forest.md – Klučení lesa pro pole – postup)

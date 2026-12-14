@@ -39,6 +39,48 @@ describe('kamenné dvorce pro scénu', () => {
     expect(burned[0]?.roofBurned).toBe(true);
   });
 
+  it('staveniště nese pec, písník a hromady jako kostel a id stavby', () => {
+    const build = {
+      id: 9,
+      kind: 'stone-manor',
+      dwellingId: 3,
+      position,
+      stoneManor: {
+        done: {},
+        limeT: 1.23456,
+        kilnDone: 0,
+        burnUntilDay: 50,
+        kiln: { x: 10, z: 20 },
+        sandPit: { x: 30, z: 40 },
+        quarryId: 4,
+        quarryDistanceM: 100,
+        stoneFromPileM3: 0,
+        prepManDays: 0,
+      },
+    } as unknown as Construction;
+    const [m] = sceneStoneManors({
+      dwellings: [dwelling({})],
+      constructions: [build],
+    } as Input);
+    expect(m?.constructionId).toBe(9);
+    expect(m?.site).toMatchObject({
+      kiln: { x: 10, z: 20 },
+      sandPit: { x: 30, z: 40 },
+      limeT: 1.235,
+      burning: true,
+      kilnBuilt: false,
+      quarryId: 4,
+    });
+  });
+
+  it('hotový dvorec staveniště nemá', () => {
+    const [m] = sceneStoneManors({
+      dwellings: [dwelling({ stone: true })],
+      constructions: [],
+    } as Input);
+    expect(m?.site).toBeUndefined();
+  });
+
   it('nová střecha vyhořelého dvorce se nekreslí jako staveniště (kreslí se vyhořelý)', () => {
     const roof = {
       id: 9,

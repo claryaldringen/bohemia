@@ -19,6 +19,7 @@ import {
   type ChurchType,
   type ChurchWork,
   type MasonCraft,
+  type MasonrySite,
   type MasonryCircle,
   type Position,
   LIME,
@@ -126,6 +127,26 @@ function sceneRoofBurnedOf(
     : { roofBurned: true, roofBurnedDay: church.roofBurnedDay };
 }
 
+/**
+ * Pec, vápenná jáma, písník a hromady zděné stavby huti pro scénu (kostel i kamenný dvorec) –
+ * `work` je postup po druzích práce (`churchWorkProgress`, `masonryWorkProgress`).
+ */
+export function sceneMasonrySiteOf(
+  site: MasonrySite,
+  work: Pick<Record<ChurchWork, number>, 'quarry' | 'sand'>,
+): SceneChurchSite {
+  return {
+    kiln: { x: site.kiln.x, z: site.kiln.z },
+    sandPit: { x: site.sandPit.x, z: site.sandPit.z },
+    limeT: thousandths(site.limeT),
+    burning: site.burnUntilDay !== undefined,
+    kilnBuilt: site.kilnDone >= LIME.kilnBuildManDays,
+    stone: thousandths(work.quarry),
+    sand: thousandths(work.sand),
+    quarryId: site.quarryId,
+  };
+}
+
 /** Staveniště kostela pro scénu – postup z hotové práce (`churchProgress`). */
 export function sceneChurchSiteOf(id: number, site: ChurchSite, position: Position): SceneChurch {
   const p = churchProgress(site);
@@ -145,16 +166,7 @@ export function sceneChurchSiteOf(id: number, site: ChurchSite, position: Positi
     built: false,
     priest: false,
     graves: 0,
-    site: {
-      kiln: { x: site.kiln.x, z: site.kiln.z },
-      sandPit: { x: site.sandPit.x, z: site.sandPit.z },
-      limeT: thousandths(site.limeT),
-      burning: site.burnUntilDay !== undefined,
-      kilnBuilt: site.kilnDone >= LIME.kilnBuildManDays,
-      stone: thousandths(w.quarry),
-      sand: thousandths(w.sand),
-      quarryId: site.quarryId,
-    },
+    site: sceneMasonrySiteOf(site, w),
   };
 }
 

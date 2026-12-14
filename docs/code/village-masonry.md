@@ -109,6 +109,13 @@ stoneManorCost() }` (s `roofOnly` `stoneManorRoofCost()`); každé místo, kter�
   `simulate-work-apply.ts`; `cancel-construction.ts`; `quarry-move.ts`), čte i `c.stoneManor`. Pořadí
   práce dne, pec, vůz s kamenem, zkušenost pomocníků a přesun lomu jdou beze změny. Stavba jde
   zrušit (`CANCELLABLE`); `returnChurchStone` vrátí nezazděný kámen.
+- **Staveniště ve scéně:** pec, vápenná jáma, písník a hromady kamene a písku kreslí stejný
+  `ChurchSiteRenderer` jako u kostela (`church-site-layout.ts`). `sceneStoneManors`
+  (`stone-manor-view.ts`) dá staveništi `SceneStoneManor.site` (`sceneMasonrySiteOf` z `church-view.ts`
+  – společné s kostelem) a `constructionId`; `VillageRenderer` předá seznam `site` do
+  `churchSites.update` a při pálení přidá i kouř pece. Zdi se kvůli změně `site` nepřestavují (klíč
+  `StoneManorRenderer` ji vynechá). Hromada vozu s kamenem u dvorce je `stoneHeapAt(site)` jako u kostela –
+  `stoneDestination` hledá stavbu i mezi `stoneManors` podle `constructionId`; hotový dvorec `site` nemá.
 - **Dokončení:** `isStoneManorFinished` (základy, zdi a střecha hotové – výzdoba je 0),
   `finishStoneManor` (`buildings/stone-manor.ts`): obydlí dvorce má `type: 'dvorec-srub'`,
   `stone: true`, `builtDay` = den dokončení, `condition` 1; id, lidé a pozemek zůstanou. Kronika

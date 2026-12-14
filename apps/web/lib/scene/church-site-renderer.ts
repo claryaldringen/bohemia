@@ -7,7 +7,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import type { SceneChurch } from '../church-view';
+import type { SceneChurch, SceneChurchSite } from '../church-view';
 import {
   churchGraveGeometry,
   churchGravePlaces,
@@ -30,17 +30,19 @@ export class ChurchSiteRenderer {
     private readonly context: { decalHeight: HeightFn; addShadowCaster(mesh: Mesh): void },
   ) {}
 
-  /** Překreslí staveniště a hroby, když se změnily; vrátí true při změně. */
-  update(churches: readonly SceneChurch[]): boolean {
-    const key = churchSiteKey(churches);
+  /** Překreslí staveniště (kostelů a kamenných dvorců) a hroby, když se změnily; vrátí true při změně. */
+  update(churches: readonly SceneChurch[], manorSites: readonly SceneChurchSite[] = []): boolean {
+    const key = churchSiteKey(churches) + JSON.stringify(manorSites);
     if (key === this.key) return false;
     this.key = key;
     for (const mesh of this.meshes) mesh.dispose();
     this.meshes.length = 0;
     const height = this.context.decalHeight;
-    const glow = churchSiteGlow(churches, height);
-    this.add('church-site-pits', churchSitePits(churches, height), this.earthMaterial(), false);
-    this.add('church-site-heaps', churchSiteHeaps(churches, height), this.earthMaterial(), true);
+    // staveniště kostelů i kamenných dvorců se kreslí stejně (pec, jáma, písník, hromady)
+    const holders = [...churches, ...manorSites.map((site) => ({ site }))];
+    const glow = churchSiteGlow(holders, height);
+    this.add('church-site-pits', churchSitePits(holders, height), this.earthMaterial(), false);
+    this.add('church-site-heaps', churchSiteHeaps(holders, height), this.earthMaterial(), true);
     this.add('church-site-lime', glow.lime, this.glowMaterial(), false);
     this.add('church-site-fire', glow.fire, this.glowMaterial(), false);
     const graves: ColoredGeometry = { positions: [], colors: [], indices: [] };
