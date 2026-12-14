@@ -251,6 +251,12 @@ export interface VillageRoads {
    */
   settledDay?: number;
   /**
+   * Den posledního sčtu provozu (`visits`) vsi na sdílené mapě (`settleVillageRoads`) – vlastní
+   * část stavu (`VILLAGE_KEY_SCOPE.roads`, mimo `map`): sdílený `settledDay` posouvá ta ves, která
+   * sčítá první. Jediná ves ho nemá.
+   */
+  visitsDay?: number;
+  /**
    * Stav kusů cest je založený (`Road.condition`, paths.md – Převod starých vsí, bod 2): nová ves
    * ho má od začátku, starší ves ho dostane při načtení z historie provozu (`withRoadCondition`)
    * jednou. Chybí = ještě ne.

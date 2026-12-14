@@ -552,16 +552,38 @@ export function settleVillageRoads(state: VillageState, day: number, landscape: 
   const roads = state.roads;
   if (!roads) return;
   const from = roads.settledDay ?? (roads as VillageRoads & LegacyRoadFields).wear?.day ?? day;
+  // dvě vsi na jedné mapě: provoz každé vsi se sčítá od jejího vlastního dne sčtu (`visitsDay`,
+  // vlastní část stavu) – sdílený `settledDay` posouvá ten, kdo sčítá první, a druhé vsi by
+  // provoz za interval propadl; stav cest (funkce mapy) se řídí sdíleným dnem. Jediná ves
+  // `visitsDay` nemá (stav i zlatý otisk beze změny).
+  if (state.mapShare !== undefined) {
+    const visitsFrom = roads.visitsDay ?? Math.min(from, state.lastDay + 1);
+    if (visitsFrom < day) accrueVisits(roads, state.routes?.visits ?? [], day - visitsFrom);
+    roads.visitsDay = Math.max(visitsFrom, day);
+    if (from < day) settleCondition(state, roads, from, day, landscape);
+    roads.settledDay = Math.max(from, day);
+    return;
+  }
   if (from >= day) {
     roads.settledDay = from;
     return;
   }
   accrueVisits(roads, state.routes?.visits ?? [], day - from);
-  if (roads.roads.length > 0) {
-    const held = villageHeldRoads(state, roads, day, landscape);
-    settleRoadCondition(roads, state.constructions, state.trails, held, from, day);
-  }
+  settleCondition(state, roads, from, day, landscape);
   roads.settledDay = day;
+}
+
+/** Stav cest z držení za interval `[from, day)` (jen když ves nějaké cesty má). */
+function settleCondition(
+  state: VillageState,
+  roads: VillageRoads,
+  from: number,
+  day: number,
+  landscape: Landscape,
+): void {
+  if (roads.roads.length === 0) return;
+  const held = villageHeldRoads(state, roads, day, landscape);
+  settleRoadCondition(roads, state.constructions, state.trails, held, from, day);
 }
 
 /**

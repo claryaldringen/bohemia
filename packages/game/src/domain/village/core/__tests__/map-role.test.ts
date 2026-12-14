@@ -5,6 +5,11 @@ import { GUEST_ID, pairOf, pairSource } from './co-village-fixtures';
 import { cattlePlagueDay, keptCattlePens } from '../../disasters/cattle-plague';
 import { fireDay } from '../../disasters/fire';
 import { tornadoDay } from '../../disasters/tornado';
+import { hailDay } from '../../disasters/hail';
+import { emptyRoads } from '../../paths/roads-form';
+import { settleVillageRoads } from '../../paths/village';
+import { mapPart, withMapPart } from '../map-share';
+import type { Landscape } from '../../../landscape';
 import type { Dwelling, Pen, VillageState } from '../../types';
 
 /** Obydlí druhé vsi hned vedle prvního obydlí hostu (v dosahu smrště i ohně). */
@@ -24,9 +29,14 @@ describe('kroky mapy jen u hosta – advanceVillage(…, { mapRole })', () => {
   it('druhá ves kroky mapy přeskočí – zvěř 1. 5. se nezmění', () => {
     const { guest } = pairOf();
     const may = dayIndexOf({ year: dateOfDayIndex(guest.lastDay).year + 1, month: 5, day: 2 });
+    // zbytek jámy, který by krok mapy (`updateRuins`) po čase zarostl a smazal
+    guest.ruins = [
+      { id: guest.nextId++, x: 0, z: 0, day: guest.lastDay - 1 },
+    ] as unknown as typeof guest.ruins;
+    const ruinsBefore = structuredClone(guest.ruins);
     const next = advanceVillage(guest, may, null, null, [], { mapRole: 'guest' });
     expect(next.wildlife?.deer).toEqual(guest.wildlife?.deer);
-    expect(next.ruins).toEqual(guest.ruins);
+    expect(next.ruins).toEqual(ruinsBefore);
   });
 
   it('host s mapRole host je táž ves jako bez volby', () => {
@@ -106,5 +116,68 @@ describe('pohromy kraje u hosta zasáhnou jen věci a stáda hostu', () => {
     expect(Object.keys(host.cattlePlague!.infectDay)).toContain(String(own!.id));
     expect(Object.keys(host.cattlePlague!.infectDay)).not.toContain(String(foreign!.id));
     expect(keptCattlePens(host, day)).not.toContain(foreign!.id);
+  });
+});
+
+describe('kroupy a požár u hosta', () => {
+  it('kroupy přes střed vsi hostu potlučou jen jeho střechy', () => {
+    const { host } = pairOf();
+    const house = guestHouseNextToHost(host);
+    const day = host.lastDay + 1;
+    ((host.disasters ??= {}).override ??= {}).hail = { [day]: { angle: 0, offsetM: 0 } };
+    const event = hailDay(host, day, null);
+    expect(event?.kind === 'hail' && event.dwellingIds.length > 0).toBe(true);
+    expect(event?.kind === 'hail' && event.dwellingIds.includes(house.id)).toBe(false);
+    expect(host.dwellings.find((d) => d.id === house.id)).toEqual(house);
+  });
+
+  it('zapálení obydlí druhé vsi (arson) host nezapálí ani jako druhé v řadě', () => {
+    const { host } = pairOf();
+    const house = guestHouseNextToHost(host);
+    const day = host.lastDay + 1;
+    const own = host.dwellings.find((d) => d.villageId === undefined)!;
+    (host.disasters ??= {}).arson = { day, dwellingIds: [own.id, house.id] };
+    fireDay(host, day, null, null);
+    expect(host.dwellings.find((d) => d.id === house.id)).toEqual(house);
+  });
+});
+
+describe('sčet provozu cest u dvou vsí na jedné mapě', () => {
+  it('každá ves sčítá svůj provoz za celý interval, i když mapu sčítá druhá ves první', () => {
+    const pair = pairOf();
+    let host = pair.host;
+    let guest = pair.guest;
+    const start = host.lastDay + 1;
+    host.roads = emptyRoads(start);
+    guest.roads = emptyRoads(start);
+    // společná mapa: sdílený `settledDay` a síť cest; provoz je vlastní (`roads.visits`)
+    guest = withMapPart(guest, mapPart(host));
+    const landscape = null as unknown as Landscape;
+    const visits = (v: VillageState): number =>
+      Object.fromEntries(v.roads!.visits!.byKey)['dwelling:1'] ?? 0;
+    const settle = (v: VillageState, day: number, perDay: number): void => {
+      v.routes = { visits: [['dwelling:1', perDay]] } as unknown as typeof v.routes;
+      settleVillageRoads(v, day, landscape);
+    };
+    // 1. v měsíci: host sčítá první a předá mapu, pak sčítá druhá ves
+    settle(host, start + 30, 2);
+    guest = withMapPart(guest, mapPart(host));
+    settle(guest, start + 30, 3);
+    host = withMapPart(host, mapPart(guest));
+    expect(visits(host)).toBe(60);
+    expect(visits(guest)).toBe(90);
+    // druhá ves sčítá o 15 dní později sama (přepočet tras), host až za měsíc
+    settle(guest, start + 45, 3);
+    host = withMapPart(host, mapPart(guest));
+    settle(host, start + 60, 2);
+    expect(visits(guest)).toBe(135);
+    expect(visits(host)).toBe(120);
+  });
+
+  it('jediná ves visitsDay nemá', () => {
+    const state = pairSource();
+    state.roads = emptyRoads(state.lastDay + 1);
+    settleVillageRoads(state, state.lastDay + 31, null as unknown as Landscape);
+    expect(state.roads.visitsDay).toBeUndefined();
   });
 });

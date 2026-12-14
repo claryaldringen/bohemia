@@ -298,14 +298,14 @@ export function fireDay(
   // plán hašení starší než dnešek je pryč – stav nenese starý požár (idempotentně)
   const old = state.disasters?.fireFight;
   if (old && old.day < day) delete state.disasters!.fireFight;
-  const lit = arsonToday(state, day);
+  // na sdílené mapě hoří jen obydlí vsi, která ji drží (obydlí druhé vsi ne)
+  const own = ownDwellings(state);
+  const lit = arsonToday(state, day).filter((id) => own.some((d) => d.id === id));
   const forced = forcedFire(state, day) ?? lit[0];
   if (forced === undefined) {
     if (state.weatherSeed === undefined) return [];
     if (inDisasterProtection(state.foundedDay, day)) return [];
   }
-  // na sdílené mapě hoří jen obydlí vsi, která ji drží (obydlí druhé vsi ne)
-  const own = ownDwellings(state);
   if (own.length === 0) return [];
   let startId: number;
   if (forced !== undefined) {
