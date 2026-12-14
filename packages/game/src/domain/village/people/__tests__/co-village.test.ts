@@ -154,6 +154,16 @@ describe('carveCoVillage', () => {
     expect(hostId).not.toBe(id);
   });
 
+  it('druhá ves dostane vlastní kurzor provozu cest ze sdíleného dne sčtu', () => {
+    // cesty bez krajiny nevznikají – síť i sdílený den sčtu se doplní ručně
+    const source = pairSource();
+    source.roads = { settledDay: source.lastDay - 20 } as unknown as VillageState['roads'];
+    const { host, guest } = pairOf(source);
+    expect(host.roads?.visitsDay).toBeUndefined();
+    expect(guest.roads?.settledDay).toBe(source.lastDay - 20);
+    expect(guest.roads?.visitsDay).toBe(source.lastDay - 20);
+  });
+
   it('host dál žije a dvojice po dni drží tytéž lidi', () => {
     const { host, guest } = pairOf();
     const day = host.lastDay + 1;

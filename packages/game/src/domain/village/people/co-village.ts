@@ -84,6 +84,9 @@ export function carveCoVillage(
   for (const key of Object.keys(merged)) if (!(key in ordered)) ordered[key] = merged[key];
   const guest = ordered as unknown as VillageState;
   guest.mapShare = { villageId: input.guestVillageId, host: false };
+  // vlastní kurzor provozu cest druhé vsi: sdílený `settledDay` už mohl host posunout, bez
+  // vlastního by jí první úsek provozu propadl (paths/village.ts – `visitsDay`)
+  if (guest.roads?.settledDay !== undefined) guest.roads.visitsDay = guest.roads.settledDay;
   settleHousehold(guest, day, {
     kind: 'household-arrives',
     key: `co-village:${input.guestVillageId}`,

@@ -1336,3 +1336,13 @@ Soubor `domain/village/core/map-owner.ts`, typ `MapShare` (`VillageState.mapShar
 - **Chátrání ohrad:** roční kontrola (`abandonmentCheck`) bere jen vlastní ohrady (`ownPens`) – zvířata i návštěvy jsou vlastní, cizí ohrada by hostovi vždy vyšla jako nenavštěvovaná; `stockedPenIds` taky vlastní. Pád opuštěných staveb (`abandonmentDay`) a geometrie (`villagePens` v překážkách chátrání) zůstávají na celé mapě. Přehled ohrad (`penSummaries`) ukazuje jen vlastní.
 - **Sčet provozu cest:** `roads.visits` je vlastní (mimo `VILLAGE_KEY_SCOPE.roads.map`), ale sdílený `roads.settledDay` posouvá ta ves, která sčítá první – druhé vsi by provoz za interval propadl. Ves s `mapShare` proto drží vlastní `roads.visitsDay` (den jejího posledního sčtu provozu) a `settleVillageRoads` sčítá provoz od něj; sdílený `settledDay` řídí jen stav cest (funkce mapy). Jediná ves `visitsDay` nemá (JSON i zlatý otisk beze změny). `routes` (trasy, dosah, provoz z domácností vsi) je vlastní – předání mapy ho nepřepisuje.
 - **Válečné zapálení** uložené ve vlastním `disasters.arson` druhé vsi se přeskočí (`localDisastersDay` běží jen u hosta) – odloženo do fáze 3; v hostu se zapálí jen obydlí, která host vlastní.
+
+### Dopočet ve dvojici (Úloha 11)
+
+Soubor `domain/village/core/advance-map.ts`: `advanceMapSteps` / `advanceMap(pair, toDay, obstacles, landscape, { host, guest })` s `MapPair = { host, guest }`; hra se zatím nemění.
+
+- Každý den: host (`mapRole: 'host'`, kroky mapy) → `withMapPart(guest, mapPart(host))` → druhá ves (`mapRole: 'guest'`) → `withMapPart(host, mapPart(guest))` → `yield day`. Po dni mají obě vsi stejnou mapu (hlídá test porovnáním `mapPart`) a stejný `lastDay`. Co je na mapě sdílené (dozrálé pole), bere host – je na řadě první; druhá ves vidí pole už sklizené.
+- Výsledek nezávisí na kouscích (1, 7, 40 dní přes JSON = vcelku). Vstup se nemění; mezikroky (`void`) uvnitř dne se pouštějí dál, po dni dvojice se vydá jen jeho index.
+- Vymřelá, opuštěná nebo cestující ves se posune jen o den (`advanceVillageSteps` je dormantní) – dvojice dál běží společně.
+- RangeError: `lastDay` vsí se liší, `mapShare` chybí nebo role nesedí (host bez `mapShare.host`, druhá ves s ním), den zpět.
+- `carveCoVillage` nastaví druhé vsi vlastní kurzor provozu cest `roads.visitsDay` na sdílený `settledDay` (jen u druhé vsi, a jen má-li ves cesty) – první interval provozu se jí neztratí, když host už `settledDay` posunul.
