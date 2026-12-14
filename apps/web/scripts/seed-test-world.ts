@@ -52,6 +52,7 @@ import {
   insideWorld,
   isDry,
   isolatedLandscapeSeed,
+  LAST_WORLD_DAY,
   loadVillage,
   recordActiveDay,
   restartGame,
@@ -65,6 +66,7 @@ import {
   type OccupiedCell,
   type PremiumType,
   type SeatSkeleton,
+  type TimeOffsetRepository,
   type Settlement,
   type SkeletonSlice,
 } from '@bohemia/game';
@@ -786,13 +788,20 @@ async function existingRows(
   return rows;
 }
 
+/** Nejvýš tolik let seed čeká, až ve vsi hosta vznikne domácnost k odchodu (`--co-village`). */
+const CO_VILLAGE_MAX_YEARS = 20;
+
 /**
  * Druhá ves hráče `guestId` na mapě sídelní vsi hráče `hostId` (`--co-village`): domácnost bez muže
- * rodu odejde z hostu i s obydlím. Host bez takové domácnosti druhou ves nedostane – vrátí se prázdný
- * seznam řádků a důvod (nově založená ves má jen zakladatele; domácnost vznikne až s časem hry).
+ * rodu odejde z hostu i s obydlím. Čerstvě založená ves takovou domácnost nemá (zakladatelé jsou muži
+ * rodu a jejich ženy), proto se ves hosta dopočítává po ročních krocích, dokud `carvablePersonOf`
+ * nějakou nenajde (nejvýš `CO_VILLAGE_MAX_YEARS` let; nikdo nový nevzniká). Oba hráči pak dostanou
+ * stejný posun času, aby jejich dny sedaly na dopočítaný den hosta (druhá ves začíná tamtéž).
+ * Nenajde-li se domácnost, vrátí se prázdný seznam řádků a důvod.
  */
 async function createCoVillage(
   deps: GameDeps,
+  offsets: TimeOffsetRepository,
   hostId: string,
   guest: DevAccount,
   guestId: string,
@@ -802,12 +811,33 @@ async function createCoVillage(
   const hostVillage = seat ? (await deps.villages.listBySettlement(seat.id))[0] : undefined;
   if (!seat || !hostVillage) throw new Error('Sídelní ves hostu pro druhou ves chybí.');
   const landscape = settlementLandscape(seat, deps.landscapes);
-  const host = await loadVillage(deps, { villageId: hostVillage.id, today, landscape });
-  const personId = host ? carvablePersonOf(host.state) : null;
-  if (!host || personId === null) {
-    console.log('Druhá ves se nezaložila: ve vsi Kroka není domácnost bez muže rodu.');
+  // bez správce nikdo další obydlí nepostaví a domácnosti bez muže rodu nevzniknou – na dobu
+  // dopočtu ho zapne a po nalezení vypne (Krok hraje sám)
+  const steward = { playerId: hostId, villageId: hostVillage.id, today, landscape };
+  const on = await setSteward(deps, { ...steward, on: true });
+  if (!on.ok) throw new Error(`Správce ve vsi Kroka: ${on.reason}`);
+  let day = today;
+  let years = 0;
+  let personId: number | null = null;
+  for (; years <= CO_VILLAGE_MAX_YEARS && day <= LAST_WORLD_DAY; years++, day += 365) {
+    const host = await loadVillage(deps, { villageId: hostVillage.id, today: day, landscape });
+    if (!host) throw new Error('Ves hostu zmizela.');
+    personId = carvablePersonOf(host.state);
+    if (personId !== null) break;
+  }
+  const off = await setSteward(deps, { ...steward, today: day, on: false });
+  if (!off.ok) throw new Error(`Správce ve vsi Kroka: ${off.reason}`);
+  if (personId === null) {
+    console.log(
+      `Druhá ves se nezaložila: ve vsi Kroka není ani po ${CO_VILLAGE_MAX_YEARS} letech domácnost bez muže rodu.`,
+    );
     return [];
   }
+  const shift = day - today;
+  for (const playerId of [hostId, guestId]) await offsets.extend(playerId, shift, LAST_WORLD_DAY);
+  console.log(
+    `Druhá ves: ves Kroka dopočtena o ${years} let (${shift} dní), posun času obou hráčů.`,
+  );
   const name = `${guest.name}ova druhá ves`;
   const added = await addCoVillage(deps, {
     hostVillageId: hostVillage.id,
@@ -815,7 +845,7 @@ async function createCoVillage(
     name,
     personId,
     seed: deps.seeds.nextSeed(),
-    today,
+    today: day,
     landscape,
   });
   if (!added.ok) throw new Error(`Druhá ves: ${added.reason}`);
@@ -948,7 +978,9 @@ async function main(): Promise<void> {
       const guestId = playerIds.get(first.email)!;
       const today = await todayOf(db, krokId);
       rows.push(
-        ...(await locks.run(krokId, () => createCoVillage(deps(), krokId, first, guestId, today))),
+        ...(await locks.run(krokId, () =>
+          createCoVillage(deps(), createTimeOffsetRepository(db), krokId, first, guestId, today),
+        )),
       );
     }
     console.log(

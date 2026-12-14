@@ -2923,8 +2923,8 @@ chová jako dřív.
     (hráč a držitelé druhých vsí na mapách jeho sídel, jeden dotaz);
   - založení vsi (`foundVillageForPlayer`), Svobodný a stažení žádosti nováčka (`house.ts`) – jen
     zámek hráče: nová ves nebo nováček bez vsi dvojici nemá;
-  - návrat z hradiště nebo lesa (`returnFromRefuge`, `lib/alarm.ts`) – jen zámek držitele hradiště;
-    hradiště na sdílené mapě zapíše i druhou ves dvojice, souběh s jejím pánem rozhodne kontrola verzí
-    v `saveMap`;
+  - návrat z hradiště nebo lesa (`returnFromRefuge`, `lib/alarm.ts`) – volající žádný zámek nedrží,
+    use-case sám vezme zámky obou pánů hradiště (držitel a pán druhé vsi na jeho mapě podle
+    `mapPartnerOwnersOf`, po id přes `runUnderLocks`); oba zápisy hradiště běží pod nimi;
   - odvolání správce (`dismissStewardForPlayer`) – jen zámek držitele: zapisuje správu, ne stav vsi.
     Dvojice, která vznikne mezi čtením a zámkem, skončí konfliktem verzí v `saveMap` a novým pokusem.

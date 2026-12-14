@@ -16,7 +16,7 @@ import {
 } from '../domain/war/refuge-return';
 import { settlementLandscape } from './enter-game';
 import type { JourneyRepository } from './journeys';
-import type { PlayerLock } from './locks';
+import { runUnderLocks, type PlayerLock } from './locks';
 import { playerDays, type PlayerTimeDeps } from './player-time';
 import { ACTION_RIGHTS, requireRight, type RightsDeps } from './rights';
 import type { LandscapeSource, Settlement } from './settlements';
@@ -60,7 +60,7 @@ export interface RefugeReturnDeps extends RightsDeps {
    * jako vojsko (útok = skupina). Bez něj nic neblokuje.
    */
   journeys?: Pick<JourneyRepository, 'activeAlarming' | 'checkpoint'>;
-  /** Zámek držitele hradiště – změna jeho vsi; volající zámek hráče nedrží. */
+  /** Zámky držitele hradiště (a pána druhé vsi na jeho mapě) – změna jeho vsi; volající zámek hráče nedrží. */
   locks: PlayerLock;
   landscapes?: LandscapeSource;
   /** Hodiny světa – takty herního dne v odhadu cesty. */
@@ -142,7 +142,14 @@ async function returnRefugees(
     return { ok: true, arrivesDay: day };
   }
   const { today, steward } = input;
-  return deps.locks.run(hostSettlement.ownerId, () =>
+  // hradiště na sdílené mapě zapíše i druhou ves dvojice – zámky obou pánů naráz, po id
+  // (`runUnderLocks`; oba zápisy `departFromHost` pak běží pod nimi, nic dalšího se nezamyká)
+  const partner = (await deps.villages.mapPartnerOwnersOf?.([hostSettlement.id]))?.get(
+    hostSettlement.id,
+  );
+  const owners =
+    partner === undefined ? [hostSettlement.ownerId] : [hostSettlement.ownerId, partner];
+  return runUnderLocks(deps.locks, owners, () =>
     departFromHost(deps, { home, host, hostSettlement, today, steward }),
   );
 }

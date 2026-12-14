@@ -306,6 +306,43 @@ describe('returnFromRefuge – hradiště', () => {
   });
 });
 
+describe('returnFromRefuge – hradiště na sdílené mapě', () => {
+  it('hradiště s druhou vsí na mapě bere zámky obou pánů po id, jediné bere jen držitele', async () => {
+    const w = await setup();
+    groupLeaves(w.journeys, w);
+    const taken: string[] = [];
+    const real = w.deps.locks;
+    w.deps.locks = {
+      run: (playerId, run) => {
+        taken.push(playerId);
+        return real.run(playerId, run);
+      },
+      tryRun: (playerId, run) => real.tryRun(playerId, run),
+    };
+    // bez druhé vsi jen držitel hradiště
+    expect((await ask(w)).ok).toBe(true);
+    expect(taken).toEqual(['p5']);
+    // s druhou vsí na mapě hradiště přibude pán druhé vsi, seřazeno podle id
+    const w2 = await setup();
+    groupLeaves(w2.journeys, w2);
+    const hostSettlementId = (await w2.villages.find(w2.hostId))!.settlementId;
+    const taken2: string[] = [];
+    const real2 = w2.deps.locks;
+    w2.deps.locks = {
+      run: (playerId, run) => {
+        taken2.push(playerId);
+        return real2.run(playerId, run);
+      },
+      tryRun: (playerId, run) => real2.tryRun(playerId, run),
+    };
+    Object.assign(w2.villages, {
+      mapPartnerOwnersOf: async () => new Map([[hostSettlementId, 'p3']]),
+    });
+    expect((await ask(w2)).ok).toBe(true);
+    expect(taken2).toEqual(['p3', 'p5']);
+  });
+});
+
 describe('returnFromRefuge – les a práva', () => {
   it('(b) z lesa týž den, tělo nese 0 – ukryté si ves vrátí sama', async () => {
     const w = await setup({ forest: true });

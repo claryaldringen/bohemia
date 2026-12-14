@@ -85,6 +85,8 @@ test('obě vsi se dopočítávají a zobrazí', async ({ page, browser }) => {
   const guestPage = await context.newPage();
   await guestPage.route('**/models/**', (route) => route.abort());
   const guestEmail = await registerAndEnterGame(guestPage, 'host-druhy');
+  // Surové SQL zrcadlí `createCoSettlement` a `villages.create`: e2e jede proti už běžícímu serveru
+  // a workeru, takže portům nesáhne – sídlo kopíruje krajinu mapy hostitele, ves vznikne ze stavu hostitele.
   const [coSettlement] = await query<{ id: string }>(
     `INSERT INTO settlement (owner_id, landscape_seed, weather_seed, layer_versions, skeleton,
                              grid_x, grid_y, local_x, local_y, map_settlement_id)

@@ -49,10 +49,8 @@ function returnDeps(): RefugeReturnDeps {
     ...villageRightsDeps(),
     // skupina nepřítele na mapě vsi blokuje návrat jako vojsko (útok = skupina)
     journeys: deps.journeys,
-    // zámek držitele hradiště i s frontou v procesu (jako akce nad vsí) – volající ho nedrží
-    // Jen zámek držitele: hradiště na sdílené mapě zapíše i druhou ves dvojice (`updateVillage`), její
-    // pán ale zámek nedrží – souběh s ním rozhodne kontrola verzí obou vsí v `saveMap` (nový pokus,
-    // nic se neztratí; Rozhodnutí 1 plánu fáze 2), zámek druhého pána se na něj nečeká uvnitř zámku.
+    // zámky pánů hradiště (držitel a pán druhé vsi na jeho mapě – use-case je bere sám po id přes
+    // `runUnderLocks`) i s frontou v procesu, jako akce nad vsí – volající žádný nedrží
     locks: {
       run: (playerId, run) => exclusivePlayer(locks, playerId, run),
       tryRun: (playerId, run) => locks.tryRun(playerId, run),
