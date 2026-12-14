@@ -164,7 +164,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   zimu nejvýš `roomForWinter` (místa ÷ (1 + mláďata na kus)), chovný pár vždy, čekající kusy
   `winterWait` jen do volných míst; **chovné stádo podle potřeby** `sizeHerdsToNeed` – pár a krávy
   `breedingCows` (husbandry.ts: kráva na 2 domácnosti a k ní s ohradou volů 3 + půl krávy na
-  každého vola, kterého ves chce na rádla i vozy – `oxenCows` jen pro voly, kteří jsou nebo se cvičí – `min(oxenTrainingTarget, villageOxen)`, návrh Clauda 14. 12. 2026, cíl krav podle volů; Martin 20. 10. 2026: „Dejme možnost 1.“ – dřív víc z obojího), pak **rovnovážné hospodaření** (diet.md – Rovnovážné
+  každého vola, kterého ves chce na rádla i vozy – `oxenCows`, cíl krav podle volů; Martin 20. 10. 2026: „Dejme možnost 1.“ – dřív víc z obojího), pak **rovnovážné hospodaření** (diet.md – Rovnovážné
   hospodaření; Martin 19. 10. 2026: „aby byla sytá, měla ± ideální kombinaci stravy, ale aby jí
   zároveň zbylo co nejvíc volného času na rozvoj“): cena jídla v práci `foodCosts` (`economy.ts` –
   čd na kg obilí z dílů v osevu a sena z plánu seče – luštěniny od 9. 11. 2026 ne, platba jimi
@@ -345,7 +345,7 @@ oxen)` – jen ve vsi bez výrostků (`youngsterCount` 0), potřeba nejvýš `HE
   – orba plánu se ráno převede na totéž pokrytí nástroji (`seasonPloughAtTools` – village-fields.md,
   Orba při dnešním pokrytí nástroji). Ztráta posledního spřežení:
   `finishSeasonByHoe` → `ploughToHoe` – letošní práci všech plodin dokončí motyka
-  (kopání s hotovým podílem, kam došla orba); opačně `springToPlough` (core/simulate-plan.ts, den po dni v `seasonJoins`): jař bez dílů se v lednu až srpnu přepne z kopání na orbu, jakmile je pár s rádlem (návrh Clauda 14. 12. 2026). Starší
+  (kopání s hotovým podílem, kam došla orba); opačně `springToPlough` (core/simulate-plan.ts, den po dni v `seasonJoins`): jař se v lednu až dubnu přepne z kopání na orbu, jakmile je pár s rádlem – díly už v plánu zůstanou kopané (`PloughWork.digWeight`, smíšený plán), nové se orají (návrh Clauda 14. 12. 2026). Starší
   plán s částí kopanou motykou doběhne (`digWeight`). **Co nejdelší brázda** (oxen.md; Martin 19. 10. 2026): `plough-blocks.ts` – `ploughLayout` rozloží díly plodiny na bloky (sousední díly
   pole) a pásy podél osy bloku (`furrowAxis` – delší průměrná brázda, Martin: i sever – jih;
   ve scéně textury a koruna dílu orby podél brázdy – `DecalPiece.rows`), bloky od

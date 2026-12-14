@@ -123,6 +123,7 @@ import {
   lateHarvestRemaining,
   lateSpringCrop,
   nearestFirst,
+  partWeight,
   partWork,
   ploughRemaining,
   putSeasonCrop,
@@ -134,6 +135,7 @@ import {
   windowEndOf,
 } from './year-plan';
 import { partsByIdOf } from './parts-by-id';
+import { ploughWorkPerHa } from '../livestock/plough';
 
 export type DayOfYear = Readonly<Pick<CalendarDate, 'month' | 'day'>>;
 
@@ -486,21 +488,39 @@ export function seasonDay(state: VillageState, day: number, coverage: CraftCover
 }
 
 /**
- * Jař, na které ještě nezačal žádný díl, se orá, je-li spřežení (oxen.md – Jař po zimním výcviku;
- * návrh Clauda 14. 12. 2026): plán k 1. 9. kope, když spřežení tehdy ještě nebylo, ale spřežení
- * vycvičené do jara by pak stálo celé jaro (mutuje plán). Jen v lednu až srpnu – ozim a podzimní
- * plány zůstávají, jak je 1. 9. rozhodlo.
+ * Jař se orá, je-li spřežení (oxen.md – Jen rádlo, Jař se orá, je-li spřežení; návrh Clauda
+ * 14. 12. 2026): plán k 1. 9. kope, když spřežení tehdy ještě nebylo, a díly, které ozim nevzal,
+ * se k jaři přidávají už v listopadu. Spřežení vycvičené do jara by pak stálo celé jaro. V lednu
+ * až dubnu (po dubnu se jař nesází) se proto zbytek jaře přepne na orbu, jakmile ves má pár
+ * s rádlem: díly, které už jsou v plánu, zůstanou kopané (váha `digWeight` – smíšený plán), díly,
+ * které přibudou, se orají (mutuje plán). Ozim a podzimní plán zůstávají, jak je 1. 9. rozhodlo.
  */
 function springToPlough(state: VillageState, day: number, coverage: CraftCoverage): void {
   const season = state.season;
-  if (!season || dateOfDayIndex(day).month > 8) return;
+  if (!season || dateOfDayIndex(day).month > 4) return;
   const spring = springCrop(season);
-  if (spring.plough !== undefined || spring.partIds.length > 0) return;
-  if (ableTeams(state, day) === 0) return;
-  putSeasonCrop(season, {
-    crop: 'spring',
-    ...createCropWork([], day, coverage.tools, true, nearestFirst, 'spring'),
-  });
+  if (spring.plough !== undefined || ableTeams(state, day) === 0) return;
+  if (spring.partIds.length === 0) {
+    putSeasonCrop(season, {
+      crop: 'spring',
+      ...createCropWork([], day, coverage.tools, true, nearestFirst, 'spring'),
+    });
+  } else {
+    const byId = partsByIdOf(state.parts);
+    const digWeight = spring.partIds.reduce((sum, id) => {
+      const part = byId.get(id);
+      return part ? sum + partWeight(part) : sum;
+    }, 0);
+    spring.plough = {
+      partIds: [],
+      required: 0,
+      done: 0,
+      weight: 0,
+      perHa: ploughWorkPerHa(coverage.tools),
+      digWeight,
+      bands: [],
+    };
+  }
   season.ard = true;
 }
 

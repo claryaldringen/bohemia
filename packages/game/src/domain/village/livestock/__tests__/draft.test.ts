@@ -137,15 +137,6 @@ describe('krávy na obměnu volů (diet.md)', () => {
       },
     };
     expect(oxenTrainingTarget(s)).toBe(6);
-    // krávy na obměnu jen pro voly, kteří jsou (2) – pro čtyři, kteří ještě nejsou, ne
-    // (návrh Clauda 14. 12. 2026: jinak by první pár čekal na krávy, které potřebuje až po sobě)
-    expect(breedingCows(s)).toBeCloseTo(4.5, 9);
-    s.pens![0]!.oxen!.push(
-      { trainedDay: DAY - 10 },
-      { trainedDay: DAY - 10 },
-      { trainedDay: DAY + 300 },
-      { trainedDay: DAY + 300 },
-    );
     expect(breedingCows(s)).toBeCloseTo(6.5, 9);
   });
 
@@ -163,11 +154,6 @@ describe('krávy na obměnu volů (diet.md)', () => {
       s.livestock!.young.cow = 0;
       s.hay = { kg: 60_000, mowing: null };
       if (wantsCarts) {
-        // dva další voli – krávy na obměnu jen pro voly, kteří jsou nebo se cvičí
-        s.pens![s.pens!.length - 1]!.oxen!.push(
-          { trainedDay: autumn - 10 },
-          { trainedDay: autumn - 10 },
-        );
         // loňský provoz – vyplatí se 4 dvoukoláky (ves chce 4 voly – voli se sdílí s rádlem)
         s.draft = {
           lastYear: {

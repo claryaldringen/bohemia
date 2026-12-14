@@ -144,8 +144,16 @@ describe('nákazy na vsi jako Vlkov', () => {
       ['květen', at(523, 5, 10)],
       ['červenec', at(523, 7, 15)],
     ] as const) {
-      const forced = withOverride(world.start, { cattlePlague: { [day]: true } });
-      const before = run(world.start, day - 1);
+      // 14. 12. 2026: první pár volů i bez rádla – ves má v květnu 523 ještě 2,7 t sena a skot na
+      // seně se nenakazí; květnový případ je „bez sena“, proto se začíná dnem před nákazou
+      // s vyprázdněným senem (červenec dál z celého běhu)
+      const dayBefore = run(world.start, day - 1);
+      const base =
+        name === 'květen'
+          ? { ...dayBefore, hay: { ...(dayBefore.hay ?? { mowing: null }), kg: 0 } }
+          : world.start;
+      const forced = withOverride(base, { cattlePlague: { [day]: true } });
+      const before = name === 'květen' ? base : dayBefore;
       // den nákazy spřežení z pastvy (los vlny) a jestli ho ves ten den drží na seně – seno dostane
       // napřed spřežení (`keptCattlePens`), držené se z pastvy nenakazí
       const team = (before.pens ?? []).find((p) => (p.oxen?.length ?? 0) > 0)!;

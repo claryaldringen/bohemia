@@ -194,9 +194,7 @@ Co níž není výslovně Martinovo, je návrh Clauda.
   nebo má rádlo“ byla berlička a odporovala Martinovu „ano“ – rádlo se vyrobí až s výcvikem, takže
   ves bez rádla nikdy nezačala první pár (Niva roky kopala motykou a zasela ≈ 2,6 ha místo ≈ 8 ha).
   Přednost má proto každý pár k rádlům, který ves chce a nemá, vždy s hotovou ohradou volů; rádlo
-  se vyrobí s výcvikem jako dřív. **Krávy na obměnu (`oxenCows`)** se přičítají jen pro voly, kteří
-  jsou nebo se cvičí (`min(oxenTrainingTarget, villageOxen)`), ne pro páry, které ještě nejsou –
-  první pár tak nečeká na krávy, které potřebuje až po sobě. Ves si navíc už při porážce rok předem nechá krávy na telata,
+  se vyrobí s výcvikem jako dřív. Ves si navíc už při porážce rok předem nechá krávy na telata,
   která do výcviku bude potřebovat (`oxenCalvesWanted`). Dřívější znění (jen poslední pár, návrh
   Clauda 20. 10. 2026): [historie](history/oxen-history.md).
 - **Konec zimy (1. 3.):** když voli dostali pod polovinu přídělu sena, uhyne jich tolik, aby
@@ -719,11 +717,13 @@ Clauda**:
   spřežením“ v `measure-village.ts` ukazuje orbu, osev a práci na obživu.
 
 **Jař se orá, je-li spřežení (návrh Clauda, 14. 12. 2026).** Plán k 1. 9. určí, zda se jař orá,
-nebo kope, podle spřežení toho dne. Spřežení, které se vycvičí přes zimu (před prvním dílem jaře),
-by pak stálo celé jaro a ves by kopala motykou, ač orat umí. Proto v lednu až srpnu, dokud na jaři
-nezačal žádný díl, se jař přepne na orbu, jakmile ves má pár s rádlem (`springToPlough`); ozim
-a podzimní plán zůstávají, jak je 1. 9. rozhodlo. Opačný směr (spřežení zaniklo) řeší dál
-`finishSeasonByHoe`.
+nebo kope, podle spřežení toho dne, a díly, které ozim nevzal, se k jaři přidávají už v listopadu
+(okno kopání jaře je září až listopad a březen až duben) – motyka je tak kope, i když spřežení
+dozraje v dubnu. Spřežení vycvičené přes zimu by pak stálo. Proto se v lednu až dubnu (po dubnu se
+jař nesází) zbytek jaře přepne na orbu, jakmile ves má pár s rádlem (`springToPlough`): díly, které
+už jsou v plánu, zůstanou kopané (smíšený plán – `PloughWork.digWeight`), díly, které přibudou, se
+orají. Ozim a podzimní plán zůstávají, jak je 1. 9. rozhodlo. Opačný směr (spřežení zaniklo) řeší
+dál `finishSeasonByHoe`.
 
 ## Orba rádlem křížem (Martin 14. 11. 2026)
 

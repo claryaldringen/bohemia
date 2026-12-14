@@ -211,9 +211,9 @@ import { advanceChunked, goldenWorld, stateFingerprint, YEAR } from './village-g
 // příznak převodu `archery-bows` (`VillageState.archeryBows`), zlatá ves bez rodu nemá žádného muže
 // s lukem – simulace se nezměnila, stav bez příznaku má týž otisk jako dřív (81490f7b96d17840)
 // 14. 12. 2026 – první pár volů i bez rádla (oxen.md – Páry k rádlům, které ves chce, mají přednost;
-// návrh Clauda): telata na první pár se berou i pod cílem krav a krávy na obměnu se počítají jen
-// pro voly, kteří jsou nebo se cvičí – jiná telata, krávy a orba; dřív 384aa1a3e1d13be5
-const EXPECTED_YEAR_1 = '6178fa356b57040a';
+// návrh Clauda): telata na první pár se berou i pod cílem krav
+// a jař se orá, je-li spřežení (smíšený plán) – jiná telata, krávy a orba; dřív 384aa1a3e1d13be5
+const EXPECTED_YEAR_1 = 'ac02558d91e3c56d';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 82b12dd84c08dd63 (vyšlapaná cesta přes plochu
 // staveb nevznikne a napojení ji obejde – jiné cesty a id; roky chůze nejvýš doba vyšlapání)
 // 18. 11. 2026 – D95 výmlat (Martin: „A, C, E“ – výmlat podle kg snopů, rod v zimě dorovná tempo
