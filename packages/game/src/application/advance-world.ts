@@ -78,7 +78,7 @@ export interface PlayerStep {
  * meze bariéry `VillageHolds` – ves na mezi se do nejstaršího dne nepočítá) a vybaví se její odchozí
  * schránky správce (`settleStewardDeparturesSafely` – nová ves syna vznikne v den odchodu a je
  * pozadu, vezme ji další kolo) a doručí se její odchozí schránka (`deliverVillageMailSafely`, má-li
- * poštu – `hasVillageMail`). Ves dvojice na jedné mapě (`mapPartnerOwnerId`) se dopočte pod zámky
+ * poštu – `hasVillageMail`). Ves dvojice na jedné mapě (`mapPartnerOwnersOf`) se dopočte pod zámky
  * obou pánů (`tryRunUnderLocks`, obsazený zámek druhého pána = `busy`); druhý pán ji pak najde
  * hotovou. Ves, kterou už dopočítal web (`lastDay` ≥ cíl), se nedopočítává – pod
  * zámkem se jen doručí její odchozí schránka (pád webu mezi uložením vsi a doručením; bez pošty nic
@@ -126,6 +126,10 @@ export async function advancePlayer(
     const open = awake.filter((s) => s.lastDay < dayOf(s));
     const oldest = Math.min(input.today, ...open.map((s) => s.lastDay));
     const target = Math.min(input.today, oldest + input.stepDays);
+    // držitelé druhých sídel na mapě – jen pro vsi, které se budou dopočítávat (jeden dotaz)
+    const partners = deps.villages.mapPartnerOwnersOf
+      ? await deps.villages.mapPartnerOwnersOf(open.map((s) => s.settlementId))
+      : new Map<string, string>();
     step.targetDay = target;
     // záznamy dopočtené v této dávce – závěrečné zjištění konce rodu je nenačítá znovu
     const advanced = new Map<string, VillageRecord>();
@@ -150,10 +154,8 @@ export async function advancePlayer(
         if (!settlement) continue;
         const landscape = settlementLandscape(settlement, deps.landscapes);
         // dvojice vsí na jedné mapě se dopočte pod zámky obou pánů (druhý pán ji pak najde hotovou)
-        const lockedPlayers =
-          stamp.mapPartnerOwnerId === undefined
-            ? [input.playerId]
-            : [input.playerId, stamp.mapPartnerOwnerId];
+        const partner = partners.get(stamp.settlementId);
+        const lockedPlayers = partner === undefined ? [input.playerId] : [input.playerId, partner];
         const held = await tryRunUnderLocks(deps.locks, lockedPlayers, async () => {
           const village = await loadVillage(deps, {
             villageId: stamp.id,

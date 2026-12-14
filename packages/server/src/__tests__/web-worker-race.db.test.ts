@@ -37,6 +37,7 @@ import {
   type VillageState,
   type WorldStepDeps,
 } from '@bohemia/game';
+// updateVillage, carveCoVillage a fixtury dvojice balík @bohemia/game neexportuje (jako InMemoryVillages)
 import { updateVillage } from '../../../game/src/application/update-village';
 import { carveCoVillage } from '../../../game/src/domain/village/people/co-village';
 import {

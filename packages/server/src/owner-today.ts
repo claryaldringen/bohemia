@@ -21,6 +21,7 @@ const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 export function ownerTodayOf(deps: OwnerTodayDeps): (settlementId: string) => Promise<number> {
   return async (settlementId) => {
     const found = await deps.settlements.find(settlementId);
+    // chybějící sídlo (smazané za běhu) není stav světa – stejné bezpečné „nic neomezuje“, ale jiný důvod
     if (!found) return NO_LIMIT;
     const today = await playerTodayOf(
       deps.offsets,

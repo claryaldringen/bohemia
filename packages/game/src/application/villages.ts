@@ -52,11 +52,6 @@ export interface VillageStamp {
    * a worker ji přeskakuje. Pravidlo jako `isVillageExtinct` / `isVillageAbandoned`.
    */
   asleep: boolean;
-  /**
-   * Držitel druhého aktivního sídla na téže mapě (dvojice vsí – `stampsOf` ho doplní); chybí = ves
-   * je na mapě sama. Worker dopočítá dvojici pod zámky obou pánů.
-   */
-  mapPartnerOwnerId?: string;
 }
 
 /**
@@ -135,6 +130,15 @@ export interface VillageRepository {
    * jádra, kalibrace) – platí den volajícího.
    */
   readonly ownerTodayOf?: (settlementId: string) => Promise<number>;
+  /**
+   * Držitel druhého aktivního sídla na téže mapě pro každé ze sídel `settlementIds` (sídlo bez
+   * druhého sídla v mapě chybí). Worker podle něj dopočte dvojici pod zámky obou pánů; chybí port
+   * (testy jádra, kalibrace) – nikdo druhý se nezamyká. Mimo `stampsOf`, aby jeho levný dotaz
+   * (kontrola verze v paměti vsí) zůstal jeden.
+   */
+  readonly mapPartnerOwnersOf?: (
+    settlementIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>>;
   /** Přejmenuje ves (stav ani verzi nemění); false = ves neexistuje. */
   rename(villageId: string, name: string): Promise<boolean>;
   /** Otisky všech vsí sídel `settlementIds` v pořadí založení – bez načtení stavu (levný dotaz). */

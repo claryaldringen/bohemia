@@ -852,17 +852,18 @@ describe('druhá ves na mapě', () => {
     expect((await villages.findMap(hostId))?.guest.id).toBe(guestId);
   });
 
-  it('stampsOf doplní držitele druhého sídla na mapě (jen u dvojice)', async () => {
-    const stamps = await villages.stampsOf([settlementId, guestSettlementId]);
-    expect(stamps.find((s) => s.id === hostId)?.mapPartnerOwnerId).toBe('hrac-2');
-    const own = stamps.find((s) => s.id === guestId)?.mapPartnerOwnerId;
+  it('mapPartnerOwnersOf vrátí držitele druhého sídla na mapě (jen u dvojice)', async () => {
+    const owners = await villages.mapPartnerOwnersOf!([settlementId, guestSettlementId]);
+    expect(owners.get(settlementId)).toBe('hrac-2');
+    const own = owners.get(guestSettlementId);
     expect(own).toBeDefined();
     expect(own).not.toBe('hrac-2');
-    // ves na mapě sama partnera nemá; archivované druhé sídlo se nepočítá
+    // archivované druhé sídlo se nepočítá; prázdný vstup nic nedotazuje
     await db.execute(
       sql`UPDATE settlement SET archived_at = now() WHERE id = ${guestSettlementId}`,
     );
-    expect((await villages.stampsOf([settlementId]))[0]).not.toHaveProperty('mapPartnerOwnerId');
+    expect((await villages.mapPartnerOwnersOf!([settlementId])).size).toBe(0);
+    expect((await villages.mapPartnerOwnersOf!([])).size).toBe(0);
   });
 
   it('findMap vsi bez druhé vsi, neznámé vsi i druhého sídla bez vsi vrátí null', async () => {

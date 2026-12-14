@@ -152,6 +152,8 @@ export function cachedVillages(inner: VillageRepository): VillageRepository {
       return saved;
     },
     ...(inner.ownerTodayOf ? { ownerTodayOf: inner.ownerTodayOf } : {}),
+    // držitelé druhých sídel na mapě – levný dotaz pro worker, paměť ho nedrží
+    ...(inner.mapPartnerOwnersOf ? { mapPartnerOwnersOf: inner.mapPartnerOwnersOf } : {}),
     async rename(villageId, name) {
       records()?.delete(villageId);
       return inner.rename(villageId, name);

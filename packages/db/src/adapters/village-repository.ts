@@ -1,4 +1,4 @@
-import { and, asc, between, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   contagionMapAt,
@@ -502,27 +502,29 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
         .from(village)
         .where(inArray(village.settlementId, [...settlementIds]))
         .orderBy(asc(village.createdAt), asc(village.id));
-      // držitel druhého sídla na téže mapě (dvojice vsí): sídlo mapy ↔ jeho druhé sídlo
+      return rows.map(toStamp);
+    },
+
+    async mapPartnerOwnersOf(settlementIds): Promise<ReadonlyMap<string, string>> {
+      if (settlementIds.length === 0) return new Map();
+      // druhé sídlo na mapě: z sídla mapy jeho druhé sídlo (`map_settlement_id = id`), z druhého
+      // sídla sídlo mapy (`id = map_settlement_id`) – oba tvary jdou po indexech sídel
       const partner = alias(settlement, 'map_partner');
-      const partners = await db
+      const rows = await db
         .select({ settlementId: settlement.id, ownerId: partner.ownerId })
         .from(settlement)
         .innerJoin(
           partner,
           and(
-            sql`coalesce(${partner.mapSettlementId}, ${partner.id}) = coalesce(${settlement.mapSettlementId}, ${settlement.id})`,
-            sql`${partner.id} <> ${settlement.id}`,
+            or(
+              eq(partner.mapSettlementId, settlement.id),
+              eq(partner.id, settlement.mapSettlementId),
+            ),
             isNull(partner.archivedAt),
           ),
         )
         .where(inArray(settlement.id, [...settlementIds]));
-      const ownerOf = new Map(partners.map((p) => [p.settlementId, p.ownerId]));
-      return rows.map((row) => {
-        const mapPartnerOwnerId = ownerOf.get(row.settlementId);
-        return mapPartnerOwnerId === undefined
-          ? toStamp(row)
-          : { ...toStamp(row), mapPartnerOwnerId };
-      });
+      return new Map(rows.map((r) => [r.settlementId, r.ownerId]));
     },
 
     async stampsOfVillages(villageIds): Promise<VillageStamp[]> {

@@ -62,6 +62,20 @@ export class InMemoryVillages implements VillageRepository {
   private readonly mapPairs = new Map<string, string>();
   /** Ves dvojice → držitel druhé vsi (`pairOnMap` s držiteli). */
   private readonly partnerOwners = new Map<string, string>();
+  /** Držitel druhého sídla na mapě (`mapPartnerOwnersOf`) – jen když test předal držitele. */
+  readonly mapPartnerOwnersOf = async (
+    settlementIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> => {
+    await Promise.resolve();
+    const out = new Map<string, string>();
+    for (const r of this.records.values()) {
+      const owner = this.partnerOwners.get(r.id);
+      if (owner !== undefined && settlementIds.includes(r.settlementId)) {
+        out.set(r.settlementId, owner);
+      }
+    }
+    return out;
+  };
   /** Den druhého pána (`ownerTodayOf`) – test ho nastaví; bez něj port chybí jako v kalibraci. */
   ownerTodayOf?: (settlementId: string) => Promise<number>;
 
@@ -75,7 +89,7 @@ export class InMemoryVillages implements VillageRepository {
       if (!this.records.has(id)) throw new Error(`Ves ${id} neexistuje.`);
     }
     this.mapPairs.set(hostVillageId, guestVillageId);
-    // držitelé obou sídel – `stampsOf` z nich doplní `mapPartnerOwnerId`
+    // držitelé obou sídel – `mapPartnerOwnersOf` je vrací
     if (owners) {
       this.partnerOwners.set(hostVillageId, owners.guest);
       this.partnerOwners.set(guestVillageId, owners.host);
@@ -295,20 +309,13 @@ export class InMemoryVillages implements VillageRepository {
     this.stampQueries++;
     return [...this.records.values()]
       .filter((r) => settlementIds.includes(r.settlementId))
-      .map((r) => this.stampWithPartner(r));
+      .map(stampOf);
   }
 
   async stampsOfVillages(villageIds: readonly string[]): Promise<VillageStamp[]> {
     await Promise.resolve();
     this.stampQueries++;
-    return [...this.records.values()]
-      .filter((r) => villageIds.includes(r.id))
-      .map((r) => this.stampWithPartner(r));
-  }
-
-  private stampWithPartner(r: VillageRecord): VillageStamp {
-    const mapPartnerOwnerId = this.partnerOwners.get(r.id);
-    return mapPartnerOwnerId === undefined ? stampOf(r) : { ...stampOf(r), mapPartnerOwnerId };
+    return [...this.records.values()].filter((r) => villageIds.includes(r.id)).map(stampOf);
   }
 
   async digestsOf(villageIds: readonly string[]): Promise<VillageDigestRecord[]> {
