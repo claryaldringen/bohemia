@@ -30,6 +30,7 @@ import {
   createNoticeRepository,
   createWorldDirectory,
   createSettlementRepository,
+  createTimeOffsetRepository,
   createVillageRepository,
   createVillageYearLog,
   createWorldQueue,
@@ -89,6 +90,7 @@ import type {
 } from '@bohemia/game';
 import { cachedVillages } from './village-cache';
 import { createCampaignCells } from './campaign-cells';
+import { ownerTodayOf } from './owner-today';
 import { currentWorld, worldSeed } from './world';
 
 /**
@@ -239,7 +241,16 @@ export function createGameDeps(
   const now = (): Date => new Date();
   const seed = worldSeed();
   const settlements = createSettlementRepository(db);
-  const villages = cachedVillages(createVillageRepository(db, seed));
+  // den dvojice vsí na mapě = nejmenší z dnů obou pánů (`ownerTodayOf` – posun času držitele sídla)
+  const villages = cachedVillages({
+    ...createVillageRepository(db, seed),
+    ownerTodayOf: ownerTodayOf({
+      settlements,
+      offsets: createTimeOffsetRepository(db),
+      now,
+      world: currentWorld,
+    }),
+  });
   const caravans = createCaravanRepository(db);
   // muži rodu postoupené vsi nesou stopy přepadení z map cesty (news.md – Přepadení karavany, bod 2)
   const cedeDeps = { houses, settlements, villages, locks: options.locks, caravans };

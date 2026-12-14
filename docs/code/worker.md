@@ -182,6 +182,15 @@ trhu) nechá v odchozí schránce `outbox`; `advancePlayer` ji doručí pod zám
   jde jen do logu, dopočet nezastaví (úklid je údržba). Test: kola
   workeru přes dva dny obnovy zapíšou snímek jen v nich (`advance-world.test.ts`).
 
+## Dvě vsi na mapě
+
+Soubory `application/locks.ts` (`tryRunUnderLocks`), `application/advance-world.ts` (`advancePlayer`), `packages/server/src/owner-today.ts` a `deps.ts`. Návrh: `docs/design/village-conquest.md`.
+
+- `VillageStamp.mapPartnerOwnerId` (doplňuje `stampsOf` v adaptéru i v paměti) = držitel druhého aktivního sídla na téže mapě; chybí = ves je na mapě sama.
+- `advancePlayer` dopočte ves s `mapPartnerOwnerId` pod `tryRunUnderLocks(deps.locks, [hráč, druhý pán], …)` místo zámku jen hráče. Zámky se berou po id (vždy stejné pořadí), worker nikdy nečeká: obsazený zámek kteréhokoli pána = `busy`, vzaté zámky se vrátí a nic se neuloží (jako dnes u webu). Druhý pán pak ves najde s `lastDay` ≥ cíl a jen doručí poštu (větev „dopočítal web“), do `villages` ani `days` se nepočítá. `world-queue` se nemění – dvojici dopočte ten pán, který přijde první. `closeDynastyDay` zůstává po hráčích.
+- `ownerTodayOf(settlementId)` (`owner-today.ts`) = den světa + posun času držitele sídla (`playerTodayOf`, tentýž výpočet jako dnešek hráče); svět neběží nebo sídlo chybí = nic neomezuje. Skládá ho `createGameDeps` do `VillageRepository`, takže ho má web i worker (dopočet dvojice jde po nejmenším z dnů obou pánů).
+- Testy: `advance-world-map.test.ts`, `in-memory-locks.test.ts`, `owner-today.test.ts`, `web-worker-race.db.test.ts` (souběh dvou pánů nad dvojicí).
+
 ## Výjimky a omezení
 
 - **Sousedé na mapě s víc vsemi:** ve workeru vidí ves při dávce sousedy tak staré, jak jsou uložení

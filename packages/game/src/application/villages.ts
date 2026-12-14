@@ -52,6 +52,11 @@ export interface VillageStamp {
    * a worker ji přeskakuje. Pravidlo jako `isVillageExtinct` / `isVillageAbandoned`.
    */
   asleep: boolean;
+  /**
+   * Držitel druhého aktivního sídla na téže mapě (dvojice vsí – `stampsOf` ho doplní); chybí = ves
+   * je na mapě sama. Worker dopočítá dvojici pod zámky obou pánů.
+   */
+  mapPartnerOwnerId?: string;
 }
 
 /**

@@ -18,13 +18,17 @@ import {
 import { testDatabaseUrl } from '@bohemia/db/test-database';
 import {
   CURRENT_LAYER_VERSIONS,
+  advancePlayer,
   advanceWorldStep,
   dayIndexOf,
   dynastyForVillage,
   foundVillageForSettlement,
+  generateLandscape,
   loadVillage,
+  mapPart,
   placeField,
   renameVillage,
+  runUnderLocks,
   type LandscapeSource,
   type PlayerLock,
   type TileCell,
@@ -33,6 +37,12 @@ import {
   type VillageState,
   type WorldStepDeps,
 } from '@bohemia/game';
+import { updateVillage } from '../../../game/src/application/update-village';
+import { carveCoVillage } from '../../../game/src/domain/village/people/co-village';
+import {
+  carvablePerson,
+  pairSource,
+} from '../../../game/src/domain/village/core/__tests__/co-village-fixtures';
 import { InMemoryVillages } from '../../../game/src/application/__tests__/in-memory-villages';
 import {
   block,
@@ -572,4 +582,96 @@ describe('souběh web × worker nad bohemia_test', () => {
       expect(canonical(village.state)).toBe(canonical(want.state));
     }
   });
+});
+
+describe('souběh dvou pánů nad dvojicí vsí na jedné mapě', () => {
+  it('web uloží akci druhé vsi a worker dopočítá hosta – výsledek má obě změny, mapa je táž', async () => {
+    const mapLandscape = generateLandscape(1);
+    const source = pairSource();
+    const pair = carveCoVillage(source, {
+      hostVillageId: 'host',
+      guestVillageId: 'guest',
+      personId: carvablePerson(source),
+      seed: 777,
+    });
+    const settlements = createSettlementRepository(setup);
+    const repository = createVillageRepository(setup, worldSeed());
+    const seat = await settlements.createSeat({
+      ownerId: 'hrac-a',
+      landscapeSeed: 1,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 0, y: 0 },
+    });
+    const co = await settlements.createCoSettlement({
+      ownerId: 'hrac-b',
+      mapSettlementId: seat!.id,
+    });
+    const host = (await repository.create(seat!.id, 'Host', pair.host))!;
+    const guest = (await repository.create(co!.id, 'Host – druhá', pair.guest))!;
+    // značka mapy nese skutečná id vsí (ne ta z `carveCoVillage`)
+    const realIds = await repository.saveMap(
+      {
+        id: host.id,
+        expectedVersion: host.version,
+        state: { ...pair.host, mapShare: { villageId: host.id, host: true } },
+      },
+      {
+        id: guest.id,
+        expectedVersion: guest.version,
+        state: { ...pair.guest, mapShare: { villageId: guest.id, host: false } },
+      },
+    );
+    expect(realIds).not.toBeNull();
+    const today = pair.host.lastDay + 5;
+
+    const log = new SaveLog();
+    const worker = processDeps(log, 'worker', { lockPool: 2, lock: true });
+    const web = processDeps(log, 'web', { lockPool: 4, lock: true });
+    const site = (state: VillageState): { ok: true; state: VillageState } => {
+      const next = structuredClone(state);
+      next.constructions.push({
+        id: next.nextId++,
+        kind: 'dwelling',
+        startedDay: next.lastDay,
+        cost: 1,
+        done: 0,
+        dwellingType: 'zemnice',
+        position: null,
+        dwellingId: null,
+        fieldId: null,
+      });
+      return { ok: true, state: next };
+    };
+    // web: akce druhého pána pod zámky obou pánů (jako `guardedAction`)
+    const action = runUnderLocks(web.deps.locks, ['hrac-a', 'hrac-b'], () =>
+      withVillageCache(() => updateVillage(web.deps.villages, guest.id, today, mapLandscape, site)),
+    );
+    // worker: dopočítá hosta; obsazený zámek (web) = busy, zkusí znovu v dalším kole
+    const batch = (async (): Promise<string> => {
+      for (let round = 0; round < 200; round++) {
+        const step = await advancePlayer(worker.deps, {
+          playerId: 'hrac-a',
+          today,
+          stepDays: 50,
+        });
+        if (step.outcome === 'failed') return String(step.error?.cause);
+        if (step.outcome === 'done') return 'done';
+        await sleep(3);
+      }
+      return 'busy';
+    })();
+    const [done, outcome] = await Promise.all([action, batch]);
+    await Promise.all([worker.close(), web.close()]);
+    expect(done.ok).toBe(true);
+    expect(outcome).toBe('done');
+
+    const map = (await repository.findMap(host.id))!;
+    expect(map.host.state.lastDay).toBe(today);
+    expect(map.guest.state.lastDay).toBe(today);
+    // akce druhého pána je v obou vsích (jedna mapa), právě jednou
+    const sites = map.host.state.constructions.filter((c) => c.villageId === guest.id);
+    expect(sites).toHaveLength(1);
+    expect(map.guest.state.constructions.filter((c) => c.villageId === guest.id)).toHaveLength(1);
+    expect(canonical(mapPart(map.guest.state))).toBe(canonical(mapPart(map.host.state)));
+  }, 120_000);
 });

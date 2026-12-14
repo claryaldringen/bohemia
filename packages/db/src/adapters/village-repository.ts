@@ -1,4 +1,5 @@
 import { and, asc, between, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   contagionMapAt,
   discoveryYearsAt,
@@ -501,7 +502,27 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
         .from(village)
         .where(inArray(village.settlementId, [...settlementIds]))
         .orderBy(asc(village.createdAt), asc(village.id));
-      return rows.map(toStamp);
+      // držitel druhého sídla na téže mapě (dvojice vsí): sídlo mapy ↔ jeho druhé sídlo
+      const partner = alias(settlement, 'map_partner');
+      const partners = await db
+        .select({ settlementId: settlement.id, ownerId: partner.ownerId })
+        .from(settlement)
+        .innerJoin(
+          partner,
+          and(
+            sql`coalesce(${partner.mapSettlementId}, ${partner.id}) = coalesce(${settlement.mapSettlementId}, ${settlement.id})`,
+            sql`${partner.id} <> ${settlement.id}`,
+            isNull(partner.archivedAt),
+          ),
+        )
+        .where(inArray(settlement.id, [...settlementIds]));
+      const ownerOf = new Map(partners.map((p) => [p.settlementId, p.ownerId]));
+      return rows.map((row) => {
+        const mapPartnerOwnerId = ownerOf.get(row.settlementId);
+        return mapPartnerOwnerId === undefined
+          ? toStamp(row)
+          : { ...toStamp(row), mapPartnerOwnerId };
+      });
     },
 
     async stampsOfVillages(villageIds): Promise<VillageStamp[]> {

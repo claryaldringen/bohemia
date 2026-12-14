@@ -35,3 +35,24 @@ export function runUnderLocks<T>(
   };
   return enter(0);
 }
+
+/**
+ * Jako `runUnderLocks`, ale nikdy nečeká (worker): zámky hráčů se berou po id přes `tryRun`; je-li
+ * kterýkoli obsazený, `run` se nespustí, už vzaté zámky se uvolní a vrátí se `{ ran: false }`.
+ * Dvojice vsí na jedné mapě se dopočítá pod zámky obou pánů (village-core.md – Dopočet ve dvojici).
+ */
+export function tryRunUnderLocks<T>(
+  locks: Pick<PlayerLock, 'tryRun'>,
+  playerIds: readonly string[],
+  run: () => Promise<T>,
+): Promise<{ ran: true; value: T } | { ran: false }> {
+  const ordered = [...new Set(playerIds)].sort();
+  const enter = async (index: number): Promise<{ ran: true; value: T } | { ran: false }> => {
+    const playerId = ordered[index];
+    if (playerId === undefined) return { ran: true, value: await run() };
+    // vnitřní `{ ran: false }` projde ven beze změny, zámky se pouští při návratu z `tryRun`
+    const inner = await locks.tryRun(playerId, () => enter(index + 1));
+    return inner.ran ? inner.value : { ran: false };
+  };
+  return enter(0);
+}

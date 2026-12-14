@@ -1,6 +1,7 @@
 export * from './compute-pause';
 export * from './deps';
 export * from './landscape-cache';
+export * from './owner-today';
 export * from './player-today';
 export * from './village-cache';
 export * from './world';

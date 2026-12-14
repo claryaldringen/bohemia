@@ -852,6 +852,19 @@ describe('druhá ves na mapě', () => {
     expect((await villages.findMap(hostId))?.guest.id).toBe(guestId);
   });
 
+  it('stampsOf doplní držitele druhého sídla na mapě (jen u dvojice)', async () => {
+    const stamps = await villages.stampsOf([settlementId, guestSettlementId]);
+    expect(stamps.find((s) => s.id === hostId)?.mapPartnerOwnerId).toBe('hrac-2');
+    const own = stamps.find((s) => s.id === guestId)?.mapPartnerOwnerId;
+    expect(own).toBeDefined();
+    expect(own).not.toBe('hrac-2');
+    // ves na mapě sama partnera nemá; archivované druhé sídlo se nepočítá
+    await db.execute(
+      sql`UPDATE settlement SET archived_at = now() WHERE id = ${guestSettlementId}`,
+    );
+    expect((await villages.stampsOf([settlementId]))[0]).not.toHaveProperty('mapPartnerOwnerId');
+  });
+
   it('findMap vsi bez druhé vsi, neznámé vsi i druhého sídla bez vsi vrátí null', async () => {
     expect(await villages.findMap(UNKNOWN)).toBeNull();
     expect(await villages.findMap('ne-uuid')).toBeNull();

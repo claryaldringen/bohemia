@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tryRunUnderLocks } from '../locks';
 import { InMemoryPlayerLock } from './in-memory-locks';
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
@@ -38,5 +39,26 @@ describe('InMemoryPlayerLock', () => {
     expect(await lock.run('a', () => Promise.resolve('ok'))).toBe('ok');
     await expect(lock.tryRun('a', () => Promise.reject(new Error('bum2')))).rejects.toThrow('bum2');
     expect(await lock.tryRun('a', () => Promise.resolve(5))).toEqual({ ran: true, value: 5 });
+  });
+  it('tryRunUnderLocks: obsazený druhý zámek nic nespustí a první uvolní', async () => {
+    const lock = new InMemoryPlayerLock();
+    const held = lock.run('b', tick);
+    let ran = false;
+    const busy = await tryRunUnderLocks(lock, ['b', 'a'], async () => {
+      ran = true;
+    });
+    expect(busy).toEqual({ ran: false });
+    expect(ran).toBe(false);
+    // 'a' je zase volný
+    expect(await lock.tryRun('a', () => Promise.resolve(1))).toEqual({ ran: true, value: 1 });
+    await held;
+    // všechny zámky volné – spustí se pod oběma (opakované id se bere jednou)
+    const ok = await tryRunUnderLocks(lock, ['b', 'a', 'a'], async () => {
+      expect(await lock.tryRun('a', () => Promise.resolve(0))).toEqual({ ran: false });
+      expect(await lock.tryRun('b', () => Promise.resolve(0))).toEqual({ ran: false });
+      return 7;
+    });
+    expect(ok).toEqual({ ran: true, value: 7 });
+    expect(await lock.tryRun('b', () => Promise.resolve(2))).toEqual({ ran: true, value: 2 });
   });
 });
