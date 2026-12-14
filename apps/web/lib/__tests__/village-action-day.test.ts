@@ -12,7 +12,11 @@ vi.mock('../db', () => ({
   // zámek v DB jen projde – řazení hlídá fronta v procesu (exclusive.ts)
   getPlayerLock: (): object => ({ run: (_id: string, run: () => Promise<unknown>) => run() }),
 }));
-vi.mock('@bohemia/db', () => ({ createVillageRepository: (): object => ({}) }));
+vi.mock('@bohemia/db', () => ({
+  createVillageRepository: (): object => ({}),
+  createSettlementRepository: (): object => ({}),
+  createTimeOffsetRepository: (): object => ({}),
+}));
 vi.mock('@bohemia/game', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   foundVillageForSettlement: (_deps: unknown, input: { today: number }): Promise<unknown> => {

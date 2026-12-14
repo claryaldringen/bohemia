@@ -1288,12 +1288,16 @@ Dvě vsi dvou pánů stojí na jedné mapě (village-conquest.md). V databázi j
   mapy není aktivní nebo je samo druhým sídlem. `coSettlementsOf(mapSettlementId)` = aktivní druhá
   sídla v pořadí založení. `holderAt` a `occupiedCells` vidí jen sídla mapy.
 - **Vsi** (`VillageRepository`): `findMap(villageId)` vrátí dvojici `{ host, guest }` z kterékoli
-  vsi (null = ves druhou ves nemá). `saveMap(host, guest)` zapíše obě vsi v jedné transakci s kontrolou
+  vsi (null = ves druhou ves nemá). Z vsi hosta najde druhé sídlo aktivní přednostně, jinak archivované
+  (konec hry druhého pána host nezamkne; archivovaná druhá ves se dál nedopočítává pro jejího pána, jen
+  dvojice se bez ní nerozpadne – sloučení map patří do fáze 4). `saveMap(host, guest)` zapíše obě vsi v jedné transakci s kontrolou
   verze každé (`updateState`, sdílené se `save`) a souhrnem k nové verzi; nesedí-li verze jedné,
   vrátí null a nic se nezapíše. `save` vsi se `state.mapShare` vyhodí výjimku – ukládá se jen přes
   `saveMap`. `weatherSeedOf`, `merchantStopsOf`, `discoveriesOf` a `contagionOf` čtou sídlo mapy
-  (`map_settlement_id` ?? vlastní id). Volitelný `ownerTodayOf(settlementId)` (den druhého pána) je
-  port používá `updateVillage` (Úloha 13a); adaptér ho dostane s workerem v Úloze 13b. `assignWorldCell`
+  (`map_settlement_id` ?? vlastní id) jedním dotazem (`coalesce` v podmínce, bez dotazu navíc pro
+  jedinou ves). Volitelný `ownerTodayOf(settlementId)` (den druhého pána) je port, který používá
+  `updateVillage`; skládá ho `createOwnerAwareVillages` (`packages/server/src/deps.ts`) pro worker i
+  web. `assignWorldCell`
   vrací druhé sídlo přes `toSettlements` (typ sídla mapy a `mapSettlementId`); `ownersWithManyActive` počítá
   druhá sídla taky (ve fázi 2 mají jiného držitele než host).
 - **Paměť** (`packages/server/src/village-cache.ts`): `findMap` záznamy zapamatuje, `saveMap` obě vsi

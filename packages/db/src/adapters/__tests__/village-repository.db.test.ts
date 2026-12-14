@@ -955,4 +955,35 @@ describe('druhá ves na mapě', () => {
     expect(await villages.weatherSeedOf(guestSettlementId)).toBe(4242);
     expect(await villages.weatherSeedOf(settlementId)).toBe(4242);
   });
+
+  it('zastávky, novinky i nákazy druhého sídla jsou ze sídla mapy', async () => {
+    await db.execute(sql`UPDATE settlement SET grid_x = 7, grid_y = 3 WHERE id = ${settlementId}`);
+    await db.execute(
+      sql`UPDATE settlement SET grid_x = NULL, grid_y = NULL WHERE id = ${guestSettlementId}`,
+    );
+    expect(await villages.merchantStopsOf!(guestSettlementId)).toEqual(
+      await villages.merchantStopsOf!(settlementId),
+    );
+    expect(await villages.discoveriesOf!(guestSettlementId)).toBe('in-world');
+    expect(await villages.contagionOf!(guestSettlementId)).toEqual(
+      await villages.contagionOf!(settlementId),
+    );
+    expect(await villages.merchantStopsOf!(UNKNOWN)).toBeNull();
+    expect(await villages.weatherSeedOf(UNKNOWN)).toBeNull();
+  });
+
+  it('findMap vrátí i archivované druhé sídlo (host zůstane funkční), aktivní přednostně', async () => {
+    await db.execute(
+      sql`UPDATE settlement SET archived_at = now() WHERE id = ${guestSettlementId}`,
+    );
+    expect((await villages.findMap(hostId))?.guest.id).toBe(guestId);
+    expect((await villages.findMap(guestId))?.host.id).toBe(hostId);
+    // nové aktivní druhé sídlo má přednost před archivovaným
+    const fresh = await createSettlementRepository(db).createCoSettlement({
+      ownerId: 'hrac-2',
+      mapSettlementId: settlementId,
+    });
+    const freshVillage = await villages.create(fresh!.id, 'Nová', state());
+    expect((await villages.findMap(hostId))?.guest.id).toBe(freshVillage!.id);
+  });
 });

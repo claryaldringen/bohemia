@@ -5,7 +5,6 @@ import {
   createSettlementRepository,
   createStewardshipRepository,
   createVassalageRepository,
-  createVillageRepository,
 } from '@bohemia/db';
 import {
   baptizeLord,
@@ -128,7 +127,12 @@ import {
 } from '@bohemia/game';
 import { getDatabase, getPlayerLock } from './db';
 import { exclusivePlayer, exclusivePlayers } from './exclusive';
-import { cachedVillages, currentWorld, withVillageCache, worldSeed } from '@bohemia/server';
+import {
+  createOwnerAwareVillages,
+  currentWorld,
+  withVillageCache,
+  worldSeed,
+} from '@bohemia/server';
 import {
   currentStewardViewStampOfPlayer,
   currentViewStampOfPlayer,
@@ -187,8 +191,12 @@ type Context =
     }
   | Failure;
 
+/**
+ * Úložiště vsí z `createGameDeps` – nese `ownerTodayOf`, takže akce nad dvojicí vsí na mapě
+ * dopočte nejvýš do dne druhého pána (plán dobytí vsi, rozhodnutí 7), stejně jako worker.
+ */
 function villages(): VillageRepository {
-  return cachedVillages(createVillageRepository(getDatabase(), worldSeed()));
+  return createOwnerAwareVillages(getDatabase());
 }
 
 /** Ves `villageId` hráče s krajinou jejího sídla a jeho dnešní den – společný začátek akcí. */

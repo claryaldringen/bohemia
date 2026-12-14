@@ -797,7 +797,8 @@ const CO_VILLAGE_MAX_YEARS = 20;
  * rodu a jejich ženy), proto se ves hosta dopočítává po ročních krocích, dokud `carvablePersonOf`
  * nějakou nenajde (nejvýš `CO_VILLAGE_MAX_YEARS` let; nikdo nový nevzniká). Oba hráči pak dostanou
  * stejný posun času, aby jejich dny sedaly na dopočítaný den hosta (druhá ves začíná tamtéž).
- * Nenajde-li se domácnost, vrátí se prázdný seznam řádků a důvod.
+ * Nenajde-li se domácnost, vrátí se prázdný seznam řádků a důvod; ves Kroka už je dopočtená, proto se
+ * posun času prodlouží vždy. Správce se vypíná v `finally`.
  */
 async function createCoVillage(
   deps: GameDeps,
@@ -819,22 +820,28 @@ async function createCoVillage(
   let day = today;
   let years = 0;
   let personId: number | null = null;
-  for (; years <= CO_VILLAGE_MAX_YEARS && day <= LAST_WORLD_DAY; years++, day += 365) {
-    const host = await loadVillage(deps, { villageId: hostVillage.id, today: day, landscape });
-    if (!host) throw new Error('Ves hostu zmizela.');
-    personId = carvablePersonOf(host.state);
-    if (personId !== null) break;
+  try {
+    for (; years <= CO_VILLAGE_MAX_YEARS && day <= LAST_WORLD_DAY; years++, day += 365) {
+      const host = await loadVillage(deps, { villageId: hostVillage.id, today: day, landscape });
+      if (!host) throw new Error('Ves hostu zmizela.');
+      personId = carvablePersonOf(host.state);
+      if (personId !== null) break;
+    }
+  } finally {
+    // správce se vypne i při chybě dopočtu (jinak by Krok zůstal se zapnutým správcem)
+    const off = await setSteward(deps, { ...steward, today: day, on: false });
+    if (!off.ok) console.error(`Správce ve vsi Kroka se nepodařilo vypnout: ${off.reason}`);
   }
-  const off = await setSteward(deps, { ...steward, today: day, on: false });
-  if (!off.ok) throw new Error(`Správce ve vsi Kroka: ${off.reason}`);
+  // Ves Kroka je už uložená ke dni `day` – posun času obou hráčů se prodlouží vždy, i když se
+  // domácnost nenašla (jinak by Krok stál v budoucnosti a jeho akce by házely „ves je dopočítaná“).
+  const shift = day - today;
+  for (const playerId of [hostId, guestId]) await offsets.extend(playerId, shift, LAST_WORLD_DAY);
   if (personId === null) {
     console.log(
-      `Druhá ves se nezaložila: ve vsi Kroka není ani po ${CO_VILLAGE_MAX_YEARS} letech domácnost bez muže rodu.`,
+      `Druhá ves se nezaložila: ve vsi Kroka není ani po ${CO_VILLAGE_MAX_YEARS} letech domácnost bez muže rodu (ves dopočtena o ${shift} dní, posun času obou hráčů prodloužen).`,
     );
     return [];
   }
-  const shift = day - today;
-  for (const playerId of [hostId, guestId]) await offsets.extend(playerId, shift, LAST_WORLD_DAY);
   console.log(
     `Druhá ves: ves Kroka dopočtena o ${years} let (${shift} dní), posun času obou hráčů.`,
   );

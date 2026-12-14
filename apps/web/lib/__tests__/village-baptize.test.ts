@@ -18,6 +18,7 @@ vi.mock('../db', () => ({
 }));
 vi.mock('@bohemia/db', () => ({
   createVillageRepository: (): object => ({ find: () => Promise.resolve(null) }),
+  createTimeOffsetRepository: (): object => ({}),
   createSettlementRepository: (): object => ({}),
   createHouseRepository: (): object => ({}),
   createStewardshipRepository: (): object => ({}),

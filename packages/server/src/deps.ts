@@ -221,6 +221,26 @@ export interface GameDeps {
 }
 
 /**
+ * Úložiště vsí s mezipamětí dotazů a `ownerTodayOf` (den dvojice vsí na mapě = nejmenší z dnů obou
+ * pánů, plán dobytí vsi, rozhodnutí 7). Společné pro `createGameDeps` (worker) i akce nad vsí na
+ * webu – jinak by akce hráče napřed posunula dvojici za den druhého pána.
+ */
+export function createOwnerAwareVillages(
+  db: Database,
+  settlements: Pick<SettlementRepository, 'find'> = createSettlementRepository(db),
+): VillageRepository {
+  return cachedVillages({
+    ...createVillageRepository(db, worldSeed()),
+    ownerTodayOf: ownerTodayOf({
+      settlements,
+      offsets: createTimeOffsetRepository(db),
+      now: () => new Date(),
+      world: currentWorld,
+    }),
+  });
+}
+
+/**
  * Skládání závislostí pro oba vstupní body (web, worker): Drizzle repozitáře, paměť vsí na
  * jeden požadavek (`cachedVillages`), sdílená mezipaměť krajin, přestávky dlouhého dopočtu
  * (`pause` – každý vstupní bod má své) a zámek hráče (`createPlayerLocks` – jeden na proces).
@@ -242,15 +262,7 @@ export function createGameDeps(
   const seed = worldSeed();
   const settlements = createSettlementRepository(db);
   // den dvojice vsí na mapě = nejmenší z dnů obou pánů (`ownerTodayOf` – posun času držitele sídla)
-  const villages = cachedVillages({
-    ...createVillageRepository(db, seed),
-    ownerTodayOf: ownerTodayOf({
-      settlements,
-      offsets: createTimeOffsetRepository(db),
-      now,
-      world: currentWorld,
-    }),
-  });
+  const villages = createOwnerAwareVillages(db, settlements);
   const caravans = createCaravanRepository(db);
   // muži rodu postoupené vsi nesou stopy přepadení z map cesty (news.md – Přepadení karavany, bod 2)
   const cedeDeps = { houses, settlements, villages, locks: options.locks, caravans };

@@ -217,14 +217,9 @@ async function writeYearRows(
  */
 export function createVillageRepository(db: Database, worldSeed: number): VillageRepository {
   // Druhé sídlo na mapě čte seed počasí, zastávky, novinky i nákazy ze sídla mapy – krajina je táž.
-  const mapSettlementOf = async (settlementId: string): Promise<string> => {
-    const [row] = await db
-      .select({ mapSettlementId: settlement.mapSettlementId })
-      .from(settlement)
-      .where(eq(settlement.id, settlementId))
-      .limit(1);
-    return row?.mapSettlementId ?? settlementId;
-  };
+  // Jedna podmínka místo samostatného dotazu navíc: sídlo mapy, nebo samo sebe (jediná ves).
+  const mapSettlementIs = (settlementId: string): SQL =>
+    sql`${settlement.id} = coalesce((select s2.map_settlement_id from settlement s2 where s2.id = ${settlementId}::uuid), ${settlementId}::uuid)`;
   // Hledání podle klíče založení jde přes unikátní index `village_origin_uq` (sloupec `origin`).
   const byOrigin = async (origin: string): Promise<VillageRecord | null> => {
     const [row] = await db
@@ -273,7 +268,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ weatherSeed: settlement.weatherSeed })
         .from(settlement)
-        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
+        .where(mapSettlementIs(settlementId))
         .limit(1);
       return row?.weatherSeed ?? null;
     },
@@ -283,7 +278,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY, skeleton: settlement.skeleton })
         .from(settlement)
-        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
+        .where(mapSettlementIs(settlementId))
         .limit(1);
       if (!row) return null;
       const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
@@ -303,7 +298,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY })
         .from(settlement)
-        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
+        .where(mapSettlementIs(settlementId))
         .limit(1);
       if (!row) return null;
       // ves ve světě zná novinky jen ze zpráv (news.md – Objevy z ciziny); odříznutý nováček (sídlo
@@ -317,7 +312,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY })
         .from(settlement)
-        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
+        .where(mapSettlementIs(settlementId))
         .limit(1);
       if (!row) return null;
       // odříznutý nováček (sídlo bez políčka světa) nákazy nemá (plán 2026-12-04-plagues.md –
@@ -427,12 +422,14 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
         .where(eq(village.id, villageId))
         .limit(1);
       if (!own) return null;
-      // z druhé vsi sídlo mapy přímo, z vsi hostu aktivní druhé sídlo na jeho mapě
+      // z druhé vsi sídlo mapy přímo, z vsi hostu druhé sídlo na jeho mapě – aktivní přednostně,
+      // jinak archivované (konec hry druhého pána host nezamkne; archiv hostu se tolerovat umí také)
       const hostSettlementId = own.mapSettlementId ?? own.settlementId;
       const co = await db
         .select({ id: settlement.id })
         .from(settlement)
-        .where(and(eq(settlement.mapSettlementId, hostSettlementId), isNull(settlement.archivedAt)))
+        .where(eq(settlement.mapSettlementId, hostSettlementId))
+        .orderBy(sql`${settlement.archivedAt} NULLS FIRST`, sql`${settlement.createdAt} DESC`)
         .limit(1);
       const guestSettlementId = co[0]?.id;
       if (guestSettlementId === undefined) return null;

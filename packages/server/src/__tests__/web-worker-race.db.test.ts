@@ -7,10 +7,11 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createDatabase,
   createSettlementRepository,
+  createTimeOffsetRepository,
   createVillageRepository,
   createWorldQueue,
   schema,
@@ -38,6 +39,7 @@ import {
   type WorldStepDeps,
 } from '@bohemia/game';
 // updateVillage, carveCoVillage a fixtury dvojice balík @bohemia/game neexportuje (jako InMemoryVillages)
+import { saveVillage } from '../../../game/src/application/save-village';
 import { updateVillage } from '../../../game/src/application/update-village';
 import { carveCoVillage } from '../../../game/src/domain/village/people/co-village';
 import {
@@ -49,8 +51,8 @@ import {
   block,
   makeLandscape,
 } from '../../../game/src/domain/village/__tests__/placement-fixtures';
-import { createPlayerLocks } from '../deps';
-import { worldSeed } from '../world';
+import { createOwnerAwareVillages, createPlayerLocks } from '../deps';
+import { currentWorld, worldDayOf, worldSeed } from '../world';
 import { cachedVillages, withVillageCache } from '../village-cache';
 
 const URL = testDatabaseUrl();
@@ -585,44 +587,69 @@ describe('souběh web × worker nad bohemia_test', () => {
   });
 });
 
+/** Dvojice vsí na jedné mapě v DB: host `hrac-a` (sídlo mapy) a druhá ves `hrac-b` (značky mapy nesou skutečná id). */
+async function createPairInDb(): Promise<{
+  pair: { host: VillageState; guest: VillageState };
+  repository: VillageRepository;
+  host: { id: string; version: number };
+  guest: { id: string; version: number };
+  guestSettlementId: string;
+}> {
+  const source = pairSource();
+  const pair = carveCoVillage(source, {
+    hostVillageId: 'host',
+    guestVillageId: 'guest',
+    personId: carvablePerson(source),
+    seed: 777,
+  });
+  const settlements = createSettlementRepository(setup);
+  const repository = createVillageRepository(setup, worldSeed());
+  const seat = await settlements.createSeat({
+    ownerId: 'hrac-a',
+    landscapeSeed: 1,
+    layerVersions: CURRENT_LAYER_VERSIONS,
+    worldCell: { x: 0, y: 0 },
+  });
+  const co = await settlements.createCoSettlement({ ownerId: 'hrac-b', mapSettlementId: seat!.id });
+  const host = (await repository.create(seat!.id, 'Host', pair.host))!;
+  const guest = (await repository.create(co!.id, 'Host – druhá', pair.guest))!;
+  const saved = await repository.saveMap(
+    {
+      id: host.id,
+      expectedVersion: host.version,
+      state: { ...pair.host, mapShare: { villageId: host.id, host: true } },
+    },
+    {
+      id: guest.id,
+      expectedVersion: guest.version,
+      state: { ...pair.guest, mapShare: { villageId: guest.id, host: false } },
+    },
+  );
+  expect(saved).not.toBeNull();
+  return { pair, repository, host: saved!.host, guest: saved!.guest, guestSettlementId: co!.id };
+}
+
+/** Staveniště jako akce hráče ve vsi. */
+const startSite = (state: VillageState): { ok: true; state: VillageState } => {
+  const next = structuredClone(state);
+  next.constructions.push({
+    id: next.nextId++,
+    kind: 'dwelling',
+    startedDay: next.lastDay,
+    cost: 1,
+    done: 0,
+    dwellingType: 'zemnice',
+    position: null,
+    dwellingId: null,
+    fieldId: null,
+  });
+  return { ok: true, state: next };
+};
+
 describe('souběh dvou pánů nad dvojicí vsí na jedné mapě', () => {
   it('web uloží akci druhé vsi a worker dopočítá hosta – výsledek má obě změny, mapa je táž', async () => {
     const mapLandscape = generateLandscape(1);
-    const source = pairSource();
-    const pair = carveCoVillage(source, {
-      hostVillageId: 'host',
-      guestVillageId: 'guest',
-      personId: carvablePerson(source),
-      seed: 777,
-    });
-    const settlements = createSettlementRepository(setup);
-    const repository = createVillageRepository(setup, worldSeed());
-    const seat = await settlements.createSeat({
-      ownerId: 'hrac-a',
-      landscapeSeed: 1,
-      layerVersions: CURRENT_LAYER_VERSIONS,
-      worldCell: { x: 0, y: 0 },
-    });
-    const co = await settlements.createCoSettlement({
-      ownerId: 'hrac-b',
-      mapSettlementId: seat!.id,
-    });
-    const host = (await repository.create(seat!.id, 'Host', pair.host))!;
-    const guest = (await repository.create(co!.id, 'Host – druhá', pair.guest))!;
-    // značka mapy nese skutečná id vsí (ne ta z `carveCoVillage`)
-    const realIds = await repository.saveMap(
-      {
-        id: host.id,
-        expectedVersion: host.version,
-        state: { ...pair.host, mapShare: { villageId: host.id, host: true } },
-      },
-      {
-        id: guest.id,
-        expectedVersion: guest.version,
-        state: { ...pair.guest, mapShare: { villageId: guest.id, host: false } },
-      },
-    );
-    expect(realIds).not.toBeNull();
+    const { pair, repository, host, guest } = await createPairInDb();
     const today = pair.host.lastDay + 5;
 
     const log = new SaveLog();
@@ -675,4 +702,58 @@ describe('souběh dvou pánů nad dvojicí vsí na jedné mapě', () => {
     expect(map.guest.state.constructions.filter((c) => c.villageId === guest.id)).toHaveLength(1);
     expect(canonical(mapPart(map.guest.state))).toBe(canonical(mapPart(map.host.state)));
   }, 120_000);
+  it('web: akce pána, který je napřed, nepřesune dvojici za den druhého pána', async () => {
+    // hrac-b je o 3 dny napřed před hrac-a; svět běží tak, že dnes je pár dní po stavu dvojice
+    const { pair, repository, host, guest } = await createPairInDb();
+    const dayMs = 86_400_000 / 1000; // jeden herní den světa o délce 365 skutečných dní
+    const now = Date.now();
+    const start = now - (pair.host.lastDay + 5.5) * dayMs;
+    vi.stubEnv('WORLD_START', new Date(start).toISOString());
+    vi.stubEnv('WORLD_END', new Date(start + 365 * 86_400_000).toISOString());
+    try {
+      const offsets = createTimeOffsetRepository(setup);
+      await offsets.extend('hrac-b', 3, 100_000);
+      const world = worldDayOf(now, currentWorld());
+      expect(world.ok).toBe(true);
+      const dayA = world.ok ? world.day : 0;
+      const dayB = dayA + 3;
+      // úložiště, které web používá pro akce nad vsí (`createOwnerAwareVillages`)
+      const villages = createOwnerAwareVillages(setup);
+      const done = await withVillageCache(() =>
+        updateVillage(villages, guest.id, dayB, generateLandscape(1), startSite),
+      );
+      expect(done.ok).toBe(true);
+      const map = (await repository.findMap(host.id))!;
+      // den dvojice = den pána napřed omezený dnem druhého pána (hrac-a)
+      expect(map.host.state.lastDay).toBe(dayA);
+      expect(map.guest.state.lastDay).toBe(dayA);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 120_000);
+
+  it('host s archivovaným druhým sídlem se dál dopočítává i ukládá', async () => {
+    const { pair, repository, host, guestSettlementId } = await createPairInDb();
+    await setup.execute(
+      sql`UPDATE settlement SET archived_at = now() WHERE id = ${guestSettlementId}`,
+    );
+    const today = pair.host.lastDay + 2;
+    const done = await withVillageCache(() =>
+      updateVillage(repository, host.id, today, generateLandscape(1), (s) => ({
+        ok: true,
+        state: s,
+      })),
+    );
+    expect(done.ok).toBe(true);
+    const fresh = (await repository.find(host.id))!;
+    expect(fresh.state.lastDay).toBe(today);
+    expect(await saveVillage(repository, fresh, fresh.state)).not.toBeNull();
+  }, 120_000);
+
+  it('ves s mapShare bez záznamu druhé vsi vyhodí', async () => {
+    const { repository, host, guest } = await createPairInDb();
+    await setup.execute(sql`DELETE FROM village WHERE id = ${guest.id}`);
+    const rec = (await repository.find(host.id))!;
+    await expect(saveVillage(repository, rec, rec.state)).rejects.toThrow(/druhá ves/);
+  });
 });

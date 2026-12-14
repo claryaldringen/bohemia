@@ -784,6 +784,8 @@ it('zámek druhého pána obsazený → busy a nic se neuloží', async () => {
 - [ ] **Step 4:** Testy → PASS. `TEST_DATABASE=bohemia_test_map npm run test:db` → PASS.
 - [ ] **Step 5:** Docs, kontroly, commit `feat(worker): dvě vsi na mapě pod zámky obou pánů`.
 
+**Hotovo – odchylky:** pole `mapPartnerOwnerId` ve `stampsOf` se nepoužilo – dvojici hlídá samostatný volitelný port `mapPartnerOwnersOf(settlementIds)` (jeden dotaz po indexech sídel; `stampsOf` zůstal levný). Webové akce nad vsí dostaly `ownerTodayOf` až v závěrečné opravě (`createOwnerAwareVillages` v `packages/server/src/deps.ts`).
+
 ---
 
 ### Task 14: Svět výprav – obě vsi v `CampaignMap.villageIds`
@@ -844,6 +846,8 @@ it('buildingVillageId: obydlí bez značky patří hostu, se značkou své vsi',
 - [ ] **Step 3:** Implementovat. `grep -rn "villageIds\[0\]" packages apps --include="*.ts" | grep -v __tests__` musí po úloze vrátit jen `map-host.ts`.
 - [ ] **Step 4:** Testy → PASS. `cd packages/game && npx vitest run src/domain/war src/application --testTimeout=30000` → PASS.
 - [ ] **Step 5:** Docs, kontroly, commit `feat(game): svět výprav zná obě vsi na mapě`.
+
+**Hotovo – odchylky:** staveniště a obydlí na mapě patří vsi podle `villageId` značky, bez ní hostu (`buildingVillageId`, `mapHostId`); `buildingVillageId` zatím nemá volajícího mimo testy (použije ji fáze 3).
 
 ---
 
@@ -961,6 +965,8 @@ it('druhou druhou ves addCoVillage odmítne', async () => {
   - spustit `E2E_PORT=3019 TEST_DATABASE=bohemia_test_map npm run test:e2e:worker -- co-village` → PASS.
 - [ ] **Step 5:** `TEST_DATABASE=bohemia_test_map npm run test:db` → PASS. Pak celé `E2E_PORT=3019 TEST_DATABASE=bohemia_test_map npm run test:e2e` sériově → PASS.
 - [ ] **Step 6:** Docs, kontroly, commit `feat: vývojová druhá ves na mapě a e2e dvou vsí`.
+
+**Hotovo – odchylky:** seed druhou ves nezakládá z čerstvého hosta – na dobu dopočtu zapne ve vsi Kroka správce (jinak domácnost bez muže rodu nevznikne), dopočítává ji po ročních krocích a oběma hráčům prodlouží posun času (i když se domácnost nenašla).
 
 ---
 

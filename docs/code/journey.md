@@ -339,7 +339,7 @@ je hráč pošle“). Výprava je jedna na hráče; ves člověka je `ref.villag
   se nemění.
 - `domain/war/map-host.ts`: `mapHostId(map)` – ves, která drží mapu (mřížka, cesty, terén, zvěř,
   zprávy mapy, trh a jídlo na cestě, výběr zboží z budov hosta); `buildingVillageId(map, dwelling)` –
-  ves obydlí podle `villageId` značky, bez ní host. Všechna dřívější místa `villageIds[0]` volají
+  ves obydlí podle `villageId` značky, bez ní host (zatím bez volajícího mimo testy – použije ji fáze 3). Všechna dřívější místa `villageIds[0]` volají
   `mapHostId`; druhou ves jako obchodníka nebo zdroj jídla přinese fáze 3.
 
 ## Úložiště (Úloha 3 – `packages/db`)

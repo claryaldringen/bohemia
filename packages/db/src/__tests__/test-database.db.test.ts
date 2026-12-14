@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { CURRENT_LAYER_VERSIONS } from '@bohemia/game';
 import { createDatabase } from '../client';
 import { schema } from '../index';
-import { prepareTestDatabase, testDatabaseUrl } from '../test-database';
+import { prepareTestDatabase, restoreSettlementIndexes, testDatabaseUrl } from '../test-database';
 
 // Příprava testovací databáze (globalSetup `test:db` i e2e) vrací indexy tabulky `settlement` do
 // stavu z migrací. Test migrace 0013 je za běhu mění; přerušený běh by databázi nechal bez
@@ -69,5 +69,12 @@ describe('příprava testovací databáze', () => {
 
     expect((await settlementIndexes()).sort()).toEqual(before.sort());
     expect(await db.select().from(schema.settlement)).toHaveLength(1);
+  });
+});
+
+describe('restoreSettlementIndexes', () => {
+  it('na zdravé databázi nic neopraví (jinak by se při každé přípravě mazala sídla)', async () => {
+    await prepareTestDatabase();
+    expect(await restoreSettlementIndexes(db.$client)).toBe(false);
   });
 });

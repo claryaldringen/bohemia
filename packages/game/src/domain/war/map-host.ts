@@ -9,7 +9,10 @@ export function mapHostId(map: Pick<CampaignMap, 'villageIds'>): string | undefi
   return map.villageIds[0];
 }
 
-/** Ves, které patří budova na mapě: `villageId` obydlí (značka druhé vsi), jinak host. */
+/**
+ * Ves, které patří budova na mapě: `villageId` obydlí (značka druhé vsi), jinak host. Zatím bez
+ * volajícího mimo testy – použije ji fáze 3 (druhá ves jako obchodník a zdroj jídla).
+ */
 export function buildingVillageId(
   map: Pick<CampaignMap, 'villageIds'>,
   dwelling: { villageId?: string },
