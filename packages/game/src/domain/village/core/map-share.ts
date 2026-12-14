@@ -122,7 +122,9 @@ export const VILLAGE_KEY_SCOPE: VillageKeyScope = {
   walkLayoutKey: 'map', // otisk mapy, píše krok mapy
   places: 'map',
   placesKey: 'map', // otisk mapy, píše krok mapy
-  routes: 'map',
+  // trasy a provoz počítá `refreshWalkDistancesSteps` z domácností vsi (obsazenost, dosah, váhy) –
+  // každá ves má své; `walkLayoutKey` a `placesKey` výše jsou otisk mapy, ne vsi
+  routes: 'own',
   waterCart: 'own', // jízda vozu vsi
   waterCart4: 'own', // jízda vozu vsi
   // `roads.v2` je příznak převodu sítě cest (`withRoadsV2`, píše `roads.roads`) – proto mapa

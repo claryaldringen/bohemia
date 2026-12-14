@@ -155,21 +155,21 @@ describe('sčet provozu cest u dvou vsí na jedné mapě', () => {
     const landscape = null as unknown as Landscape;
     const visits = (v: VillageState): number =>
       Object.fromEntries(v.roads!.visits!.byKey)['dwelling:1'] ?? 0;
-    const settle = (v: VillageState, day: number, perDay: number): void => {
-      v.routes = { visits: [['dwelling:1', perDay]] } as unknown as typeof v.routes;
-      settleVillageRoads(v, day, landscape);
-    };
+    // každá ves má své trasy (`routes` je vlastní) – provoz 2 a 3 cesty za den
+    host.routes = { visits: [['dwelling:1', 2]] } as unknown as typeof host.routes;
+    guest.routes = { visits: [['dwelling:1', 3]] } as unknown as typeof guest.routes;
+    const settle = (v: VillageState, day: number): void => settleVillageRoads(v, day, landscape);
     // 1. v měsíci: host sčítá první a předá mapu, pak sčítá druhá ves
-    settle(host, start + 30, 2);
+    settle(host, start + 30);
     guest = withMapPart(guest, mapPart(host));
-    settle(guest, start + 30, 3);
+    settle(guest, start + 30);
     host = withMapPart(host, mapPart(guest));
     expect(visits(host)).toBe(60);
     expect(visits(guest)).toBe(90);
     // druhá ves sčítá o 15 dní později sama (přepočet tras), host až za měsíc
-    settle(guest, start + 45, 3);
+    settle(guest, start + 45);
     host = withMapPart(host, mapPart(guest));
-    settle(host, start + 60, 2);
+    settle(host, start + 60);
     expect(visits(guest)).toBe(135);
     expect(visits(host)).toBe(120);
   });
