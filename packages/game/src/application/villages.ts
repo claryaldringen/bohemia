@@ -24,6 +24,19 @@ export interface VillageRecord {
   version: number;
 }
 
+/** Dvojice vsí na jedné mapě – host (sídlo mapy) a druhá ves (village-conquest.md). */
+export interface VillageMapRecords {
+  host: VillageRecord;
+  guest: VillageRecord;
+}
+
+/** Zápis jedné vsi dvojice: nový stav, verze, na které stojí, a řádky deníku za dokončené roky. */
+export interface MapWrite {
+  state: VillageState;
+  expectedVersion: number;
+  yearRows?: readonly VillageYearRow[];
+}
+
 /**
  * Co se o vsi dá zjistit bez načtení stavu: id, sídlo, jméno, verze a do kterého dne je
  * dopočítaná (`state.lastDay`) a jestli spí – dotazování na ves podle toho pozná, že se nic nezměnilo.
@@ -90,6 +103,7 @@ export interface VillageRepository {
    * jiný požadavek) – pak vrátí null a nic nezmění. Vrácený záznam nese předaný stav (ne kopii
    * z úložiště) s novou verzí. `yearRows` = řádky deníku vsí za roky dokončené při dopočtu –
    * zapíšou se v témže uložení (jedna ves a rok = jeden řádek, opakovaný zápis ho přepíše).
+   * Stav se sdílenou mapou (`state.mapShare`) odmítne výjimkou – ukládá se jen přes `saveMap`.
    */
   save(
     villageId: string,
@@ -97,6 +111,25 @@ export interface VillageRepository {
     expectedVersion: number,
     yearRows?: readonly VillageYearRow[],
   ): Promise<VillageRecord | null>;
+  /**
+   * Dvojice vsí na jedné mapě z kterékoli z nich; null = ves nemá druhou ves na mapě (nebo druhé
+   * sídlo ještě ves nemá).
+   */
+  findMap(villageId: string): Promise<VillageMapRecords | null>;
+  /**
+   * Zapíše obě vsi dvojice v jedné transakci s kontrolou verze každé (jako `save`); verze jedné
+   * nesedí → null a nic se nezapíše. Jediný způsob, jak uložit ves se sdílenou mapou (`save` ji
+   * odmítne výjimkou).
+   */
+  saveMap(
+    host: MapWrite & { id: string },
+    guest: MapWrite & { id: string },
+  ): Promise<VillageMapRecords | null>;
+  /**
+   * Herní den držitele sídla `settlementId` (den dvojice = nejmenší z dnů obou pánů). Chybí (testy
+   * jádra, kalibrace) – platí den volajícího.
+   */
+  readonly ownerTodayOf?: (settlementId: string) => Promise<number>;
   /** Přejmenuje ves (stav ani verzi nemění); false = ves neexistuje. */
   rename(villageId: string, name: string): Promise<boolean>;
   /** Otisky všech vsí sídel `settlementIds` v pořadí založení – bez načtení stavu (levný dotaz). */

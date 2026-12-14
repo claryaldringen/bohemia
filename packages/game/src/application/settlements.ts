@@ -42,7 +42,18 @@ export interface Settlement {
    * se stezkou, bez řeky (world.md – Ves syna na suché mapě nebo na stezce).
    */
   skeleton?: SkeletonSlice | null;
+  /**
+   * Druhé sídlo na téže mapě (dobytí vsi – village-conquest.md): id sídla mapy (hostitele).
+   * Chybí nebo null = sídlo mapy. Druhé sídlo má krajinu, mřížku a prémiový typ sídla mapy.
+   */
+  mapSettlementId?: string | null;
   createdAt: Date;
+}
+
+/** Druhé sídlo na mapě `mapSettlementId` pro nového držitele `ownerId`. */
+export interface NewCoSettlement {
+  ownerId: string;
+  mapSettlementId: string;
 }
 
 /**
@@ -105,10 +116,20 @@ export interface SettlementRepository {
   /** Aktivní mapy všech hráčů s polohou v mřížce světa – vstup umístění nového hráče. */
   occupiedCells(): Promise<OccupiedCell[]>;
   /**
-   * Držitel (hráč) aktivní mapy na políčku mřížky světa `cell`; prázdné políčko null. Jedno
+   * Držitel (hráč) aktivní mapy na políčku mřížky světa `cell` (jen sídlo mapy, ne druhé sídlo
+   * na ní – to je `coSettlementsOf`); prázdné políčko null. Jedno
    * políčko – na rozdíl od `occupiedCells` nečte celý svět (výjezdy a válka – `houseAtWarOn`).
    */
   holderAt(cell: WorldCell): Promise<string | null>;
+  /**
+   * Druhé sídlo na téže mapě: kopie `landscape_seed`, `layer_versions`, `skeleton`, `weather_seed`,
+   * `grid_*` a `local_*` sídla mapy; `premium_type` zůstane null, ale `Settlement.premiumType`
+   * dostane typ sídla mapy (krajina je táž). Null = mapa už druhou ves má, nebo sídlo mapy není
+   * aktivní (nebo samo je druhé sídlo).
+   */
+  createCoSettlement(input: NewCoSettlement): Promise<Settlement | null>;
+  /** Aktivní druhá sídla sídla mapy `mapSettlementId` – v pořadí založení. */
+  coSettlementsOf(mapSettlementId: string): Promise<Settlement[]>;
   /**
    * Dá sídlu bez polohy políčko mřížky (sídelní sídlo z doby před mřížkou – (0, 0)); sídlo,
    * které polohu už má, nemění. Vrátí sídlo s polohou, neznámé nebo archivované null.

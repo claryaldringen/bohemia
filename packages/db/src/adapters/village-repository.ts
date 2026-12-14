@@ -1,4 +1,4 @@
-import { and, asc, between, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import {
   contagionMapAt,
   discoveryYearsAt,
@@ -9,6 +9,7 @@ import {
   type DiscoveryYears,
   type MerchantStop,
   type VillageDigestRecord,
+  type VillageMapRecords,
   type VillageRecord,
   type VillageRepository,
   type VillageStamp,
@@ -148,6 +149,63 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
 }
 
 /**
+ * Zápis stavu vsi s kontrolou verze. Zpět jen identitu, jméno a verzi – stav (u velké vsi přes
+ * 1 MB JSON) má volající v ruce. Napřed bez země (otisk země se shoduje s uloženým – zem se
+ * nepřepíše ani nekomprimuje); když se nic nezapsalo, zem se změnila (nebo jde o starý řádek bez
+ * `land_hash`), nebo je verze jiná – druhý pokus zapíše i zem a o konfliktu verze rozhodne sám.
+ */
+async function updateState(
+  tx: Pick<Database, 'update'>,
+  villageId: string,
+  state: VillageRecord['state'],
+  expectedVersion: number,
+): Promise<SavedRow | undefined> {
+  const encoded = encodeVillageState(state);
+  const values = {
+    ...written(encoded, state, sql`${village.version} + 1`),
+    version: sql`${village.version} + 1`,
+    updatedAt: sql`now()`,
+  };
+  const sameVersion = and(eq(village.id, villageId), eq(village.version, expectedVersion));
+  const returning = {
+    id: village.id,
+    settlementId: village.settlementId,
+    name: village.name,
+    version: village.version,
+  };
+  const [kept] = await tx
+    .update(village)
+    .set(values)
+    .where(and(sameVersion, eq(village.landHash, encoded.landHash)))
+    .returning(returning);
+  if (kept) return kept;
+  const [rewritten] = await tx
+    .update(village)
+    .set({ ...values, stateLand: encoded.land() })
+    .where(sameVersion)
+    .returning(returning);
+  return rewritten;
+}
+
+/** Verze jedné vsi dvojice nesedí – `saveMap` vrátí transakci zpět. */
+class MapVersionConflict extends Error {}
+
+/** Řádky deníku vsi za dokončené roky (idempotentně: ves + rok). */
+async function writeYearRows(
+  tx: Pick<Database, 'insert'>,
+  villageId: string,
+  yearRows: readonly VillageYearRow[],
+): Promise<void> {
+  await tx
+    .insert(villageYear)
+    .values(yearRows.map((r) => yearValues(villageId, r)))
+    .onConflictDoUpdate({
+      target: [villageYear.villageId, villageYear.year],
+      set: yearConflictSet(),
+    });
+}
+
+/**
  * Drizzle adaptér portu VillageRepository – optimistické zamykání přes sloupec version. Sídlo
  * může mít víc vsí; první ves sídla zakládá `create` atomicky (zámek řádku sídla). Ze seedu světa
  * `worldSeed` jsou zastávky stezek (`merchantStopsOf`), roky ciziny odříznutého nováčka
@@ -157,6 +215,15 @@ function toStamp(row: Omit<VillageStamp, 'lastDay'> & { lastDay: number | null }
  * karavany (`raidNotices`) zapisuje do `player_notice`.
  */
 export function createVillageRepository(db: Database, worldSeed: number): VillageRepository {
+  // Druhé sídlo na mapě čte seed počasí, zastávky, novinky i nákazy ze sídla mapy – krajina je táž.
+  const mapSettlementOf = async (settlementId: string): Promise<string> => {
+    const [row] = await db
+      .select({ mapSettlementId: settlement.mapSettlementId })
+      .from(settlement)
+      .where(eq(settlement.id, settlementId))
+      .limit(1);
+    return row?.mapSettlementId ?? settlementId;
+  };
   // Hledání podle klíče založení jde přes unikátní index `village_origin_uq` (sloupec `origin`).
   const byOrigin = async (origin: string): Promise<VillageRecord | null> => {
     const [row] = await db
@@ -205,7 +272,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ weatherSeed: settlement.weatherSeed })
         .from(settlement)
-        .where(eq(settlement.id, settlementId))
+        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
         .limit(1);
       return row?.weatherSeed ?? null;
     },
@@ -215,7 +282,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY, skeleton: settlement.skeleton })
         .from(settlement)
-        .where(eq(settlement.id, settlementId))
+        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
         .limit(1);
       if (!row) return null;
       const cell = row.x === null || row.y === null ? null : { x: row.x, y: row.y };
@@ -235,7 +302,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY })
         .from(settlement)
-        .where(eq(settlement.id, settlementId))
+        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
         .limit(1);
       if (!row) return null;
       // ves ve světě zná novinky jen ze zpráv (news.md – Objevy z ciziny); odříznutý nováček (sídlo
@@ -249,7 +316,7 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
       const [row] = await db
         .select({ x: settlement.gridX, y: settlement.gridY })
         .from(settlement)
-        .where(eq(settlement.id, settlementId))
+        .where(eq(settlement.id, await mapSettlementOf(settlementId)))
         .limit(1);
       if (!row) return null;
       // odříznutý nováček (sídlo bez políčka světa) nákazy nemá (plán 2026-12-04-plagues.md –
@@ -335,54 +402,66 @@ export function createVillageRepository(db: Database, worldSeed: number): Villag
     },
 
     async save(villageId, state, expectedVersion, yearRows = []): Promise<VillageRecord | null> {
-      const encoded = encodeVillageState(state);
-      // Zpět jen identitu, jméno a verzi – stav (u velké vsi přes 1 MB JSON) má volající v ruce.
-      // Napřed bez země (otisk země se shoduje s uloženým – zem se nepřepíše ani nekomprimuje);
-      // když se nic nezapsalo, zem se změnila (nebo jde o starý řádek bez `land_hash`), nebo je
-      // verze jiná – druhý pokus zapíše i zem a o konfliktu verze rozhodne sám.
-      const update = async (tx: Pick<Database, 'update'>): Promise<SavedRow | undefined> => {
-        const values = {
-          ...written(encoded, state, sql`${village.version} + 1`),
-          version: sql`${village.version} + 1`,
-          updatedAt: sql`now()`,
-        };
-        const sameVersion = and(eq(village.id, villageId), eq(village.version, expectedVersion));
-        const returning = {
-          id: village.id,
-          settlementId: village.settlementId,
-          name: village.name,
-          version: village.version,
-        };
-        const [kept] = await tx
-          .update(village)
-          .set(values)
-          .where(and(sameVersion, eq(village.landHash, encoded.landHash)))
-          .returning(returning);
-        if (kept) return kept;
-        const [rewritten] = await tx
-          .update(village)
-          .set({ ...values, stateLand: encoded.land() })
-          .where(sameVersion)
-          .returning(returning);
-        return rewritten;
-      };
+      // dvojice vsí na jedné mapě se zapisuje jen společně (jinak by se mapa rozešla)
+      if (state.mapShare) throw new Error('Ves se sdílenou mapou se ukládá jen přes saveMap.');
       if (yearRows.length === 0) {
-        const row = await update(db);
+        const row = await updateState(db, villageId, state, expectedVersion);
         return row ? { ...row, state } : null;
       }
       // řádky deníku jen s úspěšným zápisem stavu, v téže transakci (idempotentně: ves + rok)
       return db.transaction(async (tx) => {
-        const row = await update(tx);
+        const row = await updateState(tx, villageId, state, expectedVersion);
         if (!row) return null;
-        await tx
-          .insert(villageYear)
-          .values(yearRows.map((r) => yearValues(villageId, r)))
-          .onConflictDoUpdate({
-            target: [villageYear.villageId, villageYear.year],
-            set: yearConflictSet(),
-          });
+        await writeYearRows(tx, villageId, yearRows);
         return { ...row, state };
       });
+    },
+
+    async findMap(villageId): Promise<VillageMapRecords | null> {
+      if (!UUID.test(villageId)) return null;
+      const [own] = await db
+        .select({ settlementId: village.settlementId, mapSettlementId: settlement.mapSettlementId })
+        .from(village)
+        .innerJoin(settlement, eq(settlement.id, village.settlementId))
+        .where(eq(village.id, villageId))
+        .limit(1);
+      if (!own) return null;
+      // z druhé vsi sídlo mapy přímo, z vsi hostu aktivní druhé sídlo na jeho mapě
+      const hostSettlementId = own.mapSettlementId ?? own.settlementId;
+      const co = await db
+        .select({ id: settlement.id })
+        .from(settlement)
+        .where(and(eq(settlement.mapSettlementId, hostSettlementId), isNull(settlement.archivedAt)))
+        .limit(1);
+      const guestSettlementId = co[0]?.id;
+      if (guestSettlementId === undefined) return null;
+      const rows = await db
+        .select()
+        .from(village)
+        .where(inArray(village.settlementId, [hostSettlementId, guestSettlementId]));
+      const host = rows.find((r) => r.settlementId === hostSettlementId);
+      const guest = rows.find((r) => r.settlementId === guestSettlementId);
+      return host && guest ? { host: toRecord(host), guest: toRecord(guest) } : null;
+    },
+
+    async saveMap(host, guest): Promise<VillageMapRecords | null> {
+      // Obě vsi v jedné transakci; konflikt verze kterékoli ji vrátí zpět (nic se nezapíše).
+      try {
+        return await db.transaction(async (tx) => {
+          const savedHost = await updateState(tx, host.id, host.state, host.expectedVersion);
+          const savedGuest = await updateState(tx, guest.id, guest.state, guest.expectedVersion);
+          if (!savedHost || !savedGuest) throw new MapVersionConflict();
+          if (host.yearRows?.length) await writeYearRows(tx, host.id, host.yearRows);
+          if (guest.yearRows?.length) await writeYearRows(tx, guest.id, guest.yearRows);
+          return {
+            host: { ...savedHost, state: host.state },
+            guest: { ...savedGuest, state: guest.state },
+          };
+        });
+      } catch (error) {
+        if (error instanceof MapVersionConflict) return null;
+        throw error;
+      }
     },
 
     async rename(villageId, name): Promise<boolean> {

@@ -83,6 +83,18 @@ export function migratedIndexes(table: string): Map<string, string> {
   return indexes;
 }
 
+/** Definice indexu bez rozdílů v zápisu (`pg_get_indexdef` × SQL migrace) – pro porovnání. */
+function normalizedIndex(definition: string): string {
+  return definition
+    .replace(/["()]/g, '')
+    .replace(/\bpublic\./g, '')
+    .replace(/\bsettlement\./g, '')
+    .replace(/ USING btree/g, '')
+    .replace(/\s*,\s*/g, ',')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
 /** Jméno jako identifikátor v SQL. */
 function quoted(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
@@ -99,16 +111,27 @@ function quoted(name: string): string {
 export async function restoreSettlementIndexes(client: Pool | Client): Promise<boolean> {
   const expected = migratedIndexes('settlement');
   // jen indexy mimo omezení (primární klíč, UNIQUE) – ty patří tabulce a migrace je nezakládají zvlášť
-  const found = await client.query<{ name: string }>(
-    `SELECT c.relname AS name
+  const found = await client.query<{ name: string; def: string }>(
+    `SELECT c.relname AS name, pg_get_indexdef(i.indexrelid) AS def
        FROM pg_index i
        JOIN pg_class c ON c.oid = i.indexrelid
       WHERE i.indrelid = to_regclass('public.settlement')
         AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = i.indexrelid)`,
   );
+  // index stejného jména, ale jiné definice (test migrace 0013 zakládá starou podobu
+  // `settlement_grid_idx`), se zruší a založí znovu z migrací
+  const wrong = found.rows.filter(
+    (row) =>
+      expected.has(row.name) &&
+      normalizedIndex(row.def) !== normalizedIndex(expected.get(row.name)!),
+  );
   const actual = new Set(found.rows.map((row) => row.name));
-  const extra = [...actual].filter((name) => !expected.has(name));
-  const missing = [...expected].filter(([name]) => !actual.has(name));
+  const extra = [...actual].filter(
+    (name) => !expected.has(name) || wrong.some((r) => r.name === name),
+  );
+  const missing = [...expected].filter(
+    ([name]) => !actual.has(name) || wrong.some((r) => r.name === name),
+  );
   for (const name of extra) await client.query(`DROP INDEX IF EXISTS ${quoted(name)}`);
   if (missing.length > 0) await client.query('TRUNCATE "settlement" CASCADE');
   for (const [, statement] of missing) {

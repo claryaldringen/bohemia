@@ -46,10 +46,10 @@ describe('indexy z migrací', () => {
 
   it('zrušený index vypadne a platí poslední definice', () => {
     const indexes = migratedIndexes('settlement');
-    // 0006 ho založila, 0013 zrušila
+    // 0006 ho založila, 0013 zrušila; 0068 přepsala index políčka (jen sídla mapy)
     expect(indexes.has('settlement_owner_grid_idx')).toBe(false);
     expect(indexes.get('settlement_grid_idx')).toBe(
-      'CREATE UNIQUE INDEX "settlement_grid_idx" ON "settlement" USING btree ("grid_x","grid_y") WHERE "settlement"."archived_at" IS NULL',
+      'CREATE UNIQUE INDEX "settlement_grid_idx" ON "settlement" USING btree ("grid_x","grid_y") WHERE "settlement"."archived_at" IS NULL AND "settlement"."map_settlement_id" IS NULL',
     );
   });
 });

@@ -1,5 +1,11 @@
 import type { IsolatedReseat } from '../newcomers';
-import type { NewSettlement, Settlement, SettlementRepository, WorldCell } from '../settlements';
+import type {
+  NewCoSettlement,
+  NewSettlement,
+  Settlement,
+  SettlementRepository,
+  WorldCell,
+} from '../settlements';
 import type { LayerVersions, PremiumType } from '../../domain/landscape';
 import type { OccupiedCell } from '../../domain/world';
 
@@ -225,9 +231,43 @@ export class InMemorySettlements implements SettlementRepository {
     return seat;
   }
 
+  async createCoSettlement(input: NewCoSettlement): Promise<Settlement | null> {
+    await Promise.resolve();
+    // kontrola a zápis bez dalšího await – atomicky jako zámek řádku a unikátní index v databázi
+    const host = this.settlements.find((s) => s.id === input.mapSettlementId);
+    if (!host || this.archived.has(host.id) || host.mapSettlementId) return null;
+    if (this.coOf(host.id).length > 0) return null;
+    const co: Settlement = {
+      id: `settlement-${this.nextId++}`,
+      ownerId: input.ownerId,
+      isSeat: false,
+      landscapeSeed: host.landscapeSeed,
+      layerVersions: host.layerVersions,
+      worldCell: host.worldCell ? { ...host.worldCell } : null,
+      localCell: host.localCell ? { ...host.localCell } : null,
+      ...(host.premiumType ? { premiumType: host.premiumType } : {}),
+      ...(host.skeleton ? { skeleton: host.skeleton } : {}),
+      mapSettlementId: host.id,
+      createdAt: new Date(0),
+    };
+    this.settlements.push(co);
+    return co;
+  }
+
+  async coSettlementsOf(mapSettlementId: string): Promise<Settlement[]> {
+    await Promise.resolve();
+    return this.coOf(mapSettlementId);
+  }
+
+  private coOf(mapSettlementId: string): Settlement[] {
+    return this.settlements.filter(
+      (s) => s.mapSettlementId === mapSettlementId && !this.archived.has(s.id),
+    );
+  }
+
   async occupiedCells(): Promise<OccupiedCell[]> {
     return this.settlements.flatMap((s) =>
-      s.worldCell && !this.archived.has(s.id)
+      s.worldCell && !this.archived.has(s.id) && !s.mapSettlementId
         ? [{ ownerId: s.ownerId, cell: { x: s.worldCell.x, y: s.worldCell.y } }]
         : [],
     );
@@ -236,7 +276,11 @@ export class InMemorySettlements implements SettlementRepository {
   async holderAt(cell: WorldCell): Promise<string | null> {
     await Promise.resolve();
     const held = this.settlements.find(
-      (s) => !this.archived.has(s.id) && s.worldCell?.x === cell.x && s.worldCell.y === cell.y,
+      (s) =>
+        !this.archived.has(s.id) &&
+        !s.mapSettlementId &&
+        s.worldCell?.x === cell.x &&
+        s.worldCell.y === cell.y,
     );
     return held?.ownerId ?? null;
   }

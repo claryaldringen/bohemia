@@ -7,7 +7,9 @@ import {
   type VillageYearRow,
 } from '../../domain/village';
 import type {
+  MapWrite,
   VillageDigestRecord,
+  VillageMapRecords,
   VillageRecord,
   VillageRepository,
   VillageStamp,
@@ -56,6 +58,62 @@ export class InMemoryVillages implements VillageRepository {
    * `InMemorySettlements.archived`.
    */
   archivedSettlements: Set<string> = new Set();
+  /** Dvojice vsí na jedné mapě: id vsi hostu → id druhé vsi (`pairOnMap`). */
+  private readonly mapPairs = new Map<string, string>();
+  /** Den druhého pána (`ownerTodayOf`) – test ho nastaví; bez něj port chybí jako v kalibraci. */
+  ownerTodayOf?: (settlementId: string) => Promise<number>;
+
+  /** Spáruje dvě existující vsi na jedné mapě (DB to pozná podle sídel – `map_settlement_id`). */
+  pairOnMap(hostVillageId: string, guestVillageId: string): void {
+    for (const id of [hostVillageId, guestVillageId]) {
+      if (!this.records.has(id)) throw new Error(`Ves ${id} neexistuje.`);
+    }
+    this.mapPairs.set(hostVillageId, guestVillageId);
+  }
+
+  async findMap(villageId: string): Promise<VillageMapRecords | null> {
+    await Promise.resolve();
+    this.finds++;
+    for (const [hostId, guestId] of this.mapPairs) {
+      if (villageId !== hostId && villageId !== guestId) continue;
+      const host = this.records.get(hostId);
+      const guest = this.records.get(guestId);
+      return host && guest ? structuredClone({ host, guest }) : null;
+    }
+    return null;
+  }
+
+  async saveMap(
+    host: MapWrite & { id: string },
+    guest: MapWrite & { id: string },
+  ): Promise<VillageMapRecords | null> {
+    await Promise.resolve();
+    this.beforeSave?.(host.id);
+    this.beforeSave?.(guest.id);
+    // kontrola obou verzí a zápis bez dalšího await – atomicky jako transakce v databázi
+    const currentHost = this.records.get(host.id);
+    const currentGuest = this.records.get(guest.id);
+    if (!currentHost || currentHost.version !== host.expectedVersion) return null;
+    if (!currentGuest || currentGuest.version !== guest.expectedVersion) return null;
+    for (const [current, write] of [
+      [currentHost, host],
+      [currentGuest, guest],
+    ] as const) {
+      this.records.set(write.id, {
+        ...current,
+        state: structuredClone(write.state),
+        version: current.version + 1,
+      });
+      this.saves++;
+      const log = this.yearLog.get(write.id) ?? new Map<number, VillageYearRow>();
+      for (const row of write.yearRows ?? []) log.set(row.year, structuredClone(row));
+      this.yearLog.set(write.id, log);
+    }
+    return structuredClone({
+      host: this.records.get(host.id)!,
+      guest: this.records.get(guest.id)!,
+    });
+  }
 
   async archivedOf(villageIds: readonly string[]): Promise<string[]> {
     await Promise.resolve();
@@ -196,6 +254,7 @@ export class InMemoryVillages implements VillageRepository {
     yearRows: readonly VillageYearRow[] = [],
   ): Promise<VillageRecord | null> {
     await Promise.resolve();
+    if (state.mapShare) throw new Error('Ves se sdílenou mapou se ukládá jen přes saveMap.');
     this.beforeSave?.(villageId);
     const current = this.records.get(villageId);
     if (!current || current.version !== expectedVersion) return null;

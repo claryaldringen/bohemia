@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, exists, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
   premiumTypeOf,
+  type NewCoSettlement,
   type NewSettlement,
   type OccupiedCell,
   type PremiumType,
@@ -12,7 +13,11 @@ import { house, settlement, village } from '../schema';
 
 type SettlementRow = typeof settlement.$inferSelect;
 
-function toSettlement(row: SettlementRow): Settlement {
+/**
+ * `premiumType` z řádku – druhé sídlo na mapě (`map_settlement_id`) má sloupec null, krajina je ale
+ * táž jako u sídla mapy, takže typ dostane od něj (`hostPremium`).
+ */
+function toSettlement(row: SettlementRow, hostPremium?: string | null): Settlement {
   return {
     id: row.id,
     ownerId: row.ownerId,
@@ -22,10 +27,27 @@ function toSettlement(row: SettlementRow): Settlement {
     worldCell: row.gridX === null || row.gridY === null ? null : { x: row.gridX, y: row.gridY },
     localCell: row.localX === null || row.localY === null ? null : { x: row.localX, y: row.localY },
     // uložený typ, který zanikl (premium-landscapes.md), se načte jako sídlo bez prémie
-    premiumType: premiumTypeOf(row.premiumType),
+    premiumType: premiumTypeOf(row.mapSettlementId === null ? row.premiumType : hostPremium),
     skeleton: row.skeleton,
+    ...(row.mapSettlementId === null ? {} : { mapSettlementId: row.mapSettlementId }),
     createdAt: row.createdAt,
   };
+}
+
+/** Řádky sídel na `Settlement` – druhým sídlům načte prémiový typ sídla mapy (jeden dotaz). */
+async function toSettlements(db: Executor, rows: readonly SettlementRow[]): Promise<Settlement[]> {
+  const hostIds = [...new Set(rows.flatMap((r) => (r.mapSettlementId ? [r.mapSettlementId] : [])))];
+  const premiums = new Map<string, string | null>();
+  if (hostIds.length > 0) {
+    const hosts = await db
+      .select({ id: settlement.id, premiumType: settlement.premiumType })
+      .from(settlement)
+      .where(inArray(settlement.id, hostIds));
+    for (const h of hosts) premiums.set(h.id, h.premiumType);
+  }
+  return rows.map((r) =>
+    toSettlement(r, r.mapSettlementId ? premiums.get(r.mapSettlementId) : null),
+  );
 }
 
 /**
@@ -130,7 +152,7 @@ export function createSettlementRepository(db: Database): SettlementRepository {
           ),
         )
         .orderBy(desc(settlement.isSeat), asc(settlement.createdAt), asc(settlement.id));
-      return rows.map(toSettlement);
+      return toSettlements(db, rows);
     },
     async ownersWithManyActive(): Promise<string[]> {
       const rows = await db
@@ -166,7 +188,7 @@ export function createSettlementRepository(db: Database): SettlementRepository {
         .set({ ownerId, pendingOwnerId: null, isSeat: false })
         .where(and(eq(settlement.pendingOwnerId, ownerId), isNull(settlement.archivedAt)))
         .returning();
-      return rows.map(toSettlement);
+      return toSettlements(db, rows);
     },
     async archive(settlementId): Promise<boolean> {
       // Atomicky: z více souběžných volání archivuje jen jedno. Sídlo přestane být sídelní –
@@ -227,11 +249,63 @@ export function createSettlementRepository(db: Database): SettlementRepository {
         .returning();
       return created ? toSettlement(created) : null;
     },
+    async createCoSettlement(input: NewCoSettlement): Promise<Settlement | null> {
+      // Zámek řádku sídla mapy seřadí souběžná založení; jen aktivní sídlo mapy (ne druhé sídlo).
+      // Unikátní `settlement_map_uq` hlídá, že mapa má nejvýš jedno druhé sídlo.
+      return db.transaction(async (tx) => {
+        const [host] = await tx
+          .select()
+          .from(settlement)
+          .where(
+            and(
+              eq(settlement.id, input.mapSettlementId),
+              isNull(settlement.archivedAt),
+              isNull(settlement.mapSettlementId),
+            ),
+          )
+          .for('update');
+        if (!host) return null;
+        const [created] = await tx
+          .insert(settlement)
+          .values({
+            ownerId: input.ownerId,
+            isSeat: false,
+            landscapeSeed: host.landscapeSeed,
+            weatherSeed: host.weatherSeed,
+            layerVersions: host.layerVersions,
+            skeleton: host.skeleton,
+            gridX: host.gridX,
+            gridY: host.gridY,
+            localX: host.localX,
+            localY: host.localY,
+            premiumType: null,
+            mapSettlementId: host.id,
+          })
+          .onConflictDoNothing()
+          .returning();
+        return created ? toSettlement(created, host.premiumType) : null;
+      });
+    },
+    async coSettlementsOf(mapSettlementId): Promise<Settlement[]> {
+      const rows = await db
+        .select()
+        .from(settlement)
+        .where(and(eq(settlement.mapSettlementId, mapSettlementId), isNull(settlement.archivedAt)))
+        .orderBy(asc(settlement.createdAt), asc(settlement.id));
+      return toSettlements(db, rows);
+    },
     async occupiedCells(): Promise<OccupiedCell[]> {
       const rows = await db
         .select({ ownerId: settlement.ownerId, x: settlement.gridX, y: settlement.gridY })
         .from(settlement)
-        .where(and(isNull(settlement.archivedAt), isNotNull(settlement.gridX)));
+        .where(
+          and(
+            isNull(settlement.archivedAt),
+            isNotNull(settlement.gridX),
+            // druhé sídlo na mapě políčko nezabírá (leží na něm sídlo mapy)
+            isNull(settlement.mapSettlementId),
+          ),
+        );
       return rows.flatMap((r) =>
         r.x === null || r.y === null ? [] : [{ ownerId: r.ownerId, cell: { x: r.x, y: r.y } }],
       );
@@ -246,6 +320,7 @@ export function createSettlementRepository(db: Database): SettlementRepository {
             eq(settlement.gridX, cell.x),
             eq(settlement.gridY, cell.y),
             isNull(settlement.archivedAt),
+            isNull(settlement.mapSettlementId),
           ),
         )
         .limit(1);
@@ -257,7 +332,7 @@ export function createSettlementRepository(db: Database): SettlementRepository {
         .from(settlement)
         .where(and(eq(settlement.id, settlementId), isNull(settlement.archivedAt)))
         .limit(1);
-      return row ? toSettlement(row) : null;
+      return row ? (await toSettlements(db, [row]))[0]! : null;
     },
     premiumTypeCounts(): Promise<Partial<Record<PremiumType, number>>> {
       return premiumTypeCountsOf(db);

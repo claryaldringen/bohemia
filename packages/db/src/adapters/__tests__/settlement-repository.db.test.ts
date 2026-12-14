@@ -358,3 +358,73 @@ describe('createSettlementRepository', () => {
     expect(await db.select().from(schema.settlement)).toHaveLength(0);
   });
 });
+
+describe('druhá ves na mapě', () => {
+  const rawPremiumType = async (id: string): Promise<string | null> => {
+    const result = await db.execute<{ premium_type: string | null }>(
+      sql`SELECT premium_type FROM settlement WHERE id = ${id}`,
+    );
+    return result.rows[0]!.premium_type;
+  };
+
+  let host: Settlement;
+  beforeEach(async () => {
+    await addPlayer('hrac-2');
+    await addPlayer('hrac-3');
+    host = await createdSeat({ ...seat, premiumType: 'confluence' });
+  });
+
+  it('druhé sídlo kopíruje krajinu a mřížku, ne prémiový typ – typ dostane ze sídla mapy', async () => {
+    const co = await repository.createCoSettlement({ ownerId: 'hrac-2', mapSettlementId: host.id });
+    expect(co).toMatchObject({
+      landscapeSeed: host.landscapeSeed,
+      worldCell: host.worldCell,
+      mapSettlementId: host.id,
+      premiumType: host.premiumType,
+      isSeat: false,
+    });
+    expect(host.premiumType).toBe('confluence');
+    expect(await rawPremiumType(co!.id)).toBeNull();
+    expect(await repository.holderAt(host.worldCell!)).toBe(host.ownerId);
+    expect(await repository.find(co!.id)).toEqual(co);
+    expect(await repository.premiumTypeCounts()).toEqual({ confluence: 1 });
+    expect(await repository.occupiedCells()).toHaveLength(1);
+  });
+
+  it('druhou druhou ves mapa nedostane', async () => {
+    await repository.createCoSettlement({ ownerId: 'hrac-2', mapSettlementId: host.id });
+    expect(
+      await repository.createCoSettlement({ ownerId: 'hrac-3', mapSettlementId: host.id }),
+    ).toBeNull();
+  });
+
+  it('druhé sídlo nevznikne na druhém sídle, neznámém ani archivovaném sídle mapy', async () => {
+    const co = await repository.createCoSettlement({ ownerId: 'hrac-2', mapSettlementId: host.id });
+    expect(
+      await repository.createCoSettlement({ ownerId: 'hrac-3', mapSettlementId: co!.id }),
+    ).toBeNull();
+    expect(
+      await repository.createCoSettlement({
+        ownerId: 'hrac-3',
+        mapSettlementId: '00000000-0000-0000-0000-000000000000',
+      }),
+    ).toBeNull();
+    await repository.archive(host.id);
+    expect(
+      await repository.createCoSettlement({ ownerId: 'hrac-3', mapSettlementId: host.id }),
+    ).toBeNull();
+  });
+
+  it('coSettlementsOf vrátí aktivní druhé sídlo, listActive ho dá jeho držiteli', async () => {
+    expect(await repository.coSettlementsOf(host.id)).toEqual([]);
+    const co = await repository.createCoSettlement({ ownerId: 'hrac-2', mapSettlementId: host.id });
+    expect(await repository.coSettlementsOf(host.id)).toEqual([co]);
+    expect(await repository.listActive('hrac-2')).toEqual([co]);
+  });
+
+  it('zánik sídla mapy smaže i druhé sídlo', async () => {
+    await repository.createCoSettlement({ ownerId: 'hrac-2', mapSettlementId: host.id });
+    await db.execute(sql`DELETE FROM settlement WHERE id = ${host.id}`);
+    expect(await db.select().from(schema.settlement)).toHaveLength(0);
+  });
+});

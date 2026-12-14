@@ -824,3 +824,121 @@ describe('createVillageRepository', () => {
     });
   });
 });
+
+describe('druhá ves na mapě', () => {
+  let hostId = '';
+  let guestId = '';
+  let guestSettlementId = '';
+  const shared = (id: string, host: boolean, s: VillageState = state()): VillageState => ({
+    ...structuredClone(s),
+    mapShare: { villageId: id, host },
+  });
+
+  beforeEach(async () => {
+    await db.insert(schema.user).values({ id: 'hrac-2', name: '', email: 'hrac-2@example.com' });
+    const host = await villages.create(settlementId, 'Host', state());
+    hostId = host!.id;
+    const co = await createSettlementRepository(db).createCoSettlement({
+      ownerId: 'hrac-2',
+      mapSettlementId: settlementId,
+    });
+    guestSettlementId = co!.id;
+    const guest = await villages.create(guestSettlementId, 'Host 2', state());
+    guestId = guest!.id;
+  });
+
+  it('findMap vrátí hosta i druhou ves z kterékoli z nich', async () => {
+    expect((await villages.findMap(guestId))?.host.id).toBe(hostId);
+    expect((await villages.findMap(hostId))?.guest.id).toBe(guestId);
+  });
+
+  it('findMap vsi bez druhé vsi, neznámé vsi i druhého sídla bez vsi vrátí null', async () => {
+    expect(await villages.findMap(UNKNOWN)).toBeNull();
+    expect(await villages.findMap('ne-uuid')).toBeNull();
+    await db.execute(sql`DELETE FROM village WHERE id = ${guestId}`);
+    expect(await villages.findMap(hostId)).toBeNull();
+    await db.execute(sql`DELETE FROM settlement WHERE id = ${guestSettlementId}`);
+    expect(await villages.findMap(hostId)).toBeNull();
+  });
+
+  it('save vsi se sdílenou mapou vyhodí', async () => {
+    await expect(villages.save(guestId, shared(guestId, false), 1)).rejects.toThrow(/saveMap/);
+    expect((await villages.find(guestId))!.version).toBe(1);
+  });
+
+  it('saveMap zapíše obě vsi s novou verzí', async () => {
+    const h = shared(hostId, true);
+    const g = shared(guestId, false);
+    const saved = await villages.saveMap(
+      { id: hostId, state: h, expectedVersion: 1 },
+      { id: guestId, state: g, expectedVersion: 1 },
+    );
+    expect(saved?.host.version).toBe(2);
+    expect(saved?.guest.version).toBe(2);
+    expect((await villages.find(hostId))!.state.mapShare).toEqual({
+      villageId: hostId,
+      host: true,
+    });
+    const read = await villages.find(guestId);
+    expect(read!.version).toBe(2);
+    expect(read!.state).toEqual(g);
+    // souhrn je k nové verzi u obou
+    expect((await villages.digestsOf([hostId, guestId])).map((r) => r.version)).toEqual([2, 2]);
+  });
+
+  it('saveMap zapíše i řádky deníku obou vsí', async () => {
+    const row: VillageYearRow = {
+      year: 503,
+      day: DAY,
+      adults: 5,
+      children: 2,
+      births: 0,
+      deaths: 0,
+      deathsHunger: 0,
+      harvestKg: 100,
+      storesKg: 100,
+      hungryDays: 0,
+      fieldM2: 100,
+      sownM2: 100,
+      herds: { sheep: 0, goat: 0, pig: 0, cow: 0 },
+      stewardOn: false,
+      built: {},
+      sonsLeft: 0,
+      disasters: {},
+      chronicleFull: false,
+      stock: {
+        ...noMacroGoods(),
+        cattle: { cows: 0, youngOxen: 0, trainedOxen: 0 },
+        people: { families: 0, men: 0, women: 0 },
+        laborDays: 0,
+      },
+    };
+    await villages.saveMap(
+      { id: hostId, state: shared(hostId, true), expectedVersion: 1, yearRows: [row] },
+      { id: guestId, state: shared(guestId, false), expectedVersion: 1, yearRows: [row] },
+    );
+    const rows = await db.select().from(schema.villageYear);
+    expect(rows.map((r) => r.villageId).sort()).toEqual([hostId, guestId].sort());
+  });
+
+  it('saveMap s cizí verzí jedné vsi nic nezapíše', async () => {
+    const h = shared(hostId, true);
+    const g = shared(guestId, false);
+    expect(
+      await villages.saveMap(
+        { id: hostId, state: h, expectedVersion: 1 },
+        { id: guestId, state: g, expectedVersion: 99 },
+      ),
+    ).toBeNull();
+    expect((await villages.find(hostId))!.version).toBe(1);
+    expect((await villages.find(hostId))!.state.mapShare).toBeUndefined();
+    expect((await villages.find(guestId))!.version).toBe(1);
+  });
+
+  it('seed počasí druhého sídla je seed sídla mapy', async () => {
+    await db.execute(sql`UPDATE settlement SET weather_seed = 4242 WHERE id = ${settlementId}`);
+    await db.execute(sql`UPDATE settlement SET weather_seed = 1 WHERE id = ${guestSettlementId}`);
+    expect(await villages.weatherSeedOf(guestSettlementId)).toBe(4242);
+    expect(await villages.weatherSeedOf(settlementId)).toBe(4242);
+  });
+});

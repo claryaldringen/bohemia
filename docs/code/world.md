@@ -1270,3 +1270,32 @@ Odtržená ves (správa `breakaway`, docs/code/vassalage.md – Odtržení) zůs
 řídí ji nový NPC rod (`AlarmOwnerPort.ownerOf` → `npc`) a hráč v ní nemá žádná práva (`BROKEN_AWAY`).
 Samostatný záznam odtrženého rodu v adresáři (jméno vojvody a ves jako u ostatních NPC rodů) zatím
 není – návrh Clauda, doplní se spolu s dialogy a upozorněními na webu.
+
+## Druhé sídlo na mapě (dobytí vsi, fáze 2 – Úloha 12)
+
+Dvě vsi dvou pánů stojí na jedné mapě (village-conquest.md). V databázi je to **druhé sídlo**
+(`settlement.map_settlement_id` = sídlo mapy, hostitel; null = sídlo mapy) s vlastní vsí.
+
+- **Schéma** (`schema/settlement.ts`, migrace `0068_material_quentin_quire.sql`): sloupec
+  `map_settlement_id` (FK na `settlement`, `on delete cascade`); `settlement_grid_idx` a
+  `settlement_local_idx` platí jen pro sídla s `map_settlement_id IS NULL` (druhé sídlo kopíruje
+  `grid_*` i `local_*`); nový unikátní `settlement_map_uq` – nejvýš jedno aktivní druhé sídlo mapy.
+- **Sídla** (`SettlementRepository`): `createCoSettlement({ ownerId, mapSettlementId })` v transakci se
+  zámkem řádku sídla mapy zkopíruje `landscape_seed`, `layer_versions`, `skeleton`, `weather_seed`,
+  `grid_*` a `local_*`; `premium_type` zůstane null (`premiumTypeCounts` a `lastPremiumType` počítají
+  jako dnes), ale `Settlement.premiumType` druhého sídla adaptér vyplní typem sídla mapy
+  (`toSettlements`) – krajina je táž (`settlementLandscape`). Null = mapa už druhou ves má, sídlo
+  mapy není aktivní nebo je samo druhým sídlem. `coSettlementsOf(mapSettlementId)` = aktivní druhá
+  sídla v pořadí založení. `holderAt` a `occupiedCells` vidí jen sídla mapy.
+- **Vsi** (`VillageRepository`): `findMap(villageId)` vrátí dvojici `{ host, guest }` z kterékoli
+  vsi (null = ves druhou ves nemá). `saveMap(host, guest)` zapíše obě vsi v jedné transakci s kontrolou
+  verze každé (`updateState`, sdílené se `save`) a souhrnem k nové verzi; nesedí-li verze jedné,
+  vrátí null a nic se nezapíše. `save` vsi se `state.mapShare` vyhodí výjimku – ukládá se jen přes
+  `saveMap`. `weatherSeedOf`, `merchantStopsOf`, `discoveriesOf` a `contagionOf` čtou sídlo mapy
+  (`map_settlement_id` ?? vlastní id). Volitelný `ownerTodayOf(settlementId)` (den druhého pána) je
+  zatím jen port; adaptér ho dostane s používáním v Úloze 13.
+- **Paměť** (`packages/server/src/village-cache.ts`): `findMap` záznamy zapamatuje, `saveMap` obě vsi
+  obnoví (při konfliktu obě zahodí). **Testy:** `InMemoryVillages.pairOnMap`, `findMap`, `saveMap`;
+  `InMemorySettlements.createCoSettlement`, `coSettlementsOf`.
+- `restoreSettlementIndexes` (`test-database.ts`) teď porovnává i definici indexu – test migrace 0013
+  zakládá starou podobu `settlement_grid_idx`, kterou by jinak běh nechal v testovací databázi.

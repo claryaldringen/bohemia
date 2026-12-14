@@ -130,6 +130,28 @@ export function cachedVillages(inner: VillageRepository): VillageRepository {
       else records()?.delete(villageId);
       return saved;
     },
+    // dvojice vsí na mapě se nepamatuje celá – čte se z úložiště; zápis zneplatní obě vsi a do
+    // paměti se vrátí až v nové verzi
+    findMap: async (villageId) => {
+      const pair = await inner.findMap(villageId);
+      if (pair) {
+        remember(pair.host);
+        remember(pair.guest);
+      }
+      return pair;
+    },
+    async saveMap(host, guest) {
+      const saved = await inner.saveMap(host, guest);
+      if (saved) {
+        remember(saved.host);
+        remember(saved.guest);
+      } else {
+        records()?.delete(host.id);
+        records()?.delete(guest.id);
+      }
+      return saved;
+    },
+    ...(inner.ownerTodayOf ? { ownerTodayOf: inner.ownerTodayOf } : {}),
     async rename(villageId, name) {
       records()?.delete(villageId);
       return inner.rename(villageId, name);
