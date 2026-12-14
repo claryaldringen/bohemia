@@ -8,6 +8,8 @@
 // Spuštění z kořene repa: npm run db:seed-test-world
 //   -- --reset    rody a vsi testovacích účtů zruší (restartGame s discard – archiv) a založí znovu
 //   -- --dry-run  jen vybere políčka a vypíše je, nic nezapíše
+//   -- --co-village  navíc druhá ves prvního cizího rodu (Lumír) na mapě sídelní vsi Kroka
+//                 (`addCoVillage` – domácnost bez muže rodu z vsi Kroka; plán Dobytí vsi, fáze 2)
 // Databáze z DATABASE_URL (výchozí bohemia), svět (WORLD_START, WORLD_END, WORLD_SEED) jako worker
 // z apps/web/.env.local – proměnné z prostředí mají přednost.
 //
@@ -31,6 +33,8 @@ import {
 } from '@bohemia/db';
 import {
   BandFailureError,
+  addCoVillage,
+  carvablePersonOf,
   CURRENT_LAYER_VERSIONS,
   PREMIUM_CATALOG,
   SLOT_TYPES,
@@ -48,6 +52,7 @@ import {
   insideWorld,
   isDry,
   isolatedLandscapeSeed,
+  loadVillage,
   recordActiveDay,
   restartGame,
   seatAt,
@@ -781,6 +786,51 @@ async function existingRows(
   return rows;
 }
 
+/**
+ * Druhá ves hráče `guestId` na mapě sídelní vsi hráče `hostId` (`--co-village`): domácnost bez muže
+ * rodu odejde z hostu i s obydlím. Host bez takové domácnosti druhou ves nedostane – vrátí se prázdný
+ * seznam řádků a důvod (nově založená ves má jen zakladatele; domácnost vznikne až s časem hry).
+ */
+async function createCoVillage(
+  deps: GameDeps,
+  hostId: string,
+  guest: DevAccount,
+  guestId: string,
+  today: number,
+): Promise<Row[]> {
+  const seat = (await deps.settlements.listActive(hostId)).find((s) => s.isSeat);
+  const hostVillage = seat ? (await deps.villages.listBySettlement(seat.id))[0] : undefined;
+  if (!seat || !hostVillage) throw new Error('Sídelní ves hostu pro druhou ves chybí.');
+  const landscape = settlementLandscape(seat, deps.landscapes);
+  const host = await loadVillage(deps, { villageId: hostVillage.id, today, landscape });
+  const personId = host ? carvablePersonOf(host.state) : null;
+  if (!host || personId === null) {
+    console.log('Druhá ves se nezaložila: ve vsi Kroka není domácnost bez muže rodu.');
+    return [];
+  }
+  const name = `${guest.name}ova druhá ves`;
+  const added = await addCoVillage(deps, {
+    hostVillageId: hostVillage.id,
+    ownerId: guestId,
+    name,
+    personId,
+    seed: deps.seeds.nextSeed(),
+    today,
+    landscape,
+  });
+  if (!added.ok) throw new Error(`Druhá ves: ${added.reason}`);
+  const cell = seat.worldCell;
+  return [
+    {
+      account: guest.email,
+      house: guest.name,
+      village: `${name} (druhá ves)`,
+      cell: cell ? `${cell.x}, ${cell.y}` : '–',
+      landscape: 'mapa vsi Kroka',
+    },
+  ];
+}
+
 function printTable(rows: readonly Row[]): void {
   const header: Row = {
     account: 'účet',
@@ -812,6 +862,7 @@ async function main(): Promise<void> {
   loadWebEnv();
   const reset = process.argv.includes('--reset');
   const dryRun = process.argv.includes('--dry-run');
+  const coVillage = process.argv.includes('--co-village');
   const url = databaseUrl(process.env);
   const db = createDatabase(url);
   const { locks, close } = createPlayerLocks(url, 2);
@@ -890,6 +941,15 @@ async function main(): Promise<void> {
         )),
       );
       console.log(`Rod ${plan.account.name}: ${plan.villages.length} vsí.`);
+    }
+    if (coVillage) {
+      const krokId = playerIds.get(KROK.email)!;
+      const first = RIVALS[0]!.account;
+      const guestId = playerIds.get(first.email)!;
+      const today = await todayOf(db, krokId);
+      rows.push(
+        ...(await locks.run(krokId, () => createCoVillage(deps(), krokId, first, guestId, today))),
+      );
     }
     console.log(
       `Hotovo. Přihlášení jménem (krok, lumir, zaboj, slavoj), heslo v scripts/dev-account.ts.`,

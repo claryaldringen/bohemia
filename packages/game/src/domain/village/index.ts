@@ -74,6 +74,7 @@ export * from './fortification/state/fortification-reroute';
 export { fortDefenders } from './steward/steward-fortification';
 export { raidHiding } from './fortification/state/raid-day';
 export * from './people/relocation';
+export * from './people/co-village';
 export * from './people/departure';
 export * from './core/digest';
 export * from './core/year-log';

@@ -1299,5 +1299,9 @@ Dvě vsi dvou pánů stojí na jedné mapě (village-conquest.md). V databázi j
 - **Paměť** (`packages/server/src/village-cache.ts`): `findMap` záznamy zapamatuje, `saveMap` obě vsi
   obnoví (při konfliktu obě zahodí). **Testy:** `InMemoryVillages.pairOnMap`, `findMap`, `saveMap`;
   `InMemorySettlements.createCoSettlement`, `coSettlementsOf`.
+- **Vývojová druhá ves** (Úloha 15b): `addCoVillage(deps, input)` (`application/co-village.ts`) založí druhé
+  sídlo a ves z domácnosti hosta (`carveCoVillage`, `carvablePersonOf`) a obě vsi uloží přes `saveMap`;
+  mapa už druhou ves má → `{ ok: false }`. Používá ji jen `db:seed-test-world -- --co-village`
+  (accounts.md); e2e `co-village.spec.ts` zapisuje sídlo a stavy přes SQL pomocníky.
 - `restoreSettlementIndexes` (`test-database.ts`) teď porovnává i definici indexu – test migrace 0013
   zakládá starou podobu `settlement_grid_idx`, kterou by jinak běh nechal v testovací databázi.

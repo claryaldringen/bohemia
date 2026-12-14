@@ -2903,8 +2903,8 @@ war/alarm-messenger,war/alarm-forest,war/alarm-people,war/alarm-all,war/alarm-re
 Dvě vsi dvou pánů na jedné mapě (village-core.md – Dvě vsi na jedné mapě). Jediná ves na mapě se
 chová jako dřív.
 
-- **Zámky obou pánů:** `lockOwnersOf(actorId, villageId)` (`lib/game.ts`) vrací `[držitel vsi
-(lockOwnerOf), vlastník druhé vsi na mapě]` podle `VillageRepository.mapPartnerOwnersOf`; bez druhé
+- **Zámky obou pánů:** `lockOwnersOf(actorId, villageId)` (`lib/game.ts`) vrací
+  `[držitel vsi (lockOwnerOf), vlastník druhé vsi na mapě]` podle `VillageRepository.mapPartnerOwnersOf`; bez druhé
   vsi jen držitele. Jediná ves nic navíc nečte (vlastní ves se čte jednou, `findPlayerVillage`; druhá
   ves se hledá jen u vsi se `state.mapShare`). `guardedAction` (`lib/village.ts`) i `dynastyOfPlayer` (pohled) berou zámky všech
   držitelů hned na začátku – zámek není reentrantní, uvnitř se na žádný další nečeká.
@@ -2923,5 +2923,8 @@ chová jako dřív.
     (hráč a držitelé druhých vsí na mapách jeho sídel, jeden dotaz);
   - založení vsi (`foundVillageForPlayer`), Svobodný a stažení žádosti nováčka (`house.ts`) – jen
     zámek hráče: nová ves nebo nováček bez vsi dvojici nemá;
+  - návrat z hradiště nebo lesa (`returnFromRefuge`, `lib/alarm.ts`) – jen zámek držitele hradiště;
+    hradiště na sdílené mapě zapíše i druhou ves dvojice, souběh s jejím pánem rozhodne kontrola verzí
+    v `saveMap`;
   - odvolání správce (`dismissStewardForPlayer`) – jen zámek držitele: zapisuje správu, ne stav vsi.
     Dvojice, která vznikne mezi čtením a zámkem, skončí konfliktem verzí v `saveMap` a novým pokusem.

@@ -1,5 +1,6 @@
 import { cloneState } from '../core/clone';
 import { mapPart, withMapPart } from '../core/map-share';
+import { herdRecord } from '../livestock/livestock';
 import { newSteward } from '../steward/steward-state';
 import type { Person, VillageState } from '../types';
 import { isLineMan } from './dynasty';
@@ -87,6 +88,11 @@ export function carveCoVillage(
   // vlastní kurzor provozu cest druhé vsi: sdílený `settledDay` už mohl host posunout, bez
   // vlastního by jí první úsek provozu propadl (paths/village.ts – `visitsDay`)
   if (guest.roads?.settledDay !== undefined) guest.roads.visitsDay = guest.roads.settledDay;
+  // dobytek je z mapy jen `land`; stáda druhé vsi začínají prázdná (rodina si je přiveze poštou)
+  if (guest.livestock !== undefined && guest.livestock.herds === undefined) {
+    guest.livestock.herds = herdRecord(() => 0);
+    guest.livestock.young = herdRecord(() => 0);
+  }
   settleHousehold(guest, day, {
     kind: 'household-arrives',
     key: `co-village:${input.guestVillageId}`,
@@ -98,4 +104,22 @@ export function carveCoVillage(
   const hostAfter = withMapPart(leaving, mapPart(guest));
   hostAfter.mapShare = { villageId: input.hostVillageId, host: true };
   return { host: hostAfter, guest };
+}
+
+/**
+ * Člen domácnosti, která smí odejít do druhé vsi (`carveCoVillage`): bydlí sama v jednom obydlí,
+ * bez muže rodu, šlechtice a lidí pryč; poslední takový (nejnovější obydlí). Žádná – null.
+ */
+export function carvablePersonOf(host: VillageState): number | null {
+  for (const p of [...host.people].reverse()) {
+    const house = householdOf(host, p.id);
+    const alone = host.people.filter((q) => q.dwellingId === p.dwellingId).length === house.length;
+    if (
+      alone &&
+      !house.some((q) => isLineMan(q) || q.noble !== undefined || q.away !== undefined)
+    ) {
+      return p.id;
+    }
+  }
+  return null;
 }

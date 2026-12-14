@@ -23,6 +23,7 @@ export {
   VILLAGE_EXTINCT,
   VILLAGE_TRAVELLING,
 } from './update-village';
+export * from './co-village';
 export * from './load-village';
 export * from './village-stamp';
 export * from './family-tree';

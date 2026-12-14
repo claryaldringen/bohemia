@@ -88,6 +88,14 @@ Auth vzniká líně přes `getAuth()` – `next build` stránky jen importuje a 
   `seatAt` (`world-seat.ts`), průměrnou `emptyCellTerrain`; opakované spuštění nic nezdvojí,
   `-- --reset` rody zruší přes `restartGame` s `discard: true` (jen skripty – živé vsi do archivu,
   rod skončí, rody pod NPC po resetu nezůstanou) a založí znovu, `-- --dry-run` jen vypíše výběr.
+- **Testovací svět – druhá ves (`-- --co-village`):** navíc zkusí druhou ves prvního cizího rodu
+  (Lumír) na mapě sídelní vsi Kroka – `addCoVillage` (`application/co-village.ts`): dopočte hosta
+  (`loadVillage`), `createCoSettlement`, `VillageRepository.create` (zástupný stav kvůli id vsi),
+  `carveCoVillage` a `saveMap` obou vsí; druhá ves, která na mapě už je, nebo host bez domácnosti
+  k odchodu (`carvablePersonOf` – bydlí sama v obydlí, bez muže rodu a šlechtice) se odmítne. **Čerstvě
+  založená ves takovou domácnost nemá** (zakladatelé jsou muži rodu a jejich ženy), skript to vypíše a
+  druhou ves nezaloží; řádek „druhá ves“ v tabulce přibude, až ves domácnost má. Druhou ves vždy ověří
+  e2e `co-village.spec.ts` (si hosta s mladým párem připraví sám). Hra druhou ves nezakládá.
 - **Dvojice vazalů pro e2e slibu míru:** `apps/web/e2e/peace-pledge.spec.ts` si čtyři hráče a jejich vazalství zapisuje sám (pán P s vazaly A a B, pán C nad P) – testovací svět (`db:seed-test-world`) je nepotřebuje.
 - **Mapa světa v dev módu:** `/game/world-map`, odkaz ve Vývojářském menu – `docs/code/world.md` – Mapa světa (vývojový mód).
 - **Vývojový režim (dev mód):** příznak účtu `devMode` (`user.dev_mode`, Better Auth pole
