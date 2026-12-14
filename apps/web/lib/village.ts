@@ -634,6 +634,7 @@ export async function foundVillageForPlayer(
     lordName?: string;
   },
 ): Promise<VillageActionResult> {
+  // nová ves hráče na vlastním sídle bez druhé vsi – dvojice nevznikla, stačí zámek hráče
   // den se načte až uvnitř zámku – akce za skokem v čase dostane den po skoku
   const inside = await exclusivePlayer(getPlayerLock(), playerId, async () => {
     const today = await playerToday(playerId);

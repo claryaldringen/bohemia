@@ -152,6 +152,7 @@ export async function newcomerStatusForPlayer(playerId: string): Promise<Newcome
 export async function startFreeForPlayer(playerId: string): Promise<NegotiationActionResult> {
   const today = await playerToday(playerId);
   if (!today.ok) return { error: today.error };
+  // (nováček bez vsi – žádná dvojice, stačí zámek hráče)
   // pod zámkem hráče: svobodný bez vsi se přesídlí (nová krajina) – souběžné založení vsi
   // (`foundVillageForPlayer`, týž zámek) proběhne celé před ním, nebo po něm s novou krajinou
   const result = await exclusivePlayer(getPlayerLock(), playerId, () =>
@@ -194,6 +195,7 @@ export async function answerNegotiationForPlayer(
     case 'reject':
       return outcome(await rejectNegotiation(deps, base));
     case 'withdraw':
+      // (nováček bez vsi – žádná dvojice, stačí zámek hráče)
       // stažení žádosti nováčka = Svobodný (přesídlení) – pod zámkem hráče jako `startFreeForPlayer`
       return outcome(
         await exclusivePlayer(getPlayerLock(), playerId, () => withdrawNegotiation(deps, base)),
@@ -286,6 +288,7 @@ export async function dismissStewardForPlayer(
   playerId: string,
   villageId: string,
 ): Promise<NegotiationActionResult> {
+  // zapisuje jen správu (ne stav vsi) – dvojice se nedotkne, stačí zámek držitele
   const result = await exclusivePlayer(getPlayerLock(), playerId, () =>
     dismissSteward(gameDeps(), { playerId, villageId }),
   );

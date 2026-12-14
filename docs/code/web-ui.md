@@ -2904,8 +2904,9 @@ Dvě vsi dvou pánů na jedné mapě (village-core.md – Dvě vsi na jedné map
 chová jako dřív.
 
 - **Zámky obou pánů:** `lockOwnersOf(actorId, villageId)` (`lib/game.ts`) vrací `[držitel vsi
-  (lockOwnerOf), vlastník druhé vsi na mapě]` podle `VillageRepository.mapPartnerOwnersOf`; bez druhé
-  vsi jen držitele. `guardedAction` (`lib/village.ts`) i `dynastyOfPlayer` (pohled) berou zámky všech
+(lockOwnerOf), vlastník druhé vsi na mapě]` podle `VillageRepository.mapPartnerOwnersOf`; bez druhé
+  vsi jen držitele. Jediná ves nic navíc nečte (vlastní ves se čte jednou, `findPlayerVillage`; druhá
+  ves se hledá jen u vsi se `state.mapShare`). `guardedAction` (`lib/village.ts`) i `dynastyOfPlayer` (pohled) berou zámky všech
   držitelů hned na začátku – zámek není reentrantní, uvnitř se na žádný další nečeká.
 - **`exclusivePlayers(locks, playerIds, run)`** (`lib/exclusive.ts`): fronty v procesu všech hráčů
   po id a uvnitř `runUnderLocks` (zámky v DB po id). Jediný hráč je totéž co `exclusivePlayer`.
@@ -2914,3 +2915,13 @@ chová jako dřív.
   obydlí druhé vsi jsou ta, která `ownsOnMap` vsi nepřisoudí). Ves bez `mapShare` pole nemá.
 - **Scéna:** `selectionDetails` vrátí pro obydlí z `otherDwellingIds` druh `neighbour-dwelling` –
   `SelectionPanel` ukáže panel cizí budovy bez akcí (portrét „Cizí obydlí“, bez údajů).
+- **Cesty a zámky (po pořadí id, na žádný zámek se nečeká uvnitř jiného):**
+  - akce vsi (`guardedAction`) – `lockOwnersOf`, oba páni;
+  - pohled (`dynastyOfPlayer`) – oba páni u dvojice; jediná ves zůstává sdílená (`exclusivePlayerShared`),
+    jedna čtená ves (`find`, v rozsahu požadavku z paměti podle otisku) navíc zjistí `mapShare`;
+  - skok v čase (`skipTimeForPlayer`) a začít znovu (`restartGameForPlayer`) – `lockOwnersOfPlayer`
+    (hráč a držitelé druhých vsí na mapách jeho sídel, jeden dotaz);
+  - založení vsi (`foundVillageForPlayer`), Svobodný a stažení žádosti nováčka (`house.ts`) – jen
+    zámek hráče: nová ves nebo nováček bez vsi dvojici nemá;
+  - odvolání správce (`dismissStewardForPlayer`) – jen zámek držitele: zapisuje správu, ne stav vsi.
+    Dvojice, která vznikne mezi čtením a zámkem, skončí konfliktem verzí v `saveMap` a novým pokusem.

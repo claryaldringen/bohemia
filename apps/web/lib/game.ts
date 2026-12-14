@@ -58,7 +58,7 @@ import {
   villageAccess,
 } from '@bohemia/game';
 import { getDatabase, getPlayerLock } from './db';
-import { exclusivePlayer, exclusivePlayers, exclusivePlayerShared } from './exclusive';
+import { exclusivePlayers, exclusivePlayerShared } from './exclusive';
 import { formatWorldState } from './game-date';
 import { clearSkipProgress, reportSkipProgress } from './skip-progress';
 
@@ -253,21 +253,37 @@ export function lockOwnerOf(actorId: string, villageId: string): Promise<string>
 /**
  * Hráči, jejichž zámky platí pro akci hráče `actorId` ve vsi `villageId`: držitel vsi (`lockOwnerOf`)
  * a vlastník druhé vsi na téže mapě, je-li (dvojice vsí – zámek není reentrantní, proto se berou
- * oba hned na začátku). Ves bez druhé vsi: jen držitel jako dnes.
+ * oba hned na začátku). Ves bez druhé vsi: jen držitel jako dnes, bez dalšího dotazu – vlastní ves
+ * se čte jednou (`findPlayerVillage`, tentýž dotaz jako dřív v `lockOwnerOf`) a druhá ves se hledá
+ * jen u vsi se `state.mapShare`. Dvojice, která vznikne mezi čtením a zámkem, se ošetří kontrolou
+ * verzí obou vsí v `saveMap` (nový pokus, nic se neztratí).
  */
 export async function lockOwnersOf(actorId: string, villageId: string): Promise<string[]> {
-  const holderId = await lockOwnerOf(actorId, villageId);
-  const partner = await mapPartnerOwnerOf(villageId);
+  const own = await findPlayerVillage(playerVillagesDeps(), { playerId: actorId, villageId });
+  const holderId = own ? actorId : await lockOwnerOf(actorId, villageId);
+  const record = own?.village ?? (await playerVillagesDeps().villages.find(villageId));
+  const partner =
+    record?.state.mapShare === undefined ? null : await mapPartnerOwnerOf(record.settlementId);
   return partner === null || partner === holderId ? [holderId] : [holderId, partner];
 }
 
-/** Držitel druhé vsi na mapě vsi `villageId`; null = jediná ves na mapě (nebo bez portu). */
-async function mapPartnerOwnerOf(villageId: string): Promise<string | null> {
+/** Držitel druhé vsi na mapě sídla `settlementId`; null = jediná ves na mapě (nebo bez portu). */
+async function mapPartnerOwnerOf(settlementId: string): Promise<string | null> {
   const { villages } = playerVillagesDeps();
-  const record = await villages.find(villageId);
-  if (!record || !villages.mapPartnerOwnersOf) return null;
-  const owners = await villages.mapPartnerOwnersOf([record.settlementId]);
-  return owners.get(record.settlementId) ?? null;
+  if (!villages.mapPartnerOwnersOf) return null;
+  return (await villages.mapPartnerOwnersOf([settlementId])).get(settlementId) ?? null;
+}
+
+/**
+ * Zámky pro operaci nad všemi vsemi hráče (skok v čase, začít znovu): hráč a držitelé druhých vsí
+ * na mapách jeho sídel – jeden dotaz po sídlech hráče. Bez dvojic jen hráč sám.
+ */
+export async function lockOwnersOfPlayer(playerId: string): Promise<string[]> {
+  const deps = playerVillagesDeps();
+  if (!deps.villages.mapPartnerOwnersOf) return [playerId];
+  const sites = await deps.settlements.listActive(playerId);
+  const partners = await deps.villages.mapPartnerOwnersOf(sites.map((x) => x.id));
+  return [...new Set([playerId, ...partners.values()])];
 }
 
 /** Správy cizích vsí (repozitář nad databází). */
@@ -407,16 +423,24 @@ export function dynastyOfPlayer(
 ): Promise<DynastyView> {
   // dotazy se stejným dnem a vsí sdílejí jeden dopočet; uvnitř fronty zámek hráče v DB
   // (exclusive.ts)
-  return mapPartnerOwnerOf(villageId).then((partner) =>
-    partner === null || partner === playerId
+  return dynastyLockOwners(playerId, villageId).then((owners) =>
+    owners.length === 1
       ? exclusivePlayerShared(getPlayerLock(), playerId, `${today}:${villageId}`, () =>
           dynastyOfPlayerLocked(playerId, today, villageId),
         )
       : // dvojice vsí na mapě: zámky obou pánů (bez sdílení volání – dvojice je vzácná)
-        exclusivePlayers(getPlayerLock(), [playerId, partner], () =>
+        exclusivePlayers(getPlayerLock(), owners, () =>
           dynastyOfPlayerLocked(playerId, today, villageId),
         ),
   );
+}
+
+/** Zámky pohledu: hráč a držitel druhé vsi na mapě (jen u vsi se `state.mapShare`). */
+async function dynastyLockOwners(playerId: string, villageId: string): Promise<string[]> {
+  const record = await playerVillagesDeps().villages.find(villageId);
+  const partner =
+    record?.state.mapShare === undefined ? null : await mapPartnerOwnerOf(record.settlementId);
+  return partner === null || partner === playerId ? [playerId] : [playerId, partner];
 }
 
 /**
@@ -448,8 +472,11 @@ export async function restartGameForPlayer(
   playerId: string,
   options: { abandon: boolean } = { abandon: false },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  // sídla hráče mohou sdílet mapu s cizí vsí – zámky obou pánů (kontrola verzí v `saveMap` kryje
+  // dvojici, která vznikne mezi čtením a zámkem)
+  const owners = await lockOwnersOfPlayer(playerId);
   // den se načte až uvnitř zámku – akce za skokem v čase dostane den po skoku
-  return exclusivePlayer(getPlayerLock(), playerId, async () => {
+  return exclusivePlayers(getPlayerLock(), owners, async () => {
     const today = await playerToday(playerId);
     if (!today.ok) return today;
     // hodiny světa – výpravy rodu dostanou Domů (záměr na takt teď + 2)
@@ -483,7 +510,9 @@ export async function skipTimeForPlayer(
   if (!world.ok) return { ok: false, error: `${formatWorldState(world.state, clock)}.` };
   // průběh se zapisuje a maže uvnitř fronty hráče – druhý přeskok (jiný panel) čeká za prvním
   // a jeho průběh nesmaže
-  const result = await exclusivePlayer(getPlayerLock(), playerId, async () => {
+  // dopočet vsí dvojice sahá i na druhou ves – zámky obou pánů
+  const owners = await lockOwnersOfPlayer(playerId);
+  const result = await exclusivePlayers(getPlayerLock(), owners, async () => {
     try {
       return await skipTime(
         {

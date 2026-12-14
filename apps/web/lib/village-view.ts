@@ -683,7 +683,7 @@ export interface VillageViewContext {
    * pohled hráče (server ji počítá s otiskem mapy chůze, ne každý den); bez údaje žádná.
    */
   walkNet?: boolean;
-  /** Id druhé vsi na sdílené mapě (`VillageRepository.findMap`); bez něj `otherVillageId` je ''. */
+  /** Id druhé vsi na sdílené mapě (`VillageRepository.findMap`); bez něj ves `mapShare` v pohledu nemá. */
   mapPartnerVillageId?: string;
 }
 
@@ -991,11 +991,12 @@ function mapShareField(
   context: VillageViewContext,
 ): Pick<VillageView, 'mapShare'> {
   const share = state.mapShare;
-  if (share === undefined) return {};
+  // bez id druhé vsi (pohled bez `findMap`) pole nevznikne – prázdné id by bylo neplatné
+  if (share === undefined || context.mapPartnerVillageId === undefined) return {};
   return {
     mapShare: {
       host: share.host,
-      otherVillageId: context.mapPartnerVillageId ?? '',
+      otherVillageId: context.mapPartnerVillageId,
       otherDwellingIds: state.dwellings.filter((d) => !ownsOnMap(state, d)).map((d) => d.id),
     },
   };
