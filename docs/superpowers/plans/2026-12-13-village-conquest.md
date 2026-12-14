@@ -47,7 +47,7 @@ Každá další fáze dostane před začátkem vlastní podrobný plán. Napíš
 
 **Pracovní strom a git**
 
-- Pracovní strom a větev určí koordinátor. Začíná se od sloučeného dobývání budov (Tasky 1–12 jeho plánu). Úlohy jdou postupně.
+- Pracovní strom a větev určí Claude (hlavní relace). Začíná se od sloučeného dobývání budov (Tasky 1–12 jeho plánu). Úlohy jdou postupně.
 - Žádné `git stash`, `git push` ani migrace `bohemia` či `bohemia_play`.
 - `git add` jen souborů úlohy.
 
@@ -106,7 +106,7 @@ Fáze 1 nezavádí žádné nové číslo. Používá:
 
 - Před commitem `npm run typecheck && npm run lint && npm run test && npm run format:check && npm run check:docs`.
 - Úlohy 1, 2 a 4 i `npm run test:slow` (zlatý otisk vsi beze změny).
-- e2e jen v Úloze 7, sériově (`pgrep -f "[p]laywright"` s cestou binárky). `E2E_PORT` a `TEST_DATABASE` určí koordinátor.
+- e2e jen v Úloze 7, sériově (`pgrep -f "[p]laywright"` s cestou binárky). `E2E_PORT` a `TEST_DATABASE` určí Claude (hlavní relace).
 - Každá úloha zapíše změnu do svého `docs/code/*.md` (`check:docs` hlídá jména).
 - Rozhodnutí v dokumentech: Martinova slova s datem, vlastní jako „návrh Clauda“.
 
@@ -1091,7 +1091,7 @@ it('důvody u kurzoru', () => {
   2. Výběr ženy → pravé tlačítko na jiné obydlí vsi → po dni (worker) bydlí v něm i její rodina. Ověřit pohled vsi: lidé obydlí v panelu domu.
   3. Výběr vesničana → Odzbrojit → tlačítko zmizí a zásoby luků vsi stoupnou o 1 (panel zásob).
   4. Vzor `group-muster.spec.ts`. Čekání na port s `pgrep -f "[p]laywright"` a cestou binárky.
-- [ ] **Step 2:** `E2E_PORT=<od koordinátora> TEST_DATABASE=<od koordinátora> npm run test:e2e:worker -- settle-in` → PASS. Pak celé `npm run test:e2e` sériově.
+- [ ] **Step 2:** `E2E_PORT=<od Clauda (hlavní relace)> TEST_DATABASE=<od Clauda (hlavní relace)> npm run test:e2e:worker -- settle-in` → PASS. Pak celé `npm run test:e2e` sériově.
 - [ ] **Step 3:** Návrh – rozhodnutí fáze 1 do `village-conquest.md` jako „návrh Clauda“, otevřené otázky jako Otázky (bez změny pravidel).
 - [ ] **Step 4:** `npm run typecheck && npm run lint && npm run test && npm run format:check && npm run check:docs`.
 - [ ] **Step 5: Commit** – zpráva `test(web): e2e nastěhování a Odzbrojit; docs: plán dobytí vsi – fáze 1` + Co-Authored-By.
@@ -1100,7 +1100,7 @@ it('důvody u kurzoru', () => {
 
 ## Fáze 2 – Mapa pro dvě vsi (jádro, neškodné)
 
-Podrobný plán vznikne po sloučení fáze 1. Rozhodnutí plánu 9–13 platí. Do hry se druhá ves dostane až ve fázi 3, do té doby jen vývojovým seedem.
+Podrobný plán: `docs/superpowers/plans/2026-12-14-village-conquest-phase-2.md` (úlohy 8–15 rozdělené na 8, 9a, 9b, 10, 11, 12, 13a, 13b, 14, 15a, 15b). Rozhodnutí plánu 9–13 platí. Do hry se druhá ves dostane až ve fázi 3, do té doby jen vývojovým seedem.
 
 - **Task 8:** Rozdělení stavu.
   - `VILLAGE_KEY_SCOPE` zařadí všech 167 klíčů `VillageState` a smíšené klíče rozdělí po podklíčích.
@@ -1114,7 +1114,7 @@ Podrobný plán vznikne po sloučení fáze 1. Rozhodnutí plánu 9–13 platí.
 - **Task 10:** Kroky mapy jen u hosta – `advanceVillage(…, { mapRole })` podle Rozhodnutí plánu 12. Druhá ves je přeskočí, host je spouští se svým seedem jako dnes. Zlatý otisk se nemění.
 - **Task 11:** Dopočet ve dvojici – `advanceMap(pair, toDay, inboxes)`. Testy: vcelku = po kouscích (1 / 7 / 40 dní), mapa obou stejná po každém dni, sdílené pole sklidí host napřed.
 - **Task 12:** DB.
-  - `settlement.map_settlement_id`, `settlement_grid_idx` jen bez odkazu, vygenerovat migraci (pouští koordinátor).
+  - `settlement.map_settlement_id`, `settlement_grid_idx` jen bez odkazu, vygenerovat migraci (do `bohemia` a `bohemia_play` ji pouští Claude – hlavní relace).
   - Porty `SettlementRepository.coSettlementOf`, `VillageRepository.findMap` / `saveMap` (obě vsi v jedné transakci, verze obou). `save` vsi se sdílenou mapou samotné odmítne.
   - Testy `test:db`.
 - **Task 13:** Aplikace a worker.
@@ -1194,7 +1194,7 @@ Podrobný plán vznikne po sloučení fáze 1. Rozhodnutí plánu 9–13 platí.
 
 ## Otázky pro Martina
 
-Rozhodnuto koordinátorem (13. 12. 2026 – Martin smí vetovat):
+Rozhodnuto jako návrh Clauda (13. 12. 2026 – Martin smí vetovat):
 
 1. ~~**Odzbrojit jen tam, kde má rod dům**~~ – Odzbrojit jde všude (návrh Clauda – důvod „Rod tu nemá dům.“ byl zbytek zrušeného stavu obsazení); luk a šípy odzbrojený nese u sebe a po nastěhování přejdou do zásob jeho nové vsi (Martin 13. 12. 2026 k nákladu zbraní: „asi zbytečné“ řešit zvlášť). Úlohy 4–6 podle toho.
 2. ~~**Nastěhovat se do dílny a do dvorce**~~ – ano, do obou: dvorec je obydlí a dílna je obydlí řemeslníka (`Dwelling.workshop`) – Martin: „pošle neozbrojeného člověka do nějakého domu, ten dům se stane obydlím toho člověka“, jediný požadavek je volné místo. Úlohy 1 a 3 podle toho (dvorec v nepřátelské vsi se nastěhováním stane dvorcem vsi dobyvatele – fáze 3).
