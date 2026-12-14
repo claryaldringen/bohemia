@@ -159,6 +159,35 @@ async function placeStopped(
   }
 }
 
+/**
+ * Dveře dvorce se vyrážejí 4 mužohodiny (manor.md – Dveře), v e2e světě je ale mužohodina dlouhá
+ * (takt ≈ 0,0003 h) – vyražení by trvalo přes deset minut. Test proto při zastaveném workeru zapíše
+ * záznam práce (`JourneyDoor.doorManHours`) kousek pod hranici; dveře pak vyrazí skutečný kód
+ * (`doorWork`) během pár taktů a následuje boj u dveří. Takt stavu i řádku se posune jako v
+ * `placeStopped`.
+ */
+async function nearlyBreakDoor(
+  settlementId: string,
+  villageId: string,
+  dwellingId: number,
+): Promise<void> {
+  await pauseWorker(settlementId, villageId);
+  try {
+    const job = JSON.stringify([{ villageId, dwellingId, beaten: [], doorManHours: 3.99 }]);
+    await query(
+      `UPDATE journey_checkpoint c
+         SET tick = GREATEST(c.tick, (c.state->>'tick')::bigint) + 1,
+             state = jsonb_set(jsonb_set(c.state, '{doors}', $2::jsonb), '{tick}',
+               to_jsonb(GREATEST(c.tick, (c.state->>'tick')::bigint) + 1))
+       FROM journey j JOIN settlement s ON s.owner_id = j.player_id
+       WHERE c.journey_id = j.id AND s.id = $1 AND j.status = 'active'`,
+      [settlementId, job],
+    );
+  } finally {
+    worker?.kill('SIGCONT');
+  }
+}
+
 /** Obě strany: hráč A (skupina), hráč B (ves) a válka rodů zápisem. */
 interface WarScene {
   ctxs: BrowserContext[];
@@ -484,6 +513,8 @@ test('Ozbrojení muži B vejdou do vlastního domu; Útok A s nimi bojuje u dve�
     targetB.position,
     (s) => s.parties.some((p) => p.attack?.kind === 'building') || (s.fights?.length ?? 0) > 0,
   );
+  // dvorec s lidmi uvnitř má zavřené dveře (4 mužohodiny) – dveře dopracuje skutečný kód
+  await nearlyBreakDoor(A.seat.settlementId, w.villageB, targetB.id);
   await expect
     .poll(
       async () => {

@@ -892,7 +892,11 @@ test('Útok na dům za palisádou s ochozem: útočník jde přes hradbu (žebř
         if (!s?.parties.some((p) => p.attack !== undefined)) {
           if ((await attack.getAttribute('aria-pressed')) !== 'true') await attack.click();
           const at = await screenOf(a, dwellingB.x, dwellingB.z);
+          // dům za hradbou bez průchodu: Útok bez Ctrl se odmítne (ke dveřím se nedá dojít –
+          // building-capture.md, Útok), s Ctrl ho zapálí střelec a bojuje se přes hradbu
+          await a.keyboard.down('Control');
           await a.mouse.click(at.x, at.y - 4);
+          await a.keyboard.up('Control');
         }
         return false;
       },
