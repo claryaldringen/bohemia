@@ -6,6 +6,7 @@ import { villageSeatId } from './seat';
 import { occupants } from './people';
 import { DWELLINGS } from '../rules';
 import type { Dwelling, Person, VillageState } from '../types';
+import { ownsOnMap } from '../core/map-owner';
 
 // Dočasné ubytování (demolition.md – Obydlí s obyvateli; návrh Clauda: id domácnosti = id obydlí se
 // neodděluje). Když se obydlí s lidmi opouští nebo bourá, obyvatelé se rozejdou do volných míst
@@ -28,9 +29,10 @@ export function freePlaces(state: VillageState, exceptId: number): number {
  * Místa k bydlení vsi: součet kapacity obydlí v provozu včetně dvorce (jeho rodina v něm bydlí);
  * opuštěná se nepočítají (D80, Martin 15. 11. 2026: lišta svítí podle ubytovacích kapacit).
  */
-export function housingPlaces(state: Pick<VillageState, 'dwellings'>): number {
+export function housingPlaces(state: Pick<VillageState, 'dwellings' | 'mapShare'>): number {
   let total = 0;
-  for (const d of state.dwellings) if (!isDisused(d)) total += DWELLINGS[d.type].capacity;
+  for (const d of state.dwellings)
+    if (ownsOnMap(state, d) && !isDisused(d)) total += DWELLINGS[d.type].capacity;
   return total;
 }
 
@@ -38,6 +40,7 @@ function hosts(state: VillageState, exceptId: number): Dwelling[] {
   const manor = villageSeatId(state);
   return state.dwellings.filter(
     (d) =>
+      ownsOnMap(state, d) &&
       d.id !== exceptId &&
       d.id !== manor &&
       !isDisused(d) &&

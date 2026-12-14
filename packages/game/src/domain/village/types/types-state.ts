@@ -114,6 +114,11 @@ export interface MeatOrigin {
  */
 export interface LogStack {
   id: number; // z nextId
+  /**
+   * Vlastník na sdílené mapě (docs/code/village-core.md – Dvě vsi na jedné mapě): id vsi, která věc
+   * vlastní. Chybí = ves, která drží mapu (host), u jediné vsi vždy.
+   */
+  villageId?: string;
   /** Pole, z jehož klučení klády jsou (další klády téhož klučení přibývají sem); 0 = jiné mýcení. */
   fieldId: number;
   /**
@@ -140,6 +145,11 @@ export interface LogStack {
 export interface StoneStack {
   /** Z `nextStoneStackId` – ne z `nextId`, aby se neposunula id ostatních věcí vsi. */
   id: number;
+  /**
+   * Vlastník na sdílené mapě (docs/code/village-core.md – Dvě vsi na jedné mapě): id vsi, která věc
+   * vlastní. Chybí = ves, která drží mapu (host), u jediné vsi vždy.
+   */
+  villageId?: string;
   /** Místo hromady (m, svět) – určí se při vzniku a nemění se. */
   x: number;
   z: number;
@@ -992,6 +1002,19 @@ export interface VillageState {
    * simulace ho nečte. Chybí – ves vznikla jinak (i vsi založené před rodokmenem).
    */
   foundedFrom?: FoundedFrom;
+  /**
+   * Ves sdílí mapu s druhou vsí (docs/code/village-core.md – Dvě vsi na jedné mapě). Chybí = jediná
+   * ves na mapě (každá dnešní ves).
+   */
+  mapShare?: MapShare;
+}
+
+/** Podíl vsi na sdílené mapě (`VillageState.mapShare`). */
+export interface MapShare {
+  /** Id této vsi (village.id). */
+  villageId: string;
+  /** true = ves drží mapu (sídlo bez odkazu) a pouští kroky mapy. */
+  host: boolean;
 }
 
 /** Odkud ves vzešla (`VillageState.foundedFrom`). */

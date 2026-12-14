@@ -117,6 +117,11 @@ export interface HorsePenPayment {
 
 export interface Construction {
   id: number;
+  /**
+   * Vlastník na sdílené mapě (docs/code/village-core.md – Dvě vsi na jedné mapě): id vsi, která věc
+   * vlastní. Chybí = ves, která drží mapu (host), u jediné vsi vždy.
+   */
+  villageId?: string;
   kind: ConstructionKind;
   startedDay: number;
   cost: number;

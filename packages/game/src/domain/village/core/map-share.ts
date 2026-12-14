@@ -206,6 +206,7 @@ export const VILLAGE_KEY_SCOPE: VillageKeyScope = {
   refugeLeaving: 'own',
   origin: 'own',
   foundedFrom: 'own',
+  mapShare: 'own', // kdo je kdo na mapě, ví každá ves o sobě
 };
 
 /** Sdílená část stavu – klíče 'map' celé a u dělených klíčů jen podklíče z `map`. */

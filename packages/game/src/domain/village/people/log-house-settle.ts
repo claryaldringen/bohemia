@@ -15,6 +15,7 @@ import { byAge, unmarriedHere } from './families';
 import { moveIn } from './move-in';
 import { dwellingResidents, householdBreaksUp, occupants } from './people';
 import type { Dwelling, Person, VillageState } from '../types';
+import { ownsOnMap } from '../core/map-owner';
 
 /**
  * Je obydlí nadzemní dům – vypletený (`vypleteny`) nebo srub (`srub`)? Dvorec od roku 800
@@ -28,7 +29,10 @@ export function isLogHouse(dwelling: Dwelling): boolean {
 /** Je `dwelling` prázdný nadzemní dům, který jde osídlit (v provozu, bez dílny)? */
 export function isEmptyLogHouse(state: VillageState, dwelling: Dwelling): boolean {
   return (
-    isLogHouse(dwelling) && !isDisused(dwelling) && dwellingResidents(state, dwelling.id) === 0
+    ownsOnMap(state, dwelling) &&
+    isLogHouse(dwelling) &&
+    !isDisused(dwelling) &&
+    dwellingResidents(state, dwelling.id) === 0
   );
 }
 

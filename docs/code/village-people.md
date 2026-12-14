@@ -1096,6 +1096,7 @@ Soubor `domain/village/people/displaced.ts`, stav `VillageState.displaced?: Disp
 - `settleNewDwelling` napřed zkusí `rehouseDisplaced` (nejstarší záznam, pak nižší `household`);
   `occupyEmptyDwellings` záznamy uklidí (`pruneDisplaced` – mrtví a ti, co už bydlí jinde).
 - V indexu je `freePlaces` exportováno jako `freeDwellingPlaces` (kolize s hřbitovem).
+- **Dvě vsi na jedné mapě** (`mapShare`, village-core.md – Vlastník věcí): `hosts`, `housingPlaces`, `occupyEmptyDwellings`, `availableSettlers`, `isEmptyLogHouse`, `hostDwellingId`, `newcomerHome` a `villageManorId` počítají jen obydlí, která ves vlastní (`ownsOnMap`) – druhá ves se nenastěhuje do prázdného obydlí hostu ani nehostí jeho lidi a naopak. Druhou ves vytvoří vývojově `carveCoVillage` (`people/co-village.ts`).
 
 ## Zajatec v domě (groups.md, řádek 42; plán 2026-12-08-captives-forest-herds – Úloha 7)
 

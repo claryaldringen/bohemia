@@ -45,6 +45,7 @@ export {
   leavingFamilies,
   type Family,
 } from './families';
+import { ownsOnMap } from '../core/map-owner';
 
 /**
  * Hlava domácnosti (obydlí `dwellingId`): nejstarší muž od dětského věku výš; v domácnosti bez muže
@@ -185,7 +186,9 @@ export function settleNewDwelling(state: VillageState, day: number, dwellingId: 
 export function occupyEmptyDwellings(state: VillageState, day: number): void {
   pruneDisplaced(state);
   for (const type of HOUSE_TYPES_BEST_FIRST) {
-    const houses = state.dwellings.filter((d) => d.type === type).sort((a, b) => a.id - b.id);
+    const houses = state.dwellings
+      .filter((d) => d.type === type && ownsOnMap(state, d))
+      .sort((a, b) => a.id - b.id);
     for (const d of houses) {
       if (isEmptyLogHouse(state, d)) settleLogHouse(state, day, d.id);
     }
@@ -198,7 +201,7 @@ export function occupyEmptyDwellings(state: VillageState, day: number): void {
     ]);
     // opuštěné obydlí se neosídlí (demolition.md – Opuštění); nadzemní dům jen z pořadí (výš)
     return state.dwellings
-      .filter((d) => !occupied.has(d.id) && !isDisused(d) && !isLogHouse(d))
+      .filter((d) => ownsOnMap(state, d) && !occupied.has(d.id) && !isDisused(d) && !isLogHouse(d))
       .sort((a, b) => a.id - b.id);
   };
   for (const d of empty()) settleNewDwelling(state, day, d.id);
@@ -245,7 +248,11 @@ export function availableSettlers(state: VillageState, day: number): number {
       (c.craft !== undefined || c.dwellingType === null || !isHouseType(c.dwellingType)),
   ).length;
   const empty = state.dwellings.filter(
-    (d) => dwellingResidents(state, d.id) === 0 && !isDisused(d) && !isLogHouse(d),
+    (d) =>
+      ownsOnMap(state, d) &&
+      dwellingResidents(state, d.id) === 0 &&
+      !isDisused(d) &&
+      !isLogHouse(d),
   ).length;
   // ves z doby před příbuzenstvím se počítá, jako by už měla pohlaví a manžele (`withKinship`)
   // dočasně ubytovaní hostitele nezakládají rodinu; jejich domácnost čeká na dům (+ displacedCount)

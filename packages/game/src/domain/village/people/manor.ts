@@ -7,16 +7,19 @@
 // obchod). Čisté funkce bez I/O.
 import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import { MANOR } from '../rules/rules-people';
+import { ownsOnMap } from '../core/map-owner';
 import type { Dwelling, VillageState } from '../types';
 
 /**
  * Nejstarší obydlí vsi (den dostavění, při shodě nižší id) – řemeslné dílny až nakonec (dvorec
  * je obydlí vojvodovy rodiny, ne dílna). Bez obydlí null.
  */
-function oldestDwelling(state: Pick<VillageState, 'dwellings'>): Dwelling | null {
+function oldestDwelling(state: Pick<VillageState, 'dwellings' | 'mapShare'>): Dwelling | null {
   let best: Dwelling | null = null;
   const rank = (d: Dwelling): number => (d.workshop ? 1 : 0);
   for (const d of state.dwellings) {
+    // na sdílené mapě jen vlastní obydlí (cizí patří druhé vsi)
+    if (!ownsOnMap(state, d)) continue;
     if (
       best === null ||
       rank(d) < rank(best) ||
@@ -33,9 +36,13 @@ function oldestDwelling(state: Pick<VillageState, 'dwellings'>): Dwelling | null
  * Domácnost zakladatelů, jejichž první zemnice se teprve staví (stavba `dwelling` s `dwellingId`)
  * – dvorcem bude ona. Jinak null.
  */
-function foundersSite(state: Pick<VillageState, 'constructions'>): number | null {
+function foundersSite(state: Pick<VillageState, 'constructions' | 'mapShare'>): number | null {
   const site = state.constructions.find(
-    (c) => c.kind === 'dwelling' && c.dwellingId !== null && c.relocates === undefined,
+    (c) =>
+      c.kind === 'dwelling' &&
+      c.dwellingId !== null &&
+      c.relocates === undefined &&
+      ownsOnMap(state, c),
   );
   return site?.dwellingId ?? null;
 }
@@ -48,7 +55,7 @@ function foundersSite(state: Pick<VillageState, 'constructions'>): number | null
  * Deterministicky ze stavu.
  */
 export function villageManorId(
-  state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions'>,
+  state: Pick<VillageState, 'manorId' | 'dwellings' | 'constructions' | 'mapShare'>,
 ): number | null {
   const stored = state.manorId;
   if (stored === null) return null;

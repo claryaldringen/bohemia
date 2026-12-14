@@ -235,6 +235,11 @@ export interface Ox {
 export interface Pen {
   id: number;
   /**
+   * Vlastník na sdílené mapě (docs/code/village-core.md – Dvě vsi na jedné mapě): id vsi, která věc
+   * vlastní. Chybí = ves, která drží mapu (host), u jediné vsi vždy.
+   */
+  villageId?: string;
+  /**
    * Druh zvířat (oxen.md – Ohrady podle druhu); ohrady uložené dřív ho dostanou při načtení
    * (`withPenSpecies` – se spřežením nebo výcvikem `team`, jinak `cattle`).
    */

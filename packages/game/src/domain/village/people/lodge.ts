@@ -8,6 +8,7 @@ import { displacedCount } from './displaced';
 import { rodBaptized } from './faith';
 import { isEmptyLogHouse } from './log-house-settle';
 import { villageSeatId } from './seat';
+import { ownsOnMap } from '../core/map-owner';
 
 // Stavební huť – pozvání a příchod mistrů (stone-masonry.md – Stavební huť). Mistři a kněz jsou
 // obyčejné osoby vsi (`Person.mason`, `Person.priest`): jedí ze zásob vsi, ale se vsí nepracují.
@@ -84,7 +85,10 @@ export function withoutLodgeIdle<T extends Person>(people: readonly T[]): readon
 function emptyDwellingId(state: VillageState): number | undefined {
   const occupied = new Set(state.people.map((p) => p.dwellingId));
   return state.dwellings
-    .filter((d) => !occupied.has(d.id) && !isDisused(d) && d.workshop === undefined)
+    .filter(
+      (d) =>
+        ownsOnMap(state, d) && !occupied.has(d.id) && !isDisused(d) && d.workshop === undefined,
+    )
     .sort((a, b) => a.id - b.id)[0]?.id;
 }
 
@@ -102,8 +106,12 @@ function emptyLogHouseId(state: VillageState): number | undefined {
 /** Hostitel pro mistra bez obydlí: dvorec vojvody, jinak první obydlí v provozu. */
 export function hostDwellingId(state: VillageState): number | undefined {
   const manor = villageSeatId(state);
-  if (manor !== null && state.dwellings.some((d) => d.id === manor)) return manor;
-  return state.dwellings.filter((d) => !isDisused(d)).sort((a, b) => a.id - b.id)[0]?.id;
+  if (manor !== null && state.dwellings.some((d) => d.id === manor && ownsOnMap(state, d))) {
+    return manor;
+  }
+  return state.dwellings
+    .filter((d) => ownsOnMap(state, d) && !isDisused(d))
+    .sort((a, b) => a.id - b.id)[0]?.id;
 }
 
 /** Jméno mistra podle okruhu – z jmen, která ve vsi ještě nejsou, jinak ze všech. */

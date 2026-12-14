@@ -690,6 +690,9 @@ export function finishConstructions(
       ...(c.craft
         ? { workshop: { ...newWorkshop(c.craft, c.waterDistanceM), skillTracked: true as const } }
         : {}),
+      // sdílená mapa: dostavěné obydlí drží značku stavby (jinak by ho druhá ves týž den, před
+      // značkou na konci dne, nepoznala jako své a neosídlila)
+      ...(c.villageId === undefined ? {} : { villageId: c.villageId }),
     };
     state.dwellings.push(dwelling);
     if (dwelling.workshop) claimStoredRaw(state, dwelling.workshop);

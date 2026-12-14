@@ -1315,3 +1315,13 @@ Základ fáze 2 dobytí vsi (`docs/superpowers/plans/2026-12-14-village-conquest
 - Příznaky převodů jdou za daty, která převáděly (`plotsMigrated`, `shapesChecked`, `oldQuarriesMoved`, `sowingRotation` a `*Failed` jsou mapa; `armsCapped`, `archeryBows` vlastní). Úsudková zařazení (`cattlePlague`, `roads.v2`, `*Failed`) jsou vysvětlená komentáři u klíčů v `VILLAGE_KEY_SCOPE`.
 - `mapPart(state)` vybere mapovou část (klíče v pořadí stavu, dělené jen mapové podklíče). `withMapPart(state, map)` vrátí nový stav: mapa ze `map`, vlastní část ze `state`; mělká kopie, vstupy se nemění. Pořadí klíčů rozhoduje o zlatém otisku (`JSON.stringify`): klíče se procházejí v pořadí `state`, mapové klíče, které `state` nemá, se připojí na konec v pořadí `map`, mapový klíč chybějící v `map` z výsledku zmizí, dělený klíč bez podklíčů také.
 - `withMapPart(s, mapPart(s))` je týž stav i pořadí klíčů (hlídá `map-share.test.ts`).
+
+### Vlastník věcí (Úloha 9a)
+
+Soubor `domain/village/core/map-owner.ts`, typ `MapShare` (`VillageState.mapShare?`, zařazený jako `'own'`).
+
+- `mapShare` = `{ villageId, host }`; chybí = jediná ves na mapě (každá dnešní ves). `villageId?: string` nesou `Dwelling`, `Construction`, `Pen`, `LogStack` a `StoneStack`; chybí = patří vsi, která drží mapu (host).
+- `ownsOnMap(state, thing)`: bez `mapShare` vždy ano; host vlastní neoznačené a své; druhá ves jen věci se svým `villageId`.
+- `stampNewOnMap(state, before)` (`mapIdsOf` = čítače `nextId` a `nextStoneStackId` na začátku dne): druhá ves dá neoznačeným věcem s id od `before` svůj `villageId`. `advanceVillageSteps` ho volá po `simulateDaySteps` každého dne (host a jediná ves nic). Zakládání věcí je na desítkách míst, proto se značka nedává u zdroje; věc, kterou ves založí dnes, je do konce dne neoznačená (tedy „hostova“). Výjimka u zdroje: `finishConstructions` předá značku stavby novému obydlí, ať ho druhá ves osídlí týž den.
+- Bydlení se řídí vlastníkem: `occupyEmptyDwellings`, `availableSettlers` (prázdná obydlí), `isEmptyLogHouse`, `freePlaces`/`vacateDwelling` (`hosts`), `housingPlaces`, `hostDwellingId`, `emptyDwellingId` (příchozí mistr, kněz), `newcomerHome` a náhradní „nejstarší obydlí“ dvorce (`villageManorId`). Geometrie, překážky, pěšiny a požár mezi budovami se nefiltrují – obydlí druhé vsi tam stojí jako každé jiné.
+- Vývojová druhá ves: `carveCoVillage(host, input)` (`people/co-village.ts`) – domácnost hostu, která bydlí sama v jednom obydlí, odejde i s ním (`takeHouseholdShare`, `settleHousehold` – nová id z čítače mapy), druhá ves je prázdná vlastní část s mapou hostu, `manorId: null`, zapnutým správcem. Obě vsi dostanou `mapShare`; host přebere čítač id. Vymřelý host kroky mapy nepustí (Rozhodnutí 8 plánu).

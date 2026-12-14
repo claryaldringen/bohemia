@@ -143,7 +143,7 @@ export interface MovingHousehold {
  * vsi odkud (návrh Clauda). Zásoby a vybavení (nástroje, zboží řemesel, mince…) si jako dnes část
  * lidí nebere – ty odnáší jen celá ves (`takeEverything`).
  */
-function takeHouseholdShare(
+export function takeHouseholdShare(
   state: VillageState,
   leavers: readonly Person[],
   day: number,

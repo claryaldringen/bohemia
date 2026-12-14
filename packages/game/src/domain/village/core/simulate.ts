@@ -115,6 +115,7 @@ import { trainLordDay, updateLordTraining } from '../people/lord';
 import { dynastyDay } from '../people/succession';
 import { noticeStatesDay } from './lasting-notices';
 import { nameUnnamed } from '../people/people-names';
+import { mapIdsOf, stampNewOnMap } from './map-owner';
 
 /**
  * Dopočítá ves do dne `toDay` včetně – den po dni od `lastDay + 1`. Vstup nemění.
@@ -206,6 +207,7 @@ export function* advanceVillageSteps(
     next.chronicle.push(...morning);
     // kdo zahynul na výpravě nebo ve válce a ves se to dozvěděla dnes, oplakává jako každé úmrtí
     // (happiness.md – Úmrtí; Martin 23. 11. 2026) – zajatí a odvedení v kronice `death` nemají
+    const idsBefore = mapIdsOf(next);
     yield* simulateDaySteps(
       next,
       day,
@@ -213,6 +215,8 @@ export function* advanceVillageSteps(
       landscape,
       morning.filter((e) => e.kind === 'death'),
     );
+    // druhá ves na sdílené mapě: věci, které dnes založila, dostanou její značku (u jediné vsi nic)
+    stampNewOnMap(next, idsBefore);
     // stopy přepadení karavan na mapě vsi (news.md – Přepadení karavany, bod 2): kdo z lidí vsi
     // byl dnes kolem místa (doma, při práci dne, na cestách vsi), ves zprávu zná – po práci dne
     raidTracesDay(next, day, landscape, obstacles);

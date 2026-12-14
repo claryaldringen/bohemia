@@ -26,6 +26,7 @@ import type {
   TradePeople,
   VillageState,
 } from '../types';
+import { ownsOnMap } from '../core/map-owner';
 
 const DAYS_PER_YEAR = 365.25;
 
@@ -276,7 +277,9 @@ export function newcomerProfiles(
  */
 export function newcomerHome(state: VillageState, family: boolean): number | undefined {
   const occupied = new Set(state.people.map((p) => p.dwellingId));
-  const byId = state.dwellings.filter((d) => !isDisused(d)).sort((a, b) => a.id - b.id);
+  const byId = state.dwellings
+    .filter((d) => ownsOnMap(state, d) && !isDisused(d))
+    .sort((a, b) => a.id - b.id);
   if (family) {
     // prázdný nadzemní dům obsadí jen lidé z pořadí (log-house.md – Kdo v domě bydlí)
     const empty = byId.find(

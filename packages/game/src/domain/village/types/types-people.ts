@@ -363,6 +363,11 @@ export interface Dwelling {
   id: number;
   type: DwellingType;
   /**
+   * Vlastník na sdílené mapě (docs/code/village-core.md – Dvě vsi na jedné mapě): id vsi, která věc
+   * vlastní. Chybí = ves, která drží mapu (host), u jediné vsi vždy.
+   */
+  villageId?: string;
+  /**
    * Kamenný dvorec (manor.md – Druhy dvorce): zdivo na obrysu srubového dvorce – typ zůstává
    * `dvorec-srub` (kapacita, půdorys, dřevo). Jinde chybí.
    */
