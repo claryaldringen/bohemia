@@ -29,7 +29,7 @@ const emptyHostDwelling = (state: VillageState): Dwelling => {
 };
 
 describe('carveCoVillage', () => {
-  it('stavba druhé vsi předá značku dostavěnému obydlí a ves ho týž den osídlí', () => {
+  it('stavba druhé vsi předá značku dostavěnému obydlí', () => {
     const { guest } = pairOf();
     const id = guest.nextId++;
     guest.constructions.push({
@@ -47,6 +47,21 @@ describe('carveCoVillage', () => {
     const next = advanceVillage(guest, guest.lastDay + 1, null);
     const built = next.dwellings.find((d) => d.builtDay === guest.lastDay + 1);
     expect(built?.villageId).toBe(GUEST_ID);
+  });
+
+  it('stavba, kterou druhá ves založí během dne, skončí den s její značkou', () => {
+    const { guest } = pairOf();
+    // obydlí druhé vsi dožilo – obyvatelé ho ten den začnou přestavovat (`decideRebuilds`)
+    const home = guest.dwellings.find((d) => d.villageId === GUEST_ID)!;
+    home.builtDay = guest.lastDay - 365 * 200;
+    const idsBefore = guest.nextId;
+    const next = advanceVillage(guest, guest.lastDay + 1, null);
+    const started = next.constructions.filter((c) => c.id >= idsBefore);
+    expect(started.length).toBeGreaterThan(0);
+    for (const c of started) expect(c.villageId).toBe(GUEST_ID);
+    // host totéž nezaznamená
+    const hostRun = advanceVillage(pairOf().host, guest.lastDay + 1, null);
+    for (const c of hostRun.constructions) expect(c.villageId).toBeUndefined();
   });
 
   it('druhá ves dostane domácnost s jejím obydlím a mapu hostu', () => {

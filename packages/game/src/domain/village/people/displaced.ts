@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { cloneState } from '../core/clone';
 import { isDisused } from '../buildings/disused';
 import { isLogHouse } from './log-house-settle';
@@ -6,7 +7,6 @@ import { villageSeatId } from './seat';
 import { occupants } from './people';
 import { DWELLINGS } from '../rules';
 import type { Dwelling, Person, VillageState } from '../types';
-import { ownsOnMap } from '../core/map-owner';
 
 // Dočasné ubytování (demolition.md – Obydlí s obyvateli; návrh Clauda: id domácnosti = id obydlí se
 // neodděluje). Když se obydlí s lidmi opouští nebo bourá, obyvatelé se rozejdou do volných míst

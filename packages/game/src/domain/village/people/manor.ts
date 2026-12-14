@@ -5,9 +5,9 @@
 // typ `dvorec` (od roku 800 srubový) – zemnice na dvoře na místě uvnitř téhož plotu, dokud plot
 // dvora běží, se nepřestavuje (simulate-build.ts – `decideRebuilds`). Odtud jdou vylepšení vsi (zemská stezka,
 // obchod). Čisté funkce bez I/O.
+import { ownsOnMap } from '../core/map-owner';
 import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import { MANOR } from '../rules/rules-people';
-import { ownsOnMap } from '../core/map-owner';
 import type { Dwelling, VillageState } from '../types';
 
 /**

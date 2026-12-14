@@ -6,6 +6,7 @@
 // domu se přestěhuje nejvýš postavená rodina z horšího (log-house.md – Dům s vypletenými stěnami;
 // Martin 14. 11. 2026: „napřed si domy vybírá elita a pak se postupně obsazují podle společenského
 // postavení“). Čisté funkce nad stavem vsi, `settleLogHouse` stav mění.
+import { ownsOnMap } from '../core/map-owner';
 import { isDisused } from '../buildings/disused';
 import { isHouseType, type HouseType } from '../buildings/log-house';
 import { DWELLING_QUALITY } from '../rules';
@@ -15,7 +16,6 @@ import { byAge, unmarriedHere } from './families';
 import { moveIn } from './move-in';
 import { dwellingResidents, householdBreaksUp, occupants } from './people';
 import type { Dwelling, Person, VillageState } from '../types';
-import { ownsOnMap } from '../core/map-owner';
 
 /**
  * Je obydlí nadzemní dům – vypletený (`vypleteny`) nebo srub (`srub`)? Dvorec od roku 800

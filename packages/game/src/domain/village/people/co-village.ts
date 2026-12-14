@@ -78,6 +78,7 @@ export function carveCoVillage(
     steward: newSteward(day, true),
   };
   const merged = withMapPart(blank, mapPart(leaving)) as unknown as Record<string, unknown>;
+  // klíče druhé vsi v pořadí hostu: mapa obou vsí pak vyjde i v `JSON.stringify` stejně (otisk)
   const ordered: Record<string, unknown> = {};
   for (const key of Object.keys(leaving)) if (key in merged) ordered[key] = merged[key];
   for (const key of Object.keys(merged)) if (!(key in ordered)) ordered[key] = merged[key];

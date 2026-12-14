@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { createRandom, deriveSeed, type Random } from '../../landscape/random';
 import { isDisused } from '../buildings/disused';
 import { cloneState } from '../core/clone';
@@ -8,7 +9,6 @@ import { displacedCount } from './displaced';
 import { rodBaptized } from './faith';
 import { isEmptyLogHouse } from './log-house-settle';
 import { villageSeatId } from './seat';
-import { ownsOnMap } from '../core/map-owner';
 
 // Stavební huť – pozvání a příchod mistrů (stone-masonry.md – Stavební huť). Mistři a kněz jsou
 // obyčejné osoby vsi (`Person.mason`, `Person.priest`): jedí ze zásob vsi, ale se vsí nepracují.

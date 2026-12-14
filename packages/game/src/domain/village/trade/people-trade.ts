@@ -5,6 +5,7 @@
 // by se domácnost rozpadla; otroci jsou zboží a jdou každý sám – `sellableSlaves`, markets.md –
 // Rozhodnutí plánu 5, bod 6) a kam přijdou lidé, které přivede výprava na cestě (`settleNewcomers`,
 // markets.md – Pravidla 10). Čisté funkce bez I/O, náhoda ze seedu vsi.
+import { ownsOnMap } from '../core/map-owner';
 import { isDisused } from '../buildings/disused';
 import { isHouseType } from '../buildings/log-house';
 import { createRandom, deriveSeed, type Random } from '../../landscape/random';
@@ -26,7 +27,6 @@ import type {
   TradePeople,
   VillageState,
 } from '../types';
-import { ownsOnMap } from '../core/map-owner';
 
 const DAYS_PER_YEAR = 365.25;
 

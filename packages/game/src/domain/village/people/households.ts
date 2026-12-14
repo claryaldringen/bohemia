@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { displacedCount, pruneDisplaced, rehouseDisplaced, withoutDisplaced } from './displaced';
 import { isDisused } from '../buildings/disused';
 // Domácnosti po rodinách (kinship.md – Domácnosti; population.md – Nové obydlí, Martin 17.–18. 10.
@@ -45,7 +46,6 @@ export {
   leavingFamilies,
   type Family,
 } from './families';
-import { ownsOnMap } from '../core/map-owner';
 
 /**
  * Hlava domácnosti (obydlí `dwellingId`): nejstarší muž od dětského věku výš; v domácnosti bez muže
