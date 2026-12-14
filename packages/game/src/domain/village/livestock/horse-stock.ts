@@ -1,5 +1,5 @@
 import { horsePens, horsesInPlaces, penHorses } from './horses';
-import { builtPenSquares, penSpecies } from './pens';
+import { builtPenSquares, ownPens, penSpecies } from './pens';
 import { HORSE_PEN_STOCK, PEN_PLACES_PER_SQUARE, TRADE_GOOD_VALUES } from '../rules';
 import type { ChronicleEvent, Horse, Pen, VillageState } from '../types';
 
@@ -54,14 +54,14 @@ export function giveHorsePenStock(state: VillageState, pen: Pen, day: number): v
  * ves bez takové ohrady vrátí týž stav. Selhání jen poznamená (`horsePenStockFailed`).
  */
 export function withHorsePenStock(state: VillageState): VillageState {
-  const empty = (state.pens ?? []).filter(
+  const empty = ownPens(state).filter(
     (p) => penSpecies(p) === 'horse' && p.builtDay !== null && p.horses === undefined,
   );
   if (empty.length === 0) return state;
   try {
     const next = structuredClone(state);
     const day = next.lastDay;
-    for (const pen of next.pens ?? []) {
+    for (const pen of ownPens(next)) {
       if (penSpecies(pen) === 'horse' && pen.builtDay !== null && pen.horses === undefined) {
         giveHorsePenStock(next, pen, day);
       }

@@ -3,6 +3,7 @@ import { advanceVillage } from '../simulate';
 import { ownsOnMap } from '../map-owner';
 import { GUEST_ID, pairOf } from './co-village-fixtures';
 import { moveGrainFromCoveredPits } from '../../fields/grain-pit-site';
+import { hayFedOxen, oxPens, trainedOxen, villageOxen } from '../../livestock/oxen';
 import { penCapacity, penOccupancy } from '../../livestock/pens';
 import { addLogs, pileLogs, takeLogs } from '../../forest/wood';
 import { addStone, stoneOnHand, takeStone } from '../../fortification/state/stone';
@@ -42,7 +43,12 @@ describe('vlastník věcí na sdílené mapě – práce, chátrání, přestavb
   it('druhá ves nepracuje na staveništi hostu', () => {
     const { guest } = pairOf();
     const site = hostSite(guest);
-    const next = advanceVillage(guest, guest.lastDay + 1, null);
+    // vlastní staveniště druhé vsi práci dostane – test tedy není prázdný
+    const own = hostSite(guest);
+    own.villageId = GUEST_ID;
+    own.position = { x: 80, z: 0, rotation: 0 };
+    const next = advanceVillage(guest, guest.lastDay + 200, null);
+    expect(next.constructions.find((c) => c.id === own.id)!.done).toBeGreaterThan(own.done);
     expect(next.constructions.find((c) => c.id === site.id)!.done).toBe(site.done);
   });
 
@@ -100,6 +106,28 @@ describe('vlastník věcí na sdílené mapě – práce, chátrání, přestavb
     expect(penCapacity(own).cow).toBeGreaterThan(0);
   });
 
+  it('druhá ves nepočítá, nekrmí ani nepase voly hostu', () => {
+    const { host, guest } = pairOf();
+    const pen: Pen = {
+      id: guest.nextId++,
+      species: 'team',
+      cell: { x: 1, y: 1 },
+      x: -90,
+      z: 10,
+      builtDay: guest.lastDay - 100,
+      oxen: [{ trainedDay: guest.lastDay - 50 }, { trainedDay: guest.lastDay + 400 }],
+    };
+    guest.pens = [pen];
+    host.pens = [structuredClone(pen)];
+    expect(villageOxen(host)).toBe(2);
+    expect(trainedOxen(host, host.lastDay)).toBe(1);
+    expect(hayFedOxen(host)).toBe(2);
+    expect(villageOxen(guest)).toBe(0);
+    expect(trainedOxen(guest, guest.lastDay)).toBe(0);
+    expect(hayFedOxen(guest)).toBe(0);
+    expect(oxPens(guest)).toHaveLength(0);
+  });
+
   it('hromady klád a kamene hostu druhá ves nebere ani nezvětšuje', () => {
     const { guest } = pairOf();
     guest.logStacks = [{ id: guest.nextId++, fieldId: 0, x: 0, z: 0, logs: 50 }];
@@ -147,6 +175,23 @@ describe('vlastník věcí na sdílené mapě – práce, chátrání, přestavb
     host.grainPits = [pit(1, 200, 'sealed', 400), pit(2, 800, 'empty', 0)];
     moveGrainFromCoveredPits(host, host.lastDay, null);
     expect(host.grainPits.map((p) => p.id)).toEqual([9002]);
+    expect(host.grainPits[0]!.grainKg).toBe(400);
+    // totéž stavba druhé vsi (staveniště obydlí), ne jen hotové obydlí
+    host.constructions.push({
+      id: host.nextId++,
+      kind: 'dwelling',
+      startedDay: host.lastDay,
+      cost: 100,
+      done: 1,
+      dwellingType: 'zemnice',
+      position: { x: 800, z: 900, rotation: 0 },
+      dwellingId: null,
+      fieldId: null,
+      villageId: GUEST_ID,
+    });
+    host.grainPits.push(pit(3, 100, 'empty', 0));
+    moveGrainFromCoveredPits(host, host.lastDay, null);
+    expect(host.grainPits.map((p) => p.id)).toEqual([9003]);
     expect(host.grainPits[0]!.grainKg).toBe(400);
   });
 });

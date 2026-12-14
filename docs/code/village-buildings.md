@@ -647,7 +647,7 @@ nemá žádný stav „obsazená“ – výprava z ní zásoby odveze nebo je sn
 
 Na sdílené mapě (`mapShare`, village-core.md – Dvě vsi na jedné mapě) se věc řídí jen svým vlastníkem (`ownsOnMap`):
 
-- Práci na staveništi rozdělují `build`, `woodworkToday` a `fruitPlantingNeed` jen mezi stavby vlastní vsi; `finishConstructions` cizí staveniště přeskočí (dokončí ho den druhé vsi) a dokončené obydlí převezme `villageId` stavby.
+- Práci na staveništi rozdělují `build`, `woodworkToday` a `fruitPlantingNeed` jen mezi stavby vlastní vsi; `finishConstructions` cizí staveniště přeskočí (dokončí ho den druhé vsi); dokončené obydlí si bere `villageId` ze stavby (zdrojová značka z úlohy 9a), `stampNewOnMap` na konci dne je jen záloha. Ranní práce zděných staveb (`churchMorning`, `churchSitesBefore`) běží jen na vlastních staveništích.
 - `decayEmptyDwellings` nechátrá prázdná obydlí druhé vsi (její lidé nejsou v `people` této vsi) a neopouští její přestavby.
 - `decideRebuilds` bere obydlí z `repairedDwellings` (jen vlastní); `rehouseDisplaced` nové obydlí druhé vsi vystěhovanou domácností neosídlí.
 - Geometrie (kolize, pozemky, cesty) vlastníka nefiltruje – stavby obou vsí si na mapě překáží. `decideFortRebuilds` opevnění nefiltruje (opevnění nemá vlastníka).

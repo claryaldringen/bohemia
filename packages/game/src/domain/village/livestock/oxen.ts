@@ -76,7 +76,10 @@ const DAYS_PER_YEAR = 365.25;
 /** Tolerance proti chybám desetinných čísel. */
 const EPSILON = 1e-9;
 
-/** Ohrady vsi (vsi bez ohrad prázdné). */
+/**
+ * Všechny ohrady na mapě bez ohledu na vlastníka (vsi bez ohrad prázdné) – jen pro hledání podle
+ * id a geometrii; co ves používá, dává `ownPens`.
+ */
 export function villagePens(state: Pick<VillageState, 'pens'>): Pen[] {
   return state.pens ?? [];
 }
@@ -92,15 +95,15 @@ export function penOxen(pen: Pen): number {
 }
 
 /** Voli vsi (vycvičení i ve výcviku) – žerou seno a spásají pastvu jako krávy. */
-export function villageOxen(state: Pick<VillageState, 'pens'>): number {
-  return villagePens(state).reduce((sum, pen) => sum + penOxen(pen), 0);
+export function villageOxen(state: Pick<VillageState, 'pens' | 'mapShare'>): number {
+  return ownPens(state).reduce((sum, pen) => sum + penOxen(pen), 0);
 }
 
 /**
  * Voli, kteří žerou seno: voli vsi i voli bez ohrady (`looseOxen` – migration.md, Co si vezmou;
  * opraveno 26. 11. 2026, dřív je nová ves krmila zadarmo).
  */
-export function hayFedOxen(state: Pick<VillageState, 'pens' | 'looseOxen'>): number {
+export function hayFedOxen(state: Pick<VillageState, 'pens' | 'looseOxen' | 'mapShare'>): number {
   return villageOxen(state) + (state.looseOxen?.length ?? 0);
 }
 
@@ -128,9 +131,9 @@ export function oxRetireDay(ox: Pick<Ox, 'trainedDay'>): number {
 }
 
 /** Vycvičení voli vsi v den `day`. */
-export function trainedOxen(state: Pick<VillageState, 'pens'>, day: number): number {
+export function trainedOxen(state: Pick<VillageState, 'pens' | 'mapShare'>, day: number): number {
   let n = 0;
-  for (const pen of villagePens(state)) for (const ox of oxenOf(pen)) if (isTrained(ox, day)) n++;
+  for (const pen of ownPens(state)) for (const ox of oxenOf(pen)) if (isTrained(ox, day)) n++;
   return n;
 }
 

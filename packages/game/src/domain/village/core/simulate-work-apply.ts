@@ -1,6 +1,7 @@
 // Kroky dne práce po rozdělení práce vsi (`work()` v simulate-work.ts): úlohy dne v pořadí
 // provedení, kovárny a pasení, společná práce (klády, stavby, opravy, pletí mužů, seč navíc,
 // drobná zvěř), dílny a jízdy vozů ke kovářům.
+import { ownsOnMap } from './map-owner';
 import { smallGameDay, type SmallGameResult } from '../wildlife/small-game';
 import { waresWorkDay } from '../wares/wares-work';
 import { carpentryHelp, workCarpenters } from '../crafts/carpentry';
@@ -531,10 +532,16 @@ function churchSitesBefore(
   day: number,
 ): Map<number, Partial<Record<ChurchWork, number>>> | null {
   // kamenný most a kamenný dvorec se staví jako kostel (bridges.md – Cena)
-  if (!state.constructions.some((c) => c.church || c.stoneBridge || c.stoneManor)) return null;
+  if (
+    !state.constructions.some(
+      (c) => ownsOnMap(state, c) && (c.church || c.stoneBridge || c.stoneManor),
+    )
+  )
+    return null;
   churchMorning(state, day);
   const before = new Map<number, Partial<Record<ChurchWork, number>>>();
   for (const c of state.constructions) {
+    if (!ownsOnMap(state, c)) continue;
     const site = masonryJobOf(c)?.site;
     if (site) before.set(c.id, { ...site.done });
   }

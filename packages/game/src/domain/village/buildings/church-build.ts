@@ -3,6 +3,7 @@
 // a výzdobu, dokončení a zkušenost pomocníků mistrů. Kostel se neplatí předem – materiál vzniká
 // prací vsi; zablokovat smí jen chybějící huť (stavbyvedoucí) nebo lom.
 
+import { ownsOnMap } from '../core/map-owner';
 import { dateOfDayIndex } from '../../calendar';
 import { type Landscape, type ObstacleLayer } from '../../landscape';
 import { validateActionDay } from '../core/actions';
@@ -455,6 +456,8 @@ function allocate(
  */
 export function churchMorning(state: VillageState, day: number): void {
   for (const c of state.constructions) {
+    // staveniště druhé vsi na sdílené mapě má své mistry – ráno ho obstará její den
+    if (!ownsOnMap(state, c)) continue;
     const job = masonryJobOf(c);
     if (!job) continue;
     const { site } = job;

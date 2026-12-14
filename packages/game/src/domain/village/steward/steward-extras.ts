@@ -19,7 +19,7 @@ import {
 import { fieldWorkPerHa } from '../core/productivity';
 import { ploughWorkPerHa } from '../livestock/plough';
 import { oxPens, PEN_BY_SPECIES } from '../livestock/oxen';
-import { herdRoom, herdsOverRoom } from '../livestock/pens';
+import { herdRoom, herdsOverRoom, ownPens } from '../livestock/pens';
 import { placementVillageOf, villageDwellingPositions } from '../placement/placement-village';
 import { penSquaresFromCells } from '../placement/placement-pens';
 import {
@@ -312,7 +312,7 @@ function sownWork(ctx: StewardContext): number {
  */
 export function penStep(state: VillageState, ctx: StewardContext): void {
   if (!inStewardWindows(ctx.date, STEWARD.offHarvestWindows)) return;
-  if ((state.pens ?? []).some((p) => p.builtDay === null)) return;
+  if (ownPens(state).some((p) => p.builtDay === null)) return;
   if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'pen')) return;
   const herds = state.livestock?.herds;
   const room = herdRoom(state);
@@ -336,7 +336,7 @@ export function penStep(state: VillageState, ctx: StewardContext): void {
   if (
     state.lord?.trains === true &&
     allowed(ctx, 'horses') &&
-    !(state.pens ?? []).some((p) => p.species === 'horse') &&
+    !ownPens(state).some((p) => p.species === 'horse') &&
     fits(state, ctx, 'horses', PEN_BY_SPECIES.horse.laborManDays) &&
     // platba bere jen krávy nad ty, které ves drží na mléko a voly (`surplusCows` – horses.md,
     // Koně se stavbou ohrady; Martin 2. 11. 2026) – správce jen pozná, jestli přebytek stačí
@@ -380,7 +380,7 @@ function teamPenValue(state: VillageState, ctx: StewardContext): boolean {
   if (oxPens(state).length > 0) return false;
   const herds = state.livestock?.herds;
   if (!herds || Math.round(herds.cow) < LIVESTOCK.breedingMin) return false;
-  if (!(state.pens ?? []).some((p) => p.species === 'cattle' && p.builtDay !== null)) return false;
+  if (!ownPens(state).some((p) => p.species === 'cattle' && p.builtDay !== null)) return false;
   const { laborHa, seedHa, landHa } = ctx.outlook;
   const sownHa = Math.min(laborHa, seedHa, landHa);
   if (!(sownHa > 0) || !Number.isFinite(sownHa)) return false;
