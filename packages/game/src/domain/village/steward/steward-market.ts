@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { dateOfDayIndex } from '../../calendar';
 import { tradeHomeCarts } from '../crafts/carts';
 import { oxenHome } from '../livestock/oxen';
@@ -322,10 +323,12 @@ function moneyFor(
  * ještě vezmou – stromy, které pro ně ještě nikdo neskácel (`wood.fell` bez `felled`). Klády
  * z hromady si stavba bere při zahájení; správce prodá jen klády nad tuto rezervu.
  */
-export function constructionLogsLeft(state: Pick<VillageState, 'constructions'>): number {
+export function constructionLogsLeft(
+  state: Pick<VillageState, 'constructions' | 'mapShare'>,
+): number {
   let logs = 0;
   for (const c of state.constructions) {
-    if (c.wood) logs += Math.max(0, c.wood.fell.length - c.wood.felled);
+    if (ownsOnMap(state, c) && c.wood) logs += Math.max(0, c.wood.fell.length - c.wood.felled);
   }
   return logs;
 }

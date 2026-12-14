@@ -73,3 +73,7 @@ venku `commandParty` Domů. Test `application/__tests__/steward-guards.test.ts`,
 `db/adapters/__tests__/steward-guard-villages.db.test.ts`. Konec moru
 vsi, jejíž sídlo jde do archivu, nikdo neroznese – zpráva o něm bez novější po roce zastará
 (village-contagion.md, Zpráva o moru).
+
+## Dvě vsi na jedné mapě
+
+Správce plánuje jen z vlastních věcí (`ownsOnMap`): rozestavěné stavby v hlídačích „už se staví“ (`steward-extras.ts`, `npc-masonry.ts`), zbývající práce `laborBudget`, `hasCraft`, rozestavěné a prázdné nadzemní domy (`steward-log-house.ts`), dvorec a hřbitov bez vlastního obydlí nezačne; rezerva klád `constructionLogsLeft` počítá jen vlastní stavby. Geometrie plánu (sloty, kolize) cizí stavby bere, jen se na ně nestaví.

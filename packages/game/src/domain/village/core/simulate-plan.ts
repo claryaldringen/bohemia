@@ -1,4 +1,5 @@
 // Pomocné kroky simulace dne – hospodářský rok a díly na řadě, kapacita setí a společné pomocné funkce.
+import { ownsOnMap } from './map-owner';
 import { dateOfDayIndex, type CalendarDate } from '../../calendar';
 import { springSowingExtended } from '../disasters/weather-effects';
 import type { Landscape } from '../../landscape';
@@ -1280,7 +1281,9 @@ export function occupiedDwellings(state: VillageState): Dwelling[] {
 export function repairedDwellings(state: VillageState): Dwelling[] {
   const occupied = new Set(state.people.map((p) => p.dwellingId));
   const manorId = villageManorId(state);
-  return state.dwellings.filter((d) => occupied.has(d.id) || d.id === manorId);
+  return state.dwellings.filter(
+    (d) => ownsOnMap(state, d) && (occupied.has(d.id) || d.id === manorId),
+  );
 }
 
 /**

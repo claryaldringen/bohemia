@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { tileCenterWorld } from '../../landscape';
 import { manorBuildProblem } from '../buildings/build-manor';
 import { CANNOT_AFFORD, NO_WOOD } from '../buildings/build-intent';
@@ -24,7 +25,8 @@ type ManorContext = Pick<StewardContext, 'day' | 'landscape' | 'obstacles'>;
  */
 export function manorStep(state: VillageState, ctx: ManorContext): boolean {
   // ves po příjezdu bez obydlí, opuštěná a vymřelá dvorec nezakládá (staví ji hráč, nebo nic)
-  if (state.dwellings.length === 0 || state.extinctDay !== undefined) return false;
+  if (!state.dwellings.some((d) => ownsOnMap(state, d)) || state.extinctDay !== undefined)
+    return false;
   if (state.abandonedDay !== undefined) return false;
   // vyhořelý kamenný dvorec: nová střecha jako u vyhořelého kostela (návrh Clauda 13. 12. 2026 –
   // jinak by ves bez hráče zůstala bez dvorce natrvalo; nový dvorec se vedle zdí nestaví)

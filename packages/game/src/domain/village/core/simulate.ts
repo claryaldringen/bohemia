@@ -178,6 +178,7 @@ export function* advanceVillageSteps(
   for (let day = next.lastDay + 1; day <= toDay && !isVillageDormant(next); day++) {
     // návraty domů a odchody hostů v pevný den (plán 2026-11-03 – rozhodnutí 11) – před
     // událostmi dne, ať host, který dnes odchází, a nový host, který dnes přijde, nesplynou
+    const idsBefore = mapIdsOf(next);
     next.chronicle.push(...returnHome(next, day));
     // výprava na trh (markets.md – Rozhodnutí plánu 2, bod 2): od prvního dne doma jsou vozy se
     // spřežením zase ve vsi, i když výsledek trhu ještě nepřišel
@@ -207,7 +208,6 @@ export function* advanceVillageSteps(
     next.chronicle.push(...morning);
     // kdo zahynul na výpravě nebo ve válce a ves se to dozvěděla dnes, oplakává jako každé úmrtí
     // (happiness.md – Úmrtí; Martin 23. 11. 2026) – zajatí a odvedení v kronice `death` nemají
-    const idsBefore = mapIdsOf(next);
     yield* simulateDaySteps(
       next,
       day,

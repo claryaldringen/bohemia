@@ -241,6 +241,7 @@ export function possibleNewHouseholds(state: VillageState, day: number): number 
 export function availableSettlers(state: VillageState, day: number): number {
   const building = state.constructions.filter(
     (c) =>
+      ownsOnMap(state, c) &&
       c.kind === 'dwelling' &&
       c.dwellingId === null &&
       c.relocates === undefined &&

@@ -1,3 +1,4 @@
+import { ownerStamp, ownsOnMap } from '../../core/map-owner';
 import { obstacleKind, type ObstacleLayer } from '../../../landscape';
 import { logArrivalPoint, logPilePlace } from '../../forest/log-piles';
 import { LOG_PILES } from '../../rules';
@@ -24,8 +25,9 @@ export function takeStone(state: VillageState, m3: number, at: { x: number; z: n
   const want = Math.min(Math.max(0, m3), stoneOnHand(state));
   if (want <= 0) return;
   let left = want;
-  const stacks = state.stoneStacks;
-  if (stacks && stacks.length > 0) {
+  const all = state.stoneStacks;
+  const stacks = all?.filter((s) => ownsOnMap(state, s));
+  if (all && stacks && stacks.length > 0) {
     const distance = (s: StoneStack): number =>
       (s.x - at.x) * (s.x - at.x) + (s.z - at.z) * (s.z - at.z);
     const order = [...stacks].sort((a, b) => distance(a) - distance(b) || a.id - b.id);
@@ -35,7 +37,7 @@ export function takeStone(state: VillageState, m3: number, at: { x: number; z: n
       stack.m3 -= take;
       left -= take;
     }
-    const kept = stacks.filter((s) => s.m3 > EPSILON_M3);
+    const kept = all.filter((s) => !ownsOnMap(state, s) || s.m3 > EPSILON_M3);
     if (kept.length > 0) state.stoneStacks = kept;
     else delete state.stoneStacks;
   }
@@ -58,11 +60,12 @@ export function addStone(
   if (!(m3 > EPSILON_M3)) return;
   state.stoneM3 = stoneOnHand(state) + m3;
   const stacks = (state.stoneStacks ??= []);
+  const mine = stacks.filter((s) => ownsOnMap(state, s));
   const place = logPilePlace(state, at ?? logArrivalPoint(state));
   const join = LOG_PILES.joinM * LOG_PILES.joinM;
   let target: StoneStack | null = null;
   let targetD = Infinity;
-  for (const s of stacks) {
+  for (const s of mine) {
     const d = (s.x - place.x) * (s.x - place.x) + (s.z - place.z) * (s.z - place.z);
     if (d <= join && (d < targetD || (d === targetD && target !== null && s.id < target.id))) {
       target = s;
@@ -75,7 +78,14 @@ export function addStone(
   }
   const id = state.nextStoneStackId ?? 1;
   state.nextStoneStackId = id + 1;
-  stacks.push({ id, x: place.x, z: place.z, m3, ...(place.road ? { road: place.road } : {}) });
+  stacks.push({
+    id,
+    x: place.x,
+    z: place.z,
+    m3,
+    ...(place.road ? { road: place.road } : {}),
+    ...ownerStamp(state),
+  });
 }
 
 /**

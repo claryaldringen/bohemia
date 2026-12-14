@@ -1,3 +1,4 @@
+import { ownerStamp, ownsOnMap } from '../core/map-owner';
 import {
   length2,
   obstacleIndex,
@@ -79,7 +80,9 @@ export function addLogs(
   if (logs <= 0) return;
   state.woodLogs = woodLogs(state) + logs;
   const stacks = (state.logStacks ??= []);
-  const own = fieldId > 0 ? stacks.find((s) => s.fieldId === fieldId) : undefined;
+  // hromady druhé vsi na sdílené mapě ves nezná – skládá jen na své
+  const mine = stacks.filter((s) => ownsOnMap(state, s));
+  const own = fieldId > 0 ? mine.find((s) => s.fieldId === fieldId) : undefined;
   if (own) {
     own.logs += logs;
     return;
@@ -88,7 +91,7 @@ export function addLogs(
   const join = LOG_PILES.joinM * LOG_PILES.joinM;
   let target: LogStack | null = null;
   let targetD = Infinity;
-  for (const s of stacks) {
+  for (const s of mine) {
     const dx = s.x - place.x;
     const dz = s.z - place.z;
     const d = dx * dx + dz * dz;
@@ -106,14 +109,15 @@ export function addLogs(
       z: place.z,
       ...(place.road ? { road: place.road } : {}),
       logs,
+      ...ownerStamp(state),
     });
   }
 }
 
 /** Klády hromad (součet; zbytek `woodLogs` je bez hromady – ves před převodem). */
-function stackedLogs(state: Pick<VillageState, 'logStacks'>): number {
+function stackedLogs(state: Pick<VillageState, 'logStacks' | 'mapShare'>): number {
   let sum = 0;
-  for (const stack of state.logStacks ?? []) sum += stack.logs;
+  for (const stack of state.logStacks ?? []) if (ownsOnMap(state, stack)) sum += stack.logs;
   return sum;
 }
 
@@ -121,7 +125,7 @@ function stackedLogs(state: Pick<VillageState, 'logStacks'>): number {
  * Klády bez hromady (zásoba bez `logStacks`) – jen ves před převodem (`withRoadLogPiles`) má
  * dřívější hromadu u vsi; scéna ji kreslí u obydlí jako dřív.
  */
-export function pileLogs(state: Pick<VillageState, 'woodLogs' | 'logStacks'>): number {
+export function pileLogs(state: Pick<VillageState, 'woodLogs' | 'logStacks' | 'mapShare'>): number {
   return Math.max(0, woodLogs(state) - stackedLogs(state));
 }
 
@@ -149,11 +153,23 @@ export function addFallenTrunks(
     const logs = logsFromClearedTrees(cell.n);
     const stacks = (state.logStacks ??= []);
     const existing = stacks.find(
-      (s) => s.fieldId === 0 && Math.floor(s.x / size) === cx && Math.floor(s.z / size) === cz,
+      (s) =>
+        ownsOnMap(state, s) &&
+        s.fieldId === 0 &&
+        Math.floor(s.x / size) === cx &&
+        Math.floor(s.z / size) === cz,
     );
     state.woodLogs = woodLogs(state) + logs;
     if (existing) existing.logs += logs;
-    else stacks.push({ id: state.nextId++, fieldId: 0, x: cell.x, z: cell.z, logs });
+    else
+      stacks.push({
+        id: state.nextId++,
+        fieldId: 0,
+        x: cell.x,
+        z: cell.z,
+        logs,
+        ...ownerStamp(state),
+      });
   }
 }
 
@@ -167,7 +183,7 @@ export function takeLogs(state: VillageState, n: number, near?: { x: number; z: 
   let left = Math.min(Math.max(0, Math.floor(n)), wholeLogs(woodLogs(state)));
   const taken = left;
   const loose = pileLogs(state);
-  const stacks = state.logStacks;
+  const stacks = state.logStacks?.filter((s) => ownsOnMap(state, s));
   if (stacks && stacks.length > 0 && left > 0) {
     const order = [...stacks].sort((a, b) =>
       near
@@ -201,8 +217,10 @@ export function takeLogs(state: VillageState, n: number, near?: { x: number; z: 
  * žádná, zůstane největší z nich (při shodě menší id) se zbytky ostatních – scéna ji nekreslí.
  */
 function dropSpentStacks(state: VillageState): void {
-  const stacks = state.logStacks;
-  if (!stacks) return;
+  const all = state.logStacks;
+  if (!all) return;
+  // jen hromady této vsi – hromady druhé vsi na mapě zůstanou, jak jsou
+  const stacks = all.filter((s) => ownsOnMap(state, s));
   const spent = stacks.filter((s) => wholeLogs(s.logs) === 0);
   if (spent.length === 0) return;
   let kept = stacks.filter((s) => wholeLogs(s.logs) > 0);
@@ -225,7 +243,7 @@ function dropSpentStacks(state: VillageState): void {
     }
     target.logs += s.logs;
   }
-  state.logStacks = stacks.filter((s) => kept.includes(s));
+  state.logStacks = all.filter((s) => !ownsOnMap(state, s) || kept.includes(s));
   if (state.logStacks.every((s) => s.logs <= EPSILON)) delete state.logStacks;
 }
 
@@ -237,7 +255,8 @@ export function logsFromClearedTrees(trees: number): number {
 /** Jeden den hnití klád na hromadě (mutuje stav). */
 export function rotLogs(state: VillageState): void {
   if (state.woodLogs !== undefined && state.woodLogs > 0) state.woodLogs *= DAILY_LOG_KEEP;
-  for (const stack of state.logStacks ?? []) stack.logs *= DAILY_LOG_KEEP;
+  for (const stack of state.logStacks ?? [])
+    if (ownsOnMap(state, stack)) stack.logs *= DAILY_LOG_KEEP;
 }
 
 /**

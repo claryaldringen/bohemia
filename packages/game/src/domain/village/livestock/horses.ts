@@ -1,6 +1,6 @@
 import { isDisused } from '../buildings/disused';
 import { HORSES, PEN_PLACES_PER_SQUARE } from '../rules';
-import { builtPenSquares, penSpecies } from './pens';
+import { builtPenSquares, ownPens, penSpecies } from './pens';
 import type { Horse, Pen, VillageState } from '../types';
 
 // Koně po kusech (horses.md – Ohrada koní, Koně po kusech): ohrada koní drží koně jako ohrada volů
@@ -13,8 +13,8 @@ const DAYS_PER_YEAR = 365.25;
 export type HorseKind = 'foal' | 'mare' | 'riding';
 
 /** Ohrady koní vsi. */
-export function horsePens(state: Pick<VillageState, 'pens'>): Pen[] {
-  return (state.pens ?? []).filter((pen) => penSpecies(pen) === 'horse' && !isDisused(pen));
+export function horsePens(state: Pick<VillageState, 'pens' | 'mapShare'>): Pen[] {
+  return ownPens(state).filter((pen) => penSpecies(pen) === 'horse' && !isDisused(pen));
 }
 
 /** Koně ohrady (bez údaje žádní). */

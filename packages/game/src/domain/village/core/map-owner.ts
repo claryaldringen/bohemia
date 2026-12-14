@@ -15,6 +15,15 @@ export function ownsOnMap(
   return thing.villageId === share.villageId;
 }
 
+/**
+ * Značka vlastníka pro věc, kterou ves zakládá právě teď (hromada klád a kamene, které se dnes
+ * používají dřív, než je na konci dne označí `stampNewOnMap`). Host a jediná ves: nic (bez klíče).
+ */
+export function ownerStamp(state: Pick<VillageState, 'mapShare'>): { villageId?: string } {
+  const share = state.mapShare;
+  return share === undefined || share.host ? {} : { villageId: share.villageId };
+}
+
 /** Čítače id na mapě (lidé a stavby: `nextId`, hromady kamene: `nextStoneStackId`). */
 export interface MapIds {
   nextId: number;

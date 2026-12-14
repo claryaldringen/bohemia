@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { bestHouseTypeOn, isHouseType } from '../buildings/log-house';
 import { isEmptyLogHouse, logHouseWaiting } from '../people/log-house-settle';
 import { startDwelling, type StewardContext } from './steward';
@@ -12,6 +13,7 @@ import type { VillageState } from '../types';
 function buildingLogHouses(state: VillageState): number {
   return state.constructions.filter(
     (c) =>
+      ownsOnMap(state, c) &&
       c.kind === 'dwelling' &&
       c.craft === undefined &&
       c.dwellingType !== null &&
@@ -22,7 +24,7 @@ function buildingLogHouses(state: VillageState): number {
 
 /** Prázdné nadzemní domy, které čekají na rodinu z pořadí. */
 function emptyLogHouses(state: VillageState): number {
-  return state.dwellings.filter((d) => isEmptyLogHouse(state, d)).length;
+  return state.dwellings.filter((d) => ownsOnMap(state, d) && isEmptyLogHouse(state, d)).length;
 }
 
 /**

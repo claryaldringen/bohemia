@@ -642,3 +642,13 @@ nemá žádný stav „obsazená“ – výprava z ní zásoby odveze nebo je sn
   vezme (`claimStoredRaw` v `simulate-build.ts`).
 - **`isDisused`** (`buildings/disused.ts`) je jediné měřítko nepoužívané budovy (stav „obsazená“
   neexistuje).
+
+## Dvě vsi na jedné mapě – staveniště, chátrání a přestavby
+
+Na sdílené mapě (`mapShare`, village-core.md – Dvě vsi na jedné mapě) se věc řídí jen svým vlastníkem (`ownsOnMap`):
+
+- Práci na staveništi rozdělují `build`, `woodworkToday` a `fruitPlantingNeed` jen mezi stavby vlastní vsi; `finishConstructions` cizí staveniště přeskočí (dokončí ho den druhé vsi) a dokončené obydlí převezme `villageId` stavby.
+- `decayEmptyDwellings` nechátrá prázdná obydlí druhé vsi (její lidé nejsou v `people` této vsi) a neopouští její přestavby.
+- `decideRebuilds` bere obydlí z `repairedDwellings` (jen vlastní); `rehouseDisplaced` nové obydlí druhé vsi vystěhovanou domácností neosídlí.
+- Geometrie (kolize, pozemky, cesty) vlastníka nefiltruje – stavby obou vsí si na mapě překáží. `decideFortRebuilds` opevnění nefiltruje (opevnění nemá vlastníka).
+- Test `core/__tests__/map-owner-work.test.ts`.

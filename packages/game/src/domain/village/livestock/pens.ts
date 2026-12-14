@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { isDisused } from '../buildings/disused';
 import { HOMESTEAD_HERD, OXEN, PEN_GRACE, PEN_PLACES_PER_SQUARE, PEN_SQUARES } from '../rules';
 import { sameGrid } from '../placement/square-grid';
@@ -130,13 +131,24 @@ function herdZeros(): Record<HerdSpecies, number> {
  * Kapacita ohrad vsi po druzích stáda (kusy na noc – dospělí i jarní mláďata): součet míst
  * hotových čtverců hotových ohrad daného druhu (oxen.md – Kapacita ohrady).
  */
-export function penCapacity(state: Pick<VillageState, 'pens'>): Record<HerdSpecies, number> {
+export function penCapacity(
+  state: Pick<VillageState, 'pens' | 'mapShare'>,
+): Record<HerdSpecies, number> {
   const out = herdZeros();
-  for (const pen of state.pens ?? []) {
+  for (const pen of ownPens(state)) {
     const herd = penHerdSpecies(penSpecies(pen));
     if (herd) out[herd] += penPlaces(pen);
   }
   return out;
+}
+
+/**
+ * Ohrady, které ves používá (krmení, noc, kapacita): na sdílené mapě jen její vlastní; ohrady
+ * druhé vsi k ní nepatří. Ves bez `mapShare` všechny (týž seznam).
+ */
+export function ownPens(state: Pick<VillageState, 'pens' | 'mapShare'>): Pen[] {
+  const pens = state.pens ?? [];
+  return state.mapShare === undefined ? pens : pens.filter((p) => ownsOnMap(state, p));
 }
 
 /** Domácnosti vsi – i zakladatelé, kteří bydlí na staveništi první zemnice. */
@@ -181,7 +193,9 @@ export function herdRoom(
  * (i s letošními mláďaty, zaokrouhleně) se rozdělí do hotových ohrad svého druhu podle id do
  * jejich míst, co se nevejde, zůstane u domů; ohrada volů má své voly i telata ve výcviku.
  */
-export function penOccupancy(state: Pick<VillageState, 'pens' | 'livestock'>): Map<number, number> {
+export function penOccupancy(
+  state: Pick<VillageState, 'pens' | 'livestock' | 'mapShare'>,
+): Map<number, number> {
   const out = new Map<number, number>();
   const left = herdZeros();
   // stádo už letošní mláďata obsahuje (`young` je jen jejich podíl)
@@ -190,7 +204,7 @@ export function penOccupancy(state: Pick<VillageState, 'pens' | 'livestock'>): M
     for (const s of ['sheep', 'goat', 'pig', 'cow'] as const) left[s] = Math.round(herds[s]);
   }
   // opuštěná ohrada stádo nedrží (demolition.md – Opuštění)
-  const pens = [...(state.pens ?? [])].filter((p) => !isDisused(p)).sort((a, b) => a.id - b.id);
+  const pens = [...ownPens(state)].filter((p) => !isDisused(p)).sort((a, b) => a.id - b.id);
   for (const pen of pens) {
     const species = penSpecies(pen);
     if (species === 'team') {

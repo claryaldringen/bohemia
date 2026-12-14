@@ -60,7 +60,11 @@ describe('carveCoVillage', () => {
     expect(started.length).toBeGreaterThan(0);
     for (const c of started) expect(c.villageId).toBe(GUEST_ID);
     // host totéž nezaznamená
-    const hostRun = advanceVillage(pairOf().host, guest.lastDay + 1, null);
+    const hostSide = pairOf().host;
+    const hostHome = hostSide.dwellings.find((d) => d.villageId === undefined)!;
+    hostHome.builtDay = hostSide.lastDay - 365 * 200;
+    const hostRun = advanceVillage(hostSide, hostSide.lastDay + 1, null);
+    expect(hostRun.constructions.length).toBeGreaterThan(0);
     for (const c of hostRun.constructions) expect(c.villageId).toBeUndefined();
   });
 

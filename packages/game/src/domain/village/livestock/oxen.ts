@@ -16,7 +16,8 @@ import {
   PLANNING_DAY,
 } from '../rules';
 import { giveHorsePenStock } from './horse-stock';
-import { builtPenSquares, oxenOf, oxTrainedDay, penSpecies } from './pens';
+import { ownerStamp } from '../core/map-owner';
+import { builtPenSquares, oxenOf, oxTrainedDay, ownPens, penSpecies } from './pens';
 import { fencedSquareEquivalents, newFenceSides, SQUARE_SIDES } from '../buildings/fence-cost';
 import { copyGrid } from '../placement/square-grid';
 import type {
@@ -81,8 +82,8 @@ export function villagePens(state: Pick<VillageState, 'pens'>): Pen[] {
 }
 
 /** Ohrady volů (oxen.md – Ohrada volů; v kódu druh `team`). */
-export function oxPens(state: Pick<VillageState, 'pens'>): Pen[] {
-  return villagePens(state).filter((pen) => penSpecies(pen) === 'team' && !isDisused(pen));
+export function oxPens(state: Pick<VillageState, 'pens' | 'mapShare'>): Pen[] {
+  return ownPens(state).filter((pen) => penSpecies(pen) === 'team' && !isDisused(pen));
 }
 
 /** Voli ohrady – vycvičení i telata ve výcviku. */
@@ -928,6 +929,7 @@ export function startPen(
       z: first.z,
       builtDay: null,
       ...(input.species === 'team' ? { oxen: [] } : {}),
+      ...ownerStamp(next),
     });
   }
   next.constructions.push({

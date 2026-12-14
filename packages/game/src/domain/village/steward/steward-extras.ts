@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { SURFACE_CODES, browserPrecision, tileCenterWorld, type Landscape } from '../../landscape';
 import type { BuildIntent } from '../buildings/build-intent';
 import { BUILD_COSTS } from '../buildings/costs';
@@ -200,13 +201,17 @@ function deathsPerYear(state: VillageState, day: number): number {
  * `STEWARD.graveYears` → rozšíření o čtverec (slot plánu sousedící se semenem).
  */
 export function cemeteryStep(state: VillageState, ctx: StewardContext): void {
-  if (state.dwellings.length === 0) return;
+  if (!state.dwellings.some((d) => ownsOnMap(state, d))) return;
   // po křtu rodu jen u kostela – bez kostela se pohřbívá na starém hřbitově (cemetery.md – Po křtu rodu)
   if (rodBaptized(state) && !(state.churches ?? []).length) return;
   const cemeteries = villageCemeteries(state);
-  if (cemeteries.length === 0 && state.constructions.some((c) => c.kind === 'cemetery')) return;
+  if (
+    cemeteries.length === 0 &&
+    state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'cemetery')
+  )
+    return;
   if (ctx.mode === 'emergency' && cemeteries.length > 0) return;
-  if (state.constructions.some((c) => c.kind === 'cemetery')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'cemetery')) return;
   if (cemeteries.length > 0) {
     const places = cemeteries.reduce(
       (sum, c) => sum + c.squares.length * CEMETERY.gravesPerSquare - usedPlaces(c),
@@ -259,7 +264,7 @@ function cemeteryEdgeTiles(state: VillageState, ctx: StewardContext): Set<number
  */
 export function threshingStep(state: VillageState, ctx: StewardContext): void {
   if (!inStewardWindows(ctx.date, STEWARD.threshingWindows)) return;
-  if (state.constructions.some((c) => c.kind === 'threshing-floor')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'threshing-floor')) return;
   const cost = BUILD_COSTS['threshing-floor'].laborManDays;
   if (!fits(state, ctx, 'threshing', cost)) return;
   const floors = villageThreshingFloors(state).length;
@@ -308,7 +313,7 @@ function sownWork(ctx: StewardContext): number {
 export function penStep(state: VillageState, ctx: StewardContext): void {
   if (!inStewardWindows(ctx.date, STEWARD.offHarvestWindows)) return;
   if ((state.pens ?? []).some((p) => p.builtDay === null)) return;
-  if (state.constructions.some((c) => c.kind === 'pen')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'pen')) return;
   const herds = state.livestock?.herds;
   const room = herdRoom(state);
   const over = new Set(herdsOverRoom(state));
@@ -419,7 +424,12 @@ function fruitAllowed(state: VillageState, ctx: StewardContext): boolean {
 export function orchardStep(state: VillageState, ctx: StewardContext): void {
   if (!monthInWindow(ORCHARD_PLANTING_WINDOWS, ctx.date.month)) return;
   if (!fruitAllowed(state, ctx)) return;
-  if (state.constructions.some((c) => c.kind === 'orchard' || c.kind === 'road-apples')) return;
+  if (
+    state.constructions.some(
+      (c) => ownsOnMap(state, c) && (c.kind === 'orchard' || c.kind === 'road-apples'),
+    )
+  )
+    return;
   if (fruitShortfallKg(state, ctx) <= 0) return;
   if (appleRoads(state, ctx).some((r) => !skipped(state, ctx, 'road-apples', r.id))) return;
   if (!fits(state, ctx, 'orchard', BUILD_COSTS.orchard.laborManDays * cellHa(ctx.landscape)))
@@ -456,7 +466,12 @@ function appleRoads(state: VillageState, ctx: StewardContext): Road[] {
 export function roadApplesStep(state: VillageState, ctx: StewardContext): void {
   if (!monthInWindow(ORCHARD_PLANTING_WINDOWS, ctx.date.month)) return;
   if (!fruitAllowed(state, ctx)) return;
-  if (state.constructions.some((c) => c.kind === 'orchard' || c.kind === 'road-apples')) return;
+  if (
+    state.constructions.some(
+      (c) => ownsOnMap(state, c) && (c.kind === 'orchard' || c.kind === 'road-apples'),
+    )
+  )
+    return;
   if (fruitShortfallKg(state, ctx) <= 0) return;
   let tries = 0;
   for (const road of appleRoads(state, ctx)) {
@@ -614,7 +629,7 @@ function vineyardTiles(state: VillageState, ctx: StewardContext): number[] {
 export function vineyardStep(state: VillageState, ctx: StewardContext): void {
   if (!monthInWindow(VINEYARD_WINDOWS.planting, ctx.date.month)) return;
   if (vineyardYearReason(ctx.day, state) !== null) return;
-  if (state.constructions.some((c) => c.kind === 'vineyard')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'vineyard')) return;
   const spare = vineyardSpareWork(ctx);
   if (spare <= 0) return;
   const { landscape } = ctx;
@@ -683,7 +698,12 @@ export function sacredLaborGainPerYear(
  */
 export function sacredStep(state: VillageState, ctx: StewardContext): void {
   if (!inStewardWindows(ctx.date, STEWARD.offHarvestWindows)) return;
-  if (state.constructions.some((c) => c.kind === 'idol' || c.kind === 'shrine')) return;
+  if (
+    state.constructions.some(
+      (c) => ownsOnMap(state, c) && (c.kind === 'idol' || c.kind === 'shrine'),
+    )
+  )
+    return;
   const idols = (state.sacredBuildings ?? []).filter((b) => b.kind === 'idol').length;
   const kind =
     idols < SACRED_BUILDINGS.idol.counted ? 'idol' : hasShrine(state) ? null : ('shrine' as const);
@@ -784,7 +804,7 @@ function upgradeIntent(
  */
 export function fortificationStep(state: VillageState, ctx: StewardContext): void {
   if (!inStewardWindows(ctx.date, STEWARD.offHarvestWindows)) return;
-  if (state.constructions.some((c) => c.kind === 'fortification')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'fortification')) return;
   const threat = villageThreat(state.threats, ctx.day);
   if (threat <= 0) return;
   const forts = villageFortifications(state);
@@ -897,7 +917,7 @@ function trafficOf(road: Road): number {
  */
 export function roadStep(state: VillageState, ctx: StewardContext): void {
   if (!inStewardWindows(ctx.date, STEWARD.roadWindows)) return;
-  if (state.constructions.some((c) => c.kind === 'road')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'road')) return;
   const roads = (state.roads?.roads ?? []).filter((r) => r.abandoned !== true);
   if (upgradeRoad(state, ctx, roads)) return;
   if (wagonRoad(state, ctx, roads)) return;

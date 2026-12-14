@@ -1,4 +1,5 @@
 // Stavby a jejich dokončování – investice práce, zakládání dílů, dokončení staveb, přestavby obydlí.
+import { ownsOnMap } from './map-owner';
 import type { Landscape, ObstacleLayer } from '../../landscape';
 import { constructionLaborFactor, constructionWoodShare } from '../crafts/carpentry';
 import { villageCemeteries } from '../buildings/cemetery';
@@ -102,6 +103,7 @@ import { forestBonusUntil, repairedDwellings } from './simulate-plan';
 export function decayEmptyDwellings(state: VillageState, day: number, occupied: Set<number>): void {
   state.constructions = state.constructions.filter((c) => {
     const abandoned =
+      ownsOnMap(state, c) &&
       (c.kind === 'rebuild' || c.kind === 'manor-fence') &&
       c.dwellingId !== null &&
       !occupied.has(c.dwellingId);
@@ -110,7 +112,8 @@ export function decayEmptyDwellings(state: VillageState, day: number, occupied: 
   });
   const gone = new Set<number>();
   for (const d of state.dwellings) {
-    if (occupied.has(d.id)) continue;
+    // prázdné obydlí druhé vsi na sdílené mapě chátrá jí, ne této vsi
+    if (occupied.has(d.id) || !ownsOnMap(state, d)) continue;
     decayEmptyDwelling(d, day);
     if (d.condition <= 0) gone.add(d.id);
   }
@@ -217,7 +220,7 @@ export function build(
     }
   }
   let active = state.constructions
-    .filter((c) => only === undefined || c.kind === only)
+    .filter((c) => ownsOnMap(state, c) && (only === undefined || c.kind === only))
     .map((c) => {
       const factor = constructionLaborFactor(c, carpentry);
       const cart = stone?.get(c.id);
@@ -267,6 +270,7 @@ export function build(
 export function fruitPlantingNeed(state: VillageState, day: number): number {
   let need = 0;
   for (const c of state.constructions) {
+    if (!ownsOnMap(state, c)) continue;
     if (c.kind === 'road-apples') need += roadApplesNeed(c, day);
     else if (c.kind === 'orchard') need += orchardPlantingNeed(state, c, day);
     else if (c.kind === 'vineyard') need += vineyardPlantingNeed(state, c, day);
@@ -300,6 +304,7 @@ export function woodworkToday(
 ): number {
   const founding = foundingIndex(state);
   let active = state.constructions
+    .filter((c) => ownsOnMap(state, c))
     .map((c) => ({
       share: constructionWoodShare(c),
       need: constructionNeed(state, c, day, founding, stone?.get(c.id)),
@@ -487,6 +492,11 @@ export function finishConstructions(
   /** Staré domy nahrazené správcem – po přestěhování se zbourají. */
   const replaced: number[] = [];
   for (const c of state.constructions) {
+    // staveniště druhé vsi na sdílené mapě dokončuje její den
+    if (!ownsOnMap(state, c)) {
+      unfinished.push(c);
+      continue;
+    }
     // kostel je hotový po střeše, staveniště běží dál na výzdobě (churches.md – Stavba)
     if (c.kind === 'church' && finishChurchRoof(state, c, day)) {
       state.chronicle.push(finishedEvent(day, c, null));

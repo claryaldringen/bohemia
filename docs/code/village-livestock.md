@@ -780,3 +780,7 @@ Návrh: hides-honey.md – Zpracování v domácnosti. Čísla `HIDES` (`rules/r
   undefined – zpracování bere jako dřív z celého zbytku.
 - Rozdělení práce: `CommonWork.wares` → `DayWork.wares` (`labor-report.ts`, `commonShares`) –
   domácí práce `'domestic'` u vsi, ne nevyužitá.
+
+## Dvě vsi na jedné mapě – ohrady a hromady
+
+Ohrady používá jen ves, která je vlastní (`ownPens` v `livestock/pens.ts`): kapacita (`penCapacity`), noc ve stájích (`penOccupancy`), ohrady volů a koní (`oxPens`, `horsePens`). Stáda druhé vsi tak nespí v ohradě hostu. Nová ohrada nese značku vlastníka (`ownerStamp`). Hromady klád a kamene (`forest/wood.ts`, `fortification/state/stone.ts`) se přidávají, berou, hnijí i slučují jen mezi vlastními; hromady druhé vsi zůstanou, jak jsou. Obilné jámy jsou vlastní stav vsi (`grainPits`) – stavba druhé vsi na jámě hostu ji zruší v den hostu (`moveGrainFromCoveredPits`) a zrno přesune do jeho jiné jámy.

@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { tileCenterWorld, type Landscape, type ObstacleLayer } from '../../landscape';
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { CHURCH_EAST_ROTATION, churchRoofProblem } from '../buildings/church-build';
@@ -76,7 +77,7 @@ function lodgeStep(state: VillageState, day: number): void {
  */
 function quarryStep(state: VillageState, ctx: NpcContext): void {
   if (state.lodge === undefined || villageQuarries(state).length > 0) return;
-  if (state.constructions.some((c) => c.kind === 'quarry')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'quarry')) return;
   const centre = planCentre(state);
   const outcrop = centre ? quarryNear(ctx.obstacles, centre) : null;
   if (!centre || !outcrop) return;
@@ -95,7 +96,7 @@ function quarryStep(state: VillageState, ctx: NpcContext): void {
 function churchStep(state: VillageState, ctx: NpcContext): void {
   const lodge = state.lodge;
   if (lodge === undefined) return;
-  if (state.constructions.some((c) => c.kind === 'church')) return;
+  if (state.constructions.some((c) => ownsOnMap(state, c) && c.kind === 'church')) return;
   if (roofStep(state, ctx)) return;
   if (villageQuarries(state).length === 0) return;
   if (lodge.npcRetryDay !== undefined && ctx.day < lodge.npcRetryDay) return;

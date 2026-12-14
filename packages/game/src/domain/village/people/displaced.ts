@@ -220,6 +220,9 @@ export function lodgingShortfall(state: VillageState, dwellingId: number, day: n
  * kronika `household-relocated`). Vrací, jestli se někdo nastěhoval.
  */
 export function rehouseDisplaced(next: VillageState, day: number, dwellingId: number): boolean {
+  // obydlí druhé vsi na sdílené mapě vystěhované domácnosti vsi nepatří
+  const target = next.dwellings.find((d) => d.id === dwellingId);
+  if (target && !ownsOnMap(next, target)) return false;
   pruneDisplaced(next);
   const record = [...(next.displaced ?? [])].sort(
     (a, b) => a.day - b.day || a.household - b.household,

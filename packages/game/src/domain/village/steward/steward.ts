@@ -1,3 +1,4 @@
+import { ownsOnMap } from '../core/map-owner';
 import { dateOfDayIndex, dayIndexOf, type GameDate } from '../../calendar';
 import {
   SURFACE_CODES,
@@ -215,7 +216,10 @@ export function laborBudget(state: VillageState): LaborBudget {
   const history = state.commonLaborHistory;
   const freePerDay =
     history.length > 0 ? history.reduce((sum, v) => sum + v, 0) / history.length : 0;
-  const remaining = state.constructions.reduce((sum, c) => sum + Math.max(0, c.cost - c.done), 0);
+  const remaining = state.constructions.reduce(
+    (sum, c) => (ownsOnMap(state, c) ? sum + Math.max(0, c.cost - c.done) : sum),
+    0,
+  );
   return { freePerDay, remaining, left: freePerDay * STEWARD.laborHorizonDays - remaining };
 }
 
@@ -827,8 +831,8 @@ function fieldWorkPerSownHa(tools: number): number {
 
 function hasCraft(state: VillageState, craft: Craft): boolean {
   return (
-    state.dwellings.some((d) => d.workshop?.craft === craft) ||
-    state.constructions.some((c) => c.craft === craft)
+    state.dwellings.some((d) => ownsOnMap(state, d) && d.workshop?.craft === craft) ||
+    state.constructions.some((c) => ownsOnMap(state, c) && c.craft === craft)
   );
 }
 
@@ -852,7 +856,8 @@ export function workshopValue(
   const workPerHa = fieldWorkPerSownHa(coverage.tools);
   const fieldWork = capacity.sownHa * workPerHa;
   // polní práce průměrné domácnosti – tolik vsi chybí, když rodina dělá řemeslo
-  const familyLoss = fieldWork / Math.max(1, state.dwellings.length);
+  const familyLoss =
+    fieldWork / Math.max(1, state.dwellings.filter((d) => ownsOnMap(state, d)).length);
   const smithSaved = capacity.sownHa * (workPerHa - fieldWorkPerSownHa(1));
   switch (craft) {
     case 'potter': {
