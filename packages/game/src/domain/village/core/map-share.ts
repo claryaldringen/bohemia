@@ -5,15 +5,6 @@ import type { VillageState } from '../types';
  * mapě). Každý klíč `VillageState` je buď **mapa** (leží na mapě, je z ní odvozený nebo je to
  * sdílený čítač – obě vsi ho mají stejný), nebo **vlastní** (lidé, zásoby, hospodaření, kronika,
  * rod, správa, zprávy, vozy). U několika klíčů je stav smíšený a dělí se po podklíčích.
- *
- * Úsudkem zařazené klíče (neplyne přímo ze zásad):
- * - příznaky převodů (`plotsMigrated`, `shapesChecked`, `oldQuarriesMoved`, `sowingRotation`,
- *   `*Failed`) jdou za daty, která převáděly – všechna jsou na mapě, proto `'map'`;
- * - `armsCapped` a `archeryBows` převádějí zbroj (vlastní) – `'own'`;
- * - `walkLayoutKey`, `placesKey`, `roadLandKey` jsou otisky mapy, které píše krok mapy – `'map'`;
- * - `waterCart`, `waterCart4` (jízda vozu vsi), `plague`, `cattlePlague`, `plagueNews`, `closed`
- *   a `stewardGuards` (mor a hlídky jedné vsi) zůstávají vlastní, mapa moru je `contagion`;
- * - `roads.v2` (příznak převodu cest) není v seznamu podklíčů mapy ze zadání, proto vlastní;
  */
 export type KeySplit<T> = { readonly map: readonly (keyof T)[] };
 
@@ -91,11 +82,11 @@ export const VILLAGE_KEY_SCOPE: VillageKeyScope = {
   weatherSeed: 'map',
   disasters: { map: ['protection', 'hail', 'flood', 'tornado', 'override'] },
   contagion: 'map',
-  cattlePlague: 'own',
-  plague: 'own',
-  plagueNews: 'own',
-  closed: 'own',
-  stewardGuards: 'own',
+  cattlePlague: 'map', // vlna dobytčího moru píše krok mapy (`cattlePlagueDay`, jen host); stáda zůstávají vlastní
+  plague: 'own', // mor ve vsi (mapa moru je `contagion`)
+  plagueNews: 'own', // zprávy o moru jedné vsi
+  closed: 'own', // zavřená ves je stav jedné vsi
+  stewardGuards: 'own', // hlídky správce jedné vsi
   locusts: 'map',
   wildlifeFailed: 'map',
   meatKg: 'own',
@@ -122,18 +113,19 @@ export const VILLAGE_KEY_SCOPE: VillageKeyScope = {
   toolEquipmentKg: 'own',
   ancestors: 'own',
   emigrants: 'own',
-  plotsMigrated: 'map',
-  sowingRotation: 'map',
-  sowingRotationFailed: 'map',
-  horsePenStockFailed: 'map',
-  forestClearingFailed: 'map',
-  shapesChecked: 'map',
-  walkLayoutKey: 'map',
+  plotsMigrated: 'map', // převod pozemků – data na mapě
+  sowingRotation: 'map', // převod dílů polí
+  sowingRotationFailed: 'map', // viz sowingRotation
+  horsePenStockFailed: 'map', // `withHorsePenStock` píše do `pens[].horses` (mapa)
+  forestClearingFailed: 'map', // `withForestClearing` převádí `parts` (mapa)
+  shapesChecked: 'map', // kontrola rozměrů staveb (`dwellings`)
+  walkLayoutKey: 'map', // otisk mapy, píše krok mapy
   places: 'map',
-  placesKey: 'map',
+  placesKey: 'map', // otisk mapy, píše krok mapy
   routes: 'map',
-  waterCart: 'own',
-  waterCart4: 'own',
+  waterCart: 'own', // jízda vozu vsi
+  waterCart4: 'own', // jízda vozu vsi
+  // `roads.v2` je příznak převodu sítě cest (`withRoadsV2`, píše `roads.roads`) – proto mapa
   roads: {
     map: [
       'nextId',
@@ -154,9 +146,10 @@ export const VILLAGE_KEY_SCOPE: VillageKeyScope = {
       'swathChecked',
       'earthworks',
       'junctions',
+      'v2',
     ],
   },
-  roadLandKey: 'map',
+  roadLandKey: 'map', // otisk mapy, píše krok mapy
   ruins: 'map',
   orePits: 'map',
   kilnRemnants: 'map',
@@ -199,8 +192,8 @@ export const VILLAGE_KEY_SCOPE: VillageKeyScope = {
   abandonedDay: 'own',
   journey: 'own',
   dynasty: 'own',
-  armsCapped: 'own',
-  archeryBows: 'own',
+  armsCapped: 'own', // převod zbroje (vlastní)
+  archeryBows: 'own', // převod zbroje (vlastní)
   awaitingLord: 'own',
   lineMoves: 'own',
   holderEpoch: 'own',

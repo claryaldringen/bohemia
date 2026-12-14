@@ -19,7 +19,9 @@ describe('rozdělení stavu vsi', () => {
     expect(m.nextId).toBe(s.nextId);
     expect('people' in m).toBe(false);
     expect('storesKg' in m).toBe(false);
-    expect(m.wildlife === undefined || !('dogs' in m.wildlife)).toBe(true);
+    expect(s.wildlife).toBeDefined();
+    expect(m.wildlife).toBeDefined();
+    expect('dogs' in (m.wildlife ?? {})).toBe(false);
   });
   it('withMapPart přepíše jen mapu – lidé a zásoby cíle zůstanou', () => {
     const other: VillageState = { ...s, people: [], storesKg: 1, fields: [] };
