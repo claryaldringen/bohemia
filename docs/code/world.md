@@ -1293,7 +1293,9 @@ Dvě vsi dvou pánů stojí na jedné mapě (village-conquest.md). V databázi j
   vrátí null a nic se nezapíše. `save` vsi se `state.mapShare` vyhodí výjimku – ukládá se jen přes
   `saveMap`. `weatherSeedOf`, `merchantStopsOf`, `discoveriesOf` a `contagionOf` čtou sídlo mapy
   (`map_settlement_id` ?? vlastní id). Volitelný `ownerTodayOf(settlementId)` (den druhého pána) je
-  zatím jen port; adaptér ho dostane s používáním v Úloze 13.
+  port používá `updateVillage` (Úloha 13a); adaptér ho dostane s workerem v Úloze 13b. `assignWorldCell`
+  vrací druhé sídlo přes `toSettlements` (typ sídla mapy a `mapSettlementId`); `ownersWithManyActive` počítá
+  druhá sídla taky (ve fázi 2 mají jiného držitele než host).
 - **Paměť** (`packages/server/src/village-cache.ts`): `findMap` záznamy zapamatuje, `saveMap` obě vsi
   obnoví (při konfliktu obě zahodí). **Testy:** `InMemoryVillages.pairOnMap`, `findMap`, `saveMap`;
   `InMemorySettlements.createCoSettlement`, `coSettlementsOf`.

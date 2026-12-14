@@ -11,6 +11,7 @@ import type { HouseRepository, PersonRef } from './houses';
 import type { VillageInbox } from './inbox';
 import type { SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Hráčův muž a vlastní ves (seniorate.md – Hráčův muž a vlastní ves, Převod rozehraných her):
 // muž rodu, za kterého hráč hraje, je `House.lord`. Převod rozehrané hry proběhne jednou –
@@ -82,7 +83,7 @@ async function turnStewardOn(villages: VillageRepository, villageId: string): Pr
     if (!current || isStewardOn(current.state)) return;
     const next = cloneState(current.state);
     setStewardOn(next, next.lastDay, true);
-    if (await villages.save(villageId, next, current.version)) return;
+    if (await saveVillage(villages, current, next)) return;
   }
 }
 

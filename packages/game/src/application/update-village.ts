@@ -1,14 +1,17 @@
 import { obstaclesOf, type Landscape, type ObstacleLayer } from '../domain/landscape';
 import {
+  advanceMapSteps,
   advanceVillage,
   advanceVillageSteps,
   isVillageAbandoned,
   isVillageAsleep,
   isVillageExtinct,
   isVillageTravelling,
+  mapPart,
   migrateVillage,
   withoutBuiltOverGrainPits,
   withoutBuiltOverRuins,
+  withMapPart,
   withRoadsV2,
   nextYearEnd,
   villageYearRow,
@@ -20,9 +23,16 @@ import {
 } from '../domain/village';
 import type { DiscoveryYears } from '../domain/world/discoveries';
 import { needsDiscoveries } from '../domain/village/core/discoveries';
+import { mapIdsOf, stampNewOnMap } from '../domain/village/core/map-owner';
 import { heldDay } from './village-holds';
 import { announceHeardRaids } from './raid-notices';
-import type { Pause, VillageRecord, VillageRepository, VillageResult } from './villages';
+import type {
+  Pause,
+  VillageMapRecords,
+  VillageRecord,
+  VillageRepository,
+  VillageResult,
+} from './villages';
 
 /** Kolikrát se akce zkusí znovu, když ves mezitím uložil jiný požadavek. */
 const MAX_ATTEMPTS = 5;
@@ -89,7 +99,14 @@ async function advancedToTodayWithPauses(
   if (!pause || state.lastDay >= today || isVillageAsleep(state)) {
     return advancedToToday(state, today, obstacles, landscape, inbox);
   }
-  const steps = advanceVillageSteps(state, today, obstacles, landscape, inbox);
+  return driveWithPauses(advanceVillageSteps(state, today, obstacles, landscape, inbox), pause);
+}
+
+/** Dokončí kroky dopočtu (`pause` mezi dny a uvnitř dne) a vrátí jejich výsledek. */
+async function driveWithPauses<T>(
+  steps: Generator<number | void, T, void>,
+  pause: Pause,
+): Promise<T> {
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
@@ -126,6 +143,83 @@ async function advancedWithYearLog(
   return { state: current, rows };
 }
 
+/** Co se o sídle vsi zjistilo z úložiště – sídlo se mezi pokusy nemění, ptá se jednou. */
+interface LoadCache {
+  weatherSeed?: number | null;
+  merchantStops?: readonly MerchantStop[] | null;
+  discoveries?: DiscoveryYears | 'in-world' | null;
+  caravanStartDay?: number | null;
+  contagion?: ContagionMap | null;
+}
+
+/**
+ * Převody načtení jedné vsi (village-core.md – Převody starších vsí): dotazy na sídlo (seed počasí,
+ * zastávky stezek, novinky, den karavan, nákazy) a `migrateVillage` s převody jen pro načtení.
+ */
+async function migratedRecord(
+  villages: VillageRepository,
+  record: VillageRecord,
+  day: number,
+  obstacles: ObstacleLayer,
+  landscape: Landscape,
+  cache: LoadCache,
+): Promise<VillageState> {
+  const villageId = record.id;
+  // seed počasí mapy se nemění – stačí se zeptat jednou
+  cache.weatherSeed ??= await villages.weatherSeedOf(record.settlementId);
+  // zastávky stezek mapy (markets.md – Rozhodnutí plánu 4, bod 5) se nemění a ves si je uloží –
+  // ptá se jen ves, která je nemá, a jednou (i neznámé sídlo při dalším pokusu)
+  if (
+    villages.merchantStopsOf &&
+    cache.merchantStops === undefined &&
+    record.state.merchantStops === undefined
+  ) {
+    cache.merchantStops = await villages.merchantStopsOf(record.settlementId);
+  }
+  // novinky sídla (news.md – Objevy z ciziny) – ptá se jen ves ještě nepřevedená na zprávy, jednou
+  if (villages.discoveriesOf && cache.discoveries === undefined && needsDiscoveries(record.state)) {
+    cache.discoveries = await villages.discoveriesOf(record.settlementId);
+  }
+  // den prvního kroku světa karavan (plán mostů – Rozhodnutí plánu 11) – ptá se jen ves se
+  // zastávkami stezky, která kupce ještě nemá ze schránky, a jednou za načtení
+  if (
+    villages.caravanStartDay &&
+    cache.caravanStartDay === undefined &&
+    record.state.merchantsFromInbox === undefined &&
+    (record.state.merchantStops ?? cache.merchantStops)?.length
+  ) {
+    cache.caravanStartDay = await villages.caravanStartDay();
+  }
+  // seed nákaz a políčko mapy (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2) – ves se
+  // řídí mapou, takže se ptá každé načtení, ale jen jednou (sídlo se mezi pokusy nemění)
+  if (villages.contagionOf && cache.contagion === undefined) {
+    cache.contagion = await villages.contagionOf(record.settlementId);
+  }
+  // převody starších vsí (village-core.md – Převody starších vsí) – před dopočtem, ať se s nimi
+  // už počítá; dopočet je projde znovu bez převodů jen pro načtení (už nic nezmění)
+  const migrated = migrateVillage(record.state, {
+    obstacles,
+    landscape,
+    load: {
+      today: day,
+      weatherSeed: cache.weatherSeed,
+      merchantStops: cache.merchantStops,
+      discoveries: cache.discoveries,
+      caravanStartDay: cache.caravanStartDay,
+      contagion: cache.contagion,
+      landscape,
+      obstacles,
+    },
+  });
+  // převod selhal při tomto načtení – ves jde dál, chyba se zapíše do logu
+  for (const [key, what] of MIGRATION_FAILURES) {
+    if (migrated[key] !== undefined && record.state[key] === undefined) {
+      console.error(`Ves ${villageId}: ${what} selhal: ${String(migrated[key])}`);
+    }
+  }
+  return migrated;
+}
+
 /**
  * Načte ves, dopočítá ji do dneška, provede změnu a uloží s kontrolou verze. Při souběhu
  * (verze nesouhlasí) to zkusí znovu nad čerstvým stavem. Nezměněný stav se neukládá.
@@ -159,70 +253,32 @@ export async function updateVillage(
   pause?: Pause,
 ): Promise<VillageResult> {
   const obstacles = obstaclesOf(landscape);
-  let weatherSeed: number | null | undefined;
-  let merchantStops: readonly MerchantStop[] | null | undefined;
-  let discoveries: DiscoveryYears | 'in-world' | null | undefined;
-  let caravanStartDay: number | null | undefined;
-  let contagion: ContagionMap | null | undefined;
+  const cache: LoadCache = {};
+  const caches = new Map<string, LoadCache>();
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const record = await villages.find(villageId);
     if (record === null) return { ok: false, reason: NO_VILLAGE };
+    // ves se sdílenou mapou se dopočítává a ukládá vždy s druhou vsí (village-core.md – Dopočet ve
+    // dvojici – aplikace); null = nový pokus (konflikt verze, zapsaný snímek okolí)
+    if (record.state.mapShare !== undefined) {
+      const done = await updateMapVillage(
+        villages,
+        record,
+        today,
+        landscape,
+        obstacles,
+        change,
+        pause,
+        caches,
+      );
+      if (done !== null) return done;
+      continue;
+    }
     // bariéra ves × tažení (village-holds.ts): s tažením u vsi nejvýš do jeho meze – při každém
     // pokusu znovu, mez mezitím mohla povyrůst
     const limits = await villages.holds?.limitOf([villageId]);
     const day = heldDay(today, record.state.lastDay, limits?.get(villageId));
-    // seed počasí mapy se nemění – stačí se zeptat jednou
-    weatherSeed ??= await villages.weatherSeedOf(record.settlementId);
-    // zastávky stezek mapy (markets.md – Rozhodnutí plánu 4, bod 5) se nemění a ves si je uloží –
-    // ptá se jen ves, která je nemá, a jednou (i neznámé sídlo při dalším pokusu)
-    if (
-      villages.merchantStopsOf &&
-      merchantStops === undefined &&
-      record.state.merchantStops === undefined
-    ) {
-      merchantStops = await villages.merchantStopsOf(record.settlementId);
-    }
-    // novinky sídla (news.md – Objevy z ciziny) – ptá se jen ves ještě nepřevedená na zprávy, jednou
-    if (villages.discoveriesOf && discoveries === undefined && needsDiscoveries(record.state)) {
-      discoveries = await villages.discoveriesOf(record.settlementId);
-    }
-    // den prvního kroku světa karavan (plán mostů – Rozhodnutí plánu 11) – ptá se jen ves se
-    // zastávkami stezky, která kupce ještě nemá ze schránky, a jednou za načtení
-    if (
-      villages.caravanStartDay &&
-      caravanStartDay === undefined &&
-      record.state.merchantsFromInbox === undefined &&
-      (record.state.merchantStops ?? merchantStops)?.length
-    ) {
-      caravanStartDay = await villages.caravanStartDay();
-    }
-    // seed nákaz a políčko mapy (plán 2026-12-04-plagues.md – Rozhodnutí plánu, bod 2) – ves se
-    // řídí mapou, takže se ptá každé načtení, ale jen jednou (sídlo se mezi pokusy nemění)
-    if (villages.contagionOf && contagion === undefined) {
-      contagion = await villages.contagionOf(record.settlementId);
-    }
-    // převody starších vsí (village-core.md – Převody starších vsí) – před dopočtem, ať se s nimi
-    // už počítá; dopočet je projde znovu bez převodů jen pro načtení (už nic nezmění)
-    const migrated = migrateVillage(record.state, {
-      obstacles,
-      landscape,
-      load: {
-        today: day,
-        weatherSeed,
-        merchantStops,
-        discoveries,
-        caravanStartDay,
-        contagion,
-        landscape,
-        obstacles,
-      },
-    });
-    // převod selhal při tomto načtení – ves jde dál, chyba se zapíše do logu
-    for (const [key, what] of MIGRATION_FAILURES) {
-      if (migrated[key] !== undefined && record.state[key] === undefined) {
-        console.error(`Ves ${villageId}: ${what} selhal: ${String(migrated[key])}`);
-      }
-    }
+    const migrated = await migratedRecord(villages, record, day, obstacles, landscape, cache);
     // události schránky z dnů, které se budou dopočítávat (village-core.md – Schránka vsi); po
     // načtení vsi – zápis mezi načtením a uložením zvedne verzi a pokus se zopakuje
     const inbox =
@@ -267,6 +323,157 @@ export async function updateVillage(
     if (saved !== null) return { ok: true, village: saved };
   }
   throw new Error(`Ves ${villageId} se nepodařilo uložit – příliš mnoho souběžných změn.`);
+}
+
+/**
+ * Dopočet dvojice vsí na jedné mapě po kouscích končících na přelomu roku; z každého dokončeného
+ * roku řádek deníku za každou ves. Stav jako bez dělení (`advanceMapSteps` nezávisí na kouscích).
+ */
+async function advancedPairWithYearLog(
+  start: { host: VillageState; guest: VillageState },
+  day: number,
+  obstacles: ObstacleLayer,
+  landscape: Landscape,
+  pause: Pause | undefined,
+  inboxes: { host: readonly VillageEvent[]; guest: readonly VillageEvent[] },
+): Promise<{
+  pair: { host: VillageState; guest: VillageState };
+  hostRows: VillageYearRow[];
+  guestRows: VillageYearRow[];
+}> {
+  const hostRows: VillageYearRow[] = [];
+  const guestRows: VillageYearRow[] = [];
+  let pair = start;
+  while (pair.host.lastDay < day && !(isVillageAsleep(pair.host) && isVillageAsleep(pair.guest))) {
+    const yearEnd = nextYearEnd(pair.host.lastDay);
+    const steps = advanceMapSteps(pair, Math.min(day, yearEnd), obstacles, landscape, inboxes);
+    const next = pause ? await driveWithPauses(steps, pause) : drain(steps);
+    if (next.host.lastDay === yearEnd) {
+      hostRows.push(villageYearRow(next.host));
+      guestRows.push(villageYearRow(next.guest));
+    }
+    if (next.host.lastDay <= pair.host.lastDay) return { pair: next, hostRows, guestRows };
+    pair = next;
+  }
+  return { pair, hostRows, guestRows };
+}
+
+/** Dokončí kroky bez přestávek. */
+function drain<T>(steps: Generator<number | void, T, void>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/**
+ * Jeden pokus `updateVillage` pro ves se sdílenou mapou (village-core.md – Dopočet ve dvojici –
+ * aplikace): obě vsi se dopočítají společně (`advanceMapSteps`) do dne = nejdřív z dnů obou pánů
+ * (`ownerTodayOf`) a z mezí bariéry obou vsí, `change` dostane volající ves, nové věci druhé vsi
+ * dostanou značku (`stampNewOnMap`), mapa jde do druhé vsi a obě se zapíšou jednou transakcí
+ * (`saveMap`). null = nový pokus (konflikt verze, zapsaný snímek okolí).
+ */
+async function updateMapVillage(
+  villages: VillageRepository,
+  record: VillageRecord,
+  today: number,
+  landscape: Landscape,
+  obstacles: ObstacleLayer,
+  change: (state: VillageState) => VillageChange,
+  pause: Pause | undefined,
+  caches: Map<string, LoadCache>,
+): Promise<VillageResult | null> {
+  const map: VillageMapRecords | null = await villages.findMap(record.id);
+  if (map === null) {
+    throw new Error(`Ves ${record.id} sdílí mapu, ale druhá ves na ní chybí.`);
+  }
+  const callerIsHost = map.host.id === record.id;
+  const own = callerIsHost ? map.host : map.guest;
+  const other = callerIsHost ? map.guest : map.host;
+  // den dvojice: dřívější z dnů obou pánů a mez bariéry obou vsí (při každém pokusu znovu)
+  const ownerToday = (await villages.ownerTodayOf?.(other.settlementId)) ?? today;
+  const base = Math.min(today, ownerToday);
+  const limits = await villages.holds?.limitOf([map.host.id, map.guest.id]);
+  const day = Math.min(
+    heldDay(base, map.host.state.lastDay, limits?.get(map.host.id)),
+    heldDay(base, map.guest.state.lastDay, limits?.get(map.guest.id)),
+  );
+  const migrate = (rec: VillageRecord): Promise<VillageState> => {
+    let cache = caches.get(rec.id);
+    if (cache === undefined) caches.set(rec.id, (cache = {}));
+    return migratedRecord(villages, rec, day, obstacles, landscape, cache);
+  };
+  const migrated = { host: await migrate(map.host), guest: await migrate(map.guest) };
+  const advancing = migrated.host.lastDay < day;
+  const inboxes = advancing
+    ? {
+        host: await villages.inbox.pending(map.host.id, migrated.host.lastDay, day),
+        guest: await villages.inbox.pending(map.guest.id, migrated.guest.lastDay, day),
+      }
+    : { host: [], guest: [] };
+  if (villages.nearby && advancing) {
+    // snímky okolí obou vsí; zápis zvedl verzi, pokus se zopakuje
+    const postedHost = await villages.nearby.post(
+      map.host,
+      migrated.host.lastDay,
+      day,
+      inboxes.host,
+    );
+    const postedGuest = await villages.nearby.post(
+      map.guest,
+      migrated.guest.lastDay,
+      day,
+      inboxes.guest,
+    );
+    if (postedHost || postedGuest) return null;
+  }
+  const logged = await advancedPairWithYearLog(migrated, day, obstacles, landscape, pause, inboxes);
+  const current = {
+    host: withRoadsV2(logged.pair.host),
+    guest: withRoadsV2(logged.pair.guest),
+  };
+  const target = callerIsHost ? current.host : current.guest;
+  const before = mapIdsOf(target);
+  const changed = change(target);
+  if (!changed.ok) return changed;
+  // věci, které akce ve druhé vsi založila, dostanou její značku (Rozhodnutí plánu, bod 5)
+  stampNewOnMap(changed.state, before);
+  const cleaned = (state: VillageState): VillageState =>
+    withoutBuiltOverGrainPits(withoutBuiltOverRuins(state, landscape), landscape);
+  const nextTarget = cleaned(changed.state);
+  const touched =
+    current.host !== map.host.state ||
+    current.guest !== map.guest.state ||
+    changed.state !== target ||
+    nextTarget !== changed.state;
+  if (!touched) return { ok: true, village: own };
+  const nextOther = cleaned(
+    withMapPart(callerIsHost ? current.guest : current.host, mapPart(nextTarget)),
+  );
+  const next = callerIsHost
+    ? { host: nextTarget, guest: nextOther }
+    : { host: nextOther, guest: nextTarget };
+  // přepadení karavany, o kterém ves poprvé uslyšela, ohlásí držiteli (raid-notices.ts)
+  if (villages.raidNotices) {
+    await announceHeardRaids(villages.raidNotices, map.host, map.host.state, next.host);
+    await announceHeardRaids(villages.raidNotices, map.guest, map.guest.state, next.guest);
+  }
+  const saved = await villages.saveMap(
+    {
+      id: map.host.id,
+      state: next.host,
+      expectedVersion: map.host.version,
+      yearRows: logged.hostRows,
+    },
+    {
+      id: map.guest.id,
+      state: next.guest,
+      expectedVersion: map.guest.version,
+      yearRows: logged.guestRows,
+    },
+  );
+  if (saved === null) return null;
+  return { ok: true, village: callerIsHost ? saved.host : saved.guest };
 }
 
 /** Ves je opuštěná – odešli z ní všichni (migration.md). */

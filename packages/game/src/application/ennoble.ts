@@ -24,6 +24,7 @@ import type { SettlementRepository } from './settlements';
 import type { StewardshipRepository } from './stewardships';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRecord, VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Povýšení vesničana (vassalage.md – Povýšení vesničana): hráč povýší muže od 16 let z jedné své
 // vsi; ten s rodinou odejde do jeho vsi bez vojvody, založí NPC šlechtický rod (vazal hráčova rodu
@@ -133,7 +134,7 @@ async function claimTarget(
     const waiting = withAwaitingLord(current.state).awaitingLord;
     if (!waiting || waiting.appointee) return null;
     const next: VillageState = { ...current.state, awaitingLord: { ...waiting, appointee } };
-    const saved = await deps.villages.save(villageId, next, current.version);
+    const saved = await saveVillage(deps.villages, current, next);
     if (saved) return saved;
   }
   return null;
@@ -169,7 +170,7 @@ async function sendParty(
         ...carried,
       },
     });
-    if (await deps.villages.save(current.id, departure.state, current.version)) return;
+    if (await saveVillage(deps.villages, current, departure.state)) return;
   }
 }
 

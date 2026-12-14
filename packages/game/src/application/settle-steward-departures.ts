@@ -25,6 +25,7 @@ import type { TravelRepository } from './travel-legs';
 import { findPlayerVillage } from './player-villages';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Vybavení odchozí schránky správce (steward.md – Kde správce běží): syn vojvody odešel v simulaci
 // (osadníci jsou v `steward.departures` mateřské vsi) a tady vznikne nová ves na nové mapě, na cestě
@@ -216,6 +217,6 @@ async function updateRecord(
     if (!current) return;
     const next = change(current.state);
     if (next === current.state) return;
-    if (await villages.save(villageId, next, current.version)) return;
+    if (await saveVillage(villages, current, next)) return;
   }
 }

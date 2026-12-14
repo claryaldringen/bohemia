@@ -2,6 +2,7 @@ import { cloneState } from '../domain/village/core/clone';
 import type { VillageState } from '../domain/village/types';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Víc vsí jednoho hráče (migration.md – Víc vsí jednoho hráče): hráč má aktivní sídla (mapy)
 // a na každém nejvýš jednu ves (Martin 1. 11. 2026: „Jedna ves, jedna mapa“). Akce nad vsí jdou podle id vsi – vstupní bod nejdřív ověří, že
@@ -60,7 +61,7 @@ const SAVE_ATTEMPTS = 5;
  * ani po opakování, vrátí se `changed`.
  */
 export async function editVillage<R>(
-  villages: Pick<VillageRepository, 'find' | 'save'>,
+  villages: Pick<VillageRepository, 'find' | 'save' | 'findMap' | 'saveMap'>,
   villageId: string,
   change: (state: VillageState) => R | null,
   changed: R,
@@ -71,7 +72,7 @@ export async function editVillage<R>(
     const next = cloneState(record.state);
     const reason = change(next);
     if (reason !== null) return reason;
-    if (await villages.save(villageId, next, record.version)) return null;
+    if (await saveVillage(villages, record, next)) return null;
   }
   return changed;
 }

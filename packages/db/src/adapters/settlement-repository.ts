@@ -159,6 +159,9 @@ export function createSettlementRepository(db: Database): SettlementRepository {
         .select({ ownerId: settlement.ownerId })
         .from(settlement)
         // aktivní sídla jako `listActive` (bez archivu a čekajícího převodu)
+        // druhé sídlo na mapě se počítá taky: je to ves držitele (jídlo domény se posílá mezi jeho
+        // vsemi); ve fázi 2 má druhou ves jiný hráč než host, takže se nic nemění – k rozhodnutí,
+        // zda dvě vsi jednoho hráče na jedné mapě patří do domény, se vrátit v úloze 13b
         .where(and(isNull(settlement.archivedAt), isNull(settlement.pendingOwnerId)))
         .groupBy(settlement.ownerId)
         .having(sql`count(*) >= 2`)
@@ -357,7 +360,8 @@ export function createSettlementRepository(db: Database): SettlementRepository {
         .from(settlement)
         .where(and(eq(settlement.id, settlementId), isNull(settlement.archivedAt)))
         .limit(1);
-      return row ? toSettlement(row) : null;
+      // přes `toSettlements`: druhé sídlo na mapě (poloha už je vyplněná) dostane typ ze sídla mapy
+      return row ? (await toSettlements(db, [row]))[0]! : null;
     },
   };
 }

@@ -59,6 +59,7 @@ import {
   type WorldCell,
 } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Zásilky mezi vsemi různých hráčů (vassalage.md – Doprava a cílová ves; plán 2026-11-03 –
 // rozhodnutí 10). Postup `sendShipment` je pod zámkem držitele odesílající vsi a snese pád mezi
@@ -428,7 +429,7 @@ export async function sendShipmentLocked(
       (e) => e.kind === 'shipment' && e.shipmentId === undefined,
     );
     if (expedition) expedition.shipmentId = record.id;
-    const saved = await deps.villages.save(from!.id, sent.state, from!.version);
+    const saved = await saveVillage(deps.villages, from!, sent.state);
     if (!saved) {
       await deps.shipments.remove(record.id);
       continue;
@@ -821,7 +822,7 @@ async function sendCorveeLocked(
     const sent = dispatchCorvee(from!.state, input.today, corvee);
     if (!sent.ok) return sent;
     if (sent.guests.length === 0) return { ok: true, arrivesDay };
-    if (!(await deps.villages.save(from!.id, sent.state, from!.version))) continue;
+    if (!(await saveVillage(deps.villages, from!, sent.state))) continue;
     await postGuests(
       deps,
       { village: to!, place: toPlace },
@@ -965,7 +966,7 @@ async function sendMenLocked(
         untilDay: guestUntil + travelDays,
       });
     }
-    if (!(await deps.villages.save(from!.id, next, from!.version))) continue;
+    if (!(await saveVillage(deps.villages, from!, next))) continue;
     const guests = menGuests(next, from!.id, input.refId, guestUntil);
     await postGuests(
       deps,

@@ -18,6 +18,7 @@ import type { PlayerLock } from './locks';
 import { movingTidings, type MovingRaids } from './moving-tidings';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Postoupení vsí v míru (war.md – Konec války – mírové jednání; Martin 2. 11. 2026: „Pokud rod
 // jinou ves nemá, nebude postoupení vsi v nabídce, pouze vazalství“). Ves přejde celá (po celé
@@ -31,7 +32,10 @@ export interface CedeDeps {
     SettlementRepository,
     'find' | 'listActive' | 'transferHolder' | 'acceptTransfers' | 'archive' | 'holderAt'
   >;
-  villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'save' | 'inbox' | 'stampsOf'>;
+  villages: Pick<
+    VillageRepository,
+    'find' | 'listBySettlement' | 'save' | 'findMap' | 'saveMap' | 'inbox' | 'stampsOf'
+  >;
   locks: PlayerLock;
   /** Stopy přepadení na mapách cesty mužů rodu (`movingTidings`) – chybí, nesou jen zprávy vsi. */
   caravans?: MovingRaids;
@@ -178,7 +182,7 @@ async function sendMenAway(
       state = departure.state;
       sent++;
     }
-    if (sent === 0 || (await deps.villages.save(source.id, state, source.version))) return;
+    if (sent === 0 || (await saveVillage(deps.villages, source, state))) return;
   }
 }
 
@@ -207,7 +211,7 @@ async function enableSteward(deps: CedeDeps, villageId: string, day: number): Pr
     if (!current) return;
     const next = structuredClone(withSteward(current.state));
     setStewardOn(next, day, true);
-    if (await deps.villages.save(villageId, next, current.version)) return;
+    if (await saveVillage(deps.villages, current, next)) return;
   }
 }
 

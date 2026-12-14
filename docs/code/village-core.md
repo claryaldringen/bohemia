@@ -1346,3 +1346,14 @@ Soubor `domain/village/core/advance-map.ts`: `advanceMapSteps` / `advanceMap(pai
 - Vymřelá, opuštěná nebo cestující ves se posune jen o den (`advanceVillageSteps` je dormantní) – dvojice dál běží společně.
 - RangeError: `lastDay` vsí se liší, `mapShare` chybí nebo role nesedí (host bez `mapShare.host`, druhá ves s ním), den zpět.
 - `carveCoVillage` nastaví druhé vsi vlastní kurzor provozu cest `roads.visitsDay` na sdílený `settledDay` (jen u druhé vsi, a jen má-li ves cesty) – první interval provozu se jí neztratí, když host už `settledDay` posunul.
+
+### Dopočet ve dvojici – aplikace (Úloha 13a)
+
+Soubory `application/update-village.ts` (větev dvojice, `updateMapVillage`) a `application/save-village.ts` (`saveVillage`). Hra se zatím nemění – ves se sdílenou mapou vznikne jen vývojovým seedem.
+
+- `updateVillage` ves s `state.mapShare` pošle do větve dvojice: `findMap`, den = `min(den volajícího, ownerTodayOf?(sídlo druhé vsi))` a mez bariéry `holds` obou vsí (bez portu `ownerTodayOf` platí den volajícího). Převody načtení (`migratedRecord`, vlastní mezipaměť dotazů na sídlo pro každou ves) a schránky (`villages.inbox.pending`) se berou pro každou ves zvlášť; snímky okolí (`nearby.post`) se zapíšou oběma, zápis = nový pokus.
+- Dopočet jde přes `advanceMapSteps` po kouscích končících na přelomu roku (`advancedPairWithYearLog`), řádek deníku se píše za každou ves. `pause` je mezi dny a uvnitř dne jako u jediné vsi (`driveWithPauses`).
+- `change` dostane volající ves. Po změně `stampNewOnMap(changed, mapIdsOf(current))` (značka `villageId` pro nové věci druhé vsi), mapa jde do druhé vsi (`withMapPart`), `withoutBuiltOverRuins` / `withoutBuiltOverGrainPits` se použijí na obě. Beze změny stavu obou vsí se nic neukládá.
+- Zápis jen přes `saveMap` (obě vsi jednou transakcí s kontrolou obou verzí); konflikt (null) = nový pokus. Přepadení karavany (`announceHeardRaids`) se ohlašuje za každou ves zvlášť.
+- `saveVillage(villages, record, next, yearRows?)`: bez `mapShare` rovnou `villages.save`; se sdílenou mapou přenese mapu do druhé vsi a zapíše přes `saveMap` (verzi druhé vsi bere čerstvou z `findMap`). Všechny use-casy, které ves ukládaly přímo (`appoint-lord`, `break-away`, `cede-village`, `ennoble`, `escheat`, `player-lord`, `player-villages`, `settle-steward-departures`, `shipments`, `village-mail`), volají `saveVillage`; typy jejich závislostí proto nesou `findMap` a `saveMap`.
+- Pořadí klíčů druhé vsi po `withMapPart` se může lišit od hostu (např. `livestock`) – stavy se porovnávají obsahem (`toEqual`), ne `JSON.stringify`.

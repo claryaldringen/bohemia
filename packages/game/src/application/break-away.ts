@@ -5,6 +5,7 @@ import type { NoticeRepository } from './notices';
 import type { StewardshipRepository } from './stewardships';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Odtržení (groups.md – Rozhodnutí 19 a Doplnění při Úloze B13; plán 2026-12-11-peace-pledge –
 // Úloha 5). Rod uvnitř funguje jako vazalství: napadne-li hlava rodu vojvodu **jiné vsi rodu**,
@@ -16,7 +17,7 @@ import type { VillageRepository } from './villages';
 
 export interface BreakAwayDeps {
   houses: Pick<HouseRepository, 'byId' | 'create' | 'setLord' | 'end'>;
-  villages: Pick<VillageRepository, 'find' | 'save' | 'inbox'>;
+  villages: Pick<VillageRepository, 'find' | 'save' | 'findMap' | 'saveMap' | 'inbox'>;
   stewardships: Pick<StewardshipRepository, 'of' | 'start'>;
   vassalages: Pick<VassalageRepository, 'activeOf' | 'reassignLord'>;
   notices: NoticeRepository;
@@ -108,7 +109,7 @@ async function markNobles(deps: BreakAwayDeps, villageId: string, houseId: strin
     const lord = current ? currentLord(current.state) : undefined;
     if (!current || !lord || current.state.nobles?.houseId === houseId) return;
     const next = { ...current.state, nobles: { houseId, headId: lord.id } };
-    if (await deps.villages.save(villageId, next, current.version)) return;
+    if (await saveVillage(deps.villages, current, next)) return;
   }
 }
 

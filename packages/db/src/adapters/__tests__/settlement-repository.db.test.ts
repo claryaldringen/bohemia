@@ -391,6 +391,13 @@ describe('druhá ves na mapě', () => {
     expect(await repository.occupiedCells()).toHaveLength(1);
   });
 
+  it('assignWorldCell druhého sídla vrátí typ sídla mapy a odkaz na ni', async () => {
+    const co = await repository.createCoSettlement({ ownerId: 'hrac-2', mapSettlementId: host.id });
+    const again = await repository.assignWorldCell(co!.id, { x: 9, y: 9 });
+    expect(again).toEqual(co);
+    expect(again).toMatchObject({ premiumType: 'confluence', mapSettlementId: host.id });
+  });
+
   it('druhou druhou ves mapa nedostane', async () => {
     await repository.createCoSettlement({ ownerId: 'hrac-2', mapSettlementId: host.id });
     expect(

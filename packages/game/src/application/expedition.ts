@@ -2410,7 +2410,7 @@ function cleanOrder(order: JourneyOrder): JourneyOrder {
  * doma (`journeyId` zmizí); jídlo na cestu a obilí z vozů `foodKg` jde zpět do zásob.
  */
 export async function release(
-  villages: Pick<VillageRepository, 'find' | 'save'>,
+  villages: Pick<VillageRepository, 'find' | 'save' | 'findMap' | 'saveMap'>,
   villageId: string,
   journeyId: string,
   sent: {

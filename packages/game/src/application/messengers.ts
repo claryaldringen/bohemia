@@ -32,7 +32,7 @@ import type { VillageRecord, VillageRepository } from './villages';
 // napojí stejně (zpráva = událost schránky cílové vsi).
 
 export interface MessengerDeps {
-  villages: Pick<VillageRepository, 'find' | 'save'>;
+  villages: Pick<VillageRepository, 'find' | 'save' | 'findMap' | 'saveMap'>;
   settlements: Pick<SettlementRepository, 'find'>;
   houses: Pick<HouseRepository, 'activeOf'>;
   journeys: Pick<JourneyRepository, 'activeIn' | 'checkpoint' | 'addIntent' | 'create'>;

@@ -29,6 +29,7 @@ import { sendMessenger, type MessengerDeps } from './messengers';
 import { placeOf, settlementCell, sleeps } from './shipments';
 import { recordTravelLegs, type TravelRepository } from './travel-legs';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
+import { saveVillage } from './save-village';
 
 // Pošta mezi vsemi (markets.md – Rozhodnutí plánu 2, bod 6; village-core.md – Schránka vsi):
 // ves sbírá zprávy pro jiné vsi do odchozí schránky (`VillageState.outbox` – příjezd výpravy na
@@ -652,7 +653,7 @@ async function dropDelivered(
     const next: VillageState = { ...current.state };
     if (rest.length > 0) next.outbox = rest;
     else delete next.outbox;
-    const saved = await deps.villages.save(villageId, next, current.version);
+    const saved = await saveVillage(deps.villages, current, next);
     if (saved) return saved;
   }
   throw new Error(

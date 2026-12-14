@@ -26,6 +26,7 @@ import type { WarRepository } from './wars';
 import { updateVillage } from './update-village';
 import type { Vassalage, VassalageRepository } from './vassalages';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
+import { saveVillage } from './save-village';
 
 // Konec rodu a odúmrť (vassalage.md – Vymření rodu – odúmrť; lord.md – Konec rodu). `endHouse` je
 // jediné místo, kudy jde konec každého rodu (hráčova i NPC). Rod bez pána: vazalové přijdou o dohodu,
@@ -303,7 +304,10 @@ const FAITH_SAVE_ATTEMPTS = 5;
 /** Závislosti převzetí sídel (`acceptHolderTransfers`). */
 export interface AcceptTransfersDeps {
   settlements: Pick<SettlementRepository, 'acceptTransfers' | 'find' | 'holderAt' | 'listActive'>;
-  villages: Pick<VillageRepository, 'listBySettlement' | 'find' | 'save' | 'stampsOf' | 'inbox'>;
+  villages: Pick<
+    VillageRepository,
+    'listBySettlement' | 'find' | 'save' | 'findMap' | 'saveMap' | 'stampsOf' | 'inbox'
+  >;
   /** Rod nového držitele – bez něj se víra vsí nepřepočte (testy bez rodů). */
   houses?: Pick<HouseRepository, 'activeOf'>;
 }
@@ -343,7 +347,7 @@ async function adoptVillage(
     let next = current.state;
     if (baptizedDay !== undefined) next = withHolderFaith(next, baptizedDay);
     next = forNewHolder(next);
-    if (await deps.villages.save(current.id, next, current.version)) return;
+    if (await saveVillage(deps.villages, current, next)) return;
     current = await deps.villages.find(village.id);
   }
 }
@@ -361,7 +365,10 @@ export interface EscheatDeps {
     SettlementRepository,
     'find' | 'transferHolder' | 'acceptTransfers' | 'holderAt' | 'listActive'
   >;
-  villages: Pick<VillageRepository, 'find' | 'listBySettlement' | 'save' | 'stampsOf' | 'inbox'>;
+  villages: Pick<
+    VillageRepository,
+    'find' | 'listBySettlement' | 'save' | 'findMap' | 'saveMap' | 'stampsOf' | 'inbox'
+  >;
   /** Zámky hráčů – převod jde postupně pod zámkem starého a pak nového držitele, nikdy naráz. */
   locks: PlayerLock;
 }

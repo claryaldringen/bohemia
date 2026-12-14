@@ -16,6 +16,7 @@ import type { HouseRepository } from './houses';
 import { movingTidings, type MovingRaids } from './moving-tidings';
 import type { SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
+import { saveVillage } from './save-village';
 
 // Dosazení vojvody do vsi bez muže rodu (seniorate.md – Ves bez muže rodu – dosazení vojvody):
 // ves, která zůstala bez muže rodu (`VillageState.awaitingLord`), dostane nejstaršího vhodného
@@ -129,7 +130,7 @@ async function claim(
     const waiting = withAwaitingLord(current.state).awaitingLord;
     if (!waiting || waiting.appointee || !appointee) return null;
     const next: VillageState = { ...current.state, awaitingLord: { ...waiting, appointee } };
-    const saved = await deps.villages.save(villageId, next, current.version);
+    const saved = await saveVillage(deps.villages, current, next);
     if (saved) return saved;
   }
   return null;
@@ -151,7 +152,7 @@ async function forgetAppointee(
     const rest = { ...waiting };
     delete rest.appointee;
     const next: VillageState = { ...current.state, awaitingLord: rest };
-    if (await deps.villages.save(villageId, next, current.version)) return;
+    if (await saveVillage(deps.villages, current, next)) return;
   }
 }
 
@@ -180,7 +181,7 @@ async function finishDeparture(
     // zprávy domova ke dni odchodu (news.md – Pravidla 2: stěhování)
     const carried = await movingTidings(deps, source, target.record, source.state.lastDay);
     await post(deps, target.record, appointee, departure.party, carried);
-    if (await deps.villages.save(source.id, departure.state, source.version)) return;
+    if (await saveVillage(deps.villages, source, departure.state)) return;
   }
 }
 
