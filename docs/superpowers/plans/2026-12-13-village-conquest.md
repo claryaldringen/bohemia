@@ -270,6 +270,8 @@ Mapa pro plán fází 2–5, zjištěno 13. 12. 2026 na `feat/boats`.
 
 ### Task 1: Ves – nastěhování domácnosti v téže vsi
 
+> **Předletová rozhodnutí:** (N7) fixtury si úloha založí lokálně (nečeká na `building-fixtures.ts` z dobývání budov); (N5) žádné testy s `/* … */` – konkrétní aserce, chybějící pomocné funkce (`runInChunks` apod.) úloha založí.
+
 **Files:**
 
 - Create: `packages/game/src/domain/village/people/household-move.ts`
@@ -407,6 +409,8 @@ git commit -F <soubor se zprávou>
 Zpráva: `feat(game): nastěhování domácnosti v téže vsi` + prázdný řádek + `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ### Task 2: Ves – stěhování rodiny do jiné vsi rodu
+
+> **Předletová rozhodnutí:** (N2 – Martin 25. 11. 2026: „Pokud se lidé někam stěhují, berou si úplně vše“) rodina si nebere jen jídlo na cestu: odnese poměrný díl všech zásob a zvířat jako dnes při stěhování ([migration.md](../../design/migration.md)), `leavingFood` 25 kg se tu nepoužije; (N4) `move-out` vrací i koně a toulec, jak slibuje Rozhodnutí plánu 5; (N6) pro `move-out` je `JourneyState.movedIn.untilDay = arrivesDay` (rezerva místa do příchodu rodiny); (N7) fixtury lokálně; (N5) konkrétní aserce.
 
 **Files:**
 
@@ -588,6 +592,8 @@ it('zaniklá cílová ves – rodina zpět do vsi odkud (back)', async () => {
 - [ ] **Step 6: Commit** – `git add` souborů úlohy, `git commit -F`, zpráva `feat(game): stěhování rodiny do jiné vsi rodu` + Co-Authored-By.
 
 ### Task 3: Výprava – Nastěhovat se
+
+> **Předletové rozhodnutí:** (N1 – rozhodnutá otázka 2) nastěhovat se jde do každého obydlí včetně dvorce a dílny (dílna je obydlí řemeslníka) – podmínka `buildingKind !== 'church'`, testy, které dílnu a dvorec vylučují, se převrátí. Úloha stojí na dobývání budov (Vejít, `capture-fixtures.ts`) – spustí se až po jeho sloučení.
 
 **Files:**
 
@@ -771,6 +777,8 @@ it('vcelku = po kouscích – 1 / 7 / 40 taktů přes JSON dají tytéž událos
 
 ### Task 4: Výprava a ves – Odzbrojit
 
+> **Předletové rozhodnutí:** (N3 – rozhodnutá otázka 1) Odzbrojit jde všude: `disarmed` bez `houseVillageOn`, luk a toulec si člen nechá u sebe a do `arms` vsi přejdou až při nastěhování (`moved-in` / `household-arrives`); `arms-laid`, `no-house-here` a `houseHere` odpadají. Úprava `isArmedMember` v `journey-inside.ts` (dobývání budov) počká, je-li soubor ještě nesloučený. (N5) konkrétní aserce.
+
 **Files:**
 
 - Create: `packages/game/src/domain/war/journey-disarm.ts`
@@ -920,6 +928,8 @@ it('vcelku = po kouscích – ves s arms-laid po 1 a 7 dnech', () => {
 
 ### Task 5: Use-case a pohled – Vejít neozbrojených a Odzbrojit
 
+> **Předletové rozhodnutí:** (N1) Vejít neozbrojených do každého obydlí vč. dvorce a dílny; (N3) bez `no-house-here`. Stojí na dobývání budov (`verifyHouse`).
+
 **Files:**
 
 - Modify:
@@ -1002,6 +1012,8 @@ it('pohled – disarmable u ozbrojeného vesničana, ne u muže rodu a ženy; ho
 
 ### Task 6: Web – tlačítko Odzbrojit a důvody
 
+> **Předletové rozhodnutí:** (N3) tlačítko Odzbrojit všude, kde je ve výběru ozbrojený; důvod jen „ve výběru není nikdo ozbrojený“.
+
 **Files:**
 
 - Create: `apps/web/public/icons/expedition/disarm.png` – render `icon_expedition_disarm` v `tools/blender/icons.py`: meč a luk položené na zemi, styl jako `expedition/dismount`; zápis do `apps/web/public/icons/LICENSES.md`.
@@ -1064,6 +1076,8 @@ it('důvody u kurzoru', () => {
 - [ ] **Step 6: Commit** – zpráva `feat(web): tlačítko Odzbrojit a důvody nastěhování` + Co-Authored-By.
 
 ### Task 7: e2e, návrh a dokumentace fáze 1
+
+> **Předletové rozhodnutí:** (N1, N3) e2e podle rozhodnutí výš (dvorec a dílna, Odzbrojit všude). Stojí na dobývání budov.
 
 **Files:**
 

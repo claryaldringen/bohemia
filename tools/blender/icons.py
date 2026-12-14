@@ -2094,6 +2094,25 @@ def icon_expedition_dismount():
     return True
 
 
+def icon_expedition_disarm():
+    """Odzbrojit (village-conquest.md): meč a luk položené na zemi – zbraň odložená před vstupem do domu."""
+    sword = sword_objs()
+    move(sword, loc=(-0.35, 0.0, 0.07), rot=(-math.pi / 2, 0, math.radians(100)), scale=0.9)
+    arc, string = bmesh.new(), bmesh.new()
+    n, R = 10, 1.0
+    pts = [Vector((0.55 + R * math.cos(math.radians(-62 + 124 * k / n)) - R * 0.55,
+                   R * math.sin(math.radians(-62 + 124 * k / n)), 0.05)) for k in range(n + 1)]
+    for a, b in zip(pts, pts[1:]):
+        cyl(arc, a, b, 0.055, 0.055, 8)
+    cyl(string, pts[0], pts[-1], 0.012, 0.012, 6)
+    bow = [to_obj(arc, "bow", wood_mat("bow")),
+           to_obj(string, "bowstring", mat("bowstring", (0.82, 0.76, 0.6), 0.8))]
+    move(bow, loc=(0.35, 0.05, 0.0), rot=(0, 0, math.radians(8)))
+    sun(az=-50, el=48, strength=4.0)
+    camera(world_points(sword + bow), az=0, el=58, margin=1.08)
+    return True
+
+
 def charcoal_lump(bm, centre, size, rot, rng):
     """Kus dřevěného uhlí: hranolek s nepravidelnými lomy (rozštípnuté poleno po pálení)."""
     first = len(bm.verts)
@@ -6557,6 +6576,7 @@ PANELS = {
     "war/alarm-done": icon_alarm_done,
     "expedition/saddle": icon_expedition_saddle,
     "expedition/dismount": icon_expedition_dismount,
+    "expedition/disarm": icon_expedition_disarm,
     "newcomer/banner-crown": icon_banner_crown,
     "newcomer/banner-free": icon_banner_free,
 }

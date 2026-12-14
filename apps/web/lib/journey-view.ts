@@ -113,6 +113,8 @@ export function nextKnownCell(
 /** Důvody u kurzoru při Vejít do domu (groups.md, řádky 41–45): dům nestojí, cizí dům. */
 export const HOUSE_GONE = 'Dům nestojí.';
 export const HOUSE_FOREIGN = 'Cizí dům.';
+/** Důvod u kurzoru při Vejít neozbrojených (plán Dobytí vsi, fáze 1): v obydlí není volné místo. */
+export const HOUSE_FULL = 'V domě není místo.';
 /** Důvod u kurzoru při Vejít do lesa: pod kliknutím už hustý les není (vykácen). */
 export const FOREST_GONE = 'Tady není hustý les.';
 /**
@@ -167,6 +169,8 @@ export function expeditionReason(reason: ExpeditionReason, female = false, strik
     // Vejít do domu (groups.md, řádky 41–45) – dům mezitím shořel, nebo není ve vsi výpravy
     case 'no-house':
       return HOUSE_GONE;
+    case 'house-full':
+      return HOUSE_FULL;
     // Vejít do hustého lesa (Úloha 11 plánu 2026-12-08-captives-forest-herds) – les mezitím vykácen
     case 'no-forest':
       return FOREST_GONE;

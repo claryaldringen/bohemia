@@ -1744,6 +1744,8 @@ export function chronicleText(
       return `Zemřel poslední obyvatel – ves ${villageName} vymřela.`;
     case 'household-founded':
       return 'V obydlí založila domácnost nová rodina.';
+    case 'moved-in':
+      return movedInText(event);
     case 'household-merged':
       return 'Zbytek domácnosti se přestěhoval k příbuzným nebo sousedům.';
     case 'marriage':
@@ -2344,4 +2346,26 @@ export function structureDestroyedText(
     case 'shrine':
       return 'Nepřítel podťal svatyni.';
   }
+}
+
+/** Nastěhování domácnosti (village-conquest.md): v téže vsi, do jiné vsi rodu, z jiné vsi rodu. */
+function movedInText(event: Extract<ChronicleEvent, { kind: 'moved-in' }>): string {
+  const { name, toVillage, fromVillage } = event;
+  // stěhování mezi vsemi i bez jména vsi (`otherVillage`) – ne „do jiného domu“
+  const left = toVillage !== undefined || event.otherVillage === 'left';
+  const came = fromVillage !== undefined || event.otherVillage === 'came';
+  const to = toVillage === undefined ? 'jiné vsi' : `vsi ${toVillage}`;
+  const from = fromVillage === undefined ? 'jiné vsi' : `vsi ${fromVillage}`;
+  if (name === undefined) {
+    if (left) return `Domácnost odešla do ${to}.`;
+    if (came) return `Z${fromVillage === undefined ? '' : 'e'} ${from} přišla domácnost.`;
+    return 'Domácnost se přestěhovala do jiného domu.';
+  }
+  // „s rodinou“ jen tehdy, šla-li s ním rodina
+  const family = event.people > 1 ? ' s rodinou' : '';
+  const f = event.female === true;
+  if (left) return `${name} ${f ? 'odešla' : 'odešel'}${family} do ${to}.`;
+  const cameVerb = f ? 'přišla' : 'přišel';
+  if (came) return `Z${fromVillage === undefined ? '' : 'e'} ${from} ${cameVerb} ${name}${family}.`;
+  return `${name} se${family} ${f ? 'přestěhovala' : 'přestěhoval'} do jiného domu.`;
 }

@@ -41,6 +41,7 @@ import { cellKey } from '../domain/war/tick-context';
 import { headsIn, herdOf } from '../domain/war/journey-animals';
 import { bridgeCutAt } from '../domain/war/journey-bridge';
 import { arrowsAt } from '../domain/war/journey-arrows';
+import { isDisarmable } from '../domain/war/journey-disarm';
 import { memberHasBow, memberQuiver } from '../domain/war/journey-quiver';
 import { buildingBurnAt } from '../domain/war/journey-burn';
 import { churchWorkAt, type ChurchAttackWork } from '../domain/war/journey-church';
@@ -207,6 +208,11 @@ export interface PartyView {
     strength: number;
     female: boolean;
     child: boolean;
+    /**
+     * Dá se odzbrojit (Odzbrojit; village-conquest.md): má zbraň – ozbrojený muž nebo luk – a není
+     * to muž rodu, zajatec ani už odzbrojený (`disarm` jádra). Jinak chybí.
+     */
+    disarmable?: true;
     /**
      * Nese luk (archery.md – Pravidla 1) a kolik šípů má v toulci (`JourneyMember.quiver`; plný toulec
      * 24); bez luku obojí chybí. Jezdec luk nese, ale nestřílí (Martin 10. 12. 2026).
@@ -873,6 +879,7 @@ function personView(m: JourneyMember, day: number): PartyView['people'][number] 
     female: m.female === true,
     // bez dne narození (starší bod) je to vojvoda nebo družina – dospělí
     child: m.bornDay !== undefined && ageGroupOf(m.bornDay, day) === 'child',
+    ...(isDisarmable(m, day) ? { disarmable: true as const } : {}),
     ...(memberHasBow(m) ? { bow: true as const, quiver: memberQuiver(m) } : {}),
   };
 }

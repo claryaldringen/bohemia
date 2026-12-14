@@ -31,6 +31,8 @@ import {
   insideGroupIds,
   sameInside,
 } from './journey-inside';
+import { houseVillageOn } from './journey-settle';
+import { disarm } from './journey-disarm';
 import { huntHome, joinHunt, leaveHunt, quarryOut, startHunt } from './journey-hunt';
 import type {
   DefendLeave,
@@ -122,6 +124,9 @@ export function applyCommand(
       break;
     case 'dismount':
       dismount(s, command, ctx);
+      break;
+    case 'disarm':
+      disarm(s, chosenMembers(s, command.people));
       break;
     case 'hunt':
       addHome(s, command.home);
@@ -959,7 +964,13 @@ function enterHouse(
   const own = homeVillageIds(s).includes(t.villageId);
   const cell = own ? homeOf(s, t.villageId).cell : cellOfChosen(s, command);
   if (cell === null) return;
-  if (!houseAtHand(s, t.villageId, t.dwellingId, cell, ctx)) return;
+  // do obydlí vsi vlastního rodu se neozbrojení nastěhují (`settleMembers`), i když není domovská
+  if (
+    !houseAtHand(s, t.villageId, t.dwellingId, cell, ctx) &&
+    houseVillageOn(s, cell, ctx) !== t.villageId
+  ) {
+    return;
+  }
   const door = houseDoor(s, t.villageId, t.dwellingId, ctx, cell);
   if (door === null) return;
   const party = orderPeople(

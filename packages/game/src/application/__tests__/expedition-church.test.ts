@@ -416,10 +416,11 @@ function riverAt(x: number): StreamPoint[] {
   }));
 }
 
-// Vejít do domu vlastní vsi – lidé ze vsi ve výběru jdou jen ozbrojení (plán Dobývání budov – Úloha 4,
-// Rozhodnutí plánu 8): vojvoda a jeho syn jsou muži rodu, žena a chlapec ne.
+// Vejít do domu vlastní vsi – lidé ze vsi ve výběru jdou ozbrojení (plán Dobývání budov – Úloha 4,
+// Rozhodnutí plánu 8) i neozbrojení (plán Dobytí vsi – Úloha 5, Rozhodnutí 8), kteří se smí nastěhovat;
+// žena vojvody (11) je rodina ze dvorce – nenastěhuje se, a tak ani nevyjde (závěrečná recenze, Minor 3).
 describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
-  it('Vejít do domu – lidé ze vsi ve výběru jdou jen ozbrojení', async () => {
+  it('Vejít do domu – lidé ze vsi ve výběru jdou ozbrojení, rodina ze dvorce zůstane', async () => {
     const w = await setup();
     const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
     const before = w.journeys.intents.length;
@@ -434,7 +435,7 @@ describe('musterExpedition – Vejít do domu s lidmi ze vsi', () => {
     ]);
   });
 
-  it('Vejít do domu bez běžící výpravy – ozbrojení ze vsi vyjdou do vlastního domu', async () => {
+  it('Vejít do domu bez běžící výpravy – lidé ze vsi vyjdou do vlastního domu', async () => {
     const w = await setup(false);
     const dwellingId = (await w.villages.find(w.homeId))!.state.dwellings[0]!.id;
     const input = attackInput(w, [11, 12, 14], {

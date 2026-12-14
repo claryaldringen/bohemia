@@ -7,6 +7,7 @@ import type { RouteFord } from '../../world/route-floods';
 import type { TravelLegPlan } from '../../world/travel-legs';
 import type { TidingFact, TidingSource } from '../../world/tidings';
 import type { RoutePatrols } from '../../war/patrol-route';
+import type { MovingHousehold } from '../people/household-move';
 import type { GridCell } from '../people/world-grid';
 import type { PlagueNews } from './types-contagion';
 import type { Craft } from './types-crafts';
@@ -683,6 +684,27 @@ export type MarketMailBody =
       from: MarketResult['origin'];
     }
   | { kind: 'plague-news'; news: PlagueNews; ended?: true }
+  /**
+   * Rodina nastěhovaného z výpravy dorazila do jiné vsi rodu (village-conquest.md – Odzbrojit
+   * a nastěhovat se; `applyMoveOut` → `settleHousehold`): `key` = `ref` pošty (`move:<výprava>:<člověk>`),
+   * `dwellingId` obydlí cíle, kam se nastěhovali; `fromVillageId` a `fromName` doplní pošta.
+   * `back` – cílová ves zanikla, rodina se vrací odesílateli (jako `stranded-people`) a usadí se
+   * v nejvhodnějším obydlí; odesílatelem (`fromVillageId`) je pak vlastní ves – lidé nesou její čísla. `tidings` – zprávy vsi odkud v den odchodu (jako `lord-arrives`).
+   */
+  | {
+      kind: 'household-arrives';
+      key: string;
+      household: MovingHousehold;
+      dwellingId: number;
+      fromVillageId: string;
+      fromName?: string;
+      back?: true;
+      tidings?: TidingFact[];
+      /** Epocha držitele cílové vsi z `move-out` (`isHolderArrival` v cíli). Chybí – 0. */
+      holderEpoch?: number;
+      /** Epocha držitele vsi odkud v den odchodu – rozhodne u vrácené rodiny (`back`). Chybí – 0. */
+      fromHolderEpoch?: number;
+    }
   | { kind: 'guests-plague'; personIds: number[]; until: number }
   /**
    * Mýto hlídce vsi (`tollPaid`): karavana `key` (svět karavan – `stepCaravans`), nebo výprava na

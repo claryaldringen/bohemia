@@ -980,6 +980,12 @@ inParty, atHomeMap, horseWork }`, `ButtonState` = `'hidden' | 'enabled' | { disa
   toho člověka), meč (`house/sword.png`) se součtem síly a tlačítka (`SelectionDetails` `people` =
   `{ people: { id, portrait, role }[], strength, states }`). Příkaz jde přes `useExpeditionOrders`
   `command`; test id `expedition-saddle` / `expedition-dismount` / `expedition-home`.
+  **Odzbrojit** (plán Dobytí vsi, fáze 1): za Sesednout, ikona `expedition/disarm.png` (meč a luk
+  na zemi), test id `expedition-disarm`, příkaz `{ kind: 'disarm' }`. Stav v `expeditionButtons`:
+  `disarm` je `'enabled'`, je-li mezi vybranými venku někdo s `ExpeditionPersonState.disarmable`
+  (z `PartyView.people[].disarmable`), jinak `'hidden'` – lidé v lese a v kostele mají jen Vyjít.
+  Odzbrojit jde všude (návrh Clauda); dům a místo v něm řeší až Vejít – důvod `house-full`
+  v `expeditionReason` / `HOUSE_FULL`: „V domě není místo.“.
   `LordAwayBadge` v horní liště:
   portrét vojvody s podkovou, klik vybere jeho skupinu. Panel muže na cestě ukazuje `journeyActivity`
   (`selectionDetails(…, journey)`). Pohled vsi nese `dynasty.journeyAway` (`dynasty-view.ts`).
@@ -3565,6 +3571,64 @@ Spec: [building-capture.md](../design/building-capture.md) – Lidé v budově, 
   `partiesOnCell`, `buildingsAtHand`); jinak `no-house`. `PartyView.groups[].house` – hlouček je
   v obydlí (scéna ho nekreslí). Správce lidi do domu neposílá (`alarm-forest.ts` jen les).
 
+### Nastěhovat se (plán Dobytí vsi, fáze 1 – Úloha 3 – `domain/war/journey-settle.ts`)
+
+Martin 13. 12. 2026: neozbrojený člověk poslaný do domu se tam nastěhuje, „jediný požadavek je, aby
+v domě bylo místo“; „Manželky neřešíme“. V `enterHouse` (`journey-inside.ts`) napřed `settleMembers`,
+pak ozbrojení jako v Ozbrojení v domě; příkaz Vejít (`journey-parties.ts`) přijme i obydlí vsi rodu,
+která není domovská, na mapě, kde stojí vybraní (`houseVillageOn`).
+
+- **Kdo** (`mayMoveIn` = `maySettleIn` + neozbrojený): živý člen hloučku, ne zajatec ani uprchlý
+  zajatec (`escapee` – jde napřed domů, `captive-returns`), ne muž rodu (`line`), neozbrojený
+  (`isArmedMember` false – žena, chlapec, stařec, odzbrojený), jeho domovská ves je rodu výpravy
+  (`alarmOf(ref.villageId).houseId === s.houseId` – svolaný muž vazala se nenastěhuje, jeho rodina
+  a díl zásob vazalovy vsi by přešly k pánovi; odzbrojit ho pán smí) a nebydlí ve sídle své vsi
+  (`villageSeatId` – dvorec, jinak dům vojvody; návrh Clauda: rodina vojvody zůstane, jinak by šel
+  i vojvoda). Pořadí `s.members`. `maySettleIn` (bez otázky na zbraň) používá i ověření příkazu.
+- **Kam**: stojící, neopuštěné obydlí (`dwellingStands` – jako ves; i dvorec a dílna, jen ne kostel)
+  vsi rodu výpravy na mapě hloučku (`houseVillageOn`: `CampaignMap.villageIds` a
+  `alarmOf(v).houseId === s.houseId`). Obydlí cizího rodu až fáze 3.
+- **Místo** (`dwellingRoom`): `DWELLINGS[type].capacity − dwellingResidents − JourneyState.movedIn`
+  s vsí, která den `untilDay` ještě nezapsala (`lastDay < untilDay`); každý nastěhovaný bere jedno místo,
+  rodina za ním jde bez ověření. Kdo se nevejde, stojí u dveří.
+- **Události** na den výpravy + 1 (`out.events`, pořadí): táž ves `away-ends` (`personIds`, `quivers` z
+  `quiversHome`) a `moved-in`; jiná ves rodu `move-out` do vsi `toVillageId` s
+  `arrivesDay = den + APPOINT_LORD.daysPerMapStep × cellDistance(domov člověka, mapa hloučku)`
+  a epochou držitele cílové vsi (`holderStamp` – village-people.md, Nastěhování do jiné vsi rodu).
+  Zbylé jídlo člověka jde do vsi odkud (`bringFoodHome`). Člen z výpravy zmizí hned (díl šípů
+  z bojišť dalšího se počítá ze zbylých), hlouček bez lidí, dobytka a vozů také.
+- **Náklad nastěhovaného** (Martin 25. 11. 2026: „Pokud se lidé někam stěhují, berou si úplně vše“):
+  `takeMembersLoot` (`journey-raid.ts` – jádro `lootHome`) mu vyjme kořist (`lootKg` – díl `lootFood`)
+  a díl `lootArms`; v téže vsi jde `campaign-return` bez lidí (`sendLoot`), do jiné vsi v těle
+  `move-out.loot` s rodinou (`MovingHousehold.loot`). Zmizí-li hlouček se stádem (`s.herd` – dobytek,
+  zboží, odvedení, zajatci), převezme stádo jiný hlouček (`keepHerd`); žádný není – stádo dojde do vsi
+  obydlí (`lootHome` s prázdným hloučkem). Nic se tak nedoručí dvakrát: nastěhovaný už ve výpravě
+  není a `lootFood` / `lootArms` se zmenší.
+- **`JourneyState.movedIn`** (`JourneyMoveIn` – ves, obydlí, `untilDay`, počet): v téže vsi
+  `untilDay` = den + 1, v jiné `arrivesDay` (ves o nich ví až od příjezdu rodiny; návrh Clauda).
+  `forgetMovedIn` (`journey.ts`, denní krok vedle `forgetTaken`) zápis zapomene, jakmile ves
+  `untilDay` zapsala nebo zanikla.
+- **Jedno počítání míst:** nastěhovaní (`dwellingRoom` minus lidé výprav uvnitř, `houseOccupants`)
+  i ozbrojení uvnitř (kapacita minus `houseOccupants` minus `pendingMovedIn`) berou z téže kapacity.
+  Pořadí u dveří: zajatci (`captive-housed`), nastěhovaní, ozbrojení.
+- Místo drží `movedIn` jen po dobu výpravy: skončí-li dřív, než ves den zapíše (v jiné vsi rodu dřív
+  než `arrivesDay`), zápis zmizí s ní a místo se přestane držet.
+- Zajatci vcházejí jako dnes (`captive-housed`), nastěhování se jich netýká.
+- **Kapacita a obyvatelé:** `dwellingRoom` čte obyvatele ze stavu vsi (`dwellingResidents`) a přičítá
+  jen nastěhované, které ves ještě nezapsala (`pendingMovedIn`); ozbrojení uvnitř stálé obyvatele
+  nepočítají (pravidlo dobývání budov), takže kolik ozbrojených se vejde, závisí na tom, zda ves
+  nastěhované už zapsala.
+- **Dva nastěhovaní z jedné domácnosti v témž dni:** do jiné vsi jdou dvěma poštami (vazby mezi nimi,
+  např. matka–dcera, `rehomePeople` přeruší), v téže vsi druhý přetáhne celou domácnost i s prvním do
+  svého obydlí; místo se ověřilo po jednom (plyne z pravidla „rodina jde za nastěhovaným“).
+- **Vůz bez vozky** po posledním nastěhovaném drží výpravu živou (hlouček s vozem nezmizí), stejně jako
+  po ztrátách – vůz stojí, dokud si ho nevezme vlastní člověk (`claimStandingCarts`).
+
+Testy: `domain/war/__tests__/journey-settle.test.ts` s fixturami `settle-fixtures.ts` (vlastní ves,
+plné obydlí, `movedIn` do zápisu vsi, jiná ves rodu, muž rodu a žena ze dvorce, dvorec, mír, zajatci,
+odzbrojený, příkaz Vejít, 1 / 7 / 40 taktů přes JSON; uprchlý zajatec, opuštěné obydlí, žena
+vazala, kořist a stádo právě jednou, kořist s rodinou v `move-out`, stádo převezme jiný hlouček).
+
 ### Útěk z domu, hlídka a smíření (Úloha 8 – `domain/war/journey-house.ts`)
 
 Spec: [groups.md](../design/groups.md) – Rozhodnutí Martina, řádky 40, 41, 50 a 51; Zajetí, les
@@ -3735,6 +3799,56 @@ claim.tick)` v `journey.ts`, stejně jako `groupSetOut` pro scénu: zpět po sou
   podruhé nic), `step-journeys-fight.test.ts` (nárok a předání přes worker jednou – stojící stádo
   i stádo, které jde domů kolem cizích lidí),
   `packages/db` `journey-repository.db.test.ts` (`herdsOnCell` z bodů výprav).
+
+## Odzbrojit (village-conquest.md – Odzbrojit a nastěhovat se – `domain/war/journey-disarm.ts`)
+
+Příkaz `{ kind: 'disarm'; people? }` (`journey-parties.ts`, `case 'disarm'`) – vybraní lidé (`chosenMembers`:
+aktivní, ne zajatci, ne uvnitř budovy) odloží zbraně. **Jde všude** (předletové rozhodnutí N3, návrh
+Clauda – žádná podmínka domu, žádná událost do vsi, žádné `arms-laid`). `disarm(s, chosen)` nastaví
+`JourneyMember.disarmed = true` každému, kdo se dá odzbrojit – `isDisarmable(m, day)`, jediný predikát pro
+krok, ověření příkazu i pohled: má zbraň (`memberArmed` – muž v letech obránce `isDefenderMan` – nebo luk)
+a není muž rodu, zajatec ani už odzbrojený (i chlapec či stařec s lukem; návrh Clauda); ostatní beze zbraně
+a muž rodu zůstanou beze změny, opakovaný příkaz nic nemění.
+Luk a toulec si člen **nechá u sebe** (`hasBow`, `quiver` zůstávají – návrat domů je vrátí `away-ends.quivers`
+jako dnes); do `arms` vsi je odevzdá až nastěhovaný (`moved-in` s `quivers` ze skutečného toulce, `household-arrives` – village-people.md, Luk
+a toulec u člověka). NPC velitel `disarm` nedává (`npcCommands` ho nechá projít beze změny).
+
+Odzbrojený je do konce výpravy neozbrojený: `memberFightStrength` (`fight-strength.ts`) mu dá sílu
+`WAR.strength.defenderOther` bez `armed` a bez luku, v boji, na lovu (`newHunterOf`) ani zápalnými šípy (`isBowman`) nestřílí (`attackerBow` vrací {}, `archersOfMembers`
+ho vynechá a fakta hloučku nesou `PartyPresence.groups[].disarmed` → `PartySpot.disarmed` v `partyDefenders`).
+Vzdá se, jakmile ho dostihne ozbrojený (jako každý neozbrojený). `isArmedMember` (`journey-inside.ts`) pro odzbrojeného vrací false – vejde
+do obydlí jako neozbrojený a nastěhuje se (Nastěhovat se, Budova).
+Testy: `domain/war/__tests__/journey-disarm.test.ts`.
+
+### Use-case a pohled: Odzbrojit a Vejít neozbrojených (plán Dobytí vsi, fáze 1 – Úloha 5 – `application/expedition.ts`, `expedition-view.ts`, `house-here.ts`)
+
+- **`ExpeditionCommand` `{ kind: 'disarm' }`** – `chooseFor` pošle dál jen členy výpravy (lidé ze vsi nemají co
+  odložit), `verifyDisarm` chce někoho, kdo se dá odzbrojit (`isDisarmable`) a stojí venku (ne v domě, lese
+  ani kostele – `group.inside`), jinak `nobody`; jsou-li všichni takoví v boji (`engagedGroups`), `engaged`. **Žádné `no-house-here`** (předletové rozhodnutí N3 –
+  Odzbrojit jde všude). `bodyOf` zapíše `{ kind: 'disarm', people }`.
+- **Vejít neozbrojených** (`verifyHouse`) – `settlingOnly(plan)`: ve výběru je někdo a nikdo není ozbrojený
+  (`memberArmed` členů, `recruitArmed` lidí ze vsi); pak se do obydlí vsi výpravy nebo jiné vsi rodu na mapě
+  hloučku (`houseVillageHere`) napřed ověří, že se někdo smí nastěhovat (`anySettler` – `maySettleIn` jádra
+  s rodem domovské vsi z `villageHouseId`; zajatci a lidé ze vsi vejdou), jinak `nobody`; obydlí musí stát
+  (`dwellingStands`), jinak `no-house`; a místo (`houseRoomRefusal` na mapě obydlí – vlastní ves, domov
+  výpravy, nebo mapa vůdce výběru `leaderCell` u jiné vsi rodu), jinak `house-full`. Místo je **totéž počítání jako
+  krok** (`settleMembers`): `dwellingRoom` jádra (kapacita − obyvatelé − `JourneyState.movedIn`, které ves
+  nezapsala) minus lidé výprav uvnitř – vlastní (`GroupInside`) i cizí z faktů mapy (`houseGroupsIn`,
+  `partiesOnCell`). Bez výpravy kapacita − `dwellingResidents`. S ozbrojenými ve výběru zůstává dosavadní
+  pravidlo (vejde se, kolik se vejde, bez `house-full`). Dvorec a dílna jsou obydlí jako ostatní (N1), kostel
+  ne. Neozbrojený člen i s plným domem u dveří dál stojí, rodinu ze sídla vsi krok nenastěhuje (`mayMoveIn`).
+- **Lidé ze vsi** (`chooseFor`) jdou s `enter` do obydlí **své vsi** ozbrojení i neozbrojení, kteří se smí
+  nastěhovat (`recruitMaySettle` – ne muž rodu ani rodina ze sídla; ta by jen stála u dveří) (Rozhodnutí
+  plánu 8, Martin 13. 12. 2026); s člověkem výpravy ve výběru zůstávají doma (jeden záměr bez zámku vsi).
+- **Pohled:** `PartyView.people[].disarmable` (`personView` – `isDisarmable`). Žádné `groups[].houseHere`
+  (předletové rozhodnutí N3). Web: důvod u kurzoru `house-full` – „V domě není místo.“ (`HOUSE_FULL`);
+  tlačítko Odzbrojit jen u lidí venku a mimo boj (`expeditionButtons` – `inHouse`, `engaged`).
+- Testy: `application/__tests__/expedition-settle.test.ts`, `expedition-view-disarm.test.ts` (svět
+  `expedition-settle-world.ts`), upravené `expedition-church.test.ts` (neozbrojení ze vsi s Vejít).
+- **Konec výpravy po nastěhování** – nastěhoval-li se poslední hlouček, `journey.ts` po `settleInside` zavolá `settleDone` (výprava bez skupin a bez lovu končí, ves dostane `away-ends` bez lidí); bez toho by prázdná výprava zůstala aktivní a držela ves na svém dni. Web: `parseCommand` (`lib/expedition-input.ts`) přijímá `{ kind: 'disarm' }`.
+- **E2e** – `apps/web/e2e/settle-in.spec.ts` (projekt `worker`): žena z výpravy vejde pravým tlačítkem do prázdného
+  obydlí vsi a bydlí v něm i s dítětem (panel domu ukáže obyvatele); vesničan s lukem – Odzbrojit (tlačítko
+  zmizí, luk má u sebe), pak vejde do obydlí a luk přibude do zásob vsi (panel dvorce, `wares-bows`).
 
 ## Vybavení budov k dispozici (plán Dobývání budov – Úloha 2 – `domain/war/building-access.ts`)
 

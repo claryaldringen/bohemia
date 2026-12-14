@@ -119,8 +119,8 @@ export interface FollowMovesDeps {
 /**
  * Muži rodu, kteří se přestěhovali do jiné vsi rodu a dostali tam nové místní id (postoupení vsi,
  * dosazení vojvody – `VillageState.lineMoves`): `House.lord` a `House.senior` se přepíšou na novou
- * ves a nové číslo osoby. Muž, který je ještě na cestě (událost `lord-arrives` čeká ve schránce
- * cílové vsi), se nepřepisuje – vrací se `lordTravelling`, aby ho nikdo nepovažoval za mrtvého.
+ * ves a nové číslo osoby. Muž, který je ještě na cestě (událost `lord-arrives` nebo rodina
+ * nastěhovaného `household-arrives` čeká ve schránce cílové vsi), se nepřepisuje – vrací se `lordTravelling`, aby ho nikdo nepovažoval za mrtvého.
  * Muž, který ve své vsi stále je, se nemění. Volající drží zámek hráče; opakování nic nezmění.
  */
 export async function followLineMoves(
@@ -157,9 +157,14 @@ export async function followLineMoves(
         const events = (await deps.villages.inbox?.pending(village.id, -1, TOTAL_GAME_DAYS)) ?? [];
         const coming = events.some(
           (e) =>
-            e.body.kind === 'lord-arrives' &&
-            e.body.fromVillageId === ref.villageId &&
-            e.body.party.manId === ref.personId,
+            (e.body.kind === 'lord-arrives' &&
+              e.body.fromVillageId === ref.villageId &&
+              e.body.party.manId === ref.personId) ||
+            // rodina nastěhovaného z výpravy na cestě do jiné vsi rodu (i vrácená – odesílatelem
+            // je pak vlastní ves; village-conquest.md – Odzbrojit a nastěhovat se)
+            (e.body.kind === 'household-arrives' &&
+              e.body.fromVillageId === ref.villageId &&
+              e.body.household.people.some((p) => p.id === ref.personId)),
         );
         if (coming) return { ref, travelling: true };
       }

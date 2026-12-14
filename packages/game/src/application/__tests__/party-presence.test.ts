@@ -9,6 +9,11 @@ import {
 } from '../../domain/war/__tests__/forest-fixtures';
 import type { AlarmVillage } from '../../domain/war/alarm-types';
 import { forestViews } from '../expedition-view';
+import { partyDefenders } from '../../domain/war/patrol-fight';
+import { marchGrid } from '../../domain/war/march-grid';
+import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
+import { LAUNCH as L0, MEADOW, SUMMER } from '../../domain/war/__tests__/war-fixtures';
+import { WAR } from '../../domain/war/rules-war';
 import { presencesIn } from '../party-presence';
 
 // Fakta o skupinách výprav na mapě (groups.md – bod 25; Martin 6. 12. 2026: „Kdo se přidá do
@@ -173,5 +178,40 @@ describe('presencesIn – lidé v kostele', () => {
       },
     ]);
     expect(presencesIn(s, { x: 1, y: 0 })).toEqual([]);
+  });
+});
+
+describe('presencesIn – odzbrojení lidé hloučku', () => {
+  it('fakt disarmed hloučku se promítne do PartySpot a odzbrojený bojuje jako neozbrojený', () => {
+    const s = newJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: { villageId: 'lhota', name: 'Lhota', cell: CELL, pos: { x: 5, z: 5 } },
+        recruits: [1, 2].map((personId) => ({
+          ref: { villageId: 'lhota', personId },
+          lord: false,
+          strength: 1,
+          fight: 50,
+        })),
+        startMs: msOfTick(L0, world),
+      },
+      world,
+    );
+    s.members[0]!.disarmed = true;
+    const [p] = presencesIn(s, CELL);
+    const g = p!.groups[0]!;
+    expect(g.disarmed).toEqual([1]);
+    const home = village(
+      [1, 2].map((id) => kin({ id, age: 30, sex: 'male' }, SUMMER)),
+      [],
+    );
+    const grid = marchGrid(MEADOW.landscape, null, home, { day: SUMMER });
+    const [a, b] = partyDefenders(home, [g], SUMMER, grid);
+    expect(a).toMatchObject({ personId: 1, strength: WAR.strength.defenderOther });
+    expect(a!.armed).toBeUndefined();
+    expect(b!.armed).toBe(true);
   });
 });

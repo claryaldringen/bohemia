@@ -88,6 +88,7 @@ describe('expeditionButtons', () => {
     expect(expeditionButtons([villager])).toEqual({
       saddle: 'hidden',
       dismount: 'hidden',
+      disarm: 'hidden',
       home: 'hidden',
       attack: 'enabled',
       exit: 'hidden',
@@ -102,6 +103,7 @@ describe('expeditionButtons', () => {
     expect(states).toEqual({
       saddle: 'hidden',
       dismount: 'enabled',
+      disarm: 'hidden',
       home: 'enabled',
       attack: 'enabled',
       exit: 'hidden',
@@ -137,6 +139,15 @@ describe('ExpeditionButtons', () => {
     );
     act(() => q('expedition-dismount')?.click());
     expect(command).toHaveBeenLastCalledWith({ kind: 'dismount' }, expect.anything());
+  });
+
+  it('klik na Odzbrojit pošle { kind: "disarm" }; popisek jen v Tooltip', async () => {
+    const command = vi.fn();
+    await mount([person({ inParty: true, disarmable: true })], command);
+    expect(q('expedition-disarm')?.textContent).toBe('');
+    expect(q('expedition-disarm')?.getAttribute('aria-label')).toBe('Odzbrojit');
+    act(() => q('expedition-disarm')?.click());
+    expect(command).toHaveBeenLastCalledWith({ kind: 'disarm' }, expect.anything());
   });
 
   it('zašedlé Osedlat nese důvod a klik nic neposílá', async () => {
@@ -425,6 +436,7 @@ describe('Útok na ves – kořist (plán 2026-12-06-groups – Úloha B4b; Pob�
     expect(expeditionButtons([captive])).toMatchObject({
       saddle: 'hidden',
       dismount: 'hidden',
+      disarm: 'hidden',
       home: 'enabled',
       attack: 'hidden',
     });

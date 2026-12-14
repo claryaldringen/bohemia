@@ -114,6 +114,8 @@ export function hasVillageMail(state: VillageState): boolean {
  * plánu 3, bod 10)?
  */
 function carriesPeople(mail: VillageMail): boolean {
+  // rodina nastěhovaného nese lidi vždy (village-conquest.md – Rozhodnutí plánu 6)
+  if (mail.body.kind === 'household-arrives') return true;
   if (mail.body.kind !== 'market-result') return false;
   const { people = [], newcomers = [] } = mail.body.result;
   return people.length + newcomers.length > 0;
@@ -232,8 +234,14 @@ function returnedMail(villageId: string, day: number, result: MarketResult): Vil
  * Zpráva z odchozí schránky vsi `sender` – příjezd a výsledek výpravy ponesou, kdo je vydal (`from`;
  * úklid `pruneSettledMail` podle něj pozná, kdo by je mohl poslat znovu), ostatní jsou beze změny.
  */
-function withSender(mail: VillageMail, sender: string): VillageMail {
+function withSender(mail: VillageMail, sender: string, name?: string): VillageMail {
   const { body } = mail;
+  if (body.kind === 'household-arrives') {
+    return {
+      ...mail,
+      body: { ...body, fromVillageId: sender, ...(name === undefined ? {} : { fromName: name }) },
+    };
+  }
   if (body.kind !== 'market-arrive' && body.kind !== 'market-result') return mail;
   return { ...mail, body: { ...body, from: sender } };
 }
@@ -453,6 +461,26 @@ export async function deliverVillageMail(
           const kept = facts?.filter((f) => f.kind !== 'plague' || f.villageId !== villageId);
           await postTidings(deps, back, kept ?? null, 'trip');
         }
+      } else if (
+        mail.body.kind === 'household-arrives' &&
+        (gone.has(mail.villageId) || !known.has(mail.villageId))
+      ) {
+        // cílová ves zanikla – rodina se vrací odesílateli (jako `stranded-people`), lidé nezmizí;
+        // vrácená rodina do zaniklé vsi, nebo spí-li i odesílatel, se zahodí – obě vsi jsou pryč
+        const { body } = mail;
+        if (body.back !== true && !sleeps(village)) {
+          // zprávy vsi cíle nese rodina jen tam; zpět je neslyší (ves je zná)
+          const rest = { ...body };
+          delete rest.tidings;
+          const back: VillageMail = {
+            villageId,
+            day: Math.max(mail.day, village.state.lastDay),
+            ref: `${mail.ref}:back`,
+            // lidé nesou čísla vlastní vsi – odesílatelem je ona (`lineMoves` – `followLineMoves`)
+            body: { ...rest, back: true, fromVillageId: villageId },
+          };
+          if (await post(deps, back)) written++;
+        }
       } else if (mail.body.kind === 'tidings') {
         // nosiči zásilky domů – zprávy vsi se stopami na cestě zpět (`receiveShipment`)
         const facts = known.has(mail.villageId)
@@ -478,7 +506,7 @@ export async function deliverVillageMail(
           await postTidings(deps, mail, facts, 'messenger');
         }
       } else if (!(isQuery(mail) && gone.has(mail.villageId))) {
-        if (await post(deps, withSender(mail, villageId))) written++;
+        if (await post(deps, withSender(mail, villageId, village.name))) written++;
         const source = carrierOf(mail);
         if (source !== null) {
           const facts = await carriedFacts(lookup, mail, villageId, mail.villageId);

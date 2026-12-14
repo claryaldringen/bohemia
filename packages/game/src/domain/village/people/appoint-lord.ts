@@ -244,12 +244,12 @@ function settleStrangers(state: VillageState, party: AppointeeParty): ChronicleE
   for (const p of arrivals) {
     if (p.dwellingId === ARRIVAL_HOME && home !== undefined && home !== null) p.dwellingId = home;
   }
-  addFood(state, party.food);
+  addLeavingFood(state, party.food);
   return [];
 }
 
 /** Jídlo družiny přibude do zásob vsi (mutuje stav). */
-function addFood(state: VillageState, food: LeavingFood): void {
+export function addLeavingFood(state: VillageState, food: LeavingFood): void {
   state.storesKg += food.grainKg;
   state.meatKg = (state.meatKg ?? 0) + food.meatKg;
   if (food.cheeseKg > 0) state.cheeseKg = (state.cheeseKg ?? 0) + food.cheeseKg;
@@ -257,8 +257,16 @@ function addFood(state: VillageState, food: LeavingFood): void {
   if (food.applesKg > 0) state.applesKg = (state.applesKg ?? 0) + food.applesKg;
 }
 
+/**
+ * Zapíše přesun muže rodu z jiné vsi rodu (`lineMoves`, nejnovější poslední, nejvýš
+ * `LINE_MOVES_KEPT` – family-tree.md, Příbuzní v jiné vsi rodu). Mutuje stav.
+ */
+export function recordLineMove(state: VillageState, move: LineMove): void {
+  state.lineMoves = [...(state.lineMoves ?? []), move].slice(-LINE_MOVES_KEPT);
+}
+
 /** Otec a matka člověka (čísla v jeho vsi) – jen ti, které má. */
-function parentsOf(person: Person | undefined): Pick<LineMove, 'fatherId' | 'motherId'> {
+export function parentsOf(person: Person | undefined): Pick<LineMove, 'fatherId' | 'motherId'> {
   return {
     ...(person?.fatherId === undefined ? {} : { fatherId: person.fatherId }),
     ...(person?.motherId === undefined ? {} : { motherId: person.motherId }),
@@ -297,13 +305,15 @@ export function settleAppointee(
   if (home !== undefined) {
     for (const p of arrivals) if (p.dwellingId === ARRIVAL_HOME) p.dwellingId = home;
   }
-  addFood(state, party.food);
+  addLeavingFood(state, party.food);
   if (fromVillageId !== undefined) {
-    const moves = [
-      ...(state.lineMoves ?? []),
-      { fromVillageId, fromPersonId: party.manId, personId: manId, day, ...parents },
-    ];
-    state.lineMoves = moves.slice(-LINE_MOVES_KEPT);
+    recordLineMove(state, {
+      fromVillageId,
+      fromPersonId: party.manId,
+      personId: manId,
+      day,
+      ...parents,
+    });
   }
   const name = man.name === undefined ? {} : { name: man.name };
   const dynasty = state.dynasty;

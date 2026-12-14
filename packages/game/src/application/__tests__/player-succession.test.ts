@@ -3,6 +3,7 @@ import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import type { VillageState } from '../../domain/village';
 import { DAY, trackedVillage, type KinSpec } from '../../domain/village/__tests__/kin-fixtures';
 import { departAppointee, settleAppointee } from '../../domain/village';
+import { applyMoveOut } from '../../domain/village/people/household-move';
 import { resolvePlayerSuccession } from '../player-succession';
 import { InMemoryCredits } from './in-memory-credits';
 import { InMemoryHouses } from './in-memory-houses';
@@ -267,6 +268,33 @@ describe('muž rodu se přestěhoval do jiné vsi (postoupení vsi)', () => {
     const arrived = dest.people.find((p) => p.line && p.id >= 1000)!;
     expect(w.house.senior).toEqual({ villageId: w.ids[1], personId: arrived.id });
     expect(w.house.lord).toEqual({ villageId: w.ids[0], personId: 10 });
+  });
+
+  it('muž rodu v rodině nastěhovaného na cestě (household-arrives): žije, hlava rodu se nemění', async () => {
+    const w = await world([ruled(10, 30, [brother]), ruled(50, 40)]);
+    const from = (await w.deps.villages.find(w.ids[0]!))!;
+    const state = structuredClone(from.state);
+    applyMoveOut(state, state.lastDay, {
+      kind: 'move-out',
+      journeyId: 'j1',
+      personId: 10,
+      toVillageId: w.ids[1]!,
+      dwellingId: 1,
+      arrivesDay: ARRIVES,
+    });
+    const mail = state.outbox!.find((o) => o.body.kind === 'household-arrives')!;
+    delete state.outbox;
+    await w.deps.villages.save(from.id, state, from.version);
+    if (mail.body.kind !== 'household-arrives') throw new Error('pošta');
+    await w.deps.villages.inbox.post({
+      villageId: w.ids[1]!,
+      day: ARRIVES,
+      ref: mail.ref,
+      body: { ...mail.body, fromVillageId: from.id },
+    });
+    expect(await resolve(w)).toEqual({ kind: 'alive' });
+    expect(w.house.lord).toEqual({ villageId: w.ids[0], personId: 10 });
+    expect(w.house.successionDay).toBeNull();
   });
 
   it('muž je na cestě: žije, hlava rodu se zatím nemění', async () => {

@@ -24,7 +24,14 @@ import { WAR } from './rules-war';
  * střelci jsou vždy pěší (Martin 10. 12. 2026), jezdec z luku nestřílí.
  */
 export function isBowman(m: JourneyMember): boolean {
-  return m.status === 'active' && memberHasBow(m) && !m.mounted && !m.wounded && !isCaptive(m);
+  return (
+    m.status === 'active' &&
+    memberHasBow(m) &&
+    m.disarmed !== true &&
+    !m.mounted &&
+    !m.wounded &&
+    !isCaptive(m)
+  );
 }
 
 /** Střílí člověk `m` zápalné šípy: nese luk (`isBowman`) a má aspoň jeden šíp (`memberQuiver`)? */

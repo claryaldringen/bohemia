@@ -149,12 +149,14 @@ function factsOf(s: JourneyState, groups: readonly JourneyGroup[]): PresenceGrou
         }));
       // luk a toulec – jen liší-li se hlouček od výchozího (archery.md – Pravidla 1; Úloha 5a)
       const archers = archersOfMembers(men);
+      const disarmed = men.filter((m) => m.disarmed === true).map((m) => m.ref.personId);
       return {
         cell: { x: g.cell.x, y: g.cell.y },
         pos: { x: g.pos.x, z: g.pos.z },
         members: men.map((m) => m.ref.personId),
         ...(riders.length > 0 ? { riders } : {}),
         ...(archers ? { archers } : {}),
+        ...(disarmed.length > 0 ? { disarmed } : {}),
       };
     })
     .filter((g) => g.members.length > 0);

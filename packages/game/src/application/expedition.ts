@@ -5,7 +5,7 @@ import { churchRoofed } from '../domain/village/buildings/church-roof';
 import { villageGate } from '../domain/village/people/departure';
 import { villageManorId } from '../domain/village/people/manor';
 import { villageSeat } from '../domain/village/people/seat';
-import { isJourneyAway } from '../domain/village/people/people';
+import { dwellingResidents, isJourneyAway } from '../domain/village/people/people';
 import { homeOf as homeOfVillage, homeVillageIds, memberKey } from '../domain/war/journey-homes';
 import { sameCell, type GridCell } from '../domain/village/people/world-grid';
 import type {
@@ -68,8 +68,15 @@ import { battleForts } from '../domain/war/battle';
 import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
 import { torchBearer } from '../domain/war/journey-set-fire';
 import { buildingsAtHandOn } from './building-hand';
+import { houseVillageHere, villageHouseId } from './house-here';
 import { cleanTake, takeSpot } from './building-take';
-import { fightStrength } from '../domain/war/fight-strength';
+import { fightStrength, memberArmed } from '../domain/war/fight-strength';
+import { houseGroupsIn } from '../domain/war/journey-inside';
+import { dwellingRoom, maySettleIn } from '../domain/war/journey-settle';
+import { isDisarmable } from '../domain/war/journey-disarm';
+import { dwellingStands } from '../domain/village/people/household-move';
+import { villageSeatId } from '../domain/village/people/seat';
+import { DWELLINGS } from '../domain/village/rules/rules-people';
 import { isArcher, isBowman } from '../domain/war/journey-arrows';
 import { memberHasBow } from '../domain/war/journey-quiver';
 import { bridgeCutSpot } from '../domain/war/journey-bridge';
@@ -168,7 +175,9 @@ export type ExpeditionCommand =
    * `pos` na mapě `cell`; groups.md, řádky 44–46; Úloha 11 plánu 2026-12-08-captives-forest-herds):
    * vybraní i s lidmi ze vsi jdou ke dveřím lesa a vejdou (`verifyForest`). Kostel vlastní vsi
    * (`kind: 'church'`; groups.md, řádek 55; Úloha 6 plánu 2026-12-10-church-attack): vybraní i s lidmi
-   * ze vsi jdou ke dveřím a vejdou, kolik se vejde (`verifyChurchEnter`).
+   * ze vsi jdou ke dveřím a vejdou, kolik se vejde (`verifyChurchEnter`). Neozbrojení (ženy, děti,
+   * starci, odzbrojení) do obydlí vsi rodu výpravy se tam nastěhují (plán Dobytí vsi – Úloha 5):
+   * jediný požadavek je volné místo, jinak `house-full` (`verifyHouse`).
    */
   | {
       kind: 'enter';
@@ -196,6 +205,13 @@ export type ExpeditionCommand =
    * rod mimo válku `not-at-war`, budova mimo dosah nebo nikdo schopný `no-target`).
    */
   | { kind: 'set-fire'; villageId: string; building: CaptureRef }
+  /**
+   * Odzbrojit (plán Dobytí vsi, fáze 1 – Úloha 5; village-conquest.md – Odzbrojit a nastěhovat se):
+   * vybraní členové výpravy se zbraní (ozbrojený muž nebo kdokoli s lukem; ne muži rodu ani zajatci)
+   * odloží zbraně a do konce výpravy bojují jako neozbrojení. Jde všude, na žádné vsi nezáleží
+   * (předletové rozhodnutí N3); lidé ze vsi se neodzbrojují – nemají co (`verifyDisarm`).
+   */
+  | { kind: 'disarm' }
   /**
    * Odvézt (plán Dobývání budov – Úloha 7; building-capture.md – Vybavení budovy): stojící skupina
    * na mapě vsi `villageId` ve válce si naloží nejvýš `wants` a `raw` z budov k dispozici bez placení.
@@ -286,7 +302,9 @@ export type ExpeditionRefusal =
   /** Vejít: pod místem kliknutí není hustý les (vykácen, jiná mřížka). */
   | 'no-forest'
   /** Vejít: kostel není ve vsi výpravy, nestojí (staveniště) nebo vyhořel. */
-  | 'no-church';
+  | 'no-church'
+  /** Vejít: jen neozbrojení a v obydlí vsi rodu není volné místo (jako krok výpravy – `dwellingRoom`). */
+  | 'house-full';
 
 /** Odmítnutý příkaz; `text` – důvod ochrany rodu (`protectedReason`) u `protected`. */
 export interface ExpeditionRefused {
@@ -1099,16 +1117,22 @@ function chooseFor(
   }
   // Vejít do domu vlastní vsi výpravy – i lidé ze vsi (vejdou ozbrojení; plán Dobývání budov –
   // Úloha 4), bez běžící výpravy do domu vsi výběru; do cizí budovy a Vyjít – jen lidé výpravy
-  if (command.kind === 'enter' && isOwnHouse(command.target, ownHouseVillages(journey, home.id))) {
-    // lidé ze vsi do domu jen ozbrojení (Rozhodnutí plánu 8 – `fightStrength(…).armed`)
-    const armed = split.recruits.filter((r) => {
-      const person = home.state.people.find((x) => x.id === r.ref.personId);
-      return person !== undefined && fightStrength(home.state, person, day, null).armed === true;
-    });
+  const target = command.kind === 'enter' ? command.target : null;
+  if (target && isOwnHouse(target, ownHouseVillages(journey, home.id))) {
+    // lidé ze vsi do domu: ozbrojení (Rozhodnutí plánu 8 – `fightStrength(…).armed`) a neozbrojení
+    // do obydlí své vsi, kde se nastěhují (plán Dobytí vsi – Rozhodnutí 8)
+    // rodina ze sídla se nenastěhuje (`maySettleIn` jádra) – nevyjde jen stát u dveří
+    const goes = split.recruits.filter(
+      (r) =>
+        recruitArmed(home.state, r, day) ||
+        (target.villageId === home.id && recruitMaySettle(home.state, r)),
+    );
     // s lidmi výpravy ve výběru zůstanou lidé ze vsi doma (jeden záměr bez zámku vsi); sami ve výběru
     // (bez člověka výpravy) jdou jako nováčci
-    return { members: split.members, recruits: split.members.length > 0 ? [] : armed };
+    return { members: split.members, recruits: split.members.length > 0 ? [] : goes };
   }
+  // Odzbrojit – jen lidé výpravy (lidé ze vsi nemají co odložit)
+  if (command.kind === 'disarm') return { members: split.members, recruits: [] };
   if (command.kind === 'enter' || command.kind === 'exit') {
     return { members: split.members, recruits: [] };
   }
@@ -1170,6 +1194,8 @@ async function verifyOther(
     }
     case 'exit':
       return null;
+    case 'disarm':
+      return verifyDisarm(plan);
     case 'trade':
       return verifyTrade(deps, plan, input.command);
     case 'take-goods':
@@ -1182,6 +1208,22 @@ async function verifyOther(
       input.command satisfies never;
       return 'nobody';
   }
+}
+
+/**
+ * Odzbrojit (village-conquest.md – Odzbrojit a nastěhovat se): někdo z vybraných má zbraň
+ * (`isDisarmable` jádra), stojí venku (ne v domě, lese ani kostele) a nebojuje – jinak `nobody`,
+ * v boji `engaged` (krok – `chosenMembers` – lidi uvnitř a v boji vynechá). Ves ani válka se neptá,
+ * Odzbrojit jde všude (předletové rozhodnutí N3), proto tu není žádný důvod „rod tu nemá dům“.
+ */
+function verifyDisarm(plan: Plan): ExpeditionRefusal | null {
+  const journey = plan.situation.journey;
+  const day = journey?.day ?? plan.situation.day;
+  const inside = new Set(journey?.groups.filter((g) => g.inside !== undefined).map((g) => g.id));
+  const outside = plan.chosen.members.filter((m) => isDisarmable(m, day) && !inside.has(m.group));
+  if (outside.length === 0) return 'nobody';
+  const engaged = engagedGroups(journey);
+  return outside.some((m) => !engaged.has(m.group)) ? null : 'engaged';
 }
 
 /**
@@ -1267,10 +1309,142 @@ async function verifyHouse(
   const state =
     own.id === target.villageId ? own.state : (await deps.villages.find(target.villageId))?.state;
   if (!state?.dwellings.some((d) => d.id === target.dwellingId)) return 'no-house';
-  if (ownHouseVillages(journey, own.id).includes(target.villageId)) return null;
+  if (plan.chosen.members.length + plan.chosen.recruits.length === 0) return 'nobody';
+  // jen neozbrojení: nastěhují se, kam je místo (`houseRoomRefusal`); s ozbrojenými vejdou, kolik se vejde
+  const settling = settlingOnly(plan);
+  if (ownHouseVillages(journey, own.id).includes(target.villageId)) {
+    if (!settling) return null;
+    if (!(await anySettler(deps, plan))) return 'nobody';
+    return houseRoomRefusal(deps, plan, state, target, ownHouseCell(plan, target.villageId));
+  }
   if (!journey) return 'no-house';
+  // obydlí jiné vsi rodu na mapě skupiny – neozbrojení se nastěhují i tam
+  if (settling) {
+    const cell = leaderCell(plan);
+    if (cell && (await houseVillageHere(deps, journey, cell)) === target.villageId) {
+      if (!(await anySettler(deps, plan))) return 'nobody';
+      return houseRoomRefusal(deps, plan, state, target, cell);
+    }
+  }
   const ref: CaptureRef = { kind: 'dwelling', dwellingId: target.dwellingId };
   return (await buildingAtHandOn(deps, plan, journey, target.villageId, ref)) ? null : 'no-house';
+}
+
+/** Mapa vůdce výběru (`partyLeader` – jako krok výpravy); nikdo – null. */
+function leaderCell(plan: Plan): GridCell | null {
+  const places = placesOf(plan);
+  const leader = partyLeader(places.map((p) => p.who));
+  return places.find((p) => p.who === leader)?.at.cell ?? null;
+}
+
+/** Nový člověk ze vsi je ozbrojený (`fightStrength` – jako Rozhodnutí plánu 8 dobývání budov). */
+function recruitArmed(state: VillageState, r: JourneyRecruit, day: number): boolean {
+  const person = state.people.find((x) => x.id === r.ref.personId);
+  return person !== undefined && fightStrength(state, person, day, null).armed === true;
+}
+
+/**
+ * Výběr Vejít jsou jen neozbrojení (ženy, děti, starci, odzbrojení; ani muž rodu) – a někdo je:
+ * v obydlí vsi rodu se nastěhují (plán Dobytí vsi, fáze 1 – Úloha 5). Zajatci se nepočítají (vejdou
+ * jako dnes, `captive-housed`).
+ */
+function settlingOnly(plan: Plan): boolean {
+  const { chosen, situation } = plan;
+  const day = situation.journey?.day ?? situation.day;
+  const state = situation.own.village.state;
+  if (chosen.members.length + chosen.recruits.length === 0) return false;
+  // samí zajatci nejsou osadníci – vejdou jako dnes a místo v domě se jim nepočítá (pořadí u dveří:
+  // zajatci, neozbrojení, ozbrojení; village-conquest.md)
+  if (chosen.recruits.length === 0 && chosen.members.every((m) => m.captive !== undefined)) {
+    return false;
+  }
+  return (
+    chosen.members.every((m) => !memberArmed(m, day)) &&
+    chosen.recruits.every((r) => !recruitArmed(state, r, situation.day))
+  );
+}
+
+/** Mapa obydlí vlastní (domovské) vsi výpravy `villageId`: vsi výběru, jinak domov výpravy. */
+function ownHouseCell(plan: Plan, villageId: string): GridCell {
+  const { journey, own } = plan.situation;
+  if (villageId === own.village.id || !journey) return (plan.own ?? plan.home).cell;
+  return homeOfVillage(journey, villageId).cell;
+}
+
+/** Člověk ze vsi se smí nastěhovat do obydlí své vsi (`maySettleIn` jádra): ne muž rodu ani rodina ze sídla. */
+function recruitMaySettle(state: VillageState, r: JourneyRecruit): boolean {
+  if (r.line === true) return false;
+  const person = state.people.find((p) => p.id === r.ref.personId);
+  return person !== undefined && person.line !== true && person.dwellingId !== villageSeatId(state);
+}
+
+/**
+ * Výběr jen neozbrojených má koho nastěhovat – jako krok (`maySettleIn` jádra): člověk výpravy
+ * z vsi rodu výpravy (svolaný muž vazala ne), ne uprchlý zajatec, muž rodu ani rodina ze sídla;
+ * zajatci vejdou jako dnes (`captive-housed`); lidi ze vsi už prošel `chooseFor`. Nikdo – krok by
+ * je nechal stát u dveří (`nobody`).
+ */
+async function anySettler(deps: ExpeditionDeps, plan: Plan): Promise<boolean> {
+  const { chosen, situation } = plan;
+  if (chosen.recruits.length > 0 || chosen.members.some((m) => m.captive !== undefined))
+    return true;
+  const journey = situation.journey;
+  if (!journey) return false;
+  const own = situation.own.village;
+  for (const m of chosen.members) {
+    const villageId = m.ref.villageId;
+    const home = villageId === own.id ? own.state : (await deps.villages.find(villageId))?.state;
+    if (home && maySettleIn(journey, m, home, await villageHouseId(deps, villageId))) return true;
+  }
+  return false;
+}
+
+/**
+ * Volné místo pro neozbrojené v obydlí `target` (`house-full`): `dwellingRoom` jádra (kapacita bez
+ * obyvatel a bez nastěhovaných, které ves ještě nezapsala) bez lidí výprav uvnitř – vlastních
+ * (`GroupInside`) i jiných na mapě (`houseGroupsIn`), tedy tolik, kolik by dal krok (`settleMembers`).
+ * Hráč tak vidí tutéž odpověď jako krok; stav vsí a bodů výprav se mezi ověřením a krokem může změnit
+ * (krok pak rozhodne sám). Bez výpravy se počítá jen kapacita a obyvatelé.
+ */
+async function houseRoomRefusal(
+  deps: ExpeditionDeps,
+  plan: Plan,
+  village: VillageState,
+  target: { villageId: string; dwellingId: number },
+  cell: GridCell,
+): Promise<ExpeditionRefusal | null> {
+  const { journey } = plan.situation;
+  const dwelling = village.dwellings.find((d) => d.id === target.dwellingId);
+  // opuštěné obydlí (i vyhořelý dvorec) – jako krok (`dwellingStands`)
+  if (!dwelling || !dwellingStands(village, target.dwellingId)) return 'no-house';
+  if (!journey) {
+    const taken = dwellingResidents(village, target.dwellingId);
+    return DWELLINGS[dwelling.type].capacity - taken > 0 ? null : 'house-full';
+  }
+  const inside = new Set(
+    journey.groups
+      .filter(
+        (g) =>
+          g.inside?.kind === 'house' &&
+          g.inside.villageId === target.villageId &&
+          g.inside.dwellingId === target.dwellingId,
+      )
+      .map((g) => g.id),
+  );
+  const mine = journey.members.filter(
+    (m) => m.status === 'active' && m.captive === undefined && inside.has(m.group),
+  ).length;
+  const others = journey.localGrid
+    ? []
+    : houseGroupsIn(
+        await partiesOnCell(deps, cell, journey.id),
+        target.villageId,
+        target.dwellingId,
+      );
+  const taken = others.flatMap((p) => p.groups).reduce((n, x) => n + x.members.length, mine);
+  return dwellingRoom(journey, target.villageId, village, target.dwellingId) - taken > 0
+    ? null
+    : 'house-full';
 }
 
 /**
@@ -2182,6 +2356,8 @@ function bodyOf(
         target: { kind: 'house', villageId, dwellingId },
       };
     }
+    case 'disarm':
+      return { kind: 'disarm', people };
     case 'exit':
       return { kind: 'exit', people, ...(captives === undefined ? {} : { captives }) };
     case 'trade': {
