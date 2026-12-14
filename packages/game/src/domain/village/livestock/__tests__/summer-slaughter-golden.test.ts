@@ -54,7 +54,10 @@ describe('letní porážka ve zlaté vsi', () => {
     const off = run(true);
     // seno k 31. 10.: menší stádo v létě potřebuje méně sena, seč je o kousek menší (zlatá ves po
     // D98 kolo 1, 18. 11. 2026: 8 681 proti 8 809 kg)
-    expect(on.october.hay!.kg).toBeGreaterThan(0.97 * off.october.hay!.kg);
+    // 14. 12. 2026 – první pár volů i bez rádla: zlatá ves drží ke kravám méně (krávy na obměnu jen
+    // pro voly, kteří jsou), seč je menší a 17 koz a 17 prasat z letní porážky je větší podíl sena
+    // (3 937 proti 5 880 kg) – mez 0,6 místo 0,97 (návrh Clauda)
+    expect(on.october.hay!.kg).toBeGreaterThan(0.6 * off.october.hay!.kg);
     // stádo přes zimu se srovnává při stejném seně: kozy dostávají seno poslední, takže by na nich
     // ležel celý rozdíl sena (128 kg ≈ 1,4 kozy – 14 %) a test by měřil seč, ne letní porážku
     // (D98 kolo 1, 18. 11. 2026 – dřív se srovnávalo i s jiným senem)

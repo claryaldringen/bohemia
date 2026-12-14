@@ -485,6 +485,25 @@ export function seasonDay(state: VillageState, day: number, coverage: CraftCover
   return waiting;
 }
 
+/**
+ * Jař, na které ještě nezačal žádný díl, se orá, je-li spřežení (oxen.md – Jař po zimním výcviku;
+ * návrh Clauda 14. 12. 2026): plán k 1. 9. kope, když spřežení tehdy ještě nebylo, ale spřežení
+ * vycvičené do jara by pak stálo celé jaro (mutuje plán). Jen v lednu až srpnu – ozim a podzimní
+ * plány zůstávají, jak je 1. 9. rozhodlo.
+ */
+function springToPlough(state: VillageState, day: number, coverage: CraftCoverage): void {
+  const season = state.season;
+  if (!season || dateOfDayIndex(day).month > 8) return;
+  const spring = springCrop(season);
+  if (spring.plough !== undefined || spring.partIds.length > 0) return;
+  if (ableTeams(state, day) === 0) return;
+  putSeasonCrop(season, {
+    crop: 'spring',
+    ...createCropWork([], day, coverage.tools, true, nearestFirst, 'spring'),
+  });
+  season.ard = true;
+}
+
 /** Díly dne do plánu (viz `seasonDay`); vrací vybrané díly, které na čelo nepřišly. */
 function seasonJoins(
   state: VillageState,
@@ -496,6 +515,7 @@ function seasonJoins(
     fellReclaimed(state, state.season, day);
     sowingWindowsEnd(state, state.season, day, coverage.tools);
   }
+  if (state.season) springToPlough(state, day, coverage);
   if (sowingCropToday('first', day) === null) {
     if (state.season) delete state.season.selection;
     return none;

@@ -31,7 +31,7 @@ import { PLOUGH_HA_PER_DAY, PLOUGH_SOD_FACTOR, hasSod, ploughWorkPerHa } from '.
 import { NO_CRAFTS } from '../../core/productivity';
 import { cloneState } from '../../core/clone';
 import { advanceVillage } from '../../core/simulate';
-import { staffedPloughPairs } from '../draft';
+import { oxenCows, staffedPloughPairs } from '../draft';
 import { seedShortKg } from '../../fields/seed-reserve';
 import type { ChronicleEvent, FieldPart, VillageState } from '../../types';
 import {
@@ -172,14 +172,14 @@ describe('ohrada', () => {
     const day = at(600, 5, 1);
     const s = foundPen(village(day), day, PEN_INPUT, null);
     expect(oxenTraining(s, day, goal(2, 1), null)).toMatch(/staví/);
-    s.livestock!.herds.cow = 3;
+    s.livestock!.herds.cow = LIVESTOCK.breedingMin;
     const built = advanceVillage(s, day + 60, null);
-    // telata chybí – krávy nemají přírůstek nad chovné stádo (půl krávy na mléko + 3 krávy + půl
-    // krávy na vola), ohrada čeká
-    expect(breedingCows(built)).toBeCloseTo(4.5, 9);
+    // telata chybí – zbývá jen chovný pár krav (první pár by vzal telata i pod cílem krav, ale ne
+    // pod chovný pár), ohrada čeká; cíl krav bez volů: půl krávy na mléko + 3 krávy
+    expect(breedingCows(built)).toBeCloseTo(3.5, 9);
     expect(built.pens![0]!.builtDay).not.toBeNull();
     expect(built.pens![0]!.oxen).toEqual([]);
-    expect(oxenTraining(built, built.lastDay, goal(2, 1, 4.5), null)).toMatch(/telata/);
+    expect(oxenTraining(built, built.lastDay, goal(2, 1, 3.5), null)).toMatch(/telata/);
     built.livestock!.herds.cow = 6.6;
     const training = advanceVillage(built, built.lastDay + 1, null);
     // bez hráče: pár telat do výcviku (ves chce pár k rádlu), rádlo staví ves (kláda z hromady);
@@ -199,27 +199,21 @@ describe('ohrada', () => {
     const day = at(600, 5, 1);
     const s = withTeam(day);
     s.pens![0]!.team = null;
-    // chovné stádo 4,5 krávy (půl krávy na mléko + 3 + půl krávy na vola) – 4,6 krávy přírůstek
-    // na tele nemají
+    // chovné stádo 3,5 krávy (půl krávy na mléko + 3, pro voly, kteří ještě nejsou, nic) – 4,6 krávy
+    // je přírůstek nad ním; první pár k rádlu bere telata i pod cílem, jen chovný pár krav zůstane
+    // (návrh Clauda 14. 12. 2026 – dřív čekal na 1. 4. a rádlo nevzniklo)
     s.livestock!.herds.cow = 4.6;
     const march = advanceWithHay(s, at(601, 3, 31), 20_000);
-    expect(march.pens![0]!.oxen).toEqual([]);
-    expect(march.livestock!.herds.cow).toBeGreaterThan(3);
-    // 1. 4. mláďata – telata z přírůstku, krávy zůstanou nad chovným stádem
-    const spring = advanceWithHay(s, at(601, 4, 1), 20_000);
-    expect(spring.pens![0]!.oxen!.length).toBeGreaterThan(0);
-    expect(spring.livestock!.herds.cow).toBeGreaterThanOrEqual(breedingCows(spring) - 1e-9);
-    // přímo: z 5,5 krávy při cíli 4 jen jedno tele, ze 4,6 žádné
+    expect(march.pens![0]!.oxen!.length).toBeGreaterThan(0);
+    expect(march.livestock!.herds.cow).toBeGreaterThanOrEqual(LIVESTOCK.breedingMin - 1e-9);
+    // přímo: ves bez páru k rádlu (voli vozů) bere telata jen z přírůstku nad chovnými kravami
     const t = withOxen(withTeam(day));
     t.pens![0]!.oxen = [];
-    // bez rádla – náhrada páru neplatí (oxen.md – Co nejvíc sena a co největší stáda)
     t.ards = 0;
     t.livestock!.herds.cow = 5.5;
-    expect(oxenTraining(t, day, goal(2, 1, 4), null)).toEqual({ calves: 1, ards: 0 });
-    trainTeamsWhenReady(t, day, null, goal(2, 1, 4));
-    expect(t.livestock!.herds.cow).toBeCloseTo(4.5, 9);
+    expect(oxenTraining(t, day, goal(2, 0, 4), null)).toEqual({ calves: 1, ards: 0 });
     t.livestock!.herds.cow = 4.6;
-    expect(oxenTraining(t, day, goal(4, 1, 4), null)).toMatch(/přírůstek/);
+    expect(oxenTraining(t, day, goal(4, 0, 4), null)).toMatch(/přírůstek/);
   });
 
   it('náhrada volů i po rozpadu páru – ves má rádlo, pár nemá ani necvičí (24. 10. 2026)', () => {
@@ -280,6 +274,41 @@ describe('ohrada', () => {
     expect(oxenTraining(t, day, goal(6, 2, 4), null)).toMatchObject({ calves: 2 });
     t.livestock!.herds.cow = 7;
     expect(oxenTraining(t, day, goal(6, 2, 4), null)).toMatchObject({ calves: 3 });
+  });
+
+  it('první pár volů vznikne i bez rádla, pod cílem krav – rádlo se vyrobí s výcvikem (Martin 21. 11. 2026, návrh Clauda 14. 12. 2026)', () => {
+    const day = at(600, 5, 1);
+    const t = withTeam(day);
+    t.pens![0]!.team = null;
+    t.ards = 0;
+    expect(villageOxen(t)).toBe(0);
+    expect(villageArds(t)).toBe(0);
+    // chovné stádo 4 krávy, ves má 4 – bez přírůstku, ale chovný pár (2) zůstane: telata na první pár
+    t.livestock!.herds.cow = 4;
+    expect(oxenTraining(t, day, goal(2, 1, 4), null)).toEqual({ calves: 2, ards: 1 });
+    // 3,5 krávy – chovný pár zůstane, na jedno tele stačí
+    t.livestock!.herds.cow = 3.5;
+    expect(oxenTraining(t, day, goal(2, 1, 4), null)).toEqual({ calves: 1, ards: 0 });
+    // pod chovný pár krav ne
+    t.livestock!.herds.cow = 2.9;
+    expect(oxenTraining(t, day, goal(2, 1, 4), null)).toMatch(/telata/);
+    // ves, která pár k rádlu nechce, přednost nemá
+    t.livestock!.herds.cow = 3.5;
+    expect(oxenTraining(t, day, goal(2, 0, 4), null)).toMatch(/telata/);
+  });
+
+  it('krávy na obměnu volů jen pro voly, kteří jsou nebo se cvičí – ne pro páry, které ještě nejsou', () => {
+    const day = at(600, 5, 1);
+    const t = withTeam(day);
+    t.pens![0]!.team = null;
+    t.draft = { fourWheelOffRoad: true, ploughPairs: 2 };
+    // žádný vůl – jen základ (OXEN.minCows)
+    expect(oxenCows(t)).toBe(OXEN.minCows);
+    // dva voli (ve výcviku se počítají) – obměna pro oba
+    const s = withOxen(withTeam(day));
+    s.draft = { fourWheelOffRoad: true, ploughPairs: 2 };
+    expect(villageOxen(s)).toBe(2);
+    expect(oxenCows(s)).toBeCloseTo(OXEN.minCows + OXEN.cowsPerOx * 2, 9);
   });
 
   it('v zimě začne výcvik, jen když seno vystačí volům i telatům do konce března', () => {

@@ -321,7 +321,10 @@ export function oxenOverRoom(state: Pick<VillageState, 'pens' | 'draft' | 'carts
  */
 export function oxenCows(state: Pick<VillageState, 'pens' | 'draft' | 'carts'>): number {
   if (oxPens(state).length === 0) return 0;
-  return OXEN.minCows + OXEN.cowsPerOx * oxenTrainingTarget(state);
+  // obměna jen pro voly, kteří jsou nebo se cvičí – ne pro páry, které ještě nejsou (jinak by první
+  // pár čekal na krávy, které potřebuje až po sobě; návrh Clauda 14. 12. 2026)
+  const oxen = Math.min(oxenTrainingTarget(state), villageOxen(state));
+  return OXEN.minCows + OXEN.cowsPerOx * oxen;
 }
 
 // --- rok vozů --------------------------------------------------------------------------------

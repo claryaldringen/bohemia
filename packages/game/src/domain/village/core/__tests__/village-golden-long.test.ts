@@ -162,8 +162,10 @@ import { goldenWorld, stateFingerprint, YEAR } from './village-golden-fixture';
 // a d973dacca711192d
 // 10. 12. 2026 – luk jako věc: jen příznak `archeryBows` ve stavu (jako rok 1 v village-golden.test.ts);
 // dřív 1d80ac37dc6a9aa5 a c0446f038bdc9ae9
-const EXPECTED_YEAR_2 = '7479e3d2ac7541cf';
-const EXPECTED_YEAR_3 = 'c150d5ac47e6a394';
+// 14. 12. 2026 – první pár volů i bez rádla (jako rok 1 v village-golden.test.ts – jiná telata, krávy
+// a orba); dřív 7479e3d2ac7541cf a c150d5ac47e6a394
+const EXPECTED_YEAR_2 = '2b47f75fff69948c';
+const EXPECTED_YEAR_3 = '7f9d4c1df8698f9a';
 // 18. 11. 2026 – D93 cesta přes plochu staveb; dřív 168010dd35f7c1c7 a a499594da5514b49 (viz
 // village-golden.test.ts)
 // 18. 11. 2026 – D95 výmlat (výmlat podle kg snopů, rod v zimě dorovná tempo okna – viz

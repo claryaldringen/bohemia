@@ -186,11 +186,17 @@ Co níž není výslovně Martinovo, je návrh Clauda.
 - **Páry k rádlům, které ves chce, mají přednost** (Martin 21. 11. 2026 na otázku „Má výjimka
   platit pro všechny páry k orbě, které ves chce, ne jen pro ten poslední? Krávy na mléko by pak
   rostly až po volech.“: „ano“; opírá se o jeho „Krávy a hlavně voli jsou životně důležití“, 24. 10.
-  2026): když ves orá nebo má rádlo a voli mimo posledních 2 let služby (s telaty ve výcviku) netvoří
+  2026): když voli mimo posledních 2 let služby (s telaty ve výcviku) netvoří
   všechny páry k rádlům, které ves chce (`goal.ploughPairs`), vezme výcvik telata i pod cílem krav –
   dokud zůstane chovný pár krav (LIVESTOCK.breedingMin). Výcvik tak začne včas, 2 roky před koncem
   služby, a ves s dvěma páry k rádlům nezůstane s jedním. Voli na vozy a páry nad `ploughPairs` dál
-  jen z přírůstku nad chovnými kravami. Ves si navíc už při porážce rok předem nechá krávy na telata,
+  jen z přírůstku nad chovnými kravami. **Návrh Clauda (14. 12. 2026):** podmínka „když ves orá
+  nebo má rádlo“ byla berlička a odporovala Martinovu „ano“ – rádlo se vyrobí až s výcvikem, takže
+  ves bez rádla nikdy nezačala první pár (Niva roky kopala motykou a zasela ≈ 2,6 ha místo ≈ 8 ha).
+  Přednost má proto každý pár k rádlům, který ves chce a nemá, vždy s hotovou ohradou volů; rádlo
+  se vyrobí s výcvikem jako dřív. **Krávy na obměnu (`oxenCows`)** se přičítají jen pro voly, kteří
+  jsou nebo se cvičí (`min(oxenTrainingTarget, villageOxen)`), ne pro páry, které ještě nejsou –
+  první pár tak nečeká na krávy, které potřebuje až po sobě. Ves si navíc už při porážce rok předem nechá krávy na telata,
   která do výcviku bude potřebovat (`oxenCalvesWanted`). Dřívější znění (jen poslední pár, návrh
   Clauda 20. 10. 2026): [historie](history/oxen-history.md).
 - **Konec zimy (1. 3.):** když voli dostali pod polovinu přídělu sena, uhyne jich tolik, aby
@@ -401,7 +407,7 @@ vracelo na chovný pár):
 4. **Prodej jen hráč** (obchod se sousedy zanikl 23. 11. 2026, markets.md – plán 2) – ves sama zvířata neprodává ani nekupuje
    (Martin 24. 10. 2026 odmítl, aby ves kupovala voly sama).
 5. **Náhrada volů i po rozpadu páru.** Náhrada párů k orbě (telata z přírůstku nad
-   chovným párem krav; od 21. 11. 2026 pro všechny páry, které ves chce) platí i tehdy, když už ves pár nemá, pokud má rádlo a pár nemá ani necvičí
+   chovným párem krav; od 21. 11. 2026 pro všechny páry, které ves chce) platí i tehdy, když už ves pár nemá a ani necvičí (od 14. 12. 2026 i bez rádla – návrh Clauda)
    (dřív jen dokud pár ještě sloužil – Vlkov zůstal s jedním volem).
 
 Staré vsi se nepřevádějí – pravidla platí od dalšího dne (seč od 1. 6., porážka od 1. 11.).
@@ -711,6 +717,13 @@ Clauda**:
   orbou pastvina.
 - **Kalibrace se nemění** – hráč skriptu ohrady nestaví. Informační sonda „plná domácnost se
   spřežením“ v `measure-village.ts` ukazuje orbu, osev a práci na obživu.
+
+**Jař se orá, je-li spřežení (návrh Clauda, 14. 12. 2026).** Plán k 1. 9. určí, zda se jař orá,
+nebo kope, podle spřežení toho dne. Spřežení, které se vycvičí přes zimu (před prvním dílem jaře),
+by pak stálo celé jaro a ves by kopala motykou, ač orat umí. Proto v lednu až srpnu, dokud na jaři
+nezačal žádný díl, se jař přepne na orbu, jakmile ves má pár s rádlem (`springToPlough`); ozim
+a podzimní plán zůstávají, jak je 1. 9. rozhodlo. Opačný směr (spřežení zaniklo) řeší dál
+`finishSeasonByHoe`.
 
 ## Orba rádlem křížem (Martin 14. 11. 2026)
 
