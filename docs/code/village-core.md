@@ -1305,3 +1305,13 @@ Martin 1. 11. 2026: „na tohle asi ser, podle mě bude stačit logovat hru“ (
   DB); řádky zapsané dřív ji nemají (`VillageYearData.stock` volitelné). Čte je `VillageYearLog.stocksOf`
   (`createVillageYearLog`). Deník je výstup, ne stav – zlatý otisk vsi se nemění.
 - Výpis: `npm run village-log -- --village <id|jméno> [--player <id>] [--from rok]` (bez filtrů všechny vsi; `DATABASE_URL` jinak `bohemia`).
+
+## Dvě vsi na jedné mapě – rozdělení stavu
+
+Základ fáze 2 dobytí vsi (`docs/superpowers/plans/2026-12-14-village-conquest-phase-2.md`). Soubor `domain/village/core/map-share.ts`, jen doména, hra se nemění.
+
+- `VILLAGE_KEY_SCOPE` zařazuje **každý** klíč `VillageState` (typ `VillageKeyScope` s `-?` – nový klíč bez zařazení nepřeloží): `'map'` = leží na mapě, je z ní odvozený nebo je to sdílený čítač (`nextId`, `nextStoneStackId`, `weatherSeed`, otisky `placesKey`, `walkLayoutKey`, `roadLandKey`); `'own'` = lidé, zásoby, hospodaření, kronika, rod, správa, zprávy, vozy, mor jedné vsi.
+- Smíšené klíče se dělí po podklíčích (`KeySplit`): `wildlife`, `disasters`, `roads`, `livestock` – seznam `map` v souboru, ostatní podklíče jsou vlastní.
+- Příznaky převodů jdou za daty, která převáděly (`plotsMigrated`, `shapesChecked`, `oldQuarriesMoved`, `sowingRotation` a `*Failed` jsou mapa; `armsCapped`, `archeryBows` vlastní). Úsudková zařazení jsou vypsaná v komentáři nad `KeySplit`.
+- `mapPart(state)` vybere mapovou část (klíče v pořadí stavu, dělené jen mapové podklíče). `withMapPart(state, map)` vrátí nový stav: mapa ze `map`, vlastní část ze `state`; mělká kopie, vstupy se nemění. Pořadí klíčů rozhoduje o zlatém otisku (`JSON.stringify`): klíče se procházejí v pořadí `state`, mapové klíče, které `state` nemá, se připojí na konec v pořadí `map`, mapový klíč chybějící v `map` z výsledku zmizí, dělený klíč bez podklíčů také.
+- `withMapPart(s, mapPart(s))` je týž stav i pořadí klíčů (hlídá `map-share.test.ts`).
