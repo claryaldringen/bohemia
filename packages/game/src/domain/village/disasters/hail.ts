@@ -3,6 +3,7 @@
 // letošní jablka v sadu a střechy staveb. Místní pohroma – rozpis ze seedu vsi (`yearSchedule`).
 
 import { dateOfDayIndex } from '../../calendar';
+import { ownDwellings } from '../core/map-owner';
 import { CELL_SIZE_M, LANDSCAPE_SIZE, type Landscape } from '../../landscape';
 import { detCos, detSin } from '../../landscape/det-math';
 import { inDisasterProtection, yearSchedule } from './disaster-schedule';
@@ -212,7 +213,7 @@ function hitOrchards(
  */
 function hitRoofs(state: VillageState, strip: HailStrip): number[] {
   const hit: number[] = [];
-  for (const d of state.dwellings) {
+  for (const d of ownDwellings(state)) {
     // kamenný dvorec nechátrá a nic by mu stav nevrátilo – kroupy mu střechu nesnižují (návrh Clauda)
     if (d.stone) continue;
     const zone = hailZone(strip, d.position.x, d.position.z);

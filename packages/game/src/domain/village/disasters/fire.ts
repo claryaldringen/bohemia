@@ -10,6 +10,7 @@ import { OBSTACLE_LOOKS, lookSpecies, type ObstacleLayer } from '../../landscape
 import { obstaclesNear } from '../../landscape/obstacles/query';
 import { workshopFootprints } from '../crafts/crafts';
 import { dwellingShape } from '../buildings/dwelling-shape';
+import { ownDwellings } from '../core/map-owner';
 import { inDisasterProtection } from './disaster-schedule';
 import { fireFighters, planFireFight } from './firefighting';
 import { evacuationTarget } from '../people/population';
@@ -303,15 +304,17 @@ export function fireDay(
     if (state.weatherSeed === undefined) return [];
     if (inDisasterProtection(state.foundedDay, day)) return [];
   }
-  if (state.dwellings.length === 0) return [];
+  // na sdílené mapě hoří jen obydlí vsi, která ji drží (obydlí druhé vsi ne)
+  const own = ownDwellings(state);
+  if (own.length === 0) return [];
   let startId: number;
   if (forced !== undefined) {
-    if (!state.dwellings.some((d) => d.id === forced)) return [];
+    if (!own.some((d) => d.id === forced)) return [];
     startId = forced;
   } else {
     const date = dateOfDayIndex(day);
     const summer = weatherOf(state, date.year).summer;
-    const sorted = [...state.dwellings].sort((a, b) => a.id - b.id);
+    const sorted = [...own].sort((a, b) => a.id - b.id);
     const chances = sorted.map((d) => dwellingFireChance(d, date.month, summer));
     const total = chances.reduce((sum, c) => sum + c, 0);
     const daily = total / DAYS_PER_YEAR;
@@ -328,7 +331,7 @@ export function fireDay(
       }
     }
   }
-  const site = state.dwellings.find((d) => d.id === startId)!;
+  const site = own.find((d) => d.id === startId)!;
   const fight = planFireFight(
     landscape,
     startId,
@@ -342,16 +345,18 @@ export function fireDay(
   // plán nese použitou účinnost (testy ji mohou přebít)
   fight.efficiency = used;
   const greenery = greeneryOf(state, day, obstacles, landscape);
-  const burning = spreadFire(state.dwellings, startId, state.seed, day, greenery, used);
+  const burning = spreadFire(own, startId, state.seed, day, greenery, used);
   // další obydlí zapálená nepřítelem týž den – oheň se šíří i od nich (los dvojice je nezávislý)
   for (const id of lit) {
     if (burning.includes(id)) continue;
-    const from = spreadFire(state.dwellings, id, state.seed, day, greenery, used);
+    const from = spreadFire(own, id, state.seed, day, greenery, used);
     for (const b of from) if (!burning.includes(b)) burning.push(b);
   }
   // zapálili vlastní lidé (Zapálit), nebo nepřítel – kronika podle toho, kdo zapálil
-  const own = new Set(state.disasters?.arson?.day === day ? (state.disasters.arson.own ?? []) : []);
-  const enemy = lit.some((id) => !own.has(id));
+  const ownLit = new Set(
+    state.disasters?.arson?.day === day ? (state.disasters.arson.own ?? []) : [],
+  );
+  const enemy = lit.some((id) => !ownLit.has(id));
   const ownOnly = lit.length > 0 && !enemy;
   return [burnDown(state, day, startId, burning, used, enemy, leftToday(state, day), ownOnly)];
 }
@@ -377,7 +382,7 @@ function burnDown(
   own = false,
 ): ChronicleEvent {
   const damage = 1 - FIRE.firefighting.damageShare * efficiency;
-  const total = state.dwellings.length;
+  const total = ownDwellings(state).length;
   const burnt = state.dwellings.filter((d) => burningIds.includes(d.id));
   // podíl hořících domů na zásobách – před zřícením (obyvatelé ještě bydlí doma)
   const hit = Math.min(1, damage);
@@ -502,7 +507,7 @@ export function collapseDwellings(state: VillageState, day: number, destroyed: D
   if (destroyed.length === 0 && fresh.length === 0) return;
   // poslední stojící obydlí se nezboří úplně (a vyhořelému dvorci nezhoří střecha) – lidé by
   // neměli kam
-  const habitable = state.dwellings.filter((d) => d.roofBurnedDay === undefined);
+  const habitable = ownDwellings(state).filter((d) => d.roofBurnedDay === undefined);
   if (destroyed.length + fresh.length === habitable.length) {
     const all = [...destroyed, ...fresh];
     const spared = all.reduce((best, d) =>
@@ -515,7 +520,7 @@ export function collapseDwellings(state: VillageState, day: number, destroyed: D
   }
   const gone = new Set(destroyed.map((d) => d.id));
   const lost = new Set([...gone, ...fresh.map((d) => d.id)]);
-  const homes = state.dwellings.filter((d) => !lost.has(d.id) && d.roofBurnedDay === undefined);
+  const homes = ownDwellings(state).filter((d) => !lost.has(d.id) && d.roofBurnedDay === undefined);
   for (const d of [...destroyed, ...fresh]) {
     const members = occupants(state, d.id);
     if (members.length === 0) continue;

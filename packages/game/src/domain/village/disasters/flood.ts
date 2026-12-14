@@ -5,6 +5,7 @@
 // potokem (`streamHeights`). Krajina se nemění, voda je jen ve scéně a škoda ve stavu vsi.
 
 import { dateOfDayIndex, dayIndexOf } from '../../calendar';
+import { ownDwellings } from '../core/map-owner';
 import type { Landscape } from '../../landscape';
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { BRIDGE_FLOOD } from '../rules/rules-bridges';
@@ -127,7 +128,7 @@ export function floodDay(
     FLOOD.pitGrainLoss,
   );
   const dwellingDepth = new Map<number, number>();
-  for (const d of state.dwellings) {
+  for (const d of ownDwellings(state)) {
     const depth = depthAt(landscape, flood.heightM, d.position.x, d.position.z);
     if (depth > EPSILON) dwellingDepth.set(d.id, depth);
   }

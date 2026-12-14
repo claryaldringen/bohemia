@@ -5,6 +5,7 @@
 // vyvrácené stromy (vrstva překážek, les vsi, sad, jabloně u cest) a u F3–F4 úmrtí.
 
 import { dateOfDayIndex } from '../../calendar';
+import { ownDwellings } from '../core/map-owner';
 import { CELL_SIZE_M, LANDSCAPE_SIZE, type Landscape } from '../../landscape';
 import { detCos, detSin } from '../../landscape/det-math';
 import { deriveSeed } from '../../landscape/random';
@@ -129,7 +130,8 @@ function strike(
   const orchardSquares = uprootOrchards(state, day, rule, geo, inside, base);
   const roadApples = uprootRoadApples(state, day, rule, inside, base);
   // stavby – úmrtí v zasažených obydlích před zřícením (obyvatelé se pak stěhují)
-  const hitDwellings = state.dwellings.filter((d) => inside(d.position.x, d.position.z));
+  // na sdílené mapě jen obydlí vsi, která ji drží
+  const hitDwellings = ownDwellings(state).filter((d) => inside(d.position.x, d.position.z));
   const deaths = disasterDeaths(
     state,
     day,
@@ -317,7 +319,7 @@ function uprootRoadApples(
  * obydlí ÷ všechna × `rule.hay` (F0 půlka stohu). Vrátí kg.
  */
 function scatterHay(state: VillageState, rule: TornadoStrengthRule, hit: number): number {
-  const total = state.dwellings.length;
+  const total = ownDwellings(state).length;
   if (!state.hay || hit === 0 || total === 0) return 0;
   const lost = state.hay.kg * (hit / total) * rule.hay;
   state.hay.kg -= lost;

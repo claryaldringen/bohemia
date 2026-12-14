@@ -1,4 +1,4 @@
-import type { VillageState } from '../types';
+import type { Dwelling, VillageState } from '../types';
 
 /**
  * Vlastník věcí na sdílené mapě (docs/code/village-core.md – Dvě vsi na jedné mapě). Věc na mapě
@@ -51,4 +51,11 @@ export function stampNewOnMap(state: VillageState, before: MapIds): void {
   stamp(state.pens ?? [], before.nextId);
   stamp(state.logStacks ?? [], before.nextId);
   stamp(state.stoneStacks ?? [], before.nextStoneStackId);
+}
+
+/** Obydlí, která ves vlastní (na sdílené mapě bez obydlí druhé vsi; u jediné vsi všechna – týž seznam). */
+export function ownDwellings(state: Pick<VillageState, 'dwellings' | 'mapShare'>): Dwelling[] {
+  return state.mapShare === undefined
+    ? state.dwellings
+    : state.dwellings.filter((d) => ownsOnMap(state, d));
 }

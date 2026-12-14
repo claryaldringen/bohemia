@@ -82,11 +82,10 @@ import {
   trainedOxen,
   villageArds,
   villageOxen,
-  villagePens,
 } from '../livestock/oxen';
 import { cartTargets, oxenOverRoom, wantedOxen, wantedPloughPairs } from '../livestock/draft';
 import { herdPlaces, type HerdPlaces } from '../livestock/husbandry';
-import { oxenOf, penOccupancy, penPlaces, penSpecies } from '../livestock/pens';
+import { oxenOf, ownPens, penOccupancy, penPlaces, penSpecies } from '../livestock/pens';
 import {
   orchardAgeYears,
   orchardAreaM2,
@@ -788,7 +787,7 @@ const DAYS_PER_SERVICE_YEAR = 365.25;
 /** Ohrady pro panel a scénu. */
 function penSummaries(state: VillageState, day: number): PenSummary[] {
   const occupancy = penOccupancy(state);
-  return villagePens(state).map((pen) => {
+  return ownPens(state).map((pen) => {
     const oxen = oxenOf(pen);
     const trained = oxen.filter((ox) => isTrained(ox, day));
     const calves = oxen.filter((ox) => !isTrained(ox, day));

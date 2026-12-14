@@ -7,8 +7,8 @@
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { isDisused } from '../buildings/disused';
 import { HAY, herdsOnSnow, isHayWinter, villageHayKg } from '../livestock/hay';
-import { oxenToEdit, villagePens } from '../livestock/oxen';
-import { oxenOf, penOccupancy, penSpecies } from '../livestock/pens';
+import { oxenToEdit } from '../livestock/oxen';
+import { oxenOf, ownPens, penOccupancy, penSpecies } from '../livestock/pens';
 import { CATTLE_PLAGUE } from '../rules/rules-contagion';
 import type { ChronicleEvent } from '../types/types-chronicle';
 import type { CattlePlagueState } from '../types/types-contagion';
@@ -85,7 +85,7 @@ function cattleHeads(state: VillageState): Map<number, PenHeads> {
   const occupancy = penOccupancy(state);
   const out = new Map<number, PenHeads>();
   let penned = 0;
-  for (const pen of villagePens(state)) {
+  for (const pen of ownPens(state)) {
     if (!isCattlePen(pen)) continue;
     if (penSpecies(pen) === 'team') {
       out.set(pen.id, { cows: 0, oxen: oxenOf(pen).length });
@@ -114,7 +114,7 @@ export function keptCattlePens(state: VillageState, day: number): readonly numbe
   if (!near || !state.pens || state.pens.length === 0) return NO_PENS;
   const daysLeft = near.until - day;
   const heads = cattleHeads(state);
-  const order = villagePens(state)
+  const order = ownPens(state)
     .filter((pen) => isCattlePen(pen))
     .sort(
       (a, b) => Number(penSpecies(b) === 'team') - Number(penSpecies(a) === 'team') || a.id - b.id,
@@ -172,7 +172,7 @@ function grazes(
 function arrive(state: VillageState, window: InfestedWindow): CattlePlagueState {
   const infectDay: Record<number, number> = {};
   const ids = [
-    ...villagePens(state)
+    ...ownPens(state)
       .filter((pen) => isCattlePen(pen))
       .map((pen) => pen.id),
     LOOSE_OXEN_PEN,
@@ -207,7 +207,7 @@ function infect(
 /** Ohrady skotu a spřežení do `penSpreadM` od ohrady `from` (středy prvních čtverců). */
 function pensNear(state: VillageState, from: Pen): Pen[] {
   const r2 = CATTLE_PLAGUE.penSpreadM * CATTLE_PLAGUE.penSpreadM;
-  return villagePens(state).filter((pen) => {
+  return ownPens(state).filter((pen) => {
     if (pen.id === from.id || !isCattlePen(pen)) return false;
     const dx = pen.x - from.x;
     const dz = pen.z - from.z;

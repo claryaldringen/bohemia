@@ -138,7 +138,7 @@ export function trainedOxen(state: Pick<VillageState, 'pens' | 'mapShare'>, day:
 }
 
 /** Místa ohrad volů (hotové čtverce × 6 – voli i s telaty ve výcviku; oxen.md – Ohrada volů). */
-export function oxPlaces(state: Pick<VillageState, 'pens'>): number {
+export function oxPlaces(state: Pick<VillageState, 'pens' | 'mapShare'>): number {
   return oxPens(state).reduce(
     (sum, pen) => sum + builtPenSquares(pen).length * PEN_PLACES_PER_SQUARE.team,
     0,

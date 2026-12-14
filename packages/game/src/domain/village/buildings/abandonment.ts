@@ -4,7 +4,7 @@ import { villageCemeteries } from './cemetery';
 import { isDisused } from './disused';
 import { dwellingShape, type ShapedDwelling } from './dwelling-shape';
 import { villagePens } from '../livestock/oxen';
-import { penOccupancy } from '../livestock/pens';
+import { ownPens, penOccupancy } from '../livestock/pens';
 import { dwellingFootprint } from '../placement/placement';
 import { plotShapes } from '../placement/plot-cells';
 import { pointsBounds, squareCenter, squareCorners } from '../placement/square-grid';
@@ -89,10 +89,12 @@ export function structureFallDay(
  * v noci stojí zvířata jejího druhu (oxen.md – Ohrady podle druhu: stádo do ohrad svého druhu podle
  * míst – `penOccupancy`), ohrada spřežení se spřežením nebo telaty ve výcviku.
  */
-export function stockedPenIds(state: Pick<VillageState, 'pens' | 'livestock'>): Set<number> {
+export function stockedPenIds(
+  state: Pick<VillageState, 'pens' | 'livestock' | 'mapShare'>,
+): Set<number> {
   const occupancy = penOccupancy(state);
   return new Set(
-    villagePens(state)
+    ownPens(state)
       .filter((p) => p.builtDay !== null && (occupancy.get(p.id) ?? 0) > 0)
       .map((p) => p.id),
   );
@@ -197,7 +199,9 @@ export function abandonmentCheck(
     keepRepaired(state, day, { structure: 'bridge', id: b.id }, b.wear, true);
   }
   const stocked = stockedPenIds(state);
-  for (const p of villagePens(state)) {
+  // roční kontrola chátrání jen u ohrad vsi, která ji spouští (zvířata a návštěvy jsou její) –
+  // ohrady druhé vsi by hostovi vždy vyšly jako nenavštěvované
+  for (const p of ownPens(state)) {
     if (p.builtDay === null) continue;
     const on =
       !isDisused(p) && (stocked.has(p.id) || visited(visitKey('pen', p.id)) || fresh(p.builtDay));

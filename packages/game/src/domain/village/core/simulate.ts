@@ -117,6 +117,18 @@ import { noticeStatesDay } from './lasting-notices';
 import { nameUnnamed } from '../people/people-names';
 import { mapIdsOf, stampNewOnMap } from './map-owner';
 
+/** Volby dopočtu vsi. */
+export interface AdvanceOptions {
+  /**
+   * Role vsi na sdílené mapě (docs/code/village-core.md – Dvě vsi na jedné mapě): `'host'` (výchozí,
+   * i jediná ves) pouští kroky mapy – zvěř, počasí a pohromy kraje, sarančata, cesty a jejich
+   * stav, zarůstání, mor dobytka, zbytky a chátrání; `'guest'` je přeskočí (mapu dopočítá jen
+   * host, jinak by se její změna udělala dvakrát). RangeError, když je `'guest'` u vsi bez
+   * `mapShare` nebo u vsi, která mapu drží (`mapShare.host`).
+   */
+  mapRole?: 'host' | 'guest';
+}
+
 /**
  * Dopočítá ves do dne `toDay` včetně – den po dni od `lastDay + 1`. Vstup nemění.
  * Výsledek nezávisí na tom, po jakých kouscích se dopočítává (náhoda dne je ze seedu a dne;
@@ -140,8 +152,9 @@ export function advanceVillage(
   obstacles: ObstacleLayer | null,
   landscape: Landscape | null = null,
   inbox: readonly VillageEvent[] = [],
+  options: AdvanceOptions = {},
 ): VillageState {
-  const steps = advanceVillageSteps(state, toDay, obstacles, landscape, inbox);
+  const steps = advanceVillageSteps(state, toDay, obstacles, landscape, inbox, options);
   for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
@@ -161,7 +174,14 @@ export function* advanceVillageSteps(
   obstacles: ObstacleLayer | null,
   landscape: Landscape | null = null,
   inbox: readonly VillageEvent[] = [],
+  options: AdvanceOptions = {},
 ): Generator<number | void, VillageState, void> {
+  if (options.mapRole === 'guest' && (state.mapShare === undefined || state.mapShare.host)) {
+    throw new RangeError(
+      "mapRole 'guest' má jen druhá ves na sdílené mapě (bez mapShare nebo host).",
+    );
+  }
+  const mapSteps = options.mapRole !== 'guest';
   if (!Number.isInteger(toDay) || toDay >= TOTAL_GAME_DAYS) {
     throw new RangeError(`Den ${toDay} neleží ve světě (0 až ${TOTAL_GAME_DAYS - 1}).`);
   }
@@ -214,6 +234,7 @@ export function* advanceVillageSteps(
       obstacles,
       landscape,
       morning.filter((e) => e.kind === 'death'),
+      mapSteps,
     );
     // druhá ves na sdílené mapě: věci, které dnes založila, dostanou její značku (u jediné vsi nic)
     stampNewOnMap(next, idsBefore);
@@ -273,22 +294,23 @@ function* simulateDaySteps(
   obstacles: ObstacleLayer | null,
   landscape: Landscape | null,
   morningDeaths: readonly ChronicleEvent[] = [],
+  mapSteps = true,
 ): Generator<void, void, void> {
   const date = dateOfDayIndex(day);
-  morningDay(state, day, landscape, obstacles);
+  morningDay(state, day, landscape, obstacles, mapSteps);
   // nové stavby dne – jámy pod nimi se vyprázdní (production-chains.md – Obilné jámy): stavby vsi
   // vznikají jen s novým id z `nextId`, viz kontrola níž
   const idsBefore = state.nextId;
-  yield* routesDaySteps(state, day, date, landscape, obstacles);
+  yield* routesDaySteps(state, day, date, landscape, obstacles, mapSteps);
   // pokrytí výrobky řemeslníků ze včerejších zásob – meze produktivity celého dne (crafts.md)
   const coverage = craftCoverage(state, day);
   // orba letošního plánu při témže pokrytí jako dnešní kapacita spřežení – nástroje získané během
   // sezóny vesničané použijí hned (oxen.md – Účinek na práci, Nástroje během sezóny); před díly na
   // řadě a prací dne
   seasonPloughAtTools(state.season, coverage.tools);
-  storesAndHerdsDay(state, day, coverage, landscape, obstacles);
+  storesAndHerdsDay(state, day, coverage, landscape, obstacles, mapSteps);
   yield;
-  const waiting = seasonPlanDay(state, day, date, coverage, landscape, obstacles);
+  const waiting = seasonPlanDay(state, day, date, coverage, landscape, obstacles, mapSteps);
   yield;
   const { toil, lordField, disasterEvents } = workDayStep(
     state,
@@ -297,18 +319,19 @@ function* simulateDaySteps(
     landscape,
     obstacles,
     waiting,
+    mapSteps,
   );
   yield;
-  afterWorkDay(state, day, landscape, obstacles);
+  afterWorkDay(state, day, landscape, obstacles, mapSteps);
   yield;
-  remnantsDay(state, day, landscape, idsBefore);
+  remnantsDay(state, day, landscape, idsBefore, mapSteps);
   const eaten = marriagesAndMealDay(state, day, coverage);
   yield;
   const huntEvents = lordEveningDay(state, day, lordField);
   const dayResult = { toil, eaten, huntEvents, disasterEvents, morningDeaths };
   // vymřelá ves se dál nesimuluje (ani sklizeň dne)
   if (!peopleDay(state, day, landscape, obstacles, dayResult)) return;
-  harvestAndUpkeepDay(state, day, date, landscape, obstacles);
+  harvestAndUpkeepDay(state, day, date, landscape, obstacles, mapSteps);
 }
 
 /** Ráno dne: výcvik rodiny vojvody, roční přepočet zvěře, počasí kraje, sarančata, ochrana dílů, teplé sady a psi. */
@@ -317,20 +340,21 @@ function morningDay(
   day: number,
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
+  mapSteps: boolean,
 ): void {
   // vojvodova rodina (lord.md): cvičí, nebo pracuje – rozhodnout jednou na začátku dne, ať ho
   // stejně vidí pasení, výběr dílů, nákupy i `work()` (i v den přechodu)
   updateLordTraining(state, day);
   // zvěř: 1. 5. roční přepočet podle krajiny a stropů (wildlife.md – Roční přepočet)
-  wildlifeYearDay(state, day, landscape);
+  if (mapSteps) wildlifeYearDay(state, day, landscape);
   // počasí kraje: v den, kdy se ukáže zlá zima nebo neobvyklé léto, zápis do kroniky
   // (disasters.md – Léto, Zima, „Kdy je vidět“)
-  state.chronicle.push(...weatherDay(state, day));
+  if (mapSteps) state.chronicle.push(...weatherDay(state, day));
   // sarančata (disasters.md – Sarančata): sednutí roje na mapu a za 2 dny škody na nesklizené
   // úrodě, loukách, ovoci a hroznech – ráno, ať dnešní žeň, seč i sklizeň už vidí, co zbylo
-  state.chronicle.push(...locustsDay(state, day));
+  if (mapSteps) state.chronicle.push(...locustsDay(state, day));
   // 1. 4.: ochrana dílů před počasím ze zeleně a vlhkosti (disasters.md – Ochrana dílu)
-  partProtectionDay(state, day, landscape, obstacles);
+  if (mapSteps) partProtectionDay(state, day, landscape, obstacles);
   // psi dvorce 1. 5.: úbytek a štěňata (wildlife.md – Psi)
   dogsYear(state, day);
   // 1. 1.: ves poznala novinku – zápis do kroniky (discoveries.md – Rozhraní)
@@ -344,18 +368,19 @@ function* routesDaySteps(
   date: ReturnType<typeof dateOfDayIndex>,
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
+  mapSteps: boolean,
 ): Generator<void, void, void> {
   // vzdálenosti chůze dílů po pěšinách – jen když se změnilo rozložení vsi (paths.md); bez
   // krajiny (kalibrace, testy) zůstávají přímé vzdálenosti
   // měsíční kontrola cest (building-paths.md – Pravidla 2 a 3): 1. dne v měsíci stav cest
   // z držení, zánik kusů a křižovatky – z chůze cesty nevznikají
-  if (landscape && date.day === 1) yield* roadsMonthSteps(state, day, landscape);
+  if (mapSteps && landscape && date.day === 1) yield* roadsMonthSteps(state, day, landscape);
   yield;
   // pevné cesty ubírají polím plochu (roads.md a fields.md – Cesta přes pole) – jen když se od
   // včerejška změnily cesty nebo čtverce polí
-  if (landscape) roadFieldsDay(state, day, landscape);
+  if (mapSteps && landscape) roadFieldsDay(state, day, landscape);
   // cesta přes stojící opevnění dostane bránu (fortifications.md – Brány) – před přepočtem tras
-  if (landscape) gateRoadCrossings(state, landscape);
+  if (mapSteps && landscape) gateRoadCrossings(state, landscape);
   if (landscape) yield* refreshWalkDistancesSteps(state, day, landscape, obstacles);
   yield;
 }
@@ -367,8 +392,9 @@ function storesAndHerdsDay(
   coverage: ReturnType<typeof craftCoverage>,
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
+  mapSteps: boolean,
 ): void {
-  rotLogs(state);
+  if (mapSteps) rotLogs(state);
   // snopy, které dnes nikdo nemlátí, se kazí (production-chains.md – Humno); ruce pro výmlat dne
   // – podle nich výhled výmlatu do konce okna (`sheavesOutlook`)
   spoilSheaves(state, day);
@@ -400,14 +426,14 @@ function storesAndHerdsDay(
   state.chronicle.push(...vineyardSeasonDay(state, day));
   // zarůstání přílohu (1. 11., před porážkou – stáda jsou ještě letní): díly, které se nespásly
   // ani neposekly, zarůstají, les z pole vypadne (fields.md – Zarůstání)
-  state.chronicle.push(...overgrowthDay(state, day, obstacles ?? landscape));
+  if (mapSteps) state.chronicle.push(...overgrowthDay(state, day, obstacles ?? landscape));
   // stáda, seno a ohrady: mláďata, seč, porážka, vejce, zimní krmení, spřežení (diet.md, oxen.md);
   // při dobytčím moru drží ves ohrady na seně – jednou za den, před krmením i nákazou
   // (disasters.md – Dobytčí mor)
   const keptPens = keptCattlePens(state, day);
   state.chronicle.push(...husbandryDay(state, day, coverage.tools, landscape, obstacles, keptPens));
   // dobytčí mor: příchod vlny, nákaza ohrad z pastvy a od sousedů, úhyn, konec
-  state.chronicle.push(...cattlePlagueDay(state, day, keptPens));
+  if (mapSteps) state.chronicle.push(...cattlePlagueDay(state, day, keptPens));
   // zboží vsi: med a vosk z klátů (hides-honey.md)
   waresDay(state, day, landscape);
 }
@@ -420,9 +446,12 @@ function seasonPlanDay(
   coverage: ReturnType<typeof craftCoverage>,
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
+  mapSteps: boolean,
 ): ReturnType<typeof seasonDay> {
   // ušetřené posvátné duby stářím usychají a souše padají – den plyne z dubu (happiness.md)
-  state.chronicle.push(...sacredOakEvents(villageSacredOaks(state), obstacles, day));
+  if (mapSteps) {
+    state.chronicle.push(...sacredOakEvents(villageSacredOaks(state), obstacles, day));
+  }
   // 1. 9. nový hospodářský rok a postup dílů, každý den díly na řadě a konce oken setí (fields.md –
   // Osevní postup po dílech); podíl dne rodiny ve žních (lord.md – Kdy jde rodina na pole)
   // paměť hladu: po krutém roce drží ves 10 let vyšší pojistku – před novým hospodářským rokem
@@ -446,6 +475,7 @@ function workDayStep(
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
   waiting: ReturnType<typeof seasonDay>,
+  mapSteps: boolean,
 ): {
   toil: boolean;
   lordField: ReturnType<typeof work>['lordField'];
@@ -453,11 +483,11 @@ function workDayStep(
 } {
   lordHelpDay(state, day, coverage, landscape);
   // zvěř: 1. 6. ohrožené díly polí podle vzdálenosti od lesa (wildlife.md – Škody)
-  damageWindowStart(state, day, landscape);
+  if (mapSteps) damageWindowStart(state, day, landscape);
   // místní pohromy (disasters.md – Místní pohromy – jedna ves): smršť, kroupy, povodeň, požár –
   // po plánu dne, před rezervou osiva a prací; při požáru dnes dospělí hasí (`villagersToday`,
   // `work()`)
-  const disasterEvents = localDisastersDay(state, day, landscape, obstacles);
+  const disasterEvents = mapSteps ? localDisastersDay(state, day, landscape, obstacles) : [];
   state.chronicle.push(...disasterEvents);
   // rezerva osiva – 1. 6. je nezaseté osivo obyčejné zrno, 1. 9. a 1. 3. kronika, kolik osiva
   // chybí (fields.md – Osivo pro ves bez zásob); po plánu dne, před prací
@@ -487,6 +517,7 @@ function afterWorkDay(
   day: number,
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
+  mapSteps: boolean,
 ): void {
   // hotové zakázky z dnešní výroby – před opotřebením, které zásobu nad potřebou ubírá (markets.md
   // – Rozhodnutí plánu 3, bod 6); ves bez zakázek nic
@@ -495,7 +526,7 @@ function afterWorkDay(
   wearCraftStocks(state, day);
   // škody zvěře na polích po práci dne – nesklizené díly (wildlife.md – Škody)
   settlePatrol(state, day);
-  wildlifeDamageDay(state, day);
+  if (mapSteps) wildlifeDamageDay(state, day);
   // zemské stezky – dostavěné úseky od vsi ven hned vylepšené, vrácené výpravy (trade.md)
   trailsDay(state);
   // vozové cesty – hotové úseky od vsi ven jsou hned pevnou cestou (roads.md – Vozová cesta)
@@ -517,7 +548,7 @@ function afterWorkDay(
   // místo pro vodu, lesní místo, rudiště a hliniště s cestou – po dokončení staveb, ať je ves má
   // hned s první stojící stavbou a rudiště prvním dnem kopání (building-paths.md – Rozhodnutí
   // Martina, 5. 12. 2026)
-  placesDay(state, day, landscape, obstacles);
+  if (mapSteps) placesDay(state, day, landscape, obstacles);
   // dvorec vojvody – role nepřeskakuje: po zániku dvorce je ves bez dvorce (`manorId: null`), starší
   // ves bez údaje dvorec dostane (trade.md; manor.md – Jeden dvorec, pevná budova)
   keepManor(state);
@@ -550,13 +581,16 @@ function remnantsDay(
   day: number,
   landscape: Landscape | null,
   idsBefore: number,
+  mapSteps: boolean,
 ): void {
-  // zbytky jam po zaniklých obydlích zarůstají, pod novou stavbou zmizí (ruins.ts)
-  updateRuins(state, day, landscape);
-  updateOrePits(state, day);
-  updateKilnRemnants(state, day);
-  // opuštěné zemnice uhlířů u milířů chátrají a zmizí (workshops.md – Uhlíř – zemnice u milíře)
-  updateCampRemnants(state, day);
+  if (mapSteps) {
+    // zbytky jam po zaniklých obydlích zarůstají, pod novou stavbou zmizí (ruins.ts)
+    updateRuins(state, day, landscape);
+    updateOrePits(state, day);
+    updateKilnRemnants(state, day);
+    // opuštěné zemnice uhlířů u milířů chátrají a zmizí (workshops.md – Uhlíř – zemnice u milíře)
+    updateCampRemnants(state, day);
+  }
   // obilné jámy pod stavbou, kterou ves dnes začala, zmizí – vesničané zrno přendají
   // (production-chains.md – Obilné jámy). Podmínka: každá stavba, kterou ves založí sama, dostane
   // id z `nextId` a všechny kroky, které je zakládají, běží před touto kontrolou – obnova sadu
@@ -691,6 +725,7 @@ function harvestAndUpkeepDay(
   date: ReturnType<typeof dateOfDayIndex>,
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
+  mapSteps: boolean,
 ): void {
   // Sklizeň a ztráta nevymláceného až po jídle (Ruling 13) – 31. 8. se jí ještě z loňských
   // zásob, jak počítá daysUntilHarvest (31. 8. → 1 den); ozim stejně 31. 7. (co červenec
@@ -704,11 +739,14 @@ function harvestAndUpkeepDay(
   }
   if (isOn(date, THRESH_END_DAY)) endThreshing(state);
   // pevné cesty (roads.md): práce dne do ročního součtu, 1. 11. roční kontrola cest a stromů
-  const visits = roadsDay(state, day, landscape, obstacles);
-  // opuštěné stavby (abandonment.md): 1. 11. podle provozu roční sítě začnou nebo přestanou
-  // chátrat, každý den spadnou ty, jejichž stav došel na nulu
-  if (visits) abandonmentCheck(state, day, visits);
-  state.chronicle.push(...abandonmentDay(state, day, landscape));
+  // (krok mapy – druhá ves na sdílené mapě ho přeskočí)
+  if (mapSteps) {
+    const visits = roadsDay(state, day, landscape, obstacles);
+    // opuštěné stavby (abandonment.md): 1. 11. podle provozu roční sítě začnou nebo přestanou
+    // chátrat, každý den spadnou ty, jejichž stav došel na nulu
+    if (visits) abandonmentCheck(state, day, visits);
+    state.chronicle.push(...abandonmentDay(state, day, landscape));
+  }
   // trvalé stavy z upozornění – začátek a konec do kroniky (absence.md)
   state.chronicle.push(...noticeStatesDay(state, day));
 }
