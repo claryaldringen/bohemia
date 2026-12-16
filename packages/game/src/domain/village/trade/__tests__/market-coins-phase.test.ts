@@ -27,6 +27,9 @@ import {
 // vesničané mince neutrácejí a invarianty fáze, které chytají mutace – pořadí plateb, hostitel
 // nekupuje, strop lidí podle nabídky, cizí kupec prodává, účet pod minci, zakázky.
 
+/** Tržní cena kožešiny nad cenou práce (1,2/90): původních 8 kg obilí za kus, tj. 4/45 mince. */
+const FURS_PRICES = { furs: 8 / 90 };
+
 /** Výprava s `coins` mincemi, která shání `wants`. */
 function trip(
   key: string,
@@ -216,7 +219,10 @@ describe('mincovní fáze – invarianty na trhu hostitele', () => {
     // výprava nemá mince jinde než od kupce, který od ní koupí kožešiny a ona za ně keramiku
     // 180 kožešin po 4/45 = 16 mincí od kupce, 300 kg keramiky po 1/30 = 10 mincí hostiteli
     joinMarket(s, D, trip('market:a:1', { furs: 180 }, { pottery: 300 }, { stayDays: 2 }));
-    joinMarket(s, D, trip('market:k:1', {}, { furs: 180 }, { stayDays: 2 }));
+    joinMarket(s, D, trip('market:k:1', {}, { furs: 1_200 }, { stayDays: 2 }));
+    // kupec chce za dražší kožešinu méně: seznam 1 200 × 1,2/8 = 180 kusů (merchantDemand)
+    // tržní cena kožešiny 8/90 (původní hodnota) – výchozí 1,2/90 je cena práce, tržní nad ní smí být
+    s.market!.prices = FURS_PRICES;
     visitorOf(s, 'market:k:1').merchant = true;
     marketDay(s, D);
     // kupec platí z měšce bez dna (markets.md – Měšec kupců bez dna) – mince nedrží
@@ -232,9 +238,11 @@ describe('mincovní fáze – invarianty na trhu hostitele', () => {
     const s = homeVillage();
     addGood(s, 'logs', 20, D);
     expect(marketStance(s, D).wants.cows).toBeGreaterThan(0);
-    // 20 klád za 8,9 → 9 mincí od kupce; kráva (6,7 mince) se z nich nekoupí
+    // 20 klád po tržních 40/90 = 8,9 → 9 mincí od kupce; kráva (6,7 mince) se z nich nekoupí
     joinMarket(s, D, trip('market:a:1', { cows: 1 }, {}, { stayDays: 1 }));
-    joinMarket(s, D, trip('market:k:1', { coins: 60 }, { logs: 20 }));
+    joinMarket(s, D, trip('market:k:1', { coins: 60 }, { logs: 100 }));
+    // tržní cena klády 40/90 nad cenou práce 8/90 – kupec chce seznam 100 × 8/40 = 20 klád
+    s.market!.prices = { logs: 40 / 90 };
     visitorOf(s, 'market:k:1').merchant = true;
     marketDay(s, D);
     expect(s.coins).toBe(9);
@@ -251,6 +259,7 @@ describe('součty mincí výpravy – coinsPaid a coinsGot (Rozhodnutí plánu 4
       D,
       trip('market:b:1', { coins: 28 }, { furs: 180, pottery: 60 }, { stayDays: 2 }),
     );
+    s.market!.prices = FURS_PRICES; // tržní cena kožešiny 8/90, nad cenou práce 1,2/90
     const a = visitorOf(s, 'market:a:1');
     const b = visitorOf(s, 'market:b:1');
     marketDay(s, D);
@@ -279,6 +288,7 @@ describe('součty mincí výpravy – coinsPaid a coinsGot (Rozhodnutí plánu 4
     joinMarket(s, D, trip('market:a:1', { furs: 180 }, {}));
     joinMarket(s, D, trip('market:b:1', { coins: 10 }, { furs: 90 }));
     joinMarket(s, D, trip('market:c:1', { coins: 10 }, { furs: 90, pottery: 30 }));
+    s.market!.prices = FURS_PRICES; // tržní cena kožešiny 8/90, nad cenou práce 1,2/90
     marketDay(s, D);
     // 90 kožešin po 4/45 mince = 8 mincí od každé; c ještě 30 kg keramiky za minci
     expect(resultOf(s, 'market:a:1')).toMatchObject({ coinsGot: 16, unsold: { coins: 16 } });

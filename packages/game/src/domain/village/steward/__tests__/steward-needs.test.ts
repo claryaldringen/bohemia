@@ -178,6 +178,9 @@ describe('krok 2a v dopočtu vsi (determinismus)', () => {
     { timeout: 120_000 },
     () => {
       const start = stewarded();
+      // správce platí mincemi: 30 klád po 8 kg obilí nosiči (4 lidé = 100 kg) unesou jen jednu = 8 kg
+      // obilí, pod minimem výpravy (25 kg) – od 16. 12. 2026 samými kládami obilí nesežene
+      start.coins = 5;
       start.nearby = {
         day: START - 1,
         self: { villageId: 'h', name: 'Vlkov' },

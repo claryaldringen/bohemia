@@ -126,9 +126,13 @@ describe('správce – obilí v nouzi (Rozhodnutí plánu 3, bod 8)', () => {
     s.woodLogs = 1_000;
     expect(stewardGrainStep(s, ctxOf(s, D), 100)).toBe(true);
     const trip = stewardTrips(s)[0]!;
-    // klády jsou kusy a celé: 100 kg obilí = 3 klády po 40 kg obilí (TRADE_GOOD_VALUES)
-    expect(trip.give).toEqual({ logs: 3 });
-    expect(s.woodLogs).toBe(997);
+    // klády jsou kusy a celé: 100 kg obilí by bylo 13 klád po 8 kg obilí (TRADE_GOOD_VALUES, ⌈100 ÷ 8⌉),
+    // ale 13 klád váží 1 300 kg a nosiči je neunesou – seznam se zmenší úměrně nosičům na 33 kg
+    // obilí = ⌈33 ÷ 8⌉ = 5 klád (500 kg); od 16. 12. 2026 jsou klády levné na váhu a správce jimi
+    // zaplatí málo
+    expect(trip.give).toEqual({ logs: 5 });
+    expect(trip.market!.wants).toEqual({ grain: 33 });
+    expect(s.woodLogs).toBe(995);
   });
 
   it('cena z poslední zprávy cíle: dražší hřivny, méně kg', () => {
@@ -383,14 +387,16 @@ describe('správce – obilí v nouzi za mince (Rozhodnutí plánu 4, bod 4)', (
     all.coins = 1;
     all.crafts = { charcoalKg: 200, potteryKg: 10, ironBarsKg: 1 };
     all.woodLogs = 1_000;
-    expect(stewardGrainStep(all, ctxOf(all, D), 400)).toBe(true);
-    // 90 + 45 + 30 + 100 = 265 kg obilí, zbylých 135 kg jsou 4 klády po 40 kg obilí
+    // seznam 280 kg (ne 400: 17 klád po 8 kg obilí by nosiči neunesli a výprava by se zmenšila na
+    // samé mince)
+    expect(stewardGrainStep(all, ctxOf(all, D), 280)).toBe(true);
+    // 90 + 45 + 30 + 100 = 265 kg obilí, zbylých 15 kg jsou 2 klády po 8 kg obilí (⌈15 ÷ 8⌉)
     expect(stewardTrips(all)[0]!.give).toEqual({
       coins: 1,
       ironBars: 1,
       pottery: 10,
       charcoal: 200,
-      logs: 4,
+      logs: 2,
     });
   });
 
@@ -607,11 +613,13 @@ describe('správce – roční výprava s mincemi, drahé zboží napřed (Rozho
   });
 
   for (const [adults, load] of [
-    [8, { wax: 16, furs: 123, honey: 61 }],
+    // pořadí hodnoty na kg: vosk 30, med 6, kožešiny 1,2 (od 16. 12. 2026), obilí 1; 8 dospělých unese
+    // 200 kg = 16 + 142 + 42, 12 unese 300 = 16 + 142 + 123 + 19 obilí, 5 unese 125 = 16 + 109
+    [8, { wax: 16, honey: 142, furs: 42 }],
     [12, { wax: 16, furs: 123, honey: 142, grain: 19 }],
-    [5, { wax: 16, furs: 109 }],
+    [5, { wax: 16, honey: 109 }],
   ] as [number, TradeGoods][]) {
-    it(`med a kožešiny před obilím: ${adults} dospělých naloží ${JSON.stringify(load)}, šum ne`, () => {
+    it(`vosk, med a kožešiny před obilím: ${adults} dospělých naloží ${JSON.stringify(load)}, šum ne`, () => {
       const s = withWares(settled(adults), 16, 123, 142);
       s.storesKg += 14_500;
       s.toolEquipmentKg! -= 2;
@@ -626,13 +634,14 @@ describe('správce – roční výprava s mincemi, drahé zboží napřed (Rozho
     });
   }
 
-  // nástroje 60, hřivny 45, vosk 30, kožešiny 8, med 6, keramika 3, dřevěné nářadí 2, obilí 1
-  // a klády 0,4 kg obilí na kg; 18 dospělých nese po obilí ještě kládu (dva lidé)
+  // nástroje 60, hřivny 45, vosk 30, med 6, keramika 3, dřevěné nářadí 2, kožešiny 1,2, obilí 1
+  // a klády 0,08 kg obilí na kg; 18 dospělých nese po obilí ještě kládu (dva lidé). Nosnost 5 dospělých
+  // 125 kg, 8 → 200, 12 → 300, 14 → 350, 18 → 450 + kláda
   for (const [adults, load] of [
     [5, { tools: 40, ironBars: 40, wax: 45 }],
-    [8, { tools: 40, ironBars: 40, wax: 50, furs: 60, honey: 10 }],
-    [12, { tools: 40, ironBars: 40, wax: 50, furs: 60, honey: 60, pottery: 50 }],
-    [14, { tools: 40, ironBars: 40, wax: 50, furs: 60, honey: 60, pottery: 60, woodTools: 40 }],
+    [8, { tools: 40, ironBars: 40, wax: 50, honey: 60, pottery: 10 }],
+    [12, { tools: 40, ironBars: 40, wax: 50, honey: 60, pottery: 60, woodTools: 50 }],
+    [14, { tools: 40, ironBars: 40, wax: 50, honey: 60, pottery: 60, woodTools: 60, furs: 40 }],
     [
       18,
       {

@@ -32,10 +32,10 @@ const plan: LoanInstallment[] = [
 ];
 
 describe('hodnota splátek', () => {
-  it('obilí je kg, seno čtvrtina, dobytek a klády podle cen obchodu', () => {
+  it('obilí je kg, seno čtvrtina, dobytek a klády podle cen obchodu (kláda 8 kg obilí)', () => {
     expect(installmentValue(goods({ grainKg: 100 }))).toBe(100);
     expect(installmentValue(goods({ hayKg: 400 }))).toBe(100);
-    expect(installmentValue(goods({ logs: 2 }))).toBe(80);
+    expect(installmentValue(goods({ logs: 2 }))).toBe(16); // 2 × 8
     expect(installmentValue(goods({ cattle: { cows: 1, youngOxen: 0, trainedOxen: 0 } }))).toBe(
       600,
     );

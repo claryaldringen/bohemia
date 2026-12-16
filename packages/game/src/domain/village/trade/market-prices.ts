@@ -15,7 +15,13 @@ import { COIN_GOOD, GOLD_GOOD, TRADE_GOODS } from './goods';
  */
 const MAX_PRICE_RATIO = 1e9;
 
-/** Výchozí cena zboží v mincích: hodnota v kg obilí ÷ kurz `MARKET.grainKgPerCoin` kg za minci. */
+/** Technická mez, ne pravidlo: hladina nikdy neklesne na nulu, ze které by už nevyrostla. */
+const MIN_LEVEL = 1e-9;
+
+/**
+ * Výchozí cena zboží v mincích: hodnota v kg obilí ÷ kurz `MARKET.grainKgPerCoin` kg za minci. Je to
+ * i cena práce, pod kterou by prodávající prodělal.
+ */
 export function initialPrice(good: TradeGood): number {
   return TRADE_GOOD_VALUES[good].valueKg / MARKET.grainKgPerCoin;
 }
@@ -58,30 +64,38 @@ export function coinsGold(coins: number): number {
   return roundGold(coins / goldCoinPrice());
 }
 
-/** Cena zboží na trhu v mincích: relativní cena × hladina trhu (Rozhodnutí plánu 4, bod 3). */
+/**
+ * Cena zboží na trhu v mincích: relativní cena × hladina trhu (Rozhodnutí plánu 4, bod 3), nejméně
+ * výchozí cena – za míň mincí nikdo neprodá, prodělal by na práci (markets.md – Ves neprodá pod cenou
+ * práce, Martin 16. 12. 2026). Platí i pro zboží kupců.
+ */
 export function coinPriceOf(
   prices: MarketPrices | undefined,
   level: number,
   good: TradeGood,
 ): number {
   if (good === GOLD_GOOD) return goldCoinPrice();
-  return priceOf(prices, good) * level;
+  return Math.max(initialPrice(good), priceOf(prices, good) * level);
 }
 
 /**
  * Hladina trhu po mincovní fázi (Rozhodnutí plánu 4, bod 3): level × (1 + `MARKET.priceStep` ×
- * (C − W) / (C + W)), nejméně 1. C = mince, které mohly strany dnes utratit (`available`), W =
+ * (C − W) / (C + W)). C = mince, které mohly strany dnes utratit (`available`), W =
  * hodnota zboží, které za ně chtěly a na trhu bylo (`sought`) – víc mincí než zboží ceny v mincích
- * zvedne (inflace), méně je sníží k výchozím. W = 0 hladinu nemění – jinak by na trhu, který kupcům
+ * zvedne (inflace), méně je sníží (deflace) – i pod 1, kdy mince koupí vzácného zboží víc (Martin
+ * 16. 12. 2026). Zboží, které už pod cenu práce zlevnit nejde, hladinu nesnižuje (`coinClearing`). W = 0 hladinu nemění – jinak by na trhu, který kupcům
  * nemá co prodat, rostla bez konce.
  */
 export function nextLevel(level: number, available: number, sought: number): number {
   if (!(sought > 0)) return level;
   const step = (MARKET.priceStep * (available - sought)) / (available + sought);
-  return Math.max(1, level * (1 + step));
+  return Math.max(MIN_LEVEL, level * (1 + step));
 }
 
-/** Cena v mezích: nejméně výchozí (Martin 23. 11. 2026 – Spodní cena), nahoře jen technická mez. */
+/**
+ * Cena v mezích: pod cenou práce (výchozí) nikdo neprodá, cena se proto zastaví na ní (markets.md –
+ * Ves neprodá pod cenou práce, Martin 16. 12. 2026); nahoře jen technická mez.
+ */
 function boundedPrice(good: TradeGood, price: number): number {
   const floor = initialPrice(good);
   return Math.min(floor * MAX_PRICE_RATIO, Math.max(floor, price));
@@ -91,7 +105,7 @@ function boundedPrice(good: TradeGood, price: number): number {
  * Ceny po tržním dni (nový objekt): P' = P × (1 + `MARKET.priceStep` × (D − S) / (D + S)), D =
  * kolik se zboží žádalo (součet seznamů stran), S = kolik se ho nabízelo (součet nabídek) – víc
  * poptávky dráž, víc nabídky levněji, za den nejvýš o `priceStep`; cena neklesne pod výchozí
- * (`initialPrice`, Martin 23. 11. 2026 – Spodní cena) a nahoru je bez meze (Horní cena; jen
+ * (`initialPrice` – prodávající by prodělal, Martin 16. 12. 2026) a nahoru je bez meze (Horní cena; jen
  * technická `MAX_PRICE_RATIO`). Zboží bez nabídky i poptávky cenu nemění. Mince cenu nemají – kolik
  * jich je proti zboží, nese hladina trhu (`nextLevel`; Rozhodnutí plánu 4, bod 1). Co do D a S patří
  * v den cizích kupců, určuje `priceTotals` (market.ts).

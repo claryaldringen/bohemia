@@ -240,7 +240,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   (90 kg obilí za minci – Martin 27. 11. 2026: „1 mince = 2.4g zlata = 90 kg obilí“; kráva 6⅔
   mince, meč 20), `priceOf` zapamatovaná nebo výchozí; `nextPrices` ze
   součtů nabídek S a seznamů D tržního dne P × (1 + `MARKET.priceStep` × (D − S) / (D + S)) – za
-  den nejvýš ±10 %, **dno = `initialPrice`** (Martin 23. 11. 2026 – nikdo neprodá pod výchozí hodnotou, nahoru volně; uložená cena pod dnem se při dalším tržním dni zvedne na dno; výchozí cena nezávisí na počasí kraje, takže žádné zdražení; zápočet se nemění), nahoře jen technická mez 1e9 × výchozí (`MAX_PRICE_RATIO` – bez ní by cena po tisících tržních dnů přerostla do `Infinity`, v JSON `null`, a dopočet po kouscích by se rozešel), zboží bez nabídky i poptávky beze změny (nový objekt). **Kurz cen** (gold.md – Mince 2,4 g zlata za 90 kg obilí, bod 3; `trade/coin-rate.ts`): trh vsi, zpráva o trhu a výsledek výpravy nesou u cen kurz `coinKg` (kg obilí za minci) – trh ho má od založení (`newMarket` – `merchantsArrive`, `joinMarket`), výsledek ho dostane s cenami (`marketResult`), zpráva ho nese s cenami a hladinou (`rememberNews`). Převod `coin-rate` (`withCoinRate`, v `VILLAGE_MIGRATIONS` za `merchant-stops`) ceny bez dnešního kurzu jednou přepočte z `MARKET.legacyGrainKgPerCoin` (15 kg) – ÷ 6 – a značku doplní; hladina a počty mincí zůstanou, ves bez trhu a bez zpráv s cenami vrátí týž objekt (zlatý otisk vsi se nemění). Výsledek výpravy ze starší schránky bez kurzu přepočte `newsPricesOf` při návratu (`applyMarketResult`). Testy `coin-rate.test.ts`. **Zápočet**
+  den nejvýš ±10 %, **nejméně `initialPrice`** – cena práce, pod kterou nikdo neprodá (markets.md – Ves neprodá pod cenou práce, Martin 16. 12. 2026; nahoru volně; uložená nižší cena se při dalším tržním dni zvedne na ni; výchozí cena nezávisí na počasí kraje, takže žádné zdražení; zápočet se nemění), nahoře jen technická mez 1e9 × výchozí (`MAX_PRICE_RATIO` – bez ní by cena po tisících tržních dnů přerostla do `Infinity`, v JSON `null`, a dopočet po kouscích by se rozešel), zboží bez nabídky i poptávky beze změny (nový objekt). **Kurz cen** (gold.md – Mince 2,4 g zlata za 90 kg obilí, bod 3; `trade/coin-rate.ts`): trh vsi, zpráva o trhu a výsledek výpravy nesou u cen kurz `coinKg` (kg obilí za minci) – trh ho má od založení (`newMarket` – `merchantsArrive`, `joinMarket`), výsledek ho dostane s cenami (`marketResult`), zpráva ho nese s cenami a hladinou (`rememberNews`). Převod `coin-rate` (`withCoinRate`, v `VILLAGE_MIGRATIONS` za `merchant-stops`) ceny bez dnešního kurzu jednou přepočte z `MARKET.legacyGrainKgPerCoin` (15 kg) – ÷ 6 – a značku doplní; hladina a počty mincí zůstanou, ves bez trhu a bez zpráv s cenami vrátí týž objekt (zlatý otisk vsi se nemění). Výsledek výpravy ze starší schránky bez kurzu přepočte `newsPricesOf` při návratu (`applyMarketResult`). Testy `coin-rate.test.ts`. **Zápočet**
   `clearMarket(parties, prices)`: strany `MarketParty` (`key`, nabídka `offer`, seznam `wants`)
   v pořadí hostitel, pak výpravy podle příjezdu; každá prodá přesně za tolik, za kolik koupí, kus
   jen celý (`PIECE_GOODS` / `isPieceGood` v `goods.ts` – dobytek, koně, klády, vozy, kámen, kůže,
@@ -280,9 +280,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     (`candles.test.ts`).
   - **Cena v mincích a hladina** (Rozhodnutí plánu 4, bod 3): za mince se platí `coinPriceOf` =
     `priceOf` × hladina trhu `VillageMarket.level` (kolik mincí proti zboží na trhu je; chybí = 1,
-    nikdy pod 1). Po mincovní fázi ji posune `nextLevel(level, C, W)` = level ×
-    (1 + `MARKET.priceStep` × (C − W) / (C + W)), nejméně 1; W = 0 (na trhu není nic z toho, co
-    kupující shánějí) ji nemění. Zápočet a `nextPrices` na hladině nezávisí; mince cenu nemají
+    pod 1 mince zdražily), nejméně `initialPrice` – za míň by prodávající prodělal. Po mincovní fázi ji posune `nextLevel(level, C, W)` = level ×
+    (1 + `MARKET.priceStep` × (C − W) / (C + W)); W = 0 (na trhu není nic z toho, co
+    kupující shánějí) ji nemění. Při nedostatku mincí počítá `levelBalance` (`trade/market-coins.ts`)
+    jen zboží dražší než cena práce – ostatní už levnější být nemůže, takže hladinu nesnižuje. Zápočet a `nextPrices` na hladině nezávisí; mince cenu nemají
     (`nextPrices` je přeskočí) a v zápočtu nejsou (`withoutCoins`).
   - **Mincovní fáze** `coinClearing(parties, prices, level)` (`trade/market-coins.ts`, čistá funkce;
     Rozhodnutí plánu 4, body 2 a 3): strany `CoinParty` (`key`, celé mince `coins`, prodej `stock`
@@ -1642,7 +1643,7 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
 
 - **Vozy na trhu** (markets.md – Rozhodnutí plánu 3, bod 4): `TradeGood` += `twoWheelCarts` /
   `fourWheelCarts` (`CartGood`, `CART_GOODS` za dřevěným nářadím – i pořadí zápočtu, kusové
-  `PIECE_GOODS`; `cartGoodKind` – druh vozu), hodnoty v `TRADE_GOOD_VALUES` 320 a 640 kg obilí za
+  `PIECE_GOODS`; `cartGoodKind` – druh vozu), hodnoty v `TRADE_GOOD_VALUES` 288 a 576 kg obilí za
   kus (obnovená cena vozu u tesaře souseda `cartValueKg` @ b4f8dadc – práce tesaře, klády
   a kování), nese se 0 – vůz táhnou voli. Zásoba `villageGoodStock` = volné vozy druhu
   (`idleCartsOf` – mimo `cartsAway`: výpravy, nákupy i vůz na cestě pro kování, v pořadí id);

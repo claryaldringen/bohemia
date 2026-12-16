@@ -679,7 +679,9 @@ describe('kupující jen od kupců (coinClearing, fromMerchants)', () => {
       wants: { furs: 60 },
       merchant: true,
     });
-    const c = coinClearing([own, buyer], {}, 1);
+    // tržní cena kožešiny 8/90 (původní hodnota) nad cenou práce 1,2/90 – za výchozí by 60 kusů
+    // stálo 0,8 mince, tedy pod minci
+    const c = coinClearing([own, buyer], { furs: 8 / 90 }, 1);
     expect(c.trades).toEqual([
       { seller: 'host', buyer: 'kupec', good: 'furs', amount: 60 },
       { seller: 'kupec', buyer: 'host', good: 'swords', amount: 1 },
@@ -690,9 +692,11 @@ describe('kupující jen od kupců (coinClearing, fromMerchants)', () => {
     ]);
     // 60 kožešin po 8/90 = 5,33 → 6 mincí; hostitel 15 + 6 − 20
     expect(purse(c, own)).toBe(1);
-    // C = hostitel min(15, 20), W = meč 20 – kupec do hladiny nepatří (Měšec kupců bez dna, bod 4)
+    // C = hostitel min(15, 20) – kupec do hladiny nepatří (Měšec kupců bez dna, bod 4); W = 0: meč
+    // stojí výchozí cenu (cenu práce) a ta se nesníží, takže chybějící mince hladinu nesnižují
+    // (levelBalance, 16. 12. 2026)
     expect(c.available).toBeCloseTo(15, 9);
-    expect(c.sought).toBeCloseTo(20, 9);
+    expect(c.sought).toBe(0);
   });
 
   it('přeskočí výpravy před kupcem i za ním; strana bez příznaku kupuje od všech', () => {

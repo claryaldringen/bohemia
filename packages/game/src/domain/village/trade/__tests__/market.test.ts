@@ -696,15 +696,17 @@ describe('trh ve vsi hostitele – mincovní fáze (markets.md – Rozhodnutí p
     expect(s.market.level).toBe(2);
   });
 
-  it('hladina, která klesla na 1, ze stavu zmizí', () => {
+  it('hladina smí klesnout pod 1 – zůstane ve stavu i ve výsledku (16. 12. 2026)', () => {
     const s = grainVillage(6_000);
     s.market = { prices: {}, visitors: [], nextOrder: 1, arrivals: [], level: 1.01 };
-    // C = 5 mincí, W = 5 400 kg × 1,01 ÷ 90 = 60,6 → hladina by klesla pod 1
+    // C = 5 mincí, W = 5 400 kg × 1,01 ÷ 90 = 60,6 → hladina klesne pod 1:
+    // 1,01 × (1 + 0,1 × (5 − 60,6) ÷ (5 + 60,6)) = 1,01 × 0,91524 = 0,92440
     joinMarket(s, D, coinTrip(5, { grain: 5_400 }));
     marketDay(s, D);
     expect(s.coins).toBe(5);
-    expect(s.market).not.toHaveProperty('level');
-    expect(resultOf(s, 'market:h:1')).not.toHaveProperty('level');
+    expect(s.market!.level).toBeCloseTo(1.01 * (1 + (0.1 * (5 - 60.6)) / (5 + 60.6)), 9);
+    expect(s.market!.level).toBeLessThan(1);
+    expect(resultOf(s, 'market:h:1').level).toBe(s.market!.level);
   });
 
   it('zápočet jde první a mincemi se platí jen to, co nechal – zápočet mince nevidí', () => {
@@ -780,6 +782,8 @@ describe('trh ve vsi hostitele – mincovní fáze (markets.md – Rozhodnutí p
     });
     joinMarket(s, D, buyer);
     joinMarket(s, D, seller);
+    // tržní cena kožešiny 8/90 (původní hodnota), nad cenou práce 1,2/90
+    s.market!.prices = { furs: 8 / 90 };
     marketDay(s, D);
     expect(visitorOf(s, 'market:a:1')).toMatchObject({ sold: {}, bought: { furs: 180 } });
     expect(visitorOf(s, 'market:a:1').goods).toEqual({ coins: 34 });
@@ -828,6 +832,8 @@ describe('trh ve vsi hostitele – mincovní fáze (markets.md – Rozhodnutí p
       }),
     );
     joinMarket(s, D, coinTrip(20, { furs: 360 }, { key: 'market:b:1', stayDays: 2 }));
+    // tržní cena kožešiny 8/90 (původní hodnota), nad cenou práce 1,2/90
+    s.market!.prices = { furs: 8 / 90 };
     expect(marketDay(s, D)).toEqual([]);
     expect(visitorOf(s, 'market:a:1')).toMatchObject({ goods: { coins: 16 }, sold: { furs: 180 } });
     expect(visitorOf(s, 'market:a:1').goods).not.toHaveProperty('furs');

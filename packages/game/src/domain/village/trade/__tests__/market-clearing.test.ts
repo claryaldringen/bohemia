@@ -72,7 +72,8 @@ describe('zápočet tržního dne (markets.md – Pravidla 5, Rozhodnutí plánu
     // a chce 20 klád (53,33) – vymění se 1 kráva za 15 klád (40 mincí)
     const host = party('H', { grain: 5000, logs: 50 }, { cows: 2 });
     const trader = party('E', { cows: 2 }, { logs: 20 });
-    const market = clearMarket([host, trader], {});
+    // tržní cena klády 40/90 mince nad cenou práce 8/90 (od 16. 12. 2026), jako dřív výchozí
+    const market = clearMarket([host, trader], { logs: 40 / 90 });
     expect(partyTotals(market, 'H')).toEqual({ sold: { logs: 15 }, bought: { cows: 1 } });
     expect(partyTotals(market, 'E')).toEqual({ sold: { cows: 1 }, bought: { logs: 15 } });
   });

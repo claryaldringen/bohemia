@@ -286,13 +286,14 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
     expect(s.market!.nextOrder).toBe(3);
     expect(s.market!.arrivals).toHaveLength(2);
     // výprava prodá víc, než shání první – druhý dokoupí podle svého seznamu
-    joinMarket(s, DAY, trip('market:a:1', { furs: 120 }, {}));
+    joinMarket(s, DAY, trip('market:a:1', { furs: 120, wax: 48 }, {}));
     const [first, second] = merchantsOf(s) as [MarketVisitor, MarketVisitor];
     marketDay(s, DAY);
-    expect([first.bought, first.goods]).toEqual([{ furs: 60 }, MERCHANTS.goods]);
-    expect([second.bought, second.goods]).toEqual([{ furs: 60 }, MERCHANTS.goods]);
-    // 120 kožešin po 8/90 mince: každý kupec platí za 60 kusů 5,33 → 6 mincí
-    expect(resultOf(s, 'market:a:1').unsold).toEqual({ coins: 12 });
+    expect([first.bought, first.goods]).toEqual([{ furs: 60, wax: 24 }, MERCHANTS.goods]);
+    expect([second.bought, second.goods]).toEqual([{ furs: 60, wax: 24 }, MERCHANTS.goods]);
+    // každý kupec platí za 60 kožešin po 1,2/90 = 0,8 mince a 24 kg vosku po 30/90 = 8 mincí,
+    // tj. 8,8 → 9 mincí; samotné kožešiny (0,8) by kupec pod minci nekoupil
+    expect(resultOf(s, 'market:a:1').unsold).toEqual({ coins: 18 });
   });
 
   it('kronika zapíše jen první příjezd v herním roce – další týž rok ne, v dalším roce znovu', () => {
@@ -365,7 +366,7 @@ describe('příjezd cizích kupců (merchantsArrive)', () => {
 });
 
 describe('tržní den s kupci (marketDay)', () => {
-  it('kupec koupí od výpravy 30 kožešin za 2,67 mince a 4 kg vosku za 1,33 – platí 4, výprava je odveze', () => {
+  it('kupec koupí od výpravy 30 kožešin za 0,4 mince a 4 kg vosku za 1,33 – platí 2, výprava je odveze', () => {
     const s = host();
     expect(marketStance(s, DAY).offer).toEqual({});
     joinMarket(s, DAY, trip('market:a:1', { furs: 30, wax: 4 }, {}));
@@ -375,7 +376,8 @@ describe('tržní den s kupci (marketDay)', () => {
     const result = resultOf(s, 'market:a:1');
     expect(result.sold).toEqual({ furs: 30, wax: 4 });
     expect(result.bought).toEqual({});
-    expect(result.unsold).toEqual({ coins: 4 });
+    // dvojice kupec–výprava: 0,4 + 1,33 = 1,73 nahoru 2 (samotné kožešiny by byly pod minci)
+    expect(result.unsold).toEqual({ coins: 2 });
     expect(merchant.bought).toEqual({ furs: 30, wax: 4 });
     expect(merchant.sold).toEqual({});
     expect(merchant.goods).toEqual(MERCHANTS.goods);
@@ -416,44 +418,51 @@ describe('tržní den s kupci (marketDay)', () => {
     expect(stays).not.toHaveProperty('outbox');
   });
 
-  it('zápočtem vymění výprava plný náklad za 20 mincí za meč – mince se nehnou', () => {
-    // předpoklad testu: náklad má hodnotu právě jednoho meče – po změně cen by níž selhal nesrozumitelně
-    const cargo: TradeGoods = { honey: 100, wax: 24, furs: 60 };
+  it('zápočtem vymění výprava plný náklad za 10,67 mince za 8 svazků šípů – mince se nehnou', () => {
+    // předpoklad testu: náklad má hodnotu právě osmi svazků šípů (8 × 120/90 = 10,67 mince) – po změně
+    // cen by níž selhal nesrozumitelně; med 100 kg 6,67 + vosk 9,6 kg 3,2 + kožešiny 60 × 1,2/90 = 0,8
+    // (od 16. 12. 2026 mají kožešiny cenu práce, meč za 20 mincí náklad ze seznamu kupce nepokryje)
+    const cargo: TradeGoods = { honey: 100, wax: 9.6, furs: 60 };
     const cargoWorth = TRADE_GOODS.reduce(
       (sum, good) => sum + (cargo[good] ?? 0) * coinPriceOf({}, 1, good),
       0,
     );
-    expect(cargoWorth, 'hodnota nákladu (med, vosk, kožešiny) = cena meče').toBeCloseTo(
-      coinPriceOf({}, 1, 'swords'),
+    expect(cargoWorth, 'hodnota nákladu (med, vosk, kožešiny) = 8 svazků šípů').toBeCloseTo(
+      8 * coinPriceOf({}, 1, 'arrowBundles'),
       9,
     );
     const s = host();
-    joinMarket(s, DAY, trip('market:a:1', cargo, { swords: 1 }));
+    joinMarket(s, DAY, trip('market:a:1', cargo, { arrowBundles: 8 }));
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     marketDay(s, DAY);
     const result = resultOf(s, 'market:a:1');
-    // hodnota nákladu je přesně 1 800 kg obilí = 20 mincí; v kg obilí zůstává šum plovoucí čárky
+    // hodnota nákladu je přesně 960 kg obilí = 10,67 mince; v kg obilí zůstává šum plovoucí čárky
     expect(Object.keys(result.sold).sort()).toEqual(['furs', 'honey', 'wax']);
     expect(result.sold.honey).toBeCloseTo(100, 9);
-    expect(result.sold.wax).toBeCloseTo(24, 9);
+    expect(result.sold.wax).toBeCloseTo(9.6, 9);
     expect(result.sold.furs).toBeCloseTo(60, 9);
-    expect(result.bought).toEqual({ swords: 1 });
+    expect(result.bought).toEqual({ arrowBundles: 8 });
     expect(result.unsold).toEqual({});
     expect(merchant.goods).toEqual({
-      swords: 1,
+      swords: 2,
       mailShirts: 1,
       helmets: 2,
       bows: 4,
-      arrowBundles: 8,
       wine: 180,
     });
-    expect(merchant.sold).toEqual({ swords: 1 });
+    expect(merchant.sold).toEqual({ arrowBundles: 8 });
     expect(Object.keys(merchant.bought).sort()).toEqual(['furs', 'honey', 'wax']);
-    expect(merchant.wants).toEqual({ gold: 1_000, wine: 300, slaves: 10 }); // zlato ani otroky nikdo nenabízel
+    // vosk shání dál 24 − 9,6 = 14,4 kg; zlato ani otroky nikdo nenabízel
+    expect(merchant.wants).toEqual({
+      gold: 1_000,
+      wine: 300,
+      wax: expect.closeTo(14.4, 9),
+      slaves: 10,
+    });
   });
 
-  it('náklad za 18,67 mince meč zápočtem nekoupí: kupec ho vykoupí celý za 19 mincí', () => {
+  it('náklad za 14,13 mince meč zápočtem nekoupí: kupec ho vykoupí celý za 15 mincí', () => {
     const s = host();
     joinMarket(s, DAY, trip('market:a:1', { honey: 100, wax: 20, furs: 60 }, { swords: 1 }));
     merchantsArrive(s, DAY);
@@ -461,9 +470,9 @@ describe('tržní den s kupci (marketDay)', () => {
     marketDay(s, DAY);
     const result = resultOf(s, 'market:a:1');
     expect(result.bought).toEqual({});
-    // med 6,67 mince, vosk 6,67 a kožešiny 5,33 – na meč (20) výprava nemá
+    // med 6,67 mince, vosk 6,67 a kožešiny 60 × 1,2/90 = 0,8 – na meč (20) výprava nemá
     expect(result.sold).toEqual({ honey: 100, wax: 20, furs: 60 });
-    expect(result.unsold).toEqual({ coins: 19 }); // 18,67 nahoru
+    expect(result.unsold).toEqual({ coins: 15 }); // 14,13 nahoru
     expect(merchant.goods).toEqual(MERCHANTS.goods);
     expect(merchant.sold).toEqual({});
   });
@@ -495,11 +504,12 @@ describe('tržní den s kupci (marketDay)', () => {
     const s = host();
     for (const arrival of beerTrips(2, 1)) joinMarket(s, DAY, arrival);
     joinMarket(s, DAY, trip('market:a:1', { coins: 20 }, { swords: 1 }));
-    joinMarket(s, DAY, trip('market:b:1', { furs: 30 }, {}));
+    joinMarket(s, DAY, trip('market:b:1', { wax: 9 }, {}));
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     marketDay(s, DAY);
-    // meč prodal za 20 mincí, kožešiny koupil za 3 (2,67 nahoru) – mince u něj nezůstaly
+    // meč prodal za 20 mincí, vosk koupil za 3 (9 kg po 30/90) – mince u něj nezůstaly (kožešiny
+    // by 30 kusů po 1,2/90 = 0,4 mince nekoupil, pod minci)
     expect(merchant.goods).toEqual({
       swords: 1,
       mailShirts: 1,
@@ -508,7 +518,7 @@ describe('tržní den s kupci (marketDay)', () => {
       arrowBundles: 8,
       wine: 180,
     });
-    expect(merchant.bought).toEqual({ furs: 30 });
+    expect(merchant.bought).toEqual({ wax: 9 });
     expect(merchant).not.toHaveProperty('coinsPaid');
     expect(merchant).not.toHaveProperty('coinsGot');
     expect(resultOf(s, 'market:a:1')).toMatchObject({ coinsPaid: 20, unsold: {} });
@@ -519,7 +529,7 @@ describe('tržní den s kupci (marketDay)', () => {
     const s = host();
     s.crafts = { charcoalKg: 0, potteryKg: 500 };
     expect(marketStance(s, DAY).offer.pottery).toBeGreaterThanOrEqual(50);
-    joinMarket(s, DAY, trip('market:a:1', { furs: 30 }, { pottery: 50 }, { stayDays: 2 }));
+    joinMarket(s, DAY, trip('market:a:1', { wax: 9 }, { pottery: 50 }, { stayDays: 2 }));
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     expect(allCoins(s)).toBe(0);
@@ -531,19 +541,19 @@ describe('tržní den s kupci (marketDay)', () => {
         bought: { coins: 1 },
       },
     ]);
-    // kožešiny 3 mince od kupce (2,67 nahoru – kupec platí nahoru), výprava za 1 z nich keramiku: 50 kg
+    // vosk 9 kg po 30/90 = 3 mince od kupce (30 kožešin by byly 0,4 mince, pod minci), výprava za 1 z nich keramiku: 50 kg
     // po 1/30 = 1,67, za celé mince dolů 1 mince = 30 kg (gold.md – Mince 2,4 g, bod 9)
     expect(merchant.goods).not.toHaveProperty('coins');
     expect(visitorOf(s, 'market:a:1').goods).toEqual({ coins: 2 });
     expect(s.coins).toBe(1);
-    // odjel kupec – zbroj s ním; mince vznikly jen jeho platbou za kožešiny
+    // odjel kupec – zbroj s ním; mince vznikly jen jeho platbou za vosk
     expect(allCoins(s)).toBe(3);
     expect(s).not.toHaveProperty('arms');
     expect(s.crafts.potteryKg).toBeCloseTo(470, 9);
     // druhý den: zbylých 20 kg (0,67 mince) je pod minci – nekoupí se
     marketDay(s, DAY + 1);
     expect(resultOf(s, 'market:a:1')).toMatchObject({
-      sold: { furs: 30 },
+      sold: { wax: 9 },
       bought: { pottery: expect.closeTo(30, 9) },
       unsold: { coins: 2 },
     });
@@ -565,19 +575,19 @@ describe('tržní den s kupci (marketDay)', () => {
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     expect(allCoins(s)).toBe(0);
-    // 20 kg medu za 1,33, 2 kg vosku za 0,67, 20 kožešin za 1,78 – celkem 3,78 nahoru = 4
+    // 20 kg medu za 1,33, 2 kg vosku za 0,67, 20 kožešin po 1,2/90 za 0,27 – celkem 2,27 nahoru = 3
     expect(marketDay(s, DAY)).toEqual([
       {
         day: DAY,
         kind: 'market-held',
         sold: { honey: 20, wax: 2, furs: 20 },
-        bought: { coins: 4 },
+        bought: { coins: 3 },
       },
     ]);
-    expect(s.coins).toBe(4);
+    expect(s.coins).toBe(3);
     expect(merchant.goods).toEqual(MERCHANTS.goods);
-    // kupec odjel bez mincí – ve světě jsou jen 4 mince hostitele
-    expect(allCoins(s)).toBe(4);
+    // kupec odjel bez mincí – ve světě jsou jen 3 mince hostitele
+    expect(allCoins(s)).toBe(3);
     expect(s.wares!.honeyKg).toBeCloseTo(HONEY.kgPerPersonYear * people, 9);
     expect(s.wares!.waxKg).toBeCloseTo(0.5 + waxYearNeedKg(s), 9);
     expect(s.wares!.sheepFurs + s.wares!.wildFurs).toBeCloseTo(need, 9);
@@ -730,15 +740,16 @@ describe('ceny v den kupců (marketDay)', () => {
     const fromPrice = (price: number): number =>
       stepped(price, (60 * initialPrice('furs')) / price, 1);
     // za výchozí cenu 60 kožešin ku jedné – zdraží
-    expect(oneFur({})).toBeCloseTo((8 / 90) * (1 + (0.1 * 59) / 61), 12);
+    expect(oneFur({})).toBeCloseTo(initialPrice('furs') * (1 + (0.1 * 59) / 61), 12);
     // za šedesátinásobek chce právě jednu – cena stojí; za 10 mincí (112,5 ×) chce 0,53 – zlevní
     const even = 60 * initialPrice('furs');
     expect(oneFur({ furs: even })).toBeCloseTo(even, 12);
     expect(oneFur({ furs: 10 })).toBeCloseTo(fromPrice(10), 12);
     expect(oneFur({ furs: 10 })).toBeLessThan(10);
     // poptávka je z ceny trhu bez hladiny – s hladinou 2 táž
-    expect(oneFur({ furs: 3 }, 2)).toBeCloseTo(fromPrice(3), 12);
-    expect(oneFur({ furs: 3 }, 2)).toBeGreaterThan(3);
+    // (cena 0,4 mince = 30 × výchozí 1,2/90: kupec chce 60 ÷ 30 = 2 kusy ku jednomu, takže zdraží)
+    expect(oneFur({ furs: 0.4 }, 2)).toBeCloseTo(fromPrice(0.4), 12);
+    expect(oneFur({ furs: 0.4 }, 2)).toBeGreaterThan(0.4);
   });
 
   it('den jen s kupci: ceny zboží, které kupci nevezou ani neshánějí, stojí', () => {
@@ -884,7 +895,7 @@ describe('ceny v den kupců (marketDay)', () => {
     merchantsArrive(s, DAY);
     marketDay(s, DAY);
     // shání 60, nabízí se 30 → × (1 + 0,1 × 30 ÷ 90)
-    expect(s.market!.prices.furs).toBeCloseTo((8 / 90) * (1 + 1 / 30), 12);
+    expect(s.market!.prices.furs).toBeCloseTo(initialPrice('furs') * (1 + 1 / 30), 12);
     // kožešina za 59 mincí (663,75 × výchozí cena): kupec za ni chce 60 ÷ 663,75 = 0,09 kusu – celou
     // nekoupí a cena klesne (Měšec kupců bez dna, bod 6)
     const dear = host();
@@ -920,11 +931,12 @@ describe('ceny v den kupců (marketDay)', () => {
 
   it('kupci hladinou nehýbou – jejich měšec ani seznam se do ní nepočítají', () => {
     const s = host();
-    joinMarket(s, DAY, trip('market:a:1', { furs: 30 }, {}));
+    // vosk, ne kožešiny: 30 kožešin po 1,2/90 je 0,4 mince a kupec by je pod minci nekoupil
+    joinMarket(s, DAY, trip('market:a:1', { wax: 9 }, {}));
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     marketDay(s, DAY);
-    expect(merchant.bought).toEqual({ furs: 30 });
+    expect(merchant.bought).toEqual({ wax: 9 });
     expect(s.market).not.toHaveProperty('level');
     expect(resultOf(s, 'market:a:1')).not.toHaveProperty('level');
 
@@ -1178,19 +1190,19 @@ describe('pobyt kupců na rušném trhu (extendMerchants)', () => {
     const honey = 2 * initialPrice('honey');
     s.market = { prices: { honey }, visitors: [], nextOrder: 1, arrivals: [] };
     for (const arrival of beerTrips(2, 1)) joinMarket(s, DAY, arrival);
-    joinMarket(s, DAY, trip('market:a:1', { furs: 30 }, {}));
+    joinMarket(s, DAY, trip('market:a:1', { wax: 9 }, {}));
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     marketDay(s, DAY);
     expect(merchant.goods).toEqual(MERCHANTS.goods);
-    expect(allCoins(s)).toBe(3); // 30 kožešin po 8/90 = 2,67 nahoru
+    expect(allCoins(s)).toBe(3); // 9 kg vosku po 30/90 = 3 (kožešiny by byly pod minci)
     joinMarket(s, DAY + 1, trip('market:b:1', { honey: 200 }, {}));
     expect(merchantsArrive(s, DAY + 1)).toEqual([]);
     // med první den na trhu nebyl – cena stojí a kupci hladinou nehýbou
     expect(s.market).not.toHaveProperty('level');
     marketDay(s, DAY + 1);
     // 50 kg z 200 po 2/15 = 6,67 mince, platí 7
-    expect(merchant.bought).toEqual({ furs: 30, honey: 50 });
+    expect(merchant.bought).toEqual({ wax: 9, honey: 50 });
     expect(merchant.goods).toEqual(MERCHANTS.goods);
     expect(resultOf(s, 'market:b:1').unsold).toEqual({ honey: 150, coins: 7 });
     // odjeli všichni: 3 a 7 mincí jede domů s výpravami, kupec žádné nemá
@@ -1201,18 +1213,19 @@ describe('pobyt kupců na rušném trhu (extendMerchants)', () => {
   it('druhý den shání jen to, co mu na seznamu zbylo – koupené kožešiny znovu ne', () => {
     const s = host();
     for (const arrival of beerTrips(2, 1)) joinMarket(s, DAY, arrival);
-    joinMarket(s, DAY, trip('market:a:1', { furs: 60 }, {}));
+    // 60 kožešin je 0,8 mince – samy pod minci, s 6 kg vosku (2 mince) dohromady 2,8 → 3
+    joinMarket(s, DAY, trip('market:a:1', { furs: 60, wax: 6 }, {}));
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     marketDay(s, DAY);
-    expect(merchant.bought).toEqual({ furs: 60 });
+    expect(merchant.bought).toEqual({ furs: 60, wax: 6 });
     expect(merchant.goods).not.toHaveProperty('coins');
     expect(merchant.lastDay).toBe(DAY + 1);
-    // 6 kg vosku po 1/3 = 2 mince (méně než minci by kupec nekoupil)
+    // druhý den 6 kg vosku po 1/3 = 2 mince (méně než minci by kupec nekoupil), kožešiny už nechce
     joinMarket(s, DAY + 1, trip('market:b:1', { furs: 10, wax: 6 }, {}));
     marketDay(s, DAY + 1);
-    expect(merchant.bought).toEqual({ furs: 60, wax: 6 });
-    expect(merchant.wants).toEqual({ gold: 1_000, honey: 100, wine: 300, wax: 18, slaves: 10 });
+    expect(merchant.bought).toEqual({ furs: 60, wax: 12 });
+    expect(merchant.wants).toEqual({ gold: 1_000, honey: 100, wine: 300, wax: 12, slaves: 10 });
     const { sold, unsold } = resultOf(s, 'market:b:1');
     expect(sold).toEqual({ wax: 6 });
     expect(unsold).toMatchObject({ furs: 10 });
@@ -1266,7 +1279,7 @@ describe('kupci v dopočtu vsi (advanceVillage)', () => {
       },
     ]);
     expect(after.market!.arrivals.map((a) => a.merchants)).toEqual([undefined, true]);
-    expect(resultOf(after, 'market:a:1').unsold).toEqual({ coins: 4 }); // 2,67 + 1,33 nahoru
+    expect(resultOf(after, 'market:a:1').unsold).toEqual({ coins: 2 }); // 0,4 + 1,33 = 1,73 nahoru
     expect(merchantsOf(after)).toEqual([]);
     // vstup se nemění
     expect(s).not.toHaveProperty('market');
@@ -1278,7 +1291,7 @@ describe('kupci v dopočtu vsi (advanceVillage)', () => {
   it('kronika příjezdu je před zápisem tržního dne', () => {
     const s = host();
     s.crafts = { charcoalKg: 0, potteryKg: 500 };
-    const event = arriveEvent(trip('market:a:1', { furs: 30 }, { pottery: 50 }), DAY);
+    const event = arriveEvent(trip('market:a:1', { wax: 9 }, { pottery: 50 }), DAY);
     const after = advanceVillage(s, DAY, null, null, [event]);
     const kinds = after.chronicle.map((e) => e.kind);
     expect(kinds.indexOf('market-arrived')).toBeLessThan(kinds.indexOf('merchants-arrived'));

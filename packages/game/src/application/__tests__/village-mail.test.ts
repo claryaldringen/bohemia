@@ -859,7 +859,7 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
     expect(await coinsOfWorld(w)).toBe(30);
   });
 
-  it('H prodá kožešiny jiné výpravě za 12 mincí: H +12 a v kronice 12, součet světa beze změny', async () => {
+  it('H prodá kožešiny jiné výpravě za 2 mince: H +2 a v kronice 12, součet světa beze změny', async () => {
     const home = homeVillage();
     home.wares = { hides: 0, sheepFurs: 132, wildFurs: 0, honeyKg: 0, waxKg: 0 };
     const w = await marketWorld({ home, host: marketVillage(0) });
@@ -882,19 +882,19 @@ describe('oběh mincí (markets.md – Rozhodnutí plánu 4, bod 9)', () => {
       await w.load(id, R);
       await round();
     }
-    // 132 kožešin × 4 ÷ 45 = 11,73 → 12 celých mincí; ves M sama za mince nekoupila nic
-    expect(w.state(w.h).coins).toBe(12);
+    // 132 kožešin × 1,2 ÷ 90 = 1,76 → 2 celé mince (cena práce, 16. 12. 2026); ves M sama za mince nekoupila nic
+    expect(w.state(w.h).coins).toBe(2);
     expect(w.state(w.m)).not.toHaveProperty('coins');
-    expect(w.state(x).coins).toBe(28);
+    expect(w.state(x).coins).toBe(38);
     const [sale] = returnedOf(w.state(w.h));
     expect([sale!.sold, sale!.bought, sale!.unsold]).toStrictEqual([
       { furs: 132 },
-      { coins: 12 },
+      { coins: 2 },
       {},
     ]);
     const [purchase] = returnedOf(w.state(x));
     expect([purchase!.sold, purchase!.bought, purchase!.unsold]).toStrictEqual([
-      { coins: 12 },
+      { coins: 2 },
       { furs: 132 },
       {},
     ]);

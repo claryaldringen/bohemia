@@ -40,12 +40,17 @@ describe('CARAVANS', () => {
     });
   });
 
-  it('zboží na přeprodej je mimo seznam kupce a na kg dražší než obilí', () => {
+  it('zboží na přeprodej je mimo seznam kupce a na kg dražší než obilí (kůže je skladné zboží)', () => {
     for (const good of CARAVANS.resaleGoods) {
       expect(MERCHANTS.wants).not.toHaveProperty(good);
+      // kůže (od 16. 12. 2026 jen 4 kg obilí za kus o váze 5 kg, tedy 0,8 na kg – cena podle práce)
+      // je v seznamu jako skladné zboží, ne kvůli ceně na kg
+      if (good === 'hides') continue;
       const { valueKg, carryKg } = TRADE_GOOD_VALUES[good];
       expect(valueKg / carryKg).toBeGreaterThan(TRADE_GOOD_VALUES.grain.valueKg);
     }
+    expect(CARAVANS.resaleGoods).toContain('hides');
+    expect(TRADE_GOOD_VALUES.hides.valueKg / TRADE_GOOD_VALUES.hides.carryKg).toBeCloseTo(0.8, 9);
   });
 
   it('CARAVAN_DAY_KG ze CARAVANS má hodnotu jako dřív z PREMIUM_VALUE.caravan (≈ 7,9 kg)', () => {

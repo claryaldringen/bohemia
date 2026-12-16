@@ -78,13 +78,13 @@ describe('kámen jako makrokomodita', () => {
     expect(stoneOnHand(to)).toBe(limit);
   });
 
-  it('obchod: kámen se koupí na hromadu a prodá z hromad, cena 60 kg obilí za m³', () => {
+  it('obchod: kámen se koupí na hromadu a prodá z hromad, cena 6 kg obilí za m³', () => {
     const s = sender();
     expect(villageGoodStock(s, 'stone')).toBe(0);
     addGood(s, 'stone', 7, DAY);
     expect(villageGoodStock(s, 'stone')).toBe(7);
     addGood(s, 'stone', -3, DAY);
     expect(stoneOnHand(s)).toBeCloseTo(4, 9);
-    expect(sellPrice('stone')).toBeCloseTo(60, 9);
+    expect(sellPrice('stone')).toBeCloseTo(6, 9); // 1,5 čd po 4 kg
   });
 });

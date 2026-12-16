@@ -13,7 +13,7 @@
  *   nebo ves pamatují bez kurzu (`VillageMarket.coinKg` chybí – převod `coin-rate`, gold.md – Mince
  *   2,4 g, bod 3), ne pravidlo hry.
  * - Po každém tržním dni P' = P × (1 + `priceStep` × (D − S) / (D + S)), D = kolik se zboží žádalo,
- *   S = kolik se ho nabízelo: za den nejvýš ±10 %, dno je výchozí cena (Martin 23. 11. 2026, markets.md – Martinova rozhodnutí, Spodní cena), nahoru bez meze (Horní cena); zboží bez
+ *   S = kolik se ho nabízelo: za den nejvýš ±10 %, pod výchozí cenou nikdo neprodá – prodělal by (Martin 16. 12. 2026, markets.md – Ves neprodá pod cenou práce), nahoru bez meze (Horní cena); zboží bez
  *   nabídky i poptávky cenu nemění.
  */
 export const MARKET = {

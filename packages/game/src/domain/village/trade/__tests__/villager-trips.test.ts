@@ -150,7 +150,7 @@ describe('vesničané na trhu – výrobky 15. 11. (Rozhodnutí plánu 3, bod 7)
       ['twoWheelCarts', true],
       ['woodTools', true],
     ]);
-    expect(plans[0]).toMatchObject({ villageId: 'm', amount: 1, pay: { grain: 320 } });
+    expect(plans[0]).toMatchObject({ villageId: 'm', amount: 1, pay: { grain: 288 } });
     const trips = marketTrips(stepped(s, NOV15));
     expect(trips).toHaveLength(1);
     expect(trips[0]!.market).toMatchObject({
@@ -158,7 +158,7 @@ describe('vesničané na trhu – výrobky 15. 11. (Rozhodnutí plánu 3, bod 7)
       wants: { twoWheelCarts: 1, woodTools: plans[1]!.amount },
       oxen: 1,
     });
-    expect(trips[0]!.give.grain).toBeCloseTo(320 + plans[1]!.pay.grain!, 6);
+    expect(trips[0]!.give.grain).toBeCloseTo(288 + plans[1]!.pay.grain!, 6);
     expect(trips[0]!.carts).toEqual([1]);
   });
 

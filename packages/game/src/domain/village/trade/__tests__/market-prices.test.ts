@@ -94,16 +94,27 @@ describe('ceny trhu v mincovní míře (markets.md – Rozhodnutí plánu 2, bod
 
 describe('cena v mincích a hladina trhu (markets.md – Rozhodnutí plánu 4, bod 3)', () => {
   it('cena v mincích je cena zboží × hladina', () => {
-    expect(coinPriceOf({}, 2, 'furs')).toBeCloseTo(16 / 90, 12);
+    // kožešina 1,2 kg obilí ÷ 90 × hladina 2 = 2,4 / 90
+    expect(coinPriceOf({}, 2, 'furs')).toBeCloseTo(2.4 / 90, 12);
     expect(coinPriceOf(undefined, 1, 'cows')).toBeCloseTo(20 / 3, 12);
     expect(coinPriceOf({ cows: 8 }, 1.5, 'cows')).toBe(12);
     expect(coinPriceOf({ cows: 8 }, 1.5, 'grain')).toBeCloseTo(1.5 / 90, 12);
   });
 
-  it('hladina po mincovní fázi: × (1 + 10 % × (C − W) / (C + W)), nejméně 1', () => {
+  it('cena v mincích není nikdy pod cenou práce (výchozí), ani když je hladina pod 1', () => {
+    // kráva: 20/3 × 0,5 by bylo 10/3 – prodávající prodělá, takže zůstane 20/3
+    expect(coinPriceOf({}, 0.5, 'cows')).toBeCloseTo(20 / 3, 12);
+    // zapamatovaná cena 8 × hladina 0,5 = 4 < 20/3
+    expect(coinPriceOf({ cows: 8 }, 0.5, 'cows')).toBeCloseTo(20 / 3, 12);
+    // zapamatovaná cena 8 × hladina 0,9 = 7,2 > 20/3 – platí 7,2
+    expect(coinPriceOf({ cows: 8 }, 0.9, 'cows')).toBeCloseTo(7.2, 12);
+  });
+
+  it('hladina po mincovní fázi: × (1 + 10 % × (C − W) / (C + W)), i pod 1', () => {
     expect(nextLevel(1, 32, 10 + 2 / 3)).toBeCloseTo(1.05, 12);
     expect(nextLevel(1.5, 5, 100)).toBeCloseTo(1.3643, 4);
-    expect(nextLevel(1, 5, 100)).toBe(1);
+    // hladina smí klesnout pod 1: 1 × (1 + 0,1 × (5 − 100) / 105) = 1 − 9,5 / 105
+    expect(nextLevel(1, 5, 100)).toBeCloseTo(1 - 9.5 / 105, 12);
     // mince a zboží v rovnováze – hladina stojí, samé mince ji zvednou nejvýš o 10 %
     expect(nextLevel(1.5, 20, 20)).toBe(1.5);
     expect(nextLevel(2, 1e9, 1)).toBeCloseTo(2.2, 6);

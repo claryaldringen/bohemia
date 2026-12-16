@@ -800,7 +800,8 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // Kalibrace, Změřeno – obchod z toku karavan); výřez testu je bez toku i objížďky (obchod 0), mění
   // se jen rozdíl k cíli – o 1 000 kg menší. Niva: ruda 2,5, lom 1,32 (dřív lom 2, hluboké zlato,
   // brtě 8) – menší stěna lomu mění terén (obě části otisku); přijatý pokus beze změny.
-  'river-floodplain@brod1': '2:a42759af:473543dd',
+  // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
+  'river-floodplain@brod1': '2:46337496:a573270b',
   // Skalní meandr (premium: 2 na výřezu brod, 30. 11. 2026) – průchod 1 nemá;
   // přijatá krajina seedu 1. Před ostrým spuštěním přepsaná týž den – rovina kolem potoka místo
   // bočního údolí (bez vodopádů) a vnější strana ohybů opravdu strmá (`banksAlong`); přijatý pokus 1.
@@ -867,7 +868,8 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // Kalibrace, Změřeno – obchod z toku karavan); výřez testu je bez toku i objížďky (obchod 0), mění
   // se jen rozdíl k cíli – o 1 000 kg menší. Soutok: lom 2, brtě 8 (dřív 28), náplavy 3, hlína 2,5 –
   // lom stejný, mění se jen assety (druhá část otisku); přijatý pokus beze změny.
-  'confluence@rovně1': '1:89c7c327:29323d7b',
+  // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
+  'confluence@rovně1': '1:89c7c327:46b465f7',
   // 2. 12. 2026 (T2d) – niva a Skalní meandr i na řece bez stezky (Martin: „Ano, dejme u nich
   // stezku jako jeden z assetů“): brod jen pro vesničany, bez stezky kostry a obchodu – dorovnají
   // jiné assety. Vrstvy (první část) i přijatý pokus jako na brodu – terén z kostry stezku nečte
@@ -878,7 +880,8 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // zlato, brtě 8 – obě části otisku); přijatý pokus beze změny.
   // 4. 12. 2026 (Úloha 4b – cíl 24 700, viz niva na brodu výš): niva na řece jako na brodu (ruda
   // 2,5, lom 1,32 – obě části otisku); přijatý pokus beze změny.
-  'river-floodplain@rovně1': '2:a42759af:463026c1',
+  // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
+  'river-floodplain@rovně1': '2:46337496:92498be7',
   // T2f – meandr na řece: jiná směs bez lomu, mění se jen assety (druhá část otisku).
   // T2g (ruda jako úspora tavby krevelu – viz niva na brodu výš): meandr na řece jako na brodu
   // (ruda 2,5, hluboké zlato 1, brtě 40, náplavy 4, hlína 2,5) – mění se jen assety (druhá část).

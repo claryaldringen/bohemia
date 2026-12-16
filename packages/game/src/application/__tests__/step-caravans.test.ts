@@ -944,21 +944,22 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
   const d = caravanDepartures(seed, YEAR)[0]!;
   const route = routeOf(seed, barePlan(seed, d));
 
-  it('dvě vsi na mapě, 10 zastávek před karavanou – díly 336 a 336', async () => {
+  it('dvě vsi na mapě, 10 zastávek před karavanou – díly 332 a 332', async () => {
     const w = world(seed);
     // dvě vsi na první mapě cesty, po jedné na dalších 8 mapách
     w.caravans.rows = [pairRow(route[0]!), ...route.slice(1, 9).map((c) => caravanRow(c))];
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     await stepCaravans(w.deps, d.day);
-    expect(sharesOf(w.inbox, d.key)).toEqual([336, 336]);
+    expect(sharesOf(w.inbox, d.key)).toEqual([332, 332]);
     const c = w.caravans.caravans.get(d.key)!;
-    expect(c.purse).toBe(caravanPurse() - 2 * 336);
-    expect(c.purse).toBe(2_688);
+    expect(c.purse).toBe(caravanPurse() - 2 * 332);
+    // měšec 3 328 (kožešiny podle práce, 16. 12. 2026): díl ⌊3 328 ÷ 10⌋ = 332, zbude 3 328 − 664
+    expect(c.purse).toBe(2_664);
     const v = `v:${key(route[0]!)}`;
     // díl nosnosti – volná nosnost ÷ zastávky před karavanou (3 400 ÷ 10, pak 3 060 ÷ 9)
     expect(c.handed).toEqual([
-      { villageId: v, day: d.day, coins: 336, capacityKg: 340 },
-      { villageId: `${v}:b`, day: d.day, coins: 336, capacityKg: 340 },
+      { villageId: v, day: d.day, coins: 332, capacityKg: 340 },
+      { villageId: `${v}:b`, day: d.day, coins: 332, capacityKg: 340 },
     ]);
   });
 

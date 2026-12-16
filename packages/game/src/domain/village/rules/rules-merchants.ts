@@ -136,8 +136,8 @@ export const CARAVANS = {
   /**
    * Skladné zboží, které kupec karavany kupuje i na přeprodej ve světě (markets.md – Rozhodnutí plánu
    * kupecké ekonomiky, bod 16; Martin 7. 12. 2026 k otázce 3: „Ať ho klidně nakoupí. Zrovna železo je
-   * skaldné“): zboží mimo `MERCHANTS.wants`, které se nekazí, nejí, nežije a na kg je dražší než obilí
-   * (`TRADE_GOOD_VALUES` – valueKg ÷ carryKg > 1; návrh Clauda) – keramika, nástroje, dřevěné nářadí,
+   * skaldné“): zboží mimo `MERCHANTS.wants`, které se nekazí, nejí, nežije a na trhu bývá na kg dražší než obilí
+   * (návrh Clauda) – keramika, nástroje, dřevěné nářadí,
    * hřivny a kůže. Jídlo a seno ne (kazí se, kupec je kupuje jen na cestu), klády, uhlí a kámen ne (na
    * kg levnější než obilí), dobytek, koně, vozy a lidé ne (kupec je ve vsi nenabízí), zbroj ne (dovoz).
    */

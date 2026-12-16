@@ -26,8 +26,9 @@ export const TRADE = {
   keepCows: 2,
 } as const;
 // trade.md – Obchod, hodnoty zboží v kg obilí (rešerše research/2026-10-18-trade-values.md, návrh
-// Clauda): obilí 1, luštěniny 1, maso 3, sýr 4, keramika 3, uhlí 0,5 (kg), kráva 600, kláda 40
-// (kus). Hřivny (production-chains.md – Kovář, návrh Clauda) 45 za kg – nástroje 60 bez kování
+// Clauda): obilí 1, luštěniny 1, maso 3, sýr 4, keramika 3, uhlí 0,5 (kg), kráva 600, kláda 8
+// (kus). Hodnota je cena, pod kterou by prodávající na zboží prodělal (markets.md – Ves neprodá pod
+// cenou práce, Martin 16. 12. 2026) – kláda, kámen, kůže a kožešina podle práce, člověkoden za 4 kg. Hřivny (production-chains.md – Kovář, návrh Clauda) 45 za kg – nástroje 60 bez kování
 // (15 % práce a 5 % uhlí) ÷ 1,2 kg hřiven na kg nástrojů ≈ 47; železo z rešerše 30–60. Dobytek ve třech druzích (trade.md – Dobytek ve třech druzích, rešerše
 // research/2026-10-20-cattle-trade.md, návrh Clauda): mladý vůl (tele před výcvikem) 350 – roček
 // stál v saském kapituláři solidus jako kráva ve franských zákonících, je ale ještě 2 roky jen
@@ -55,11 +56,11 @@ export const TRADE_GOOD_VALUES = {
   // u tesaře souseda `cartValueKg` @ b4f8dadc (crafts.md – Nákup u sousedů, Vozy; návrh Clauda –
   // jen z čísel, která už jsou): práce tesaře (CARPENTRY.cartManDays) × den tesaře v obilí jako
   // dřevěné nářadí (woodTools 2 kg ÷ CARPENTRY.woodToolsManDaysPerKg 0,5 čd = 4 kg za den), klády
-  // (CARPENTRY.cartLogs) po 40 a kování (CART_IRON.kg) za hodnotu nástrojů 60 – dvoukolák
-  // 25 × 4 + 1 × 40 + 3 × 60 = 320, čtyřkolák 50 × 4 + 2 × 40 + 6 × 60 = 640; nikdo ho nenese,
+  // (CARPENTRY.cartLogs) po 8 a kování (CART_IRON.kg) za hodnotu nástrojů 60 – dvoukolák
+  // 25 × 4 + 1 × 8 + 3 × 60 = 288, čtyřkolák 50 × 4 + 2 × 8 + 6 × 60 = 576; nikdo ho nenese,
   // táhnou ho voli, kteří jdou s výpravou (`MarketTrip.oxen`)
-  twoWheelCarts: { valueKg: 320, carryKg: 0 },
-  fourWheelCarts: { valueKg: 640, carryKg: 0 },
+  twoWheelCarts: { valueKg: 288, carryKg: 0 },
+  fourWheelCarts: { valueKg: 576, carryKg: 0 },
   charcoal: { valueKg: 0.5, carryKg: 1 },
   ironBars: { valueKg: 45, carryKg: 1 },
   cows: { valueKg: 600, carryKg: 0 },
@@ -70,21 +71,23 @@ export const TRADE_GOOD_VALUES = {
   foals: { valueKg: 800, carryKg: 0 },
   mares: { valueKg: 1600, carryKg: 0 },
   ridingHorses: { valueKg: 2400, carryKg: 0 },
-  logs: { valueKg: 40, carryKg: 100 },
-  // kámen (trade.md – Kámen; návrh Clauda): 1 m³ = lámání 1 čd + dovoz ≈ 0,5 čd, a kláda za 1 čd práce
-  // má 40 → 60 kg obilí za m³; váží 2 500 kg, takže ho unese jen vůz (`STONE_KG_PER_M3`)
-  stone: { valueKg: 60, carryKg: 2500 },
-  // kůže, kožešiny, med a vosk (hides-honey.md – Obchod; návrh Clauda, v kg obilí; odvozeno od masa 3
-  // a klády 40 = 1 čd práce): med 6 za kg (cukr ani jiné sladidlo ves nemá, sladké pečivo),
-  // vosk 30 za kg (z klátu jen ≈ 0,4 kg ročně a svíčky se bez něj nedají), kůže skotu 20 za kus
-  // (10 h zpracování, váží ≈ 5 kg), kožešina 8 za kus (1,5–3 h zpracování)
+  // kláda (markets.md – Ves neprodá pod cenou práce, Martin 16. 12. 2026): skácení a dovoz 2 čd
+  // (`FELLING_MAN_DAYS_PER_TREE`) po 4 kg
+  logs: { valueKg: 8, carryKg: 100 },
+  // kámen (trade.md – Kámen; návrh Clauda): 1 m³ = lámání 1 čd + dovoz ≈ 0,5 čd po 4 kg
+  // → 6 kg obilí za m³; váží 2 500 kg, takže ho unese jen vůz (`STONE_KG_PER_M3`)
+  stone: { valueKg: 6, carryKg: 2500 },
+  // kůže, kožešiny, med a vosk (hides-honey.md – Obchod; návrh Clauda, v kg obilí; med a vosk
+  // odvozené od masa 3): med 6 za kg (cukr ani jiné sladidlo ves nemá, sladké pečivo),
+  // vosk 30 za kg (z klátu jen ≈ 0,4 kg ročně a svíčky se bez něj nedají), kůže skotu 4 za kus
+  // (10 h zpracování = 1 čd po 4 kg, váží ≈ 5 kg), kožešina 1,2 za kus (ovčí 3 h – `HIDES`)
   honey: { valueKg: 6, carryKg: 1 },
   // víno v litrech (wine.md – Obchod; Rozhodnutí plánu 1, bod 1; návrh Clauda): litr = kg, 0,5 kg
   // obilí za litr (levnější než med, nekazí se); nosí se jako obilí po kg
   wine: { valueKg: 0.5, carryKg: 1 },
   wax: { valueKg: 30, carryKg: 1 },
-  hides: { valueKg: 20, carryKg: 5 },
-  furs: { valueKg: 8, carryKg: 1 },
+  hides: { valueKg: 4, carryKg: 5 },
+  furs: { valueKg: 1.2, carryKg: 1 },
   // zbroj a mince (markets.md – Rozhodnutí plánu 4, body 1 a 7; cena zbroje podle Couplandu a Lex
   // Ribuaria 40, 11, v kg obilí; návrh Clauda): meč 1 800 (20 mincí po 90 kg), kroužková košile
   // 7 200 (80), helma 3 600 (40); mince stojí `MARKET.grainKgPerCoin` a stejně jako dobytek, vozy

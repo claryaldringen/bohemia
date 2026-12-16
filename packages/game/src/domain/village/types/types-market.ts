@@ -463,8 +463,8 @@ export interface VillageMarket {
   coinKg?: number;
   /**
    * Hladina trhu (markets.md – Rozhodnutí plánu 4, bod 3): kolik mincí proti zboží na trhu je – cena
-   * v mincích = cena × hladina (`coinPriceOf`), posune ji jen mincovní fáze (`nextLevel`). Nejméně 1;
-   * chybí = 1.
+   * v mincích = cena × hladina (`coinPriceOf`), posune ji jen mincovní fáze (`nextLevel`). Pod 1
+   * mince zdražily (deflace); chybí = 1.
    */
   level?: number;
   /** Výpravy a cizí kupci, kteří na trhu stojí, v pořadí příjezdu. */

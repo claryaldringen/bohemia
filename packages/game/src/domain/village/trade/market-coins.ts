@@ -19,7 +19,7 @@
 import { GOLD, JEWELLER } from '../rules';
 import type { MarketPrices, MarketTrade, TradeGood, TradeGoods } from '../types';
 import { COIN_GOOD, GOLD_GOOD, TRADE_GOODS, isPieceGood } from './goods';
-import { coinPriceOf, coinsGold, goldCoins, roundGold } from './market-prices';
+import { coinPriceOf, coinsGold, goldCoins, initialPrice, roundGold } from './market-prices';
 
 /**
  * Technická mez, ne pravidlo: šum plovoucí čárky – kusy a mince se zaokrouhlují s touto vůlí, takže
@@ -295,18 +295,19 @@ function exchangeOf(buyer: Ledger, seller: Ledger, unit: number): Basket {
  * (objednat 50 mečů při 2 u kupců = objednat 2) –, W = Σ přes zboží (O + min(součet ostatních seznamů
  * kupujících, součet nabídek všech stran − O)) × cena, kde O = min(součet seznamů stran
  * `fromMerchants`, součet nabídek kupců) – objednaná zbroj se kupuje jen od kupců, takže meče výprav
- * hladinu kvůli objednávce nesníží.
+ * hladinu kvůli objednávce nesníží. Počítá jen zboží `goods`.
  */
 function coinsAgainstGoods(
   parties: readonly CoinParty[],
   price: (good: TradeGood) => number,
+  goods: readonly TradeGood[],
 ): { available: number; sought: number } {
   const sumOf = (list: readonly TradeGoods[], good: TradeGood): number =>
-    list.reduce((sum, goods) => sum + Math.max(0, goods[good] ?? 0), 0);
+    list.reduce((sum, amounts) => sum + Math.max(0, amounts[good] ?? 0), 0);
   const merchantStocks = parties.filter((p) => p.merchant).map((p) => p.stock);
   // seznam strany `fromMerchants` (objednávka zbroje) se počítá nejvýš do zboží, které kupci mají
   const listWorth = (p: CoinParty): number =>
-    LEVEL_GOODS.reduce((sum, good) => {
+    goods.reduce((sum, good) => {
       const wanted = sumOf([p.wants], good);
       const count = p.fromMerchants ? Math.min(wanted, sumOf(merchantStocks, good)) : wanted;
       return sum + count * price(good);
@@ -323,8 +324,25 @@ function coinsAgainstGoods(
   };
   return {
     available: buyers.reduce((sum, p) => sum + Math.min(p.coins, listWorth(p)), 0),
-    sought: LEVEL_GOODS.reduce((sum, good) => sum + matched(good) * price(good), 0),
+    sought: goods.reduce((sum, good) => sum + matched(good) * price(good), 0),
   };
+}
+
+/**
+ * C a W pro hladinu trhu (`coinsAgainstGoods`). Chybí-li mince, hladinu snižuje jen zboží dražší než
+ * cena práce (`initialPrice`) – to ostatní levněji nikdo neprodá, ať je mincí jakkoli málo, takže by
+ * hladina klesala bez konce a bez účinku (markets.md – Ves neprodá pod cenou práce). Není-li takové,
+ * W = 0 a hladina stojí; je-li mincí na ně dost, hladina stojí také.
+ */
+function levelBalance(
+  parties: readonly CoinParty[],
+  price: (good: TradeGood) => number,
+): { available: number; sought: number } {
+  const all = coinsAgainstGoods(parties, price, LEVEL_GOODS);
+  if (all.available >= all.sought) return all;
+  const dear = LEVEL_GOODS.filter((good) => price(good) > initialPrice(good) * (1 + NOISE));
+  const short = coinsAgainstGoods(parties, price, dear);
+  return short.available < short.sought ? short : { available: all.available, sought: 0 };
 }
 
 /**
@@ -426,7 +444,7 @@ export function coinClearing(
   return {
     trades,
     payments,
-    ...coinsAgainstGoods(parties, price),
+    ...levelBalance(parties, price),
     ...(used.length > 0
       ? { jewelleryUsed: Object.fromEntries(used.map((l) => [l.key, l.used])) }
       : {}),

@@ -271,10 +271,10 @@ describe('výprava na trh mezi dvěma vsemi (markets.md – Co se ověří, bod 
     const m1 = advanceVillage(m, A, null, null, asEvents(sent.state.outbox!));
     const out = m1.outbox!.find((x) => x.ref === marketResultRef(sent.trip.key))!;
     const result = (out.body as { result: MarketResult }).result;
-    // dvoukolák 320 kg obilí (21⅓ mince); zbylých 80 kg se vrátí
+    // dvoukolák 288 kg obilí (3,2 mince); zbylých 400 − 288 = 112 kg se vrátí
     expect(result.bought).toEqual({ twoWheelCarts: 1 });
-    expect(result.sold.grain).toBeCloseTo(320, 6);
-    expect(result.unsold.grain).toBeCloseTo(80, 6);
+    expect(result.sold.grain).toBeCloseTo(288, 6);
+    expect(result.unsold.grain).toBeCloseTo(112, 6);
     expect(villageCarts(m1).map((c) => c.id)).toEqual([1]);
     const home = withoutOutbox(sent.state);
     const h1 = advanceVillage(home, R, null, null, asEvents(m1.outbox!));

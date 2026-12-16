@@ -2,6 +2,7 @@ import {
   CARAVANS,
   CLAY,
   CRAFT_PRODUCTION,
+  FELLING_MAN_DAYS_PER_TREE,
   FERTILITY,
   FOOD_NEED_KG_PER_YEAR,
   GOLD,
@@ -55,9 +56,11 @@ export const PREMIUM_VALUE = {
    * Cíl dorovnání – medián hodnoty říční nivy bez assetů (Martin 2. 12. 2026: „Ideálně na
    * nivu“): 24 679 kg na 48 mapách nivy s obchodem z toku dálkových karavan
    * (`measure-premium-value.ts 48`, Kalibrace – Změřeno 4. 12. 2026 – obchod z toku karavan; plán
-   * mostů, Úloha 4b), zaokrouhleno; dřív 25 700 (25 711 – 4 karavany × objížďka úseku).
+   * mostů, Úloha 4b), zaokrouhleno 24 700; dřív 25 700 (25 711 – 4 karavany × objížďka úseku).
+   * Od 16. 12. 2026 17 700: kláda, kámen a kůže mají hodnotu své práce (markets.md – Ves neprodá pod
+   * cenou práce), medián nivy na týchž mapách tím klesl o 6 971 kg (Přeměřeno 16. 12. 2026).
    */
-  targetKg: 24_700,
+  targetKg: 17_700,
   /** Váha času τ (let) a délka hry od startu (Kalibrace – Váha času). */
   tauYears: 200,
   horizonYears: 1000,
@@ -153,11 +156,11 @@ const MEADOW_KG_PER_HA = PREMIUM_VALUE.village.hayKgPerHa * HAY_IN_GRAIN;
 
 /**
  * Dřevo: les dorůstá plnou hustotou `VILLAGE_WOOD.treesPerHa` za `fullYears` let → klád za rok na
- * ha; kláda má hodnotu `TRADE_GOOD_VALUES.logs` bez kácení (1 čd), ves jich ale spotřebuje jen
+ * ha; kláda má hodnotu `TRADE_GOOD_VALUES.logs` bez kácení a dovozu (`FELLING_MAN_DAYS_PER_TREE`), ves jich ale spotřebuje jen
  * `woodDemandLogs` za rok.
  */
 const LOGS_PER_HA_YEAR = VILLAGE_WOOD.treesPerHa / VILLAGE_WOOD.fullYears;
-const LOG_NET = TRADE_GOOD_VALUES.logs.valueKg - KG_PER_MAN_DAY;
+const LOG_NET = TRADE_GOOD_VALUES.logs.valueKg - FELLING_MAN_DAYS_PER_TREE * KG_PER_MAN_DAY;
 
 /** Lov na stropu (wildlife.md; `WILDLIFE_CAPS`, `WILDLIFE_YEAR`, `HUNT.meatKg`): kg obilí za ha lesa. */
 function gameKgPerForestHa(): { deer: number; boar: number } {

@@ -296,8 +296,9 @@ describe('lužní les a doubravy – vrstva překážek říční nivy', () => {
   // 24 700 místo 25 700 (premium-landscapes.md – Kalibrace, Změřeno – obchod z toku karavan); výřez
   // testu je bez toku i objížďky, mění se jen rozdíl k cíli: směs ruda 2,5 a lom 1,32 (bez
   // hlubokého zlata a brtí) – menší stěna lomu a suť, bez brtí mění vrstvu překážek.
+  // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
   it('zlatý otisk (výřez brod, seed 1)', () => {
-    expect(layerHash(layer)).toBe('66534:34a7f789');
+    expect(layerHash(layer)).toBe('66369:362ca64e');
   });
 
   it('jen duby, jilmy a topoly; u vody hlavně topoly a jilmy, vnitřek lesa duby', () => {

@@ -257,15 +257,18 @@ describe('měšec kupců bez dna – stav a součet mincí (bod 1)', () => {
   it('mince = před + utržené od kupce − zaplacené kupci; nic jiného nevznikne ani nezmizí', () => {
     const s = host({ honey: 150, gold: 1_200, coins: 500, armsOrder: { swords: 1 } });
     merchantsArrive(s, DAY);
-    joinMarket(s, DAY, trip('market:a:1', { furs: 30 }, {}));
+    // vosk, ne kožešiny: 60 kožešin ze seznamu kupce stojí 60 × 1,2/90 = 0,8 mince, tedy pod minci
+    // (16. 12. 2026), a kupec je nekoupí
+    joinMarket(s, DAY, trip('market:a:1', { wax: 20 }, {}));
     joinMarket(s, DAY, trip('market:b:1', { coins: 300 }, { helmets: 1 }));
     const chronicle = marketDay(s, DAY);
-    // kupec platí hostiteli za zlato a med a výpravě A za kožešiny, hostitel mu platí za meč a B
+    // kupec platí hostiteli za zlato a med a výpravě A za vosk, hostitel mu platí za meč a B
     // za helmu
     const sold = { gold: 998.4, honey: 100 }; // 416 celých mincí ze zlata
 
     const earned = Math.ceil(worth(sold) - 1e-9);
-    const furs = Math.ceil(30 * price('furs') - 1e-9);
+    // 20 kg vosku po 30/90 = 6,67 → 7 mincí
+    const wax = Math.ceil(20 * price('wax') - 1e-9);
     const sword = Math.ceil(price('swords') - 1e-9);
     const helmet = Math.ceil(price('helmets') - 1e-9);
     expect(heldOf(chronicle)).toEqual({
@@ -274,16 +277,16 @@ describe('měšec kupců bez dna – stav a součet mincí (bod 1)', () => {
     });
     expect(s.coins).toBe(500 + earned - sword);
     const a = resultOf(s, 'market:a:1');
-    expect([a.sold, a.unsold, a.coinsGot]).toEqual([{ furs: 30 }, { coins: furs }, furs]);
+    expect([a.sold, a.unsold, a.coinsGot]).toEqual([{ wax: 20 }, { coins: wax }, wax]);
     const b = resultOf(s, 'market:b:1');
     expect([b.bought, b.unsold, b.coinsPaid]).toEqual([
       { helmets: 1 },
       { coins: 300 - helmet },
       helmet,
     ]);
-    // mince světa: 800 + od kupce (zlato, med, kožešiny) − kupci (meč, helma)
+    // mince světa: 800 + od kupce (zlato, med, vosk) − kupci (meč, helma)
     const world = (s.coins ?? 0) + (a.unsold.coins ?? 0) + (b.unsold.coins ?? 0);
-    expect(world).toBe(500 + 300 + earned + furs - sword - helmet);
+    expect(world).toBe(500 + 300 + earned + wax - sword - helmet);
   });
 });
 
@@ -315,17 +318,18 @@ describe('mincovní fáze s kupci jen se zbožím z jejich poptávky (výkon –
     merchantsArrive(gold, DAY);
     expect(heldOf(marketDay(gold, DAY))).toEqual({ sold: { gold: 24 }, bought: { coins: 10 } });
     expect(gold.coins).toBe(10);
-    // kožešiny výpravy: 30 × 4/45 = 2,67 – kupec platí nahoru 3 mince
+    // vosk výpravy: 20 kg × 30/90 = 6,67 – kupec platí nahoru 7 mincí (kožešiny ze seznamu kupce
+    // 60 × 1,2/90 = 0,8 mince nekoupí – pod minci)
     const cargo = host();
     merchantsArrive(cargo, DAY);
-    joinMarket(cargo, DAY, trip('market:a:1', { furs: 30 }, {}));
+    joinMarket(cargo, DAY, trip('market:a:1', { wax: 20 }, {}));
     const merchant = merchantOf(cargo);
     marketDay(cargo, DAY);
     expect(resultOf(cargo, 'market:a:1')).toMatchObject({
-      sold: { furs: 30 },
-      unsold: { coins: 3 },
+      sold: { wax: 20 },
+      unsold: { coins: 7 },
     });
-    expect(merchant.bought).toEqual({ furs: 30 });
+    expect(merchant.bought).toEqual({ wax: 20 });
   });
 });
 

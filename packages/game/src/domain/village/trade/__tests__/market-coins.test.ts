@@ -8,7 +8,9 @@ import { coinPriceOf, initialPrice, nextLevel } from '../market-prices';
 // Mincovní fáze tržního dne (markets.md – Rozhodnutí plánu 4, body 2 a 3): co zápočty nechaly
 // neuspokojené, koupí za mince, kdo je má – celé mince, celé kusy, součet plateb nula. Výchozí ceny
 // v mincích (90 kg obilí za minci): obilí 1/90 za kg, kráva 20/3, kožešina 4/45, muž 4. „Kupec“ je
-// cizí kupec (`merchant`).
+// cizí kupec (`merchant`). Kožešina má od 16. 12. 2026 výchozí cenu 1,2/90 mince (cena práce); testy,
+// které počítají s drahou kožešinou, jí dávají tržní cenu `FURS` = 8/90 (původní hodnota 8 kg obilí).
+const FURS: MarketPrices = { furs: 8 / 90 };
 
 /** Strana mincovní fáze – bez mincí, zboží i seznamu, dokud je `fields` nedoplní. */
 function party(key: string, fields: Partial<CoinParty> = {}): CoinParty {
@@ -67,7 +69,7 @@ describe('mincovní fáze – nákup za mince (markets.md – Rozhodnutí plánu
         party('host', { stock: { furs: 300 } }),
         party('kupec', { coins: 10, wants: { furs: 600 }, merchant: true }),
       ],
-      {},
+      FURS,
       1,
     );
     expect(c.trades).toEqual([{ seller: 'host', buyer: 'kupec', good: 'furs', amount: 112 }]);
@@ -87,9 +89,9 @@ describe('mincovní fáze – nákup za mince (markets.md – Rozhodnutí plánu
       ['host', 'a', 'families', 1],
       ['host', 'a', 'men', 1],
     ]);
-    // klisna 17,78 + 4 klády 1,78 + dvoukolák 3,56 + rodina 8 + muž 4 = 35,11 → 36
-    expect(c.payments).toEqual([{ buyer: 'a', seller: 'host', coins: 36 }]);
-    expect(purse(c, trip)).toBe(464);
+    // klisna 17,78 + 4 klády po 8/90 = 0,36 + dvoukolák 288/90 = 3,2 + rodina 8 + muž 4 = 33,33 → 34
+    expect(c.payments).toEqual([{ buyer: 'a', seller: 'host', coins: 34 }]);
+    expect(purse(c, trip)).toBe(466);
   });
 
   it('prodává napřed hostitel, pak výpravy podle příjezdu: 100 kožešin za 9 a 123 za 11 mincí', () => {
@@ -97,7 +99,7 @@ describe('mincovní fáze – nákup za mince (markets.md – Rozhodnutí plánu
     const host = party('host', { stock: { furs: 100 } });
     const trip = party('a', { stock: { furs: 300 } });
     const merchant = party('kupec', { coins: 20, wants: { furs: 600 }, merchant: true });
-    const c = coinClearing([host, trip, merchant], {}, 1);
+    const c = coinClearing([host, trip, merchant], FURS, 1);
     expect(c.trades).toEqual([
       { seller: 'host', buyer: 'kupec', good: 'furs', amount: 100 },
       { seller: 'a', buyer: 'kupec', good: 'furs', amount: 123 },
@@ -116,7 +118,7 @@ describe('mincovní fáze – nákup za mince (markets.md – Rozhodnutí plánu
           party('host', { stock: { furs } }),
           party('kupec', { coins: 10, wants: { furs }, merchant: true }),
         ],
-        {},
+        FURS,
         1,
       );
     // 11 kožešin stojí 0,98 mince – pod minci; 12 kožešin 1,07 – platí se 2
@@ -136,7 +138,7 @@ describe('mincovní fáze – nákup za mince (markets.md – Rozhodnutí plánu
     const merchant = party('kupec', { coins: 10, wants: { furs: 36 }, merchant: true });
     const c = coinClearing(
       [party('host', { stock: { furs: 11 } }), party('a', { stock: { furs: 36 } }), merchant],
-      {},
+      FURS,
       1,
     );
     expect(c.trades).toEqual([{ seller: 'a', buyer: 'kupec', good: 'furs', amount: 36 }]);
@@ -172,7 +174,7 @@ describe('mincovní fáze – nákup za mince (markets.md – Rozhodnutí plánu
     const host = party('host', { stock: { grain: 6000 } });
     const trip = party('a', { stock: { furs: 600 }, wants: { grain: 450 } });
     const merchant = party('kupec', { coins: 60, wants: { furs: 360 }, merchant: true });
-    const c = coinClearing([host, trip, merchant], {}, 1);
+    const c = coinClearing([host, trip, merchant], FURS, 1);
     expect(c.payments).toEqual([
       { buyer: 'kupec', seller: 'a', coins: 32 },
       { buyer: 'a', seller: 'host', coins: 5 },
@@ -357,7 +359,7 @@ describe('mince a zboží na trhu (markets.md – Rozhodnutí plánu 4, bod 3)',
   it('C je měšec nejvýš do hodnoty seznamu, W chtěné zboží, které na trhu je', () => {
     const c = coinClearing(
       [party('host', { stock: { furs: 120 } }), party('e', { coins: 60, wants: { furs: 360 } })],
-      {},
+      FURS,
       1,
     );
     expect(c.available).toBeCloseTo(32, 9);
@@ -374,10 +376,10 @@ describe('mince a zboží na trhu (markets.md – Rozhodnutí plánu 4, bod 3)',
       party('b', { coins: 40 }),
       party('e', { coins: 60, wants: { furs: 360 } }),
     ];
-    const c = coinClearing(parties, {}, 1);
+    const c = coinClearing(parties, FURS, 1);
     expect(c.available).toBeCloseTo(32, 9);
     expect(c.sought).toBeCloseTo(32, 9);
-    const twice = coinClearing(parties, {}, 2);
+    const twice = coinClearing(parties, FURS, 2);
     expect(twice.available).toBeCloseTo(60, 9); // měšec 60 < seznam 64
     expect(twice.sought).toBeCloseTo(64, 9);
   });
@@ -390,7 +392,7 @@ describe('mince a zboží na trhu (markets.md – Rozhodnutí plánu 4, bod 3)',
         party('e1', { coins: 100, wants: { furs: 360 } }),
         party('e2', { coins: 4, wants: { furs: 90, honey: 60 } }),
       ],
-      {},
+      FURS,
       1,
     );
     // C = min(5, 20) + min(100, 32) + min(4, 12); W = kožešiny min(450, 240) × 8/90 + obilí 900 ÷ 90
@@ -401,7 +403,7 @@ describe('mince a zboží na trhu (markets.md – Rozhodnutí plánu 4, bod 3)',
   it('na trhu není nic z toho, co výprava shání: W = 0 a hladina se nehne', () => {
     const c = coinClearing(
       [party('host', { stock: { grain: 6000 } }), party('e', { coins: 60, wants: { furs: 360 } })],
-      {},
+      FURS,
       1.5,
     );
     expect(c).toMatchObject({ trades: [], payments: [], sought: 0 });
@@ -426,7 +428,7 @@ describe('mince a zboží na trhu (markets.md – Rozhodnutí plánu 4, bod 3)',
           merchant: true,
         }),
       ],
-      {},
+      FURS,
       1,
     );
     expect(c.trades).toEqual([
@@ -444,7 +446,7 @@ describe('mince a zboží na trhu (markets.md – Rozhodnutí plánu 4, bod 3)',
         party('host', { stock: { furs: 120 } }),
         party('kupec', { coins: Infinity, wants: { furs: 360 }, merchant: true }),
       ],
-      {},
+      FURS,
       1,
     );
     expect([alone.available, alone.sought]).toEqual([0, 0]);

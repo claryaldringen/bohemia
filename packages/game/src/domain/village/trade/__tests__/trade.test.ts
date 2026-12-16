@@ -176,11 +176,11 @@ describe('nástroje a dřevěné nářadí (markets.md – Rozhodnutí plánu 3,
 // Vozy na trhu (markets.md – Rozhodnutí plánu 3, bod 4): kusové zboží za dřevěným nářadím, zásoba
 // jsou volné vozy druhu, prodá se nejmladší volný, koupený je nový.
 describe('vozy na trhu (markets.md – Rozhodnutí plánu 3, bod 4)', () => {
-  it('hodnota 320 a 640 kg obilí za kus jako dřívější cena vozu, nese se 0 – táhnou voli', () => {
-    expect(TRADE_GOOD_VALUES.twoWheelCarts).toEqual({ valueKg: 320, carryKg: 0 });
-    expect(TRADE_GOOD_VALUES.fourWheelCarts).toEqual({ valueKg: 640, carryKg: 0 });
+  it('hodnota 288 a 576 kg obilí za kus (práce tesaře, klády po 8 a kování), nese se 0 – táhnou voli', () => {
+    expect(TRADE_GOOD_VALUES.twoWheelCarts).toEqual({ valueKg: 288, carryKg: 0 });
+    expect(TRADE_GOOD_VALUES.fourWheelCarts).toEqual({ valueKg: 576, carryKg: 0 });
     // dřívější cartValueKg: práce tesaře × den tesaře v obilí (2 kg za 0,5 čd dřevěného nářadí)
-    // + klády + kování za hodnotu nástrojů – 100 + 40 + 180 a 200 + 80 + 360
+    // + klády + kování za hodnotu nástrojů – 100 + 8 + 180 = 288 a 200 + 16 + 360 = 576 (kláda 8 od 16. 12. 2026)
     const dayKg = TRADE_GOOD_VALUES.woodTools.valueKg / CARPENTRY.woodToolsManDaysPerKg;
     for (const good of CART_GOODS) {
       const kind = cartGoodKind(good);

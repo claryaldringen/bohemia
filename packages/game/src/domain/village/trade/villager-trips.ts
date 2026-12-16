@@ -147,13 +147,14 @@ function isOn(day: number, date: { month: number; day: number }): boolean {
 /**
  * Cena zboží u vsi `villageId` v kg obilí (Rozhodnutí plánu 3, bod 7): cena trhu ze zprávy na pivo
  * × `MARKET.grainKgPerCoin`, bez zprávy výchozí (`TRADE_GOOD_VALUES`). Mince má cenu kurzu ÷ hladina
- * trhu cíle (`VillageNews.level`, chybí = 1; Rozhodnutí plánu 4, bod 3) – platí jí jen správce,
+ * trhu cíle (`VillageNews.level`, chybí = 1; Rozhodnutí plánu 4, bod 3), nejvýš kurz – zboží za cenu
+ * práce za ni při nízké hladině nekoupí víc – platí jí jen správce,
  * vesničané mince neutrácejí (bod 4). Gram zlata má pevnou cenu v mincích (`goldCoinPrice`), tedy cenu
  * mince × tato cena (plán 6 – gold.md, Pravidla 1).
  */
 export function priceKg(state: VillageState, villageId: string, good: TradeGood): number {
   const news = state.news?.find((n) => n.villageId === villageId);
-  if (good === COIN_GOOD) return MARKET.grainKgPerCoin / (news?.level ?? 1);
+  if (good === COIN_GOOD) return MARKET.grainKgPerCoin / Math.max(1, news?.level ?? 1);
   if (good === GOLD_GOOD) return priceKg(state, villageId, COIN_GOOD) * goldCoinPrice();
   const prices = news?.prices;
   return prices?.[good] === undefined

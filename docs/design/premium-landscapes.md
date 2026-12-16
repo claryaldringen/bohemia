@@ -1029,12 +1029,27 @@ chráněná jen řekou); ~~(8) ruda a hlína dnes skoro nic nedorovnají – zv�
 počítat až s prodejem železa a keramiky~~ – vyřešeno 4. 12. 2026: hřivny a keramika jsou zboží od
 začátku, ruda a hlína se počítají jako jejich prodej od začátku (Dorovnání assety níž).
 
+### Přeměřeno 16. 12. 2026 – hodnoty podle práce (návrh Clauda)
+
+Kláda, kámen, kůže a kožešina mají od 16. 12. 2026 hodnotu podle své práce
+([trhy](markets.md) – Ves neprodá pod cenou práce, Martin): kláda 8 kg obilí místo 40, m³ kamene 6
+místo 60, kůže 4 místo 20. Kláda se počítá bez 2 čd kácení a dovozu (dřív chybně 1 čd). Tabulky výš
+a níž jsou s dřívějšími hodnotami.
+
+- **Les** klesl z ≈ 8 600 na ≈ 1 700 kg ročně, u všech map skoro stejně. Medián nivy bez assetů klesl na
+  týchž 40 mapách z 25 258 na 18 287, o 6 971 kg. **Cíl dorovnání je proto 17 700 místo 24 700.**
+- **Po dorovnání** (`measure-premium-value.ts 48`, medián): průsmyk 17 842, niva 18 265, Skalní meandr
+  17 752, soutok 17 721 a v ohybu 17 699, niva na řece 17 714, meandr na řece 17 723, odříznutý
+  nováček 17 711. O víc než 0,5 t pod cílem zůstala jedna mapa odříznutého nováčka ze 48.
+- **Jednotky assetů, které se změnily:** lom 27 za násobek 30 m³ ročně (dřív 398), honitba ≈ 519 (≈ 570), hlína 430
+  (398; levnější dřevo do pece).
+
 ### Dorovnání assety – změřeno 2. 12. 2026 (návrh Clauda)
 
 Hodnota mapy se počítá při generování (`mapValue`, landscape.md – Hodnota mapy a dorovnání
 assety) stejnými převody jako měření výš; objížďku stezky nese výřez sídla (world.md – Objížďka
 úseku stezky). ~~**Cíl = 25 700 kg obilí ročně** – medián hodnoty nivy bez assetů na 44 mapách
-(25 711).~~ **Cíl = 24 700 kg obilí ročně** od 4. 12. 2026 – medián nivy bez assetů s obchodem
+(25 711).~~ **Cíl = 24 700 kg obilí ročně** od 4. 12. 2026 (od 16. 12. 2026 17 700 – Přeměřeno výš) – medián nivy bez assetů s obchodem
 z toku karavan (Změřeno – obchod z toku karavan výš). Mapa pod cílem dostane směs assetů: zásoba v náhodném pořadí (vlastní seed pokusu),
 každý asset v mezích velikosti tak velký, aby rozdíl co nejvíc zaplnil; asset, jehož nejmenší
 velikost by rozdíl přetáhla o víc než 120 kg, se přeskočí; dorovnává se do 60 kg pod cílem. Asset,

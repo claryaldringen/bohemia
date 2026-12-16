@@ -227,7 +227,7 @@ tím, že nabídku vazala odsouhlasí, nebo dá protinabídku – bez jeho souhl
   náklad vozů ÷ 2 500 kg, celé m³ (dvoukolák 400 kg = 0,16 m³ na jízdu, čtyřkolák 0,32 m³; za
   listopad se vůz otočí víckrát, takže ves bez vozu kámen nepošle vůbec). Zásilka kámen veze
   vozkou a pomocníkem na každý započatý náklad čtyřkoláku. V cílové vsi se kámen složí na hromadu
-  u cesty (`addStone`). Splátka počítá m³ za 60 kg obilí.
+  u cesty (`addStone`). Splátka počítá m³ za 6 kg obilí (do 16. 12. 2026 60).
 - **Víno** (litry; Martin 3. 12. 2026: víno smí vazal odvádět pánovi jako obilí nebo kámen, „ano“;
   [víno](wine.md); podrobnosti návrh Clauda): přebytek vsi je víno nad roční potřebu vsi (pití
   a přijímání), nekazí se. Doprava jako obilí (litr = kg) – nosiči, vozy i čluny. V cílové vsi

@@ -543,10 +543,10 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     expect(w.vassalages.breachLog).toEqual([]);
   });
 
-  it('správce odvede napřed mincemi: 10 klád za 5 mincí, bez neplnění', async () => {
+  it('správce odvede napřed mincemi: 10 klád za 1 minci, bez neplnění', async () => {
     const w = await world();
     w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
-    // výchozí ceny: kláda 40 ÷ 90 mince, 10 klád = 4,4 → 5 mincí
+    // výchozí ceny: kláda 8 ÷ 90 mince, 10 klád = 0,89 → 1 mince
     withCoins(w, 100, 1);
     await openAnnualDialogs(w.deps, { today: NOV_1 });
     expect(await answerAbsentLevies(w.deps, { today: due })).toBe(1);
@@ -554,8 +554,8 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     expect(w.notices.notices.find((n) => n.kind === 'levy-steward')!.payload).toMatchObject({
       short: false,
       parts: [
-        { good: 'logs', sent: 0, agreed: 10, coins: 5, byCoins: 10 },
-        { good: 'coins', sent: 5, agreed: 0 },
+        { good: 'logs', sent: 0, agreed: 10, coins: 1, byCoins: 10 },
+        { good: 'coins', sent: 1, agreed: 0 },
       ],
     });
   });
