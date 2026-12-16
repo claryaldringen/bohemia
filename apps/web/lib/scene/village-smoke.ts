@@ -3,7 +3,7 @@ import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { Sprite } from '@babylonjs/core/Sprites/sprite';
-import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager';
+import { SpriteManager } from './sprite-manager';
 import { OFFICIAL_WORLD, type WorldClock } from '@bohemia/game';
 import type { Rgb } from './season-look';
 import {

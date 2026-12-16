@@ -47,6 +47,11 @@ export class InstanceHider {
     ) => void,
   ) {}
 
+  /** Uvolněná scéna: zapomene meshe a jejich původní instance (`LandscapeScene.releaseData`). */
+  release(): void {
+    this.tracked.length = 0;
+  }
+
   /** Zaznamená meshe s nehybnými instancemi (`setStaticInstances`) po načtení krajiny. */
   track(meshes: readonly Mesh[]): void {
     for (const mesh of meshes) {

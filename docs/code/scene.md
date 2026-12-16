@@ -12,6 +12,17 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `scene.pick` na terénu (516 tisíc trojúhelníků); shodu hlídá `terrain-pick.test.ts` proti
   `scene.pick` v NullEngine.
 
+- **Uvolnění scény** (cizí nebo známá mapa místo vsi, CR 2. kola): `dispose` po uvolnění
+  Babylonu zahodí odkazy na data (`releaseData` – ves, pole, terén, les…), protože starou
+  `LandscapeScene` může dál držet zastaralý uzávěr Reactu (úklid efektu z renderu `VillageGame`,
+  do kterého minifikátor vložil hooky, drží kontext renderu i se scénou té doby). `SpriteManager`
+  se bere jen z `sprite-manager.ts`: Babylon zapisuje metody sprajtů do `Scene.prototype` až
+  v konstruktoru prvního SpriteManageru a minifikátor tělo registrace vložil do konstruktoru –
+  metody prototypu pak navždy držely první SpriteManager stránky i s jeho scénou; modul
+  registraci spustí už při načtení (hlídá `sprite-manager.test.ts`). Vlkov (halda po 2× GC):
+  po načtení 302 MB, po 1., 2. a 3. návratu ze známé mapy dřív 484 / 487 / 488 MB, teď
+  313 / 315 / 315 MB.
+
 - **Rozložení `LandscapeScene`** (`landscape-scene.ts`, rozděleno 11. 11. 2026 – čistý
   refaktoring, chování a vzhled beze změny): třída je **fasáda** s veřejným API pro React
   (`GameView`, HUD, `/dev/landscape`) a drží části scény (renderer vsi, zvířata, lidé, pěšiny,

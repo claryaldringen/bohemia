@@ -646,5 +646,10 @@ export class SceneWarView {
     this.marker?.dispose();
     this.hunt?.dispose();
     this.travellerCarts?.dispose();
+    // uvolněnou scénu může držet zastaralý uzávěr Reactu – bez odkazů na meshe a data
+    // (LandscapeScene.releaseData)
+    this.army = this.marker = this.hunt = this.travellerCarts = null;
+    this.war = this.campaignWar = this.fightWar = this.huntView = this.trail = this.lit = null;
+    this.journeys = this.travellers = this.travellerPlans = this.journeyCartPlans = [];
   }
 }

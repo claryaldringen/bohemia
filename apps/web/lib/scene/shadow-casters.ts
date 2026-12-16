@@ -16,6 +16,13 @@ export class ShadowCasters {
   private deciduous: Mesh[] = [];
   private bare = false;
 
+  /** Uvolněná scéna: zahodí odkazy na stínovou mapu a meshe (`LandscapeScene.releaseData`). */
+  release(): void {
+    this.shadows = null;
+    this.pending.length = 0;
+    this.deciduous = [];
+  }
+
   /** Stínová mapa slunce (null – ještě nevznikla). */
   get sun(): SunShadows | null {
     return this.shadows;
