@@ -333,9 +333,17 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   převýšením do `FLAT_RELIEF_M` hned; scéna, ne herní data – výšku dává `groundHeight`); hromada se dá
   vybrat klikem (`LogPile.pickable()` → `pickVillageTarget` `logPiles`, cíl `log-pile`, panel
   `selection/log-pile.tsx` – ikona dřeva a počet klád, rámeček z půdorysu);
-  předchozí volné místo zůstane (hromada neskáče) a místo se nehledá znovu při každém pokáceném
-  stromu – hromadě bez místa jen po každých `RETRY_REMOVED` pokácených; hromady se navzájem
-  nepřekrývají (`pileCorners` ostatních jde do `isFree`). **Hromady kamene** (návrh Clauda) leží na volném místě stejným hledáním jako klády –
+  místa drží `LogPileSites` (`log-pile-sites.ts`, bez Babylonu): místo hromady se ověří, jen když
+  ve vsi přibylo nebo ubylo něco z toho, co místa omezuje (`freeKeys` – políčka a natočené díly
+  polí a hřbitovů, obydlí, body cest, hromady kamene, posunutá jiná hromada) – předchozí volné
+  místo zůstane (hromada neskáče), jinak se hledá nové, takže hromada nezůstane na novém poli,
+  stavbě ani cestě; hromada bez místa hledá znovu, jen když něco ubylo (přibývání místo
+  neuvolní), nebo po každých `RETRY_REMOVED` pokácených stromech; stejná ves znovu ze serveru nic
+  nehledá. Hromady se navzájem nepřekrývají (`pileCorners` ostatních jde do `isFree`). `isFree`
+  zkouší napřed levné testy (políčka, voda, obydlí a jiné hromady s předtestem obdélníku), pak
+  vzdálenost od os cest jen u cest, jejichž obdélník rozšířený o `ROAD_CLEAR_M` místo zasahuje,
+  a stojící překážky – místa vyjdou přesně jako dřív (srovnávací test s původním hledáním
+  `__tests__/log-pile-reference.ts` na náhodných vsích). **Hromady kamene** (návrh Clauda) leží na volném místě stejným hledáním jako klády –
   `stoneStackSite` (společné `stackSite` s `logStackSite`; půdorys `LogPileSite.size` – čtverec
   kolem kruhu dílů `stackRadius`): kotva u cesty (`road` ze `StoneStack`) napřed, jinak po
   kružnicích do STACK_REACH_M, mimo staveniště a obydlí, díly polí, hřbitovy, cesty, vodu, stojící

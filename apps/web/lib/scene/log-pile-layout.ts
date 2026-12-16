@@ -247,10 +247,10 @@ export function logPileSite(
     const [x, z] = localToWorld(home.position, lx, lz);
     return { x, z, rotation: home.position.rotation + turn };
   });
-  const context = freeContext(village);
+  const context = freeContext(village, landscape.size);
   return (
     sites.find((site) =>
-      isFree(landscape, village, context, layer, changes, site, {
+      isFree(landscape, context, layer, changes, site, {
         homeId: home.id,
         margin: FREE_MARGIN_M,
         blocks: () => true,
@@ -335,15 +335,15 @@ function stackSite(
     blocks: (kind: ObstacleKind) => !STACK_TOLERATED.has(kind),
     dense: true,
   };
-  const context = freeContext(village);
-  if (previous && isFree(landscape, village, context, layer, changes, previous, options)) {
+  const context = freeContext(village, landscape.size);
+  if (previous && isFree(landscape, context, layer, changes, previous, options)) {
     return previous;
   }
   // nejrovnější volné místo: první dost rovné se bere hned, jinak to s nejmenším převýšením
   // (při shodě dřívější v pořadí hledání) – hromada neleží zanořená do svahu
   const best: { site: LogPileSite | null; relief: number } = { site: null, relief: Infinity };
   const consider = (site: LogPileSite): boolean => {
-    if (!isFree(landscape, village, context, layer, changes, site, options)) return false;
+    if (!isFree(landscape, context, layer, changes, site, options)) return false;
     const relief = height ? siteRelief(site, height) : 0;
     if (relief < best.relief) {
       best.site = site;
@@ -392,35 +392,157 @@ export function siteRelief(site: LogPileSite, height: (x: number, z: number) => 
 }
 
 /**
- * Co se pro test volného místa počítá ze vsi jednou na hledání (ne pro každé zkoušené místo –
- * hledání zkouší stovky míst): obsazená políčka polí a hřbitovů, natočené díly a plochy obydlí.
+ * Co se pro test volného místa počítá ze vsi jednou (ne pro každé zkoušené místo – hledání zkouší
+ * tisíce míst): obsazená políčka polí a hřbitovů, natočené díly, plochy obydlí a cesty s obdélníkem
+ * kolem osy rozšířeným o ROAD_CLEAR_M (cesty daleko od místa se vůbec neměří).
  */
 interface FreeContext {
-  taken: Set<string>;
+  /** Políčka polí a hřbitovů (`y × size + x`) – jen políčka v krajině. */
+  taken: Set<number>;
   turned: CellSquare[];
-  dwellings: { id: number; plot: boolean; area: Point[] }[];
+  dwellings: { id: number; plot: boolean; area: Point[]; box: Box }[];
+  roads: { points: readonly { x: number; z: number }[]; box: Box }[];
 }
 
-function freeContext(village: FreeVillage): FreeContext {
-  const taken = new Set<string>();
+/** Obdélník v osách světa: [minX, minZ, maxX, maxZ]. */
+type Box = readonly [number, number, number, number];
+
+function boxOf(points: readonly (readonly [number, number])[]): Box {
+  let minX = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxZ = -Infinity;
+  for (const [x, z] of points) {
+    minX = Math.min(minX, x);
+    minZ = Math.min(minZ, z);
+    maxX = Math.max(maxX, x);
+    maxZ = Math.max(maxZ, z);
+  }
+  return [minX, minZ, maxX, maxZ];
+}
+
+/** Obdélníky se nedotýkají (stejně ostře jako `polygonsOverlap`). */
+function boxesApart(a: Box, b: Box): boolean {
+  return a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1];
+}
+
+/** Obdélníky půdorysů jiných hromad – pole půdorysů se mezi hledáními nemění, jen přibývá. */
+const boxes = new WeakMap<readonly Point[], Box>();
+
+function cachedBox(polygon: readonly Point[]): Box {
+  let box = boxes.get(polygon);
+  if (!box) {
+    box = boxOf(polygon);
+    boxes.set(polygon, box);
+  }
+  return box;
+}
+
+/**
+ * Co z vsi omezuje místa hromad, po položkách (políčka a natočené díly polí a hřbitovů, obydlí,
+ * cesty, hromady kamene) – `LogPileSites` podle nich pozná, jestli se něco přidalo (místo hromady
+ * je třeba ověřit) nebo ubralo (hromada bez místa ho může najít).
+ */
+export interface FreeKeys {
+  /** Políčka, natočené díly a obydlí – hromada u obydlí (`logPileSite`) jiné nepotřebuje. */
+  ground: Set<string>;
+  roads: Set<string>;
+  stones: Set<string>;
+}
+
+export function freeKeys(village: FreeVillage & Pick<SceneVillage, 'stoneStacks'>): FreeKeys {
+  const ground = new Set<string>();
+  for (const p of [
+    ...village.fields.flatMap((f) => f.parts),
+    ...(village.cemeteries ?? []).flatMap((c) => c.squares),
+  ]) {
+    ground.add(
+      isRotatedSquare(p) ? `r${p.x},${p.z},${p.size},${p.rotation}` : `t${p.cell.x},${p.cell.y}`,
+    );
+  }
+  for (const d of village.dwellings) {
+    ground.add(
+      `d${d.id}|${dwellingFreeArea(d).join(';')}|${JSON.stringify(footprintRect(d))}|` +
+        `${JSON.stringify(d.position)}|${JSON.stringify(d.plot ?? null)}`,
+    );
+  }
+  const roads = new Set(
+    (village.roads ?? []).map((road) => road.points.map((p) => `${p.x},${p.z}`).join(';')),
+  );
+  const stones = new Set(stoneFootprints(village).map((corners) => corners.join(';')));
+  return { ground, roads, stones };
+}
+
+/** Rezerva obdélníku cesty navíc k ROAD_CLEAR_M (m) – zaokrouhlení vzdálenosti cestu nevyřadí. */
+const ROAD_BOX_SLACK_M = 0.01;
+
+/** Kontext podle vsi – při opakovaném hledání nad touž vsí (všechny hromady) se staví jednou. */
+const contexts = new WeakMap<
+  FreeVillage,
+  { parts: FreeVillage; size: number; context: FreeContext }
+>();
+
+/** Kam hromada u obydlí nesmí: pozemek, bez něj vyklizená plocha kolem obydlí. */
+function dwellingFreeArea(d: FreeVillage['dwellings'][number]): Point[] {
+  return d.plot ? dwellingArea(d) : dwellingClearing(d.type, d.position, dwellingShape(d));
+}
+
+function freeContext(village: FreeVillage, size: number): FreeContext {
+  const cached = contexts.get(village);
+  if (
+    cached &&
+    cached.size === size &&
+    cached.parts.fields === village.fields &&
+    cached.parts.dwellings === village.dwellings &&
+    cached.parts.cemeteries === village.cemeteries &&
+    cached.parts.roads === village.roads
+  ) {
+    return cached.context;
+  }
+  const taken = new Set<number>();
   // natočené díly (fields.md – Natočené stavby) nejsou políčka – test bodu v jejich osách
   const squares = [
     ...village.fields.flatMap((f) => f.parts),
     ...(village.cemeteries ?? []).flatMap((c) => c.squares),
   ];
   const turned = squares.filter((p) => isRotatedSquare(p));
-  for (const p of squares) if (!isRotatedSquare(p)) taken.add(`${p.cell.x},${p.cell.y}`);
-  const dwellings = village.dwellings.map((d) => ({
-    id: d.id,
-    plot: Boolean(d.plot),
-    area: d.plot ? dwellingArea(d) : dwellingClearing(d.type, d.position, dwellingShape(d)),
-  }));
-  return { taken, turned, dwellings };
+  for (const p of squares) {
+    // díl mimo krajinu žádné políčko neobsadí
+    const { x, y } = p.cell;
+    if (isRotatedSquare(p) || x < 0 || y < 0 || x >= size || y >= size) continue;
+    taken.add(y * size + x);
+  }
+  const dwellings = village.dwellings.map((d) => {
+    const area = dwellingFreeArea(d);
+    return { id: d.id, plot: Boolean(d.plot), area, box: boxOf(area) };
+  });
+  const reach = ROAD_CLEAR_M + ROAD_BOX_SLACK_M;
+  const roads = (village.roads ?? []).map((road) => {
+    const [minX, minZ, maxX, maxZ] = boxOf(road.points.map((p): Point => [p.x, p.z]));
+    const box: Box = [minX - reach, minZ - reach, maxX + reach, maxZ + reach];
+    return { points: road.points, box };
+  });
+  const context = { taken, turned, dwellings, roads };
+  contexts.set(village, {
+    size,
+    parts: {
+      fields: village.fields,
+      dwellings: village.dwellings,
+      cemeteries: village.cemeteries,
+      roads: village.roads,
+    },
+    context,
+  });
+  return context;
 }
 
+/**
+ * Je místo `site` volné? Testy jdou od levných (políčka, voda, obydlí, jiné hromady) k drahým
+ * (vzdálenost od os cest – jen cesty, jejichž obdélník místo zasahuje; stojící překážky) – výsledek
+ * na pořadí nezávisí, hledání skončí u prvního neúspěchu.
+ */
 function isFree(
   landscape: Landscape,
-  village: FreeVillage,
   context: FreeContext,
   layer: ObstacleLayer,
   changes: ObstacleChanges,
@@ -440,32 +562,39 @@ function isFree(
   const { width, depth } = siteSize(site);
   const corners = rectangleCorners(site.x, site.z, width, depth, site.rotation);
   const points: Point[] = [...corners, [site.x, site.z]];
-  for (const other of options.occupied ?? []) {
-    if (polygonsOverlap(corners, other)) return false;
-  }
   if (options.dense) {
     for (let k = 0; k < corners.length; k++) {
       const a = corners[k]!;
       const b = corners[(k + 1) % corners.length]!;
       points.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
     }
-    for (const road of village.roads ?? []) {
-      if (points.some(([x, z]) => distanceToPolyline({ x, z }, road.points) < ROAD_CLEAR_M)) {
-        return false;
-      }
-    }
   }
   const { taken, turned } = context;
   for (const [x, z] of points) {
     const tile = tileOfWorldPoint(landscape, x, z);
     if (!tile || surfaceAt(landscape, tile.x, tile.y) === 'water') return false;
-    if (taken.has(`${tile.x},${tile.y}`)) return false;
+    if (taken.has(tile.y * landscape.size + tile.x)) return false;
     if (turned.some((p) => squareContains(p, x, z))) return false;
   }
+  // obdélníky mimo půdorys se nepřekrývají (polygonsOverlap by to zjistil taky, jen dráž)
+  const box = boxOf(corners);
   for (const d of context.dwellings) {
     // vlastní pozemek je oplocený a plný záhonů – hromada leží za plotem
     if (d.id === options.homeId && !d.plot) continue;
-    if (polygonsOverlap(corners, d.area)) return false;
+    if (!boxesApart(box, d.box) && polygonsOverlap(corners, d.area)) return false;
+  }
+  for (const other of options.occupied ?? []) {
+    if (!boxesApart(box, cachedBox(other)) && polygonsOverlap(corners, other)) return false;
+  }
+  if (options.dense) {
+    const near = boxOf(points);
+    for (const road of context.roads) {
+      // bod blíž než ROAD_CLEAR_M od osy leží v obdélníku cesty rozšířeném o ROAD_CLEAR_M
+      if (boxesApart(near, road.box)) continue;
+      if (points.some(([x, z]) => distanceToPolyline({ x, z }, road.points) < ROAD_CLEAR_M)) {
+        return false;
+      }
+    }
   }
   const margin = rectangleCorners(
     site.x,
