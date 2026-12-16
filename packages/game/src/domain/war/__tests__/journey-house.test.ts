@@ -190,6 +190,20 @@ describe('Útěk z domu (groups.md, řádky 40 a 51)', () => {
     expect(r.adoptions.flatMap((a) => a.body.people)).toHaveLength(2);
   });
 
+  it('celá ves domu odešla (opuštěná ves spí) – zajatec po 3 dnech odejde domů, nezmizí', () => {
+    // r2-people-files – nález 3: opuštěná ves není zaniklá (`villageGone`), ale skupina v domě běží
+    // dál (`villageAt` vrací uložený stav spící vsi) a nikdo ji nehlídá
+    const vs = villages();
+    const { state, world } = housed(vs);
+    vs.lhota = { ...vs.lhota!, people: [], abandonedDay: vs.lhota!.lastDay };
+    const r = run(state, [], world, (s) => s.tick <= state.tick + WAIT);
+    expect(insideOf(r.state)).toEqual([]);
+    expect(r.state.members.some((m) => m.captive)).toBe(false);
+    expect(kinds(r.events, 'captive-left')).toHaveLength(2);
+    expect(kinds(r.events, 'captive-reconciled')).toEqual([]);
+    expect(r.adoptions.flatMap((a) => a.body.people)).toHaveLength(2);
+  });
+
   it('ves zajatce zanikla – neutíká', () => {
     const { state, world } = housed(villages(false));
     const r = run(state, [], world, (s) => s.tick <= state.tick + WAIT + DAY);
