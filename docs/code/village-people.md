@@ -995,7 +995,9 @@ deadlineDay`; vyrazí hned, správce na cestě vypnutý, první zemnici umístí
 arrivesDay } }` (volitelné). Nastaví ho `succeedLord` (`succession.ts`), když po smrti vojvody
   není ve vsi žádný muž rodu (`dynasty.lordId = null`); starší ves bez vojvody ji dostane z
   `withAwaitingLord` (v seznamu převodů za `withDynasty`; den = `dynasty.endedDay`, jednou
-  a idempotentně, jen když `lordId === null`).
+  a idempotentně, jen když `lordId === null`). Nastoupí-li ve vsi muž rodu, který se do ní dostal
+  jinak (rodina nastěhovaného – `settleHousehold`), `succeedLord` čekání i `dynasty.endedDay` smaže
+  jako `settleAppointee` – další vojvoda se neposílá.
 - **Doména** `domain/village/people/appoint-lord.ts` (čisté funkce): `appointCandidate(villages,
 targetVillageId, day, exclude)` – nejstarší muž rodu od `APPOINT_LORD.minAge` (16) let v jiné
   živé vsi, který není vojvodou své vsi, jejím nástupcem (`successorOf`) ani v `exclude` (hráčův

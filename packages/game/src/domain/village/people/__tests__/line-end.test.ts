@@ -58,6 +58,18 @@ describe('konec rodu ve vsi (succeedLord)', () => {
     expect(s.dynasty?.endedDay).toBe(DAY + 3);
   });
 
+  it('muž rodu nastěhovaný do vsi bez vojvody nastoupí a ves přestane čekat (village-conquest.md)', () => {
+    const s = lordVillage();
+    die(s, [10], DAY + 3);
+    expect(s.awaitingLord).toEqual({ sinceDay: DAY + 3 });
+    // rodina nastěhovaného z výpravy (`settleHousehold`) přivedla syna muže rodu
+    s.people.push({ id: 30, bornDay: DAY - 7000, dwellingId: 1, sex: 'male', line: true });
+    expect(succeedLord(s, DAY + 8).map((e) => e.kind)).toEqual(['lord']);
+    expect(s.dynasty?.lordId).toBe(30);
+    expect(s.awaitingLord).toBeUndefined();
+    expect(s.dynasty?.endedDay).toBeUndefined();
+  });
+
   it('ves bez rodu nic nezapisuje', () => {
     const s = lordVillage();
     s.dynasty = { lordId: null, lords: [] };
