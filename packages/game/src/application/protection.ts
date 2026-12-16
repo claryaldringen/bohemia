@@ -130,11 +130,18 @@ async function sendGroupsHome(
     }
     const homeCell = input.place.worldCell;
     const hostCell = hostPlace?.worldCell;
+    // muži, kteří k chráněné vsi ještě nedošli, ji opustí, až dojdou – jinak by `guests-arrive`
+    // přišlo po `guests-leave` a ves by je živila jako hosty navždy
+    const ids = new Set(personIds);
+    const reached = input.home.state.people
+      .filter((p) => ids.has(p.id))
+      .reduce((day, p) => Math.max(day, p.away?.atHostFrom ?? day), input.today);
     await sendGuardsHome(deps, {
       hostId: host.id,
       homeId: input.home.id,
       personIds,
       refId,
+      leaveDay: reached,
       route:
         homeCell && hostCell
           ? {
@@ -391,14 +398,21 @@ export async function sendGuardsHome(
     refId: string;
     route: { home: WorldCell; host: WorldCell; stages: readonly number[] } | null;
     today: number;
+    /**
+     * Den propuštění (chybí – dnes): muži na cestě k chráněné vsi (`away.atHostFrom` po dnešku)
+     * dojdou a hned jdou domů – ves je propustí v den příchodu (`guests-arrive` téhož dne je dřív).
+     */
+    leaveDay?: number;
     refs: { leave: string; home: string };
   },
 ): Promise<void> {
-  // domů od propuštění – v zimě sněhem (travel.md – Pravidla 1, sníh)
-  const untilDay = input.today + (input.route ? returnLegDays(input.route.stages, input.today) : 0);
+  const leaveDay = Math.max(input.today, input.leaveDay ?? input.today);
+  // domů od propuštění – v zimě sněhem (travel.md – Pravidla 1, sníh); `away-ends` jde dnes, ať
+  // muže druhé odvolání nenajde – u hostitele nejedli (`atHostUntil` dnes, před `atHostFrom`)
+  const untilDay = leaveDay + (input.route ? returnLegDays(input.route.stages, leaveDay) : 0);
   await deps.villages.inbox.post({
     villageId: input.hostId,
-    day: input.today,
+    day: leaveDay,
     ref: input.refs.leave,
     body: {
       kind: 'guests-leave',

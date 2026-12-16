@@ -2443,8 +2443,10 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   `protection` do odvolání: doma `away` bez `untilDay`, host do konce světa; `protection-sent`
   a kronika vazala `protection` `sent` – „Bořivoj poslal 4 muže na ochranu.“),
   `recallProtection(deps, { playerId, vassalageId, villageId, today })` – schránka chráněné vsi
-  `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za dny cesty
-  tempem výprav, `sendGuardsHome`; noha zpět do registru cest – world.md, Registr cest);
+  `guests-leave` (dnes, `dismissGuests`; muži, kteří ještě nedošli, v den příchodu `atHostFrom` –
+  `leaveDay`, jinak by `guests-arrive` přišlo po propuštění a ves by je živila navždy), domovské vsi
+  `away-ends` (dnes; `endAway` – návrat za dny cesty tempem výprav od propuštění, `sendGuardsHome`;
+  noha zpět do registru cest – world.md, Registr cest);
   `protection-recalled` a kronika vazala `protection` `recalled` („Bořivoj odvolal muže z
   ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>:<poslání>` (`parseProtectionRef`;
   poslání `sendTag` = `<den>.<nejnižší id mužů vsi>` – každé poslání z téže vsi má vlastní odkaz,

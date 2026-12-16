@@ -392,3 +392,41 @@ describe('ochrana – víc poslání z téže vsi', () => {
     expect(guards(home)).toEqual([]);
   });
 });
+
+describe('ochrana – odvolání dřív, než muži dojdou', () => {
+  it('odvolání i konec dohody před příchodem: chráněná ves je nenechá jako hosty, muži jsou doma', async () => {
+    for (const end of ['recall', 'ended'] as const) {
+      const w = await guarded();
+      const day = DAY + 1;
+      expect(day).toBeLessThan(w.arrive);
+      if (end === 'recall') {
+        const base = { playerId: LORD, vassalageId: w.vassalageId, villageId: w.hostId };
+        expect(await recallProtection(w.deps, { ...base, today: day })).toEqual({
+          ok: true,
+          men: 3,
+        });
+      } else {
+        expect(await w.vassalages.end(w.vassalageId, 'escheat', NOW)).toBe(true);
+        for (const id of w.homes) {
+          const village = (await w.villages.find(id))!;
+          const settlement = (await w.settlements.find(village.settlementId))!;
+          await releaseEndedProtection(
+            { vassalages: w.vassalages, settlements: w.settlements, villages: w.villages },
+            { village, settlement, today: day },
+          );
+        }
+      }
+      // hosté dojdou až po propuštění – chráněná ves je nesmí živit navždy
+      expect((await afterInbox(w.villages, w.hostId, w.arrive + 1)).guests).toBeUndefined();
+      for (const id of w.homes) {
+        const home = await afterInbox(w.villages, id, day);
+        const guards = home.people.filter((p) => p.away?.kind === 'protection');
+        expect(guards.length).toBeGreaterThan(0);
+        // domů až od chráněné vsi – cesta tam a zpět
+        for (const p of guards) expect(p.away!.untilDay).toBeGreaterThan(p.away!.atHostFrom!);
+        returnHome(home, Math.max(...guards.map((p) => p.away!.untilDay!)));
+        expect(home.people.some((p) => p.away !== undefined)).toBe(false);
+      }
+    }
+  });
+});
