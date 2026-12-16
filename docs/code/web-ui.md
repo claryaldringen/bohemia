@@ -130,7 +130,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `pieces` (otisky, které klient má – `knownViewPieces`, ověřené `knownPiecesOf`), server shodné kusy
   vynechá (`pieces.omitted`) a klient je doplní ze svého pohledu (`unpackViewPieces` před
   `keepSceneData`). Kus, který klient nemá, = `lost` → pohled bez otisku i bez kusů
-  (`withoutStamp`), další dotaz dostane celý. Server nic nepamatuje; akce vracejí celý pohled.
+  (`withoutStamp`), další dotaz dostane celý. Server nic nepamatuje; stránka `/game` a akce
+  (`villageAction`, `selectVillage`) vracejí celý pohled, ale s otisky (`withPieceKeys`) – první
+  denní obnova po otevření hry i obnova po akci tak dostanou jen změněné kusy (Vlkov ≈ 0,23 MB
+  místo 2,5 MB). Akce otisky klienta nedostávají (každé volání akce má vlastní vstup), jejich
+  odpověď zůstává celá.
   Vlkov: odpověď za herní den 240–800 kB místo ≈ 1,55 MB (za den se změní desítky dílů z 3 783),
   první pohled ≈ 1,60 MB (s vstupem vozových tras, valy cest ze scény).
 - **Jeden dopočet vsí naráz** (`lib/exclusive.ts`): `updateVillage` ukládá s optimistickým zámkem
