@@ -826,7 +826,7 @@ minChance = 0)` – pod mezí `{ fired: false }` bez losu, jinak `{ fired: true,
   `surrender.ts` a `captives.ts` stav tažení nečtou – beze změny.
 - **Skupina výpravy jako hostitel** (Úloha B4 – `journey-raid.ts`, `raidHostOf`; journey.md – Útok
   skupiny na ves) – `raidTick` a `reportRaid` nad hostitelem z výpravy; `reportRaid(s, ctx, out,
-capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf`), tažení ji nedává (`lootCapacity`).
+capacityKg)` dostane nosnost skupiny (lidé a vozy – `capacityOf` bez těch, kdo v témže taktu padli, jsou raněni či se vzdali – `leavingCarriers`), tažení ji nedává (`lootCapacity`).
   Háčky skupiny: `turnBack` boj ukončí (`leaveBattle`), `syncControl` a `lookAtTarget` nic.
   Přidání do běžícího boje (Úloha B4b) – `admitAttackers(s, ctx)` (`raid.ts`, volá jen `raidStep`
   před `raidTick`): kdo z hostitele stojí na nohou na mapě cíle a v boji ještě není (bojovník s jeho
