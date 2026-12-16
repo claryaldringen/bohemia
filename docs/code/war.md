@@ -2416,9 +2416,13 @@ caught? })` – krok výpravy (`StepJourneysDeps.summons`, `deliverAll` – udá
   (vassalage.md – Panel rodu) a maxima NPC. **Doba služby** (12k): vedení muži (`lead`, NPC vojvoda)
   dostanou `serviceDays` = dny svolání (`musterMen`), muži ze služby ve výpravě pána konec služby
   hosta – journey.md, Svolaní muži. `answerSummons(deps, { playerId, dialogId, men, message,
-today })` – jen muži rodu schopní služby z vlastních vsí, podmíněné `answer` s odpovědí v těle,
-  pak `sendMen` (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny
-  na políčko tam i zpět, kronika `people-away`); `short` (míň, než pán chtěl, i s muži vazalů na
+today })` – jen muži rodu schopní služby z vlastních vsí; `dispatchSummons` (pod zámkem
+  `summons:<dialog>` – druhá odpověď naráz uvidí zodpovězený dialog) napřed `sendMen` po vsích
+  (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny na políčko tam
+  i zpět, kronika `people-away`; chyba jedné vsi ostatní nezastaví), pak podmíněné `answer` s tím,
+  kdo skutečně odešel (`servingOn` – `away.refId` `summons:<dialog>` ve všech vsích rodu, i po
+  přerušení dřívějšího pokusu; r2-war-rest – nález 5); neodešel-li nikdo z vybraných, dialog zůstane
+  otevřený a vrátí se důvod; `short` (míň, než pán chtěl, i s muži vazalů na
   jeho svolání – `forDialogId`) je jen údaj – neplnění ani kronika nejsou (groups.md, bod 29);
   `summons-sent` pánovi a kronika pána i vazala `summons-sent` (`vassal`, `men`, `escort`, `riders`,
   `lead`, `steward` – „Ctibor poslal na svolání 3 muže.“, „Ctibor vedl na svolání 5 mužů.“; ref
