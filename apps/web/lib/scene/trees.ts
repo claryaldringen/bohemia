@@ -1,6 +1,5 @@
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import '@babylonjs/loaders/glTF';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -8,7 +7,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyGammaFog } from './gamma-fog';
-import { instanceIds, setStaticInstances } from './instanced-model';
+import { instanceIds, loadModelContainer, setStaticInstances } from './instanced-model';
 import { TREE_MODELS, type TreeModel, type TreePlacement } from './obstacle-scenery';
 import { applySeasonModel } from './season-materials';
 
@@ -40,7 +39,7 @@ export async function addTrees(
     TREE_MODELS.map(async (model) => {
       const trees = placements.filter((tree) => tree.model === model);
       if (trees.length === 0) return null;
-      const container = await LoadAssetContainerAsync(`${options.baseUrl}${model}.glb`, scene);
+      const container = await loadModelContainer(`${options.baseUrl}${model}.glb`, scene);
       if (scene.isDisposed) return null;
       container.addAllToScene();
       for (const material of container.materials) prepareTreeMaterial(model, material);

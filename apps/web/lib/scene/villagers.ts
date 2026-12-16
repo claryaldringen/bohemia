@@ -19,7 +19,6 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
@@ -38,6 +37,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { obstacleIndex, obstacleStatus, obstaclesNear, type ObstacleLayer } from '@bohemia/game';
 import { squareObstacles } from './clearing-slash-layout';
+import { loadModelContainer } from './instanced-model';
 import type { SceneVillage } from '../village-view';
 import { caravanFigureKey, caravanPoints } from './caravan';
 import type { FuneralPlan } from './funeral-plan';
@@ -1483,7 +1483,7 @@ function idle(): Promise<void> {
  * `BAKE_SLICE_MS` mezi volnými chvílemi hlavního vlákna.
  */
 export async function loadBakedModel(scene: Scene, url: string): Promise<BakedModel | null> {
-  const container = await LoadAssetContainerAsync(url, scene);
+  const container = await loadModelContainer(url, scene);
   if (scene.isDisposed) return null;
   container.addAllToScene();
   for (const group of container.animationGroups) group.stop();
