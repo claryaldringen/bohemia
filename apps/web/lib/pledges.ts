@@ -39,6 +39,8 @@ function pledgeDeps(): PledgeDeps {
     stewardships: deps.stewardships,
     wars: deps.wars,
     passages: deps.passages,
+    // muži pána z ochrany se s porušeným slibem (konec dohody) vrátí domů
+    guards: deps,
   };
 }
 

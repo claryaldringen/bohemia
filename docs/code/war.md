@@ -2442,7 +2442,17 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za dny cesty
   tempem výprav, `sendGuardsHome`; noha zpět do registru cest – world.md, Registr cest);
   `protection-recalled` a kronika vazala `protection` `recalled` („Bořivoj odvolal muže z
-  ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>`.
+  ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>` (`parseProtectionRef`); klíče
+  událostí odvolání nesou i domovskou ves (`recall:<odkaz>:<ves>:<den>`, `recall-home:…`) – muži
+  z víc vsí pána. **Konec dohody** (vassalage.md – Formální vypovězení, „muži ve službě se vrátí
+  domů“): `releaseProtection(deps, { vassalageId, lordHouseId, today })` z `endAgreement` – muži
+  ze všech vsí pána odejdou jako při odvolání, bez upozornění a kroniky (vypovězení má vlastní);
+  klíče `protection-ended:<odkaz>:<ves>` a `protection-ended-home:…` jednou za dohodu. Pojistka
+  `releaseEndedProtection(deps, { village, settlement, today })` v `advancePlayer` po dopočtu každé
+  vsi (`AdvancePlayerDeps.vassalages`, `travel`): muži na ochraně podle dohody, která už neběží,
+  odejdou s týmiž klíči – dožene odúmrť a konec rodu (`vassalages.end` mimo `endAgreement`),
+  přerušení i muže uvízlé před opravou; bez mužů na ochraně ani dotaz, chyba jde do logu
+  a dopočet nezastaví. Chráněná ves, která už není, nikoho nepropouští – muži jsou doma hned.
 - **Hosté z ochrany a ze svolání v boji** – `villageBattle` → `guardGuestsOf`: hosté cílové vsi
   druhu `protection` i `service` (svolání; `CampaignGuard.kind = 'service'`, `guests-leave` se pošle
   zvlášť pro každý druh; muž, který odešel s tažením, má `away.kind = 'campaign'` a nebrání), jejichž osoba (stav domovské vsi ke dni `d − 1` přes `villageAt`, jinak

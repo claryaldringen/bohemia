@@ -6,10 +6,14 @@ import { applyInboxDay, type VillageEvent, type VillageState } from '../../domai
 import {
   PROTECTION_REASONS,
   recallProtection,
+  releaseEndedProtection,
   requestProtection,
   sendProtection,
   type ProtectionDeps,
 } from '../protection';
+import { renounceVassalage } from '../renounce';
+import { advancePlayer } from '../advance-world';
+import { makeLandscape } from '../../domain/village/__tests__/placement-fixtures';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryPlayerLock } from './in-memory-locks';
 import { InMemoryNotices } from './in-memory-notices';
@@ -160,5 +164,196 @@ describe('ochrana pánem', () => {
       { event: { step: 'sent', men: 2 } },
       { event: { step: 'recalled' } },
     ]);
+  });
+});
+
+/**
+ * Pán ze dvou vsí (Lhota, Brod) pošle po muži rodu chránit ves vazala Dub; vrací deps a dny.
+ * (r2-server – nález 1: s koncem dohody se muži nevraceli.)
+ */
+async function guarded(): Promise<{
+  deps: ProtectionDeps;
+  villages: InMemoryVillages;
+  settlements: InMemorySettlements;
+  houses: InMemoryHouses;
+  vassalages: InMemoryVassalages;
+  notices: InMemoryNotices;
+  travel: InMemoryTravel;
+  vassalageId: string;
+  homes: string[];
+  hostId: string;
+  arrive: number;
+}> {
+  const settlements = new InMemorySettlements();
+  const villages = new InMemoryVillages();
+  const houses = new InMemoryHouses();
+  const vassalages = new InMemoryVassalages();
+  const notices = new InMemoryNotices();
+  const travel = new InMemoryTravel();
+  const seat = async (ownerId: string, x: number): Promise<string> =>
+    (await settlements.create({
+      ownerId,
+      landscapeSeed: x + 1,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x, y: 0 },
+    }))!.id;
+  const lhota = await villages.add(await seat(LORD, 0), 'Lhota', withLine(sender(), [901, 902]));
+  const brod = await villages.add(await seat(LORD, 1), 'Brod', withLine(sender(), [901]));
+  const dub = await villages.add(await seat(VASSAL, 3), 'Dub', withLine(receiver(), []));
+  const lord = await houses.create({ playerId: LORD, kind: 'player', createdAt: NOW });
+  await houses.setLord(lord.id, { villageId: lhota.id, personId: 900 });
+  const vassal = await houses.create({ playerId: VASSAL, kind: 'player', createdAt: NOW });
+  await houses.setLord(vassal.id, { villageId: dub.id, personId: 900 });
+  const v = await vassalages.create({
+    lordHouseId: lord.id,
+    vassalHouseId: vassal.id,
+    terms: {},
+    origin: 'negotiation',
+    sinceAt: NOW,
+    sinceDay: DAY - 100,
+  });
+  const deps: ProtectionDeps = {
+    vassalages,
+    houses,
+    notices,
+    villages,
+    settlements,
+    shipments: {
+      shipments: new InMemoryShipments(),
+      villages,
+      settlements,
+      travel,
+      locks: new InMemoryPlayerLock(),
+      now: () => NOW,
+    },
+    prepareVillage: () => Promise.resolve(null),
+  };
+  const sent = await sendProtection(deps, {
+    playerId: LORD,
+    vassalageId: v.id,
+    villageId: dub.id,
+    men: [
+      { villageId: lhota.id, personId: 901 },
+      { villageId: lhota.id, personId: 902 },
+      { villageId: brod.id, personId: 901 },
+    ],
+    today: DAY,
+  });
+  expect(sent).toMatchObject({ ok: true, sent: 3 });
+  return {
+    deps,
+    villages,
+    settlements,
+    houses,
+    vassalages,
+    notices,
+    travel,
+    vassalageId: v.id,
+    homes: [lhota.id, brod.id],
+    hostId: dub.id,
+    arrive: sent.ok ? sent.arrivesDay! : 0,
+  };
+}
+
+/** Stav vsi po událostech schránky do dne `day` včetně, den po dni (kopie). */
+async function afterInbox(
+  villages: InMemoryVillages,
+  id: string,
+  day: number,
+): Promise<VillageState> {
+  const state = structuredClone((await villages.find(id))!.state);
+  const events = villages.inbox.events.filter((e) => e.villageId === id && e.day <= day);
+  for (const d of [...new Set(events.map((e) => e.day))].sort((a, b) => a - b)) {
+    applyInboxDay(state, d, events);
+  }
+  return state;
+}
+
+describe('konec dohody vrátí muže z ochrany (vassalage.md – Formální vypovězení)', () => {
+  it('vypovězení: chráněná ves propustí muže obou vsí pána, doma jsou za dny cesty', async () => {
+    const w = await guarded();
+    const host = await afterInbox(w.villages, w.hostId, w.arrive);
+    expect(host.guests).toHaveLength(3);
+    const day = w.arrive + 10;
+    const r = await renounceVassalage(
+      {
+        houses: w.houses,
+        vassalages: w.vassalages,
+        notices: w.notices,
+        villages: w.villages,
+        guards: {
+          houses: w.houses,
+          settlements: w.settlements,
+          villages: w.villages,
+          travel: w.travel,
+        },
+      },
+      { playerId: VASSAL, vassalageId: w.vassalageId, message: null, now: NOW, today: day },
+    );
+    expect(r).toEqual({ ok: true });
+    expect((await afterInbox(w.villages, w.hostId, day)).guests).toBeUndefined();
+    for (const id of w.homes) {
+      const home = await afterInbox(w.villages, id, day);
+      const guards = home.people.filter((p) => p.away?.kind === 'protection');
+      expect(guards.length).toBeGreaterThan(0);
+      for (const p of guards) expect(p.away?.untilDay).toBeGreaterThan(day);
+      returnHome(home, guards[0]!.away!.untilDay!);
+      expect(home.people.some((p) => p.away !== undefined)).toBe(false);
+    }
+  });
+
+  it('pojistka při dopočtu: dohoda skončila bez návratu (dřív, přerušení) – muži odejdou jednou', async () => {
+    const w = await guarded();
+    const day = w.arrive + 10;
+    const [lhotaId] = w.homes;
+    const village = (await w.villages.find(lhotaId!))!;
+    const settlement = (await w.settlements.find(village.settlementId))!;
+    const deps = {
+      vassalages: w.vassalages,
+      settlements: w.settlements,
+      villages: w.villages,
+      travel: w.travel,
+    };
+    // dohoda běží – nic se neděje
+    expect(await releaseEndedProtection(deps, { village, settlement, today: day })).toBe(0);
+    const before = w.villages.inbox.events.length;
+    expect(await w.vassalages.end(w.vassalageId, 'escheat', NOW)).toBe(true);
+    expect(await releaseEndedProtection(deps, { village, settlement, today: day })).toBe(2);
+    const posted = w.villages.inbox.events.length;
+    expect(posted).toBeGreaterThan(before);
+    // opakování (ves ještě nedopočtená) nic nezdvojí
+    expect(await releaseEndedProtection(deps, { village, settlement, today: day + 1 })).toBe(2);
+    expect(w.villages.inbox.events.length).toBe(posted);
+    const host = await afterInbox(w.villages, w.hostId, day);
+    expect(host.guests?.map((g) => g.ref.villageId)).toEqual([w.homes[1]]);
+    const home = await afterInbox(w.villages, lhotaId!, day);
+    for (const p of home.people.filter((q) => q.away?.kind === 'protection')) {
+      expect(p.away?.untilDay).toBeGreaterThan(day);
+    }
+  });
+
+  it('worker pustí pojistku po dopočtu vsi pána (advancePlayer)', async () => {
+    const w = await guarded();
+    expect(await w.vassalages.end(w.vassalageId, 'house-ended', NOW)).toBe(true);
+    const lhota = (await w.villages.find(w.homes[0]!))!;
+    const today = lhota.state.lastDay + 1;
+    const landscape = makeLandscape({ size: 48 });
+    const step = await advancePlayer(
+      {
+        settlements: w.settlements,
+        villages: w.villages,
+        landscapes: { landscapeOf: () => landscape },
+        worldSeed: 1,
+        locks: new InMemoryPlayerLock(),
+        vassalages: w.vassalages,
+        travel: w.travel,
+      },
+      { playerId: LORD, today, stepDays: 1 },
+    );
+    expect(step.outcome).toBe('done');
+    const kinds = (kind: string): string[] =>
+      w.villages.inbox.events.filter((e) => e.body.kind === kind).map((e) => e.villageId);
+    expect(kinds('guests-leave')).toEqual([w.hostId, w.hostId]);
+    expect(kinds('away-ends').sort()).toEqual([...w.homes].sort());
   });
 });

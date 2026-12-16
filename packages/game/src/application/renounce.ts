@@ -5,6 +5,7 @@ import type { DialogRepository } from './dialogs';
 import type { HouseRepository, House } from './houses';
 import { chronicleHouses, houseName, type NegotiationVillages } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
+import { releaseProtection, type ProtectionReleaseDeps } from './protection';
 import type { StewardshipRepository } from './stewardships';
 import type { Vassalage, VassalageRepository } from './vassalages';
 
@@ -19,6 +20,11 @@ export interface RenounceDeps extends NegotiationVillages {
   dialogs?: Pick<DialogRepository, 'dropFor'>;
   /** Správa cizí vsi stojí na dohodě – s vypovězením končí (vassalage.md – Odvolání). */
   stewardships?: Pick<StewardshipRepository, 'endByVassalage'>;
+  /**
+   * Muži pána na ochraně vsí vazala se s koncem dohody vrátí domů (`releaseProtection`); chybí –
+   * vrátí je pojistka při dopočtu jejich vsi (`releaseEndedProtection`).
+   */
+  guards?: ProtectionReleaseDeps;
 }
 
 export type RenounceResult = { ok: true } | { ok: false; reason: string };
@@ -27,46 +33,6 @@ export const NOT_IN_AGREEMENT = 'Tuhle dohodu nemáš.';
 const NO_LIVE_AGREEMENT = 'Dohoda už neplatí.';
 export const MESSAGE_TOO_LONG = 'Vzkaz je příliš dlouhý.';
 const NO_HOUSE = 'Nemáš živý rod.';
-
-/** Údaje o skončené dohodě pro háčky (`onVassalageEnded`). */
-export interface VassalageEnded {
-  vassalageId: string;
-  lordHouseId: string;
-  vassalHouseId: string;
-  /** Proč skončila: `renounced` (vypovězení), později i vymření rodu a jiné. */
-  reason: string;
-  at: Date;
-  day: number;
-}
-
-type EndedHook = (event: VassalageEnded) => Promise<void> | void;
-
-const hooks: EndedHook[] = [];
-
-/**
- * Háček po ukončení dohody: dialogy pro ni zmizí (úloha 4.4), správa vsi končí přímo v `renounceVassalage` (4.8, `stewardships`). Registr je
- * zatím prázdný; kdo ho naplní, volá `onVassalageEnded` při startu. Háčky běží po ukončení dohody,
- * jejich selhání vypovězení nevrací zpět (dohoda už neplatí).
- */
-export function onVassalageEnded(hook: EndedHook): void {
-  hooks.push(hook);
-}
-
-/** Jen pro testy: vyprázdní registr háčků. */
-export function clearVassalageEndedHooks(): void {
-  hooks.length = 0;
-}
-
-/** Spustí registrované háčky; chyba jednoho nezastaví ostatní. */
-export async function runVassalageEnded(event: VassalageEnded): Promise<void> {
-  for (const hook of [...hooks]) {
-    try {
-      await hook(event);
-    } catch {
-      // závazky z dohody se dočistí při dalším průchodu, vypovězení už platí
-    }
-  }
-}
 
 /**
  * Hráč za svůj rod vypoví dohodu `vassalageId` (jako pán i jako vazal). Platí hned: dohoda skončí
@@ -108,7 +74,8 @@ export async function renounceVassalage(
 /**
  * Jádro vypovězení (`renounceVassalage`, slib míru – `pledge.ts`): ukončí živou dohodu s důvodem
  * `reason`, upozornění `vassalage-renounced` dostane celý strom kolem obou stran jednou, do kronik
- * obou rodů jde neutrální věta, dialogy dohody zmizí, správa na ní stojící končí a běží háčky.
+ * obou rodů jde neutrální věta, dialogy dohody zmizí, správa na ní stojící končí a muži pána
+ * z ochrany vsí vazala odejdou domů (`releaseProtection`).
  * `byHouseId` je rod, který vypověděl; vzkaz čte jen druhá strana. False – dohoda už neběžela.
  */
 export async function endAgreement(
@@ -124,6 +91,15 @@ export async function endAgreement(
 ): Promise<boolean> {
   const { agreement } = input;
   if (!(await deps.vassalages.end(agreement.id, input.reason, input.now))) return false;
+  // muži ve službě se vrátí domů (vassalage.md – Formální vypovězení) – hned po konci dohody;
+  // přerušení dožene pojistka při dopočtu jejich vsi
+  if (deps.guards) {
+    await releaseProtection(deps.guards, {
+      vassalageId: agreement.id,
+      lordHouseId: agreement.lordHouseId,
+      today: input.today,
+    });
+  }
   const actorId = input.byHouseId;
   const otherId =
     actorId === agreement.lordHouseId ? agreement.vassalHouseId : agreement.lordHouseId;
@@ -171,13 +147,5 @@ export async function endAgreement(
 
   await deps.dialogs?.dropFor(agreement.id);
   await deps.stewardships?.endByVassalage(agreement.id, 'vassalage-ended', input.now);
-  await runVassalageEnded({
-    vassalageId: agreement.id,
-    lordHouseId: agreement.lordHouseId,
-    vassalHouseId: agreement.vassalHouseId,
-    reason: input.reason,
-    at: input.now,
-    day: input.today,
-  });
   return true;
 }

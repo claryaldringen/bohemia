@@ -275,8 +275,13 @@ export async function renounceVassalageForPlayer(
 ): Promise<NegotiationActionResult> {
   const today = await playerToday(playerId);
   if (!today.ok) return { error: today.error };
+  const deps = gameDeps();
+  // muži pána z ochrany vsí vazala se s koncem dohody vrátí domů (`releaseProtection`)
   return outcome(
-    await renounceVassalage(gameDeps(), { playerId, ...input, now: new Date(), today: today.day }),
+    await renounceVassalage(
+      { ...deps, guards: deps },
+      { playerId, ...input, now: new Date(), today: today.day },
+    ),
   );
 }
 

@@ -731,7 +731,8 @@ async function underLock(
  * plán 2026-11-03 – rozhodnutí 11): `laborDays` člověkodní v pánově vsi, cesta se nepočítá – jde
  * tempem výprav (`shipmentStages`; Martin 5. 12. 2026: „ano, zpomal i je“). Lidé
  * zůstanou ve stavu domovské vsi s `away` (`dispatchCorvee`), hostitel dostane událost schránky
- * `guests-arrive` v den příchodu (`ref` = `guests:<refId>`, druhý zápis se zahodí). Ves odesílatele
+ * `guests-arrive` v den příchodu (`ref` = `guests:<refId>:<domovská ves>` – ochrana jedné vsi
+ * sdílí `refId` mezi vsemi pána; druhý zápis se zahodí). Ves odesílatele
  * se napřed dopočítá volající (stav v den `today`). Pod zámkem držitele odesílatele; opakování se
  * stejným `refId` (po pádu mezi uložením vsi a zápisem do schránky, dvojklik) lidi znovu nepošle,
  * jen dopíše událost (a nohy do registru cest – `peopleLegPlans`: tam a zpět po dnech návratu).
@@ -1007,7 +1008,8 @@ async function postGuests(
   await deps.villages.inbox.post({
     villageId: to.village.id,
     day,
-    ref: `guests:${refId}`,
+    // s domovskou vsí – muži ochrany z druhé vsi pána nesou týž `refId` (jinak by se zahodili)
+    ref: `guests:${refId}:${home.id}`,
     body: {
       kind: 'guests-arrive',
       fromVillageId: home.id,

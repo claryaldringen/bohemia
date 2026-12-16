@@ -232,6 +232,7 @@ async function main(): Promise<void> {
             stewardships: gameDeps.stewardships,
             wars: gameDeps.wars,
             passages: gameDeps.passages,
+            guards: gameDeps,
           },
           newcomers: {
             houses: gameDeps.houses,
