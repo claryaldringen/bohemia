@@ -58,9 +58,9 @@ test.afterAll(async () => {
 
 test.beforeEach(async ({ context, page }) => {
   await useUniqueClientIp(context);
-  // modely dobytka ano (stáda vsi se rozmístí až s nimi), ostatní ne
+  // modely dobytka a jejich sdílené textury ano (stáda vsi se rozmístí až s nimi), ostatní ne
   await page.route('**/models/**', (route) =>
-    route.request().url().includes('/models/fauna/') ? route.continue() : route.abort(),
+    /\/models\/(fauna|shared)\//.test(route.request().url()) ? route.continue() : route.abort(),
   );
 });
 

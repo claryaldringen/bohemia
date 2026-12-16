@@ -236,14 +236,17 @@ export async function selectPeople(page: Page, ids: readonly number[]): Promise<
   });
 }
 
-/** Pravým tlačítkem pošle vybrané lidi na bod `to`; čeká, až bude vidět Domů (jsou ve výpravě). */
 /**
- * Bod krajiny na obrazovce; leží-li mimo záběr (podle toho, kam test usadí ves, bývá 45 m vedle
- * obydlí i za okrajem), kamera se k němu napřed posune.
+ * Bod krajiny na obrazovce; leží-li mimo záběr nebo pod panelem rozhraní (podle toho, kam test
+ * usadí ves, bývá 45 m vedle obydlí za okrajem i pod stavbami vpravo dole – klik by spadl do
+ * panelu), kamera se k němu napřed posune.
  */
 export async function screenOfVisible(page: Page, at: Pos): Promise<{ x: number; y: number }> {
   const visible = await page.evaluate(
-    ([px, pz]) => window.__bohemiaE2E!.projectToScreen?.(px!, pz!) != null,
+    ([px, pz]) => {
+      const point = window.__bohemiaE2E!.projectToScreen?.(px!, pz!);
+      return point != null && document.elementFromPoint(point.x, point.y)?.tagName === 'CANVAS';
+    },
     [at.x, at.z],
   );
   if (!visible) {
@@ -255,6 +258,7 @@ export async function screenOfVisible(page: Page, at: Pos): Promise<{ x: number;
   return screenOf(page, at.x, at.z);
 }
 
+/** Pravým tlačítkem pošle vybrané lidi na bod `to`; čeká, až bude vidět Domů (jsou ve výpravě). */
 export async function sendSelected(page: Page, to: Pos): Promise<void> {
   const target = await screenOfVisible(page, to);
   await page.mouse.click(target.x, target.y, { button: 'right' });
