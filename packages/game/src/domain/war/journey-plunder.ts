@@ -1,4 +1,7 @@
+import { FOOD_GOODS } from '../village/core/building-stores';
 import { HOUSE_FOODS, houseStock, type HouseStock } from '../village/core/house-stores';
+import type { TradeGoods } from '../village/types';
+import { goneFromBuilding, noteTaken } from './building-access';
 import { CARTS } from '../village/rules';
 import { MissingData, type TickContext, type TickOut } from './tick-context';
 import { journeyCarts } from './journey-carts';
@@ -82,8 +85,10 @@ export interface Plundered {
 
 /**
  * Vyplenění domu cíle `t` v den výpravy: lidé a vozy hloučků `groups` u domu naloží ze zásob domu
- * (`houseStock` bez osiva a bez zrna odneseného při útěku), kolik unesou (`loadFood`); ves dostane
- * `house-plunder` s odneseným na následující den (nic neodnesli – žádná událost). Zůstane, co
+ * (`houseStock` bez osiva a bez zrna odneseného při útěku, bez toho, co výprava z domu týž den už
+ * vzala a ves to ještě nezapsala – `goneFromBuilding`, jako `burnLeft`), kolik unesou (`loadFood`);
+ * ves dostane `house-plunder` s odneseným na následující den (nic neodnesli – žádná událost) a
+ * odnesené se zapíše do `taken` (další Odvézt ani zapálení ho znovu nepočítá). Zůstane, co
  * nepobrali, a osivo (to dům má, plenění ho nebere – war.md, Kořist) – shoří s domem. Mutuje stav.
  */
 export function plunderHouse(
@@ -93,12 +98,25 @@ export function plunderHouse(
   ctx: TickContext,
   out: TickOut,
 ): Plundered {
-  const inHouse = houseFood(s, t, ctx);
-  const loot = houseFood(s, t, ctx, true);
+  const village = ctx.world.villageAt(t.villageId, s.day);
+  if (village === null) throw new MissingData([], [t.villageId]);
+  const gone = goneFromBuilding(s, t.villageId, village, {
+    kind: 'dwelling',
+    dwellingId: t.dwellingId,
+  });
+  const less = (food: HouseStock): HouseStock => {
+    for (const f of HOUSE_FOODS) food[f] = Math.max(0, food[f] - (gone[FOOD_GOODS[f]] ?? 0));
+    return food;
+  };
+  const inHouse = less({ ...houseFood(s, t, ctx) });
+  const loot = less({ ...houseFood(s, t, ctx, true) });
   const taken = loadFood(s, loot, groups);
   const left = empty();
   for (const f of HOUSE_FOODS) left[f] = Math.max(0, inHouse[f] - taken[f]);
   if (totalOf(taken) > EPS) {
+    const goods: TradeGoods = {};
+    for (const f of HOUSE_FOODS) if (taken[f] > 0) goods[FOOD_GOODS[f]] = taken[f];
+    noteTaken(s, t.villageId, Math.max(s.day, village.lastDay) + 1, { goods });
     out.events.push({
       villageId: t.villageId,
       day: s.day + 1,

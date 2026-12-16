@@ -2385,12 +2385,14 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   nošení po cestách, hromada ani doba práce; chození dovnitř a ven bude jen animace scény.
   `plunderHouse` v taktu, kdy muž po nájezdu stojí u domu: zásoby domu `houseStock` (ke dni
   výpravy, bez zrna odneseného při útěku – `JourneyState.keptGrain`; k naložení i bez osiva
-  `withoutSeed`) naloží lidé hloučků u domu (`plunderersIn` – živí, nezranění, ne zajatci) a vozy
+  `withoutSeed`; bez toho, co výprava z domu týž den vzala Odvézt a ves to ještě nezapsala –
+  `goneFromBuilding`, jako `burnLeft`) naloží lidé hloučků u domu (`plunderersIn` – živí, nezranění, ne zajatci) a vozy
   těch hloučků – `loadFood` jako kořist nájezdu (`takeSpoils`): každý do `roomOf` (`WAR.carryKg.man`
   bez jídla a kořisti, kterou nese) u sebe, zbytek na vozy do `CARTS.loadKg` bez jídla a kořisti,
   všechny potraviny poměrně, skladba do `lootFood` (domů jde jako kořist – `lootHome`). Ves dostane
   `house-plunder` s odneseným na následující den (nic – žádná událost; `plunder-apply.ts` – war.md,
-  Výsledky nájezdu); `building-fire.left` = zásoby domu i s osivem − odnesené – požár spálí přesně
+  Výsledky nájezdu) a odnesené se zapíše do `JourneyState.taken` (`noteTaken`) – další Odvézt ani
+  zapálení ho znovu nepočítá; `building-fire.left` = zásoby domu i s osivem − odnesené – požár spálí přesně
   to, ne podíl podle obyvatel znovu (`igniteDwelling`, `village-disasters.md`). Prázdný dům (nikdo
   v něm nebydlí, ves bez zásob) – nic se nenaloží, `left` nulové. Dům, ke kterému muži nedojdou,
   zapalují zápalné šípy (níž).
