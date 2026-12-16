@@ -230,6 +230,32 @@ describe('Vystěhování obydlí', () => {
     expect(occupants(next, 2).length).toBeGreaterThan(0);
   });
 
+  it('lodgingShortfall stav nemění a vrací totéž co vystěhování celé kopie (i s hosty)', () => {
+    const s = setup([
+      ['zemnice', 3],
+      ['zemnice', 2],
+      ['zemnice', 0],
+    ]);
+    s.dwellings.push(dwelling(5, 'zemnice', 30, 30));
+    s.people.push(adult(200, 5), adult(201, 5));
+    let next = ok(demolishStructure(s, Y1, { structure: 'dwelling', id: 1 }));
+    next = ok(demolishStructure(next, Y1, { structure: 'dwelling', id: 5 }));
+    next.dwellings.push(dwelling(7, 'zemnice', 50, 50), dwelling(8, 'zemnice', 52, 50));
+    next.people.push(adult(300, 7), adult(301, 8), adult(302, 8), adult(303, 8));
+    // host ze záznamu, který mezitím bydlí jinde (záznam ještě neuklizený) – i ten se nesmí změnit
+    const stale = structuredClone(next);
+    const guest = stale.displaced![0]!.people[0]!;
+    stale.people.find((p) => p.id === guest.id)!.dwellingId = 8;
+    for (const state of [next, stale]) {
+      for (const d of state.dwellings) {
+        const before = structuredClone(state);
+        const expected = vacateDwelling(structuredClone(state), Y1, d.id);
+        expect(lodgingShortfall(state, d.id, Y1)).toBe(expected);
+        expect(state).toEqual(before);
+      }
+    }
+  });
+
   it('vacateDwelling bez místa vrací počet chybějících', () => {
     const s = setup([
       ['zemnice', 3],

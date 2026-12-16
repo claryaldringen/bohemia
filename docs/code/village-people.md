@@ -1099,7 +1099,9 @@ Soubor `domain/village/people/displaced.ts`, stav `VillageState.displaced?: Disp
   velikosti) rozejdou do nejbližšího obydlí (čtverec vzdálenosti, pak id) s místem pro celou
   skupinu, jinak po lidech. Cizí ubytovaní téhož domu se přesunou taky a drží si záznam s novým
   `host`. Dvorec a opuštěná obydlí nehostí.
-- `lodgingShortfall(state, id, day)` – totéž na klonu; `disuseBlock` z toho dělá důvod
+- `lodgingShortfall(state, id, day)` – totéž na kopii jen toho, co vystěhování mění (lidé obydlí
+  a jeho hosté, `displaced`, kronika; zbytek stavu sdílí – pohled se ptá pro každé obydlí, celá kopie
+  stavu byla u velké vsi drahá); `disuseBlock` z toho dělá důvod
   `noRoomReason(n)`. (`disuseBlock` má třetí parametr `day`, výchozí `state.lastDay`.)
 - Dočasně ubytovaní mají `Person.dwellingId` = hostitel, tedy v simulaci jsou členy hostitele
   (návrh Clauda). `availableSettlers` je počítá mimo (`withoutDisplaced`) a přičte

@@ -1,5 +1,4 @@
 import { ownsOnMap } from '../core/map-owner';
-import { cloneState } from '../core/clone';
 import { isDisused } from '../buildings/disused';
 import { isLogHouse } from './log-house-settle';
 import { familiesOf } from './families';
@@ -208,9 +207,30 @@ export function vacateDwelling(next: VillageState, day: number, dwellingId: numb
   return missing;
 }
 
-/** Kolika lidem by při vystěhování obydlí chybělo místo (0 = vejdou se); stav nemění. */
+/**
+ * Kolika lidem by při vystěhování obydlí chybělo místo (0 = vejdou se); stav nemění. Vystěhování
+ * se zkusí na kopii jen toho, co `vacateDwelling` mění – lidé obydlí a jeho hosté (bydliště),
+ * záznamy `displaced` a kronika; zbytek stavu sdílí. Pohled vsi se ptá pro každé obydlí, celá
+ * kopie stavu stála u velké vsi desítky ms na obydlí (perf-client.md nález 7a).
+ */
 export function lodgingShortfall(state: VillageState, dwellingId: number, day: number): number {
-  const probe = cloneState(state);
+  const moved = new Set<number>();
+  for (const r of state.displaced ?? []) {
+    for (const m of r.people) if (m.host === dwellingId) moved.add(m.id);
+  }
+  const probe: VillageState = {
+    ...state,
+    people: state.people.map((p) =>
+      p.dwellingId === dwellingId || moved.has(p.id) ? { ...p } : p,
+    ),
+    chronicle: [...state.chronicle],
+  };
+  if (state.displaced !== undefined) {
+    probe.displaced = state.displaced.map((r) => ({
+      ...r,
+      people: r.people.map((m) => ({ ...m })),
+    }));
+  }
   return vacateDwelling(probe, day, dwellingId);
 }
 
