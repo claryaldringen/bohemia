@@ -248,7 +248,7 @@ describe('rozbočovač událostí', () => {
     const sinks = [recorder(scope({ playerId: 'p' })), recorder(scope({ playerId: 'q' }))];
     for (const sink of sinks) hub.add(sink);
     hub.resync();
-    for (const sink of sinks) expect(sink.sent).toEqual([{ name: 'sync', data: { protocol: 1 } }]);
+    for (const sink of sinks) expect(sink.sent).toEqual([{ name: 'sync', data: { build: 'dev' } }]);
   });
 
   it('úloha bez počítadla se přeskočí; chyba výpočtu jde do logu s [events] nejvýš jednou za minutu', async () => {

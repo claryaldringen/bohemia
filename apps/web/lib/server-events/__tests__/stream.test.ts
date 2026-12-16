@@ -102,7 +102,7 @@ async function readText(
 describe('proud událostí /api/events', () => {
   it('první bajty jsou retry: 3000 a pak event: sync; tep hned po připojení', async () => {
     const { reader, heartbeats, hub } = open();
-    const expected = `retry: ${SSE_RETRY_MS}\n\nevent: sync\ndata: {"protocol":1}\n\n`;
+    const expected = `retry: ${SSE_RETRY_MS}\n\nevent: sync\ndata: {"build":"dev"}\n\n`;
     expect(SSE_RETRY_MS).toBe(3_000);
     expect(await readText(reader, expected.length)).toBe(expected);
     expect(hub.size()).toBe(1);
@@ -112,7 +112,7 @@ describe('proud událostí /api/events', () => {
 
   it('po 20 s přijde : ping a druhý tep', async () => {
     const { reader, heartbeats } = open();
-    const start = `retry: 3000\n\nevent: sync\ndata: {"protocol":1}\n\n`;
+    const start = `retry: 3000\n\nevent: sync\ndata: {"build":"dev"}\n\n`;
     await readText(reader, start.length);
     expect(SSE_HEARTBEAT_MS).toBe(20_000);
     await vi.advanceTimersByTimeAsync(SSE_HEARTBEAT_MS - 1);

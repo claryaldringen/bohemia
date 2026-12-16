@@ -26,7 +26,7 @@ test.describe.configure({ timeout: 240_000 });
 
 interface Received {
   name: string;
-  data: { villageId?: string; version?: number; protocol?: number };
+  data: { villageId?: string; version?: number; build?: string };
 }
 
 type EventsWindow = Window & { received?: Received[] };
@@ -80,7 +80,7 @@ test('události ze serveru: sync, změna vsi do 2 s, no-transform, cizí ves 403
     .poll(async () => (await received(page)).find((e) => e.name === 'sync')?.data, {
       timeout: 2_000,
     })
-    .toEqual({ protocol: 1 });
+    .toEqual({ build: expect.any(String) });
   await expect.poll(listening, { timeout: 10_000 }).toBe(true);
 
   // zápis stavu přímo SQL (verze + 1) – oznámí ho trigger, ne kód webu

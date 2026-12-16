@@ -12,6 +12,8 @@ import {
 // `sync` s mezerou, odklady po trvalé chybě, pojistka po 30 s, výměna rozsahu bez mezery, jiná
 // verze protokolu = nové načtení stránky, po `evicted` bez odkladů.
 
+/** Id buildu kódu „v prohlížeči“. */
+const BUILD = 'abc1234-build1';
 const CONNECTING = 0;
 const OPEN = 1;
 const CLOSED = 2;
@@ -39,10 +41,10 @@ class FakeSource implements EventSourceLike {
   }
 
   /** Server odpověděl a poslal `sync` (jako `openEventStream`). */
-  sync(protocol = 1): void {
+  sync(build = BUILD): void {
     this.readyState = OPEN;
     this.onopen?.();
-    this.emit('sync', { protocol });
+    this.emit('sync', { build });
   }
 
   /** Trvalá chyba (401, 403, restart serveru) – prohlížeč se sám nepřipojí. */
@@ -63,7 +65,7 @@ interface Harness {
   sources: FakeSource[];
   last: () => FakeSource;
   resyncs: ReturnType<typeof vi.fn>;
-  reload: ReturnType<typeof vi.fn>;
+  outdated: ReturnType<typeof vi.fn>;
   setVisible: (visible: boolean) => void;
 }
 
@@ -71,7 +73,7 @@ function harness({ visible = true }: { visible?: boolean } = {}): Harness {
   const sources: FakeSource[] = [];
   let shown = visible;
   const watchers = new Set<() => void>();
-  const reload = vi.fn();
+  const outdated = vi.fn();
   const client = new ServerEventsClient({
     open: (url) => {
       const source = new FakeSource(url);
@@ -83,7 +85,8 @@ function harness({ visible = true }: { visible?: boolean } = {}): Harness {
       watchers.add(fn);
       return () => watchers.delete(fn);
     },
-    reload,
+    build: BUILD,
+    outdated,
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
   });
@@ -98,7 +101,7 @@ function harness({ visible = true }: { visible?: boolean } = {}): Harness {
       return source;
     },
     resyncs,
-    reload,
+    outdated,
     setVisible: (value) => {
       shown = value;
       for (const fn of [...watchers]) fn();
@@ -174,15 +177,16 @@ describe('ServerEventsClient', () => {
     const h = harness();
     h.client.start();
     h.last().sync();
-    h.last().emit('sync', { protocol: 1 });
+    h.last().emit('sync', { build: BUILD });
     expect(h.resyncs).toHaveBeenCalledTimes(2);
   });
 
-  it('`sync` s jinou verzí protokolu zavolá reload a spojení zavře', () => {
+  it('`sync` s jiným buildem serveru (nasazení) ohlásí zastaralý kód a spojení zavře', () => {
     const h = harness();
     h.client.start();
-    h.last().sync(2);
-    expect(h.reload).toHaveBeenCalledTimes(1);
+    h.last().sync('def5678-build2');
+    expect(h.outdated).toHaveBeenCalledTimes(1);
+    expect(h.outdated).toHaveBeenCalledWith('def5678-build2');
     expect(h.resyncs).not.toHaveBeenCalled();
     expect(h.last().closed).toBe(true);
     expect(vi.getTimerCount()).toBe(0);

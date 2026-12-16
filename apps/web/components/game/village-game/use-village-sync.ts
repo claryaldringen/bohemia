@@ -35,6 +35,7 @@ import {
   type ActionResult,
   type VillageData,
 } from './village-data';
+import { holdReload } from '@/lib/build-reload';
 
 export interface VillageSync {
   /** Poslední použitý stav vsi ze serveru (s trasami vozů – do dopočtu nových s posledními). */
@@ -291,6 +292,8 @@ export function useVillageSync({
 
   const runAction = useCallback(
     (action: () => Promise<VillageData>): Promise<string | null> => {
+      // akce ve frontě i na cestě je rozdělaná – stránka se po nasazení nenačte uprostřed
+      const release = holdReload();
       const run = async (): Promise<string | null> => {
         busyRef.current = true;
         const seq = ++requestSeq.current;
@@ -304,6 +307,7 @@ export function useVillageSync({
           console.error('Akce vsi selhala.', error);
           return CONNECTION_FAILED;
         } finally {
+          release();
           busyRef.current = false;
           // obnovy odložené za akci – s pohledem akce (událost jejího vlastního uložení nic nestojí)
           const pending = pendingRef.current;

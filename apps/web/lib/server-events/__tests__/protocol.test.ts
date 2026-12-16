@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EVENTS_PATH,
-  SERVER_EVENTS_PROTOCOL,
+  SERVER_BUILD_ID,
   eventsUrl,
   formatServerEvent,
   parseEventScope,
@@ -24,7 +24,8 @@ describe('protokol událostí ze serveru', () => {
     expect(eventsUrl(scopes[1]!)).toBe(EVENTS_PATH);
     // dřívější části rozsahu (tažení, cizí mapa) se přehlédnou jako jiné parametry
     expect(parse(`/api/events?village=${VILLAGE}&campaign=${CAMPAIGN}`)).toEqual(scopes[0]);
-    expect(SERVER_EVENTS_PROTOCOL).toBe(1);
+    // bez `BOHEMIA_BUILD_ID` (vývoj, testy) id buildu „dev“
+    expect(SERVER_BUILD_ID).toBe('dev');
   });
 
   it('vadné id dá null', () => {
@@ -45,8 +46,8 @@ describe('protokol událostí ze serveru', () => {
     expect(formatServerEvent('alarm', { villageId: VILLAGE })).toBe(
       `event: alarm\ndata: {"villageId":"${VILLAGE}"}\n\n`,
     );
-    expect(formatServerEvent('sync', { protocol: SERVER_EVENTS_PROTOCOL })).toBe(
-      'event: sync\ndata: {"protocol":1}\n\n',
+    expect(formatServerEvent('sync', { build: SERVER_BUILD_ID })).toBe(
+      'event: sync\ndata: {"build":"dev"}\n\n',
     );
   });
 

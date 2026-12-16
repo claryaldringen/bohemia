@@ -1,7 +1,7 @@
 import 'server-only';
 import { databaseUrl, listenChanges, type DbChange } from '@bohemia/db';
 import { createCoalescer } from './coalesce';
-import { SERVER_EVENTS_PROTOCOL, type ServerEventName } from './protocol';
+import { SERVER_BUILD_ID, type ServerEventName } from './protocol';
 import { serverComputers } from './pushers';
 import {
   computeKey,
@@ -190,7 +190,7 @@ export function createHub(deps: {
       // prohlížeč po `sync` dočte vše přes routes – další výsledek výpočtu jde znovu všem; stav
       // rozsahu se spočte hned, ať první výsledek nepřijde až s první změnou (jako při připojení)
       sentKeys.clear();
-      for (const sink of sinks.values()) send(sink, 'sync', { protocol: SERVER_EVENTS_PROTOCOL });
+      for (const sink of sinks.values()) send(sink, 'sync', { build: SERVER_BUILD_ID });
       for (const sink of [...sinks.values()]) {
         for (const task of scopeTasks(sink.scope)) schedule(task);
       }

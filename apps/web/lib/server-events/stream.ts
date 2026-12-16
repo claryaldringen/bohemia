@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Hub, Sink } from './hub';
 import {
-  SERVER_EVENTS_PROTOCOL,
+  SERVER_BUILD_ID,
   formatServerEvent,
   type ServerEventName,
   type ServerEvents,
@@ -122,7 +122,7 @@ export function openEventStream(input: {
             write(formatServerEvent(name, data as ServerEvents[ServerEventName])),
           close: () => end('close'),
         });
-        sink.send('sync', { protocol: SERVER_EVENTS_PROTOCOL });
+        sink.send('sync', { build: SERVER_BUILD_ID });
         // zápis mohl spojení ukončit – časovače už nezakládat
         if (finished) return;
         beat();
