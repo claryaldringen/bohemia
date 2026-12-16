@@ -24,6 +24,7 @@ import { settlementCell } from './shipments';
 import { isNpcRun, type StewardshipRepository } from './stewardships';
 import { updateVillage } from './update-village';
 import type { Pause, VillageRecord } from './villages';
+import { eachIsolated } from './world-task-failures';
 
 // Návrat uprchlíků domů (war.md – Varování, poslové a útěk do hradiště: „domů se vrátí, až vojsko
 // odtáhne z jejich mapy – rozhodne hráč, za nepřítomného správce“; plán 2026-11-09 – Úloha 10,
@@ -351,10 +352,10 @@ export async function returnStewardRefugees(
 ): Promise<number> {
   const dayOf = playerDays(deps, input.today);
   let returned = 0;
-  for (const away of await deps.refugees.awayVillages()) {
+  await eachIsolated(deps.refugees.awayVillages(), async (away) => {
     const home = await deps.villages.find(away.villageId);
     const refuge = home?.state.refuge;
-    if (!home || !refuge || refuge.refId !== away.refId) continue;
+    if (!home || !refuge || refuge.refId !== away.refId) return;
     const settlement = await deps.settlements.find(home.settlementId);
     const today = await dayOf(settlement?.ownerId ?? null);
     const steward = await deps.stewardships.of(home.id);
@@ -365,9 +366,9 @@ export async function returnStewardRefugees(
       if (host && refugeLeavingOf(host.state, away.refId)) {
         await returnRefugees(deps, { villageId: home.id, today, steward: false });
       }
-      continue;
+      return;
     }
-    if ((await pendingReturn(deps, home, refuge.refId)) !== null) continue;
+    if ((await pendingReturn(deps, home, refuge.refId)) !== null) return;
     const threat = settlement
       ? await threatOf(deps, home.id, settlementCell(settlement))
       : { onMap: false, approaching: false };
@@ -378,9 +379,9 @@ export async function returnStewardRefugees(
       armyOnMap: threat.onMap,
       approaching: threat.approaching,
     });
-    if (!may) continue;
+    if (!may) return;
     const result = await returnRefugees(deps, { villageId: home.id, today, steward: true });
     if (result.ok) returned++;
-  }
+  });
   return returned;
 }

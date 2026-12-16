@@ -10,6 +10,7 @@ import type { PassageRepository } from './passages';
 import { noteBrokenPeace, type BrokenPeaceDeps } from './judgment';
 import { chronicleWar } from './war-chronicle';
 import type { WarRepository } from './wars';
+import { eachIsolated } from './world-task-failures';
 
 // Válka mezi rody (docs/design/war.md – Začátek války, Ochrana nového hráče). Válka začne odesláním
 // opovědi, nebo prvním útokem vojska či skupiny výpravy (přepadení – groups.md, bod 8). Hráč smí
@@ -199,14 +200,14 @@ export async function quietWars(
 ): Promise<number> {
   let quieted = 0;
   const limit = WAR.quietYears * DAYS_PER_YEAR;
-  for (const war of await deps.wars.listActive()) {
-    if (input.today - war.lastClashDay < limit) continue;
-    if (!(await deps.wars.end(war.id, 'quiet', input.now))) continue;
+  await eachIsolated(await deps.wars.listActive(), async (war) => {
+    if (input.today - war.lastClashDay < limit) return;
+    if (!(await deps.wars.end(war.id, 'quiet', input.now))) return;
     quieted++;
     const a = await deps.houses.byId(war.houses[0]);
     const b = await deps.houses.byId(war.houses[1]);
     if (a && b) await chronicleWar(deps, a, b, 'quiet', `war-quiet:${war.id}`, input.today);
-  }
+  });
   return quieted;
 }
 
@@ -227,12 +228,12 @@ export async function notifyProtectionEnding(
 ): Promise<number> {
   const since = new Date(input.now.getTime() - WAR.newLineProtectionDays * DAY_MS);
   let sent = 0;
-  for (const house of await deps.houses.playerHousesSince(since)) {
-    if (house.playerId === null) continue;
+  await eachIsolated(await deps.houses.playerHousesSince(since), async (house) => {
+    if (house.playerId === null) return;
     const until = houseProtectedUntil(house, await deps.wars.ownAttackAt(house.id));
-    if (until === null || until.getTime() - input.now.getTime() > DAY_MS) continue;
-    if (until.getTime() <= input.now.getTime()) continue;
-    if (!(await deps.wars.claimProtectionNotice(house.id, input.now))) continue;
+    if (until === null || until.getTime() - input.now.getTime() > DAY_MS) return;
+    if (until.getTime() <= input.now.getTime()) return;
+    if (!(await deps.wars.claimProtectionNotice(house.id, input.now))) return;
     await deps.notices.post({
       playerId: house.playerId,
       kind: 'protection-ending',
@@ -240,6 +241,6 @@ export async function notifyProtectionEnding(
       gameDay: input.today,
     });
     sent++;
-  }
+  });
   return sent;
 }

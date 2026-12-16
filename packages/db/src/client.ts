@@ -13,8 +13,33 @@ export function databaseUrl(env: { DATABASE_URL?: string; NODE_ENV?: string }): 
 
 export type Database = NodePgDatabase<typeof schema> & { $client: Pool };
 
+/**
+ * Meze dotazů (návrh Clauda, arch-web-ops nález 8): zaseklý dotaz (síť, zámek řádku po spadlé
+ * transakci) ani transakce, kterou klient opustil, nesmí držet spojení a frontu hráče navždy.
+ * S rezervou: nejdelší běžný dotaz (načtení a uložení velké vsi, `strandedResults`) trvá zlomek
+ * sekundy, nejdelší výpočet uvnitř transakce (krajina sídla při umístění) jednotky sekund.
+ * Pool zámků hráčů `statement_timeout` nemá – `pg_advisory_lock` čeká, dokud zámek drží jiná
+ * operace (i dlouhý dopočet).
+ */
+export const DB_TIMEOUTS = {
+  /** Jeden dotaz (Postgres `statement_timeout`). */
+  statementMs: 60_000,
+  /** Nečinná otevřená transakce (Postgres `idle_in_transaction_session_timeout`). */
+  idleInTransactionMs: 120_000,
+  /** Čekání na volné spojení z poolu a jeho otevření. */
+  connectMs: 30_000,
+  /** Čekání na volné spojení z poolu zámků hráčů (drží ho celá operace hráče). */
+  lockConnectMs: 120_000,
+} as const;
+
 export function createDatabase(url: string): Database {
-  return drizzle(new Pool({ connectionString: url }), { schema });
+  const pool = new Pool({
+    connectionString: url,
+    statement_timeout: DB_TIMEOUTS.statementMs,
+    idle_in_transaction_session_timeout: DB_TIMEOUTS.idleInTransactionMs,
+    connectionTimeoutMillis: DB_TIMEOUTS.connectMs,
+  });
+  return drizzle(pool, { schema });
 }
 
 /**
@@ -27,6 +52,7 @@ export function createLockPool(url: string, max: number): Pool {
     connectionString: url,
     max,
     idleTimeoutMillis: 300_000,
+    connectionTimeoutMillis: DB_TIMEOUTS.lockConnectMs,
     keepAlive: true,
     application_name: 'bohemia-player-lock',
   });

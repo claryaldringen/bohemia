@@ -535,7 +535,8 @@ villageId)` je zapíše do schránek cílových vsí (`inbox.post`, druhý zápi
     (domovská ves dostane mince) používá `trade/group-trade-apply.ts`; nemažou se (`ref` drží proti
     dvojímu zápisu), kronika `group-trade`;
     `strandedResults()` – výsledky trhu s lidmi nebo mincemi ve
-    schránkách zaniklých vsí (spí, sídlo v archivu), `dropStranded(eventIds)` – smaže vyřízené z nich,
+    schránkách zaniklých vsí (spí, sídlo v archivu; adaptér jedním dotazem od zaniklých vsí přes
+    index schránky vsi a dne – bez seznamu id v parametrech), `dropStranded(eventIds)` – smaže vyřízené z nich,
     verzi nemění (úloha světa `returnStrandedPeople`, village-trade.md – Pošta mezi vsemi). Schránka je člen úložiště vsí (`VillageRepository.inbox`), takže ji má každý dopočet přes `updateVillage`
     (`loadVillage`, `advancePlayer`, `dynastyStatus`, všechny akce hráče) bez zvláštní
     závislosti. `EMPTY_INBOX` – prázdná (kalibrace). Adaptér Postgresu `createInboxRepository` (tabulka

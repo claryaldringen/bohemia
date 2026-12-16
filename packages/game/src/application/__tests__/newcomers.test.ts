@@ -13,6 +13,7 @@ import {
   SLOT_TYPES,
   WORLD,
   type LanguageGroup,
+  WorldFullError,
 } from '../../domain/world';
 import { cellSkeletonVersions } from '../cell-landscape';
 import { PREMIUM_SEAT_VERSIONS } from '../world-seat';
@@ -512,6 +513,25 @@ describe('volba cesty a stažení žádosti', () => {
     expect(await newcomerFoundingReason(t.houses, 'player-n')).toBeNull();
   });
 
+  it('plný svět: svobodný start vrátí důvod a žádosti o pána nechá otevřené', async () => {
+    const s = await setup();
+    await requestLords(s.deps, {
+      playerId: 'player-n',
+      houseIds: [s.ids.a!, s.ids.b!],
+      now: NOW,
+      today: TODAY,
+    });
+    // umístění spadne na plném světě (transakce se vrátí celá)
+    s.negotiations.transaction = () => Promise.reject(new WorldFullError());
+    expect(await startFree(s.deps, { playerId: 'player-n', now: NOW, today: TODAY })).toEqual({
+      ok: false,
+      reason: NEWCOMER_REASONS.worldFull,
+    });
+    const requests = s.negotiations.records.filter((r) => r.newcomer);
+    expect(requests.map((r) => r.status)).toEqual(['open', 'open']);
+    expect((await s.houses.byId(s.ids.n!))?.placedAt).toBeNull();
+  });
+
   it('stažení žádosti nováčka = svobodný: stáhne všechny a umístí ho bez pána', async () => {
     const s = await setup();
     await requestLords(s.deps, {
@@ -758,6 +778,22 @@ describe('expireNewcomerWaits', () => {
       body: { event: { lord: 'B', vassal: 'N' } },
     });
     expect((await s.houses.byId(s.ids.n!))?.placedAt).toEqual(late);
+  });
+
+  it('plný svět: los bez platného pána výjimku nevyhodí, nováček čeká dál se žádostmi', async () => {
+    const s = await setup();
+    await requestLords(s.deps, { playerId: 'player-n', houseIds: [s.ids.a!], now: NOW, today: 1 });
+    await rejectNegotiation(s.deps, {
+      playerId: lordOf(s, 'a'),
+      negotiationId: requestTo(s, 'a'),
+      now: NOW,
+      today: TODAY,
+    });
+    s.negotiations.transaction = () => Promise.reject(new WorldFullError());
+    const late = new Date(NOW.getTime() + NEWCOMERS.waitDays * DAY_MS);
+    await expireNewcomerWaits(s.deps, { now: late, today: TODAY });
+    expect((await s.houses.byId(s.ids.n!))?.placedAt).toBeNull();
+    expect(s.notices.notices.some((n) => n.kind === 'newcomer-assigned')).toBe(false);
   });
 
   it('nikdo nezbyl → svobodný; souběh s přijetím dá jediný výsledek', async () => {

@@ -47,6 +47,15 @@ export class InMemoryInvites implements InviteRepository {
     return 'ok';
   }
 
+  async findReservation(userId: string): Promise<Invite | null> {
+    await Promise.resolve();
+    // stejná rezervace jako `consumeReservation`
+    const invite = this.invites.find(
+      (i) => i.reservedBy === userId && i.usedBy === null && i.revokedAt === null,
+    );
+    return invite ?? null;
+  }
+
   async consumeReservation(userId: string, now: Date): Promise<Invite | null> {
     const invite = this.invites.find(
       (i) => i.reservedBy === userId && i.usedBy === null && i.revokedAt === null,

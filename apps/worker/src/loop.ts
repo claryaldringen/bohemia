@@ -1,4 +1,4 @@
-import type { PlayerStep, WorldClock, WorldStep } from '@bohemia/game';
+import { WorldTasksError, type PlayerStep, type WorldClock, type WorldStep } from '@bohemia/game';
 import type { Logger } from './log';
 import { SkipTable, nextWakeMs } from './wake';
 
@@ -56,6 +56,19 @@ function errorText(error: unknown): string {
   return error instanceof Error ? (error.stack ?? error.message) : String(error);
 }
 
+/**
+ * Chyby úloh světa po jedné se jménem úlohy (`WorldTasksError`); chyby záznamů jedné úlohy
+ * (`AggregateError`) každá zvlášť.
+ */
+function worldTaskErrors(error: unknown): string[] {
+  if (!(error instanceof WorldTasksError)) return [`úlohy světa selhaly: ${errorText(error)}`];
+  return error.failures.flatMap(({ task, error: cause }) =>
+    (cause instanceof AggregateError ? cause.errors : [cause]).map(
+      (e: unknown) => `úloha světa ${task} selhala: ${errorText(e)}`,
+    ),
+  );
+}
+
 function describe(player: PlayerStep): string {
   const base = `hráč ${player.playerId}: ${player.outcome}, ${player.villages} vsí, ${player.days} dní, ${Math.round(player.ms)} ms`;
   return player.outcome === 'failed' ? `${base}, ves ${player.error?.villageId ?? '-'}` : base;
@@ -103,7 +116,7 @@ export async function runLoop(
       } catch (error) {
         total.failures++;
         window.failures++;
-        deps.log.warn(`úlohy světa selhaly: ${errorText(error)}`);
+        for (const line of worldTaskErrors(error)) deps.log.warn(line);
       }
     }
     if (worldDay !== null) {

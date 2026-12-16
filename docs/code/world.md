@@ -459,10 +459,12 @@ hráč)`) a rod s `house.placed_at` null. Pozvaný je na mapě hned (`placed_at`
   `newcomer-lot`; `moveIsolated` bere stejná sídla jako `isolatedCells` (bez `pending_owner_id`).
   Žádost nováčka (`openNegotiation` s `newcomer`) se zapisuje pod zámkem řádku rodu
   (`PlacementTx.lockIsolated`, `FOR UPDATE`): souběžné výběry dohromady nejvýš
-  `NEWCOMERS.maxChoices`, po umístění žádná; `startFree` po umístění žádosti zavře ještě jednou.
+  `NEWCOMERS.maxChoices`, po umístění žádná; `startFree` žádosti stáhne až po úspěšném umístění
+  (plný svět – `WorldFullError` – vrátí důvod `NEWCOMER_REASONS.worldFull` a žádosti zůstanou).
   Los (`drawNewcomerLot`) v transakci zamkne vylosovanou žádost (`getForUpdate`, musí být `open`,
   jinak los příští kolo) – stejné pořadí zámků jako přijetí; chyba jednoho rodu kolo nepřeruší
-  (vyhodí se na konci). `acceptNegotiation` ho volá **před** změnou stavu jednání; ostatní žádosti zavře
+  (vyhodí se na konci); plný svět (`WorldFullError` z `placeSeat` / `placeCluster`) není chyba –
+  nováček čeká dál a los se zkusí příští kolo. `acceptNegotiation` ho volá **před** změnou stavu jednání; ostatní žádosti zavře
   `closeNewcomerRequests` až po transakci (jiné řádky jednání se v ní nezamykají – bez uváznutí;
   zaniklé `ended` → pozdější přijetí „Nováček už má pána.“, pánům `newcomer-taken` a po transakci
   do kroniky `negotiation` `withdrawn`). Přísaha losem jde po transakci do kronik pána i nováčka jako
@@ -721,7 +723,8 @@ nevyužité kódy najednou 3, platnost 14 skutečných dní, „začal hrát“ 
   („Pozvánka neplatí.“), `INVITE_NEEDS_HOUSE`, `INVITE_LIMIT`.
 - **Port** `InviteRepository`: `reserve` je jeden podmíněný `UPDATE … RETURNING` (souběžné
   rezervace dvou uživatelů – uspěje jedna; téhož uživatele je idempotentní); `consumeReservation`
-  využije rezervaci jen jednou – volá ji `enterGame` (viz Vazalství z pozvánky); `listUsed` vrací využité kódy.
+  využije rezervaci jen jednou – volá ji `enterGame` (viz Vazalství z pozvánky); `findReservation`
+  ji jen přečte (nejnovější nevyužitou); `listUsed` vrací využité kódy.
   Rezervace platí i po uplynutí `validUntil` kódu, ruší ji jen zrušení kódu.
 - **DB** `invite_code` (migrace `0017_invite`), adaptér `adapters/invite-repository.ts`, v
   `GameDeps` jako `invites` a `random`. Registrace s kódem: `accounts.md`.
@@ -733,8 +736,11 @@ Pravidla: [vassalage.md](../design/vassalage.md) – Pozvaný jako vazal. Typy a
 `activeOf`, `create`, `end`, `edgesNear`); `breaches` je zatím vždy 0 (rozšíří úloha 4.2).
 
 - **`enterGame`** (`application/enter-game.ts`, volitelná `deps.invitation` = `invites`, `vassalages`,
-  `notices`, `gameDay`): u **nového** hráče (bez sídla) se jako první využije rezervace
-  (`consumeReservation`). Pozvatel s živým rodem a sídlem s polohou → umístění
+  `notices`, `gameDay`): u **nového** hráče (bez sídla) se napřed přečte rezervace
+  (`findReservation`) a využije se (`consumeReservation`) až po úspěšném `createSeat` – chyba
+  umístění (i plný svět – `WorldFullError`, stránka hry ukáže „Ve světě teď není volné místo.“)
+  kód nechá rezervovaný a příští vstup to zkusí znovu; vazalství založí jen vstup, který kód
+  využil (souběh téhož hráče). Pozvatel s živým rodem a sídlem s polohou → umístění
   `{ kind: 'invited', lordSeat }` (≥ `WORLD.invitedGap` od ostatních), po založení rodu
   `vassalages.create({ origin: 'invite', terms: {} })` a pánovi upozornění `'invite-accepted'`
   (`payload` = `houseId`, `playerId` nováčka; jméno web nezná, řádek zní „Pozvaný přijal…“)

@@ -51,6 +51,11 @@ export interface InviteRepository {
    * (a ne vlastní). Opakovaná rezervace téhož kódu týmž uživatelem je v pořádku.
    */
   reserve(code: string, userId: string, now: Date): Promise<'ok' | 'invalid'>;
+  /**
+   * Uživatelova rezervace, kterou ještě nevyužil (nejnovější), bez využití – vstup do hry podle ní
+   * umístí pozvaného a využije ji (`consumeReservation`) až po úspěšném umístění; null – žádná.
+   */
+  findReservation(userId: string): Promise<Invite | null>;
   /** Využije uživatelovu rezervaci (jen jednou); vrátí kód, nebo null, když žádná není. */
   consumeReservation(userId: string, now: Date): Promise<Invite | null>;
   /** Všechny využité kódy (podle nich se počítá nástupnictví za pozvaného). */

@@ -1,11 +1,14 @@
+import { NEWCOMER_REASONS, WorldFullError } from '@bohemia/game';
 import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
+import { AuthCard } from '@/components/auth/AuthCard';
 import { ServerEventsProvider } from '@/components/game/ServerEventsProvider';
 import { VillageGame } from '@/components/game/VillageGame';
 import { gameEntryForPlayer, languageChoiceForPlayer, playerToday } from '@/lib/game';
 import { homeCellOf } from '@/lib/journey-view';
 import { encodeLandscape } from '@/lib/landscape-transfer';
 import { getSession } from '@/lib/session';
+import { sessionDevMode } from '@/lib/dev-tools';
 import { villageViewForEntry } from '@/lib/village';
 import { selectedVillageId } from '@/lib/village-cookie';
 import { currentWorld } from '@/lib/world';
@@ -15,10 +18,24 @@ export default async function GamePage(): Promise<ReactElement> {
   if (!session) redirect('/login');
   // vybraná ves z přepínače (cookie) – když hráči nepatří, otevře se jeho první ves
   const preferred = await selectedVillageId();
-  const [entry, today] = await Promise.all([
-    gameEntryForPlayer(session.user.id, preferred),
-    playerToday(session.user.id),
-  ]);
+  let entry: Awaited<ReturnType<typeof gameEntryForPlayer>>;
+  let today: Awaited<ReturnType<typeof playerToday>>;
+  try {
+    [entry, today] = await Promise.all([
+      gameEntryForPlayer(session.user.id, preferred),
+      playerToday(session.user.id),
+    ]);
+  } catch (error) {
+    // pozvaný nemá kde začít – pozvánka zůstala, příští vstup to zkusí znovu (enter-game.ts)
+    if (error instanceof WorldFullError) {
+      return (
+        <AuthCard title="Svět je plný">
+          <p>{NEWCOMER_REASONS.worldFull}</p>
+        </AuthCard>
+      );
+    }
+    throw error;
+  }
   const village = await villageViewForEntry(entry, today, session.user.id);
   const languageChoice = await languageChoiceForPlayer(session.user.id, entry.villageId !== null);
 
@@ -33,7 +50,7 @@ export default async function GamePage(): Promise<ReactElement> {
           initialVillage={village}
           world={currentWorld()}
           timeOffsetDays={today.ok ? today.offsetDays : 0}
-          devMode={session.user.devMode === true}
+          devMode={sessionDevMode(session.user)}
           email={session.user.email}
           languageChoice={languageChoice}
           // ves v odříznuté krajině – místní políčko (lov ve výpravě místní mřížky rodu)

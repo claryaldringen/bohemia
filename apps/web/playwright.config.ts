@@ -19,6 +19,11 @@ export const E2E_ENV = {
   // a během testů se herní datum prakticky nemění.
   WORLD_START: '2000-01-01T00:00:00+01:00',
   WORLD_END: '2200-01-01T00:00:00+01:00',
+  // Produkční build bez WORLD_SEED nepoběží (packages/server/src/world.ts) – e2e jede s výchozím
+  // vývojovým seedem výslovně (caravan-raid.spec.ts s ním počítá).
+  WORLD_SEED: '500001',
+  // Vývojové nástroje (skok v čase, pohromy, mapa světa) jsou v produkci vypnuté – e2e je zapne.
+  BOHEMIA_DEV_TOOLS: '1',
   // Testovací háček umisťování staveb (lib/e2e-hooks.ts) – vepíše se do tohoto buildu.
   NEXT_PUBLIC_E2E_HOOKS: '1',
   // Google se v testech nepoužívá – tlačítko se nezobrazí.

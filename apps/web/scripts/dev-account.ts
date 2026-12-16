@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { hashPassword } from 'better-auth/crypto';
 import { schema, type Database } from '@bohemia/db';
+import { DEFAULT_WORLD_SEED, devToolsEnabled, worldSeed } from '@bohemia/server';
 
 /** Heslo všech vývojových účtů – jen pro lokální databázi. */
 export const DEV_PASSWORD = 'prdel';
@@ -13,10 +14,15 @@ export interface DevAccount {
   email: string;
 }
 
-/** Vývojové účty se v produkci nezakládají. */
-export function refuseInProduction(): void {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Vývojové účty se v produkci nezakládají.');
+/**
+ * Vývojové účty se v produkci nezakládají: ne s NODE_ENV=production (`devToolsEnabled`) ani
+ * s vlastním `WORLD_SEED` – ten má jen ostrý svět (vývoj a testy jedou s výchozím). Volat až po
+ * načtení `.env.local`, ať se posoudí stejné prostředí, jaké uvidí web a worker.
+ */
+export function refuseInProduction(env: NodeJS.ProcessEnv = process.env): void {
+  if (!devToolsEnabled(env)) throw new Error('Vývojové účty se v produkci nezakládají.');
+  if (worldSeed({ ...env, NODE_ENV: 'development' }) !== DEFAULT_WORLD_SEED) {
+    throw new Error('Vývojové účty se nezakládají ve světě s vlastním WORLD_SEED (ostrý svět).');
   }
 }
 

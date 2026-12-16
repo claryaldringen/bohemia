@@ -19,6 +19,7 @@ import {
   type SummonsBody,
   type SummonsDeps,
 } from './summons';
+import { eachIsolated, Failures } from './world-task-failures';
 
 // Napadený zvenku pošle posly i pánovi (plán 2026-12-11-peace-pledge – Úloha 4; groups.md – bod 18
 // „NPC přijde vždy, hráč rozhodne sám“ a Doplnění při Úloze B13, bod 7): hra za napadený rod (hráč
@@ -309,25 +310,32 @@ export async function answerNpcHelp(
  */
 export async function stepHelp(deps: SummonsDeps, input: { today: number }): Promise<void> {
   const dayOf = playerDays(deps, input.today);
-  for (const dialog of await deps.dialogs.carriedOfKind('help')) {
-    const body = helpBody(dialog);
-    if (body.arrivesDay === undefined || (await dayOf(dialog.playerId)) < body.arrivesDay) continue;
-    await helpArrived(deps, {
-      vassalageId: body.vassalageId,
-      key: dialog.key,
-      day: body.arrivesDay,
-    });
-  }
-  for (const dialog of await deps.dialogs.openOfKind('help')) {
-    const lord = await deps.houses.byId(helpBody(dialog).vassalHouseId);
-    if (lord?.kind !== 'npc') continue;
-    const today = await dayOf(dialog.playerId);
-    const result = await answerNpcHelp(deps, { dialogId: dialog.id, today });
-    // dohoda nebo rod NPC skončily – žádost zmizí; konec války ji zavře `lapseHelps`
-    if (!result.ok && result.reason !== SUMMONS_REASONS.warOver) {
-      await deps.dialogs.lapse(dialog.id);
-    }
-  }
+  // nesené a otevřené žádosti jsou různé řádky – chyba jedné skupiny druhou nezastaví
+  const failures = new Failures();
+  await failures.run(() =>
+    eachIsolated(deps.dialogs.carriedOfKind('help'), async (dialog) => {
+      const body = helpBody(dialog);
+      if (body.arrivesDay === undefined || (await dayOf(dialog.playerId)) < body.arrivesDay) return;
+      await helpArrived(deps, {
+        vassalageId: body.vassalageId,
+        key: dialog.key,
+        day: body.arrivesDay,
+      });
+    }),
+  );
+  await failures.run(() =>
+    eachIsolated(deps.dialogs.openOfKind('help'), async (dialog) => {
+      const lord = await deps.houses.byId(helpBody(dialog).vassalHouseId);
+      if (lord?.kind !== 'npc') return;
+      const today = await dayOf(dialog.playerId);
+      const result = await answerNpcHelp(deps, { dialogId: dialog.id, today });
+      // dohoda nebo rod NPC skončily – žádost zmizí; konec války ji zavře `lapseHelps`
+      if (!result.ok && result.reason !== SUMMONS_REASONS.warOver) {
+        await deps.dialogs.lapse(dialog.id);
+      }
+    }),
+  );
+  failures.throwIfAny();
 }
 
 /** Úloha světa: žádost bez odpovědi (otevřená i nesená) s koncem války propadne. Vrací počet. */
@@ -337,11 +345,11 @@ export async function lapseHelps(deps: Pick<SummonsDeps, 'dialogs' | 'wars'>): P
     ...(await deps.dialogs.openOfKind('help')),
     ...(await deps.dialogs.carriedOfKind('help')),
   ];
-  for (const dialog of waiting) {
+  await eachIsolated(waiting, async (dialog) => {
     const body = helpBody(dialog);
     const war = await deps.wars.activeBetween(body.warHouses[0], body.warHouses[1]);
-    if (war?.id === body.warId) continue;
+    if (war?.id === body.warId) return;
     if (await deps.dialogs.lapse(dialog.id)) lapsed++;
-  }
+  });
   return lapsed;
 }

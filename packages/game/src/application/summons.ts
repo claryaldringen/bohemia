@@ -33,6 +33,7 @@ import type { StewardshipRepository } from './stewardships';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRecord, VillageRepository } from './villages';
 import type { WarRepository } from './wars';
+import { eachIsolated, Failures } from './world-task-failures';
 
 // Svolání vazalů do války (vassalage.md – Svolání; Martin 2. 11. 2026: „Stejně jako u dávek, ale
 // vazal musí poslat muže schopné vojenské služby, tj. příslušníky svého rodu“). Pán ve válce
@@ -573,28 +574,34 @@ export async function summonsByPost(
  */
 export async function stepSummons(deps: SummonsDeps, input: { today: number }): Promise<void> {
   const dayOf = playerDays(deps, input.today);
-  for (const dialog of await deps.dialogs.carriedOfKind('summons')) {
-    const body = summonsBody(dialog);
-    if (body.arrivesDay === undefined || (await dayOf(dialog.playerId)) < body.arrivesDay) {
-      continue;
-    }
-    await summonsArrived(deps, {
-      vassalageId: body.vassalageId,
-      key: dialog.key,
-      day: body.arrivesDay,
-    });
-  }
-  for (const dialog of await deps.dialogs.openOfKind('summons')) {
-    const vassal = await deps.houses.byId(summonsBody(dialog).vassalHouseId);
-    if (vassal?.kind !== 'npc') continue;
-    const today = await dayOf(dialog.playerId);
-    const result = await answerNpcSummons(deps, { dialogId: dialog.id, today });
-    // dohoda nebo rod NPC skončily – svolání zmizí, ať se nezkouší každé kolo (konec války zavře
-    // svolání `lapseSummons`)
-    if (!result.ok && result.reason !== SUMMONS_REASONS.warOver) {
-      await deps.dialogs.lapse(dialog.id);
-    }
-  }
+  const failures = new Failures();
+  await failures.run(() =>
+    eachIsolated(deps.dialogs.carriedOfKind('summons'), async (dialog) => {
+      const body = summonsBody(dialog);
+      if (body.arrivesDay === undefined || (await dayOf(dialog.playerId)) < body.arrivesDay) {
+        return;
+      }
+      await summonsArrived(deps, {
+        vassalageId: body.vassalageId,
+        key: dialog.key,
+        day: body.arrivesDay,
+      });
+    }),
+  );
+  await failures.run(() =>
+    eachIsolated(deps.dialogs.openOfKind('summons'), async (dialog) => {
+      const vassal = await deps.houses.byId(summonsBody(dialog).vassalHouseId);
+      if (vassal?.kind !== 'npc') return;
+      const today = await dayOf(dialog.playerId);
+      const result = await answerNpcSummons(deps, { dialogId: dialog.id, today });
+      // dohoda nebo rod NPC skončily – svolání zmizí, ať se nezkouší každé kolo (konec války zavře
+      // svolání `lapseSummons`)
+      if (!result.ok && result.reason !== SUMMONS_REASONS.warOver) {
+        await deps.dialogs.lapse(dialog.id);
+      }
+    }),
+  );
+  failures.throwIfAny();
 }
 
 /** Porty, ze kterých se počítají muži rodu schopní služby (jen čtení uložených vsí). */
@@ -1250,20 +1257,20 @@ export async function answerAbsentSummons(
 ): Promise<number> {
   const dayOf = playerDays(deps, input.today);
   let answered = 0;
-  for (const dialog of await deps.dialogs.openOfKind('summons')) {
+  await eachIsolated(deps.dialogs.openOfKind('summons'), async (dialog) => {
     const body = summonsBody(dialog);
     const lordPlayer = (await deps.houses.byId(body.lordHouseId))?.playerId ?? null;
-    if ((await dayOf(lordPlayer)) < summonsStewardDay(dialog)) continue;
+    if ((await dayOf(lordPlayer)) < summonsStewardDay(dialog)) return;
     const vassal = await deps.houses.byId(body.vassalHouseId);
-    if (!vassal || vassal.playerId === null || vassal.endedAt !== null) continue;
+    if (!vassal || vassal.playerId === null || vassal.endedAt !== null) return;
     const today = await dayOf(vassal.playerId);
     const war = await deps.wars.activeBetween(body.warHouses[0], body.warHouses[1]);
-    if (war?.id !== body.warId) continue;
+    if (war?.id !== body.warId) return;
     const v = await deps.vassalages.byId(body.vassalageId);
     if (!v || v.endedAt !== null) {
       // dohoda skončila – svolání zmizí, ať se nezkouší každou minutu
       await deps.dialogs.lapse(dialog.id);
-      continue;
+      return;
     }
     for (const settlement of await deps.settlements.listActive(vassal.playerId)) {
       for (const village of await deps.villages.listBySettlement(settlement.id)) {
@@ -1294,7 +1301,7 @@ export async function answerAbsentSummons(
       today,
     );
     // odpověď je zapsaná, ale muži neodešli – opakovat nejde, dialog je uzavřený
-    if (!result.ok) continue;
+    if (!result.ok) return;
     answered++;
     const lord = await deps.houses.byId(body.lordHouseId);
     await deps.notices.post({
@@ -1308,7 +1315,7 @@ export async function answerAbsentSummons(
       },
       gameDay: today,
     });
-  }
+  });
   return answered;
 }
 
@@ -1323,11 +1330,11 @@ export async function lapseSummons(deps: Pick<SummonsDeps, 'dialogs' | 'wars'>):
     ...(await deps.dialogs.openOfKind('summons')),
     ...(await deps.dialogs.carriedOfKind('summons')),
   ];
-  for (const dialog of waitingDialogs) {
+  await eachIsolated(waitingDialogs, async (dialog) => {
     const body = summonsBody(dialog);
     const war = await deps.wars.activeBetween(body.warHouses[0], body.warHouses[1]);
-    if (war?.id === body.warId) continue;
+    if (war?.id === body.warId) return;
     if (await deps.dialogs.lapse(dialog.id)) lapsed++;
-  }
+  });
   return lapsed;
 }

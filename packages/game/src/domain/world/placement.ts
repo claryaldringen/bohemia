@@ -46,6 +46,17 @@ export function seatPasses(world: SeatWorld): readonly WorldShape[] {
 }
 
 /** Obsazené políčko mřížky světa a hráč, jemuž patří. */
+/**
+ * Ve světě není volné místo pro sídlo ani shluk vsí (uvnitř hranice světa je všechno obsazené).
+ * Vstupní bod ji hráči ukáže srozumitelně, úlohy světa nechají nováčka čekat.
+ */
+export class WorldFullError extends RangeError {
+  constructor(message = 'Ve světě není volné místo.') {
+    super(message);
+    this.name = 'WorldFullError';
+  }
+}
+
 export interface OccupiedCell {
   cell: GridCell;
   ownerId: string;
@@ -189,7 +200,7 @@ export function placeCluster(
       return { offset: seat, cells: local.map((l) => ({ x: seat.x + l.x, y: seat.y + l.y })) };
   }
   // Bez hranice by na prstenci `limit` bylo vždy volno; uvnitř hranice může být svět plný.
-  throw new Error('Nenalezeno volné políčko mřížky světa');
+  throw new WorldFullError('Nenalezeno volné políčko mřížky světa');
 }
 
 /** Posun shluku `placeCluster` v jednom tvaru světa; null – v něm místo není. */

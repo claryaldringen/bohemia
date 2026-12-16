@@ -1,4 +1,4 @@
-import type { PlayerStep, WorldClock, WorldStep } from '@bohemia/game';
+import { WorldTasksError, type PlayerStep, type WorldClock, type WorldStep } from '@bohemia/game';
 import { describe, expect, it } from 'vitest';
 import { HELD_WAKE_MS, runLoop, type LoopDeps } from '../loop';
 
@@ -159,5 +159,26 @@ describe('runLoop', () => {
     };
     await runLoop(h2.deps, { ...options, pauseMs: 30_000 }, stop2.signal);
     expect(times).toEqual([1_000_000, 1_060_000, 1_120_000, 1_180_000]);
+  });
+
+  it('chyby úloh světa zaloguje po jedné se jménem úlohy, chyby záznamů každou zvlášť', async () => {
+    const stop = new AbortController();
+    const h = harness([step([player('a', 'done')], false)], stop);
+    h.deps.worldTasks = () =>
+      Promise.reject(
+        new WorldTasksError([
+          { task: 'quietWars', error: new Error('válka spadla') },
+          {
+            task: 'stepHelp',
+            error: new AggregateError([new Error('žádost 1'), new Error('žádost 2')], '2 záznamy'),
+          },
+        ]),
+      );
+    await runLoop(h.deps, options, stop.signal);
+    const warns = h.logs.filter((l) => l.startsWith('warn úloha světa'));
+    expect(warns).toHaveLength(3);
+    expect(warns[0]).toContain('quietWars selhala: Error: válka spadla');
+    expect(warns[1]).toContain('stepHelp selhala: Error: žádost 1');
+    expect(warns[2]).toContain('stepHelp selhala: Error: žádost 2');
   });
 });

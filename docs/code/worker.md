@@ -43,10 +43,14 @@ Zápisy workeru (stav vsi, bod výpravy a tažení, upozornění) oznamují trig
   dálkových karavan `stepCaravans` – člen `caravans`, `village-trade.md` – Karavany kupců – svět:
   `gameDeps.caravans`, schránka vsí, `createCaravanLandscapes` a paměť brodů přes potok
   `streamFords`, kterou drží proces) nejvýš jednou
-  za minutu (`WORLD_TASKS_MS`, podle hodin `deps.now`); jejich chyba kolo nezastaví. Schránky
-  a karavany mají v `runWorldTasks` vlastní `try/catch`: chyba dřívější úlohy jejich doručení
-  nezastaví a naopak, první chyba se vyhodí až na konci; dřívější úlohy dál jdou za sebou (na
-  pořadí závisí).
+  za minutu (`WORLD_TASKS_MS`, podle hodin `deps.now`); jejich chyba kolo nezastaví. Úlohy jdou
+  v pevném pořadí a chyba jedné ostatní nezastaví – ani chyba jednoho záznamu uvnitř úlohy
+  (`eachIsolated`, `Failures` – `application/world-task-failures.ts`; záznam, který selhal, se
+  zkusí příští minutu). Úloha, která na pořadí závisí (`after`: `sendDomainFood` po
+  `reconcileShipments`, `openAnnualDialogs` po `answerAbsentLevies`), se po chybě té, na které
+  závisí, v tom kole přeskočí. Chyby se vyhodí na konci jako `WorldTasksError` a smyčka je
+  zaloguje po jedné: „úloha světa <jméno> selhala: …“ (chyby záznamů jedné úlohy – `AggregateError`
+  – každou zvlášť).
 - **Schránka účinků přijetí – čísla (návrh Clauda, `negotiate.ts`):** nájem
   `ACCEPTANCE_OUTBOX_LEASE_MS` = 60 s (web ho drží od zápisu, adaptér ho během účinků obnovuje
   každých 20 s; po pádu webu vezme schránku worker za 60–120 s); odklad po výjimce

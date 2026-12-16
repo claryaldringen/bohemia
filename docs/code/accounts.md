@@ -95,6 +95,14 @@ Auth vzniká líně přes `getAuth()` – `next build` stránky jen importuje a 
   k odchodu (`carvablePersonOf` – bydlí sama v obydlí, bez muže rodu a šlechtice) se odmítne. **Čerstvě založená ves takovou domácnost nemá** (zakladatelé jsou muži rodu a jejich ženy), proto seed na dobu dopočtu zapne ve vsi Kroka správce (jinak nikdo druhé obydlí nepostaví), dopočítává ji po ročních krocích, dokud `carvablePersonOf` domácnost nenajde (nejvýš 20 let, nikdo nový nevzniká), správce zase vypne a oběma hráčům posune čas o dopočtené dny (`TimeOffsetRepository.extend`), aby jejich den seděl na den hosta a druhá ves začínala tamtéž. Na čerstvém seedu `bohemia_test_map` to vyšlo na 2 roky. Správce se vypíná v `finally` (i po chybě dopočtu). Nenajde-li se domácnost, skript to vypíše a druhou ves nezaloží, ale posun času obou hráčů se prodlouží i tak – ves Kroka je už uložená ke dni dopočtu a jinak by stála v budoucnosti. Druhou ves ověří i e2e `co-village.spec.ts` (si hosta s mladým párem připraví sám). Hra druhou ves nezakládá.
 - **Dvojice vazalů pro e2e slibu míru:** `apps/web/e2e/peace-pledge.spec.ts` si čtyři hráče a jejich vazalství zapisuje sám (pán P s vazaly A a B, pán C nad P) – testovací svět (`db:seed-test-world`) je nepotřebuje.
 - **Mapa světa v dev módu:** `/game/world-map`, odkaz ve Vývojářském menu – `docs/code/world.md` – Mapa světa (vývojový mód).
+- **Vývojové nástroje v produkci vypnuté:** web bere `devMode` jen přes `sessionDevMode`
+  (`apps/web/lib/dev-tools.ts`): příznak účtu **a** `devToolsEnabled()` (`packages/server/src/world.ts`
+  – s `NODE_ENV=production` false bez ohledu na příznak; výslovná výjimka `BOHEMIA_DEV_TOOLS=1`, kterou
+  nastavuje jen e2e – `E2E_ENV` v `playwright.config.ts`). Platí pro `skipTime`, `forceDevDisaster`,
+  `/game/world-map`, `/api/dev/skip-progress` i Vývojářské menu. Seed skripty (`refuseInProduction`
+  v `scripts/dev-account.ts`, volá se po načtení `.env.local`) odmítnou produkci i svět s vlastním
+  `WORLD_SEED` (ostrý svět). Ostrý proces (`NODE_ENV=production`, mimo `next build`) bez
+  `WORLD_SEED` nepoběží – `worldSeed()` vyhodí chybu místo veřejného výchozího `500001`.
 - **Vývojový režim (dev mód):** příznak účtu `devMode` (`user.dev_mode`, Better Auth pole
   s `input: false` – klient ho nenastaví; zapíná ho jen `db:seed-dev` a `db:seed-test-world`). Vedle
   data v liště jsou tři šipky – ▶ +1 měsíc (30 dní), ⏩ +1 rok (365 dní), ⏭ +10 let (3 650 dní). Server action

@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { securityHeaders } from './lib/security-headers';
 
 const nextConfig: NextConfig = {
   // Standalone build – na VPS běží přes PM2 bez celého node_modules.
@@ -10,13 +11,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/(.*)',
-        headers: [
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          // Jen frame-ancestors – přísné script-src/style-src by rozbilo inline skripty Next.js.
-          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-        ],
+        headers: securityHeaders(process.env.NODE_ENV),
       },
     ];
   },

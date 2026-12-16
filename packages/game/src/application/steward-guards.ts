@@ -21,6 +21,7 @@ import {
 } from './expedition';
 import type { JourneyRepository } from './journeys';
 import type { PlayerLock } from './locks';
+import { eachIsolated } from './world-task-failures';
 
 // Správce zavírá ves hlídkami (patrols.md – Pravidla 10, Rozhodnutí plánu 11; plán
 // 2026-12-05-patrols – Úloha 7). Simulace vsi jen rozhodne, že správce hlídky chce, nebo je odvolává
@@ -69,10 +70,10 @@ export async function stepStewardGuards(
 ): Promise<StewardGuardsResult[]> {
   const now = new Date(input.nowMs);
   const results: StewardGuardsResult[] = [];
-  for (const villageId of await deps.guardVillages.list()) {
+  await eachIsolated(deps.guardVillages.list(), async (villageId) => {
     const result = await guardVillage(deps, villageId, now);
     if (result) results.push(result);
-  }
+  });
   return results;
 }
 

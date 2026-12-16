@@ -9,6 +9,8 @@ import {
   skeletonSlice,
   SLOT_TYPES,
   WORLD,
+  WorldFullError,
+  type OccupiedCell,
 } from '../../domain/world';
 import { seatSkeleton } from '../world-seat';
 import { enterGame, type EnterGameDeps } from '../enter-game';
@@ -65,6 +67,36 @@ async function inviteFor(
 }
 
 describe('enterGame s pozvánkou', () => {
+  it('umístění selže – pozvánka zůstane nevyužitá a příští vstup udělá z pozvaného vazala', async () => {
+    const s = setup();
+    await enterPlaced(s.deps, 'pan', { x: 0, y: 0 });
+    await inviteFor(s, 'pan', 'host');
+    const createSeat = s.settlements.createSeat.bind(s.settlements);
+    s.settlements.createSeat = () => Promise.reject(new Error('výpadek zápisu'));
+    await expect(enterGame(s.deps, 'host')).rejects.toThrow('výpadek zápisu');
+    expect((await s.invites.listUsed()).length).toBe(0);
+    s.settlements.createSeat = createSeat;
+    const { settlement } = await enterGame(s.deps, 'host');
+    expect(settlement.worldCell).not.toBeNull();
+    expect(s.vassalages.vassalages).toHaveLength(1);
+    expect((await s.invites.listUsed()).map((i) => i.usedBy)).toEqual(['host']);
+  });
+
+  it('plný svět – srozumitelná chyba WorldFullError, pozvánka zůstane', async () => {
+    const s = setup();
+    await enterPlaced(s.deps, 'pan', { x: 0, y: 0 });
+    await inviteFor(s, 'pan', 'host');
+    // obsazený celý vnitřek světa (obdélník `bounds` kostry)
+    const { minX, maxX, minY, maxY } = seatSkeleton(4242).world.bounds;
+    const full: OccupiedCell[] = [];
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) full.push({ cell: { x, y }, ownerId: 'cizi' });
+    }
+    s.settlements.occupiedCells = () => Promise.resolve(full);
+    await expect(enterGame(s.deps, 'host')).rejects.toBeInstanceOf(WorldFullError);
+    expect((await s.invites.listUsed()).length).toBe(0);
+  });
+
   it('pozvaný začíná jako vazal blízko pána, pán dostane upozornění', async () => {
     const s = setup();
     await enterPlaced(s.deps, 'pan', { x: 0, y: 0 });
