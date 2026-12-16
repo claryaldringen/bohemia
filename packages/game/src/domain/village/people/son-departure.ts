@@ -71,17 +71,26 @@ function lordSons(state: VillageState, fatherId?: number): Person[] {
 
 /**
  * Rodina syna, která s ním odchází vždy (lord.md – Poměrná část vsi): on, jeho manželky
- * (`wivesOf`) a jejich svobodné děti – jeho i manželek –, ať bydlí kdekoli (i v dvorci).
+ * (`wivesOf`) a jejich svobodné děti – jeho i manželek –, ať bydlí kdekoli (i v dvorci). Svobodné
+ * dítě bez manžela může být i ovdovělé – jeho svobodné děti jdou s ním (domácnost se nedělí;
+ * r2-people-files – nález 4), a tak dál dolů.
  */
 export function sonFamily(state: VillageState, son: Person): Person[] {
-  const wives = new Set(wivesOf(state, son).map((w) => w.id));
-  return state.people.filter(
-    (p) =>
-      p.id === son.id ||
-      wives.has(p.id) ||
-      (p.spouseId === undefined &&
-        (p.fatherId === son.id || (p.motherId !== undefined && wives.has(p.motherId)))),
-  );
+  const family = new Set([son.id, ...wivesOf(state, son).map((w) => w.id)]);
+  // děti členů rodiny bez manžela, dokud někdo přibývá (vnuci ovdovělých dětí atd.)
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of state.people) {
+      if (family.has(p.id) || p.spouseId !== undefined) continue;
+      const parent =
+        (p.fatherId !== undefined && family.has(p.fatherId)) ||
+        (p.motherId !== undefined && family.has(p.motherId));
+      if (!parent) continue;
+      family.add(p.id);
+      grew = true;
+    }
+  }
+  return state.people.filter((p) => family.has(p.id));
 }
 
 /** Jezdecký kůň syna (`riderId` – horses.md, Kdo na kterém koni), nebo undefined. */

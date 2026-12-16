@@ -16,6 +16,7 @@ import {
   departWithSon,
   leadingSons,
   sonDeparturePreview,
+  sonFamily,
   sonShare,
 } from '../son-departure';
 import type { Construction, Dwelling, Person, VillageState } from '../../types';
@@ -451,5 +452,32 @@ describe('nová ves syna', () => {
     const pieces = advanceVillage(advanceVillage(founded, DAY + 13, null), DAY + 40, null);
     expect(pieces).toEqual(whole);
     expect(whole.dynasty?.lordId).toBe(30);
+  });
+});
+
+describe('rodina syna (sonFamily; lord.md – Lidé)', () => {
+  it('ovdovělé dítě syna odejde se svými svobodnými dětmi (r2-people-files – nález 4)', () => {
+    const s = lordVillage();
+    // dcera 32 Bořivoje ovdověla (zeť zemřel – `spouseId` smazán), její děti 33 a 34 mají otce
+    // mimo ves; vnuk 34 je ženatý – ten má vlastní domácnost
+    s.people.push(
+      {
+        ...s.people.find((p) => p.id === 31)!,
+        id: 32,
+        fatherId: 30,
+        motherId: 31,
+        spouseId: undefined,
+      },
+      {
+        ...s.people.find((p) => p.id === 31)!,
+        id: 33,
+        fatherId: 99,
+        motherId: 32,
+        spouseId: undefined,
+      },
+      { ...s.people.find((p) => p.id === 31)!, id: 34, fatherId: 99, motherId: 32, spouseId: 35 },
+    );
+    const son = s.people.find((p) => p.id === 30)!;
+    expect(ids(sonFamily(s, son))).toEqual([30, 31, 32, 33]);
   });
 });
