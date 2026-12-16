@@ -21,7 +21,7 @@ import {
   type LevyDeps,
 } from '../annual-levies';
 import { renounceVassalage } from '../renounce';
-import { sendCorvee } from '../shipments';
+import { sendCorvee, sendShipment } from '../shipments';
 import { ABSENT_VASSAL, dispatchCorvee, type MacroBundle } from '../../domain/vassalage';
 import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryHouses } from './in-memory-houses';
@@ -372,6 +372,77 @@ function withCoins(w: Awaited<ReturnType<typeof world>>, coins: number, level = 
   state.coins = coins;
   state.market = { prices: {}, level, visitors: [], nextOrder: 0, arrivals: [] };
 }
+
+describe('odpověď z víc vsí (CR 15. 12. 2026 – r2-people-files 2)', () => {
+  /** Druhá ves vazala ve stejném sídle. */
+  async function secondVillage(w: Awaited<ReturnType<typeof world>>): Promise<string> {
+    const seat = (await (w.deps.shipments.settlements as InMemorySettlements).create({
+      ownerId: VASSAL,
+      landscapeSeed: 14,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 0 },
+    }))!;
+    return (await w.villages.add(seat.id, 'Buk', sender())).id;
+  }
+
+  const split = (
+    dialogId: string,
+    parts: Record<string, number>,
+  ): Parameters<typeof answerLevy>[1] => {
+    const total = Object.values(parts).reduce((a, b) => a + b, 0);
+    return {
+      playerId: VASSAL,
+      dialogId,
+      lines: [{ good: 'grainKg', amount: total }],
+      split: Object.fromEntries(
+        Object.entries(parts).map(([id, grainKg]) => [id, bundle({ grainKg }) as MacroBundle]),
+      ),
+      message: null,
+      today: DAY,
+    };
+  };
+
+  it('nemá-li druhá ves dost, neodejde nic ani z první', async () => {
+    const w = await world();
+    const second = await secondVillage(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const dialog = w.dialogs.rows[0]!;
+    const result = await answerLevy(
+      w.deps,
+      split(dialog.id, { [w.vassalVillage]: 100, [second]: 900_000 }),
+    );
+    expect(result.ok).toBe(false);
+    expect(w.shipments.rows).toHaveLength(0);
+    expect(w.dialogs.rows[0]!.status).toBe('open');
+  });
+
+  it('po přerušeném odeslání se zapíše, co opravdu odešlo, a nic se nepošle dvakrát', async () => {
+    const w = await world();
+    const second = await secondVillage(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const dialog = w.dialogs.rows[0]!;
+    // dřívější odpověď stihla poslat 100 kg z první vsi, pak spadla
+    const early = await sendShipment(w.deps.shipments, {
+      fromVillageId: w.vassalVillage,
+      toVillageId: w.lordVillage,
+      bundle: bundle({ grainKg: 100 }) as MacroBundle,
+      purpose: 'levy',
+      refId: `levy:${dialog.id}:${w.vassalVillage}`,
+      today: DAY,
+    });
+    expect(early.ok).toBe(true);
+    // hráč odpoví znovu jinak – z první vsi 150, z druhé nic
+    const result = await answerLevy(w.deps, split(dialog.id, { [w.vassalVillage]: 150 }));
+    expect(result).toMatchObject({
+      ok: true,
+      parts: [{ good: 'grainKg', sent: 100, agreed: 150 }],
+      short: true,
+    });
+    expect(w.shipments.rows).toHaveLength(1);
+    expect(w.vassalages.breachLog).toEqual([{ id: w.vassalageId, kind: 'levy', day: DAY }]);
+    void second;
+  });
+});
 
 describe('napřed mince (vassalage.md – Makrokomodity, Napřed mince)', () => {
   it('dávka 150 kg obilí, ves 40 mincí: předvyplní 40 mincí a 30 kg; odeslání je splněné', async () => {

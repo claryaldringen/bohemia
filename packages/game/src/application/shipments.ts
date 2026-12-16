@@ -330,6 +330,11 @@ export async function sendShipment(
     today: number;
     /** Jídlo domény – dobytek se v cíli porazí (hillfort.md – Jídlo domény). */
     domain?: true;
+    /**
+     * Jen nanečisto – ověří cíl, cestu i zboží jako ostré odeslání, ale nic neuloží (Odvody z víc
+     * vsí ověří všechny vsi dřív, než první zásilka odejde). Už odeslaná zásilka s `refId` projde.
+     */
+    dryRun?: true;
   },
 ): Promise<SendShipmentResult> {
   const from = await deps.villages.find(input.fromVillageId);
@@ -361,6 +366,7 @@ export async function sendShipmentLocked(
   input: Parameters<typeof sendShipment>[1],
 ): Promise<SendShipmentResult> {
   const existing = await deps.shipments.findByRef(input.refId);
+  if (existing && input.dryRun) return doneResult(existing);
   if (existing) {
     // opakované odeslání (po pádu, dvojklik): dokončit rozdělané, nebo – řádek bez uložené vsi – začít znovu
     if (existing.postedAt !== null) return doneResult(existing);
@@ -410,6 +416,7 @@ export async function sendShipmentLocked(
       ...(input.domain ? { domain: true as const } : {}),
     });
     if (!sent.ok) return sent;
+    if (input.dryRun) return { ok: true, shipmentId: '', arrivesDay: sent.arrivesDay };
     const { record } = await deps.shipments.reserve({
       fromVillageId: from!.id,
       toVillageId: to!.id,
@@ -745,6 +752,8 @@ export async function sendCorvee(
     laborDays: number;
     refId: string;
     today: number;
+    /** Jen nanečisto – ověří cíl a lidi, nic neuloží (`sendShipment` – `dryRun`). */
+    dryRun?: true;
   },
 ): Promise<SendCorveeResult> {
   const from = await deps.villages.find(input.fromVillageId);
@@ -806,6 +815,7 @@ async function sendCorveeLocked(
         }),
       );
     const already = corveeGuests(from!.state, corvee);
+    if (already.length > 0 && input.dryRun) return { ok: true, arrivesDay };
     if (already.length > 0) {
       await postGuests(
         deps,
@@ -821,7 +831,7 @@ async function sendCorveeLocked(
     }
     const sent = dispatchCorvee(from!.state, input.today, corvee);
     if (!sent.ok) return sent;
-    if (sent.guests.length === 0) return { ok: true, arrivesDay };
+    if (sent.guests.length === 0 || input.dryRun) return { ok: true, arrivesDay };
     if (!(await saveVillage(deps.villages, from!, sent.state))) continue;
     await postGuests(
       deps,

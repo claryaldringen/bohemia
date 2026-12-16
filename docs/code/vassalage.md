@@ -377,8 +377,11 @@ Pravidla: [vassalage.md](../design/vassalage.md) – „Roční dialog 1. 11.“
   Vazal dostane upozornění `levy-pending`.
 - **Odpověď:** `answerLevy(deps, { playerId, dialogId, lines, split, message, today })`. `split` = svazek po vsích rodu
   (cizí a spravované vsi se odmítnou – `settlements.listActive(hráč)`), `lines` = totéž po řádcích (`LEVY_GOODS`) a musí
-  sedět se součtem. Po vsích zvlášť: `prepareVillage` (dopočet do dneška) → `sendShipment` s `refId`
-  `levy:<dialog>:<ves>` (zámky po sobě; opakování po pádu nic nezdvojí). Až potom `dialogs.answer(id, 'open')` – vítěz
+  sedět se součtem. `sendSplit` (i splátka a obchod): napřed `prepareVillage` všech vsí (dopočet do dneška) a ověření
+  všech nanečisto (`sendShipment` / `sendCorvee` s `dryRun` – chyba kterékoli vsi vrátí chybu dřív, než cokoli
+  odejde), pak po vsích `sendShipment` s `refId` `levy:<dialog>:<ves>` (zámky po sobě; opakování po pádu nic
+  nezdvojí). Zápis počítá z toho, co opravdu odešlo (`sentSplit` – uložené zásilky `bundleOfShipmentBody` a lidé na
+  robotě), i když hráč po přerušení rozdělí jinak. Až potom `dialogs.answer(id, 'open')` – vítěz
   zapíše kroniku obou rodů (`ChronicleEvent` `levy`: „Ctibor odvedl pánu Bořivoj: 100 z 150 kg obilí.“), upozornění
   pánovi `levy-sent` (`vassalName`, `parts`, `arrivesDay`, `years`, `message?`; bez id účtů) a méně než domluveno =
   `addBreach`. Domluveno = roční dávka × `years`. Posílat víc smí. Cíl = `terms.targetVillageId`, jinak sídelní ves pána.
