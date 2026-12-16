@@ -30,6 +30,7 @@ import { playerDays, type PlayerDayOf, type PlayerTimeDeps } from './player-time
 import { isIsolated, type SettlementRepository, type WorldCell } from './settlements';
 import { sendShipment, settlementCell, shipmentRiver, type ShipmentDeps } from './shipments';
 import type { VillageRecord, VillageRepository } from './villages';
+import { eachIsolated } from './world-task-failures';
 
 // Jídlo domény – krok světa (hillfort.md – Jídlo domény; plán 2026-11-08-hillfort, Úloha 7).
 // Vsi se dopočítávají každá zvlášť a žádná nevidí stav jiné, proto rozdělení neběží v simulaci vsi,
@@ -118,17 +119,17 @@ export async function sendDomainFood(
 ): Promise<void> {
   const log = deps.log ?? console.warn;
   const dayOf = playerDays(deps, input.today);
-  for (const round of await deps.rounds.unfinished()) {
+  await eachIsolated(deps.rounds.unfinished(), async (round) => {
     // dárce do dneška – zásilka odchází ze stavu v den `today` jeho držitele
     const today = await holderDay(deps, round.villageId, dayOf);
     await deps.loadVillage(round.villageId, today);
     await carryOut(deps, round, today, log);
-  }
+  });
   const owners = [...(await deps.settlements.ownersWithManyActive())].sort(byId);
-  for (const ownerId of owners) {
+  await eachIsolated(owners, async (ownerId) => {
     const today = await dayOf(ownerId);
     await ownerRound(deps, ownerId, dateOfDayIndex(today).year, today, log);
-  }
+  });
 }
 
 /** Dnešek vsi – den držitele jejího sídla (ztracené sídlo – den světa). */

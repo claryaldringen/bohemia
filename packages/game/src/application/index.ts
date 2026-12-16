@@ -85,6 +85,7 @@ export * from './activity';
 export * from './presence';
 export * from './defender-presence';
 export * from './succession-credits';
+export * from './world-task-failures';
 export * from './renounce';
 export * from './pledge';
 export * from './break-away';

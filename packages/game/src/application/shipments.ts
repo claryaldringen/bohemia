@@ -60,6 +60,7 @@ import {
 } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
 import { saveVillage } from './save-village';
+import { eachIsolated, Failures } from './world-task-failures';
 
 // Zásilky mezi vsemi různých hráčů (vassalage.md – Doprava a cílová ves; plán 2026-11-03 –
 // rozhodnutí 10). Postup `sendShipment` je pod zámkem držitele odesílající vsi a snese pád mezi
@@ -682,27 +683,34 @@ export async function reconcileShipments(
 ): Promise<number> {
   const dayOf = playerDays(deps, today);
   let fixed = 0;
-  for (const record of await deps.shipments.unposted()) {
-    fixed += await underLock(deps, record, async (ownerId) => {
-      const outcome = await finishUnposted(deps, record, await dayOf(ownerId));
-      return outcome === 'cancelled' ? 0 : 1;
-    });
-  }
-  for (const record of await deps.shipments.open()) {
-    fixed += await underLock(deps, record, async (ownerId) => {
-      const target = await deps.villages.find(record.toVillageId);
-      if (await unconsumed(deps, record)) {
-        // otočená domů, ale use-case spadl po uložení vsi – dokončit (`turnShipment`)
-        const turned = turnedOf(await deps.villages.find(record.fromVillageId), record);
-        if (turned) return (await turnShipment(deps, record, turned)) ? 1 : 0;
-        if (!sleeps(target)) return 0;
-        await returnToSender(deps, record, target, await dayOf(ownerId));
-        return 1;
-      }
-      await deps.shipments.settle(record.id, deps.now());
-      return 0;
-    });
-  }
+  // nedopsané a otevřené řádky jsou různé řádky – chyba jedné skupiny druhou nezastaví
+  const failures = new Failures();
+  await failures.run(() =>
+    eachIsolated(deps.shipments.unposted(), async (record) => {
+      fixed += await underLock(deps, record, async (ownerId) => {
+        const outcome = await finishUnposted(deps, record, await dayOf(ownerId));
+        return outcome === 'cancelled' ? 0 : 1;
+      });
+    }),
+  );
+  await failures.run(() =>
+    eachIsolated(deps.shipments.open(), async (record) => {
+      fixed += await underLock(deps, record, async (ownerId) => {
+        const target = await deps.villages.find(record.toVillageId);
+        if (await unconsumed(deps, record)) {
+          // otočená domů, ale use-case spadl po uložení vsi – dokončit (`turnShipment`)
+          const turned = turnedOf(await deps.villages.find(record.fromVillageId), record);
+          if (turned) return (await turnShipment(deps, record, turned)) ? 1 : 0;
+          if (!sleeps(target)) return 0;
+          await returnToSender(deps, record, target, await dayOf(ownerId));
+          return 1;
+        }
+        await deps.shipments.settle(record.id, deps.now());
+        return 0;
+      });
+    }),
+  );
+  failures.throwIfAny();
   return fixed;
 }
 

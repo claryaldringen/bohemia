@@ -36,6 +36,7 @@ import { lapsePledges, stepPledges, type StepPledgesDeps } from './pledge';
 import { lapseHelps, stepHelp } from './help';
 import { answerAbsentSummons, lapseSummons, stepSummons, type SummonsDeps } from './summons';
 import { returnStrandedPeople, type VillageMailDeps } from './village-mail';
+import { eachIsolated, WorldTasksError, type WorldTaskFailure } from './world-task-failures';
 
 /** Port kreditů nástupnictví bez losu (vassalage.md – Pozvaný jako vazal). */
 export interface SuccessionCreditRepository {
@@ -71,10 +72,10 @@ export async function grantSuccessionCredits(
 ): Promise<number> {
   const dayOf = playerDays(deps, input.today);
   let granted = 0;
-  for (const invite of await deps.invites.listUsed()) {
-    if (invite.usedBy === null) continue;
-    if ((await deps.activity.distinctDays(invite.usedBy)) < INVITES.playedDays) continue;
-    if (!(await deps.credits.grantOnce(invite.issuerId, invite.usedBy, input.now))) continue;
+  await eachIsolated(await deps.invites.listUsed(), async (invite) => {
+    if (invite.usedBy === null) return;
+    if ((await deps.activity.distinctDays(invite.usedBy)) < INVITES.playedDays) return;
+    if (!(await deps.credits.grantOnce(invite.issuerId, invite.usedBy, input.now))) return;
     granted++;
     const invitee = await deps.houses.activeOf(invite.usedBy);
     const day = await dayOf(invite.issuerId);
@@ -96,7 +97,7 @@ export async function grantSuccessionCredits(
         ...(name !== null && name !== UNNAMED_HOUSE ? { name } : {}),
       });
     }
-  }
+  });
   return granted;
 }
 
@@ -169,77 +170,91 @@ export type WorldTaskDeps = SuccessionCreditDeps & {
  * lidé a mince z výsledků trhu pro zaniklé vsi zpět k hostiteli (`returnStrandedPeople`), hlídky
  * správce při moru (`stepStewardGuards`) a nakonec
  * účinky přijatých jednání po pádu webu (`deliverPendingAcceptances`), krok světa karavan
- * (`stepCaravans`) a úklid registru cest (`TravelRepository.prune`). Schránky, karavany a registr mají
- * vlastní ochranu: selhání dřívější úlohy jejich doručení nezastaví a naopak – první chyba se
- * vyhodí až na konci (jako chyba jedné schránky nebo vsi v kole). Dřívější úlohy dál jdou za sebou
- * a chyba zastaví ty po ní – na pořadí závisí (jídlo domény po obnově zásilek, Odvody správce před
- * novým rokem).
+ * (`stepCaravans`) a úklid registru cest (`TravelRepository.prune`). Úlohy jdou v pevném pořadí;
+ * chyba jedné (i jednoho záznamu uvnitř – `eachIsolated`) ostatní nezastaví. Úloha, která na
+ * pořadí závisí (`after` – jídlo domény po obnově zásilek, Odvody nového roku po odpovědích
+ * správce), se po chybě té, na které závisí, v tom kole přeskočí. Chyby se vyhodí na konci jako
+ * `WorldTasksError` se jménem každé úlohy (worker je zaloguje).
  */
 export async function runWorldTasks(
   deps: WorldTaskDeps,
   input: { now: Date; today: number },
 ): Promise<void> {
-  let failure: unknown = null;
-  try {
-    await runOrderedTasks(deps, input);
-  } catch (error) {
-    failure = error;
-  }
-  if (deps.acceptances) {
+  const failures: WorldTaskFailure[] = [];
+  const failed = new Set<string>();
+  for (const task of worldTasks(deps, input)) {
+    const blocker = task.after?.find((name) => failed.has(name));
+    if (blocker !== undefined) {
+      failed.add(task.name);
+      failures.push({
+        task: task.name,
+        error: new Error(`přeskočena – v tomto kole selhala úloha ${blocker}`),
+      });
+      continue;
+    }
     try {
-      await deliverPendingAcceptances(deps.acceptances, input);
+      await task.run();
     } catch (error) {
-      failure ??= error;
+      failed.add(task.name);
+      failures.push({ task: task.name, error });
     }
   }
-  if (deps.caravans) {
-    try {
-      await stepCaravans(deps.caravans, input.today);
-    } catch (error) {
-      failure ??= error;
-    }
-  }
-  if (deps.travel) {
-    try {
-      await deps.travel.prune(input.today * 1000 - 1000);
-    } catch (error) {
-      failure ??= error;
-    }
-  }
-  if (failure !== null) throw failure;
+  if (failures.length > 0) throw new WorldTasksError(failures);
 }
 
-/** Úlohy světa před schránkami účinků – za sebou, chyba zastaví ty po ní (`runWorldTasks`). */
-async function runOrderedTasks(
-  deps: WorldTaskDeps,
-  input: { now: Date; today: number },
-): Promise<void> {
-  await grantSuccessionCredits(deps, input);
-  if (deps.shipments) await reconcileShipments(deps.shipments, input.today);
-  if (deps.refugees) await returnStewardRefugees(deps.refugees, { today: input.today });
-  if (deps.domainFood) await sendDomainFood(deps.domainFood, { today: input.today });
-  if (deps.stewards) await answerAbsentLevies(deps.stewards.levies, { today: input.today });
-  if (deps.levies) await openAnnualDialogs(deps.levies, { today: input.today });
-  if (deps.wars) {
-    await quietWars(deps.wars, input);
-    await notifyProtectionEnding(deps.wars, input);
-  }
-  if (deps.stewards) {
-    await stepSummons(deps.stewards.summons, { today: input.today });
-    await stepHelp(deps.stewards.summons, { today: input.today });
-    await answerAbsentSummons(deps.stewards.summons, { today: input.today });
-  }
-  if (deps.pledges) await stepPledges(deps.pledges, input);
-  if (deps.summons) {
-    await lapseSummons(deps.summons);
-    await lapsePledges(deps.summons);
-    await lapseHelps(deps.summons);
-  }
-  if (deps.negotiationExpiry) await expireNegotiations(deps.negotiationExpiry, input);
-  if (deps.newcomers) await expireNewcomerWaits(deps.newcomers, input);
-  if (deps.christianity) await advanceChristianity(deps.christianity, input.today);
-  if (deps.villageMail) await returnStrandedPeople(deps.villageMail);
-  if (deps.stewardGuards) {
-    await stepStewardGuards(deps.stewardGuards, { nowMs: input.now.getTime() });
-  }
+/** Jedna úloha světa: jméno do logu, běh a úlohy, které musí v kole projít před ní. */
+interface WorldTask {
+  name: string;
+  run: () => Promise<unknown>;
+  after?: readonly string[];
+}
+
+/** Úloha `name` nad závislostí `dep`; bez závislosti (vstupní bod ji nezapojil) se nepouští. */
+function task<D>(
+  name: string,
+  dep: D | undefined,
+  run: (dep: D) => Promise<unknown>,
+  after?: readonly string[],
+): WorldTask | null {
+  if (dep === undefined) return null;
+  return { name, run: () => run(dep), ...(after ? { after } : {}) };
+}
+
+/** Úlohy světa v pořadí, ve kterém jdou (jen ty, jejichž závislosti vstupní bod zapojil). */
+function worldTasks(deps: WorldTaskDeps, input: { now: Date; today: number }): WorldTask[] {
+  const today = { today: input.today };
+  const { stewards, summons } = deps;
+  const tasks = [
+    task('grantSuccessionCredits', deps, (d) => grantSuccessionCredits(d, input)),
+    task('reconcileShipments', deps.shipments, (d) => reconcileShipments(d, input.today)),
+    task('returnStewardRefugees', deps.refugees, (d) => returnStewardRefugees(d, today)),
+    task('sendDomainFood', deps.domainFood, (d) => sendDomainFood(d, today), [
+      'reconcileShipments',
+    ]),
+    task('answerAbsentLevies', stewards?.levies, (d) => answerAbsentLevies(d, today)),
+    task('openAnnualDialogs', deps.levies, (d) => openAnnualDialogs(d, today), [
+      'answerAbsentLevies',
+    ]),
+    task('quietWars', deps.wars, (d) => quietWars(d, input)),
+    task('notifyProtectionEnding', deps.wars, (d) => notifyProtectionEnding(d, input)),
+    task('stepSummons', stewards?.summons, (d) => stepSummons(d, today)),
+    task('stepHelp', stewards?.summons, (d) => stepHelp(d, today)),
+    task('answerAbsentSummons', stewards?.summons, (d) => answerAbsentSummons(d, today)),
+    task('stepPledges', deps.pledges, (d) => stepPledges(d, input)),
+    task('lapseSummons', summons, (d) => lapseSummons(d)),
+    task('lapsePledges', summons, (d) => lapsePledges(d)),
+    task('lapseHelps', summons, (d) => lapseHelps(d)),
+    task('expireNegotiations', deps.negotiationExpiry, (d) => expireNegotiations(d, input)),
+    task('expireNewcomerWaits', deps.newcomers, (d) => expireNewcomerWaits(d, input)),
+    task('advanceChristianity', deps.christianity, (d) => advanceChristianity(d, input.today)),
+    task('returnStrandedPeople', deps.villageMail, (d) => returnStrandedPeople(d)),
+    task('stepStewardGuards', deps.stewardGuards, (d) =>
+      stepStewardGuards(d, { nowMs: input.now.getTime() }),
+    ),
+    // schránky účinků, karavany a registr cest – za úlohami výš, na nich nezávisí
+    task('deliverPendingAcceptances', deps.acceptances, (d) => deliverPendingAcceptances(d, input)),
+    task('stepCaravans', deps.caravans, (d) => stepCaravans(d, input.today)),
+    task('pruneTravel', deps.travel, (d) => d.prune(input.today * 1000 - 1000)),
+  ];
+  return tasks.filter((t): t is WorldTask => t !== null);
 }

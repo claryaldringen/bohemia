@@ -8,6 +8,7 @@ import {
 } from './negotiation-chronicle';
 import type { NegotiationRecord, NegotiationRepository } from './negotiations';
 import { playerDays, type PlayerTimeDeps } from './player-time';
+import { eachIsolated } from './world-task-failures';
 
 // Vypršení jednání (absence.md – Povinnosti vazala, když hráč nehraje; Martin 8. 11. 2026: „ano“):
 // nová jednání čekají na hráče; návrh, na který druhá strana neodpoví do lhůty
@@ -50,15 +51,15 @@ export async function expireNegotiations(
 ): Promise<number> {
   const dayOf = playerDays(deps, input.today);
   let expired = 0;
-  for (const record of await deps.negotiations.allOpen()) {
+  await eachIsolated(deps.negotiations.allOpen(), async (record) => {
     const day = negotiationExpiryDay(record, deps.dayOf);
-    if (day === null) continue;
+    if (day === null) return;
     const authorId = record.rounds[record.rounds.length - 1]!.authorHouseId;
     const otherId =
       authorId === record.initiatorHouseId ? record.recipientHouseId : record.initiatorHouseId;
     const other = await deps.houses.byId(otherId);
     const otherPlayer = other?.playerId ?? null;
-    if ((await dayOf(otherPlayer)) < (await dayOf(otherPlayer, day))) continue;
+    if ((await dayOf(otherPlayer)) < (await dayOf(otherPlayer, day))) return;
     const author = await deps.houses.byId(authorId);
     const days = {
       author: await dayOf(author?.playerId ?? null),
@@ -98,13 +99,13 @@ export async function expireNegotiations(
       }
       return true;
     });
-    if (!done) continue;
+    if (!done) return;
     expired++;
     for (const [side, sideDay] of [
       [author, days.author],
       [other, days.other],
     ] as const) {
-      if (!side) continue;
+      if (!side) return;
       await chronicleHouses(deps, [side], `neg:${record.id}:${record.rounds.length}:expired`, {
         day: sideDay,
         kind: 'negotiation',
@@ -113,6 +114,6 @@ export async function expireNegotiations(
         other: names.other,
       });
     }
-  }
+  });
   return expired;
 }

@@ -30,6 +30,7 @@ import { placeOf, settlementCell, sleeps } from './shipments';
 import { recordTravelLegs, type TravelRepository } from './travel-legs';
 import type { VillageRecord, VillageRepository, VillageStamp } from './villages';
 import { saveVillage } from './save-village';
+import { eachIsolated, Failures } from './world-task-failures';
 
 // Pošta mezi vsemi (markets.md – Rozhodnutí plánu 2, bod 6; village-core.md – Schránka vsi):
 // ves sbírá zprávy pro jiné vsi do odchozí schránky (`VillageState.outbox` – příjezd výpravy na
@@ -741,24 +742,29 @@ export async function returnStrandedPeople(deps: VillageMailDeps): Promise<numbe
   const done: string[] = [];
   // domov je zaniklý a nemění se – načte se jednou, i když má výsledků víc
   const homes = new Map<string, VillageRecord | null>();
-  for (const event of await deps.villages.inbox.strandedResults()) {
-    if (event.body.kind !== 'market-result') continue;
-    const { result } = event.body;
-    let home = homes.get(event.villageId);
-    if (home === undefined) {
-      home = await deps.villages.find(event.villageId);
-      homes.set(event.villageId, home);
-    }
-    const trip = home && awaitedTrip(home.state, result.key);
-    if (trip) {
-      const host = await deps.villages.find(trip.villageId);
-      const alive = !sleeps(host) && (await placeOf(deps, host!)) !== null;
-      const back = strandedMail(trip.villageId, marketResultRef(result.key), event.day, result);
-      if (alive && (await post(deps, back))) written++;
-    }
-    done.push(event.id);
-  }
+  // vyřízené se smažou i po chybě jiného výsledku – ten zůstane na příští kolo
+  const failures = new Failures();
+  await failures.run(() =>
+    eachIsolated(deps.villages.inbox.strandedResults(), async (event) => {
+      if (event.body.kind !== 'market-result') return;
+      const { result } = event.body;
+      let home = homes.get(event.villageId);
+      if (home === undefined) {
+        home = await deps.villages.find(event.villageId);
+        homes.set(event.villageId, home);
+      }
+      const trip = home && awaitedTrip(home.state, result.key);
+      if (trip) {
+        const host = await deps.villages.find(trip.villageId);
+        const alive = !sleeps(host) && (await placeOf(deps, host!)) !== null;
+        const back = strandedMail(trip.villageId, marketResultRef(result.key), event.day, result);
+        if (alive && (await post(deps, back))) written++;
+      }
+      done.push(event.id);
+    }),
+  );
   if (done.length > 0) await deps.villages.inbox.dropStranded(done);
+  failures.throwIfAny();
   return written;
 }
 

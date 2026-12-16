@@ -13,6 +13,7 @@ import type { SettlementRepository } from './settlements';
 import { isNpcRun, type StewardshipRepository } from './stewardships';
 import type { VassalageRepository } from './vassalages';
 import type { VillageRepository } from './villages';
+import { eachIsolated } from './world-task-failures';
 
 // Křesťanství ve světě (christianity.md – Objev křesťanství, Křest rodu): roční úloha světa losuje
 // objev pro rody, které křesťanství neznají, a NPC rody se po objevu samy pokřtí. Los je pevný ze
@@ -77,17 +78,17 @@ export async function advanceChristianity(
   const memory = deps.done;
   const houses = await playerHouses(deps);
   if (memory?.npcYear !== worldYear) houses.push(...(await npcHouses(deps, houses)));
-  for (const house of houses) {
+  await eachIsolated(houses, async (house) => {
     // rod hráče žije v dni hráče, NPC rod ve dni světa
     const houseToday =
       house.kind === 'player' && house.playerId !== null
         ? playerDay(today, await deps.offsets.offsetOf(house.playerId))
         : today;
     const year = dateOfDayIndex(houseToday).year;
-    if (memory?.houseYears.get(house.id) === year) continue;
+    if (memory?.houseYears.get(house.id) === year) return;
     await advanceHouse(deps, house, houseToday, year, result);
     memory?.houseYears.set(house.id, year);
-  }
+  });
   if (memory) memory.npcYear = worldYear;
   return result;
 }

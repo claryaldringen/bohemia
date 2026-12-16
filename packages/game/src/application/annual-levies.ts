@@ -49,6 +49,7 @@ import {
 import type { Vassalage, VassalageRepository } from './vassalages';
 import { routeStages } from './nearby';
 import { isIsolated } from './settlements';
+import { eachIsolated, Failures } from './world-task-failures';
 
 // Roční Odvody (vassalage.md – Roční dialog 1. 11.): každý herní rok 1. 11. se vazalovi s domluvenou
 // dávkou otevře dialog; neodpoví-li, dialog počká a další 1. 11. o rok naroste (druhý nevznikne),
@@ -135,43 +136,57 @@ export async function openAnnualDialogs(
 ): Promise<number> {
   const dayOf = playerDays(deps, input.today);
   let opened = 0;
-  for (const v of await deps.vassalages.allActive()) {
-    if (!v.terms.tribute) continue;
-    const vassal = await deps.houses.byId(v.vassalHouseId);
-    if (!vassal || vassal.playerId === null || vassal.endedAt !== null) continue;
-    const at = levyAt(await dayOf(vassal.playerId));
-    if (!at || v.sinceDay >= at.nov1) continue;
-    const { year } = at;
+  // vazalství, půjčky a poplatky jsou různé dialogy – chyba jednoho druhu ostatní nezastaví
+  const failures = new Failures();
+  await failures.run(() =>
+    eachIsolated(deps.vassalages.allActive(), async (v) => {
+      if (!v.terms.tribute) return;
+      const vassal = await deps.houses.byId(v.vassalHouseId);
+      if (!vassal || vassal.playerId === null || vassal.endedAt !== null) return;
+      const at = levyAt(await dayOf(vassal.playerId));
+      if (!at || v.sinceDay >= at.nov1) return;
+      const { year } = at;
 
-    const waiting = await deps.dialogs.openFor(v.id, 'levy');
-    if (waiting) {
-      if (waiting.year >= year) continue;
-      const added = await deps.dialogs.bumpYears(waiting.key, year);
-      // každý zmeškaný 1. 11. je neplnění (zapsané ke dni, kdy se dalo odpovědět)
-      for (let i = 0; i < added; i++) {
-        await deps.vassalages.addBreach(v.id, 'levy', levyDay(waiting.year + 1 + i));
+      const waiting = await deps.dialogs.openFor(v.id, 'levy');
+      if (waiting) {
+        if (waiting.year >= year) return;
+        const added = await deps.dialogs.bumpYears(waiting.key, year);
+        // každý zmeškaný 1. 11. je neplnění (zapsané ke dni, kdy se dalo odpovědět)
+        for (let i = 0; i < added; i++) {
+          await deps.vassalages.addBreach(v.id, 'levy', levyDay(waiting.year + 1 + i));
+        }
+        return;
       }
-      continue;
-    }
-    const created = await deps.dialogs.openOnce(`levy:${v.id}:${year}`, {
-      playerId: vassal.playerId,
-      kind: 'levy',
-      refId: v.id,
-      year,
-      body: { vassalageId: v.id, lordHouseId: v.lordHouseId } satisfies LevyBody,
-    });
-    if (!created) continue;
-    opened++;
-    const lord = await deps.houses.byId(v.lordHouseId);
-    await deps.notices.post({
-      playerId: vassal.playerId,
-      kind: 'levy-pending',
-      payload: { lordName: lord ? await houseName(deps, lord) : '', years: 1 },
-      gameDay: at.today,
+      const created = await deps.dialogs.openOnce(`levy:${v.id}:${year}`, {
+        playerId: vassal.playerId,
+        kind: 'levy',
+        refId: v.id,
+        year,
+        body: { vassalageId: v.id, lordHouseId: v.lordHouseId } satisfies LevyBody,
+      });
+      if (!created) return;
+      opened++;
+      const lord = await deps.houses.byId(v.lordHouseId);
+      await deps.notices.post({
+        playerId: vassal.playerId,
+        kind: 'levy-pending',
+        payload: { lordName: lord ? await houseName(deps, lord) : '', years: 1 },
+        gameDay: at.today,
+      });
+    }),
+  );
+  const { loans, tributes } = deps;
+  if (loans) {
+    await failures.run(async () => {
+      opened += await openRepayDialogs(deps, dayOf);
     });
   }
-  if (deps.loans) opened += await openRepayDialogs(deps, dayOf);
-  if (deps.tributes) opened += await openTributeDialogs(deps, deps.tributes, dayOf);
+  if (tributes) {
+    await failures.run(async () => {
+      opened += await openTributeDialogs(deps, tributes, dayOf);
+    });
+  }
+  failures.throwIfAny();
   return opened;
 }
 
@@ -479,7 +494,7 @@ export async function answerAbsentLevies(
     }
   }
   let answered = 0;
-  for (const [playerId, dialogs] of due) {
+  await eachIsolated(due, async ([playerId, dialogs]) => {
     const today = await dayOf(playerId);
     for (const village of await houseVillages(deps.shipments, playerId)) {
       await deps.prepareVillage(village.id, today);
@@ -526,7 +541,7 @@ export async function answerAbsentLevies(
         gameDay: today,
       });
     }
-  }
+  });
   return answered;
 }
 

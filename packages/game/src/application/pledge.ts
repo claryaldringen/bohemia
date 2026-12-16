@@ -8,6 +8,7 @@ import type { PassageRepository } from './passages';
 import type { VassalageRepository, Vassalage } from './vassalages';
 import { chronicleWar } from './war-chronicle';
 import type { WarRepository } from './wars';
+import { eachIsolated } from './world-task-failures';
 
 // Slib míru mezi vazaly téhož pána (vassalage.md – Slib míru mezi vazaly téhož pána; groups.md –
 // Doplnění při Úloze B13, body 3 a 4; plán 2026-12-11-peace-pledge – Úloha 2). Vazal, který napadne
@@ -351,9 +352,9 @@ export async function stepPledges(
   input: { now: Date; today: number },
 ): Promise<number> {
   let decided = 0;
-  for (const dialog of await deps.dialogs.openOfKind('pledge')) {
+  await eachIsolated(deps.dialogs.openOfKind('pledge'), async (dialog) => {
     const lord = await deps.houses.byId((dialog.body as unknown as PledgeBody).lordId);
-    if (!isAlive(lord) || lord.kind !== 'npc') continue;
+    if (!isAlive(lord) || lord.kind !== 'npc') return;
     const result = await answerPledge(deps, {
       playerId: dialog.playerId,
       dialogId: dialog.id,
@@ -363,7 +364,7 @@ export async function stepPledges(
     });
     if (result.ok) decided++;
     else if (result.reason === PLEDGE_REASONS.noLive) await deps.dialogs.lapse(dialog.id);
-  }
+  });
   return decided;
 }
 
@@ -376,11 +377,11 @@ export async function lapsePledges(deps: {
   wars: Pick<WarRepository, 'activeBetween'>;
 }): Promise<number> {
   let lapsed = 0;
-  for (const dialog of await deps.dialogs.openOfKind('pledge')) {
+  await eachIsolated(deps.dialogs.openOfKind('pledge'), async (dialog) => {
     const body = dialog.body as unknown as PledgeBody;
     const war = await deps.wars.activeBetween(body.attackerId, body.defenderId);
-    if (war?.id === body.warId) continue;
+    if (war?.id === body.warId) return;
     if (await deps.dialogs.lapse(dialog.id)) lapsed++;
-  }
+  });
   return lapsed;
 }
