@@ -120,7 +120,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   když volné místo není do 1,5× vzdálenosti nejbližšího (aspoň +30 m), uložená místa se nemění;
   `Workshop.oreSite`, ložisko 3 t, další 20 m od `oreSitesUsed`), jámy `VillageState.orePits`
   (`openOrePit` ze seedu, `updateOrePits` – 10 let). Přirážka za vodu daleko (`oreFactor`)
-  zmizela u kováře i hrnčíře. Starší kovárny `migrateSmith` (zásoba na dávku). Činnosti `digging`, `no-ore`; podíly práce `ore` (cíl
+  zmizela u kováře i hrnčíře. Starší kovárny bez pole `oreKg` `migrateSmith` (zásoba na dávku); nová kovárna (`newWorkshop`) začíná s rudou 0, nová hrnčírna s hlínou 0 – surovinu si opatří sama. Činnosti `digging`, `no-ore`; podíly práce `ore` (cíl
   `{ kind: 'ore', id, x, z }`) a `fetch` (cíl rudiště; uhlí – milíř s `from` = kovárna, odnos na
   tyči níž) s věky `LaborShare.ages`; v síti pěšin jen z kovárny (`smithWalks` v
   network-targets.ts). Web: panel `SmithOreStats` (`VillageWorkshop.ore` ze `smithOreSummary` –

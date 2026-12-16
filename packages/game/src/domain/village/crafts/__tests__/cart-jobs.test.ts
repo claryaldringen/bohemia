@@ -9,7 +9,6 @@ import {
   waterCartDrive,
   waterCartPlan,
 } from '../cart-jobs';
-import { newWorkshop } from '../crafts';
 import { householdWater } from '../../core/labor';
 import {
   CART_JOBS,
@@ -26,6 +25,7 @@ import { createCropWork, springCrop } from '../../core/year-plan';
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
+import { oldWorkshop } from './old-workshop';
 
 // Co vozy vozí mimo svoz (wagons.md – Co vozy vozí): uhlí z milíře ke kováři, osivo na pole, voda
 // v sudech – v tomto pořadí, jen se spřežením doma, jen kam vůz dojede a jen když ušetří práci.
@@ -50,7 +50,7 @@ function addWorkshop(s: VillageState, craft: Craft, id: number, position: Positi
     builtDay: s.lastDay,
     condition: 1,
     position: { ...position },
-    workshop: newWorkshop(craft),
+    workshop: oldWorkshop(craft),
   });
   s.people.push(person(id * 10, 24, id, s.lastDay), person(id * 10 + 1, 22, id, s.lastDay));
 }

@@ -14,7 +14,6 @@ import {
   restingCrafters,
   smithsCharcoalPerYear,
   smithsForgeCharcoalKg,
-  newWorkshop,
   occupiedWorkshops,
   wearCraftStocks,
   workCrafts,
@@ -50,6 +49,7 @@ import type { Craft, Person, VillageState } from '../../types';
 import { seasonCrops } from '../../core/year-plan';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling, withoutSmallGame } from '../../__tests__/village-fixtures';
+import { oldWorkshop } from './old-workshop';
 
 const at = (year: number, month: number, day: number): number => dayIndexOf({ year, month, day });
 const DAY = at(600, 10, 1);
@@ -127,7 +127,7 @@ function withWorkshop(
     builtDay: s.lastDay,
     condition: 1,
     position: { ...position },
-    workshop: newWorkshop(craft),
+    workshop: oldWorkshop(craft),
   });
   s.people.push(person(firstPerson, 24, id, s.lastDay), person(firstPerson + 1, 22, id, s.lastDay));
   return s;

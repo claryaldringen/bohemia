@@ -32,6 +32,7 @@ import type { Craft, Dwelling, LaborShare, Person, Position, VillageState } from
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
+import { oldWorkshop } from './old-workshop';
 
 // Uhlí a ruda kováře (crafts.md – Uhlí a ruda kováře; Martin 20. 10. 2026): uhlí z milíře nese
 // uhlíř na tyči se synem, s kovářem nebo jeho synem (workshops.md – Uhlíř – odnos uhlí na tyči;
@@ -64,7 +65,7 @@ function addWorkshop(s: VillageState, craft: Craft, id: number, position: Positi
     builtDay: s.lastDay,
     condition: 1,
     position: { ...position },
-    workshop: newWorkshop(craft),
+    workshop: oldWorkshop(craft),
   };
   s.dwellings.push(dwelling);
   return dwelling;
@@ -529,5 +530,19 @@ describe('převod a ves bez kováře (crafts.md – Uhlí a ruda kováře, Star�
     expect(workshop.oreSite).toBeUndefined();
     expect(next.crafts!.bloomKg).toBeGreaterThan(0);
     expect(shares(next).some((share) => share.activity === 'ore')).toBe(false);
+  });
+
+  it('nová kovárna začíná bez rudy – ze starého převodu ji nedostane, rudu si nakope sama', () => {
+    expect(newWorkshop('smith').oreKg).toBe(0);
+    const s = village(WINTER - 1);
+    withSmith(s);
+    smithWorkshop(s).oreKg = 0;
+    s.crafts = { charcoalKg: 1_000, potteryKg: 0 };
+    const next = advanceVillage(s, WINTER, null);
+    expect(shares(next).some((share) => share.activity === 'ore')).toBe(true);
+    // a nezůstane stát – během pár týdnů rudu nakope a vykove
+    let t = next;
+    for (let day = WINTER + 1; day < WINTER + 30; day++) t = advanceVillage(t, day, null);
+    expect(t.crafts!.bloomKg).toBeGreaterThan(0);
   });
 });
