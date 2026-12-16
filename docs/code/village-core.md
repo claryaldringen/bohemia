@@ -204,7 +204,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   **Konec rodu** (lord.md – Konec rodu): nezbyl-li ve vsi muž rodu (smrt, odchod), `succeedLord`
   zapíše jednou `dynasty.endedDay` a kroniku `line-ended` se jménem posledního vojvody – ves žije
   dál bez vojvody. `isLineExtinct` (ves sleduje rod a v žádné vsi hráče nežije muž rodu, ani
-  chlapec) je druhá podmínka `isGameOver`; vsi bez rodu i před převodem končí jen vymřením.
+  chlapec; muži NPC rodu s `noble` se nepočítají) je druhá podmínka `isGameOver`; vsi bez rodu
+  i před převodem končí jen vymřením. **Muž na cestě žije:** `lineFacts` počítá i muže rodu
+  v odchozí poště vsi a `closeDynastyDay` (`lineMenOnTheWay`) v nepoužitých událostech schránek
+  živých vsí hráče (`arrivingLineMen` – `lord-arrives`, `household-arrives`) – postoupení vsi ani
+  dosazení vojvody rod neukončí, dokud muži nedorazí.
   `dynastyStatus` po dopočtu každou žijící ves zastaví `abandonForLineEnd(lineEndDay)` (nejpozdější
   `endedDay`; `abandonedDay`, kronika `village-abandoned` s `reason: 'line-ended'`, lidé zůstanou
   jako záznam) a uloží; `restartGame` bez `abandon` povolí podle `gameOver`. Pohled
@@ -461,8 +465,9 @@ kroniky`sacred-oak-died`/`sacred-snag-fell`(upozornění přes`CHRONICLE_NOTICES
   technické rozhodnutí 4). Doména `domain/village/core/inbox.ts`: `VillageEvent { id, villageId, day,
 seq, body }`, `NewVillageEvent` (bez `id` a `seq`, s jedinečným `ref` – idempotence zápisu),
   tělo `VillageEventBody` je unie podle `kind`: `{ kind: 'chronicle'; event }` (zápis do kroniky
-  s dnem použití) a `{ kind: 'lord-arrives'; party; fromVillageId }` (příjezd dosazeného vojvody –
-  `settleAppointee`, village-people.md – Dosazení vojvody do vsi bez muže rodu); nový druh = nová
+  s dnem použití), `{ kind: 'lord-arrives'; party; fromVillageId }` (příjezd dosazeného vojvody –
+  `settleAppointee`, village-people.md – Dosazení vojvody do vsi bez muže rodu; spolu s
+  `noble-arrives` je i v `MarketMailBody` – jde poštou z `outbox` vsi odkud, `departByMail`)…; nový druh = nová
   větev v `applyEvent` (kompilátor ohlídá úplnost).
   - **Vzaté vybavení budovy** (plán Dobývání budov, Úloha 1; village-buildings.md – Vybavení budovy):
     tělo `{ kind: 'building-taken' } & BuildingTaken` (`core/building-taken.ts`) – výprava napsala,

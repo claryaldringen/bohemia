@@ -58,6 +58,18 @@ describe('konec rodu ve vsi (succeedLord)', () => {
     expect(s.dynasty?.endedDay).toBe(DAY + 3);
   });
 
+  it('muž rodu nastěhovaný do vsi bez vojvody nastoupí a ves přestane čekat (village-conquest.md)', () => {
+    const s = lordVillage();
+    die(s, [10], DAY + 3);
+    expect(s.awaitingLord).toEqual({ sinceDay: DAY + 3 });
+    // rodina nastěhovaného z výpravy (`settleHousehold`) přivedla syna muže rodu
+    s.people.push({ id: 30, bornDay: DAY - 7000, dwellingId: 1, sex: 'male', line: true });
+    expect(succeedLord(s, DAY + 8).map((e) => e.kind)).toEqual(['lord']);
+    expect(s.dynasty?.lordId).toBe(30);
+    expect(s.awaitingLord).toBeUndefined();
+    expect(s.dynasty?.endedDay).toBeUndefined();
+  });
+
   it('ves bez rodu nic nezapisuje', () => {
     const s = lordVillage();
     s.dynasty = { lordId: null, lords: [] };
@@ -112,6 +124,34 @@ describe('konec hry vymřením rodu', () => {
   it('rod v druhé vsi hru drží', () => {
     expect(isLineExtinct([ended(), lordVillage()])).toBe(false);
     expect(isGameOver([ended(), lordVillage()])).toBe(false);
+  });
+
+  it('muži NPC rodu (povýšený šlechtic, `noble`) rod hráče nedrží', () => {
+    const npc = lordVillage();
+    npc.nobles = { houseId: 'npc-1', headId: 10 };
+    npc.people[0]!.noble = { houseId: 'npc-1' };
+    expect(isLineExtinct([ended(), npc])).toBe(true);
+    expect(isGameOver([ended(), npc])).toBe(true);
+  });
+
+  it('muž rodu v odchozí poště vsi (odchod do jiné vsi rodu) rod drží', () => {
+    const leaving = ended();
+    const man: Person = { id: 77, bornDay: DAY - 9000, dwellingId: 1, sex: 'male', line: true };
+    const food = { grainKg: 0, meatKg: 0, cheeseKg: 0, legumesKg: 0, applesKg: 0 };
+    leaving.outbox = [
+      {
+        villageId: 'jinde',
+        day: DAY + 9,
+        ref: 'cede:x:ves:77',
+        body: {
+          kind: 'lord-arrives',
+          party: { manId: 77, people: [man], food },
+          fromVillageId: 'ves',
+        },
+      },
+    ];
+    expect(isLineExtinct([leaving])).toBe(false);
+    expect(isGameOver([leaving])).toBe(false);
   });
 
   it('ves bez rodu i ves před převodem končí jen vymřením', () => {

@@ -206,7 +206,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     muži rodu jméno vygenerované. Nikdo jiný se nestěhuje (Vlkov: vojvoda 25 let a syn 3 roky,
     oba bez jména).
   - **Narození:** `populationDay` volá u každého dítěte `markNewborn` – syn muže rodu `line`,
-    syn hlavní manželky `mainWifeSon`; syn vojvody bez jména (kronika `line-birth`), ostatní
+    syn hlavní manželky `mainWifeSon`, dítě šlechtice NPC rodu (syn i dcera) `noble` otce; syn vojvody bez jména (kronika `line-birth`), ostatní
     jméno hned – `generatedLineName` (proud `'line-name:' + den + člověk`, jen jméno, které nenosí
     žijící muž rodu; `LINE_NAMES` – 62 jmen). Úmrtí muže rodu nese v kronice `name`.
   - **Jména synů po roce** (absence.md – Jména synů): `nameWaitingSons` (`dynasty-kin-names.ts`,
@@ -948,7 +948,8 @@ Porážka (návrh `slaughter`): klipy `butcher` (`gather_meat` + nůž, klek), `
   (½), zbytek rovným dílem. Los je jen při aspoň dvou kandidátech (`isPlayerLot`). Čísla v `rules-lord.ts`.
 - **Use-case** `application/player-succession.ts`: `resolvePlayerSuccession` (rodu hráčův muž
   `House.lord` už není ve vsi) → `successor` / `younger-son` (+ `deadlineDay` = den smrti +
-  `departDays`; odchod po pohřbu viz níž) / `senior` / `oldest-lord` (ves bez muže rodu) /
+  `departDays`; odchod po pohřbu viz níž) / `senior` / `oldest-lord` (ves bez muže rodu; vojvoda
+  vsi NPC rodu – `nobles`, `noble` – se nepočítá) /
   `none` (konec hry) / `alive` (nic k řešení). Kredit (`consumeOne`) jen místo losu.
 - **Den smrti** se bere z kroniky vojvodů vsi (`dynasty.lords[].toDay`), ne z doby dopočtu – los i
   `succession_day` tak nezávisí na dělení dopočtu. Jiný muž rodu (po losu na mladšího syna) má den
@@ -994,7 +995,9 @@ deadlineDay`; vyrazí hned, správce na cestě vypnutý, první zemnici umístí
 arrivesDay } }` (volitelné). Nastaví ho `succeedLord` (`succession.ts`), když po smrti vojvody
   není ve vsi žádný muž rodu (`dynasty.lordId = null`); starší ves bez vojvody ji dostane z
   `withAwaitingLord` (v seznamu převodů za `withDynasty`; den = `dynasty.endedDay`, jednou
-  a idempotentně, jen když `lordId === null`).
+  a idempotentně, jen když `lordId === null`). Nastoupí-li ve vsi muž rodu, který se do ní dostal
+  jinak (rodina nastěhovaného – `settleHousehold`), `succeedLord` čekání i `dynasty.endedDay` smaže
+  jako `settleAppointee` – další vojvoda se neposílá.
 - **Doména** `domain/village/people/appoint-lord.ts` (čisté funkce): `appointCandidate(villages,
 targetVillageId, day, exclude)` – nejstarší muž rodu od `APPOINT_LORD.minAge` (16) let v jiné
   živé vsi, který není vojvodou své vsi, jejím nástupcem (`successorOf`) ani v `exclude` (hráčův
@@ -1015,9 +1018,14 @@ day, personId, toVillageName)` – muž, jeho manželky a svobodné děti (`Appo
 - **Use-case** `application/appoint-lord.ts` `appointLords(deps, { playerId, today })`: pro každou
   živou ves hráče s `awaitingLord` bez `appointee` najde kandidáta (bez něj ves čeká a zkusí se při
   dalším volání), 1. verzovaně zapíše `appointee` do cílové vsi (`arrivesDay = today + 2 ×
-cellDistance` sídel), 2. spočte družinu a pošle `lord-arrives` do schránky cíle (`ref`
-  `appoint:<cílová ves>:<sinceDay>` – druhý zápis se zahodí), 3. uloží zdrojovou ves bez družiny.
-  Přerušení mezi kroky dokončí další volání (cíl s `appointee`, jehož muž je ještě ve zdrojové vsi).
+cellDistance` sídel), 2. `sendAppointee` → `departByMail` (`village-mail.ts`): z čerstvého stavu
+  zdrojové vsi spočte odchod a družinu a **v jednom verzovaném uložení** zdroj bez družiny i poštu
+  `lord-arrives` v `outbox` (den příjezdu = den odchodu + 2 × vzdálenost; `ref`
+  `appoint:<cílová ves>:<sinceDay>:<ves odkud>:<muž>` – každý vyslanec svůj), pak poštu hned zapíše do
+  schránky cíle a smaže z `outbox` (selže-li to, doručí ji `deliverVillageMail` po dopočtu zdroje).
+  Souběh ani přerušení tak nikoho nezdvojí ani neztratí. Vyslanec s `appointee.houseId` (přerušené
+  povýšení) jde jako `noble-arrives`. Přerušení mezi kroky dokončí další volání (cíl s `appointee`,
+  jehož muž je ještě ve zdrojové vsi).
   Volá se v `settleSuccessionOf` (`player-departure.ts`) – tedy na stejných místech jako nástupnictví
   hráče: web `dynastyForVillage`, `advanceDynasty`, worker `closeAtDay`. Testy:
   `domain/village/people/__tests__/appoint-lord.test.ts` (včetně dopočtu po kouscích 1 / 3 / 10),

@@ -210,6 +210,36 @@ describe('konec rodu (lord.md – Konec rodu)', () => {
     expect(villages.records.get(villageId)?.version).toBe(version);
   }, 30_000);
 
+  it('muži rodu na cestě do vsi rodu (postoupení, dosazení – `lord-arrives`) rod drží', async () => {
+    const { settlements, villages, villageId } = await playerWithVillage(false);
+    villages.edit(villageId, lineDiesOut);
+    const man = {
+      id: 900,
+      bornDay: TODAY - 9000,
+      dwellingId: 1,
+      sex: 'male' as const,
+      line: true as const,
+    };
+    const food = { grainKg: 0, meatKg: 0, cheeseKg: 0, legumesKg: 0, applesKg: 0 };
+    await villages.inbox.post({
+      villageId,
+      day: TODAY + 4,
+      ref: 'cede:x:ves:900',
+      body: {
+        kind: 'lord-arrives',
+        party: { manId: 900, people: [man], food },
+        fromVillageId: 'ves',
+      },
+    });
+    const status = await dynastyStatus(
+      { settlements, villages, landscapes },
+      { playerId: PLAYER, today: TODAY },
+    );
+    expect(status.gameOver).toBe(false);
+    const saved = villages.records.get(villageId)?.state;
+    expect(saved?.abandonedDay).toBeUndefined();
+  }, 30_000);
+
   it('restart bez abandon je po konci rodu povolen; se živým rodem odmítne', async () => {
     const alive = await playerWithVillage(false);
     expect(

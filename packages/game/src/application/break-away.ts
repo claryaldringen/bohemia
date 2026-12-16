@@ -1,3 +1,4 @@
+import { markBreakawayNobles } from '../domain/vassalage';
 import { currentLord, isVillageAbandoned, isVillageExtinct } from '../domain/village';
 import type { HouseRepository } from './houses';
 import { chronicleHouses, houseName } from './negotiation-chronicle';
@@ -99,16 +100,16 @@ export async function breakAway(
 const SAVE_ATTEMPTS = 5;
 
 /**
- * Do stavu vsi se zapíše `nobles` jako u povýšeného vesničana: senior rodu ani dosazení vojvody
- * ves nepočítá, pozve huť a křtí se podle NPC rodu (`VillageState.nobles`). Zápis je idempotentní;
- * kdyby selhal, zopakuje ho další doručení téhož útoku.
+ * Do stavu vsi se zapíše `nobles` jako u povýšeného vesničana a vojvoda s muži rodu vsi a jejich
+ * rodinami dostanou `noble` nového rodu (`markBreakawayNobles`): senior rodu ani dosazení vojvody
+ * ves nepočítá, rod nevymře, dokud v ní žije jeho muž, pozve huť a křtí se podle NPC rodu. Zápis je
+ * idempotentní; kdyby selhal, zopakuje ho další doručení téhož útoku.
  */
 async function markNobles(deps: BreakAwayDeps, villageId: string, houseId: string): Promise<void> {
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
     const current = await deps.villages.find(villageId);
-    const lord = current ? currentLord(current.state) : undefined;
-    if (!current || !lord || current.state.nobles?.houseId === houseId) return;
-    const next = { ...current.state, nobles: { houseId, headId: lord.id } };
+    const next = current ? markBreakawayNobles(current.state, houseId) : null;
+    if (!current || !next) return;
     if (await saveVillage(deps.villages, current, next)) return;
   }
 }

@@ -670,10 +670,14 @@ villageId })` (vlastní ves → hráč sám, spravovaná cizí → `settlement.o
   (`application/ennoble.ts`, pod zámkem hráče): cíl = vlastní ves s `awaitingLord` bez vyslance a bez správce;
   **nejvýš 1 za herní rok rodu** (`ennobleYear = floor(den / 365,25)`, sloupec `house.last_ennoble_year`,
   podmíněný `HouseRepository.claimEnnoble` – migrace `0027_ennoble.sql`). Pořadí: ověření → zápis roku →
-  `awaitingLord.appointee` v cílové vsi (appointLords další vojvodu nepošle) → NPC rod (`kind: 'npc'`,
-  `playerId` null) + vazalství `origin: 'ennoble'` s holou přísahou + správa `kind: 'npc'` (`vassalageId`) →
-  muž s rodinou (`departAppointee`) odejde ze své vsi a družina putuje schránkou cílové vsi
-  (`noble-arrives`, `ref ennoble:<ves>:<sinceDay>`, příjezd za `APPOINT_LORD.daysPerMapStep` × vzdálenost).
+  NPC rod (`kind: 'npc'`, `playerId` null) → `awaitingLord.appointee` s `houseId` v cílové vsi
+  (appointLords další vojvodu nepošle; nepodaří-li se, rod skončí – `houses.end`) → vazalství
+  `origin: 'ennoble'` s holou přísahou + správa `kind: 'npc'` (`vassalageId`) → muž s rodinou odejde
+  ze své vsi a družina jde poštou cílové vsi (`sendAppointee` → `departByMail` – odchod a družina
+  v jednom uložení; `noble-arrives`, `ref ennoble:<ves>:<sinceDay>`, příjezd = den odchodu +
+  `APPOINT_LORD.daysPerMapStep` × vzdálenost). Přerušené povýšení (vyslanec s `houseId` dosud doma)
+  dokončí `appointLords` jako `noble-arrives`, nikdy jako `lord-arrives` vesničana. Vazalství a správu
+  po pádu mezi zápisem vyslance a jejich založením nikdo nedoplní (zbývá).
 - **Příjezd** (`settleNoble` v `applyEvent`): `settleAppointee` (nová místní id, dvorec, jídlo, muž je vojvodou vsi)
   - `Person.noble = { houseId }` všem z družiny, `line` muži a jeho synům (cvičí jako synové vojvody –
     `trainingFamily`) + `VillageState.nobles = { houseId, headId }`. Ves s `nobles` nedává rodu hráče muže
@@ -943,8 +947,11 @@ Pravidla: groups.md – Rozhodnutí 19 a Doplnění při Úloze B13, bod 6 (Mart
   pro případ `inside` (`FightDeliveryDeps.breakAway`; bez ní zůstane boj bez války). Založí **NPC rod**
   (`houses.create({ playerId: null, kind: 'npc' })`, hlava = vojvoda vsi), ves přejde pod **správu
   `breakaway`** (`StewardKind`; držitel = rod hlavy rodu, správce = nový rod; `isNpcRun(kind)` je
-  `npc` nebo `breakaway`) a do stavu vsi se zapíše `nobles` jako u povýšeného vesničana – senior rodu
-  ji nepočítá, huť a křest řídí NPC rod. Pak `startWarByAttack` nového rodu s hlavou rodu
+  `npc` nebo `breakaway`) a do stavu vsi se zapíše `nobles` jako u povýšeného vesničana; vojvoda
+  a muži rodu vsi s rodinami (manželky, svobodné děti) dostanou `noble` nového rodu
+  (`markBreakawayNobles`, `domain/vassalage/ennoble.ts`) – senior rodu ji nepočítá, rod hráče je
+  nepočítá (`lineFacts`), NPC rod nevymře, dokud v ní žije jeho muž (`extinctNobleHouse` –
+  jinak by ho `closeDynastyDay` ukončil a ves vrátil), huť, křest a svolání řídí NPC rod. Pak `startWarByAttack` nového rodu s hlavou rodu
   (NPC rod nemá ochranu nováčka).
 - **Idempotence:** ves, která už má správu `breakaway` téhož držitele, se neodtrhne znovu (vrátí se
   její rod), upozornění `breakaway` (`ref: breakaway:<ves>`) a zápis do kroniky obou stran jsou

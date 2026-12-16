@@ -159,6 +159,19 @@ describe('markNewborn – narození (lord.md – Kdo patří k rodu, Jména)', (
     expect(child.mainWifeSon).toBeUndefined();
   });
 
+  it('syn i dcera povýšeného šlechtice zdědí jeho šlechtictví (vassalage.md – Povýšení vesničana)', () => {
+    const s = tracked();
+    const head = s.people.find((p) => p.id === s.dynasty?.lordId)!;
+    head.noble = { houseId: 'npc-1' };
+    const son = newborn(s, 500, 'male', 11);
+    const daughter = newborn(s, 501, 'female', 11);
+    markNewborn(s, son, DAY);
+    markNewborn(s, daughter, DAY);
+    expect(son).toMatchObject({ line: true, noble: { houseId: 'npc-1' } });
+    expect(daughter.noble).toEqual({ houseId: 'npc-1' });
+    expect(daughter.line).toBeUndefined();
+  });
+
   it('syn ženatého syna dostane jméno, které nenosí žijící muž rodu', () => {
     const s = tracked();
     const child = newborn(s, 500, 'male', 21);

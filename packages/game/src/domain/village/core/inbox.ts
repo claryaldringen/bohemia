@@ -3,7 +3,7 @@
 // simulací dne (`advanceVillageSteps`). Výsledek tak nezávisí na tom, po jakých kouscích se ves
 // dopočítá – události dne patří k tomu dni, ne k dopočtu.
 
-import { settleAppointee, type AppointeeParty } from '../people/appoint-lord';
+import { settleAppointee } from '../people/appoint-lord';
 import { baptizeVillage, type RodBaptism } from '../people/baptism';
 import { cutBridge } from '../bridges/bridge';
 import { igniteDwelling } from '../disasters/fire';
@@ -115,37 +115,6 @@ import type {
 export type VillageEventBody =
   /** Zápis do kroniky vsi – den zápisu je den použití události. */
   | { kind: 'chronicle'; event: ChronicleEvent }
-  /**
-   * Dosazený vojvoda z jiné vsi rodu dorazil s rodinou a jídlem (seniorate.md – dosazení vojvody;
-   * `settleAppointee`). Ves, která mezitím vojvodu má, družinu přijme jako ostatní muže rodu.
-   */
-  | {
-      kind: 'lord-arrives';
-      party: AppointeeParty;
-      fromVillageId: string;
-      /** Epocha držitele cílové vsi při odeslání (`holderStamp`; chybí – 0). */
-      holderEpoch?: number;
-      /**
-       * Zprávy vsi `fromVillageId` v den odchodu (news.md – Pravidla 2: stěhování; `movingTidings`)
-       * – ves je slyší v den příjezdu (zdroj `movers`). Chybí – žádné (ves mimo zprávy, příjezd
-       * z doby před změnou).
-       */
-      tidings?: TidingFact[];
-    }
-  /**
-   * Povýšený vesničan z jiné vsi rodu dorazil s rodinou do vsi bez vojvody (vassalage.md –
-   * Povýšení vesničana; `settleNoble`) – ves řídí NPC rod `houseId`.
-   */
-  | {
-      kind: 'noble-arrives';
-      party: AppointeeParty;
-      houseId: string;
-      fromVillageId: string;
-      /** Epocha držitele cílové vsi při odeslání (`holderStamp`; chybí – 0). */
-      holderEpoch?: number;
-      /** Zprávy vsi `fromVillageId` v den odchodu – jako `lord-arrives`. Chybí – žádné. */
-      tidings?: TidingFact[];
-    }
   /**
    * Zásilka od jiného hráče dorazila (vassalage.md – Doprava a cílová ves; `receiveShipment`) –
    * zboží, dobytek a lidé z jiné vsi, v cílové dostanou nová místní id.

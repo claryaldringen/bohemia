@@ -133,6 +133,10 @@ export function succeedLord(state: VillageState, day: number): ChronicleEvent[] 
   }
   moveLordIntoManor(state, heir, day);
   dynasty.lordId = heir.id;
+  // ves, která čekala bez muže rodu, má vojvodu (muž rodu se nastěhoval – `settleHousehold`): čekání
+  // a den konce rodu ve vsi končí jako při příjezdu dosazeného (`settleAppointee`)
+  delete state.awaitingLord;
+  delete dynasty.endedDay;
   const name = heir.name === undefined ? {} : { name: heir.name };
   dynasty.lords.push({ id: heir.id, ...name, fromDay: day });
   return [{ day, kind: 'lord', ...name }];

@@ -207,11 +207,15 @@ export function withDynasty(state: VillageState): VillageState {
  * patří k rodu), syn hlavní manželky i příznak `mainWifeSon`. Syn vojvody čeká na jméno od hráče
  * (kronika `line-birth`) – ve vsi se zapnutým správcem ho dostane hned (steward.md – Jména synů) –,
  * ostatní muži rodu dostanou jméno hned (lord.md – Generovaná jména vnuků).
- * Ves bez rodu – nic. Mutuje dítě, vrací události kroniky.
+ * Dítě šlechtice NPC rodu (`noble` otce – syn i dcera) je šlechtic téhož rodu (vassalage.md – Povýšení
+ * vesničana: „jeho synové jsou šlechtici“) – rod tak nevymře se žijícími syny a jeho konec vrátí
+ * celou rodinu (`endNobleHouse`). Ves bez rodu – nic. Mutuje dítě, vrací události kroniky.
  */
 export function markNewborn(state: VillageState, child: Person, day: number): ChronicleEvent[] {
-  if (!isDynastyTracked(state) || child.sex !== 'male' || child.fatherId === undefined) return [];
+  if (child.fatherId === undefined) return [];
   const father = state.people.find((p) => p.id === child.fatherId);
+  if (father?.noble) child.noble = { houseId: father.noble.houseId };
+  if (!isDynastyTracked(state) || child.sex !== 'male') return [];
   if (!father || !isLineMan(father)) return [];
   child.line = true;
   if (father.spouseId === child.motherId) child.mainWifeSon = true;

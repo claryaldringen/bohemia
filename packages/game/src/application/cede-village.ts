@@ -9,6 +9,7 @@ import {
   onExpedition,
   setStewardOn,
   withSteward,
+  type VillageMail,
   type VillageState,
 } from '../domain/village';
 import { cellDistance } from '../domain/world/placement';
@@ -19,6 +20,7 @@ import { movingTidings, type MovingRaids } from './moving-tidings';
 import type { Settlement, SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
 import { saveVillage } from './save-village';
+import { departByMail } from './village-mail';
 
 // Postoupení vsí v míru (war.md – Konec války – mírové jednání; Martin 2. 11. 2026: „Pokud rod
 // jinou ves nemá, nebude postoupení vsi v nabídce, pouze vazalství“). Ves přejde celá (po celé
@@ -143,8 +145,9 @@ function nearestLiving(
 }
 
 /**
- * Muži rodu z postupované vsi odejdou s rodinami do vsi `destination` (schránka, jedinečné `ref`
- * na muže). Ze zdroje odchází jeden po druhém z čerstvého stavu a zápis je verzovaný.
+ * Muži rodu z postupované vsi odejdou s rodinami do vsi `destination` – všichni z čerstvého stavu
+ * v jednom uložení s poštou (`departByMail`, jedinečné `ref` na muže; odchod a družiny se nerozejdou
+ * ani bez zámku hráče). Dorazí `days` dní po odchodu (`lastDay` vsi).
  */
 async function sendMenAway(
   deps: CedeDeps,
@@ -153,23 +156,21 @@ async function sendMenAway(
     destination: VillageRecord;
     days: number;
     negotiationId: string;
-    today: number;
   },
 ): Promise<void> {
-  for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
-    const source = await deps.villages.find(input.villageId);
-    if (!source) return;
+  await departByMail(deps, input.villageId, async (source) => {
     let state = source.state;
-    let sent = 0;
+    const day = state.lastDay;
     // zprávy zdroje ke dni odchodu (news.md – Pravidla 2: stěhování) – odchod mužů je nemění
-    const carried = await movingTidings(deps, source, input.destination, state.lastDay);
+    const carried = await movingTidings(deps, source, input.destination, day);
+    const mail: VillageMail[] = [];
     for (;;) {
       const man = state.people.find(isLineMan);
       if (!man) break;
-      const departure = departAppointee(state, state.lastDay, man.id, input.destination.name);
-      await deps.villages.inbox.post({
+      const departure = departAppointee(state, day, man.id, input.destination.name);
+      mail.push({
         villageId: input.destination.id,
-        day: input.today + input.days,
+        day: day + input.days,
         ref: `cede:${input.negotiationId}:${source.id}:${man.id}`,
         body: {
           kind: 'lord-arrives',
@@ -180,10 +181,9 @@ async function sendMenAway(
         },
       });
       state = departure.state;
-      sent++;
     }
-    if (sent === 0 || (await saveVillage(deps.villages, source, state))) return;
-  }
+    return { state, mail };
+  });
 }
 
 /**
@@ -254,7 +254,6 @@ export async function cedeVillages(
         destination,
         days: APPOINT_LORD.daysPerMapStep * distance,
         negotiationId: input.negotiationId,
-        today: input.today,
       });
     }
   }

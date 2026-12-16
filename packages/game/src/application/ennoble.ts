@@ -4,12 +4,10 @@ import {
   checkTermLines,
   ENNOBLE_REASONS,
   ennobleYear,
-  departNoble,
   linesOfTerms,
   type VassalTerms,
 } from '../domain/vassalage';
 import {
-  holderStamp,
   APPOINT_LORD,
   isVillageAbandoned,
   isVillageExtinct,
@@ -17,7 +15,8 @@ import {
   type VillageState,
 } from '../domain/village';
 import type { HouseRepository } from './houses';
-import { movingTidings, type MovingRaids } from './moving-tidings';
+import { sendAppointee } from './appoint-lord';
+import type { MovingRaids } from './moving-tidings';
 import { NO_HOUSE } from './negotiate';
 import { findPlayerVillage, NOT_PLAYER_VILLAGE, type PlayerVillage } from './player-villages';
 import type { SettlementRepository } from './settlements';
@@ -29,13 +28,14 @@ import { saveVillage } from './save-village';
 // Povýšení vesničana (vassalage.md – Povýšení vesničana): hráč povýší muže od 16 let z jedné své
 // vsi; ten s rodinou odejde do jeho vsi bez vojvody, založí NPC šlechtický rod (vazal hráčova rodu
 // s holou přísahou) a ves řídí jako správce. Volající drží zámek hráče. Postup: ověřit, zapsat
-// povýšení rodu v roce, zapsat do cílové vsi příjezd, založit rod + vazalství + správu, a nakonec
-// poslat družinu schránkou cílové vsi (`noble-arrives`).
+// povýšení rodu v roce, založit rod, zapsat do cílové vsi příjezd (s rodem), založit vazalství
+// + správu, a nakonec poslat družinu poštou cílové vsi (`noble-arrives`, `sendAppointee` – odchod
+// a družina v jednom uložení).
 
 export interface EnnobleDeps {
   settlements: SettlementRepository;
   villages: VillageRepository;
-  houses: Pick<HouseRepository, 'activeOf' | 'create' | 'claimEnnoble'>;
+  houses: Pick<HouseRepository, 'activeOf' | 'create' | 'claimEnnoble' | 'end'>;
   vassalages: Pick<VassalageRepository, 'create'>;
   stewardships: Pick<StewardshipRepository, 'start' | 'of'>;
   /** Stopy přepadení na mapách cesty družiny (`movingTidings`) – chybí, nese jen zprávy vsi. */
@@ -93,15 +93,21 @@ export async function ennobleVillager(
   if (!(await deps.houses.claimEnnoble(house.id, ennobleYear(input.today)))) {
     return { ok: false, reason: ENNOBLE_REASONS.perYear };
   }
-  const arrivesDay = input.today + APPOINT_LORD.daysPerMapStep * distance(from, target);
+  const days = APPOINT_LORD.daysPerMapStep * distance(from, target);
+  const now = input.at;
+  // rod napřed – cílová ves si zapíše vyslance i s rodem (`houseId`): přerušené povýšení dosazení
+  // dokončí jako příchod povýšeného, nikdy jako vojvody rodu (`sendAppointee`)
+  const npc = await deps.houses.create({ playerId: null, kind: 'npc', createdAt: now });
   const claimed = await claimTarget(deps, target.village.id, {
     fromVillageId: from.village.id,
     personId: input.personId,
-    arrivesDay,
+    arrivesDay: input.today + days,
+    houseId: npc.id,
   });
-  if (!claimed) return { ok: false, reason: ENNOBLE_REASONS.targetTaken };
-  const now = input.at;
-  const npc = await deps.houses.create({ playerId: null, kind: 'npc', createdAt: now });
+  if (!claimed) {
+    await deps.houses.end(npc.id, now, input.today);
+    return { ok: false, reason: ENNOBLE_REASONS.targetTaken };
+  }
   const vassalage = await deps.vassalages.create({
     lordHouseId: house.id,
     vassalHouseId: npc.id,
@@ -118,7 +124,12 @@ export async function ennobleVillager(
     vassalageId: vassalage.id,
     since: now,
   });
-  await sendParty(deps, claimed, from.village, input.personId, arrivesDay, npc.id);
+  await sendAppointee(
+    deps,
+    claimed,
+    { fromVillageId: from.village.id, personId: input.personId, houseId: npc.id },
+    days,
+  );
   return { ok: true, houseId: npc.id };
 }
 
@@ -126,7 +137,7 @@ export async function ennobleVillager(
 async function claimTarget(
   deps: Pick<EnnobleDeps, 'villages'>,
   villageId: string,
-  appointee: { fromVillageId: string; personId: number; arrivesDay: number },
+  appointee: NonNullable<NonNullable<VillageState['awaitingLord']>['appointee']>,
 ): Promise<VillageRecord | null> {
   for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
     const current = await deps.villages.find(villageId);
@@ -138,40 +149,6 @@ async function claimTarget(
     if (saved) return saved;
   }
   return null;
-}
-
-/**
- * Muž s rodinou odejde ze své vsi a družina se zprávami své vsi ke dni odchodu a stopami přepadení
- * na cestě (`movingTidings`) se pošle schránkou cílové vsi na den příjezdu.
- */
-async function sendParty(
-  deps: Pick<EnnobleDeps, 'villages' | 'settlements' | 'caravans'>,
-  target: VillageRecord,
-  source: VillageRecord,
-  personId: number,
-  arrivesDay: number,
-  houseId: string,
-): Promise<void> {
-  for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
-    const current = await deps.villages.find(source.id);
-    if (!current || !current.state.people.some((p) => p.id === personId)) return;
-    const departure = departNoble(current.state, current.state.lastDay, personId, target.name);
-    const carried = await movingTidings(deps, current, target, current.state.lastDay);
-    await deps.villages.inbox.post({
-      villageId: target.id,
-      day: arrivesDay,
-      ref: `ennoble:${target.id}:${target.state.awaitingLord?.sinceDay ?? 0}`,
-      body: {
-        kind: 'noble-arrives',
-        party: departure.party,
-        houseId,
-        fromVillageId: source.id,
-        ...holderStamp(target.state),
-        ...carried,
-      },
-    });
-    if (await saveVillage(deps.villages, current, departure.state)) return;
-  }
 }
 
 export const NOT_NPC_VASSAL = 'Podmínky smíš měnit jen šlechtici, kterého jsi povýšil.';

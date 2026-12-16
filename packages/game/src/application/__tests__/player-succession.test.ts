@@ -215,6 +215,14 @@ describe('resolvePlayerSuccession', () => {
     });
   });
 
+  it('vojvoda vsi povýšeného šlechtice (NPC rod) hráčovým mužem není', async () => {
+    const npc = ruled(50, 50);
+    npc.nobles = { houseId: 'npc-1', headId: 50 };
+    npc.people[0]!.noble = { houseId: 'npc-1' };
+    const w = await world([afterDeath([SONS[0]!]), npc]);
+    expect(await resolve(w)).toEqual({ kind: 'none' });
+  });
+
   it('nikdo z rodu nežije: none, nic se nezapíše', async () => {
     const w = await world([afterDeath([SONS[0]!])]);
     expect(await resolve(w)).toEqual({ kind: 'none' });
@@ -300,6 +308,18 @@ describe('muž rodu se přestěhoval do jiné vsi (postoupení vsi)', () => {
   it('muž je na cestě: žije, hlava rodu se zatím nemění', async () => {
     const w = await world([ruled(10, 30, [brother]), ruled(50, 40)]);
     await move(w, 10, false);
+    expect(await resolve(w)).toEqual({ kind: 'alive' });
+    expect(w.house.lord).toEqual({ villageId: w.ids[0], personId: 10 });
+    expect(w.house.successionDay).toBeNull();
+  });
+
+  it('muž čeká v odchozí poště své vsi (odchod uložen, pošta nedoručena): žije', async () => {
+    const w = await world([ruled(10, 30, [brother]), ruled(50, 40)]);
+    const from = (await w.deps.villages.find(w.ids[0]!))!;
+    const departure = departAppointee(from.state, from.state.lastDay, 10, 'V1');
+    const body = { kind: 'lord-arrives' as const, party: departure.party, fromVillageId: from.id };
+    const outbox = [{ villageId: w.ids[1]!, day: ARRIVES, ref: 't:10', body }];
+    await w.deps.villages.save(from.id, { ...departure.state, outbox }, from.version);
     expect(await resolve(w)).toEqual({ kind: 'alive' });
     expect(w.house.lord).toEqual({ villageId: w.ids[0], personId: 10 });
     expect(w.house.successionDay).toBeNull();

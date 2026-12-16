@@ -640,7 +640,7 @@ function turnedErrand(
  * přibyly, zůstanou). Vrací uložený záznam, nebo null, když nebylo co mazat (nebo ves zmizela).
  */
 async function dropDelivered(
-  deps: VillageMailDeps,
+  deps: { villages: Pick<VillageRepository, 'find' | 'save' | 'findMap' | 'saveMap'> },
   villageId: string,
   delivered: readonly VillageMail[],
 ): Promise<VillageRecord | null> {
@@ -818,6 +818,47 @@ export async function pruneSettledMail(
   if (safe.length === 0) return 0;
   const ids = safe.slice(0, MAIL_PRUNE_ROWS).map((m) => m.id);
   return villages.inbox.dropSettledMail(villageId, ids);
+}
+
+/** Závislosti odchodu družiny poštou (`departByMail`). */
+export type DepartByMailDeps = {
+  villages: Pick<VillageRepository, 'find' | 'save' | 'findMap' | 'saveMap' | 'inbox'>;
+};
+
+/**
+ * Odchod lidí z vsi `villageId` s poštou do jiné vsi (dosazení vojvody, povýšení, postoupení –
+ * `lord-arrives`, `noble-arrives`): `plan` z čerstvého stavu vsi spočte nový stav (lidé odešli)
+ * a zprávy s družinou; obojí se uloží **v jednom verzovaném zápisu** (zprávy do `outbox`), takže
+ * souběžná změna ani přerušení nikoho nezdvojí ani neztratí – družina je vždy buď doma, nebo
+ * v poště. Při souběhu se plán spočte znovu (nejvýš `MAIL_ATTEMPTS`). Uložené zprávy se hned
+ * zapíšou do schránek cílových vsí (jedinečné `ref` – opakování nic nezdvojí) a smažou z `outbox`;
+ * selže-li to, doručí je pošta při příštím dopočtu vsi (`deliverVillageMail`). `plan` vrátí null –
+ * není co poslat (už odešli). Vrací zprávy, které odešly (prázdné – nic).
+ */
+export async function departByMail(
+  deps: DepartByMailDeps,
+  villageId: string,
+  plan: (source: VillageRecord) => Promise<{ state: VillageState; mail: VillageMail[] } | null>,
+): Promise<VillageMail[]> {
+  for (let attempt = 0; attempt < MAIL_ATTEMPTS; attempt++) {
+    const source = await deps.villages.find(villageId);
+    if (!source) return [];
+    const planned = await plan(source);
+    if (!planned || planned.mail.length === 0) return [];
+    const next: VillageState = {
+      ...planned.state,
+      outbox: [...(planned.state.outbox ?? []), ...planned.mail],
+    };
+    if (!(await saveVillage(deps.villages, source, next))) continue;
+    try {
+      for (const mail of planned.mail) await post(deps, mail);
+      await dropDelivered(deps, villageId, planned.mail);
+    } catch {
+      // zprávy zůstaly v `outbox` – doručí je pošta po příštím dopočtu vsi
+    }
+    return planned.mail;
+  }
+  return [];
 }
 
 /** Jako `deliverVillageMail`, chybu zapíše do logu a vrátí 0 – dopočet vsi nezastaví. */
