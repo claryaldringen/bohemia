@@ -1087,9 +1087,12 @@ domů a ta se po založení nemění.
 - **Nová mapa:** doména vlastní vsi na sousedních mapách nezná – do schránky uloží všech osm směrů
   v pořadí (stezka, kraj, pevné pořadí) a use-case vezme první bez vlastní vsi. Kronika odchodu
   nese první směr. Když na novou mapu nejde (všech osm směrů má vlastní ves, mapa bez místa ve
-  světě), záznam čeká ve schránce a po `departureAttempts` (5) pokusech se nezkouší – na téže mapě
-  ves nevznikne (jedna ves, jedna mapa – Martin 1. 11. 2026; dřív nejbližší volné místo téže
-  mapy). Otevřené: cíl o mapu dál (návrh Clauda – až s větším rodem).
+  světě), záznam čeká ve schránce a po `departureAttempts` (5) pokusech se syn s lidmi a vším, co
+  nesli, vrátí domů – na téže mapě ves nevznikne (jedna ves, jedna mapa – Martin 1. 11. 2026; dřív
+  nejbližší volné místo téže mapy). Návrat domů a „místo napřed“ – další syn nejde, dokud předchozí
+  čeká, ani když na všech sousedních mapách stojí ves, o které ves ví – návrh Clauda (CR 15. 12.
+  2026; Martin 25. 11. 2026: ztrátu bez důvodu nenabízet). Otevřené: cíl o mapu dál (návrh Clauda
+  – až s větším rodem).
 - **Příjezd:** ves na cestě se správcem se v den příjezdu založí na nejbližším volném místě
   k místu vsi nové krajiny (`freeVillageSite`) – plán nové vsi ještě neexistuje. **Odchod syna,
   který spustí hráč** (`leaveVillage` se `sonId`), se po příjezdu sám nezaloží – čeká, až hráč

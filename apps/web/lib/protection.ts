@@ -1,6 +1,7 @@
 import {
   announcePassage,
   houseName,
+  parseProtectionRef,
   protectionRef,
   recallProtection,
   requestProtection,
@@ -74,8 +75,14 @@ export async function protectionViewForPlayer(
   for (const settlement of await deps.settlements.listActive(playerId)) {
     for (const village of await deps.villages.listBySettlement(settlement.id)) {
       for (const p of village.state.people) {
-        const ref = p.away?.kind === 'protection' ? p.away.refId : undefined;
-        if (ref !== undefined) away.set(ref, (away.get(ref) ?? 0) + 1);
+        const parsed =
+          p.away?.kind === 'protection' && p.away.refId !== undefined
+            ? parseProtectionRef(p.away.refId)
+            : null;
+        if (!parsed) continue;
+        // všechna poslání na ochranu téže vsi dohromady (každé má vlastní odkaz)
+        const ref = protectionRef(parsed.vassalageId, parsed.villageId);
+        away.set(ref, (away.get(ref) ?? 0) + 1);
       }
     }
   }

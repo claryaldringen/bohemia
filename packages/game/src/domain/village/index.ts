@@ -600,6 +600,7 @@ export * from './roads/road-fields';
 export * from './roads/road-swath';
 export * from './steward/founding';
 export * from './steward/steward-son';
+export * from './steward/steward-son-return';
 export * from './buildings/structure-use';
 export * from './buildings/demolition';
 export * from './buildings/burn';

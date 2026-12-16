@@ -1803,6 +1803,8 @@ export function chronicleText(
     case 'son-left-village':
       // lord.md – Dělení vsi, Nová ves: „Bořivoj odešel založit ves Lhota“ (+ směr a počet lidí)
       return `${event.name ?? 'Syn vojvody'} odešel založit ves${event.village === undefined ? '' : ` ${event.village}`}${event.direction ? ` na ${DIRECTION_NAMES[event.direction].name}` : ''} – ${formatInteger(event.people)} ${plural(event.people, 'člověk', 'lidé', 'lidí')}.`;
+    case 'son-returned':
+      return `${event.name ?? 'Syn vojvody'} se vrátil – na sousedních mapách nebylo místo pro novou ves – ${formatInteger(event.people)} ${plural(event.people, 'člověk', 'lidé', 'lidí')}.`;
     case 'village-abandoned':
       return event.reason === 'line-ended'
         ? `Ves ${villageName} opuštěna – rod vymřel.`

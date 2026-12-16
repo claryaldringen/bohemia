@@ -1,24 +1,25 @@
 import { guardsLegPlan, returnLegDays } from '../domain/vassalage';
-import type { PersonRef } from '../domain/village';
+import type { PersonRef, VillageState } from '../domain/village';
 import { lineCandidates } from '../domain/war';
 import { NEGOTIATION } from '../domain/negotiation';
 import type { HouseRepository } from './houses';
 import { NO_HOUSE } from './negotiate';
 import { chronicleHouses, houseName } from './negotiation-chronicle';
 import type { NoticeRepository } from './notices';
-import { routeStages } from './nearby';
+import { routeStages, type RouteMapDeps } from './nearby';
 import { findPlayerVillage } from './player-villages';
 import type { SettlementRepository } from './settlements';
 import { sendMen, type ShipmentDeps } from './shipments';
 import { recordTravelLegs, type TravelRepository } from './travel-legs';
-import type { WorldCell } from './settlements';
+import type { Settlement, WorldCell } from './settlements';
 import type { VassalageRepository } from './vassalages';
-import type { VillageRepository } from './villages';
+import type { VillageRecord, VillageRepository } from './villages';
 
 // Ochrana vojskem (vassalage.md – Povinnosti pána: Ochrana vojskem; Martin: „Ano“ – na žádost
 // vazala). Vazal požádá o ochranu vsi se vzkazem, pán rozhodne, jestli a koho pošle – muže svého
 // rodu. Poslaní muži jsou hosty chráněné vsi (`away` druhu `protection` doma, `VillageState.guests`
-// u vazala), živí je chráněná ves a vrátí se, když je pán odvolá (`recallProtection`). Nic se
+// u vazala), živí je chráněná ves a vrátí se, když je pán odvolá (`recallProtection`) nebo dohoda
+// skončí (`releaseProtection`, pojistka při dopočtu vsi `releaseEndedProtection`). Nic se
 // nevynucuje – žádost pána k ničemu nezavazuje.
 
 export const PROTECTION_REASONS = {
@@ -45,9 +46,201 @@ type Result<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
 const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
-/** Odkaz ochrany vsi `villageId` podle dohody `vassalageId` (`away.refId` u mužů). */
-export const protectionRef = (vassalageId: string, villageId: string): string =>
-  `protection:${vassalageId}:${villageId}`;
+/**
+ * Odkaz ochrany vsi `villageId` podle dohody `vassalageId` (`away.refId` u mužů); `send` – jedno
+ * poslání (`sendTag`): každé poslání z téže vsi má vlastní odkaz, jinak by `sendMen` vzal druhé
+ * za opakování prvního a nikoho neposlal. Starší muži mají odkaz bez `send`.
+ */
+export const protectionRef = (vassalageId: string, villageId: string, send?: string): string =>
+  `protection:${vassalageId}:${villageId}${send === undefined ? '' : `:${send}`}`;
+
+/**
+ * Poslání mužů `personIds` dne `today` (`protectionRef`): opakování téhož požadavku má týž odkaz
+ * (`sendMen` ho nezdvojí), jiné poslání z téže vsi jiný – jeho muži jsou jiní (ti první jsou pryč).
+ */
+const sendTag = (today: number, personIds: readonly number[]): string =>
+  `${today}.${Math.min(...personIds)}`;
+
+/** Dohoda a chráněná ves z odkazu ochrany (`protectionRef`, i s posláním); jiný odkaz – null. */
+export function parseProtectionRef(
+  refId: string,
+): { vassalageId: string; villageId: string } | null {
+  const [prefix, vassalageId, villageId, send, ...rest] = refId.split(':');
+  if (prefix !== 'protection' || !vassalageId || !villageId || rest.length > 0) return null;
+  if (send === '') return null;
+  return { vassalageId, villageId };
+}
+
+/** Muži vsi na ochraně (doma `away` bez dne návratu) po odkazech ochrany, které splní `match`. */
+function guardsByRef(
+  state: VillageState,
+  match: (refId: string) => boolean,
+): Map<string, number[]> {
+  const groups = new Map<string, number[]>();
+  for (const p of state.people) {
+    const ref = p.away?.refId;
+    if (p.away?.kind !== 'protection' || p.away.untilDay !== undefined || ref === undefined)
+      continue;
+    if (!match(ref)) continue;
+    groups.set(ref, [...(groups.get(ref) ?? []), p.id]);
+  }
+  return groups;
+}
+
+/** Co potřebuje návrat mužů z ochrany domů (`sendGroupsHome`). */
+interface GuardsHomeDeps {
+  villages: Pick<VillageRepository, 'find' | 'inbox'>;
+  settlements: Pick<SettlementRepository, 'find'>;
+  /** Fakta map cesty (dny návratu tempem výprav); chybí – typické mapy. */
+  caravans?: RouteMapDeps['caravans'];
+  travel?: Pick<TravelRepository, 'record'>;
+}
+
+/**
+ * Muži vsi `home` (sídlo `place`) z ochran `groups` (odkaz → id lidí) odejdou domů
+ * (`sendGuardsHome`): chráněnou ves a trasu k ní určí odkaz. Chráněná ves, která už není, je
+ * nepropouští – muži jsou doma hned. `refs` – klíče událostí ochrany (s domovskou vsí: odkaz
+ * ochrany sdílejí všechny vsi pána a `ref` schránky je jedinečný napříč vsemi). Vrací počet mužů.
+ */
+async function sendGroupsHome(
+  deps: GuardsHomeDeps,
+  input: {
+    home: VillageRecord;
+    place: Settlement;
+    groups: ReadonlyMap<string, readonly number[]>;
+    today: number;
+    refs: (refId: string) => { leave: string; home: string };
+  },
+): Promise<number> {
+  let men = 0;
+  for (const [refId, personIds] of input.groups) {
+    const hostId = parseProtectionRef(refId)?.villageId;
+    const host = hostId ? await deps.villages.find(hostId) : null;
+    const hostPlace = host ? await deps.settlements.find(host.settlementId) : null;
+    const refs = input.refs(refId);
+    men += personIds.length;
+    if (!host) {
+      await deps.villages.inbox.post({
+        villageId: input.home.id,
+        day: input.today,
+        ref: refs.home,
+        body: { kind: 'away-ends', refId, untilDay: input.today },
+      });
+      continue;
+    }
+    const homeCell = input.place.worldCell;
+    const hostCell = hostPlace?.worldCell;
+    // muži, kteří k chráněné vsi ještě nedošli, ji opustí, až dojdou – jinak by `guests-arrive`
+    // přišlo po `guests-leave` a ves by je živila jako hosty navždy
+    const ids = new Set(personIds);
+    const reached = input.home.state.people
+      .filter((p) => ids.has(p.id))
+      .reduce((day, p) => Math.max(day, p.away?.atHostFrom ?? day), input.today);
+    await sendGuardsHome(deps, {
+      hostId: host.id,
+      homeId: input.home.id,
+      personIds,
+      refId,
+      leaveDay: reached,
+      route:
+        homeCell && hostCell
+          ? {
+              home: homeCell,
+              host: hostCell,
+              stages: await routeStages(deps, {
+                from: homeCell,
+                to: hostCell,
+                targetVillageId: host.id,
+                home: input.home.state,
+              }),
+            }
+          : null,
+      today: input.today,
+      refs,
+    });
+  }
+  return men;
+}
+
+/** Co potřebuje návrat mužů z ochrany s koncem dohody (`releaseProtection`). */
+export interface ProtectionReleaseDeps extends GuardsHomeDeps {
+  houses: Pick<HouseRepository, 'byId'>;
+  settlements: Pick<SettlementRepository, 'find' | 'listActive'>;
+  villages: Pick<VillageRepository, 'find' | 'inbox' | 'listBySettlement'>;
+}
+
+/** Klíče událostí návratu ochrany `refId` vsi `homeId` s koncem dohody – jednou za dohodu. */
+const endedRefs = (refId: string, homeId: string): { leave: string; home: string } => ({
+  leave: `protection-ended:${refId}:${homeId}`,
+  home: `protection-ended-home:${refId}:${homeId}`,
+});
+
+/**
+ * Dohoda `vassalageId` skončila (vassalage.md – Formální vypovězení: „muži ve službě se vrátí
+ * domů“): muži rodu pána `lordHouseId` ze všech jeho vsí odejdou z ochrany vsí vazala domů jako
+ * při odvolání. Opakování nic nezdvojí (klíče událostí jednou za dohodu a ves); co přerušení
+ * nestihne, dožene pojistka při dopočtu vsi (`releaseEndedProtection`). Vrací počet mužů.
+ */
+export async function releaseProtection(
+  deps: ProtectionReleaseDeps,
+  input: { vassalageId: string; lordHouseId: string; today: number },
+): Promise<number> {
+  const lord = await deps.houses.byId(input.lordHouseId);
+  if (!lord?.playerId) return 0;
+  const prefix = `protection:${input.vassalageId}:`;
+  let men = 0;
+  for (const place of await deps.settlements.listActive(lord.playerId)) {
+    for (const home of await deps.villages.listBySettlement(place.id)) {
+      const groups = guardsByRef(home.state, (ref) => ref.startsWith(prefix));
+      if (groups.size === 0) continue;
+      men += await sendGroupsHome(deps, {
+        home,
+        place,
+        groups,
+        today: input.today,
+        refs: (ref) => endedRefs(ref, home.id),
+      });
+    }
+  }
+  return men;
+}
+
+/** Co potřebuje pojistka při dopočtu vsi (`releaseEndedProtection`). */
+export interface EndedProtectionDeps extends GuardsHomeDeps {
+  vassalages: Pick<VassalageRepository, 'byId'>;
+}
+
+/**
+ * Pojistka při dopočtu vsi `village` (sídlo `settlement`): muži na ochraně podle dohody, která už
+ * neběží, odejdou domů jako s koncem dohody (`releaseProtection` – tytéž klíče, nic se nezdvojí).
+ * Dožene konec dohody bez návratu – přímé ukončení (odúmrť, konec rodu), přerušení mezi koncem
+ * dohody a návratem i muže uvízlé dřív. Bez mužů na ochraně ani dotaz. Vrací počet mužů.
+ */
+export async function releaseEndedProtection(
+  deps: EndedProtectionDeps,
+  input: { village: VillageRecord; settlement: Settlement; today: number },
+): Promise<number> {
+  const all = guardsByRef(input.village.state, (ref) => parseProtectionRef(ref) !== null);
+  if (all.size === 0) return 0;
+  const ended = new Map<string, number[]>();
+  const live = new Map<string, boolean>();
+  for (const [refId, personIds] of all) {
+    const vassalageId = parseProtectionRef(refId)!.vassalageId;
+    if (!live.has(vassalageId)) {
+      const v = await deps.vassalages.byId(vassalageId);
+      live.set(vassalageId, v !== null && v.endedAt === null);
+    }
+    if (!live.get(vassalageId)) ended.set(refId, personIds);
+  }
+  if (ended.size === 0) return 0;
+  return sendGroupsHome(deps, {
+    home: input.village,
+    place: input.settlement,
+    groups: ended,
+    today: input.today,
+    refs: (ref) => endedRefs(ref, input.village.id),
+  });
+}
 
 /** Živá dohoda, v níž je rod hráče `side`, a druhý rod. */
 async function agreementOf(
@@ -152,7 +345,7 @@ export async function sendProtection(
       personIds: ids,
       kind: 'protection',
       days: null,
-      refId: protectionRef(input.vassalageId, input.villageId),
+      refId: protectionRef(input.vassalageId, input.villageId, sendTag(input.today, ids)),
       today: input.today,
     });
     if (!result.ok) return fail(result.reason);
@@ -205,14 +398,21 @@ export async function sendGuardsHome(
     refId: string;
     route: { home: WorldCell; host: WorldCell; stages: readonly number[] } | null;
     today: number;
+    /**
+     * Den propuštění (chybí – dnes): muži na cestě k chráněné vsi (`away.atHostFrom` po dnešku)
+     * dojdou a hned jdou domů – ves je propustí v den příchodu (`guests-arrive` téhož dne je dřív).
+     */
+    leaveDay?: number;
     refs: { leave: string; home: string };
   },
 ): Promise<void> {
-  // domů od propuštění – v zimě sněhem (travel.md – Pravidla 1, sníh)
-  const untilDay = input.today + (input.route ? returnLegDays(input.route.stages, input.today) : 0);
+  const leaveDay = Math.max(input.today, input.leaveDay ?? input.today);
+  // domů od propuštění – v zimě sněhem (travel.md – Pravidla 1, sníh); `away-ends` jde dnes, ať
+  // muže druhé odvolání nenajde – u hostitele nejedli (`atHostUntil` dnes, před `atHostFrom`)
+  const untilDay = leaveDay + (input.route ? returnLegDays(input.route.stages, leaveDay) : 0);
   await deps.villages.inbox.post({
     villageId: input.hostId,
-    day: input.today,
+    day: leaveDay,
     ref: input.refs.leave,
     body: {
       kind: 'guests-leave',
@@ -258,36 +458,34 @@ export async function recallProtection(
   const hostPlace = host ? await deps.settlements.find(host.settlementId) : null;
   if (!host || !hostPlace?.worldCell) return fail(PROTECTION_REASONS.notYourVillage);
   const refId = protectionRef(input.vassalageId, input.villageId);
+  // všechna poslání na ochranu té vsi (každé má vlastní odkaz – `protectionRef`)
+  const guarding = (ref: string): boolean => {
+    const parsed = parseProtectionRef(ref);
+    return parsed?.vassalageId === input.vassalageId && parsed.villageId === input.villageId;
+  };
   let men = 0;
-  for (const settlement of await deps.settlements.listActive(input.playerId)) {
-    for (const village of await deps.villages.listBySettlement(settlement.id)) {
-      const away = village.state.people.filter(
-        (p) => p.away?.refId === refId && p.away.untilDay === undefined,
-      );
-      if (away.length === 0 || !settlement.worldCell) continue;
-      men += away.length;
-      await sendGuardsHome(
-        { villages: deps.villages, travel: deps.shipments.travel },
+  for (const place of await deps.settlements.listActive(input.playerId)) {
+    for (const home of await deps.villages.listBySettlement(place.id)) {
+      const groups = guardsByRef(home.state, guarding);
+      if (groups.size === 0) continue;
+      men += await sendGroupsHome(
         {
-          hostId: input.villageId,
-          homeId: village.id,
-          personIds: away.map((p) => p.id),
-          refId,
-          route: {
-            home: settlement.worldCell,
-            host: hostPlace.worldCell,
-            stages: await routeStages(deps.shipments, {
-              from: settlement.worldCell,
-              to: hostPlace.worldCell,
-              targetVillageId: input.villageId,
-              home: village.state,
-            }),
-          },
+          villages: deps.villages,
+          settlements: deps.settlements,
+          ...(deps.shipments.caravans ? { caravans: deps.shipments.caravans } : {}),
+          ...(deps.shipments.travel ? { travel: deps.shipments.travel } : {}),
+        },
+        {
+          home,
+          place,
+          groups,
           today: input.today,
-          refs: {
-            leave: `recall:${refId}:${village.id}:${input.today}`,
-            home: `recall-home:${refId}:${input.today}`,
-          },
+          // s posláním a domovskou vsí – `ref` schránky je jedinečný napříč vsemi (druhá ves pána
+          // ani druhé poslání by se zahodily)
+          refs: (ref) => ({
+            leave: `recall:${ref}:${home.id}:${input.today}`,
+            home: `recall-home:${ref}:${home.id}:${input.today}`,
+          }),
         },
       );
     }

@@ -3,6 +3,7 @@ import {
   migrationLeg,
   migrationLegDays,
   pendingStewardDepartures,
+  returnStrandedStewardDepartures,
   settleStewardDeparture,
   stewardDepartureOrigin,
   travellingVillage,
@@ -69,15 +70,22 @@ export async function settleStewardDepartures(
   const found = await findPlayerVillage(deps, input);
   if (!found) return [];
   const settled: VillageRecord[] = [];
+  // záznamy vyčerpané dřív (před návratem domů) – osadníci se vrátí teď
+  const before = found.village.state;
+  if (returnStrandedStewardDepartures(before, before.lastDay) !== before) {
+    await updateRecord(deps.villages, found.village.id, (s) =>
+      returnStrandedStewardDepartures(s, s.lastDay),
+    );
+  }
   for (const record of pendingStewardDepartures(found.village.state)) {
     const origin = stewardDepartureOrigin(found.village.id, record.id);
     const village =
       (await deps.villages.findByOrigin(origin)) ??
       (await createVillage(deps, input.playerId, found, record, origin));
     if (!village) {
-      // nikam nejde – započítat pokus, po několika se záznam nezkouší (osadníci zůstanou v něm)
+      // nikam nejde – započítat pokus; po posledním se osadníci vrátí domů se vším, co nesli
       await updateRecord(deps.villages, found.village.id, (s) =>
-        failStewardDeparture(s, record.id),
+        failStewardDeparture(s, record.id, s.lastDay),
       );
       continue;
     }

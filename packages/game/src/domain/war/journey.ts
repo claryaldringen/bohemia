@@ -47,7 +47,13 @@ import {
   journeyCarts,
 } from './journey-carts';
 import { addFetch, fetchTick } from './journey-fetch';
-import { addMessenger, deliverMessages, messengerPace, messengerTick } from './journey-messenger';
+import {
+  addMessenger,
+  deliverMessages,
+  messengerPace,
+  messengersGone,
+  messengerTick,
+} from './journey-messenger';
 import { npcCommands, npcStep, npcSuccession } from './journey-npc';
 import { npcPlunderStep, stopPlundering } from './journey-npc-plunder';
 import { journeyTidings, tidingsHome } from './journey-tidings';
@@ -662,7 +668,14 @@ function afterLosses(s: JourneyState, out: TickOut): void {
     const gone = new Set(dead.map((g) => g.id));
     s.groups = s.groups.filter((g) => !gone.has(g.id));
     s.members = s.members.filter((m) => !gone.has(m.group));
-    s.parties = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
+    const kept = s.parties.filter((p) => s.groups.some((g) => g.party === p.id));
+    // skupina posla zmizela – svolání a žádost o pomoc se vrátí nedoručené
+    messengersGone(
+      s,
+      s.parties.filter((p) => !kept.includes(p)),
+      out,
+    );
+    s.parties = kept;
     dropLostCarts(s);
     keepHerd(s);
   }

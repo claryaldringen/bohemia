@@ -5,12 +5,15 @@ import { loadVillage } from './load-village';
 import { tryRunUnderLocks, type PlayerLock } from './locks';
 import { settleSuccessionOf } from './player-departure';
 import { closeDynastyDay, type DynastyDeps } from './restart-game';
+import { releaseEndedProtection } from './protection';
 import { settleStewardDeparturesSafely } from './settle-steward-departures';
 import type { Settlement } from './settlements';
 import { heldDay } from './village-holds';
 import { deliverVillageMailSafely, hasVillageMail } from './village-mail';
 import type { VillageRecord, VillageStamp } from './villages';
 import type { PlayerBehind, WorldQueue } from './world-queue';
+import type { TravelRepository } from './travel-legs';
+import type { VassalageRepository } from './vassalages';
 import { awakeSince } from './activity';
 
 // Krok světa (docs/superpowers/plans/2026-10-31-worker.md – 1. Co worker dělá): worker posouvá vsi
@@ -35,6 +38,13 @@ export interface AdvancePlayerDeps extends DynastyDeps {
   locks: PlayerLock;
   /** Hodiny jen pro statistiku (ms, např. `performance.now`) – výsledek neovlivní; bez nich 0. */
   now?: () => number;
+  /**
+   * Dohody – muži na ochraně podle skončené dohody odejdou při dopočtu domů
+   * (`releaseEndedProtection`); chybí – pojistka neběží.
+   */
+  vassalages?: Pick<VassalageRepository, 'byId'>;
+  /** Registr cest – noha návratu mužů z ochrany (`releaseEndedProtection`). */
+  travel?: Pick<TravelRepository, 'record'>;
 }
 
 export interface AdvancePlayerInput {
@@ -172,6 +182,12 @@ export async function advancePlayer(
                 });
           // odchozí schránka vsi (village-mail.ts) – i bez odchodů správce; bez pošty ani dotaz
           if (hasVillageMail(village.state)) await deliverVillageMailSafely(deps, stamp.id);
+          if (deps.vassalages) {
+            await releaseEndedProtectionSafely(
+              { ...deps, vassalages: deps.vassalages },
+              { village, settlement, today: input.today },
+            );
+          }
           return { village, founded: founded.length };
         });
         if (!held.ran) {
@@ -207,6 +223,21 @@ export async function advancePlayer(
     step.error = { villageId, cause: error };
   }
   return finish();
+}
+
+/**
+ * Pojistka ochrany (`releaseEndedProtection`) – chybu zapíše do logu, dopočet vsi nezastaví (zkusí
+ * se při další dávce). Bez mužů na ochraně ani dotaz.
+ */
+async function releaseEndedProtectionSafely(
+  deps: Parameters<typeof releaseEndedProtection>[0],
+  input: Parameters<typeof releaseEndedProtection>[1],
+): Promise<void> {
+  try {
+    await releaseEndedProtection(deps, input);
+  } catch (error) {
+    console.error(`Ves ${input.village.id}: návrat mužů z ochrany po konci dohody selhal.`, error);
+  }
 }
 
 /**

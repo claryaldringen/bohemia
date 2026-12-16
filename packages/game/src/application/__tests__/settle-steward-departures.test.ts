@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STEWARD } from '../../domain/village/rules/rules-steward';
 import { dayIndexOf } from '../../domain/calendar';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { TRAVEL_MAP_MILLI_DAYS, skeletonSlice, trailStops } from '../../domain/world';
@@ -403,12 +404,47 @@ describe('settleStewardDepartures – vybavení schránky', () => {
     expect(await settleStewardDepartures(deps, { playerId: PLAYER, villageId })).toHaveLength(1);
   });
 
-  it('záznam, který nejde vybavit, se po několika pokusech přestane zkoušet', async () => {
+  it('záznam, který nejde vybavit, se po několika pokusech přestane zkoušet a osadníci se vrátí domů', async () => {
     const { deps, villageId } = await world();
     let state = (await deps.villages.find(villageId))!.state;
-    for (let i = 0; i < 5; i++) state = failStewardDeparture(state, DAY);
-    expect(state.steward?.departures?.[0]?.attempts).toBe(5);
+    for (let i = 0; i < 4; i++) state = failStewardDeparture(state, DAY, DAY + 1);
+    expect(state.steward?.departures?.[0]?.attempts).toBe(4);
+    expect(pendingStewardDepartures(state)).toHaveLength(1);
+    expect(failStewardDeparture(state, 12345, DAY + 1)).toBe(state);
+    state = failStewardDeparture(state, DAY, DAY + 1);
     expect(pendingStewardDepartures(state)).toHaveLength(0);
-    expect(failStewardDeparture(state, 12345)).toBe(state);
+    expect(state.steward?.departures).toEqual([]);
+  });
+
+  it('cizí mapa ve všech směrech – po posledním pokusu se syn vrátí se vším, co nesl (CR 2026-12-15)', async () => {
+    const { deps, villageId } = await world();
+    await deps.settlements.create({
+      ownerId: 'cizi-hrac',
+      landscapeSeed: 99,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 0, y: 1 },
+    });
+    const before = (await deps.villages.find(villageId))!.state;
+    const settlers = before.steward!.departures![0]!.settlers!;
+    const ids = (people: { id: number }[]): number[] => people.map((p) => p.id).sort();
+    for (let i = 0; i < STEWARD.departureAttempts; i++) {
+      expect(await settleStewardDepartures(deps, { playerId: PLAYER, villageId })).toEqual([]);
+    }
+    const after = (await deps.villages.find(villageId))!.state;
+    expect(withOrigin(deps.villages)).toHaveLength(0);
+    // nikdo se neztratil: lidé s původními id zpět, jídlo a osivo v zásobách
+    expect(ids(after.people)).toEqual(ids([...before.people, ...settlers.people]));
+    expect(after.people.find((p) => p.id === 30)).toMatchObject({ name: 'Bořivoj', dwellingId: 3 });
+    expect(after.storesKg).toBeCloseTo(
+      before.storesKg + settlers.food.grainKg + (settlers.seedKg ?? 0),
+      6,
+    );
+    expect(after.emigrants?.some((e) => e.id === 30) ?? false).toBe(false);
+    expect(after.steward?.departures).toEqual([]);
+    expect(after.chronicle.at(-1)).toMatchObject({
+      kind: 'son-returned',
+      name: 'Bořivoj',
+      people: settlers.people.length,
+    });
   });
 });

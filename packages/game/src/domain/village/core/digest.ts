@@ -246,7 +246,8 @@ export function villageDigest(state: VillageState): VillageDigest {
     openTrips: openTripKeys(state),
     ...caravanFactsOf(state),
     ...(hasPlague(state) ? { plague: true as const } : {}),
-    ...(state.stewardGuards && isStewardOn(state) ? { stewardGuards: true as const } : {}),
+    // i s vypnutým správcem – své hlídky ještě odvolává (`plagueGateStep`)
+    ...(state.stewardGuards ? { stewardGuards: true as const } : {}),
     ...(standingBridges(state).some((b) => b.over === 'river')
       ? { riverBridge: true as const }
       : {}),

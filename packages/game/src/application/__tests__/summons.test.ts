@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { DAY, receiver, sender } from '../../domain/vassalage/__tests__/shipment-fixtures';
-import type { Person, VillageState } from '../../domain/village';
+import type { Person, PersonRef, VillageState } from '../../domain/village';
 import { ABSENT_VASSAL } from '../../domain/vassalage';
 import {
   answerAbsentSummons,
@@ -354,6 +354,139 @@ describe('svolání vazalů', () => {
       today: DAY,
     });
     expect(again).toEqual({ ok: false, reason: SUMMONS_REASONS.answered });
+  });
+
+  /** Druhá ves vazala (Javor, muž rodu 904) a svolání; vrátí id Javoru a dialogu. */
+  async function secondVillage(
+    w: Awaited<ReturnType<typeof world>>,
+  ): Promise<{ javor: string; dialogId: string }> {
+    const place = (await w.settlements.create({
+      ownerId: VASSAL,
+      landscapeSeed: 6,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 3, y: 0 },
+    }))!;
+    const javor = await w.villages.add(place.id, 'Javor', withMen(sender(), 'Ctirad', [904]));
+    await summonVassals(w.deps, {
+      playerId: LORD,
+      warId: w.warId,
+      vassalageIds: [w.vassalageId],
+      targetVillageId: w.lordVillage,
+      today: DAY,
+    });
+    const [dialog] = await w.dialogs.listOpen(VASSAL);
+    return { javor: javor.id, dialogId: dialog!.id };
+  }
+
+  /** Muži vsi `villageId` ve službě svolání `dialogId`. */
+  async function servingFor(
+    w: Awaited<ReturnType<typeof world>>,
+    villageId: string,
+    dialogId: string,
+  ): Promise<number[]> {
+    const state = (await w.villages.find(villageId))!.state;
+    return state.people.filter((p) => p.away?.refId === `summons:${dialogId}`).map((p) => p.id);
+  }
+
+  it('dvě vsi, ve druhé je muž už pryč: odejdou muži první, odpověď řekne skutečný počet (r2-war-rest 5)', async () => {
+    const w = await world();
+    const { javor, dialogId } = await secondVillage(w);
+    // mezi výběrem a odchodem muž 904 z Javoru odejde jinam (souběh)
+    w.deps.prepareVillage = (villageId) => {
+      if (villageId === javor) {
+        w.villages.edit(javor, (s) => {
+          s.people.find((p) => p.id === 904)!.away = { kind: 'labor', untilDay: DAY + 50 };
+        });
+      }
+      return Promise.resolve(null);
+    };
+    // jen muž, který už ve vsi není – nikdo neodešel, dialog zůstane otevřený
+    const nobody = await answerSummons(w.deps, {
+      playerId: VASSAL,
+      dialogId,
+      men: [{ villageId: javor, personId: 904 }],
+      message: null,
+      today: DAY,
+    });
+    expect(nobody).toEqual({ ok: false, reason: 'Někdo z mužů už ve vsi není.' });
+    expect((await w.dialogs.byId(dialogId))!.status).toBe('open');
+    // Javor napřed – chyba jedné vsi nezastaví ostatní
+    w.villages.edit(javor, (s) => {
+      delete s.people.find((p) => p.id === 904)!.away;
+    });
+    const answered = await answerSummons(w.deps, {
+      playerId: VASSAL,
+      dialogId,
+      men: [
+        { villageId: javor, personId: 904 },
+        { villageId: w.vassalVillage, personId: 903 },
+        { villageId: w.vassalVillage, personId: 960 },
+      ],
+      message: null,
+      today: DAY,
+    });
+    expect(answered).toMatchObject({ ok: true, sent: 1, short: true });
+    expect(await servingFor(w, w.vassalVillage, dialogId)).toEqual([903, 960]);
+    expect(await servingFor(w, javor, dialogId)).toEqual([]);
+    const dialog = (await w.dialogs.byId(dialogId))!;
+    expect(dialog.status).toBe('answered');
+    expect(summonsBody(dialog)).toMatchObject({ sent: 1, escort: 1 });
+    expect(w.notices.notices.find((n) => n.kind === 'summons-sent')?.payload).toMatchObject({
+      men: 1,
+      escort: 1,
+    });
+    const chronicle = w.villages.inbox.events.find(
+      (e) => e.body.kind === 'chronicle' && e.body.event.kind === 'summons-sent',
+    );
+    expect(chronicle?.body).toMatchObject({ event: { men: 1, escort: 1 } });
+  });
+
+  it('dvě odpovědi naráz: muže pošle jen jedna, druhá se dozví, že je zodpovězeno', async () => {
+    const w = await world();
+    const { javor, dialogId } = await secondVillage(w);
+    const answer = (men: PersonRef[]): ReturnType<typeof answerSummons> =>
+      answerSummons(w.deps, { playerId: VASSAL, dialogId, men, message: null, today: DAY });
+    const results = await Promise.all([
+      answer([{ villageId: w.vassalVillage, personId: 903 }]),
+      answer([{ villageId: javor, personId: 904 }]),
+    ]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: SUMMONS_REASONS.answered }]);
+    const serving = [
+      ...(await servingFor(w, w.vassalVillage, dialogId)),
+      ...(await servingFor(w, javor, dialogId)),
+    ];
+    expect(serving).toHaveLength(1);
+    expect(summonsBody((await w.dialogs.byId(dialogId))!)).toMatchObject({ sent: 1 });
+  });
+
+  it('přerušení mezi odchodem mužů a odpovědí: opakování muže nezdvojí a odpověď je spočte', async () => {
+    const w = await world();
+    const { dialogId } = await secondVillage(w);
+    const men = [
+      { villageId: w.vassalVillage, personId: 903 },
+      { villageId: w.vassalVillage, personId: 902 },
+    ];
+    const answer = w.dialogs.answer.bind(w.dialogs);
+    w.dialogs.answer = () => Promise.reject(new Error('přerušeno'));
+    await expect(
+      answerSummons(w.deps, { playerId: VASSAL, dialogId, men, message: null, today: DAY }),
+    ).rejects.toThrow('přerušeno');
+    w.dialogs.answer = answer;
+    expect((await w.dialogs.byId(dialogId))!.status).toBe('open');
+    // správce po lhůtě vybere muže znovu – ti první už odešli
+    expect(await answerAbsentSummons(w.deps, { today: DAY + 40 })).toBe(1);
+    expect(await servingFor(w, w.vassalVillage, dialogId)).toEqual(
+      expect.arrayContaining([902, 903]),
+    );
+    const arrivals = w.villages.inbox.events.filter(
+      (e) => e.body.kind === 'guests-arrive' && e.villageId === w.lordVillage,
+    );
+    const guests = arrivals.flatMap((e) =>
+      e.body.kind === 'guests-arrive' ? e.body.guests.map((g) => g.ref.personId) : [],
+    );
+    expect(guests.filter((id) => id === 903)).toHaveLength(1);
+    expect(summonsBody((await w.dialogs.byId(dialogId))!).sent).toBeGreaterThanOrEqual(2);
   });
 
   it('NPC vazal pošle přesně domluvené muže – nejzdatnější muže rodu, bez dialogu', async () => {

@@ -1,15 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  clearVassalageEndedHooks,
   MESSAGE_TOO_LONG,
   NOT_IN_AGREEMENT,
-  onVassalageEnded,
   renounceVassalage,
   type RenounceDeps,
 } from '../renounce';
 import { NOW, setup, type Setup } from './negotiation-fixture';
-
-afterEach(clearVassalageEndedHooks);
 
 /** Strom: x → a → b → c, a ke všemu b → d; d je vazalem b. Vypovídá se a → b. */
 async function tree(s: Setup): Promise<{ ab: string; deps: RenounceDeps }> {
@@ -100,23 +96,6 @@ describe('vypovězení věrnosti', () => {
         message: 'x'.repeat(501),
       }),
     ).toEqual({ ok: false, reason: MESSAGE_TOO_LONG });
-  });
-
-  it('po ukončení zavolá registrované háčky', async () => {
-    const s = await setup();
-    const { ab, deps } = await tree(s);
-    const hook = vi.fn();
-    onVassalageEnded(hook);
-    await renounceVassalage(deps, {
-      playerId: 'player-b',
-      vassalageId: ab,
-      message: null,
-      now: NOW,
-      today: 20,
-    });
-    expect(hook).toHaveBeenCalledWith(
-      expect.objectContaining({ vassalageId: ab, reason: 'renounced', day: 20 }),
-    );
   });
 });
 

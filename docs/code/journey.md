@@ -3129,6 +3129,9 @@ jen pošle muže a nebo je sám vede“). Svolaní muži jdou jako nová skupina
   ji do schránky vsi nedá, ale předá `summonsArrived` (`StepJourneysDeps.summons`, worker
   `stewards.summons`; bez něj se zahodí). Chycený posel se svoláním (`messengerTick` – první takt
   s `engaged`) pošle jednou událost `summons` s `caught` (ref `<ref>:caught`) – pán se to dozví.
+  Totéž (i u `help`) při návratu nedoručeného posla bez boje (`phase` `returning` s poslem – hlídka
+  ho vrátila, cesta neprošla, dezerce) a když skupina posla zmizí (všichni padli nebo dezertovali –
+  `afterLosses` → `messengersGone`): jinak by svolání zůstalo `carried` do konce války.
 - **Kdo jde** – `pickMessenger(state, day, villageId)` (návrh Clauda): nejmladší vesničan 16–44 let
   pěšky (bez koně), jinak nejmladší muž rodu (s koněm, má-li ho – `expeditionRecruit`), jinak
   nejmladší, kdo smí na výpravu (od `JOURNEY.minAge`); vojvoda (`currentLord`) ne; nikdo – null.

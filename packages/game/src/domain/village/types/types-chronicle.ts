@@ -685,6 +685,12 @@ export type ChronicleEvent = { day: number } & (
       direction?: Direction8;
     }
   /**
+   * Syn vojvody, který odešel se správcem (`son-left-village`), neměl kam – na žádné sousední mapě
+   * ves nevznikla – a vrátil se domů se vším, co nesl (CR 2026-12-15): `name` jméno syna, `people`
+   * kolik lidí se vrátilo.
+   */
+  | { kind: 'son-returned'; name?: string; people: number }
+  /**
    * Odešli všichni – ves je opuštěná (migration.md); `reason: 'line-ended'` – rod vymřel a ves
    * zanikla s lidmi jako záznamem (lord.md – Konec rodu).
    */

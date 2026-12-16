@@ -385,6 +385,8 @@ export function fightDeliveryDeps(deps: GameDeps): FightDeliveryDeps {
       stewardships: deps.stewardships,
       wars: deps.wars,
       passages: deps.passages,
+      // muži pána z ochrany se s porušeným slibem (konec dohody) vrátí domů
+      guards: deps,
     },
     // odtržení vojvody vsi rodu (docs/code/vassalage.md – Odtržení)
     breakAway: {

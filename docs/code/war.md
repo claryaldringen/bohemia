@@ -2189,7 +2189,8 @@ rozhodnutí.
 
 - **Dva konce zajatců**: `RaidResult.captured` + `captorVillageId` (napadená ves: osoba **zůstává ve
   stavu** s `away { kind: 'captive', hostVillageId, refId }` bez `untilDay`, `captureMen`; zajatý
-  vojvoda zapne správce se značkou `StewardState.byCaptivity` = formální správce řídí ves) a
+  vojvoda zapne správce se značkou `StewardState.byCaptivity` = formální správce řídí ves; volba
+  hráče značku smaže – `chooseSteward`) a
   `CampaignLoot.prisoners` → `CampaignReturn.prisoners` (ves shromaždiště: `VillageState.prisoners`
   - host druhu `captive` s `untilDay = 1e9`, takže jí z jejích zásob – `villageFoodNeed` – a jeho
     práce se jí připočte – `guestLaborToday`, groups.md, řádek 42 a rozhodnutí plánu 11; necvičí).
@@ -2417,9 +2418,13 @@ caught? })` – krok výpravy (`StepJourneysDeps.summons`, `deliverAll` – udá
   (vassalage.md – Panel rodu) a maxima NPC. **Doba služby** (12k): vedení muži (`lead`, NPC vojvoda)
   dostanou `serviceDays` = dny svolání (`musterMen`), muži ze služby ve výpravě pána konec služby
   hosta – journey.md, Svolaní muži. `answerSummons(deps, { playerId, dialogId, men, message,
-today })` – jen muži rodu schopní služby z vlastních vsí, podmíněné `answer` s odpovědí v těle,
-  pak `sendMen` (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny
-  na políčko tam i zpět, kronika `people-away`); `short` (míň, než pán chtěl, i s muži vazalů na
+today })` – jen muži rodu schopní služby z vlastních vsí; `dispatchSummons` (pod zámkem
+  `summons:<dialog>` – druhá odpověď naráz uvidí zodpovězený dialog) napřed `sendMen` po vsích
+  (shipments.ts – `away` `service`, host `guests-arrive` na `days` dní, cesta 2 dny na políčko tam
+  i zpět, kronika `people-away`; chyba jedné vsi ostatní nezastaví), pak podmíněné `answer` s tím,
+  kdo skutečně odešel (`servingOn` – `away.refId` `summons:<dialog>` ve všech vsích rodu, i po
+  přerušení dřívějšího pokusu; r2-war-rest – nález 5); neodešel-li nikdo z vybraných, dialog zůstane
+  otevřený a vrátí se důvod; `short` (míň, než pán chtěl, i s muži vazalů na
   jeho svolání – `forDialogId`) je jen údaj – neplnění ani kronika nejsou (groups.md, bod 29);
   `summons-sent` pánovi a kronika pána i vazala `summons-sent` (`vassal`, `men`, `escort`, `riders`,
   `lead`, `steward` – „Ctibor poslal na svolání 3 muže.“, „Ctibor vedl na svolání 5 mužů.“; ref
@@ -2440,10 +2445,24 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   `protection` do odvolání: doma `away` bez `untilDay`, host do konce světa; `protection-sent`
   a kronika vazala `protection` `sent` – „Bořivoj poslal 4 muže na ochranu.“),
   `recallProtection(deps, { playerId, vassalageId, villageId, today })` – schránka chráněné vsi
-  `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za dny cesty
-  tempem výprav, `sendGuardsHome`; noha zpět do registru cest – world.md, Registr cest);
+  `guests-leave` (dnes, `dismissGuests`; muži, kteří ještě nedošli, v den příchodu `atHostFrom` –
+  `leaveDay`, jinak by `guests-arrive` přišlo po propuštění a ves by je živila navždy), domovské vsi
+  `away-ends` (dnes; `endAway` – návrat za dny cesty tempem výprav od propuštění, `sendGuardsHome`;
+  noha zpět do registru cest – world.md, Registr cest);
   `protection-recalled` a kronika vazala `protection` `recalled` („Bořivoj odvolal muže z
-  ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>`.
+  ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>:<poslání>` (`parseProtectionRef`;
+  poslání `sendTag` = `<den>.<nejnižší id mužů vsi>` – každé poslání z téže vsi má vlastní odkaz,
+  opakování téhož požadavku týž; starší muži bez poslání); odvolání najde všechna poslání na
+  ochranu té vsi, klíče jeho událostí nesou odkaz poslání i domovskou ves
+  (`recall:<odkaz>:<ves>:<den>`, `recall-home:…`) – muži z víc vsí pána i víc poslání. **Konec dohody** (vassalage.md – Formální vypovězení, „muži ve službě se vrátí
+  domů“): `releaseProtection(deps, { vassalageId, lordHouseId, today })` z `endAgreement` – muži
+  ze všech vsí pána odejdou jako při odvolání, bez upozornění a kroniky (vypovězení má vlastní);
+  klíče `protection-ended:<odkaz>:<ves>` a `protection-ended-home:…` jednou za dohodu. Pojistka
+  `releaseEndedProtection(deps, { village, settlement, today })` v `advancePlayer` po dopočtu každé
+  vsi (`AdvancePlayerDeps.vassalages`, `travel`): muži na ochraně podle dohody, která už neběží,
+  odejdou s týmiž klíči – dožene odúmrť a konec rodu (`vassalages.end` mimo `endAgreement`),
+  přerušení i muže uvízlé před opravou; bez mužů na ochraně ani dotaz, chyba jde do logu
+  a dopočet nezastaví. Chráněná ves, která už není, nikoho nepropouští – muži jsou doma hned.
 - **Hosté z ochrany a ze svolání v boji** – `villageBattle` → `guardGuestsOf`: hosté cílové vsi
   druhu `protection` i `service` (svolání; `CampaignGuard.kind = 'service'`, `guests-leave` se pošle
   zvlášť pro každý druh; muž, který odešel s tažením, má `away.kind = 'campaign'` a nebrání), jejichž osoba (stav domovské vsi ke dni `d − 1` přes `villageAt`, jinak

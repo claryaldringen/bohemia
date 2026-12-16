@@ -11,7 +11,7 @@
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { holdsManor } from './dynasty';
 import { ageGapYears } from './kinship';
-import { ageYears, craftsmanOf, holdsHousehold, isFertile, occupants } from './people';
+import { ageYears, craftsmanOf, holdsHousehold, isAway, isFertile, occupants } from './people';
 import { AGE, BIRTH_SPACING, DWELLINGS, MARRIAGE, MARRIAGE_STORES } from '../rules';
 import type { ChronicleEvent, Person, VillageState } from '../types';
 
@@ -53,9 +53,12 @@ export function isSingle(state: VillageState, p: Person, day: number): boolean {
   return false;
 }
 
-/** Svobodní vsi od nejstaršího (`isSingle`). */
+/**
+ * Svobodní vsi od nejstaršího (`isSingle`), kteří jsou doma – kdo je pryč (`isAway` – zajetí,
+ * výprava, služba…), ve vsi není a doma se neožení.
+ */
 export function singles(state: VillageState, day: number): Person[] {
-  return state.people.filter((p) => isSingle(state, p, day)).sort(byAge);
+  return state.people.filter((p) => !isAway(p, day) && isSingle(state, p, day)).sort(byAge);
 }
 
 /**

@@ -63,6 +63,7 @@ export const SUMMONS_REASONS = {
   messageTooLong: 'Vzkaz je příliš dlouhý.',
   ended: 'Vazalství už skončilo.',
   noMessenger: 'Ve vsi není koho poslat jako posla.',
+  nobodyHome: 'Nikdo z vybraných mužů už ve vsi není.',
 } as const;
 
 /** Tělo dialogu Svolání. */
@@ -944,54 +945,67 @@ export interface SummonsLead {
   home?: string;
 }
 
+/** Co dostane odpověď na Svolání (`dispatchSummons`). */
+interface SummonsDispatch {
+  dialog: Dialog;
+  body: SummonsBody;
+  vassal: House;
+  byVillage: Map<string, number[]>;
+  /**
+   * Kdo z `byVillage` jde v doprovodu (groups.md – 12l) – do počtu se nepočítá a vede-li je
+   * vazal, dostane volného jezdeckého koně (`mountEscort`); v pořadí koní.
+   */
+  escort?: readonly PersonRef[];
+  message: string;
+  /** Za nepřítomného hráče posílá správce (absence.md) – pán to vidí v upozornění. */
+  steward?: boolean;
+  /** Vazal muže vede sám (`SummonsMode` `lead`); chybí – posílá je. */
+  lead?: SummonsLead;
+}
+
 /**
- * Odpověď na Svolání: podmíněné `answer` s počtem a vzkazem, pak muži odejdou do cílové vsi
- * (`sendMen` – služba na dny svolání), nebo s vazalem jako skupina výpravy k dvorci vsi srazu
- * (`lead` – `musterMen`). Nemůže-li skupina jít (ves bez místa na mapě světa, bez výprav ve složení),
- * přijdou jako hosté – pán je vede jako své lidi (návrh Clauda). `short` – míň než pán chtěl (i se
- * svými vazaly) – jen údaj, neplnění to není (groups.md, bod 29); pán dostane „Ctibor poslal
- * 3 muže.“ (`lead` – vede je sám).
+ * Odpověď na Svolání: napřed muži odejdou do cílové vsi (`sendMen` – služba na dny svolání, po
+ * vsích; chyba jedné vsi ostatní nezastaví), nebo s vazalem jako skupina výpravy k dvorci vsi srazu
+ * (`lead` – `musterMen`), teprve pak podmíněné `answer` s tím, kdo skutečně odešel, a vzkazem
+ * (r2-war-rest – nález 5). Nemůže-li skupina jít (ves bez místa na mapě světa, bez výprav ve
+ * složení), přijdou jako hosté – pán je vede jako své lidi (návrh Clauda). Neodešel-li nikdo
+ * z vybraných, dialog zůstane otevřený a vrátí se důvod. Dvě odpovědi na týž dialog se nepotkají
+ * (zámek svolání – druhá uvidí zodpovězený dialog); po přerušení mezi odchodem a odpovědí opakování
+ * muže nezdvojí (`sendMen` podle odkazu `summons:<dialog>` a vsi) a odpověď započte i ty, kdo už
+ * odešli. `short` – míň než pán chtěl (i se svými vazaly) – jen údaj, neplnění to není (groups.md,
+ * bod 29); pán dostane „Ctibor poslal 3 muže.“ (`lead` – vede je sám).
  */
 export async function dispatchSummons(
   deps: SummonsDeps,
-  a: {
-    dialog: Dialog;
-    body: SummonsBody;
-    vassal: House;
-    byVillage: Map<string, number[]>;
-    /**
-     * Kdo z `byVillage` jde v doprovodu (groups.md – 12l) – do počtu se nepočítá a vede-li je
-     * vazal, dostane volného jezdeckého koně (`mountEscort`); v pořadí koní.
-     */
-    escort?: readonly PersonRef[];
-    message: string;
-    /** Za nepřítomného hráče posílá správce (absence.md) – pán to vidí v upozornění. */
-    steward?: boolean;
-    /** Vazal muže vede sám (`SummonsMode` `lead`); chybí – posílá je. */
-    lead?: SummonsLead;
-  },
+  a: SummonsDispatch,
   today: number,
 ): Promise<AnswerSummonsResult> {
-  let total = 0;
-  for (const ids of a.byVillage.values()) total += ids.length;
-  const escort = a.escort ?? [];
-  const sent = total - escort.length;
-  const riders = countsRiders(today);
-  const lead = a.lead !== undefined && total > 0 && deps.messengers !== undefined ? a.lead : null;
-  const reply = {
-    sent,
-    ...(escort.length > 0 ? { escort: escort.length } : {}),
-    message: a.message || null,
-    ...(a.steward ? { steward: true } : {}),
-    ...(lead ? { lead: true } : {}),
-  };
-  if (!(await deps.dialogs.answer(a.dialog.id, 'open', reply))) {
+  return deps.shipments.locks.run(`summons:${a.dialog.id}`, () => dispatchLocked(deps, a, today));
+}
+
+/** Kdo odešel na svolání: odkaz a jestli jde v doprovodu (do počtu se nepočítá – 12l). */
+interface SummonsGone {
+  ref: PersonRef;
+  escort: boolean;
+}
+
+async function dispatchLocked(
+  deps: SummonsDeps,
+  a: SummonsDispatch,
+  today: number,
+): Promise<AnswerSummonsResult> {
+  // čerstvý stav – odpověď mohla přijít mezi načtením dialogu a zámkem
+  if ((await deps.dialogs.byId(a.dialog.id))?.status !== 'open') {
     return fail(SUMMONS_REASONS.answered);
   }
-  let arrivesDay: number | null = null;
   const refs = [...a.byVillage].flatMap(([villageId, ids]) =>
     ids.map((personId) => ({ villageId, personId })),
   );
+  const escortRefs = a.escort ?? [];
+  const escortKeys = new Set(escortRefs.map(refKey));
+  const riders = countsRiders(today);
+  const lead =
+    a.lead !== undefined && refs.length > 0 && deps.messengers !== undefined ? a.lead : null;
   for (const villageId of lead ? a.byVillage.keys() : [])
     await deps.prepareVillage(villageId, today);
   const led =
@@ -1002,11 +1016,13 @@ export async function dispatchSummons(
           targetVillageId: a.body.targetVillageId,
           npcLead: lead.npcLead ?? null,
           ...(lead.home !== undefined ? { home: lead.home } : {}),
-          escort,
+          escort: escortRefs,
           // slouží dny svolání od srazu, pak jdou domů sami (groups.md – 12k)
           serviceDays: a.body.days,
         })
       : null;
+  let arrivesDay: number | null = null;
+  let failure: string | null = null;
   for (const [villageId, ids] of led === null ? a.byVillage : []) {
     await deps.prepareVillage(villageId, today);
     const result = await sendMen(deps.shipments, {
@@ -1018,8 +1034,30 @@ export async function dispatchSummons(
       refId: `summons:${a.dialog.id}`,
       today,
     });
-    if (!result.ok) return fail(result.reason);
+    if (!result.ok) {
+      failure ??= result.reason;
+      continue;
+    }
     arrivesDay = Math.max(arrivesDay ?? 0, result.arrivesDay);
+  }
+  const gone: SummonsGone[] =
+    led !== null
+      ? led.map((ref) => ({ ref, escort: escortKeys.has(refKey(ref)) }))
+      : await servingOn(deps, a, escortKeys, today);
+  if (refs.length > 0 && gone.length === 0) {
+    return fail(failure ?? SUMMONS_REASONS.nobodyHome);
+  }
+  const escort = gone.filter((g) => g.escort).length;
+  const sent = gone.length - escort;
+  const reply = {
+    sent,
+    ...(escort > 0 ? { escort } : {}),
+    message: a.message || null,
+    ...(a.steward ? { steward: true } : {}),
+    ...(led !== null ? { lead: true } : {}),
+  };
+  if (!(await deps.dialogs.answer(a.dialog.id, 'open', reply))) {
+    return fail(SUMMONS_REASONS.answered);
   }
   const relayed = await relayedMen(deps, a.vassal.id, a.dialog.id);
   // u maxima rozhoduje vazal sám, kolik pošle – „míň“ není (groups.md – 12j)
@@ -1034,7 +1072,7 @@ export async function dispatchSummons(
         dialogId: a.dialog.id,
         name: vassalName,
         men: sent,
-        ...(escort.length > 0 ? { escort: escort.length } : {}),
+        ...(escort > 0 ? { escort } : {}),
         // do roku 1350 jezdci (groups.md – 12l): „Ctibor poslal 2 jezdce s 5 muži.“
         ...(riders ? { riders: true } : {}),
         message: a.message || null,
@@ -1051,12 +1089,54 @@ export async function dispatchSummons(
     kind: 'summons-sent',
     vassal: vassalName,
     men: sent,
-    ...(escort.length > 0 ? { escort: escort.length } : {}),
+    ...(escort > 0 ? { escort } : {}),
     ...(riders ? { riders: true as const } : {}),
     ...(led !== null ? { lead: true as const } : {}),
     ...(a.steward ? { steward: true as const } : {}),
   });
   return { ok: true, sent, arrivesDay, short };
+}
+
+const refKey = (ref: PersonRef): string => `${ref.villageId}:${ref.personId}`;
+
+/**
+ * Kdo je skutečně pryč na svolání `a.dialog` (`away.refId` `summons:<dialog>`) ve vsích, odkud
+ * posílal, i ve všech ostatních vsích rodu – po přerušení mezi odchodem a odpovědí započte i ty,
+ * které poslal dřívější pokus. Doprovod (12l): vybraný do doprovodu, a z dřívějšího pokusu kdo není
+ * muž rodu (návrh Clauda – jezdce bez koně dřívějšího pokusu nerozliší).
+ */
+async function servingOn(
+  deps: SummonsDeps,
+  a: SummonsDispatch,
+  escortKeys: ReadonlySet<string>,
+  today: number,
+): Promise<SummonsGone[]> {
+  const refId = `summons:${a.dialog.id}`;
+  const asked = new Set(
+    [...a.byVillage].flatMap(([villageId, ids]) =>
+      ids.map((personId) => `${villageId}:${personId}`),
+    ),
+  );
+  const villages =
+    a.vassal.playerId !== null
+      ? await playerVillageRecords(deps, a.vassal.playerId)
+      : await npcVillages(deps, a.vassal, today, false);
+  const known = new Set(villages.map((v) => v.id));
+  for (const villageId of a.byVillage.keys()) {
+    if (known.has(villageId)) continue;
+    const village = await deps.villages.find(villageId);
+    if (village) villages.push(village);
+  }
+  const gone: SummonsGone[] = [];
+  for (const village of villages) {
+    for (const p of village.state.people) {
+      if (p.away?.refId !== refId) continue;
+      const ref = { villageId: village.id, personId: p.id };
+      const key = refKey(ref);
+      gone.push({ ref, escort: asked.has(key) ? escortKeys.has(key) : p.line !== true });
+    }
+  }
+  return gone;
 }
 
 /**
@@ -1300,7 +1380,8 @@ export async function answerAbsentSummons(
       { dialog, body, vassal, byVillage, escort, message: '', steward: true },
       today,
     );
-    // odpověď je zapsaná, ale muži neodešli – opakovat nejde, dialog je uzavřený
+    // nikdo z vybraných neodešel (mezitím odešli jinam) – dialog zůstal otevřený, správce to zkusí
+    // znovu v dalším kole; kdo už odešel, se nezdvojí a v odpovědi se započte (`dispatchSummons`)
     if (!result.ok) return;
     answered++;
     const lord = await deps.houses.byId(body.lordHouseId);

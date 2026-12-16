@@ -261,8 +261,11 @@ platí hned (`end(id, 'renounced', at)`; ostatní dohody obou stran trvají). Up
 `vassalage-renounced` dostane každý hráčský rod stromu kolem obou stran (`treeAround` nad hranami
 `edgesNear` z obou konců do `noticeDepth`) právě jednou; payload je jen veřejný (id a jména rodů),
 **vzkaz** má jen druhá strana. Kronika obou rodů dostane neutrální větu (`vassalage-renounced`).
-Háček `onVassalageEnded(hook)` + `runVassalageEnded` – registr je zatím prázdný, naplní ho 4.4
-(smazat dialogy) a 4.8 (ukončit správu); selhání háčku vypovězení nevrací.
+Jádro `endAgreement` (vypovězení i porušený slib míru) dialogy dohody smaže, správu na ní stojící
+ukončí a muže pána z ochrany vsí vazala pošle domů (`releaseProtection`, `RenounceDeps.guards` – web,
+worker a doručení boje skládají z `gameDeps`) – přímo, bez registru háčků (ten se neměl kde naplnit,
+smazán). Přímé ukončení dohody mimo `endAgreement` (odúmrť, konec rodu) a přerušení mezi koncem dohody
+a návratem dožene pojistka při dopočtu vsi – viz war.md, Ochrana pánem.
 
 ## Neplnění
 
@@ -402,8 +405,7 @@ Pravidla: [vassalage.md](../design/vassalage.md) – „Roční dialog 1. 11.“
   obilí)“; řádek mincí ukáže jen mince, které nešly za zboží). Ceny pro kontrolu `coinSenders` – stav vsí po dopočtu
   a zásilce (`pricesOf`). `levyDialogs({ playerId, today? })` s `today` vsi rodu nejdřív dopočítá (web posílá den
   hráče – ceny a přebytek jako při odpovědi). Platí pro `levy` a `repay`; obchod, poplatek, tribut z míru a rozsudek ne.
-- **Vypovězení:** `renounceVassalage` volá `deps.dialogs?.dropFor(vazalství)` – dialog zmizí. (Háček `onVassalageEnded` je
-  globální registr, ale `gameDeps()` vzniká na každý požadavek, proto se čistí přímo v use-casu.)
+- **Vypovězení:** `renounceVassalage` volá `deps.dialogs?.dropFor(vazalství)` – dialog zmizí (přímo v use-casu).
 - **Data pro rozhraní:** server action `levyDialogs()` → `{ dialogs: LevyDialogView[] }` (`dialogId`, `vassalageId`,
   `lordHouseId`, `lordName`, `years`, `agreed: MacroBundle`, `villages: { villageId, name, suggested: MacroBundle,
 corveeHands, coinPrices? }[]`);
@@ -485,7 +487,7 @@ hostName, refId })` (vstupní stav nemění): `sendAway` s `away = { kind: 'labo
   jako zásilka (Martin 5. 12. 2026: „ano, zpomal i je“; totéž `sendMen` – služba a ochrana –
   a stráž domů `sendGuardsHome` z odvolání `recallProtection` i ze vzdání vsi), uloží ves
   (verzovaně, 5 pokusů) a zapíše `guests-arrive` do schránky pána v den příchodu (`ref` =
-  `guests:<refId>`). Opakování (pád mezi uložením a zápisem, dvojklik) lidi znovu nepošle, jen dopíše
+  `guests:<refId>:<domovská ves>` – ochrana jedné vsi sdílí `refId` mezi vsemi pána). Opakování (pád mezi uložením a zápisem, dvojklik) lidi znovu nepošle, jen dopíše
   událost. Bez řádku v `shipment` – když cíl zanikne, lidé se vrátí sami v den `untilDay`.
 - **Jídlo na cestu** (plán 2026-12-05-travel-tempo – Úloha 13; Martin 6. 12. 2026: „Ano“ –
   vassalage.md, Svolání – Cesta a jídlo): `away.atHostFrom` (den příchodu k hostiteli) a
@@ -505,7 +507,8 @@ hostName, refId })` (vstupní stav nemění): `sendAway` s `away = { kind: 'labo
   `sendGuardsHome(deps, { …, route })` (`route` { `home`, `host`, `stages` } – úseky od domova
   k chráněné vsi; null = sídlo bez mapy světa, doma hned) spočte `away-ends` ze `shipmentDays`
   a zapíše `guardsLegPlan` (`<refId>:<ves>:back:<den>`); volá ho `recallProtection` (registr
-  z `ProtectionDeps.shipments.travel`) i vzdání vsi (`SurrenderDeps.travel`).
+  z `ProtectionDeps.shipments.travel`), konec dohody (`releaseProtection`, `releaseEndedProtection`)
+  i vzdání vsi (`SurrenderDeps.travel`).
 - **Odvody** – `answerLevy` pošle u každé vsi zboží a lidi zásilkou (svazek bez `laborDays`; prázdný
   se neposílá) a robotu `sendCorvee` s `refId` `levy:<dialog>:<ves>:corvee`; `arrivesDay` = nejpozdější
   příchod. `LevyDialogView.villages[].corveeHands` = kolik lidí může ves poslat (`corveeWorkers` v den
@@ -640,8 +643,7 @@ Pravidla: [vassalage.md](../design/vassalage.md) – Správce a tři role ve vsi
   Řádek správy sám stávající podmínky dohody nemění (`updateTerms` se přeskočí, když nejsou řádky podmínek).
 - **Držitel** vsi = `settlement.owner_id` (`holderOf(deps, villageId)`). **Odvolání:** `dismissSteward(deps,
 { playerId, villageId })` smí jen držitel, kdykoli; vazalství trvá. Vypovězení vazalství správu ukončí:
-  `renounceVassalage` volá `stewardships.endByVassalage` (přímo, ne přes registr `onVassalageEnded` – ten
-  nemá kde se při startu naplnit).
+  `renounceVassalage` volá `stewardships.endByVassalage` (přímo v `endAgreement`).
 - **Práva správce** (`rights.ts`): `STEWARD_RIGHTS` = `build`, `veto`, `steward`, `trade` – ne `evacuate`,
   `sendSons`, `ennoble`, `war`, `nameSons`, `dismissSteward`. `RightsDeps.stewardships` → `villageAccess`
   najde správu (`stewardAccess`), jinak `null` = `NOT_PLAYER_VILLAGE` (odvolaný správce se o vsi nedozví nic,

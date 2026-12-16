@@ -12,7 +12,7 @@ import { currentLord, isLineMan, wivesOf } from './dynasty';
 import { SON_NAME_MISSING } from './dynasty-names';
 import { villageHorses } from '../livestock/horses';
 import { villageSeatId } from './seat';
-import { ageYears, onExpedition } from './people';
+import { ageYears, isAway } from './people';
 import type { PlacementCheck } from '../placement/placement';
 import { relocatingHouseholds } from './relocation';
 import { LORD } from '../rules';
@@ -33,8 +33,8 @@ export const LEAD_NOT_SON = 'Odchod vede syn vojvody.';
 export const LEAD_TOO_YOUNG = `Odchod vede syn od ${LORD.leaveMinAge} let.`;
 /** Nástupce vojvody odchod nevede – mateřská ves je jeho díl (lord.md – Kdo může vést odchod). */
 export const SUCCESSOR_STAYS = 'Nástupce zůstává.';
-/** Někdo z dílu syna je na výpravě (jako `departureBlock` – expeditions.md, Odchod ze vsi). */
-export const SON_SHARE_AWAY = 'Někdo z dílu syna je na výpravě.';
+/** Někdo z dílu syna je pryč (jako `departureBlock` – expeditions.md, Odchod ze vsi). */
+export const SON_SHARE_AWAY = 'Někdo z dílu syna je pryč.';
 /** Rodina syna si staví nový dům (jako `departureBlock`). */
 export const SON_RELOCATING = 'Domácnost, která si staví nový dům, odejít nemůže.';
 
@@ -71,17 +71,26 @@ function lordSons(state: VillageState, fatherId?: number): Person[] {
 
 /**
  * Rodina syna, která s ním odchází vždy (lord.md – Poměrná část vsi): on, jeho manželky
- * (`wivesOf`) a jejich svobodné děti – jeho i manželek –, ať bydlí kdekoli (i v dvorci).
+ * (`wivesOf`) a jejich svobodné děti – jeho i manželek –, ať bydlí kdekoli (i v dvorci). Svobodné
+ * dítě bez manžela může být i ovdovělé – jeho svobodné děti jdou s ním (domácnost se nedělí;
+ * r2-people-files – nález 4), a tak dál dolů.
  */
 export function sonFamily(state: VillageState, son: Person): Person[] {
-  const wives = new Set(wivesOf(state, son).map((w) => w.id));
-  return state.people.filter(
-    (p) =>
-      p.id === son.id ||
-      wives.has(p.id) ||
-      (p.spouseId === undefined &&
-        (p.fatherId === son.id || (p.motherId !== undefined && wives.has(p.motherId)))),
-  );
+  const family = new Set([son.id, ...wivesOf(state, son).map((w) => w.id)]);
+  // děti členů rodiny bez manžela, dokud někdo přibývá (vnuci ovdovělých dětí atd.)
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const p of state.people) {
+      if (family.has(p.id) || p.spouseId !== undefined) continue;
+      const parent =
+        (p.fatherId !== undefined && family.has(p.fatherId)) ||
+        (p.motherId !== undefined && family.has(p.motherId));
+      if (!parent) continue;
+      family.add(p.id);
+      grew = true;
+    }
+  }
+  return state.people.filter((p) => family.has(p.id));
 }
 
 /** Jezdecký kůň syna (`riderId` – horses.md, Kdo na kterém koni), nebo undefined. */
@@ -118,7 +127,8 @@ export function checkSonLeader(
   }
   const share = sonShare(state, son.id, day, fatherId);
   const leaving = new Set(share?.personIds ?? []);
-  if (state.people.some((p) => leaving.has(p.id) && onExpedition(p, day))) {
+  // kdo je pryč (výprava, zajetí, posel…), s dílem neodejde – jeho návrat chodí do této vsi
+  if (state.people.some((p) => leaving.has(p.id) && isAway(p, day))) {
     return { ok: false, reason: SON_SHARE_AWAY };
   }
   return { ok: true, reason: null };
