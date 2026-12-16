@@ -668,6 +668,30 @@ describe('správce po kouscích (CR 15. 12. 2026 – r2-inbox-events 5)', () => 
   });
 });
 
+describe('pán se stěhuje (CR 15. 12. 2026 – r2-inbox-events 2)', () => {
+  const due = NOV_1 + ABSENT_VASSAL.levyAnswerDays;
+
+  it('správce počká, až pánova ves dorazí – nic neodejde do vsi na cestě, bez neplnění', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const lord = (await w.villages.find(w.lordVillage))!;
+    const journey = { direction: 'N' as const, departedDay: due - 3, arrivalDay: due + 5 };
+    await w.villages.save(w.lordVillage, { ...lord.state, journey }, lord.version);
+    expect(await answerAbsentLevies(w.deps, { today: due })).toBe(0);
+    expect(w.dialogs.rows[0]!.status).toBe('open');
+    expect(w.shipments.rows).toHaveLength(0);
+    expect(w.vassalages.breachLog).toEqual([]);
+    // dorazila – správce odvede
+    const moved = (await w.villages.find(w.lordVillage))!;
+    const settled = { ...moved.state };
+    delete settled.journey;
+    await w.villages.save(w.lordVillage, settled, moved.version);
+    expect(await answerAbsentLevies(w.deps, { today: due + 6 })).toBe(1);
+    expect(w.shipments.rows).toHaveLength(1);
+  });
+});
+
 describe('posun času hráče (accounts.md – Posun času v úlohách světa)', () => {
   const ahead = (w: Awaited<ReturnType<typeof world>>, days: number): LevyDeps => {
     const offsets = new InMemoryTimeOffsets();

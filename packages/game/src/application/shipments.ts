@@ -15,6 +15,7 @@ import { NEWCOMER_REASONS } from './newcomers';
 import {
   isVillageAbandoned,
   isVillageExtinct,
+  isVillageTravelling,
   type Guest,
   type ShipmentBody,
   type VillageState,
@@ -81,6 +82,9 @@ const FAR_DAY = TOTAL_GAME_DAYS;
 
 /** Souběh se zápisem vsi (verze řádku) – přechodná chyba, zkusit znovu (absence.md – správce). */
 export const SHIPMENT_RACE = 'Ves se mezitím změnila, zkus to znovu.';
+
+/** Cílová ves se stěhuje (ves na cestě se nesimuluje – zásilku ani lidi by nepřijala). */
+export const SHIPMENT_TARGET_TRAVELLING = 'Cílová ves je na cestě, pošli to, až dorazí.';
 
 /** Řádek zásilky (tabulka `shipment`). */
 export interface ShipmentRecord {
@@ -236,13 +240,22 @@ export function sleeps(record: VillageRecord | null): boolean {
   return record === null || isVillageExtinct(record.state) || isVillageAbandoned(record.state);
 }
 
-/** Smí ves `villageId` přijímat zásilky a lidi – existuje, nezanikla a má sídlo? */
+/**
+ * Stěhuje se ves (ves na cestě – migration.md)? Nesimuluje se, události schránky z dní cesty
+ * nepoužije – zásilky, robotu ani muže nepřijme (markets.md – Rozhodnutí plánu 4, bod 11: ves na
+ * cestě není cílem výprav; co by do ní dorazilo, vrací se domů).
+ */
+function travelling(record: VillageRecord | null): boolean {
+  return record !== null && isVillageTravelling(record.state);
+}
+
+/** Smí ves `villageId` přijímat zásilky a lidi – existuje, nezanikla, nestěhuje se a má sídlo? */
 export async function canReceive(
   deps: Pick<ShipmentDeps, 'villages' | 'settlements'>,
   villageId: string,
 ): Promise<boolean> {
   const to = await deps.villages.find(villageId);
-  return !sleeps(to) && (await placeOf(deps, to!)) !== null;
+  return !sleeps(to) && !travelling(to) && (await placeOf(deps, to!)) !== null;
 }
 
 /** Směr prvního kroku z políčka `from` k `to` (stejné políčko – sever). */
@@ -379,6 +392,7 @@ export async function sendShipmentLocked(
   }
   const to = await deps.villages.find(input.toVillageId);
   if (sleeps(to)) return { ok: false, reason: 'Cílová ves zanikla.' };
+  if (travelling(to)) return { ok: false, reason: SHIPMENT_TARGET_TRAVELLING };
   const toPlace = await placeOf(deps, to!);
   if (!toPlace) return { ok: false, reason: 'Cílová ves nemá sídlo.' };
   if (!insideWorldOrFrame(deps.worldSeed, toPlace.cell)) {
@@ -652,12 +666,22 @@ async function finishUnposted(
     return 'cancelled';
   }
   const target = await deps.villages.find(record.toVillageId);
-  if (sleeps(target)) {
+  if (sleeps(target) || skipsArrival(target, record)) {
     await returnToSender(deps, record, target, today);
     return 'returned';
   }
   await post(deps, record);
   return 'posted';
+}
+
+/**
+ * Přejde cíl příjezd zásilky na cestě? Ves, která se vydala na cestu dřív, než zásilka dorazila,
+ * se nesimuluje a událost dne příjezdu nepoužije (`advanceVillage` jen posune den) – zásilka se
+ * vrátí odesílateli jako do zaniklé vsi, nic se neztratí.
+ */
+function skipsArrival(target: VillageRecord | null, record: ShipmentRecord): boolean {
+  const journey = target?.state.journey;
+  return journey !== undefined && record.arrivesDay > journey.departedDay;
 }
 
 /** Zapsala schránka cíle událost téhle zásilky a ještě ji nepoužila? */
@@ -666,7 +690,7 @@ async function unconsumed(
   record: ShipmentRecord,
 ): Promise<boolean> {
   const target = await deps.villages.find(record.toVillageId);
-  if (!target) return true;
+  if (!target || skipsArrival(target, record)) return true;
   const pending = await deps.villages.inbox.pending(
     record.toVillageId,
     target.state.lastDay,
@@ -702,7 +726,7 @@ export async function reconcileShipments(
         // otočená domů, ale use-case spadl po uložení vsi – dokončit (`turnShipment`)
         const turned = turnedOf(await deps.villages.find(record.fromVillageId), record);
         if (turned) return (await turnShipment(deps, record, turned)) ? 1 : 0;
-        if (!sleeps(target)) return 0;
+        if (!sleeps(target) && !skipsArrival(target, record)) return 0;
         await returnToSender(deps, record, target, await dayOf(ownerId));
         return 1;
       }
@@ -774,6 +798,7 @@ async function sendCorveeLocked(
   }
   const to = await deps.villages.find(input.toVillageId);
   if (sleeps(to)) return { ok: false, reason: 'Cílová ves zanikla.' };
+  if (travelling(to)) return { ok: false, reason: SHIPMENT_TARGET_TRAVELLING };
   const toPlace = await placeOf(deps, to!);
   if (!toPlace) return { ok: false, reason: 'Cílová ves nemá sídlo.' };
   if (!insideWorldOrFrame(deps.worldSeed, toPlace.cell)) {
@@ -904,6 +929,7 @@ async function sendMenLocked(
   }
   const to = await deps.villages.find(input.toVillageId);
   if (sleeps(to)) return { ok: false, reason: 'Cílová ves zanikla.' };
+  if (travelling(to)) return { ok: false, reason: SHIPMENT_TARGET_TRAVELLING };
   const toPlace = await placeOf(deps, to!);
   if (!toPlace) return { ok: false, reason: 'Cílová ves nemá sídlo.' };
   if (!insideWorldOrFrame(deps.worldSeed, toPlace.cell)) {

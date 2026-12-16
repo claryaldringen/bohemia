@@ -182,7 +182,9 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
   3. událost `shipment` do schránky cílové vsi (`ref` = `ship:<id>`, den `arrivesDay`)
      a `posted_at`.
      Ves se dopočítá volající (stav v den `today`). Cíl, který už zanikl (`extinctDay`,
-     `abandonedDay`), odeslání odmítne. Volající, který zámek držitele odesílatele
+     `abandonedDay`), odeslání odmítne; cíl na cestě (`journey` – stěhuje se) taky
+     (`SHIPMENT_TARGET_TRAVELLING`, i robota `sendCorvee` a muži `sendMen`; `canReceive` false) – správce
+     Odvodů to zkusí znovu po příjezdu (`answerAbsentLevies`, jako souběh), neplnění nezapíše. Volající, který zámek držitele odesílatele
      (`shipmentLockOwner`) už drží, volá `sendShipmentLocked` – výkupné (`prisoners.ts`) drží zámek
      věznitele i plátce kolem platby i propuštění a zámek není reentrantní.
 - **`reconcileShipments(deps, today)`** (`runWorldTasks`, worker 1× za minutu, pod `tryRun`
@@ -190,7 +192,8 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
   accounts.md – Posun času v úlohách světa): řádek bez `posted_at` – odesílající ves nese `shipmentId` → událost
   se dopíše (druhý zápis téhož `ref` se zahodí, doručí se právě jednou), jinak se ves neuložila a
   rezervace se zruší (zboží zůstalo doma); zapsané a nevyřízené řádky – událost je ve schránce cíle
-  nespotřebovaná a cíl zanikl → zásilka se **vrátí odesílateli**, jinak se po spotřebování řádek
+  nespotřebovaná a cíl zanikl, nebo se cíl vydal na cestu dřív, než zásilka dorazila (`skipsArrival` –
+  ves na cestě den příjezdu jen přeskočí) → zásilka se **vrátí odesílateli**, jinak se po spotřebování řádek
   vyřídí (`settled_at`). `ShipmentRepository.onTheWay(toVillageId)` = seznam „na cestě“ pro panel.
 - **Příjezd do zaniklé vsi** (rozhodnutí návrhu Clauda): schránka spící vsi se nikdy nepoužije, takže
   zboží a lidé by beze stopy zmizeli a porušila by se bilance. Proto se vracejí odesílateli

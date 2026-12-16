@@ -19,6 +19,7 @@ import {
   sendMen,
   sendShipment,
   type ShipmentDeps,
+  SHIPMENT_TARGET_TRAVELLING,
 } from '../shipments';
 import { routeStages } from '../nearby';
 import { sendGuardsHome } from '../protection';
@@ -752,6 +753,56 @@ describe('zásilka do zaniklé vsi', () => {
         (e) => e.body.kind === 'shipment',
       ),
     ).toHaveLength(0);
+  });
+});
+
+describe('zásilka do vsi na cestě (CR 15. 12. 2026 – r2-inbox-events 2)', () => {
+  it('cíl se stěhuje: zásilka se nepošle, ves si zboží nechá', async () => {
+    const moving = receiver();
+    moving.journey = { direction: 'N', departedDay: DAY - 2, arrivalDay: DAY + 30 };
+    const w = await world(moving);
+    const before = stock((await w.villages.find(w.fromId))!.state);
+    const result = await sendShipment(w.deps, {
+      fromVillageId: w.fromId,
+      toVillageId: w.toId,
+      bundle: SMALL,
+      purpose: 'levy',
+      refId: REF,
+      today: DAY,
+    });
+    expect(result).toEqual({ ok: false, reason: SHIPMENT_TARGET_TRAVELLING });
+    expect(w.shipments.rows).toHaveLength(0);
+    expect(stock((await w.villages.find(w.fromId))!.state)).toEqual(before);
+  });
+
+  it('cíl se vydal na cestu dřív, než zásilka došla: zboží se vrátí odesílateli', async () => {
+    const w = await world();
+    const before = stock((await w.villages.find(w.fromId))!.state);
+    await sendShipment(w.deps, {
+      fromVillageId: w.fromId,
+      toVillageId: w.toId,
+      bundle: SMALL,
+      purpose: 'levy',
+      refId: REF,
+      today: DAY,
+    });
+    // cíl odešel den po odeslání a na cestě se jen posouvá den (přeskočí příjezd zásilky)
+    const target = (await w.villages.find(w.toId))!;
+    const travelling = {
+      ...target.state,
+      journey: { direction: 'N' as const, departedDay: DAY + 1, arrivalDay: DAY + ARRIVE + 30 },
+    };
+    const skipped = advanceVillage(travelling, DAY + ARRIVE + 2, null, null, []);
+    await w.villages.save(w.toId, skipped, target.version);
+    expect(await reconcileShipments(w.deps, DAY + ARRIVE + 2)).toBe(1);
+    expect(await reconcileShipments(w.deps, DAY + ARRIVE + 3)).toBe(0);
+    const back = (await w.villages.inbox.pending(w.fromId, 0, DAY + 200)).filter(
+      (e) => e.body.kind === 'shipment',
+    );
+    expect(back).toHaveLength(1);
+    const from = await deliver(w, w.fromId, back[0]!.day);
+    expect(stock(from)).toEqual({ ...before, people: before.people! });
+    expect(w.shipments.rows[0]!.settledAt).not.toBeNull();
   });
 });
 

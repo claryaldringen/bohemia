@@ -42,6 +42,7 @@ import type { NoticeRepository } from './notices';
 import { playerDays, type PlayerDayOf, type PlayerTimeDeps } from './player-time';
 import {
   SHIPMENT_RACE,
+  SHIPMENT_TARGET_TRAVELLING,
   sendCorvee,
   sendShipment,
   shipmentRiver,
@@ -514,9 +515,13 @@ export async function answerAbsentLevies(
       };
       let split = Object.fromEntries(view.villages.map((v) => [v.villageId, v.suggested]));
       let result = await answer(split);
-      if (!result.ok && result.reason !== DIALOG_CLOSED && result.reason !== SHIPMENT_RACE) {
+      const retry = result.ok
+        ? false
+        : result.reason === SHIPMENT_RACE || result.reason === SHIPMENT_TARGET_TRAVELLING;
+      if (!result.ok && result.reason !== DIALOG_CLOSED && !retry) {
         // chyba, která se sama nespraví (pán nemá cílovou ves, ves zanikla…): uzavřít jako
-        // „nic neodvedl“ = neplnění; souběh (SHIPMENT_RACE) se zkusí příští kolo
+        // „nic neodvedl“ = neplnění; souběh (SHIPMENT_RACE) i cílová ves na cestě (dorazí – pošle
+        // se pak, nic se neztratí ani nezapíše neplnění) se zkusí příští kolo
         split = {};
         result = await answer(split);
         if (!result.ok && result.reason !== DIALOG_CLOSED) await deps.dialogs.lapse(dialog.id);
