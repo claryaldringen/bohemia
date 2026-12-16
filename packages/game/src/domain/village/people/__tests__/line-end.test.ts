@@ -122,6 +122,26 @@ describe('konec hry vymřením rodu', () => {
     expect(isGameOver([ended(), npc])).toBe(true);
   });
 
+  it('muž rodu v odchozí poště vsi (odchod do jiné vsi rodu) rod drží', () => {
+    const leaving = ended();
+    const man: Person = { id: 77, bornDay: DAY - 9000, dwellingId: 1, sex: 'male', line: true };
+    const food = { grainKg: 0, meatKg: 0, cheeseKg: 0, legumesKg: 0, applesKg: 0 };
+    leaving.outbox = [
+      {
+        villageId: 'jinde',
+        day: DAY + 9,
+        ref: 'cede:x:ves:77',
+        body: {
+          kind: 'lord-arrives',
+          party: { manId: 77, people: [man], food },
+          fromVillageId: 'ves',
+        },
+      },
+    ];
+    expect(isLineExtinct([leaving])).toBe(false);
+    expect(isGameOver([leaving])).toBe(false);
+  });
+
   it('ves bez rodu i ves před převodem končí jen vymřením', () => {
     const without = lordVillage();
     without.dynasty = { ...NO_DYNASTY, lords: [] };

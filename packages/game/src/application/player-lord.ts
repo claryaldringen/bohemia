@@ -6,6 +6,7 @@ import {
   isVillageAbandoned,
   isVillageExtinct,
   setStewardOn,
+  type VillageMail,
 } from '../domain/village';
 import type { HouseRepository, PersonRef } from './houses';
 import type { VillageInbox } from './inbox';
@@ -108,6 +109,15 @@ export async function followPlayerLord(
   await deps.houses.setLord(house.id, { villageId: input.toVillageId, personId: lord.personId });
 }
 
+/** Nese pošta člověka `personId` (lidé s čísly vsi odkud – `lord-arrives`, `household-arrives`)? */
+function carriesPerson(body: VillageMail['body'], personId: number): boolean {
+  if (body.kind === 'lord-arrives') return body.party.people.some((p) => p.id === personId);
+  if (body.kind === 'household-arrives') {
+    return body.household.people.some((p) => p.id === personId);
+  }
+  return false;
+}
+
 /** Kolikrát nejvýš se řetěz přesunů jednoho muže sleduje (muž se stihne přestěhovat víckrát). */
 const MAX_HOPS = 5;
 
@@ -121,7 +131,8 @@ export interface FollowMovesDeps {
  * Muži rodu, kteří se přestěhovali do jiné vsi rodu a dostali tam nové místní id (postoupení vsi,
  * dosazení vojvody – `VillageState.lineMoves`): `House.lord` a `House.senior` se přepíšou na novou
  * ves a nové číslo osoby. Muž, který je ještě na cestě (událost `lord-arrives` nebo rodina
- * nastěhovaného `household-arrives` čeká ve schránce cílové vsi), se nepřepisuje – vrací se `lordTravelling`, aby ho nikdo nepovažoval za mrtvého.
+ * nastěhovaného `household-arrives` čeká ve schránce cílové vsi, nebo ještě v odchozí poště jeho
+ * vsi), se nepřepisuje – vrací se `lordTravelling`, aby ho nikdo nepovažoval za mrtvého.
  * Muž, který ve své vsi stále je, se nemění. Volající drží zámek hráče; opakování nic nezmění.
  */
 export async function followLineMoves(
@@ -137,6 +148,10 @@ export async function followLineMoves(
       const home = await deps.villages.find(ref.villageId);
       if (!home || home.state.people.some((p) => p.id === ref.personId)) {
         return { ref, travelling: false };
+      }
+      // odešel, ale pošta s ním je ještě v odchozí schránce jeho vsi (`departByMail` – nedoručená)
+      if (home.state.outbox?.some((m) => carriesPerson(m.body, ref.personId))) {
+        return { ref, travelling: true };
       }
       if (villages.length === 0) {
         for (const settlement of await deps.settlements.listActive(playerId)) {

@@ -3,8 +3,10 @@ import { INTENT_LEAD_TICKS, tickOfMs, type JourneyCommand } from '../domain/war'
 import { journeyAlarmLeft } from '../domain/war/journey-alarm';
 import { homeVillageIds } from '../domain/war/journey-homes';
 import type { Landscape } from '../domain/landscape';
+import { TOTAL_GAME_DAYS } from '../domain/calendar';
 import {
   abandonForLineEnd,
+  arrivingLineMen,
   isGameOver,
   isLineExtinct,
   isStewardOn,
@@ -205,9 +207,12 @@ export async function closeDynastyDay(
     }
   }
   const states = villages.map((v) => v.state);
-  const endDay = isLineExtinct(states) ? lineEndDay(states) : undefined;
+  // muži rodu na cestě do jiné vsi rodu (postoupení, dosazení, nastěhování) žijí – schránky se čtou
+  // jen, když stavy vsí žádného muže rodu nemají
+  const travelling = isLineExtinct(states) ? await lineMenOnTheWay(deps.villages, villages) : 0;
+  const endDay = isLineExtinct(states, travelling) ? lineEndDay(states) : undefined;
   // rod a jeho pány se ptá jen při konci hry (ne v každém dopočtu)
-  const over = isGameOver(states);
+  const over = isGameOver(states, travelling);
   const playerId = settlements[0]?.ownerId;
   const house = over && ending && playerId ? await ending.houses.activeOf(playerId) : null;
   // rod s pánem: vsi nezaniknou – připadnou pánovi jako odúmrť (`endHouse`)
@@ -239,11 +244,31 @@ export async function closeDynastyDay(
       if (result.ok) villages[i] = result.village;
     }
   }
-  const gameOver = isGameOver(villages.map((v) => v.state));
+  const gameOver = isGameOver(
+    villages.map((v) => v.state),
+    travelling,
+  );
   if (house && ending) {
     await endHouse(ending, { houseId: house.id, day: endDay ?? today, now: ending.now() });
   }
   return { settlements, villages, gameOver };
+}
+
+/**
+ * Muži rodu hráče na cestě do jeho vsí (`arrivingLineMen`): v nepoužitých událostech schránek
+ * (den po `lastDay` vsi) vsí, které žijí – do zaniklé vsi nikdo nedorazí. Vzor `followLineMoves`.
+ */
+async function lineMenOnTheWay(
+  villages: Pick<VillageRepository, 'inbox'>,
+  records: readonly VillageRecord[],
+): Promise<number> {
+  let men = 0;
+  for (const record of records) {
+    if (isVillageAsleep(record.state)) continue;
+    const pending = await villages.inbox.pending(record.id, record.state.lastDay, TOTAL_GAME_DAYS);
+    for (const event of pending) men += arrivingLineMen(event.body);
+  }
+  return men;
 }
 
 /** Závislosti `endHouse` z rodu, jsou-li (jinak null – konec rodu jako dřív). */

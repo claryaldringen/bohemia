@@ -204,7 +204,11 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   **Konec rodu** (lord.md – Konec rodu): nezbyl-li ve vsi muž rodu (smrt, odchod), `succeedLord`
   zapíše jednou `dynasty.endedDay` a kroniku `line-ended` se jménem posledního vojvody – ves žije
   dál bez vojvody. `isLineExtinct` (ves sleduje rod a v žádné vsi hráče nežije muž rodu, ani
-  chlapec) je druhá podmínka `isGameOver`; vsi bez rodu i před převodem končí jen vymřením.
+  chlapec; muži NPC rodu s `noble` se nepočítají) je druhá podmínka `isGameOver`; vsi bez rodu
+  i před převodem končí jen vymřením. **Muž na cestě žije:** `lineFacts` počítá i muže rodu
+  v odchozí poště vsi a `closeDynastyDay` (`lineMenOnTheWay`) v nepoužitých událostech schránek
+  živých vsí hráče (`arrivingLineMen` – `lord-arrives`, `household-arrives`) – postoupení vsi ani
+  dosazení vojvody rod neukončí, dokud muži nedorazí.
   `dynastyStatus` po dopočtu každou žijící ves zastaví `abandonForLineEnd(lineEndDay)` (nejpozdější
   `endedDay`; `abandonedDay`, kronika `village-abandoned` s `reason: 'line-ended'`, lidé zůstanou
   jako záznam) a uloží; `restartGame` bez `abandon` povolí podle `gameOver`. Pohled

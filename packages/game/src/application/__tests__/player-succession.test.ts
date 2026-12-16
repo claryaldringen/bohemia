@@ -312,4 +312,16 @@ describe('muž rodu se přestěhoval do jiné vsi (postoupení vsi)', () => {
     expect(w.house.lord).toEqual({ villageId: w.ids[0], personId: 10 });
     expect(w.house.successionDay).toBeNull();
   });
+
+  it('muž čeká v odchozí poště své vsi (odchod uložen, pošta nedoručena): žije', async () => {
+    const w = await world([ruled(10, 30, [brother]), ruled(50, 40)]);
+    const from = (await w.deps.villages.find(w.ids[0]!))!;
+    const departure = departAppointee(from.state, from.state.lastDay, 10, 'V1');
+    const body = { kind: 'lord-arrives' as const, party: departure.party, fromVillageId: from.id };
+    const outbox = [{ villageId: w.ids[1]!, day: ARRIVES, ref: 't:10', body }];
+    await w.deps.villages.save(from.id, { ...departure.state, outbox }, from.version);
+    expect(await resolve(w)).toEqual({ kind: 'alive' });
+    expect(w.house.lord).toEqual({ villageId: w.ids[0], personId: 10 });
+    expect(w.house.successionDay).toBeNull();
+  });
 });

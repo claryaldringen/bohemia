@@ -2,6 +2,7 @@ import { dateOfDayIndex } from '../../calendar';
 import { isDynastyTracked, isLineMan } from '../people/dynasty';
 import { merchantsLeave } from '../trade/merchants';
 import type { VillageState } from '../types';
+import type { VillageEventBody } from './inbox';
 
 // Vymření vsi a konec hry (population.md – Hlad a vymření): ves bez lidí vymře natrvalo; hráč,
 // kterému vymřou všechny vsi, končí a začíná znovu (Martin, 18. 10. 2026). Dřív končí, vymře-li
@@ -10,7 +11,7 @@ import type { VillageState } from '../types';
 
 /** Ves pro konec rodu – lidé a rod (starší volající je nemusí znát). */
 type LineVillage = Partial<
-  Pick<VillageState, 'people' | 'dynasty' | 'extinctDay' | 'abandonedDay'>
+  Pick<VillageState, 'people' | 'dynasty' | 'extinctDay' | 'abandonedDay' | 'outbox'>
 >;
 
 const DAYS_PER_YEAR = 365.25;
@@ -37,11 +38,29 @@ export function endVillage(
 
 /**
  * Rod po meči vymřel (lord.md – Konec rodu): některá ves hráče rod sleduje a v žádné nežije muž
- * rodu – ani chlapec. Ženy rodu rod nedrží, muži NPC rodu (`noble`) také ne. Vsi bez rodu (i před převodem) ho nemají – samy hru
- * neukončí.
+ * rodu – ani chlapec. Ženy rodu rod nedrží, muži NPC rodu (`noble`) také ne. Vsi bez rodu (i před
+ * převodem) ho nemají – samy hru neukončí. Muž na cestě do jiné vsi rodu žije: v odchozí poště
+ * vsi (`lineFacts`) i ve schránce cílové vsi (`travelling` – `arrivingLineMen` nepoužitých událostí,
+ * spočte volající).
  */
-export function isLineExtinct(villages: readonly LineVillage[]): boolean {
-  return isLineExtinctOf(villages.map(lineFacts));
+export function isLineExtinct(villages: readonly LineVillage[], travelling = 0): boolean {
+  return isLineExtinctOf(villages.map(lineFacts), travelling);
+}
+
+/**
+ * Muži rodu hráče (`isLineMan` bez `noble`), kteří jsou ve zprávě na cestě do vsi rodu – dosazený
+ * vojvoda a muži z postoupené vsi (`lord-arrives`), rodina nastěhovaného (`household-arrives`);
+ * jiná zpráva 0. Muž na cestě žije (lord.md – Konec rodu; war.md – postoupení: rod postoupením
+ * nezaniká).
+ */
+export function arrivingLineMen(body: VillageEventBody): number {
+  const people =
+    body.kind === 'lord-arrives'
+      ? body.party.people
+      : body.kind === 'household-arrives'
+        ? body.household.people
+        : [];
+  return people.filter((p) => isLineMan(p) && !p.noble).length;
 }
 
 /**
@@ -53,7 +72,8 @@ export interface LineFacts {
   tracked: boolean;
   /**
    * Žijící muži rodu hráče po meči, i chlapci (`isLineMan`) – bez mužů NPC rodu (`noble` – povýšený
-   * šlechtic a jeho rod, odtržená ves).
+   * šlechtic a jeho rod, odtržená ves), i ti, kdo z vsi odešli a čekají v její odchozí poště
+   * (`arrivingLineMen`).
    */
   lineMen: number;
   extinctDay?: number;
@@ -64,23 +84,30 @@ export interface LineFacts {
 export function lineFacts(state: LineVillage): LineFacts {
   return {
     tracked: isDynastyTracked(state),
-    lineMen: (state.people ?? []).filter((p) => isLineMan(p) && !p.noble).length,
+    lineMen:
+      (state.people ?? []).filter((p) => isLineMan(p) && !p.noble).length +
+      (state.outbox ?? []).reduce((sum, mail) => sum + arrivingLineMen(mail.body), 0),
     ...(state.extinctDay !== undefined ? { extinctDay: state.extinctDay } : {}),
     ...(state.abandonedDay !== undefined ? { abandonedDay: state.abandonedDay } : {}),
   };
 }
 
-/** `isLineExtinct` nad fakty vsí (ze stavů i souhrnů – jedno pravidlo). */
-export function isLineExtinctOf(villages: readonly LineFacts[]): boolean {
-  return villages.some((v) => v.tracked) && !villages.some((v) => v.lineMen > 0);
+/**
+ * `isLineExtinct` nad fakty vsí (ze stavů i souhrnů – jedno pravidlo); `travelling` – muži rodu na
+ * cestě ve schránkách vsí rodu.
+ */
+export function isLineExtinctOf(villages: readonly LineFacts[], travelling = 0): boolean {
+  return (
+    travelling === 0 && villages.some((v) => v.tracked) && !villages.some((v) => v.lineMen > 0)
+  );
 }
 
 /** `isGameOver` nad fakty vsí (ze stavů i souhrnů – jedno pravidlo). */
-export function isGameOverOf(villages: readonly LineFacts[]): boolean {
+export function isGameOverOf(villages: readonly LineFacts[], travelling = 0): boolean {
   if (villages.length === 0) return false;
   return (
     villages.every((v) => v.extinctDay !== undefined || v.abandonedDay !== undefined) ||
-    isLineExtinctOf(villages)
+    isLineExtinctOf(villages, travelling)
   );
 }
 
@@ -115,8 +142,9 @@ export function lineEndDay(villages: readonly LineVillage[]): number | undefined
  */
 export function isGameOver(
   villages: readonly (Pick<VillageState, 'extinctDay' | 'abandonedDay'> & LineVillage)[],
+  travelling = 0,
 ): boolean {
-  return isGameOverOf(villages.map(lineFacts));
+  return isGameOverOf(villages.map(lineFacts), travelling);
 }
 
 /** Jak dlouho vymřelá ves žila – herní rok založení a vymření a celé roky mezi nimi. */
