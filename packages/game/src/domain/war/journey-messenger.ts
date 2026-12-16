@@ -179,7 +179,7 @@ export function messengerPace(party: JourneyParty | undefined): number {
  * Posel před pohybem taktu: jezdec s koněm nasedne (domů `journey-horse` – kůň je venku); posel,
  * kterého napadli (`engaged`), zprávu ztratí (`caught` – svolání pak jde zpět jako událost
  * `summons` nebo `help` s `caught`, ref `…:caught`); po boji (bez `engaged`) a při návratu domů bez zprávy
- * přestane být poslem – napadený jde domů hned.
+ * přestane být poslem – napadený jde domů hned; nedoručený návrat bez boje pošle tutéž událost.
  */
 export function messengerTick(s: JourneyState, out: TickOut): void {
   for (const party of s.parties) {
@@ -187,18 +187,14 @@ export function messengerTick(s: JourneyState, out: TickOut): void {
     if (!m) continue;
     if (party.engaged !== undefined) {
       // chycený posel se svoláním – svolání nedorazí, pán se to dozví (Úloha B9); jen jednou
-      if (!m.caught && (m.mail.body.kind === 'summons' || m.mail.body.kind === 'help')) {
-        out.events.push({
-          ...m.mail,
-          ref: `${m.mail.ref}:caught`,
-          day: s.day,
-          body: { ...m.mail.body, caught: true },
-        });
-      }
+      if (!m.caught) undelivered(s, m, out);
       m.caught = true;
       continue;
     }
     if (m.caught || party.phase === 'returning') {
+      // nedoručený návrat bez boje (hlídka ho vrátila, cesta neprošla, dezerce) – jako chycený,
+      // jinak svolání a žádost o pomoc zůstanou „na cestě“ do konce války (r2-war-rest – nález 3)
+      if (!m.caught) undelivered(s, m, out);
       delete party.messenger;
       if (party.phase === 'out') turnHome(s, party);
       continue;
@@ -210,6 +206,24 @@ export function messengerTick(s: JourneyState, out: TickOut): void {
       sendHorse(s, out, member.ref.personId, member.horseId);
     }
   }
+}
+
+/**
+ * Posel svolání nebo žádosti o pomoc zprávu nedonese (napadli ho, nebo se vrátil nedoručený):
+ * událost `summons` / `help` s `caught` (ref `…:caught` – jednou), pán se to dozví a smí znovu.
+ */
+function undelivered(
+  s: JourneyState,
+  m: NonNullable<JourneyParty['messenger']>,
+  out: TickOut,
+): void {
+  if (m.mail.body.kind !== 'summons' && m.mail.body.kind !== 'help') return;
+  out.events.push({
+    ...m.mail,
+    ref: `${m.mail.ref}:caught`,
+    day: s.day,
+    body: { ...m.mail.body, caught: true },
+  });
 }
 
 /**

@@ -4,7 +4,8 @@ import { sameCell } from '../../village/people/world-grid';
 import type { Person, VillageMail, VillageState } from '../../village/types';
 import type { CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
-import { newMessengerJourney, pickMessenger } from '../journey-messenger';
+import { messengerTick, newMessengerJourney, pickMessenger } from '../journey-messenger';
+import type { TickOut } from '../tick-context';
 import type {
   JourneyCommand,
   JourneyIntent,
@@ -207,6 +208,39 @@ describe('posel – skutečný člověk na mapě', () => {
     const lost = r.events.filter((e) => e.ref === `${summons.ref}:caught`);
     expect(lost).toHaveLength(1);
     expect(lost[0]!.body).toEqual({ ...summons.body, caught: true });
+  });
+
+  it('posel se svoláním se vrátí nedoručený bez boje (hlídka, bez cesty) – pán se to dozví jednou', () => {
+    // r2-war-rest – nález 3: tichý návrat nechal svolání „na cestě“ do konce války
+    for (const kind of ['summons', 'help'] as const) {
+      const mail: VillageMail = {
+        villageId: 'brod',
+        day: 0,
+        ref: `${kind}:v1:0`,
+        body: { kind, vassalageId: 'v1', key: `${kind}:v1:0` },
+      };
+      const s = newMessengerJourney(
+        {
+          id: 'j1',
+          seed: 42,
+          playerId: 'p1',
+          houseId: 'h1',
+          home: HOME,
+          startMs: msOfTick(LAUNCH, clock),
+        },
+        { recruit: recruit(2), to: BROD, mail },
+        clock,
+      );
+      const party = s.parties[0]!;
+      party.phase = 'returning';
+      const out: TickOut = { events: [], notices: [] };
+      messengerTick(s, out);
+      messengerTick(s, out);
+      expect(party.messenger).toBeUndefined();
+      expect(out.events.map((e) => [e.ref, e.body])).toEqual([
+        [`${mail.ref}:caught`, { ...mail.body, caught: true }],
+      ]);
+    }
   });
 
   it('příkaz `messenger` přidá posla do běžící výpravy vsi jako novou skupinu', () => {
