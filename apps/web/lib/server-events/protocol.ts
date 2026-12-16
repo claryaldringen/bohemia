@@ -9,8 +9,12 @@ import type {
 // spojení SSE na panel, adresa nese rozsah (zobrazená ves).
 // Čistý modul – sdílí ho server (`/api/events`) i prohlížeč.
 
-/** Verze protokolu v `sync`; jiná verze (starý kód v prohlížeči po nasazení) = `location.reload()`. */
-export const SERVER_EVENTS_PROTOCOL = 1;
+/**
+ * Id buildu v `sync` (`BOHEMIA_BUILD_ID` z next.config.ts, při buildu vložené do kódu serveru
+ * i prohlížeče); jiné id = v prohlížeči běží kód starého nasazení – stránka se šetrně načte znovu
+ * (`lib/build-reload.ts`). Ve vývoji a v testech „dev“.
+ */
+export const SERVER_BUILD_ID: string = process.env.BOHEMIA_BUILD_ID ?? 'dev';
 
 /** Adresa spojení událostí. */
 export const EVENTS_PATH = '/api/events';
@@ -23,7 +27,7 @@ export interface EventScope {
 /** Události SSE a jejich náklad (Rozhodnutí 3) – signál (prohlížeč si dočte), nebo rovnou stav. */
 export interface ServerEvents {
   /** Po připojení a po obnově LISTEN – prohlížeč dočte vše, co ukazuje. */
-  sync: { protocol: number };
+  sync: { build: string };
   /**
    * Ves `villageId` má verzi `version` (`getVillageView` s `known` / `pieces`). Změna sídla hráče
    * (nový nebo starý vlastník, archiv) nese null – dočíst vždy.

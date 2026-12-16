@@ -39,6 +39,7 @@ import {
   workshopChoice,
   type WebBuildKind,
 } from '@/lib/build-items';
+import { holdReload } from '@/lib/build-reload';
 import { recallChurchDims, rememberChurchDims } from '@/lib/church-placement';
 import { checkWithDesecration, squaresWithDesecration } from '@/lib/desecration-warning';
 import {
@@ -248,6 +249,10 @@ export function useBuildMode({
   const [buildGroup, setBuildGroup] = useState<WebBuildKind | null>(null);
   const { placementScene, placementVillage } = sites;
   const cancelPlacement = placement.cancel;
+
+  // Umisťování stavby je rozdělaná akce – stránka se po nasazení uprostřed nenačte znovu.
+  const placing = placingItem !== null || churchDraft !== null;
+  useEffect(() => (placing ? holdReload() : undefined), [placing]);
 
   // Ves vymřela uprostřed umisťování – stavba už nejde, umisťování skončí.
   const extinct = Boolean(view?.extinct);

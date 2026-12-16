@@ -1765,7 +1765,8 @@ vlastník sídla); cizí, neexistující i neplatné id a odříznutý rod = pr�
 (`caravansOnJourneyMap`; přepadení karavany – [journey.md](journey.md) – Přepadení karavany, Web),
 jinak prázdno; hook `useMapCaravans(cell, enabled, refresh)` ve `ForeignJourneyScene`. Route Handler, ne server action – dotaz nečeká za rozkazy hráče. `useTravellers(villageId,
 enabled, refresh)` se ptá při zapnutí (scéna je), změně vsi a pak každých `TRAVELLERS_POLL_MS` (30 s, návrh
-Clauda) a hned při změně `refresh` (začátek a konec přepadení karavany na mapě – `caravanRaidsKey`);
+Clauda) jen ve viditelném panelu (skrytý se neptá), po každém `sync` s mezerou (`useServerResync` – návrat
+do panelu, výpadek spojení) a hned při změně `refresh` (začátek a konec přepadení karavany na mapě – `caravanRaidsKey`);
 nový seznam jen při změně (`travellersKey`, i `heldMs`). Volá ho `useJourneyScene` a scéně předá
 celý seznam (`setTravellers(list, cell, villageId)` – [scene-village.md](scene-village.md) –
 Karavany kupců ve scéně, Cesty mezi vsemi ve scéně). Testy `lib/__tests__/travellers-view.test.ts`,

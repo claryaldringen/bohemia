@@ -1,10 +1,4 @@
-import {
-  SERVER_EVENTS_PROTOCOL,
-  eventsUrl,
-  type EventScope,
-  type ServerEventName,
-  type ServerEvents,
-} from './protocol';
+import { eventsUrl, type EventScope, type ServerEventName, type ServerEvents } from './protocol';
 
 // Klient událostí ze serveru v prohlížeči (docs/code/server-events.md – Klient; plán 2026-11-15 –
 // Rozhodnutí 6, 7 a 9): jedno spojení SSE na panel, jen ve viditelném panelu. Bez Reactu – hooky
@@ -34,7 +28,10 @@ export interface ServerEventsDeps {
   open(url: string): EventSourceLike;
   visible(): boolean;
   onVisibilityChange(fn: () => void): () => void;
-  reload(): void;
+  /** Id buildu kódu v prohlížeči (`SERVER_BUILD_ID`) – `sync` s jiným = kód starého nasazení. */
+  build: string;
+  /** Server běží s jiným buildem – prohlížeč stránku šetrně načte znovu (`lib/build-reload.ts`). */
+  outdated(serverBuild: string): void;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(timer: unknown): void;
 }
@@ -259,10 +256,11 @@ export class ServerEventsClient {
 
   /** `sync`: spojení doručuje; s mezerou (nebo opakovaný) zavolá obnovy. False – nové načtení. */
   private onSync(conn: Connection, data: ServerEvents['sync']): boolean {
-    if (data.protocol !== SERVER_EVENTS_PROTOCOL) {
-      // starý kód v prohlížeči po nasazení – načíst stránku znovu (Rozhodnutí 9)
+    if (data.build !== this.deps.build) {
+      // starý kód v prohlížeči po nasazení – načíst stránku znovu (Rozhodnutí 9), jen ne uprostřed
+      // akce; do té doby spojení stojí (nový server může mluvit jinak)
       this.stop();
-      this.deps.reload();
+      this.deps.outdated(String(data.build));
       return false;
     }
     const repeated = conn.synced;

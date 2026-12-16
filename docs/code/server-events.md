@@ -98,7 +98,7 @@ s jejím sídlem a políčkem světa, otevřené tažení a cizí mapa ve scén�
   prohlížeč se po `evicted` znovu nepřipojí a přejde na pojistku. Chyby výpočtu, odeslání a posluchače
   jdou do logu s předponou `[events]`, stejná nejvýš jednou za minutu (`errorLog`,
   `ERROR_LOG_INTERVAL_MS`).
-- **Protokol** (`protocol.ts`, čisté): `SERVER_EVENTS_PROTOCOL = 1` v `sync`, `EVENTS_PATH`,
+- **Protokol** (`protocol.ts`, čisté): id buildu `SERVER_BUILD_ID` v `sync` (Nasazení), `EVENTS_PATH`,
   `EventScope` s `eventsUrl` / `parseEventScope` (id jen UUID, sjednocené na malá písmena; políčko
   `-?\d{1,4}`; dvojí hodnota je vadná), `ServerEvents` (náklady událostí podle Rozhodnutí 3 plánu),
   `formatServerEvent` (`event: …\ndata: <json>\n\n`), klíč války `warKeyOfSettlement`. Signál `village` ze změny sídla (`s`) nese `villageId: null, version: null`.
@@ -158,8 +158,9 @@ zobrazené vsi i všechny posluchače.
 - **Jen ve viditelném panelu** (Rozhodnutí 6): skrytý panel spojení zavře a nenechá žádný
   časovač; návrat do panelu otevře nové spojení hned a jeho `sync` dočte vše.
 - **`sync` s mezerou zavolá obnovy** (`onResync`): mezera je start, výpadek, skrytý panel
-  a `evicted`; opakovaný `sync` téhož spojení (rozbočovač obnovil LISTEN) taky. Jiná verze
-  protokolu (`SERVER_EVENTS_PROTOCOL`) → `location.reload()` (Rozhodnutí 9).
+  a `evicted`; opakovaný `sync` téhož spojení (rozbočovač obnovil LISTEN) taky. Jiné id buildu
+  serveru (`SERVER_BUILD_ID`, nasazení) → spojení stojí a stránka se šetrně načte znovu (Rozhodnutí 9,
+  Nasazení – Nová verze a otevřené panely).
 - **Výměna rozsahu bez mezery** (Rozhodnutí 7): `setScope` sloučí změny jednoho vykreslení
   (`SCOPE_DEBOUNCE_MS = 100`) a nové spojení otevře, jen když se adresa (`eventsUrl`) liší. Staré
   doručuje, dokud nové nepošle `sync`, pak se zavře a obnovy se nevolají. Naráz nejvýš dvě
@@ -315,11 +316,47 @@ v prohlížeči, které se na server neptají:
 - `ScenePerfPanel.tsx` (ladicí čítač), `lib/scene/ambient-sound.ts` (plánovač zvuků);
 - vývojové stránky `app/dev/landscape/`.
 
+Na server se po taktu ptá jen `hooks/use-travellers.ts` (kdo jde mapou vsi a karavany na cizí mapě,
+`/api/travellers` každých `TRAVELLERS_POLL_MS = 30 s`) – jen ve viditelném panelu; skrytý se neptá
+a po návratu (a po každém `sync` s mezerou) se doptá přes `useServerResync`. Událost SSE pro změnu
+karavan na políčku zatím není.
+
 Na serveru zůstává `lib/server-events/stream.ts` (tep `SSE_HEARTBEAT_MS` a přezkoušení session).
-Dotazování po taktu v kódu nezbylo; pojistka po 30 s a hlídač dne jsou časovače
+Jinak dotazování po taktu v kódu nezbylo; pojistka po 30 s a hlídač dne jsou časovače
 `setTimeout`, ne dotazování po taktu.
 
 ## Nasazení
+
+### Nová verze a otevřené panely
+
+Next mění id server actions mezi buildy – panel se starým kódem by po nasazení každou akci hlásil
+jako „spojení selhalo“, dokud hráč nestiskne F5.
+
+- **Id buildu** (`apps/web/next.config.ts`): `NEXT_DEPLOYMENT_ID` z prostředí nasazení, jinak ho
+  vytvoří `next build` (krátký hash commitu a čas buildu) a předá podprocesům buildu; `next start`
+  ho přečte z `.next/required-server-files.json`, standalone server ho má v konfiguraci z buildu,
+  vývoj žádné nemá. Next ho používá jako `deploymentId` (`?dpl=` u souborů, tvrdé načtení při
+  navigaci přes jiný build) a `env.BOHEMIA_BUILD_ID` ho vloží při buildu do kódu serveru i
+  prohlížeče – `SERVER_BUILD_ID` (`protocol.ts`, ve vývoji a testech `dev`).
+- **`sync` nese `{ build }`**; klient (`client.ts`) při jiném id spojení zastaví a zavolá
+  `outdated` → `reloadWhenQuiet` (`lib/build-reload.ts`): stránka se načte znovu v klidné chvíli –
+  žádná rozdělaná akce (`holdReload`: akce vsi od zařazení do fronty `runAction` po odpověď,
+  umisťování stavby v `useBuildMode`), hráč nemá rozepsaný text (pole s kurzorem, do kterého psal a není
+  prázdné – `ServerEventsProvider`) a `RELOAD_QUIET_MS = 2 s` nic nezmáčkl
+  (klik, klávesa, kolečko; pohyb myši ne). Jinak to zkusí znovu po dalších 2 s.
+- **Bez smyčky:** build serveru, kvůli kterému se panel načetl, si pamatuje `sessionStorage`
+  (`bohemia.reloadedForBuild`); když po novém načtení `sync` hlásí pořád jiný build (např. proxy
+  vrátila starou stránku), panel se znovu nenačte – jen varování v konzoli. Další nasazení (jiné id)
+  načte znovu.
+- **Konec starého procesu:** Next při SIGTERM přestane přijímat spojení a čeká na dokončení
+  otevřených požadavků – proud SSE nekončí, takže starý proces drží otevřené panely, dokud ho správce
+  procesů nezabije (PM2 `kill_timeout`, výchozí 1,6 s, pak SIGKILL). Dlouhý `kill_timeout` = panely
+  se k novému buildu připojí až po něm.
+- **Klíč server actions:** `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` (popis v `apps/web/.env.example`)
+  čte Next při buildu; má být stejný pro všechna nasazení i procesy webu. `next.config.ts` jen
+  ověří tvar (base64 klíče AES o 16, 24 nebo 32 bajtech). Klíč do gitu nepatří.
+
+### Provoz
 
 Až bude `docs/deployment.md` (CLAUDE.md – Lokální vývoj a nasazení):
 

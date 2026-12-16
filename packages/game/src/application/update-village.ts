@@ -34,8 +34,13 @@ import type {
   VillageResult,
 } from './villages';
 
-/** Kolikrát se akce zkusí znovu, když ves mezitím uložil jiný požadavek. */
+/**
+ * Kolikrát se akce zkusí znovu, když ves mezitím uložil jiný požadavek – u dlouhého dopočtu po
+ * letech pro každý rok zvlášť (uložený rok pokusy vynuluje).
+ */
 const MAX_ATTEMPTS = 5;
+/** Pokus dvojice vsí uložil dopočítaný rok – dopočet pokračuje dalším kouskem. */
+const YEAR_SAVED = 'year-saved';
 
 export const NO_VILLAGE = 'Ves ještě není založená.';
 
@@ -233,7 +238,8 @@ async function migratedRecord(
  * změně zmizí (`withoutBuiltOverRuins`), obilné jámy taky – zrno se přendá
  * (`withoutBuiltOverGrainPits`). Starší ves bez příznaku `roads.v2` smaže stará pole cest
  * (`withRoadsV2` – převod po dopočtu, mimo seznam).
- * S `pause` dělá dopočet mezi dny přestávky.
+ * S `pause` dělá dopočet mezi dny přestávky. Dlouhý dopočet jde po letech s průběžným uložením
+ * (village-core.md – Dlouhý dopočet po letech) – konflikt verze zopakuje jen rozpočítaný rok.
  * Před dopočtem si vyžádá události schránky vsi z dopočítávaných dnů (`villages.inbox` –
  * village-core.md, Schránka vsi) a dopočet je použije na začátku jejich dne. Zápis do schránky
  * zvedá verzi vsi, takže událost zapsaná během dopočtu se projeví konfliktem verze při uložení
@@ -255,6 +261,7 @@ export async function updateVillage(
   const obstacles = obstaclesOf(landscape);
   const cache: LoadCache = {};
   const caches = new Map<string, LoadCache>();
+  // pokusy se počítají po kouscích dopočtu – uložený rok je hotový, konflikt stojí jen další kus
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const record = await villages.find(villageId);
     if (record === null) return { ok: false, reason: NO_VILLAGE };
@@ -271,7 +278,8 @@ export async function updateVillage(
         pause,
         caches,
       );
-      if (done !== null) return done;
+      if (done === YEAR_SAVED) attempt = -1;
+      else if (done !== null) return done;
       continue;
     }
     // bariéra ves × tažení (village-holds.ts): s tažením u vsi nejvýš do jeho meze – při každém
@@ -279,21 +287,36 @@ export async function updateVillage(
     const limits = await villages.holds?.limitOf([villageId]);
     const day = heldDay(today, record.state.lastDay, limits?.get(villageId));
     const migrated = await migratedRecord(villages, record, day, obstacles, landscape, cache);
+    // dlouhý dopočet po letech (village-core.md – Dlouhý dopočet po letech): tento pokus jen do
+    // konce roku, ve kterém ves stojí – dny se počítají stejně jako najednou
+    const stop = Math.min(day, nextYearEnd(migrated.lastDay));
     // události schránky z dnů, které se budou dopočítávat (village-core.md – Schránka vsi); po
     // načtení vsi – zápis mezi načtením a uložením zvedne verzi a pokus se zopakuje
     const inbox =
-      migrated.lastDay < day ? await villages.inbox.pending(villageId, migrated.lastDay, day) : [];
+      migrated.lastDay < stop
+        ? await villages.inbox.pending(villageId, migrated.lastDay, stop)
+        : [];
     // okolí vsi v pevné dny (nearby.ts – markets.md, Rozhodnutí plánu 3, bod 1): chybí-li ve
     // schránce snímek dne obnovy, přes který se bude počítat, zapíše se před dopočtem – zápis zvedl
     // verzi vsi, pokus se zopakuje nad čerstvou schránkou (den snímku nezávisí na kouscích dopočtu)
     if (
       villages.nearby &&
-      migrated.lastDay < day &&
-      (await villages.nearby.post(record, migrated.lastDay, day, inbox))
+      migrated.lastDay < stop &&
+      (await villages.nearby.post(record, migrated.lastDay, stop, inbox))
     ) {
       continue;
     }
-    const logged = await advancedWithYearLog(migrated, day, obstacles, landscape, pause, inbox);
+    const logged = await advancedWithYearLog(migrated, stop, obstacles, landscape, pause, inbox);
+    if (stop < day && logged.state.lastDay === stop) {
+      // dopočítaný rok se uloží, jak ho spočítala simulace (převod cest, úklid jam a změna až po
+      // posledním kousku – jako najednou); konflikt verze zopakuje jen tento rok
+      if (villages.raidNotices) {
+        await announceHeardRaids(villages.raidNotices, record, record.state, logged.state);
+      }
+      const saved = await villages.save(villageId, logged.state, record.version, logged.rows);
+      if (saved !== null) attempt = -1;
+      continue;
+    }
     const advanced = logged.state;
     // starší ves přejde na nový formát cest – stará pole pryč (paths.md – Převod starých vsí)
     const current = withRoadsV2(advanced);
@@ -382,7 +405,7 @@ async function updateMapVillage(
   change: (state: VillageState) => VillageChange,
   pause: Pause | undefined,
   caches: Map<string, LoadCache>,
-): Promise<VillageResult | null> {
+): Promise<VillageResult | typeof YEAR_SAVED | null> {
   const map: VillageMapRecords | null = await villages.findMap(record.id);
   if (map === null) {
     throw new Error(`Ves ${record.id} sdílí mapu, ale druhá ves na ní chybí.`);
@@ -404,11 +427,13 @@ async function updateMapVillage(
     return migratedRecord(villages, rec, day, obstacles, landscape, cache);
   };
   const migrated = { host: await migrate(map.host), guest: await migrate(map.guest) };
-  const advancing = migrated.host.lastDay < day;
+  // dlouhý dopočet po letech jako u jedné vsi – tento pokus jen do konce roku hostitele
+  const stop = Math.min(day, nextYearEnd(migrated.host.lastDay));
+  const advancing = migrated.host.lastDay < stop;
   const inboxes = advancing
     ? {
-        host: await villages.inbox.pending(map.host.id, migrated.host.lastDay, day),
-        guest: await villages.inbox.pending(map.guest.id, migrated.guest.lastDay, day),
+        host: await villages.inbox.pending(map.host.id, migrated.host.lastDay, stop),
+        guest: await villages.inbox.pending(map.guest.id, migrated.guest.lastDay, stop),
       }
     : { host: [], guest: [] };
   if (villages.nearby && advancing) {
@@ -416,18 +441,47 @@ async function updateMapVillage(
     const postedHost = await villages.nearby.post(
       map.host,
       migrated.host.lastDay,
-      day,
+      stop,
       inboxes.host,
     );
     const postedGuest = await villages.nearby.post(
       map.guest,
       migrated.guest.lastDay,
-      day,
+      stop,
       inboxes.guest,
     );
     if (postedHost || postedGuest) return null;
   }
-  const logged = await advancedPairWithYearLog(migrated, day, obstacles, landscape, pause, inboxes);
+  const logged = await advancedPairWithYearLog(
+    migrated,
+    stop,
+    obstacles,
+    landscape,
+    pause,
+    inboxes,
+  );
+  if (stop < day && logged.pair.host.lastDay === stop) {
+    // dopočítaný rok obou vsí se uloží, jak ho spočítala simulace (změna až po posledním kousku)
+    if (villages.raidNotices) {
+      await announceHeardRaids(villages.raidNotices, map.host, map.host.state, logged.pair.host);
+      await announceHeardRaids(villages.raidNotices, map.guest, map.guest.state, logged.pair.guest);
+    }
+    const saved = await villages.saveMap(
+      {
+        id: map.host.id,
+        state: logged.pair.host,
+        expectedVersion: map.host.version,
+        yearRows: logged.hostRows,
+      },
+      {
+        id: map.guest.id,
+        state: logged.pair.guest,
+        expectedVersion: map.guest.version,
+        yearRows: logged.guestRows,
+      },
+    );
+    return saved === null ? null : YEAR_SAVED;
+  }
   const current = {
     host: withRoadsV2(logged.pair.host),
     guest: withRoadsV2(logged.pair.guest),
