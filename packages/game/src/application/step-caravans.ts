@@ -1140,9 +1140,8 @@ class CaravanRun {
   }
 
   /**
-   * Zápis do schránky vsi `villageId`; `ref` = klíč karavany, mapa, `by` (klíč hlídky – mýto a
-   * otočení; jinak id vsi) a druh, u příjezdu kupců i den – otočená karavana projede ves cestou
-   * tam i zpět a zastaví v ní podruhé (dva díly; stejný `ref` by druhý zahodil).
+   * Zápis do schránky vsi `villageId`; `ref` – `caravanPostRef` (klíč karavany, mapa, `by`, druh
+   * a den).
    */
   private post(
     villageId: string,
@@ -1151,13 +1150,23 @@ class CaravanRun {
     body: Extract<VillageEventBody, { kind: 'merchants-arrive' | 'toll-paid' | 'caravan-turned' }>,
     by: string = villageId,
   ): void {
-    this.posts.push({
-      villageId,
-      day,
-      body,
-      ref: `${body.key}:${cellKey(cell)}:${by}:${body.kind}${body.kind === 'merchants-arrive' ? `:${day}` : ''}`,
-    });
+    this.posts.push({ villageId, day, body, ref: caravanPostRef(body, cell, by, day) });
   }
+}
+
+/**
+ * `ref` zápisu karavany do schránky vsi: klíč karavany, mapa, `by` (klíč hlídky – mýto a otočení;
+ * jinak id vsi), druh a den `day` – otočená karavana projede mapu cestou tam i zpět, zastaví ve vsi
+ * podruhé a hlídce na ní platí znovu (stejný `ref` by druhý zápis zahodil a mince z měšce by
+ * zmizely – CR 16. 12. 2026). Týž den a místo dá týž `ref` (opakovaný krok nic nezdvojí).
+ */
+export function caravanPostRef(
+  body: Extract<VillageEventBody, { kind: 'merchants-arrive' | 'toll-paid' | 'caravan-turned' }>,
+  cell: GridCell,
+  by: string,
+  day: number,
+): string {
+  return `${body.key}:${cellKey(cell)}:${by}:${body.kind}:${day}`;
 }
 
 /**
@@ -1165,7 +1174,7 @@ class CaravanRun {
  * a brody, zápisy do schránek vsí na mapách, kam karavana vjede – `merchants-arrive` (všem vsím mapy
  * se stezkou kostry kromě vsí, o jejichž moru kupci vědí; s `plague`, nese-li karavana mor),
  * vsi každé hlídky, která karavanu zastavila, `toll-paid` / `caravan-turned`. `ref` zápisu = klíč
- * karavany, mapa, ves (u mýta klíč hlídky) a druh – opakovaný krok nic nezdvojí. Hlídky z registru
+ * karavany, mapa, ves (u mýta klíč hlídky), druh a den – opakovaný krok nic nezdvojí. Hlídky z registru
  * jednou za krok (`onCells` map grafu karavan). Zápisy jdou do schránek před uložením světa
  * (pád mezi nimi zopakuje den s týmiž `ref`); souběžný krok uloží jen jeden (`saveDay`). První krok
  * pamatuje svůj den (`startedDay` – Rozhodnutí plánu 11) a dopočte rozjezd bez zápisů. Po uložení
