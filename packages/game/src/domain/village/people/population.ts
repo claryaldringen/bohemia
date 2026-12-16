@@ -11,6 +11,7 @@ import {
   canBear,
   canFather,
   householdBreaksUp,
+  isAway,
   isCraftsman,
   occupants,
 } from './people';
@@ -451,6 +452,8 @@ export function populationDay(
       });
       // los vždy – pauza po svatbě nebo porodu nemění losy ostatních párů
       const roll = random.next();
+      // kdo je pryč (zajetí, výprava…), doma dítě nemá – los padl, ostatním páry se nemění
+      if (isAway(mother, day) || isAway(father, day)) continue;
       if (day < (pauses.get(mother.id) ?? day) || roll >= chance) continue;
       mother.nextBirthFrom = day + BIRTH_SPACING.afterBirthDays;
       const child: Person = {

@@ -167,6 +167,8 @@ export function askKinDay(state: VillageState, day: number, storesFill: () => nu
     const roll = random.next();
     const wait = random.next();
     const pick = random.next();
+    // kdo je pryč (zajetí, výprava…), ve vsi není – neptá se (losy padly, ostatním se nemění)
+    if (isAway(p, day)) continue;
     const perYear = extraWife
       ? extraWifePerYear
       : p.sex === 'male'
@@ -322,7 +324,8 @@ function kinWedding(
   extraWife: boolean,
   from: { villageName: string; villageId: string },
 ): ChronicleEvent | null {
-  if (seeker.sex === partner.sex) return null;
+  // hledající je mezitím pryč (zajetí, výprava…) – ve vsi není, svatba se nekoná
+  if (seeker.sex === partner.sex || isAway(seeker, day)) return null;
   const count = extraWife ? (wifeCounts(state).get(seeker.id) ?? 0) : 0;
   if (count >= LORD.maxWives) return null;
   if (count >= 1) {

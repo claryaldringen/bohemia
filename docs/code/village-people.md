@@ -11,6 +11,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   Staré vsi převede `withKinship` (seznam převodů – village-core.md, bez příznaku –
   ves, kde mají všichni pohlaví, se nemění; `availableSettlers` počítá na převedené).
   **Porody** (`population.ts`) jen manželským párům: žena 16–44 s manželem od 16 let v témže domě,
+  oba doma (kdo je pryč – `isAway`, zajetí, výprava…, doma dítě nemá; los padne i tak),
   chlapec `BOY_SHARE` (105/205); šance podle věku ženy (`maritalFertility` – přirozená plodnost
   `NATURAL_MARITAL_FERTILITY` × `MARITAL_FERTILITY_LEVEL` 0,85, Martin 19. 10. 2026 „aby se
   populace co nejvíce rozrůstala“, čísla návrh Clauda – rešerše
@@ -297,7 +298,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     v `people-trade.ts`, návrh Clauda).
 - **Sňatky** (`marriage.ts`, kinship.md – Sňatky; Martin, varianta c; 19. 10. 2026: „Vdova by se
   měla snažit co nejdříve vdát, ideálně ve vesnici.“): svobodný = muž od 16 / žena 16–44 bez
-  manžela, i vdova s malými dětmi (`isSingle`); vdova / vdovec = svobodný s dítětem
+  manžela, i vdova s malými dětmi (`isSingle`); kdo je pryč (`isAway`), doma se nežení (`singles`,
+  dotaz do okolí `askKinDay` ani svatba s příchozím `kinWedding`); vdova / vdovec = svobodný s dítětem
   (`isWidowed`, `parentIds` – bez příznaku, pozná se i ve starých vsích). V kroku 6 po osídlení
   obydlí se berou muž a žena – **vdovy a vdovci první**, pak od nejstaršího, nejbližší
   věkem (`bestMatch`), rozdíl do `MARRIAGE.maxAgeGapYears` (s vdovou či vdovcem
