@@ -46,16 +46,28 @@ type Result<T> = ({ ok: true } & T) | { ok: false; reason: string };
 
 const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
-/** Odkaz ochrany vsi `villageId` podle dohody `vassalageId` (`away.refId` u mužů). */
-export const protectionRef = (vassalageId: string, villageId: string): string =>
-  `protection:${vassalageId}:${villageId}`;
+/**
+ * Odkaz ochrany vsi `villageId` podle dohody `vassalageId` (`away.refId` u mužů); `send` – jedno
+ * poslání (`sendTag`): každé poslání z téže vsi má vlastní odkaz, jinak by `sendMen` vzal druhé
+ * za opakování prvního a nikoho neposlal. Starší muži mají odkaz bez `send`.
+ */
+export const protectionRef = (vassalageId: string, villageId: string, send?: string): string =>
+  `protection:${vassalageId}:${villageId}${send === undefined ? '' : `:${send}`}`;
 
-/** Dohoda a chráněná ves z odkazu ochrany (`protectionRef`); jiný odkaz – null. */
+/**
+ * Poslání mužů `personIds` dne `today` (`protectionRef`): opakování téhož požadavku má týž odkaz
+ * (`sendMen` ho nezdvojí), jiné poslání z téže vsi jiný – jeho muži jsou jiní (ti první jsou pryč).
+ */
+const sendTag = (today: number, personIds: readonly number[]): string =>
+  `${today}.${Math.min(...personIds)}`;
+
+/** Dohoda a chráněná ves z odkazu ochrany (`protectionRef`, i s posláním); jiný odkaz – null. */
 export function parseProtectionRef(
   refId: string,
 ): { vassalageId: string; villageId: string } | null {
-  const [prefix, vassalageId, villageId, ...rest] = refId.split(':');
+  const [prefix, vassalageId, villageId, send, ...rest] = refId.split(':');
   if (prefix !== 'protection' || !vassalageId || !villageId || rest.length > 0) return null;
+  if (send === '') return null;
   return { vassalageId, villageId };
 }
 
@@ -326,7 +338,7 @@ export async function sendProtection(
       personIds: ids,
       kind: 'protection',
       days: null,
-      refId: protectionRef(input.vassalageId, input.villageId),
+      refId: protectionRef(input.vassalageId, input.villageId, sendTag(input.today, ids)),
       today: input.today,
     });
     if (!result.ok) return fail(result.reason);
@@ -432,10 +444,15 @@ export async function recallProtection(
   const hostPlace = host ? await deps.settlements.find(host.settlementId) : null;
   if (!host || !hostPlace?.worldCell) return fail(PROTECTION_REASONS.notYourVillage);
   const refId = protectionRef(input.vassalageId, input.villageId);
+  // všechna poslání na ochranu té vsi (každé má vlastní odkaz – `protectionRef`)
+  const guarding = (ref: string): boolean => {
+    const parsed = parseProtectionRef(ref);
+    return parsed?.vassalageId === input.vassalageId && parsed.villageId === input.villageId;
+  };
   let men = 0;
   for (const place of await deps.settlements.listActive(input.playerId)) {
     for (const home of await deps.villages.listBySettlement(place.id)) {
-      const groups = guardsByRef(home.state, (ref) => ref === refId);
+      const groups = guardsByRef(home.state, guarding);
       if (groups.size === 0) continue;
       men += await sendGroupsHome(
         {
@@ -449,10 +466,11 @@ export async function recallProtection(
           place,
           groups,
           today: input.today,
-          // s domovskou vsí – `ref` schránky je jedinečný napříč vsemi (druhá ves pána by se zahodila)
-          refs: () => ({
-            leave: `recall:${refId}:${home.id}:${input.today}`,
-            home: `recall-home:${refId}:${home.id}:${input.today}`,
+          // s posláním a domovskou vsí – `ref` schránky je jedinečný napříč vsemi (druhá ves pána
+          // ani druhé poslání by se zahodily)
+          refs: (ref) => ({
+            leave: `recall:${ref}:${home.id}:${input.today}`,
+            home: `recall-home:${ref}:${home.id}:${input.today}`,
           }),
         },
       );

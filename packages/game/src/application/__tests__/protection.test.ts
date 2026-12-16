@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { CURRENT_LAYER_VERSIONS } from '../../domain/landscape';
 import { DAY, receiver, sender } from '../../domain/vassalage/__tests__/shipment-fixtures';
 import { returnHome } from '../../domain/vassalage';
-import { applyInboxDay, type VillageEvent, type VillageState } from '../../domain/village';
+import {
+  applyInboxDay,
+  type PersonRef,
+  type VillageEvent,
+  type VillageState,
+} from '../../domain/village';
 import {
   PROTECTION_REASONS,
   recallProtection,
@@ -123,7 +128,8 @@ describe('ochrana pánem', () => {
     expect(home.people.filter((p) => p.away?.kind === 'protection')).toHaveLength(2);
     expect(home.people.find((p) => p.id === 901)?.away?.untilDay).toBeUndefined();
     // registr cest: noha tam hned, zpět až s odvoláním (plán 2026-12-05-travel-tempo – Úloha 6)
-    const ref = `protection:${v.id}:${vassalVillage.id}:${lordVillage.id}`;
+    // odkaz poslání (den a nejnižší id mužů vsi – `protectionRef`) a domovská ves
+    const ref = `protection:${v.id}:${vassalVillage.id}:${DAY}.901:${lordVillage.id}`;
     expect([...travel.legs.keys()]).toEqual([`${ref}:there`]);
 
     // hosté přijdou do chráněné vsi a zůstanou do odvolání
@@ -171,7 +177,13 @@ describe('ochrana pánem', () => {
  * Pán ze dvou vsí (Lhota, Brod) pošle po muži rodu chránit ves vazala Dub; vrací deps a dny.
  * (r2-server – nález 1: s koncem dohody se muži nevraceli.)
  */
-async function guarded(): Promise<{
+async function guarded(
+  pick: (lhota: string, brod: string) => PersonRef[] = (lhota, brod) => [
+    { villageId: lhota, personId: 901 },
+    { villageId: lhota, personId: 902 },
+    { villageId: brod, personId: 901 },
+  ],
+): Promise<{
   deps: ProtectionDeps;
   villages: InMemoryVillages;
   settlements: InMemorySettlements;
@@ -232,14 +244,10 @@ async function guarded(): Promise<{
     playerId: LORD,
     vassalageId: v.id,
     villageId: dub.id,
-    men: [
-      { villageId: lhota.id, personId: 901 },
-      { villageId: lhota.id, personId: 902 },
-      { villageId: brod.id, personId: 901 },
-    ],
+    men: pick(lhota.id, brod.id),
     today: DAY,
   });
-  expect(sent).toMatchObject({ ok: true, sent: 3 });
+  expect(sent).toMatchObject({ ok: true, sent: pick(lhota.id, brod.id).length });
   return {
     deps,
     villages,
@@ -355,5 +363,32 @@ describe('konec dohody vrátí muže z ochrany (vassalage.md – Formální vypo
       w.villages.inbox.events.filter((e) => e.body.kind === kind).map((e) => e.villageId);
     expect(kinds('guests-leave')).toEqual([w.hostId, w.hostId]);
     expect(kinds('away-ends').sort()).toEqual([...w.homes].sort());
+  });
+});
+
+describe('ochrana – víc poslání z téže vsi', () => {
+  it('druhé poslání z téže vsi na ochranu téže vsi pošle nové muže; odvolání najde obě skupiny', async () => {
+    const w = await guarded((lhota) => [{ villageId: lhota, personId: 901 }]);
+    const [lhota] = w.homes;
+    const base = { playerId: LORD, vassalageId: w.vassalageId, villageId: w.hostId };
+    const second = await sendProtection(w.deps, {
+      ...base,
+      men: [{ villageId: lhota!, personId: 902 }],
+      today: DAY + 1,
+    });
+    expect(second).toMatchObject({ ok: true, sent: 1 });
+    const guards = (state: VillageState): number[] =>
+      state.people.filter((p) => p.away?.kind === 'protection').map((p) => p.id);
+    expect(guards((await w.villages.find(lhota!))!.state)).toEqual([901, 902]);
+    const arrive = second.ok ? second.arrivesDay! : 0;
+    expect((await afterInbox(w.villages, w.hostId, arrive)).guests).toHaveLength(2);
+    const day = arrive + 5;
+    expect(await recallProtection(w.deps, { ...base, today: day })).toEqual({ ok: true, men: 2 });
+    expect((await afterInbox(w.villages, w.hostId, day)).guests).toBeUndefined();
+    const home = await afterInbox(w.villages, lhota!, day);
+    const back = home.people.filter((p) => p.away?.kind === 'protection');
+    expect(back.map((p) => p.away?.untilDay !== undefined)).toEqual([true, true]);
+    returnHome(home, Math.max(...back.map((p) => p.away!.untilDay!)));
+    expect(guards(home)).toEqual([]);
   });
 });

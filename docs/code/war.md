@@ -2446,9 +2446,11 @@ today })` (pán, jen muži rodu schopní služby z vlastních vsí, do vsi vazal
   `guests-leave` (dnes, `dismissGuests`), domovské vsi `away-ends` (`endAway` – návrat za dny cesty
   tempem výprav, `sendGuardsHome`; noha zpět do registru cest – world.md, Registr cest);
   `protection-recalled` a kronika vazala `protection` `recalled` („Bořivoj odvolal muže z
-  ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>` (`parseProtectionRef`); klíče
-  událostí odvolání nesou i domovskou ves (`recall:<odkaz>:<ves>:<den>`, `recall-home:…`) – muži
-  z víc vsí pána. **Konec dohody** (vassalage.md – Formální vypovězení, „muži ve službě se vrátí
+  ochrany.“). Odkaz `protectionRef` = `protection:<dohoda>:<ves>:<poslání>` (`parseProtectionRef`;
+  poslání `sendTag` = `<den>.<nejnižší id mužů vsi>` – každé poslání z téže vsi má vlastní odkaz,
+  opakování téhož požadavku týž; starší muži bez poslání); odvolání najde všechna poslání na
+  ochranu té vsi, klíče jeho událostí nesou odkaz poslání i domovskou ves
+  (`recall:<odkaz>:<ves>:<den>`, `recall-home:…`) – muži z víc vsí pána i víc poslání. **Konec dohody** (vassalage.md – Formální vypovězení, „muži ve službě se vrátí
   domů“): `releaseProtection(deps, { vassalageId, lordHouseId, today })` z `endAgreement` – muži
   ze všech vsí pána odejdou jako při odvolání, bez upozornění a kroniky (vypovězení má vlastní);
   klíče `protection-ended:<odkaz>:<ves>` a `protection-ended-home:…` jednou za dohodu. Pojistka
