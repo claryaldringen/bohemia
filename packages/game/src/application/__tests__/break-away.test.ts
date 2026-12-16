@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { extinctNobleHouse } from '../../domain/vassalage';
 import { kin, village } from '../../domain/village/__tests__/kin-fixtures';
 import { msOfTick, newJourney, type CampaignOutbox } from '../../domain/war';
 import { LAUNCH, world } from '../../domain/war/__tests__/war-fixtures';
@@ -18,7 +19,7 @@ import { InMemoryWars } from './in-memory-wars';
 const DAY_MS = 86_400_000;
 const NOW = msOfTick(LAUNCH + 100, world);
 
-async function setup() {
+async function setup(farState?: ReturnType<typeof village>) {
   const houses = new InMemoryHouses();
   const villages = new InMemoryVillages();
   const vassalages = new InMemoryVassalages();
@@ -32,7 +33,7 @@ async function setup() {
       dynasty: { lordId: id, lords: [] },
     });
   const home = await villages.add('s1', 'Domov', mk(1, 'Bořivoj'));
-  const far = await villages.add('s2', 'Daleko', mk(7, 'Svatoslav'));
+  const far = await villages.add('s2', 'Daleko', farState ?? mk(7, 'Svatoslav'));
   await houses.setLord(a.id, { villageId: home.id, personId: 1 });
   const journeys = new InMemoryJourneys();
   await journeys.create(
@@ -89,6 +90,28 @@ describe('odtržení vojvody vsi rodu', () => {
     expect(wars).toHaveLength(1);
     expect([...wars[0]!.houses].sort()).toEqual([s.a.id, npc!.id].sort());
     expect(s.notices.notices.map((n) => [n.playerId, n.kind])).toContainEqual(['p1', 'breakaway']);
+  });
+
+  it('vojvoda s rodinou a muži rodu vsi jsou šlechtici nového rodu – rod hned nevymře', async () => {
+    const far = village(
+      [
+        { ...kin({ id: 7, age: 40, sex: 'male', spouse: 8 }), name: 'Svatoslav', line: true },
+        kin({ id: 8, age: 38, sex: 'female', spouse: 7 }),
+        { ...kin({ id: 9, age: 12, sex: 'male', father: 7, mother: 8 }), line: true },
+        kin({ id: 10, age: 10, sex: 'female', father: 7, mother: 8 }),
+        { ...kin({ id: 11, age: 35, sex: 'male' }), line: true },
+        kin({ id: 12, age: 30, sex: 'male' }),
+      ],
+      undefined,
+      { dynasty: { lordId: 7, lords: [{ id: 7, fromDay: 0 }] } },
+    );
+    const s = await setup(far);
+    await s.hit(s.far.id);
+    const npc = s.houses.houses.find((h) => h.kind === 'npc')!;
+    const state = (await s.villages.find(s.far.id))!.state;
+    const nobles = state.people.filter((p) => p.noble?.houseId === npc.id).map((p) => p.id);
+    expect(nobles.sort((a, b) => a - b)).toEqual([7, 8, 9, 10, 11]);
+    expect(extinctNobleHouse(state)).toBeNull();
   });
 
   it('doručení podruhé nezdvojí rod, správu, válku ani upozornění', async () => {

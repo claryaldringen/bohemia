@@ -206,7 +206,7 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     muži rodu jméno vygenerované. Nikdo jiný se nestěhuje (Vlkov: vojvoda 25 let a syn 3 roky,
     oba bez jména).
   - **Narození:** `populationDay` volá u každého dítěte `markNewborn` – syn muže rodu `line`,
-    syn hlavní manželky `mainWifeSon`; syn vojvody bez jména (kronika `line-birth`), ostatní
+    syn hlavní manželky `mainWifeSon`, dítě šlechtice NPC rodu (syn i dcera) `noble` otce; syn vojvody bez jména (kronika `line-birth`), ostatní
     jméno hned – `generatedLineName` (proud `'line-name:' + den + člověk`, jen jméno, které nenosí
     žijící muž rodu; `LINE_NAMES` – 62 jmen). Úmrtí muže rodu nese v kronice `name`.
   - **Jména synů po roce** (absence.md – Jména synů): `nameWaitingSons` (`dynasty-kin-names.ts`,
@@ -948,7 +948,8 @@ Porážka (návrh `slaughter`): klipy `butcher` (`gather_meat` + nůž, klek), `
   (½), zbytek rovným dílem. Los je jen při aspoň dvou kandidátech (`isPlayerLot`). Čísla v `rules-lord.ts`.
 - **Use-case** `application/player-succession.ts`: `resolvePlayerSuccession` (rodu hráčův muž
   `House.lord` už není ve vsi) → `successor` / `younger-son` (+ `deadlineDay` = den smrti +
-  `departDays`; odchod po pohřbu viz níž) / `senior` / `oldest-lord` (ves bez muže rodu) /
+  `departDays`; odchod po pohřbu viz níž) / `senior` / `oldest-lord` (ves bez muže rodu; vojvoda
+  vsi NPC rodu – `nobles`, `noble` – se nepočítá) /
   `none` (konec hry) / `alive` (nic k řešení). Kredit (`consumeOne`) jen místo losu.
 - **Den smrti** se bere z kroniky vojvodů vsi (`dynasty.lords[].toDay`), ne z doby dopočtu – los i
   `succession_day` tak nezávisí na dělení dopočtu. Jiný muž rodu (po losu na mladšího syna) má den

@@ -114,7 +114,7 @@ export function appointCandidate(
 }
 
 /** Rodina muže: on, jeho manželky a jejich svobodné děti (kdekoli ve vsi). */
-function familyOf(state: Pick<VillageState, 'people'>, man: Person): Person[] {
+export function familyOf(state: Pick<VillageState, 'people'>, man: Person): Person[] {
   const wives = wivesOf(state, man);
   const parents = new Set([man.id, ...wives.map((w) => w.id)]);
   const children = state.people.filter(

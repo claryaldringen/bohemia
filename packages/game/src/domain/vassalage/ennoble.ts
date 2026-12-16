@@ -1,14 +1,14 @@
 // Povýšení vesničana (vassalage.md – Povýšení vesničana; Martin: „Ano“): vesničan s rodinou se
 // přestěhuje do vsi bez vojvody a založí NPC šlechtický rod. Čisté funkce bez I/O; stěhování
 // rodiny používá stejné kroky jako dosazení vojvody (`departAppointee`, `settleAppointee`).
-import { isLineMan } from '../village/people/dynasty';
+import { currentLord, isLineMan } from '../village/people/dynasty';
 import {
   departAppointee,
   isHolderArrival,
   settleAppointee,
   type AppointeeParty,
 } from '../village/people/appoint-lord';
-import { familyAway } from '../village/people/appoint-lord';
+import { familyAway, familyOf } from '../village/people/appoint-lord';
 import { ageYears } from '../village/people/people';
 import type { ChronicleEvent, Person, VillageState } from '../village/types';
 import { VASSALAGE } from './rules-vassalage';
@@ -95,4 +95,31 @@ export function settleNoble(
   const chronicle = settleAppointee(state, day, party);
   state.nobles = { houseId, headId };
   return chronicle;
+}
+
+/**
+ * Odtržená ves (groups.md – Rozhodnutí 19; `breakAway`): ves řídí nový NPC rod `houseId` s vojvodou
+ * vsi jako hlavou (`nobles`). Jeho šlechtici (`noble`, jako družina povýšeného – `settleNoble`) jsou
+ * vojvoda a muži rodu žijící ve vsi s rodinami (manželky a svobodné děti – `familyOf`): rod tak
+ * nevymře, dokud ve vsi žije jeho muž (`extinctNobleHouse`), svolává je a křtí se podle NPC rodu
+ * a do rodu hráče se nepočítají. Kdo už `noble` má, zůstává. Vrací nový stav, nebo null – ves
+ * vojvodu nemá, nebo už je celá označená.
+ */
+export function markBreakawayNobles(state: VillageState, houseId: string): VillageState | null {
+  const lord = currentLord(state);
+  if (!lord) return null;
+  const heads = state.people.filter((p) => p.id === lord.id || (isLineMan(p) && !p.noble));
+  const marked = new Set(
+    heads.flatMap((man) =>
+      familyOf(state, man)
+        .filter((p) => !p.noble)
+        .map((p) => p.id),
+    ),
+  );
+  if (state.nobles?.houseId === houseId && marked.size === 0) return null;
+  return {
+    ...state,
+    people: state.people.map((p) => (marked.has(p.id) ? { ...p, noble: { houseId } } : p)),
+    nobles: { houseId, headId: state.nobles?.houseId === houseId ? state.nobles.headId : lord.id },
+  };
 }

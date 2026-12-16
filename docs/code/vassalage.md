@@ -943,8 +943,11 @@ Pravidla: groups.md – Rozhodnutí 19 a Doplnění při Úloze B13, bod 6 (Mart
   pro případ `inside` (`FightDeliveryDeps.breakAway`; bez ní zůstane boj bez války). Založí **NPC rod**
   (`houses.create({ playerId: null, kind: 'npc' })`, hlava = vojvoda vsi), ves přejde pod **správu
   `breakaway`** (`StewardKind`; držitel = rod hlavy rodu, správce = nový rod; `isNpcRun(kind)` je
-  `npc` nebo `breakaway`) a do stavu vsi se zapíše `nobles` jako u povýšeného vesničana – senior rodu
-  ji nepočítá, huť a křest řídí NPC rod. Pak `startWarByAttack` nového rodu s hlavou rodu
+  `npc` nebo `breakaway`) a do stavu vsi se zapíše `nobles` jako u povýšeného vesničana; vojvoda
+  a muži rodu vsi s rodinami (manželky, svobodné děti) dostanou `noble` nového rodu
+  (`markBreakawayNobles`, `domain/vassalage/ennoble.ts`) – senior rodu ji nepočítá, rod hráče je
+  nepočítá (`lineFacts`), NPC rod nevymře, dokud v ní žije jeho muž (`extinctNobleHouse` –
+  jinak by ho `closeDynastyDay` ukončil a ves vrátil), huť, křest a svolání řídí NPC rod. Pak `startWarByAttack` nového rodu s hlavou rodu
   (NPC rod nemá ochranu nováčka).
 - **Idempotence:** ves, která už má správu `breakaway` téhož držitele, se neodtrhne znovu (vrátí se
   její rod), upozornění `breakaway` (`ref: breakaway:<ves>`) a zápis do kroniky obou stran jsou
