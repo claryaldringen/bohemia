@@ -92,5 +92,11 @@ export const settlement = pgTable(
     index('settlement_pending_owner_idx')
       .on(table.pendingOwnerId)
       .where(sql`${table.pendingOwnerId} IS NOT NULL`),
+    // Aktivní sídla hráče (`listActive` – worker 2× na hráče a dávku, web u každé akce): bez něj
+    // každé volání četlo celou tabulku (CR 15. 12. 2026 – výkon serveru, nález 7); ostatní indexy
+    // s `owner_id` jsou částečné jen pro sídelní sídlo nebo sídla bez odkazu na mapu.
+    index('settlement_owner_active_idx')
+      .on(table.ownerId)
+      .where(sql`${table.archivedAt} IS NULL`),
   ],
 );
