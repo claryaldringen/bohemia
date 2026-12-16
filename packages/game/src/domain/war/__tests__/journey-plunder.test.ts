@@ -167,6 +167,25 @@ describe('vyplenění domu', () => {
     expect(r.state.parties[0]!.attack).toBeUndefined();
   });
 
+  it('co z domu týž den odvezlo Odvézt, už nevyplení – ves přijde nejvýš o zásoby domu', () => {
+    const v = knezice(60);
+    const start = held(4);
+    // Odvézt dnes vzalo z domu 50 kg zrna; ves to ještě nezapsala
+    const day = Math.max(start.day, SUMMER) + 1;
+    start.taken = [{ villageId: 'knezice', day, goods: { grain: 50 } }];
+    const r = run(worldOf(v), start, 1);
+    const plunder = ofKind(r, 'house-plunder');
+    expect(plunder).toHaveLength(1);
+    const food = (plunder[0]!.body as { food: typeof NOTHING }).food;
+    expect(food.grainKg).toBeCloseTo(10, 9);
+    expect(lootOf(r.state)).toBeCloseTo(10, 9);
+    expect(fireOf(r)).toEqual([
+      { kind: 'building-fire', journeyId: 'j1', dwellingId: 7, left: { ...NOTHING } },
+    ]);
+    // vyplenění je vzaté jako Odvézt – další odvoz ani zapálení ho znovu nepočítá
+    expect(r.state.taken).toEqual([{ villageId: 'knezice', day, goods: { grain: 60 } }]);
+  });
+
   it('osivo a zrno odnesené při útěku neberou – osivo zůstane v domě a shoří', () => {
     const s = held(4);
     s.keptGrain = { knezice: 100 };

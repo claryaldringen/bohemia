@@ -653,9 +653,11 @@ plánu 8); vojsko hlídky nevidí (Rozhodnutí plánu 9).
 - **Placení** – hlídky, kterým hlouček ještě nezaplatil (`JourneyGroup.paidPatrols`), s poplatkem:
   součet z mincí domovské vsi (`villageAt` dne, celé kusy, bez dnešního `JourneyState.tollSpent` –
   stav vsi ho zná až od zápisu). Stačí-li, zaplatí všem najednou: domovu `toll-spent` (mince −,
-  nejvýš na 0 – `tollSpent` v `trade/merchants.ts`), vsi hlídky `toll-paid` (`key`
-  `journey:<id>`); `ref` `journey:<id>:<takt>:spent|paid:<hlouček>:<klíč hlídky>` (víc hloučků
-  v taktu, `ref` schránky je jedinečný napříč vsemi). `paidPatrols` drží hlídky, které cesta kroku
+  nejvýš na 0 – `tollSpent` v `trade/merchants.ts`) s `to` – vsi hlídky pošle `toll-paid` (`key`
+  `journey:<id>`) až domovská ves z odchozí schránky, a jen s mincemi, které jí skutečně ubyly
+  (dvě výpravy téže vsi tak týž den nezaplatí víc, než ves má – CR 16. 12. 2026; starší zápisy bez
+  `to` poslal krok výpravy); `ref` `journey:<id>:<takt>:spent|paid:<hlouček>:<klíč hlídky>` (víc
+  hloučků v taktu, `ref` schránky je jedinečný napříč vsemi). `paidPatrols` drží hlídky, které cesta kroku
   ještě potkala, a nově zaplacené – kdo z dohledu odejde a vrátí se, platí znovu.
 - **Zastavení** – výrok `blocked` (vlastní lidé bez průchodu), nebo mince nestačí: krok se vrátí
   (`start`, úsek se spočte znovu) – hlouček stojí na posledním místě mimo dohled. Venku bez mincí
@@ -1887,14 +1889,24 @@ chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší
 - **Ves a válka** – hostitel je `landscapeOf(cell).villageIds[0]` a musí být `command.hostId`
   (`no-host`); rod z `alarmOf` (null – `MissingData`), v `enemyHouses` je `war`. Stav hostitele
   `villageAt(hostId, s.day)` (zaniklá ves – `no-host`, ještě bez dne – `MissingData`).
-- **Ověření a mince** – `quoteGroupTrade(host, s.day, { give, wants }, carriedForTrade)`; jeho důvody
+- **Ověření a mince** – `quoteGroupTradeOffer(offerAfterTrades(s, hostId, host, s.day), { give, wants },
+carriedForTrade)`; jeho důvody
   (`bad-order`, `nothing-offered`, `not-sold`, `not-bought`, `host-no-coins`) jdou do upozornění, dál
   `price` (`payCoins` > `maxCoins`), `no-room` (`purchaseFits`) a `no-coins`. Platí-li rod (`payCoins`),
   čerpá se z mincí vsí rodu (`CampaignWorld.houseVillagesOf(homeId)` – `null` čeká, chybí-li metoda,
-  rod zná jen domovskou ves): napřed domovská ves, pak ostatní podle id, nejvýš `floor(coins)`
+  rod zná jen domovskou ves): napřed domovská ves, pak ostatní podle id, nejvýš `coinsAfterTrades`
   každá. Hostitel, je-li vsí rodu, sám sobě neplatí (jeho díl se z `group-trade-paid` vynechá a z mincí
   `group-trade` odečte). Platí-li ves (`receiveCoins`), dostane je domovská ves (`group-trade-earned`);
   je-li hostitelem, mince jen zůstanou (0).
+- **Víc obchodů týž den** (CR 16. 12. 2026) – účinky jdou do vsí až další den, proto výprava vede
+  `JourneyState.traded` (`JourneyTraded` `{ villageId, day, take, give, coins }`, den zápisu
+  `max(s.day, lastDay) + 1` jako `taken` u Odvézt). `pendingTrade(s, villageId, village)` sečte
+  zápisy, které ves ještě nemá (`day > lastDay`), spolu s `taken` (vzaté z budov a mince);
+  `offerAfterTrades` ubere koupené z `sells`, prodané z `buys` a posune mince hostitele,
+  `coinsAfterTrades` mince platící vsi. Další obchod výpravy (i jiné její skupiny) tak nekoupí tytéž
+  zásoby ani neutratí tytéž mince; `forgetTraded` (krok dne vedle `forgetTaken`) zapomene staré
+  zápisy. Náhled `groupTradeQuote` počítá týmiž funkcemi. Ořez při zápisu (`group-trade-apply.ts`)
+  zbývá pro to, co ves mezitím spotřebovala sama, a pro obchody jiných výprav téhož dne.
 - **Události** (`day` = `s.day + 1`, `ref` `journey:<id>:<takt>:<n>`; účinky na ves doplní Úloha 4):
   hostiteli `group-trade` `{ give, take, coins }`, vsím rodu `group-trade-paid` `{ coins }`, domovské
   vsi `group-trade-earned` `{ coins }`; hráči upozornění `group-traded` (`journeyId`, `hostId`, `give`,
@@ -2375,12 +2387,14 @@ dřevěná obydlí – i dílna a dvorec (`Dwelling`); ohrady, ploty, palisáda 
   nošení po cestách, hromada ani doba práce; chození dovnitř a ven bude jen animace scény.
   `plunderHouse` v taktu, kdy muž po nájezdu stojí u domu: zásoby domu `houseStock` (ke dni
   výpravy, bez zrna odneseného při útěku – `JourneyState.keptGrain`; k naložení i bez osiva
-  `withoutSeed`) naloží lidé hloučků u domu (`plunderersIn` – živí, nezranění, ne zajatci) a vozy
+  `withoutSeed`; bez toho, co výprava z domu týž den vzala Odvézt a ves to ještě nezapsala –
+  `goneFromBuilding`, jako `burnLeft`) naloží lidé hloučků u domu (`plunderersIn` – živí, nezranění, ne zajatci) a vozy
   těch hloučků – `loadFood` jako kořist nájezdu (`takeSpoils`): každý do `roomOf` (`WAR.carryKg.man`
   bez jídla a kořisti, kterou nese) u sebe, zbytek na vozy do `CARTS.loadKg` bez jídla a kořisti,
   všechny potraviny poměrně, skladba do `lootFood` (domů jde jako kořist – `lootHome`). Ves dostane
   `house-plunder` s odneseným na následující den (nic – žádná událost; `plunder-apply.ts` – war.md,
-  Výsledky nájezdu); `building-fire.left` = zásoby domu i s osivem − odnesené – požár spálí přesně
+  Výsledky nájezdu) a odnesené se zapíše do `JourneyState.taken` (`noteTaken`) – další Odvézt ani
+  zapálení ho znovu nepočítá; `building-fire.left` = zásoby domu i s osivem − odnesené – požár spálí přesně
   to, ne podíl podle obyvatel znovu (`igniteDwelling`, `village-disasters.md`). Prázdný dům (nikdo
   v něm nebydlí, ves bez zásob) – nic se nenaloží, `left` nulové. Dům, ke kterému muži nedojdou,
   zapalují zápalné šípy (níž).

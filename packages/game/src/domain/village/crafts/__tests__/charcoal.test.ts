@@ -65,6 +65,7 @@ import type { CharcoalKiln, Craft, Person, Position, VillageState } from '../../
 import { isTreeStanding, nearestMatureTrees, reservedTrees } from '../../forest/wood';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
+import { oldWorkshop } from './old-workshop';
 
 const at = (year: number, month: number, day: number): number => dayIndexOf({ year, month, day });
 /** 1. 10. – okno výsadby (září–listopad), uhlíř může hned sázet. */
@@ -123,7 +124,7 @@ function addWorkshop(
     builtDay: s.lastDay,
     condition: 1,
     position: { ...position },
-    workshop: newWorkshop(craft),
+    workshop: oldWorkshop(craft),
   });
   s.people.push(person(firstPerson, 24, id, s.lastDay), person(firstPerson + 1, 22, id, s.lastDay));
 }

@@ -257,6 +257,10 @@ export function newWorkshop(craft: Craft, waterDistanceM?: number): Workshop {
     felling: null,
     fuelKg: 0,
     activity: 'empty',
+    // nová kovárna začíná bez rudy a hrnčírna bez hlíny – převod starších vsí (`migrateSmith`,
+    // `migratePotter`) jim zásobu z ničeho nedá; surovinu si opatří sami (crafts.md)
+    ...(craft === 'smith' ? { oreKg: 0 } : {}),
+    ...(craft === 'potter' ? { clayKg: 0 } : {}),
   };
 }
 

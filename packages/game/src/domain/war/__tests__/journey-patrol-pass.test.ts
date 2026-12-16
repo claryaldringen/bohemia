@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { length2 } from '../../landscape/det-math';
+import { applyInboxDay, type VillageEvent } from '../../village/core/inbox';
 import { kin, village } from '../../village/__tests__/kin-fixtures';
 import { sameCell } from '../../village/people/world-grid';
 import type { VillageState } from '../../village/types';
@@ -110,10 +111,10 @@ function person(personId: number): JourneyRecruit {
   };
 }
 
-function start(order: JourneyOrder = { kind: 'go', pos: GOAL }): JourneyState {
+function start(order: JourneyOrder = { kind: 'go', pos: GOAL }, id = 'j1'): JourneyState {
   return newJourney(
     {
-      id: 'j1',
+      id,
       seed: 42,
       playerId: 'p1',
       houseId: 'h1',
@@ -177,10 +178,20 @@ describe('výprava pěšky u hlídky', () => {
     expect(only(step.state)).toMatchObject({ pos: GOAL, arrived: true });
     expect(only(step.state).paidPatrols).toBeUndefined();
     expect(tolls(step)).toEqual([
-      { villageId: 'lhota', body: { kind: 'toll-spent', key: BROD_TOLL.key, coins: 5 } },
+      // vsi hlídky pošle mince Lhota sama, až je zapíše (odchozí schránka – jen skutečně ubrané)
       {
-        villageId: 'brod',
-        body: { kind: 'toll-paid', key: 'journey:j1', coins: 5, at: tollPlaceOf(BROD_TOLL) },
+        villageId: 'lhota',
+        body: {
+          kind: 'toll-spent',
+          key: BROD_TOLL.key,
+          coins: 5,
+          to: {
+            villageId: 'brod',
+            ref: expect.stringMatching(/^journey:j1:\d+:paid:/),
+            key: 'journey:j1',
+            at: tollPlaceOf(BROD_TOLL),
+          },
+        },
       },
     ]);
     expect(stopped(step)).toEqual([]);
@@ -189,6 +200,44 @@ describe('výprava pěšky u hlídky', () => {
     expect(fromSpot(only(inSight.state).pos)).toBeLessThan(WAR.sight.openM);
     expect(only(inSight.state).paidPatrols).toEqual([BROD_TOLL.key]);
     expect(inSight.state.tollSpent).toEqual({ day: dayOfTick(LAUNCH + 300, clock), coins: 5 });
+  });
+
+  it('dvě výpravy téže vsi zaplatí týž den nejvýš mince vsi – mince nevzniknou', () => {
+    // Lhota má 5 mincí, každá výprava vidí stav vsi ke konci včerejška a zaplatí 5
+    const world = worldOf([BROD_TOLL], 5);
+    const events = [
+      ...stepJourney(start(), LAUNCH + 900, [], world).villageEvents,
+      ...stepJourney(start({ kind: 'go', pos: GOAL }, 'j2'), LAUNCH + 900, [], world).villageEvents,
+    ];
+    const villages: Record<string, VillageState> = {
+      lhota: structuredClone(world.villageAt('lhota', 0)!),
+      brod: village([kin({ id: 9, age: 30, sex: 'male' })]),
+    };
+    const coins = (): number => (villages.lhota!.coins ?? 0) + (villages.brod!.coins ?? 0);
+    const before = coins();
+    let seq = 0;
+    const asEvent = (e: {
+      villageId: string;
+      day: number;
+      ref: string;
+      body: unknown;
+    }): VillageEvent =>
+      ({ id: e.ref, villageId: e.villageId, day: e.day, seq: seq++, body: e.body }) as VillageEvent;
+    for (const day of [...new Set(events.map((e) => e.day))].sort((a, b) => a - b)) {
+      for (const id of ['lhota', 'brod']) {
+        const today = events.filter((e) => e.villageId === id && e.day === day).map(asEvent);
+        applyInboxDay(villages[id]!, day, today);
+      }
+      // pošta Lhoty (odchozí schránka) do Brodu – druhý zápis téhož `ref` se zahodí
+      const mail = (villages.lhota!.outbox ?? []).filter((m) => m.villageId === 'brod');
+      delete villages.lhota!.outbox;
+      const refs = new Set<string>();
+      const once = mail.filter((m) => !refs.has(m.ref) && refs.add(m.ref));
+      for (const m of once) applyInboxDay(villages.brod!, m.day, [asEvent(m)]);
+    }
+    expect(coins()).toBe(before);
+    expect(villages.brod!.coins).toBe(5);
+    expect(villages.lhota!.coins).toBeUndefined();
   });
 
   it('bez mincí zastaví mimo dohled a stojí', () => {

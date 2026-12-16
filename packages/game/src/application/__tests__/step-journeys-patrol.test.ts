@@ -309,10 +309,20 @@ describe('výprava pěšky u hlídky z registru (Úloha 11)', () => {
         : [],
     );
     expect(tolls).toEqual([
-      { villageId: 'lhota', body: { kind: 'toll-spent', key: toll.key, coins: 5 } },
+      // vsi hlídky pošle mince Lhota sama, až je zapíše (odchozí schránka – jen skutečně ubrané)
       {
-        villageId: 'brod',
-        body: { kind: 'toll-paid', key: 'journey:j1', coins: 5, at: tollPlaceOf(toll) },
+        villageId: 'lhota',
+        body: {
+          kind: 'toll-spent',
+          key: toll.key,
+          coins: 5,
+          to: {
+            villageId: 'brod',
+            ref: expect.stringMatching(/^journey:j1:\d+:paid:/),
+            key: 'journey:j1',
+            at: tollPlaceOf(toll),
+          },
+        },
       },
     ]);
     const state = (await s.journeys.checkpoint('j1'))!.state;

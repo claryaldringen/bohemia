@@ -1519,8 +1519,10 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     dopočte `CARAVAN_WARMUP_DAYS` (6 × 365 – nejdelší cesta prázdným světem 1 ≈ 5,3 roku) dní
     rozjezdu bez zápisů, mýt, povodní a dnů ve vsi (karavany, které by byly na cestě; svět spuštěný
     1. 1. 500 začíná dnem 0; rozjezd ≈ 0,4 s).
-  - **Zápisy**: `ref` = `<klíč karavany>:<x,y>:<id vsi>:<druh>` – jedna zastávka karavany na mapě;
-    platba či otočení `<klíč karavany>:<x,y>:<klíč hlídky>:<druh>` (víc hlídek jedné vsi na mapě); zápisy jdou do schránek před uložením světa (pád mezi nimi den zopakuje se
+  - **Zápisy** (`caravanPostRef`): `ref` = `<klíč karavany>:<x,y>:<id vsi>:<druh>:<den>` – zastávka
+    karavany na mapě; platba či otočení `<klíč karavany>:<x,y>:<klíč hlídky>:<druh>:<den>` (víc hlídek
+    jedné vsi na mapě; den – otočená karavana projede mapu podruhé a platí znovu, stejný `ref` by
+    platbu zahodil a mince z měšce by zmizely – CR 16. 12. 2026); zápisy jdou do schránek před uložením světa (pád mezi nimi den zopakuje se
     stejnými `ref`). Den zápisu = den vjezdu (schránka ho posune na nespočítaný den vsi). Těla
     `merchants-arrive`, `toll-paid`, `caravan-turned` v `core/inbox.ts` (`caravanMerchantsArrive`,
     `tollPaid`, `caravanTurned` v `trade/merchants.ts`).
@@ -1610,7 +1612,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   (`coins`) jen za první v herním roce. Týž zápis `toll-paid` (tělo pošty `MarketMailBody`) posílá
   z odchozí schránky výprava na trh a zásilka, které hlídce zaplatily (Výprava na trh – U hlídek;
   vassalage.md – Zásilky, U hlídek), a výprava pěšky (journey.md – Hlídky, Chůze) – ta domovské
-  vsi mince ubere zápisem `toll-spent` (`tollSpent`, nejvýš na 0).
+  vsi mince ubere zápisem `toll-spent` (`tollSpent`, nejvýš na 0) a `toll-paid` s tím, co ubylo,
+  pak pošle domovská ves (`to`).
   Testy `rules/__tests__/rules-merchants.test.ts`, `caravans-years.test.ts`.
 - **Mýto u cesty** (patrols.md – Rozhraní hlídky; Martin 6. 12. 2026: „Ty mýtné statistiky patří
   k cestě, ne k hlídce.“): zápisy `toll-paid` a `caravan-turned` nesou místo hlídky `at`

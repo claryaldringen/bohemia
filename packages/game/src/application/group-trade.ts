@@ -1,6 +1,5 @@
 import {
   groupTradeGoods,
-  groupTradeOffer,
   quoteGroupTradeOffer,
   type GroupTradeOrder,
 } from '../domain/village/trade/group-trade';
@@ -12,7 +11,7 @@ import {
   type JourneyMember,
   type JourneyState,
 } from '../domain/war';
-import { standingForTrade } from '../domain/war/journey-trade';
+import { coinsAfterTrades, offerAfterTrades, standingForTrade } from '../domain/war/journey-trade';
 import { carriedForTrade, goodsWeightKg, roomForPurchase } from '../domain/war/journey-trade-load';
 import type { GroupTradeReason } from '../domain/war/journey-trade';
 import { journeyCells, type JourneyCells } from './campaigns';
@@ -168,11 +167,17 @@ export async function groupTradeQuote(
   );
   const spot = await tradeSpot(deps, journey, members, input.hostId);
   if (!spot.ok) return { refused: spot.reason };
-  const offer = groupTradeOffer(spot.host.state, spot.host.state.lastDay + 1);
+  // bez obchodů výpravy, které vsi ještě nezapsaly (jako krok výpravy – `offerAfterTrades`)
+  const offer = offerAfterTrades(
+    journey,
+    input.hostId,
+    spot.host.state,
+    spot.host.state.lastDay + 1,
+  );
   let coins = 0;
   for (const settlement of await deps.settlements.listActive(input.playerId)) {
     for (const v of await deps.villages.listBySettlement(settlement.id)) {
-      coins += Math.max(0, Math.floor(v.state.coins ?? 0));
+      coins += coinsAfterTrades(journey, v.id, v.state);
     }
   }
   return {

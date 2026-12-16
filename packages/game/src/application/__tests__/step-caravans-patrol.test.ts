@@ -21,7 +21,12 @@ import {
   type TollTurnCase,
 } from '../../domain/world/caravans/__tests__/fixtures';
 import { emptyCellTerrain } from '../cell-landscape';
-import { CARAVAN_DAY_COINS, stepCaravans, type StepCaravansDeps } from '../step-caravans';
+import {
+  CARAVAN_DAY_COINS,
+  caravanPostRef,
+  stepCaravans,
+  type StepCaravansDeps,
+} from '../step-caravans';
 import { CaravanInbox, InMemoryCaravans, caravanRow } from './in-memory-caravans';
 import { InMemoryPatrols, testPatrol } from './in-memory-patrols';
 
@@ -196,7 +201,7 @@ describe('stepCaravans – hlídky', () => {
     expect(paid).toHaveLength(1);
     expect(paid[0]).toMatchObject({
       villageId: 'v:cizí',
-      ref: `${c.d.key}:${key(c.cell)}:${patrol.key}:toll-paid`,
+      ref: expect.stringMatching(`^${c.d.key}:${key(c.cell)}:${patrol.key}:toll-paid:\\d+$`),
       body: { coins: fee },
     });
     expect(postsOf(w, 'caravan-turned')).toEqual([]);
@@ -215,7 +220,7 @@ describe('stepCaravans – hlídky', () => {
     expect(turned).toHaveLength(1);
     expect(turned[0]).toMatchObject({
       villageId: 'v:cizí',
-      ref: `${c.d.key}:${key(c.cell)}:${patrol.key}:caravan-turned`,
+      ref: expect.stringMatching(`^${c.d.key}:${key(c.cell)}:${patrol.key}:caravan-turned:\\d+$`),
       body: { coins: 1_000_000 },
     });
     expect(postsOf(w, 'toll-paid')).toEqual([]);
@@ -300,5 +305,21 @@ describe('stepCaravans – hlídky', () => {
     expect(later.length).toBeGreaterThan(0);
     expect(w.caravans.tolls.has(key(c.cell))).toBe(false);
     expect(tollPosts(w).every((e) => e.day <= passedDay())).toBe(true);
+  });
+});
+
+describe('caravanPostRef – zápis karavany do schránky', () => {
+  it('mýto a otočení na téže mapě jiný den mají jiný ref (karavana po otočení platí znovu)', () => {
+    const cell = { x: 3, y: -2 };
+    for (const kind of ['toll-paid', 'caravan-turned'] as const) {
+      const body = { kind, key: 'k:1', coins: 4 };
+      expect(caravanPostRef(body, cell, 'hlídka', 10)).not.toBe(
+        caravanPostRef(body, cell, 'hlídka', 11),
+      );
+      // opakovaný krok téhož dne nic nezdvojí
+      expect(caravanPostRef(body, cell, 'hlídka', 10)).toBe(
+        caravanPostRef(body, cell, 'hlídka', 10),
+      );
+    }
   });
 });

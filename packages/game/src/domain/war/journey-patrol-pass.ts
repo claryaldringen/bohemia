@@ -143,7 +143,10 @@ function homeCoins(s: JourneyState, ctx: TickContext): number {
   return Math.floor(village.coins ?? 0) - spent;
 }
 
-/** Zaplatí hlídkám `fees` (mutuje stav a `out`): zápisy domovu a vsím hlídek, `tollSpent` dne. */
+/**
+ * Zaplatí hlídkám `fees` (mutuje stav a `out`): zápis domovu `toll-spent` s `to` (vsi hlídky pošle
+ * `toll-paid` domovská ves, až mince zapíše – jen skutečně ubrané), `tollSpent` dne.
+ */
 function payTolls(
   s: JourneyState,
   g: JourneyGroup,
@@ -154,17 +157,22 @@ function payTolls(
   s.tollSpent = { day: s.day, coins: today + fees.reduce((sum, f) => sum + f.coins, 0) };
   for (const { point, coins } of fees) {
     const ref = `journey:${s.id}:${s.tick}`;
+    // mince vsi hlídky pošle domovská ves sama, až je zapíše (`tollSpent` – jen skutečně ubrané)
     out.events.push({
       villageId: s.home.villageId,
       day: s.day,
       ref: `${ref}:spent:${g.id}:${point.key}`,
-      body: { kind: 'toll-spent', key: point.key, coins },
-    });
-    out.events.push({
-      villageId: point.homeVillageId,
-      day: s.day,
-      ref: `${ref}:paid:${g.id}:${point.key}`,
-      body: { kind: 'toll-paid', key: `journey:${s.id}`, coins, at: tollPlaceOf(point) },
+      body: {
+        kind: 'toll-spent',
+        key: point.key,
+        coins,
+        to: {
+          villageId: point.homeVillageId,
+          ref: `${ref}:paid:${g.id}:${point.key}`,
+          key: `journey:${s.id}`,
+          at: tollPlaceOf(point),
+        },
+      },
     });
   }
 }

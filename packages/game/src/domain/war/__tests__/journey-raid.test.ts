@@ -5,6 +5,7 @@ import { CARTS } from '../../village/rules';
 import type { Person, VillageState } from '../../village/types';
 import type { CampaignAttack, CampaignMap, CampaignWorld } from '../war-types';
 import { journeyFinished, newJourney, stepJourney } from '../journey';
+import type { Fighter } from '../battle';
 import type { TickOut } from '../tick-context';
 import { openRaidAt, raidHostOf } from '../journey-raid';
 import { allHome as allHomeOf, turnHome } from '../journey-parties';
@@ -544,6 +545,79 @@ describe('Útočník, který se v nájezdu vzdal (groups.md, řádky 39 a 43; Ú
       state = next.state;
     }
     expect(later).not.toContain(3);
+  });
+});
+
+describe('Nosnost kořisti na konci nájezdu (r2-battle.md, nález 5)', () => {
+  /**
+   * Starší nájezd (kořist jídla ze zásob vsi) v taktu, kdy boj končí vítězstvím útočníků a jeden
+   * z nich v něm zároveň padne nebo je raněn: boj sestavený přímo – obránci leží, útočník `x` je
+   * na zemi (`mutate`).
+   */
+  function lastTick(mutate: (f: Fighter) => void): { paid: number; carried: number } {
+    // jeden muž proti vsi (ves se nevzdá hned), pak přijdou další dva – boj trvá
+    const alone = command(LAUNCH + 1, 1, { kind: 'attack', people: [3], target: T });
+    let state = journey();
+    const events: NewVillageEvent[] = [];
+    for (let i = 0; i < 6000 && !state.raids?.[0]?.battle; i++) {
+      const step = stepJourney(state, state.tick + 1, [alone], raidWorld);
+      events.push(...step.villageEvents);
+      state = step.state;
+    }
+    for (const x of state.raids![0]!.battle!.fighters) x.health = 1000;
+    const two = command(state.tick + 1, 2, { kind: 'attack', people: [1, 2], target: T });
+    const fighting = (x: JourneyState): number =>
+      (x.raids?.[0]?.battle?.fighters ?? []).filter((f) => f.side === 'attack').length;
+    for (let i = 0; i < 6000 && fighting(state) < 3; i++) {
+      const step = stepJourney(state, state.tick + 1, [two], raidWorld);
+      events.push(...step.villageEvents);
+      state = step.state;
+    }
+    // starší nájezd: kořist jídla ze zásob vsi, ne z domů
+    delete state.raids![0]!.plunder;
+    const battle = state.raids![0]!.battle!;
+    const attackers = battle.fighters.filter((f) => f.side === 'attack');
+    for (const f of battle.fighters) {
+      if (f.side === 'defend') {
+        f.state = 'down';
+        f.health = 0;
+      }
+    }
+    mutate(attackers[0]!);
+    while (state.raids?.length) {
+      const step = stepJourney(state, state.tick + 1, [two], raidWorld);
+      events.push(...step.villageEvents);
+      state = step.state;
+    }
+    const r = events.find((e) => e.body.kind === 'raid-result')!.body as Extract<
+      VillageEventBody,
+      { kind: 'raid-result' }
+    >;
+    const paid =
+      r.result.loot.grainKg +
+      r.result.loot.legumesKg +
+      r.result.loot.meatKg +
+      r.result.loot.cheeseKg;
+    return { paid, carried: lootKg(state) };
+  }
+
+  it('padlý útočník v posledním taktu kořist neunese – ves nezaplatí víc, než výprava odnese', () => {
+    const r = lastTick((f) => {
+      f.state = 'down';
+      f.health = 0;
+      f.killed = true;
+    });
+    expect(r.paid).toBeGreaterThan(0);
+    expect(r.carried).toBeCloseTo(r.paid, 6);
+  });
+
+  it('raněný útočník v posledním taktu kořist taky nenese', () => {
+    const r = lastTick((f) => {
+      f.state = 'down';
+      f.health = 0;
+    });
+    expect(r.paid).toBeGreaterThan(0);
+    expect(r.carried).toBeCloseTo(r.paid, 6);
   });
 });
 

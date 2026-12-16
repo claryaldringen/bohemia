@@ -8,12 +8,13 @@ import {
   withCraftSkill,
   workshopSkill,
 } from '../craft-skill';
-import { newWorkshop, workCrafts, workshopLabor } from '../crafts';
+import { workCrafts, workshopLabor } from '../crafts';
 import { NO_CRAFTS } from '../../core/productivity';
 import { CRAFT_BASE } from '../../rules';
 import { advanceVillage } from '../../core/simulate';
 import type { Craft, Person, VillageState } from '../../types';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
+import { oldWorkshop } from './old-workshop';
 
 // Učení řemesla (crafts.md – Učení řemesla; Martin 20. 10. 2026: „Každý řemeslník vychovává svého
 // nástupce - syna. Pokud je řemeslník úplně nový, trvá mu, než se řemeslo naučí“): praxe v letech
@@ -70,7 +71,7 @@ function withWorkshop(
     builtDay: s.lastDay,
     condition: 1,
     position: { x: 40, z: 0, rotation: 0 },
-    workshop: { ...newWorkshop(craft), ...(tracked ? { skillTracked: true as const } : {}) },
+    workshop: { ...oldWorkshop(craft), ...(tracked ? { skillTracked: true as const } : {}) },
   });
   s.people.push(
     person(FATHER, 30, WORKSHOP_ID, { sex: 'male', spouseId: MOTHER }, s.lastDay),

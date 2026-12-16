@@ -235,7 +235,12 @@ export function wholeGoods(have: BuildingGoods): BuildingGoods {
 }
 
 /** Přičte vzaté do `s.taken` (jeden záznam na ves a den). */
-function noteTaken(s: JourneyState, villageId: string, day: number, got: BuildingGoods): void {
+export function noteTaken(
+  s: JourneyState,
+  villageId: string,
+  day: number,
+  got: BuildingGoods,
+): void {
   const list = (s.taken ??= []);
   let entry: JourneyTaken | undefined = list.find(
     (t) => t.villageId === villageId && t.day === day,

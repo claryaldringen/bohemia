@@ -17,6 +17,7 @@ import type { Craft, Dwelling, LaborShare, Person, Position, VillageState } from
 import { LANDSCAPE } from '../../__tests__/paths-fixtures';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
+import { oldWorkshop } from './old-workshop';
 
 // Hlína hrnčíře (crafts.md – Hlína hrnčíře; Martin 20. 10. 2026: „Ano, udělej to jak říkáš“ – návrh
 // nových nákladů vozů, wagons.md – Co se vozí a na čem): hrnčíř kope hlínu na hliništi u potoka jako
@@ -44,7 +45,7 @@ function addWorkshop(s: VillageState, craft: Craft, id: number, position: Positi
     builtDay: s.lastDay,
     condition: 1,
     position: { ...position },
-    workshop: newWorkshop(craft),
+    workshop: oldWorkshop(craft),
   };
   s.dwellings.push(dwelling);
   return dwelling;
@@ -170,6 +171,16 @@ describe('hlína hrnčíře (crafts.md – Hlína hrnčíře)', () => {
     expect(next.crafts!.potteryKg).toBeGreaterThan(0);
     expect(potterWorkshop(next).claySite).toBeUndefined();
     expect(potterWorkshop(next).clayKg).toBeGreaterThan(0);
+  });
+
+  it('nová hrnčírna začíná bez hlíny – ze starého převodu ji nedostane, hlínu si nakope sama', () => {
+    expect(newWorkshop('potter').clayKg).toBe(0);
+    const s = village(WINTER - 1);
+    withPotter(s);
+    potterWorkshop(s).clayKg = 0;
+    let t = advanceVillage(s, WINTER, null);
+    for (let day = WINTER + 1; day < WINTER + 30; day++) t = advanceVillage(t, day, null);
+    expect(t.crafts!.potteryKg).toBeGreaterThan(0);
   });
 });
 

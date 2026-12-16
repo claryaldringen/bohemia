@@ -3,7 +3,7 @@ import { CARTS } from '../village/rules';
 import { sameCell } from '../village/people/world-grid';
 import type { RaidLoot, VillageState } from '../village/types';
 import { deriveSeed } from '../landscape/random';
-import { commandFighter, type BattleState } from './battle';
+import { commandFighter, type BattleState, type Fighter } from './battle';
 import { fireInBattle } from './battle-fire';
 import { structureInBattle } from './journey-structure';
 import type { CampaignLoot, CampaignMember, CampaignVillage } from './war-types';
@@ -346,7 +346,10 @@ export function raidStep(
     raidDay(s, raid, host, out);
   }
   const reported = out.events.length;
-  reportRaid(host, ctx, out, capacityOf(s, raid));
+  // nosnost bez těch, kdo v tomto taktu padli, jsou raněni nebo se vzdali – `syncPeople` a
+  // `yieldRaiders` je z nosičů vyřadí až po zprávě, ale kořist, kterou ves zaplatí, musí unést ti,
+  // kdo ji skutečně odnesou (`takeSpoils` při `finishRaid`; r2-battle.md, nález 5)
+  reportRaid(host, ctx, out, capacityOf(s, raid, leavingCarriers(s, raid, host, leading, ctx)));
   rememberBreaches(s, out.events.slice(reported));
   // šípy a luky z bojiště, které nájezd udržel, nese výprava (`lootArms`) a odnese je domů
   if (host.loot.arms) {
@@ -397,6 +400,47 @@ function captorOf(s: JourneyState, raid: JourneyRaid): string {
   return g ? groupHome(s, g).villageId : s.home.villageId;
 }
 
+/** Útočníci boje, kteří právě přecházejí k obráncům (`yieldRaiders`): vzdali se a nájezd vedli. */
+function yieldingFighters(
+  s: JourneyState,
+  raid: JourneyRaid,
+  host: RaidHost,
+  leading: ReadonlySet<number>,
+  ctx: TickContext,
+): Fighter[] {
+  const b = host.battle;
+  if (!host.captivesAsUnits || !b || raidOwner(s, raid, ctx) === null) return [];
+  return b.fighters.filter(
+    (f) =>
+      f.side === 'attack' && f.surrendered === true && f.state !== 'down' && leading.has(f.ref),
+  );
+}
+
+/**
+ * Lidé nájezdu, kteří v tomto taktu přestanou nosit kořist: padli nebo jsou nově raněni
+ * (`syncPeople`), nebo přecházejí k obráncům (`yieldRaiders`).
+ */
+function leavingCarriers(
+  s: JourneyState,
+  raid: JourneyRaid,
+  host: RaidHost,
+  leading: ReadonlySet<number>,
+  ctx: TickContext,
+): Set<JourneyMember> {
+  const byPerson = ownByPerson(s);
+  const leaving = new Set<JourneyMember>();
+  host.members.forEach((h, i) => {
+    if (!leading.has(i) || (h.status !== 'fallen' && !h.wounded)) return;
+    const m = byPerson.get(h.ref.personId);
+    if (m) leaving.add(m);
+  });
+  for (const f of yieldingFighters(s, raid, host, leading, ctx)) {
+    const m = byPerson.get(raid.people[f.ref] ?? -1);
+    if (m) leaving.add(m);
+  }
+  return leaving;
+}
+
 /**
  * Útočníci, kteří se v nájezdu vzdali obráncům (groups.md, řádky 39 a 43; Úloha 5), přejdou
  * k hráči napadené vsi (`raidOwner`; nikdo – zůstanou) jako jeho zajatci hned v taktu vzdání,
@@ -415,15 +459,9 @@ function yieldRaiders(
   ctx: TickContext,
   out: TickOut,
 ): boolean {
-  const b = host.battle;
-  if (!host.captivesAsUnits || !b) return false;
-  const yielded = b.fighters.filter(
-    (f) =>
-      f.side === 'attack' && f.surrendered === true && f.state !== 'down' && leading.has(f.ref),
-  );
-  if (yielded.length === 0) return false;
+  const yielded = yieldingFighters(s, raid, host, leading, ctx);
   const owner = raidOwner(s, raid, ctx);
-  if (owner === null) return false;
+  if (yielded.length === 0 || owner === null) return false;
   const byPerson = ownByPerson(s);
   const given: (TakenPerson & { foodKg?: number })[] = [];
   const gone = new Set<JourneyMember>();
@@ -621,8 +659,12 @@ function carriers(s: JourneyState, raid: Bearers): JourneyMember[] {
  * Nosnost kořisti nájezdu (groups.md – bod 10): každý zdravý útočník `WAR.carryKg.man` bez jídla
  * a kořisti, kterou už nese, a vozy hloučků nájezdu `CARTS.loadKg` bez obilí a kořisti na nich.
  */
-function capacityOf(s: JourneyState, raid: JourneyRaid): number {
-  const people = carriers(s, raid);
+function capacityOf(
+  s: JourneyState,
+  raid: JourneyRaid,
+  leaving: ReadonlySet<JourneyMember> = new Set(),
+): number {
+  const people = carriers(s, raid).filter((m) => !leaving.has(m));
   let kg = 0;
   for (const m of people) kg += roomOf(m);
   const groups = new Set(s.groups.filter((g) => raid.parties.includes(g.party)).map((g) => g.id));
