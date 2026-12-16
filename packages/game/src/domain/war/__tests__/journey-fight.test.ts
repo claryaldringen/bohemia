@@ -10,6 +10,7 @@ import type {
   FightTarget,
   JourneyCommand,
   JourneyIntent,
+  JourneyOrder,
   JourneyRecruit,
   JourneyState,
   JourneyStep,
@@ -1099,6 +1100,40 @@ describe('Obránce řídí své lidi v boji (groups.md, bod 7)', () => {
     const last = run.commands.filter((c) => c.body.kind === 'released').at(-1)!;
     expect(last.body).toMatchObject({ kind: 'released', party: 7, by });
     expect((last.body as { left?: unknown }).left).toBeUndefined();
+  });
+
+  it('rozkaz, který boj nestihl přijmout, provedou lidé po jeho konci – i doručený až po propuštění', () => {
+    const order = (tick: number, seq: number, people: number[], to: JourneyOrder): JourneyIntent =>
+      command(tick, seq, { kind: 'order', order: to, people, fight: BY });
+    const start = [
+      goTo(LAUNCH + 1, 1, FAR),
+      command(LAUNCH + 5, 2, { kind: 'engaged', party: 0, by: BY }),
+    ];
+    const free = (tick: number, seq: number): JourneyIntent =>
+      command(tick, seq, { kind: 'released', party: 0, by: BY, at: null });
+    const goal = (s: JourneyState, id: number) =>
+      s.groups.find((g) => g.id === s.members.find((m) => m.ref.personId === id)!.group)!.goal?.pos;
+
+    // za boje stojí dál; po konci boje jde podle posledního rozkazu každého z nich
+    const held = [
+      ...start,
+      order(LAUNCH + 8, 3, [2, 3], { kind: 'home' }),
+      order(LAUNCH + 9, 4, [3], { kind: 'go', pos: { x: 5, z: 300 } }),
+      free(LAUNCH + 12, 5),
+    ];
+    const during = stepJourney(journey(), LAUNCH + 10, held, worldOf([])).state;
+    expect(during.parties).toHaveLength(1);
+    expect(during.parties[0]!.phase).toBe('out');
+    const after = stepJourney(during, LAUNCH + 12, held, worldOf([])).state;
+    expect(goal(after, 2)).toEqual(HOME.pos);
+    expect(goal(after, 3)).toEqual({ x: 5, z: 300 });
+    expect(after.parties.every((p) => p.engaged === undefined)).toBe(true);
+
+    // propuštění přišlo dřív než rozkaz – platí hned
+    const late = [...start, free(LAUNCH + 8, 3), order(LAUNCH + 9, 4, [2, 3], { kind: 'home' })];
+    const s = stepJourney(journey(), LAUNCH + 9, late, worldOf([])).state;
+    expect(goal(s, 2)).toEqual(HOME.pos);
+    expect(goal(s, 3)).toEqual(HOME.pos);
   });
 
   it('propuštění jen některých – Domů jdou hned domů z místa odchodu, ostatní v boji dál', () => {

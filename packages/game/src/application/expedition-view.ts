@@ -800,7 +800,7 @@ function partyView(
     horseWork: party.horseWork ? structuredClone(party.horseWork) : null,
     ...(party.patrol ? { patrol: structuredClone(party.patrol) } : {}),
     ...(party.attack ? { attack: structuredClone(party.attack) } : {}),
-    ...(party.engaged ? { engaged: { ...party.engaged } } : {}),
+    ...(party.engaged ? { engaged: fightOf(party.engaged) } : {}),
     ...(foodDays === null ? {} : { foodDays }),
     ...(serviceEnds.length > 0 ? { serviceUntil: Math.min(...serviceEnds) } : {}),
     ...(carts.length > 0 ? { carts: carts.map((c) => ({ ...c })) } : {}),
@@ -907,4 +907,9 @@ async function seenOnMaps(
     }
   }
   return seen;
+}
+
+/** Cizí boj skupiny pro pohled – bez podržených rozkazů (`engaged.then`). */
+function fightOf({ journeyId, fightId, side }: NonNullable<JourneyParty['engaged']>): FightRef {
+  return { journeyId, fightId, ...(side ? { side } : {}) };
 }

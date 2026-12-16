@@ -116,7 +116,8 @@ export function applyCommand(
       break;
     case 'order':
       addHome(s, command.home);
-      orderPeople(s, command, out);
+      if (command.fight !== undefined) orderAfterFight(s, command, command.fight, out);
+      else orderPeople(s, command, out);
       break;
     case 'saddle':
       addHome(s, command.home);
@@ -240,6 +241,7 @@ function release(
     leaveFight(s, party, command.left, command.at, out);
     return;
   }
+  const then = party.engaged.then ?? [];
   delete party.engaged;
   const at = command.at;
   if (at !== null) {
@@ -251,6 +253,41 @@ function release(
     mergeGroups(s, party.id, (a, b) => a.arrived && b.arrived && samePlace(a, b));
   }
   if (party.phase === 'out') party.arrivedTick = s.tick;
+  // rozkazy, které boj nestihl přijmout – jen lidem, kteří ve skupině do konce boje zůstali
+  const groups = new Set(s.groups.filter((g) => g.party === party.id).map((g) => g.id));
+  const stayed = new Set(s.members.filter((m) => groups.has(m.group)).map((m) => m.ref.personId));
+  for (const { people, order } of then) {
+    const mine = people.filter((id) => stayed.has(id));
+    if (mine.length > 0) orderPeople(s, { kind: 'order', order, people: mine }, out);
+  }
+}
+
+/**
+ * Rozkaz lidem, kteří byli při jeho zadání v cizím boji (`order` s `fight`): kdo je v tom boji
+ * pořád zapojený, provede ho po propuštění (`engaged.then`; novější rozkaz týmž lidem starší
+ * nahradí) – pokud ho dřív nevyvede sám boj (`released.left`). Ostatní ho provedou hned.
+ */
+function orderAfterFight(
+  s: JourneyState,
+  command: Extract<JourneyCommand, { kind: 'order' }>,
+  by: FightRef,
+  out: TickOut,
+): void {
+  const wanted = new Set(command.people ?? []);
+  for (const party of s.parties) {
+    if (party.engaged === undefined || !sameFight(party.engaged, by)) continue;
+    const groups = new Set(s.groups.filter((g) => g.party === party.id).map((g) => g.id));
+    const people = s.members
+      .filter((m) => m.status === 'active' && !isCaptive(m) && groups.has(m.group))
+      .map((m) => m.ref.personId)
+      .filter((id) => wanted.has(id));
+    if (people.length === 0) continue;
+    const older = (party.engaged.then ?? [])
+      .map((t) => ({ ...t, people: t.people.filter((id) => !people.includes(id)) }))
+      .filter((t) => t.people.length > 0);
+    party.engaged.then = [...older, { people, order: cloneData(command.order) }];
+  }
+  if (chosenMembers(s, command.people).length > 0) orderPeople(s, command, out);
 }
 
 /**

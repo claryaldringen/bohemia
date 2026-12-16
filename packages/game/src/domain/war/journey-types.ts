@@ -379,9 +379,10 @@ export interface JourneyParty {
    * bojují jako obránci v boji `fightId` výpravy `journeyId` (záměr `engaged`) – skupina stojí,
    * rozkazy hráče jejím lidem neplatí a čekání (`waitDays`) neběží, dokud nepřijde `released`
    * téhož boje. `side` – skupina se do boje přidala k útočníkům (groups.md, bod 30; Úloha A6), chybí –
-   * je mezi napadenými. Chybí – v boji jiné výpravy není.
+   * je mezi napadenými. `then` – rozkazy hráče, které lidé skupiny provedou po konci boje, když je
+   * boj nestihl přijmout (`order` s `fight`). Chybí – v boji jiné výpravy není.
    */
-  engaged?: FightRef & { side?: 'attack' };
+  engaged?: FightRef & { side?: 'attack'; then?: { people: number[]; order: JourneyOrder }[] };
   /**
    * Útok na skupinu, která už bojuje v boji jiné výpravy (groups.md, bod 30; Úloha A6): skupina stojí
    * v dohledu a čeká, až ji ten boj přijme na stranu `side` (záměr `engaged`) – výprava, které boj
@@ -1467,6 +1468,12 @@ export type JourneyCommand =
       kind: 'order';
       order: JourneyOrder;
       people?: number[];
+      /**
+       * Lidé byli při rozkazu v tomto cizím boji – rozkaz v boji nese záměr `defend` do výpravy boje.
+       * Skončí-li boj dřív, než ho ta výprava přijme, zůstal by rozkaz nevyslyšen: kdo je v boji
+       * ještě zapojený, provede ho po propuštění (`engaged.then`), ostatní hned.
+       */
+      fight?: FightRef;
       recruits?: JourneyRecruit[];
       /** Vozy ze vsi – jedou s hloučkem nových lidí `recruits` (Úloha B2). */
       carts?: JourneyCartLoad[];

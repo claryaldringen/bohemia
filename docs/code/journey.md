@@ -1776,6 +1776,10 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
     Sesednout a Pobít / Odvést / Nechat jdou jako ostatním členům do vlastní výpravy (boj neopouštějí);
     `engaged` („V boji.“) zůstal jen u útoku na zvíře lovu. Pohled ukáže napadenou skupinu řiditelnou
     (`controllable` – jen bez dezerce);
+  - boj skončil dřív, než rozkaz přijal – Jdi, Domů a Přes okraj zapíše `defendInFight` i vlastní
+    výpravě lidí (`order` s `fight`): `orderAfterFight` ho zapojeným podrží v `engaged.then` a
+    `release` provede po konci boje, ostatním platí hned. Bez toho lidé zůstali stát, ač hráč dostal
+    potvrzení (16. 12. 2026); vyvede-li je z boje `released.left`, podržený rozkaz už neplatí;
   - krok – `stepJourney` cizí záměry dál zahodí, kromě `defend`; `applyCommand(…, byPlayer)` →
     `defendPeople` (`journey-parties.ts`): jen lidem výpravy `journeyId` v boji (`fighterPrefix` –
     cíl `d:`, host `j:<výprava>:`), jejíž hráč (`fightPlayer`) je hráč záměru; cizí lidé, neznámý či

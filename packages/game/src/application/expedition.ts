@@ -1064,10 +1064,21 @@ async function defendInFight(
   if ('ok' in order) return order;
   let queued = false;
   for (const { ref, people } of byFight.values()) {
+    const now = tickOfMs(input.now.getTime(), deps.world);
+    // týž rozkaz i vlastní výpravě: skončí-li boj dřív, než ho jeho výprava přijme, lidé by zůstali
+    // stát, ač hráč dostal potvrzení (`engaged.then`)
+    if (order.kind !== 'attack' && order.kind !== 'assault') {
+      const own = await deps.journeys.addIntent(journeyId, {
+        tick: Math.max(now, journey.tick) + INTENT_LEAD_TICKS,
+        byPlayer: input.playerId,
+        body: { kind: 'order', order, people, fight: ref },
+      });
+      if (own !== null) queued = true;
+    }
     const point = await deps.journeys.checkpoint(ref.journeyId);
     if (point === null) continue;
     const since = upgradeJourney(point.state).tick;
-    const tick = Math.max(tickOfMs(input.now.getTime(), deps.world), since) + INTENT_LEAD_TICKS;
+    const tick = Math.max(now, since) + INTENT_LEAD_TICKS;
     const body: JourneyCommand = {
       kind: 'defend',
       fightId: ref.fightId,

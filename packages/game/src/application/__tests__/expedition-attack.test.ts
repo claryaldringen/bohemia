@@ -262,8 +262,14 @@ describe('commandParty – Útok', () => {
         journeyId: 'jny-1',
       });
     }
-    const added = w.journeys.intents.slice(before);
-    expect(added.map((i) => [i.journeyId, i.byPlayer])).toEqual(commands.map(() => ['jb', 'pa']));
+    const all = w.journeys.intents.slice(before);
+    // Jdi a Domů dostane i vlastní výprava – provede je, skončí-li boj dřív, než je přijme
+    expect(all.filter((i) => i.journeyId === 'jny-1').map((i) => i.body)).toMatchObject([
+      { kind: 'order', people: [20, 22], order: { kind: 'home' }, fight: { journeyId: 'jb' } },
+      { kind: 'order', people: [20, 22], order: { kind: 'go' }, fight: { journeyId: 'jb' } },
+    ]);
+    const added = all.filter((i) => i.journeyId === 'jb');
+    expect(added.map((i) => i.byPlayer)).toEqual(commands.map(() => 'pa'));
     expect(added.map((i) => i.body)).toMatchObject([
       { kind: 'defend', fightId: 1, journeyId: 'jny-1', people: [20, 22], order: { kind: 'home' } },
       {
@@ -327,6 +333,7 @@ describe('commandParty – Útok', () => {
     expect(home).toEqual({ ok: true, journeyId: 'jny-1' });
     const added = w.journeys.intents.slice(before);
     expect(added.map((i) => [i.journeyId, i.body.kind])).toEqual([
+      ['jny-1', 'order'],
       ['jb', 'defend'],
       ['jny-1', 'order'],
     ]);
