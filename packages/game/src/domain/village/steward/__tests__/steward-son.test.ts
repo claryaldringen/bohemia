@@ -125,6 +125,33 @@ describe('odchod syna (krok 2)', () => {
     expect(s.steward?.replan).toBe(true);
   });
 
+  it('místo napřed: předchozí syn bez vsi nebo všechny sousední mapy obsazené – nikdo neodejde (CR 2026-12-15)', () => {
+    // předchozí záznam čeká na vybavení – další syn počká
+    const waiting = lordVillage();
+    expect(stewardDeparture(waiting, AUG31, barren, barrenObstacles)).toBe(true);
+    const people = waiting.people.length;
+    expect(stewardDeparture(waiting, AUG31 + 365, barren, barrenObstacles)).toBe(false);
+    expect(waiting.people.length).toBe(people);
+    // na všech 8 sousedních mapách stojí ves, o které ves ví – syn by neměl kam
+    const full = lordVillage();
+    const steps = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+    full.nearby = {
+      day: AUG31 - 10,
+      self: { villageId: 'a', name: 'Lhota' },
+      villages: steps.map((firstStep, i) => ({
+        villageId: `v${i}`,
+        name: `V${i}`,
+        cells: 1,
+        firstStep,
+      })),
+    };
+    expect(stewardDeparture(full, AUG31, barren, barrenObstacles)).toBe(false);
+    expect(full.steward?.departures ?? []).toHaveLength(0);
+    // jedna mapa volná – odejde
+    full.nearby.villages.pop();
+    expect(stewardDeparture(full, AUG31, barren, barrenObstacles)).toBe(true);
+  });
+
   it('jindy než 31. 8., s vypnutým správcem, s místem na pole nebo bez syna nikdo neodejde', () => {
     const s = lordVillage();
     expect(stewardDeparture(s, AUG31 - 1, barren, barrenObstacles)).toBe(false);

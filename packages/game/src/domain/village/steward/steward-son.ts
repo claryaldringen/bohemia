@@ -37,8 +37,15 @@ import {
   type StewardSoil,
 } from './steward-outlook';
 import { isStewardOn, pruneStewardBuilt } from './steward-state';
+import { returnStrandedStewardDepartures } from './steward-son-return';
 import { DIRECTIONS, builtTrail } from '../trade/trail';
-import type { Person, StewardDeparture, StewardDirection, VillageState } from '../types';
+import type {
+  Direction8,
+  Person,
+  StewardDeparture,
+  StewardDirection,
+  VillageState,
+} from '../types';
 import { freeManorSite } from '../people/village-site';
 import { settlersBringPlague, villageHasPlague } from '../disasters/plague-carriers';
 
@@ -370,11 +377,16 @@ export function stewardDeparture(
   // past osiva (hlad i bez přelidnění) a přelidnění mapy: odchod bez ohledu na místo na pole –
   // přelidněná mapa žádné další pole neunese a hladovějící ves další pole nezachrání
   if (!crowded && !hungry) return false;
+  // předchozí syn ještě nemá ves (schránka čeká na vybavení) – správce počká
+  if (pendingStewardDepartures(state).length > 0) return false;
   const son = departingSon(state, day);
   if (!son) return false;
   const seed = deriveSeed(state.seed, `steward-son:${day}`);
   const name = suggestVillageName(seed);
   const directions = stewardDirections(state, landscape, day);
+  // místo napřed: na všech sousedních mapách stojí ves, o které ves ví (`nearby`) – syn by neměl
+  // kam, správce počká (nikdo se neztratí; co ves neví – řeka, prázdná cizí mapa –, vrátí use-case)
+  if (!directions.some((d) => !knownNeighbour(state, d.direction))) return false;
   const direction = directions[0]?.direction;
   // akce běží na vsi dopočítané do dneška (`lastDay` uprostřed dopočtu drží den jeho začátku)
   const lastDay = state.lastDay;
@@ -403,6 +415,11 @@ export function stewardDeparture(
   return true;
 }
 
+/** Stojí na sousední mapě ve směru `direction` ves, o které ves ví (okolí `nearby`)? */
+function knownNeighbour(state: VillageState, direction: Direction8): boolean {
+  return state.nearby?.villages.some((v) => v.cells === 1 && v.firstStep === direction) === true;
+}
+
 // --- schránka --------------------------------------------------------------------------
 
 /** Záznamy schránky, pro které ještě nevznikla ves. */
@@ -412,20 +429,27 @@ export function pendingStewardDepartures(state: VillageState): StewardDeparture[
   );
 }
 
-/** Nezdařené vybavení záznamu `id` se započítá (`attempts`); neznámý či vybavený záznam – týž stav. */
-export function failStewardDeparture(state: VillageState, id: number): VillageState {
+/**
+ * Nezdařené vybavení záznamu `id` se započítá (`attempts`); po `STEWARD.departureAttempts` pokusech
+ * se osadníci vrátí domů (`returnStrandedStewardDepartures`, kronika v den `day` – dnešek vsi).
+ * Neznámý či vybavený záznam – týž stav.
+ */
+export function failStewardDeparture(state: VillageState, id: number, day: number): VillageState {
   const departures = state.steward?.departures;
   const record = departures?.find((d) => d.id === id);
   if (!state.steward || !departures || !record || record.villageId !== undefined) return state;
-  return {
-    ...state,
-    steward: {
-      ...state.steward,
-      departures: departures.map((d) =>
-        d.id === id ? { ...d, attempts: (d.attempts ?? 0) + 1 } : d,
-      ),
+  return returnStrandedStewardDepartures(
+    {
+      ...state,
+      steward: {
+        ...state.steward,
+        departures: departures.map((d) =>
+          d.id === id ? { ...d, attempts: (d.attempts ?? 0) + 1 } : d,
+        ),
+      },
     },
-  };
+    day,
+  );
 }
 
 /**

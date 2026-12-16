@@ -285,7 +285,7 @@ function settleDepartures(colonies: Colony[], sizes: number[]): void {
   for (const colony of [...colonies]) {
     for (const record of pendingStewardDepartures(colony.state)) {
       if (colonies.length >= MAX_COLONIES || !record.settlers) {
-        colony.state = failStewardDeparture(colony.state, record.id);
+        colony.state = failStewardDeparture(colony.state, record.id, colony.state.lastDay);
         continue;
       }
       // jedna ves, jedna mapa (Martin 1. 11. 2026) – syn odchází vždy na novou mapu
@@ -305,7 +305,7 @@ function settleDepartures(colonies: Colony[], sizes: number[]): void {
             })
           : null;
       if (!founded?.ok) {
-        colony.state = failStewardDeparture(colony.state, record.id);
+        colony.state = failStewardDeparture(colony.state, record.id, colony.state.lastDay);
         continue;
       }
       sizes.push(record.settlers.people.length);
