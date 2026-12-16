@@ -1,7 +1,9 @@
 // Identita světa při startu (docs/code/world.md – Identita světa): kdy se hlídá a co chyba říká.
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_WORLD } from '@bohemia/game';
+import type { Database } from '@bohemia/db';
 import {
+  checkWorldIdentity,
   worldIdentityDifferences,
   worldIdentityFromEnv,
   worldIdentityMode,
@@ -33,6 +35,20 @@ describe('identita světa', () => {
     });
     // ostrý běh bez seedu se nepustí vůbec (worldSeed)
     expect(() => worldIdentityFromEnv({ NODE_ENV: 'production' })).toThrow(/WORLD_SEED/);
+  });
+
+  it('nepřipravená databáze: ostrý běh skončí chybou, e2e jen varuje', async () => {
+    const db = {
+      insert: () => {
+        throw new Error('databáze neexistuje');
+      },
+    } as unknown as Database;
+    const warnings: string[] = [];
+    const warn = (message: string): void => void warnings.push(message);
+    await expect(checkWorldIdentity(db, PROD, warn)).rejects.toThrow('databáze neexistuje');
+    expect(warnings).toEqual([]);
+    await checkWorldIdentity(db, { ...PROD, BOHEMIA_DEV_TOOLS: '1' }, warn);
+    expect(warnings).toHaveLength(1);
   });
 
   it('rozdíly vypíše česky po proměnných, seed bez hodnoty (je tajný)', () => {

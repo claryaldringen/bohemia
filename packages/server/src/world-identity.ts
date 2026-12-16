@@ -40,7 +40,8 @@ export function worldIdentityDifferences(stored: WorldIdentity, env: WorldIdenti
 /**
  * Při startu webu nebo workeru: v produkci zapíše identitu světa z prostředí, když v databázi ještě
  * není (první start), a porovná ji s uloženou. Ostrý svět při rozdílu vyhodí chybu – proces nesmí
- * běžet (jiný dnešek nebo jiná kostra světa než u uložených sídel); e2e rozdíl jen ohlásí `warn`.
+ * běžet (jiný dnešek nebo jiná kostra světa než u uložených sídel); e2e rozdíl i nepřipravenou
+ * databázi jen ohlásí `warn`.
  */
 export async function checkWorldIdentity(
   db: Database,
@@ -50,7 +51,15 @@ export async function checkWorldIdentity(
   const mode = worldIdentityMode(env);
   if (mode === 'off') return;
   const expected = worldIdentityFromEnv(env);
-  const stored = await claimWorldIdentity(db, expected);
+  let stored: WorldIdentity;
+  try {
+    stored = await claimWorldIdentity(db, expected);
+  } catch (error) {
+    // e2e: Playwright pustí server dřív, než `globalSetup` databázi založí a zmigruje
+    if (mode === 'enforce') throw error;
+    warn('Identita světa se neověřila – databáze ještě není připravená.');
+    return;
+  }
   const differences = worldIdentityDifferences(stored, expected);
   if (differences.length === 0) return;
   const message =
