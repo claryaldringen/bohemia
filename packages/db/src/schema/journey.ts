@@ -3,8 +3,10 @@ import {
   bigint,
   boolean,
   index,
+  integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -59,6 +61,52 @@ export const journeyCheckpoint = pgTable(
     index('journey_checkpoint_outbox_idx')
       .on(table.journeyId)
       .where(sql`${table.outbox} IS NOT NULL`),
+  ],
+);
+
+/**
+ * Bariéra ves × výprava (docs/code/war.md – Bariéra dopočtu): políčka, na kterých výprava stojí
+ * (skupiny a běžící poslové), a den, do kterého je spočítaná (`through` = `throughDay`, jinak
+ * `day − 1`). Řádky má jen výprava, která něco drží (`status = 'active'`, nebo nedoručené události
+ * v `outbox`). Píše je jen trigger `journey_hold_refresh` (migrace 0070) ve stejné transakci jako
+ * zápis bodu nebo stavu výpravy – každou cestou zápisu (repozitář, e2e pomocníci). Ves se k políčku
+ * přiřadí až při čtení – sídlo se může přesunout a nová ves vzniknout i u stojící skupiny.
+ */
+export const journeyHoldCell = pgTable(
+  'journey_hold_cell',
+  {
+    journeyId: uuid('journey_id')
+      .notNull()
+      .references(() => journeyCheckpoint.journeyId, { onDelete: 'cascade' }),
+    x: integer('x').notNull(),
+    y: integer('y').notNull(),
+    through: integer('through'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.journeyId, table.x, table.y] }),
+    index('journey_hold_cell_xy_idx').on(table.x, table.y),
+  ],
+);
+
+/**
+ * Bariéra ves × výprava – vsi, které výprava drží bez ohledu na vzdálenost: varování (`alarmed` –
+ * ves ve varování, kandidát hradiště, hradiště skupiny uprchlíků, domov a cíl nájezdu běžící
+ * výpravy) a nedoručené události do vsi. `day` = nejmenší z `through` (jen `alarmed`) a dnů
+ * událostí − 1; null – ves jen jde přednostně. Píše ji trigger jako `journey_hold_cell`.
+ */
+export const journeyHoldVillage = pgTable(
+  'journey_hold_village',
+  {
+    journeyId: uuid('journey_id')
+      .notNull()
+      .references(() => journeyCheckpoint.journeyId, { onDelete: 'cascade' }),
+    villageId: uuid('village_id').notNull(),
+    alarmed: boolean('alarmed').notNull(),
+    day: integer('day'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.journeyId, table.villageId] }),
+    index('journey_hold_village_idx').on(table.villageId),
   ],
 );
 

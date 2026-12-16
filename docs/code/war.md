@@ -1465,13 +1465,21 @@ Plán 2026-11-03 – rozhodnutí 13, Úloha 6.7. Ves čeká jen na tažení u se
   všechny spočtené – `dayOfTick(tick + 1) − 1`, počítá ho každý takt, úložiště tak hodiny nepotřebuje;
   bod bez něj → `day − 1`), nedoručené události `outbox` mez sníží na svůj den − 1 (i u vsi daleko –
   posel, kronika). `holdDay`, `heldDay(today, lastDay, limit)` (nikdy pod spočítaný `lastDay`).
-  Adaptér `db/adapters/village-holds.ts` (`createVillageHolds` – CTE nad aktivními body:
-  `state->'groups'`, `state->'alarm'` a `outbox` se rozbalí jednou na tažení; aktivní tažení najde
-  index `campaign_status_idx`, body s nedoručenými událostmi částečný index
-  `campaign_checkpoint_outbox_idx` – body skončených tažení se nečtou; body výjezdů vojvody stejně,
-  navíc drží domovskou ves běžícího výjezdu – journey.md, Úložiště; `villagesNearCampaigns`
-  – přednostní vsi = všechny držené vsi kromě těch jen s nedoručenou událostí), úložiště vsí ho
-  nese jako `VillageRepository.holds` (patří k dopočtu jako schránka; `cachedVillages` ho propouští).
+  Adaptér `db/adapters/village-holds.ts` (`createVillageHolds`) čte tabulky `journey_hold_cell`
+  (políčka skupin a běžících poslů výpravy s jejím `through`, index `(x, y)`) a
+  `journey_hold_village` (vsi varování, domov a cíle nájezdů běžící výpravy – `alarmed` –, nedoručené
+  události; `day` = nejmenší z `through` a dnů událostí − 1, index `village_id`): mez vsi = nejmenší
+  `day` řádků políček do jednoho od sídla a řádků vsi – cílený dotaz podle vsi. Tabulky přepočítá
+  trigger `journey_hold_refresh` (migrace 0070; perf-server.md nález 3) ve stejné transakci jako
+  každý zápis bodu (`state`, `outbox`) nebo `status` výpravy – i přímé SQL e2e pomocníků; mění jen
+  změněné řádky. Řádky má jen výprava aktivní nebo s nedoručenými událostmi (skončená nedrží nic,
+  ani domov); ves se k políčku přiřadí až při čtení (sídlo se může přesunout). Souběh: trigger čte
+  bod `FOR SHARE` – zápis bodu a změna `status` se vystřídají a pozdější přepočítá z obou nových
+  hodnot. Výsledek je stejný jako dřívější rozbalení stavu všech výprav při každém čtení
+  (`village-holds-table.db.test.ts` – shoda po náhodných zápisech všemi cestami, v každém snímku při
+  souběhu a po doplnění migrací). `villagesNearCampaigns` – přednostní vsi = všechny držené vsi kromě
+  těch jen s nedoručenou událostí. Úložiště vsí ho nese jako `VillageRepository.holds` (patří
+  k dopočtu jako schránka; `cachedVillages` ho propouští).
 - **Dopočet vsi** – `updateVillage` se zeptá na mez při každém pokusu a dopočítá ves jen do
   `heldDay`; akce `change` dostane ves k tomu dni. `advancePlayer` vezme meze všech vsí hráče jedním
   dotazem: ves na mezi se nenačítá a do nejstaršího dne dávky se nepočítá (nebrzdí ostatní vsi);

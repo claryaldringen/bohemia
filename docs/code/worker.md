@@ -11,7 +11,9 @@ vstupní bod (composition root) jako web – žádná herní logika, jen plánov
 - `npm run dev:web` – jen web; `npm run worker` – jen worker (`tsx src/main.ts`).
 - Konfigurace z prostředí, vzor `apps/worker/.env.example`. `DATABASE_URL`, `WORLD_START`,
   `WORLD_END` se čtou i z `apps/web/.env.local` (proměnné z prostředí mají přednost) – web a worker
-  musí mít stejnou databázi i stejný „dnešek“. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
+  musí mít stejnou databázi i stejný „dnešek“. Ostrý worker (`NODE_ENV=production`) hned po
+  připojení k databázi zapíše nebo porovná identitu světa (`checkWorldIdentity`) a při rozdílu
+  skončí s chybou – `docs/code/world.md`, Identita světa. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
   `WORKER_IDLE_MS` (5000), `WORKER_PAUSE_MS` (20), `WORKER_LANDSCAPES` (128),
   `WORKER_LANDSCAPE_MB` (256 – mez krajin v paměti podle bajtů), `WORKER_CAMPAIGN_MAPS` (64 – strop
   prázdných map výprav), `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky výprav), `WORKER_LOG`
@@ -97,9 +99,10 @@ Plán 2026-11-03 – Úloha 6.7; `docs/code/war.md` – Bariéra dopočtu. Ves, 
 předchozí den – worker ji proto bere **přednostně**:
 
 - `advanceWorldStep` se na začátku kola zeptá `WorldQueue.priorityVillages()` (adaptér
-  `villagesNearCampaigns` – políčka skupin aktivních bodů tažení i výjezdů vojvody × sídla do políčka
-  od nich) a jejich mezí
-  `VillageHolds.limitOf`; meze předá `queue.behind(worldDay, limit, holds)`: ves na své mezi není
+  `villagesNearCampaigns` – políčka skupin výprav z tabulky `journey_hold_cell` × sídla do políčka
+  od nich a vsi varování z `journey_hold_village`; tabulky drží trigger – war.md, Bariéra dopočtu)
+  a jejich mezí `VillageHolds.limitOf` (cílený dotaz podle vsi – stav výprav se při čtení
+  nerozbaluje); meze předá `queue.behind(worldDay, limit, holds)`: ves na své mezi není
   pozadu (žádné kolo naprázdno, nezabírá místo ve frontě), hráč s přednostní vsí pod mezí jde první,
   pak podle zpoždění. Bez tažení stejný dotaz i pořadí jako dřív.
 - `WorldStep.held` = počet přednostních vsí; nic pozadu a `held > 0` → smyčka spí jen `HELD_WAKE_MS`

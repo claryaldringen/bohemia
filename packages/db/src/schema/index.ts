@@ -27,3 +27,4 @@ export * from './merchant-caravan';
 export * from './caravan-raid';
 export * from './world-report';
 export * from './travel-leg';
+export * from './world-identity';

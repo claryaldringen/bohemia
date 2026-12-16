@@ -30,13 +30,16 @@ export function worldDayOf(nowMs: number, world: WorldClock): WorldDay {
  */
 export const DEFAULT_WORLD_SEED = 500_001;
 
-/** Proměnné prostředí, ze kterých se čte seed světa a vypínač vývojových nástrojů. */
-type WorldEnv = Partial<
-  Record<'NODE_ENV' | 'NEXT_PHASE' | 'WORLD_SEED' | 'BOHEMIA_DEV_TOOLS', string>
+/** Proměnné prostředí, ze kterých se čte svět, seed světa a vypínač vývojových nástrojů. */
+export type WorldEnv = Partial<
+  Record<
+    'NODE_ENV' | 'NEXT_PHASE' | 'WORLD_START' | 'WORLD_END' | 'WORLD_SEED' | 'BOHEMIA_DEV_TOOLS',
+    string
+  >
 >;
 
 /** Běží ostrý proces (web `next start`, worker s NODE_ENV=production)? Build Next.js ne. */
-function isProductionRun(env: WorldEnv): boolean {
+export function isProductionRun(env: WorldEnv): boolean {
   return env.NODE_ENV === 'production' && env.NEXT_PHASE !== 'phase-production-build';
 }
 

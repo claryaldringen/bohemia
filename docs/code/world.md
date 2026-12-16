@@ -107,6 +107,32 @@ místo pro sídlo…`. Ve hře tvar dává `seatWorld(worldSeed)` (`placement.ts
   jen živé rody hráčů s nejmenším počtem vsí ≥ 2; stejný jazyk první, uvnitř skupiny pořadí
   z `deriveSeed(seed, houseId)`; prázdná nabídka = `[]` (newcomers.md – Nabídka pánů).
 
+## Identita světa
+
+Začátek a konec světa (`WORLD_START`, `WORLD_END`, bez nich ostrý svět `OFFICIAL_WORLD`) a seed
+(`WORLD_SEED`) čte každý proces z prostředí (`currentWorld`, `worldSeed` – `packages/server/src/world.ts`).
+Aby web a worker nemohly po spuštění běžet s jiným světem (jiný dnešek, jiná kostra světa a krajiny
+políček než u uložených sídel – arch-web-ops.md nález 3), drží databáze jejich **identitu**:
+
+- Tabulka `world_identity` (migrace 0071) – jediný řádek (`id = 1`, kontrola): `start_at`, `end_at`,
+  `seed`, `created_at`. Adaptér `claimWorldIdentity(db, identity)` (`db/adapters/world-identity.ts`)
+  zapíše řádek, když chybí (`INSERT … ON CONFLICT DO NOTHING`), a vrátí uložený – dva samostatné
+  příkazy, takže souběžný první start webu i workeru skončí na jednom řádku a oba ho přečtou.
+- `checkWorldIdentity(db, env, warn)` (`packages/server/src/world-identity.ts`) při startu: identita
+  z prostředí (`worldIdentityFromEnv`) proti uložené (`worldIdentityDifferences` – rozdíly česky po
+  proměnných, seed bez hodnoty, je tajný). Režim `worldIdentityMode`: mimo ostrý běh (`NODE_ENV` ≠
+  `production`, build Next.js) nic; produkční build s vývojovými nástroji (`BOHEMIA_DEV_TOOLS=1` –
+  e2e s vlastním testovacím světem a opakovaně používanou databází) zapíše a rozdíl jen ohlásí;
+  ostrý svět při rozdílu vyhodí chybu.
+- Web: `apps/web/instrumentation.ts` (`register` při startu `next start`, jen Node runtime) →
+  `lib/world-identity.ts` `checkWebWorldIdentity` – vlastní krátký pool (`lib/db.ts` je
+  `server-only`), při chybě ji vypíše a proces ukončí (`process.exit(1)`). Worker: `main.ts` hned po
+  připojení k databázi; chybu vypíše `main().catch` a skončí.
+- Env zůstává zdrojem pravdy pro výpočty (`currentWorld` při každém požadavku); identita jen hlídá,
+  že se po prvním ostrém startu nezměnil. Záměrná změna světa (nový svět) = smazat řádek ručně.
+- Testy: `packages/server` `world-identity.test.ts` (režimy, rozdíly) a `world-identity.db.test.ts`
+  (první a další start, souběžný první start obou procesů se stejným i různým prostředím, e2e režim).
+
 ## Kostra světa
 
 Řeky a dálkové stezky, které navazují přes mapy sousedů (návrh `docs/design/world-skeleton.md`,
