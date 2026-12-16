@@ -40,6 +40,7 @@ import {
   createPlayerLocks,
   currentWorld,
   fightDeliveryDeps,
+  landscapeDiskFrom,
   worldDayOf,
 } from '@bohemia/server';
 import { readConfig, redactedUrl } from './config';
@@ -68,8 +69,14 @@ async function main(): Promise<void> {
     log.warn(`spojení s databází spadlo, zkusí se znovu: ${error.message}`);
   });
   const { locks, close: closeLocks } = createPlayerLocks(config.databaseUrl, WORKER_LOCK_POOL_SIZE);
+  // krajiny sídel: LRU v paměti (počet a MB) a pod ní trvalá mezipaměť na disku
+  // (docs/code/worker.md – Mezipaměť krajin na disku); nedostupný disk worker neshodí
+  const landscapeDisk = landscapeDiskFrom(config.landscapeDisk, (message) => log.warn(message));
   const gameDeps = createGameDeps(db, {
-    landscapes: cachedLandscapes(config.landscapes),
+    landscapes: cachedLandscapes(config.landscapes, undefined, {
+      maxBytes: config.landscapeMb * 1024 * 1024,
+      disk: landscapeDisk,
+    }),
     pause: computePause(),
     locks,
   });
@@ -347,6 +354,9 @@ async function main(): Promise<void> {
       worldSeed: gameDeps.worldSeed,
       // vstupy zemských stezek sousedních vsí ze souhrnů (trade.md – Pokračování na sousední mapě)
       trailExits: createTrailExitSource(db),
+      // strop paměti prázdných map; mapa, která vypadla, se načte z disku
+      maxCapacity: config.campaignMaps,
+      disk: landscapeDisk,
     }),
     // upozornění „Cizí vojsko u …“ a neškodná vojska pána a vazalů (war.md – Obránci)
     watchers: villageWatchers({
@@ -401,11 +411,21 @@ async function main(): Promise<void> {
     passages: gameDeps.passages,
     memory: newCampaignMemory<JourneyState>(),
   };
+  let campaignCapped = false;
   const journeyLoop: JourneyLoopDeps = {
     journeys: (input) => {
       // mezipaměť prázdných map pojme všechny mapy, které výpravy čtou (docs/code/worker.md – Výkon)
-      // – krajina mapy se skupinou se mezi koly negeneruje znovu, ať je skupin kolik chce
-      campaignDeps.cells.reserve(cellsInNeed(journeyDeps.memory));
+      // – krajina mapy se skupinou se mezi koly negeneruje znovu; nad stropem (`WORKER_CAMPAIGN_MAPS`)
+      // se mapy střídají – jednou za překročení varování
+      const needed = cellsInNeed(journeyDeps.memory);
+      const capped = campaignDeps.cells.reserve(needed) < needed;
+      if (capped && !campaignCapped) {
+        log.warn(
+          `výpravy stojí na ${needed} mapách, v paměti nejvýš ${config.campaignMaps} ` +
+            '(WORKER_CAMPAIGN_MAPS) – mapy se mezi koly načítají znovu',
+        );
+      }
+      campaignCapped = capped;
       return stepJourneys({ ...journeyDeps, world: currentWorld() }, input);
     },
     now: () => Date.now(),
@@ -428,7 +448,11 @@ async function main(): Promise<void> {
   log.info(
     `start – databáze ${redactedUrl(config.databaseUrl)}, ` +
       `svět ${today.ok ? `den ${today.day}` : today.state.status}, ` +
-      `dávka ${config.stepDays} dní, ${config.limit} hráčů na kolo`,
+      `dávka ${config.stepDays} dní, ${config.limit} hráčů na kolo, ` +
+      `krajiny ${config.landscapes} / ${config.landscapeMb} MB v paměti, ` +
+      (landscapeDisk
+        ? `na disku ${landscapeDisk.dir} (nejvýš ${config.landscapeDisk.maxBytes / 1048576} MB)`
+        : 'bez mezipaměti na disku'),
   );
 
   try {

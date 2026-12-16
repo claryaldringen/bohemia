@@ -1,0 +1,1 @@
+CREATE INDEX "settlement_owner_active_idx" ON "settlement" USING btree ("owner_id") WHERE "settlement"."archived_at" IS NULL;

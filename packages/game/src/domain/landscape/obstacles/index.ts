@@ -5,6 +5,7 @@ export {
   obstacleGroups,
   obstaclesOf,
   packObstacles,
+  rememberObstacles,
   scatterContext,
   type ObstacleGroups,
 } from './generate';

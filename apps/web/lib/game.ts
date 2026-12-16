@@ -16,8 +16,9 @@ import {
   type DbChange,
 } from '@bohemia/db';
 import {
+  LANDSCAPE_CACHE_MB,
   LANDSCAPE_CACHE_SIZE,
-  cachedLandscapes,
+  lazyServerLandscapes,
   cachedVillages,
   computePause,
   createGameDeps,
@@ -62,7 +63,14 @@ import { exclusivePlayers, exclusivePlayerShared } from './exclusive';
 import { formatWorldState } from './game-date';
 import { clearSkipProgress, reportSkipProgress } from './skip-progress';
 
-const landscapes = cachedLandscapes(LANDSCAPE_CACHE_SIZE);
+// krajiny sídel: LRU v paměti (počet a MB) a trvalá mezipaměť na disku sdílená s workerem
+// (docs/code/worker.md – Mezipaměť krajin na disku)
+const landscapes = lazyServerLandscapes(
+  LANDSCAPE_CACHE_SIZE,
+  LANDSCAPE_CACHE_MB * 1024 * 1024,
+  process.env,
+  (message) => console.warn(`[web] ${message}`),
+);
 
 /**
  * Composition root: use-case vstupu do hry s Drizzle repozitářem, kryptografickými seedy

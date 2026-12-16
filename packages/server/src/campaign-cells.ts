@@ -4,6 +4,7 @@ import {
   CURRENT_LAYER_VERSIONS,
   emptyCellLandscape,
   obstaclesOf,
+  rememberObstacles,
   SEAT_CELL,
   settlementLandscape,
   trailEntriesOf,
@@ -11,7 +12,9 @@ import {
   type CampaignMap,
   type GridCell,
   type JourneyCells,
+  type Landscape,
   type LandscapeSource,
+  type ObstacleLayer,
   type Settlement,
   type SettlementRepository,
   type TrailEntry,
@@ -20,9 +23,16 @@ import {
   type VillageRepository,
 } from '@bohemia/game';
 import { LruCache } from './landscape-cache';
+import type { LandscapeDisk } from './landscape-disk';
 
 /** Kolik krajin prázdných políček držet pro tažení (krajina s vrstvou překážek ≈ 2 MB). */
 export const CAMPAIGN_CELL_CACHE_SIZE = 16;
+/**
+ * Strop paměti prázdných map, ať je skupin kolik chce (≈ 2 MB na mapu s vrstvou překážek a k tomu
+ * mřížky pochodu, které žijí s mapou) – nad ním se mapy střídají a načítají znovu (z disku
+ * v milisekundách, bez disku vygenerují). Worker: `WORKER_CAMPAIGN_MAPS`.
+ */
+export const CAMPAIGN_CELL_CACHE_MAX = 64;
 
 /**
  * Mapy políček pro tažení a výjezdy (i mapa vsi výpravy místní mřížky rodu – `villageMapOf`)
@@ -33,9 +43,10 @@ export interface WorkerCampaignCells extends JourneyCells {
    * Kolo workeru bude číst `cells` map (`cellsInNeed` – políčka z paměti tažení i výjezdů): LRU
    * prázdných map pojme všechny a k tomu `CAMPAIGN_CELL_CACHE_SIZE` nových (nejméně tolik), takže
    * se krajina mapy, na které skupina stojí, mezi koly negeneruje znovu (≈ 250–350 ms za mapu), ať
-   * je skupin kolik chce. Po ústupu potřeby se LRU zmenší zpět.
+   * je skupin kolik chce – nejvýš však `maxCapacity` (strop paměti). Po ústupu potřeby se LRU
+   * zmenší zpět. Vrátí velikost LRU – menší než `cells` = mapy se mezi koly střídají.
    */
-  reserve(cells: number): void;
+  reserve(cells: number): number;
 }
 
 /** Sousedních políček mapy (8 směrů) – výstupy stezek se čtou ze všech. */
@@ -69,10 +80,16 @@ export function createCampaignCells(deps: {
   landscapes: LandscapeSource;
   worldSeed: number;
   capacity?: number;
+  /** Strop velikosti LRU prázdných map při `reserve` (výchozí `CAMPAIGN_CELL_CACHE_MAX`). */
+  maxCapacity?: number;
   /** Výstupy stezek vsí sousedních políček ze souhrnů (`createTrailExitSource`). */
   trailExits?: TrailExitSource;
+  /** Trvalá mezipaměť krajin na disku – prázdná mapa, která z LRU vypadla, se z ní načte. */
+  disk?: LandscapeDisk | null;
 }): WorkerCampaignCells {
   const base = deps.capacity ?? CAMPAIGN_CELL_CACHE_SIZE;
+  const max = Math.max(base, deps.maxCapacity ?? CAMPAIGN_CELL_CACHE_MAX);
+  const disk = deps.disk ?? null;
   const empty = new LruCache<string, CampaignMap>(base);
   const skeleton = createSkeletonCache(deps.worldSeed);
   // výstupy vsí načtených celé (souhrn bez `trailExits`) podle `id@verze`
@@ -144,12 +161,7 @@ export function createCampaignCells(deps: {
     const key = `${cell.x},${cell.y}`;
     const cached = empty.get(key);
     if (cached) return cached;
-    const { landscape, obstacles } = emptyCellLandscape(
-      deps.worldSeed,
-      cell,
-      CURRENT_LAYER_VERSIONS,
-      skeleton,
-    );
+    const { landscape, obstacles } = emptyCell(cell);
     // povodeň prázdné mapy (zavřené brody pochodu – plán mostů, Úloha 17) ze seedu světa a políčka;
     // mapa sídla bere počasí své vsi (`mapFordsClosed`)
     const map: CampaignMap = {
@@ -163,13 +175,33 @@ export function createCampaignCells(deps: {
     return map;
   }
 
+  /**
+   * Krajina prázdného políčka s vrstvou překážek – z disku, jinak vygenerovat a uložit (klíč:
+   * seed světa, políčko a verze vrstev; kód generátoru hlídá otisk podsložky disku).
+   */
+  function emptyCell(cell: GridCell): { landscape: Landscape; obstacles: ObstacleLayer } {
+    const { terrain, vegetation, fertility, obstacles = 1 } = CURRENT_LAYER_VERSIONS;
+    const key = `cell|${deps.worldSeed}|${cell.x},${cell.y}|${terrain}.${vegetation}.${fertility}.${obstacles}`;
+    const stored = disk?.load(key) ?? null;
+    if (stored !== null && stored.obstacles !== null) {
+      rememberObstacles(stored.landscape, stored.obstacles);
+      return { landscape: stored.landscape, obstacles: stored.obstacles };
+    }
+    const fresh = emptyCellLandscape(deps.worldSeed, cell, CURRENT_LAYER_VERSIONS, skeleton);
+    disk?.save(key, { landscape: fresh.landscape, obstacles: fresh.obstacles });
+    return fresh;
+  }
+
   return {
     reserve(cells) {
-      // krajina prázdného políčka je čistá funkce seedu světa a políčka – víc místa výsledek nemění
-      empty.resize(Math.max(base, cells + base));
+      // krajina prázdného políčka je čistá funkce seedu světa a políčka – víc místa výsledek nemění,
+      // méně jen zpomalí kolo (mapa se načte znovu); strop drží paměť workeru
+      const size = Math.min(max, Math.max(base, cells + base));
+      empty.resize(size);
       // výstupy vsí bez souhrnu: každá mapa má až 8 sousedů – s menší pamětí by se souhrny bez
       // výstupů (vsi uložené dřív) dočítaly celé každé kolo
-      loaded.resize(Math.max(base, NEIGHBOURS * cells + base));
+      loaded.resize(Math.min(NEIGHBOURS * max, Math.max(base, NEIGHBOURS * cells + base)));
+      return size;
     },
     async mapOf(cell) {
       const map = await landOf(cell);
