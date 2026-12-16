@@ -35,7 +35,9 @@ losu (zlatý otisk).
   padne los na každého mistra (`createRandom(deriveSeed(seed, 'lodge-leave:<id>:<den>'))`, v pořadí
   id), bez manželky a dětí ve vsi odchází vždy, jinak s `familyChance`. Počítadla se po losu
   vynulují, i když mistr zůstal. Odchází `masterHousehold` (mistr, manželka, jejich svobodné děti
-  v jeho obydlí) přes `removePeople` s emigranty (směr `MASTER_ORIGIN`) a zápis `master-left`.
+  v jeho obydlí – rod vojvody ves nedá, `keptByLine`: muž rodu ani manželka muže rodu nejde, ani
+  nezletilý vojvoda jako nevlastní syn mistra) přes `removePeople` s emigranty (směr `MASTER_ORIGIN`)
+  a zápis `master-left`. Mistr, kterého drží rod (`keptByLine`), neodchází.
 - **Noví mistři:** `promoteMasters` – za obor bez živého mistra i bez mistra na cestě dostane
   `mason` dospělý (≥ `AGE.fertile`) bez `mason` a `priest` s nejvyšším `masonryXp[obor]` ≥
   `LODGE.masterXpManDays`, při shodě nižší id; zápis `master-promoted`. Nikdo vhodný → obor zůstane

@@ -4,7 +4,13 @@ import { LODGE } from '../../rules';
 import type { MasonCraft, Person, VillageState } from '../../types';
 import { DAY, dwelling, kin, village } from '../../__tests__/kin-fixtures';
 import { arrangeMarriages } from '../marriage';
-import { lodgeLeavingDay, lodgeLifeDay, masonApprentices, promoteMasters } from '../lodge-life';
+import {
+  lodgeLeavingDay,
+  lodgeLifeDay,
+  masonApprentices,
+  masterHousehold,
+  promoteMasters,
+} from '../lodge-life';
 import { canInviteMaster } from '../lodge';
 
 // Odchod mistrů huti a noví mistři (stone-masonry.md – Svoboda, rodina a odchod).
@@ -94,6 +100,64 @@ describe('lodgeLeavingDay', () => {
     const before = structuredClone(state);
     lodgeLifeDay(state, 0, DAY);
     expect(state).toEqual(before);
+  });
+});
+
+describe('odchod mistra a rod vojvody', () => {
+  /** Vdova po vojvodovi (6) si vzala mistra (5) do dvorce; nezletilý vojvoda (10) a jeho bratr (11). */
+  function widowedManor(): VillageState {
+    const state = lodgeVillage([
+      master(5, 'mason', 1, { spouseId: 6 }),
+      { ...kin({ id: 6, age: 35, sex: 'female', home: 1 }), spouseId: 5 },
+      { ...kin({ id: 10, age: 8, sex: 'male', home: 1, mother: 6, father: 9 }), line: true },
+      { ...kin({ id: 11, age: 5, sex: 'male', home: 1, mother: 6, father: 9 }), line: true },
+      kin({ id: 12, age: 6, sex: 'female', home: 1, mother: 6, father: 9 }),
+      kin({ id: 13, age: 1, sex: 'male', home: 1, mother: 6, father: 5 }),
+    ]);
+    state.dynasty = {
+      lordId: 10,
+      lords: [
+        { id: 9, fromDay: 0, toDay: DAY - 400 },
+        { id: 10, fromDay: DAY - 400 },
+      ],
+    };
+    return state;
+  }
+
+  it('domácnost mistra nebere vojvodu ani muže rodu', () => {
+    const state = widowedManor();
+    const ids = masterHousehold(state, state.people[0]!).map((p) => p.id);
+    expect(ids).toEqual([5, 6, 12, 13]);
+  });
+
+  it('mistr, který odejde, nechá vojvodu a jeho bratra ve vsi', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const state = widowedManor();
+      state.seed = seed;
+      for (let i = 0; i <= HUNGRY; i++) lodgeLeavingDay(state, 0.5, DAY + i);
+      if (state.people.some((p) => p.id === 5)) continue;
+      expect(state.people.map((p) => p.id).sort((a, b) => a - b)).toEqual([10, 11]);
+      return;
+    }
+    throw new Error('žádný los mistra neodvedl');
+  });
+
+  it('mistr z rodu vojvody ani žena muže rodu s mistrem neodcházejí', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const state = lodgeVillage([
+        { ...master(5, 'mason', 1), line: true },
+        {
+          ...kin({ id: 6, age: 30, sex: 'female', home: 2 }),
+          mason: 'builder' as const,
+          spouseId: 7,
+        },
+        { ...kin({ id: 7, age: 32, sex: 'male', home: 2 }), line: true, spouseId: 6 },
+      ]);
+      state.seed = seed;
+      state.dynasty = { lordId: 7, lords: [{ id: 7, fromDay: 0 }] };
+      for (let i = 0; i <= HUNGRY; i++) lodgeLeavingDay(state, 0.5, DAY + i);
+      expect(state.people.map((p) => p.id)).toEqual([5, 6, 7]);
+    }
   });
 });
 

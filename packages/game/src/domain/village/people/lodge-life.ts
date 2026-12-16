@@ -1,6 +1,7 @@
 import { createRandom, deriveSeed } from '../../landscape/random';
 import { AGE, LODGE, MASON_CRAFTS, MASTER_ORIGIN } from '../rules';
 import type { ChronicleEvent, MasonCraft, Person, VillageState } from '../types';
+import { keptByLine } from './dynasty';
 import { removePeople } from './kinship';
 import { villageHappiness } from './happiness';
 import { ageYears } from './people';
@@ -8,13 +9,20 @@ import { ageYears } from './people';
 // Odchod mistrů huti a noví mistři (stone-masonry.md – Svoboda, rodina a odchod, Zkušenost a noví
 // mistři). Ves bez huti nic z toho nepočítá a nelosuje.
 
-/** Domácnost mistra: manželka a jejich svobodné děti v jeho obydlí. */
+/**
+ * Domácnost mistra: manželka a jejich svobodné děti v jeho obydlí. Rod vojvody ves nedá – muž rodu
+ * (i nezletilý vojvoda, nevlastní syn mistra) ani manželka muže rodu s mistrem neodchází
+ * (`keptByLine`; lord.md – Rod vojvody).
+ */
 export function masterHousehold(state: VillageState, master: Person): Person[] {
-  const spouse = state.people.find((p) => p.id === master.spouseId);
-  const parents = new Set([master.id, ...(spouse ? [spouse.id] : [])]);
+  const kept = keptByLine(state);
+  const found = state.people.find((p) => p.id === master.spouseId);
+  const spouse = found && !kept(found) ? found : undefined;
+  const parents = new Set([master.id, ...(found ? [found.id] : [])]);
   const children = state.people.filter(
     (p) =>
       p.spouseId === undefined &&
+      !kept(p) &&
       p.dwellingId === master.dwellingId &&
       ((p.fatherId !== undefined && parents.has(p.fatherId)) ||
         (p.motherId !== undefined && parents.has(p.motherId))),
@@ -35,7 +43,8 @@ function hasFamily(state: VillageState, master: Person): boolean {
  * (`happinessBelow`) zůstávají pod mezí, jinak se vynulují. Po dosažení `hungryDays` nebo
  * `unhappyDays` rozhodne jeden los na mistra (ze seedu vsi, id mistra a dne – nezávisí na kouscích
  * dopočtu): bez manželky a dětí ve vsi odchází vždy, jinak s šancí `familyChance`; odchází s celou
- * domácností (`removePeople` s emigranty) a kronika to zapíše. Počítadla se po losu vynulují
+ * domácností (`masterHousehold` – bez mužů rodu vojvody; `removePeople` s emigranty) a kronika to
+ * zapíše. Mistr z rodu vojvody nebo žena muže rodu (`keptByLine`) neodchází. Počítadla se po losu vynulují
  * (mistr, který zůstal, dostane další los až po další mezi). Ves bez huti nic.
  */
 export function lodgeLeavingDay(state: VillageState, foodCoverage: number, day: number): void {
@@ -67,7 +76,9 @@ export function lodgeLeavingDay(state: VillageState, foodCoverage: number, day: 
   const leaving = new Set<number>();
   const events: ChronicleEvent[] = [];
   const masters = state.people.filter((p) => p.mason !== undefined).sort((a, b) => a.id - b.id);
+  const kept = keptByLine(state);
   for (const master of masters) {
+    if (kept(master)) continue;
     const random = createRandom(deriveSeed(state.seed, `lodge-leave:${master.id}:${day}`));
     const roll = random.next();
     if (hasFamily(state, master) && roll >= LODGE.leaving.familyChance) continue;
