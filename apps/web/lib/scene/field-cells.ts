@@ -295,6 +295,9 @@ export interface CornerRounding {
   rounded(cell: TileCell): boolean;
 }
 
+/** Bitová maska okolí 3 × 3, ve kterém všechny čtverce patří do sjednocení. */
+const FULL_MASK = 0b111111111;
+
 /**
  * Krytí pole s měkkým okrajem: 1 uvnitř sjednocení čtverců dál než `softM` od jeho hranice,
  * k hranici klesá na 0 (venku 0). Mezi sousedními čtverci pole žádný šev. Vzdálenost se měří
@@ -357,6 +360,9 @@ export function cellsCoverage(
     const cell = frame.cellAt(x, z);
     const mask = neighbourMask(cell.x, cell.y);
     if (mask < 0) return 0;
+    // všech devět čtverců patří k poli – bod je od hranice dál než `deepest` a i s největším
+    // odsunem okraje (`inset` ≤ `maxM`) je krytí 1; většina bodů velkého pole
+    if (mask === FULL_MASK) return 1;
     let distance = deepest;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
@@ -381,6 +387,7 @@ export function cellsCoverage(
         }
       }
     }
+    if (distance >= deepest) return 1;
     // nepravidelný okraj – hranice se místy odsune dovnitř (pole není jako podle pravítka)
     return smoothstep(0, softM, distance - (inset ? inset.at(wx, wz) : 0));
   };

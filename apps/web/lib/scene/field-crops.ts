@@ -585,7 +585,7 @@ export function fieldPlants(
     const done = view.work === null ? 1 : workSteps(view.work);
     const lookAt = (w: number): FieldLook | null =>
       view.work === null ? view.look : w < done ? view.look : view.before;
-    addCrops(plants, part, frame, lookAt, coverage, view.tint, view.weather);
+    addCrops(plants, part, frame, lookAt, view.work !== null, coverage, view.tint, view.weather);
     addStooks(plants, part, frame, lookAt, done, view.work !== null, coverage);
     addWeeds(plants, part, frame, lookAt, coverage);
   }
@@ -597,6 +597,7 @@ function addCrops(
   part: CropSquare,
   frame: WorkFrame,
   lookAt: (w: number) => FieldLook | null,
+  split: boolean,
   coverage: (x: number, z: number) => number,
   tint?: Rgb,
   weather?: PartWeather,
@@ -610,6 +611,11 @@ function addCrops(
   const alongCount = Math.floor((2 * half) / SOW_CELL_M.along);
   const cellV = (2 * half) / acrossCount;
   const cellU = (2 * half) / alongCount;
+  const cropOf = (look: FieldLook | null): LookStyle['crop'] | null =>
+    look ? lookStyle(look, part.crop, part.bloom).crop : null;
+  // díl, na kterém se nepracuje (`split`), má všude týž vzhled – určí se jednou
+  const whole = split ? null : cropOf(lookAt(0));
+  if (!split && !whole) return;
   for (let r = 0; r < acrossCount; r++) {
     for (let s = 0; s < alongCount; s++) {
       const u = -half + (s + random()) * cellU;
@@ -621,9 +627,10 @@ function addCrops(
       const size = 0.88 + random() * 0.24;
       const shade = 0.86 + random() * 0.22;
       const rank = random();
-      const look = lookAt(workAt(frame, part, x, z));
-      const crop = look ? lookStyle(look, part.crop, part.bloom).crop : null;
+      const crop = split ? cropOf(lookAt(workAt(frame, part, x, z))) : whole;
       if (!crop) continue;
+      // trs, který by tu nestál ani uprostřed pole, krytí okraje (dražší) nepotřebuje
+      if (pick >= crop.density * weatherDensity(weather, x, z)) continue;
       // u meze trsy řídnou s obtiskem – okraj pole je měkký
       const edge = smoothstep(0.15, 0.85, coverage(x, z));
       if (pick >= crop.density * edge * weatherDensity(weather, x, z)) continue;
@@ -755,8 +762,7 @@ function addWeeds(
     const scale = 0.7 + random() * 0.6;
     const rank = random();
     const look = lookAt(workAt(frame, part, x, z));
-    if (!look || coverage(x, z) < 0.5) continue;
-    if (pick >= LOOK_STYLES[look].weeds / most) continue;
+    if (!look || pick >= LOOK_STYLES[look].weeds / most || coverage(x, z) < 0.5) continue;
     plants.weeds.push({ x, z, rotation, width: scale, height: scale, shade: 1, rank });
   }
 }
