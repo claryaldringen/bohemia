@@ -1,13 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GridCell, TravellerOnCell } from '@bohemia/game';
 import { travellersKey, type TravellersResponse } from '@/lib/travellers-view';
+import { useServerResync } from './use-server-events';
 
 // Kdo právě jde mapou vsi (docs/code/scene-village.md – Karavany kupců ve scéně): `GET
 // /api/travellers?village=` při zapnutí (scéna už je), změně vsi a pak každých
-// `TRAVELLERS_POLL_MS` – žádný dotaz každý snímek; pohyb mezi dotazy dopočte scéna z času vstupu
-// a odchodu. Nový seznam jen při změně (`travellersKey`).
+// `TRAVELLERS_POLL_MS`, jen ve viditelném panelu (server-events.md – Co ještě běží po časovači);
+// skrytý panel se neptá a po návratu (a po každém `sync` s mezerou) se doptá přes obnovy událostí
+// ze serveru. Žádný dotaz každý snímek; pohyb mezi dotazy dopočte scéna z času vstupu a odchodu.
+// Nový seznam jen při změně (`travellersKey`).
 
 /** Jak často se web ptá, kdo jde mapou (ms) – mapu přejdou asi za herní den (≈ 86 s). */
 export const TRAVELLERS_POLL_MS = 30_000;
@@ -53,6 +56,10 @@ function useTravellersAt(
     key: string;
     list: TravellerOnCell[];
   }>({ query: null, key: '', list: NONE });
+  // dotaz aktuálního zapnutí – obnova po `sync` (návrat do panelu, výpadek spojení) ho zavolá hned
+  const loadRef = useRef<(() => void) | null>(null);
+  const resync = useCallback(() => loadRef.current?.(), []);
+  useServerResync(resync);
   useEffect(() => {
     if (!enabled || query === null) return;
     let alive = true;
@@ -76,10 +83,24 @@ function useTravellersAt(
       );
     };
     void load();
-    const timer = setInterval(() => void load(), TRAVELLERS_POLL_MS);
+    loadRef.current = (): void => void load();
+    // dotazování po intervalu jen ve viditelném panelu – skrytý se neptá, po návratu se doptá
+    // obnova po `sync` (spojení událostí se ve skrytém panelu zavírá, návrat je mezera)
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const schedule = (): void => {
+      if (timer !== null) clearInterval(timer);
+      timer =
+        document.visibilityState === 'visible'
+          ? setInterval(() => void load(), TRAVELLERS_POLL_MS)
+          : null;
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
     return () => {
       alive = false;
-      clearInterval(timer);
+      loadRef.current = null;
+      document.removeEventListener('visibilitychange', schedule);
+      if (timer !== null) clearInterval(timer);
     };
   }, [query, enabled, refresh]);
   // seznam jiné vsi či mapy (hráč přepnul) se neukáže

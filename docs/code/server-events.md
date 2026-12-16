@@ -315,8 +315,13 @@ v prohlížeči, které se na server neptají:
 - `ScenePerfPanel.tsx` (ladicí čítač), `lib/scene/ambient-sound.ts` (plánovač zvuků);
 - vývojové stránky `app/dev/landscape/`.
 
+Na server se po taktu ptá jen `hooks/use-travellers.ts` (kdo jde mapou vsi a karavany na cizí mapě,
+`/api/travellers` každých `TRAVELLERS_POLL_MS = 30 s`) – jen ve viditelném panelu; skrytý se neptá
+a po návratu (a po každém `sync` s mezerou) se doptá přes `useServerResync`. Událost SSE pro změnu
+karavan na políčku zatím není.
+
 Na serveru zůstává `lib/server-events/stream.ts` (tep `SSE_HEARTBEAT_MS` a přezkoušení session).
-Dotazování po taktu v kódu nezbylo; pojistka po 30 s a hlídač dne jsou časovače
+Jinak dotazování po taktu v kódu nezbylo; pojistka po 30 s a hlídač dne jsou časovače
 `setTimeout`, ne dotazování po taktu.
 
 ## Nasazení
