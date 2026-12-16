@@ -426,7 +426,8 @@ nenaroste), Svolání správce **před** `lapseSummons`, pak `expireNegotiations
 
 - **Odvody** – `answerAbsentLevies(deps, { today })` (`annual-levies.ts`): otevřené dialogy
   `levy` / `repay` / `tribute-send` (`openOfKind`) od dne `levyStewardDay(dialog)` (1. 11. roku
-  dialogu + lhůta). Po hráčích: dopočet všech vsí rodu do dneška, pak po dialogu znovu výhled
+  dialogu + lhůta). Po hráčích, nejvýš `ABSENT_LEVY_PLAYERS_PER_CALL` (10, `limit`) za volání – zbytek
+  příští volání úloh světa, ať dopočet vsí nestojí smyčku workeru: dopočet všech vsí rodu do dneška, pak po dialogu znovu výhled
   (`dialogViews` se `spareSplit` – jako `suggestSplit`, ale z každého zboží nejvýš součet přebytků
   vsí, `domain/vassalage/levy.ts`) a odpověď `answerDialog(..., steward = true)` – stejná cesta
   jako `answerLevy` (zásilky, kronika, neplnění při míň). Pánovi jde `levy-sent` se `steward: true`,

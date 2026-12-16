@@ -455,6 +455,12 @@ async function dialogViews(
 }
 
 /**
+ * Nejvýš tolik nepřítomných vazalů obslouží správce v jednom volání úloh světa (CR 15. 12. 2026 –
+ * dopočet všech jejich vsí jinak stojí smyčku vsí workeru); technická mez, ne pravidlo hry.
+ */
+export const ABSENT_LEVY_PLAYERS_PER_CALL = 10;
+
+/**
  * Úloha světa (absence.md – Povinnosti vazala, když hráč nehraje): na roční Odvody (dávka, splátka,
  * tribut), na které hráč neodpověděl do konce lhůty (`ABSENT_VASSAL.levyAnswerDays` od 1. 11.),
  * odpoví formální správce rodu – potvrdí domluvené jako loni a odvede předvyplněné: u každé vsi
@@ -467,7 +473,7 @@ async function dialogViews(
  */
 export async function answerAbsentLevies(
   deps: LevyDeps,
-  input: { today: number },
+  input: { today: number; limit?: number },
 ): Promise<number> {
   // lhůta i odpověď ve dni hráče, kterému dialog patří (rok dialogu je v jeho dni)
   const dayOf = playerDays(deps, input.today);
@@ -480,7 +486,10 @@ export async function answerAbsentLevies(
     }
   }
   let answered = 0;
-  for (const [playerId, dialogs] of due) {
+  // po kouscích: dopočet vsí všech vazalů v jednom volání by držel smyčku workeru – zbytek příští
+  // volání (`due` se počítá znovu z otevřených dialogů, odpověď z vsí dopočtených do dne vazala)
+  const limit = input.limit ?? ABSENT_LEVY_PLAYERS_PER_CALL;
+  for (const [playerId, dialogs] of [...due].slice(0, Math.max(0, limit))) {
     const today = await dayOf(playerId);
     for (const village of await houseVillages(deps.shipments, playerId)) {
       await deps.prepareVillage(village.id, today);

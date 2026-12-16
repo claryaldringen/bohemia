@@ -620,6 +620,54 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
   });
 });
 
+describe('správce po kouscích (CR 15. 12. 2026 – r2-inbox-events 5)', () => {
+  const due = NOV_1 + ABSENT_VASSAL.levyAnswerDays;
+  const SECOND = 'hrac-vazal-2';
+
+  /** Druhý vazal téhož pána se svou vsí. */
+  async function secondVassal(w: Awaited<ReturnType<typeof world>>): Promise<void> {
+    const seat = (await (w.deps.shipments.settlements as InMemorySettlements).create({
+      ownerId: SECOND,
+      landscapeSeed: 15,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 2 },
+    }))!;
+    const village = await w.villages.add(seat.id, 'Jilm', named(sender(), 'Dobroslav'));
+    const house = await w.houses.create({ playerId: SECOND, kind: 'player', createdAt: NOW });
+    await w.houses.setLord(house.id, { villageId: village.id, personId: 900 });
+    const lord = (await w.houses.activeOf(LORD))!;
+    await w.vassalages.create({
+      lordHouseId: lord.id,
+      vassalHouseId: house.id,
+      terms: { tribute: bundle({ logs: 10 }) },
+      origin: 'negotiation',
+      sinceAt: NOW,
+      sinceDay: dayIndexOf({ year: 503, month: 10, day: 1 }),
+    });
+  }
+
+  it('jedno volání obslouží nejvýš `limit` vazalů, zbytek další – výsledek stejný', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    await secondVassal(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    expect(w.dialogs.rows).toHaveLength(2);
+    const prepared: string[] = [];
+    w.deps.prepareVillage = (id) => {
+      prepared.push(id);
+      return Promise.resolve(null);
+    };
+    expect(await answerAbsentLevies(w.deps, { today: due, limit: 1 })).toBe(1);
+    // dopočet jen vsí obslouženého vazala
+    expect(new Set(prepared).size).toBe(1);
+    expect(await answerAbsentLevies(w.deps, { today: due, limit: 1 })).toBe(1);
+    expect(await answerAbsentLevies(w.deps, { today: due, limit: 1 })).toBe(0);
+    expect(w.dialogs.rows.map((d) => d.status)).toEqual(['answered', 'answered']);
+    expect(w.shipments.rows).toHaveLength(2);
+    expect(w.notices.notices.filter((n) => n.kind === 'levy-steward')).toHaveLength(2);
+  });
+});
+
 describe('posun času hráče (accounts.md – Posun času v úlohách světa)', () => {
   const ahead = (w: Awaited<ReturnType<typeof world>>, days: number): LevyDeps => {
     const offsets = new InMemoryTimeOffsets();
