@@ -1,5 +1,5 @@
 import type { Landscape } from '../domain/landscape';
-import { setStewardOn } from '../domain/village';
+import { chooseSteward } from '../domain/village';
 import { cloneState } from '../domain/village/core/clone';
 import { isVillageAbandoned, isVillageExtinct } from '../domain/village';
 import { VILLAGE_ABANDONED, VILLAGE_EXTINCT, updateVillage } from './update-village';
@@ -33,7 +33,7 @@ export function setSteward(
     if (isVillageExtinct(state)) return { ok: false, reason: VILLAGE_EXTINCT };
     if (isVillageAbandoned(state)) return { ok: false, reason: VILLAGE_ABANDONED };
     const next = cloneState(state);
-    setStewardOn(next, next.lastDay, input.on);
+    chooseSteward(next, next.lastDay, input.on);
     return { ok: true, state: next };
   });
 }

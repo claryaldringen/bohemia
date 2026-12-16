@@ -2187,7 +2187,8 @@ rozhodnutí.
 
 - **Dva konce zajatců**: `RaidResult.captured` + `captorVillageId` (napadená ves: osoba **zůstává ve
   stavu** s `away { kind: 'captive', hostVillageId, refId }` bez `untilDay`, `captureMen`; zajatý
-  vojvoda zapne správce se značkou `StewardState.byCaptivity` = formální správce řídí ves) a
+  vojvoda zapne správce se značkou `StewardState.byCaptivity` = formální správce řídí ves; volba
+  hráče značku smaže – `chooseSteward`) a
   `CampaignLoot.prisoners` → `CampaignReturn.prisoners` (ves shromaždiště: `VillageState.prisoners`
   - host druhu `captive` s `untilDay = 1e9`, takže jí z jejích zásob – `villageFoodNeed` – a jeho
     práce se jí připočte – `guestLaborToday`, groups.md, řádek 42 a rozhodnutí plánu 11; necvičí).

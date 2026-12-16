@@ -67,6 +67,16 @@ export function setStewardOn(state: VillageState, day: number, on: boolean): voi
   assessHillfort(state, steward, day);
 }
 
+/**
+ * Volba hráče (přepínač Správce – steward.md, Soužití s hráčem; mutuje `state`): přepne správce
+ * a smaže značku zajetí (`byCaptivity`) – správce, kterého hráč zapnul nebo potvrdil během zajetí
+ * vojvody, návrat vojvody nevypne (CR 2026-12-15).
+ */
+export function chooseSteward(state: VillageState, day: number, on: boolean): void {
+  setStewardOn(state, day, on);
+  if (state.steward) delete state.steward.byCaptivity;
+}
+
 /** Doména do vsi dováží jídlo: přišlo za posledních `STEWARD.hillfortImportDays` dní. */
 export function importsDomainFood(
   state: Pick<VillageState, 'domainFoodDay'>,
