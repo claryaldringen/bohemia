@@ -114,6 +114,14 @@ describe('konec hry vymřením rodu', () => {
     expect(isGameOver([ended(), lordVillage()])).toBe(false);
   });
 
+  it('muži NPC rodu (povýšený šlechtic, `noble`) rod hráče nedrží', () => {
+    const npc = lordVillage();
+    npc.nobles = { houseId: 'npc-1', headId: 10 };
+    npc.people[0]!.noble = { houseId: 'npc-1' };
+    expect(isLineExtinct([ended(), npc])).toBe(true);
+    expect(isGameOver([ended(), npc])).toBe(true);
+  });
+
   it('ves bez rodu i ves před převodem končí jen vymřením', () => {
     const without = lordVillage();
     without.dynasty = { ...NO_DYNASTY, lords: [] };

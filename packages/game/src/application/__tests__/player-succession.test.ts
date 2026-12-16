@@ -215,6 +215,14 @@ describe('resolvePlayerSuccession', () => {
     });
   });
 
+  it('vojvoda vsi povýšeného šlechtice (NPC rod) hráčovým mužem není', async () => {
+    const npc = ruled(50, 50);
+    npc.nobles = { houseId: 'npc-1', headId: 50 };
+    npc.people[0]!.noble = { houseId: 'npc-1' };
+    const w = await world([afterDeath([SONS[0]!]), npc]);
+    expect(await resolve(w)).toEqual({ kind: 'none' });
+  });
+
   it('nikdo z rodu nežije: none, nic se nezapíše', async () => {
     const w = await world([afterDeath([SONS[0]!])]);
     expect(await resolve(w)).toEqual({ kind: 'none' });

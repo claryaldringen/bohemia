@@ -37,7 +37,7 @@ export function endVillage(
 
 /**
  * Rod po meči vymřel (lord.md – Konec rodu): některá ves hráče rod sleduje a v žádné nežije muž
- * rodu – ani chlapec. Ženy rodu rod nedrží. Vsi bez rodu (i před převodem) ho nemají – samy hru
+ * rodu – ani chlapec. Ženy rodu rod nedrží, muži NPC rodu (`noble`) také ne. Vsi bez rodu (i před převodem) ho nemají – samy hru
  * neukončí.
  */
 export function isLineExtinct(villages: readonly LineVillage[]): boolean {
@@ -51,7 +51,10 @@ export function isLineExtinct(villages: readonly LineVillage[]): boolean {
 export interface LineFacts {
   /** Ves sleduje rod (`isDynastyTracked`). */
   tracked: boolean;
-  /** Žijící muži rodu po meči, i chlapci (`isLineMan`). */
+  /**
+   * Žijící muži rodu hráče po meči, i chlapci (`isLineMan`) – bez mužů NPC rodu (`noble` – povýšený
+   * šlechtic a jeho rod, odtržená ves).
+   */
   lineMen: number;
   extinctDay?: number;
   abandonedDay?: number;
@@ -61,7 +64,7 @@ export interface LineFacts {
 export function lineFacts(state: LineVillage): LineFacts {
   return {
     tracked: isDynastyTracked(state),
-    lineMen: (state.people ?? []).filter(isLineMan).length,
+    lineMen: (state.people ?? []).filter((p) => isLineMan(p) && !p.noble).length,
     ...(state.extinctDay !== undefined ? { extinctDay: state.extinctDay } : {}),
     ...(state.abandonedDay !== undefined ? { abandonedDay: state.abandonedDay } : {}),
   };

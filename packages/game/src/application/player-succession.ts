@@ -164,7 +164,7 @@ async function livingVillages(
 
 /**
  * Ves bez muže rodu (bod 5): senior rodu, je-li vojvodou některé vsi, jinak nejstarší vojvoda rodu
- * (dřív narozený, pak nižší id osoby a vsi). Bez vojvody v kterékoli vsi null (muži rodu jsou, ale
+ * (dřív narozený, pak nižší id osoby a vsi); vojvoda vsi NPC rodu (`nobles`, `noble`) se nepočítá. Bez vojvody v kterékoli vsi null (muži rodu jsou, ale
  * žádný nevládne – ves ho dosadí sama, hráč zatím nemá koho hrát).
  */
 async function fallbackLord(
@@ -175,7 +175,9 @@ async function fallbackLord(
   const living = await livingVillages(deps, playerId);
   const lords = living.flatMap((v) => {
     const lord = currentLord(v.state);
-    return lord ? [{ villageId: v.id, personId: lord.id, bornDay: lord.bornDay }] : [];
+    // ves NPC rodu (povýšený šlechtic, odtržená ves) vojvodu rodu hráče nemá – jako `dynastySenior`
+    if (!lord || v.state.nobles || lord.noble) return [];
+    return [{ villageId: v.id, personId: lord.id, bornDay: lord.bornDay }];
   });
   if (lords.length === 0) return null;
   const senior = dynastySenior(
