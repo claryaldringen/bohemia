@@ -29,6 +29,7 @@ export { createPassageRepository } from './passage-repository';
 export { createLoanRepository } from './loan-repository';
 export { createWorldDirectory } from './world-directory';
 export { createWorldQueue } from './world-queue';
+export { claimWorldIdentity, type WorldIdentity } from './world-identity';
 export { createVillageHolds } from './village-holds';
 export { createAlarmOwners } from './alarm-owners';
 export { createStewardshipRepository } from './stewardship-repository';

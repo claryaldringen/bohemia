@@ -33,6 +33,7 @@ import {
   WORKER_LOCK_POOL_SIZE,
   acceptanceDeps,
   cachedLandscapes,
+  checkWorldIdentity,
   computePause,
   createCampaignCells,
   createCaravanLandscapes,
@@ -68,6 +69,9 @@ async function main(): Promise<void> {
   db.$client.on('error', (error: Error) => {
     log.warn(`spojení s databází spadlo, zkusí se znovu: ${error.message}`);
   });
+  // první ostrý start zapíše identitu světa, každý další ji porovná s prostředím a při rozdílu
+  // worker nepustí (docs/code/world.md – Identita světa); chybu vypíše a proces ukončí `main().catch`
+  await checkWorldIdentity(db, process.env, (message) => log.warn(message));
   const { locks, close: closeLocks } = createPlayerLocks(config.databaseUrl, WORKER_LOCK_POOL_SIZE);
   // krajiny sídel: LRU v paměti (počet a MB) a pod ní trvalá mezipaměť na disku
   // (docs/code/worker.md – Mezipaměť krajin na disku); nedostupný disk worker neshodí

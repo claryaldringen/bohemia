@@ -43,6 +43,8 @@ export {
   createVillageYearLog,
   newVillageRow,
   createWorldQueue,
+  claimWorldIdentity,
+  type WorldIdentity,
   createAlarmOwners,
   playerLockHash,
   listenChanges,

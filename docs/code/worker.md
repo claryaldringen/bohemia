@@ -11,7 +11,9 @@ vstupní bod (composition root) jako web – žádná herní logika, jen plánov
 - `npm run dev:web` – jen web; `npm run worker` – jen worker (`tsx src/main.ts`).
 - Konfigurace z prostředí, vzor `apps/worker/.env.example`. `DATABASE_URL`, `WORLD_START`,
   `WORLD_END` se čtou i z `apps/web/.env.local` (proměnné z prostředí mají přednost) – web a worker
-  musí mít stejnou databázi i stejný „dnešek“. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
+  musí mít stejnou databázi i stejný „dnešek“. Ostrý worker (`NODE_ENV=production`) hned po
+  připojení k databázi zapíše nebo porovná identitu světa (`checkWorldIdentity`) a při rozdílu
+  skončí s chybou – `docs/code/world.md`, Identita světa. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
   `WORKER_IDLE_MS` (5000), `WORKER_PAUSE_MS` (20), `WORKER_LANDSCAPES` (128),
   `WORKER_LANDSCAPE_MB` (256 – mez krajin v paměti podle bajtů), `WORKER_CAMPAIGN_MAPS` (64 – strop
   prázdných map výprav), `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky výprav), `WORKER_LOG`
