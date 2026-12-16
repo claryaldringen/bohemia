@@ -94,11 +94,14 @@ import { ownerTodayOf } from './owner-today';
 import { currentWorld, worldSeed } from './world';
 
 /**
- * Kolik krajin sídel držet v paměti serveru. Krajina sama má ≈ 0,1 MB, s vrstvou překážek
- * (generuje se až pro stavby) ještě 1,8–2,0 MB – změřeno na 20 krajinách; plná mezipaměť
- * tak drží nejvýš ≈ 65 MB.
+ * Kolik krajin sídel držet v paměti webu. Krajina sama má ≈ 0,1 MB, s vrstvou překážek 1,8–2,0 MB
+ * (změřeno 16. 12. 2026, `scripts/measure-landscape-disk.ts`); k tomu odvozené mezipaměti vsí
+ * podle objektu krajiny (cesty, chůze, správce), které s krajinou žijí. Krajina, která z paměti
+ * vypadne, se načte z disku (`landscape-disk.ts`) za 3–10 ms místo 0,5–1,5 s generování.
  */
 export const LANDSCAPE_CACHE_SIZE = 32;
+/** Horní mez paměti krajin webu podle bajtů typovaných polí krajiny a vrstvy překážek (MB). */
+export const LANDSCAPE_CACHE_MB = 64;
 
 /** Kryptografická náhoda z [0, 1) pro pozvánkové kódy (26 náhodných bitů na znak stačí na 31 znaků abecedy). */
 export function cryptoRandom(): RandomSource {

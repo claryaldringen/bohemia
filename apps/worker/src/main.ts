@@ -40,6 +40,7 @@ import {
   createPlayerLocks,
   currentWorld,
   fightDeliveryDeps,
+  landscapeDiskFrom,
   worldDayOf,
 } from '@bohemia/server';
 import { readConfig, redactedUrl } from './config';
@@ -68,8 +69,14 @@ async function main(): Promise<void> {
     log.warn(`spojení s databází spadlo, zkusí se znovu: ${error.message}`);
   });
   const { locks, close: closeLocks } = createPlayerLocks(config.databaseUrl, WORKER_LOCK_POOL_SIZE);
+  // krajiny sídel: LRU v paměti (počet a MB) a pod ní trvalá mezipaměť na disku
+  // (docs/code/worker.md – Mezipaměť krajin na disku); nedostupný disk worker neshodí
+  const landscapeDisk = landscapeDiskFrom(config.landscapeDisk, (message) => log.warn(message));
   const gameDeps = createGameDeps(db, {
-    landscapes: cachedLandscapes(config.landscapes),
+    landscapes: cachedLandscapes(config.landscapes, undefined, {
+      maxBytes: config.landscapeMb * 1024 * 1024,
+      disk: landscapeDisk,
+    }),
     pause: computePause(),
     locks,
   });
@@ -428,7 +435,11 @@ async function main(): Promise<void> {
   log.info(
     `start – databáze ${redactedUrl(config.databaseUrl)}, ` +
       `svět ${today.ok ? `den ${today.day}` : today.state.status}, ` +
-      `dávka ${config.stepDays} dní, ${config.limit} hráčů na kolo`,
+      `dávka ${config.stepDays} dní, ${config.limit} hráčů na kolo, ` +
+      `krajiny ${config.landscapes} / ${config.landscapeMb} MB v paměti, ` +
+      (landscapeDisk
+        ? `na disku ${landscapeDisk.dir} (nejvýš ${config.landscapeDisk.maxBytes / 1048576} MB)`
+        : 'bez mezipaměti na disku'),
   );
 
   try {

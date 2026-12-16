@@ -13,7 +13,9 @@ vstupní bod (composition root) jako web – žádná herní logika, jen plánov
   `WORLD_END` se čtou i z `apps/web/.env.local` (proměnné z prostředí mají přednost) – web a worker
   musí mít stejnou databázi i stejný „dnešek“. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
   `WORKER_IDLE_MS` (5000), `WORKER_PAUSE_MS` (20), `WORKER_LANDSCAPES` (128),
-  `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky výprav), `WORKER_LOG` (`info` / `debug`).
+  `WORKER_LANDSCAPE_MB` (256 – mez krajin v paměti podle bajtů), `WORKER_CAMPAIGN_MS` (1000 –
+  perioda smyčky výprav), `WORKER_LOG` (`info` / `debug`); s webem sdílené `LANDSCAPE_CACHE_DIR` a `LANDSCAPE_CACHE_MAX_MB` (Mezipaměť
+  krajin na disku).
   WORKER_CONVERT_CAMPAIGNS zrušila Úloha B12 (tažení už neexistují).
 - Produkce (PM2 vedle Next, bez Caddy) se řeší až s `docs/deployment.md`.
 
@@ -323,6 +325,59 @@ Měřeno `--villages 1,5,20 --days 100 --scenarios B` (běh sám na stroji):
 |  20 |     0,72 s OK |   0,21 s OK | 1,08 s MIMO | **0,18 s OK** |
 
 Akce i otevření jsou s workerem v cíli pro 1 / 5 / 20 vsí a na počtu vsí už skoro nezávisí.
+
+### Mezipaměť krajin na disku (CR 15. 12. 2026 – výkon serveru, nález 1)
+
+LRU krajin podle počtu (worker 128, web 32) měla při obchůzce všech vsí 0 % zásahů, jakmile bylo
+map víc: fronta je projde každý herní den ve stejném pořadí, takže od 129. mapy (web od 33.
+otevřené vsi) se každý den vsi počítal se studenou krajinou – 0,5–2 s místo desítek ms. Teď
+krajinu sídla i prázdného políčka výprav s **vrstvou překážek** drží i trvalá mezipaměť na disku
+(`packages/server/src/landscape-disk.ts`), sdílená webem i workerem:
+
+- **Soubor** = zstd (úroveň 3, s kontrolním součtem) ze serializace V8 (`node:v8` `Serializer` –
+  typovaná pole, `-0`, `NaN` i vlastnosti s `undefined` beze změny, každé pole s vlastním bufferem);
+  záznam nese formát, otisk kódu a celý klíč a při čtení se ověří (i tvar polí). Jméno souboru =
+  sha256 klíče: krajina sídla `settlement|` + `landscapeKey` (seed, všechny verze vrstev, prémiový
+  typ a verze průchodu, výřez kostry), prázdné políčko `cell|` seed světa, políčko a verze vrstev.
+- **Otisk kódu** (`landscapeCodeFingerprint`): do spuštění se generátor mění přímo ve stávající
+  verzi vrstvy, proto podsložka = sha256 všech zdrojů `packages/game/src/domain` (bez testů)
+  a `application/cell-landscape.ts`. Generátor sahá i do pravidel vsi (pásmo, prémiové kontroly
+  cest – statický dosah importů z `landscape/` je ≈ 600 souborů domény), proto celá doména: každá
+  změna domény = krajiny se vygenerují znovu (po nasazení jednorázově 0,5–2 s na mapu). Zdroj
+  hledá `findGameSource` vedle modulu (worker přes tsx) nebo nahoru od pracovní složky (web
+  v `apps/web`); bez zdrojů (sestavení zkopírované jinam) je disk vypnutý s varováním.
+- **Zápis atomicky** – dočasný soubor `*.tmp` a přejmenování; čtení poškozeného souboru (zstd,
+  V8, tvar, cizí klíč nebo otisk) soubor smaže a krajina se vygeneruje a zapíše znovu. Nedostupná
+  složka (nejde založit, číst ani zapsat) hru neshodí – krajina se vygeneruje, varování jen při 1.,
+  10., 100. … chybě (`stats.errors`).
+- **Horní mez složky** `LANDSCAPE_CACHE_MAX_MB` (výchozí 2048): proces sčítá velikost zapsaných
+  souborů a nad mezí projde celou složku (i podsložky jiných otisků) a smaže nejdéle nepoužité
+  (čas změny – čtení ho posouvá) pod 90 % meze; rozepsané `*.tmp` starší než hodina zároveň.
+- **Složka** `LANDSCAPE_CACHE_DIR` (výchozí `~/.cache/bohemia/landscapes`, s `XDG_CACHE_HOME` pod
+  ním; `off` = vypnuto) – mimo git, sdílená pracovními stromy (různý kód = různá podsložka).
+- **Krajina z disku** dostane vrstvu překážek přes `rememberObstacles` (jádro – mezipaměť
+  `obstaclesOf` podle objektu krajiny). Ostatní odvozené mezipaměti podle objektu krajiny (cesty,
+  chůze, správce…) se po vypadnutí z paměti počítají znovu – disk je neukládá.
+- **Paměť** – `LruCache` váží položky bajty typovaných polí krajiny a vrstvy překážek
+  (`landscapeBytes`): worker `WORKER_LANDSCAPES` (128) a `WORKER_LANDSCAPE_MB` (256), web
+  `LANDSCAPE_CACHE_SIZE` (32) a `LANDSCAPE_CACHE_MB` (64). Odvozené mezipaměti vsí váha nezná
+  (CR změřilo ≈ 18–25 MB haldy na drženou krajinu velké vsi i s nimi). Web zakládá disk až
+  s první krajinou (`lazyServerLandscapes` – sestavení modul jen importuje).
+
+Změřeno 16. 12. 2026 (`npx tsx packages/server/scripts/measure-landscape-disk.ts 3`, M-série,
+souběžně běžely testy jiných agentů – čísla jsou horní odhad):
+
+| mapa                       | data MB | soubor MB | generování |   překážky |   zápis | z disku (medián 5) |  teplá |
+| -------------------------- | ------: | --------: | ---------: | ---------: | ------: | -----------------: | -----: |
+| průměrná (3 seedy)         | 1,8–2,0 | 1,34–1,46 | 173–272 ms | 755–932 ms | 7–19 ms |            4–10 ms | < 1 µs |
+| prémie soutok              |    1,87 |      1,39 |     174 ms |     753 ms |   13 ms |             3,3 ms |   1 µs |
+| kostra s řekou (3 políčka) | 1,8–1,9 | 1,33–1,40 | 108–299 ms | 484–659 ms | 6–13 ms |         2,9–4,5 ms | < 1 µs |
+
+Studená krajina s překážkami 0,6–1,2 s → z disku 3–10 ms (≈ 100–250×), teplá z LRU pod 1 µs.
+Testy `packages/server/src/__tests__/landscape-disk.test.ts` (krajina z disku bit po bitu shodná
+s vygenerovanou přes všechna typovaná pole – průměrná současné verze i verze 1, prémiová, mapa
+z kostry s řekou; vrstva překážek shodná s nově vygenerovanou; poškozený soubor, cizí otisk,
+nedostupná složka, horní mez, otisk kódu, nastavení), `landscape-cache.test.ts` (mez podle bajtů).
 
 ### Mapy prázdných políček (závěrečná recenze výjezdu – Important 4)
 

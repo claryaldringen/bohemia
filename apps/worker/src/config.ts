@@ -1,5 +1,6 @@
 import { databaseUrl } from '@bohemia/db';
 import { WORLD_STEP_DAYS } from '@bohemia/game';
+import { landscapeDiskConfig, type LandscapeDiskConfig } from '@bohemia/server';
 
 export type LogLevel = 'info' | 'debug';
 
@@ -9,7 +10,12 @@ export interface WorkerConfig {
   limit: number;
   idleMs: number;
   pauseMs: number;
+  /** Nejvýš krajin sídel v paměti (počet) … */
   landscapes: number;
+  /** … a nejvýš MB jejich typovaných polí s vrstvou překážek (`WORKER_LANDSCAPE_MB`). */
+  landscapeMb: number;
+  /** Trvalá mezipaměť krajin na disku (`LANDSCAPE_CACHE_DIR`, `LANDSCAPE_CACHE_MAX_MB`). */
+  landscapeDisk: LandscapeDiskConfig;
   /** Perioda smyčky výprav (ms) – výpravy se počítají po taktech (4 za sekundu). */
   campaignMs: number;
   logLevel: LogLevel;
@@ -40,6 +46,8 @@ export function readConfig(env: WorkerEnv): WorkerConfig {
     idleMs: integer(env, 'WORKER_IDLE_MS', 5000, 100),
     pauseMs: integer(env, 'WORKER_PAUSE_MS', 20, 0),
     landscapes: integer(env, 'WORKER_LANDSCAPES', 128, 1),
+    landscapeMb: integer(env, 'WORKER_LANDSCAPE_MB', 256, 16),
+    landscapeDisk: landscapeDiskConfig(env),
     campaignMs: integer(env, 'WORKER_CAMPAIGN_MS', 1000, 100),
     logLevel: level,
   };

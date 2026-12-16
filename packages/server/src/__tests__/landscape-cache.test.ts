@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRENT_LAYER_VERSIONS,
+  obstaclesOf,
   type Landscape,
   type LayerVersions,
   type SkeletonSlice,
 } from '@bohemia/game';
-import { LruCache, cachedLandscapes } from '../landscape-cache';
+import { LruCache, cachedLandscapes, landscapeBytes } from '../landscape-cache';
 
 describe('LruCache', () => {
   it('při přeplnění zahodí nejdéle nepoužitou položku', () => {
@@ -44,6 +45,54 @@ describe('LruCache.resize', () => {
     expect(cache.capacity).toBe(1);
     expect([cache.get('a'), cache.get('b'), cache.get('c')]).toEqual([0, undefined, undefined]);
     expect(() => cache.resize(0)).toThrow(RangeError);
+  });
+});
+
+describe('LruCache – mez podle bajtů', () => {
+  it('nad mezí váhy zahodí nejdéle nepoužité, nejnovější položka zůstane vždy', () => {
+    const cache = new LruCache<string, number>(10, 100);
+    cache.set('a', 1, 40);
+    cache.set('b', 2, 40);
+    expect(cache.get('a')).toBe(1); // b je teď nejdéle nepoužitá
+    cache.set('c', 3, 40);
+    expect([cache.get('a'), cache.get('b'), cache.get('c')]).toEqual([1, undefined, 3]);
+    expect(cache.weight).toBe(80);
+    cache.set('obří', 4, 500);
+    expect(cache.size).toBe(1);
+    expect(cache.get('obří')).toBe(4);
+    expect(cache.weight).toBe(500);
+    // přepsání klíče váhu nepočítá dvakrát
+    cache.set('obří', 5, 30);
+    expect(cache.weight).toBe(30);
+    expect(() => new LruCache(1, 0)).toThrow(RangeError);
+  });
+
+  it('cachedLandscapes s mezí v bajtech váží krajinu i s vrstvou překážek', () => {
+    const tiny = (seed: number): Landscape =>
+      ({
+        size: 2,
+        cellSizeM: 15,
+        heights: new Float32Array(4).fill(seed),
+        surface: new Uint8Array(4),
+        fertility: new Uint8Array(4),
+        villageSite: { x: 0, y: 0 },
+        stream: [],
+        obstacleLayer: null,
+      }) as Landscape;
+    const one = landscapeBytes(tiny(1), obstaclesOf(tiny(1)));
+    expect(one).toBeGreaterThan(24);
+    const calls: number[] = [];
+    const source = cachedLandscapes(
+      10,
+      (seed) => {
+        calls.push(seed);
+        return tiny(seed);
+      },
+      { maxBytes: 2 * one },
+    );
+    for (const seed of [1, 2, 3, 1]) source.landscapeOf(seed, CURRENT_LAYER_VERSIONS);
+    // pojme jen dvě krajiny – 1 vypadla při třetí
+    expect(calls).toEqual([1, 2, 3, 1]);
   });
 });
 

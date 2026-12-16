@@ -202,6 +202,15 @@ export function obstaclesOf(landscape: Landscape): ObstacleLayer {
   return layer;
 }
 
+/**
+ * Hotová vrstva překážek krajiny – `obstaclesOf` ji pak vrátí bez generování. Pro krajinu
+ * z trvalé mezipaměti serveru (`packages/server/src/landscape-disk.ts`): vrstva uložená spolu
+ * s krajinou je `obstaclesOf` téže krajiny, jen načtená z disku.
+ */
+export function rememberObstacles(landscape: Landscape, layer: ObstacleLayer): void {
+  layerCache.set(landscape, layer);
+}
+
 function emptyLayer(size: number, cellSizeM: number): ObstacleLayer {
   const key = `${size}|${cellSizeM}`;
   const cached = EMPTY_LAYER_CACHE.get(key);

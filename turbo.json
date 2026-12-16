@@ -14,7 +14,11 @@
     "WORKER_IDLE_MS",
     "WORKER_PAUSE_MS",
     "WORKER_LANDSCAPES",
-    "WORKER_LOG"
+    "WORKER_LANDSCAPE_MB",
+    "WORKER_LOG",
+    "LANDSCAPE_CACHE_DIR",
+    "LANDSCAPE_CACHE_MAX_MB",
+    "XDG_CACHE_HOME"
   ],
   "tasks": {
     "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**", "dist/**"] },
