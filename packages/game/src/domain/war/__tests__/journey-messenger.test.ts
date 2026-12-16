@@ -90,6 +90,7 @@ function walk(
   until: number,
   intents: JourneyIntent[] = [],
   step = 50,
+  world?: CampaignWorld,
 ): { state: JourneyState; deliveredTick: number | null; events: JourneyStep['villageEvents'] } {
   let state = start;
   let deliveredTick: number | null = null;
@@ -99,7 +100,7 @@ function walk(
       state,
       t,
       intents.filter((i) => i.tick > state.tick && i.tick <= t),
-      worldOf(),
+      world ?? worldOf(),
     );
     events.push(...r.villageEvents);
     if (deliveredTick === null && deliveredIn(r) !== null) deliveredTick = t;
@@ -241,6 +242,36 @@ describe('posel – skutečný člověk na mapě', () => {
         [`${mail.ref}:caught`, { ...mail.body, caught: true }],
       ]);
     }
+  });
+
+  it('skupina posla zanikla (posel padl, dezertoval) – svolání nezůstane „na cestě“, pán se to dozví jednou', () => {
+    const summons: VillageMail = {
+      villageId: 'brod',
+      day: 0,
+      ref: 'summons:v1:0',
+      body: { kind: 'summons', vassalageId: 'v1', key: 'summons:v1:0' },
+    };
+    const start = newMessengerJourney(
+      {
+        id: 'j1',
+        seed: 42,
+        playerId: 'p1',
+        houseId: 'h1',
+        home: HOME,
+        startMs: msOfTick(LAUNCH, clock),
+      },
+      { recruit: recruit(2), to: BROD, mail: summons },
+      clock,
+    );
+    // posel 2 cestou zemřel – ve stavu vsi už není, jeho hlouček zmizí i se skupinou
+    const vs = villages();
+    vs.lhota!.people = vs.lhota!.people.filter((p) => p.id !== 2);
+    const r = walk(start, LAUNCH + 3000, [], 50, worldOf(vs));
+    expect(r.state.parties).toEqual([]);
+    expect(r.events.filter((e) => e.ref === summons.ref)).toEqual([]);
+    const lost = r.events.filter((e) => e.ref === `${summons.ref}:caught`);
+    expect(lost).toHaveLength(1);
+    expect(lost[0]!.body).toEqual({ ...summons.body, caught: true });
   });
 
   it('příkaz `messenger` přidá posla do běžící výpravy vsi jako novou skupinu', () => {

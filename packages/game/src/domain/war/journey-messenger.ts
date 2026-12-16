@@ -209,6 +209,17 @@ export function messengerTick(s: JourneyState, out: TickOut): void {
 }
 
 /**
+ * Skupiny `gone`, které zmizely (všichni padli nebo dezertovali – `afterLosses`): posel svolání či
+ * žádosti o pomoc zprávu nedonesl (`undelivered`) – jinak by zůstaly „na cestě“ do konce války.
+ */
+export function messengersGone(s: JourneyState, gone: readonly JourneyParty[], out: TickOut): void {
+  for (const party of gone) {
+    const m = party.messenger;
+    if (m && !m.caught) undelivered(s, m, out);
+  }
+}
+
+/**
  * Posel svolání nebo žádosti o pomoc zprávu nedonese (napadli ho, nebo se vrátil nedoručený):
  * událost `summons` / `help` s `caught` (ref `…:caught` – jednou), pán se to dozví a smí znovu.
  */
