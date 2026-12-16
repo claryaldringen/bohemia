@@ -21,7 +21,7 @@ import {
   type LevyDeps,
 } from '../annual-levies';
 import { renounceVassalage } from '../renounce';
-import { sendCorvee } from '../shipments';
+import { sendCorvee, sendShipment } from '../shipments';
 import { ABSENT_VASSAL, dispatchCorvee, type MacroBundle } from '../../domain/vassalage';
 import { InMemoryDialogs } from './in-memory-dialogs';
 import { InMemoryHouses } from './in-memory-houses';
@@ -373,6 +373,77 @@ function withCoins(w: Awaited<ReturnType<typeof world>>, coins: number, level = 
   state.market = { prices: {}, level, visitors: [], nextOrder: 0, arrivals: [] };
 }
 
+describe('odpověď z víc vsí (CR 15. 12. 2026 – r2-people-files 2)', () => {
+  /** Druhá ves vazala ve stejném sídle. */
+  async function secondVillage(w: Awaited<ReturnType<typeof world>>): Promise<string> {
+    const seat = (await (w.deps.shipments.settlements as InMemorySettlements).create({
+      ownerId: VASSAL,
+      landscapeSeed: 14,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 0 },
+    }))!;
+    return (await w.villages.add(seat.id, 'Buk', sender())).id;
+  }
+
+  const split = (
+    dialogId: string,
+    parts: Record<string, number>,
+  ): Parameters<typeof answerLevy>[1] => {
+    const total = Object.values(parts).reduce((a, b) => a + b, 0);
+    return {
+      playerId: VASSAL,
+      dialogId,
+      lines: [{ good: 'grainKg', amount: total }],
+      split: Object.fromEntries(
+        Object.entries(parts).map(([id, grainKg]) => [id, bundle({ grainKg }) as MacroBundle]),
+      ),
+      message: null,
+      today: DAY,
+    };
+  };
+
+  it('nemá-li druhá ves dost, neodejde nic ani z první', async () => {
+    const w = await world();
+    const second = await secondVillage(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const dialog = w.dialogs.rows[0]!;
+    const result = await answerLevy(
+      w.deps,
+      split(dialog.id, { [w.vassalVillage]: 100, [second]: 900_000 }),
+    );
+    expect(result.ok).toBe(false);
+    expect(w.shipments.rows).toHaveLength(0);
+    expect(w.dialogs.rows[0]!.status).toBe('open');
+  });
+
+  it('po přerušeném odeslání se zapíše, co opravdu odešlo, a nic se nepošle dvakrát', async () => {
+    const w = await world();
+    const second = await secondVillage(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const dialog = w.dialogs.rows[0]!;
+    // dřívější odpověď stihla poslat 100 kg z první vsi, pak spadla
+    const early = await sendShipment(w.deps.shipments, {
+      fromVillageId: w.vassalVillage,
+      toVillageId: w.lordVillage,
+      bundle: bundle({ grainKg: 100 }) as MacroBundle,
+      purpose: 'levy',
+      refId: `levy:${dialog.id}:${w.vassalVillage}`,
+      today: DAY,
+    });
+    expect(early.ok).toBe(true);
+    // hráč odpoví znovu jinak – z první vsi 150, z druhé nic
+    const result = await answerLevy(w.deps, split(dialog.id, { [w.vassalVillage]: 150 }));
+    expect(result).toMatchObject({
+      ok: true,
+      parts: [{ good: 'grainKg', sent: 100, agreed: 150 }],
+      short: true,
+    });
+    expect(w.shipments.rows).toHaveLength(1);
+    expect(w.vassalages.breachLog).toEqual([{ id: w.vassalageId, kind: 'levy', day: DAY }]);
+    void second;
+  });
+});
+
 describe('napřed mince (vassalage.md – Makrokomodity, Napřed mince)', () => {
   it('dávka 150 kg obilí, ves 40 mincí: předvyplní 40 mincí a 30 kg; odeslání je splněné', async () => {
     const w = await world();
@@ -546,6 +617,101 @@ describe('správce za nepřítomného vazala (absence.md)', () => {
     });
     expect(await answerAbsentLevies(w.deps, { today: due + 1 })).toBe(0);
     expect(w.vassalages.breachLog).toHaveLength(1);
+  });
+});
+
+describe('správce po kouscích (CR 15. 12. 2026 – r2-inbox-events 5)', () => {
+  const due = NOV_1 + ABSENT_VASSAL.levyAnswerDays;
+  const SECOND = 'hrac-vazal-2';
+
+  /** Druhý vazal téhož pána se svou vsí. */
+  async function secondVassal(w: Awaited<ReturnType<typeof world>>): Promise<void> {
+    const seat = (await (w.deps.shipments.settlements as InMemorySettlements).create({
+      ownerId: SECOND,
+      landscapeSeed: 15,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 2 },
+    }))!;
+    const village = await w.villages.add(seat.id, 'Jilm', named(sender(), 'Dobroslav'));
+    const house = await w.houses.create({ playerId: SECOND, kind: 'player', createdAt: NOW });
+    await w.houses.setLord(house.id, { villageId: village.id, personId: 900 });
+    const lord = (await w.houses.activeOf(LORD))!;
+    await w.vassalages.create({
+      lordHouseId: lord.id,
+      vassalHouseId: house.id,
+      terms: { tribute: bundle({ logs: 10 }) },
+      origin: 'negotiation',
+      sinceAt: NOW,
+      sinceDay: dayIndexOf({ year: 503, month: 10, day: 1 }),
+    });
+  }
+
+  it('jedno volání obslouží nejvýš `limit` vazalů, zbytek další – výsledek stejný', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    await secondVassal(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    expect(w.dialogs.rows).toHaveLength(2);
+    const prepared: string[] = [];
+    w.deps.prepareVillage = (id) => {
+      prepared.push(id);
+      return Promise.resolve(null);
+    };
+    expect(await answerAbsentLevies(w.deps, { today: due, limit: 1 })).toBe(1);
+    // dopočet jen vsí obslouženého vazala
+    expect(new Set(prepared).size).toBe(1);
+    expect(await answerAbsentLevies(w.deps, { today: due, limit: 1 })).toBe(1);
+    expect(await answerAbsentLevies(w.deps, { today: due, limit: 1 })).toBe(0);
+    expect(w.dialogs.rows.map((d) => d.status)).toEqual(['answered', 'answered']);
+    expect(w.shipments.rows).toHaveLength(2);
+    expect(w.notices.notices.filter((n) => n.kind === 'levy-steward')).toHaveLength(2);
+  });
+
+  it('vazal, jehož vsi nejdou dopočítat, mez nevyčerpá – ostatní přijdou na řadu', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    await secondVassal(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    w.deps.prepareVillage = (id) =>
+      id === w.vassalVillage ? Promise.reject(new Error('vadná ves')) : Promise.resolve(null);
+    await expect(answerAbsentLevies(w.deps, { today: due, limit: 1 })).rejects.toThrow('vadná ves');
+    expect(w.dialogs.rows.map((d) => d.status)).toEqual(['open', 'answered']);
+  });
+
+  it('po výpadku přes rok: dialog, na který správce ještě nedošel, nenaroste ani není neplnění', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    await secondVassal(w);
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const later = NOV_1 + 365;
+    expect(await answerAbsentLevies(w.deps, { today: later, limit: 1 })).toBe(1);
+    await openAnnualDialogs(w.deps, { today: later, stewards: true });
+    expect(w.vassalages.breachLog).toEqual([]);
+    expect(w.dialogs.rows[1]).toMatchObject({ status: 'open', years: 1 });
+  });
+});
+
+describe('pán se stěhuje (CR 15. 12. 2026 – r2-inbox-events 2)', () => {
+  const due = NOV_1 + ABSENT_VASSAL.levyAnswerDays;
+
+  it('správce počká, až pánova ves dorazí – nic neodejde do vsi na cestě, bez neplnění', async () => {
+    const w = await world();
+    w.vassalages.vassalages[0]!.terms = { tribute: bundle({ logs: 10 }) };
+    await openAnnualDialogs(w.deps, { today: NOV_1 });
+    const lord = (await w.villages.find(w.lordVillage))!;
+    const journey = { direction: 'N' as const, departedDay: due - 3, arrivalDay: due + 5 };
+    await w.villages.save(w.lordVillage, { ...lord.state, journey }, lord.version);
+    expect(await answerAbsentLevies(w.deps, { today: due })).toBe(0);
+    expect(w.dialogs.rows[0]!.status).toBe('open');
+    expect(w.shipments.rows).toHaveLength(0);
+    expect(w.vassalages.breachLog).toEqual([]);
+    // dorazila – správce odvede
+    const moved = (await w.villages.find(w.lordVillage))!;
+    const settled = { ...moved.state };
+    delete settled.journey;
+    await w.villages.save(w.lordVillage, settled, moved.version);
+    expect(await answerAbsentLevies(w.deps, { today: due + 6 })).toBe(1);
+    expect(w.shipments.rows).toHaveLength(1);
   });
 });
 

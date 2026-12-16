@@ -6,6 +6,8 @@ import {
   HERD_SPECIES,
   LIVESTOCK,
   butcher,
+  cullingMeatKg,
+  isSlaughterSeason,
   noteSlaughtered,
   pigForestCapacity,
   villageDams,
@@ -15,6 +17,7 @@ import { EMERGENCY_SLAUGHTER } from '../rules';
 import { baseMealInput } from '../core/meal-input';
 import { uneatenSeedKg } from '../fields/seed';
 import type { ChronicleEvent, HerdSpecies, VillageState } from '../types';
+import { winterFreshAheadEnergy } from './summer-slaughter';
 import { woolSheep } from './wool';
 
 // Nouzová porážka (diet.md – Nouzová porážka; Martin 19. 10. 2026: „Ano, udělej to všechno“,
@@ -180,6 +183,7 @@ export function emergencySlaughterPlan(
   if (maxKg < MIN_KG) return null;
   const herds = villageHerds(state);
   const young = state.livestock.young;
+  const culling = isSlaughterSeason(day) ? state.livestock.culling : undefined;
   const meal = (kg: number, reserve: number): DietResult => {
     const killed = animalsFor(kg, spare);
     const after = { sheep: 0, goat: 0, pig: 0, cow: 0 };
@@ -191,10 +195,27 @@ export function emergencySlaughterPlan(
     // zabitím dojnic ubude mléka – mláďata ubudou poměrně jako při porážce
     const input = withMealDams(base, dairyDams(after, youngAfter), day, milked);
     const reserveKg = reserve * input.needPerDay * input.daysToHarvest;
+    // kusy čekající na zimní porážku jdou první (`emergencySlaughter`) – jejich maso už výhled má
+    // v čerstvém mase od zítřka, podruhé se nepočítá
+    const culledKg = culling
+      ? HERD_SPECIES.reduce(
+          (sum, s) => sum + Math.min(killed[s], culling[s], herds[s]) * LIVESTOCK.meatKg[s],
+          0,
+        )
+      : 0;
     return eatDiet({
       ...input,
       grainKg: Math.max(0, input.grainKg - reserveKg),
       meatKg: input.meatKg + kg,
+      ...(culledKg > EPSILON
+        ? {
+            freshAheadEnergy: winterFreshAheadEnergy(
+              state,
+              day,
+              Math.max(0, cullingMeatKg(state) - culledKg),
+            ),
+          }
+        : {}),
     });
   };
   const reserve = EMERGENCY_SLAUGHTER.reserveShare;

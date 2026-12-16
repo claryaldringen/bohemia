@@ -117,6 +117,18 @@ describe('den požáru', () => {
     expect(state.disasters?.fireFight?.people).toBe(4);
   });
 
+  it('nehasí, kdo je ten den mimo ves (robota, tažení, karanténa…)', () => {
+    const people = adults(5);
+    people[1]!.away = { kind: 'labor', untilDay: DAY + 3 };
+    people[3]!.away = { kind: 'campaign' };
+    // vrátil se právě dnes – je doma a hasí
+    people[4]!.away = { kind: 'quarantine', untilDay: DAY };
+    const state = village(people);
+    expect(fireFighters(state, DAY).map((p) => p.id)).toEqual([1, 3, 5]);
+    fireDay(state, DAY, null, null);
+    expect(state.disasters?.fireFight?.people).toBe(3);
+  });
+
   it('starý plán hašení se druhý den smaže, dnešní zůstane', () => {
     const state = village(adults(3));
     fireDay(state, DAY, null, null);

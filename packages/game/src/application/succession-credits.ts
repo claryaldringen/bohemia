@@ -232,9 +232,12 @@ function worldTasks(deps: WorldTaskDeps, input: { now: Date; today: number }): W
       'reconcileShipments',
     ]),
     task('answerAbsentLevies', stewards?.levies, (d) => answerAbsentLevies(d, today)),
-    task('openAnnualDialogs', deps.levies, (d) => openAnnualDialogs(d, today), [
-      'answerAbsentLevies',
-    ]),
+    task(
+      'openAnnualDialogs',
+      deps.levies,
+      (d) => openAnnualDialogs(d, { ...today, stewards: stewards?.levies !== undefined }),
+      ['answerAbsentLevies'],
+    ),
     task('quietWars', deps.wars, (d) => quietWars(d, input)),
     task('notifyProtectionEnding', deps.wars, (d) => notifyProtectionEnding(d, input)),
     task('stepSummons', stewards?.summons, (d) => stepSummons(d, today)),

@@ -129,13 +129,15 @@ function herdZeros(): Record<HerdSpecies, number> {
 
 /**
  * Kapacita ohrad vsi po druzích stáda (kusy na noc – dospělí i jarní mláďata): součet míst
- * hotových čtverců hotových ohrad daného druhu (oxen.md – Kapacita ohrady).
+ * hotových čtverců hotových ohrad daného druhu (oxen.md – Kapacita ohrady); opuštěná ohrada stádo
+ * nedrží (demolition.md – Opuštění), stejně jako v `penOccupancy`.
  */
 export function penCapacity(
   state: Pick<VillageState, 'pens' | 'mapShare'>,
 ): Record<HerdSpecies, number> {
   const out = herdZeros();
   for (const pen of ownPens(state)) {
+    if (isDisused(pen)) continue;
     const herd = penHerdSpecies(penSpecies(pen));
     if (herd) out[herd] += penPlaces(pen);
   }

@@ -3,7 +3,7 @@ import { craftCoverage } from '../village/crafts/crafts';
 import { oxenTrainingTarget } from '../village/livestock/draft';
 import { yearlyCommonLabor } from '../village/buildings/dwellings';
 import { yearlyFieldNeed } from '../village/fields/field-food';
-import { villageHayKg, winterHayAvailable } from '../village/livestock/hay';
+import { strawComingKg, villageHayKg, winterHayAvailable } from '../village/livestock/hay';
 import { horsesWanted } from '../village/livestock/horse-breeding';
 import { horsesForSale } from '../village/trade/horse-trade';
 import { villageHorses } from '../village/livestock/horses';
@@ -83,12 +83,15 @@ export function grainForTravelKg(state: VillageState, day: number): number {
 
 /**
  * Seno nad zimu stád (kg): zásoba bez sena, které ves na zimu potřebuje (`winterHayNeedKg` –
- * stáda, voli a koně), navýšeného o ztráty ve stohu (`winterHayAvailable`). Totéž seno nabízí ves
- * na trhu (`marketStance` – markets.md, Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu).
+ * stáda, voli a koně), navýšeného o ztráty ve stohu (`winterHayAvailable`). Sláma jen ta, kterou
+ * ves na zimu opravdu má (`strawComingKg` – stoh a snopy před výmlatem, jako porážka 1. 11.), ne
+ * loňský výmlat z plánu seče. Totéž seno nabízí ves na trhu (`marketStance` – markets.md,
+ * Rozhodnutí plánu mostů, bod 6, Seno je zboží trhu).
  */
 export function haySpareKg(state: VillageState, day: number, coverage: CraftCoverage): number {
   const keep = winterHayAvailable(1);
-  const need = keep > 0 ? winterHayNeedKg(state, day, coverage.tools) / keep : Infinity;
+  const need =
+    keep > 0 ? winterHayNeedKg(state, day, coverage.tools, strawComingKg(state)) / keep : Infinity;
   return Math.max(0, Math.floor(villageHayKg(state) - need + EPSILON));
 }
 

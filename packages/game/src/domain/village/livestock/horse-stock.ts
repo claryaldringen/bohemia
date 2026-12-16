@@ -1,5 +1,6 @@
-import { horsePens, horsesInPlaces, penHorses } from './horses';
+import { horseHayDailyKg, horsePens, horsesInPlaces, penHorses } from './horses';
 import { builtPenSquares, ownPens, penSpecies } from './pens';
+import { isDisused } from '../buildings/disused';
 import { HORSE_PEN_STOCK, PEN_PLACES_PER_SQUARE, TRADE_GOOD_VALUES } from '../rules';
 import type { ChronicleEvent, Horse, Pen, VillageState } from '../types';
 
@@ -22,10 +23,10 @@ export function horsePenValueKg(): number {
   );
 }
 
-/** Hřebec a dvě klisny, kteří přijdou do ohrady v den `day` (mutuje `nextId`). */
-function stockHorses(state: VillageState, day: number): Horse[] {
+/** Hřebec a dvě klisny, kteří přijdou do ohrady v den `day` (id z `nextId`). */
+function stockHorses(day: number, nextId: () => number): Horse[] {
   const make = (sex: Horse['sex'], ageYears: number): Horse => ({
-    id: state.nextId++,
+    id: nextId(),
     bornDay: day - Math.round(ageYears * DAYS_PER_YEAR),
     sex,
     training: 0,
@@ -42,9 +43,31 @@ function stockHorses(state: VillageState, day: number): Horse[] {
 
 /** Přivede do ohrady koní hřebce a dvě klisny a zapíše to do kroniky (mutuje stav). */
 export function giveHorsePenStock(state: VillageState, pen: Pen, day: number): void {
-  const horses = stockHorses(state, day);
+  const horses = stockHorses(day, () => state.nextId++);
   pen.horses = [...(pen.horses ?? []), ...horses];
   state.chronicle.push({ day, kind: 'horses-arrived', penId: pen.id, horses: horses.length });
+}
+
+/**
+ * Seno za den zimy (kg) koní, kteří teprve přijdou (horses.md – Koně se stavbou ohrady): hřebec
+ * a klisny každé rozestavěné ohrady koní – ohrada je zaplacená předem (`horsePenPayment`) a koně
+ * přivede v den dokončení (`finishPen`), i uprostřed zimy. Seno si pro ně ves nechá stejně jako
+ * pro krávy a voly, které výprava teprve přivede.
+ */
+export function comingHorsesHayDailyKg(
+  state: Pick<VillageState, 'pens' | 'mapShare'>,
+  day: number,
+): number {
+  const pens = ownPens(state).filter(
+    (p) => penSpecies(p) === 'horse' && p.builtDay === null && !isDisused(p),
+  ).length;
+  return pens > 0
+    ? pens *
+        horseHayDailyKg(
+          stockHorses(day, () => 0),
+          day,
+        )
+    : 0;
 }
 
 /**

@@ -3,6 +3,7 @@ import { NEGOTIATION, TRADE_REASONS } from '../domain/negotiation';
 import {
   LEVY_GOODS,
   bundleOfAmounts,
+  bundleOfShipmentBody,
   checkAidBundle,
   checkBundle,
   coinFirstSplit,
@@ -31,7 +32,7 @@ import {
   type MacroSpare,
 } from '../domain/vassalage';
 import { ABSENT_VASSAL } from '../domain/vassalage/rules-absence';
-import type { VillageState } from '../domain/village';
+import type { Person, VillageState } from '../domain/village';
 import type { Dialog, DialogKind, DialogRepository } from './dialogs';
 import type { House, HouseRepository } from './houses';
 import { chronicleHouses, houseName, type NegotiationVillages } from './negotiation-chronicle';
@@ -41,6 +42,7 @@ import type { NoticeRepository } from './notices';
 import { playerDays, type PlayerDayOf, type PlayerTimeDeps } from './player-time';
 import {
   SHIPMENT_RACE,
+  SHIPMENT_TARGET_TRAVELLING,
   sendCorvee,
   sendShipment,
   shipmentRiver,
@@ -123,6 +125,9 @@ function levyAt(today: number): { year: number; nov1: number; today: number } | 
   return year === null ? null : { year, nov1: levyDay(year), today };
 }
 
+/** Má na dialog (v den hráče `day`) teprve odpovědět správce? */
+type AwaitsSteward = (dialog: Dialog, day: number) => boolean;
+
 /**
  * Otevře roční dialogy Odvody (worker 1× za minutu v úlohách světa; doběhne po výpadku: stačí den
  * po 1. 11. a chybějící dialog roku). Rok a 1. 11. jdou ve dni hráče, který odpovídá (vazal,
@@ -132,9 +137,15 @@ function levyAt(today: number): { year: number; nov1: number; today: number } | 
  */
 export async function openAnnualDialogs(
   deps: AnnualLevyDeps,
-  input: { today: number },
+  input: { today: number; stewards?: boolean },
 ): Promise<number> {
   const dayOf = playerDays(deps, input.today);
+  // po lhůtě odpovídá za hráče správce po kouscích (`answerAbsentLevies`) – čekání na něj není
+  // zmeškaný rok a dialog nenaroste; bez správců (`stewards`) narůstá jako dřív
+  const awaits: AwaitsSteward = (dialog, day) => {
+    const from = input.stewards ? levyStewardDay(dialog) : null;
+    return from !== null && day >= from;
+  };
   let opened = 0;
   // vazalství, půjčky a poplatky jsou různé dialogy – chyba jednoho druhu ostatní nezastaví
   const failures = new Failures();
@@ -149,7 +160,7 @@ export async function openAnnualDialogs(
 
       const waiting = await deps.dialogs.openFor(v.id, 'levy');
       if (waiting) {
-        if (waiting.year >= year) return;
+        if (waiting.year >= year || awaits(waiting, at.today)) return;
         const added = await deps.dialogs.bumpYears(waiting.key, year);
         // každý zmeškaný 1. 11. je neplnění (zapsané ke dni, kdy se dalo odpovědět)
         for (let i = 0; i < added; i++) {
@@ -178,12 +189,12 @@ export async function openAnnualDialogs(
   const { loans, tributes } = deps;
   if (loans) {
     await failures.run(async () => {
-      opened += await openRepayDialogs(deps, dayOf);
+      opened += await openRepayDialogs(deps, dayOf, awaits);
     });
   }
   if (tributes) {
     await failures.run(async () => {
-      opened += await openTributeDialogs(deps, tributes, dayOf);
+      opened += await openTributeDialogs(deps, tributes, dayOf, awaits);
     });
   }
   failures.throwIfAny();
@@ -200,6 +211,7 @@ async function openTributeDialogs(
   deps: AnnualLevyDeps,
   tributes: NonNullable<AnnualLevyDeps['tributes']>,
   dayOf: PlayerDayOf,
+  awaits: AwaitsSteward,
 ): Promise<number> {
   let opened = 0;
   for (const t of await tributes.peaceTributes()) {
@@ -214,7 +226,7 @@ async function openTributeDialogs(
     if ((await dayOf(payer.playerId, tributes.dayOf(t.acceptedAt))) >= input.nov1) continue;
     const waiting = await deps.dialogs.openFor(t.negotiationId, 'tribute-send');
     if (waiting) {
-      if (waiting.year >= input.year) continue;
+      if (waiting.year >= input.year || awaits(waiting, input.today)) continue;
       const added = await deps.dialogs.bumpYears(waiting.key, input.year);
       // každý zmeškaný 1. 11. je neplnění (zapsané ke dni, kdy se dalo odpovědět)
       for (let i = 0; i < added; i++) {
@@ -270,7 +282,11 @@ async function repayBreach(deps: AnnualLevyDeps, loan: Loan, day: number): Promi
  * na vazalství); čekající dialog naroste a každý zmeškaný rok je neplnění. Rok jde ve dni dlužníka.
  * Vrací počet nových.
  */
-async function openRepayDialogs(deps: AnnualLevyDeps, dayOf: PlayerDayOf): Promise<number> {
+async function openRepayDialogs(
+  deps: AnnualLevyDeps,
+  dayOf: PlayerDayOf,
+  awaits: AwaitsSteward,
+): Promise<number> {
   let opened = 0;
   for (const loan of (await deps.loans?.allActive()) ?? []) {
     const debtor = await deps.houses.byId(loan.debtorHouseId);
@@ -279,7 +295,7 @@ async function openRepayDialogs(deps: AnnualLevyDeps, dayOf: PlayerDayOf): Promi
     if (!at || loan.sinceDay >= at.nov1) continue;
     const waiting = await deps.dialogs.openFor(loan.id, 'repay');
     if (waiting) {
-      if (waiting.year >= at.year) continue;
+      if (waiting.year >= at.year || awaits(waiting, at.today)) continue;
       const added = await deps.dialogs.bumpYears(waiting.key, at.year);
       for (let i = 0; i < added; i++) await repayBreach(deps, loan, levyDay(waiting.year + 1 + i));
       continue;
@@ -469,6 +485,12 @@ async function dialogViews(
 }
 
 /**
+ * Nejvýš tolik nepřítomných vazalů obslouží správce v jednom volání úloh světa (CR 15. 12. 2026 –
+ * dopočet všech jejich vsí jinak stojí smyčku vsí workeru); technická mez, ne pravidlo hry.
+ */
+export const ABSENT_LEVY_PLAYERS_PER_CALL = 10;
+
+/**
  * Úloha světa (absence.md – Povinnosti vazala, když hráč nehraje): na roční Odvody (dávka, splátka,
  * tribut), na které hráč neodpověděl do konce lhůty (`ABSENT_VASSAL.levyAnswerDays` od 1. 11.),
  * odpoví formální správce rodu – potvrdí domluvené jako loni a odvede předvyplněné: u každé vsi
@@ -481,7 +503,7 @@ async function dialogViews(
  */
 export async function answerAbsentLevies(
   deps: LevyDeps,
-  input: { today: number },
+  input: { today: number; limit?: number },
 ): Promise<number> {
   // lhůta i odpověď ve dni hráče, kterému dialog patří (rok dialogu je v jeho dni)
   const dayOf = playerDays(deps, input.today);
@@ -494,7 +516,14 @@ export async function answerAbsentLevies(
     }
   }
   let answered = 0;
+  // po kouscích: dopočet vsí všech vazalů v jednom volání by držel smyčku workeru – zbytek příští
+  // volání (`due` se počítá znovu z otevřených dialogů, odpověď z vsí dopočtených do dne vazala);
+  // mez čerpá jen vazal, u kterého se něco vyřídilo – kdo čeká nebo selhal, ostatní nezablokuje
+  const limit = input.limit ?? ABSENT_LEVY_PLAYERS_PER_CALL;
+  let served = 0;
   await eachIsolated(due, async ([playerId, dialogs]) => {
+    if (served >= limit) return;
+    let progress = false;
     const today = await dayOf(playerId);
     for (const village of await houseVillages(deps.shipments, playerId)) {
       await deps.prepareVillage(village.id, today);
@@ -506,6 +535,8 @@ export async function answerAbsentLevies(
       if (!view) {
         // dohoda už neplatí (vazalství, půjčka) – dialog zmizí, ať se nezkouší každou minutu
         await deps.dialogs.lapse(dialog.id);
+        if (!progress) served++;
+        progress = true;
         continue;
       }
       const answer = (split: Record<string, MacroBundle>): Promise<AnswerLevyResult> => {
@@ -519,15 +550,21 @@ export async function answerAbsentLevies(
       };
       let split = Object.fromEntries(view.villages.map((v) => [v.villageId, v.suggested]));
       let result = await answer(split);
-      if (!result.ok && result.reason !== DIALOG_CLOSED && result.reason !== SHIPMENT_RACE) {
+      const retry = result.ok
+        ? false
+        : result.reason === SHIPMENT_RACE || result.reason === SHIPMENT_TARGET_TRAVELLING;
+      if (!result.ok && result.reason !== DIALOG_CLOSED && !retry) {
         // chyba, která se sama nespraví (pán nemá cílovou ves, ves zanikla…): uzavřít jako
-        // „nic neodvedl“ = neplnění; souběh (SHIPMENT_RACE) se zkusí příští kolo
+        // „nic neodvedl“ = neplnění; souběh (SHIPMENT_RACE) i cílová ves na cestě (dorazí – pošle
+        // se pak, nic se neztratí ani nezapíše neplnění) se zkusí příští kolo
         split = {};
         result = await answer(split);
         if (!result.ok && result.reason !== DIALOG_CLOSED) await deps.dialogs.lapse(dialog.id);
       }
       if (!result.ok) continue;
       answered++;
+      if (!progress) served++;
+      progress = true;
       await deps.notices.post({
         playerId,
         kind: 'levy-steward',
@@ -780,49 +817,32 @@ async function answerDialog(
   if (!checked.ok) return checked;
   const { shipping } = checked;
 
-  let arrivesDay: number | null = null;
-  let boats = 0;
-  if (shipping.length > 0) {
-    const targetId = targetOf(v, lord?.lord?.villageId);
-    if (!targetId) return { ok: false, reason: LEVY_NO_TARGET };
-    for (const [villageId, bundle] of shipping) {
-      await deps.prepareVillage(villageId, input.today);
-      // zboží a lidé (natrvalo) zásilkou, robota lidmi na čas (vassalage.md – Lidé a robota)
-      const goods: MacroBundle = { ...bundle, laborDays: 0 };
-      if (!isEmptyBundle(goods)) {
-        const result = await sendShipment(deps.shipments, {
-          fromVillageId: villageId,
-          toVillageId: targetId,
-          bundle: goods,
-          purpose: 'levy',
-          refId: `levy:${dialog.id}:${villageId}`,
-          today: input.today,
-        });
-        if (!result.ok) return { ok: false, reason: result.reason };
-        arrivesDay = Math.max(arrivesDay ?? 0, result.arrivesDay);
-        boats += result.boats ?? 0;
-      }
-      if (bundle.laborDays > 0) {
-        const corvee = await sendCorvee(deps.shipments, {
-          fromVillageId: villageId,
-          toVillageId: targetId,
-          laborDays: bundle.laborDays,
-          refId: `levy:${dialog.id}:${villageId}:corvee`,
-          today: input.today,
-        });
-        if (!corvee.ok) return { ok: false, reason: corvee.reason };
-        arrivesDay = Math.max(arrivesDay ?? 0, corvee.arrivesDay);
-      }
-    }
-  }
+  // zboží a lidé (natrvalo) zásilkou, robota lidmi na čas (vassalage.md – Lidé a robota)
+  const refs: SplitRefs = {
+    goods: (villageId) => `levy:${dialog.id}:${villageId}`,
+    corvee: (villageId) => `levy:${dialog.id}:${villageId}:corvee`,
+  };
+  const targetId = targetOf(v, lord?.lord?.villageId);
+  if (shipping.length > 0 && !targetId) return { ok: false, reason: LEVY_NO_TARGET };
+  const sending = await sendSplit(deps, {
+    playerId: input.playerId,
+    shipping,
+    toVillageId: targetId ?? '',
+    purpose: 'levy',
+    refs,
+    today: input.today,
+  });
+  if (!sending.ok) return sending;
+  const { arrivesDay, boats } = sending;
 
   // dialog uzavře jediné volání – ostatní (dvojklik) dostanou DIALOG_CLOSED a nic nezdvojí
   if (!(await deps.dialogs.answer(dialog.id, 'open'))) {
     return { ok: false, reason: DIALOG_CLOSED };
   }
 
-  // napřed mince: řádek zboží splní i mince za cenu trhu vsi (vassalage.md – Napřed mince)
-  const senders = await coinSenders(deps, input.playerId, shipping);
+  // napřed mince: řádek zboží splní i mince za cenu trhu vsi (vassalage.md – Napřed mince); jen
+  // co ze vsí opravdu odešlo
+  const senders = await coinSenders(deps, input.playerId, sending.sent);
   const parts = levyParts(scaleBundle(v.terms.tribute, dialog.years), senders);
   const short = levyShort(parts);
   if (short) await deps.vassalages.addBreach(v.id, 'levy', input.today);
@@ -861,6 +881,105 @@ async function answerDialog(
     parts,
     short,
   };
+}
+
+/** Klíče odeslání jedné odpovědi ze vsi: zboží a (u Odvodů) robota. */
+interface SplitRefs {
+  goods: (villageId: string) => string;
+  corvee?: (villageId: string) => string;
+}
+
+/**
+ * Pošle rozdělení odpovědi po vsích (vassalage.md – Odvody; CR 15. 12. 2026): vsi napřed dopočte
+ * a všechny ověří nanečisto (`dryRun`) – chyba kterékoli vsi vrátí chybu dřív, než cokoli odejde –,
+ * teprve pak posílá. Vrací, co ze vsí rodu pod klíči odpovědi opravdu odešlo (`sentSplit`), i ze
+ * zásilek přerušeného dřívějšího pokusu – ty se znovu neposílají (`refId`), ani když hráč rozdělí
+ * jinak.
+ */
+async function sendSplit(
+  deps: LevyDeps,
+  input: {
+    playerId: string;
+    shipping: readonly [string, MacroBundle][];
+    toVillageId: string;
+    purpose: string;
+    refs: SplitRefs;
+    today: number;
+  },
+): Promise<
+  | { ok: true; arrivesDay: number | null; boats: number; sent: [string, MacroBundle][] }
+  | { ok: false; reason: string }
+> {
+  for (const [villageId] of input.shipping) await deps.prepareVillage(villageId, input.today);
+  let arrivesDay: number | null = null;
+  let boats = 0;
+  for (const dryRun of [true, false]) {
+    const mode = dryRun ? { dryRun: true as const } : {};
+    for (const [villageId, bundle] of input.shipping) {
+      const goods: MacroBundle = input.refs.corvee ? { ...bundle, laborDays: 0 } : bundle;
+      if (!isEmptyBundle(goods)) {
+        const result = await sendShipment(deps.shipments, {
+          fromVillageId: villageId,
+          toVillageId: input.toVillageId,
+          bundle: goods,
+          purpose: input.purpose,
+          refId: input.refs.goods(villageId),
+          today: input.today,
+          ...mode,
+        });
+        if (!result.ok) return { ok: false, reason: result.reason };
+        if (!dryRun) {
+          arrivesDay = Math.max(arrivesDay ?? 0, result.arrivesDay);
+          boats += result.boats ?? 0;
+        }
+      }
+      if (input.refs.corvee && bundle.laborDays > 0) {
+        const corvee = await sendCorvee(deps.shipments, {
+          fromVillageId: villageId,
+          toVillageId: input.toVillageId,
+          laborDays: bundle.laborDays,
+          refId: input.refs.corvee(villageId),
+          today: input.today,
+          ...mode,
+        });
+        if (!corvee.ok) return { ok: false, reason: corvee.reason };
+        if (!dryRun) arrivesDay = Math.max(arrivesDay ?? 0, corvee.arrivesDay);
+      }
+    }
+  }
+  return { ok: true, arrivesDay, boats, sent: await sentSplit(deps, input.playerId, input.refs) };
+}
+
+/**
+ * Co ze vsí rodu pod klíči odpovědi opravdu odešlo: zboží podle uložených zásilek
+ * (`bundleOfShipmentBody`), robota podle lidí, kteří na ni odešli (dny u pána).
+ */
+async function sentSplit(
+  deps: LevyDeps,
+  playerId: string,
+  refs: SplitRefs,
+): Promise<[string, MacroBundle][]> {
+  const out: [string, MacroBundle][] = [];
+  for (const village of await houseVillages(deps.shipments, playerId)) {
+    const record = await deps.shipments.shipments.findByRef(refs.goods(village.id));
+    const corveeRef = refs.corvee?.(village.id);
+    const laborDays = corveeRef ? corveeDaysSent(village.state as VillageState, corveeRef) : 0;
+    if (!record && laborDays <= 0) continue;
+    const goods = record
+      ? bundleOfShipmentBody(record.body)
+      : { ...noMacroGoods(), people: { families: 0, men: 0, women: 0 }, laborDays: 0 };
+    out.push([village.id, { ...goods, laborDays }]);
+  }
+  return out;
+}
+
+/** Člověkodny roboty `refId`, na které lidé ze vsi odešli (dny u pána – `dispatchCorvee`). */
+function corveeDaysSent(state: Pick<VillageState, 'people'>, refId: string): number {
+  return state.people.reduce((sum: number, p: Person) => {
+    const away = p.away;
+    if (away?.refId !== refId || away.atHostFrom === undefined) return sum;
+    return sum + Math.max(0, (away.atHostUntil ?? away.atHostFrom) - away.atHostFrom);
+  }, 0);
 }
 
 /** Společná kontrola odpovědi: jen vsi rodu, čísla v mezích, řádky souhlasí se součtem po vsích. */
@@ -920,30 +1039,27 @@ async function answerRepay(
   if (!debtor || debtor.id !== loan.debtorHouseId) return { ok: false, reason: NOT_YOUR_DIALOG };
   const checked = await checkAnswer(deps, input);
   if (!checked.ok) return checked;
-  const { shipping, sent } = checked;
+  const { shipping } = checked;
   const owedKg = overdueDebt(loan.schedule, loan.paidKg, dialog.year);
 
-  let arrivesDay: number | null = null;
-  for (const [villageId, bundle] of shipping) {
-    await deps.prepareVillage(villageId, input.today);
-    const result = await sendShipment(deps.shipments, {
-      fromVillageId: villageId,
-      toVillageId: loan.creditorVillageId,
-      bundle,
-      purpose: 'repay',
-      refId: `repay:${dialog.id}:${villageId}`,
-      today: input.today,
-    });
-    if (!result.ok) return { ok: false, reason: result.reason };
-    arrivesDay = Math.max(arrivesDay ?? 0, result.arrivesDay);
-  }
+  const sending = await sendSplit(deps, {
+    playerId: input.playerId,
+    shipping,
+    toVillageId: loan.creditorVillageId,
+    purpose: 'repay',
+    refs: { goods: (villageId) => `repay:${dialog.id}:${villageId}` },
+    today: input.today,
+  });
+  if (!sending.ok) return sending;
+  const { arrivesDay } = sending;
+  const sent = sumBundles(sending.sent.map(([, b]) => b));
   if (!(await deps.dialogs.answer(dialog.id, 'open'))) {
     return { ok: false, reason: DIALOG_CLOSED };
   }
 
   // napřed mince za cenu trhu vsi (vassalage.md – Napřed mince: splátky stejně jako dávky)
   const agreed = repayAgreed(loan, dialog.year);
-  const senders = await coinSenders(deps, input.playerId, shipping);
+  const senders = await coinSenders(deps, input.playerId, sending.sent);
   const paidKg = repaidValue(agreed, senders);
   await deps.loans?.pay(loan.id, paidKg, deps.shipments.now());
   const short = paidKg + REPAY_EPSILON < owedKg;
@@ -1005,22 +1121,19 @@ async function answerTrade(
   }
   const checked = await checkAnswer(deps, input);
   if (!checked.ok) return checked;
-  const { shipping, sent } = checked;
+  const { shipping } = checked;
 
-  let arrivesDay: number | null = null;
-  for (const [villageId, bundle] of shipping) {
-    await deps.prepareVillage(villageId, input.today);
-    const result = await sendShipment(deps.shipments, {
-      fromVillageId: villageId,
-      toVillageId: body.toVillageId,
-      bundle,
-      purpose: 'trade',
-      refId: `${dialog.kind.replace('-send', '')}:${dialog.id}:${villageId}`,
-      today: input.today,
-    });
-    if (!result.ok) return { ok: false, reason: result.reason };
-    arrivesDay = Math.max(arrivesDay ?? 0, result.arrivesDay);
-  }
+  const sending = await sendSplit(deps, {
+    playerId: input.playerId,
+    shipping,
+    toVillageId: body.toVillageId,
+    purpose: 'trade',
+    refs: { goods: (villageId) => `${dialog.kind.replace('-send', '')}:${dialog.id}:${villageId}` },
+    today: input.today,
+  });
+  if (!sending.ok) return sending;
+  const { arrivesDay } = sending;
+  const sent = sumBundles(sending.sent.map(([, b]) => b));
   if (!(await deps.dialogs.answer(dialog.id, 'open'))) {
     return { ok: false, reason: DIALOG_CLOSED };
   }

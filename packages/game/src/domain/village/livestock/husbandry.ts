@@ -38,7 +38,7 @@ import { foodCosts, type FoodCosts } from './economy';
 import { winterHerdingCoverage } from './herding';
 import { horsesDay } from './horse-breeding';
 import { horsesHaySlaughter, horsesWinterEnd } from './horse-feed';
-import { looseHorsesDay } from './horse-stock';
+import { comingHorsesHayDailyKg, looseHorsesDay } from './horse-stock';
 import { horseHayDailyKg, horsesInPlaces, villageHorses } from './horses';
 import { HAY_CUTS, HORSES, OXEN } from '../rules';
 import { isLongWinter } from '../disasters/weather-effects';
@@ -216,7 +216,7 @@ function mowableHerdHayKg(state: VillageState, day: number): number | undefined 
   const capacity = mowingCapacityKg(state);
   if (capacity === undefined) return undefined;
   const oxenKg = hayOxen(state, day) * HAY.dailyKg.ox * HAY_WINTER_DAYS;
-  const horsesKg = hayHorsesKg(state, day) * HAY_WINTER_DAYS;
+  const horsesKg = plannedHorsesHayKg(state, day) * HAY_WINTER_DAYS;
   // a sláma z loňského výmlatu – stádo ji ve sněhu žere před senem (diet.md – Zima bez sena)
   return Math.max(0, capacity * PLAN_HAY_KEEP - oxenKg - horsesKg) + expectedStrawHayKg(state);
 }
@@ -236,13 +236,23 @@ function expectedStrawHayKg(state: VillageState): number {
  * a voli ohrad, po zimní dávce celou zimu, koně (horses.md – Krmení; jezdečtí s obilím, hříbata
  * podle stáří v den seče), a kusy na maso, dokud nepřijdou na řadu zimní porážky (`winterWaitHayKg`
  * – diet.md, Porážka v zimě). Krávy, ovce a kozy jen na dny se sněhem a bez slámy z loňského
- * výmlatu (diet.md – Zima bez sena).
+ * výmlatu (diet.md – Zima bez sena) – nebo bez slámy `strawKg` (kg), když ji volající zná
+ * (přebytek sena – sláma letošní zimy `strawComingKg`, jako porážka 1. 11.).
  */
-export function winterHayNeedKg(state: VillageState, day: number, toolCoverage = 0): number {
+export function winterHayNeedKg(
+  state: VillageState,
+  day: number,
+  toolCoverage = 0,
+  strawKg?: number,
+): number {
   const input = farmInput(state, day, toolCoverage);
   const herds = withCowsComing(state, wantedWinterHerds(state, day, input));
+  const straw =
+    strawKg === undefined
+      ? expectedStrawHayKg(state)
+      : strawAsHayKg(winterHayAvailable(Math.max(0, strawKg)));
   return (
-    winterHayKg(herds, hayOxen(state, day), hayHorsesKg(state, day), expectedStrawHayKg(state)) +
+    winterHayKg(herds, hayOxen(state, day), plannedHorsesHayKg(state, day), straw) +
     winterWaitHayKg(state, day, herds, input.oxen, input.room)
   );
 }
@@ -260,7 +270,7 @@ export function mowingNeed(state: VillageState, day: number, toolCoverage = 0): 
   const wanted = withCowsComing(state, wantedWinterHerds(state, day, input));
   const today = withCowsComing(state, villageHerds(state));
   const oxen = hayOxen(state, day);
-  const horsesKg = hayHorsesKg(state, day);
+  const horsesKg = plannedHorsesHayKg(state, day);
   const waiting = winterWaitHayKg(state, day, wanted, input.oxen, input.room);
   const straw = expectedStrawHayKg(state);
   return {
@@ -284,6 +294,15 @@ function hayHorsesKg(state: VillageState, day: number, grainFed = true): number 
     horseHayDailyKg(villageHorses(state), day, grainFed) +
     horseHayDailyKg(state.looseHorses ?? [], day, false)
   );
+}
+
+/**
+ * Seno koní za den zimy, se kterým počítá plán (kg – seč, porážka 1. 11., přebytek sena): koně
+ * vsi (`hayHorsesKg`) a koně, které rozestavěná ohrada koní teprve přivede
+ * (`comingHorsesHayDailyKg` – horses.md, Koně se stavbou ohrady).
+ */
+function plannedHorsesHayKg(state: VillageState, day: number): number {
+  return hayHorsesKg(state, day) + comingHorsesHayDailyKg(state, day);
 }
 
 /** Seno koní za den zimy (kg) – jezdečtí koně bez obilí 7 kg (`state.horsesFed`). */
@@ -327,6 +346,8 @@ function farmInput(
 } {
   // i koně bez ohrady (lord.md – Dělení vsi, Kůň syna)
   const horses = [...villageHorses(state), ...(state.looseHorses ?? [])];
+  // i koně rozestavěné ohrady koní – zaplacení předem, přijdou v den dokončení (i v zimě)
+  const horsesComing = comingHorsesHayDailyKg(state, day) > 0;
   const mowKg = mowableHerdHayKg(state, day);
   const coming = cowsComing(state);
   return {
@@ -337,10 +358,10 @@ function farmInput(
     // stádo jen na seno, které ves stihne posekat (oxen.md – Stáda podle práce na seč)
     ...(mowKg !== undefined ? { mowKg } : {}),
     // koně se pasou se stády a seno mají před nimi (horses.md – Krmení)
-    ...(horses.length > 0
+    ...(horses.length > 0 || horsesComing
       ? {
           horsePastureHa: horsesInPlaces(horses, day) * HORSES.pastureHa,
-          horseHayKg: hayHorsesKg(state, day) * HAY_WINTER_DAYS,
+          horseHayKg: plannedHorsesHayKg(state, day) * HAY_WINTER_DAYS,
         }
       : {}),
     // chovné krávy a krávy navíc na telata, která ves do výcviku volů potřebuje

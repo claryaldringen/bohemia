@@ -74,7 +74,9 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
     `waitingHayKg`). `winterHayNeedKg` a `mowingNeed` (husbandry.ts) odečtou `expectedStrawHayKg`
     (loňská sláma po ztrátách ve stohu), `mowableHerdHayKg` ji přičte ke stropu stád.
     **Chovné jádro:** `winterTargets` – seno po volech, koních a kravách na cestě + sláma
-    (`input.strawKg`) ÷ `herdWinterHayKg`; `winterWait(…, strawKg)`; `hayShortSlaughter` – seno
+    (`input.strawKg`) ÷ `herdWinterHayKg`; `winterWait(…, strawKg, reservedHayKg)` – čekající kusy
+    jen na seno po stádu, koních a kravách na cestě (`slaughter` předá `horseHayKg` + seno krav na
+    cestě); `hayShortSlaughter` – seno
     po volech a koních na `hayWinterDaysLeft` + sláma (`strawComingKg`) proti dávce × zbývající dny
     se sněhem (`snowDaysAhead`, odhalená dlouhá zima `'long'`, jinak běžná). Rozhraní slámu neukazuje.
     **Přednost zimního krmení** (Martin 10. 11. 2026): `oxenRenewalCows(state)` (husbandry.ts – voli
@@ -236,7 +238,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
      dny; nedodělek přejde do zimní porážky, 1. 11. ho dodělá s její prací); kronika ne. Odhad zimy (`summerWinterInput`) bere seno podle toho, co ves stihne posekat (`hayKg: Infinity`, na jaře je zásoba malá). `WinterInputSource` – vstup hotový, nebo až na požádání. Výhled do sklizně
      `freshMeatAheadEnergy(state, day, daysToHarvest, input, fishAheadEnergy, freshMeatKg)` –
      všechny parametry povinné (`baseMealInput` dá `state.freshMeatKg`, panel `nextDayDiet`
-     zítřejší porážku): v zimě maso čekajících kusů (nejvýš potřeba vsi do konce zimy), v létě
+     zítřejší porážku): v zimě maso čekajících kusů (`winterFreshAheadEnergy`, nejvýš potřeba vsi do
+     konce zimy – nouzová porážka ho přepočte bez kusů, které porazí z čekajících), v létě
      potřeba rodu × letní dny výhledu (do konce října) bez energie uzeného v zásobě
      (`villageMeatKg`), ryb do konce výhledu (`fishAheadEnergy` – týž odhad `fishAheadKg`, který
      jde do `DietInput.fishAheadEnergy`; od 18. 11. 2026, D97 – dřív celá potřeba rodu) a dnešního
@@ -298,7 +301,7 @@ oxen)` – jen ve vsi bez výrostků (`youngsterCount` 0), potřeba nejvýš `HE
   `penLaborManDays(…, squares, fenceSides)`, `penTrees`, `newFenceSides`; plot 1,5 m uvnitř čtverce,
   mezi sousedními ohradami ulička 3 m – oxen.md, Plot ohrady podle délky; vozová síť `cartGrid`
   blokuje jen buňky uvnitř plotu, `fencedCells` v `paths/network-grid.ts`). Místa `PEN_PLACES_PER_SQUARE` (ovce 130,
-  kozy 100, prasata 80, krávy 45) a u domů `HOMESTEAD_HERD` v `rules*.ts`; `penCapacity`,
+  kozy 100, prasata 80, krávy 45) a u domů `HOMESTEAD_HERD` v `rules*.ts`; `penCapacity` (bez opuštěných ohrad),
   `penOccupancy`, `herdRoom`; panel ohrady ukáže místa všech ohrad druhu / potřebu stáda
   (`herdPlaces` v husbandry.ts → `VillageSummary.herdPlaces` → `VillagePen.herdPlaces`, červeně
   když chybí – Martin 20. 10. 2026); **roční odklad** – místa omezí stádo až od
@@ -559,7 +562,9 @@ Horse[]` (`id`, `bornDay`, `sex`, `training`, `riderId?`). `horses.ts` – `hors
   sena do 1. 4. a tytéž kusy, které by 1. 3. uhynuly, hned porazí – `HORSES.meatKg` 160 kg do
   `butcher`, kronika `horse-retired` s důvodem `hay`), 1. 3. `horsesWinterEnd` jen záloha
   (nejmladší napřed, kronika `horse-starved`). Seč 1. 6. s koňmi
-  (`winterHayNeedKg`), zimní stádo po koních (`WinterInput.horsePastureHa` / `horseHayKg`). Pastva
+  (`winterHayNeedKg`), zimní stádo po koních (`WinterInput.horsePastureHa` / `horseHayKg`) – seno
+  i na koně rozestavěné ohrady koní (`comingHorsesHayDailyKg` v horse-stock.ts, `plannedHorsesHayKg`
+  v husbandry.ts – zaplacení předem, přijdou v den dokončení i v zimě). Pastva
   1 ha na koně (`grazingDemandHa(…, horses)` – zarůstání, pěšiny, souhrn). Plán osevu přičte obilí
   koní za rok do potřeby do sklizně i po ní (`storesOutlook`). Nouzová porážka koně nebere.
 - **Chov koní, výcvik koně a jezdci** (horses.md – Chov, Výcvik koně a jezdec; issue #5):

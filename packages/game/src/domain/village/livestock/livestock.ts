@@ -855,7 +855,9 @@ function waitingHayKg(wait: Readonly<Record<HerdSpecies, number>>): number {
  * čekající kusy porážejí rozložené na celou zimu (`waitingHayKg`) – co seno neuživí, ubere od
  * posledních na řadě (krávy, ovce, kozy); a jen do míst na
  * noc, která po stádu přes zimu zbudou (`room` – oxen.md, Ohrady podle druhu: na noc jsou všechna
- * zvířata v ohradě; bez údaje neomezeně). Ostatní kusy na maso se porazí hned a maso se udí.
+ * zvířata v ohradě; bez údaje neomezeně). Seno, které 1. 11. patří koním a krávám na cestě
+ * (`reservedHayKg` – týž odpočet jako `winterTargets`), čekající kusy nesnědí. Ostatní kusy na maso
+ * se porazí hned a maso se udí.
  */
 export function winterWait(
   state: VillageState,
@@ -866,6 +868,7 @@ export function winterWait(
   oxen: number,
   room?: Readonly<Record<HerdSpecies, number>>,
   strawKg = 0,
+  reservedHayKg = 0,
 ): Record<HerdSpecies, number> {
   let freshKg = freshMeatPerDayKg(state, day) * HAY_WINTER_DAYS;
   const wait = herdRecord(() => 0);
@@ -877,10 +880,12 @@ export function winterWait(
     wait[species] = Math.max(0, heads);
     freshKg -= wait[species] * LIVESTOCK.meatKg[species];
   }
-  // stádo přes zimu žere ve sněhu napřed slámu (`strawKg`), čekající kusy seno po něm
+  // stádo přes zimu žere ve sněhu napřed slámu (`strawKg`), čekající kusy seno po něm a po koních
+  // a krávách na cestě
   const hayLeft =
     winterHayAvailable(hayKg) -
-    winterHayKg(keep, oxen, 0, strawAsHayKg(winterHayAvailable(strawKg)));
+    winterHayKg(keep, oxen, 0, strawAsHayKg(winterHayAvailable(strawKg))) -
+    reservedHayKg;
   // seno nestačí – ubrat čekající přežvýkavce od posledních na řadě
   for (const species of ['cow', 'sheep', 'goat'] as const) {
     if (waitingHayKg(wait) <= hayLeft + EPSILON) break;
@@ -1327,6 +1332,8 @@ export function slaughter(
     input.oxen,
     input.room,
     input.strawKg,
+    // seno koní a krav na cestě (`winterTargets` ho stádu odečetlo)
+    (input.horseHayKg ?? 0) + Math.max(0, input.cowsComing ?? 0) * herdWinterHayKg('cow'),
   );
   const animals: Partial<Record<HerdSpecies, number>> = {};
   let smoked = 0;

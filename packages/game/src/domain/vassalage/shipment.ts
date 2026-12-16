@@ -124,6 +124,29 @@ function manifestOfBody(body: ShipmentBody): ShipmentManifest {
   };
 }
 
+/**
+ * Co zásilka opravdu veze jako svazek makrokomodit (bez roboty) – podle uloženého těla, ne podle
+ * odpovědi; zápis Odvodů a splátek počítá z něj (`annual-levies.ts`).
+ */
+export function bundleOfShipmentBody(body: ShipmentBody): MacroBundle {
+  const m = manifestOfBody(body);
+  const slaves = body.groups.filter((g) => g.kind === 'slave').length;
+  return {
+    grainKg: m.grainKg,
+    hayKg: m.hayKg,
+    logs: m.logs,
+    stoneM3: m.stoneM3 ?? 0,
+    wineL: m.wineL ?? 0,
+    coins: m.coins ?? 0,
+    goldG: m.goldG ?? 0,
+    ironBarsKg: m.ironBarsKg ?? 0,
+    cattle: { ...m.cattle },
+    horses: m.horses,
+    people: { ...m.people, ...(slaves > 0 ? { slaves } : {}) },
+    laborDays: 0,
+  };
+}
+
 /** Nosiči a honáci zásilky (jako v dopravě `transportLimit`): 25 kg na nosiče, kláda dva nosiči. */
 function carriers(bundle: MacroBundle): number {
   const t = VASSALAGE.transport;

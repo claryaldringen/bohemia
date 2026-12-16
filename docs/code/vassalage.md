@@ -182,7 +182,9 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
   3. událost `shipment` do schránky cílové vsi (`ref` = `ship:<id>`, den `arrivesDay`)
      a `posted_at`.
      Ves se dopočítá volající (stav v den `today`). Cíl, který už zanikl (`extinctDay`,
-     `abandonedDay`), odeslání odmítne. Volající, který zámek držitele odesílatele
+     `abandonedDay`), odeslání odmítne; cíl na cestě (`journey` – stěhuje se) taky
+     (`SHIPMENT_TARGET_TRAVELLING`, i robota `sendCorvee` a muži `sendMen`; `canReceive` false) – správce
+     Odvodů to zkusí znovu po příjezdu (`answerAbsentLevies`, jako souběh), neplnění nezapíše. Volající, který zámek držitele odesílatele
      (`shipmentLockOwner`) už drží, volá `sendShipmentLocked` – výkupné (`prisoners.ts`) drží zámek
      věznitele i plátce kolem platby i propuštění a zámek není reentrantní.
 - **`reconcileShipments(deps, today)`** (`runWorldTasks`, worker 1× za minutu, pod `tryRun`
@@ -190,7 +192,8 @@ trailId: -1, give, porters, days = cesta tam a zpět, cost = porters × days, ho
   accounts.md – Posun času v úlohách světa): řádek bez `posted_at` – odesílající ves nese `shipmentId` → událost
   se dopíše (druhý zápis téhož `ref` se zahodí, doručí se právě jednou), jinak se ves neuložila a
   rezervace se zruší (zboží zůstalo doma); zapsané a nevyřízené řádky – událost je ve schránce cíle
-  nespotřebovaná a cíl zanikl → zásilka se **vrátí odesílateli**, jinak se po spotřebování řádek
+  nespotřebovaná a cíl zanikl, nebo se cíl vydal na cestu dřív, než zásilka dorazila (`skipsArrival` –
+  ves na cestě den příjezdu jen přeskočí) → zásilka se **vrátí odesílateli**, jinak se po spotřebování řádek
   vyřídí (`settled_at`). `ShipmentRepository.onTheWay(toVillageId)` = seznam „na cestě“ pro panel.
 - **Příjezd do zaniklé vsi** (rozhodnutí návrhu Clauda): schránka spící vsi se nikdy nepoužije, takže
   zboží a lidé by beze stopy zmizeli a porušila by se bilance. Proto se vracejí odesílateli
@@ -377,8 +380,11 @@ Pravidla: [vassalage.md](../design/vassalage.md) – „Roční dialog 1. 11.“
   Vazal dostane upozornění `levy-pending`.
 - **Odpověď:** `answerLevy(deps, { playerId, dialogId, lines, split, message, today })`. `split` = svazek po vsích rodu
   (cizí a spravované vsi se odmítnou – `settlements.listActive(hráč)`), `lines` = totéž po řádcích (`LEVY_GOODS`) a musí
-  sedět se součtem. Po vsích zvlášť: `prepareVillage` (dopočet do dneška) → `sendShipment` s `refId`
-  `levy:<dialog>:<ves>` (zámky po sobě; opakování po pádu nic nezdvojí). Až potom `dialogs.answer(id, 'open')` – vítěz
+  sedět se součtem. `sendSplit` (i splátka a obchod): napřed `prepareVillage` všech vsí (dopočet do dneška) a ověření
+  všech nanečisto (`sendShipment` / `sendCorvee` s `dryRun` – chyba kterékoli vsi vrátí chybu dřív, než cokoli
+  odejde), pak po vsích `sendShipment` s `refId` `levy:<dialog>:<ves>` (zámky po sobě; opakování po pádu nic
+  nezdvojí). Zápis počítá z toho, co opravdu odešlo (`sentSplit` – uložené zásilky `bundleOfShipmentBody` a lidé na
+  robotě), i když hráč po přerušení rozdělí jinak. Až potom `dialogs.answer(id, 'open')` – vítěz
   zapíše kroniku obou rodů (`ChronicleEvent` `levy`: „Ctibor odvedl pánu Bořivoj: 100 z 150 kg obilí.“), upozornění
   pánovi `levy-sent` (`vassalName`, `parts`, `arrivesDay`, `years`, `message?`; bez id účtů) a méně než domluveno =
   `addBreach`. Domluveno = roční dávka × `years`. Posílat víc smí. Cíl = `terms.targetVillageId`, jinak sídelní ves pána.
@@ -423,7 +429,8 @@ nenaroste), Svolání správce **před** `lapseSummons`, pak `expireNegotiations
 
 - **Odvody** – `answerAbsentLevies(deps, { today })` (`annual-levies.ts`): otevřené dialogy
   `levy` / `repay` / `tribute-send` (`openOfKind`) od dne `levyStewardDay(dialog)` (1. 11. roku
-  dialogu + lhůta). Po hráčích: dopočet všech vsí rodu do dneška, pak po dialogu znovu výhled
+  dialogu + lhůta). Po hráčích, nejvýš `ABSENT_LEVY_PLAYERS_PER_CALL` (10, `limit`) za volání – zbytek
+  příští volání úloh světa, ať dopočet vsí nestojí smyčku workeru: dopočet všech vsí rodu do dneška, pak po dialogu znovu výhled
   (`dialogViews` se `spareSplit` – jako `suggestSplit`, ale z každého zboží nejvýš součet přebytků
   vsí, `domain/vassalage/levy.ts`) a odpověď `answerDialog(..., steward = true)` – stejná cesta
   jako `answerLevy` (zásilky, kronika, neplnění při míň). Pánovi jde `levy-sent` se `steward: true`,
