@@ -1887,14 +1887,24 @@ chosenMembers(s, people), ctx, out)`; záměr se zapíše a provede nejbližší
 - **Ves a válka** – hostitel je `landscapeOf(cell).villageIds[0]` a musí být `command.hostId`
   (`no-host`); rod z `alarmOf` (null – `MissingData`), v `enemyHouses` je `war`. Stav hostitele
   `villageAt(hostId, s.day)` (zaniklá ves – `no-host`, ještě bez dne – `MissingData`).
-- **Ověření a mince** – `quoteGroupTrade(host, s.day, { give, wants }, carriedForTrade)`; jeho důvody
+- **Ověření a mince** – `quoteGroupTradeOffer(offerAfterTrades(s, hostId, host, s.day), { give, wants },
+carriedForTrade)`; jeho důvody
   (`bad-order`, `nothing-offered`, `not-sold`, `not-bought`, `host-no-coins`) jdou do upozornění, dál
   `price` (`payCoins` > `maxCoins`), `no-room` (`purchaseFits`) a `no-coins`. Platí-li rod (`payCoins`),
   čerpá se z mincí vsí rodu (`CampaignWorld.houseVillagesOf(homeId)` – `null` čeká, chybí-li metoda,
-  rod zná jen domovskou ves): napřed domovská ves, pak ostatní podle id, nejvýš `floor(coins)`
+  rod zná jen domovskou ves): napřed domovská ves, pak ostatní podle id, nejvýš `coinsAfterTrades`
   každá. Hostitel, je-li vsí rodu, sám sobě neplatí (jeho díl se z `group-trade-paid` vynechá a z mincí
   `group-trade` odečte). Platí-li ves (`receiveCoins`), dostane je domovská ves (`group-trade-earned`);
   je-li hostitelem, mince jen zůstanou (0).
+- **Víc obchodů týž den** (CR 16. 12. 2026) – účinky jdou do vsí až další den, proto výprava vede
+  `JourneyState.traded` (`JourneyTraded` `{ villageId, day, take, give, coins }`, den zápisu
+  `max(s.day, lastDay) + 1` jako `taken` u Odvézt). `pendingTrade(s, villageId, village)` sečte
+  zápisy, které ves ještě nemá (`day > lastDay`), spolu s `taken` (vzaté z budov a mince);
+  `offerAfterTrades` ubere koupené z `sells`, prodané z `buys` a posune mince hostitele,
+  `coinsAfterTrades` mince platící vsi. Další obchod výpravy (i jiné její skupiny) tak nekoupí tytéž
+  zásoby ani neutratí tytéž mince; `forgetTraded` (krok dne vedle `forgetTaken`) zapomene staré
+  zápisy. Náhled `groupTradeQuote` počítá týmiž funkcemi. Ořez při zápisu (`group-trade-apply.ts`)
+  zbývá pro to, co ves mezitím spotřebovala sama, a pro obchody jiných výprav téhož dne.
 - **Události** (`day` = `s.day + 1`, `ref` `journey:<id>:<takt>:<n>`; účinky na ves doplní Úloha 4):
   hostiteli `group-trade` `{ give, take, coins }`, vsím rodu `group-trade-paid` `{ coins }`, domovské
   vsi `group-trade-earned` `{ coins }`; hráči upozornění `group-traded` (`journeyId`, `hostId`, `give`,

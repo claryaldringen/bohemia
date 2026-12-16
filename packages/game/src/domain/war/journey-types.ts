@@ -906,6 +906,22 @@ export interface JourneyTaken {
 }
 
 /**
+ * Obchod skupiny, který ves `villageId` ještě nezapsala (groups.md – Obchod skupiny ve vsi; jako
+ * `JourneyTaken`): `day` – den, na který jde zápis do schránky vsi (`max(den výpravy, lastDay) + 1`);
+ * `take` – co skupiny od vsi koupily, `give` – co jí prodaly, `coins` – změna mincí vsi (kladné
+ * přibudou, záporné ubudou). Dokud ves ten den nezapsala (`lastDay` < `day`), další obchod výpravy
+ * je odečte od nabídky vsi a mincí (`tradeAtVillage`), takže týž den nekoupí tytéž zásoby ani
+ * neutratí tytéž mince; `forgetTraded` zapomene zápisy starší než den výpravy.
+ */
+export interface JourneyTraded {
+  villageId: string;
+  day: number;
+  take: TradeGoods;
+  give: TradeGoods;
+  coins: number;
+}
+
+/**
  * Neozbrojený, který se nastěhoval do obydlí `dwellingId` vsi `villageId` (village-conquest.md –
  * Nastěhovat se): ves o něm ví až od dne `untilDay`, do té doby se jeho místo v obydlí počítá
  * (`dwellingRoom`). `forgetMovedIn` zápis zapomene, jakmile ves den `untilDay` zapíše.
@@ -1279,6 +1295,8 @@ export interface JourneyState {
   churches?: JourneyChurch[];
   /** Vzaté vybavení budov, které ves ještě nezapsala (`forgetTaken`; Úloha 2). Chybí – nic. */
   taken?: JourneyTaken[];
+  /** Obchody skupin, které vsi ještě nezapsaly (`forgetTraded`). Chybí – žádné. */
+  traded?: JourneyTraded[];
   /** Nastěhovaní, které ves ještě nezapsala (`forgetMovedIn`; Nastěhovat se). Chybí – nikdo. */
   movedIn?: JourneyMoveIn[];
   /** Poražení u dveří obydlí (Úloha 2). Chybí – žádní. */

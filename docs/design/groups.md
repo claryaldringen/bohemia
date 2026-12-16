@@ -1017,7 +1017,10 @@ Plán: `docs/superpowers/plans/2026-12-11-group-trade.md`.
 3. **Mince bez hotovosti:** částku počítá krok výpravy ze stavu vsí rodu ke konci předchozího dne,
    napřed domovská ves, pak ostatní podle id; nestačí-li **součet** mincí rodu, obchod se
    neprovede. Utratila-li ves mince mezitím, ubere se nejvýš, co má; zbytek se nepřičte nikomu
-   a prodávající dostane celou částku (rezervace mincí se nezavádí).
+   a prodávající dostane celou částku (rezervace mincí se nezavádí). Obchody téže výpravy, které
+   vsi ještě nezapsaly, se od jejich stavu odečtou (nabídka hostitele, jeho mince i mince vsí
+   rodu) – týž den se tytéž zásoby nekoupí dvakrát ani tytéž mince neutratí dvakrát (oprava po
+   recenzi 16. 12. 2026, návrh Clauda – zachování zboží a mincí).
 4. **Mince hostitele:** za zboží skupiny platí ves **ze svých mincí** nejvýš do jejich zásoby
    (návrh Clauda 11. 12. 2026, Martin smí vetovat – zrcadlo bezhotovostního nákupu; jinak by
    skupina kořist nikde neprodala a mince za prodej by nikdy nevznikly). Nemá-li na celý prodej,
