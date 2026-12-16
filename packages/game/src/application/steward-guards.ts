@@ -56,8 +56,8 @@ export interface StewardGuardsResult {
 }
 
 /**
- * Úloha světa (worker 1× za minutu – `runWorldTasks`): u vsí se zapnutým správcem
- * a `stewardGuards` (`guardVillages`) – chce-li hlídky a žádného hlídače venku nemá (ani na cestě,
+ * Úloha světa (worker 1× za minutu – `runWorldTasks`): u vsí se `stewardGuards` (`guardVillages`) –
+ * chce-li zapnutý správce hlídky a žádného hlídače venku nemá (ani na cestě,
  * ani v záměru), pošle po jednom dospělém na každý výstup vsi k okraji mapy (`stewardGuardSpots`)
  * jako výpravu držitele vsi (správce cizí vsi jen řídí – výprava je držitelova, jako každá akce ve
  * vsi; návrh Clauda); nechce-li je, pošle jeho hlídače, kteří jsou venku, domů. Vrací vsi, ve kterých
@@ -103,7 +103,9 @@ async function guardLocked(
   const { playerId, villageId, cell, now } = v;
   const record = await deps.villages.find(villageId);
   const guards = record?.state.stewardGuards;
-  if (!record || !guards || record.state.steward?.on !== true) return null;
+  if (!record || !guards) return null;
+  // vypnutý správce nové hlídky neposílá, ale ty své odvolá (`plagueGateStep`)
+  if (guards.wanted && record.state.steward?.on !== true) return null;
   const posted = await stewardPosted(deps, playerId, villageId);
   if (guards.wanted) {
     if (posted.people.length > 0 || posted.pending) return null;

@@ -206,4 +206,25 @@ describe('stepStewardGuards – odvolání', () => {
       { kind: 'order', order: { kind: 'home' }, people: [20] },
     ]);
   });
+
+  it('vypnutý správce hlídky nepošle, ale ty své odvolá (CR 2026-12-15)', async () => {
+    const w = await setup();
+    await run(w);
+    w.journeys.intents.length = 0;
+    editJourney(w, 'jny-1', (s) => {
+      s.parties[0]!.bySteward = true;
+      s.parties[0]!.patrol = STEWARD_CLOSURE;
+    });
+    const record = (await w.villages.find(w.homeId))!;
+    const stop = {
+      ...record.state,
+      steward: newSteward(record.state.lastDay, false),
+      stewardGuards: { wanted: false, since: record.state.lastDay },
+    };
+    await w.villages.save(w.homeId, stop, record.version);
+    expect(await run(w)).toEqual([{ villageId: w.homeId, sent: 0, recalled: 1 }]);
+    expect(w.journeys.intents.map((i) => i.body)).toEqual([
+      { kind: 'order', order: { kind: 'home' }, people: [20] },
+    ]);
+  });
 });

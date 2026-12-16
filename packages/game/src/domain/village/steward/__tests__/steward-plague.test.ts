@@ -3,6 +3,7 @@ import { PLAGUE } from '../../rules';
 import { D, homeVillage } from '../../trade/__tests__/market-fixtures';
 import { closeVillage, patrolClosure } from '../../disasters/village-closed';
 import { newSteward } from '../steward-state';
+import { villageDigest } from '../../core/digest';
 import { plagueGateStep, plagueThreat } from '../steward-plague';
 import type { VillageState } from '../../types';
 import type { Tiding } from '../../../world/tidings';
@@ -122,6 +123,34 @@ describe('správce – hlídky při moru', () => {
     plagueGateStep(s, D + 2 + PLAGUE.reopenDays);
     expect(s.stewardGuards).toBeUndefined();
     expect(s.closed).toEqual({ since: D - 1, by: 'lord' });
+  });
+
+  it('vypnutý správce nové hlídky nechce, ale ty své po konci moru odvolá a ves otevře (CR 2026-12-15)', () => {
+    // patrols.md – Pravidla 11 „po konci moru je odvolá“; disasters.md – bod 12 „otevře jen ves,
+    // kterou zavřel sám, po 30 dnech“ – hráč správce vypne, hlídky správce stojí
+    const s = stewarded();
+    s.tidings = [NEWS];
+    plagueGateStep(s, D);
+    patrolClosure(s, D + 1, true, 'steward');
+    s.steward!.on = false;
+    plagueGateStep(s, D + 2);
+    expect(s.stewardGuards).toEqual({ wanted: true, since: D });
+    // souhrn vsi je nese dál – úloha světa (`stepStewardGuards`) ves najde
+    expect(villageDigest(s).stewardGuards).toBe(true);
+    delete s.tidings;
+    plagueGateStep(s, D + 3);
+    const off = D + 3 + PLAGUE.reopenDays;
+    plagueGateStep(s, off);
+    expect(s.stewardGuards).toEqual({ wanted: false, since: off });
+    // úloha světa je pošle domů, hlídka ves otevře, stav zmizí
+    patrolClosure(s, off + 1, false, 'steward');
+    plagueGateStep(s, off + 2);
+    expect(s.stewardGuards).toBeUndefined();
+    expect(s.closed).toBeUndefined();
+    // odvolání vypnutý správce nezvrátí – nová zpráva o moru hlídky znovu nechce
+    s.tidings = [news(3, off + 3)];
+    plagueGateStep(s, off + 3);
+    expect(s.stewardGuards).toBeUndefined();
   });
 
   it('ves zavřenou správcem bez hlídek (před Úlohou 7) převezme odpočet a po něm otevře', () => {

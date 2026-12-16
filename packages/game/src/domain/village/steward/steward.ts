@@ -105,7 +105,8 @@ export const STEWARD_TIMING: {
 } = { clock: null, ms: 0, days: 0, maxMs: 0, rejected: 0, rangeErrors: [] };
 
 /**
- * Den správce (mutuje stav): jen zapnutý správce, s krajinou i vrstvou překážek a v den správce.
+ * Den správce (mutuje stav): jen zapnutý správce (vypnutý jen odvolá své hlídky – `plagueGateStep`),
+ * s krajinou i vrstvou překážek a v den správce.
  * Jedna etapa plánu sídla, pak pole a obydlí nebo dílna – každý krok nejvýš jednu stavbu.
  */
 export function stewardDay(
@@ -114,10 +115,11 @@ export function stewardDay(
   landscape: Landscape | null,
   obstacles: ObstacleLayer | null,
 ): void {
-  if (!landscape || !obstacles || !isStewardOn(state)) return;
-  if (state.people.length === 0) return;
-  // zavření a otevření vsi při moru (steward-plague.ts) – levná kontrola každý den
+  if (!landscape || !obstacles || state.people.length === 0) return;
+  // zavření a otevření vsi při moru (steward-plague.ts) – levná kontrola každý den; vypnutý správce
+  // jen odvolá své hlídky
   plagueGateStep(state, day);
+  if (!isStewardOn(state)) return;
   // roční výprava na trh (steward-market.ts) jede každý rok, i když 15. 11. není den správce
   if (day % STEWARD.everyDays !== 0) {
     stewardMarketStep(state, { day, coverage: craftCoverage(state, day) });

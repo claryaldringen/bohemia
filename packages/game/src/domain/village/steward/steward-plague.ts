@@ -5,7 +5,9 @@
 // hlídky (`stewardGuards.wanted`); po `PLAGUE.reopenDays` dnech bez zprávy a bez moru (první čistý
 // den `clearSince`; návrh Clauda) je odvolává. Hlídky posílá a odvolává úloha světa
 // (`stepStewardGuards`) a ves zavře a otevře teprve hlídka (`patrol-closure` – village-closed.ts).
-// Odvolání skončí, až ves nezavírají hlídky správce – pak `stewardGuards` zmizí.
+// Odvolání skončí, až ves nezavírají hlídky správce – pak `stewardGuards` zmizí. Vypnutý správce
+// nové hlídky nechce, ale ty své po konci moru odvolá a ves, kterou zavřel, otevře (patrols.md –
+// Pravidla 11 „po konci moru je odvolá“; disasters.md – Mor, bod 12; CR 2026-12-15).
 
 import { PLAGUE } from '../rules/rules-contagion';
 import { plagueNewsNear } from '../disasters/plague-news';
@@ -21,14 +23,19 @@ export function plagueThreat(state: Pick<VillageState, 'plague' | 'tidings'>): b
   return plagueNewsNear(state);
 }
 
-/** Denní kontrola správce (mutuje stav, kroniku doplní); ves s vypnutým správcem se nemění. */
+/**
+ * Denní kontrola správce (mutuje stav, kroniku doplní). Vypnutý správce jen dokončí, co začal: hlídky,
+ * které chtěl, po `PLAGUE.reopenDays` dnech bez hrozby odvolá a ves, kterou zavřel, otevře; nové
+ * nechce. Ves s vypnutým správcem bez jeho hlídek a jeho zavření se nemění.
+ */
 export function plagueGateStep(state: VillageState, day: number): void {
-  if (state.steward?.on !== true) return;
+  const on = state.steward?.on === true;
+  if (!on && state.stewardGuards === undefined && state.closed?.by !== 'steward') return;
   adoptLoneClosure(state);
   const guards = state.stewardGuards;
   if (plagueThreat(state)) {
     if (guards?.wanted === true) delete guards.clearSince;
-    else state.stewardGuards = { wanted: true, since: day };
+    else if (on) state.stewardGuards = { wanted: true, since: day };
     return;
   }
   if (guards === undefined) return;
