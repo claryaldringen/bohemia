@@ -62,6 +62,21 @@ export function createInviteRepository(db: Database): InviteRepository {
         .returning({ code: inviteCode.code });
       return rows.length > 0 ? 'ok' : 'invalid';
     },
+    async findReservation(userId): Promise<Invite | null> {
+      const [row] = await db
+        .select()
+        .from(inviteCode)
+        .where(
+          and(
+            eq(inviteCode.reservedBy, userId),
+            isNull(inviteCode.usedBy),
+            isNull(inviteCode.revokedAt),
+          ),
+        )
+        .orderBy(desc(inviteCode.reservedAt))
+        .limit(1);
+      return row ? toInvite(row) : null;
+    },
     async consumeReservation(userId, now): Promise<Invite | null> {
       const [candidate] = await db
         .select({ code: inviteCode.code })

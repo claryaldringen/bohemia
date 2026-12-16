@@ -82,7 +82,9 @@ export async function enterGame(deps: EnterGameDeps, playerId: string): Promise<
   }
 
   // Pozvaný dostane místo blízko pána; kód se využije, i když pán už nežije (pak je odříznutý).
-  const lord = await consumeInvitation(deps, playerId);
+  // Využije se až po úspěšném umístění – chyba umístění (i plný svět – `WorldFullError`) ho nechá
+  // rezervovaný a příští vstup to zkusí znovu jako pozvaný.
+  const lord = await invitingLord(deps, playerId);
   const request: PlacementRequest | null = lord ? { kind: 'invited', lordSeat: lord.seat } : null;
 
   // Pozvaný dostane místo a typ najednou (`placeSeat`, world-skeleton.md – Hustota a stejné
@@ -130,7 +132,9 @@ export async function enterGame(deps: EnterGameDeps, playerId: string): Promise<
     });
     if (!settlement) continue;
     const house = await ensureHouse(deps, playerId, isIsolated(settlement) ? null : undefined);
-    if (lord) await becomeVassal(deps, lord.house, house);
+    // kód využije jen jeden z víc souběžných vstupů téhož hráče – jen ten založí vazalství
+    const used = await consumeInvitation(deps, playerId);
+    if (lord && used?.issuerId === lord.house.playerId) await becomeVassal(deps, lord.house, house);
     // Při souběhu mohl sídlo založit jiný požadavek téhož hráče – platí uložené (seed i typ).
     const same =
       settlement.landscapeSeed === seat.seed && (settlement.premiumType ?? null) === seat.type;
@@ -168,20 +172,26 @@ interface InvitingLord {
 }
 
 /**
- * Využije rezervovaný pozvánkový kód nového hráče. Vrátí rod pozvatele a polohu jeho sídla, když
- * pozvatel žije a sídlo má polohu; jinak null (nezávislý nováček).
+ * Rezervovaný pozvánkový kód nového hráče (zatím nevyužitý). Vrátí rod pozvatele a polohu jeho
+ * sídla, když pozvatel žije a sídlo má polohu; jinak null (nezávislý nováček).
  */
-async function consumeInvitation(
-  deps: EnterGameDeps,
-  playerId: string,
-): Promise<InvitingLord | null> {
+async function invitingLord(deps: EnterGameDeps, playerId: string): Promise<InvitingLord | null> {
   if (!deps.invitation) return null;
-  const invite = await deps.invitation.invites.consumeReservation(playerId, deps.now());
+  const invite = await deps.invitation.invites.findReservation(playerId);
   if (!invite) return null;
   const house = await deps.houses.activeOf(invite.issuerId);
   if (!house) return null;
   const seat = await deps.settlements.findSeat(invite.issuerId);
   return seat?.worldCell ? { house, seat: { x: seat.worldCell.x, y: seat.worldCell.y } } : null;
+}
+
+/** Využije rezervovaný kód po umístění (jen jednou – souběžný vstup dostane null). */
+async function consumeInvitation(
+  deps: EnterGameDeps,
+  playerId: string,
+): Promise<{ issuerId: string } | null> {
+  if (!deps.invitation) return null;
+  return deps.invitation.invites.consumeReservation(playerId, deps.now());
 }
 
 /** Nováček je vazalem pozvatele (holá přísaha, bez podmínek) a pán se to dozví. */

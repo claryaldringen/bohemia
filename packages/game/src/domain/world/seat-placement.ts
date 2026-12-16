@@ -8,6 +8,7 @@ import {
   type PlacementRequest,
   seatPasses,
   type SeatWorld,
+  WorldFullError,
 } from './placement';
 import { WORLD } from './rules-world';
 import { isBorderGate } from './skeleton/border';
@@ -98,7 +99,7 @@ export function placeSeat(input: SeatPlacementInput): { cell: GridCell; type: Pr
     const seat = seatIn(input, world);
     if (seat) return seat;
   }
-  throw new RangeError('Nenalezeno místo pro sídlo v mřížce světa');
+  throw new WorldFullError('Nenalezeno místo pro sídlo v mřížce světa');
 }
 
 /** Místo a typ sídla `placeSeat` v jednom tvaru světa; null – žádný kandidát. */

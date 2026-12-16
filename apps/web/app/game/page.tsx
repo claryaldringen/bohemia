@@ -1,5 +1,7 @@
+import { NEWCOMER_REASONS, WorldFullError } from '@bohemia/game';
 import { redirect } from 'next/navigation';
 import type { ReactElement } from 'react';
+import { AuthCard } from '@/components/auth/AuthCard';
 import { ServerEventsProvider } from '@/components/game/ServerEventsProvider';
 import { VillageGame } from '@/components/game/VillageGame';
 import { gameEntryForPlayer, languageChoiceForPlayer, playerToday } from '@/lib/game';
@@ -15,10 +17,24 @@ export default async function GamePage(): Promise<ReactElement> {
   if (!session) redirect('/login');
   // vybraná ves z přepínače (cookie) – když hráči nepatří, otevře se jeho první ves
   const preferred = await selectedVillageId();
-  const [entry, today] = await Promise.all([
-    gameEntryForPlayer(session.user.id, preferred),
-    playerToday(session.user.id),
-  ]);
+  let entry: Awaited<ReturnType<typeof gameEntryForPlayer>>;
+  let today: Awaited<ReturnType<typeof playerToday>>;
+  try {
+    [entry, today] = await Promise.all([
+      gameEntryForPlayer(session.user.id, preferred),
+      playerToday(session.user.id),
+    ]);
+  } catch (error) {
+    // pozvaný nemá kde začít – pozvánka zůstala, příští vstup to zkusí znovu (enter-game.ts)
+    if (error instanceof WorldFullError) {
+      return (
+        <AuthCard title="Svět je plný">
+          <p>{NEWCOMER_REASONS.worldFull}</p>
+        </AuthCard>
+      );
+    }
+    throw error;
+  }
   const village = await villageViewForEntry(entry, today, session.user.id);
   const languageChoice = await languageChoiceForPlayer(session.user.id, entry.villageId !== null);
 

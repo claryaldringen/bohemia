@@ -10,6 +10,7 @@ import {
   type LanguageGroup,
   type OccupiedCell,
   type PlacementRequest,
+  WorldFullError,
 } from '../domain/world';
 import type { House, HouseRepository } from './houses';
 import { openNegotiation, type NegotiateDeps } from './negotiate';
@@ -51,6 +52,8 @@ export const NEWCOMER_REASONS = {
   isolatedTarget: 'Ten rod není na mapě světa.',
   /** Odříznutý nováček zakládá ves až po volbě cesty (newcomers.md – Tři cesty do světa). */
   choosePath: 'Nejdřív si vyber pána, nebo začni svobodný.',
+  /** Uvnitř hranice světa není volné místo (`WorldFullError`) – nováček zůstane, jak byl. */
+  worldFull: 'Ve světě teď není volné místo.',
 } as const;
 
 /**
@@ -282,7 +285,30 @@ export async function requestLords(
   return { ok: true };
 }
 
-/** Nováček začne svobodný: stáhne žádosti a umístí se co nejdál od ostatních. */
+/**
+ * Umístění nováčka v transakci jednání (`placeNewcomer`); plný svět (`WorldFullError` – transakce
+ * se vrátila celá) je důvod, ne výjimka.
+ */
+async function placeInTransaction(
+  deps: Pick<NegotiateDeps, 'houses' | 'villages' | 'negotiations' | 'worldSeed'>,
+  input: Parameters<typeof placeNewcomer>[2],
+  check?: (tx: NegotiationTx) => Promise<NewcomerResult | null>,
+): Promise<NewcomerResult> {
+  try {
+    return await deps.negotiations.transaction(async (tx) => {
+      const stale = check ? await check(tx) : null;
+      return stale ?? placeNewcomer(deps, tx, input);
+    });
+  } catch (error) {
+    if (error instanceof WorldFullError) return fail(NEWCOMER_REASONS.worldFull);
+    throw error;
+  }
+}
+
+/**
+ * Nováček začne svobodný: umístí se co nejdál od ostatních a teprve pak stáhne žádosti – když
+ * umístění selže (plný svět), žádosti o pána zůstanou.
+ */
 export async function startFree(
   deps: Pick<NegotiateDeps, 'houses' | 'villages' | 'negotiations' | 'worldSeed'>,
   input: { playerId: string; now: Date; today: number },
@@ -290,27 +316,24 @@ export async function startFree(
   const found = await isolatedHouse(deps, input.playerId);
   if (!found.ok) return found;
   const { house } = found;
-  // žádosti napřed (vlastní transakce) – mezitím přijatá žádost vyhraje a umístění níž selže
-  const withdraw = (): Promise<void> =>
-    closeNewcomerRequests(deps, {
+  // přijetí pánem, které proběhne dřív, vyhraje podmíněné umístění (`claim`) – tady pak `taken`
+  const placed = await placeInTransaction(deps, {
+    houseId: house.id,
+    lordHouseId: null,
+    origin: 'newcomer',
+    now: input.now,
+    today: input.today,
+  });
+  // žádosti až po umístění – i ta zapsaná souběžně před ním (`lockIsolated`); pak už žádná nepřibude
+  if (placed.ok) {
+    await closeNewcomerRequests(deps, {
       houseId: house.id,
       status: 'withdrawn',
       notify: false,
       now: input.now,
       today: input.today,
     });
-  await withdraw();
-  const placed = await deps.negotiations.transaction((tx) =>
-    placeNewcomer(deps, tx, {
-      houseId: house.id,
-      lordHouseId: null,
-      origin: 'newcomer',
-      now: input.now,
-      today: input.today,
-    }),
-  );
-  // žádost zapsaná souběžně před umístěním (`lockIsolated`) – po umístění už žádná nepřibude
-  if (placed.ok) await withdraw();
+  }
   return placed.ok || placed.reason !== NEWCOMER_REASONS.taken
     ? placed
     : fail(NEWCOMER_REASONS.placed);
@@ -567,22 +590,25 @@ async function drawNewcomerLot(
   const seed = deriveSeed(accountSeed(deps.worldSeed, house.playerId ?? house.id), 'lot');
   const chosen = lords.length > 0 ? (lords[seed % lords.length] ?? null) : null;
   const request = open.find((r) => r.recipientHouseId === chosen) ?? null;
+  // plný svět (`WorldFullError`) vrátí důvod – nováček čeká dál a los se zkusí příští kolo
   const place = (lordHouseId: string | null): Promise<NewcomerResult> =>
-    deps.negotiations.transaction(async (tx) => {
-      // žádosti se četly mimo transakci: vylosovanou zamknout (pořadí zámků jako přijetí –
-      // řádek jednání → umisťování → rod) a vyžadovat, že je pořád otevřená (neodmítnutá)
-      if (lordHouseId !== null && request) {
-        const fresh = await tx.getForUpdate(request.id);
-        if (!fresh || fresh.status !== 'open') return fail(LOT_STALE);
-      }
-      return placeNewcomer(deps, tx, {
+    placeInTransaction(
+      deps,
+      {
         houseId: house.id,
         lordHouseId,
         origin: 'newcomer-lot',
         now: input.now,
         today: input.today,
-      });
-    });
+      },
+      async (tx) => {
+        // žádosti se četly mimo transakci: vylosovanou zamknout (pořadí zámků jako přijetí –
+        // řádek jednání → umisťování → rod) a vyžadovat, že je pořád otevřená (neodmítnutá)
+        if (lordHouseId === null || !request) return null;
+        const fresh = await tx.getForUpdate(request.id);
+        return !fresh || fresh.status !== 'open' ? fail(LOT_STALE) : null;
+      },
+    );
   let placed = await place(chosen);
   let lordHouseId = placed.ok ? chosen : null;
   // pán mezitím z mapy zmizel (vymřel) – nováček začne svobodný
