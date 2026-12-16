@@ -641,6 +641,26 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   uvést Wildfire Games, upravené soubory pod stejnou licencí). Zdroj a původní název každého
   souboru do `LICENSE.md` / `LICENSES.md` vedle něj. Převod stromů, atlas impostorů a render
   textury korun: `tools/blender/` (headless Blender 5, `blender -b --factory-startup --python …`).
+- **Sdílené obrázky modelů** (CR 15. 12. 2026 – výkon klienta, nález 3): atlas obydlí, řemesel,
+  posvátných míst, textury stromů a dalších, které byly bajtově stejné vložené ve víc GLB (27,8 MB
+  z 55,9 MB modelů byly kopie), leží jednou v `public/models/shared/` pod jménem s otiskem obsahu
+  (`atlas-97d69e38bf76.jpg`) a GLB na ně odkazují glTF `uri` (`../shared/…`). Vytahuje je
+  `npm run models:shared-images` (`tools/glb-shared-images.mjs` – bez Blenderu, přepíše jen JSON
+  a binární blok GLB, data geometrie a animací zůstanou bajtově stejná, idempotentní; `-- --check`
+  jen ověří) – **spustit po každém exportu modelů z `tools/blender/`**. Licence vytažených obrázků
+  generuje do `shared/LICENSES.md`. Scéna načítá každý GLB přes `loadModelContainer`
+  (`instanced-model.ts`), který zaregistruje rozšíření loaderu `gltf-shared-images.ts`: textura
+  z obrázku s `uri` vznikne z úplné adresy, engine ji pak podle adresy najde ve své mezipaměti
+  textur – stáhne a nahraje na GPU jednou, každý model má vlastní obal `Texture` a GPU textura se
+  uvolní až s posledním z nich (počítání odkazů enginu). Vložené obrázky jdou cestou loaderu beze
+  změny. **Dlouhá cache** (`max-age=31536000, immutable`, `next.config.ts`) jen pro soubory ve
+  `shared/` s otiskem ve jménu; ostatní soubory v `public/` mají výchozí `max-age=0` Next.js
+  (jméno beze změny – hráč nesmí vidět starou verzi). Měření 16. 12. 2026: všech 110 dotčených
+  modelů v jedné scéně – GPU textury 139 → 45 (90,6 → 13,8 Mpx), stažení 46,3 → 18,6 MB; náhled
+  `/dev/buildings` – stažené modely 71,8 → 24,4 MB, nahrání obrázků na GPU 87 → 39 (83,7 →
+  19,5 Mpx); nová ves ve hře – stažené modely 10,2 → 5,8 MB, nahrání obrázků na GPU 86 → 49
+  (20,2 → 16,8 Mpx, včetně terénu); vše WebGPU i WebGL 2; snímky všech 110 modelů před/po shodné
+  po pixelech.
 - **Vojsko, boj a mlha války** (war.md – Ve scéně; `army.ts`, `battle-fx.ts`, `fog-of-war.ts`
   čisté, kreslí `army-renderer.ts`): `LandscapeScene.setWar(SceneWar | null)` – poslední snímek
   boje po taktu (`sceneBattle(BattleState)` – `Pick<>` z `Fighter`, `BattleGroup`,
