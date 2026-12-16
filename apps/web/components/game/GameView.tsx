@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { decodeLandscape, type LandscapeTransfer } from '@/lib/landscape-transfer';
 import type { LandscapeScene } from '@/lib/scene/landscape-scene';
 import { formatTileInfo, type TileInfo } from '@/lib/tile-info';
-import { SCENE_READY_MARK } from './ScenePerfPanel';
+import { SCENE_READY_MARK, VILLAGE_READY_MARK } from './ScenePerfPanel';
 import { SceneLoading, type LoadingStep } from './SceneLoading';
 import { SoundToggle, useSoundPreference } from './SoundToggle';
 import { TileInfoPanel } from './TileInfoPanel';
@@ -95,6 +95,11 @@ export function GameView({
           delete canvas.dataset.tileInfo;
         }
         setTile(next);
+      });
+      // ves se staví až po krajině – druhá značka měří, kdy je hra opravdu k použití
+      scene.onVillageReady(() => {
+        performance.mark(VILLAGE_READY_MARK);
+        canvas.dataset.villageReady = 'true';
       });
       setProgress({ step: 'engine', done: 0.25 });
       await scene.setLandscape(decodeLandscape(landscape), (next) => {

@@ -68,7 +68,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `ScenePerfPanel`, `scene-perf.ts` – kreslící snímky, smyčka, CPU a GPU snímku, draw cally,
   trojúhelníky, pick, CPU kontroly animací, **„Hýbe se“** (které animace v poslední sekundě
   chtěly kreslit – proč scéna v klidu kreslí: `animateParts` hlásí jména) a ve hře doba načtení
-  (značky User Timing `scene:<krok>` a `scene-ready` z `GameView` – vidět i v profilu prohlížeče).
+  krajiny i vsi (značky User Timing `scene:<krok>`, `scene-ready` po krajině a `village-ready` po
+  prvním `applyVillage` se stavem vsi – `LandscapeScene.onVillageReady`, na plátně
+  `data-village-ready`; obě z `GameView`, vidět i v profilu prohlížeče). Velká ves se staví až po
+  `scene-ready` – hra je k použití až u `village-ready`.
   S ukazatelem je Babylon scéna v konzoli jako `__bohemiaScene` (rozbor trojúhelníků po meshích).
 
 - **Výkon – měření 11. 11. 2026** (Martin: „vykreslování je nějaké pomalé“ – načtení i pohyb

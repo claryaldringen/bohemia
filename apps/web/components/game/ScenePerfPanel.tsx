@@ -9,6 +9,11 @@ const REFRESH_MS = 1000;
 
 /** Značka User Timing, kterou herní plocha položí, když je scéna hotová (`GameView`). */
 export const SCENE_READY_MARK = 'scene-ready';
+/**
+ * Značka User Timing po první postavené vsi ve scéně (`GameView` – `onVillageReady`): krajina je
+ * hotová dřív, ves (pole, hromady, lidé) se staví až potom a u velké vsi trvá déle.
+ */
+export const VILLAGE_READY_MARK = 'village-ready';
 
 /**
  * Ukazatel výkonu ve hře: jen s `?perf=1` v adrese. Platí i v produkčním buildu – vývojový
@@ -24,9 +29,9 @@ export function usePerfFlag(): boolean {
   return on;
 }
 
-/** Od otevření stránky do hotové scény (ms), dokud scéna není hotová null. */
-function loadMs(): number | null {
-  return performance.getEntriesByName(SCENE_READY_MARK, 'mark')[0]?.startTime ?? null;
+/** Od otevření stránky do značky `mark` (ms – první, další jsou po návratu z mapy), jinak null. */
+function markMs(mark: string): number | null {
+  return performance.getEntriesByName(mark, 'mark')[0]?.startTime ?? null;
 }
 
 /**
@@ -51,7 +56,11 @@ export function ScenePerfPanel({
     scene.enablePerfStats();
     const timer = setInterval(() => {
       const next = scene.perfStats();
-      setStats(next && showLoad ? { ...next, loadMs: loadMs() } : next);
+      setStats(
+        next && showLoad
+          ? { ...next, loadMs: markMs(SCENE_READY_MARK), villageMs: markMs(VILLAGE_READY_MARK) }
+          : next,
+      );
     }, REFRESH_MS);
     return () => clearInterval(timer);
   }, [scene, showLoad]);
