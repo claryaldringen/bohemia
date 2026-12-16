@@ -228,6 +228,9 @@ export class LandscapeScene {
   private rtsCamera: RtsCamera | null = null;
   private rendering = false;
   private disposed = false;
+  /** Ves už jednou stojí ve scéně (`onVillageReady`) – a kdo na to čeká. */
+  private villageReady = false;
+  private villageReadyListener: (() => void) | null = null;
   /** Poslední kostely od Reactu – použijí se i pro ves vytvořenou později. */
   private churchList: readonly SceneChurch[] = [];
   /** Zvuky krajiny – vznikají až po přípravě scény. */
@@ -1167,7 +1170,7 @@ export class LandscapeScene {
         mode.kind === 'sacred'
           ? village.loadSacredModels()
           : mode.kind === 'workshop'
-            ? Promise.all([village.loadModels(), village.loadCraftModels()])
+            ? Promise.all([village.loadModels(), village.loadWorkshopModels(mode.craft, mode.type)])
             : village.loadModels();
       void models.then(() => {
         if (this.placement === controller) this.pointer.repick();
@@ -1289,6 +1292,23 @@ export class LandscapeScene {
 
   onTileHover(listener: HoverListener): () => void {
     return this.pointer.onTileHover(listener);
+  }
+
+  /**
+   * Zavolá `listener`, až ves poprvé stojí ve scéně (konec prvního `applyVillage` se stavem vsi –
+   * pole, hromady, lidé); krajina je hotová dřív. Stojí-li už, hned.
+   */
+  onVillageReady(listener: () => void): void {
+    if (this.villageReady) listener();
+    else this.villageReadyListener = listener;
+  }
+
+  private markVillageReady(): void {
+    if (this.villageReady) return;
+    this.villageReady = true;
+    const listener = this.villageReadyListener;
+    this.villageReadyListener = null;
+    listener?.();
   }
 
   /**
@@ -1839,6 +1859,7 @@ export class LandscapeScene {
       !abundance &&
       !people
     ) {
+      this.markVillageReady();
       return;
     }
     // Dým a ohně hned na místě – i při omezeném pohybu, kdy se pak už nehýbe.
@@ -1851,6 +1872,7 @@ export class LandscapeScene {
     const scene = { village: changed, hidden, felled, logs, shade: shaded, canopy: cleared };
     if (castersChanged({ ...scene, animals, people })) this.casters.refresh();
     this.loop.renderWhenReady();
+    this.markVillageReady();
   }
 
   /**

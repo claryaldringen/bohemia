@@ -4,21 +4,19 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Landscape, ObstacleChanges, ObstacleLayer, Point } from '@bohemia/game';
+import type { Landscape, ObstacleChanges, ObstacleLayer } from '@bohemia/game';
 import type { SceneVillage } from '../village-view';
 import { applyGammaFog } from './gamma-fog';
 import {
   MAX_STACKS,
   PILE_DEPTH_M,
   logPileLayout,
-  logPileSite,
-  logStackSite,
   pileCorners,
   pileToWorld,
   pileWidth,
-  stoneFootprints,
   type LogPileSite,
 } from './log-pile-layout';
+import { LogPileSites } from './log-pile-sites';
 import { applySeasonSnow } from './season-materials';
 
 /** Hromada klád (`LogStack.id`) a její půdorys ve světě, jak leží ve scéně. */
@@ -31,8 +29,6 @@ export interface LogPileHit {
 const SIDES = 12;
 const LENGTH_SEGMENTS = 4;
 const BARK = [0.4, 0.29, 0.19] as const;
-/** Po kolika pokácených stromech se hromadě bez místa hledá místo znovu. */
-const RETRY_REMOVED = 12;
 const SAPWOOD = [0.86, 0.7, 0.46] as const;
 const HEARTWOOD = [0.7, 0.5, 0.3] as const;
 
@@ -40,15 +36,13 @@ const HEARTWOOD = [0.7, 0.5, 0.3] as const;
  * Hromady klád (forest.md – Mýcení a hromada klád): u cesty nejblíž místu kácení, bez cesty u místa
  * kácení, bývalá hromada u vsi u svého obydlí (`dwellingId`) a klády bez hromady (ves před
  * převodem) u obydlí nejblíž lesu: kmeny jako instance jedné vlastní sítě (válec s kůrou
- * a světlými čely), kolik klád, tolik kmenů – nejvýš MAX_SHOWN_LOGS na hromadu. Místa se hledají
- * jen při změně vsi (obydlí, pole, cesty, překážky), počet klád jen přeskládá instance.
+ * a světlými čely), kolik klád, tolik kmenů – nejvýš MAX_SHOWN_LOGS na hromadu. Místa hledá
+ * `LogPileSites` jen při změně toho, co je omezuje; počet klád jen přeskládá instance.
  */
 export class LogPile {
   private mesh: Mesh | null = null;
-  private siteKey = '';
-  private site: LogPileSite | null = null;
-  /** Místa hromad u lesa podle id hromady – klíč (kotva a ves) a místo. */
-  private readonly stackSites = new Map<number, { key: string; site: LogPileSite | null }>();
+  /** Místa hromad – hledají se znovu jen při změně toho, co je omezuje (`LogPileSites`). */
+  private readonly sites: LogPileSites;
   private signature = '';
   /** Půdorysy hromad, jak je scéna kreslí – podle nich se hromada vybírá klikem. */
   private hits: LogPileHit[] = [];
@@ -61,7 +55,9 @@ export class LogPile {
       groundHeight: (worldX: number, worldZ: number) => number;
       addShadowCaster: (mesh: Mesh) => void;
     },
-  ) {}
+  ) {
+    this.sites = new LogPileSites(options);
+  }
 
   /** Hromady (`LogStack`) s půdorysem na místě, kde leží ve scéně (výběr klikem, rámeček). */
   pickable(): readonly LogPileHit[] {
@@ -70,75 +66,10 @@ export class LogPile {
 
   /** Klády podle vsi; vrátí true, když se kreslení změnilo. */
   update(village: SceneVillage, changes: ObstacleChanges): boolean {
-    const count = village.woodLogs ?? 0;
-    const siteKey = [
-      village.dwellings.map((d) => `${d.id}:${d.position.x}:${d.position.z}`).join(','),
-      village.fields.map((f) => f.parts.length).join(','),
-      (village.cemeteries ?? []).map((c) => c.squares.length).join(','),
-    ].join('|');
-    // padající stromy místo uvolňují, nikdy neubírají – hromady bez místa se zkusí znovu jen
-    // jednou za RETRY_REMOVED pokácených stromů, ostatní místa se kvůli nim nehledají
-    const retry = Math.floor(changes.removed.length / RETRY_REMOVED);
-    const mainKey = this.site ? siteKey : `${siteKey}|${retry}`;
-    if (mainKey !== this.siteKey) {
-      this.siteKey = mainKey;
-      this.site = logPileSite(this.options.landscape, village, this.options.layer, changes);
-    }
-    const piles: { site: LogPileSite; count: number }[] = [];
-    if (this.site && count > 0) piles.push({ site: this.site, count });
-    // půdorysy už umístěných hromad – další hromada na ně nesmí (klády bez hromady jen, když leží)
-    const occupied: Point[][] = this.site && count > 0 ? [pileCorners(this.site)] : [];
-    // hromady kamene leží dřív (místo z dat scény – `stoneStackSite`), klády na ně nesmí
-    const stones = stoneFootprints(village);
-    occupied.push(...stones);
-    // hromady – místo se hledá znovu jen při změně vsi, předchozí volné místo zůstane; bývalá
-    // hromada u vsi (u svého obydlí) první, jako dřív hromada u vsi
-    const stackKey = `${siteKey}|${(village.roads ?? []).length}|${JSON.stringify(stones)}`;
-    const live = new Set<number>();
-    const hits: LogPileHit[] = [];
-    const dwellingIds = new Set(village.dwellings.map((d) => d.id));
-    const atHome = (s: { dwellingId?: number }): boolean =>
-      s.dwellingId !== undefined && dwellingIds.has(s.dwellingId);
-    const stacks = [...(village.logStacks ?? [])].sort((a, b) => +atHome(b) - +atHome(a));
-    for (const stack of stacks) {
-      if (stack.logs <= 0) continue;
-      live.add(stack.id);
-      const prior = this.stackSites.get(stack.id);
-      const key = `${stack.x}|${stack.z}|${stackKey}${prior && !prior.site ? `|${retry}` : ''}`;
-      let known = this.stackSites.get(stack.id);
-      if (known?.key !== key) {
-        const home = atHome(stack)
-          ? logPileSite(
-              this.options.landscape,
-              village,
-              this.options.layer,
-              changes,
-              stack.dwellingId ?? null,
-            )
-          : null;
-        const site =
-          home ??
-          logStackSite(
-            this.options.landscape,
-            village,
-            this.options.layer,
-            changes,
-            stack,
-            known?.site ?? null,
-            occupied,
-            this.options.groundHeight,
-          );
-        known = { key, site };
-        this.stackSites.set(stack.id, known);
-      }
-      if (known.site) {
-        piles.push({ site: known.site, count: stack.logs });
-        occupied.push(pileCorners(known.site));
-        hits.push({ id: stack.id, corners: pileCorners(known.site) });
-      }
-    }
-    for (const id of [...this.stackSites.keys()]) if (!live.has(id)) this.stackSites.delete(id);
-    this.hits = hits;
+    const { loose, stacks } = this.sites.update(village, changes);
+    const piles: { site: LogPileSite; count: number }[] = loose ? [loose] : [];
+    for (const { site, logs } of stacks) piles.push({ site, count: logs });
+    this.hits = stacks.map(({ id, site }) => ({ id, corners: pileCorners(site) }));
     const signature = piles
       .map(({ site, count: n }) => `${site.x}|${site.z}|${site.rotation}|${site.stacks ?? ''}|${n}`)
       .join(';');

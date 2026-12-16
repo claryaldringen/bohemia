@@ -82,9 +82,10 @@ export async function registerAndEnterGame(page: Page, prefix: string): Promise<
 }
 
 /**
- * Počká, až scéna dostaví krajinu a vykreslí první snímek. Bezhlavý Chromium kreslí softwarově
- * a první snímek po `data-scene-ready` zablokuje stránku na několik sekund (měřeno ≈ 5 s pod
- * zátěží) – krok testu s výchozím limitem 5 s by v tu chvíli nestihl ani změnu panelu.
+ * Počká, až scéna dostaví krajinu a vykreslí první snímek. Po `data-scene-ready` se teprve staví
+ * ves (`applyVillage` – u velké vsi sekundy, konec značí `data-village-ready`) a bezhlavý Chromium
+ * kreslí softwarově – první snímek zablokuje stránku na několik sekund (měřeno ≈ 5 s pod
+ * zátěží); krok testu s výchozím limitem 5 s by v tu chvíli nestihl ani změnu panelu.
  */
 export async function sceneSettled(page: Page): Promise<void> {
   await expect(page.locator('canvas[data-scene-ready="true"]')).toBeAttached({ timeout: 120_000 });

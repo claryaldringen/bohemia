@@ -14,6 +14,7 @@ import {
   realTimeOf,
   quarryAreaFootprint,
   threshingFloorFootprint,
+  type Craft,
   type DwellingType,
   type ObstacleLayer,
   type SacredBuildingKind,
@@ -135,12 +136,13 @@ import {
   milirPlace,
   shedOrigin,
   workshopModelKeys,
+  craftModelsShown,
+  type CraftModel,
   workshopVents,
   type KilnLook,
 } from './workshop-layout';
 import {
   CRAFT_MODEL_BASE_URL,
-  CRAFT_MODEL_KEYS,
   CRAFT_SITE_FILES,
   CHURCH_KILN_SMOKE_SEED,
   CRAFT_SMOKE_SEED,
@@ -237,7 +239,8 @@ export class VillageRenderer {
   private readonly models = new Map<ModelKey, Mesh | null>();
   private readonly ghosts = new Map<ModelKey, Mesh>();
   /** Modely dílen a milíře se načítají, až jsou potřeba (dílna ve vsi, duch při umisťování). */
-  private craftLoading: Promise<void> | null = null;
+  /** Modely dílen a milíře podle klíče – každý se stahuje jednou, jen když ho ves potřebuje. */
+  private readonly craftLoading = new Map<CraftModel, Promise<void>>();
   private craftSiteLoading: Promise<void> | null = null;
   /**
    * Dvorec vojvody (trade.md), nadzemní dům a srubový dvorec (log-house.md) – model a díly
@@ -1010,7 +1013,7 @@ export class VillageRenderer {
 
   ghostModel(type: ModelKey | SacredBuildingKind): Mesh | null {
     if (type === 'idol' || type === 'shrine') return this.sacred.ghostModel(type);
-    if (isCraftModel(type)) void this.loadCraftModels();
+    if (isCraftModel(type)) void this.loadCraftModel(type);
     else void this.loadModels();
     if (isLazyDwelling(type)) void this.loadLazyDwelling(type);
     return this.ghosts.get(type) ?? null;
@@ -1096,18 +1099,37 @@ export class VillageRenderer {
     }
   }
 
-  /** Načte modely řemeslných dílen a milíře (jednou); po načtení se ves překreslí. */
-  loadCraftModels(): Promise<void> {
-    this.craftLoading ??= (async () => {
-      await Promise.all(
-        CRAFT_MODEL_KEYS.map((key) => this.loadModel(key, `${CRAFT_MODEL_BASE_URL}${key}.glb`)),
-      );
-      if (this.disposed) return;
-      this.builtKey = '';
-      this.updateModels();
-      this.context.onAsyncChange();
-    })();
-    return this.craftLoading;
+  /**
+   * Načte modely ducha dílny řemesla `craft` na obydlí `type` – dílnu, nebo přístřešek nadzemní
+   * dílny, a u uhlíře milíř; ostatní dílny se nestahují.
+   */
+  loadWorkshopModels(craft: Craft, type: DwellingType): Promise<void> {
+    const keys = workshopModelKeys(craft, type);
+    const models: CraftModel[] = [
+      ...(isCraftModel(keys.house) ? [keys.house] : []),
+      ...(keys.side ? [keys.side] : []),
+      ...(craft === 'burner' ? (['milir'] as const) : []),
+    ];
+    return Promise.all(models.map((model) => this.loadCraftModel(model))).then(() => undefined);
+  }
+
+  /**
+   * Načte model řemeslné dílny nebo milíře `key` (jednou – jen ten, který ves kreslí nebo hráč
+   * umisťuje, `craftModelsShown`); po načtení se ves překreslí.
+   */
+  private loadCraftModel(key: CraftModel): Promise<void> {
+    let loading = this.craftLoading.get(key);
+    if (!loading) {
+      loading = (async () => {
+        await this.loadModel(key, `${CRAFT_MODEL_BASE_URL}${key}.glb`);
+        if (this.disposed) return;
+        this.builtKey = '';
+        this.updateModels();
+        this.context.onAsyncChange();
+      })();
+      this.craftLoading.set(key, loading);
+    }
+    return loading;
   }
 
   /**
@@ -2116,8 +2138,9 @@ export class VillageRenderer {
     const key = [...built.map(dwellingKey), ...kilns.map(kilnKey), campsKey(camps)].join(';');
     if (key === this.builtKey) return false;
     if (built.length > 0 || kilns.length > 0) void this.loadModels();
-    if (built.some((d) => d.craft) || kilns.length > 0 || camps.length > 0) {
-      void this.loadCraftModels();
+    // jen modely dílen, které ves kreslí – dílna postavená později se dočte a dokreslí
+    for (const model of craftModelsShown(built, kilns.length > 0, camps.length > 0)) {
+      void this.loadCraftModel(model);
     }
     this.loadLazyDwellings(built);
     if (!this.loading) return false;

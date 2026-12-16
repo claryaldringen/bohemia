@@ -68,7 +68,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `ScenePerfPanel`, `scene-perf.ts` – kreslící snímky, smyčka, CPU a GPU snímku, draw cally,
   trojúhelníky, pick, CPU kontroly animací, **„Hýbe se“** (které animace v poslední sekundě
   chtěly kreslit – proč scéna v klidu kreslí: `animateParts` hlásí jména) a ve hře doba načtení
-  (značky User Timing `scene:<krok>` a `scene-ready` z `GameView` – vidět i v profilu prohlížeče).
+  krajiny i vsi (značky User Timing `scene:<krok>`, `scene-ready` po krajině a `village-ready` po
+  prvním `applyVillage` se stavem vsi – `LandscapeScene.onVillageReady`, na plátně
+  `data-village-ready`; obě z `GameView`, vidět i v profilu prohlížeče). Velká ves se staví až po
+  `scene-ready` – hra je k použití až u `village-ready`.
   S ukazatelem je Babylon scéna v konzoli jako `__bohemiaScene` (rozbor trojúhelníků po meshích).
 
 - **Výkon – měření 11. 11. 2026** (Martin: „vykreslování je nějaké pomalé“ – načtení i pohyb
@@ -89,8 +92,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   | oddáleno, posun               | 84 sn./s smyčky                      | 48 sn./s kreslí, 9,4 M △, 305 draw callů | 46 sn./s, 9,1 M △     |
 
   **Příčiny načtení** (profil CPU): po hotové krajině se ves staví synchronně v jedné úloze –
-  hledání míst hromad klád 1,4 s (každé ze stovek zkoušených míst znovu skládalo políčka polí
-  a plochy obydlí – teď `FreeContext` jednou na hledání, 0,24 s), pole bez pásu pěšin a po síti
+  hledání míst hromad klád (Vlkov 15. 12. 2026 – 116 hromad, 55 cest: 8,6–11 s, s CPU 4× přes
+  40 s; každé z tisíců zkoušených míst měřilo nejdřív vzdálenost od všech cest – 16. 12. levné
+  testy napřed, cesty jen v dosahu, `FreeContext` jednou na ves: v Node 10,6 s → ≈ 55 ms, místa
+  stejná – `LogPileSites`), pole bez pásu pěšin a po síti
   pěšin bloky u pěšin znovu (a nový chodec jim pás mezitím vzal – potřetí): ≈ 1,1 s. Od 6. 12.
   2026 pěšiny dne ani pás pod nimi nejsou (building-paths.md – Pravidlo 2) – pole se staví
   jednou jen s pásem pevných cest a síť pěšin (0,3 s při každé změně dílů polí) se počítá jen pro
@@ -333,9 +338,17 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   převýšením do `FLAT_RELIEF_M` hned; scéna, ne herní data – výšku dává `groundHeight`); hromada se dá
   vybrat klikem (`LogPile.pickable()` → `pickVillageTarget` `logPiles`, cíl `log-pile`, panel
   `selection/log-pile.tsx` – ikona dřeva a počet klád, rámeček z půdorysu);
-  předchozí volné místo zůstane (hromada neskáče) a místo se nehledá znovu při každém pokáceném
-  stromu – hromadě bez místa jen po každých `RETRY_REMOVED` pokácených; hromady se navzájem
-  nepřekrývají (`pileCorners` ostatních jde do `isFree`). **Hromady kamene** (návrh Clauda) leží na volném místě stejným hledáním jako klády –
+  místa drží `LogPileSites` (`log-pile-sites.ts`, bez Babylonu): místo hromady se ověří, jen když
+  ve vsi přibylo nebo ubylo něco z toho, co místa omezuje (`freeKeys` – políčka a natočené díly
+  polí a hřbitovů, obydlí, body cest, hromady kamene, posunutá jiná hromada) – předchozí volné
+  místo zůstane (hromada neskáče), jinak se hledá nové, takže hromada nezůstane na novém poli,
+  stavbě ani cestě; hromada bez místa hledá znovu, jen když něco ubylo (přibývání místo
+  neuvolní), nebo po každých `RETRY_REMOVED` pokácených stromech; stejná ves znovu ze serveru nic
+  nehledá. Hromady se navzájem nepřekrývají (`pileCorners` ostatních jde do `isFree`). `isFree`
+  zkouší napřed levné testy (políčka, voda, obydlí a jiné hromady s předtestem obdélníku), pak
+  vzdálenost od os cest jen u cest, jejichž obdélník rozšířený o `ROAD_CLEAR_M` místo zasahuje,
+  a stojící překážky – místa vyjdou přesně jako dřív (srovnávací test s původním hledáním
+  `__tests__/log-pile-reference.ts` na náhodných vsích). **Hromady kamene** (návrh Clauda) leží na volném místě stejným hledáním jako klády –
   `stoneStackSite` (společné `stackSite` s `logStackSite`; půdorys `LogPileSite.size` – čtverec
   kolem kruhu dílů `stackRadius`): kotva u cesty (`road` ze `StoneStack`) napřed, jinak po
   kružnicích do STACK_REACH_M, mimo staveniště a obydlí, díly polí, hřbitovy, cesty, vodu, stojící

@@ -76,9 +76,19 @@ export interface ScenePerfStats {
   animating?: readonly string[];
   /** Načtení hry: od otevření stránky do hotové scény (ms) – jen ve hře s `?perf=1`. */
   loadMs?: number | null;
+  /**
+   * Od otevření stránky do první postavené vsi ve scéně (ms – značka `village-ready` po prvním
+   * `applyVillage`); ves bez stavu null. Jen ve hře s `?perf=1`.
+   */
+  villageMs?: number | null;
 }
 
 /** Řádky ukazatele: popisek a hodnota (česky, čísla zaokrouhlená). */
+/** Doba načtení v sekundách; ještě neproběhlo – pomlčka. */
+function seconds(ms: number | null): string {
+  return ms === null ? '–' : `${(ms / 1000).toFixed(1)} s`;
+}
+
 export function perfStatsRows(stats: ScenePerfStats): [string, string][] {
   const ms = (value: number | null): string => (value === null ? '–' : `${value.toFixed(2)} ms`);
   return [
@@ -100,10 +110,10 @@ export function perfStatsRows(stats: ScenePerfStats): [string, string][] {
       ? ([['Hýbe se', stats.animating.join(' ') || '–']] as [string, string][])
       : []),
     ...(stats.loadMs !== undefined
-      ? ([['Načtení', stats.loadMs === null ? '–' : `${(stats.loadMs / 1000).toFixed(1)} s`]] as [
-          string,
-          string,
-        ][])
+      ? ([['Načtení', seconds(stats.loadMs)]] as [string, string][])
+      : []),
+    ...(stats.villageMs !== undefined
+      ? ([['Načtení vsi', seconds(stats.villageMs)]] as [string, string][])
       : []),
     ...(stats.shadows
       ? ([
