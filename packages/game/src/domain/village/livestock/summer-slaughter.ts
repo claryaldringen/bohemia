@@ -188,6 +188,21 @@ function summerDaysAhead(day: number, daysToHarvest: number): number {
 }
 
 /**
+ * Čerstvé maso, které ves v zimě sní od zítřka do konce zimní porážky (energie v kg obilí): maso
+ * kusů čekajících na porážku `cullingKg`, nejvýš celá potřeba vsi do konce zimy. Nouzová porážka
+ * s ním počítá bez kusů, které porazí z čekajících (`emergencySlaughterPlan`).
+ */
+export function winterFreshAheadEnergy(
+  state: VillageState,
+  day: number,
+  cullingKg: number,
+): number {
+  const days = slaughterSeasonDaysLeft(day) - 1;
+  if (days <= 0 || cullingKg <= EPSILON) return 0;
+  return Math.min(meatEnergy(cullingKg), villageFoodNeed(state, day) * days);
+}
+
+/**
  * Čerstvé maso z porážky, které ves sní od zítřka do sklizně (energie v kg obilí – diet.md, Strava
  * po vrstvách a porážka celý rok, Výhled do sklizně) – výhled jídla do sklizně s ním počítá:
  * - v zimě maso kusů, které čekají na zimní porážku (`cullingMeatKg`), nejvýš celá potřeba vsi do
@@ -211,13 +226,7 @@ export function freshMeatAheadEnergy(
   fishAheadEnergy: number,
   freshMeatKg: number,
 ): number {
-  if (isSlaughterSeason(day)) {
-    const days = slaughterSeasonDaysLeft(day) - 1;
-    if (days <= 0) return 0;
-    const kg = cullingMeatKg(state);
-    if (kg <= EPSILON) return 0;
-    return Math.min(meatEnergy(kg), villageFoodNeed(state, day) * days);
-  }
+  if (isSlaughterSeason(day)) return winterFreshAheadEnergy(state, day, cullingMeatKg(state));
   if (!input || !state.livestock) return 0;
   const days = summerDaysAhead(day, daysToHarvest);
   if (days <= 0) return 0;

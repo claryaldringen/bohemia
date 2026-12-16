@@ -347,7 +347,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   `sheepFurs + wildFurs − yearlyNeed(…).furs` (`wares/hides.ts`), med `honeyKg − HONEY.kgPerPersonYear ×
 lidé` a jen s obilím nad pojistkou (`grainSpareKg > 0`; výhled `outlook` už ve `marketStance` je).
   Seno (Seno na trhu níž): nabídka `haySpareKg` (`vassalage/spare.ts` – zásoba nad zimní potřebu
-  stád, volů a koní, táž jako výhled dávek), nikdy ve wants.
+  stád, volů a koní se slámou letošní zimy `strawComingKg` jako porážka 1. 11., táž jako výhled
+  dávek), nikdy ve wants.
   Nabídku berou i cizí kupci (`trade/merchants.ts`) a vozí ji roční výprava správce, drahé napřed
   (`fitToCrew` – village-steward.md, Správce na trhu). Jídlo (maso, sýr, luštěniny), kůže
   a uhlí hostitel nenabízí ani neshání. Lidi nabízí, bez kterých ves pole udrží

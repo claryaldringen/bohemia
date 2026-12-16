@@ -258,11 +258,12 @@ export function pairCapacityPerDay(toolCoverage: number): number {
  * Síla volů v den `day` (0–1): slabí voli po zimě bez dost sena (`Ox.weak`) orají od 1. 3. do konce
  * hospodářského roku jen podílem – průměr vycvičených volů; bez dne plná síla.
  */
-export function oxenStrength(state: Pick<VillageState, 'pens'>, day?: number): number {
+export function oxenStrength(state: Pick<VillageState, 'pens' | 'mapShare'>, day?: number): number {
   if (day === undefined || dateOfDayIndex(day).month >= PLANNING_DAY.month) return 1;
   let n = 0;
   let sum = 0;
-  for (const pen of villagePens(state)) {
+  // jen voli vsi – na sdílené mapě ne voli sousedů (`ownPens`)
+  for (const pen of ownPens(state)) {
     for (const ox of oxenOf(pen)) {
       if (!isTrained(ox, day)) continue;
       n++;
@@ -278,7 +279,7 @@ export function oxenStrength(state: Pick<VillageState, 'pens'>, day?: number): n
  * × síla volů po zimě (`oxenStrength`; bez dne plná).
  */
 export function ploughCapacityPerDay(
-  state: Pick<VillageState, 'pens' | 'ards' | 'lastDay'>,
+  state: Pick<VillageState, 'pens' | 'ards' | 'lastDay' | 'mapShare'>,
   toolCoverage: number,
   day?: number,
   pairs?: number,
