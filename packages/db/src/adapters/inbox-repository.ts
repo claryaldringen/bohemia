@@ -194,24 +194,18 @@ export function createInboxRepository(db: Database): VillageInbox {
       return deleted.length;
     },
     async strandedResults(): Promise<VillageEvent[]> {
-      // napřed zaniklé vsi (malá tabulka vsí) – bez nich se schránky nečtou vůbec, jinak jen jejich
-      // řádky po indexu vsi a dne (úloha běží každou minutu, sken všech schránek by rostl se světem)
-      const dead = await db
-        .select({ id: village.id })
+      // jediný dotaz od zaniklých vsí (malá tabulka vsí) k jejich schránkám po indexu vsi a dne –
+      // bez seznamu id v parametrech (zaniklých vsí přibývá bez meze, mez protokolu 65 535
+      // parametrů) a bez skenu všech schránek; levný filtr na `ref` výsledku (`…:out`) – tělo se
+      // rozbalí jen u výsledků
+      const rows = await db
+        .select({ row: villageInbox })
         .from(village)
         .innerJoin(settlement, eq(settlement.id, village.settlementId))
-        .where(or(eq(village.asleep, true), isNotNull(settlement.archivedAt)));
-      if (dead.length === 0) return [];
-      // levný filtr na `ref` výsledku (`…:out`) – tělo se rozbalí jen u výsledků
-      const rows = await db
-        .select()
-        .from(villageInbox)
+        .innerJoin(villageInbox, eq(villageInbox.villageId, village.id))
         .where(
           and(
-            inArray(
-              villageInbox.villageId,
-              dead.map((v) => v.id),
-            ),
+            or(eq(village.asleep, true), isNotNull(settlement.archivedAt)),
             sql`${villageInbox.ref} LIKE '%:out'`,
             sql`${villageInbox.body}->>'kind' = 'market-result'`,
             // poškozený řádek (hodnota jiného typu) nesmí zastavit vracení lidí a mincí celého světa
@@ -222,11 +216,10 @@ export function createInboxRepository(db: Database): VillageInbox {
               positive(sql`${resultJson}->'unsold'->'gold'`),
               positive(sql`${resultJson}->'bought'->'gold'`),
             ),
-            deadVillage,
           ),
         )
         .orderBy(asc(villageInbox.day), asc(villageInbox.seq));
-      return rows.map(toEvent);
+      return rows.map((r) => toEvent(r.row));
     },
     async dropStranded(eventIds): Promise<number> {
       const ids = eventIds.filter((id) => UUID.test(id));

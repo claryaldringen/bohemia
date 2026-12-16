@@ -594,7 +594,7 @@ export async function turnShipment(
     atMilli: turn.turnedDay * 1000,
   });
   const target = await deps.villages.find(record.toVillageId);
-  const back = await unconsumed(deps, record);
+  const back = await unconsumed(deps, record, target);
   if (back) {
     await deps.villages.inbox.post({
       villageId: record.fromVillageId,
@@ -658,8 +658,8 @@ async function finishUnposted(
 async function unconsumed(
   deps: Pick<ShipmentDeps, 'villages'>,
   record: ShipmentRecord,
+  target: VillageRecord | null,
 ): Promise<boolean> {
-  const target = await deps.villages.find(record.toVillageId);
   if (!target) return true;
   const pending = await deps.villages.inbox.pending(
     record.toVillageId,
@@ -697,7 +697,8 @@ export async function reconcileShipments(
     eachIsolated(deps.shipments.open(), async (record) => {
       fixed += await underLock(deps, record, async (ownerId) => {
         const target = await deps.villages.find(record.toVillageId);
-        if (await unconsumed(deps, record)) {
+        // cíl se načte jednou – stejný stav posoudí spánek i nepoužitou událost
+        if (await unconsumed(deps, record, target)) {
           // otočená domů, ale use-case spadl po uložení vsi – dokončit (`turnShipment`)
           const turned = turnedOf(await deps.villages.find(record.fromVillageId), record);
           if (turned) return (await turnShipment(deps, record, turned)) ? 1 : 0;
