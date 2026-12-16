@@ -4,6 +4,10 @@ z textur obydlí, jeden materiál.
 blender -b --factory-startup --python tools/blender/plough.py -- \
     <craft_atlas_dir> apps/web/public/models/plough <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 craft_atlas_dir: výstup tools/blender/craft_atlas.py (atlas.jpg + atlas.json – atlas obydlí
 rozšířený o železo a kůži, postup viz crafts.py). Skript z něj vyřízne, co rádlo potřebuje,
 do malého atlasu 256 × 128 px (pásy se opakují v U po 4 m, okraje pásů jsou prolnuté, aby

@@ -3,6 +3,10 @@
 blender -b --factory-startup --python tools/blender/trees_from_0ad.py -- \
     tools/blender/trees.json <0ad>/binaries/data/mods/public/art apps/web/public/models/trees [náhled.png]
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 trees.json: [{"name", "dae", "texture", "foliage"?, "scale"?, "opaque"?, "texture_px"?} | {"name", "parts": [...], "scale"?}]
 "opaque" = bez průhlednosti a s ořezem zadních stěn (kameny), textura se exportuje jako JPEG;
 "texture_px" textury větší než daný rozměr zmenší. Stejně se převádějí i dekorace (decor.json)

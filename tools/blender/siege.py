@@ -4,6 +4,10 @@ a UV – víc vertex bufferů by WebGPU nedovolilo).
 
 blender -b --factory-startup --python tools/blender/siege.py -- apps/web/public/models/siege
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 Souřadnice Blenderu: Z nahoru, rozměry v m; ve scéně je bod Blenderu (x, y) v osách (−x, −y).
 Díly (uzly) s počátkem na zemi:
   ladder-5    žebřík 5 m opřený o zeď: ležící podél +Z (stojící), dva sloupky Ø 8 cm 0,5 m od sebe

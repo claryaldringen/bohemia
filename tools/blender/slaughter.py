@@ -4,6 +4,10 @@ kozlina (trojnožka s bidlem, provazem a háky) ve dvou velikostech, necky, špa
 blender -b --factory-startup --python tools/blender/slaughter.py -- \
     apps/web/public/models/roads/road-log.glb apps/web/public/models/slaughter <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 road-log.glb: kmen hatě z tools/blender/roads.py – skript z něj vezme kůru a čelo (0 A.D., buk).
 Prkna, provaz, železo a krev jsou procedurální (numpy). Jeden atlas 256 × 256, jeden materiál.
 

@@ -4,6 +4,10 @@
 blender -b --factory-startup --python tools/blender/dwellings.py -- \
     <atlas_dir> <props_glb_dir> apps/web/public/models/dwellings <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 props_glb_dir: koše z 0 A.D. (basket-a.glb, basket-b.glb) převedené přes trees_from_0ad.py
 s tools/blender/dwelling-props.json. render_dir: náhledy v Cycles, "-" = bez náhledů.
 atlas_dir: atlas.jpg + atlas.json z tools/blender/atlas.py (pásy opakované v U, plochy ve V uvnitř
