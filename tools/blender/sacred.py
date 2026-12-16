@@ -5,6 +5,10 @@ Perynu, obětiny u posvátného dubu a kameny dubového háje (docs/design/happi
 blender -b --factory-startup --python tools/blender/sacred.py -- \
     <sacred_atlas_dir> apps/web/public/models/sacred <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 Souřadnice jako u obydlí a řemesel (dwellings.py, crafts.py): Z nahoru, předek (tváře modly,
 obětiny) v −Y – v glTF a ve scéně při natočení 0 míří do +Z. Počátek = střed půdorysu na úrovni
 terénu. Všechno leží na terénu nebo nad ním: příkop svatyně má dno 5 cm nad zemí a hloubku mu

@@ -3,6 +3,10 @@
 blender -b --factory-startup --python tools/blender/fields.py -- \
     <0ad>/binaries/data/mods/public/art apps/web/public [náhled.png] [--crops-only]
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 `--crops-only` vyrobí jen models/fields/crops.glb (stačí textury pšenice a trávy z 0 A.D. –
 farming_wheat_harvest_a.png a grass_field_lush_tall.dds); ostatní výstupy zůstanou.
 

@@ -3,6 +3,10 @@
 blender -b --factory-startup --python tools/blender/crafts.py -- \
     <craft_atlas_dir> <props_glb_dir> apps/web/public/models/crafts <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 craft_atlas_dir: výstup tools/blender/craft_atlas.py (atlas.jpg, atlas-moss.jpg, atlas.json –
 atlas obydlí rozšířený o hlínu pece, kámen, zem milíře, uhlí, keramiku…). props_glb_dir: koše
 z 0 A.D. jako u dwellings.py. render_dir: náhledy v Cycles, "-" = bez náhledů.

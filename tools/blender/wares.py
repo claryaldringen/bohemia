@@ -2,6 +2,10 @@
 
 blender -b --factory-startup --python tools/blender/wares.py -- apps/web/public/models/wares
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 Výstup (apps/web/public/models/wares):
   hive.glb       vydlabaný kmen ⌀ ≈ 0,45 m, výška ≈ 1,1 m, prkenná stříška, česno (úzká štěrbina) vpředu
   hive-bees.glb  týž klát s tečkami včel u česna

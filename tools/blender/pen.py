@@ -5,6 +5,10 @@ jesle se senem a branka ze žerdí – díly z atlasu obydlí a řemesel, jeden 
 blender -b --factory-startup --python tools/blender/pen.py -- \
     <craft_atlas_dir> <art> apps/web/public/models/pen <render_dir|-> [decay]
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 craft_atlas_dir: výstup tools/blender/craft_atlas.py (atlas.jpg + atlas.json – atlas obydlí
 rozšířený o řemesla, postup v hlavičce crafts.py). art: <0ad>/binaries/data/mods/public/art –
 skript z něj vezme texturu sena (textures/skins/props/wrld_hay_a.dds) a vloží ji do volného

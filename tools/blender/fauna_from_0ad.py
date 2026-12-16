@@ -3,6 +3,10 @@
 blender -b --factory-startup --python tools/blender/fauna_from_0ad.py -- \
     tools/blender/fauna.json <0ad>/binaries/data/mods/public/art apps/web/public/models/fauna [náhled.png]
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 fauna.json: [{"name", "dae", "texture", "forward", "size": {"axis", "m"}, "pose"?, "keys"?,
 "key_gain"?, "symmetric"?, "opaque"?, "texture_px"?, "smooth"?, "props"?: [{"dae", "bone"}]}]
 "props": statická rekvizita (paroží jelena) přilepená ke kosti – mesh se sloučí se zvířetem do

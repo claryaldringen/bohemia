@@ -5,6 +5,10 @@ díly nemá – je jen širší pás (Martin, 19. 10. 2026: strouha a kameny do 
 blender -b --factory-startup --python tools/blender/roads.py -- \
     <0ad_textures> apps/web/public/models/roads <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 0ad_textures: složka textur 0 A.D. (…/art/textures) – skript z ní vezme kůru buku
 (skins/gaia/trunk_beech_a.dds) a kámen (skins/gaia/stone_temperate_01.png) a složí atlas
 512 × 512: vlevo kůra (pás 256 × 512, opakuje se podél kmene), vpravo nahoře kámen (zbyl po

@@ -13,6 +13,7 @@
     "lint": "turbo lint",
     "format:check": "turbo format:check",
     "check:docs": "node tools/check-doc-refs.mjs",
+    "models:shared-images": "node tools/glb-shared-images.mjs",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
     "test": "turbo test",

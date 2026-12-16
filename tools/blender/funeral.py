@@ -7,6 +7,10 @@ blender -b --factory-startup --python tools/blender/funeral.py -- \
     apps/web/public/models/roads/road-log.glb apps/web/public/models/cemetery \
     apps/web/public/textures/particles <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 road-log.glb: kmen hatě z tools/blender/roads.py – skript z něj vezme vložený atlas (kůra buku
 z 0 A.D. ztmavená do dubu a letokruhy čela) a vyřízne z něj kůru a čelo polen. Plátno, provaz,
 ohořelé dřevo, popel a uhlíky jsou procedurální (numpy). render_dir: náhled ve Workbenchi, "-" =

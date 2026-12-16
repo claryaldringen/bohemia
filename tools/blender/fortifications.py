@@ -7,6 +7,10 @@ bufferů by WebGPU nedovolilo).
 blender -b --factory-startup --python tools/blender/fortifications.py -- \
     apps/web/public/models/fortifications
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 Souřadnice Blenderu: Z nahoru, rozměry v m; ve scéně je bod Blenderu (x, y) v osách (−x, −y).
 Díly (uzly) s počátkem na zemi – scéna je rozmístí podle apps/web/lib/scene/fortification-layout.ts:
   stake-a     kůl Ø 25 cm, 3,5 m nad zemí (0,4 m v zemi), osmiboký, zašpičatělý

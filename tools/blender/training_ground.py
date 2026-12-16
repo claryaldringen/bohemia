@@ -5,6 +5,10 @@ Vlastní práce, CC0 – jednoduché tvary, barvy z malé palety (8 × 1 px), je
 blender -b --factory-startup --python tools/blender/training_ground.py -- \
     apps/web/public/models/training
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 Souřadnice Blenderu: Z nahoru, vpřed = −Y (v glTF +Z, ve scéně díl míří na +Z), rozměry v m.
 Díly (uzly) s počátkem na zemi – scéna je rozmístí podle apps/web/lib/scene/training-ground-layout.ts:
   target    kotouč ze svázané slámy ≈ 1 m s okrovým kruhem, na dřevěné trojnožce, čelem vpřed

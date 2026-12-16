@@ -3,6 +3,10 @@
 blender -b --factory-startup --python tools/blender/wagons_from_0ad.py -- \
     <0ad>/binaries/data/mods/public/art <craft_atlas_dir> apps/web/public/models/wagons <render_dir|->
 
+Po exportu do apps/web/public/models spusť `npm run models:shared-images` – obrázky sdílené víc
+GLB vytáhne do models/shared/ (tools/glb-shared-images.mjs; docs/code/scene.md – Sdílené
+obrázky modelů).
+
 Zdroj (0 A.D., Wildfire Games, CC BY-SA 3.0 – licence v apps/web/public/models/wagons/LICENSES.md):
   meshes/props/special/wagon_two_wheel_empty.dae    dvoukolák (kostra: twowheel, l_wheel, r_wheel)
   meshes/props/special/wagon_four_wheel_empty.dae   čtyřkolák (RamBone, Wheel{Left,Right}{Front,Back})

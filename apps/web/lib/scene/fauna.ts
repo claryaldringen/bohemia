@@ -4,7 +4,6 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -26,6 +25,7 @@ import {
   type FaunaPose,
 } from './fauna-motion';
 import { shownSchools, type BirdFlock, type BirdSpecies, type FishSchool } from './fauna-placement';
+import { loadModelContainer } from './instanced-model';
 import { iceCoverOfFlow } from './water-ice';
 
 /** Ozdobná zvířata krajiny; `animate` je posune na daný čas, jen pokud jsou v záběru. */
@@ -284,7 +284,7 @@ const GLTF_GAMMA_TEXTURES = { pluginOptions: { gltf: { useSRGBBuffers: false } }
  * null; chybu načtení propustí volajícímu.
  */
 export async function loadGeometry(scene: Scene, url: string): Promise<FaunaGeometry | null> {
-  const container = await LoadAssetContainerAsync(url, scene, GLTF_GAMMA_TEXTURES);
+  const container = await loadModelContainer(url, scene, GLTF_GAMMA_TEXTURES);
   if (scene.isDisposed) return null;
   // Do scény jen kvůli texturám – s ní se pak uvolní. Meshe a materiál GLB se hned zahodí.
   container.addAllToScene();

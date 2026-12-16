@@ -1,11 +1,14 @@
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import '@babylonjs/loaders/glTF';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import type { LoadAssetContainerOptions } from '@babylonjs/core/Loading/sceneLoader';
 import { Material } from '@babylonjs/core/Materials/material';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ShapeFrame } from '@bohemia/game';
+import { registerSharedImages } from './gltf-shared-images';
 
 export interface ModelInstance {
   x: number;
@@ -106,6 +109,20 @@ export function instanceIds(instances: readonly { id?: number }[]): Uint32Array 
 }
 
 /**
+ * Načte GLB do kontejneru – jediná cesta, kudy scéna načítá modely. Obrázky sdílené víc GLB
+ * (`uri` do models/shared, tools/glb-shared-images.mjs) se tak stáhnou a nahrají na GPU jednou
+ * (`gltf-shared-images.ts`).
+ */
+export function loadModelContainer(
+  url: string,
+  scene: Scene,
+  options?: LoadAssetContainerOptions,
+): Promise<AssetContainer> {
+  registerSharedImages();
+  return LoadAssetContainerAsync(url, scene, options);
+}
+
+/**
  * Načte GLB a spojí jeho části do jednoho meshe (bez instancí – ty nastaví volající, nebo se
  * mesh použije jako předloha). Když se scéna mezitím zruší, vrátí null. Jen pro GLB s jedním
  * meshem (nebo jedním materiálem a stejným ořezem stěn) – víc meshů se spojením pokazí ořez
@@ -130,7 +147,7 @@ export async function loadMergedModelWithNodes(
   name: string,
   prepareMaterial?: (material: Material) => void,
 ): Promise<{ model: Mesh; nodes: Map<string, Vector3> } | null> {
-  const container = await LoadAssetContainerAsync(url, scene);
+  const container = await loadModelContainer(url, scene);
   if (scene.isDisposed) return null;
   container.addAllToScene();
   if (prepareMaterial) for (const material of container.materials) prepareMaterial(material);
@@ -174,7 +191,7 @@ export async function loadModelParts(
   prefix: string,
   prepareMaterial?: (material: Material) => void,
 ): Promise<Map<string, Mesh> | null> {
-  const container = await LoadAssetContainerAsync(url, scene);
+  const container = await loadModelContainer(url, scene);
   if (scene.isDisposed) return null;
   container.addAllToScene();
   if (prepareMaterial) for (const material of container.materials) prepareMaterial(material);
