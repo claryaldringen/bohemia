@@ -21,7 +21,7 @@ adaptérů – oznámí tak každá cesta zápisu (web, worker, e2e pomocníci s
 | `c` | bod tažení vložen, nebo změněn `tick`/`state`; tažení změní `status`   | `{ k, id, t, c, a }`                                        |
 | `x` | průběh přeskoku času (posílá web, ne trigger)                          | `{ k, p, progress }`                                        |
 
-- `c` = políčka `[x, y]`: skupiny, běžící poslové (jako `cells` ve `village-holds.ts`) a skupiny
+- `c` = políčka `[x, y]`: skupiny, běžící poslové (jako `journey_hold_cell` – war.md, Bariéra dopočtu) a skupiny
   uprchlíků (`alarm.flights[*].cell`). `a` = vsi, které o tažení vědí, jen uuid (revize Úlohy 5):
   varované (`alarm.villages[*].villageId`) až od taktu varování (`warnTick` ≤ takt bodu – vesničan
   musí doběhnout domů) a cíl `target.villageId` jen s bitvou (`state.battle` – obránce ji vidí celou,

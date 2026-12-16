@@ -97,9 +97,10 @@ Plán 2026-11-03 – Úloha 6.7; `docs/code/war.md` – Bariéra dopočtu. Ves, 
 předchozí den – worker ji proto bere **přednostně**:
 
 - `advanceWorldStep` se na začátku kola zeptá `WorldQueue.priorityVillages()` (adaptér
-  `villagesNearCampaigns` – políčka skupin aktivních bodů tažení i výjezdů vojvody × sídla do políčka
-  od nich) a jejich mezí
-  `VillageHolds.limitOf`; meze předá `queue.behind(worldDay, limit, holds)`: ves na své mezi není
+  `villagesNearCampaigns` – políčka skupin výprav z tabulky `journey_hold_cell` × sídla do políčka
+  od nich a vsi varování z `journey_hold_village`; tabulky drží trigger – war.md, Bariéra dopočtu)
+  a jejich mezí `VillageHolds.limitOf` (cílený dotaz podle vsi – stav výprav se při čtení
+  nerozbaluje); meze předá `queue.behind(worldDay, limit, holds)`: ves na své mezi není
   pozadu (žádné kolo naprázdno, nezabírá místo ve frontě), hráč s přednostní vsí pod mezí jde první,
   pak podle zpoždění. Bez tažení stejný dotaz i pořadí jako dřív.
 - `WorldStep.held` = počet přednostních vsí; nic pozadu a `held > 0` → smyčka spí jen `HELD_WAKE_MS`
