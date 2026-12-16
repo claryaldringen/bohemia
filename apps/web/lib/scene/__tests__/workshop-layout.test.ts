@@ -16,6 +16,7 @@ import { plantedScale } from '../felled-trees';
 import { insideFootprint } from '../village-picking';
 import {
   CRAFT_MODEL,
+  craftModelsShown,
   MILIR_SHAPE_M,
   PORCH_FRONT_M,
   bowyerRange,
@@ -330,5 +331,32 @@ describe('nadzemní dílny ve scéně (workshops.md – Ve scéně)', () => {
     expect(workshopVents('smith', AT, PLAIN_FRAME, 'polozemnice')).toEqual(
       workshopVents('smith', AT),
     );
+  });
+});
+
+describe('craftModelsShown – stahují se jen modely dílen, které ves kreslí', () => {
+  it('jedna dílna hrnčíře v polozemnici – jen její model, ne všech 12', () => {
+    expect(craftModelsShown([{ type: 'polozemnice', craft: 'potter' }], false, false)).toEqual([
+      'hrncir',
+    ]);
+  });
+
+  it('nadzemní dílna – jen přístřešek (dům je model domu); milíř a zemnice u něj', () => {
+    expect(
+      craftModelsShown(
+        [
+          { type: 'srub', craft: 'smith' },
+          { type: 'zemnice' },
+          { type: 'zemnice', craft: 'burner' },
+          { type: 'polozemnice', craft: 'burner' },
+        ],
+        true,
+        true,
+      ),
+    ).toEqual(['pristresek-kovar', 'uhlir', 'milir', 'milir-zemnice']);
+  });
+
+  it('ves bez řemesla nestahuje žádný', () => {
+    expect(craftModelsShown([{ type: 'zemnice' }], false, false)).toEqual([]);
   });
 });

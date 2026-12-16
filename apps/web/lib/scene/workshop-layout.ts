@@ -52,6 +52,31 @@ export function workshopModelKeys(
   return { house: type, side: `pristresek-${CRAFT_MODEL[craft]}` };
 }
 
+/** Model dílny nebo milíře (public/models/crafts). */
+export type CraftModel = WorkshopModel | ShedModel | 'milir' | 'milir-zemnice';
+
+/**
+ * Modely dílen a milíře, které ves kreslí – jen ty se stahují (návrh Clauda, CR 15. 12. 2026):
+ * dílna hotového obydlí s řemeslem (u nadzemní dílny jen přístřešek – dům je model domu), milíř
+ * v lese (`kilns`) a zemnice u něj (`camps`); každý jednou, v pořadí výskytu.
+ */
+export function craftModelsShown(
+  built: readonly { type: DwellingType; craft?: Craft | undefined }[],
+  kilns: boolean,
+  camps: boolean,
+): CraftModel[] {
+  const models = new Set<CraftModel>();
+  for (const d of built) {
+    if (!d.craft) continue;
+    const keys = workshopModelKeys(d.craft, d.type);
+    if (keys.side) models.add(keys.side);
+    else models.add(keys.house as WorkshopModel);
+  }
+  if (kilns) models.add('milir');
+  if (camps) models.add('milir-zemnice');
+  return [...models];
+}
+
 /**
  * Počátek přístřešku nadzemní dílny v osách domu (x napříč, z k vchodu): na ose pravé boční stěny
  * v polovině její délky. S variantou rozměrů (`frame`) se posune se stěnou, přístřešek se

@@ -1170,7 +1170,7 @@ export class LandscapeScene {
         mode.kind === 'sacred'
           ? village.loadSacredModels()
           : mode.kind === 'workshop'
-            ? Promise.all([village.loadModels(), village.loadCraftModels()])
+            ? Promise.all([village.loadModels(), village.loadWorkshopModels(mode.craft, mode.type)])
             : village.loadModels();
       void models.then(() => {
         if (this.placement === controller) this.pointer.repick();

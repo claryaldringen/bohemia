@@ -365,7 +365,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Model:** dílna řemesla na obydlí `vypleteny` / `srub` je dům toho typu a vedle
   `pristresek-<model>.glb` (`workshopModelKeys(craft, type)` ve `workshop-layout.ts` →
   `{ house, side }`; dnešní dílna `{ house: CRAFT_MODEL[craft], side: null }`). Přístřešky jsou
-  v `CRAFT_MODEL_KEYS` (`crafts/`, načtou se s dílnami), `ModelKey` obsahuje `ShedModel`.
+  v `CRAFT_MODEL_KEYS` (`crafts/`), `ModelKey` obsahuje `ShedModel`. Stahují se jen modely
+  dílen, které ves kreslí (`craftModelsShown` – dílna, u nadzemní dílny přístřešek, milíř
+  a zemnice u něj; `loadCraftModel` po jednom, dílna postavená později se dočte v `updateModels`
+  a dokreslí), a duch umisťované dílny (`loadWorkshopModels`, `ghostModel`).
   `loadLazyDwellings` načítá dům i u dílny (`houseModelOf`). Předpona `pristresek` nemá
   `CONSTRUCTION_BASE`, takže `shapeableAs` přístřešek variantě rozměrů neprotahuje.
 - **Poloha přístřešku:** počátek na ose pravé boční stěny v polovině její délky (`shedOrigin(type,
