@@ -151,7 +151,8 @@ export function applyCommand(
       break;
     case 'attack':
       addHome(s, command.home);
-      attackPeople(s, command, out);
+      if (command.fight !== undefined) orderAfterFight(s, command, command.fight, out);
+      else attackPeople(s, command, out);
       break;
     case 'engaged':
       engage(s, command, out);
@@ -258,21 +259,26 @@ function release(
   const stayed = new Set(s.members.filter((m) => groups.has(m.group)).map((m) => m.ref.personId));
   for (const { people, order } of then) {
     const mine = people.filter((id) => stayed.has(id));
-    if (mine.length > 0) orderPeople(s, { kind: 'order', order, people: mine }, out);
+    if (mine.length === 0) continue;
+    if (order.kind === 'assault') {
+      attackPeople(s, { kind: 'attack', target: order.target, people: mine }, out);
+    } else orderPeople(s, { kind: 'order', order, people: mine }, out);
   }
 }
 
 /**
- * Rozkaz lidem, kteří byli při jeho zadání v cizím boji (`order` s `fight`): kdo je v tom boji
+ * Rozkaz lidem, kteří byli při jeho zadání v cizím boji (`order` či `attack` s `fight`): kdo je v tom boji
  * pořád zapojený, provede ho po propuštění (`engaged.then`; novější rozkaz týmž lidem starší
  * nahradí) – pokud ho dřív nevyvede sám boj (`released.left`). Ostatní ho provedou hned.
  */
 function orderAfterFight(
   s: JourneyState,
-  command: Extract<JourneyCommand, { kind: 'order' }>,
+  command: Extract<JourneyCommand, { kind: 'order' | 'attack' }>,
   by: FightRef,
   out: TickOut,
 ): void {
+  const order: DefendLeave =
+    command.kind === 'order' ? command.order : { kind: 'assault', target: command.target };
   const wanted = new Set(command.people ?? []);
   for (const party of s.parties) {
     if (party.engaged === undefined || !sameFight(party.engaged, by)) continue;
@@ -285,9 +291,11 @@ function orderAfterFight(
     const older = (party.engaged.then ?? [])
       .map((t) => ({ ...t, people: t.people.filter((id) => !people.includes(id)) }))
       .filter((t) => t.people.length > 0);
-    party.engaged.then = [...older, { people, order: cloneData(command.order) }];
+    party.engaged.then = [...older, { people, order: cloneData(order) }];
   }
-  if (chosenMembers(s, command.people).length > 0) orderPeople(s, command, out);
+  if (chosenMembers(s, command.people).length === 0) return;
+  if (command.kind === 'order') orderPeople(s, command, out);
+  else attackPeople(s, command, out);
 }
 
 /**

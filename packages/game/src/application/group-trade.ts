@@ -11,7 +11,12 @@ import {
   type JourneyMember,
   type JourneyState,
 } from '../domain/war';
-import { coinsAfterTrades, offerAfterTrades, standingForTrade } from '../domain/war/journey-trade';
+import {
+  coinsAfterTrades,
+  offerAfterTrades,
+  standingForTrade,
+  tradedByOthers,
+} from '../domain/war/journey-trade';
 import { carriedForTrade, goodsWeightKg, roomForPurchase } from '../domain/war/journey-trade-load';
 import type { GroupTradeReason } from '../domain/war/journey-trade';
 import { journeyCells, type JourneyCells } from './campaigns';
@@ -20,6 +25,7 @@ import { findPlayerVillage, type PlayerVillagesDeps } from './player-villages';
 import type { WarRepository } from './wars';
 import type { VillageRecord } from './villages';
 import type { JourneyRepository } from './journeys';
+import { partiesOnCell } from './party-presence';
 import { mapHostId } from '../domain/war/map-host';
 
 // Obchod skupiny ve vsi – ověření a náhled ceny (groups.md – Obchod skupiny ve vsi; plán
@@ -130,7 +136,7 @@ export function validTradeOrder(order: {
 }
 
 export type GroupTradeQuoteDeps = PlayerVillagesDeps &
-  TradeSpotDeps & { journeys: Pick<JourneyRepository, 'activeIn' | 'checkpoint'> };
+  TradeSpotDeps & { journeys: Pick<JourneyRepository, 'activeIn' | 'checkpoint' | 'onCell'> };
 
 /** Náhled Obchodu: ceny, nabídka a poptávka vsi, co skupina nese, mince rodu a volné místo. */
 export interface GroupTradeView {
@@ -167,17 +173,20 @@ export async function groupTradeQuote(
   );
   const spot = await tradeSpot(deps, journey, members, input.hostId);
   if (!spot.ok) return { refused: spot.reason };
-  // bez obchodů výpravy, které vsi ještě nezapsaly (jako krok výpravy – `offerAfterTrades`)
+  // bez obchodů výpravy a jiných výprav u vsi, které vsi ještě nezapsaly (jako krok výpravy –
+  // `offerAfterTrades`)
+  const others = tradedByOthers(journey, await partiesOnCell(deps, spot.cell, journey.id));
   const offer = offerAfterTrades(
     journey,
     input.hostId,
     spot.host.state,
     spot.host.state.lastDay + 1,
+    others,
   );
   let coins = 0;
   for (const settlement of await deps.settlements.listActive(input.playerId)) {
     for (const v of await deps.villages.listBySettlement(settlement.id)) {
-      coins += coinsAfterTrades(journey, v.id, v.state);
+      coins += coinsAfterTrades(journey, v.id, v.state, others);
     }
   }
   return {

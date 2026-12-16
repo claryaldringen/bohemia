@@ -382,7 +382,7 @@ export interface JourneyParty {
    * je mezi napadenými. `then` – rozkazy hráče, které lidé skupiny provedou po konci boje, když je
    * boj nestihl přijmout (`order` s `fight`). Chybí – v boji jiné výpravy není.
    */
-  engaged?: FightRef & { side?: 'attack'; then?: { people: number[]; order: JourneyOrder }[] };
+  engaged?: FightRef & { side?: 'attack'; then?: { people: number[]; order: DefendLeave }[] };
   /**
    * Útok na skupinu, která už bojuje v boji jiné výpravy (groups.md, bod 30; Úloha A6): skupina stojí
    * v dohledu a čeká, až ji ten boj přijme na stranu `side` (záměr `engaged`) – výprava, které boj
@@ -999,6 +999,8 @@ export interface PartyPresence {
    * neotevře, dokud tu skupina stojí (`stewardGatesStep`). Chybí – žádné.
    */
   shutGates?: string[];
+  /** Obchody výpravy, které vsi ještě nezapsaly (`tradedByOthers`). Chybí – žádné. */
+  traded?: JourneyTraded[];
 }
 
 /**
@@ -1549,6 +1551,8 @@ export type JourneyCommand =
       recruits?: JourneyRecruit[];
       target: FightTarget;
       home?: CampaignVillage;
+      /** Lidé byli při rozkazu v tomto cizím boji – jako u `order`. */
+      fight?: FightRef;
     }
   /** Záměr obránce vsi, kterou výprava varovala (posel, útěk, doména, přítomnost – Úloha B5). */
   | { kind: 'alarm'; alarm: JourneyAlarmBody }

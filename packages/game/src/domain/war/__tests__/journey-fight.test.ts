@@ -1129,6 +1129,26 @@ describe('Obránce řídí své lidi v boji (groups.md, bod 7)', () => {
     expect(goal(after, 3)).toEqual({ x: 5, z: 300 });
     expect(after.parties.every((p) => p.engaged === undefined)).toBe(true);
 
+    // Útok na ves zadaný za boje – cíl dostanou po jeho konci
+    const raid = {
+      ...HOME,
+      kind: 'village' as const,
+      villageId: 'brod',
+      houseId: 'h2',
+      pos: FAR,
+    };
+    const aimed = stepJourney(
+      journey(),
+      LAUNCH + 12,
+      [
+        ...start,
+        command(LAUNCH + 8, 3, { kind: 'attack', target: raid, people: [2, 3], fight: BY }),
+        free(LAUNCH + 12, 4),
+      ],
+      { ...worldOf([]), landscapeOf: () => ({ ...MEADOW, villageIds: ['brod'] }) },
+    ).state;
+    expect(aimed.parties.some((p) => p.attack?.kind === 'village')).toBe(true);
+
     // propuštění přišlo dřív než rozkaz – platí hned
     const late = [...start, free(LAUNCH + 8, 3), order(LAUNCH + 9, 4, [2, 3], { kind: 'home' })];
     const s = stepJourney(journey(), LAUNCH + 9, late, worldOf([])).state;

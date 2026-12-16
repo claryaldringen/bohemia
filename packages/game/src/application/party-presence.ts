@@ -179,6 +179,7 @@ function presenceOf(s: JourneyState, p: JourneyParty, groups: PresenceGroup[]): 
     groups,
     home: structuredClone(s.home),
     ...(shutGates.length > 0 ? { shutGates } : {}),
+    ...(s.traded?.length ? { traded: structuredClone(s.traded) } : {}),
   };
 }
 

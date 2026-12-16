@@ -19,6 +19,7 @@ import type {
   JourneyMember,
   JourneyState,
   JourneyTraded,
+  PartyPresence,
 } from './journey-types';
 import { mapHostId } from './map-host';
 
@@ -52,17 +53,18 @@ function addGoods(into: TradeGoods, goods: TradeGoods): void {
  * Co výprava `s` u vsi `villageId` sjednala a ves `village` to ještě nezapsala (zápis se dnem
  * > `village.lastDay`): obchody skupin (`traded` – `take` koupené, `give` prodané, `coins` změna
  * mincí vsi), vzaté z budov (`taken` – Odvézt, plenění; vzaté mince ubírají mince vsi) a dnešní
- * mýto domovské vsi (`tollSpent`).
+ * mýto domovské vsi (`tollSpent`). `others` – obchody jiných výprav (`tradedByOthers`).
  */
 export function pendingTrade(
   s: JourneyState,
   villageId: string,
   village: VillageState,
+  others: readonly JourneyTraded[] = [],
 ): { take: TradeGoods; give: TradeGoods; coins: number } {
   const take: TradeGoods = {};
   const give: TradeGoods = {};
   let coins = 0;
-  for (const t of s.traded ?? []) {
+  for (const t of [...(s.traded ?? []), ...others]) {
     if (t.villageId !== villageId || t.day <= village.lastDay) continue;
     addGoods(take, t.take);
     addGoods(give, t.give);
@@ -79,6 +81,26 @@ export function pendingTrade(
 }
 
 /**
+ * Obchody jiných výprav, jejichž skupiny stojí na téže mapě (`PartyPresence.traded`), které vsi
+ * ještě nezapsaly – dvě výpravy tak týž den nekoupí u jedné vsi tytéž zásoby. Každá výprava jednou
+ * (fakta jsou po skupinách). Výprava, která mezitím odešla z mapy, ve faktech není – zbude ořez při
+ * zápisu (`group-trade-apply.ts`).
+ */
+export function tradedByOthers(
+  s: JourneyState,
+  presences: readonly PartyPresence[],
+): JourneyTraded[] {
+  const seen = new Set([s.id]);
+  const out: JourneyTraded[] = [];
+  for (const p of presences) {
+    if (seen.has(p.journeyId)) continue;
+    seen.add(p.journeyId);
+    out.push(...(p.traded ?? []));
+  }
+  return out;
+}
+
+/**
  * Nabídka vsi `hostId` (stav `host`) dne `day` (`groupTradeOffer`) bez toho, co výprava `s` u ní
  * týž den už sjednala a ves to ještě nezapsala (`pendingTrade`): koupené ubere z toho, co ves prodá,
  * prodané z toho, co koupí, mince vsi posune o jejich změnu. Krok výpravy i náhled Obchodu.
@@ -88,9 +110,10 @@ export function offerAfterTrades(
   hostId: string,
   host: VillageState,
   day: number,
+  others: readonly JourneyTraded[] = [],
 ): GroupTradeOffer {
   const offer = groupTradeOffer(host, day);
-  const pending = pendingTrade(s, hostId, host);
+  const pending = pendingTrade(s, hostId, host, others);
   const less = (from: TradeGoods, by: TradeGoods): void => {
     for (const [good, amount] of Object.entries(by) as [TradeGood, number][]) {
       const had = from[good];
@@ -109,8 +132,10 @@ export function coinsAfterTrades(
   s: JourneyState,
   villageId: string,
   village: VillageState,
+  others: readonly JourneyTraded[] = [],
 ): number {
-  return Math.max(0, Math.floor((village.coins ?? 0) + pendingTrade(s, villageId, village).coins));
+  const { coins } = pendingTrade(s, villageId, village, others);
+  return Math.max(0, Math.floor((village.coins ?? 0) + coins));
 }
 
 /**
@@ -216,8 +241,11 @@ export function tradeAtVillage(
     throw new MissingData([], [hostId]);
   }
 
+  const presences = world.partiesOn ? world.partiesOn(cell) : [];
+  if (presences === null) throw new MissingData([{ ...cell }], []);
+  const others = tradedByOthers(s, presences);
   const quote = quoteGroupTradeOffer(
-    offerAfterTrades(s, hostId, host, s.day),
+    offerAfterTrades(s, hostId, host, s.day, others),
     { give: command.give, wants: command.wants },
     carriedForTrade(s, groupIds),
   );
@@ -240,7 +268,7 @@ export function tradeAtVillage(
         if (!world.villageGone?.(id)) missing.push(id);
         continue;
       }
-      const give = Math.min(left, coinsAfterTrades(s, id, village));
+      const give = Math.min(left, coinsAfterTrades(s, id, village, others));
       if (give <= 0) continue;
       left -= give;
       if (id === hostId) hostShare += give;

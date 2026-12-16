@@ -11,8 +11,15 @@ import {
 } from '../../village/trade/group-trade-apply';
 import type { CampaignMap, CampaignWorld } from '../war-types';
 import { newJourney, stepJourney } from '../journey';
-import type { JourneyCommand, JourneyRecruit, JourneyState, JourneyStep } from '../journey-types';
+import type {
+  JourneyCommand,
+  JourneyRecruit,
+  JourneyState,
+  JourneyStep,
+  PartyPresence,
+} from '../journey-types';
 import { carriedForTrade } from '../journey-trade-load';
+import { tradedByOthers } from '../journey-trade';
 import { MarchGridMemo } from '../march-grid';
 import { msOfTick } from '../ticks';
 import { LAUNCH, MEADOW, world as clock } from './war-fixtures';
@@ -269,5 +276,24 @@ describe('obchod skupiny – víc obchodů týž den', () => {
     ]);
     expect(run.refused).toEqual([]);
     expectKept(start, villages, run);
+  });
+});
+
+describe('dvě výpravy u jedné vsi týž den', () => {
+  it('druhá vidí, co už koupila první – zásoby vsi se neprodají dvakrát', () => {
+    const villages = { lhota: mkVillage([1, 2, 3], 5000, 500), brod: mkBrod({ potteryKg: 24 }) };
+    const world = worldOf(villages);
+    const buy = trade({ wants: { pottery: 10 } });
+    const first = runAll(atBrod(), world, [buy]);
+    expect(first.refused).toEqual([]);
+    // bez fakt o první výpravě by druhá koupila totéž
+    const second = { ...atBrod(), id: 'j2' };
+    expect(runAll(second, world, [buy]).refused).toEqual([]);
+    // fakta první výpravy (`presencesIn` – z celých jen to, co obchod čte), po skupinách dvakrát
+    const fact = { journeyId: 'j1', traded: first.state.traded } as PartyPresence;
+    const seen: CampaignWorld = { ...world, partiesOn: () => [fact, fact] };
+    expect(runAll(second, seen, [buy]).refused).toHaveLength(1);
+    // vlastní obchody se nepočítají dvakrát
+    expect(tradedByOthers(first.state, [fact])).toEqual([]);
   });
 });

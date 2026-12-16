@@ -1776,8 +1776,8 @@ attackerHouseId, nowMs)` (`FightDeliveryDeps` – `journeys`, `war`), sdílené 
     Sesednout a Pobít / Odvést / Nechat jdou jako ostatním členům do vlastní výpravy (boj neopouštějí);
     `engaged` („V boji.“) zůstal jen u útoku na zvíře lovu. Pohled ukáže napadenou skupinu řiditelnou
     (`controllable` – jen bez dezerce);
-  - boj skončil dřív, než rozkaz přijal – Jdi, Domů a Přes okraj zapíše `defendInFight` i vlastní
-    výpravě lidí (`order` s `fight`): `orderAfterFight` ho zapojeným podrží v `engaged.then` a
+  - boj skončil dřív, než rozkaz přijal – Jdi, Domů, Přes okraj a Útok na jiný cíl než skupinu
+    zapíše `defendInFight` i vlastní výpravě lidí (`order`, `attack` s `fight`): `orderAfterFight` ho zapojeným podrží v `engaged.then` a
     `release` provede po konci boje, ostatním platí hned. Bez toho lidé zůstali stát, ač hráč dostal
     potvrzení (16. 12. 2026); vyvede-li je z boje `released.left`, podržený rozkaz už neplatí;
   - krok – `stepJourney` cizí záměry dál zahodí, kromě `defend`; `applyCommand(…, byPlayer)` →
@@ -1910,7 +1910,10 @@ carriedForTrade)`; jeho důvody
   `coinsAfterTrades` mince platící vsi. Další obchod výpravy (i jiné její skupiny) tak nekoupí tytéž
   zásoby ani neutratí tytéž mince; `forgetTraded` (krok dne vedle `forgetTaken`) zapomene staré
   zápisy. Náhled `groupTradeQuote` počítá týmiž funkcemi. Ořez při zápisu (`group-trade-apply.ts`)
-  zbývá pro to, co ves mezitím spotřebovala sama, a pro obchody jiných výprav téhož dne.
+  zbývá pro to, co ves mezitím spotřebovala sama.
+- **Dvě výpravy u téže vsi týž den** – obchody cizí výpravy na téže mapě nesou její fakta
+  (`PartyPresence.traded`, `presencesIn`); krok i náhled je přičtou přes `tradedByOthers`. Výprava,
+  která mezitím z mapy odešla, ve faktech není – zbude ořez při zápisu.
 - **Události** (`day` = `s.day + 1`, `ref` `journey:<id>:<takt>:<n>`; účinky na ves doplní Úloha 4):
   hostiteli `group-trade` `{ give, take, coins }`, vsím rodu `group-trade-paid` `{ coins }`, domovské
   vsi `group-trade-earned` `{ coins }`; hráči upozornění `group-traded` (`journeyId`, `hostId`, `give`,
