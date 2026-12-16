@@ -27,7 +27,7 @@ import {
 import { removePeople } from './kinship';
 import { villageSeat } from './seat';
 import { dwellingGatePoint } from '../paths/network-grid';
-import { ageGroup, ageYears, hidesInForest, onExpedition } from './people';
+import { ageGroup, ageYears, hidesInForest, isAway, onExpedition } from './people';
 import { relocationBlock } from './relocation';
 import { leavingCart, takeLeavingCart } from '../crafts/carts';
 import {
@@ -228,9 +228,14 @@ export function wholeVillageBlock(state: Pick<VillageState, 'trade'>): string | 
   return state.trade?.expeditions.some((e) => e.kind === 'market') ? MARKET_AWAY : null;
 }
 
+/** Někdo z domácnosti je pryč jinak než na výpravě (zajetí, posel, služba… – `departureBlock`). */
+export const AWAY_HOUSEHOLD = 'Někdo z domácnosti je pryč.';
+
 /**
  * Proč domácnosti obydlí `dwellingIds` v den `day` odejít nemůžou – česky pro hráče, nebo null. Kdo
- * je na výpravě (`onExpedition`), odejít nemůže – ani jeho domácnost (expeditions.md – Odchod ze vsi).
+ * je pryč (`isAway` – výprava, zajetí, posel, služba…), odejít nemůže – ani jeho domácnost
+ * (expeditions.md – Odchod ze vsi): jeho návrat chodí do této vsi, v nové by záznam „pryč“ nikdo
+ * neukončil. Ukrytí v lese (`hidesInForest`) jdou, odchází-li celá ves (`departLeavers`).
  */
 export function departureBlock(
   state: VillageState,
@@ -246,11 +251,12 @@ export function departureBlock(
     if (block === 'relocating') return 'Domácnost, která si staví nový dům, odejít nemůže.';
   }
   const households = new Set(dwellingIds);
-  if (state.people.some((p) => households.has(p.dwellingId) && onExpedition(p, day))) {
-    return 'Někdo z domácnosti je na výpravě.';
-  }
-  const leaving = state.people.filter((p) => households.has(p.dwellingId)).length;
-  if (everyoneLeaves(leaving, state.people.length)) return wholeVillageBlock(state);
+  const leavers = state.people.filter((p) => households.has(p.dwellingId));
+  const all = everyoneLeaves(leavers.length, state.people.length);
+  const away = leavers.filter((p) => isAway(p, day) && !(all && hidesInForest(p)));
+  if (away.some((p) => onExpedition(p, day))) return 'Někdo z domácnosti je na výpravě.';
+  if (away.length > 0) return AWAY_HOUSEHOLD;
+  if (all) return wholeVillageBlock(state);
   return null;
 }
 

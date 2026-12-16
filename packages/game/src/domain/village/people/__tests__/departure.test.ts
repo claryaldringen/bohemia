@@ -3,6 +3,7 @@ import { foundVillage, startReplacement } from '../../core/actions';
 import {
   abandonedVillageAt,
   departVillage,
+  AWAY_HOUSEHOLD,
   departureBlock,
   edgeDistanceM,
   isVillageDormant,
@@ -221,9 +222,20 @@ describe('departVillage', () => {
     member.away = { kind: 'journey', refId: 'j1' };
     expect(departureBlock(s, [sonHome(s)], DAY)).toBe('Někdo z domácnosti je na výpravě.');
     expect(() => departVillage(s, DAY, [sonHome(s)])).toThrow(RangeError);
-    // jiný druh nepřítomnosti odchod neblokuje (beze změny)
-    member.away = { kind: 'service', refId: 'r1', untilDay: DAY + 30 };
-    expect(departureBlock(s, [sonHome(s)], DAY)).toBeNull();
+    // ani jiná nepřítomnost – zajetí, posel, služba: návrat chodí do této vsi, v nové by záznam
+    // „pryč“ nikdo neukončil (CR 2026-12-15, r2-people nález 3)
+    for (const away of [
+      { kind: 'captive', hostVillageId: 'x' },
+      { kind: 'messenger', refId: 'm1' },
+      { kind: 'service', refId: 'r1', untilDay: DAY + 30 },
+    ] as const) {
+      member.away = away;
+      expect(departureBlock(s, [sonHome(s)], DAY)).toBe(AWAY_HOUSEHOLD);
+      expect(() => departVillage(s, DAY, [sonHome(s)])).toThrow(RangeError);
+    }
+    // ukrytý v lese s odchodem jen části vsi také ne (návrat z úkrytu by šel do staré vsi)
+    member.away = { kind: 'refuge', refId: 'r1' };
+    expect(departureBlock(s, [sonHome(s)], DAY)).toBe(AWAY_HOUSEHOLD);
     // hlouček došel domů – od `untilDay` je doma, i když záznam ještě trvá
     member.away = { kind: 'journey', refId: 'j1', untilDay: DAY };
     expect(departureBlock(s, [sonHome(s)], DAY)).toBeNull();

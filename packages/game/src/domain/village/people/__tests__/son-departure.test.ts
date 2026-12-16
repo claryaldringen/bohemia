@@ -110,6 +110,11 @@ describe('kdo vede odchod (checkSonLeader)', () => {
     const son = s.people.find((p) => p.id === 30)!;
     son.away = { kind: 'journey', refId: 'j1' };
     expect(checkSonLeader(s, 30, DAY).reason).toBe(SON_SHARE_AWAY);
+    // i zajatý nebo posel – návrat jde do této vsi (CR 2026-12-15, r2-people nález 3)
+    son.away = { kind: 'captive', hostVillageId: 'x' };
+    expect(checkSonLeader(s, 30, DAY).reason).toBe(SON_SHARE_AWAY);
+    son.away = { kind: 'messenger', refId: 'm1' };
+    expect(checkSonLeader(s, 30, DAY).reason).toBe(SON_SHARE_AWAY);
     delete son.away;
     // řada synů v panelu: od nejstaršího, mladší 16 let chybí
     expect(leadingSons(s, DAY).map(({ son, check }) => [son.id, check.ok])).toEqual([

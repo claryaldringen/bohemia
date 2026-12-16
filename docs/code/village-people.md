@@ -525,7 +525,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
 - **Odchod syna vojvody s poměrnou částí vsi** (lord.md – Dělení vsi, #9 fáze 2;
   `son-departure.ts`): `checkSonLeader(state, sonId, day)` → `PlacementCheck` – syn
   `dynasty.lordId` (muž rodu) ve vsi, od `LORD.leaveMinAge` let, ne nástupce (`successorOf`),
-  se jménem, rodina si nestaví dům, nikdo z dílu (`sonShare`) není na výpravě – `onExpedition`
+  se jménem, rodina si nestaví dům, nikdo z dílu (`sonShare`) není pryč – `isAway` (výprava,
+  zajetí, posel… – návrat chodí do této vsi; jako `departureBlock`, kde ukrytí v lese smí jen s celou vsí)
   (`SUCCESSOR_STAYS`, `SON_NAME_MISSING`, `LEAD_TOO_YOUNG`, `LEAD_NOT_SON`, `SON_SHARE_AWAY`…); `leadingSons` – synové od 16 let s kontrolou pro řadu ikon v panelu.
   `sonShare(state, sonId, day)` → `SonShare` (dílníci = žijící vojvoda + synové od 16 let, cíl
   lidé ÷ dílníci, `familyIds` – `sonFamily`: syn, `wivesOf`, svobodné děti –, `dwellingIds` celých
