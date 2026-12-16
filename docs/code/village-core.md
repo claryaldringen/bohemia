@@ -461,8 +461,9 @@ kroniky`sacred-oak-died`/`sacred-snag-fell`(upozornění přes`CHRONICLE_NOTICES
   technické rozhodnutí 4). Doména `domain/village/core/inbox.ts`: `VillageEvent { id, villageId, day,
 seq, body }`, `NewVillageEvent` (bez `id` a `seq`, s jedinečným `ref` – idempotence zápisu),
   tělo `VillageEventBody` je unie podle `kind`: `{ kind: 'chronicle'; event }` (zápis do kroniky
-  s dnem použití) a `{ kind: 'lord-arrives'; party; fromVillageId }` (příjezd dosazeného vojvody –
-  `settleAppointee`, village-people.md – Dosazení vojvody do vsi bez muže rodu); nový druh = nová
+  s dnem použití), `{ kind: 'lord-arrives'; party; fromVillageId }` (příjezd dosazeného vojvody –
+  `settleAppointee`, village-people.md – Dosazení vojvody do vsi bez muže rodu; spolu s
+  `noble-arrives` je i v `MarketMailBody` – jde poštou z `outbox` vsi odkud, `departByMail`)…; nový druh = nová
   větev v `applyEvent` (kompilátor ohlídá úplnost).
   - **Vzaté vybavení budovy** (plán Dobývání budov, Úloha 1; village-buildings.md – Vybavení budovy):
     tělo `{ kind: 'building-taken' } & BuildingTaken` (`core/building-taken.ts`) – výprava napsala,

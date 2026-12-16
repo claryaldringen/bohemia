@@ -99,8 +99,10 @@ vojska mapu po mapě (Ú6.4), tažení po taktech, boj a dohra (Ú6.5–Ú6.17) 
 - **Postoupení vsí** (`application/cede-village.ts`): `checkCede` – všechny vsi patří jedné straně a
   postupujícímu **zbývá živá ves na jiné mapě** (jinak `PEACE_REASONS.lastVillage`, „jen vazalství“;
   Martin 2. 11. 2026). `cedeVillages` po transakci: muži rodu (`isLineMan`) všech vsí postoupených
-  map odejdou s rodinami (`departAppointee`) do nejbližší živé vsi postupujícího – událost `lord-arrives`
-  ve schránce cílové vsi (`ref cede:<jednání>:<ves>:<muž>`), pak převod držitele po celých mapách
+  map odejdou s rodinami (`departAppointee`) do nejbližší živé vsi postupujícího – pošta `lord-arrives`
+  (`sendMenAway` → `departByMail`: odchod všech mužů a jejich družiny v jednom verzovaném uložení
+  zdroje, pak do schránky cílové vsi; `ref cede:<jednání>:<ves>:<muž>`, příjezd = den odchodu +
+  2 × vzdálenost), pak převod držitele po celých mapách
   (`transferVillages`, zámky postupně, jako odúmrť) a zapnutý správce (`setStewardOn`) ve vsích. Je
   idempotentní. Háčky `CedeHooks` (`check`, `apply`) skládá `createGameDeps` (`deps.cede`).
 - **Propuštění zajatců:** `releasePrisoners` se zatím jen nese (kontrola tvaru); zajetí přijde v Ú6.11.

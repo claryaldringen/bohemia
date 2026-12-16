@@ -12,6 +12,7 @@ import {
 } from '../../domain/village/__tests__/kin-fixtures';
 import { ennobleVillager, NOT_NPC_VASSAL, onNpcHouseEnded, setNpcTerms } from '../ennoble';
 import { dismissSteward } from '../stewardships';
+import { appointLords } from '../appoint-lord';
 import { InMemoryHouses } from './in-memory-houses';
 import { InMemoryHandOver } from './in-memory-hand-over';
 import { InMemorySettlements } from './in-memory-settlements';
@@ -139,6 +140,25 @@ describe('ennobleVillager', () => {
     applyInboxDay(target, DAY + 4, events);
     expect(target.nobles?.houseId).toBe(npc.id);
     expect(target.people.filter((p) => p.noble)).toHaveLength(3);
+  });
+
+  it('povýšení přerušené před odchodem dokončí dosazení jako příchod povýšeného, ne vojvody rodu', async () => {
+    const w = await world();
+    // pád po zápisu čekání: družina dosud nevyrazila (všechna uložení vsi odkud selhala)
+    const save = w.villages.save.bind(w.villages);
+    w.villages.save = async (id, state, version, rows) =>
+      id === w.from.id ? null : save(id, state, version, rows);
+    const res = await ennobleVillager(w.deps, w.input);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(await w.villages.inbox.pending(w.target.id, 0, DAY + 100)).toHaveLength(0);
+    w.villages.save = save;
+    await appointLords(w.deps, { playerId: PLAYER, today: DAY });
+    const events = await w.villages.inbox.pending(w.target.id, 0, DAY + 100);
+    expect(events.map((e) => e.body)).toEqual([
+      expect.objectContaining({ kind: 'noble-arrives', houseId: res.houseId }),
+    ]);
+    expect((await w.villages.find(w.from.id))!.state.people.map((p) => p.id)).toEqual([10]);
   });
 
   it('druhé povýšení v témž roce je odmítnuto, v dalším roce znovu smí', async () => {

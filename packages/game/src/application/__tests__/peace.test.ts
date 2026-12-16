@@ -492,6 +492,40 @@ describe('mírové jednání', () => {
       expect(left.steward?.on).toBe(true);
     });
 
+    it('souběžná změna postupované vsi: do cíle dorazí právě ti, kdo odešli (inbox-events nález 3)', async () => {
+      const w = await world();
+      const villages = w.villages as InMemoryVillages;
+      const save = villages.save.bind(villages);
+      let changed = false;
+      villages.save = async (...args: Parameters<typeof save>) => {
+        const [id, state] = args;
+        if (id === w.extraA && !changed && !state.people.some((p) => p.id === 901)) {
+          // worker ves mezitím posunul – muži rodu se narodilo dítě
+          changed = true;
+          villages.edit(id, (s) => {
+            s.people.push({
+              id: 950,
+              bornDay: DAY_NOW,
+              dwellingId: 500,
+              sex: 'female',
+              fatherId: 901,
+              motherId: 902,
+            });
+          });
+        }
+        return save(...args);
+      };
+      await agree(w, 'a', peace({ cede: [w.extraA] }));
+      const left = (await w.villages.find(w.extraA))!.state;
+      expect(left.people.some((p) => [901, 902, 903, 950].includes(p.id))).toBe(false);
+      const arrived = villages.inbox.events.flatMap((e) =>
+        e.villageId === w.villageA && e.body.kind === 'lord-arrives'
+          ? e.body.party.people.map((p) => p.id)
+          : [],
+      );
+      expect(arrived.sort((a, b) => a - b)).toEqual([901, 902, 903, 950]);
+    });
+
     it('muž rodu nese zprávy postoupené vsi (news.md – Pravidla 2: stěhování)', async () => {
       const w = await world();
       (w.villages as InMemoryVillages).edit(w.extraA, (s) => {

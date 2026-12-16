@@ -1016,9 +1016,14 @@ day, personId, toVillageName)` – muž, jeho manželky a svobodné děti (`Appo
 - **Use-case** `application/appoint-lord.ts` `appointLords(deps, { playerId, today })`: pro každou
   živou ves hráče s `awaitingLord` bez `appointee` najde kandidáta (bez něj ves čeká a zkusí se při
   dalším volání), 1. verzovaně zapíše `appointee` do cílové vsi (`arrivesDay = today + 2 ×
-cellDistance` sídel), 2. spočte družinu a pošle `lord-arrives` do schránky cíle (`ref`
-  `appoint:<cílová ves>:<sinceDay>` – druhý zápis se zahodí), 3. uloží zdrojovou ves bez družiny.
-  Přerušení mezi kroky dokončí další volání (cíl s `appointee`, jehož muž je ještě ve zdrojové vsi).
+cellDistance` sídel), 2. `sendAppointee` → `departByMail` (`village-mail.ts`): z čerstvého stavu
+  zdrojové vsi spočte odchod a družinu a **v jednom verzovaném uložení** zdroj bez družiny i poštu
+  `lord-arrives` v `outbox` (den příjezdu = den odchodu + 2 × vzdálenost; `ref`
+  `appoint:<cílová ves>:<sinceDay>:<ves odkud>:<muž>` – každý vyslanec svůj), pak poštu hned zapíše do
+  schránky cíle a smaže z `outbox` (selže-li to, doručí ji `deliverVillageMail` po dopočtu zdroje).
+  Souběh ani přerušení tak nikoho nezdvojí ani neztratí. Vyslanec s `appointee.houseId` (přerušené
+  povýšení) jde jako `noble-arrives`. Přerušení mezi kroky dokončí další volání (cíl s `appointee`,
+  jehož muž je ještě ve zdrojové vsi).
   Volá se v `settleSuccessionOf` (`player-departure.ts`) – tedy na stejných místech jako nástupnictví
   hráče: web `dynastyForVillage`, `advanceDynasty`, worker `closeAtDay`. Testy:
   `domain/village/people/__tests__/appoint-lord.test.ts` (včetně dopočtu po kouscích 1 / 3 / 10),

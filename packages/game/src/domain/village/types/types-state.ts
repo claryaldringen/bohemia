@@ -1062,7 +1062,17 @@ export interface LineMove {
 /** Čekání vsi bez muže rodu na vojvodu z jiné vsi (`VillageState.awaitingLord`). */
 export interface AwaitingLord {
   sinceDay: number;
-  appointee?: { fromVillageId: string; personId: number; arrivesDay: number };
+  appointee?: {
+    fromVillageId: string;
+    personId: number;
+    arrivesDay: number;
+    /**
+     * Vyslanec je povýšený vesničan NPC rodu `houseId` (vassalage.md – Povýšení vesničana): přerušené
+     * povýšení dokončí dosazení jako příchod povýšeného (`noble-arrives`), ne vojvody rodu. Chybí –
+     * muž rodu.
+     */
+    houseId?: string;
+  };
 }
 
 /** Vojvoda v kronice rodu – od kterého dne do kterého vládl (`toDay` chybí – vládne). */

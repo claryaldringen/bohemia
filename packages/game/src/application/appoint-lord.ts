@@ -8,22 +8,22 @@ import {
   isVillageAbandoned,
   isVillageExtinct,
   withAwaitingLord,
-  type AppointeeParty,
+  type VillageMail,
   type VillageState,
 } from '../domain/village';
-import type { TidingFact } from '../domain/world/tidings';
 import type { HouseRepository } from './houses';
 import { movingTidings, type MovingRaids } from './moving-tidings';
 import type { SettlementRepository } from './settlements';
 import type { VillageRecord, VillageRepository } from './villages';
 import { saveVillage } from './save-village';
+import { departByMail } from './village-mail';
 
 // Dosazení vojvody do vsi bez muže rodu (seniorate.md – Ves bez muže rodu – dosazení vojvody):
 // ves, která zůstala bez muže rodu (`VillageState.awaitingLord`), dostane nejstaršího vhodného
 // muže z jiné vsi rodu. Postup je idempotentní a snese přerušení mezi kroky: 1. cílová ves si
-// zapíše, koho čeká (`appointee`), 2. muž s rodinou se spočítá a pošle schránkou cílové vsi na den
-// příjezdu (`ref` jedinečný – druhý zápis se zahodí), 3. odejde ze své vsi. Opakované volání
-// dokončí, co zbylo, a nic nezdvojí. Bez kandidáta ves čeká a zkusí se při dalším dopočtu.
+// zapíše, koho čeká (`appointee`), 2. muž s rodinou odejde ze své vsi a družina jde v témže uložení
+// poštou (`departByMail`) do schránky cílové vsi na den příjezdu (`ref` jedinečný – druhý zápis se
+// zahodí). Opakované volání dokončí, co zbylo, a nic nezdvojí. Bez kandidáta ves čeká a zkusí se při dalším dopočtu.
 
 export interface AppointLordDeps {
   settlements: SettlementRepository;
@@ -67,8 +67,10 @@ export async function appointLords(
     if (waiting.appointee) {
       // vyslanec ze vsi, která rodu hráče nepatří (ves mezitím přešla – vzdání, postoupení): z cizí
       // vsi nikoho neposílat a nezapisovat do ní; ves vyslance zapomene a vybere si nového
-      if (rod.some((v) => v.record.id === waiting.appointee!.fromVillageId)) {
-        await finishDeparture(deps, target, waiting.appointee.personId);
+      const home = rod.find((v) => v.record.id === waiting.appointee!.fromVillageId);
+      if (home) {
+        const days = APPOINT_LORD.daysPerMapStep * distance(target, home);
+        await finishDeparture(deps, target, waiting.appointee.personId, days);
       } else {
         await forgetAppointee(deps, target.record.id, waiting.appointee.fromVillageId);
       }
@@ -93,7 +95,7 @@ export async function appointLords(
     });
     if (!claimed) continue;
     sent += 1;
-    await finishDeparture(deps, { ...target, record: claimed }, candidate.personId);
+    await finishDeparture(deps, { ...target, record: claimed }, candidate.personId, days);
   }
   return sent;
 }
@@ -157,56 +159,66 @@ async function forgetAppointee(
 }
 
 /**
- * Druhá a třetí část: muž (je-li ještě ve své vsi) s rodinou vyrazí – družina se pošle schránkou
- * cílové vsi na den příjezdu a muž odejde z domova. Když už ve své vsi není, je hotovo.
+ * Druhá a třetí část: muž (je-li ještě ve své vsi) s rodinou vyrazí – odejde z domova a družina se
+ * se zprávami domova ke dni odchodu pošle poštou cílové vsi (`departByMail` – odchod a zpráva
+ * v jednom uložení, nic se nezdvojí ani neztratí). Dorazí `days` dní po odchodu. Vyslanec
+ * povýšení (`appointee.houseId` – povýšení přerušené před odchodem) jde jako povýšený
+ * (`noble-arrives`), ne jako vojvoda rodu. Když už ve své vsi není, je hotovo.
  */
 async function finishDeparture(
   deps: AppointLordDeps,
   target: RodVillage,
   personId: number,
+  days: number,
 ): Promise<void> {
   const appointee = target.record.state.awaitingLord?.appointee;
   if (!appointee) return;
-  for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt++) {
-    const source = await deps.villages.find(appointee.fromVillageId);
-    if (!source || !source.state.people.some((p) => p.id === personId)) return;
-    // muž nebo jeho rodina je pryč (výprava…) – odchod počká na další průchod, až budou doma
-    if (familyAway(source.state, personId, source.state.lastDay)) return;
-    const departure = departAppointee(
-      source.state,
-      source.state.lastDay,
-      personId,
-      target.record.name,
-    );
-    // zprávy domova ke dni odchodu (news.md – Pravidla 2: stěhování)
-    const carried = await movingTidings(deps, source, target.record, source.state.lastDay);
-    await post(deps, target.record, appointee, departure.party, carried);
-    if (await saveVillage(deps.villages, source, departure.state)) return;
-  }
+  await sendAppointee(deps, target.record, { ...appointee, personId }, days);
 }
 
 /**
- * Pošle družinu se zprávami domova `carried` do schránky cílové vsi na den příjezdu (jedinečný
- * `ref` – opakování nic nezdvojí).
+ * Muž `appointee.personId` ze vsi `appointee.fromVillageId` odejde s rodinou do vsi `target`
+ * (`departByMail`): jako vojvoda rodu (`lord-arrives`, `ref` `appoint:<cíl>:<od kdy čeká>:<ves>:<muž>`
+ * – každý vyslanec svůj, i když ves mezitím vyslance zapomněla a vybrala jiného), nebo s `houseId`
+ * jako povýšený (`noble-arrives`, `ref` `ennoble:<cíl>:<od kdy čeká>`). Den příjezdu = den odchodu
+ * (`lastDay` vsi odkud) + `days`. Muž ve vsi není, nebo je jeho rodina pryč – nic (počká).
  */
-async function post(
-  deps: AppointLordDeps,
+export async function sendAppointee(
+  deps: Pick<AppointLordDeps, 'villages' | 'settlements' | 'caravans'>,
   target: VillageRecord,
-  appointee: { fromVillageId: string; arrivesDay: number },
-  party: AppointeeParty,
-  carried: { tidings?: TidingFact[] },
+  appointee: { fromVillageId: string; personId: number; houseId?: string },
+  days: number,
 ): Promise<void> {
   const since = target.state.awaitingLord?.sinceDay ?? 0;
-  await deps.villages.inbox.post({
-    villageId: target.id,
-    day: appointee.arrivesDay,
-    ref: `appoint:${target.id}:${since}`,
-    body: {
-      kind: 'lord-arrives',
-      party,
-      fromVillageId: appointee.fromVillageId,
+  const { fromVillageId, personId, houseId } = appointee;
+  await departByMail(deps, fromVillageId, async (source) => {
+    if (!source.state.people.some((p) => p.id === personId)) return null;
+    const day = source.state.lastDay;
+    // muž nebo jeho rodina je pryč (výprava…) – odchod počká na další průchod, až budou doma
+    if (familyAway(source.state, personId, day)) return null;
+    const departure = departAppointee(source.state, day, personId, target.name);
+    // zprávy domova ke dni odchodu (news.md – Pravidla 2: stěhování)
+    const carried = await movingTidings(deps, source, target, day);
+    const common = {
+      party: departure.party,
+      fromVillageId: source.id,
       ...holderStamp(target.state),
       ...carried,
-    },
+    };
+    const mail: VillageMail =
+      houseId === undefined
+        ? {
+            villageId: target.id,
+            day: day + days,
+            ref: `appoint:${target.id}:${since}:${source.id}:${personId}`,
+            body: { kind: 'lord-arrives', ...common },
+          }
+        : {
+            villageId: target.id,
+            day: day + days,
+            ref: `ennoble:${target.id}:${since}`,
+            body: { kind: 'noble-arrives', houseId, ...common },
+          };
+    return { state: departure.state, mail: [mail] };
   });
 }

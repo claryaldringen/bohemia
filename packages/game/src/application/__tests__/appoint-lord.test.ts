@@ -11,6 +11,7 @@ import type { VillageState } from '../../domain/village';
 import { applyInboxDay, settleAppointee } from '../../domain/village';
 import type { TidingFact } from '../../domain/world/tidings';
 import { appointLords } from '../appoint-lord';
+import { deliverVillageMail } from '../village-mail';
 import type { CaravanRaidTrace } from '../caravan-raids';
 import { settleSuccessionOf } from '../player-departure';
 import { InMemoryHouses } from './in-memory-houses';
@@ -138,6 +139,84 @@ describe('appointLords', () => {
     expect(await w.villages.inbox.pending(w.waitingId, 0, DAY + 100)).toHaveLength(1);
     const source = (await w.villages.find(w.sourceId))!;
     expect(source.state.people.some((p) => p.id === 12)).toBe(false);
+  });
+
+  it('souběžná změna vsi odkud: do cíle jde tatáž rodina, která odešla (inbox-events nález 3)', async () => {
+    const w = await world(lordVillage([ELDER, WIFE]));
+    let changed = false;
+    // worker ves mezi výpočtem odchodu a uložením posune – narodí se dítě muže, který odchází
+    w.villages.beforeSave = (id): void => {
+      if (id !== w.sourceId || changed) return;
+      changed = true;
+      w.villages.edit(id, (state) => {
+        state.people.push({
+          id: 30,
+          bornDay: DAY,
+          dwellingId: 1,
+          sex: 'male',
+          fatherId: 12,
+          motherId: 20,
+        });
+      });
+    };
+    expect(await appointLords(w.deps, { playerId: PLAYER, today: DAY })).toBe(1);
+    const events = await w.villages.inbox.pending(w.waitingId, 0, DAY + 100);
+    expect(events).toHaveLength(1);
+    const body = events[0]!.body;
+    if (body.kind !== 'lord-arrives') throw new Error('čekal se příjezd');
+    const source = (await w.villages.find(w.sourceId))!;
+    // kdo z vsi odkud zmizel, je v družině – nikdo se neztratil ani nezdvojil
+    expect(body.party.people.map((p) => p.id).sort((a, b) => a - b)).toEqual([12, 20, 30]);
+    expect(source.state.people.map((p) => p.id)).toEqual([10, 11]);
+  });
+
+  it('přerušení po odchodu: družina čeká v odchozí schránce vsi a pošta ji doručí', async () => {
+    const w = await world(lordVillage([ELDER, WIFE]));
+    const post = w.villages.inbox.post.bind(w.villages.inbox);
+    let failed = false;
+    w.villages.inbox.post = async (event) => {
+      if (!failed && event.body.kind === 'lord-arrives') {
+        failed = true;
+        throw new Error('pád');
+      }
+      return post(event);
+    };
+    await appointLords(w.deps, { playerId: PLAYER, today: DAY });
+    const source = (await w.villages.find(w.sourceId))!;
+    expect(source.state.people.map((p) => p.id)).toEqual([10, 11]);
+    expect(source.state.outbox?.map((m) => m.body.kind)).toEqual(['lord-arrives']);
+    expect(await w.villages.inbox.pending(w.waitingId, 0, DAY + 100)).toHaveLength(0);
+    await deliverVillageMail({ villages: w.villages, settlements: w.deps.settlements }, w.sourceId);
+    expect(await w.villages.inbox.pending(w.waitingId, 0, DAY + 100)).toHaveLength(1);
+    expect((await w.villages.find(w.sourceId))!.state.outbox).toBeUndefined();
+  });
+
+  it('ves vyslance odešla z rodu: druhý vyslanec ze sousední vsi nezmizí (kolize `ref`)', async () => {
+    const w = await world(lordVillage([ELDER, WIFE]));
+    const second = (await w.deps.settlements.create({
+      ownerId: PLAYER,
+      landscapeSeed: 13,
+      layerVersions: CURRENT_LAYER_VERSIONS,
+      worldCell: { x: 1, y: 0 },
+    }))!;
+    const other = await w.villages.add(
+      second.id,
+      'Buk',
+      lordVillage([{ id: 13, age: 19, sex: 'male', father: 10 }]),
+    );
+    expect(await appointLords(w.deps, { playerId: PLAYER, today: DAY })).toBe(1);
+    // ves prvního vyslance (12) mezitím připadla jinému rodu (postoupení)
+    const far = w.deps.settlements.settlements.find(
+      (s) => s.id === w.villages.records.get(w.sourceId)!.settlementId,
+    )!;
+    (far as { ownerId: string }).ownerId = 'jiny-hrac';
+    await appointLords(w.deps, { playerId: PLAYER, today: DAY + 1 }); // zapomene vyslance
+    expect(await appointLords(w.deps, { playerId: PLAYER, today: DAY + 1 })).toBe(1);
+    const events = await w.villages.inbox.pending(w.waitingId, 0, DAY + 100);
+    expect(events).toHaveLength(2);
+    const men = events.map((e) => (e.body.kind === 'lord-arrives' ? e.body.party.manId : -1));
+    expect(men.sort((a, b) => a - b)).toEqual([12, 13]);
+    expect((await w.villages.find(other.id))!.state.people.some((p) => p.id === 13)).toBe(false);
   });
 
   it('nevybere vojvodu, nástupce ani hráčova muže; bez kandidáta ves čeká a zkusí se znovu', async () => {

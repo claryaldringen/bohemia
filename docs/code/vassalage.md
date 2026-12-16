@@ -670,10 +670,14 @@ villageId })` (vlastní ves → hráč sám, spravovaná cizí → `settlement.o
   (`application/ennoble.ts`, pod zámkem hráče): cíl = vlastní ves s `awaitingLord` bez vyslance a bez správce;
   **nejvýš 1 za herní rok rodu** (`ennobleYear = floor(den / 365,25)`, sloupec `house.last_ennoble_year`,
   podmíněný `HouseRepository.claimEnnoble` – migrace `0027_ennoble.sql`). Pořadí: ověření → zápis roku →
-  `awaitingLord.appointee` v cílové vsi (appointLords další vojvodu nepošle) → NPC rod (`kind: 'npc'`,
-  `playerId` null) + vazalství `origin: 'ennoble'` s holou přísahou + správa `kind: 'npc'` (`vassalageId`) →
-  muž s rodinou (`departAppointee`) odejde ze své vsi a družina putuje schránkou cílové vsi
-  (`noble-arrives`, `ref ennoble:<ves>:<sinceDay>`, příjezd za `APPOINT_LORD.daysPerMapStep` × vzdálenost).
+  NPC rod (`kind: 'npc'`, `playerId` null) → `awaitingLord.appointee` s `houseId` v cílové vsi
+  (appointLords další vojvodu nepošle; nepodaří-li se, rod skončí – `houses.end`) → vazalství
+  `origin: 'ennoble'` s holou přísahou + správa `kind: 'npc'` (`vassalageId`) → muž s rodinou odejde
+  ze své vsi a družina jde poštou cílové vsi (`sendAppointee` → `departByMail` – odchod a družina
+  v jednom uložení; `noble-arrives`, `ref ennoble:<ves>:<sinceDay>`, příjezd = den odchodu +
+  `APPOINT_LORD.daysPerMapStep` × vzdálenost). Přerušené povýšení (vyslanec s `houseId` dosud doma)
+  dokončí `appointLords` jako `noble-arrives`, nikdy jako `lord-arrives` vesničana. Vazalství a správu
+  po pádu mezi zápisem vyslance a jejich založením nikdo nedoplní (zbývá).
 - **Příjezd** (`settleNoble` v `applyEvent`): `settleAppointee` (nová místní id, dvorec, jídlo, muž je vojvodou vsi)
   - `Person.noble = { houseId }` všem z družiny, `line` muži a jeho synům (cvičí jako synové vojvody –
     `trainingFamily`) + `VillageState.nobles = { houseId, headId }`. Ves s `nobles` nedává rodu hráče muže

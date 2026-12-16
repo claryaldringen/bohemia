@@ -7,6 +7,7 @@ import type { RouteFord } from '../../world/route-floods';
 import type { TravelLegPlan } from '../../world/travel-legs';
 import type { TidingFact, TidingSource } from '../../world/tidings';
 import type { RoutePatrols } from '../../war/patrol-route';
+import type { AppointeeParty } from '../people/appoint-lord';
 import type { MovingHousehold } from '../people/household-move';
 import type { GridCell } from '../people/world-grid';
 import type { PlagueNews } from './types-contagion';
@@ -668,6 +669,38 @@ export interface KinAsk {
  * vsi v den odchodu (`guestsLeavePlague`), domov ji zapíše k nepřítomnosti (`receiveGuestsPlague`).
  */
 export type MarketMailBody =
+  /**
+   * Dosazený vojvoda z jiné vsi rodu dorazil s rodinou a jídlem (seniorate.md – dosazení vojvody;
+   * `settleAppointee`). Ves, která mezitím vojvodu má, družinu přijme jako ostatní muže rodu. Jde
+   * poštou (`VillageMail` v odchozí schránce vsi odkud – odchod a družina v jednom uložení).
+   */
+  | {
+      kind: 'lord-arrives';
+      party: AppointeeParty;
+      fromVillageId: string;
+      /** Epocha držitele cílové vsi při odeslání (`holderStamp`; chybí – 0). */
+      holderEpoch?: number;
+      /**
+       * Zprávy vsi `fromVillageId` v den odchodu (news.md – Pravidla 2: stěhování; `movingTidings`)
+       * – ves je slyší v den příjezdu (zdroj `movers`). Chybí – žádné (ves mimo zprávy, příjezd
+       * z doby před změnou).
+       */
+      tidings?: TidingFact[];
+    }
+  /**
+   * Povýšený vesničan z jiné vsi rodu dorazil s rodinou do vsi bez vojvody (vassalage.md –
+   * Povýšení vesničana; `settleNoble`) – ves řídí NPC rod `houseId`.
+   */
+  | {
+      kind: 'noble-arrives';
+      party: AppointeeParty;
+      houseId: string;
+      fromVillageId: string;
+      /** Epocha držitele cílové vsi při odeslání (`holderStamp`; chybí – 0). */
+      holderEpoch?: number;
+      /** Zprávy vsi `fromVillageId` v den odchodu – jako `lord-arrives`. Chybí – žádné. */
+      tidings?: TidingFact[];
+    }
   | { kind: 'market-arrive'; arrival: MarketArrival; from?: string }
   | { kind: 'market-result'; result: MarketResult; from?: string }
   | { kind: 'order-ready'; ready: OrderReady }

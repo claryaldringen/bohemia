@@ -3,12 +3,12 @@
 // rodiny používá stejné kroky jako dosazení vojvody (`departAppointee`, `settleAppointee`).
 import { currentLord, isLineMan } from '../village/people/dynasty';
 import {
-  departAppointee,
+  familyAway,
+  familyOf,
   isHolderArrival,
   settleAppointee,
   type AppointeeParty,
 } from '../village/people/appoint-lord';
-import { familyAway, familyOf } from '../village/people/appoint-lord';
 import { ageYears } from '../village/people/people';
 import type { ChronicleEvent, Person, VillageState } from '../village/types';
 import { VASSALAGE } from './rules-vassalage';
@@ -55,19 +55,6 @@ export function ennobleBlock(person: Person, day: number): string | null {
 /** Herní rok rodu ke dni (pro „nejvýš jeden za herní rok“). */
 export function ennobleYear(day: number): number {
   return Math.floor(day / 365.25);
-}
-
-/**
- * Muž odejde se ženami a svobodnými dětmi (stejně jako dosazený vojvoda) – vrací novou starou ves
- * a družinu pro schránku cílové vsi.
- */
-export function departNoble(
-  state: VillageState,
-  day: number,
-  personId: number,
-  toVillageName: string,
-): { state: VillageState; party: AppointeeParty } {
-  return departAppointee(state, day, personId, toVillageName);
 }
 
 /**
