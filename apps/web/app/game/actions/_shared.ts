@@ -3,6 +3,7 @@ import { getSession } from '@/lib/session';
 import { withVillageCache } from '@bohemia/server';
 import { type VillageActionResult } from '@/lib/village';
 import { villageIdOf } from '@/lib/village-input';
+import { withPieceKeys } from '@/lib/view-pieces';
 
 // Server actions vsi. Každá je veřejný POST endpoint: přihlášení ze session, vstup ověřený
 // tvarem, herní pravidla ověří use-casy. Akce nad vsí nesou id vsi (`villageId` – hráč může mít
@@ -21,7 +22,7 @@ export async function playerId(): Promise<string | null> {
 
 /**
  * Akce nad vsí: přihlášený hráč, id vsi a vstup ověřený tvarem `parse` – pak `run`. Bez
- * přihlášení, id vsi nebo s jiným tvarem vstupu chyba.
+ * přihlášení, id vsi nebo s jiným tvarem vstupu chyba. Pohled jde celý, s otisky kusů.
  */
 export async function villageAction<T>(
   input: unknown,
@@ -33,7 +34,8 @@ export async function villageAction<T>(
   const villageId = villageIdOf(input);
   const parsed = parse(input);
   if (villageId === null || parsed === null) return { error: INVALID_INPUT };
-  return withVillageCache(() => run(id, villageId, parsed));
+  // pohled s otisky kusů – další obnova pak dostane jen změněné kusy (view-pieces.ts)
+  return withPieceKeys(await withVillageCache(() => run(id, villageId, parsed)));
 }
 
 /** Pomocné kontroly tvaru vstupu (jen pro akce, ne pro klienta). */

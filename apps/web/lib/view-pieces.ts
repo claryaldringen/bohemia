@@ -194,6 +194,16 @@ export function packViewPieces(
   };
 }
 
+/**
+ * Server: pohled ze stránky a z akcí s otisky všech kusů (nic nevynechá – klient nic neposlal),
+ * aby příští dotaz na ves poslal otisky a dostal jen změněné kusy. Chybu a null vrátí beze změny.
+ */
+export function withPieceKeys<T>(result: T): T {
+  const isView =
+    typeof result === 'object' && result !== null && 'scene' in result && 'fields' in result;
+  return isView ? (packViewPieces(result as unknown as VillageView, null) as T) : result;
+}
+
 /** Klient: otisky kusů pohledu, které má (příloha dotazu na ves). */
 export function knownViewPieces(view: VillageView | null | undefined): Record<string, string[]> {
   return view?.pieces && !view.pieces.omitted ? view.pieces.keys : {};

@@ -18,7 +18,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { Sprite } from '@babylonjs/core/Sprites/sprite';
-import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager';
+import { SpriteManager } from './sprite-manager';
 import {
   bierPose,
   createBierPose,

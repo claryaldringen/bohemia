@@ -1700,6 +1700,32 @@ export class LandscapeScene {
     this.perf?.dispose();
     this.scene.dispose();
     this.engine.dispose();
+    this.releaseData();
+  }
+
+  /**
+   * Zahodí odkazy uvolněné scény na data vsi, krajiny a meshe. Starou scénu může po odpojení
+   * držet zastaralý uzávěr Reactu: minifikátor vkládá hooky do `VillageGame` a každý dlouho žijící
+   * uzávěr renderu (úklid efektu, který od té doby neběžel) drží kontext renderu i se scénou té
+   * doby. Bez toho zůstala po návratu z cizí nebo známé mapy v paměti celá první ves (Vlkov
+   * +185 MB haldy – CR 2. kola). Po uvolnění zůstane jen prázdná schránka.
+   */
+  private releaseData(): void {
+    this.village = this.villageState = this.villageSource = this.villagers = null;
+    this.livestock = this.wildlife = this.paths = this.premiumSites = this.placement = null;
+    this.terrain = this.terrainGround = this.canopy = this.water = this.impostorForest = null;
+    this.landscape = this.obstacles = this.groundHeight = this.culling = this.fauna = null;
+    this.felled = this.cleared = this.logPile = this.stonePiles = this.surface = null;
+    this.highlight = this.holdings = this.holdingSectors = this.outlines = this.ambient = null;
+    this.forestGarrison = this.rtsCamera = this.perf = this.wrecks = this.worldClock = null;
+    this.warGates = this.fightGates = this.clearingSlash = this.clearingFire = null;
+    this.houseFire = this.churchFire = this.structureFire = this.fireBuckets = null;
+    this.villageReadyListener = null;
+    this.casters.release();
+    this.hider.release();
+    // plátno je odpojené a engine uvolněný – nulová velikost zahodí jeho obrazovou paměť
+    this.canvas.width = 0;
+    this.canvas.height = 0;
   }
 
   /**

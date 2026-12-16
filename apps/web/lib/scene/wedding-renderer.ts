@@ -21,7 +21,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { obstacleIndex, obstacleLook, type ObstacleLayer } from '@bohemia/game';
 import { Sprite } from '@babylonjs/core/Sprites/sprite';
-import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager';
+import { SpriteManager } from './sprite-manager';
 import { FIRE_REACH_M, fireSprites, type FireSprite } from './pyre-fire';
 import { hash01 } from './smoke-schedule';
 import { oakGarland, weddingFire, weddingFocus, type WeddingPlan } from './wedding-plan';

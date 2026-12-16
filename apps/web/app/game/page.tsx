@@ -11,6 +11,7 @@ import { getSession } from '@/lib/session';
 import { sessionDevMode } from '@/lib/dev-tools';
 import { villageViewForEntry } from '@/lib/village';
 import { selectedVillageId } from '@/lib/village-cookie';
+import { withPieceKeys } from '@/lib/view-pieces';
 import { currentWorld } from '@/lib/world';
 
 export default async function GamePage(): Promise<ReactElement> {
@@ -36,7 +37,8 @@ export default async function GamePage(): Promise<ReactElement> {
     }
     throw error;
   }
-  const village = await villageViewForEntry(entry, today, session.user.id);
+  // s otisky kusů – první denní obnova pak dostane jen změněné kusy (view-pieces.ts)
+  const village = withPieceKeys(await villageViewForEntry(entry, today, session.user.id));
   const languageChoice = await languageChoiceForPlayer(session.user.id, entry.villageId !== null);
 
   return (

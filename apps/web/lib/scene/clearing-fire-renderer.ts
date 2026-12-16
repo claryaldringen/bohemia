@@ -4,7 +4,7 @@ import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { Sprite } from '@babylonjs/core/Sprites/sprite';
-import { SpriteManager } from '@babylonjs/core/Sprites/spriteManager';
+import { SpriteManager } from './sprite-manager';
 import { OFFICIAL_WORLD, type WorldClock } from '@bohemia/game';
 import { HEAP_FIRE_SPRITES, MAX_FIRE_SQUARES, heapFireShape, type HeapFire } from './clearing-fire';
 import { SLASH_HEAPS_MAX } from './clearing-slash-layout';

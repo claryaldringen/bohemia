@@ -9,7 +9,7 @@ import {
   type WithPlayerNotices,
 } from '@/lib/player-notices';
 import { trimKnownSceneData } from '@/lib/scene-routes';
-import { packViewPieces } from '@/lib/view-pieces';
+import { packViewPieces, withPieceKeys } from '@/lib/view-pieces';
 import { currentWorld, withVillageCache } from '@bohemia/server';
 import { worldDescriptionForPlayer, worldLandscapes } from '@/lib/world-description';
 import type { WorldTextSection } from '@/lib/world-description-text';
@@ -159,7 +159,7 @@ export async function selectVillage(input: unknown): Promise<VillageActionResult
   const villageId = villageIdOf(input);
   if (villageId === null) return { error: INVALID_INPUT };
   const view = await withVillageCache(() => villageViewForPlayer(id, villageId));
-  return view ?? { error: INVALID_INPUT };
+  return withPieceKeys(view) ?? { error: INVALID_INPUT };
 }
 
 /**
