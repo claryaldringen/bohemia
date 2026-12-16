@@ -92,8 +92,10 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   | oddáleno, posun               | 84 sn./s smyčky                      | 48 sn./s kreslí, 9,4 M △, 305 draw callů | 46 sn./s, 9,1 M △     |
 
   **Příčiny načtení** (profil CPU): po hotové krajině se ves staví synchronně v jedné úloze –
-  hledání míst hromad klád 1,4 s (každé ze stovek zkoušených míst znovu skládalo políčka polí
-  a plochy obydlí – teď `FreeContext` jednou na hledání, 0,24 s), pole bez pásu pěšin a po síti
+  hledání míst hromad klád (Vlkov 15. 12. 2026 – 116 hromad, 55 cest: 8,6–11 s, s CPU 4× přes
+  40 s; každé z tisíců zkoušených míst měřilo nejdřív vzdálenost od všech cest – 16. 12. levné
+  testy napřed, cesty jen v dosahu, `FreeContext` jednou na ves: v Node 10,6 s → ≈ 55 ms, místa
+  stejná – `LogPileSites`), pole bez pásu pěšin a po síti
   pěšin bloky u pěšin znovu (a nový chodec jim pás mezitím vzal – potřetí): ≈ 1,1 s. Od 6. 12.
   2026 pěšiny dne ani pás pod nimi nejsou (building-paths.md – Pravidlo 2) – pole se staví
   jednou jen s pásem pevných cest a síť pěšin (0,3 s při každé změně dílů polí) se počítá jen pro
