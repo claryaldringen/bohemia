@@ -1252,6 +1252,21 @@ posunu dne, a když nic nezmění (JSON shodný), vrátí týž objekt – `upda
 (`untouched`). `lastDay` spící vsi zaostává; `abandonedVillageAt` ho v pohledu zvedne na den
 pohledu, `currentVillageViewStamp` spící vsi s `lastDay < dnes` ignoruje.
 
+## Dlouhý dopočet po letech
+
+`updateVillage` (`application/update-village.ts`) dopočítává jedním pokusem nejvýš do konce roku,
+ve kterém ves stojí (`stop = min(den, nextYearEnd(lastDay))`). Je-li do cílového dne dál, uloží
+dopočítaný rok tak, jak ho spočítala simulace (bez `withRoadsV2`, bez úklidu jam a bez `change` –
+ty až po posledním kousku, jako při dopočtu najednou), s řádkem deníku a ohlášením přepadení
+karavan, a pokračuje dalším rokem. Uložený rok vynuluje počet pokusů (`MAX_ATTEMPTS` = 5 platí
+pro každý rok zvlášť) – zápis cizího hráče do schránky (karavany, pošta, snímek okolí) během
+dlouhého dopočtu ve webu tak zahodí jen rozpočítaný rok, ne celý dopočet (dřív po pěti konfliktech
+výjimka místo hry). Schránka a snímky okolí se berou jen pro dny kousku; převody načtení dostávají
+cílový den, ne konec kousku. Hranice kousků jsou tytéž přelomy roku, po kterých dopočet dělí už
+deník vsí, takže stav je totožný s dopočtem najednou (`update-village-chunks.test.ts` – cizí zápis
+každých 1 000 dopočítaných dní). Krátký dopočet bez přelomu roku jde jedním pokusem jako dřív.
+Dvojice vsí na jedné mapě (`updateMapVillage`) stejně – rok hostitele, obě vsi přes `saveMap`.
+
 ## Uložení stavu vsi (tabulka `village`, kodek)
 
 Martin 11. 11. 2026 schválil („Ano“) návrh Clauda: stav na hranici adaptéru zeštíhlit, zřídka
