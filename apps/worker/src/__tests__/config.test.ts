@@ -10,6 +10,7 @@ describe('readConfig', () => {
       idleMs: 5000,
       landscapes: 128,
       landscapeMb: 256,
+      campaignMaps: 64,
       campaignMs: 1000,
       logLevel: 'info',
     });

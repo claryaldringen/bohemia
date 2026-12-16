@@ -13,8 +13,9 @@ vstupní bod (composition root) jako web – žádná herní logika, jen plánov
   `WORLD_END` se čtou i z `apps/web/.env.local` (proměnné z prostředí mají přednost) – web a worker
   musí mít stejnou databázi i stejný „dnešek“. `WORKER_STEP_DAYS` (10), `WORKER_LIMIT` (50),
   `WORKER_IDLE_MS` (5000), `WORKER_PAUSE_MS` (20), `WORKER_LANDSCAPES` (128),
-  `WORKER_LANDSCAPE_MB` (256 – mez krajin v paměti podle bajtů), `WORKER_CAMPAIGN_MS` (1000 –
-  perioda smyčky výprav), `WORKER_LOG` (`info` / `debug`); s webem sdílené `LANDSCAPE_CACHE_DIR` a `LANDSCAPE_CACHE_MAX_MB` (Mezipaměť
+  `WORKER_LANDSCAPE_MB` (256 – mez krajin v paměti podle bajtů), `WORKER_CAMPAIGN_MAPS` (64 – strop
+  prázdných map výprav), `WORKER_CAMPAIGN_MS` (1000 – perioda smyčky výprav), `WORKER_LOG`
+  (`info` / `debug`); s webem sdílené `LANDSCAPE_CACHE_DIR` a `LANDSCAPE_CACHE_MAX_MB` (Mezipaměť
   krajin na disku).
   WORKER_CONVERT_CAMPAIGNS zrušila Úloha B12 (tažení už neexistují).
 - Produkce (PM2 vedle Next, bez Caddy) se řeší až s `docs/deployment.md`.
@@ -396,6 +397,13 @@ kola po 1 s): před – každé kolo 30 nových map, ≈ 8,0 s na kolo; po – k
 zahodila), od kola 3 žádná mapa a 1–6 ms. Otisk stavů po 7 kolech je s mezipamětí i bez ní týž
 (sha256 `96c7ccbb…`). Testy `packages/server/src/__tests__/campaign-cells.test.ts`,
 `landscape-cache.test.ts` (`LruCache.resize`).
+
+Strop (CR 15. 12. 2026 – r2-server, nález 2): `reserve` zvětší LRU nejvýš na `maxCapacity`
+(`CAMPAIGN_CELL_CACHE_MAX` = 64, worker `WORKER_CAMPAIGN_MAPS`; výstupy vsí bez souhrnu nejvýš
+8 × strop) a vrátí velikost – stojí-li výpravy na víc mapách, worker jednou zaloguje varování a mapy
+se mezi koly střídají. Mapa, která z LRU vypadla, se načte z disku (klíč `cell|…`, Mezipaměť krajin
+na disku) za několik ms; bez disku se vygeneruje znovu. Paměť prázdných map tak je nejvýš ≈ 64 ×
+4 MB (krajina s překážkami podle měření r2-server, bez mřížek pochodu).
 
 ### Tažení (Úloha 6.17)
 

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   cellsInNeed,
@@ -12,6 +15,7 @@ import {
   CURRENT_LAYER_VERSIONS,
 } from '@bohemia/game';
 import { createCampaignCells } from '../campaign-cells';
+import { openLandscapeDisk, type LandscapeDisk } from '../landscape-disk';
 
 // Mezipaměť prázdných map pro tažení a výjezdy (závěrečná recenze – Important 4): worker před kolem
 // zvětší LRU podle map, které kolo čte (`reserve(cellsInNeed(...))`) – krajina mapy, na které
@@ -27,8 +31,11 @@ const NO_SETTLEMENTS = {
   coSettlementsOf: () => Promise.resolve([]),
 };
 
-function cells(): ReturnType<typeof createCampaignCells> {
+function cells(
+  extra: { maxCapacity?: number; disk?: LandscapeDisk | null } = {},
+): ReturnType<typeof createCampaignCells> {
   return createCampaignCells({
+    ...extra,
     settlements: NO_SETTLEMENTS,
     villages: {
       stampsOf: () => Promise.resolve([]),
@@ -60,6 +67,27 @@ describe('createCampaignCells – velikost mezipaměti podle kola', () => {
     const round2: unknown[] = [];
     for (const c of CELLS) round2.push(await sized.mapOf(c));
     round2.forEach((map, i) => expect(map).toBe(round1[i]));
+  }, 60_000);
+
+  it('reserve má strop (r2-server, nález 2) – nad ním se mapy střídají, z disku bez generování', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'bohemia-campaign-disk-'));
+    try {
+      const disk = openLandscapeDisk({ root, fingerprint: 'test', maxBytes: 1 << 30 })!;
+      const capped = cells({ maxCapacity: 3, disk });
+      expect(capped.reserve(CELLS.length)).toBe(3);
+      expect(capped.reserve(1000)).toBe(3);
+      const round1: unknown[] = [];
+      for (const c of CELLS) round1.push(await capped.mapOf(c));
+      const round2: unknown[] = [];
+      for (const c of CELLS) round2.push(await capped.mapOf(c));
+      // 4 mapy do LRU pro 3 – v druhém kole se každá načte znovu, z disku (žádné generování)
+      expect(round2.filter((map, i) => map === round1[i])).toHaveLength(0);
+      round2.forEach((map, i) => expect(map).toStrictEqual(round1[i]));
+      expect(disk.stats).toMatchObject({ writes: 4, hits: 4 });
+      expect(cells().reserve(0)).toBe(2);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }, 60_000);
 
   it('cellsInNeed – různá políčka z paměti tažení i výjezdů', () => {

@@ -305,7 +305,8 @@ export function findGameSource(
   } catch {
     // modul bez souborové adresy (sestavení)
   }
-  for (let dir = resolve(cwd), i = 0; i < 8; i++, dir = dirname(dir)) {
+  // turbopackIgnore: sestavení webu by jinak do výstupu trasovalo celý projekt
+  for (let dir = resolve(/*turbopackIgnore: true*/ cwd), i = 0; i < 8; i++, dir = dirname(dir)) {
     candidates.push(join(dir, 'packages', 'game', 'src'));
     if (dirname(dir) === dir) break;
   }

@@ -354,6 +354,9 @@ async function main(): Promise<void> {
       worldSeed: gameDeps.worldSeed,
       // vstupy zemských stezek sousedních vsí ze souhrnů (trade.md – Pokračování na sousední mapě)
       trailExits: createTrailExitSource(db),
+      // strop paměti prázdných map; mapa, která vypadla, se načte z disku
+      maxCapacity: config.campaignMaps,
+      disk: landscapeDisk,
     }),
     // upozornění „Cizí vojsko u …“ a neškodná vojska pána a vazalů (war.md – Obránci)
     watchers: villageWatchers({
@@ -408,11 +411,21 @@ async function main(): Promise<void> {
     passages: gameDeps.passages,
     memory: newCampaignMemory<JourneyState>(),
   };
+  let campaignCapped = false;
   const journeyLoop: JourneyLoopDeps = {
     journeys: (input) => {
       // mezipaměť prázdných map pojme všechny mapy, které výpravy čtou (docs/code/worker.md – Výkon)
-      // – krajina mapy se skupinou se mezi koly negeneruje znovu, ať je skupin kolik chce
-      campaignDeps.cells.reserve(cellsInNeed(journeyDeps.memory));
+      // – krajina mapy se skupinou se mezi koly negeneruje znovu; nad stropem (`WORKER_CAMPAIGN_MAPS`)
+      // se mapy střídají – jednou za překročení varování
+      const needed = cellsInNeed(journeyDeps.memory);
+      const capped = campaignDeps.cells.reserve(needed) < needed;
+      if (capped && !campaignCapped) {
+        log.warn(
+          `výpravy stojí na ${needed} mapách, v paměti nejvýš ${config.campaignMaps} ` +
+            '(WORKER_CAMPAIGN_MAPS) – mapy se mezi koly načítají znovu',
+        );
+      }
+      campaignCapped = capped;
       return stepJourneys({ ...journeyDeps, world: currentWorld() }, input);
     },
     now: () => Date.now(),
