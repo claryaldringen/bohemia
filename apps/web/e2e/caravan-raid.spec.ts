@@ -38,7 +38,7 @@ import {
 // karavana zmizí z pohledu a ze scény, sražení kupci jsou zajatci skupiny; Domů a kořist je ve vsi.
 
 const WORKER_DIR = path.join(import.meta.dirname, '../../worker');
-/** Seed světa e2e (`DEFAULT_WORLD_SEED` – E2E_ENV nenastavuje `WORLD_SEED`). */
+/** Seed světa e2e (`WORLD_SEED` v E2E_ENV = `DEFAULT_WORLD_SEED`). */
 const WORLD_SEED = 500_001;
 const WORLD = {
   startMs: Date.parse(E2E_ENV.WORLD_START),

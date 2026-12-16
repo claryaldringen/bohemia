@@ -895,8 +895,8 @@ function loadWebEnv(): void {
 }
 
 async function main(): Promise<void> {
-  refuseInProduction();
   loadWebEnv();
+  refuseInProduction();
   const reset = process.argv.includes('--reset');
   const dryRun = process.argv.includes('--dry-run');
   const coVillage = process.argv.includes('--co-village');

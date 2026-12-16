@@ -1,6 +1,7 @@
 'use server';
 
 import { getSession } from '@/lib/session';
+import { sessionDevMode } from '@/lib/dev-tools';
 import { withVillageCache } from '@bohemia/server';
 import {
   forceDevDisasterForPlayer,
@@ -23,7 +24,7 @@ export async function forceDevDisaster(input: unknown): Promise<VillageActionRes
   const choice = parseDevDisasterInput(input);
   if (villageId === null || choice === null) return { error: INVALID_INPUT };
   return withVillageCache(() =>
-    forceDevDisasterForPlayer(session.user.id, session.user.devMode === true, villageId, choice),
+    forceDevDisasterForPlayer(session.user.id, sessionDevMode(session.user), villageId, choice),
   );
 }
 
@@ -41,7 +42,7 @@ export async function skipTime(input: unknown): Promise<TimeSkipResult> {
   return withVillageCache(() =>
     skipTimeForPlayerView(
       session.user.id,
-      session.user.devMode === true,
+      sessionDevMode(session.user),
       parsed.skip,
       villageIdOf(input),
     ),

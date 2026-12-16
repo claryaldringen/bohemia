@@ -6,6 +6,7 @@ import { WorldMapSvg } from '@/components/world-map/WorldMapSvg';
 import { RELATIONS } from '@/lib/world-map-relations';
 import { gameDeps, playerToday } from '@/lib/game';
 import { getSession } from '@/lib/session';
+import { sessionDevMode } from '@/lib/dev-tools';
 import { currentWorld } from '@/lib/world';
 import { fullWorldView, worldMapDrawing } from '@/lib/world-map';
 
@@ -24,7 +25,7 @@ function intParam(value: string | undefined, fallback: number, min: number, max:
  */
 export default async function WorldMapPage({ searchParams }: Props): Promise<ReactElement> {
   const session = await getSession();
-  if (!session || session.user.devMode !== true) notFound();
+  if (!session || !sessionDevMode(session.user)) notFound();
   const params = await searchParams;
   const seed = worldSeed();
   const drawing = worldMapDrawing(seed);

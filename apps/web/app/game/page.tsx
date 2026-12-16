@@ -8,6 +8,7 @@ import { gameEntryForPlayer, languageChoiceForPlayer, playerToday } from '@/lib/
 import { homeCellOf } from '@/lib/journey-view';
 import { encodeLandscape } from '@/lib/landscape-transfer';
 import { getSession } from '@/lib/session';
+import { sessionDevMode } from '@/lib/dev-tools';
 import { villageViewForEntry } from '@/lib/village';
 import { selectedVillageId } from '@/lib/village-cookie';
 import { currentWorld } from '@/lib/world';
@@ -49,7 +50,7 @@ export default async function GamePage(): Promise<ReactElement> {
           initialVillage={village}
           world={currentWorld()}
           timeOffsetDays={today.ok ? today.offsetDays : 0}
-          devMode={session.user.devMode === true}
+          devMode={sessionDevMode(session.user)}
           email={session.user.email}
           languageChoice={languageChoice}
           // ves v odříznuté krajině – místní políčko (lov ve výpravě místní mřížky rodu)

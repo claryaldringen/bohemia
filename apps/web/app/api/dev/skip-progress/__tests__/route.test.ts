@@ -9,6 +9,7 @@ vi.mock('@/lib/session', () => ({ getSession: async () => session.current }));
 const { GET } = await import('../route');
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   clearSkipProgress('dev');
   clearSkipProgress('jiny');
   session.current = null;
@@ -26,6 +27,14 @@ describe('GET /api/dev/skip-progress', () => {
     const response = await GET();
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: DEV_MODE_ONLY });
+  });
+
+  it('v produkci nic nedostane ani účet s vývojovým režimem (403), e2e výjimka ano', async () => {
+    session.current = { user: { id: 'dev', devMode: true } };
+    vi.stubEnv('NODE_ENV', 'production');
+    expect((await GET()).status).toBe(403);
+    vi.stubEnv('BOHEMIA_DEV_TOOLS', '1');
+    expect((await GET()).status).toBe(200);
   });
 
   it('vývojář dostane jen svůj průběh, po konci null – a nic se neukládá do mezipaměti', async () => {

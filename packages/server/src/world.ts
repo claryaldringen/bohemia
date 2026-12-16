@@ -25,17 +25,49 @@ export function worldDayOf(nowMs: number, world: WorldClock): WorldDay {
 
 /**
  * Výchozí seed světa pro vývoj a testy. Ostrý svět nastaví `WORLD_SEED` – po spuštění se nesmí
- * změnit (krajina každého políčka se z něj odvozuje a uložená sídla nesou svůj seed).
+ * změnit (krajina každého políčka se z něj odvozuje a uložená sídla nesou svůj seed). Repo je
+ * veřejné, takže s tímhle seedem si kdokoli spočítá celý svět – v produkci se nepoužije.
  */
 export const DEFAULT_WORLD_SEED = 500_001;
 
-/** Seed světa z `WORLD_SEED` (celé číslo 0 … 2^31 − 1); bez něj výchozí vývojový. */
-export function worldSeed(env: NodeJS.ProcessEnv = process.env): number {
+/** Proměnné prostředí, ze kterých se čte seed světa a vypínač vývojových nástrojů. */
+type WorldEnv = Partial<
+  Record<'NODE_ENV' | 'NEXT_PHASE' | 'WORLD_SEED' | 'BOHEMIA_DEV_TOOLS', string>
+>;
+
+/** Běží ostrý proces (web `next start`, worker s NODE_ENV=production)? Build Next.js ne. */
+function isProductionRun(env: WorldEnv): boolean {
+  return env.NODE_ENV === 'production' && env.NEXT_PHASE !== 'phase-production-build';
+}
+
+/**
+ * Seed světa z `WORLD_SEED` (celé číslo 0 … 2^31 − 1); bez něj výchozí vývojový – jen ve vývoji,
+ * v testech a při buildu. V produkci bez `WORLD_SEED` chyba: web ani worker nepoběží s veřejným
+ * seedem (e2e proti produkčnímu buildu ho nastavují výslovně – playwright.config.ts).
+ */
+export function worldSeed(env: WorldEnv = process.env): number {
   const raw = env.WORLD_SEED?.trim();
-  if (!raw) return DEFAULT_WORLD_SEED;
+  if (!raw) {
+    if (isProductionRun(env)) {
+      throw new Error(
+        'WORLD_SEED není nastavený: ostrý svět (NODE_ENV=production) potřebuje vlastní tajný seed ' +
+          '(celé číslo 0 … 2147483647), stejný pro web i worker.',
+      );
+    }
+    return DEFAULT_WORLD_SEED;
+  }
   const value = Number(raw);
   if (!Number.isInteger(value) || value < 0 || value >= 2 ** 31) {
     throw new Error('WORLD_SEED: čekám celé číslo 0 … 2147483647.');
   }
   return value;
+}
+
+/**
+ * Smí běžet vývojové nástroje (skok v čase, mapa světa, vynucené pohromy, vývojové účty)? V produkci
+ * ne – bez ohledu na příznak účtu `devMode`; výjimka jen výslovně `BOHEMIA_DEV_TOOLS=1` (e2e
+ * běží proti produkčnímu buildu – playwright.config.ts). Ve vývoji a testech ano.
+ */
+export function devToolsEnabled(env: WorldEnv = process.env): boolean {
+  return env.NODE_ENV !== 'production' || env.BOHEMIA_DEV_TOOLS === '1';
 }

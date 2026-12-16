@@ -1,5 +1,6 @@
 import { DEV_MODE_ONLY } from '@bohemia/game';
 import { getSession } from '@/lib/session';
+import { sessionDevMode } from '@/lib/dev-tools';
 import { skipProgressOf, type SkipProgressResponse } from '@/lib/skip-progress';
 
 // Průběh přeskoku času přihlášeného hráče (vývojový režim – accounts.md, Průběh přeskoku). Route
@@ -13,7 +14,7 @@ export async function GET(): Promise<Response> {
   if (!session) {
     return Response.json({ error: 'Nejsi přihlášený.' }, { status: 401, headers: NO_STORE });
   }
-  if (session.user.devMode !== true) {
+  if (!sessionDevMode(session.user)) {
     return Response.json({ error: DEV_MODE_ONLY }, { status: 403, headers: NO_STORE });
   }
   const body: SkipProgressResponse = { progress: skipProgressOf(session.user.id) };
