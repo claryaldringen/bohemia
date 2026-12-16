@@ -209,6 +209,14 @@ describe('obchod skupiny – víc obchodů týž den', () => {
     expectKept(start, villages, run);
   });
 
+  it('dnešní mýto domovské vsi ves ještě nezapsala – obchod ho od mincí odečte', () => {
+    const villages = { lhota: mkVillage([1, 2, 3], 1000, 1), brod: mkBrod({}) };
+    const start = atBrod();
+    start.tollSpent = { day: start.day, coins: 1 };
+    const run = runAll(start, worldOf(villages), [trade({ wants: { grain: 20 } })]);
+    expect(run.refused).toEqual(['no-coins']);
+  });
+
   it('jedna skupina prodá dvakrát – ves zaplatí jen mince, které jí zbyly', () => {
     const villages = {
       lhota: mkVillage([1, 2, 3], 1000, 0),

@@ -653,9 +653,11 @@ plánu 8); vojsko hlídky nevidí (Rozhodnutí plánu 9).
 - **Placení** – hlídky, kterým hlouček ještě nezaplatil (`JourneyGroup.paidPatrols`), s poplatkem:
   součet z mincí domovské vsi (`villageAt` dne, celé kusy, bez dnešního `JourneyState.tollSpent` –
   stav vsi ho zná až od zápisu). Stačí-li, zaplatí všem najednou: domovu `toll-spent` (mince −,
-  nejvýš na 0 – `tollSpent` v `trade/merchants.ts`), vsi hlídky `toll-paid` (`key`
-  `journey:<id>`); `ref` `journey:<id>:<takt>:spent|paid:<hlouček>:<klíč hlídky>` (víc hloučků
-  v taktu, `ref` schránky je jedinečný napříč vsemi). `paidPatrols` drží hlídky, které cesta kroku
+  nejvýš na 0 – `tollSpent` v `trade/merchants.ts`) s `to` – vsi hlídky pošle `toll-paid` (`key`
+  `journey:<id>`) až domovská ves z odchozí schránky, a jen s mincemi, které jí skutečně ubyly
+  (dvě výpravy téže vsi tak týž den nezaplatí víc, než ves má – CR 16. 12. 2026; starší zápisy bez
+  `to` poslal krok výpravy); `ref` `journey:<id>:<takt>:spent|paid:<hlouček>:<klíč hlídky>` (víc
+  hloučků v taktu, `ref` schránky je jedinečný napříč vsemi). `paidPatrols` drží hlídky, které cesta kroku
   ještě potkala, a nově zaplacené – kdo z dohledu odejde a vrátí se, platí znovu.
 - **Zastavení** – výrok `blocked` (vlastní lidé bez průchodu), nebo mince nestačí: krok se vrátí
   (`start`, úsek se spočte znovu) – hlouček stojí na posledním místě mimo dohled. Venku bez mincí

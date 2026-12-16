@@ -1610,7 +1610,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
   (`coins`) jen za první v herním roce. Týž zápis `toll-paid` (tělo pošty `MarketMailBody`) posílá
   z odchozí schránky výprava na trh a zásilka, které hlídce zaplatily (Výprava na trh – U hlídek;
   vassalage.md – Zásilky, U hlídek), a výprava pěšky (journey.md – Hlídky, Chůze) – ta domovské
-  vsi mince ubere zápisem `toll-spent` (`tollSpent`, nejvýš na 0).
+  vsi mince ubere zápisem `toll-spent` (`tollSpent`, nejvýš na 0) a `toll-paid` s tím, co ubylo,
+  pak pošle domovská ves (`to`).
   Testy `rules/__tests__/rules-merchants.test.ts`, `caravans-years.test.ts`.
 - **Mýto u cesty** (patrols.md – Rozhraní hlídky; Martin 6. 12. 2026: „Ty mýtné statistiky patří
   k cestě, ne k hlídce.“): zápisy `toll-paid` a `caravan-turned` nesou místo hlídky `at`

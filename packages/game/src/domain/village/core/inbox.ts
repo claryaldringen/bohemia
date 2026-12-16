@@ -587,9 +587,17 @@ export type VillageEventBody =
    * Výprava vsi pěšky zaplatila mýto hlídce `key` (`patrolKey`; patrols.md – Rozhodnutí plánu 8;
    * plán 2026-12-05-patrols – Úloha 11; zapisuje krok výpravy `patrolStep` s `ref`
    * `journey:<id>:<takt>:spent:<hlouček>:<klíč hlídky>`): `coins` mincí ubude, nejvýš na 0
-   * (`tollSpent`). Mince přibudou vsi hlídky zápisem `toll-paid`.
+   * (`tollSpent`). Mince přibudou vsi hlídky zápisem `toll-paid`: s `to` ho ves pošle sama
+   * (odchozí schránka, `ref` z `to`) jen s mincemi, které jí skutečně ubyly – dvě výpravy téže vsi
+   * tak týž den nezaplatí víc, než ves má (CR 16. 12. 2026); bez `to` (zápis z doby před změnou)
+   * ho poslal krok výpravy.
    */
-  | { kind: 'toll-spent'; key: string; coins: number }
+  | {
+      kind: 'toll-spent';
+      key: string;
+      coins: number;
+      to?: { villageId: string; ref: string; key: string; at?: TollPlace };
+    }
   /**
    * Jídlo skupiny výpravy `journeyId` (groups.md – body 21–23; plán 2026-12-06-groups – Úloha B1;
    * zapisuje krok výpravy s `ref` `journey:<id>:<takt>:<n>`): kladné `kg` – lidé si doma doplnili
@@ -993,7 +1001,7 @@ function applyEvent(state: VillageState, day: number, body: VillageEventBody): C
       // a svolání krok výpravy (`summonsArrived`) – do schránky je nezapíší
       return [];
     case 'toll-spent':
-      return tollSpent(state, body.coins);
+      return tollSpent(state, body.coins, day, body.to);
     case 'journey-food':
       if (body.kg > 0) {
         takeGrain(state, body.spare ? Math.min(body.kg, grainForTravelKg(state, day)) : body.kg);

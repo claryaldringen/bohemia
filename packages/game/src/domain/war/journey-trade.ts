@@ -51,7 +51,8 @@ function addGoods(into: TradeGoods, goods: TradeGoods): void {
 /**
  * Co výprava `s` u vsi `villageId` sjednala a ves `village` to ještě nezapsala (zápis se dnem
  * > `village.lastDay`): obchody skupin (`traded` – `take` koupené, `give` prodané, `coins` změna
- * mincí vsi) a vzaté z budov (`taken` – Odvézt, plenění; vzaté mince ubírají mince vsi).
+ * mincí vsi), vzaté z budov (`taken` – Odvézt, plenění; vzaté mince ubírají mince vsi) a dnešní
+ * mýto domovské vsi (`tollSpent`).
  */
 export function pendingTrade(
   s: JourneyState,
@@ -72,6 +73,8 @@ export function pendingTrade(
     addGoods(take, t.goods);
     coins -= t.goods.coins ?? 0;
   }
+  // dnešní mýto domovské vsi (`toll-spent` jde na dnešek, stav vsi je ke konci včerejška)
+  if (villageId === s.home.villageId && s.tollSpent?.day === s.day) coins -= s.tollSpent.coins;
   return { take, give, coins };
 }
 

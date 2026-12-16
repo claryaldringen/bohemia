@@ -660,11 +660,28 @@ export function tollPaid(
  * Výprava vsi pěšky zaplatila mýto `coins` mincí hlídce (zápis schránky `toll-spent` – patrols.md,
  * Rozhodnutí plánu 8; plán 2026-12-05-patrols – Úloha 11): mince vsi ubudou, nejvýš na 0 – výprava
  * platila podle stavu vsi z doby placení a ves je mezitím mohla utratit (celé kusy jako `addGood`).
+ * S `to` pošle vsi hlídky `toll-paid` na den `day` (odchozí schránka, `ref` z `to`) jen s tím, co
+ * skutečně ubylo – mince nevzniknou, ani když dvě výpravy vsi týž den zaplatí víc, než ves má.
  */
-export function tollSpent(state: VillageState, coins: number): ChronicleEvent[] {
-  const next = Math.max(0, (state.coins ?? 0) - coins);
+export function tollSpent(
+  state: VillageState,
+  coins: number,
+  day: number,
+  to?: { villageId: string; ref: string; key: string; at?: TollPlace },
+): ChronicleEvent[] {
+  const had = state.coins ?? 0;
+  const next = Math.max(0, had - coins);
   if (next > 0) state.coins = next;
   else delete state.coins;
+  const paid = had - next;
+  if (to !== undefined && paid > 0) {
+    (state.outbox ??= []).push({
+      villageId: to.villageId,
+      day,
+      ref: to.ref,
+      body: { kind: 'toll-paid', key: to.key, coins: paid, ...(to.at ? { at: to.at } : {}) },
+    });
+  }
   return [];
 }
 
