@@ -217,6 +217,16 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   je už mají), políčka strže `gullyFootprint` (`stream-rocks.test.ts` je vynechá). Terén 1 bit
   po bitu bez strží. Testy `gullies.test.ts`.
 
+- **Slepá ramena a ostrůvky** (landscape.md – Slepá ramena a ostrůvky, 17. 12. 2026 –
+  `skeleton/side-arms.ts`, čísla `SIDE_ARMS`, jen server): `addSideArms` běží v `riverTerrain` po
+  potoku, vsi a stržích, před mokřady, jen terén 2 bez voleb `floodplain` a `incised`; vlastní seed
+  (`side-arms`), ostatní losy se neposunou. `tryOxbow` – srpek (`crescent`) v místě, kde hladina
+  řeky podél něj klesne nejvýš o `calmDropM`; `tryIsland` – užší rameno vedle rovného úseku,
+  `enclosedCells` najde uzavřenou souš a zvedne ji nad hladinu. Obojí ryje `carveRiver` se stálým
+  dnem. Odstupy `keepoutsOf` (ves, brody, soutoky, potok, okraj, ostrožny, strže, stěna hor;
+  u soutoku dvou toků `SKELETON_MAP.tributaryArmCells` od ústí). Osy jdou za řeky do
+  `Landscape.rivers`, druh v `riverArms`: `cutoff` (stojatá voda – `OXBOW_COURSE`, není v síti
+  plavby `river-route.ts`) a `island`; mokrá louka kolem slepého ramene je `Wetland` bez tůněk.
 - **Mokřady v nivě a prameniště** (landscape.md – Jezírka, mokřady a prameniště, terén 2, 29. 11. 2026 – `wetlands.ts`, jen server): `placeWetlands` (čistá funkce – výšky, voda, místo pro
   vesnici, brody, zakázaná políčka a náhoda `deriveSeed(seed, 'wetlands')`) po stržích
   v `generateTerrain` i `generateSkeletonTerrain`. Hladina = dno nejbližší vody + `WATER_DEPTH_M`

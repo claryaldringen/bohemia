@@ -103,7 +103,7 @@ describe('checkPierPlacement', () => {
       ok: false,
       reason: PIER_ONLY_AT_RIVER,
     });
-    const far = bankPoint(confluence, 0.5, PIER.lengthM + 20, 1);
+    const far = bankPoint(confluence, 0.5, PIER.lengthM + 20, -1);
     expect(checkPierPlacement(confluence, null, far)).toMatchObject({
       ok: false,
       reason: PIER_ONLY_AT_RIVER,

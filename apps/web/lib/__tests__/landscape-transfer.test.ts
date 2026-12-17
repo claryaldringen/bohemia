@@ -245,13 +245,17 @@ describe('přenos mapy z kostry světa – víc řek a výřez', () => {
   const server = generateLandscape(1, SKELETON_VERSIONS, undefined, confluence);
 
   it('přenos nese osy obou řek (Float32 i s výškami stěn) a výřez kostry', () => {
-    expect(server.rivers).toHaveLength(2);
+    // dvě řeky kostry, za nimi slepá ramena a ostrůvky (`riverArms`)
+    const arms = server.riverArms?.length ?? 0;
+    expect(arms).toBeGreaterThan(0);
+    expect(server.rivers).toHaveLength(2 + arms);
     const transfer = encodeLandscape(server);
-    expect(transfer.rivers).toHaveLength(2);
+    expect(transfer.rivers).toHaveLength(2 + arms);
     expect('river' in transfer).toBe(false);
     expect(transfer.skeleton).toEqual(confluence);
     const decoded = decodeLandscape(transfer);
     expect(decoded.rivers).toEqual(transferPrecision(server).rivers);
+    expect(decoded.riverArms).toEqual(server.riverArms);
     expect(decoded.skeleton).toEqual(server.skeleton);
     expect(transferPrecision(decoded)).toEqual(transferPrecision(server));
     // stezka kostry (route, křižovatky, konce) vychází v prohlížeči stejně jako na serveru

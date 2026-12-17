@@ -27,12 +27,13 @@ const junction: SkeletonSlice = {
   trails: [],
 };
 const l = generateLandscape(
-  1,
+  2,
   cellSkeletonVersions(junction, CURRENT_LAYER_VERSIONS),
   undefined,
   junction,
 );
 const surface = buildRenderSurface(l);
+// řeky kostry jsou první, za nimi slepá ramena a ostrůvky (`riverArms`)
 const [main, tributary] = riverCenterlines(l);
 
 /** Bod osy přítoku daleko od hlavního toku i od potoka (m). */
@@ -54,15 +55,18 @@ function tributaryPoint(): { x: number; z: number } {
 
 describe('řeky kostry ve scéně', () => {
   it('výšková síť zná obě řeky soutoku, osy každé řeky zvlášť', () => {
-    expect(surface.rivers.length).toBe(2);
-    expect(surface.rivers.map((r) => r.points)).toEqual([main!.points, tributary!.points]);
+    expect(surface.rivers.length).toBe(2 + (l.riverArms?.length ?? 0));
+    expect(surface.rivers.slice(0, 2).map((r) => r.points)).toEqual([
+      main!.points,
+      tributary!.points,
+    ]);
     const p = tributaryPoint();
     expect(surface.stream.nearest(p.x, p.z).bankDistance).toBeLessThan(0);
   });
 
   it('rákos i podél přítoku, hlavní tok má své stanice jako jediná řeka', () => {
     const mainOnly = decorPlacements(l, surface.stream, [main!]);
-    const both = decorPlacements(l, surface.stream, surface.rivers);
+    const both = decorPlacements(l, surface.stream, [main!, tributary!]);
     expect(both.slice(0, mainOnly.length)).toEqual(mainOnly);
     const alongTributary = both.slice(mainOnly.length);
     expect(

@@ -295,8 +295,11 @@ describe('osa vod – víc řek kostry na jedné mapě (soutok, pramen)', () => 
     undefined,
     slice(port('N', 50, 40, 'in'), port('E', 64, 25, 'in'), port('S', 80, 45, 'out')),
   );
-  const rivers = riverCenterlines(confluence);
-  const courses = confluence.rivers!;
+  const allRivers = riverCenterlines(confluence);
+  // řeky kostry jsou první, za nimi slepá ramena a ostrůvky (`riverArms`, side-arms.test.ts)
+  const riverCount = confluence.rivers!.length - (confluence.riverArms?.length ?? 0);
+  const rivers = allRivers.slice(0, riverCount);
+  const courses = confluence.rivers!.slice(0, riverCount);
   const half = (confluence.size * confluence.cellSizeM) / 2;
   const world = (p: StreamPoint): { x: number; z: number } => ({
     x: -half + (p.x + 0.5) * confluence.cellSizeM,
@@ -306,7 +309,7 @@ describe('osa vod – víc řek kostry na jedné mapě (soutok, pramen)', () => 
   it('každá řeka má svou osu – k okraji se prodlouží jen konce na okraji, přítok končí v soutoku', () => {
     expect(courses).toHaveLength(2);
     expect(rivers).toHaveLength(2);
-    expect(riverCenterlines(confluence)).toBe(rivers);
+    expect(riverCenterlines(confluence)).toBe(allRivers);
     // hlavní tok od okraje k okraji – o bod víc na obou koncích
     expect(rivers[0]!.points).toHaveLength(courses[0]!.length + 2);
     // přítok: vtok z okraje prodloužen, ústí v ose hlavního toku ne (nevyčnívá za protější břeh)
@@ -329,7 +332,7 @@ describe('osa vod – víc řek kostry na jedné mapě (soutok, pramen)', () => 
   });
 
   it('osa vod vrací nejbližší místo ze všech toků – potoka i obou řek', () => {
-    const lines = [streamCenterline(confluence), ...rivers];
+    const lines = [streamCenterline(confluence), ...allRivers];
     const waters = watersCenterline(confluence);
     const nearestOfAll = (x: number, z: number): ReturnType<typeof waters.nearest> =>
       lines

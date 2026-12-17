@@ -147,7 +147,10 @@ const FOCUS_RADIUS_M = 260;
 export function skeletonFocus(l: Landscape): PremiumFocus | null {
   const ford = skeletonFeaturesOf(l)?.route?.fords[0];
   if (ford) return { x: ford[0], z: ford[1], radiusM: FOCUS_RADIUS_M };
-  const lines = l.skeleton ? riverCenterlines(l) : [];
+  // jen řeky kostry – slepá ramena a ostrůvky (`riverArms`) jsou až za nimi
+  const lines = l.skeleton
+    ? riverCenterlines(l).filter((_, k) => !l.riverArms?.some((a) => a.river === k))
+    : [];
   const mouth = lines.length > 1 ? lines[1]!.points.at(-1) : undefined;
   if (mouth) return { x: mouth.x, z: mouth.z, radiusM: FOCUS_RADIUS_M };
   const source = l.skeleton?.rivers.every((p) => p.flow === 'out')

@@ -203,7 +203,12 @@ describe('cesta člunu po síti', () => {
 
   it('dvě řeky bez spojení na jedné mapě se nespojí (prémiová řeka a řeky kostry zvlášť)', () => {
     // dvě nespojené sítě: osa řeky prémie a hlavní tok kostry v jedné krajině
-    const twin: Landscape = { ...straight, river: premium.river! };
+    const twin: Landscape = {
+      ...straight,
+      rivers: straight.rivers!.slice(0, 1),
+      riverArms: [],
+      river: premium.river!,
+    };
     const net = riverNetwork(twin)!;
     expect(net.axes).toHaveLength(2);
     expect(net.links).toHaveLength(0);

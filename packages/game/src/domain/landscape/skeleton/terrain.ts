@@ -28,6 +28,7 @@ import { portTile } from './ports-map';
 import { FLOODPLAIN_MEANDERS, INCISED_MEANDERS } from './meanders';
 import { planRiverCourses } from './river-course';
 import { carveRiverCourses } from './rivers';
+import { addSideArms } from './side-arms';
 import { mountainWallZones, sculptMountainWalls } from './mountain-wall';
 import { MOUNTAIN_WALL, SKELETON_MAP } from './rules-map';
 import { edgeSideOf, passEntryCandidates, passStreamStart } from './pass-entry';
@@ -161,6 +162,17 @@ export function generateSkeletonTerrain(
     riverTerrain(seed, version, slice, options, wall) ??
     (wall ? generateTerrain(seed, version, { mountainWall: wall }) : generateTerrain(seed, version))
   );
+}
+
+/** Kam slepé rameno ani ostrůvek nesmí: ostrožny a strže (`blocked`) a stopa stěny hor. */
+function sideArmBlocked(
+  blocked: Uint8Array | null,
+  wall: MountainWallOptions | undefined,
+  size: number,
+): Uint8Array | null {
+  if (!wall) return blocked;
+  const free = clearOfMountains(wall, size, new Uint8Array(size * size).fill(1));
+  return free.map((v, i) => (v && !blocked?.[i] ? 0 : 1));
 }
 
 function riverTerrain(
@@ -298,6 +310,31 @@ function riverTerrain(
       ? { ...point, bankLeft: sculpted.bankLeft[k]!, bankRight: sculpted.bankRight[k]! }
       : point;
   });
+  // Slepá ramena a ostrůvky (terén 2, `side-arms.ts`) – říční niva a skalní meandr mají vlastní tvary.
+  const arms =
+    version === 2 && options.floodplain !== true && options.incised !== true
+      ? addSideArms(
+          {
+            size,
+            heights,
+            water: allWater,
+            rivers,
+            stream: withStreamFord(streamPoints, size, sculpted?.promontories).map((p) => ({
+              ...p,
+              level: p.level + min,
+            })),
+            villageSite,
+            blocked: sideArmBlocked(
+              wetlandBlockedCells(size, sculpted?.promontories, gullies?.gullies),
+              wall,
+              size,
+            ),
+            ...(options.tributary ? { mouthCells: SKELETON_MAP.tributaryArmCells } : {}),
+          },
+          deriveSeed(seed, 'side-arms'),
+        )
+      : null;
+  const allCourses = arms ? [...rivers, ...arms.courses] : rivers;
   // Mokřady v nivě a prameniště (terén 2, `wetlands.ts`) – u potoka i řek, mimo jejich brody.
   const wet =
     version === 2
@@ -311,7 +348,7 @@ function riverTerrain(
             floorM: min,
             fords: [
               ...withStreamFord(streamPoints, size, sculpted?.promontories),
-              ...rivers.flat(),
+              ...allCourses.flat(),
             ].filter((p) => p.shallow),
             blocked: wetlandBlockedCells(size, sculpted?.promontories, gullies?.gullies),
           },
@@ -322,7 +359,9 @@ function riverTerrain(
   // Stěna hor na hotový terén (údolí kolem řek a potoka) – jen zvedá, nejnižší políčko zůstane.
   wall?.sculpt({ size, heights, water: wet ? wet.water : allWater, villageSite });
   for (let i = 0; i < heights.length; i++) heights[i] = heights[i]! - min;
-  const shiftedRivers = rivers.map((course) => course.map((p) => ({ ...p, level: p.level - min })));
+  const shiftedRivers = allCourses.map((course) =>
+    course.map((p) => ({ ...p, level: p.level - min })),
+  );
   return {
     size,
     heights,
@@ -331,10 +370,14 @@ function riverTerrain(
     stream: streamPoints,
     ...(sculpted ? { promontories: sculpted.promontories } : {}),
     rivers: shiftedRivers,
-    ...(terrain.riverArms ? { riverArms: terrain.riverArms } : {}),
+    ...(terrain.riverArms || arms?.arms.length
+      ? { riverArms: [...(terrain.riverArms ?? []), ...(arms?.arms ?? [])] }
+      : {}),
     ...(terrain.incisedForm ? { incisedForm: terrain.incisedForm } : {}),
     ...(gullies ? { gullies: gullies.gullies } : {}),
-    ...(wet ? { wetlands: wet.wetlands, springs: wet.springs } : {}),
+    ...(wet
+      ? { wetlands: [...wet.wetlands, ...(arms?.wetlands ?? [])], springs: wet.springs }
+      : {}),
   };
 }
 

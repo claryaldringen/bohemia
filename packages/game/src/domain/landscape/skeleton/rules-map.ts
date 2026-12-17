@@ -45,6 +45,8 @@ export const SKELETON_MAP = {
   junctionAngleDeg: [35, 50],
   /** Brod aspoň tolik políček od soutoku. */
   fordJunctionCells: 8,
+  /** Soutok dvou toků: slepá ramena a ostrůvky od ústí přítoku – ostrožna zůstane volná. */
+  tributaryArmCells: 36,
   /**
    * Řeka první: terén se před trasami řek nakloní k výtoku – u vtoku (u pramene u jeho bodu)
    * o tolik metrů výš než u výtoku, mezi nimi plynule. Řeka tak má spád, i když vtok leží

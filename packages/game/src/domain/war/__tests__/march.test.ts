@@ -322,7 +322,7 @@ describe('řeky kostry jen přes brod (war.md – Pohyb – Terén, world-skelet
     };
     const grid = marchGrid(open, null, null);
     const rivers = riverCenterlines(landscape);
-    expect(rivers).toHaveLength(2);
+    expect(rivers.length - (landscape.riverArms?.length ?? 0)).toBe(2);
     let fords = 0;
     for (const river of rivers) {
       for (const p of river.points) {

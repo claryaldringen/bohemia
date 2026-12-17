@@ -76,7 +76,9 @@ function outcomes(s: SkeletonSlice): (Outcome | null)[] {
       return {
         attempt: accepted.seed - seed + 1,
         band: checkBand(accepted.landscape, SKELETON),
-        rivers: accepted.landscape.rivers?.length ?? 0,
+        // bez slepých ramen a ostrůvků
+        rivers:
+          (accepted.landscape.rivers?.length ?? 0) - (accepted.landscape.riverArms?.length ?? 0),
       };
     } catch (error) {
       // Jen „pásmem neprošla“ – jiná chyba test shodí.

@@ -127,7 +127,7 @@ describe('terén mapy z kostry', () => {
       const inflows = s.rivers.filter((p) => p.flow === 'in').length;
       for (const l of landscapes) {
         expect(l.skeleton).toEqual(s);
-        expect(l.rivers).toHaveLength(Math.max(1, inflows));
+        expect(l.rivers!.length - (l.riverArms?.length ?? 0)).toBe(Math.max(1, inflows));
         expect('river' in l).toBe(false);
       }
     });

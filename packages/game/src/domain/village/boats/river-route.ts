@@ -193,7 +193,10 @@ function joinsOf(l: Landscape, courses: readonly (readonly StreamPoint[])[]): Jo
 }
 
 function buildNetwork(l: Landscape): RiverNetwork | null {
-  const courses = riversOf(l).map((course) => (course.length >= 2 ? course : []));
+  // slepé rameno bez spojení s řekou (`cutoff`) plavební cestou není
+  const cutoff = (k: number): boolean =>
+    l.riverArms?.some((a) => a.river === k && a.kind === 'cutoff') ?? false;
+  const courses = riversOf(l).map((course, k) => (course.length >= 2 && !cutoff(k) ? course : []));
   if (courses.every((course) => course.length === 0)) return null;
   const joins = joinsOf(l, courses);
   // Body soutoků vložené do os řek, do kterých se ústí; index bodu po vložení.

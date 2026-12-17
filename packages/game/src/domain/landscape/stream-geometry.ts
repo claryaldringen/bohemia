@@ -118,7 +118,7 @@ interface CourseKind {
 const RIVER_COURSE: CourseKind = { poolOf: () => 0, minSpeed: 0.5 };
 
 /**
- * Slepé rameno říční nivy (`Landscape.riverArms`): stojatá voda jako tůň – hladina rovná, proud jen
+ * Slepé rameno (`Landscape.riverArms`): stojatá voda jako tůň – hladina rovná, proud jen
  * ze spádu (žádný), kolem rákosí a v zimě zamrzne jako tůň.
  */
 const OXBOW_COURSE: CourseKind = { poolOf: () => 1 };
@@ -181,9 +181,9 @@ function edgeEnds(course: readonly StreamPoint[], size: number): Ends {
   return { start: atEdge(course[0]!), end: atEdge(course.at(-1)!) };
 }
 
-/** Je řeka `rivers[k]` slepé rameno říční nivy? */
+/** Je řeka `rivers[k]` slepé rameno? */
 function oxbowAt(l: Landscape, k: number): boolean {
-  return l.riverArms?.some((a) => a.river === k && a.kind === 'oxbow') ?? false;
+  return l.riverArms?.some((a) => a.river === k && a.kind !== 'island') ?? false;
 }
 
 const riversCache = new WeakMap<Landscape, readonly StreamCenterline[]>();

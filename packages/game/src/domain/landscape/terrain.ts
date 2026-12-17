@@ -42,7 +42,7 @@ export interface Terrain {
    * s řekou kostry; čtou se přes `riversOf`.
    */
   rivers?: StreamPoint[][];
-  /** Ramena pásu meandrů říční nivy v `rivers` (`Landscape.riverArms`). */
+  /** Slepá ramena a ramena kolem ostrovů v `rivers` (`Landscape.riverArms`). */
   riverArms?: RiverArm[];
   /**
    * Podoba zaklesnutých meandrů (`skeleton/meanders.ts` – `incisedBelt`): Loket, nebo Krumlov.

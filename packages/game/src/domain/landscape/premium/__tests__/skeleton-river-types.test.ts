@@ -126,7 +126,11 @@ describe('soutok na kostře (premium: 2)', () => {
           expect(checkBand(premium, PREMIUM2)).toEqual({ ok: true, failures: [] });
           // Řeka zůstane, kde byla na mapě z kostry bez prémie; přítok začíná u okraje jako potok.
           const axis = (l: Landscape): number[][] =>
-            l.rivers!.flat().map((p) => [p.x, p.y, p.level]);
+            // bez slepých ramen a ostrůvků – ty se soutoku vyhnou, takže mohou ležet jinde
+            l
+              .rivers!.slice(0, l.rivers!.length - (l.riverArms?.length ?? 0))
+              .flat()
+              .map((p) => [p.x, p.y, p.level]);
           expect(axis(premium)).toEqual(axis(plain));
           expect([premium.stream[0]!.x, premium.stream[0]!.y]).toEqual([
             plain.stream[0]!.x,
@@ -801,7 +805,9 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // se jen rozdíl k cíli – o 1 000 kg menší. Niva: ruda 2,5, lom 1,32 (dřív lom 2, hluboké zlato,
   // brtě 8) – menší stěna lomu mění terén (obě části otisku); přijatý pokus beze změny.
   // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
-  'river-floodplain@brod1': '2:46337496:a573270b',
+  // 17. 12. 2026 – slepá ramena a ostrůvky na průměrné mapě (`side-arms.ts`): typ je nemá, jen
+  // úrodnost se počítá proti průměrné výšce průměrné mapy – o 1 bod méně na 1–5 % políček.
+  'river-floodplain@brod1': '2:5bb4c00c:a573270b',
   // Skalní meandr (premium: 2 na výřezu brod, 30. 11. 2026) – průchod 1 nemá;
   // přijatá krajina seedu 1. Před ostrým spuštěním přepsaná týž den – rovina kolem potoka místo
   // bočního údolí (bez vodopádů) a vnější strana ohybů opravdu strmá (`banksAlong`); přijatý pokus 1.
@@ -836,7 +842,9 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // Kalibrace, Změřeno – obchod z toku karavan); výřez testu je bez toku i objížďky (obchod 0), mění
   // se jen rozdíl k cíli – o 1 000 kg menší. Meandr: ruda 2,5, hluboké zlato 1, brtě 40, hlína 2,5 (bez
   // náplavů) – mění se jen assety (druhá část otisku); přijatý pokus beze změny.
-  'meander-spur@brod1': '3:d5365503:41bcf3cb',
+  // 17. 12. 2026 – slepá ramena a ostrůvky na průměrné mapě (`side-arms.ts`): typ je nemá, jen
+  // úrodnost se počítá proti průměrné výšce průměrné mapy – o 1 bod méně na 1–5 % políček.
+  'meander-spur@brod1': '3:265213b7:41bcf3cb',
   // Soutok dvou toků (premium: 2 na výřezu rovně, 1. 12. 2026 – premium-landscapes.md, Soutok
   // dvou toků) – průchod 1 má vlastní soutok (`confluence` výš, beze změny); přijatá krajina
   // seedu 1. Rovina s loukami u soutoku, údolí do vrchoviny, ostrožna jako masiv Skalního meandru
@@ -869,7 +877,8 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // se jen rozdíl k cíli – o 1 000 kg menší. Soutok: lom 2, brtě 8 (dřív 28), náplavy 3, hlína 2,5 –
   // lom stejný, mění se jen assety (druhá část otisku); přijatý pokus beze změny.
   // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
-  'confluence@rovně1': '1:89c7c327:46b465f7',
+  // 17. 12. 2026 – slepá ramena a ostrůvky (`side-arms.ts`): obě části otisku; přijatý pokus beze změny.
+  'confluence@rovně1': '1:3627b66a:116d2e6b',
   // 2. 12. 2026 (T2d) – niva a Skalní meandr i na řece bez stezky (Martin: „Ano, dejme u nich
   // stezku jako jeden z assetů“): brod jen pro vesničany, bez stezky kostry a obchodu – dorovnají
   // jiné assety. Vrstvy (první část) i přijatý pokus jako na brodu – terén z kostry stezku nečte
@@ -881,13 +890,17 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 4. 12. 2026 (Úloha 4b – cíl 24 700, viz niva na brodu výš): niva na řece jako na brodu (ruda
   // 2,5, lom 1,32 – obě části otisku); přijatý pokus beze změny.
   // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
-  'river-floodplain@rovně1': '2:46337496:92498be7',
+  // 17. 12. 2026 – slepá ramena a ostrůvky na průměrné mapě (`side-arms.ts`): typ je nemá, jen
+  // úrodnost se počítá proti průměrné výšce průměrné mapy – o 1 bod méně na 1–5 % políček.
+  'river-floodplain@rovně1': '2:5bb4c00c:92498be7',
   // T2f – meandr na řece: jiná směs bez lomu, mění se jen assety (druhá část otisku).
   // T2g (ruda jako úspora tavby krevelu – viz niva na brodu výš): meandr na řece jako na brodu
   // (ruda 2,5, hluboké zlato 1, brtě 40, náplavy 4, hlína 2,5) – mění se jen assety (druhá část).
   // 4. 12. 2026 (Úloha 4b – cíl 24 700, viz niva na brodu výš): meandr na řece jako na brodu (ruda
   // 2,5, hluboké zlato 1, brtě 40, hlína 2,5, bez náplavů) – mění se jen assety (druhá část).
-  'meander-spur@rovně1': '3:d5365503:d2e51661',
+  // 17. 12. 2026 – slepá ramena a ostrůvky na průměrné mapě (`side-arms.ts`): typ je nemá, jen
+  // úrodnost se počítá proti průměrné výšce průměrné mapy – o 1 bod méně na 1–5 % políček.
+  'meander-spur@rovně1': '3:265213b7:d2e51661',
 };
 
 /**

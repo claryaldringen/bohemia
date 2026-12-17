@@ -52,7 +52,9 @@ describe('landscapeFordSpots – brody celé mapy', () => {
     const fords = landscapeFordSpots(l);
     expect(fords.length).toBeGreaterThan(0);
     // každý tok (potok i obě řeky) má mělčinu – brod sítě pěšin leží na mělčině
-    for (const course of [l.stream, ...(l.rivers ?? [])]) {
+    // (slepé rameno brod nemá – stojatá voda stranou)
+    const cutoffs = new Set(l.riverArms?.filter((a) => a.kind === 'cutoff').map((a) => a.river));
+    for (const course of [l.stream, ...l.rivers!.filter((_, k) => !cutoffs.has(k))]) {
       expect(course.some((p) => p.shallow)).toBe(true);
     }
   });

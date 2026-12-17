@@ -1054,14 +1054,25 @@ dřívější problémové seedy 139 46 → 94 %, 1235 24 → 93 %, 2467 72 → 
 70/71 → 71/71; soutok, průsmyk a průměrná mapa měly brody v pořádku (průměrné mapy se nájezd
 netýká).
 
-### Slepá ramena a ostrůvky (mapy s řekou)
+### Slepá ramena a ostrůvky (mapy s řekou) – hotové 17. 12. 2026
 
-- **Slepé rameno** – na mapě s řekou 1, na polovině map 2: srpek bývalého meandru v rovné nivě
-  (nejvýš 1,5 m nad hladinou řeky) 30–120 m od řeky, 150–350 m dlouhý, voda 1 políčko široká,
-  kolem rákosí a mokrá louka; s řekou se nespojí (aspoň 1 políčko louky). Voda krajiny.
-- **Ostrůvky** – 0–2 na řece, kde teče rovně: řeka se rozdělí na dvě ramena kolem ostrůvku
-  1–2 políčka širokého a 3–6 políček dlouhého (45–90 m), 0,5–1,5 m nad hladinou, s vrbami
-  a keři. Ne blíž než 8 políček od brodu a soutoku.
+Martin 17. 12. 2026 na „Mám slepá ramena a ostrůvky dodělat ještě před spuštěním?“: „Ano“. Platí
+pro průměrné mapy s řekou kostry a pro soutok; říční niva má vlastní velká slepá ramena a ostrov
+(premium-landscapes.md) a skalní meandr je zaříznuté údolí bez nivy, kam nepatří. Čísla jsou návrh
+Clauda (`SIDE_ARMS`).
+
+- **Slepé rameno** – na mapě s řekou 1, na polovině map 2: srpek bývalého meandru 30–120 m od řeky,
+  150–350 m dlouhý, voda 1 políčko široká, kolem rákosí a mokrá louka; s řekou se nespojí (aspoň
+  2 políčka louky). Rameno si kolem sebe vyryje rovnou nivu (břeh nejvýš 1,5 m nad hladinou). Voda
+  krajiny; lodě na něj nejezdí.
+- **Ostrůvky** – 0–2 na řece, kde teče rovně a klidně: vedle řeky vede užší rameno a mezi nimi
+  zůstane souš 1–3 políčka široká, celkem 3–14 políček (asi 45–120 m dlouhá), 0,5–1,5 m nad
+  hladinou. Užší rameno jde uprostřed přebrodit. Ne blíž než 8 políček od brodu a soutoku.
+- **Nic se kvůli nim neposune:** vznikají na hotové mapě, až když stojí řeka, brody, potok i místo
+  pro vesnici (aspoň 150 m od něj). Kde se tvar nevejde, mapa ho nemá.
+- **Změřeno 17. 12. 2026** (60 map na výřez, tři výřezy): slepé rameno má 96 % map (dvě 43 %),
+  ostrůvek 41 %; pokusů o krajinu 1,4–1,5 jako dřív. Soutok před dorovnáním 14 208 → 14 274 kg
+  obilí za rok, po dorovnání 17 713 – cíl prémiových map se nemění.
 
 **Pořadí práce** (návrh Clauda): drobné dekorace → rokle a strže → jezírka, mokřady a prameniště →
 skalní stěny → slepá ramena a ostrůvky; po každém tvaru měření generátoru (pokusy, pásmo) a snímky

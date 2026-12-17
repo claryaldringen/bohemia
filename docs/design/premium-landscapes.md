@@ -220,7 +220,7 @@ obchodní stezka.“ Vzor: „tenhle typ krajiny má simulovat Libici nebo velko
     Clauda). Ostrov je navíc k plošině na meandru. (Dřívější podoba – proražená šíje smyčky
     a kulatý ostrov ve smyčce – neplatí.)
   - Obecná slepá ramena a ostrůvky ostatních map s řekou (landscape.md – Slepá ramena a ostrůvky)
-    jsou zvlášť a přijdou později.
+    jsou zvlášť – hotové 17. 12. 2026.
 - **Hodnota:** niva spojuje meandr, brod se stezkou, soutok a úrodnou půdu – celkovou výhodu srovná
   s ostatními typy kalibrace (Martin: „aby všichni měli stejnou výhodu“).
 - **Tvar meandrů** (návrh Clauda, 30. 11. 2026 – Víc meandrů, slepá ramena a ostrov výš): pět

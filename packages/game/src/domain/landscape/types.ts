@@ -76,14 +76,15 @@ export interface ObstacleLayerSeed {
  * šířky v políčkách: levý břeh leží ve směru (−ty, tx) od směru toku (tx, ty).
  */
 /**
- * Rameno pásu meandrů říční nivy (`skeleton/meanders.ts`) – osa `rivers[river]`, ne tok kostry:
+ * Rameno řeky mimo toky kostry – osa `rivers[river]`. Pás meandrů říční nivy (`skeleton/meanders.ts`):
  * `oxbow` = slepé rameno, odškrcená smyčka se stojatou vodou spojená s řekou jen dolním koncem
  * (poslední bod osy leží na ose hlavního toku); `island` = užší rameno kolem ostrova (první
- * i poslední bod na ose hlavního toku, uprostřed brod).
+ * i poslední bod na ose hlavního toku, uprostřed brod). Ostatní mapy s řekou (`skeleton/side-arms.ts`):
+ * `island` kolem malého ostrůvku a `cutoff` = slepé rameno, které se s řekou nespojuje vůbec.
  */
 export interface RiverArm {
   readonly river: number;
-  readonly kind: 'oxbow' | 'island';
+  readonly kind: 'oxbow' | 'cutoff' | 'island';
 }
 
 export interface StreamPoint {
@@ -205,7 +206,7 @@ export interface Landscape {
    * (`skeleton/meanders.ts`) má za hlavním tokem i ramena pásu meandrů (`riverArms`).
    */
   readonly rivers?: readonly (readonly StreamPoint[])[];
-  /** Ramena pásu meandrů říční nivy v `rivers` (`RiverArm`); chybí = žádná. */
+  /** Slepá ramena a ramena kolem ostrovů v `rivers` (`RiverArm`); chybí = žádná. */
   readonly riverArms?: readonly RiverArm[];
   /**
    * Výřez kostry světa, ze kterého mapa vznikla (řeky a stezky na okraji); chybí = suchá mapa.
