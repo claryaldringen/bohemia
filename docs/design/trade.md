@@ -289,37 +289,37 @@ Návrh Clauda (18. 10. 2026) – detaily, které návrh výš nechal otevřené:
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                                                          | Kdo                                       |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Dvorec vojvody – větší a honosnější obydlí; klik ukáže vylepšení vsi                                                                | Martin                                    |
-| První vylepšení: cesta do sousední vsi v jednom z 8 směrů; po ní obchod                                                             | Martin                                    |
-| Soused zatím bez simulace (stálá povaha), později skutečné vsi NPC vojvodů                                                          | Martin (a)                                |
-| Dvorec = první / nejstarší obydlí, přestavba na dvorec, kapacita 10, cena ×1,5, jeden                                               | návrh Clauda                              |
-| Stezka = upravená cesta ke kraji mapy (+ hať a lávka), po úsecích od vsi                                                            | návrh Clauda                              |
-| Povaha souseda ze seedu: 2–3 nabízí, 2–3 shání; roční zásoby a poptávka                                                             | návrh Clauda                              |
-| Výměna podle hodnot v kg obilí, přirážka ≈ 20 %; nosiči 25 kg, 2–6 dní, práce vsi                                                   | návrh Clauda                              |
-| ~~Zboží zvenku: sůl, železo (pro kováře), med (jídlo), kožešiny; štěstí~~ – zrušeno                                                 | návrh Clauda                              |
-| Přistěhovalci přijdou přes obchod a vztahy se sousedy, ne jako samostatná mechanika                                                 | Martin                                    |
-| Hodnoty zboží v kg obilí podle rešerše (kráva 600, nástroje 60, kláda 8 – do 16. 12. 2026 40, sýr 4…)                               | návrh Clauda                              |
-| Jak je postavené: dvorec, pozemek se dvorem, trasa a úseky stezky, sousedé, ceny, doprava                                           | návrh Clauda                              |
-| Jen společné suroviny – se sousedem jen zboží, které má i ves; zboží zvenku pryč (19. 10.)                                          | Martin                                    |
-| Druhy sousedů (obilnáři, pastevci, lesní ves, řemeslníci), každý dvakrát kolem vsi                                                  | návrh Clauda                              |
-| Kůže, kožešiny, med a vosk v obchodě: pastevci a lesní ves nabízejí, obilnáři a řemeslníci shánějí                                  | návrh Clauda (14. 11. 2026)               |
-| Ceny: med 6, vosk 30, kůže skotu 4 (dřív 20), kožešina 1,2 (dřív 8) kg obilí podle práce od 16. 12. 2026; malé kůže plochou 0,8 / 3 | návrh Clauda (14. 11. 2026)               |
-| Starší vsi: zboží zvenku propadne, výprava pro něj se ruší a nosiči vrátí, co nesli                                                 | návrh Clauda                              |
-| Výměna lidí se sousedem – celé rodiny i jen dospělí, podle nabídky (19. 10.)                                                        | Martin                                    |
-| Lidé souseda na rok (40 % navíc, 30 % shání), dospělý 360 kg obilí, dítě polovina                                                   | návrh Clauda                              |
-| Kdo přijde a kam, koho ves dá (ne dědic, dvorec, rozpad domácnosti), lidé nic nenesou                                               | návrh Clauda                              |
-| Muži a ženy ve výměně lidí zvlášť – nabídka, poptávka i výběr hráče (19. 10.)                                                       | Martin                                    |
-| Panel obchodu po odeslání: ořez posuvníků, kontrola předem, chyba v panelu, výprava na cestě                                        | návrh Clauda                              |
-| Karavana výpravy ve scéně – skupina podle postupu výpravy, lidé tam i zpět, s vozem náklad na voze                                  | Martin (19. 10.) / návrh Clauda           |
-| Kde stezka prochází lesem, les se vykácí (19. 10.)                                                                                  | Martin                                    |
-| Průsek 3,5 m od osy, kácení v ceně úseku, trasa se vyhne posvátným dubům a hájům                                                    | návrh Clauda                              |
-| Lidé na výpravě mají vlastní podíl práce – po denním minimu, před rozdělením dne (19. 10.)                                          | Martin                                    |
-| Nosiči jen dospělí (nejvýš kolik jich ves má), denní minimum domácností má přednost                                                 | návrh Clauda                              |
-| Obchod s dobytkem ve třech druzích – krávy, mladí voli (výcvik), vycvičení voli (20. 10.)                                           | Martin                                    |
-| Místa v ohradách, vycvičený vůl se 3 lety služby, prodej mimo dosluhující, rádlo k páru bez výcviku                                 | návrh Clauda                              |
-| Ceny dobytka (kráva 600, mladý vůl 350, vycvičený 1 200), kdo dobytek nabízí a shání, honák                                         | návrh Clauda                              |
-| Hřivny místo nástrojů v obchodu (45 kg obilí za kg), starší vsi převedou nástroje kg ÷ 1,2                                          | Martin (20. 10. 2026), čísla návrh Clauda |
-| Nákup osiva: ves 1. 9. a 1. 3. sama koupí chybějící osivo za hřivny a krávy nad chovný pár                                          | Martin (27. 10. 2026), návrh Clauda       |
-| Nákup osiva a platba za koně jen krávami nad krávy na mléko a voly (jako porážka)                                                   | Martin (2. 11. 2026), návrh Clauda        |
+| Rozhodnutí                                                                                                                                                      | Kdo                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Dvorec vojvody – větší a honosnější obydlí; klik ukáže vylepšení vsi                                                                                            | Martin                                    |
+| První vylepšení: cesta do sousední vsi v jednom z 8 směrů; po ní obchod                                                                                         | Martin                                    |
+| Soused zatím bez simulace (stálá povaha), později skutečné vsi NPC vojvodů                                                                                      | Martin (a)                                |
+| Dvorec = první / nejstarší obydlí, přestavba na dvorec, kapacita 10, cena ×1,5, jeden                                                                           | návrh Clauda                              |
+| Stezka = upravená cesta ke kraji mapy (+ hať a lávka), po úsecích od vsi                                                                                        | návrh Clauda                              |
+| Povaha souseda ze seedu: 2–3 nabízí, 2–3 shání; roční zásoby a poptávka                                                                                         | návrh Clauda                              |
+| Výměna podle hodnot v kg obilí, přirážka ≈ 20 %; nosiči 25 kg, 2–6 dní, práce vsi                                                                               | návrh Clauda                              |
+| ~~Zboží zvenku: sůl, železo (pro kováře), med (jídlo), kožešiny; štěstí~~ – zrušeno                                                                             | návrh Clauda                              |
+| Přistěhovalci přijdou přes obchod a vztahy se sousedy, ne jako samostatná mechanika                                                                             | Martin                                    |
+| Hodnoty zboží v kg obilí podle rešerše (kráva 600, nástroje 60, kláda 8 – do 16. 12. 2026 40, sýr 4…)                                                           | návrh Clauda                              |
+| Jak je postavené: dvorec, pozemek se dvorem, trasa a úseky stezky, sousedé, ceny, doprava                                                                       | návrh Clauda                              |
+| Jen společné suroviny – se sousedem jen zboží, které má i ves; zboží zvenku pryč (19. 10.)                                                                      | Martin                                    |
+| Druhy sousedů (obilnáři, pastevci, lesní ves, řemeslníci), každý dvakrát kolem vsi                                                                              | návrh Clauda                              |
+| Kůže, kožešiny, med a vosk v obchodě: pastevci a lesní ves nabízejí, obilnáři a řemeslníci shánějí                                                              | návrh Clauda (14. 11. 2026)               |
+| Ceny: med 6, vosk 30, kůže skotu 4 (dřív 20), kožešina 1,2 (dřív 8) kg obilí podle práce od 16. 12. 2026, váží 0,2 kg (17. 12. 2026); malé kůže plochou 0,8 / 3 | návrh Clauda (14. 11. 2026)               |
+| Starší vsi: zboží zvenku propadne, výprava pro něj se ruší a nosiči vrátí, co nesli                                                                             | návrh Clauda                              |
+| Výměna lidí se sousedem – celé rodiny i jen dospělí, podle nabídky (19. 10.)                                                                                    | Martin                                    |
+| Lidé souseda na rok (40 % navíc, 30 % shání), dospělý 360 kg obilí, dítě polovina                                                                               | návrh Clauda                              |
+| Kdo přijde a kam, koho ves dá (ne dědic, dvorec, rozpad domácnosti), lidé nic nenesou                                                                           | návrh Clauda                              |
+| Muži a ženy ve výměně lidí zvlášť – nabídka, poptávka i výběr hráče (19. 10.)                                                                                   | Martin                                    |
+| Panel obchodu po odeslání: ořez posuvníků, kontrola předem, chyba v panelu, výprava na cestě                                                                    | návrh Clauda                              |
+| Karavana výpravy ve scéně – skupina podle postupu výpravy, lidé tam i zpět, s vozem náklad na voze                                                              | Martin (19. 10.) / návrh Clauda           |
+| Kde stezka prochází lesem, les se vykácí (19. 10.)                                                                                                              | Martin                                    |
+| Průsek 3,5 m od osy, kácení v ceně úseku, trasa se vyhne posvátným dubům a hájům                                                                                | návrh Clauda                              |
+| Lidé na výpravě mají vlastní podíl práce – po denním minimu, před rozdělením dne (19. 10.)                                                                      | Martin                                    |
+| Nosiči jen dospělí (nejvýš kolik jich ves má), denní minimum domácností má přednost                                                                             | návrh Clauda                              |
+| Obchod s dobytkem ve třech druzích – krávy, mladí voli (výcvik), vycvičení voli (20. 10.)                                                                       | Martin                                    |
+| Místa v ohradách, vycvičený vůl se 3 lety služby, prodej mimo dosluhující, rádlo k páru bez výcviku                                                             | návrh Clauda                              |
+| Ceny dobytka (kráva 600, mladý vůl 350, vycvičený 1 200), kdo dobytek nabízí a shání, honák                                                                     | návrh Clauda                              |
+| Hřivny místo nástrojů v obchodu (45 kg obilí za kg), starší vsi převedou nástroje kg ÷ 1,2                                                                      | Martin (20. 10. 2026), čísla návrh Clauda |
+| Nákup osiva: ves 1. 9. a 1. 3. sama koupí chybějící osivo za hřivny a krávy nad chovný pár                                                                      | Martin (27. 10. 2026), návrh Clauda       |
+| Nákup osiva a platba za koně jen krávami nad krávy na mléko a voly (jako porážka)                                                                               | Martin (2. 11. 2026), návrh Clauda        |

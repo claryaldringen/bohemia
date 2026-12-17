@@ -27,6 +27,7 @@ import type {
 } from '../../types';
 import { waxYearNeedKg } from '../../wares/candles';
 import { newMarket } from '../coin-rate';
+import { caravanPurse } from '../caravan-purse';
 import { joinMarket, marketDay } from '../market';
 import { initialPrice } from '../market-prices';
 import { marketStance } from '../market-stance';
@@ -444,6 +445,36 @@ describe('kupec karavany s dílem měšce (caravanCoins, caravanLedger)', () => 
     expect(purse.market!.prices.honey!).toBeLessThan(plain.market!.prices.honey!);
     expect(purse.market!.prices.honey!).toBeGreaterThan(initialPrice('honey'));
   });
+
+  it.each([
+    // měšec 3 350 ÷ 10 zastávek: po jídle na cestu zbude na kožešiny ≈ 2,8 mince ≈ 210 kusů
+    [300, { coins: 335 }, 210, 3],
+    // 60 kožešin je 0,8 mince – pod minci kupec nekoupí ani s celým měšcem
+    [60, { coins: caravanPurse() }, 0, 0],
+    // jediná ves na trase
+    [300, { coins: caravanPurse() }, 300, 4],
+  ] as const)(
+    'samotné kožešiny: z %i kusů s dílem %o koupí %i za %i mincí',
+    (furs, trade, sold, coins) => {
+      const s = host(0, DAY);
+      joinMarket(s, DAY, {
+        key: 'market:a:1',
+        fromVillageId: 'a',
+        fromName: 'Vlkov',
+        stayDays: 1,
+        travelDays: 0,
+        goods: { furs },
+        horses: [],
+        wants: {},
+        report,
+      });
+      caravanMerchantsArrive(s, DAY, KEY, 3, false, trade);
+      const merchant = merchantsOf(s)[0]!;
+      marketDay(s, DAY);
+      expect(merchant.bought.furs ?? 0).toBe(sold);
+      expect(merchant.paid?.furs ?? 0).toBeCloseTo(coins, 9);
+    },
+  );
 
   it('zápis bez `trade` – kupec s měšcem bez dna jako dřív', () => {
     const s = honeyHost();

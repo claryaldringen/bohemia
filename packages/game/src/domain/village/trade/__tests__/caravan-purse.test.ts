@@ -18,15 +18,15 @@ describe('caravanPurse', () => {
     expect(CARAVANS.loadKg).toBe(3_400);
   });
 
-  it('měšec = plný náklad zbožím seznamu za výchozí ceny (3 328 mincí)', () => {
+  it('měšec = plný náklad zbožím seznamu za výchozí ceny (3 350 mincí)', () => {
     const list: TradeGoods = MERCHANTS.wants;
     const value = TRADE_GOODS.reduce((s, g) => s + (list[g] ?? 0) * initialPrice(g), 0);
     const kg = TRADE_GOODS.reduce((s, g) => s + (list[g] ?? 0) * TRADE_GOOD_VALUES[g].carryKg, 0);
-    // zlato a otroci nic neváží – seznam váží 484 kg (med 100, víno 300, vosk 24, kožešiny 60)
+    // zlato a otroci nic neváží – seznam váží 484 kg (med 100, víno 300, vosk 24, 300 kožešin po 0,2 kg = 60)
     expect(kg).toBe(484);
     expect(caravanPurse()).toBe(Math.floor((value * CARAVANS.loadKg) / kg));
-    // kožešiny 60 × 1,2/90 = 0,8 mince místo dřívějších 5,33: o 4,53 míň × 3 400 ÷ 484 kg ≈ 31,8,
-    // tedy 3 360 − 31,8 → 3 328 (16. 12. 2026 – cena podle práce)
-    expect(caravanPurse()).toBe(3_328);
+    // zlato 416,67 + med 6,67 + víno 1,67 + vosk 8 + kožešiny 4 + otroci 40 = 477 mincí
+    // × 3 400 ÷ 484 kg = 3 350,8
+    expect(caravanPurse()).toBe(3_350);
   });
 });

@@ -80,14 +80,15 @@ export const TRADE_GOOD_VALUES = {
   // kůže, kožešiny, med a vosk (hides-honey.md – Obchod; návrh Clauda, v kg obilí; med a vosk
   // odvozené od masa 3): med 6 za kg (cukr ani jiné sladidlo ves nemá, sladké pečivo),
   // vosk 30 za kg (z klátu jen ≈ 0,4 kg ročně a svíčky se bez něj nedají), kůže skotu 4 za kus
-  // (10 h zpracování = 1 čd po 4 kg, váží ≈ 5 kg), kožešina 1,2 za kus (ovčí 3 h – `HIDES`)
+  // (10 h zpracování = 1 čd po 4 kg, váží ≈ 5 kg), kožešina 1,2 za kus (ovčí 3 h – `HIDES`),
+  // váží 0,2 kg jako zaječí nebo liščí (markets.md – Ves neprodá pod cenou práce, bod 6)
   honey: { valueKg: 6, carryKg: 1 },
   // víno v litrech (wine.md – Obchod; Rozhodnutí plánu 1, bod 1; návrh Clauda): litr = kg, 0,5 kg
   // obilí za litr (levnější než med, nekazí se); nosí se jako obilí po kg
   wine: { valueKg: 0.5, carryKg: 1 },
   wax: { valueKg: 30, carryKg: 1 },
   hides: { valueKg: 4, carryKg: 5 },
-  furs: { valueKg: 1.2, carryKg: 1 },
+  furs: { valueKg: 1.2, carryKg: 0.2 },
   // zbroj a mince (markets.md – Rozhodnutí plánu 4, body 1 a 7; cena zbroje podle Couplandu a Lex
   // Ribuaria 40, 11, v kg obilí; návrh Clauda): meč 1 800 (20 mincí po 90 kg), kroužková košile
   // 7 200 (80), helma 3 600 (40); mince stojí `MARKET.grainKgPerCoin` a stejně jako dobytek, vozy

@@ -1146,7 +1146,7 @@ den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kol
     zápisy starší než `CARAVANS.ledgerDays` (365 – technická mez paměti) ves s dalším odjezdem
     zapomene. Souhrn vsi je nese (`VillageDigest.caravanLedger`, verze tvaru beze změny) – svět
     karavan si je přečte (Karavany kupců – svět, Měšec níž). Zanikne-li ves s kupcem na trhu (`merchantsLeave`), díl
-    propadne. Ves s 50 kg medu a 5 kg vosku na prodej, kupec s dílem 336 mincí (měšec 3 360 ÷ 10
+    propadne. Ves s 50 kg medu a 5 kg vosku na prodej, kupec s dílem 336 mincí (měšec ÷ 10
     zastávek): koupí med i vosk celé a obilí na 10 dní za 6 mincí (jako kupec bez dna), 330 mincí
     vrátí vyúčtováním; cena medu za den × 1,015 místo × 1,031 (díl chce za výchozí cenu ≈ 70 kg medu
     místo 100). S dílem 50 mincí koupí ≈ 10 kg medu a 2,5 kg vosku a cena stojí. Testy
@@ -1167,7 +1167,7 @@ den, obilí nad pojistkou, seznam?)` dá v pořadí pravidla nejvýš tolik, kol
     jsou v mincích v ruce (`coins` vyúčtování). **Nosnost** (`withinCapacity` v
     `caravan-demand.ts`, volá ji `caravanDemand`): volno = `capacityKg` − váha naloženého (`loaded`); zboží ze
     seznamu, které něco váží (med, víno, vosk, kožešiny – `carryKg` > 0), dostane volno v pořadí
-    cena dne v mincích ÷ `carryKg` sestupně (za výchozí ceny vosk 30 kg obilí/kg, kožešiny 8, med 6,
+    cena dne v mincích ÷ `carryKg` sestupně (za výchozí ceny vosk 30 kg obilí/kg, med a kožešiny 6,
     víno 0,5), z volna ubere nejvýš to, co je na trhu ke koupi (`merchantSupply` – hostitel
     a výpravy, ne kupci; návrh Clauda: čeho je na trhu málo, nezablokuje nosnost). Jídlo na cestu
     (víno a med na příděl, obilí, seno…) nosnost neubírá; zlato a otroci nic neváží. Co kupec
@@ -1444,7 +1444,7 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     rozděl měšec na zastávky“; `application/caravan-trade.ts`): karavana vjede s
     `MerchantCaravan.purse` = `caravanPurse()` (`trade/caravan-purse.ts` – ⌊Σ `MERCHANTS.wants` ×
     výchozí cena × `CARAVANS.loadKg` ÷ Σ seznam × `carryKg`⌋; nosnost 4 čtyřkoláky × 800 kg + 8 lidí
-    × 25 kg = 3 400 kg, seznam 484 kg → **3 360 mincí**) a prázdným nákladem `cargo`. **Díl
+    × 25 kg = 3 400 kg, seznam 484 kg → **3 350 mincí**) a prázdným nákladem `cargo`. **Díl
     zastávky:** zastávka = ves s tržním dnem (mapa se dvěma vsemi jsou dvě); `stop` dá každé
     `stopShare(purse, před karavanou)` = ⌊mince v ruce ÷ zastávky před karavanou včetně této⌋ – vsi
     mapy s tržním dnem a `stopsAfter` (vsi se stezkou na zbytku plánu po výstupní bránu bez vsí
@@ -1455,8 +1455,8 @@ openFrom, den)` – čekání (dny do `openFrom` × `dayCoins` + cesta dál) pro
     nejvýš utratit – mince dílu zůstávají v měšci zavázané. Měšec = `wholePurse(c)` = ruka
     (`purse`) + díly v `handed`; další díly jsou jen z ruky (měšec bez zavázaných). Poslední
     zastávka dostane celý zbytek ruky, prázdná ruka díl 0 (kupci přijedou, zbroj a víno prodají,
-    nic nekoupí). Měšec 3 360 a 10 zastávek: dvě vsi první mapy po 336, v ruce 2 688, měšec dál
-    3 360. **Vyúčtování** na začátku kroku (`stepCaravans` před během dní –
+    nic nekoupí). Měšec 3 350 a 10 zastávek: dvě vsi první mapy po 335, v ruce 2 680, měšec dál
+    3 350. **Vyúčtování** na začátku kroku (`stepCaravans` před během dní –
     fakta z okamžiku kroku, `CaravanMapVillage.ledger` ze souhrnu): `settleHanded` pokryje
     nevyúčtované díly vsi nejstarším zápisem `caravanLedger` téhož klíče s dnem odjezdu ≥ dni
     předání (všechny díly vsi do toho dne) – díly přestanou být zavázané, vrácené mince jdou do ruky

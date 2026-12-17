@@ -51,9 +51,10 @@ export const MERCHANTS = {
   /**
    * Co kupec za průjezd shání (zlato g, med, víno (300 l) a vosk kg, kožešiny a otroci kusy) za výchozí ceny – za
    * dražší méně (`merchantDemand`; markets.md – Měšec kupců bez dna, body 2 a 6); otroci markets.md –
-   * Rozhodnutí plánu 5, bod 7, zlato gold.md – Rozhodnutí plánu 6, bod 8.
+   * Rozhodnutí plánu 5, bod 7, zlato gold.md – Rozhodnutí plánu 6, bod 8; kožešin 300
+   * (Martin 17. 12. 2026; markets.md – Ves neprodá pod cenou práce, bod 6).
    */
-  wants: { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 },
+  wants: { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 300, slaves: 10 },
   /** Od kolika výprav na trhu kupci zůstanou další den. */
   busyVisitors: 3,
   /** Nejvýš dní na jednom trhu – pravidlo hry (návrh Clauda – Oznámit, bod 5), ne technická mez. */

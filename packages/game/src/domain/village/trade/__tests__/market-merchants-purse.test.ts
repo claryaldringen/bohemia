@@ -165,15 +165,20 @@ function stepped(from: number, wanted: number, offered: number): number {
 
 describe('měšec kupců bez dna – nákup (markets.md – Měšec kupců bez dna, body 1 a 2)', () => {
   it('kupec koupí celý seznam, co je na trhu, a ves dostane přesně součet plateb', () => {
-    const s = host({ honey: 150, wax: 30, furs: 80, slaves: 12, gold: 1_200 });
-    expect(marketStance(s, DAY).offer).toMatchObject({ honey: 150, wax: 30, furs: 80, slaves: 12 });
+    const s = host({ honey: 150, wax: 30, furs: 360, slaves: 12, gold: 1_200 });
+    expect(marketStance(s, DAY).offer).toMatchObject({
+      honey: 150,
+      wax: 30,
+      furs: 360,
+      slaves: 12,
+    });
     merchantsArrive(s, DAY);
     const merchant = merchantOf(s);
     expect(merchant.goods).toEqual(MERCHANTS.goods);
     const chronicle = marketDay(s, DAY);
-    // seznam za průjezd: zlato 1 000 g, med 100 kg, vosk 24 kg, kožešiny 60 a otroci 10; zlato jen
+    // seznam za průjezd: zlato 1 000 g, med 100 kg, vosk 24 kg, kožešin 300 a otroci 10; zlato jen
     // po celých mincích: 1 000 ÷ 2,4 = 416,67 → 416 mincí = 998,4 g
-    const bought = { gold: 998.4, honey: 100, wax: 24, furs: 60, slaves: 10 };
+    const bought = { gold: 998.4, honey: 100, wax: 24, furs: 300, slaves: 10 };
     // víno ves nenabízí, kupec ho ze seznamu nekoupí
     expect({ ...LIST, gold: 998.4 }).toEqual({ ...bought, wine: 300 });
     expect(merchant.bought).toEqual(bought);
@@ -197,7 +202,7 @@ describe('měšec kupců bez dna – nákup (markets.md – Měšec kupců bez d
     const s = host({
       honey: 150,
       wax: 30,
-      furs: 80,
+      furs: 360,
       gold: 1_200,
       coins: 500,
       armsOrder: { swords: 1 },
@@ -207,7 +212,7 @@ describe('měšec kupců bez dna – nákup (markets.md – Měšec kupců bez d
     // stav uložený před 27. 11. 2026 – kupec přijel s měšcem 60 mincí
     merchant.goods.coins = 60;
     const chronicle = marketDay(s, DAY);
-    const bought = { gold: 998.4, honey: 100, wax: 24, furs: 60 }; // zlato po celých mincích
+    const bought = { gold: 998.4, honey: 100, wax: 24, furs: 300 }; // zlato po celých mincích
     expect(merchant.bought).toEqual(bought);
     // měšec ze stavu nikdo nepoužil: za meč ho hostitel nedoplnil a kupec z něj neplatil
     expect(merchant.goods).toEqual({

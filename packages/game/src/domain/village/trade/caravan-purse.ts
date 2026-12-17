@@ -9,7 +9,7 @@ import { initialPrice } from './market-prices';
 
 /**
  * Měšec karavany při vjezdu do světa v mincích: ⌊Σ seznam × výchozí cena × `CARAVANS.loadKg` ÷
- * Σ seznam × `carryKg`⌋ – při dnešních číslech 3 360 (zlato a otroci nic neváží, ≈ 87 % hodnoty je
+ * Σ seznam × `carryKg`⌋ – při dnešních číslech 3 350 (zlato a otroci nic neváží, ≈ 87 % hodnoty je
  * zlato). Seznam bez váhy (jen zlato a lidé) nosnost neomezí – měšec 0 (technická mez, ať nevznikne
  * nekonečno).
  */

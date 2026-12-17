@@ -178,7 +178,7 @@ function goneFromWorld(home: VillageState, states: readonly VillageState[]): voi
 
 describe('cizí kupci kupují otroky (markets.md – Rozhodnutí plánu 5, bod 7)', () => {
   it('seznam kupce a zápis příjezdu mají otroky (MERCHANTS.wants; od plánu 6 i zlato)', () => {
-    const list = { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 60, slaves: 10 };
+    const list = { gold: 1_000, honey: 100, wine: 300, wax: 24, furs: 300, slaves: 10 };
     expect(MERCHANTS.wants).toEqual(list);
     const s = host();
     const [arrived] = merchantsArrive(s, DAY);
@@ -241,7 +241,7 @@ describe('cizí kupci kupují otroky (markets.md – Rozhodnutí plánu 5, bod 7
       honey: 100,
       wine: 300,
       wax: 24,
-      furs: 60,
+      furs: 300,
       slaves: 5,
     });
   });

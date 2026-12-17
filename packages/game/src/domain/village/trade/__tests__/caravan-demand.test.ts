@@ -154,13 +154,13 @@ describe('nosnost kupce karavany (capacityKg, loaded)', () => {
   // karavana, bod 1 (Martin 6. 12. 2026: „snaží se tedy naložit to nejdražší vůči objemu či
   // hmotnosti“): díl nosnosti zastávky krátí zboží, které něco váží, v pořadí cena dne ÷ `carryKg`
 
-  it('malá nosnost – napřed vosk (30 kg obilí/kg), pak med (6) a kožešiny (1,2)', () => {
+  it('malá nosnost – napřed vosk (30 kg obilí/kg), pak med (6) a kožešiny (také 6, v pořadí zboží až za medem)', () => {
     const d = caravanDemand(visitor({ caravanCoins: 1_000, capacityKg: 10 }), undefined, 1);
     expect(d.wax).toBeCloseTo(10, 9);
     expect(d).not.toHaveProperty('honey');
     expect(d).not.toHaveProperty('furs');
     expect(d).not.toHaveProperty('wine');
-    // vosk celý (díl ≈ 50 kg za výchozí cenu), za ním med (6 > 1,2) – na kožešiny už nezbude
+    // vosk celý (díl ≈ 50 kg za výchozí cenu), za ním med (stejně cenný jako kožešiny, ale v pořadí zboží dřív) – na kožešiny už nezbude
     const wax = caravanDemand(visitor({ caravanCoins: 1_000 }), undefined, 1).wax!;
     const more = caravanDemand(visitor({ caravanCoins: 1_000, capacityKg: wax + 5 }), undefined, 1);
     expect(more.wax).toBeCloseTo(wax, 9);
@@ -188,7 +188,7 @@ describe('nosnost kupce karavany (capacityKg, loaded)', () => {
 
   it('naložené za pobytu (loaded) nosnost ubírá – zlato ne', () => {
     const d = caravanDemand(
-      visitor({ caravanCoins: 1_000, capacityKg: 10, loaded: { honey: 3, furs: 1, gold: 500 } }),
+      visitor({ caravanCoins: 1_000, capacityKg: 10, loaded: { honey: 3, furs: 5, gold: 500 } }),
       undefined,
       1,
     );

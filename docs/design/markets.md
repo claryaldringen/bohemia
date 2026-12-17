@@ -92,6 +92,12 @@ tom prodělala, a zlato se dál mění za mince podle váhy?“ odpověděl: „
 4. **Zlato** se dál mění za mince podle váhy, 2,4 g za minci.
 5. **Prémiové krajiny** počítají s týmiž hodnotami; cíl dorovnání je přeměřený
    ([prémiové krajiny](premium-landscapes.md) – Přeměřeno 16. 12. 2026).
+6. **Kožešiny u kupců** (Martin 17. 12. 2026 na „zvýšit množství kožešin na 300 a zároveň snížit váhu jedné
+   kožešiny z 1 kg na 0,2 kg?“: „ano“): kupec jich má na seznamu **300** (dřív 60) a kus váží **0,2 kg** – zaječí
+   nebo liščí kůže víc neváží a měšec karavany zůstane skoro stejný (3 328 → **3 350 mincí**; s kilovou kožešinou by
+   klesl na 2 240). Důvod: po přecenění podle práce dala karavana s deseti zastávkami za samotné kožešiny méně než
+   minci a nekoupila žádnou, teď jich koupí ≈ 210 za 3 mince. 300 není pevný strop – kolik kupec koupí, určuje díl
+   měšce, s jedinou vsí na trase i víc. Pod 75 kožešin (jedna mince) je kupec samotné nekoupí.
 
 ## Cíle, ne-cíle, anti-cíle
 
@@ -305,7 +311,7 @@ a čísla měšce v plánech 5 a 6):
    odjezdu (kupci jsou cizí). Mince tak vznikají jen platbou kupce a zanikají jen platbou kupci; stav vsi ani trhu kupci
    žádné mince nepřipíše (bez dna se do stavu zapsat nedá).
 2. **Peníze nákup neomezí** – kupec koupí ze svého seznamu, co je na trhu, kolik při ceně dne chce (bod 6); za průjezd
-   nejvýš zlato 1 000 g, med 100 kg, vosk 24 kg, kožešiny 60 a otroci 10 (seznam se nemění).
+   nejvýš zlato 1 000 g, med 100 kg, vosk 24 kg, kožešiny 60 (od 17. 12. 2026 300) a otroci 10 (seznam se nemění).
 3. **Cena dne:** kupec shání, kolik při ceně dne chce (bod 6), z toho, co je na trhu. Je-li zboží na trhu míň, než kupci
    shánějí, jeho cena v den kupců roste o `MARKET.priceStep` denně jako dřív – zastaví ji poptávka kupců, která s cenou
    klesá.
@@ -395,7 +401,7 @@ potřebovala – **všechny návrh Clauda**, kromě míst, kde je citovaný Mart
 4. **Měšec karavany** = cena plného nákladu za výchozí ceny v poměru seznamu (bod 3; Martin 6. 12. 2026: „Ano takhle
    to zní dobře“): ⌊Σ seznam × výchozí cena × nosnost ÷ Σ seznam × váha⌋. Nosnost = 4 čtyřkoláky (8 zvířat, 4 × 800 kg)
    a 8 lidí × 25 kg = **3 400 kg**; měšec seznamu (zlato 1 000 g, med 100 kg, víno 300 l, vosk 24 kg, kožešiny 60,
-   otroci 10) = **3 360 mincí**, ≈ 87 % hodnoty na zlato.
+   otroci 10) = **3 360 mincí**, ≈ 87 % hodnoty na zlato; od 17. 12. 2026 s 300 kožešinami po 0,2 kg **3 350 mincí**.
 5. **Díl zastávky** (bod 4; Martin 6. 12. 2026: „Ano, rozděl měšec na zastávky“): zastávka = ves s tržním dnem (mapa
    se dvěma vsemi jsou dvě zastávky); díl = ⌊mince v ruce ÷ zastávky před karavanou včetně této⌋ (vsi na zbytku plánu
    bez vsí s morem, o kterém kupci vědí) – poslední zastávka dostane celý zbytek. Díl je jen mez útraty kupců

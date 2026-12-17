@@ -944,22 +944,22 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
   const d = caravanDepartures(seed, YEAR)[0]!;
   const route = routeOf(seed, barePlan(seed, d));
 
-  it('dvě vsi na mapě, 10 zastávek před karavanou – díly 332 a 332', async () => {
+  it('dvě vsi na mapě, 10 zastávek před karavanou – díly 335 a 335', async () => {
     const w = world(seed);
     // dvě vsi na první mapě cesty, po jedné na dalších 8 mapách
     w.caravans.rows = [pairRow(route[0]!), ...route.slice(1, 9).map((c) => caravanRow(c))];
     w.caravans.worldRow = { day: START - 1, startedDay: START - 1 };
     await stepCaravans(w.deps, d.day);
-    expect(sharesOf(w.inbox, d.key)).toEqual([332, 332]);
+    expect(sharesOf(w.inbox, d.key)).toEqual([335, 335]);
     const c = w.caravans.caravans.get(d.key)!;
-    expect(c.purse).toBe(caravanPurse() - 2 * 332);
-    // měšec 3 328 (kožešiny podle práce, 16. 12. 2026): díl ⌊3 328 ÷ 10⌋ = 332, zbude 3 328 − 664
-    expect(c.purse).toBe(2_664);
+    expect(c.purse).toBe(caravanPurse() - 2 * 335);
+    // měšec 3 350 (kožešiny podle práce, 16. 12. 2026): díl ⌊3 350 ÷ 10⌋ = 335, zbude 3 350 − 670
+    expect(c.purse).toBe(2_680);
     const v = `v:${key(route[0]!)}`;
     // díl nosnosti – volná nosnost ÷ zastávky před karavanou (3 400 ÷ 10, pak 3 060 ÷ 9)
     expect(c.handed).toEqual([
-      { villageId: v, day: d.day, coins: 332, capacityKg: 340 },
-      { villageId: `${v}:b`, day: d.day, coins: 332, capacityKg: 340 },
+      { villageId: v, day: d.day, coins: 335, capacityKg: 340 },
+      { villageId: `${v}:b`, day: d.day, coins: 335, capacityKg: 340 },
     ]);
   });
 
@@ -1057,9 +1057,9 @@ describe('stepCaravans – měšec karavany (plán kupecké ekonomiky – Úloha
       costs: { honey: 0.2, furs: 1 },
     });
     expect(trades[1]).toMatchObject({ cargo: { honey: 200, furs: 2 } });
-    // volná nosnost (3 400 + 2 otroci po 25 kg − 400 kg medu − 5 kožešin) ÷ zastávky; předaný
+    // volná nosnost (3 400 + 2 otroci po 25 kg − 400 kg medu − 5 kožešin po 0,2 kg) ÷ zastávky; předaný
     // náklad nosnost drží dál
-    const free = CARAVANS.loadKg + 2 * CARAVANS.slaveCarryKg - 405;
+    const free = CARAVANS.loadKg + 2 * CARAVANS.slaveCarryKg - 401;
     expect(trades[0]!.capacityKg).toBeCloseTo(free / stops, 9);
     expect(trades[1]!.capacityKg).toBeCloseTo(free / stops, 9);
     const c = w.caravans.caravans.get(d.key)!;
