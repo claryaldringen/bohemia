@@ -230,8 +230,11 @@ export const ASSET_VALUE = {
   beeTreeKg:
     HIVES.honeyKgPerYear * TRADE_GOOD_VALUES.honey.valueKg +
     HIVES.waxKgPerYear * TRADE_GOOD_VALUES.wax.valueKg,
-  /** Náplav vyrýžovaný za tolik let od startu (gold.md – rýžování `PANNING`). */
-  placerYears: 5,
+  /**
+   * Náplavy rýžuje jeden vyučený rýžovník (řemeslník s dílnou – gold.md, Pravidla 1) každý den
+   * sezóny: duben až říjen (`PANNING.months`) = 214 dní. Návrh Clauda 19. 12. 2026.
+   */
+  placerSeasonDays: 214,
   /**
    * Hluboké zlato – plánovaná hodnota (hornictví hra zatím nemá): kg zlata v celém ložisku
    * (podíl 1); přijde s novinkou `deepGold` v roce, kdy ji mapa sídla pozná (discoveries.md –
@@ -283,12 +286,28 @@ export const ASSET_VALUE = {
 
 /** Lov navíc v honitbě – kg obilí za ha jejího lesa (wildlife.md – Honitba). */
 const HUNT_KG_PER_HA = (GAME.deer + GAME.boar) * WILDLIFE_CAPS.huntingGround.deerBoarTimes;
-/** Jeden náplav: `PANNING.placerG` g zlata bez práce rýžování (`gPerManDay`), za `placerYears` let. */
-const PLACER_KG = streamFor(
-  (PANNING.placerG * (GOLD_GRAM_KG - KG_PER_MAN_DAY / PANNING.gPerManDay)) /
-    ASSET_VALUE.placerYears,
-  ASSET_VALUE.placerYears,
-);
+/**
+ * Jeden náplav (gold.md – Výnos klesá se zbytkem náplavu, 6. 12. 2026): rýžovník rýžuje vždy na
+ * nejbohatším náplavu, takže náplavy mapy ubývají společně – výnos dne je `gPerManDay` × zbytek ÷
+ * plný náplav a pod `minYieldG` se nerýžuje (≈ 6 % zlata zůstane). Rok po roce: zlato roku bez
+ * práce rýžovníka, s vahou času; mapa se středním počtem náplavů (`sizes`), hodnota na jeden.
+ * Do 19. 12. 2026 se náplav počítal jako 1 500 g za 5 let po člověkodni na gram (264 kg).
+ */
+const PLACER_KG = ((): number => {
+  const placers = (ASSET_VALUE.sizes['gold-placers'][0] + ASSET_VALUE.sizes['gold-placers'][1]) / 2;
+  const fullG = PANNING.placerG * placers;
+  const days = ASSET_VALUE.placerSeasonDays;
+  const keep = detExp((-days * PANNING.gPerManDay) / fullG);
+  let share = 1;
+  let total = 0;
+  for (let year = 0; year < HORIZON && PANNING.gPerManDay * share >= PANNING.minYieldG; year++) {
+    const next = share * keep;
+    const kg = fullG * (share - next) * GOLD_GRAM_KG - days * KG_PER_MAN_DAY;
+    total += kg * detExp(-(year + 0.5) / TAU);
+    share = next;
+  }
+  return total / WEIGHT_SUM / placers;
+})();
 /**
  * Roky novinek mapy sídla, které mění hodnotu assetů (discoveries.md – Kalibrace krajiny): hlubinné
  * zlato a roštová hradba (první stavba z kamene lomu). Výřez sídla je nese (`SkeletonSlice.

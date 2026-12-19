@@ -879,7 +879,8 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // lom stejný, mění se jen assety (druhá část otisku); přijatý pokus beze změny.
   // 16. 12. 2026 – cíl 17 700 a hodnoty klády, kamene a kůže podle práce (premium-landscapes.md – Přeměřeno 16. 12. 2026).
   // 17. 12. 2026 – slepá ramena a ostrůvky (`side-arms.ts`): obě části otisku; přijatý pokus beze změny.
-  'confluence@rovně1': '1:3627b66a:116d2e6b',
+  // 19. 12. 2026 – hodnota náplavu podle klesajícího výnosu (199 kg místo 264): mění se jen assety.
+  'confluence@rovně1': '1:3627b66a:ea305e6a',
   // 2. 12. 2026 (T2d) – niva a Skalní meandr i na řece bez stezky (Martin: „Ano, dejme u nich
   // stezku jako jeden z assetů“): brod jen pro vesničany, bez stezky kostry a obchodu – dorovnají
   // jiné assety. Vrstvy (první část) i přijatý pokus jako na brodu – terén z kostry stezku nečte

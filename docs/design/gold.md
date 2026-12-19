@@ -226,8 +226,8 @@ za 44, resp. 87 let. Dřív se mapa vyrýžovala do posledního gramu za 21, res
 sám).
 
 Stav vsi se nemění (`goldPanned` nese vyrýžované gramy, zbytek je 1 500 g − vyrýžováno), převod
-není potřeba. Hodnota zlatonosného potoka v kalibraci prémiových krajin se zatím nepřepočítala
-([prémiové krajiny](premium-landscapes.md) – Otevřené otázky).
+není potřeba. Hodnota zlatonosného potoka v kalibraci prémiových krajin se přepočítala 19. 12. 2026
+([prémiové krajiny](premium-landscapes.md) – Otevřené otázky: 199 kg obilí za rok na náplav místo 264).
 
 ## Otevřené / Pro Martina
 

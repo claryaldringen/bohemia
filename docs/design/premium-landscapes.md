@@ -1004,18 +1004,18 @@ shodný na 1,00). Medián (10.–90. percentil) přes mapy s karavanami:
 
 **Hodnota jednoho kusu assetu** (kg obilí za rok s vahou času; návrh Clauda):
 
-| Asset                 | Kus                                 | Hodnota     | Z čeho                                                                        |
-| --------------------- | ----------------------------------- | ----------- | ----------------------------------------------------------------------------- |
-| brtě                  | 16 stromů (jako průsmyk)            | 770         | `HIVES` 6 kg medu × 6 + 0,4 kg vosku × 30 = 48 na strom                       |
-| honitba               | les průsmyku ≈ 105 ha               | 570         | jelení a prasata ještě jednou – 5,45 kg na ha lesa honitby                    |
-| lužní les             | les nivy do 1 km ≈ 185 ha           | 570         | prasata dvakrát – 3,1 kg na ha lesa                                           |
-| černozem              | 10 ha + 30 úrodnosti                | 310         | ≈ 1 kg za bod úrodnosti a ha (přílohová soustava)                             |
-| zlatonosný potok      | 1 kg zlata v náplavech              | 175         | 1 g = 37,5 kg obilí (mince 2,4 g = 90 kg) − práce 1 čd/g, vyrýžováno za 5 let |
-| hluboké zlato         | 50 kg zlata, hornictví od roku 1000 | 730         | jako výš, váha času od 500. roku hry 0,08 (od 4. 12. 2026 rok 1100 – níž)     |
-| lom                   | 30 m³ kamene ročně od roku 800      | 380         | kámen 60 kg/m³ − lámání 1 čd, váha od 300. roku 0,22                          |
-| železná ruda (bohatá) | rudiště                             | ≈ 0 hned    | ušetří 4 kg rudy na kg nástrojů = 0,07 čd; hodnota až s prodejem železa       |
-| dobrá hlína           | hliniště                            | ≈ 0 hned    | ušetří 0,75 kg hlíny na kg keramiky = 0,0025 čd                               |
-| pramen, teplé svahy   | –                                   | nepřevedeno | štěstí a jablka nemají převod na obilí                                        |
+| Asset                 | Kus                                 | Hodnota     | Z čeho                                                                                                                       |
+| --------------------- | ----------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| brtě                  | 16 stromů (jako průsmyk)            | 770         | `HIVES` 6 kg medu × 6 + 0,4 kg vosku × 30 = 48 na strom                                                                      |
+| honitba               | les průsmyku ≈ 105 ha               | 570         | jelení a prasata ještě jednou – 5,45 kg na ha lesa honitby                                                                   |
+| lužní les             | les nivy do 1 km ≈ 185 ha           | 570         | prasata dvakrát – 3,1 kg na ha lesa                                                                                          |
+| černozem              | 10 ha + 30 úrodnosti                | 310         | ≈ 1 kg za bod úrodnosti a ha (přílohová soustava)                                                                            |
+| zlatonosný potok      | 1 kg zlata v náplavech              | 133         | 1 g = 37,5 kg obilí (mince 2,4 g = 90 kg) − práce rýžovníka; výnos klesá se zbytkem, jeden rýžovník (19. 12. 2026; dřív 175) |
+| hluboké zlato         | 50 kg zlata, hornictví od roku 1000 | 730         | jako výš, váha času od 500. roku hry 0,08 (od 4. 12. 2026 rok 1100 – níž)                                                    |
+| lom                   | 30 m³ kamene ročně od roku 800      | 380         | kámen 60 kg/m³ − lámání 1 čd, váha od 300. roku 0,22                                                                         |
+| železná ruda (bohatá) | rudiště                             | ≈ 0 hned    | ušetří 4 kg rudy na kg nástrojů = 0,07 čd; hodnota až s prodejem železa                                                      |
+| dobrá hlína           | hliniště                            | ≈ 0 hned    | ušetří 0,75 kg hlíny na kg keramiky = 0,0025 čd                                                                              |
+| pramen, teplé svahy   | –                                   | nepřevedeno | štěstí a jablka nemají převod na obilí                                                                                       |
 
 (Tabulka výš je měření T1 – platné hodnoty assetů podle velikosti jsou v Dorovnání assety níž.)
 
@@ -1057,16 +1057,16 @@ který se na mapu nevejde, se vyřadí a směs se vylosuje znovu. Mapa nad cíle
 
 **Hodnota assetů podle velikosti** (kg obilí za rok s vahou času; meze velikosti návrh Clauda):
 
-| Asset            | Velikost                        | Meze     | Hodnota jednotky | Z čeho                                                                                        |
-| ---------------- | ------------------------------- | -------- | ---------------- | --------------------------------------------------------------------------------------------- |
-| brtě             | počet stromů                    | 8–40     | 48 na strom      | `HIVES` 6 kg medu × 6 + 0,4 kg vosku × 30                                                     |
-| honitba          | místo (les honitby)             | 1        | ≈ 570 (105 ha)   | jelení a prasata ještě jednou – 5,45 kg na ha lesa honitby; po položení skutečný les          |
-| zlatonosný potok | počet náplavů (1,5 kg zlata)    | 3–6      | 264 na náplav    | 1 g = 37,5 kg obilí − 1 čd/g, vyrýžováno za 5 let                                             |
-| hluboké zlato    | podíl ložiska (celé = 50 kg)    | 1/3–1    | 443 za celé      | **plánováno:** hornictví od roku 1100 (600. rok hry, váha 0,05; dřív 1000 – 731)              |
-| lom              | násobek 30 m³ kamene ročně      | 0,5–2    | 398              | kámen 60 kg/m³ − lámání 1 čd, od roštové hradby – rok 790 (290. rok hry, váha 0,23; dřív 378) |
-| železná ruda     | násobek 42 kg hřiven ročně      | 0,5–2,5  | 455              | úspora tavby krevelu 10,8 kg obilí na kg hřiven (T2g; T2f prodej 1 008, dřív 436)             |
-| keramická hlína  | násobek 500 kg keramiky ročně   | 0,5–2,5  | 398              | prodej keramiky od začátku, čistě 0,8 kg obilí na kg podle pravidel hrnčíře (dřív 302)        |
-| úrodná černozem  | hektary (jen odříznutý nováček) | 10–80 ha | ≈ 15 na ha       | +15 bodů úrodnosti na rovině bez lesa od vsi dál (přílohová soustava ≈ 1 kg za bod a ha)      |
+| Asset            | Velikost                        | Meze     | Hodnota jednotky | Z čeho                                                                                         |
+| ---------------- | ------------------------------- | -------- | ---------------- | ---------------------------------------------------------------------------------------------- |
+| brtě             | počet stromů                    | 8–40     | 48 na strom      | `HIVES` 6 kg medu × 6 + 0,4 kg vosku × 30                                                      |
+| honitba          | místo (les honitby)             | 1        | ≈ 570 (105 ha)   | jelení a prasata ještě jednou – 5,45 kg na ha lesa honitby; po položení skutečný les           |
+| zlatonosný potok | počet náplavů (1,5 kg zlata)    | 3–6      | 199 na náplav    | 1 g = 37,5 kg obilí − práce jednoho rýžovníka, výnos klesá se zbytkem (19. 12. 2026; dřív 264) |
+| hluboké zlato    | podíl ložiska (celé = 50 kg)    | 1/3–1    | 443 za celé      | **plánováno:** hornictví od roku 1100 (600. rok hry, váha 0,05; dřív 1000 – 731)               |
+| lom              | násobek 30 m³ kamene ročně      | 0,5–2    | 398              | kámen 60 kg/m³ − lámání 1 čd, od roštové hradby – rok 790 (290. rok hry, váha 0,23; dřív 378)  |
+| železná ruda     | násobek 42 kg hřiven ročně      | 0,5–2,5  | 455              | úspora tavby krevelu 10,8 kg obilí na kg hřiven (T2g; T2f prodej 1 008, dřív 436)              |
+| keramická hlína  | násobek 500 kg keramiky ročně   | 0,5–2,5  | 398              | prodej keramiky od začátku, čistě 0,8 kg obilí na kg podle pravidel hrnčíře (dřív 302)         |
+| úrodná černozem  | hektary (jen odříznutý nováček) | 10–80 ha | ≈ 15 na ha       | +15 bodů úrodnosti na rovině bez lesa od vsi dál (přílohová soustava ≈ 1 kg za bod a ha)       |
 
 - **Od kdy hra asset využívá** (T2f, 4. 12. 2026): hodnota se počítá od roku, kdy asset hra
   opravdu využívá – zboží trhu s cenou (`TRADE_GOOD_VALUES`), řemeslník, stavba (`fromYear`) –,
@@ -1299,12 +1299,14 @@ v práci teprve změří. **Louka do 600 m** = louka do 600 m od místa pro vesn
 - ~~Sdílená mřížka světa a kde začíná nový hráč~~ – hotové (vassalage.md, newcomers.md); otázky
   ke kostře jsou v [world-skeleton.md](world-skeleton.md) – Otevřené otázky.
 - Kdy ve světě přijdou které mechaniky (rok hornictví, lodí, mýta…) – plán pro kalibraci.
-- **Hodnota zlatonosného potoka po 6. 12. 2026** – kalibrace počítá náplav jako 1 500 g vyrýžovaných
-  za 5 let po 1 čd na gram (`ASSET_VALUE.placerYears`, `PLACER_KG`). Od 6. 12. 2026 výnos klesá se
-  zbytkem náplavu a pod prahem 0,056 g na člověkoden se nerýžuje ([gold.md](gold.md) – Výnos klesá
-  se zbytkem náplavu): vytěží se jen ≈ 94 % (1 416 g z náplavu), pomaleji a s rostoucí prací na
-  gram. Přepočet hodnoty typu a dorovnání assetů zatím neproběhly (návrh Clauda – přepočítat při
-  další kalibraci).
+- ~~**Hodnota zlatonosného potoka po 6. 12. 2026**~~ – přepočteno 19. 12. 2026 (návrh Clauda):
+  kalibrace dřív počítala náplav jako 1 500 g vyrýžovaných za 5 let po 1 čd na gram (264 kg obilí
+  za rok s vahou času). Od 6. 12. 2026 výnos klesá se zbytkem náplavu a pod prahem 0,056 g na
+  člověkoden se nerýžuje ([gold.md](gold.md) – Výnos klesá se zbytkem náplavu). Hodnota se teď
+  počítá rok po roce podle téhož pravidla: jeden vyučený rýžovník (214 dní sezóny) na mapě se
+  středním počtem náplavů (4,5), zlato roku bez jeho práce, s vahou času – **199 kg na náplav**
+  (`PLACER_KG`, `ASSET_VALUE.placerSeasonDays`); mapa se 3–6 náplavy 0,6–1,2 t místo 0,8–1,6 t,
+  rozdíl dorovnají jiné assety. Cíl výhody se nemění (náplavy jsou jen asset k dorovnání).
 - Hraniční průsmyk – má vyjít cennější než ostatní mapy? Přeměřeno 4. 12. 2026 – nevyjde, bez
   assetů je mezi nejchudšími mapami (Kalibrace – Změřeno – obchod z toku karavan); otázka pro
   Martina zůstává (plán mostů, Otázka 5). Zeptat se nad přeměřením (Kalibrace –
