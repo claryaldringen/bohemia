@@ -844,7 +844,8 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // náplavů) – mění se jen assety (druhá část otisku); přijatý pokus beze změny.
   // 17. 12. 2026 – slepá ramena a ostrůvky na průměrné mapě (`side-arms.ts`): typ je nemá, jen
   // úrodnost se počítá proti průměrné výšce průměrné mapy – o 1 bod méně na 1–5 % políček.
-  'meander-spur@brod1': '3:265213b7:41bcf3cb',
+  // 19. 12. 2026 – konec potoka dovedený do vody řeky (`stream-mouth.ts`): potok má o bod víc, 9 políček terénu u meandru se liší do 0,63 m; přijatý pokus beze změny.
+  'meander-spur@brod1': '3:2bfde234:8fabede6',
   // Soutok dvou toků (premium: 2 na výřezu rovně, 1. 12. 2026 – premium-landscapes.md, Soutok
   // dvou toků) – průchod 1 má vlastní soutok (`confluence` výš, beze změny); přijatá krajina
   // seedu 1. Rovina s loukami u soutoku, údolí do vrchoviny, ostrožna jako masiv Skalního meandru
@@ -900,7 +901,8 @@ const PREMIUM1_GOLDEN: Readonly<Record<string, string>> = {
   // 2,5, hluboké zlato 1, brtě 40, hlína 2,5, bez náplavů) – mění se jen assety (druhá část).
   // 17. 12. 2026 – slepá ramena a ostrůvky na průměrné mapě (`side-arms.ts`): typ je nemá, jen
   // úrodnost se počítá proti průměrné výšce průměrné mapy – o 1 bod méně na 1–5 % políček.
-  'meander-spur@rovně1': '3:265213b7:d2e51661',
+  // 19. 12. 2026 – konec potoka dovedený do vody řeky (`stream-mouth.ts`): potok má o bod víc, 9 políček terénu u meandru se liší do 0,63 m; přijatý pokus beze změny.
+  'meander-spur@rovně1': '3:2bfde234:01625e00',
 };
 
 /**

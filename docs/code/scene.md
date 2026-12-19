@@ -818,7 +818,8 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   řeka má čísla stanic od (k + 1) × `RIVER_STATION_BASE` (rákos, lekníny, ryby – vlastní los),
   zvuk vody bere nejhlasitější tok. Řeka prémie 1 je jediná řeka – ozdoby, ryby i zvuk jako dřív.
   Ústí: přítok končí v ose hlavního toku a potok mapy ve vodě řeky na její hladině (generátor –
-  `planMapStream`, konec osy potoka se prodlouží o políčko do řeky), hladina je bez schodu; konce
+  `planMapStream`, konec osy potoka se prodlouží o políčko do řeky; kde by prodloužení do vody
+  nedosáhlo, přidá generátor poslední bod potoka na břehu řeky směrem k její ose – `joinStreamMouth`), hladina je bez schodu; konce
   řeky kostry uvnitř mapy (pramen, ústí přítoku) se neprodlužují (`edgeEnds`). Proud hladiny
   v soutoku (`flowSampleAt`, `stream-geometry.ts`; `water.ts`): přítok končí v ose hlavního toku,
   takže nejbližší tok se uvnitř řeky střídá a hladina by ukázala šev, kde se náhle mění směr

@@ -595,7 +595,12 @@ Mapa kódu – podrobnosti k mechanikám (přesunuto z CLAUDE.md 21. 10. 2026). 
   → `chooseVillageSite(…, allowed)` ≥ `RIVER.villageMinCells` + 0,75 od os řek → ostrožna potoka
   (terén 2, smyčka ne k řece) → rovina kolem vsi bez zásahu do údolí řeky
   (`villageFlattenRiverCells` 3–11 políček od vody) → `carveStream(…, bedFloor)` s hladinou ústí
-  rovnou hladině řeky → skály u potoka (voda řeky se netesá) → výšky od nejnižšího políčka (i
+  rovnou hladině řeky → skály u potoka (voda řeky se netesá) → konec potoka do vody řeky
+  (`joinStreamMouth`, `skeleton/stream-mouth.ts`, 19. 12. 2026: osa vod prodlouží konec potoka
+  o políčko ve směru posledního úseku; když by do vody řeky nedosáhl – šikmo k břehu, počátek řeky
+  u pramene –, dostane potok poslední bod na břehu řeky směrem k nejbližšímu místu její osy; dřív
+  mezi potokem a řekou zůstávalo 2–10 m souše na většině map s pramenem a části map se dvěma
+  řekami, test `stream-mouth.test.ts`) → výšky od nejnižšího políčka (i
   hladiny řek). Když trasa řeky či potoka nevede, vrátí terén suché mapy bez `rivers` – pokus
   neprojde (`skeleton-rivers`). **Generátor:** čtvrtý parametr `skeleton?: SkeletonSlice | null`
   u `generateAcceptedLandscape`, `generateLandscape`, `generateLandscapeAttempt`; prázdný výřez

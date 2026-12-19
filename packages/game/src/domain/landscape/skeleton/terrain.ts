@@ -6,6 +6,7 @@ import { createRandom, deriveSeed, type Random } from '../random';
 import { buildStream, planStream, type ChannelSample, type StreamPlan } from '../stream';
 import { carveGullies, gullyBlockedCells } from '../gullies';
 import { withStreamFord } from '../stream-ford';
+import { joinStreamMouth } from './stream-mouth';
 import { placeWetlands, wetlandBlockedCells } from '../wetlands';
 import { planPromontory, sculptStreamRocks, type PromontoryPlan } from '../stream-rocks';
 import {
@@ -297,7 +298,7 @@ function riverTerrain(
       : null;
   if (gullies) heights.set(gullies.heights);
 
-  const streamPoints = samples.map((p, k): StreamPoint => {
+  const ownPoints = samples.map((p, k): StreamPoint => {
     const point = {
       x: p.x,
       y: p.y,
@@ -310,6 +311,8 @@ function riverTerrain(
       ? { ...point, bankLeft: sculpted.bankLeft[k]!, bankRight: sculpted.bankRight[k]! }
       : point;
   });
+  // Konec potoka až do vody řeky (`stream-mouth.ts`).
+  const streamPoints = joinStreamMouth(ownPoints, rivers);
   // Slepá ramena a ostrůvky (terén 2, `side-arms.ts`) – říční niva a skalní meandr mají vlastní tvary.
   const arms =
     version === 2 && options.floodplain !== true && options.incised !== true
