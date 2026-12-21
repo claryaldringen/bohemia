@@ -6,8 +6,9 @@ import type { Fortification } from './types';
 // branou je jeden úsek. Díly po ≈ 15 m (`FortSegment`) zůstávají jednotkou stavby, stáří
 // a průlomu – úsek se z nich vždy znovu spočítá, neukládá se, takže nová brána úsek rozdělí.
 // Otevřená čára (`Fortification.open`) se přes konec neobaluje: díly před první branou jsou úsek
-// bez brány na začátku (`gateSegment` null) a úsek poslední brány končí na konci čáry (návrh
-// Clauda – nejpřímější obdoba obvodu).
+// bez brány na začátku (`gateSegment` null – stejně jako první úsek `fortSectionSpans`; s první
+// branou v dílu 0 mu patří jen kus dílu 0 před bránou) a úsek poslední brány končí na konci čáry
+// (návrh Clauda – nejpřímější obdoba obvodu).
 
 /** Úsek opevnění mezi branami – indexy dílů v pořadí po směru hodin. */
 export interface FortSection {
@@ -20,8 +21,9 @@ export interface FortSection {
 /**
  * Úseky opevnění mezi branami v pořadí bran po obvodu (`gates` seřazené podle dílu). Obvod bez
  * brány je jeden úsek od dílu 0, s jednou branou jeden úsek od dílu s branou. Otevřená čára
- * (`open`): úsek před první branou (`gateSegment` null, jen když první brána není v dílu 0)
- * a úsek každé brány po další bránu nebo po konec čáry.
+ * (`open`): úsek před první branou (`gateSegment` null; s první branou v dílu 0 bez vlastních dílů
+ * – `segments` prázdné, najde ho `sectionOf` s `FORT_LEAD_SECTION`) a úsek každé brány po další
+ * bránu nebo po konec čáry.
  */
 export function fortSections(
   fort: Pick<Fortification, 'segments' | 'gates' | 'open'>,
@@ -36,11 +38,12 @@ export function fortSections(
   }
   if (fort.open) {
     // čára: díly před první branou zvlášť, každá brána po další bránu, poslední po konec čáry
+    // (úsek před první branou je vždy – s první branou v dílu 0 nemá žádný vlastní díl, jen kus
+    // dílu 0 před bránou, `sectionPieces`)
     const first = starts[0]!;
-    const lead: FortSection[] =
-      first > 0
-        ? [{ segments: Array.from({ length: first }, (_, k) => k), gateSegment: null }]
-        : [];
+    const lead: FortSection[] = [
+      { segments: Array.from({ length: first }, (_, k) => k), gateSegment: null },
+    ];
     return [
       ...lead,
       ...starts.map((start, k): FortSection => {
@@ -63,10 +66,33 @@ export function fortSections(
   });
 }
 
-/** Úsek, ve kterém leží díl `segment`; neznámý díl null. */
+/**
+ * Zástupný díl úseku před první branou otevřené čáry (`sectionOf`, vstupy akcí nad úsekem): stojí-li
+ * první brána v dílu 0, nemá ten úsek žádný vlastní díl, podle kterého by se dal najít (díl 0 patří
+ * úseku brány) – návrh Clauda.
+ */
+export const FORT_LEAD_SECTION = -1;
+
+/**
+ * Díl, kterým se úsek pozná ve vstupu akcí (`sectionOf`): díl brány na začátku, bez brány první
+ * díl úseku; úsek před první branou otevřené čáry bez vlastního dílu `FORT_LEAD_SECTION`.
+ */
+export function sectionKey(section: FortSection): number {
+  return section.gateSegment ?? section.segments[0] ?? FORT_LEAD_SECTION;
+}
+
+/**
+ * Úsek, ve kterém leží díl `segment`; neznámý díl null. `FORT_LEAD_SECTION` – úsek před první
+ * branou otevřené čáry (u obvodu a u čáry bez brány null).
+ */
 export function sectionOf(
   fort: Pick<Fortification, 'segments' | 'gates' | 'open'>,
   segment: number,
 ): FortSection | null {
-  return fortSections(fort).find((s) => s.segments.includes(segment)) ?? null;
+  const sections = fortSections(fort);
+  if (segment === FORT_LEAD_SECTION) {
+    const lead = sections[0];
+    return fort.open && sections.length > 1 && lead?.gateSegment === null ? lead : null;
+  }
+  return sections.find((s) => s.segments.includes(segment)) ?? null;
 }

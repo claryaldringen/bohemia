@@ -104,10 +104,12 @@ function rampartPieces(
 ): RampartPiece[] {
   const lengths = shapes.map((x) => x.lengthM);
   const gateSegs = [...new Set(fort.gates.map((g) => g.segment))];
-  const sections = section ? [section.gateSegment] : gateSegs.length > 0 ? gateSegs : [null];
+  // otevřená čára s branami má navíc úsek před první branou (`gateSegment` null)
+  const allSections = fort.open && gateSegs.length > 0 ? [null, ...gateSegs] : gateSegs;
+  const sections = section ? [section.gateSegment] : allSections.length > 0 ? allSections : [null];
   const result: RampartPiece[] = [];
   for (const gateSegment of sections) {
-    for (const piece of sectionPieces(lengths, fort.gates, gateSegment)) {
+    for (const piece of sectionPieces(lengths, fort.gates, gateSegment, fort.open === true)) {
       const seg = fort.segments.find((s) => s.index === piece.index);
       if (!seg) continue;
       const view = piece.part === undefined ? seg : gatePartView(seg, piece.part);
@@ -188,6 +190,8 @@ export function startRampartAddition(
     'rampart',
     only,
     pieces.map((p) => p.range),
+    undefined,
+    fort.open === true,
   );
   if (!check.ok) return { ok: false, reason: check.reason ?? 'Sem val nepatří.' };
   const rank = new Map(
@@ -253,7 +257,9 @@ export function startMoatFill(
   const outline = outlineOf(landscape, fort);
   const section = sectionOf(fort, input.segment);
   if (!outline || !section) return { ok: false, reason: FORT_UNKNOWN };
-  const ditch = section.segments.some((i) => {
+  // úsek před první branou otevřené čáry v dílu 0 nemá vlastní díl – příkop má díl té brány
+  const scope = section.segments.length > 0 ? section.segments : [0];
+  const ditch = scope.some((i) => {
     const seg = fort.segments.find((s) => s.index === i);
     return (
       seg !== undefined && seg.demolishedDay === undefined && layerBuilt(segmentRampart(fort, seg))

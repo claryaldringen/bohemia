@@ -1,3 +1,4 @@
+import { enclosureAreaM2, type FortEnclosure } from '../../war/fort-enclosure';
 import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import type { GridGeometry } from '../placement/square-grid';
 import { fortOutlineOf, type FortShapeSource } from './convert';
@@ -5,8 +6,19 @@ import { fortOutlineOf, type FortShapeSource } from './convert';
 // Útočiště (fortifications.md – Útočiště): kdo stihne doběhnout, schová se i s dobytkem, dokud
 // je místo; plocha z nakresleného obvodu. Čistá doména pro válku.
 
-/** Plocha útočiště v m² – uvnitř vnitřní hrany pásu; bez platné plochy 0. */
-export function refugeCapacity(geo: GridGeometry, fort: FortShapeSource): number {
+/**
+ * Plocha útočiště v m² – uvnitř vnitřní hrany pásu; bez platné plochy 0. Otevřená čára
+ * (Opevnění opřené o terén – Útočiště): průchozí zem, kterou uzavírá s terénem – s uzávěrou
+ * `enclosure` opevnění vsi (`villageEnclosure`) plocha hradby s pořadím `index` v ní
+ * (`enclosureAreaM2` – společnou plochu víc hradeb má jen první); bez uzávěry 0.
+ */
+export function refugeCapacity(
+  geo: GridGeometry,
+  fort: FortShapeSource,
+  enclosure: FortEnclosure | null = null,
+  index = -1,
+): number {
+  if (fort.open) return enclosure && index >= 0 ? enclosureAreaM2(enclosure, index) : 0;
   return fortOutlineOf(geo, fort)?.innerAreaM2 ?? 0;
 }
 

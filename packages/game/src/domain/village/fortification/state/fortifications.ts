@@ -45,7 +45,11 @@ import { currentLord } from '../../people/dynasty';
 import { DIRECTION_VECTORS } from '../../trade/trail-axis';
 import { obstacleChangesAt, recordClearedObstacles } from '../../core/obstacles';
 import type { Walk } from '../../paths/walking';
-import { checkFortificationPlacement } from '../../placement/placement-fortifications';
+import {
+  checkFortificationPlacement,
+  validFortPoints,
+} from '../../placement/placement-fortifications';
+import { orientOpenFort } from './fortification-open';
 import { placementVillageOf } from '../../placement/placement-village';
 import { DEMOLITION } from '../../rules/rules-buildings';
 import { FORTIFICATIONS } from '../../rules/rules-fortifications';
@@ -287,9 +291,28 @@ export function fortStonePlan(
   };
 }
 
-/** Průměr bodů lomené čáry obvodu – odtud se hledají nejbližší stromy ke kácení. */
+/**
+ * Průměr bodů lomené čáry obvodu – odtud se hledají nejbližší stromy ke kácení. Otevřená čára:
+ * bod v půli její délky posunutý dovnitř (vpravo ve směru bodů) o šířku pásu.
+ */
 export function outlineCenter(outline: FortOutline): RoadPoint {
   const line = outline.polyline;
+  if (outline.open) {
+    const half = outline.lengthM / 2;
+    let k = 0;
+    while (k + 2 < line.length && outline.stations[k + 1]! <= half) k++;
+    const a = line[k]!;
+    const b = line[k + 1] ?? a;
+    const ex = b[0] - a[0];
+    const ez = b[1] - a[1];
+    const len = Math.sqrt(ex * ex + ez * ez);
+    if (!(len > 0)) return { x: a[0], z: a[1] };
+    const t = Math.min(1, Math.max(0, (half - outline.stations[k]!) / len));
+    return {
+      x: a[0] + ex * t + (ez / len) * outline.bandM,
+      z: a[1] + ez * t - (ex / len) * outline.bandM,
+    };
+  }
   let x = 0;
   let z = 0;
   for (const [px, pz] of line) {
@@ -395,6 +418,11 @@ export function pushWork(
 export interface FortificationInput {
   points: readonly Point[];
   kind: FortKind;
+  /**
+   * Otevřená čára místo obvodu (fortifications.md – Opevnění opřené o terén): body se nespojí do
+   * kruhu, směr kreslení je libovolný – stranu vnitřku určí server (`orientOpenFort`).
+   */
+  open?: true;
 }
 
 /**
@@ -403,7 +431,9 @@ export interface FortificationInput {
  * umístění (`checkFortificationPlacement`), brány samy na průsečících s pevnými cestami (jinak
  * jedna u dvorce), překážky v pásu osadníci odstraní hned (dospělé stromy dají klády), val a široké
  * hradby vezmou kusy polí a sadů pod pásem. Klády a kámen předem (`pushWork`). Stavba po úsecích od
- * brány nejblíž dvorci. Vstupní stav nemění.
+ * brány nejblíž dvorci. Otevřená čára (`input.open` – Opevnění opřené o terén): body server napřed
+ * seřadí vnitřkem vpravo (`orientOpenFort`); čára, která s terénem nic neuzavírá, se postaví taky
+ * (Martin 21. 12. 2026: postavit jde, jen nechrání). Vstupní stav nemění.
  */
 export function startFortification(
   state: VillageState,
@@ -417,12 +447,23 @@ export function startFortification(
   if (input.kind === 'walkway') return { ok: false, reason: FORT_WALKWAY_NEW };
   const year = wallYearReason(input.kind, day, state);
   if (year) return { ok: false, reason: year };
+  const open = input.open === true;
+  const village = placement ?? placementVillageOf(state, day);
+  // neplatné body (ne pole čísel) odmítne kontrola – orientace je čte jen platné
+  const points =
+    open && validFortPoints(input.points)
+      ? orientOpenFort(state, day, landscape, input.points, input.kind)
+      : input.points;
   const check = checkFortificationPlacement(
     landscape,
-    placement ?? placementVillageOf(state, day),
+    village,
     obstacles,
-    input.points,
+    points,
     input.kind,
+    undefined,
+    undefined,
+    true,
+    open,
   );
   if (!check.ok || !check.outline) {
     return { ok: false, reason: check.reason ?? 'Sem opevnění nepatří.' };
@@ -453,6 +494,7 @@ export function startFortification(
   (next.fortifications ??= []).push({
     id,
     points: outline.points.map((p): Point => [p[0], p[1]]),
+    ...(open ? { open: true as const } : {}),
     kind: input.kind,
     segments: shapes.map((s) => ({ index: s.index, builtDay: null, state: 1 })),
     gates,
@@ -505,6 +547,7 @@ export function startFortificationUpgrade(
       undefined,
       undefined,
       false,
+      fort.open === true,
     );
     if (!check.ok || !check.outline) {
       return { ok: false, reason: check.reason ?? 'Sem palisáda nepatří.' };
@@ -686,6 +729,8 @@ export function fortGateNotes(
 ): Pick<NonNullable<Construction['fortNote']>, 'gates' | 'around'> {
   if (section.gateSegment === null || shapes.length === 0) return {};
   const last = section.segments[section.segments.length - 1] ?? section.gateSegment;
+  // otevřená čára: poslední úsek končí koncem čáry, ne branou (přes konec se neobaluje)
+  if (fort.open && last + 1 >= fort.segments.length) return {};
   const endSegment = (last + 1) % fort.segments.length;
   const from = fort.gates.find((g) => g.segment === section.gateSegment);
   const to = fort.gates.find((g) => g.segment === endSegment);
@@ -732,6 +777,7 @@ function demolitionPlan(
     shapes.map((x) => x.lengthM),
     fort.gates,
     section.gateSegment,
+    fort.open === true,
   );
   if (pieces.length === 0) return { reason: FORT_SECTION_GATE_ONLY };
   const parts: DemolitionPiece[] = [];

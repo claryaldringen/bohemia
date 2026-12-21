@@ -12,6 +12,11 @@ export interface PlaceFortificationInput {
   /** Body obvodu ve světě (m) – návrh hry upravený hráčem; tvar a kontroly přepočítá server. */
   points: (readonly [number, number])[];
   kind: FortKind;
+  /**
+   * Otevřená čára místo obvodu (fortifications.md – Opevnění opřené o terén) – hradba od srázu
+   * k srázu; směr bodů je libovolný, stranu vnitřku určí server.
+   */
+  open?: true;
 }
 
 /**
@@ -35,7 +40,7 @@ export function placeFortification(
         state.lastDay,
         input.landscape,
         obstaclesOf(input.landscape),
-        { points: input.points, kind: input.kind },
+        { points: input.points, kind: input.kind, ...(input.open ? { open: true } : {}) },
         villageNetWalk(state, state.lastDay, input.landscape, obstaclesOf(input.landscape)),
       ),
   );

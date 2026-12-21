@@ -71,6 +71,7 @@ export * from './fortification/state/fortification-gate-use';
 export * from './fortification/state/fortification-gate-gap';
 export * from './fortification/state/fortification-proposal';
 export * from './fortification/state/fortification-reroute';
+export * from './fortification/state/fortification-open';
 export { fortDefenders } from './steward/steward-fortification';
 export { raidHiding } from './fortification/state/raid-day';
 export * from './people/relocation';

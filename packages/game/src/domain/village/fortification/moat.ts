@@ -142,7 +142,8 @@ export function moatSegments(landscape: Landscape, fort: Fortification, segment:
   const order = [...section.segments];
   if (fort.open) {
     // otevřená čára: díl s branou na konci úseku jen když za úsekem ještě nějaký díl je
-    const end = order[order.length - 1]! + 1;
+    // (úsek před první branou v dílu 0 nemá vlastní díl – jen díl té brány)
+    const end = (order[order.length - 1] ?? -1) + 1;
     if (end < n) order.push(end);
   } else if (section.gateSegment !== null) {
     const end = (order[order.length - 1]! + 1) % n;

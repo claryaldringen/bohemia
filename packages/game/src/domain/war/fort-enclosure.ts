@@ -94,6 +94,53 @@ export function fortEnclosure(
   return terrainEnclosure(marchTerrain(l), lines, passages);
 }
 
+/** Kolik naposledy použitých uzávěr drží paměť na jedno pole opevnění (dny, mosty a cesty). */
+const MEMO_DAYS = 4;
+const villageMemo = new WeakMap<
+  Landscape,
+  WeakMap<
+    readonly Fortification[],
+    { day: number; bridges: unknown; roads: unknown; enclosure: FortEnclosure }[]
+  >
+>();
+
+/**
+ * Uzávěra opevnění vsi v den `day` (pořadí hradeb jako `village.fortifications`); null, když ves
+ * nemá žádnou otevřenou hradbu – pro vsi jen s obvody se nic nepočítá. Z paměti podle identity
+ * krajiny a pole opevnění, dne a identity mostů a cest (stav vsi je neměnný – tentýž objekt a den
+ * = tatáž uzávěra); pole drží slabě, na jedno nejvýš `MEMO_DAYS` naposledy použitých.
+ */
+export function villageEnclosure(
+  landscape: Landscape,
+  village: Pick<VillageState, 'fortifications' | 'bridges' | 'roads'>,
+  day: number,
+): FortEnclosure | null {
+  const forts = village.fortifications;
+  if (!forts || !forts.some((f) => f.open === true)) return null;
+  let byForts = villageMemo.get(landscape);
+  if (!byForts) {
+    byForts = new WeakMap();
+    villageMemo.set(landscape, byForts);
+  }
+  let known = byForts.get(forts);
+  if (!known) {
+    known = [];
+    byForts.set(forts, known);
+  }
+  const at = known.findIndex(
+    (k) => k.day === day && k.bridges === village.bridges && k.roads === village.roads,
+  );
+  if (at >= 0) {
+    const [hit] = known.splice(at, 1);
+    known.unshift(hit!);
+    return hit!.enclosure;
+  }
+  const enclosure = fortEnclosure(landscape, forts, enclosurePassages(village, day));
+  known.unshift({ day, bridges: village.bridges, roads: village.roads, enclosure });
+  if (known.length > MEMO_DAYS) known.pop();
+  return enclosure;
+}
+
 /**
  * Uzávěra čar `lines` na terénu `t`: vyplnění od okraje mapy po stranách buněk (úhlopříčně se mezi
  * dvěma překážkami neprojde – jako pochod) přes všechno kromě srázu, hluboké vody a čar hradeb;

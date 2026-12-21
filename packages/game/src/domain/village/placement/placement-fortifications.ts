@@ -26,7 +26,7 @@ import {
 } from './placement-land';
 import { withWarning } from './placement-fields';
 import { type PlacementCheck, type PlacementVillage, fail } from './placement-types';
-import { type Point, polygonsOverlap } from './polygon';
+import { type Point, pointInPolygon, polygonsOverlap } from './polygon';
 import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import { sacredSitesFor } from '../people/desecration';
 import { tilesUnder } from './squares';
@@ -40,6 +40,8 @@ export const FORT_TOO_SMALL = 'Opevnění chce plochu aspoň 900 m².';
 export const FORT_OUTSIDE = 'Opevnění musí ležet uvnitř krajiny sídla.';
 export const FORT_BAD_POINTS = 'Neplatné body opevnění.';
 export const FORT_TOO_FEW = 'Obvod chce aspoň 4 body.';
+/** Otevřená čára (Opevnění opřené o terén) – nejméně 2 body. */
+export const FORT_LINE_TOO_FEW = 'Hradba chce aspoň 2 body.';
 export const FORT_SHARP = 'Tady je ohyb moc ostrý.';
 export const FORT_CROSSING = 'Obvod se nesmí křížit.';
 /** Vylepšení úseku – ohyb úseku je na cílový druh ostřejší než jeho nejmenší ohyb. */
@@ -76,8 +78,30 @@ export interface FortBandSpan {
   inM: number;
 }
 
-/** Nejmenší vzdálenost dvou uzavřených lomených čar (m) – stačí vědět, jestli je pod `limit`. */
-function closerThan(a: readonly Point[], b: readonly Point[], limit: number): boolean {
+/** Lomená čára opevnění – uzavřený obvod (bez opakovaného prvního bodu), nebo otevřená čára. */
+interface FortLine {
+  line: readonly Point[];
+  open: boolean;
+}
+
+/** Úsečky lomené čáry – uzavřená i s úsečkou z posledního bodu do prvního. */
+function edgeCount(l: FortLine): number {
+  return l.open ? Math.max(0, l.line.length - 1) : l.line.length;
+}
+
+/** Kříží se úsečky `a`–`b` a `c`–`d` (vlastním průsečíkem; dotyk hlídá vzdálenost)? */
+function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
+  const side = (o: Point, p: Point, q: Point): number =>
+    (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const d1 = side(c, d, a);
+  const d2 = side(c, d, b);
+  const d3 = side(a, b, c);
+  const d4 = side(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+/** Nejmenší vzdálenost dvou lomených čar (m) – stačí vědět, jestli je pod `limit`. */
+function closerThan(a: FortLine, b: FortLine, limit: number): boolean {
   const near = (p: Point, q0: Point, q1: Point): number => {
     const ex = q1[0] - q0[0];
     const ez = q1[1] - q0[1];
@@ -89,15 +113,57 @@ function closerThan(a: readonly Point[], b: readonly Point[], limit: number): bo
     return dx * dx + dz * dz;
   };
   const l2 = limit * limit;
-  const test = (from: readonly Point[], to: readonly Point[]): boolean =>
-    from.some((p) => to.some((q, k) => near(p, q, to[(k + 1) % to.length]!) <= l2));
+  const test = (from: FortLine, to: FortLine): boolean => {
+    const edges = edgeCount(to);
+    return from.line.some((p) => {
+      for (let k = 0; k < edges; k++) {
+        if (near(p, to.line[k]!, to.line[(k + 1) % to.line.length]!) <= l2) return true;
+      }
+      return false;
+    });
+  };
   return test(a, b) || test(b, a);
+}
+
+/**
+ * Dotýkají se dvě opevnění? Dva uzavřené obvody jako dřív (překryv ploch – i jeden v druhém –
+ * nebo blízkost čar). S otevřenou čárou (fortifications.md – Opevnění opřené o terén): čáry se
+ * kříží, jsou si blíž než `limit`, nebo otevřená čára leží uvnitř uzavřeného obvodu – čára se
+ * přes konec neobaluje a plochu nemá (návrh Clauda – nejpřímější obdoba obvodu).
+ */
+function linesTouch(a: FortLine, b: FortLine, limit: number): boolean {
+  if (!a.open && !b.open) {
+    return polygonsOverlap(a.line, b.line) || closerThan(a, b, limit);
+  }
+  if (closerThan(a, b, limit)) return true;
+  const ea = edgeCount(a);
+  const eb = edgeCount(b);
+  for (let i = 0; i < ea; i++) {
+    for (let j = 0; j < eb; j++) {
+      if (
+        crosses(
+          a.line[i]!,
+          a.line[(i + 1) % a.line.length]!,
+          b.line[j]!,
+          b.line[(j + 1) % b.line.length]!,
+        )
+      ) {
+        return true;
+      }
+    }
+  }
+  // bez křížení leží čára celá uvnitř uzavřeného obvodu, nebo celá venku – stačí jeden bod
+  if (!b.open && b.line.length >= 3 && a.line.length > 0 && pointInPolygon(a.line[0]!, b.line)) {
+    return true;
+  }
+  return !a.open && a.line.length >= 3 && b.line.length > 0 && pointInPolygon(b.line[0]!, a.line);
 }
 
 /**
  * Obvody jiných opevnění vsi, kterých se obvod `outline` dotkne (nebo leží uvnitř, či kolem) –
  * prázdné, když se nedotkne ničeho. `outM` – pás přes křivku ven po celém obvodu, `pieces` – kusy
- * vyhrazeného pásu jen části obvodu (mezera stavěná znovu).
+ * vyhrazeného pásu jen části obvodu (mezera stavěná znovu). Otevřené čáry (kandidát i jiná
+ * opevnění) se přes konec neobalují (`linesTouch`).
  */
 function touchedOther(
   landscape: Landscape,
@@ -107,15 +173,14 @@ function touchedOther(
   pieces: readonly Point[][] = [],
 ): Point[][] {
   const others = village?.fortifications ?? [];
+  const mine: FortLine = { line: outline.polyline, open: outline.open };
   return others.flatMap((f) => {
     const other = fortOutlineOf(landscape, f);
     if (!other) return [];
+    const theirs: FortLine = { line: other.polyline, open: other.open };
     const touches =
-      polygonsOverlap(outline.polyline, other.polyline) ||
-      closerThan(outline.polyline, other.polyline, TOUCH_MARGIN_M + outM) ||
-      pieces.some(
-        (p) => polygonsOverlap(p, other.polyline) || closerThan(p, other.polyline, TOUCH_MARGIN_M),
-      );
+      linesTouch(mine, theirs, TOUCH_MARGIN_M + outM) ||
+      pieces.some((p) => linesTouch({ line: p, open: false }, theirs, TOUCH_MARGIN_M));
     return touches ? [other.polyline] : [];
   });
 }
@@ -129,8 +194,8 @@ function bandInside(landscape: Landscape, band: readonly Point[][]): boolean {
   );
 }
 
-/** Body ze vstupu – konečná čísla, nejvýš `FORTIFICATIONS.outline.maxPoints`; jinak null. */
-function validPoints(points: readonly Point[]): boolean {
+/** Jsou body ze vstupu platné – konečná čísla, nejvýš `FORTIFICATIONS.outline.maxPoints`? */
+export function validFortPoints(points: readonly Point[]): boolean {
   return (
     Array.isArray(points) &&
     points.length <= FORTIFICATIONS.outline.maxPoints &&
@@ -153,7 +218,10 @@ function validPoints(points: readonly Point[]): boolean {
  * opevněním v celém vyhrazeném pásu druhu (`reservedBand`, i ven přes křivku – Martin 12. 12.
  * 2026: „stavba opevnění ať je rovnou tak široká, aby se tam vešly všechna pozdější vylepšení“);
  * kusy obvodu (`FortPieceRange` – mezera stavěná znovu, úsek vedený jinudy) totéž jen v těchto
- * kusech, jinde pás `only`. Překážky a díly polí bere jen pás, jak se postaví. Stav nemění.
+ * kusech, jinde pás `only`. Překážky a díly polí bere jen pás, jak se postaví. `open` – otevřená
+ * čára (`Fortification.open`, fortifications.md – Opevnění opřené o terén): body v zadaném pořadí
+ * (pás vpravo), nejméně 2 body, plocha se nehlídá; ostatní kontroly stejné jako u obvodu. Stav
+ * nemění.
  */
 export function checkFortificationPlacement(
   landscape: Landscape,
@@ -164,9 +232,11 @@ export function checkFortificationPlacement(
   only?: ReadonlyMap<number, number | FortBandSpan>,
   bendRanges?: readonly (readonly [number, number])[],
   reserve: boolean | readonly FortPieceRange[] = only === undefined,
+  open = false,
 ): FortPlacementCheck {
-  if (!validPoints(points)) return { ...fail(FORT_BAD_POINTS), ...NONE };
-  const outline = fortificationOutline(points, kind);
+  if (!validFortPoints(points)) return { ...fail(FORT_BAD_POINTS), ...NONE };
+  const outline = fortificationOutline(points, kind, open);
+  const tooFew = open ? FORT_LINE_TOO_FEW : FORT_TOO_FEW;
   const shaped = { ...NONE, outline };
   if (outline && only) {
     // vylepšení úseku: obvod už stojí – ohyb cílového druhu jen v dílech úseku
@@ -181,7 +251,7 @@ export function checkFortificationPlacement(
     const where = shape.at ? { points: [{ x: shape.at[0], z: shape.at[1] }] } : undefined;
     const reason =
       shape.error === 'too-few'
-        ? FORT_TOO_FEW
+        ? tooFew
         : shape.error === 'sharp'
           ? FORT_SHARP
           : shape.error === 'crossing'
@@ -189,7 +259,7 @@ export function checkFortificationPlacement(
             : FORT_TOO_SMALL;
     return { ...fail(reason, where), ...shaped };
   }
-  if (!outline) return { ...fail(FORT_TOO_FEW), ...NONE };
+  if (!outline) return { ...fail(tooFew), ...NONE };
   const band = only
     ? [...only].flatMap(([index, width]) =>
         (typeof width === 'number'

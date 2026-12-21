@@ -1079,3 +1079,53 @@ gateCloseTick)` (bere plochu místo opevnění): kdo přijde, až je útočník 
 - Rozhodování a útočiště správce: `steward-fortification.ts`, krok `fortificationStep` v `steward-extras.ts` – podrobnosti `docs/code/village-steward.md` (Opevnění podle hrozby).
 - **Ochrana druhu místo násobku** (fortifications.md – Hradby a obrana, Správce; Úloha 15): `FortPlan = { wall: WallKind | null; rampart; water }` (vždy celý obvod), `planProtection(plan, obsazenost)` = (ochrana hradby + valu + `protectionMoat` za vodní příkop) × obsazenost, nejvýš 1 – jen s obránci, pasivní část zrušena 9. 11. 2026 (Martin: „Hradba je prostě jen fyzická překážka“), obsazenost `fortOccupancy(fortDefenders(state, day), délka)` (muži 16–44 × 5 m ÷ délka). `fortValue(state, day, plan, threat, { lengthM, kgPerManDay, from, years, men })` → `gain = H × raidLossManDays × protectionScale × (ochrana plánu − ochrana dneška)`, `cost = stavba (planCost: fortificationCost hradby z dnešní, val, strouha ¼ čd na 1 m, kácení chybějících klád a lámání chybějícího kamene 1 čd) + přírůstek údržby (upkeepPer100MYear) × horizont`. Horizont `fortHorizonYears(plan, from, režim)` = Růst 25 / Obnova 5 let, nejvýš životnost nové hradby (val a voda nehnijí). `fortPlanOf(fort)` – nejnižší hradba dílů, val jen dostavěný všude, voda jen v celém obvodu. Čísla `FORTIFICATIONS.protection` (plot 0,04, palisáda 0,4, ochoz 0,5, roštová a komorová 0,55, val 0,1), `protectionMoat` (0,1 × obsazenost) a `protectionScale` (0,2 – srovná přínos s Martinovými cíli při hrozbě 1 a ztrátě nájezdu v tisících čd; cíle platí pro ≈ 0,17–0,24) jsou návrh Clauda, měření nájezdů NPC se nedělá (Martin 9. 11. 2026); tabulka hodnot před a po v návrhu (Správce). Testy cílů (`steward-fortification.test.ts` – typická ves 60 i 100 lidí nic, 150 lidí na 900 m palisáda a stojící palisádě se nevyplatí ochoz ani val, roštová a komorová ne; integrační ves má 2 obránce, proto stádo + 30 krav a val se zkouší na palisádě s ochozem).
 - **Obvod správce** `stewardFortificationFor(state, landscape, obstacles, day, kind)` → `{ points, lengthM }` – návrh kolem celého jádra vsi (`stewardFortificationProposal`), odstup po 5 m, dokud návrh neprojde kontrolou a útočiště nepojme lidi a dobytek + 20 %; záměr `{ kind: 'fortification', points, fortKind }`.
+
+## Otevřená hradba opřená o terén (`open`, `war/fort-enclosure.ts`)
+
+Návrh: fortifications.md – Opevnění opřené o terén, Návrh hradby přes šíji (Martin 2. a 21. 12. 2026).
+Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřeného obvodu.
+
+- **Stav**: `Fortification.open?: true` (volitelné – staré vsi beze změny, žádný převod). Body se
+  nespojují do kruhu, **vnitřek je vpravo ve směru bodů**; pořadí určuje server při založení.
+- **Geometrie** (`fortification/`): `fortificationOutline(points, kind, open)` – `openFortPoints`
+  nechá pořadí bodů (nejméně 2), křivka má krajní body domyšlené zrcadlením, lomená čára obsahuje
+  i poslední bod (`runs` o jeden míň než bodů čáry), `areaM2` i `innerAreaM2` jsou 0;
+  `FortOutline.open`. `fortOutlineOf` čte `open` z opevnění. Díly ≈ 15 m (`fortSegments`), pás
+  (`band.ts`), stěny, brány (`autoGates`, `roadGates`), cena, chátrání a vylepšení jako u obvodu, jen
+  se nic neobaluje přes konec. Uzavřený obvod vychází bit po bitu jako dřív.
+- **Úseky** (`sections.ts`, `section-spans.ts`): čára s branami má navíc úsek před první branou
+  (`gateSegment` null – v `fortSections` i ve `fortSectionSpans`) a úsek poslední brány končí koncem
+  čáry. Stojí-li první brána v dílu 0, nemá úsek před ní vlastní díl (`segments` prázdné, patří mu
+  jen kus dílu 0 před bránou – `sectionPieces(…, null, true)`); ve vstupu akcí nad úsekem (zboření,
+  vylepšení, val, příkop) ho označí zástupný díl `FORT_LEAD_SECTION` (−1), který zná `sectionOf`.
+  `sectionKey(section)` vrací díl, kterým se úsek pozná (díl brány, jinak první díl, jinak −1).
+  „Vylepšit vše“ a val pod celou hradbu berou u čáry i tento úsek. Úsek bez brány na začátku nejde
+  vést jinudy (`rerouteFortification` – jako obvod bez brány).
+- **Umístění** – `checkFortificationPlacement(…, reserve, open)`: poslední volitelný parametr; tvar
+  přes `fortShapeError` (nejméně 2 body – `FORT_LINE_TOO_FEW`, ohyb, křížení, plocha se nehlídá),
+  ostatní kontroly (krajina, voda, stavby, výchoz, posvátné místo, pás) stejné. Dotyk s jiným
+  opevněním (`linesTouch` v `placement-fortifications.ts`): dva obvody jako dřív; s čárou křížení,
+  blízkost bez obalení přes konec, nebo čára uvnitř cizího obvodu (návrh Clauda – obdoba „obvod
+  v obvodu“). Vylepšení plotu, úseku a val pod hradbou předávají `open` opevnění.
+- **Založení** – `startFortification` se vstupem `FortificationInput.open` (use-case
+  `placeFortification` – `PlaceFortificationInput.open`, záměr `FortificationIntent.open`). Body
+  napřed seřadí `orientOpenFort(state, day, landscape, points, kind)`
+  (`state/fortification-open.ts`): uzávěra stávajících opevnění s kandidátem a `enclosedSide` –
+  `'left'` body obrátí; neuzavírá-li čára nic, je vnitřek strana k sídlu vsi (`villageSeat`, podle
+  nejbližší úsečky čáry), bez sídla pořadí zůstane. **Čáru, která nic neuzavírá, akce neodmítne**
+  (Martin 21. 12. 2026: postavit jde, jen nechrání). `outlineCenter` čáry je bod v půli délky
+  posunutý dovnitř o šířku pásu (odtud se hledají stromy ke kácení).
+- **Uzávěra** (`war/fort-enclosure.ts`): `fortEnclosure(landscape, forts, passages)` vyplní mřížku
+  pochodu (`marchTerrain`) od okraje mapy přes všechno kromě srázu, hluboké vody a čar hradeb;
+  kam nedošlo, je uvnitř. Průchody `enclosurePassages(village, day)` – stojící mosty a osy cest.
+  Konec čáry se opře o sráz či vodu do `FORTIFICATIONS.outline.openEndReachM`. `fortEnclosed`,
+  `enclosureContains`, `enclosureAreaM2` (společnou plochu víc hradeb má jen první), `leakPath`
+  (cesta ven pro rozhraní), `enclosedSide`; `terrainEnclosure` nad syntetickým terénem pro testy.
+  `villageEnclosure(landscape, village, day)` – uzávěra vsi z paměti (`WeakMap` podle krajiny a pole
+  `fortifications`, k tomu den a identita mostů a cest); **null, když ves otevřenou hradbu nemá**.
+- **Co je uvnitř**: `fortsContaining(geo, forts, points, enclosure?)` – bod v ploše otevřené hradby
+  `i` vrací `i` (bez uzávěry u čáry null); `refugeCapacity(geo, fort, enclosure?, index?)` – plocha
+  útočiště otevřené hradby je `enclosureAreaM2` (bez uzávěry 0). Volající ve válce uzávěru zatím
+  nepředávají (další etapa).
+- Testy: `fortification/__tests__/open-outline.test.ts`, `war/__tests__/fort-enclosure.test.ts`,
+  `fortification/state/__tests__/fortification-open.test.ts`.

@@ -131,12 +131,14 @@ function upgradePlan(
   if (input.segment !== null && !section) return { reason: FORT_UNKNOWN };
   // úseky mezi branami – jeden, nebo všechny („Vylepšit vše“)
   const gateSegs = [...new Set(fort.gates.map((g) => g.segment))];
-  const sections = section ? [section.gateSegment] : gateSegs.length > 0 ? gateSegs : [null];
+  // otevřená čára s branami má navíc úsek před první branou (`gateSegment` null)
+  const allSections = fort.open && gateSegs.length > 0 ? [null, ...gateSegs] : gateSegs;
+  const sections = section ? [section.gateSegment] : allSections.length > 0 ? allSections : [null];
   const order = fortWorkOrder(shapes.length, fort.gates, villageAnchor(state));
   const rank = new Map(order.map((index, k) => [index, k]));
   const pieces: UpgradePiece[] = [];
   for (const gateSegment of sections) {
-    for (const piece of sectionPieces(lengths, fort.gates, gateSegment)) {
+    for (const piece of sectionPieces(lengths, fort.gates, gateSegment, fort.open === true)) {
       const seg = fort.segments.find((s) => s.index === piece.index);
       if (!seg) continue;
       const view = piece.part === undefined ? seg : gatePartView(seg, piece.part);
@@ -246,6 +248,7 @@ export function startSectionUpgrade(
       only,
       ranges,
       reserve,
+      fort.open === true,
     );
     if (!check.ok) return { ok: false, reason: check.reason ?? 'Sem taková hradba nepatří.' };
     cleared = { ids: check.obstacleIds, trees: check.clearedTrees };

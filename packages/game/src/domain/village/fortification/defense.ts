@@ -1,3 +1,4 @@
+import { enclosureContains, type FortEnclosure } from '../../war/fort-enclosure';
 import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import { pointInPolygon } from '../placement/polygon';
 import type { GridGeometry } from '../placement/square-grid';
@@ -12,7 +13,7 @@ import {
 import { gateChord, gateClosed, type FortGate } from './gates';
 import { layerBuilt, segmentIsOpen, segmentRampart, segmentState } from './life';
 import { fortOutlineOf } from './convert';
-import { outlinePointAt, type FortOutline } from './outline';
+import { outlinePointAt } from './outline';
 import { fortSegments } from './segments';
 import type { Fortification, FortSegment } from './types';
 
@@ -130,27 +131,26 @@ export function fortGaps(
 }
 
 /**
- * Leží bod uvnitř obvodu opevnění (uvnitř křivky)? Otevřená čára plochu nemá – její vnitřek
- * dopočítá vyplnění mřížky (Opevnění opřené o terén – Co je uvnitř), tady vždy ne.
- */
-function insideArea(outline: FortOutline, p: RoadPoint): boolean {
-  if (outline.open) return false;
-  return pointInPolygon([p.x, p.z], outline.polyline);
-}
-
-/**
  * Pro každý bod pořadí opevnění (v `forts`), uvnitř jehož obvodu (křivky) leží; null mimo všechna
  * (fortifications.md – Obrana bez násobku: za opevněním se skupina nevzdá, dokud útočník nestojí
- * uvnitř obvodu). Obvod každého opevnění se spočítá jednou.
+ * uvnitř obvodu). Obvod každého opevnění se spočítá jednou. Otevřená čára plochu nemá – její
+ * vnitřek je plocha, kterou uzavírá s terénem (Opevnění opřené o terén – Co je uvnitř): s uzávěrou
+ * `enclosure` těchže opevnění ve stejném pořadí (`villageEnclosure`) bod v té ploše
+ * (`enclosureContains`); bez uzávěry u čáry vždy ne.
  */
 export function fortsContaining(
   geo: GridGeometry,
   forts: readonly Fortification[],
   points: readonly RoadPoint[],
+  enclosure: FortEnclosure | null = null,
 ): (number | null)[] {
   const outlines = forts.map((fort) => fortOutlineOf(geo, fort));
   return points.map((p) => {
-    const i = outlines.findIndex((outline) => outline !== null && insideArea(outline, p));
+    const i = outlines.findIndex((outline, k) => {
+      if (outline === null) return false;
+      if (outline.open) return enclosure !== null && enclosureContains(enclosure, k, p);
+      return pointInPolygon([p.x, p.z], outline.polyline);
+    });
     return i < 0 ? null : i;
   });
 }

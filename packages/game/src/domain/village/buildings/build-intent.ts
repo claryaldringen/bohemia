@@ -195,6 +195,8 @@ export interface FortificationIntent {
   kind: 'fortification';
   points: Point[];
   fortKind: FortKind;
+  /** Otevřená čára místo obvodu (Opevnění opřené o terén); chybí = uzavřený obvod. */
+  open?: true;
 }
 
 /** Vylepšení opevnění – plot na palisádu, nebo nástavba na val (fortifications.md – Druhy). */
@@ -446,7 +448,7 @@ function applyIntent(
         day,
         landscape,
         obstacles,
-        { points: intent.points, kind: intent.fortKind },
+        { points: intent.points, kind: intent.fortKind, ...(intent.open ? { open: true } : {}) },
         villageNetWalk(state, day, landscape, obstacles),
         place(),
       );
