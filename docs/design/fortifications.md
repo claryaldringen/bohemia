@@ -1319,6 +1319,43 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
   (premium-landscapes.md – Kalibrace, Obrana plošiny).
 - Návrh, jak hráč takovou hradbu kreslí, jak ji správce volí a jak vojsko hledá cestu, přijde
   zvlášť ke schválení.
+- **Před spuštěním** (Martin 19. 12. 2026 – na otázku, jestli hradbu přes šíji dodělat před
+  1. 1. 2027, nebo po něm: „2“ = dodělat před spuštěním; kalibrace prémiových krajin ji počítá
+        od roku 500).
+- **Kreslení: otevřená čára od srázu k srázu** (Martin 21. 12. 2026 – ze dvou cest, uzavřený
+  obvod s úseky zadarmo na terénu, nebo otevřená čára, vybral „2“). Hráč klade body přes šíji,
+  konce leží na neprůchodném svahu nebo u řeky bez brodu; co je uvnitř, dopočítá hra.
+- **Neuzavřená hradba postavit jde, jen nechrání** (Martin 21. 12. 2026 – „1“): hráč staví, kdy
+  chce; při kreslení hra u kurzoru ukáže, že ves uzavřená není, a zvýrazní místo, kudy se dá
+  projít. Dokud mezera zůstane, vojsko jí projde a útočiště nefunguje. Plošina se dvěma šíjemi
+  dostane dvě čáry a chránit začnou, až stojí obě.
+- **Řeka nezamrzá** (Martin 21. 12. 2026 – na otázku, jestli nechat řeku nezamrzající, takže
+  plošinu chrání celý rok: „Ano“). Zamrzá jen stojatý vodní příkop (prosinec až únor); řeku
+  vojsko celý rok přejde jen brodem nebo po mostě.
+
+#### Návrh hradby přes šíji (návrh Clauda, 21. 12. 2026; Martin 21. 12. 2026: „Ano“)
+
+Vše níž plyne z rozhodnutí výš a z dnešních pravidel hradeb; nové pravidlo navíc tu není.
+
+- **Co je překážka:** totéž, co vojsko nepřejde na tažení – sráz, skála, hluboká voda řeky.
+  Brod a stojící most překážka nejsou; kdo je chce zavřít, postaví před ně hradbu (další čáru
+  nebo delší čáru po vlastním břehu). Za povodně jsou brody zavřené jako dnes.
+- **Co je uvnitř:** všechno, odkud se nedá dojít na okraj mapy jinudy než přes hradbu nebo její
+  bránu. Hra to počítá z téže mřížky, po které chodí vojsko, takže „chráněno“ znamená přesně
+  „vojsko se tam bez přechodu hradby nedostane“. Vede-li cesta ven mimo hradbu, ves uzavřená
+  není a hra tu cestu při kreslení i potom ukáže.
+- **Cena a stavba:** platí se a staví jen skutečná hradba – metry čáry, druhy, vylepšení, val,
+  příkop, údržba i chátrání jako u obvodu. Terén nestojí nic.
+- **Brána:** čára má brány jako obvod (kde ji kříží cesta; hráč je smí přidat a přesunout).
+- **Útočiště:** plocha uvnitř = všechna průchozí zem mezi hradbou a překážkami (bez vody a srázu).
+  Velká plošina tak pojme víc lidí a dobytka než malé hradiště se stejně dlouhou hradbou.
+- **Obrana:** obránci stojí jen na hradbě (jeden na 5 m, brány a věže jako dnes); záloha čeká
+  uvnitř. Útočník přechází jen hradbu – žebřík, sekání, oheň, podkop beze změny. Krátkou hradbu
+  přes šíji tedy udrží málo mužů; to je výhoda, kterou cena prémiových map počítá.
+- **Uzavřený obvod zůstává** – hráč kreslí buď obvod, nebo čáru. Čára, jejíž konce hráč spojí,
+  je obvod.
+- **Správce:** při hrozbě porovná obvod kolem vsi a čáru přes šíji a postaví, co za stejnou
+  ochranu stojí míň práce.
 
 ## Později
 
