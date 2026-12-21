@@ -35,6 +35,7 @@ import type { FortKind } from '../types';
 /** Důvody u kurzoru (fortifications.md – Obvod). */
 export const FORT_OVER_BUILDING = 'Opevnění nevede přes obydlí.';
 export const FORT_OVER_WATER = 'Opevnění nevede přes vodu.';
+export const FORT_OVER_OUTCROP = 'Stojí tu skalní výchoz – ten osadníci neodstraní.';
 export const FORT_TOUCHES = 'Opevnění se nesmí dotknout jiného.';
 export const FORT_TOO_SMALL = 'Opevnění chce plochu aspoň 900 m².';
 export const FORT_OUTSIDE = 'Opevnění musí ležet uvnitř krajiny sídla.';
@@ -332,7 +333,7 @@ export function checkFortificationPlacement(
   }
   const status = obstacleStatus(village?.obstacleChanges);
   if (checked.some((polygon) => outcropUnder(obstacles, status, polygon))) {
-    return { ...fail('Stojí tu skalní výchoz – ten osadníci neodstraní.'), ...shaped };
+    return { ...fail(FORT_OVER_OUTCROP), ...shaped };
   }
   const sites = sacredSitesFor(village, obstacles);
   for (const shape of shapes) {

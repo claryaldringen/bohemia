@@ -5,12 +5,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import {
-  FORT_LINE_MIN_POINTS,
   FORT_MIN_POINTS,
-  extendLine,
+  appendPoint,
   insertPoint,
   joinLineEnds,
-  openLoopAt,
   movePoint,
   nearestOnLoop,
   nearestPoint,
@@ -55,12 +53,17 @@ export interface FortEditContext {
 
 type FortMode = Extract<PlacementMode, { kind: 'fort-points' }>;
 
-/** Stisk levého tlačítka – nad bodem tah bodu, jinde (po puštění) klik na obvod. */
+/**
+ * Stisk levého tlačítka – nad bodem tah bodu, na spojnici tah vloží bod a rovnou ho táhne, jinde
+ * (po puštění) klik.
+ */
 interface Press {
   pointerId: number;
   from: { x: number; y: number };
   /** Bod, který se táhne (index); null – stisk mimo body. */
   index: number | null;
+  /** Místo na křivce pod stiskem (stisk na spojnici mezi body, bez Ctrl) – tam přibude bod. */
+  grab: FortEditPoint | null;
   /** Bod terénu pod stiskem. */
   at: Point;
   remove: boolean;
@@ -86,11 +89,16 @@ interface Step {
  * konci (`mode.fixedEnds` – úsek od brány k bráně, demolition.md – Rozhodnutí) jsou body otevřená trasa
  * od brány k bráně: konce nejdou chytit ani ubrat, bod přibude jen na trase.
  *
- * Hradba přes šíji (fortifications.md – Opevnění opřené o terén; `mode.allowOpen`): Ctrl + klik na
- * obvod mezi dvěma body ho tam rozpojí – body jsou pak otevřená čára (nejméně 2). Klik na čáru
- * přidá bod, klik mimo ni čáru prodlouží od bližšího konce, konce se táhnou jako ostatní body.
- * Konec přetažený na druhý konec nebo klik na konec čáry ji spojí zpět v obvod („Čára, jejíž konce
- * hráč spojí, je obvod.“). Čára, která ves neuzavírá, položit jde – u kurzoru je varování
+ * Spojnici mezi body jde uchopit a ohnout jako v kreslicích programech: stisk a tažení na křivce
+ * tam vloží bod a rovnou ho táhne (klik bez tažení bod jen přidá).
+ *
+ * Hradba přes šíji (fortifications.md – Kreslení čáry; `mode.allowOpen`, `setLine`): v režimu čáry
+ * hra nic nenavrhuje a hráč kliká jednotlivé body – každý klik do terénu přidá bod na konec čáry,
+ * od posledního bodu vede ke kurzoru náhled další spojnice. Ctrl + klik bod ubere (i poslední),
+ * klik na první bod (nebo konec přetažený na druhý konec) čáru uzavře v obvod („Čára, jejíž konce
+ * hráč spojí, je obvod.“). Kde přímá spojnice vede terénem, na kterém hradba stát nesmí, čára se
+ * sama ohne (`mode.bend` – po přidání bodu a po puštění taženého bodu, ne při pohybu myši); vložené
+ * body jsou běžné body čáry. Čára, která ves neuzavírá, položit jde – u kurzoru je varování
  * a cesta ven svítí žlutě (`FortPointsPreview.leak`); počítá se jen po změně bodů, při tažení ne.
  */
 export class FortPointsEditor implements ActivePlacement {
@@ -101,6 +109,12 @@ export class FortPointsEditor implements ActivePlacement {
   private press: Press | null = null;
   private rightDown: { x: number; y: number } | null = null;
   private hover: number | null = null;
+  /** Režim čáry – hráč kliká jednotlivé body, hra nic nenavrhuje. */
+  private line = false;
+  /** Bod terénu pod kurzorem – náhled další spojnice čáry. */
+  private cursor: Point | null = null;
+  /** Kurzor leží na křivce mezi body – stisk tam vloží bod. */
+  private edgeHover = false;
   private screen: { x: number; y: number } | null = null;
   private removeHeld = false;
   private dirty = true;
@@ -162,26 +176,63 @@ export class FortPointsEditor implements ActivePlacement {
   setCursor(point: Point | null, screen: { x: number; y: number } | null): void {
     if (this.done) return;
     this.screen = point ? screen : null;
-    if (point && this.points === null) {
+    if (this.drawing() && !this.press && !samePoint(point, this.cursor)) this.dirty = true;
+    this.cursor = point;
+    if (point && this.points === null && !this.line) {
       this.points = this.mode.propose(point).map(([x, z]): FortEditPoint => [x, z]);
       this.dirty = true;
     }
     const press = this.press;
-    if (press && press.index !== null && point && this.points) {
-      if (screen && distance(screen, press.from) > CLICK_SLOP_PX) press.dragged = true;
-      if (press.dragged) {
+    if (press && (press.index !== null || press.grab) && point && this.points) {
+      if (!press.dragged && screen && distance(screen, press.from) > CLICK_SLOP_PX) {
+        if (press.index === null && press.grab) {
+          // tah za spojnici: v místě stisku přibude bod a táhne se dál
+          const more = insertPoint(this.points, press.grab, this.isRoute());
+          if (more) {
+            this.points = more;
+            press.index = more.indexOf(press.grab);
+          }
+          press.grab = null;
+        }
+        if (press.index !== null) press.dragged = true;
+      }
+      if (press.dragged && press.index !== null) {
         this.points = movePoint(this.points, press.index, [point[0], point[1]]);
         this.dirty = true;
       }
     } else if (!press) {
       const hover = point ? this.handleAt(point, screen) : null;
-      if (hover !== this.hover) {
+      const edgeHover = point !== null && hover === null && this.edgeAt(point) !== null;
+      if (hover !== this.hover || edgeHover !== this.edgeHover) {
         this.hover = hover;
+        this.edgeHover = edgeHover;
         this.dirty = true;
       }
     }
     this.updateCursorStyle();
     this.report();
+  }
+
+  /**
+   * Přepne kreslení: čára (hráč kliká jednotlivé body, hra nic nenavrhuje) nebo obvod (hra ho
+   * navrhne u kurzoru). Rozkreslené body zahodí. Čáru nejde zapnout u úseku od brány k bráně.
+   */
+  setLine(line: boolean): void {
+    if (this.done || this.press || line === this.line) return;
+    if (line && this.mode.allowOpen !== true) return;
+    this.line = line;
+    this.history = [];
+    this.points = line ? [] : null;
+    this.open = line;
+    this.hover = null;
+    this.edgeHover = false;
+    this.preview = null;
+    this.checked = null;
+    disposeAll(this.meshes);
+    this.dirty = true;
+    this.updateCursorStyle();
+    this.report();
+    this.context.requestRender();
   }
 
   /** Volá scéna každý snímek – náhled se přepočítá nejvýš po PREVIEW_INTERVAL_MS. */
@@ -249,6 +300,7 @@ export class FortPointsEditor implements ActivePlacement {
     if (!at) return;
     const screen = { x: event.offsetX, y: event.offsetY };
     const index = this.handleAt(at, screen);
+    const remove = event.ctrlKey || event.metaKey;
     try {
       this.context.canvas.setPointerCapture(event.pointerId);
     } catch {
@@ -258,8 +310,9 @@ export class FortPointsEditor implements ActivePlacement {
       pointerId: event.pointerId,
       from: screen,
       index,
+      grab: index === null && !remove ? this.edgeAt(at) : null,
       at,
-      remove: event.ctrlKey || event.metaKey,
+      remove,
       dragged: false,
       before: this.points,
     };
@@ -285,6 +338,8 @@ export class FortPointsEditor implements ActivePlacement {
       if (joined) {
         this.points = joined;
         this.open = false;
+      } else if (press.index !== null) {
+        this.bendAround(press.index);
       }
       this.dirty = true;
       return;
@@ -292,39 +347,30 @@ export class FortPointsEditor implements ActivePlacement {
     const points = this.points;
     if (!points) return;
     if (press.index !== null) {
-      // Ctrl + klik na bod ho ubere (nejméně 4, u čáry 2); klik bez Ctrl bod jen chytí – jen
-      // klik na konec otevřené čáry ji spojí v obvod
+      // Ctrl + klik na bod ho ubere (nejméně 4, u čáry i poslední); klik bez Ctrl bod jen chytí –
+      // jen klik na první bod otevřené čáry ji spojí v obvod
       if (press.remove) {
         const fewer = removePoint(points, press.index, this.minPoints());
         if (fewer) this.edit(fewer);
-      } else if (this.open && points.length >= 3 && this.isEnd(press.index)) {
+      } else if (this.drawing() && points.length >= 3 && press.index === 0) {
         this.edit(points, false);
       }
       return;
     }
-    // otvor po bráně má jen pevné konce (D45); Ctrl + klik bod neubere
-    if (this.mode.fixedRoute === true) return;
-    const route = this.mode.fixedEnds === true;
-    const line = route || this.open;
-    const edge = this.preview?.outline?.[0];
-    const near = edge ? nearestOnLoop(edge, press.at[0], press.at[1], line) : null;
-    const onEdge = near !== null && near.distance <= Math.max(EDGE_PICK_M, this.mode.bandM);
-    if (press.remove) {
-      // Ctrl + klik na obvod mezi body ho tam rozpojí – hradba přes šíji (otevřená čára)
-      if (onEdge && !line && this.mode.allowOpen === true) {
-        this.edit(openLoopAt(points, near.point), true);
-      }
+    // otvor po bráně má jen pevné konce (D45); Ctrl + klik mimo bod nic neubere
+    if (this.mode.fixedRoute === true || press.remove) return;
+    if (press.grab) {
+      // klik na křivku (do šířky pásu, nejméně 2 m od vnějšího okraje) na ni přidá bod
+      const more = insertPoint(points, press.grab, this.isRoute());
+      if (more) this.edit(more);
       return;
     }
-    if (!onEdge) {
-      // klik mimo otevřenou čáru ji prodlouží od bližšího konce
-      const longer = this.open ? extendLine(points, [press.at[0], press.at[1]]) : null;
-      if (longer) this.edit(longer);
-      return;
-    }
-    // klik na obvod (do šířky pásu, nejméně 2 m od vnějšího okraje) přidá bod na křivku
-    const more = insertPoint(points, near.point, line);
-    if (more) this.edit(more);
+    if (!this.drawing()) return;
+    // klik do terénu přidá bod na konec čáry; spojnice přes terén, kde hradba nestojí, se ohne
+    const longer = appendPoint(points, [press.at[0], press.at[1]]);
+    if (!longer) return;
+    const bent = longer.length >= 2 ? this.mode.bend?.(longer, longer.length - 2) : null;
+    this.edit(bent?.map(([x, z]): FortEditPoint => [x, z]) ?? longer);
   };
 
   private readonly onPointerCancel = (): void => {
@@ -390,10 +436,48 @@ export class FortPointsEditor implements ActivePlacement {
     this.updateCursorStyle();
   }
 
-  /** Nejméně bodů – obvod 4, otevřená čára 2, trasa úseku jinudy jen pevné konce. */
+  /** Nejméně bodů – obvod 4, kreslená čára žádný, trasa úseku jinudy jen pevné konce. */
   private minPoints(): number {
     if (this.mode.fixedEnds) return 2;
-    return this.open ? FORT_LINE_MIN_POINTS : FORT_MIN_POINTS;
+    return this.open ? 0 : FORT_MIN_POINTS;
+  }
+
+  /** Kreslí hráč otevřenou čáru bod po bodu (ne trasu s pevnými konci)? */
+  private drawing(): boolean {
+    return this.open && !this.mode.fixedEnds;
+  }
+
+  /** Jsou body trasa s konci (otevřená čára nebo úsek od brány k bráně), ne obvod? */
+  private isRoute(): boolean {
+    return this.mode.fixedEnds === true || this.open;
+  }
+
+  /**
+   * Místo na křivce u bodu terénu `at` (do šířky pásu, nejméně EDGE_PICK_M od vnějšího okraje) –
+   * tam klik přidá bod a tah spojnici ohne; mimo křivku a u otvoru po bráně null.
+   */
+  private edgeAt(at: Point): FortEditPoint | null {
+    if (this.mode.fixedRoute === true) return null;
+    const edge = this.preview?.outline?.[0];
+    const near = edge ? nearestOnLoop(edge, at[0], at[1], this.isRoute()) : null;
+    if (!near || near.distance > Math.max(EDGE_PICK_M, this.mode.bandM)) return null;
+    return near.point;
+  }
+
+  /**
+   * Po puštění taženého bodu `index` čáry: spojnice k sousedním bodům, které vedou terénem, kde
+   * hradba stát nesmí, se ohnou (`mode.bend`). Jen kreslená čára – obvod se neohýbá.
+   */
+  private bendAround(index: number): void {
+    const bend = this.mode.bend;
+    if (!bend || !this.points || !this.drawing()) return;
+    let points = this.points;
+    // napřed spojnice za bodem – vložené body neposunou index spojnice před ním
+    for (const segment of [index, index - 1]) {
+      if (segment < 0 || segment >= points.length - 1) continue;
+      points = bend(points, segment)?.map(([x, z]): FortEditPoint => [x, z]) ?? points;
+    }
+    this.points = points;
   }
 
   /** Je bod `index` konec otevřené čáry (ne trasy s pevnými konci)? */
@@ -461,9 +545,11 @@ export class FortPointsEditor implements ActivePlacement {
     if (this.mode.fixedEnds && (index === 0 || index === n - 1)) return null;
     const p = points[index]!;
     // konec otevřené čáry má jen jednoho souseda
-    const neighbours = this.isEnd(index)
-      ? [points[index === 0 ? 1 : n - 2]!]
-      : [points[(index + n - 1) % n]!, points[(index + 1) % n]!];
+    const neighbours = (
+      this.isEnd(index)
+        ? [points[index === 0 ? 1 : n - 2]]
+        : [points[(index + n - 1) % n], points[(index + 1) % n]]
+    ).filter((q) => q !== undefined && q !== p) as FortEditPoint[];
     const gap = Math.min(...neighbours.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])));
     const reach = Math.max(least, Math.min(radius, gap * HANDLE_GAP_SHARE));
     return Math.hypot(p[0] - point[0], p[1] - point[1]) <= reach ? index : null;
@@ -475,8 +561,12 @@ export class FortPointsEditor implements ActivePlacement {
       : this.hover !== null
         ? this.removeHeld
           ? 'not-allowed'
-          : 'grab'
-        : 'crosshair';
+          : this.drawing() && this.hover === 0 && (this.points?.length ?? 0) >= 3
+            ? 'pointer'
+            : 'grab'
+        : this.edgeHover && !this.removeHeld
+          ? 'copy'
+          : 'crosshair';
     if (this.context.canvas.style.cursor !== style) this.context.canvas.style.cursor = style;
   }
 
@@ -485,7 +575,10 @@ export class FortPointsEditor implements ActivePlacement {
     this.dirty = false;
     disposeAll(this.meshes);
     const points = this.points;
-    if (!points) return;
+    if (!points) {
+      this.report();
+      return;
+    }
     // při tažení bodu rychlý náhled bez uzávěry – cesta ven se dopočítá po puštění
     const quick = this.press?.dragged === true;
     if (this.checked !== points || !this.preview || (this.checkedQuick && !quick)) {
@@ -515,6 +608,14 @@ export class FortPointsEditor implements ActivePlacement {
     if (leak.length > 0) {
       this.meshes.push(this.lineMesh('fort-edit-leak', leak, 'draw', 0.7, true));
     }
+    // náhled další spojnice čáry – od posledního bodu ke kurzoru (klik tam přidá bod)
+    const last = points[points.length - 1];
+    if (last && this.cursor && this.drawing() && !this.press && this.hover === null) {
+      if (!this.edgeHover && !this.removeHeld) {
+        const next: Point[] = [[last[0], last[1]], this.cursor];
+        this.meshes.push(this.lineMesh('fort-edit-next', [next], 'draw', 0.3, true));
+      }
+    }
     // body obvodu – kroužky; bod pod kurzorem (a tažený) větší, s Ctrl červený (ubere se)
     const active = this.press?.index ?? this.hover;
     const rings = points.map(([x, z], i) => ring(x, z, i === active ? HANDLE_M * 1.4 : HANDLE_M));
@@ -539,6 +640,7 @@ export class FortPointsEditor implements ActivePlacement {
       screen: this.screen,
       cost: preview?.check.ok ? (preview.cost ?? null) : null,
       variant: this.mode.variant,
+      fortDraw: this.mode.allowOpen === true ? (this.line ? 'line' : 'loop') : null,
     });
   }
 
@@ -586,6 +688,10 @@ function ring(x: number, z: number, r: number): Point[] {
     out.push([x + Math.cos(t) * r, z + Math.sin(t) * r]);
   }
   return out;
+}
+
+function samePoint(a: Point | null, b: Point | null): boolean {
+  return a === b || (a !== null && b !== null && a[0] === b[0] && a[1] === b[1]);
 }
 
 function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {

@@ -1352,10 +1352,43 @@ Vše níž plyne z rozhodnutí výš a z dnešních pravidel hradeb; nové pravi
 - **Obrana:** obránci stojí jen na hradbě (jeden na 5 m, brány a věže jako dnes); záloha čeká
   uvnitř. Útočník přechází jen hradbu – žebřík, sekání, oheň, podkop beze změny. Krátkou hradbu
   přes šíji tedy udrží málo mužů; to je výhoda, kterou cena prémiových map počítá.
-- **Uzavřený obvod zůstává** – hráč kreslí buď obvod, nebo čáru. Čára, jejíž konce hráč spojí,
-  je obvod.
+- **Uzavřený obvod zůstává** – hráč kreslí buď obvod, nebo čáru (jak, říká Kreslení čáry níž).
+  Čára, jejíž konce hráč spojí, je obvod.
 - **Správce:** při hrozbě porovná obvod kolem vsi a čáru přes šíji a postaví, co za stejnou
   ochranu stojí míň práce.
+
+#### Kreslení čáry (Martin 21. 12. 2026)
+
+Martin 21. 12. 2026: „Ať hráč kliká jednotlivé body. Čára, která povede terénem tak, že by tam
+hradba nešla postavit, se ohne - to se bude hodit třeba přistavbě hradeb na sklaních ostrozích.
+čáru bude možné také úchopit a ohnout, jak je to běžné v kreslicích programech. Po potvrzení
+tlačítkem se začne stavět“
+
+- **Dva způsoby kreslení – dvě ikony u kladiva** (návrh Clauda): **Obvod** (jako dosud – hra ho
+  navrhne kolem jádra vsi a hráč ho upraví) a **Čára**. U úseku od brány k bráně volba není.
+- **Čára: hráč kliká jednotlivé body.** Hra nic nenavrhuje. Každý klik do terénu přidá bod na konec
+  čáry; od posledního bodu vede ke kurzoru náhled další spojnice. Pás, cena u kurzoru, brány,
+  varování „Hradba ves neuzavírá – dá se obejít.“ a cesta ven se kreslí průběžně od dvou bodů.
+  Ctrl + klik bod ubere (i poslední), klik na první bod čáru uzavře v obvod, Backspace vrátí
+  poslední úpravu.
+- **Čára se sama ohne, kde hradba stát nesmí.** Vede-li přímá spojnice dvou po sobě jdoucích bodů
+  přes vodu, skalní výchoz (sráz je skála – landscape.md) nebo za okraj krajiny, hra mezi ně vloží
+  body tak, aby hradba vedla po nejbližší zemi, kde stát smí – typicky po hraně skalního ostrohu.
+  Vložené body jsou běžné body čáry: hráč je může táhnout i ubrat. Když se cesta nenajde, spojnice
+  zůstane přímá a důvod se ukáže u kurzoru jako dosud. Stavby vsi, posvátný dub a jiné opevnění čára
+  neobchází – zůstávají chybou u kurzoru (návrh Clauda).
+  - Jak se ohyb hledá (návrh Clauda): nejkratší cesta po mřížce s krokem 2,5 m v okně kolem
+    spojnice, s odstupem od vody a skal o vyhrazený pás druhu a 2,5 m (pak 5 m) navíc; z cesty
+    zůstanou jen rohy a výsledek musí projít stejnou kontrolou jako na serveru. Počítá se při
+    přidání bodu a po puštění taženého bodu, ne při pohybu myši. Ohýbá se jen kreslená čára,
+    navržený obvod ne.
+- **Čáru jde uchopit a ohnout** jako v kreslicích programech: stisk a tažení na spojnici mezi body
+  tam vloží bod a rovnou ho táhne. Platí pro čáru i obvod; klik bez tažení bod jen přidá jako
+  dosud.
+- **Potvrzení tlačítkem začne stavbu** – ikona kladiva nebo Enter; dokud čára nemá dva body nebo
+  neprojde kontrolou, je kladivo zašedlé s důvodem v popisku.
+- **Rozpojení obvodu Ctrl + klikem na spojnici je zrušené** (návrh Clauda) – nahradila ho ikona
+  Čára. Ctrl + klik dál jen ubírá body.
 
 ## Později
 
@@ -1416,6 +1449,8 @@ Vše níž plyne z rozhodnutí výš a z dnešních pravidel hradeb; nové pravi
 | Opevnění od začátku vyhradí pás pro všechna pozdější vylepšení (hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř)                 | Martin 12. 12.        |
 | Bránu zavírá a otevírá hráč, nebo správce při varování; brána zavřená i mimo boj, v boji se sama nezavře                        | Martin 12. 12.        |
 | Správce otevře své brány den po odchodu nepřítele; lidé rodu vsi zavřenou branou projdou; útočiště a práce vsi beze změny       | návrh Clauda          |
+| Hradba čárou: hráč kliká body, čára se ohne kolem terénu, spojnici jde uchopit a ohnout, stavbu spustí tlačítko                 | Martin 21. 12.        |
+| Dvě ikony kreslení (Obvod / Čára), ohyb hledaný po mřížce 2,5 m, zrušené rozpojení obvodu Ctrl + klikem                         | návrh Clauda          |
 
 ## Odpovědi Martina 3. 11. 2026
 

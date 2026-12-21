@@ -1268,8 +1268,9 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
   v `PlacementMode`; Martin 7. 11. 2026): druh v rozcestníku spustí editor, ten u prvního bodu
   kurzoru zavolá `propose` (jádro bez staveb uvnitř jiného opevnění, jinak kruh 20 m u kurzoru).
   Body se **táhnou** (stisk a tažení – myš i trackpad, bez pravého tlačítka), **klik na obvod** (do
-  šířky pásu, nejméně 2 m od vnějšího okraje) přidá bod na křivku, **Ctrl / Cmd + klik** bod ubere
-  (nejméně 4), Backspace / Ctrl+Z vrátí úpravu, Esc vrátí rozběhnutý tah nebo návrh zahodí,
+  šířky pásu, nejméně 2 m od vnějšího okraje) přidá bod na křivku a **tah za obvod** tam bod vloží
+  a rovnou ho táhne, **Ctrl / Cmd + klik** bod ubere (nejméně 4; kreslení čáry bod po bodu, dvě
+  ikony u kladiva a ohyb kolem terénu – `village-fortifications.md`, Web a scéna otevřené hradby), Backspace / Ctrl+Z vrátí úpravu, Esc vrátí rozběhnutý tah nebo návrh zahodí,
   **Enter** nebo **ikona kladiva** (`hud/FortConfirm.tsx`, zašedlá s důvodem v popisku) pošle body
   do `placeFortification` (`points`). Čisté funkce bodů v `lib/fort-points.ts` (`insertPoint` –
   mezi body s nejmenší zajížďkou, `removePoint`, `movePoint`, `nearestPoint`, `nearestOnLoop`).

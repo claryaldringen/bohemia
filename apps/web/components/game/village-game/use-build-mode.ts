@@ -42,6 +42,7 @@ import {
 import { holdReload } from '@/lib/build-reload';
 import { recallChurchDims, rememberChurchDims } from '@/lib/church-placement';
 import { checkWithDesecration, squaresWithDesecration } from '@/lib/desecration-warning';
+import { fortLineBend } from '@/lib/fort-bend';
 import {
   fortGapNear,
   fortGateGapPreview,
@@ -420,10 +421,15 @@ export function useBuildMode({
           get fixedRoute(): boolean {
             return gap?.gate === true;
           },
-          // hradba přes šíji: obvod jde rozpojit v otevřenou čáru (ne úsek od brány k bráně)
+          // hradba přes šíji: místo obvodu jde kreslit otevřená čára (ne úsek od brány k bráně)
           get allowOpen(): boolean {
             return gap === null;
           },
+          // čára se ohne kolem terénu, kde hradba stát nesmí (fortifications.md – Kreslení čáry)
+          bend: (points, segment) =>
+            gap === null
+              ? fortLineBend(decoded, placementVillage(), points, segment, fortKind)
+              : null,
           propose: ([x, z]) => {
             gap = fortGapNear(sceneVillageRef.current?.forts ?? [], decoded, [x, z]);
             if (gap) return gap.proposal;

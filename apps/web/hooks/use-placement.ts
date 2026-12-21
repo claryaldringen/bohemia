@@ -23,6 +23,8 @@ export interface Placement {
   confirm(): void;
   /** Rozměry kostela z panelu u potvrzení (+/−) – jen při umisťování kostela. */
   setChurchDims(dims: ChurchDims): void;
+  /** Kreslení opevnění – čára bod po bodu (true), nebo obvod navržený hrou. */
+  setFortLine(line: boolean): void;
   cancel(): void;
 }
 
@@ -126,6 +128,13 @@ export function usePlacement(scene: LandscapeScene | null): Placement {
     [scene],
   );
 
+  const setFortLine = useCallback(
+    (line: boolean): void => {
+      scene?.setFortLine(line);
+    },
+    [scene],
+  );
+
   const cancel = useCallback((): void => {
     scene?.cancelPlacement();
   }, [scene]);
@@ -143,5 +152,5 @@ export function usePlacement(scene: LandscapeScene | null): Placement {
     };
   }, [scene]);
 
-  return { active, preview, start, confirm, setChurchDims, cancel };
+  return { active, preview, start, confirm, setChurchDims, setFortLine, cancel };
 }

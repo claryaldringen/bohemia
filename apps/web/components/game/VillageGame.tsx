@@ -555,6 +555,8 @@ export function VillageGame({
                   ? null
                   : (placement.preview?.check.reason ?? 'Obvod ještě nejde položit.')
               }
+              draw={placement.preview?.fortDraw ?? null}
+              onDraw={(draw) => placement.setFortLine(draw === 'line')}
               onConfirm={placement.confirm}
             />
           ) : null}

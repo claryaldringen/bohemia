@@ -142,6 +142,7 @@ import type { Project } from './villager-pick';
 import { journeyOfKey } from '../journey-view';
 import type { ActivePlacement } from './village-placement';
 import { ChurchPlacer } from './church-placer';
+import { FortPointsEditor } from './fort-points-editor';
 import { createPlacement } from './placement-factory';
 import { VillageRenderer } from './village-renderer';
 import type { SceneVillage } from '../village-view';
@@ -1283,6 +1284,14 @@ export class LandscapeScene {
   /** Rozměry kostela z panelu u potvrzení (+/−); mimo umisťování kostela nic nedělá. */
   setChurchDims(dims: ChurchDims): void {
     if (this.placement instanceof ChurchPlacer) this.placement.setDims(dims);
+  }
+
+  /**
+   * Kreslení opevnění: čára bod po bodu, nebo obvod navržený hrou (ikony u kladiva); mimo úpravu
+   * opevnění z bodů nic nedělá.
+   */
+  setFortLine(line: boolean): void {
+    if (this.placement instanceof FortPointsEditor) this.placement.setLine(line);
   }
 
   /** Potvrdí umisťování jako Enter (tlačítko Potvrdit u pole); neprošlé zůstane běžet. */

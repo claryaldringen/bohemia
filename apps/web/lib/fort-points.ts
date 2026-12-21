@@ -1,8 +1,7 @@
 // Úprava návrhu obvodu opevnění z bodů (fortifications.md – Obvod): posun bodu tažením, klik na
-// obvod přidá bod, Ctrl + klik bod ubere (nejméně 4). Hradba přes šíji (Opevnění opřené o terén):
-// Ctrl + klik na obvod mezi body ho tam rozpojí v otevřenou čáru (nejméně 2 body), klik mimo čáru
-// ji prodlouží od bližšího konce a spojené konce jsou zase obvod. Čisté funkce – scéna
-// (`scene/fort-points-editor.ts`) jen předává body terénu a kreslí výsledek.
+// obvod přidá bod, Ctrl + klik bod ubere (nejméně 4). Hradba přes šíji (Kreslení čáry): hráč kliká
+// jednotlivé body otevřené čáry (`appendPoint`), spojené konce jsou zase obvod (`joinLineEnds`).
+// Čisté funkce – scéna (`scene/fort-points-editor.ts`) jen předává body terénu a kreslí výsledek.
 
 import { FORTIFICATIONS } from '@bohemia/game';
 
@@ -98,41 +97,16 @@ export function removePoint(
   return points.filter((_, i) => i !== index);
 }
 
-/** Nejméně bodů otevřené čáry (hradba přes šíji – `FORT_LINE_TOO_FEW` jádra). */
-export const FORT_LINE_MIN_POINTS = 2;
-
 /**
- * Rozpojí obvod v místě `at` (bod na obvodu): spojnice dvou sousedních bodů, mezi které `at` padne
- * (jako `insertPoint`), zmizí – čára začíná bodem za ní a končí bodem před ní.
+ * Přidá bod `at` na konec otevřené čáry (hráč kliká jednotlivé body – i první bod prázdné čáry).
+ * Nejvýš `FORTIFICATIONS.outline.maxPoints` bodů – víc vrátí null.
  */
-export function openLoopAt(points: readonly FortEditPoint[], at: FortEditPoint): FortEditPoint[] {
-  if (points.length < 2) return [...points];
-  let best = 0;
-  let bestDetour = Infinity;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i]!;
-    const b = points[(i + 1) % points.length]!;
-    const detour = dist(a, at) + dist(at, b) - dist(a, b);
-    if (detour < bestDetour - 1e-9) {
-      bestDetour = detour;
-      best = i;
-    }
-  }
-  return [...points.slice(best + 1), ...points.slice(0, best + 1)];
-}
-
-/**
- * Prodlouží otevřenou čáru do bodu `at` od bližšího konce. Nejvýš
- * `FORTIFICATIONS.outline.maxPoints` bodů – víc vrátí null.
- */
-export function extendLine(
+export function appendPoint(
   points: readonly FortEditPoint[],
   at: FortEditPoint,
 ): FortEditPoint[] | null {
-  if (points.length >= FORTIFICATIONS.outline.maxPoints || points.length === 0) return null;
-  const first = points[0]!;
-  const last = points[points.length - 1]!;
-  return dist(first, at) < dist(last, at) ? [at, ...points] : [...points, at];
+  if (points.length >= FORTIFICATIONS.outline.maxPoints) return null;
+  return [...points, at];
 }
 
 /**

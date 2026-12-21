@@ -200,10 +200,18 @@ export type PlacementMode =
         options?: FortPointsPreviewOptions,
       ): FortPointsPreview;
       /**
-       * Smí hráč obvod rozpojit v otevřenou čáru (hradba přes šíji)? Čte se při každém použití –
-       * úsek od brány k bráně a otvor po bráně ne.
+       * Smí hráč místo obvodu kreslit otevřenou čáru (hradba přes šíji)? Čte se při každém
+       * použití – úsek od brány k bráně a otvor po bráně ne.
        */
       readonly allowOpen?: boolean;
+      /**
+       * Ohne otevřenou čáru mezi body `segment` a `segment + 1`, když přímá spojnice vede terénem,
+       * kde hradba stát nesmí (fortifications.md – Kreslení čáry); null – čára zůstává.
+       */
+      bend?(
+        points: readonly (readonly [number, number])[],
+        segment: number,
+      ): readonly (readonly [number, number])[] | null;
       /**
        * Úsek od brány k bráně (demolition.md – Rozhodnutí): body jsou otevřená trasa, první
        * a poslední leží pevně v okrajích bran – nejdou táhnout ani ubrat, bod přibude jen mezi ně.
@@ -328,6 +336,11 @@ export interface PlacementPreview {
    * nebo tahu – pak jde potvrdit a měnit +/−); bez údaje se neumisťuje kostel.
    */
   church?: { type: ChurchType; dims: ChurchDims; pinned: boolean };
+  /**
+   * Jak hráč kreslí opevnění z bodů – obvod navržený hrou, nebo čára bod po bodu; null – čára
+   * tu nejde (úsek od brány k bráně). Bez údaje se neupravuje opevnění.
+   */
+  fortDraw?: 'loop' | 'line' | null;
 }
 
 export interface PlacementHandlers {

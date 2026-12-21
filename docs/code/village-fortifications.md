@@ -1136,16 +1136,36 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
 - **Akce a vstup**: `parsePlaceFortificationInput` čte `open` (jen `true` je čára; jiné než boolean
   odmítne), `placeFortificationForPlayer` ho předá use-casu. Vstupy úseků (`parseSectionSegment`,
   `parseDemolishFortificationSectionInput`) berou i zástupný díl `FORT_LEAD_SECTION` (−1).
-- **Kreslení** (`fort-points.ts`, `scene/fort-points-editor.ts`): hra dál navrhne uzavřený obvod.
-  **Ctrl + klik na obvod mezi dvěma body** ho tam rozpojí (`openLoopAt` – čára začíná bodem za
-  spojnicí a končí bodem před ní; jen s `mode.allowOpen`, tedy ne u úseku od brány k bráně). Čára:
-  klik na čáru přidá bod (`insertPoint` s `open`), **klik mimo čáru ji prodlouží** od bližšího konce
-  (`extendLine`), Ctrl + klik bod ubere (nejméně `FORT_LINE_MIN_POINTS` 2), konce se táhnou.
-  **Konec přetažený na druhý konec** (`joinLineEnds`) nebo **klik na konec čáry** (od 3 bodů) ji
-  spojí zpět v obvod. Enter / kladivo položí; historie (Backspace, Ctrl+Z) nese i to, zda šlo
-  o čáru. Výsledek `PlacementResult` nese `open`, háčky e2e `fortOpen` a `fortLeak`.
+- **Kreslení** (`fort-points.ts`, `scene/fort-points-editor.ts`; fortifications.md – Kreslení čáry,
+  Martin 21. 12. 2026): u kladiva jsou dvě ikony (`hud/FortConfirm.tsx` – `fort-mode-loop`,
+  `fort-mode-line`; stav hlásí editor v `PlacementPreview.fortDraw`, `null` u úseku od brány
+  k bráně – `mode.allowOpen`). **Obvod** – hra navrhne uzavřený obvod jako dřív. **Čára**
+  (`usePlacement.setFortLine` → `LandscapeScene.setFortLine` → `FortPointsEditor.setLine`) –
+  rozkreslené body se zahodí, hra nic nenavrhuje a **každý klik do terénu přidá bod na konec**
+  (`appendPoint`); od posledního bodu vede ke kurzoru náhled další spojnice (`fort-edit-next`).
+  Klik na čáru přidá bod (`insertPoint` s `open`), Ctrl + klik bod ubere (i poslední), konce se
+  táhnou. **Klik na první bod** (od 3 bodů) nebo **konec přetažený na druhý konec**
+  (`joinLineEnds`) čáru spojí v obvod. Rozpojení obvodu Ctrl + klikem už není. Enter / kladivo
+  položí; historie (Backspace, Ctrl+Z) nese i to, zda šlo o čáru. Výsledek `PlacementResult` nese
+  `open`, háčky e2e `fortOpen` a `fortLeak`.
+- **Tah za spojnici** (čára i obvod): stisk na křivce mezi body (`edgeAt` – do šířky pásu, nejméně
+  2 m) a tažení tam vloží bod a rovnou ho táhne (`Press.grab`); klik bez tažení bod jen přidá.
+  Kurzor: `copy` nad křivkou, `grab` nad bodem, `pointer` nad prvním bodem čáry (uzavře ji).
+- **Ohyb kolem terénu** (`lib/fort-bend.ts`, `mode.bend` z `use-build-mode.ts`): po přidání bodu
+  a po puštění taženého bodu kreslené čáry (ne při pohybu myši, ne u obvodu) zkusí
+  `fortLineBend(landscape, village, points, segment, kind)` spojnici ohnout. Samotný kus
+  `[a, b]` se zkontroluje jako otevřená čára (`checkFortificationPlacement`); ohýbá se jen při
+  důvodech terénu – `FORT_OVER_WATER`, `FORT_OVER_OUTCROP` (skalní výchoz; sráz je skála)
+  a `FORT_OUTSIDE`. `bendPath(a, b, blocked)` hledá nejkratší cestu po mřížce (A*, krok 2,5 m, osm
+  směrů bez řezání rohů, okno kolem spojnice nejméně 40 m, nejvýš 40 000 buněk – jinak hrubší
+  krok); `blocked` je `fortTerrainBlocked` – voda, výchozy a okraj krajiny s odstupem
+  o vyhrazený pás druhu (`reservedBand`) + 2,5 m, pak + 5 m. U konců spojnice (konec čáry se opírá o sráz nebo břeh) stačí odstup 1 m, buňky tam jsou jen dražší (`soft`, krok × 4) – cesta od konce napřed vyjde na volnou zem. Z cesty zbudou rohy (`corners` – body,
+  mezi kterými je přímá spojnice volná), jinak hustší cesta (`dense`, `bendSimplified` s 1 m);
+  kus s ohybem musí projít kontrolou. Bez cesty nebo bez prošlého kusu vrací `null` – čára zůstane
+  a chybu ukáže náhled. Vložené body jsou běžné body čáry. Server se nemění – dostane výsledné
+  body.
 - **Náhled** (`build-items.ts` – `fortPointsPlacement(…, line)`): `checkFortificationPlacement(…,
-  open)`, cena a brány jako u obvodu; obrys čáry jsou vnější a vnitřní okraj pásu bez uzavření
+open)`, cena a brány jako u obvodu; obrys čáry jsou vnější a vnitřní okraj pásu bez uzavření
   a čela na koncích (`openBandEdges`). `fortLineEnclosure` spočítá stejnou uzávěru jako server
   (`fortEnclosure` s opevněními, mosty a cestami pohledu pro umístění) – útočiště v ceně je
   `enclosureAreaM2`; když čára neuzavírá, umístění projde s varováním `FORT_NOT_ENCLOSED`
