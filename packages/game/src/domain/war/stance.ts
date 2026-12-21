@@ -243,7 +243,15 @@ function seekRefuge(
   const inRefuge = new Map<number, BattleFort>();
   const load = input.refugeLoad;
   const forts: RefugeFort[] = field.forts
-    .map((bf) => ({ bf, capacity: refugeCapacity(field.geo, bf.fort) }))
+    .map((bf) => ({
+      bf,
+      capacity: refugeCapacity(
+        field.geo,
+        bf.fort,
+        bf.open?.enclosure ?? null,
+        bf.open?.index ?? -1,
+      ),
+    }))
     .filter((f) => f.capacity > 0 && f.bf.shapes.length > 0);
   if (!(forts.length > 0 && (people.length > 0 || load))) return inRefuge;
   const nearest = (p: Pos): RefugeFort =>

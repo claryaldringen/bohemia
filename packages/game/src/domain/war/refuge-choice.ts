@@ -3,6 +3,7 @@ import { isLineMan } from '../village/people/dynasty';
 import { refugeCapacity } from '../village/fortification/refuge';
 import type { Fortification } from '../village/fortification/types';
 import { fortOutlineOf } from '../village/fortification/convert';
+import { enclosureCenter, type FortEnclosure } from './fort-enclosure';
 import { isUnshod } from '../village/livestock/horse-shoeing-term';
 import { cartsAway } from '../village/crafts/carts';
 import { isGrainHorse, villageHorses } from '../village/livestock/horses';
@@ -66,7 +67,9 @@ function fortFinished(fort: Fortification, day: number): boolean {
 /**
  * Kandidát `villageId` (stav `state`, mapa `geo` na políčku `cell`) je hradiště, má-li hotové
  * opevnění s plochou (Otevřené 1): útočiště = největší takové opevnění vsi (shoda – menší id),
- * střed = těžiště jeho obvodu. Jinak null.
+ * střed = těžiště jeho obvodu. Otevřená hradba (Opevnění opřené o terén – Útočiště) má plochu jen
+ * s uzávěrou vsi `enclosure` (`villageEnclosure`) a jen když s terénem něco uzavírá; střed je bod
+ * uvnitř té plochy (`enclosureCenter`). Jinak null.
  */
 export function refugeHostOf(
   villageId: string,
@@ -74,22 +77,23 @@ export function refugeHostOf(
   geo: GridGeometry,
   cell: GridCell,
   day: number,
+  enclosure: FortEnclosure | null = null,
 ): RefugeHost | null {
-  let best: { fort: Fortification; capacity: number } | null = null;
-  for (const fort of state.fortifications ?? []) {
+  let found: { fort: Fortification; capacity: number; index: number } | null = null;
+  for (const [index, fort] of (state.fortifications ?? []).entries()) {
     if (!fortFinished(fort, day)) continue;
-    const capacity = refugeCapacity(geo, fort);
+    const capacity = refugeCapacity(geo, fort, enclosure, index);
     if (capacity <= EPS) continue;
     if (
-      !best ||
-      capacity > best.capacity + EPS ||
-      (Math.abs(capacity - best.capacity) <= EPS && fort.id < best.fort.id)
+      !found ||
+      capacity > found.capacity + EPS ||
+      (Math.abs(capacity - found.capacity) <= EPS && fort.id < found.fort.id)
     ) {
-      best = { fort, capacity };
+      found = { fort, capacity, index };
     }
   }
-  if (!best) return null;
-  const outline = fortOutlineOf(geo, best.fort);
+  if (!found) return null;
+  const outline = fortOutlineOf(geo, found.fort);
   if (!outline || outline.polyline.length === 0) return null;
   let x = 0;
   let z = 0;
@@ -98,11 +102,12 @@ export function refugeHostOf(
     z += pz;
   }
   const n = outline.polyline.length;
+  const inside = outline.open && enclosure ? enclosureCenter(enclosure, found.index) : null;
   return {
     villageId,
     cell: { ...cell },
-    center: { x: x / n, z: z / n },
-    capacityM2: best.capacity,
+    center: inside ?? { x: x / n, z: z / n },
+    capacityM2: found.capacity,
   };
 }
 

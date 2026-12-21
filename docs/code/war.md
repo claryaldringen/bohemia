@@ -1307,6 +1307,49 @@ a místo prolomení v `battle.ts` (`wallsOf`), pochod v `march-grid.ts`. Čísla
   75 m ano, bez věže ne; věž vidí na 200 m; pochod – ramena blokují u zavřené brány; prolomený díl
   ramena nechá, zbořený ne; bitva s věží po 1 / 7 / 40 přes JSON = vcelku).
 
+## Otevřená hradba v boji (hradba přes šíji, 21. 12. 2026)
+
+Návrh: `docs/design/fortifications.md` – Opevnění opřené o terén, Návrh hradby přes šíji. Uzávěra
+(`war/fort-enclosure.ts`, `villageEnclosure`) říká, co je uvnitř; boj ji dostane hotovou a v taktu
+ji nepočítá.
+
+- **Opevnění bojiště** – `battleForts(geo, forts, enclosure = null)`, pohodlně
+  `villageBattleForts(landscape, village, day, forts?)` (uzávěra vsi z paměti; `raid.ts`
+  `battleFieldOf` a `application/` – `expedition.ts`, `expedition-view.ts`, `war-scene.ts`).
+  Otevřená hradba nese `BattleFort.open = { enclosure, index, enclosed }`; `center` je bod uvnitř
+  uzavřené plochy (`enclosureCenter` – buňka plochy nejblíž těžišti), u neuzavírající čáry metr
+  vpravo od prostředního úseku. Obvod pole `open` nemá a počítá se jako dřív.
+- **Strany** – `outward` (`ladders.ts`): u čáry je ven vlevo ve směru bodů (vnitřek vpravo –
+  `orientOpenFort`), na středu nezáleží. Tětiva rohu mezi posledním a prvním úsekem se u čáry
+  nedělá (`ringOf` ve `wall-defense.ts` i `npc-assault.ts`, `wallsOf`).
+- **Uvnitř** – `withinWalls`: podle uzávěry (`enclosureContains`); do 1,5 buňky od čáry rozhodne
+  strana nejbližšího kusu jako u obvodu (buňky čáry a jejího opření do plochy nepatří – stanoviště
+  metr za hradbou je uvnitř, pata žebříku ne). Neuzavírající čára vnitřek nemá. Velitel NPC
+  (`npc-commander.ts`, `npc-assault.ts` – `passageOpen`) se ptá přes `fortsHolding` (obvod
+  `fortsContaining`, čára `withinWalls`).
+- **Obránci** – `wallPosts`: stanoviště po čáře bez obalení přes konec (`postAt` ořízne na délku
+  čáry, `spread` s branami bere konce čáry jako kotvy – mezery konec–brána, brána–brána,
+  brána–konec; bez bran rovnoměrně). Brány, věže, ochoz, posily, kryt a probíjení beze změny.
+- **Útočiště** – `planDefense` (`stance.ts`) a `refugeHostOf(…, enclosure)` (`refuge-choice.ts`;
+  volají `alarm.ts`, `alarm-steward.ts`, `alarm-bridge.ts`) čtou plochu z uzávěry
+  (`refugeCapacity` s pořadím hradby). Čára, která nic neuzavírá, má kapacitu 0 – nikdo se za ni
+  neschová a hradbu neobsadí.
+- **Neuzavírající čára** – `wallsOf` jí přidá průchody u volných konců (`freeEnds` – 3 m za
+  koncem, body vně a uvnitř jako u mezery; konec, za kterým je sráz či voda, podle uzávěry volný
+  není – `enclosureOutside`): útočník ji obejde bez žebříku a průlomu, velitel NPC ji vidí jako
+  otevřenou (`fortPassages`). Obcházení v boji (`aroundWalls`) bere volný konec čáry jako roh.
+- **Mřížka pochodu** – `fortCells` staví stěny čáry z `fortWalls` (bez uzavírací hrany). Konec
+  čáry se v uzávěře opírá o sráz či vodu do `FORTIFICATIONS.outline.openEndReachM`; tytéž úsečky
+  (`openEndSeals` – sdílený výpočet s uzávěrou) jsou v mřížce `MARCH_WALL` (`openSealCells`),
+  stojí-li u konce stěna hradby – jinak by vojsko prošlo škvírou, kterou uzávěra má za zavřenou.
+  Mezera či holý val na konci se neopírá. V boji (stěny jsou úsečky, ne buňky) je opření stěna
+  krajního úseku (`sealLines` z `FortEnclosure.seals`) – přeleze se a prolomí na něm.
+- **Přechod** – žebřík, přelezení plotu, sekání, oheň, kopání a podkop pracují s úseky
+  (`FortSegmentShape`) a čárou stejně jako u obvodu. Úsek před první branou čáry bez vlastního dílu
+  (`FORT_LEAD_SECTION`) nemá v `structure-fire.ts` (`sectionParts`) žádný díl – jeho kus hradby
+  patří dílu s branou jako u obvodu.
+- Testy: `war/__tests__/open-wall.test.ts`.
+
 ## Souboj se zvěří (plán 2026-11-22-hunting)
 
 hunting.md – Pravidla 4–7; plán 2026-11-22-hunting – Rozhodnutí 4, 5, 7, 9 (Úloha 4: pohyb, honba

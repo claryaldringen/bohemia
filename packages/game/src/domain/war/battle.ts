@@ -22,7 +22,8 @@ import {
 } from '../village/fortification';
 import type { Fortification, FortSegment } from '../village/fortification/types';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
-import type { WallKind } from '../village/types';
+import type { Landscape } from '../landscape';
+import type { VillageState, WallKind } from '../village/types';
 import type { GridGeometry } from '../village/placement/square-grid';
 import { aimChance, archerMinChance, bowShot, poseOf, type TargetPose } from './aim';
 import { canShoot, dropArrow, gatherArrows, quiverOf } from './arrows';
@@ -33,6 +34,13 @@ import {
   type ObjectiveWorld,
 } from './battle-objective';
 import type { GroupAssault, GroupOrder } from './war-types';
+import {
+  enclosureCenter,
+  enclosureOutside,
+  fortEnclosed,
+  villageEnclosure,
+  type FortEnclosure,
+} from './fort-enclosure';
 import { defenderPlan, type Defender } from './defenders';
 import {
   climbStep,
@@ -379,7 +387,15 @@ export interface BattleState {
 export interface BattleFort {
   fort: Fortification;
   shapes: FortSegmentShape[];
+  /** Střed opevnění; u otevřené hradby bod uvnitř plochy, kterou uzavírá (`enclosureCenter`). */
   center: Pos;
+  /**
+   * Otevřená hradba opřená o terén (fortifications.md – Návrh hradby přes šíji): uzávěra vsi
+   * a pořadí hradby v ní – co je uvnitř, se čte z ní (`withinWalls`). `enclosed` false = hradba
+   * nic neuzavírá (nebo se uzávěra nepředala – `enclosure` null): nikdo není uvnitř, útočiště nemá
+   * a vojsko ji obejde volným koncem (`wallsOf` – průchod u konce). Chybí = obvod.
+   */
+  open?: { enclosure: FortEnclosure | null; index: number; enclosed: boolean };
 }
 
 /** Bojiště – co takt čte mimo stav: mřížka mapy, opevnění vsi, den a délka taktu. */
@@ -487,10 +503,16 @@ function onWallLine(
 
 /**
  * Opevnění vsi s tvarem úseků pro bojiště – čára úseku je čára hradby (`wallLineInM`; u valu na
- * křivce koruna valu, brány posunuté poměrně s úsekem).
+ * křivce koruna valu, brány posunuté poměrně s úsekem). `enclosure` – uzávěra těchže opevnění ve
+ * stejném pořadí (`villageEnclosure`; null u vsi bez otevřené hradby): otevřená hradba podle ní
+ * dostane vnitřek a střed (`BattleFort.open`).
  */
-export function battleForts(geo: GridGeometry, forts: readonly Fortification[]): BattleFort[] {
-  return forts.map((stored) => {
+export function battleForts(
+  geo: GridGeometry,
+  forts: readonly Fortification[],
+  enclosure: FortEnclosure | null = null,
+): BattleFort[] {
+  return forts.map((stored, index) => {
     const outline = fortOutlineOf(geo, stored);
     if (!outline) return { fort: stored, shapes: [], center: { x: 0, z: 0 } };
     const { fort, shapes } = onWallLine(
@@ -506,8 +528,37 @@ export function battleForts(geo: GridGeometry, forts: readonly Fortification[]):
       z += s.mid[1];
     }
     const n = Math.max(1, shapes.length);
-    return { fort, shapes, center: { x: x / n, z: z / n } };
+    const mid = { x: x / n, z: z / n };
+    if (!outline.open) return { fort, shapes, center: mid };
+    const enclosed = enclosure !== null && fortEnclosed(enclosure, index);
+    return {
+      fort,
+      shapes,
+      center: (enclosed ? enclosureCenter(enclosure, index) : null) ?? openInside(shapes, mid),
+      open: { enclosure, index, enclosed },
+    };
   });
+}
+
+/**
+ * Bod za čarou otevřené hradby, která nic neuzavírá: metr vpravo (dovnitř) od prostředního úseku –
+ * jen ať střed neleží na čáře (vnější stranu čára určuje sama – `outward`).
+ */
+function openInside(shapes: readonly FortSegmentShape[], mid: Pos): Pos {
+  const l = shapes[Math.floor(shapes.length / 2)]?.line;
+  if (!l) return mid;
+  const at = { x: l.x + (l.dx * l.length) / 2, z: l.z + (l.dz * l.length) / 2 };
+  return { x: at.x + l.dz, z: at.z - l.dx };
+}
+
+/** Opevnění vsi `village` na krajině `landscape` v den `day` pro bojiště – s uzávěrou vsi. */
+export function villageBattleForts(
+  landscape: Landscape,
+  village: Pick<VillageState, 'fortifications' | 'bridges' | 'roads'>,
+  day: number,
+  forts: readonly Fortification[] = village.fortifications ?? [],
+): BattleFort[] {
+  return battleForts(landscape, forts, villageEnclosure(landscape, village, day));
 }
 
 const attackerId = (member: number): string => `a:${member}`;
@@ -757,6 +808,69 @@ export function battleWalls(field: BattleField, b: BattleState): Walls {
   return wallsOf(forts, new Set(closedGatesOf(forts, b)), field.day, moatFills(b));
 }
 
+/**
+ * Volné konce otevřené hradby, která nic neuzavírá (fortifications.md – Opevnění opřené o terén:
+ * neuzavírající hradba nechrání, vojsko ji obejde): průchod 3 m za koncem čáry – body vně a uvnitř
+ * jako u mezery. Konec, za kterým je sráz či voda (podle uzávěry tam od okraje mapy nedojdeš),
+ * volný není; bez uzávěry oba konce.
+ */
+function freeEnds(bf: BattleFort): Opening[] {
+  const first = bf.shapes[0];
+  const last = bf.shapes[bf.shapes.length - 1];
+  if (!first || !last) return [];
+  const enc = bf.open?.enclosure ?? null;
+  const ends: { shape: FortSegmentShape; t: number; dir: number }[] = [
+    { shape: first, t: 0, dir: -1 },
+    { shape: last, t: last.line.length, dir: 1 },
+  ];
+  const out: Opening[] = [];
+  for (const { shape, t, dir } of ends) {
+    const l = shape.line;
+    const tip = { x: l.x + l.dx * (t + dir * 3), z: l.z + l.dz * (t + dir * 3) };
+    if (enc && !enclosureOutside(enc, tip)) continue;
+    const n = outward(bf, l);
+    out.push({
+      out: { x: tip.x + n.x * 3, z: tip.z + n.z * 3 },
+      in: { x: tip.x - n.x * 3, z: tip.z - n.z * 3 },
+      segment: shape.index,
+    });
+  }
+  return out;
+}
+
+/**
+ * Opření konců otevřené hradby o sráz či vodu jako stěny boje (`FortEnclosure.seals` – týž výpočet
+ * jako v uzávěře a mřížce pochodu): úsečka od konce čáry hradby po bod opření, stojí-li u konce
+ * stěna krajního úseku (`lines` – stěny úseků v tomto taktu). Bez ní by útočník prošel škvírou
+ * mezi koncem hradby a srázem, kterou uzávěra má za zavřenou; patří krajnímu úseku (přeleze se
+ * a prolomí na něm).
+ */
+function sealLines(bf: BattleFort, lines: readonly WallLine[]): WallLine[] {
+  const seals = bf.open?.enclosure?.seals[bf.open.index];
+  const first = bf.shapes[0];
+  const last = bf.shapes[bf.shapes.length - 1];
+  if (!seals || !first || !last) return [];
+  const ends: { shape: FortSegmentShape; t: number; to: Pos | null }[] = [
+    { shape: first, t: 0, to: seals.start },
+    { shape: last, t: last.line.length, to: seals.end },
+  ];
+  const out: WallLine[] = [];
+  for (const { shape, t, to } of ends) {
+    if (!to) continue;
+    const l = shape.line;
+    const at = { x: l.x + l.dx * t, z: l.z + l.dz * t };
+    const stands = lines.some(
+      (w) =>
+        w.segment === shape.index &&
+        !w.pincer &&
+        (dist2(at, { x: w.ax, z: w.az }) <= 1e-6 || dist2(at, { x: w.bx, z: w.bz }) <= 1e-6),
+    );
+    if (stands)
+      out.push({ ax: at.x, az: at.z, bx: to.x, bz: to.z, segment: shape.index, along: t });
+  }
+  return out;
+}
+
 function wallsOf(
   forts: readonly BattleFort[],
   closed: ReadonlySet<string>,
@@ -849,7 +963,7 @@ function wallsOf(
         part(0, l.length);
       }
       // roh – tětiva oblouku ke začátku dalšího úseku
-      const next = bf.shapes[(k + 1) % bf.shapes.length];
+      const next = bf.open ? undefined : bf.shapes[(k + 1) % bf.shapes.length];
       if (shape.arc && next) {
         const e = at(l.length);
         lines.push({
@@ -889,8 +1003,8 @@ function wallsOf(
         steps: breachSteps(bf.fort, wallSpotSegment(bf.fort.gates, seg, l.length), day, false),
       });
     });
-    walls.lines.push(lines);
-    walls.openings.push(openings);
+    walls.lines.push(bf.open ? [...lines, ...sealLines(bf, lines)] : lines);
+    walls.openings.push(bf.open && !bf.open.enclosed ? [...openings, ...freeEnds(bf)] : openings);
     walls.spots.push(spots);
   });
   return walls;
@@ -1604,8 +1718,12 @@ function aroundWalls(f: Fighter, to: Pos, w: TickWorld): Pos {
   const limit = turn(to);
   let best: Pos | null = null;
   let bestTurn = 1e-6;
-  for (const shape of bf.shapes) {
-    const v = out({ x: shape.line.x, z: shape.line.z }, 3);
+  const corners = bf.shapes.map((shape): Pos => ({ x: shape.line.x, z: shape.line.z }));
+  // otevřená hradba: volný konec čáry je roh, kolem kterého se dá obejít
+  const last = bf.open ? bf.shapes[bf.shapes.length - 1]?.line : undefined;
+  if (last) corners.push({ x: last.x + last.dx * last.length, z: last.z + last.dz * last.length });
+  for (const corner of corners) {
+    const v = out(corner, 3);
     const t = turn(v);
     if (t <= bestTurn || t > limit || firstWall(f.pos, v, w.walls)) continue;
     best = v;

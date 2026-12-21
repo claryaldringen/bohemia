@@ -16,6 +16,7 @@ import {
   segmentState,
   segmentWall,
 } from '../village/fortification';
+import { fortOutlineOf } from '../village/fortification/convert';
 import type { Fortification, FortSegment } from '../village/fortification/types';
 import {
   buildingBounds,
@@ -37,6 +38,7 @@ import { ROAD_SWATH, ROAD_WALK } from '../village/rules/rules-roads';
 import { trailExitsOf } from '../village/trade/trail-exits';
 import type { Bridge, RoadGrade, RoadPoint, VillageState } from '../village/types';
 import { forestInterior, withoutClearings } from './dense-forest';
+import { enclosurePassages, openEndSeals } from './fort-enclosure';
 import {
   BASE_AXIS,
   BASE_FORD,
@@ -46,6 +48,7 @@ import {
   marchTerrain,
   supercover,
   swathCells,
+  type MarchTerrain,
 } from './march-terrain';
 import { WAR } from './rules-war';
 
@@ -563,7 +566,9 @@ export function marchGrid(
       }
       grid.flags[c] = grid.flags[c]! | MARCH_RAMPART;
     }
-    for (const c of cells.wall) {
+    const seal =
+      fort.open === true ? openSealCells(grid, t, landscape, village, fort, day, cells) : [];
+    for (const c of seal.length === 0 ? cells.wall : [...cells.wall, ...seal]) {
       grid.pace[c] = 0;
       grid.flags[c] = grid.flags[c]! | MARCH_WALL;
     }
@@ -577,6 +582,46 @@ export function marchGrid(
     }
   }
   return grid;
+}
+
+/**
+ * Opření konců otevřené hradby `fort` o sráz či vodu (fortifications.md – Návrh hradby přes šíji;
+ * `openEndSeals` – stejný výpočet jako uzávěra): buňky od konce čáry po bod opření jsou stěna,
+ * stojí-li u konce stěna hradby (buňka konce či sousední je v `cells.wall`) – mezera či holý val
+ * na konci čáry se neopírá, tudy se projde. Buňky průchodů (`cells.open`) stěnou nejsou.
+ */
+function openSealCells(
+  grid: MarchGrid,
+  t: MarchTerrain,
+  landscape: Landscape,
+  village: VillageState,
+  fort: Fortification,
+  day: number,
+  cells: { wall: readonly number[]; open: ReadonlySet<number> },
+): number[] {
+  const outline = fortOutlineOf(landscape, fort);
+  if (!outline || cells.wall.length === 0) return [];
+  const line = outline.polyline.map((p) => ({ x: p[0], z: p[1] }));
+  const seals = openEndSeals(t, line, enclosurePassages(village, day));
+  if (seals.length === 0) return [];
+  const wall = new Set(cells.wall);
+  const out: number[] = [];
+  for (const [end, to] of seals) {
+    const c = marchCellAt(grid, end);
+    const i = c % grid.width;
+    let stands = false;
+    for (let dj = -1; dj <= 1 && !stands; dj++) {
+      for (let di = -1; di <= 1 && !stands; di++) {
+        if (i + di < 0 || i + di >= grid.width) continue;
+        stands = wall.has(c + dj * grid.width + di);
+      }
+    }
+    if (!stands) continue;
+    supercover(grid, end, to, (x) => {
+      if (!cells.open.has(x)) out.push(x);
+    });
+  }
+  return out;
 }
 
 /**

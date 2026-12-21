@@ -37,6 +37,12 @@ export interface FortEnclosure {
   /** Oblasti, které uzavírá otevřená hradba `i` (leží u její čáry); uzavřený obvod prázdné. */
   fortRegions: number[][];
   /**
+   * Opření konců otevřené hradby `i` o sráz či vodu na dosah (`sealedEnd`): bod, kam se začátek
+   * a konec čáry prodlouží; null = konec se neopírá (i u obvodu). V boji je to stěna
+   * (`battle.ts` – `wallsOf`), v mřížce pochodu `MARCH_WALL`.
+   */
+  seals: { start: Pos | null; end: Pos | null }[];
+  /**
    * Odkud vyplnění od okraje mapy do buňky přišlo (index buňky), −1 = okraj mapy, −2 =
    * nedosažená. Z toho cesta ven (`leakPath`).
    */
@@ -142,17 +148,14 @@ export function villageEnclosure(
 }
 
 /**
- * Uzávěra čar `lines` na terénu `t`: vyplnění od okraje mapy po stranách buněk (úhlopříčně se mezi
- * dvěma překážkami neprojde – jako pochod) přes všechno kromě srázu, hluboké vody a čar hradeb;
- * kam nedošlo, je uvnitř.
+ * Překážky uzávěry na terénu `t` (1 = překážka): sráz a hluboká voda mimo osu cesty; mosty a
+ * cesty `passages` pouštějí.
  */
-export function terrainEnclosure(
+function terrainBarrier(
   t: Pick<MarchTerrain, keyof MarchGeometry | 'base'>,
-  lines: readonly EnclosureLine[],
-  passages: EnclosurePassages = { bridges: [], roads: [] },
-): FortEnclosure {
-  const { width: w, height: h } = t;
-  const all = w * h;
+  passages: EnclosurePassages,
+): Uint8Array {
+  const all = t.width * t.height;
   const block = new Uint8Array(all);
   for (let c = 0; c < all; c++) {
     const b = t.base[c]!;
@@ -165,17 +168,59 @@ export function terrainEnclosure(
   for (const road of passages.roads) {
     for (let k = 0; k + 1 < road.length; k++) supercover(t, road[k]!, road[k + 1]!, open);
   }
+  return block;
+}
+
+/**
+ * Opření konců otevřené čáry `line` o sráz či vodu na dosah (`sealedEnd`) – úsečky konec čáry →
+ * bod opření (žádná až dvě). Stejný výpočet jako v uzávěře: mřížka pochodu z nich dělá stěnu
+ * (`march-grid.ts`), ať vojsko neprojde škvírou, kterou uzávěra má za zavřenou.
+ */
+export function openEndSeals(
+  t: Pick<MarchTerrain, keyof MarchGeometry | 'base'>,
+  line: readonly Pos[],
+  passages: EnclosurePassages,
+): [Pos, Pos][] {
+  if (line.length < 2) return [];
+  const block = terrainBarrier(t, passages);
+  const out: [Pos, Pos][] = [];
+  const ends: [Pos, Pos][] = [
+    [line[0]!, line[1]!],
+    [line[line.length - 1]!, line[line.length - 2]!],
+  ];
+  for (const [end, inner] of ends) {
+    for (const p of sealedEnd(t, block, end, inner)) out.push([end, p]);
+  }
+  return out;
+}
+
+/**
+ * Uzávěra čar `lines` na terénu `t`: vyplnění od okraje mapy po stranách buněk (úhlopříčně se mezi
+ * dvěma překážkami neprojde – jako pochod) přes všechno kromě srázu, hluboké vody a čar hradeb;
+ * kam nedošlo, je uvnitř.
+ */
+export function terrainEnclosure(
+  t: Pick<MarchTerrain, keyof MarchGeometry | 'base'>,
+  lines: readonly EnclosureLine[],
+  passages: EnclosurePassages = { bridges: [], roads: [] },
+): FortEnclosure {
+  const { width: w, height: h } = t;
+  const all = w * h;
+  const block = terrainBarrier(t, passages);
   // čáry hradeb až po průchodech – cesta bránou hradbu neotevírá (brána se zavírá)
   // (konce otevřené čáry se napřed opřou o sráz či vodu na dosah – `sealedEnd`)
-  const sealed = lines.map(({ open: isOpen, line }) =>
+  const seals = lines.map(({ open: isOpen, line }) =>
     isOpen && line.length >= 2
-      ? [
-          ...sealedEnd(t, block, line[0]!, line[1]!),
-          ...line,
-          ...sealedEnd(t, block, line[line.length - 1]!, line[line.length - 2]!),
-        ]
-      : line,
+      ? {
+          start: sealedEnd(t, block, line[0]!, line[1]!)[0] ?? null,
+          end: sealedEnd(t, block, line[line.length - 1]!, line[line.length - 2]!)[0] ?? null,
+        }
+      : { start: null, end: null },
   );
+  const sealed = lines.map(({ line }, f) => {
+    const { start, end } = seals[f]!;
+    return start || end ? [...(start ? [start] : []), ...line, ...(end ? [end] : [])] : line;
+  });
   const wallCells: number[][] = sealed.map((line) => {
     const cells: number[] = [];
     for (let k = 0; k + 1 < line.length; k++) {
@@ -251,6 +296,7 @@ export function terrainEnclosure(
     region,
     regionAreaM2,
     fortRegions,
+    seals,
     from,
   };
 }
@@ -284,6 +330,51 @@ export function enclosureContains(enc: FortEnclosure, fort: number, p: Pos): boo
   if (c < 0) return false;
   const id = enc.region[c]!;
   return id >= 0 && (enc.fortRegions[fort]?.includes(id) ?? false);
+}
+
+/** Dojde se na bod `p` od okraje mapy bez přechodu hradby (průchozí buňka dosažená vyplněním)? */
+export function enclosureOutside(enc: FortEnclosure, p: Pos): boolean {
+  const c = cellAt(enc.geo, p);
+  return c >= 0 && enc.from[c] !== -2;
+}
+
+/**
+ * Bod uvnitř plochy, kterou uzavírá otevřená hradba `fort` – buňka plochy nejblíž jejímu těžišti
+ * (při shodě nižší index); null, když hradba nic neuzavírá. Střed útočiště pro boj a útěk.
+ */
+export function enclosureCenter(enc: FortEnclosure, fort: number): Pos | null {
+  const ids = enc.fortRegions[fort] ?? [];
+  if (ids.length === 0) return null;
+  const { geo, region } = enc;
+  const inside = (c: number): boolean => region[c]! >= 0 && ids.includes(region[c]!);
+  let n = 0;
+  let si = 0;
+  let sj = 0;
+  for (let c = 0; c < region.length; c++) {
+    if (!inside(c)) continue;
+    n++;
+    si += c % geo.width;
+    sj += Math.floor(c / geo.width);
+  }
+  if (n === 0) return null;
+  const ci = si / n;
+  const cj = sj / n;
+  let best = -1;
+  let bestD = Infinity;
+  for (let c = 0; c < region.length; c++) {
+    if (!inside(c)) continue;
+    const di = (c % geo.width) - ci;
+    const dj = Math.floor(c / geo.width) - cj;
+    const d = di * di + dj * dj;
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return {
+    x: geo.originX + (best % geo.width) * geo.cellM,
+    z: geo.originZ + Math.floor(best / geo.width) * geo.cellM,
+  };
 }
 
 /**

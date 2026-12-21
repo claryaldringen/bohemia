@@ -1,6 +1,5 @@
 import {
   fortHasWall,
-  fortsContaining,
   assaultHours,
   assaultSteps,
   climbTicks,
@@ -24,7 +23,7 @@ import type { MarchGrid, Pos } from './march-grid';
 import { dist2, inFight } from './orders';
 import { WAR } from './rules-war';
 import { TICKS_PER_SECOND } from './ticks';
-import { battlePincers, occupied, onWallTop } from './wall-defense';
+import { battlePincers, fortsHolding, occupied, onWallTop } from './wall-defense';
 
 // NPC velitel u hradby (fortifications.md – Obrana bez násobku, NPC velitel; Přechod hradby;
 // Prolomení; plán hradeb – Úloha 20): odhadne nejrychlejší postup přes opevnění bojiště – mezera
@@ -250,7 +249,7 @@ function ringOf(bf: BattleFort): { lines: RingLine[]; radius: number } {
     const l = shape.line;
     const end = { x: l.x + l.dx * l.length, z: l.z + l.dz * l.length };
     lines.push({ ax: l.x, az: l.z, bx: end.x, bz: end.z });
-    const next = bf.shapes[(k + 1) % bf.shapes.length];
+    const next = bf.open ? undefined : bf.shapes[(k + 1) % bf.shapes.length];
     if (shape.arc && next) lines.push({ ax: end.x, az: end.z, bx: next.line.x, bz: next.line.z });
     far = Math.max(far, dist2({ x: l.x, z: l.z }, bf.center), dist2(end, bf.center));
   });
@@ -336,9 +335,9 @@ export function passageOpen(field: BattleField, b: BattleState): boolean {
       (f.climb?.phase === 'over' || f.climb?.phase === 'down' || onWallTop(f, b)),
   );
   if (atTop) return true;
-  const forts = field.forts.map((bf) => bf.fort).filter((f) => fortHasWall(f, field.day));
+  const forts = field.forts.filter((bf) => fortHasWall(bf.fort, field.day));
   if (forts.length === 0) return false;
-  const inside = fortsContaining(
+  const inside = fortsHolding(
     field.geo,
     forts,
     attackers.map((f) => f.pos),

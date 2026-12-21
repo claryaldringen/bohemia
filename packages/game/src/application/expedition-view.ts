@@ -5,7 +5,7 @@ import type { CaptureRef, HerdSpecies, QuarryKind } from '../domain/village/type
 import { homeVillageIds } from '../domain/war/journey-homes';
 import { buildingsAtHandOn } from './building-hand';
 import {
-  battleForts,
+  villageBattleForts,
   commandOf,
   groupSetOut,
   mergeKnowledge,
@@ -660,9 +660,12 @@ export function caravanRaidViews(state: JourneyState): CaravanRaidView[] {
 async function raidForts(deps: JourneyReadDeps, raid: JourneyRaid): Promise<BattleFort[]> {
   if (!deps.villages || !deps.cells) return [];
   const village = await deps.villages.find(raid.target.villageId);
-  const fortifications = village?.state.fortifications ?? [];
-  if (fortifications.length === 0) return [];
-  return battleForts((await deps.cells.mapOf(raid.target.cell)).landscape, fortifications);
+  if (!village || (village.state.fortifications ?? []).length === 0) return [];
+  return villageBattleForts(
+    (await deps.cells.mapOf(raid.target.cell)).landscape,
+    village.state,
+    village.state.lastDay,
+  );
 }
 
 /**

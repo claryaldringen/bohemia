@@ -1,4 +1,5 @@
 import type { Landscape } from '../landscape';
+import { villageEnclosure } from './fort-enclosure';
 import { stewardShutGates } from './alarm-gates';
 import { villageGate } from '../village/people/departure';
 import type { VillageState } from '../village/types';
@@ -218,7 +219,15 @@ function decideVillage(
   if (by !== 'steward') return;
   if (waitedForPlayer(v) && !armyThreatens(s, v)) return;
   const { options, home, village, landscape } = alarmChoices(s, v, tick, ctx);
-  const ownRefuge = refugeHostOf(v.villageId, home, landscape, village.cell, s.day) !== null;
+  const ownRefuge =
+    refugeHostOf(
+      v.villageId,
+      home,
+      landscape,
+      village.cell,
+      s.day,
+      villageEnclosure(landscape, home, s.day),
+    ) !== null;
   const armed = defenderRoster(home, s.day).filter((d) => d.armed);
   const strong = stewardDefends(enemyOf(s, v), armed);
   const choice = stewardAlarmChoice(options, strong, ownRefuge);

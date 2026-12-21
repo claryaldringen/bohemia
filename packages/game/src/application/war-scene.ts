@@ -1,6 +1,6 @@
 import {
   alarmVillage,
-  battleForts,
+  villageBattleForts,
   sceneFolkOf,
   shownBattle,
   warSceneView,
@@ -214,7 +214,7 @@ async function defenderOf(
     })),
     forts:
       fortifications.length > 0
-        ? battleForts((await deps.cells.mapOf(cell)).landscape, fortifications)
+        ? villageBattleForts((await deps.cells.mapOf(cell)).landscape, village.state, day)
         : [],
     folk: sceneFolkOf(village.state, day),
     people: village.state.people,

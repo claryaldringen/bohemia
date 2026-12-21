@@ -1,5 +1,6 @@
 import { villageSeat } from '../village/people/seat';
 import type { Bridge, VillageState } from '../village/types';
+import { villageEnclosure } from './fort-enclosure';
 import { alarmEnded } from './alarm';
 import { alarmChoices, deciderOf } from './alarm-steward';
 import type { AlarmVillage } from './alarm-types';
@@ -154,7 +155,15 @@ function decideBridge(
     cell: village.cell,
     gate,
     hillfortToward: options.route[1] ?? null,
-    ownRefuge: refugeHostOf(v.villageId, home, landscape, village.cell, s.day) !== null,
+    ownRefuge:
+      refugeHostOf(
+        v.villageId,
+        home,
+        landscape,
+        village.cell,
+        s.day,
+        villageEnclosure(landscape, home, s.day),
+      ) !== null,
     reinforcements: reinforcementsOf(v.villageId, ctx),
   });
   const fighting = raidDefenders(s, v.villageId);

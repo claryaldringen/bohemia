@@ -857,7 +857,9 @@ function buildSightings(village: VillageState, day: number): Sighting[] {
   }
   for (const f of village.fortifications ?? []) {
     // obvod z uložených bodů (starší opevnění po čtvercích převede načtení vsi – `fort-points`)
-    const ring = f.points ? (fortificationOutline(f.points, f.kind)?.polyline ?? []) : [];
+    const ring = f.points
+      ? (fortificationOutline(f.points, f.kind, f.open === true)?.polyline ?? [])
+      : [];
     add(
       `fortification:${f.id}`,
       ring.map(([x, z]) => ({ x, z })),

@@ -64,7 +64,7 @@ import {
   type Pos,
   type SurrenderOrder,
 } from '../domain/war';
-import { battleForts } from '../domain/war/battle';
+import { villageBattleForts } from '../domain/war/battle';
 import { arrowRefusal, type ArrowLack } from '../domain/war/battle-fire';
 import { torchBearer } from '../domain/war/journey-set-fire';
 import { buildingsAtHandOn } from './building-hand';
@@ -1851,7 +1851,7 @@ async function verifyBuilding(
   if (!reachable && !placesOf(plan).some(({ who }) => isArcher(who))) {
     // za hradbou, nebo za vodou (plán 2026-12-09-house-plunder – Úloha 11)
     const geo = (await deps.cells.mapOf(from.cell)).landscape;
-    const forts = battleForts(geo, record?.state.fortifications ?? []);
+    const forts = record ? villageBattleForts(geo, record.state, plan.situation.day) : [];
     return {
       ok: false,
       reason: 'no-target',
@@ -1898,8 +1898,10 @@ async function verifyStructure(
   const state = record.state;
   const day = plan.situation.day;
   const stands = structureStands(state, day, ref);
-  const forts = battleForts(
+  const forts = villageBattleForts(
     (await deps.cells.mapOf(from.cell)).landscape,
+    state,
+    day,
     villageFortifications(state),
   );
   const at = structureSpotOf(state, day, ref, from.pos, forts);
@@ -1967,7 +1969,7 @@ async function verifyChurch(
     const at = { x: door.x, z: door.z };
     if (!houseReachable(grid, from.pos, at)) {
       const geo = (await deps.cells.mapOf(from.cell)).landscape;
-      const forts = battleForts(geo, record?.state.fortifications ?? []);
+      const forts = record ? villageBattleForts(geo, record.state, plan.situation.day) : [];
       const text = arrowRefusal(forts, from.pos, at, 'Kostel', arrowLack(plan));
       return { ok: false, reason: 'no-target', text };
     }

@@ -1,5 +1,6 @@
 import type { WorldClock } from '../calendar';
-import { fortHasWall, fortsContaining } from '../village/fortification';
+import { fortHasWall } from '../village/fortification';
+import { fortsHolding } from './wall-defense';
 import { untakenRefuges, type BattleField, type BattleState, type Fighter } from './battle';
 import type { CampaignPlace, IntentBody } from './war-types';
 import { approachStep, fastestApproach, passageOpen } from './npc-assault';
@@ -90,10 +91,10 @@ function insideOrders(field: BattleField | null, b: BattleState, leader: Fighter
       orderHeard(b, g.id),
   );
   if (groups.length === 0) return [];
-  const forts = field.forts.map((bf) => bf.fort).filter((f) => fortHasWall(f, field.day));
+  const forts = field.forts.filter((bf) => fortHasWall(bf.fort, field.day));
   if (forts.length === 0) return [];
   const foes = b.fighters.filter((f) => f.side === 'defend' && inFight(f));
-  const inside = fortsContaining(
+  const inside = fortsHolding(
     field.geo,
     forts,
     foes.map((f) => f.pos),
@@ -174,11 +175,8 @@ function emptyRefuge(
  * boje), ve kterém velitel není? Obvod každého opevnění se spočítá jednou.
  */
 function behindWalls(field: BattleField, leader: Fighter, foes: readonly Fighter[]): boolean {
-  const forts = field.forts.map((bf) => bf.fort).filter((f) => fortHasWall(f, field.day));
+  const forts = field.forts.filter((bf) => fortHasWall(bf.fort, field.day));
   if (forts.length === 0) return false;
-  const [mine, ...theirs] = fortsContaining(field.geo, forts, [
-    leader.pos,
-    ...foes.map((f) => f.pos),
-  ]);
+  const [mine, ...theirs] = fortsHolding(field.geo, forts, [leader.pos, ...foes.map((f) => f.pos)]);
   return theirs.every((fort) => fort !== null && fort !== undefined && fort !== mine);
 }

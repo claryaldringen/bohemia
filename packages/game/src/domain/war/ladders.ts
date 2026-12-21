@@ -122,8 +122,12 @@ export function rampartFatigueStep(f: Fighter, from: Pos, grid: MarchGrid, tick:
   f.fatigue = { factor: rampartFatigue(rampartHeightOfPace(grid.pace[c0]!)), tick };
 }
 
-/** Vnější normála čáry úseku (od středu opevnění ven). */
+/**
+ * Vnější normála čáry úseku (od středu opevnění ven). Otevřená hradba má vnitřek vpravo ve směru
+ * bodů (`orientOpenFort`) – ven je vlevo od čáry úseku, na středu nezáleží.
+ */
 export function outward(bf: BattleFort, line: FortSegmentShape['line']): Pos {
+  if (bf.open) return { x: -line.dz, z: line.dx };
   const mx = line.x + (line.dx * line.length) / 2;
   const mz = line.z + (line.dz * line.length) / 2;
   let nx = line.dz;

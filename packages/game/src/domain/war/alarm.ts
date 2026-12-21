@@ -1,4 +1,5 @@
 import { villageCentre } from '../village/people/departure';
+import { villageEnclosure } from './fort-enclosure';
 import type { AlarmOwner, AlarmVillage, CampaignAlarm } from './alarm-types';
 import { cellKey, gatherMissing, gridOf, MissingData, villageEvent } from './tick-context';
 import type { OwnGates, TickContext, TickOut } from './tick-context';
@@ -292,7 +293,14 @@ export function refugeHosts(
     if (map === null) throw new MissingData([{ ...c.cell }], []);
     const state = ctx.world.villageAt(c.villageId, s.day);
     if (state === null) throw new MissingData([], [c.villageId]);
-    const host = refugeHostOf(c.villageId, state, map.landscape, c.cell, s.day);
+    const host = refugeHostOf(
+      c.villageId,
+      state,
+      map.landscape,
+      c.cell,
+      s.day,
+      villageEnclosure(map.landscape, state, s.day),
+    );
     if (host) hosts.push(host);
   }
   return { hosts, ids: near.map((c) => c.villageId).sort() };

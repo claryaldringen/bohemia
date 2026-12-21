@@ -30,7 +30,11 @@ function fortOf(state: VillageState, fortificationId: number): Fortification | u
   return villageFortifications(state).find((f) => f.id === fortificationId);
 }
 
-/** Díly úseku, ve kterém leží `segment`, bez dílu s branou (brána je vlastní cíl). */
+/**
+ * Díly úseku, ve kterém leží `segment`, bez dílu s branou (brána je vlastní cíl). Úsek před první
+ * branou otevřené čáry bez vlastního dílu (`FORT_LEAD_SECTION` – brána v dílu 0) žádné díly nemá:
+ * jeho kus hradby patří dílu s branou jako u obvodu – nestojí v něm nic k prolomení ani zapálení.
+ */
 function sectionParts(fort: Fortification, segment: number): number[] {
   const section = sectionOf(fort, segment);
   if (!section) return [];

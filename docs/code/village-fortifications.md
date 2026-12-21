@@ -1125,7 +1125,8 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
   `fortifications`, k tomu den a identita mostů a cest); **null, když ves otevřenou hradbu nemá**.
 - **Co je uvnitř**: `fortsContaining(geo, forts, points, enclosure?)` – bod v ploše otevřené hradby
   `i` vrací `i` (bez uzávěry u čáry null); `refugeCapacity(geo, fort, enclosure?, index?)` – plocha
-  útočiště otevřené hradby je `enclosureAreaM2` (bez uzávěry 0). Volající ve válce uzávěru zatím
-  nepředávají (další etapa).
+  útočiště otevřené hradby je `enclosureAreaM2` (bez uzávěry 0). Válka uzávěru předává
+  (`docs/code/war.md` – Otevřená hradba v boji; `enclosureCenter`, `enclosureOutside`,
+  `openEndSeals`).
 - Testy: `fortification/__tests__/open-outline.test.ts`, `war/__tests__/fort-enclosure.test.ts`,
   `fortification/state/__tests__/fortification-open.test.ts`.

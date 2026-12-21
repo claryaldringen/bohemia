@@ -7,7 +7,7 @@ import { surrenders } from './surrender';
 import type { CampaignGuard, CampaignMap } from './war-types';
 import { partyDefenders, patrolFightEnd, patrolInSight, targetPatrolSpots } from './patrol-fight';
 import {
-  battleForts,
+  villageBattleForts,
   battleTick,
   openBattle,
   rankSpot,
@@ -162,7 +162,7 @@ export function battleFieldOf(s: RaidHost, ctx: TickContext): BattleField {
     const village = ctx.world.villageAt(s.target.villageId, s.day);
     if (village === null) throw new MissingData([], [s.target.villageId]);
     const gated = shut ? withGatesShut(village) : village;
-    forts = battleForts(map.landscape, gated.fortifications ?? []);
+    forts = villageBattleForts(map.landscape, village, s.day, gated.fortifications ?? []);
     ctx.forts.set(key, forts);
     ctx.fuel.set(key, forts.length > 0 ? fuelOf(village) : []);
   }

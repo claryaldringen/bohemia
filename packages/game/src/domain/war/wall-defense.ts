@@ -1,5 +1,6 @@
 import {
   crossingLayers,
+  fortsContaining,
   gatePartAt,
   gatePartView,
   gatePincerStands,
@@ -13,10 +14,12 @@ import {
   wallLineInM,
 } from '../village/fortification';
 import type { FortSegmentShape } from '../village/fortification';
+import type { GridGeometry } from '../village/placement/square-grid';
 import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import type { WallKind } from '../village/types';
 import type { BattleBreakout, BattleFort, BattleState, Fighter } from './battle';
 import { canShoot } from './arrows';
+import { enclosureContains } from './fort-enclosure';
 import { onLadder, outward } from './ladders';
 import type { Pos } from './march-grid';
 import { canAttack, dist2, nearest, returnTo, type FighterPlan, type PlanContext } from './orders';
@@ -295,6 +298,8 @@ interface Piece {
 interface Ring {
   pieces: Piece[];
   lengthM: number;
+  /** Otevřená čára – obvod se neuzavírá (stanoviště a mezery se neobalují přes konec). */
+  open: boolean;
 }
 
 const ringCache = new WeakMap<readonly FortSegmentShape[], Ring>();
@@ -319,10 +324,10 @@ function ringOf(bf: BattleFort): Ring {
     const l = shape.line;
     const end = { x: l.x + l.dx * l.length, z: l.z + l.dz * l.length };
     add(shape.index, { x: l.x, z: l.z }, end, 0);
-    const next = bf.shapes[(k + 1) % bf.shapes.length];
+    const next = bf.open ? undefined : bf.shapes[(k + 1) % bf.shapes.length];
     if (shape.arc && next) add(shape.index, end, { x: next.line.x, z: next.line.z }, l.length);
   });
-  const ring = { pieces, lengthM: s };
+  const ring = { pieces, lengthM: s, open: bf.open !== undefined };
   ringCache.set(bf.shapes, ring);
   return ring;
 }
@@ -349,7 +354,9 @@ function inward(piece: Piece, t: number, inside: number): Pos {
 
 /** Stanoviště v místě `s` m po obvodu – 1 m za čarou hradby. */
 function postAt(ring: Ring, s: number): Pos {
-  const at = ((s % ring.lengthM) + ring.lengthM) % ring.lengthM;
+  const at = ring.open
+    ? Math.min(ring.lengthM, Math.max(0, s))
+    : ((s % ring.lengthM) + ring.lengthM) % ring.lengthM;
   let piece = ring.pieces[ring.pieces.length - 1]!;
   for (const p of ring.pieces) {
     if (at < p.s + p.len) {
@@ -380,16 +387,20 @@ function largestRemainder(weights: readonly number[], k: number): number[] {
 
 /**
  * Místa `k` obránců po obvodu délky `lengthM` (m po obvodu): bez bran rovnoměrně, s branami
- * v mezerách mezi branami podle délky mezery – v mezeře rovnoměrně, brány jsou kotvy.
+ * v mezerách mezi branami podle délky mezery – v mezeře rovnoměrně, brány jsou kotvy. Otevřená
+ * čára (`open`) má kotvy i na koncích – mezery se přes konec neobalují.
  */
-function spread(lengthM: number, anchors: readonly number[], k: number): number[] {
+function spread(lengthM: number, anchors: readonly number[], k: number, open = false): number[] {
   if (k <= 0) return [];
   if (anchors.length === 0) return Array.from({ length: k }, (_, i) => (lengthM * (i + 0.5)) / k);
   const sorted = [...anchors].sort((a, b) => a - b);
-  const gaps = sorted.map((a, i) => ({
-    from: a,
-    len: (i + 1 < sorted.length ? sorted[i + 1]! : sorted[0]! + lengthM) - a,
-  }));
+  // otevřená čára: mezery od konce čáry k bráně, mezi branami a od brány ke konci (bez obalení)
+  const gaps = open
+    ? [0, ...sorted].map((a, i) => ({ from: a, len: (sorted[i] ?? lengthM) - a }))
+    : sorted.map((a, i) => ({
+        from: a,
+        len: (i + 1 < sorted.length ? sorted[i + 1]! : sorted[0]! + lengthM) - a,
+      }));
   const counts = largestRemainder(
     gaps.map((g) => g.len),
     k,
@@ -453,7 +464,7 @@ export function wallPosts(forts: readonly BattleFort[], men: number, day?: numbe
   rings.forEach((r, i) => {
     const k = Math.min(shares[i]!, Math.floor(r.ring.lengthM / D.perDefenderM + 1e-9));
     const anchors = r.gates.map((g) => g.s);
-    for (const s of spread(r.ring.lengthM, anchors, k)) out.push(postAt(r.ring, s));
+    for (const s of spread(r.ring.lengthM, anchors, k, r.ring.open)) out.push(postAt(r.ring, s));
   });
   return out;
 }
@@ -490,12 +501,52 @@ function walkPace(forts: readonly BattleFort[], f: Fighter, to: Pos): number {
   return f.onWall && alongWall(forts, f.pos, to) ? D.walkwayPace : 1;
 }
 
-/** Leží bod `p` uvnitř obvodu opevnění (za čarou nejbližšího kusu, nejvýš půl metru před ní)? */
+/**
+ * Leží bod `p` uvnitř obvodu opevnění (za čarou nejbližšího kusu, nejvýš půl metru před ní)?
+ * Otevřená hradba (fortifications.md – Opevnění opřené o terén, Co je uvnitř): podle uzávěry –
+ * bod v ploše, kterou hradba s terénem uzavírá (`enclosureContains`); buňky čáry samé (a jejího
+ * opření) do uzávěry nepatří, proto do 1,5 buňky od čáry rozhodne strana nejbližšího kusu jako
+ * u obvodu. Hradba, která nic neuzavírá, vnitřek nemá.
+ */
 export function withinWalls(bf: BattleFort, p: Pos): boolean {
   const hit = bf.shapes.length > 0 ? nearestPiece(ringOf(bf), p) : null;
   if (!hit) return false;
+  if (bf.open) {
+    const enc = bf.open.enclosure;
+    if (!enc || !bf.open.enclosed) return false;
+    const near = enc.geo.cellM * 1.5;
+    if (hit.d2 > near * near) return enclosureContains(enc, bf.open.index, p);
+  }
   const q = inward(hit.piece, hit.t, 0);
   return (p.x - q.x) * hit.piece.nx + (p.z - q.z) * hit.piece.nz <= OUTSIDE_M;
+}
+
+/**
+ * Pro každý bod pořadí opevnění (v `forts`), uvnitř kterého leží; null mimo všechna
+ * (`fortsContaining` nad opevněními bojiště): obvod podle křivky jako dosud, otevřená hradba podle
+ * uzávěry (`withinWalls`).
+ */
+export function fortsHolding(
+  geo: GridGeometry,
+  forts: readonly BattleFort[],
+  points: readonly Pos[],
+): (number | null)[] {
+  if (!forts.some((bf) => bf.open)) {
+    return fortsContaining(
+      geo,
+      forts.map((bf) => bf.fort),
+      points,
+    );
+  }
+  const holds = forts.map((bf) =>
+    bf.open
+      ? points.map((p) => withinWalls(bf, p))
+      : fortsContaining(geo, [bf.fort], points).map((i) => i !== null),
+  );
+  return points.map((_, k) => {
+    const i = holds.findIndex((h) => h[k] === true);
+    return i < 0 ? null : i;
+  });
 }
 
 /** Obránci na nohou do 2,5 m od místa `at` na hradbě, ne venku před ní. */
