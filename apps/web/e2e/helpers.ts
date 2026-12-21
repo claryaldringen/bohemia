@@ -100,11 +100,11 @@ export async function sceneSettled(page: Page): Promise<void> {
 
 /**
  * Otevře knihu v liště (web-ui.md – Kniha) na záložce Upozornění, Kronika, Svět, Rod, Vazalové,
- * Doména nebo Válka: klik na knihu (je-li zavřená), pak na záložku.
+ * Doména, Válka nebo Kontakt: klik na knihu (je-li zavřená), pak na záložku.
  */
 export async function openBook(
   page: Page,
-  tab: 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'domain' | 'war',
+  tab: 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'domain' | 'war' | 'contact',
 ): Promise<void> {
   const book = page.getByTestId('book-panel');
   if (!(await book.isVisible())) await page.getByTestId('book-toggle').click();

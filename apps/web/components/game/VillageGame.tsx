@@ -218,7 +218,12 @@ export function VillageGame({
     view,
     noticeTick: playerNotices.tick,
     othersOpen:
-      panels.houseOpen || panels.vassalsOpen || panels.domainOpen || panels.warOpen || menuShown,
+      panels.houseOpen ||
+      panels.vassalsOpen ||
+      panels.domainOpen ||
+      panels.warOpen ||
+      panels.contactOpen ||
+      menuShown,
     closeOthers: panels.closeAll,
     hotkeys: !menuShown && !gameOver,
     // záložka Rod – muži rodu, pečeť nástupnictví a Jídlo domény (otevření načte rod znovu)
@@ -244,6 +249,12 @@ export function VillageGame({
       open: panels.warOpen,
       toggle: () => (panels.warOpen ? panels.closeWar() : panels.openWar()),
       close: panels.closeWar,
+    },
+    // záložka Kontakt – zpráva provozovateli hry (formulář si stav drží sám)
+    contact: {
+      open: panels.contactOpen,
+      toggle: () => (panels.contactOpen ? panels.closeContact() : panels.openContact()),
+      close: panels.closeContact,
     },
     waiting: house.view?.waiting ?? 0,
     // kronika jen u živé vsi; svět u živé vsi hráče (ne u správce), v odříznuté krajině zašedlý

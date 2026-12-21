@@ -26,6 +26,7 @@ import {
   proposeEscheat,
   recallProtection,
   renounceVassalage,
+  sendContactMessage,
   requestProtection,
   sendProtection,
   startFreeAction,
@@ -49,6 +50,7 @@ import { GameMenu } from '../hud/GameMenu';
 import { FamilyPanel } from '../hud/FamilyPanel';
 import { VassalsPanel } from '../hud/VassalsPanel';
 import { DomainPanel } from '../hud/DomainPanel';
+import { ContactPanel } from '../hud/ContactPanel';
 import { LevyDialog } from '../hud/LevyDialog';
 import { MarketPanel } from '../hud/MarketPanel';
 import { NoticesPanel } from '../hud/NoticesPanel';
@@ -238,6 +240,17 @@ export function VillagePanels({
                   return 'villages' in result ? result : null;
                 } catch {
                   return null;
+                }
+              }}
+            />
+          )}
+          {book.tab === 'contact' && (
+            <ContactPanel
+              onSend={async (message) => {
+                try {
+                  return await sendContactMessage({ message });
+                } catch {
+                  return { error: CONNECTION_FAILED };
                 }
               }}
             />

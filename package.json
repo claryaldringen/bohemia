@@ -23,6 +23,7 @@
     "db:migrate": "npm run db:migrate -w @bohemia/db",
     "db:generate": "npm run db:generate -w @bohemia/db",
     "village-log": "npm run village-log -w @bohemia/db --",
+    "contact-log": "npm run contact-log -w @bohemia/db --",
     "skeleton-check": "npm run skeleton-check -w @bohemia/server",
     "db:seed-dev": "npm run seed:dev -w @bohemia/web",
     "db:seed-test-world": "npm run seed:test-world -w @bohemia/web --",

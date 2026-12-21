@@ -55,6 +55,7 @@ function Harness({
       vassals: panel('vassals'),
       domain: panel('domain'),
       war: panel('war'),
+      contact: panel('contact'),
     },
     tabs,
     unread,
@@ -132,6 +133,19 @@ describe('useBook', () => {
     expect(book.open).toBe(false);
     run(() => book.toggle());
     expect(book.tab).toBe('war');
+  });
+
+  it('záložka Kontakt jde otevřít vždy, střídá se s ostatními a kniha si ji pamatuje', () => {
+    render();
+    run(() => book.select('contact'));
+    expect(book.tab).toBe('contact');
+    run(() => book.select('house'));
+    expect(book.tab).toBe('house');
+    run(() => book.select('contact'));
+    run(() => book.close());
+    expect(book.open).toBe(false);
+    run(() => book.toggle());
+    expect(book.tab).toBe('contact');
   });
 
   it('zavření z dřívějšího vykreslení (posluchač Esc okna) knihu zavře i tak', () => {

@@ -3,6 +3,7 @@
 // a mocky v testech zůstaly na `@/app/game/actions`. Sdílené pomocníky drží `actions/_shared.ts`.
 
 export * from './actions/alarm';
+export * from './actions/contact';
 export * from './actions/dev';
 export * from './actions/fortification';
 export * from './actions/house';

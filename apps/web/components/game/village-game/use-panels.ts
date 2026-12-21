@@ -56,6 +56,11 @@ export interface Panels {
   /** Otevře záložku Doména (zavře nabídku, Rod, Vazalové a Válku). */
   openDomain: () => void;
   closeDomain: () => void;
+  /** Záložka Kontakt v knize je otevřená (`useHistoryPanels` – `contact`). */
+  contactOpen: boolean;
+  /** Otevře záložku Kontakt (zavře nabídku, Rod, Vazalové, Doménu a Válku). */
+  openContact: () => void;
+  closeContact: () => void;
   /** Ohlášené průchody vojsk, na které hráč odpovídá (záložka Válka). */
   passages: PassageView[];
   refreshPassages: () => Promise<void>;
@@ -118,6 +123,7 @@ export function usePanels({
   const [vassalsOpen, setVassalsOpen] = useState(false);
   const [warOpen, setWarOpen] = useState(false);
   const [domainOpen, setDomainOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   // Záložka Rod (family-tree.md – Záložky knihy): rodokmen, pečeť nástupnictví a Jídlo domény;
   // rodokmen čte celé stavy vsí rodu, proto jen při otevření záložky (Rozhodnutí plánu 10)
   const [family, setFamily] = useState<FamilyView | null>(null);
@@ -139,6 +145,7 @@ export function usePanels({
     setVassalsOpen(false);
     setWarOpen(false);
     setDomainOpen(false);
+    setContactOpen(false);
     setHouseError(null);
     setHouseOpen(true);
     void refreshHouse();
@@ -151,6 +158,7 @@ export function usePanels({
     setHouseOpen(false);
     setWarOpen(false);
     setDomainOpen(false);
+    setContactOpen(false);
     setHouseError(null);
     setVassalsOpen(true);
     void refreshHouse();
@@ -202,6 +210,7 @@ export function usePanels({
     setVassalsOpen(false);
     setWarOpen(true);
     setDomainOpen(false);
+    setContactOpen(false);
     void refreshHouse();
     void refreshPassages();
   }, [refreshHouse, refreshPassages]);
@@ -213,8 +222,19 @@ export function usePanels({
     setVassalsOpen(false);
     setWarOpen(false);
     setDomainOpen(true);
+    setContactOpen(false);
   }, []);
   const closeDomain = useCallback((): void => setDomainOpen(false), []);
+  // Záložka Kontakt (Martin 21. 12. 2026): zpráva provozovateli hry; formulář si stav drží sám
+  const openContact = useCallback((): void => {
+    setMenuOpen(false);
+    setHouseOpen(false);
+    setVassalsOpen(false);
+    setWarOpen(false);
+    setDomainOpen(false);
+    setContactOpen(true);
+  }, []);
+  const closeContact = useCallback((): void => setContactOpen(false), []);
   // Ochrana je živá s daty vsi (server-events.md – Klient): při otevření záložky a za otevřené
   // záložky s každými novými daty zobrazené vsi (událost ze serveru, `pollVillage`) se načte znovu –
   // muž pána, který do vsi dorazí, se ukáže hned. Otisk pohledu (`stamp`) se mění jen s novými
@@ -293,6 +313,7 @@ export function usePanels({
     setVassalsOpen(false);
     setWarOpen(false);
     setDomainOpen(false);
+    setContactOpen(false);
     setMenuOpen(true);
   }, []);
   const closeMenu = useCallback((): void => setMenuOpen(false), []);
@@ -301,6 +322,7 @@ export function usePanels({
     setVassalsOpen(false);
     setWarOpen(false);
     setDomainOpen(false);
+    setContactOpen(false);
     setMenuOpen(false);
     closeMarket();
   }, [closeMarket]);
@@ -323,6 +345,9 @@ export function usePanels({
     domainOpen,
     openDomain,
     closeDomain,
+    contactOpen,
+    openContact,
+    closeContact,
     passages,
     refreshPassages,
     protection,

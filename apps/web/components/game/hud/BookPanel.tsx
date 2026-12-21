@@ -24,6 +24,8 @@ const TAB_ICONS: Readonly<Record<BookTab, string>> = {
   war: '/icons/house/spears.png',
   // panské sídlo jako u vsi v obchodu
   domain: '/icons/resources/manor.png',
+  // brk – zpráva provozovateli
+  contact: '/icons/house/pen.png',
 };
 
 /** Barva látkového jazýčku záložky (návrh Clauda). */
@@ -35,6 +37,7 @@ const TAB_COLORS: Readonly<Record<BookTab, string>> = {
   vassals: '#4a5a86',
   domain: '#5a6b2e',
   war: '#7a5a24',
+  contact: '#3a6b6b',
 };
 
 /** Mezera mezi sloupci = hřbet; musí odpovídat `column-gap` v `.book-flow` (3,5 rem). */
@@ -65,7 +68,7 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /**
- * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod, Vazalové, Doména a Válka jako samostatná
+ * Kniha (web-ui.md – Kniha): Upozornění, Kronika, Svět, Rod, Vazalové, Doména, Válka a Kontakt jako samostatná
  * obrazovka přes celé okno – kožené desky, dvě stránky se hřbetem uprostřed a barevné záložky na
  * pravém okraji (ikona, jméno v popisku, počítadla). Obsah záložky teče ze sloupce levé stránky do
  * sloupce pravé a dál na další rozložení; listuje se šipkami u okraje, klávesami ←/→ a kolečkem,

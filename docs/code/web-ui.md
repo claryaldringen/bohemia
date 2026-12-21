@@ -2438,7 +2438,7 @@ Jádro a akce: `village-masonry.md` – Geometrie a cena kostela, Stavba kostela
   (data pohledu, výběr), `lib/scene/__tests__/church-placer.test.ts` (umisťování), `church-renderer.test.ts`
   (natočení modelu = obrys), `hud/__tests__/ChurchPanel.behavior.test.tsx` (panel rozměrů, panel a potvrzení).
 
-## Kniha – Upozornění, Kronika, Svět, Rod, Vazalové a Válka (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
+## Kniha – Upozornění, Kronika, Svět, Rod, Vazalové, Doména, Válka a Kontakt (`hud/BookPanel.tsx`, `lib/book.ts`, `hooks/use-book.ts`)
 
 Martin 8. 12. 2026: „Teď máme ikonku pro kroniku, svět a upozornění. Pojďme to sloučit do jedné
 knihy se záložkami“; 9. 12. 2026: „Do té knihy přidej i rod a vazaly a upozornění dej na 1. místo“;
@@ -2503,9 +2503,47 @@ záložky, ikona a barva záložky Válka i rozdělení záložky „Rod a vazal
   `war-summon`, `war-offer-peace`, `war-passage-open`, ochrana `war-guard-*`, `war-error`…) se
   nezměnily. Vstupy s tmavým podkladem mají `bg-[#15100b]` (v knize průhledný) a chybový text
   `text-[#e0a090]` má v `.book-flow` rudý inkoust.
+- **Záložka Kontakt** (`ContactPanel`, poslední v `BOOK_TABS`; Martin 21. 12. 2026: „Udělej do
+  knihy další záložku, kde bude kontaktní formulář“; vše další je návrh Clauda): hráč pošle zprávu
+  provozovateli hry. Jazýček `book-tab-contact` s brkem `house/pen.png`, modrozelená stužka
+  `#3a6b6b`, popisek „Kontakt“, bez zkratky; dostupná vždy (`bookTabUsable`).
+  - **Formulář:** úvodní věta „Napiš provozovateli hry – chybu, nápad nebo dotaz.“, jedno
+    víceřádkové pole `contact-message` a tlačítko „Odeslat“ (`contact-send`) – formulář je
+    výjimka z pravidla „bez popisků“. Odesílatel je přihlášený hráč, jméno ani e-mail se
+    nevyplňují (provozovatel si je dohledá z účtu). Po odeslání pole zmizí a zůstane věta
+    „Zpráva odeslána.“ (`contact-sent`); nové otevření záložky dá prázdný formulář (panel se
+    vytvoří znovu). Chyba je u formuláře (`contact-error`): prázdná zpráva „Napiš zprávu.“ (na
+    server se neposílá), chyba serveru nebo spojení (`CONNECTION_FAILED`) – text v poli zůstane a
+    psaní chybu schová. Během odesílání je tlačítko vypnuté. Tlačítko nemá třídu barvy písma
+    (`text-[#ecdfc4]` by se v `.book-flow` přepsala na rudý inkoust) – světlé písmo mu dá
+    `.book-flow button`.
+  - **Klávesy:** psaní do pole nespouští listování knihou (`typing` v `BookPanel`), zkratky J a U
+    (`usePanelHotkeys`), zkratky staveb (`use-village-hotkeys.ts`) ani kameru (`fromFormField`
+    v `lib/scene/camera.ts`); Esc knihu zavře až mimo pole.
+  - **Server:** action `sendContactMessage({ message })` (`app/game/actions/contact.ts`) ověří
+    přihlášení a zavolá `sendContactMessageForPlayer` (`lib/contact.ts`). Text se ořízne
+    o okrajové mezery a musí mít 1–`CONTACT_MESSAGE_MAX_CHARS` (2000) znaků
+    (`parseContactMessage` v `lib/contact-input.ts`, sdílené s formulářem). **Ochrana proti
+    zahlcení:** nejvýš `CONTACT_MESSAGES_PER_DAY` (5) zpráv hráče za posledních 24 skutečných hodin
+    (`CONTACT_WINDOW_MS`), jinak „Dnes už jsi poslal dost zpráv – zkus to zítra.“ Čas je
+    `new Date()` webu – není to herní mechanika, ale služba webu mimo hexagon jako přihlašování;
+    v `packages/game` k ní nic není.
+  - **Uložení:** tabulka `contact_message` (`id`, `player_id` s cizím klíčem na účet – smazání
+    účtu smaže i zprávy, `body`, `created_at`; migrace `0072_contact_message.sql`), funkce
+    `saveContactMessage`, `countContactMessagesSince` a `listContactMessages`
+    (`packages/db/src/adapters/contact-messages.ts`). E-maily se neposílají (služba pro e-maily
+    zatím není).
+  - **Čtení:** `npm run contact-log [-- --limit N]` (`packages/db/scripts/contact-log.ts`) vypíše
+    zprávy od nejnovější – čas, e-mail a jméno hráče, text; výchozí limit 50, databáze podle
+    `DATABASE_URL`.
+  - **Testy:** `hud/__tests__/ContactPanel.behavior.test.tsx` (odeslání, prázdná zpráva, chyba
+    serveru, dvojklik), `lib/__tests__/contact.test.ts` (ořez, délka, 5 za 24 h),
+    `use-panels.behavior.test.tsx` (střídání záložky), `contact-messages.db.test.ts` (uložení,
+    výpis, počet od času), e2e `village.spec.ts` – „záložka Kontakt“ (psaní nespouští zkratky,
+    potvrzení, řádek v databázi).
 - **Záložky** (`BookTabs`): Kronika jen u živé vsi; Svět u živé vsi hráče, ne u správce cizí vsi
   (`STEWARD_ONLY`), v odříznuté krajině zašedlý s důvodem `WORLD_ISOLATED` v popisku
-  (`bookTabUsable`); Upozornění, Rod, Vazalové a Válka vždy (prapor rodu i oštěpy války byly
+  (`bookTabUsable`); Upozornění, Rod, Vazalové, Doména, Válka a Kontakt vždy (prapor rodu i oštěpy války byly
   v liště vždy, i před založením vsi). `VillageGame` je skládá a předá `useHistoryPanels`.
 - **Výběr záložky** (`bookTabOnOpen`): klik na knihu otevře Upozornění, jsou-li nepřečtená; jinak
   Vazalové, čeká-li něco v rodu (pečeť); jinak naposledy otevřenou záložku; nejde-li otevřít
