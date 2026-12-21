@@ -13,7 +13,9 @@ import type { FortGatePart, FortSegment, Fortification } from './types';
 // okraj. Pás každého kusu lomené čáry je čtyřúhelník kus × šířka pásu dovnitř (plocha vpravo od
 // směru obvodu) s vnitřními rohy na ose ohybu – sousední kusy sdílejí hranu, takže pás nemá mezery.
 // Kde je ohyb ostřejší, než šířka pásu dovolí, sejde se vnitřní okraj do rohu (trojúhelník – návrh
-// Clauda). Deterministická vrstva – jen sčítání, násobení a odmocnina.
+// Clauda). Otevřená čára (Opevnění opřené o terén) má pás vpravo ve směru bodů a na obou koncích
+// končí kolmým čelem – přes konec se neobaluje. Deterministická vrstva – jen sčítání, násobení
+// a odmocnina.
 
 /** Kus pásu úseku `index` – konvexní čtyřúhelník nebo trojúhelník (rohy po obvodu). */
 export interface FortBandPiece {
@@ -34,10 +36,14 @@ const EPSILON_M = 1e-9;
  */
 const OVERLAP_M = 0.05;
 
-/** Normála kusu `k` dovnitř plochy (vpravo od směru po směru hodin). */
+/**
+ * Normála kusu `k` dovnitř plochy (vpravo od směru po směru hodin). U otevřené čáry se kus před
+ * prvním a za posledním bere jako krajní kus – čelo pásu je na konci čáry kolmé.
+ */
 function runNormal(outline: FortOutline, k: number): Point {
   const n = outline.runs.length;
-  const line = outline.runs[((k % n) + n) % n]!.line;
+  const at = outline.open ? Math.min(n - 1, Math.max(0, k)) : ((k % n) + n) % n;
+  const line = outline.runs[at]!.line;
   return [line.dz, -line.dx];
 }
 
@@ -130,6 +136,11 @@ export function spanPieces(
   const end = outline.segmentStarts[index + 1];
   if (first === undefined || end === undefined) return [];
   const pieces: FortBandPiece[] = [];
+  if (outline.open) {
+    // otevřená čára končí kolmým čelem přesně na svých koncích – bez přesahu přes konec
+    fromM = Math.max(fromM, 0);
+    toM = Math.min(toM, outline.lengthM);
+  }
   for (let k = first; k < end; k++) {
     const s0 = outline.stations[k]!;
     const s1 = runEnd(outline, k);

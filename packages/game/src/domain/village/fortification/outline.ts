@@ -4,6 +4,7 @@ import { FORTIFICATIONS } from '../rules/rules-fortifications';
 import type { FortKind } from '../types';
 import {
   normalizeFortPoints,
+  openFortPoints,
   polylineArea,
   polylineLength,
   sampleCurve,
@@ -25,13 +26,27 @@ export interface FortRun {
 /** Obvod opevnění z bodů. */
 export interface FortOutline {
   kind: FortKind;
-  /** Body obvodu v pevném pořadí – po směru hodin od nejsevernějšího (`normalizeFortPoints`). */
+  /**
+   * Otevřená čára (fortifications.md – Opevnění opřené o terén): hradba od srázu k srázu, konce se
+   * nespojují. Vnitřek (pás) leží vpravo ve směru bodů; plochu nemá (`areaM2` i `innerAreaM2` 0).
+   */
+  open: boolean;
+  /**
+   * Body obvodu v pevném pořadí – po směru hodin od nejsevernějšího (`normalizeFortPoints`);
+   * u otevřené čáry v zadaném pořadí (`openFortPoints`).
+   */
   points: Point[];
-  /** Navzorkovaná křivka – uzavřená lomená čára bez opakovaného prvního bodu, po směru hodin. */
+  /**
+   * Navzorkovaná křivka – uzavřená lomená čára bez opakovaného prvního bodu, po směru hodin;
+   * otevřená čára od prvního bodu po poslední včetně.
+   */
   polyline: Point[];
   /** Poloha každého bodu lomené čáry na obvodu – m od začátku (první 0). */
   stations: number[];
-  /** Kusy vnějšího okraje – kus k vede z bodu k do bodu k + 1 lomené čáry. */
+  /**
+   * Kusy vnějšího okraje – kus k vede z bodu k do bodu k + 1 lomené čáry (uzavřený obvod jich má
+   * tolik co bodů, otevřená čára o jeden míň).
+   */
   runs: FortRun[];
   /** Nejmenší poloměr ohybu druhu – pro scénu jako poloměry rohů (vnější i vnitřní). */
   corners: FenceCorners;
@@ -43,7 +58,7 @@ export interface FortOutline {
   bandM: number;
   /** Útočiště – plocha uvnitř vnitřního okraje pásu (Steinerův vzorec, m²). */
   innerAreaM2: number;
-  /** Bod lomené čáry, kde začíná úsek k; poslední prvek = počet bodů (konec obvodu). */
+  /** Bod lomené čáry, kde začíná úsek k; poslední prvek = počet kusů `runs` (konec obvodu). */
   segmentStarts: number[];
 }
 
@@ -68,31 +83,42 @@ function dist(a: Point, b: Point): number {
  * plocha, pás a útočiště. Méně než tři různé body – null. Z paměti podle druhu a bodů (číslo po
  * čísle) – obvod je zmrazený a sdílený mezi voláními, jen ke čtení (jen zrychlení: úbytek
  * hradeb, průsečíky cest s úseky a údržba ho počítají každý den pro tatáž opevnění znovu).
+ * S `open` otevřená čára přes body v zadaném pořadí (pás vpravo ve směru bodů, bez plochy) –
+ * méně než dva různé body null.
  */
-export function fortificationOutline(points: readonly Point[], kind: FortKind): FortOutline | null {
+export function fortificationOutline(
+  points: readonly Point[],
+  kind: FortKind,
+  open = false,
+): FortOutline | null {
   for (let k = 0; k < outlineMemo.length; k++) {
     const known = outlineMemo[k]!;
-    if (known.kind !== kind || !samePoints(known.points, points)) continue;
+    if (known.kind !== kind || known.open !== open || !samePoints(known.points, points)) continue;
     if (k > 0) {
       outlineMemo.splice(k, 1);
       outlineMemo.unshift(known);
     }
     return known.outline;
   }
-  const outline = computeOutline(points, kind);
+  const outline = computeOutline(points, kind, open);
   const flat = new Float64Array(points.length * 2);
   points.forEach((p, k) => {
     flat[k * 2] = p[0];
     flat[k * 2 + 1] = p[1];
   });
-  outlineMemo.unshift({ kind, points: flat, outline: outline && freezeOutline(outline) });
+  outlineMemo.unshift({ kind, open, points: flat, outline: outline && freezeOutline(outline) });
   if (outlineMemo.length > OUTLINE_MEMO) outlineMemo.pop();
   return outlineMemo[0]!.outline;
 }
 
 /** Kolik posledních obvodů drží paměť `fortificationOutline` (nejdéle nepoužitý vypadne). */
 const OUTLINE_MEMO = 16;
-const outlineMemo: { kind: FortKind; points: Float64Array; outline: FortOutline | null }[] = [];
+const outlineMemo: {
+  kind: FortKind;
+  open: boolean;
+  points: Float64Array;
+  outline: FortOutline | null;
+}[] = [];
 
 /** Body jsou tytéž jako v paměti – i znaménko nuly (`Object.is`), ať je výsledek bit po bitu týž. */
 function samePoints(flat: Float64Array, points: readonly Point[]): boolean {
@@ -121,11 +147,15 @@ function freezeOutline(outline: FortOutline): FortOutline {
   return Object.freeze(outline);
 }
 
-function computeOutline(points: readonly Point[], kind: FortKind): FortOutline | null {
-  const pts = normalizeFortPoints(points);
-  if (pts.length < 3) return null;
-  const raw = sampleCurve(pts);
-  const lengthM = polylineLength(raw);
+function computeOutline(
+  points: readonly Point[],
+  kind: FortKind,
+  open: boolean,
+): FortOutline | null {
+  const pts = open ? openFortPoints(points) : normalizeFortPoints(points);
+  if (pts.length < (open ? 2 : 3)) return null;
+  const raw = sampleCurve(pts, undefined, open);
+  const lengthM = polylineLength(raw, open);
   if (!(lengthM > 0)) return null;
   const count = Math.max(1, Math.round(lengthM / FORTIFICATIONS.outline.segmentM));
   const segM = lengthM / count;
@@ -134,7 +164,9 @@ function computeOutline(points: readonly Point[], kind: FortKind): FortOutline |
   const segmentStarts: number[] = [0];
   let s0 = 0;
   let next = 1;
-  for (let i = 0; i < raw.length; i++) {
+  // otevřená čára: kusů o jeden míň než bodů, poslední bod se přidá za smyčkou
+  const rawRuns = open ? raw.length - 1 : raw.length;
+  for (let i = 0; i < rawRuns; i++) {
     const a = raw[i]!;
     const b = raw[(i + 1) % raw.length]!;
     const len = dist(a, b);
@@ -154,8 +186,15 @@ function computeOutline(points: readonly Point[], kind: FortKind): FortOutline |
     }
     s0 = s1;
   }
-  segmentStarts.push(polyline.length);
-  const runs: FortRun[] = polyline.map((a, k) => {
+  if (open) {
+    segmentStarts.push(polyline.length);
+    polyline.push(raw[raw.length - 1]!);
+    stations.push(lengthM);
+  } else {
+    segmentStarts.push(polyline.length);
+  }
+  const runStarts = open ? polyline.slice(0, -1) : polyline;
+  const runs: FortRun[] = runStarts.map((a, k) => {
     const b = polyline[(k + 1) % polyline.length]!;
     const length = dist(a, b);
     return {
@@ -170,10 +209,11 @@ function computeOutline(points: readonly Point[], kind: FortKind): FortOutline |
     };
   });
   const bandM = FORTIFICATIONS.bandM[kind];
-  const areaM2 = polylineArea(polyline);
+  const areaM2 = open ? 0 : polylineArea(polyline);
   const bend = FORTIFICATIONS.minBendM[kind];
   return {
     kind,
+    open,
     points: pts,
     polyline,
     stations,
@@ -182,7 +222,7 @@ function computeOutline(points: readonly Point[], kind: FortKind): FortOutline |
     lengthM,
     areaM2,
     bandM,
-    innerAreaM2: steinerInnerArea(areaM2, lengthM, bandM),
+    innerAreaM2: open ? 0 : steinerInnerArea(areaM2, lengthM, bandM),
     segmentStarts,
   };
 }
@@ -190,7 +230,8 @@ function computeOutline(points: readonly Point[], kind: FortKind): FortOutline |
 /**
  * Ohyb obvodu v měřítku `reachM` (m): u každého bodu lomené čáry poloměr kružnice přes body
  * o `reachM` po obvodu před ním a za ním – nejmenší a kde. Krátké zakolísání křivky mezi body
- * (přechod z rovného kusu do oblouku) se tak nepočítá, roh ostřejší než poloměr ano.
+ * (přechod z rovného kusu do oblouku) se tak nepočítá, roh ostřejší než poloměr ano. U otevřené
+ * čáry se u krajů měří jen po její konec (`outlinePointAt` nepřechází přes konec).
  */
 export function outlineBend(
   outline: FortOutline,
@@ -234,10 +275,11 @@ function pointsOfSegments(outline: FortOutline, segments: ReadonlySet<number>): 
 /**
  * Kontrola tvaru (fortifications.md – Obvod): nejméně 4 body, ohyb ne ostřejší než nejmenší
  * poloměr druhu (`outlineBend` v měřítku toho poloměru – návrh Clauda), křivka se nekříží, plocha
- * aspoň 900 m². Projde – null.
+ * aspoň 900 m². Otevřená čára (Opevnění opřené o terén): nejméně 2 body, ohyb a křížení stejně,
+ * plocha se nekontroluje (žádnou nemá). Projde – null.
  */
 export function fortShapeError(outline: FortOutline | null): FortShapeError | null {
-  if (!outline || outline.points.length < FORTIFICATIONS.outline.minPoints) {
+  if (!outline || outline.points.length < (outline.open ? 2 : FORTIFICATIONS.outline.minPoints)) {
     return { error: 'too-few' };
   }
   const minBend = FORTIFICATIONS.minBendM[outline.kind];
@@ -245,15 +287,20 @@ export function fortShapeError(outline: FortOutline | null): FortShapeError | nu
   if (bend.radiusM < minBend - EPSILON_M) {
     return { error: 'sharp', at: bend.at };
   }
-  const hit = selfCrossing(outline.polyline);
+  const hit = selfCrossing(outline.polyline, outline.open);
   if (hit) return { error: 'crossing', at: hit };
+  if (outline.open) return null;
   if (outline.areaM2 < FORTIFICATIONS.outline.minAreaM2) return { error: 'too-small' };
   return null;
 }
 
-/** Bod na obvodu ve vzdálenosti `s` od začátku (m, po směru hodin; mimo délku se zabalí). */
+/**
+ * Bod na obvodu ve vzdálenosti `s` od začátku (m, po směru hodin; mimo délku se zabalí). Otevřená
+ * čára se nezabalí – poloha mimo délku je její začátek nebo konec.
+ */
 export function outlinePointAt(outline: FortOutline, s: number): Point {
   const { polyline, stations, lengthM } = outline;
+  if (outline.open) return openPointAt(outline, s);
   let at = s % lengthM;
   if (at < 0) at += lengthM;
   let lo = 0;
@@ -268,6 +315,26 @@ export function outlinePointAt(outline: FortOutline, s: number): Point {
   const end = lo + 1 < stations.length ? stations[lo + 1]! : lengthM;
   const len = end - stations[lo]!;
   const t = len > 0 ? (at - stations[lo]!) / len : 0;
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+/** Bod otevřené čáry ve vzdálenosti `s` od začátku, oříznuté na [0, délka]. */
+function openPointAt(outline: FortOutline, s: number): Point {
+  const { polyline, stations, lengthM } = outline;
+  const last = polyline.length - 1;
+  if (!(s > 0)) return polyline[0]!;
+  if (s >= lengthM) return polyline[last]!;
+  let lo = 0;
+  let hi = last - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (stations[mid]! <= s) lo = mid;
+    else hi = mid - 1;
+  }
+  const a = polyline[lo]!;
+  const b = polyline[lo + 1]!;
+  const len = stations[lo + 1]! - stations[lo]!;
+  const t = len > 0 ? (s - stations[lo]!) / len : 0;
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 

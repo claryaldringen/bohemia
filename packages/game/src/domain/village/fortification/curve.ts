@@ -71,15 +71,40 @@ export function normalizeFortPoints(points: readonly Point[]): Point[] {
   return [...ordered.slice(north), ...ordered.slice(0, north)];
 }
 
-/** Kusy křivky přes uzavřenou řadu bodů (centripetální Catmull-Rom jako Hermitova kubika). */
-function curveSpans(points: readonly Point[]): Span[] {
+/**
+ * Body otevřené čáry (fortifications.md – Opevnění opřené o terén): pořadí se nemění (vnitřek je
+ * vpravo ve směru bodů – stranu určuje volající), jen se vynechají body bližší než `minPointGapM`
+ * k předchozímu ponechanému.
+ */
+export function openFortPoints(points: readonly Point[]): Point[] {
+  const gap = FORTIFICATIONS.outline.minPointGapM;
+  const kept: Point[] = [];
+  for (const p of points) {
+    const last = kept[kept.length - 1];
+    if (!last || dist(last, p) >= gap) kept.push([p[0], p[1]]);
+  }
+  return kept;
+}
+
+/** Bod zrcadlený přes `a` od `b` (2·a − b) – domyšlený krajní bod otevřené křivky. */
+function mirrored(a: Point, b: Point): Point {
+  return [2 * a[0] - b[0], 2 * a[1] - b[1]];
+}
+
+/**
+ * Kusy křivky přes řadu bodů (centripetální Catmull-Rom jako Hermitova kubika): uzavřená řada má
+ * kus z každého bodu do dalšího dokola, otevřená (`open`) kus mezi sousedními body (o jeden míň)
+ * s domyšlenými krajními body 2·p1 − p2 a 2·pn − pn−1.
+ */
+function curveSpans(points: readonly Point[], open = false): Span[] {
   const n = points.length;
   const spans: Span[] = [];
-  for (let i = 0; i < n; i++) {
-    const p0 = points[(i + n - 1) % n]!;
+  const count = open ? n - 1 : n;
+  for (let i = 0; i < count; i++) {
     const p1 = points[i]!;
     const p2 = points[(i + 1) % n]!;
-    const p3 = points[(i + 2) % n]!;
+    const p0 = open ? (i > 0 ? points[i - 1]! : mirrored(p1, p2)) : points[(i + n - 1) % n]!;
+    const p3 = open ? (i + 2 < n ? points[i + 2]! : mirrored(p2, p1)) : points[(i + 2) % n]!;
     const chord = dist(p1, p2);
     const d01 = Math.sqrt(dist(p0, p1));
     const d12 = Math.sqrt(chord);
@@ -127,27 +152,35 @@ function spanSamples(s: Span, step: number): number {
 
 /**
  * Navzorkovaná křivka přes body `points` (už v pevném pořadí – `normalizeFortPoints`): uzavřená
- * lomená čára bez opakovaného prvního bodu, začíná v prvním bodě, krok ≈ `sampleStepM`.
+ * lomená čára bez opakovaného prvního bodu, začíná v prvním bodě, krok ≈ `sampleStepM`. Otevřená
+ * (`open`, body z `openFortPoints`) je lomená čára od prvního bodu po poslední včetně.
  */
 export function sampleCurve(
   points: readonly Point[],
   step: number = FORTIFICATIONS.outline.sampleStepM,
+  open = false,
 ): Point[] {
   const out: Point[] = [];
-  for (const s of curveSpans(points)) {
+  for (const s of curveSpans(points, open)) {
     const k = spanSamples(s, step);
     for (let j = 0; j < k; j++) out.push(spanAt(s, j / k));
   }
+  const last = points[points.length - 1];
+  if (open && last && points.length > 1) out.push([last[0], last[1]]);
   return out;
 }
 
-/** Nejostřejší ohyb křivky přes body `points` – poloměr ve vzorcích a mezi nimi (m). */
+/**
+ * Nejostřejší ohyb křivky přes body `points` – poloměr ve vzorcích a mezi nimi (m); `open` –
+ * otevřená čára (jen kusy mezi sousedními body).
+ */
 export function curveBend(
   points: readonly Point[],
   step: number = FORTIFICATIONS.outline.sampleStepM,
+  open = false,
 ): CurveBend {
   let best: CurveBend = { radiusM: Infinity, at: points[0] ?? [0, 0] };
-  for (const s of curveSpans(points)) {
+  for (const s of curveSpans(points, open)) {
     const k = 2 * spanSamples(s, step);
     for (let j = 0; j <= k; j++) {
       const u = j / k;
@@ -158,10 +191,11 @@ export function curveBend(
   return best;
 }
 
-/** Délka uzavřené lomené čáry (m). */
-export function polylineLength(polyline: readonly Point[]): number {
+/** Délka uzavřené lomené čáry (m); `open` – otevřené, bez úsečky z posledního bodu do prvního. */
+export function polylineLength(polyline: readonly Point[], open = false): number {
   let sum = 0;
-  for (let i = 0; i < polyline.length; i++) {
+  const count = open ? polyline.length - 1 : polyline.length;
+  for (let i = 0; i < count; i++) {
     sum += dist(polyline[i]!, polyline[(i + 1) % polyline.length]!);
   }
   return sum;
@@ -197,8 +231,12 @@ function segmentHit(a: Point, b: Point, c: Point, d: Point): Point | null {
   return null;
 }
 
-/** Místo, kde se uzavřená lomená čára kříží sama se sebou, nebo null. */
-export function selfCrossing(polyline: readonly Point[]): Point | null {
+/**
+ * Místo, kde se uzavřená lomená čára kříží sama se sebou, nebo null; `open` – otevřená lomená
+ * čára (bez uzavírací úsečky z posledního bodu do prvního).
+ */
+export function selfCrossing(polyline: readonly Point[], open = false): Point | null {
+  if (open) return openSelfCrossing(polyline);
   const n = polyline.length;
   const box = polyline.map((p, i) => {
     const q = polyline[(i + 1) % n]!;
@@ -221,6 +259,32 @@ export function selfCrossing(polyline: readonly Point[]): Point | null {
         polyline[j]!,
         polyline[(j + 1) % n]!,
       );
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+/** Místo, kde se otevřená lomená čára kříží sama se sebou, nebo null. */
+function openSelfCrossing(polyline: readonly Point[]): Point | null {
+  const n = polyline.length - 1;
+  const box: (readonly [number, number, number, number])[] = [];
+  for (let i = 0; i < n; i++) {
+    const p = polyline[i]!;
+    const q = polyline[i + 1]!;
+    box.push([
+      Math.min(p[0], q[0]),
+      Math.min(p[1], q[1]),
+      Math.max(p[0], q[0]),
+      Math.max(p[1], q[1]),
+    ]);
+  }
+  for (let i = 0; i < n; i++) {
+    const bi = box[i]!;
+    for (let j = i + 2; j < n; j++) {
+      const bj = box[j]!;
+      if (bi[2] < bj[0] || bj[2] < bi[0] || bi[3] < bj[1] || bj[3] < bi[1]) continue;
+      const hit = segmentHit(polyline[i]!, polyline[i + 1]!, polyline[j]!, polyline[j + 1]!);
       if (hit) return hit;
     }
   }

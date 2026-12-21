@@ -99,6 +99,12 @@ export interface Fortification {
    * Chybí jen u opevnění po čtvercích, která se ještě nepřevedla (`withFortPoints`).
    */
   points?: Point[];
+  /**
+   * Otevřená čára místo obvodu (fortifications.md – Opevnění opřené o terén; Martin 21. 12. 2026):
+   * body `points` se nespojují do kruhu – hradba začíná a končí u srázu nebo řeky. Vnitřek je
+   * vpravo ve směru bodů (pořadí určuje server při založení). Chybí = uzavřený obvod.
+   */
+  open?: true;
   /** Staré opevnění po čtvercích – mřížka čtverců plochy (null = krajina); po převodu chybí. */
   grid?: SquareGrid | null;
   /** Staré opevnění po čtvercích – nakreslené čtverce plochy; po převodu chybí. */

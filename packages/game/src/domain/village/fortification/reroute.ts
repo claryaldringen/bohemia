@@ -28,6 +28,9 @@ import type { FortSegment, Fortification } from './types';
 // křivky). Obvod se přepočítá a díly se rozdělí znovu – díl s branou převezme stav dílu, ve kterém
 // brána ležela, díly nového úseku jsou mezera ke stavbě a ostatní díly převezmou stav starého dílu
 // mimo úsek, na kterém leží jejich střed (jako převod po čtvercích – `convert.ts`; návrh Clauda).
+// Otevřená čára (`Fortification.open`): úsek mezi dvěma branami stejně, úsek poslední brány vede
+// po konec čáry (body hráče jsou nový konec čáry); úsek před první branou (bez brány na začátku)
+// jinudy zatím vést nejde – jako obvod bez brány.
 // Čistá deterministická doména – stav vsi nemění.
 
 /** Úsek ještě stojí – jinudy jde jen úsek celý zbořený. */
@@ -52,8 +55,12 @@ export interface FortReroute {
   gateSegment: number;
 }
 
-/** Poloha bodu `p` na obvodu (m od začátku) – nejbližší bod uzavřené lomené čáry. */
+/**
+ * Poloha bodu `p` na obvodu (m od začátku) – nejbližší bod uzavřené lomené čáry (u otevřené čáry
+ * bez uzavírací úsečky).
+ */
 function stationOf(outline: FortOutline, p: Point): number {
+  if (outline.open) return nearestOnPath(outline.polyline, p[0], p[1]).along;
   const closed = [...outline.polyline, outline.polyline[0]!];
   const along = nearestOnPath(closed, p[0], p[1]).along;
   return along >= outline.lengthM - EPSILON_M ? 0 : along;
@@ -105,16 +112,18 @@ export function rerouteFortification(
   const oldLengths = oldShapes.map((s) => s.lengthM);
   const perimeter = fortPerimeter(oldLengths);
   const total = perimeter.total;
-  const span = fortSectionSpans(oldLengths, fort.gates).find(
+  const open = old.open;
+  const span = fortSectionSpans(oldLengths, fort.gates, open).find(
     (x) => x.gateSegment === section.gateSegment,
   );
   const gateA = fort.gates.find((g) => g.segment === section.gateSegment);
   if (!span || !gateA) return { reason: FORT_REROUTE_GATELESS };
   // jinudy jen úsek, ve kterém nic nestojí
-  for (const piece of sectionPieces(oldLengths, fort.gates, section.gateSegment)) {
+  for (const piece of sectionPieces(oldLengths, fort.gates, section.gateSegment, open)) {
     const seg = fort.segments.find((s) => s.index === piece.index);
     if (seg && pieceStands(seg, piece.part)) return { reason: FORT_SECTION_STANDS };
   }
+  if (open) return rerouteOpen(fort, old, oldShapes, section, span, gateA, points, day);
   // brána na konci úseku – střed o půl brány za koncem úseku
   const endM = span.fromM + span.lengthM;
   const endCenter = endM + FORT_GATE_HALF_M;
@@ -164,6 +173,78 @@ export function rerouteFortification(
     return { reason: FORT_REROUTE_AROUND };
   }
   if (outline.areaM2 < FORTIFICATIONS.outline.minAreaM2) return { reason: FORT_REROUTE_SMALL };
+  return reroutedFort(fort, oldShapes, section, outline, gateA, gateB, day);
+}
+
+/**
+ * Nová trasa úseku otevřené čáry (`rerouteFortification`): body čáry před bránou na začátku úseku,
+ * její okraje a střed, body hráče a – má-li úsek bránu na konci – její okraje, střed a body čáry
+ * za ní. Úsek poslední brány končí koncem čáry: body hráče jsou nový konec. Čára se nesmí křížit
+ * a brána na konci musí zůstat za novým úsekem; plochu čára nemá.
+ */
+function rerouteOpen(
+  fort: Fortification,
+  old: FortOutline,
+  oldShapes: readonly FortSegmentShape[],
+  section: FortSection,
+  span: { fromM: number; lengthM: number },
+  gateA: FortGate,
+  points: readonly Point[],
+  day: number,
+): FortReroute | { reason: string } {
+  const perimeter = fortPerimeter(oldShapes.map((s) => s.lengthM));
+  const half = FORT_GATE_HALF_M;
+  const centerA = gateCenterM(perimeter, gateA);
+  // brána na konci úseku – další po čáře; za poslední branou úsek končí koncem čáry
+  let gateB: FortGate | null = null;
+  let centerB = Infinity;
+  for (const g of fort.gates) {
+    const center = gateCenterM(perimeter, g);
+    if (center > centerA + EPSILON_M && center < centerB) {
+      centerB = center;
+      gateB = g;
+    }
+  }
+  const at = (s: number): Point => outlinePointAt(old, s);
+  const stationed = old.points.map((p) => ({ s: stationOf(old, p), p }));
+  const endM = span.fromM + span.lengthM;
+  const route: Point[] = [
+    ...stationed.filter((x) => x.s < centerA - half - EPSILON_M).map((x) => x.p),
+    at(centerA - half),
+    at(centerA),
+    at(span.fromM),
+    ...points.map((p): Point => [p[0], p[1]]),
+    ...(gateB
+      ? [
+          at(endM),
+          at(centerB),
+          at(centerB + half),
+          ...stationed.filter((x) => x.s > centerB + half + EPSILON_M).map((x) => x.p),
+        ]
+      : []),
+  ];
+  const outline = fortificationOutline(route, fort.kind, true);
+  if (!outline || selfCrossing(outline.polyline, true)) return { reason: FORT_REROUTE_CROSSING };
+  if (gateB && stationOf(outline, at(endM)) <= stationOf(outline, at(span.fromM))) {
+    return { reason: FORT_REROUTE_AROUND };
+  }
+  return reroutedFort(fort, oldShapes, section, outline, gateA, gateB, day);
+}
+
+/**
+ * Opevnění na novém obvodu `outline` (`rerouteFortification`): brány podle polohy, díly nového
+ * úseku mezi bránami `gateA` a `gateB` (null – otevřená čára, úsek po její konec) jsou mezera,
+ * ostatní díly převezmou stav starého dílu, na kterém leží jejich střed.
+ */
+function reroutedFort(
+  fort: Fortification,
+  oldShapes: readonly FortSegmentShape[],
+  section: FortSection,
+  outline: FortOutline,
+  gateA: FortGate,
+  gateB: FortGate | null,
+  day: number,
+): FortReroute | { reason: string } {
   const shapes = fortSegments(outline);
   // brány podle polohy – díl, ve kterém leží střed brány na nové křivce
   const moved = fort.gates.map((g) => {
@@ -178,11 +259,13 @@ export function rerouteFortification(
     gateOf.set(m.gate.segment, m.from);
   }
   const segA = moved.find((m) => m.from === gateA)!.gate.segment;
-  const segB = moved.find((m) => m.from === gateB)!.gate.segment;
   const n = shapes.length;
+  // otevřená čára bez brány na konci úseku – úsek vede po konec čáry
+  const segB = gateB ? moved.find((m) => m.from === gateB)!.gate.segment : n;
   // díly nového úseku – mezi díly obou bran (s jedinou branou celý obvod kromě ní)
   const inner = new Set<number>();
-  for (let k = (segA + 1) % n; k !== segB; k = (k + 1) % n) inner.add(k);
+  if (outline.open) for (let k = segA + 1; k < segB; k++) inner.add(k);
+  else for (let k = (segA + 1) % n; k !== segB; k = (k + 1) % n) inner.add(k);
   // díly starého úseku (bez dílů s branou) svůj stav nepředají
   const oldInner = new Set(section.segments.filter((i) => i !== section.gateSegment));
   const oldSeg = (index: number): FortSegment | undefined =>
@@ -218,6 +301,7 @@ export function rerouteFortification(
     shapes.map((s) => s.lengthM),
     gates,
     segA,
+    outline.open,
   );
   const startPiece = pieces.some((p) => p.index === segA && p.part === 'after');
   const endPiece = pieces.some((p) => p.index === segB && p.part === 'before');
@@ -226,10 +310,12 @@ export function rerouteFortification(
   delete first.afterGate;
   if (startPiece) first.demolishedAfterGate ??= day;
   else delete first.demolishedAfterGate;
-  const last = segments[segB]!;
-  delete last.beforeGate;
-  if (endPiece) last.demolishedBeforeGate ??= day;
-  else delete last.demolishedBeforeGate;
+  const last = gateB ? segments[segB] : undefined;
+  if (last) {
+    delete last.beforeGate;
+    if (endPiece) last.demolishedBeforeGate ??= day;
+    else delete last.demolishedBeforeGate;
+  }
   const next: Fortification = {
     ...fort,
     points: outline.points.map((p): Point => [p[0], p[1]]),
@@ -255,13 +341,16 @@ export function rerouteProposal(
   const old = fortOutlineOf(geo, fort, fort.kind);
   if (!old) return null;
   const lengths = fortSegments(old).map((s) => s.lengthM);
-  const span = fortSectionSpans(lengths, fort.gates).find(
+  const span = fortSectionSpans(lengths, fort.gates, old.open).find(
     (x) => x.gateSegment === section.gateSegment,
   );
   if (!span) return null;
   const total = old.lengthM;
   const inside = old.points
-    .map((p) => ({ at: alongFrom(span.fromM, stationOf(old, p), total), p }))
+    .map((p) => {
+      const s = stationOf(old, p);
+      return { at: old.open ? s - span.fromM : alongFrom(span.fromM, s, total), p };
+    })
     .filter((x) => x.at > EPSILON_M && x.at < span.lengthM - EPSILON_M)
     .sort((a, b) => a.at - b.at)
     .map((x): Point => [x.p[0], x.p[1]]);
@@ -287,7 +376,7 @@ export function sectionIsGap(
   const old = fortOutlineOf(geo, fort, fort.kind);
   if (!old) return false;
   const lengths = fortSegments(old).map((s) => s.lengthM);
-  const pieces = sectionPieces(lengths, fort.gates, section.gateSegment);
+  const pieces = sectionPieces(lengths, fort.gates, section.gateSegment, old.open);
   if (pieces.length === 0) return false;
   return pieces.every((piece) => {
     const seg = fort.segments.find((s) => s.index === piece.index);
@@ -309,7 +398,7 @@ export function sectionGapRanges(
 ): FortPieceRange[] {
   const shapes = fortSegments(outline);
   const lengths = shapes.map((s) => s.lengthM);
-  return sectionPieces(lengths, fort.gates, gateSegment).flatMap((piece) => {
+  return sectionPieces(lengths, fort.gates, gateSegment, outline.open).flatMap((piece) => {
     const seg = fort.segments.find((s) => s.index === piece.index);
     if (!seg || pieceStands(seg, piece.part)) return [];
     const start = shapes[piece.index]?.startM ?? 0;

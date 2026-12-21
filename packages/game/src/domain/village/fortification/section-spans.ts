@@ -7,6 +7,8 @@ import type { FortGate } from './gates';
 // začátku dílu s branou – díly na koncích úseku patří napůl k sousednímu úseku (návrh Clauda).
 // Úsek pro zboření (jádro – `fortSections`) se pozná podle dílu brány na jeho začátku. Čistá doména: počítá
 // ho server (zboření úseku, panel) i scéna (výběr kliknutím, obrys) stejně (návrh Clauda).
+// Otevřená čára (`open` – `Fortification.open`) se přes konec neobaluje: první úsek vede od začátku
+// čáry po okraj první brány (`gateSegment` null), poslední od okraje poslední brány po konec čáry.
 
 /** Polovina šířky brány (m) – brána je rovná tětiva se středem v `FortGate`. */
 export const FORT_GATE_HALF_M = FORTIFICATIONS.gate.widthM / 2;
@@ -59,11 +61,28 @@ function segmentAtM(starts: readonly number[], s: number): number {
   return k;
 }
 
-/** Díly, kterých se kus obvodu od `fromM` délky `lengthM` dotkne, po směru obvodu. */
-export function segmentsAlong(perimeter: FortPerimeter, fromM: number, lengthM: number): number[] {
+/**
+ * Díly, kterých se kus obvodu od `fromM` délky `lengthM` dotkne, po směru obvodu; `open` –
+ * otevřená čára, kus se přes její konec neobalí.
+ */
+export function segmentsAlong(
+  perimeter: FortPerimeter,
+  fromM: number,
+  lengthM: number,
+  open = false,
+): number[] {
   const { starts, total } = perimeter;
   const n = starts.length;
   if (n === 0 || total <= 0) return [];
+  if (open) {
+    const from = Math.min(total, Math.max(0, fromM));
+    const result = [segmentAtM(starts, from)];
+    for (let index = result[0]! + 1; index < n; index++) {
+      if (starts[index]! >= from + lengthM - EPSILON_M) break;
+      result.push(index);
+    }
+    return result;
+  }
   if (lengthM >= total - EPSILON_M) {
     const first = segmentAtM(starts, alongFrom(0, fromM, total));
     return Array.from({ length: n }, (_, k) => (first + k) % n);
@@ -96,11 +115,14 @@ export interface FortSectionSpan {
 /**
  * Úseky hradby mezi branami v pořadí bran po obvodu: od okraje brány po okraj další brány. Obvod
  * bez brány je jeden úsek přes celý obvod od dílu 0, s jedinou branou jeden úsek od jejího okraje
- * kolem dokola po její druhý okraj.
+ * kolem dokola po její druhý okraj. Otevřená čára (`open`): úsek od začátku čáry po okraj první
+ * brány (`gateSegment` null), mezi branami od okraje k okraji a od okraje poslední brány po konec
+ * čáry; čára bez brány je jeden úsek.
  */
 export function fortSectionSpans(
   lengths: readonly number[],
   gates: readonly Pick<FortGate, 'segment' | 'offsetM'>[],
+  open = false,
 ): FortSectionSpan[] {
   const perimeter = fortPerimeter(lengths);
   const { total } = perimeter;
@@ -113,7 +135,31 @@ export function fortSectionSpans(
     .sort((a, b) => a.at - b.at);
   if (centers.length === 0) {
     return [
-      { gateSegment: null, fromM: 0, lengthM: total, segments: segmentsAlong(perimeter, 0, total) },
+      {
+        gateSegment: null,
+        fromM: 0,
+        lengthM: total,
+        segments: segmentsAlong(perimeter, 0, total, open),
+      },
+    ];
+  }
+  if (open) {
+    const span = (gateSegment: number | null, fromM: number, toM: number): FortSectionSpan => {
+      const lengthM = Math.max(0, toM - fromM);
+      return {
+        gateSegment,
+        fromM,
+        lengthM,
+        segments: segmentsAlong(perimeter, fromM, Math.max(lengthM, EPSILON_M), true),
+      };
+    };
+    return [
+      span(null, 0, centers[0]!.at - FORT_GATE_HALF_M),
+      ...centers.map((gate, k) => {
+        const next = centers[k + 1];
+        const fromM = Math.min(total, gate.at + FORT_GATE_HALF_M);
+        return span(gate.segment, fromM, next ? next.at - FORT_GATE_HALF_M : total);
+      }),
     ];
   }
   return centers.map((gate, k) => {
@@ -131,12 +177,23 @@ export function fortSectionSpans(
   });
 }
 
-/** Úsek, ve kterém leží bod `s` obvodu délky `total`; v bráně null. */
+/**
+ * Úsek, ve kterém leží bod `s` obvodu délky `total`; v bráně null. `open` – úseky otevřené čáry
+ * (poloha se přes konec nezabalí).
+ */
 export function spanAt(
   spans: readonly FortSectionSpan[],
   s: number,
   total: number,
+  open = false,
 ): FortSectionSpan | null {
+  if (open) {
+    return (
+      spans.find(
+        (span) => s >= span.fromM - EPSILON_M && s <= span.fromM + span.lengthM + EPSILON_M,
+      ) ?? null
+    );
+  }
   return spans.find((span) => alongFrom(span.fromM, s, total) <= span.lengthM + EPSILON_M) ?? null;
 }
 
@@ -158,14 +215,16 @@ export const PIECE_MIN_M = 0.05;
  * null) – přesně hradba mezi okraji bran, jak ji zvýrazňuje scéna (`fortSectionSpans`): celé díly
  * mezi dílem s branou na začátku a dílem s branou na konci a z těch dvou dílů jen kus od okraje
  * brány do úseku. S jedinou branou má její díl kus před bránou i za ní. V pořadí po obvodu od
- * začátku úseku.
+ * začátku úseku. Otevřená čára (`open`): úseky podle `fortSectionSpans` s `open` – přes konec
+ * čáry nepřecházejí.
  */
 export function sectionPieces(
   lengths: readonly number[],
   gates: readonly Pick<FortGate, 'segment' | 'offsetM'>[],
   gateSegment: number | null,
+  open = false,
 ): SectionPiece[] {
-  const span = fortSectionSpans(lengths, gates).find((x) => x.gateSegment === gateSegment);
+  const span = fortSectionSpans(lengths, gates, open).find((x) => x.gateSegment === gateSegment);
   if (!span || span.lengthM <= EPSILON_M) return [];
   const { starts, total } = fortPerimeter(lengths);
   const whole = span.lengthM >= total - EPSILON_M;
@@ -174,11 +233,11 @@ export function sectionPieces(
     const start = starts[i]!;
     const length = lengths[i]!;
     // úsek smí přejít přes konec obvodu – druhý průchod posunutý o délku obvodu
-    for (const shift of [0, -total]) {
+    for (const shift of open ? [0] : [0, -total]) {
       const a = Math.max(start, span.fromM + shift) - start;
       const b = Math.min(start + length, span.fromM + shift + span.lengthM) - start;
       if (b - a <= EPSILON_M) continue;
-      const at = alongFrom(span.fromM, start + a, total);
+      const at = open ? start + a - span.fromM : alongFrom(span.fromM, start + a, total);
       const gate = gates.find((g) => g.segment === i);
       if (whole || !gate || (a <= EPSILON_M && b >= length - EPSILON_M)) {
         found.push({ at, piece: { index: i, lengthM: b - a } });

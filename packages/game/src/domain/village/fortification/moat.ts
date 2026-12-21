@@ -140,7 +140,11 @@ export function moatSegments(landscape: Landscape, fort: Fortification, segment:
   if (!outline || !section) return [];
   const n = fort.segments.length;
   const order = [...section.segments];
-  if (section.gateSegment !== null) {
+  if (fort.open) {
+    // otevřená čára: díl s branou na konci úseku jen když za úsekem ještě nějaký díl je
+    const end = order[order.length - 1]! + 1;
+    if (end < n) order.push(end);
+  } else if (section.gateSegment !== null) {
     const end = (order[order.length - 1]! + 1) % n;
     if (!order.includes(end)) order.push(end);
   }
@@ -170,6 +174,17 @@ export function moatSegments(landscape: Landscape, fort: Fortification, segment:
     const d = info.get(i);
     return d !== undefined && !wet.has(i) && d.bottom < level;
   };
+  if (fort.open) {
+    // otevřená čára: voda se přes konec čáry nepřelije na její začátek
+    for (const step of [1, -1]) {
+      let i = start + step;
+      while (i >= 0 && i < n && flows(i)) {
+        wet.add(i);
+        i += step;
+      }
+    }
+    return order.filter((i) => wet.has(i));
+  }
   for (const step of [1, n - 1]) {
     let i = (start + step) % n;
     while (flows(i)) {

@@ -83,12 +83,13 @@ export function segmentCutsQuad(p: Point, q: Point, quad: readonly Point[]): boo
 function outsideNear(outline: FortOutline, outBy: ReadonlyMap<number, number>, s: number): number {
   const count = outline.segmentStarts.length - 1;
   const total = outline.lengthM;
-  const pos = ((s % total) + total) % total;
+  const pos = outline.open ? Math.min(total, Math.max(0, s)) : ((s % total) + total) % total;
   let index = 0;
   while (index + 1 < count && outline.stations[outline.segmentStarts[index + 1]!]! <= pos) index++;
   let out = 0;
   for (const i of [index - 1, index, index + 1]) {
-    out = Math.max(out, outBy.get(((i % count) + count) % count) ?? 0);
+    // otevřená čára: první a poslední díl nejsou sousedé (klíč mimo rozsah v mapě není)
+    out = Math.max(out, outBy.get(outline.open ? i : ((i % count) + count) % count) ?? 0);
   }
   return out;
 }
@@ -98,6 +99,9 @@ function outsideNear(outline: FortOutline, outBy: ReadonlyMap<number, number>, s
  * Kde úsečka mezi sousedními body řízne stěnu (ostrý ohyb), vloží se bod doprostřed; půlí se
  * nejvýš na `DETOUR_MIN_STEP_M` (návrh Clauda 8. 11. 2026, hrubší objížďka po 10 m). Před každou
  * bránou (`gateAtM` – střed otvoru po obvodu) stojí bod vždy, aby se k ní dalo dojít přímo.
+ * Otevřená čára: body vně (vlevo) od začátku po konec včetně obou konců, bez spojení konce se
+ * začátkem, a po jednom bodu v ose čáry `DETOUR_OFFSET_M` za každým koncem – kolem volného konce
+ * se dá obejít (návrh Clauda).
  */
 function detourPoints(
   outline: FortOutline,
@@ -131,7 +135,7 @@ function detourPoints(
     refine(sm, pm, s1, p1);
   };
   const base: { s: number; p: Point }[] = [];
-  for (let k = 0; k < count; k++) {
+  for (let k = 0; k < (outline.open ? count + 1 : count); k++) {
     const s = k * step;
     // bod těsně vedle brány by jen zdvojil bod před bránou
     if (gateAtM.some((g) => Math.abs(g - s) < DETOUR_MIN_STEP_M)) continue;
@@ -143,6 +147,20 @@ function detourPoints(
     if (p !== null) base.push({ s, p });
   }
   base.sort((x, y) => x.s - y.s);
+  if (outline.open) {
+    const first = outline.runs[0]!.line;
+    const last = outline.runs[outline.runs.length - 1]!.line;
+    const end = outline.polyline[outline.polyline.length - 1]!;
+    out.push([first.x - first.dx * DETOUR_OFFSET_M, first.z - first.dz * DETOUR_OFFSET_M]);
+    for (let k = 0; k < base.length; k++) {
+      const cur = base[k]!;
+      const nxt = base[k + 1];
+      out.push(cur.p);
+      if (nxt) refine(cur.s, cur.p, nxt.s, nxt.p);
+    }
+    out.push([end[0] + last.dx * DETOUR_OFFSET_M, end[1] + last.dz * DETOUR_OFFSET_M]);
+    return out;
+  }
   for (let k = 0; k < base.length; k++) {
     const cur = base[k]!;
     const nxt = base[(k + 1) % base.length]!;
@@ -337,7 +355,7 @@ export function fortWalls(
   const blocking = fortBlockingSegments(fort, work);
   if (blocking.length === 0) return { walls: [], gates: [], detour: [] };
   const points = fortPointsOf(geo, fort);
-  const outline = points ? fortificationOutline(points, fort.kind) : null;
+  const outline = points ? fortificationOutline(points, fort.kind, fort.open === true) : null;
   if (!outline) return { walls: [], gates: [], detour: [] };
   const shapes = fortSegments(outline);
   const walls: Point[][] = [];
@@ -486,7 +504,7 @@ export function pincerBandInM(
 export function fortPincerArms(geo: GridGeometry, fort: WallFortification): Point[][] {
   if (!fort.gates.some((g) => pincerBlocks(g))) return [];
   const points = fortPointsOf(geo, fort);
-  const outline = points ? fortificationOutline(points, fort.kind) : null;
+  const outline = points ? fortificationOutline(points, fort.kind, fort.open === true) : null;
   if (!outline) return [];
   const shapes = fortSegments(outline);
   const blocking = fortBlockingSegments(fort, null);

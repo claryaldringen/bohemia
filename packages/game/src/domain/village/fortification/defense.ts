@@ -129,8 +129,12 @@ export function fortGaps(
   return gaps;
 }
 
-/** Leží bod uvnitř obvodu opevnění (uvnitř křivky)? */
+/**
+ * Leží bod uvnitř obvodu opevnění (uvnitř křivky)? Otevřená čára plochu nemá – její vnitřek
+ * dopočítá vyplnění mřížky (Opevnění opřené o terén – Co je uvnitř), tady vždy ne.
+ */
 function insideArea(outline: FortOutline, p: RoadPoint): boolean {
+  if (outline.open) return false;
   return pointInPolygon([p.x, p.z], outline.polyline);
 }
 

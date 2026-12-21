@@ -62,6 +62,8 @@ export function squarePoints(
 /** Co tvar opevnění potřebuje znát – body, nebo u nepřevedeného opevnění čtverce. */
 export interface FortShapeSource {
   readonly points?: readonly Point[];
+  /** Otevřená čára místo obvodu (`Fortification.open`); chybí = uzavřený obvod. */
+  readonly open?: true;
   readonly grid?: SquareGrid | null;
   readonly cells?: readonly TileCell[];
   readonly kind: FortKind;
@@ -215,7 +217,7 @@ export function fortOutlineOf(
   kind: FortKind = fort.kind,
 ): FortOutline | null {
   const points = fortPointsOf(geo, fort);
-  return points ? fortificationOutline(points, kind) : null;
+  return points ? fortificationOutline(points, kind, fort.open === true) : null;
 }
 
 /**
