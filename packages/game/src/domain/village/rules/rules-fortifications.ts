@@ -208,6 +208,12 @@ export const FORTIFICATIONS = {
     sampleStepM: 1.5,
     segmentM: 15,
     minAreaM2: 900,
+    /**
+     * Otevřená hradba opřená o terén (Opevnění opřené o terén – Návrh hradby přes šíji; návrh
+     * Clauda): konec čáry se opře o sráz nebo vodu do této vzdálenosti (m) v ose čáry – pás
+     * hradby nesmí stát na vodě, mezi koncem a břehem tak zbude nejvýš půl políčka.
+     */
+    openEndReachM: 7.5,
   },
   /**
    * Návrh obvodu (Obvod, Správce – Obvod správce; návrh Clauda): odstup od jádra = šířka

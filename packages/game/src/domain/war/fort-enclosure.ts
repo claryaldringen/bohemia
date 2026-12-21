@@ -1,6 +1,7 @@
 import type { Landscape } from '../landscape';
 import { fortOutlineOf } from '../village/fortification/convert';
 import type { Fortification } from '../village/fortification/types';
+import { FORTIFICATIONS } from '../village/rules/rules-fortifications';
 import type { Bridge, VillageState } from '../village/types';
 import { bridgeCells, marchBridgesOf, type MarchGeometry, type Pos } from './march-grid';
 import {
@@ -118,7 +119,17 @@ export function terrainEnclosure(
     for (let k = 0; k + 1 < road.length; k++) supercover(t, road[k]!, road[k + 1]!, open);
   }
   // čáry hradeb až po průchodech – cesta bránou hradbu neotevírá (brána se zavírá)
-  const wallCells: number[][] = lines.map(({ line }) => {
+  // (konce otevřené čáry se napřed opřou o sráz či vodu na dosah – `sealedEnd`)
+  const sealed = lines.map(({ open: isOpen, line }) =>
+    isOpen && line.length >= 2
+      ? [
+          ...sealedEnd(t, block, line[0]!, line[1]!),
+          ...line,
+          ...sealedEnd(t, block, line[line.length - 1]!, line[line.length - 2]!),
+        ]
+      : line,
+  );
+  const wallCells: number[][] = sealed.map((line) => {
     const cells: number[] = [];
     for (let k = 0; k + 1 < line.length; k++) {
       supercover(t, line[k]!, line[k + 1]!, (c) => {
@@ -195,6 +206,24 @@ export function terrainEnclosure(
     fortRegions,
     from,
   };
+}
+
+/**
+ * Opření konce `end` otevřené čáry (od `inner` ven): první sráz či voda v ose čáry do
+ * `openEndReachM` – bod, kam se čára prodlouží; nic na dosah – žádný bod.
+ */
+function sealedEnd(geo: MarchGeometry, block: Uint8Array, end: Pos, inner: Pos): Pos[] {
+  const dx = end.x - inner.x;
+  const dz = end.z - inner.z;
+  const len = Math.sqrt(dx * dx + dz * dz);
+  if (!(len > 0)) return [];
+  const step = geo.cellM / 2;
+  for (let d = step; d <= FORTIFICATIONS.outline.openEndReachM + 1e-9; d += step) {
+    const p = { x: end.x + (dx / len) * d, z: end.z + (dz / len) * d };
+    const c = cellAt(geo, p);
+    if (c >= 0 && block[c] === BARRIER) return [p];
+  }
+  return [];
 }
 
 /** Uzavírá otevřená hradba `fort` (pořadí ve vsi) spolu s terénem nějakou plochu? */

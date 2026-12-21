@@ -86,13 +86,19 @@ describe('uzávěra hradby opřené o terén', () => {
   });
 
   it('hradba, která ke srázu nedosáhne, neuzavírá a cesta ven vede mezerou', () => {
-    const enc = terrainEnclosure(terrain(), [neckWall(38, 44)]);
+    const enc = terrainEnclosure(terrain(), [neckWall(40, 44)]);
     expect(fortEnclosed(enc, 0)).toBe(false);
-    expect(enclosedSide(enc, neckWall(38, 44).line)).toBeNull();
+    expect(enclosedSide(enc, neckWall(40, 44).line)).toBeNull();
     const path = leakPath(enc, CENTER)!;
     const gap = path.find((p) => Math.abs(p.z - at(0, 60).z) < 1e-9)!;
-    expect(gap.x).toBeLessThanOrEqual(at(37, 0).x);
+    expect(gap.x).toBeLessThanOrEqual(at(39, 0).x);
     expect(gap.x).toBeGreaterThanOrEqual(at(36, 0).x);
+  });
+
+  it('konec se opře o sráz do 7,5 m – tři buňky ano, čtyři ne', () => {
+    // čára končí 3 buňky (7,5 m) před srázem na obou stranách
+    expect(fortEnclosed(terrainEnclosure(terrain(), [neckWall(38, 41)]), 0)).toBe(true);
+    expect(fortEnclosed(terrainEnclosure(terrain(), [neckWall(39, 41)]), 0)).toBe(false);
   });
 
   it('brod pouští – poloostrov s brodem uzavře až hradba před ním', () => {
