@@ -10,6 +10,10 @@ import {
   wallRank,
   type FortCost,
 } from '../fortification';
+import {
+  coreRingLengthM,
+  stewardOpenFortProposal,
+} from '../fortification/state/fortification-open-proposal';
 import { stewardFortificationProposal } from '../fortification/state/fortification-proposal';
 import type { Point } from '../placement/polygon';
 import { outlineOf } from '../fortification/state/fortifications';
@@ -264,9 +268,23 @@ export function refugeNeedM2(state: VillageState): number {
 }
 
 /**
- * Obvod správce pro druh `kind` (fortifications.md – Správce – Obvod správce): návrh kolem jádra
- * vsi (`stewardFortificationProposal`) s útočištěm pro lidi a dobytek + 20 % – jinak odstup po
- * 5 m víc, nejvýš `STEWARD.fortMaxRings` kroků: body a délka obvodu (m), nebo null.
+ * Návrh opevnění správce: body a délka hradby (m); `lines` = otevřené hradby přes šíje místo
+ * obvodu (každá čára jedno opevnění, `points` je první z nich, `lengthM` součet).
+ */
+export interface StewardFortProposal {
+  points: Point[];
+  lengthM: number;
+  lines?: Point[][];
+}
+
+/**
+ * Opevnění správce pro druh `kind` (fortifications.md – Správce – Obvod správce; Opevnění opřené
+ * o terén – Správce): obvod kolem jádra vsi (`stewardFortificationProposal`) s útočištěm pro lidi
+ * a dobytek + 20 % – jinak odstup po 5 m víc, nejvýš `STEWARD.fortMaxRings` kroků – proti
+ * otevřeným hradbám přes šíje (`stewardOpenFortProposal`), které ves uzavřou spolu s terénem
+ * a dají stejné útočiště: jsou-li čáry dohromady kratší než obvod (stejný druh = míň práce),
+ * vrátí čáry, jinak obvod. Kde obvod postavit nejde, je mezí čar délka obvodu těsně kolem jádra
+ * (`coreRingLengthM`). Nic nevyhoví – null.
  */
 export function stewardFortificationFor(
   state: VillageState,
@@ -274,8 +292,41 @@ export function stewardFortificationFor(
   obstacles: ObstacleLayer,
   day: number,
   kind: FortKind,
-): { points: Point[]; lengthM: number } | null {
-  return stewardFortificationProposal(
+): StewardFortProposal | null {
+  const need = refugeNeedM2(state);
+  const ring = stewardFortificationProposal(
+    state,
+    day,
+    landscape,
+    obstacles,
+    kind,
+    need,
+    STEWARD.fortMaxRings,
+  );
+  const open = stewardOpenLinesFor(state, landscape, obstacles, day, kind, ring?.lengthM ?? null);
+  return open ?? ring;
+}
+
+/**
+ * Otevřené hradby správce druhu `kind`, kratší než obvod `ringLengthM` (null = obvod postavit
+ * nejde – mez je obvod těsně kolem jádra) bez délky otevřených hradeb, které už stojí; null, když
+ * ves čarami uzavřít nejde (nebo už uzavřená je).
+ */
+export function stewardOpenLinesFor(
+  state: VillageState,
+  landscape: Landscape,
+  obstacles: ObstacleLayer,
+  day: number,
+  kind: FortKind,
+  ringLengthM: number | null,
+): StewardFortProposal | null {
+  const limit = ringLengthM ?? coreRingLengthM(state, landscape, kind);
+  if (limit === null) return null;
+  let standing = 0;
+  for (const fort of state.fortifications ?? []) {
+    if (fort.open === true) standing += fortLengthAs(landscape, fort, fort.kind) ?? 0;
+  }
+  const open = stewardOpenFortProposal(
     state,
     day,
     landscape,
@@ -283,7 +334,29 @@ export function stewardFortificationFor(
     kind,
     refugeNeedM2(state),
     STEWARD.fortMaxRings,
+    limit - standing,
+    limit,
   );
+  const first = open?.lines[0];
+  return open && first ? { points: first, lengthM: open.lengthM, lines: open.lines } : null;
+}
+
+/**
+ * Plán, který stojí na všech opevněních `forts` (víc otevřených hradeb chrání jako nejslabší
+ * z nich): nejnižší hradba, val a vodní příkop jen když je mají všechna.
+ */
+export function fortsPlan(forts: readonly Fortification[]): FortPlan {
+  const plans = forts.map(fortPlanOf);
+  const first = plans[0];
+  if (!first) return NO_FORT;
+  let wall = first.wall;
+  for (const plan of plans) {
+    if (wall !== null && (plan.wall === null || wallRank(plan.wall) < wallRank(wall))) {
+      wall = plan.wall;
+    }
+  }
+  const rampart = plans.every((plan) => plan.rampart);
+  return { wall, rampart, water: rampart && plans.every((plan) => plan.water) };
 }
 
 /** Délka obvodu stojícího opevnění `fort` jako druhu `kind` (m), nebo null. */

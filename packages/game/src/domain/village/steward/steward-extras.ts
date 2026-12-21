@@ -31,6 +31,7 @@ import {
   wallRank,
 } from '../fortification';
 import { villageFortifications } from '../fortification/state/fortifications';
+import { fortEnclosed, villageEnclosure } from '../../war/fort-enclosure';
 import {
   fortDefenders,
   fortHorizonYears,
@@ -40,6 +41,9 @@ import {
   NO_FORT,
   samePlan,
   stewardFortificationFor,
+  stewardOpenLinesFor,
+  fortsPlan,
+  type StewardFortProposal,
   stewardKgPerManDay,
   stewardMoatSection,
   type FortPlan,
@@ -737,6 +741,14 @@ interface FortOption {
   value: number;
   cost: number;
   intent: BuildIntent;
+  /** Další otevřené hradby téhož návrhu – zahájí se spolu s první. */
+  more?: BuildIntent[];
+}
+
+/** Záměry stavby návrhu správce: obvod, nebo každá otevřená hradba zvlášť. */
+function fortIntents(area: StewardFortProposal, fortKind: FortKind): BuildIntent[] {
+  if (!area.lines) return [{ kind: 'fortification', points: area.points, fortKind }];
+  return area.lines.map((points) => ({ kind: 'fortification', points, fortKind, open: true }));
 }
 
 /** Pořadí plánu při shodě hodnoty: nižší hradba, bez valu, bez vody napřed. */
@@ -800,7 +812,9 @@ function upgradeIntent(
  * příkop, vždy celý obvod – přínos ochrany × horizont − cena (`fortValue`) a postaví první etapu
  * nejlepšího kladného. Má-li vlastní hotové opevnění, počítá jen rozdíl vylepšení (vyšší hradba,
  * ochoz, doplnění valu, napuštění příkopu). Hráčovo opevnění nemění a vedle něj nestaví; klešťovou
- * bránu a věž staví jen hráč. V Růstu a Obnově, v Nouzi ne.
+ * bránu a věž staví jen hráč. V Růstu a Obnově, v Nouzi ne. Místo obvodu postaví otevřené hradby
+ * přes šíje, jsou-li kratší (`stewardFortificationFor` – Opevnění opřené o terén, Správce): každá
+ * čára je jedno opevnění, chybějící doplní a vylepšuje je všechny stejně.
  */
 export function fortificationStep(state: VillageState, ctx: StewardContext): void {
   if (!inStewardWindows(ctx.date, STEWARD.offHarvestWindows)) return;
@@ -818,6 +832,7 @@ export function fortificationStep(state: VillageState, ctx: StewardContext): voi
     from: FortPlan | null,
     lengthM: number,
     intent: BuildIntent,
+    more?: BuildIntent[],
   ): void => {
     const years = fortHorizonYears(plan, from, ctx.mode);
     if (years <= 0) return;
@@ -828,10 +843,61 @@ export function fortificationStep(state: VillageState, ctx: StewardContext): voi
       years,
       men,
     });
-    options.push({ plan, value: gain * years - cost, cost, intent });
+    options.push({ plan, value: gain * years - cost, cost, intent, ...(more ? { more } : {}) });
   };
   const own = forts[0];
-  if (own) {
+  if (own && forts.some((f) => f.open === true)) {
+    // otevřené hradby (Opevnění opřené o terén – Správce): rozdělaná stavba se nedoplňuje; čáry,
+    // které ves ještě neuzavírají, správce napřed doplní o chybějící, pak vylepšuje všechny stejně
+    const unfinished = forts.some((f) =>
+      f.segments.some((s) =>
+        [segmentRampart(f, s), segmentWall(f, s)].some((l) => l !== null && l.builtDay === null),
+      ),
+    );
+    if (unfinished) return;
+    const from = fortsPlan(forts);
+    if (from.wall === null && !from.rampart) return;
+    const base = newFortKind(from);
+    const missing = stewardOpenLinesFor(state, ctx.landscape, ctx.obstacles, ctx.day, base, null);
+    if (missing) {
+      const first: FortPlan =
+        base === 'rampart' ? { ...NO_FORT, rampart: true } : { ...NO_FORT, wall: base };
+      const years = fortHorizonYears(first, null, ctx.mode);
+      if (years <= 0) return;
+      const { cost } = fortValue(state, ctx.day, first, threat, {
+        lengthM: missing.lengthM,
+        kgPerManDay: kg,
+        from: null,
+        years,
+        men,
+      });
+      if (!fits(state, ctx, 'fortification', cost)) return;
+      for (const intent of fortIntents(missing, base)) startStewardBuild(state, ctx, intent);
+      return;
+    }
+    const enclosure = villageEnclosure(ctx.landscape, state, ctx.day);
+    const closed = (state.fortifications ?? []).some(
+      (f, i) => f.open === true && enclosure !== null && fortEnclosed(enclosure, i),
+    );
+    if (!closed) return;
+    let length = 0;
+    for (const f of forts) {
+      const one = fortLengthAs(ctx.landscape, f, f.kind);
+      if (one === null) return;
+      length += one;
+    }
+    // vodní příkop u otevřené hradby správce nenapouští
+    const higher = walls.filter((w) => from.wall === null || wallRank(w) > wallRank(from.wall));
+    for (const wall of [from.wall, ...higher]) {
+      for (const rampart of from.rampart ? [true] : [false, true]) {
+        const plan: FortPlan = { wall, rampart, water: rampart && from.water };
+        if (samePlan(plan, from)) continue;
+        let intent: BuildIntent | null = null;
+        for (const f of forts) intent ??= upgradeIntent(f.id, fortPlanOf(f), plan, null);
+        if (intent) consider(plan, from, length, intent);
+      }
+    }
+  } else if (own) {
     // vlastní opevnění: jen vylepšení hotového (rozdělaná stavba se nedoplňuje)
     const unfinished = (s: FortSegment): boolean =>
       [segmentRampart(own, s), segmentWall(own, s)].some((l) => l !== null && l.builtDay === null);
@@ -867,11 +933,8 @@ export function fortificationStep(state: VillageState, ctx: StewardContext): voi
         }
         const area = areas.get(base);
         if (!area) continue;
-        consider(plan, null, area.lengthM, {
-          kind: 'fortification',
-          points: area.points,
-          fortKind: base,
-        });
+        const [intent, ...more] = fortIntents(area, base);
+        if (intent) consider(plan, null, area.lengthM, intent, more.length > 0 ? more : undefined);
       }
     }
   }
@@ -882,7 +945,11 @@ export function fortificationStep(state: VillageState, ctx: StewardContext): voi
   for (const option of best) {
     if (starts++ >= STEWARD.slotTries) return;
     if (!fits(state, ctx, 'fortification', option.cost)) continue;
-    if (startStewardBuild(state, ctx, option.intent).ok) return;
+    if (startStewardBuild(state, ctx, option.intent).ok) {
+      // další otevřené hradby návrhu; která se nezahájí (klády), doplní se příště (`missing`)
+      for (const intent of option.more ?? []) startStewardBuild(state, ctx, intent);
+      return;
+    }
   }
 }
 
