@@ -62,7 +62,7 @@ const tabEl = (tab: BookTab): HTMLButtonElement | null =>
   host.querySelector<HTMLButtonElement>(`[data-testid="book-tab-${tab}"]`);
 
 describe('BookPanel', () => {
-  it('šest záložek jako ikony, Upozornění první, vybraná zvýrazněná, obsah pod nimi', () => {
+  it('osm záložek jako ikony, Upozornění první, vybraná zvýrazněná, obsah pod nimi', () => {
     render({ tab: 'world' });
     expect(
       [...host.querySelectorAll('[role="tab"]')].map((el) => el.getAttribute('data-testid')),
@@ -74,6 +74,7 @@ describe('BookPanel', () => {
       'book-tab-vassals',
       'book-tab-domain',
       'book-tab-war',
+      'book-tab-contact',
     ]);
     expect(host.querySelector('[data-testid="book-panel"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="book-content"]')?.textContent).toBe('obsah');
@@ -100,6 +101,10 @@ describe('BookPanel', () => {
     expect(tabEl('domain')?.getAttribute('aria-label')).toBe('Doména');
     expect(tabEl('war')?.querySelector('img')?.getAttribute('src')).toBe('/icons/house/spears.png');
     expect(tabEl('war')?.getAttribute('aria-label')).toBe('Válka');
+    expect(tabEl('contact')?.querySelector('img')?.getAttribute('src')).toBe(
+      '/icons/house/pen.png',
+    );
+    expect(tabEl('contact')?.getAttribute('aria-label')).toBe('Kontakt');
     expect(tabEl('world')?.getAttribute('aria-selected')).toBe('true');
     expect(tabEl('chronicle')?.getAttribute('aria-selected')).toBe('false');
     // slova jen v popiscích: v záložce není text, jen ikona

@@ -228,6 +228,7 @@ npm run db:generate   # nová migrace po změně schématu v packages/db/src/sch
 npm run db:seed-dev   # vývojový účet v lokální DB bez registrace
 npm run db:seed-test-world [-- --reset]   # testovací svět: Krok se 4 prémiovými krajinami a 3 cizí rody (docs/code/accounts.md)
 npm run village-log -- --village <id|jméno> [--player <id>] [--from rok]   # deník vsí (tabulka village_year)
+npm run contact-log [-- --limit N]   # zprávy provozovateli z knihy (záložka Kontakt), od nejnovější
 npx tsx packages/game/scripts/measure-landscapes.ts 500   # měření generátoru krajiny (+ initial = verze 1)
 npx tsx packages/game/scripts/measure-village.ts --quick --out quick.jsonl   # kalibrace vsi (50 vsí)
 npx tsx packages/game/scripts/measure-village.ts 200 60 --out base.jsonl     # závěrečné ověření

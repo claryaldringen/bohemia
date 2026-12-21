@@ -2025,6 +2025,37 @@ test('panel Kronika – ikona v liště otevře kroniku vsi se zápisem o založ
   await expect(began).toHaveText(/Kovář nemá uhlí\./);
 });
 
+test('záložka Kontakt – hráč napíše zprávu provozovateli, vidí potvrzení a zpráva je v databázi', async ({
+  page,
+}) => {
+  const { email, seat: s } = await newPlayer(page, 'kontakt');
+  await found(page, villageSpots(s.landscape).dwelling);
+  await openBook(page, 'contact');
+  const field = page.getByTestId('contact-message');
+  // psaní do pole nespouští zkratky knihy (J Kronika, U Upozornění, šipky listují) ani ji nezavře
+  await field.click();
+  await field.press('KeyJ');
+  await field.press('KeyU');
+  await field.press('ArrowLeft');
+  await field.press('ArrowRight');
+  await expect(field).toHaveValue('ju');
+  await expect(page.getByTestId('book-tab-contact')).toHaveAttribute('aria-selected', 'true');
+  // prázdná zpráva se neodešle
+  await field.fill('   ');
+  await page.getByTestId('contact-send').click();
+  await expect(page.getByTestId('contact-error')).toHaveText('Napiš zprávu.');
+  await field.fill('  Dobrý den, u potoka mi zmizel most.  ');
+  await page.getByTestId('contact-send').click();
+  await expect(page.getByTestId('contact-sent')).toHaveText('Zpráva odeslána.');
+  await expect(field).toHaveCount(0);
+  expect(
+    await query(
+      `SELECT m.body FROM contact_message m JOIN "user" u ON u.id = m.player_id WHERE u.email = $1`,
+      [email],
+    ),
+  ).toEqual([{ body: 'Dobrý den, u potoka mi zmizel most.' }]);
+});
+
 /** Počká, až se načtou všechny ikony v `scope` (chybějící soubor má `naturalWidth` 0 – test spadne). */
 async function iconsLoaded(scope: Locator): Promise<void> {
   await expect

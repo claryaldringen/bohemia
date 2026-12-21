@@ -8,7 +8,7 @@ const all: BookTabs = { chronicle: true, world: { blocked: null } };
 const none: BookTabs = { chronicle: false, world: null };
 
 describe('BOOK_TABS – pořadí záložek', () => {
-  it('Upozornění první, pak Kronika, Svět, Rod, Vazalové (family-tree.md) a Válka', () => {
+  it('Upozornění první, pak Kronika, Svět, Rod, Vazalové (family-tree.md), Válka a poslední Kontakt', () => {
     expect(BOOK_TABS).toEqual([
       'notices',
       'chronicle',
@@ -17,6 +17,7 @@ describe('BOOK_TABS – pořadí záložek', () => {
       'vassals',
       'domain',
       'war',
+      'contact',
     ]);
   });
 
@@ -24,15 +25,17 @@ describe('BOOK_TABS – pořadí záložek', () => {
     expect(BOOK_TAB_NAMES.house).toBe('Rod');
     expect(BOOK_TAB_NAMES.vassals).toBe('Vazalové');
     expect(BOOK_TAB_NAMES.domain).toBe('Doména');
+    expect(BOOK_TAB_NAMES.contact).toBe('Kontakt');
   });
 });
 
 describe('bookTabUsable – záložku jde otevřít', () => {
-  it('upozornění, rod, vazalové a válka vždy, kronika jen u živé vsi, svět jen nezašedlý', () => {
+  it('upozornění, rod, vazalové, válka a kontakt vždy, kronika jen u živé vsi, svět jen nezašedlý', () => {
     expect(bookTabUsable('notices', none)).toBe(true);
     expect(bookTabUsable('house', none)).toBe(true);
     expect(bookTabUsable('vassals', none)).toBe(true);
     expect(bookTabUsable('war', none)).toBe(true);
+    expect(bookTabUsable('contact', none)).toBe(true);
     expect(bookTabUsable('chronicle', all)).toBe(true);
     expect(bookTabUsable('chronicle', { ...all, chronicle: false })).toBe(false);
     expect(bookTabUsable('world', all)).toBe(true);

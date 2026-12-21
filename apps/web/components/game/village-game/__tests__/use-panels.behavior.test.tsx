@@ -130,6 +130,29 @@ describe('usePanels – záložky Rod a Vazalové', () => {
   });
 });
 
+describe('usePanels – záložka Kontakt', () => {
+  it('střídá se s ostatními záložkami a nabídkou, closeAll ji zavře', () => {
+    act(() => panels!.openHouse());
+    act(() => panels!.openContact());
+    expect(panels!.contactOpen).toBe(true);
+    expect(panels!.houseOpen).toBe(false);
+    act(() => panels!.openDomain());
+    expect(panels!.domainOpen).toBe(true);
+    expect(panels!.contactOpen).toBe(false);
+    act(() => panels!.openContact());
+    expect(panels!.domainOpen).toBe(false);
+    act(() => panels!.showMenu());
+    expect(panels!.contactOpen).toBe(false);
+    act(() => panels!.openContact());
+    expect(panels!.menuOpen).toBe(false);
+    act(() => panels!.closeAll());
+    expect(panels!.contactOpen).toBe(false);
+    act(() => panels!.openContact());
+    act(() => panels!.closeContact());
+    expect(panels!.contactOpen).toBe(false);
+  });
+});
+
 describe('usePanels – panel Trh', () => {
   it('closeAll zavře i panel Trh', async () => {
     getMarketOverview.mockResolvedValue([village('Lhota')]);

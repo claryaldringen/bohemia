@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { BOOK_TABS, bookTabOnOpen, bookTabUsable, type BookTab, type BookTabs } from '@/lib/book';
 
 /**
- * Panel záložky knihy – Upozornění, Kronika, Svět (`useNotices`, …), Rod, Vazalové a Válka
- * (`usePanels`); otevření zavře ostatní.
+ * Panel záložky knihy – Upozornění, Kronika, Svět (`useNotices`, …), Rod, Vazalové, Doména,
+ * Válka a Kontakt (`usePanels`); otevření zavře ostatní.
  */
 export interface BookPage {
   open: boolean;

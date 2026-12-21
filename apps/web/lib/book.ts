@@ -5,9 +5,12 @@
 // kliku na knihu a rozdělení záložky „Rod a vazalové“ na Rod a Vazalové (family-tree.md – Záložky
 // knihy) jsou návrh Clauda. 13. 12. 2026 přibyla záložka Doména (přebytek vlastních vsí rodu):
 // „A takovou tu hospodářskou statistiku vyhoď z vazalů a udělej na ni samostatnou stránku doména.“
+// 21. 12. 2026 přibyla poslední záložka Kontakt: „Udělej do knihy další záložku, kde bude kontaktní
+// formulář“.
 
 /** Záložka knihy v pořadí zleva. */
-export type BookTab = 'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'domain' | 'war';
+export type BookTab =
+  'notices' | 'chronicle' | 'world' | 'house' | 'vassals' | 'domain' | 'war' | 'contact';
 
 export const BOOK_TABS: readonly BookTab[] = [
   'notices',
@@ -17,6 +20,7 @@ export const BOOK_TABS: readonly BookTab[] = [
   'vassals',
   'domain',
   'war',
+  'contact',
 ];
 
 /** Název záložky do popisku a titulku knihy. */
@@ -28,11 +32,12 @@ export const BOOK_TAB_NAMES: Readonly<Record<BookTab, string>> = {
   vassals: 'Vazalové',
   domain: 'Doména',
   war: 'Válka',
+  contact: 'Kontakt',
 };
 
 /**
  * Které záložky kniha má: kronika jen u živé vsi; svět u živé vsi hráče (ne u správce) a
- * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění, Rod, Vazalové a Válku má
+ * `blocked` je důvod, proč je zašedlý (odříznutá krajina). Upozornění, Rod, Vazalové, Válku a Kontakt má
  * kniha vždy (prapor rodu i oštěpy války byly v liště vždy, i před založením vsi).
  */
 export interface BookTabs {
