@@ -198,6 +198,8 @@ describe('stepCaravans – cesta bez mýt, povodní a faktů', () => {
         false,
       );
     },
+    // rok karavan trvá 5–7 s – výchozí limit 5 s nestačí
+    30_000,
   );
 
   it('jídlo na cestu do druhé další vsi, nejvýš na 30 dní (Martin 6. 12. 2026)', async () => {
