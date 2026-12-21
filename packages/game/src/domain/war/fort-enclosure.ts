@@ -151,7 +151,7 @@ export function villageEnclosure(
  * Překážky uzávěry na terénu `t` (1 = překážka): sráz a hluboká voda mimo osu cesty; mosty a
  * cesty `passages` pouštějí.
  */
-function terrainBarrier(
+export function terrainBarrier(
   t: Pick<MarchTerrain, keyof MarchGeometry | 'base'>,
   passages: EnclosurePassages,
 ): Uint8Array {

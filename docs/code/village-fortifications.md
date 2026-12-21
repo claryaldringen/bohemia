@@ -1199,3 +1199,21 @@ open)`, cena a brány jako u obvodu; obrys čáry jsou vnější a vnitřní okr
 - Testy: `scene/__tests__/fortification-layout-open.test.ts`, `__tests__/fort-points.test.ts`,
   `build-items-fortification.test.ts`, `scene-fortifications.test.ts`, `village-input.test.ts`,
   `FortificationPanel.test.tsx`; e2e „hráč postaví hradbu přes šíji“ (`e2e/fortification.spec.ts`).
+- **Správce** (`fortification/state/fortification-open-proposal.ts`; návrh: Opevnění opřené
+  o terén – Správce): `stewardOpenFortProposal(state, day, landscape, obstacles, kind, needM2,
+maxSteps, maxLengthM, reachM)` → `OpenFortLines` (`lines`, `lengthM`, `areaM2`) nebo null. Počítá
+  ve výřezu terénu pochodu (`windowTerrain` – obal staveb jádra + `reachM`, okraj výřezu = venku,
+  takže co je uzavřené ve výřezu, je uzavřené i v `fortEnclosure` celé mapy); výřez bez srázu
+  a hluboké vody (`hasBarrier`) → null hned. `openFortLines(terrain, OpenFortSearch)` je čisté
+  hledání nad terénem: `terrainEnclosure` se stojícími a už přijatými čarami → první stavba jádra,
+  od které se dojde ven (`from`) → `chordsFrom` (paprsky v osmi směrech `DIRECTIONS` z buněk
+  cesty ven po první překážku, `closing` = oba konce na téže souvislé překážce – `components`)
+  → filtr odstupu od jádra (`minDistM` = `baseOffset(kind)` + krok × `stewardGrowStepM`) → nejvýš
+  `PLACE_TRIES` nejkratších zkusí `place` (`checkFortificationPlacement(…, open = true)`, konec
+  2,5–7,5 m před překážkou; dál se zkracuje jen kvůli vodě a okraji krajiny) → znovu, dokud
+  ves není uzavřená nebo délka nedosáhne `maxLengthM`. Dvě hledání (`closing` napřed / nejkratší
+  napřed), platí kratší. Paměť jen čistá: uzávěry podle výřezu, buněk otevřených průchody
+  (`passageKey`) a čar (`fieldOf`, nejvýš `MEMO_FIELDS`), příčky podle uzávěry a buňky; kontroly
+  umístění se nepamatují mezi voláními (závisí na celé vsi). `terrainBarrier` je kvůli tomu
+  exportovaný z `war/fort-enclosure.ts`, `baseOffset` a `centroid` z `fortification-proposal.ts`.
+  Testy: `steward/__tests__/steward-open-wall.test.ts`.

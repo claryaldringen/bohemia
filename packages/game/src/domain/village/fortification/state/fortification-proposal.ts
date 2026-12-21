@@ -79,7 +79,7 @@ export function fortificationCore(state: FortCoreSource, geo: GridGeometry): Poi
 }
 
 /** Těžiště rohů mnohoúhelníku. */
-function centroid(polygon: readonly Point[]): Point {
+export function centroid(polygon: readonly Point[]): Point {
   let x = 0;
   let z = 0;
   for (const p of polygon) {
@@ -105,7 +105,7 @@ function freeCore(state: FortCoreSource, geo: GridGeometry): Point[][] {
  * Výchozí odstup návrhu od jádra – šířka vyhrazeného pásu dovnitř + 3 m (`reservedBand`; Martin
  * 12. 12. 2026 – pozdější vylepšení se vejdou i u dvorce).
  */
-function baseOffset(kind: FortKind): number {
+export function baseOffset(kind: FortKind): number {
   return reservedBand(kind).inM + FORTIFICATIONS.proposal.clearanceM;
 }
 

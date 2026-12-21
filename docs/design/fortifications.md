@@ -1356,6 +1356,27 @@ Vše níž plyne z rozhodnutí výš a z dnešních pravidel hradeb; nové pravi
   Čára, jejíž konce hráč spojí, je obvod.
 - **Správce:** při hrozbě porovná obvod kolem vsi a čáru přes šíji a postaví, co za stejnou
   ochranu stojí míň práce.
+  Jak čáry hledá a porovnává (návrh Clauda, 21. 12. 2026):
+  - **Hledání:** od staveb jádra vsi (obydlí, humna, jámy, ohrady) vede cesta ven na okraj mapy.
+    V místech, kudy vede, správce zkouší příčky od překážky k překážce (sráz, hluboká voda)
+    v osmi směrech a vezme nejkratší, která leží od staveb aspoň tak daleko jako obvod (pás
+    hradby + 3 m) a smí tam stát (kontrola umístění jako u hráče; konec čáry stojí kousek před
+    překážkou, opře se sám). S čarou hledá další cestu ven – dokud ves není uzavřená. Napřed bere
+    příčky, jejichž oba konce se opírají o tutéž překážku (šíje v ohybu řeky, hrdlo plošiny), a
+    zkusí i pořadí „nejkratší napřed“; platí kratší výsledek. Čáry jsou rovné, ohýbá je jen hráč.
+  - **Stejná ochrana:** čáry spolu s terénem uzavřou všechny stavby jádra a útočiště za nimi
+    pojme lidi a dobytek + 20 % – stejná podmínka jako u obvodu; je-li plocha malá, hledá čáry
+    dál od staveb (po 5 m, nejvýš tolik kroků jako obvod).
+  - **Míň práce:** stejný druh hradby stojí podle délky – čáry musí být dohromady kratší než
+    obvod; jakmile by byly delší, správce je zahodí a staví obvod. Kde obvod postavit nejde
+    (úzký hřbet), je mezí délka obvodu těsně kolem staveb. Hodnotu (přínos × horizont − cena)
+    počítá z délky čar stejně jako u obvodu.
+  - **Dosah:** šíji dál od staveb, než měří obvod, správce nezvažuje (hledá ve výřezu mapy –
+    výkon); hráč ji postavit smí.
+  - **Víc čar** = víc opevnění; správce je zahájí naráz. Která se nezahájí (klády), tu doplní,
+    jakmile ostatní stojí – dokud ves není uzavřená, nic nevylepšuje. Pak všechny čáry vylepšuje
+    stejně (vyšší hradba, val; plán = nejslabší z čar), jednu stavbu po druhé. Vodní příkop
+    u čáry nenapouští. Vedle hotových čar obvod nestaví.
 
 #### Kreslení čáry (Martin 21. 12. 2026)
 
