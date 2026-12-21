@@ -34,6 +34,10 @@ import {
   NOTHING_TO_DISMANTLE,
   fortBlockingSegments,
   fortSections,
+  fortEnclosed,
+  enclosureAreaM2,
+  sectionKey,
+  villageEnclosure,
   gatePincerStands,
   gateTowerStands,
   pincerAlley,
@@ -71,6 +75,7 @@ import {
   type WallKind,
 } from '@bohemia/game';
 import { viewNetWalk } from './scene-routes';
+import { fortLeakLine } from './fort-leak';
 import { fortSectionSpans } from './fort-sections';
 
 /** Bod světa (x, z) v m. */
@@ -88,12 +93,21 @@ export function missingLogsText(missing: number): string {
 
 /**
  * Opevnění ve scéně – jádro bez stavu dne plus hotový tvar: uzavřený obrys vnějšího okraje
- * (minimapa, zvýraznění výběru) a obdélníky pásu (výběr kliknutím). `building` – na opevnění běží
+ * (u otevřené čáry `open` neuzavřený; minimapa, zvýraznění výběru) a obdélníky pásu (výběr kliknutím). `building` – na opevnění běží
  * stavba (celý obvod zabírá místo, i nedostavěné úseky).
  */
 export interface SceneFortification extends Pick<
   Fortification,
-  'id' | 'points' | 'grid' | 'cells' | 'kind' | 'top' | 'segments' | 'gates' | 'rampartHeight'
+  | 'id'
+  | 'points'
+  | 'open'
+  | 'grid'
+  | 'cells'
+  | 'kind'
+  | 'top'
+  | 'segments'
+  | 'gates'
+  | 'rampartHeight'
 > {
   building: boolean;
   outline: FortPoint[];
@@ -133,6 +147,11 @@ export interface SceneFortification extends Pick<
     to: { x: number; z: number };
     share: number;
   }[];
+  /**
+   * Kus cesty ven kolem otevřené hradby, která ves neuzavírá (`fortLeakLine` – Martin 21. 12.
+   * 2026: hra ukáže, kudy se dá projít) – scéna ho zvýrazní u vybrané hradby; chybí – uzavírá.
+   */
+  leak?: FortPoint[];
 }
 
 /**
@@ -270,8 +289,13 @@ export interface FortUpgradeView {
  * (`fortSections` – díly od dílu s branou po další díl s branou).
  */
 export interface VillageFortSection extends FortPartsState {
-  /** Díly úseku jádra po směru hodin (zboření); první je díl s branou. */
+  /**
+   * Díly úseku jádra po směru hodin (zboření); první je díl s branou. U otevřené čáry smí být
+   * prázdné – úsek před první branou, která stojí v dílu 0 (patří mu jen kus dílu 0).
+   */
   segments: number[];
+  /** Díl, kterým se úsek pozná v akcích a ve výběru (`sectionKey` – u úseku bez dílu −1). */
+  key: number;
   gateSegment: number | null;
   /** Délka hradby úseku mezi okraji bran (m). */
   lengthM: number;
@@ -346,6 +370,13 @@ export interface VillageFortification {
   /** Útočiště – lidé a dobytek (kusy skotu) podle plochy uvnitř (fortifications.md – Útočiště). */
   refugePeople: number;
   refugeCattle: number;
+  /** Otevřená čára opřená o terén (hradba přes šíji); chybí – uzavřený obvod. */
+  open?: true;
+  /**
+   * Uzavírá hradba plochu? Obvod vždy; otevřená čára jen když ji s terénem a ostatními opevněními
+   * nejde obejít (`fortEnclosed`) – útočiště je pak plocha uzávěry (`enclosureAreaM2`).
+   */
+  enclosed: boolean;
   /** Průběh stavby 0–1 a co se staví; chybí – nic se nestaví. */
   progress?: number;
   work?: FortBuildWork;
@@ -363,10 +394,13 @@ export interface VillageFortification {
   gateViews: VillageFortGate[];
 }
 
-/** Uzavřený obrys vnějšího okraje – lomená čára křivky po směru hodin, první bod i na konci. */
+/**
+ * Obrys vnějšího okraje – lomená čára křivky po směru hodin, první bod i na konci; otevřená čára
+ * (hradba přes šíji) od prvního bodu po poslední bez uzavření.
+ */
 export function fortOutlinePolyline(outline: FortOutline): FortPoint[] {
   const points = outline.polyline.map(([x, z]): FortPoint => [x, z]);
-  if (points.length > 0) points.push(points[0]!);
+  if (points.length > 0 && !outline.open) points.push(points[0]!);
   return points;
 }
 
@@ -460,13 +494,14 @@ export function sceneFortification(
   looks: SceneFortSegment[],
   extra: Pick<
     SceneFortification,
-    'building' | 'work' | 'constructions' | 'closedGates' | 'gateLooks'
+    'building' | 'work' | 'constructions' | 'closedGates' | 'gateLooks' | 'leak'
   >,
 ): SceneFortification {
   const shapes = fortSegments(outline);
   return {
     id: fort.id,
     ...(fort.points ? { points: fort.points } : {}),
+    ...(fort.open ? { open: true as const } : {}),
     ...(fort.grid !== undefined ? { grid: fort.grid } : {}),
     ...(fort.cells ? { cells: fort.cells } : {}),
     kind: fort.kind,
@@ -484,14 +519,27 @@ export function sceneFortification(
 
 /** Opevnění vsi pro scénu ke dni `day`; opevnění s neplatnou plochou se vynechá. */
 export function sceneFortifications(
-  state: Pick<VillageState, 'fortifications' | 'constructions'>,
+  state: Pick<VillageState, 'fortifications' | 'constructions' | 'bridges' | 'roads'>,
   landscape: Landscape,
   day: number,
+  /** Cesta ven kolem otevřené hradby (`leak`) – jen u vlastní vsi, kde je stav celý. */
+  withLeak = true,
 ): SceneFortification[] {
   const result: SceneFortification[] = [];
-  for (const fort of villageFortifications(state)) {
+  // uzávěra vsi – jen když má otevřenou hradbu (jinak null)
+  const enclosure = withLeak ? villageEnclosure(landscape, state, day) : null;
+  for (const [fortIndex, fort] of villageFortifications(state).entries()) {
     const outline = outlineOf(landscape, fort);
     if (!outline) continue;
+    // otevřená hradba, kterou jde obejít – kus cesty ven (vnitřek je vpravo ve směru bodů)
+    const leak =
+      fort.open && enclosure && !fortEnclosed(enclosure, fortIndex)
+        ? fortLeakLine(
+            enclosure,
+            outline.polyline.map((p) => ({ x: p[0], z: p[1] })),
+            'right',
+          )
+        : null;
     // na opevnění smí běžet víc staveb, každá na svých dílech (Martin 8. 11. 2026 – „B“)
     const sites = state.constructions.filter(
       (c) => c.kind === 'fortification' && c.fortificationId === fort.id,
@@ -549,6 +597,7 @@ export function sceneFortifications(
         ...(sites.length > 0 ? { constructions: sites.map((c) => c.id) } : {}),
         ...(gateLooks ? { gateLooks } : {}),
         ...(closedGates.length > 0 ? { closedGates } : {}),
+        ...(leak ? { leak: leak.map(([x, z]): FortPoint => [round2(x), round2(z)]) } : {}),
       }),
     );
   }
@@ -738,6 +787,10 @@ function partsState(
   };
 }
 
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 /** Útočiště: lidé a skot podle plochy uvnitř (m² na člověka a na kus). */
 export function refugePlaces(innerAreaM2: number): { people: number; cattle: number } {
   const r = FORTIFICATIONS.refuge;
@@ -769,13 +822,17 @@ export function fortificationViews(
     walk: () => (walk ??= viewNetWalk(state, day, landscape, obstacles)),
   };
   const men = fortDefenders(state, day);
-  for (const fort of villageFortifications(state)) {
+  // uzávěra vsi – jen když má otevřenou hradbu (jinak null)
+  const enclosure = villageEnclosure(landscape, state, day);
+  for (const [fortIndex, fort] of villageFortifications(state).entries()) {
     const outline = outlineOf(landscape, fort);
     if (!outline) continue;
+    const open = fort.open === true;
     const shapes = fortSegments(outline);
     const spans = fortSectionSpans(
       shapes.map((x) => x.lengthM),
       fort.gates,
+      open,
     );
     const work = state.constructions.find(
       (c) => c.kind === 'fortification' && c.fortificationId === fort.id,
@@ -783,7 +840,11 @@ export function fortificationViews(
     const built = fort.segments.filter((s) => segmentBuilt(s));
     const weakest =
       built.length === 0 ? 1 : Math.min(...built.map((s) => segmentState(fort, s, day)));
-    const places = refugePlaces(outline.innerAreaM2);
+    // útočiště otevřené čáry je plocha, kterou uzavírá s terénem (u čáry je `innerAreaM2` 0)
+    const enclosed = !open || (enclosure !== null && fortEnclosed(enclosure, fortIndex));
+    const places = refugePlaces(
+      open ? (enclosure ? enclosureAreaM2(enclosure, fortIndex) : 0) : outline.innerAreaM2,
+    );
     const view: VillageFortification = {
       id: fort.id,
       fortKind: fort.kind,
@@ -796,6 +857,8 @@ export function fortificationViews(
       gates: fort.gates.length,
       refugePeople: places.people,
       refugeCattle: places.cattle,
+      ...(open ? { open: true as const } : {}),
+      enclosed,
       occupancy: { men, lengthM: outline.lengthM, share: fortOccupancy(men, outline.lengthM) },
       // „Vylepšit vše“ a val pod celé opevnění (fortifications.md – Druhy a postup vylepšení)
       upgrades: upgradeViews(
@@ -820,13 +883,16 @@ export function fortificationViews(
         ),
         [FORT_RAMPART_DONE],
       ),
-      sections: fortSections(fort).map((section) => {
+      sections: fortSections(fort).flatMap((section): VillageFortSection[] => {
         const span = spans.find((x) => x.gateSegment === section.gateSegment);
         const found = sectionPieces(
           shapes.map((x) => x.lengthM),
           fort.gates,
           section.gateSegment,
+          open,
         );
+        // úsek před první branou čáry bez dílu i bez kusu dílu 0 – není co ukázat
+        if (found.length === 0 && section.segments.length === 0) return [];
         const pieces: SectionPiece[] =
           found.length > 0
             ? found
@@ -844,10 +910,11 @@ export function fortificationViews(
               ),
             ),
         );
-        const segment = section.segments[0]!;
+        const segment = sectionKey(section);
         const sectionInput = { fortificationId: fort.id, segment };
-        return {
+        const sectionView: VillageFortSection = {
           segments: [...section.segments],
+          key: segment,
           gateSegment: section.gateSegment,
           lengthM: span?.lengthM ?? 0,
           ...partsState(fort, pieces, day),
@@ -875,6 +942,7 @@ export function fortificationViews(
               }
             : {}),
         };
+        return [sectionView];
       }),
       // zbořená brána je mezera – panel nemá (klik ji nevybere)
       gateViews: fort.gates

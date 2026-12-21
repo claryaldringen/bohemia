@@ -6,6 +6,8 @@ import {
   fortificationArea,
   areaOutline,
   fortSegments,
+  fortificationOutline,
+  FORT_LEAD_SECTION,
   foundVillage,
   generateLandscape,
   pathVillageOf,
@@ -18,7 +20,7 @@ import {
 } from '@bohemia/game';
 import { fortBuilds, fortStakingLines, segmentBuild } from '../scene/fortification-layout';
 import { fortificationViews, sceneFortifications } from '../fort-view';
-import { pickVillageTarget } from '../scene/village-picking';
+import { fortTargetAt, pickVillageTarget } from '../scene/village-picking';
 import { sceneVillage } from '../village-view-scene';
 
 // Opevnění ve scéně (fortifications.md – Brány): náhled vozové cesty (`planWagonRoad` nad vsí
@@ -362,5 +364,80 @@ describe('zavřené brány ve scéně (fortifications.md – Kdo zavírá bránu
     expect(sceneFortifications(state, landscape, DAY)[0]?.closedGates).toEqual([1]);
     delete state.fortifications![0]!.gates[0]!.closed;
     expect(sceneFortifications(state, landscape, DAY)[0]?.closedGates).toBeUndefined();
+  });
+});
+
+// Hradba přes šíji (fortifications.md – Opevnění opřené o terén): pohled otevřené čáry – úsek před
+// první branou, útočiště z uzávěry a cesta ven u hradby, kterou jde obejít.
+describe('otevřená hradba v pohledu vsi', () => {
+  const landscape = generateLandscape(42);
+  const site = landscape.villageSite;
+  const home = tileCenterWorld(landscape, site.x, site.y);
+  // čára 80 m severně od dvorce od západu k východu – vnitřek (vpravo ve směru bodů) je na jihu
+  const points: [number, number][] = [
+    [home.x - 40, home.z + 30],
+    [home.x, home.z + 34],
+    [home.x + 40, home.z + 30],
+  ];
+  const outline = fortificationOutline(points, 'palisade', true)!;
+  const shapes = fortSegments(outline);
+  const first = shapes[0]!.line;
+  const state: VillageState = {
+    ...foundVillage({
+      seed: 5,
+      day: DAY - 10,
+      dwellingPosition: { x: home.x, z: home.z, rotation: 0 },
+    }),
+    fortifications: [
+      {
+        id: 60,
+        points,
+        open: true,
+        kind: 'palisade',
+        segments: shapes.map((s) => ({ index: s.index, builtDay: DAY - 5, state: 1 })),
+        gates: [
+          {
+            segment: 0,
+            offsetM: first.length / 2,
+            x: first.x + (first.dx * first.length) / 2,
+            z: first.z + (first.dz * first.length) / 2,
+          },
+        ],
+      },
+    ],
+  };
+
+  it('čára na louce neuzavírá: bez útočiště, s varováním v pohledu a cestou ven ve scéně', () => {
+    const [view] = fortificationViews(state, landscape, DAY, 0);
+    expect(view!.open).toBe(true);
+    expect(view!.enclosed).toBe(false);
+    expect(view!.refugePeople).toBe(0);
+    expect(view!.refugeCattle).toBe(0);
+    expect(view!.lengthM).toBeCloseTo(outline.lengthM, 6);
+    const [fort] = sceneFortifications(state, landscape, DAY);
+    expect(fort!.open).toBe(true);
+    expect(fort!.outline[0]).not.toEqual(fort!.outline[fort!.outline.length - 1]);
+    expect(fort!.leak!.length).toBeGreaterThan(1);
+  });
+
+  it('úsek před první branou v dílu 0 nemá vlastní díl – klíč −1; další úsek díl brány', () => {
+    const [view] = fortificationViews(state, landscape, DAY, 0);
+    expect(view!.sections.map((x) => [x.key, x.gateSegment, x.segments.length > 0])).toEqual([
+      [FORT_LEAD_SECTION, null, false],
+      [0, 0, true],
+    ]);
+    const [lead, rest] = view!.sections;
+    expect(lead!.lengthM).toBeGreaterThan(1);
+    expect(lead!.lengthM + rest!.lengthM).toBeLessThan(outline.lengthM);
+    expect(lead!.parts).toBeGreaterThan(0);
+  });
+
+  it('klik na kus před branou vybere úsek −1, za branou úsek brány', () => {
+    const scene = sceneVillage(state, landscape, DAY, summarizeVillage(state, DAY));
+    const fort = scene.forts![0]!;
+    const before = fortTargetAt(fort, { x: points[0]![0] + 1, z: points[0]![1] - 0.3 });
+    const after = fortTargetAt(fort, { x: points[2]![0] - 1, z: points[2]![1] - 0.3 });
+    expect(before).toEqual({ kind: 'fortification-section', id: 60, segment: FORT_LEAD_SECTION });
+    expect(after).toEqual({ kind: 'fortification-section', id: 60, segment: 0 });
   });
 });

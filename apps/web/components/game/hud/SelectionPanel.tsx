@@ -357,7 +357,7 @@ export function SelectionPanel({
     );
     body = (
       <FortSectionBody
-        key={`${details.id}-${details.section.segments[0] ?? 0}`}
+        key={`${details.id}-${details.section.key}`}
         details={details}
         gateMode={gateFort === details.id}
         onDemolish={onFortDemolish}

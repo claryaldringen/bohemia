@@ -365,5 +365,6 @@ function fortOf(
     fortifications: [d.fort],
     constructions,
   };
-  return sceneFortifications(state, landscape, part.day);
+  // cizí ves: jen jedno opevnění bez mostů a cest – cesta ven kolem čáry se nepočítá
+  return sceneFortifications(state, landscape, part.day, false);
 }

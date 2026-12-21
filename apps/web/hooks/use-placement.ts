@@ -37,7 +37,7 @@ function checkResult(mode: PlacementMode, result: PlacementResult): PlacementChe
   if (mode.kind === 'manor' && result.kind === 'manor') return mode.check(result.plot);
   if (mode.kind === 'squares' && result.kind === 'squares') return mode.preview(result.cells).check;
   if (mode.kind === 'fort-points' && result.kind === 'fort-points') {
-    return mode.preview(result.points).check;
+    return mode.preview(result.points, { open: result.open === true }).check;
   }
   if (mode.kind === 'sacred' && result.kind === 'sacred' && result.type === mode.type) {
     return mode.check(result.position);

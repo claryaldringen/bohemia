@@ -1,8 +1,13 @@
 import type { FortEditPoint } from './fort-points';
 import { problemMarks } from './problem-marks';
+import { FORT_NOT_ENCLOSED, fortLeakLine, sideOfLine } from './fort-leak';
 import {
   CRAFT_BASE,
   autoGates,
+  enclosureAreaM2,
+  fortEnclosed,
+  fortEnclosure,
+  type Fortification,
   checkQuarryPlacement,
   checkChurchPlacement,
   type ChurchDims,
@@ -133,6 +138,8 @@ export interface SquaresCheck {
   gates?: readonly (readonly FortPoint[])[];
   /** Místo problému neprošlého opevnění – čáry, které scéna nakreslí červeně (`problemMarks`). */
   problem?: readonly (readonly FortPoint[])[];
+  /** Cesta ven kolem otevřené hradby, která ves neuzavírá – scéna ji zvýrazní žlutě. */
+  leak?: readonly (readonly FortPoint[])[];
 }
 
 /** Kontrola obvodu opevnění z bodů – jako u stavby po čtvercích, jen bez čtverců. */
@@ -143,6 +150,12 @@ export interface SquaresContext {
   woodSupply: number;
   /** Kámen vsi pro opevnění (hromady a lom); bez údaje žádný. */
   stoneSupply?: FortStoneSupply;
+  /** Opevnění z bodů: body jsou otevřená čára (hradba přes šíji), ne obvod. */
+  open?: boolean;
+  /** Opevnění z bodů: rychlý náhled při tažení bodu – bez uzávěry (útočiště a cesta ven). */
+  quick?: boolean;
+  /** Den hry – které mosty stojí (průchody uzávěry otevřené hradby). */
+  day?: number;
 }
 
 /** Kontrola obydlí: projde? a u prošlého umístění cena (práce a stromy ke kácení). */
@@ -1063,7 +1076,10 @@ function villageAnchorOf(village: PlacementVillage): Position | { x: number; z: 
  * délky obvodu – člověkodny bez kácení a lámání, klády, kámen a útočiště (lidé); když ves nemá dost
  * dřeva (klády a stromy ke kácení), důvod „Chybí N klád.“, když nemá kámen na hromadách ani lom
  * ve skále, „Chybí N m³ kamene.“. Do náhledu patří obrys, pás, brány na cestách (`autoGates`)
- * a místo problému.
+ * a místo problému. `line.open` – body jsou otevřená čára (hradba přes šíji): útočiště je plocha,
+ * kterou čára uzavírá s terénem a opevněními vsi (`fortLineEnclosure`); neuzavírá-li, umístění
+ * projde s varováním `FORT_NOT_ENCLOSED` a náhled nese cestu ven (`leak`). `line.quick` (tažení
+ * bodu) uzávěru nepočítá.
  */
 export function fortPointsPlacement(
   landscape: Landscape,
@@ -1072,21 +1088,31 @@ export function fortPointsPlacement(
   kind: FortKind,
   woodSupply: number,
   stoneSupply: FortStoneSupply = { m3: 0, quarry: false },
+  line: { open?: boolean; quick?: boolean; day?: number } = {},
 ): FortPointsCheck {
+  const open = line.open === true;
   const check: FortPlacementCheck = checkFortificationPlacement(
     landscape,
     village,
     obstaclesOf(landscape),
     points.map(([x, z]): [number, number] => [x, z]),
     kind,
+    undefined,
+    undefined,
+    undefined,
+    open,
   );
   const outline = check.outline;
   const shape = outline ? fortShape(outline) : null;
+  // vnitřní okraj pásu (poslední roh každého kusu pásu – `fortBandPieces`)
+  const inner = shape ? shape.band.map((piece) => piece[piece.length - 1]!) : [];
   const preview = {
     ...(shape
       ? {
-          // vnější okraj a vnitřní okraj pásu (poslední roh každého kusu pásu – `fortBandPieces`)
-          outline: [shape.outline, closeLoop(shape.band.map((piece) => piece[piece.length - 1]!))],
+          // vnější okraj a vnitřní okraj pásu; otevřená čára bez uzavření, s čely na koncích
+          outline: open
+            ? [shape.outline, ...openBandEdges(shape.outline, shape.band)]
+            : [shape.outline, closeLoop(inner)],
         }
       : {}),
   };
@@ -1107,14 +1133,20 @@ export function fortPointsPlacement(
     ] as const;
   });
   const short = missing > 0 || missingStone > 1e-9;
+  // otevřená čára: co uzavírá s terénem (útočiště), nebo kudy se dá obejít (varování a cesta ven)
+  const enclosure =
+    open && !short && !line.quick
+      ? fortLineEnclosure(landscape, village, points, kind, outline, line.day)
+      : null;
+  const warning = check.warning ?? (enclosure && !enclosure.enclosed ? FORT_NOT_ENCLOSED : null);
   return {
     check:
       missing > 0
         ? { ok: false, reason: missingLogsText(missing) }
         : missingStone > 1e-9
           ? { ok: false, reason: FORT_NO_STONE(missingStone) }
-          : check.warning
-            ? { ok: true, reason: null, warning: check.warning }
+          : warning
+            ? { ok: true, reason: null, warning }
             : { ok: true, reason: null },
     cost: short
       ? null
@@ -1123,11 +1155,90 @@ export function fortPointsPlacement(
           trees: 0,
           logs,
           ...(cost.stoneM3 > 0 ? { stoneM3: Math.ceil(cost.stoneM3 - 1e-9) } : {}),
-          refuge: refugePlaces(outline.innerAreaM2).people,
+          refuge: refugePlaces(open ? (enclosure?.areaM2 ?? 0) : outline.innerAreaM2).people,
         },
     ...preview,
     gates,
+    ...(enclosure?.leak ? { leak: [enclosure.leak] } : {}),
   };
+}
+
+/**
+ * Vnitřní okraj pásu otevřené čáry a čela pásu na obou koncích – z kusů pásu (`fortBandPieces`:
+ * čtyřúhelník, poslední roh leží na vnitřním okraji u konce kusu).
+ */
+function openBandEdges(
+  outer: readonly FortPoint[],
+  band: readonly (readonly FortPoint[])[],
+): FortPoint[][] {
+  const first = band[0];
+  const last = band[band.length - 1];
+  if (!first || !last || outer.length < 2) return [];
+  const startIn = first[first.length - 2] ?? first[first.length - 1]!;
+  const inner: FortPoint[] = [startIn, ...band.map((piece) => piece[piece.length - 1]!)];
+  return [inner, [outer[0]!, inner[0]!], [outer[outer.length - 1]!, inner[inner.length - 1]!]];
+}
+
+/** Uzávěra kandidáta otevřené hradby: uzavírá?, plocha útočiště (m²) a kus cesty ven. */
+interface FortLineEnclosure {
+  enclosed: boolean;
+  areaM2: number;
+  leak: FortPoint[] | null;
+}
+
+/** Poslední spočítaná uzávěra kandidáta – potvrzení a překreslení stejných bodů ji nepočítá znovu. */
+let lineEnclosureMemo: { key: string; value: FortLineEnclosure } | null = null;
+
+/**
+ * Co otevřená čára `points` druhu `kind` uzavírá spolu s terénem a opevněními vsi
+ * (fortifications.md – Návrh hradby přes šíji): stejná uzávěra jako na serveru (`fortEnclosure`
+ * s mosty a cestami vsi). Neuzavírá-li, kus cesty ven od strany ke dvorci (`fortLeakLine` – server
+ * tam při založení vnitřek otočí, `orientOpenFort`). Výpočet trvá desítky ms – drží se poslední
+ * výsledek podle bodů.
+ */
+export function fortLineEnclosure(
+  landscape: Landscape,
+  village: PlacementVillage,
+  points: readonly FortEditPoint[],
+  kind: FortKind,
+  outline: { polyline: readonly (readonly [number, number])[] },
+  day?: number,
+): FortLineEnclosure {
+  // pohled vsi pro umístění vzniká při každé kontrole znovu – klíč proto nese jen to, co uzávěru
+  // mění: body, druh, den a počty opevnění, mostů a cest vsi
+  const sizes = [village.fortifications, village.bridges, village.walkRoads].map(
+    (list) => list?.length ?? 0,
+  );
+  const key = `${kind}|${day ?? ''}|${sizes.join(',')}|${points.map(([x, z]) => `${x},${z}`).join(';')}`;
+  if (lineEnclosureMemo?.key === key) return lineEnclosureMemo.value;
+  const candidate: Fortification = {
+    id: -1,
+    points: points.map(([x, z]): [number, number] => [x, z]),
+    open: true,
+    kind,
+    segments: [],
+    gates: [],
+  };
+  // uzávěra čte z opevnění jen tvar (`fortOutlineOf`) a `open` – pohled pro umístění je nese
+  const forts = [...((village.fortifications ?? []) as unknown as Fortification[]), candidate];
+  const enc = fortEnclosure(landscape, forts, {
+    bridges: (village.bridges ?? [])
+      .filter((b) => b.goneDay === undefined || day === undefined || day < b.goneDay)
+      .map((b) => ({ ends: [b.ends[0], b.ends[1]] as [(typeof b.ends)[0], (typeof b.ends)[1]] })),
+    roads: (village.walkRoads ?? []).map((r) => r.points.map((p) => ({ x: p.x, z: p.z }))),
+  });
+  const index = forts.length - 1;
+  const enclosed = fortEnclosed(enc, index);
+  const path = outline.polyline.map((p) => ({ x: p[0], z: p[1] }));
+  const value: FortLineEnclosure = {
+    enclosed,
+    areaM2: enclosureAreaM2(enc, index),
+    leak: enclosed
+      ? null
+      : fortLeakLine(enc, path, sideOfLine(path, villageAnchorOf(village)) ?? 'right'),
+  };
+  lineEnclosureMemo = { key, value };
+  return value;
 }
 
 /** Zástupná zkratka rozcestníku obydlí – nic ji nespustí (druhy mají Z, X a 1). */
@@ -1464,6 +1575,11 @@ export const BUILD_ITEMS: readonly BuildItem[] = [
         fortVariantKind(variant),
         context?.woodSupply ?? 0,
         context?.stoneSupply,
+        {
+          ...(context?.open ? { open: true } : {}),
+          ...(context?.quick ? { quick: true } : {}),
+          ...(context?.day !== undefined ? { day: context.day } : {}),
+        },
       ),
   },
   THRESHING_FLOOR,

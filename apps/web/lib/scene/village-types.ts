@@ -85,7 +85,24 @@ export interface SquaresPreview {
  * Náhled obvodu opevnění z bodů (fortifications.md – Obvod, Rozhraní): kontrola, cena a čáry –
  * obrys pásu, brány na cestách a místo problému (červeně).
  */
-export type FortPointsPreview = Omit<SquaresPreview, 'blockedCells' | 'warningCells' | 'sunCells'>;
+export type FortPointsPreview = Omit<
+  SquaresPreview,
+  'blockedCells' | 'warningCells' | 'sunCells'
+> & {
+  /**
+   * Cesta ven kolem otevřené hradby, která ves neuzavírá (fortifications.md – Návrh hradby přes
+   * šíji) – scéna ji zvýrazní žlutě; stavbu neblokuje (`check.warning`).
+   */
+  leak?: readonly (readonly (readonly [number, number])[])[];
+};
+
+/** Co náhled obvodu z bodů ví o úpravě navíc. */
+export interface FortPointsPreviewOptions {
+  /** Body jsou otevřená čára (hradba přes šíji), ne obvod. */
+  open?: boolean;
+  /** Hráč právě táhne bod – náhled bez drahé uzávěry (cesta ven se dopočítá po puštění). */
+  quick?: boolean;
+}
 
 /**
  * Druh stavby po čtvercích, který hráč vybere v rozcestníku mřížky staveb (ohrada – druh zvířat,
@@ -178,7 +195,15 @@ export type PlacementMode =
       /** Šířka pásu druhu (m) – klik do ní od vnějšího okraje přidá bod. */
       bandM: number;
       propose(at: readonly [number, number]): readonly (readonly [number, number])[];
-      preview(points: readonly (readonly [number, number])[]): FortPointsPreview;
+      preview(
+        points: readonly (readonly [number, number])[],
+        options?: FortPointsPreviewOptions,
+      ): FortPointsPreview;
+      /**
+       * Smí hráč obvod rozpojit v otevřenou čáru (hradba přes šíji)? Čte se při každém použití –
+       * úsek od brány k bráně a otvor po bráně ne.
+       */
+      readonly allowOpen?: boolean;
       /**
        * Úsek od brány k bráně (demolition.md – Rozhodnutí): body jsou otevřená trasa, první
        * a poslední leží pevně v okrajích bran – nejdou táhnout ani ubrat, bod přibude jen mezi ně.
@@ -268,7 +293,7 @@ export type PlacementResult =
   | { kind: 'manor'; position: Position; plot: DwellingPlot }
   | { kind: 'squares'; cells: TileCell[]; grid?: SquareGrid; variant?: string }
   | { kind: 'sacred'; type: SacredBuildingKind; position: Position }
-  | { kind: 'fort-points'; points: [number, number][]; variant: string }
+  | { kind: 'fort-points'; points: [number, number][]; variant: string; open?: true }
   | { kind: 'workshop'; craft: Craft; type: DwellingType; position: Position }
   | { kind: 'threshing-floor'; position: Position }
   | { kind: 'pier'; position: Position }

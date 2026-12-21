@@ -1130,3 +1130,52 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
   `openEndSeals`).
 - Testy: `fortification/__tests__/open-outline.test.ts`, `war/__tests__/fort-enclosure.test.ts`,
   `fortification/state/__tests__/fortification-open.test.ts`.
+
+### Web a scéna otevřené hradby (`apps/web`)
+
+- **Akce a vstup**: `parsePlaceFortificationInput` čte `open` (jen `true` je čára; jiné než boolean
+  odmítne), `placeFortificationForPlayer` ho předá use-casu. Vstupy úseků (`parseSectionSegment`,
+  `parseDemolishFortificationSectionInput`) berou i zástupný díl `FORT_LEAD_SECTION` (−1).
+- **Kreslení** (`fort-points.ts`, `scene/fort-points-editor.ts`): hra dál navrhne uzavřený obvod.
+  **Ctrl + klik na obvod mezi dvěma body** ho tam rozpojí (`openLoopAt` – čára začíná bodem za
+  spojnicí a končí bodem před ní; jen s `mode.allowOpen`, tedy ne u úseku od brány k bráně). Čára:
+  klik na čáru přidá bod (`insertPoint` s `open`), **klik mimo čáru ji prodlouží** od bližšího konce
+  (`extendLine`), Ctrl + klik bod ubere (nejméně `FORT_LINE_MIN_POINTS` 2), konce se táhnou.
+  **Konec přetažený na druhý konec** (`joinLineEnds`) nebo **klik na konec čáry** (od 3 bodů) ji
+  spojí zpět v obvod. Enter / kladivo položí; historie (Backspace, Ctrl+Z) nese i to, zda šlo
+  o čáru. Výsledek `PlacementResult` nese `open`, háčky e2e `fortOpen` a `fortLeak`.
+- **Náhled** (`build-items.ts` – `fortPointsPlacement(…, line)`): `checkFortificationPlacement(…,
+  open)`, cena a brány jako u obvodu; obrys čáry jsou vnější a vnitřní okraj pásu bez uzavření
+  a čela na koncích (`openBandEdges`). `fortLineEnclosure` spočítá stejnou uzávěru jako server
+  (`fortEnclosure` s opevněními, mosty a cestami pohledu pro umístění) – útočiště v ceně je
+  `enclosureAreaM2`; když čára neuzavírá, umístění projde s varováním `FORT_NOT_ENCLOSED`
+  („Hradba ves neuzavírá – dá se obejít.“ – `check.warning`, bublina u kurzoru) a náhled nese
+  `leak`, který editor kreslí žlutě (`fort-edit-leak`). Uzávěra trvá desítky ms: počítá se jen při
+  změně bodů, **při tažení bodu ne** (`FortPointsPreviewOptions.quick`, dopočítá se po puštění)
+  a poslední výsledek se drží podle bodů (potvrzení a kontrola znesvěcení ji nepočítají znovu).
+- **Cesta ven** (`fort-leak.ts` – `fortLeakLine(enc, čára, strana)`): bod 1,5 buňky od čáry na
+  vnitřní straně (od středu čáry ke koncům první, ze kterého se dá ujít), z `leakPath` kus
+  ≈ `LEAK_SHOWN_M` 60 m kolem místa, kde cesta mine konec hradby; nemine-li žádný do 30 m,
+  prvních 60 m. Strana: v náhledu ke kotvě vsi (`sideOfLine` – jako `orientOpenFort`), u stojící
+  hradby vpravo ve směru bodů.
+- **Pohled** (`fort-view.ts`): `SceneFortification.open` a neuzavřený `outline`
+  (`fortOutlinePolyline`), `leak` u hradby, kterou jde obejít (`sceneFortifications` s
+  `villageEnclosure`). `VillageFortification.open`, `enclosed` (obvod vždy true) a útočiště čáry
+  z `enclosureAreaM2`; úseky přes `fortSectionSpans` / `sectionPieces` s `open`,
+  `VillageFortSection.key` = `sectionKey` (úsek před první branou v dílu 0 má −1 a prázdné
+  `segments`; úsek bez dílu i bez kusu se nezobrazí). Panel hradby, která neuzavírá, má útočiště
+  červeně s varováním v popisku; výběr celé hradby zvýrazní i cestu ven (`selection-highlight.ts`).
+- **Výběr** (`scene/village-picking.ts`, `fort-sections.ts` – `fortLeadKey`): klik před první
+  branou čáry vybere úsek s klíčem jádra (díl 0, nebo −1), vzdálenost k bráně se přes konec
+  neobaluje; `selection-details.ts` hledá úsek klíčem. `fortBandRings` / `fortSectionRings` čáru
+  nezabalí přes konec.
+- **Scéna** (`scene/fortification-layout.ts`, `rampart-mesh.ts`): `perimeterSamples` přidá poslední
+  bod čáry (o `OPEN_END_EPS_M` před koncem, ať patří poslednímu dílu), krajní normály z jednoho
+  souseda, dovnitř vpravo; `insetLine` vede od konce po konec (`LinePoint.end`, `nextOnLine`).
+  Kůly, plot, ochoz, předprsně, líce, vytyčení, brány, prořez příkopu a hladina se přes konec
+  nespojují (`alongDistance` místo vzdálenosti po kruhu). Val se na posledních
+  `OPEN_END_TAPER_M` 2 m sveze k zemi (`rampartAt`), zemina hradby má krajní průřez na zemi – čisté
+  zakončení; síť valu nespojí poslední průřez s prvním. Uzavřený obvod se počítá jako dřív.
+- Testy: `scene/__tests__/fortification-layout-open.test.ts`, `__tests__/fort-points.test.ts`,
+  `build-items-fortification.test.ts`, `scene-fortifications.test.ts`, `village-input.test.ts`,
+  `FortificationPanel.test.tsx`; e2e „hráč postaví hradbu přes šíji“ (`e2e/fortification.spec.ts`).

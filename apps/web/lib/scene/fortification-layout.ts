@@ -191,7 +191,13 @@ export interface PerimeterSample {
 }
 
 /** Opevnění pro průřezy pásu: tvar obvodu, poloměry rohů a druh (šířka pásu). */
-export type FortEdges = Pick<SceneFortification, 'shapes' | 'corners' | 'kind'>;
+export type FortEdges = Pick<SceneFortification, 'shapes' | 'corners' | 'kind' | 'open'>;
+
+/**
+ * O kolik před koncem otevřené čáry leží její poslední bod (m) – patří tak ještě do posledního
+ * dílu (poloha v dílu < 1) a kůl na konci čáry stojí.
+ */
+const OPEN_END_EPS_M = 1e-6;
 
 /**
  * Pás pro posun dovnitř: šířka `full` a vnější část `rigid` (příkop valu), která drží pevnou
@@ -210,6 +216,14 @@ export interface LinePoint {
   nz: number;
   s: number;
   segment: number;
+  /** Poslední bod otevřené čáry (hradba přes šíji) – za ním čára nepokračuje. */
+  end?: true;
+}
+
+/** Další bod čáry za bodem `k` – u obvodu dokola, na konci otevřené čáry null. */
+function nextOnLine(line: readonly LinePoint[], k: number): LinePoint | null {
+  if (k + 1 < line.length) return line[k + 1]!;
+  return line[k]?.end ? null : (line[0] ?? null);
 }
 
 type Shape = SceneFortification['shapes'][number];
@@ -249,13 +263,15 @@ function crossing(
  * přehne do smyčky – body mezi průsečíkem smyčky se sejdou v něm (vnitřní okraj do rohu –
  * fortifications.md, Obvod). Hledá se jen kus obvodu dopředu (`reach` bodů).
  */
-function trimLoops(inner: [number, number][], reach: number): void {
+function trimLoops(inner: [number, number][], reach: number, open = false): void {
   const n = inner.length;
   if (n < 4) return;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < (open ? n - 1 : n); i++) {
     const a = inner[i]!;
     const b = inner[(i + 1) % n]!;
     for (let k = 2; k <= Math.min(reach, n - 2); k++) {
+      // otevřená čára se přes konec nezabalí
+      if (open && i + k + 1 >= n) break;
       const j = (i + k) % n;
       const hit = crossing(a, b, inner[j]!, inner[(j + 1) % n]!);
       if (!hit) continue;
@@ -269,7 +285,9 @@ function trimLoops(inner: [number, number][], reach: number): void {
  * Body vnějšího okraje po obvodu – lomená čára křivky (`shape.path`) nejvýš po `step` m
  * (uzavřená čára – poslední bod nenavazuje sám na sebe). Každý bod nese normálu dovnitř (kolmo
  * na tečnu z obou sousedů) a protější bod vnitřního okraje pásu – o šířku pásu po normále; kde je
- * ohyb ostřejší než šířka pásu, sejde se vnitřní okraj do rohu (`trimLoops`).
+ * ohyb ostřejší než šířka pásu, sejde se vnitřní okraj do rohu (`trimLoops`). Otevřená čára
+ * (`fort.open` – hradba přes šíji) má navíc poslední bod čáry, krajní body berou tečnu jen od
+ * jednoho souseda a dovnitř je vpravo ve směru bodů (`Fortification.open`).
  */
 export function perimeterSamples(fort: FortEdges, step: number): PerimeterSample[] {
   const { shapes } = fort;
@@ -296,8 +314,19 @@ export function perimeterSamples(fort: FortEdges, step: number): PerimeterSample
       along += len;
     }
   });
+  const open = fort.open === true;
+  const last = shapes[shapes.length - 1];
+  const tail = last?.path[last.path.length - 1];
+  if (open && last && tail) {
+    raw.push({
+      x: tail[0],
+      z: tail[1],
+      s: starts[shapes.length - 1]! + last.lengthM - OPEN_END_EPS_M,
+      segment: shapes.length - 1,
+    });
+  }
   const n = raw.length;
-  if (n < 3) return [];
+  if (n < (open ? 2 : 3)) return [];
   // znaménko oběhu (shoelace): kladná plocha = proti směru os, dovnitř je vlevo od směru
   let area = 0;
   for (let i = 0; i < n; i++) {
@@ -305,10 +334,11 @@ export function perimeterSamples(fort: FortEdges, step: number): PerimeterSample
     const q = raw[(i + 1) % n]!;
     area += p.x * q.z - q.x * p.z;
   }
-  const sign = area > 0 ? 1 : -1;
+  // otevřená čára: vnitřek vpravo ve směru bodů – jako obvod po směru hodin
+  const sign = !open && area > 0 ? 1 : -1;
   const normals = raw.map((_, i): [number, number] => {
-    const prev = raw[(i + n - 1) % n]!;
-    const next = raw[(i + 1) % n]!;
+    const prev = raw[open ? Math.max(0, i - 1) : (i + n - 1) % n]!;
+    const next = raw[open ? Math.min(n - 1, i + 1) : (i + 1) % n]!;
     const dx = next.x - prev.x;
     const dz = next.z - prev.z;
     const len = Math.hypot(dx, dz) || 1;
@@ -318,7 +348,7 @@ export function perimeterSamples(fort: FortEdges, step: number): PerimeterSample
     p.x + normals[i]![0] * band,
     p.z + normals[i]![1] * band,
   ]);
-  trimLoops(inner, Math.ceil((LOOP_REACH_BANDS * band) / step));
+  trimLoops(inner, Math.ceil((LOOP_REACH_BANDS * band) / step), open);
   return raw.map((p, i) => ({
     x: p.x,
     z: p.z,
@@ -348,7 +378,8 @@ export function insetPoint(p: PerimeterSample, d: number, band: FortBand): [numb
 /**
  * Uzavřená čára `d` m uvnitř pásu (`insetPoint`) znovu rozdělená po stejných krocích `step` m
  * (kůly 4 na metr i po obloucích). Body nesou polohu na vnějším okraji (`s`) a úsek – podle nich
- * se ví, kde je brána a jak úsek vypadá.
+ * se ví, kde je brána a jak úsek vypadá. U otevřené čáry (`fort.open`) vede od začátku po konec
+ * včetně posledního bodu (`LinePoint.end`).
  */
 export function insetLine(fort: FortEdges, d: number, step: number): LinePoint[] {
   const { shapes } = fort;
@@ -360,6 +391,7 @@ export function insetLine(fort: FortEdges, d: number, step: number): LinePoint[]
     const [x, z] = insetPoint(p, d, band);
     return { x, z, s: p.s, nx: p.nx, nz: p.nz };
   });
+  if (fort.open) return openInsetLine(pts, starts, step);
   const cumulative: number[] = [0];
   for (let i = 1; i <= pts.length; i++) {
     const a = pts[i - 1]!;
@@ -386,6 +418,43 @@ export function insetLine(fort: FortEdges, d: number, step: number): LinePoint[]
       nz: a.nz,
       s,
       segment: segmentAt(starts, s),
+    });
+  }
+  return out;
+}
+
+/** Otevřená čára `pts` rozdělená po krocích `step` m od prvního bodu po poslední (včetně). */
+function openInsetLine(
+  pts: readonly { x: number; z: number; s: number; nx: number; nz: number }[],
+  starts: readonly number[],
+  step: number,
+): LinePoint[] {
+  const cumulative: number[] = [0];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    cumulative.push(cumulative[i - 1]! + Math.hypot(b.x - a.x, b.z - a.z));
+  }
+  const length = cumulative[pts.length - 1]!;
+  const count = Math.max(1, Math.round(length / step));
+  const out: LinePoint[] = [];
+  let i = 0;
+  for (let k = 0; k <= count; k++) {
+    const at = (k / count) * length;
+    while (i < pts.length - 2 && cumulative[i + 1]! <= at) i++;
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const span = cumulative[i + 1]! - cumulative[i]!;
+    const t = span > 0 ? Math.min(1, (at - cumulative[i]!) / span) : 0;
+    const s = a.s + (b.s - a.s) * t;
+    out.push({
+      x: a.x + (b.x - a.x) * t,
+      z: a.z + (b.z - a.z) * t,
+      nx: t < 1 ? a.nx : b.nx,
+      nz: t < 1 ? a.nz : b.nz,
+      s,
+      segment: segmentAt(starts, s),
+      ...(k === count ? { end: true as const } : {}),
     });
   }
   return out;
@@ -428,10 +497,10 @@ function simplifyLine(pts: readonly [number, number][], tol: number): [number, n
 }
 
 /** Směr podél obvodu v bodě `i` vzorků (jednotkový, z obou sousedů). */
-function tangentAt(samples: readonly PerimeterSample[], i: number): [number, number] {
+function tangentAt(samples: readonly PerimeterSample[], i: number, open = false): [number, number] {
   const n = samples.length;
-  const a = samples[(i + n - 1) % n]!;
-  const b = samples[(i + 1) % n]!;
+  const a = samples[open ? Math.max(0, i - 1) : (i + n - 1) % n]!;
+  const b = samples[open ? Math.min(n - 1, i + 1) : (i + 1) % n]!;
   const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
   return [(b.x - a.x) / len, (b.z - a.z) / len];
 }
@@ -447,6 +516,16 @@ export function segmentAt(starts: readonly number[], s: number): number {
 function loopDistance(a: number, b: number, total: number): number {
   const d = Math.abs(a - b) % total;
   return Math.min(d, total - d);
+}
+
+/** Vzdálenost dvou bodů opevnění po jeho čáře – u obvodu kratší cestou, u otevřené čáry přímo. */
+function alongDistance(
+  fort: Pick<SceneFortification, 'open'>,
+  a: number,
+  b: number,
+  total: number,
+): number {
+  return fort.open ? Math.abs(a - b) : loopDistance(a, b, total);
 }
 
 /** Polohy bran po obvodu (m od začátku prvního úseku). */
@@ -768,7 +847,7 @@ export function palisadeLayout(fort: SceneFortification, crown: CrownLift): Pali
   const trench: [number, number, number, number][] = [];
   const gap = FORT_GATE_M / 2 + 0.12;
   line.forEach((p, k) => {
-    if (gates.some((g) => loopDistance(p.s, g, length) < gap)) return;
+    if (gates.some((g) => alongDistance(fort, p.s, g, length) < gap)) return;
     if (inGoneGatePart(fort, starts, p.segment, p.s)) return;
     const b = builds.at(p.segment, p.s)!;
     const u = along(fort, starts, p);
@@ -779,8 +858,8 @@ export function palisadeLayout(fort: SceneFortification, crown: CrownLift): Pali
     else if (b.upgrade) phase = b.upgrade.phase;
     else if (b.top && staked(b.top.layer)) ({ phase, age, layer } = b.top);
     if (!phase) return;
-    const next = line[(k + 1) % line.length]!;
-    if (u >= phase.posts && u < phase.trench) trench.push([p.x, p.z, next.x, next.z]);
+    const next = nextOnLine(line, k);
+    if (next && u >= phase.posts && u < phase.trench) trench.push([p.x, p.z, next.x, next.z]);
     if (u >= phase.posts) return;
     // za životností řídnou do mezer (stav úseku), průlom vyvrátí kůly uprostřed úseku
     if (hash01(fort.id, k, 9) < (1 - b.state) * 0.92) return;
@@ -862,7 +941,7 @@ export function wallCoreAt(
     const onRampart = fort.kind === 'rampart' || b.rampart !== null;
     const kind = kinds.find((k) => wallOf(b, k) && !(k === 'walkway' && onRampart));
     if (!kind) return null;
-    if (gates.some((g) => loopDistance(p.s, g, length) < FORT_GATE_M / 2 + 0.5)) return null;
+    if (gates.some((g) => alongDistance(fort, p.s, g, length) < FORT_GATE_M / 2 + 0.5)) return null;
     if (inGoneGatePart(fort, starts, p.segment, p.s)) return null;
     const wall = wallOf(b, kind)!;
     return { kind, line: wallCoreLine(fort, kind), earth: wall.phase.earth, age: wall.age };
@@ -872,8 +951,9 @@ export function wallCoreAt(
 /** Natočení dílu podél čáry v bodě `k` (osa x dílu po směru čáry). */
 function alongYaw(line: readonly LinePoint[], k: number): number {
   const n = line.length;
-  const a = line[(k + n - 1) % n]!;
-  const b = line[(k + 1) % n]!;
+  const open = line[n - 1]?.end === true;
+  const a = line[open ? Math.max(0, k - 1) : (k + n - 1) % n]!;
+  const b = line[open ? Math.min(n - 1, k + 1) : (k + 1) % n]!;
   return Math.atan2(-(b.z - a.z), b.x - a.x);
 }
 
@@ -913,7 +993,7 @@ function wallContext(fort: SceneFortification): {
     builds,
     u,
     blocked: (p, half) =>
-      gates.some((g) => loopDistance(p.s, g, length) < FORT_GATE_M / 2 + half) ||
+      gates.some((g) => alongDistance(fort, p.s, g, length) < FORT_GATE_M / 2 + half) ||
       inGoneGatePart(fort, starts, p.segment, p.s),
     missing: (b, p, k, salt) =>
       hash01(fort.id, k, salt) < (1 - b.state) * 0.92 ||
@@ -945,6 +1025,9 @@ export function walkwayLayout(fort: SceneFortification, crown: CrownLift): FortI
     const b = ctx.builds.at(p.segment, p.s)!;
     const wall = wallOf(b, 'walkway');
     if (!wall || ctx.blocked(p, WALKWAY.plankM / 2)) return;
+    // fošna vede od bodu k dalšímu – za koncem otevřené čáry už ochoz není
+    const next = nextOnLine(line, k);
+    if (!next) return;
     const u = ctx.u(p);
     if (u >= wall.phase.earth || ctx.missing(b, p, k, 31)) return;
     const color = woodTint(wall.age, 'walkway');
@@ -961,7 +1044,6 @@ export function walkwayLayout(fort: SceneFortification, crown: CrownLift): FortI
       scaleZ: WALKWAY.deckWidthM / WALKWAY.plankWidthM,
     });
     // sloupek na spoji s další fošnou, na vnitřní hraně ochozu – od zeminy pod ním k fošně
-    const next = line[(k + 1) % line.length]!;
     const postIn = WALKWAY.postInM - WALKWAY.deckInM;
     const [jx, jz] = [(p.x + next.x) / 2 + p.nx * postIn, (p.z + next.z) / 2 + p.nz * postIn];
     const postLift = ground(b, p.s, WALKWAY.postInM, wall.phase.earth);
@@ -1190,7 +1272,7 @@ export function fortStakingLines(fort: SceneFortification): [number, number][][]
     const line = insetLine(fort, d, PEG_SPACING_M);
     const marks = line.map(
       (p) =>
-        !gates.some((g) => loopDistance(p.s, g, length) < half) &&
+        !gates.some((g) => alongDistance(fort, p.s, g, length) < half) &&
         !inGoneGatePart(fort, starts, p.segment, p.s) &&
         markedOut(fort, builds.at(p.segment, p.s)!, along(fort, starts, p)),
     );
@@ -1208,7 +1290,9 @@ export function fortStakingLines(fort: SceneFortification): [number, number][][]
       }
       run.push([p.x, p.z]);
     });
-    if (runs.length > 0 && marks.every(Boolean)) runs[0]!.push(runs[0]![0]!);
+    if (fort.open) {
+      // otevřená čára – kusy se přes konec nespojují
+    } else if (runs.length > 0 && marks.every(Boolean)) runs[0]!.push(runs[0]![0]!);
     else if (runs.length > 1 && marks[0] && marks[marks.length - 1]) {
       const first = runs.shift()!;
       runs[runs.length - 1]!.push(...first);
@@ -1235,7 +1319,7 @@ export function fortFenceStage(fort: SceneFortification, crown: CrownLift): Fenc
   const levels: number[] = [];
   const lifts: number[] = [];
   line.forEach((p, k) => {
-    const near = gates.map((g) => loopDistance(p.s, g, length));
+    const near = gates.map((g) => alongDistance(fort, p.s, g, length));
     if (near.some((d) => d < half)) {
       levels.push(-1);
       return;
@@ -1287,7 +1371,7 @@ export function fortFenceStage(fort: SceneFortification, crown: CrownLift): Fenc
   levels.forEach((l, k) => {
     if (l >= 0) indexOf.set(k, index++);
   });
-  for (let k = 0; k < line.length; k++) {
+  for (let k = 0; k < line.length - (fort.open ? 1 : 0); k++) {
     const j = (k + 1) % line.length;
     const a = indexOf.get(k);
     const b = indexOf.get(j);
@@ -1351,16 +1435,19 @@ export function fortGateInstances(fort: SceneFortification): FortInstance[] {
             : null;
     if (!layer) return;
     const age = b.ground?.age ?? b.top?.age ?? 0;
-    const s = (starts[g.segment]! + g.offsetM) % length;
+    const s = fort.open
+      ? starts[g.segment]! + g.offsetM
+      : (starts[g.segment]! + g.offsetM) % length;
     let at = 0;
     samples.forEach((p, i) => {
-      if (loopDistance(p.s, s, length) < loopDistance(samples[at]!.s, s, length)) at = i;
+      if (alongDistance(fort, p.s, s, length) < alongDistance(fort, samples[at]!.s, s, length))
+        at = i;
     });
     const sample = samples[at]!;
     const inset = layer === 'rampart' ? RAMPART_CROWN_M : layerLine(fort, layer);
     const [cx, cz] = insetPoint(sample, inset, fortBand(fort));
     // brána je rovná tětiva křivky (fortifications.md – Brány) – směr podél obvodu u brány
-    const [tx, tz] = tangentAt(samples, at);
+    const [tx, tz] = tangentAt(samples, at, fort.open === true);
     const nx = sample.nx;
     const nz = sample.nz;
     const yawOf = (dx: number, dz: number): number => Math.atan2(-dz, dx);
@@ -1503,6 +1590,8 @@ function smooth(a: number, b: number, x: number): number {
 
 /** Průchod valem v bráně (m od středu brány): plná šířka bez náspu, pak náběh. */
 export const RAMPART_PASSAGE = { flat: 2.5, ramp: 4.5 } as const;
+/** Na kolika metrech se val na konci otevřené čáry sveze k zemi. */
+export const OPEN_END_TAPER_M = 2;
 
 /**
  * Val v bodě `s` obvodu: vzhled úseků plynule navazuje (přechod 3 m kolem hranice úseků),
@@ -1524,19 +1613,23 @@ export function rampartAt(
   const blend = 1.5;
   let other: RampartLook | null = null;
   let w = 0;
+  // otevřená čára: první díl nemá souseda před sebou, poslední za sebou
+  const open = fort.open === true;
   if (s - start < blend) {
-    other = looks[(k + looks.length - 1) % looks.length] ?? null;
-    w = 0.5 * (1 - (s - start) / blend);
+    other = open && k === 0 ? null : (looks[(k + looks.length - 1) % looks.length] ?? null);
+    w = other ? 0.5 * (1 - (s - start) / blend) : 0;
   } else if (end - s < blend) {
-    other = looks[(k + 1) % looks.length] ?? null;
-    w = 0.5 * (1 - (end - s) / blend);
+    other = open && k === looks.length - 1 ? null : (looks[(k + 1) % looks.length] ?? null);
+    w = other ? 0.5 * (1 - (end - s) / blend) : 0;
   }
   const mix = (a: number, b: number): number => a + (b - a) * w;
   let height = other ? mix(here.height, other.height) : here.height;
   const round = other ? mix(here.round, other.round) : here.round;
   const grass = other ? mix(here.grass, other.grass) : here.grass;
   for (const g of gatePositions(fort))
-    height *= smooth(RAMPART_PASSAGE.flat, RAMPART_PASSAGE.ramp, loopDistance(s, g, length));
+    height *= smooth(RAMPART_PASSAGE.flat, RAMPART_PASSAGE.ramp, alongDistance(fort, s, g, length));
+  // konec otevřené čáry: násep i příkop se na posledním kusu svezou k zemi (čisté zakončení)
+  if (open) height *= smooth(0, OPEN_END_TAPER_M, Math.min(s, length - s));
   // poloha valu (vně / na křivce) a šířka koruny od úseku, který val má – přechod k úseku bez
   // valu se jen snižuje, nikam neuhne
   const own = here.height > 0 || !other || other.height <= 0 ? here : other;
@@ -1630,15 +1723,17 @@ export function ditchCuts(fort: SceneFortification): DitchCut[] {
   const points = samples.map((p, i) => insetPoint(p, (at[i]!.offset ?? 0) + DITCH_AXIS_M, band));
   const n = samples.length;
   if (n === 0 || !deep.some(Boolean)) return [];
-  const full = deep.every(Boolean);
-  // začátek souvislého kusu za mělkým bodem (u celého obvodu kdekoli)
-  const first = full ? 0 : deep.findIndex((d, i) => d && !deep[(i + n - 1) % n]);
+  const open = fort.open === true;
+  const full = !open && deep.every(Boolean);
+  // začátek souvislého kusu za mělkým bodem (u celého obvodu kdekoli; otevřená čára od začátku)
+  const first = full || open ? 0 : deep.findIndex((d, i) => d && !deep[(i + n - 1) % n]);
   const runs: [number, number][][] = [];
   let run: [number, number][] = [];
   for (let k = 0; k <= n; k++) {
     const i = (first + k) % n;
-    if (deep[i] && !(k === n && !full)) run.push(points[i]!);
-    if ((!deep[i] || k === n) && run.length > 0) {
+    const here = deep[i] && !(open && k === n);
+    if (here && !(k === n && !full)) run.push(points[i]!);
+    if ((!here || k === n) && run.length > 0) {
       runs.push(run);
       run = [];
     }
@@ -1796,14 +1891,19 @@ export function moatWaterRuns(fort: SceneFortification): MoatWaterSample[][] {
     };
   });
   const n = wet.length;
-  if (wet.every(Boolean)) return n > 0 ? [[...(wet as MoatWaterSample[]), wet[0]!]] : [];
-  // začátek za suchým průřezem – kus přes začátek obvodu zůstane celý
-  const first = wet.findIndex((w, i) => w !== null && wet[(i + n - 1) % n] === null);
+  const open = fort.open === true;
+  if (!open && wet.every(Boolean)) return n > 0 ? [[...(wet as MoatWaterSample[]), wet[0]!]] : [];
+  // začátek za suchým průřezem – kus přes začátek obvodu zůstane celý (otevřená čára od začátku)
+  const first = open
+    ? wet.some(Boolean)
+      ? 0
+      : -1
+    : wet.findIndex((w, i) => w !== null && wet[(i + n - 1) % n] === null);
   if (first < 0) return [];
   const runs: MoatWaterSample[][] = [];
   let run: MoatWaterSample[] = [];
   for (let k = 0; k < n; k++) {
-    const w = wet[(first + k) % n]!;
+    const w = wet[(first + k) % n];
     if (w) run.push(w);
     else if (run.length > 0) {
       runs.push(run);

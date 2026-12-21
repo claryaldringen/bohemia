@@ -319,6 +319,116 @@ test('návrh palisády kolem vsi – tah bodu mění cenu, klik přidá a Ctrl +
   }
 });
 
+// Hradba přes šíji (fortifications.md – Opevnění opřené o terén, Návrh hradby přes šíji; Martin
+// 21. 12. 2026): Ctrl + klik na obvod mezi body ho rozpojí v otevřenou čáru; na louce nic
+// neuzavírá – varování u kurzoru a cesta ven, postavit ale jde.
+test('hráč postaví hradbu přes šíji – Ctrl + klik rozpojí obvod v čáru, varování „neuzavírá“ a cesta ven, kladivo položí otevřenou hradbu, panel', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const { settlementId, home, showVillage } = await villageWithRoad(page, 'hradba-sije');
+  const points = await startPalisade(page);
+  await closeUp(page, home);
+  const cost = page.getByTestId('placement-cost');
+  await expect(cost.locator('[data-cost="labor"]')).toBeVisible({ timeout: 20_000 });
+  const laborNow = async (): Promise<number> =>
+    Number.parseInt((await cost.locator('[data-cost="labor"]').textContent()) ?? '', 10);
+  const closedLabor = await laborNow();
+  expect(await page.evaluate(() => window.__bohemiaE2E!.fortOpen?.())).toBe(false);
+
+  // Ctrl + klik doprostřed nejdelšího kusu obvodu – spojnice zmizí, body jsou otevřená čára
+  let longest = 0;
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length]!;
+    const best = points[(longest + 1) % points.length]!;
+    const from = points[longest]!;
+    if (Math.hypot(q[0] - p[0], q[1] - p[1]) > Math.hypot(best[0] - from[0], best[1] - from[1])) {
+      longest = i;
+    }
+  });
+  const a = points[longest]!;
+  const b = points[(longest + 1) % points.length]!;
+  const at = await screenOf(page, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+  await page.keyboard.down('Control');
+  await page.mouse.click(at.x, at.y);
+  await page.keyboard.up('Control');
+  await expect.poll(() => page.evaluate(() => window.__bohemiaE2E!.fortOpen?.())).toBe(true);
+  // čára začíná bodem za rozpojeným kusem a končí bodem před ním – počet bodů se nemění
+  const line = await fortPoints(page);
+  expect(line).toHaveLength(points.length);
+  expect(line[0]).toEqual(b);
+  expect(line[line.length - 1]).toEqual(a);
+
+  // Ctrl + klik ubere body z konce čáry, až zbude krátká čára (u čáry stačí 2 body)
+  for (let left = line.length; left > 3; left--) {
+    const end = (await fortPoints(page))[left - 1]!;
+    const there = await screenOf(page, end);
+    await page.keyboard.down('Control');
+    await page.mouse.click(there.x, there.y);
+    await page.keyboard.up('Control');
+    await expect.poll(async () => (await fortPoints(page)).length).toBe(left - 1);
+  }
+  const short = await fortPoints(page);
+  expect(short).toHaveLength(3);
+
+  // čára na louce nic neuzavírá: varování u kurzoru (ne chyba), cesta ven ve scéně, cena menší
+  await page.mouse.move(640, 330);
+  await page.mouse.move(646, 334);
+  const reason = page.getByTestId('placement-reason');
+  await expect(reason).toHaveText('Hradba ves neuzavírá – dá se obejít.', { timeout: 20_000 });
+  await expect(reason).toHaveAttribute('data-tone', 'warning');
+  await expect.poll(() => page.evaluate(() => window.__bohemiaE2E!.fortLeak?.() ?? 0)).toBe(1);
+  expect(await page.evaluate(() => window.__bohemiaE2E!.paintProblems?.() ?? 0)).toBe(0);
+  expect(await laborNow()).toBeLessThan(closedLabor);
+  await expect(cost.locator('[data-cost="refuge"]')).toHaveCount(0);
+
+  // kladivo položí otevřenou hradbu – server body nechá (nebo obrátí, vnitřek vpravo ke dvorci)
+  await page.getByTestId('fort-confirm').click();
+  await expect
+    .poll(async () => (await villageState(settlementId)).fortifications?.length ?? 0, {
+      timeout: 20_000,
+    })
+    .toBe(1);
+  const fort = (await villageState(settlementId)).fortifications![0]!;
+  expect(fort.open).toBe(true);
+  expect(fort.kind).toBe('palisade');
+  expect(fort.points).toHaveLength(3);
+  await expect(page.locator('[data-testid="village-notice"][data-kind="error"]')).toHaveCount(0);
+
+  // dvojklik na čáru vybere celou hradbu – délka čáry a útočiště 0 (neuzavírá)
+  const outline = fortificationOutline(fort.points!, 'palisade', true)!;
+  const mid = outline.polyline[Math.floor(outline.polyline.length / 2)]!;
+  await pollVillage(page);
+  await showVillage();
+  const panel = page.getByTestId('selection-panel');
+  await expect
+    .poll(
+      async () => {
+        const edge = await page.evaluate((p) => window.__bohemiaE2E!.projectToScreen!(p[0], p[1]), [
+          mid[0],
+          mid[1],
+        ] as [number, number]);
+        if (!edge) return null;
+        await page.mouse.move(edge.x + 2, edge.y);
+        await page.mouse.dblclick(edge.x, edge.y);
+        return expect(panel)
+          .toHaveAttribute('data-kind', 'fortification', { timeout: 5_000 })
+          .then(
+            () => 'fortification',
+            () => null,
+          );
+      },
+      { timeout: 60_000 },
+    )
+    .toBe('fortification');
+  const length = Number.parseInt(
+    (await panel.getByTestId('selection-fort-length').textContent()) ?? '',
+    10,
+  );
+  expect(Math.abs(length - outline.lengthM)).toBeLessThan(2);
+  await expect(panel.getByTestId('selection-fort-refuge-people')).toHaveText('0');
+});
+
 test('bod tažený přes zemnici – důvod u kurzoru, červené místo problému, kladivo zašedlé, Esc návrh zahodí', async ({
   page,
 }) => {

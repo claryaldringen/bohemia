@@ -76,7 +76,7 @@ export function rampartMeshData(fort: SceneFortification, rim: HeightFn): Rampar
   const samples = perimeterSamples(fort, RAMPART_RING_STEP_M);
   const band = fortBand(fort);
   const n = samples.length;
-  if (n < 3) return data;
+  if (n < (fort.open ? 2 : 3)) return data;
   const cols = RAMPART_COLUMNS.length;
   const rings: { looks: RampartLook; heights: number[] }[] = [];
   for (const p of samples) {
@@ -108,7 +108,8 @@ export function rampartMeshData(fort: SceneFortification, rim: HeightFn): Rampar
     }
     rings.push({ looks: look, heights });
   }
-  for (let i = 0; i < n; i++) {
+  // otevřená čára: poslední průřez se s prvním nespojuje
+  for (let i = 0; i < n - (fort.open ? 1 : 0); i++) {
     const j = (i + 1) % n;
     const a = rings[i]!;
     const b = rings[j]!;
@@ -160,7 +161,7 @@ export function wallCoreMeshData(fort: SceneFortification, rim: HeightFn): Rampa
   const coreAt = wallCoreAt(fort);
   const samples = perimeterSamples(fort, RAMPART_RING_STEP_M);
   const n = samples.length;
-  if (n < 3) return data;
+  if (n < (fort.open ? 2 : 3)) return data;
   const band = fortBand(fort);
   const crown = crownLift(fort);
   const cores = samples.map(coreAt);
@@ -172,7 +173,11 @@ export function wallCoreMeshData(fort: SceneFortification, rim: HeightFn): Rampa
   samples.forEach((p, i) => {
     const core = cores[i]!;
     const columns = WALL_CORE_COLUMNS[core?.kind ?? fallback.kind];
-    const heights = columns.map((d) => (core ? wallCoreProfile(core.kind, d) * core.earth : 0));
+    // konec otevřené čáry: krajní průřez leží na zemi – zemina se k němu sveze (čisté zakončení)
+    const flat = fort.open === true && (i === 0 || i === n - 1);
+    const heights = columns.map((d) =>
+      core && !flat ? wallCoreProfile(core.kind, d) * core.earth : 0,
+    );
     const lift = crown(p.s);
     const grass =
       core?.kind === 'walkway' && core.earth >= 1
@@ -198,7 +203,7 @@ export function wallCoreMeshData(fort: SceneFortification, rim: HeightFn): Rampa
     }
     rings.push({ heights, grass });
   });
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n - (fort.open ? 1 : 0); i++) {
     const j = (i + 1) % n;
     const a = rings[i]!;
     const b = rings[j]!;

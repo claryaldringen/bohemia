@@ -10,7 +10,7 @@
 import {
   OFFICIAL_WORLD,
   addGate,
-  battleForts,
+  villageBattleForts,
   battleTick,
   fortificationArea,
   areaOutline,
@@ -144,7 +144,8 @@ export function createBattleDemo(
   const field: BattleField = {
     grid,
     geo: l,
-    forts: battleForts(l, [fort]),
+    // s uzávěrou vsi – otevřená hradba (přes šíji) má vnitřek z uzávěry
+    forts: villageBattleForts(l, state, day),
     day,
     hoursPerTick: hoursPerTick(OFFICIAL_WORLD),
     ...(fuel ? { fuel } : {}),

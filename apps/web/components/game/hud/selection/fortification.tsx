@@ -4,6 +4,7 @@
  */
 import { useState, type ReactElement } from 'react';
 import { type AssaultMethod, type FortKind, type GateLevel, type WallKind } from '@bohemia/game';
+import { FORT_NOT_ENCLOSED } from '@/lib/fort-leak';
 import type { SelectionDetails } from '@/lib/selection-details';
 import {
   type FortAssaultIcon,
@@ -518,7 +519,12 @@ export function FortificationBody({
           </Stat>
         </div>
         <div className={ROW}>
-          <Stat icon="people" name="Útočiště – lidé" testId="selection-fort-refuge-people">
+          <Stat
+            icon="people"
+            name={details.enclosed ? 'Útočiště – lidé' : `Útočiště – lidé. ${FORT_NOT_ENCLOSED}`}
+            testId="selection-fort-refuge-people"
+            alert={!details.enclosed}
+          >
             {formatInteger(details.refugePeople)}
           </Stat>
           <Stat icon="cow" name="Útočiště – dobytek" testId="selection-fort-refuge-cattle">
@@ -572,7 +578,7 @@ export function FortSectionBody({
   const busy = demolishing || acting;
   const denied = useRightDenied('build');
   const { section } = details;
-  const segment = section.segments[0]!;
+  const segment = section.key;
   const demolish = (): void => {
     if (!onDemolish || busy) return;
     setDemolishing(true);

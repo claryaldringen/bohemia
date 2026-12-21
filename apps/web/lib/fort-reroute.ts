@@ -247,6 +247,7 @@ export function fortReroutePreview(
   const span = fortSectionSpans(
     shapes.map((s) => s.lengthM),
     next.gates,
+    next.open === true,
   ).find((s) => s.gateSegment === rerouted.gateSegment);
   if (!span) return fail('Takové opevnění ves nemá.');
   const steps = Math.max(1, Math.ceil(span.lengthM / LINE_STEP_M));

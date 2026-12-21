@@ -26,6 +26,7 @@ const fort = (over: Partial<Omit<Fort, 'kind'>> = {}): Fort => ({
   gates: 2,
   refugePeople: 336,
   refugeCattle: 168,
+  enclosed: true,
   sections: [],
   gateViews: [],
   upgrades: [],
@@ -44,6 +45,7 @@ const section = (
   fortKind: 'fence',
   section: {
     segments: [0, 1, 2, 3, 4],
+    key: 0,
     gateSegment: 0,
     lengthM: 71,
     parts: 6,
@@ -87,6 +89,18 @@ describe('SelectionPanel – opevnění', () => {
     expect(html).toMatch(/data-testid="selection-fort-refuge-cattle"[^>]*>168</);
     expect(html).not.toContain('selection-fort-multiplier');
     expect(html).not.toContain('data-old');
+  });
+
+  it('otevřená hradba, která ves neuzavírá: útočiště červeně s varováním v popisku', () => {
+    const html = renderToStaticMarkup(
+      <SelectionPanel
+        details={fort({ open: true, enclosed: false, refugePeople: 0, refugeCattle: 0 })}
+      />,
+    );
+    expect(html).toMatch(/data-testid="selection-fort-refuge-people"[^>]*>0</);
+    expect(html).toContain('Hradba ves neuzavírá');
+    const closed = renderToStaticMarkup(<SelectionPanel details={fort()} />);
+    expect(closed).not.toContain('Hradba ves neuzavírá');
   });
 
   it('Vylepšit vše – vyšší stupně z nabídky jádra, zašedlé s důvodem; obsazení hradby', () => {

@@ -420,6 +420,10 @@ export function useBuildMode({
           get fixedRoute(): boolean {
             return gap?.gate === true;
           },
+          // hradba přes šíji: obvod jde rozpojit v otevřenou čáru (ne úsek od brány k bráně)
+          get allowOpen(): boolean {
+            return gap === null;
+          },
           propose: ([x, z]) => {
             gap = fortGapNear(sceneVillageRef.current?.forts ?? [], decoded, [x, z]);
             if (gap) return gap.proposal;
@@ -431,7 +435,7 @@ export function useBuildMode({
               sceneVillageRef.current?.grainPits,
             );
           },
-          preview: (points) =>
+          preview: (points, options) =>
             gap?.gate
               ? fortGateGapPreview(decoded, {
                   fort: gap.fort,
@@ -463,6 +467,9 @@ export function useBuildMode({
                         ...(viewRef.current?.stoneSupply
                           ? { stoneSupply: viewRef.current.stoneSupply }
                           : {}),
+                        ...(options?.open ? { open: true } : {}),
+                        ...(options?.quick ? { quick: true } : {}),
+                        ...(viewRef.current ? { day: viewRef.current.dayIndex } : {}),
                       }),
                     ),
                     label: '',
@@ -501,6 +508,8 @@ export function useBuildMode({
               villageId,
               points: result.points,
               kind: fortVariantKind(result.variant),
+              // otevřená čára (hradba přes šíji) – stranu vnitřku určí server
+              ...(result.open ? { open: true } : {}),
             }),
           );
         },

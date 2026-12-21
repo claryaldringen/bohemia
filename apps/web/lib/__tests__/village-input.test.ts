@@ -4,6 +4,7 @@ import {
   parseKnownSceneData,
   parseBaptizeInput,
   parseDemolishFortificationSectionInput,
+  parsePlaceFortificationInput,
   parseFortDemolitionInput,
   parseSetFortificationGateClosedInput,
   parseFoundVillageInput,
@@ -310,7 +311,7 @@ describe('parseFortDemolitionInput (demolition.md – Rozebrat a Zapálit)', () 
       destroy: true,
     });
     expect(parseFortDemolitionInput({ fortificationId: 3, segment: 2, destroy: 'ano' })).toBeNull();
-    expect(parseFortDemolitionInput({ fortificationId: 3, segment: -1, destroy: true })).toBeNull();
+    expect(parseFortDemolitionInput({ fortificationId: 3, segment: -2, destroy: true })).toBeNull();
   });
 });
 
@@ -320,7 +321,12 @@ describe('parseDemolishFortificationSectionInput (demolition.md – Opevnění)'
       fortificationId: 3,
       segment: 0,
     });
-    expect(parseDemolishFortificationSectionInput({ fortificationId: 3, segment: -1 })).toBeNull();
+    // −1 je zástupný díl úseku před první branou otevřené hradby (`FORT_LEAD_SECTION`)
+    expect(parseDemolishFortificationSectionInput({ fortificationId: 3, segment: -1 })).toEqual({
+      fortificationId: 3,
+      segment: -1,
+    });
+    expect(parseDemolishFortificationSectionInput({ fortificationId: 3, segment: -2 })).toBeNull();
     expect(parseDemolishFortificationSectionInput({ fortificationId: 3, segment: 1.5 })).toBeNull();
     expect(parseDemolishFortificationSectionInput({ fortificationId: 0, segment: 2 })).toBeNull();
     expect(parseDemolishFortificationSectionInput({ fortificationId: 3 })).toBeNull();
@@ -647,5 +653,31 @@ describe('parsePlaceManorInput (manor.md – Ves bez dvorce)', () => {
       parsePlaceManorInput({ position, plot: { ...plot, yard: { x: 5.5, y: 5 } } }),
     ).toBeNull();
     expect(parsePlaceManorInput({ plot })).toBeNull();
+  });
+});
+
+describe('parsePlaceFortificationInput – otevřená čára (hradba přes šíji)', () => {
+  const points = [
+    [0, 0],
+    [30, 5],
+  ];
+  it('open true projde jako otevřená čára, bez něj a s false obvod', () => {
+    expect(parsePlaceFortificationInput({ points, kind: 'palisade', open: true })).toEqual({
+      points,
+      kind: 'palisade',
+      open: true,
+    });
+    expect(parsePlaceFortificationInput({ points, kind: 'palisade' })).toEqual({
+      points,
+      kind: 'palisade',
+    });
+    expect(parsePlaceFortificationInput({ points, kind: 'palisade', open: false })).toEqual({
+      points,
+      kind: 'palisade',
+    });
+  });
+  it('jiné open než boolean odmítne', () => {
+    expect(parsePlaceFortificationInput({ points, kind: 'palisade', open: 'yes' })).toBeNull();
+    expect(parsePlaceFortificationInput({ points, kind: 'palisade', open: 1 })).toBeNull();
   });
 });

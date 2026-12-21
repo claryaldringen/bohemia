@@ -1,6 +1,8 @@
 // Úseky opevnění na obvodu, jak je hráč vidí (fortifications.md – Rozhraní, Úseky): výpočet je
 // v jádře (`section-spans.ts` – server boří přesně zvýrazněný úsek); tady jen znovu vyvezený
 // a hledání bodu obvodu nejblíž kliku (čte ho scéna i panel).
+import { FORT_LEAD_SECTION } from '@bohemia/game';
+
 export {
   FORT_GATE_HALF_M,
   alongFrom,
@@ -13,6 +15,14 @@ export {
   type FortPerimeter,
   type FortSectionSpan,
 } from '@bohemia/game';
+
+/**
+ * Díl, kterým se pozná úsek před první branou otevřené čáry (`sectionKey` jádra): první díl 0,
+ * a stojí-li první brána v dílu 0 (úsek nemá vlastní díl), zástupný `FORT_LEAD_SECTION`.
+ */
+export function fortLeadKey(fort: { gates: readonly { segment: number }[] }): number {
+  return fort.gates.some((g) => g.segment === 0) ? FORT_LEAD_SECTION : 0;
+}
 
 /** Bod obvodu nejblíž bodu `point`: poloha po obvodu (m od začátku dílu 0) a vzdálenost (m). */
 export function perimeterPosition(

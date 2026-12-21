@@ -30,6 +30,7 @@ const village: PlacementVillage = {
 };
 
 import { movePoint } from '../fort-points';
+import { FORT_NOT_ENCLOSED, LEAK_SHOWN_M } from '../fort-leak';
 
 /** Kruh bodů o poloměru `r` kolem (x, z) – po nejvýš 15 m. */
 const circle = (r: number, x = 80, z = 80): [number, number][] =>
@@ -174,5 +175,70 @@ describe('opevnění v katalogu staveb', () => {
     // palisáda kámen nechce
     const palisade = item.check(landscape, village, points, 'palisade', { woodSupply: 9999 });
     expect(palisade.cost!.stoneM3).toBeUndefined();
+  });
+});
+
+// Hradba přes šíji (fortifications.md – Opevnění opřené o terén): otevřená čára jde položit i tam,
+// kde nic neuzavírá – u kurzoru varování a ve scéně cesta ven.
+describe('otevřená čára v katalogu staveb', () => {
+  const line: [number, number][] = [
+    [40, 60],
+    [80, 70],
+    [120, 60],
+  ];
+
+  it('čára na rovné louce projde s varováním, bez útočiště a s cestou ven', () => {
+    const result = item.check(landscape, village, line, 'palisade', {
+      woodSupply: 5000,
+      open: true,
+    });
+    expect(result.check).toEqual({ ok: true, reason: null, warning: FORT_NOT_ENCLOSED });
+    expect(result.cost?.laborManDays).toBeGreaterThan(0);
+    expect(result.cost?.refuge).toBe(0);
+    // obrys čáry není uzavřený – vnější okraj končí posledním bodem
+    const outer = result.outline![0]!;
+    expect(outer[0]).not.toEqual(outer[outer.length - 1]);
+    // cesta ven: jedna čára nejvýš ≈ 60 m dlouhá, která mine konec hradby
+    expect(result.leak).toHaveLength(1);
+    const leak = result.leak![0]!;
+    let length = 0;
+    for (let k = 1; k < leak.length; k++) {
+      length += Math.hypot(leak[k]![0] - leak[k - 1]![0], leak[k]![1] - leak[k - 1]![1]);
+    }
+    expect(length).toBeGreaterThan(5);
+    expect(length).toBeLessThan(LEAK_SHOWN_M + 2 * landscape.cellSizeM);
+  });
+
+  it('při tažení bodu (quick) se uzávěra nepočítá – bez varování a cesty ven', () => {
+    const result = item.check(landscape, village, line, 'palisade', {
+      woodSupply: 5000,
+      open: true,
+      quick: true,
+    });
+    expect(result.check).toEqual({ ok: true, reason: null });
+    expect(result.leak).toBeUndefined();
+  });
+
+  it('dva body stačí; tytéž body jako obvod neprojdou', () => {
+    const two = line.slice(0, 2);
+    expect(
+      item.check(landscape, village, two, 'fence', { woodSupply: 5000, open: true }).check.ok,
+    ).toBe(true);
+    expect(item.check(landscape, village, two, 'fence', { woodSupply: 5000 }).check.ok).toBe(false);
+  });
+
+  it('cena čáry roste s délkou jako u obvodu', () => {
+    const short = item.check(landscape, village, line.slice(0, 2), 'palisade', {
+      woodSupply: 5000,
+      open: true,
+      quick: true,
+    });
+    const long = item.check(landscape, village, line, 'palisade', {
+      woodSupply: 5000,
+      open: true,
+      quick: true,
+    });
+    expect(long.cost!.laborManDays).toBeGreaterThan(short.cost!.laborManDays);
+    expect(long.cost!.logs ?? 0).toBeGreaterThan(short.cost!.logs ?? 0);
   });
 });

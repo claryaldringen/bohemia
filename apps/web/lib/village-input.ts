@@ -27,6 +27,7 @@ import {
   MASON_CRAFTS,
   type Direction8,
   type FortKind,
+  FORT_LEAD_SECTION,
   type WallKind,
   type FortTop,
   type DwellingPlot,
@@ -239,8 +240,10 @@ const MAX_FORT_POINTS = 400;
  */
 export function parsePlaceFortificationInput(
   value: unknown,
-): { points: [number, number][]; kind: FortKind } | null {
+): { points: [number, number][]; kind: FortKind; open?: true } | null {
   if (!isRecord(value) || !Array.isArray(value.points)) return null;
+  // otevřená čára (hradba přes šíji) – jen `true`, nic nebo `false` je obvod
+  if (value.open !== undefined && typeof value.open !== 'boolean') return null;
   const raw: unknown[] = value.points;
   if (raw.length === 0 || raw.length > MAX_FORT_POINTS) return null;
   const points: [number, number][] = [];
@@ -252,15 +255,23 @@ export function parsePlaceFortificationInput(
     points.push([x, z]);
   }
   const kind = FORT_KINDS.find((k) => k === value.kind);
-  return kind ? { points, kind } : null;
+  return kind ? { points, kind, ...(value.open === true ? { open: true as const } : {}) } : null;
 }
 
 const WALL_KINDS: readonly WallKind[] = ['fence', 'palisade', 'walkway', 'crib', 'chamber'];
 
-/** Díl úseku `segment` – celé číslo od 0, null či chybí – celé opevnění; jinak undefined. */
+/** Díl, kterým se pozná úsek: celé číslo od 0, nebo zástupný díl úseku před první branou čáry. */
+function isSectionSegment(segment: unknown): segment is number {
+  return Number.isInteger(segment) && (segment as number) >= FORT_LEAD_SECTION;
+}
+
+/**
+ * Díl úseku `segment` – celé číslo od 0 (u otevřené hradby i `FORT_LEAD_SECTION`), null či chybí –
+ * celé opevnění; jinak undefined.
+ */
 function parseSectionSegment(segment: unknown): number | null | undefined {
   if (segment === undefined || segment === null) return null;
-  return Number.isInteger(segment) && (segment as number) >= 0 ? (segment as number) : undefined;
+  return isSectionSegment(segment) ? segment : undefined;
 }
 
 /**
@@ -340,10 +351,8 @@ export function parseDemolishFortificationSectionInput(
   if (!isRecord(value)) return null;
   const fortificationId = parsePositiveInt(value.fortificationId);
   const { segment } = value;
-  if (fortificationId === null || !Number.isInteger(segment) || (segment as number) < 0) {
-    return null;
-  }
-  return { fortificationId, segment: segment as number };
+  if (fortificationId === null || !isSectionSegment(segment)) return null;
+  return { fortificationId, segment };
 }
 
 /**

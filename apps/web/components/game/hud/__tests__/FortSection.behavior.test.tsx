@@ -32,6 +32,7 @@ const section = (over: Partial<Section['section']> = {}): Section => ({
   fortKind: 'palisade',
   section: {
     segments: [4, 5, 6],
+    key: 4,
     gateSegment: 4,
     lengthM: 40,
     parts: 3,

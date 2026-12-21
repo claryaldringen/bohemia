@@ -1,5 +1,7 @@
 // Úprava návrhu obvodu opevnění z bodů (fortifications.md – Obvod): posun bodu tažením, klik na
-// obvod přidá bod, Ctrl + klik bod ubere (nejméně 4). Čisté funkce – scéna
+// obvod přidá bod, Ctrl + klik bod ubere (nejméně 4). Hradba přes šíji (Opevnění opřené o terén):
+// Ctrl + klik na obvod mezi body ho tam rozpojí v otevřenou čáru (nejméně 2 body), klik mimo čáru
+// ji prodlouží od bližšího konce a spojené konce jsou zase obvod. Čisté funkce – scéna
 // (`scene/fort-points-editor.ts`) jen předává body terénu a kreslí výsledek.
 
 import { FORTIFICATIONS } from '@bohemia/game';
@@ -93,6 +95,56 @@ export function removePoint(
   min = FORT_MIN_POINTS,
 ): FortEditPoint[] | null {
   if (points.length <= min || index < 0 || index >= points.length) return null;
+  return points.filter((_, i) => i !== index);
+}
+
+/** Nejméně bodů otevřené čáry (hradba přes šíji – `FORT_LINE_TOO_FEW` jádra). */
+export const FORT_LINE_MIN_POINTS = 2;
+
+/**
+ * Rozpojí obvod v místě `at` (bod na obvodu): spojnice dvou sousedních bodů, mezi které `at` padne
+ * (jako `insertPoint`), zmizí – čára začíná bodem za ní a končí bodem před ní.
+ */
+export function openLoopAt(points: readonly FortEditPoint[], at: FortEditPoint): FortEditPoint[] {
+  if (points.length < 2) return [...points];
+  let best = 0;
+  let bestDetour = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]!;
+    const b = points[(i + 1) % points.length]!;
+    const detour = dist(a, at) + dist(at, b) - dist(a, b);
+    if (detour < bestDetour - 1e-9) {
+      bestDetour = detour;
+      best = i;
+    }
+  }
+  return [...points.slice(best + 1), ...points.slice(0, best + 1)];
+}
+
+/**
+ * Prodlouží otevřenou čáru do bodu `at` od bližšího konce. Nejvýš
+ * `FORTIFICATIONS.outline.maxPoints` bodů – víc vrátí null.
+ */
+export function extendLine(
+  points: readonly FortEditPoint[],
+  at: FortEditPoint,
+): FortEditPoint[] | null {
+  if (points.length >= FORTIFICATIONS.outline.maxPoints || points.length === 0) return null;
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  return dist(first, at) < dist(last, at) ? [at, ...points] : [...points, at];
+}
+
+/**
+ * Spojí konce otevřené čáry v obvod tažením konce `index` na druhý konec: tažený bod zmizí (leží
+ * na druhém konci). Jiný bod než konec, nebo by zbyly méně než 3 body – null.
+ */
+export function joinLineEnds(
+  points: readonly FortEditPoint[],
+  index: number,
+): FortEditPoint[] | null {
+  const n = points.length;
+  if (n < 4 || (index !== 0 && index !== n - 1)) return null;
   return points.filter((_, i) => i !== index);
 }
 

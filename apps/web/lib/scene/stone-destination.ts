@@ -59,9 +59,10 @@ export function stoneDestination(
 function nearestOnRing(ring: readonly (readonly [number, number])[], p: Point): Point | null {
   let best: Point | null = null;
   let bestD = Infinity;
-  for (let i = 0; i < ring.length; i++) {
+  // obrys nese první bod i na konci (obvod); otevřená čára se nespojuje – bez úsečky přes konec
+  for (let i = 0; i + 1 < ring.length; i++) {
     const [ax, az] = ring[i]!;
-    const [bx, bz] = ring[(i + 1) % ring.length]!;
+    const [bx, bz] = ring[i + 1]!;
     const dx = bx - ax;
     const dz = bz - az;
     const len2 = dx * dx + dz * dz;

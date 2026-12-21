@@ -46,6 +46,7 @@ import type { WildlifeSpecies } from '../wildlife-view';
 import { footprintRect, pointInPolygon, type Point } from './village-layout';
 import {
   FORT_GATE_HALF_M,
+  fortLeadKey,
   fortPerimeter,
   fortSectionSpans,
   gateCenterM,
@@ -558,21 +559,25 @@ export function fortTargetAt(
   if (!at || perimeter.total <= 0) {
     return { kind: 'fortification-section', id: fort.id, segment: sectionStart(fort, segment) };
   }
+  const open = fort.open === true;
   let gate: { segment: number; d: number } | null = null;
   for (const g of fort.gates) {
     // zbořená brána je mezera – klik ji nevybere (jako zbořený úsek)
     if (g.demolishedDay !== undefined) continue;
-    const d = loopDistanceM(at.s, gateCenterM(perimeter, g), perimeter.total);
+    const center = gateCenterM(perimeter, g);
+    const d = open ? Math.abs(at.s - center) : loopDistanceM(at.s, center, perimeter.total);
     if (d <= FORT_GATE_HALF_M + FORT_GATE_PICK_MARGIN_M && (!gate || d < gate.d)) {
       gate = { segment: g.segment, d };
     }
   }
   if (gate) return { kind: 'fortification-gate', id: fort.id, segment: gate.segment };
-  const span = spanAt(fortSectionSpans(lengths, fort.gates), at.s, perimeter.total);
+  const span = spanAt(fortSectionSpans(lengths, fort.gates, open), at.s, perimeter.total, open);
+  // úsek před první branou otevřené čáry se pozná klíčem jádra (`sectionKey`), ne dílem 0
+  const lead = open ? fortLeadKey(fort) : 0;
   return {
     kind: 'fortification-section',
     id: fort.id,
-    segment: span ? (span.gateSegment ?? 0) : sectionStart(fort, segment),
+    segment: span ? (span.gateSegment ?? lead) : sectionStart(fort, segment),
   };
 }
 
@@ -580,7 +585,10 @@ export function fortTargetAt(
 function sectionStart(fort: SceneFort, segment: number): number {
   const starts = [...new Set(fort.gates.map((g) => g.segment))].sort((a, b) => a - b);
   if (starts.length === 0) return 0;
-  return [...starts].reverse().find((g) => g <= segment) ?? starts[starts.length - 1]!;
+  const before = [...starts].reverse().find((g) => g <= segment);
+  // otevřená čára: díl před první branou patří úseku od začátku čáry (obvod se obalí)
+  if (fort.open) return before ?? fortLeadKey(fort);
+  return before ?? starts[starts.length - 1]!;
 }
 
 /** Díl pole vybraný ve scéně (čtverec v mřížce pole), nebo undefined. */

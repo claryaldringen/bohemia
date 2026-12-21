@@ -26,6 +26,10 @@ export interface E2EHooks {
   roadHints?: () => number;
   /** Body návrhu obvodu opevnění, který hráč právě upravuje (fortifications.md – Obvod). */
   fortPoints?: () => (readonly [number, number])[];
+  /** Jsou body návrhu opevnění otevřená čára (hradba přes šíji)? */
+  fortOpen?: () => boolean;
+  /** Kolik čar cesty ven náhled opevnění kreslí (čára, která ves neuzavírá). */
+  fortLeak?: () => number;
   /**
    * Opevnění, která scéna vsi naposled kreslila: id a úseky zavřených bran (fortifications.md – Kdo
    * zavírá bránu – zavřená křídla po branách).

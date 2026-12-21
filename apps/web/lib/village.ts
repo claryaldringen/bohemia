@@ -1386,7 +1386,7 @@ export function placePenForPlayer(
 export function placeFortificationForPlayer(
   playerId: string,
   villageId: string,
-  input: { points: [number, number][]; kind: FortKind },
+  input: { points: [number, number][]; kind: FortKind; open?: true },
 ): Promise<VillageActionResult> {
   return actOn(playerId, villageId, 'placeFortification', (ctx) =>
     placeFortification(
@@ -1397,6 +1397,7 @@ export function placeFortificationForPlayer(
         today: ctx.day,
         points: input.points,
         kind: input.kind,
+        ...(input.open ? { open: true as const } : {}),
       },
     ),
   );

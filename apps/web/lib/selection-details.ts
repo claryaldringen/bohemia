@@ -1572,7 +1572,10 @@ function fortificationDetails(
     ...(fort.top ? { top: fort.top } : {}),
   };
   if (target.kind === 'fortification-section') {
-    const section = fort.sections.find((x) => x.segments.includes(target.segment));
+    // úsek před první branou otevřené čáry nemusí mít vlastní díl – pozná se klíčem (−1)
+    const section = fort.sections.find(
+      (x) => x.key === target.segment || x.segments.includes(target.segment),
+    );
     if (!section) return null;
     return {
       kind: 'fortification-section',
