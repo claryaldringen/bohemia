@@ -1340,6 +1340,19 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
   chce; při kreslení hra u kurzoru ukáže, že ves uzavřená není, a zvýrazní místo, kudy se dá
   projít. Dokud mezera zůstane, vojsko jí projde a útočiště nefunguje. Plošina se dvěma šíjemi
   dostane dvě čáry a chránit začnou, až stojí obě.
+- **Úzké mezery mezi srázy vojsko neprojde** (Martin 22. 12. 2026 – na otázku „Mají se úzké
+  mezery mezi sousedními srázy, kudy dnes projde jen jeden muž, zavřít už v terénu, takže tudy
+  vojsko neprojde a hradba tam není potřeba?“: „Ano“). Překážkou pro vojsko, výjezd, výpravu
+  i karavanu a oporou hradby je tak sráz **včetně těchto mezer**; hradba v mezeře stát nemůže
+  (jako na srázu), konec čáry se o ni opírá.
+  Přesná definice (návrh Clauda, 22. 12. 2026): terén pochodu má buňky 2,5 m. Volná buňka je
+  mezera, když má mezi osmi sousedy dva srázy naproti sobě – přes hranu, přes roh nebo šikmo
+  (mezi srázy je nejvýš úhlopříčka buňky, ≈ 3,5 m) – a na obou stranách mezi nimi volnou buňku,
+  takže je jediným spojením obou stran. Průchod široký dvě buňky zůstane, stejně kout srázu
+  a slepý výklenek. Nezavírá se buňka se zemskou stezkou (pás i osa), brod ani voda; břeh mezi
+  srázem a vodou zůstane volný. Pevná cesta vsi mezeru otevře stejně jako sráz. Zavírá se jednou
+  – zavřená buňka další nezavírá, zužující se rokle se tak zavře jen tam, kde je široká jednu
+  buňku. Krajina sama se nemění, jen z ní odvozený terén pochodu.
 - **Řeka nezamrzá** (Martin 21. 12. 2026 – na otázku, jestli nechat řeku nezamrzající, takže
   plošinu chrání celý rok: „Ano“). Zamrzá jen stojatý vodní příkop (prosinec až únor); řeku
   vojsko celý rok přejde jen brodem nebo po mostě.
@@ -1375,7 +1388,9 @@ Vše níž plyne z rozhodnutí výš a z dnešních pravidel hradeb; nové pravi
     překážkou, opře se sám). Zkouší příčky od nejkratší, dokud některá neprojde – všechny, které
     se vejdou do zbývající meze délky (dřív jen čtyři nejkratší; Martin 22. 12. 2026: „DOlaď ty
     věci co zbývají“). Čáry téhož návrhu si nesmějí překážet pásem. S čarou hledá další cestu
-    ven – dokud ves není uzavřená. Napřed bere
+    ven – dokud ves není uzavřená. Nakonec vypustí čáry, bez kterých ves zůstane uzavřená
+    (krátké zátky v koutech srázu, které cestu ven jen odklonily – návrh Clauda, 22. 12. 2026).
+    Napřed bere
     příčky, jejichž oba konce se opírají o tutéž překážku (šíje v ohybu řeky, hrdlo plošiny), a
     zkusí i pořadí „nejkratší napřed“; platí kratší výsledek. Čáry jsou rovné, ohýbá je jen hráč.
   - **Stejná ochrana:** čáry spolu s terénem uzavřou všechny stavby jádra a útočiště za nimi
@@ -1489,6 +1504,8 @@ tlačítkem se začne stavět“
 | Dvě ikony kreslení (Obvod / Čára), ohyb hledaný po mřížce 2,5 m, zrušené rozpojení obvodu Ctrl + klikem                         | návrh Clauda           |
 | Hradba nestojí na srázu, který nepřejde vojsko (stejná mez a měření jako mřížka pochodu); konec čáry se o něj opírá             | Martin 21. a 22. 12.   |
 | Správce: všechny příčky do meze délky, hledání po celé mapě, vodní příkop i u čar                                               | návrh Clauda (22. 12.) |
+| Úzké mezery mezi srázy (průchod široký jednu buňku 2,5 m) vojsko neprojde – jsou překážkou jako sráz                            | Martin 22. 12.         |
+| Mezera = buňka se srázy naproti sobě a volnem na obou stranách; správce vypustí čáry, které nic neuzavírají                     | návrh Clauda (22. 12.) |
 
 ## Odpovědi Martina 3. 11. 2026
 

@@ -325,7 +325,10 @@ describe('správce – hradba přes šíji proti obvodu', () => {
     ).toBeNull();
     const limit = coreRingLengthM(s, l, 'palisade')!;
     const open = stewardFortificationFor(s, l, obstacles, DAY, 'palisade')!;
-    expect(open.lines!.length).toBeGreaterThan(0);
+    // jedna čára přes šíji (≈ 232,5 m) – zátky ≈ 0,6 m v koutech srázu, které únik jen
+    // odklonily, správce vypustí
+    expect(open.lines).toHaveLength(1);
+    expect(open.lengthM).toBeGreaterThan(200);
     expect(open.lengthM).toBeLessThan(limit);
     for (const points of open.lines!) {
       const started = startFortification(s, DAY, l, obstacles, {

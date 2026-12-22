@@ -328,6 +328,38 @@ function lineOf(points: readonly Point[]): EnclosureLine {
   return { open: true, line: points.map((p) => ({ x: p[0], z: p[1] })) };
 }
 
+/**
+ * Výsledek hledání bez zbytečných čar: hledání bere příčky od nejkratší, takže cestou přidá
+ * i krátké zátky v koutech srázu, které únik jen odkloní – jakmile ves uzavře delší čára, nic
+ * nedrží. Čára, bez které se od žádné stavby ven nedojde, se vypustí (v pořadí, jak přibývaly).
+ */
+function withoutIdle(
+  t: Terrain,
+  input: OpenFortSearch,
+  passKey: string,
+  centres: readonly Point[],
+  placed: readonly PlacedLine[],
+): OpenFortLines {
+  const fieldFor = (kept: readonly PlacedLine[]): Field =>
+    fieldOf(t, input.passages, passKey, [...input.existing, ...kept.map((l) => lineOf(l.points))]);
+  const enclosed = (field: Field): boolean =>
+    centres.every((p) => {
+      const c = cellAt(t, { x: p[0], z: p[1] });
+      return c < 0 || field.from[c] === -2;
+    });
+  let kept = [...placed];
+  for (const line of placed) {
+    if (kept.length === 1) break;
+    const rest = kept.filter((l) => l !== line);
+    if (enclosed(fieldFor(rest))) kept = rest;
+  }
+  return {
+    lines: kept.map((l) => l.points),
+    lengthM: kept.reduce((sum, l) => sum + l.lengthM, 0),
+    areaM2: fieldFor(kept).areaM2,
+  };
+}
+
 /** Jedno hledání: `closingFirst` bere napřed příčky, které se opírají o tutéž překážku. */
 function search(t: Terrain, input: OpenFortSearch, closingFirst: boolean): OpenFortLines | null {
   const passKey = passageKey(t, input.passages);
@@ -349,7 +381,7 @@ function search(t: Terrain, input: OpenFortSearch, closingFirst: boolean): OpenF
     if (start < 0) {
       // ven se nedojde od žádné stavby – bez nové čáry není co navrhovat
       if (placed.length === 0) return null;
-      return { lines: placed.map((l) => l.points), lengthM: used, areaM2: field.areaM2 };
+      return withoutIdle(t, input, passKey, centres, placed);
     }
     const chords = chordsFrom(t, field, barrier, start, input.maxLengthM - used)
       .filter((ch) =>

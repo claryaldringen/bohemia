@@ -672,7 +672,10 @@ describe('zlatá cesta a determinismus (skutečné krajiny)', () => {
   const GOLDEN: Record<number, string> = {
     1: '1638|319663|3:529.49:238245c6|3:475.93:24e5a7a1',
     // 29. 11. 2026 – rokle a strže v terénu 2 (jiná cena trasy; dřív 341471)
-    2: '519|340786|15:524.22:fd8a0b39|8:981.88:6ca571fc',
+    // 22. 12. 2026 – úzké mezery mezi srázy jsou sráz (`closeSteepGaps`; na mapě 13 buněk): návrší
+    // u smyčky (181 buněk) viselo na oblasti středu průchodem širokým jednu buňku – cíl u SV rohu
+    // je teď blíž (dřív 15:524.22:fd8a0b39); trasa k JZ beze změny
+    2: '519|340786|4:215.81:df95ccee|8:981.88:6ca571fc',
     3: '583|352717|14:875.39:c646acfa|3:986.89:59a4ad78',
   };
 

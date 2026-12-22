@@ -33,6 +33,13 @@ export const BASE_FORD = 2;
  * (`mountainWallZones` – world-skeleton.md – Hranice po horách).
  */
 export const BASE_STEEP = 4;
+/**
+ * Úzká mezera mezi srázy (fortifications.md – Opevnění opřené o terén, Úzké mezery; Martin
+ * 22. 12. 2026): buňka sama sklon srázu nemá, ale je jen jednobuněčným průchodem mezi buňkami
+ * srázu – vojsko tudy neprojde. Nese vždy i `BASE_STEEP` (čtenáři mřížky ji berou jako sráz);
+ * tento příznak jen říká, proč (`closeSteepGaps`).
+ */
+export const BASE_GAP = 32;
 /** Pás průseku stezky krajiny (do `ROAD_SWATH.halfM` od osy). */
 export const BASE_TRAIL = 8;
 /** Osa stezky krajiny (buňky, kterými prochází – supercover). */
@@ -57,7 +64,8 @@ const terrainCache = new WeakMap<Landscape, MarchTerrain>();
  * Terén pochodu krajiny (jednou na krajinu – `WeakMap`): buňka do půl úhlopříčky od vody (potok
  * a všechny řeky – `watersCenterline`) je voda – krok mezi sousedními středy (i úhlopříčný) ji tak
  * nepřeskočí; brod je mělčina (`StreamSample.shallow ≥ WAR.march.fordShallow`). Neprůchodný svah
- * jako u pěšin (`CLIMB_SLOPE`) a pás stěny hor (`markMountainWall`). Průsek stezky krajiny
+ * jako u pěšin (`CLIMB_SLOPE`) a pás stěny hor (`markMountainWall`); úzké mezery mezi srázy se
+ * zavřou (`closeSteepGaps`). Průsek stezky krajiny
  * (`landscapeTrailLines`): pás `ROAD_SWATH.halfM` kolem osy (`BASE_TRAIL`) a buňky osy
  * (`BASE_AXIS`, supercover).
  *
@@ -92,6 +100,7 @@ export function marchTerrain(l: Landscape, exact = false): MarchTerrain {
       });
     }
   }
+  closeSteepGaps(geo, base);
   const trail: number[] = [];
   for (let c = 0; c < base.length; c++)
     if ((base[c]! & (BASE_TRAIL | BASE_AXIS)) !== 0) trail.push(c);
@@ -227,6 +236,85 @@ function markSteep(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: bo
       if (cellSlopeAtWorld(l, x, z, cellM) > CLIMB_SLOPE) base[c] = BASE_STEEP;
     }
   }
+}
+
+/**
+ * Je buňka `c` mřížky pochodu úzká mezera mezi srázy (`BASE_GAP`)? Pro kontrolu umístění hradby
+ * a ohyb čáry na webu, které sklon buňky měří samy – hradba nestojí ani v zavřené mezeře.
+ */
+export function steepGapAt(l: Landscape, c: number): boolean {
+  return (marchTerrain(l).base[c]! & BASE_GAP) !== 0;
+}
+
+/** Osm sousedů buňky dokola (sever, severovýchod, východ…) – sudé pořadí je soused přes hranu. */
+const RING: readonly (readonly [number, number])[] = [
+  [0, -1],
+  [1, -1],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [-1, -1],
+];
+
+/**
+ * Zavře úzké mezery mezi srázy (`BASE_STEEP | BASE_GAP`; Martin 22. 12. 2026 – přesná definice
+ * návrh Clauda, 22. 12. 2026): volná buňka (bez vody, brodu, srázu, průseku i osy stezky – `base`
+ * je 0), která má mezi osmi sousedy dva srázy naproti sobě a na obou stranách mezi nimi volného
+ * souseda přes hranu – je tedy jediným spojením obou stran. Naproti sobě jsou sousedé přes hranu
+ * (sever a jih, západ a východ), přes roh (severozápad a jihovýchod, severovýchod a jihozápad)
+ * a šikmo (o tři sousedy dokola – třeba sever a jihovýchod); mezi srázy je tak nejvýš úhlopříčka
+ * buňky. Pochod úhlopříčně kolem rohu překážky nevede (`gridSearch`), proto rozhodují volní
+ * sousedé přes hranu.
+ *
+ * Sráz souseda je `BASE_STEEP` bez osy stezky (osa sráz ruší – `marchGrid`); voda mezeru nedělá
+ * (břeh pod srázem zůstane volný), ale volný soused to není; brod, průsek i buňka za okrajem mapy
+ * volné jsou. Průchod široký dvě buňky zůstane (žádná jeho buňka nemá srázy naproti sobě), stejně
+ * kout srázu a slepý výklenek (buňka nic nespojuje).
+ *
+ * Jediný průchod nad srázy z `markSteep` a `markMountainWall` – nově zavřené buňky se za sráz
+ * nepočítají, takže se zužující rokle nezavře celá, jen tam, kde je široká jednu buňku. Výsledek
+ * nezávisí na pořadí buněk. `base` se mění na místě.
+ */
+export function closeSteepGaps(geo: MarchGeometry, base: Uint8Array): void {
+  const { width, height } = geo;
+  const ringSize = RING.length;
+  // 0 volno, 1 voda, 2 sráz
+  const kindAt = (i: number, j: number): number => {
+    if (i < 0 || j < 0 || i >= width || j >= height) return 0;
+    const b = base[j * width + i]!;
+    if ((b & BASE_AXIS) !== 0) return 0;
+    return (b & BASE_STEEP) !== 0 ? 2 : (b & BASE_WATER) !== 0 ? 1 : 0;
+  };
+  const ring = new Uint8Array(ringSize);
+  // volný soused přes hranu mezi sousedy `from` a `to` (po směru obchůzky, bez krajů)?
+  const freeEdgeBetween = (from: number, to: number): boolean => {
+    for (let k = (from + 1) % ringSize; k !== to; k = (k + 1) % ringSize) {
+      if (k % 2 === 0 && ring[k] === 0) return true;
+    }
+    return false;
+  };
+  const isGap = (): boolean => {
+    for (let a = 0; a < ringSize; a++) {
+      if (ring[a] !== 2) continue;
+      // naproti: o 3 a o 4 sousedy dál (o 5 dál je dvojice o 3 z druhé strany)
+      for (let step = 3; step <= 4; step++) {
+        const b = (a + step) % ringSize;
+        if (ring[b] === 2 && freeEdgeBetween(a, b) && freeEdgeBetween(b, a)) return true;
+      }
+    }
+    return false;
+  };
+  const gaps: number[] = [];
+  for (let j = 0; j < height; j++) {
+    for (let i = 0; i < width; i++) {
+      if (base[j * width + i] !== 0) continue;
+      for (let k = 0; k < ringSize; k++) ring[k] = kindAt(i + RING[k]![0], j + RING[k]![1]);
+      if (isGap()) gaps.push(j * width + i);
+    }
+  }
+  for (const c of gaps) base[c] = BASE_STEEP | BASE_GAP;
 }
 
 /** Bod ve světě mapy (m). */

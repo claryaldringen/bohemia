@@ -68,7 +68,8 @@ Dřívější obvod po čtvercích zůstal jen pro převod (`squares-outline.ts`
   `where.footprints` = čtverce buněk srázu). `steepCellsUnder`: buňky mřížky pochodu
   (`WAR.march.cellM`, středy jako `marchTerrain`) se středem v pásu, jejichž spád
   `cellSlopeAtWorld` (`landscape/steep.ts` – středové rozdíly výšky přes buňku; tutéž funkci volá
-  `markSteep` mřížky pochodu) je nad `CLIMB_SLOPE` – žádné nové číslo. Stěnu hor (`markMountainWall`)
+  `markSteep` mřížky pochodu) je nad `CLIMB_SLOPE` – žádné nové číslo – a úzké mezery mezi srázy
+  (`steepGapAt` – `BASE_GAP` terénu pochodu, war.md – terén krajiny; Martin 22. 12. 2026). Stěnu hor (`markMountainWall`)
   kontrola nezná, jen skutečný spád. Hlídá se tam, kde hradba zabírá novou zem: celý vyhrazený pás
   nového opevnění (obvod i čára) a kusy vedené znovu (`FortPieceRange` – úsek vedený jinudy,
   mezera stavěná znovu); vylepšení stojícího úseku, val pod hradbu a palisáda z plotu sráz
@@ -1175,7 +1176,7 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
   (skalní výchoz) a `FORT_OUTSIDE` (seznam `FORT_BEND_REASONS`). `bendPath(a, b, blocked)` hledá nejkratší cestu po mřížce (A*, krok 2,5 m, osm
   směrů bez řezání rohů, okno kolem spojnice nejméně 40 m, nejvýš 40 000 buněk – jinak hrubší
   krok); `blocked` je `fortTerrainBlocked` – voda, sráz (`steepNear` – buňky pochodu se sklonem
-  nad `CLIMB_SLOPE`, stejné měření jako kontrola jádra), výchozy a okraj krajiny s odstupem
+  nad `CLIMB_SLOPE` a úzké mezery mezi srázy `steepGapAt`, stejné měření jako kontrola jádra), výchozy a okraj krajiny s odstupem
   o vyhrazený pás druhu (`reservedBand`) + 2,5 m, pak + 5, + 10 a + 15 m (široké hradby). U konců spojnice (konec čáry se opírá o sráz nebo břeh) stačí odstup 1 m, buňky tam jsou jen dražší (`soft`, krok × 4) – cesta od konce napřed vyjde na volnou zem. Z cesty zbudou rohy (`corners` – body,
   mezi kterými je přímá spojnice volná), jinak hustší cesta (`dense`, `bendSimplified` s 1 m) a hrubší zjednodušení (2,5 a 5 m) pro
   druhy s velkým nejmenším poloměrem ohybu;
@@ -1229,7 +1230,9 @@ maxSteps, maxLengthM, reachM?)` → `OpenFortLines` (`lines`, `lengthM`, `areaM2
   první překážku do zbývající meze délky, `closing` = oba konce na téže souvislé překážce –
   `components`) → filtr odstupu od jádra (`minDistM` = `baseOffset(kind)` + krok ×
   `stewardGrowStepM`) → `place` zkouší příčky od nejkratší, dokud některá neprojde (dřívější strop
-  čtyř nejkratších je pryč) → znovu, dokud ves není uzavřená nebo délka nedosáhne `maxLengthM`.
+  čtyř nejkratších je pryč) → znovu, dokud ves není uzavřená nebo délka nedosáhne `maxLengthM`
+  → `withoutIdle` vypustí čáry, bez kterých se od žádné stavby ven nedojde (zátky v koutech
+  srázu, které únik jen odklonily; délka a plocha se počítají ze zbylých).
   Dvě hledání (`closing` napřed / nejkratší napřed), platí kratší. **Umístění příčky**: konec
   2,5–7,5 m před překážkou – nejmenší zkrácení, při kterém pás neleží mimo krajinu, na vodě ani
   na srázu (`openFortTerrainReason` s vnitřkem na obou stranách – `terrainFits`), pak jednou celá

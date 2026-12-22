@@ -5,6 +5,7 @@ import {
   type ObstacleLayer,
   surfaceAt,
 } from '../../landscape';
+import { steepGapAt } from '../../war/march-terrain';
 import { WAR } from '../../war/rules-war';
 import { squareCorners } from './square-grid';
 import {
@@ -44,7 +45,8 @@ export const FORT_OVER_BUILDING = 'Opevnění nevede přes obydlí.';
 export const FORT_OVER_WATER = 'Opevnění nevede přes vodu.';
 /**
  * Hradba nevede přes neprůchodný sráz (fortifications.md – Obvod, Sráz; Martin 21. 12. 2026) –
- * tentýž sráz, který nepřejde vojsko (`BASE_STEEP` mřížky pochodu); konec čáry se o něj opírá.
+ * tentýž sráz, který nepřejde vojsko (`BASE_STEEP` mřížky pochodu) včetně úzkých mezer mezi srázy
+ * (`BASE_GAP`; Martin 22. 12. 2026); konec čáry se o něj opírá.
  */
 export const FORT_TOO_STEEP = 'Na srázu hradba stát nemůže.';
 export const FORT_OVER_OUTCROP = 'Stojí tu skalní výchoz – ten osadníci neodstraní.';
@@ -85,7 +87,8 @@ const TOUCH_MARGIN_M = 0.05;
 /**
  * Buňky mřížky pochodu (`WAR.march.cellM`, středy jako `marchTerrain`) se středem v některém
  * z mnohoúhelníků `polygons`, které jsou neprůchodný sráz – sklon buňky nad `CLIMB_SLOPE` měřený
- * stejně jako v mřížce pochodu (`cellSlopeAtWorld`). Vrací čtverce buněk vzestupně podle buňky.
+ * stejně jako v mřížce pochodu (`cellSlopeAtWorld`), nebo úzká mezera mezi srázy (`steepGapAt`).
+ * Vrací čtverce buněk vzestupně podle buňky.
  */
 function steepCellsUnder(landscape: Landscape, polygons: readonly (readonly Point[])[]): Point[][] {
   const cellM = WAR.march.cellM;
@@ -115,7 +118,8 @@ function steepCellsUnder(landscape: Landscape, polygons: readonly (readonly Poin
         const x = origin + i * cellM;
         const z = origin + j * cellM;
         if (!pointInPolygon([x, z], polygon)) continue;
-        if (cellSlopeAtWorld(landscape, x, z, cellM) > CLIMB_SLOPE) cells.add(c);
+        if (cellSlopeAtWorld(landscape, x, z, cellM) > CLIMB_SLOPE || steepGapAt(landscape, c))
+          cells.add(c);
       }
     }
   }

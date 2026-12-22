@@ -23,6 +23,7 @@ import {
   obstaclesNear,
   obstaclesOf,
   reservedBand,
+  steepGapAt,
   surfaceAt,
   type FortKind,
   type Landscape,
@@ -332,7 +333,8 @@ function tileBlocked(landscape: Landscape, tx: number, tz: number): boolean {
 /**
  * Leží do odstupu `clearanceM` kolem bodu střed buňky pochodu na neprůchodném srázu? Tatáž
  * buňka (`WAR.march.cellM`) a totéž měření (`cellSlopeAtWorld` nad `CLIMB_SLOPE`), jakým sráz hlídá
- * kontrola umístění jádra (`FORT_TOO_STEEP`). Sklon buňky se pamatuje.
+ * kontrola umístění jádra (`FORT_TOO_STEEP`), a k tomu úzké mezery mezi srázy (`steepGapAt`).
+ * Sklon buňky se pamatuje.
  */
 function steepNear(landscape: Landscape, clearanceM: number): (x: number, z: number) => boolean {
   const cellM = WAR.march.cellM;
@@ -352,7 +354,7 @@ function steepNear(landscape: Landscape, clearanceM: number): (x: number, z: num
         if (value === undefined) {
           value =
             cellSlopeAtWorld(landscape, origin + i * cellM, origin + j * cellM, cellM) >
-            CLIMB_SLOPE;
+              CLIMB_SLOPE || steepGapAt(landscape, c);
           steep.set(c, value);
         }
         if (value) return true;

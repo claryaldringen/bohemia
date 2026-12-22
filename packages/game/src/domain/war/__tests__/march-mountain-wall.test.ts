@@ -146,8 +146,9 @@ describe('stěna hor v mřížce pochodu', () => {
       slice,
     );
     const base = marchTerrain(landscape).base;
-    // otisk terénu pochodu před stěnou hor (9. 12. 2026)
-    expect(fnv(base)).toBe('19e2284f');
+    // otisk terénu pochodu před stěnou hor (9. 12. 2026: 19e2284f); 22. 12. 2026 – úzké mezery
+    // mezi srázy jsou sráz (`closeSteepGaps`)
+    expect(fnv(base)).toBe('5acbbfa7');
     const empty: Landscape = { ...landscape, skeleton: { ...slice, mountains: [] } };
     expect(marchTerrain(empty).base).toEqual(base);
   });
