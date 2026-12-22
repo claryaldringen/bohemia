@@ -1285,6 +1285,33 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
   `PlacementVillage.walkRoads` bíle, body jako kroužky (bod pod kurzorem větší, s Ctrl červený).
   E2E háček `fortPoints` vrací body návrhu. Malování po čtvercích a `squarePoints` v rozhraní
   skončily – čtverce zůstaly jen pro převod starých opevnění (`withFortPoints`).
+- **Kreslení čáry hradby – doladění** (Martin 22. 12. 2026; základ v `village-fortifications.md`,
+  Web a scéna otevřené hradby):
+  - **Ikony `fort-mode-loop` / `fort-mode-line` ukazují, co editor drží** (`FortPointsEditor.open`
+    → `PlacementPreview.fortDraw`, `aria-pressed`): čára spojená v obvod (klik na první bod, konec
+    přetažený na konec) svítí jako Obvod, vrácení úpravy (Backspace) zase jako Čára. `setLine`
+    nedělá nic, když už editor takový tvar drží; ikona Čára u obvodu (navrženého i spojeného)
+    začne novou prázdnou čáru, ikona Obvod u čáry znovu navrhne obvod u kurzoru.
+  - **Jak ohyb pozná překážku** (`lib/fort-bend.ts`): (1) důvod kontroly jádra u přímé spojnice
+    musí být v seznamu `FORT_BEND_REASONS` (voda, skalní výchoz, okraj krajiny; volba `reasons`
+    ve `FortLineBendOptions` ho v testu nahradí) – jinak se neohýbá; (2) cestu hledá `bendPath` po
+    vlastní mřížce `fortTerrainBlocked` – okraj krajiny, políčka podle `tileBlocked` (dnes voda;
+    sem patří i políčko na srázu) a skalní výchozy. Nový důvod z terénu = řádek do seznamu a pravidlo do
+    `fortTerrainBlocked`, jinak ohyb zareaguje, ale cesta překážku nevidí.
+  - **Široké hradby** (nejmenší poloměr ohybu `FORTIFICATIONS.minBendM` – roštová a val 8 m,
+    komorová 10 m): odstup cesty od terénu se zkouší 2,5 → 5 → 10 → 15 m (`BEND_SLACK_M`) a vedle
+    rohů (`corners`) a husté cesty (`dense`) i hrubší zjednodušení celé cesty po mřížce
+    (`FortBend.grid`, `BEND_LOOSE_M` 2,5 a 5 m) – méně bodů dál od sebe dá větší oblouk. Test
+    `fort-bend.test.ts` (7 spojnic × 6 druhů, tůň a skalní ostroh): ohne se vše kromě komorové
+    hradby s koncem 4 m od skály (tam zůstane chyba u kurzoru).
+  - **Strana pásu jako na serveru** (`build-items.ts` – `fortLineFlipped`): server čáru při
+    založení seřadí vnitřkem vpravo (`orientOpenFort`) a vyhrazený pás je nesouměrný, proto náhled
+    (`fortPointsPlacement`) i ohyb (volba `flipped`) kontrolují čáru ve stejném pořadí – strana
+    uzávěry (`enclosedSide` téže uzávěry jako `fortLineEnclosure`, výsledek se drží podle bodů),
+    jinak strana ke dvorci. Body v editoru zůstávají v pořadí hráče. Při tažení bodu (`quick`) se
+    uzávěra nepočítá – platí strana poslední spočítané čáry. Zbývající rozdíl: bez dvorce bere
+    jádro sídlo vojvody (`villageSeat`), web průměr obydlí (`villageAnchorOf` – pohled pro umístění
+    sídlo nezná).
 - **Data pro scénu** (`SceneVillage.forts`, `SceneFortification` – jádro `Fortification` + `building`,
   uzavřený `outline` a `band` po úsecích, počítá `sceneFortifications`): minimapa (`drawMinimapVillage`,
   obvod čarou v barvě druhu `FORT_COLORS`), výběr (`pickVillageTarget` – pás nebo do `FORT_PICK_M`

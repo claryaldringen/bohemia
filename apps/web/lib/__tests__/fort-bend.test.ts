@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FORT_OUTSIDE,
+  FORT_OVER_OUTCROP,
   FORT_OVER_WATER,
   checkFortificationPlacement,
   obstaclesOf,
+  packObstacles,
+  rememberObstacles,
+  type FortKind,
   type Landscape,
+  type ObstaclePlacement,
   type PlacementVillage,
 } from '@bohemia/game';
-import { bendPath, bendSimplified, fortLineBend, fortTerrainBlocked } from '../fort-bend';
+import { fortLineFlipped, fortPointsPlacement } from '../build-items';
+import {
+  FORT_BEND_REASONS,
+  bendPath,
+  bendSimplified,
+  fortLineBend,
+  fortTerrainBlocked,
+} from '../fort-bend';
 import type { FortEditPoint } from '../fort-points';
 
 // Ohyb čáry hradby kolem terénu (fortifications.md – Kreslení čáry): přímá spojnice přes místo,
@@ -39,9 +52,9 @@ describe('cesta kolem překážky po mřížce', () => {
   const b: FortEditPoint = [60, 0];
 
   it('volná přímá spojnice nedostane žádný bod navíc', () => {
-    expect(bendPath(a, b, () => false)).toEqual({ corners: [], dense: [] });
+    expect(bendPath(a, b, () => false)).toEqual({ corners: [], dense: [], grid: [] });
     // překážka stranou spojnice nevadí
-    expect(bendPath(a, b, disc(0, 40, 20))).toEqual({ corners: [], dense: [] });
+    expect(bendPath(a, b, disc(0, 40, 20))).toEqual({ corners: [], dense: [], grid: [] });
   });
 
   it('překážka mezi body: vložené body ji obejdou nejkratší stranou a jen o málo delší cestou', () => {
@@ -70,7 +83,7 @@ describe('cesta kolem překážky po mřížce', () => {
   it('konce čáry se berou za volné – čára se smí o překážku opřít', () => {
     // bod b leží na okraji překážky (do kroku mřížky), spojnice jinak volná
     const edge = bendPath(a, [39, 0], disc(60, 0, 22));
-    expect(edge).toEqual({ corners: [], dense: [] });
+    expect(edge).toEqual({ corners: [], dense: [], grid: [] });
   });
 
   it('drahé buňky u konce: cesta z nich vyjde nejkratší cestou a dál vede po volné zemi', () => {
@@ -222,5 +235,294 @@ describe('ohyb čáry hradby kolem vody', () => {
     ];
     expect(fortLineBend(landscape, village, line, 0, 'palisade')).toBeNull();
     expect(check(line)).toMatchObject({ ok: false, reason: FORT_OVER_WATER });
+  });
+});
+
+/** Louka 64 × 64 políček po 15 m; `water` – tůň x −15…15, z −45…30; `rocks` – skalní výchozy. */
+function meadow(water: boolean, rocks: readonly (readonly [number, number])[] = []): Landscape {
+  const SIZE = 64;
+  const surface = new Uint8Array(SIZE * SIZE).fill(2);
+  if (water) {
+    for (let y = 29; y <= 33; y++) for (let x = 31; x <= 32; x++) surface[y * SIZE + x] = 0;
+  }
+  const landscape: Landscape = {
+    size: SIZE,
+    cellSizeM: 15,
+    heights: new Float32Array(SIZE * SIZE),
+    surface,
+    fertility: new Uint8Array(SIZE * SIZE).fill(50),
+    villageSite: { x: 10, y: 10 },
+    stream: [],
+    obstacleLayer: null,
+  };
+  const placements = rocks.map(([x, z], i): ObstaclePlacement => ({
+    id: i + 1,
+    kind: 'outcrop',
+    look: 'rock-ridge',
+    x,
+    z,
+    rotation: 0,
+    scale: 1,
+  }));
+  rememberObstacles(landscape, packObstacles(placements, SIZE, 15));
+  return landscape;
+}
+
+const EMPTY: PlacementVillage = { dwellings: [], constructions: [], parts: [] };
+
+const checkLine = (
+  landscape: Landscape,
+  line: readonly FortEditPoint[],
+  kind: FortKind,
+  village: PlacementVillage = EMPTY,
+): { ok: boolean; reason: string | null } =>
+  checkFortificationPlacement(
+    landscape,
+    village,
+    obstaclesOf(landscape),
+    line.map(([x, z]): [number, number] => [x, z]),
+    kind,
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+
+/** Skalní ostroh – výchozy po 5 m v pásu x −5…5, z −20…20 (výchoz má poloměr 3 m). */
+const SPUR: [number, number][] = [];
+for (let z = -20; z <= 20; z += 5) for (let x = -5; x <= 5; x += 5) SPUR.push([x, z]);
+
+describe('ohyb čáry hradby kolem skalního výchozu', () => {
+  const landscape = meadow(false, SPUR);
+
+  it('terén: výchoz s odstupem, louka volná', () => {
+    const blocked = fortTerrainBlocked(landscape, EMPTY, 8);
+    expect(blocked(0, 0)).toBe(true);
+    expect(blocked(-15, 0)).toBe(true); // 10 m od středu krajního výchozu, poloměr 3 + odstup 8
+    expect(blocked(-17, 0)).toBe(false);
+    expect(blocked(0, 32)).toBe(false);
+  });
+
+  it('výchozy mezi dvěma body: čára se ohne kolem ostrohu a výsledek projde kontrolou', () => {
+    const line: FortEditPoint[] = [
+      [-120, 0],
+      [120, 0],
+    ];
+    expect(checkLine(landscape, line, 'palisade')).toMatchObject({
+      ok: false,
+      reason: FORT_OVER_OUTCROP,
+    });
+    const bent = fortLineBend(landscape, EMPTY, line, 0, 'palisade')!;
+    expect(bent).not.toBeNull();
+    expect(bent[0]).toEqual(line[0]);
+    expect(bent[bent.length - 1]).toEqual(line[1]);
+    expect(bent.length).toBeGreaterThan(2);
+    expect(bent.length).toBeLessThanOrEqual(10);
+    expect(checkLine(landscape, bent, 'palisade').ok).toBe(true);
+    // ohyb vede kolem ostrohu – nejdál od přímky aspoň za jeho konec (z ±20 + poloměr)
+    expect(Math.max(...bent.map((p) => Math.abs(p[1])))).toBeGreaterThan(23);
+  });
+
+  it('konec čáry opřený o ostroh (4 m od skály): čára se ohne a projde kontrolou', () => {
+    const line: FortEditPoint[] = [
+      [-12, 0],
+      [100, 10],
+    ];
+    expect(checkLine(landscape, line, 'palisade').reason).toBe(FORT_OVER_OUTCROP);
+    const bent = fortLineBend(landscape, EMPTY, line, 0, 'palisade')!;
+    expect(bent).not.toBeNull();
+    expect(bent[0]).toEqual(line[0]);
+    expect(checkLine(landscape, bent, 'palisade').ok).toBe(true);
+  });
+
+  it('výchozy přes celou šířku krajiny: čára zůstane a chyba taky', () => {
+    const wall: [number, number][] = [];
+    for (let z = -478; z <= 478; z += 4) wall.push([0, z]);
+    const across = meadow(false, wall);
+    const line: FortEditPoint[] = [
+      [-120, 0],
+      [120, 0],
+    ];
+    expect(fortLineBend(across, EMPTY, line, 0, 'palisade')).toBeNull();
+    expect(checkLine(across, line, 'palisade')).toMatchObject({
+      ok: false,
+      reason: FORT_OVER_OUTCROP,
+    });
+  });
+});
+
+describe('důvody, na které ohyb reaguje', () => {
+  const landscape = meadow(true);
+  const line: FortEditPoint[] = [
+    [-120, 0],
+    [120, 0],
+  ];
+
+  it('seznam: voda, skalní výchoz, okraj krajiny', () => {
+    expect(FORT_BEND_REASONS).toEqual([FORT_OVER_WATER, FORT_OVER_OUTCROP, FORT_OUTSIDE]);
+  });
+
+  it('důvod ze seznamu ohyb spustí, důvod mimo seznam ne', () => {
+    expect(checkLine(landscape, line, 'palisade').reason).toBe(FORT_OVER_WATER);
+    expect(fortLineBend(landscape, EMPTY, line, 0, 'palisade')).not.toBeNull();
+    const only = (reasons: readonly string[]): FortEditPoint[] | null =>
+      fortLineBend(landscape, EMPTY, line, 0, 'palisade', { reasons });
+    expect(only([FORT_OVER_WATER])).not.toBeNull();
+    // kontrola vrací vodu – seznam bez ní (jen výchoz, nebo důvod, který ohyb nezná) neohýbá
+    expect(only([FORT_OVER_OUTCROP])).toBeNull();
+    expect(only(['Hradba nesmí stát na srázu.'])).toBeNull();
+    expect(only([])).toBeNull();
+  });
+});
+
+describe('ohyb širokých hradeb (nejmenší poloměr ohybu)', () => {
+  const KINDS: FortKind[] = ['fence', 'palisade', 'walkway', 'crib', 'chamber', 'rampart'];
+  const pond = meadow(true);
+  const spur = meadow(false, SPUR);
+  const CASES: [string, Landscape, FortEditPoint[]][] = [
+    [
+      'tůň uprostřed',
+      pond,
+      [
+        [-120, 0],
+        [120, 0],
+      ],
+    ],
+    [
+      'tůň, krátká spojnice',
+      pond,
+      [
+        [-50, 0],
+        [50, 0],
+      ],
+    ],
+    [
+      'konec u břehu',
+      pond,
+      [
+        [-20, -5],
+        [120, -5],
+      ],
+    ],
+    [
+      'ostroh uprostřed',
+      spur,
+      [
+        [-120, 0],
+        [120, 0],
+      ],
+    ],
+    [
+      'ostroh, krátká spojnice',
+      spur,
+      [
+        [-40, 3],
+        [40, -3],
+      ],
+    ],
+    [
+      'ostroh šikmo',
+      spur,
+      [
+        [-80, -60],
+        [70, 50],
+      ],
+    ],
+    [
+      'konec u ostrohu',
+      spur,
+      [
+        [-12, 0],
+        [100, 10],
+      ],
+    ],
+  ];
+
+  it('všechny druhy se ohnou kolem tůně i ostrohu; jen komorová s koncem u ostrohu ne', () => {
+    const failed: string[] = [];
+    for (const [name, landscape, line] of CASES) {
+      for (const kind of KINDS) {
+        expect(checkLine(landscape, line, kind).ok, `${name} – ${kind} přímo`).toBe(false);
+        const bent = fortLineBend(landscape, EMPTY, line, 0, kind);
+        if (!bent || !checkLine(landscape, bent, kind).ok) failed.push(`${name} – ${kind}`);
+      }
+    }
+    // komorová hradba (poloměr ohybu 10 m) se od konce 4 m od skály neotočí – chyba zůstane
+    expect(failed).toEqual(['konec u ostrohu – chamber']);
+  });
+});
+
+describe('strana pásu – čára v pořadí, v jakém ji založí server', () => {
+  const landscape = meadow(true);
+  const north: PlacementVillage = {
+    ...EMPTY,
+    dwellings: [{ type: 'zemnice', position: { x: 0, z: 200, rotation: 0 } }],
+  };
+  const south: PlacementVillage = {
+    ...EMPTY,
+    dwellings: [{ type: 'zemnice', position: { x: 0, z: -200, rotation: 0 } }],
+  };
+  // val 10 m severně od tůně (břeh z 30); vyhrazený pás valu 15 m leží celý vpravo ve směru bodů
+  const eastward: FortEditPoint[] = [
+    [-120, 40],
+    [120, 40],
+  ];
+  const westward: FortEditPoint[] = [
+    [120, 40],
+    [-120, 40],
+  ];
+
+  it('čára se obrátí vnitřkem k obydlím; bez obydlí pořadí zůstane', () => {
+    // směrem na východ je vpravo jih (pás k tůni), směrem na západ sever
+    expect(checkLine(landscape, eastward, 'rampart').reason).toBe(FORT_OVER_WATER);
+    expect(checkLine(landscape, westward, 'rampart').ok).toBe(true);
+    expect(fortLineFlipped(landscape, north, eastward, 'rampart')).toBe(true);
+    expect(fortLineFlipped(landscape, north, westward, 'rampart')).toBe(false);
+    expect(fortLineFlipped(landscape, south, eastward, 'rampart')).toBe(false);
+    expect(fortLineFlipped(landscape, south, westward, 'rampart')).toBe(true);
+    expect(fortLineFlipped(landscape, EMPTY, eastward, 'rampart')).toBe(false);
+    // při tažení bodu (bez uzávěry) platí strana poslední spočítané čáry téhož druhu
+    expect(fortLineFlipped(landscape, north, eastward, 'rampart')).toBe(true);
+    expect(fortLineFlipped(landscape, north, eastward, 'rampart', undefined, true)).toBe(true);
+    expect(fortLineFlipped(landscape, north, eastward, 'palisade', undefined, true)).toBe(false);
+  });
+
+  it('náhled nezávisí na směru kreslení – rozhoduje strana vnitřku', () => {
+    const preview = (village: PlacementVillage, line: FortEditPoint[]): string | null => {
+      const { check } = fortPointsPlacement(
+        landscape,
+        village,
+        line,
+        'rampart',
+        100_000,
+        undefined,
+        {
+          open: true,
+        },
+      );
+      return check.ok ? null : check.reason;
+    };
+    // ves na severu: pás valu vede od tůně – projde oběma směry
+    expect(preview(north, eastward)).toBeNull();
+    expect(preview(north, westward)).toBeNull();
+    // ves na jihu (za tůní): pás valu padne do vody – neprojde oběma směry
+    expect(preview(south, eastward)).toBe(FORT_OVER_WATER);
+    expect(preview(south, westward)).toBe(FORT_OVER_WATER);
+  });
+
+  it('ohyb kontroluje spojnici ve směru serveru', () => {
+    const flipped = (line: readonly FortEditPoint[]): boolean =>
+      fortLineFlipped(landscape, north, line, 'rampart');
+    // v pořadí kliků by pás padl do vody a čára by se zbytečně ohnula; server ji obrátí – neohýbá se
+    expect(fortLineBend(landscape, north, eastward, 0, 'rampart')).not.toBeNull();
+    expect(fortLineBend(landscape, north, eastward, 0, 'rampart', { flipped })).toBeNull();
+    // ves na jihu: i po obrácení vede pás vodou – čára se ohne a výsledek projde v pořadí serveru
+    const toSouth = (line: readonly FortEditPoint[]): boolean =>
+      fortLineFlipped(landscape, south, line, 'rampart');
+    const bent = fortLineBend(landscape, south, westward, 0, 'rampart', { flipped: toSouth })!;
+    expect(bent).not.toBeNull();
+    expect(bent[0]).toEqual(westward[0]);
+    const ordered = toSouth(bent) ? [...bent].reverse() : bent;
+    expect(checkLine(landscape, ordered, 'rampart', south).ok).toBe(true);
   });
 });

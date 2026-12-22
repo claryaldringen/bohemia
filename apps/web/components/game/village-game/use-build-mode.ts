@@ -34,6 +34,7 @@ import {
   SACRED_VARIANTS,
   buildItem,
   churchIcon,
+  fortLineFlipped,
   fortVariantKind,
   penVariantSpecies,
   workshopChoice,
@@ -428,7 +429,17 @@ export function useBuildMode({
           // čára se ohne kolem terénu, kde hradba stát nesmí (fortifications.md – Kreslení čáry)
           bend: (points, segment) =>
             gap === null
-              ? fortLineBend(decoded, placementVillage(), points, segment, fortKind)
+              ? fortLineBend(decoded, placementVillage(), points, segment, fortKind, {
+                  // kontrola ve stejném pořadí bodů, v jakém čáru založí server
+                  flipped: (line) =>
+                    fortLineFlipped(
+                      decoded,
+                      placementVillage(),
+                      line,
+                      fortKind,
+                      viewRef.current?.dayIndex,
+                    ),
+                })
               : null,
           propose: ([x, z]) => {
             gap = fortGapNear(sceneVillageRef.current?.forts ?? [], decoded, [x, z]);

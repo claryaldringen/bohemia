@@ -4,6 +4,7 @@ import { FORT_NOT_ENCLOSED, fortLeakLine, sideOfLine } from './fort-leak';
 import {
   CRAFT_BASE,
   autoGates,
+  enclosedSide,
   enclosureAreaM2,
   fortEnclosed,
   fortEnclosure,
@@ -17,6 +18,7 @@ import {
   fortSegments,
   proposeFortificationIn,
   fortificationCost,
+  fortificationOutline,
   FORT_NO_STONE,
   wallYearReason,
   isManorType,
@@ -1079,7 +1081,9 @@ function villageAnchorOf(village: PlacementVillage): Position | { x: number; z: 
  * a místo problému. `line.open` – body jsou otevřená čára (hradba přes šíji): útočiště je plocha,
  * kterou čára uzavírá s terénem a opevněními vsi (`fortLineEnclosure`); neuzavírá-li, umístění
  * projde s varováním `FORT_NOT_ENCLOSED` a náhled nese cestu ven (`leak`). `line.quick` (tažení
- * bodu) uzávěru nepočítá.
+ * bodu) uzávěru nepočítá. Otevřená čára se kontroluje v pořadí bodů, v jakém ji založí server
+ * (`fortLineFlipped` – vnitřek vpravo, vyhrazený pás na stejné straně); při tažení bodu podle
+ * poslední spočítané uzávěry.
  */
 export function fortPointsPlacement(
   landscape: Landscape,
@@ -1091,11 +1095,15 @@ export function fortPointsPlacement(
   line: { open?: boolean; quick?: boolean; day?: number } = {},
 ): FortPointsCheck {
   const open = line.open === true;
+  const ordered = points.map(([x, z]): [number, number] => [x, z]);
+  if (open && fortLineFlipped(landscape, village, points, kind, line.day, line.quick)) {
+    ordered.reverse();
+  }
   const check: FortPlacementCheck = checkFortificationPlacement(
     landscape,
     village,
     obstaclesOf(landscape),
-    points.map(([x, z]): [number, number] => [x, z]),
+    ordered,
     kind,
     undefined,
     undefined,
@@ -1179,11 +1187,15 @@ function openBandEdges(
   return [inner, [outer[0]!, inner[0]!], [outer[outer.length - 1]!, inner[inner.length - 1]!]];
 }
 
-/** Uzávěra kandidáta otevřené hradby: uzavírá?, plocha útočiště (m²) a kus cesty ven. */
+/**
+ * Uzávěra kandidáta otevřené hradby: uzavírá?, plocha útočiště (m²), kus cesty ven a strana čáry
+ * (ve směru bodů), kde leží uzavřená plocha (`enclosedSide`; nic neuzavírá – null).
+ */
 interface FortLineEnclosure {
   enclosed: boolean;
   areaM2: number;
   leak: FortPoint[] | null;
+  side: 'right' | 'left' | null;
 }
 
 /** Poslední spočítaná uzávěra kandidáta – potvrzení a překreslení stejných bodů ji nepočítá znovu. */
@@ -1233,6 +1245,7 @@ export function fortLineEnclosure(
   const value: FortLineEnclosure = {
     enclosed,
     areaM2: enclosureAreaM2(enc, index),
+    side: enclosedSide(enc, path),
     leak: enclosed
       ? null
       : fortLeakLine(enc, path, sideOfLine(path, villageAnchorOf(village)) ?? 'right'),
@@ -1240,6 +1253,43 @@ export function fortLineEnclosure(
   lineEnclosureMemo = { key, value };
   return value;
 }
+
+/**
+ * Obrátí server otevřenou čáru `points` při založení (fortifications.md – Opevnění opřené o terén)?
+ * Stejné pravidlo jako `orientOpenFort` jádra nad pohledem vsi pro umístění: vnitřek musí ležet
+ * vpravo ve směru bodů – strana, kterou čára uzavírá s terénem a opevněními vsi (`enclosedSide`
+ * téže uzávěry jako `fortLineEnclosure`), jinak strana ke dvorci (bez dvorce k průměru obydlí –
+ * jádro bere sídlo vojvody, které pohled pro umístění nezná); ves bez obydlí a bod na čáře pořadí
+ * nemění. Náhled i ohyb (`fortLineBend`) tak kontrolují čáru s vyhrazeným pásem na stejné straně
+ * jako server. `quick` (tažení bodu) uzávěru nepočítá – vezme stranu poslední spočítané čáry
+ * téhož druhu (čára před tažením), bez ní pořadí hráče.
+ */
+export function fortLineFlipped(
+  landscape: Landscape,
+  village: PlacementVillage,
+  points: readonly FortEditPoint[],
+  kind: FortKind,
+  day?: number,
+  quick = false,
+): boolean {
+  if (quick) return lineFlipMemo?.kind === kind && lineFlipMemo.flipped;
+  const outline = fortificationOutline(
+    points.map(([x, z]): [number, number] => [x, z]),
+    kind,
+    true,
+  );
+  if (!outline) return false;
+  const path = outline.polyline.map((p) => ({ x: p[0], z: p[1] }));
+  const side =
+    fortLineEnclosure(landscape, village, points, kind, outline, day).side ??
+    (village.dwellings.length > 0 ? sideOfLine(path, villageAnchorOf(village)) : null);
+  const flipped = side === 'left';
+  lineFlipMemo = { kind, flipped };
+  return flipped;
+}
+
+/** Strana poslední čáry z `fortLineFlipped` – při tažení bodu se uzávěra nepočítá. */
+let lineFlipMemo: { kind: FortKind; flipped: boolean } | null = null;
 
 /** Zástupná zkratka rozcestníku obydlí – nic ji nespustí (druhy mají Z, X a 1). */
 const NO_HOTKEY = 'None';

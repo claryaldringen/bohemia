@@ -109,8 +109,6 @@ export class FortPointsEditor implements ActivePlacement {
   private press: Press | null = null;
   private rightDown: { x: number; y: number } | null = null;
   private hover: number | null = null;
-  /** Režim čáry – hráč kliká jednotlivé body, hra nic nenavrhuje. */
-  private line = false;
   /** Bod terénu pod kurzorem – náhled další spojnice čáry. */
   private cursor: Point | null = null;
   /** Kurzor leží na křivce mezi body – stisk tam vloží bod. */
@@ -178,7 +176,7 @@ export class FortPointsEditor implements ActivePlacement {
     this.screen = point ? screen : null;
     if (this.drawing() && !this.press && !samePoint(point, this.cursor)) this.dirty = true;
     this.cursor = point;
-    if (point && this.points === null && !this.line) {
+    if (point && this.points === null) {
       this.points = this.mode.propose(point).map(([x, z]): FortEditPoint => [x, z]);
       this.dirty = true;
     }
@@ -215,12 +213,13 @@ export class FortPointsEditor implements ActivePlacement {
 
   /**
    * Přepne kreslení: čára (hráč kliká jednotlivé body, hra nic nenavrhuje) nebo obvod (hra ho
-   * navrhne u kurzoru). Rozkreslené body zahodí. Čáru nejde zapnout u úseku od brány k bráně.
+   * navrhne u kurzoru). Rozkreslené body zahodí. Způsob kreslení je to, co editor drží (`open`):
+   * čára spojená v obvod je obvod – ikona Čára u ní začne novou prázdnou čáru, ikona Obvod (už
+   * svítí) nic nemění. Čáru nejde zapnout u úseku od brány k bráně.
    */
   setLine(line: boolean): void {
-    if (this.done || this.press || line === this.line) return;
+    if (this.done || this.press || line === this.open) return;
     if (line && this.mode.allowOpen !== true) return;
-    this.line = line;
     this.history = [];
     this.points = line ? [] : null;
     this.open = line;
@@ -640,7 +639,8 @@ export class FortPointsEditor implements ActivePlacement {
       screen: this.screen,
       cost: preview?.check.ok ? (preview.cost ?? null) : null,
       variant: this.mode.variant,
-      fortDraw: this.mode.allowOpen === true ? (this.line ? 'line' : 'loop') : null,
+      // svítí to, co editor drží – čára spojená v obvod je obvod
+      fortDraw: this.mode.allowOpen === true ? (this.open ? 'line' : 'loop') : null,
     });
   }
 
