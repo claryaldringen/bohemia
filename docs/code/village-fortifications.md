@@ -1171,12 +1171,14 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
   a po puštění taženého bodu kreslené čáry (ne při pohybu myši, ne u obvodu) zkusí
   `fortLineBend(landscape, village, points, segment, kind)` spojnici ohnout. Samotný kus
   `[a, b]` se zkontroluje jako otevřená čára (`checkFortificationPlacement`); ohýbá se jen při
-  důvodech terénu – `FORT_OVER_WATER`, `FORT_OVER_OUTCROP` (skalní výchoz; sráz je skála)
-  a `FORT_OUTSIDE`. `bendPath(a, b, blocked)` hledá nejkratší cestu po mřížce (A*, krok 2,5 m, osm
+  důvodech terénu – `FORT_OVER_WATER`, `FORT_TOO_STEEP` (neprůchodný sráz), `FORT_OVER_OUTCROP`
+  (skalní výchoz) a `FORT_OUTSIDE` (seznam `FORT_BEND_REASONS`). `bendPath(a, b, blocked)` hledá nejkratší cestu po mřížce (A*, krok 2,5 m, osm
   směrů bez řezání rohů, okno kolem spojnice nejméně 40 m, nejvýš 40 000 buněk – jinak hrubší
-  krok); `blocked` je `fortTerrainBlocked` – voda, výchozy a okraj krajiny s odstupem
-  o vyhrazený pás druhu (`reservedBand`) + 2,5 m, pak + 5 m. U konců spojnice (konec čáry se opírá o sráz nebo břeh) stačí odstup 1 m, buňky tam jsou jen dražší (`soft`, krok × 4) – cesta od konce napřed vyjde na volnou zem. Z cesty zbudou rohy (`corners` – body,
-  mezi kterými je přímá spojnice volná), jinak hustší cesta (`dense`, `bendSimplified` s 1 m);
+  krok); `blocked` je `fortTerrainBlocked` – voda, sráz (`steepNear` – buňky pochodu se sklonem
+  nad `CLIMB_SLOPE`, stejné měření jako kontrola jádra), výchozy a okraj krajiny s odstupem
+  o vyhrazený pás druhu (`reservedBand`) + 2,5 m, pak + 5, + 10 a + 15 m (široké hradby). U konců spojnice (konec čáry se opírá o sráz nebo břeh) stačí odstup 1 m, buňky tam jsou jen dražší (`soft`, krok × 4) – cesta od konce napřed vyjde na volnou zem. Z cesty zbudou rohy (`corners` – body,
+  mezi kterými je přímá spojnice volná), jinak hustší cesta (`dense`, `bendSimplified` s 1 m) a hrubší zjednodušení (2,5 a 5 m) pro
+  druhy s velkým nejmenším poloměrem ohybu;
   kus s ohybem musí projít kontrolou. Bez cesty nebo bez prošlého kusu vrací `null` – čára zůstane
   a chybu ukáže náhled. Vložené body jsou běžné body čáry. Server se nemění – dostane výsledné
   body.

@@ -1,19 +1,23 @@
 // Ohyb čáry hradby kolem terénu, kde hradba stát nesmí (fortifications.md – Kreslení čáry): nejkratší
 // cesta po mřížce volných buněk mezi dvěma body hráče, zjednodušená na málo bodů (`bendPath` –
 // čistá funkce, co je „volné“, dodá volající). `fortLineBend` ji spojí s kontrolou jádra: terén,
-// přes který hradba nesmí, je voda, skalní výchoz (sráz je skála) a okraj krajiny.
+// přes který hradba nesmí, je voda, neprůchodný sráz, skalní výchoz a okraj krajiny.
 //
 // Překážku pozná ohyb dvakrát a obojí musí sedět: (1) důvod kontroly jádra u přímé spojnice je
 // v seznamu `FORT_BEND_REASONS` – jinak se neohýbá vůbec; (2) cestu kolem hledá po vlastní mřížce
 // terénu `fortTerrainBlocked` (kontrola jádra říká jen „neprojde“, ne kudy). Nový důvod z terénu
-// proto chce řádek v seznamu i pravidlo v `fortTerrainBlocked` (políčka – `tileBlocked`).
+// proto chce řádek v seznamu i pravidlo v `fortTerrainBlocked` (políčka – `tileBlocked`, sráz – `steepNear`).
 
 import {
   FORTIFICATIONS,
   FORT_OUTSIDE,
   FORT_OVER_OUTCROP,
   FORT_OVER_WATER,
+  FORT_TOO_STEEP,
+  CLIMB_SLOPE,
   OUTCROP_RADIUS_M,
+  WAR,
+  cellSlopeAtWorld,
   checkFortificationPlacement,
   obstacleStatus,
   obstaclesNear,
@@ -295,6 +299,7 @@ export function bendSimplified(
  */
 export const FORT_BEND_REASONS: readonly string[] = [
   FORT_OVER_WATER,
+  FORT_TOO_STEEP,
   FORT_OVER_OUTCROP,
   FORT_OUTSIDE,
 ];
@@ -317,12 +322,44 @@ const BEND_LOOSE_M = [2.5, 5];
 const BEND_END_CLEARANCE_M = 1;
 
 /**
- * Nesmí na políčku (tx, tz) stát hradba kvůli terénu? Dnes jen voda. Sem patří i „políčko je na
- * srázu“, až kontrola jádra sráz vrátí jako důvod – tatáž funkce jádra, kterou sráz pozná kontrola
- * umístění, a její důvod do `FORT_BEND_REASONS`.
+ * Nesmí na políčku (tx, tz) stát hradba kvůli terénu? Voda; sráz se měří po buňkách pochodu
+ * (`steepNear`).
  */
 function tileBlocked(landscape: Landscape, tx: number, tz: number): boolean {
   return surfaceAt(landscape, tx, tz) === 'water';
+}
+
+/**
+ * Leží do odstupu `clearanceM` kolem bodu střed buňky pochodu na neprůchodném srázu? Tatáž
+ * buňka (`WAR.march.cellM`) a totéž měření (`cellSlopeAtWorld` nad `CLIMB_SLOPE`), jakým sráz hlídá
+ * kontrola umístění jádra (`FORT_TOO_STEEP`). Sklon buňky se pamatuje.
+ */
+function steepNear(landscape: Landscape, clearanceM: number): (x: number, z: number) => boolean {
+  const cellM = WAR.march.cellM;
+  const extent = landscape.size * landscape.cellSizeM;
+  const width = Math.round(extent / cellM);
+  const origin = -extent / 2 + cellM / 2;
+  const steep = new Map<number, boolean>();
+  return (x, z) => {
+    const i0 = Math.max(0, Math.ceil((x - clearanceM - origin) / cellM));
+    const i1 = Math.min(width - 1, Math.floor((x + clearanceM - origin) / cellM));
+    const j0 = Math.max(0, Math.ceil((z - clearanceM - origin) / cellM));
+    const j1 = Math.min(width - 1, Math.floor((z + clearanceM - origin) / cellM));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const c = j * width + i;
+        let value = steep.get(c);
+        if (value === undefined) {
+          value =
+            cellSlopeAtWorld(landscape, origin + i * cellM, origin + j * cellM, cellM) >
+            CLIMB_SLOPE;
+          steep.set(c, value);
+        }
+        if (value) return true;
+      }
+    }
+    return false;
+  };
 }
 
 /**
@@ -342,6 +379,7 @@ export function fortTerrainBlocked(
   const obstacles = obstaclesOf(landscape);
   const status = obstacleStatus(village?.obstacleChanges);
   const reach = clearanceM + OUTCROP_RADIUS_M * 2;
+  const steep = steepNear(landscape, clearanceM);
   return (x, z) => {
     if (Math.abs(x) > half - clearanceM || Math.abs(z) > half - clearanceM) return true;
     const x0 = Math.max(0, Math.floor((x - clearanceM + half) / cell));
@@ -353,6 +391,7 @@ export function fortTerrainBlocked(
         if (tileBlocked(landscape, tx, tz)) return true;
       }
     }
+    if (steep(x, z)) return true;
     for (const i of obstaclesNear(obstacles, x - reach, z - reach, x + reach, z + reach)) {
       if (status.kindOf(obstacles, i) !== 'outcrop') continue;
       const radius = OUTCROP_RADIUS_M * obstacles.scale[i]! + clearanceM;

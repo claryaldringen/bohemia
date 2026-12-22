@@ -3,6 +3,7 @@ import {
   FORT_OUTSIDE,
   FORT_OVER_OUTCROP,
   FORT_OVER_WATER,
+  FORT_TOO_STEEP,
   checkFortificationPlacement,
   obstaclesOf,
   packObstacles,
@@ -351,6 +352,34 @@ describe('ohyb čáry hradby kolem skalního výchozu', () => {
   });
 });
 
+describe('ohyb čáry hradby kolem srázu', () => {
+  // stolová hora uprostřed louky: políčka 31–32 × 29–33 o 20 m výš – její boky jsou neprůchodný sráz
+  const landscape = meadow(false);
+  for (let y = 29; y <= 33; y++) for (let x = 31; x <= 32; x++) landscape.heights[y * 64 + x] = 20;
+  const line: FortEditPoint[] = [
+    [-150, 0],
+    [150, 0],
+  ];
+
+  it('terén: bok hory je sráz, louka volná', () => {
+    const blocked = fortTerrainBlocked(landscape, EMPTY, 2.5);
+    expect(blocked(-22, 0)).toBe(true);
+    expect(blocked(-150, 0)).toBe(false);
+    expect(blocked(0, 150)).toBe(false);
+  });
+
+  it('spojnice přes sráz se ohne kolem hory a výsledek projde kontrolou', () => {
+    expect(checkLine(landscape, line, 'palisade')).toMatchObject({
+      ok: false,
+      reason: FORT_TOO_STEEP,
+    });
+    const bent = fortLineBend(landscape, EMPTY, line, 0, 'palisade')!;
+    expect(bent).not.toBeNull();
+    expect(bent.length).toBeGreaterThan(2);
+    expect(checkLine(landscape, bent, 'palisade').ok).toBe(true);
+  });
+});
+
 describe('důvody, na které ohyb reaguje', () => {
   const landscape = meadow(true);
   const line: FortEditPoint[] = [
@@ -358,8 +387,13 @@ describe('důvody, na které ohyb reaguje', () => {
     [120, 0],
   ];
 
-  it('seznam: voda, skalní výchoz, okraj krajiny', () => {
-    expect(FORT_BEND_REASONS).toEqual([FORT_OVER_WATER, FORT_OVER_OUTCROP, FORT_OUTSIDE]);
+  it('seznam: voda, sráz, skalní výchoz, okraj krajiny', () => {
+    expect(FORT_BEND_REASONS).toEqual([
+      FORT_OVER_WATER,
+      FORT_TOO_STEEP,
+      FORT_OVER_OUTCROP,
+      FORT_OUTSIDE,
+    ]);
   });
 
   it('důvod ze seznamu ohyb spustí, důvod mimo seznam ne', () => {

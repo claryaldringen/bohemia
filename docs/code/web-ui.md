@@ -1293,7 +1293,7 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
     nedělá nic, když už editor takový tvar drží; ikona Čára u obvodu (navrženého i spojeného)
     začne novou prázdnou čáru, ikona Obvod u čáry znovu navrhne obvod u kurzoru.
   - **Jak ohyb pozná překážku** (`lib/fort-bend.ts`): (1) důvod kontroly jádra u přímé spojnice
-    musí být v seznamu `FORT_BEND_REASONS` (voda, skalní výchoz, okraj krajiny; volba `reasons`
+    musí být v seznamu `FORT_BEND_REASONS` (voda, sráz, skalní výchoz, okraj krajiny; volba `reasons`
     ve `FortLineBendOptions` ho v testu nahradí) – jinak se neohýbá; (2) cestu hledá `bendPath` po
     vlastní mřížce `fortTerrainBlocked` – okraj krajiny, políčka podle `tileBlocked` (dnes voda;
     sem patří i políčko na srázu) a skalní výchozy. Nový důvod z terénu = řádek do seznamu a pravidlo do
