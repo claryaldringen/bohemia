@@ -1,7 +1,7 @@
 import {
   BANK_REACH_M,
+  cellSlopeAtWorld,
   CLIMB_SLOPE,
-  heightAtWorld,
   length2,
   mountainWallZones,
   obstacleKind,
@@ -216,7 +216,6 @@ function markSteep(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: bo
   const half = (size * tile) / 2;
   const quadOf = (v: number): number =>
     Math.min(quads - 1, Math.floor(Math.min(size - 1, Math.max(0, (v + half) / tile - 0.5))));
-  const d = cellM / 2;
   for (let j = 0; j < width; j++) {
     const z = originX + j * cellM;
     const row = quadOf(z) * quads;
@@ -225,9 +224,7 @@ function markSteep(l: Landscape, geo: MarchGeometry, base: Uint8Array, exact: bo
       if (base[c] !== 0) continue;
       const x = originX + i * cellM;
       if (!exact && maybe[row + quadOf(x)] === 0) continue;
-      const gx = (heightAtWorld(l, x + d, z) - heightAtWorld(l, x - d, z)) / cellM;
-      const gz = (heightAtWorld(l, x, z + d) - heightAtWorld(l, x, z - d)) / cellM;
-      if (length2(gx, gz) > CLIMB_SLOPE) base[c] = BASE_STEEP;
+      if (cellSlopeAtWorld(l, x, z, cellM) > CLIMB_SLOPE) base[c] = BASE_STEEP;
     }
   }
 }

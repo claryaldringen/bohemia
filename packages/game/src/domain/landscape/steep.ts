@@ -1,5 +1,6 @@
 import { length2 } from './det-math';
 import type { Landscape } from './types';
+import { heightAtWorld } from './world';
 
 // Sráz a neprůchodný svah (landscape.md – Sráz je skála; paths.md – Cena chůze): dvě meze sklonu
 // pro celou hru. Svah prudší než `STEEP_SLOPE` je holá skála – neroste na něm strom ani keř
@@ -106,6 +107,18 @@ export function slopeAtWorld(l: Landscape, x: number, z: number): number {
   const gi = Math.min(n, Math.max(0, Math.round((x - origin) / step)));
   const gj = Math.min(n, Math.max(0, Math.round((z - origin) / step)));
   return slopeAtGrid(l, gi, gj);
+}
+
+/**
+ * Sklon (m/m) buňky o straně `cellM` se středem v bodě světa – středové rozdíly výšky přes buňku.
+ * Tak sráz měří mřížka pochodu (`marchTerrain` – buňka nad `CLIMB_SLOPE` je neprůchodná) a stejně
+ * ho hlídá umístění hradby (`checkFortificationPlacement`).
+ */
+export function cellSlopeAtWorld(l: Landscape, x: number, z: number, cellM: number): number {
+  const d = cellM / 2;
+  const gx = (heightAtWorld(l, x + d, z) - heightAtWorld(l, x - d, z)) / cellM;
+  const gz = (heightAtWorld(l, x, z + d) - heightAtWorld(l, x, z - d)) / cellM;
+  return length2(gx, gz);
 }
 
 /** Bod světa leží na srázu – sklon nad `STEEP_SLOPE` (holá skála). */

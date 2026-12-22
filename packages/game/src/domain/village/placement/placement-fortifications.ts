@@ -1,4 +1,11 @@
-import { type Landscape, type ObstacleLayer, surfaceAt } from '../../landscape';
+import {
+  cellSlopeAtWorld,
+  CLIMB_SLOPE,
+  type Landscape,
+  type ObstacleLayer,
+  surfaceAt,
+} from '../../landscape';
+import { WAR } from '../../war/rules-war';
 import { squareCorners } from './square-grid';
 import {
   bandPieces,
@@ -35,6 +42,11 @@ import type { FortKind } from '../types';
 /** Důvody u kurzoru (fortifications.md – Obvod). */
 export const FORT_OVER_BUILDING = 'Opevnění nevede přes obydlí.';
 export const FORT_OVER_WATER = 'Opevnění nevede přes vodu.';
+/**
+ * Hradba nevede přes neprůchodný sráz (fortifications.md – Obvod, Sráz; Martin 21. 12. 2026) –
+ * tentýž sráz, který nepřejde vojsko (`BASE_STEEP` mřížky pochodu); konec čáry se o něj opírá.
+ */
+export const FORT_TOO_STEEP = 'Na srázu hradba stát nemůže.';
 export const FORT_OVER_OUTCROP = 'Stojí tu skalní výchoz – ten osadníci neodstraní.';
 export const FORT_TOUCHES = 'Opevnění se nesmí dotknout jiného.';
 export const FORT_TOO_SMALL = 'Opevnění chce plochu aspoň 900 m².';
@@ -69,6 +81,58 @@ const NONE = {
 
 /** Do jaké vzdálenosti se obvody dotýkají (m) – dotyk se počítá. */
 const TOUCH_MARGIN_M = 0.05;
+
+/**
+ * Buňky mřížky pochodu (`WAR.march.cellM`, středy jako `marchTerrain`) se středem v některém
+ * z mnohoúhelníků `polygons`, které jsou neprůchodný sráz – sklon buňky nad `CLIMB_SLOPE` měřený
+ * stejně jako v mřížce pochodu (`cellSlopeAtWorld`). Vrací čtverce buněk vzestupně podle buňky.
+ */
+function steepCellsUnder(landscape: Landscape, polygons: readonly (readonly Point[])[]): Point[][] {
+  const cellM = WAR.march.cellM;
+  const extent = landscape.size * landscape.cellSizeM;
+  const width = Math.round(extent / cellM);
+  const origin = -extent / 2 + cellM / 2;
+  const cells = new Set<number>();
+  for (const polygon of polygons) {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let z0 = Infinity;
+    let z1 = -Infinity;
+    for (const p of polygon) {
+      x0 = Math.min(x0, p[0]);
+      x1 = Math.max(x1, p[0]);
+      z0 = Math.min(z0, p[1]);
+      z1 = Math.max(z1, p[1]);
+    }
+    const i0 = Math.max(0, Math.ceil((x0 - origin) / cellM));
+    const i1 = Math.min(width - 1, Math.floor((x1 - origin) / cellM));
+    const j0 = Math.max(0, Math.ceil((z0 - origin) / cellM));
+    const j1 = Math.min(width - 1, Math.floor((z1 - origin) / cellM));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const c = j * width + i;
+        if (cells.has(c)) continue;
+        const x = origin + i * cellM;
+        const z = origin + j * cellM;
+        if (!pointInPolygon([x, z], polygon)) continue;
+        if (cellSlopeAtWorld(landscape, x, z, cellM) > CLIMB_SLOPE) cells.add(c);
+      }
+    }
+  }
+  const h = cellM / 2;
+  return [...cells]
+    .sort((a, b) => a - b)
+    .map((c) => {
+      const x = origin + (c % width) * cellM;
+      const z = origin + Math.floor(c / width) * cellM;
+      return [
+        [x - h, z - h],
+        [x + h, z - h],
+        [x + h, z + h],
+        [x - h, z + h],
+      ];
+    });
+}
 
 /**
  * Pás dílu přes křivku – val doplněný vně hradby (fortifications.md – Hradby a obrana, Druhy):
@@ -195,6 +259,80 @@ function bandInside(landscape: Landscape, band: readonly Point[][]): boolean {
   );
 }
 
+/** Políčka vody pod mnohoúhelníky pásu. */
+function waterTilesUnder(landscape: Landscape, polygons: readonly Point[][]): Set<number> {
+  const waterTiles = new Set<number>();
+  for (const polygon of polygons) {
+    for (const t of tilesUnder(landscape, polygon)) {
+      if (surfaceAt(landscape, t % landscape.size, Math.floor(t / landscape.size)) === 'water') {
+        waterTiles.add(t);
+      }
+    }
+  }
+  return waterTiles;
+}
+
+/** Vyhrazený pás druhu `kind` po celé křivce `outline` (nové opevnění). */
+function wholeReservedBand(outline: FortOutline, kind: FortKind): Point[][] {
+  const reserved = reservedBand(kind);
+  return outline.segmentStarts
+    .slice(1)
+    .flatMap((_, index) =>
+      spanPieces(outline, -reserved.outM, reserved.inM, index).map((p) => p.corners),
+    );
+}
+
+/**
+ * Důvod, proč nová otevřená čára druhu `kind` přes `points` nemůže stát jen kvůli terénu – pás
+ * mimo krajinu, na vodě nebo na srázu (stejné kontroly a pořadí jako `checkFortificationPlacement`
+ * s vyhrazeným pásem); jinak null (i čára bez tvaru – tu odmítne celá kontrola). Čistá funkce
+ * krajiny – návrh správce si ji pamatuje (`stewardOpenFortProposal`).
+ */
+export function openFortTerrainReason(
+  landscape: Landscape,
+  points: readonly Point[],
+  kind: FortKind,
+): string | null {
+  const outline = fortificationOutline(points, kind, true);
+  if (!outline) return null;
+  const checked = wholeReservedBand(outline, kind);
+  if (!bandInside(landscape, checked)) return FORT_OUTSIDE;
+  if (waterTilesUnder(landscape, checked).size > 0) return FORT_OVER_WATER;
+  return steepCellsUnder(landscape, checked).length > 0 ? FORT_TOO_STEEP : null;
+}
+
+/**
+ * Překážela by si nová otevřená čára druhu `kind` přes `points` s některou z otevřených čar
+ * `others` téhož druhu, až se založí? Dotyk křivek jako v `checkFortificationPlacement`
+ * (`touchedOther` s vyhrazeným pásem ven), nebo překryv vyhrazených pásů – strana vnitřku se určí
+ * až při založení, pás se proto bere na obě strany křivky. Návrh správce tím hlídá čáry téhož
+ * návrhu (`stewardOpenFortProposal`) – založená čára pásem brání další („Stojí tu opevnění.“).
+ */
+export function openFortsClash(
+  landscape: Landscape,
+  points: readonly Point[],
+  kind: FortKind,
+  others: readonly (readonly Point[])[],
+): boolean {
+  const outline = fortificationOutline(points, kind, true);
+  if (!outline) return false;
+  const reserved = reservedBand(kind);
+  const half = Math.max(reserved.inM, reserved.outM);
+  const bandOf = (line: FortOutline): Point[][] =>
+    line.segmentStarts
+      .slice(1)
+      .flatMap((_, index) => spanPieces(line, -half, half, index).map((p) => p.corners));
+  const village = {
+    fortifications: others.map((line, k) => ({ id: -1 - k, points: line, open: true, kind })),
+  } as unknown as PlacementVillage;
+  if (touchedOther(landscape, village, outline, reserved.outM).length > 0) return true;
+  const mine = bandOf(outline);
+  return others.some((line) => {
+    const other = fortificationOutline(line, kind, true);
+    return other !== null && bandOf(other).some((b) => mine.some((m) => polygonsOverlap(m, b)));
+  });
+}
+
 /** Jsou body ze vstupu platné – konečná čísla, nejvýš `FORTIFICATIONS.outline.maxPoints`? */
 export function validFortPoints(points: readonly Point[]): boolean {
   return (
@@ -219,9 +357,11 @@ export function validFortPoints(points: readonly Point[]): boolean {
  * opevněním v celém vyhrazeném pásu druhu (`reservedBand`, i ven přes křivku – Martin 12. 12.
  * 2026: „stavba opevnění ať je rovnou tak široká, aby se tam vešly všechna pozdější vylepšení“);
  * kusy obvodu (`FortPieceRange` – mezera stavěná znovu, úsek vedený jinudy) totéž jen v těchto
- * kusech, jinde pás `only`. Překážky a díly polí bere jen pás, jak se postaví. `open` – otevřená
- * čára (`Fortification.open`, fortifications.md – Opevnění opřené o terén): body v zadaném pořadí
- * (pás vpravo), nejméně 2 body, plocha se nehlídá; ostatní kontroly stejné jako u obvodu. Stav
+ * kusech, jinde pás `only`. Překážky a díly polí bere jen pás, jak se postaví. Vyhrazený pás
+ * (nové opevnění, kusy obvodu) nesmí vést přes neprůchodný sráz (`FORT_TOO_STEEP` –
+ * `steepCellsUnder`, stejné měření jako mřížka pochodu); pás `only` stojícího úseku sráz nehlídá.
+ * `open` – otevřená čára (`Fortification.open`, fortifications.md – Opevnění opřené o terén): body
+ * v zadaném pořadí (pás vpravo), nejméně 2 body, plocha se nehlídá; ostatní kontroly stejné jako u obvodu. Stav
  * nemění.
  */
 export function checkFortificationPlacement(
@@ -302,14 +442,7 @@ export function checkFortificationPlacement(
   if (touched.length > 0) {
     return { ...fail(FORT_TOUCHES, { footprints: touched }), ...shaped };
   }
-  const waterTiles = new Set<number>();
-  for (const polygon of checked) {
-    for (const t of tilesUnder(landscape, polygon)) {
-      if (surfaceAt(landscape, t % landscape.size, Math.floor(t / landscape.size)) === 'water') {
-        waterTiles.add(t);
-      }
-    }
-  }
+  const waterTiles = waterTilesUnder(landscape, checked);
   if (waterTiles.size > 0) {
     const footprints = [...waterTiles]
       .sort((a, b) => a - b)
@@ -321,6 +454,10 @@ export function checkFortificationPlacement(
       );
     return { ...fail(FORT_OVER_WATER, { footprints }), ...shaped };
   }
+  // sráz, který nepřejde vojsko, neunese ani hradbu – čára se o něj jen opře koncem; hlídá se
+  // nová zem (vyhrazený pás nového opevnění a kusů vedených znovu), stojící úsek při vylepšení ne
+  const steep = steepCellsUnder(landscape, reserve === true ? checked : reservedPieces);
+  if (steep.length > 0) return { ...fail(FORT_TOO_STEEP, { footprints: steep }), ...shaped };
   const shapes = checked.map(freeShape);
   const free = checkFootprintFree(landscape, village, shapes, DWELLING_LAND);
   if (!free.ok) {
