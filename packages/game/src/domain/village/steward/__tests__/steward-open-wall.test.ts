@@ -8,17 +8,32 @@ import { SKELETON_PREMIUM_VERSIONS } from '../../../landscape/premium/__tests__/
 import { SKELETON_BAND_CASES } from '../../../landscape/skeleton/__tests__/skeleton-band';
 import { tileCenterWorld } from '../../../landscape/world';
 import { fortEnclosed, leakPath, villageEnclosure } from '../../../war/fort-enclosure';
+import { marchTerrain } from '../../../war/march-terrain';
 import { foundVillage } from '../../core/actions';
-import { startFortification } from '../../fortification/state/fortifications';
+import { finishFortification, startFortification } from '../../fortification/state/fortifications';
 import { NO_CRAFTS } from '../../core/productivity';
-import { stewardFortificationProposal } from '../../fortification/state/fortification-proposal';
-import { stewardOpenFortProposal } from '../../fortification/state/fortification-open-proposal';
+import {
+  fortificationCore,
+  stewardFortificationProposal,
+} from '../../fortification/state/fortification-proposal';
+import {
+  coreRingLengthM,
+  openFortLines,
+  stewardOpenFortProposal,
+} from '../../fortification/state/fortification-open-proposal';
+import type { Point } from '../../placement/polygon';
 import { STEWARD } from '../../rules/rules-steward';
 import type { VillageState } from '../../types';
 import { makeLandscape } from '../../__tests__/placement-fixtures';
 import { withBuiltFirstDwelling } from '../../__tests__/village-fixtures';
 import { fortificationStep } from '../steward-extras';
-import { fortLengthAs, refugeNeedM2, stewardFortificationFor } from '../steward-fortification';
+import {
+  fortLengthAs,
+  fortPlanOf,
+  refugeNeedM2,
+  stewardFortificationFor,
+  stewardMoatSection,
+} from '../steward-fortification';
 import { newSteward } from '../steward-state';
 import type { StewardContext } from '../steward';
 import type { StewardOutlook } from '../steward-outlook';
@@ -29,10 +44,12 @@ const EMPTY = packObstacles([], 16, 15);
 /** Dvorec na plošině – políčko (7, 7), svět ≈ (−7,5; −7,5). */
 const HOME = { x: -7.5, z: -7.5, rotation: 0 };
 
-const inBlock = (x: number, y: number): boolean => x >= 5 && x <= 10 && y >= 5 && y <= 9;
-/** Šíje 3 políčka (x = 7–9) od plošiny k okraji mapy – na sever (y ≥ 10) a na jih (y ≤ 4). */
-const north = (x: number, y: number): boolean => x >= 7 && x <= 9 && y >= 10;
-const south = (x: number, y: number): boolean => x >= 7 && x <= 9 && y <= 4;
+// Srázy leží mezi středy políček (výška je bilineární) – plošina je o políčko širší, než kam
+// dosáhne obvod kolem dvorce (hradba na srázu stát nesmí).
+const inBlock = (x: number, y: number): boolean => x >= 4 && x <= 11 && y >= 4 && y <= 10;
+/** Šíje 3 políčka (x = 7–9) od plošiny k okraji mapy – na sever (y ≥ 11) a na jih (y ≤ 3). */
+const north = (x: number, y: number): boolean => x >= 7 && x <= 9 && y >= 11;
+const south = (x: number, y: number): boolean => x >= 7 && x <= 9 && y <= 3;
 const up = (on: (x: number, y: number) => boolean): Landscape =>
   makeLandscape({ height: (x, y) => (on(x, y) ? 30 : 0) });
 
@@ -42,7 +59,7 @@ const spur = up((x, y) => inBlock(x, y) || north(x, y));
 /** Plošina se dvěma šíjemi. */
 const saddle = up((x, y) => inBlock(x, y) || north(x, y) || south(x, y));
 /** Široký hřbet: plošina přes 14 políček až k okraji – příčka je delší než obvod. */
-const ridge = up((x, y) => x >= 1 && x <= 14 && y >= 5);
+const ridge = up((x, y) => x >= 1 && x <= 14 && y >= 4);
 
 const OUTLOOK: StewardOutlook = {
   laborHa: Infinity,
@@ -209,9 +226,79 @@ describe('správce – hradba přes šíji proti obvodu', () => {
     ).toBeNull();
   });
 
-  it('Skalní meandr (seed 1235): dvě čáry plošinu uzavřou i na celé mapě, ale obvod je kratší', () => {
+  it('příčky se zkoušejí všechny – projde až devátá nejkratší', () => {
+    const s = village();
+    const core = fortificationCore(s, spur);
+    let asked = 0;
+    const found = openFortLines(marchTerrain(spur), {
+      core,
+      existing: [],
+      passages: { bridges: [], roads: [] },
+      minDistM: 10,
+      maxLengthM: 200,
+      place: (a, b) => {
+        if (asked++ < 8) return null;
+        const points: Point[] = [
+          [a.x, a.z],
+          [b.x, b.z],
+        ];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        return { points, lengthM: Math.sqrt(dx * dx + dz * dz) };
+      },
+    });
+    expect(asked).toBeGreaterThan(8);
+    expect(found?.lines).toHaveLength(1);
+  });
+
+  it('vodní příkop: hotový val přes šíji u vody správce napustí', () => {
+    // rybníček na plošině hned u šíje – hladina ve výšce plošiny, dno příkopu pod ní
+    const pond = makeLandscape({
+      height: (x, y) => (inBlock(x, y) || north(x, y) ? 30 : 0),
+      surface: (x, y) => (x === 6 && y === 10 ? 'water' : 'meadow'),
+    });
+    const line = stewardOpenFortProposal(
+      village(),
+      DAY,
+      pond,
+      EMPTY,
+      'rampart',
+      0,
+      STEWARD.fortMaxRings,
+      200,
+    )!.lines[0]!;
+    const started = startFortification(village(), DAY, pond, EMPTY, {
+      points: line,
+      kind: 'rampart',
+      open: true,
+    });
+    if (!started.ok) throw new Error(started.reason);
+    const s = started.state;
+    finish(s);
+    const fort = s.fortifications![0]!;
+    s.steward!.built = [...(s.steward!.built ?? []), fort.id];
+    expect(fortPlanOf(fort)).toMatchObject({ rampart: true, water: false });
+    expect(stewardMoatSection(pond, fort)).not.toBeNull();
+    // správce vylepšuje dál – napřed hradba na val, pak napustí příkop (úsek po úseku)
+    const works: string[] = [];
+    for (let k = 1; k <= 8 && !fortPlanOf(s.fortifications![0]!).water; k++) {
+      const day = DAY + k * STEWARD.everyDays;
+      fortificationStep(s, ctxOf(pond, day));
+      for (const c of s.constructions.filter((x) => x.kind === 'fortification')) {
+        works.push(c.fortWork ?? 'build');
+        c.done = c.cost;
+        finishFortification(s, c, day);
+      }
+      s.constructions = s.constructions.filter((c) => c.kind !== 'fortification');
+    }
+    expect(works).toContain('moat');
+    expect(fortPlanOf(s.fortifications![0]!).water).toBe(true);
+    expect(s.fortifications).toHaveLength(1);
+  });
+
+  it('Skalní meandr (seed 139): ves o dvou domech uzavřou čáry kratší než obvod', () => {
     const { landscape: l } = generateAcceptedLandscape(
-      1235,
+      139,
       SKELETON_PREMIUM_VERSIONS,
       'meander-spur',
       SKELETON_BAND_CASES.brod,
@@ -224,45 +311,70 @@ describe('správce – hradba přes šíji proti obvodu', () => {
       foundVillage({ seed: 5, day: DAY - 400, dwellingPosition: home }),
     );
     s.woodLogs = 50000;
+    // druhý dům 80 m na západ – obvod těsně kolem obou měří ≈ 269 m
+    const first = s.dwellings[0]!;
+    s.dwellings = [
+      first,
+      { ...first, id: first.id + 1, position: { ...first.position, x: first.position.x - 80 } },
+    ];
+    // obvod kolem domů postavit nejde (posvátný háj, skalní výchozy) – mezí čar je obvod těsně
+    // kolem jádra
+    const need = refugeNeedM2(s);
+    expect(
+      stewardFortificationProposal(s, DAY, l, obstacles, 'palisade', need, STEWARD.fortMaxRings),
+    ).toBeNull();
+    const limit = coreRingLengthM(s, l, 'palisade')!;
+    const open = stewardFortificationFor(s, l, obstacles, DAY, 'palisade')!;
+    // jedna čára přes šíji (≈ 232,5 m) – zátky ≈ 0,6 m v koutech srázu, které únik jen
+    // odklonily, správce vypustí
+    expect(open.lines).toHaveLength(1);
+    expect(open.lengthM).toBeGreaterThan(200);
+    expect(open.lengthM).toBeLessThan(limit);
+    for (const points of open.lines!) {
+      const started = startFortification(s, DAY, l, obstacles, {
+        points,
+        kind: 'palisade',
+        open: true,
+      });
+      if (!started.ok) throw new Error(started.reason);
+      s = started.state;
+    }
+    // uzávěra celé mapy: od obou domů se ven nedojde
+    const enc = villageEnclosure(l, s, DAY)!;
+    for (const d of s.dwellings) expect(leakPath(enc, d.position)).toBeNull();
+  }, 120_000);
+
+  it('Skalní meandr (seed 1235): čáry plošinu neuzavřou – správce staví obvod', () => {
+    const { landscape: l } = generateAcceptedLandscape(
+      1235,
+      SKELETON_PREMIUM_VERSIONS,
+      'meander-spur',
+      SKELETON_BAND_CASES.brod,
+    );
+    const obstacles = obstaclesOf(l);
+    const spot = promontoriesOf(l)[0]!.center;
+    const c = tileCenterWorld(l, Math.round(spot.x), Math.round(spot.y));
+    const home = { x: c.x, z: c.z, rotation: 0 };
+    const s = withBuiltFirstDwelling(
+      foundVillage({ seed: 5, day: DAY - 400, dwellingPosition: home }),
+    );
+    s.woodLogs = 50000;
     const need = refugeNeedM2(s);
     const ring = stewardFortificationProposal(
       s,
       DAY,
       l,
       obstacles,
-      'rampart',
+      'palisade',
       need,
       STEWARD.fortMaxRings,
     )!;
     // správce: čáry jsou delší než obvod – staví obvod jako dosud
-    expect(stewardFortificationFor(s, l, obstacles, DAY, 'rampart')).toEqual(ring);
-    // bez meze délky (hledá se ve stejném výřezu) vyjdou dvě čáry přes mezery mezi srázy
-    const open = stewardOpenFortProposal(
-      s,
-      DAY,
-      l,
-      obstacles,
-      'rampart',
-      need,
-      STEWARD.fortMaxRings,
-      1500,
-      ring.lengthM,
-    )!;
-    expect(open.lines).toHaveLength(2);
-    expect(open.lengthM).toBeGreaterThan(ring.lengthM);
-    expect(open.areaM2).toBeGreaterThanOrEqual(need);
-    for (const points of open.lines) {
-      const started = startFortification(s, DAY, l, obstacles, {
-        points,
-        kind: 'rampart',
-        open: true,
-      });
-      if (!started.ok) throw new Error(started.reason);
-      s = started.state;
-    }
-    // uzávěra celé mapy (ne výřezu): obě čáry uzavírají a od dvorce se ven nedojde
-    const enc = villageEnclosure(l, s, DAY)!;
-    expect(fortEnclosed(enc, 0) || fortEnclosed(enc, 1)).toBe(true);
-    expect(leakPath(enc, home)).toBeNull();
-  }, 60_000);
+    expect(stewardFortificationFor(s, l, obstacles, DAY, 'palisade')).toEqual(ring);
+    // ani s mezí 300 m (hledá se po celé mapě) plošinu čáry neuzavřou – mezery mezi srázy leží
+    // moc blízko u sebe a hradba na srázu stát nesmí
+    expect(
+      stewardOpenFortProposal(s, DAY, l, obstacles, 'palisade', need, STEWARD.fortMaxRings, 300),
+    ).toBeNull();
+  }, 120_000);
 });

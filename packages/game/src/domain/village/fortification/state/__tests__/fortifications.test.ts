@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BASE_STEEP, marchTerrain } from '../../../../war/march-terrain';
 import { dayIndexOf } from '../../../../calendar';
 import { packObstacles, type ObstaclePlacement } from '../../../../landscape';
 import { foundVillage } from '../../../core/actions';
@@ -36,6 +37,7 @@ import {
   FORT_OVER_BUILDING,
   FORT_OVER_WATER,
   FORT_TOO_SMALL,
+  FORT_TOO_STEEP,
   FORT_TOUCHES,
   checkFortificationPlacement,
 } from '../../../placement/placement';
@@ -239,6 +241,83 @@ describe('místo problému neprošlé kontroly', () => {
     );
     expect(touch.reason).toBe(FORT_TOUCHES);
     expect(touch.where?.footprints?.length).toBeGreaterThan(0);
+  });
+});
+
+describe('hradba na srázu (fortifications.md – Obvod, Sráz)', () => {
+  // sráz 30 m mezi středy políček 9 a 10 (svět x = 22,5–37,5 m) – 2 m/m, nad `CLIMB_SLOPE`
+  const cliff = makeLandscape({ height: (x) => (x >= 10 ? 30 : 0) });
+  const line = (toX: number): ReturnType<typeof checkFortificationPlacement> =>
+    checkFortificationPlacement(
+      cliff,
+      placementVillageOf(village(), DAY),
+      EMPTY,
+      [
+        [-60, 0],
+        [toX, 0],
+      ],
+      'palisade',
+      undefined,
+      undefined,
+      true,
+      true,
+    );
+
+  it('obvod přes sráz neprojde a ukáže buňky srázu', () => {
+    const over = checkFortificationPlacement(
+      cliff,
+      placementVillageOf(village(), DAY),
+      EMPTY,
+      sq(AREA, 'palisade'),
+      'palisade',
+    );
+    expect(over.reason).toBe(FORT_TOO_STEEP);
+    expect(over.where?.footprints?.length).toBeGreaterThan(0);
+    for (const cell of over.where!.footprints!) {
+      for (const [x] of cell) {
+        expect(x).toBeGreaterThanOrEqual(22.5 - 1.25);
+        expect(x).toBeLessThanOrEqual(37.5 + 1.25);
+      }
+    }
+    // tentýž obvod na rovině projde
+    expect(
+      checkFortificationPlacement(
+        landscape,
+        placementVillageOf(village(), DAY),
+        EMPTY,
+        sq(AREA, 'palisade'),
+        'palisade',
+      ).ok,
+    ).toBe(true);
+  });
+
+  it('otevřená čára se o sráz opře koncem, stát na něm nesmí', () => {
+    // konec 2,5 m před první buňkou srázu – čára projde a zahájí se
+    expect(line(20).ok).toBe(true);
+    expect(line(30).reason).toBe(FORT_TOO_STEEP);
+    // přes celý sráz na horní plošinu taky ne
+    expect(line(60).reason).toBe(FORT_TOO_STEEP);
+    const started = startFortification(village(), DAY, cliff, EMPTY, {
+      points: [
+        [-60, 0],
+        [20, 0],
+      ],
+      kind: 'palisade',
+      open: true,
+    });
+    expect(started.ok).toBe(true);
+  });
+
+  it('sráz se měří jako v mřížce pochodu – buňky srázu pod pásem jsou `BASE_STEEP`', () => {
+    const t = marchTerrain(cliff);
+    const over = line(60);
+    for (const cell of over.where!.footprints!) {
+      const x = (cell[0]![0] + cell[1]![0]) / 2;
+      const z = (cell[0]![1] + cell[3]![1]) / 2;
+      const i = Math.round((x - t.originX) / t.cellM);
+      const j = Math.round((z - t.originZ) / t.cellM);
+      expect(t.base[j * t.width + i]! & BASE_STEEP).toBe(BASE_STEEP);
+    }
   });
 });
 

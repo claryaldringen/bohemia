@@ -1,19 +1,29 @@
 // Ohyb čáry hradby kolem terénu, kde hradba stát nesmí (fortifications.md – Kreslení čáry): nejkratší
 // cesta po mřížce volných buněk mezi dvěma body hráče, zjednodušená na málo bodů (`bendPath` –
 // čistá funkce, co je „volné“, dodá volající). `fortLineBend` ji spojí s kontrolou jádra: terén,
-// přes který hradba nesmí, je voda, skalní výchoz (sráz je skála) a okraj krajiny.
+// přes který hradba nesmí, je voda, neprůchodný sráz, skalní výchoz a okraj krajiny.
+//
+// Překážku pozná ohyb dvakrát a obojí musí sedět: (1) důvod kontroly jádra u přímé spojnice je
+// v seznamu `FORT_BEND_REASONS` – jinak se neohýbá vůbec; (2) cestu kolem hledá po vlastní mřížce
+// terénu `fortTerrainBlocked` (kontrola jádra říká jen „neprojde“, ne kudy). Nový důvod z terénu
+// proto chce řádek v seznamu i pravidlo v `fortTerrainBlocked` (políčka – `tileBlocked`, sráz – `steepNear`).
 
 import {
   FORTIFICATIONS,
   FORT_OUTSIDE,
   FORT_OVER_OUTCROP,
   FORT_OVER_WATER,
+  FORT_TOO_STEEP,
+  CLIMB_SLOPE,
   OUTCROP_RADIUS_M,
+  WAR,
+  cellSlopeAtWorld,
   checkFortificationPlacement,
   obstacleStatus,
   obstaclesNear,
   obstaclesOf,
   reservedBand,
+  steepGapAt,
   surfaceAt,
   type FortKind,
   type Landscape,
@@ -102,6 +112,8 @@ export interface FortBend {
   corners: FortEditPoint[];
   /** Cesta po mřížce zjednodušená jen o body na přímce (drží se volných buněk těsněji). */
   dense: FortEditPoint[];
+  /** Celá cesta po mřížce buňku po buňce i s oběma konci – volající ji zjednoduší po svém. */
+  grid: FortEditPoint[];
 }
 
 /**
@@ -120,7 +132,7 @@ export function bendPath(
   let step = options.stepM ?? DEFAULTS.stepM;
   const free = (p: FortEditPoint, q: FortEditPoint): boolean =>
     segmentFree(p, q, blocked, step, a, b);
-  if (free(a, b)) return { corners: [], dense: [] };
+  if (free(a, b)) return { corners: [], dense: [], grid: [] };
   if (length < step * 2) return null;
   const margin = Math.max(options.marginM ?? DEFAULTS.marginM, length / 2);
   const minX = Math.min(a[0], b[0]) - margin;
@@ -216,7 +228,7 @@ export function bendPath(
     if (next < path.length - 1) corners.push(path[next]!);
     at = next;
   }
-  return { corners, dense: bendSimplified(path, SIMPLIFY_M).slice(1, -1) };
+  return { corners, dense: bendSimplified(path, SIMPLIFY_M).slice(1, -1), grid: path };
 }
 
 /** Je úsečka `p`–`q` volná? Vzorky po půl kroku; okolí konců čáry `a`, `b` se nehlídá. */
@@ -281,22 +293,83 @@ export function bendSimplified(
   return path.filter((_, i) => keep[i] === 1);
 }
 
-/** Důvody kontroly, které ohyb řeší – terén, ne stavby vsi (ty zůstávají chybou u kurzoru). */
-const BEND_REASONS: ReadonlySet<string> = new Set([
+/**
+ * Důvody kontroly jádra (`checkFortificationPlacement`), na které ohyb reaguje – terén, ne stavby
+ * vsi (ty zůstávají chybou u kurzoru). Další důvod z terénu = řádek sem a pravidlo do
+ * `fortTerrainBlocked`, ať cesta takový terén obejde.
+ */
+export const FORT_BEND_REASONS: readonly string[] = [
   FORT_OVER_WATER,
+  FORT_TOO_STEEP,
   FORT_OVER_OUTCROP,
   FORT_OUTSIDE,
-]);
+];
 
-/** O kolik dál od terénu, než sahá vyhrazený pás, cesta vede (m) – zkouší se postupně. */
-const BEND_SLACK_M = [2.5, 5];
+/**
+ * O kolik dál od terénu, než sahá vyhrazený pás, cesta vede (m) – zkouší se postupně. Větší odstup
+ * (10, 15) je pro široké hradby s velkým nejmenším poloměrem ohybu (`FORTIFICATIONS.minBendM` –
+ * roštová a val 8 m, komorová 10 m): cesta těsně kolem terénu má u konce opřeného o skálu nebo
+ * břeh ostrý roh, s odstupem je rameno od konce delší a oblouk se vejde.
+ */
+const BEND_SLACK_M = [2.5, 5, 10, 15];
+
+/**
+ * Hrubší zjednodušení cesty po mřížce (m, `bendSimplified`) – zkouší se po rozích a husté cestě:
+ * méně bodů dál od sebe dá křivce větší poloměr (kontrola jádra `FORT_SHARP` u širokých hradeb).
+ */
+const BEND_LOOSE_M = [2.5, 5];
 
 /** Nejmenší odstup od terénu u konce čáry (m) – konec se o sráz nebo břeh opírá. */
 const BEND_END_CLEARANCE_M = 1;
 
 /**
- * Smí kolem bodu (x, z) stát hradba s odstupem `clearanceM`? Hlídá totéž co kontrola jádra
- * z terénu: okraj krajiny, políčka vody a skalní výchozy (bez těch, které ves odstranila).
+ * Nesmí na políčku (tx, tz) stát hradba kvůli terénu? Voda; sráz se měří po buňkách pochodu
+ * (`steepNear`).
+ */
+function tileBlocked(landscape: Landscape, tx: number, tz: number): boolean {
+  return surfaceAt(landscape, tx, tz) === 'water';
+}
+
+/**
+ * Leží do odstupu `clearanceM` kolem bodu střed buňky pochodu na neprůchodném srázu? Tatáž
+ * buňka (`WAR.march.cellM`) a totéž měření (`cellSlopeAtWorld` nad `CLIMB_SLOPE`), jakým sráz hlídá
+ * kontrola umístění jádra (`FORT_TOO_STEEP`), a k tomu úzké mezery mezi srázy (`steepGapAt`).
+ * Sklon buňky se pamatuje.
+ */
+function steepNear(landscape: Landscape, clearanceM: number): (x: number, z: number) => boolean {
+  const cellM = WAR.march.cellM;
+  const extent = landscape.size * landscape.cellSizeM;
+  const width = Math.round(extent / cellM);
+  const origin = -extent / 2 + cellM / 2;
+  const steep = new Map<number, boolean>();
+  return (x, z) => {
+    const i0 = Math.max(0, Math.ceil((x - clearanceM - origin) / cellM));
+    const i1 = Math.min(width - 1, Math.floor((x + clearanceM - origin) / cellM));
+    const j0 = Math.max(0, Math.ceil((z - clearanceM - origin) / cellM));
+    const j1 = Math.min(width - 1, Math.floor((z + clearanceM - origin) / cellM));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const c = j * width + i;
+        let value = steep.get(c);
+        if (value === undefined) {
+          value =
+            cellSlopeAtWorld(landscape, origin + i * cellM, origin + j * cellM, cellM) >
+              CLIMB_SLOPE || steepGapAt(landscape, c);
+          steep.set(c, value);
+        }
+        if (value) return true;
+      }
+    }
+    return false;
+  };
+}
+
+/**
+ * Stojí kolem bodu (x, z) do odstupu `clearanceM` terén, kde hradba stát nesmí? Hlídá totéž co
+ * kontrola jádra z terénu, ale vlastním výpočtem po bodech (ne podle textu důvodu): okraj krajiny
+ * (bod blíž než odstup k okraji), políčka, kde hradba nestojí (`tileBlocked` – voda; kterékoli
+ * políčko čtverce ± odstup kolem bodu), a skalní výchozy (střed výchozu blíž než jeho poloměr
+ * + odstup; bez těch, které ves odstranila).
  */
 export function fortTerrainBlocked(
   landscape: Landscape,
@@ -308,6 +381,7 @@ export function fortTerrainBlocked(
   const obstacles = obstaclesOf(landscape);
   const status = obstacleStatus(village?.obstacleChanges);
   const reach = clearanceM + OUTCROP_RADIUS_M * 2;
+  const steep = steepNear(landscape, clearanceM);
   return (x, z) => {
     if (Math.abs(x) > half - clearanceM || Math.abs(z) > half - clearanceM) return true;
     const x0 = Math.max(0, Math.floor((x - clearanceM + half) / cell));
@@ -316,9 +390,10 @@ export function fortTerrainBlocked(
     const z1 = Math.min(landscape.size - 1, Math.floor((z + clearanceM + half) / cell));
     for (let tz = z0; tz <= z1; tz++) {
       for (let tx = x0; tx <= x1; tx++) {
-        if (surfaceAt(landscape, tx, tz) === 'water') return true;
+        if (tileBlocked(landscape, tx, tz)) return true;
       }
     }
+    if (steep(x, z)) return true;
     for (const i of obstaclesNear(obstacles, x - reach, z - reach, x + reach, z + reach)) {
       if (status.kindOf(obstacles, i) !== 'outcrop') continue;
       const radius = OUTCROP_RADIUS_M * obstacles.scale[i]! + clearanceM;
@@ -328,13 +403,26 @@ export function fortTerrainBlocked(
   };
 }
 
+/** Volby ohybu čáry (`fortLineBend`). */
+export interface FortLineBendOptions {
+  /** Důvody kontroly, které ohyb spustí (výchozí `FORT_BEND_REASONS`). */
+  reasons?: readonly string[];
+  /**
+   * Obrátí server čáru `line` při založení (vnitřek musí ležet vpravo – `orientOpenFort`)?
+   * Kontrola se pak dělá v jeho pořadí bodů – vyhrazený pás leží na stejné straně jako na serveru.
+   * Bez volby v pořadí kliků.
+   */
+  flipped?: (line: readonly FortEditPoint[]) => boolean;
+}
+
 /**
  * Ohne otevřenou čáru `points` mezi body `segment` a `segment + 1`, když přímá spojnice vede
  * terénem, kde hradba druhu `kind` stát nesmí (voda, skalní výchoz, okraj krajiny – důvody
- * `checkFortificationPlacement`): vloží mezi ně body cesty po nejbližším stavitelném terénu
- * (`bendPath`). Vrací nové body čáry; null – spojnice terénem nevede, cesta se nenašla, kus
- * s ohybem neprojde kontrolou, nebo by čára měla víc bodů, než smí (čára zůstane, jak je, a chybu
- * ukáže náhled u kurzoru).
+ * `checkFortificationPlacement` ze seznamu `FORT_BEND_REASONS`): vloží mezi ně body cesty po
+ * nejbližším stavitelném terénu (`bendPath` po mřížce `fortTerrainBlocked`). Vrací nové body čáry
+ * v pořadí hráče; null – spojnice terénem nevede, cesta se nenašla, kus s ohybem neprojde
+ * kontrolou, nebo by čára měla víc bodů, než smí (čára zůstane, jak je, a chybu ukáže náhled
+ * u kurzoru).
  */
 export function fortLineBend(
   landscape: Landscape,
@@ -342,24 +430,33 @@ export function fortLineBend(
   points: readonly FortEditPoint[],
   segment: number,
   kind: FortKind,
+  options: FortLineBendOptions = {},
 ): FortEditPoint[] | null {
   const a = points[segment];
   const b = points[segment + 1];
   if (!a || !b) return null;
-  const check = (line: readonly FortEditPoint[]): { ok: boolean; reason: string | null } =>
-    checkFortificationPlacement(
+  const reasons = options.reasons ?? FORT_BEND_REASONS;
+  const check = (
+    line: readonly FortEditPoint[],
+    flip: boolean,
+  ): { ok: boolean; reason: string | null } => {
+    const ordered = line.map(([x, z]): [number, number] => [x, z]);
+    return checkFortificationPlacement(
       landscape,
       village,
       obstaclesOf(landscape),
-      line.map(([x, z]): [number, number] => [x, z]),
+      flip ? ordered.reverse() : ordered,
       kind,
       undefined,
       undefined,
       undefined,
       true,
     );
-  const straight = check([a, b]);
-  if (straight.ok || straight.reason === null || !BEND_REASONS.has(straight.reason)) return null;
+  };
+  // kus mezi dvěma body se kontroluje ve směru celé čáry, jak ji seřadí server
+  const flip = options.flipped?.(points) ?? false;
+  const straight = check([a, b], flip);
+  if (straight.ok || straight.reason === null || !reasons.includes(straight.reason)) return null;
   const reserved = reservedBand(kind);
   const band = Math.max(reserved.inM, reserved.outM);
   let fallback: FortEditPoint[] | null = null;
@@ -375,14 +472,15 @@ export function fortLineBend(
       soft: (x, z) => nearEnd(x, z) && wide(x, z),
     });
     if (!path) continue;
-    for (const middle of [path.corners, path.dense]) {
+    const loose = BEND_LOOSE_M.map((m) => bendSimplified(path.grid, m).slice(1, -1));
+    for (const middle of [path.corners, path.dense, ...loose]) {
       if (middle.length === 0) continue;
       if (points.length + middle.length > FORTIFICATIONS.outline.maxPoints) continue;
-      if (!check([a, ...middle, b]).ok) continue;
+      if (!check([a, ...middle, b], flip).ok) continue;
       const bent = [...points.slice(0, segment + 1), ...middle, ...points.slice(segment + 1)];
       // křivka vede i podle sousedních bodů – celá čára může vyjít jinak než samotný kus
-      const whole = check(bent);
-      if (whole.ok || whole.reason === null || !BEND_REASONS.has(whole.reason)) return bent;
+      const whole = check(bent, options.flipped?.(bent) ?? false);
+      if (whole.ok || whole.reason === null || !reasons.includes(whole.reason)) return bent;
       fallback ??= bent;
     }
   }

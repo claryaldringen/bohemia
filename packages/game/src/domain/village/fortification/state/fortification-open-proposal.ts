@@ -21,8 +21,9 @@ import { fortOutlineOf, hullOffsetPoints } from '..';
 import { fortificationOutline } from '../outline';
 import {
   checkFortificationPlacement,
-  FORT_OUTSIDE,
-  FORT_OVER_WATER,
+  openFortTerrainReason,
+  openFortsClash,
+  type FortPlacementCheck,
 } from '../../placement/placement-fortifications';
 import { placementVillageOf } from '../../placement/placement-village';
 import type { Point } from '../../placement/polygon';
@@ -33,7 +34,8 @@ import { baseOffset, centroid, fortificationCore } from './fortification-proposa
 // Návrh otevřených hradeb správce (fortifications.md – Opevnění opřené o terén, Správce: čára přes
 // šíji proti obvodu; návrh Clauda 21. 12. 2026): od stavby jádra vsi vede cesta ven na okraj mapy
 // (`leakPath` uzávěry); v buňkách cesty se zkusí příčky od překážky k překážce (sráz, hluboká voda)
-// v osmi směrech a vezme se nejkratší, která leží dost daleko od jádra a projde kontrolou umístění.
+// v osmi směrech a vezme se nejkratší, která leží dost daleko od jádra a projde kontrolou umístění
+// (zkoušejí se všechny do zbývající meze délky – Martin 22. 12. 2026: „DOlaď ty věci co zbývají“).
 // S čarou se uzávěra spočte znovu a hledá se další cesta ven – dokud ves není uzavřená, nebo dokud
 // čáry nejsou delší než obvod (pak se zahodí). Jen det-math – počítá server i prohlížeč.
 
@@ -56,14 +58,18 @@ const DIRECTIONS: readonly (readonly [number, number])[] = (
   return [x / len, z / len] as const;
 });
 
-/** Kolik nejkratších příček jedné cesty ven se zkusí umístit (výkon, ne pravidlo hry). */
-const PLACE_TRIES = 4;
-/** Kolik naposledy použitých uzávěr drží paměť na jeden terén. */
-const MEMO_FIELDS = 32;
+/**
+ * Kolik buněk uzávěr drží paměť procesu dohromady (všechny terény) – ≈ 10 uzávěr celé mapy
+ * 128 × 128 políček (8 B na buňku ≈ 50 MB); výřez kolem vsi je mnohem menší. Výkon, ne pravidlo.
+ */
+const MEMO_CELLS = 6_000_000;
 
 /** Uzávěra čar s komponentami překážek (pro příčky) – čistá funkce terénu, průchodů a čar. */
 interface Field {
-  enc: FortEnclosure;
+  /** Odkud vyplnění zvenku do buňky přišlo (`FortEnclosure.from`; −2 = nedosažená). */
+  from: Int32Array;
+  /** Plocha, kterou čáry s terénem uzavírají (m²). */
+  areaM2: number;
   /** Číslo souvislé překážky buňky (sráz, voda a čáry hradeb; sousedé i úhlopříčně), −1 = volná. */
   comp: Int32Array;
   /** Všechny příčky cesty ven od buňky (klíč buňka) spočtené s paprsky do `capM`. */
@@ -85,7 +91,11 @@ interface Chord {
   order: number;
 }
 
-const fieldMemo = new WeakMap<Terrain, Map<string, Field>>();
+/** Paměť uzávěr celého procesu (od nejdéle nepoužité) – klíč číslo terénu, průchody a čáry. */
+const fieldMemo = new Map<string, Field>();
+let fieldMemoCells = 0;
+const terrainIds = new WeakMap<Terrain, number>();
+let terrainCount = 0;
 const barrierMemo = new WeakMap<Terrain, Map<string, Uint8Array>>();
 
 function cellAt(geo: MarchGeometry, p: Pos): number {
@@ -171,20 +181,30 @@ function fieldOf(
   passKey: string,
   lines: readonly EnclosureLine[],
 ): Field {
-  let memo = fieldMemo.get(t);
-  if (!memo) fieldMemo.set(t, (memo = new Map()));
-  const key = `${passKey}|${lines
+  let id = terrainIds.get(t);
+  if (id === undefined) terrainIds.set(t, (id = terrainCount++));
+  const key = `${id}|${passKey}|${lines
     .map((l) => `${l.open ? 'o' : 'c'}${l.line.map((p) => `${p.x},${p.z}`).join(';')}`)
     .join('|')}`;
-  return remember(
-    memo,
-    key,
-    () => {
-      const enc = terrainEnclosure(t, lines, passages);
-      return { enc, comp: components(enc), chords: new Map() };
-    },
-    MEMO_FIELDS,
-  );
+  const known = fieldMemo.get(key);
+  if (known) {
+    // naposledy použitá na konec – zahazuje se od nejdéle nepoužité
+    fieldMemo.delete(key);
+    fieldMemo.set(key, known);
+    return known;
+  }
+  const enc = terrainEnclosure(t, lines, passages);
+  let areaM2 = 0;
+  for (let f = 0; f < lines.length; f++) areaM2 += enclosureAreaM2(enc, f);
+  const field: Field = { from: enc.from, areaM2, comp: components(enc), chords: new Map() };
+  fieldMemo.set(key, field);
+  fieldMemoCells += field.from.length;
+  for (const [old, f] of fieldMemo) {
+    if (fieldMemoCells <= MEMO_CELLS || old === key) break;
+    fieldMemo.delete(old);
+    fieldMemoCells -= f.from.length;
+  }
+  return field;
 }
 
 /** První překážka terénu v polopřímce z `from` směrem `u` do `capM`; čára hradby či okraj – null. */
@@ -255,7 +275,7 @@ function chordsFrom(
         order: k * DIRECTIONS.length + d,
       });
     });
-    c = field.enc.from[c]!;
+    c = field.from[c]!;
     k++;
   }
   field.chords.set(start, { capM, chords });
@@ -308,6 +328,38 @@ function lineOf(points: readonly Point[]): EnclosureLine {
   return { open: true, line: points.map((p) => ({ x: p[0], z: p[1] })) };
 }
 
+/**
+ * Výsledek hledání bez zbytečných čar: hledání bere příčky od nejkratší, takže cestou přidá
+ * i krátké zátky v koutech srázu, které únik jen odkloní – jakmile ves uzavře delší čára, nic
+ * nedrží. Čára, bez které se od žádné stavby ven nedojde, se vypustí (v pořadí, jak přibývaly).
+ */
+function withoutIdle(
+  t: Terrain,
+  input: OpenFortSearch,
+  passKey: string,
+  centres: readonly Point[],
+  placed: readonly PlacedLine[],
+): OpenFortLines {
+  const fieldFor = (kept: readonly PlacedLine[]): Field =>
+    fieldOf(t, input.passages, passKey, [...input.existing, ...kept.map((l) => lineOf(l.points))]);
+  const enclosed = (field: Field): boolean =>
+    centres.every((p) => {
+      const c = cellAt(t, { x: p[0], z: p[1] });
+      return c < 0 || field.from[c] === -2;
+    });
+  let kept = [...placed];
+  for (const line of placed) {
+    if (kept.length === 1) break;
+    const rest = kept.filter((l) => l !== line);
+    if (enclosed(fieldFor(rest))) kept = rest;
+  }
+  return {
+    lines: kept.map((l) => l.points),
+    lengthM: kept.reduce((sum, l) => sum + l.lengthM, 0),
+    areaM2: fieldFor(kept).areaM2,
+  };
+}
+
 /** Jedno hledání: `closingFirst` bere napřed příčky, které se opírají o tutéž překážku. */
 function search(t: Terrain, input: OpenFortSearch, closingFirst: boolean): OpenFortLines | null {
   const passKey = passageKey(t, input.passages);
@@ -318,11 +370,10 @@ function search(t: Terrain, input: OpenFortSearch, closingFirst: boolean): OpenF
   for (;;) {
     const lines = [...input.existing, ...placed.map((l) => lineOf(l.points))];
     const field = fieldOf(t, input.passages, passKey, lines);
-    const { enc } = field;
     let start = -1;
     for (const p of centres) {
       const c = cellAt(t, { x: p[0], z: p[1] });
-      if (c >= 0 && enc.from[c] !== -2) {
+      if (c >= 0 && field.from[c] !== -2) {
         start = c;
         break;
       }
@@ -330,9 +381,7 @@ function search(t: Terrain, input: OpenFortSearch, closingFirst: boolean): OpenF
     if (start < 0) {
       // ven se nedojde od žádné stavby – bez nové čáry není co navrhovat
       if (placed.length === 0) return null;
-      let areaM2 = 0;
-      for (let f = 0; f < lines.length; f++) areaM2 += enclosureAreaM2(enc, f);
-      return { lines: placed.map((l) => l.points), lengthM: used, areaM2 };
+      return withoutIdle(t, input, passKey, centres, placed);
     }
     const chords = chordsFrom(t, field, barrier, start, input.maxLengthM - used)
       .filter((ch) =>
@@ -347,7 +396,9 @@ function search(t: Terrain, input: OpenFortSearch, closingFirst: boolean): OpenF
           x.order - y.order,
       );
     let next: PlacedLine | null = null;
-    for (const ch of chords.slice(0, PLACE_TRIES)) {
+    // od nejkratší, dokud některá neprojde kontrolou umístění – delší než zbývající mez délky
+    // příčky nejsou (`chordsFrom`)
+    for (const ch of chords) {
       next = input.place(ch.a, ch.b, placed);
       if (next) break;
     }
@@ -394,6 +445,7 @@ const windowMemo = new WeakMap<Terrain, Map<string, Terrain>>();
 /**
  * Výřez terénu `t` kolem staveb jádra `core` rozšířený o `reachM` (m) – buňky leží na buňkách
  * terénu. Okraj výřezu je pro uzávěru „venku“: co je uzavřené ve výřezu, je uzavřené i na mapě.
+ * Správce hledá po celé mapě – výřez slouží testům a měření.
  */
 function windowTerrain(t: Terrain, core: readonly (readonly Point[])[], reachM: number): Terrain {
   let x0 = Infinity;
@@ -440,6 +492,34 @@ function windowTerrain(t: Terrain, core: readonly (readonly Point[])[], reachM: 
   );
 }
 
+/** Kolik výsledků kontroly terénu drží paměť na jednu krajinu a druh. */
+const MEMO_TERRAIN_FITS = 20_000;
+const terrainFitMemo = new WeakMap<Landscape, Map<FortKind, Map<string, boolean>>>();
+
+/**
+ * Projde otevřená čára druhu `kind` přes dva body terénem (pás v krajině, mimo vodu a sráz –
+ * `openFortTerrainReason` s vnitřkem na obou stranách)? Čistá funkce krajiny – výsledky se
+ * pamatují v procesu (návrh se počítá každý tik správce pod hrozbou).
+ */
+function terrainFits(landscape: Landscape, kind: FortKind): (points: readonly Point[]) => boolean {
+  let kinds = terrainFitMemo.get(landscape);
+  if (!kinds) terrainFitMemo.set(landscape, (kinds = new Map()));
+  let memo = kinds.get(kind);
+  if (!memo) kinds.set(kind, (memo = new Map()));
+  const known = memo;
+  return (points) => {
+    const [a, b] = [points[0]!, points[1]!];
+    return remember(
+      known,
+      `${a[0]},${a[1]};${b[0]},${b[1]}`,
+      () =>
+        openFortTerrainReason(landscape, [a, b], kind) === null &&
+        openFortTerrainReason(landscape, [b, a], kind) === null,
+      MEMO_TERRAIN_FITS,
+    );
+  };
+}
+
 /**
  * Délka obvodu druhu `kind` těsně kolem jádra vsi (výchozí odstup návrhu) bez kontroly umístění –
  * mez práce pro čáry vsi, kolem které obvod postavit nejde; bez jádra null.
@@ -460,9 +540,12 @@ export function coreRingLengthM(
  * a jsou dohromady kratší než `maxLengthM` (délka obvodu); útočiště za nimi musí pojmout `needM2`
  * – jinak se čáry hledají dál od jádra (odstup po 5 m víc, nejvýš `maxSteps` kroků jako u obvodu).
  * Konec čáry stojí kousek před překážkou (do `openEndReachM` – opře se sám) tak, aby čára prošla
- * kontrolou umístění. Hledá se jen ve výřezu mapy do `reachM` (délka obvodu) od staveb jádra –
- * vzdálenější šíji správce nezvažuje (výkon: uzávěra výřezu místo celé mapy). Výřez bez srázu
- * a hluboké vody, ves bez jádra nebo nic nevyhoví – null.
+ * kontrolou umístění s vnitřkem na kterékoli straně; čáry téhož návrhu si nesmějí překážet
+ * (`openFortsClash`). Hledá se po celé mapě (Martin 22. 12. 2026: „DOlaď ty věci co zbývají“ –
+ * žádná mez dosahu navíc; návrh Clauda, 22. 12. 2026); `reachM` zúží hledání na výřez do této
+ * vzdálenosti od staveb jádra (jen testy a měření). Mapa bez srázu a hluboké vody, ves bez jádra
+ * nebo nic nevyhoví – null. Výsledek je čistá funkce vstupu – paměť procesu drží jen čisté
+ * mezivýsledky (uzávěry čar podle terénu, průchodů a čar; terén pod čarou podle krajiny).
  */
 export function stewardOpenFortProposal(
   state: VillageState,
@@ -473,12 +556,13 @@ export function stewardOpenFortProposal(
   needM2: number,
   maxSteps: number,
   maxLengthM: number,
-  reachM: number = maxLengthM,
+  reachM = Infinity,
 ): OpenFortLines | null {
   if (!(maxLengthM > 0)) return null;
   const core = fortificationCore(state, landscape);
   if (core.length === 0) return null;
-  const t = windowTerrain(marchTerrain(landscape), core, reachM);
+  const whole = marchTerrain(landscape);
+  const t = reachM === Infinity ? whole : windowTerrain(whole, core, reachM);
   if (!hasBarrier(t)) return null;
   const village = placementVillageOf(state, day);
   const existing = (state.fortifications ?? []).map((fort): EnclosureLine => {
@@ -488,36 +572,35 @@ export function stewardOpenFortProposal(
     return { open: fort.open === true, line };
   });
   const reach = FORTIFICATIONS.outline.openEndReachM;
-  // kontrola umístění je drahá – jedna čára se během návrhu (obě hledání, kroky odstupu) kontroluje jednou
-  const checked = new Map<string, PlacedLine | null>();
-  const place: OpenFortSearch['place'] = (a, b, placed) => {
-    const key = `${a.x},${a.z};${b.x},${b.z}|${placed.map((l) => l.points.join(';')).join('|')}`;
-    let known = checked.get(key);
-    if (known === undefined) {
-      known = placeLine(a, b, placed);
-      checked.set(key, known);
-    }
-    return known;
+  const fits = terrainFits(landscape, kind);
+  // kontrola umístění je drahá – jedna příčka se během návrhu (obě hledání, kroky odstupu)
+  // kontroluje jednou; s přijatými čarami návrhu se jen hlídá dotyk
+  const alone = new Map<string, PlacedLine | null>();
+  const check = (points: Point[]): FortPlacementCheck =>
+    checkFortificationPlacement(
+      landscape,
+      village,
+      obstacles,
+      points,
+      kind,
+      undefined,
+      undefined,
+      true,
+      true,
+    );
+  // stranu vnitřku určí až založení (`orientOpenFort`) a vyhrazený pás není souměrný – čára musí
+  // projít s vnitřkem na obou stranách
+  const bothWays = (points: Point[]): number | null => {
+    const one = check(points);
+    if (!one.ok || !one.outline) return null;
+    return check([points[1]!, points[0]!]).ok ? one.outline.lengthM : null;
   };
-  const placeLine = (a: Pos, b: Pos, placed: readonly PlacedLine[]): PlacedLine | null => {
+  const placeLine = (a: Pos, b: Pos): PlacedLine | null => {
     const dx = b.x - a.x;
     const dz = b.z - a.z;
     const len = Math.sqrt(dx * dx + dz * dz);
-    const others = {
-      ...village,
-      fortifications: [
-        ...(village.fortifications ?? []),
-        ...placed.map((l, k) => ({
-          id: -1 - k,
-          points: l.points,
-          open: true as const,
-          kind,
-          segments: [],
-        })),
-      ],
-    };
-    // konec čáry o buňku až `openEndReachM` před překážkou – co nejblíž, kde pás nestojí na vodě
-    // (jiný důvod kratší čára nespraví)
+    // konec čáry o buňku až `openEndReachM` před překážkou – co nejblíž, kde pás neleží mimo
+    // krajinu, na vodě ani na srázu (jiný důvod kratší čára nespraví)
     for (let trim = t.cellM; trim <= reach + 1e-9; trim += t.cellM) {
       if (!(len > 2 * trim)) return null;
       const ux = (dx / len) * trim;
@@ -526,21 +609,20 @@ export function stewardOpenFortProposal(
         [a.x + ux, a.z + uz],
         [b.x - ux, b.z - uz],
       ];
-      const check = checkFortificationPlacement(
-        landscape,
-        others,
-        obstacles,
-        points,
-        kind,
-        undefined,
-        undefined,
-        true,
-        true,
-      );
-      if (check.ok && check.outline) return { points, lengthM: check.outline.lengthM };
-      if (check.reason !== FORT_OVER_WATER && check.reason !== FORT_OUTSIDE) return null;
+      if (!fits(points)) continue;
+      const lengthM = bothWays(points);
+      return lengthM === null ? null : { points, lengthM };
     }
     return null;
+  };
+  const place: OpenFortSearch['place'] = (a, b, placed) => {
+    const key = `${a.x},${a.z};${b.x},${b.z}`;
+    let line = alone.get(key);
+    if (line === undefined) alone.set(key, (line = placeLine(a, b)));
+    if (!line || placed.length === 0) return line;
+    // s přijatými čarami návrhu si nesmí překážet (kontrola umístění je nezná)
+    const others = placed.map((l) => l.points);
+    return openFortsClash(landscape, line.points, kind, others) ? null : line;
   };
   const passages = enclosurePassages(state, day);
   for (let step = 0; step <= maxSteps; step++) {

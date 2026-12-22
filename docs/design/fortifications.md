@@ -829,6 +829,17 @@ obrana](#hradby-a-obrana-8-11-2026).
   takové místo zčervená a stavbu nejde položit (návrh Clauda; oblouk místo ostrého rohu jako
   všude ve hře).
 - **Plocha** uvnitř obvodu nejméně 900 m² – jako dřív 2 × 2 čtverce (návrh Clauda).
+- **Sráz:** hradba nestojí na srázu, který nepřejde vojsko (neprůchodný svah – paths.md, Cena
+  chůze; landscape.md – Sráz je skála). Martin 21. 12. 2026: „Čára, která povede terénem tak, že
+  by tam hradba nešla postavit, se ohne - to se bude hodit třeba přistavbě hradeb na sklaních
+  ostrozích.“; Martin 22. 12. 2026 k nedodělkům: „DOlaď ty věci co zbývají“. Jak (návrh Clauda, 22. 12. 2026): sráz se měří stejně jako v mřížce, po které chodí vojsko (buňka 2,5 m se spádem
+  nad mez neprůchodného svahu – žádné nové číslo); žádná taková buňka nesmí ležet středem ve
+  vyhrazeném pásu hradby. Platí tam, kde hradba zabírá novou zem – nový obvod i čára a úsek
+  vedený jinudy; důvod u kurzoru „Na srázu hradba stát nemůže.“ a buňky srázu červeně. Konec
+  otevřené čáry se o sráz opírá (Opevnění opřené o terén níž) – hradba končí před ním. Návrh
+  obvodu se srázu vyhne stejně jako vodě: zvětší odstup. Stojící hradby se zpětně nehlídají –
+  kontrola je jen při umístění a vylepšení stojícího úseku sráz nehlídá (nová hradba má celý
+  vyhrazený pás zkontrolovaný od založení).
 - **Místo problému:** návrh Clauda: místo problému se při kreslení ukáže červeně – kroužek kolem
   zatarasené branky, obrys obydlí v pásu, políčka vody a čtverce jiného opevnění; pravidla se
   nemění, hráč jen vidí, co přesně je špatně.
@@ -1329,6 +1340,19 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
   chce; při kreslení hra u kurzoru ukáže, že ves uzavřená není, a zvýrazní místo, kudy se dá
   projít. Dokud mezera zůstane, vojsko jí projde a útočiště nefunguje. Plošina se dvěma šíjemi
   dostane dvě čáry a chránit začnou, až stojí obě.
+- **Úzké mezery mezi srázy vojsko neprojde** (Martin 22. 12. 2026 – na otázku „Mají se úzké
+  mezery mezi sousedními srázy, kudy dnes projde jen jeden muž, zavřít už v terénu, takže tudy
+  vojsko neprojde a hradba tam není potřeba?“: „Ano“). Překážkou pro vojsko, výjezd, výpravu
+  i karavanu a oporou hradby je tak sráz **včetně těchto mezer**; hradba v mezeře stát nemůže
+  (jako na srázu), konec čáry se o ni opírá.
+  Přesná definice (návrh Clauda, 22. 12. 2026): terén pochodu má buňky 2,5 m. Volná buňka je
+  mezera, když má mezi osmi sousedy dva srázy naproti sobě – přes hranu, přes roh nebo šikmo
+  (mezi srázy je nejvýš úhlopříčka buňky, ≈ 3,5 m) – a na obou stranách mezi nimi volnou buňku,
+  takže je jediným spojením obou stran. Průchod široký dvě buňky zůstane, stejně kout srázu
+  a slepý výklenek. Nezavírá se buňka se zemskou stezkou (pás i osa), brod ani voda; břeh mezi
+  srázem a vodou zůstane volný. Pevná cesta vsi mezeru otevře stejně jako sráz. Zavírá se jednou
+  – zavřená buňka další nezavírá, zužující se rokle se tak zavře jen tam, kde je široká jednu
+  buňku. Krajina sama se nemění, jen z ní odvozený terén pochodu.
 - **Řeka nezamrzá** (Martin 21. 12. 2026 – na otázku, jestli nechat řeku nezamrzající, takže
   plošinu chrání celý rok: „Ano“). Zamrzá jen stojatý vodní příkop (prosinec až únor); řeku
   vojsko celý rok přejde jen brodem nebo po mostě.
@@ -1361,7 +1385,12 @@ Vše níž plyne z rozhodnutí výš a z dnešních pravidel hradeb; nové pravi
     V místech, kudy vede, správce zkouší příčky od překážky k překážce (sráz, hluboká voda)
     v osmi směrech a vezme nejkratší, která leží od staveb aspoň tak daleko jako obvod (pás
     hradby + 3 m) a smí tam stát (kontrola umístění jako u hráče; konec čáry stojí kousek před
-    překážkou, opře se sám). S čarou hledá další cestu ven – dokud ves není uzavřená. Napřed bere
+    překážkou, opře se sám). Zkouší příčky od nejkratší, dokud některá neprojde – všechny, které
+    se vejdou do zbývající meze délky (dřív jen čtyři nejkratší; Martin 22. 12. 2026: „DOlaď ty
+    věci co zbývají“). Čáry téhož návrhu si nesmějí překážet pásem. S čarou hledá další cestu
+    ven – dokud ves není uzavřená. Nakonec vypustí čáry, bez kterých ves zůstane uzavřená
+    (krátké zátky v koutech srázu, které cestu ven jen odklonily – návrh Clauda, 22. 12. 2026).
+    Napřed bere
     příčky, jejichž oba konce se opírají o tutéž překážku (šíje v ohybu řeky, hrdlo plošiny), a
     zkusí i pořadí „nejkratší napřed“; platí kratší výsledek. Čáry jsou rovné, ohýbá je jen hráč.
   - **Stejná ochrana:** čáry spolu s terénem uzavřou všechny stavby jádra a útočiště za nimi
@@ -1371,12 +1400,13 @@ Vše níž plyne z rozhodnutí výš a z dnešních pravidel hradeb; nové pravi
     obvod; jakmile by byly delší, správce je zahodí a staví obvod. Kde obvod postavit nejde
     (úzký hřbet), je mezí délka obvodu těsně kolem staveb. Hodnotu (přínos × horizont − cena)
     počítá z délky čar stejně jako u obvodu.
-  - **Dosah:** šíji dál od staveb, než měří obvod, správce nezvažuje (hledá ve výřezu mapy –
-    výkon); hráč ji postavit smí.
+  - **Dosah:** správce hledá po celé mapě – šíji zvažuje, ať leží jakkoli daleko; mezí je jen
+    délka čar (návrh Clauda, 22. 12. 2026 – žádná mez dosahu navíc; dřív jen výřez mapy do
+    vzdálenosti délky obvodu).
   - **Víc čar** = víc opevnění; správce je zahájí naráz. Která se nezahájí (klády), tu doplní,
     jakmile ostatní stojí – dokud ves není uzavřená, nic nevylepšuje. Pak všechny čáry vylepšuje
     stejně (vyšší hradba, val; plán = nejslabší z čar), jednu stavbu po druhé. Vodní příkop
-    u čáry nenapouští. Vedle hotových čar obvod nestaví.
+    napouští jako u obvodu – jen když voda dosáhne do všech dílů každé čáry (návrh Clauda, 22. 12. 2026). Vedle hotových čar obvod nestaví.
 
 #### Kreslení čáry (Martin 21. 12. 2026)
 
@@ -1441,37 +1471,41 @@ tlačítkem se začne stavět“
 
 ## Rozhodnutí
 
-| Rozhodnutí                                                                                                                      | Kdo                   |
-| ------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| Druhy: polský plot, palisáda (i vylepšením plotu), val s příkopem, plot / palisáda na valu                                      | Martin 3. 11.         |
-| Obvod kreslí hráč jako pole, zakulacené rohy, brány samy na cestách a klikem                                                    | Martin 3. 11.         |
-| ~~Násobky~~, cena na 100 m, životnost, prolomení, útočiště podle plochy                                                         | Martin 3. 11.         |
-| Správce staví opevnění jako jinou stavbu; ve scéně a v rozhraní podle odpovědí                                                  | Martin 3. 11.         |
-| Bez terénu, bez obléhání hladem                                                                                                 | Martin 3. 11.         |
-| ~~Obránce × 1,5 × násobek;~~ útočník uvnitř jen × 1,5; mezera jako otevřená brána                                               | návrh Clauda          |
-| Pás uvnitř plochy, šířky a poloměry, úsek 15 m, brána 4 m zdarma, aspoň jedna brána                                             | návrh Clauda          |
-| Postoje s opevněním, ~~přesila × násobek,~~ ~~brány se zavřou na 30 m~~ (12. 12. 2026)                                          | návrh Clauda          |
-| Útočiště – drobný dobytek čtvrt kusu, pořadí, zásoby, jámy                                                                      | návrh Clauda          |
-| Stavba po úsecích od brány, dřevo jako obydlí, robota napřed do opevnění                                                        | návrh Clauda          |
-| Přestavba úseků obyvateli, chátrání bez dřeva za 5 let, údržba a obnova valu, průlom                                            | návrh Clauda          |
-| Časy prolomení, 4 muži na místo, val čtvrtinovým tempem, NPC velitel                                                            | návrh Clauda          |
-| Hrozba ze signálů s poločasem 10 let, přínos, horizont, obvod správce                                                           | návrh Clauda          |
-| Celý obvod blokuje chůzi od zahájení stavby; vytyčení a výběr od 0 %                                                            | Martin 6. 11.         |
-| Násobek obrany zrušen – hradba jako překážka, správce usoudí, zda se vyplatí                                                    | Martin 8. 11.         |
-| Stupně na valu: plot, palisáda, palisáda s ochozem (jen vylepšením), roštová, komorová; val i dodatečně                         | Martin 8. 11.         |
-| Ceny komplet: palisáda 30, roštová 105, komorová 145 h na 1 m; kámen nová surovina                                              | Martin 8. 11.         |
-| Palisáda 2 kmeny na 1 m: 200 klád na 100 m, komplet 43 h na 1 m (430 čd na 100 m)                                               | Martin 9. 11.         |
-| Přechod podle druhu: plot přelézt / prosekat; palisáda žebříky, sekání, oheň, odkopání; hradby žebřík a podkop (komorová 1,5 ×) | Martin 8. 11.         |
-| Val: pomalý sestup a výstup, únava, oheň až po zasypání, odkopání ze dna; vodní příkop                                          | Martin 8. 11.         |
-| Ochoz – luk mužů rodu, kameny a oštěpy vesničanů, shazování žebříků; lezec znevýhodněný („A“); obsazení                         | Martin 8. 11.         |
-| Brány prosekat nebo vypálit; klešťová brána a věž od palisády výš                                                               | Martin 8. 11.         |
-| Tlačítko „Probít se“ zrušeno – obránce vede své muže sám (jako v 0 A.D.)                                                        | Martin 8. 12.         |
-| Čísla přechodu, souboje, krytu, únavy, obsazení 5 m, ochozu, údržby a ochrany pro správce                                       | návrh Clauda (8. 11.) |
-| Opevnění od začátku vyhradí pás pro všechna pozdější vylepšení (hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř)                 | Martin 12. 12.        |
-| Bránu zavírá a otevírá hráč, nebo správce při varování; brána zavřená i mimo boj, v boji se sama nezavře                        | Martin 12. 12.        |
-| Správce otevře své brány den po odchodu nepřítele; lidé rodu vsi zavřenou branou projdou; útočiště a práce vsi beze změny       | návrh Clauda          |
-| Hradba čárou: hráč kliká body, čára se ohne kolem terénu, spojnici jde uchopit a ohnout, stavbu spustí tlačítko                 | Martin 21. 12.        |
-| Dvě ikony kreslení (Obvod / Čára), ohyb hledaný po mřížce 2,5 m, zrušené rozpojení obvodu Ctrl + klikem                         | návrh Clauda          |
+| Rozhodnutí                                                                                                                      | Kdo                    |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Druhy: polský plot, palisáda (i vylepšením plotu), val s příkopem, plot / palisáda na valu                                      | Martin 3. 11.          |
+| Obvod kreslí hráč jako pole, zakulacené rohy, brány samy na cestách a klikem                                                    | Martin 3. 11.          |
+| ~~Násobky~~, cena na 100 m, životnost, prolomení, útočiště podle plochy                                                         | Martin 3. 11.          |
+| Správce staví opevnění jako jinou stavbu; ve scéně a v rozhraní podle odpovědí                                                  | Martin 3. 11.          |
+| Bez terénu, bez obléhání hladem                                                                                                 | Martin 3. 11.          |
+| ~~Obránce × 1,5 × násobek;~~ útočník uvnitř jen × 1,5; mezera jako otevřená brána                                               | návrh Clauda           |
+| Pás uvnitř plochy, šířky a poloměry, úsek 15 m, brána 4 m zdarma, aspoň jedna brána                                             | návrh Clauda           |
+| Postoje s opevněním, ~~přesila × násobek,~~ ~~brány se zavřou na 30 m~~ (12. 12. 2026)                                          | návrh Clauda           |
+| Útočiště – drobný dobytek čtvrt kusu, pořadí, zásoby, jámy                                                                      | návrh Clauda           |
+| Stavba po úsecích od brány, dřevo jako obydlí, robota napřed do opevnění                                                        | návrh Clauda           |
+| Přestavba úseků obyvateli, chátrání bez dřeva za 5 let, údržba a obnova valu, průlom                                            | návrh Clauda           |
+| Časy prolomení, 4 muži na místo, val čtvrtinovým tempem, NPC velitel                                                            | návrh Clauda           |
+| Hrozba ze signálů s poločasem 10 let, přínos, horizont, obvod správce                                                           | návrh Clauda           |
+| Celý obvod blokuje chůzi od zahájení stavby; vytyčení a výběr od 0 %                                                            | Martin 6. 11.          |
+| Násobek obrany zrušen – hradba jako překážka, správce usoudí, zda se vyplatí                                                    | Martin 8. 11.          |
+| Stupně na valu: plot, palisáda, palisáda s ochozem (jen vylepšením), roštová, komorová; val i dodatečně                         | Martin 8. 11.          |
+| Ceny komplet: palisáda 30, roštová 105, komorová 145 h na 1 m; kámen nová surovina                                              | Martin 8. 11.          |
+| Palisáda 2 kmeny na 1 m: 200 klád na 100 m, komplet 43 h na 1 m (430 čd na 100 m)                                               | Martin 9. 11.          |
+| Přechod podle druhu: plot přelézt / prosekat; palisáda žebříky, sekání, oheň, odkopání; hradby žebřík a podkop (komorová 1,5 ×) | Martin 8. 11.          |
+| Val: pomalý sestup a výstup, únava, oheň až po zasypání, odkopání ze dna; vodní příkop                                          | Martin 8. 11.          |
+| Ochoz – luk mužů rodu, kameny a oštěpy vesničanů, shazování žebříků; lezec znevýhodněný („A“); obsazení                         | Martin 8. 11.          |
+| Brány prosekat nebo vypálit; klešťová brána a věž od palisády výš                                                               | Martin 8. 11.          |
+| Tlačítko „Probít se“ zrušeno – obránce vede své muže sám (jako v 0 A.D.)                                                        | Martin 8. 12.          |
+| Čísla přechodu, souboje, krytu, únavy, obsazení 5 m, ochozu, údržby a ochrany pro správce                                       | návrh Clauda (8. 11.)  |
+| Opevnění od začátku vyhradí pás pro všechna pozdější vylepšení (hradba 8 m dovnitř a 7 m ven, val 15 m dovnitř)                 | Martin 12. 12.         |
+| Bránu zavírá a otevírá hráč, nebo správce při varování; brána zavřená i mimo boj, v boji se sama nezavře                        | Martin 12. 12.         |
+| Správce otevře své brány den po odchodu nepřítele; lidé rodu vsi zavřenou branou projdou; útočiště a práce vsi beze změny       | návrh Clauda           |
+| Hradba čárou: hráč kliká body, čára se ohne kolem terénu, spojnici jde uchopit a ohnout, stavbu spustí tlačítko                 | Martin 21. 12.         |
+| Dvě ikony kreslení (Obvod / Čára), ohyb hledaný po mřížce 2,5 m, zrušené rozpojení obvodu Ctrl + klikem                         | návrh Clauda           |
+| Hradba nestojí na srázu, který nepřejde vojsko (stejná mez a měření jako mřížka pochodu); konec čáry se o něj opírá             | Martin 21. a 22. 12.   |
+| Správce: všechny příčky do meze délky, hledání po celé mapě, vodní příkop i u čar                                               | návrh Clauda (22. 12.) |
+| Úzké mezery mezi srázy (průchod široký jednu buňku 2,5 m) vojsko neprojde – jsou překážkou jako sráz                            | Martin 22. 12.         |
+| Mezera = buňka se srázy naproti sobě a volnem na obou stranách; správce vypustí čáry, které nic neuzavírají                     | návrh Clauda (22. 12.) |
 
 ## Odpovědi Martina 3. 11. 2026
 

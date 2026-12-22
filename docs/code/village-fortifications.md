@@ -63,6 +63,23 @@ Dřívější obvod po čtvercích zůstal jen pro převod (`squares-outline.ts`
   `PlacementVillage` (+ obilné jámy); volá ho prohlížeč (`build-items.ts` – web-ui.md, Opevnění).
 - **`stewardFortificationProposal`** – celé jádro, odstup po 5 m (nejvýš `STEWARD.fortMaxRings`
   kroků), dokud návrh neprojde kontrolou a útočiště nepojme `refugeNeedM2`.
+- **Sráz** (fortifications.md – Obvod, Sráz; Martin 21. a 22. 12. 2026): `checkFortificationPlacement`
+  odmítne pás na neprůchodném srázu – `FORT_TOO_STEEP` („Na srázu hradba stát nemůže.“,
+  `where.footprints` = čtverce buněk srázu). `steepCellsUnder`: buňky mřížky pochodu
+  (`WAR.march.cellM`, středy jako `marchTerrain`) se středem v pásu, jejichž spád
+  `cellSlopeAtWorld` (`landscape/steep.ts` – středové rozdíly výšky přes buňku; tutéž funkci volá
+  `markSteep` mřížky pochodu) je nad `CLIMB_SLOPE` – žádné nové číslo – a úzké mezery mezi srázy
+  (`steepGapAt` – `BASE_GAP` terénu pochodu, war.md – terén krajiny; Martin 22. 12. 2026). Stěnu hor (`markMountainWall`)
+  kontrola nezná, jen skutečný spád. Hlídá se tam, kde hradba zabírá novou zem: celý vyhrazený pás
+  nového opevnění (obvod i čára) a kusy vedené znovu (`FortPieceRange` – úsek vedený jinudy,
+  mezera stavěná znovu); vylepšení stojícího úseku, val pod hradbu a palisáda z plotu sráz
+  nehlídají – stojící hradby se zpětně nekontrolují (nové opevnění má celý vyhrazený pás
+  zkontrolovaný od založení). Pořadí důvodů: krajina, dotyk, voda, sráz, stavby, výchoz, posvátné
+  místo. Návrhy (`proposeFortificationIn`, `stewardFortificationProposal`) se srázu vyhnou stejně
+  jako vodě a výchozu – zvětšením odstupu; žádný odstup neprojde → hráč dostane návrh s důvodem,
+  správce null. `openFortTerrainReason(landscape, points, kind)` – jen terénní část kontroly nové
+  čáry (krajina, voda, sráz) pro návrh správce. Testy: `state/__tests__/fortifications.test.ts`
+  („hradba na srázu“).
 
 ## Převod opevnění po čtvercích (`convert.ts`)
 
@@ -1103,7 +1120,7 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
   vést jinudy (`rerouteFortification` – jako obvod bez brány).
 - **Umístění** – `checkFortificationPlacement(…, reserve, open)`: poslední volitelný parametr; tvar
   přes `fortShapeError` (nejméně 2 body – `FORT_LINE_TOO_FEW`, ohyb, křížení, plocha se nehlídá),
-  ostatní kontroly (krajina, voda, stavby, výchoz, posvátné místo, pás) stejné. Dotyk s jiným
+  ostatní kontroly (krajina, voda, sráz, stavby, výchoz, posvátné místo, pás) stejné. Dotyk s jiným
   opevněním (`linesTouch` v `placement-fortifications.ts`): dva obvody jako dřív; s čárou křížení,
   blízkost bez obalení přes konec, nebo čára uvnitř cizího obvodu (návrh Clauda – obdoba „obvod
   v obvodu“). Vylepšení plotu, úseku a val pod hradbou předávají `open` opevnění.
@@ -1155,12 +1172,14 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
   a po puštění taženého bodu kreslené čáry (ne při pohybu myši, ne u obvodu) zkusí
   `fortLineBend(landscape, village, points, segment, kind)` spojnici ohnout. Samotný kus
   `[a, b]` se zkontroluje jako otevřená čára (`checkFortificationPlacement`); ohýbá se jen při
-  důvodech terénu – `FORT_OVER_WATER`, `FORT_OVER_OUTCROP` (skalní výchoz; sráz je skála)
-  a `FORT_OUTSIDE`. `bendPath(a, b, blocked)` hledá nejkratší cestu po mřížce (A*, krok 2,5 m, osm
+  důvodech terénu – `FORT_OVER_WATER`, `FORT_TOO_STEEP` (neprůchodný sráz), `FORT_OVER_OUTCROP`
+  (skalní výchoz) a `FORT_OUTSIDE` (seznam `FORT_BEND_REASONS`). `bendPath(a, b, blocked)` hledá nejkratší cestu po mřížce (A*, krok 2,5 m, osm
   směrů bez řezání rohů, okno kolem spojnice nejméně 40 m, nejvýš 40 000 buněk – jinak hrubší
-  krok); `blocked` je `fortTerrainBlocked` – voda, výchozy a okraj krajiny s odstupem
-  o vyhrazený pás druhu (`reservedBand`) + 2,5 m, pak + 5 m. U konců spojnice (konec čáry se opírá o sráz nebo břeh) stačí odstup 1 m, buňky tam jsou jen dražší (`soft`, krok × 4) – cesta od konce napřed vyjde na volnou zem. Z cesty zbudou rohy (`corners` – body,
-  mezi kterými je přímá spojnice volná), jinak hustší cesta (`dense`, `bendSimplified` s 1 m);
+  krok); `blocked` je `fortTerrainBlocked` – voda, sráz (`steepNear` – buňky pochodu se sklonem
+  nad `CLIMB_SLOPE` a úzké mezery mezi srázy `steepGapAt`, stejné měření jako kontrola jádra), výchozy a okraj krajiny s odstupem
+  o vyhrazený pás druhu (`reservedBand`) + 2,5 m, pak + 5, + 10 a + 15 m (široké hradby). U konců spojnice (konec čáry se opírá o sráz nebo břeh) stačí odstup 1 m, buňky tam jsou jen dražší (`soft`, krok × 4) – cesta od konce napřed vyjde na volnou zem. Z cesty zbudou rohy (`corners` – body,
+  mezi kterými je přímá spojnice volná), jinak hustší cesta (`dense`, `bendSimplified` s 1 m) a hrubší zjednodušení (2,5 a 5 m) pro
+  druhy s velkým nejmenším poloměrem ohybu;
   kus s ohybem musí projít kontrolou. Bez cesty nebo bez prošlého kusu vrací `null` – čára zůstane
   a chybu ukáže náhled. Vložené body jsou běžné body čáry. Server se nemění – dostane výsledné
   body.
@@ -1201,19 +1220,41 @@ open)`, cena a brány jako u obvodu; obrys čáry jsou vnější a vnitřní okr
   `FortificationPanel.test.tsx`; e2e „hráč postaví hradbu přes šíji“ (`e2e/fortification.spec.ts`).
 - **Správce** (`fortification/state/fortification-open-proposal.ts`; návrh: Opevnění opřené
   o terén – Správce): `stewardOpenFortProposal(state, day, landscape, obstacles, kind, needM2,
-maxSteps, maxLengthM, reachM)` → `OpenFortLines` (`lines`, `lengthM`, `areaM2`) nebo null. Počítá
-  ve výřezu terénu pochodu (`windowTerrain` – obal staveb jádra + `reachM`, okraj výřezu = venku,
-  takže co je uzavřené ve výřezu, je uzavřené i v `fortEnclosure` celé mapy); výřez bez srázu
-  a hluboké vody (`hasBarrier`) → null hned. `openFortLines(terrain, OpenFortSearch)` je čisté
-  hledání nad terénem: `terrainEnclosure` se stojícími a už přijatými čarami → první stavba jádra,
-  od které se dojde ven (`from`) → `chordsFrom` (paprsky v osmi směrech `DIRECTIONS` z buněk
-  cesty ven po první překážku, `closing` = oba konce na téže souvislé překážce – `components`)
-  → filtr odstupu od jádra (`minDistM` = `baseOffset(kind)` + krok × `stewardGrowStepM`) → nejvýš
-  `PLACE_TRIES` nejkratších zkusí `place` (`checkFortificationPlacement(…, open = true)`, konec
-  2,5–7,5 m před překážkou; dál se zkracuje jen kvůli vodě a okraji krajiny) → znovu, dokud
-  ves není uzavřená nebo délka nedosáhne `maxLengthM`. Dvě hledání (`closing` napřed / nejkratší
-  napřed), platí kratší. Paměť jen čistá: uzávěry podle výřezu, buněk otevřených průchody
-  (`passageKey`) a čar (`fieldOf`, nejvýš `MEMO_FIELDS`), příčky podle uzávěry a buňky; kontroly
-  umístění se nepamatují mezi voláními (závisí na celé vsi). `terrainBarrier` je kvůli tomu
-  exportovaný z `war/fort-enclosure.ts`, `baseOffset` a `centroid` z `fortification-proposal.ts`.
+maxSteps, maxLengthM, reachM?)` → `OpenFortLines` (`lines`, `lengthM`, `areaM2`) nebo null. Počítá
+  nad terénem pochodu celé mapy (`marchTerrain`; Martin 22. 12. 2026: „DOlaď ty věci co zbývají“ –
+  žádná mez dosahu navíc, návrh Clauda); `reachM` zúží hledání na výřez (`windowTerrain` – obal
+  staveb jádra + `reachM`, okraj výřezu = venku) jen pro testy a měření. Mapa bez srázu a hluboké
+  vody (`hasBarrier`) → null hned. `openFortLines(terrain, OpenFortSearch)` je čisté hledání nad
+  terénem: `terrainEnclosure` se stojícími a už přijatými čarami → první stavba jádra, od které
+  se dojde ven (`from`) → `chordsFrom` (paprsky v osmi směrech `DIRECTIONS` z buněk cesty ven po
+  první překážku do zbývající meze délky, `closing` = oba konce na téže souvislé překážce –
+  `components`) → filtr odstupu od jádra (`minDistM` = `baseOffset(kind)` + krok ×
+  `stewardGrowStepM`) → `place` zkouší příčky od nejkratší, dokud některá neprojde (dřívější strop
+  čtyř nejkratších je pryč) → znovu, dokud ves není uzavřená nebo délka nedosáhne `maxLengthM`
+  → `withoutIdle` vypustí čáry, bez kterých se od žádné stavby ven nedojde (zátky v koutech
+  srázu, které únik jen odklonily; délka a plocha se počítají ze zbylých).
+  Dvě hledání (`closing` napřed / nejkratší napřed), platí kratší. **Umístění příčky**: konec
+  2,5–7,5 m před překážkou – nejmenší zkrácení, při kterém pás neleží mimo krajinu, na vodě ani
+  na srázu (`openFortTerrainReason` s vnitřkem na obou stranách – `terrainFits`), pak jednou celá
+  kontrola `checkFortificationPlacement(…, open = true)` s body tam i zpět (stranu vnitřku určí až
+  `orientOpenFort` a vyhrazený pás není souměrný); s už přijatými čarami návrhu se hlídá jen
+  `openFortsClash` (dotyk křivek a překryv vyhrazených pásů na obě strany – založená čára by
+  další odmítla „Stojí tu opevnění.“). Paměť procesu jen čistá: uzávěry podle terénu, buněk
+  otevřených průchody (`passageKey`) a čar (`fieldOf` – jedna paměť pro všechny terény od nejdéle
+  nepoužité, nejvýš `MEMO_CELLS` buněk ≈ 10 uzávěr celé mapy; drží `from`, plochu a `comp`), příčky
+  podle uzávěry a buňky, terén pod čarou podle krajiny a druhu (`terrainFits`, nejvýš
+  `MEMO_TERRAIN_FITS`); celé kontroly umístění se pamatují jen během jednoho volání (závisí na celé
+  vsi). `terrainBarrier` je kvůli tomu exportovaný z `war/fort-enclosure.ts`, `baseOffset`
+  a `centroid` z `fortification-proposal.ts`. Vodní příkop u čar: `fortificationStep` ho napouští
+  jako u obvodu (`stewardMoatSection` každé čáry – jen když voda dosáhne do všech dílů všech čar,
+  které ho nemají; `upgradeIntent` první takové čáry).
+  **Změřeno 22. 12. 2026** (Skalní meandr, seedy 139 a 1235, mapa 128 × 128 políček, jeden
+  `stewardFortificationFor` na druh; stroj při měření silně vytížený jinými běhy – load přes 80,
+  čísla jsou horní odhad): studené volání 26–670 ms (uzávěra celé mapy na každou sadu čar), zahřáté
+  2–15 ms u vsi o jednom domě, 13–106 ms u vsi o dvou domech 80 m od sebe (mez ≈ 270–310 m; čas
+  berou celé kontroly umístění dlouhých čar, které se mezi voláními nepamatují). Výřez místo celé
+  mapy zahřáté volání nezlevní řádově (mez 300 m: 21 × 55 ms, 4,5 × 9 ms), proto se hledá po celé
+  mapě. Seed 139, ves o dvou domech, palisáda: 4 čáry 234,3 m (tři zátky ≈ 0,6 m v mezerách mezi
+  buňkami srázu a čára 232,5 m) proti mezi 269 m; val tam čarami uzavřít nejde (široký pás). Seed
+  1235: čáry plošinu neuzavřou ani s mezí 900 m – správce staví obvod.
   Testy: `steward/__tests__/steward-open-wall.test.ts`.

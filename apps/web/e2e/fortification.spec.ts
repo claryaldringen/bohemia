@@ -6,6 +6,7 @@ import {
   fortSections,
   fortSegments,
   fortificationOutline,
+  obstacleStatus,
   obstaclesOf,
   outlineOf,
   outlinePointAt,
@@ -78,9 +79,15 @@ async function drag(page: Page, from: Pt, to: Pt): Promise<void> {
   await page.mouse.up();
 }
 
+/** Do kolika m od zemnice ves v testu nemá skalní výchozy (návrh obvodu i kreslené čáry). */
+const NO_OUTCROP_M = 200;
+
 /**
  * Hráč se zemnicí, pevnou cestou přes její střed (z západu na východ) a kládami; pohled na ves
- * oddálený, ať je obvod celý v záběru. Vrátí stav a střed zemnice.
+ * oddálený, ať je obvod celý v záběru. Vrátí stav a střed zemnice. Krajina sídla má při každém
+ * běhu jiný seed (`seeds()` serveru je náhoda), takže navržený obvod občas trefil skalní výchoz
+ * („Stojí tu skalní výchoz“) – výchozy kolem zemnice jsou proto ve stavu vsi odstraněné
+ * (`clearedObstacles`; platí pro server i prohlížeč).
  */
 async function villageWithRoad(
   page: Page,
@@ -111,6 +118,14 @@ async function villageWithRoad(
     spots: [],
   };
   state.roads = { ...(state.roads ?? { roads: [] }), roads: [road] } as VillageState['roads'];
+  const layer = obstaclesOf(s.landscape);
+  const kinds = obstacleStatus(undefined);
+  const cleared = new Set((state.clearedObstacles ?? []).map((c) => c.id));
+  for (let i = 0; i < layer.count; i++) {
+    if (kinds.kindOf(layer, i) !== 'outcrop' || cleared.has(layer.id[i]!)) continue;
+    if (Math.hypot(layer.x[i]! - home[0], layer.z[i]! - home[1]) > NO_OUTCROP_M) continue;
+    (state.clearedObstacles ??= []).push({ id: layer.id[i]!, day: state.lastDay });
+  }
   await writeVillageState(s.settlementId, state);
   await pollVillage(page);
   // kolečkem se oddálí (u okraje okna by se kamera posouvala) – kamera po zoomu ještě dojíždí
@@ -323,10 +338,12 @@ test('návrh palisády kolem vsi – tah bodu mění cenu, klik přidá a Ctrl +
 // Hradba přes šíji (fortifications.md – Opevnění opřené o terén, Návrh hradby přes šíji; Martin
 // 21. 12. 2026): Ctrl + klik na obvod mezi body ho rozpojí v otevřenou čáru; na louce nic
 // neuzavírá – varování u kurzoru a cesta ven, postavit ale jde.
-test('hráč postaví hradbu přes šíji – ikona Čára, kliky bodů, tah za spojnici, varování „neuzavírá“ a cesta ven, kladivo položí otevřenou hradbu, panel', async ({
+test('hráč postaví hradbu přes šíji – ikona Čára, kliky bodů, spojená čára svítí jako Obvod, tah za spojnici, varování „neuzavírá“ a cesta ven, kladivo položí otevřenou hradbu, panel', async ({
   page,
 }) => {
-  test.setTimeout(300_000);
+  // nejdelší test souboru (dvojí kreslení čáry) – na vytíženém stroji trvala jen příprava vsi
+  // a scény přes 200 s
+  test.setTimeout(480_000);
   const { settlementId, home, showVillage } = await villageWithRoad(page, 'hradba-sije');
   const points = await startPalisade(page);
   await closeUp(page, home);
@@ -354,18 +371,38 @@ test('hráč postaví hradbu přes šíji – ikona Čára, kliky bodů, tah za 
   // hráč kliká jednotlivé body (místa tří sousedních bodů dřívějšího návrhu – louka u vsi);
   // každý klik přidá bod na konec čáry
   const targets = [points[0]!, points[1]!, points[2]!];
-  for (const [i, target] of targets.entries()) {
-    const at = await screenOf(page, target);
-    await page.mouse.move(at.x - 3, at.y - 2);
-    await page.mouse.click(at.x, at.y);
-    await expect.poll(async () => (await fortPoints(page)).length).toBe(i + 1);
-    if (i === 0) await expect(confirm).toHaveAttribute('aria-disabled', 'true');
-  }
-  const drawn = await fortPoints(page);
-  drawn.forEach((p, i) => {
-    expect(Math.hypot(p[0] - targets[i]![0], p[1] - targets[i]![1])).toBeLessThan(2);
-  });
-  expect(await page.evaluate(() => window.__bohemiaE2E!.fortOpen?.())).toBe(true);
+  const clickTargets = async (): Promise<Pt[]> => {
+    for (const [i, target] of targets.entries()) {
+      const at = await screenOf(page, target);
+      await page.mouse.move(at.x - 3, at.y - 2);
+      await page.mouse.click(at.x, at.y);
+      await expect.poll(async () => (await fortPoints(page)).length).toBe(i + 1);
+      if (i === 0) await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    }
+    const line = await fortPoints(page);
+    line.forEach((p, i) => {
+      expect(Math.hypot(p[0] - targets[i]![0], p[1] - targets[i]![1])).toBeLessThan(2);
+    });
+    expect(await page.evaluate(() => window.__bohemiaE2E!.fortOpen?.())).toBe(true);
+    return line;
+  };
+  const closedLine = await clickTargets();
+
+  // klik na první bod čáru spojí v obvod – svítí ikona Obvod (ikony ukazují, co editor drží)
+  const first = await screenOf(page, closedLine[0]!);
+  await page.mouse.move(first.x - 3, first.y - 2);
+  await page.mouse.click(first.x, first.y);
+  await expect.poll(() => page.evaluate(() => window.__bohemiaE2E!.fortOpen?.())).toBe(false);
+  await expect(loopMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(lineMode).toHaveAttribute('aria-pressed', 'false');
+  expect(await fortPoints(page)).toEqual(closedLine);
+  // ikona Čára u obvodu začne novou prázdnou čáru
+  await lineMode.click();
+  await expect(lineMode).toHaveAttribute('aria-pressed', 'true');
+  await expect(loopMode).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => page.evaluate(() => window.__bohemiaE2E!.fortOpen?.())).toBe(true);
+  expect(await fortPoints(page)).toHaveLength(0);
+  const drawn = await clickTargets();
 
   // čáru jde uchopit a ohnout: stisk a tažení na spojnici vloží bod a rovnou ho táhne
   const [p0, p1] = [drawn[0]!, drawn[1]!];

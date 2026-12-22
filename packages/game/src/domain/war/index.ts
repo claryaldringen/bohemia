@@ -3,6 +3,7 @@ export * from './strength';
 export * from './fight-strength';
 export * from './protection';
 export * from './march-grid';
+export { steepGapAt } from './march-terrain';
 export * from './fort-enclosure';
 export { forestInterior, withoutClearings } from './dense-forest';
 export { forestDoorFor, forestRegionAt } from './forest-regions';

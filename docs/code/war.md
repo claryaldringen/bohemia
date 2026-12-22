@@ -145,7 +145,15 @@ villageIds }` a zavřenou branou vsi na mapě, která lidem `own` patří (ves v
      k horám mimo mezery ± 10 políček u bodů řeky a stezky; landscape.md – Strany k horám a stěna
      hor), jsou `BASE_STEEP` i s vodou a brodem potoka (`markMountainWall`) – vojsko, výjezd, výprava
      ani karavana mapu na straně k horám neopustí, jen mezerou; průsek stezky krajiny pás otevře jen
-     tam, kudy vede (od bodu v mezeře); výřez bez `mountains` nic nemění. Předběžná síta
+     tam, kudy vede (od bodu v mezeře); výřez bez `mountains` nic nemění. **Úzké mezery mezi
+     srázy** (fortifications.md – Opevnění opřené o terén; Martin 22. 12. 2026) zavře po stezce
+     krajiny `closeSteepGaps`: volná buňka (`base` 0 – bez vody, brodu, průseku i osy), která má
+     mezi osmi sousedy dva srázy naproti sobě (o 3 nebo 4 sousedy dokola – přes hranu, přes roh,
+     šikmo; sráz = `BASE_STEEP` bez `BASE_AXIS`) a mezi nimi z obou stran volného souseda přes
+     hranu, dostane `BASE_STEEP | BASE_GAP` – čtenáři mřížky (`marchGrid`, `terrainBarrier`,
+     návrh správce) ji berou jako sráz, `BASE_GAP` jen říká proč (`steepGapAt` pro kontrolu
+     umístění hradby a ohyb čáry na webu). Jeden průchod nad původními srázy – zavřená buňka další
+     nezavírá. Testy: `war/__tests__/march-gaps.test.ts`. Předběžná síta
      výsledek nemění (test „terén se sítem = terén bez síta“, seedy 1–3): voda se přesně počítá jen
      u buněk, jejichž bod hrubé sítě po 10 m leží blízko břehu, svah jen tam, kde ho dovolí mez
      spádu čtverců výšek 3 × 3 kolem (výška je bilineární mezi středy políček). Vodu a brody terénu
