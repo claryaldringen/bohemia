@@ -32,6 +32,7 @@ export {
 } from './wetlands';
 export { detAtan2, detCos, detSin, length2 } from './det-math';
 export {
+  cellSlopeAtWorld,
   CLIMB_SLOPE,
   isSteepAt,
   SLOPE_GRID_PER_TILE,

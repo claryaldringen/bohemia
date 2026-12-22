@@ -886,15 +886,26 @@ export function fortificationStep(state: VillageState, ctx: StewardContext): voi
       if (one === null) return;
       length += one;
     }
-    // vodní příkop u otevřené hradby správce nenapouští
+    // vodní příkop jako u obvodu (Martin 22. 12. 2026: „DOlaď ty věci co zbývají“) – jen když
+    // voda dosáhne do všech dílů každé čáry, která ho ještě nemá; napouští se úsek po úseku
+    const plans = forts.map(fortPlanOf);
+    const moats = forts.map((f, i) =>
+      plans[i]!.rampart && !plans[i]!.water ? stewardMoatSection(ctx.landscape, f) : null,
+    );
+    const fill =
+      from.rampart && !from.water && plans.every((plan, i) => plan.water || moats[i] !== null);
     const higher = walls.filter((w) => from.wall === null || wallRank(w) > wallRank(from.wall));
     for (const wall of [from.wall, ...higher]) {
       for (const rampart of from.rampart ? [true] : [false, true]) {
-        const plan: FortPlan = { wall, rampart, water: rampart && from.water };
-        if (samePlan(plan, from)) continue;
-        let intent: BuildIntent | null = null;
-        for (const f of forts) intent ??= upgradeIntent(f.id, fortPlanOf(f), plan, null);
-        if (intent) consider(plan, from, length, intent);
+        for (const water of fill ? [false, true] : [from.water]) {
+          const plan: FortPlan = { wall, rampart, water: rampart && water };
+          if (samePlan(plan, from)) continue;
+          let intent: BuildIntent | null = null;
+          forts.forEach((f, i) => {
+            intent ??= upgradeIntent(f.id, plans[i]!, plan, moats[i]!);
+          });
+          if (intent) consider(plan, from, length, intent);
+        }
       }
     }
   } else if (own) {

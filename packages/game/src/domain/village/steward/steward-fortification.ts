@@ -335,7 +335,6 @@ export function stewardOpenLinesFor(
     refugeNeedM2(state),
     STEWARD.fortMaxRings,
     limit - standing,
-    limit,
   );
   const first = open?.lines[0];
   return open && first ? { points: first, lengthM: open.lengthM, lines: open.lines } : null;
