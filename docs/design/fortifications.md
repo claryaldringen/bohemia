@@ -1353,6 +1353,11 @@ skála; „Pěšina by na takovém svahu neměla jít postavit. Takže ani vesni
   srázem a vodou zůstane volný. Pevná cesta vsi mezeru otevře stejně jako sráz. Zavírá se jednou
   – zavřená buňka další nezavírá, zužující se rokle se tak zavře jen tam, kde je široká jednu
   buňku. Krajina sama se nemění, jen z ní odvozený terén pochodu.
+  Plošina, na kterou vede jen taková mezera, je uzavřená pro vojsko i pro vlastní výpravy vsi,
+  dokud tam hráč nepostaví pevnou cestu (Martin 23. 12. 2026 – na otázku „Má plošina, na kterou
+  vede jen průchod pro jednoho muže, zůstat pro vojsko i vlastní výpravy uzavřená, dokud tam
+  hráč nepostaví pevnou cestu?“: „Ano“). Změřeno na 40 mapách: plošina, kam se vejde dům
+  (≈ 500–1 000 m²), vznikla na třech – skalní meandr a dva horské průsmyky.
 - **Řeka nezamrzá** (Martin 21. 12. 2026 – na otázku, jestli nechat řeku nezamrzající, takže
   plošinu chrání celý rok: „Ano“). Zamrzá jen stojatý vodní příkop (prosinec až únor); řeku
   vojsko celý rok přejde jen brodem nebo po mostě.
