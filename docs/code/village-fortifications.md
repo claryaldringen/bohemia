@@ -1179,7 +1179,9 @@ Hradba smí být otevřená čára od srázu k srázu (k řece) místo uzavřen�
   nad `CLIMB_SLOPE` a úzké mezery mezi srázy `steepGapAt`, stejné měření jako kontrola jádra), výchozy a okraj krajiny s odstupem
   o vyhrazený pás druhu (`reservedBand`) + 2,5 m, pak + 5, + 10 a + 15 m (široké hradby). U konců spojnice (konec čáry se opírá o sráz nebo břeh) stačí odstup 1 m, buňky tam jsou jen dražší (`soft`, krok × 4) – cesta od konce napřed vyjde na volnou zem. Z cesty zbudou rohy (`corners` – body,
   mezi kterými je přímá spojnice volná), jinak hustší cesta (`dense`, `bendSimplified` s 1 m) a hrubší zjednodušení (2,5 a 5 m) pro
-  druhy s velkým nejmenším poloměrem ohybu;
+  druhy s velkým nejmenším poloměrem ohybu; neprojde-li žádná, zkusí se hrubě zjednodušené cesty se
+  zaoblenými rohy (`bendRounded` – oblouk o poloměru 1,25 × nejmenší poloměr druhu z bodů po 10 m;
+  komorová hradba s koncem těsně u skály);
   kus s ohybem musí projít kontrolou. Bez cesty nebo bez prošlého kusu vrací `null` – čára zůstane
   a chybu ukáže náhled. Vložené body jsou běžné body čáry. Server se nemění – dostane výsledné
   body.

@@ -1301,9 +1301,13 @@ Návrh: [fortifications.md – Rozhraní](../design/fortifications.md); jádro a
   - **Široké hradby** (nejmenší poloměr ohybu `FORTIFICATIONS.minBendM` – roštová a val 8 m,
     komorová 10 m): odstup cesty od terénu se zkouší 2,5 → 5 → 10 → 15 m (`BEND_SLACK_M`) a vedle
     rohů (`corners`) a husté cesty (`dense`) i hrubší zjednodušení celé cesty po mřížce
-    (`FortBend.grid`, `BEND_LOOSE_M` 2,5 a 5 m) – méně bodů dál od sebe dá větší oblouk. Test
-    `fort-bend.test.ts` (7 spojnic × 6 druhů, tůň a skalní ostroh): ohne se vše kromě komorové
-    hradby s koncem 4 m od skály (tam zůstane chyba u kurzoru).
+    (`FortBend.grid`, `BEND_LOOSE_M` 2,5 a 5 m) – méně bodů dál od sebe dá větší oblouk. Když
+    neprojde nic, zkusí se tytéž cesty se **zaoblenými rohy** (`bendRounded` – roh hrubě
+    zjednodušené cesty nahradí body kruhového oblouku o poloměru 1,25 × nejmenší poloměr druhu,
+    krok 10 m; `BEND_ROUND_FACTOR`, `BEND_ROUND_STEP_M`): křivka vedená jediným bodem v pravoúhlém
+    rohu má v měřítku kontroly jádra (`outlineBend`) poloměr jen ≈ 6–9 m, ať je odstup jakýkoli –
+    komorové hradbě s koncem u skály proto odstup sám nepomohl. Test `fort-bend.test.ts` (7 spojnic
+    × 6 druhů, tůň a skalní ostroh): ohne se vše, komorová s koncem 4 m od skály zaoblenými rohy.
   - **Strana pásu jako na serveru** (`build-items.ts` – `fortLineFlipped`): server čáru při
     založení seřadí vnitřkem vpravo (`orientOpenFort`) a vyhrazený pás je nesouměrný, proto náhled
     (`fortPointsPlacement`) i ohyb (volba `flipped`) kontrolují čáru ve stejném pořadí – strana

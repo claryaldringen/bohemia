@@ -294,6 +294,83 @@ export function bendSimplified(
 }
 
 /**
+ * Zaoblí rohy lomené čáry: každý vnitřní bod nahradí body kruhového oblouku o poloměru `radiusM`,
+ * který se dotýká obou sousedních úseček (krok po oblouku nejvýš `stepM`). Oblouk smí zabrat celý
+ * úsek ke konci čáry a polovinu úseku k sousednímu rohu – kde se nevejde, je poloměr menší. První
+ * a poslední bod zůstávají; bod na přímce (bez zatáčky) vypadne.
+ */
+export function bendRounded(
+  path: readonly FortEditPoint[],
+  radiusM: number,
+  stepM: number,
+): FortEditPoint[] {
+  if (path.length <= 2) return [...path];
+  const out: FortEditPoint[] = [path[0]!];
+  // bod oblouku shodný s předchozím (oblouk od konce čáry, dva oblouky na jednom rameni) se nepřidá
+  const add = (q: FortEditPoint): void => {
+    const prev = out[out.length - 1]!;
+    if (Math.hypot(q[0] - prev[0], q[1] - prev[1]) >= 1e-6) out.push(q);
+  };
+  const last = path.length - 1;
+  for (let i = 1; i < last; i++) {
+    const p = path[i]!;
+    const before = path[i - 1]!;
+    const after = path[i + 1]!;
+    const lenIn = Math.hypot(before[0] - p[0], before[1] - p[1]);
+    const lenOut = Math.hypot(after[0] - p[0], after[1] - p[1]);
+    if (lenIn === 0 || lenOut === 0) continue;
+    // jednotkové směry z rohu zpět a dál; cos úhlu zatáčky = −(u · v)
+    const ux = (before[0] - p[0]) / lenIn;
+    const uz = (before[1] - p[1]) / lenIn;
+    const vx = (after[0] - p[0]) / lenOut;
+    const vz = (after[1] - p[1]) / lenOut;
+    const cosTurn = Math.max(-1, Math.min(1, -(ux * vx + uz * vz)));
+    const turn = Math.acos(cosTurn);
+    if (turn < 1e-3) continue;
+    // obrat zpět (úhel 180°) oblouk mezi úsečky nedostane – bod zůstane
+    if (cosTurn < -0.999) {
+      add(p);
+      continue;
+    }
+    const tanHalf = Math.sqrt((1 - cosTurn) / (1 + cosTurn));
+    const tangent = Math.min(
+      radiusM * tanHalf,
+      i === 1 ? lenIn : lenIn / 2,
+      i === last - 1 ? lenOut : lenOut / 2,
+    );
+    const radius = tangent / tanHalf;
+    // střed oblouku leží na ose úhlu ve vzdálenosti poloměr ÷ cos(půl zatáčky) od rohu
+    const bx = ux + vx;
+    const bz = uz + vz;
+    const bLen = Math.hypot(bx, bz);
+    const toCenter = Math.hypot(radius, tangent);
+    const cx = p[0] + (bx / bLen) * toCenter;
+    const cz = p[1] + (bz / bLen) * toCenter;
+    const sx = p[0] + ux * tangent - cx;
+    const sz = p[1] + uz * tangent - cz;
+    // směr otáčení: zatáčka vlevo (kladný vektorový součin směru příjezdu a odjezdu) = proti hodinám
+    const sign = -ux * vz + uz * vx > 0 ? 1 : -1;
+    const n = Math.max(1, Math.ceil((radius * turn) / stepM));
+    for (let k = 0; k <= n; k++) {
+      const angle = (sign * turn * k) / n;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      add([cx + sx * cos - sz * sin, cz + sx * sin + sz * cos]);
+    }
+  }
+  // oblouk, který zabral celé rameno, končí v posledním bodě – ten zůstane jednou
+  const end = path[last]!;
+  while (
+    out.length > 1 &&
+    Math.hypot(out[out.length - 1]![0] - end[0], out[out.length - 1]![1] - end[1]) < 1e-6
+  ) {
+    out.pop();
+  }
+  out.push(end);
+  return out;
+}
+
+/**
  * Důvody kontroly jádra (`checkFortificationPlacement`), na které ohyb reaguje – terén, ne stavby
  * vsi (ty zůstávají chybou u kurzoru). Další důvod z terénu = řádek sem a pravidlo do
  * `fortTerrainBlocked`, ať cesta takový terén obejde.
@@ -318,6 +395,16 @@ const BEND_SLACK_M = [2.5, 5, 10, 15];
  * méně bodů dál od sebe dá křivce větší poloměr (kontrola jádra `FORT_SHARP` u širokých hradeb).
  */
 const BEND_LOOSE_M = [2.5, 5];
+
+/**
+ * Zaoblené rohy (`bendRounded`) – zkouší se až nakonec, když žádná cesta výš neprojde: poloměr
+ * oblouku jako násobek nejmenšího poloměru ohybu druhu a krok bodů po oblouku (m). Křivka vedená
+ * jediným bodem v pravoúhlém rohu má v měřítku kontroly jádra (`outlineBend`) poloměr jen ≈ 6–9 m,
+ * ať jsou ramena jakkoli dlouhá – komorové hradbě (10 m) u konce opřeného o skálu nestačí; oblouk
+ * z víc bodů ano.
+ */
+const BEND_ROUND_FACTOR = 1.25;
+const BEND_ROUND_STEP_M = 10;
 
 /** Nejmenší odstup od terénu u konce čáry (m) – konec se o sráz nebo břeh opírá. */
 const BEND_END_CLEARANCE_M = 1;
@@ -460,6 +547,20 @@ export function fortLineBend(
   const reserved = reservedBand(kind);
   const band = Math.max(reserved.inM, reserved.outM);
   let fallback: FortEditPoint[] | null = null;
+  // vložené body `middle` projdou kontrolou kusu: celá čára s nimi, když projde i ona (nebo neprojde
+  // z jiného důvodu než kvůli terénu); jinak null a čára zůstane v záloze
+  const accepted = (middle: readonly FortEditPoint[]): FortEditPoint[] | null => {
+    if (middle.length === 0) return null;
+    if (points.length + middle.length > FORTIFICATIONS.outline.maxPoints) return null;
+    if (!check([a, ...middle, b], flip).ok) return null;
+    const bent = [...points.slice(0, segment + 1), ...middle, ...points.slice(segment + 1)];
+    // křivka vede i podle sousedních bodů – celá čára může vyjít jinak než samotný kus
+    const whole = check(bent, options.flipped?.(bent) ?? false);
+    if (whole.ok || whole.reason === null || !reasons.includes(whole.reason)) return bent;
+    fallback ??= bent;
+    return null;
+  };
+  const grids: FortEditPoint[][] = [];
   const tight = fortTerrainBlocked(landscape, village, BEND_END_CLEARANCE_M);
   for (const slack of BEND_SLACK_M) {
     // u konců spojnice stačí malý odstup (konec čáry se opírá o sráz nebo břeh – pás hradby vede
@@ -472,16 +573,20 @@ export function fortLineBend(
       soft: (x, z) => nearEnd(x, z) && wide(x, z),
     });
     if (!path) continue;
+    grids.push(path.grid);
     const loose = BEND_LOOSE_M.map((m) => bendSimplified(path.grid, m).slice(1, -1));
     for (const middle of [path.corners, path.dense, ...loose]) {
-      if (middle.length === 0) continue;
-      if (points.length + middle.length > FORTIFICATIONS.outline.maxPoints) continue;
-      if (!check([a, ...middle, b], flip).ok) continue;
-      const bent = [...points.slice(0, segment + 1), ...middle, ...points.slice(segment + 1)];
-      // křivka vede i podle sousedních bodů – celá čára může vyjít jinak než samotný kus
-      const whole = check(bent, options.flipped?.(bent) ?? false);
-      if (whole.ok || whole.reason === null || !reasons.includes(whole.reason)) return bent;
-      fallback ??= bent;
+      const bent = accepted(middle);
+      if (bent) return bent;
+    }
+  }
+  // nic neprošlo – tytéž cesty se zaoblenými rohy (široké hradby s koncem těsně u skály nebo břehu)
+  const radius = FORTIFICATIONS.minBendM[kind] * BEND_ROUND_FACTOR;
+  for (const grid of grids) {
+    for (const m of BEND_LOOSE_M) {
+      const rounded = bendRounded(bendSimplified(grid, m), radius, BEND_ROUND_STEP_M);
+      const bent = accepted(rounded.slice(1, -1));
+      if (bent) return bent;
     }
   }
   return fallback;
