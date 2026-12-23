@@ -17,6 +17,7 @@ import { fortLineFlipped, fortPointsPlacement } from '../build-items';
 import {
   FORT_BEND_REASONS,
   bendPath,
+  bendRounded,
   bendSimplified,
   fortLineBend,
   fortTerrainBlocked,
@@ -472,7 +473,7 @@ describe('ohyb širokých hradeb (nejmenší poloměr ohybu)', () => {
     ],
   ];
 
-  it('všechny druhy se ohnou kolem tůně i ostrohu; jen komorová s koncem u ostrohu ne', () => {
+  it('všechny druhy se ohnou kolem tůně i ostrohu', () => {
     const failed: string[] = [];
     for (const [name, landscape, line] of CASES) {
       for (const kind of KINDS) {
@@ -481,8 +482,95 @@ describe('ohyb širokých hradeb (nejmenší poloměr ohybu)', () => {
         if (!bent || !checkLine(landscape, bent, kind).ok) failed.push(`${name} – ${kind}`);
       }
     }
-    // komorová hradba (poloměr ohybu 10 m) se od konce 4 m od skály neotočí – chyba zůstane
-    expect(failed).toEqual(['konec u ostrohu – chamber']);
+    expect(failed).toEqual([]);
+  });
+
+  it('komorová s koncem 4 m od skály: projde až cesta se zaoblenými rohy', () => {
+    const line = CASES.find(([name]) => name === 'konec u ostrohu')![2];
+    const bent = fortLineBend(spur, EMPTY, line, 0, 'chamber')!;
+    expect(checkLine(spur, bent, 'chamber').ok).toBe(true);
+    expect(bent[0]).toEqual(line[0]);
+    expect(bent[bent.length - 1]).toEqual(line[1]);
+    // od konce u skály vede čára od ní (na západ) a žádný bod se neopakuje
+    expect(bent[1]![0]).toBeLessThan(line[0]![0] - 2);
+    for (let i = 1; i < bent.length; i++) {
+      expect(
+        Math.hypot(bent[i]![0] - bent[i - 1]![0], bent[i]![1] - bent[i - 1]![1]),
+      ).toBeGreaterThan(1);
+    }
+    // oblouk je z víc bodů než roh cesty užší hradby (hrazená 9 bodů)
+    expect(bent.length).toBeGreaterThan(9);
+    expect(bent.length).toBeLessThanOrEqual(20);
+  });
+});
+
+describe('zaoblení rohů lomené čáry', () => {
+  const corner: FortEditPoint[] = [
+    [0, 0],
+    [40, 0],
+    [40, 40],
+  ];
+
+  it('pravoúhlý roh nahradí oblouk daného poloměru, konce zůstanou', () => {
+    const rounded = bendRounded(corner, 10, 4);
+    expect(rounded[0]).toEqual([0, 0]);
+    expect(rounded[rounded.length - 1]).toEqual([40, 40]);
+    const arc = rounded.slice(1, -1);
+    // čtvrtkruh 15,7 m po nejvýš 4 m = 4 kroky, 5 bodů; střed (30, 10)
+    expect(arc).toHaveLength(5);
+    for (const p of arc) expect(Math.hypot(p[0] - 30, p[1] - 10)).toBeCloseTo(10, 9);
+    expect(arc[0]![0]).toBeCloseTo(30, 9);
+    expect(arc[0]![1]).toBeCloseTo(0, 9);
+    expect(arc[4]![0]).toBeCloseTo(40, 9);
+    expect(arc[4]![1]).toBeCloseTo(10, 9);
+    // zatáčka na druhou stranu vyjde zrcadlově
+    const mirror = bendRounded(
+      corner.map(([x, z]): FortEditPoint => [x, -z]),
+      10,
+      4,
+    );
+    expect(mirror).toHaveLength(rounded.length);
+    mirror.forEach((p, i) => {
+      expect(p[0]).toBeCloseTo(rounded[i]![0], 9);
+      expect(p[1]).toBeCloseTo(-rounded[i]![1], 9);
+    });
+  });
+
+  it('krátké rameno poloměr zmenší; bod na přímce vypadne', () => {
+    // rameno ke konci čáry 6 m smí oblouk zabrat celé – poloměr 6 m místo 10
+    const short: FortEditPoint[] = [
+      [34, 0],
+      [40, 0],
+      [40, 40],
+    ];
+    const arc = bendRounded(short, 10, 4).slice(1, -1);
+    for (const p of arc) expect(Math.hypot(p[0] - 34, p[1] - 6)).toBeCloseTo(6, 9);
+    // oblouk začíná v prvním bodě čáry – ten se neopakuje
+    expect(Math.hypot(arc[0]![0] - 34, arc[0]![1])).toBeGreaterThan(1);
+    // mezi dvěma rohy má každý jen půl společného ramene
+    const zigzag: FortEditPoint[] = [
+      [0, 0],
+      [40, 0],
+      [40, 10],
+      [80, 10],
+    ];
+    const both = bendRounded(zigzag, 10, 4);
+    expect(both.some((p) => Math.abs(p[0] - 40) < 1e-9 && Math.abs(p[1] - 5) < 1e-9)).toBe(true);
+    expect(
+      bendRounded(
+        [
+          [0, 0],
+          [20, 0],
+          [40, 0],
+        ],
+        10,
+        4,
+      ),
+    ).toEqual([
+      [0, 0],
+      [40, 0],
+    ]);
+    expect(bendRounded([corner[0]!, corner[1]!], 10, 4)).toEqual([corner[0], corner[1]]);
   });
 });
 
