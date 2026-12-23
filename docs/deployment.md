@@ -4,6 +4,9 @@ Hra běží na doméně **game.tyrovsti.cz**. Martin 23. 12. 2026: „Vidím to 
 jen pro mé kamarády, proto také doména 3. řádu. Bude to takový betatestovací provoz, abychom mohli
 hru vyladit“.
 
+Registrace je otevřená, bez omezení na pozvánku (Martin 23. 12. 2026: „Registrace nebudeme nijak
+omezovat“).
+
 Do tohoto dokumentu ani nikam jinam do repa nepatří IP adresy, hesla ani přístupy k serveru – repo
 je veřejné. Tajemství žijí jen v `apps/web/.env.local` na serveru.
 
