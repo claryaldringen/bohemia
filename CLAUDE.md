@@ -68,9 +68,8 @@ do gitu (po smazání by ho vytvořil znovu).
 - **Worker:** `apps/worker` – samostatný Node proces (`tsx`), který průběžně dopočítává vsi hráčů
   (use-case `advanceWorldStep`), i když nikdo není online; `npm run dev` ho pouští s webem
 
-**Plánováno (zatím neexistuje):**
-
-- Odesílání skutečných e-mailů
+- **E-maily:** SMTP přes `nodemailer` (`apps/web/lib/mail.ts`, `SMTP_URL` a `MAIL_FROM`); bez nich
+  se ve vývoji jen vypisují do terminálu
 
 ## Struktura repa
 
@@ -146,7 +145,9 @@ název). Pravidla a rozhodnutí jsou v `docs/design/`.
 **Krajina a deterministická vrstva**
 
 - Krajina se generuje po vrstvách (`generateLandscape`), pásmo srovnatelnosti hlídá `checkBand`.
-  Uložené sídlo nese seed přijatého pokusu. **Po ostrém spuštění se existující vrstva nesmí
+  Uložené sídlo nese seed přijatého pokusu. **V betě 2027 se krajina upravovat smí** (Martin 23. 12. 2026: „Smíš krajinu upravovat“) – opravy generátoru přímo v současné vrstvě a přepis
+  zlatých otisků; změnu, která rozbije už založené vsi, Martinovi ohlásit předem (svět se pak
+  založí znovu). Po skončení bety platí: **po ostrém spuštění se existující vrstva nesmí
   změnit** – jen nová verze vrstvy nebo nová vrstva; zlaté otisky krajiny a překážek hlídají
   všechny verze (`CURRENT_LAYER_VERSIONS`, `PREVIOUS_…`, `INITIAL_…`).
 - Vrstvu překážek (stromy, keře, kameny jsou herní data), síť pěšin, vozovou síť a mřížky staveb
@@ -154,7 +155,7 @@ název). Pravidla a rozhodnutí jsou v `docs/design/`.
   ESLint v těchto souborech zakazuje `Math.sin/cos/atan2/hypot/log` i `**`). Co všechno vyžaduje
   novou verzi vrstvy překážek: `docs/code/landscape.md`.
 - **Graf kostry světa** (odvodnění, uzly stezek, body na okraji, čísla `SKELETON`, `WORLD_SEED`)
-  se po ostrém spuštění nemění – prázdná políčka by dostala jiný výřez než uložená sídla; hlídá ho
+  se po ostrém spuštění nemění (v betě 2027 jen s ohlášením Martinovi a novým založením světa) – prázdná políčka by dostala jiný výřez než uložená sídla; hlídá ho
   zlatý otisk kostry (`docs/design/world-skeleton.md`).
 
 **Scéna (Babylon)**
@@ -292,8 +293,9 @@ apps/web, apps/worker           vstupní body – spojí adaptéry s use-casy (c
 
 ## Lokální vývoj a nasazení
 
-**Zatím se vyvíjí a běží jen lokálně.** Nasazení na VPS se řeší až později – do té doby nic
-nenasazovat ani nepřipravovat produkční infrastrukturu.
+**Hra se nasazuje na `game.tyrovsti.cz`** – rok 2027 jako betatest pro Martinovy kamarády
+(Martin 23. 12. 2026). Postup, prostředí a zálohy: [docs/deployment.md](docs/deployment.md),
+soubory pro Caddy a PM2 v `deploy/`. Na server se nasazuje jen na Martinův pokyn.
 
 - **Databáze lokálně:** PostgreSQL 17 z Homebrew (`postgresql@17`, běží jako služba na
   `127.0.0.1:5432`, uživatel `postgres` bez hesla). Databáze `bohemia` (vývoj) a `bohemia_test`
@@ -301,10 +303,5 @@ nenasazovat ani nepřipravovat produkční infrastrukturu.
   `/opt/homebrew/opt/postgresql@17/bin/psql`.
 - **`apps/web/.env.local`** (mimo git) drží `BETTER_AUTH_SECRET` a `BETTER_AUTH_URL`; vzor
   všech proměnných je v `apps/web/.env.example`.
-- **Později:** Hetzner VPS (PostgreSQL už tam je), PM2 + Caddy, Next.js ve standalone režimu.
-  Až se bude nasazovat, popsat v `docs/deployment.md`. Nezapomenout: skutečné odesílání
-  e-mailů, `BETTER_AUTH_SECRET` a `DATABASE_URL` v produkci, Google redirect URI pro produkční
-  doménu a `advanced.ipAddress` v Better Auth (za Caddy věřit jen jeho `X-Forwarded-For`, jinak
-  jde omezení pokusů o přihlášení obejít podvrženou IP), SSE `/api/events` za Caddy bez bufferování (ověřit, že `encode`
-  odpověď nedrží) a `LISTEN` mimo PgBouncer v režimu transakcí (`docs/code/server-events.md` –
-  Nasazení).
+- **Na serveru:** PostgreSQL, PM2 + Caddy, web přes `next start` za Caddy, worker vedle něj –
+  podrobnosti jen v `docs/deployment.md`.

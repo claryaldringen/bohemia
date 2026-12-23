@@ -1,0 +1,23 @@
+# Caddy před hrou (docs/deployment.md). Certifikát HTTPS si Caddy vyřídí sám, jakmile záznam DNS
+# domény míří na server a porty 80 a 443 jsou otevřené.
+game.tyrovsti.cz {
+	# Události ze serveru (SSE) se nekomprimují ani nezadržují – docs/code/server-events.md, Provoz.
+	@events path /api/events*
+	@rest not path /api/events*
+	encode @rest zstd gzip
+
+	handle @events {
+		reverse_proxy 127.0.0.1:3010 {
+			flush_interval -1
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	# Hlavičku X-Forwarded-For nastavuje jen Caddy (jedna hodnota = adresa hráče) – podle ní
+	# přihlašování omezuje pokusy; web proto poslouchá jen na 127.0.0.1.
+	handle {
+		reverse_proxy 127.0.0.1:3010 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+}

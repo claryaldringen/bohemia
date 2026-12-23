@@ -358,7 +358,7 @@ jako „spojení selhalo“, dokud hráč nestiskne F5.
 
 ### Provoz
 
-Až bude `docs/deployment.md` (CLAUDE.md – Lokální vývoj a nasazení):
+Postup nasazení je v `docs/deployment.md`, nastavení Caddy v `deploy/Caddyfile`:
 
 - **Caddy:** `reverse_proxy` musí `/api/events` propouštět bez bufferování; ověřit, že `encode`
   odpověď nedrží, jinak cestu z `encode` vyjmout. Hlavičky `no-transform` a `X-Accel-Buffering: no`
