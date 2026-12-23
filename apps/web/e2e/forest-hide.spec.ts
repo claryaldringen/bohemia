@@ -5,6 +5,8 @@ import {
   forestDoorFor,
   forestRegionAt,
   journeyHome,
+  marchCellAt,
+  marchCellCenter,
   marchGrid,
   obstaclesOf,
   surfaceAt,
@@ -70,14 +72,33 @@ test.beforeEach(async ({ context, page }) => {
   await page.route('**/models/**', (route) => route.abort());
 });
 
+/** Čtyři úhlopříčné směry – buňky mřížky pochodu kolem středu políčka a posuny kliknutí. */
+const DIAGONALS = [
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
+
+/** O kolik smí kliknutí minout střed buňky, aby les i dveře zůstaly tytéž (m). */
+const CLICK_SLACK_M = 0.5;
+
 /**
  * Místo v hustém lese co nejblíž vsi (60–500 m od domu), jehož dveře jsou dosažitelné od domova
- * výpravy – po mřížce pochodu jako server (`verifyForest`); dveře nejblíž kliknutí.
+ * výpravy – po mřížce pochodu jako server (`verifyForest`); dveře nejblíž kliknutí. Kliká se do
+ * středu buňky mřížky pochodu: střed políčka krajiny leží na rohu čtyř buněk a na okraji lesa bývá
+ * některá z nich průchodná (dveře) – bod terénu pod kurzorem vyjde o milimetry vedle, takže by
+ * o lese i o dveřích rozhodla náhoda. Místo, kde by posun o `CLICK_SLACK_M` dal jiný les nebo
+ * jiné dveře (dvoje stejně daleko), se nebere.
  */
 function forestSpot(l: Landscape, state: VillageState, dwelling: Pos): { click: Pos; door: Pos } {
   const grid = marchGrid(l, obstaclesOf(l), state, { day: state.lastDay });
   const home = journeyHome(state, { x: 0, y: 0 }, l);
   const half = (l.size * l.cellSizeM) / 2;
+  const doorOf = (p: Pos): Pos | null => {
+    const id = forestRegionAt(grid, p);
+    return id === null ? null : forestDoorFor(grid, id, home, p);
+  };
   let best: { click: Pos; door: Pos; d: number } | null = null;
   for (let y = 0; y < l.size; y++) {
     for (let x = 0; x < l.size; x++) {
@@ -86,11 +107,23 @@ function forestSpot(l: Landscape, state: VillageState, dwelling: Pos): { click: 
       if (Math.abs(p.x) > half - 120 || Math.abs(p.z) > half - 120) continue;
       const d = Math.hypot(p.x - dwelling.x, p.z - dwelling.z);
       if (d < 60 || d > 500 || (best && d >= best.d)) continue;
-      const id = forestRegionAt(grid, p);
-      const door = id === null ? null : forestDoorFor(grid, id, home, p);
-      // klik kousek za okrajem – dveře blízko, cesta krátká
-      if (!door || Math.hypot(door.x - p.x, door.z - p.z) > 25) continue;
-      best = { click: p, door, d };
+      for (const [sx, sz] of DIAGONALS) {
+        const corner = { x: p.x + (sx * grid.cellM) / 2, z: p.z + (sz * grid.cellM) / 2 };
+        const click = marchCellCenter(grid, marchCellAt(grid, corner));
+        const door = doorOf(click);
+        // klik kousek za okrajem – dveře blízko, cesta krátká
+        if (!door || Math.hypot(door.x - click.x, door.z - click.z) > 25) continue;
+        const steady = DIAGONALS.every(([nx, nz]) => {
+          const near = doorOf({
+            x: click.x + nx * CLICK_SLACK_M,
+            z: click.z + nz * CLICK_SLACK_M,
+          });
+          return near !== null && near.x === door.x && near.z === door.z;
+        });
+        if (!steady) continue;
+        best = { click, door, d };
+        break;
+      }
     }
   }
   if (!best) throw new Error('U vsi není hustý les s dosažitelnými dveřmi.');
@@ -148,9 +181,14 @@ test('tři vesničané vejdou do hustého lesa – odznak 3, klik a Vyjít je po
   const [badge] = await badges(page);
   expect(Math.hypot(badge!.x - forest.door.x, badge!.z - forest.door.z)).toBeLessThan(5);
 
-  // klik na odznak vybere lidi uvnitř; Vyjít je postaví u okraje, kudy vešli
-  await page.mouse.click(0, 0);
+  // klik na odznak vybere lidi uvnitř; Vyjít je postaví u okraje, kudy vešli. Výběr se napřed
+  // zruší klávesou – po kliknutí do rohu okna by kurzor zůstal u okraje a krajina by pod odznakem
+  // ujížděla (posun okrajem okna jako v 0 A.D.)
+  await page.keyboard.press('Escape');
   const panel = page.getByTestId('selection-panel');
+  await expect
+    .poll(() => panel.getAttribute('data-kind', { timeout: 1000 }).catch(() => null))
+    .not.toBe('people');
   await expect
     .poll(
       async () => {
