@@ -122,8 +122,15 @@ Zálohy patří mimo server (jiný stroj nebo úložiště) a mazat je po dohodn
 - **Mezipaměť krajin** na disku (`~/.cache/bohemia/landscapes`, nejvýš 2 GB) sdílí web i worker.
 - **Zprávy od hráčů** z knihy (záložka Kontakt): `DATABASE_URL=<adresa databáze> npm run contact-log`.
 
-## Zatím neověřeno
+## Stav
 
-Postup výš je sepsaný podle kódu a lokálního běhu; na serveru ho ještě nikdo neprošel. Při prvním
-nasazení ověřit hlavně: `pm2` s `--import tsx` u workeru, proud `/api/events` přes Caddy, doručení
-e-mailů (SPF, DKIM) a paměť webu při víc hráčích (`max_memory_restart`).
+- **23. 12. 2026 – zkušební nasazení:** hra běží na `https://game.tyrovsti.cz` se zkušebním světem
+  (vlastní databáze, `WORLD_START` 23. 12. 2026) ve složce `/opt/bohemia`. Ověřeno: migrace na
+  PostgreSQL 16 (vývoj běží na 17), sestavení, start webu i workeru pod PM2, certifikát a předávání
+  přes Caddy, `/api/events` bez přihlášení vrací 401, port webu není dostupný zvenku.
+- **E-maily zatím neodcházejí** – místo SMTP je nastavené `MAIL_OUTBOX_DIR` (e-maily se jen ukládají
+  na serveru). Registrace e-mailem tak hráči ověřovací odkaz nedoručí, dokud se nenastaví
+  `SMTP_URL` a `MAIL_FROM`.
+- **Neověřeno:** registrace a hra skutečného hráče na serveru, proud událostí ze serveru při hře,
+  paměť a disk při víc hráčích, zálohy (zatím žádné nejsou nastavené).
+- **Ostrý svět** od 1. 1. 2027 potřebuje čistou databázi a prostředí bez `WORLD_START` a `WORLD_END`.
