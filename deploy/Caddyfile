@@ -7,7 +7,7 @@ game.tyrovsti.cz {
 	encode @rest zstd gzip
 
 	handle @events {
-		reverse_proxy 127.0.0.1:3010 {
+		reverse_proxy 127.0.0.1:3011 {
 			flush_interval -1
 			header_up X-Forwarded-For {remote_host}
 		}
@@ -16,7 +16,7 @@ game.tyrovsti.cz {
 	# Hlavičku X-Forwarded-For nastavuje jen Caddy (jedna hodnota = adresa hráče) – podle ní
 	# přihlašování omezuje pokusy; web proto poslouchá jen na 127.0.0.1.
 	handle {
-		reverse_proxy 127.0.0.1:3010 {
+		reverse_proxy 127.0.0.1:3011 {
 			header_up X-Forwarded-For {remote_host}
 		}
 	}

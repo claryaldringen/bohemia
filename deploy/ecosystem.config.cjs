@@ -12,7 +12,7 @@ module.exports = {
       cwd: path.join(root, 'apps/web'),
       script: path.join(root, 'node_modules/next/dist/bin/next'),
       // jen místní rozhraní – ven vede pouze Caddy
-      args: 'start --hostname 127.0.0.1 --port 3010',
+      args: 'start --hostname 127.0.0.1 --port 3011',
       env: { NODE_ENV: 'production' },
       // proud událostí ze serveru sám nekončí – po této době PM2 starý proces ukončí
       // (docs/code/server-events.md – Konec starého procesu)

@@ -15,7 +15,7 @@ je veřejné. Tajemství žijí jen v `apps/web/.env.local` na serveru.
 | Co                        | Jak                                                                    |
 | ------------------------- | ---------------------------------------------------------------------- |
 | Caddy                     | HTTPS a předávání na web – [`deploy/Caddyfile`](../deploy/Caddyfile)   |
-| web (`bohemia-web`)       | `next start` na `127.0.0.1:3010` pod PM2                               |
+| web (`bohemia-web`)       | `next start` na `127.0.0.1:3011` pod PM2                               |
 | worker (`bohemia-worker`) | `apps/worker` pod PM2 – dopočítává vsi a výpravy, i když nikdo nehraje |
 | PostgreSQL 17             | databáze hry na témže serveru, přímé spojení (bez PgBounceru)          |
 
@@ -23,6 +23,9 @@ Procesy PM2 popisuje [`deploy/ecosystem.config.cjs`](../deploy/ecosystem.config.
 spouští přes `next start` z celého repa – stejně jako v e2e testech (`apps/web/playwright.config.ts`);
 samostatný `server.js` ze standalone výstupu se nepoužívá a není vyzkoušený. Worker potřebuje celé
 `node_modules` tak jako tak (běží přes `tsx`).
+
+Server je sdílený s dalšími aplikacemi – port 3010 je na něm obsazený, hra proto poslouchá na 3011.
+Disk je těsný: mezipaměť krajin se omezuje na 512 MB (`LANDSCAPE_CACHE_MAX_MB=512`).
 
 ## Co je potřeba mimo server
 
@@ -112,7 +115,7 @@ Zálohy patří mimo server (jiný stroj nebo úložiště) a mazat je po dohodn
 
 - **Adresa hráče:** přihlašování omezuje pokusy podle hlavičky `X-Forwarded-For` s jedinou hodnotou
   (výchozí chování Better Auth bez `trustedProxies`). Tu nastavuje jen Caddy; web proto poslouchá
-  jen na `127.0.0.1`. Kdyby byl port 3010 dostupný zvenku, šlo by omezení obejít podvrženou hlavičkou.
+  jen na `127.0.0.1`. Kdyby byl port 3011 dostupný zvenku, šlo by omezení obejít podvrženou hlavičkou.
 - **Události ze serveru:** `/api/events` jde přes Caddy bez komprese a bez zadržování
   (`flush_interval -1`). `LISTEN` potřebuje přímé spojení na PostgreSQL.
 - **Vývojové nástroje** (skok v čase) jsou v produkci vypnuté bez ohledu na účet (`devToolsEnabled`).
