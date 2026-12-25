@@ -128,9 +128,10 @@ Zálohy patří mimo server (jiný stroj nebo úložiště) a mazat je po dohodn
   (vlastní databáze, `WORLD_START` 23. 12. 2026) ve složce `/opt/bohemia`. Ověřeno: migrace na
   PostgreSQL 16 (vývoj běží na 17), sestavení, start webu i workeru pod PM2, certifikát a předávání
   přes Caddy, `/api/events` bez přihlášení vrací 401, port webu není dostupný zvenku.
-- **E-maily zatím neodcházejí** – místo SMTP je nastavené `MAIL_OUTBOX_DIR` (e-maily se jen ukládají
-  na serveru). Registrace e-mailem tak hráči ověřovací odkaz nedoručí, dokud se nenastaví
-  `SMTP_URL` a `MAIL_FROM`.
+- **25. 12. 2026 – e-maily odcházejí:** `SMTP_URL` a `MAIL_FROM` jsou nastavené na schránku
+  `game@tyrovsti.cz` (Seznam Email Profi, port 587 – odchozí 465 poskytovatel serveru blokuje).
+  Ověřeno: přihlášení k SMTP ze serveru a zkušební e-mail do Gmailu (Martin 25. 12. 2026:
+  „email se zdá ok“). Registrační e-mail s odkazem zatím nikdo nevyzkoušel.
 - **Neověřeno:** registrace a hra skutečného hráče na serveru, proud událostí ze serveru při hře,
   paměť a disk při víc hráčích, zálohy (zatím žádné nejsou nastavené).
 - **Ostrý svět** od 1. 1. 2027 potřebuje čistou databázi a prostředí bez `WORLD_START` a `WORLD_END`.
